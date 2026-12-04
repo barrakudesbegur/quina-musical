@@ -71,8 +71,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.06em;
-  /* the 3D edge takes the disc's bottom: the figures sit centred above it */
-  padding-bottom: calc(var(--disc-edge) * 0.6);
+  /* the 3D edge is paint over the bottom, not room: the content is centred on the whole face (the user, 4 Dec: "that element should not be part of the layout") */
   overflow: visible;
   font-family: var(--font-display);
   font-size: calc(100cqi * var(--disc-figures));
@@ -188,14 +187,5 @@
   to {
     stroke-dashoffset: -10;
   }
-}
-
-/* ---- the reveal's paper confetti, round the disc ------------------------------------------------------------- */
-.number-disc__confetti {
-  position: absolute;
-  inset: -100%;
-  width: 300%;
-  height: 300%;
-  pointer-events: none;
 }
 }

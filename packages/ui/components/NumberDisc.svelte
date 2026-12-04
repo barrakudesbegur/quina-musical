@@ -8,13 +8,13 @@
   counter: each change plays `order-number` once for the value showing; a mount never does).
   `order-number` (ANIMATIONS.md › Ordering): the disc pops in; each digit spins down a strip of digits and lands on its
   own, the left one first, 90 ms apart, decelerating like the drum and settling with the spring; as the last lands the
-  disc slams and 14 paper confetti pieces burst out of it (motion/paper-confetti.ts). Reduced motion: the number fades in.
+  disc slams and confetti bursts out of it over the whole screen (motion/confetti-burst.ts, canvas-confetti; the user,
+  4 Dec: "it is tiny. please use a proper confeti/particle library"). Reduced motion: the number fades in, no confetti.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
   import Icon from '../icons/Icon.svelte';
   import { motionAllowed, motionToken } from '../motion/allowed.ts';
-  import { runPaperConfetti } from '../motion/paper-confetti.ts';
   import { spinStrip } from './rolling-number.ts';
   import RollingNumber from './RollingNumber.svelte';
   import type { IconName } from './types.ts';
@@ -33,10 +33,9 @@
   let { value, color = 'snow', size = 'l', icon = null, ring = null, reveal = 0, class: className = '' }: Props = $props();
 
   /** The reveal's timings (ANIMATIONS.md › Ordering `order-number`). */
-  const REVEAL = { pop: 360, spin: 900, land: 200, stagger: 90, slam: 200, steps: 12, confetti: 700, pieces: 14 } as const;
+  const REVEAL = { pop: 360, spin: 900, land: 200, stagger: 90, slam: 200, steps: 12 } as const;
   /** A strip's row, in em (number-disc.css › --disc-row). */
   const ROW_EM = 1.6;
-  const CONFETTI_COLORS = ['--color-gold', '--color-orange', '--color-green', '--color-cyan', '--color-pink', '--color-snow'];
 
   let disc: HTMLSpanElement | undefined = $state();
   /** While the reveal runs: each character's strip, the target at its top. */
@@ -87,27 +86,15 @@
     });
     const landed = (chars.length - 1) * REVEAL.stagger + REVEAL.spin;
     running.push(root.animate([{ scale: 1.12 }, { scale: 1 }], { duration: REVEAL.slam, delay: landed, easing: bounce }));
-    let canvas: HTMLCanvasElement | null = null;
-    let stopConfetti: (() => void) | null = null;
-    const burst = setTimeout(() => {
-      canvas = document.createElement('canvas');
-      canvas.className = 'number-disc__confetti';
-      canvas.setAttribute('aria-hidden', 'true');
-      root.append(canvas);
-      const style = getComputedStyle(root);
-      const palette = CONFETTI_COLORS.map((name) => style.getPropertyValue(name).trim()).filter((c) => c !== '');
-      stopConfetti = runPaperConfetti(canvas, { count: REVEAL.pieces, colors: palette, origin: { x: 0.5, y: 0.5 }, spread: 0.12, fallShare: 0.5, size: { min: 5, max: 9 } }, REVEAL.confetti);
-    }, landed);
+    // The slam: the confetti bursts out of the disc over the whole screen, and flies on by itself.
+    const burst = setTimeout(() => void import('../motion/confetti-burst.ts').then(({ burstFrom }) => burstFrom(root, 'big')), landed);
     const done = setTimeout(() => {
       strips = null;
-      canvas?.remove();
-    }, landed + REVEAL.confetti);
+    }, landed + REVEAL.slam);
     stop = () => {
       clearTimeout(burst);
       clearTimeout(done);
       for (const a of running) a.cancel();
-      stopConfetti?.();
-      canvas?.remove();
       strips = null;
       stop = null;
     };
