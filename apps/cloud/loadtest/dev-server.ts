@@ -14,6 +14,8 @@ export interface DevServer {
   port: number;
   http: string;
   ws: string;
+  /** What wrangler dev printed so far (warnings and errors, the Worker's uncaught exceptions among them). */
+  output(): string;
   stop(): Promise<void>;
 }
 
@@ -107,6 +109,7 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
     port: chosen,
     http,
     ws: `ws://127.0.0.1:${chosen}`,
+    output: () => output,
     stop: () =>
       new Promise((resolve) => {
         const done = () => {

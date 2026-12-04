@@ -15,7 +15,7 @@ import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { defaultCardType, type ShowState } from '@quina/protocol';
 import { CloudLink } from '../../apps/cloud/laptop/link.ts';
-import { Phone } from './support/cloud.ts';
+import { Phone } from './support/phone.ts';
 import { REPO, hasPreparedRepertoire, startRelay, type Relay } from './support/relay.ts';
 import { Remote } from './support/remote.ts';
 import { bounded } from './support/teardown.ts';
@@ -77,6 +77,7 @@ test.afterEach(async ({}, testInfo) => {
   await testInfo.attach('cloud link log', { body: linkLog.join('\n'), contentType: 'text/plain' });
   if (testInfo.status === testInfo.expectedStatus) return;
   await testInfo.attach('last events', { body: JSON.stringify(remote.events.slice(-40), null, 2), contentType: 'application/json' });
+  await testInfo.attach('phone.txt', { body: phone.report(), contentType: 'text/plain' });
 });
 
 test.afterAll(async () => {
@@ -173,7 +174,7 @@ test('a Desgraciat round on the live cloud, a phone following', async ({ browser
   expect(linkLog.filter((l) => /refused|conflict/i.test(l)), 'no entry refused, no conflict').toEqual([]);
 
   // ---- what the phone got: gap-free, nothing private -------------------------------------------------------
-  expect(phone.gaps, 'the feed never had to resync').toBe(0);
+  expect(phone.breaks, 'the feed never had a gap or a close').toEqual([]);
   const all = phone.everything();
   for (const secret of ['"queue"', '"next":', '"possibleWinners"', '"future"', '"standing":', '"lastStandingAt"', '"standingCurve"', '"fellLast"', '"outcome"', '"slip"', '"shuffleSeed"', '"phaseSeed"', '"resume"', 'cheatSheet', 'remote.status', '"claims"', '"markedCard"', '"revealUntil"', '"cueNext"', '"reviewing"', '"manual":', '"finale":', '"byHand"']) {
     expect(all, `phones never get ${secret}`).not.toContain(secret);

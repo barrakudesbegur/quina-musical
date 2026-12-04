@@ -21,7 +21,8 @@ import path from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page, type Request } from '@playwright/test';
 import type { JournalEntry, PublicMessage, ShowState } from '@quina/protocol';
 import { PLAN, SECRET_PRIZE, savePlan } from '../../apps/cloud/test/support/plan.ts';
-import { Phone, startCloud, type Cloud } from './support/cloud.ts';
+import { startCloud, type Cloud } from './support/cloud.ts';
+import { Phone } from './support/phone.ts';
 import { REPO, hasPreparedRepertoire, startRelay, type Relay } from './support/relay.ts';
 import { Remote } from './support/remote.ts';
 import { bounded } from './support/teardown.ts';
@@ -84,6 +85,9 @@ test.afterEach(async ({}, testInfo) => {
   const tail = remote.events.slice(-80).map((e) => JSON.stringify(e).slice(0, 400));
   await testInfo.attach('last-events.txt', { body: tail.join('\n'), contentType: 'text/plain' });
   await testInfo.attach('relay.txt', { body: relay.log().slice(-20_000) || '(nothing)', contentType: 'text/plain' });
+  // The phone on /feed: whether its feed had a gap or was closed, and its last messages; and what the Worker printed.
+  await testInfo.attach('phone.txt', { body: phone.report(), contentType: 'text/plain' });
+  await testInfo.attach('cloud.txt', { body: cloud.server.output().slice(-20_000) || '(nothing)', contentType: 'text/plain' });
 });
 
 // Every step bounded (support/teardown.ts): after a failure, a relay that crashed mid-show included, the run ends now.
@@ -108,6 +112,8 @@ async function expectScenes(screens: { show: Page; console: Page; player: Page; 
   await soft(screens.show.locator(`#stage [data-scene="${scene}"]`).first(), `stage in ${scene}`).toBeVisible();
   // The phones' production path: the public feed through the link and the cloud, and the player as served there.
   await soft.poll(() => phone.view?.state.scene, { message: `phone (feed) in ${scene}` }).toBe(scene);
+  // It never reconnects (support/phone.ts): after a gap or a close its view stays behind, and this says which.
+  soft(phone.breaks, `the phone's feed unbroken in ${scene}`).toEqual([]);
   await soft.poll(() => sceneOf(screens.phonePage, '[data-scene]'), { message: `phone (player on the cloud) in ${scene}` }).toBe(scene);
 }
 
@@ -374,7 +380,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   // outcome before the verdict, no private seeds (the drum's are public, D237) or resume codes, no Spin's drum
   // (its landing song is public from its start, D277, U206: the targetId), no cheat sheet, no Wii status, no
   // stalled audio clock (D284).
-  expect(phone.gaps, 'the feed never had to resync').toBe(0);
+  expect(phone.breaks, 'the feed never had a gap or a close').toEqual([]);
   const all = phone.everything();
   for (const secret of ['"queue"', '"next":', '"possibleWinners"', '"future"', '"standing":', '"lastStandingAt"', '"standingCurve"', '"fellLast"', '"outcome"', '"slip"', '"shuffleSeed"', '"phaseSeed"', '"resume"', '"drum":', '"removeId"', 'cheatSheet', 'remote.status', '"claims"', '"markedCard"', '"revealUntil"', '"cueNext"', '"reviewing"', '"manual":', '"finale":', '"byHand"', '"audioStalled"']) {
     expect(all, `phones never get ${secret}`).not.toContain(secret);

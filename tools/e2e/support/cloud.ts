@@ -1,11 +1,9 @@
 // The production path for phones, locally: the Worker in wrangler dev (with its own static build, never touching
-// apps/cloud/dist), the laptop's cloud link between the relay and it, and a phone following /feed like the player.
+// apps/cloud/dist) and the laptop's cloud link between the relay and it (a phone on /feed: phone.ts).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import WebSocket from 'ws';
-import { followFeed, type PublicView } from '@quina/protocol';
 import { startDevServer, type DevServer } from '../../../apps/cloud/loadtest/dev-server.ts';
 import { CloudLink } from '../../../apps/cloud/laptop/link.ts';
 import { REPO } from './relay.ts';
@@ -40,32 +38,4 @@ export async function startCloud(relayWs: string, linkDir: string, log: (line: s
       fs.rmSync(assets, { recursive: true, force: true });
     },
   };
-}
-
-/** A phone on the public feed: every raw message it got, and its view of the public state. */
-export class Phone {
-  readonly raw: string[] = [];
-  view: PublicView | null = null;
-  gaps = 0;
-  private readonly ws: WebSocket;
-
-  constructor(feedUrl: string) {
-    this.ws = new WebSocket(feedUrl);
-    this.ws.on('message', (data) => {
-      const text = String(data);
-      this.raw.push(text);
-      const result = followFeed(this.view, JSON.parse(text));
-      if (result.kind === 'ok') this.view = result.view;
-      else if (result.kind === 'resync') this.gaps += 1;
-    });
-  }
-
-  /** Everything the phone has received so far, as one string (for "never contains" checks). */
-  everything(): string {
-    return this.raw.join('\n');
-  }
-
-  close(): void {
-    this.ws.close();
-  }
 }
