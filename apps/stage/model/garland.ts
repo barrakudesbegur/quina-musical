@@ -43,6 +43,15 @@ export function heatDisplay(samples: readonly HeatSample[], nowMs: number, reduc
   return activeHeatSample(samples, nowMs)?.value ?? neutral;
 }
 
+/**
+ * The Heat samples to keep when a snapshot says round `round` (the last snapshot said `previous`): a new round starts
+ * from the calm glow, never on the last round's Heat (its Bingo's fire), and its first sample, which the engine sends
+ * 4–15 s after its Shuffle, eases from there. The same round keeps them all.
+ */
+export function heatSamplesForRound(samples: readonly HeatSample[], previous: number | null, round: number): readonly HeatSample[] {
+  return previous != null && previous !== round ? [] : samples;
+}
+
 /** The latest sample that has started by `nowMs` (its `fromMs` is the `heat` moment), or null. */
 export function activeHeatSample(samples: readonly HeatSample[], nowMs: number): HeatSample | null {
   let best: HeatSample | null = null;

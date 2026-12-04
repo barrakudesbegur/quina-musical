@@ -1,7 +1,7 @@
 // The Heat garland: colour and glow follow the Heat, the lights play its level's pattern; reduced motion steps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeHeatSample, garlandLook, garlandWings, heatDisplay } from '../../../../stage/model/garland.ts';
+import { activeHeatSample, garlandLook, garlandWings, heatDisplay, heatSamplesForRound } from '../../../../stage/model/garland.ts';
 import { garlandLayout } from '../../../../../packages/ui/motion/garland.ts';
 import { STAGE } from '../../../../stage/config.ts';
 import { readFileSync } from 'node:fs';
@@ -64,6 +64,20 @@ test('the active sample is the latest that has started', () => {
   assert.equal(activeHeatSample(samples, -1), null);
   assert.equal(activeHeatSample(samples, 10)?.value, 0.2);
   assert.equal(activeHeatSample(samples, 30000)?.value, 0.8);
+});
+
+test('a new round starts from the calm glow, never on the last round\'s fire; its first sample eases from there', () => {
+  const last = [{ value: 0.95, fromMs: 0, toMs: 20000 }];
+  assert.equal(heatDisplay(last, 60000, false), 0.95, 'the last round ended on fire');
+  assert.equal(heatSamplesForRound(last, 2, 2), last, 'the same round keeps its samples');
+  assert.equal(heatSamplesForRound(last, null, 3), last, 'the first snapshot keeps any');
+  const fresh = heatSamplesForRound(last, 2, 3);
+  assert.deepEqual(fresh, []);
+  assert.equal(heatDisplay(fresh, 60000, false), STAGE.heatNeutral);
+  const first = [...fresh, { value: 0.1, fromMs: 70000, toMs: 85000 }];
+  assert.equal(heatDisplay(first, 69000, false), STAGE.heatNeutral, 'calm until the round\'s first sample');
+  const easing = heatDisplay(first, 77500, false);
+  assert.ok(easing < STAGE.heatNeutral && easing > 0.1, `${easing}: eases from the calm glow`);
 });
 
 test('the wings past the box: the same swags and bulb spacing, the box\'s part drawn as without them (D276)', () => {

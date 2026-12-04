@@ -20,7 +20,7 @@ import { keepScreenOn } from '../../packages/ui/client/wake-lock.ts';
 import '../../packages/ui/tokens.css';
 import './stage.css';
 import { STAGE } from './config.ts';
-import { activeHeatSample, garlandLook, heatDisplay } from './model/garland.ts';
+import { activeHeatSample, garlandLook, heatDisplay, heatSamplesForRound } from './model/garland.ts';
 import { bandOnScreen, fitBox } from './model/layout.ts';
 import { diffMoments, momentsOf, type AnimDetail, type Moments } from './model/moments.ts';
 import { pruneSpinNote, type SpinNote } from './model/motion.ts';
@@ -121,7 +121,9 @@ class Stage {
   private readonly link: HTMLElement;
   private readonly scenes: Renderers;
   /** The engine's Heat samples (`heat.sample`), newest last: the same ones the phones ease through. */
-  private heatSamples: HeatSample[] = [];
+  private heatSamples: readonly HeatSample[] = [];
+  /** The round of the last snapshot: a new one drops the last round's Heat samples (heatSamplesForRound). */
+  private heatRound: number | null = null;
   private readonly planStore: PlanStore;
   private readonly cleanups: (() => void)[] = [];
   private readonly motionQuery: MediaQueryList | null;
@@ -237,6 +239,8 @@ class Stage {
         this.landed = pruneNotes(this.landed, event.state);
         this.spin = pruneSpinNote(this.spin, event.state);
         this.checkMemory = rememberCheck(this.checkMemory, event.state.check);
+        this.heatSamples = heatSamplesForRound(this.heatSamples, this.heatRound, event.state.round.number);
+        this.heatRound = event.state.round.number;
         break;
       case 'reviewing':
         this.checkMemory = { ...this.checkMemory, review: { claimId: event.claimId, atMs: event.atMs } };

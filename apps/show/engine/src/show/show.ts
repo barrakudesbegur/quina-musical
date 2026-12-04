@@ -796,6 +796,8 @@ const tieRule = (kind: RoundKind): TieRule => (kind === 'desgraciat' ? 'none' : 
 /** What a round's Phase climbs towards from its first song: the Line, or the Desgraciat round's last card standing. */
 const firstClimb = (kind: RoundKind): ClimbTarget => (kind === 'desgraciat' ? 'standing' : 'line');
 const PHASE_RANK: Record<PhaseName, number> = { early: 0, mid: 1, late: 2, final: 3 };
+/** Salts for the delay of a Heat sample drawn away from a landing (heatChanged), so it differs from the landing's. */
+const HEAT_DELAY_SALT = Object.freeze({ line: 0x4c494e45, cards: 0x43415244, round: 0x524f554e });
 /** A Claim with a verdict, or set aside: nothing more happens to it. */
 const settled = (c: ClaimInfo) => c.status === 'valid' || c.status === 'invalid' || c.status === 'discarded';
 const copyClaim = (c: ClaimInfo): ClaimInfo => ({ ...c, warnings: [...c.warnings], markedCard: c.markedCard.map((s) => ({ ...s })) });
@@ -1065,8 +1067,9 @@ export class Show {
   audioStall: { sinceMs: number } | null = null;
   /** A test jump settling (`testJump`): Panic stopped what played, and it lands at its `at`. Never set on the night. */
   jump: TestJumpTarget | null = null;
-  /** The phones' next Heat sample (`heat.sample`, audio clock), drawn at the last landing. */
-  heatSample: { at: number; value: number } | null = null;
+  /** When the phones' next Heat sample goes out (`heat.sample`, audio clock): drawn at the last landing, or at a change of
+   * the Heat away from one (heatChanged). It sends the Heat as it is then. */
+  heatSample: { at: number } | null = null;
   holdMusicMood: HoldMood = 'error';
   /** The volume sliders (D139). `volumesSet`: this Game set them (a slider, or the plan's while it had none). */
   volumes: Volumes = { ...VOLUME_DEFAULTS };
@@ -1628,6 +1631,8 @@ export class Show {
     }
     this.out.push({ type: 'drumReset', ids: drumOrder(this.queue, this.drumSeed) });
     this.prefetch();
+    // The round's first Heat, on its way 4–15 s after the Shuffle starts (journaled above: the round is in play).
+    this.heatChanged('round');
   }
 
   /**
@@ -1710,6 +1715,7 @@ export class Show {
     if (previous !== 'play') this.emit({ type: 'scene.changed', scene: 'play', previous, atMs: nowMs });
     this.out.push(this.drumResetEffect(position));
     this.prefetch();
+    this.heatChanged('round');
     // A show resumed mid-round comes back in Pausa until the presenters press Next (D366).
     if (this.unlocked) {
       this.enterHold('music');
@@ -2273,6 +2279,7 @@ export class Show {
   cardsChanged() {
     if (this.outOfPlay()) return;
     this.rebuildPhase();
+    this.heatChanged('cards');
     this.rescheduleAuto();
   }
 
@@ -3277,6 +3284,7 @@ export class Show {
     this.phaseModel.start = this.position + 1;
     this.journal({ kind: 'line.confirmed', round: this.round.number, fromPosition: this.phaseModel.start });
     this.rebuildPhase();
+    this.heatChanged('line');
     this.rescheduleAuto();
   }
 
@@ -4918,26 +4926,45 @@ export class Show {
    * (`heat.sample`), so their Heat never moves on a landing. Nothing without cards in play.
    */
   scheduleHeatSample(landedAt: number, position: number) {
-    const value = this.phaseStep(position + 1)?.heat ?? null;
-    this.heatSample = value == null ? null : { at: landedAt + this.heatDelay(position), value };
+    this.heatSample = this.heatNow() == null ? null : { at: landedAt + this.heatDelay(position) };
   }
 
-  /** The delay after the landing at `position`: from the round's secret seed, so a seed always gives the same. */
-  heatDelay(position: number): number {
+  /**
+   * The Heat changed away from a landing (`cause`): a confirmed Line (the Bingo climb starts cool, the projector's
+   * garland cools visibly: show-and-music.md › Phase, Heat), the cards in play, or a round's start (its first Heat). A
+   * sample a random 4–15 s from now, like a landing's; one already due keeps its time and sends the new Heat with it.
+   */
+  heatChanged(cause: 'line' | 'cards' | 'round') {
+    if (this.heatSample || this.heatNow() == null) return;
+    this.heatSample = { at: this.env.now() + this.heatDelay(this.position, HEAT_DELAY_SALT[cause]) };
+  }
+
+  /** The Heat the state carries now (null out of play or without cards in play, D335, D426). */
+  heatNow(): number | null {
+    return this.outOfPlay() ? null : this.phaseStep(this.position + 1)?.heat ?? null;
+  }
+
+  /** The delay after the landing at `position` (or a change of the Heat there, `salt`): from the round's secret seed, so a
+   * seed always gives the same. */
+  heatDelay(position: number, salt = 0): number {
     const { minDelaySec, maxDelaySec } = FLOW.heatSample;
-    return minDelaySec + seededRandom(mixSeed(this.phaseModel.seed ^ 0x48454154, position))() * (maxDelaySec - minDelaySec);
+    return minDelaySec + seededRandom(mixSeed((this.phaseModel.seed ^ 0x48454154 ^ salt) >>> 0, position))() * (maxDelaySec - minDelaySec);
   }
 
   sendHeatSample(now: number) {
     const sample = this.heatSample;
     if (!sample || now < sample.at) return;
     this.heatSample = null;
+    // The Heat as it is now, not as it was when the sample was drawn: a Line confirmed since cools it (4 Dec 2026, the
+    // user: "the bulbs fire animation stoped one song late"). Out of play or without cards, nothing.
+    const value = this.heatNow();
+    if (value == null) return;
     const fromMs = Math.round(this.env.toEpochMs(sample.at));
     // Due next: the Spin in flight's sample, if one is on its way; else the sample holds for a while.
     const t = this.transition;
     const next = t ? Math.round(this.env.toEpochMs(t.T + this.heatDelay(t.targetPos))) : null;
     const toMs = next != null && next > fromMs ? next : fromMs + FLOW.heatSample.holdSec * 1000;
-    this.emit({ type: 'heat.sample', value: Math.round(sample.value * 1000) / 1000, fromMs, toMs });
+    this.emit({ type: 'heat.sample', value: Math.round(value * 1000) / 1000, fromMs, toMs });
   }
 
   // ---------------------------------------------------------------------------------- derived
@@ -5307,7 +5334,7 @@ export class Show {
       outOfPlay: out,
       game: { ...this.game, autoSounds: { ...this.game.autoSounds }, volumes: { ...this.volumes } },
       phase: this.phaseName(),
-      heat: out ? null : this.phaseStep(this.position + 1)?.heat ?? null,
+      heat: this.heatNow(),
       cards: {
         inPlay: this.cardsInPlayText,
         inPlayCount: this.cardsInPlay.length,
