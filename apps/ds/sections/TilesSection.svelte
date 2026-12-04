@@ -78,7 +78,7 @@
       {@render cell(`above the first row (more than 4), ${color}`, s2)}
       {#snippet s3()}<div class="ds-gallery__scribble" data-ground={color === 'ink' ? 'gold' : 'night'} data-shape="cell"><Scribble words="Toca per veure’l!" point="left" {color} /></div>{/snippet}
       {@render cell(`the empty last cell (odd), ${color}`, s3)}
-      {#snippet s4()}<div class="ds-gallery__scribble" data-ground={color === 'ink' ? 'gold' : 'night'} data-shape="corner"><Scribble words="Premis i horari" point="down-left" {color} /></div>{/snippet}
+      {#snippet s4()}<div class="ds-gallery__scribble" data-ground={color === 'ink' ? 'gold' : 'night'} data-shape="corner"><Scribble words="Horari i premis" point="down-left" {color} /></div>{/snippet}
       {@render cell(`down to the bottom-left corner (the empty Historial's «Info» note, B3), ${color}`, s4)}
       {#snippet s5()}<div class="ds-gallery__scribble" data-ground={color === 'ink' ? 'gold' : 'night'} data-shape="corner"><Scribble words="Demana a la barra" point="down-right" {color} /></div>{/snippet}
       {@render cell(`down to the bottom-right corner (its «Barra» note), ${color}`, s5)}

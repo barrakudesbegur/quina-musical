@@ -1,6 +1,6 @@
 <script lang="ts">
   // The empty Historial's two corner notes (the user, 4 Dec, B3: "on the bottom, 2 arrows (like the ones to teach cards
-  // can be taped to expand) pointing to the info and barra"): the tiles' handwritten Scribble, «Premis i horari» curving
+  // can be taped to expand) pointing to the info and barra"): the tiles' handwritten Scribble, «Horari i premis» curving
   // down to the «Info» disc and «Demana a la barra» to «Barra», only while that corner shows (this Game orders from the
   // bar). Fixed over the corners, so they always land on them; HomeFloats shows them while Historial teaches what it will
   // hold (HistoryEmpty), with Historial's share of the screen. Notes, never controls: no taps, no focus. Motion: the

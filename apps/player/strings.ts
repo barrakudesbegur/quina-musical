@@ -230,6 +230,8 @@ export const S = {
   // Horari (first called "Programa")
   scheduleTitle: 'Horari',
   notStarted: 'Encara no hem començat.',
+  /** Horari with no plan yet (its own empty state: Premis has noPlan). */
+  scheduleNone: 'L’horari encara no s’ha anunciat.',
   /** Horari's first row: the doors open and the cards go on sale (D152). */
   scheduleDoors: 'Venda de cartrons',
   /** The night's opening in Horari (round 1's intro, «Començar la nit»: the presenters, then the game explained). */
@@ -251,7 +253,7 @@ export const S = {
    *  two corners' notes. */
   historyTeach: 'Aquí veuràs les cançons a mesura que sonin',
   historyAdd: 'Afegir cartró',
-  hintInfo: 'Premis i horari',
+  hintInfo: 'Horari i premis',
   hintBar: 'Demana a la barra',
   songCount: (n: number) => (n === 1 ? '1 cançó' : `${n} cançons`),
   /** A song's icons in Historial: "Al cartró Gra de blat de moro i Lluna". */

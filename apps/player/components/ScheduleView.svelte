@@ -79,6 +79,6 @@
       {/each}
     </ol>
   {:else}
-    <p class="schedule__empty">{S.noPlan}</p>
+    <p class="schedule__empty">{S.scheduleNone}</p>
   {/if}
 </section>

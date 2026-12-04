@@ -36,7 +36,7 @@
   <p class="ds-prose">
     In place of «Encara no ha sonat cap cançó»: what the view will hold (the drum drawn as a sticker, one line), one way
     forward (the big floating add-card pill, orange, l) and two handwritten notes (CornerNotes) fixed just above the corner
-    buttons, pointing down at them: «Premis i horari» at «Info», «Demana a la barra» at «Barra» only while that corner shows;
+    buttons, pointing down at them: «Horari i premis» at «Info», «Demana a la barra» at «Barra» only while that corner shows;
     they come and go with Historial's share of a swipe. Centred in the view's free space above the notes, which the home
     measures for each view (the home's B1: it never jumps as a swipe ends). It never runs under the notes or the corners,
     at any phone size: the drum takes what the room leaves above the words and the pill (none on a short phone); with no
