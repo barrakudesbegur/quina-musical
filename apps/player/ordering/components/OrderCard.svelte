@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An open order, big (UX.md § 4.6's «Ara»; COMPONENTS.md OrderCard): «El teu número» with the payment chip, the
+  // An open order, big (UX.md § 4.6's «Ara»; COMPONENTS.md OrderCard): «Número de comanda» with the payment chip, the
   // number on its paper disc (what the bar calls out), the steps, the status line and the lines in one row with ›. A tap
   // anywhere on the card opens its Order page; the row's button is the card's one control (its click bubbles to the
   // card), named «Comanda 23: La barra ja la prepara. Obre-la». The steps follow the stream (`status-step`). An order
@@ -49,7 +49,7 @@
 
 <Panel class="order-card" padding="m" data-testid="order-card" data-status={order.status} onclick={onopen}>
   <div class="order-card__head">
-    <p class="order-card__kicker">{disc === null ? title : O.yourNumber}</p>
+    <p class="order-card__kicker">{disc === null ? title : O.orderNumberLabel}</p>
     {#if chip}<Chip label={chip.label} color={chip.color} variant="solid" size="s" icon={chip.color === 'green' ? 'check' : null} />{/if}
   </div>
   {#if disc}
@@ -104,7 +104,7 @@
     gap: var(--space-2);
   }
 
-  /* «El teu número»: a small label in the text face (the user, 3 Dec); Londrina stays for the number. */
+  /* «Número de comanda»: a small label in the text face (the user, 3 Dec); Londrina stays for the number. */
   .order-card__kicker {
     margin: 0;
     font-family: var(--font-body);

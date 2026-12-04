@@ -281,7 +281,7 @@
   {:else}
     <section class="order-page__state">
       {#if disc}
-        <p class="order-page__kicker">{O.yourNumber}</p>
+        <p class="order-page__kicker">{O.orderNumberLabel}</p>
         <div class="order-page__number"><NumberDisc value={disc.value} size="xl" {reveal} /></div>
       {/if}
       <div class="order-page__chip" data-waiting={stamping || undefined}>

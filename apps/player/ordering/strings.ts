@@ -174,7 +174,8 @@ export const O = {
   ordersLoading: 'Carregant les comandes…',
   ordersThisPhone: 'Només hi surten les d’aquest mòbil.',
   orderTitle: (n: number) => `Comanda ${String(n)}`,
-  yourNumber: 'El teu número',
+  /** Above the number on its disc (the user, 4 Dec: "dont say "El teu numero" it is too general, number of what?"). */
+  orderNumberLabel: 'Número de comanda',
   waitingNumber: 'Esperant el número…',
   paid: 'Pagada',
   toPay: (x: string) => `Per pagar · ${x}`,

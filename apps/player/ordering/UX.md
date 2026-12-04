@@ -60,7 +60,7 @@ components are in [COMPONENTS.md](COMPONENTS.md).
    sound, haptic and reduced-motion fallback.
 7. **Short words.** Catalan, informal, the fewest words that say it. Every string is in § 13.
 8. **Londrina for titles and numbers only.** The display face is for the drawer's and a page's title («BARRA»,
-   «COMANDA 23»), the number disc, the buttons and big amounts. Every small label («EL TEU NÚMERO», «HAS DEMANAT», a
+   «COMANDA 23»), the number disc, the buttons and big amounts. Every small label («NÚMERO DE COMANDA», «HAS DEMANAT», a
    section's «ES PREPARA · 1», «LA RESTA», «ARA», a category's or a group's name, the Cistella's headings) is the text
    face, Nunito 900 in spaced capitals (`--text-sm`, 0.06em). The user, 3 Dec: "the fonts used in the mockups are
    wrong, londrina should not be used in small texts."
@@ -653,7 +653,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ╰────────────────┴─────────────────╯ │
 │ ARA                                  │
 │ ┌────────────────────────────────────┐│
-│ │ EL TEU NÚMERO          (Pagada)    ││  ← OrderCard (big)
+│ │ NÚMERO DE COMANDA      (Pagada)    ││  ← OrderCard (big)
 │ │        2 3                         ││     the number huge (Londrina)
 │ │ ●━━━━━━━○──────○                  ││  ← StatusSteps
 │ │ Rebuda  Llesta  Lliurada           ││
@@ -683,7 +683,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 ╭──────────────────────────────────────╮
 │ ━━━━                           ‹  ✕  │
 │ COMANDA 23                           │
-│            EL TEU NÚMERO             │
+│          NÚMERO DE COMANDA           │
 │             ╭──────╮                 │
 │             │  23  │  ← OrderNumber (rolls in and lands)
 │             ╰──────╯                 │
@@ -1018,9 +1018,9 @@ page; from the pill the bar drawer grows out of the bottom's centre, not the cor
 | Something ready a member will bring (delivery) | Green | Panning | A punt | «23» | Info, 3 s |
 | On its way (a member took it) | Green | Panning | De camí | «23» | Info, 3 s |
 | A part handed over, more to come | As the rest's moment | The rest's | The rest's | «23» | Info, 3 s («Ja tens: Estrella») |
-| Handed over (all of it) | Green; a ✓ disc stamps over the faded sticker | — | Gaudeix! | «23» | No alert, silent: the ✓ 3 s, then it sinks away |
-| Cancelled or rejected by the bar | Slate; a ✕ disc over the faded sticker | — | Cancel·lada | «23» | **Attention:** open until seen; then it goes |
-| Expired unpaid | Slate; a ✕ disc | — | Caducada | «!» | Info, 3 s; it stays 60 s or until opened |
+| Handed over (all of it) | Green; a solid green ✓ disc takes the sticker's place | — | Gaudeix! | «23» | No alert, silent: the ✓ 3 s, then it sinks away |
+| Cancelled or rejected by the bar | Slate; a solid red ✕ disc takes the sticker's place | — | Cancel·lada | «23» | **Attention:** open until seen; then it goes |
+| Expired unpaid | Slate; a solid red ✕ disc | — | Caducada | «!» | Info, 3 s; it stays 60 s or until opened |
 | Back to being made (a station undid «ready») | Orange | Panning | En marxa | «23» | Info, 3 s («Es torna a preparar: Estrella») |
 
 The words, with the alternatives weighed (4 Dec; the user: "dont use those exact words, think what are the best ones"):
@@ -1109,7 +1109,7 @@ width is the slot's (or its content's, with «+1»), the alert's is the column's
 | `order-pill-grow` | An order's event (§ 5.3), after § 5.4's quiet | The one shape resizes: width and height to the alert's, `translate` lifting it above the corners; the disc scales 44 → 64 px (the sticker 33 → 47 px) and moves from its 2 px inset to its 5 px one; the number and glyph slide to the end and down to the middle; the words fade in after half the grow; «+1» fades out. For a pickup the bell rings once as it lands (±14°, ±12°, ±6°). With more alerts waiting, their «+1» pops onto the sticker (scale 0 → 1) as it lands | 380 ms on `--pill-spring` (a gentle spring, about 3 % past the end); words 180 ms `--ease-out` at +190 ms; bell 520 ms at +380 ms; «+1» 280 ms `--ease-bounce` at +380 ms | The event's own (§ 5.3's table) | No resize in motion: the pill fades in at its new size (160 ms); the sound and the buzz stay; the «+1» is just there |
 | `order-pill-ringing` | An attention alert open and still repeating its sound (§ 5.3) | A soft halo leaves the sticker's disc: a 3 px ring in the fill's contrast colour, scale 1 → 1.16 as it fades 0.85 → 0, inside the alert's face; nothing else moves, no layout | 1.6 s `--ease-out`, looping, from the end of the grow until the player looks or the repeats end (5 min) | The repeats' (§ 5.3), not tied to the loop | None: the ring stays still (the alert stays open and the sound and buzz still repeat) |
 | `order-pill-fold` | Info: 3 s after the grow; a scroll of the home; a drawer opening. Attention: the player looks, or the order stops asking | The words fade out first, then the reverse of the grow, no overshoot; «+1» fades back. A compact width that changes («+1» coming or going) moves the same way | Words 80 ms linear; then 260 ms `--ease-out` | None (looking stops the sound at once) | It fades in at the compact size (160 ms) |
-| `order-pill-step` | A compact change: being made → part ready, ready → on its way, the handover, a lead order swapped | The fill crossfades and its stripes fade in or out (`order-pill-stripes`); the word lifts out as the new one rises in (`order-pill-word`); the ✓ or ✕ disc stamps over the faded sticker (scale 2 → 1 from −12°); each event plays its beat (`order-pill-beat`: confetti, a pop or a shake, a shine) | Fill and stripes 300 ms; word 160 + 220 ms; stamp 260 ms `--ease-bounce` | The event's own (§ 5.3) | The colours and the word still change (a 160 ms crossfade); no beat |
+| `order-pill-step` | A compact change: being made → part ready, ready → on its way, the handover, a lead order swapped | The fill crossfades and its stripes fade in or out (`order-pill-stripes`); the word lifts out as the new one rises in (`order-pill-word`); the solid ✓ or ✕ disc stamps in, in the sticker's place (scale 2 → 1 from −12°; no see-through layer: the user, 4 Dec, "i dont like how it looks because it has transparency"); each event plays its beat (`order-pill-beat`: confetti, a pop or a shake, a shine) | Fill and stripes 300 ms; word 160 + 220 ms; stamp 260 ms `--ease-bounce` | The event's own (§ 5.3) | The colours and the word still change (a 160 ms crossfade); no beat |
 | `order-pill-out` | No order live (3 s after the ✓, 60 s after a cancel, or opened) | A small lift, then it drops under the screen's bottom edge (back-in); «+ Cartró» rises back (`add-card-float`) | 360 ms | None | It fades out, 160 ms |
 | `order-pill-press` | A finger on the pill or «+1» | It sinks onto its drop (`translateY` drop − 1 px), its 3D edge thins to a third, then springs back | 80 ms down `--ease-out`; 240 ms up `--ease-bounce` | The `floating` touch sound; Android's press 10 ms | No travel; the pressed look still shows |
 | `order-pill-beams` | A pickup ready waits for the player | The gold light beams (G3 rays) turn behind the pill, a puff of confetti every 4 s, until they look | One turn per 24 s, linear | The alert's repeats | None |
@@ -1705,7 +1705,7 @@ label, `{x}` an amount.
 | `ordersThisPhone` | Només hi surten les d'aquest mòbil. | Under the list |
 | `orderTitle(n)` | Comanda {n} | The Order page's title |
 | `orderTitlePending` | La teva comanda | Before the number |
-| `yourNumber` | El teu número | Above the number |
+| `orderNumberLabel` | Número de comanda | Above the number (4 Dec: «El teu número» said number of what?) |
 | `waitingNumber` | Esperant el número… | Paid, the number not here yet |
 | `paid` | Pagada | Payment chip |
 | `toPay(x)` | Per pagar · {x} | Payment chip |
