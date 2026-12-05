@@ -1,8 +1,8 @@
 <script lang="ts">
   // The top bar: the edition's name (the plan's title) or where the show is ("Quina 3", "Quina Especial", "Quina del
   // Desgraciat"), and Ajustos (D87): the player's cards, sounds, last year's card and "Esborrar dades" live in its drawer.
-  // A round with a short name (the Desgraciat's «Desgraciat», D251) renders both: the title's container query shows the
-  // short one when the full one doesn't fit beside the cog, and the full one stays the heading's text for screen readers.
+  // The special rounds show their short names, «Desgraciat» and «Especial», as in Premis's pager (the user, 5 Dec:
+  // "there we can use the short name"); the full one stays the heading's text for screen readers, hidden to the eye.
   // Where the home's own big heading already names the moment (before the Game, a round's start, a Break) the title is
   // for screen readers only, and the round name's place says something useful instead (the user, 4 Dec): before the
   // Game the countdown to the plan's start (B5), and during a round's Intro that the presenters are speaking (B11).
@@ -25,8 +25,7 @@
       {@const full = S.roundName(round, app.plan)}
       {@const short = S.roundShort(round, app.plan)}
       <span class="app-header__round" data-kind={app.focusKind}>
-        <span class="app-header__round-full">{full}</span>
-        {#if short !== full}<span class="app-header__round-short" aria-hidden="true">{short}</span>{/if}
+        {#if short === full}{full}{:else}<span class="visually-hidden">{full}</span><span class="app-header__round-short" aria-hidden="true">{short}</span>{/if}
       </span>
     {/if}
   </h1>

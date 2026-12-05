@@ -189,9 +189,9 @@ test("the Desgraciat's end: every phone's ribbon reads «Tenim desgraciat!» wit
 test('the round is "Quina del Desgraciat" wherever it is named; its kind comes from the intro, the rounds or the plan', () => {
   assert.equal(S.roundName({ number: 3, kind: 'desgraciat' }, PLAN), 'Quina del Desgraciat');
   assert.equal(S.roundName({ number: 7, kind: 'special' }, PLAN), 'Quina Especial', 'the Especial has no number either');
-  // D251: the header's short form on a narrow phone; a round without one renders its name once (AppHeader).
+  // The header shows the special rounds' short names (the user, 5 Dec); a normal round renders its name once (AppHeader).
   assert.equal(S.roundShort({ number: 3, kind: 'desgraciat' }, PLAN), 'Desgraciat');
-  assert.equal(S.roundShort({ number: 7, kind: 'special' }, PLAN), S.roundName({ number: 7, kind: 'special' }, PLAN));
+  assert.equal(S.roundShort({ number: 7, kind: 'special' }, PLAN), 'Especial');
   assert.equal(S.roundShort({ number: 4, kind: 'normal' }, PLAN), S.roundName({ number: 4, kind: 'normal' }, PLAN));
   assert.equal(S.prizesOf(S.roundName({ number: 3, kind: 'desgraciat' }, PLAN)), 'Premis de la Quina del Desgraciat');
   // PLAN's round 3 is the Desgraciat round, so round 4 is Quina 3; by number only, the kind comes from roundKindOf.
