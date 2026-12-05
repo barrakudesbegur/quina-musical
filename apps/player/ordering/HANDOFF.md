@@ -159,6 +159,16 @@ making you. the user should nt event know it is an option if he doesnt get it"),
   and 30 min. Docs: comandes docs/api/quickstart.md › "7b. Pay on PAYCOMET's page", docs/api/README.md › "Paying on the
   customer's phone"; a local-only fake PAYCOMET page in docs/ops/infra.md › PAYCOMET › "Local development"
   (PUBLIC_ORIGIN=https://localhost:8787, `wrangler dev --local-protocol https`).
+  **A design ask for P6 (relayed by comandes-4c, 5 Dec, as the user's after seeing comandes's screens; confirm with the
+  user at the design pass):** in the Cistella, «Pagar ara» and pay later sit side by side as two options, like the
+  handover's portar / recollir cards, each with its own illustration in the same style (R3-S1's monocolour line). The
+  flow stays: «Pagar ara» with `event.paycomet` → one «Pagar X €» button to the bank's page; with only `stripe` →
+  Stripe's buttons as today; with neither → only pay later. comandes's own app (approved by the user) for reference:
+  stacked radio cards «Pagar ara · Targeta, Apple Pay, Google Pay o Bizum» and «Pagar en recollir-la / Pagar quan
+  m'ho portin · En efectiu o amb targeta…»; with PAYCOMET one «Pagar 5,00 €» button under them and «Targeta, Apple
+  Pay, Google Pay o Bizum, a la pàgina segura del Banc Sabadell.»; then «Confirmant el pagament…», «Pagada!», or «No
+  s'ha pogut pagar · La comanda encara t'espera» with «Tornar-ho a provar». quina's version is designed with the user
+  (options as mockups first).
 
 ### Deploy
 The ordering code needs only the cloud deploy (the whole batch's order is in packages/ui/HANDOFF.md: D1 0005, the
