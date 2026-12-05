@@ -137,8 +137,28 @@ making you. the user should nt event know it is an option if he doesnt get it"),
   2. A paid superseded try counts toward the order; only what goes beyond what the order owes is refunded (`overpaid`):
      the second of two paid tries, or all of a payment after the order expired. createRedirect reuses a valid try for the
      same amount, so «pay again» can't double-charge.
-  Additive, not read by quina: Metrics and Report gain `byMethod[].provider`. The openapi diff follows comandes' staging
-  push (aim: Tue 8 Dec).
+  Additive, not read by quina: Metrics and Report gain `byMethod[].provider`.
+  **Pushed 5 Dec: comandes a73387c (ADR 0015), on staging as 194d4fed with PAYCOMET off** (no Sabadell sandbox terminal
+  yet: PublicEvent has no `paycomet`, everything pays with Stripe). Move the pin from 64e6ac4 at P6. The openapi diff
+  (a36df6a → a73387c), additive but one enum widening:
+  - new schemas PaymentProvider ('stripe'|'paycomet'), PaycometPublic { livemode }, PaymentRedirect { provider,
+    paymentId, url, amountCents, currency, expiresAt }, PaymentRedirectInput { returnUrl? }, OnlinePayments,
+    PaymentProviderChangedProblem;
+  - `POST /events/{eventId}/orders/{orderId}/payment-redirect` (`client.payments.createRedirect`, in quina's subset);
+    the pay-QR route `/pay/{payToken}/payment-redirect` isn't quina's;
+  - PublicEvent.paycomet?, OrderCreateInput.paymentProvider? and .returnUrl?, OrderCreated.redirect?, Payment.provider?
+    and .paycometOrder?;
+  - Refund.route gains 'paycomet' (openEnum reads it as unknown); the Problem union gains paymentProviderChanged (409,
+    { provider, reason: 'switched'|'unavailable' }) on createOrder and both payment-redirect routes;
+  - member/admin only: Event.onlinePayments, EventPatch.onlinePaymentProvider, Metrics/Report byMethod[].provider, PATCH
+    /events 503 union.
+  Behaviour: returnUrl's origin must be in the client's allowedOrigins (staging's seed: quina.barrakudesbegur.org and
+  http://localhost:5173), else 400; the return adds `payment=ok|ko` and `orderId` to the query; createRedirect reuses a
+  pending try only for the same amount, more than 2 min from expiry, not yet returned from, same returnUrl (after `ko`
+  always a new one); an OK after a KO wins; PAYCOMET's notification is the truth, and the API polls it at 30 s, 2, 5, 15
+  and 30 min. Docs: comandes docs/api/quickstart.md › "7b. Pay on PAYCOMET's page", docs/api/README.md › "Paying on the
+  customer's phone"; a local-only fake PAYCOMET page in docs/ops/infra.md › PAYCOMET › "Local development"
+  (PUBLIC_ORIGIN=https://localhost:8787, `wrangler dev --local-protocol https`).
 
 ### Deploy
 The ordering code needs only the cloud deploy (the whole batch's order is in packages/ui/HANDOFF.md: D1 0005, the
