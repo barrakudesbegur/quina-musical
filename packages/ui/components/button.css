@@ -104,7 +104,7 @@
   justify-content: center;
   gap: var(--button-gap);
   min-height: var(--button-min-height);
-  padding: var(--button-pad-block) var(--button-pad-inline) var(--button-pad-bottom, var(--button-pad-block));
+  padding: var(--button-pad-top, var(--button-pad-block)) var(--button-pad-inline) var(--button-pad-bottom, var(--button-pad-block));
   text-align: center;
 }
 
@@ -140,7 +140,9 @@
   font-size: var(--button-label-size);
 }
 
-.button__icon > svg {
+/* the icon, or a RollingIcon's faces (TwoLevelButton's `rolling`) */
+.button__icon > svg,
+.button__icon .rolling-icon__face > svg {
   width: var(--button-icon-size);
   height: var(--button-icon-size);
 }

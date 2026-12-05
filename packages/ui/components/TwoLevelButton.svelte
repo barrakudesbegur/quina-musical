@@ -21,7 +21,15 @@
     never the stripes (#23, 2b853e91);
   - `elapsed`: how long its level 1 has been on («2:19»), a small pill in the body's top-left corner (after the badge
     when there is one), absolutely placed so it never moves the words (the console's Parlem and Aguanta, F39);
-  - `level2={null}`: no strip; the hold's light sweeps the whole body (the last round's top row).
+  - `level2={null}`: no strip; the hold's light sweeps the whole body (the last round's top row);
+  - `corner` (5 Dec 2026): a control of its own over the body's top-left corner, the corner inset from both edges (the
+    console's chime Switch on Parlem). It is drawn beside the <button>, never inside it (no control in a control): the
+    two share a box (`.two-level-host`), the corner rides the face down when it sinks, the body keeps a row clear for it
+    at its top, and the badge and the elapsed pill sit after it (on a narrow button, in a row of their own under it).
+    `cornerRow` keeps that row clear on a button with no control there (Aguanta beside Parlem: their words line up);
+  - `rolling`: a new icon and label roll in (RollingIcon, RollingNumber: ANIMATIONS.md › `rolling-swap`), the console's
+    Parlem turning into «Anunci» and back; `swing` (ms): the icon swings like a hand bell, once over that long
+    (`button-swing`), while «Anunci»'s chime rings.
   `pulse` (0..1) makes the strip pulse while level 2 is on, faster towards 1 (hook suspense-hold); `timer` is the
   strip's countdown text; `busy` steps Button's three dots
   after the label (a level that runs by itself: «Destapant…»); `children`, free content under the note (the Check's
@@ -34,6 +42,8 @@
   import Icon from '../icons/Icon.svelte';
   import { CA } from '../i18n/ca.ts';
   import { holdSounds } from '../sounds/touch.ts';
+  import RollingIcon from './RollingIcon.svelte';
+  import RollingNumber from './RollingNumber.svelte';
   import { HoldGesture } from './hold/gesture.svelte.ts';
   import { TWO_LEVEL_IDLE, twoLevel, twoLevelProgress, type TwoLevelState } from './hold/two-level.ts';
   import { useDs } from './providers.ts';
@@ -71,6 +81,14 @@
     busy?: boolean;
     /** Free content in the body, under the note. */
     children?: Snippet;
+    /** A control of its own on the body's top-left corner, beside the <button> (never inside it). */
+    corner?: Snippet | null;
+    /** Keeps the corner control's row clear at its top, with no control there (a button beside one that has it). */
+    cornerRow?: boolean;
+    /** A new icon and label roll in (`rolling-swap`). */
+    rolling?: boolean;
+    /** The icon swings like a hand bell, once over this many ms (`button-swing`); null: still. */
+    swing?: number | null;
     /** The press's touch sound; the escalation plays `holdDone` (holdSounds). */
     sound?: UiSound | null;
     ontap?: () => void;
@@ -108,6 +126,10 @@
     how = null,
     busy = false,
     children,
+    corner = null,
+    cornerRow = false,
+    rolling = false,
+    swing = null,
     sound = 'big',
     ontap,
     onescalate,
@@ -160,8 +182,11 @@
   const describedBy = $derived(
     [note ? `${uid}-note` : null, elapsed ? `${uid}-elapsed` : null, howText ? `${uid}-how` : null, rest['aria-describedby'] ?? null].filter(Boolean).join(' ') || undefined,
   );
+  /** The corner control's width, so the badge and the elapsed pill sit after it. */
+  let cornerWidth = $state(0);
 </script>
 
+{#snippet face()}
 <button
   bind:this={element}
   {...rest}
@@ -172,12 +197,15 @@
   data-size={size}
   data-icon-placement={iconPlacement}
   data-ring={ring ?? undefined}
+  data-corner={corner ? '' : undefined}
+  data-corner-row={!corner && cornerRow ? '' : undefined}
+  data-swing={swing === null ? undefined : ''}
   data-touch="none"
   data-state={hold.state.phase}
   data-sunk={hold.state.phase !== 'idle' || undefined}
   data-strip={level2 ? (level2On ? 'on' : 'idle') : undefined}
   data-anim="press {level2 ? 'escalate-hold' : 'long-press-confirm'}{level2On && pulse !== null ? ' suspense-hold' : ''}"
-  style="--progress: {hold.progress}; --pulse-progress: {pulse ?? 0}"
+  style="--progress: {hold.progress}; --pulse-progress: {pulse ?? 0}{corner ? `; --two-level-corner-w: ${cornerWidth}px` : ''}{swing === null ? '' : `; --button-swing-ms: ${swing}ms`}"
   aria-pressed={active !== null}
   aria-busy={busy || undefined}
   aria-labelledby={sub ? `${uid}-label ${uid}-sub` : `${uid}-label`}
@@ -192,10 +220,10 @@
     <span class="button__body">
       <span class="button__head">
         {#if icon}
-          <span class="button__icon" aria-hidden="true"><Icon name={icon} outline /></span>
+          <span class="button__icon" aria-hidden="true">{#if rolling}<RollingIcon name={icon} outline />{:else}<Icon name={icon} outline />{/if}</span>
         {/if}
         <span class="button__words">
-          <span class="button__label" id="{uid}-label">{label}</span>
+          <span class="button__label" id="{uid}-label">{#if rolling}<RollingNumber value={label} />{:else}{label}{/if}</span>
           {#if sub}<span class="button__sub" id="{uid}-sub">{sub}</span>{/if}
         </span>
         {#if busy}<span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>{/if}
@@ -228,4 +256,14 @@
     {/if}
   </span>
 </button>
+{/snippet}
+
+{#if corner}
+  <span class="two-level-host" data-color={color}>
+    {@render face()}
+    <span class="two-level__corner" bind:clientWidth={cornerWidth}>{@render corner()}</span>
+  </span>
+{:else}
+  {@render face()}
+{/if}
 {#if howText}<span class="visually-hidden" id="{uid}-how">{howText}</span>{/if}

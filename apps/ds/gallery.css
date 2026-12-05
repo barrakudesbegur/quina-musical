@@ -272,6 +272,14 @@
   max-width: 22rem;
 }
 
+/* A row of small controls side by side (B1's small switches) */
+.ds-gallery__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 /* A row of Wii keys (B5), with room for the hold rings */
 .ds-gallery__keys {
   display: flex;

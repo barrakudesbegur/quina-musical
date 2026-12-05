@@ -1,0 +1,44 @@
+/*
+ * E10 · RollingIcon (RollingIcon.svelte): one grid cell that clips above and below only, as RollingNumber's columns do
+ * (rolling-number.css, whose keyframes it plays): the new icon in the flow, the old one over it in the same cell while
+ * they roll. Motion: ANIMATIONS.md › Controls `rolling-swap`. Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.rolling-icon) {
+  --roll-dur: var(--dur-roll, 260ms);
+  --roll-bleed: 0.3em;
+}
+
+.rolling-icon {
+  display: inline-grid;
+  padding-block: var(--roll-bleed);
+  margin-block: calc(-1 * var(--roll-bleed));
+  overflow-x: visible;
+  overflow-y: clip;
+}
+
+.rolling-icon__face {
+  display: inline-flex;
+  grid-area: 1 / 1;
+}
+
+/* The old icon over the new one; still, it never shows (reduced motion: the icon changes at once). */
+.rolling-icon__face--old {
+  visibility: hidden;
+}
+
+/* rolling-swap: the new icon comes up from below as the old one leaves upwards (RollingNumber's `up`). */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .rolling-icon[data-roll] > .rolling-icon__face {
+    --roll-dir: 1;
+    animation: rolling-number-in var(--roll-dur) var(--ease-out) backwards;
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .rolling-icon[data-roll] > .rolling-icon__face--old {
+    visibility: visible;
+    animation-name: rolling-number-out;
+    animation-fill-mode: both;
+  }
+}
+}

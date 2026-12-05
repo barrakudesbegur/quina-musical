@@ -8,6 +8,10 @@ import type { IconName, PaletteColor, UiSound } from './types.ts';
  *  line of text; `track`: the track alone, the label its accessible name but not drawn (the Futur tab's, F37). */
 export type SwitchLayout = 'row' | 'inline' | 'track';
 
+/** B1 · Switch's size: `m` the menus' (a 50×30 track on the console, 56×32 on the phone); `s` a control's corner (a
+ *  40×24 track whatever the surface: the console's chime switch on Parlem, 5 Dec 2026), still a 44 px tap target. */
+export type SwitchSize = 'm' | 's';
+
 /** The sounds of turning it on and off; `null` is silent (the phone's «Sons» plays its own). */
 export interface SwitchSound {
   readonly on: UiSound;

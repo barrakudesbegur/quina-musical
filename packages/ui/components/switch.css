@@ -30,6 +30,17 @@
   --switch-dur: var(--dur-switch-toggle, 160ms);
 }
 
+/* ---- the small one (`size="s"`, 5 Dec 2026: a control's corner, the console's chime switch on Parlem): a 40×24 track
+   and a 16 px knob on every surface (after the phone's scale, so it wins there too), its icon at the note's size. The
+   button stays the 44 px tap target, taller than the track it draws ------------------------------------------------ */
+:where(.switch[data-size='s']) {
+  --switch-track-w: 40px;
+  --switch-track-h: 24px;
+  --switch-knob: 16px;
+  --switch-gap: var(--space-1);
+  --switch-label-size: var(--text-sm);
+}
+
 /* ---- the control ------------------------------------------------------------------------------------------------ */
 .switch {
   display: flex;

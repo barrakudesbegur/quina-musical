@@ -7,7 +7,8 @@
   `layout`: `row` (the label, then the track at its end: the menus), `inline` (the same in a line of words, no
   stretch), `track` (the track alone: the label is still its accessible name, never drawn; the Futur tab's, where the
   tab already says what it shows, the user's F37). (The `embedded` drawing went with «Seguides»' switch, D368; D84: no
-  unused variants.)
+  unused variants.) `size`: `m` (the menus'), or `s` for a control's corner (the console's chime switch on Parlem, 5 Dec
+  2026: a 40×24 track and its icon, on any surface), whose tap target stays 44 px tall, more than it draws.
   The knob is centred on the track by the layout, never by a hand-set offset (#35: the board's phone tracks had it
   1 px from the top of a 26 px inside). Sizes are custom properties in :where() (switch.css), set by the density.
   Motion: ANIMATIONS.md › switch-toggle (the knob slides with motion allowed; the track's colour fades either way).
@@ -15,7 +16,7 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import Icon from '../icons/Icon.svelte';
-  import type { SwitchLayout, SwitchSound } from './control-types.ts';
+  import type { SwitchLayout, SwitchSize, SwitchSound } from './control-types.ts';
   import type { IconName } from './types.ts';
   import './switch.css';
 
@@ -26,6 +27,7 @@
     icon?: IconName | null;
     note?: string | null;
     layout?: SwitchLayout;
+    size?: SwitchSize;
     disabled?: boolean;
     sound?: SwitchSound | null;
     onchange?: (on: boolean) => void;
@@ -38,6 +40,7 @@
     icon = null,
     note = null,
     layout = 'row',
+    size = 'm',
     disabled = false,
     sound = { on: 'switchOn', off: 'switchOff' },
     onchange,
@@ -58,6 +61,7 @@
   role="switch"
   class="switch {className}"
   data-layout={layout}
+  data-size={size}
   data-checked={checked || undefined}
   data-touch={sound ? (checked ? sound.off : sound.on) : 'none'}
   aria-checked={checked}

@@ -106,6 +106,7 @@
   <p class="ds-prose">
     An on/off setting: <code>checked</code> (from the parent; a press asks for the opposite through <code>onchange</code>),
     <code>label</code>, <code>note</code>, <code>icon</code>, <code>layout</code> (row | inline | track: the track alone, its label the accessible name),
+    <code>size</code> (m | s: a control’s corner, a 40×24 track on any surface whose tap target stays 44 px tall),
     <code>disabled</code>, <code>sound</code>. The knob is centred by the track’s layout (#35). A setting has no
     stripes: they mark a temporary «on» (R3), such as «Seguides» on «Destapa» (D368).
   </p>
@@ -118,6 +119,8 @@
     {@render cell('inline, with an icon', s3)}
     {#snippet s8()}<Switch layout="track" label="Visible" checked={on} onchange={(v) => (on = v)} />{/snippet}
     {@render cell('track: no label or icon drawn; «Visible» is its name (the Futur tab, F37)', s8)}
+    {#snippet s9()}<span class="ds-gallery__row"><Switch size="s" layout="track" icon="bell" label="Campaneta" checked={on} onchange={(v) => (on = v)} /><Switch size="s" layout="track" icon="bell" label="Campaneta" checked={!on} onchange={(v) => (on = !v)} /><Switch size="s" layout="track" icon="bell" label="Campaneta" checked disabled /></span>{/snippet}
+    {@render cell('size s, the track and its icon: a control’s corner (the chime switch on Parlem, 5 Dec 2026); on, off, disabled', s9)}
     {#snippet s4()}<Switch label="Sacsejar per fer Suspens" note="Amb B premut, 3 cops" checked={false} disabled />{/snippet}
     {@render cell('disabled', s4)}
     {#snippet s7()}<Switch label="Un nom molt llarg per a un ajust que no hi cap en una sola línia de cap manera" checked={off} onchange={(v) => (off = v)} />{/snippet}

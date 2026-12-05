@@ -1,8 +1,8 @@
 /*
  * A3 · TwoLevelButton (components-v2.md § 2; TwoLevelButton.svelte), on Button's parts (button.css): the body is a
- * Button's, the strip at its foot is level 2. Motion: ANIMATIONS.md › escalate-hold, suspense-hold, throw-hold,
- * throw-on, pattern-pan. Every size is a custom property in :where(), so an app's context (the console's cluster,
- * its break line, its top row) tunes it by variables.
+ * Button's, the strip at its foot is level 2, a `corner` control over its top-left corner. Motion: ANIMATIONS.md ›
+ * escalate-hold, suspense-hold, throw-hold, throw-on, pattern-pan, rolling-swap, button-swing. Every size is a custom
+ * property in :where(), so an app's context (the console's cluster, its break line, its top row) tunes it by variables.
  */
 
 @layer components {
@@ -246,5 +246,96 @@
 
 .two-level__elapsed[data-after-badge] {
   left: calc(var(--corner-inset) + 28px + var(--space-1));
+}
+
+/* ---- the corner control (`corner`, 5 Dec 2026: the console's chime Switch on Parlem) ------------------------------
+   Beside the <button> in one box (a control is never inside another), over the body's top-left corner at the corner
+   inset from both edges (R7), as the Wii keys sit in the top-right one. It is centred on a row of
+   --two-level-corner-size: its own box may be taller (the Switch's 44 px tap target) and reach past that row equally
+   above and below. The body keeps the row clear at its top (the button grows by it), and the badge and the elapsed
+   pill sit after it. `cornerRow` keeps the same row clear on a button with no corner control (Aguanta beside Parlem, so
+   the pair's words line up). It rides the face: down with it when it sinks (R4's travel), back up with its spring. */
+:where(.two-level-host, .two-level) {
+  --two-level-corner-size: 24px;
+}
+
+:where(.two-level-host) {
+  /* The face's frame and its travel, as button.css draws a TwoLevelButton (always solid, sizes m and l): the piece's
+     border, and --ds-drop (6 px) less 1 px (resources.css › R4) */
+  --two-level-frame: var(--line-width-bold);
+  --two-level-travel: 5px;
+}
+
+.two-level-host {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The button that keeps the row is the container its narrow rule (below) measures. */
+:where(.two-level:is([data-corner], [data-corner-row])) {
+  container: two-level / inline-size;
+}
+
+.two-level:is([data-corner], [data-corner-row]) > .button__piece {
+  --button-pad-top: calc(var(--corner-inset) + var(--two-level-corner-size) + var(--space-1));
+}
+
+.two-level__corner {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--two-level-frame) + var(--corner-inset));
+  left: calc(var(--two-level-frame) + var(--corner-inset));
+  display: flex;
+  align-items: center;
+  height: var(--two-level-corner-size);
+  /* On the face: the face's own colours (the box carries the button's palette), not the ground's, in both themes: its
+     icon in the face's contrast colour, a Switch's off track in the face's pale tint (the strip's) */
+  color: var(--palette-contrast);
+}
+
+.two-level__corner .switch {
+  --switch-off: var(--palette-pale, var(--color-snow));
+}
+
+.two-level[data-corner] :is(.two-level__badge, .two-level__elapsed) {
+  left: calc(var(--corner-inset) + var(--two-level-corner-w, 0px) + var(--space-2));
+}
+
+.two-level[data-corner] .two-level__elapsed[data-after-badge] {
+  left: calc(var(--corner-inset) + var(--two-level-corner-w, 0px) + var(--space-2) + 28px + var(--space-1));
+}
+
+/* A narrow button (a phone's Parlem): the corner control, the badge, the time and the keys in the other corner don't fit
+   one row, so the badge and the time take a row of their own under the control, at the same inset; the body keeps both
+   rows clear always, so nothing moves when they come (F39), and so does a `cornerRow` button beside it */
+@container two-level (inline-size < 16rem) {
+  .two-level:is([data-corner], [data-corner-row]) > .button__piece {
+    --button-pad-top: calc(var(--corner-inset) + var(--two-level-corner-size) + var(--space-1) + 28px + var(--space-1));
+  }
+
+  .two-level[data-corner] :is(.two-level__badge, .two-level__elapsed) {
+    top: calc(var(--corner-inset) + var(--two-level-corner-size) + var(--space-1));
+    left: var(--corner-inset);
+  }
+
+  .two-level[data-corner] .two-level__elapsed[data-after-badge] {
+    left: calc(var(--corner-inset) + 28px + var(--space-1));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .two-level__corner {
+    transition: translate var(--dur-press-up) var(--ease-bounce);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full'])
+    :is(.two-level:active:not(:disabled), .two-level[aria-pressed='true'], .two-level[aria-busy='true'], .two-level[data-sunk])
+    + .two-level__corner {
+    translate: 0 var(--two-level-travel);
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--ease-out);
+  }
 }
 }
