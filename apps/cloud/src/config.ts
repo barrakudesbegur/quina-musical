@@ -1,5 +1,6 @@
 // Every tunable of the cloud and the laptop's cloud link. The phones' own tunables (reconnect, offline notice,
 // card cap) live in the public feed contract (protocol/public.ts `PUBLIC_FEED`), because the player app shares them.
+import { PUBLIC_FEED } from '@quina/protocol';
 
 export const CLOUD = Object.freeze({
   /** The most entries one `link.journal` upload may carry. The link sends bigger backlogs in several. */
@@ -13,8 +14,8 @@ export const CLOUD = Object.freeze({
    * every `linkKeepaliveMs` when it has nothing else to say, so a silence means the connection is gone.
    */
   showSilenceMs: 50_000,
-  /** The longest banner Admin may send to every phone. */
-  maxNoticeLength: 200,
+  /** The longest «Avís» (Admin's banner, a console's) every phone may get: the public feed's. */
+  maxNoticeLength: PUBLIC_FEED.maxNoticeLength,
   /** The largest Game plan Admin may save (bytes of JSON). Logos are files, never inside it. */
   maxPlanBytes: 256 * 1024,
   /** How many replaced plans the GameRoom keeps (newest first, at most maxPlanBytes each), to restore a bad save. */

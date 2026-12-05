@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { WebSocketServer, type WebSocket as ServerSocket } from 'ws';
-import { PROTOCOL_VERSION, readLinkCloud, type LinkCloud } from '@quina/protocol';
+import { PROTOCOL_VERSION, noticeSetMessage, readLinkCloud, type LinkCloud } from '@quina/protocol';
 import { CloudLink } from '../../laptop/link.ts';
 import { fakeRelay } from '../../loadtest/fake-relay.ts';
 import { freePort } from '../../loadtest/dev-server.ts';
@@ -24,7 +24,7 @@ async function until(what: string, check: () => boolean, timeoutMs = 5000): Prom
 /** A stand-in cloud: the laptop's socket, and /api/stats answering `phones`, with the headers it was asked with. */
 async function fakeCloud() {
   const port = await freePort();
-  const state = { phones: 0, statsHeaders: [] as http.IncomingHttpHeaders[] };
+  const state = { phones: 0, statsHeaders: [] as http.IncomingHttpHeaders[], heard: [] as Record<string, unknown>[] };
   const sockets = new Set<ServerSocket>();
   const wss = new WebSocketServer({ noServer: true });
   const server = http.createServer((req, res) => {
@@ -36,6 +36,7 @@ async function fakeCloud() {
     if (req.url !== '/ws/show') return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
       sockets.add(ws);
+      ws.on('message', (data) => state.heard.push(JSON.parse(String(data)) as Record<string, unknown>));
       ws.on('close', () => sockets.delete(ws));
     });
   });
@@ -111,6 +112,41 @@ test('the link tells the relay which online projector screens are on, as the clo
     cloud.drop();
     await until('offline', () => said().at(-1)?.online === false);
     assert.deepEqual(said().at(-1), { online: false, phones: null, screens: [] }, 'offline, no screen is online');
+  } finally {
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});
+
+test("the phones' «Avís»: a console's notice.set goes up as link.notice; the cloud's cloud.notice rides on link.cloud, gone once it drops", async () => {
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud();
+  const link = new CloudLink({
+    relayUrl: relay.url, cloudUrl: cloud.url, cloudHeaders: {}, dataDir: tempDir('quina-link-notice-'),
+    clientId: 'laptop-test', log: () => {}, random: () => 1, reconnectFirstMs: 5000, reconnectCapMs: 5000, phonesEveryMs: 60_000,
+  });
+  const said = () => relay.received.map(readLinkCloud).filter((m): m is LinkCloud => m !== null);
+  const ups = () => cloud.state.heard.filter((m) => m.type === 'link.notice');
+  try {
+    link.start();
+    await until('the link online', () => said().some((m) => m.online));
+    assert.equal(said().at(-1)?.notice, undefined, 'not known until the cloud says');
+    cloud.send({ type: 'cloud.notice', notice: null });
+    await until('none up', () => said().at(-1)?.notice?.text === null);
+    relay.emit(noticeSetMessage('  El bar tanca a les 00:30 '));
+    await until('link.notice', () => ups().length === 1);
+    assert.equal(ups()[0]?.notice, 'El bar tanca a les 00:30');
+    assert.equal(typeof ups()[0]?.sentAtMs, 'number');
+    relay.emit({ v: PROTOCOL_VERSION, type: 'notice.set', notice: 'x'.repeat(201) });
+    relay.emit(noticeSetMessage(null));
+    await until('the «Treu»', () => ups().length === 2);
+    assert.equal(ups()[1]?.notice, null, 'the long one never went up');
+    cloud.send({ type: 'cloud.notice', notice: 'El bar tanca a les 00:30' });
+    await until('the answer on link.cloud', () => said().at(-1)?.notice?.text === 'El bar tanca a les 00:30');
+    cloud.drop();
+    await until('offline', () => said().at(-1)?.online === false);
+    assert.deepEqual(said().at(-1), { online: false, phones: null, screens: [] }, 'offline: not known');
   } finally {
     link.stop();
     await relay.close();

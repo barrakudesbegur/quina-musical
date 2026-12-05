@@ -125,6 +125,7 @@ describe('the laptop and the phones', () => {
     expect(await client.next()).toMatchObject({ type: 'cloud.consoles' });
     expect(await client.next()).toMatchObject({ type: 'cloud.screens' });
     expect(await client.next()).toMatchObject({ type: 'cloud.plan' });
+    expect(await client.next()).toMatchObject({ type: 'cloud.notice' });
     view = await p.view();
     expect(view.state.gameId).toBe('g-a');
     expect(view.state.winners).toHaveLength(2);
@@ -157,7 +158,7 @@ describe('the laptop and the phones', () => {
     expect(view.state.interval).toEqual({ nextRound: 2, sinceMs: guideSince, guideEndMs: guideSince + BREAK_GUIDE_SEC * 1000 });
     // A laptop switching to the other Game: the end the presenters set (F31).
     client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId: 'g-moved', lastSeq: moved.entries.length, sentAtMs: now() });
-    await client.until(isType('cloud.plan'), 'the greeting');
+    await client.until(isType('cloud.notice'), 'the greeting');
     view = await p.view();
     expect(view.state.gameId).toBe('g-moved');
     expect(view.state.interval).toEqual({ nextRound: 2, sinceMs: movedSince, guideEndMs: movedEnd });
@@ -188,6 +189,7 @@ describe('the laptop and the phones', () => {
     expect(await client.next()).toMatchObject({ type: 'cloud.consoles' });
     expect(await client.next()).toMatchObject({ type: 'cloud.screens' });
     expect(await client.next()).toMatchObject({ type: 'cloud.plan' });
+    expect(await client.next()).toMatchObject({ type: 'cloud.notice' });
     view = await p.view();
     expect(view.state.gameId).toBe('g-quiet');
     expect(view.state.announceWins).toBe(false);
@@ -1215,6 +1217,70 @@ describe("Admin and the phones", () => {
     expect((await SELF.fetch('https://quina.example/api/notice')).status).toBe(403);
     expect((await SELF.fetch('https://quina.example/api/phones')).status).toBe(403);
     expect((await SELF.fetch('https://quina.example/api/notice', { method: 'PUT', body: '{"notice":"hack"}' })).status).toBe(403);
+  });
+});
+
+describe("the phones' «Avís» from a console's menu (protocol notice.ts)", () => {
+  const notices = (messages: unknown[]) => messages.filter(isType('notice.now')) as { notice: string | null }[];
+  /** None up to start with (Admin's test before leaves one). */
+  const clearNotice = async () => expect((await SELF.fetch(`${BASE}/api/notice`, { method: 'PUT', body: JSON.stringify({ notice: null }) })).status).toBe(200);
+
+  it("a console through the cloud sets it as Admin does; every console and the laptop hear it, and a console's hello says it", async () => {
+    await evictDurableObject(roomOf(env), { webSockets: 'close' });
+    await clearNotice();
+    const { client: link } = await laptop(null);
+    const p = await phone();
+    const tablet = await connect('/ws/console');
+    tablet.send({ v, type: 'hello', role: 'tablet', clientId: 'Tauleta-3f2a' });
+    const greeting = await tablet.until(isType('relay.clients'), 'the greeting');
+    expect(notices(greeting)).toEqual([expect.objectContaining({ notice: null })]);
+    expect((await p.view()).state.notice).toBeNull();
+    await link.until(isType('cloud.consoles'), 'the console joins');
+
+    tablet.send({ v, type: 'notice.set', notice: '  El bar tanca a les 00:30  ' });
+    expect(notices(await tablet.until(isType('notice.now'), 'notice.now'))).toEqual([expect.objectContaining({ notice: 'El bar tanca a les 00:30' })]);
+    expect((await p.view()).state.notice).toBe('El bar tanca a les 00:30');
+    expect(await link.until(isType('cloud.notice'), 'cloud.notice')).toContainEqual(expect.objectContaining({ type: 'cloud.notice', notice: 'El bar tanca a les 00:30' }));
+    expect(await getJson('/api/notice')).toEqual({ notice: 'El bar tanca a les 00:30' });
+
+    // The same again: nothing changes for the phones, but the console still gets its answer.
+    tablet.send({ v, type: 'notice.set', notice: 'El bar tanca a les 00:30' });
+    expect(notices(await tablet.until(isType('notice.now'), 'the answer'))).toEqual([expect.objectContaining({ notice: 'El bar tanca a les 00:30' })]);
+    // Too long: dropped, no answer, nothing changes.
+    tablet.send({ v, type: 'notice.set', notice: 'x'.repeat(201) });
+    // Admin's PUT reaches the console too.
+    expect((await SELF.fetch(`${BASE}/api/notice`, { method: 'PUT', body: JSON.stringify({ notice: null }) })).status).toBe(200);
+    expect(notices(await tablet.until(isType('notice.now'), "Admin's"))).toEqual([expect.objectContaining({ notice: null })]);
+    expect((await p.view()).state.notice).toBeNull();
+
+    const later = await connect('/ws/console');
+    later.send({ v, type: 'hello', role: 'admin', clientId: 'Mobil-admin-1' });
+    expect(notices(await later.until(isType('relay.clients'), 'its greeting'))).toEqual([expect.objectContaining({ notice: null })]);
+    await Promise.all([tablet, later, link].map(hangUp));
+  });
+
+  it("a console on the laptop's relay sets it through the link (link.notice), answered with cloud.notice; a bad one is refused", async () => {
+    await evictDurableObject(roomOf(env), { webSockets: 'close' });
+    await clearNotice();
+    const { client: link, greeting } = await laptop(null);
+    expect(greeting[3]).toMatchObject({ type: 'cloud.notice', notice: null });
+    const p = await phone();
+    link.send({ v, type: 'link.notice', notice: ' Tornem en 5 minuts ', sentAtMs: now() });
+    expect(await link.next()).toMatchObject({ type: 'cloud.notice', notice: 'Tornem en 5 minuts' });
+    expect((await p.view()).state.notice).toBe('Tornem en 5 minuts');
+    link.send({ v, type: 'link.notice', notice: 'x'.repeat(201), sentAtMs: now() });
+    expect(await link.next()).toMatchObject({ type: 'cloud.refused', detail: expect.stringContaining('link.notice') });
+    link.send({ v, type: 'link.notice', notice: 42, sentAtMs: now() });
+    expect(await link.next()).toMatchObject({ type: 'cloud.refused', detail: 'notice must be null or a text' });
+    link.send({ v, type: 'link.notice', notice: null, sentAtMs: now() });
+    expect(await link.next()).toMatchObject({ type: 'cloud.notice', notice: null });
+    expect((await p.view()).state.notice).toBeNull();
+    // A laptop connecting later hears it in its greeting.
+    link.send({ v, type: 'link.notice', notice: 'Bar obert', sentAtMs: now() });
+    await link.until(isType('cloud.notice'), 'cloud.notice');
+    const again = await laptop(null);
+    expect(again.greeting[3]).toMatchObject({ type: 'cloud.notice', notice: 'Bar obert' });
+    await hangUp(again.client);
   });
 });
 

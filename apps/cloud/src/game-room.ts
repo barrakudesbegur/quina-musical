@@ -15,7 +15,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   DEFAULT_SIDE,
+  NOTICE_SET_TYPE,
   PROTOCOL_VERSION,
+  noticeNowMessage,
+  readNoticeSet,
   checkCommand,
   checkGamePlan,
   isScreenClientId,
@@ -65,7 +68,7 @@ import {
   type PublicSnapshot,
   type PublicState,
 } from '@quina/protocol';
-import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkPlan } from './link-protocol.ts';
+import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkNotice, type LinkPlan } from './link-protocol.ts';
 import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
 import { devHostsOf } from './ordering/link.ts';
 import { PublicConfigStore } from './ordering/public-config-store.ts';
@@ -496,6 +499,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
         return this.onFetch(ws, link);
       case 'link.plan':
         return this.onLinkPlan(ws, link, ctx, now);
+      case 'link.notice':
+        return this.onLinkNotice(ws, link);
       case 'link.ping':
         return;
     }
@@ -589,6 +594,13 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.reply(ws, this.consolesMessage(null));
     this.reply(ws, this.screensMessage(null));
     this.reply(ws, { type: 'cloud.plan', plan: this.room.plan ?? null, savedAtMs: this.planSavedAtMs() });
+    this.reply(ws, { type: 'cloud.notice', notice: this.room.feed.state.notice });
+  }
+
+  /** The phones' «Avís» from a console on the laptop's relay: as Admin's PUT; setNotice answers it (cloud.notice). */
+  private onLinkNotice(ws: WebSocket, link: LinkNotice): void {
+    const saved = this.setNotice(link.notice);
+    if (!saved.ok) this.refuse(ws, `link.notice: ${saved.error}`, null);
   }
 
   private onJournal(ws: WebSocket, upload: LinkJournal, ctx: ProjectionContext): void {
@@ -848,10 +860,18 @@ export class GameRoom extends DurableObject<RoomEnv> {
       ws.serializeAttachment({ ...attachment, consoleRole: m.role, clientId } satisfies ConsoleAttachment);
       if (this.lastState) this.send(ws, this.lastState);
       this.send(ws, JSON.stringify(this.planMessage()));
+      this.send(ws, JSON.stringify(noticeNowMessage(this.room.feed.state.notice)));
       return this.consolesChanged(null);
     }
-    if (m.type !== 'cmd') return;
+    if (m.type !== 'cmd' && m.type !== NOTICE_SET_TYPE) return;
     if (attachment.clientId === null) return ws.close(CLOSE.badHello, 'say hello first');
+    // The phones' «Avís» from the console's menu (protocol notice.ts): as Admin's PUT /api/notice. One the cloud wouldn't
+    // take (too long) is dropped; the console's field never sends one.
+    if (m.type === NOTICE_SET_TYPE) {
+      const notice = readNoticeSet(parsed);
+      if (notice) this.setNotice(notice.text);
+      return;
+    }
     // The test tools stay on the laptop: refused here, so they never reach the show laptop.
     if (isLaptopOnlyCommand(parsed)) {
       return this.rejectCommand(ws, typeof m.reqId === 'string' ? m.reqId : null, m.cmd as string, 'invalid', "test tools work only on the laptop's consoles");
@@ -1274,7 +1294,19 @@ export class GameRoom extends DurableObject<RoomEnv> {
     }
     const text = typeof notice === 'string' && notice.trim() ? notice.trim() : null;
     if (text !== this.room.feed.state.notice) this.publishSaved([{ kind: 'notice', notice: text }]);
+    this.tellNotice();
     return { ok: true };
+  }
+
+  /**
+   * The phones' «Avís» as it is now, to the consoles here (notice.now) and the laptop's link (cloud.notice, for the
+   * relay's consoles): after every save, changed or not, so the console that set it sees it land.
+   */
+  private tellNotice(): void {
+    const notice = this.room.feed.state.notice;
+    const text = JSON.stringify(noticeNowMessage(notice));
+    for (const consoleWs of this.consoles()) this.send(consoleWs, text);
+    for (const show of this.sockets('show')) this.reply(show, { type: 'cloud.notice', notice });
   }
 
   setSoundsDefault(soundsDefault: unknown): SettingSave {

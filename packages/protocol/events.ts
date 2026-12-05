@@ -36,6 +36,7 @@ import type { DrumMotionKind, DrumSolve, FakeOutSide } from './drum.ts';
 import type { JournalEntry } from './journal.ts';
 import type { GamePlan } from './plan.ts';
 import type { OutOfPlay } from './out-of-play.ts';
+import { readPhonesNotice, type PhonesNotice } from './notice.ts';
 
 // ---- the `state` snapshot -----------------------------------------------------------------------------
 export interface SongRef {
@@ -1299,7 +1300,9 @@ export function readCloudConsoles(message: unknown): string[] | null {
  * relay on its socket on every (re)connect and whenever it changes; the relay accepts it only from the `cloud` socket,
  * keeps the latest and sends it to its paired consoles (tablet, admin: the supervisor too) on change and on their hello,
  * `{ online: false, phones: null, screens: [] }` while no link is on it. Never sent to the cloud, the show page or a
- * projector page. A link from before `screens` sends none: read as no online screens.
+ * projector page. A link from before `screens` sends none: read as no online screens. `notice` is the «Avís» the phones
+ * show (notice.ts), as the cloud told the link (`cloud.notice`): absent while the link doesn't know it (offline, a cloud
+ * or a link from before it).
  */
 export const LINK_CLOUD_TYPE = 'link.cloud';
 /** The most phones a `link.cloud` may count; more reads as unknown. */
@@ -1315,6 +1318,8 @@ export interface LinkCloud {
   phones: number | null;
   /** The online projector screens, each once, by number; none while offline. */
   screens: OnlineScreen[];
+  /** The phones' «Avís» as the cloud has it; absent when not known (never while offline). */
+  notice?: PhonesNotice;
 }
 
 export interface LinkCloudMessage extends LinkCloud {
@@ -1324,6 +1329,7 @@ export interface LinkCloudMessage extends LinkCloud {
 
 export const linkCloudMessage = (s: LinkCloud): LinkCloudMessage => ({
   v: PROTOCOL_VERSION, type: LINK_CLOUD_TYPE, online: s.online, phones: s.online ? s.phones : null, screens: s.online ? s.screens : [],
+  ...(s.online && s.notice ? { notice: { text: s.notice.text } } : {}),
 });
 
 /** The screen number of a `screen-N` client id, or null. */
@@ -1345,13 +1351,14 @@ export function readOnlineScreens(value: unknown): OnlineScreen[] {
 }
 
 /** A `link.cloud` message (untrusted), or null. A count that isn't a whole number from 0 to LINK_CLOUD_PHONES_MAX reads as
- * unknown, and so does any count while offline; offline, no screen is online. */
+ * unknown, and so does any count while offline; offline, no screen is online and the Avís is unknown, as is a malformed one. */
 export function readLinkCloud(message: unknown): LinkCloud | null {
   if (!message || typeof message !== 'object') return null;
   const m = message as Record<string, unknown>;
   if (m.v !== PROTOCOL_VERSION || m.type !== LINK_CLOUD_TYPE || typeof m.online !== 'boolean') return null;
   const phones = Number.isInteger(m.phones) && (m.phones as number) >= 0 && (m.phones as number) <= LINK_CLOUD_PHONES_MAX ? (m.phones as number) : null;
-  return { online: m.online, phones: m.online ? phones : null, screens: m.online ? readOnlineScreens(m.screens) : [] };
+  const notice = m.online ? readPhonesNotice(m.notice) : undefined;
+  return { online: m.online, phones: m.online ? phones : null, screens: m.online ? readOnlineScreens(m.screens) : [], ...(notice ? { notice } : {}) };
 }
 
 /** What the relay's consoles hear of the cloud (`link.cloud`), from what each cloud link on it last said (null: nothing

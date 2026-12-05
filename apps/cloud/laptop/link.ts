@@ -9,7 +9,8 @@
 // their commands), so the engine lets go of a two-level button a cloud console held when it goes. It also tells the relay
 // whether it is online, how many phones follow the feed and which online projector screens are on (`link.cloud`, the
 // consoles' Núvol and Mòbils chips and the Mac app's Pantalles), the count read from the cloud's /api/stats every
-// `phonesEveryMs` while online, the screens as the cloud says them (`cloud.screens`).
+// `phonesEveryMs` while online, the screens as the cloud says them (`cloud.screens`), and the phones' «Avís» as the cloud
+// says it (`cloud.notice`). A console's «Avís» from the relay (protocol `notice.set`) goes up as `link.notice`.
 //
 // To the cloud it authenticates with an Access service token (headers, which a browser WebSocket can't set).
 // Offline, it keeps journalling to disk; on reconnect the cloud's ackSeq says where to resume. It also keeps the
@@ -26,7 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readOnlineScreens, type JournalEntry, type OnlineScreen } from '@quina/protocol';
+import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readNoticeSet, readOnlineScreens, type JournalEntry, type OnlineScreen, type PhonesNotice } from '@quina/protocol';
 import { LINK } from '../src/config.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
 import { FLOOD_CLOSE, reconnectDelayMs } from '@quina/protocol';
@@ -139,6 +140,8 @@ export class CloudLink {
   private readingPhones = false;
   /** The online projector screens, as the cloud last said (none since the cloud went). */
   private screens: OnlineScreen[] = [];
+  /** The phones' «Avís» as the cloud last said it (`cloud.notice`); null until it does, and while offline. */
+  private notice: PhonesNotice | null = null;
   /** The `link.cloud` last sent on the relay socket. */
   private sentLinkCloud = '';
   /** The plan's images: a fetch under way, one more asked for meanwhile (a new plan), and when the last one ended
@@ -230,6 +233,9 @@ export class CloudLink {
   private onRelayMessage(message: unknown): void {
     // The relay's plan changed (maybe Admin saved one on the laptop): the cloud may need it.
     if (message && typeof message === 'object' && (message as { type?: unknown }).type === 'relay.plan') return this.offerLocalPlan();
+    // A console's «Avís» (the relay hands it only to this socket): up to the cloud, which answers with cloud.notice.
+    const notice = readNoticeSet(message);
+    if (notice) return this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.notice', notice: notice.text, sentAtMs: this.options.now() });
     // The supervisor's screens and «Identifica», for the cloud's projector pages (the online screens).
     const screens = readScreensMessage(message);
     if (screens) {
@@ -356,6 +362,7 @@ export class CloudLink {
     this.fetching = null; // a fetch cut off is asked again after the next welcome
     this.phones = null;
     this.screens = [];
+    this.notice = null;
     this.cloudState = code === CLOSE.replaced ? 'replaced' : 'offline';
     this.sendLinkCloud();
   }
@@ -428,6 +435,9 @@ export class CloudLink {
       case 'cloud.screens':
         this.screens = readOnlineScreens(message.screens);
         return this.sendLinkCloud();
+      case 'cloud.notice':
+        this.notice = { text: typeof message.notice === 'string' ? message.notice : null };
+        return this.sendLinkCloud();
       case 'cloud.consoles': {
         const before = this.consoles;
         this.consoles = message.count;
@@ -457,11 +467,11 @@ export class CloudLink {
     if (this.relay?.readyState === WebSocket.OPEN) this.relay.send(JSON.stringify(cloudConsolesMessage(this.consoleIds)));
   }
 
-  /** Online, the phones on the feed and the online screens, to the relay for its consoles and the supervisor (protocol
+  /** Online, the phones on the feed, the online screens and the phones' «Avís», to the relay for its consoles and the supervisor (protocol
    * `link.cloud`): on a change, or `again`. */
   private sendLinkCloud(again = false): void {
     if (this.relay?.readyState !== WebSocket.OPEN) return;
-    const text = JSON.stringify(linkCloudMessage({ online: this.cloudState === 'online', phones: this.phones, screens: this.screens }));
+    const text = JSON.stringify(linkCloudMessage({ online: this.cloudState === 'online', phones: this.phones, screens: this.screens, ...(this.notice ? { notice: this.notice } : {}) }));
     if (!again && text === this.sentLinkCloud) return;
     this.sentLinkCloud = text;
     this.relay.send(text);

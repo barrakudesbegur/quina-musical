@@ -24,6 +24,8 @@ import type { PageBuild } from './site-version.ts';
 export const PUBLIC_FEED = Object.freeze({
   /** At most this many card numbers in `?cards=`; more are refused. */
   maxCardsPerPhone: 30,
+  /** The longest «Avís» on every phone (`notice`: Admin's banner, a console's menu, notice.ts); the cloud refuses longer. */
+  maxNoticeLength: 200,
   /** The highest card number a phone may name. */
   maxCardNumber: 9999,
   /** Phones show "Connexió perduda, tornem de seguida" once the laptop has been offline this long. */
@@ -204,7 +206,7 @@ export interface PublicState {
    * cheat sheet). Null until one is set.
    */
   plan: PublicPlan | null;
-  /** Admin's banner to every phone. */
+  /** The «Avís» on every phone: Admin's banner, or the presenters' from a console's menu (notice.ts). */
   notice: string | null;
   /** Admin's default for interface sounds; a player's own choice wins. */
   soundsDefault: boolean;

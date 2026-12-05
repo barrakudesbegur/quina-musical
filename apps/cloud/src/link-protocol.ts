@@ -11,6 +11,8 @@
 //                  link.fetch    send me a Game's entries from fromSeq (a new laptop, or a copy behind the cloud's)
 //                  link.plan     a Game plan saved on the laptop's network with no cloud (the relay's PUT /api/plan),
 //                                newer than the cloud's: the cloud takes it if it passes checkGamePlan for its edition
+//                  link.notice   the phones' «Avís» from a console on the laptop's relay (protocol notice.ts), or null
+//                                to clear it: the cloud takes it as Admin's PUT /api/notice, and answers cloud.notice
 //   cloud → link   cloud.welcome the cloud's edition, and the last entry it has for the hello's Game
 //                  cloud.ack     the last entry it has after an upload (send from ackSeq + 1)
 //                  cloud.need    entries are missing: send again from fromSeq
@@ -28,6 +30,9 @@
 //                                a copy: cloud-plan.json, which the relay pushes to the laptop's screens)
 //                  cloud.journal entries the link asked for, or Admin's resume pushed, in chunks (`done` on the last)
 //                  cloud.resume  Admin's manual resume: the show page should resume this Game (then cloud.journal)
+//                  cloud.notice  the phones' «Avís» (null: none): on the link's hello, after every change (Admin's, a
+//                                console's), and in answer to each link.notice; the link hands it to the relay in its
+//                                protocol `link.cloud`, for the consoles' menu. An older link ignores it
 // Close codes: 4001 another laptop connected (this one stops reconnecting), 4002 silent for too long,
 // 4400 a malformed hello.
 import {
@@ -114,7 +119,15 @@ export interface LinkPlan {
   sentAtMs: number;
 }
 
-export type LinkMessage = LinkHello | LinkJournal | LinkEvent | LinkPing | LinkFetch | LinkPlan;
+/** The phones' «Avís» from a console on the laptop's relay (protocol notice.ts): the text, or null to clear it. */
+export interface LinkNotice {
+  v: ProtocolVersion;
+  type: 'link.notice';
+  notice: string | null;
+  sentAtMs: number;
+}
+
+export type LinkMessage = LinkHello | LinkJournal | LinkEvent | LinkPing | LinkFetch | LinkPlan | LinkNotice;
 
 export interface CloudWelcome {
   v: ProtocolVersion;
@@ -225,7 +238,15 @@ export interface CloudResume {
   nowMs: number;
 }
 
-export type CloudMessage = CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume;
+/** The phones' «Avís» as the GameRoom has it (null: none). */
+export interface CloudNotice {
+  v: ProtocolVersion;
+  type: 'cloud.notice';
+  notice: string | null;
+  nowMs: number;
+}
+
+export type CloudMessage = CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume | CloudNotice;
 
 export const CLOSE = Object.freeze({
   /** Another laptop connected and took over: don't reconnect. */
@@ -271,6 +292,10 @@ export function checkLinkMessage(value: unknown): LinkCheck {
       if (!isTime(value.savedAtMs)) return { ok: false, error: 'savedAtMs must be a number' };
       if (!isRecord(value.plan)) return { ok: false, error: 'plan must be a Game plan' };
       return { ok: true, message: value as unknown as LinkPlan };
+    case 'link.notice':
+      // The length is the GameRoom's check (setNotice), as for Admin's PUT, so both refuse with the same words.
+      if (!(value.notice === null || typeof value.notice === 'string')) return { ok: false, error: 'notice must be null or a text' };
+      return { ok: true, message: value as unknown as LinkNotice };
     default:
       return { ok: false, error: `unknown message type ${String(value.type)}` };
   }
@@ -341,5 +366,5 @@ export function linkMessage<M extends LinkMessage>(body: Omit<M, 'v' | 'sentAtMs
 /** Accept a message from the cloud on the laptop. It trusts the cloud for the fields. */
 export function isCloudMessage(value: unknown): value is CloudMessage {
   if (!isRecord(value) || value.v !== PROTOCOL_VERSION || typeof value.type !== 'string') return false;
-  return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.journal', 'cloud.resume'].includes(value.type);
+  return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.journal', 'cloud.resume', 'cloud.notice'].includes(value.type);
 }

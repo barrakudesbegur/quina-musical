@@ -160,9 +160,11 @@ export async function laptop(gameId: string | null, lastSeq = 0) {
   client.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId, lastSeq, sentAtMs: now() });
   const welcome = (await client.next()) as CloudMessage;
   expect(welcome.type).toBe('cloud.welcome');
-  // The rest of the greeting: how many consoles listen, which online projector screens are on, and the Game plan.
-  const greeting = [(await client.next()) as CloudMessage, (await client.next()) as CloudMessage, (await client.next()) as CloudMessage];
-  expect(greeting.map((m) => m.type)).toEqual(['cloud.consoles', 'cloud.screens', 'cloud.plan']);
+  // The rest of the greeting: how many consoles listen, which online projector screens are on, the Game plan and the
+  // phones' «Avís».
+  const greeting: CloudMessage[] = [];
+  for (let i = 0; i < 4; i++) greeting.push((await client.next()) as CloudMessage);
+  expect(greeting.map((m) => m.type)).toEqual(['cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.notice']);
   return { client, welcome, greeting };
 }
 
