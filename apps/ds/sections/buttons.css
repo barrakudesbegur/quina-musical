@@ -8,6 +8,13 @@
   gap: var(--space-3);
 }
 
+/* «Ara sona»'s ⏮ ⏭ (IconButton stretch) under a 12rem picker: two equal halves of it */
+.ds-buttons__steps {
+  display: flex;
+  gap: var(--space-2);
+  inline-size: 12rem;
+}
+
 /* «Instal·la l'app» in a phone column's width, so its pill centres and its ✕ sits after it, as on the home */
 .ds-buttons__install {
   inline-size: min(100%, 22rem);

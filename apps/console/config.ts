@@ -49,8 +49,8 @@ export const CONSOLE = Object.freeze({
   /** An «Efectes» cell's light runs this long after its tap (ANIMATIONS.md › pad-playing): the snapshot has no playing
    *  effect yet; to replace with the engine's when Sound engine sends one. */
   padPlayingMs: 2000,
-  /** «Salta la cançó» stays busy until the new track takes over (the engine hands over on a downbeat), at most this long
-   *  (ANIMATIONS.md › music-skip). */
+  /** «Ara sona»'s ⏭ or ⏮ (the set's next track, or back to the one before) stays busy until the new track takes over (the
+   *  engine hands over on a downbeat), at most this long (ANIMATIONS.md › music-skip). */
   intervalSkipBusyMs: 15_000,
   /** «Ara sona»'s cover crossfades to the next track's or the throw song's (ANIMATIONS.md › music-cover-swap). */
   coverSwapMs: 400,
@@ -109,7 +109,7 @@ export const CONSOLE_COMMANDS = [
   'celebrationMusic', 'interval', 'endGame', 'pause',
   'intervalSkip', 'resumeAt', 'revealPrizes', 'setVolume', 'throw', 'storm', 'finale', 'finaleCue', 'getUpcoming',
   'intervalSet', 'intervalEnd', 'setAutoSound', 'soundTest', 'addCardsInPlay', 'removeCardsInPlay', 'twoLevelHold', 'padOpen', 'padPress', 'testReset', 'testJump',
-  'announce',
+  'announce', 'intervalBack',
 ] as const satisfies readonly CommandName[];
 export type ConsoleCommand = (typeof CONSOLE_COMMANDS)[number];
 

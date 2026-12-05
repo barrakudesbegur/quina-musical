@@ -71,8 +71,6 @@ export const ACTIONS = {
   nightStart: { color: colorOf('next'), size: 'l', icon: 'play', label: S.before.start, note: S.before.startNote },
   // The last round's Celebration (D364): «Acabar la nit» in Següent's place and look, a long press (LongPressButton).
   nightEnd: { color: colorOf('next'), size: 'l', icon: 'power', label: S.menu.end, note: S.menu.endNote },
-  // «Salta la cançó» in «Ara sona» while a set plays (F49): a plain button, busy (its dots) until the next track takes over.
-  intervalSkip: { color: 'grey', variant: 'soft', size: 'xs', icon: 'skip', label: S.intervalMusic.skip, sound: 'small' },
   // Stripes only while the song plays (R3, #20); the strip restarts it from its hook (D138).
   throw: { color: colorOf('throw'), pattern: 'stripes', icon: 'crossed-swords', label: CONCEPTS.throw.label, level2: { label: S.throws.restart, icon: 'restart' } },
   storm: { color: colorOf('storm'), pattern: 'stripes', icon: 'cloud-corn', label: CONCEPTS.storm.label, level2: { label: S.throws.restart, icon: 'restart' } },
@@ -192,6 +190,7 @@ export interface IconPreset {
   readonly floating?: boolean;
   readonly color?: 'surface' | 'navy' | 'grey' | 'red' | 'gold' | 'snow';
   readonly size?: 's' | 'm';
+  readonly stretch?: boolean;
   readonly tooltip?: boolean;
   readonly sound?: ButtonPreset['sound'];
 }
@@ -203,6 +202,10 @@ export const ICONS = {
   removeChip: { icon: 'close', size: 's', tooltip: true, sound: 'chipRemove' },
   /** The ✕ on a standing finalist while editing: floating over the nino, so a disc (D189). */
   removeFinalist: { icon: 'close', floating: true, tooltip: true, sound: 'chipRemove' },
+  /** «Ara sona»'s ⏮ and ⏭ while a set plays (5 Dec 2026, the user: "no lavel, just the icon"), side by side under the
+   *  Break's music picker and as wide as it together: the grey chip, each busy (its dots) until the new track takes over. */
+  intervalBack: { icon: 'skip-back', label: S.intervalMusic.back, color: 'grey', size: 's', stretch: true, tooltip: true },
+  intervalSkip: { icon: 'skip', label: S.intervalMusic.skip, color: 'grey', size: 's', stretch: true, tooltip: true },
 } as const satisfies Record<string, IconPreset>;
 
 /** The controls that show together on one screen: no two may share a Wii key (the registry test checks it). */

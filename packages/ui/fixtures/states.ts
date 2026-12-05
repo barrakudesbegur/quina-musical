@@ -656,7 +656,7 @@ const DESGRACIAT_FIXTURES: Record<string, (now: number) => DemoScript> = {
         next: null,
         round: { ...s.round, number: 4 },
         interval: { sinceMs: now - 40000, nextRound: 5, guideEndMs: now + 140000 },
-        intervalMusic: { set: 'breaks', track: { title: 'Last Christmas', artist: 'Wham!', index: 5, count: 24, cover: '/intervalcovers/breaks/last-christmas-wham.jpg', sinceMs: now - 25000 } },
+        intervalMusic: { set: 'breaks', track: { title: 'Last Christmas', artist: 'Wham!', index: 5, count: 24, cover: '/intervalcovers/breaks/last-christmas-wham.jpg', sinceMs: now - 25000, previous: true } },
         prizes: revealedUpTo(4),
       }),
     };
@@ -705,7 +705,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
    *  music's (IntervalMusic), never NowPlaying's «No sona cap cançó» beside it. */
   beforeMusic: (now) => {
     const s = FIXTURES.before(now).state as FullState;
-    return { state: { ...s, status: 'playing', intervalMusic: { set: 'breaks', track: { title: 'All I Want for Christmas Is You', artist: 'Mariah Carey', index: 1, count: 24, cover: '/intervalcovers/breaks/all-i-want-for-christmas-is-you-mariah-carey.jpg', sinceMs: now - 50000 } } } };
+    return { state: { ...s, status: 'playing', intervalMusic: { set: 'breaks', track: { title: 'All I Want for Christmas Is You', artist: 'Mariah Carey', index: 1, count: 24, cover: '/intervalcovers/breaks/all-i-want-for-christmas-is-you-mariah-carey.jpg', sinceMs: now - 50000, previous: false } } } };
   },
   roundStart: (now) => {
     const s = baseState(now);
@@ -1016,9 +1016,21 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
         current: null,
         next: null,
         interval: { sinceMs: now - 40000, nextRound: 4, guideEndMs: now + 140000 },
-        intervalMusic: { set: 'breaks', track: { title: 'Last Christmas', artist: 'Wham!', index: 3, count: 24, cover: '/intervalcovers/breaks/last-christmas-wham.jpg', sinceMs: now - 25000 } },
+        intervalMusic: { set: 'breaks', track: { title: 'Last Christmas', artist: 'Wham!', index: 3, count: 24, cover: '/intervalcovers/breaks/last-christmas-wham.jpg', sinceMs: now - 25000, previous: true } },
       }),
     };
+  },
+  /** The Break's first track (5 Dec 2026): nothing played before it in this Break, so «Ara sona»'s ⏮ is disabled. */
+  intervalFirst: (now) => {
+    const s = FIXTURES.interval(now).state as FullState;
+    return { state: { ...s, intervalMusic: { set: 'breaks', track: { title: 'All I Want for Christmas Is You', artist: 'Mariah Carey', index: 1, count: 24, cover: '/intervalcovers/breaks/all-i-want-for-christmas-is-you-mariah-carey.jpg', sinceMs: now - 8000, previous: false } } } };
+  },
+  /** A Break's track with long names (R9): each one line, cut with an ellipsis, never pushing the picker or ⏮ ⏭. */
+  intervalLong: (now) => {
+    const s = FIXTURES.interval(now).state as FullState;
+    const title = 'All I Want for Christmas Is You (Extended Holiday Mix, Live at Madison Square Garden)';
+    const artist = 'Mariah Carey, Michael Bublé, Ariana Grande & the London Symphony Orchestra';
+    return { state: { ...s, intervalMusic: { set: 'breaks', track: { title, artist, index: 7, count: 24, cover: null, sinceMs: now - 30000, previous: true } } } };
   },
   /**
    * The Break's last seconds (F31): its guide end 5 s away, so the ring reads «1», then «Ara» once it's reached; 10 s in
@@ -1090,7 +1102,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
    * (F23: the music note shows). */
   intervalPausa: (now) => {
     const s = FIXTURES.interval(now).state as FullState;
-    return { state: { ...s, intervalMusic: { set: 'pausa', track: { title: 'Snowman', artist: 'Sia', index: 2, count: 18, cover: null, sinceMs: now - 12000 } } } };
+    return { state: { ...s, intervalMusic: { set: 'pausa', track: { title: 'Snowman', artist: 'Sia', index: 2, count: 18, cover: null, sinceMs: now - 12000, previous: true } } } };
   },
   /** At the doors, the PA's sound test playing «Cançons amb Parlem» (D229), with the drum's ticks off (D237: «Sons
    *  automàtics»). */
@@ -1129,7 +1141,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   /** The end screen with the end music: «Tempesta» alone in the big place, no «Enrere» or «Comprovar» (D194, D199). */
   afterMusic: (now) => {
     const s = FIXTURES.after(now).state as FullState;
-    return { state: { ...s, intervalMusic: { set: 'end', track: { title: 'Feliz Navidad', artist: 'José Feliciano', index: 1, count: 50, cover: '/intervalcovers/breaks/feliz-navidad-jose-feliciano.jpg', sinceMs: now - 20000 } } } };
+    return { state: { ...s, intervalMusic: { set: 'end', track: { title: 'Feliz Navidad', artist: 'José Feliciano', index: 1, count: 50, cover: '/intervalcovers/breaks/feliz-navidad-jose-feliciano.jpg', sinceMs: now - 20000, previous: false } } } };
   },
   /** The end screen with «Tempesta» playing from its drop (D151, D153). */
   afterStorm: (now) => {

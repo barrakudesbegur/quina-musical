@@ -613,7 +613,9 @@ export const S = {
     title: CA.nowPlaying,
     sets: { breaks: 'Música del descans', pausa: 'Música de la pausa', end: 'Música del final' } satisfies Record<MusicSet, string>,
     waiting: 'Encara sona la música anterior; la llista entra tot seguit.',
-    skip: 'Salta la cançó',
+    /** ⏮ and ⏭, icons only (5 Dec 2026): their names, spoken and as the pointer's tooltip. */
+    back: 'Cançó anterior',
+    skip: 'Cançó següent',
     /** D228: in a break, which set plays (`intervalSet`); each break starts on the breaks' own. The picker's name
      *  (spoken), and its two options, short: the line above already says «Música del descans» or «… de la pausa». */
     pick: 'Música que sona',
@@ -1064,6 +1066,7 @@ export const S = {
     endGame: 'Acabar la nit',
     pause: 'Pausa',
     intervalSkip: 'Saltar cançó',
+    intervalBack: 'Cançó anterior',
     setVolume: 'Volum',
     throw: 'Llançament',
     storm: 'Tempesta',

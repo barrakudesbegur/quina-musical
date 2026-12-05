@@ -38,6 +38,13 @@
   const playing = { star: 1, drum: 1 };
   /** «Anunci» here rings for the user's chime's 6 s when tapped, as the state's `chime` would make it. */
   let ringing = $state(false);
+  /** ⏭ here is busy for 3 s once tapped, as «Ara sona»'s is until the next track takes over. */
+  let stepping = $state(false);
+  function step(): void {
+    if (stepping) return;
+    stepping = true;
+    setTimeout(() => (stepping = false), 3000);
+  }
   function ring(): void {
     if (ringing) return;
     ringing = true;
@@ -203,7 +210,7 @@
 
 <section class="ds-gallery__section ds-buttons" aria-labelledby="a7">
   <h2 id="a7">A7 · IconButton</h2>
-  <p class="ds-prose">Only an icon; its label is the accessible name. Framed: its 3D edge is the fill’s own shade, never ink black (R2, #32). Bare: the icon travels when pressed (#33). Floating: the paper disc.</p>
+  <p class="ds-prose">Only an icon; its label is the accessible name (and with <code>tooltip</code> the pointer’s tooltip). Framed: its 3D edge is the fill’s own shade, never ink black (R2, #32). Bare: the icon travels when pressed (#33). Floating: the paper disc. <code>stretch</code> (5 Dec 2026): a framed one as wide as its slot, its height the size’s, so two make a row of equal halves. <code>busy</code>: the pressed look held, Button’s three dots stepping in the icon’s place, as wide as it (ANIMATIONS.md › busy).</p>
   <div class="ds-gallery__grid">
     {#each ['surface', 'navy', 'grey', 'red', 'gold', 'snow'] as const as color (color)}
       {#snippet ib()}<IconButton icon="cog" label="Ajustos" {color} />{/snippet}
@@ -219,6 +226,12 @@
     {@render cell('floating: the disc, a 44 px hit area', ib4)}
     {#snippet ib5()}<IconButton icon="close" label="Tancar" disabled />{/snippet}
     {@render cell('disabled', ib5)}
+    {#snippet ib6()}<span class="ds-buttons__steps"><IconButton {...ICONS.intervalBack} /><IconButton {...ICONS.intervalSkip} busy={stepping} onclick={step} /></span>{/snippet}
+    {@render cell('stretch · grey, s: «Ara sona»’s ⏮ ⏭, equal halves of their slot (12rem here); tap ⏭: busy for 3 s', ib6)}
+    {#snippet ib7()}<span class="ds-buttons__steps"><IconButton {...ICONS.intervalBack} disabled /><IconButton {...ICONS.intervalSkip} /></span>{/snippet}
+    {@render cell('stretch · ⏮ disabled (the set’s first track in its run: nothing before it)', ib7)}
+    {#snippet ib8()}<span class="ds-buttons__steps"><IconButton {...ICONS.intervalBack} data-sunk="" /><IconButton {...ICONS.intervalSkip} busy /></span>{/snippet}
+    {@render cell('stretch · pressed (⏮, held down) and busy (⏭: held down, its dots in the icon’s place)', ib8)}
   </div>
 </section>
 

@@ -73,11 +73,11 @@
     shows the engine’s value; a press sends a command, and here it changes the example as the engine’s echo would.
   </p>
 
-  <h3>D228 · The Descans’ music picker (in Ara sona, under «Salta la cançó»)</h3>
+  <h3>D228 · The Descans’ music picker (in Ara sona, on its right, over ⏮ ⏭)</h3>
   <div class="ds-gallery__grid">
-    {#snippet p1()}<SegmentedControl size="s" label={S.intervalMusic.pick} options={BREAK_SET_OPTIONS} bind:value={set} />{/snippet}
-    {@render cell(`s · words only (Pausa’s ‖ would read as the Pausa itself) · now: ${set}`, p1)}
-    {#snippet p2()}<SegmentedControl size="s" label={S.intervalMusic.pick} options={BREAK_SET_OPTIONS} value="breaks" disabled />{/snippet}
+    {#snippet p1()}<SegmentedControl size="xs" label={S.intervalMusic.pick} options={BREAK_SET_OPTIONS} bind:value={set} />{/snippet}
+    {@render cell(`xs · words only (Pausa’s ‖ would read as the Pausa itself) · now: ${set}`, p1)}
+    {#snippet p2()}<SegmentedControl size="xs" label={S.intervalMusic.pick} options={BREAK_SET_OPTIONS} value="breaks" disabled />{/snippet}
     {@render cell('disabled (offline)', p2)}
   </div>
 
