@@ -17,10 +17,11 @@
   (ANIMATIONS.md › home-swipe); the option nearest to it reads ink on gold. Equal columns only.
   An option's `badge` (5 Dec, the user: "comandes number can be a filled circle with number inside, isntead of
   parentesis text"): its count on an orange NumberDisc (xs) on the option's top-end corner, as a notification badge
-  sits on a button, the same on the chosen and the other options; its words join the option's name. Not after the
-  label: beside it, «Comandes» and its icon didn't fit a phone's half track (ellipsised at 390 and 360 px), and on the
-  icon's corner the disc hid most of the 22 px icon. A count that appears pops in,
-  a new count rolls, and one that goes shrinks away (ANIMATIONS.md › tab-badge).
+  sits on a button, the same on the chosen and the other options; its words join the option's name (`aria-label`,
+  «Comandes, 2 obertes»: a hidden span after the label read «Comandes , 2 obertes» in Chrome). Not after the label:
+  beside it, «Comandes» and its icon didn't fit a phone's half track (ellipsised at 390 and 360 px), and on the icon's
+  corner the disc hid most of the 22 px icon. A count that appears pops in, a new count rolls, and one that goes
+  shrinks away (ANIMATIONS.md › tab-badge).
 -->
 <script lang="ts" generics="T extends string">
   import { untrack } from 'svelte';
@@ -163,6 +164,7 @@
       tabindex={option.id === stop ? 0 : -1}
       disabled={disabled || option.disabled}
       data-touch={sound ?? 'none'}
+      aria-label={option.badge && option.badge.count > 0 ? `${option.label}, ${option.badge.label}` : undefined}
       data-chosen={chosen || undefined}
       data-lit={lit === null ? undefined : lit === i || undefined}
       onclick={() => choose(option.id)}
@@ -170,7 +172,7 @@
     >
       <span class="segmented__head">
         {#if option.icon}<span class="segmented__icon" aria-hidden="true"><Icon name={option.icon} /></span>{/if}
-        <span class="segmented__label">{option.label}{#if option.badge && option.badge.count > 0}<span class="visually-hidden">, {option.badge.label}</span>{/if}</span>
+        <span class="segmented__label">{option.label}</span>
       </span>
       {#if option.badge && option.badge.count > 0}
         <span class="segmented__badge" aria-hidden="true" data-anim="tab-badge" in:popIn out:shrinkAway><NumberDisc value={String(option.badge.count)} color="orange" size="xs" /></span>

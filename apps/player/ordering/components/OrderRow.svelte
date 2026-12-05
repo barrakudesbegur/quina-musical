@@ -7,7 +7,7 @@
   // raised card on the press resource (R4: it sinks and springs back, the small touch sound and buzz); `flat`, an order
   // that's over in «Abans», a quiet row on the sheet whose words sink a little when pressed, muted when it stopped
   // early. The row's name is the whole sentence («Comanda 23: En marxa. La barra la prepara. Obre-la»). A new state
-  // fades its label and line in (`order-row-state`).
+  // rises its label and line into place (`order-row-state`).
   import Chip from '../../../../packages/ui/components/Chip.svelte';
   import NumberDisc from '../../../../packages/ui/components/NumberDisc.svelte';
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';
