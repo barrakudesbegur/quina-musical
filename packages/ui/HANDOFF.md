@@ -38,6 +38,12 @@ alternative order rows. Decisions 44–54 below; the docs/ lines under «Lines f
   campaneta»). **Open:** an inventory of every place showing won states, «Següent» tags, «avís» wording and the special
   rounds' full names, for the user to decide each (the user: "when i tell you something i may not know all the places
   and variations it has. show me the places").
+- **Round 3 (5 Dec afternoon), live as mac-v0.1.17 then cloud `72acb71f` on `31d78516`:** the phone after the night
+  shows only thanks + sponsors (PrizeLines gone); «Avís als mòbils» from the console menu and the laptop's Admin
+  (notice.ts); the Break's Anunci/Llançament taller, Introducció smaller; «Tots públics» (allPublic) and «Manual»;
+  «En preparació» (comandes matched); the header's short names; the Cistella pencil. Still open from the places page
+  (https://claude.ai/artifact/PVHfHaoJjpy7BCm6EPzUwR, shots unusable: fonts not loaded): the user decides the other
+  numbers. Known: the phone Break page cuts «QUINA DEL DESGRACIAT» at 390 (to fix); Admin is blank on the dev relay.
 - **Owed:** the canvas boards pass for all of the above (console Parlem/switch and Break panel, the Mac boards (D369),
   Barra/Comandes/Menú, Premis); not checked on real devices: the switch by finger, the chime in the hall, the ⏮
   transition's sound, iPhone Safari for the badge and rows.
