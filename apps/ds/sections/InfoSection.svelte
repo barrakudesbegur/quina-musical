@@ -2,9 +2,9 @@
   The phone's Info drawer pieces (the user, 4 Dec 2026): its «Horari | Premis» tabs (TabPanels over the SegmentedControl,
   as InfoDrawer draws them: the clock and the trophy), B16 TitleRule, the title that is also a separator (every colour,
   both sizes, a long label in a narrow column), and the Premis page's bundle (apps/player/components/PrizeBundle.svelte):
-  one list in the organizers' order, none highlighted, each prize beside its giver (Barrakudes's own round orange sticker for the club's,
-  a sponsor's name plate while it has no file), won by someone, won by one of the phone's cards, and locked. Captions in
-  English; the words are UI content.
+  one list in the organizers' order, none highlighted, each prize beside its giver (Barrakudes's own round orange
+  sticker for the club's, a sponsor's name plate while it has no file), won by someone else (nothing says so), by one of
+  the phone's cards, and locked. Captions in English; the words are UI content.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -90,13 +90,13 @@
     {/snippet}
     {@render cell('a long label in a 192 px column: it wraps, balanced; the rules keep 16 px each', narrow)}
     {#snippet bundle()}<div class="ds-info__column"><PrizeBundle line={line('bingo', QUINA)} /></div>{/snippet}
-    {@render cell('a bundle: the club’s logo, sponsors’ name plates (no file), a long title, a detail', bundle)}
+    {@render cell('a bundle: the club’s sticker (its headline prize and its «Lot de Nadal», the small things in one prize), sponsors’ name plates (no file), a long title, a detail', bundle)}
     {#snippet won()}<div class="ds-info__column"><PrizeBundle line={line('line', QUINA.slice(0, 2), true)} /></div>{/snippet}
-    {@render cell('won by someone: «Ja té guanyador» under the title', won)}
+    {@render cell('won by someone else: nothing says so (5 Dec: «Ja té guanyador» went)', won)}
     {#snippet mine()}<div class="ds-info__column"><PrizeBundle line={line('line', QUINA.slice(0, 2), true, [57])} mine={MINE} /></div>{/snippet}
     {@render cell('won by one of the phone’s cards: its mark, highlighted', mine)}
-    {#snippet locked()}<div class="ds-info__column"><PrizeBundle line={line('bingo', [], true)} locked /></div>{/snippet}
-    {@render cell('a locked round won before its reveal: the title and «Ja té guanyador», no prizes', locked)}
+    {#snippet locked()}<div class="ds-info__column"><PrizeBundle line={line('bingo', [], true, [57])} mine={MINE} locked /></div>{/snippet}
+    {@render cell('a locked round one of the phone’s cards won before its reveal: the title and «Guanyat amb el teu cartró», no prizes', locked)}
   </div>
 </section>
 

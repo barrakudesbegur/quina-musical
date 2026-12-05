@@ -1,7 +1,8 @@
 <script lang="ts">
   // One bundle on the Premis drawer's page (D244, P2's content; components-v2.md § 11.11; the user, 4 Dec 2026): its
-  // kind as a full-width TitleRule («Línia», «Quina»: a title and the separator between bundles), whether it was won
-  // ("Ja té guanyador", or the phone's own card marks: never a number), and every prize as one list in the organizers'
+  // kind as a full-width TitleRule («Línia», «Quina»: a title and the separator between bundles), «Guanyat amb el teu
+  // cartró» with the card's mark when one of the phone's cards won it (never a number; nothing when somebody else did:
+  // the user, 5 Dec 2026, "remove the "ja te guanyador""), and every prize as one list in the organizers'
   // order (most valuable first; Admin's ↑ ↓ set it), none highlighted and no count. Each prize sits beside its giver's
   // sticker, drawn by one SponsorSticker at the phone's one zoom (D309, D343 (c): PHONE_STICKERS, in the prepared files'
   // units whatever the upload's factor; a very long one at the rows' max width): Barrakudes's own when the club gives it
@@ -76,10 +77,10 @@
 
 <section class="prize-bundle" data-kind={line.kind} aria-labelledby="{uid}-kind">
   <TitleRule id="{uid}-kind" label={CA[line.kind]} {color} />
-  {#if line.won}
-    <p class="prize-bundle__won" data-state={own.length ? 'own' : 'other'}>
+  {#if line.won && own.length > 0}
+    <p class="prize-bundle__won">
       {#each own as card (card.id)}<span class="prize-bundle__mark"><CardMark identity={card.color} decorative /></span>{/each}
-      {own.length ? S.wonByYou : S.hasWinner}
+      {S.wonByYou}
     </p>
   {/if}
   {#if !locked}

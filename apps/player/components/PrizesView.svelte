@@ -85,8 +85,8 @@
             <span class="prizes__gift" aria-hidden="true"><StickerIcon name="gift" /><span class="prizes__question">?</span></span>
             <h3 class="prizes__surprise-title">{S.prizesSurprise}</h3>
             <p class="prizes__surprise-note">{S.prizesSurpriseNote[page.lockedUntil]}</p>
-            <!-- A round won before its prizes were revealed (an all-secret plan) still says so. -->
-            {#each page.lines.filter((l) => l.won) as line (line.kind)}
+            <!-- A round one of the phone's cards won before its prizes were revealed (an all-secret plan) still says so. -->
+            {#each page.lines.filter((l) => l.won && l.ownCardIds.length > 0) as line (line.kind)}
               <PrizeBundle {line} mine={app.data.cards} locked />
             {/each}
           </div>

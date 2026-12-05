@@ -124,7 +124,8 @@
   gap: var(--space-2);
 }
 
-/* Won, by someone, or by one of the player's cards (its mark, never a number): a paper pill under the title. */
+/* Won by one of the player's cards (its mark, never a number): a highlighted paper pill under the title. A prize
+   somebody else won says nothing (5 Dec). */
 .prize-bundle__won {
   display: inline-flex;
   align-items: center;
@@ -134,15 +135,11 @@
   padding: 0 0.625rem 0.0625rem;
   border: 2px solid var(--color-line);
   border-radius: var(--radius-pill);
-  background: var(--color-paper);
+  background: var(--color-highlight);
   color: var(--color-text-on-paper);
   font-size: var(--text-xs);
   font-weight: var(--font-weight-strong);
   text-wrap: balance;
-}
-
-.prize-bundle__won[data-state='own'] {
-  background: var(--color-highlight);
 }
 
 .prize-bundle__mark {
