@@ -35,7 +35,6 @@
   import applePayMark from '../../player/ordering/assets/apple-pay-mark.svg';
   import googlePayMark from '../../player/ordering/assets/google-pay-mark.svg';
   import OrderBanner from '../../player/ordering/components/OrderBanner.svelte';
-  import { PILL_LOOK, type PillView } from '../../player/ordering/logic/pill.ts';
   import './ordering.css';
 
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
@@ -148,19 +147,6 @@
   // ---- the sheet out of the bottom's centre, its banner, the notices
   let sheetOpen = $state(false);
   let bannerOn = $state(false);
-  /** The banner's order: a part ready to collect (its sticker). */
-  const BANNER_PILL: PillView = {
-    orderId: 'o',
-    moment: 'readyPickup',
-    part: true,
-    number: '23',
-    numberIcon: null,
-    ...PILL_LOOK.readyPickup,
-    sticker: { url: cervesa, mediaType: 'image/svg+xml' },
-    stickerKey: 'a',
-    mark: null,
-    label: 'Comanda 23',
-  };
   let noticeOn = $state(true);
 </script>
 
@@ -460,7 +446,7 @@
 
   {#snippet sheetFooter()}<Button color="green" size="m" label="Demana i paga" />{/snippet}
   {#snippet readyBanner()}
-    <OrderBanner banner={{ view: BANNER_PILL, title: 'Comanda 23 · Llest: Birra', sub: 'Passa a la barra i digues el 23', link: 'Veure la comanda 23' }} onopen={() => undefined} />
+    <OrderBanner banner={{ number: '23', color: 'green', text: 'Passa a la barra i digues el 23', sub: 'Llest: Birra', link: 'Veure la comanda 23' }} onopen={() => undefined} />
   {/snippet}
   {#if sheetOpen}
     <Sheet title="Barra" closeLabel="Tanca" origin="center" footer={sheetFooter} banner={bannerOn ? readyBanner : undefined} onclose={() => (sheetOpen = false)}>

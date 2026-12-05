@@ -104,6 +104,37 @@
   min-width: 0;
 }
 
+/* A figure before the words (`leading`): it keeps its size; the words take the rest. */
+.ds-notice__leading {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+/* The text and its quieter second line (`sub`), one block beside the leading figure and before the trailing action. */
+.ds-notice__words {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ds-notice__sub {
+  font-size: var(--notice-sub, var(--text-sm));
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+/* On a subtle fill the text is ink, the strongest, and its second line the colour's own text shade, a step quieter. */
+.ds-notice[data-fill='subtle'] .ds-notice__words .ds-notice__text {
+  color: var(--color-ink);
+}
+
+.ds-notice[data-fill='subtle'] .ds-notice__sub {
+  color: var(--palette-fg-paper, var(--palette-edge));
+}
+
 /* scene: the figure over a Londrina title, centred, no box */
 .ds-notice[data-layout='scene'] {
   flex-direction: column;

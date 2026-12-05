@@ -1126,10 +1126,17 @@ the alert, the sound and the buzz land as one beat.
 **The drawers' banner: information, not a button** (the user's 3 Dec choice, back on 4 Dec with the pill under the
 drawers). With any drawer open (Info, Ajustos, the pad, the bar drawer on another page), an order ready or on its way
 that the player hasn't opened since shows at the top of the top drawer, under its title (the Sheet's `banner` slot; it
-slides down out of the title bar). It's flat, a Notice's look: the green tint, an outline in the dark green, a 4 px green
-leading edge, no 3D edge and no press. The line's sticker (40 px) on its disc, «Comanda 23 · Llest: Estrella», the
-sub-line in the dark green, and **«Veure ›»** at its end as its only action (named «Veure la comanda 23»), which closes
-the drawers over it and opens the bar drawer on that order. The banner itself takes no taps and no focus and isn't a
+slides down out of the title bar). It's the design system's Notice (E4), a subtle green box: the green tint, one even
+outline in the dark green, no 3D edge and no press (5 Dec, the user: "the banner has different border colors on each
+side. it looks as if it was a unstyled html button … that banner needs to be redesigned to have vetter information
+hyerarchy and layout"; its 4 px leading edge in the bright green is gone). Its hierarchy: the order's number on a green
+NumberDisc (s) first; then the one thing to do or to expect, big (`--text-lg`, ink): «Passa a la barra i digues el 23»
+for a pickup (or a part of it), «T'ho portaran» for a delivery ready, «Arriba a la taula B3» on its way, «Te la portem a
+la taula B3» / «No t'hem vist: te la portem a la taula B3» for a pickup a member brings; under it, smaller and in the
+dark green, what it's about, «Llest: Estrelles i Patates Ruedas», «De camí: Vi blanc i Bikini»; and **«Veure ›»** at
+its end as its only action (named «Veure la comanda 23»), which closes the drawers over it and opens the bar drawer on
+that order. With several, the newest ready or on its way shows (`readyNotice`). A cancel never shows here (the pill's
+alert and the Comandes list say it). The banner itself takes no taps and no focus and isn't a
 live region (the status region speaks). It **never mounts for the order on screen** (`store.viewing`), so a ready or
 taken step never pushes that page down. It goes once that order's page has been opened (`seen`), and comes back only for
 a part newly ready, never for one already seen.
@@ -1884,7 +1891,6 @@ label, `{x}` an amount.
 | `pillName(parts)` | {parts, joined by «. »}. Obre-la. | The pill's accessible name |
 | `pillSentence(parts)` | {parts, joined by «. »}. | The status region's sentence |
 | `pillMore(c)` | Una comanda més. Obre Comandes. · {c} comandes més. Obre Comandes. | The «+1» disc's name |
-| `bannerTitle(title, headline)` | {title} · {headline} | The drawers' banner's first line («Comanda 23 · Llest: Estrella») |
 | `bannerSeeShort`, `bannerSee(n)`, `bannerSeePending` | Veure › · Veure la comanda {n} · Veure la comanda | The banner's link and its name |
 | `pillWordToPay` … `pillWordExpired` | Per pagar · En marxa · A la barra! · A punt · De camí · Gaudeix! · Cancel·lada · Caducada | The compact pill's status word, per moment (§ 5.2) |
 | `notify` | Avisa'm quan sigui llesta | The push row |

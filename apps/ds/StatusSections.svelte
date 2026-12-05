@@ -19,6 +19,8 @@
   import StickerTitle from '../../packages/ui/components/StickerTitle.svelte';
   import Toast from '../../packages/ui/components/Toast.svelte';
   import Notice from '../../packages/ui/components/Notice.svelte';
+  import NumberDisc from '../../packages/ui/components/NumberDisc.svelte';
+  import TextLink from '../../packages/ui/components/TextLink.svelte';
   import PriceTag from '../../packages/ui/components/PriceTag.svelte';
   import Confetti from '../../packages/ui/components/Confetti.svelte';
   import '../../packages/ui/components/particles.css';
@@ -288,7 +290,9 @@
     <h2 id="s-e4">E4 · Notice</h2>
     <p class="ds-prose">
       One component, <code>layout</code> × <code>color</code> × <code>fill</code>: strip, note, box, scene; <code>solid</code> (the fill, its contrast
-      words) or <code>subtle</code> (the tint, outlined in the colour’s dark edge). Presets: the console’s NOTICES; the phone’s Pause.
+      words) or <code>subtle</code> (the tint, outlined in the colour’s dark edge, one even line all round). Presets: the console’s NOTICES; the phone’s Pause.
+      A box can take a <code>leading</code> figure in the icon’s place and a quieter <code>sub</code> line under its text (then the text is ink,
+      the line the colour’s text shade): the drawers’ order banner (5 Dec).
     </p>
     <div class="ds-gallery__grid ds-gallery__grid--wide">
       {#snippet n1()}<Notice {...NOTICES.recovery} text="Anem avançats: cada cançó dura 1 s més." />{/snippet}
@@ -305,6 +309,13 @@
       {@render cell('strip · navy · dots: the check line', n6)}
       {#snippet n7()}<Notice layout="scene" color="navy" live="off" text="Tornem de seguida"><Nino pose="meditant" size={110} motion="breathe" /></Notice>{/snippet}
       {@render cell('scene: the Pause (the breathing nino)', n7)}
+      {#snippet n8()}
+        <Notice layout="box" color="green" fill="subtle" live="off" text="Passa a la barra i digues el 23" sub="Llest: Estrelles i Patates Ruedas">
+          {#snippet leading()}<NumberDisc value="23" color="green" size="s" />{/snippet}
+          {#snippet trailing()}<TextLink color="green" label="Veure ›" onclick={() => undefined} />{/snippet}
+        </Notice>
+      {/snippet}
+      {@render cell('box · green · subtle with leading (a NumberDisc), sub and a trailing TextLink', n8)}
     </div>
   </section>
 

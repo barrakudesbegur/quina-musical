@@ -235,9 +235,11 @@ test('a pickup a member brings: «Te la portem» on the pill’s alert and name,
   assert.equal(statusLine(parts([beer({ readyAt: T(3) })]), context), 'Llesta! Te la portaran.');
 });
 
-test("the drawers' banner: «Comanda 23 · Llest: Birra», the sub-line, «Veure la comanda 23»", () => {
+test("the drawers' banner: the number, what to do first, what's ready under it, «Veure la comanda 23»", () => {
   const banner = bannerView(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP }));
-  assert.deepEqual([banner?.title, banner?.sub, banner?.link], ['Comanda 23 · Llest: Birra', 'Passa a la barra i digues el\u00a023', 'Veure la comanda 23']);
+  assert.deepEqual(banner, { number: '23', color: 'green', text: 'Passa a la barra i digues el\u00a023', sub: 'Llest: Birra', link: 'Veure la comanda 23' });
+  assert.deepEqual([bannerView(parts([beer({ readyAt: T(3) }), bikini()]))?.text, bannerView(parts([beer({ readyAt: T(3) }), bikini()]))?.sub], ['T’ho portaran', 'Llest: Birra'], 'a delivery: what to expect');
+  assert.deepEqual([bannerView(parts([beer({ readyAt: T(3) }), bikini()], taken(4)))?.text, bannerView(parts([beer({ readyAt: T(3) }), bikini()], taken(4)))?.sub], ['Arriba a la taula B3', 'De camí: Birra'], 'on its way');
   assert.equal(bannerView(parts([beer(), bikini()])), null, 'nothing new: no banner');
 });
 

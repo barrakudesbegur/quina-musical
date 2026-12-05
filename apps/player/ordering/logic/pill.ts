@@ -402,26 +402,54 @@ export function coverPill<P>(kept: { readonly pill: P } | null, drawersBefore: n
   return kept;
 }
 
-/** The drawers' banner (UX.md § 5.2): the order's sticker, its two lines and its link's name. */
+/**
+ * The drawers' banner (UX.md § 5.2; the user, 5 Dec 2026: "that banner needs to be redesigned to have vetter information
+ * hyerarchy and layout"): the order's number on its disc, the one thing to do or to expect first and big, what is ready
+ * or coming quieter under it, and its link's name.
+ */
 export interface BannerView {
-  readonly view: PillView;
-  /** «Comanda 23 · Llest: Birra» (a cancel's headline already names it). */
-  readonly title: string;
+  /** The number on the disc, «23»; null (the disc's «··») in the rare case it hasn't come yet. */
+  readonly number: string | null;
+  /** The disc's colour: the moment's (green while something is ready or coming). */
+  readonly color: PillColor;
+  /** What to do or what to expect: «Passa a la barra i digues el 23», «T'ho portaran», «Arriba a la taula B3». */
+  readonly text: string;
+  /** What it is about: «Llest: Estrelles i Patates Ruedas», «De camí: Vi blanc i Bikini». */
   readonly sub: string;
   /** «Veure ›»'s name: «Veure la comanda 23». */
   readonly link: string;
+}
+
+/** What the banner asks or promises for an order's moment: walk to the bar and say the number, or where it's brought. */
+function bannerText(order: Order, moment: PillMoment): string | null {
+  switch (moment) {
+    case 'readyPickup':
+      return order.number === undefined ? O.pillSubPickup : O.pillSayNumber(order.number);
+    case 'readyDelivery':
+      return willBring(order);
+    case 'onItsWay':
+      return arrives(order);
+    case 'toPay':
+    case 'making':
+    case 'handedOver':
+    case 'cancelled':
+      return null;
+    default:
+      return moment satisfies never;
+  }
 }
 
 /** The banner for an order ready or on its way (the store's `readyNotice`), or null when it has nothing to say. */
 export function bannerView(order: Order): BannerView | null {
   const view = pillView(order);
   const news = view === null ? null : pillNews(order, view.moment);
-  if (view === null || news === null) return null;
-  const title = titleOf(order);
+  const text = view === null ? null : bannerText(order, view.moment);
+  if (view === null || news === null || text === null) return null;
   return {
-    view,
-    title: news.headline.startsWith(title) ? news.headline : O.bannerTitle(title, news.headline),
-    sub: news.sub,
+    number: order.number === undefined ? null : String(order.number),
+    color: view.color,
+    text,
+    sub: news.headline,
     link: order.number === undefined ? O.bannerSeePending : O.bannerSee(order.number),
   };
 }

@@ -243,8 +243,10 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await bar.step(placed.order.id, 'ready', { lineIds: [bikiniId] });
   const banner = page.locator('.drawer--bar .sheet__banner [data-testid="order-banner"]');
   await expect(banner).toBeVisible();
-  await expect(banner).toContainText(`Comanda ${n} · Llest: Bikini de pernil`);
-  await expect(banner).toContainText(`Passa a la barra i digues ${theNumber(Number(n))}`);
+  // The banner (5 Dec): the number on its disc, what to do first and big, what's ready under it.
+  await expect(banner.locator('.number-disc')).toContainText(n);
+  await expect(banner.locator('.ds-notice__text')).toHaveText(`Passa a la barra i digues ${theNumber(Number(n))}`);
+  await expect(banner.locator('.ds-notice__sub')).toHaveText('Llest: Bikini de pernil');
   await expect(banner.getByRole('button')).toHaveAccessibleName(`Veure la comanda ${n}`);
   await expect(banner.getByRole('button')).toHaveCount(1);
   await expect(pill(page), 'under the drawer, the pill waits with its look').toHaveAttribute('data-moment', 'making');

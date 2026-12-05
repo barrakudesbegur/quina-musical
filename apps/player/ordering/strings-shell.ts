@@ -116,8 +116,6 @@ export const SHELL_O = {
   pillSentence: (parts: readonly string[]) => `${parts.join('. ')}.`,
   /** The «+1» disc beside the pill: how many more orders are open; it opens Comandes. */
   pillMore: (c: number) => (c === 1 ? 'Una comanda més. Obre Comandes.' : `${String(c)} comandes més. Obre Comandes.`),
-  /** The drawers' banner's first line: who, then the news. */
-  bannerTitle: (title: string, headline: string) => `${title} · ${headline}`,
   /** The drawers' banner's only action. */
   bannerSeeShort: 'Veure',
   bannerSee: (n: number) => `Veure la comanda ${String(n)}`,

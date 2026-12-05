@@ -21,7 +21,7 @@
   import OrderPill from '../../player/ordering/components/OrderPill.svelte';
   import { barBadgeLook, barCornerLabel, type BarBadge } from '../../player/ordering/logic/corner.ts';
   import { PILL_EVENTS, type PillEvent } from '../../player/ordering/logic/pill-alerts.ts';
-  import { PILL_LOOK, type PillMoment, type PillNews, type PillView } from '../../player/ordering/logic/pill.ts';
+  import { PILL_LOOK, type BannerView, type PillMoment, type PillNews, type PillView } from '../../player/ordering/logic/pill.ts';
   import type { PlayedEvent } from '../../player/ordering/pill.svelte.ts';
   import { O } from '../../player/ordering/strings.ts';
   import cervesa from '../stickers/product-cervesa.svg';
@@ -86,6 +86,16 @@
   };
   const pillPicked = $derived(PILLS[pillAt] ?? PILLS[0]);
   const pillShown = $derived(pillPicked && numberShown !== null ? { ...pillPicked, view: { ...pillPicked.view, number: numberShown, numberIcon: null } } : pillPicked);
+
+  // ---- the drawers' order banner in each state it shows (logic/pill.ts bannerView's words) ----------------------------
+  const banner = (number: string, text: string, sub: string): BannerView => ({ number, color: 'green', text, sub, link: O.bannerSee(Number(number)) });
+  const BANNERS: { name: string; banner: BannerView }[] = [
+    { name: 'a pickup ready: what to do, big', banner: banner('23', O.pillSayNumber(23), 'Llest: Estrelles i Patates Ruedas') },
+    { name: 'a part of a pickup ready', banner: banner('7', O.pillSayNumber(7), 'Llest: Estrelles') },
+    { name: 'a delivery ready', banner: banner('23', O.pillBrought, 'Llest: Estrelles') },
+    { name: 'on its way', banner: banner('23', O.pillArrivesTable('B3'), 'De camí: Vi blanc i Bikini de pernil i formatge') },
+    { name: 'a pickup a member brings after it waited (D497): long words', banner: banner('123', O.missedTable('B3'), 'De camí: Birra i Bikini') },
+  ];
 
   // ---- PageStack ---------------------------------------------------------------------------------------------------
   interface DemoPage {
@@ -164,11 +174,17 @@
   </div>
 
   <h3>The drawers' order banner: information, not a button</h3>
-  <div class="ds-gallery__grid">
-    {#snippet bn()}
-      <OrderBanner banner={{ view: pill('readyPickup', { part: true }), title: 'Comanda 23 · Llest: Birra', sub: 'Passa a la barra i digues el 23', link: 'Veure la comanda 23' }} onopen={() => undefined} />
-    {/snippet}
-    {@render cell('OrderBanner in a drawer’s banner slot (an order ready while a drawer covers the home and its pill): flat (no 3D edge, no press), a green leading edge, the sticker on its disc, and «Veure ›» as its only action', bn)}
+  <p class="ds-prose">
+    An order ready or on its way while a drawer covers the home: E4 Notice, a subtle green box with one even outline (5
+    Dec, the user: its leading edge in another colour «looks as if it was a unstyled html button»). The order’s number
+    on its disc first, the one thing to do or to expect big, what it’s about quieter under it, and «Veure ›» as its only
+    action. The banner takes no taps itself.
+  </p>
+  <div class="ds-gallery__grid ds-gallery__grid--wide">
+    {#each BANNERS as b (b.name)}
+      {#snippet bn()}<div class="ds-ordering-shell__banner"><OrderBanner banner={b.banner} onopen={() => undefined} /></div>{/snippet}
+      {@render cell(b.name, bn)}
+    {/each}
   </div>
 
   <h3>Ordering's button presets (ORDER)</h3>
@@ -225,6 +241,14 @@
 
 <style>
   @layer app {
+  /* The banner as the drawer holds it: a phone's column, on the sheet's colour. */
+  .ds-ordering-shell__banner {
+    inline-size: min(100%, 358px);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--sheet-bg, var(--color-bg));
+  }
+
   .ds-ordering-shell__corner-demo {
     display: grid;
     gap: var(--space-3);
