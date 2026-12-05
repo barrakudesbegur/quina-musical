@@ -6,9 +6,11 @@
 // page returns from the back-forward cache, its socket reconnects (`check()`), and every minute or so while on screen.
 // A newer build: the page's `prepare` (the player's worker update), then a reload at the first moment its `safe` rule
 // allows, each try for one build counted in sessionStorage with growing waits, so an edge still serving the old page
-// never makes a loop. A page the deploy didn't stamp (the laptop's relay pages, development) never watches.
+// never makes a loop. An older build (a rollback: `npx wrangler rollback`) counts too, once /version.json still names it
+// half a minute later, so a page never goes back for an edge's few seconds of lag. A page the deploy didn't stamp (the
+// laptop's relay pages, development) never watches.
 import { BUILD_META, BUILD_META_DEPLOYED_AT, isNewerBuild, metaBuild, pageBuildOf, readSiteVersion, SITE_VERSION_PATH, type PageBuild, type SitePage } from '@quina/protocol';
-import { checkDue, LIVE_UPDATE, nextCheckInMs, readTries, recordTry, tryDueAtMs, type Activity } from './live-update.ts';
+import { checkDue, LIVE_UPDATE, nextCheckInMs, olderSeen, readTries, recordTry, rollbackConfirmed, tryDueAtMs, type Activity, type OlderSeen } from './live-update.ts';
 
 export interface UpdateWatchOptions {
   page: SitePage;
@@ -25,7 +27,7 @@ export interface UpdateWatchOptions {
 export interface UpdateWatch {
   /** The page's own build. */
   readonly own: PageBuild;
-  /** A build the cloud named (a feed's snapshot): moves to it if it is newer. */
+  /** A build the cloud named (a feed's snapshot): moves to it if it is newer, or a confirmed rollback. */
   served(build: PageBuild | null): void;
   /** Look at /version.json now (at most every LIVE_UPDATE.minCheckGapMs): a socket reconnected, say. */
   check(): void;
@@ -119,18 +121,47 @@ export function watchSiteUpdates({ page, safe, prepare, beforeReload, reload = (
     reload();
   }
 
-  function served(build: PageBuild | null): void {
-    if (!isNewerBuild(own, build)) return;
-    if (target !== null && target.deployedAtMs >= build.deployedAtMs) return;
+  /** An older build seen lately, until it is confirmed as a rollback or the cloud names this page's own again. */
+  let older: OlderSeen | null = null;
+  let recheck: ReturnType<typeof setTimeout> | null = null;
+
+  function adopt(build: PageBuild): void {
+    if (target !== null && target.id === build.id) return;
     target = build;
     begin();
   }
 
+  function served(build: PageBuild | null): void {
+    if (build === null) return;
+    if (build.id === own.id) {
+      older = null; // the cloud serves this page's code: no rollback after all
+      return;
+    }
+    if (isNewerBuild(own, build)) {
+      older = null;
+      adopt(build);
+      return;
+    }
+    // An older build: an edge's lag right after a deploy, or a rollback. It counts once it is still served a while later.
+    const now = Date.now();
+    older = olderSeen(older, build.id, now);
+    if (rollbackConfirmed(older, now)) {
+      adopt(build);
+      return;
+    }
+    if (recheck === null) {
+      recheck = setTimeout(() => {
+        recheck = null;
+        check(true);
+      }, LIVE_UPDATE.rollbackConfirmMs - (now - older.sinceMs));
+    }
+  }
+
   // ---- asking the cloud --------------------------------------------------------------------------------------------
   let lastCheck: number | null = null;
-  function check(): void {
+  function check(force = false): void {
     const now = Date.now();
-    if (!checkDue(lastCheck, now)) return;
+    if (!force && !checkDue(lastCheck, now)) return;
     lastCheck = now;
     fetch(SITE_VERSION_PATH, { cache: 'no-cache', credentials: 'same-origin' })
       .then((response) => (response.ok ? response.json() : null))
@@ -152,12 +183,12 @@ export function watchSiteUpdates({ page, safe, prepare, beforeReload, reload = (
     pointers.clear(); // no finger stays on a page in the background
     tryReload(); // a page in the background reloads at once where its rule allows it
   });
-  window.addEventListener('online', check);
-  window.addEventListener('focus', check);
+  window.addEventListener('online', () => check());
+  window.addEventListener('focus', () => check());
   // Back from the back-forward cache: the old page's code, as it was when left.
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) check();
   });
   check();
-  return { own, served, check };
+  return { own, served, check: () => check() };
 }

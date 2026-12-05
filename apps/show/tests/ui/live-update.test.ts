@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isNewerBuild, metaBuild, pageBuildOf, readPageBuild, readSiteVersion } from '@quina/protocol';
-import { checkDue, LIVE_UPDATE, nextCheckInMs, readTries, recordTry, reloadNow, tryDueAtMs, type Activity } from '../../../../packages/ui/client/live-update.ts';
+import { checkDue, LIVE_UPDATE, nextCheckInMs, olderSeen, readTries, recordTry, reloadNow, rollbackConfirmed, tryDueAtMs, type Activity } from '../../../../packages/ui/client/live-update.ts';
 import { readCoverIndex } from '../../../../packages/ui/data/cover-index.ts';
 import { coverFiles } from '../../../../packages/ui/data/cover-source.ts';
 import { projectorHolds } from '../../../stage/model/update-holds.ts';
@@ -21,6 +21,16 @@ test('a page moves only to other code from a later deploy; an unstamped page nev
   assert.equal(isNewerBuild(A, { id: A.id.replace('a', 'c'), deployedAtMs: 3_000 }), true, 'a rollback is a later deploy too');
   assert.equal(isNewerBuild(null, B), false);
   assert.equal(isNewerBuild(A, null), false);
+});
+
+test("an older build counts only once it stays: a rollback, never an edge's few seconds of lag", () => {
+  const first = olderSeen(null, A.id, 1_000);
+  assert.deepEqual(first, { id: A.id, sinceMs: 1_000 });
+  assert.equal(olderSeen(first, A.id, 9_000), first, 'the same one keeps its first sighting');
+  assert.deepEqual(olderSeen(first, 'cccccccccccc', 9_000), { id: 'cccccccccccc', sinceMs: 9_000 }, 'another starts over');
+  assert.equal(rollbackConfirmed(first, 1_000 + LIVE_UPDATE.rollbackConfirmMs - 1), false);
+  assert.equal(rollbackConfirmed(first, 1_000 + LIVE_UPDATE.rollbackConfirmMs), true);
+  assert.equal(LIVE_UPDATE.rollbackConfirmMs, 30_000);
 });
 
 test('/version.json, the meta and the snapshot are read strictly', () => {

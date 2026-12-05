@@ -64,9 +64,10 @@ export function metaBuild(content: string | null, deployedAt: string | null): Pa
 }
 
 /**
- * Should a page on `own` move to `served`? Only to other code (another id) from a later deploy: an edge still serving
- * the previous deploy's `/version.json` for a moment never sends a page back to the older code, and a deploy that
- * changed nothing of a page (the same id) never reloads it. A page with no build of its own (unstamped) never moves.
+ * Should a page on `own` move to `served` at once? Only to other code (another id) from a later deploy: an edge still
+ * serving the previous deploy's `/version.json` for a moment never sends a page back to the older code, and a deploy
+ * that changed nothing of a page (the same id) never reloads it. A page with no build of its own (unstamped) never
+ * moves. (An older build that stays served, a rollback, is the page's own call: packages/ui/client/update-watch.ts.)
  */
 export function isNewerBuild(own: PageBuild | null, served: PageBuild | null): served is PageBuild {
   return own !== null && served !== null && served.id !== own.id && served.deployedAtMs > own.deployedAtMs;

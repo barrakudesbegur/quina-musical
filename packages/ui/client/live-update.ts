@@ -23,6 +23,9 @@ export const LIVE_UPDATE = Object.freeze({
   quietMs: 3000,
   /** Where this tab counts its tries (sessionStorage). */
   triesKey: 'quina.update.tries',
+  /** An older build than the page's (`npx wrangler rollback` brings an older deploy back) counts once it is still
+   * served this long after it was first seen: an edge's lag right after a deploy lasts seconds, a rollback stays. */
+  rollbackConfirmMs: 30_000,
 });
 
 /** What the person is doing, as every page sees it (update-watch.ts). */
@@ -56,6 +59,18 @@ export function reloadNow(holds: ReloadHolds, activity: Activity, quietMs: numbe
   if (holds.onScreen || activity.pressing) return false;
   return activity.sinceInputMs >= quietMs;
 }
+
+/** An older build than the page's, and since when it has been seen (a rollback, or an edge's lag). */
+export interface OlderSeen {
+  id: string;
+  sinceMs: number;
+}
+
+/** The older build seen now: the same one keeps its first sighting, another starts over. */
+export const olderSeen = (seen: OlderSeen | null, id: string, nowMs: number): OlderSeen => (seen !== null && seen.id === id ? seen : { id, sinceMs: nowMs });
+
+/** A rollback, not an edge's lag: still served `confirmMs` after it was first seen. */
+export const rollbackConfirmed = (seen: OlderSeen, nowMs: number, confirmMs: number = LIVE_UPDATE.rollbackConfirmMs): boolean => nowMs - seen.sinceMs >= confirmMs;
 
 /** This tab's tries to reach one build: which, how many, the last one's time. */
 export interface UpdateTries {
