@@ -16,9 +16,9 @@
 // - The night's images in the background (the user, 4 Dec 2026: "it should download the covers in the background, so
 //   they dont show loading the first time user sees them"): once the app is idle the page sends the list (every cover of
 //   the repertoire in the format it shows, then the plan's logos: device/precache.ts); the worker fetches what it doesn't
-//   hold, one at a time at low priority, checks again what it has held longer than MEDIA_REFRESH_MS (a conditional
-//   request), and lets go of what the list no longer names (a new repertoire's covers replace the old). It stops when
-//   the phone asks to save data.
+//   hold, one at a time at low priority, and lets go of what the list no longer names (a new repertoire's covers, or a
+//   cover prepared again, replace the old). Every name it keeps changes with its content, so a kept copy never needs
+//   checking again (the user, 5 Dec 2026: a fix must reach every phone). It stops when the phone asks to save data.
 // - «Avisa'm» (D401, push.ts): an order's push is shown as its Declarative Web Push message says (Chrome and Firefox
 //   hand it here; Safari shows it by itself), unless a player page is focused on screen; a tap takes a player window to
 //   the order, or opens one; a subscription the browser replaced is made again and the cloud told. A song's push (Ajustos
@@ -49,7 +49,7 @@ import {
   type ProposedNotification,
   type PushFollow,
 } from './push.ts';
-import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, MEDIA_CACHE, mediaStale, precacheUrls, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
+import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, MEDIA_CACHE, precacheUrls, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
 
 declare const __QUINA_BUILD__: string;
 declare const __QUINA_PRECACHE__: readonly string[];
@@ -184,11 +184,10 @@ async function precacheMedia(urls: readonly string[]): Promise<void> {
   for (const request of await cache.keys()) if (!wanted.has(request.url)) await cache.delete(request);
   for (const url of wanted) {
     if (savingData()) return;
-    const kept = await cache.match(url);
-    if (kept && !mediaStale(kept.headers.get('date'), Date.now())) continue;
+    if (await cache.match(url)) continue;
     try {
       // Low priority: the page's own requests (the feed, a card's covers on screen) go first.
-      const response = await fetch(url, { cache: kept ? 'no-cache' : 'default', priority: 'low' });
+      const response = await fetch(url, { priority: 'low' });
       if (response.ok && response.type === 'basic' && !response.redirected) await cache.put(url, response);
     } catch {
       return; // offline: the next idle moment tries again

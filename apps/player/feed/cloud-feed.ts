@@ -12,7 +12,7 @@ import { PLAYER_CONFIG } from '../config.ts';
 import { Backoff, resumeDelayMs } from './backoff.ts';
 import { ConnectionTracker, type FeedUpdate, type PlayerFeed } from './feed.ts';
 import { FeedFollower } from './follow.ts';
-import { cardsParam } from './public.ts';
+import { cardsParam, type PageBuild } from './public.ts';
 
 /** The part of a WebSocket the feed uses (a fake one in tests). */
 export interface SocketLike {
@@ -45,6 +45,8 @@ export interface CloudFeedOptions {
   timers?: Timers;
   visibility?: VisibilitySource | null;
   clock?: () => number;
+  /** Every snapshot that names the player build the cloud serves (packages/protocol/site-version.ts). */
+  onBuild?: (build: PageBuild) => void;
 }
 
 const OPEN = 1;
@@ -84,8 +86,10 @@ export class CloudFeed implements PlayerFeed {
   private retryAtMs = 0;
   private hiddenAtMs: number | null = null;
   private started = false;
+  private readonly onBuild: (build: PageBuild) => void;
 
-  constructor({ url, cards = [], createSocket, random = Math.random, timers = browserTimers, visibility = null, clock = Date.now }: CloudFeedOptions) {
+  constructor({ url, cards = [], createSocket, random = Math.random, timers = browserTimers, visibility = null, clock = Date.now, onBuild = () => {} }: CloudFeedOptions) {
+    this.onBuild = onBuild;
     this.base = url;
     this.cards = [...cards];
     this.createSocket = createSocket ?? ((u) => new WebSocket(u) as unknown as SocketLike);
@@ -180,6 +184,8 @@ export class CloudFeed implements PlayerFeed {
     this.backoff.up(this.clockNow());
     this.connection.set(true);
     this.emit();
+    const build = this.follower.build;
+    if (build !== null) this.onBuild(build);
   }
 
   private readonly onVisibility = (): void => {

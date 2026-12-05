@@ -13,6 +13,8 @@ import { AdminPlanStore } from './data/admin-plan-store.ts';
 import { PlanSession } from './state/plan-session.svelte.ts';
 import { CommandTracker } from './state/commands.svelte.ts';
 import App from './App.svelte';
+import { LIVE_UPDATE, reloadNow } from '../../packages/ui/client/live-update.ts';
+import { watchSiteUpdates } from '../../packages/ui/client/update-watch.ts';
 
 const show = createShow('admin');
 const store = AdminPlanStore.forPage(show.demo !== null);
@@ -23,6 +25,17 @@ if (store.cloud) followPlanPushes(show.client, store.cloud);
 const session = new PlanSession(store, show.demo !== null ? SAMPLE_PLAN : null);
 session.start();
 const commands = new CommandTracker(show);
+
+// Served by the cloud, Admin moves to a newer build by itself, never with an edit not yet saved (an invalid draft, or
+// the autosave's moment still to come): packages/ui/client/update-watch.ts. The relay's pages aren't stamped.
+const updates = watchSiteUpdates({ page: 'admin', safe: (activity) => reloadNow({ keep: session.hasUnsavedEdits() || session.status.kind === 'pending', onScreen: false }, activity, LIVE_UPDATE.quietMs) });
+if (updates) {
+  let connected = show.client.connected;
+  show.client.onChange(() => {
+    if (show.client.connected && !connected) updates.check();
+    connected = show.client.connected;
+  });
+}
 
 const target = document.getElementById('app');
 if (!target) throw new Error('manage: #app is missing');

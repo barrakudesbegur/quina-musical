@@ -2,25 +2,10 @@
 // and the projector's DOM version (`coverElement`), so the stage (plain TS) draws the same markup as Cover.svelte and
 // shares cover.css. JPEG XL with a JPEG fallback, never WebP (R2-Q28), wherever the server has the .jxl files. A music
 // track (the Break's, Pausa's, F23) has its own cover, a JPEG at a path the state names (`{ src }`).
-import { coverUrl } from '../data/catalog.ts';
+import { coverFiles, type CoverOf, type CoverSource } from '../data/cover-source.ts';
 import './cover.css';
 
-/** Where an app's covers are served from: the relay serves only the JPEGs; production adds a JPEG XL of each. */
-export interface CoverSource {
-  base: string;
-  jxl: boolean;
-}
-
-export const DEFAULT_COVER_SOURCE: CoverSource = { base: '/covers/', jxl: false };
-
-/** Whose cover: a round's song by its id, or a music track's own file (a JPEG the relay serves; its path from the state). */
-export type CoverOf = number | { src: string };
-
-/** The cover's files: the JPEG always, the JPEG XL only where the server has it (a song's; a track's is a JPEG only). */
-export function coverFiles(of: CoverOf, source: CoverSource = DEFAULT_COVER_SOURCE): { jpg: string; jxl: string | null } {
-  if (typeof of !== 'number') return { jpg: of.src, jxl: null };
-  return { jpg: coverUrl(of, source.base, 'jpg'), jxl: source.jxl ? coverUrl(of, source.base, 'jxl') : null };
-}
+export { coverFiles, DEFAULT_COVER_SOURCE, type CoverOf, type CoverSource } from '../data/cover-source.ts';
 
 /** The size ladder (D4, px at each board's own scale): a name, or any number of px. Omitted, the context sizes it. */
 export const COVER_SIZES = { xs: 28, s: 52, m: 72, l: 108, xl: 132 } as const;
@@ -89,6 +74,12 @@ export function coverElement(opts: { fallback?: CoverFallback; source?: CoverSou
         return;
       }
       const files = coverFiles(of, opts.source);
+      if (files === null) {
+        img.removeAttribute('src');
+        source.remove();
+        root.dataset.state = 'missing';
+        return;
+      }
       if (files.jxl) {
         source.srcset = files.jxl;
         picture.prepend(source);

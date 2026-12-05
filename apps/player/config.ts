@@ -88,11 +88,11 @@ export const PLAYER_CONFIG = Object.freeze({
   /** `pad-saved`: its buttons take taps this long after «Desar», so a double tap never lands on them. */
   padSavedArmMs: 240,
 
-  /** The installable app's updates (D222; apps/player/README.md "Updates and offline"): the service worker at the
-   * site's root, how often the page asks for a new one while it's on screen (and at most how often a focus asks), and
-   * how long without a touch, key or scroll counts as a quiet moment to reload into a new version (checked every
-   * `reloadPollMs` while one waits; logic/update-gate.ts), and how long after a cart change it still waits (D401). */
-  update: Object.freeze({ worker: '/player-sw.js', scope: '/', checkEveryMs: 5 * 60_000, minCheckGapMs: 30_000, quietMs: 4000, reloadPollMs: 1000, cartQuietMs: 8000 }),
+  /** The installable app's updates (D222; apps/player/README.md "Updates and offline"; when to look for one:
+   * packages/ui/client/live-update.ts): the service worker at the site's root, how long without a touch, key or scroll
+   * counts as a pause to reload into a new build on screen (logic/update-gate.ts), how long the reload waits for the
+   * new worker to take over first, and how long what the page showed is kept for the reload (logic/update-restore.ts). */
+  update: Object.freeze({ worker: '/player-sw.js', scope: '/', quietMs: 1500, workerWaitMs: 5000, restoreMaxAgeMs: 60_000 }),
 
   /** Storage keys (localStorage, this origin). */
   storageKey: 'quina.player.v1',

@@ -67,8 +67,13 @@ test('never answered: the console, Admin, the API, the socket, the audio, both w
     { ...get('/push/subscriptions'), method: 'POST' },
     { ...get('/push/subscriptions'), method: 'DELETE' },
     { ...get('/hooks/comandes'), method: 'POST' },
-    // a cover is the night's media (precache.test.ts); a cover in another format, never
+    // a cover by its content key is the night's media (precache.test.ts); a cover in another format, or at its plain
+    // name (revalidated by the HTTP cache: the user, 5 Dec 2026), never
     get('/covers/12.webp'),
+    get('/covers/12.jpg'),
+    get('/covers/12.jxl'),
+    // the site's version (packages/protocol/site-version.ts): always the network's
+    get('/version.json'),
     get('/push/songs'),
     get('/player.webmanifest'),
     get('/icons/player-192.png'),

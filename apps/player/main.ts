@@ -9,8 +9,8 @@ import { loadCatalog } from '../../packages/ui/data/catalog.ts';
 import App from './App.svelte';
 import { SongPush } from './device/song-push.svelte.ts';
 import { precacheNightMedia, savingData, showsJxl } from './device/precache.ts';
+import { playerCovers } from './device/covers.ts';
 import { nightMediaUrls } from './logic/precache.ts';
-import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
 import { PlayerApp } from './model.svelte.ts';
 import { PLAYER_CONFIG } from './config.ts';
 import { watchReducedMotion } from './device/screen.ts';
@@ -23,6 +23,9 @@ import { chooseFeed, type FeedChoice, type PlayerFeed } from './feed/feed.ts';
 import { CARD_PRICES_PATH } from '@quina/protocol';
 import { DEFAULT_CLEANUP, browserCleanupEnv, cleanupLegacy } from './logic/cleanup.ts';
 import { watchUpdates } from './device/updates.ts';
+import { saveAfterUpdate, takeAfterUpdate, type AfterUpdate } from './logic/update-restore.ts';
+import type { UpdateWatch } from '../../packages/ui/client/update-watch.ts';
+import type { PageBuild } from '@quina/protocol';
 import { InstallState } from './device/install.svelte.ts';
 import { devHints, homePath, parseRoute, settledHref, type DevHints } from './logic/router.ts';
 import { hintDrawer } from './logic/drawers.ts';
@@ -50,6 +53,21 @@ function sessionStore(): StorageLike | null {
   }
 }
 
+/** The player builds the feed's snapshots name (the cloud's), for the updates once they start (device/updates.ts). */
+interface BuildsHeard {
+  last: PageBuild | null;
+  watch: UpdateWatch | null;
+  heard(build: PageBuild): void;
+}
+const builds: BuildsHeard = {
+  last: null,
+  watch: null,
+  heard(build) {
+    this.last = build;
+    this.watch?.served(build);
+  },
+};
+
 async function createFeed(choice: FeedChoice): Promise<PlayerFeed> {
   if (choice.kind === 'demo') {
     const { DemoFeed } = await import('./feed/demo-feed.ts');
@@ -59,7 +77,7 @@ async function createFeed(choice: FeedChoice): Promise<PlayerFeed> {
     const { DevRelayFeed } = await import('./feed/relay-feed.ts');
     return new DevRelayFeed();
   }
-  return new CloudFeed({ url: defaultFeedBase(location), visibility: document });
+  return new CloudFeed({ url: defaultFeedBase(location), visibility: document, onBuild: (build) => builds.heard(build) });
 }
 
 /** A demo runs on memory storage holding the demo's cards, so it never touches the player's real ones. */
@@ -95,10 +113,32 @@ function whenIdle(run: () => void): void {
 async function precacheWhenReady(app: PlayerApp): Promise<void> {
   if (savingData()) return;
   // The format the covers' <picture> picks (App.svelte's provider: JPEG XL is offered only off the laptop's own pages).
-  const jxl = PLAYER_CONFIG.coverJxl && !isLocalHost(location.hostname) && (await showsJxl());
+  const covers = playerCovers();
+  const jxl = covers.jxl && (await showsJxl());
   for (let tries = 0; tries < 12 && !(app.catalog && app.plan); tries++) await new Promise((resolve) => setTimeout(resolve, 5_000));
   if (!app.catalog) return;
-  await precacheNightMedia(nightMediaUrls({ catalog: app.catalog, plan: app.plan, ownCards: app.data.cards.map((c) => c.id), coverBase: PLAYER_CONFIG.coverBase, jxl }));
+  await precacheNightMedia(nightMediaUrls({ catalog: app.catalog, plan: app.plan, ownCards: app.data.cards.map((c) => c.id), covers, jxl }));
+}
+
+/**
+ * After a reload into a new build: the drawers and the bar drawer's tab and pages it showed (logic/update-restore.ts).
+ * The bar drawer comes back once ordering is ready (its store holds the cart and the orders), else the stack stops below it.
+ */
+async function restoreAfterUpdate(app: PlayerApp, view: AfterUpdate): Promise<void> {
+  const bar = view.drawers.findIndex((d) => d.kind === 'bar');
+  if (bar < 0) {
+    app.drawers = view.drawers;
+    return;
+  }
+  await app.ordering.ready();
+  const store = app.ordering.store;
+  if (store === null) {
+    app.drawers = view.drawers.slice(0, bar);
+    return;
+  }
+  if (view.bar.pages.some((p) => p.kind === 'order')) void store.loadOrders();
+  app.ordering.setBar(view.bar);
+  app.drawers = view.drawers;
 }
 
 function themeColor(): void {
@@ -154,6 +194,9 @@ async function main(): Promise<void> {
   });
 
   app.openRoute(route);
+  // A reload into a new build: what this tab showed comes back (never in a demo).
+  const after = choice.kind === 'demo' ? null : takeAfterUpdate(bootStore, edition, Date.now(), PLAYER_CONFIG.update.restoreMaxAgeMs);
+  if (after) void restoreAfterUpdate(app, after);
   if (hints.view) app.araSession = hints.view;
   if (hints.open) {
     const drawer = hintDrawer(hints.open, hints.tab);
@@ -177,18 +220,20 @@ async function main(): Promise<void> {
   whenIdle(() => sounds.prefetch());
   // Last year's service worker, caches and keys: once per edition, never in a demo.
   if (choice.kind !== 'demo') void cleanupLegacy(browserCleanupEnv(), { ...DEFAULT_CLEANUP, edition });
-  // The installable app (D222): its worker, and a reload into each new version at a quiet moment. Built pages only,
-  // never a demo (device/updates.ts also skips the laptop's /player/ pages).
+  // The installable app (D222): its worker, and the reload into each new build the cloud serves, by itself, at the
+  // first moment it loses nothing (the user, 5 Dec 2026). Built pages only, never a demo (device/updates.ts also skips
+  // the laptop's /player/ pages).
   if (import.meta.env.PROD && choice.kind !== 'demo') {
-    void watchUpdates({
+    builds.watch = watchUpdates({
       moment: () => ({
-        drawers: app.drawers.length,
         padTyping: app.padTyping,
-        bigMoment: app.ribbonResult || app.yourSong !== null,
         ordering: app.ordering.store?.busy ?? false,
-        sinceCartMs: Date.now() - (app.ordering.store?.cartTouchedAtMs ?? 0),
+        choosing: app.drawers.at(-1)?.kind === 'bar' && app.ordering.bar.pages.at(-1)?.kind === 'product',
+        bigMoment: app.ribbonResult || app.yourSong !== null,
       }),
+      beforeReload: () => saveAfterUpdate(bootStore, edition, { drawers: app.drawers, bar: app.ordering.bar }, Date.now()),
     });
+    if (builds.last) builds.watch?.served(builds.last);
     // The covers and logos in the background, so none shows loading the first time (the user, 4 Dec 2026).
     whenIdle(() => void precacheWhenReady(app));
   }

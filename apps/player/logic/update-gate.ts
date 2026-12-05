@@ -1,53 +1,31 @@
-// When the app may reload itself into a new version (D222). The new service worker takes over at once
-// (apps/player/sw/player-sw.ts), but the page still runs the old code until it reloads, so it reloads by itself at
-// the first quiet moment, with no button to press ("I don't want issues of users having an old version", the user).
-// Never in the middle of something: no finger down, no drawer open (the bar drawer and any sheet over it included),
-// no number half typed on the pad, no text field in use, no order being placed or paid (D401: Stripe's sheet, a 3-D
-// Secure step), not within a few seconds of a cart change, not while the Check's ribbon shows a result or during the
-// your-song moment, and only after a few quiet seconds. While the phone is in the background (the screen off, another
-// app) it reloads at once, unless a drawer, a typed number or an order in progress would be lost. Pure:
-// apps/player/device/updates.ts feeds it what the page and the app are doing.
+// When the player's page may reload itself into the cloud's newer build (D222, made stricter by the user on 5 Dec 2026:
+// "if they have to reload the site, they must do it ... ALL phones must get the update as soon as possible, even if the
+// players dont refresh the screen"). At once, unless the reload would lose or break what the player is in the middle
+// of: a number half typed on the pad, a text field in use (a card's name, the Cistella's name), an order being placed or
+// a payment being confirmed (Stripe's sheet, a 3-D Secure step; ordering's store `busy`). Those hold it even in the
+// background, until they end. On screen it also waits out a finger down, a product's choices being picked, the Check's
+// ribbon showing a result and the your-song moment (a few seconds each), and takes a second and a half without a touch,
+// key or scroll, so it never lands mid-gesture. Drawers no longer hold it: the drawers, the bar drawer's tab and pages
+// come back after the reload (logic/update-restore.ts), and the cart and the order are kept on the phone already. Pure:
+// apps/player/device/updates.ts feeds it.
+import { reloadNow, type Activity } from '../../../packages/ui/client/live-update.ts';
 
-export interface ReloadMoment {
-  /** The page is in the background. */
-  hidden: boolean;
-  /** Drawers open (Ajustos, the pad, Premis…): a reload would close them. */
-  drawers: number;
+/** What the app is doing, for the gate. */
+export interface PlayerMoment {
   /** A number is being typed on "Afegir cartró"'s pad. */
   padTyping: boolean;
-  /** An order is being placed, or the Cistella's payment is in progress (ordering's store `busy`). */
+  /** An order is being placed, or its payment confirmed (ordering's store `busy`). */
   ordering: boolean;
-  /** Since the cart last changed (a cart just touched means a player in the middle of ordering). */
-  sinceCartMs: number;
-  /** A finger (or the mouse) is down. */
-  pressing: boolean;
-  /** A text field has the focus (a card's name). */
-  editing: boolean;
-  /** The Check's ribbon shows a result (a reload would lose it), or the your-song moment is on screen. */
+  /** A product's choices are open in the bar drawer: the picks made would go. */
+  choosing: boolean;
+  /** The Check's ribbon shows a result, or the your-song moment is on screen. */
   bigMoment: boolean;
-  /** Since the last touch, key, typing or scroll. */
-  sinceInputMs: number;
 }
 
 export type ReloadVerdict = 'now' | 'wait';
 
-/**
- * May the app reload into the new version now? `quietMs`: how long without input counts as quiet; `cartQuietMs`: how
- * long after a cart change it still waits (a player mid-order may be about to open the Cistella).
- */
-export function reloadVerdict(moment: ReloadMoment, quietMs: number, cartQuietMs: number): ReloadVerdict {
-  if (moment.padTyping || moment.ordering || moment.editing || moment.pressing || moment.drawers > 0) return 'wait';
-  if (moment.sinceCartMs < cartQuietMs) return 'wait';
-  if (moment.hidden) return 'now';
-  if (moment.bigMoment) return 'wait';
-  return moment.sinceInputMs >= quietMs ? 'now' : 'wait';
+/** May the page reload into the new build now? `quietMs`: how long without input counts as a pause on screen. */
+export function reloadVerdict(moment: PlayerMoment, activity: Activity, quietMs: number): ReloadVerdict {
+  const holds = { keep: moment.padTyping || moment.ordering, onScreen: moment.choosing || moment.bigMoment };
+  return reloadNow(holds, activity, quietMs) ? 'now' : 'wait';
 }
-
-/**
- * A new worker took control of the page. The first one ever (the page opened before any worker, then the worker
- * claimed it) brings no new code: only a change of controller after that means a new version.
- */
-export const isNewVersion = (hadController: boolean): boolean => hadController;
-
-/** Ask the server for a new worker now? At most once per `minGapMs`, whatever asks (a focus, the timer). */
-export const checkDue = (lastCheckMs: number | null, nowMs: number, minGapMs: number): boolean => lastCheckMs === null || nowMs - lastCheckMs >= minGapMs;

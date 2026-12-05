@@ -134,9 +134,12 @@ export async function loadCatalog(url = '/cards/cards.json'): Promise<Catalog> {
   return { cards, songs, cardTypes: await types };
 }
 
-/** Where a song's cover lives. The relay serves `/covers/<id>.jpg`; the player app may pass its own base. */
-export function coverUrl(songId: number, base = '/covers/', ext = 'jpg'): string {
-  return `${base}${songId}.${ext}`;
+/**
+ * Where a song's cover lives. The relay serves `/covers/<id>.jpg`; the player app may pass its own base, and on the
+ * cloud the cover's content key (`/assets/covers/<id>.<key>.jpg`: data/cover-index.ts).
+ */
+export function coverUrl(songId: number, base = '/covers/', ext = 'jpg', key: string | null = null): string {
+  return `${base}${songId}${key === null ? '' : `.${key}`}.${ext}`;
 }
 
 /** A song's title (or "Cançó N" when unknown). */

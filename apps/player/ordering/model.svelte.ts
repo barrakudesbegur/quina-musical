@@ -215,8 +215,6 @@ export class OrderingStore {
   cart = $state.raw<readonly CartLine[]>([]);
   checkout = $state.raw<CheckoutChoices>(DEFAULT_CHECKOUT);
   customer = $state.raw<KeptCustomer | null>(null);
-  /** When the cart last changed (the update gate waits a few seconds after it: logic/update-gate.ts). */
-  cartTouchedAtMs = $state(0);
   /**
    * How the player last picked to pay now (Apple Pay, Google Pay, the card; null: the default, logic/pay-method.ts),
    * kept on the phone like the name (D500): the Cistella and an order's page share it, and the next visit starts on it
@@ -1051,7 +1049,6 @@ export class OrderingStore {
 
   private setCart(cart: readonly CartLine[]): void {
     this.cart = cart;
-    this.cartTouchedAtMs = this.now();
     this.saveEvent({ cart });
   }
 

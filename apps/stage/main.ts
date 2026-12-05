@@ -13,6 +13,9 @@ import { DemoTransport, demoNameFromLocation } from '../../packages/ui/client/de
 import { screenClientId } from '@quina/protocol';
 import { ANIM_EVENT, mountStage, type AnimDetail, type StageHandle } from './stage.ts';
 import { Projector } from './projector.ts';
+import { LIVE_UPDATE, reloadNow } from '../../packages/ui/client/live-update.ts';
+import { watchSiteUpdates } from '../../packages/ui/client/update-watch.ts';
+import { projectorHolds } from './model/update-holds.ts';
 
 const root = document.getElementById('stage');
 if (!root) throw new Error('stage: #stage is missing from the page');
@@ -45,6 +48,17 @@ if (demo) {
   projector = own;
   client.start();
   document.title = `${document.title} · ${screen}`;
+  // A page the cloud serves moves to a newer build by itself, outside the room's big moments (model/update-holds.ts):
+  // it looks when its socket comes back (a deploy drops it) as well as on its own (packages/ui/client/update-watch.ts).
+  // The relay's pages aren't stamped: they update with the Mac app.
+  const updates = watchSiteUpdates({ page: 'projector', safe: (activity) => reloadNow(projectorHolds(client.state), activity, LIVE_UPDATE.quietMs) });
+  if (updates) {
+    let connected = client.connected;
+    client.onChange(() => {
+      if (client.connected && !connected) updates.check();
+      connected = client.connected;
+    });
+  }
 }
 
 // Debugging and the tests: `window.quinaStage` (the scene on screen), `window.quinaProjector` (the drum's clock, its

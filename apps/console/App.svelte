@@ -27,6 +27,9 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { LIVE_UPDATE, reloadNow } from '../../packages/ui/client/live-update.ts';
+  import { watchSiteUpdates } from '../../packages/ui/client/update-watch.ts';
+  import { consoleHolds } from './logic/update-holds.ts';
   import { PACE_FINE_STEP_SEC, roundOnScreen } from '@quina/protocol';
   import { setConsole, setConsoleSounds, setWii } from './context.ts';
   import { provideDs } from '../../packages/ui/components/providers.ts';
@@ -82,6 +85,18 @@
   });
   onMount(() => wii.start());
   onMount(() => keepScreenOn());
+  // A console the cloud serves moves to a newer build by itself, never mid-Check (logic/update-holds.ts); it looks again
+  // when its socket comes back (a deploy drops it). The laptop's relay pages aren't stamped: they update with the Mac app.
+  onMount(() => {
+    const updates = watchSiteUpdates({ page: 'console', safe: (activity) => reloadNow(consoleHolds(model.updateMoment()), activity, LIVE_UPDATE.quietMs) });
+    if (!updates) return;
+    const client = model.show.client;
+    let connected = client.connected;
+    return client.onChange(() => {
+      if (client.connected && !connected) updates.check();
+      connected = client.connected;
+    });
+  });
 
   function onKey(e: KeyboardEvent): void {
     const target = e.target instanceof HTMLElement ? e.target : null;

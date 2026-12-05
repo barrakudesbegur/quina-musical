@@ -122,17 +122,28 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
   `<picture>` shows: JPEG XL where the browser decodes a 1-pixel one (a feature test, never the user agent: Chrome 155+,
   Firefox 158+, Safari 17+), else the JPEG cover or PNG logo (Chrome 131–154); never WebP (`logic/precache.ts`,
   `device/precache.ts`). The worker fetches what it lacks one at a time at low priority into `quina-player-media` (kept
-  across builds), checks again what it has held 6 h (a conditional request), drops what the list no longer names (a new
-  repertoire), stops on Save-Data, and answers `/covers/<id>.jpg|jxl` and `/media/<32 hex>.png|jpg|jxl` from it first
-  (`sw/routing.ts` `isNightMedia`; other `/media/` paths, the audio, still pass through). 2026: 135 covers, 2.0 MB as
+  across builds), drops what the list no longer names (a new repertoire, a cover prepared again), stops on Save-Data,
+  and answers `/assets/covers/<id>.<hash>.jpg|jxl` and `/media/<32 hex>.png|jpg|jxl` from it first (`sw/routing.ts`
+  `isNightMedia`; other `/media/` paths, the audio, and the covers' plain names still pass through). Every name it keeps
+  changes with its content, so nothing it holds is ever stale and it never checks again. 2026: 135 covers, 2.0 MB as
   JPEG XL (3.5 MB as JPEG on a browser without it), and 77 logos, 2.1 MB JPEG XL (3.9 MB PNG), once a night. The build's own
   files (fonts, ninos, stickers, illustrations) are kept as the worker installs.
-- **A new version takes over by itself.** The page asks for a new worker when it opens, when it comes back to the
-  foreground or gets the focus (at most every 30 s), and every 5 minutes while on screen (`device/updates.ts`). A new
-  worker installs, skips waiting and claims the page. The page then reloads into the new code at the first quiet
-  moment (`logic/update-gate.ts`): never with a finger down, a drawer open, a number typed on the pad, a text field in
-  use, an order being placed or paid, or within 8 s of a cart change, nor while the Check's ribbon shows a result or during the your-song moment, and only after 4 s without a touch, key or scroll; in the
-  background it reloads at once if nothing would be lost. A reload opens on this tab's last state (`logic/boot-cache.ts`).
+- **A new deploy reaches every open phone by itself** (the user, 5 Dec 2026: "if they have to reload the site, they must
+  do it … ALL phones must get the update as soon as possible, even if the players dont refresh the screen"). The deploy
+  stamps each page with its build (`<meta name="quina-build">`: an id of its files, the player's worker and covers
+  included, and the deploy's time; apps/cloud/scripts/stamp.ts) and lists them in `/version.json` (no-cache). The page
+  hears of a newer build from its feed (every snapshot names it, and a deploy restarts the GameRoom, so every phone
+  reconnects to one within seconds) and from its own look at `/version.json` when it shows again, the network comes
+  back, it returns from the back-forward cache, and every minute while on screen (packages/ui/client/update-watch.ts).
+  Only a later deploy with other code counts (`isNewerBuild`). Then the worker updates (it installs, skips waiting and
+  takes over, a few seconds at most) and the page reloads at once (`logic/update-gate.ts`), unless that would lose or
+  break something: a number half typed on the pad, a text field in use, an order being placed or paid (those hold it
+  even in the background); on screen it also waits out a finger down, a product's choices, the Check's result and the
+  your-song moment, and a second and a half without a touch. Drawers don't hold it: the drawers and the bar drawer's tab
+  and pages come back after the reload (`logic/update-restore.ts`), the cards, the cart, the order and Info's tab are
+  on the phone already, and the feed's last state opens the page (`logic/boot-cache.ts`). Each tab counts its tries for
+  one build (sessionStorage): an edge still serving the old page gets another try after 30 s, 1, 2, 5, then every 10
+  minutes, never a loop. Drilled end to end in `tools/e2e/hotfix-drill.spec.ts`.
 - **A build file that won't load** (3 Dec: a page of one deploy asked for `/assets/` files only another one had, and the
   phone stayed blank): `index.html`'s first script reloads the page once, past any cached copy (`?quina-reload=…`,
   dropped again before the app reads the address), when the entry script, a stylesheet, a preload or a later chunk

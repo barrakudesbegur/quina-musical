@@ -24,6 +24,7 @@ import { cardsInPlay } from './logic/possible-winners.ts';
 import { addAnswer, refusalError, removeAnswer, type CardsAddOutcome } from './logic/cards-add.ts';
 import { LOCK_BUTTON, LockPresses, NO_PRESSES, consoleIds, heldByOther, holderName, isLockRefusal, isOwnId, lockedBy, type LockSource, type OwnPresses } from './logic/two-level-lock.ts';
 import { padLockedMode, type HoldMode } from './logic/hold-modes.ts';
+import type { ConsoleMoment } from './logic/update-holds.ts';
 import { NO_PAD_OPEN, NO_PAD_PRESSES, ownPad, padElsewhere, padOpenStep, padPressStep, type OwnPad, type PadOpenMemory, type PadPressesSeen } from './logic/pad-open.ts';
 import {
   addTyped,
@@ -805,6 +806,11 @@ export class ConsoleModel {
     const id = ++this.toastSeq;
     this.toasts = pushToast(this.toasts, { id, tone, text, detail, untilMs: this.dialogOpen ? null : Date.now() + CONSOLE.toastMs }, CONSOLE.toastMax);
     if (!this.dialogOpen) this.toastTimers.set(id, setTimeout(() => this.dismiss(id), CONSOLE.toastMs));
+  }
+
+  /** What holds a reload into a newer build (logic/update-holds.ts): the scene, this console's pad, a dialog. */
+  updateMoment(): ConsoleMoment {
+    return { scene: this.show.state?.scene ?? null, padOpen: this.padHere !== null, dialogOpen: this.dialogOpen };
   }
 
   /** A modal dialog opened or closed. Opening holds every toast; closing shows them again, each for its full time. */

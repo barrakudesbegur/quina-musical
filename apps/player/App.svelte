@@ -8,8 +8,7 @@
   // home shows as that drawer's banner (UX.md § 5.2); one status region, there from the start, speaks the pill's
   // alerts. All state lives in PlayerApp; this only lays it out.
   import { provideDs } from '../../packages/ui/components/providers.ts';
-  import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
-  import { PLAYER_CONFIG } from './config.ts';
+  import { playerCovers } from './device/covers.ts';
   import type { PlayerApp } from './model.svelte.ts';
   import { depthOf, drawerOrigin } from './logic/drawers.ts';
   import { homeUi } from './logic/home-ui.svelte.ts';
@@ -41,8 +40,9 @@
   import { S } from './strings.ts';
 
   let { app }: { app: PlayerApp } = $props();
-  // The generic components' covers (D4): production serves a JPEG XL of each; the laptop's dev relay only the JPEGs.
-  provideDs({ covers: { base: PLAYER_CONFIG.coverBase, jxl: PLAYER_CONFIG.coverJxl && !isLocalHost(location.hostname) } });
+  // The generic components' covers (D4): production serves a JPEG XL of each, under names with their content's hash
+  // (the page's covers index); the laptop's dev relay only the plain JPEGs (device/covers.ts).
+  provideDs({ covers: playerCovers() });
   const named = (id: number) => app.data.cards.find((c) => c.id === id) ?? null;
   // The screen stays on only while a game is live (§8 Y4, logic/awake.ts); keepScreenOn asks again whenever the page
   // shows, and the browser drops the lock while it's hidden, so it never holds in the background.

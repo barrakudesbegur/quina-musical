@@ -5,7 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
-import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, cervesa, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
+import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, cervesa, combinat, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
+import { stickerSrc } from '../../../../../player/ordering/components/sticker.ts';
+import { initialPicks, pageIllustration, productGroups } from '../../../../../player/ordering/logic/product-page.ts';
 
 registerSvelteModules();
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
@@ -57,7 +59,6 @@ test('the cart: instant, kept per comandes event, and back after a reload', asyn
   assert.ok(change.ok);
   assert.equal(s.store.cartView.count, 2);
   assert.equal(s.store.cartView.totalCents, 500);
-  assert.ok(s.store.cartTouchedAtMs > 0, 'the update gate waits after it');
   const again = setup({}, { storage: s.storage });
   assert.equal(again.store.cart.length, 1, 'kept on the phone');
   const kept = JSON.parse(s.storage.getItem(ORDERING_KEY) ?? '{}');
@@ -327,6 +328,38 @@ test('the public stream: a fresh connection after reading the menu reads nothing
   assert.equal(s.store.cartView.priceChanged, true);
   pub.handlers.onEvent({ type: 'snapshot', seq: 40, at: '2026-12-27T20:02:00.000Z', event: { status: 'open', customerOrdering: { paused: false } }, readyBoard: { ready: [], preparing: [] }, venueMapVersion: 1 });
   assert.equal(s.fake.named('getMenu').length, reads + 1, 'a later snapshot past the menu\'s position: one GET');
+});
+
+test("a drawing replaced on comandes (5 Dec 2026): `menu.entry_updated`'s new URLs reach the menu, the cart and the product page, and nothing keeps the old ones", async () => {
+  // comandes names each drawing by its content (`product-combinat.<12 hex>.svg`, immutable): a new drawing is a new URL,
+  // so the phone shows it as soon as the menu names it. The menu lives in memory only and the cart keeps ids, never URLs.
+  const s = await started(setup());
+  const pub = s.fake.streams.find((x) => x.kind === 'public');
+  assert.ok(pub);
+  const gintonic = { menuEntryId: combinat.id, variantId: combinat.variants[0]?.id ?? '', optionIds: ['opt_gin', 'opt_tonica'] };
+  assert.ok(s.store.add(gintonic).ok);
+  const was = s.store.cartView.lines[0]?.illustration;
+  assert.ok(was && was.level !== 'placeholder');
+  assert.equal(was.illustration.url, 'https://comandes.test/illustrations/combination-combinat-gin-tonica.svg');
+  const v2 = (name: string) => ({ url: `https://comandes.test/v1/illustrations/${name}.3f9a1c0b7d22.svg`, mediaType: 'image/svg+xml' as const });
+  const redrawn = {
+    ...combinat,
+    illustration: v2('product-combinat'),
+    combinations: combinat.combinations.map((c) => ({ ...c, illustration: v2('combination-combinat-gin-tonica') })),
+    optionGroups: combinat.optionGroups.map((g) => ({ ...g, options: g.options.map((o) => (o.illustration ? { ...o, illustration: v2(`option-${o.id}`) } : o)) })),
+  };
+  pub.handlers.onEvent({ type: 'menu.entry_updated', seq: 11, at: '2026-12-27T20:01:00.000Z', entry: redrawn });
+  const entry = s.store.menu?.entries.find((e) => e.id === combinat.id);
+  assert.ok(entry);
+  assert.equal(stickerSrc(entry.illustration), v2('product-combinat').url, "the menu's row");
+  const line = s.store.cartView.lines[0]?.illustration;
+  assert.ok(line && line.level !== 'placeholder');
+  assert.equal(line.illustration.url, v2('combination-combinat-gin-tonica').url, "the cart's line (its combination's drawing)");
+  const options = productGroups(entry).flatMap((g) => g.options.map((o) => o.illustration?.url ?? null)).filter((u) => u !== null);
+  assert.ok(options.length > 0 && options.every((u) => u.includes('.3f9a1c0b7d22.svg')), "the product page's option cards");
+  const page = pageIllustration(entry, initialPicks(entry, s.store.cart[0] ?? null));
+  assert.equal(stickerSrc(page), v2('combination-combinat-gin-tonica').url, "the product page's picture for the line's picks");
+  assert.ok(!(s.storage.getItem(ORDERING_KEY) ?? '').includes('illustrations'), 'nothing kept on the phone names a drawing');
 });
 
 test('in the background the streams close; back in the foreground they open again where they were', async () => {
