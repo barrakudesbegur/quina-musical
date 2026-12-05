@@ -69,6 +69,6 @@ export function metaBuild(content: string | null, deployedAt: string | null): Pa
  * that changed nothing of a page (the same id) never reloads it. A page with no build of its own (unstamped) never
  * moves. (An older build that stays served, a rollback, is the page's own call: packages/ui/client/update-watch.ts.)
  */
-export function isNewerBuild(own: PageBuild | null, served: PageBuild | null): served is PageBuild {
+export function isNewerBuild(own: PageBuild | null, served: PageBuild | null): boolean {
   return own !== null && served !== null && served.id !== own.id && served.deployedAtMs > own.deployedAtMs;
 }

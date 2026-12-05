@@ -55,8 +55,9 @@ const isEditable = (el: Element | null): boolean =>
 
 /** Start watching. Null when the page has no build of its own (never throws). */
 export function watchSiteUpdates({ page, safe, prepare, beforeReload, reload = () => location.reload() }: UpdateWatchOptions): UpdateWatch | null {
-  const own = ownBuild(document);
-  if (own === null) return null;
+  const stamped = ownBuild(document);
+  if (stamped === null) return null;
+  const own: PageBuild = stamped;
   const store = sessionStore();
 
   // ---- what the person is doing ----------------------------------------------------------------------------------
