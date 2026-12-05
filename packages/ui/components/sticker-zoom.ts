@@ -43,8 +43,9 @@ export function phoneStickerSize(file: StickerSize | null, scale: number, maxWid
   return file ? fitSticker(file, zoom / scale, maxWidth) : fitSticker(namePlateSize(), zoom, maxWidth);
 }
 
-/** What a prize shows beside its text (D343 (c)): the club's logo when Barrakudes gives it (the user, 4 Dec 2026), else
- * its sponsor's sticker, or its sponsor's name plate while the sponsor has no file. */
+/** What a prize shows beside its text (D343 (c)): the club's own sticker when Barrakudes gives it (the user, 4 and 5 Dec
+ * 2026: brand.ts BARRAKUDES_STICKER), else its sponsor's sticker, or its sponsor's name plate while the sponsor has no
+ * file. */
 export function prizeBadge(prize: { club: boolean; logo: string | null }): 'club' | 'sticker' | 'name' {
   if (prize.club) return 'club';
   return prize.logo ? 'sticker' : 'name';

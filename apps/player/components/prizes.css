@@ -160,7 +160,7 @@
   text-wrap: pretty;
 }
 
-/* One prize: its badge (the club's logo, or the sponsor's sticker) and its words. */
+/* One prize: its badge (its giver's sticker: the club's or a sponsor's) and its words. */
 .prize-bundle__item {
   display: flex;
   align-items: center;
@@ -210,7 +210,7 @@
   border-bottom: 0;
 }
 
-/* ---- the badge: the sponsor's sticker in this drawer's sizes, or the club's logo on a paper disc --------------- */
+/* ---- the badge: its giver's sticker (a sponsor's, or the club's own) in this drawer's sizes ---------------------- */
 /* One slot for every row, as wide as the widest sticker may be (PHONE_STICKERS.rowMaxWidth, set by PrizeBundle as
    --prize-badge-slot), the badge centred in it: every prize's name starts at the same x, whatever the logo's shape. */
 .prize-bundle__badge {
@@ -223,18 +223,6 @@
 
 .prize-bundle__badge .sponsor-sticker {
   --sponsor-sticker-drop: 2px;
-}
-
-/* Barrakudes's ink logo on paper, die-cut round as a sticker is (its rim and drop). */
-.prize-bundle__club {
-  box-sizing: border-box;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0.125rem;
-  border: 2px solid var(--color-line);
-  border-radius: 50%;
-  background: var(--color-paper);
-  box-shadow: 0 2px 0 var(--color-line);
 }
 
 /* ---- a locked round: «Premis sorpresa», then the night's sponsors, big (the user: larger, and it scrolls) ------- */

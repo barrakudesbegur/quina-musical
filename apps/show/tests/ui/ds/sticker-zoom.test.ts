@@ -1,10 +1,11 @@
 // The phones' sponsor stickers (packages/ui/components/sticker-zoom.ts; D309, D336, D343): the Premis drawer's flow and
 // prize rows at one phone zoom, a max width only for the very long ones (their aspect kept), a name plate for a
-// sponsor without a file, the club's logo for a prize Barrakudes gives.
+// sponsor without a file, the club's own sticker for a prize Barrakudes gives (as big as a sponsor's round one).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fitSticker, namePlateSize, PHONE_STICKERS, phoneStickerSize, prizeBadge } from '../../../../../packages/ui/components/sticker-zoom.ts';
+import { BARRAKUDES_STICKER_SCALE } from '../../../../../packages/ui/brand.ts';
 
 const CSS = readFileSync(new URL('../../../../../packages/ui/components/sponsors.css', import.meta.url), 'utf8');
 const rule = (selector: string) => {
@@ -67,10 +68,24 @@ test('the phone works in the prepared files\' units: the same sizes for files up
   }
 });
 
-test("a prize row's badge: the sponsor's sticker, its name plate while it has no file, the club's logo for the club's own", () => {
+test("a prize row's badge: the sponsor's sticker, its name plate while it has no file, the club's sticker for the club's own", () => {
   assert.equal(prizeBadge({ club: false, logo: '/media/0123456789abcdef0123456789abcdef.png' }), 'sticker');
   assert.equal(prizeBadge({ club: false, logo: null }), 'name');
-  assert.equal(prizeBadge({ club: true, logo: null }), 'club', "the club's own prizes: its logo (the user, 4 Dec 2026)");
+  assert.equal(prizeBadge({ club: true, logo: null }), 'club', "the club's own prizes: its sticker (the user, 4 and 5 Dec 2026)");
+});
+
+test("the club's sticker (brand.ts) is a round sticker at the prepared scale: as big on the phone as a sponsor's round one uploaded at 0.6", () => {
+  const svg = readFileSync(new URL('../../../../../packages/ui/assets/brand/barrakudes-sticker.svg', import.meta.url), 'utf8');
+  const size = /^<svg width="(\d+)" height="(\d+)"/.exec(svg);
+  assert.ok(size, 'its natural size in its width and height');
+  const club = { width: Number(size[1]), height: Number(size[2]) };
+  // prepare.py's sticker of the same logo: a 455 px disc on a 459 px canvas (its 20 px rim, sticker-sizing.json).
+  assert.deepEqual(club, { width: 459, height: 459 });
+  assert.match(svg, /<circle cx="512" cy="512" r="561\.349" fill="white"\/>\n<circle cx="512" cy="512" r="512" fill="#FF8200"\/>/, 'the white rim behind the orange logo');
+  const onPhone = phoneStickerSize(club, BARRAKUDES_STICKER_SCALE, PHONE_STICKERS.rowMaxWidth);
+  const sponsor = phoneStickerSize({ width: 275, height: 275 }, 0.6, PHONE_STICKERS.rowMaxWidth);
+  assert.ok(Math.abs(onPhone.width - sponsor.width) < 1, `${onPhone.width} vs ${sponsor.width}`);
+  assert.ok(Math.abs(onPhone.width - 66.6) < 0.5, String(onPhone.width));
 });
 
 test('«Col·laboren aquesta nit» is a centred wrapping flow, the same gap both ways, no cells (D343 (b))', () => {

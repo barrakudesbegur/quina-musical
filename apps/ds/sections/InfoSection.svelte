@@ -2,7 +2,7 @@
   The phone's Info drawer pieces (the user, 4 Dec 2026): its «Horari | Premis» tabs (TabPanels over the SegmentedControl,
   as InfoDrawer draws them: the clock and the trophy), B16 TitleRule, the title that is also a separator (every colour,
   both sizes, a long label in a narrow column), and the Premis page's bundle (apps/player/components/PrizeBundle.svelte):
-  one list in the organizers' order, none highlighted, each prize beside its giver (Barrakudes's logo for the club's own,
+  one list in the organizers' order, none highlighted, each prize beside its giver (Barrakudes's own round orange sticker for the club's,
   a sponsor's name plate while it has no file), won by someone, won by one of the phone's cards, and locked. Captions in
   English; the words are UI content.
 -->
