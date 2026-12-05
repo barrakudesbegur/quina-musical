@@ -68,9 +68,17 @@ export interface RoundPlan {
   bingo: PrizeBundle;
 }
 
-/** When phones see each round's prizes: round by round as announced (round 1 from the start), or all kept secret
- * until the presenters reveal a round. */
-export type PrizeReveal = 'perRound' | 'allSecret';
+/** When phones see each round's prizes: round by round as announced (round 1 from the start); every round's from the
+ * start (`allPublic`, the user, 5 Dec 2026: "we should also have all public as an option"); or all kept secret until
+ * the presenters reveal a round (`allSecret`, Admin's «Manual»). */
+export type PrizeReveal = 'perRound' | 'allPublic' | 'allSecret';
+
+/** Every PrizeReveal, in the order Admin lists them. */
+export const PRIZE_REVEALS: readonly PrizeReveal[] = Object.freeze(['perRound', 'allPublic', 'allSecret']);
+
+function isPrizeReveal(value: unknown): value is PrizeReveal {
+  return PRIZE_REVEALS.some((r) => r === value);
+}
 
 export interface SchedulePlan {
   /** When the doors open and the cards go on sale (epoch ms), Horari's first row (D150). Absent when not set (a plan
@@ -202,8 +210,8 @@ export function checkGamePlan(json: unknown, { write = false }: PlanCheckOptions
     ? ['v', 'edition', 'title', 'rounds', 'sponsors', 'schedule', 'cheatSheet']
     : ['v', 'edition', 'title', 'prizeReveal', 'rounds', 'sponsors', ...(v2 ? ['cardTypes'] : []), 'schedule', 'volumes', 'cheatSheet']);
   if (json.v !== PLAN_VERSION && !v1 && !v2) err('plan.v', `must be ${PLAN_VERSION}`);
-  const prizeReveal: PrizeReveal = v1 ? 'perRound' : json.prizeReveal === 'allSecret' ? 'allSecret' : 'perRound';
-  if (!v1 && json.prizeReveal !== 'perRound' && json.prizeReveal !== 'allSecret') err('plan.prizeReveal', 'must be "perRound" or "allSecret"');
+  const prizeReveal: PrizeReveal = !v1 && isPrizeReveal(json.prizeReveal) ? json.prizeReveal : 'perRound';
+  if (!v1 && !isPrizeReveal(json.prizeReveal)) err('plan.prizeReveal', 'must be "perRound", "allPublic" or "allSecret"');
   const edition = str(json, 'edition', 'plan', { max: 2 });
   if (edition !== null && !EDITION_RE.test(edition)) err('plan.edition', 'must be the two-digit year, for example "26"');
   const title = str(json, 'title', 'plan');
@@ -368,12 +376,27 @@ export interface PrizesRevealed {
 
 /**
  * The rounds whose prizes phones may see. `perRound`: round 1 from the start, and every round the journal says was
- * revealed (as introduced or by the presenters). `allSecret`: only the rounds the presenters revealed.
+ * revealed (as introduced or by the presenters). `allPublic`: every planned round, from the start. `allSecret`: only
+ * the rounds the presenters revealed.
  */
-export function revealedRounds(plan: Pick<GamePlan, 'prizeReveal'>, revealed: readonly PrizesRevealed[]): number[] {
-  const perRound = plan.prizeReveal === 'perRound';
-  const rounds = new Set<number>(perRound ? [1] : []);
-  for (const r of revealed) if (perRound || r.by === 'presenters') rounds.add(r.round);
+export function revealedRounds(plan: Pick<GamePlan, 'prizeReveal'> & { rounds: readonly { number: number }[] }, revealed: readonly PrizesRevealed[]): number[] {
+  const rounds = new Set<number>();
+  switch (plan.prizeReveal) {
+    case 'perRound':
+      rounds.add(1);
+      for (const r of revealed) rounds.add(r.round);
+      break;
+    case 'allPublic':
+      for (const r of plan.rounds) rounds.add(r.number);
+      break;
+    case 'allSecret':
+      for (const r of revealed) if (r.by === 'presenters') rounds.add(r.round);
+      break;
+    default: {
+      const unknown: never = plan.prizeReveal;
+      throw new Error(`unknown prize reveal ${String(unknown)}`);
+    }
+  }
   return [...rounds].sort((a, b) => a - b);
 }
 

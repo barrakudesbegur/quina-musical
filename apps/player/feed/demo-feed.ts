@@ -195,6 +195,8 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   /** Every prize kept secret until the presenters reveal it (GamePlan.prizeReveal 'allSecret'): Premis shows the
    * "Secrets" lock on every round not revealed yet. */
   prizesSecret: { fixture: 'play', cards: 'default', plan: { ...SAMPLE_PLAN, prizeReveal: 'allSecret' } },
+  /** «Tots públics» (GamePlan.prizeReveal 'allPublic', the user, 5 Dec): every round's prizes from the start, no lock. */
+  prizesPublic: { fixture: 'play', cards: 'default', logos: DEMO_LOGOS, plan: { ...SAMPLE_PLAN, prizeReveal: 'allPublic' } },
   /**
    * A plan with the doors' time, a start time and Throws after Quina 2 and Quina 6, set so Quina 3 starts on time:
    * Horari shows every row, "Venda de cartrons" and the "Primer descans" done, "~" times for what's next, the

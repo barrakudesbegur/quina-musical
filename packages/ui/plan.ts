@@ -17,7 +17,7 @@ import {
 } from '@quina/protocol';
 import { CA } from './i18n/ca.ts';
 
-export { PLAN_VERSION, checkGamePlan, headlinePrizes, publicPlan, revealedRounds, sponsorOf, roundPlan, roundCardType, roundSide, sideWarnings } from '@quina/protocol';
+export { PLAN_VERSION, PRIZE_REVEALS, checkGamePlan, headlinePrizes, publicPlan, revealedRounds, sponsorOf, roundPlan, roundCardType, roundSide, sideWarnings } from '@quina/protocol';
 export type {
   GamePlan,
   Sponsor,
@@ -76,10 +76,11 @@ export function roundShortTitle(round: RoundRef, plan: RoundsOf | null): string 
 }
 
 /**
- * A round's name in Premis's round pager: the special rounds by their kind alone, «Desgraciat» and «Especial», so
- * every round's name there is about as long as «Quina 4» (the user, 5 Dec 2026: "for desgraciat and especial, they
- * can skip the word quina, so their lables stay similar length as the other roudns"). The pager's RoundMark still
- * marks the kind, and screen readers hear roundTitle.
+ * A round's name in Premis's round pager and the phone's header: the special rounds by their kind alone, «Desgraciat»
+ * and «Especial», so every round's name there is about as long as «Quina 4» (the user, 5 Dec 2026: "for desgraciat
+ * and especial, they can skip the word quina, so their lables stay similar length as the other roudns"; and of the
+ * header's «QUINA DEL DESGRACIAT»: "there we can use the short name"). The pager's RoundMark still marks the kind, and
+ * screen readers hear roundTitle in both.
  */
 export function roundPagerTitle(round: RoundRef, plan: RoundsOf | null): string {
   if (round.kind === 'special') return CA.specialShort;

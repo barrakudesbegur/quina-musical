@@ -21,7 +21,7 @@ import {
   roundRule,
 } from '../../../../player/logic/view.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { publicPlan } from '../../../../../packages/ui/plan.ts';
+import { publicPlan, revealedRounds } from '../../../../../packages/ui/plan.ts';
 import { parseCards } from '../../../../../packages/ui/data/catalog.ts';
 import { S } from '../../../../player/strings.ts';
 import { songsOnCards } from '../../../../player/logic/your-song.ts';
@@ -309,6 +309,10 @@ test('rounds not revealed yet show locked, with no prize, but keep their winners
   const secret = prizeRounds({ ...publicPlan(SAMPLE_PLAN, [2]), prizeReveal: 'allSecret' }, playing({ winners: [{ round: 1, kind: 'bingo', cardIds: [9] }] }));
   assert.deepEqual(secret.map((r) => r.lockedUntil).slice(0, 3), ['presenters', null, 'presenters'], 'all secret: until the presenters reveal them');
   assert.equal(secret[0].lines[1].won, true, 'a locked round still says it was won');
+  const open = { ...SAMPLE_PLAN, prizeReveal: 'allPublic' as const };
+  const all = prizeRounds(publicPlan(open, revealedRounds(open, [])), state);
+  assert.deepEqual(all.map((r) => r.lockedUntil), SAMPLE_PLAN.rounds.map(() => null), '«Tots públics»: nothing locked');
+  assert.ok(all[7].lines[1].headline.length > 0, "the last round's prizes, before it's introduced");
 });
 
 test('the feed\'s plan is checked as a public plan: locked rounds stay locked, junk reads as no plan', () => {

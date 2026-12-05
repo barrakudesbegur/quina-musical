@@ -352,6 +352,10 @@ test('the plan goes out as the public plan: locked rounds without prizes, never 
   const revealed = new PublicProjector(() => 0.5);
   revealed.ingest({ ...baseState(NOW), prizes: { revealed: [{ round: 5, by: 'presenters' }] } } as unknown as ShowState, NOW);
   assert.deepEqual(revealed.project({ ...ctx, plan: { ...SAMPLE_PLAN, prizeReveal: 'allSecret' } }).plan?.rounds.filter((r) => r.revealed).map((r) => r.number), [5]);
+  // «Tots públics»: every round's bundles leave from the start.
+  const open = p.project({ ...ctx, plan: { ...SAMPLE_PLAN, prizeReveal: 'allPublic' } });
+  assert.deepEqual(open.plan?.rounds.filter((r) => r.revealed).map((r) => r.number), SAMPLE_PLAN.rounds.map((r) => r.number));
+  assert.ok(JSON.stringify(open.plan).includes("Fregidora d'aire"));
 });
 
 test("the projection carries each round's card type and side, and its intro's (public: printed on the cards)", () => {

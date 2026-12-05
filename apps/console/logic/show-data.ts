@@ -79,7 +79,7 @@ export const roundIntroArgs = (plan: GamePlan | null, number: number): CommandFi
  * 'revealed', 'secret' (the presenters can reveal them), or 'unknown' without a plan or from an engine that
  * doesn't report reveals.
  */
-export function prizeRevealOf(plan: Pick<GamePlan, 'prizeReveal'> | null, state: Pick<ShowState, 'prizes'> | null, round: number): 'revealed' | 'secret' | 'unknown' {
+export function prizeRevealOf(plan: Pick<GamePlan, 'prizeReveal' | 'rounds'> | null, state: Pick<ShowState, 'prizes'> | null, round: number): 'revealed' | 'secret' | 'unknown' {
   if (!plan || !state?.prizes) return 'unknown';
   return revealedRounds(plan, state.prizes.revealed).includes(round) ? 'revealed' : 'secret';
 }

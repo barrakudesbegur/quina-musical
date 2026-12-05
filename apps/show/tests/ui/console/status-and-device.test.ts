@@ -215,6 +215,9 @@ test('whether phones may see a round\'s prizes: the plan\'s reveal setting over 
   assert.equal(prizeRevealOf(secret, state, 1), 'secret');
   assert.equal(prizeRevealOf(secret, state, 3), 'secret', 'allSecret ignores intro reveals');
   assert.equal(prizeRevealOf(secret, state, 5), 'revealed');
+  // «Tots públics»: every round revealed, so the tab never offers «Revelar premis».
+  const open = { ...SAMPLE_PLAN, prizeReveal: 'allPublic' as const };
+  assert.deepEqual(SAMPLE_PLAN.rounds.map((r) => prizeRevealOf(open, { prizes: { revealed: [] } }, r.number)), SAMPLE_PLAN.rounds.map(() => 'revealed'));
   assert.equal(prizeRevealOf(null, state, 1), 'unknown');
   assert.equal(prizeRevealOf(SAMPLE_PLAN, {}, 1), 'unknown', 'an engine that does not report reveals');
 });

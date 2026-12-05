@@ -128,9 +128,20 @@ test('phones see a locked round\'s skeleton only, never its prizes nor how many;
   // Announced (roundIntro) or revealed by the presenters.
   assert.deepEqual(revealedRounds(r.plan, [{ round: 2, by: 'intro' }]), [1, 2]);
   // All secret: only what the presenters reveal, and round 1 is no exception.
-  const secret = { prizeReveal: 'allSecret' as const };
+  const secret = { ...r.plan, prizeReveal: 'allSecret' as const };
   assert.deepEqual(revealedRounds(secret, [{ round: 2, by: 'intro' }]), []);
   assert.deepEqual(revealedRounds(secret, [{ round: 2, by: 'presenters' }, { round: 1, by: 'intro' }]), [2]);
+});
+
+test('«Tots públics» (allPublic, the user, 5 Dec): every planned round\'s prizes from the start, the whole plan to phones', () => {
+  const r = checkGamePlan({ ...good(), prizeReveal: 'allPublic' });
+  assert.ok(r.ok);
+  assert.equal(r.plan.prizeReveal, 'allPublic', 'read back as written');
+  assert.deepEqual(revealedRounds(r.plan, []), [1, 2], 'before anything is introduced');
+  assert.deepEqual(revealedRounds(r.plan, [{ round: 2, by: 'intro' }]), [1, 2], 'a reveal adds nothing');
+  const pub = publicPlan(r.plan, revealedRounds(r.plan, []));
+  assert.ok(pub.rounds.every((round) => round.revealed));
+  assert.ok(JSON.stringify(pub.rounds[1]).includes('Pernil'), 'the special round\'s bundles too');
 });
 
 test('a round that names no card type plays its kind\'s default; any card-types.json id is fine to the plan', () => {

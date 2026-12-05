@@ -86,12 +86,16 @@ export const S = {
     edition: 'Edició (any, dues xifres)',
     editionHelp: 'Va als QR dels cartrons (/26/123) i separa les dades de cada any.',
     prizeReveal: 'Premis',
+    /** In PRIZE_REVEALS's order. `allSecret` is «Manual» (the user, 5 Dec: "same way we have tots secrets, we should
+     * also have all public as an option, or manual"): the presenters reveal each round from the console. */
     prizeRevealOptions: {
-      perRound: 'Es revelen a cada quina',
-      allSecret: 'Tots secrets',
+      perRound: 'Una quina a la vegada',
+      allPublic: 'Tots públics',
+      allSecret: 'Manual',
     } satisfies Record<PrizeReveal, string>,
     prizeRevealHelp: {
       perRound: 'Els mòbils veuen els premis de la Quina 1 des del principi, i els de cada quina quan es presenta. La consola també els pot revelar abans.',
+      allPublic: 'Els mòbils veuen els premis de totes les quines des del principi.',
       allSecret: 'Els mòbils no veuen cap premi fins que els presentadors els revelen des de la consola, quina a quina.',
     } satisfies Record<PrizeReveal, string>,
     cardTypes: 'Tipus de cartró',

@@ -1,7 +1,7 @@
 <!-- The night: the edition's name on every screen and its year tag (in the cards' QR links), when the prizes are
      revealed to phones, and the card types: read-only, from the printed cards (apps/cards' card-types.json). -->
 <script lang="ts">
-  import type { PrizeReveal } from '../../../packages/ui/plan.ts';
+  import { PRIZE_REVEALS } from '../../../packages/ui/plan.ts';
   import { knownCardTypes, roundsByCardType, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
   import type { PlanSession } from '../state/plan-session.svelte.ts';
   import { errorsAt } from '../logic/plan-check.ts';
@@ -9,7 +9,6 @@
 
   let { session, printed = null }: { session: PlanSession; printed?: readonly PrintedCardType[] | null } = $props();
   const errors = $derived(['plan.title', 'plan.edition', 'plan.prizeReveal', 'plan.cardTypes'].flatMap((path) => errorsAt(session.errors, path)));
-  const REVEALS: readonly PrizeReveal[] = ['perRound', 'allSecret'];
   /** card-types.json's types (else the plan's old copy), each with the rounds that pick it. */
   const types = $derived(knownCardTypes(printed));
   const plays = $derived(roundsByCardType(session.draft.rounds));
@@ -33,9 +32,9 @@
   <label class="field">
     <span class="field__label">{S.plan.prizeReveal}</span>
     <select bind:value={session.draft.prizeReveal}>
-      {#each REVEALS as reveal (reveal)}<option value={reveal}>{S.plan.prizeRevealOptions[reveal]}</option>{/each}
+      {#each PRIZE_REVEALS as reveal (reveal)}<option value={reveal}>{S.plan.prizeRevealOptions[reveal]}</option>{/each}
     </select>
-    <span class="field__help">{S.plan.prizeRevealHelp[session.draft.prizeReveal] ?? ''}</span>
+    <span class="field__help">{S.plan.prizeRevealHelp[session.draft.prizeReveal]}</span>
   </label>
 
   <fieldset class="plan-meta__cards">
