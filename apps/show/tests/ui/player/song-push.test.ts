@@ -184,9 +184,10 @@ test('a follow kept before the names (4 Dec) still reads, with none; a broken na
 const ORIGIN = 'https://quina.barrakudesbegur.org';
 const push = (cardIds: number[]) => JSON.parse(JSON.stringify(buildSongPush({ songId: 64, title: 'Waka Waka', cardIds, atMs: 7 }, ORIGIN, '26'))) as unknown;
 
-test("the worker's words: the song first; the card's name first, else its number; the cover beside them, the app's badge", () => {
+test("the worker's words: the song's name; the card's name first, else its number; the cover beside them, the app's badge", () => {
   const named = notificationOf(push([123]), [{ id: 123, name: 'Àvia' }]);
-  assert.equal(named?.title, '«Waka Waka» ha sonat');
+  assert.equal(named?.title, 'Waka Waka');
+  assert.doesNotMatch(`${named?.title ?? ''} ${named?.options.body ?? ''}`, /[«»"“”]/u, 'no quotes (the user, 5 Dec)');
   assert.equal(named?.options.body, 'Àvia la té');
   assert.equal(named?.options.icon, `${ORIGIN}/covers/64.jpg`);
   assert.equal(named?.options.badge, '/icons/player-badge-96.png');
@@ -218,7 +219,7 @@ test("Safari 26.2+: the notification it proposes (event.notification), with the 
   const message = buildSongPush({ songId: 64, title: 'Waka Waka', cardIds: [123, 57], atMs: 7 }, ORIGIN, '26');
   const proposed = { title: message.notification.title, body: message.notification.body, icon: message.notification.icon, data: JSON.parse(JSON.stringify(message.notification.data)) as unknown };
   const shown = songProposal(proposed, [{ id: 57, name: 'Àvia' }], ORIGIN, 1000);
-  assert.equal(shown?.title, '«Waka Waka» ha sonat');
+  assert.equal(shown?.title, 'Waka Waka');
   assert.equal(shown?.options.body, 'Àvia i #123 la tenen');
   assert.equal(shown?.options.icon, `${ORIGIN}/covers/64.jpg`);
   assert.equal(shown?.options.data.navigate, `${ORIGIN}/26/123`);

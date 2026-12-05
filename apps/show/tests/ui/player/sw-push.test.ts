@@ -149,7 +149,7 @@ test("push: a song's, with its cover and the player's names for its cards (Chrom
   windows = [fakeWindow(`${ORIGIN}/26/`, false)];
   await dispatch('push', pushOf(JSON.parse(JSON.stringify(song))));
   assert.equal(shown.length, 1);
-  assert.equal(shown[0]?.title, '«Waka Waka» ha sonat');
+  assert.equal(shown[0]?.title, 'Waka Waka');
   assert.equal(shown[0]?.options['body'], 'Àvia i #123 la tenen');
   assert.equal(shown[0]?.options['icon'], `${ORIGIN}/covers/64.jpg`);
   assert.equal(shown[0]?.options['badge'], '/icons/player-badge-96.png');

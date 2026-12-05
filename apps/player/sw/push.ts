@@ -20,10 +20,11 @@
 // - **Song pushes** (the user, 4 Dec 2026; packages/protocol/song-push.ts): a phone that turned them on in Ajustos ›
 //   Avisos keeps its choice, its card numbers and the key beside the follows (SONG_FOLLOW_KEY), so the worker can link
 //   a replaced subscription again; a song's push is shown the same way (never while a player page is on screen), and a
-//   tap opens the app on the card (`/26/123`). Its words start with the song and the cards' labels (the user, 5 Dec):
-//   the cloud names cards by number only, so the follow also keeps the player's own names for its cards (`names`, on
-//   the phone only: songBody never sends them), and the worker writes them in (songLabels: the named cards first, then
-//   the numbers, each in the phone's order). The song's cover is the notification's icon; the badge stays the app's.
+//   tap opens the app on the card (`/26/123`). Its title is the song's name and its body starts with the cards'
+//   labels, no quotes (the user, 5 Dec): the cloud names cards by number only, so the follow also keeps the player's
+//   own names for its cards (`names`, on the phone only: songBody never sends them), and the worker writes them in
+//   (songLabels: the named cards first, then the numbers, each in the phone's order). The song's cover is the
+//   notification's icon; the badge stays the app's.
 //   Chrome and Firefox hand the message in as `event.data`; Safari 26.2 and later as `event.notification`, the
 //   notification it proposes (songProposal).
 import { readOrderPush, type OrderPushData } from '../../../packages/protocol/order-push.ts';

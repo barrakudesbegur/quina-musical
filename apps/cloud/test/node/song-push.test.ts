@@ -53,9 +53,9 @@ test("the round's type and side from the public state (an older cloud's round: i
   assert.equal(landingRound(state, 3), null);
 });
 
-test('the message: the song first, then the card numbers; the cover; mutable; a tap opens the first card; the service worker reads it back', () => {
+test('the message: the song\'s name, then the card numbers; the cover; mutable; a tap opens the first card; the service worker reads it back', () => {
   const message = buildSongPush({ songId: 64, title: 'Waka Waka', cardIds: [123, 57], atMs: 5 }, 'https://quina.barrakudesbegur.org', '26');
-  assert.equal(message.notification.title, '«Waka Waka» ha sonat');
+  assert.equal(message.notification.title, 'Waka Waka', "the song's name alone, no quotes (the user, 5 Dec)");
   assert.equal(message.notification.body, '#123 i #57 la tenen');
   assert.equal(SONG_PUSH_STRINGS.body(['#9']), '#9 la té');
   assert.equal(SONG_PUSH_STRINGS.body(['Àvia', '#2', '#3']), 'Àvia, #2 i #3 la tenen');
@@ -136,7 +136,7 @@ test('a landing: every phone holding the song, once; a gone subscription removed
     },
   });
   await songs.drain();
-  assert.deepEqual(pushed, [{ subId: 'a', title: '«Song 6» ha sonat' }, { subId: 'b', title: '«Song 6» ha sonat' }], 'the especial card rests in a normal round');
+  assert.deepEqual(pushed, [{ subId: 'a', title: 'Song 6' }, { subId: 'b', title: 'Song 6' }], 'the especial card rests in a normal round');
   assert.deepEqual(removed, ['b'], 'the push service says it is gone');
   assert.deepEqual(queue.rows, []);
 });

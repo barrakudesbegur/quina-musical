@@ -21,7 +21,7 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
 - **An order's notification** opens `/26/?order=<orderId>`: the bar drawer on that order, if it's this phone's.
 - **Ajustos › Avisos** (the user, 4 Dec 2026; `components/NoticesSettings.svelte`): «Cançons dels teus cartrons», off
   until the player turns it on (nothing ever asks), sends this phone's card numbers to the cloud
-  (`device/song-push.svelte.ts`, `POST /push/songs`), which pushes ««Waka Waka» ha sonat» / «#123 la té» at each
+  (`device/song-push.svelte.ts`, `POST /push/songs`), which pushes the song's name over «#123 la té» (no quotes) at each
   landing on a card that plays the round (packages/protocol/song-push.ts), with the song's cover as its icon; the
   service worker writes the player's own names for the cards in place of the numbers («Àvia la té», «Àvia i #57 la
   tenen»: the named cards first), from the names kept beside the follow on the phone (never sent); a tap opens `/26/123`

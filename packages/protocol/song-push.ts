@@ -7,12 +7,14 @@
 // already saved).
 //
 // What it says, the important words first (the user, 5 Dec 2026: "the title starts with the song name, and the
-// description with the card label (and if no label, card number)"): «Waka Waka» ha sonat, over «Àvia la té». The cloud
-// knows only numbers («#123 la té»); the phone's service worker writes the player's own names for its cards in their
-// place (apps/player/sw/push.ts songLabels), where it shows the push itself. And the song's cover (the user, 5 Dec: "can
-// we put the album photo in the notification?"), as `icon`: the cloud's own small JPEG (/covers/<id>.jpg, at most 256 px
-// a side, kept a day: apps/cloud/scripts/assets.ts, static/_headers), never the JPEG XL (Firefox for Android decodes a
-// notification's icon with Android's own decoder, which reads no JPEG XL; Chrome before 155 has none) and never WebP.
+// description with the card label (and if no label, card number)", then "in the notifications, no need to use quotes,
+// and title can be just the song name"): the title is the song's name alone, the body the cards that hold it, Àvia la
+// té. No quotes anywhere. The cloud knows only numbers (#123 la té); the phone's service worker writes the player's own
+// names for its cards in their place (apps/player/sw/push.ts songLabels), where it shows the push itself. And the
+// song's cover (the user, 5 Dec: "can we put the album photo in the notification?"), as `icon`: the cloud's own small
+// JPEG (/covers/<id>.jpg, at most 256 px a side, kept a day: apps/cloud/scripts/assets.ts, static/_headers), never the
+// JPEG XL (Firefox for Android decodes a notification's icon with Android's own decoder, which reads no JPEG XL; Chrome
+// before 155 has none) and never WebP.
 //
 // The same Declarative Web Push shape as an order's (order-push.ts), but `mutable`
 // (https://w3c.github.io/push-api/#declarative-push-message: it "causes a push event to be dispatched to a service
@@ -97,9 +99,8 @@ export const SONG_PUSH_TAG = 'quina-song';
 /** A card as the cloud names it: its number («#123»). */
 export const cardNumber = (id: number): string => `#${String(id)}`;
 
-/** The words (Catalan, short), the important one first: «Waka Waka» ha sonat, over «Àvia la té» / «#12 i #45 la tenen». */
+/** The body's words (Catalan, short, no quotes): «Àvia la té», «#12 i #45 la tenen». The title is the song's name. */
 export const SONG_PUSH_STRINGS = Object.freeze({
-  title: (song: string) => `«${song}» ha sonat`,
   /** The cards that hold it, by their labels (a name, else the number), in the order given. */
   body: (labels: readonly string[]) => {
     const list = labels.length <= 1 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} i ${labels.at(-1) ?? ''}`;
@@ -125,7 +126,7 @@ export function buildSongPush(input: SongPushInput, origin: string, edition: str
     web_push: 8030,
     mutable: true,
     notification: {
-      title: SONG_PUSH_STRINGS.title(input.title),
+      title: input.title,
       body: SONG_PUSH_STRINGS.body(cardIds.map(cardNumber)),
       icon: new URL(songCoverPath(input.songId), origin).href,
       navigate: new URL(url, origin).href,
