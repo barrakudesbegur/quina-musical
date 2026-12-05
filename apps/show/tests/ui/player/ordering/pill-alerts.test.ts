@@ -109,7 +109,7 @@ test('the words of each event, and the name of an alert that waits for the playe
   assert.deepEqual(eventNews(parts([beer(handed(5)), bikini()]), 'partHandedOver'), { headline: 'Ja tens: Birra', sub: 'Bikini, després' });
   const undone = parts([beer(), bikini()]);
   assert.deepEqual(undoneLines(undone, parts([beer(ready(3)), bikini()])), ['a']);
-  assert.deepEqual(eventNews(undone, 'backToMaking', ['a']), { headline: 'Es torna a preparar: Birra', sub: 'T’avisarem' }, 'only the line undone');
+  assert.deepEqual(eventNews(undone, 'backToMaking', ['a']), { headline: 'De nou en preparació: Birra', sub: 'T’avisarem' }, 'only the line undone');
   assert.equal(eventNews(parts([beer(handed(5))], { status: 'handedOver' }), 'handedOver'), null, 'the ✓ says it');
   const whole = parts([beer(ready(3))]);
   const news = eventNews(whole, 'pickupReady');

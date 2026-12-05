@@ -1,7 +1,7 @@
 // An order that comes in parts on the Order page and the «Ara» card (comandes ADR 0010;
 // apps/player/ordering/logic/parts-view.ts, parts-words.ts; UX.md § 4.7.1, § 5): when the page groups the lines, the
 // headline and sub-line of every mix (delivery and pickup, a part with the player, on its way, ready and being made,
-// a line handed over straight from «Es prepara», the late part), the sections and their counts, what's still
+// a line handed over straight from «En preparació», the late part), the sections and their counts, what's still
 // missing («Falta 1 Bikini», «Falten 3 productes»), «Afegeix el cartró» on the card line, the card's row, which order
 // is the one to act on first (the live order pill's pick: pill.test.ts), and the moments a part makes (the shorter
 // doorbell, the blip for a part handed over).
@@ -66,35 +66,35 @@ test('the page groups the lines only while they differ; an order that moves as o
 });
 
 test('the headline says the newest thing, the sub-line what still comes: a delivery to a table', () => {
-  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()])), ['Llest: Birra', 'T’ho portaran. Es prepara: Bikini.']);
-  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()], taken(4))), ['De camí: Birra', 'Arriba a la taula B3. Es prepara: Bikini.']);
-  assert.deepEqual(say(parts([beer(handed(4)), bikini()])), ['Ja tens: Birra', 'Es prepara: Bikini. T’ho portaran després.']);
+  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()])), ['Llest: Birra', 'T’ho portaran. En preparació: Bikini.']);
+  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()], taken(4))), ['De camí: Birra', 'Arriba a la taula B3. En preparació: Bikini.']);
+  assert.deepEqual(say(parts([beer(handed(4)), bikini()])), ['Ja tens: Birra', 'En preparació: Bikini. T’ho portaran després.']);
   assert.deepEqual(say(parts([beer(handed(4)), bikini({ readyAt: T(6) })])), ['Llest: Bikini', 'T’ho portaran. La resta ja la tens.']);
   assert.deepEqual(say(parts([beer(handed(4)), bikini({ readyAt: T(6) })], taken(7))), ['De camí: Bikini', 'Arriba a la taula B3. La resta ja la tens.']);
   assert.deepEqual(
     say(parts([card(handed(2)), beer({ readyAt: T(3) }), bikini()], taken(4))),
-    ['De camí: Birra', 'Arriba a la taula B3. Es prepara: Bikini.'],
+    ['De camí: Birra', 'Arriba a la taula B3. En preparació: Bikini.'],
     'with you + on its way + being made: the newest move leads',
   );
-  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()], { handover: PLACE, ...taken(4) })), ['De camí: Birra', 'Arriba ara. Es prepara: Bikini.'], 'a typed place');
+  assert.deepEqual(say(parts([beer({ readyAt: T(3) }), bikini()], { handover: PLACE, ...taken(4) })), ['De camí: Birra', 'Arriba ara. En preparació: Bikini.'], 'a typed place');
 });
 
 test('a pickup: collect the part, the rest later', () => {
   const o = (lines: Record<string, unknown>[]) => parts(lines, { handover: PICKUP });
-  assert.deepEqual(say(o([beer({ readyAt: T(3) }), bikini()])), ['Passa a recollir: Birra', 'A la barra, digues el 23. Es prepara: Bikini.']);
-  assert.deepEqual(say(o([beer(handed(4)), bikini()])), ['Ja tens: Birra', 'Es prepara: Bikini. T’avisarem.']);
+  assert.deepEqual(say(o([beer({ readyAt: T(3) }), bikini()])), ['Passa a recollir: Birra', 'A la barra, digues el 23. En preparació: Bikini.']);
+  assert.deepEqual(say(o([beer(handed(4)), bikini()])), ['Ja tens: Birra', 'En preparació: Bikini. T’avisarem.']);
   assert.deepEqual(say(o([beer(handed(4)), bikini({ readyAt: T(6) })])), ['Passa a recollir: Bikini', 'A la barra, digues el 23. La resta ja la tens.']);
 });
 
-test('a line handed over straight from «Es prepara»; the late part; names, not counts', () => {
+test('a line handed over straight from «En preparació»; the late part; names, not counts', () => {
   const skipped = parts([beer({ handedOver: { at: T(4) } }), bikini()]);
   assert.equal(orderProgress(skipped).lines[0]?.state, 'withYou', 'never ready, already the player’s');
-  assert.deepEqual(say(skipped), ['Ja tens: Birra', 'Es prepara: Bikini. T’ho portaran després.']);
+  assert.deepEqual(say(skipped), ['Ja tens: Birra', 'En preparació: Bikini. T’ho portaran després.']);
   const waiting = parts([beer(handed(4)), bikini()]);
-  assert.deepEqual(say(waiting, 4 + LATE_PART_MS / 60_000 - 1), ['Ja tens: Birra', 'Es prepara: Bikini. T’ho portaran després.'], 'not yet');
-  assert.deepEqual(say(waiting, 12), ['Ja tens: Birra', 'Encara es prepara: Bikini. Si triga massa, digues-ho a un membre.'], '8 min after the first part: no time promised, a member to ask');
+  assert.deepEqual(say(waiting, 4 + LATE_PART_MS / 60_000 - 1), ['Ja tens: Birra', 'En preparació: Bikini. T’ho portaran després.'], 'not yet');
+  assert.deepEqual(say(waiting, 12), ['Ja tens: Birra', 'Encara en preparació: Bikini. Si triga massa, digues-ho a un membre.'], '8 min after the first part: no time promised, a member to ask');
   const many = parts([beer({ readyAt: T(3) }), bikini(), line('d', 'Patates xips'), line('e', 'Crispetes'), line('f', 'Bikini')]);
-  assert.deepEqual(say(many), ['Llest: Birra', 'T’ho portaran. Es prepara: Bikini i 2 més.'], 'each name once; «i 2 més» past two');
+  assert.deepEqual(say(many), ['Llest: Birra', 'T’ho portaran. En preparació: Bikini i 2 més.'], 'each name once; «i 2 més» past two');
   assert.equal(namesOf(orderProgress(many).lines.slice(1, 3)), 'Bikini i Patates xips');
 });
 
@@ -106,14 +106,14 @@ test('the sections: what to collect or what comes first, what the player has las
     view.sections.map((s) => [s.title, s.units, s.lines.map((l) => [l.text, l.at])]),
     [
       ['De camí', 1, [['Patates xips', null]]],
-      ['Es prepara', 1, [['Bikini', null]]],
+      ['En preparació', 1, [['Bikini', null]]],
       ['Ja ho tens', 3, [['2 Birres', '9:06 pm'], ['Cartró normal', '9:06 pm']]],
     ],
   );
   assert.equal(view.missing, 'Falten 2 productes', 'a bikini and crisps still to come: two kinds');
   assert.equal(view.addCardLineId, 'c', '«Afegeix el cartró» on the card line, while the bikini is still made');
   const pickup = partsView(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP }), AT_MS(10), CARDS);
-  assert.deepEqual(pickup?.sections.map((s) => s.title), ['Passa a recollir', 'Es prepara']);
+  assert.deepEqual(pickup?.sections.map((s) => s.title), ['Passa a recollir', 'En preparació']);
   assert.equal(pickup?.missing, null, 'nothing with the player yet: no «La resta»');
   const removed = partsView(parts([beer(handed(4)), bikini(), line('x', 'Vi blanc', { removed: { reason: 'idCheckFailed', memberId: 'mem_1', at: T(5) } })]), AT_MS(10), CARDS);
   assert.deepEqual(removed?.removed.map((l) => [l.text, l.removed]), [['Vi blanc', true]], 'struck through under the sections');

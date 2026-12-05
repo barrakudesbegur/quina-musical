@@ -44,7 +44,9 @@ export const SHELL_O = {
   stageOnItsWay: 'De camí',
   stageReady: 'Llest',
   stagePickup: 'Passa a recollir',
-  stageMaking: 'Es prepara',
+  /** Not «Es prepara» (the user, 5 Dec: "Es prepara" is incorrect and confusing, i prefer … "En preparacio").
+   * Also «Encara en preparació», and «De nou en preparació» when a station undoes «ready». */
+  stageMaking: 'En preparació',
   /** «Llest: Birra», «Ja tens: Birra i Bikini». */
   partOf: (stage: string, names: string) => `${stage}: ${names}`,
   /** Two names; more than two, the first and how many more («Birra i 2 més»). */
@@ -100,8 +102,8 @@ export const SHELL_O = {
   pillCancelledSub: 'Toca-la per veure-ho',
   pillExpired: 'Comanda caducada',
   pillExpiredSub: 'No s’ha pagat a temps',
-  /** A station undid «ready» (the alert's headline before the names): «Es torna a preparar: Estrella». */
-  pillBackToMaking: 'Es torna a preparar',
+  /** A station undid «ready» (the alert's headline before the names): «De nou en preparació: Estrella». */
+  pillBackToMaking: 'De nou en preparació',
   /** Nothing to do yet: the player will hear when it's ready. */
   pillWeTellYou: 'T’avisarem',
   /** The pill's name while an alert holds it open until the player looks: what a tap does. */

@@ -178,7 +178,7 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await openHome(page);
 
   await expect(pill(page)).toHaveAttribute('data-moment', 'making');
-  await expect(pill(page)).toHaveAccessibleName(`Comanda ${n}. Es prepara: Estrella i Bikini de pernil. Obre-la.`);
+  await expect(pill(page)).toHaveAccessibleName(`Comanda ${n}. En preparació: Estrella i Bikini de pernil. Obre-la.`);
   await expect(page.locator('.ara__add')).not.toHaveAttribute('data-shown', /.*/u);
   await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra', { timeout: 5000 });
   await shot(page, '02-compact-being-made');
@@ -205,8 +205,8 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await bar.step(placed.order.id, 'unready', { lineIds: [beerId] });
   await expect(pill(page)).toHaveAttribute('data-moment', 'making');
   await expect(pill(page)).not.toHaveAttribute('data-sticky', /.*/u);
-  await expect(pill(page)).toContainText('Es torna a preparar: Estrella');
-  await expect(page.getByTestId('order-news')).toHaveText(`Comanda ${n}. Es torna a preparar: Estrella. T’avisarem.`);
+  await expect(pill(page)).toContainText('De nou en preparació: Estrella');
+  await expect(page.getByTestId('order-news')).toHaveText(`Comanda ${n}. De nou en preparació: Estrella. T’avisarem.`);
   await playbackRate(page, 0.1);
   await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 5000 });
   await frames(page, 'alert-fold', [0, 60, 130, 200, 260]);
@@ -327,7 +327,7 @@ test('a delivery and a pickup: «+1», a part on its way (the alert), and the al
   await expect(pill(page)).toContainText('Arriba a la taula B3 · Bikini de pernil, després');
   await shot(page, '12-alert-delivery-on-its-way', 900);
   await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 6000 });
-  await expect(pill(page)).toHaveAccessibleName(`Comanda ${n}. De camí: Estrelles. Es prepara: Bikini de pernil. Arriba a la taula B3. Obre-la.`);
+  await expect(pill(page)).toHaveAccessibleName(`Comanda ${n}. De camí: Estrelles. En preparació: Bikini de pernil. Arriba a la taula B3. Obre-la.`);
   await shot(page, '13-compact-part-on-its-way', 600);
 
   await page.getByTestId('order-pill-more').click();

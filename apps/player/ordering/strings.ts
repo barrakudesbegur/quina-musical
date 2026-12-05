@@ -211,7 +211,7 @@ export const O = {
 
   // ---- 13.7.1 Orders in parts (comandes ADR 0010; UX.md § 4.7.1). The stage labels and the names are strings-shell's
   // (the pill uses them too). The headline says the newest thing, the sub-line what's still to come. ----
-  /** The Order page's sections, top to bottom («Passa a recollir» / «De camí», «Llest», «Es prepara», «Ja ho tens»). */
+  /** The Order page's sections, top to bottom («Passa a recollir» / «De camí», «Llest», «En preparació», «Ja ho tens»). */
   sectionWithYou: 'Ja ho tens',
   /** A section's name with its count, for screen readers («Ja ho tens: 2»); the count is drawn rolling. */
   sectionLabel: (title: string, c: number) => `${title}: ${String(c)}`,
@@ -232,9 +232,9 @@ export const O = {
   partSayNumber: (n: number) => `A la barra, digues ${theNumber(n)}.`,
   partSayNumberNone: 'Passa a la barra.',
   partWeTellYou: 'T’avisarem.',
-  partMaking: (names: string) => `Es prepara: ${names}.`,
+  partMaking: (names: string) => `En preparació: ${names}.`,
   /** The rest still being made 8 min after a part came: no time promised, a person to ask. */
-  partStillMaking: (names: string) => `Encara es prepara: ${names}.`,
+  partStillMaking: (names: string) => `Encara en preparació: ${names}.`,
   partLate: 'Si triga massa, digues-ho a un membre.',
   partRestWithYou: 'La resta ja la tens.',
 

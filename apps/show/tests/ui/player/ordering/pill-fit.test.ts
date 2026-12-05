@@ -54,7 +54,7 @@ test('a ✓ or ✕ disc stays: where the word doesn\'t fit beside it, the word g
 });
 
 test('nothing fits the word: the sticker stays with the number; a slot too narrow for both, the number alone', () => {
-  assert.deepEqual(pillWordFit({ width: AT_360, numberRoom: TWO_DIGITS, marked: false }, widths('Es torna a preparar')), { fit: 'none', tight: false, step: null });
+  assert.deepEqual(pillWordFit({ width: AT_360, numberRoom: TWO_DIGITS, marked: false }, widths('De nou en preparació')), { fit: 'none', tight: false, step: null });
   // A 360 px phone with «+1» beside the pill: 90 px.
   assert.deepEqual(pillWordFit({ width: 90, numberRoom: TWO_DIGITS, marked: false }, widths('Cancel·lada')), { fit: 'none', tight: true, step: null });
   assert.deepEqual(pillWordFit({ width: 90, numberRoom: TWO_DIGITS, marked: true }, widths('Cancel·lada')), { fit: 'none', tight: true, step: null });

@@ -143,7 +143,7 @@ test('a pickup a member brings straight away: «Te la portem a la taula B3» on 
   await bar.step(placed.order.id, 'ready', { lineIds: [(placed as unknown as { order: { lines: { id: string }[] } }).order.lines[0]?.id] });
   await bar.step(placed.order.id, 'taken');
   await expect(headline(page)).toHaveText('De camí: Estrella');
-  await expect(sub(page)).toHaveText('Te la portem a la taula B3. Es prepara: Bikini de pernil.');
+  await expect(sub(page)).toHaveText('Te la portem a la taula B3. En preparació: Bikini de pernil.');
   await shot(page, 'order-brought-part-on-its-way');
   expect(realErrors(errors)).toEqual([]);
   await close();

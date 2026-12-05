@@ -27,7 +27,7 @@ export interface PartLineView extends LineView {
 
 export interface PartSection {
   readonly stage: LineStage;
-  /** «Passa a recollir» / «De camí», «Llest», «Es prepara», «Ja ho tens». */
+  /** «Passa a recollir» / «De camí», «Llest», «En preparació», «Ja ho tens». */
   readonly title: string;
   /** Its units («2 × Birra» is 2). */
   readonly units: number;
@@ -37,7 +37,7 @@ export interface PartSection {
 export interface PartsStatus {
   /** The newest thing: «Llest: Birra», «De camí: Birra», «Ja tens: Birra». */
   readonly headline: string;
-  /** What's still to come: «T’ho portaran. Es prepara: Bikini.» */
+  /** What's still to come: «T’ho portaran. En preparació: Bikini.» */
   readonly sub: string;
 }
 
@@ -143,7 +143,7 @@ export function partsStatus(order: Order, progress: OrderProgress, nowMs: number
     }
     return { headline: O.partOf(O.stageReady, namesOf(ready)), sub: sentence([broughtLine ?? O.partBrought, ...rest()]) };
   }
-  // Something with the player, the rest still being made (or, handed over straight from «Es prepara», nothing between).
+  // Something with the player, the rest still being made (or, handed over straight from «En preparació», nothing between).
   const later = pickup ? O.partWeTellYou : (broughtLine ?? O.partBroughtLater);
   return { headline: O.partOf(O.stageWithYou, namesOf(withYou)), sub: sentence([...rest(), ...(late ? [] : [later])]) };
 }

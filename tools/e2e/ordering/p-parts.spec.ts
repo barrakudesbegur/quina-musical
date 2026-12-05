@@ -77,7 +77,7 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await expect(pill).toHaveAttribute('data-moment', 'readyDelivery');
   await expect(pill).toContainText('Llest: Estrelles');
   await expect(pill.locator('.order-pill__sub')).toHaveText('T’ho portaran · Bikini de pernil, després');
-  await expect(pill).toHaveAccessibleName(`Comanda ${n}. Llest: Estrelles. Es prepara: Bikini de pernil. T’ho portaran. Obre-la.`);
+  await expect(pill).toHaveAccessibleName(`Comanda ${n}. Llest: Estrelles. En preparació: Bikini de pernil. T’ho portaran. Obre-la.`);
   await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra');
   await shot(page, 'home-pill-delivery-part-ready');
 
@@ -102,21 +102,21 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
     Object.assign(window, { e2eShifts: shifts });
   });
   await expect(headline(page)).toHaveText('Llest: Estrelles');
-  await expect(sub(page)).toHaveText('T’ho portaran. Es prepara: Bikini de pernil.');
+  await expect(sub(page)).toHaveText('T’ho portaran. En preparació: Bikini de pernil.');
   await expect(section(page, 'ready')).toHaveAccessibleName('Llest: 2');
-  await expect(section(page, 'making')).toHaveAccessibleName('Es prepara: 1');
+  await expect(section(page, 'making')).toHaveAccessibleName('En preparació: 1');
   await expect(page.getByTestId('order-rest')).toHaveCount(0);
   await expect(page.getByTestId('cancel-order')).toBeVisible();
   await shot(page, 'order-delivery-1-part-ready');
 
   await bar.step(placed.order.id, 'taken');
   await expect(headline(page)).toHaveText('De camí: Estrelles');
-  await expect(sub(page)).toHaveText('Arriba a la taula B3. Es prepara: Bikini de pernil.');
+  await expect(sub(page)).toHaveText('Arriba a la taula B3. En preparació: Bikini de pernil.');
   await shot(page, 'order-delivery-2-part-on-its-way');
 
   await bar.step(placed.order.id, 'handed-over', { lineIds: [beerId] });
   await expect(headline(page)).toHaveText('Ja tens: Estrelles');
-  await expect(sub(page)).toHaveText('Es prepara: Bikini de pernil. T’ho portaran després.');
+  await expect(sub(page)).toHaveText('En preparació: Bikini de pernil. T’ho portaran després.');
   await expect(page.getByTestId('order-rest')).toContainText('La resta');
   // What's still missing, not what the player has (the user, 3 Dec): the bikini, one unit.
   await expect(page.getByTestId('order-rest')).toContainText('Falta 1 Bikini de pernil');
@@ -178,14 +178,14 @@ test('a pickup in parts: a part to collect, collected, the rest ready, collected
   await shot(page, 'home-pill-pickup-part-ready');
   await pill.click();
   await expect(headline(page)).toHaveText('Passa a recollir: Estrella');
-  await expect(sub(page)).toHaveText(`A la barra, digues ${theNumber(Number(n))}. Es prepara: Bikini de pernil.`);
+  await expect(sub(page)).toHaveText(`A la barra, digues ${theNumber(Number(n))}. En preparació: Bikini de pernil.`);
   // The drawer covers the pill (the user, 4 Dec): it stays on the home, never drawn in the drawer.
   await expect(page.locator('dialog[open] [data-testid="order-pill"]')).toHaveCount(0);
   await shot(page, 'order-pickup-1-part-ready');
 
   await bar.step(placed.order.id, 'handed-over', { lineIds: [beerId] });
   await expect(headline(page)).toHaveText('Ja tens: Estrella');
-  await expect(sub(page)).toHaveText('Es prepara: Bikini de pernil. T’avisarem.');
+  await expect(sub(page)).toHaveText('En preparació: Bikini de pernil. T’avisarem.');
   await expect(page.getByTestId('order-rest')).toContainText('Falta 1 Bikini de pernil');
   await shot(page, 'order-pickup-2-part-collected');
 
@@ -246,7 +246,7 @@ test('a card handed over early: «Afegeix el cartró» on its line while the bik
   await bar.step(placed.order.id, 'ready', { lineIds: [beerId] });
   await bar.step(placed.order.id, 'taken');
   await expect(headline(page)).toHaveText('De camí: Estrella');
-  await expect(sub(page)).toHaveText('Arriba a la taula B3. Es prepara: Bikini de pernil.');
+  await expect(sub(page)).toHaveText('Arriba a la taula B3. En preparació: Bikini de pernil.');
   await expect(page.getByTestId('order-rest')).toContainText('Falten 2 productes');
   await shot(page, 'order-delivery-three-stages');
   await add.click();
@@ -285,9 +285,9 @@ test('the rest late: 8 min after a part came, «Si triga massa, digues-ho a un m
   await openPlayer(page);
   await openOrder(page);
   await bar.step(placed.order.id, 'handed-over', { lineIds: [lineId(placed, 'Birra')] });
-  await expect(sub(page)).toHaveText('Es prepara: Bikini de pernil. T’ho portaran després.');
+  await expect(sub(page)).toHaveText('En preparació: Bikini de pernil. T’ho portaran després.');
   await page.clock.fastForward('08:30');
-  await expect(sub(page)).toHaveText('Encara es prepara: Bikini de pernil. Si triga massa, digues-ho a un membre.');
+  await expect(sub(page)).toHaveText('Encara en preparació: Bikini de pernil. Si triga massa, digues-ho a un membre.');
   await shot(page, 'order-delivery-rest-late');
   expect(realErrors(errors)).toEqual([]);
   await context.close();

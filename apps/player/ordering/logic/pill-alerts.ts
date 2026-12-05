@@ -140,7 +140,7 @@ export function backToMaking(order: Order, previous: Order | null): boolean {
   return now.making.lines > before.making.lines && now.withYou.lines === before.withYou.lines;
 }
 
-/** The lines a station undid «ready» on (being made now, ready or on its way before): what «Es torna a preparar» names. */
+/** The lines a station undid «ready» on (being made now, ready or on its way before): what «De nou en preparació» names. */
 export function undoneLines(order: Order, previous: Order | null): string[] {
   if (previous === null) return [];
   const before = new Map(orderProgress(previous).lines.map((line) => [line.lineId, line.state]));

@@ -72,9 +72,9 @@ test('the sticker is the line the moment is about; the accessible name is the wh
   const partReady = parts([bikini(), beer({ readyAt: T(3) })], { handover: PICKUP });
   const view = pillView(partReady);
   assert.deepEqual([view?.sticker, view?.stickerKey, view?.part], [BEER_ART, 'a', true], 'the beer is ready: its sticker');
-  assert.equal(view?.label, 'Comanda 23. Llest: Birra. Es prepara: Bikini. Passa a la barra i digues el\u00a023. Obre-la.');
-  assert.equal(pillView(parts([beer({ readyAt: T(3) }), bikini()], taken(4)))?.label, 'Comanda 23. De camí: Birra. Es prepara: Bikini. Arriba a la taula B3. Obre-la.');
-  assert.equal(pillView(parts([beer(handed(4)), bikini()]))?.label, 'Comanda 23. Es prepara: Bikini. Ja tens: Birra. Obre-la.');
+  assert.equal(view?.label, 'Comanda 23. Llest: Birra. En preparació: Bikini. Passa a la barra i digues el\u00a023. Obre-la.');
+  assert.equal(pillView(parts([beer({ readyAt: T(3) }), bikini()], taken(4)))?.label, 'Comanda 23. De camí: Birra. En preparació: Bikini. Arriba a la taula B3. Obre-la.');
+  assert.equal(pillView(parts([beer(handed(4)), bikini()]))?.label, 'Comanda 23. En preparació: Bikini. Ja tens: Birra. Obre-la.');
   assert.equal(pillView(parts([beer()], { status: 'awaitingPayment', number: undefined }))?.label, 'La teva comanda: per pagar. Obre-la.');
   assert.equal(pillView(parts([beer(handed(4))], { status: 'handedOver' }), { ending: 'handedOver' })?.label, 'Comanda 23: ja ho tens tot. Obre-la.');
   assert.equal(pillView(parts([bikini()]))?.sticker, null, 'no illustration: the placeholder');
@@ -227,7 +227,7 @@ test('a pickup a member brings: «Te la portem» on the pill’s alert and name,
   const inParts = parts([beer({ readyAt: T(3), ...taken(9) }), bikini()], { handover: broughtAt(9) });
   assert.deepEqual(partsStatus(inParts, orderProgress(inParts), Date.parse(T(10))), {
     headline: 'De camí: Birra',
-    sub: 'No t’hem vist: te la portem a la taula B3. Es prepara: Bikini.',
+    sub: 'No t’hem vist: te la portem a la taula B3. En preparació: Bikini.',
   });
   // Handed over: nothing more to say about it.
   assert.equal(statusLine(parts([beer(handed(10))], { status: 'handedOver', handover: broughtAt(9) }), context), 'Lliurada.');
