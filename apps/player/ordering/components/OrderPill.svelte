@@ -34,6 +34,7 @@
   import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
   import { PILL_EFFECT, PUFF_EVERY_MS } from '../logic/pill-alerts.ts';
   import type { PillNews, PillView } from '../logic/pill.ts';
+  import { PILL_WORD_STEPS, pillWordFit, type PillFit } from '../logic/pill-fit.ts';
   import { moreLabel } from '../logic/pill.ts';
   import type { PlayedEvent } from '../pill.svelte.ts';
   import PillSticker from './PillSticker.svelte';
@@ -77,14 +78,8 @@
 
   let root: HTMLDivElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
-  /** The number's width: the alert's words are laid out to end before it (a fixed length, so they never re-wrap). */
   /** Bumped by an event with a shine: the light sweeps across the fill once. */
   let shine = $state(0);
-  /**
-   * The compact pill is too narrow for the sticker and the word together (a 360 px phone with the 14rem corners, or with
-   * «+1» beside it): the sticker steps out and the word takes its room. The number always shows.
-   */
-  let tight = $state(false);
 
   /** Confetti from the pill over the whole screen; the library loads with the first burst (never in the first chunk). */
   function burst(from: Element, size: BurstSize): void {
@@ -190,24 +185,6 @@
     return { duration: 300, css: (t) => `opacity: ${t.toFixed(3)}` };
   }
 
-  /**
-   * The word fits between the sticker and the number: 15 → 13 → 12 → 11 px; where even 11 px doesn't fit, the sticker
-   * steps out (`tight`) and the word gets its room, 15 px first again; where nothing fits, the word goes (the pill's name
-   * still says it all) and the number sits in the middle. Worked out, never tried on the page: the compact width is the
-   * probe's (a hidden box as wide as the compact pill will be, so a width or padding still moving is never read), the
-   * word's widths come from the canvas's text metrics in the word's own font, and the room is the compact layout's
-   * lengths (the CSS below: 3 px border, 4 px inset, the 44 px disc, 6 px gaps, 12 px end). Nothing on the page changes
-   * size while it's worked out, so it never shifts the layout or chases itself.
-   */
-  const FIT_STEPS = [
-    { fit: '', px: 15 },
-    { fit: 'm', px: 13 },
-    { fit: 's', px: 12 },
-    { fit: 'xs', px: 11 },
-  ] as const;
-  /** The compact pill's lengths beside the middle, with the sticker and without it (OrderPill's CSS, compact). */
-  const BESIDE_WITH_STICKER = 2 * 3 + (4 + 44 + 6) + 6 + 12;
-  const BESIDE_TIGHT = 2 * 3 + 12 + 6 + 12;
   /** A figure's width in Londrina at 1.625rem before the fonts are in (the widest, «0», is 18.7 px), and the outline's. */
   const NUMBER_FIGURE_GUESS = 19;
   const NUMBER_OUTLINE = 4;
@@ -216,8 +193,6 @@
   let wordEl: HTMLSpanElement | undefined = $state();
   /** The compact pill's width, as the probe says. */
   let compactWidth = $state(0);
-  /** The word's size step ('' 15 px … 'xs' 11 px), or 'none'. */
-  let fit = $state('');
 
   const measure = document.createElement('canvas').getContext('2d');
   /** The fonts have loaded: the text metrics are the real ones from here on. */
@@ -226,13 +201,12 @@
     void document.fonts.ready.then(() => (fontsLoaded = true));
   });
 
-  /** A text's width in an element's own font (its letter-spacing included), from the canvas: never tried on the page. */
-  function textWidth(el: Element, text: string, px: number | null = null): number | null {
+  /** A text's width in an element's font (its weight and family) at `px`, with `spacing` px after each character. */
+  function textWidth(el: Element, text: string, px: number, spacing: number): number | null {
     if (measure === null) return null;
     const style = getComputedStyle(el);
-    measure.font = `${style.fontWeight} ${px === null ? style.fontSize : `${String(px)}px`} ${style.fontFamily}`;
-    const spacing = parseFloat(style.letterSpacing);
-    return measure.measureText(text).width + (Number.isNaN(spacing) ? 0 : spacing * Array.from(text).length);
+    measure.font = `${style.fontWeight} ${String(px)}px ${style.fontFamily}`;
+    return measure.measureText(text).width + spacing * Array.from(text).length;
   }
 
   /**
@@ -245,7 +219,12 @@
   const numberRoom = $derived.by(() => {
     const number = view.number;
     if (number === '') return 0;
-    const measured = fontsLoaded && numberEl !== undefined ? textWidth(numberEl, number) : null;
+    let measured: number | null = null;
+    if (fontsLoaded && numberEl !== undefined) {
+      const style = getComputedStyle(numberEl);
+      const spacing = parseFloat(style.letterSpacing);
+      measured = textWidth(numberEl, number, parseFloat(style.fontSize), Number.isNaN(spacing) ? 0 : spacing);
+    }
     return Math.ceil(measured ?? Array.from(number).length * NUMBER_FIGURE_GUESS) + NUMBER_OUTLINE;
   });
   $effect(() => {
@@ -259,22 +238,23 @@
     };
   });
 
-  $effect(() => {
+  /**
+   * What fits (logic/pill-fit.ts): the word between the sticker and the number, 15 → 13 → 12 → 11 px; where it doesn't,
+   * a ✓ or ✕ disc stays and the word goes, else the sticker steps out (`tight`) and the word takes its room. Worked out,
+   * never tried on the page: the compact width is the probe's (a hidden box as wide as the compact pill will be, so a
+   * width or padding still moving is never read), the word's widths come from the canvas's text metrics in the word's
+   * own font at each step's size and spacing (the steps are drawn with the same numbers: the word before never
+   * changes the fit), and the room is the compact layout's lengths. Nothing on the page changes size while it's
+   * worked out, so it never shifts the layout or chases itself. Until it can be measured (no fonts yet), the largest
+   * step beside the sticker.
+   */
+  const fitted: PillFit = $derived.by(() => {
     const word = view.word;
-    const width = compactWidth;
     const el = wordEl;
-    // A new number changes the number's width; the fonts arriving, the metrics.
-    const number = numberRoom;
-    if (!el || width === 0 || measure === null || !fontsLoaded) return;
-    const pick = (room: number) => FIT_STEPS.find((step) => (textWidth(el, word, step.px) ?? Infinity) <= room) ?? null;
-    const roomy = pick(width - BESIDE_WITH_STICKER - number);
-    if (roomy !== null) {
-      tight = false;
-      fit = roomy.fit;
-      return;
-    }
-    tight = true;
-    fit = pick(width - BESIDE_TIGHT - number)?.fit ?? 'none';
+    const width = compactWidth;
+    if (!el || width === 0 || measure === null || !fontsLoaded) return { fit: '', tight: false, step: PILL_WORD_STEPS[0] };
+    const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return pillWordFit({ width, numberRoom, marked: view.mark !== null }, (step) => textWidth(el, word, step.rem * rootPx, step.spacingEm * step.rem * rootPx));
   });
 </script>
 
@@ -303,7 +283,7 @@
     data-color={view.color}
     data-moment={view.moment}
     data-part={view.part || undefined}
-    data-tight={tight || undefined}
+    data-tight={fitted.tight || undefined}
     aria-label={view.label}
     data-touch="floating"
     onclick={onopen}
@@ -318,7 +298,17 @@
     {/key}
     <!-- Each piece keeps one layout place and moves by translate only (no layout shift, ever): the word in the compact
          middle, the alert's words at the alert's, the number at the face's start, moved to its end. -->
-    {#key view.word}<span class="order-pill__word" data-testid="order-pill-word" data-fit={fit} aria-hidden="true" bind:this={wordEl} in:wordIn out:wordOut>{view.word}</span>{/key}
+    {#key view.word}<span
+        class="order-pill__word"
+        data-testid="order-pill-word"
+        data-fit={fitted.fit}
+        style:font-size={fitted.step === null ? null : `${String(fitted.step.rem)}rem`}
+        style:letter-spacing={fitted.step === null ? null : `${String(fitted.step.spacingEm)}em`}
+        aria-hidden="true"
+        bind:this={wordEl}
+        in:wordIn
+        out:wordOut>{view.word}</span
+      >{/key}
     <span class="order-pill__words" aria-hidden="true">
       <!-- New words while the alert stays open (an alert that asks ending into news) are new lines, never the old ones
            moved by a line more or less above them: no layout shift. -->
@@ -563,7 +553,8 @@
   }
 
   /* The status word: Nunito, bold, the fill's contrast colour, centred in the compact middle (between the disc and the
-     number), on the whole face's height; it steps down to fit (`fit`). Laid out there for good: the alert fades it. */
+     number), on the whole face's height; it steps down to fit, its size and spacing set inline from the step it fits at
+     (logic/pill-fit.ts PILL_WORD_STEPS: the numbers it was measured with). Laid out there for good: the alert fades it. */
   .order-pill__word {
     --pill-word-at: calc(var(--pill-inset-c) + var(--pill-disc-c) + var(--pill-gap-c));
     position: absolute;
@@ -576,11 +567,9 @@
     width: calc(var(--pill-w-c) - 2 * var(--pill-border) - var(--pill-word-at) - var(--pill-gap-c) - var(--pill-number) - var(--pill-end-c));
     height: calc(var(--pill-h-c) - 2 * var(--pill-border));
     font-family: var(--font-body);
-    font-size: 0.9375rem;
     font-weight: 900;
     line-height: 1.1;
     white-space: nowrap;
-    letter-spacing: 0.01em;
     transition: opacity 120ms linear;
   }
 
@@ -590,21 +579,8 @@
     translate: calc(var(--pill-end-c) - var(--pill-word-at)) 0;
   }
 
-  .order-pill__word:global([data-fit='m']) {
-    font-size: 0.8125rem;
-  }
-
-  .order-pill__word:global([data-fit='s']) {
-    font-size: 0.75rem;
-    letter-spacing: 0;
-  }
-
-  .order-pill__word:global([data-fit='xs']) {
-    font-size: 0.6875rem;
-    letter-spacing: -0.01em;
-  }
-
-  /* Nothing fits (a 360 px phone with «+1» beside the pill): the word goes and the number sits in the middle. */
+  /* No room for the word: it goes (beside a ✓ or ✕ disc, or the sticker); with no room for the sticker either (a 360 px
+     phone with «+1» beside the pill), the number sits in the middle. */
   .order-pill__word:global([data-fit='none']) {
     visibility: hidden;
   }
@@ -639,7 +615,7 @@
     paint-order: stroke fill;
   }
 
-  .order-pill:not([data-expanded]) .order-pill__piece:has(.order-pill__word[data-fit='none']) .order-pill__number {
+  .order-pill:not([data-expanded]) .order-pill__piece[data-tight]:has(.order-pill__word[data-fit='none']) .order-pill__number {
     justify-items: center;
     translate: calc((var(--pill-w-c) - 2 * var(--pill-border) - var(--pill-number)) / 2) 0;
   }

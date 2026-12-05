@@ -1011,10 +1011,14 @@ card holding the song) sits above whichever is in the slot.
 **Compact: a graphic, a word and one value** (4 Dec). Leading, the line's **sticker** (the menu's own art, the line the
 moment is about) on a 44 px paper disc; in the middle a **status word** (Nunito 900, 15 px, stepping down to 11 px to
 fit at 360 px: `order-pill-word`); trailing, the order's **number in Londrina** (the glyph it had went: the word says
-it). **Narrow slots** (the 14rem corners of 4 Dec: 128 px at 360, 90 px with «+1»): where the word doesn't fit beside
-the sticker even at 11 px, the sticker steps out and the word takes its room; where nothing fits, the word goes and the
-number sits in the middle (the name still says it all). The fit is worked out, never tried on the page (a hidden probe
-as wide as the compact pill, the canvas's text metrics), so it never shifts the layout. The number's own room is
+it). **Narrow slots** (the 14rem corners of 4 Dec: 128 px at 360, 158 at 390, 90 px with «+1»): where the word doesn't
+fit beside the sticker even at 11 px, a ✓ or ✕ disc stays and the word goes (the disc is the moment at a glance: the
+user's solid ✓ and ✕ of 4 Dec); a line's sticker steps out and the word takes its room; where even that doesn't fit the
+word, the sticker stays without it, and only where the sticker and the number can't both fit (90 px) does the number
+sit alone in the middle (the name still says it all). The fit is worked out, never tried on the page (a hidden probe
+as wide as the compact pill, the canvas's text metrics at each step's own size and spacing, `logic/pill-fit.ts`, which
+also draws the word with them: the word shown before never changes the fit, the stale fit of 5 Dec), so it never
+shifts the layout. The number's own room is
 measured the same way, in Londrina (fix round, 4 Dec: a guess of 15 px a figure let «23» and «412» run up to 10 px into
 the word; Londrina's figures are 14–19 px), so the number always shows whole, never touching the word, and the pill stays
 13 px clear of the corner's cart badge at 360 and 390 px (the matrix of every word × 1-, 2- and 3-digit number × «+1»

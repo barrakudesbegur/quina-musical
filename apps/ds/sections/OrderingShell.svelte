@@ -149,10 +149,11 @@
     <p class="ds-gallery__note">
       The corner's name: «{barCornerLabel(shown)}». The pill sits in «+ Cartró»'s slot and takes its place while an order
       is live, on the home only (a drawer covers it, and closing finds it where it was): the line's sticker on its paper disc, the status word in the middle (it steps
-      down from 15 to 11 px to fit: this box is a 360 or 390 px phone's bottom with the home's 14rem corners), the number in Londrina, on a solid fill in the moment's
+      down from 15 to 11 px to fit: this box is a 360 or 390 px phone's bottom with the home's 14rem corners; where it can't, a ✓ or ✕
+      disc stays and the word goes, else the sticker steps out for it: logic/pill-fit.ts, the same fit whatever moment came before), the number in Londrina, on a solid fill in the moment's
       colour (orange to pay and while made, green once ready, slate when cancelled) that pans R3's stripes while the bar
       works on it (being made, ready to bring, on its way), as wide and tall as the room between the corner discs (58 px
-      tall; 144 px wide at 360). An order's event opens the alert: the same shape grows above the corners
+      tall; 128 px wide at 360, 158 at 390). An order's event opens the alert: the same shape grows above the corners
       (order-pill-grow, 380 ms on a gentle spring; the words fade in halfway). A pickup ready and the bar's cancel ask
       for the player: the alert stays until they look, its disc's halo pulsing while the sound repeats
       (order-pill-ringing), with «+1» on the sticker when more wait; a pickup waiting at the bar turns the gold light
