@@ -122,7 +122,7 @@
       {/if}
       <div class="break__next">
         <h3 class="break__kicker" id="{uid}-next">{S.breakNext}</h3>
-        <p class="break__round" data-kind={page.round.kind}><RoundMark kind={page.round.kind} />{page.round.name}</p>
+        <p class="break__round" data-kind={page.round.kind}><RoundMark kind={page.round.kind} /><span class="break__round-name">{page.round.name}</span></p>
         {#if page.endAtMs !== null}
           <p class="break__when"><ClockText text={minutes === null ? S.startsSoon : S.breakStarts(formatClock(page.endAtMs))} /></p>
         {/if}

@@ -159,6 +159,7 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   breakEnding: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS, patch: breakEndsIn(50_000) },
   breakOver: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS, patch: breakEndsIn(-5_000) },
   breakSpecial: { fixture: 'interval', cards: [123, 57, 412, 405], logos: DEMO_LOGOS, patch: breakBefore(7) },
+  breakDesgraciat: { fixture: 'interval', cards: [123, 57, 412, 405], logos: DEMO_LOGOS, patch: breakBefore(5) },
   breakNoCards: { fixture: 'interval', cards: 'none', logos: DEMO_LOGOS },
   after: { fixture: 'after', cards: 'default' },
   pause: { fixture: 'pause', cards: 'default' },

@@ -61,7 +61,7 @@ sponsors"); the prizes stay in Info › Premis, which marks a prize won by one o
 
 ## Review links (development and demos)
 
-`?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`,
+`?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`, `breakDesgraciat`,
 `breakNoCards`; a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome);
 before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header's countdown)), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
 `&tab=horari|premis` (Info; none: the tab last open), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, `&prices=<url>` (a /card-prices.json for the Break's price: a demo asks no cloud, so none shows without it; a data: URL will do), and
