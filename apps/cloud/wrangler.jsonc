@@ -32,7 +32,15 @@
     // ── end of ordering pushes ──
   },
   "durable_objects": {
-    "bindings": [{ "name": "GAME_ROOM", "class_name": "GameRoom" }]
+    "bindings": [{ "name": "GAME_ROOM", "class_name": "GameRoom" }],
+    // A deploy restarts the GameRoom at once and drops every socket: each phone, projector page and console reconnects
+    // (with its jitter) to the new code and its first snapshot names the new player build, so open pages move to a
+    // hotfix within seconds (the user, 5 Dec 2026: "ALL phones must get the update as soon as possible";
+    // packages/protocol/site-version.ts). Cloudflare's default since 30 Oct 2026 is `deferred` with a 300 s max_delay:
+    // a busy GameRoom (a show sending events) kept the old code for up to 5 minutes, and an idle one kept its
+    // hibernated sockets across the deploy, so no phone heard of it until its own check. This code has always assumed
+    // a deploy drops every socket (game-room.ts withCurrentPlan).
+    "code_update_strategy": { "mode": "immediate" }
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
   // Static files (the player app, covers) are served without running the Worker, so they cost no requests.

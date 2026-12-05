@@ -10,11 +10,15 @@
 //      is named; it fails only if its files are gone. This is what the 3 Dec deploy (ec1c5af1) would have failed:
 //      /26/1 from the edge loaded /assets/player-B-FZgBzW.js, answered with text/html;
 //   2. /cards/cards.json parses (its count), /cards/card-types.json parses, the cover of the card's first song (.jpg and
-//      .jxl) is an image, /api/health says ok, /ordering.json parses;
+//      .jxl) is an image, /api/health says ok, /ordering.json parses; /version.json names the player's build and the
+//      player's page carries the same (scripts/stamp.ts: an edge still on the old page is named), and its covers' index
+//      names the first song's cover under its content's hash, which answers as an image;
 //   3. /26/<card> in headless Chrome at 360 px (Playwright, `channel: 'chrome'`; waitUntil 'load', as the page keeps a
 //      WebSocket open): fails on a page error, a same-origin request that fails or answers 400+, a script or stylesheet
 //      answered with HTML, or a body without the card's first song once the page settles. Console errors are listed.
 // --repeat N --every S runs it N times S seconds apart, to catch the edge's lag after a deploy.
+import { readSiteVersion, SITE_VERSION_PATH } from '@quina/protocol';
+import { COVER_INDEX_ID, readCoverIndex } from '../../../packages/ui/data/cover-index.ts';
 import { BUST_PARAM, crawlLive, type CrawlResult } from './live-assets.ts';
 import { LIVE_ORIGIN, LIVE_ORIGIN_ENV } from './carry-live.ts';
 
@@ -54,6 +58,17 @@ async function getJson(path: string): Promise<{ status: number; type: string | n
     }
   } catch (error) {
     return { status: 0, type: null, json: null, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function getText(path: string): Promise<{ text: string | null; error: string | null }> {
+  try {
+    const url = new URL(path, origin);
+    url.searchParams.set(BUST_PARAM, Date.now().toString(36));
+    const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    return response.ok ? { text: await response.text(), error: null } : { text: null, error: `${String(response.status)} ${response.headers.get('content-type') ?? ''}` };
+  } catch (error) {
+    return { text: null, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -103,6 +118,25 @@ async function checkData(run: Run): Promise<string | null> {
     for (const ext of ['jpg', 'jxl']) {
       const cover = await head(`/covers/${firstSong.id}.${ext}`);
       if (cover.error || cover.status !== 200 || !(cover.type ?? '').startsWith('image/')) run.problems.push(`/covers/${firstSong.id}.${ext}: ${cover.error ?? `${cover.status} ${cover.type}`}`);
+    }
+  }
+  // The deploy's stamps: the player's page and /version.json agree, and the covers' index points at real files.
+  const version = await getJson(SITE_VERSION_PATH);
+  const site = readSiteVersion(version.json);
+  const page = await getText('/');
+  const stamped = /<meta name="quina-build" content="([0-9a-f]{12})"/.exec(page.text ?? '')?.[1] ?? null;
+  if (version.error || !site?.pages.player) run.problems.push(`${SITE_VERSION_PATH}: ${version.error ?? 'names no player build'}`);
+  else if (stamped !== site.pages.player) run.problems.push(`the player's page is build ${stamped ?? '(unstamped)'}, ${SITE_VERSION_PATH} names ${site.pages.player}`);
+  else run.notes.push(`${SITE_VERSION_PATH}: ${Object.entries(site.pages).map(([name, id]) => `${name} ${id}`).join(', ')}, deployed ${new Date(site.deployedAtMs).toISOString()}`);
+  const index = readCoverIndex(new RegExp(`<script type="application/json" id="${COVER_INDEX_ID}">(.*?)</script>`, 's').exec(page.text ?? '')?.[1]);
+  if (!index) run.problems.push(`the player's page has no covers index (${page.error ?? 'unstamped'})`);
+  else if (firstSong) {
+    const key = index.keys.get(firstSong.id);
+    if (!key) run.problems.push(`the covers index has no song ${String(firstSong.id)}`);
+    for (const ext of key ? ['jpg', 'jxl'] : []) {
+      const file = `${index.base}${String(firstSong.id)}.${key ?? ''}.${ext}`;
+      const cover = await head(file);
+      if (cover.error || cover.status !== 200 || !(cover.type ?? '').startsWith('image/')) run.problems.push(`${file}: ${cover.error ?? `${String(cover.status)} ${cover.type ?? ''}`}`);
     }
   }
   const health = await getJson('/api/health');

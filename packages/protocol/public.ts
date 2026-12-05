@@ -18,6 +18,7 @@
 import { PROTOCOL_VERSION, type ProtocolVersion, type RoundKind, type ShowScene, type WinKind } from './vocabulary.ts';
 import type { FakeOutSide } from './drum.ts';
 import type { PublicPlan } from './plan.ts';
+import type { PageBuild } from './site-version.ts';
 
 /** The phones' tunables. */
 export const PUBLIC_FEED = Object.freeze({
@@ -247,6 +248,12 @@ export interface PublicSnapshot {
   seq: number;
   nowMs: number;
   state: PublicState;
+  /**
+   * The player page's build the cloud serves now (site-version.ts): a phone on older code moves to it by itself. A
+   * deploy restarts the GameRoom and drops every socket, so each phone's next snapshot names the new one. Absent from
+   * an older cloud, and from a cloud with no stamped player (a test's).
+   */
+  build?: PageBuild;
 }
 
 /** Changes that happened together (a landing also stops the Spin). `seq` is the snapshot's plus one per delta. */

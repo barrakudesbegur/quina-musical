@@ -18,3 +18,4 @@ export * from './close-codes.ts';
 export * from './ordering-config.ts';
 export * from './card-prices.ts';
 export * from './out-of-play.ts';
+export * from './site-version.ts';

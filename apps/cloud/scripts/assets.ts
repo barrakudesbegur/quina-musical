@@ -12,9 +12,14 @@
 //     never lets phones keep them);
 //   - the repertoire's printed cards: cards/cards.json, and card-types.json from the same folder (each type's name,
 //     colour, title and price; rounds name the type they play);
-//   - the repertoire's covers, small, as JPEG XL with a JPEG fallback (the user's choice: JXL, never WebP):
-//     covers/<songId>.jxl and covers/<songId>.jpg, both at most 256 px a side (sips, then cjxl; cached in
-//     .assets-cache/). Pages use <picture><source type="image/jxl" srcset=".jxl"><img src=".jpg"></picture>.
+//   - the repertoire's covers, small, as JPEG XL with a JPEG fallback (the user's choice: JXL, never WebP), both at
+//     most 256 px a side (sips, then cjxl; cached in .assets-cache/). Pages use <picture><source type="image/jxl"
+//     srcset=".jxl"><img src=".jpg"></picture>. Each twice: under a name with its content's hash for the phones,
+//     assets/covers/<songId>.<key>.jxl|jpg (kept a year, immutable: a cover prepared again is a new name), listed in
+//     the player page's covers index (scripts/stamp.ts withCoverIndex); and as covers/<songId>.jxl|jpg (revalidated
+//     every time, static/_headers) for the projector pages, whose show names a song's cover /covers/<songId>.jpg;
+//   - the deploy's stamps (scripts/stamp.ts): each page's build in its HTML, and version.json listing them, so every
+//     page left open moves to the new deploy by itself (packages/protocol/site-version.ts).
 // Then, for a deploy (dist/, not --quick), the build's own list of its hashed files, dist/build-files.json, and the live
 // version's build files carried in (scripts/carry-live.ts: pages of the version being replaced keep loading theirs; the
 // 3 Dec blank player): from --live, QUINA_LIVE_ORIGIN or production; --no-carry skips it. It stops the deploy when the
@@ -25,8 +30,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadRepertoire, NIGHT_REPERTOIRE, REPERTOIRE_ENV } from '../../show/relay/repertoire.ts';
+import { SITE_VERSION_PATH, type SitePage, type SiteVersion } from '@quina/protocol';
 import { ASSET_LIMITS, CarryError, carryLive, countFiles, LIVE_ORIGIN, LIVE_ORIGIN_ENV } from './carry-live.ts';
 import { BUILD_FILES } from './live-assets.ts';
+import { coverKey, HASHED_COVERS, pageId, STAMPED_PAGES, stampHtml, withCoverIndex } from './stamp.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -57,6 +64,8 @@ if (deploying && !flag('--repertoire') && !process.env[REPERTOIRE_ENV]) {
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, 'static'), OUT, { recursive: true });
 const lines = [`static/ → dist/`];
+/** The covers' content keys by song id, for the player page's index (empty without covers). */
+const coverKeys: Record<string, string> = {};
 
 if (!quick) {
   // ---- the UI build ------------------------------------------------------------------------------------------
@@ -122,6 +131,7 @@ if (!quick) {
     }
     fs.mkdirSync(CACHE, { recursive: true });
     fs.mkdirSync(path.join(OUT, 'covers'), { recursive: true });
+    fs.mkdirSync(path.join(OUT, HASHED_COVERS), { recursive: true });
     let encoded = 0;
     const settings = `${COVER.sizePx}px-q${COVER.jpegQuality}-d${COVER.jxlDistance}e${COVER.jxlEffort}`;
     for (const file of covers) {
@@ -143,9 +153,33 @@ if (!quick) {
       }
       fs.copyFileSync(`${key}.jxl`, path.join(OUT, 'covers', `${id}.jxl`));
       fs.copyFileSync(`${key}.jpg`, path.join(OUT, 'covers', `${id}.jpg`));
+      const songId = String(Number(id));
+      const content = coverKey(fs.readFileSync(`${key}.jxl`), fs.readFileSync(`${key}.jpg`));
+      coverKeys[songId] = content;
+      fs.copyFileSync(`${key}.jxl`, path.join(OUT, HASHED_COVERS, `${songId}.${content}.jxl`));
+      fs.copyFileSync(`${key}.jpg`, path.join(OUT, HASHED_COVERS, `${songId}.${content}.jpg`));
     }
     const ofType = (ext: string) => fs.readdirSync(path.join(OUT, 'covers')).filter((f) => f.endsWith(ext)).reduce((sum, f) => sum + fs.statSync(path.join(OUT, 'covers', f)).size, 0);
-    lines.push(`${covers.length} covers (repertoire ${repertoire.name}, ${encoded} encoded now) → dist/covers/<id>.jxl (${kb(ofType('.jxl'))}) and .jpg (${kb(ofType('.jpg'))}), from ${kb(sizeOf(repertoire.coversDir))}`);
+    lines.push(`${covers.length} covers (repertoire ${repertoire.name}, ${encoded} encoded now) → dist/covers/<id>.jxl (${kb(ofType('.jxl'))}) and .jpg (${kb(ofType('.jpg'))}), from ${kb(sizeOf(repertoire.coversDir))}, and the same under their content's hash in dist${HASHED_COVERS}`);
+  }
+
+  // ---- the deploy's stamps (scripts/stamp.ts): the player's covers index, each page's build, /version.json ----------
+  const deployedAtMs = Date.now();
+  const pages: Partial<Record<SitePage, string>> = {};
+  for (const { page, html } of STAMPED_PAGES) {
+    const file = path.join(OUT, html);
+    if (!fs.existsSync(file)) continue;
+    let text = fs.readFileSync(file, 'utf8');
+    const worker = path.join(OUT, 'player-sw.js');
+    if (page === 'player') text = withCoverIndex(text, { base: HASHED_COVERS, keys: coverKeys });
+    const id = page === 'player' && fs.existsSync(worker) ? pageId(text, fs.readFileSync(worker)) : pageId(text);
+    pages[page] = id;
+    fs.writeFileSync(file, stampHtml(text, { id, deployedAtMs }));
+  }
+  if (Object.keys(pages).length > 0) {
+    const version: SiteVersion = { deployedAtMs, pages };
+    fs.writeFileSync(path.join(OUT, SITE_VERSION_PATH), `${JSON.stringify(version)}\n`);
+    lines.push(`dist${SITE_VERSION_PATH} (${Object.entries(pages).map(([page, id]) => `${page} ${id}`).join(', ')})`);
   }
 }
 

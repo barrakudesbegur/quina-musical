@@ -1,5 +1,11 @@
 # Static file headers (Workers static assets). Each path matches one rule only: two rules that set the same header
 # on one path would join their values. Pages keep the platform's `public, max-age=0, must-revalidate`.
+#
+# The rule (the user, 5 Dec 2026: "if we make a hotfix during the event ALL phones must get the update as soon as
+# possible"): a file that can change has its content's hash in its name and is kept a year, immutable (/assets/: the
+# UI build's files and the covers' hashed copies); a file that must keep its address (the pages, the service workers,
+# the manifest, the icons, /version.json, the cards, the covers' plain names) is revalidated every time (no-cache: a
+# 304 by its ETag while it is the same). Nothing is kept for a while at a stable address.
 
 # The kill switch must never be cached, or an old phone could keep last year's worker.
 /sw.js
@@ -23,21 +29,34 @@
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=3600
 
-# The UI build's files: every name carries its content's hash, so a new version is a new name.
+# Which build of each page this deploy serves (scripts/stamp.ts): open pages compare it with their own.
+/version.json
+  Cache-Control: no-cache
+  Content-Type: application/json; charset=utf-8
+
+# The UI build's files, and the covers' copies the phones use (assets/covers/<id>.<hash>.jxl|jpg): every name carries
+# its content's hash, so a new version is a new name.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/assets/covers/*.jxl
+  Content-Type: image/jxl
 
 # The player's fonts, for Stripe's card fields (apps/player/ordering/pay/stripe-fonts.ts): its iframes on js.stripe.com
 # fetch them from another origin. Only the font files are shared that way.
 /assets/*.woff2
   Access-Control-Allow-Origin: *
 
-# JPEG XL covers (and their JPEG fallback): say the type explicitly, and let phones keep them a day.
+# The covers at their plain names (the projector pages: the show names /covers/<id>.jpg): a cover prepared again keeps
+# its name here, so they are revalidated every time. Phones use the hashed copies under /assets/covers/.
 /covers/*.jxl
   Content-Type: image/jxl
-  Cache-Control: public, max-age=86400
+  Cache-Control: no-cache
 /covers/*.jpg
-  Cache-Control: public, max-age=86400
+  Cache-Control: no-cache
+
+# The printed cards and their types (cards.json, card-types.json): a fix keeps the name, so revalidated every time.
+/cards/*
+  Cache-Control: no-cache
 
 # The build's list of its hashed files (scripts/assets.ts), read by the next deploy's carry: always the current one.
 /build-files.json

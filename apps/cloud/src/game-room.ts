@@ -53,6 +53,7 @@ import { WRITE_GUARD, WriteGuard, statementOf, type Statement, type WriteGuardSt
 import { FLOOD_CLOSE, MessageRate, floodReason, type CappedRole } from './domain/rate-cap.ts';
 import { TRY_AGAIN_CLOSE } from './domain/close-codes.ts';
 import { ingest } from './domain/ingest.ts';
+import { ServedBuild } from './domain/served-build.ts';
 import { breakOfRecord, projectEntry, projectEvent, type ProjectionContext } from './domain/projection.ts';
 import {
   applyPublic,
@@ -280,6 +281,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
   private readonly ordering: OrderingRoom;
   /** The song pushes (the user, 4 Dec 2026): a fresh landing pushes to the phones with it on a card in play. */
   private readonly songPushes: SongPushRoom;
+  /** The player page's build this deploy serves, for the phones' snapshots (domain/served-build.ts). */
+  private readonly served: ServedBuild;
   /** While the alarm runs, the earliest alarm asked for meanwhile (scheduleAlarm): the alarm sets it once at its end. */
   private alarmWanted: number | null = null;
   private inAlarm = false;
@@ -339,6 +342,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
       now: () => Date.now(),
       log: (kind, line) => this.logEvery(kind, line),
     });
+    this.served = new ServedBuild((path) => this.env.ASSETS.fetch(new URL(path, 'https://assets.local')), () => Date.now());
     // A wake: the phones' /ordering.json goes to D1 if the row is behind (one statement, no row written when it isn't).
     this.ordering.called();
   }
@@ -363,9 +367,11 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return text(404, 'not found');
   }
 
-  private acceptPhone(url: URL): Response {
+  private async acceptPhone(url: URL): Promise<Response> {
     const cards = parseCardsParam(url.searchParams.get('cards'));
     if (!cards) return text(400, 'cards must be up to 30 card numbers, comma-separated');
+    // The snapshot names the player's build this deploy serves: read once per wake (the assets binding, no request).
+    await this.served.ensure();
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, ['phone']);
@@ -1533,7 +1539,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
   }
 
   private snapshotMessage(): string {
-    const message: PublicSnapshot = { v: PROTOCOL_VERSION, type: 'public.state', seq: this.room.feed.seq, nowMs: Date.now(), state: this.room.feed.state };
+    const build = this.served.player;
+    const message: PublicSnapshot = { v: PROTOCOL_VERSION, type: 'public.state', seq: this.room.feed.seq, nowMs: Date.now(), state: this.room.feed.state, ...(build ? { build } : {}) };
     return JSON.stringify(message);
   }
 
