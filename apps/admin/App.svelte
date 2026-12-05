@@ -126,7 +126,7 @@
       <WinnersList {show} {commands} plan={session.current} {catalog} />
       <ManualResume {show} {commands} {catalog} plan={session.current} cloud={session.store.kind === 'cloud'} />
       <PhoneCards />
-      <PlayerSettings cloud={session.store.kind === 'cloud'} />
+      <PlayerSettings {show} cloud={session.store.kind === 'cloud'} />
     {:else if route === 'comandes'}
       <ComandesPanel cloud={session.store.kind === 'cloud'} plan={session.current} types={knownTypes} />
     {:else if route === 'eines'}

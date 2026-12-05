@@ -6,10 +6,12 @@ import assert from 'node:assert/strict';
 import { applyPublic, emptyPublicState } from '@quina/protocol';
 import { fetchPlayerSettings, sendPlayerSettings, type GetFetch } from '../../../../admin/data/cloud-player-settings.ts';
 import { CLOUD } from '../../../../cloud/src/config.ts';
-import { BANNER_MAX_LENGTH, DEFAULT_PLAYER_SETTINGS, fromCloud, noticeBody, readCloudSettings, soundsBody } from '../../../../admin/logic/player-settings.ts';
+import { BANNER_MAX_LENGTH, DEFAULT_PLAYER_SETTINGS, fromCloud, fromNotice, noticeBody, readCloudSettings, soundsBody } from '../../../../admin/logic/player-settings.ts';
 import { S } from '../../../../admin/strings.ts';
 import type { FetchLike } from '../../../../../packages/ui/data/cloud-plan.ts';
 import { emptyData, soundsOn } from '../../../../player/logic/storage.ts';
+import { noticeSetMessage, readNoticeSet } from '@quina/protocol';
+import { S as CONSOLE_S } from '../../../../console/strings.ts';
 
 const ON = { soundsOnByDefault: false, banner: '  El bar tanca a les 00:30  ', bannerOn: true };
 
@@ -84,6 +86,25 @@ test("the form's start: the phones' message switched on, none switches it off an
   assert.deepEqual(fromCloud(local, { notice: 'El bar tanca a les 00:30', soundsDefault: false }), { soundsOnByDefault: false, banner: 'El bar tanca a les 00:30', bannerOn: true });
   assert.deepEqual(fromCloud({ ...local, bannerOn: true }, { notice: null, soundsDefault: true }), { soundsOnByDefault: true, banner: 'El text d’abans', bannerOn: false });
   assert.equal(fromCloud(local, { notice: 'x'.repeat(300), soundsDefault: true }).banner.length, BANNER_MAX_LENGTH);
+});
+
+test("served by the laptop: the form starts from the Avís the relay tells, keeping this device's sounds choice", () => {
+  const local = { soundsOnByDefault: false, banner: 'El text d’abans', bannerOn: false };
+  assert.deepEqual(fromNotice(local, 'El bar tanca a les 00:30'), { soundsOnByDefault: false, banner: 'El bar tanca a les 00:30', bannerOn: true });
+  assert.deepEqual(fromNotice({ ...local, bannerOn: true }, null), { ...local, bannerOn: false }, 'none up: off, the text kept');
+});
+
+test("served by the laptop: the console's notice.set from the form's body, which the relay passes on", () => {
+  assert.deepEqual(readNoticeSet(noticeSetMessage(noticeBody(ON).notice)), { text: 'El bar tanca a les 00:30' });
+  assert.deepEqual(readNoticeSet(noticeSetMessage(noticeBody({ ...ON, bannerOn: false }).notice)), { text: null }, 'off: «Treu»');
+  assert.deepEqual(readNoticeSet(noticeSetMessage(noticeBody({ ...ON, banner: 'x'.repeat(500) }).notice))?.text?.length, BANNER_MAX_LENGTH, 'never one the cloud refuses');
+});
+
+test("one name: Admin's field is the console menu's «Avís als mòbils», with its hint", () => {
+  assert.equal(S.night.banner, CONSOLE_S.phonesNotice.title);
+  assert.equal(S.night.bannerHelp(200), CONSOLE_S.phonesNotice.hint(200));
+  assert.equal(S.night.noticePublished, CONSOLE_S.phonesNotice.published);
+  assert.equal(S.night.noticeFailed, CONSOLE_S.phonesNotice.failed);
 });
 
 test('fetchPlayerSettings GETs both and never throws', async () => {

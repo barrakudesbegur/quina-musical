@@ -1,7 +1,7 @@
 <!--
   «Avís als mòbils» in the menu (the user, 5 Dec 2026: "can you make that in the console i can add an avis? it can be
   inside the menu"; logic/notice.ts): the «Avís» strip every phone shows on its home screen (the player's StatusStrip),
-  the same one Admin's «Missatge per a tots els mòbils» sets. It says what the phones show now, and a field (B9
+  the same one Admin's «Avís als mòbils» sets. It says what the phones show now, and a field (B9
   TextField, three rows, the cloud's limit) starts from it: «Publica» sends the typed text, «Treu» takes the Avís away
   (the text stays in the field, ready to publish again). No confirmation, as in Admin. While the Avís isn't known (the
   cloud doesn't answer: the laptop's link offline, or not connected) both buttons are off and an orange note says why.

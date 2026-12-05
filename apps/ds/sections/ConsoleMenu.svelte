@@ -148,8 +148,8 @@
 
   <h3>«Avís als mòbils» (the menu, under «Cartrons venuts»; protocol notice.ts: `notice.set`, the cloud answers)</h3>
   <p class="ds-prose">
-    The «Avís» strip every phone shows on its home screen (the player’s StatusStrip), which Admin’s «Missatge per a tots
-    els mòbils» sets too. The field starts from the Avís up now; «Publica» sends the typed text, «Treu» takes it away (the
+    The «Avís» strip every phone shows on its home screen (the player’s StatusStrip), which Admin’s «Avís als mòbils» sets
+    too (from the cloud, or on the laptop through the relay as here). The field starts from the Avís up now; «Publica» sends the typed text, «Treu» takes it away (the
     text stays, ready to publish again). No confirmation, as in Admin. A send shows «S’està publicant…» (the stepping
     dots) until the cloud’s answer brings it back; none within {CONSOLE.notice.answerMs / 1000} s is a red note. Typing
     again hides the note.

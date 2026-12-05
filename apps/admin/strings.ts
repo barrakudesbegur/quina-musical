@@ -445,13 +445,15 @@ export const S = {
     phonesPending: 'Pendent del núvol: quan la plataforma tingui el canal dels mòbils, aquí sortiran els números de cartró oberts (anònims, sense cap nom).',
     playerTitle: 'Aplicació dels jugadors',
     playerHelp: "Arriba a tots els mòbils quan l'envies, també als que es connectin després.",
-    /** Admin served by the laptop: the cloud's settings can't be reached from here (D227). */
-    playerNotCloud: "Només s'envia als mòbils des de l'Admin del núvol. Aquí només es desa en aquest dispositiu.",
+    /** Admin served by the laptop: the «Avís» goes as the console's menu sends it (relay → the laptop's cloud link); the
+     *  sounds default only from the cloud's Admin (D227). */
+    playerLaptop: "L'avís arriba a tots els mòbils a través del núvol, com des del menú de la consola. Els sons només s'envien des de l'Admin del núvol: aquí es desen en aquest dispositiu.",
     sounds: 'Sons de la interfície activats per defecte',
     soundsHelp: 'Cada jugador ho pot canviar al seu mòbil, i la seva tria guanya.',
-    banner: 'Missatge per a tots els mòbils',
-    bannerHelp: (max: number) => `Màxim ${max} caràcters.`,
-    bannerOn: 'Mostrar el missatge als mòbils',
+    /** The console's menu card's name (apps/console strings phonesNotice): one name for one thing. */
+    banner: 'Avís als mòbils',
+    bannerHelp: (max: number) => `Surt a dalt de la pantalla d'inici dels mòbils, després d'«Avís:». Màxim ${max} caràcters.`,
+    bannerOn: "Mostrar l'avís als mòbils",
     bannerOnHelp: "Apagat, els mòbils no en mostren cap. El text es queda aquí per a una altra vegada.",
     send: 'Enviar als mòbils',
     sending: 'Enviant als mòbils…',
@@ -461,6 +463,13 @@ export const S = {
     saveLocal: 'Desar en aquest dispositiu',
     savedLocal: 'Desat en aquest dispositiu.',
     saveLocalFailed: "No s'ha pogut desar en aquest dispositiu.",
+    /** Served by the laptop: the «Avís» through the relay, as the console's menu words it (phonesNotice). */
+    noticeUnknown: "El núvol no respon: ara l'avís no arriba als mòbils. Els sons es desen en aquest dispositiu.",
+    noticePublishing: "S'està publicant l'avís…",
+    noticeClearing: "S'està traient l'avís…",
+    noticePublished: 'Publicat: ja surt als mòbils.',
+    noticeCleared: 'Tret: els mòbils ja no en mostren cap.',
+    noticeFailed: 'No ha arribat al núvol. Torna-ho a provar.',
   },
 
   tools: {

@@ -1,7 +1,9 @@
 // Player-app settings an admin sets for every phone (D227): whether interface sounds start on (a player's own choice
-// still wins) and a message banner, with its on/off. This device keeps the last ones (data/player-settings-store.ts);
-// Admin served from the cloud sends them to the phones (data/cloud-player-settings.ts: PUT /api/sounds and PUT
-// /api/notice, which the public feed carries to every phone). Pure: the shape, its defaults, a check that never
+// still wins) and the phones' «Avís» (the banner), with its on/off. This device keeps the last ones
+// (data/player-settings-store.ts); Admin served from the cloud sends them to the phones (data/cloud-player-settings.ts:
+// PUT /api/sounds and PUT /api/notice, which the public feed carries to every phone); served by the laptop it sends the
+// «Avís» as the console's menu does (protocol `notice.set` through the relay and the laptop's cloud link), and keeps
+// the sounds default here. Pure: the shape, its defaults, a check that never
 // throws, and the bodies the cloud takes.
 
 export interface PlayerSettings {
@@ -46,8 +48,14 @@ export function readCloudSettings(noticeJson: unknown, soundsJson: unknown): Clo
  * banner, switched on; none switches it off and keeps this device's last text, ready to send again.
  */
 export function fromCloud(local: PlayerSettings, cloud: CloudPlayerSettings): PlayerSettings {
-  const text = cloud.notice?.slice(0, BANNER_MAX_LENGTH) ?? '';
-  return { soundsOnByDefault: cloud.soundsDefault, banner: text || local.banner, bannerOn: text !== '' };
+  return { ...fromNotice(local, cloud.notice), soundsOnByDefault: cloud.soundsDefault };
+}
+
+/** The same start from the phones' «Avís» alone (Admin served by the laptop hears it on the relay's `link.cloud`, not
+ *  the sounds default): this device's sounds choice stays. */
+export function fromNotice(local: PlayerSettings, notice: string | null): PlayerSettings {
+  const text = notice?.slice(0, BANNER_MAX_LENGTH) ?? '';
+  return { ...local, banner: text || local.banner, bannerOn: text !== '' };
 }
 
 /** PUT /api/notice's body: the trimmed message while it's on, else null (the phones show none). */

@@ -938,7 +938,7 @@ export const S = {
   },
 
   /** «Avís als mòbils» in the menu (PhonesNotice.svelte): the «Avís» strip every phone shows on its home screen, as
-   *  Admin's «Missatge per a tots els mòbils» sets it too. */
+   *  Admin's «Avís als mòbils» sets it too. */
   phonesNotice: {
     title: 'Avís als mòbils',
     now: 'Ara als mòbils:',
