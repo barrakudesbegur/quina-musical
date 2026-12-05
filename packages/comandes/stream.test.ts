@@ -126,8 +126,23 @@ const VENUE_MAP_MESSAGES = [
   { type: 'venue_map.updated', seq: 15, at: AT, version: 2 },
   snapshot(16, 2),
 ] as const;
+/** A category changed in comandes's catalog (9aa17bc, on staging since 5 Dec 2026): comandes's own example. */
+const CATEGORY_MESSAGES = [
+  {
+    type: 'menu.category_updated',
+    seq: 17,
+    at: AT,
+    category: {
+      id: 'cat_01mawhdag31800000000000003',
+      name: 'Begudes',
+      sortOrder: 1,
+      tone: 'drink',
+      icon: { url: 'https://comandes.barrakudesbegur.org/v1/illustrations/icon-refresc.3f9a1c0b7d22.svg', mediaType: 'image/svg+xml' },
+    },
+  },
+] as const;
 
-test('every public message parses, the venue map ones included: each delivered as its own type, on one connection', async () => {
+test('every public message parses, the venue map and category ones included: each delivered as its own type, on one connection', async () => {
   const { client, connections } = sseServer();
   const events: PublicStreamEvent[] = [];
   const statuses: StreamStatus['kind'][] = [];
@@ -136,8 +151,8 @@ test('every public message parses, the venue map ones included: each delivered a
     handlers: { onEvent: (event) => events.push(event), onStatus: (status) => statuses.push(status.kind) },
   });
   await until(() => connections.length === 1);
-  for (const message of [...PUBLIC_MESSAGES, ...VENUE_MAP_MESSAGES]) nth(connections, 0).write(frame(message.seq, message));
-  await until(() => events.length === 7);
+  for (const message of [...PUBLIC_MESSAGES, ...VENUE_MAP_MESSAGES, ...CATEGORY_MESSAGES]) nth(connections, 0).write(frame(message.seq, message));
+  await until(() => events.length === 8);
   assert.deepEqual(
     events.map((event) => [event.type, event.seq]),
     [
@@ -148,6 +163,7 @@ test('every public message parses, the venue map ones included: each delivered a
       ['ready_board.updated', 14],
       ['venue_map.updated', 15],
       ['snapshot', 16],
+      ['menu.category_updated', 17],
     ],
   );
   const first = nth(events, 0);
@@ -159,16 +175,19 @@ test('every public message parses, the venue map ones included: each delivered a
   const second = nth(events, 6);
   assert.ok(second.type === 'snapshot');
   assert.equal(second.venueMapVersion, 2);
+  const category = nth(events, 7);
+  assert.ok(category.type === 'menu.category_updated');
+  assert.equal(category.category.icon?.url, 'https://comandes.barrakudesbegur.org/v1/illustrations/icon-refresc.3f9a1c0b7d22.svg');
   // A message that didn't parse would have opened a fresh connection (and a `retrying` status) instead.
   assert.equal(connections.length, 1);
   assert.ok(!statuses.includes('retrying'));
-  assert.equal(stream.lastEventId, '16');
+  assert.equal(stream.lastEventId, '17');
   stream.close();
   await until(() => statuses.at(-1) === 'stopped');
 });
 
 test('every public message parses with PublicStreamEventSchema', () => {
-  for (const message of [...PUBLIC_MESSAGES, ...VENUE_MAP_MESSAGES]) {
+  for (const message of [...PUBLIC_MESSAGES, ...VENUE_MAP_MESSAGES, ...CATEGORY_MESSAGES]) {
     const parsed = PublicStreamEventSchema.safeParse(message);
     assert.ok(parsed.success, `${message.type} ${String(message.seq)}: ${JSON.stringify(parsed.error?.issues)}`);
     assert.equal(parsed.data.type, message.type);

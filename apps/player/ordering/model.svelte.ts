@@ -59,7 +59,7 @@ import {
 } from './logic/cart.ts';
 import { barBadge, type BarBadge } from './logic/corner.ts';
 import { NONE, createListeners, withMember, withoutMember } from './logic/listeners.ts';
-import { menuStale, publicResumeSeq, removeEntry, upsertEntry, withEventState } from './logic/menu.ts';
+import { menuStale, publicResumeSeq, removeEntry, upsertEntry, withCategory, withEventState } from './logic/menu.ts';
 import {
   canCancel,
   cancelBlockedBy,
@@ -585,6 +585,9 @@ export class OrderingStore {
               return;
             case 'menu.entry_removed':
               if (this.menu !== null) this.menu = removeEntry(this.menu, event.menuEntryId);
+              return;
+            case 'menu.category_updated':
+              if (this.menu !== null) this.menu = withCategory(this.menu, event.category);
               return;
             case 'ready_board.updated':
             case 'unknown':

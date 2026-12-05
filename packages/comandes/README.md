@@ -34,6 +34,15 @@ members-only `history`. Operations quina doesn't call aren't vendored at all: co
 …/orders/{orderId}/bring` (`BringInput { tableId?, place?, take? }`) is the members' app's; quina only reads what it
 leaves on the order (`handover.fromPickup`, below).
 
+**PAYCOMET, later** (comandes ADR 0015, in the contract since the pin moved to 9aa17bc): paying on PAYCOMET's page is
+the player's P6, so the client doesn't mirror it yet. comandes marks `POST …/orders/{orderId}/payment-redirect`
+(`createPaymentRedirect`) for quina, so it is vendored, but it has no method (contract.test.ts's `NOT_CALLED`), and
+the rest is listed in `PAYCOMET_LATER` and `PAYCOMET_PROBLEMS`: `PublicEvent.paycomet`, `OrderCreateInput`'s
+`paymentProvider` and `returnUrl`, `OrderCreated.redirect`, a payment's `provider` and `paycometOrder`, a refund's
+`paycomet` route, and the `paymentProviderChanged` problem. Until then the player pays with Stripe, which comandes still
+takes when an event's provider is PAYCOMET: it never sends `paymentProvider`, so it never gets a `redirect` nor
+`paymentProviderChanged`; a PAYCOMET payment reads without its provider, a PAYCOMET refund's route as `'unknown'`.
+
 **Read as optional, required in the contract** (comandes 6aebd48, 3 Dec): a menu line's `lineName` and `otherPicks`,
 and an order webhook's `data.change`. A comandes still on an older build (production, until it's deployed) leaves them
 out, and a phone or cloud already on this client must keep working with it: `orderLineName` then names the line by its
@@ -300,8 +309,10 @@ $effect(() => {
 - **The public stream** (`streamEvent`): `snapshot` (the event's state, the ready board and `venueMapVersion?`: fetch
   the menu again too, the snapshot doesn't carry it; nor does any stream carry a change to the quick picks alone; and
   the tables when `venueMapVersion` is newer than the phone's copy), `event.updated`, `menu.entry_updated` (the whole
-  entry), `menu.entry_removed`, `ready_board.updated` (with the `change`: chime on `ready`), `venue_map.updated`
-  (`version`: read the tables again), and `unknown`. A comandes deployed before the venue map sends neither
+  entry), `menu.entry_removed`, `menu.category_updated` (the whole category, when its name, order, tone or icon changes
+  in comandes's catalog, comandes 9aa17bc: replace yours by id, ignore an id you don't hold; sent only while customers
+  see an entry in it), `ready_board.updated` (with the `change`: chime on `ready`), `venue_map.updated` (`version`: read
+  the tables again), and `unknown`. A comandes deployed before the venue map sends neither
   `venueMapVersion` nor `venue_map.updated`, and the rest reads as before.
 - **A customer's stream** (`streamCustomerOrders`): `snapshot` (every order of theirs), then `order.created`,
   `order.placed`, `order.ready`, `order.taken`, `order.handed_over`, `order.cancelled`, `order.payment_updated`,

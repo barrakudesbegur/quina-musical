@@ -26,7 +26,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `config`, `eventId`, `cardEntryIds`, `pushKey` | The event this store orders from; the card entries («Cartró normal», «Cartró especial»); Web Push's VAPID key (null: no «Avisa'm») |
 | `event`, `eventStatus` | `PublicEvent` (seller, notices, `unpaidOrderLimits`, `stripe?` with `captureMethod` and `paymentMethodConfiguration`), kept fresh by the public stream |
 | `block` | `orderingBlock(event)`: `eventNotOpen`, `orderingPaused` (`message?`), or null |
-| `menu`, `menuStatus` | The menu, live (`menu.entry_updated` replaces an entry); a failed read retries by itself (2, 5, 15, 30 s) |
+| `menu`, `menuStatus` | The menu, live (`menu.entry_updated` replaces an entry, `menu.category_updated` a category by id: its name, order and icon); a failed read retries by itself (2, 5, 15, 30 s) |
 | `entry(id)`, `entryOf`, `addable(entry, variantId?, optionIds?)` | An entry now (`entryOf`: the same as a function, for the cart's rules); whether a pick can go in at all (comandes's `checkAdd` against the cart, its stock items included) |
 | `legal`, `legalStatus`, `loadLegal()` | comandes's legal texts (`GET …/legal`, c84b762), read once when «Qui ven i condicions» first opens (again after a failure) |
 | `tables`, `tablesStatus`, `venueMapVersion` | The event's tables and their venue map (`Tables.map`): read when ordering starts, again on the public stream's `venue_map.updated`, and when the picker opens if the snapshot's `venueMapVersion` is newer than the copy; a saved table gone from a new list becomes none |

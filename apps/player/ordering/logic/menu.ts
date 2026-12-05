@@ -1,8 +1,8 @@
 // The event and its menu as the public stream changes them (packages/comandes README › The streams): an entry comes
-// whole (`menu.entry_updated`) or goes (`menu.entry_removed`), the event's state (open, paused) comes on its own
-// (`event.updated`, and a snapshot's), and after a snapshot the menu is read again only when it may have missed a
-// change (its `seq` is older than the snapshot's). Pure.
-import type { EventState, Menu, MenuEntry, PublicEvent } from '../../../../packages/comandes/index.ts';
+// whole (`menu.entry_updated`) or goes (`menu.entry_removed`), a category comes whole (`menu.category_updated`), the
+// event's state (open, paused) comes on its own (`event.updated`, and a snapshot's), and after a snapshot the menu is
+// read again only when it may have missed a change (its `seq` is older than the snapshot's). Pure.
+import type { Category, EventState, Menu, MenuEntry, PublicEvent } from '../../../../packages/comandes/index.ts';
 
 /** The menu's display order: the categories' order, then each entry's. */
 function sortEntries(menu: Menu, entries: readonly MenuEntry[]): MenuEntry[] {
@@ -21,6 +21,16 @@ export function upsertEntry(menu: Menu, entry: MenuEntry): Menu {
 
 export function removeEntry(menu: Menu, menuEntryId: string): Menu {
   return menu.entries.some((entry) => entry.id === menuEntryId) ? { ...menu, entries: menu.entries.filter((entry) => entry.id !== menuEntryId) } : menu;
+}
+
+/**
+ * A category as the stream sends it (its name, order, tone or icon changed in comandes's catalog): it replaces the one
+ * with its id, whose entries stay; a category the menu doesn't hold is ignored. The menu's sections are drawn from it
+ * (menu-rows.ts `menuSections` sorts them by `sortOrder`), so nothing keeps the old name or icon.
+ */
+export function withCategory(menu: Menu, category: Category): Menu {
+  const index = menu.categories.findIndex((held) => held.id === category.id);
+  return index < 0 ? menu : { ...menu, categories: menu.categories.with(index, category) };
 }
 
 /** The event's state (open, paused) as the stream says it, over the event's info. */

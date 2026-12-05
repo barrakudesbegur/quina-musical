@@ -1167,6 +1167,7 @@ export const PUBLIC_STREAM_TYPES = [
   'event.updated',
   'menu.entry_updated',
   'menu.entry_removed',
+  'menu.category_updated',
   'ready_board.updated',
   'venue_map.updated',
 ] as const;
@@ -1191,6 +1192,11 @@ export const PublicStreamEventSchema = z.union([
   /** The entry as it is now. Entries hidden from customers are never sent. */
   z.object({ type: z.literal('menu.entry_updated'), seq: Seq, at: Timestamp, entry: MenuEntrySchema }),
   z.object({ type: z.literal('menu.entry_removed'), seq: Seq, at: Timestamp, menuEntryId: Id }),
+  /**
+   * A category the menu holds, as it is now: its name, order, tone or icon changed (comandes 9aa17bc). Replace the
+   * phone's by id; ignore an id it doesn't hold. Sent only while customers see an entry in it.
+   */
+  z.object({ type: z.literal('menu.category_updated'), seq: Seq, at: Timestamp, category: CategorySchema }),
   z.object({
     type: z.literal('ready_board.updated'),
     seq: Seq,
@@ -1258,6 +1264,7 @@ export const EVENT_LOG_TYPES = [
   'menu.entry_created',
   'menu.entry_updated',
   'menu.entry_removed',
+  'menu.category_updated',
   'station.created',
   'station.updated',
   'station.removed',

@@ -63,7 +63,7 @@ const TITLES: Partial<Record<KnownProblemCode, string>> = {
   invalidTransition: 'The order can’t do that now',
   cancelNeedsBar: 'Part of it was paid at the bar: ask there to cancel it',
   unknownTable: 'No such table at this event',
-  paymentProviderUnavailable: 'Stripe can’t be reached right now',
+  paymentProviderUnavailable: 'The payment provider can’t be reached right now',
   amountTooLow: 'Below the minimum for card payments',
 };
 

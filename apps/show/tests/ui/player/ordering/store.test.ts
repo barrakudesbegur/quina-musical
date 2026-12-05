@@ -8,6 +8,7 @@ import { registerSvelteModules } from '../../support/svelte-modules.ts';
 import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, cervesa, combinat, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
 import { stickerSrc } from '../../../../../player/ordering/components/sticker.ts';
 import { initialPicks, pageIllustration, productGroups } from '../../../../../player/ordering/logic/product-page.ts';
+import { menuSections } from '../../../../../player/ordering/logic/menu-rows.ts';
 
 registerSvelteModules();
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
@@ -360,6 +361,51 @@ test("a drawing replaced on comandes (5 Dec 2026): `menu.entry_updated`'s new UR
   const page = pageIllustration(entry, initialPicks(entry, s.store.cart[0] ?? null));
   assert.equal(stickerSrc(page), v2('combination-combinat-gin-tonica').url, "the product page's picture for the line's picks");
   assert.ok(!(s.storage.getItem(ORDERING_KEY) ?? '').includes('illustrations'), 'nothing kept on the phone names a drawing');
+});
+
+test("a category changed on comandes (5 Dec 2026): `menu.category_updated` replaces it by id, its entries kept; the Menú's sections follow its name, order and icon, and nothing keeps the old icon", async () => {
+  // comandes sends the category whole when its name, order, tone or icon changes in the catalog (9aa17bc), its icon
+  // named by its content like the drawings: a new icon is a new URL.
+  const s = await started(setup());
+  const pub = s.fake.streams.find((x) => x.kind === 'public');
+  assert.ok(pub);
+  assert.ok(s.store.add(beer).ok);
+  const icon = (hash: string) => ({ url: `https://comandes.test/v1/illustrations/icon-cervesa.${hash}.svg`, mediaType: 'image/svg+xml' as const });
+  const before = s.store.menu;
+  assert.ok(before);
+  pub.handlers.onEvent({
+    type: 'menu.category_updated',
+    seq: 11,
+    at: '2026-12-27T20:01:00.000Z',
+    category: { id: 'cat_cerveses', name: 'Cerveses i vins', sortOrder: 9, tone: 'beer', icon: icon('3f9a1c0b7d22') },
+  });
+  const renamed = s.store.menu;
+  assert.ok(renamed);
+  assert.deepEqual(renamed.categories.find((c) => c.id === 'cat_cerveses'), { id: 'cat_cerveses', name: 'Cerveses i vins', sortOrder: 9, tone: 'beer', icon: icon('3f9a1c0b7d22') });
+  assert.equal(renamed.categories.length, before.categories.length, 'replaced, not added');
+  assert.equal(renamed.entries, before.entries, 'its entries kept as they were');
+  const sections = menuSections(renamed);
+  assert.deepEqual(
+    sections.map((section) => section.category.name),
+    ['Cartrons', 'Combinats', 'Refrescs', 'Menjar', 'Cerveses i vins'],
+    'the sections in the new order, under the new name',
+  );
+  assert.deepEqual(sections.at(-1)?.entries.map((entry) => entry.id), [cervesa.id]);
+  assert.equal(s.store.cartView.count, 1, 'the cart keeps its line');
+
+  pub.handlers.onEvent({
+    type: 'menu.category_updated',
+    seq: 12,
+    at: '2026-12-27T20:02:00.000Z',
+    category: { id: 'cat_cerveses', name: 'Cerveses i vins', sortOrder: 9, tone: 'beer', icon: icon('9b2e0d4a61f7') },
+  });
+  assert.equal(menuSections(s.store.menu ?? before).at(-1)?.category.icon?.url, icon('9b2e0d4a61f7').url, 'a new icon: its new URL');
+  assert.ok(!JSON.stringify(s.store.menu).includes('3f9a1c0b7d22'), 'nothing in the menu keeps the old icon');
+  assert.ok(!(s.storage.getItem(ORDERING_KEY) ?? '').includes('illustrations'), 'nor anything kept on the phone');
+
+  const held = s.store.menu;
+  pub.handlers.onEvent({ type: 'menu.category_updated', seq: 13, at: '2026-12-27T20:03:00.000Z', category: { id: 'cat_postres', name: 'Postres', sortOrder: 0 } });
+  assert.equal(s.store.menu, held, 'a category the menu doesn’t hold: ignored');
 });
 
 test('in the background the streams close; back in the foreground they open again where they were', async () => {
