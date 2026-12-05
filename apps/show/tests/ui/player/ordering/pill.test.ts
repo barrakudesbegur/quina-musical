@@ -50,7 +50,9 @@ function look(o: Order, options: Parameters<typeof pillView>[1] = {}): string {
 }
 
 test('each moment has its compact look: a solid fill (stripes while the bar works on it), the status word, the number', () => {
-  assert.equal(look(parts([beer(), bikini()], { status: 'awaitingPayment', number: undefined })), 'toPay orange - «Per pagar» ! -', 'awaiting payment: no number yet, still');
+  assert.equal(look(parts([beer(), bikini()], { status: 'awaitingPayment', number: undefined })), 'toPay orange - «Per pagar»  -', 'awaiting payment: no number yet');
+  assert.equal(pillView(parts([beer()], { status: 'awaitingPayment', number: undefined }))?.numberIcon, 'card-pay', 'the bank card in its place, never a «!» (the user, 5 Dec 2026)');
+  assert.equal(pillView(parts([beer()]))?.numberIcon, null);
   assert.equal(look(parts([beer(), bikini()], { status: 'awaitingPayment', number: undefined }), { paidHere: true }), 'making orange stripes «En marxa» ·· -', 'paid on this phone: being made, the number on its way');
   assert.equal(look(parts([beer(), bikini()])), 'making orange stripes «En marxa» 23 -', 'being made: orange, the stripes panning');
   assert.equal(look(parts([beer({ readyAt: T(3) }), bikini()], { handover: PICKUP })), 'readyPickup green - «A la barra!» 23 -', 'a part to collect: green and still (the beams turn behind it)');

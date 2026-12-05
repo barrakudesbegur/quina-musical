@@ -161,6 +161,10 @@
   --font-hand: 'Caveat Brush', cursive; /* the scribble's handwriting (D289), nothing else */
   --font-weight-body: 700;
   --font-weight-strong: 900;
+  /* Londrina's regular cut for small figures (NumberDisc xs and s, the order pill's number and «+1», the cart bar's
+     count): at 900 under the ink outline their counters close up (the user, 5 Dec 2026: "use a font weight thinner, the
+     number in bold is hard to read on that font when small"). */
+  --font-weight-display-small: 400;
   --text-xs: 0.8125rem;
   --text-sm: 0.9375rem;
   --text-md: 1.0625rem;

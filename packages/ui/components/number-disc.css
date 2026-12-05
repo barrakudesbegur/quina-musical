@@ -9,6 +9,10 @@
 @layer components {
 :where(.number-disc) {
   --disc-size: 6rem;
+  /* The figures' weight: Londrina's 900 on the big discs, its regular cut on the small ones (xs, s), whose 900 closes up
+     under the ink outline (the user, 5 Dec 2026: "the number in bold is hard to read on that font when small"). */
+  --disc-weight: var(--font-weight-strong);
+  --disc-stroke: 0.16em;
   --disc-line: var(--line-width-bold);
   --disc-edge: 6px;
   --disc-ring-w: 3px;
@@ -20,6 +24,8 @@
 
 :where(.number-disc[data-size='xs']) {
   --disc-size: 1.5rem;
+  --disc-weight: var(--font-weight-display-small);
+  --disc-stroke: 0.1em;
   --disc-line: 2px;
   --disc-edge: 2px;
   --disc-ring-w: 2px;
@@ -29,6 +35,8 @@
 
 :where(.number-disc[data-size='s']) {
   --disc-size: 2.5rem;
+  --disc-weight: var(--font-weight-display-small);
+  --disc-stroke: 0.12em;
   --disc-line: var(--line-width);
   --disc-edge: 3px;
   --disc-figures: 0.55;
@@ -80,7 +88,7 @@
   overflow: visible;
   font-family: var(--font-display);
   font-size: calc(100cqi * var(--disc-figures));
-  font-weight: var(--font-weight-strong);
+  font-weight: var(--disc-weight);
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
@@ -88,7 +96,7 @@
 
 /* White figures on a colour carry the ink outline, painted under them; ink on paper needs none. */
 .number-disc:not([data-color='snow']) .number-disc__face {
-  -webkit-text-stroke: 0.16em var(--color-ink);
+  -webkit-text-stroke: var(--disc-stroke) var(--color-ink);
   paint-order: stroke fill;
 }
 
@@ -99,6 +107,7 @@
 
 .number-disc__face .rolling-number {
   --rolling-number-size: 1em;
+  --rolling-number-weight: var(--disc-weight);
 }
 
 .number-disc__icon {
@@ -110,6 +119,12 @@
 .number-disc__icon > svg {
   width: 0.7em;
   height: 0.7em;
+}
+
+/* The icon alone, in place of a number there isn't yet (the bank card while an order is to pay): the figures' size. */
+.number-disc[data-icon-only] .number-disc__icon > svg {
+  width: 1em;
+  height: 1em;
 }
 
 /* ---- the spinning columns: the reveal's strips, and the «··» while the number hasn't come ---------------------- */

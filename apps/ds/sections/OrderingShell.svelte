@@ -45,6 +45,7 @@
     moment,
     part: false,
     number: '23',
+    numberIcon: null,
     color: PILL_LOOK[moment].color,
     pattern: PILL_LOOK[moment].pattern,
     word: PILL_LOOK[moment].word,
@@ -59,7 +60,7 @@
    * a pickup waiting at the bar.
    */
   const PILLS: { name: string; view: PillView; news: PillNews | null; sticky?: boolean; beams?: boolean }[] = [
-    { name: 'awaiting payment', view: pill('toPay', { number: '!' }), news: null },
+    { name: 'awaiting payment: the bank card in the number’s place', view: pill('toPay', { number: '', numberIcon: 'card-pay' }), news: null },
     { name: 'being made', view: pill('making', { sticker: art(patates), stickerKey: 'b' }), news: null },
     { name: 'being made, «123»', view: pill('making', { number: '123' }), news: null },
     { name: 'part ready, pickup', view: pill('readyPickup', { part: true }), news: { headline: 'Llest: Birra', sub: 'Passa a la barra i digues el 23' }, sticky: true, beams: true },
@@ -73,7 +74,7 @@
   /** The phone's width the frame stands for (its column), and the order's number tried in the pill (null: the moment's own). */
   const WIDTHS = [360, 390] as const;
   let phoneWidth = $state<(typeof WIDTHS)[number]>(360);
-  const NUMBERS = ['1', '23', '412', '!'] as const;
+  const NUMBERS = ['1', '23', '412'] as const;
   let numberShown = $state<(typeof NUMBERS)[number] | null>(null);
   let alertOn = $state(false);
   let more = $state(0);
@@ -84,7 +85,7 @@
     played = { key: (played?.key ?? 0) + 1, orderId: pillShown.view.orderId, event };
   };
   const pillPicked = $derived(PILLS[pillAt] ?? PILLS[0]);
-  const pillShown = $derived(pillPicked && numberShown !== null ? { ...pillPicked, view: { ...pillPicked.view, number: numberShown } } : pillPicked);
+  const pillShown = $derived(pillPicked && numberShown !== null ? { ...pillPicked, view: { ...pillPicked.view, number: numberShown, numberIcon: null } } : pillPicked);
 
   // ---- PageStack ---------------------------------------------------------------------------------------------------
   interface DemoPage {

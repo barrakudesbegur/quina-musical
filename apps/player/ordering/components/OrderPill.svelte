@@ -30,6 +30,7 @@
   import { untrack } from 'svelte';
   import { cubicOut } from 'svelte/easing';
   import type { TransitionConfig } from 'svelte/transition';
+  import Icon from '../../../../packages/ui/icons/Icon.svelte';
   import type { BurstSize } from '../../../../packages/ui/motion/confetti-burst.ts';
   import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
   import { PILL_EFFECT, PUFF_EVERY_MS } from '../logic/pill-alerts.ts';
@@ -188,6 +189,8 @@
   /** A figure's width in Londrina at 1.625rem before the fonts are in (the widest, «0», is 18.7 px), and the outline's. */
   const NUMBER_FIGURE_GUESS = 19;
   const NUMBER_OUTLINE = 4;
+  /** The icon in the number's place (the bank card while it's to pay): its box, 1.5rem, and the outline's. */
+  const NUMBER_ICON = 24;
   let probe: HTMLSpanElement | undefined = $state();
   let numberEl: HTMLSpanElement | undefined = $state();
   let wordEl: HTMLSpanElement | undefined = $state();
@@ -217,6 +220,7 @@
    * worked out from it.
    */
   const numberRoom = $derived.by(() => {
+    if (view.numberIcon !== null) return NUMBER_ICON + NUMBER_OUTLINE;
     const number = view.number;
     if (number === '') return 0;
     let measured: number | null = null;
@@ -319,7 +323,7 @@
         {/key}
       {/if}
     </span>
-    <span class="order-pill__number" aria-hidden="true" bind:this={numberEl}>{view.number}</span>
+    <span class="order-pill__number" aria-hidden="true" bind:this={numberEl}>{#if view.numberIcon}<Icon name={view.numberIcon} alone outline />{:else}{view.number}{/if}</span>
   </button>
   {#if more > 0}
     <button type="button" class="order-pill__more" aria-label={moreLabel(more)} data-touch="floating" data-testid="order-pill-more" onclick={onmore}>
@@ -605,7 +609,8 @@
     translate: calc(var(--pill-w-c) - 2 * var(--pill-border) - var(--pill-number) - var(--pill-end-c)) 0;
     font-family: var(--font-display);
     font-size: 1.625rem;
-    font-weight: var(--font-weight-strong);
+    /* Londrina's regular cut: its 900 closes up under the outline at this size (5 Dec; tokens.css). */
+    font-weight: var(--font-weight-display-small);
     line-height: 1;
     text-transform: uppercase;
     letter-spacing: 0.02em;
@@ -613,6 +618,12 @@
     color: var(--color-snow);
     -webkit-text-stroke: 4px var(--color-ink);
     paint-order: stroke fill;
+  }
+
+  /* The bank card in the number's place while it's to pay: white over the ink line, as the figures are outlined. */
+  .order-pill__number :global(.icon) {
+    width: 1.5rem;
+    height: 1.5rem;
   }
 
   .order-pill:not([data-expanded]) .order-pill__piece[data-tight]:has(.order-pill__word[data-fit='none']) .order-pill__number {
@@ -682,7 +693,7 @@
     color: var(--color-ink);
     font-family: var(--font-display);
     font-size: 1rem;
-    font-weight: var(--font-weight-strong);
+    font-weight: var(--font-weight-display-small);
     line-height: 1;
     text-transform: uppercase;
     cursor: pointer;

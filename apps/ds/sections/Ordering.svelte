@@ -135,7 +135,7 @@
     { name: 'placed: the number, the running ring', badge: { text: '23', color: 'snow', ring: 'running' } },
     { name: 'ready: green, ✓', badge: { text: '23', color: 'green', icon: 'check' } },
     { name: 'taken: green, on its way', badge: { text: '23', color: 'green', icon: 'chevron-right' } },
-    { name: 'awaiting payment', badge: { text: '!', color: 'orange' } },
+    { name: 'awaiting payment: the bank card, no «!»', badge: { text: '', color: 'orange', icon: 'card-pay' } },
   ];
   let badgeAt = $state(1);
   let kick = $state(0);
@@ -154,6 +154,7 @@
     moment: 'readyPickup',
     part: true,
     number: '23',
+    numberIcon: null,
     ...PILL_LOOK.readyPickup,
     sticker: { url: cervesa, mediaType: 'image/svg+xml' },
     stickerKey: 'a',
@@ -350,13 +351,25 @@
       <div class="ds-ordering__discs">
         <NumberDisc value="23" size="l" />
         <NumberDisc value="23" size="s" color="green" icon="check" />
-        <NumberDisc value="!" size="s" color="orange" />
+        <NumberDisc value="" size="s" color="orange" icon="card-pay" />
         <NumberDisc value="23" size="s" color="slate" />
         <NumberDisc value="3" size="xs" color="orange" />
         <NumberDisc value="123" size="l" color="green" />
       </div>
     {/snippet}
-    {@render cell('l, s, xs; snow (ink figures), green with ✓, orange, slate; three digits', d2)}
+    {@render cell('l, s, xs; snow (ink figures), green with ✓, orange with the bank card alone (an order to pay: no number yet, never a «!»), slate; three digits', d2)}
+    {#snippet d4()}
+      <div class="ds-ordering__weights">
+        {#each [['900', 'var(--font-weight-strong)'], ['400', 'var(--font-weight-display-small)']] as [name, weight] (name)}
+          <span class="ds-ordering__weight-row">
+            <code>{name}</code>
+            {#each ['3', '23', '412'] as n (n)}<span class="ds-ordering__figures" style:font-weight={weight}>{n}</span>{/each}
+          </span>
+        {/each}
+        <span class="ds-ordering__weight-row"><code>xs · s</code><NumberDisc value="3" size="xs" color="orange" /><NumberDisc value="23" size="xs" color="orange" /><NumberDisc value="3" size="s" /><NumberDisc value="23" size="s" color="green" /><NumberDisc value="412" size="s" /></span>
+      </div>
+    {/snippet}
+    {@render cell('small figures in Londrina’s regular cut (--font-weight-display-small, 400): its 900 (top row, 15 px white on the ink outline) closes up when small; NumberDisc xs and s, the order pill’s number and «+1», the cart bar’s count use the 400 (5 Dec, the user: "the number in bold is hard to read on that font when small")', d4)}
     {#snippet d3()}<div class="ds-ordering__discs"><NumberDisc value="23" size="l" ring="running" /><NumberDisc value="23" size="s" ring="running" /><NumberDisc value="23" size="xs" ring="running" /></div>{/snippet}
     {@render cell('ring running: CardCell’s orange dashes, one even gap out (corner-live)', d3)}
   </div>

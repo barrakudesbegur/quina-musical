@@ -112,6 +112,33 @@
   gap: var(--space-4);
 }
 
+/* Londrina at 900 and at the small cut, 15 px white figures on the ink outline (as on a xs disc), then the discs. */
+.ds-ordering__weights {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.ds-ordering__weight-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ds-ordering__weight-row > code {
+  min-width: 3.5rem;
+  color: var(--color-text-soft);
+}
+
+.ds-ordering__figures {
+  color: var(--color-white);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  text-transform: uppercase;
+  -webkit-text-stroke: 0.1em var(--color-ink);
+  paint-order: stroke fill;
+}
+
 .ds-ordering__stamp-stage {
   display: grid;
   gap: var(--space-4);

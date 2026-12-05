@@ -213,7 +213,11 @@ The first value shows still; reduced motion changes it at once.
 ### G6 · `NumberDisc`
 
 The big number on a paper disc: the order number on the Order page and on Comandes's rows (`s`), the corner's badge
-and the bar drawer's «Comandes» count (`xs`).
+and the bar drawer's «Comandes» count (`xs`). Since 5 Dec the small sizes (xs, s) draw their figures in Londrina's regular cut
+(`--font-weight-display-small`, 400) with a thinner outline (0.1em xs, 0.12em s): the 900 closed up when small (the
+user: "use a font weight thinner, the number in bold is hard to read on that font when small"). `icon` with `value`
+'' draws the icon alone at the figures' size (outlined on a colour): the bank card (`card-pay`) of an order to pay,
+which has no number yet (the user: "When order pill has !, i preffer you use a icon, not a "!" character").
 
 | Prop | Type | Default | What it draws |
 |---|---|---|---|

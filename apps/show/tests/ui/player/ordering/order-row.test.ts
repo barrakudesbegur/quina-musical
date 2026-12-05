@@ -43,8 +43,10 @@ test('an open order: the pill’s word and fill as its state, and what to do or 
   assert.deepEqual(shown(order({ number: 1, status: 'ready', readyAt: T(4), ...PICKUP }))[6], 'Passa a la barra i digues l’1', 'the number after «el» as said');
 });
 
-test('to pay: the amount in the state, the minutes left as its line, «!» on the disc; paid on this phone, being made', () => {
-  assert.deepEqual(shown(order(awaiting)), ['!', 'orange', 'Per pagar · 10,00 €', 'orange', true, null, 'Caduca d’aquí a 12 min']);
+test('to pay: the amount in the state, the minutes left as its line, the bank card on the disc; paid on this phone, being made', () => {
+  assert.deepEqual(shown(order(awaiting)), ['', 'orange', 'Per pagar · 10,00 €', 'orange', true, null, 'Caduca d’aquí a 12 min']);
+  assert.equal(orderRow(order(awaiting), plain).disc.icon, 'card-pay', 'an icon, never a «!» (the user, 5 Dec 2026)');
+  assert.equal(orderRow(order({ ...PICKUP, number: 12, status: 'placed' }), plain).disc.icon, null);
   assert.equal(orderRow(order({ ...awaiting, expiresAt: undefined }), plain).hint, null, 'no expiry known: the state says it');
   assert.deepEqual(shown(order(awaiting), { ...plain, paidHere: true }), [null, 'snow', 'En marxa', 'orange', true, null, 'Esperant el número…']);
 });

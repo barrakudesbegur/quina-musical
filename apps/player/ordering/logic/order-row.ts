@@ -43,10 +43,10 @@ export interface OrderRowView {
   /** «Comanda 23», «La teva comanda»: who it is, for screen readers (the disc shows the number). */
   readonly title: string;
   /**
-   * The disc: the number on paper; «··» (null) while a payment this phone confirmed waits for it; «!» on orange while
-   * it's to pay (the pill's); «–» on slate for one that ended without a number.
+   * The disc: the number on paper; «··» (null) while a payment this phone confirmed waits for it; the bank card on orange
+   * while it's to pay (the pill's; never a «!»: the user, 5 Dec 2026); «–» on slate for one that ended without a number.
    */
-  readonly disc: { readonly value: string | null; readonly color: 'snow' | 'orange' | 'slate' };
+  readonly disc: { readonly value: string | null; readonly color: 'snow' | 'orange' | 'slate'; readonly icon: 'card-pay' | null };
   readonly state: OrderRowState;
   /** What to do or what's next, one short line; null when the state says it all. */
   readonly hint: string | null;
@@ -121,9 +121,9 @@ function pastHint(order: Order, context: OrderContext): string | null {
 }
 
 function discOf(order: Order, context: OrderContext, open: boolean): OrderRowView['disc'] {
-  if (order.number !== undefined) return { value: String(order.number), color: 'snow' };
-  if (!open) return { value: '–', color: 'slate' };
-  return context.paidHere ? { value: null, color: 'snow' } : { value: '!', color: 'orange' };
+  if (order.number !== undefined) return { value: String(order.number), color: 'snow', icon: null };
+  if (!open) return { value: '–', color: 'slate', icon: null };
+  return context.paidHere ? { value: null, color: 'snow', icon: null } : { value: '', color: 'orange', icon: 'card-pay' };
 }
 
 /** The order as its row in Comandes shows it, open («Ara») or over («Abans»). */

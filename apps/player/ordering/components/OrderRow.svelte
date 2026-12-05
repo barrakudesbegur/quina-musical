@@ -38,7 +38,7 @@
   onclick={onopen}
 >
   <span class="order-row__face" class:ds-piece={look === 'card'}>
-    <span class="order-row__disc"><NumberDisc value={view.disc.value} color={view.disc.color} size="s" /></span>
+    <span class="order-row__disc"><NumberDisc value={view.disc.value} color={view.disc.color} icon={view.disc.icon} size="s" /></span>
     <span class="order-row__text">
       <!-- One element in the {#key}: its `in:` is the key block's own, so it plays on a change and never as the list
            first shows (a transition inside an {#if} in here would be that block's, created with the key's). -->

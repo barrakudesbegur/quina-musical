@@ -31,7 +31,8 @@
 
 .rolling-number[data-font='display'] {
   font-family: var(--font-display);
-  font-weight: var(--font-weight-strong);
+  /* A small context (NumberDisc xs and s, the cart bar's count) sets --rolling-number-weight to the small cut. */
+  font-weight: var(--rolling-number-weight, var(--font-weight-strong));
   text-transform: uppercase;
 }
 

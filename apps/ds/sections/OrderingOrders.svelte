@@ -45,11 +45,11 @@
   const open = (label: string, color: OrderRowState['color']): OrderRowState => ({ label, color, solid: true, icon: null });
   const over = (label: string, color: OrderRowState['color'], icon: 'check' | 'close'): OrderRowState => ({ label, color, solid: false, icon });
   const row = (number: string | null, state: OrderRowState, hint: string | null, lines: number, extra: Partial<OrderRowView> = {}): OrderRowView => {
-    const title = number === null || number === '!' || number === '–' ? O.orderTitlePending : O.orderTitle(Number(number));
+    const title = number === null || number === '' || number === '–' ? O.orderTitlePending : O.orderTitle(Number(number));
     return {
       orderId: `${state.label}-${number ?? ''}`,
       title,
-      disc: { value: number, color: 'snow' },
+      disc: { value: number, color: 'snow', icon: null },
       state,
       hint,
       stickers: stickers(lines),
@@ -60,7 +60,7 @@
     };
   };
   const OPEN: { name: string; view: OrderRowView }[] = [
-    { name: 'awaiting payment: the amount in the state, the minutes left, «!» on the disc', view: row('!', open(O.toPay('14,00 €'), 'orange'), O.rowExpires(12), 2, { disc: { value: '!', color: 'orange' } }) },
+    { name: 'awaiting payment: the amount in the state, the minutes left, the bank card on the disc (never a «!»)', view: row('', open(O.toPay('14,00 €'), 'orange'), O.rowExpires(12), 2, { disc: { value: '', color: 'orange', icon: 'card-pay' } }) },
     { name: 'paid on this phone, the number on its way («··»)', view: row(null, open(O.pillWordMaking, 'orange'), O.waitingNumber, 1) },
     { name: 'being made, five lines: three stickers and «+2»', view: row('23', open(O.pillWordMaking, 'orange'), O.rowMaking, 5) },
     { name: 'ready, a pickup: what to do', view: row('23', open(O.pillWordPickup, 'green'), O.pillSayNumber(23), 2) },
@@ -76,7 +76,7 @@
     { name: 'collected', view: row('22', over(O.pastCollected, 'green', 'check'), '10:02 pm', 1), again: 'reorder' },
     { name: 'cancelled by the bar, a long reason: muted, «Torna a demanar»', view: row('4', over(O.pastCancelled, 'red', 'close'), O.pillBarSays('S’ha acabat el pernil i el formatge de la casa'), 1, { stopped: true }), again: 'reorderAgain' },
     { name: 'cancelled by you', view: row('5', over(O.pastCancelled, 'red', 'close'), O.rowCancelledByYou, 2, { stopped: true }), again: 'reorderAgain' },
-    { name: 'expired unpaid: no number («–» on slate)', view: row('–', over(O.pastExpired, 'slate', 'close'), O.pillExpiredSub, 1, { stopped: true, disc: { value: '–', color: 'slate' } }), again: 'reorderAgain' },
+    { name: 'expired unpaid: no number («–» on slate)', view: row('–', over(O.pastExpired, 'slate', 'close'), O.pillExpiredSub, 1, { stopped: true, disc: { value: '–', color: 'slate', icon: null } }), again: 'reorderAgain' },
   ];
   const noop = (): void => {};
 </script>

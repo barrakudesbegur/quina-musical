@@ -69,10 +69,16 @@ export interface PillView {
   /** Only a part is at this moment (the rest still made or with the player): the same look, its own words. */
   readonly part: boolean;
   /**
-   * «23», or «!» while it awaits payment, «··» while a payment this phone confirmed waits for its number; empty for one
-   * that ended without ever getting one (expired unpaid: a «!» there read as a cut-off number, the fix round of 4 Dec).
+   * «23», or «··» while a payment this phone confirmed waits for its number; empty while it awaits payment (`numberIcon`
+   * says it) and for one that ended without ever getting one (expired unpaid: a «!» there read as a cut-off number, the
+   * fix round of 4 Dec).
    */
   readonly number: string;
+  /**
+   * An icon in the number's place while the order has no number to show: the bank card while it awaits payment (the
+   * user, 5 Dec 2026: "When order pill has !, i preffer you use a icon, not a "!" character"). Null otherwise.
+   */
+  readonly numberIcon: 'card-pay' | null;
   readonly color: PillColor;
   /** The fill's stripes while the order is on its way to the player (being made, ready to bring, on its way). */
   readonly pattern: PillPattern;
@@ -94,12 +100,15 @@ export interface PillNews {
   readonly sub: string;
 }
 
-/** The order's number as the pill writes it at this moment. */
-function numberOf(order: Order, moment: PillMoment, paidHere: boolean): string {
+/** The order's number as the pill writes it at this moment (none to pay: the card icon says it, `numberIcon`). */
+function numberOf(order: Order, paidHere: boolean): string {
   if (order.number !== undefined) return String(order.number);
-  if (paidHere) return '··';
-  return moment === 'toPay' ? '!' : '';
+  return paidHere ? '··' : '';
 }
+
+/** The icon in the number's place: the bank card while it awaits payment with no number. */
+const numberIconOf = (order: Order, moment: PillMoment, paidHere: boolean): PillView['numberIcon'] =>
+  order.number === undefined && !paidHere && moment === 'toPay' ? 'card-pay' : null;
 
 /** Who the order is to the screen reader: «Comanda 23», «La teva comanda». */
 const titleOf = (order: Order): string => (order.number === undefined ? O.pillTitlePending : O.pillTitle(order.number));
@@ -322,7 +331,8 @@ export function pillView(order: Order, options: { readonly ending?: PillEnding |
     orderId: order.id,
     moment: paidHere ? 'making' : moment,
     part,
-    number: numberOf(order, moment, paidHere),
+    number: numberOf(order, paidHere),
+    numberIcon: numberIconOf(order, moment, paidHere),
     color: shown.color,
     pattern: shown.pattern,
     word: paidHere ? PILL_LOOK.making.word : wordOf(order, moment),

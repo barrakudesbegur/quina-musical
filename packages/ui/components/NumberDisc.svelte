@@ -3,8 +3,10 @@
   badge (apps/player/ordering/COMPONENTS.md). Props say what it draws: `value` (Londrina capitals; a new value rolls,
   RollingNumber; `null` shows «··» spinning slowly, never a made-up number), `color` (the disc's fill: snow, the paper,
   with ink figures; green, orange or slate with white figures and the ink outline; each with its own 3D edge), `size`
-  (xs 24 px, the badge; s 40 px; l 96 px; xl 30 % of its column, the Order page), `icon` (a small icon before the
-  number: ✓ on the ready badge), `ring` ('running': CardCell's orange dashes run round it, one gap out), `reveal` (a
+  (xs 24 px, the badge; s 40 px; l 96 px; xl 30 % of its column, the Order page; xs and s draw their figures in
+  Londrina's regular cut, the big ones in its 900: the user, 5 Dec 2026, "the number in bold is hard to read on that
+  font when small"), `icon` (a small icon before the number: ✓ on the ready badge; with `value` '' the icon alone, the
+  figures' size, in place of a number there isn't yet: the bank card while an order is to pay, never a «!»), `ring` ('running': CardCell's orange dashes run round it, one gap out), `reveal` (a
   counter: each change plays `order-number` once for the value showing; a mount never does).
   `order-number` (ANIMATIONS.md › Ordering): the disc pops in; each digit spins down a strip of digits and lands on its
   own, the left one first, 90 ms apart, decelerating like the drum and settling with the spring; as the last lands the
@@ -107,13 +109,14 @@
   bind:this={disc}
   class="number-disc {className}"
   data-color={color}
+  data-icon-only={(icon !== null && value === '') || undefined}
   data-size={size}
   data-running={ring === 'running' || undefined}
   data-waiting={value === null || undefined}
   data-anim="order-number"
 >
   <span class="number-disc__face">
-    {#if icon}<span class="number-disc__icon" aria-hidden="true"><Icon name={icon} alone /></span>{/if}
+    {#if icon}<span class="number-disc__icon" aria-hidden="true"><Icon name={icon} alone outline={value === '' && color !== 'snow'} /></span>{/if}
     {#if value === null}
       <span class="number-disc__spin" aria-hidden="true">
         {#each [0, 1] as i (i)}<span class="number-disc__col"><span class="number-disc__strip number-disc__strip--wait" style:--wait-order={i}><span class="number-disc__dot"></span><span class="number-disc__dot"></span></span></span>{/each}
@@ -125,7 +128,7 @@
           <span class="number-disc__col"><span class="number-disc__strip" bind:this={columns[i]}>{#each strip as digit, k (k)}<span>{digit}</span>{/each}</span></span>
         {/each}
       </span>
-    {:else}
+    {:else if value !== ''}
       <RollingNumber {value} />
     {/if}
   </span>

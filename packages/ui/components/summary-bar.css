@@ -71,6 +71,11 @@
   font-size: calc(var(--summary-bar-text) * 0.8);
 }
 
+/* The count is a small figure on its disc: Londrina's regular cut (5 Dec; tokens.css --font-weight-display-small). */
+.summary-bar__count .rolling-number {
+  --rolling-number-weight: var(--font-weight-display-small);
+}
+
 .summary-bar__count .rolling-number,
 .summary-bar__amount .rolling-number {
   --rolling-number-size: 1em;

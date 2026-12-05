@@ -692,7 +692,7 @@ better. because the coomanda itself is already a button". Built the same day; wh
   shrinks away at 0 (`tab-badge`).
 - **An order is one row** (`components/OrderRow.svelte` over `logic/order-row.ts`), one tap target to its Order page,
   never a button inside a button. Its number on the paper disc (s, 40 px; «··» while a payment this phone confirmed
-  waits for it, «!» on orange while it's to pay, as the pill; «–» on slate for one that ended with none); its state as
+  waits for it, the bank card on orange while it's to pay, as the pill, never a «!»; «–» on slate for one that ended with none); its state as
   a label (a Chip: information, never tappable) in the live order pill's words and colours (§ 5.2); one short line of
   what to do or what's next; its lines' stickers (the menu's own art, 32 px, three then «+2»); and ›. The products'
   names are on its page. Its name is the whole sentence: «Comanda 23: A la barra! Passa a la barra i digues el 23.
@@ -1041,7 +1041,9 @@ disc and 0.5rem, at most 12rem):
 | 412 px | 207 px | 192 × 58 (the 12rem cap) | 154 + 6 + 32 = 192 |
 
 The sticker's disc is 44 px (the sticker 33 px; it was 32 and 25), 2 px inside the face all round; the number is
-Londrina at 1.625rem and the glyph 1.125rem, at the face's end. It
+Londrina at 1.625rem (its regular cut, 400, since 5 Dec: "the number in bold is hard to read on that font when small";
+the same for «+1», the NumberDiscs xs and s and the cart bar's count, tokens.css `--font-weight-display-small`) and the
+glyph 1.125rem, at the face's end. It
 shows while any order is open (awaiting payment, placed, ready, on its way) or has just ended (the ✓ for 3 s, a cancel
 for 60 s), **on the home only, under the drawers** (the user, 4 Dec: "i want the drawer to cover (so it becomes hidden)
 the order pill"): a drawer opening covers it with no motion of the pill's (no hide), and closing finds it in the same
@@ -1073,7 +1075,7 @@ page; from the pill the bar drawer grows out of the bottom's centre, not the cor
 
 | Moment | Fill | Stripes | Word | Trailing | Alert |
 |---|---|---|---|---|---|
-| Awaiting payment | Orange | — | Per pagar | «!» (no number yet) | — |
+| Awaiting payment | Orange | — | Per pagar | the bank card (`card-pay`, outlined as the figures are; no number yet, never a «!»: the user, 5 Dec) | — |
 | Paid here, the number on its way | Orange | Panning | En marxa | «··» | — |
 | Being made (a part may be the player's already) | Orange | Panning | En marxa | «23» | — |
 | Something to collect (pickup: the whole order or a part) | Green | — (the gold beams turn behind it, `order-pill-beams`) | A la barra! | «23» | **Attention:** open until the player looks (§ 5.3) |
