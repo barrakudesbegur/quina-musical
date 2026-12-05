@@ -52,6 +52,13 @@ and «Següent» would repeat the title); the header says «Parlen els presentad
 Intro keeps the doors' welcome with the switch and the views. No Intro shows the prizes on the phone (they are in Info ›
 Premis); the Shuffle shows the round's name over its fan of cards (`logic/break.ts` `introLook`).
 
+## After the Game
+
+When the night ends (scene `after`) the top of the home (`components/NowPanel.svelte`) shows «Gràcies per venir!», the
+sponsors' stickers («Gràcies als col·laboradors», the Break's centred grid) and «Fins l'any que ve!». No summary of the
+night's prizes or winners (the user, 5 Dec: "remove the … end-of-night summary (Resum de la nit) only leave the
+sponsors"); the prizes stay in Info › Premis, which marks a prize won by one of the phone's own cards.
+
 ## Review links (development and demos)
 
 `?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`,

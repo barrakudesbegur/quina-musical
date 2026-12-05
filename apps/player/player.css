@@ -207,7 +207,6 @@
 .player-card__name,
 .now__when,
 .check-strip__text,
-.now__summary-title,
 /* (the Pause's title is the generic Notice's scene title, notice.css) */
 .menu__card-name {
   font-family: var(--font-display);
@@ -223,7 +222,6 @@
 .app-header__note,
 .player-card__name,
 .check-strip__text,
-.now__summary-title,
 .now__when,
 .menu__card-name {
   -webkit-text-stroke-width: var(--title-stroke-sm);
@@ -752,7 +750,6 @@
 
 /* Panels (night blue, inked) and paper pieces. */
 .shuffle,
-.now__summary,
 .legacy-notice {
   background: var(--color-surface);
   color: var(--color-text);
@@ -1247,141 +1244,6 @@
   font-size: 2.875rem;
 }
 
-.now__summary {
-  --prize-soft: var(--color-text-muted);
-  list-style: none;
-  margin: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  display: grid;
-  gap: 0;
-}
-
-.now__summary-round {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
-}
-
-.now__summary-round + .now__summary-round {
-  border-top: 2px solid var(--color-surface-sunk);
-}
-
-.now__summary-title {
-  margin: 0;
-  font-size: 1.375rem;
-  line-height: 1;
-}
-
-/* The night's summary: each round's Line and Quina side by side, compact. */
-.now__summary .prize-lines {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-/* ---- prizes -------------------------------------------------------------------------------------------- */
-.prize-lines {
-  margin: 0;
-  display: grid;
-  gap: var(--space-4);
-  text-align: left;
-}
-
-/* One prize: a paper card; the Quina's gets a gold ring. */
-.prize-lines__row {
-  display: grid;
-  gap: 0.125rem;
-  padding: var(--space-3) var(--space-3) var(--space-3) 0.875rem;
-  background: var(--color-paper);
-  color: var(--color-text-on-paper);
-  border: var(--line-width-bold) solid var(--color-line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-piece);
-}
-
-.prize-lines__row[data-kind='bingo'] {
-  box-shadow:
-    0 0 0 5px var(--color-accent),
-    0 6px 0 5px var(--color-shadow);
-}
-
-.prize-lines__kind {
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-strong);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-text-on-paper-muted);
-}
-
-.prize-lines__prize {
-  margin: 0;
-  display: grid;
-  gap: 0.125rem;
-}
-
-.prize-lines__title {
-  font-size: 1.5rem;
-  font-weight: var(--font-weight-strong);
-  line-height: 1.1;
-  text-wrap: balance; /* R6 (#65); the rest of the row inherits the dd's pretty */
-}
-
-.prize-lines__sponsor,
-.prize-lines__detail {
-  color: var(--color-text-on-paper-muted);
-  font-size: var(--text-md);
-}
-
-/* The rest of a bundle, under its headline prizes: a compact list. */
-.prize-lines__others {
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 0.125rem;
-  font-size: var(--text-md);
-}
-
-.prize-lines__other .prize-lines__sponsor,
-.prize-lines__other .prize-lines__detail {
-  font-size: inherit;
-}
-
-/* A hamper's staples (no sponsor, no detail): one wrapped run ("Xocolata · Torró · Neules…"), so 12 of them take
-   two or three lines instead of twelve. */
-.prize-lines__other[data-plain='true'] {
-  padding-bottom: 0.125rem;
-}
-
-.prize-lines__staple {
-  white-space: nowrap;
-}
-
-/* The night's summary lists only the headline prizes: "i 17 premis més". */
-.prize-lines__more {
-  color: var(--prize-soft, var(--color-text-on-paper-muted));
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-strong);
-}
-
-/* A round whose prizes aren't revealed yet: a lock, game-style. */
-.prize-lines__locked {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--line-width) dashed var(--color-line);
-  border-radius: var(--radius-lg);
-  color: var(--prize-soft, var(--color-text-muted));
-  font-weight: var(--font-weight-strong);
-}
-
-.prize-lines__locked .icon {
-  flex: none;
-  width: 1.5em;
-  height: 1.5em;
-}
-
 .schedule__rounds,
 .cards__list {
   list-style: none;
@@ -1389,39 +1251,6 @@
   padding: 0;
   display: grid;
   gap: var(--space-4);
-}
-
-.now__summary .prize-lines__row {
-  padding: 0;
-  background: none;
-  color: inherit;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.now__summary .prize-lines__kind,
-.now__summary .prize-lines__sponsor,
-.now__summary .prize-lines__detail {
-  color: var(--prize-soft);
-}
-
-.now__summary .prize-lines__title {
-  font-size: var(--text-md);
-  line-height: 1.15;
-}
-
-.now__summary .prize-lines__others {
-  font-size: var(--text-xs);
-}
-
-.now__summary .prize-lines__sponsor,
-.now__summary .prize-lines__detail {
-  font-size: var(--text-xs);
-}
-
-.now__summary .prize-lines__won {
-  font-size: var(--text-xs);
 }
 
 /* ---- Horari (the J2 look, D87; board Mobil-B-J2): plain rows on a line of dots, the current round on paper ---- */
@@ -2045,13 +1874,6 @@
 
 .now[data-scene='roundStart']:has(> .now__heading[data-kind='desgraciat'])::before {
   background-image: var(--player-sticker-stand-up);
-}
-
-/* The last card standing's prize gets the Quina's gold ring: it's the round's only prize. */
-.prize-lines__row[data-kind='standing'] {
-  box-shadow:
-    0 0 0 5px var(--color-accent),
-    0 6px 0 5px var(--color-shadow);
 }
 
 /* ---- Historial ----------------------------------------------------------------------------------------- */
@@ -3100,33 +2922,6 @@
 .corners .corner-button {
   --corner-button-size: var(--player-corner);
   --corner-button-column: var(--player-column);
-}
-
-/* ---- prizes: won, by someone, or by one of the player's cards (its icon, never a number) ------------------ */
-.prize-lines__won {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  justify-self: start;
-  margin-top: var(--space-1);
-  padding: 0 0.625rem 0.0625rem;
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-strong);
-  color: var(--color-text-on-paper);
-  background: var(--color-paper);
-  border: 2px solid var(--color-line);
-  border-radius: var(--radius-pill);
-}
-
-.prize-lines__won[data-state='own'] {
-  background: var(--color-highlight);
-}
-
-.prize-lines__mark {
-  display: inline-block;
-  width: 1.25em;
-  height: 1.25em;
 }
 
 .player-card.is-glowing {

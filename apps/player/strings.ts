@@ -185,7 +185,6 @@ export const S = {
 
   // After the Game
   thanks: CA.thanks,
-  summary: 'Resum de la nit',
   seeYou: 'Fins l’any que ve!',
 
   // The Check's ribbon (D315, D316, D334): the words on the left, the card's number (`cardNumber`) on the right.
@@ -202,15 +201,8 @@ export const S = {
 
   // Premis
   prizesTitle: 'Premis',
-  prize: CA.prize,
-  sponsoredBy: CA.sponsoredBy,
   noPrize: 'Per anunciar',
-  morePrizes: CA.morePrizes,
-  /** A round whose prizes aren't revealed yet (PrizeRound.lockedUntil). */
-  prizesLocked: { intro: 'Es revelen quan comenci la quina', presenters: 'Secrets: es revelaran durant la nit' },
   noPlan: 'Els premis encara no s’han anunciat.',
-  /** A prize already won, by someone (phones never say which card). */
-  hasWinner: 'Ja té guanyador',
   /** A prize won by one of the phone's own cards (shown with that card's icon). */
   wonByYou: 'Guanyat amb el teu cartró',
   roundState: { done: 'Feta', current: 'Ara', later: '' },
