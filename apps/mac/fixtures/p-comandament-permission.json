@@ -338,6 +338,8 @@
               "title": "Adreça local",
               "url": "http://localhost:5174/projector/?screen=1",
               "note": null,
+              "pageSymbol": "display",
+              "placeSymbol": "laptopcomputer",
               "open": {
                 "title": "Obre",
                 "enabled": true,
@@ -385,6 +387,8 @@
               "title": "Adreça en línia",
               "url": "https://quina.barrakudesbegur.org/projector/?screen=1",
               "note": null,
+              "pageSymbol": "display",
+              "placeSymbol": "globe",
               "open": {
                 "title": "Obre",
                 "enabled": true,
@@ -765,6 +769,8 @@
               "title": "Adreça local",
               "url": "http://localhost:5174/projector/?screen=2",
               "note": null,
+              "pageSymbol": "display",
+              "placeSymbol": "laptopcomputer",
               "open": {
                 "title": "Obre",
                 "enabled": true,
@@ -808,6 +814,8 @@
               "title": "Adreça en línia",
               "url": "https://quina.barrakudesbegur.org/projector/?screen=2",
               "note": null,
+              "pageSymbol": "display",
+              "placeSymbol": "globe",
               "open": {
                 "title": "Obre",
                 "enabled": true,
@@ -1033,6 +1041,8 @@
               "title": "Consola a la tauleta",
               "url": "http://192.168.43.27:5174/console/?t=K7Q2M9XDHT4PVW3N",
               "note": "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.",
+              "pageSymbol": "slider.vertical.3",
+              "placeSymbol": "ipad.landscape",
               "open": {
                 "title": "Obre",
                 "enabled": true,
@@ -1076,6 +1086,8 @@
               "title": "Consola en aquest portàtil",
               "url": "http://localhost:5174/console/",
               "note": null,
+              "pageSymbol": "slider.vertical.3",
+              "placeSymbol": "laptopcomputer",
               "open": {
                 "title": "Obre",
                 "enabled": true,
@@ -1121,6 +1133,8 @@
               "title": "Consola en línia",
               "url": "https://quina.barrakudesbegur.org/console/",
               "note": null,
+              "pageSymbol": "slider.vertical.3",
+              "placeSymbol": "globe",
               "open": {
                 "title": "Obre",
                 "enabled": true,
@@ -1170,6 +1184,8 @@
               "title": "Admin en aquest portàtil",
               "url": "http://localhost:5174/admin/#nit",
               "note": null,
+              "pageSymbol": "gearshape",
+              "placeSymbol": "laptopcomputer",
               "open": {
                 "title": "Obre",
                 "enabled": true,
@@ -1213,6 +1229,8 @@
               "title": "Admin en línia",
               "url": "https://quina.barrakudesbegur.org/admin/",
               "note": null,
+              "pageSymbol": "gearshape",
+              "placeSymbol": "globe",
               "open": {
                 "title": "Obre",
                 "enabled": true,

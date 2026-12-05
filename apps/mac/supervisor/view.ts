@@ -682,9 +682,13 @@ function startSheet(w: World): AppStartSheet | null {
   };
 }
 
-function address(id: string, title: string, url: string, o: { note?: string | null; enabled: boolean; open: AppAction; qrNote?: string | null; qrTitle?: string }): AppAddressRow {
+type AddressPage = 'console' | 'admin' | 'screen';
+type AddressPlace = 'tablet' | 'laptop' | 'online';
+
+function address(id: string, title: string, url: string, where: [AddressPage, AddressPlace], o: { note?: string | null; enabled: boolean; open: AppAction; qrNote?: string | null; qrTitle?: string }): AppAddressRow {
   return {
     id, title, url, note: o.note ?? null,
+    pageSymbol: T.addressSymbols[where[0]], placeSymbol: T.addressSymbols[where[1]],
     open: button(T.common.open, o.open, { enabled: o.enabled }),
     copy: button(T.common.copy, { do: 'copy', text: url }, { enabled: o.enabled }),
     qr: button(T.common.qr, { do: 'sheet', sheet: { sheet: 'qr', qr: { title: o.qrTitle ?? title, url, note: o.qrNote ?? null } } }, { enabled: o.enabled }),
@@ -705,19 +709,19 @@ function adreces(w: World, s: AppStateName): AppAdreces {
       {
         title: T.addresses.console, footer: null,
         rows: [
-          address('tablet', T.addresses.tablet, running && !lan ? T.addresses.noNetwork : tabletUrl, {
+          address('tablet', T.addresses.tablet, running && !lan ? T.addresses.noNetwork : tabletUrl, ['console', 'tablet'], {
             note: running && !lan ? T.addresses.noNetworkNote : T.addresses.tokenNote,
             enabled: running && Boolean(lan && token), open: { do: 'url', url: tabletUrl }, qrNote: T.addresses.tokenNote,
           }),
-          address('laptop', T.addresses.laptop, `${localBase(w)}/console/`, { enabled: running, open: cmd({ cmd: 'openConsoleWindow' }) }),
-          address('online', T.addresses.online, online('/console/'), { enabled: Boolean(origin), open: { do: 'url', url: online('/console/') } }),
+          address('laptop', T.addresses.laptop, `${localBase(w)}/console/`, ['console', 'laptop'], { enabled: running, open: cmd({ cmd: 'openConsoleWindow' }) }),
+          address('online', T.addresses.online, online('/console/'), ['console', 'online'], { enabled: Boolean(origin), open: { do: 'url', url: online('/console/') } }),
         ],
       },
       {
         title: T.addresses.admin, footer: T.addresses.footer,
         rows: [
-          address('adminLaptop', T.addresses.adminLaptop, `${localBase(w)}/admin/#nit`, { enabled: running, open: { do: 'url', url: `${localBase(w)}/admin/#nit` } }),
-          address('adminOnline', T.addresses.adminOnline, online('/admin/'), { enabled: Boolean(origin), open: { do: 'url', url: online('/admin/') } }),
+          address('adminLaptop', T.addresses.adminLaptop, `${localBase(w)}/admin/#nit`, ['admin', 'laptop'], { enabled: running, open: { do: 'url', url: `${localBase(w)}/admin/#nit` } }),
+          address('adminOnline', T.addresses.adminOnline, online('/admin/'), ['admin', 'online'], { enabled: Boolean(origin), open: { do: 'url', url: online('/admin/') } }),
         ],
       },
     ],
@@ -790,8 +794,8 @@ function screenRow(w: World, s: AppStateName, screen: ScreenSetting): AppScreenR
     distance: { label: T.screens.distance, value: String(screen.distanceM), placeholder: T.screens.distancePlaceholder, enabled: true, kind: 'integer', min: 0, max: 200, step: 1, suffix: T.screens.distanceSuffix(soundMs(screen.distanceM)), edit: { edit: 'screenDistance', screen: screen.n } },
     total: { label: T.screens.total, value: T.screens.ms(total), pending: w.screens.find((x) => x.n === screen.n)?.pendingDelay ? T.screens.pending : null },
     addresses: [
-      address(`screen-${screen.n}-local`, T.screens.local, localUrl, { enabled: running, open: local ? cmd({ cmd: 'screen', op: 'open', screen: screen.n }) : { do: 'url', url: localUrl }, qrTitle: T.screens.qrLocal(screen.name) }),
-      address(`screen-${screen.n}-online`, T.screens.online, onlineUrl, { enabled: Boolean(w.cloud.origin), open: { do: 'url', url: onlineUrl }, qrTitle: T.screens.qrOnline(screen.name) }),
+      address(`screen-${screen.n}-local`, T.screens.local, localUrl, ['screen', 'laptop'], { enabled: running, open: local ? cmd({ cmd: 'screen', op: 'open', screen: screen.n }) : { do: 'url', url: localUrl }, qrTitle: T.screens.qrLocal(screen.name) }),
+      address(`screen-${screen.n}-online`, T.screens.online, onlineUrl, ['screen', 'online'], { enabled: Boolean(w.cloud.origin), open: { do: 'url', url: onlineUrl }, qrTitle: T.screens.qrOnline(screen.name) }),
     ],
     calibrate: button(T.screens.calibrate, { do: 'sheet', sheet: { sheet: 'calibrate', screen: screen.n } }, { enabled: quiet }),
     identify: button(T.screens.identify, cmd({ cmd: 'screen', op: 'identify', screen: screen.n }), { enabled: quiet && connected }),

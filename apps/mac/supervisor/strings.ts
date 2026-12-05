@@ -36,6 +36,12 @@ export const T = {
   paneSymbols: {
     estat: 'gauge.with.dots.needle.67percent', pantalles: 'display.2', adreces: 'link', comandament: 'av.remote', so: 'speaker.wave.2', comprovacions: 'checklist',
   } satisfies Record<AppPane, string>,
+  /** Adreces and Pantalles: what an address opens and where it's opened, as SF Symbols before its title (the user,
+   * 5 Dec: "an icon … console/admin and device/online/local for each option"). The Console is the sound desk's faders. */
+  addressSymbols: {
+    console: 'slider.vertical.3', admin: 'gearshape', screen: 'display',
+    tablet: 'ipad.landscape', laptop: 'laptopcomputer', online: 'globe',
+  },
   words: { ok: 'OK', warn: 'AVÍS', fail: 'FALLA', off: 'aturat', busy: '', pending: '' } satisfies Record<AppLevel, string>,
   lights: {
     show: 'Show', so: 'So', enllac: 'Enllaç', nuvol: 'Núvol', pantalles: 'Pantalles', consoles: 'Consoles', comandament: 'Comandament',

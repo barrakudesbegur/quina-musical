@@ -402,6 +402,8 @@
               "title": "Adreça local",
               "url": "http://localhost:5174/projector/?screen=1",
               "note": null,
+              "pageSymbol": "display",
+              "placeSymbol": "laptopcomputer",
               "open": {
                 "title": "Obre",
                 "enabled": false,
@@ -449,6 +451,8 @@
               "title": "Adreça en línia",
               "url": "Sense núvol: falta «Vincula amb el núvol»",
               "note": null,
+              "pageSymbol": "display",
+              "placeSymbol": "globe",
               "open": {
                 "title": "Obre",
                 "enabled": false,
@@ -829,6 +833,8 @@
               "title": "Adreça local",
               "url": "http://localhost:5174/projector/?screen=2",
               "note": null,
+              "pageSymbol": "display",
+              "placeSymbol": "laptopcomputer",
               "open": {
                 "title": "Obre",
                 "enabled": false,
@@ -872,6 +878,8 @@
               "title": "Adreça en línia",
               "url": "Sense núvol: falta «Vincula amb el núvol»",
               "note": null,
+              "pageSymbol": "display",
+              "placeSymbol": "globe",
               "open": {
                 "title": "Obre",
                 "enabled": false,
@@ -1097,6 +1105,8 @@
               "title": "Consola a la tauleta",
               "url": "Sense xarxa",
               "note": "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.",
+              "pageSymbol": "slider.vertical.3",
+              "placeSymbol": "ipad.landscape",
               "open": {
                 "title": "Obre",
                 "enabled": false,
@@ -1140,6 +1150,8 @@
               "title": "Consola en aquest portàtil",
               "url": "http://localhost:5174/console/",
               "note": null,
+              "pageSymbol": "slider.vertical.3",
+              "placeSymbol": "laptopcomputer",
               "open": {
                 "title": "Obre",
                 "enabled": false,
@@ -1185,6 +1197,8 @@
               "title": "Consola en línia",
               "url": "Sense núvol: falta «Vincula amb el núvol»",
               "note": null,
+              "pageSymbol": "slider.vertical.3",
+              "placeSymbol": "globe",
               "open": {
                 "title": "Obre",
                 "enabled": false,
@@ -1234,6 +1248,8 @@
               "title": "Admin en aquest portàtil",
               "url": "http://localhost:5174/admin/#nit",
               "note": null,
+              "pageSymbol": "gearshape",
+              "placeSymbol": "laptopcomputer",
               "open": {
                 "title": "Obre",
                 "enabled": false,
@@ -1277,6 +1293,8 @@
               "title": "Admin en línia",
               "url": "Sense núvol: falta «Vincula amb el núvol»",
               "note": null,
+              "pageSymbol": "gearshape",
+              "placeSymbol": "globe",
               "open": {
                 "title": "Obre",
                 "enabled": false,

@@ -463,12 +463,15 @@ struct AddressRowView: View {
   let common: AppView.Common
   var body: some View {
     HStack(alignment: .center, spacing: 10) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(row.title)
-        Text(row.url).font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
-        if let n = row.note { Text(n).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-        if case .copy(let text) = row.copy.action, store.copiedText == text {
-          Label(common.copied, systemImage: "checkmark").font(.callout).foregroundStyle(.secondary)
+      HStack(alignment: .firstTextBaseline, spacing: 10) {
+        if let page = row.pageSymbol, let place = row.placeSymbol { AddressSymbols(page: page, place: place) }
+        VStack(alignment: .leading, spacing: 2) {
+          Text(row.title)
+          Text(row.url).font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+          if let n = row.note { Text(n).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+          if case .copy(let text) = row.copy.action, store.copiedText == text {
+            Label(common.copied, systemImage: "checkmark").font(.callout).foregroundStyle(.secondary)
+          }
         }
       }
       Spacer(minLength: 8)
@@ -478,6 +481,22 @@ struct AddressRowView: View {
         ViewButton(button: row.qr, store: store)
       }
     }
+  }
+}
+
+/// What an address opens (the Console, Admin, a screen; in the accent colour) and where (the tablet, this laptop,
+/// online; in grey), read at a glance before its title (the user, 5 Dec); in columns of one width, so the titles line
+/// up. The title says the same in words, so VoiceOver reads only the title.
+struct AddressSymbols: View {
+  let page: String
+  let place: String
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: page).foregroundStyle(.tint).frame(width: 26)
+      Image(systemName: place).foregroundStyle(.secondary).frame(width: 26)
+    }
+    .imageScale(.large)
+    .accessibilityHidden(true)
   }
 }
 

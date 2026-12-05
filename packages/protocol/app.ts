@@ -463,6 +463,10 @@ export interface AppAddressRow {
   /** The address in full, or the reason there is none («Sense xarxa»). */
   url: string;
   note: string | null;
+  /** SF Symbols read at a glance before the title (the user, 5 Dec): what the address opens (the Console, Admin, a
+   * screen) and where it's opened (the tablet, this laptop, online). Swift draws none from a view without them. */
+  pageSymbol: string;
+  placeSymbol: string;
   open: AppButton;
   copy: AppButton;
   qr: AppButton;

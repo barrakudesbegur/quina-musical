@@ -407,6 +407,9 @@ struct AppAddressRow: Codable, Equatable, Identifiable {
   var title: String
   var url: String
   var note: String?
+  /// What the address opens and where it's opened, as SF Symbols before the title; none from an older supervisor.
+  var pageSymbol: String?
+  var placeSymbol: String?
   var open: AppButton
   var copy: AppButton
   var qr: AppButton

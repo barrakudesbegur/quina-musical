@@ -563,6 +563,21 @@ describe('the panes', () => {
     }
   });
 
+  test('Adreces and Pantalles (the user, 5 Dec): every address says what it opens and where, as symbols before its title', () => {
+    const v = V('s05-doors');
+    assert.deepEqual(v.adreces.sections.flatMap((s) => s.rows.map((r) => [r.id, r.pageSymbol, r.placeSymbol])), [
+      ['tablet', 'slider.vertical.3', 'ipad.landscape'],
+      ['laptop', 'slider.vertical.3', 'laptopcomputer'],
+      ['online', 'slider.vertical.3', 'globe'],
+      ['adminLaptop', 'gearshape', 'laptopcomputer'],
+      ['adminOnline', 'gearshape', 'globe'],
+    ]);
+    assert.deepEqual(screen(v, 1).addresses.map((r) => [r.id, r.pageSymbol, r.placeSymbol]), [
+      ['screen-1-local', 'display', 'laptopcomputer'],
+      ['screen-1-online', 'display', 'globe'],
+    ]);
+  });
+
   test('Configuració: the repertoire and the test mode only while stopped', () => {
     assert.equal(V('s02-ready').settings.repertoire.enabled, true);
     assert.equal(V('s02-ready').settings.testMode.toggle.enabled, true);
