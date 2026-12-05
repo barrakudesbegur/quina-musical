@@ -9,18 +9,28 @@ Order page's smooth entrance), with its row in apps/cloud/docs/deploy-plan.md. T
 27 Dec and the Game is linked to staging «prova» again (4 Dec, late). The lead (session quina-musical-19) works from its
 integration worktree and pushes tested shas only.
 
-**Being built now (5 Dec), by fresh helpers in their own worktrees, from `fb5d98da`:**
-- **R: no recorded voices; «Anunci».** The organizers dropped the voice-overs (decision 34 below): every voice cue,
-  its commands, state, console UI, preflight, media sync and prep go. «Anunci» is a narrow momentary button just
-  before Parlem in the thumb cluster (bell + word): a tap turns Parlem on and plays the chime over the ducked music;
-  in Parlem it plays the chime again. Also R3: Parlem at the doors, the Break and the end ducks the pool but doesn't
-  loop its track (decision 35). Needs a cloud deploy, then a Mac app release (the engine runs in the Mac app).
-- **S: the song push and two pill bugs.** The cover in the notification; the title starts with the song, the body
-  with the card's label else its number (labels stay on the phone: the worker writes them). The b2-pill e2e flake's
-  cause; the pill's status word dropping after some moments (stale fit); the pill being `tight` at 360–390 px; three
-  DS-page nits (Sheet captions, SectionTitle's space, an Info-tabs specimen).
-- **T: the fail songs' loudness** (decision 37): every special track measured against the songs as they play, and
-  levelled at the cause.
+**Built on 5 Dec, integrated (gate green, all 8):**
+- **R: no recorded voices; «Anunci»** (decision 34): the voice cues, their commands (`voicePlay`, `voiceSkip`), state
+  and console UI are gone; `announce {}` is Parlem with the chime (`ShowState.chime`, private); the volume key
+  `voices` → `chime` («Campaneta»; old plans' `volumes.voices` read as `chime`). R3 (decision 35): the engine already let
+  scene Parlem's set play on; now pinned by tests. **Release order: the Mac app first, then the cloud** (an old app
+  refuses a plan with `chime`; cloud consoles need the new cloud for `announce`).
+  - After the laptops run 0.1.14: `tools/prep/.venv/bin/python tools/prep/voices.py` (deletes the prepared voice flacs
+    but the chime), `npm run media -- push --repertoire 2026`, then `npm run media -- prune` / `--yes` (about 8 blobs,
+    9 MB); data/editions/2026.plan.json `volumes.voices` → `chime`; data/editions/2026.voices.md superseded.
+  - The chime may be quiet over a loud song (5.4 dB over the ducked song): listen; «Campaneta» at 150% is +7 dB.
+  - Wii: no key is free; R's idea for the user: − tap Parlem, + tap «Anunci», either held Pausa.
+- **T: the fail songs' level** (decision 37): HOLD level −12 → 0 dB; the hold prep trims by the first 30 s as played;
+  `gainDb` removed; the throw and storm take their hook's trim. Hold data pushed to R2 (live for any app version).
+- **Windows Error Remix removed** (decision 39): moved to data/media/hold-rejected/windows-error-remix-dj-titon.mp3;
+  prep rerun (fail songs: Directed by Robert B. Weide, Grand Prix - Low Place); pushed (manifest 2856 files).
+
+**Being built now:**
+- **U, URGENT: every phone runs the latest deploy by itself** (decision 40). The cloud tells open pages its build (feed
+  + a no-cache check on visible/online), the page updates its worker and reloads at a safe moment; every unversioned
+  URL revalidates; a hotfix-drill e2e. comandes is versioning its illustration URLs (`?v=<etag12>`, immutable) and
+  sends `menu.entry_updated` when a drawing changes.
+- **S: the song push and the pill bugs** (as before).
 
 **The canvas boards (D236):** agent P redrew 33 boards from the user's 4 Dec words (13 phone, 16 DS, Projector-Abans,
 Consola-Portes, two new DS-Comandes boards). Not published yet: one Premis frame is being redone, then the lead
@@ -169,6 +179,9 @@ pushes.
 | 36 | (5 Dec) "can we put the album photo in th enotification? and in the notification content i preffer the first thing is the important data, so the title starts with the song name, and the description with the card label (and if no label, card number)" | Being built (S) | decision 28 |
 | 37 | (5 Dec) "the windoes error remix song is in too low volume, rise it. the other fail songs may also need it, i dont know if the directors song is also at the right volume" | Being built (T): measured and levelled at the cause | D347's fail music level |
 | 38 | (5 Dec) "keep animating, of course" (the garland behind open drawers); "i saw google pay in my android. android bars still the same, but we can't do anything about." | Unchanged: the garland keeps animating; the Android bars as they are | — |
+| 39 | (5 Dec) "i decided i dont like how the windows song is, remove it" | Removed: the fail songs are Directed by Robert B. Weide and Grand Prix - Low Place | D458 ("a new Windows Error Remix") |
+| 40 | (5 Dec) "i want the cache and service worker to update as soon as theres an update, if they have to reload the site, they must do it. … if we make a hotfix during the event ALL phones must get the update as soon as possible, even if the players dont refresh the screen, updates should come anyways." | Being built (U) | D222 (the worker) |
+| 41 | (5 Dec, open) After a failed Check the round's Parlem never ducked the fail song (D347); at the songs' level the presenters talk over it. Asked: (a) keep it loud (recommended) or (b) duck it | — | D347 |
 
 ### Lines for docs/
 - **requirements/screens.md, line 38 (Before the Game):** replace "the price of a card for round 1 (D69: 15 €)" with
@@ -234,6 +247,36 @@ pushes.
     Retried only after a 429 or 5xx; dropped 5 min after the landing."
 - **docs/HANDOFF.md, Now:** "The 4 Dec test-game batch is built in quina-musical-19's integration (not pushed at
   `f4d82c15`). Deploy order: D1 0005, the cloud, then a Mac app release. The canvas still owes this batch's boards (D236)."
+
+- **5 Dec, no recorded voices and «Anunci» (decisions 34, 35):**
+  - **docs/event.md:140:** "the presenters announce the time to the start themselves; «Anunci» on the console rings the
+    chime and turns Parlem on first (the user, 5 Dec 2026: no recorded voices)."
+  - **docs/event.md:142:** "It opens with round 1's intro music («Començar la nit»), and the presenters come on and
+    introduce themselves live (no recorded voice-over: 5 Dec 2026)."
+  - **requirements/show-and-music.md:165–172:** "Automatic cues and voices" becomes "«Anunci» (5 Dec 2026; supersedes
+    D198, D202, D204)": no voice-over at any moment; «Anunci» = Parlem with the chime (6.0 s, slider «Campaneta»); in
+    Pausa the chime alone; momentary, locked with Parlem; the «Veus» switch is gone. D203 (the drum roll) stays.
+  - **requirements/show-and-music.md:89 (Parlem):** add "«Anunci», narrow before Parlem, is Parlem with the chime" and
+    "Outside a round (doors, Break, end) Parlem only lowers the set, which plays on from track to track: no Repeat
+    (5 Dec 2026)"; volumes: «Veus» → «Campaneta» (`chime`).
+  - **requirements/screens.md:72:** "«Anunci» sits narrow before Parlem (a sixth of its row) wherever Parlem shows; in
+    the Break before Parlem along the top, at a phone's width under «Llançament»'s slim line; not at a round's intro,
+    the Check, the claim pad or the review." **:90:** "over «Anunci», Parlem and Aguanta".
+  - **requirements/operations.md:133:** "voice and effect sounds" → "the chime and effect sounds".
+  - **GLOSSARY:** new **Announcement** — "Parlem with the chime: one tap turns Parlem on and rings the chime over the
+    ducked music (labelled «Anunci» on the console), for an important message. _Avoid_: voice-over, jingle." **Repeat:**
+    "in Aguanta, Parlem (a round's song; at the doors, in the Break and on the end screen Parlem only lowers the set,
+    which plays on)".
+  - **decision log:** "No recorded voices; «Anunci» is Parlem with the chime" (supersedes D198, D202, D204); "Outside a
+    round Parlem holds no track".
+- **5 Dec, the fail songs (decisions 37, 39):**
+  - **requirements/show-and-music.md › A failed Check:** "The fail songs play as loud as the songs: each one's first
+    half-minute, as it plays, at the songs' loudness (the user, 5 Dec 2026). They played 12 dB under." Throws: "Each
+    throw song plays at the trim of the hook it starts from, as a song does."
+  - **decision log:** "The fail songs play as loud as the songs" (amends D158's reference level); D458's Windows Error
+    Remix removed (the fail songs: Directed by Robert B. Weide, Grand Prix - Low Place).
+  - **apps/show/docs/HANDOFF.md (the show session's):** lines 24 and 249's sidecar loses `gainDb`; its "Voices (4 Dec)"
+    section (line 111) is superseded; apps/cloud/docs/HANDOFF.md:191: the voice-cache roots now carry the chime only.
 
 ### Defaults nobody confirmed (built; tell the user only if it matters)
 - Voices +7 dB for every recording (they differ by ±1.7 dB); the duck −18 dB; the chime unchanged.
