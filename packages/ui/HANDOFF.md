@@ -44,8 +44,8 @@ alternative order rows. Decisions 44–54 below; the docs/ lines under «Lines f
   «En preparació» (comandes matched); the header's short names; the Cistella pencil. Still open from the places page
   (https://claude.ai/artifact/PVHfHaoJjpy7BCm6EPzUwR, shots unusable: fonts not loaded): the user decides the other
   numbers. The Break page's round name now wraps (cloud `bd4c5f46` from `33bc7baf`). Known: Admin is blank on the dev relay
-  (its /cloud/ route catches Vite's apps/cloud/src imports). **Next session:** ask the user for the places page's numbers
-  (don't reshoot it; they said the list is enough), then the canvas boards pass for all of 5 Dec.
+  (its /cloud/ route catches Vite's apps/cloud/src imports). The places page is closed: the user acted on 2, 3, 14, 22, 23 and 24; every
+  other place stays as it is (don't ask again). **Next session:** the canvas boards pass for all of 5 Dec.
 - **Owed:** the canvas boards pass for all of the above (console Parlem/switch and Break panel, the Mac boards (D369),
   Barra/Comandes/Menú, Premis); not checked on real devices: the switch by finger, the chime in the hall, the ⏮
   transition's sound, iPhone Safari for the badge and rows.
