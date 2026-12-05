@@ -937,6 +937,24 @@ export const S = {
     } satisfies Record<SoundTestKind, string>,
   },
 
+  /** «Avís als mòbils» in the menu (PhonesNotice.svelte): the «Avís» strip every phone shows on its home screen, as
+   *  Admin's «Missatge per a tots els mòbils» sets it too. */
+  phonesNotice: {
+    title: 'Avís als mòbils',
+    now: 'Ara als mòbils:',
+    none: 'Ara els mòbils no en mostren cap.',
+    unknown: 'El núvol no respon: ara no es pot canviar.',
+    field: "Text de l'avís",
+    hint: (max: number) => `Surt a dalt de la pantalla d'inici dels mòbils, després d'«Avís:». Màxim ${max} caràcters.`,
+    publish: 'Publica',
+    clear: 'Treu',
+    publishing: "S'està publicant…",
+    clearing: "S'està traient…",
+    published: 'Publicat: ja surt als mòbils.',
+    cleared: 'Tret: els mòbils ja no en mostren cap.',
+    failed: "No ha arribat al núvol. Torna-ho a provar.",
+  },
+
   /** «Cartrons venuts» in the menu (D234; CardsAdd.svelte): add the cards sold on the night to the cards in play, or
    *  take out one entered by mistake («Treu»). */
   cardsAdd: {

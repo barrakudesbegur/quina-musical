@@ -162,6 +162,9 @@ export const MINI = {
   cardsAdd: { icon: 'plus', label: S.cardsAdd.add },
   /** «Cartrons venuts»' «Treu»: takes the typed cards out of the cards in play (one entered by mistake). */
   cardsRemove: { icon: 'minus', label: S.cardsAdd.remove },
+  /** «Avís als mòbils»: publish the typed Avís on every phone, or take it away. */
+  noticePublish: { icon: 'check', label: S.phonesNotice.publish },
+  noticeClear: { icon: 'close', label: S.phonesNotice.clear },
   /** «Proves» (test runs only): go to the picked round, at its intro or after K songs. */
   testIntro: { icon: 'play', label: S.tests.intro },
   testPlay: { icon: 'skip', label: S.tests.play(0) },
@@ -237,6 +240,9 @@ export const NOTICES = {
   warning: { layout: 'box', color: 'orange', fill: 'subtle', icon: 'warning', live: 'off' },
   refused: { layout: 'note', color: 'red', fill: 'solid', icon: 'close', live: 'assertive' },
   accepted: { layout: 'note', color: 'green', fill: 'solid', icon: 'check' },
+  /** A send on its way (only shown; the button's busy look says it), and the cloud gone quiet (as Admin's sends). */
+  sending: { layout: 'note', color: 'navy', fill: 'subtle', icon: null, live: 'off' },
+  unreachable: { layout: 'note', color: 'orange', fill: 'subtle', icon: 'warning', live: 'off' },
 } as const satisfies Record<string, NoticePreset>;
 
 /** E5 · Verdict (a recipe, components-v2.md § 6 and § 11): the Check's result on the console's card, by outcome. The

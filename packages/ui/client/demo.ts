@@ -2,9 +2,10 @@
 // can be reviewed and developed without the show page or audio. It answers `getState` with the fixture's
 // snapshot and `getUpcoming` with a made-up order (the fixtures have no Queue: the fixture songs not landed yet, by
 // id), replays the fixture's later events, reports the show as connected, and logs every other command it receives
-// (console and `window.__quinaDemoLog`) without acting on it.
+// (console and `window.__quinaDemoLog`) without acting on it. It plays the cloud for the phones' «Avís» (protocol
+// notice.ts): none at first, and a console's `notice.set` comes back as `notice.now` a moment later.
 // `?demo=list` logs the fixture names.
-import { PROTOCOL_VERSION, type IncomingEvent, type ShowState } from '@quina/protocol';
+import { PROTOCOL_VERSION, noticeNowMessage, readNoticeSet, type IncomingEvent, type ShowState } from '@quina/protocol';
 import type { Transport, TransportHandlers } from '../../../apps/show/engine/src/net/bus.ts';
 import { FIXTURES, FIXTURE_NAMES, FIXTURE_SONGS } from '../fixtures/states.ts';
 
@@ -28,6 +29,8 @@ export class DemoTransport implements Transport {
   private readonly startedAt = Date.now();
   /** The last snapshot delivered (a fixture's later events move the round on): `getUpcoming` answers for it. */
   private latest: Pick<ShowState, 'round' | 'queue' | 'landings'> | null = null;
+  /** How long the demo's cloud takes to answer an «Avís» (long enough to see «S'està publicant…»). */
+  private static readonly noticeAnswerMs = 600;
 
   constructor(name: string) {
     this.name = name;
@@ -44,6 +47,7 @@ export class DemoTransport implements Transport {
       this.open = true;
       handlers.open();
       this.deliver({ v: PROTOCOL_VERSION, type: 'relay.clients', clients: [{ role: 'show', clientId: 'demo-show' }] });
+      handlers.message(JSON.stringify(noticeNowMessage(null)));
       for (const { afterMs, event } of this.script().events ?? []) setTimeout(() => this.deliver(event), afterMs);
     }, 50);
   }
@@ -54,6 +58,11 @@ export class DemoTransport implements Transport {
     try {
       command = JSON.parse(text) as { cmd?: unknown; reqId?: unknown };
     } catch {
+      return true;
+    }
+    const notice = readNoticeSet(command);
+    if (notice) {
+      setTimeout(() => this.handlers?.message(JSON.stringify(noticeNowMessage(notice.text))), DemoTransport.noticeAnswerMs);
       return true;
     }
     if (command?.cmd === 'getState') {

@@ -9,9 +9,11 @@ import {
   isEvent,
   newReqId,
   readLinkCloud,
+  readNoticeNow,
   type CommandRejected,
   type IncomingEvent,
   type LinkCloud,
+  type PhonesNotice,
   type RelayClients,
   type Role,
   type ShowState,
@@ -77,6 +79,9 @@ export class ShowClient {
   /** The laptop's cloud link as the relay last told (`link.cloud`: online, the phones on the feed), null until it does
    * (a page through the cloud never hears it). */
   linkCloud: LinkCloud | null = null;
+  /** The phones' «Avís» (protocol notice.ts) as this page last heard it: the cloud's `notice.now` through the cloud, the
+   *  link's `link.cloud` on the relay; null while not known (the link offline, nothing heard yet). */
+  notice: PhonesNotice | null = null;
   lastRejection: CommandRejected | null = null;
   private readonly transport: Transport;
   private readonly listeners = new Set<ClientListener>();
@@ -108,6 +113,13 @@ export class ShowClient {
       const cloud = readLinkCloud(message);
       if (cloud) {
         this.linkCloud = cloud;
+        this.notice = cloud.notice ?? null;
+        this.changed();
+        return;
+      }
+      const notice = readNoticeNow(message);
+      if (notice) {
+        this.notice = notice;
         this.changed();
         return;
       }

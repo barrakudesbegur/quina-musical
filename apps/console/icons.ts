@@ -94,6 +94,8 @@ export const CONSOLE_ICONS = {
   soundTest: 'speaker-loud',
   /** «Cartrons venuts» (D234). */
   cards: 'ticket',
+  /** «Avís als mòbils» (the phones' «Avís», 5 Dec 2026). */
+  notice: 'info-circle',
   /** «Proves» (test runs only): the set has no wrench or flask; the cog. */
   tests: 'cog',
 } as const satisfies Record<string, LineIconName>;

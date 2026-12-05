@@ -1,6 +1,6 @@
 // Svelte 5 adapter for ShowClient: reactive fields that components read directly (`show.state`,
 // `show.flow`, `show.connected`) plus a ticking clock for countdowns. One ShowStore per page.
-import type { CommandRejected, LinkCloud, RelayClients, Role, ShowState } from '@quina/protocol';
+import type { CommandRejected, LinkCloud, PhonesNotice, RelayClients, Role, ShowState } from '@quina/protocol';
 import { flowOf, type AnyCommandArgs, type AnyCommandName, type FlowFields } from '../flow.ts';
 import { ShowClient } from './show-client.ts';
 import { DemoTransport, demoNameFromLocation } from './demo.ts';
@@ -15,6 +15,8 @@ export class ShowStore {
   clients = $state.raw<RelayClients['clients']>([]);
   /** The laptop's cloud link, as the relay tells it (ShowClient.linkCloud). */
   linkCloud = $state.raw<LinkCloud | null>(null);
+  /** The phones' «Avís», null while not known (ShowClient.notice). */
+  notice = $state.raw<PhonesNotice | null>(null);
   lastRejection = $state.raw<CommandRejected | null>(null);
   /** The show laptop's clock, refreshed 4 times a second (for countdowns). */
   now = $state(Date.now());
@@ -38,6 +40,7 @@ export class ShowStore {
     this.showOnline = this.client.showOnline;
     this.clients = this.client.clients;
     this.linkCloud = this.client.linkCloud;
+    this.notice = this.client.notice;
     this.lastRejection = this.client.lastRejection;
     this.now = this.client.now();
   }

@@ -59,6 +59,9 @@ export const CONSOLE = Object.freeze({
    * with no answer after `retryMs` (lost, or not sent while offline) goes again from the next snapshot.
    */
   autosave: Object.freeze({ textMs: 700, retryMs: 4000 }),
+  /** The menu's «Avís als mòbils» (logic/notice.ts): a «Publica» or «Treu» the cloud hasn't answered within `answerMs`
+   *  failed (it answers in well under a second, through the laptop's link a little more). */
+  notice: Object.freeze({ answerMs: 6000 }),
   /** A toast hides by itself after this long (ANIMATIONS.md › toast-in). */
   toastMs: 4000,
   /** At most this many toasts at once; the oldest goes first. */

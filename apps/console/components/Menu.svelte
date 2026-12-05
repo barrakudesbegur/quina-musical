@@ -10,7 +10,8 @@
     «Proves» (TestsPanel), only while the relay runs with `--test`. The night's setup checklist is the Mac app's
     (Comprovacions › Preparació, F1).
   The remote's card also has the shake gesture's switch (D144, D148; the Consola-Menu board). The night's card is
-  followed by «Cartrons venuts» (CardsAdd, D234: «Afegeix» the sold cards, «Treu» one entered by mistake). Under the
+  followed by «Cartrons venuts» (CardsAdd, D234: «Afegeix» the sold cards, «Treu» one entered by mistake) and «Avís als
+  mòbils» (PhonesNotice: the «Avís» every phone shows, the user's 5 Dec 2026, as Admin's banner). Under the
   three columns, across them: «Sons automàtics» (AutoSounds, D237; the «Última volta» switch lives there
   now), «Prova de so» (SoundTest, D229) and the volume sliders (VolumeSliders; D139).
   Panic and "Acabar la nit" sit apart at the bottom, in a danger zone under a hazard stripe.
@@ -42,6 +43,7 @@
   import VolumeSliders from './VolumeSliders.svelte';
   import AutoSounds from './AutoSounds.svelte';
   import CardsAdd from './CardsAdd.svelte';
+  import PhonesNotice from './PhonesNotice.svelte';
   import SoundTest from './SoundTest.svelte';
   import { autoSoundsNow } from '../logic/auto-sounds.ts';
   import { announceWinsArgs, announceWinsNow } from '../logic/announce-wins.ts';
@@ -181,6 +183,9 @@
           spot={open && spotCards}
         />
       {/if}
+
+      <!-- The phones' «Avís» (the user, 5 Dec 2026): the cloud keeps it, so it can change with no show page on. -->
+      {#if open}<PhonesNotice now={model.notice} sent={model.noticeSent} status={model.noticeStatus} onsend={(text) => model.sendNotice(text)} />{/if}
 
       {#if snap}
         <section class="menu-group" aria-labelledby="{uid}-game">

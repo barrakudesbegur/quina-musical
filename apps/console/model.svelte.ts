@@ -4,7 +4,7 @@
 // Futur), the Cerca tab's search, the claim pad, the finalists' pad and the Dempeus tab's finale switches, the winner
 // forms' text, and the toasts. It derives what the components need from the pure logic in logic/, and `act` is the one way commands leave
 // the console.
-import { outOfPlayOf, roundCardType, roundSide, type CommandFields, type CommandRejected, type ResumePoint, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
+import { noticeSetMessage, outOfPlayOf, roundCardType, roundSide, type CommandFields, type CommandRejected, type ResumePoint, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
 import { createShow, type ShowStore } from '../../packages/ui/client/show.svelte.ts';
 import { loadCatalog, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { padCatalog } from '../../packages/ui/components/number-pad.ts';
@@ -67,6 +67,7 @@ import { cloudView, consoleAlert, isOnline, looksUnpaired } from './logic/status
 import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
 import { noCardsWarning } from './logic/no-cards.ts';
 import { testModeAfter } from './logic/tests-mode.ts';
+import { noticeLanded, noticeStatus, type NoticeSent } from './logic/notice.ts';
 import { draftOf, followWinners, saveArgs, saveStatus, shouldResend, typed, unsaved, type SaveStatus, type WinnerDraft, type WinnerField } from './logic/winner-drafts.ts';
 import { SentLog, dismissToast, holdToasts, isOwnRejection, pushToast, releaseToasts, shownToasts, type Toast, type ToastTone } from './logic/toasts.ts';
 import { S, commandText, reasonText } from './strings.ts';
@@ -219,6 +220,12 @@ export class ConsoleModel {
 
   /** Commands can reach the engine (relay connected, show page on it). */
   readonly online = $derived(isOnline(this.show.connected, this.show.showOnline));
+  /** The phones' «Avís» as this console knows it (protocol notice.ts), null while it doesn't: not connected, or not
+   *  heard (the laptop's link offline, a cloud from before it). */
+  readonly notice = $derived(this.show.connected ? this.show.notice : null);
+  /** This console's last «Publica» or «Treu» from the menu's «Avís als mòbils» (logic/notice.ts), until the next. */
+  noticeSent = $state.raw<NoticeSent | null>(null);
+  readonly noticeStatus = $derived(noticeStatus(this.noticeSent, this.show.now, CONSOLE.notice.answerMs));
   /** The laptop's cloud link as this console knows it (the Núvol and Mòbils chips; logic/status.ts cloudView). */
   readonly cloud = $derived(cloudView(!this.show.demo && typeof location !== 'undefined' && !isLocalHost(location.hostname), this.show.linkCloud, this.show.clients));
   readonly scene = $derived(sceneContext(this.show.flow, this.show.state));
@@ -330,6 +337,9 @@ export class ConsoleModel {
     loadCatalog()
       .then((catalog) => (this.catalog = catalog))
       .catch(() => undefined);
+
+    // «Avís als mòbils»: this console's send has landed once the Avís heard is the one it asked for.
+    this.show.client.onChange(() => (this.noticeSent = noticeLanded(this.noticeSent, this.show.client.notice)));
 
     this.show.client.on((event) => {
       if (event.type === 'upcoming') {
@@ -831,6 +841,15 @@ export class ConsoleModel {
     clearTimeout(this.toastTimers.get(id));
     this.toastTimers.delete(id);
     this.toasts = dismissToast(this.toasts, id);
+  }
+
+  /** «Avís als mòbils»' «Publica» (a text) or «Treu» (null): to the cloud, straight from a console through the cloud,
+   *  through the relay and the laptop's link from one on its network. False when it couldn't leave this device. */
+  sendNotice(text: string | null): boolean {
+    const message = noticeSetMessage(text);
+    if (!this.show.client.bus.sendRemote(message)) return false;
+    this.noticeSent = { text: message.notice, atMs: this.show.client.now(), landed: false };
+    return true;
   }
 
   /** The header shows the new label at once; commands carry it from the next reload. */

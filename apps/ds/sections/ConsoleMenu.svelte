@@ -2,7 +2,7 @@
   The console's new pieces of 27 Nov (the console helpers: D228, D229, D234, D237), drawn with the real components and
   presets, so the boards can be redrawn from them: the Descans' music picker, the menu's «Sons automàtics», «Prova de
   so» (with a step whose automatic sound is off) and «Cartrons venuts» (on `addCardsInPlay` and `removeCardsInPlay`: the
-  engine's answers and refusal), and a two-level button held on another console (the lock mirror, `twoLevelHeld`), as HoldModeButton draws
+  engine's answers and refusal), «Avís als mòbils» (5 Dec 2026: the phones' «Avís», protocol notice.ts), and a two-level button held on another console (the lock mirror, `twoLevelHeld`), as HoldModeButton draws
   it. Console only. Captions in English with GLOSSARY.md's terms; the words are UI content, so Catalan.
 -->
 <script lang="ts">
@@ -13,9 +13,11 @@
   import { ACTIONS, BREAK_SET_OPTIONS } from '../../console/actions.ts';
   import AutoSounds from '../../console/components/AutoSounds.svelte';
   import CardsAdd from '../../console/components/CardsAdd.svelte';
+  import PhonesNotice from '../../console/components/PhonesNotice.svelte';
   import SoundTest from '../../console/components/SoundTest.svelte';
   import { CONSOLE } from '../../console/config.ts';
   import { refusalError, type CardsAddOutcome } from '../../console/logic/cards-add.ts';
+  import { noticeStatus, type NoticeSent } from '../../console/logic/notice.ts';
   import { S } from '../../console/strings.ts';
 
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
@@ -59,6 +61,27 @@
     outcome = { kind: 'removed', removed: formatCardRanges(removed), removedCount: removed.length, notIn: formatCardRanges(notIn), notInCount: notIn.length };
     return true;
   }
+
+  /** «Avís als mòbils», live: the cloud's answer comes back after 600 ms, as the console's demo does. */
+  let noticeNow = $state.raw<{ text: string | null }>({ text: null });
+  let noticeSent = $state.raw<NoticeSent | null>(null);
+  let noticeClock = $state(Date.now());
+  const liveStatus = $derived(noticeStatus(noticeSent, noticeClock, CONSOLE.notice.answerMs));
+  function cloudNotice(text: string | null): boolean {
+    const sent: NoticeSent = { text: text?.trim() || null, atMs: Date.now(), landed: false };
+    noticeSent = sent;
+    noticeClock = sent.atMs;
+    setTimeout(() => {
+      noticeNow = { text: sent.text };
+      noticeSent = { ...sent, landed: true };
+    }, 600);
+    return true;
+  }
+  const UP = { text: 'El bar tanca a les 00:30. Recordeu recollir les comandes abans de marxar!' };
+  const LONG = {
+    text: 'Molt bona nit a tothom i gràcies per venir a la Quina Musical! Recordeu que el sorteig del pernil és a les 23:45 i que les comandes es recullen a la barra del fons, al costat de l’escenari. Fins aviat',
+  };
+  const at = (landed: boolean, text: string | null): NoticeSent => ({ text, atMs: 0, landed });
 
   /** What HoldModeButton passes while the button is held on another console (D234). */
   const heldLook = (name: string) => ({ disabled: true, badge: { icon: 'lock' as const, label: S.cluster.heldElsewhereLong(name) }, note: S.cluster.heldElsewhere(name) });
@@ -121,6 +144,35 @@
     {@render cell('taken out: three went, one wasn’t in play (the same green Notice and fade, cards-added)', c9)}
     {#snippet c10()}<CardsAdd inPlay="1-210, 403-440" count={248} {rules} outcome={{ kind: 'removed', removed: '', removedCount: 0, notIn: '400-402', notInCount: 3 }} onadd={() => false} onremove={() => false} />{/snippet}
     {@render cell('taken out, nothing left to take: another console took them out a moment before', c10)}
+  </div>
+
+  <h3>«Avís als mòbils» (the menu, under «Cartrons venuts»; protocol notice.ts: `notice.set`, the cloud answers)</h3>
+  <p class="ds-prose">
+    The «Avís» strip every phone shows on its home screen (the player’s StatusStrip), which Admin’s «Missatge per a tots
+    els mòbils» sets too. The field starts from the Avís up now; «Publica» sends the typed text, «Treu» takes it away (the
+    text stays, ready to publish again). No confirmation, as in Admin. A send shows «S’està publicant…» (the stepping
+    dots) until the cloud’s answer brings it back; none within {CONSOLE.notice.answerMs / 1000} s is a red note. Typing
+    again hides the note.
+  </p>
+  <div class="ds-gallery__grid">
+    {#snippet n1()}<PhonesNotice now={noticeNow} sent={noticeSent} status={liveStatus} onsend={cloudNotice} />{/snippet}
+    {@render cell('live: type and «Publica», then «Treu»: the cloud answers 600 ms later', n1)}
+    {#snippet n2()}<PhonesNotice now={{ text: null }} sent={null} status="idle" onsend={() => false} />{/snippet}
+    {@render cell('none up: an empty field, «Publica» off until something is typed, «Treu» off', n2)}
+    {#snippet n3()}<PhonesNotice now={UP} sent={null} status="idle" onsend={() => false} />{/snippet}
+    {@render cell('one up: shown as the phones have it; the field starts from it («Publica» on once it’s changed)', n3)}
+    {#snippet n4()}<PhonesNotice now={{ text: null }} sent={at(false, UP.text)} status="sending" onsend={() => false} />{/snippet}
+    {@render cell('sending: both buttons off, «S’està publicant…» (only shown, not read)', n4)}
+    {#snippet n5()}<PhonesNotice now={UP} sent={at(true, UP.text)} status="done" onsend={() => false} />{/snippet}
+    {@render cell('published: the cloud’s answer brought it back (a green note)', n5)}
+    {#snippet n6()}<PhonesNotice now={{ text: null }} sent={at(true, null)} status="done" onsend={() => false} />{/snippet}
+    {@render cell('taken away («Treu»): a green note (in use, the field keeps the text it had, ready to publish again)', n6)}
+    {#snippet n7()}<PhonesNotice now={{ text: null }} sent={at(false, UP.text)} status="failed" onsend={() => false} />{/snippet}
+    {@render cell('failed: no answer in time (a lost message, the cloud or the laptop’s link gone): a red note, try again', n7)}
+    {#snippet n8()}<PhonesNotice now={null} sent={null} status="idle" onsend={() => false} />{/snippet}
+    {@render cell('unknown: the cloud doesn’t answer (on the laptop’s network: its link offline): an orange note, both buttons off', n8)}
+    {#snippet n9()}<PhonesNotice now={LONG} sent={null} status="idle" onsend={() => false} />{/snippet}
+    {@render cell('the longest: 200 characters, the cloud’s limit (the field takes no more)', n9)}
   </div>
 
   <h3>D234 · A two-level button held on another console (the lock mirror: `twoLevelHeld`)</h3>
