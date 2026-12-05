@@ -40,7 +40,7 @@ integration worktree and pushes tested shas only.
 
 **Next, in order:** the user's answers (the laptop on 0.1.14 → the voice cleanup; Parlem over the fail song; the pill's
 disc or word); real-device checks (the push on Android and iPhone, «Anunci»'s chime in the hall, a hotfix on venue
-Wi-Fi); `menu.category_updated` at the next comandes pin move (and PAYCOMET P6 when the user starts it); the layout-cost
+Wi-Fi); PAYCOMET P6 when the user starts it (the comandes pin is at 9aa17bc, with `menu.category_updated` applied); the layout-cost
 audit like Q's NumberDisc fix (`container-type` with `aspect-ratio` in nested grids: card-tile.css, break.css,
 apps/stage/render/drum.css, console.css) on a quiet machine; the boards still older than the code (the Break without
 Aguanta, F55; the doors' slim line).

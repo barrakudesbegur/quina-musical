@@ -113,7 +113,7 @@ The user then said the players should never see it ("remove the "Perque no surt 
 making you. the user should nt event know it is an option if he doesnt get it"), so the help line D added is gone.
 
 ### comandes (contract pin and what it did today)
-- **The pin is comandes `64e6ac4`** (from `18b3e12`): additive, `GET /events/{eventId}/legal` (getLegalTexts, the API
+- **The pin is comandes `9aa17bc`** (from `64e6ac4`, 5 Dec, agent W): `menu.category_updated` on the public stream, applied by id (logic/menu.ts `withCategory`); the PAYCOMET contract vendored but not mirrored (contract.test.ts `NOT_CALLED`, `PAYCOMET_LATER`, `PAYCOMET_PROBLEMS`: P6 takes them off). Before that it was `64e6ac4` (from `18b3e12`): additive, `GET /events/{eventId}/legal` (getLegalTexts, the API
   itself is c84b762) and the LegalTexts / LegalDocument / LegalBlock / LegalSpan schemas. `packages/comandes` skips
   unknown document ids and block types.
 - **Live on staging and production today:**
@@ -139,7 +139,7 @@ making you. the user should nt event know it is an option if he doesnt get it"),
      same amount, so «pay again» can't double-charge.
   Additive, not read by quina: Metrics and Report gain `byMethod[].provider`.
   **Pushed 5 Dec: comandes a73387c (ADR 0015), on staging as 194d4fed with PAYCOMET off** (no Sabadell sandbox terminal
-  yet: PublicEvent has no `paycomet`, everything pays with Stripe). Move the pin from 64e6ac4 at P6. The openapi diff
+  yet: PublicEvent has no `paycomet`, everything pays with Stripe). The pin is at 9aa17bc already; P6 mirrors what PAYCOMET_LATER lists and re-reads the event on `event.updated` (comandes's docs: a manager switched the payment provider). The openapi diff
   (a36df6a → a73387c), additive but one enum widening:
   - new schemas PaymentProvider ('stripe'|'paycomet'), PaycometPublic { livemode }, PaymentRedirect { provider,
     paymentId, url, amountCents, currency, expiresAt }, PaymentRedirectInput { returnUrl? }, OnlinePayments,
@@ -171,8 +171,8 @@ making you. the user should nt event know it is an option if he doesnt get it"),
   (options as mockups first).
 - **comandes's illustrations (5 Dec):** content-hashed keys (`/v1/illustrations/<name>.<12 hex>.svg`, immutable), on
   staging, production pending; a changed drawing reaches open menus as `menu.entry_updated` (quina re-renders it:
-  store.test.ts). Coming: `menu.category_updated` `{ type, seq, at, category }` (replace the category by id; no webhook):
-  handle it at the next pin move.
+  store.test.ts). `menu.category_updated` `{ type, seq, at, category }` replaces the category by id (pin 9aa17bc, store.test.ts; the
+  mock's `POST /_mock/categories/<id>`).
 
 ### Deploy
 The ordering code needs only the cloud deploy (the whole batch's order is in packages/ui/HANDOFF.md: D1 0005, the
@@ -262,7 +262,7 @@ user's, from 4 Dec 2026. Number them yourself (next free was **D508**). The shas
 - **decision-log.md:** one entry per row above, "By: the user, 4 Dec test game; Lives in: apps/player/ordering/UX.md".
   Hold row 30 until the user answers (a) or (b).
 - **docs/HANDOFF.md, Now:** "Ordering's 4 Dec review is built in quina-musical-19's integration (not pushed at
-  `f4d82c15`; I's fixes and the Cistella's (b) still merging). The comandes contract pin is `64e6ac4`. comandes's legal
+  `f4d82c15`; I's fixes and the Cistella's (b) still merging). The comandes contract pin was `64e6ac4` (9aa17bc since 5 Dec). comandes's legal
   endpoint, +18 sign, Xarrup (a), names without «amb» and sublines are live on staging and production. Open: the pill
   over drawers (a)/(b), the pickup drawing A/B/C."
 
@@ -408,4 +408,4 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
 - **Test environments:**
   - the local comandes is `npm run comandes:mock` (`--stripe` for real sandbox payments through the logged-in Stripe CLI, whose logins last about 2 h);
   - comandes staging's CORS allows http://localhost and 127.0.0.1 on ports 5173, 4173 and 8787.
-- **The contract:** packages/comandes is quina's own client, pinned to comandes's contract (`npm run comandes:sync -- --commit <sha>`), at comandes 64e6ac4 since 4 Dec, evening (additive: `GET /events/{eventId}/legal`, getLegalTexts). Before that 18b3e12 (staging and production): `audience`, a pickup's `destination`, `fromPickup` and `order.handover_changed` (above). Before that, 6aebd48: line names with plurals (`lineName`, `otherPicks`; packages/comandes/line-name.ts), per-line `taken` (order-stage.ts `lineStage`: only the lines a member carries read «De camí»), price labels on the card entries («Des de la Quina N», set by the cloud's D403 PATCH; `expectedPriceLabel` at placing, `priceChanged` with `lines`), and the webhooks' `data.change`. Before that, 1cf646e (orders handed over in parts: lines' `readyAt` and `handedOver`; logic/line-progress.ts reads them). `lineName`, `otherPicks` and `data.change` are read as optional until production comandes runs 6aebd48 (packages/comandes/README.md). `Tables.map` and the snapshot's `venueMapVersion` are required, as in the contract: both comandes environments send them since 1 Dec.
+- **The contract:** packages/comandes is quina's own client, pinned to comandes's contract (`npm run comandes:sync -- --commit <sha>`), at comandes 9aa17bc since 4 Dec, evening (additive: `GET /events/{eventId}/legal`, getLegalTexts). Before that 18b3e12 (staging and production): `audience`, a pickup's `destination`, `fromPickup` and `order.handover_changed` (above). Before that, 6aebd48: line names with plurals (`lineName`, `otherPicks`; packages/comandes/line-name.ts), per-line `taken` (order-stage.ts `lineStage`: only the lines a member carries read «De camí»), price labels on the card entries («Des de la Quina N», set by the cloud's D403 PATCH; `expectedPriceLabel` at placing, `priceChanged` with `lines`), and the webhooks' `data.change`. Before that, 1cf646e (orders handed over in parts: lines' `readyAt` and `handedOver`; logic/line-progress.ts reads them). `lineName`, `otherPicks` and `data.change` are read as optional until production comandes runs 6aebd48 (packages/comandes/README.md). `Tables.map` and the snapshot's `venueMapVersion` are required, as in the contract: both comandes environments send them since 1 Dec.
