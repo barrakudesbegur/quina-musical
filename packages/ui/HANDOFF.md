@@ -25,23 +25,25 @@ integration worktree and pushes tested shas only.
 - **Windows Error Remix removed** (decision 39): moved to data/media/hold-rejected/windows-error-remix-dj-titon.mp3;
   prep rerun (fail songs: Directed by Robert B. Weide, Grand Prix - Low Place); pushed (manifest 2856 files).
 
-**Being built now:**
-- **U, URGENT: every phone runs the latest deploy by itself** (decision 40). The cloud tells open pages its build (feed
-  + a no-cache check on visible/online), the page updates its worker and reloads at a safe moment; every unversioned
-  URL revalidates; a hotfix-drill e2e. comandes is versioning its illustration URLs (`?v=<etag12>`, immutable) and
-  sends `menu.entry_updated` when a drawing changes.
-- **S: the song push and the pill bugs** (as before).
+**Also live on 5 Dec** (deploy-plan.md has each deploy):
+- **Mac app 0.1.14** released (R + T). The voice cleanup in the media waits until the show laptop runs it.
+- **S:** the song push (title = the song, the body «Àvia la té» / «#123 la té», the cover as `icon`, `mutable` so iOS
+  26.2+ shows labels); the order pill keeps its ✓/✕ disc and drops the word where both can't fit (S's choice, put to the
+  user); the b2-pill flake fixed at its cause.
+- **U: every cloud page moves to a new deploy by itself** (decision 40): `/version.json` + `build` in the phone
+  snapshot; checks every 60 s and on visible/online/pageshow/reconnect; the player reloads at once unless typing, paying
+  or mid-gesture (drawers restored after); the projector, consoles and Admin have their own holds; covers by content under
+  `/assets/covers/`; the GameRoom updates `immediate` (a deploy drops every socket). The hotfix drill is in the gate's e2e.
+  Amends D222's reload gate.
+- **Boards:** both passes published (canvas version 1796437585-0ef3): the 4 Dec batch (33 boards + Mobil-Comprovacio-D334)
+  and the console's «Anunci» (14 redrawn, Consola-Anunci and Consola-Redoble new, Consola-Veus-Redoble archived).
 
-**The canvas boards (D236):** agent P redrew 33 boards from the user's 4 Dec words (13 phone, 16 DS, Projector-Abans,
-Consola-Portes, two new DS-Comandes boards). Not published yet: one Premis frame is being redone, then the lead
-publishes on top of the published canvas (version `1796042744-a4b0`, which is ahead of the local folder: never push
-the local canvas.json) and archives Mobil-Celebracio, Mobil-Celebracio-Teva and Mobil-Comprovacio (replaced by D315,
-D334). After R, the console boards need «Anunci» and the doors without voices (a second board pass).
-
-**Next, in order:** integrate R, S, T → the gate and the ordering e2e → push → cloud deploy → Mac app release 0.1.14
-(R's engine, the console's segmented thumb) → the second board pass. Then a layout-cost audit like Q's NumberDisc fix
-(`container-type` with `aspect-ratio` in nested grids: card-tile.css, break.css, apps/stage/render/drum.css,
-console.css), timed on a quiet machine.
+**Next, in order:** the user's answers (the laptop on 0.1.14 → the voice cleanup; Parlem over the fail song; the pill's
+disc or word); real-device checks (the push on Android and iPhone, «Anunci»'s chime in the hall, a hotfix on venue
+Wi-Fi); `menu.category_updated` at the next comandes pin move (and PAYCOMET P6 when the user starts it); the layout-cost
+audit like Q's NumberDisc fix (`container-type` with `aspect-ratio` in nested grids: card-tile.css, break.css,
+apps/stage/render/drum.css, console.css) on a quiet machine; the boards still older than the code (the Break without
+Aguanta, F55; the doors' slim line).
 
 ### Built in this batch (the user's words are in the Orchestrator section below)
 - **The phone's home (B1–B13):**
