@@ -26,6 +26,14 @@ test('folding into the plan merges, in the protocol order, and says when nothing
   assert.deepEqual(withVolumes(PLAN, { end: 0 })?.volumes, { end: 0 }, 'a plan with none yet');
 });
 
+test('volumes saved under an old key (`voices`, before 5 Dec 2026) fold in as their new one (`chime`)', () => {
+  const b = new JournalBuilder('g-renamed').settings({ volumes: { master: 80, voices: 120 } as never });
+  assert.deepEqual(journalledVolumes(b.entries)?.volumes, { master: 80, chime: 120 }, "an old engine's journal");
+  const plan = { ...PLAN, volumes: { master: 75, voices: 100 } } as GamePlan;
+  assert.deepEqual(withVolumes(plan, { chime: 110 })?.volumes, { master: 75, chime: 110 }, 'the new key wins, the old one goes');
+  assert.equal(withVolumes(plan, { chime: 100 }), null, 'the same level under its new key: nothing to save');
+});
+
 test("a plan saved from Admin or the laptop keeps the cloud's volumes: only the sliders move them", () => {
   const current: GamePlan = { ...PLAN, volumes: { master: 80 } };
   assert.deepEqual(keepingVolumes({ ...PLAN, title: 'Nou', volumes: { master: 20 } }, current), { ...PLAN, title: 'Nou', volumes: { master: 80 } });

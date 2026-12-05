@@ -14,7 +14,7 @@ import { playSfx } from './music.ts';
 import { addTask, machine, type EngineCore } from './core.ts';
 
 export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void {
-  const { ctx, graph, holdMusic, sets, throwPlayer, voicePlayer, testSnippets } = core;
+  const { ctx, graph, holdMusic, sets, throwPlayer, chimePlayer, testSnippets } = core;
   const wasTesting = core.soundTestStop != null;
   core.soundTestStop?.();
   core.soundTestStop = null;
@@ -105,9 +105,9 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
       stops.push(() => throwPlayer.stop(ctx.currentTime, fade));
       return;
     }
-    case 'voices':
-      every(8, (t) => void voicePlayer.play('doors-15', 'chime', t));
-      stops.push(() => voicePlayer.stop());
+    case 'chime':
+      every(8, (t) => void chimePlayer.ring(t));
+      stops.push(() => chimePlayer.stop());
       return;
   }
 }

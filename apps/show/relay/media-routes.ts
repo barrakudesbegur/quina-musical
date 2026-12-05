@@ -8,7 +8,7 @@
 //   /covers/<id>.jpg → its coversDir, /cards/* → the folder of its cardsJson.
 // Not part of a repertoire: /fx/ and /stingers/ (data/media), /holdaudio/ and /holdcovers/ (data/cache/hold) and
 // /data/hold/, /intervalaudio/<set>/ and /intervalcovers/<set>/ (data/cache/interval) and /data/interval/, /voiceaudio/
-// (data/cache/voice) and /data/voice/,
+// (data/cache/voice: «Anunci»'s chime),
 // /media/<key>.<ext> (the cloud link's copy of Admin's images), /cloud/* (data/link).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -92,7 +92,6 @@ export function mediaRoutes(repertoire: Repertoire): MediaRoutes {
     ['/analysis/', analysisDir, 'no-store'],
     ['/data/hold/', path.join(OUT, 'hold'), 'no-store'],
     ['/data/interval/', path.join(OUT, 'interval'), 'no-store'],
-    ['/data/voice/', path.join(OUT, 'voice'), 'no-store'],
     ['/data/', repertoire.dataDir, 'no-store'],
     // The whole apps/cards output folder, as before; a repertoire without cards serves none (the engine falls back).
     ['/cards/', repertoire.cardsJson && path.dirname(repertoire.cardsJson), 'no-store'],

@@ -32,7 +32,7 @@ export function soundTestPlace(kind: SoundTestKind): SoundTestPlace {
 
 /**
  * The automatic sound (D237) that silences a kind at night when switched off: the drum's ticks, the DJ effects, the
- * final-lap fanfare, the voices, and the fanfares of «Victòria» and «Fallada» (the test plays them over their music since
+ * final-lap fanfare, and the fanfares of «Victòria» and «Fallada» (the test plays them over their music since
  * 75fcead1, at the start and every 12 s).
  */
 export const SOUND_TEST_AUTO: Readonly<Partial<Record<SoundTestKind, AutoSound>>> = Object.freeze({
@@ -41,7 +41,6 @@ export const SOUND_TEST_AUTO: Readonly<Partial<Record<SoundTestKind, AutoSound>>
   finalLap: 'finalLap',
   win: 'winFanfare',
   fail: 'failFanfare',
-  voices: 'voices',
 });
 
 /** The kind plays in the test although its automatic sound is off (the step's «apagat a Sons automàtics»). */

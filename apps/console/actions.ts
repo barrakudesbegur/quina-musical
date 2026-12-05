@@ -40,7 +40,7 @@ export const WII = {
 } as const satisfies Record<string, WiiKeySpec>;
 
 /** A concept's colour, from the shared registry (only the colours a Button takes). */
-function colorOf(id: 'back' | 'next' | 'claim' | 'checkReveal' | 'review' | 'celebration' | 'checkFail' | 'hold' | 'pause' | 'stay' | 'throw' | 'storm'): ButtonColor {
+function colorOf(id: 'back' | 'next' | 'claim' | 'checkReveal' | 'review' | 'celebration' | 'checkFail' | 'hold' | 'announce' | 'pause' | 'stay' | 'throw' | 'storm'): ButtonColor {
   return CONCEPTS[id].color;
 }
 
@@ -50,6 +50,9 @@ export const ACTIONS = {
   claim: { color: colorOf('claim'), icon: 'rosette', label: S.cluster.claim },
   // R3: on (level 1) pans the stripes; level 2's strip pans the dots (TwoLevelButton draws them).
   hold: { color: colorOf('hold'), pattern: 'stripes', icon: 'mic', label: S.cluster.talk, note: S.cluster.talkNote, wii: WII.hold, level2: { label: S.cluster.pauseLevel, icon: 'pause', wii: WII.pause } },
+  // «Anunci» (5 Dec 2026), narrow before Parlem: Parlem's colour, soft, so the pair reads as one family with Parlem the
+  // solid one (it shows pressed); the bell over the word, no note; a tap never shows pressed (AnnounceButton).
+  announce: { color: colorOf('announce'), variant: 'soft', icon: 'bell', iconPlacement: 'top', label: S.cluster.announce },
   stay: { color: colorOf('stay'), pattern: 'stripes', icon: 'hand', label: S.cluster.stay, note: S.cluster.stayNote, wii: WII.stay, level2: { label: S.cluster.suspense, icon: 'drum', wii: WII.suspense } },
   next: { color: colorOf('next'), size: 'l', icon: 'skip', label: S.cluster.next },
   // A round's intro (F59): Pausa held, where «Comprovar» is (no Parlem there, whose second level it is); while it's on, a
@@ -70,11 +73,6 @@ export const ACTIONS = {
   nightEnd: { color: colorOf('next'), size: 'l', icon: 'power', label: S.menu.end, note: S.menu.endNote },
   // «Salta la cançó» in «Ara sona» while a set plays (F49): a plain button, busy (its dots) until the next track takes over.
   intervalSkip: { color: 'grey', variant: 'soft', size: 'xs', icon: 'skip', label: S.intervalMusic.skip, sound: 'small' },
-  // «Salta la veu» in «Ara sona» while a doors voice plays (the Consola-Veus-Redoble board): in the skip's place and look.
-  voiceSkip: { color: 'grey', variant: 'soft', size: 'xs', icon: 'skip', label: S.voices.skip, sound: 'small' },
-  // The doors panel's voices (the user, 4 Dec 2026): the next one now, the last one again («Repeteix · 15 min»).
-  voicePlay: { color: 'grey', variant: 'soft', size: 'xs', icon: 'play', label: S.voices.playNow, sound: 'small' },
-  voiceRepeat: { color: 'grey', variant: 'soft', size: 'xs', icon: 'restart', label: S.voices.repeat, sound: 'small' },
   // Stripes only while the song plays (R3, #20); the strip restarts it from its hook (D138).
   throw: { color: colorOf('throw'), pattern: 'stripes', icon: 'crossed-swords', label: CONCEPTS.throw.label, level2: { label: S.throws.restart, icon: 'restart' } },
   storm: { color: colorOf('storm'), pattern: 'stripes', icon: 'cloud-corn', label: CONCEPTS.storm.label, level2: { label: S.throws.restart, icon: 'restart' } },

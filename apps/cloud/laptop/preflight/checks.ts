@@ -2,7 +2,7 @@
 // on its own. FAIL is anything that would hurt the show; WARN is worth a look. Details are plain language for
 // whoever sets the laptop up: words.ts's, English for the command line by default, Catalan for the Mac app (`w`).
 import {
-  DEFAULT_CARD_TYPE, DEFAULT_SIDE, VOICE_CUES, VOICE_LEADS, cardTypeSides, checkGamePlan, defaultCardType, isCardTypeId, isPoolId, roundCardPrice, sideWarnings,
+  DEFAULT_CARD_TYPE, DEFAULT_SIDE, cardTypeSides, checkGamePlan, defaultCardType, isCardTypeId, isPoolId, roundCardPrice, sideWarnings,
   type CardTypePrice, type CardTypeSides, type RemoteStatus, type ShowState,
 } from '@quina/protocol';
 import path from 'node:path';
@@ -351,8 +351,8 @@ const CLOCK_WARN_MS = 2000;
 const CLOCK_FAIL_MS = 60_000;
 
 /**
- * The laptop clock against Apple's time server (`sntp -t 3 time.apple.com`), with or without the cloud: the voice's
- * doors cues count down to the plan's start by this clock (D203). FAIL past a minute; WARN past 2 s, or when there's
+ * The laptop clock against Apple's time server (`sntp -t 3 time.apple.com`), with or without the cloud: the doors'
+ * countdown to the plan's start and the Drift run by this clock. FAIL past a minute; WARN past 2 s, or when there's
  * no internet to check it (compare it with a phone). Reading macOS's "set automatically" switch needs admin rights.
  */
 export function clockCheck(sntpOutput: string | null, w: Words = EN): Check {
@@ -437,27 +437,22 @@ export function provisionalHooksCheck(songs: readonly { id: number; hooks: reado
 }
 
 /**
- * The voice cues (D198, D202–D204): every cue and lead (VOICE_LEADS: the chime) in data/out/voice/index.json with its
- * file in data/cache/voice/ (FAIL: the cue would play silence), and WARN while any is a placeholder, not the user's
- * recording. Names the show no longer plays (an index from before 4 Dec 2026 lists the round names, the Descans line and
- * the fanfare) don't count. `index`: the index's JSON (null: none); `hasFile(name)`: whether its prepared file exists.
+ * «Anunci»'s chime (5 Dec 2026): its prepared file, data/cache/voice/chime.flac (tools/prep/voices.py; FAIL without it:
+ * «Anunci» would ring silence), and WARN while data/out/voice/index.json marks it a placeholder (tones, not the user's
+ * recording). The voice cues an older index still lists (gone on 5 Dec 2026: the presenters say them) don't count.
+ * `index`: the index's JSON (null: none); `hasFile`: whether the prepared file exists.
  */
-export function voicesCheck(index: unknown, hasFile: (name: string) => boolean, w: Words = EN): Check {
-  const names = [...VOICE_CUES, ...VOICE_LEADS];
-  const voices = index && typeof index === 'object' && Array.isArray((index as { voices?: unknown }).voices) ? ((index as { voices: unknown[] }).voices as { name?: unknown; placeholder?: unknown }[]) : null;
-  if (!voices) return check('Repertoire', 'Voices', 'fail', w.voicesNone);
-  const listed = new Map(voices.filter((v) => typeof v?.name === 'string').map((v) => [v.name as string, v.placeholder === true]));
-  const missing = names.filter((n) => !listed.has(n) || !hasFile(n));
-  if (missing.length) return check('Repertoire', 'Voices', 'fail', w.voicesMissing(missing));
-  const placeholders = names.filter((n) => listed.get(n));
-  if (placeholders.length) return check('Repertoire', 'Voices', 'warn', w.voicesPlaceholders(placeholders.length, names.length));
-  return check('Repertoire', 'Voices', 'pass', w.voicesPass(names.length));
+export function chimeCheck(index: unknown, hasFile: boolean, w: Words = EN): Check {
+  if (!hasFile) return check('Repertoire', 'Chime', 'fail', w.chimeMissing);
+  const listed: unknown = typeof index === 'object' && index !== null && 'voices' in index ? index.voices : null;
+  const placeholder = Array.isArray(listed) && listed.some((v: unknown) => typeof v === 'object' && v !== null && 'name' in v && v.name === 'chime' && 'placeholder' in v && v.placeholder === true);
+  return placeholder ? check('Repertoire', 'Chime', 'warn', w.chimePlaceholder) : check('Repertoire', 'Chime', 'pass', w.chimePass);
 }
 
 /**
  * The show's build, apps/show/dist, what the relay serves with `npm start`: built from exactly the sources checked out
  * (Sound engine's build stamp, dist/build.json, f89d972). On 27 Nov a production test ran a build two days old, with no
- * Pausa, no paced Check and no voices. `problem`: distProblem's reason, or null when the stamp matches.
+ * Pausa, no paced Check and no voice cues. `problem`: distProblem's reason, or null when the stamp matches.
  */
 export function distCheck(problem: string | null, w: Words = EN): Check {
   if (problem) return check('Laptop', 'Show build', 'fail', w.distFail(problem));

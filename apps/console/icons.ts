@@ -9,10 +9,8 @@ export { partClass, pathOf, type IconPart, type IconPath };
 export const CONSOLE_ICONS = {
   next: 'skip',
   play: 'play',
-  /** The next voice at the doors (the Consola-Veus-Redoble board's bell). */
-  bell: 'bell',
-  /** A voice playing, in «Ara sona»'s tile. */
-  voice: 'mic',
+  /** «Anunci» (5 Dec 2026): the bell it rings. */
+  announce: 'bell',
   /** Parlem (Hold): a microphone. */
   hold: 'mic',
   /** Aguanta (Stay): a raised hand. */

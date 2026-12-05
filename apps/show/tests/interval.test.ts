@@ -527,8 +527,9 @@ test("D237: each automatic sound on or off; the runtime mutes its node; journale
   const entry = journalOf(off).find((e) => e.kind === 'settings.changed');
   assert.equal(entry?.kind === 'settings.changed' && entry.settings.autoSounds?.drumTicks, false, 'journaled');
   assert.deepEqual(rejected(h.dispatch({ v: 1, type: 'cmd', cmd: 'setAutoSound', reqId: 'r', key: 'shuffle', on: false })), ['invalid']);
-  h.send('setAutoSound', { key: 'voices', on: false });
   h.send('setAutoSound', { key: 'finalLap', on: false });
+  // The voices' switch went with them (5 Dec 2026): refused, and an old journal's is ignored (below).
+  assert.deepEqual(rejected(h.dispatch({ v: 1, type: 'cmd', cmd: 'setAutoSound', reqId: 'r', key: 'voices', on: false })), ['invalid']);
   // The old switches are gone: setGame refuses them, and neither the state nor the journal carries them.
   for (const field of ['finalLapStinger', 'voicesOn']) {
     const message = { v: 1, type: 'cmd', cmd: 'setGame', reqId: 'r', [field]: true };
@@ -541,11 +542,16 @@ test("D237: each automatic sound on or off; the runtime mutes its node; journale
   assert.ok(!('finalLapStinger' in settings) && !('voicesOn' in settings), 'not in the journal');
   // A restarted page takes them from the journal.
   const r = setup({ seed: 5, restore: h.show.record() });
-  assert.deepEqual(r.show.snapshot().game.autoSounds, { ...AUTO_SOUNDS_DEFAULT, drumTicks: false, voices: false, finalLap: false });
+  assert.deepEqual(r.show.snapshot().game.autoSounds, { ...AUTO_SOUNDS_DEFAULT, drumTicks: false, finalLap: false });
+  // A journal from before 5 Dec 2026 still has the voices' switch: ignored, nothing else changes.
+  const saved = h.show.record().settings!;
+  const oldSounds = { ...AUTO_SOUNDS_DEFAULT, ...saved.autoSounds, voices: false };
+  const voiced = setup({ seed: 7, restore: { ...h.show.record(), settings: { ...saved, autoSounds: oldSounds } } });
+  assert.deepEqual(voiced.show.snapshot().game.autoSounds, { ...AUTO_SOUNDS_DEFAULT, drumTicks: false, finalLap: false });
   // A journal from before D237: the two old switches, no autoSounds; the Game reads them and keeps neither.
   const { autoSounds: _new, ...rest } = h.show.record().settings!;
   const old = setup({ seed: 6, restore: { ...h.show.record(), settings: { ...rest, finalLapStinger: false, voicesOn: false } } });
-  assert.deepEqual(old.show.snapshot().game.autoSounds, { ...AUTO_SOUNDS_DEFAULT, voices: false, finalLap: false });
+  assert.deepEqual(old.show.snapshot().game.autoSounds, { ...AUTO_SOUNDS_DEFAULT, finalLap: false });
   assert.ok(!('finalLapStinger' in (old.show.snapshot().game as object)), 'the old field not kept');
   assert.deepEqual(autoSoundsOf({ finalLapStinger: false }), { ...AUTO_SOUNDS_DEFAULT, finalLap: false });
 });
@@ -621,7 +627,6 @@ test("Q13: Parlem at the doors and on the end screen ducks their music as in the
   assert.equal(h.show.snapshot().sceneParlem, true);
   // Only the music lowers: nothing else changes (no round's Hold, nothing to land).
   assert.deepEqual([h.show.status, h.show.snapshot().hold], ['idle', null]);
-  assert.equal(h.show.voiceQuiet(), false, 'a timed voice cue waits while the presenters talk');
   assert.deepEqual(rejected(h.send('hold', { on: true, duck: false })), ['invalid'], 'no Aguanta at the doors');
   // The doors' music started again meanwhile (after the sound test, the safety net) starts ducked.
   h.show.startDoorsMusic();
@@ -721,7 +726,6 @@ test("F56: Enrere at a round's intro out of a Break goes back to that Break as i
   assert.deepEqual([h.show.scene, h.show.intro, h.show.snapshot().intro], ['interval', null, null]);
   assert.deepEqual(h.show.snapshot().interval, { sinceMs: before.sinceMs, nextRound: before.nextRound, guideEndMs: end }, 'its start and its end as they were');
   assert.equal(find(back, 'intervalMusic')?.set, 'pausa', 'its music set takes over from the intro track');
-  assert.ok(!back.some((e) => e.type === 'voice'), 'no voice to stop: a round\'s intro plays none');
   assert.deepEqual([h.show.bed, h.show.bedSet, h.show.status], ['interval', 'pausa', 'hold']);
   // Journaled: the Break's scene.changed carries its start, its end comes again; the record agrees with the engine.
   const [scene, ended] = journalOf(back);

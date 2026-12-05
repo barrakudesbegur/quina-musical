@@ -213,8 +213,6 @@ export const REJECT_REASONS = [
   'finaleDecided',
   // Next while a console's claim pad or finalists' pad is open (Q33): the pad holds the round until it closes.
   'padOpen',
-  // A voice played by hand (`voicePlay`) while the night's voices are switched off (`setAutoSound voices`, D204).
-  'voicesOff',
 ] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
@@ -233,10 +231,11 @@ export const MUSIC_SETS = ['breaks', 'pausa', 'end'] as const;
 export type MusicSet = (typeof MUSIC_SETS)[number];
 /**
  * The sounds the engine plays by itself, each on or off from the console (D237): the drum's border clicks, the DJ
- * moves' risers, impacts and whooshes, the final-lap stinger, the Celebration's fanfare and impact, a failed Check's
- * fanfare, and the automatic voice cues with their chime (D204). Music sets stay out.
+ * moves' risers, impacts and whooshes, the final-lap stinger, the Celebration's fanfare and impact, and a failed Check's
+ * fanfare. Music sets stay out, and so does the chime: only «Anunci» rings it, by hand. The automatic voice cues and
+ * their switch went on 5 Dec 2026 (the presenters say those lines themselves): a journal's `voices` key is ignored.
  */
-export const AUTO_SOUNDS = ['drumTicks', 'djFx', 'finalLap', 'winFanfare', 'failFanfare', 'voices'] as const;
+export const AUTO_SOUNDS = ['drumTicks', 'djFx', 'finalLap', 'winFanfare', 'failFanfare'] as const;
 export type AutoSound = (typeof AUTO_SOUNDS)[number];
 export type AutoSounds = Record<AutoSound, boolean>;
 export const isAutoSound = (value: unknown): value is AutoSound =>
@@ -251,15 +250,15 @@ export interface SoundSettings {
   autoSounds?: Partial<AutoSounds> | null;
   /** Before D237: the final-lap stinger on or off. */
   finalLapStinger?: boolean;
-  /** Before D237: the automatic voice cues on or off (D204). */
+  /** Before D237: the automatic voice cues on or off (D204), gone since 5 Dec 2026: read and ignored. */
   voicesOn?: boolean;
 }
 /**
- * A settings object's sounds: its own `autoSounds`, else (a journal from before them) its `finalLapStinger` and
- * `voicesOn`. Always a fresh object with every key.
+ * A settings object's sounds: its own `autoSounds` (a key no longer known, as the voices' of before 5 Dec 2026, ignored),
+ * else (a journal from before them) its `finalLapStinger`. Always a fresh object with every key.
  */
 export function autoSoundsOf(settings: SoundSettings): AutoSounds {
-  const own = settings.autoSounds ?? { finalLap: settings.finalLapStinger !== false, voices: settings.voicesOn !== false };
+  const own = settings.autoSounds ?? { finalLap: settings.finalLapStinger !== false };
   return { ...AUTO_SOUNDS_DEFAULT, ...Object.fromEntries(Object.entries(own).filter(([k, v]) => isAutoSound(k) && typeof v === 'boolean')) };
 }
 
@@ -270,7 +269,7 @@ export function autoSoundsOf(settings: SoundSettings): AutoSounds {
  */
 export const SOUND_TEST_KINDS = [
   'songs', 'songsParlem', 'djFx', 'padFx', 'ticks', 'check', 'win', 'fail', 'finalLap', 'intros', 'breaks',
-  'pausa', 'throws', 'end', 'voices',
+  'pausa', 'throws', 'end', 'chime',
 ] as const satisfies readonly VolumeKey[];
 export type SoundTestKind = (typeof SOUND_TEST_KINDS)[number];
 
@@ -293,48 +292,53 @@ export type ThrowSong = (typeof THROW_SONGS)[number];
  * is the song under Parlem as a share of its full level (its default is the Parlem duck). `master` scales everything. `djFx`: the DJ moves' risers, impacts and
  * whooshes; `padFx`: the presenters' effects pad; `check`: the Check's revealed songs (✓, and ✗ through the broken tape); `win`: the Clear
  * fanfare, the victory track and the Winning song (played on, its Repeat); `fail`: the Failure fanfare and the error Hold music;
- * `finalLap`: the stinger; `intros`, `breaks`, `pausa`, `throws`, `doors`, `end`: those moments' music; `voices`: the
- * automatic voice cues ("Veus", D204).
+ * `finalLap`: the stinger; `intros`, `breaks`, `pausa`, `throws`, `doors`, `end`: those moments' music; `chime`: the
+ * chime «Anunci» rings («Campaneta», 5 Dec 2026; the voice cues' «Veus» before, `voices`: RENAMED_VOLUME_KEYS).
  */
 export const VOLUME_KEYS = [
   'master', 'songs', 'songsParlem', 'djFx', 'padFx', 'ticks', 'check', 'holdMusic', 'win', 'fail', 'finalLap',
-  'intros', 'breaks', 'pausa', 'throws', 'doors', 'end', 'voices',
+  'intros', 'breaks', 'pausa', 'throws', 'doors', 'end', 'chime',
 ] as const;
 export type VolumeKey = (typeof VOLUME_KEYS)[number];
 export type Volumes = Record<VolumeKey, number>;
 export const isVolumeKey = (value: unknown): value is VolumeKey =>
   typeof value === 'string' && (VOLUME_KEYS as readonly string[]).includes(value);
 
+/**
+ * Sliders that changed their key, old → new, as saved volumes still have them: a journal's settings, the Game plan's
+ * `volumes` (the cloud's copy, the laptop's data/link/cloud-plan.json, the edition file). `voices` («Veus», the voice
+ * cues and the chime that led them) became `chime` («Campaneta») on 5 Dec 2026, when the voices went and the chime
+ * stayed for «Anunci»: the level the presenters set for it carries over.
+ */
+export const RENAMED_VOLUME_KEYS: Readonly<Record<string, VolumeKey>> = Object.freeze({ voices: 'chime' });
+
+/**
+ * Saved volumes in today's keys: a renamed key (RENAMED_VOLUME_KEYS) read as its new one, unless the new one is there
+ * too; any other key kept as it is, for the caller's own check. A fresh object.
+ */
+export function currentVolumeKeys(volumes: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(volumes)) {
+    const renamed = Object.hasOwn(RENAMED_VOLUME_KEYS, key) ? RENAMED_VOLUME_KEYS[key] : undefined;
+    if (renamed === undefined) out[key] = value;
+    else if (!Object.hasOwn(volumes, renamed)) out[renamed] = value;
+  }
+  return out;
+}
+
+/** Saved volumes (a journal's settings) as the sliders take them: today's keys (currentVolumeKeys) with a number each. */
+export function knownVolumes(volumes: Readonly<Record<string, unknown>>): Partial<Volumes> {
+  const out: Partial<Volumes> = {};
+  for (const [key, value] of Object.entries(currentVolumeKeys(volumes))) if (isVolumeKey(key) && typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+  return out;
+}
+
 /** Every slider's starting percent. `songsParlem` is today's Parlem duck (−14 dB) on the curve below; `throws` (the
  * throws and the corn-seed storm, one slider: D159) starts noticeably louder than the songs, +6 dB (D158, by ear). */
 export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze({
   master: 100, songs: 100, songsParlem: 45, djFx: 100, padFx: 100, ticks: 100, check: 100, holdMusic: 100, win: 100,
-  fail: 100, finalLap: 100, intros: 100, breaks: 100, pausa: 100, throws: 141, doors: 100, end: 100, voices: 100,
+  fail: 100, finalLap: 100, intros: 100, breaks: 100, pausa: 100, throws: 141, doors: 100, end: 100, chime: 100,
 });
-
-/**
- * The automatic voice cues (D198, D202–D204): a voice line, with the music dipping under it. One file each,
- * data/media/voice/<cue> (the user's recordings of 4 Dec 2026; placeholders without one).
- * - `doors-60` … `doors-3`: minutes before the plan's start, while the doors are open, after the chime (U176: `doors-3`
- *   may go);
- * - `start`: the night's opening, on «Començar la nit» (round 1's intro from the doors), over its intro music with no
- *   lead sound: it introduces the presenters (the user, 4 Dec 2026);
- * - `goodbye`: on ending the night, after the chime, before the end set.
- * The round names and the Descans's "Tornem en dos minuts" are the presenters' own, live, and a round's «Introducció»
- * plays its intro music alone (the user, 4 Dec 2026).
- */
-export const VOICE_CUES = ['doors-60', 'doors-45', 'doors-30', 'doors-15', 'doors-5', 'doors-3', 'start', 'goodbye'] as const;
-export type VoiceCue = (typeof VOICE_CUES)[number];
-/** The doors' countdown cues (`doors-60` … `doors-3`): the ones that play by themselves, and the ones the console can
- * play early or again at the doors (`voicePlay`). */
-export type DoorsVoiceCue = Extract<VoiceCue, `doors-${number}`>;
-export const isDoorsCue = (cue: VoiceCue): cue is DoorsVoiceCue => cue.startsWith('doors-');
-/** The minutes before the start a doors cue is due at, which its recording says: 15 for `doors-15`. */
-export const doorsCueMinutes = (cue: DoorsVoiceCue): number => Number(cue.slice('doors-'.length));
-/** What plays before a cue's voice, one file each as the cues': the chime (D204), before the doors' countdown and the
- * goodbye. No fanfare for now (the user, 4 Dec 2026): the intro song's own start does that job. */
-export const VOICE_LEADS = ['chime'] as const;
-export type VoiceLead = (typeof VOICE_LEADS)[number];
 
 /** A held drum roll lands with a hit when let go after this long, else it fades out (D203; tuned by ear, U13). */
 export const DRUMROLL_LAND_AFTER_SEC = 2;

@@ -36,6 +36,13 @@
   const fanfares = padItems(ART.slice(6, 9));
   /** Two cells sounding (a static time: their light runs). */
   const playing = { star: 1, drum: 1 };
+  /** «Anunci» here rings for the user's chime's 6 s when tapped, as the state's `chime` would make it. */
+  let ringing = $state(false);
+  function ring(): void {
+    if (ringing) return;
+    ringing = true;
+    setTimeout(() => (ringing = false), 6000);
+  }
 </script>
 
 {#snippet art(id: string)}<Icon name={id as (typeof ART)[number]} alone />{/snippet}
@@ -108,6 +115,27 @@
     {@render cell('playing: sunk, stripes panning; no player (F46)', r2)}
     {#snippet r3()}<TwoLevelButton {...ACTIONS.storm} label="Tempesta" sub="de blat de moro" level2={null} />{/snippet}
     {@render cell('no strip (level2 null): the hold sweeps the whole body', r3)}
+  </div>
+  <h3>«Anunci» (5 Dec 2026: Parlem with the chime)</h3>
+  <p class="ds-prose">
+    The console's AnnounceButton: an A1 Button (<code>ACTIONS.announce</code>: soft cyan, the bell over the word), narrow
+    before Parlem in the thumb cluster. Momentary, never pressed: while the chime rings it is <code>lit</code> and its
+    bell <code>swing</code>s for the chime's length (still, lit, under reduced motion); locked whenever Parlem is, the
+    padlock in the bell's place. The first cell rings when tapped.
+  </p>
+  <div class="ds-gallery__grid ds-buttons__tall">
+    {#snippet n1()}<span class="ds-buttons__announce"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} lit={ringing} swing={ringing} style="--button-swing-ms: 6000ms" onclick={ring} /></span></span>{/snippet}
+    {@render cell('idle (tap it: it rings for 6 s)', n1)}
+    {#snippet n2()}<span class="ds-buttons__announce"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} lit swing style="--button-swing-ms: 6000ms" /></span></span>{/snippet}
+    {@render cell('ringing: lit, the bell swinging (once, on load)', n2)}
+    {#snippet n3()}<span class="ds-buttons__announce"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} disabled /></span></span>{/snippet}
+    {@render cell('disabled: where Parlem doesn’t act (a round’s Shuffle)', n3)}
+    {#snippet n4()}<span class="ds-buttons__announce"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} icon="lock" disabled /></span></span>{/snippet}
+    {@render cell('locked: Parlem held on another console (D234), the padlock', n4)}
+    {#snippet n5()}<span class="ds-buttons__announce ds-buttons__announce--pair"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} lit swing style="--button-swing-ms: 6000ms" /></span><TwoLevelButton {...ACTIONS.hold} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" /></span>{/snippet}
+    {@render cell('beside Parlem as it rings: Parlem pressed, «Anunci» lit (the row’s sixth)', n5)}
+    {#snippet n6()}<span class="ds-buttons__announce ds-buttons__announce--narrow"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} /></span></span>{/snippet}
+    {@render cell('a phone’s width (49 px, a 360 px screen): the word and the bell scale with the slot', n6)}
   </div>
 </section>
 

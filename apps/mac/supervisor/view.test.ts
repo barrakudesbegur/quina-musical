@@ -112,7 +112,7 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(screen(v, 1).calibrate.enabled, false);
     assert.equal(v.comprovacions.summary.title, '0 FALLA, 2 AVÍS, 17 OK: A punt');
     const repertori = v.comprovacions.groups[0]!.rows.map((r) => r.name);
-    assert.deepEqual(repertori.slice(-3), ['Veus', 'Logos i imatges', 'Fitxers'], "the plan's images, with the repertoire's files");
+    assert.deepEqual(repertori.slice(-3), ['Campaneta', 'Logos i imatges', 'Fitxers'], "the plan's images, with the repertoire's files");
     assert.deepEqual(v.estat.banners, [], 'every image here: no banner');
     assert.ok(v.comprovacions.summary.detail.startsWith('Amb el show aturat només es comproven el repertori i el portàtil.'));
     assert.deepEqual(v.comprovacions.groups.map((g) => [g.title, g.empty]), [['Repertori', null], ['Portàtil', null], ['Xarxa', 'Quan el show estigui engegat.'], ['Núvol', 'Quan el show estigui engegat.']]);

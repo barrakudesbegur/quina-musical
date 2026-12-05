@@ -217,6 +217,22 @@ test('the plan\'s volumes (D139): known sliders, percents 0–100, never on phon
   }
 });
 
+test("a plan's volumes saved before 5 Dec 2026: «Veus» (`voices`) is read as «Campaneta» (`chime`), unless the plan has both", () => {
+  const old = good();
+  (old as Record<string, unknown>).volumes = { master: 75, voices: 120 };
+  const read = checkGamePlan(old);
+  assert.ok(read.ok);
+  assert.deepEqual(read.plan.volumes, { master: 75, chime: 120 }, 'the level carries over, under its new key');
+  const both = good();
+  (both as Record<string, unknown>).volumes = { voices: 120, chime: 90 };
+  const r2 = checkGamePlan(both);
+  assert.deepEqual(r2.ok && r2.plan.volumes, { chime: 90 }, 'the new key wins');
+  const loud = good();
+  (loud as Record<string, unknown>).volumes = { voices: 151 };
+  const r3 = checkGamePlan(loud);
+  assert.ok(!r3.ok && /plan\.volumes\.chime/.test(r3.errors.join('\n')), 'checked as the slider it is now');
+});
+
 test('the card price before a round: per regular round still to play, or the especial card\'s fixed price', () => {
   const rounds = [
     { number: 1, kind: 'normal' as const }, { number: 2, kind: 'normal' as const }, { number: 3, kind: 'desgraciat' as const },

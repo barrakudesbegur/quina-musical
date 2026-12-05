@@ -20,7 +20,6 @@ import {
   REVIEW_OUTCOMES,
   VOLUME_KEYS,
   VOLUME_MAX,
-  VOICE_CUES,
   isPhaseName,
   type PhaseName,
   type ProtocolVersion,
@@ -66,6 +65,15 @@ export const COMMANDS = Object.freeze({
    */
   hold: { on: { type: 'boolean', optional: true }, duck: { type: 'boolean', optional: true } },
   /**
+   * «Anunci» (the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters parlem mode"): Parlem on, as
+   * `hold { on: true, duck: true }` turns it on in the scene (the round's, a Check's, a Celebration's, the doors', the
+   * Break's or the end's; from Aguanta it switches to Parlem), and the chime rings over the ducked music on its own slider
+   * (`chime`). Already in Parlem: the chime rings again and Parlem stays. In Pausa, whose Parlem is on (D128): the chime
+   * only. While the chime rings (the state's `chime`) it does nothing, silently, so two consoles' taps ring once. Where
+   * Parlem acts, and in Pausa; D234's lock on Parlem's button holds it too. Not journaled, as Parlem isn't.
+   */
+  announce: {},
+  /**
    * Suspense: start the next song's transition and hold it open (`on: true`, or no `on` when none is open):
    * the playing song repeats its phrase while the build intensifies over it, and the drum hovers over a few
    * pending songs as each is teased. Release it (`on: false`, or no `on`) and the song lands on the next bar; it
@@ -101,17 +109,6 @@ export const COMMANDS = Object.freeze({
   soundTest: { kind: { type: 'string', oneOf: SOUND_TEST_KINDS, nullable: true } },
   /** One of the sounds the engine plays by itself on or off (D237, AUTO_SOUNDS); journaled with the settings. */
   setAutoSound: { key: { type: 'string', oneOf: AUTO_SOUNDS }, on: { type: 'boolean' } },
-  /** Stop the voice cue playing now (D204): the music under it comes back up. */
-  voiceSkip: {},
-  /**
-   * Play a doors cue now (`doors-60` … `doors-3`; any other cue is refused `invalid`), at the doors only (scene
-   * `before`): the presenters' «Fes-la sonar ara» (the next one, early) or «Repeteix» (the last one, again). A voice
-   * playing gives way, and the cue plays with the chime, as its own time would play it. It and every earlier doors cue
-   * count as played (`voicesDone`), so its time doesn't play it again and an earlier one never follows a later one.
-   * Refused `voicesOff` while the night's voices are switched off (`setAutoSound voices`). Not journaled, as the timed
-   * cues and `voiceSkip` aren't.
-   */
-  voicePlay: { cue: { type: 'string', oneOf: VOICE_CUES } },
   /**
    * A two-level button held on a console (D234): `on: true` on its press, `on: false` on its release (a Wii's held B or
    * −/+ counts as its console's). The engine keeps one holder in the state (`twoLevelHeld`), so the other consoles show

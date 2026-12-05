@@ -781,8 +781,8 @@ describe('the online projector screens (D300, M6)', () => {
     transition: null, suspense: null, landings: [], history: [{ recipe: 'R7', hookId: 'h-secret' }], scene: 'play', pause: null, shuffle: null, intro: null,
     claims: [], check: null, celebrationNext: null, celebration: null, interval: null,
     winners: [{ round: 1, kind: 'line', cardId: 12, claimId: 'cl-1', winningSongId: 5, position: 3, atMs, name: 'SECRET-WINNER-NAME', notes: 'SECRET-WINNER-NOTES' }],
-    resume: { text: 'SECRET-RESUME', shuffleSeed: 987654321 }, intervalMusic: null, celebrationChoice: null, throwSong: null, throwSongs: [], voice: null, soundTest: null,
-    voiceNext: null, padHold: null, twoLevelHeld: { button: 'hold', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', sinceMs: atMs }, audioStalled: { sinceMs: atMs },
+    resume: { text: 'SECRET-RESUME', shuffleSeed: 987654321 }, intervalMusic: null, celebrationChoice: null, throwSong: null, throwSongs: [], chime: { sinceMs: atMs, durationMs: 6000 }, soundTest: null,
+    padHold: null, twoLevelHeld: { button: 'hold', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', sinceMs: atMs }, audioStalled: { sinceMs: atMs },
     musicAlert: { kind: 'silence', sinceMs: atMs, song: null }, checkParlem: true, lastRound: false, finale: null,
   });
   const SECRETS = ['SECRET-NEXT-TITLE', 'SECRET-RECIPE', 'SECRET-WINNER-NAME', 'SECRET-WINNER-NOTES', 'SECRET-RESUME', '987654321', '900001', '900003', '900005', 'h-secret', 'Tauleta-ab12', '1-180', 'R7', SECRET_PRIZE, PLAN.cheatSheet.claimRules[0]!, 'Productes locals', 'laptop-1'];

@@ -25,7 +25,6 @@ import {
   type ShowStatus,
   type MusicSet,
   type ThrowSong,
-  type VoiceCue,
   type PadHoldEffect,
   type TwoLevelButton,
   type ConsolePad,
@@ -700,33 +699,28 @@ export interface ShowState {
   throwSong: ThrowInfo | null;
   /** Each throw song's track, at all times: the buttons name it while idle. */
   throwSongs: Record<ThrowSong, ThrowTrackInfo>;
-  /** The voice cue playing now (D202–D204), so the console can show it and skip it; null when none. `durationMs`: its
-   * lead (the chime, before the doors' lines and the goodbye; `start` has none) and the voice together, once the runtime
-   * has started it (null just before). Optional in the type only (added later in v1): the engine always sends it. */
-  voice?: { cue: VoiceCue; sinceMs: number; durationMs: number | null } | null;
+  /**
+   * The chime «Anunci» rang (`announce`, 5 Dec 2026), while it rings, else null: the consoles' Anunci button swings its
+   * bell meanwhile, and a tap does nothing. `durationMs`: the chime's length, once the runtime has started it (null just
+   * before). PRIVATE (consoles); not journaled. Optional in the type only: the engine always sends it.
+   */
+  chime?: { sinceMs: number; durationMs: number | null } | null;
   /** The sound test playing (D229, `soundTest`), else null. Optional in the type only. */
   soundTest?: { kind: SoundTestKind; sinceMs: number } | null;
-  /** The next timed voice cue (the doors' countdown): when it's due; one that's late waits for a quiet
-   * moment (no Parlem, Aguanta, Spin, Suspens, Pausa, Check or throw song) and is dropped after VOICE.maxWaitSec.
-   * Optional in the type only, as `voice`. */
-  voiceNext?: { cue: VoiceCue; atMs: number } | null;
-  /** The last doors cue that played this Game (by itself or on `voicePlay`), and when it started: the console's
-   * «Repeteix» names it. Null before any. Optional in the type only, as `voice`. */
-  voiceLast?: { cue: VoiceCue; atMs: number } | null;
-  /** An effect held on the D-pad (D203), while held. Optional in the type only, as `voice`. */
+  /** An effect held on the D-pad (D203), while held. Optional in the type only, as `chime`. */
   padHold?: { effect: PadHoldEffect; sinceMs: number; intensity: number } | null;
   /**
    * A two-level button held on a console (D234, `twoLevelHold`), else null: the other consoles show that button locked
    * («La manté <label>») until it's let go. `clientId`: the holder console's (the relay's `from`; the console whose own
    * it is shows it as usual). `label`: the holder's name for the screen; the engine knows no display name, so it is
-   * the clientId, which starts with the device's label. Optional in the type only, as `voice`.
+   * the clientId, which starts with the device's label. Optional in the type only, as `chime`.
    */
   twoLevelHeld?: { button: TwoLevelButton; clientId: string; label: string; sinceMs: number } | null;
   /**
    * The audio clock stopped (D284): the context is "running" but its clock advanced under half of wall time for 2 s,
    * and a `resume()` didn't help; `sinceMs` is when it began. Nothing advances meanwhile (no Shuffle ends, no Spin
    * starts). PRIVATE: for the consoles' alert and the preflight, never the projector or the public feed; not
-   * journaled. Null when the clock is fine. Optional in the type only, as `voice`: the engine always sends it.
+   * journaled. Null when the clock is fine. Optional in the type only, as `chime`: the engine always sends it.
    */
   audioStalled?: { sinceMs: number } | null;
   /**

@@ -61,7 +61,7 @@ export function preflightChecks(scope: 'stopped' | 'running'): CheckFact[] {
     check('Repertoire', 'Hold music', 'pass', '3 cançons'),
     check('Repertoire', 'Pause music', 'pass', '37 cançons'),
     check('Repertoire', 'Break music', 'pass', '50 cançons'),
-    check('Repertoire', 'Voices', 'pass', 'Totes'),
+    check('Repertoire', 'Chime', 'pass', 'La gravada'),
     check('Repertoire', 'Plan images', 'pass', '56 de 56 al portàtil'),
     check('Repertoire', 'Media files', 'pass', 'Coincideixen amb el manifest'),
   ];

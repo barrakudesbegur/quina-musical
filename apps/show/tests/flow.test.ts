@@ -78,8 +78,7 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
     // No Queue before the night's first Shuffle (R1-Q1): nothing that plays a song; the night starts with its intro (D304).
     // Parlem ducks the doors' music (Q13).
-    // The doors' voices by hand (`voicePlay`): only there.
-    ['before', { scene: 'before' }, ['hold', 'roundIntro', 'resumeAt', 'throw', 'soundTest', 'voicePlay']],
+    ['before', { scene: 'before' }, ['hold', 'roundIntro', 'resumeAt', 'throw', 'soundTest']],
     // A round's intro plays its intro track, not a set (D129).
     ['roundStart, introduced', { scene: 'roundStart', introduced: true }, ['newRound']],
     // Enrere at an intro out of a Break goes back to it (F56).
@@ -111,8 +110,10 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
   for (const [name, partial, extra] of cases) {
     const ctx: SceneContext = { celebrating: null, introduced: false, paused: false, ...partial };
     const allowed = COMMAND_NAMES.filter((cmd) => sceneAllows(cmd, ctx)).sort();
-    // voiceSkip anywhere; padHold (the drum roll, D203) anywhere but Pausa.
-    assert.deepEqual(allowed, [...ANY, 'voiceSkip', ...(ctx.paused ? [] : ['padHold' as const]), ...extra].sort(), name);
+    // padHold (the drum roll, D203) anywhere but Pausa; «Anunci» (5 Dec 2026) wherever Parlem acts, and in Pausa (D128:
+    // its Parlem is on).
+    const announce = ctx.paused || extra.includes('hold') ? ['announce' as const] : [];
+    assert.deepEqual(allowed, [...ANY, ...(ctx.paused ? [] : ['padHold' as const]), ...announce, ...extra].sort(), name);
   }
 });
 

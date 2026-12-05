@@ -11,7 +11,7 @@
     (Comprovacions › Preparació, F1).
   The remote's card also has the shake gesture's switch (D144, D148; the Consola-Menu board). The night's card is
   followed by «Cartrons venuts» (CardsAdd, D234: «Afegeix» the sold cards, «Treu» one entered by mistake). Under the
-  three columns, across them: «Sons automàtics» (AutoSounds, D237; the «Última volta» and voices switches live there
+  three columns, across them: «Sons automàtics» (AutoSounds, D237; the «Última volta» switch lives there
   now), «Prova de so» (SoundTest, D229) and the volume sliders (VolumeSliders; D139).
   Panic and "Acabar la nit" sit apart at the bottom, in a danger zone under a hazard stripe.
   The design system's Sheet (packages/ui/components, C3) from the right edge (origin side-right, hook menu-sheet): ✕

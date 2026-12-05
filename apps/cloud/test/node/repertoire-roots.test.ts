@@ -44,7 +44,7 @@ test("the default repertoire's data and cache roots leave the shared music to it
   const roots = repertoireRoots(repertoire('default', OUT, CACHE));
   const cache = roots.find((r) => r.root === 'cache');
   const data = roots.find((r) => r.root === 'data');
-  for (const shared of ['interval/some-track.flac', 'hold/loop.flac', 'voice/doors-60.flac']) assert.equal(cache?.exclude?.(shared), true, shared);
+  for (const shared of ['interval/some-track.flac', 'hold/loop.flac', 'voice/chime.flac']) assert.equal(cache?.exclude?.(shared), true, shared);
   for (const shared of ['interval/index.json', 'hold/index.json', 'voice/index.json']) assert.equal(data?.exclude?.(shared), true, shared);
   assert.equal(cache?.exclude?.('1/mix.flac'), false, "a song's own files stay");
   assert.equal(cache?.exclude?.('repertoires/2026/1/mix.flac'), true, "another repertoire's files: its own push");
@@ -68,7 +68,7 @@ test('never synced: the relay\'s pairing token, the download tools, the listenin
 test('the cloud accepts the shared roots in sync paths', () => {
   assert.equal(isSyncPath('interval-cache/some-track.flac'), true);
   assert.equal(isSyncPath('interval-data/index.json'), true);
-  assert.equal(isSyncPath('voice-cache/doors-60.flac'), true);
+  assert.equal(isSyncPath('voice-cache/chime.flac'), true);
   assert.equal(isSyncPath('voice-data/index.json'), true);
   assert.equal(isSyncPath('interval/index.json'), false, 'unknown roots stay refused');
 });

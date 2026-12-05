@@ -151,10 +151,8 @@ export function baseState(now: number): FullState {
     prizes: revealedUpTo(3),
     throwSong: null,
     throwSongs: FIXTURE_THROW_SONGS,
-    // The voices (D198, D202–D204): none playing, no doors cue to come, none played (`voicePlay`'s «Repeteix»).
-    voice: null,
-    voiceNext: null,
-    voiceLast: null,
+    // «Anunci»'s chime (5 Dec 2026): not ringing.
+    chime: null,
     lastRound: false,
     finale: null,
     outOfPlay: null,
@@ -709,25 +707,6 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = FIXTURES.before(now).state as FullState;
     return { state: { ...s, status: 'playing', intervalMusic: { set: 'breaks', track: { title: 'All I Want for Christmas Is You', artist: 'Mariah Carey', index: 1, count: 24, cover: '/intervalcovers/breaks/all-i-want-for-christmas-is-you-mariah-carey.jpg', sinceMs: now - 50000 } } } };
   },
-  /** At the doors with their music (beforeMusic), the doors' voices (the user, 4 Dec 2026): doors-30 played, doors-15
-   *  next, in 3:12; the doors panel's «Propera veu», «Fes-la sonar ara» and «Repeteix · 30 min». */
-  beforeVoices: (now) => {
-    const s = FIXTURES.beforeMusic(now).state as FullState;
-    return { state: { ...s, voiceNext: { cue: 'doors-15', atMs: now + 192_000 }, voiceLast: { cue: 'doors-30', atMs: now - 708_000 } } };
-  },
-  /** beforeVoices with doors-15 playing, 12 s into its 25 s (the Consola-Veus-Redoble board's frame ②): «Ara sona» names
-   *  it, with «Salta la veu»; doors-5 is next. */
-  beforeVoicePlaying: (now) => {
-    const s = FIXTURES.beforeMusic(now).state as FullState;
-    return {
-      state: {
-        ...s,
-        voice: { cue: 'doors-15', sinceMs: now - 12_000, durationMs: 25_100 },
-        voiceNext: { cue: 'doors-5', atMs: now + 588_000 },
-        voiceLast: { cue: 'doors-15', atMs: now - 12_000 },
-      },
-    };
-  },
   roundStart: (now) => {
     const s = baseState(now);
     return {
@@ -1076,10 +1055,29 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = FIXTURES.stay(now).state as FullState;
     return { state: { ...s, twoLevelHeld: { button: 'stay', clientId: 'Mobil_admin-x1y2', label: 'Mobil_admin-x1y2', sinceMs: now - 2000 } } };
   },
-  /** Parlem held on another console (the «Tauleta»), toward Pausa, while Parlem is on. */
+  /** Parlem held on another console (the «Tauleta»), toward Pausa, while Parlem is on: «Anunci» is locked with it. */
   holdHeldElsewhere: (now) => {
     const s = FIXTURES.hold(now).state as FullState;
     return { state: { ...s, twoLevelHeld: { button: 'hold', clientId: 'Tauleta-7k2m', label: 'Tauleta-7k2m', sinceMs: now - 600 } } };
+  },
+  /** «Anunci» (5 Dec 2026) pressed 1.5 s ago in play: Parlem is on and the chime rings, 6 s long (the user's): «Anunci» lit,
+   *  its bell swinging, Parlem pressed. */
+  announce: (now) => {
+    const s = FIXTURES.hold(now).state as FullState;
+    return { state: { ...s, hold: { sinceMs: now - 1500, reason: 'hold', holdMusic: false, ducked: true }, chime: { sinceMs: now - 1250, durationMs: 6000 } } };
+  },
+  /** In play, auto-advancing; 2 s in, «Anunci» (as if pressed: the demo sends nothing back): Parlem comes on and the chime
+   *  rings for its 6 s, then only Parlem stays on. The recording of a tap. */
+  announceTap: (now) => {
+    const s = baseState(now);
+    const ringing = withFlow(s, { status: 'hold', autoAtMs: null, comingSpin: null, hold: { sinceMs: now + 2000, reason: 'hold', holdMusic: false, ducked: true }, chime: { sinceMs: now + 2250, durationMs: 6000 } });
+    const rung = withFlow(s, { status: 'hold', autoAtMs: null, comingSpin: null, hold: { sinceMs: now + 2000, reason: 'hold', holdMusic: false, ducked: true }, chime: null });
+    return { state: s, events: [{ afterMs: 2000, event: { ...ringing, seq: 2 } }, { afterMs: 8250, event: { ...rung, seq: 3 } }] };
+  },
+  /** At the doors with their music, «Anunci» pressed 1 s ago: the doors' Parlem on (`sceneParlem`) and the chime ringing. */
+  beforeAnnounce: (now) => {
+    const s = FIXTURES.beforeMusic(now).state as FullState;
+    return { state: { ...s, sceneParlem: true, chime: { sinceMs: now - 750, durationMs: 6000 } } };
   },
   /** In play; 1.5 s in, Pausa starts (A's badge glides to «Acaba la pausa», D128), and 4 s later it ends. */
   pauseStart: (now) => {
@@ -1094,11 +1092,11 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = FIXTURES.interval(now).state as FullState;
     return { state: { ...s, intervalMusic: { set: 'pausa', track: { title: 'Snowman', artist: 'Sia', index: 2, count: 18, cover: null, sinceMs: now - 12000 } } } };
   },
-  /** At the doors, the PA's sound test playing «Cançons amb Parlem» (D229), with the voices and the drum's ticks off
-   *  (D237: «Sons automàtics»). */
+  /** At the doors, the PA's sound test playing «Cançons amb Parlem» (D229), with the drum's ticks off (D237: «Sons
+   *  automàtics»). */
   soundTest: (now) => {
     const s = FIXTURES.before(now).state as FullState;
-    return { state: { ...s, soundTest: { kind: 'songsParlem', sinceMs: now - 4000 }, game: { ...s.game, autoSounds: { ...AUTO_SOUNDS_DEFAULT, voices: false, drumTicks: false } } } };
+    return { state: { ...s, soundTest: { kind: 'songsParlem', sinceMs: now - 4000 }, game: { ...s.game, autoSounds: { ...AUTO_SOUNDS_DEFAULT, drumTicks: false } } } };
   },
   /** The sound test on the drum's ticks, which are off in «Sons automàtics»: the test plays them anyway, and the step
    *  says «apagat a Sons automàtics». */

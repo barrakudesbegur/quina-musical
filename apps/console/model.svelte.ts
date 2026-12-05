@@ -22,7 +22,8 @@ import { resolveLabel, resolveTheme, normalizeLabel } from './logic/device.ts';
 import { EMPTY_LANDING_LOG, countedSongs, recordLandings, roundCards, roundKey, type LandingLog } from './logic/future.ts';
 import { cardsInPlay } from './logic/possible-winners.ts';
 import { addAnswer, refusalError, removeAnswer, type CardsAddOutcome } from './logic/cards-add.ts';
-import { LockPresses, NO_PRESSES, consoleIds, heldByOther, holderName, isLockRefusal, isOwnId, lockedBy, type LockSource, type OwnPresses } from './logic/two-level-lock.ts';
+import { LOCK_BUTTON, LockPresses, NO_PRESSES, consoleIds, heldByOther, holderName, isLockRefusal, isOwnId, lockedBy, type LockSource, type OwnPresses } from './logic/two-level-lock.ts';
+import { padLockedMode, type HoldMode } from './logic/hold-modes.ts';
 import { NO_PAD_OPEN, NO_PAD_PRESSES, ownPad, padElsewhere, padOpenStep, padPressStep, type OwnPad, type PadOpenMemory, type PadPressesSeen } from './logic/pad-open.ts';
 import {
   addTyped,
@@ -667,6 +668,18 @@ export class ConsoleModel {
   /** Who holds `button` on another console (its label), while it's locked here; else null. Reactive. */
   heldElsewhere(button: TwoLevelButton): string | null {
     return lockedBy(this.show.state?.twoLevelHeld, button, { clientId: this.clientId, presses: this.ownPresses, consoles: this.consoles }, this.show.now, CONSOLE.lock);
+  }
+
+  /**
+   * Parlem's (`talk`) or Aguanta's (`stay`) button locked here, by this console's name for the holder, else null: held on
+   * another console (D234, `held`), or, in play, kept on by another console's open pad (Q33, `pad`). «Anunci» takes
+   * Parlem's. Reactive.
+   */
+  holdLock(mode: HoldMode): { by: string; why: 'held' | 'pad' } | null {
+    const label = this.heldElsewhere(LOCK_BUTTON[mode]);
+    if (label !== null) return { by: holderName(label, CONSOLE.labelPresets) ?? S.cluster.anotherConsole, why: 'held' };
+    const pad = this.padOpenBy;
+    return pad !== null && padLockedMode(this.show.state, true) === mode ? { by: pad, why: 'pad' } : null;
   }
 
   /** «Cartrons venuts»' «Afegeix»: the typed cards go to the engine, which merges them (D234). False when not sent. */

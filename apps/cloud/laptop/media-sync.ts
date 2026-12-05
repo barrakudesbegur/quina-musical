@@ -9,7 +9,7 @@
 // - Pull: read the manifest and, for each path missing or different here, fetch its blob into `<file>.part`, check
 //   its size and SHA-256, then rename it into place; a blob several paths share is fetched once (or copied from an
 //   identical file already here). It never deletes anything local, and a pull run again resumes where it stopped.
-// - Prune: the blobs no manifest names (a replaced voice, an old hook, a dropped repertoire), deleted only with --yes.
+// - Prune: the blobs no manifest names (a replaced recording, an old hook, a dropped repertoire), deleted only with --yes.
 // Every request is tried again on a failure that may pass (a network error, HTTP 5xx or 429, a download cut off),
 // up to MEDIA_SYNC.attempts times with full-jitter backoff; any other answer (401/403: the token; 400, 409, 413) stops
 // at once.

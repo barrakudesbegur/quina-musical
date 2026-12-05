@@ -49,7 +49,7 @@ const near = (value: number, rest: number) => Math.abs(value - rest) <= Math.max
 
 /**
  * The playing song's chain and the shared nodes it plays through: its deck's source gain, rate, filters, fader and
- * sends; the music bus, its high-pass, the Hold, Check, throw and voice ducks, the master, and the echo's and reverb's
+ * sends; the music bus, its high-pass, the Hold, Check and throw ducks, the master, and the echo's and reverb's
  * returns. Each against where audio/deck.ts and audio/graph.ts build it (the sliders at 100%). `ducked`: the Hold's duck
  * is expected (Parlem).
  */
@@ -62,7 +62,6 @@ export function probe(run: EngineRun, what: string, { ducked = false } = {}): Pr
     ['musicBus', g.musicBus.gain.value, 1],
     ['checkDuck.music', g.checkDuck.music.gain.value, 1],
     ['throwDuck', g.throwDuck.gain.value, 1],
-    ['voiceDuck', g.voiceDuck.gain.value, 1],
     ['master', g.master.gain.value, 1],
     ['echo.return', g.echo.ret.gain.value, 1],
     ['reverb.return', g.reverb.ret.gain.value, 1],

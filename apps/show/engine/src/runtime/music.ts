@@ -110,7 +110,6 @@ export function stopAll(core: EngineCore, fadeSec: number): void {
   core.checkPlayer.cancel();
   core.winningLoop.stop({ fadeSec });
   core.throwPlayer.stop(now, fadeSec);
-  core.voicePlayer.stop();
   core.drumRoll.stopNow();
   if (core.paused?.deck) decks.push(core.paused.deck);
   core.paused = null;

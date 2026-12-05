@@ -2,7 +2,7 @@
 // engine journals them in the Game's settings, and the cloud folds the newest into the plan, so a rehearsal's tuning
 // carries to the next Game (the night's `&fresh=1`) and the edition file can take it back. Only the journal changes
 // them: a plan saved from Admin or the laptop keeps the cloud's, so a stale copy can't undo a slider move. Pure.
-import { VOLUME_KEYS, type GamePlan, type JournalEntry, type VolumeKey } from '@quina/protocol';
+import { VOLUME_KEYS, currentVolumeKeys, type GamePlan, type JournalEntry, type VolumeKey } from '@quina/protocol';
 
 export type PlanVolumes = Partial<Record<VolumeKey, number>>;
 
@@ -32,11 +32,13 @@ export function keepingVolumes(plan: GamePlan, current: GamePlan | null): GamePl
   return current?.volumes ? { ...rest, volumes: current.volumes } : rest;
 }
 
-/** The known keys only, in VOLUME_KEYS order, so the same volumes always serialize the same. */
+/** The known keys only, in VOLUME_KEYS order, so the same volumes always serialize the same. A slider saved under its old
+ *  key (RENAMED_VOLUME_KEYS: `voices`, before 5 Dec 2026) counts as its new one. */
 function inOrder(volumes: Partial<Record<string, number>>): PlanVolumes {
+  const current = currentVolumeKeys(volumes);
   const out: PlanVolumes = {};
   for (const key of VOLUME_KEYS) {
-    const percent = volumes[key];
+    const percent = current[key];
     if (typeof percent === 'number') out[key] = percent;
   }
   return out;

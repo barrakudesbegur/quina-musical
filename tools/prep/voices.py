@@ -1,21 +1,19 @@
-"""The automatic voice cues (D198, D202–D204): each cue and lead sound at one loudness, ready for the show.
+"""«Anunci»'s chime, at its level, ready for the show (the user, 5 Dec 2026: "an anouncement button, that plays the chime").
 
-Every name (the protocol's VOICE_CUES, and VOICE_LEADS: the `chime`) comes from the user's recording,
-data/media/voice/<name>.<mp3|m4a|wav|flac|ogg|opus>, when there is one, else from a placeholder made here: the voice by
-macOS `say` (Spanish "Mónica" reading the Catalan line, the system voice without her), the chime as tones. Each is
-decoded to 48 kHz stereo FLAC in data/cache/voice/<name>.flac, at TARGET_LUFS (the short chime by its peak), and listed
-in data/out/voice/index.json:
+The chime comes from the user's recording, data/media/voice/chime.<mp3|m4a|wav|flac|ogg|opus>, when there is one, else
+from a placeholder made here (two soft tones). It is decoded to 48 kHz stereo FLAC in data/cache/voice/chime.flac,
+normalized by its peak, and listed in data/out/voice/index.json:
 
     {"schemaVersion": 1, "voices": [{"name", "durationSec", "placeholder", "source"}]}
 
-`placeholder: true` marks what's still to record (the laptop's preflight warns about it). Placeholders never go in
-data/media/voice/, so only the recordings are synced. A name is redone when its source is newer than its output (or it
-changes between a recording and a placeholder); `--force` redoes all. The index lists only today's names, and a prepared
-file of a name the show no longer plays (the round names, the Descans line and the rounds' fanfare, dropped on 4 Dec
-2026) is removed from data/cache/voice/, so the media sync and the relay carry none; its recording, if any, stays in
-data/media/voice/.
+`placeholder: true` marks a chime still to record (the laptop's preflight warns about it). Placeholders never go in
+data/media/voice/, so only the recording is synced. It is redone when its source is newer than its output (or it changes
+between a recording and a placeholder); `--force` redoes it. The folders and the index keep the names of the voice cues
+they held until 5 Dec 2026, when the presenters took those lines over: a prepared file of any other name (the doors'
+countdown, the night's opening, the goodbye, and the older round names) is removed from data/cache/voice/ and from the
+index, so the media sync and the relay carry none; their recordings, if any, stay in data/media/voice/.
 
-    tools/prep/.venv/bin/python tools/prep/voices.py [--force] [--only NAME ...]
+    tools/prep/.venv/bin/python tools/prep/voices.py [--force]
 """
 from __future__ import annotations
 
@@ -32,32 +30,16 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).parent))
 import repertoire as repertoires  # noqa: E402
-from steps import loudness as loud_step  # noqa: E402
 
 SR = 48000
 SOURCE_DIR = repertoires.MEDIA / "voice"
 CACHE_DIR = repertoires.CACHE / "voice"
 OUT_DIR = repertoires.OUT / "voice"
 AUDIO_EXTS = (".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus")
-# A lead sound is short: by its peak, a little under the voice.
-LEAD_PEAK_DBFS = -6.0
-PLACEHOLDER_VOICE = "Mónica"
-
-# The protocol's VOICE_CUES (packages/protocol/vocabulary.ts), in its order, with each placeholder's line; the show's
-# tests check they match.
-LINES: dict[str, str] = {
-    "doors-60": "Falta una hora per començar la Quina!",
-    "doors-45": "Falten quaranta-cinc minuts per començar!",
-    "doors-30": "Falten trenta minuts per començar!",
-    "doors-15": "Falten quinze minuts! Encara sou a temps de comprar cartrons!",
-    "doors-5": "Falten cinc minuts per començar!",
-    "doors-3": "Falten tres minuts! Seieu, que comencem!",
-    "start": "Benvinguts i benvingudes a la Quina Quina!",
-    "goodbye": "Gràcies per venir! Fins l'any que ve!",
-}
-# The protocol's VOICE_LEADS.
-LEADS = ("chime",)
-NAMES = (*LINES, *LEADS)
+# The chime by its peak: short, and played on its own slider («Campaneta»).
+PEAK_DBFS = -6.0
+# The one name prepared here, as the engine fetches it (/voiceaudio/chime.flac; the show's tests check it).
+NAMES = ("chime",)
 
 
 def source_of(name: str) -> Path | None:
@@ -90,29 +72,15 @@ def tone(freqs_secs: list[tuple[float, float]], gap: float = 0.0) -> np.ndarray:
     return np.stack([mono, mono], axis=1)
 
 
-def placeholder(name: str) -> np.ndarray:
-    if name == "chime":
-        return tone([(1046.5, 0.35), (1318.5, 0.6)], gap=0.02)
-    with tempfile.TemporaryDirectory() as tmp:
-        aiff = Path(tmp) / "say.aiff"
-        voices = subprocess.run(["say", "-v", "?"], capture_output=True, text=True).stdout
-        cmd = ["say", "-o", str(aiff), LINES[name]]
-        if PLACEHOLDER_VOICE in voices:
-            cmd[1:1] = ["-v", PLACEHOLDER_VOICE]
-        subprocess.run(cmd, check=True)
-        return decode(aiff)
+def placeholder() -> np.ndarray:
+    """Two soft rising tones, until the user's recording is there."""
+    return tone([(1046.5, 0.35), (1318.5, 0.6)], gap=0.02)
 
 
-def level(signal: np.ndarray, name: str) -> np.ndarray:
-    """A voice at TARGET_LUFS; a lead sound by its peak."""
-    if name in LEADS:
-        peak = float(np.max(np.abs(signal))) or 1.0
-        return signal * (10 ** (LEAD_PEAK_DBFS / 20) / peak)
-    lufs = loud_step.integrated(signal, SR)
-    gain = loud_step.gain_to_target(lufs)
-    out = signal * 10 ** (gain / 20)
-    peak = float(np.max(np.abs(out)))
-    return out / peak * 0.89 if peak > 0.89 else out
+def level(signal: np.ndarray) -> np.ndarray:
+    """The chime by its peak (PEAK_DBFS)."""
+    peak = float(np.max(np.abs(signal))) or 1.0
+    return signal * (10 ** (PEAK_DBFS / 20) / peak)
 
 
 def prepare(name: str, force: bool, previous: dict) -> dict:
@@ -124,7 +92,7 @@ def prepare(name: str, force: bool, previous: dict) -> dict:
              and (is_placeholder or flac.stat().st_mtime >= src.stat().st_mtime))
     if fresh and not force:
         return was
-    signal = level(placeholder(name) if is_placeholder else decode(src), name)
+    signal = level(placeholder() if is_placeholder else decode(src))
     flac.parent.mkdir(parents=True, exist_ok=True)
     tmp = flac.with_suffix(".tmp.flac")
     sf.write(tmp, signal.astype(np.float32), SR, subtype="PCM_16", format="FLAC")
@@ -144,8 +112,7 @@ def prune() -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--force", action="store_true", help="redo every name")
-    ap.add_argument("--only", nargs="*", default=None, help="just these names")
+    ap.add_argument("--force", action="store_true", help="redo the chime")
     args = ap.parse_args(argv)
     if shutil.which("ffmpeg") is None:
         print("voices: ffmpeg is needed", file=sys.stderr)
@@ -154,12 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     previous = {}
     if index_path.exists():
         previous = {v["name"]: v for v in json.loads(index_path.read_text()).get("voices", [])}
-    names = [n for n in NAMES if not args.only or n in args.only]
     rows = {**previous}
-    for name in names:
-        if source_of(name) is None and name not in LEADS and shutil.which("say") is None:
-            print(f"voices: {name}: no recording and no `say` for a placeholder", file=sys.stderr)
-            continue
+    for name in NAMES:
         rows[name] = prepare(name, args.force, previous)
     ordered = [rows[n] for n in NAMES if n in rows]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -170,9 +133,9 @@ def main(argv: list[str] | None = None) -> int:
     if gone:
         print(f"voices: {len(gone)} no longer played, out of the index and "
               f"{repertoires.display(CACHE_DIR, repertoires.REPO)}: {', '.join(gone)}")
-    placeholders = sum(1 for v in ordered if v["placeholder"])
-    print(f"voices: {len(ordered)} ready in {repertoires.display(CACHE_DIR, repertoires.REPO)}"
-          + (f", {placeholders} placeholders (record them into {repertoires.display(SOURCE_DIR, repertoires.REPO)})" if placeholders else ""))
+    tone_only = any(v["placeholder"] for v in ordered)
+    print(f"voices: the chime ready in {repertoires.display(CACHE_DIR, repertoires.REPO)}"
+          + (f", a placeholder (record it into {repertoires.display(SOURCE_DIR, repertoires.REPO)})" if tone_only else ""))
     return 0
 
 

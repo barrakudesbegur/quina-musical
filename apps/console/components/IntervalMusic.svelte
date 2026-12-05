@@ -13,11 +13,7 @@
   breaks' own. «Salta la cançó» is a plain button at its right (F49: "salta canco can be just a button, and at the right
   of the pool selector, not over it"), in the DS's busy look (held down, its three dots stepping, here in its icon's
   place) from the press until the new track takes over (its `sinceMs` changes), or CONSOLE.intervalSkipBusyMs at most.
-  At the doors, while one of their voices plays (`voice`, a doors cue; the Consola-Veus-Redoble board's frame ②), the
-  panel names it instead: the voice's tile, «Portes · 15 min», then the «Veu» chip starting the line with its progress
-  («0:12 de 1:40») and the track it dipped («A sota, baixada: …»); «Salta la veu» (`voiceSkip`) in the skip's place,
-  and the music comes back up. The doors panel (BeforePanel) has the next voice and its buttons.
-  The cover crossfades when the track (or the throw song, or the voice) changes. Motion: ANIMATIONS.md ›
+  The cover crossfades when the track (or the throw song) changes. Motion: ANIMATIONS.md ›
   break-set-pick, music-skip, music-cover-swap.
   Layout: the song keeps a usable width (12rem); where the picker and the skip don't fit beside it (the tablet's
   1180 × 820 and 1280 × 800), the two go together to a row of their own under the song, the skip still at the
@@ -31,10 +27,7 @@
   import { getConsole } from '../context.ts';
   import { ACTIONS, BREAK_SET_OPTIONS } from '../actions.ts';
   import { isBreakSet } from '../logic/scene.ts';
-  import { cueWhen, doorsVoicePlaying } from '../logic/doors-voices.ts';
-  import { formatCountdown } from '../../../packages/rules/time.ts';
   import Button from '../../../packages/ui/components/Button.svelte';
-  import Chip from '../../../packages/ui/components/Chip.svelte';
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import { S } from '../strings.ts';
   import Cover from './Cover.svelte';
@@ -49,15 +42,11 @@
   const playingThrow = $derived(thrown?.playing ? thrown : null);
   /** The Descans' picker: in a break, while one of its two sets plays. */
   const pickable = $derived(model.show.flow.scene === 'interval' && music !== null && isBreakSet(music.set));
-  /** A doors voice playing over the doors' music: the panel names it (the Consola-Veus-Redoble board). */
-  const voice = $derived(model.show.state && model.show.flow.scene === 'before' ? doorsVoicePlaying(model.show.state, model.show.now) : null);
-  /** The picture on show, and what it belongs to: a new one crossfades in (music-cover-swap). The voice's is its tile. */
+  /** The picture on show, and what it belongs to: a new one crossfades in (music-cover-swap). */
   const cover = $derived(
-    voice
-      ? { key: `voice:${voice.cue}`, src: null }
-      : playingThrow
-        ? { key: `throw:${playingThrow.song}`, src: playingThrow.cover }
-        : { key: track ? `track:${track.sinceMs}` : 'none', src: track?.cover ?? null },
+    playingThrow
+      ? { key: `throw:${playingThrow.song}`, src: playingThrow.cover }
+      : { key: track ? `track:${track.sinceMs}` : 'none', src: track?.cover ?? null },
   );
 
   /** «Salta la cançó» pressed: the track it skips (its start) and when; busy until another takes over. */
@@ -71,14 +60,14 @@
 </script>
 
 {#if music}
-  <section class="panel now-playing interval-music" aria-labelledby="{uid}-title" data-set={music.set} data-voice={voice ? 'playing' : undefined} data-throw={!voice && thrown ? (thrown.playing ? 'playing' : 'stopped') : undefined}>
+  <section class="panel now-playing interval-music" aria-labelledby="{uid}-title" data-set={music.set} data-throw={thrown ? (thrown.playing ? 'playing' : 'stopped') : undefined}>
     <span class="interval-music__covers" data-anim="music-cover-swap">
       {#key cover.key}
         <span class="interval-music__cover" in:fade={{ duration: CONSOLE.coverSwapMs }} out:fade={{ duration: CONSOLE.coverSwapMs }}>
           {#if cover.src}
             <Cover songId={null} src={cover.src} size="md" />
           {:else}
-            <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name={voice ? 'voice' : 'music'} alone /></span>
+            <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name="music" alone /></span>
           {/if}
         </span>
       {/key}
@@ -86,14 +75,7 @@
     <div class="interval-music__body">
       <div class="now-playing__song">
         <h2 class="visually-hidden" id="{uid}-title">{S.intervalMusic.title}</h2>
-        {#if voice}
-          <p class="now-playing__name interval-music__line" data-testid="voice-now">{S.voices.line(S.voices.when(cueWhen(voice.cue)))}</p>
-          <p class="now-playing__artist interval-music__line">
-            <Chip class="interval-music__chip" size="s" color="cyan" variant="solid" label={S.voices.chip} />
-            <span class="interval-music__progress">{S.voices.progress(formatCountdown(voice.elapsedSec), voice.durationSec === null ? null : formatCountdown(voice.durationSec))}</span>
-            · {track ? S.voices.under(track.title) : S.voices.underNone}
-          </p>
-        {:else if playingThrow}
+        {#if playingThrow}
           <p class="now-playing__name interval-music__line">{playingThrow.title}</p>
           <p class="now-playing__artist interval-music__line"><ThrowChip song={playingThrow.song} />{playingThrow.artist ?? ''}</p>
         {:else if track}
@@ -115,20 +97,15 @@
             onchange={(set) => model.act('intervalSet', { set })}
           />
         {/if}
-        {#if voice}
-          <!-- A doors voice: «Salta la veu» in the skip's place; the music comes back up -->
-          <Button {...ACTIONS.voiceSkip} class="interval-music__skip" data-testid="voice-skip" disabled={!model.can('voiceSkip')} onclick={() => model.act('voiceSkip')} />
-        {:else}
-          <!-- Under a throw song it has nothing to skip: hidden, its place kept, so the row doesn't move -->
-          <Button
-            {...ACTIONS.intervalSkip}
-            class="interval-music__skip"
-            busy={skipping}
-            data-testid="interval-skip"
-            disabled={!model.can('intervalSkip') || !track || playingThrow !== null}
-            onclick={skip}
-          />
-        {/if}
+        <!-- Under a throw song it has nothing to skip: hidden, its place kept, so the row doesn't move -->
+        <Button
+          {...ACTIONS.intervalSkip}
+          class="interval-music__skip"
+          busy={skipping}
+          data-testid="interval-skip"
+          disabled={!model.can('intervalSkip') || !track || playingThrow !== null}
+          onclick={skip}
+        />
       </div>
     </div>
   </section>
@@ -184,15 +161,10 @@
     overflow-wrap: normal;
   }
 
-  /* A throw song's chip starts the artist's line (F48), in the line's height: the panel keeps its height; so does a
-     voice's «Veu» */
-  .interval-music__line > :global(:is(.throw-chip, .interval-music__chip)) {
+  /* A throw song's chip starts the artist's line (F48), in the line's height: the panel keeps its height */
+  .interval-music__line > :global(.throw-chip) {
     margin-inline-end: 0.4em;
     vertical-align: middle;
-  }
-
-  .interval-music__progress {
-    font-variant-numeric: tabular-nums;
   }
 
   /* The picker, then «Salta la cançó» at its right (F49), always on one row */

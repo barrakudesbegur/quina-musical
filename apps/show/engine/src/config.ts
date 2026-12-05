@@ -1091,45 +1091,15 @@ export const THROW = Object.freeze({
 });
 
 /**
- * The automatic voice cues (D198, D202–D204): the chime and a voice line (the night's opening: its line alone), the music
- * dipping under them. A presenter's press (the night's opening on roundIntro, endGame) plays its cue at once; the timed
- * ones (the doors' countdown) wait for a quiet moment and are dropped after `maxWaitSec`, since a late one would be wrong.
+ * The chime «Anunci» rings (`announce`, the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters
+ * parlem mode"): the user's recording (data/media/voice/chime.wav, 6.0 s: hits 0.4 s apart up to about 2.0 s, then a
+ * long decay), prepared by tools/prep/voices.py, on its own slider (`chime`, «Campaneta») over the music Parlem ducks.
  */
-export const VOICE = Object.freeze({
-  /**
-   * A cue's voice plays this much louder than its file (the chime stays as it is). The files sit at about −17 to −19
-   * LUFS (tools/prep/voices.py aims at −14 but stops at a −1 dBFS peak), the doors' music's loudest at the same level
-   * once the set's −6 dB is applied, so the voice was no louder than the music it spoke over (the user, 4 Dec 2026:
-   * "voices should vave a way higher volume"): −1.5 to +1.4 dB against its loudest 3 s. With this every voice is 5.4
-   * (doors-3, the quietest) to 8.3 dB (start) over the loudest the doors' music gets with no cue, about
-   * `voiceOverMusicDb`, and 23–26 dB over the music ducked under it (tests/node-audio/voice.test.ts renders them all);
-   * the limiter takes the voice's few peaks.
-   */
-  voiceGainDb: 7,
-  voiceOverMusicDb: 6,
-  /**
-   * The music dips this far under a cue, over `duckSec`, and comes back over `releaseSec` after it, both even in dB
-   * (an exponential ramp: no step at the end of the release). −14 dB left the music too loud under the voice (the user,
-   * 4 Dec 2026: "when voices play, the background song is too loud").
-   */
-  duckDb: -18,
-  duckSec: 0.3,
-  releaseSec: 1.5,
-  /** A cue starts this far ahead, so the duck is under way. */
+export const CHIME = Object.freeze({
+  /** It rings this far after the press, so Parlem's duck (HOLD.duckSec) is under way under its first hit. */
   leadSec: 0.25,
-  /**
-   * The voice comes in this far into the chime, whose tail rings on under it (the user, 4 Dec 2026: "dont trim the chime
-   * sound, simply overlap them on the right time"). It belongs to the chime the user recorded on 4 Dec
-   * (data/media/voice/chime.wav, 6.0 s: its hits 0.4 s apart up to about 2.0 s, then a long decay): one beat after its
-   * last hit. A shorter chime lets the voice in as it ends. Tuned by ear at the listening pass (U13).
-   */
-  chimeVoiceAtSec: 2.4,
-  /** A timed cue waits at most this long for a quiet moment. */
-  maxWaitSec: 60,
-  /** A cue the runtime never reports ended (a missing file) ends by itself after this long. */
-  maxCueSec: 20,
-  /** The doors' countdown: minutes before the plan's start (U176: the 3 may go). */
-  doorsMinutes: [60, 45, 30, 15, 5, 3] as const,
+  /** A ring the runtime never reports ended (its file missing, the audio stalled) ends by itself after this long. */
+  maxSec: 12,
 });
 
 /**

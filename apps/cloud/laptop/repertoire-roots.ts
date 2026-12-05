@@ -20,8 +20,9 @@ export function repertoireRoots(repertoire: Repertoire): RootDir[] {
     // The Interval playlist, shared by every repertoire like the Hold music (the relay serves it from these folders).
     { root: 'interval-cache', dir: path.join(CACHE, 'interval') },
     { root: 'interval-data', dir: path.join(OUT, 'interval') },
-    // The voice cues (D198, D202–D204), shared too: tools/prep/voices.py prepares them from the user's recordings
-    // (data/media/voice/, never synced) into these folders, which the relay serves.
+    // «Anunci»'s chime, shared too: tools/prep/voices.py prepares it from the user's recording (data/media/voice/, never
+    // synced) into these folders, which the relay serves. The folders keep the name of the voice cues they held until
+    // 5 Dec 2026.
     { root: 'voice-cache', dir: path.join(CACHE, 'voice') },
     { root: 'voice-data', dir: path.join(OUT, 'voice') },
     { root: 'fx', dir: path.join(MEDIA, 'fx') },

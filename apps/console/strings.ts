@@ -10,7 +10,6 @@ import type { AnyCommandName, CelebrationMusic, ClaimStatus, WinKind } from '../
 import type { HeaderChip, LinkName, LinkState } from './logic/status.ts';
 import type { RecoveryNotice } from './logic/pace-panel.ts';
 import type { ChartGap } from './logic/future.ts';
-import type { VoiceWait } from './logic/doors-voices.ts';
 import type { VolumeGroup } from './logic/volumes.ts';
 import type { FinalePadMode, FinaleRefusal, FinaleSize, FinaleTabView, FinaleVerdict } from './logic/finale.ts';
 import { STANDING_LIST_MAX } from '@quina/protocol';
@@ -95,6 +94,11 @@ export const S = {
     next: CA.concepts.next,
     talk: CA.concepts.hold,
     talkNote: 'toca: la música baixa',
+    /** «Anunci» (5 Dec 2026), narrow before Parlem: the bell over the word, no note. Spoken: what a tap does. */
+    announce: CA.concepts.announce,
+    announceLong: 'Anunci: sona la campaneta i es posa Parlem',
+    /** Spoken while the chime rings: a tap does nothing until it ends. */
+    announceRinging: 'Anunci: sona la campaneta',
     stay: CA.concepts.stay,
     stayNote: 'toca: la cançó segueix',
     /** A pressed Parlem or Aguanta: pressing it again releases the Hold. */
@@ -660,7 +664,7 @@ export const S = {
       pausa: { label: 'Música de la pausa', note: null },
       holdMusic: { label: "Música d'espera", note: null }, // not shown: no sound since D366 (the key stays for old plans)
       end: { label: 'Música del final', note: null },
-      voices: { label: 'Veus', note: "El compte enrere de les portes, l'obertura de la nit i el comiat" },
+      chime: { label: 'Campaneta', note: "La de l'Anunci, sobre la música baixa" },
       throws: { label: 'Llançament i tempesta', note: 'Un sol control per als dos; més forts que les cançons' },
       win: { label: 'Victòria', note: 'La fanfàrria, la música de victòria i la cançó guanyadora' },
       fail: { label: 'Fallada', note: "La fanfàrria i la música d'error" },
@@ -699,39 +703,6 @@ export const S = {
   },
 
   after: { title: 'Final de la nit', note: CA.thanks },
-
-  /** The doors' voices (D198, D202–D204; the user, 4 Dec 2026): «Ara sona» while one plays, and the doors panel's next
-   *  voice, «Fes-la sonar ara» and «Repeteix». */
-  voices: {
-    /** The chip before the line in «Ara sona» (the Consola-Veus-Redoble board). */
-    chip: 'Veu',
-    /** A doors cue by the time its recording says: «15 min», «1 h». */
-    when: (when: { minutes: number } | { hours: number }) => ('hours' in when ? `${when.hours} h` : `${when.minutes} min`),
-    /** Which line plays: «Portes · 15 min». */
-    line: (when: string) => `Portes · ${when}`,
-    /** What it dipped (the board's «A sota, la música d'entrada, baixada»): the doors' track by name, short enough for
-     *  the tablet's line. */
-    under: (title: string) => `A sota: ${title}`,
-    underNone: "A sota, la música d'entrada, baixada",
-    /** Its progress: «0:12 de 0:25» (the length once the laptop knows it). */
-    progress: (elapsed: string, total: string | null) => (total ? `${elapsed} de ${total}` : elapsed),
-    skip: 'Salta la veu',
-    /** The doors panel's line: «Propera veu: 15 min · 5:45 pm», then «d'aquí a 3:12». */
-    next: 'Propera veu:',
-    nextAt: (when: string, clock: string) => `${when} · ${clock}`,
-    nextIn: (countdown: string) => `d'aquí a ${countdown}`,
-    /** Due, waiting for a quiet moment (D204), and why when the state tells. */
-    waiting: 'Espera un moment tranquil',
-    why: { pause: 'Pausa', voice: 'sona una veu', parlem: 'Parlem', throw: 'Llançament', drumroll: 'redoble' } satisfies Record<VoiceWait, string>,
-    none: "Cap més veu abans de l'inici",
-    off: 'Veus apagades',
-    playNow: 'Fes-la sonar ara',
-    /** «Repeteix», then which one it plays: «Repeteix · 15 min». */
-    repeat: 'Repeteix',
-    repeatCue: (when: string) => `Repeteix · ${when}`,
-    /** The two buttons' group, spoken. */
-    actions: 'Veus de les portes',
-  },
 
   prizes: {
     line: CA.prize.line,
@@ -924,7 +895,6 @@ export const S = {
       finalLap: { label: '«Última volta»', note: "La fanfàrria, un cop per quina, quan arriba l'última volta. Des d'Efectes es pot tocar igualment" },
       winFanfare: { label: 'Fanfàrria de victòria', note: 'La fanfàrria i el cop quan es confirma un premi' },
       failFanfare: { label: 'Fanfàrria de fallada', note: "Quan la comprovació d'un cartró falla" },
-      voices: { label: 'Veus', note: "El compte enrere de les portes, l'obertura de la nit i el comiat" },
     } satisfies Record<AutoSound, { label: string; note: string }>,
   },
 
@@ -951,7 +921,7 @@ export const S = {
       breaks: 'La llista del descans',
       pausa: 'La llista de la pausa',
       end: 'La llista del final',
-      voices: 'Una frase de les portes, amb la campaneta',
+      chime: "La campaneta de l'Anunci",
       throws: 'La cançó del llançament',
       win: 'La música de victòria, amb la fanfàrria',
       fail: 'La música de fallada, amb la fanfàrria',
@@ -1066,8 +1036,6 @@ export const S = {
     /** Next, a Suspens, or letting the round's Hold go, while another console has its claim pad or finalists' pad open
      *  (Q33): the pad holds the round. */
     padOpen: 'hi ha un teclat obert en una consola',
-    /** A voice played by hand while the night's voices are off (☰ → Sons automàtics). */
-    voicesOff: 'les veus estan apagades (☰ → «Sons automàtics»)',
   } satisfies Partial<Record<RejectReason, string>> as Partial<Record<RejectReason, string>>,
   reasonFallback: "l'ordre no s'ha acceptat",
 
@@ -1115,8 +1083,7 @@ export const S = {
     padPress: 'Botó del teclat obert',
     testReset: 'Nova partida',
     testJump: 'Anar a la ronda',
-    voiceSkip: 'Salta la veu',
-    voicePlay: 'Veu de les portes',
+    announce: CA.concepts.announce,
   } satisfies Record<ConsoleCommand, string> as Partial<Record<AnyCommandName, string>>,
   commandFallback: 'Ordre',
 

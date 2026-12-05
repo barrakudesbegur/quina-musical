@@ -2008,12 +2008,13 @@
 .thumb-cluster {
   grid-area: cluster;
   display: grid;
-  /* six columns, so Enrere can take a third of its row and Comprovar the rest */
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* twelve columns, so Enrere can take a third of its row and Comprovar the rest, and «Anunci» a sixth of Parlem's row
+     (5 Dec 2026), Parlem and Aguanta the rest, as wide as each other */
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
-    'back back claim claim claim claim'
-    'talk talk talk stay stay stay'
-    'next next next next next next';
+    'back back back back claim claim claim claim claim claim claim claim'
+    'announce announce talk talk talk talk talk stay stay stay stay stay'
+    'next next next next next next next next next next next next';
   gap: var(--space-2);
   min-height: 0;
 }
@@ -2040,6 +2041,9 @@
 .thumb-cluster__slot--back {
   grid-area: back;
 }
+.thumb-cluster__slot--announce {
+  grid-area: announce;
+}
 .thumb-cluster__slot--talk {
   grid-area: talk;
 }
@@ -2055,10 +2059,9 @@
 
 /* The night's last round: «Tempesta» joins the top row; Enrere keeps its third, Comprovar narrows (D155) */
 .thumb-cluster[data-top] {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
     'back back back back top top top claim claim claim claim claim'
-    'talk talk talk talk talk talk stay stay stay stay stay stay'
+    'announce announce talk talk talk talk talk stay stay stay stay stay'
     'next next next next next next next next next next next next';
 }
 
@@ -2070,34 +2073,46 @@
    button */
 .thumb-cluster[data-layout='doors'] {
   grid-template-areas:
-    'line line line line line line'
-    'talk talk talk stay stay stay'
-    'next next next next next next';
+    'line line line line line line line line line line line line'
+    'announce announce talk talk talk talk talk stay stay stay stay stay'
+    'next next next next next next next next next next next next';
 }
 
-/* A break (D195, F55): Parlem and «Llançament» side by side along the top, short; the Efectes pads where Parlem and
-   Aguanta were; «Introducció» the big button. No Enrere, Comprovar or Aguanta: none can act there */
+/* A break (D195, F55): «Anunci», Parlem and «Llançament» side by side along the top, short; the Efectes pads where
+   Parlem and Aguanta were; «Introducció» the big button. No Enrere, Comprovar or Aguanta: none can act there */
 .thumb-cluster[data-layout='break'] {
   grid-template-areas:
-    'talk talk talk line line line'
-    'fx fx fx fx fx fx'
-    'next next next next next next';
+    'announce announce talk talk talk talk talk line line line line line'
+    'fx fx fx fx fx fx fx fx fx fx fx fx'
+    'next next next next next next next next next next next next';
+}
+
+/* A break on a phone's width (5 Dec 2026): «Anunci», Parlem and «Llançament» don't fit one row, so «Llançament» is the
+   doors' slim line along the top (ThumbCluster's `narrow`), «Anunci» and Parlem under it */
+@media (max-width: 47.99rem) {
+  .thumb-cluster[data-layout='break'] {
+    grid-template-areas:
+      'line line line line line line line line line line line line'
+      'announce announce talk talk talk talk talk talk talk talk talk talk'
+      'fx fx fx fx fx fx fx fx fx fx fx fx'
+      'next next next next next next next next next next next next';
+  }
 }
 
 /* A round's intro, before its Shuffle (F56, F59): Enrere (after a Break) and Pausa held on top, the Efectes pads,
    «Barreja» the big button */
 .thumb-cluster[data-layout='intro'] {
   grid-template-areas:
-    'claim claim claim claim claim claim'
-    'fx fx fx fx fx fx'
-    'next next next next next next';
+    'claim claim claim claim claim claim claim claim claim claim claim claim'
+    'fx fx fx fx fx fx fx fx fx fx fx fx'
+    'next next next next next next next next next next next next';
 }
 
 .thumb-cluster[data-layout='intro'][data-back] {
   grid-template-areas:
-    'back back claim claim claim claim'
-    'fx fx fx fx fx fx'
-    'next next next next next next';
+    'back back back back claim claim claim claim claim claim claim claim'
+    'fx fx fx fx fx fx fx fx fx fx fx fx'
+    'next next next next next next next next next next next next';
 }
 
 .thumb-cluster__slot--line {
@@ -2124,11 +2139,16 @@
   --sound-pad-art: 2rem;
 }
 
-/* The break's top row (F55): Parlem and «Llançament» as short as each other, the icon beside the words */
+/* The break's top row (F55): Parlem and «Llançament» as short as each other, the icon beside the words; their labels
+   shrink with their slots (with «Anunci» before them since 5 Dec 2026, «Llançament» didn't fit its half any more) */
+.thumb-cluster[data-layout='break'] .thumb-cluster__slot--line {
+  container-type: inline-size;
+}
+
 .thumb-cluster[data-layout='break'] :is(.thumb-cluster__slot--talk, .thumb-cluster__slot--line) .two-level {
   --button-min-height: 0;
   --button-pad-block: var(--space-1);
-  --button-label-size: var(--text-2xl);
+  --button-label-size: min(var(--text-2xl), 9.5cqi);
   --button-icon-size: 2.25rem;
   --button-head-gap: var(--space-2);
   --button-note-size: 0.8125rem;
@@ -2147,7 +2167,7 @@
    side by side (the tab's own rule stacks them under 30rem) */
 @media (orientation: portrait), (max-width: 47.99rem) {
   .thumb-cluster[data-layout='break'] :is(.thumb-cluster__slot--talk, .thumb-cluster__slot--line) .two-level {
-    --button-label-size: var(--text-lg);
+    --button-label-size: min(var(--text-lg), 11cqi);
     --button-icon-size: 1.5rem;
     --button-note-size: 0.6875rem;
     --button-sub-size: 0.75rem;
@@ -2171,11 +2191,11 @@
   }
 }
 
-/* The end (D194, D199): no Enrere or Comprovar; «Tempesta» alone in the big place, under Parlem and Aguanta */
+/* The end (D194, D199): no Enrere or Comprovar; «Tempesta» alone in the big place, under «Anunci», Parlem and Aguanta */
 .thumb-cluster[data-layout='end'] {
   grid-template-areas:
-    'talk talk talk stay stay stay'
-    'next next next next next next';
+    'announce announce talk talk talk talk talk stay stay stay stay stay'
+    'next next next next next next next next next next next next';
 }
 
 @media (orientation: landscape) and (min-width: 48rem) {
@@ -2530,6 +2550,58 @@
 
   .thumb-cluster[data-top] .thumb-cluster__slot--claim .button {
     --button-label-size: var(--text-md);
+  }
+}
+
+/* ---- «Anunci» (5 Dec 2026), narrow before Parlem (AnnounceButton) ------------------------------------------------ */
+/* The bell over the word, both scaled to the slot (a sixth of Parlem's row: about 50 px on a phone, 80 px on the
+   tablet), so the word never spills out of it; the word in ink on the soft tint, since it is small (the soft look's
+   cyan words are 3:1 on it) */
+.thumb-cluster__slot--announce {
+  container-type: inline-size;
+}
+
+.thumb-cluster__slot--announce .button {
+  --button-pad-inline: var(--space-1);
+  --button-label-size: clamp(1.1rem, 34cqi, 1.75rem);
+  --button-icon-size: clamp(1.25rem, 40cqi, 2.5rem);
+}
+
+.thumb-cluster__slot--announce .button .button__label {
+  color: var(--color-ink);
+}
+
+/* Parlem and Aguanta beside it on a narrow slot (a phone): the icon over the words again, so the labels keep their
+   width, and a smaller strip, so «mantén ‖ Pausa» and «mantén ◉ Suspens» fit */
+:is(.thumb-cluster__slot--talk, .thumb-cluster__slot--stay) {
+  container-type: inline-size;
+}
+
+@container (inline-size < 11rem) {
+  .thumb-cluster .two-level[data-icon-placement='top'] .button__body {
+    display: flex;
+  }
+
+  .thumb-cluster .two-level[data-icon-placement='top'] .button__head {
+    display: inline-flex;
+  }
+
+  .thumb-cluster .two-level[data-icon-placement='top'] :is(.button__words, .button__note) {
+    align-items: center;
+    text-align: center;
+  }
+
+  .thumb-cluster .two-level {
+    --button-icon-size: 1.5rem;
+    --two-level-strip-size: 0.75rem;
+    --two-level-strip-icon: 0.875rem;
+  }
+}
+
+/* The narrowest (a 360 px phone): «mantén ◉ Suspens» a size smaller again */
+@container (inline-size < 9rem) {
+  .thumb-cluster .two-level {
+    --two-level-strip-size: 0.6875rem;
   }
 }
 

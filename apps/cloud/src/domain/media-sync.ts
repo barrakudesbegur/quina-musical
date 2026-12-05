@@ -6,7 +6,7 @@
 //
 // The bucket is content-addressed (D248): each distinct file once, as `blobs/<sha256>`, and one manifest per repertoire,
 // `manifests/<repertoire>.json`, mapping each readable path to its size and hash. Laptops keep their readable folders;
-// a pull rebuilds them from the manifest. The shared music (Hold, Interval, voices, fx, stingers) and a track two pools
+// a pull rebuilds them from the manifest. The shared music (Hold, Interval, the chime, fx, stingers) and a track two pools
 // share are stored once, whatever their ids: dedup comes from the hashes, never from song ids (they are per repertoire).
 
 /** The folders synced, by name (laptop/repertoire-roots.ts maps them to the repertoire's folders on disk). */

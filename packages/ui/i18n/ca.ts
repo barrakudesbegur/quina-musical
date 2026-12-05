@@ -50,6 +50,8 @@ export const CA = {
   /** The game's concepts' names on screen (GLOSSARY.md), shared by every app through packages/ui/concepts.ts. */
   concepts: {
     hold: 'Parlem',
+    /** Parlem with the chime (the user, 5 Dec 2026). */
+    announce: 'Anunci',
     pause: 'Pausa',
     stay: 'Aguanta',
     suspense: 'Suspens',

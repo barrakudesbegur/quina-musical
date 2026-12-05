@@ -27,9 +27,9 @@ test('stepping stops at either end', () => {
 });
 
 test('a step whose automatic sound is off says so; the test plays it anyway', () => {
-  const off = { ...AUTO_SOUNDS_DEFAULT, drumTicks: false, voices: false, winFanfare: false };
+  const off = { ...AUTO_SOUNDS_DEFAULT, drumTicks: false, winFanfare: false };
   assert.equal(soundTestAutoOff('ticks', off), true);
-  assert.equal(soundTestAutoOff('voices', off), true);
+  assert.equal(soundTestAutoOff('chime', off), false, "«Anunci»'s chime: no automatic sound switches it");
   assert.equal(soundTestAutoOff('djFx', off), false, 'on');
   // «Victòria» and «Fallada» play their fanfares too (75fcead1): their switches note them.
   assert.equal(soundTestAutoOff('win', off), true);
@@ -46,8 +46,8 @@ test('the automatic sounds: every key a switch with words, read from game.autoSo
   assert.deepEqual([...AUTO_SOUND_ORDER], [...AUTO_SOUNDS]);
   for (const key of AUTO_SOUNDS) assert.ok(S.autoSounds.keys[key].label && S.autoSounds.keys[key].note, `no words for ${key}`);
   // All on until the engine says.
-  assert.deepEqual(autoSoundsNow(undefined), { drumTicks: true, djFx: true, finalLap: true, winFanfare: true, failFanfare: true, voices: true });
-  assert.equal(autoSoundsNow({ autoSounds: { drumTicks: false, djFx: true, finalLap: false, winFanfare: true, failFanfare: true, voices: false } }).voices, false);
+  assert.deepEqual(autoSoundsNow(undefined), { drumTicks: true, djFx: true, finalLap: true, winFanfare: true, failFanfare: true });
+  assert.equal(autoSoundsNow({ autoSounds: { drumTicks: false, djFx: true, finalLap: false, winFanfare: true, failFanfare: true } }).drumTicks, false);
 });
 
 test('the Descans picks between the breaks’ set and Pausa’s, never the end’s', () => {

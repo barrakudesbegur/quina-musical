@@ -15,7 +15,7 @@
 //
 // Part of @quina/protocol (written by the UI session). It must not import engine code.
 import {
-  DEFAULT_SIDE, SIDE_MAX, VOLUME_MAX, cardTypeSides, defaultCardType, isCardTypeId, isRoundKind, isSide, isVolumeKey, sidePool,
+  DEFAULT_SIDE, SIDE_MAX, VOLUME_MAX, cardTypeSides, currentVolumeKeys, defaultCardType, isCardTypeId, isRoundKind, isSide, isVolumeKey, sidePool,
   type CardTypeSides, type RoundKind, type VolumeKey,
 } from './vocabulary.ts';
 
@@ -116,6 +116,7 @@ export interface GamePlan {
    * The volume sliders a fresh Game starts with (D139, percent 0–VOLUME_MAX, vocabulary.ts VOLUME_KEYS): the edition file
    * holds them, and the cloud folds a Game's slider moves back in. The engine reads them only while the Game has set
    * no volume of its own, never mid-Game. Laptop only: publicPlan leaves them out. Absent: every slider at its default.
+   * A slider saved under its old key (RENAMED_VOLUME_KEYS: `voices`, before 5 Dec 2026) is read as its new one.
    */
   volumes?: Partial<Record<VolumeKey, number>>;
   cheatSheet: CheatSheet;
@@ -341,7 +342,7 @@ export function checkGamePlan(json: unknown, { write = false }: PlanCheckOptions
     if (!isRec(vol)) err('plan.volumes', 'must be an object');
     else {
       volumes = {};
-      for (const [key, value] of Object.entries(vol)) {
+      for (const [key, value] of Object.entries(currentVolumeKeys(vol))) {
         if (!isVolumeKey(key)) err('plan.volumes', `unknown key "${key}"`);
         else if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > VOLUME_MAX[key]) err(`plan.volumes.${key}`, `must be a percent, 0–${VOLUME_MAX[key]}`);
         else volumes[key] = value;

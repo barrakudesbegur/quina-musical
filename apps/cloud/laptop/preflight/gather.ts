@@ -210,7 +210,7 @@ async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Pr
   for (const set of ['pausa', 'breaks'] as const) {
     out.push(checks.musicSetCheck(set, readJson(path.join(OUT, 'interval', set, 'index.json')), (slug) => fs.existsSync(path.join(CACHE, 'interval', set, `${slug}.flac`)), w));
   }
-  out.push(checks.voicesCheck(readJson(path.join(OUT, 'voice', 'index.json')), (name) => fs.existsSync(path.join(CACHE, 'voice', `${name}.flac`)), w));
+  out.push(checks.chimeCheck(readJson(path.join(OUT, 'voice', 'index.json')), fs.existsSync(path.join(CACHE, 'voice', 'chime.flac')), w));
   // The images of the plan the relay serves (the newest of the cloud's copy and the laptop's own), in the link's copy.
   const { plan } = newestPlan(readStoredPlan(path.join(o.dataDir, CLOUD_PLAN_FILE)), readStoredPlan(path.join(o.dataDir, LOCAL_PLAN_FILE)));
   const images = checks.planImagesCheck(plan ? planMediaPaths(plan) : null, mediaDirHas(o.dataDir), w);

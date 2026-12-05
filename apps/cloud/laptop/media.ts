@@ -12,7 +12,7 @@
 //                                         under it, as under the repo): a check that the bucket alone rebuilds it
 // The bucket keeps each distinct file once, by its SHA-256 (D248), so the shared music and a track two pools share
 // are stored once. To make room in it (the free tier is 10 GB): the files no repertoire names any more (a replaced
-// voice or hook), or a whole repertoire:
+// recording or hook), or a whole repertoire:
 //   npm run media -- prune                             the repertoires, the bucket's size, the blobs no manifest names
 //   npm run media -- prune --yes                       delete those blobs
 //   npm run media -- prune --repertoire default        what dropping that repertoire would free (a dry run)

@@ -21,7 +21,7 @@ const journalOf = (effects: readonly Effect[]): JournalEntry[] => effects.flatMa
 /** Whether an effect starts music or a sound (what the moment a jump lands in may start, never its stop). */
 const starts = (e: Effect) =>
   e.type === 'introMusic' || e.type === 'holdMusic' || e.type === 'intervalMusic' || e.type === 'celebrationMusic' ||
-  (e.type === 'pausaMusic' && e.on) || (e.type === 'voice' && e.action === 'play') || (e.type === 'throwSong' && e.action === 'play') ||
+  (e.type === 'pausaMusic' && e.on) || (e.type === 'chime' && e.action === 'ring') || (e.type === 'throwSong' && e.action === 'play') ||
   e.type === 'startTransition' || e.type === 'sfx';
 
 /** The normal card and the especial one each play two sides (D193, D226), each on its own pool. */
@@ -88,22 +88,23 @@ const MOMENTS: [name: string, reach: (h: Harness) => void, there: (h: Harness) =
   ['a Celebration under Parlem', (h) => { landSongs(h, 3); win(h, 'line'); h.send('hold', { on: true }); }, (h) => h.show.celebration?.parlem === true],
   ['the Interval', (h) => { landSongs(h, 3); win(h, 'bingo'); h.send('interval'); }, (h) => h.show.scene === 'interval' && h.show.bed === 'interval'],
   ['Pausa', (h) => { landSongs(h, 2); h.send('pause', { on: true }); }, (h) => h.show.pause != null],
-  ['after the end, with its goodbye', (h) => { landSongs(h, 2); h.send('endGame'); }, (h) => h.show.scene === 'after' && h.show.voice?.cue === 'goodbye'],
+  ['after the end', (h) => { landSongs(h, 2); h.send('endGame'); }, (h) => h.show.scene === 'after'],
+  ["«Anunci»'s chime ringing", (h) => { landSongs(h, 2); h.send('announce'); }, (h) => h.show.chime != null && h.show.hold?.ducked === true],
   ['the sound test', (h) => { h.send('soundTest', { kind: 'songs' }); }, (h) => h.show.soundTest != null, true],
   ['a throw song', (h) => { h.send('throw'); }, (h) => h.show.throwSong?.playing === true, true],
-  ['round 1\'s intro and the night\'s opening voice', (h) => { h.send('roundIntro'); }, (h) => h.show.scene === 'roundStart' && h.show.intro != null && h.show.voice?.cue === 'start', true],
+  ['round 1\'s intro', (h) => { h.send('roundIntro'); }, (h) => h.show.scene === 'roundStart' && h.show.intro != null, true],
   ['a running Shuffle', (h) => { h.send('roundIntro'); h.send('newRound'); h.advance(1); }, (h) => h.show.shuffle != null, true],
   ['a held drum roll', (h) => { landSongs(h, 2); h.send('padHold', { effect: 'drumroll', on: true }); }, (h) => h.show.padHeld != null],
 ];
 
-/** Nothing of the moment it left is still going: nothing in flight, no voice, effect, throw or sound test, no flow. */
+/** Nothing of the moment it left is still going: nothing in flight, no chime, effect, throw or sound test, no flow. */
 function assertClean(h: Harness, where: string) {
   const s = h.show;
   assert.equal(s.jump, null, `${where}: landed`);
   for (const [name, value] of Object.entries({
     transition: s.transition, suspense: s.suspense, pending: s.pending, loop: s.loop, check: s.check, batch: s.batch,
     celebrationNext: s.celebrationNext, celebration: s.celebration, interval: s.interval, shuffle: s.shuffle,
-    padHeld: s.padHeld, throwSong: s.throwSong, soundTest: s.soundTest, finale: s.finale,
+    padHeld: s.padHeld, throwSong: s.throwSong, soundTest: s.soundTest, finale: s.finale, chime: s.chime,
   })) assert.equal(value, null, `${where}: no ${name}`);
   assert.ok(s.claims.every((c) => c.status === 'valid' || c.status === 'invalid' || c.status === 'discarded'), `${where}: no Claim left open`);
   assert.deepEqual(replayJournal(journalOf(h.log)), s.record(), `${where}: the journal replays to the show`);
@@ -165,7 +166,7 @@ for (const [name, reach, there, doors] of MOMENTS) {
     assert.equal(s.status, 'hold');
     assert.equal(s.bed, 'intro', 'its intro track');
     assert.ok(find(landed, 'introMusic'), 'the intro track starts on landing');
-    assert.equal(s.voice, null, 'no voice: its intro music alone, as roundIntro plays it');
+    assert.equal(s.chime, null, 'its intro music alone, as roundIntro plays it');
     assert.ok(find(landed, 'drumReset'), 'the drum at rest');
     if (fromCelebration) assert.ok(all(landed, 'bedDuck').some((e) => e.db === 0), "Parlem's duck of the Celebration's music lets go");
     // Only what roundIntro writes (the scene, the prizes), and the closing of what was left open.
@@ -199,7 +200,7 @@ for (const [name, reach, there, doors] of MOMENTS) {
     assert.ok(s.pause, 'Pausa until Next (D366: no Hold music)');
     assert.ok(find(landed, 'pausaMusic')?.on && find(landed, 'pauseOverlay')?.on, 'the pause set and «Tornem de seguida»');
     assert.equal(find(landed, 'holdMusic'), undefined);
-    assert.equal(s.voice, null, 'no voice cue');
+    assert.equal(s.chime, null, 'no chime');
     if (fromCelebration) assert.ok(all(landed, 'bedDuck').some((e) => e.db === 0), "Parlem's duck of the Celebration's music lets go");
     assert.deepEqual(written.map((e) => e.kind), ['round.resumed'], 'only what resumeAt writes');
     assertClean(h, name);
@@ -211,16 +212,6 @@ for (const [name, reach, there, doors] of MOMENTS) {
     assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record(), `${name}: then a landing`);
   });
 }
-
-test("a jump to round 1's intro plays the night's opening only from the doors, as «Començar la nit» does", () => {
-  const doors = night({ doors: true });
-  jump(doors, { round: 1 }, 'the doors');
-  assert.equal(doors.show.voice?.cue, 'start');
-  const later = night();
-  landSongs(later, 2);
-  jump(later, { round: 1 }, 'round 1 in play');
-  assert.equal(later.show.voice, null, 'the night has started: its intro music alone');
-});
 
 test("L13: a jump from a Break to another round's intro has no Enrere back to that Break; a jump to the Break's own round after has", () => {
   const h = night();

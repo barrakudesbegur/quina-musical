@@ -46,7 +46,7 @@ function withSecrets(state: ShowState): ShowState {
     twoLevelHeld: { button: 'hold', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', sinceMs: NOW },
     sceneParlem: true,
     padOpen: { pad: 'claim', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', ready: true, presses: 0, sinceMs: NOW },
-    voiceLast: { cue: 'doors-15', atMs: 4949 },
+    chime: { sinceMs: 4949, durationMs: 6000 },
   };
 }
 
@@ -82,7 +82,7 @@ test('nothing private reaches a projector page: not the next song, the Phase, pr
     assert.equal(state.checkParlem, false);
     assert.equal(state.sceneParlem, false);
     assert.equal(state.padOpen, null);
-    assert.equal(state.voiceLast, null);
+    assert.equal(state.chime, null, `${name}: «Anunci»'s chime is the consoles'`);
     assert.equal(state.resume, null);
     assert.equal(state.history.length, 0);
     assert.ok(state.claims.every((c) => c.outcome === null && c.warnings.length === 0 && c.markedCard.length === 0), name);

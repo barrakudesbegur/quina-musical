@@ -25,8 +25,8 @@
   import { CONSOLE } from '../config.ts';
   import { getConsole, getWii } from '../context.ts';
   import { elapsedSec, suspenseCountdown } from '../logic/countdown.ts';
-  import { modeCommand, padLockedMode, secondLevel, type HoldMode } from '../logic/hold-modes.ts';
-  import { holderName, LOCK_BUTTON } from '../logic/two-level-lock.ts';
+  import { modeCommand, secondLevel, type HoldMode } from '../logic/hold-modes.ts';
+  import { LOCK_BUTTON } from '../logic/two-level-lock.ts';
   import type { TwoLevelAction } from '../../../packages/ui/components/hold/two-level.ts';
   import { S } from '../strings.ts';
   import { ACTIONS, WII, asDefault } from '../actions.ts';
@@ -58,15 +58,9 @@
   /** Parlem during Pausa: on, and it can't be turned off until Pausa ends (D128). */
   const locked = $derived(mode === 'talk' && level2.on);
   const button = $derived(LOCK_BUTTON[mode]);
-  /** D234: the console holding this button elsewhere, by name, while it's locked here. */
-  const heldBy = $derived.by(() => {
-    const label = model.heldElsewhere(button);
-    return label === null ? null : (holderName(label, CONSOLE.labelPresets) ?? S.cluster.anotherConsole);
-  });
-  /** Q33: the console whose open pad keeps this button's Hold on (it can't be let go here), by name. */
-  const padBy = $derived(padLockedMode(model.show.state, model.padOpenBy !== null) === mode ? model.padOpenBy : null);
-  /** Locked here, by whom: a hold on another console (D234), else another console's open pad. */
-  const lockedBy = $derived(heldBy ?? padBy);
+  /** Locked here, by whom: a hold on another console (D234), else another console's open pad (Q33). */
+  const lock = $derived(model.holdLock(mode));
+  const lockedBy = $derived(lock?.by ?? null);
   // Usable when either level is: the first one (hold), or leaving the second (a tap while it's on).
   const usable = $derived(enabled || level2.on || level2.canEnter);
   const countdown = $derived(mode === 'stay' && level2.on && model.show.state ? suspenseCountdown(model.show.state, model.show.now) : null);
@@ -113,7 +107,7 @@
   canEscalate={level2.canEnter}
   disabled={!usable || lockedBy !== null}
   holdMs={CONSOLE.escalateHoldMs}
-  badge={heldBy !== null ? { icon: 'lock', label: S.cluster.heldElsewhereLong(heldBy) } : padBy !== null ? { icon: 'lock', label: S.cluster.padHeldLong(padBy) } : locked ? { icon: 'lock', label: S.cluster.talkLocked } : null}
+  badge={lock ? { icon: 'lock', label: lock.why === 'held' ? S.cluster.heldElsewhereLong(lock.by) : S.cluster.padHeldLong(lock.by) } : locked ? { icon: 'lock', label: S.cluster.talkLocked } : null}
   {elapsed}
   timer={countdown ? S.cluster.suspenseAutoRelease(countdown.secondsLeft) : null}
   pulse={mode === 'stay' && level2.on ? (countdown ? 1 - countdown.remaining : 0) : null}

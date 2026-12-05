@@ -301,7 +301,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     core.holdMusic.prepare().catch((error) => host.log.warn('hold music', error));
     for (const player of allSets(core)) void player.prepare();
     for (const song of Object.values(THROW.songs)) void core.throwPlayer.load(song.name);
-    void core.voicePlayer.load();
+    void core.chimePlayer.load();
     void core.snippets.loadIndex();
     return { resumed: round && resumedFrom ? { from: resumedFrom, round } : null };
   }

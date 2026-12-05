@@ -23,6 +23,8 @@ export interface ConceptLook {
 
 export const CONCEPTS = {
   hold: { color: 'cyan', label: CA.concepts.hold, icon: 'mic' },
+  /** Parlem with the chime (5 Dec 2026): Parlem's colour, since it ends in Parlem; a bell, what it rings. */
+  announce: { color: 'cyan', label: CA.concepts.announce, icon: 'bell' },
   pause: { color: 'cyan', label: CA.concepts.pause, icon: 'pause' },
   stay: { color: 'purple', label: CA.concepts.stay, icon: 'hand' },
   suspense: { color: 'gold', label: CA.concepts.suspense, icon: 'drum' },

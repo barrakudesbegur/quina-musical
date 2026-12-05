@@ -23,7 +23,7 @@ interface MemoryInfo {
 }
 
 /** Exposed as `window.mixer` for tests and debugging. */
-type MixerDebug = Pick<EngineCore, 'show' | 'rt' | 'ctx' | 'graph' | 'loader' | 'holdMusic' | 'sets' | 'doorsPlayer' | 'throwPlayer' | 'voicePlayer' | 'drumRoll' | 'bus' | 'checkPlayer' | 'winningLoop'> & {
+type MixerDebug = Pick<EngineCore, 'show' | 'rt' | 'ctx' | 'graph' | 'loader' | 'holdMusic' | 'sets' | 'doorsPlayer' | 'throwPlayer' | 'chimePlayer' | 'drumRoll' | 'bus' | 'checkPlayer' | 'winningLoop'> & {
   /** The drum's motion (packages/rules/drum-motion.ts); `drum` draws it. */
   drumMotion: EngineCore['drum'];
   clock: AudioClock;
@@ -372,7 +372,7 @@ function machineOf() {
 window.mixer = {
   get show() { return core.show; },
   rt, ctx, drumMotion: core.drum, clock, graph, loader, drum, holdMusic, intervalPlayer, sets: core.sets, doorsPlayer: core.doorsPlayer,
-  throwPlayer: core.throwPlayer, voicePlayer: core.voicePlayer, drumRoll: core.drumRoll, send, bus, checkPlayer: core.checkPlayer, winningLoop: core.winningLoop,
+  throwPlayer: core.throwPlayer, chimePlayer: core.chimePlayer, drumRoll: core.drumRoll, send, bus, checkPlayer: core.checkPlayer, winningLoop: core.winningLoop,
 };
 engine.start().then(({ resumed }) => {
   unlockWhenRunning();

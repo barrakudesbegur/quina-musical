@@ -9,7 +9,8 @@
 //   - `roundIntro` is allowed in `after`, so an `endGame` by mistake can be undone (then its Shuffle).
 //   - `back` (Enrere) at a round's intro out of a Break, before its Shuffle, goes back to that Break (F56).
 // During Pausa only the commands allowed in every scene go through, plus Next (it ends Pausa with that song's
-// transition, D128) and intervalSkip (the Pausa music's next track), each where its own rule allows it.
+// transition, D128), intervalSkip (the Pausa music's next track) and «Anunci» (the chime: Pausa's Parlem is on, D128),
+// each where its own rule allows it.
 import type { CommandName } from './commands.ts';
 import type { ShowScene, WinKind } from './vocabulary.ts';
 
@@ -40,7 +41,9 @@ const PLAY: readonly ShowScene[] = ['play'];
 /** The scenes that start a music set (a round's intro plays its intro track instead, D129). */
 const INTERVAL_MUSIC: readonly ShowScene[] = ['interval', 'after'];
 /** What goes through during Pausa besides the 'any' commands, where its own rule allows it. */
-const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip'];
+const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'announce'];
+/** Where Parlem acts (`hold`). */
+const PARLEM: readonly ShowScene[] = ['play', 'check', 'celebration', 'interval', 'before', 'after'];
 const celebratingLine = (c: SceneContext) => c.scene === 'celebration' && c.celebrating === 'line';
 /** The round's end is celebrated: its Bingo, or the Desgraciat round's last card standing. */
 const celebratingBingo = (c: SceneContext) => c.scene === 'celebration' && (c.celebrating === 'bingo' || c.celebrating === 'standing');
@@ -74,7 +77,10 @@ const RULES = {
   // In any Celebration Parlem ducks its music (D117). Through the whole Check its own Parlem ducks the revealed song
   // (D363, D368: `checkParlem`); it never leaves the Check's Hold or lands a song. At the doors, in the Break and on the
   // end screen it ducks the scene's music (F32, Q13: `sceneParlem`); nothing lands there anyway.
-  hold: ['play', 'check', 'celebration', 'interval', 'before', 'after'],
+  hold: PARLEM,
+  // «Anunci» (5 Dec 2026): Parlem on and the chime, where Parlem acts; in Pausa (any scene), whose Parlem is on (D128),
+  // the chime alone.
+  announce: (c) => c.paused || PARLEM.includes(c.scene),
   suspense: PLAY,
   confirmLine: ['play', 'celebration'],
   newRound: (c) => c.scene === 'roundStart' && c.introduced,
@@ -100,10 +106,6 @@ const RULES = {
   soundTest: ['before'],
   // Between rounds (D138): at the doors, in a break; not on the end screen (D194), where the storm is.
   throw: ['before', 'interval'],
-  // A voice cue can be stopped whenever one plays (D204).
-  voiceSkip: 'any',
-  // The doors' voices played early or again (`voicePlay`): only at the doors, where they play by themselves.
-  voicePlay: ['before'],
   // Held effects (D203): in any scene, never during Pausa (not 'any', so the paused rule applies).
   padHold: () => true,
   // The lock mirror (D234): a press's release may come in any scene, Pausa included (Parlem's press escalates to it).

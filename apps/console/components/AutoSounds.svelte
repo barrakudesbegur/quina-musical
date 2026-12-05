@@ -1,6 +1,6 @@
 <!--
   «Sons automàtics» in the menu (D237; logic/auto-sounds.ts): one Switch per sound the engine plays by itself (the
-  drum's ticks, the DJ moves' effects, «Última volta», the win and fail fanfares, the voices), each with its one-line
+  drum's ticks, the DJ moves' effects, «Última volta», the win and fail fanfares), each with its one-line
   note. Off is silent whatever its volume slider says. Across the menu's columns, above the volume sliders. The values
   are the engine's (`game.autoSounds`); a press asks for the other one (`setAutoSound`, through `onchange`), so a refused
   command never leaves a switch showing the wrong value. Motion: ANIMATIONS.md › auto-sound-toggle. Hooks:

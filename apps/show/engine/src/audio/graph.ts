@@ -11,9 +11,9 @@
 //   the presenters' effects [padFx], the fanfares [win] [fail] [finalLap] ┤
 //   drum ticks → drumBus → [ticks] ┤
 //   the Pausa set → [pausa] ┤
-//   everything above but fx, the Check and Pausa, plus the doors' music [doors] → throwDuck (a throw song's music under it) ┘
-//   throwDuck, the throw song [throws], the Pausa set [pausa] → voiceDuck (the music under a voice cue) ┤
-//   the voice cues (chime, fanfare, voice) → [voices] ┤→ master → [master] → headroom (MIX.headroomDb) → limiter → ceiling
+//   everything above but fx, the Check and Pausa, plus the doors' music [doors] → throwDuck (a throw song's music under it) ┤
+//   the throw song [throws], the Pausa set [pausa] ┤
+//   «Anunci»'s chime → [chime] ┤→ master → [master] → headroom (MIX.headroomDb) → limiter → ceiling
 //     → destination (`output`: the last node, which the host's mute and recorder tap)
 
 import { AUTO_SOUNDS, AUTO_SOUNDS_DEFAULT, VOLUME_KEYS, type AutoSound, type AutoSounds, type VolumeKey } from '@quina/protocol';
@@ -45,10 +45,9 @@ export interface ReverbBus {
 /** A slider's node: one per key, and a second for the ones that reach two places (win, fail: music and fanfares). */
 export type VolumeNode = VolumeKey | 'winFx' | 'failFx';
 const VOLUME_NODES: readonly VolumeNode[] = [...VOLUME_KEYS, 'winFx', 'failFx'];
-/** The node each automatic sound plays through (D237): switched off, it's silent whatever its slider says. The voices
- * are the engine's (it schedules none), so they have no node here. */
+/** The node each automatic sound plays through (D237): switched off, it's silent whatever its slider says. */
 const AUTO_SOUND_NODES: Readonly<Record<AutoSound, readonly VolumeNode[]>> = Object.freeze({
-  drumTicks: ['ticks'], djFx: ['djFx'], finalLap: ['finalLap'], winFanfare: ['winFx'], failFanfare: ['failFx'], voices: [],
+  drumTicks: ['ticks'], djFx: ['djFx'], finalLap: ['finalLap'], winFanfare: ['winFx'], failFanfare: ['failFx'],
 });
 /** Which nodes each slider moves. `songsParlem` is the engine's Parlem duck (show.ts parlemDb), not a node here. */
 const SLIDER_NODES: Readonly<Record<VolumeKey, readonly VolumeNode[]>> = Object.freeze({
@@ -121,8 +120,6 @@ export class AudioGraph {
   vol: Record<VolumeNode, GainNode>;
   /** The scene's music (songs, sets, the doors', Hold music, the Celebration's) fades under a throw song (D138, D151). */
   throwDuck: GainNode;
-  /** The music under a voice cue (D204): everything a cue's voice must be heard over. */
-  voiceDuck: GainNode;
   /** The internal trim in front of the limiter (D157: room for sliders above 100%). */
   headroom: GainNode;
   fxBus: GainNode;
@@ -152,10 +149,8 @@ export class AudioGraph {
     this.ceiling.oversample = 'none';
     this.output = this.ceiling;
     this.master.connect(this.vol.master).connect(this.headroom).connect(this.limiter).connect(ceilingIn).connect(this.ceiling).connect(ctx.destination);
-    this.voiceDuck = ctx.createGain();
-    this.voiceDuck.connect(this.master);
     this.throwDuck = ctx.createGain();
-    this.throwDuck.connect(this.voiceDuck);
+    this.throwDuck.connect(this.master);
     this.processingLatencySec = processingLatencySec;
 
     // Music bus with a high-pass the builds sweep up (off instantly at the landing), and the Hold duck
@@ -183,8 +178,7 @@ export class AudioGraph {
     for (const n of ['holdMusic', 'fail', 'win', 'intros'] as const) this.vol[n].connect(this.holdBus);
     this.checkBus = ctx.createGain();
     this.checkBus.connect(this.vol.check).connect(this.master);
-    for (const n of ['djFx', 'padFx', 'winFx', 'failFx', 'finalLap', 'ticks', 'voices'] as const) this.vol[n].connect(this.master);
-    for (const n of ['pausa', 'throws'] as const) this.vol[n].connect(this.voiceDuck);
+    for (const n of ['djFx', 'padFx', 'winFx', 'failFx', 'finalLap', 'ticks', 'chime', 'pausa', 'throws'] as const) this.vol[n].connect(this.master);
     // The doors' music is a throw's scene music too (a throw at the doors, D138): never under the Hold or a Check.
     this.vol.doors.connect(this.throwDuck);
 

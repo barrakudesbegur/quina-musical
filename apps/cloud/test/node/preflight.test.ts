@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as c from '../../laptop/preflight/checks.ts';
-import { VOICE_CUES, VOICE_LEADS, roundCardPrice, type GamePlan } from '@quina/protocol';
+import { CA } from '../../laptop/preflight/words.ts';
+import { roundCardPrice, type GamePlan } from '@quina/protocol';
 import { PLAN } from '../support/plan.ts';
 import { CHROME, HELPER, psLine } from '../support/chrome.ts';
 import { RUNBOOK_COMMANDS, SHOW_CHROME_FLAGS } from '../../laptop/chrome-profiles.ts';
@@ -368,28 +369,18 @@ test("Reduce motion: on warns (the projector's drum would spin in its calm mode,
   assert.equal(c.reduceMotionCheck(ok('maybe')).status, 'warn');
 });
 
-test('voice cues (D198, D202–D204): FAIL a cue missing or without its file, WARN while any is a placeholder', () => {
-  const names: string[] = [...VOICE_CUES, ...VOICE_LEADS];
-  // The user, 4 Dec 2026: the doors' six, the opening and the goodbye are voiced, the chime leads the doors' and the
-  // goodbye; the round names and the Descans line are the presenters', and there is no fanfare.
-  assert.deepEqual(names, ['doors-60', 'doors-45', 'doors-30', 'doors-15', 'doors-5', 'doors-3', 'start', 'goodbye', 'chime']);
-  const all = (placeholder: (name: string) => boolean) => ({ schemaVersion: 1, voices: names.map((name) => ({ name, durationSec: 1, placeholder: placeholder(name) })) });
-  assert.equal(c.voicesCheck(null, () => true).status, 'fail');
-  assert.deepEqual(c.voicesCheck(all(() => false), () => true), { group: 'Repertoire', name: 'Voices', status: 'pass', detail: 'all 9 voice cues recorded' });
-  // The eight recordings with the chime still a tone.
-  assert.equal(c.voicesCheck(all((n) => n === 'chime'), () => true).detail, '1 of 9 voice cues are still placeholders, not the user\'s recordings');
-  // An index from before still lists the dropped names, placeholders with their files: they don't count.
-  const before = all(() => false);
-  before.voices.unshift(...['round-1', 'round-desgraciat', 'descans-2min', 'fanfare'].map((name) => ({ name, durationSec: 1, placeholder: true })));
-  assert.equal(c.voicesCheck(before, () => true).status, 'pass');
-  const warn = c.voicesCheck(all((n) => n !== 'start'), () => true);
-  assert.equal(warn.status, 'warn');
-  assert.match(warn.detail, new RegExp(`^${names.length - 1} of ${names.length} voice cues are still placeholders`));
-  const noFile = c.voicesCheck(all(() => false), (n) => n !== 'goodbye');
-  assert.equal(noFile.status, 'fail');
-  assert.match(noFile.detail, /goodbye$/);
-  const unlisted = c.voicesCheck({ voices: all(() => false).voices.filter((v) => v.name !== 'chime') }, () => true);
-  assert.match(unlisted.detail, /: chime$/);
+test("«Anunci»'s chime (5 Dec 2026): FAIL without its prepared file, WARN while it's a placeholder; the old voice cues don't count", () => {
+  const index = (placeholder: boolean) => ({ schemaVersion: 1, voices: [{ name: 'chime', durationSec: 6, placeholder }] });
+  assert.deepEqual(c.chimeCheck(index(false), true), { group: 'Repertoire', name: 'Chime', status: 'pass', detail: "the user's chime" });
+  assert.deepEqual(c.chimeCheck(index(true), true), { group: 'Repertoire', name: 'Chime', status: 'warn', detail: "the chime is a placeholder tone, not the user's recording" });
+  const missing = c.chimeCheck(index(false), false);
+  assert.deepEqual([missing.status, missing.detail.startsWith('no data/cache/voice/chime.flac')], ['fail', true]);
+  // An index from before 5 Dec 2026 still lists the voice cues (placeholders or recordings): they don't count.
+  const before = { voices: [...['doors-60', 'start', 'goodbye', 'round-1'].map((name) => ({ name, durationSec: 1, placeholder: true })), { name: 'chime', durationSec: 6, placeholder: false }] };
+  assert.equal(c.chimeCheck(before, true).status, 'pass');
+  // No index at all (the file pulled without it): the file is what rings.
+  assert.equal(c.chimeCheck(null, true).status, 'pass');
+  assert.equal(CA.chimePass, 'La gravada');
 });
 
 test("the Game plan's images (sponsor logos, prize pictures) in the link's copy: a fallback missing FAILs, a JPEG XL not fetched WARNs", () => {

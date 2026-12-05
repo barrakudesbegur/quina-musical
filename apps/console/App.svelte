@@ -6,7 +6,7 @@
     first song after it, look exactly like the play screen that follows (the user's F60, 30 Nov): no panel of their own.
     In a break the column is «Ara sona», the Break's time and the next round's prizes, with no tabs (F50; the questions
     page's Q25, the user's (b): the Efectes pads are the cluster's); at a round's intro, «Ara sona» and its prizes, with
-    no tabs either (F57, F58); at the doors, «Ara sona» and the doors panel (the start, the doors' voices, round 1's
+    no tabs either (F57, F58); at the doors, «Ara sona» and the doors panel (the start, round 1's
     prizes), with no tabs (the user, 4 Dec 2026; the remote still plays the effects). Ritme shows only on the round's
     screen, its Shuffle's included (the user, 4 Dec 2026: "the ritme panel is not needed when outside a round. remove it,
     and only show in round screen"); + and − still change the Pace anywhere. The playback opens the column on every

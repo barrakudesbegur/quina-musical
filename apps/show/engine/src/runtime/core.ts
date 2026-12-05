@@ -7,7 +7,7 @@ import type { Deck } from '../audio/deck.ts';
 import { HoldMusic, type SuspendedHold } from '../audio/holdmusic.ts';
 import { IntervalPlayer, type SuspendedInterval } from '../audio/interval.ts';
 import { ThrowPlayer } from '../audio/throw.ts';
-import { VoicePlayer } from '../audio/voice.ts';
+import { ChimePlayer } from '../audio/chime.ts';
 import { DrumRoll } from '../audio/padhold.ts';
 import { StemStore } from '../audio/stems.ts';
 import { SignatureStore } from '../audio/signatures.ts';
@@ -81,7 +81,7 @@ export interface EngineCore {
   /** The doors (D366): the break playlist, on the doors' slider («Música d'entrada»). */
   readonly doorsPlayer: IntervalPlayer;
   readonly throwPlayer: ThrowPlayer;
-  readonly voicePlayer: VoicePlayer;
+  readonly chimePlayer: ChimePlayer;
   readonly drumRoll: DrumRoll;
   readonly stems: StemStore;
   readonly signatures: SignatureStore;
@@ -169,7 +169,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
   const sets: Record<MusicSet, IntervalPlayer> = { breaks: setPlayer('breaks', 'breaks', false), pausa: setPlayer('pausa', 'pausa', false), end: setPlayer('end', 'breaks', true) };
   const doorsPlayer = setPlayer('breaks', 'breaks', false, graph.vol.doors, 'doors');
   const throwPlayer = new ThrowPlayer(graph);
-  const voicePlayer = new VoicePlayer(graph);
+  const chimePlayer = new ChimePlayer(graph);
   const drumRoll = new DrumRoll(graph);
   throwPlayer.onEnded = () => core.show && core.run(core.show.throwEnded());
   const stems = new StemStore(ctx);
@@ -198,7 +198,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
     sets,
     doorsPlayer,
     throwPlayer,
-    voicePlayer,
+    chimePlayer,
     drumRoll,
     stems,
     signatures,

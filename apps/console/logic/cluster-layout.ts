@@ -1,4 +1,5 @@
 // Which buttons the thumb cluster shows, and where (the Consola-Joc and Consola-Llancament-Tempesta boards). Pure.
+// «Anunci» (5 Dec 2026: Parlem with the chime) goes with Parlem: narrow, right before it, wherever Parlem shows.
 //   - play, a Check, a Celebration, and a round's Shuffle and after it until its first song (the user's F60, 30 Nov: the
 //     Shuffle looks like the play screen after it): «Enrere» and «Comprovar» on top, Parlem and Aguanta, Següent at the
 //     bottom. After a Bingo (or the last card standing) «Passa al descans» takes Següent's place (F22), except after the
@@ -22,11 +23,11 @@
 import type { ShowScene, ThrowSong, WinKind } from '@quina/protocol';
 
 /** The cluster's arrangement (console.css's `data-layout`):
- *  - play: [Enrere][Comprovar] / [Parlem][Aguanta] / big;
+ *  - play: [Enrere][Comprovar] / [Anunci][Parlem][Aguanta] / big;
  *  - intro: [Enrere][Pausa held] / Efectes / big (F59);
- *  - break: [Parlem][«Llançament»], short / Efectes / big (F55);
- *  - doors: «Llançament»'s slim line / [Parlem][Aguanta] / big;
- *  - end: [Parlem][Aguanta] / big. */
+ *  - break: [Anunci][Parlem][«Llançament»], short / Efectes / big (F55);
+ *  - doors: «Llançament»'s slim line / [Anunci][Parlem][Aguanta] / big;
+ *  - end: [Anunci][Parlem][Aguanta] / big. */
 export type ClusterShape = 'play' | 'intro' | 'break' | 'doors' | 'end';
 
 export interface ClusterLayout {
@@ -45,7 +46,7 @@ export interface ClusterLayout {
 
 /** «Comprovar» shows (play). */
 export const showsClaim = (layout: ClusterLayout): boolean => layout.shape === 'play';
-/** Parlem shows (everywhere but a round's intro, F59). */
+/** Parlem shows, and «Anunci» before it (everywhere but a round's intro, F59). */
 export const showsTalk = (layout: ClusterLayout): boolean => layout.shape !== 'intro';
 /** Aguanta shows (play, the doors, the end: not where it can never act, F55, F59). */
 export const showsStay = (layout: ClusterLayout): boolean => layout.shape === 'play' || layout.shape === 'doors' || layout.shape === 'end';

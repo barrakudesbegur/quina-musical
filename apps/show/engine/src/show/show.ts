@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { checkCommand, makeEvent, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   AutoSounds,
@@ -69,8 +69,6 @@ import type {
   OutOfPlay,
   RoundRef,
   ThrowSong,
-  VoiceCue,
-  VoiceLead,
   PadHoldEffect,
   TwoLevelButton,
   ConsolePad,
@@ -82,12 +80,11 @@ import type {
   VolumeKey,
   Volumes,
 } from '@quina/protocol';
-import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, THROW, VOICE, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
+import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
-import { doorsCueMinutes, isDoorsCue } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
 import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
@@ -534,11 +531,11 @@ export interface ThrowSongEffect {
   /** With `play`: the track (THROW.songs) and its loudness trim. */
   track?: { name: string; trimDb: number };
 }
-/** A voice cue (D202–D204): its lead (the chime; none before `start`) at `at`, then its voice, the music dipping under
- * them; or stop the one playing. The runtime reports its end (Show.voiceEnded). */
-export type VoiceEffect =
-  | { type: 'voice'; action: 'play'; cue: VoiceCue; lead: VoiceLead | null; at: number }
-  | { type: 'voice'; action: 'stop'; at: number };
+/** «Anunci»'s chime (5 Dec 2026): ring it from `at` (audio clock), `id` telling this ring's reports from another's, or
+ * silence the one ringing (Panic). The runtime reports when it starts and ends (Show.chimeStarted, Show.chimeEnded). */
+export type ChimeEffect =
+  | { type: 'chime'; action: 'ring'; id: number; at: number }
+  | { type: 'chime'; action: 'stop'; at: number };
 /** The drum roll held on the D-pad (D203): start it on `grid` (a beat at `t0`, `beatSec` apart), change its intensity,
  * or let it go: `land` with a hit at `at` (a beat), else it fades out from `at`. */
 export interface PadHoldEffectMsg {
@@ -641,7 +638,7 @@ export type Effect =
   | IntervalSkipEffect
   | IntroMusicEffect
   | ThrowSongEffect
-  | VoiceEffect
+  | ChimeEffect
   | PadHoldEffectMsg
   | BedDuckEffect
   | PausePlaybackEffect
@@ -981,12 +978,11 @@ export class Show {
   pausaNow: IntervalTrackInfo | null = null;
   /** A throw song (D138, D151): which, where it plays from, since `startedAt` (audio clock) while playing. */
   throwSong: { song: ThrowSong; playing: boolean; offsetSec: number; startedAt: number; sinceMs: number } | null = null;
-  /** The voice cue playing (D202–D204): since when, when it ends by itself at the latest. */
-  voice: { cue: VoiceCue; since: number; sinceMs: number; endsBy: number; durationMs: number | null } | null = null;
-  /** The doors' timed cues already played or dropped this Game. */
-  voicesDone = new Set<VoiceCue>();
-  /** The last doors cue that played (by itself or on `voicePlay`), and when (epoch ms): the console's «Repeteix». */
-  voiceLast: { cue: VoiceCue; atMs: number } | null = null;
+  /** «Anunci»'s chime while it rings (`announce`): since when (audio clock and epoch ms), its length once the runtime
+   * knows it, and when it ends by itself at the latest. `id` tells one ring's reports from another's. */
+  chime: { id: number; since: number; sinceMs: number; endsBy: number; durationMs: number | null } | null = null;
+  /** The last ring's id. */
+  chimeRings = 0;
   /** The effect held on the D-pad (D203), while held. */
   padHeld: { effect: PadHoldEffect; since: number; sinceMs: number; intensity: number; grid: { t0: number; beatSec: number } } | null = null;
   /** The public Shuffle's animation (audio-clock seconds), while it runs. */
@@ -1150,9 +1146,9 @@ export class Show {
       this.reject(reqId, c.cmd, 'wrongScene', this.pause ? `paused (scene ${this.scene})` : `scene ${this.scene}`);
       return this.flush();
     }
-    // D234's lock, enforced: while a console holds a two-level button, only that sender's Aguanta, Parlem, Suspens
-    // and Pausa act. Each console locks itself from its last snapshot, so two presses within the network latency
-    // could both act; the first `twoLevelHold on` wins here. Consoles sharing a clientId are one sender.
+    // D234's lock, enforced: while a console holds a two-level button, only that sender's Aguanta, Parlem (and «Anunci»,
+    // which turns it on), Suspens and Pausa act. Each console locks itself from its last snapshot, so two presses within
+    // the network latency could both act; the first `twoLevelHold on` wins here. Consoles sharing a clientId are one sender.
     // Only the held button's commands: the other two-level button works as usual (screens.md).
     const held = this.twoLevelHeld;
     if (held && this.twoLevelButtonOf(c) === held.button && (c.from ?? OWN_PAGE) !== held.clientId) {
@@ -1183,34 +1179,12 @@ export class Show {
       case 'back':
         this.back(reqId);
         break;
-      case 'hold': {
-        if (this.scene === 'celebration') {
-          this.celebrationHold(reqId, c.on, c.duck);
-          break;
-        }
-        // Parlem at the doors, in the Break and on the end screen (F32, Q13): it only ducks the scene's music under the
-        // voices, and brings it back.
-        if (this.scene === 'before' || this.scene === 'interval' || this.scene === 'after') {
-          this.sceneHold(reqId, c.on, c.duck);
-          break;
-        }
-        // The Check's own Parlem (D363, D368): it ducks the Check's sounds; the round never leaves the Check's Hold.
-        if (this.scene === 'check') {
-          this.checkHold(reqId, c.on, c.duck);
-          break;
-        }
-        const on = c.on;
-        const holding = this.status === 'hold';
-        const pad = this.padOpen;
-        // While holding, `duck` switches between Parlem and Aguanta in place.
-        if (holding && on !== false && c.duck !== undefined) this.holdMode(c.duck);
-        else if (on === true || (on === undefined && !holding)) this.holdOn(reqId, c.duck ?? true);
-        // A pad open on a console holds the round until it closes (F8, F74, Q33): only that console lets the Hold go (it
-        // would only take it again); another can still switch it between Parlem and Aguanta, in place.
-        else if (holding && pad && pad.clientId !== (c.from ?? OWN_PAGE)) this.reject(reqId, c.cmd, 'padOpen', `the ${pad.pad} pad is open on ${pad.clientId}`);
-        else this.release(reqId);
+      case 'hold':
+        this.holdCommand(reqId, c.on, c.duck, c.from);
         break;
-      }
+      case 'announce':
+        this.announce(reqId, c.from);
+        break;
       case 'suspense':
         // A pad open on a console holds the round until it closes (Q33): no Suspens opens meanwhile (its let-go lands).
         if ((c.on ?? !this.suspense) && this.padOpen) this.reject(reqId, c.cmd, 'padOpen', `the ${this.padOpen.pad} pad is open on ${this.padOpen.clientId}`);
@@ -1352,12 +1326,6 @@ export class Show {
       case 'throw':
         this.throwTap('throw', c.restart ?? false);
         break;
-      case 'voiceSkip':
-        this.cutVoice();
-        break;
-      case 'voicePlay':
-        this.voicePlay(reqId, c.cue);
-        break;
       case 'padHold':
         this.padHold(c.effect, c.on, c.intensity);
         break;
@@ -1466,7 +1434,10 @@ export class Show {
       this.emitState();
     }
     if (this.unlocked) this.tickFlow(now);
-    if (this.unlocked) this.tickVoice(now);
+    if (this.chime && now >= this.chime.endsBy) {
+      this.chime = null; // a ring the runtime never reported ended (its file missing, the audio stalled)
+      this.emitState();
+    }
     if (this.status !== 'transition' && this.status !== 'locked') this.prepareNext();
     // Pausa froze what plays: no timer runs, no loop repeats, nothing lands (endPause moves them all on).
     if (this.pause) return;
@@ -1992,7 +1963,8 @@ export class Show {
     const given = settings.volumes;
     delete settings.volumes;
     if (!given) return;
-    this.volumes = { ...VOLUME_DEFAULTS, ...given };
+    // A slider saved under its old key (`voices`, before 5 Dec 2026) is today's (`chime`); anything else unknown is left out.
+    this.volumes = { ...VOLUME_DEFAULTS, ...knownVolumes(given) };
     this.volumesSet = true;
     this.journaledVolumes = { ...this.volumes };
     this.pushVolumes();
@@ -2041,7 +2013,8 @@ export class Show {
    * tap off (or a toggle while holding) the current mode's. In a Check a `hold` is always Parlem's.
    */
   twoLevelButtonOf(c: Command): TwoLevelButton | null {
-    if (c.cmd === 'pause') return 'hold';
+    // «Anunci» turns Parlem on: Parlem's button (5 Dec 2026).
+    if (c.cmd === 'pause' || c.cmd === 'announce') return 'hold';
     if (c.cmd === 'suspense') return 'stay';
     if (c.cmd === 'checkNext' || c.cmd === 'checkAuto') return 'reveal';
     if (c.cmd === 'hold' && this.scene === 'check') return 'hold';
@@ -2789,6 +2762,29 @@ export class Show {
   }
 
   // -------------------------------------------------------------------------------------- Hold
+  /**
+   * `hold { on, duck }` in this scene (the console's Parlem and Aguanta, the remote's − / + and B, «Anunci»'s Parlem):
+   * a Celebration's, the doors', the Break's, the end's and a Check's own Parlem, else the round's Hold. `from`: the
+   * sender (the relay's stamp).
+   */
+  holdCommand(reqId: string | null, on: boolean | undefined, duck: boolean | undefined, from: string | undefined) {
+    if (this.scene === 'celebration') return this.celebrationHold(reqId, on, duck);
+    // Parlem at the doors, in the Break and on the end screen (F32, Q13): it only ducks the scene's music under the
+    // voices, and brings it back.
+    if (this.scene === 'before' || this.scene === 'interval' || this.scene === 'after') return this.sceneHold(reqId, on, duck);
+    // The Check's own Parlem (D363, D368): it ducks the Check's sounds; the round never leaves the Check's Hold.
+    if (this.scene === 'check') return this.checkHold(reqId, on, duck);
+    const holding = this.status === 'hold';
+    const pad = this.padOpen;
+    // While holding, `duck` switches between Parlem and Aguanta in place.
+    if (holding && on !== false && duck !== undefined) this.holdMode(duck);
+    else if (on === true || (on === undefined && !holding)) this.holdOn(reqId, duck ?? true);
+    // A pad open on a console holds the round until it closes (F8, F74, Q33): only that console lets the Hold go (it
+    // would only take it again); another can still switch it between Parlem and Aguanta, in place.
+    else if (holding && pad && pad.clientId !== (from ?? OWN_PAGE)) this.reject(reqId, 'hold', 'padOpen', `the ${pad.pad} pad is open on ${pad.clientId}`);
+    else this.release(reqId);
+  }
+
   /** `duck` false: Aguanta (Stay), the song at full volume. */
   holdOn(reqId: string | null, duck = true) {
     if (this.status === 'hold') return;
@@ -3194,7 +3190,7 @@ export class Show {
     this.silenceAsked = true; // the watchdog leaves this silence alone, Parlem on it included (D366)
     this.announceCancel('panic');
     this.setSoundTest(null);
-    this.cutVoice();
+    this.stopChime();
     this.releasePad({ land: false });
     this.dropPause(); // nothing saved comes back
     this.endThrow(0.3);
@@ -4364,10 +4360,6 @@ export class Show {
    * which may come from `roundStart` itself (the scene rules keep the presenters' intro out of it).
    */
   roundIntro(number: number, kind: RoundKind, cardType: string, side: number, { again = false }: { again?: boolean } = {}) {
-    // The night's opening (the user, 4 Dec 2026): round 1's intro out of the doors, «Començar la nit» (D304), or a
-    // rehearsal's test jump from the doors to it. Not from a Break or `after`, and a restart in the intro brings back its
-    // music only (resumeSceneMusic), so it plays once a night.
-    const opening = this.scene === 'before' && number === 1;
     this.pending = null;
     this.celebration = null;
     // Out of a Break, the intro remembers it (F56): Enrere goes back to it as it was. (The journal's replay reads the same
@@ -4378,12 +4370,9 @@ export class Show {
     this.setScene('roundStart', number, kind, cardType, side, { again });
     // Announcing a round reveals its prizes (unless the plan keeps them all secret: plan.ts revealedRounds).
     this.revealPrizes(number, 'intro');
-    // Its intro music, whose own start leads in: no fanfare for now, and the presenters name the round themselves (the
-    // user, 4 Dec 2026). A voice still playing gives way (a doors line running late, a goodbye an `endGame` by mistake
-    // started). The night's opening is the `start` voice, introducing the presenters, over the music dipped under it.
+    // Its intro music, whose own start leads in, straight away: no fanfare for now, the presenters name the round
+    // themselves (the user, 4 Dec 2026), and they open the night themselves too, with no recorded voice (5 Dec 2026).
     this.playIntroMusic();
-    this.cutVoice();
-    if (opening) this.pressCue('start', null);
   }
 
   /** A round's prizes revealed, once per way (the journal's `prizes.revealed`). */
@@ -4419,9 +4408,8 @@ export class Show {
     this.intro = null;
     this.shuffle = null;
     this.setScene('after');
-    // The goodbye over the end set's first song, which comes up as it ends (D202).
+    // The end set from its first song; the presenters say goodbye themselves (5 Dec 2026: no recorded voice).
     this.playIntervalMusic('end');
-    this.pressCue('goodbye', 'chime');
   }
 
   // ------------------------------------------------------------------ rehearsal test tools (TEST_COMMANDS, never the night)
@@ -4447,7 +4435,7 @@ export class Show {
       if (drawn.tied) this.out.push({ type: 'log', level: 'warn', message: `round ${number}: every Shuffle up to ${FLOW.shuffleMaxAttempts} had a Tie; kept the last` });
       play = { drawn, position: songs - 1 };
     }
-    // Panic: nothing lands, and everything stops (a voice cue, a held effect, Pausa, a throw song, a Check's sounds).
+    // Panic: nothing lands, and everything stops (the chime, a held effect, Pausa, a throw song, a Check's sounds).
     this.panic();
     this.autoCheck = false; // no Check comes on screen while it settles
     this.jump = { at: this.env.now() + TEST_JUMP.settleSec, number, kind, cardType, side, pool, play };
@@ -4503,117 +4491,55 @@ export class Show {
     }
   }
 
-  // ------------------------------------------------------------------------------- voice cues (D198, D202–D204)
+  // --------------------------------------------------------------------------------------------- «Anunci» (5 Dec 2026)
   /**
-   * A presenter's press plays its cue at once (D204's waiting is for the timed cues), after `lead` (null: none), and a
-   * timed one playing gives way. The music it leads into starts under it, dipped, and comes up as the voice ends.
+   * «Anunci» (`announce`; the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters parlem mode"):
+   * Parlem on in this scene, as Parlem's own tap turns it on (`hold { on: true, duck: true }`: from Aguanta it switches,
+   * already on it stays), then the chime over the ducked music. In Pausa its Parlem is on already (D128): the chime only.
+   * While the chime rings a press does nothing, silently, so two consoles pressing at once ring it once. The scene rules
+   * and D234's lock on Parlem's button came first (command()).
    */
-  pressCue(cue: VoiceCue, lead: VoiceLead | null) {
-    if (!this.game.autoSounds.voices) return;
-    this.cutVoice();
-    this.playVoice(cue, lead);
+  announce(reqId: string | null, from: string | undefined) {
+    if (this.chime) return;
+    if (!this.pause) this.holdCommand(reqId, true, true, from);
+    this.ringChime();
   }
 
-  playVoice(cue: VoiceCue, lead: VoiceLead | null) {
-    const at = this.env.now() + VOICE.leadSec;
-    this.voice = { cue, since: at, sinceMs: this.env.toEpochMs(at), endsBy: at + VOICE.maxCueSec, durationMs: null };
-    if (isDoorsCue(cue)) this.voiceLast = { cue, atMs: this.voice.sinceMs };
-    this.out.push({ type: 'voice', action: 'play', cue, lead, at });
+  /** The chime rings from CHIME.leadSec on, cutting one still ringing. */
+  ringChime() {
+    const at = this.env.now() + CHIME.leadSec;
+    const id = ++this.chimeRings;
+    this.chime = { id, since: at, sinceMs: this.env.toEpochMs(at), endsBy: at + CHIME.maxSec, durationMs: null };
+    this.out.push({ type: 'chime', action: 'ring', id, at });
   }
 
-  /**
-   * A doors cue played by hand (`voicePlay`, scene `before` by the scene rules): the next one early, or the last one
-   * again. A voice playing gives way, and it plays with the chime, as its time would play it. It and every earlier doors
-   * cue count as played, so its time doesn't play it again and an earlier one never follows it.
-   */
-  voicePlay(reqId: string | null, cue: VoiceCue) {
-    if (!isDoorsCue(cue)) return this.reject(reqId, 'voicePlay', 'invalid', `${cue} is not a doors cue`);
-    if (!this.game.autoSounds.voices) return this.reject(reqId, 'voicePlay', 'voicesOff', 'the voices are switched off');
-    const minutes = doorsCueMinutes(cue);
-    for (const m of VOICE.doorsMinutes) if (m >= minutes) this.voicesDone.add(`doors-${m}`);
-    this.cutVoice();
-    this.playVoice(cue, 'chime');
-  }
-
-  /** The runtime: the cue started at `at` (audio clock) and lasts `durationSec`, its lead and voice together. */
-  voiceStarted(cue: VoiceCue, at: number, durationSec: number): Effect[] {
-    const v = this.voice;
-    if (v?.cue === cue) {
-      v.since = at;
-      v.sinceMs = this.env.toEpochMs(at);
-      v.durationMs = Math.round(durationSec * 1000);
-      v.endsBy = Math.max(v.endsBy, at + durationSec + 1);
+  /** The runtime: ring `id` started at `at` (audio clock) and lasts `durationSec`. */
+  chimeStarted(id: number, at: number, durationSec: number): Effect[] {
+    const c = this.chime;
+    if (c?.id === id) {
+      c.since = at;
+      c.sinceMs = this.env.toEpochMs(at);
+      c.durationMs = Math.round(durationSec * 1000);
+      c.endsBy = Math.max(c.endsBy, at + durationSec + 1);
       this.emitState();
     }
     return this.flush();
   }
 
-  /** The runtime: the cue played to its end (its file missing included). */
-  voiceEnded(cue: VoiceCue): Effect[] {
-    if (this.voice?.cue === cue) {
-      this.voice = null;
+  /** The runtime: ring `id` rang out (a missing file at once). */
+  chimeEnded(id: number): Effect[] {
+    if (this.chime?.id === id) {
+      this.chime = null;
       this.emitState();
     }
     return this.flush();
   }
 
-  /** Stop the cue playing (`voiceSkip`, Pausa, Panic): the music comes back up. */
-  cutVoice() {
-    const v = this.voice;
-    if (!v) return;
-    this.voice = null;
-    this.out.push({ type: 'voice', action: 'stop', at: this.env.now() });
-  }
-
-  /**
-   * The timed cues: the doors' countdown in `before`, from the plan's start, never before the doors open. The latest one
-   * due wins. The Descans has none: the presenters call people back themselves (the user, 4 Dec 2026).
-   */
-  timedCues(): { cue: VoiceCue; dueMs: number }[] {
-    const sch = this.plan?.schedule;
-    if (this.scene !== 'before' || sch?.startAtMs == null) return [];
-    const start = sch.startAtMs;
-    return VOICE.doorsMinutes
-      .map((m) => ({ cue: `doors-${m}` as const, dueMs: start - m * 60_000 }))
-      .filter((c) => sch.doorsAtMs == null || c.dueMs >= sch.doorsAtMs);
-  }
-
-  /** Quiet enough for a timed cue (D204): the presenters are unlikely to be talking, nothing else is going on. */
-  voiceQuiet(): boolean {
-    const talking = this.sceneTalking() || (this.hold != null && (this.hold.reason === 'hold' || this.hold.reason === 'pause' || this.hold.reason === 'claim'));
-    return !this.voice && !this.pause && !this.transition && !this.suspense && !talking && this.scene !== 'check' && !this.throwSong?.playing && !this.padHeld;
-  }
-
-  tickVoice(now: number) {
-    if (this.voice && now >= this.voice.endsBy) {
-      this.voice = null;
-      this.emitState();
-    }
-    const nowMs = this.env.nowMs();
-    const due = this.timedCues().filter((c) => c.dueMs <= nowMs && !this.voicesDone.has(c.cue));
-    if (!due.length) return;
-    // An earlier one never comes after a later one: only the latest due may still play.
-    const last = due.reduce((a, b) => (b.dueMs > a.dueMs ? b : a));
-    for (const c of due) if (c !== last) this.voicesDone.add(c.cue);
-    const late = (nowMs - last.dueMs) / 1000 > VOICE.maxWaitSec;
-    if (late || !this.game.autoSounds.voices) {
-      this.voicesDone.add(last.cue);
-      return this.emitState();
-    }
-    if (!this.voiceQuiet()) return;
-    this.voicesDone.add(last.cue);
-    this.playVoice(last.cue, 'chime');
-    this.emitState();
-  }
-
-  /** The next timed cue, for the console: the one waiting, else the next due. */
-  voiceNext(): { cue: VoiceCue; atMs: number } | null {
-    if (!this.game.autoSounds.voices) return null;
-    const nowMs = this.env.nowMs();
-    const open = this.timedCues().filter((c) => !this.voicesDone.has(c.cue) && nowMs - c.dueMs <= VOICE.maxWaitSec * 1000);
-    const waiting = open.filter((c) => c.dueMs <= nowMs).sort((a, b) => b.dueMs - a.dueMs)[0];
-    const next = waiting ?? open.filter((c) => c.dueMs > nowMs).sort((a, b) => a.dueMs - b.dueMs)[0];
-    return next ? { cue: next.cue, atMs: next.dueMs } : null;
+  /** Panic: the chime stops at once. */
+  stopChime() {
+    if (!this.chime) return;
+    this.chime = null;
+    this.out.push({ type: 'chime', action: 'stop', at: this.env.now() });
   }
 
   // ---------------------------------------------------------------------------------- the drum roll (D203)
@@ -4738,8 +4664,8 @@ export class Show {
     if (this.suspense) this.cancelSuspense(this.suspense, 'hold');
     this.pausing = false;
     this.pending = null;
-    // A voice cue stops; a held effect stops without landing.
-    this.cutVoice();
+    // A held effect stops without landing. A chime ringing rings on: Pausa's Parlem is on (D128), and «Anunci» rings it
+    // there too.
     this.releasePad({ land: false });
     const now = this.env.now();
     const run = this.check;
@@ -5383,13 +5309,11 @@ export class Show {
       finale: out ? null : this.finaleInfo(),
       throwSong: this.throwInfo(),
       throwSongs: { throw: throwTrackInfo('throw'), storm: throwTrackInfo('storm') },
-      voice: this.voice ? { cue: this.voice.cue, sinceMs: this.voice.sinceMs, durationMs: this.voice.durationMs } : null,
+      chime: this.chime ? { sinceMs: this.chime.sinceMs, durationMs: this.chime.durationMs } : null,
       soundTest: this.soundTest ? { ...this.soundTest } : null,
       twoLevelHeld: this.twoLevelHeld
         ? { button: this.twoLevelHeld.button, clientId: this.twoLevelHeld.clientId, label: this.twoLevelHeld.clientId, sinceMs: this.twoLevelHeld.sinceMs }
         : null,
-      voiceNext: this.voiceNext(),
-      voiceLast: this.voiceLast ? { ...this.voiceLast } : null,
       padHold: this.padHeld ? { effect: this.padHeld.effect, sinceMs: this.padHeld.sinceMs, intensity: this.padHeld.intensity } : null,
       audioStalled: this.audioStall ? { ...this.audioStall } : null,
       musicAlert: this.musicAlert ? { ...this.musicAlert } : null,
@@ -5405,7 +5329,7 @@ export class Show {
   /**
    * The grid the room hears now (`state.beat`) and the deck it comes from, or null when no song is heard: Pausa, Hold
    * music, scene music (a bed), a Check's reveals (its revealed songs over the music, far down), no song, or a song with no
-   * grid. Parlem and the voice cues' dips still count as heard. A Spin's is the incoming song's from the outgoing one's
+   * grid. Parlem's dip still counts as heard. A Spin's is the incoming song's from the outgoing one's
    * exit start on (from its start without one), anchored on the landing: never before its `transition.scheduled`, which
    * comes with the Spin. A held Suspense's is the outgoing song's while it plays on (under the build, or until its exit
    * starts), else null: the incoming song's beat waits for the release's Spin.

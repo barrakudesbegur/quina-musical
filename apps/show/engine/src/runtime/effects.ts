@@ -12,7 +12,7 @@ import { soundTest } from './sound-test.ts';
 import { addTask, machine, playerOf, stopSets, type EngineCore } from './core.ts';
 
 export function apply(core: EngineCore, effect: Effect): void {
-  const { ctx, graph, rt, holdMusic, winningLoop, sets, doorsPlayer, throwPlayer, voicePlayer, drumRoll, checkPlayer, host } = core;
+  const { ctx, graph, rt, holdMusic, winningLoop, sets, doorsPlayer, throwPlayer, chimePlayer, drumRoll, checkPlayer, host } = core;
   const now = ctx.currentTime;
   switch (effect.type) {
     case 'emit':
@@ -114,13 +114,13 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'throwSong':
       if (effect.action === 'play' && effect.track) return void throwPlayer.play(effect.at, effect.offsetSec, effect.track, effect.fadeSec ?? THROW.fadeSec);
       return throwPlayer.stop(effect.at, effect.fadeSec ?? THROW.fadeSec);
-    case 'voice': {
-      if (effect.action === 'stop') return voicePlayer.stop();
-      const cue = effect.cue;
-      // When it has played out the machine hears so (what it led into follows); a missing file is a silent cue.
-      return void voicePlayer.play(cue, effect.lead, effect.at).then(({ start, end }) => {
-        core.run(machine(core).voiceStarted(cue, start, end - start));
-        addTask(core, end, () => voicePlayer.finish(cue) && core.run(machine(core).voiceEnded(cue)));
+    case 'chime': {
+      if (effect.action === 'stop') return chimePlayer.stop();
+      const id = effect.id;
+      // The machine hears when it starts and when it has rung out (at once for a missing file).
+      return void chimePlayer.ring(effect.at).then(({ start, end }) => {
+        core.run(machine(core).chimeStarted(id, start, end - start));
+        addTask(core, end, () => core.run(machine(core).chimeEnded(id)));
       });
     }
     case 'padHold':

@@ -544,7 +544,7 @@ export const T = {
     /** checks.ts's names; a name not listed shows as it is. */
     names: {
       Songs: 'Cançons', Hooks: 'Ganxos', Cards: 'Cartrons', 'Card types': 'Tipus de cartró', 'Fanfares and effects': 'Fanfàrries i efectes',
-      'Hold music': "Música d'error i de celebració", 'Pause music': 'Música de pausa', 'Break music': 'Música del descans', Voices: 'Veus', 'Plan images': 'Logos i imatges', 'Media files': 'Fitxers',
+      'Hold music': "Música d'error i de celebració", 'Pause music': 'Música de pausa', 'Break music': 'Música del descans', Chime: 'Campaneta', 'Plan images': 'Logos i imatges', 'Media files': 'Fitxers',
       'Audio output': "Sortida d'àudio", Projector: 'Projector', 'Reduce motion': 'Reduir el moviment', 'System sleep': 'Repòs del sistema',
       'Display sleep': 'Repòs de la pantalla', Power: 'Alimentació', Memory: 'Memòria', Clock: 'Rellotge', Disk: 'Disc', 'Show build': 'Versió del show',
       Browser: 'Navegador', 'Chrome profiles': 'Perfils de Chrome',

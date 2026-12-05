@@ -74,14 +74,14 @@ test('push, then pull on another laptop: the same files; only changes move; noth
 test('the night: a spare laptop pulls into an empty data folder and gets every file at its readable path, with the right hash', async () => {
   const server = await startDevServer({ media: true });
   try {
-    // A track both pools share under two song ids, and a voice cue: one blob for the two mixes.
+    // A track both pools share under two song ids, and «Anunci»'s chime: one blob for the two mixes.
     const main = laptop({
       'cache/12/mix.flac': 'a track in both pools',
       'cache/83/mix.flac': 'a track in both pools',
       'cache/12/raw.json': '{"id":12}',
       'cache/83/raw.json': '{"id":83}',
       'covers/12.jpg': 'cover twelve',
-      'voice/benvinguts.flac': 'benvinguts',
+      'voice/chime.flac': 'the chime',
     });
     const cloud = { ...quiet, cloud: server.http, repertoire: '2026' };
     assert.equal((await push({ ...cloud, roots: main.roots, dataDir: main.dataDir })).moved, 5, 'the shared track once');
@@ -110,40 +110,40 @@ test('the night: a spare laptop pulls into an empty data folder and gets every f
   }
 });
 
-test('a file replaced under the same name (a recorded voice for a placeholder): only its new hash goes up, and prune removes exactly the old blob', async () => {
+test('a file replaced under the same name (a recorded chime for a placeholder tone): only its new hash goes up, and prune removes exactly the old blob', async () => {
   const server = await startDevServer({ media: true });
   try {
-    const main = laptop({ 'voice/benvinguts.flac': 'placeholder voice', 'covers/1.jpg': 'cover one' });
+    const main = laptop({ 'voice/chime.flac': 'placeholder chime', 'covers/1.jpg': 'cover one' });
     const cloud = { ...quiet, cloud: server.http, repertoire: '2026' };
     const options = { ...cloud, roots: main.roots, dataDir: main.dataDir };
     assert.equal((await push(options)).moved, 2);
 
-    fs.writeFileSync(path.join(main.base, 'voice/benvinguts.flac'), "the user's recorded voice");
+    fs.writeFileSync(path.join(main.base, 'voice/chime.flac'), "the user's recorded chime");
     const lines: string[] = [];
     const second = await push({ ...options, log: (line) => lines.push(line) });
     assert.equal(second.moved, 1, 'only the new hash');
-    assert.equal(second.bytes, "the user's recorded voice".length);
+    assert.equal(second.bytes, "the user's recorded chime".length);
     const manifest = (await (await fetch(`${server.http}/api/sync/manifests/2026`)).json()) as MediaManifest;
-    assert.equal(manifest.files['voice-cache/benvinguts.flac']?.sha256, sha("the user's recorded voice"), 'the manifest moved to it');
+    assert.equal(manifest.files['voice-cache/chime.flac']?.sha256, sha("the user's recorded chime"), 'the manifest moved to it');
 
     const dry = await prune({ ...quiet, cloud: server.http });
-    assert.deepEqual(dry.unnamed, [{ sha256: sha('placeholder voice'), size: 'placeholder voice'.length }], 'exactly the old blob');
+    assert.deepEqual(dry.unnamed, [{ sha256: sha('placeholder chime'), size: 'placeholder chime'.length }], 'exactly the old blob');
     assert.equal(dry.deleted, 0);
     assert.equal(dry.overview.blobs.count, 3, 'a dry run deletes nothing');
-    assert.deepEqual(dry.overview.unnamed, { count: 1, bytes: 'placeholder voice'.length });
+    assert.deepEqual(dry.overview.unnamed, { count: 1, bytes: 'placeholder chime'.length });
 
     const done = await prune({ ...quiet, cloud: server.http, yes: true });
     assert.equal(done.deleted, 1);
-    assert.equal((await fetch(`${server.http}/api/sync/blobs/${sha('placeholder voice')}`)).status, 404);
+    assert.equal((await fetch(`${server.http}/api/sync/blobs/${sha('placeholder chime')}`)).status, 404);
     const after = (await (await fetch(`${server.http}/api/sync`)).json()) as SyncOverview;
-    assert.deepEqual(after.blobs, { count: 2, bytes: "the user's recorded voice".length + 'cover one'.length });
+    assert.deepEqual(after.blobs, { count: 2, bytes: "the user's recorded chime".length + 'cover one'.length });
     assert.equal(after.unnamed.count, 0);
     assert.equal((await prune({ ...quiet, cloud: server.http, yes: true })).deleted, 0, 'nothing left to prune');
 
     const spare = laptop();
     assert.equal((await pull({ ...cloud, roots: spare.roots, dataDir: spare.dataDir })).moved, 2);
-    assert.equal(fs.readFileSync(path.join(spare.base, 'voice/benvinguts.flac'), 'utf8'), "the user's recorded voice");
-    assert.ok(fs.existsSync(path.join(main.base, 'voice/benvinguts.flac')), 'the laptop keeps its files');
+    assert.equal(fs.readFileSync(path.join(spare.base, 'voice/chime.flac'), 'utf8'), "the user's recorded chime");
+    assert.ok(fs.existsSync(path.join(main.base, 'voice/chime.flac')), 'the laptop keeps its files');
   } finally {
     await server.stop();
   }

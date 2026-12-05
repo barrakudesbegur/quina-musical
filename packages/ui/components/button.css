@@ -262,6 +262,86 @@
   color: var(--color-text-muted);
 }
 
+/* The console's dark theme: a coloured soft button's tint stays light there, so its words and icon keep the palette's
+   paper value, not the night one, or they would be the tint's own colour on it (5 Dec 2026, «Anunci»'s soft cyan).
+   Grey's tint follows the ground, and so does its text. */
+:where([data-density='console'][data-ground='night']) .button[data-variant='soft']:not([data-color='grey'], [data-lit]) :is(.button__label, .button__icon) {
+  color: var(--palette-fg-paper, var(--palette-fg));
+}
+
+/* lit (5 Dec 2026): a soft button lights up in its palette's full colour, as a lamp coming on; it stays raised (not
+   `pressed`), its icon and words in the contrast colour (ANIMATIONS.md › button-swing) */
+.button[data-variant='soft'][data-lit] > .button__piece {
+  background: var(--palette-solid, var(--color-surface));
+}
+
+.button[data-variant='soft'][data-lit] :is(.button__label, .button__icon) {
+  color: var(--palette-contrast);
+}
+
+/* swing (5 Dec 2026): the icon swings from its top centre, as a hand bell rings: once over --button-swing-ms, hard for
+   its first third, then dying away; still under reduced motion (`lit` shows the state there) */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .button[data-swing] .button__icon {
+    transform-origin: 50% 12%;
+    animation: button-swing var(--button-swing-ms, 6s) ease-in-out both;
+  }
+}
+
+@keyframes button-swing {
+  0% {
+    rotate: 0deg;
+  }
+  3.33% {
+    rotate: 16deg;
+  }
+  10% {
+    rotate: -16deg;
+  }
+  16.67% {
+    rotate: 16deg;
+  }
+  23.33% {
+    rotate: -16deg;
+  }
+  30% {
+    rotate: 16deg;
+  }
+  36.67% {
+    rotate: -16deg;
+  }
+  43.33% {
+    rotate: 11.1deg;
+  }
+  50% {
+    rotate: -7.7deg;
+  }
+  56.67% {
+    rotate: 5.4deg;
+  }
+  63.33% {
+    rotate: -3.7deg;
+  }
+  70% {
+    rotate: 2.6deg;
+  }
+  76.67% {
+    rotate: -1.8deg;
+  }
+  83.33% {
+    rotate: 1.3deg;
+  }
+  90% {
+    rotate: -0.9deg;
+  }
+  96.67% {
+    rotate: 0.6deg;
+  }
+  100% {
+    rotate: 0deg;
+  }
+}
+
 /* floating (D189, D-a): the only pill, lifted over the content by a soft shadow under its hard one */
 :where(.button[data-floating]) {
   --ds-radius: var(--radius-pill);
