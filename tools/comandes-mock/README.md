@@ -150,8 +150,8 @@ customer stream still sends whole orders.
 Every change appends to the event log: the streams send it (a reconnect with `Last-Event-ID` gets
 what it missed, a connection that can't resume starts with a snapshot, the public one with `venueMapVersion`; a
 comment every 20 s), and so do the webhooks (one at a time in seq order, the same `webhook-id` on every retry, retried
-after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the public stream and no webhook
-(comandes's new event, ahead of the pinned contract).
+after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the public stream and no webhook, and a
+category change `menu.category_updated` (no webhook either).
 
 ## The control API
 
@@ -167,6 +167,7 @@ after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the pu
 | `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"?, "priceLabel"?, "allowNotes"? }` | A manager's menu change, of any entry, as one `menu.entry_updated`: the PATCH's fields (`priceLabel: null` takes the label off) and whether it takes a note (no entry does on the real menu; the e2e turns it on to test the note), absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
 | `POST /_mock/event` `{ "open"?, "paused"?, "message"? }` | Open or close the event; pause or resume customer ordering. |
 | `POST /_mock/venue-map` `{ "remove"?: ["<tableId>"], "rename"?: { "<tableId>": "<label>" } }` | A manager's change of the venue map: those tables go (from the list and the map; an order to one is then `unknownTable`), those are renamed (labels stay unique, 1–24 characters). Its `version` goes up by one, even with an empty body, the public stream sends `venue_map.updated`, and the answer is the new table list. Unknown ids are refused. |
+| `POST /_mock/categories/<categoryId>` `{ "name"?, "sortOrder"?, "tone"?, "icon"? }` | A manager's change of a category in comandes's catalog (comandes 9aa17bc): its name, order, tone (`drink`, `beer`, `mix`, `food`, `card`; `null` takes it off) or icon (a name in comandes's design folder, `icon-refresc`, served at `/icons/<name>.svg`; `null` takes it off). The menu keeps its categories in their order, the public stream sends the category whole as `menu.category_updated` while customers see an entry in it, and no webhook goes. The same values again send nothing; an id the menu doesn't hold is `notFound`. The answer is the category. |
 | `POST /_mock/stock/<stockItemId>` `{ "remaining": 2 }` | A manager counts a shared stock item (`SEED.stock.nestea`, `SEED.stock.redBull`): every entry linked to it shows it. |
 | `POST /_mock/reset` | Back to the seed (the venue map too, version 1): the streams end (`event: done`) and reconnect to a snapshot. The orders still awaiting payment go, their intents cancelled (as when the mock stops), so the sandbox keeps none open. |
 | `GET /_mock/webhooks` | The webhook deliveries: type, seq, the order, attempts, status, and the receiver's last status and answer (its first 500 characters). |

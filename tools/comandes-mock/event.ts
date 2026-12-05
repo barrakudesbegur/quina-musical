@@ -19,6 +19,8 @@ import {
   PROBLEM_STATUS,
   showsVariants,
   type AvailabilityInput,
+  type CATEGORY_TONES,
+  type Category,
   type DeliveryDestination,
   type EventLogType,
   type EventState,
@@ -39,7 +41,7 @@ import {
   type Taken,
 } from '../../packages/comandes/index.ts';
 import { newId, newToken } from './ids.ts';
-import { SEED, seedEvent, seedMenu, seedStock, seedTables, type MockStockItem, type MockStripePublic } from './seed.ts';
+import { iconAt, SEED, seedEvent, seedMenu, seedStock, seedTables, type MockStockItem, type MockStripePublic } from './seed.ts';
 import { reserveItems, shownEntry, type ItemQuantity } from './stock.ts';
 
 /** A problem as comandes answers it: its HTTP status and its problem+json body. */
@@ -146,7 +148,12 @@ export type LogEntry =
       readonly change: { readonly kind: 'preparing' | 'ready' | 'gone'; readonly number: number };
     }
   /** The venue map changed: the public stream's `venue_map.updated` (no webhook). */
-  | { readonly seq: number; readonly at: string; readonly kind: 'venueMap'; readonly version: number };
+  | { readonly seq: number; readonly at: string; readonly kind: 'venueMap'; readonly version: number }
+  /**
+   * A category changed in the catalog: the public stream's `menu.category_updated` while customers see an entry in it
+   * (`customersSee`, as it was then), no webhook (comandes 9aa17bc).
+   */
+  | { readonly seq: number; readonly at: string; readonly kind: 'category'; readonly category: Category; readonly customersSee: boolean };
 type Distribute<T> = T extends unknown ? Omit<T, 'seq' | 'at'> : never;
 export type NewLogEntry = Distribute<LogEntry>;
 type OrderLogType = Extract<LogEntry, { kind: 'order' }>['type'];
@@ -391,6 +398,17 @@ export interface VenueMapChange {
   readonly rename?: Readonly<Record<string, string>>;
 }
 
+/**
+ * A manager's change of a category in comandes's catalog: its name, order, tone, or icon (a name in comandes's design
+ * folder, `icon-cervesa`, served at `/icons/<name>.svg`); `null` takes the tone or the icon off.
+ */
+export interface CategoryChange {
+  readonly name?: string;
+  readonly sortOrder?: number;
+  readonly tone?: (typeof CATEGORY_TONES)[number] | null;
+  readonly icon?: string | null;
+}
+
 /** A manager's menu change: the PATCH's fields a secret key may send, and whether the entry takes a note. */
 export type ManagerPatch = MenuEntryPatch & { readonly allowNotes?: boolean };
 
@@ -436,6 +454,12 @@ export interface MockEvent {
    * `venue_map.updated`. Every id must be a table's, and labels stay unique (comandes's rule).
    */
   changeVenueMap(change: VenueMapChange): Outcome<Tables>;
+  /**
+   * A manager's change of a category (comandes's catalog, followed by the menu): the category as it is now, sent on the
+   * public stream as `menu.category_updated` while customers see an entry in it. The same values again change nothing
+   * and send nothing (comandes's rule); an id the menu doesn't hold is `notFound`.
+   */
+  changeCategory(categoryId: string, change: CategoryChange): Outcome<Category>;
   /** The event goes (a reset, the mock stopping): its timers stop, and the intents still waiting are cancelled. */
   close(): Promise<void>;
 }
@@ -1256,6 +1280,29 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       };
       log({ kind: 'venueMap', version: tables.version });
       return { ok: true, value: tables };
+    },
+
+    changeCategory(categoryId, change) {
+      const index = menu.categories.findIndex((category) => category.id === categoryId);
+      const held = menu.categories[index];
+      if (held === undefined) return fail('notFound');
+      const tone = change.tone === undefined ? held.tone : (change.tone ?? undefined);
+      const icon = change.icon === undefined ? held.icon : change.icon === null ? undefined : iconAt(options.origin, change.icon);
+      const next: Category = {
+        id: held.id,
+        name: change.name ?? held.name,
+        sortOrder: change.sortOrder ?? held.sortOrder,
+        ...(tone === undefined ? {} : { tone }),
+        ...(icon === undefined ? {} : { icon }),
+      };
+      const same = next.name === held.name && next.sortOrder === held.sortOrder && next.tone === held.tone && next.icon?.url === held.icon?.url;
+      if (same) return { ok: true, value: held };
+      // comandes keeps the menu's categories in their display order.
+      const categories = menu.categories.with(index, next).toSorted((a, b) => a.sortOrder - b.sortOrder);
+      menu = { ...menu, categories };
+      const customersSee = menu.entries.some((entry) => entry.customerVisible && entry.categoryId === categoryId);
+      log({ kind: 'category', category: next, customersSee });
+      return { ok: true, value: next };
     },
 
     async close() {

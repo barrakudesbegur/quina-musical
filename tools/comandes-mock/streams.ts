@@ -49,6 +49,10 @@ function eventFor(entry: LogEntry, audience: Audience): Record<string, unknown> 
         : null;
     case 'venueMap':
       return audience.kind === 'public' ? { type: 'venue_map.updated', seq: entry.seq, at: entry.at, version: entry.version } : null;
+    case 'category':
+      return audience.kind === 'public' && entry.customersSee
+        ? { type: 'menu.category_updated', seq: entry.seq, at: entry.at, category: entry.category }
+        : null;
     default:
       return entry satisfies never;
   }

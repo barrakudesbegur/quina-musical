@@ -47,6 +47,7 @@ export type { LandmarkIcon } from './venue.ts';
 
 export {
   AvailabilityInputSchema,
+  CATEGORY_TONES,
   CUSTOMER_ORDER_EVENT_TYPES,
   CustomerStreamEventSchema,
   EVENT_LOG_TYPES,

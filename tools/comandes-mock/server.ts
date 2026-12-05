@@ -7,6 +7,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import path from 'node:path';
 import * as z from 'zod/mini';
 import {
+  CATEGORY_TONES,
   isCustomerToken,
   LIMITS,
   MenuEntryPatchSchema,
@@ -155,6 +156,16 @@ const BringControlSchema = z.object({
   place: z.exactOptional(z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.place))),
   take: z.exactOptional(z.boolean()),
   memberId: z.exactOptional(MemberIdSchema),
+});
+/**
+ * A manager's change of a category in the catalog: its name, order, tone, or icon (a name in comandes's design folder,
+ * as the mock serves it); null takes the tone or the icon off.
+ */
+const CategoryControlSchema = z.object({
+  name: z.exactOptional(z.string().check(z.trim(), z.minLength(1))),
+  sortOrder: z.exactOptional(z.int()),
+  tone: z.exactOptional(z.nullable(z.enum(CATEGORY_TONES))),
+  icon: z.exactOptional(z.nullable(z.string().check(z.regex(/^[a-z0-9][a-z0-9-]*$/u)))),
 });
 /** A manager's change of the venue map: tables removed, tables renamed (a label as comandes takes it: 1–24 characters). */
 const VenueMapControlSchema = z.object({
@@ -432,6 +443,14 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       const change = VenueMapControlSchema.safeParse(body);
       if (!change.success) return invalid(issuesOf(change.error, ['body']));
       const changed = event.changeVenueMap(change.data);
+      return changed.ok ? answer(200, changed.value) : fromProblem(changed.problem);
+    }
+    if (method === 'POST' && parts[0] === 'categories' && parts[1] !== undefined && parts.length === 2) {
+      // A manager's change of a category: the public stream sends `menu.category_updated` while customers see an entry
+      // in it (comandes 9aa17bc), no webhook.
+      const change = CategoryControlSchema.safeParse(body);
+      if (!change.success) return invalid(issuesOf(change.error, ['body']));
+      const changed = event.changeCategory(parts[1], change.data);
       return changed.ok ? answer(200, changed.value) : fromProblem(changed.problem);
     }
     if (method === 'POST' && parts[0] === 'stock' && parts[1] !== undefined && parts.length === 2) {

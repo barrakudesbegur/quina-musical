@@ -587,6 +587,59 @@ test('a venue map change: tables removed and renamed, its version up, venue_map.
   assert.deepEqual([reset.version, reset.tables.length, reset.map.tables.length], [1, 25, 25]);
 });
 
+test('a category change: menu.category_updated on the public stream (replayed on Last-Event-ID), the menu in its new order, no webhook; the same values send nothing', async () => {
+  const menu = valueOf(await client.getMenu({ eventId }));
+  const begudes = menu.categories.find((category) => category.name === 'Begudes');
+  assert.ok(begudes?.icon !== undefined);
+  assert.match(begudes.icon.url, /\/icons\/icon-copa\.svg$/u);
+  const events: PublicStreamEvent[] = [];
+  const stream = client.streamEvent({ eventId, handlers: { onEvent: (event) => events.push(event) } });
+  await until(() => events.length === 1);
+  const from = events[0]?.seq;
+  assert.ok(from !== undefined);
+
+  const answered = await control(`categories/${begudes.id}`, { name: 'Beure', sortOrder: 5, icon: 'icon-refresc' });
+  assert.ok(typeof answered === 'object' && answered !== null && 'name' in answered);
+  assert.equal(answered.name, 'Beure');
+  await until(() => events.some((event) => event.type === 'menu.category_updated'));
+  const changed = events.find((event) => event.type === 'menu.category_updated');
+  assert.ok(changed?.type === 'menu.category_updated');
+  assert.deepEqual(
+    { ...changed.category, icon: changed.category.icon?.url.replace(mock.origin, '') },
+    { id: begudes.id, name: 'Beure', sortOrder: 5, tone: 'drink', icon: '/icons/icon-refresc.svg' },
+  );
+  const after = valueOf(await client.getMenu({ eventId }));
+  assert.deepEqual(after.categories.map((category) => category.name), ['Menjar', 'Cartrons', 'Beure'], 'in their new order');
+  assert.equal(after.entries.length, menu.entries.length, 'its entries stay');
+
+  await control(`categories/${begudes.id}`, { name: 'Beure', icon: 'icon-refresc' });
+  await control(`categories/${begudes.id}`, { tone: null });
+  const categoryEvents = () => events.filter((event) => event.type === 'menu.category_updated');
+  await until(() => categoryEvents().some((event) => event.category.tone === undefined));
+  assert.equal(categoryEvents().length, 2, 'the same values again sent nothing; null took the tone off');
+  stream.close();
+
+  const replayed: PublicStreamEvent[] = [];
+  const again = client.streamEvent({ eventId, lastEventId: String(from), handlers: { onEvent: (event) => replayed.push(event) } });
+  await until(() => replayed.filter((event) => event.type === 'menu.category_updated').length === 2);
+  assert.ok(!replayed.some((event) => event.type === 'snapshot'), 'resumed, not started over');
+  again.close();
+
+  assert.equal(
+    webhookBody({ seq: 5, at: '2026-12-27T20:00:00.000Z', kind: 'category', category: begudes, customersSee: true }, eventId),
+    null,
+  );
+  for (const [route, refused, status] of [
+    ['categories/cat_nope', { name: 'X' }, 404],
+    [`categories/${begudes.id}`, { name: ' ' }, 400],
+    [`categories/${begudes.id}`, { tone: 'wine' }, 400],
+    [`categories/${begudes.id}`, { icon: '../secret' }, 400],
+  ] as const) {
+    const response = await fetch(`${mock.origin}/_mock/${route}`, { method: 'POST', body: JSON.stringify(refused) });
+    assert.equal(response.status, status, JSON.stringify(refused));
+  }
+});
+
 // ---- orders handed over in parts (comandes ADR 0010) ----------------------------------------------------------------
 
 async function line(name: string, quantity = 1, variantName?: string): Promise<{ input: OrderLineInput; cents: number }> {

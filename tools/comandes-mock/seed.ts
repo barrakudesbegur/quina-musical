@@ -418,6 +418,11 @@ function entryOf(spec: EntrySpec, index: number, illustration: (name: string) =>
   };
 }
 
+/** An icon of comandes's design folder (`icons/<name>.svg`), as the mock at `origin` serves it. */
+export function iconAt(origin: string, name: string): Illustration {
+  return { url: `${origin}/icons/${name}.svg`, mediaType: 'image/svg+xml' };
+}
+
 /**
  * The seeded menu as stored, with its illustrations and icons served by the mock at `origin`: the variants' and
  * options' stock links, but not what they show from them (`soldOut`, `remaining`) nor the quick picks, which the
@@ -425,14 +430,13 @@ function entryOf(spec: EntrySpec, index: number, illustration: (name: string) =>
  */
 export function seedMenu(origin: string): Menu {
   const illustration = (name: string): Illustration => ({ url: `${origin}/illustrations/${name}.svg`, mediaType: 'image/svg+xml' });
-  const icon = (name: string): Illustration => ({ url: `${origin}/icons/${name}.svg`, mediaType: 'image/svg+xml' });
   return {
     categories: CATEGORIES.map((category, index) => ({
       id: seedId('cat', category.key),
       name: category.name,
       sortOrder: index,
       tone: category.tone,
-      ...(category.icon === null ? {} : { icon: icon(category.icon) }),
+      ...(category.icon === null ? {} : { icon: iconAt(origin, category.icon) }),
     })),
     entries: ENTRIES.map((spec, index) => entryOf(spec, index, illustration)),
   };
