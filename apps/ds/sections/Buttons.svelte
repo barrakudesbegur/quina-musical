@@ -163,10 +163,14 @@
     {#snippet p7()}<TwoLevelButton {...ACTIONS.announce} wii={phone ? null : ACTIONS.announce.wii} level2={{ ...ACTIONS.announce.level2, wii: phone ? null : ACTIONS.announce.level2.wii }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '2:19', label: 'Parlem des de fa 2:19' }} corner={onSwitch} rolling />{/snippet}
     {@render cell('on, pressed for 2:19, with the remote’s keys: the switch, the time, the − + in the other corner', p7)}
   </div>
-  <div class="ds-gallery__grid ds-gallery__grid--wide">
-    {#snippet p8()}<span class="ds-buttons__pair"><TwoLevelButton {...ACTIONS.hold} wii={phone ? null : ACTIONS.hold.wii} level2={{ ...ACTIONS.hold.level2, wii: phone ? null : ACTIONS.hold.level2.wii }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '0:13', label: 'Parlem des de fa 0:13' }} corner={offSwitch} rolling /><TwoLevelButton {...ACTIONS.stay} wii={phone ? null : ACTIONS.stay.wii} level2={{ ...ACTIONS.stay.level2, wii: phone ? null : ACTIONS.stay.level2.wii }} iconPlacement="top" lead="mantén" cornerRow /></span>{/snippet}
-    {@render cell('a phone’s pair (179 px each): narrow, the time in a row of its own under the switch; Aguanta keeps the same rows clear (cornerRow), so the words line up', p8)}
-  </div>
+  {#if !phone}
+    <!-- The console's pair at a phone's width (a console on a phone keeps the console's scale; the phone app has no
+         TwoLevelButton). -->
+    <div class="ds-gallery__grid ds-gallery__grid--wide">
+      {#snippet p8()}<span class="ds-buttons__pair"><TwoLevelButton {...ACTIONS.hold} wii={ACTIONS.hold.wii} level2={{ ...ACTIONS.hold.level2, wii: ACTIONS.hold.level2.wii }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '0:13', label: 'Parlem des de fa 0:13' }} corner={offSwitch} rolling /><TwoLevelButton {...ACTIONS.stay} wii={ACTIONS.stay.wii} level2={{ ...ACTIONS.stay.level2, wii: ACTIONS.stay.level2.wii }} iconPlacement="top" lead="mantén" cornerRow /></span>{/snippet}
+      {@render cell('a phone’s pair (179 px each): narrow, the time in a row of its own under the switch; Aguanta keeps the same rows clear (cornerRow), so the words line up', p8)}
+    </div>
+  {/if}
 </section>
 
 <section class="ds-gallery__section ds-buttons" aria-labelledby="a4">
