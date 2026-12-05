@@ -265,6 +265,12 @@
       color: var(--color-gold);
     }
 
+    /* The icon fills the pencil's box: at its own 24 px it hung below the line, past the title's two-line clamp, which cut its bottom half off. */
+    .cart-line__pencil > :global(.icon) {
+      inline-size: 100%;
+      block-size: 100%;
+    }
+
     /* The generic name and what the name doesn't say, quiet, one line. */
     .cart-line__quiet {
       overflow: hidden;
