@@ -1,5 +1,6 @@
-// Loudness of a render as ITU-R BS.1770-4 measures it (the K-weighting, at 48 kHz), ungated: what the Node audio tests
-// compare one sound against another with. Short-term is the 3 s window (EBU R 128).
+// Loudness of a render as ITU-R BS.1770-4 measures it (the K-weighting, at 48 kHz): what the Node audio tests compare
+// one sound against another with, ungated over a span (lufsOf) or gated over music with quiet stretches
+// (integratedLufs). Short-term is the 3 s window (EBU R 128).
 
 /** BS.1770-4's K-weighting at 48 kHz: the head's shelf, then the RLB high-pass (its table 1 and 2). */
 const SHELF = { b: [1.53512485958697, -2.69169618940638, 1.19839281085285], a: [-1.69065929318241, 0.73248077421585] } as const;
@@ -42,6 +43,32 @@ export function lufsOf(weighted: readonly Float32Array[], from: number, to: numb
     sum += b > a ? s / (b - a) : 0;
   }
   return sum > 0 ? -0.691 + 10 * Math.log10(sum) : -Infinity;
+}
+
+/**
+ * Integrated loudness of K-weighted frames [from, to), gated as BS.1770-4 gates it (what tools/prep measures with
+ * pyloudnorm): 400 ms blocks every 100 ms, those under −70 LUFS left out, then those more than 10 LU under the others'
+ * mean. A quiet stretch inside the music counts; silence and near-silence don't.
+ */
+export function integratedLufs(weighted: readonly Float32Array[], sampleRate: number, from: number, to: number): number {
+  const block = Math.round(0.4 * sampleRate);
+  const step = Math.round(0.1 * sampleRate);
+  const powers: number[] = [];
+  for (let a = Math.max(0, from); a + block <= to; a += step) {
+    let sum = 0;
+    for (const data of weighted) {
+      let s = 0;
+      for (let i = a; i < a + block; i++) s += (data[i] ?? 0) ** 2;
+      sum += s / block;
+    }
+    powers.push(sum);
+  }
+  const lufs = (power: number) => (power > 0 ? -0.691 + 10 * Math.log10(power) : -Infinity);
+  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const audible = powers.filter((p) => lufs(p) > -70);
+  if (!audible.length) return -Infinity;
+  const gate = lufs(mean(audible)) - 10;
+  return lufs(mean(audible.filter((p) => lufs(p) > gate)));
 }
 
 /** Short-term loudness (3 s windows, every `hopSec`) over [fromSec, toSec): each window's LUFS. */

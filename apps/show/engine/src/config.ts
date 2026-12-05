@@ -258,7 +258,14 @@ export const HOLD = Object.freeze({
   /** A Hold's duck glides over this long; how deep is the songsParlem slider (D139: its default is −14 dB). */
   duckSec: 0.5,
   releaseSec: 1,
-  holdMusicLevelDb: -12,
+  /**
+   * The fail songs' level (the only Hold music since D366) at the fail slider's 100%: as loud as the songs. Each track's
+   * trim (tools/prep/hold.py) brings its first half-minute as it plays to the songs' −14 LUFS, as a song's trim does its
+   * hook, so 0 dB here is a song's level (tests/node-audio/levels.test.ts). It was −12 dB, under the presenters' voices;
+   * the user, 5 Dec 2026: "the windoes error remix song is in too low volume, rise it. the other fail songs may also
+   * need it".
+   */
+  holdMusicLevelDb: 0,
   holdMusicFadeInSec: 2,
   /** A song that can't loop (no beat grid) hands over to Hold music this long before its file ends, at the latest… */
   songEndMarginSec: 2.5,

@@ -8,15 +8,15 @@
 // Moods come from the folder: hold/ is fail music (category "error"), celebration/ is victory music, intro/ the
 // rounds' intro. A mood with no track plays nothing (never another mood's). Each start picks one of the mood's tracks at
 // random, never the one heard last (F72); the machine asks for that pick first where it decides the fanfare with it
-// (F77: a track with its own fanfare at its start, `fanfare: false`, takes the app's fanfare's place). A track's `gainDb`
-// (its sidecar's, default 0) adds to its loudness trim: Windows Error Remix's quiet opening (4 Dec 2026, the user: "too
-// low volume").
+// (F77: a track with its own fanfare at its start, `fanfare: false`, takes the app's fanfare's place). Each loop plays
+// at its trim (`gainToTargetDb`; a Repeat's, the whole track's `whole`), which brings what the room hears first to the
+// songs' loudness, at its mood's level: the fail songs as loud as the songs (HOLD.holdMusicLevelDb).
 // A composer's loop starts and ends inside the track, on its checked seam; a Repeat is cut once its ending gets quiet and
 // starts again at its first sound, over the Repeat's crossfade (plan/repeat.ts). Hold music is never a pool song, so
 // players can't mistake it for one.
 import { isRecord } from './loader.ts';
 import { bufferFrames, readFrames } from '../frames.ts';
-import { REPEAT } from '../config.ts';
+import { HOLD, REPEAT } from '../config.ts';
 import { bakeRepeat, repeatSeam, soundBounds } from '../plan/repeat.ts';
 import { secureRandom } from '../rng.ts';
 import { loopGrid, type OutgoingMusic } from '../interval/plan.ts';
@@ -30,7 +30,8 @@ export type HoldMusicMood = 'error' | 'celebration' | 'intro';
 /**
  * One loop in data/hold/<name>.json (tools/prep/hold.py), the fields read here: whole bars ('bars') or the
  * composer's loop body ('body') between two samples of the decoded track. `preferred` marks the loop to play;
- * `afterIntro`, that it starts after the track's intro; `gainToTargetDb` trims it to the songs' loudness.
+ * `afterIntro`, that it starts after the track's intro; `gainToTargetDb` trims what the room hears of it first (its
+ * first half-minute as it plays here, the intro first when it plays with it) to the songs' loudness.
  */
 interface HoldLoopMeta {
   startSample: number;
@@ -157,7 +158,6 @@ export interface HoldMusicStart {
   skipIntro?: boolean;
 }
 
-export const HOLD_LEVEL_DB = -12; // under the presenters' voices
 export class HoldMusic {
   graph: AudioGraph;
   ctx: BaseAudioContext;
@@ -207,12 +207,9 @@ export class HoldMusic {
         }
         if (!isRecord(meta)) continue;
         const loops = (Array.isArray(meta.loops) ? meta.loops : []).filter(isHoldLoopMeta);
-        // The user's gain for the track (its sidecar's `gainDb`, by hand), on top of each loop's trim to the songs'
-        // loudness: a track whose loud part sets its whole-track trim and leaves its start quiet.
-        const extraDb = typeof meta.gainDb === 'number' && Number.isFinite(meta.gainDb) ? meta.gainDb : 0;
         // A track marked `repeat` plays whole, a Repeat (Q10), at the whole track's loudness trim (`whole`).
         const repeat = meta.repeat === true && isRecord(meta.whole) && typeof meta.whole.gainToTargetDb === 'number' && isCount(meta.frames)
-          ? { gainDb: meta.whole.gainToTargetDb + extraDb, frames: meta.frames } : null;
+          ? { gainDb: meta.whole.gainToTargetDb, frames: meta.frames } : null;
         if ((!loops.length && !repeat) || meta.sampleRate !== this.ctx.sampleRate) continue;
         const { category } = meta;
         // The throw song (D138) isn't a loop: audio/throw.ts plays it. Only the three moods play here (D366).
@@ -229,7 +226,7 @@ export class HoldMusic {
           preferred: repeat || ordered[0]?.preferred ? 1 : 0,
           loops: repeat
             ? [{ startSample: 0, endSample: repeat.frames, gainDb: repeat.gainDb, bpm: null, kind: 'whole', withIntro: true, bars: null, beatsPerBar: 4 }]
-            : ordered.map((l) => ({ startSample: l.startSample, endSample: l.endSample, gainDb: (l.gainToTargetDb ?? 0) + extraDb, bpm: l.bpm,
+            : ordered.map((l) => ({ startSample: l.startSample, endSample: l.endSample, gainDb: l.gainToTargetDb ?? 0, bpm: l.bpm,
               kind: l.kind ?? 'bars', withIntro: Boolean(l.kind === 'body' && l.preferred && l.afterIntro !== false),
               bars: isCount(l.bars) ? l.bars : null, beatsPerBar: isCount(l.beatsPerBar) ? l.beatsPerBar : 4 })),
           next: 0,
@@ -305,7 +302,7 @@ export class HoldMusic {
 
   // Start a loop of a track that fits the mood at `at`, fading in to `levelDb`. Loops rotate per track.
   start(options: HoldMusicStart): Promise<void> {
-    if (this.voice) return Promise.resolve(this.setLevel(options.levelDb ?? HOLD_LEVEL_DB, 0.5));
+    if (this.voice) return Promise.resolve(this.setLevel(options.levelDb ?? HOLD.holdMusicLevelDb, 0.5));
     if (this.starting) return this.starting;
     this.starting = this.startNow(options).finally(() => (this.starting = null));
     return this.starting;
@@ -328,12 +325,12 @@ export class HoldMusic {
   async switchTo(options: HoldMusicStart): Promise<void> {
     const { mood } = options;
     if (this.starting) await this.starting.catch(() => {});
-    if (this.voice?.mood === mood) return this.setLevel(options.levelDb ?? HOLD_LEVEL_DB, Math.max(0.3, options.fadeSec ?? 0.6));
+    if (this.voice?.mood === mood) return this.setLevel(options.levelDb ?? HOLD.holdMusicLevelDb, Math.max(0.3, options.fadeSec ?? 0.6));
     if (this.voice) this.stop({ at: options.at, fadeSec: options.fadeSec ?? 1.2 });
     return this.start(options);
   }
 
-  async startNow({ at = this.ctx.currentTime, levelDb = HOLD_LEVEL_DB, fadeSec = 1.5, mood, track: named, skipIntro = false }: HoldMusicStart): Promise<void> {
+  async startNow({ at = this.ctx.currentTime, levelDb = HOLD.holdMusicLevelDb, fadeSec = 1.5, mood, track: named, skipIntro = false }: HoldMusicStart): Promise<void> {
     if (!this.tracks.length) await this.prepare();
     const asked = mood;
     const wanted = named == null ? undefined : this.tracks.find((t) => t.name === named && t.mood === mood);

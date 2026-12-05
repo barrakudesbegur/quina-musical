@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { AudioGraph } from '../../engine/src/audio/graph.ts';
 import { HoldMusic, type HoldMusicMood, type HoldTrack } from '../../engine/src/audio/holdmusic.ts';
 import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS } from '@quina/protocol';
-import { FLOW } from '../../engine/src/config.ts';
+import { FLOW, HOLD } from '../../engine/src/config.ts';
 import type { EngineCore } from '../../engine/src/runtime/core.ts';
 import { soundTest } from '../../engine/src/runtime/sound-test.ts';
 import { renderSuspended } from '../../engine/src/offline-render.ts';
@@ -97,7 +97,7 @@ test('F72: replace() picks again over a track of the same mood, which fades out 
       const second = hold.voice;
       assert.ok(second && second !== first);
       assert.equal(second.startAt, 0.6, 'in at `at`');
-      assert.equal(second.levelDb, -12);
+      assert.equal(second.levelDb, HOLD.holdMusicLevelDb, 'the fail songs\' level when none is asked');
       titles.push(first.title, second.title);
     } }];
     return channelsOf(await renderSuspended(ctx, steps));
@@ -296,8 +296,10 @@ test('F77: a track\'s `fanfare` comes from its data/hold JSON, true when it says
   assert.deepEqual(hold.tracks.map((t) => [t.name, t.fanfare]), [['own', false], ['plain', true], ['said-true', true]]);
 });
 
-test('a track\'s `gainDb` (its sidecar\'s) adds to its loudness trim, a Repeat\'s and a loop\'s; 0 when it says nothing', async () => {
-  // 4 Dec 2026, the user: the Windows fail song played "too low volume" (its quiet opening under a whole-track trim).
+test('a loop plays at its own trim and a Repeat at its whole track\'s, the prep\'s alone: a hand `gainDb` adds nothing', async () => {
+  // The user, 5 Dec 2026: "the windoes error remix song is in too low volume". tools/prep/hold.py trims each track by what
+  // plays first, its first half-minute (its 4 Dec sidecar's hand +6 dB is gone, and a prepared file that still says it
+  // must not add it on top).
   const ctx = new OfflineAudioContext(2, SR, SR);
   const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
   const loop = { startSample: 0, endSample: SR, kind: 'body', preferred: true, afterIntro: true, gainToTargetDb: -2 };
@@ -320,7 +322,7 @@ test('a track\'s `gainDb` (its sidecar\'s) adds to its loudness trim, a Repeat\'
     console.warn = warn;
   }
   const gains = Object.fromEntries(hold.tracks.map((t) => [t.name, t.loops.map((l) => Math.round(l.gainDb * 100) / 100)]));
-  assert.deepEqual(gains, { windows: [2.91], looped: [-3.5], plain: [-2], odd: [-2] });
+  assert.deepEqual(gains, { windows: [-3.09], looped: [-2], plain: [-2], odd: [-2] });
 });
 
 test('F77: the machine\'s pick names the track to start; a name the mood has no track of is a pick', async () => {
