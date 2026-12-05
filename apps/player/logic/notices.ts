@@ -1,4 +1,4 @@
-// Ajustos › Avisos (components/NoticesSettings.svelte; the user, 4 Dec 2026): what holds its switches back. Pure.
+// Ajustos › Notificacions (components/NoticesSettings.svelte; the user, 4 Dec 2026): what holds its switches back. Pure.
 import type { PushOffer } from '../ordering/logic/push-offer.ts';
 
 /** A push switch's state, as SongPush (device/song-push.svelte.ts) and OrderPush (ordering/push.svelte.ts) both keep it. */

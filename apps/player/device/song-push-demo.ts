@@ -1,4 +1,4 @@
-// A stand-in browser for Ajustos › Avisos in development and demos (`&avisos=switch|on|install|blocked`, logic/router.ts
+// A stand-in browser for Ajustos › Notificacions in development and demos (`&avisos=switch|on|install|blocked`, logic/router.ts
 // devHints): the song pushes' switch as a phone would offer it, with nothing sent anywhere and no prompt. A tap turns it
 // on (after the same short wait a real subscribe and the cloud take) and off. Never used on the cloud's player.
 import type { DemoAvisos } from '../logic/router.ts';

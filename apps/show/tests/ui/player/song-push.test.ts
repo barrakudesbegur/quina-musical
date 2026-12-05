@@ -1,4 +1,4 @@
-// Ajustos › Avisos's song pushes (apps/player/device/song-push.svelte.ts; the user, 4 Dec 2026): off until the player
+// Ajustos › Notificacions's song pushes (apps/player/device/song-push.svelte.ts; the user, 4 Dec 2026): off until the player
 // turns the switch on, and nothing asks by itself; on, the browser's subscription and the cards go to the cloud; the
 // cards follow when they change; off tells the cloud and lets the subscription go unless an order is followed; an
 // iPhone's Safari tab waits for the app to be installed; notifications denied say where to change it. The player's own

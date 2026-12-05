@@ -19,7 +19,7 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   the cards) and settles the address on `/26/`; with ordering on it opens the bar drawer. Ajustos shows the table and
   changes it. A table link never adds a card, whatever its id looks like (`/26/123` is still card 123).
 - **An order's notification** opens `/26/?order=<orderId>`: the bar drawer on that order, if it's this phone's.
-- **Ajustos › Avisos** (the user, 4 Dec 2026; `components/NoticesSettings.svelte`): «Cançons dels teus cartrons», off
+- **Ajustos › Notificacions** (the user, 4 Dec 2026; `components/NoticesSettings.svelte`): «Cançons dels teus cartrons», off
   until the player turns it on (nothing ever asks), sends this phone's card numbers to the cloud
   (`device/song-push.svelte.ts`, `POST /push/songs`), which pushes the song's name over «#123 la té» (no quotes) at each
   landing on a card that plays the round (packages/protocol/song-push.ts), with the song's cover as its icon; the

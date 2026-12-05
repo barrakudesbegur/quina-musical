@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Ajustos › Avisos (the user, 4 Dec 2026): the song pushes' switch («Cançons dels teus cartrons», device/
+  // Ajustos › Notificacions (the user, 4 Dec 2026): the song pushes' switch («Cançons dels teus cartrons», device/
   // song-push.svelte.ts) and, while this Game orders from the bar, the orders' («Comandes»: «Avisa'm», the same
   // OrderPush as the Order page's, ordering/push.svelte.ts). Nothing here asks by itself: the browser's prompt comes only
   // from a switch's tap ("dont prompt the user, simply leave it in settings"). On an iPhone's Safari tab the switches

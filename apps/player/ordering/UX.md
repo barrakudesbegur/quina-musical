@@ -1383,7 +1383,7 @@ its product page and its lines on the Order page (§ 4.7).
   `{ eventId, customerId, customerProof, endpoint }`.
 - **Once it's on, the row goes** (4 Dec: "when user accepts getting order notifications, we can move that option to
   settings and clean space on the order page"): the switch shows on («T'avisarem»), then its row folds away
-  (`notify-settled`) and never shows again while it's on; **Ajustos › Avisos** keeps the switch (song pushes and order
+  (`notify-settled`) and never shows again while it's on; **Ajustos › Notificacions** keeps the switch (song pushes and order
   pushes in one section, built by the settings' agent over `push.svelte.ts`: `pushFor(store)`, `start()`, `offer`,
   `on`, `busy`, `failed`, `set(on)`). Turned off there, the Order page offers it again. The install and blocked rows
   stay on the Order page.

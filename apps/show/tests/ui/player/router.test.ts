@@ -108,7 +108,7 @@ test('review hints: the home screen\'s view, a drawer to open and demo cards', (
   assert.equal(devHints('?install=steps').install, 'steps');
   assert.equal(devHints('?install=prompt&open=install').open, 'install');
   assert.equal(devHints('?install=yes').install, null);
-  // Ajustos › Avisos's stand-in browser (device/song-push-demo.ts)
+  // Ajustos › Notificacions's stand-in browser (device/song-push-demo.ts)
   assert.equal(devHints('?avisos=install').avisos, 'install');
   assert.equal(devHints('?avisos=maybe').avisos, null);
   // `mark-bob`'s demo beat (main.ts honours it only in development and demos).

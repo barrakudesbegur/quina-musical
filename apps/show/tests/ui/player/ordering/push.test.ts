@@ -142,7 +142,7 @@ test('off: the cloud forgets this phone for the customer, the choice is kept, an
   await p2.start();
   await p2.set(false);
   assert.equal(two.state.unsubscribed, 0);
-  // The song pushes on (Ajustos › Avisos) keep it too.
+  // The song pushes on (Ajustos › Notificacions) keep it too.
   const songs = fakeBrowser({ permission: 'granted', follows: [kept], subscribed: true, songsOn: true });
   const p3 = make(songs.port);
   await p3.start();

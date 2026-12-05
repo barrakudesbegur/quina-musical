@@ -7,7 +7,7 @@
 // move that option to settings and clean space on the order page"). With notifications already allowed, an order's
 // page turns it on by itself, unless the player turned it off at this event.
 //
-// **Ajustos › Avisos** (built by the settings' agent) drives the same instance: `pushFor(store)`, then `start()`, and
+// **Ajustos › Notificacions** (built by the settings' agent) drives the same instance: `pushFor(store)`, then `start()`, and
 // it reads `offer` (which row: the switch, the install steps, the «blocked» line, or none), `on`, `busy` and `failed`,
 // and calls `set(on)` from its switch's tap (the subscribe starts inside the tap, for iOS). Nothing else is needed.
 //
@@ -71,7 +71,7 @@ export interface PushPort {
   visible(): boolean;
   /** Closes the worker's notifications with this tag; how many it closed (0 without a worker or notifications). */
   closeNotifications(tag: string): Promise<number>;
-  /** The song pushes are on (Ajustos › Avisos, device/song-push.svelte.ts): the browser's subscription stays. */
+  /** The song pushes are on (Ajustos › Notificacions, device/song-push.svelte.ts): the browser's subscription stays. */
   songsOn(): Promise<boolean>;
 }
 

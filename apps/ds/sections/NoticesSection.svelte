@@ -1,5 +1,5 @@
 <!--
-  Ajustos › Avisos (the user, 4 Dec 2026; apps/player/components/NoticesSettings.svelte): the song pushes' switch and,
+  Ajustos › Notificacions (the user, 4 Dec 2026; apps/player/components/NoticesSettings.svelte): the song pushes' switch and,
   while the bar is on, the orders', in every state: off, on, turning on, failed, the orders' before this phone has
   ordered, an iPhone's Safari tab (the switches wait, with the way to install), notifications denied. Built from B1
   Switch, A8 TextLink and E4 Notice. Captions in English; the words are UI content.
@@ -24,7 +24,7 @@
 </script>
 
 <section class="ds-gallery__section" aria-labelledby="notices-settings">
-  <h2 id="notices-settings">Ajustos › Avisos</h2>
+  <h2 id="notices-settings">Ajustos › Notificacions</h2>
   <p class="ds-prose">
     The phone’s pushes, never asked for: only these switches turn them on («Cançons dels teus cartrons»; «Comandes» while
     the bar is on). Each state below; the whole row is the switch (B1 `row`).

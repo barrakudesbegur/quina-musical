@@ -272,9 +272,9 @@ export const S = {
   /** A card's grip in Ajustos: drag it, or ↑ and ↓. */
   moveLabel: (who: string) => `Moure ${who}: arrossega, o fes servir les fletxes amunt i avall`,
   soundsLabel: 'Sons',
-  // Ajustos › Avisos (the user, 4 Dec 2026): the song pushes, and the orders' («Avisa'm») where the bar is on. Never asked
-  // for: only these switches turn them on.
-  noticesTitle: 'Avisos',
+  // Ajustos › Notificacions (the user, 4 Dec 2026; «Avisos» until 5 Dec: "in settongs dont say "avisos" say notifications"):
+  // the song pushes, and the orders' («Avisa'm») where the bar is on. Never asked for: only these switches turn them on.
+  noticesTitle: 'Notificacions',
   noticesSongs: 'Cançons dels teus cartrons',
   noticesSongsNote: 'Una notificació quan soni una cançó dels teus cartrons i no tinguis l’app oberta',
   noticesOrders: 'Comandes',
@@ -284,7 +284,7 @@ export const S = {
   noticesOn: 'T’avisarem',
   noticesFailed: 'No s’ha pogut activar.',
   /** An iPhone's Safari tab (C14: Web Push is for Home Screen apps there): the switches wait, with the way to install. */
-  noticesInstall: 'Per rebre avisos a l’iPhone, primer has d’instal·lar l’app.',
+  noticesInstall: 'Per rebre notificacions a l’iPhone, primer has d’instal·lar l’app.',
   noticesInstallLink: 'Com s’instal·la',
   noticesBlocked: 'Les notificacions estan bloquejades. Ho pots canviar a la configuració del navegador.',
   legacyMenuTitle: 'El cartró de l’any passat',

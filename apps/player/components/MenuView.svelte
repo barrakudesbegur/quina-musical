@@ -10,7 +10,7 @@
   // installing the app (D221; ANIMATIONS.md `install-row`): Chrome's own dialog where it holds a prompt, the steps'
   // drawer on an iPhone, «App instal·lada» once installed, and no row where the browser can't install it. Then, while this
   // Game orders from the bar, «La teva taula» (D406; ordering/components/TableRow.svelte), which opens the table picker.
-  // Then «Avisos» (the user, 4 Dec 2026: NoticesSettings): the song pushes and, with the bar on, the orders'.
+  // Then «Notificacions» (the user, 4 Dec 2026: NoticesSettings; «Avisos» until 5 Dec): the song pushes and, with the bar on, the orders'.
   // A card's drawers open over this one, and closing them comes back here.
   import { PLAYER_CONFIG } from '../config.ts';
   import { cardLabel } from '../logic/storage.ts';

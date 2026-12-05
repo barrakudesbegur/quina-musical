@@ -173,7 +173,7 @@ async function main(): Promise<void> {
   // link's ?install= stands in for the browser in development and demos.
   const install = new InstallState({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, forced: import.meta.env.DEV || choice.kind === 'demo' ? hints.install : null });
   install.watch(window);
-  // Ajustos › Avisos: a review link's ?avisos= stands in for the browser in development and demos.
+  // Ajustos › Notificacions: a review link's ?avisos= stands in for the browser in development and demos.
   const demoAvisos = (import.meta.env.DEV || choice.kind === 'demo') && hints.avisos ? hints.avisos : null;
   const songs = demoAvisos ? new SongPush(edition, (await import('./device/song-push-demo.ts')).demoSongPort(demoAvisos)) : new SongPush(edition);
   const app = new PlayerApp({

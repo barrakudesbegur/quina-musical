@@ -1,4 +1,4 @@
-// Ajustos › Avisos's «Cançons als meus cartrons» (the user, 4 Dec 2026: "If the player wants, when player has a song
+// Ajustos › Notificacions's «Cançons als meus cartrons» (the user, 4 Dec 2026: "If the player wants, when player has a song
 // and is not in the app, would be nice we showed a push notification. this can be configured in settings. dont prompt
 // the user, simply leave it in settings, so if someone wants it he finds it. it is optional."). Off until the player
 // turns it on; nothing ever asks. On: the browser's push subscription (the one «Avisa'm» uses, made with the same VAPID

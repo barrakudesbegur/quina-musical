@@ -76,7 +76,7 @@ export interface PlayerAppOptions {
   bootStore?: StorageLike | null;
   /** Installing the app (D221): what the browser offers. Without one, nothing is offered. */
   install?: InstallState;
-  /** Ajustos › Avisos's song pushes (the user, 4 Dec 2026); the browser's own unless a demo hands in a stand-in. */
+  /** Ajustos › Notificacions's song pushes (the user, 4 Dec 2026); the browser's own unless a demo hands in a stand-in. */
   songs?: SongPush;
   /** Ordering from the bar (D401): made with where the player is (`destination`), so main.ts hands in its options. */
   ordering: (destination: DestinationPort) => OrderingShell;
@@ -335,7 +335,7 @@ export class PlayerApp {
 
   /** Installing the app (D221): Ajustos's row and the home's InstallPrompt read `install.offer`. */
   readonly install: InstallState;
-  /** Ajustos › Avisos's song pushes: their link to the cloud follows the cards. */
+  /** Ajustos › Notificacions's song pushes: their link to the cloud follows the cards. */
   readonly songs: SongPush;
   /** Ordering from the bar (D401): the config, the store once it's on, the bar drawer's pages. */
   readonly ordering: OrderingShell;
