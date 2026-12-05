@@ -190,6 +190,18 @@
   white-space: nowrap;
 }
 
+/* An option's count (`badge`): an orange NumberDisc (xs) on the option's top-end corner, its centre a little inside it
+   (a notification badge on a button), the same on the gold thumb and on the track: its ink line holds it apart from
+   either. Out of the flow: the option's words stay centred where they were, whatever the count. */
+.segmented__badge {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: -0.5rem;
+  inset-inline-end: -0.375rem;
+  display: inline-flex;
+  pointer-events: none;
+}
+
 .segmented__note {
   font-size: 0.75em;
   font-weight: 800;

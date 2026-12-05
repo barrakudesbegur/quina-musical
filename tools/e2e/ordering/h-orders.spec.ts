@@ -55,7 +55,10 @@ for (const { name, viewport } of PHONES) {
       await openBar(page);
       // An open order: the drawer opens on Comandes.
       await expect(page.locator('#bar-tab-orders')).toHaveAttribute('aria-selected', 'true');
-      await expect(page.getByTestId('order-card')).toContainText('La barra ja la prepara.');
+      // Its row (5 Dec): the state in the pill's word and what's next; the products are on its page.
+      await expect(page.getByTestId('order-card').getByTestId('order-row-state')).toHaveText('En marxa');
+      await expect(page.getByTestId('order-card').getByTestId('order-row-hint')).toHaveText('La barra la prepara');
+      await expect(page.locator('#bar-tab-orders')).toHaveAccessibleName('Comandes, 1 oberta');
       await shot(page, `${name}-02-orders-now`);
 
       await openOrder(page);
@@ -170,7 +173,8 @@ for (const { name, viewport } of PHONES) {
       await page.locator('.drawer--bar .sheet__back').click();
       await page.waitForTimeout(500);
       const row = page.getByTestId('past-order').first();
-      await expect(row).toContainText(`${n} · Cancel·lada`);
+      await expect(row.locator('.number-disc')).toContainText(String(n));
+      await expect(row.getByTestId('order-row-state')).toHaveText('Cancel·lada');
       await expect(row.getByRole('button', { name: 'Torna a demanar' })).toBeVisible();
       await expect(page.getByTestId('order-card')).toHaveCount(0);
       await shot(page, `${name}-12-orders-before`);
@@ -275,8 +279,9 @@ for (const { name, viewport } of PHONES) {
       await openBar(page);
       await page.locator('#bar-tab-orders').click();
       const row = page.getByTestId('past-order').first();
-      await expect(row).toContainText(`${String(placed.order.number)} · Recollida`);
-      await expect(row).toContainText('3 Aigües');
+      await expect(row.locator('.number-disc')).toContainText(String(placed.order.number));
+      await expect(row.getByTestId('order-row-state')).toHaveText('Recollida');
+      await expect(row.getByTestId('order-row-stickers').locator('.order-row__sticker')).toHaveCount(1);
       await shot(page, `${name}-18-orders-before-handed-over`);
       await row.getByRole('button', { name: 'Repeteix' }).click();
       await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('Cistella');

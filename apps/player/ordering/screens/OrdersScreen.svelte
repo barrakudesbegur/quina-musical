@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The Comandes tab (agent H; UX.md § 4.6): «Ara», the open orders as big OrderCards, the newest first; «Abans», the
-  // handed-over, cancelled and expired ones, compact, with «Repeteix» (or «Torna a demanar»). A cancel shows at once:
-  // the order leaves «Ara» for «Abans» stamped. States: loading (two still skeleton cards), empty («Veure el menú»),
+  // The Comandes tab (agent H; UX.md § 4.6): «Ara», the open orders as cards, the newest first; «Abans», the
+  // handed-over, cancelled and expired ones as quiet rows, each with «Repeteix» (or «Torna a demanar») under it. Every
+  // order is one OrderRow (the user, 5 Dec 2026: a label for its state or what to do, the products on its page): one tap
+  // target to its Order page. A cancel shows at once: the order leaves «Ara» for «Abans» stamped. States: loading (two still skeleton cards), empty («Veure el menú»),
   // error (with «Torna-ho a provar»), and offline (the last known orders, marked stale, until the stream is back).
   import { SvelteMap } from 'svelte/reactivity';
   import Button from '../../../../packages/ui/components/Button.svelte';
@@ -10,10 +11,10 @@
   import Panel from '../../../../packages/ui/components/Panel.svelte';
   import { ORDER } from '../actions.ts';
   import { Online, Ticker } from '../clock.svelte.ts';
-  import OrderCard from '../components/OrderCard.svelte';
-  import PastOrderRow from '../components/PastOrderRow.svelte';
+  import OrderRow from '../components/OrderRow.svelte';
   import { reorderFrom } from '../components/reorder.ts';
-  import type { OrderContext } from '../logic/order-view.ts';
+  import { orderRow } from '../logic/order-row.ts';
+  import { orderActions, type OrderContext } from '../logic/order-view.ts';
   import { O } from '../strings.ts';
   import type { ScreenProps } from './types.ts';
 
@@ -70,7 +71,7 @@
         <SectionTitle label={O.ordersNow} />
         <ul class="orders__cards">
           {#each store.openOrders as order (order.id)}
-            <li><OrderCard {order} context={contextOf(order.id)} onopen={() => { nav.push({ kind: 'order', orderId: order.id }); }} /></li>
+            <li><OrderRow view={orderRow(order, contextOf(order.id))} look="card" data-testid="order-card" onopen={() => { nav.push({ kind: 'order', orderId: order.id }); }} /></li>
           {/each}
         </ul>
       </section>
@@ -80,14 +81,14 @@
         <SectionTitle label={O.ordersBefore} />
         <ul class="orders__past">
           {#each store.pastOrders as order (order.id)}
-            <PastOrderRow
-              {order}
-              context={contextOf(order.id)}
-              cardEntryIds={store.cardEntryIds}
-              note={notes.get(order.id) ?? null}
-              onopen={() => { nav.push({ kind: 'order', orderId: order.id }); }}
-              onreorder={() => { reorder(order.id); }}
-            />
+            {@const context = contextOf(order.id)}
+            {@const again = orderActions(order, context, store.cardEntryIds).reorder}
+            {@const note = notes.get(order.id) ?? null}
+            <li class="orders__past-row" data-testid="past-order" data-status={order.status}>
+              <OrderRow view={orderRow(order, context)} look="flat" onopen={() => { nav.push({ kind: 'order', orderId: order.id }); }} />
+              {#if again}<Button class="orders__again" {...ORDER[again]} onclick={() => { reorder(order.id); }} />{/if}
+              {#if note}<p class="orders__reorder-note" role="status">{note}</p>{/if}
+            </li>
           {/each}
         </ul>
       </section>
@@ -124,6 +125,31 @@
 
   .orders__past {
     gap: 0;
+  }
+
+  /* A past order: its row, then «Repeteix» (or «Torna a demanar») under it, lined up with the row's words (after the
+     2.5rem disc and its gap): beside the row it never fitted a phone with the words. A rule between orders. */
+  .orders__past-row {
+    display: grid;
+    justify-items: start;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-line-soft, rgb(255 255 255 / 0.12));
+  }
+
+  .orders__past-row > :global(.order-row) {
+    justify-self: stretch;
+  }
+
+  :global(.orders__past-row .orders__again) {
+    width: auto;
+    margin-inline-start: calc(2.5rem + var(--space-3));
+  }
+
+  .orders__reorder-note {
+    margin: var(--space-1) 0 0 calc(2.5rem + var(--space-3));
+    font-size: var(--text-sm);
+    color: var(--color-text-soft);
+    text-wrap: pretty;
   }
 
   .orders__note,

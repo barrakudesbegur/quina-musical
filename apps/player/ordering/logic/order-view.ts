@@ -1,10 +1,9 @@
 // One order as the Comandes tab and the Order page show it (UX.md § 3.6–§ 3.8, § 4.6, § 4.7, § 13.7): its steps and
 // where it is on them, the status line under them, the payment chip, the stamp, the lines and the total, how it's
 // handed over, what the player can do with it (cancel, pay, «Repeteix», «Afegeix el cartró», «Avisa'm»), and a past
-// order's one-line summary. comandes decides every state (UX.md § 6); the phone adds only what it knows before
+// order's word (its row: logic/order-row.ts). comandes decides every state (UX.md § 6); the phone adds only what it knows before
 // comandes says it: a cancel it asked for (`cancelling`) and a payment Stripe confirmed (`paidHere`). Pure.
 import type { Illustration, Order } from '../../../../packages/comandes/index.ts';
-import { formatClock } from '../../../../packages/rules/time.ts';
 import { ORDER_PAYMENT_CHIP, ORDER_STEPS, type OrderStepsLook } from '../actions.ts';
 import { O } from '../strings.ts';
 import { euro } from './money.ts';
@@ -257,16 +256,6 @@ export function orderTotal(order: Pick<Order, 'status' | 'money'>): string {
   return euro(stopped ? order.money.itemsCents - order.money.giveAwayCents : order.money.dueCents);
 }
 
-/** «2 Estrelles · Gintònic»: the OrderCard's and a past row's one line, by line name (removed lines left out). */
-export function lineSummary(order: Pick<Order, 'lines'>): string {
-  const parts: string[] = [];
-  for (const line of order.lines) {
-    if (line.kind === 'unknown' || line.removed !== undefined) continue;
-    parts.push(countedNameOf(line));
-  }
-  return parts.join(' · ');
-}
-
 /** «A la taula 🌵 · A nom de Pau», «A la barra», «Al costat de l'escenari». */
 export function handoverLine(order: Pick<Order, 'handover' | 'customerName'>): string {
   const to = destinationOf(order);
@@ -330,13 +319,4 @@ export function pastWord(order: Pick<Order, 'status' | 'handover'>, context: Pic
     default:
       return order.status satisfies never;
   }
-}
-
-/** «21 · Lliurada · 9:47 pm»: the number, the word and when it closed (the clock as the app writes it). */
-export function pastMeta(order: Order, context: Pick<OrderContext, 'cancelling'>): string {
-  const at = order.closedAt ?? order.handedOverAt ?? order.updatedAt;
-  const ms = Date.parse(at);
-  return [order.number === undefined ? null : String(order.number), pastWord(order, context), Number.isFinite(ms) ? formatClock(ms) : null]
-    .filter((part) => part !== null)
-    .join(' · ');
 }

@@ -25,6 +25,12 @@ export interface SegmentOption<T extends string = string> {
   readonly icon?: IconName | null;
   /** A second line under the label («suggerida»). */
   readonly note?: string | null;
+  /**
+   * A count after the label on a small filled disc (NumberDisc xs, orange: the bar drawer's «Comandes» and its open
+   * orders), with its words for screen readers («2 obertes»: the option is named «Comandes, 2 obertes»); none at 0 or
+   * null.
+   */
+  readonly badge?: { readonly count: number; readonly label: string } | null;
   readonly disabled?: boolean;
 }
 

@@ -81,13 +81,12 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra');
   await shot(page, 'home-pill-delivery-part-ready');
 
-  // «Ara»: the card's stickers with where each is, and its row.
+  // «Ara»: its row says the moment in the pill's word and the part as its line, with its lines' stickers (5 Dec).
   await openBar(page);
   const card = page.getByTestId('order-card');
-  await expect(card).toContainText('Llest: Estrelles');
-  await expect(card.getByTestId('order-card-sub')).toHaveText('T’ho portaran. Es prepara: Bikini de pernil.');
-  await expect(card.getByRole('button')).toContainText('2 Estrelles · Bikini de pernil');
-  await expect(card.getByTestId('order-card-parts').locator('li')).toHaveCount(2);
+  await expect(card.getByTestId('order-row-state')).toHaveText('A punt');
+  await expect(card.getByTestId('order-row-hint')).toHaveText('Llest: Estrelles');
+  await expect(card.getByTestId('order-row-stickers').locator('.order-row__sticker')).toHaveCount(2);
   await shot(page, 'ara-card-part-ready');
   await card.click();
   await page.getByTestId('order-page').last().waitFor();

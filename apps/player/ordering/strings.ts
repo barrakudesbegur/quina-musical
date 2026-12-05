@@ -6,6 +6,9 @@
 import { ORDER_PUSH_STRINGS } from '../../../packages/protocol/order-push.ts';
 import { SHELL_O, theNumber } from './strings-shell.ts';
 
+/** Words as a sentence: a full stop after them unless they end with their own («A la barra!», «Cancel·lant…»). */
+const sentence = (text: string): string => (/[.!?…]$/u.test(text) ? text : `${text}.`);
+
 /** A price label as it reads inside a sentence: «Des de la Quina 4» → «des de la Quina 4». */
 const lowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase('ca') + text.slice(1);
 
@@ -16,8 +19,8 @@ export const O = {
   // ---- 13.2 The bar drawer and the menu --------------------------------------------------------------------------
   barTabs: { menu: 'Menú', orders: 'Comandes' },
   barTabsLabel: 'Menú o comandes',
-  /** The tab with open orders. */
-  ordersCount: (c: number) => `Comandes (${String(c)})`,
+  /** The «Comandes» tab's count of open orders, for screen readers (the disc shows the number): «Comandes, 2 obertes». */
+  ordersOpenCount: (c: number) => (c === 1 ? '1 oberta' : `${String(c)} obertes`),
   lastOrder: 'L’última:',
   reorderPartial: 'Alguna cosa ja no hi és.',
   adults: 'No venem alcohol a menors.',
@@ -284,8 +287,14 @@ export const O = {
   statusCancelled: 'Cancel·lada.',
   /** `awaitingPayment` with no expiry known. */
   statusPendingOnly: 'Pendent de pagar',
-  /** The OrderCard's name: «Comanda 23, llesta. Obre-la». */
-  orderCardLabel: (title: string, status: string) => `${title}: ${status} Obre-la`,
+  /** An order's row in Comandes, its name: «Comanda 23: En marxa. La barra la prepara. Obre-la». */
+  orderRowLabel: (title: string, state: string, hint: string | null) => [`${title}: ${sentence(state)}`, ...(hint === null ? [] : [sentence(hint)]), 'Obre-la'].join(' '),
+  /** A row's line while the bar makes it (the Order page says «La barra ja la prepara.»). */
+  rowMaking: 'La barra la prepara',
+  /** A row's line while it's to pay: «Caduca d’aquí a 12 min». */
+  rowExpires: (m: number) => `Caduca d’aquí a ${String(m)} min`,
+  /** A row's line once the player cancelled it. */
+  rowCancelledByYou: 'L’has cancel·lada tu',
   /** The «Abans» list and the «Ara» list, for screen readers. */
   ordersNowLabel: 'Comandes obertes',
   ordersBeforeLabel: 'Comandes d’abans',

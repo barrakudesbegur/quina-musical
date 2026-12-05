@@ -133,7 +133,7 @@
   <h2 id="b2">B2 · SegmentedControl</h2>
   <p class="ds-prose">
     One of a few options in place: <code>options</code> (<code>id</code>, <code>label</code>, <code>icon</code>, <code>note</code>,
-    <code>disabled</code>), <code>value</code>, <code>size</code> (xs | s | m | l; xs: the whole track the console’s 44 px floor, its options closer, for a compact picker beside other controls), <code>weights</code>, <code>semantics</code> (radio | tabs),
+    <code>badge</code>: a count on an orange NumberDisc xs at the option’s top-end corner with its words for screen readers, <code>disabled</code>), <code>value</code>, <code>size</code> (xs | s | m | l; xs: the whole track the console’s 44 px floor, its options closer, for a compact picker beside other controls), <code>weights</code>, <code>semantics</code> (radio | tabs),
     <code>disabled</code>, <code>sound</code>, <code>progress</code>. The gold thumb sits in the chosen option’s grid cell and slides there
     from where it showed by <code>translate</code> and <code>scale</code> only, a FLIP the compositor runs (segment-slide; between the weighted columns
     below it also stretches from its left edge for the slide’s 280 ms); every browser shows it; one Tab stop, the arrows, Home and End choose. With <code>progress</code> (0 … options − 1) a parent drives the thumb
@@ -160,6 +160,8 @@
     {@render cell('xs with icons and a long label (an ellipsis)', g10)}
     {#snippet g11()}<SegmentedControl size="xs" label="Música" disabled options={[{ id: 'a', label: 'Descans' }, { id: 'b', label: 'Pausa' }]} value="a" />{/snippet}
     {@render cell('xs · disabled', g11)}
+    {#snippet g12()}<SegmentedControl label="Menú o comandes" semantics="tabs" options={[{ id: 'a', label: 'Menú', icon: 'glass' }, { id: 'b', label: 'Comandes', icon: 'receipt', badge: { count: 2, label: '2 obertes' } }]} bind:value={two} />{/snippet}
+    {@render cell('tabs with a badge: the bar drawer’s open orders (5 Dec; tab-badge)', g12)}
     {#snippet g8()}
       <SegmentedControl label="Vista" semantics="tabs" options={[{ id: 'list', label: 'Historial', icon: 'clock' }, { id: 'grid', label: 'Cartrons', icon: 'grid-rounded' }]} value={swipe < 0.5 ? 'list' : 'grid'} progress={swipe} />
       <input class="ds-gallery__range" type="range" min="0" max="1" step="0.01" bind:value={swipe} aria-label="Swipe progress" />

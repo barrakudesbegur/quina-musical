@@ -133,7 +133,7 @@ test('a pickup a member brings straight away: «Te la portem a la taula B3» on 
   await shot(page, 'pill-brought');
   await openBar(page);
   const card = page.getByTestId('order-card');
-  await expect(card).toContainText('Te la portem a la taula B3.');
+  await expect(card.getByTestId('order-row-hint')).toHaveText('Te la portem a la taula B3');
   await card.click();
   await page.getByTestId('order-page').last().waitFor();
   await expect(status(page)).toHaveText('Te la portem a la taula B3.');

@@ -404,7 +404,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ━━━━                              ✕  │
 │ BARRA                                │
 │ ╭────────────────┬─────────────────╮ │
-│ │▓▓▓▓ MENÚ ▓▓▓▓▓▓│  COMANDES  (1)  │ │
+│ │▓▓▓ 🍸 MENÚ ▓▓▓▓│  🧾 COMANDES   ①│ │
 │ ╰────────────────┴─────────────────╯ │
 │ ┌ L'última: Cervesa  [ ↻ Repeteix ] ┐│  ← reorder strip (only with a past order)
 │ (Begudes)(Menjar)(Cartrons)          │  ← category chips, the menu's order (D495), sticky, scroll-spy
@@ -649,35 +649,79 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 
 ### 4.6 The bar drawer · Comandes
 
+**5 Dec (the user):** "in barra drawer, also use icons for the tabs. comandes number can be a filled circle with number
+inside, isntead of parentesis text. in comandes, when i have one, it shows a button with > and list of many products: it
+looks bad, because the text is long and small, think how to do it better, maybe just aa label is fine to let the user
+know the state or what to do", then "it may not need to look like a button, maybe another component/style would be
+better. because the coomanda itself is already a button". Built the same day; where this section said otherwise
+(the big OrderCard with its steps, its status line and a row listing the lines), this wins.
+
 ```
 ╭──────────────────────────────────────╮
 │ BARRA                             ✕  │
-│ ╭────────────────┬─────────────────╮ │
-│ │      MENÚ      │▓▓ COMANDES (1) ▓│ │
+│ ╭────────────────┬────────────────②╮ │  ← ② the open orders' count, an orange disc on the tab's corner
+│ │   🍸 Menú      │▓▓ 🧾 Comandes ▓▓│ │  ← each tab with its line icon (the glass, the receipt)
 │ ╰────────────────┴─────────────────╯ │
 │ ARA                                  │
 │ ┌────────────────────────────────────┐│
-│ │ NÚMERO DE COMANDA      (Pagada)    ││  ← OrderCard (big)
-│ │        2 3                         ││     the number huge (Londrina)
-│ │ ●━━━━━━━○──────○                  ││  ← StatusSteps
-│ │ Rebuda  Llesta  Lliurada           ││
-│ │ La barra ja la prepara.            ││
-│ │ 2 × Cervesa · Combinat        ›    ││
+│ │ (23) [A la barra!]               › ││  ← OrderRow (card): one tap target to its page
+│ │      Passa a la barra i digues el 23││     the state in the pill's word and colour (a Chip, never a button)
+│ │      🍺 🥪 🍿 +1                     ││     what to do or what's next; the lines' stickers, 3 then «+n»
+│ └────────────────────────────────────┘│
+│ ┌────────────────────────────────────┐│
+│ │ ( ! ) [Per pagar · 5,00 €]       › ││
+│ │      Caduca d'aquí a 12 min         ││
+│ │      🍺                             ││
 │ └────────────────────────────────────┘│
 │ ABANS                                │
-│ │ 21 · Lliurada · 9:47 pm             │
-│ │ Cervesa · Patates     [ ↻ Repeteix ]│
+│  (21) [✓ Lliurada]                 › │  ← OrderRow (flat): a quiet row, muted when it stopped early
+│       9:47 pm                        │
+│       🍺 🍟                          │
+│       [ ↻ Repeteix ]                 │  ← its own button, under the row, lined up with its words
 │ Només hi surten les d'aquest mòbil.  │
 ╰──────────────────────────────────────╯
 ```
 
-- **«Ara»:** every open order as a big OrderCard, the newest first. A tap pushes its Order page.
-- **An order in parts** (§ 4.7.1): its card's text is the Order page's headline («Llest: Birra») with the sub-line
-  under it, smaller («T'ho portaran. Es prepara: Bikini.»), then a row of its lines' stickers, each with where it is:
-  a green ✓ (yours, the sticker faded), › (on its way), a bell (ready), or the running orange dashes round it (being
-  made, still under reduced motion). The row under them still lists the lines and opens the order.
-- **«Abans»:** tonight's handed-over, cancelled and expired orders, compact, the newest first, each with «Repeteix»
-  (or «Torna a demanar»).
+- **The tabs** carry their line icons, as Info's «Horari | Premis» carry the clock and the trophy: «Menú» the glass
+  (the same as «Veure el menú»), «Comandes» the receipt (a till receipt with its torn foot: the orders' common mark,
+  as on food apps' «Orders» tab). The tab's count of **open orders** (awaiting payment, being made, ready; never one
+  being cancelled: `store.openOrders`) is an orange NumberDisc (xs, 24 px) on the tab's top-end corner, as a
+  notification badge on a button, the same on the gold thumb and on the track; none at 0. Not after the label: beside
+  it, «Comandes» and its icon didn't fit a phone's half track (cut to «Coman…» at 390 and 360 px). Its words join the
+  tab's name, «Comandes, 2 obertes» (`ordersOpenCount`). It pops in when a count appears, rolls to a new count, and
+  shrinks away at 0 (`tab-badge`).
+- **An order is one row** (`components/OrderRow.svelte` over `logic/order-row.ts`), one tap target to its Order page,
+  never a button inside a button. Its number on the paper disc (s, 40 px; «··» while a payment this phone confirmed
+  waits for it, «!» on orange while it's to pay, as the pill; «–» on slate for one that ended with none); its state as
+  a label (a Chip: information, never tappable) in the live order pill's words and colours (§ 5.2); one short line of
+  what to do or what's next; its lines' stickers (the menu's own art, 32 px, three then «+2»); and ›. The products'
+  names are on its page. Its name is the whole sentence: «Comanda 23: A la barra! Passa a la barra i digues el 23.
+  Obre-la».
+
+  | The order | State (colour) | Its line |
+  |---|---|---|
+  | Awaiting payment | «Per pagar · 14,00 €» (orange) | «Caduca d'aquí a 12 min» (none without an expiry) |
+  | Paid on this phone, the number on its way | «En marxa» (orange) | «Esperant el número…» |
+  | Being made | «En marxa» (orange) | «La barra la prepara» |
+  | Something to collect (a pickup) | «A la barra!» (green) | «Passa a la barra i digues el 23» |
+  | Ready, a member will bring it | «A punt» (green) | «T'ho portaran» |
+  | On its way | «De camí» (green) | «Arriba a la taula B3» («Arriba ara» for a typed place) |
+  | In parts (§ 4.7.1) | the moment of the part to act on | the Order page's headline: «Passa a recollir: Birra», «Llest: Birra», «Ja tens: Birra» |
+  | A pickup a member brings (D497) | its moment | «Te la portem a la taula B3» / «No t'hem vist: te la portem a la taula B3» |
+  | Handed over | ✓ «Lliurada» / «Recollida» (green, pale) | the time, «9:47 pm» |
+  | Cancelled | ✕ «Cancel·lada» (red, pale), muted | «La barra diu: …», «L'has cancel·lada tu», else the time |
+  | Being cancelled | ✕ «Cancel·lada» (red, pale), muted | «Cancel·lant…» |
+  | Expired | ✕ «Caducada» (slate, pale), muted | «No s'ha pagat a temps» |
+
+- **«Ara»:** every open order as a card (the press resource, R4: it sinks and springs back, the small touch sound and
+  buzz), the newest first.
+- **«Abans»:** tonight's handed-over, cancelled and expired orders as quiet rows on the sheet, the newest first, a rule
+  between them; the row's words sink 2 px when pressed. «Repeteix» (or «Torna a demanar») is its own button under the
+  row, lined up with its words (beside it, it never fitted a phone with the words).
+- **Motion:** a new state rises into the row (`order-row-state`); the tab's count `tab-badge` (ANIMATIONS.md).
+- **The alternatives weighed** (5 Dec, mockups for the user): (b) each order as the live order pill grown to a row
+  (its solid fill and stripes, the sticker, the word, the number), and (c) the big card kept (the number on its large
+  disc and the steps) with a state label in place of the lines' row.
 - **States:** loading («Carregant les comandes…», two still skeleton cards); empty («Encara no has demanat res.»,
   «Veure el menú»); offline (the last known orders, with the strip; they update on reconnect); error (Notice + retry).
 
@@ -731,14 +775,14 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   never drops to a line of its own: the name wraps first, as a last resort), then, quiet on a smaller second line and
   only when there is one, a card's price label and the picks the name doesn't say («Des de la Quina 3», «Fanta
   Taronja»); the note, in «», under it. A line from a comandes before line names reads by its product, its picks
-  quiet under it. «Ara»'s card, «Abans» and the reorder strip list
-  the lines the same way («2 Estrelles · Gintònic»).
+  quiet under it. The reorder strip lists the lines the same way («2 Estrelles · Gintònic»); Comandes's rows show
+  their stickers instead (§ 4.6).
 - **A removed line** (ID check failed, `idCheckFailed`): struck through, with «Treta: no s'ha pogut comprovar l'edat».
 - **Stickers on every line:** each line shows the illustration it was ordered with (the line's `illustration`
-  snapshot; the placeholder sticker without one), with the StickerImage the menu and «Ara»'s card use, `xs` (40 px),
+  snapshot; the placeholder sticker without one), with the StickerImage the menu and Comandes's rows use, `xs` (40 px),
   tilted as in lists, in a 2.5 rem column before the name, in every state: the whole order, each section of an order
-  in parts, faded under a green ✓ disc in «Ja ho tens» (the drawn ✓ of `part-check` sits on the sticker's corner, as
-  on «Ara»'s card), and faded on a removed line. Decorative: the name beside it says it. The user, 3 Dec: "we should
+  in parts, faded under a green ✓ disc in «Ja ho tens» (the drawn ✓ of `part-check` sits on the sticker's corner),
+  and faded on a removed line. Decorative: the name beside it says it. The user, 3 Dec: "we should
   use the illustrations of the products."
 - **«Afegeix el cartró»** is a TextLink (the DS's text-only action) under the card line's name, its words lined up with
   the name, opening «Afegir cartró» (`aria-haspopup="dialog"`, named «Afegeix el cartró»). The user, 3 Dec: "The add
@@ -764,7 +808,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   straight away never blames the player, nor a part they did collect). Where:
   - the Order page's status line («Te la portem a la taula B3.»), or, in parts, the sub-line in place of the
     delivery's «Arriba a la taula B3.» / «T'ho portaran.» («No t'hem vist: te la portem a la taula B3. Es prepara:
-    Bikini.»); «Ara»'s card shows the same;
+    Bikini.»); Comandes's row says «Te la portem a la taula B3» as its line;
   - the pill's alert and name (§ 5.2), in place of «T'ho portaran» / «Arriba a la taula B3»;
   - the pill's own info alert `brought` (§ 5.3): «Te la portem», «A la taula B3» / «No t'hem vist: a la taula B3»;
   - a push that rings once (§ 9).
@@ -1614,7 +1658,7 @@ label, `{x}` an amount.
 |---|---|---|
 | `barTabs` | Menú · Comandes | The bar drawer's tabs |
 | `barTabsLabel` | Menú o comandes | Their group name |
-| `ordersCount(c)` | Comandes ({c}) | The tab with open orders |
+| `ordersOpenCount(c)` | 1 oberta · {c} obertes | The «Comandes» tab's count, for screen readers (the disc shows the number; 5 Dec) |
 | `lastOrder` | L'última: | Before the reorder strip's lines |
 | `reorder` | Repeteix | The reorder strip; a past order |
 | `reorderAgain` | Torna a demanar | An expired or cancelled order |
@@ -1752,7 +1796,11 @@ label, `{x}` an amount.
 | `orderTitle(n)` | Comanda {n} | The Order page's title |
 | `orderTitlePending` | La teva comanda | Before the number |
 | `orderNumberLabel` | Número de comanda | Above the number (4 Dec: «El teu número» said number of what?) |
-| `waitingNumber` | Esperant el número… | Paid, the number not here yet |
+| `waitingNumber` | Esperant el número… | Paid, the number not here yet (also a row's line) |
+| `orderRowLabel(…)` | {Comanda 23}: {state}. {line}. Obre-la | A row's name in Comandes (5 Dec) |
+| `rowMaking` | La barra la prepara | A row's line while it's made |
+| `rowExpires(m)` | Caduca d'aquí a {m} min | A row's line while it's to pay |
+| `rowCancelledByYou` | L'has cancel·lada tu | A cancelled row's line |
 | `paid` | Pagada | Payment chip |
 | `toPay(x)` | Per pagar · {x} | Payment chip |
 | `refunded` | Retornada | Payment chip |

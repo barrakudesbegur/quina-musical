@@ -1,7 +1,9 @@
 <script lang="ts">
   // «Barra», the bar drawer (UX.md § 2.3, § 4.3–§ 4.7; COMPONENTS.md): one drawer growing out of the right corner, with
-  // its own pages inside, never sheets on sheets. Its root has two tabs, «Menú» and «Comandes» (`bar-tab`), and pages
-  // push over it and pop back (PageStack: `bar-push`, `bar-pop`, `order-sent`): a product, the Cistella, an order. ‹,
+  // its own pages inside, never sheets on sheets. Its root has two tabs, «Menú» and «Comandes» (`bar-tab`), each with
+  // its line icon as Info's have theirs (the glass, the receipt), «Comandes» with its open orders' count on an orange
+  // disc (`tab-badge`; the user, 5 Dec: "in barra drawer, also use icons for the tabs. comandes number can be a filled
+  // circle with number inside, isntead of parentesis text"), and pages push over it and pop back (PageStack: `bar-push`, `bar-pop`, `order-sent`): a product, the Cistella, an order. ‹,
   // Esc and the back gesture go back one page; ✕ (and a pull down) closes the drawer from any page. The sheet's title
   // is the top page's; its sticky footer is the top page's own (the cart bar, the product's button, the pay area: each
   // screen hands it in). The pages' content is the screens' (screens/, agents F, G and H); this is their frame.
@@ -90,9 +92,11 @@
     },
   };
 
+  /** The open orders (awaiting payment, placed or ready; not one being cancelled): the «Comandes» tab's count. */
+  const openCount = $derived(store.openOrders.length);
   const tabs = $derived([
-    { id: 'menu', label: O.barTabs.menu },
-    { id: 'orders', label: store.openOrders.length > 0 ? O.ordersCount(store.openOrders.length) : O.barTabs.orders },
+    { id: 'menu', label: O.barTabs.menu, icon: 'glass' },
+    { id: 'orders', label: O.barTabs.orders, icon: 'receipt', badge: openCount > 0 ? { count: openCount, label: O.ordersOpenCount(openCount) } : null },
   ] as const);
 
   // ---- each page's footer, shown while it's on top --------------------------------------------------------------

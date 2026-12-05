@@ -184,7 +184,7 @@ animates its own steps and plays a cancel or an expiry it shows.
   each line's own stage: per-line `taken`); `partHandedOver` and `stillMaking` give the home's part moments (the blip,
   the shorter doorbell). The Order page (UX.md § 4.7.1) reads `logic/parts-view.ts`:
   `partsView(order, nowMs, cardEntryIds)` → `{ status: { headline, sub }, missing, sections, removed, addCardLineId }`, or
-  null for an order that moves as one block (`showsParts`; «Ara»'s card shows its headline and sub-line); the stage
+  null for an order that moves as one block (`showsParts`; Comandes's row shows its headline as its line); the stage
   words and line names the page and the pill share are `logic/parts-words.ts` (`partName`, `namesOf`,
   `stageWord`: shell-safe, strings-shell's words).
 - **A pickup a member brings** (D497, comandes ADR 0014, 18b3e12): an open order whose handover is a delivery with
@@ -203,8 +203,8 @@ animates its own steps and plays a cancel or an expiry it shows.
   for an older comandes), `countedNameOf` («Estrella», «2 Estrelles», «2 × Patates xips»), `quietPartOf` (a card's
   price label and the picks the name doesn't say, «Des de la Quina 3 · Fanta Taronja») and `oneLineOf` (both, «Cartró
   normal · Des de la Quina 3»), over packages/comandes/line-name.ts's `countedLineName` and `lineNameFor` («Falta 1
-  Estrella»). The Order page (`orderLines`: `text`, `quiet`, `note`), «Ara»'s and «Abans»'s summaries
-  (`lineSummary`), the reorder strip (`orderSummary`), the parts' headlines, the pill's names
+  Estrella»). The Order page (`orderLines`: `text`, `quiet`, `note`), the reorder strip (`orderSummary`), the parts'
+  headlines, the pill's names
   (`partName`, `namesOf`: «Llest: Estrelles») and the wallet's sheet use them. The Cistella names a line as comandes will
   (`priceLine`'s `lineName` and `otherPicks`: `checkout.ts` `lineName`, `lineQuiet`, `lineDetails` for the note).
 - **Price labels** (comandes ADR 0013): a card entry's `priceLabel` («Des de la Quina 3», set by the cloud with its

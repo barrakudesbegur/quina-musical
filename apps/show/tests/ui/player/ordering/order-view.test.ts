@@ -8,14 +8,12 @@ import { registerSvelteModules } from '../../support/svelte-modules.ts';
 import {
   handoverLine,
   isStopped,
-  lineSummary,
   minutesLeft,
   orderActions,
   orderLines,
   orderSteps,
   orderTitle,
   orderTotal,
-  pastMeta,
   paymentChip,
   stampOf,
   statusLine,
@@ -180,7 +178,6 @@ test('the lines, the total and the handover', () => {
     // A line from a comandes before line names: its product, the picks quiet after it.
     { id: 'lin_2', text: 'Cervesa', quiet: 'Estrella Damm', note: null, amount: '3,00\u00a0€', alcohol: true, illustration: null, removed: true, removedNote: 'Treta: no s’ha pogut comprovar l’edat' },
   ]);
-  assert.equal(lineSummary(o), '2 Gintònics', 'a removed line is left out of the summary');
   const [first] = order().lines;
   const card = order({
     lines: [
@@ -203,14 +200,6 @@ test('the lines, the total and the handover', () => {
   assert.equal(handoverLine(order({ ...toPlace, customerName: undefined })), 'Al costat de l’escenari');
   assert.equal(orderTitle(order({ number: 23 })), 'Comanda 23');
   assert.equal(orderTitle(order(awaiting)), 'La teva comanda');
-});
-
-test('a past order’s line: the number, the word and the clock as the app writes it', () => {
-  const closed = '2026-12-27T20:47:00.000Z'; // 9:47 pm in Begur
-  assert.equal(pastMeta(order({ number: 21, ...delivery, status: 'handedOver', closedAt: closed }), plain), '21 · Lliurada · 9:47 pm');
-  assert.equal(pastMeta(order({ number: 21, ...pickup, status: 'handedOver', handedOverAt: closed }), plain), '21 · Recollida · 9:47 pm');
-  assert.equal(pastMeta(order({ ...awaiting, status: 'expired', updatedAt: closed }), plain), 'Caducada · 9:47 pm');
-  assert.equal(pastMeta(order({ number: 4, status: 'placed', updatedAt: closed }), { ...plain, cancelling: true }), '4 · Cancel·lada · 9:47 pm');
 });
 
 test('a moment once per order: the number’s roll and «PAGADA ✓»', () => {

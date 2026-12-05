@@ -212,7 +212,8 @@ The first value shows still; reduced motion changes it at once.
 
 ### G6 · `NumberDisc`
 
-The big number on a paper disc: the order number on the Order page and the OrderCard, and the corner's badge.
+The big number on a paper disc: the order number on the Order page and on Comandes's rows (`s`), the corner's badge
+and the bar drawer's «Comandes» count (`xs`).
 
 | Prop | Type | Default | What it draws |
 |---|---|---|---|
@@ -264,7 +265,9 @@ An illustration from a URL (comandes's stickers: SVG, PNG or JXL with its fallba
 
 New: `tray-hand` (a pint and a small glass on a tray carried on an open hand, palm up with the thumb on top and one round end, a cuff; speed lines: «Te la portem») and `pint-hand` (a fist round a pint, lifting it off the bar: «A la barra»), the handover cards' monocolour drawings: line in the card's ink, the beer the one solid part (4 Dec, round 3's R3-S1 with the shorter hand; they replaced `person-tray` / `person-counter`); `basket` (the cart's empty state), `table` (a round table seen from the side: «Te la portem»), `map-pin` (the
 Cistella's destination line, and a landmark with no icon of its own on the table map), `bell` («Avisa'm»), `glass`
-(«A la barra», and the map's «Barra»), `card-pay` (a card: «Targeta» in «Com pagues?»). Existing ones used: `plus`,
+(«A la barra», the map's «Barra», and the bar drawer's «Menú» tab), `card-pay` (a card: «Targeta» in «Com pagues?»),
+`receipt` (5 Dec: a till receipt, its straight top, torn zigzag foot and three printed lines: the bar drawer's
+«Comandes» tab, the orders' common mark). Existing ones used: `plus`,
 `minus`, `trash`, `check` (also «Un altre lloc»'s check), `cycle` («Repeteix»), `chevron-right`, `chevron-left`,
 `close`, `ticket`, `lock`, `warning`, `wifi-off`, `speaker-loud`, `phone-arrow-down`, `music` (the map's «Escenari»),
 `gift` (the map's «Premis»). No new icon for the map.
@@ -288,6 +291,12 @@ Not a component: `flyTo({ from: Element, to: Element, arc, durationMs, reduced }
 Animations API (`add-fly`, `reorder`). Pure geometry (the arc's control point) in `fly-path.ts`, unit-tested.
 
 ## 2. Changed in the design system
+
+### B2 · `SegmentedControl` (5 Dec)
+
+| New option field | Type | What it draws |
+|---|---|---|
+| `badge` | `{ count: number; label: string } \| null` | The count on an orange `NumberDisc` (`xs`) at the option's top-end corner, as a notification badge on a button (out of the flow: the words stay where they were), the same on the gold thumb and on the track; none at 0. `label` («2 obertes») joins the option's name for screen readers. Motion `tab-badge` (pops in with `presence.ts` `popIn`, rolls with RollingNumber, shrinks away with `shrinkAway`). The bar drawer's «Comandes»: the user, 5 Dec, "a filled circle with number inside, isntead of parentesis text" |
 
 ### A5 · `CornerButton`
 
@@ -359,7 +368,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `LegalDrawer.svelte` (4 Dec, replaced `LegalLines`) | comandes's legal texts (`GET …/legal`) as their blocks: headings, paragraphs (a `note` muted), lists, the seller's facts; `https:` links leave the app | `Drawer`, `Notice`, `Button` |
 | `BarCorner.svelte` | The right corner with its badge: only the cart's count (the user, 3 Dec: the pill owns the orders) | `CornerButton` |
 | `InfoDrawer.svelte` | «Info»: the tabs and the two views | `Drawer`, `SegmentedControl`, `PrizesView`, `ScheduleView` |
-| `BarDrawer.svelte` | «Barra»: the tabs, the `PageStack`, the footer (cart bar or pay area) | `Drawer`, `SegmentedControl`, `PageStack`, `SummaryBar` |
+| `BarDrawer.svelte` | «Barra»: the tabs (the glass, the receipt; «Comandes» with its open orders' count as the option's `badge`, 5 Dec), the `PageStack`, the footer (cart bar or pay area) | `Drawer`, `SegmentedControl`, `PageStack`, `SummaryBar` |
 | `screens/MenuScreen.svelte` | The reorder strip, the sections, the +18 line, the states (no table chip since 5 Dec, no category chips since 4 Dec) | `ProductRow`, `Notice` |
 | `ProductRow.svelte` | A menu row: sticker, name (a card's price label after it, quiet: «Cartró normal · Des de la Quina 3»), description, price, chips («Durant la quina», «Ja no es ven»: off sale, never «Esgotat»; the 3 s «Es torna a vendre…» note only for one off sale to the players for the round, D496), its control | `StickerImage`, `Chip`, `QuantityStepper`, `Button` (`Tria`) |
 | `screens/ProductScreen.svelte` | The big sticker, the quick picks («Suggeriments»), the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
@@ -368,10 +377,9 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `PayArea.svelte` | The footer (4 Dec: only the action, over the sheet's fade): the picked method's button in one place (`pay-swap`): each wallet's Express Checkout Element with the amount beside it (both mounted, the picked one shown; worded, «Pagar con …», D501) or our order button, its label always with the amount (blocked: `aria-disabled`, still tappable: a tap shakes it and the page shows what's missing, the place or a line); «Deixa-ho estar» | `RollingNumber`, `Button`, `TextLink`, Stripe's elements |
 | `PayTrouble.svelte` | The payment's trouble (`payTroubleText`: Stripe.js didn't load while paying now, or why the last payment failed) as a red box Notice inside «Com pagues?», over the card form, in the page's flow (fix round: it was loose words in the footer, over the handover cards) | `Notice` |
 | `PayOrder.svelte` | An order awaiting payment: «Com pagues?» (`PayMethods`), «Qui ven i condicions» and the pay area | `PayMethods`, `SaleInfoLink`, `PayArea`, `CardForm` |
-| `OrdersPage.svelte` | «Ara» and «Abans», the states | `OrderCard`, `Button` |
-| `OrderCard.svelte` | An open order, big: the number, the payment chip, the steps, the text, the summary; in parts (UX.md § 4.7.1), the newest part as its text with the page's sub-line under it, and its lines' stickers each with a mark (✓ yours, › on its way, a bell ready, the running orange dashes being made); its row still lists the lines and opens the order | `NumberDisc`, `Chip`, `StatusSteps`, `Panel`, `StickerImage`, `Icon` |
+| `OrdersPage.svelte` | «Ara» (cards) and «Abans» (quiet rows, «Repeteix» or «Torna a demanar» under each, lined up with its words), the states | `OrderRow`, `Button` |
+| `OrderRow.svelte` | One order in Comandes (5 Dec, the user: "maybe just a label is fine … the comanda itself is already a button"; UX.md § 4.6), one tap target to its page: the number on its disc, the state as a label in the pill's words and colours, one short line of what to do or what's next, the lines' stickers (32 px, three, then «+2»), ›; `look` `card` (an open order: the press resource, R4) or `flat` (an order that's over: the words sink 2 px, muted when it stopped early); named with the whole sentence; a new state rises in (`order-row-state`). What it shows is `logic/order-row.ts` `orderRow` | `NumberDisc`, `Chip`, `StickerImage`, `Icon` (`chevron-right`), the press resource |
 | `OrderPage.svelte` | One order in full: the number, the stamp, the steps, the status, «Avisa'm», the lines (each: the counted line name, «2 Estrelles», with the «+18» chip beside it on the first line, a card's price label and the picks the name doesn't say quiet on a smaller second line, the note under it; each with its product's sticker, the line's `illustration` snapshot, `xs` and tilted; an alcohol line with the menu's «+18» chip, `AVAILABILITY_CHIP.alcohol`, beside its name), «Afegeix el cartró» as a `TextLink` under the card line (no sub-line), cancel; in parts (UX.md § 4.7.1), «La resta» with what's missing («Falta 1 Estrella», «Falten 3 productes»: a subtle `Chip` in the steps' colour), the headline and sub-line, the lines in sections (`part-move`, `part-check`: the ✓ on a green disc at the faded sticker's corner, `part-count`, `part-headline`), the cancel's words. Its small labels are the text face (UX.md § 1.8) | `NumberDisc`, `Stamp`, `StatusSteps`, `Switch`, `TextLink`, `Dialog`, `Button`, `Chip`, `RollingNumber` (`font: 'body'`), `StickerImage` |
-| `PastOrderRow.svelte` | A compact past order with «Repeteix» | `Button` (`s`, `cycle`) |
 | `OrderBanner.svelte` | The drawers' banner (UX.md § 5.2): an order ready or on its way, not opened since, while a drawer covers the home and its pill; flat (a Notice's look), the sticker on its disc, «Comanda 23 · Llest: Estrella», the sub-line, «Veure ›» its only action (`bannerView`) | `PillSticker`, `TextLink` |
 | `OrderPill.svelte` | The live order pill between the corners, in «+ Cartró»'s slot, on the home only: the drawers cover it, and the app hands it the look it had when they came (`homePill`, `coverPill`), so closing them finds it where it was; `covered` holds its beams and puffs (UX.md § 5.2): compact, 58 px tall and as wide as the room between the corner discs (144 px at 360), the line's sticker on its 44 px disc, the status word in the middle (stepping down to fit; where it can't, a ✓ or ✕ disc stays and the word goes, else the sticker steps out: `logic/pill-fit.ts`), the number in Londrina at its end, on a solid fill by the moment that pans R3's stripes while the bar works on it (`PILL_LOOK`: `color`, `pattern`, `word`); its 3D edge is paint, the content centred on the whole face; it rises from under the screen's bottom edge and sinks back (`order-pill-in`, `-out`); each event's beat (`played`: confetti, a pop or a shake, a shine) and, while a pickup waits, the gold beams and confetti puffs (`beams`); for an order's event the same shape grows above the corners into the alert (`order-pill-grow`) with the headline and sub-line: `sticky` (an attention alert) stays until the player looks, its halo pulsing while `ringing` (`order-pill-ringing`), a «+1» on the sticker for `waiting` alerts; info folds after 3 s or at a scroll (`order-pill-fold`); a `<button>` named with the whole sentence («… Toca per veure-la.» while sticky), the press (R4); the «+1» disc for more open orders. No layout shift: a fixed top-left, sizes and `translate`/`scale` only | its own press structure, `PillSticker`, R3's `.ds-pattern`, G3's `.ds-rays`, `motion/confetti-burst.ts` |
 | `PillSticker.svelte` | The sticker on a paper disc (no ring since 4 Dec: the pill's fill says the progress), the ✓ (green) or ✕ (red) in a solid disc with its 3D edge taking the sticker's place (no see-through overlay, 4 Dec); sized by `--pill-sticker-disc` | `StickerImage`, `Icon` |

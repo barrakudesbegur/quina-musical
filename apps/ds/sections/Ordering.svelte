@@ -402,10 +402,10 @@
     {@render cell('sticker: glass-straw (a glass, a straw, a lemon slice), beside the family’s gift and alarm clock', ic1)}
     {#snippet ic2()}
       <ul class="ds-ordering__icons">
-        {#each ['basket', 'table', 'map-pin', 'bell', 'glass', 'card-pay'] as const as name (name)}<li><Icon {name} /><code>{name}</code></li>{/each}
+        {#each ['basket', 'table', 'map-pin', 'bell', 'glass', 'card-pay', 'receipt'] as const as name (name)}<li><Icon {name} /><code>{name}</code></li>{/each}
       </ul>
     {/snippet}
-    {@render cell('line: basket, table, map-pin, bell, glass, card-pay (the family’s stroke)', ic2)}
+    {@render cell('line: basket, table, map-pin, bell, glass, card-pay, receipt (the bar drawer’s «Comandes» tab, 5 Dec) (the family’s stroke)', ic2)}
   </div>
 
   <h3>A5 · CornerButton, changed: the badge and the kick</h3>

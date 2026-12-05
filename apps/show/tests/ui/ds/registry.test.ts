@@ -189,7 +189,7 @@ test("ordering's components: the words on their fills read at 4.5:1 or better", 
 });
 
 test("ordering's drawings: the line icons the screens name, and the «Barra» corner's sticker", () => {
-  for (const icon of ['basket', 'table', 'map-pin', 'bell', 'glass', 'card-pay', 'plus', 'minus', 'trash', 'check', 'cycle', 'chevron-right', 'chevron-left', 'close', 'ticket', 'lock', 'warning', 'wifi-off', 'speaker-loud', 'phone-arrow-down']) {
+  for (const icon of ['basket', 'table', 'map-pin', 'bell', 'glass', 'card-pay', 'receipt', 'plus', 'minus', 'trash', 'check', 'cycle', 'chevron-right', 'chevron-left', 'close', 'ticket', 'lock', 'warning', 'wifi-off', 'speaker-loud', 'phone-arrow-down']) {
     assert.ok(drawn(icon), `no drawing ${icon}`);
   }
   const stickers = readFileSync(new URL('../../../../../packages/ui/icons/StickerIcon.svelte', import.meta.url), 'utf8');

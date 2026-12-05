@@ -206,6 +206,11 @@ export const LINE_ICONS = {
   /** A bank card: its stripe and a line of figures («Paga amb targeta»). */
   'card-pay': [roundRect(2.5, 5.5, 19, 13, 2.2), 'M2.5 10h19', 'M6 15h4.5'],
   /**
+   * A till receipt: the paper's straight top, its torn zigzag foot, two printed lines and a shorter one («Comandes»: the
+   * bar drawer's tab; the receipt is the orders' common mark, as Material's receipt_long on food apps' «Orders»).
+   */
+  receipt: ['M5.5 3h13v17.5l-2.17-1.5-2.17 1.5-2.16-1.5-2.17 1.5-2.17-1.5-2.16 1.5z', 'M9 7.5h6', 'M9 11h6', 'M9 14.5h3.5'],
+  /**
    * A banknote with a coin in front of it, the note cut where the coin passes («En rebre-ho»: cash or card when it's
    * handed over; 4 Dec, the user: the raised hand "looks like stop hand gesture").
    */
