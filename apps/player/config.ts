@@ -90,9 +90,11 @@ export const PLAYER_CONFIG = Object.freeze({
 
   /** The installable app's updates (D222; apps/player/README.md "Updates and offline"; when to look for one:
    * packages/ui/client/live-update.ts): the service worker at the site's root, how long without a touch, key or scroll
-   * counts as a pause to reload into a new build on screen (logic/update-gate.ts), how long the reload waits for the
-   * new worker to take over first, and how long what the page showed is kept for the reload (logic/update-restore.ts). */
-  update: Object.freeze({ worker: '/player-sw.js', scope: '/', quietMs: 1500, workerWaitMs: 5000, restoreMaxAgeMs: 60_000 }),
+   * counts as a pause to reload into a new build on screen (logic/update-gate.ts), how long the reload waits at most for
+   * the new worker to take over first (it keeps installing after: the reload's page is the network's either way, and a
+   * page showing again must run the new build within 5 s), and how long what the page showed is kept for the reload
+   * (logic/update-restore.ts). */
+  update: Object.freeze({ worker: '/player-sw.js', scope: '/', quietMs: 1500, workerWaitMs: 2000, restoreMaxAgeMs: 60_000 }),
 
   /** Storage keys (localStorage, this origin). */
   storageKey: 'quina.player.v1',

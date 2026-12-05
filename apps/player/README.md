@@ -138,7 +138,7 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
   Only a later deploy with other code counts at once (`isNewerBuild`); an older one (`npx wrangler rollback`) counts
   once `/version.json` still names it 30 s later, so an edge's few seconds of lag after a deploy never send a page back.
   Then the worker updates (it installs, skips waiting and
-  takes over, a few seconds at most) and the page reloads at once (`logic/update-gate.ts`), unless that would lose or
+  takes over; the reload waits 2 s at most for it) and the page reloads at once (`logic/update-gate.ts`), unless that would lose or
   break something: a number half typed on the pad, a text field in use, an order being placed or paid (those hold it
   even in the background); on screen it also waits out a finger down, a product's choices, the Check's result and the
   your-song moment, and a second and a half without a touch. Drawers don't hold it: the drawers and the bar drawer's tab
