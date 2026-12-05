@@ -703,11 +703,19 @@ export interface ShowState {
   /** Each throw song's track, at all times: the buttons name it while idle. */
   throwSongs: Record<ThrowSong, ThrowTrackInfo>;
   /**
-   * The chime «Anunci» rang (`announce`, 5 Dec 2026), while it rings, else null: the consoles' Anunci button swings its
-   * bell meanwhile, and a tap does nothing. `durationMs`: the chime's length, once the runtime has started it (null just
-   * before). PRIVATE (consoles); not journaled. Optional in the type only: the engine always sends it.
+   * The chime «Anunci» rang (Parlem turned on with its chime switch on, `announce`; 5 Dec 2026), while it rings, else
+   * null: Parlem's button swings its bell meanwhile, and a tap on it does nothing. `durationMs`: the chime's length, once
+   * the runtime has started it (null just before). PRIVATE (consoles); not journaled. Optional in the type only: the
+   * engine always sends it.
    */
   chime?: { sinceMs: number; durationMs: number | null } | null;
+  /**
+   * Parlem's chime switch (`setAnnounce`, 5 Dec 2026): on, Parlem's button is «Anunci» (the bell, the word) and turning
+   * Parlem on rings the chime. Its default, on outside a round and off in one (`announceDefault`), comes back whenever
+   * the scene crosses between the two and at every round's intro. PRIVATE (consoles); not journaled. Optional in the
+   * type only, as `chime`: the engine always sends it.
+   */
+  announce?: boolean;
   /** The sound test playing (D229, `soundTest`), else null. Optional in the type only. */
   soundTest?: { kind: SoundTestKind; sinceMs: number } | null;
   /** An effect held on the D-pad (D203), while held. Optional in the type only, as `chime`. */

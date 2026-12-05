@@ -673,8 +673,8 @@ export class ConsoleModel {
 
   /**
    * Parlem's (`talk`) or Aguanta's (`stay`) button locked here, by this console's name for the holder, else null: held on
-   * another console (D234, `held`), or, in play, kept on by another console's open pad (Q33, `pad`). «Anunci» takes
-   * Parlem's. Reactive.
+   * another console (D234, `held`), or, in play, kept on by another console's open pad (Q33, `pad`). Parlem's chime
+   * switch («Anunci») takes Parlem's. Reactive.
    */
   holdLock(mode: HoldMode): { by: string; why: 'held' | 'pad' } | null {
     const label = this.heldElsewhere(LOCK_BUTTON[mode]);

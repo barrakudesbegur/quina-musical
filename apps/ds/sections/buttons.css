@@ -27,43 +27,16 @@
   --mini-pad: var(--space-2);
 }
 
-/* A two-level button fills its slot in the apps; here it gets a slot's height */
-.ds-buttons__tall .ds-gallery__stage > .two-level {
+/* A two-level button fills its slot in the apps; here it gets a slot's height (with a corner control, its box does) */
+.ds-buttons__tall .ds-gallery__stage > :is(.two-level, .two-level-host) {
   min-height: 12rem;
 }
 
-/* «Anunci» in a slot like the thumb cluster's: narrow and tall (a sixth of Parlem's row), the word and the bell scaled
-   with the slot as console.css does there; beside Parlem in the pair */
-.ds-buttons__announce {
+/* Parlem and Aguanta side by side at a phone's width (390 px: two 179 px buttons) */
+.ds-buttons__pair {
   display: grid;
-  grid-template-columns: 5.25rem;
-  height: 12rem;
-}
-
-.ds-buttons__slot {
-  display: flex;
-  container-type: inline-size;
-}
-
-.ds-buttons__slot > .button {
-  flex: 1;
-  --button-pad-inline: var(--space-1);
-  --button-label-size: clamp(1.1rem, 34cqi, 1.75rem);
-  --button-icon-size: clamp(1.25rem, 40cqi, 2.5rem);
-}
-
-.ds-buttons__slot > .button .button__label {
-  color: var(--color-ink);
-}
-
-.ds-buttons__announce--pair {
-  grid-template-columns: 5.25rem 14rem;
+  grid-template-columns: repeat(2, 179px);
   gap: var(--space-2);
-}
-
-.ds-buttons__announce--narrow {
-  grid-template-columns: 49px;
-  height: 8rem;
 }
 
 /* The corner discs are fixed to their page's corners: this frame is their page (contain makes it the containing

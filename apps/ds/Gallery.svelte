@@ -206,10 +206,6 @@
       {@render cell('disabled', t6)}
       {#snippet t7()}<Button color="green" label="Digues on ets" sub="Demana i paga 7,50 €" aria-disabled="true" />{/snippet}
       {@render cell('aria-disabled: the same faded look, no sink, but focusable and tappable (the parent refuses the tap and shows what’s missing)', t7)}
-      {#snippet t8()}<Button color="cyan" variant="soft" icon="bell" label="Lit" lit />{/snippet}
-      {@render cell('lit (soft only, 5 Dec 2026): the piece in the full colour, the icon and words in the contrast colour; raised, not pressed', t8)}
-      {#snippet t9()}<Button color="cyan" variant="soft" icon="bell" label="Swing" lit swing style="--button-swing-ms: 6000ms" />{/snippet}
-      {@render cell('swing: the icon swings from its top once over --button-swing-ms, dying away (ANIMATIONS.md › button-swing); still under reduced motion', t9)}
     </div>
 
     <h3>Floating (D-a, D189: the only pill)</h3>

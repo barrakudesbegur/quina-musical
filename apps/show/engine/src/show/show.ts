@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { checkCommand, makeEvent, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   AutoSounds,
@@ -988,9 +988,14 @@ export class Show {
   pausaNow: IntervalTrackInfo | null = null;
   /** A throw song (D138, D151): which, where it plays from, since `startedAt` (audio clock) while playing. */
   throwSong: { song: ThrowSong; playing: boolean; offsetSec: number; startedAt: number; sinceMs: number } | null = null;
-  /** «Anunci»'s chime while it rings (`announce`): since when (audio clock and epoch ms), its length once the runtime
-   * knows it, and when it ends by itself at the latest. `id` tells one ring's reports from another's. */
+  /** «Anunci»'s chime while it rings (Parlem turned on with `announce` on): since when (audio clock and epoch ms), its
+   * length once the runtime knows it, and when it ends by itself at the latest. `id` tells one ring's reports from
+   * another's. */
   chime: { id: number; since: number; sinceMs: number; endsBy: number; durationMs: number | null } | null = null;
+  /** Parlem's chime switch, «Anunci» (`setAnnounce`, the state's `announce`; 5 Dec 2026): on, turning Parlem on rings
+   * the chime. Its scene's default (announceDefault) whenever the scene crosses between a round and not, and at every
+   * round's intro (setScene); the doors' (on) for a fresh Game. Not journaled. */
+  announce = announceDefault('before');
   /** The last ring's id. */
   chimeRings = 0;
   /** The effect held on the D-pad (D203), while held. */
@@ -1156,8 +1161,8 @@ export class Show {
       this.reject(reqId, c.cmd, 'wrongScene', this.pause ? `paused (scene ${this.scene})` : `scene ${this.scene}`);
       return this.flush();
     }
-    // D234's lock, enforced: while a console holds a two-level button, only that sender's Aguanta, Parlem (and «Anunci»,
-    // which turns it on), Suspens and Pausa act. Each console locks itself from its last snapshot, so two presses within
+    // D234's lock, enforced: while a console holds a two-level button, only that sender's Aguanta, Parlem (and its chime
+    // switch, «Anunci»), Suspens and Pausa act. Each console locks itself from its last snapshot, so two presses within
     // the network latency could both act; the first `twoLevelHold on` wins here. Consoles sharing a clientId are one sender.
     // Only the held button's commands: the other two-level button works as usual (screens.md).
     const held = this.twoLevelHeld;
@@ -1190,10 +1195,10 @@ export class Show {
         this.back(reqId);
         break;
       case 'hold':
-        this.holdCommand(reqId, c.on, c.duck, c.from);
+        this.holdTap(c);
         break;
-      case 'announce':
-        this.announce(reqId, c.from);
+      case 'setAnnounce':
+        this.announce = c.on;
         break;
       case 'suspense':
         // A pad open on a console holds the round until it closes (Q33): no Suspens opens meanwhile (its let-go lands).
@@ -1699,6 +1704,7 @@ export class Show {
     // The journal entry puts the Game in `play` from now (also from `play`: a test jump); the projector hears of a change.
     const previous = this.scene;
     this.scene = 'play';
+    this.sceneAnnounce(previous);
     this.sceneSinceMs = nowMs;
     if (previous !== 'play') this.emit({ type: 'scene.changed', scene: 'play', previous, atMs: nowMs });
     this.out.push(this.drumResetEffect(position));
@@ -1855,6 +1861,7 @@ export class Show {
     this.roundInJournal = record.round != null;
     this.settingsInJournal = record.settings != null;
     this.scene = record.scene;
+    this.announce = announceDefault(this.scene);
     this.sceneSinceMs = record.sceneSinceMs;
     this.claimCount = record.claimCount;
     this.winners = record.winners.map((w) => ({ ...w }));
@@ -2030,8 +2037,8 @@ export class Show {
    * tap off (or a toggle while holding) the current mode's. In a Check a `hold` is always Parlem's.
    */
   twoLevelButtonOf(c: Command): TwoLevelButton | null {
-    // «Anunci» turns Parlem on: Parlem's button (5 Dec 2026).
-    if (c.cmd === 'pause' || c.cmd === 'announce') return 'hold';
+    // Parlem's chime switch («Anunci», 5 Dec 2026) sits on Parlem's button.
+    if (c.cmd === 'pause' || c.cmd === 'setAnnounce') return 'hold';
     if (c.cmd === 'suspense') return 'stay';
     if (c.cmd === 'checkNext' || c.cmd === 'checkAuto') return 'reveal';
     if (c.cmd === 'hold' && this.scene === 'check') return 'hold';
@@ -2780,9 +2787,43 @@ export class Show {
 
   // -------------------------------------------------------------------------------------- Hold
   /**
-   * `hold { on, duck }` in this scene (the console's Parlem and Aguanta, the remote's − / + and B, «Anunci»'s Parlem):
-   * a Celebration's, the doors', the Break's, the end's and a Check's own Parlem, else the round's Hold. `from`: the
-   * sender (the relay's stamp).
+   * `hold` from Parlem's or Aguanta's button (the consoles', the remote's − / + and B, the Mac's ⏯), with «Anunci»
+   * (5 Dec 2026): while Parlem's chime switch is on (`announce`), Parlem coming on (from off, or from Aguanta) rings the
+   * chime over the ducked music; letting it go never does. While the chime rings, Parlem's button does nothing more:
+   * its tap would only let Parlem go, so two consoles' taps (or a double tap) ring once and leave Parlem on; silently.
+   */
+  holdTap(c: CommandOf<'hold'>) {
+    if (this.chime && this.parlemOn() && this.twoLevelButtonOf(c) === 'hold') return;
+    const was = this.parlemOn();
+    this.holdCommand(c.reqId, c.on, c.duck, c.from);
+    if (this.announce && !was && this.parlemOn() && !this.chime) this.ringChime();
+  }
+
+  /**
+   * Parlem is on in this scene, as the consoles show its button pressed (logic/hold-modes.ts activeHoldMode, a Check's
+   * talkMode): a Celebration's, the doors', the Break's and the end's, a Check's own, else the round's Hold, ducked.
+   */
+  parlemOn(): boolean {
+    switch (this.scene) {
+      case 'celebration':
+        return this.celebration?.parlem === true;
+      case 'before':
+      case 'interval':
+      case 'after':
+        return this.sceneTalking();
+      case 'check':
+        return this.checkParlem;
+      case 'roundStart':
+        return false;
+      case 'play':
+        return this.status === 'hold' && this.hold != null && this.hold.ducked !== false;
+    }
+  }
+
+  /**
+   * `hold { on, duck }` in this scene (the console's Parlem and Aguanta, the remote's − / + and B): a Celebration's, the
+   * doors', the Break's, the end's and a Check's own Parlem, else the round's Hold. `from`: the sender (the relay's
+   * stamp).
    */
   holdCommand(reqId: string | null, on: boolean | undefined, duck: boolean | undefined, from: string | undefined) {
     if (this.scene === 'celebration') return this.celebrationHold(reqId, on, duck);
@@ -3329,6 +3370,7 @@ export class Show {
     const previous = this.scene;
     const atMs = this.env.nowMs();
     this.scene = scene;
+    this.sceneAnnounce(previous);
     // Parlem over a scene's music (Q13) is that scene's: the next one starts without it.
     if (scene !== previous) this.sceneTalk = false;
     this.endThrow();
@@ -3341,6 +3383,15 @@ export class Show {
     this.sceneSinceMs = sinceMs ?? atMs;
     this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), ...(sinceMs != null ? { sinceMs } : {}) }, atMs);
     this.emit({ type: 'scene.changed', scene, previous, atMs });
+  }
+
+  /**
+   * Parlem's chime switch back to its default (announceDefault: on outside a round, off in one) as the scene moved from
+   * `previous`: when it crossed between a round and not, and at every round's intro (a round starts there, out of the
+   * last round's Celebration too).
+   */
+  sceneAnnounce(previous: ShowScene) {
+    if (this.scene === 'roundStart' || announceDefault(this.scene) !== announceDefault(previous)) this.announce = announceDefault(this.scene);
   }
 
   /** The first Spin of a fresh Game, or of a round whose Shuffle has run: the round is in play. */
@@ -4509,20 +4560,7 @@ export class Show {
   }
 
   // --------------------------------------------------------------------------------------------- «Anunci» (5 Dec 2026)
-  /**
-   * «Anunci» (`announce`; the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters parlem mode"):
-   * Parlem on in this scene, as Parlem's own tap turns it on (`hold { on: true, duck: true }`: from Aguanta it switches,
-   * already on it stays), then the chime over the ducked music. In Pausa its Parlem is on already (D128): the chime only.
-   * While the chime rings a press does nothing, silently, so two consoles pressing at once ring it once. The scene rules
-   * and D234's lock on Parlem's button came first (command()).
-   */
-  announce(reqId: string | null, from: string | undefined) {
-    if (this.chime) return;
-    if (!this.pause) this.holdCommand(reqId, true, true, from);
-    this.ringChime();
-  }
-
-  /** The chime rings from CHIME.leadSec on, cutting one still ringing. */
+  /** The chime rings from CHIME.leadSec on (Parlem's tap with its chime switch on: holdTap). */
   ringChime() {
     const at = this.env.now() + CHIME.leadSec;
     const id = ++this.chimeRings;
@@ -4681,8 +4719,7 @@ export class Show {
     if (this.suspense) this.cancelSuspense(this.suspense, 'hold');
     this.pausing = false;
     this.pending = null;
-    // A held effect stops without landing. A chime ringing rings on: Pausa's Parlem is on (D128), and «Anunci» rings it
-    // there too.
+    // A held effect stops without landing. A chime ringing rings on: Pausa's Parlem is on (D128).
     this.releasePad({ land: false });
     const now = this.env.now();
     const run = this.check;
@@ -5327,6 +5364,7 @@ export class Show {
       throwSong: this.throwInfo(),
       throwSongs: { throw: throwTrackInfo('throw'), storm: throwTrackInfo('storm') },
       chime: this.chime ? { sinceMs: this.chime.sinceMs, durationMs: this.chime.durationMs } : null,
+      announce: this.announce,
       soundTest: this.soundTest ? { ...this.soundTest } : null,
       twoLevelHeld: this.twoLevelHeld
         ? { button: this.twoLevelHeld.button, clientId: this.twoLevelHeld.clientId, label: this.twoLevelHeld.clientId, sinceMs: this.twoLevelHeld.sinceMs }

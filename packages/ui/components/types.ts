@@ -90,12 +90,6 @@ export interface ButtonLook {
   disabled?: boolean;
   /** Working: the pressed look held, with stepping dots («Destapant…»). */
   busy?: boolean;
-  /** A `soft` Button lit up: its piece in the palette's full colour, its icon and words in the contrast colour, never
-   *  sunk (it isn't `pressed`). No effect on the other variants. */
-  lit?: boolean;
-  /** Its icon swings from its top centre, as a hand bell rings, once over `--button-swing-ms` (6 s by default), dying
-   *  away; still under reduced motion (ANIMATIONS.md › button-swing). */
-  swing?: boolean;
   /** The press and release sound; the default is a big button's ('big'); `null` is silent. */
   sound?: UiSound | null;
   icon?: IconName | null;

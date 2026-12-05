@@ -13,6 +13,7 @@
   import TextLink from '../../../packages/ui/components/TextLink.svelte';
   import TwoLevelButton from '../../../packages/ui/components/TwoLevelButton.svelte';
   import Button from '../../../packages/ui/components/Button.svelte';
+  import Switch from '../../../packages/ui/components/Switch.svelte';
   import Icon from '../../../packages/ui/icons/Icon.svelte';
   import { ACTIONS, FX, ICONS, MINI, WII } from '../../console/actions.ts';
   import { PLAYER, PLAYER_CORNERS, PLAYER_ICONS, PLAYER_LINKS } from '../../player/actions.ts';
@@ -36,7 +37,11 @@
   const fanfares = padItems(ART.slice(6, 9));
   /** Two cells sounding (a static time: their light runs). */
   const playing = { star: 1, drum: 1 };
-  /** «Anunci» here rings for the user's chime's 6 s when tapped, as the state's `chime` would make it. */
+  /** The live Parlem: its chime switch and its tap act here as the engine would make them (logic/announce.ts): the
+   *  switch rolls the button between «Parlem» and «Anunci»; a tap turns it on (and with the switch on, rings for the
+   *  user's chime's 6 s, when a tap does nothing) or off. */
+  let chimeOn = $state(true);
+  let talking = $state(false);
   let ringing = $state(false);
   /** ⏭ here is busy for 3 s once tapped, as «Ara sona»'s is until the next track takes over. */
   let stepping = $state(false);
@@ -45,11 +50,14 @@
     stepping = true;
     setTimeout(() => (stepping = false), 3000);
   }
-  function ring(): void {
+  function tap(): void {
     if (ringing) return;
+    talking = !talking;
+    if (!talking || !chimeOn) return;
     ringing = true;
     setTimeout(() => (ringing = false), 6000);
   }
+  const live = $derived(chimeOn ? ACTIONS.announce : ACTIONS.hold);
 </script>
 
 {#snippet art(id: string)}<Icon name={id as (typeof ART)[number]} alone />{/snippet}
@@ -81,7 +89,10 @@
     A tap is level 1, a hold escalates to level 2 on the strip at its foot, in its own palette (D-k). Off has no
     pattern; level 1 on pans the stripes; level 2 on fills the strip with the full colour, its words in Londrina, while the
     body pans the stripes; locked on pans the zigzag, never the stripes, with a bare padlock at half opacity (R3,
-    #17–#23, 2b853e91; the board's look, 28 Nov). The Throw's two buttons are the same component, with no player on them (F46); their icons are line icons in the outline look (D245).
+    #17–#23, 2b853e91; the board's look, 28 Nov). <code>corner</code>: a control of its own on the top-left corner,
+    beside the button (never in it), riding its face; <code>cornerRow</code>: the same row kept clear with no control
+    (a button beside one that has it); <code>rolling</code>: a new icon and label roll in;
+    <code>swing</code> (ms): the icon swings like a hand bell, once (Parlem's chime switch, below). The Throw's two buttons are the same component, with no player on them (F46); their icons are line icons in the outline look (D245).
     The Check's «Destapa» too (D368): <code>children</code> carry the next song, and level 2, «Seguides», runs by itself
     (<code>busy</code>: the three dots) until a tap stops it.
   </p>
@@ -123,26 +134,38 @@
     {#snippet r3()}<TwoLevelButton {...ACTIONS.storm} label="Tempesta" sub="de blat de moro" level2={null} />{/snippet}
     {@render cell('no strip (level2 null): the hold sweeps the whole body', r3)}
   </div>
-  <h3>«Anunci» (5 Dec 2026: Parlem with the chime)</h3>
+  <h3>Parlem and its chime switch («Anunci», 5 Dec 2026)</h3>
+  {#snippet liveSwitch()}<Switch size="s" layout="track" icon="bell" label="Campaneta" checked={chimeOn} onchange={(v) => (chimeOn = v)} />{/snippet}
+  {#snippet onSwitch()}<Switch size="s" layout="track" icon="bell" label="Campaneta" checked />{/snippet}
+  {#snippet offSwitch()}<Switch size="s" layout="track" icon="bell" label="Campaneta" checked={false} />{/snippet}
+  {#snippet lockedSwitch()}<Switch size="s" layout="track" icon="bell" label="Campaneta" checked={false} disabled />{/snippet}
   <p class="ds-prose">
-    The console's AnnounceButton: an A1 Button (<code>ACTIONS.announce</code>: soft cyan, the bell over the word), narrow
-    before Parlem in the thumb cluster. Momentary, never pressed: while the chime rings it is <code>lit</code> and its
-    bell <code>swing</code>s for the chime's length (still, lit, under reduced motion); locked whenever Parlem is, the
-    padlock in the bell's place. The first cell rings when tapped.
+    The console's Parlem (HoldModeButton): the small Switch (B1, <code>size="s"</code>, the bell and its track) in its
+    top-left corner, at the corner inset from both edges as the Wii keys sit in the other; the body keeps that row clear
+    and the padlock and the time sit after it. On, the button is <code>ACTIONS.announce</code>: «Anunci», the bell, its
+    note, and the icon and word <code>rolling</code> between the two looks; while the chime rings the bell
+    <code>swing</code>s for its length (still under reduced motion) and the note says so. Locked with the button (D234,
+    Q33). The first cell is live: the switch rolls it; a tap turns Parlem on (ringing for 6 s with the switch on) or off.
   </p>
   <div class="ds-gallery__grid ds-buttons__tall">
-    {#snippet n1()}<span class="ds-buttons__announce"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} lit={ringing} swing={ringing} style="--button-swing-ms: 6000ms" onclick={ring} /></span></span>{/snippet}
-    {@render cell('idle (tap it: it rings for 6 s)', n1)}
-    {#snippet n2()}<span class="ds-buttons__announce"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} lit swing style="--button-swing-ms: 6000ms" /></span></span>{/snippet}
-    {@render cell('ringing: lit, the bell swinging (once, on load)', n2)}
-    {#snippet n3()}<span class="ds-buttons__announce"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} disabled /></span></span>{/snippet}
-    {@render cell('disabled: where Parlem doesn’t act (a round’s Shuffle)', n3)}
-    {#snippet n4()}<span class="ds-buttons__announce"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} icon="lock" disabled /></span></span>{/snippet}
-    {@render cell('locked: Parlem held on another console (D234), the padlock', n4)}
-    {#snippet n5()}<span class="ds-buttons__announce ds-buttons__announce--pair"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} lit swing style="--button-swing-ms: 6000ms" /></span><TwoLevelButton {...ACTIONS.hold} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" /></span>{/snippet}
-    {@render cell('beside Parlem as it rings: Parlem pressed, «Anunci» lit (the row’s sixth)', n5)}
-    {#snippet n6()}<span class="ds-buttons__announce ds-buttons__announce--narrow"><span class="ds-buttons__slot"><Button {...ACTIONS.announce} /></span></span>{/snippet}
-    {@render cell('a phone’s width (49 px, a 360 px screen): the word and the bell scale with the slot', n6)}
+    {#snippet p1()}<TwoLevelButton {...live} wii={phone ? null : live.wii} level2={{ ...live.level2, wii: phone ? null : live.level2.wii }} iconPlacement="top" lead="mantén" active={talking ? 1 : null} note={ringing ? 'sona la campaneta' : talking ? 'prem per reprendre' : live.note} corner={liveSwitch} rolling swing={chimeOn && ringing ? 6000 : null} ontap={tap} />{/snippet}
+    {@render cell('live: toggle the switch (the icon and word roll), tap the button', p1)}
+    {#snippet p2()}<TwoLevelButton {...ACTIONS.announce} wii={null} level2={{ ...ACTIONS.announce.level2, wii: null }} iconPlacement="top" lead="mantén" corner={onSwitch} rolling />{/snippet}
+    {@render cell('chime on: «Anunci», the bell (the doors, the Break, the end by default)', p2)}
+    {#snippet p3()}<TwoLevelButton {...ACTIONS.hold} wii={null} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" lead="mantén" corner={offSwitch} rolling />{/snippet}
+    {@render cell('chime off: «Parlem», the microphone (a round by default)', p3)}
+    {#snippet p4()}<TwoLevelButton {...ACTIONS.announce} wii={null} level2={{ ...ACTIONS.announce.level2, wii: null }} iconPlacement="top" lead="mantén" active={1} note="sona la campaneta" corner={onSwitch} rolling swing={6000} />{/snippet}
+    {@render cell('ringing: on and pressed, the bell swinging for the chime’s 6 s (once, on load); a tap does nothing', p4)}
+    {#snippet p5()}<TwoLevelButton {...ACTIONS.hold} wii={null} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" lead="mantén" active={1} note="la manté Tauleta" disabled badge={{ icon: 'lock', label: 'La manté Tauleta' }} elapsed={{ text: '0:42', label: 'Parlem des de fa 0:42' }} corner={lockedSwitch} rolling />{/snippet}
+    {@render cell('locked: held on another console (D234): the switch disabled with it, the padlock and the time after it', p5)}
+    {#snippet p6()}<TwoLevelButton {...ACTIONS.hold} wii={null} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" active={2} note="en pausa · toca per tornar" badge={{ icon: 'lock', label: 'Parlem queda posat' }} corner={offSwitch} rolling />{/snippet}
+    {@render cell('in Pausa: locked on (the zigzag, the padlock after the switch); the switch still takes a press', p6)}
+    {#snippet p7()}<TwoLevelButton {...ACTIONS.announce} wii={phone ? null : ACTIONS.announce.wii} level2={{ ...ACTIONS.announce.level2, wii: phone ? null : ACTIONS.announce.level2.wii }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '2:19', label: 'Parlem des de fa 2:19' }} corner={onSwitch} rolling />{/snippet}
+    {@render cell('on, pressed for 2:19, with the remote’s keys: the switch, the time, the − + in the other corner', p7)}
+  </div>
+  <div class="ds-gallery__grid ds-gallery__grid--wide">
+    {#snippet p8()}<span class="ds-buttons__pair"><TwoLevelButton {...ACTIONS.hold} wii={phone ? null : ACTIONS.hold.wii} level2={{ ...ACTIONS.hold.level2, wii: phone ? null : ACTIONS.hold.level2.wii }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '0:13', label: 'Parlem des de fa 0:13' }} corner={offSwitch} rolling /><TwoLevelButton {...ACTIONS.stay} wii={phone ? null : ACTIONS.stay.wii} level2={{ ...ACTIONS.stay.level2, wii: phone ? null : ACTIONS.stay.level2.wii }} iconPlacement="top" lead="mantén" cornerRow /></span>{/snippet}
+    {@render cell('a phone’s pair (179 px each): narrow, the time in a row of its own under the switch; Aguanta keeps the same rows clear (cornerRow), so the words line up', p8)}
   </div>
 </section>
 

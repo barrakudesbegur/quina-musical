@@ -5,8 +5,7 @@
   Props say what it draws, never a game concept: `color` (a palette, through `data-color`), `variant`
   (solid | soft | plain | dashed), `size` (xs | s | m | l; the surface's scale comes from the app root's
   `data-density`), `floating` (the pill, D189), `pattern` (R3: drawn only while `pressed`), `ring` and `ribbon` (R1,
-  R11), its states `pressed` (a toggle; `aria-pressed`), `disabled`, `busy`, `lit` (a soft button in its full colour,
-  not sunk) and `swing` (its icon swings like a bell, once), and the `sound` a press plays. A button
+  R11), its states `pressed` (a toggle; `aria-pressed`), `disabled`, `busy`, and the `sound` a press plays. A button
   that must still answer a tap while it can't act (a pay button that shows what's missing) takes `aria-disabled="true"`
   instead of `disabled`: the same faded look and no sink, but it keeps its focus and its clicks (the parent refuses
   them). The
@@ -49,8 +48,6 @@
     pressed = undefined,
     disabled = false,
     busy = false,
-    lit = false,
-    swing = false,
     sound = 'big',
     icon = null,
     iconPlacement = 'start',
@@ -86,8 +83,6 @@
   data-icon-placement={iconPlacement}
   data-floating={floating || undefined}
   data-ring={ring ?? undefined}
-  data-lit={lit || undefined}
-  data-swing={swing || undefined}
   data-touch={sound ?? 'none'}
   aria-pressed={pressed}
   aria-busy={busy || undefined}

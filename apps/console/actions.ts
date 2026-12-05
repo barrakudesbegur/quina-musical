@@ -40,7 +40,7 @@ export const WII = {
 } as const satisfies Record<string, WiiKeySpec>;
 
 /** A concept's colour, from the shared registry (only the colours a Button takes). */
-function colorOf(id: 'back' | 'next' | 'claim' | 'checkReveal' | 'review' | 'celebration' | 'checkFail' | 'hold' | 'announce' | 'pause' | 'stay' | 'throw' | 'storm'): ButtonColor {
+function colorOf(id: 'back' | 'next' | 'claim' | 'checkReveal' | 'review' | 'celebration' | 'checkFail' | 'hold' | 'pause' | 'stay' | 'throw' | 'storm'): ButtonColor {
   return CONCEPTS[id].color;
 }
 
@@ -50,9 +50,9 @@ export const ACTIONS = {
   claim: { color: colorOf('claim'), icon: 'rosette', label: S.cluster.claim },
   // R3: on (level 1) pans the stripes; level 2's strip pans the dots (TwoLevelButton draws them).
   hold: { color: colorOf('hold'), pattern: 'stripes', icon: 'mic', label: S.cluster.talk, note: S.cluster.talkNote, wii: WII.hold, level2: { label: S.cluster.pauseLevel, icon: 'pause', wii: WII.pause } },
-  // «Anunci» (5 Dec 2026), narrow before Parlem: Parlem's colour, soft, so the pair reads as one family with Parlem the
-  // solid one (it shows pressed); the bell over the word, no note; a tap never shows pressed (AnnounceButton).
-  announce: { color: colorOf('announce'), variant: 'soft', icon: 'bell', iconPlacement: 'top', label: S.cluster.announce },
+  // Parlem with its chime switch on: «Anunci» (5 Dec 2026), the same button with the bell and its word, its note what a
+  // tap does then (HoldModeButton rolls between the two).
+  announce: { color: colorOf('hold'), pattern: 'stripes', icon: 'bell', label: S.cluster.announce, note: S.cluster.announceNote, wii: WII.hold, level2: { label: S.cluster.pauseLevel, icon: 'pause', wii: WII.pause } },
   stay: { color: colorOf('stay'), pattern: 'stripes', icon: 'hand', label: S.cluster.stay, note: S.cluster.stayNote, wii: WII.stay, level2: { label: S.cluster.suspense, icon: 'drum', wii: WII.suspense } },
   next: { color: colorOf('next'), size: 'l', icon: 'skip', label: S.cluster.next },
   // A round's intro (F59): Pausa held, where «Comprovar» is (no Parlem there, whose second level it is); while it's on, a

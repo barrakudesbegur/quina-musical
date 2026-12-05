@@ -635,6 +635,9 @@ test("F32: Parlem in the Break ducks its music on Parlem's slider and brings it 
   h.send('unlock');
   h.show.startInterval();
   h.advance(0.05);
+  // Parlem alone: its chime switch («Anunci», on by default in a Break) off, so a tap while the chime would ring isn't
+  // ignored (announce.test.ts has the chime).
+  h.send('setAnnounce', { on: false });
   const parlem = volumeDb(VOLUME_DEFAULTS.songsParlem);
   assert.ok(sceneAllows('hold', { scene: 'interval', celebrating: null, introduced: false, paused: false }), 'the scene rules let it through');
   const on = h.send('hold', { on: true, duck: true });
@@ -670,6 +673,8 @@ test("Q13: Parlem at the doors and on the end screen ducks their music as in the
   const h = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false } });
   h.send('unlock');
   assert.equal(h.show.scene, 'before');
+  // Parlem alone: its chime switch off (on by default here; announce.test.ts has the chime).
+  h.send('setAnnounce', { on: false });
   const parlem = volumeDb(VOLUME_DEFAULTS.songsParlem);
   assert.ok(sceneAllows('hold', { scene: 'before', celebrating: null, introduced: false, paused: false }), 'the scene rules let it through at the doors');
   assert.ok(sceneAllows('hold', { scene: 'after', celebrating: null, introduced: false, paused: false }), 'and on the end screen');
@@ -706,6 +711,7 @@ test("Q13: Parlem at the doors and on the end screen ducks their music as in the
   h.until(() => h.show.status === 'playing');
   h.send('endGame');
   assert.equal(h.show.scene, 'after');
+  h.send('setAnnounce', { on: false }); // on again by default at the end
   const endOn = h.send('hold', { on: true, duck: true });
   assert.deepEqual(rejected(endOn), []);
   assert.deepEqual([find(endOn, 'setLevel')?.set, find(endOn, 'setLevel')?.db], ['end', INTERVAL.volumeDb + parlem]);

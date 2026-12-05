@@ -1,44 +1,45 @@
-// «Anunci» (the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters parlem mode. so basically we
-// have parlem without chime and parlem with chime"): one tap sends `announce`, and the engine turns Parlem on and rings
-// the chime. The button sits narrow before Parlem wherever Parlem shows in the thumb cluster (logic/cluster-layout.ts).
-// It is momentary (never pressed): Parlem beside it shows pressed. Pure.
-//   - it acts where Parlem's tap acts (the scene rules' `announce`: Parlem's scenes, and Pausa, whose Parlem is on);
-//   - D234's lock on Parlem's button, and another console's open pad keeping the round's Parlem on (Q33), lock it as they
-//     lock Parlem, with the same holder;
-//   - while the chime rings (the state's `chime`) it is lit and its bell swings for the chime's length; a tap meanwhile
-//     sends nothing (the engine would ignore it too).
+// Parlem's chime switch, «Anunci» (the user, 5 Dec 2026: "while not in a round, every time we click parlem, we want the
+// chime. shange the button icon and label to be anunci while not in a round. and remove the current anunci button. In
+// case they dont want the chime, can you add a small switch with an icon (or 1 word label) that enables/disables the
+// chime, on the button corner itself. it changes the icon and label when toggled"):
+//   - the switch is the engine's (the state's `announce`, `setAnnounce`): one for every console and the remote, on by
+//     default outside a round and off in one, back to that default whenever the scene crosses between the two;
+//   - on, Parlem's button reads «Anunci» with the bell, and the engine rings the chime whenever Parlem's tap turns
+//     Parlem on (from off, or from Aguanta); releasing it, or holding it for Pausa, never does;
+//   - while the chime rings the bell swings for its length, and a tap on the button does nothing (the engine ignores it);
+//   - the switch is locked whenever Parlem's button is (D234's hold elsewhere, Q33's open pad).
+// Pure.
 import type { ShowState } from '@quina/protocol';
 
 /** The swing's length until the laptop knows the chime's (the user's chime is 6.0 s). */
 export const DEFAULT_CHIME_MS = 6000;
 
 export interface AnnounceInput {
-  /** The scene rules let `announce` through now (the console's `can`). */
-  canAnnounce: boolean;
-  /** Parlem's button is locked here, by this console's name for the holder (D234's hold elsewhere, or Q33's open pad). */
-  lockedBy: string | null;
-  chime: ShowState['chime'];
+  /** The engine's switch and its chime: the state's `announce` and `chime`. */
+  state: Pick<ShowState, 'announce' | 'chime'> | null;
+  /** The engine takes `setAnnounce` now (the console's `can`: online, the show unlocked). */
+  canSet: boolean;
+  /** Parlem's button is locked here (D234, Q33). */
+  locked: boolean;
 }
 
 export interface AnnounceView {
-  /** A tap would send `announce` (lit or not). */
+  /** The switch is on: Parlem's button is «Anunci», the bell and the word. */
+  on: boolean;
+  /** The switch takes a press now. */
   enabled: boolean;
-  /** Locked as Parlem is, by whom. */
-  lockedBy: string | null;
-  /** The chime rings: lit, the bell swinging, taps ignored. */
+  /** The chime rings: the bell swings, and a tap on the button does nothing until it ends. */
   ringing: boolean;
   /** How long the swing lasts (the chime's length). */
   swingMs: number;
 }
 
-export function announceView({ canAnnounce, lockedBy, chime }: AnnounceInput): AnnounceView {
+export function announceView({ state, canSet, locked }: AnnounceInput): AnnounceView {
+  const chime = state?.chime ?? null;
   return {
-    enabled: canAnnounce && lockedBy === null,
-    lockedBy,
-    ringing: chime != null,
+    on: state?.announce === true,
+    enabled: canSet && !locked,
+    ringing: chime !== null,
     swingMs: chime?.durationMs ?? DEFAULT_CHIME_MS,
   };
 }
-
-/** Whether a tap sends `announce` now: enabled, and not while the chime still rings. */
-export const announceSends = (view: AnnounceView): boolean => view.enabled && !view.ringing;

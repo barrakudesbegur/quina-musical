@@ -2,15 +2,12 @@
   The presenters' actions, in one cluster that keeps its arrangement in landscape and portrait (the
   Consola-Joc board):
     [ Enrere ][ Comprovar                       ]
-    [🔔 ][ Parlem          ][ Aguanta          ]
-    [Anunci][ mantén ‖ Pausa ][ mantén ◉ Suspens ]
+    [ 🔔━● Parlem        ][ Aguanta             ]
+    [   mantén ‖ Pausa   ][   mantén ◉ Suspens  ]
     [ Següent (full width, the biggest)         ]
   Enrere, a long press, is narrow (a third of its row) with a small "mantén" under its name; Comprovar
-  takes the rest. «Anunci» (AnnounceButton, 5 Dec 2026: Parlem with the chime) is narrower still (a sixth of its row),
-  right before Parlem wherever Parlem shows: the doors and the end as play, and in a break before Parlem along the top
-  ([Anunci][Parlem][«Llançament»]; on a phone's width the three don't fit, so «Llançament» is the doors' slim line along
-  the top and [Anunci][Parlem] are under it); none where Parlem isn't (a round's intro), nor on the Check's board, the
-  claim pad or the review (focused tasks). Where the buttons are changes with the scene (logic/cluster-layout.ts; the Consola-Llancament-Tempesta
+  takes the rest. Parlem carries its chime switch in its top-left corner, and reads «Anunci» with the bell while it's on
+  (HoldModeButton; the user, 5 Dec 2026, which took the separate «Anunci» button of earlier that day away). Where the buttons are changes with the scene (logic/cluster-layout.ts; the Consola-Llancament-Tempesta
   board): in a break (D195, the user's F55, 30 Nov) Parlem and «Llançament» side by side along the top, short, the
   Efectes pads where Parlem and Aguanta were, and «Introducció» / «següent quina» (F47) as the big button (A's default),
   with no Enrere, Comprovar or Aguanta (none can act there); at a round's intro before its Shuffle (F59) Enrere (held:
@@ -41,7 +38,6 @@
   is «Celebrem!» (the cue, the default action) until the presenters give it. A stays «Següent» otherwise (D187).
 -->
 <script lang="ts">
-  import { MediaQuery } from 'svelte/reactivity';
   import { CONSOLE } from '../config.ts';
   import { getConsole } from '../context.ts';
   import { finaleSlot, finaleTabView } from '../logic/finale.ts';
@@ -56,7 +52,6 @@
   import FinaleButton from './FinaleButton.svelte';
   import ThrowButton from './ThrowButton.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
-  import AnnounceButton from './AnnounceButton.svelte';
 
   let { onclaim }: { onclaim: () => void } = $props();
 
@@ -81,18 +76,14 @@
   const cueIsDefault = $derived(model.defaultAction?.control === 'finaleCue');
   /** The last landing's fallen finalists are on screen: Enrere brings the whole landing back (D183). */
   const backBrings = $derived(snap && finale ? finaleTabView(finale, snap, null, false).fallenShown : false);
-  /** A phone's width (console.css's narrow layout): in a break «Llançament» is the doors' slim line along the top, with
-   *  «Anunci» and Parlem under it, since the three side by side don't fit a phone (5 Dec 2026). */
-  const narrow = new MediaQuery('max-width: 47.99rem');
 </script>
 
 <section class="thumb-cluster" aria-label={S.cluster.label} data-live={c.live} data-layout={shape} data-back={layout.back || undefined} data-top={layout.top ?? undefined} data-finale={slot?.kind === 'start' ? slot.size : undefined}>
   <span hidden data-testid="hold" data-mode={active ?? 'none'}></span>
   {#if layout.line}
     <div class="thumb-cluster__slot thumb-cluster__slot--line">
-      <!-- The doors: a slim line along the top; a break: beside Parlem, as short as it (F55), but on a phone's width the
-           slim line again, over «Anunci» and Parlem. -->
-      <ThrowButton song={layout.line} variant={layout.shape === 'break' && !narrow.current ? 'half' : 'line'} />
+      <!-- The doors: a slim line along the top; a break: beside Parlem, as short as it (F55). -->
+      <ThrowButton song={layout.line} variant={layout.shape === 'break' ? 'half' : 'line'} />
     </div>
   {/if}
 
@@ -130,12 +121,6 @@
       <Button {...ACTIONS.claim} disabled={!c.claim.enabled} onclick={onclaim} />
     {/if}
   </div>
-  {/if}
-
-  {#if showsTalk(layout)}
-    <div class="thumb-cluster__slot thumb-cluster__slot--announce">
-      <AnnounceButton />
-    </div>
   {/if}
 
   {#each ['talk', 'stay'] as const as mode (mode)}

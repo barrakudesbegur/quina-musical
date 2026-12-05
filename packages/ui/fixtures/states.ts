@@ -4,6 +4,7 @@
 // Song ids and titles are last year's pool (test material only).
 import {
   AUTO_SOUNDS_DEFAULT,
+  announceDefault,
   PROTOCOL_VERSION,
   STANDING_LIST_MAX,
   comingRound,
@@ -151,8 +152,10 @@ export function baseState(now: number): FullState {
     prizes: revealedUpTo(3),
     throwSong: null,
     throwSongs: FIXTURE_THROW_SONGS,
-    // «Anunci»'s chime (5 Dec 2026): not ringing.
+    // «Anunci»'s chime (5 Dec 2026): not ringing; Parlem's chime switch at a round's default, off (withFlow sets another
+    // scene's).
     chime: null,
+    announce: false,
     lastRound: false,
     finale: null,
     outOfPlay: null,
@@ -183,7 +186,9 @@ export interface DemoScript {
   events?: { afterMs: number; event: IncomingEvent }[];
 }
 
-const withFlow = (s: FullState, patch: Partial<FullState>): FullState => ({ ...s, ...patch });
+/** `s` with `patch` over it. A patch that moves to another scene takes that scene's chime switch (the engine's
+ *  announceDefault: on outside a round), unless it sets its own. */
+const withFlow = (s: FullState, patch: Partial<FullState>): FullState => ({ ...s, ...(patch.scene ? { announce: announceDefault(patch.scene) } : {}), ...patch });
 
 /** The fixtures' cards in play ('1-210, 400-440') valid for a round of each card type: 210 normal, 41 especial. */
 const VALID_IN_PLAY: Readonly<Record<string, number>> = { normal: 210, especial: 41 };
@@ -1067,29 +1072,41 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = FIXTURES.stay(now).state as FullState;
     return { state: { ...s, twoLevelHeld: { button: 'stay', clientId: 'Mobil_admin-x1y2', label: 'Mobil_admin-x1y2', sinceMs: now - 2000 } } };
   },
-  /** Parlem held on another console (the «Tauleta»), toward Pausa, while Parlem is on: «Anunci» is locked with it. */
+  /** Parlem held on another console (the «Tauleta»), toward Pausa, while Parlem is on: its chime switch is locked with it. */
   holdHeldElsewhere: (now) => {
     const s = FIXTURES.hold(now).state as FullState;
     return { state: { ...s, twoLevelHeld: { button: 'hold', clientId: 'Tauleta-7k2m', label: 'Tauleta-7k2m', sinceMs: now - 600 } } };
   },
-  /** «Anunci» (5 Dec 2026) pressed 1.5 s ago in play: Parlem is on and the chime rings, 6 s long (the user's): «Anunci» lit,
-   *  its bell swinging, Parlem pressed. */
+  /** In play with Parlem's chime switch turned on by hand (5 Dec 2026; off by default in a round): Parlem's button is
+   *  «Anunci», the bell and the word. */
+  playAnnounce: (now) => ({ state: withFlow(baseState(now), { announce: true }) }),
+  /** In play with the switch on, Parlem tapped 1.5 s ago: Parlem is on and the chime rings, 6 s long (the user's):
+   *  «Anunci» pressed, its bell swinging. */
   announce: (now) => {
     const s = FIXTURES.hold(now).state as FullState;
-    return { state: { ...s, hold: { sinceMs: now - 1500, reason: 'hold', holdMusic: false, ducked: true }, chime: { sinceMs: now - 1250, durationMs: 6000 } } };
+    return { state: { ...s, announce: true, hold: { sinceMs: now - 1500, reason: 'hold', holdMusic: false, ducked: true }, chime: { sinceMs: now - 1250, durationMs: 6000 } } };
   },
-  /** In play, auto-advancing; 2 s in, «Anunci» (as if pressed: the demo sends nothing back): Parlem comes on and the chime
-   *  rings for its 6 s, then only Parlem stays on. The recording of a tap. */
-  announceTap: (now) => {
-    const s = baseState(now);
-    const ringing = withFlow(s, { status: 'hold', autoAtMs: null, comingSpin: null, hold: { sinceMs: now + 2000, reason: 'hold', holdMusic: false, ducked: true }, chime: { sinceMs: now + 2250, durationMs: 6000 } });
-    const rung = withFlow(s, { status: 'hold', autoAtMs: null, comingSpin: null, hold: { sinceMs: now + 2000, reason: 'hold', holdMusic: false, ducked: true }, chime: null });
-    return { state: s, events: [{ afterMs: 2000, event: { ...ringing, seq: 2 } }, { afterMs: 8250, event: { ...rung, seq: 3 } }] };
-  },
-  /** At the doors with their music, «Anunci» pressed 1 s ago: the doors' Parlem on (`sceneParlem`) and the chime ringing. */
+  /** At the doors with the switch turned off by hand (on by default outside a round): Parlem's button is «Parlem». */
+  beforeParlem: (now) => ({ state: withFlow(FIXTURES.beforeMusic(now).state as FullState, { announce: false }) }),
+  /** At the doors with their music, Parlem tapped 1 s ago with the switch on (its default there): the doors' Parlem on
+   *  (`sceneParlem`) and the chime ringing. */
   beforeAnnounce: (now) => {
     const s = FIXTURES.beforeMusic(now).state as FullState;
     return { state: { ...s, sceneParlem: true, chime: { sinceMs: now - 750, durationMs: 6000 } } };
+  },
+  /** In play, Parlem off; 1.5 s in the chime switch turns on (as if pressed: the demo sends nothing back) and Parlem's
+   *  button rolls into «Anunci»; 2.5 s later it turns off and rolls back. The recording of a toggle. */
+  announceToggle: (now) => {
+    const s = baseState(now);
+    return { state: s, events: [{ afterMs: 1500, event: { ...withFlow(s, { announce: true }), seq: 2 } }, { afterMs: 4000, event: { ...s, seq: 3 } }] };
+  },
+  /** At the doors with their music (the switch on, its default there); 2 s in, Parlem's tap: the doors' Parlem comes on
+   *  and the chime rings for its 6 s, then Parlem stays on. The recording of a tap. */
+  announceTap: (now) => {
+    const s = FIXTURES.beforeMusic(now).state as FullState;
+    const ringing = withFlow(s, { sceneParlem: true, chime: { sinceMs: now + 2250, durationMs: 6000 } });
+    const rung = withFlow(s, { sceneParlem: true, chime: null });
+    return { state: s, events: [{ afterMs: 2000, event: { ...ringing, seq: 2 } }, { afterMs: 8250, event: { ...rung, seq: 3 } }] };
   },
   /** In play; 1.5 s in, Pausa starts (A's badge glides to «Acaba la pausa», D128), and 4 s later it ends. */
   pauseStart: (now) => {

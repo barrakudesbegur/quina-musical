@@ -9,8 +9,9 @@
 //   - `roundIntro` is allowed in `after`, so an `endGame` by mistake can be undone (then its Shuffle).
 //   - `back` (Enrere) at a round's intro out of a Break, before its Shuffle, goes back to that Break (F56).
 // During Pausa only the commands allowed in every scene go through, plus Next (it ends Pausa with that song's
-// transition, D128), intervalSkip and intervalBack (the Pausa music's next or previous track) and «Anunci» (the chime:
-// Pausa's Parlem is on, D128), each where its own rule allows it.
+// transition, D128) and intervalSkip and intervalBack (the Pausa music's next or previous track), each where its own rule
+// allows it. Also here: which scenes are a round's (`isRoundScene`), where Parlem's chime switch is off by default
+// (`announceDefault`).
 import type { CommandName } from './commands.ts';
 import type { ShowScene, WinKind } from './vocabulary.ts';
 
@@ -41,7 +42,7 @@ const PLAY: readonly ShowScene[] = ['play'];
 /** The scenes that start a music set (a round's intro plays its intro track instead, D129). */
 const INTERVAL_MUSIC: readonly ShowScene[] = ['interval', 'after'];
 /** What goes through during Pausa besides the 'any' commands, where its own rule allows it. */
-const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'intervalBack', 'announce'];
+const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'intervalBack'];
 /** Where Parlem acts (`hold`). */
 const PARLEM: readonly ShowScene[] = ['play', 'check', 'celebration', 'interval', 'before', 'after'];
 const celebratingLine = (c: SceneContext) => c.scene === 'celebration' && c.celebrating === 'line';
@@ -78,9 +79,8 @@ const RULES = {
   // (D363, D368: `checkParlem`); it never leaves the Check's Hold or lands a song. At the doors, in the Break and on the
   // end screen it ducks the scene's music (F32, Q13: `sceneParlem`); nothing lands there anyway.
   hold: PARLEM,
-  // «Anunci» (5 Dec 2026): Parlem on and the chime, where Parlem acts; in Pausa (any scene), whose Parlem is on (D128),
-  // the chime alone.
-  announce: (c) => c.paused || PARLEM.includes(c.scene),
+  // Parlem's chime switch («Anunci», 5 Dec 2026): it only says what Parlem's next tap does, so in any scene, Pausa too.
+  setAnnounce: 'any',
   suspense: PLAY,
   confirmLine: ['play', 'celebration'],
   newRound: (c) => c.scene === 'roundStart' && c.introduced,
@@ -126,6 +126,19 @@ const RULES = {
 } satisfies Record<CommandName, Rule>;
 
 export const SCENE_RULES: Readonly<Record<CommandName, Rule>> = Object.freeze(RULES);
+
+/** A round's scenes: its intro and Shuffle, play, a Check, a Celebration. The doors, the Break and the end aren't. */
+const ROUND: readonly ShowScene[] = ['roundStart', 'play', 'check', 'celebration'];
+
+/** Whether `scene` is a round's (`ROUND`). */
+export const isRoundScene = (scene: ShowScene): boolean => ROUND.includes(scene);
+
+/**
+ * Parlem's chime switch's default in `scene` (the state's `announce`; the user, 5 Dec 2026: "while not in a round, every
+ * time we click parlem, we want the chime"): on outside a round, off in one. The engine sets it whenever the scene
+ * crosses between the two, and at every round's intro.
+ */
+export const announceDefault = (scene: ShowScene): boolean => !isRoundScene(scene);
 
 /** Whether `cmd` may run now. */
 export function sceneAllows(cmd: CommandName, ctx: SceneContext): boolean {

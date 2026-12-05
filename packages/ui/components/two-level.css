@@ -248,6 +248,70 @@
   left: calc(var(--corner-inset) + 28px + var(--space-1));
 }
 
+/* ---- swing (5 Dec 2026, button-swing: the console's «Anunci» while its chime rings): the icon swings from its top
+   centre, as a hand bell rings: once over --button-swing-ms (the `swing` prop's), hard for its first third, then dying
+   away; still under reduced motion (the note says the chime rings) ----------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .two-level[data-swing] .button__icon {
+    transform-origin: 50% 12%;
+    animation: button-swing var(--button-swing-ms, 6s) ease-in-out both;
+  }
+}
+
+@keyframes button-swing {
+  0% {
+    rotate: 0deg;
+  }
+  3.33% {
+    rotate: 16deg;
+  }
+  10% {
+    rotate: -16deg;
+  }
+  16.67% {
+    rotate: 16deg;
+  }
+  23.33% {
+    rotate: -16deg;
+  }
+  30% {
+    rotate: 16deg;
+  }
+  36.67% {
+    rotate: -16deg;
+  }
+  43.33% {
+    rotate: 11.1deg;
+  }
+  50% {
+    rotate: -7.7deg;
+  }
+  56.67% {
+    rotate: 5.4deg;
+  }
+  63.33% {
+    rotate: -3.7deg;
+  }
+  70% {
+    rotate: 2.6deg;
+  }
+  76.67% {
+    rotate: -1.8deg;
+  }
+  83.33% {
+    rotate: 1.3deg;
+  }
+  90% {
+    rotate: -0.9deg;
+  }
+  96.67% {
+    rotate: 0.6deg;
+  }
+  100% {
+    rotate: 0deg;
+  }
+}
+
 /* ---- the corner control (`corner`, 5 Dec 2026: the console's chime Switch on Parlem) ------------------------------
    Beside the <button> in one box (a control is never inside another), over the body's top-left corner at the corner
    inset from both edges (R7), as the Wii keys sit in the top-right one. It is centred on a row of

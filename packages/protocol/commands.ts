@@ -62,17 +62,22 @@ export const COMMANDS = Object.freeze({
    * from Parlem or Aguanta (F41: Aguanta stops only the auto-advance). With no song (Hold music, the fail music, a bed), `on: false` only
    * ends Parlem (D347): the music plays on and the show is `idle` until `next` (the console's «Reprèn» sends `next` there). In a Celebration, Parlem ducks its music (D117). In a Check
    * under review (D118) it switches Parlem on or off in place: the round stays in the Check's Hold, nothing lands.
+   * «Anunci» (5 Dec 2026): with Parlem's chime switch on (the state's `announce`, `setAnnounce`), a `hold` that turns
+   * Parlem on (from off, or from Aguanta) also rings the chime over the ducked music, on its own slider (`chime`). While
+   * the chime rings (the state's `chime`) Parlem's button does nothing more: a `hold` that would let Parlem go is ignored,
+   * silently, so two consoles' taps (or a double tap) ring once and leave Parlem on; Aguanta still switches.
    */
   hold: { on: { type: 'boolean', optional: true }, duck: { type: 'boolean', optional: true } },
   /**
-   * «Anunci» (the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters parlem mode"): Parlem on, as
-   * `hold { on: true, duck: true }` turns it on in the scene (the round's, a Check's, a Celebration's, the doors', the
-   * Break's or the end's; from Aguanta it switches to Parlem), and the chime rings over the ducked music on its own slider
-   * (`chime`). Already in Parlem: the chime rings again and Parlem stays. In Pausa, whose Parlem is on (D128): the chime
-   * only. While the chime rings (the state's `chime`) it does nothing, silently, so two consoles' taps ring once. Where
-   * Parlem acts, and in Pausa; D234's lock on Parlem's button holds it too. Not journaled, as Parlem isn't.
+   * Parlem's chime switch, «Anunci» (the user, 5 Dec 2026: "while not in a round, every time we click parlem, we want the
+   * chime ... In case they dont want the chime, can you add a small switch ... that enables/disables the chime"): on,
+   * Parlem's button reads «Anunci» and turning Parlem on rings the chime (`hold`). One switch for every console and the
+   * remote (the state's `announce`). It comes back to its default whenever the scene crosses between a round (its intro,
+   * play, a Check, a Celebration) and not (the doors, the Break, the end), and at every round's intro: on outside a
+   * round, off in one (`announceDefault`). D234's lock on Parlem's button holds it too. Not journaled, as Parlem isn't:
+   * a restarted show starts from its scene's default.
    */
-  announce: {},
+  setAnnounce: { on: { type: 'boolean' } },
   /**
    * Suspense: start the next song's transition and hold it open (`on: true`, or no `on` when none is open):
    * the playing song repeats its phrase while the build intensifies over it, and the drum hovers over a few

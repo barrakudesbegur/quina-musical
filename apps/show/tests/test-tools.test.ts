@@ -89,7 +89,7 @@ const MOMENTS: [name: string, reach: (h: Harness) => void, there: (h: Harness) =
   ['the Interval', (h) => { landSongs(h, 3); win(h, 'bingo'); h.send('interval'); }, (h) => h.show.scene === 'interval' && h.show.bed === 'interval'],
   ['Pausa', (h) => { landSongs(h, 2); h.send('pause', { on: true }); }, (h) => h.show.pause != null],
   ['after the end', (h) => { landSongs(h, 2); h.send('endGame'); }, (h) => h.show.scene === 'after'],
-  ["«Anunci»'s chime ringing", (h) => { landSongs(h, 2); h.send('announce'); }, (h) => h.show.chime != null && h.show.hold?.ducked === true],
+  ["«Anunci»'s chime ringing", (h) => { landSongs(h, 2); h.send('setAnnounce', { on: true }); h.send('hold', { on: true, duck: true }); }, (h) => h.show.chime != null && h.show.hold?.ducked === true],
   ['the sound test', (h) => { h.send('soundTest', { kind: 'songs' }); }, (h) => h.show.soundTest != null, true],
   ['a throw song', (h) => { h.send('throw'); }, (h) => h.show.throwSong?.playing === true, true],
   ['round 1\'s intro', (h) => { h.send('roundIntro'); }, (h) => h.show.scene === 'roundStart' && h.show.intro != null, true],

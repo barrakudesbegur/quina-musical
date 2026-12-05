@@ -1,7 +1,7 @@
-// «Anunci» heard (the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters parlem mode"): the
-// whole engine rendered offline on the night's repertoire (support/engine-offline.ts) with the user's chime
-// (data/cache/voice/chime.flac, tools/prep/voices.py), the first song left playing and «Anunci» pressed 6 s after it
-// lands. Three renders of the same night: `plain` (no press), `music` (the press, the chime's slider at 0: the music as
+// «Anunci» heard (the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters parlem mode"; since
+// the same day Parlem's tap with its chime switch on): the whole engine rendered offline on the night's repertoire
+// (support/engine-offline.ts) with the user's chime (data/cache/voice/chime.flac, tools/prep/voices.py), the first song
+// left playing and Parlem tapped with the switch on 6 s after it lands. Three renders of the same night: `plain` (no press), `music` (the press, the chime's slider at 0: the music as
 // the room hears it under the chime) and `full` (the press, everything). The song goes down by Parlem's duck (its
 // slider, songsParlem) and the chime rings over it at its own level, above the ducked song; nothing passes the ceiling.
 import test from 'node:test';
@@ -35,7 +35,10 @@ async function render(variant: Variant): Promise<{ channels: Float32Array[]; pre
       act: (run, now) => {
         pressAt = now;
         if (variant === 'music') run.send('setVolume', { key: 'chime', percent: 0 });
-        if (variant !== 'plain') run.send('announce');
+        if (variant !== 'plain') {
+          run.send('setAnnounce', { on: true });
+          run.send('hold', { on: true, duck: true });
+        }
       },
     },
   ]);

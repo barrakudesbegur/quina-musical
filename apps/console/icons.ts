@@ -9,7 +9,7 @@ export { partClass, pathOf, type IconPart, type IconPath };
 export const CONSOLE_ICONS = {
   next: 'skip',
   play: 'play',
-  /** «Anunci» (5 Dec 2026): the bell it rings. */
+  /** «Anunci» (5 Dec 2026): the bell Parlem rings with its chime switch on, on the switch and on the button. */
   announce: 'bell',
   /** Parlem (Hold): a microphone. */
   hold: 'mic',

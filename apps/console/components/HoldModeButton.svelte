@@ -19,6 +19,13 @@
   the tablet's claim pad holds the round in Aguanta; logic/hold-modes.ts padLockedMode): «la manté Tauleta» until the pad
   closes, while the other button still switches the Hold. Meanwhile Aguanta never reaches Suspens (the engine refuses it,
   `padOpen`: its let-go would land a song) and says «teclat obert a Tauleta», as the greyed «Següent» does.
+  «Anunci» (the user, 5 Dec 2026, logic/announce.ts): Parlem carries the chime switch on its top-left corner (the DS
+  Switch, small: the bell and its track; TwoLevelButton's `corner`, beside the button, never in it), the engine's one
+  switch (`setAnnounce`), on by default outside a round. On, the button reads «Anunci» with the bell and its tap that
+  turns Parlem on rings the chime; the icon and the word roll between the two (`rolling`, ANIMATIONS.md › Console
+  `announce-switch`). Aguanta keeps the switch's row clear too (`cornerRow`), so the pair's words line up. While the
+  chime rings the bell swings (`swing`, `announce-ring`) and a tap does nothing (the engine ignores it). The switch is
+  locked with the button (D234, Q33).
 -->
 <script lang="ts">
   import { formatCountdown } from '../../../packages/rules/time.ts';
@@ -26,11 +33,13 @@
   import { getConsole, getWii } from '../context.ts';
   import { elapsedSec, suspenseCountdown } from '../logic/countdown.ts';
   import { modeCommand, secondLevel, type HoldMode } from '../logic/hold-modes.ts';
+  import { announceView } from '../logic/announce.ts';
   import { LOCK_BUTTON } from '../logic/two-level-lock.ts';
   import type { TwoLevelAction } from '../../../packages/ui/components/hold/two-level.ts';
   import { S } from '../strings.ts';
   import { ACTIONS, WII, asDefault } from '../actions.ts';
   import TwoLevelButton from '../../../packages/ui/components/TwoLevelButton.svelte';
+  import Switch from '../../../packages/ui/components/Switch.svelte';
 
   interface Props {
     mode: HoldMode;
@@ -45,7 +54,12 @@
 
   const model = getConsole();
   const wii = getWii();
-  const preset = $derived(asDefault(mode === 'talk' ? ACTIONS.hold : ACTIONS.stay, isDefault));
+  /** Locked here, by whom: a hold on another console (D234), else another console's open pad (Q33). */
+  const lock = $derived(model.holdLock(mode));
+  const lockedBy = $derived(lock?.by ?? null);
+  /** Parlem's chime switch («Anunci»): Parlem's only. */
+  const announce = $derived(mode === 'talk' ? announceView({ state: model.show.state, canSet: model.can('setAnnounce'), locked: lock !== null }) : null);
+  const preset = $derived(asDefault(mode === 'stay' ? ACTIONS.stay : announce?.on ? ACTIONS.announce : ACTIONS.hold, isDefault));
 
   const level2 = $derived(
     secondLevel(mode, {
@@ -58,9 +72,6 @@
   /** Parlem during Pausa: on, and it can't be turned off until Pausa ends (D128). */
   const locked = $derived(mode === 'talk' && level2.on);
   const button = $derived(LOCK_BUTTON[mode]);
-  /** Locked here, by whom: a hold on another console (D234), else another console's open pad (Q33). */
-  const lock = $derived(model.holdLock(mode));
-  const lockedBy = $derived(lock?.by ?? null);
   // Usable when either level is: the first one (hold), or leaving the second (a tap while it's on).
   const usable = $derived(enabled || level2.on || level2.canEnter);
   const countdown = $derived(mode === 'stay' && level2.on && model.show.state ? suspenseCountdown(model.show.state, model.show.now) : null);
@@ -79,6 +90,7 @@
     if (mode === 'stay' && model.padOpenBy !== null && model.show.flow.scene === 'play' && !level2.on) return S.cluster.padOpenElsewhere(model.padOpenBy);
     if (mode === 'talk' && level2.on) return S.cluster.pauseOn;
     if (mode === 'stay' && level2.on) return escalated ? S.cluster.suspenseOpen : S.cluster.suspenseTap;
+    if (announce?.ringing) return S.cluster.announceRinging;
     return active === mode ? S.cluster.activeNote : preset.note;
   });
   /** The strip's keys: Pausa's always; Suspens's until it's open, with the shake first while it's on (D148). */
@@ -97,6 +109,20 @@
   }
 </script>
 
+{#snippet chimeSwitch()}
+  <Switch
+    size="s"
+    layout="track"
+    icon={ACTIONS.announce.icon}
+    label={S.cluster.chime}
+    note={S.cluster.chimeNote}
+    checked={announce?.on === true}
+    disabled={announce?.enabled !== true}
+    data-testid="chime-switch"
+    onchange={(on) => model.act('setAnnounce', { on })}
+  />
+{/snippet}
+
 <TwoLevelButton
   {...preset}
   iconPlacement="top"
@@ -111,7 +137,13 @@
   {elapsed}
   timer={countdown ? S.cluster.suspenseAutoRelease(countdown.secondsLeft) : null}
   pulse={mode === 'stay' && level2.on ? (countdown ? 1 - countdown.remaining : 0) : null}
+  corner={announce ? chimeSwitch : null}
+  cornerRow={mode === 'stay'}
+  rolling={announce !== null}
+  swing={announce?.on && announce.ringing ? announce.swingMs : null}
   data-mode={mode}
+  data-announce={announce?.on || undefined}
+  data-ringing={announce?.ringing || undefined}
   ontap={() => act('tap')}
   onescalate={() => act('escalate')}
   onrelease={() => act('release')}

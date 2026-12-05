@@ -94,11 +94,14 @@ export const S = {
     next: CA.concepts.next,
     talk: CA.concepts.hold,
     talkNote: 'toca: la música baixa',
-    /** «Anunci» (5 Dec 2026), narrow before Parlem: the bell over the word, no note. Spoken: what a tap does. */
+    /** Parlem with its chime switch on (5 Dec 2026): «Anunci», and what a tap does then. */
     announce: CA.concepts.announce,
-    announceLong: 'Anunci: sona la campaneta i es posa Parlem',
-    /** Spoken while the chime rings: a tap does nothing until it ends. */
-    announceRinging: 'Anunci: sona la campaneta',
+    announceNote: 'toca: campaneta i música baixa',
+    /** While the chime rings: a tap does nothing until it ends. */
+    announceRinging: 'sona la campaneta',
+    /** The chime switch on Parlem's corner: its one word (spoken, beside the bell), and what it does. */
+    chime: 'Campaneta',
+    chimeNote: 'Encesa, Parlem fa sonar la campaneta (Anunci)',
     stay: CA.concepts.stay,
     stayNote: 'toca: la cançó segueix',
     /** A pressed Parlem or Aguanta: pressing it again releases the Hold. */
@@ -1086,7 +1089,7 @@ export const S = {
     padPress: 'Botó del teclat obert',
     testReset: 'Nova partida',
     testJump: 'Anar a la ronda',
-    announce: CA.concepts.announce,
+    setAnnounce: 'Campaneta de Parlem',
   } satisfies Record<ConsoleCommand, string> as Partial<Record<AnyCommandName, string>>,
   commandFallback: 'Ordre',
 

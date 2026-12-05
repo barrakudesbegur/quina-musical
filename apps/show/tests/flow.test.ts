@@ -72,7 +72,7 @@ const lastClaimId = (h: Harness) => {
 // ---------------------------------------------------------------------------------------- the scene rules
 test('the scene rules: what each scene accepts (the agreed table; `before`, the doors, plays no song)', () => {
   // The rehearsal test tools too (TEST_COMMANDS, gated by the relay's --test and the page's relay.mode).
-  const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'removeCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'revealPrizes', 'twoLevelHold', 'padOpen', 'padPress', 'testReset', 'testJump'];
+  const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'removeCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'revealPrizes', 'twoLevelHold', 'padOpen', 'padPress', 'testReset', 'testJump', 'setAnnounce'];
   const PLAY: CommandName[] = ['next', 'back', 'hold', 'suspense', 'confirmLine'];
   const CHECK: CommandName[] = ['checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd'];
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
@@ -110,10 +110,8 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
   for (const [name, partial, extra] of cases) {
     const ctx: SceneContext = { celebrating: null, introduced: false, paused: false, ...partial };
     const allowed = COMMAND_NAMES.filter((cmd) => sceneAllows(cmd, ctx)).sort();
-    // padHold (the drum roll, D203) anywhere but Pausa; «Anunci» (5 Dec 2026) wherever Parlem acts, and in Pausa (D128:
-    // its Parlem is on).
-    const announce = ctx.paused || extra.includes('hold') ? ['announce' as const] : [];
-    assert.deepEqual(allowed, [...ANY, ...(ctx.paused ? [] : ['padHold' as const]), ...announce, ...extra].sort(), name);
+    // padHold (the drum roll, D203) anywhere but Pausa.
+    assert.deepEqual(allowed, [...ANY, ...(ctx.paused ? [] : ['padHold' as const]), ...extra].sort(), name);
   }
 });
 
