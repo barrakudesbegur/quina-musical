@@ -1,7 +1,10 @@
 <script lang="ts">
   // The Premis drawer's content (D244, answering U30; board Mobil-Premis-D244; components-v2.md § 11.11): one round at
   // a time. P1's round selector stays at the top (‹ Quina 3 ARA ›: the round's name and mark, «Ara» on the round being
-  // played, «La següent» on the one coming, a lock while its prizes are secret); under it, P2's page: the Line's and the
+  // played, a lock while its prizes are secret; no tag on the round coming: the user, 5 Dec 2026, "when it is the next
+  // round, remove the pill that says seguent, it is unnecessary"). The special rounds are named by their kind alone
+  // («Desgraciat», «Especial»: roundPagerTitle), so every name there is about as long; screen readers hear the full
+  // name (roundTitle). Under it, P2's page: the Line's and the
   // Quina's bundles (the Desgraciat round's one), or, on a locked round, «Premis sorpresa» and the night's sponsors as
   // big logos (the user: larger, and the drawer scrolls). It opens on the round Horari asked for, else the round in
   // focus. A step turns the page towards the arrow pressed (ANIMATIONS.md `prizes-step`).
@@ -10,6 +13,7 @@
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
   import StickerIcon from '../../../packages/ui/icons/StickerIcon.svelte';
+  import { roundPagerTitle } from '../../../packages/ui/plan.ts';
   import { PLAYER_ICONS } from '../actions.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { prizesStartRound, stepRound } from '../logic/prizes.ts';
@@ -63,11 +67,9 @@
       <IconButton {...PLAYER_ICONS.prizesPrev} label={S.prizesPrev(nameOf(prev))} disabled={prev === null} onclick={() => void step(-1)} />
       <p class="prizes__round" aria-live="polite" data-kind={page.kind}>
         <RoundMark kind={page.kind} />
-        <span class="prizes__name">{nameOf(page.number)}</span>
+        <span class="prizes__name" aria-hidden="true">{roundPagerTitle(page, app.plan)}</span><span class="visually-hidden">{nameOf(page.number)}</span>
         {#if page.state === 'current'}
           <Chip class="prizes__tag" label={S.roundState.current} color="orange" variant="solid" size="s" />
-        {:else if page.state === 'next'}
-          <Chip class="prizes__tag" label={S.roundState.next} color="snow" variant="solid" size="s" />
         {/if}
         <!-- Its prizes still secret: the lock, beside its tag (an all-secret plan's round being played has both). -->
         {#if page.lockedUntil}

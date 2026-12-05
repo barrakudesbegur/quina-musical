@@ -75,6 +75,18 @@ export function roundShortTitle(round: RoundRef, plan: RoundsOf | null): string 
   return round.kind === 'desgraciat' ? CA.desgraciatShort : roundTitle(round, plan);
 }
 
+/**
+ * A round's name in Premis's round pager: the special rounds by their kind alone, «Desgraciat» and «Especial», so
+ * every round's name there is about as long as «Quina 4» (the user, 5 Dec 2026: "for desgraciat and especial, they
+ * can skip the word quina, so their lables stay similar length as the other roudns"). The pager's RoundMark still
+ * marks the kind, and screen readers hear roundTitle.
+ */
+export function roundPagerTitle(round: RoundRef, plan: RoundsOf | null): string {
+  if (round.kind === 'special') return CA.specialShort;
+  if (round.kind === 'desgraciat') return CA.desgraciatShort;
+  return roundTitle(round, plan);
+}
+
 /** A round a screen knows by its number only, with its kind from the plan (`known` when the plan lacks it: a normal
  * round unless said). */
 export function roundAt(plan: RoundsOf | null, number: number, known: RoundKind = 'normal'): RoundRef {

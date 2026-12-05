@@ -2,7 +2,7 @@
 // problem with its path, never throws; and the screens' bundle helpers (headline prizes first).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bundleSummary, celebrationSponsors, checkGamePlan, moneySponsors, moneySponsorsByRound, prizeRuns, publicPlan, roundAt, roundPlan, roundShortTitle, roundTitle, splitBundle, sponsorOf } from '../../../../packages/ui/plan.ts';
+import { bundleSummary, celebrationSponsors, checkGamePlan, moneySponsors, moneySponsorsByRound, prizeRuns, publicPlan, roundAt, roundPagerTitle, roundPlan, roundShortTitle, roundTitle, splitBundle, sponsorOf } from '../../../../packages/ui/plan.ts';
 import { SAMPLE_PLAN } from '../../../../packages/ui/fixtures/plan.ts';
 
 const prize = (title: string, headline: boolean, sponsorId: string | null = null) => ({ title, detail: null, sponsorId, image: null, headline });
@@ -173,6 +173,11 @@ test('without the plan, or with one that lacks the round, a normal round keeps i
   assert.equal(roundTitle({ number: 12, kind: 'normal' }, SAMPLE_PLAN), 'Quina 12', 'an old snapshot past the plan');
   assert.equal(roundTitle({ number: 7, kind: 'special' }, null), 'Quina Especial');
   assert.equal(roundTitle({ number: 5, kind: 'desgraciat' }, null), 'Quina del Desgraciat');
+});
+
+test("Premis's round pager names the special rounds by their kind alone; a normal round keeps its Quina number", () => {
+  assert.deepEqual(SAMPLE_PLAN.rounds.map((r) => roundPagerTitle(r, SAMPLE_PLAN)), ['Quina 1', 'Quina 2', 'Quina 3', 'Quina 4', 'Desgraciat', 'Quina 5', 'Especial', 'Quina 6']);
+  assert.equal(roundPagerTitle({ number: 7, kind: 'special' }, null), 'Especial');
 });
 
 test('D251: the Quina del Desgraciat is "Desgraciat" where space is short; every other round keeps its name', () => {

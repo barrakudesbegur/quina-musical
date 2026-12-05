@@ -190,7 +190,7 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
     logos: DEMO_LOGOS,
     patch: (s) => ({ ...s, winners: (s as ShowState & Partial<FlowFields>).winners?.map((w) => (w.round === 2 && w.kind === 'line' ? { ...w, cardId: 57 } : w)) }) as ShowState,
   },
-  /** The same in the Interval before Quina 4 (its prizes still locked): «La següent» on the selector. */
+  /** The same in the Interval before Quina 4 (its prizes still locked): no tag on the selector (5 Dec: the user removed «La següent»). */
   prizesInterval: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS },
   /** Every prize kept secret until the presenters reveal it (GamePlan.prizeReveal 'allSecret'): Premis shows the
    * "Secrets" lock on every round not revealed yet. */

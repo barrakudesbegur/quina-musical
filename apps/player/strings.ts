@@ -213,7 +213,7 @@ export const S = {
   hasWinner: 'Ja té guanyador',
   /** A prize won by one of the phone's own cards (shown with that card's icon). */
   wonByYou: 'Guanyat amb el teu cartró',
-  roundState: { done: 'Feta', current: 'Ara', next: 'La següent', later: '' },
+  roundState: { done: 'Feta', current: 'Ara', later: '' },
   /** The Premis drawer (D244): P1's round selector, P2's content, «Premis sorpresa» on a locked round. */
   prizesRounds: 'Quines',
   prizesPrev: (name: string | null) => (name ? `Quina anterior: ${name}` : 'Quina anterior'),
