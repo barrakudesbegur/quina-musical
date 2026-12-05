@@ -1056,11 +1056,13 @@ export interface ThrowTrack {
 }
 
 /**
- * "Flying Free" (Pont Aeri, Marian Dacal; last year's id 24): its trim is data/out/analysis/24.json's `gainToTargetDb`, its
- * drop that analysis's best hook.
+ * "Flying Free" (Pont Aeri, Marian Dacal; last year's id 24): its drop is data/out/analysis/24.json's best hook. Each throw
+ * song's trim is the `gainToTargetDb` of the hook it starts from in that analysis, as a song's is the hook it lands on
+ * (plan/planner.ts trimDbFor), so the `throws` slider's 100% is a song's level: the whole song's trim (−2.84 dB) played
+ * them 0.9 dB (the throw) and 2.3 dB (the storm) louder than that.
  */
 const FLYING_FREE = {
-  name: 'flying-free', title: 'Flying Free', artist: 'Pont Aeri, Marian Dacal', trimDb: -2.84, dropSec: 208.76, durationSec: 406.4, cover: '/holdcovers/flying-free.jpg',
+  name: 'flying-free', title: 'Flying Free', artist: 'Pont Aeri, Marian Dacal', dropSec: 208.76, durationSec: 406.4, cover: '/holdcovers/flying-free.jpg',
 } as const;
 
 /**
@@ -1073,10 +1075,10 @@ export const THROW = Object.freeze({
     /** From the build's phrase start (its analysed hook 24-main-0), 10 bars (~16 s) before the drop at 208.8 s, after
      * the breakdown at 175–181 s, so the presenters can build the hype first (U128). It rises over 4 s (about 2½ bars
      * at its 158 BPM, F33: it came in all at once), so it is at full volume some 12 s before the drop. */
-    throw: Object.freeze({ ...FLYING_FREE, hookSec: 193.18, riseSec: 4 }),
+    throw: Object.freeze({ ...FLYING_FREE, hookSec: 193.18, trimDb: -3.71, riseSec: 4 }),
     /** Right at its drop (its analysed best hook): nobody controls when the throwing starts (U132 (a)). It rises over
      * 3 s (2 bars, F33): the drop's first phrase comes up gently, still while the crowd is throwing. */
-    storm: Object.freeze({ ...FLYING_FREE, hookSec: 208.76, riseSec: 3 }),
+    storm: Object.freeze({ ...FLYING_FREE, hookSec: 208.76, trimDb: -5.09, riseSec: 3 }),
   }) satisfies Readonly<Record<ThrowSong, ThrowTrack>>,
   /** A tap sounds this far ahead. */
   leadSec: 0.05,
