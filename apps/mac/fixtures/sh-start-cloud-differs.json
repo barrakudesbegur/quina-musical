@@ -6,6 +6,7 @@
     "code": "S11",
     "running": false,
     "subtitle": "Preparat",
+    "subtitleLevel": "ok",
     "testMode": false,
     "icon": {
       "badge": "none",
@@ -66,8 +67,8 @@
     ],
     "estat": {
       "header": {
-        "symbol": "stop.circle",
-        "tone": "secondary",
+        "symbol": "checkmark.circle.fill",
+        "tone": "ok",
         "title": "Preparat",
         "testModeLine": null,
         "note": "Engega el portàtil per a la nit. La nit es comença a la consola: «Començar la nit».",

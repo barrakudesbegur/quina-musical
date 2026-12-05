@@ -6,6 +6,7 @@
     "code": "S9",
     "running": true,
     "subtitle": "Final de la nit",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "ok",

@@ -682,6 +682,8 @@ struct AppView: Codable, Equatable {
   var code: String
   var running: Bool
   var subtitle: String
+  /// A status symbol before the subtitle (a green check on «Preparat»), or none.
+  var subtitleLevel: AppLevel?
   var testMode: Bool
   var icon: Icon
   var toolbar: Toolbar

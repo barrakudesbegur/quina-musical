@@ -6,6 +6,7 @@
     "code": "S1",
     "running": false,
     "subtitle": "No preparat",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "fail",

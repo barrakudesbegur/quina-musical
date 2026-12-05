@@ -6,6 +6,7 @@
     "code": "S2",
     "running": false,
     "subtitle": "Preparat · Mode proves",
+    "subtitleLevel": "ok",
     "testMode": true,
     "icon": {
       "badge": "none",
@@ -68,8 +69,8 @@
     ],
     "estat": {
       "header": {
-        "symbol": "stop.circle",
-        "tone": "secondary",
+        "symbol": "checkmark.circle.fill",
+        "tone": "ok",
         "title": "Preparat",
         "testModeLine": "Mode proves: la consola diu «Proves». Mai la nit.",
         "note": "Engega el portàtil per a la nit. La nit es comença a la consola: «Començar la nit».",

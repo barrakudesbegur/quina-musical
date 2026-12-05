@@ -6,6 +6,7 @@
     "code": "S2",
     "running": false,
     "subtitle": "Preparat",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "none",

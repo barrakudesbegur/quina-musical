@@ -6,6 +6,7 @@
     "code": "S4",
     "running": false,
     "subtitle": "No s'ha pogut engegar",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "fail",

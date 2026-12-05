@@ -101,6 +101,9 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(v.estat.header.title, 'Preparat');
     assert.equal(v.estat.header.note, 'Engega el portàtil per a la nit. La nit es comença a la consola: «Començar la nit».');
     assert.equal(v.subtitle, 'Preparat');
+    // A green check before «Preparat», in the subtitle and the header (the user, 5 Dec: «Preparant» looks too alike).
+    assert.equal(v.subtitleLevel, 'ok');
+    assert.deepEqual([v.estat.header.symbol, v.estat.header.tone], ['checkmark.circle.fill', 'ok']);
     assert.deepEqual([v.toolbar.primary.title, v.toolbar.primary.enabled, v.toolbar.primary.style], ['Engegar el show', true, 'prominent']);
     // No Game anywhere: «Engegar» starts at once, continuing whatever the show has (never a fresh Game by default).
     assert.deepEqual(v.toolbar.primary.action, { do: 'cmd', cmd: { cmd: 'start', game: 'continue', takeOver: false } });
@@ -352,7 +355,8 @@ describe('E1–E13 (spec §3)', () => {
     jxl.setup.plan = { ...jxl.setup.plan, jxlMissing: 2 };
     const w = view(jxl).estat.banners.find((x) => x.id === 'images')!;
     assert.deepEqual([w.level, w.title, w.action!.style], ['warn', '2 logos o imatges sense la versió JPEG XL.', 'plain']);
-    assert.equal(view(jxl).estat.header.tone, 'secondary');
+    // An AVÍS leaves «Preparat» its green check (5 Dec); only a FALLA takes it.
+    assert.deepEqual([view(jxl).estat.header.symbol, view(jxl).estat.header.tone, view(jxl).subtitleLevel], ['checkmark.circle.fill', 'ok', 'ok']);
   });
 
   test("S1: the plan's step offers «Baixa el pla de la nit» again while its images aren't all here", () => {
@@ -587,6 +591,17 @@ describe('the panes', () => {
 });
 
 describe('words', () => {
+  test("«Preparat» alone carries the green check: never «Preparant», «No preparat» nor a «Preparat» under a FALLA", () => {
+    for (const name of Object.keys(WORLDS)) {
+      const v = V(name);
+      const ready = (v.state === 'ready' || v.state === 'readyAfterGame') && !v.estat.banners.some((b) => b.level === 'fail');
+      assert.equal(v.subtitleLevel, ready ? 'ok' : null, `${name}: ${v.subtitle}`);
+      if (v.subtitleLevel) assert.ok(v.subtitle.startsWith('Preparat'), name);
+    }
+    assert.deepEqual([V('s01b-preparing').subtitle, V('s01b-preparing').subtitleLevel], ['Preparant', null]);
+    assert.deepEqual([V('e11a-media-missing').subtitle, V('e11a-media-missing').subtitleLevel, V('e11a-media-missing').estat.header.symbol], ['Preparat', null, 'xmark.octagon.fill']);
+  });
+
   test('the app\'s own start is never «Començar» (D299, D313): only the note quotes the console\'s', () => {
     for (const name of Object.keys(WORLDS)) {
       const v = V(name);

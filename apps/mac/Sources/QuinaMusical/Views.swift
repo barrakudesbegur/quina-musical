@@ -17,6 +17,16 @@ extension AppLevel {
     case .busy, .pending: "circle.dashed"
     }
   }
+
+  /// The symbol's colour where it is drawn in one colour (inside a line of text, where palettes don't reach).
+  var color: Color {
+    switch self {
+    case .ok: .green
+    case .warn: .orange
+    case .fail: .red
+    case .off, .busy, .pending: .secondary
+    }
+  }
 }
 
 /// A status symbol in its own colour; the shape, colour and word rule (HIG Accessibility: never colour alone).
@@ -253,12 +263,20 @@ struct MainContent: View {
         }
       }
       .navigationTitle(store.view?.sidebar.first(where: { $0.pane == store.pane })?.title ?? "")
-      .navigationSubtitle(store.view?.subtitle ?? "")
+      .navigationSubtitle(subtitle)
       .toolbar { MainToolbar(store: store) }
     }
     .sheet(isPresented: Binding(get: { store.sheet != nil }, set: { if !$0 { store.sheet = nil } })) {
       SheetContent(store: store)
     }
+  }
+
+  /// The state, after its level's symbol when the view gives one (the window's subtitle is a line of text, so the
+  /// symbol goes in as text, in its colour).
+  var subtitle: Text {
+    guard let v = store.view else { return Text(verbatim: "") }
+    guard let level = v.subtitleLevel else { return Text(verbatim: v.subtitle) }
+    return Text("\(Text(Image(systemName: level.symbol)).foregroundStyle(level.color)) \(v.subtitle)")
   }
 }
 

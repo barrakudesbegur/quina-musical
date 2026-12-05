@@ -588,12 +588,13 @@ function estat(w: World, s: AppStateName, banners: AppBanner[], lights: AppLight
   const warn = banners.some((b) => b.level === 'warn');
   const running = RUNNING.includes(s);
   const symbol = SETUP.includes(s) ? 'wrench.and.screwdriver'
-    : s === 'ready' || s === 'readyAfterGame' ? (fail ? 'xmark.octagon.fill' : 'stop.circle')
+    // «Preparat» beside a green check, as in the subtitle (the user, 5 Dec: «Preparant» looks too alike at a glance).
+    : s === 'ready' || s === 'readyAfterGame' ? (fail ? 'xmark.octagon.fill' : 'checkmark.circle.fill')
     : s === 'starting' || s === 'stopping' || s === 'stoppingStuck' ? 'hourglass'
     : s === 'startFailed' ? 'xmark.octagon.fill'
     : fail ? 'xmark.octagon.fill' : warn ? 'exclamationmark.triangle.fill' : 'play.circle.fill';
   const tone: AppEstat['header']['tone'] = s === 'startFailed' || (fail && !SETUP.includes(s) && s !== 'starting') ? 'fail'
-    : running ? (warn ? 'warn' : 'ok') : 'secondary';
+    : running ? (warn ? 'warn' : 'ok') : s === 'ready' || s === 'readyAfterGame' ? 'ok' : 'secondary';
   let note: string | null = null;
   if (s === 'notSetUp') note = T.notSetUp.note;
   else if (s === 'preparing') note = T.preparing.note;
@@ -1053,6 +1054,7 @@ export function view(w: World): AppView {
     code: APP_STATE_CODES[s],
     running: RUNNING.includes(s),
     subtitle: subtitle(w, s),
+    subtitleLevel: (s === 'ready' || s === 'readyAfterGame') && !banners.some((b) => b.level === 'fail') ? 'ok' : null,
     testMode: w.testMode,
     icon: icon(w, s, lights, line),
     toolbar: { primary: toolbar(w, s) },

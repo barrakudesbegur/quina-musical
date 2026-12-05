@@ -6,6 +6,7 @@
     "code": "S7",
     "running": true,
     "subtitle": "Quina 3 · Pausa",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "ok",

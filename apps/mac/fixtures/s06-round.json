@@ -6,6 +6,7 @@
     "code": "S6",
     "running": true,
     "subtitle": "Quina 3 · En joc",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "ok",

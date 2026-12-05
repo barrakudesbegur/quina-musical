@@ -6,6 +6,7 @@
     "code": "S6",
     "running": true,
     "subtitle": "Comença la Quina 4",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "ok",

@@ -6,6 +6,7 @@
     "code": "S8",
     "running": true,
     "subtitle": "Descans",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "ok",

@@ -6,6 +6,7 @@
     "code": "S1",
     "running": false,
     "subtitle": "Preparant",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "busy",

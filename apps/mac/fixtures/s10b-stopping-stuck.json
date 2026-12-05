@@ -6,6 +6,7 @@
     "code": "S10",
     "running": false,
     "subtitle": "Aturant",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "busy",

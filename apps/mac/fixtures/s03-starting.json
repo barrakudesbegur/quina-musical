@@ -6,6 +6,7 @@
     "code": "S3",
     "running": false,
     "subtitle": "Engegant",
+    "subtitleLevel": null,
     "testMode": false,
     "icon": {
       "badge": "busy",

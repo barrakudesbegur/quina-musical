@@ -692,6 +692,9 @@ export interface AppView {
   running: boolean;
   /** The window's subtitle, on every pane («Quina 3 · En joc», «Preparat · Mode proves»). */
   subtitle: string;
+  /** A status symbol drawn before the subtitle, or null: `ok` (a green check) on «Preparat», so it never reads as
+   * «Preparant» or «No preparat» at a glance (the user, 5 Dec); not while a FALLA stands. */
+  subtitleLevel: AppLevel | null;
   testMode: boolean;
   /** The menu-bar icon: a template image with a badge per level (D369 (4)), «Proves» beside it in test mode. */
   icon: { badge: 'none' | 'busy' | 'ok' | 'warn' | 'fail'; title: string | null; accessibilityLabel: string };
