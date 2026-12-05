@@ -104,6 +104,29 @@ async function openHome(page: Page): Promise<void> {
 const pill = (page: Page) => page.getByTestId('order-pill');
 const addCard = (page: Page) => page.locator('.ara__add[data-shown]');
 
+/**
+ * The pill at rest: its box the same in two reads 400 ms apart (its fold, 80 ms and then 260 ms, and a beat's pop are
+ * shorter), so a box read now is where it stays. An info alert that opened as the drawer left folds after 3 s, and its
+ * fold starts the moment `data-expanded` goes: a box read then is still the alert's (the flake of 5 Dec: the expanded
+ * box, 328 × 84, kept as «where the pill was»). The box, not the element's animations: this test's own slow-motion frames
+ * (DevTools' Animation.setPlaybackRate) can leave an animation that was starting then scheduled long after (seen: a
+ * shake set to start 74 s ahead of the page's timeline), which never moves the box meanwhile.
+ */
+async function pillAtRest(page: Page): Promise<void> {
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await pill(page).boundingBox());
+        const still = box === last;
+        last = box;
+        return still;
+      },
+      { message: 'the pill at rest', intervals: [400] },
+    )
+    .toBe(true);
+}
+
 /** The shifts so far, and the ones the pill's slot caused. */
 async function shifts(page: Page): Promise<{ all: Shift[]; slot: Shift[] }> {
   const all = await page.evaluate(() => (window as unknown as { b2Shifts: Shift[] }).b2Shifts);
@@ -211,7 +234,9 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
   await expect(pill(page)).not.toHaveAttribute('data-expanded', /.*/u, { timeout: 5000 });
 
   // The bar drawer on Menú: the bikini ready shows as the drawer's flat banner, with «Veure ›»; the pill under the
-  // drawer keeps the look it had when the drawer opened, and its place.
+  // drawer keeps the look it had when the drawer opened, and its place (read once it has stopped moving: the beer's
+  // «Ja tens» may have opened on the home as the drawer left, and folded).
+  await pillAtRest(page);
   const placeBefore = await pill(page).boundingBox();
   await page.getByTestId('corner-bar').click();
   await page.locator('#bar-tab-menu').click();
