@@ -28,8 +28,8 @@ integration worktree and pushes tested shas only.
 **Also live on 5 Dec** (deploy-plan.md has each deploy):
 - **Mac app 0.1.14** released (R + T). The voice cleanup in the media waits until the show laptop runs it.
 - **S:** the song push (title = the song, the body «Àvia la té» / «#123 la té», the cover as `icon`, `mutable` so iOS
-  26.2+ shows labels); the order pill keeps its ✓/✕ disc and drops the word where both can't fit (S's choice, put to the
-  user); the b2-pill flake fixed at its cause.
+  26.2+ shows labels); the order pill keeps its ✓/✕ disc and drops the word where both can't fit (the user's pick, A, 5 Dec,
+  from https://claude.ai/artifact/28M2cN4utJbhprMuzsfN4K); the b2-pill flake fixed at its cause.
 - **U: every cloud page moves to a new deploy by itself** (decision 40): `/version.json` + `build` in the phone
   snapshot; checks every 60 s and on visible/online/pageshow/reconnect; the player reloads at once unless typing, paying
   or mid-gesture (drawers restored after); the projector, consoles and Admin have their own holds; covers by content under
@@ -38,8 +38,7 @@ integration worktree and pushes tested shas only.
 - **Boards:** both passes published (canvas version 1796437585-0ef3): the 4 Dec batch (33 boards + Mobil-Comprovacio-D334)
   and the console's «Anunci» (14 redrawn, Consola-Anunci and Consola-Redoble new, Consola-Veus-Redoble archived).
 
-**Next, in order:** the user's answers (the laptop on 0.1.14 → the voice cleanup; Parlem over the fail song; the pill's
-disc or word); real-device checks (the push on Android and iPhone, «Anunci»'s chime in the hall, a hotfix on venue
+**Next, in order:** real-device checks (the push on Android and iPhone, «Anunci»'s chime in the hall, a hotfix on venue
 Wi-Fi); PAYCOMET P6 when the user starts it (the comandes pin is at 9aa17bc, with `menu.category_updated` applied); the layout-cost
 audit like Q's NumberDisc fix (`container-type` with `aspect-ratio` in nested grids: card-tile.css, break.css,
 apps/stage/render/drum.css, console.css) on a quiet machine; the boards still older than the code (the Break without
@@ -183,7 +182,9 @@ pushes.
 | 38 | (5 Dec) "keep animating, of course" (the garland behind open drawers); "i saw google pay in my android. android bars still the same, but we can't do anything about." | Unchanged: the garland keeps animating; the Android bars as they are | — |
 | 39 | (5 Dec) "i decided i dont like how the windows song is, remove it" | Removed: the fail songs are Directed by Robert B. Weide and Grand Prix - Low Place | D458 ("a new Windows Error Remix") |
 | 40 | (5 Dec) "i want the cache and service worker to update as soon as theres an update, if they have to reload the site, they must do it. … if we make a hotfix during the event ALL phones must get the update as soon as possible, even if the players dont refresh the screen, updates should come anyways." | Being built (U) | D222 (the worker) |
-| 41 | (5 Dec, open) After a failed Check the round's Parlem never ducked the fail song (D347); at the songs' level the presenters talk over it. Asked: (a) keep it loud (recommended) or (b) duck it | — | D347 |
+| 41 | (5 Dec) After a failed Check the round's Parlem doesn't duck the fail song (D347); asked whether to duck it now it's at the songs' level: "i told you i wanted them louder. why do you ask again? of course i want" | Unchanged: the fail song plays at the songs' level under Parlem | — |
+| 42 | (5 Dec) The order pill on narrow phones, A or B from real screenshots: "A · live now" | The ✓/✕ disc stays, the word drops where both can't fit | UX.md § 5.2's 4 Dec narrow-slot rule |
+| 43 | (5 Dec) "1 yes" (the show laptop runs 0.1.14) | The voice cleanup done: the eight prepared voices out of the media, the chime kept; the plan's `voices` volume is `chime` | — |
 
 ### Lines for docs/
 - **requirements/screens.md, line 38 (Before the Game):** replace "the price of a card for round 1 (D69: 15 €)" with
