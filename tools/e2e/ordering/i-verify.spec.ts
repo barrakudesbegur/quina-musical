@@ -135,16 +135,17 @@ for (const { name, viewport } of PHONES) {
       expect(logs).toEqual([]);
     });
 
-    test('the table link /26/t/k7m2q: the bar opens with the table, Ajustos shows it and its picker; an unknown table', async ({ context }) => {
+    test('the table link /26/t/k7m2q: the bar opens on Menú and saves the table, Ajustos shows it and its picker; an unknown table', async ({ context }) => {
       const { page, logs } = await phoneAt(context);
       await page.goto(`${PLAYER}?${comandesHint()}#/26/t/k7m2q`);
       await expect(page.locator('.drawer--bar[open] [data-testid="menu"]')).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula B3/u);
+      // No table chip on the menu (5 Dec, the user): Ajustos and the Cistella say the table.
+      await expect(page.getByTestId('table-chip')).toHaveCount(0);
       // Opened by a link, nobody's keyboard: no ring on ✕ (or anywhere).
       expect((await focusRing(page)).ring).toBe(false);
       await page.waitForTimeout(600);
       await shot(page, '05-table-link-menu');
-      expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('quina.player.v1') ?? '{}') as { table?: string }).table)).toBe('k7m2q');
+      await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('quina.player.v1') ?? '{}') as { table?: string }).table)).toBe('k7m2q');
       await page.locator('.drawer--bar .sheet__close').tap();
       await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
       // The drawer has left the app's stack too (its slide is over): the pill is the home's again.

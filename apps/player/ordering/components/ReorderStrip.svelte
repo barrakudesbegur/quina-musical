@@ -3,7 +3,7 @@
   // phone's newest past order, its lines in one line (ellipsised) beside their stickers, and one tap that puts them
   // back in the cart as the menu has them now. Each line's sticker flies into the cart bar, 80 ms apart (at most four
   // flights), the bar bumping at each landing and `cartLand` once, at the last; a line no longer on sale is skipped
-  // and says so («Alguna cosa ja no hi és.»). It drops in under the table chip as the menu opens.
+  // and says so («Alguna cosa ja no hi és.»). It drops in at the menu's top as the menu opens.
   import Button from '../../../../packages/ui/components/Button.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
   import StickerImage from '../../../../packages/ui/components/StickerImage.svelte';

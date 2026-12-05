@@ -33,7 +33,7 @@ export function sameDestination(a: Destination | null, b: Destination | null): b
 export type TableArrival =
   /** Not a table id, or not one of the event's tables: nothing is saved («No trobem aquesta taula»). */
   | { readonly kind: 'unknown' }
-  /** Saved; `label` is null while the list hasn't come (the chip says «Ets a una taula» until it does). */
+  /** Saved; `label` is null while the list hasn't come. */
   | { readonly kind: 'saved'; readonly tableId: string; readonly label: string | null }
   /** Ordering is off for this Game: saved silently for when it turns on («Taula desada»). */
   | { readonly kind: 'savedForLater'; readonly tableId: string };

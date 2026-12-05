@@ -1,15 +1,14 @@
 <script lang="ts">
   // The Menú tab (UX.md § 4.3, § 3.1–§ 3.3, § 3.10, § 3.11; ANIMATIONS.md › Ordering): the bar's state at the top
-  // (paused, «Ja pots demanar!» for 3 s once it resumes, not open yet, closed), a table link nobody knows, the table
-  // chip (it stamps in when a link saves the table: `table-saved`), the reorder strip, the sections with their rows in
-  // the menu's order (D495), the «18» mark's line, and the states: loading (still skeleton rows), the error with
-  // «Torna-ho a provar», empty. No category chips (4 Dec, the user: "we have few itens, so we dont need the shortcut
+  // (paused, «Ja pots demanar!» for 3 s once it resumes, not open yet, closed), a table link nobody knows, the reorder
+  // strip, the sections with their rows in the menu's order (D495), the «18» mark's line, and the states: loading
+  // (still skeleton rows), the error with «Torna-ho a provar», empty. No category chips (4 Dec, the user: "we have few itens, so we dont need the shortcut
   // pills at the top"): the three sections are a short scroll. Offline it keeps the last menu, and «+» still fills the
   // local cart. The cart bar is its footer while the cart has something (CartBar: `cart-bar-in`, dropping away when
-  // emptied).
+  // emptied). No table chip (5 Dec, the user: "In barra, there's a small pill with the table location. we can remove
+  // it, since it is already in the checkout"): the Cistella's destination line says where it goes.
   import { untrack } from 'svelte';
   import Button from '../../../../packages/ui/components/Button.svelte';
-  import Chip from '../../../../packages/ui/components/Chip.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
   import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import { dropAway, liftAway } from '../../../../packages/ui/motion/presence.ts';
@@ -32,8 +31,6 @@
   const sections = $derived(store.menu === null ? [] : menuSections(store.menu));
   const closed = $derived(store.block?.kind === 'eventNotOpen');
   const pastOrder = $derived(lastPastOrder(store.pastOrders));
-  const tableText = $derived(store.tableLabel === null ? O.tableSome : O.tableHere(store.tableLabel));
-  const showTable = $derived(store.arriving || store.tableId !== null);
 
   // ---- the bar's state: paused, resumed (3 s), not open, closed ---------------------------------------------------
   let resumed = $state(false);
@@ -135,16 +132,6 @@
     <Notice layout="strip" color="orange" icon="warning" text={O.tableUnknown} data-testid="table-unknown" />
   {/if}
 
-  {#if showTable}
-    <div class="menu__table">
-      {#key store.tableStamp}
-        <span class="menu__table-chip" data-stamp={store.tableStamp > 0 || undefined} data-anim="table-saved" data-testid="table-chip">
-          <Chip label={tableText} icon="map-pin" color="gold" variant="subtle" />
-        </span>
-      {/key}
-    </div>
-  {/if}
-
   {#if pastOrder !== null && store.menu !== null}
     <ReorderStrip {store} {host} order={pastOrder} />
   {/if}
@@ -200,49 +187,9 @@
       grid-area: 1 / 1;
     }
 
-    .menu__table {
-      display: flex;
-    }
-
     .menu__error {
       display: grid;
       gap: var(--space-3);
-    }
-
-    /* table-saved: the chip stamps in (2 → 1 from −12°) and its pin drops in from 16 px above. */
-    .menu__table-chip[data-stamp] {
-      animation: menu-table-fade 160ms var(--ease-out) backwards;
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      :global(.player[data-motion='full']) .menu__table-chip[data-stamp] {
-        animation: menu-table-stamp 300ms var(--ease-bounce) backwards;
-      }
-
-      :global(.player[data-motion='full']) .menu__table-chip[data-stamp] :global(.chip__icon) {
-        animation: menu-table-pin 280ms var(--ease-bounce) 120ms backwards;
-      }
-    }
-
-    @keyframes menu-table-fade {
-      from {
-        opacity: 0;
-      }
-    }
-
-    @keyframes menu-table-stamp {
-      from {
-        opacity: 0;
-        scale: 2;
-        rotate: -12deg;
-      }
-    }
-
-    @keyframes menu-table-pin {
-      from {
-        opacity: 0;
-        translate: 0 -16px;
-      }
     }
 
     .menu__section {

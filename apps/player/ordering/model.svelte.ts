@@ -240,13 +240,10 @@ export class OrderingStore {
    * on that page already: the banner never mounts for it, so a ready or taken step never pushes the page down.
    */
   viewing = $state<string | null>(null);
-  /** A table link's id is being checked against the event's list (the menu's chip: «Ets a una taula», busy). */
-  arriving = $state(false);
-  /** Bumped when a table link saves the table: the menu's chip stamps in (`table-saved`). */
-  tableStamp = $state(0);
   /**
-   * The last table link's outcome, for the menu (the drawer opens on it at once): `saved`, the chip; `unknown`, «No
-   * trobem aquesta taula.» (a toast can't show over the open drawer). Null until a link comes.
+   * The last table link's outcome, for the menu (the drawer opens on it at once): `unknown`, «No trobem aquesta
+   * taula.» (a toast can't show over the open drawer); `saved` shows nothing there (the Cistella's destination line
+   * says the table). Null until a link comes.
    */
   arrival = $state.raw<TableArrival | null>(null);
 
@@ -782,19 +779,11 @@ export class OrderingStore {
 
   /** A table link's id (`/26/t/<id>`): checked against the event's list (read first if it isn't yet), then saved. */
   async arrive(raw: string): Promise<TableArrival> {
-    this.arriving = true;
-    try {
-      if (this.tables === null) await this.loadTables();
-      const arrival = tableArrival(raw, this.tables, true);
-      if (arrival.kind === 'saved') {
-        this.setDestination({ kind: 'table', tableId: arrival.tableId });
-        this.tableStamp += 1;
-      }
-      this.arrival = arrival;
-      return arrival;
-    } finally {
-      this.arriving = false;
-    }
+    if (this.tables === null) await this.loadTables();
+    const arrival = tableArrival(raw, this.tables, true);
+    if (arrival.kind === 'saved') this.setDestination({ kind: 'table', tableId: arrival.tableId });
+    this.arrival = arrival;
+    return arrival;
   }
 
   // ---- orders ----------------------------------------------------------------------------------------------------

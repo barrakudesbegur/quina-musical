@@ -422,13 +422,12 @@ test('in the background the streams close; back in the foreground they open agai
   assert.deepEqual(s.fake.streams.slice(2).map((x) => x.wakes), [1, 1], '…they are woken (one silent for 25 s reconnects at once)');
 });
 
-test("a table link: checked against the event's tables, saved, the chip's stamp bumped; an unknown one saves nothing", async () => {
+test("a table link: checked against the event's tables and saved; an unknown one saves nothing", async () => {
   const s = setup();
   const arrival = await s.store.arrive('k7m2q');
   assert.deepEqual(arrival, { kind: 'saved', tableId: 'k7m2q', label: '🌵' });
   assert.equal(s.table(), 'k7m2q');
   assert.equal(s.store.tableLabel, '🌵');
-  assert.equal(s.store.tableStamp, 1);
   assert.deepEqual(await s.store.arrive('m9t3r'), { kind: 'unknown' });
   assert.equal(s.table(), 'k7m2q', 'unchanged');
   s.store.setDestination(null);

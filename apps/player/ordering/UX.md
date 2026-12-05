@@ -130,8 +130,9 @@ that map.
   Cistella «Tria on ets»).
 - **The Cistella's «Te la portem»** brings the order there: `handover: { kind: 'delivery', destination: { kind:
   'table', tableId } }` or `{ kind: 'place', place }` (Q12's (a), § 4.5).
-- **Open, for later:** the menu's table chip («Ets a la taula B3») has no words for a typed place yet; with a place
-  saved it doesn't show.
+- **No table chip on the menu** (5 Dec, the user: "In barra, there's a small pill with the table location. we can
+  remove it, since it is already in the checkout"): the saved table shows in the Cistella's destination line and in
+  Ajustos, nowhere on Menú.
 
 ## 3. The flows, with the taps counted
 
@@ -144,7 +145,7 @@ The player sits at table «B3», scans the QR on the table with the phone's came
 
 | # | The player | The app |
 |---|---|---|
-| 0 | Scans the table's QR (the camera app) | Opens `/26/t/k7m2q`. The address settles on `/26/`, and the table is saved. The home appears with the **bar drawer opening on Menú at once (Q5)**. Its header's table chip stamps in: «Ets a la taula B3» (`table-saved`). The corner's badge is empty. |
+| 0 | Scans the table's QR (the camera app) | Opens `/26/t/k7m2q`. The address settles on `/26/`, and the table is saved. The home appears with the **bar drawer opening on Menú at once (Q5)** (no table chip: the Cistella says the table). The corner's badge is empty. |
 | 1 | Taps «+» on «Cervesa» | It has one variant and no required option, so it's added at once. Its sticker flies to the cart bar (`add-fly`), the «+» becomes «− 1 +» (`add-morph`), and the cart bar rises in: «Cistella · 1 · 3,00 €» (`cart-bar-in`). Touch pop; Android 12 ms; iPhone tick (§ 10). |
 | 2 | Taps the cart bar | The Cistella pushes in (`bar-push`). It shows the line, «Te la portem» already chosen **(Q4)** with «A la taula B3 · Canvia ›» under it, «Com et cridem?» empty, «Com pagues?» on **Apple Pay** (the default on a phone where it works, § 7.1), with «Targeta» and «En rebre-ho» under it, the total «3,00 € · IVA inclòs», the legal lines, and the **Apple Pay button** in the footer (Stripe's Express Checkout Element, the picked method's own button). Stripe.js was preloaded when the cart got its first item. |
 | 3 | Taps the Apple Pay button | Apple's sheet opens at once with «Barrakudes · 3,00 €» (no screen in between). |
@@ -405,7 +406,6 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 │ ╭────────────────┬─────────────────╮ │
 │ │▓▓▓▓ MENÚ ▓▓▓▓▓▓│  COMANDES  (1)  │ │
 │ ╰────────────────┴─────────────────╯ │
-│ (📍 Ets a la taula B3)              │  ← table chip (stamps in on arrival)
 │ ┌ L'última: Cervesa  [ ↻ Repeteix ] ┐│  ← reorder strip (only with a past order)
 │ (Begudes)(Menjar)(Cartrons)          │  ← category chips, the menu's order (D495), sticky, scroll-spy
 │ BEGUDES                      +18 ⓘ   │
@@ -431,7 +431,7 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
 ╰──────────────────────────────────────╯
 ```
 
-- **The header:** the tabs; the table chip (if a table is saved); the reorder strip (if this phone has a handed-over,
+- **The header:** the tabs; the reorder strip (if this phone has a handed-over,
   cancelled or expired order tonight: its lines, in one line, ellipsised); the category chips (sticky under the tabs;
   a tap scrolls to the section, and the chip follows the scroll: `menu-scrollspy`).
 - **The +18 notice:** one line under the first section with alcohol: «+18 · No venem alcohol a menors.» Every entry
@@ -877,8 +877,8 @@ the bar drawer is a top-layer modal and would be covered):
 
 | Case | What the player sees |
 |---|---|
-| Ordering on, the id is in the table list | The home, with the bar drawer opening on Menú at once **(Q5)** and the header's chip «Ets a la taula B3» stamping in (`table-saved`). The `added` cue and the 16-60-24 buzz, as for a card's link |
-| Ordering on, the list isn't loaded yet | The drawer opens; the chip shows «Ets a una taula» with the `busy` dots until the label comes, then the label ticks in |
+| Ordering on, the id is in the table list | The home, with the bar drawer opening on Menú at once **(Q5)**; the table is saved (the Cistella's destination line and Ajustos say it; no chip on Menú since 5 Dec). The `added` cue and the 16-60-24 buzz, as for a card's link |
+| Ordering on, the list isn't loaded yet | The drawer opens on Menú; the table is saved once the list says it's one of the event's |
 | The id isn't in the list | Nothing is saved; a paper Toast: «No trobem aquesta taula.» The drawer still opens on Menú |
 | Ordering off (no comandes event for this Game) | The id is saved silently; a paper Toast: «Taula desada». It's used when ordering turns on |
 | A card's QR and a table's QR in a row | Each does its own thing; the table never replaces a card |
@@ -1615,8 +1615,6 @@ label, `{x}` an amount.
 | `barTabs` | Menú · Comandes | The bar drawer's tabs |
 | `barTabsLabel` | Menú o comandes | Their group name |
 | `ordersCount(c)` | Comandes ({c}) | The tab with open orders |
-| `tableHere(t)` | Ets a la taula {t} | The menu's table chip |
-| `tableSome` | Ets a una taula | The chip while the label loads |
 | `lastOrder` | L'última: | Before the reorder strip's lines |
 | `reorder` | Repeteix | The reorder strip; a past order |
 | `reorderAgain` | Torna a demanar | An expired or cancelled order |
@@ -1887,7 +1885,7 @@ Each is a real choice; the spec uses the recommended answer, marked in the text.
   instead of the gift"), the family's `alarm-clock` sticker.
 - **Q4 · The handover chosen first when the phone has a table.** (a) «A la taula» (they scanned the table's QR to order
   from it). (b) «A la barra». *Recommended: (a)*.
-- **Q5 · Scanning a table's QR.** (a) Opens the bar's menu at once, with «Ets a la taula B3». (b) Shows the home
+- **Q5 · Scanning a table's QR.** (a) Opens the bar's menu at once, with «Ets a la taula B3» (the chip went on 5 Dec: the Cistella says the table). (b) Shows the home
   with a «Taula desada» toast. *Recommended: (a)*: the QR says "order from the table".
 - **Q6 · A round tapped in Horari, inside Info.** (a) Switches to the Premis tab on that round (‹ goes back). (b)
   Stacks a Premis drawer on top, as today. *Recommended: (a)*: no drawers on drawers.

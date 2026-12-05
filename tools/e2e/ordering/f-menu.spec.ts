@@ -81,11 +81,12 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
     test.describe(`${String(size.width)}×${String(size.height)}`, () => {
       test.use({ viewport: size });
 
-      test('3.1: a table link opens Menú with the table; «+» flies the beer into the cart bar; the bar opens the Cistella', async ({ page }) => {
+      test('3.1: a table link opens Menú; «+» flies the beer into the cart bar; the bar opens the Cistella', async ({ page }) => {
         await page.goto(`${base}?demo=play&${hint()}#/26/t/k7m2q`);
         const menu = page.locator('.drawer--bar[open] [data-testid="menu"]');
         await expect(menu).toBeVisible({ timeout: 20_000 });
-        await expect(page.getByTestId('table-chip')).toHaveText(/Ets a la taula B3/u);
+        // No table chip on the menu (5 Dec, the user: "it is already in the checkout"); i-verify checks the table saved.
+        await expect(page.getByTestId('table-chip')).toHaveCount(0);
         // The menu's own order (D495): Begudes, Menjar, Cartrons; no category chips (4 Dec, the user).
         await expect(page.locator('.menu__category')).toHaveText(['Begudes', 'Menjar', 'Cartrons']);
         await expect(page.locator('.choice-chips')).toHaveCount(0);

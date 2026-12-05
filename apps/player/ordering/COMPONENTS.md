@@ -360,7 +360,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 | `BarCorner.svelte` | The right corner with its badge: only the cart's count (the user, 3 Dec: the pill owns the orders) | `CornerButton` |
 | `InfoDrawer.svelte` | «Info»: the tabs and the two views | `Drawer`, `SegmentedControl`, `PrizesView`, `ScheduleView` |
 | `BarDrawer.svelte` | «Barra»: the tabs, the `PageStack`, the footer (cart bar or pay area) | `Drawer`, `SegmentedControl`, `PageStack`, `SummaryBar` |
-| `screens/MenuScreen.svelte` | The table chip, the reorder strip, the category chips, the sections, the +18 line, the states | `Chip`, `ChoiceChips` (`scroll`), `ProductRow`, `Notice` |
+| `screens/MenuScreen.svelte` | The reorder strip, the sections, the +18 line, the states (no table chip since 5 Dec, no category chips since 4 Dec) | `ProductRow`, `Notice` |
 | `ProductRow.svelte` | A menu row: sticker, name (a card's price label after it, quiet: «Cartró normal · Des de la Quina 3»), description, price, chips («Durant la quina», «Ja no es ven»: off sale, never «Esgotat»; the 3 s «Es torna a vendre…» note only for one off sale to the players for the round, D496), its control | `StickerImage`, `Chip`, `QuantityStepper`, `Button` (`Tria`) |
 | `screens/ProductScreen.svelte` | The big sticker, the quick picks («Suggeriments»), the groups, the note, the quantity, the add button | `StickerImage`, `ChoiceChips`, `TextField`, `QuantityStepper`, `Button` |
 | `CheckoutPage.svelte` | The lines, the handover, the name, the payment choice, the card form | `CartLine`, `RadioCardGroup`, `RadioCard`, `TextField`, `PayArea` |
@@ -386,7 +386,7 @@ Domain compositions of the components above; each takes the domain's data and ma
 
 `Button` (the order button `green` `l`, «Afegeix» `orange`, «Tria» `navy` `s`, «Repeteix» `navy` `s`), `IconButton` (the sheet's ‹ and ✕), `TextLink` («Treu la taula», quiet in the sheet's soft text,
 «Cancel·la la comanda» in red, «Privadesa», «Afegeix el cartró» on the Order page's card line), `TextField` (name, note; «Un altre lloc» with its new `check`), `Switch` («Avisa'm»), `SegmentedControl` (the two
-drawers' tabs, `semantics='tabs'`), `Chip` (+18, availability, the payment state, the table chip), `Notice` (refusals,
+drawers' tabs, `semantics='tabs'`), `Chip` (+18, availability, the payment state), `Notice` (refusals,
 paused, closed, resumed), `Toast` (table toasts, through the app's toast slot), `Dialog` (cancel, «Qui ven»), `Panel`
 (cards and skeletons), `Sheet` via the player's `Drawer`. The number's burst and the pill's are canvas-confetti (`motion/confetti-burst.ts`, 4 Dec), not `Confetti`'s paper motion.
 

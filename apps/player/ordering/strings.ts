@@ -18,9 +18,6 @@ export const O = {
   barTabsLabel: 'Menú o comandes',
   /** The tab with open orders. */
   ordersCount: (c: number) => `Comandes (${String(c)})`,
-  tableHere: (t: string) => `Ets a la taula ${t}`,
-  /** The chip while the label loads. */
-  tableSome: 'Ets a una taula',
   lastOrder: 'L’última:',
   reorderPartial: 'Alguna cosa ja no hi és.',
   adults: 'No venem alcohol a menors.',
