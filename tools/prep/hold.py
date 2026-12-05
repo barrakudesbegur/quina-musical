@@ -26,7 +26,9 @@ For each track:
      few ms so the waveforms line up (no click);
   6. keep the body loop as the preferred loop when its seam is clean, plus the best non-overlapping bar
      loops spread over the sections, with their loudness, and mark each as inside the intro/outro or not; and the
-     whole track's loudness (`whole`), for a track that plays whole (`repeat`, step 9);
+     whole track's loudness (`whole`), for a track that plays whole (`repeat`, step 9). Each trim
+     (`gainToTargetDb`) brings what the room hears to the songs' loudness: the first PLAYED_SEC as the engine plays
+     it (`playedLufs`), the intro first where the engine plays it first;
   7. render cache/hold/audition/<name>-<k>.flac (each loop 3 times) and measure the seam jumps in them;
   8. its cover (F23), when the file has one embedded: cache/hold/<name>.jpg (steps/cover_art.py), which the relay
      serves at /holdcovers/<name>.jpg, and its title and artist from the file's tags (the screens name the track: the
@@ -37,14 +39,12 @@ For each track:
      in its place; true, or no file, the app's plays. `repeat` true says the track plays whole, a Repeat (Q10, the
      user's (a) of 3 Dec: the fail songs that aren't game music), instead of its loop: the engine plays it to where its
      ending gets quiet and starts it again at its first sound (apps/show/engine/src/plan/repeat.ts); false, or no file,
-     its preferred loop (the composer's for game music). `gainDb`, a number (default 0), adds that many dB to the
-     track's loudness trim (each loop's, or a Repeat's whole-track trim): a track whose loud part sets the trim and
-     leaves its start quiet (Windows Error Remix; the user, 4 Dec 2026: "too low volume"). Copied into
-     data/hold/<name>.json on every run, so a re-run keeps them and an edit needs no new analysis. A file that isn't
-     JSON, an unknown key or a wrong value stops the run.
+     its preferred loop (the composer's for game music). Copied into data/hold/<name>.json on every run, so a re-run
+     keeps them and an edit needs no new analysis. A file that isn't JSON, an unknown key or a wrong value stops the
+     run.
 
 Writes data/hold/<name>.json, data/hold/index.json (each track's `cover`: true when its cover is saved, `title` and
-`artist`, null without a tag, `fanfare`, `repeat` and `gainDb`) and data/hold-report.md.
+`artist`, null without a tag, `fanfare` and `repeat`) and data/hold-report.md.
 """
 from __future__ import annotations
 
@@ -52,7 +52,6 @@ import argparse
 import datetime as dt
 import hashlib
 import json
-import math
 import re
 import subprocess
 import unicodedata
@@ -81,7 +80,7 @@ EXTENSIONS = {".mp3", ".flac", ".ogg", ".wav", ".m4a"}
 SR = 48000
 RAW_VERSION = 1
 SCHEMA_VERSION = 2
-DERIVE_VERSION = 9
+DERIVE_VERSION = 10
 
 # Remixes: a silence of at least this long (frame RMS below SILENCE_DB) separates two parts of a track.
 FRAME_SEC = 0.02
@@ -135,6 +134,14 @@ LONG_LOOP_BONUS = 0.06
 # Two loops whose average log-mel spectra differ by less than this (mean dB) play the same material.
 SAME_MATERIAL_DB = 1.0
 TARGET_LUFS = loud_step.TARGET_LUFS
+# Loudness: a track's trim brings what the room hears to the songs' loudness (TARGET_LUFS), the first PLAYED_SEC as the
+# engine plays it (audio/holdmusic.ts): the intro first where it plays first, then the loop again and again; a Repeat
+# from its top. Not the loop or the whole file alone: a fail song plays from a failed Check's cue until the presenters
+# press «Següent», about half a minute, and Windows Error Remix's quiet opening then loud second half, trimmed as a
+# whole, played its first half-minute 1.1 dB under the songs (the user, 5 Dec 2026: "too low volume, rise it"). Songs
+# are trimmed by their hook, the 8 s they land on, and play about as long from there (tests/node-audio/levels.test.ts
+# compares the two as the engine plays them).
+PLAYED_SEC = 30.0
 # Body (composer's) loop: for every lag between BODY_MIN_SEC and BODY_MAX_SEC, the longest run where the
 # track and its lagged copy have the same log-mel spectrum (mean |Δ| under BODY_RUN_DB over 0.5 s). The lag
 # whose repeat covers the most of the track wins (the shortest one on a tie, so a body played three times is
@@ -863,24 +870,41 @@ def part_edges(signal: np.ndarray, sr: int, part: tuple[float, float], sections:
 
 # ---------------------------------------------------------------------------------------- loudness, audition
 
-def loop_levels(signal: np.ndarray, sr: int, s: int, e: int) -> dict:
-    seg = signal[s:e]
+def played(signal: np.ndarray, start: int, loop_start: int, loop_end: int, frames: int) -> np.ndarray:
+    """The first `frames` the engine plays of a loop (audio/holdmusic.ts): from `start` to `loop_end`, then
+    [loop_start, loop_end) again and again."""
+    first = signal[start:loop_end]
+    body = signal[loop_start:loop_end]
+    repeats = 0 if len(first) >= frames or not len(body) else -(-(frames - len(first)) // len(body))
+    return np.concatenate([first, *[body] * repeats])[:frames]
+
+
+def integrated_lufs(seg: np.ndarray, sr: int) -> float | None:
     import pyloudnorm as pyln
 
     lufs = float(pyln.Meter(sr).integrated_loudness(seg))
-    lufs = lufs if np.isfinite(lufs) else None
+    return round(lufs, 2) if np.isfinite(lufs) else None
+
+
+def loop_levels(signal: np.ndarray, sr: int, s: int, e: int, start: int) -> dict:
+    """A loop's loudness: its own (`lufs`), and what the room hears of it (`playedLufs`: its first PLAYED_SEC, from
+    `start`, the track's top when its intro plays first), which its trim to the target is for."""
+    seg = signal[s:e]
+    heard = integrated_lufs(played(signal, start, s, e, int(PLAYED_SEC * sr)), sr)
     return {
-        "lufs": None if lufs is None else round(lufs, 2),
+        "lufs": integrated_lufs(seg, sr),
+        "playedLufs": heard,
         "rmsDb": round(rms_db(seg), 2),
         "truePeakDbtp": round(loud_step.true_peak_dbtp(seg), 2),
-        "gainToTargetDb": loud_step.gain_to_target(lufs),
+        "gainToTargetDb": loud_step.gain_to_target(heard),
     }
 
 
 def whole_levels(signal: np.ndarray, sr: int) -> dict:
-    """The whole track's loudness and its trim to the target: a track that plays whole (`repeat`, Q10) plays at it."""
-    levels = loop_levels(signal, sr, 0, len(signal))
-    return {"lufs": levels["lufs"], "gainToTargetDb": levels["gainToTargetDb"]}
+    """The whole track's loudness, and the trim of a track that plays whole (`repeat`, Q10): from its top, its first
+    PLAYED_SEC (`playedLufs`; a track shorter than that starts again)."""
+    levels = loop_levels(signal, sr, 0, len(signal), 0)
+    return {"lufs": levels["lufs"], "playedLufs": levels["playedLufs"], "gainToTargetDb": levels["gainToTargetDb"]}
 
 
 def render_audition(pcm16: np.ndarray, sr: int, s: int, e: int, path: Path, repeats: int = 3) -> dict:
@@ -1006,6 +1030,9 @@ def analyze(src: Path, category: str, force: bool) -> dict:
     for k, c in enumerate(ordered, start=1):
         audition_path = AUDITION / f"{name}-{k}.flac"
         check = render_audition(pcm16, sr, c["startSample"], c["endSample"], audition_path)
+        # The engine plays the preferred composer's loop with the track's intro first (plays_from_top), any other from
+        # its own start.
+        with_intro = c is preferred and c["kind"] == "body" and c["afterIntro"]
         loop = {
             "kind": c["kind"],
             "preferred": c is preferred,
@@ -1014,7 +1041,7 @@ def analyze(src: Path, category: str, force: bool) -> dict:
             "bars": c["bars"],
             "bpm": c["bpm"],
             "seamScore": c["seamScore"],
-            **loop_levels(signal, sr, c["startSample"], c["endSample"]),
+            **loop_levels(signal, sr, c["startSample"], c["endSample"], 0 if with_intro else c["startSample"]),
             "startSample": c["startSample"],
             "endSample": c["endSample"],
             "durationSec": round((c["endSample"] - c["startSample"]) / sr, 4),
@@ -1179,7 +1206,7 @@ def save_tags(src: Path, result: dict) -> None:
 
 
 # The settings a track's data/media/<folder>/<name>.json may hold (F77), with their defaults.
-SETTINGS = {"fanfare": True, "repeat": False, "gainDb": 0}
+SETTINGS = {"fanfare": True, "repeat": False}
 
 
 def settings_path(src: Path) -> Path:
@@ -1208,15 +1235,8 @@ def read_settings(src: Path) -> dict:
     if unknown:
         raise SystemExit(f"{shown(path)}: unknown setting {', '.join(unknown)} (known: {', '.join(SETTINGS)})")
     for key, default in SETTINGS.items():
-        if key not in given:
-            continue
-        value = given[key]
-        if isinstance(default, bool):
-            if type(value) is not bool:
-                raise SystemExit(f"{shown(path)}: {key} must be true or false")
-        # A number of dB (bool is an int in Python: true is no gain). JSON's NaN and Infinity aren't numbers here.
-        elif type(value) not in (int, float) or not math.isfinite(value):
-            raise SystemExit(f"{shown(path)}: {key} must be a number (dB), like 6 or -1.5")
+        if key in given and type(given[key]) is not type(default):
+            raise SystemExit(f"{shown(path)}: {key} must be true or false")
     return {**SETTINGS, **given}
 
 
@@ -1264,8 +1284,9 @@ def write_report(results: list[dict]) -> None:
              "±10 ms RMS; *natural* is the largest step within ±50 ms, *p* the seam step's percentile among them. "
              "Copy err: how far the 100 ms after (or before) the seam differ from what the track plays there, in dB "
              "re their level (−20 dB or lower: the same recording, so the jump continues the music exactly). "
-             "*Inside*: starts after the intro and ends before the outro or fade. The first loop of each file is "
-             "the preferred one.", ""]
+             "*Inside*: starts after the intro and ends before the outro or fade. *LUFS*: the loop's own; *Played*: "
+             f"its first {PLAYED_SEC:g} s as the engine plays it (the preferred composer's loop with the intro first), "
+             f"which *Gain* brings to the songs' {TARGET_LUFS:g} LUFS. The first loop of each file is the preferred one.", ""]
     for r in results:
         lufs = r["integratedLufs"] if r["integratedLufs"] is not None else "-inf"
         lines += [f"## {r['file']} ({r.get('folder', 'hold')}/ → {r['category']})", "",
@@ -1277,11 +1298,9 @@ def write_report(results: list[dict]) -> None:
                       "the app's doesn't play, and the track starts in its place.", ""]
         if r.get("repeat") is True:
             lines += [f"Plays: the whole track, a Repeat (`{r.get('folder', 'hold')}/{r['name']}.json`: `\"repeat\": true`): "
-                      f"{r['whole']['lufs']} LUFS, {r['whole']['gainToTargetDb']:+.1f} dB; the engine cuts it once its ending gets "
-                      "quiet and starts it again at its first sound. Its loops below are not played.", ""]
-        if r.get("gainDb"):
-            lines += [f"Gain: {r['gainDb']:+g} dB on its loudness trim (`{r.get('folder', 'hold')}/{r['name']}.json`: "
-                      f"`\"gainDb\": {r['gainDb']}`).", ""]
+                      f"{r['whole']['lufs']} LUFS, its first {PLAYED_SEC:g} s {r['whole']['playedLufs']} LUFS, "
+                      f"{r['whole']['gainToTargetDb']:+.1f} dB; the engine cuts it once its ending gets quiet and starts it "
+                      "again at its first sound. Its loops below are not played.", ""]
         if len(r["remixes"]) > 1:
             lines += ["Parts (split at silences ≥ 1 s): " + "; ".join(
                 f"{k + 1}: {fmt_time(p['startSec'])}–{fmt_time(p['endSec'])}" for k, p in enumerate(r["remixes"])) + ".", ""]
@@ -1311,8 +1330,8 @@ def write_report(results: list[dict]) -> None:
             lines.append("")
         if r["loops"]:
             lines += ["| # | Kind | Start | End | Bars | BPM | Seam | Side | Spec dB | RMS Δ dB | Wave corr | Copy err dB | "
-                      "Seam jump dB (natural, p) | Inside | LUFS | Gain dB | Audition |",
-                      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                      "Seam jump dB (natural, p) | Inside | LUFS | Played | Gain dB | Audition |",
+                      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
             for k, loop in enumerate(r["loops"], start=1):
                 seam = loop["seam"]
                 seams = loop["auditionCheck"]["seams"]
@@ -1326,7 +1345,7 @@ def write_report(results: list[dict]) -> None:
                 lines.append(f"| {k} | {kind} | {fmt_time(loop['startSec'])} | {fmt_time(loop['endSec'])} | {bars} | "
                              f"{bpm} | {loop['seamScore']:.2f} | {seam['seamSide']} | {seam['specDistDb']:.1f} | "
                              f"{seam['rmsDiffDb']:.1f} | {seam['waveCorr']:.2f} | {seam['copyErrDb']:+.0f} | {jumps} | "
-                             f"{inside} | {loop['lufs']} | "
+                             f"{inside} | {loop['lufs']} | {loop['playedLufs']} | "
                              f"{loop['gainToTargetDb']:+.1f} | `{Path(loop['audition']).name}` |")
         else:
             lines.append("No loops: the engine has nothing to loop in this file.")
@@ -1481,7 +1500,6 @@ def main() -> int:
             "cover": r.get("cover") is True,
             "title": r.get("title"), "artist": r.get("artist"),
             "fanfare": r.get("fanfare", SETTINGS["fanfare"]),
-            "gainDb": r.get("gainDb", SETTINGS["gainDb"]),
         } for r in results],
     }
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1, allow_nan=False))
