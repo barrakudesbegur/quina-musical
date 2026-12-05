@@ -163,7 +163,7 @@ final class TestSocket {
         guard let w = NSApp.windows.first(where: { $0.isVisible && $0.title == title }) else { return ["ok": false, "error": "no window \(title)"] }
         window = w
       }
-      guard let image = Snapshotter.image(of: window) else { return ["ok": false, "error": "no image"] }
+      guard let image = Snapshotter.image(of: window, toolbar: window === c.main.window ? c.store.view?.toolbar.primary : nil) else { return ["ok": false, "error": "no image"] }
       do { try Snapshotter.writePNG(image, to: URL(fileURLWithPath: path)) } catch { return ["ok": false, "error": "\(error)"] }
       return ["ok": true]
     case "press":

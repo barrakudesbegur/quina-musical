@@ -1,6 +1,7 @@
 // The main window's content (D357, D369): a sidebar with six grouped-Form panes, like System Settings. Lifted from
 // the mockups' throwaway Views.swift (temp/mac-app/mockups/render/src), their scenario data replaced by the AppView.
-// Standard controls only; every word and enabled flag comes from the view.
+// Standard controls, but for the toolbar's button (ToolbarButtonStyle); every word, symbol and enabled flag comes from
+// the view.
 import AppKit
 import SwiftUI
 
@@ -47,18 +48,89 @@ struct StatusLabel: View {
   var body: some View { Label { Text(text) } icon: { LevelSymbol(level: level) } }
 }
 
-/// One AppButton: its title (and symbol), style and enabled flag; clicking performs its action.
+/// One AppButton in a pane or a sheet: a standard push button (prominent: the accent-coloured one), its title (and
+/// symbol) and enabled flag; clicking performs its action. Its size comes from the surroundings (`.controlSize`), so a
+/// group of buttons is one size. `fill`: the label takes the width it's offered (buttons stacked at one width).
 struct ViewButton: View {
   let button: AppButton
   let store: AppStore
-  var large = false
+  var fill = false
   var body: some View {
     let b = Button(role: button.style == .destructive ? .destructive : nil) { store.perform(button.action) } label: {
-      if let s = button.symbol { Label(button.title, systemImage: s) } else { Text(button.title) }
+      ButtonLabel(button: button).frame(maxWidth: fill ? .infinity : nil)
     }
     .disabled(!button.enabled)
-    .controlSize(large ? .large : .regular)
     if button.style == .prominent { b.buttonStyle(.borderedProminent) } else { b }
+  }
+}
+
+struct ButtonLabel: View {
+  let button: AppButton
+  var body: some View {
+    if let s = button.symbol { Label(button.title, systemImage: s) } else { Text(button.title) }
+  }
+}
+
+/// The toolbar's one start/stop button (D369 (2)) in the app's own style. On macOS 26 every toolbar item sits on a
+/// shared glass background: the standard button that was inside it drew its own, smaller pill when pressed, a button
+/// inside a button, with almost no room either side of its words (the user, 5 Dec). The item's shared background is
+/// off (MainToolbar) and this button is the item's only shape.
+struct ToolbarButton: View {
+  let button: AppButton
+  let store: AppStore
+  var body: some View {
+    Button(role: button.style == .destructive ? .destructive : nil) { store.perform(button.action) } label: { ButtonLabel(button: button) }
+      .buttonStyle(ToolbarButtonStyle(style: button.style))
+      .disabled(!button.enabled)
+  }
+}
+
+/// A capsule as tall as the toolbar's own items (the big button the user likes), its words 16 pt from either end. The
+/// whole capsule is the hit area and darkens when pressed; disabled, the words dim and the accent goes. The toolbar's
+/// own material: Liquid Glass on macOS 26, the accent colour as its tint when prominent; a plain capsule before. The
+/// focus ring, where macOS draws one (keyboard navigation on), follows the capsule.
+struct ToolbarButtonStyle: ButtonStyle {
+  let style: AppButton.Style
+  @Environment(\.isEnabled) private var isEnabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    let prominent = style == .prominent && isEnabled
+    configuration.label
+      .labelStyle(.titleAndIcon)
+      .fontWeight(prominent ? .semibold : .regular)
+      .foregroundStyle(words)
+      .padding(.horizontal, 16)
+      .frame(height: 36)
+      .background { ToolbarCapsule(tint: prominent ? Color.accentColor : nil, pressed: configuration.isPressed) }
+      .contentShape([.interaction, .focusEffect], Capsule())
+  }
+
+  private var words: AnyShapeStyle {
+    guard isEnabled else { return AnyShapeStyle(.tertiary) }
+    switch style {
+    case .prominent: return AnyShapeStyle(.white)
+    case .destructive: return AnyShapeStyle(.red)
+    case .plain: return AnyShapeStyle(.primary)
+    }
+  }
+}
+
+/// The capsule behind a toolbar button: the accent colour (prominent) or clear, a shade deeper while pressed.
+struct ToolbarCapsule: View {
+  let tint: Color?
+  let pressed: Bool
+  var body: some View {
+    let fill: Color? = switch (tint, pressed) {
+    case (let t?, true): t.mix(with: .black, by: 0.2)
+    case (let t?, false): t
+    case (nil, true): Color.primary.opacity(0.14)
+    case (nil, false): nil
+    }
+    if #available(macOS 26, *) {
+      Color.clear.glassEffect(.regular.tint(fill).interactive(), in: .capsule)
+    } else {
+      Capsule().fill(fill ?? Color.primary.opacity(0.06)).overlay { Capsule().strokeBorder(.separator) }
+    }
   }
 }
 
@@ -182,16 +254,25 @@ struct MainContent: View {
       }
       .navigationTitle(store.view?.sidebar.first(where: { $0.pane == store.pane })?.title ?? "")
       .navigationSubtitle(store.view?.subtitle ?? "")
-      .toolbar {
-        if let v = store.view {
-          ToolbarItem(placement: .primaryAction) {
-            ViewButton(button: v.toolbar.primary, store: store).labelStyle(.titleAndIcon)
-          }
-        }
-      }
+      .toolbar { MainToolbar(store: store) }
     }
     .sheet(isPresented: Binding(get: { store.sheet != nil }, set: { if !$0 { store.sheet = nil } })) {
       SheetContent(store: store)
+    }
+  }
+}
+
+/// The toolbar: the start/stop button, trailing, on no shared glass of its own (ToolbarButton).
+struct MainToolbar: ToolbarContent {
+  let store: AppStore
+  var body: some ToolbarContent {
+    if let b = store.view?.toolbar.primary {
+      if #available(macOS 26, *) {
+        ToolbarItem(placement: .primaryAction) { ToolbarButton(button: b, store: store) }
+          .sharedBackgroundVisibility(.hidden)
+      } else {
+        ToolbarItem(placement: .primaryAction) { ToolbarButton(button: b, store: store) }
+      }
     }
   }
 }
@@ -247,11 +328,12 @@ struct EstatPane: View {
           }
           Spacer(minLength: 8)
           if !e.header.buttons.isEmpty {
-            VStack(alignment: .trailing, spacing: 6) {
-              ForEach(Array(e.header.buttons.enumerated()), id: \.offset) { i, b in
-                ViewButton(button: b, store: store, large: i == 0 && b.style == .prominent)
-              }
+            // The header's buttons are large, stacked at one width.
+            VStack(spacing: 6) {
+              ForEach(Array(e.header.buttons.enumerated()), id: \.offset) { _, b in ViewButton(button: b, store: store, fill: true) }
             }
+            .controlSize(.large)
+            .fixedSize()
           }
         }
         .padding(.vertical, 4)

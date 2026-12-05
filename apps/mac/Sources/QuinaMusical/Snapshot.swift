@@ -95,7 +95,7 @@ final class Snapshotter {
       controller.settings.update(title: fixture.view.settings.title)
       controller.settings.showOffscreen()
       try await settle()
-      try write(Self.image(of: controller.settings.window), to: job.out)
+      try write(Self.image(of: controller.settings.window, toolbar: nil), to: job.out)
       return
     }
     controller.main.show()
@@ -105,7 +105,7 @@ final class Snapshotter {
     controller.main.window.makeFirstResponder(nil)
     try Self.open(open, in: controller, view: fixture.view)
     try await settle()
-    try write(Self.image(of: controller.main.window), to: job.out)
+    try write(Self.image(of: controller.main.window, toolbar: fixture.view.toolbar.primary), to: job.out)
   }
 
   private func settle() async throws {
@@ -182,9 +182,10 @@ final class Snapshotter {
   // MARK: Drawing
 
   /// A window drawn into a bitmap, frame and toolbar included, with its sheet (or alert) composited where it sits.
-  static func image(of window: NSWindow) -> CGImage? {
-    guard let frame = draw(window) else { return nil }
-    guard let sheet = window.attachedSheet, let sheetImage = draw(sheet) else { return frame }
+  /// `toolbar`: the button in the window's toolbar (ToolbarButton), whose glass capsule the hook draws itself.
+  static func image(of window: NSWindow, toolbar: AppButton?) -> CGImage? {
+    guard let frame = draw(window, toolbar: toolbar) else { return nil }
+    guard let sheet = window.attachedSheet, let sheetImage = draw(sheet, toolbar: nil) else { return frame }
     let scale = CGFloat(frame.width) / window.frame.width
     let ctx = CGContext(data: nil, width: frame.width, height: frame.height, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -204,14 +205,14 @@ final class Snapshotter {
     return ctx.makeImage()
   }
 
-  private static func draw(_ window: NSWindow) -> CGImage? {
+  private static func draw(_ window: NSWindow, toolbar: AppButton?) -> CGImage? {
     guard let root = window.contentView?.superview ?? window.contentView else { return nil }
     root.layoutSubtreeIfNeeded()
     root.displayIfNeeded()
     guard let rep = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { return nil }
     root.cacheDisplay(in: root.bounds, to: rep)
     if #available(macOS 26, *) {
-      drawGlass(in: root, onto: rep)
+      drawGlass(in: root, toolbar: toolbar, onto: rep)
       drawAlertContent(in: root, onto: rep)
     }
     return rep.cgImage
@@ -237,7 +238,7 @@ final class Snapshotter {
   /// Liquid Glass (macOS 26+: the sidebar) is the window server's material, and the lists inside it draw only
   /// through their layers: draw each glass as the window's background colour, then each list's layer on top.
   @available(macOS 26, *)
-  private static func drawGlass(in root: NSView, onto rep: NSBitmapImageRep) {
+  private static func drawGlass(in root: NSView, toolbar: AppButton?, onto rep: NSBitmapImageRep) {
     func all(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(all) }
     let glasses = all(root).compactMap { $0 as? NSGlassEffectView }.filter { !$0.isHiddenOrHasHiddenAncestor && $0.bounds.height > 100 && $0.bounds.width > 100 }
     guard !glasses.isEmpty, let ns = NSGraphicsContext(bitmapImageRep: rep) else { return }
@@ -290,6 +291,25 @@ final class Snapshotter {
         layer.render(in: ctx)
         hidden.forEach { $0.isHidden = false }
         if let image = ctx.makeImage() { ns.cgContext.draw(image, in: table.convert(visible, to: root)) }
+      }
+    }
+    // The toolbar's button is a SwiftUI glass capsule (ToolbarButtonStyle) with no view of its own to draw: its capsule
+    // as a plain fill under its words (the accent colour when prominent, as the glass is tinted), drawn with the bar.
+    if let toolbar {
+      for host in all(root) where host.superview.map({ String(describing: type(of: $0)) == "NSToolbarItemViewer" }) == true {
+        let r = host.convert(host.bounds, to: root)
+        let capsule = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2)
+        root.effectiveAppearance.performAsCurrentDrawingAppearance {
+          if toolbar.style == .prominent && toolbar.enabled {
+            NSColor.controlAccentColor.setFill()
+            capsule.fill()
+          } else {
+            NSColor.controlColor.setFill()
+            capsule.fill()
+            NSColor.separatorColor.setStroke()
+            capsule.stroke()
+          }
+        }
       }
     }
     // The title bar (window buttons, title, toolbar) over the glass again.
@@ -420,7 +440,7 @@ final class LiveSnapshots {
         guard let self, let controller else { return }
         self.counter += 1
         let base = String(format: "%03d-%@-%@", self.counter, v.code, controller.store.pane.rawValue)
-        if controller.main.isOpen, let image = Snapshotter.image(of: controller.main.window) {
+        if controller.main.isOpen, let image = Snapshotter.image(of: controller.main.window, toolbar: v.toolbar.primary) {
           try? Snapshotter.writePNG(image, to: self.dir.appendingPathComponent("\(base).png"))
         }
         let menu = buildMenu(v.menu, target: nil, selector: nil)
