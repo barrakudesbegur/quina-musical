@@ -1474,6 +1474,7 @@
       "level": {
         "label": "Nivell",
         "value": 0.62,
+        "off": null,
         "accessibilityLabel": "Nivell del que sona",
         "accessibilityValue": "62 %"
       },

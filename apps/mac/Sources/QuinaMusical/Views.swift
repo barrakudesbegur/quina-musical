@@ -621,8 +621,16 @@ struct SoPane: View {
       Section {
         ViewPicker(picker: s.output, store: store)
         LabeledContent(s.level.label) {
-          LevelMeter(value: s.level.value ?? 0).frame(width: 200, height: 16).fixedSize()
-            .accessibilityLabel(s.level.accessibilityLabel).accessibilityValue(s.level.accessibilityValue)
+          // No level while the show doesn't run: its word, as the audio clock's row, never an empty meter.
+          if let off = s.level.off {
+            StatusLabel(text: off, level: .off)
+          } else {
+            LevelMeter(value: s.level.value ?? 0).frame(width: 200, height: 16).fixedSize()
+              // A meter has no text: its middle sits on the label's line, not its top on the label's baseline.
+              .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+              .alignmentGuide(.lastTextBaseline) { $0[VerticalAlignment.center] + 4 }
+              .accessibilityLabel(s.level.accessibilityLabel).accessibilityValue(s.level.accessibilityValue)
+          }
         }
         LabeledContent(s.volume.label, value: s.volume.value)
         LabeledContent(s.clock.label) { StatusLabel(text: s.clock.text, level: s.clock.level) }

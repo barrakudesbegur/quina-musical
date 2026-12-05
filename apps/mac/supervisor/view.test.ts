@@ -550,9 +550,17 @@ describe('the panes', () => {
       [['Auriculars externs · cable', true], ['Scarlett 2i2 · USB', true], ['LG HDR 4K · HDMI', true], ['Altaveus del MacBook Pro · el portàtil', true]],
       [['AirPods · Bluetooth: no, el retard trenca les arribades al ritme', false]],
     ]);
-    assert.equal(so.level.value, 0.62);
+    assert.deepEqual([so.level.value, so.level.off], [0.62, null]);
     assert.deepEqual([so.clock.text, so.clock.level], ['avança', 'ok']);
     assert.deepEqual([V('s02-ready').so.clock.text, V('s02-ready').so.level.value], ['aturat', null]);
+  });
+
+  test("So › Nivell (the user, 5 Dec: «empty when I open the page»): no level while the show doesn't run, so «aturat» in place of the meter", () => {
+    for (const [name, w] of Object.entries(WORLDS)) {
+      const v = view(w());
+      if (v.running) assert.equal(v.so.level.off, null, `${name}: the meter while the show runs`);
+      else assert.deepEqual([v.so.level.value, v.so.level.off], [null, 'aturat'], `${name}: no level, its word`);
+    }
   });
 
   test('Configuració: the repertoire and the test mode only while stopped', () => {

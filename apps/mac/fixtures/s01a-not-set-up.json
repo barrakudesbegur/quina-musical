@@ -1458,6 +1458,7 @@
       "level": {
         "label": "Nivell",
         "value": null,
+        "off": "aturat",
         "accessibilityLabel": "Nivell del que sona",
         "accessibilityValue": "silenci"
       },

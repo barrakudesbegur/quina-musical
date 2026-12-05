@@ -1,5 +1,5 @@
-// What the user asked to read at a glance (5 Dec): «Preparat» with a green check; every symbol the views name exists
-// on this Mac.
+// What the user asked to read at a glance (5 Dec): «Preparat» with a green check, and the So level's word where there
+// is no level; every symbol the views name exists on this Mac.
 import AppKit
 import Foundation
 import Testing
@@ -24,10 +24,19 @@ import Testing
     #expect(try load("s01b-preparing").subtitleLevel == nil)
   }
 
-  /// A view from a supervisor before this field (Swift's own fixture) still decodes: no mark.
+  /// The level row shows either the meter (the show runs) or its word, never an empty meter for a show that's stopped.
+  @Test func levelOrItsWord() throws {
+    for name in fixtureNames() {
+      let level = try load(name).so.level
+      #expect((level.value == nil) == (level.off != nil), "\(name)")
+    }
+  }
+
+  /// A view from a supervisor before these fields (Swift's own fixture) still decodes: no mark, no word.
   @Test func olderViewsDecode() throws {
     let data = try Data(contentsOf: swiftFixturesDir.appendingPathComponent("comandament-permission.json"))
     let v = try JSONDecoder().decode(AppFixture.self, from: data).view
     #expect(v.subtitleLevel == nil)
+    #expect(v.so.level.off == nil)
   }
 }

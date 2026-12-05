@@ -901,7 +901,7 @@ function so(w: World, s: AppStateName): AppSo {
   return {
     title: T.sound.title,
     output,
-    level: { label: T.sound.level, value: level, accessibilityLabel: T.sound.levelAx, accessibilityValue: level === null || level === 0 ? T.sound.silence : percent(level) },
+    level: { label: T.sound.level, value: level, off: running ? null : T.words.off, accessibilityLabel: T.sound.levelAx, accessibilityValue: level === null || level === 0 ? T.sound.silence : percent(level) },
     volume: { label: T.sound.volume, value: device?.muted ? T.sound.muted : device?.volume !== null && device?.volume !== undefined ? percent(device.volume) : T.sound.volumeUnknown },
     clock: running && clock
       ? (clock === 'stalled' ? { label: T.sound.clock, text: T.sound.clockStalled, level: 'fail' } : { label: T.sound.clock, text: T.sound.clockOn, level: 'ok' })

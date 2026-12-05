@@ -576,7 +576,9 @@ export interface AppAsk {
 export interface AppSo {
   title: string;
   output: AppPicker;
-  level: { label: string; value: number | null; accessibilityLabel: string; accessibilityValue: string };
+  /** The meter, from the show's output. `off`: the word drawn in place of the meter while the show doesn't run and there
+   * is no level to show («aturat», as the audio clock's row says), so it never reads as an empty meter; null while it runs. */
+  level: { label: string; value: number | null; off: string | null; accessibilityLabel: string; accessibilityValue: string };
   volume: AppRow;
   clock: { label: string; text: string; level: AppLevel };
   footer: string;

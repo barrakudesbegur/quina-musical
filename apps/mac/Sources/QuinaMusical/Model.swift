@@ -518,7 +518,8 @@ struct AppPermissionAsk: Codable, Equatable {
 }
 
 struct AppSo: Codable, Equatable {
-  struct Level: Codable, Equatable { var label: String; var value: Double?; var accessibilityLabel: String; var accessibilityValue: String }
+  /// `off`: the word in place of the meter while the show doesn't run (no level to show).
+  struct Level: Codable, Equatable { var label: String; var value: Double?; var off: String?; var accessibilityLabel: String; var accessibilityValue: String }
   struct Clock: Codable, Equatable { var label: String; var text: String; var level: AppLevel }
   var title: String
   var output: AppPicker
