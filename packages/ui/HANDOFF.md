@@ -30,6 +30,14 @@ alternative order rows. Decisions 44–54 below; the docs/ lines under «Lines f
   logo-cercle-taronja as a die-cut sticker the size of a sponsor's round one (67 px).
 - **Lead:** Ajustos «Avisos» → «Notificacions» (53). Horari's Benvinguda (54): no change (the plan says 6 pm, Quina 1
   ~6:05 pm, moving when late; the blank was the 4 Dec test game still on the live feed).
+- **Round 2 (the user's notes on the page), live as cloud `b62d0895` + mac-v0.1.16 on `ff4d512c`:** the drawers' order
+  banner is a DS Notice (number disc, what to do big, «Llest: …» small; the uneven border was a hand-made div); small
+  NumberDisc figures in Londrina 400 (`--font-weight-display-small`); `card-pay` icon instead of «!»; Premis without
+  «Ja té guanyador» (own win kept); the sample plan's club small things as one prize (production already was); phone
+  Parlem/Aguanta centred (padlock in the icon's place, time beside the icon; «Anunci»'s note «toca: sona la
+  campaneta»). **Open:** an inventory of every place showing won states, «Següent» tags, «avís» wording and the special
+  rounds' full names, for the user to decide each (the user: "when i tell you something i may not know all the places
+  and variations it has. show me the places").
 - **Owed:** the canvas boards pass for all of the above (console Parlem/switch and Break panel, the Mac boards (D369),
   Barra/Comandes/Menú, Premis); not checked on real devices: the switch by finger, the chime in the hall, the ⏮
   transition's sound, iPhone Safari for the badge and rows.
