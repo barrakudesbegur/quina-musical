@@ -139,7 +139,7 @@
   pulse={mode === 'stay' && level2.on ? (countdown ? 1 - countdown.remaining : 0) : null}
   corner={announce ? chimeSwitch : null}
   cornerRow={mode === 'stay'}
-  rolling={announce !== null}
+  rolling
   swing={announce?.on && announce.ringing ? announce.swingMs : null}
   data-mode={mode}
   data-announce={announce?.on || undefined}

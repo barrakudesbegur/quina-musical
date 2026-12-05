@@ -32,11 +32,25 @@
   min-height: 12rem;
 }
 
-/* Parlem and Aguanta side by side at a phone's width (390 px: two 179 px buttons) */
+/* Parlem and Aguanta side by side at a phone's width (390 px: two 179 px buttons), at the sizes the console gives them
+   there (console.css's phone rule) */
 .ds-buttons__pair {
   display: grid;
   grid-template-columns: repeat(2, 179px);
   gap: var(--space-2);
+}
+
+.ds-buttons__pair .two-level {
+  --button-pad-block: var(--space-1);
+  --button-pad-inline: var(--space-2);
+  --button-label-size: var(--text-lg);
+  --button-icon-size: 1.75rem;
+  --button-note-size: 0.75rem;
+  --button-stroke: 3.5px;
+  --button-label-drop: 0 2px 0 var(--color-ink);
+  --two-level-strip: 2.125rem;
+  --two-level-strip-size: var(--text-sm);
+  --two-level-strip-icon: 1.25rem;
 }
 
 /* The corner discs are fixed to their page's corners: this frame is their page (contain makes it the containing

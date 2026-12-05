@@ -100,7 +100,7 @@
     {#snippet t1()}<TwoLevelButton {...ACTIONS.hold} iconPlacement="top" lead="mantén" />{/snippet}
     {@render cell('off (cyan): no pattern', t1)}
     {#snippet t2()}<TwoLevelButton {...ACTIONS.stay} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '2:19', label: 'Aguanta des de fa 2:19' }} />{/snippet}
-    {@render cell('level 1 on (purple): sunk, stripes panning; how long it has been on in the top-left corner (elapsed, F39: placed absolutely, no layout shift)', t2)}
+    {@render cell('level 1 on (purple): sunk, stripes panning; how long it has been on, on the icon’s left (elapsed, F39: placed absolutely, no layout shift)', t2)}
     {#snippet t3()}<TwoLevelButton {...ACTIONS.stay} iconPlacement="top" active={2} level2={{ ...ACTIONS.stay.level2, wii: null }} note="toca per aterrar" timer="s'allibera sol en 8 s" pulse={0.4} />{/snippet}
     {@render cell('level 2 on: the body’s stripes panning, the strip filled with the full colour, the countdown pulsing', t3)}
     {#snippet t4()}<TwoLevelButton {...ACTIONS.hold} iconPlacement="top" active={2} note="en pausa · toca per tornar" badge={{ icon: 'lock', label: 'Parlem queda posat' }} />{/snippet}
@@ -141,8 +141,9 @@
   {#snippet lockedSwitch()}<Switch size="s" layout="track" icon="bell" label="Campaneta" checked={false} disabled />{/snippet}
   <p class="ds-prose">
     The console's Parlem (HoldModeButton): the small Switch (B1, <code>size="s"</code>, the bell and its track) in its
-    top-left corner, at the corner inset from both edges as the Wii keys sit in the other; the body keeps that row clear
-    and the padlock and the time sit after it. On, the button is <code>ACTIONS.announce</code>: «Anunci», the bell, its
+    top-left corner, at the corner inset from both edges as the Wii keys sit in the other; the body keeps that one row
+    clear, the padlock takes the icon's place (rolling in) and the time sits on the icon's left, so the face's words stay
+    centred between the row and the strip at every width. On, the button is <code>ACTIONS.announce</code>: «Anunci», the bell, its
     note, and the icon and word <code>rolling</code> between the two looks; while the chime rings the bell
     <code>swing</code>s for its length (still under reduced motion) and the note says so. Locked with the button (D234,
     Q33). The first cell is live: the switch rolls it; a tap turns Parlem on (ringing for 6 s with the switch on) or off.
@@ -157,18 +158,18 @@
     {#snippet p4()}<TwoLevelButton {...ACTIONS.announce} wii={null} level2={{ ...ACTIONS.announce.level2, wii: null }} iconPlacement="top" lead="mantén" active={1} note="sona la campaneta" corner={onSwitch} rolling swing={6000} />{/snippet}
     {@render cell('ringing: on and pressed, the bell swinging for the chime’s 6 s (once, on load); a tap does nothing', p4)}
     {#snippet p5()}<TwoLevelButton {...ACTIONS.hold} wii={null} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" lead="mantén" active={1} note="la manté Tauleta" disabled badge={{ icon: 'lock', label: 'La manté Tauleta' }} elapsed={{ text: '0:42', label: 'Parlem des de fa 0:42' }} corner={lockedSwitch} rolling />{/snippet}
-    {@render cell('locked: held on another console (D234): the switch disabled with it, the padlock and the time after it', p5)}
+    {@render cell('locked: held on another console (D234): the switch disabled with it, the padlock in the icon’s place, the time on its left', p5)}
     {#snippet p6()}<TwoLevelButton {...ACTIONS.hold} wii={null} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" active={2} note="en pausa · toca per tornar" badge={{ icon: 'lock', label: 'Parlem queda posat' }} corner={offSwitch} rolling />{/snippet}
-    {@render cell('in Pausa: locked on (the zigzag, the padlock after the switch); the switch still takes a press', p6)}
+    {@render cell('in Pausa: locked on (the zigzag, the padlock in the icon’s place); the switch still takes a press', p6)}
     {#snippet p7()}<TwoLevelButton {...ACTIONS.announce} wii={phone ? null : ACTIONS.announce.wii} level2={{ ...ACTIONS.announce.level2, wii: phone ? null : ACTIONS.announce.level2.wii }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '2:19', label: 'Parlem des de fa 2:19' }} corner={onSwitch} rolling />{/snippet}
-    {@render cell('on, pressed for 2:19, with the remote’s keys: the switch, the time, the − + in the other corner', p7)}
+    {@render cell('on, pressed for 2:19, with the remote’s keys: the switch, the − + in the other corner, the time on the icon’s left', p7)}
   </div>
   {#if !phone}
     <!-- The console's pair at a phone's width (a console on a phone keeps the console's scale; the phone app has no
          TwoLevelButton). -->
     <div class="ds-gallery__grid ds-gallery__grid--wide">
-      {#snippet p8()}<span class="ds-buttons__pair"><TwoLevelButton {...ACTIONS.hold} wii={ACTIONS.hold.wii} level2={{ ...ACTIONS.hold.level2, wii: ACTIONS.hold.level2.wii }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '0:13', label: 'Parlem des de fa 0:13' }} corner={offSwitch} rolling /><TwoLevelButton {...ACTIONS.stay} wii={ACTIONS.stay.wii} level2={{ ...ACTIONS.stay.level2, wii: ACTIONS.stay.level2.wii }} iconPlacement="top" lead="mantén" cornerRow /></span>{/snippet}
-      {@render cell('a phone’s pair (179 px each): narrow, the time in a row of its own under the switch; Aguanta keeps the same rows clear (cornerRow), so the words line up', p8)}
+      {#snippet p8()}<span class="ds-buttons__pair"><TwoLevelButton {...ACTIONS.hold} wii={ACTIONS.hold.wii} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" elapsed={{ text: '0:13', label: 'Parlem des de fa 0:13' }} corner={offSwitch} rolling /><TwoLevelButton {...ACTIONS.stay} wii={ACTIONS.stay.wii} level2={{ ...ACTIONS.stay.level2, wii: null }} iconPlacement="top" lead="mantén" cornerRow /></span>{/snippet}
+      {@render cell('a phone’s pair (179 px each): the icon over the words, all centred, the time on the icon’s left; Aguanta keeps the switch’s row (cornerRow), so the words line up (the strips’ keys left out here: the console draws its own, smaller, there)', p8)}
     </div>
   {/if}
 </section>

@@ -219,13 +219,21 @@
   height: 100%;
 }
 
-/* ---- the elapsed time: a small pill in the top-left corner (F39: how long Parlem or Aguanta has been on), placed
-   absolutely so the words never move when it appears or its digits change; after the badge when both show ---------- */
+/* ---- the elapsed time: a small pill beside the icon, on its left, centred on it (F39: how long Parlem or Aguanta has
+   been on; in the top-left corner until that corner held Parlem's chime switch, 5 Dec 2026), placed absolutely in the
+   icon's box so neither the icon nor the words move when it appears or its digits change ---------------------------- */
+.two-level .button__icon {
+  position: relative;
+}
+
 .two-level__elapsed {
-  --corner-size: 26px;
+  position: absolute;
+  top: 50%;
+  right: calc(100% + var(--space-2));
   display: inline-flex;
   align-items: center;
-  height: var(--corner-size);
+  height: 26px;
+  translate: 0 -50%;
   padding: 0 8px;
   border: var(--line-width) solid var(--color-line);
   border-radius: var(--radius-pill);
@@ -244,15 +252,19 @@
   pointer-events: none;
 }
 
-.two-level__elapsed[data-after-badge] {
-  left: calc(var(--corner-inset) + 28px + var(--space-1));
+/* A phone's narrow pair: the pill a little tighter, so «12:34» still fits beside the icon */
+@container two-level (inline-size < 12rem) {
+  .two-level__elapsed {
+    right: calc(100% + var(--space-1));
+    padding-inline: 6px;
+  }
 }
 
 /* ---- swing (5 Dec 2026, button-swing: the console's «Anunci» while its chime rings): the icon swings from its top
    centre, as a hand bell rings: once over --button-swing-ms (the `swing` prop's), hard for its first third, then dying
    away; still under reduced motion (the note says the chime rings) ----------------------------------------------- */
 @media (prefers-reduced-motion: no-preference) {
-  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .two-level[data-swing] .button__icon {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .two-level[data-swing] .button__icon svg {
     transform-origin: 50% 12%;
     animation: button-swing var(--button-swing-ms, 6s) ease-in-out both;
   }
@@ -316,9 +328,10 @@
    Beside the <button> in one box (a control is never inside another), over the body's top-left corner at the corner
    inset from both edges (R7), as the Wii keys sit in the top-right one. It is centred on a row of
    --two-level-corner-size: its own box may be taller (the Switch's 44 px tap target) and reach past that row equally
-   above and below. The body keeps the row clear at its top (the button grows by it), and the badge and the elapsed
-   pill sit after it. `cornerRow` keeps the same row clear on a button with no corner control (Aguanta beside Parlem, so
-   the pair's words line up). It rides the face: down with it when it sinks (R4's travel), back up with its spring. */
+   above and below. The body keeps that one row clear at its top (the button grows by it); the padlock takes the
+   icon's place and the elapsed pill sits beside the icon, so nothing else needs the corner. `cornerRow` keeps the same
+   row clear on a button with no corner control (Aguanta beside Parlem, so the pair's words line up). It rides the
+   face: down with it when it sinks (R4's travel), back up with its spring. */
 :where(.two-level-host, .two-level) {
   --two-level-corner-size: 24px;
 }
@@ -337,13 +350,14 @@
   min-height: 0;
 }
 
-/* The button that keeps the row is the container its narrow rule (below) measures. */
+/* A button that keeps the row is a container, so an app can ask how wide it is (the console's phone layout puts the
+   icon beside the words only where the time still has room beside the icon). */
 :where(.two-level:is([data-corner], [data-corner-row])) {
   container: two-level / inline-size;
 }
 
 .two-level:is([data-corner], [data-corner-row]) > .button__piece {
-  --button-pad-top: calc(var(--corner-inset) + var(--two-level-corner-size) + var(--space-1));
+  --button-pad-top: calc(var(--corner-inset) + var(--two-level-corner-size) + var(--button-pad-block));
 }
 
 .two-level__corner {
@@ -361,32 +375,6 @@
 
 .two-level__corner .switch {
   --switch-off: var(--palette-pale, var(--color-snow));
-}
-
-.two-level[data-corner] :is(.two-level__badge, .two-level__elapsed) {
-  left: calc(var(--corner-inset) + var(--two-level-corner-w, 0px) + var(--space-2));
-}
-
-.two-level[data-corner] .two-level__elapsed[data-after-badge] {
-  left: calc(var(--corner-inset) + var(--two-level-corner-w, 0px) + var(--space-2) + 28px + var(--space-1));
-}
-
-/* A narrow button (a phone's Parlem): the corner control, the badge, the time and the keys in the other corner don't fit
-   one row, so the badge and the time take a row of their own under the control, at the same inset; the body keeps both
-   rows clear always, so nothing moves when they come (F39), and so does a `cornerRow` button beside it */
-@container two-level (inline-size < 16rem) {
-  .two-level:is([data-corner], [data-corner-row]) > .button__piece {
-    --button-pad-top: calc(var(--corner-inset) + var(--two-level-corner-size) + var(--space-1) + 28px + var(--space-1));
-  }
-
-  .two-level[data-corner] :is(.two-level__badge, .two-level__elapsed) {
-    top: calc(var(--corner-inset) + var(--two-level-corner-size) + var(--space-1));
-    left: var(--corner-inset);
-  }
-
-  .two-level[data-corner] .two-level__elapsed[data-after-badge] {
-    left: calc(var(--corner-inset) + 28px + var(--space-1));
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

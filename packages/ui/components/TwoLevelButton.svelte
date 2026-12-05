@@ -16,17 +16,18 @@
   - escalating: the strip fills with light left to right (hook escalate-hold), clipped to the strip;
   - level 2 on: the strip fills with the button's full colour (its palette's `solid`), no pattern, its words white
     Londrina capitals with the ink outline; the body sunk, panning its `pattern` (28 Nov, the board's look). `badge`
-    draws a bare icon in its top-left corner, no frame, at half opacity, and means the button is locked (the padlock:
-    Parlem locked on during a Pausa, or a button held on another console): locked on, the body pans the zigzag,
-    never the stripes (#23, 2b853e91);
-  - `elapsed`: how long its level 1 has been on («2:19»), a small pill in the body's top-left corner (after the badge
-    when there is one), absolutely placed so it never moves the words (the console's Parlem and Aguanta, F39);
+    means the button is locked (the padlock: Parlem locked on during a Pausa, or a button held on another console):
+    a bare icon in its top-left corner, no frame, at half opacity, or, on a button with a corner row (below), in its
+    icon's place (that corner is the control's); locked on, the body pans the zigzag, never the stripes (#23, 2b853e91);
+  - `elapsed`: how long its level 1 has been on («2:19»), a small pill beside the icon, on its left, centred on it
+    (the console's Parlem and Aguanta, F39; in the top-left corner before that corner held Parlem's chime switch, 5 Dec
+    2026), absolutely placed so neither the icon nor the words move when it comes;
   - `level2={null}`: no strip; the hold's light sweeps the whole body (the last round's top row);
   - `corner` (5 Dec 2026): a control of its own over the body's top-left corner, the corner inset from both edges (the
     console's chime Switch on Parlem). It is drawn beside the <button>, never inside it (no control in a control): the
-    two share a box (`.two-level-host`), the corner rides the face down when it sinks, the body keeps a row clear for it
-    at its top, and the badge and the elapsed pill sit after it (on a narrow button, in a row of their own under it).
-    `cornerRow` keeps that row clear on a button with no control there (Aguanta beside Parlem: their words line up);
+    two share a box (`.two-level-host`), the corner rides the face down when it sinks, and the body keeps one row clear
+    for it at its top. `cornerRow` keeps that row clear on a button with no control there (Aguanta beside Parlem: their
+    words line up);
   - `rolling`: a new icon and label roll in (RollingIcon, RollingNumber: ANIMATIONS.md › `rolling-swap`), the console's
     Parlem turning into «Anunci» and back; `swing` (ms): the icon swings like a hand bell, once over that long
     (`button-swing`), while «Anunci»'s chime rings.
@@ -182,8 +183,9 @@
   const describedBy = $derived(
     [note ? `${uid}-note` : null, elapsed ? `${uid}-elapsed` : null, howText ? `${uid}-how` : null, rest['aria-describedby'] ?? null].filter(Boolean).join(' ') || undefined,
   );
-  /** The corner control's width, so the badge and the elapsed pill sit after it. */
-  let cornerWidth = $state(0);
+  /** A corner row (a control there, or the row kept clear): the corner isn't the padlock's, so it takes the icon's place. */
+  const cornered = $derived(corner !== null || cornerRow);
+  const shownIcon = $derived(cornered && badge ? badge.icon : icon);
 </script>
 
 {#snippet face()}
@@ -205,7 +207,7 @@
   data-sunk={hold.state.phase !== 'idle' || undefined}
   data-strip={level2 ? (level2On ? 'on' : 'idle') : undefined}
   data-anim="press {level2 ? 'escalate-hold' : 'long-press-confirm'}{level2On && pulse !== null ? ' suspense-hold' : ''}"
-  style="--progress: {hold.progress}; --pulse-progress: {pulse ?? 0}{corner ? `; --two-level-corner-w: ${cornerWidth}px` : ''}{swing === null ? '' : `; --button-swing-ms: ${swing}ms`}"
+  style="--progress: {hold.progress}; --pulse-progress: {pulse ?? 0}{swing === null ? '' : `; --button-swing-ms: ${swing}ms`}"
   aria-pressed={active !== null}
   aria-busy={busy || undefined}
   aria-labelledby={sub ? `${uid}-label ${uid}-sub` : `${uid}-label`}
@@ -219,8 +221,11 @@
     {#if !level2}<span class="two-level__fill two-level__fill--body" aria-hidden="true"></span>{/if}
     <span class="button__body">
       <span class="button__head">
-        {#if icon}
-          <span class="button__icon" aria-hidden="true">{#if rolling}<RollingIcon name={icon} outline />{:else}<Icon name={icon} outline />{/if}</span>
+        {#if shownIcon}
+          <span class="button__icon" aria-hidden="true">
+            {#if rolling}<RollingIcon name={shownIcon} outline />{:else}<Icon name={shownIcon} outline />{/if}
+            {#if elapsed}<span class="two-level__elapsed">{elapsed.text}</span>{/if}
+          </span>
         {/if}
         <span class="button__words">
           <span class="button__label" id="{uid}-label">{#if rolling}<RollingNumber value={label} />{:else}{label}{/if}</span>
@@ -245,12 +250,8 @@
         {#if level2.wii && Wii}<span class="two-level__strip-wii" aria-hidden="true"><Wii spec={level2.wii} /></span>{/if}
       </span>
     {/if}
-    {#if badge}<span class="two-level__badge ds-corner" data-corner="top-left"><Icon name={badge.icon} alone /></span>{/if}
-    {#if elapsed}
-      <span class="two-level__elapsed ds-corner" data-corner="top-left" data-after-badge={badge ? '' : undefined}>
-        <span class="visually-hidden" id="{uid}-elapsed">{elapsed.label}</span><span aria-hidden="true">{elapsed.text}</span>
-      </span>
-    {/if}
+    {#if badge && !cornered}<span class="two-level__badge ds-corner" data-corner="top-left"><Icon name={badge.icon} alone /></span>{/if}
+    {#if elapsed}<span class="visually-hidden" id="{uid}-elapsed">{elapsed.label}</span>{/if}
     {#if wii && Wii}
       <span class="button__wii ds-corner" data-size={wii.size ?? 'md'} data-hold={wii.hold || undefined} aria-hidden="true"><Wii spec={wii} /></span>
     {/if}
@@ -261,7 +262,7 @@
 {#if corner}
   <span class="two-level-host" data-color={color}>
     {@render face()}
-    <span class="two-level__corner" bind:clientWidth={cornerWidth}>{@render corner()}</span>
+    <span class="two-level__corner">{@render corner()}</span>
   </span>
 {:else}
   {@render face()}

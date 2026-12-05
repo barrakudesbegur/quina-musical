@@ -2448,34 +2448,39 @@
     --button-label-size: var(--text-lg);
   }
 
-  /* The two-level buttons (on the pad and in the Check too, D368): the icon beside the words, a thinner strip */
+  /* The two-level buttons (on the pad and in the Check too, D368): a thinner strip, and the icon beside the words where
+     the button is wide enough for its time beside the icon too (Parlem and Aguanta keep a corner row, so they are
+     containers: under 16rem, a phone's pair, the icon stays over the words, all centred, the time on the icon's left,
+     the user's 5 Dec "the button contents is missaligned and has uneven whitespace") */
   .two-level {
     --two-level-strip: 2.125rem;
     --two-level-strip-size: var(--text-sm);
     --two-level-strip-icon: 1.25rem;
   }
 
-  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__body {
-    display: grid;
-    grid-template-columns: auto auto;
-    align-items: center;
-    column-gap: var(--space-2);
-    row-gap: 0;
-  }
+  @container two-level (inline-size >= 16rem) {
+    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__body {
+      display: grid;
+      grid-template-columns: auto auto;
+      align-items: center;
+      column-gap: var(--space-2);
+      row-gap: 0;
+    }
 
-  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__head {
-    display: contents;
-  }
+    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__head {
+      display: contents;
+    }
 
-  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__icon {
-    grid-row: 1 / span 2;
-  }
+    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__icon {
+      grid-row: 1 / span 2;
+    }
 
-  :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] :is(.button__words, .button__note) {
-    grid-column: 2;
-    justify-self: start;
-    align-items: flex-start;
-    text-align: start;
+    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] :is(.button__words, .button__note) {
+      grid-column: 2;
+      justify-self: start;
+      align-items: flex-start;
+      text-align: start;
+    }
   }
 
   .thumb-cluster__slot--next .button {
