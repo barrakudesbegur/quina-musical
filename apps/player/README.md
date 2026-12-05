@@ -11,7 +11,10 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   opens on Horari, then on the tab open when it last closed in this browser tab (sessionStorage, the user, 4 Dec 2026).
   A round tapped in Horari turns it to that round's prizes, and ‹ goes back to Horari. Horari's past rows show when they
   really began; the rest a live «~» prediction (logic/timeline.ts). Premis lists each bundle under a TitleRule, every
-  prize in the organizers' order, beside its giver's sticker (Barrakudes's round orange one for the club's own, as big as a sponsor's round sticker).
+  prize in the organizers' order, beside its giver's sticker (Barrakudes's round orange one for the club's own, as big
+  as a sponsor's round sticker; the club's small things are one prize, «Lot de Nadal», as the plan gives them). A
+  bundle one of the phone's cards won says «Guanyat amb el teu cartró» with the card's mark; one somebody else won says
+  nothing (5 Dec 2026).
 - **«Barra»** (right): ordering, drawn only while the cloud's `/ordering.json` names a comandes event for this Game. Its
   badge shows the cart's count or an open order's state; the bar drawer holds the menu, the Cistella and the orders as
   pages inside one sheet. All of it is in `ordering/` (its README is the interface for the screens).
