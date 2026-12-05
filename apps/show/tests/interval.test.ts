@@ -666,6 +666,50 @@ test("Q13: Parlem at the doors and on the end screen ducks their music as in the
   assert.equal(h.show.snapshot().sceneParlem, false);
 });
 
+test("Parlem at the doors, in the Break and on the end screen holds no track: the set moves on under it; a round's song in Parlem still Repeats (the user, 5 Dec 2026)", () => {
+  // "When in parlem during a break (or start and end), the songs dont need to loop. the loop is only meant for the round
+  // songs that cannot be disclosed if presenter is not expecting it, but the other music pools they can play normally."
+  const track = (title: string) => ({ title, artist: 'A', index: 2, count: 50, cover: null });
+  /** Parlem on over the scene's set for 10 minutes, the runtime's next track coming in under it. */
+  const playsOn = (h: Harness, set: 'breaks' | 'end', where: string) => {
+    const on = h.send('hold', { on: true, duck: true });
+    assert.equal(find(on, 'setLevel')?.set, set, `${where}: Parlem lowers the set`);
+    const long = h.advance(600);
+    assert.deepEqual(long.filter((e) => e.type === 'cue' || e.type === 'stopAll' || e.type === 'intervalMusic' || e.type === 'intervalSkip'), [], `${where}: nothing holds, restarts or stops the set`);
+    assert.equal(h.show.loop, null, `${where}: no Repeat`);
+    // The player hands over to its next track (audio/interval.ts, by itself): the state follows, Parlem stays on.
+    h.show.intervalTrack(track(`next at ${where}`), h.clock.t, set);
+    assert.deepEqual([h.show.snapshot().intervalMusic?.track?.title, h.show.snapshot().sceneParlem], [`next at ${where}`, true], where);
+    assert.equal(h.show.setLevelDb(), INTERVAL.volumeDb + volumeDb(VOLUME_DEFAULTS.songsParlem), `${where}: still at Parlem's level`);
+  };
+  const doors = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false } });
+  doors.send('unlock');
+  assert.equal(doors.show.scene, 'before');
+  playsOn(doors, 'breaks', 'the doors');
+
+  const h = setup({ seed: 4, settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  // A round's song in Parlem: it plays to its end and starts again (Q7), so nothing lands unheard.
+  h.send('hold', { on: true, duck: true });
+  const cur = h.show.current;
+  assert.ok(cur);
+  const endAt = cur.endCtx;
+  const repeat = h.until(() => h.clock.t > endAt + 5, 600);
+  assert.ok(h.show.loop?.purpose === 'stay' && repeat.some((e) => e.type === 'cue'), "the round's song Repeats");
+  assert.equal(h.show.current?.songId, cur.songId);
+  h.send('hold', { on: false });
+  h.show.startInterval();
+  h.advance(0.05);
+  assert.equal(h.show.scene, 'interval');
+  playsOn(h, 'breaks', 'the Break');
+  h.send('hold', { on: false });
+  h.send('endGame');
+  assert.equal(h.show.scene, 'after');
+  playsOn(h, 'end', 'the end');
+});
+
 test("F31: the presenters set when the Break ends: its guide's end moves at once, journaled, kept by a Plan pushed later and by a restart; the next Break starts on the plan's", () => {
   const h = setup({ seed: 4, settings: { autoAdvance: false } });
   h.send('unlock');

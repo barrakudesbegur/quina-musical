@@ -103,7 +103,8 @@ export function apply(core: EngineCore, effect: Effect): void {
       if (!playerOf(core, effect.set).skip()) host.log.info(`${effect.set}: nothing to skip yet`);
       return;
     case 'setLevel':
-      // Parlem in the Break (F32): the playing set's level glides under the voices and back.
+      // Parlem at the doors, in the Break and on the end screen (F32, Q13): the playing set's level glides under the
+      // presenters' voices and back. The set plays on from track to track meanwhile: only the round's songs Repeat.
       return playerOf(core, effect.set).setVolume(effect.db, effect.seconds);
     case 'introMusic':
       // A round's intro track (D129) on the Hold music player; whatever plays gives way.

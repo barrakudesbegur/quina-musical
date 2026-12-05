@@ -52,7 +52,7 @@ export interface EngineRenderOptions {
 }
 
 /** fetch and decodeAudioData counted while they run, so a step can wait until nothing the engine asked for is pending. */
-function inFlight(ctx: OfflineAudioContext): { settle(): Promise<void> } {
+export function inFlight(ctx: OfflineAudioContext): { settle(): Promise<void> } {
   let pending = 0;
   const track = <T>(p: Promise<T>): Promise<T> => {
     pending++;
