@@ -7,6 +7,7 @@
     "start": "npm run build && node build/index.js",
     "build": "rimraf ./build && tsc && node -e \"require('fs').cpSync('src/assets', 'build/assets', { recursive: true })\"",
     "report": "ts-node src/pool-report.ts",
+    "fairness": "ts-node src/fairness-report.ts",
     "test": "cd ../show && node --test \"tests/ui/cards-*.test.ts\" tests/ui/card-types.test.ts"
   },
   "repository": {

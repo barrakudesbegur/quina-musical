@@ -5,8 +5,7 @@
 // (`?c=123` links), and the player app keeps each player's cards per edition. Keep EDITION equal to the
 // Game plan's `edition` (Admin).
 //
-// 2026 (the user, 25–28 Nov): the title «QUINA QUINA!» (D254), last year's types and amounts (399 normal, 300 especial:
-// a card's first digit tells its type, D264) and prices (1.50 € a regular round for a normal card, 5 € for the especial
+// 2026 (the user, 25–28 Nov): the title «QUINA QUINA!» (D254), last year's types and prices (1.50 € a regular round for a normal card, 5 € for the especial
 // card), the A4 card in black and white on last year's coloured paper (blue normal, pink especial, D267, D295), duplex. Cards are sold only
 // on the night and print in a few hours (D71). The songs come from a repertoire (repertoire.ts), chosen on the command
 // line; each side of a card is drawn from its own pool of it (sides.ts).
@@ -28,7 +27,7 @@ export const TEST_SHEET_LAYOUT: CardLayoutId = 'a3-6';
  * The A3 test sheets (D295, D306): one or two sheets of the square card with covers, for a test with real players on
  * the night. They repeat each type's **last** cards, the same numbers, songs and QR as those A4 cards, which stay off
  * sale with the user (who hands a known buyer of two cards one or the other, and tracks who holds them). One sheet per
- * type by default, since each type prints on its own paper colour: normal #394–399, especial #694–699. `--test-sheets`
+ * type by default, since each type prints on its own paper colour: normal #445–450, especial #842–847. `--test-sheets`
  * writes them, `cards-<type>-test-a3.pdf`; `--proof` puts them in the proof (index.ts).
  */
 export const TEST_SHEETS = [
@@ -104,15 +103,18 @@ export const CARD_TYPES = [
 /** A printed type's id, one of CARD_TYPES. */
 export type CardTypeId = (typeof CARD_TYPES)[number]['type'];
 
-/** How many cards of each type to print, numbered in this order from 1 (normal 1–399, then especial 400–699, so a
- * card's first digit tells its type, D264). On the A4 card, three a sheet, both fill whole sheets (133 + 100, D295).
- * Any amount: the places it leaves empty on a type's last sheets (the A3 layout's 399 normal cards leave 3) print
- * «MOSTRA» samples (print/sheets.ts), which aren't cards. */
+/**
+ * How many cards of each type to print, and each type's first number (5 Dec, the user: 450 normal and 348 especial,
+ * three a sheet on A4: 150 + 116 = 266 sheets, no samples). Normal #1–450, especial #500–847: the especial cards
+ * start on a round number, so a three-digit card's first digit still tells its type (1–4 normal, 5–8 especial, as
+ * D264 wanted). Types run in this order and their numbers never overlap (index.ts checks). Any amount: the places it
+ * leaves empty on a type's last sheets print «MOSTRA» samples (print/sheets.ts), which aren't cards.
+ */
 export const CARD_AMOUNTS = [
-  { type: 'normal', amount: 399 },
-  { type: 'especial', amount: 300 },
-] as const satisfies readonly { type: CardTypeId; amount: number }[];
+  { type: 'normal', amount: 450, first: 1 },
+  { type: 'especial', amount: 348, first: 500 },
+] as const satisfies readonly { type: CardTypeId; amount: number; first: number }[];
 
-/** The shuffle's seed: the same seed and pool always give the same cards, so a reprint matches. Change it to
- * draw a different set. */
+/** The cards' seed: the same seed and pool always give the same cards (balance.ts), so a reprint matches. Change it
+ * to draw a different set. */
 export const SEED = 'barrakudes-cigronet';

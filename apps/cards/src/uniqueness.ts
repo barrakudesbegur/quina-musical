@@ -46,24 +46,6 @@ export class Drawn {
   }
 }
 
-/** How many draws a card gets before the run fails. */
-export const DRAW_ATTEMPTS = 200;
-
-/**
- * Card `id`: the first of `make(0)`, `make(1)`… that fits what's drawn so far, added to it. It throws when none of
- * `attempts` fits: the pool is too small for that many cards without a repeated line, so nothing must be printed.
- */
-export function drawUnique<C extends LinedCard>(make: (attempt: number) => C, drawn: Drawn, attempts = DRAW_ATTEMPTS): C {
-  for (let i = 0; i < attempts; i++) {
-    const card = make(i);
-    if (!drawn.fits(card)) continue;
-    drawn.add(card);
-    return card;
-  }
-  const id = make(0).id;
-  throw new Error(`card #${id}: ${attempts} draws all repeat a card or a line already drawn. Use more songs or fewer cards.`);
-}
-
 /** One record of what's drawn for each pool, for the whole print run. */
 export class DrawnByPool {
   private readonly pools = new Map<string, Drawn>();
@@ -73,11 +55,6 @@ export class DrawnByPool {
     let drawn = this.pools.get(pool);
     if (!drawn) this.pools.set(pool, (drawn = new Drawn()));
     return drawn;
-  }
-
-  /** drawUnique against the pool's record. */
-  draw<C extends LinedCard>(pool: string, make: (attempt: number) => C, attempts = DRAW_ATTEMPTS): C {
-    return drawUnique(make, this.of(pool), attempts);
   }
 }
 

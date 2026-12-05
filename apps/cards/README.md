@@ -69,8 +69,7 @@ repertoire, as the engine plays a round on an empty pool, and both `--check` and
 `⚠️ card type "normal", side 2: pool 2 has no songs, so this side is drawn from the whole repertoire (77 songs)`. A song
 whose `pool` no side is printed from, or a pool with 1 to 11 songs, stops the run.
 
-**Side 1 stays as it was:** its draw keeps the seed cards had before sides, so the same repertoire and seed give the same
-side 1; side 2 has its own seeds ([`src/sides.ts`](./src/sides.ts)).
+**Each type's side is one balanced group** ([below](#the-balanced-draw)), with its own seed (`<SEED>-<type>-side<n>`).
 
 ## The printed design (2026)
 
@@ -98,12 +97,12 @@ whole, for the user's A3 test sheets (below):
 print. Each cover is embedded once in the PDF, however many cards print it (react-pdf keeps a render's embedded images
 by their source, so every placement gets the same data URI string), and so is each card's QR. A missing cover is listed
 by `--check` and printed as an empty box. Song #100's cover («La Revolución Sexual») is nearly white: it's on the A3 test
-sheets (on 28 Nov: #394 and #398, #694 and #697, side 2), so the proof shows it.
+sheets (on 5 Dec: #446, side 2), so the proof shows it.
 
 **Sheets and samples:** sheet p holds the type's cards p, p + sheets, p + 2 × sheets…, so each cut stack runs in number
-order ([`src/print/sheets.ts`](./src/print/sheets.ts)). On A4 both amounts fill whole sheets: 133 normal + 100 especial
-= 233 sheets, both sides (D295). An amount that doesn't fill its last sheets (a whole A3 run: 399 normal cards on 67
-sheets leaves 3) fills the empty places, in page order, with copies of the type's last cards (#397, #398, #399), each
+order ([`src/print/sheets.ts`](./src/print/sheets.ts)). On A4 both amounts fill whole sheets: 150 normal + 116 especial
+= 266 sheets, both sides (D295, 5 Dec). An amount that doesn't fill its last sheets (a whole A3 run: 450 normal cards on 75
+sheets fills them; 399 on 67 would leave 3) fills the empty places, in page order, with copies of the type's last cards, each
 with a big faint diagonal «MOSTRA» on both sides (D264). Samples aren't cards: they aren't in `cards.json`.
 
 **Duplex:** each sheet prints side 1, then side 2 on the next page. On side 2 each row's cards are mirrored (on A4, one
@@ -117,17 +116,17 @@ square card with covers for the user's test with real players on the night. They
 very cards of the run (the same numbers, songs and QR), so the A4 cards with those numbers stay off sale with the user,
 who hands a known buyer of two cards one or the other and tracks who holds them. `TEST_SHEETS` in
 [`src/config.ts`](./src/config.ts) says how many sheets per type: one each, since each type prints on its own paper
-colour (normal #394–399, especial #694–699). The run prints which numbers they hold.
+colour (normal #445–450, especial #842–847). The run prints which numbers they hold.
 
 **The proof (D267):** `--proof` writes only the proof (no JSON, no full PDFs), **one file per type and paper size**,
 because each type goes on its own paper colour and a shop's machine may not switch paper size inside one duplex job:
 
 | File | Holds (both sides, 2 pages) | Print on |
 |---|---|---|
-| `proof-normal-a4.pdf` | the first A4 sheet, #1, #134, #267 | A4, blue paper, black and white |
-| `proof-normal-a3.pdf` | the A3 test sheet, #394–399 | A3, blue paper, colour |
-| `proof-especial-a4.pdf` | the first A4 sheet, #400, #500, #600 | A4, pink paper, black and white |
-| `proof-especial-a3.pdf` | the A3 test sheet, #694–699 | A3, pink paper, colour |
+| `proof-normal-a4.pdf` | the first A4 sheet, #1, #151, #301 | A4, blue paper, black and white |
+| `proof-normal-a3.pdf` | the A3 test sheet, #445–450 | A3, blue paper, colour |
+| `proof-especial-a4.pdf` | the first A4 sheet, #500, #616, #732 | A4, pink paper, black and white |
+| `proof-especial-a3.pdf` | the A3 test sheet, #842–847 | A3, pink paper, colour |
 
 Every file prints duplex, long edge («dúplex, vora llarga»), at 100 %. The run prints, under each file, its pages and a
 `print:` line with all of that (`A4, blue paper, black and white, duplex long edge («dúplex, vora llarga»), at 100 %`);
@@ -155,10 +154,11 @@ its line says, on its own paper (four jobs), and check
      the price by the regular rounds still to play (1.50 € a round in 2025); `fixed` (the especial card) is the price
      itself;
    - each side's `heading` and `checkLabel` in `CARD_TYPES`;
-   - `CARD_AMOUNTS`: how many cards of each type (normal 1–399, especial 400–699: the first digit tells the type);
+   - `CARD_AMOUNTS`: how many cards of each type and each type's first number (2026: normal #1–450, especial
+     #500–847, so a three-digit number's first digit tells the type; the types' numbers never overlap);
    - `TEST_SHEETS`: how many A3 test sheets per type (one each), in `TEST_SHEET_LAYOUT`;
    - `EDITION`: the year tag in the QR links (`/26/123`), the same as the Game plan's `edition`;
-   - `SEED` (optional): the same seed and repertoire always give the same cards.
+   - `SEED`: the same seed and repertoire always give the same cards (byte for byte).
 3. Check without writing anything: `npm run build && node build/index.js --repertoire <name> --check`. It reports the repertoire's
    songs per pool, the types and the amounts, the layout (card and cell sizes, sheets, samples, the titles' sizes),
    warns about a side drawn from the whole repertoire and about missing covers, draws the cards, and fails on any
@@ -169,9 +169,9 @@ its line says, on its own paper (four jobs), and check
 4. Generate: `npm start -- --repertoire <name>` (`--test-sheets` for the A3 test sheets, `--proof` for the proof,
    `--out <dir>` to write elsewhere). `--repertoire` is required: without it the run stops and writes nothing
    (`--repertoire default` is last year's 77 songs, written into `dist/`: don't, without `--out`). The build copies `src/assets` (the Londrina fonts the PDF uses) into `build/`. It prints each PDF's
-   sheets, pages, samples, size and time: with repertoire 2026's 135 songs (28 Nov), the A4 layout takes about 37 s and
-   18 MB for the normal cards (266 pages) and 25 s and 13 MB for the especial cards (200 pages); each A3 test sheet about
-   1 s and 2.5 MB; the proof about 10 s a type. A whole A3 run (27 Nov, 136 songs) took about 33 s and 22 MB, and 25 s
+   sheets, pages, samples, size and time: with repertoire 2026's 135 songs (5 Dec), drawing the 798 cards takes about 13 s, and the A4 layout
+   about 41 s and 20 MB for the normal cards (300 pages) and 27 s and 15 MB for the especial cards (232 pages); each A3
+   test sheet about 1–4 s and 3 MB; the proof about 10 s a type. A whole A3 run (27 Nov, 136 songs) took about 33 s and 22 MB, and 25 s
    and 17 MB.
 5. Proof the PDFs (render a few pages, scan a few QRs), then print a proof at the shop (above) before the real run.
 
@@ -187,10 +187,48 @@ about 25.
 
 No two printed cards and no two printed lines are the same ([`src/uniqueness.ts`](./src/uniqueness.ts)), pool by pool: a
 round plays one pool, so each new side is checked against every side and every line drawn so far from its pool, across
-all the types in one run, and drawn again (the next seed) until it fits. The run fails, writing nothing, if a card can't be drawn in 200 tries (the repertoire is too small for
-that many cards). The finished set is checked once more before anything is written. A card's first draw keeps the seed it
-always had, so a regenerated set differs only in the cards that used to repeat a line: with last year's 77 songs, #398
-(it repeated a line of #186) and #492 (a line of #158).
+all the types in one run (an especial side may not repeat a normal side's line either). A side or line is the same
+whatever the order of its songs. The balanced draw refuses a side that repeats one, and the run fails, writing nothing,
+if a card can't be drawn (the repertoire is too small for that many cards). The finished set is checked once more before
+anything is written.
+
+## The balanced draw
+
+The user (5 Dec): no duplicates, the same chance of winning for every card, and as few Line ties as possible, above all
+on the cards sold first. [`src/balance.ts`](./src/balance.ts) draws each type's side (the cards that meet in a round) as
+one group, **in number order**, because cards are sold from the lowest number up: each card is the best one given the
+cards before it. Its rules:
+
+- **Hard:** 12 different songs; no line shares 3 or more songs with another line of the group; no two cards share more
+  than 5 songs (`maxShared`); no repeated card or line in the pool (above).
+- **Song balance:** after any card, the most-used song is on at most 2 more cards than the least-used one (2026: each
+  song on 77–78 normal cards, 59–60 especial). A song on more cards would make those cards' lines land together more.
+- **Line ties:** two lines can only finish on the same landing through a song they share, and lines sharing 2 songs
+  tie several times more often than lines sharing 1. So a pair of songs already together in a line is avoided: the
+  first ~65 cards of each normal side have no pair twice in a line (2026: the first repeat is on #70 and #64), and after that
+  every pair is in as few lines as the numbers allow.
+- **Quina ties:** a pair of songs already together on a card is avoided too, which keeps how many songs two cards share
+  low and even.
+
+Each card is built from 12 seeded starts, each improved by swaps until none helps; the cheapest that keeps the rules
+wins. **How much it helps, measured:** `npm run fairness -- --repertoire 2026 --cards ../../data/media/2026/cards/cards.json`
+([`src/fairness-report.ts`](./src/fairness-report.ts), [`src/fairness.ts`](./src/fairness.ts)) plays many rounds with the
+first N cards sold, by the engine's rules (the tests check them against `game/cards.ts`), beside a plain random draw of
+the same amounts. On 5 Dec, 50 000 rounds a row:
+
+| Normal 1–5, cards sold | Line tie, random → balanced | Quina tie | tie-free Shuffle redraws |
+|---|---|---|---|
+| 50 | 9.4 % → 6.0 % | 11.6 % → 8.6 % | 20.0 % → 14.1 % |
+| 150 | 11.6 % → 8.2 % | 12.5 % → 10.9 % | 22.7 % → 18.1 % |
+| 250 | 13.1 % → 10.1 % | 13.1 % → 11.3 % | 24.5 % → 20.2 % |
+| 450 | 14.9 % → 12.6 % | 13.6 % → 12.4 % | 26.5 % → 23.4 % |
+
+The other sides are within a few tenths of these. **Every card has the same chance:** with the random draw, the cards'
+chances of winning differed 1.2 to 2.9 times more than chance alone explains (with 50 sold, their chances
+spread about ±9 %); with the balanced draw the spread is what chance alone gives (ratio about 1), at every number sold, for the
+Line, the Quina and the Desgraciat's last card standing, also under the tie-free Shuffle (which keeps only draws without a
+tie, so a card that ties more would win less). Ties can't go to zero: two lines that share one song tie when that song
+comes last for both, and with 70 songs every line shares songs with many others.
 
 ## Card types
 
@@ -212,9 +250,9 @@ deploy-plan.md, 27–28 Nov).
 2. **Generate into the new folder,** with the test sheets:
    `npm start -- --repertoire 2026 --test-sheets --out ../../data/media/2026/cards` (in apps/cards). It writes
    `cards.json`, `card-types.json`, `cards-normal.pdf`, `cards-especial.pdf`, `cards-normal-test-a3.pdf` and
-   `cards-especial-test-a3.pdf`, and says which numbers the test sheets hold (#394–399, #694–699). With the same
-   songs and seed, `cards.json` is byte-identical to the temporary one (checked 28 Nov), so phones that already added a
-   card keep its songs.
+   `cards-especial-test-a3.pdf`, and says which numbers the test sheets hold (#445–450, #842–847). The balanced draw (5 Dec) gives other
+   songs than the temporary cards, which were never printed: a phone that added a temporary card sees the real one's
+   songs once the repertoire switches (step 4).
 3. **Look at them:** render a few pages of each PDF, scan a few QRs, and compare with the proof the shop printed.
 4. **Switch the repertoire:** `data/repertoires/2026.json`'s `cardsJson` becomes `data/media/2026/cards/cards.json`
    (tracked, Sound engine's file), and its `description` drops "temporary". Commit it.
@@ -228,7 +266,7 @@ deploy-plan.md, 27–28 Nov).
    The other laptop: `npm run media -- pull --repertoire 2026`.
 8. **Print:** the shop gets `cards-normal.pdf` on blue A4 and `cards-especial.pdf` on pink A4, duplex, long edge, at
    100 % (D88), and the two A3 test sheets in colour, `cards-normal-test-a3.pdf` on blue A3 and
-   `cards-especial-test-a3.pdf` on pink A3, duplex, long edge, at 100 %: each file its own job, as with the proof. The A4 cards #394–399 and #694–699 stay off sale, with the user (D306).
+   `cards-especial-test-a3.pdf` on pink A3, duplex, long edge, at 100 %: each file its own job, as with the proof. The A4 cards #445–450 and #842–847 stay off sale, with the user (D306).
 9. The temporary folder stays until nothing serves it any more; then it can go.
 
 ## Tests

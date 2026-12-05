@@ -5,23 +5,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DRAW_ATTEMPTS, Drawn, DrawnByPool, cardKey, drawUnique, lineKey, repeatedCards, repeatedLines, type LinedCard } from '../../../cards/src/uniqueness.ts';
-import { drawCard, poolProblems, sideSeed, sideSources, sidesByPool, sourceWarnings, type DrawnCard } from '../../../cards/src/sides.ts';
-import { seededRandom } from '../../../cards/src/report.ts';
+import { Drawn, DrawnByPool, cardKey, lineKey, repeatedCards, repeatedLines, type LinedCard } from '../../../cards/src/uniqueness.ts';
+import { poolProblems, sideSources, sidesByPool, sourceWarnings, type DrawnCard } from '../../../cards/src/sides.ts';
+import { balancedSides } from '../../../cards/src/balance.ts';
 
 const songs = (...ids: number[]) => ids.map((id) => ({ id }));
 const card = (id: number, ...lines: number[][]): LinedCard => ({ id, lines: lines.map((l) => songs(...l)) });
-
-/** A card the generator's way: 12 songs from a seeded shuffle of the pool, in 3 lines of 4. */
-function drawFrom(pool: number, id: number, seed: number): LinedCard {
-  const rnd = seededRandom(seed);
-  const ids = Array.from({ length: pool }, (_, i) => i + 1);
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-  return card(id, ids.slice(0, 4), ids.slice(4, 8), ids.slice(8, 12));
-}
 
 test('a line is its songs, whatever their order; a card is all its songs, whatever their lines', () => {
   assert.equal(lineKey(songs(9, 3, 62, 45)), lineKey(songs(3, 9, 45, 62)));
@@ -44,25 +33,19 @@ test('one record for the whole print run: an especial card may not repeat a norm
   assert.equal(drawn.fits(card(492, [10, 11, 12, 13], [14, 15, 16, 17], [59, 52, 43, 19])), false);
 });
 
-test('drawUnique takes the next draw that fits, and fails (nothing printed) when none does', () => {
-  const drawn = new Drawn();
-  drawn.add(card(1, [1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]));
-  const tries: number[] = [];
-  const got = drawUnique((i) => (tries.push(i), i === 0 ? card(2, [4, 3, 2, 1], [20, 21, 22, 23], [24, 25, 26, 27]) : card(2, [30, 31, 32, 33], [34, 35, 36, 37], [38, 39, 40, 41])), drawn);
-  assert.deepEqual(tries, [0, 1], 'the first draw repeats a line, the second fits');
-  assert.equal(got.lines[0][0].id, 30);
-  assert.equal(drawn.fits(got), false, 'and it is now recorded');
-  assert.throws(() => drawUnique(() => card(3, [1, 2, 3, 4], [50, 51, 52, 53], [54, 55, 56, 57]), drawn, 5), /card #3: 5 draws all repeat/);
-  assert.equal(DRAW_ATTEMPTS, 200);
-});
-
-test('a whole run of 699 cards from 70 songs (the study\'s pick) and from 40: no repeated card or line', () => {
-  for (const pool of [70, 40]) {
-    const drawn = new Drawn();
-    const cards = Array.from({ length: 699 }, (_, n) => drawUnique((i) => drawFrom(pool, n + 1, (n + 1) * 1000 + i), drawn));
-    assert.deepEqual(repeatedLines(cards), [], `${pool} songs`);
-    assert.deepEqual(repeatedCards(cards), [], `${pool} songs`);
+test('a whole run, 450 normal and 348 especial sides from the same 70 songs: no repeated card or line', () => {
+  const pool = Array.from({ length: 70 }, (_, i) => i + 1);
+  const drawn = new DrawnByPool();
+  const all: LinedCard[] = [];
+  for (const [type, amount, first] of [['normal', 450, 1], ['especial', 348, 500]] as const) {
+    const record = drawn.of('1');
+    const refs = (lines: number[][]) => lines.map((l) => songs(...l));
+    const sides = balancedSides({ songs: pool, amount, seed: `t-${type}`, fits: (lines) => record.fits({ lines: refs(lines) }), taken: (lines, i) => record.add({ id: first + i, lines: refs(lines) }) });
+    sides.forEach((lines, i) => all.push({ id: first + i, lines: refs(lines) }));
   }
+  assert.equal(all.length, 798);
+  assert.deepEqual(repeatedLines(all), []);
+  assert.deepEqual(repeatedCards(all), []);
 });
 
 test('the reports name every repeat: its songs, the first card and line, and the repeat', () => {
@@ -81,24 +64,17 @@ test('the reports name every repeat: its songs, the first card and line, and the
 /** A repertoire's song: pool 1 is 1–30, pool 2 is 31–60. */
 const pooled = (id: number) => ({ id, ...(id > 30 ? { pool: '2' } : {}) });
 const NORMAL_SIDES = [{ side: 1, pool: '1', label: '1–5' }, { side: 2, pool: '2', label: '6–10' }];
-/** The generator's draw, simplified: the first 12 of a seeded shuffle, in 3 lines of 4. */
-const lines = (songs: readonly { id: number }[], seed: string) => {
-  const rnd = seededRandom([...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
-  const ids = songs.map((s) => s.id);
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-  return [0, 1, 2].map((l) => ids.slice(l * 4, l * 4 + 4).map((id) => ({ id })));
-};
-
 test('each side is drawn from its own pool: side 1 from pool 1, side 2 from pool 2', () => {
-  const songs = Array.from({ length: 60 }, (_, i) => pooled(i + 1));
-  const sources = sideSources(NORMAL_SIDES, songs);
+  const repertoire = Array.from({ length: 60 }, (_, i) => pooled(i + 1));
+  const sources = sideSources(NORMAL_SIDES, repertoire);
   assert.deepEqual(sources.map((s) => [s.side, s.pool, s.songs.length, s.wholeRepertoire]), [[1, '1', 30, false], [2, '2', 30, false]]);
   assert.deepEqual(sourceWarnings('normal', sources), []);
-  const drawn = new DrawnByPool();
-  const cards = Array.from({ length: 30 }, (_, n) => drawCard(n + 1, 'normal', sources, lines, 'seed', drawn));
+  const bySide = sources.map(({ side, songs: from }) => ({ side, sides: balancedSides({ songs: from.map((s) => s.id), amount: 30, seed: `seed-${side}`, maxShared: 8 }) }));
+  const cards: DrawnCard<{ id: number }>[] = Array.from({ length: 30 }, (_, n) => ({
+    id: n + 1,
+    type: 'normal',
+    sides: bySide.map(({ side, sides }) => ({ side, lines: sides[n].map((l) => songs(...l)) })),
+  }));
   for (const card of cards) {
     assert.deepEqual(card.sides.map((s) => s.side), [1, 2]);
     assert.ok(card.sides[0].lines.flat().every((s) => s.id <= 30), `#${card.id}'s side 1 is pool 1's`);
@@ -110,11 +86,6 @@ test('each side is drawn from its own pool: side 1 from pool 1, side 2 from pool
     assert.deepEqual(repeatedLines(sides), []);
     assert.deepEqual(repeatedCards(sides), []);
   }
-});
-
-test("side 1 keeps the seed cards had before sides; side 2 has its own", () => {
-  assert.equal(sideSeed('barrakudes', 12, 1, 0), 'barrakudes-12-bingo-0');
-  assert.equal(sideSeed('barrakudes', 12, 2, 3), 'barrakudes-12-side2-3');
 });
 
 test("a pool with no songs is drawn from the whole repertoire, and said out loud", () => {

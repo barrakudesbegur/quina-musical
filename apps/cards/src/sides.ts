@@ -2,10 +2,10 @@
 // sides is printed from (the normal card's side 1 from pool 1, its side 2 from pool 2, D171), and a repertoire's songs
 // say which pools they are in. Since D268 a song may be in several pools under one id: `pools: ["1", "2"]`. Before it,
 // a song had one, `pool: "1"`, and none was pool 1; during the change a song may carry both, and `pools` wins. So a
-// side 1 and a side 2 may share a song; within one pool, no card or line repeats (uniqueness.ts). Pure and
-// self-contained (type imports only), so the tests run it as it is.
+// side 1 and a side 2 may share a song; within one pool, no card or line repeats (uniqueness.ts). Each type's side is
+// drawn as one balanced group (balance.ts, generate-cards-json.ts). Pure and self-contained (type imports only), so the
+// tests run it as it is.
 import type { CardTypeSideSpec } from './card-types';
-import type { DrawnByPool } from './uniqueness';
 
 /** The pool of a song that names none: a copy of the protocol's `DEFAULT_POOL` (this package builds on its own). */
 export const DEFAULT_POOL = '1';
@@ -91,42 +91,11 @@ export function poolProblems(json: unknown, types: readonly { type: string; side
   return problems;
 }
 
-/** The seed of a side's draw. Side 1 keeps the seed cards had before sides (`<seed>-<id>-bingo-<attempt>`), so the
- * same repertoire and seed still give the same side 1. */
-export const sideSeed = (seed: string, cardId: number, side: number, attempt: number): string =>
-  side === 1 ? `${seed}-${cardId}-bingo-${attempt}` : `${seed}-${cardId}-side${side}-${attempt}`;
-
 /** A drawn card: its number, its type, and its sides in order. */
 export interface DrawnCard<L> {
   id: number;
   type: string;
   sides: { side: number; lines: L[][] }[];
-}
-
-/**
- * Card `id` with every side of its type: each side's lines from its source's songs (`makeLines`: 3 lines of 4 from a
- * seeded draw), drawn again (the next seed) until it repeats no card or line drawn so far from the same pool. Throws
- * when a side can't be drawn (the pool is too small for that many cards).
- */
-export function drawCard<S, L extends { id: number }>(
-  id: number,
-  type: string,
-  sources: readonly SideSource<S>[],
-  makeLines: (songs: readonly S[], seed: string) => L[][],
-  seed: string,
-  drawn: DrawnByPool,
-): DrawnCard<L> {
-  return {
-    id,
-    type,
-    sides: sources.map(({ side, pool, songs }) => {
-      try {
-        return { side, lines: drawn.draw(pool, (attempt) => ({ id, lines: makeLines(songs, sideSeed(seed, id, side, attempt)) })).lines };
-      } catch (error) {
-        throw new Error(`side ${side} (pool ${pool}): ${error instanceof Error ? error.message : String(error)}`);
-      }
-    }),
-  };
 }
 
 /** Each pool's printed sides, as cards of their own (by card number), for the final uniqueness check. A side the

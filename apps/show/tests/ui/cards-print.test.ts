@@ -45,33 +45,27 @@ test('more empty places than cards: the samples go round the cards again; no car
   assert.throws(() => sheetSlots(-1, 6), /amount/);
 });
 
-test('the A4 card is the default (D295): both amounts fill whole A4 sheets, 133 + 100, so no samples', () => {
+test('the A4 card is the default (D295): both amounts fill whole A4 sheets, 150 + 116, so no samples', () => {
   assert.equal(CARD_LAYOUT, 'a4-3');
   const perSheet = CARD_LAYOUTS[CARD_LAYOUT].cols * CARD_LAYOUTS[CARD_LAYOUT].rows;
-  assert.deepEqual(CARD_AMOUNTS.map((a) => sheetSlots(a.amount, perSheet).length), [133, 100]);
+  assert.deepEqual(CARD_AMOUNTS.map((a) => sheetSlots(a.amount, perSheet).length), [150, 116]);
   assert.deepEqual(CARD_AMOUNTS.map((a) => sampleCount(sheetSlots(a.amount, perSheet))), [0, 0]);
   // The A3 layout still prints a whole run, with its own samples (#397–399 on the normal run's last sheets).
   assert.equal(sampleCount(sheetSlots(399, 6)), 3);
 });
 
-/** Each type's cards as a run numbers them: normal 1–399, then especial 400–699. */
-const runCards = () => {
-  let next = 1;
-  return CARD_AMOUNTS.map((a) => {
-    const cards = Array.from({ length: a.amount }, (_, i) => ({ id: next + i, type: a.type }));
-    next += a.amount;
-    return { type: a.type, cards };
-  });
-};
+/** Each type's cards as a run numbers them, from the type's first number: normal 1–450, especial 500–847. */
+const runCards = () =>
+  CARD_AMOUNTS.map((a) => ({ type: a.type, cards: Array.from({ length: a.amount }, (_, i) => ({ id: a.first + i, type: a.type })) }));
 
-test("the A3 test sheets (D306) repeat each type's last cards: normal #394–399, especial #694–699, one sheet each", () => {
+test("the A3 test sheets (D306) repeat each type's last cards: normal #445–450, especial #842–847, one sheet each", () => {
   assert.equal(TEST_SHEET_LAYOUT, 'a3-6');
   const test = CARD_LAYOUTS[TEST_SHEET_LAYOUT];
   assert.equal(test.covers, true, 'the square card with covers');
   const perSheet = test.cols * test.rows;
   assert.deepEqual(TEST_SHEETS.map((t) => [t.type, t.sheets]), [['normal', 1], ['especial', 1]]);
   const numbers = runCards().map(({ type, cards }) => testSheetCards(cards, perSheet, TEST_SHEETS.find((t) => t.type === type)?.sheets ?? 0).map((c) => c.id));
-  assert.deepEqual(numbers, [[394, 395, 396, 397, 398, 399], [694, 695, 696, 697, 698, 699]]);
+  assert.deepEqual(numbers, [[445, 446, 447, 448, 449, 450], [842, 843, 844, 845, 846, 847]]);
   // One sheet each, in number order, no sample: every place is one of those cards.
   for (const ids of numbers) {
     const sheets = sheetSlots(ids.length, perSheet);
@@ -257,7 +251,7 @@ test("every printed side has its heading and its Check label; the title has no �
     [['DESGRACIAT', 'Desgraciat'], ['ESPECIAL', 'Especial']],
   ]);
   assert.equal(CARD_TITLE, 'QUINA QUINA!');
-  assert.deepEqual(CARD_AMOUNTS.map((a) => a.amount), [399, 300], 'normal 1–399, especial 400–699');
+  assert.deepEqual(CARD_AMOUNTS.map((a) => [a.amount, a.first]), [[450, 1], [348, 500]], 'normal #1–450, especial #500–847 (5 Dec)');
 });
 
 test('a Check label or heading, when given, must be text; the generator requires both on every side', () => {

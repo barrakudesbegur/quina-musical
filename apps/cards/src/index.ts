@@ -60,6 +60,13 @@ const problems = [
   ...CARD_AMOUNTS.filter((a) => !Number.isInteger(a.amount) || a.amount <= 0).map(
     (a) => `the amount of "${a.type}" cards must be a whole number from 1 (got ${a.amount})`,
   ),
+  ...CARD_AMOUNTS.flatMap((a, i) => {
+    const before = CARD_AMOUNTS[i - 1];
+    if (!Number.isInteger(a.first) || a.first < 1) return [`the first number of "${a.type}" cards must be a whole number from 1 (got ${a.first})`];
+    if (before && a.first <= before.first + before.amount - 1)
+      return [`"${a.type}" cards start at #${a.first}, inside "${before.type}"'s #${before.first}–${before.first + before.amount - 1}: types run in order and never share a number`];
+    return [];
+  }),
   ...TEST_SHEETS.filter((t) => !Number.isInteger(t.sheets) || t.sheets < 0 || !CARD_AMOUNTS.some((a) => a.type === t.type)).map(
     (t) => `the test sheets of "${t.type}": a type with an amount, and a whole number of sheets from 0 (got ${t.sheets})`,
   ),
@@ -104,11 +111,21 @@ for (const [type, sources] of sourcesByType) for (const warning of sourceWarning
 // One record of what's drawn for each pool, across every type: no line is printed twice from a pool in the whole run
 // (requirements › songs-and-cards).
 const drawn = new DrawnByPool();
-const cardsByType = CARD_AMOUNTS.map((cardAmount, index) => {
-  const startId = sumBy(CARD_AMOUNTS.slice(0, index), 'amount') + 1;
+/** «#445–450», or the numbers one by one when they don't run on. */
+const numbers = (cards: readonly Card[]): string => {
+  const ids = cards.map((c) => c.id);
+  const run = ids.every((id, i) => i === 0 || id === ids[i - 1] + 1);
+  return run && ids.length > 1 ? `#${ids[0]}–${ids[ids.length - 1]}` : ids.map((id) => `#${id}`).join(', ');
+};
+// Each type's sides are drawn as balanced groups (balance.ts), numbered from the type's first number.
+const drawStarted = Date.now();
+const cardsByType = CARD_AMOUNTS.map((cardAmount) => {
   const sources = sourcesByType.get(cardAmount.type) ?? [];
-  return { type: cardAmount.type, cards: generateCardsJson(cardAmount.type, startId, cardAmount.amount, sources, SEED, drawn) };
+  const cards = generateCardsJson(cardAmount.type, cardAmount.first, cardAmount.amount, sources, SEED, drawn);
+  console.log(`Drew ${cardAmount.amount} ${cardAmount.type} cards, ${numbers(cards)}, balanced side by side (balance.ts).`);
+  return { type: cardAmount.type, cards };
 });
+console.log(`Drawn in ${((Date.now() - drawStarted) / 1000).toFixed(1)} s.`);
 
 const allCards = cardsByType.flatMap((cardAmount) => cardAmount.cards);
 // Before writing anything: valid type ids, no card of a type card-types.json doesn't list, and (checked once more on
@@ -126,12 +143,6 @@ if (argv.includes('--check')) {
   console.log('✅ Checked, cards drawn with no repeated card or line; nothing written (--check).');
   process.exit(0);
 }
-/** «#394–399», or the numbers one by one when they don't run on. */
-const numbers = (cards: readonly Card[]): string => {
-  const ids = cards.map((c) => c.id);
-  const run = ids.every((id, i) => i === 0 || id === ids[i - 1] + 1);
-  return run && ids.length > 1 ? `#${ids[0]}–${ids[ids.length - 1]}` : ids.map((id) => `#${id}`).join(', ');
-};
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 // The JSON is written (awaited) before the PDF renderer loads: it needs the native canvas module, which a --check run
 // can do without, and a renderer that fails to load must not lose the JSON the screens read. A proof writes no JSON:

@@ -1,11 +1,8 @@
 import { sortBy } from 'lodash';
-import { shuffleArrayWithSeed } from './utils/arrays';
+import { balancedSides } from './balance';
 import { DrawnByPool } from './uniqueness';
-import { drawCard, type DrawnCard, type SideSource } from './sides';
+import type { DrawnCard, SideSource } from './sides';
 import { printName, type RepertoireSong } from './repertoire';
-
-const LINES = 3;
-const COLUMNS = 4;
 
 /** A song as a card prints it: its print name (D260), the same in cards.json, so the phones show what the card shows. */
 export type CardSong = {
@@ -17,28 +14,15 @@ export type CardSong = {
 /** A printed card as cards.json holds it: `{ id, type, sides: [{ side, lines: [[song × 4] × 3] }] }` (D178). */
 export type Card = DrawnCard<CardSong>;
 
-/** 12 songs from a seeded shuffle of `songs`, in 3 lines of 4, with their print names, each line sorted by title. */
-function makeLines(songs: readonly RepertoireSong[], seed: string): CardSong[][] {
-  const songsPerCard = LINES * COLUMNS;
-  if (songs.length < songsPerCard) {
-    throw new Error(`Not enough songs to generate a card - need at least ${songsPerCard} songs`);
-  }
-  const shuffledSongs = shuffleArrayWithSeed(songs, seed);
-  return Array.from({ length: LINES }, (_, i) => {
-    const start = i * COLUMNS;
-    return sortBy(
-      shuffledSongs.slice(start, start + COLUMNS).map((song): CardSong => ({ id: song.id, ...printName(song) })),
-      'title'
-    );
-  });
-}
+/** The seed of one side's balanced draw: each type's side has its own. */
+export const sideSeed = (seed: string, type: string, side: number): string => `${seed}-${type}-side${side}`;
 
 /**
  * `amount` cards of one type, numbered from `startId`, each with the sides `sources` give (sides.ts: each from its
- * pool's songs). Each side is drawn again (the next seed) until it repeats no card and no line drawn so far from its
- * pool (uniqueness.ts), and the run fails if one can't be: pass the same `drawn` to every type, so lines are unique
- * across the whole print run. Side 1's first draw keeps its old seed (`<seed>-<id>-bingo-0`), so the same repertoire
- * and seed give the same side 1 as before sides.
+ * pool's songs). Each side of the type is drawn as one group (balance.ts): every song on as many cards as the others,
+ * lines that share as few songs as possible, the cards sold first (the lowest numbers) the cleanest. Pass the same
+ * `drawn` to every type, so no card or line is printed twice from a pool across the whole print run (uniqueness.ts).
+ * Each line is sorted by title, as printed. Throws (nothing printed) when a side can't be drawn.
  */
 export function generateCardsJson(
   type: string,
@@ -48,6 +32,36 @@ export function generateCardsJson(
   seed: string,
   drawn: DrawnByPool = new DrawnByPool()
 ): Card[] {
-  const ids = Array.from({ length: amount }, (_, i) => startId + i);
-  return ids.map((id) => drawCard(id, type, sources, makeLines, seed, drawn));
+  const asRefs = (lines: number[][]) => lines.map((line) => line.map((id) => ({ id })));
+  const sides = sources.map(({ side, pool, songs }) => {
+    const record = drawn.of(pool);
+    const byId = new Map(songs.map((s) => [s.id, s]));
+    try {
+      const drawnSides = balancedSides({
+        songs: songs.map((s) => s.id),
+        amount,
+        seed: sideSeed(seed, type, side),
+        fits: (lines) => record.fits({ lines: asRefs(lines) }),
+        taken: (lines, i) => record.add({ id: startId + i, lines: asRefs(lines) }),
+      });
+      return {
+        side,
+        cards: drawnSides.map((lines) =>
+          lines.map((line) =>
+            sortBy(
+              line.map((id): CardSong => ({ id, ...printName(byId.get(id)!) })),
+              'title'
+            )
+          )
+        ),
+      };
+    } catch (error) {
+      throw new Error(`card type "${type}", side ${side} (pool ${pool}): ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
+  return Array.from({ length: amount }, (_, i) => ({
+    id: startId + i,
+    type,
+    sides: sides.map(({ side, cards }) => ({ side, lines: cards[i] })),
+  }));
 }
