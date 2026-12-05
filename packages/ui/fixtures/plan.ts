@@ -1,9 +1,11 @@
 // A sample Game plan for demos and tests, shaped like a real night's (docs/event.md "Prizes and sponsors"). The
 // prizes are generic and the sponsors placeholders: the real ones come from the organizers' sheet through Admin's
 // JSON import, and never live in this public repo.
-// - Each Quina wins a hamper of 17–19 prizes: one headline prize (a ham or an appliance; the Quina Especial's is a
-//   TV, and the last Quina has two), 12 Christmas staples the club buys, and 4–6 sponsors' vouchers or products.
-// - Each Line wins something small: a bottle of white wine, a fuet, neules and a small sponsor's prize.
+// - Each Quina wins a hamper of 6–8 prizes: one headline prize (a ham or an appliance; the Quina Especial's is a TV,
+//   and the last Quina has two), 4–6 sponsors' vouchers or products, and the club's «Lot de Nadal»: the small things
+//   it buys are one prize, as in the real plan (the user, 5 Dec 2026: "our prizes should be in 1 item when they are
+//   small things (medium/big get separated)").
+// - Each Line wins the club's «Ampolla de vi, fuet i neules» (one prize) and a small sponsor's prize.
 // - Round 5 is the Quina del Desgraciat (one hamper, the last card standing's, and no Line); round 7 the Quina
 //   Especial.
 // - The sides (D193, as Admin's defaults): the first five normal rounds (Quines 1–5: plan rounds 1–4 and 6) play the
@@ -64,22 +66,8 @@ const gifts = (count: number, from: number): Prize[] =>
     return item(title, GIVERS[(from + k) % GIVERS.length], detail);
   });
 
-/** The 12 staples in every hamper (two wines): what the club buys, plus its own T-shirt. Odd rounds' hampers have
- * panettone and oranges, even ones chocolates and a pineapple, as in real hampers. */
-const staples = (odd: boolean): Prize[] => [
-  item('Xocolata'),
-  item(odd ? 'Panettone' : 'Bombons'),
-  item('Torró'),
-  item('Neules'),
-  item('Vi negre'),
-  item('Vi blanc'),
-  item('Cava'),
-  item(odd ? 'Taronges' : 'Pinya'),
-  item("Paquet d'arròs"),
-  item('Tomàquet'),
-  item('Fuet'),
-  item('Samarreta de Barrakudes', 'barrakudes'),
-];
+/** What the club buys for every hamper, as one prize (the real plan's): the small things and its own T-shirt. */
+const LOT_DE_NADAL = (): Prize => item('Lot de Nadal', null, 'Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes');
 
 /** Each Quina's headline prizes, by round number. */
 const HEADLINES: Readonly<Record<number, Prize[]>> = {
@@ -96,19 +84,14 @@ const HEADLINES: Readonly<Record<number, Prize[]>> = {
 /** How many sponsors' gifts each hamper holds (4–6), by round number. */
 const GIFT_COUNTS: Readonly<Record<number, number>> = { 1: 5, 2: 6, 3: 4, 4: 5, 5: 6, 6: 4, 7: 6, 8: 4 };
 
-/** A Line's prize: small, the same staples each time, and a different small sponsor's prize. */
+/** A Line's prizes: the club's small things as one prize, and a different small sponsor's prize. */
 const LINE_GIFTS: readonly (readonly [string, string])[] = [
   ['Pa de pessic', 'forn-del-poble'],
   ['Val de 10 €', 'botiga-esports'],
   ['Coca de vidre', 'forn-del-poble'],
   ['Tassa', 'restaurant-port'],
 ];
-const line = (i: number): Prize[] => [
-  item('Ampolla de vi blanc', i % 2 ? 'patrocinador-2' : 'patrocinador-1', null, true),
-  item('Fuet'),
-  item('Neules'),
-  item(...LINE_GIFTS[i % LINE_GIFTS.length]),
-];
+const line = (i: number): Prize[] => [item('Ampolla de vi, fuet i neules'), item(...LINE_GIFTS[i % LINE_GIFTS.length])];
 
 /** Where each round's gifts start in the turn, so every sponsor and gift comes up across the night. */
 const giftsFrom = (number: number): number => Array.from({ length: number - 1 }, (_, k) => GIFT_COUNTS[k + 1]).reduce((a, b) => a + b, 0);
@@ -123,7 +106,7 @@ export const SAMPLE_PLAN: GamePlan = {
   rounds: Array.from({ length: 8 }, (_, i) => {
     const number = i + 1;
     const kind = KINDS[number] ?? 'normal';
-    const hamper = [...HEADLINES[number], ...staples(number % 2 === 1), ...gifts(GIFT_COUNTS[number], giftsFrom(number))];
+    const hamper = [...HEADLINES[number], ...gifts(GIFT_COUNTS[number], giftsFrom(number)), LOT_DE_NADAL()];
     // The Desgraciat round has no Line: its one bundle (`bingo`) is the last card standing's prize.
     // Its Quina number: the normal rounds count on their own (the specials have none).
     const quina = Array.from({ length: number }, (_, j) => KINDS[j + 1] ?? 'normal').filter((k) => k === 'normal').length;

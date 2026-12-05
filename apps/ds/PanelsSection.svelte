@@ -21,16 +21,17 @@
   /** The projector shows only what it draws: the prize card (P7, P11). */
   const projector = $derived(density === 'projector');
 
+  // The club's small things are one prize, as the real plan has them (the user, 5 Dec 2026: "our prizes should be in 1
+  // item when they are small things (medium/big get separated)").
   const LINE = [
     { title: 'Entrada al spa per a 2', detail: null, sponsor: '[Patrocinador 1]', headline: true },
-    { title: 'Fuet', detail: null, sponsor: null, headline: false },
-    { title: 'Neules', detail: null, sponsor: null, headline: false },
+    { title: 'Ampolla de vi, fuet i neules', detail: null, sponsor: null, headline: false },
     { title: 'Coca de vidre', detail: null, sponsor: 'Forn del poble', headline: false },
   ];
   const BINGO = [
     { title: 'Pernil', detail: null, sponsor: 'Carnisseria Puig', headline: true },
-    ...['Xocolata', 'Panettone', 'Torró', 'Neules', 'Vi negre', 'Cava', 'Taronges'].map((title) => ({ title, detail: null, sponsor: null, headline: false })),
     { title: 'Sopar per a dos', detail: 'Menú de migdia o de vespre', sponsor: 'Restaurant La Riera', headline: false },
+    { title: 'Lot de Nadal', detail: 'Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes', sponsor: null, headline: false },
   ];
   const LONG = [{ title: 'All I Want for Christmas Is You: un SUPERESTRELLA-pack de nadal', detail: null, sponsor: 'Associació de Comerciants i Restauradors de Begur', headline: true }];
 
@@ -97,7 +98,7 @@
     {#snippet t1()}<Ticket kind="line" prizes={LINE} label="Premi de línia" empty="Sense premi" />{/snippet}
     {@render cell('Ticket · line: the headline, the perforation, the rest', t1)}
     {#snippet t2()}<Ticket kind="bingo" prizes={BINGO} label="Premi de quina" empty="Sense premi" />{/snippet}
-    {@render cell('Ticket · bingo: a hamper’s staples on one run, each sponsor on its own line', t2)}
+    {@render cell('Ticket · bingo: the headline, then each prize on its own line (the club’s small things are one prize, «Lot de Nadal», 5 Dec)', t2)}
     {#snippet t3()}<Ticket kind="standing" prizes={LONG} label="Premi de l'últim dempeus" empty="Sense premi" />{/snippet}
     {@render cell('Ticket · standing, no rest: no perforation; a long name (R9)', t3)}
     {#snippet t4()}<Ticket kind="line" prizes={[]} label="Premi de línia" empty="Sense premi" />{/snippet}

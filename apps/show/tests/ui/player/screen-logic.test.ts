@@ -288,9 +288,10 @@ test('prizes and the planned times come from the plan and the winners', () => {
   assert.deepEqual(rounds[2].lines[0].ownCardIds, [], 'nobody else\'s card is named');
   assert.equal(rounds[2].lines[1].won, false);
   assert.deepEqual(prizeRounds(PUBLIC, state, [57, 9])[2].lines[0].ownCardIds, [57], 'only the phone\'s own cards');
-  assert.deepEqual(rounds[2].lines[0].headline, [{ title: 'Ampolla de vi blanc', detail: null, sponsor: '[Patrocinador 1]', club: false, logo: null }]);
-  assert.equal(rounds[2].lines[0].others.length, 3, 'the rest of the bundle, after the headline prize');
-  assert.equal(rounds[2].lines[1].others.length, 16, "the rest of the Quina's hamper");
+  // The club's small things as one prize lead the Line (no headline set: the first is it).
+  assert.deepEqual(rounds[2].lines[0].headline, [{ title: 'Ampolla de vi, fuet i neules', detail: null, sponsor: null, club: true, logo: null }]);
+  assert.equal(rounds[2].lines[0].others.length, 1, 'the rest of the bundle, after the headline prize');
+  assert.equal(rounds[2].lines[1].others.length, 5, "the rest of the Quina's hamper");
   assert.equal(rounds[6].kind, 'special');
   const interval = playing({ scene: 'interval', interval: { nextRound: 4, guideEndMs: T } });
   assert.equal(focusRoundNumber(interval), 4);
@@ -315,7 +316,7 @@ test('the feed\'s plan is checked as a public plan: locked rounds stay locked, j
   const plan = planOf(state);
   assert.ok(plan);
   assert.deepEqual(plan.rounds.map((r) => r.revealed), [true, true, true, false, false, false, false, false]);
-  assert.equal(plan.rounds[0].line?.[0].title, 'Ampolla de vi blanc');
+  assert.equal(plan.rounds[0].line?.[0].title, 'Ampolla de vi, fuet i neules');
   assert.equal(plan.rounds[3].line, undefined);
   assert.equal('cheatSheet' in plan, false, 'never a cheat sheet');
   // A locked round that carries prizes anyway: they are dropped, never shown.

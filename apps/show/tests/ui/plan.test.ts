@@ -43,38 +43,40 @@ test('the sample plan is a valid version 3 plan with bundles', () => {
     ],
   );
   const desgraciat = SAMPLE_PLAN.rounds[4];
-  assert.ok(desgraciat.line.length === 0 && desgraciat.bingo.length >= 17, "the Desgraciat round: no Line, the last card standing's hamper");
+  assert.ok(desgraciat.line.length === 0 && desgraciat.bingo.length >= 6, "the Desgraciat round: no Line, the last card standing's hamper");
   assert.equal(SAMPLE_PLAN.rounds[7].bingo.filter((p) => p.headline).length, 2, 'the last Quina has two headline prizes');
 });
 
-/** The 12 staples in every sample hamper (docs/event.md "Prizes and sponsors"), the fruit and the sweet varying. */
-const STAPLES = ['Xocolata', 'Torró', 'Neules', 'Vi negre', 'Vi blanc', 'Cava', "Paquet d'arròs", 'Tomàquet', 'Fuet', 'Samarreta de Barrakudes'];
+/** The club's small things in every sample hamper, as one prize (as the real plan's; the user, 5 Dec 2026: "our prizes
+ * should be in 1 item when they are small things (medium/big get separated)"). */
+const LOT = { title: 'Lot de Nadal', detail: 'Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes' };
 
-test('the sample plan has real-sized bundles: a 17–19-prize hamper per Quina, a small Line, placeholder sponsors only', () => {
+test("the sample plan has real-sized bundles: a hamper of 6–8 prizes per Quina with the club's small things as one, a small Line, placeholder sponsors only", () => {
   const sponsorName = (id: string | null) => SAMPLE_PLAN.sponsors.find((s) => s.id === id)?.name;
   for (const round of SAMPLE_PLAN.rounds) {
     const at = `round ${round.number}`;
     const hamper = round.bingo;
-    // The hamper (the Desgraciat round's too, in its `bingo` bundle): 17–19 prizes, the plan's limit far off.
-    assert.ok(hamper.length >= 17 && hamper.length <= 19 && hamper.length <= 40, `${at}: ${hamper.length} prizes in the hamper`);
+    // The hamper (the Desgraciat round's too, in its `bingo` bundle): the headline prize(s), 4–6 sponsors' gifts and
+    // the club's «Lot de Nadal», the plan's limit far off.
+    assert.ok(hamper.length >= 6 && hamper.length <= 8 && hamper.length <= 40, `${at}: ${hamper.length} prizes in the hamper`);
     const { headline, others } = splitBundle(hamper);
     assert.deepEqual(headline, hamper.filter((p) => p.headline), `${at}: headline prizes marked and first`);
     assert.equal(headline.length, round.number === 8 ? 2 : 1, `${at}: one headline prize (two in the last Quina)`);
     if (round.kind === 'special') assert.equal(headline[0].title, 'Televisor', 'the Especial is played for a TV');
-    for (const title of STAPLES) assert.ok(others.some((p) => p.title === title), `${at}: ${title}`);
-    assert.ok(others.some((p) => p.title === 'Panettone' || p.title === 'Bombons') && others.some((p) => p.title === 'Taronges' || p.title === 'Pinya'), `${at}: a sweet and a fruit`);
-    assert.equal(others.filter((p) => !p.sponsorId).length, 11, `${at}: the club's 11 staples (its T-shirt is its own gift)`);
+    const club = others.filter((p) => !p.sponsorId);
+    assert.deepEqual(club.map((p) => ({ title: p.title, detail: p.detail })), [LOT], `${at}: the club's small things, one prize, last`);
+    assert.equal(hamper.at(-1)?.title, LOT.title);
     const gifts = others.filter((p) => p.sponsorId && p.sponsorId !== 'barrakudes');
     assert.ok(gifts.length >= 4 && gifts.length <= 6, `${at}: ${gifts.length} sponsors' vouchers or products`);
     assert.equal(new Set(gifts.map((p) => p.sponsorId)).size, gifts.length, `${at}: each gift from a different sponsor`);
-    // The Line: something small (a bottle of white wine, a fuet, neules and a small sponsor's prize); none in the Desgraciat round.
+    // The Line: the club's small things as one prize and a small sponsor's prize; none in the Desgraciat round.
     if (round.kind === 'desgraciat') assert.deepEqual(round.line, [], `${at}: no Line`);
     else {
-      assert.deepEqual(round.line.map((p) => p.title).slice(0, 3), ['Ampolla de vi blanc', 'Fuet', 'Neules'], `${at}: the Line's prize`);
-      assert.equal(round.line.length, 4);
-      assert.ok(round.line[0].headline && round.line[3].sponsorId, `${at}: the wine leads, a small sponsor's prize closes`);
+      assert.deepEqual(round.line.map((p) => [p.title, p.sponsorId]).slice(0, 1), [['Ampolla de vi, fuet i neules', null]], `${at}: the Line's prize`);
+      assert.equal(round.line.length, 2);
+      assert.ok(round.line[1].sponsorId, `${at}: a small sponsor's prize closes it`);
     }
-    for (const p of [...round.line, ...round.bingo]) assert.ok(!p.sponsorId || sponsorName(p.sponsorId), `${at}: ${p.title}'s sponsor is in the plan`);
+  for (const p of [...round.line, ...round.bingo]) assert.ok(!p.sponsorId || sponsorName(p.sponsorId), `${at}: ${p.title}'s sponsor is in the plan`);
   }
   // Made-up sponsors only: bracketed placeholders, obviously generic ones, or the club itself. Never a real business.
   for (const s of SAMPLE_PLAN.sponsors) assert.match(s.name, /^(\[Patrocinador \d+\]|Barrakudes|Forn del poble|Botiga d'esports|Restaurant del port)$/, s.name);

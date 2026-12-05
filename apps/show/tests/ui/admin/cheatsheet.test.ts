@@ -18,15 +18,17 @@ test('every round with both bundles, their sponsors and the special flag', () =>
   assert.equal(r1.label, 'Quina 1');
   assert.equal(r1.special, false);
   assert.deepEqual(r1.prizes.map((p) => [p.kind, p.label, p.items.length]), [
-    ['line', 'Premi de línia', 4],
-    ['bingo', 'Premi de quina', 18],
+    ['line', 'Premi de línia', 2],
+    ['bingo', 'Premi de quina', 7],
   ]);
-  assert.deepEqual(r1.prizes[0].items[0], { title: 'Ampolla de vi blanc', detail: null, sponsor: '[Patrocinador 1]', headline: true });
-  assert.deepEqual(r1.prizes[1].items.map((i) => i.headline), [true, ...Array(17).fill(false)]);
+  // The club's small things are one prize (as the real plan's; the user, 5 Dec 2026), with no sponsor: the Line's first,
+  // so its headline when none is set.
+  assert.deepEqual(r1.prizes[0].items[0], { title: 'Ampolla de vi, fuet i neules', detail: null, sponsor: null, headline: true });
+  assert.deepEqual(r1.prizes[1].items.map((i) => i.headline), [true, ...Array(6).fill(false)]);
   assert.deepEqual(m.rounds[7].prizes[1].items.slice(0, 3).map((i) => [i.title, i.headline]), [
     ['Pernil', true],
     ['Planxa de cuina', true],
-    ['Xocolata', false],
+    ['Trencaclosques', false],
   ]);
   assert.deepEqual(m.rounds[6].prizes[1].items[0], { title: 'Televisor', detail: '50 polzades', sponsor: '[Patrocinador 2]', headline: true });
   assert.equal(m.rounds[6].special, true);

@@ -45,7 +45,7 @@ test("a bundle on the page: every prize in the organizers' order, none set apart
   const quina = prizeRounds(PUBLIC, playing())[2].lines[1];
   const planned = SAMPLE_PLAN.rounds[2].bingo;
   assert.deepEqual(quina.items.map((p) => p.title), planned.map((p) => p.title), "the plan's order, headline included");
-  assert.equal(quina.items.length, 17, "Quina 3's hamper: the ham, 12 staples, 4 sponsors' gifts");
+  assert.equal(quina.items.length, 6, "Quina 3's hamper: the ham, 4 sponsors' gifts, the club's «Lot de Nadal»");
   assert.equal(quina.items[0].title, 'Pernil');
   assert.equal(PRIZE_STRINGS.some((k) => k in S), false, 'no count, no «I també:» line');
 });
@@ -53,11 +53,15 @@ test("a bundle on the page: every prize in the organizers' order, none set apart
 test('Barrakudes gives a prize no sponsor gave, or one the plan credits to the club: its logo, not a gift', () => {
   const plan = { ...PUBLIC, sponsors: PUBLIC.sponsors.map((s) => (s.id === 'patrocinador-1' ? { ...s, logo: '/media/0123456789abcdef0123456789abcdef.png' } : s)) };
   const rounds = prizeRounds(plan, playing());
-  assert.deepEqual(rounds[2].lines[0].items[0], { title: 'Ampolla de vi blanc', detail: null, sponsor: '[Patrocinador 1]', club: false, logo: '/media/0123456789abcdef0123456789abcdef.png' });
-  const staple = rounds[2].lines[1].items.find((p) => p.title === 'Xocolata');
-  assert.deepEqual([staple?.club, staple?.logo, staple?.sponsor], [true, null, null], 'no sponsor: the club');
-  const shirt = rounds[2].lines[1].items.find((p) => p.title === 'Samarreta de Barrakudes');
-  assert.deepEqual([shirt?.club, shirt?.sponsor], [true, 'Barrakudes'], `the plan's «${CLUB_SPONSOR_ID}» sponsor is the club`);
+  assert.deepEqual(rounds[2].lines[1].items[0], { title: 'Pernil', detail: null, sponsor: '[Patrocinador 1]', club: false, logo: '/media/0123456789abcdef0123456789abcdef.png' });
+  // The club's small things are one prize each (the user, 5 Dec 2026), with no sponsor: the club's.
+  const wine = rounds[2].lines[0].items[0];
+  assert.deepEqual([wine?.title, wine?.club, wine?.logo, wine?.sponsor], ['Ampolla de vi, fuet i neules', true, null, null], 'no sponsor: the club');
+  const lot = rounds[2].lines[1].items.find((p) => p.title === 'Lot de Nadal');
+  assert.deepEqual([lot?.club, lot?.sponsor, lot?.detail], [true, null, 'Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes']);
+  const credited = { ...plan, rounds: plan.rounds.map((r) => (r.number === 3 && r.bingo ? { ...r, bingo: r.bingo.map((p, i) => (i === 1 ? { ...p, sponsorId: CLUB_SPONSOR_ID } : p)) } : r)) };
+  const gift = prizeRounds(credited, playing())[2].lines[1].items[1];
+  assert.deepEqual([gift?.club, gift?.sponsor], [true, 'Barrakudes'], `the plan's «${CLUB_SPONSOR_ID}» sponsor is the club`);
   assert.deepEqual([prizeBadge({ club: true, logo: null }), prizeBadge({ club: false, logo: '/media/x.png' }), prizeBadge({ club: false, logo: null })], ['club', 'sticker', 'name']);
   assert.deepEqual(rounds[4].lines.map((l) => l.items.length), [0], 'a locked round: not even how many');
 });

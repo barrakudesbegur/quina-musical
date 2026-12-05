@@ -195,8 +195,9 @@ test('round prize bundles from the plan, headline prizes first, or why not', () 
   assert.equal(r.status, 'ok');
   if (r.status === 'ok') {
     assert.equal(r.prizes.kind, 'special');
-    assert.equal(r.prizes.line[0].sponsor, '[Patrocinador 1]');
-    assert.deepEqual(r.prizes.bingo.map((p) => [p.title, p.headline]).slice(0, 2), [['Televisor', true], ['Xocolata', false]]);
+    assert.equal(r.prizes.line[0].sponsor, null, "the club's own: «Ampolla de vi, fuet i neules», one prize");
+    assert.equal(r.prizes.line[1].sponsor, 'Forn del poble');
+    assert.deepEqual(r.prizes.bingo.map((p) => [p.title, p.headline]).slice(0, 2), [['Televisor', true], ['Jersei', false]]);
     assert.equal(r.prizes.bingo.length, SAMPLE_PLAN.rounds[6].bingo.length);
   }
   const plan = structuredClone(SAMPLE_PLAN);
