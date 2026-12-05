@@ -19,7 +19,8 @@
   <p class="ds-prose">
     A page’s section title: small capitals in the text face (never Londrina at this size), tracked, in the soft text
     colour, balanced. Props: <code>label</code>, <code>note</code> (quiet words after it, plain case),
-    <code>level</code> (h2–h4, h3 by default), <code>trailing</code> (a snippet on the same line). A field whose label
+    <code>level</code> (h2–h4, h3 by default), <code>trailing</code> (a snippet on the same line, a word space after the
+    words, wrapping under them when the line is full). A field whose label
     reads as a section title is TextField’s <code>labelLook="caps"</code>, which wears the same class. A drawer’s own big
     title is the sheet’s, not this.
   </p>
@@ -30,10 +31,18 @@
     {@render cell('with its note («· tria’n 1»: a product group’s rule)', withNote)}
     {#snippet trailing()}
       <SectionTitle label="Amb què?" note="tria’n 1">
-        {#snippet trailing()}<span class="ds-section-title__missing"> Tria’n un primer</span>{/snippet}
+        {#snippet trailing()}<span class="ds-section-title__missing">Tria’n un primer</span>{/snippet}
       </SectionTitle>
     {/snippet}
-    {@render cell('with something trailing (a group missing its pick: «Tria’n un primer»)', trailing)}
+    {@render cell('with something trailing (a group missing its pick: «Tria’n un primer»): a word space after the words, spaced by the title itself', trailing)}
+    {#snippet trailingNarrow()}
+      <div style:inline-size="11rem">
+        <SectionTitle label="Amb què?" note="tria’n 1">
+          {#snippet trailing()}<span class="ds-section-title__missing">Tria’n un primer</span>{/snippet}
+        </SectionTitle>
+      </div>
+    {/snippet}
+    {@render cell('trailing in a 176 px column: it wraps under the words', trailingNarrow)}
     {#snippet field()}<TextField label="Com et cridem?" labelLook="caps" labelNote="opcional" placeholder="El teu nom" bind:value={name} />{/snippet}
     {@render cell('TextField’s caps label: the same class, still the input’s <label>', field)}
     {#snippet field2()}<TextField label="Un altre lloc" labelLook="caps" placeholder="Per exemple: vora la porta" bind:value={place} />{/snippet}

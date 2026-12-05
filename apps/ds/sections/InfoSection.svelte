@@ -1,5 +1,6 @@
 <!--
-  The phone's Info drawer pieces (the user, 4 Dec 2026): B16 TitleRule, the title that is also a separator (every colour,
+  The phone's Info drawer pieces (the user, 4 Dec 2026): its «Horari | Premis» tabs (TabPanels over the SegmentedControl,
+  as InfoDrawer draws them: the clock and the trophy), B16 TitleRule, the title that is also a separator (every colour,
   both sizes, a long label in a narrow column), and the Premis page's bundle (apps/player/components/PrizeBundle.svelte):
   one list in the organizers' order, none highlighted, each prize beside its giver (Barrakudes's logo for the club's own,
   a sponsor's name plate while it has no file), won by someone, won by one of the phone's cards, and locked. Captions in
@@ -10,6 +11,8 @@
   import TitleRule from '../../../packages/ui/components/TitleRule.svelte';
   import type { ChipColor } from '../../../packages/ui/components/control-types.ts';
   import PrizeBundle from '../../player/components/PrizeBundle.svelte';
+  import TabPanels from '../../player/ordering/components/TabPanels.svelte';
+  import { SHELL_O } from '../../player/ordering/strings-shell.ts';
   import type { SavedCard } from '../../player/logic/storage.ts';
   import type { PrizeItem, PrizeLine } from '../../player/logic/view.ts';
 
@@ -32,6 +35,14 @@
     ownCardIds,
   });
   const MINE: SavedCard[] = [{ id: 57, color: 3, name: null, addedAtMs: 0 }];
+  /** Info's tabs, as InfoDrawer gives them. */
+  const INFO_TABS = [
+    { id: 'horari', label: SHELL_O.infoTabs.horari, icon: 'clock' },
+    { id: 'premis', label: SHELL_O.infoTabs.premis, icon: 'trophy' },
+  ] as const;
+  type InfoTabId = (typeof INFO_TABS)[number]['id'];
+  let onSchedule = $state<InfoTabId>('horari');
+  let onPrizes = $state<InfoTabId>('premis');
   const COLORS: { color: ChipColor; label: string }[] = [
     { color: 'gold', label: 'Línia' },
     { color: 'orange', label: 'Quina' },
@@ -40,7 +51,27 @@
 </script>
 
 <section class="ds-gallery__section" aria-labelledby="info-drawer">
-  <h2 id="info-drawer">B16 · TitleRule, and the Premis page’s bundle</h2>
+  <h2 id="info-drawer">Info’s tabs, B16 · TitleRule, and the Premis page’s bundle</h2>
+  <p class="ds-prose">
+    The «Info» corner opens one drawer with «Horari | Premis» as tabs (TabPanels: the SegmentedControl in tabs mode, the
+    clock and the trophy before the words, sticking to the top of the drawer as its views scroll under them); a change
+    turns the page (<code>info-tab</code>: the new view slides 24 px in from the side of the tab chosen).
+  </p>
+  <div class="ds-gallery__grid ds-gallery__grid--info">
+    {#snippet tabsPanel(id: InfoTabId)}<p class="ds-info__panel">{id === 'horari' ? 'Les quines de la nit, amb la seva hora.' : 'Els premis de cada quina.'}</p>{/snippet}
+    {#snippet schedule()}
+      <div class="ds-info__column ds-info__sheet">
+        <TabPanels tabs={INFO_TABS} value={onSchedule} onchange={(tab) => (onSchedule = tab)} label={SHELL_O.infoTabsLabel} idPrefix="ds-info-a" panel={tabsPanel} />
+      </div>
+    {/snippet}
+    {@render cell('on Horari (tap Premis: the page turns)', schedule)}
+    {#snippet prizes()}
+      <div class="ds-info__column ds-info__sheet">
+        <TabPanels tabs={INFO_TABS} value={onPrizes} onchange={(tab) => (onPrizes = tab)} label={SHELL_O.infoTabsLabel} idPrefix="ds-info-b" panel={tabsPanel} />
+      </div>
+    {/snippet}
+    {@render cell('on Premis', prizes)}
+  </div>
   <p class="ds-prose">
     TitleRule is a section’s title and its separator at once: full width, the label in a pill of its colour, a rule of the
     same colour out to each edge. Props: <code>color</code> (a palette), <code>size</code> (m, l), <code>level</code> (h2–h4).
@@ -83,6 +114,20 @@
     .ds-info__column {
       inline-size: min(100%, 358px);
       justify-self: center;
+    }
+
+    /* The drawer's ground behind the tabs (they paint the same colour as they stick: no seam). */
+    .ds-info__sheet {
+      box-sizing: border-box;
+      padding: var(--space-2) var(--space-4) var(--space-4);
+      border-radius: var(--radius-xl);
+      background: var(--sheet-bg, var(--color-bg));
+    }
+
+    .ds-info__panel {
+      margin: 0;
+      color: var(--color-text);
+      text-wrap: pretty;
     }
   }
 </style>

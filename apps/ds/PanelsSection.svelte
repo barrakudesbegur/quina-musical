@@ -140,7 +140,7 @@
   </p>
   <div class="ds-gallery__grid">
     {#if phone}
-      {#each [['bottom', 'origin bottom (Ajustos, Afegir cartró)'], ['left', 'origin left: out of Premis’s corner'], ['right', 'origin right: out of Horari’s corner']] as const as [origin, caption] (origin)}
+      {#each [['bottom', 'origin bottom (Ajustos, Afegir cartró)'], ['left', 'origin left: out of Info’s corner (Horari | Premis)'], ['right', 'origin right: out of Barra’s corner (Menú | Comandes)']] as const as [origin, caption] (origin)}
         {#snippet s()}<Button color="navy" size="s" label="Obre" onclick={() => (sheet = origin)} />{/snippet}
         {@render cell(caption, s)}
       {/each}
@@ -159,7 +159,7 @@
 
 {#if sheet}
   <Sheet
-    title={sheet === 'side-right' ? 'Menú' : stiff ? 'Afegir cartró' : longTitle ? 'La teva comanda' : 'Horari'}
+    title={sheet === 'side-right' ? 'Menú' : stiff ? 'Afegir cartró' : longTitle ? 'La teva comanda' : sheet === 'left' ? 'Info' : sheet === 'right' ? 'Barra' : 'Ajustos'}
     subtitle={sheet === 'side-right' ? 'Tauleta · Quina 3' : null}
     origin={sheet}
     depth={stacked ? 'under' : 'top'}

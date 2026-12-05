@@ -4,7 +4,8 @@
  * Cistella's «Com t'ho donem?», «Com et cridem?» (TextField's caps label wears the same class), «Dades de la
  * targeta», the table map's «Un altre lloc», the legal texts' «Condicions de venda» (the fix round of 4 Dec: they
  * didn't look alike). A drawer's own big title is the sheet's, not this. `.section-title__note`: quiet words after it
- * in plain case («· opcional», a group's rule «· tria'n 1»).
+ * in plain case («· opcional», a group's rule «· tria'n 1»). `[data-trailing]`: something after the words on the same
+ * line (a group's «Tria'n un primer», a stage's count), a word space after them, wrapping under them when full.
  */
 
 @layer components {
@@ -23,6 +24,15 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   text-wrap: balance;
+}
+
+/* The words, the note and the trailing piece as one wrapping row, a word space apart (the note's own leading space
+   collapses in the row: the gap is it). */
+.section-title[data-trailing] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
 }
 
 .section-title__note {

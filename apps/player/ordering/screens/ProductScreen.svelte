@@ -493,14 +493,7 @@
     }
 
     /* A group's title is a SectionTitle (as every section title: fix round, 4 Dec), its rule as the title's note, and
-       «Tria'n un primer» after them on the same line while the group is ringed. */
-    .product__group :global(.product__group-title) {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      column-gap: var(--space-1);
-    }
-
+       «Tria'n un primer» its trailing piece on the same line while the group is ringed (SectionTitle spaces it). */
     .product__missing {
       color: var(--color-red-bright);
       font-family: var(--font-body);

@@ -717,13 +717,8 @@
     padding-block-start: 0;
   }
 
-  /* A stage's header is a SectionTitle (as every section title: fix round, 4 Dec), its count rolling after it. */
-  .order-page__section :global(.order-page__section-title) {
-    display: flex;
-    align-items: baseline;
-    gap: 0.35em;
-  }
-
+  /* A stage's header is a SectionTitle (as every section title: fix round, 4 Dec), its count rolling after it as its
+     trailing piece (SectionTitle spaces it). */
   /* The stage's colour as a dot before its name (never alone: the name says it). */
   .order-page__section :global(.order-page__section-title)::before {
     content: '';
