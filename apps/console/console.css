@@ -2084,6 +2084,29 @@
     'next next next next next next';
 }
 
+/* The user, 5 Dec 2026: "the anunci and llancament buttons can be made taller, and the introuduccio a bit smaller". The
+   doors' «Llançament» line and «Començar la nit» (the same big place as «Introducció») follow, so the two scenes match;
+   the Efectes pads keep their size */
+@media (orientation: landscape) and (min-width: 48rem) {
+  .thumb-cluster[data-layout='break'] {
+    grid-template-rows: minmax(0, 0.85fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+
+  .thumb-cluster[data-layout='doors'] {
+    grid-template-rows: minmax(0, 0.5fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+
+@media (orientation: portrait), (max-width: 47.99rem) {
+  .thumb-cluster[data-layout='break'] {
+    grid-template-rows: minmax(8rem, auto) auto auto;
+  }
+
+  .thumb-cluster[data-layout='doors'] {
+    grid-template-rows: minmax(5rem, auto) auto auto;
+  }
+}
+
 /* A round's intro, before its Shuffle (F56, F59): Enrere (after a Break) and Pausa held on top, the Efectes pads,
    «Barreja» the big button */
 .thumb-cluster[data-layout='intro'] {
@@ -2520,7 +2543,7 @@
   }
 
   .thumb-cluster__slot--next .thumb-cluster__intro {
-    --button-min-height: 5.5rem;
+    --button-min-height: 4.75rem;
     --button-label-size: var(--text-2xl);
   }
 
