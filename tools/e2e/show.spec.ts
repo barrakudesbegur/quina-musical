@@ -297,7 +297,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   // The Check's own Parlem (D363, D368): on through the Check, shown pressed on the console's board; «Destapa» ends it.
   await remote.command('hold', { on: true, duck: true });
   await remote.until("the Check's Parlem", (s) => s.checkParlem === true && s.scene === 'check');
-  await soft(consolePage.getByTestId('check-board').locator('.check-board__talk button'), 'Parlem pressed in the Check').toHaveAttribute('aria-pressed', 'true');
+  await soft(consolePage.getByTestId('check-board').locator('.check-board__talk button[data-mode="talk"]'), 'Parlem pressed in the Check').toHaveAttribute('aria-pressed', 'true');
   // The first reveal from the console's «Destapa», as a presenter taps it: the button keeps the focus until the Check
   // ends and the board replaces it, whose blur once read the board's inert props (Svelte's derived_inert, failing above).
   // The big button became «Destapa» as the claim started the Check: a tap waits until it has settled.
