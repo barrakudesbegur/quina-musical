@@ -470,6 +470,9 @@ export interface IntervalTrackInfo {
   cover: string | null;
   /** When it took over from the music before it. */
   sinceMs: number;
+  /** A track played before it since the set started in this scene (5 Dec 2026): `intervalBack` goes back to it. Optional
+   * in the type only (added later in v1); the engine always sends it. */
+  previous?: boolean;
 }
 
 /**

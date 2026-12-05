@@ -97,10 +97,13 @@ export function apply(core: EngineCore, effect: Effect): void {
       // Another set (the breaks' as the end's begins, or Pausa's as a break switches back, D228) fades out under it.
       for (const set of MUSIC_SETS) if (set !== effect.set || effect.doors) sets[set].stop({ at: effect.at, fadeSec: effect.fadeSec });
       if (!effect.doors) doorsPlayer.stop({ at: effect.at, fadeSec: effect.fadeSec });
-      return (effect.doors ? doorsPlayer : sets[effect.set]).start({ levelDb: effect.levelDb, gameId: machine(core).gameId, from });
+      return (effect.doors ? doorsPlayer : sets[effect.set]).start({ levelDb: effect.levelDb, gameId: machine(core).gameId, from, run: effect.run });
     }
     case 'intervalSkip':
       if (!playerOf(core, effect.set).skip()) host.log.info(`${effect.set}: nothing to skip yet`);
+      return;
+    case 'intervalBack':
+      if (!playerOf(core, effect.set).back()) host.log.info(`${effect.set}: nothing to go back to yet`);
       return;
     case 'setLevel':
       // Parlem at the doors, in the Break and on the end screen (F32, Q13): the playing set's level glides under the

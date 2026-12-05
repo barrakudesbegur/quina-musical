@@ -90,7 +90,7 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     ['play, the last round', { scene: 'play', lastRound: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'storm']],
     // The Check's own Parlem through the whole Check (D368).
     ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'hold', 'claim', ...CHECK, 'celebrationMusic', 'storm']],
-    ['interval after the last round', { scene: 'interval', lastRound: true }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'intervalEnd', 'throw']],
+    ['interval after the last round', { scene: 'interval', lastRound: true }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'intervalSet', 'intervalEnd', 'throw']],
     ['check', { scene: 'check' }, ['back', 'hold', 'claim', ...CHECK, 'celebrationMusic']],
     // Parlem in every Celebration (D117).
     ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic']],
@@ -98,14 +98,14 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     // After the night's last round comes only the end of the night (whats-left 1.2): no Interval, no next round's intro.
     ['celebration (Bingo), the last round', { scene: 'celebration', celebrating: 'bingo', lastRound: true }, ['hold', 'confirmLine', 'claim', 'celebrationMusic']],
     // Parlem ducks the Break's music (F32).
-    ['interval', { scene: 'interval' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalSet', 'intervalEnd', 'throw']],
+    ['interval', { scene: 'interval' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'intervalSet', 'intervalEnd', 'throw']],
     // Parlem ducks the end's music too (Q13).
-    ['after', { scene: 'after' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'storm']],
-    ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'intervalSkip']],
-    ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'intervalSkip']],
-    // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped.
-    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip']],
-    ['paused in a Check', { scene: 'check', paused: true }, ['intervalSkip']],
+    ['after', { scene: 'after' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'storm']],
+    ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'intervalSkip', 'intervalBack']],
+    ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'intervalSkip', 'intervalBack']],
+    // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped, and go back a track.
+    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack']],
+    ['paused in a Check', { scene: 'check', paused: true }, ['intervalSkip', 'intervalBack']],
   ];
   for (const [name, partial, extra] of cases) {
     const ctx: SceneContext = { celebrating: null, introduced: false, paused: false, ...partial };

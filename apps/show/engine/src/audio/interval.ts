@@ -7,7 +7,9 @@
 //     which echoes out on its own downbeat while the first track comes in on that downbeat, so the end of a round
 //     flows into the Interval without a gap; from silence, the first track fades in;
 //   - between tracks, ~8–12 s before the outgoing one's sound ends, on a downbeat;
-//   - on a skip, on the playing track's next downbeat.
+//   - on a skip, on the playing track's next downbeat; back to the track before (5 Dec 2026), the same.
+// A run is the set's time in one scene (a Break, the doors, the end: the machine's `run`): the tracks it played there are
+// the ones «back» goes to, through the set stopping and starting again in that run (picked again in its Break, Pausa).
 // A voice's chain: source → trim → hpf → lpf → fader → level → intervalBus, and fader → send → echo (delay ⟲
 // hpf · feedback) → return → level. A bed handed over keeps its own bus. Only the playing track and the next one
 // stay decoded.
@@ -52,6 +54,8 @@ export interface IntervalTrackNow {
   index: number;
   count: number;
   cover: string | null;
+  /** This run played a track before it: `back()` goes there. */
+  previous: boolean;
 }
 
 /** Somewhere to keep how far this Game's order has got, so a reload doesn't play the same tracks again. */
@@ -100,12 +104,15 @@ export interface IntervalSet {
   ordered: boolean;
 }
 
-/** The track Pausa took off (D128): it comes back from `posSec`. */
+/** The track Pausa took off (D128): it comes back from `posSec`, in the run it played in (what «back» goes to). */
 export interface SuspendedInterval {
   track: IntervalTrack;
   cursor: number;
   buffer: AudioBuffer;
   posSec: number;
+  /** Its run (the machine's `run`, or null for one started without), and the run's first track's place in the order. */
+  run: number | null;
+  firstCursor: number;
 }
 
 export class IntervalPlayer {
@@ -125,12 +132,17 @@ export class IntervalPlayer {
   private seed = 0;
   /** Tracks started in this Game (the next one is trackAt(cursor)). */
   private cursor = 0;
+  /** The run playing (the machine's `run`; null: one started without), and the place of its first track in the order:
+   *  the tracks from there to the one playing are what it played, so far as «back» goes. */
+  private run: number | null = null;
+  private firstCursor: number | null = null;
   private active = false;
   /** Bumped by stop(): an asynchronous start that finds it changed gives up. */
   private generation = 0;
   private current: Voice | null = null;
   private pending: Pending | null = null;
   private skipWanted = false;
+  private backWanted = false;
   private styleTurn = 0;
   private readonly dying: { voice: Voice; at: number }[] = [];
 
@@ -184,9 +196,10 @@ export class IntervalPlayer {
   // ---------------------------------------------------------------------------------------------- control
   /**
    * Start the playlist. `from`: the music playing now, handed over (it goes on until the first track comes in on
-   * its downbeat); without it the first track fades in. Already playing: only the level changes.
+   * its downbeat); without it the first track fades in. `run`: the run it plays in; the same run again goes on from the
+   * tracks it played (none: a run of its own). Already playing: only the level changes.
    */
-  start({ levelDb = INTERVAL.volumeDb, gameId = '', from = null }: { levelDb?: number; gameId?: string; from?: Handoff | null } = {}): void {
+  start({ levelDb = INTERVAL.volumeDb, gameId = '', from = null, run = null }: { levelDb?: number; gameId?: string; from?: Handoff | null; run?: number | null } = {}): void {
     if (this.active) {
       this.setVolume(levelDb);
       if (from) this.releaseBed(from, INTERVAL.fadeInSec);
@@ -194,8 +207,11 @@ export class IntervalPlayer {
     }
     this.active = true;
     this.skipWanted = false;
+    this.backWanted = false;
     const generation = ++this.generation;
     this.useGame(gameId);
+    if (run === null || run !== this.run) this.firstCursor = null;
+    this.run = run;
     const now = this.ctx.currentTime;
     this.level.gain.cancelScheduledValues(now);
     this.level.gain.setValueAtTime(dbToGain(levelDb), now);
@@ -207,6 +223,20 @@ export class IntervalPlayer {
   skip(): boolean {
     if (!this.active || this.pending || !this.current?.track) return false;
     this.skipWanted = true;
+    this.backWanted = false;
+    this.tick();
+    return true;
+  }
+
+  /**
+   * Back to the track this run played before the playing one, as a skip does (its next downbeat, its transition), once
+   * that track is decoded again; the order goes on from the one it left. False when there is none (its first track).
+   */
+  back(): boolean {
+    const cur = this.current;
+    if (!this.active || this.pending || !cur?.track || this.previousCursor(cur.cursor) === null) return false;
+    this.backWanted = true;
+    this.skipWanted = false;
     this.tick();
     return true;
   }
@@ -225,6 +255,7 @@ export class IntervalPlayer {
     this.active = false;
     this.generation++;
     this.skipWanted = false;
+    this.backWanted = false;
     const t = Math.max(at, this.ctx.currentTime);
     const voices = [this.current, this.pending?.incoming, this.pending?.outgoing].filter((v): v is Voice => v != null);
     this.current = null;
@@ -244,7 +275,10 @@ export class IntervalPlayer {
     const p = this.pending;
     const voice = p && p.handover.at <= t ? p.incoming : this.current;
     const buffer = voice?.track ? this.decoded.get(voice.track.slug) : undefined;
-    const saved = voice?.track && buffer ? { track: voice.track, cursor: voice.cursor, buffer, posSec: voice.offsetSec + Math.max(0, t - voice.startAt) } : null;
+    const saved =
+      voice?.track && buffer
+        ? { track: voice.track, cursor: voice.cursor, buffer, posSec: voice.offsetSec + Math.max(0, t - voice.startAt), run: this.run, firstCursor: this.firstCursor ?? voice.cursor }
+        : null;
     this.stop({ at: t, fadeSec });
     if (saved) this.cursor = saved.cursor + 1;
     return saved;
@@ -255,7 +289,10 @@ export class IntervalPlayer {
     if (this.active) this.stop({ fadeSec: 0.3 });
     this.active = true;
     this.skipWanted = false;
+    this.backWanted = false;
     this.generation++;
+    this.run = saved.run;
+    this.firstCursor = saved.firstCursor;
     const when = Math.max(at, this.ctx.currentTime + 0.02);
     this.level.gain.cancelScheduledValues(when);
     this.level.gain.setValueAtTime(dbToGain(levelDb), when);
@@ -295,6 +332,7 @@ export class IntervalPlayer {
     }
     const cur = this.current;
     if (!cur?.track) return;
+    if (this.backWanted) return this.goBack(now, cur, cur.track);
     const next = this.nextTrack();
     if (!next) return;
     const buffer = this.decoded.get(next.track.slug);
@@ -319,6 +357,7 @@ export class IntervalPlayer {
     this.gameId = gameId;
     this.seed = gameSeed(gameId || String(Date.now()));
     this.cursor = 0;
+    this.firstCursor = null;
     try {
       const saved = this.storage?.getItem(this.storageKey());
       const [savedGame, savedCursor] = saved?.split('|') ?? [];
@@ -333,13 +372,19 @@ export class IntervalPlayer {
     } catch {}
   }
 
+  /** The track at a place in the order. The end's set plays the playlist's order, so the first song after the close is
+   *  the planned one (D129); the others the Game's shuffled order. */
+  private trackOf(cursor: number): IntervalTrack {
+    const count = this.tracks.length;
+    return this.tracks[this.source.ordered ? cursor % count : trackAt(count, this.seed, cursor)];
+  }
+
   /** The next track of the order that can play (a track whose audio failed to load is passed over). */
   private nextTrack(): { track: IntervalTrack; cursor: number } | null {
     const count = this.tracks.length;
     for (let k = 0; k < count; k++) {
       const cursor = this.cursor + k;
-      // The end's set plays the playlist's order, so the first song after the close is the planned one (D129).
-      const track = this.tracks[this.source.ordered ? cursor % count : trackAt(count, this.seed, cursor)];
+      const track = this.trackOf(cursor);
       if (!this.failed.has(track.slug)) {
         this.cursor = cursor; // the failed ones count as played
         return { track, cursor };
@@ -366,12 +411,36 @@ export class IntervalPlayer {
     console.warn('interval: no playable track');
   }
 
+  /** The place of the track this run played before the one at `cursor` (one whose audio failed is passed over), or null. */
+  private previousCursor(cursor: number): number | null {
+    if (this.firstCursor === null) return null;
+    for (let back = cursor - 1; back >= this.firstCursor; back--) if (!this.failed.has(this.trackOf(back).slug)) return back;
+    return null;
+  }
+
+  /** `back()` under way: the previous track hands over once it is decoded (it was let go: only two stay decoded). */
+  private goBack(now: number, cur: Voice, playing: IntervalTrack): void {
+    const cursor = this.previousCursor(cur.cursor);
+    if (cursor === null) {
+      // Its audio failed to load and nothing before it is left: the track plays on.
+      this.backWanted = false;
+      console.warn('interval: nothing to go back to before', playing.slug);
+      return;
+    }
+    const track = this.trackOf(cursor);
+    const buffer = this.decoded.get(track.slug);
+    if (!buffer) return void this.load(track).catch(() => {});
+    this.backWanted = false;
+    this.commit('skip', now, track, cursor, buffer, cur);
+  }
+
   // ---------------------------------------------------------------------------------------------- a handover
   private commit(kind: HandoverKind, now: number, track: IntervalTrack, cursor: number, buffer: AudioBuffer, outgoing: Voice | null, at?: number): void {
     const style: EntryStyle = this.styleTurn++ % 2 ? 'filter' : 'swell';
     const handover = planHandover({ kind, now, out: outgoing ? outgoing.grid ?? NO_GRID : null, incoming: track, style, at });
     const incoming = this.trackVoice(track, cursor, buffer, handover.incoming.startAt, handover.incoming.offsetSec);
     this.automate(handover.automation, incoming, outgoing);
+    this.firstCursor ??= cursor;
     this.cursor = cursor + 1;
     this.saveCursor();
     this.pending = { handover, incoming, outgoing };
@@ -412,7 +481,8 @@ export class IntervalPlayer {
     const { track } = voice;
     if (!track || !this.onTrack) return;
     const count = this.tracks.length;
-    this.onTrack({ title: track.title, artist: track.artist, index: (voice.cursor % count) + 1, count, cover: intervalCoverUrl(this.source.folder, track) }, at);
+    const previous = this.previousCursor(voice.cursor) !== null;
+    this.onTrack({ title: track.title, artist: track.artist, index: (voice.cursor % count) + 1, count, cover: intervalCoverUrl(this.source.folder, track), previous }, at);
   }
 
   // ---------------------------------------------------------------------------------------------- voices

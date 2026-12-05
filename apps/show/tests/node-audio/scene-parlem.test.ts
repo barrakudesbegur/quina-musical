@@ -41,7 +41,7 @@ test("a doors track that ends under Parlem hands over to the next one, which pla
     doors.onTrack = (track, at) => void tracks.push({ track, at });
     // Parlem on at the doors: the set already down at its level (the machine's setLevel), the track LEAD_SEC before its
     // natural handover.
-    doors.resume({ track: first, cursor: 0, buffer, posSec: handoverAt - LEAD_SEC }, { at: 0, fadeSec: 0.05, levelDb: parlemDb });
+    doors.resume({ track: first, cursor: 0, buffer, posSec: handoverAt - LEAD_SEC, run: null, firstCursor: 0 }, { at: 0, fadeSec: 0.05, levelDb: parlemDb });
     let refused: string | null = null;
     const quantum = 128 / SR;
     for (let k = 1; k * STEP_SEC < SECONDS - 2 * quantum; k++) {

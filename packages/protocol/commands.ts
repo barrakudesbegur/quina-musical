@@ -293,6 +293,10 @@ export const COMMANDS = Object.freeze({
   /** The playing music set (breaks, Pausa, end) moves on to its next track, with its usual transition on the
    * playing track's next downbeat. Only while one plays (state `intervalMusic`). */
   intervalSkip: {},
+  /** The playing music set goes back to the track that played before this one since the set started in this scene (a
+   * Break, the doors, the end; a set picked again in the same Break goes on from its own), with the same transition as
+   * `intervalSkip`. Only when the state's `intervalMusic.track.previous` is true, else `invalid`. */
+  intervalBack: {},
   /** In a break (the Interval scene), which set plays (D228): the breaks' pop or Pausa's lofi; the music cross-fades
    * to it. Each break starts on `breaks` again. Not journaled. */
   intervalSet: { set: { type: 'string', oneOf: BREAK_SETS } },

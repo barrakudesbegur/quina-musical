@@ -9,8 +9,8 @@
 //   - `roundIntro` is allowed in `after`, so an `endGame` by mistake can be undone (then its Shuffle).
 //   - `back` (Enrere) at a round's intro out of a Break, before its Shuffle, goes back to that Break (F56).
 // During Pausa only the commands allowed in every scene go through, plus Next (it ends Pausa with that song's
-// transition, D128), intervalSkip (the Pausa music's next track) and «Anunci» (the chime: Pausa's Parlem is on, D128),
-// each where its own rule allows it.
+// transition, D128), intervalSkip and intervalBack (the Pausa music's next or previous track) and «Anunci» (the chime:
+// Pausa's Parlem is on, D128), each where its own rule allows it.
 import type { CommandName } from './commands.ts';
 import type { ShowScene, WinKind } from './vocabulary.ts';
 
@@ -41,7 +41,7 @@ const PLAY: readonly ShowScene[] = ['play'];
 /** The scenes that start a music set (a round's intro plays its intro track instead, D129). */
 const INTERVAL_MUSIC: readonly ShowScene[] = ['interval', 'after'];
 /** What goes through during Pausa besides the 'any' commands, where its own rule allows it. */
-const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'announce'];
+const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'intervalBack', 'announce'];
 /** Where Parlem acts (`hold`). */
 const PARLEM: readonly ShowScene[] = ['play', 'check', 'celebration', 'interval', 'before', 'after'];
 const celebratingLine = (c: SceneContext) => c.scene === 'celebration' && c.celebrating === 'line';
@@ -101,6 +101,8 @@ const RULES = {
   interval: (c) => celebratingBingo(c) && c.lastRound !== true,
   // Whenever a music set plays: the Interval, `after`, Pausa.
   intervalSkip: (c) => c.intervalMusic ?? (c.paused || INTERVAL_MUSIC.includes(c.scene)),
+  // Its mirror (5 Dec 2026), where the skip goes; the engine also wants a track before the one playing.
+  intervalBack: (c) => c.intervalMusic ?? (c.paused || INTERVAL_MUSIC.includes(c.scene)),
   intervalSet: ['interval'],
   intervalEnd: ['interval'],
   soundTest: ['before'],

@@ -52,3 +52,84 @@ export const fakeDecodingContext = {
     return buffer;
   },
 };
+
+/** An AudioParam that keeps only its last value (automation lands at once: no test here listens). */
+class FakeParam {
+  value: number;
+  constructor(value: number) {
+    this.value = value;
+  }
+  setValueAtTime(value: number): this {
+    this.value = value;
+    return this;
+  }
+  linearRampToValueAtTime(value: number): this {
+    return this.setValueAtTime(value);
+  }
+  exponentialRampToValueAtTime(value: number): this {
+    return this.setValueAtTime(value);
+  }
+  cancelScheduledValues(): this {
+    return this;
+  }
+  cancelAndHoldAtTime(): this {
+    return this;
+  }
+}
+
+class FakeNode {
+  connect<T>(destination: T): T {
+    return destination;
+  }
+  disconnect(): void {}
+}
+
+class FakeGain extends FakeNode {
+  readonly gain = new FakeParam(1);
+}
+
+class FakeBiquad extends FakeNode {
+  type = 'lowpass';
+  readonly frequency = new FakeParam(350);
+}
+
+class FakeDelay extends FakeNode {
+  readonly delayTime = new FakeParam(0);
+}
+
+class FakeBufferSource extends FakeNode {
+  buffer: AudioBuffer | null = null;
+  start(): void {}
+  stop(): void {}
+}
+
+/**
+ * A silent Web Audio context for the engine's players in tests: nodes that connect and params that keep their last
+ * value, a clock the test moves (`currentTime`), and decodeAudioData for `silentBody`'s bodies: a silent buffer that long.
+ */
+export class FakeAudioContext {
+  currentTime = 0;
+  readonly sampleRate: number;
+  constructor(sampleRate: number) {
+    this.sampleRate = sampleRate;
+  }
+  createGain(): FakeGain {
+    return new FakeGain();
+  }
+  createBiquadFilter(): FakeBiquad {
+    return new FakeBiquad();
+  }
+  createDelay(): FakeDelay {
+    return new FakeDelay();
+  }
+  createBufferSource(): FakeBufferSource {
+    return new FakeBufferSource();
+  }
+  async decodeAudioData(data: ArrayBuffer): Promise<AudioBuffer> {
+    const [seconds] = new Float64Array(data);
+    return new FakeAudioBuffer(1, Math.round(seconds * this.sampleRate), this.sampleRate);
+  }
+}
+
+/** A "file" FakeAudioContext decodes to `seconds` of silence. */
+export const silentBody = (seconds: number): ArrayBuffer => Float64Array.of(seconds).buffer;

@@ -341,10 +341,10 @@ test('the show: each moment\'s music (D129), the intro track, the breaks\' and t
   assert.ok(!skip.some((e) => e.type === 'emit'), 'nothing changes until the next track takes over');
   const at = h.clock.t + 0.4;
   const cover = '/intervalcovers/breaks/cupcake-carpe.jpg';
-  const reported = h.show.intervalTrack({ title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover }, at, 'end');
-  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'end', track: { title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover, sinceMs: Math.round(h.env.toEpochMs(at)) } });
+  const reported = h.show.intervalTrack({ title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover, previous: false }, at, 'end');
+  assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'end', track: { title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover, sinceMs: Math.round(h.env.toEpochMs(at)), previous: false } });
   assert.ok(reported.some((e) => e.type === 'emit' && e.message.type === 'state'));
-  h.show.intervalTrack({ title: 'stale', artist: '', index: 1, count: 9, cover: null }, at, 'breaks');
+  h.show.intervalTrack({ title: 'stale', artist: '', index: 1, count: 9, cover: null, previous: false }, at, 'breaks');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'cupcake.', 'another set\'s report is ignored');
 
   // A new round from the end screen: its intro, then its Shuffle under the intro track.
@@ -408,13 +408,66 @@ test('the volumes (D139): live, every slider in the state, journaled once still;
   assert.ok(Math.abs(volumeDb(VOLUME_DEFAULTS.songsParlem) - -14) < 0.2, 'the default is the tuned Parlem duck (−14 dB)');
 });
 
-test('the scene rules: the skip whenever a set plays, and the console’s fallback without the flag', () => {
+test('the scene rules: the skip and its mirror, «back», whenever a set plays, and the console’s fallback without the flag', () => {
   const ctx = (scene: SceneContext['scene'], extra: Partial<SceneContext> = {}): SceneContext => ({ scene, celebrating: null, introduced: false, paused: false, ...extra });
-  for (const scene of ['interval', 'after'] as const) assert.ok(sceneAllows('intervalSkip', ctx(scene)), scene);
-  for (const scene of ['before', 'roundStart', 'play', 'check', 'celebration'] as const) assert.ok(!sceneAllows('intervalSkip', ctx(scene)), scene);
-  assert.ok(sceneAllows('intervalSkip', ctx('play', { intervalMusic: true })));
-  assert.ok(!sceneAllows('intervalSkip', ctx('interval', { intervalMusic: false })));
-  assert.ok(sceneAllows('intervalSkip', ctx('check', { paused: true })), 'during Pausa: the Pausa set');
+  for (const cmd of ['intervalSkip', 'intervalBack'] as const) {
+    for (const scene of ['interval', 'after'] as const) assert.ok(sceneAllows(cmd, ctx(scene)), `${cmd} in ${scene}`);
+    for (const scene of ['before', 'roundStart', 'play', 'check', 'celebration'] as const) assert.ok(!sceneAllows(cmd, ctx(scene)), `${cmd} in ${scene}`);
+    assert.ok(sceneAllows(cmd, ctx('play', { intervalMusic: true })), cmd);
+    assert.ok(sceneAllows(cmd, ctx('before', { intervalMusic: true })), `${cmd}: the doors' music`);
+    assert.ok(!sceneAllows(cmd, ctx('interval', { intervalMusic: false })), cmd);
+    assert.ok(sceneAllows(cmd, ctx('check', { paused: true })), `${cmd} during Pausa: the Pausa set`);
+  }
+});
+
+test("5 Dec 2026: «back» (intervalBack) goes where the state says a track played before, else it's refused; Pausa's set in Pausa; each scene's set is a run of its own, a set picked again in its Break the same run", () => {
+  // The user: "in breaks there's a next song button, can you also add a prev song button? … it disables when there's no
+  // prev song. it does a transition, as clicking next does."
+  const h = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false } });
+  const track = (title: string, previous: boolean) => ({ title, artist: 'A', index: 1, count: 9, cover: null, previous });
+  const doors = find(h.send('unlock'), 'intervalMusic');
+  assert.deepEqual([doors?.doors, doors?.run], [true, h.show.sceneSinceMs], "the doors' run: their scene's start");
+  // Nothing plays yet, then the run's first track: nothing before it.
+  assert.deepEqual(rejected(h.send('intervalBack')), ['invalid']);
+  h.show.intervalTrack(track('Doors One', false), h.clock.t, 'breaks');
+  assert.equal(h.show.snapshot().intervalMusic?.track?.previous, false);
+  assert.deepEqual(rejected(h.send('intervalBack')), ['invalid'], 'the first track: nothing to go back to');
+  h.show.intervalTrack(track('Doors Two', true), h.clock.t, 'breaks');
+  const back = h.send('intervalBack');
+  assert.deepEqual([rejected(back), find(back, 'intervalBack')], [[], { type: 'intervalBack', set: 'breaks' }]);
+  assert.ok(!back.some((e) => e.type === 'emit'), 'nothing changes until the track before takes over');
+
+  // A Break (here straight after a round's intro, whose track the doors' music gave way to): a run of its own. Its set
+  // picked again later in the same Break is the same run (the tracks it played there stay what «back» goes to); the
+  // next Break is another.
+  h.send('roundIntro');
+  h.advance(60);
+  h.show.startInterval();
+  const first = find(h.advance(0.05), 'intervalMusic');
+  assert.deepEqual([first?.set, first?.run], ['breaks', h.show.sceneSinceMs]);
+  assert.notEqual(first?.run, doors?.run);
+  h.show.intervalTrack(track('Break One', false), h.clock.t, 'breaks');
+  assert.deepEqual(rejected(h.send('intervalBack')), ['invalid']);
+  h.send('intervalSet', { set: 'pausa' });
+  h.show.intervalTrack(track('Lofi One', false), h.clock.t, 'pausa');
+  const again = find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic');
+  assert.deepEqual([again?.set, again?.run], ['breaks', first?.run], 'the same run');
+  h.show.intervalTrack(track('Break Two', true), h.clock.t, 'breaks');
+  assert.deepEqual(find(h.send('intervalBack'), 'intervalBack'), { type: 'intervalBack', set: 'breaks' });
+
+  // Pausa over the Break: its set's track, and «back» goes to its player.
+  h.send('pause', { on: true });
+  assert.equal(h.show.snapshot().intervalMusic?.track, null);
+  assert.deepEqual(rejected(h.send('intervalBack')), ['invalid'], "Pausa's set has played nothing yet");
+  h.show.intervalTrack(track('Lofi Two', true), h.clock.t, 'pausa');
+  assert.deepEqual(find(h.send('intervalBack'), 'intervalBack'), { type: 'intervalBack', set: 'pausa' });
+  h.send('pause', { on: false });
+  assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Break Two');
+
+  // The next Break: another run.
+  h.advance(60);
+  h.show.startInterval();
+  assert.notEqual(find(h.advance(0.05), 'intervalMusic')?.run, first?.run);
 });
 
 test('U205: Parlem never hands over to Hold music by itself, it Repeats; Back still brings Hold music; a journal from before with «Música d\'espera» restores and ignores it', () => {
@@ -488,7 +541,7 @@ test("D228: a break playing Pausa's set names its track (the console's «Ara son
   h.send('intervalSet', { set: 'pausa' });
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: null }, 'loading: the music before it goes on');
   const sinceMs = (at: number) => Math.round(h.env.toEpochMs(at));
-  const one = { title: 'Lofi One', artist: 'Pausa', index: 1, count: 6, cover: null };
+  const one = { title: 'Lofi One', artist: 'Pausa', index: 1, count: 6, cover: null, previous: false };
   const at = h.clock.t + 0.4;
   const reported = h.show.intervalTrack(one, at, 'pausa');
   assert.ok(reported.some((e) => e.type === 'emit' && e.message.type === 'state'));
@@ -499,7 +552,7 @@ test("D228: a break playing Pausa's set names its track (the console's «Ara son
   // Pausa over it: the same player plays on with no new report, so its track is still named right after.
   h.send('pause', { on: true });
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: { ...one, sinceMs: sinceMs(at) } });
-  const two = { ...one, title: 'Lofi Two', index: 2 };
+  const two = { ...one, title: 'Lofi Two', index: 2, previous: true };
   const at2 = h.clock.t + 0.4;
   h.show.intervalTrack(two, at2, 'pausa');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Lofi Two');
@@ -507,7 +560,7 @@ test("D228: a break playing Pausa's set names its track (the console's «Ara son
   h.send('pause', { on: false });
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: { ...two, sinceMs: sinceMs(at2) } });
   assert.deepEqual(find(h.send('intervalSkip'), 'intervalSkip'), { type: 'intervalSkip', set: 'pausa' });
-  const three = { ...one, title: 'Lofi Three', index: 3 };
+  const three = { ...one, title: 'Lofi Three', index: 3, previous: true };
   h.show.intervalTrack(three, h.clock.t + 0.4, 'pausa');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Lofi Three');
 
@@ -669,7 +722,7 @@ test("Q13: Parlem at the doors and on the end screen ducks their music as in the
 test("Parlem at the doors, in the Break and on the end screen holds no track: the set moves on under it; a round's song in Parlem still Repeats (the user, 5 Dec 2026)", () => {
   // "When in parlem during a break (or start and end), the songs dont need to loop. the loop is only meant for the round
   // songs that cannot be disclosed if presenter is not expecting it, but the other music pools they can play normally."
-  const track = (title: string) => ({ title, artist: 'A', index: 2, count: 50, cover: null });
+  const track = (title: string) => ({ title, artist: 'A', index: 2, count: 50, cover: null, previous: true });
   /** Parlem on over the scene's set for 10 minutes, the runtime's next track coming in under it. */
   const playsOn = (h: Harness, set: 'breaks' | 'end', where: string) => {
     const on = h.send('hold', { on: true, duck: true });

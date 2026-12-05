@@ -484,6 +484,10 @@ export interface IntervalMusicEffect {
   at: number;
   fadeSec: number;
   levelDb: number;
+  /** Which run of the set this is: the scene's start (epoch ms). The set started again in the same run (picked again in
+   * its Break, put back after a silence, back to its Break from an intro) keeps the tracks it played there, which
+   * `intervalBack` goes back to; another run starts with none. */
+  run: number;
   /** The doors (D366): the break playlist on the doors' slider. */
   doors?: true;
 }
@@ -497,6 +501,11 @@ export interface SetLevelEffect {
 /** A set moves on to its next track on the playing track's next downbeat. */
 export interface IntervalSkipEffect {
   type: 'intervalSkip';
+  set: MusicSet;
+}
+/** A set goes back to the track it played before this one, on the playing track's next downbeat (`intervalSkip`'s mirror). */
+export interface IntervalBackEffect {
+  type: 'intervalBack';
   set: MusicSet;
 }
 /** A round's intro track (D129), looping from `at` at `levelDb`; whatever plays gives way to it. */
@@ -636,6 +645,7 @@ export type Effect =
   | IntervalMusicEffect
   | SetLevelEffect
   | IntervalSkipEffect
+  | IntervalBackEffect
   | IntroMusicEffect
   | ThrowSongEffect
   | ChimeEffect
@@ -1323,6 +1333,13 @@ export class Show {
         // The scene rules let it through only while a set plays; the runtime picks the downbeat.
         this.out.push({ type: 'intervalSkip', set: this.pause ? 'pausa' : this.bedSet });
         return this.flush(); // the state changes when the next track takes over (intervalTrack)
+      case 'intervalBack': {
+        // The same, back: only to a track the set played before this one in its run (the runtime's report says so).
+        const playing = this.pause ? this.pausaNow : this.bed === 'interval' ? this.intervalNow : null;
+        if (!playing?.previous) this.reject(reqId, 'intervalBack', 'invalid', 'no track played before this one');
+        else this.out.push({ type: 'intervalBack', set: this.pause ? 'pausa' : this.bedSet });
+        return this.flush();
+      }
       case 'throw':
         this.throwTap('throw', c.restart ?? false);
         break;
@@ -2074,7 +2091,7 @@ export class Show {
   /** The doors play the break playlist (D366), on the doors' slider, from the unlock until the night starts; ducked while
    * Parlem is on there (Q13). */
   startDoorsMusic() {
-    this.out.push({ type: 'intervalMusic', set: 'breaks', at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), doors: true });
+    this.out.push({ type: 'intervalMusic', set: 'breaks', at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, doors: true });
     this.bed = 'interval';
     this.bedSet = 'breaks';
     this.holdMusic = false;
@@ -2137,7 +2154,7 @@ export class Show {
     }
     // The Descans (its set, D228's pick kept) and the end.
     const set: MusicSet = this.scene === 'after' ? 'end' : this.bedSet;
-    this.out.push({ type: 'intervalMusic', set, at: now, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb() });
+    this.out.push({ type: 'intervalMusic', set, at: now, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs });
     this.bed = 'interval';
     this.bedSet = set;
   }
@@ -3081,7 +3098,7 @@ export class Show {
       this.bed = 'intro';
       this.holdMusic = false;
     } else if (before.bed === 'interval') {
-      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb() });
+      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs });
       this.bed = 'interval';
       this.bedSet = before.bedSet;
       this.holdMusic = false;
@@ -4319,7 +4336,7 @@ export class Show {
   playIntervalMusic(set: MusicSet) {
     this.flowHold('music');
     if (this.bed === 'interval' && this.bedSet === set) return;
-    this.out.push({ type: 'intervalMusic', set, at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb() });
+    this.out.push({ type: 'intervalMusic', set, at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs });
     this.current = null;
     this.holdMusic = false;
     this.bed = 'interval';
@@ -4346,8 +4363,8 @@ export class Show {
    * comes after the music gave way is ignored. Pausa's set (D129) plays for Pausa (`pausaNow`) and for a break that
    * picked it (D228, `intervalNow`): one player, so its reports go to whichever is on.
    */
-  intervalTrack(track: Omit<IntervalTrackInfo, 'sinceMs'>, at = this.env.now(), set: MusicSet = this.bedSet): Effect[] {
-    const info = { title: track.title, artist: track.artist, index: track.index, count: track.count, cover: track.cover, sinceMs: Math.round(this.env.toEpochMs(at)) };
+  intervalTrack(track: Omit<IntervalTrackInfo, 'sinceMs'> & { previous: boolean }, at = this.env.now(), set: MusicSet = this.bedSet): Effect[] {
+    const info = { title: track.title, artist: track.artist, index: track.index, count: track.count, cover: track.cover, sinceMs: Math.round(this.env.toEpochMs(at)), previous: track.previous };
     if (set === 'pausa' && this.pause) this.pausaNow = info;
     else if (this.bed === 'interval' && this.bedSet === set) this.intervalNow = info;
     else return this.flush();
