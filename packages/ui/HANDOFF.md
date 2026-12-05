@@ -2,7 +2,39 @@
 
 Resume the Frontend's work from this file. Keep it current at every milestone, because sessions get cleared.
 
-## Now (5 Dec 2026, early morning): read this block first
+## Now (5 Dec 2026, midday): read this block first
+
+**The 5 Dec batch is pushed and live** (`ee609eeb`): cloud `f8b67ec1` first (it validates console commands, so it had to
+know `setAnnounce` and `intervalBack`), then Mac app 0.1.15 (tag mac-v0.1.15 on the same sha). The user said "when you
+finish, you can publis the changes directly": no review wait; the screenshot page is for the record and for OB's two
+alternative order rows. Decisions 44–54 below; the docs/ lines under «Lines for docs/ (5 Dec batch)».
+- **Y, Parlem's chime switch** (44): the separate «Anunci» button is gone; a small DS Switch (bell, «Campaneta») on
+  Parlem's top-left corner; on → «Anunci» with the bell, a tap brings Parlem on and rings the chime (from off or from
+  Aguanta); off → «Parlem». Default on at the doors, the Break and the end, off in a round; reset when the scene crosses
+  round↔not and at every round's intro. One engine state (`setAnnounce`, `ShowState.announce`), so every console, the Wii
+  −/+ and the Mac's ⏯ follow it. Never chimes on release, Pausa or its end; a tap while it rings is ignored; D234's lock
+  covers it. On every Parlem button (cluster, Check board, claim pad, review). Taller buttons (phone row ~160 px, was
+  ~105). `announce {}` removed.
+- **Z, the Break's music panel** (45): «Descans | Pausa» (SegmentedControl `xs`) on the right, ⏮ ⏭ icon-only under it at
+  its width (IconButton `stretch`, `busy`), the cover as tall as the column; `intervalBack` (history per set within its
+  run; Descans→Pausa→Descans keeps Descans's). The doors and the end share the panel (no picker). Fixes the phone panel's
+  overflow.
+- **MB, the Mac app** (46–47): the toolbar button is one glass capsule (`ToolbarButtonStyle`; the shared toolbar glass
+  off on macOS 26+); «Preparat» with a green check; So › Nivell «aturat» when stopped; Adreces/Pantalles two symbols per
+  address. Finding: local `swift build` records sdk 15.0 (old look); CI's release records 26.5 (Liquid Glass); use
+  `swift build --build-system native` to see what the user sees.
+- **OB, Barra and Premis** (48–52): tab icons (glass, receipt) and an orange count disc on «Comandes»'s corner; one row
+  per order (OrderRow: number, state Chip in the pill's words, a what-to-do line, ≤3 stickers, chevron; «Repeteix» under
+  «Abans» rows). Alternatives B (pill-like rows) and C (old card + label) shown to the user as mockups only. Menú's table
+  chip gone. Premis: no «La següent»; «Desgraciat»/«Especial» in its pager only; the club's prizes wear
+  logo-cercle-taronja as a die-cut sticker the size of a sponsor's round one (67 px).
+- **Lead:** Ajustos «Avisos» → «Notificacions» (53). Horari's Benvinguda (54): no change (the plan says 6 pm, Quina 1
+  ~6:05 pm, moving when late; the blank was the 4 Dec test game still on the live feed).
+- **Owed:** the canvas boards pass for all of the above (console Parlem/switch and Break panel, the Mac boards (D369),
+  Barra/Comandes/Menú, Premis); not checked on real devices: the switch by finger, the chime in the hall, the ⏮
+  transition's sound, iPhone Safari for the badge and rows.
+
+### Earlier on 5 Dec (early morning)
 
 **Where it is.** The whole 4 Dec batch is on origin/main and live: the last deploy is `20bc010a` from `fb5d98da` (the
 Order page's smooth entrance), with its row in apps/cloud/docs/deploy-plan.md. The production plan's schedule is back on
@@ -185,6 +217,49 @@ pushes.
 | 41 | (5 Dec) After a failed Check the round's Parlem doesn't duck the fail song (D347); asked whether to duck it now it's at the songs' level: "i told you i wanted them louder. why do you ask again? of course i want" | Unchanged: the fail song plays at the songs' level under Parlem | — |
 | 42 | (5 Dec) The order pill on narrow phones, A or B from real screenshots: "A · live now" | The ✓/✕ disc stays, the word drops where both can't fit | UX.md § 5.2's 4 Dec narrow-slot rule |
 | 43 | (5 Dec) "1 yes" (the show laptop runs 0.1.14) | The voice cleanup done: the eight prepared voices out of the media, the chime kept; the plan's `voices` volume is `chime` | — |
+| 44 | (5 Dec) "i dont like how the anunci button looks, it feels not like a button from the design system. And makes all other buttons smaller. I think that while not in a round, every time we click parlem, we want the chime. shange the button icon and label to be anunci while not in a round. and remove the current anunci button. In case they dont want the chime, can you add a small switch with an icon (or 1 word label) that enables/disables the chime, on the button corner itself. it changes the icon and label when toggled. if need more vertical room, you can make them taller" | Built and live (Y): Parlem's chime switch, `setAnnounce`; default on outside a round, off in one | decision 34 (the separate «Anunci» button) |
+| 45 | (5 Dec) "in breaks there's a next song button, can you also add a prev song button? it would have no lavel, just the icon, and it disables when there's no prev song. … move the song pool selector to the right of the panel, make the selector smaller … put the prev & next buttons under the selector using same width. cover song height should be the same as [selector + next] button height" | Built and live (Z): `intervalBack`, SegmentedControl `xs`, IconButton `stretch`/`busy` | D411 |
+| 46 | (5 Dec) "the engega el show button in mac, when i click shows a darker pill inside the button … and the horizontal padding is non-existent. please do that button properly (and also fix others that may have the same issue)" | Built and live in 0.1.15 (MB): one capsule, 16 pt padding, the whole button pressed | D357 |
+| 47 | (5 Dec) "add a creen check next to the word preparat"; "the So nivell slider is weird that is empty when i open the page"; "in adreces , in mac, please add an icon (or icons: console/admin and device/online/local) for each option" | Built and live in 0.1.15 (MB) | D369's mockups |
+| 48 | (5 Dec) "in barra drawer, also use icons for the tabs. comandes number can be a filled circle with number inside … in comandes … it looks bad … maybe just aa label is fine", then "it may not need to look like a button … because the coomanda itself is already a button" | Built and live (OB): tab icons, count disc, OrderRow (A); B and C as mockups on the review page | UX.md § 4.6 (OrderCard) |
+| 49 | (5 Dec) "In barra, there's a small pill with the table location. we can remove it, since it is already in the checkout" | Removed (OB) | Q5 (a) |
+| 50 | (5 Dec) "in premis, when it is the next round, remove the pill that says seguent, it is unnecessary"; "aand for desgraciat and especial, they can skip the word quina, so their lables stay similar length as the other roudns" | Built (OB): the Premis pager only; Horari and headers keep the full names | D244 |
+| 51 | (5 Dec) "you didnt use the correct barrakudes logo. i want the … logo-cercle-taronja.svg . moreover the sticker you made has the wrong size" | Built (OB): the club's prizes wear that logo as a die-cut sticker, 67 px like a sponsor's round one | the 4 Dec club logo |
+| 52 | (5 Dec) "when you finish, you can publis the changes directly" | Pushed, deployed and released without a review wait; the page is for the record | — |
+| 53 | (5 Dec) "in settongs dont say "avisos" say notifications" | Ajustos's «Avisos» → «Notificacions» (and the iPhone line) | decision 36's section name |
+| 54 | (5 Dec) "i think benbinguda in shcedule doesnt show a time. it should be 6pm, and the first quina start 5 min later (of course if it takes more time, the schedule adjusts to keep the prediction)" | No change needed: checked on the live plan (start 18:00 Begur): Benvinguda ~6:00 pm, Quina 1 ~6:05 pm, both moving when late; the blank was the 4 Dec test game on the live feed (no opening time recorded) | — |
+
+### Lines for docs/ (5 Dec batch, numbers from the next free D)
+- **decision-log, «Anunci» is Parlem's mode** (Y; replaces the separate «Anunci» button of 9d307e8d, decision 34): a
+  small switch on Parlem's top-left corner (`setAnnounce`, state `announce`), on by default at the doors, the Break and
+  the end, off in a round; back to its default when the scene crosses round↔not and at every round's intro. On, Parlem
+  reads «Anunci» with the bell and a tap that turns Parlem on (from off or from Aguanta) rings the chime; releasing
+  Parlem, Pausa and its end never ring; a tap while it rings does nothing; D234's lock covers the switch. Lives in
+  apps/show/docs/protocol.md; ANIMATIONS.md › announce-switch, announce-ring, rolling-swap.
+- **GLOSSARY, Announcement:** «Parlem with the chime: the chime rings over the ducked music as Parlem comes on, to get
+  the room's attention before something important («Anunci» on the console). It's Parlem's mode, set by the small switch
+  on Parlem's button («Campaneta»): on by default outside a round, off in one. _Avoid_: Anunci button, jingle, voice.»
+  **Hold:** add «With its chime switch on it is an Announcement.»
+- **decision-log, the Break's music panel** (Z; amends D411): ⏮ «Cançó anterior» (`intervalBack`, off when
+  `intervalMusic.track.previous` isn't true) and ⏭ «Cançó següent», icons only, under «Descans | Pausa»
+  (SegmentedControl xs), together its width, on the panel's right; the cover as tall as the two; ⏮ covers the set's run
+  in its scene (a set picked again in its Break keeps its history); the doors and the end get the same buttons with no
+  picker. Close U289 as (a). whats-left: F49's row superseded. screens.md line 68, after "(D395)": "In the Break,
+  «Descans | Pausa» sits on its right with ⏮ ⏭ under it (icons only; ⏮ off on a set's first track), the cover as tall as
+  the two."
+- **decision-log, the Mac app** (MB; amends D357, D369): the toolbar's button is one glass capsule of its own
+  (`ToolbarButtonStyle`, 37 pt, words 16 pt from each end, the whole capsule pressed); the Estat header's buttons all
+  large at one width; «Preparat» with a green check (subtitle and header; not under a FALLA; none on «Preparant» or «No
+  preparat»); So › Nivell says «aturat» while the show doesn't run; Adreces and Pantalles: two symbols per address, what
+  it opens (Console slider.vertical.3, Admin gearshape, screen display) and where (tablet ipad.landscape, this laptop
+  laptopcomputer, online globe). operations.md line 46: after «a window with six panes (…)» add «, the state in its
+  subtitle (a green check on «Preparat»)».
+- **decision-log, the Barra drawer** (OB): the tabs have icons (glass, receipt) and the open-order count as an orange
+  disc on «Comandes»'s corner (replaces «Comandes (n)»); Comandes lists each order as one row (number, state label in
+  the pill's words, a what-to-do line, stickers; the products only on the Order page; «Repeteix» under «Abans» rows);
+  Menú's table chip removed (amends Q5 (a)); Premis: no «La següent», «Desgraciat»/«Especial» in its pager only
+  (amends D244); the club's prizes wear logo-cercle-taronja as a die-cut sticker the size of a round sponsor sticker.
+- **decision-log, Ajustos:** «Avisos» is «Notificacions».
 
 ### Lines for docs/
 - **requirements/screens.md, line 38 (Before the Game):** replace "the price of a card for round 1 (D69: 15 €)" with

@@ -4,6 +4,15 @@ Resume the ordering session from this file. The user's decisions are in docs/dec
 
 ## Now (4 Dec 2026, evening): read this block first
 
+**5 Dec, midday (live in `f8b67ec1` from `ee609eeb`):** the Barra drawer's tabs have icons («Menú» glass, «Comandes» a
+new `receipt`) and the open-order count as an orange NumberDisc xs on the «Comandes» tab's corner (SegmentedControl
+`badge {count, label}`; «Comandes, 2 obertes» for screen readers; motion `tab-badge`). OrderCard and PastOrderRow are
+gone: OrderRow (logic/order-row.ts) is one `<button>` per order (number, state Chip in the pill's words, a what-to-do
+line, ≤3 stickers, chevron), «Repeteix» / «Torna a demanar» a separate button under «Abans» rows (`order-row-state`;
+presence.ts popIn/shrinkAway/riseIn). Menú's table chip is gone (with `tableHere`/`tableSome`, `arriving`,
+`tableStamp`). The user saw two alternatives as mockups (B: pill-like rows; C: the old card with a label); A is live.
+UX.md § 4.6 rewritten, § 4.3, § 4.7, § 13 updated. See packages/ui/HANDOFF.md decisions 48–49.
+
 **The batch.** On 4 Dec the user ran a test game in production (the doors at 12:05, round 1 at 1:05 pm, ordering through
 staging's «Quina Musical (prova)», so Stripe in test mode) and sent about 75 fixes. Session quina-musical-19 had helpers
 build them. In ordering:
