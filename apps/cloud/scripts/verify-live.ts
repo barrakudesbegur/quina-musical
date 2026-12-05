@@ -35,6 +35,8 @@ const cardId = Number(flag('--card') ?? 1);
 const TIMEOUT_MS = 15_000;
 /** How long the phone's page has to show the card. */
 const PAGE_SETTLE_MS = 20_000;
+/** What a card page shows in a Break instead of the card's songs: the Break page's list of the phone's cards. */
+const BREAK_CARDS = 'Els teus cartrons';
 
 /** The public pages checked (the console and Admin are behind Access). */
 const PAGES = ['/', `/26/${cardId}`, '/projector/', '/player-sw.js'] as const;
@@ -175,16 +177,35 @@ async function checkPhone(songTitle: string | null, run: Run): Promise<void> {
       if (response.status() >= 400) run.problems.push(`phone: ${url.pathname} answered ${response.status()}`);
       else if ((kind === 'script' || kind === 'stylesheet') && type.includes('text/html')) run.problems.push(`phone: the ${kind} ${url.pathname} answered with HTML (${type})`);
     });
+    // The scene the feed says (its first public.state): in a Break the page is the Break's, which lists the phone's
+    // cards («Els teus cartrons») rather than their songs.
+    let scene: string | null = null;
+    page.on('websocket', (socket) => {
+      socket.on('framereceived', (frame) => {
+        if (scene !== null) return;
+        try {
+          const message: unknown = JSON.parse(String(frame.payload));
+          const state = typeof message === 'object' && message !== null && Reflect.get(message, 'type') === 'public.state' ? Reflect.get(message, 'state') : null;
+          const value = typeof state === 'object' && state !== null ? Reflect.get(state, 'scene') : null;
+          if (typeof value === 'string') scene = value;
+        } catch {
+          // not JSON: not the state
+        }
+      });
+    });
     const response = await page.goto(`${origin}/26/${cardId}`, { waitUntil: 'load', timeout: 30_000 });
     run.notes.push(`phone: /26/${cardId} ${response?.status()} ${response?.headers()['cf-cache-status'] ? `(edge ${response.headers()['cf-cache-status']})` : ''}`.trim());
-    const want = songTitle ?? `#${cardId}`;
-    const shown = await page
-      .waitForFunction((text) => (globalThis as unknown as { document: { body: { innerText: string } } }).document.body.innerText.includes(text), want, { timeout: PAGE_SETTLE_MS })
-      .then(() => true)
+    const wants = [songTitle ?? `#${cardId}`, BREAK_CARDS];
+    const found = await page
+      .waitForFunction((texts) => texts.find((text) => (globalThis as unknown as { document: { body: { innerText: string } } }).document.body.innerText.includes(text)) ?? false, wants, { timeout: PAGE_SETTLE_MS })
+      .then((handle) => handle.jsonValue())
       .catch(() => false);
+    // The Break's card list counts only in a Break; anywhere else the card's own song must show.
+    const want = scene === 'interval' ? BREAK_CARDS : (wants[0] ?? '');
+    const shown = found === want || (scene !== 'interval' && found === wants[0]);
     const text = (await page.evaluate(bodyText)).replace(/\s+/g, ' ').trim();
     if (!shown) run.problems.push(`phone: the page never showed «${want}» in ${PAGE_SETTLE_MS / 1000} s (it shows: «${text.slice(0, 120) || 'nothing'}»)`);
-    else run.notes.push(`phone: shows «${want}» (${text.length} characters of text)`);
+    else run.notes.push(`phone: shows «${want}»${scene ? ` (scene ${scene})` : ''} (${text.length} characters of text)`);
     for (const error of consoleErrors) run.notes.push(`phone console error: ${error}`);
   } finally {
     await chrome.close();

@@ -169,6 +169,10 @@ making you. the user should nt event know it is an option if he doesnt get it"),
   Pay, Google Pay o Bizum, a la pàgina segura del Banc Sabadell.»; then «Confirmant el pagament…», «Pagada!», or «No
   s'ha pogut pagar · La comanda encara t'espera» with «Tornar-ho a provar». quina's version is designed with the user
   (options as mockups first).
+- **comandes's illustrations (5 Dec):** content-hashed keys (`/v1/illustrations/<name>.<12 hex>.svg`, immutable), on
+  staging, production pending; a changed drawing reaches open menus as `menu.entry_updated` (quina re-renders it:
+  store.test.ts). Coming: `menu.category_updated` `{ type, seq, at, category }` (replace the category by id; no webhook):
+  handle it at the next pin move.
 
 ### Deploy
 The ordering code needs only the cloud deploy (the whole batch's order is in packages/ui/HANDOFF.md: D1 0005, the
