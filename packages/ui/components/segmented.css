@@ -22,6 +22,18 @@
   --segment-ease: var(--ease-slide, cubic-bezier(0.3, 0.7, 0.2, 1));
 }
 
+/* xs (5 Dec 2026, the Break's music picker: "make the selector smaller"): the whole track is the console's floor, its
+   options inside it, closer together and with less room round their words */
+:where(.segmented[data-size='xs']) {
+  --segment-pad: 3px;
+  --segment-gap: 2px;
+  --segment-height: calc(var(--tap-dense, 44px) - 2 * var(--segment-pad) - 2 * var(--segment-border));
+  --segment-pad-inline: var(--space-2);
+  --segment-radius: 8px;
+  --segment-font: var(--text-sm);
+  --segment-icon: 0.875rem;
+}
+
 :where(.segmented[data-size='s']) {
   --segment-height: var(--tap-dense, 44px);
   --segment-font: var(--text-sm);

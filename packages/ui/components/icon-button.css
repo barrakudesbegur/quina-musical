@@ -61,6 +61,23 @@
   height: var(--icon-button-icon);
 }
 
+/* Stretched (5 Dec 2026): as wide as its slot, the icon centred; the height stays the size's */
+.icon-button[data-stretch] {
+  flex: 1 1 0;
+  inline-size: auto;
+}
+
+.icon-button[data-stretch] > .icon-button__piece {
+  width: auto;
+}
+
+/* Busy: Button's three dots (button.css) in the icon's place, as wide as it (three 1em dots and two 0.3em gaps, 3.6em),
+   in the icon's colour; the piece is held down by the press resource's [aria-busy] */
+.icon-button__piece > .button__dots {
+  --button-label-color: currentColor;
+  font-size: calc(var(--icon-button-icon) / 3.6);
+}
+
 /* With trailing content (28 Nov, the card hint's mark): a pill hugging the icon and it, as tall as the frame */
 :where(.icon-button[data-trailing]) {
   --ds-radius: var(--radius-pill);

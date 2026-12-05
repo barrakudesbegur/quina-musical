@@ -24,7 +24,7 @@ export interface SegmentOption<T extends string = string> {
   readonly disabled?: boolean;
 }
 
-export type SegmentSize = 's' | 'm' | 'l';
+export type SegmentSize = 'xs' | 's' | 'm' | 'l';
 
 /** B3 · one tab. */
 export interface TabSpec<T extends string = string> {

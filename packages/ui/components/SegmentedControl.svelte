@@ -10,7 +10,8 @@
   switches the view below it: the phone's Historial | Cartrons; the panel is labelled by `${idPrefix}-${id}`).
   Either way, one Tab stop (a roving tabindex) and the arrow keys, Home and End move and choose, skipping disabled
   options. The parent owns the value (`bind:value`, or `value` + `onchange`).
-  Sizes: `s` (44 px, the console's floor), `m` (48 px), `l` (64 px); the surface's scale comes from `data-density`.
+  Sizes: `xs` (the whole track 44 px, the console's floor: a compact picker beside other controls), `s` (44 px
+  options), `m` (48 px), `l` (64 px); the surface's scale comes from `data-density`.
   `progress` (27 Nov, the phone home's swipe): a position from 0 (the first option) to the last option's index that the
   thumb follows instead of sliding to the chosen option on its own, so a parent can drive it with a gesture
   (ANIMATIONS.md › home-swipe); the option nearest to it reads ink on gold. Equal columns only.

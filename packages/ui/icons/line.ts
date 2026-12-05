@@ -41,6 +41,8 @@ const FLAG_CHECKS = Array.from({ length: 20 }, (_, i) => [i % 5, Math.floor(i / 
 export const LINE_ICONS = {
   // ---- moving through the show
   skip: [fill('M5 5l10 7-10 7z'), 'M19 5v14'],
+  /** skip mirrored: the bar, then the head pointing back to it. */
+  'skip-back': [fill('M19 5L9 12l10 7z'), 'M5 5v14'],
   play: ['M7 4.5l12 7.5-12 7.5z'],
   pause: ['M8 5v14', 'M16 5v14'],
   /** Two play heads: reveal in a row (Seguides). */
