@@ -184,10 +184,6 @@ export const S = {
   /** The sponsors' logos in the Break and at the end of the night (boards M31, M32; G4's SponsorList, #90). */
   thanksSponsors: 'Gràcies als col·laboradors',
 
-  // After the Game
-  thanks: CA.thanks,
-  seeYou: 'Fins l’any que ve!',
-
   // The Check's ribbon (D315, D316, D334): the words on the left, the card's number (`cardNumber`) on the right.
   checking: 'Comprovant',
   checkInvalid: { line: 'Línia incorrecta!', bingo: 'Quina incorrecta!', standing: 'Quina incorrecta!' } satisfies Record<PublicWinKind, string>,

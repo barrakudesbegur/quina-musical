@@ -3,7 +3,7 @@
   // now (Historial, right under it, lists the rest). A Break has its own page instead of the home (BreakPage, Q38), and
   // so has a round's Intro after the first; the first round's Intro keeps the doors' welcome, and no Intro shows the
   // prizes (the user, 4 Dec: "dont show the prizes. remove that"; the header says the presenters are speaking). After
-  // the Game, the thanks and the sponsors only (no summary of the night, 5 Dec). The Shuffle shows the round's name
+  // the Game the home gives way to the sponsors' page (EndPage, 5 Dec). The Shuffle shows the round's name
   // over its fan of cards. `compact` shrinks the drum to a strip, so the player's cards get the room; `stopped` freezes
   // it while the phone is offline. (The Heat garland hangs across the top of every screen: App.svelte.)
   import { DEFAULT_SIDE, defaultCardType } from '../feed/public.ts';
@@ -12,7 +12,6 @@
   import { roundOrder, roundSongs } from '../logic/drum.ts';
   import { ninoFor, type NinoMoment } from '../../../packages/ui/concepts.ts';
   import { ninoUrl } from '../../../packages/ui/ninos.ts';
-  import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
   import { S } from '../strings.ts';
   import ClockText from './ClockText.svelte';
   import Reel from './Reel.svelte';
@@ -48,18 +47,7 @@
   const round = $derived(app.round);
   const songs = $derived(round ? roundSongs(app.catalog, round.cardType ?? defaultCardType(round.kind), round.side ?? DEFAULT_SIDE) : []);
   const order = $derived(round ? roundOrder(songs, round.drumSeed, round.number) : []);
-  const sponsors = $derived((app.plan?.sponsors ?? []).map((s) => ({ name: s.name, logo: s.logo })));
 </script>
-
-<!-- «Gràcies als col·laboradors» (boards M31, M32): every sponsor's sticker (D309), a tap opens it larger (G4's
-     SponsorList). At the end of the night the centred wrapping flow of the Premis drawer's «Col·laboren aquesta nit»
-     (D343 (b)), so every sponsor shows without scrolling sideways (the Break's page shows them the same way). -->
-{#snippet thanks()}
-  {#if sponsors.length}
-    <h3 class="now__subheading">{S.thanksSponsors}</h3>
-    <SponsorList {sponsors} label={S.thanksSponsors} layout="grid" />
-  {/if}
-{/snippet}
 
 <section
   class="now"
@@ -78,12 +66,6 @@
   {:else if app.scene === 'roundStart'}
     {#if app.focusRound !== null}<h2 class="now__heading" data-kind={app.focusKind}><RoundMark kind={app.focusKind} />{S.roundName({ number: app.focusRound, kind: app.focusKind }, app.plan)}</h2>{/if}
     {#if shuffle}<Shuffle running={shuffling} />{/if}
-  {:else if app.scene === 'after'}
-    <!-- After the night only the thanks and the sponsors: no summary of the night's prizes and winners (the user,
-         5 Dec: "remove the … end-of-night summary (Resum de la nit) only leave the sponsors"). -->
-    <h2 class="now__heading">{S.thanks}</h2>
-    {@render thanks()}
-    <p class="now__bye">{S.seeYou}</p>
   {:else}
     <Reel
       spin={app.state?.spin ?? null}

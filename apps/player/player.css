@@ -114,7 +114,6 @@
   --player-sticker-shadow: drop-shadow(0 6px 0 rgb(10 14 38 / 0.55));
   --player-sticker-welcome: url('../../packages/ui/assets/ninos/nino-afro.svg'); /* the user, 4 Dec: the afro, not the sitting one */
   --player-sticker-round: url('../../packages/ui/assets/ninos/nino-afro.svg');
-  --player-sticker-after: url('../../packages/ui/assets/ninos/nino-fent-una-torre.svg');
   --player-sticker-pause: url('../../packages/ui/assets/ninos/nino-meditant.svg');
   --player-sticker-legacy: url('../../packages/ui/assets/ninos/nino-confeti.svg');
   --player-sticker-seated: url('../../packages/ui/assets/ninos/nino-sentat.svg'); /* on a card that sat down */
@@ -825,14 +824,6 @@
   color: var(--color-accent);
 }
 
-.now__subheading {
-  margin-top: var(--space-5);
-}
-
-.now__bye {
-  color: var(--color-text-soft);
-}
-
 /* The drum (board Mobil-B-J2; §8 Y1, D237: the projector's drum): every tile of the round's ring on a cylinder in 3D, the
    front one in the gold window. The projector's geometry (wheel/drum.ts, drum.css): one transform per tile round the
    one shared axis, the radius from the tile count (`--drum-n`) with an 8 % gap, back faces hidden, a perspective of
@@ -1207,21 +1198,24 @@
   text-shadow: var(--title-drop-sm);
 }
 
-/* After the Game: thanks, and every round's prizes that were won. */
-.now[data-scene='after']::before {
-  content: '';
-  position: absolute;
-  top: calc(var(--space-2) * -1);
-  right: 0;
-  width: var(--player-sticker-md);
-  height: var(--player-sticker-md);
-  background-image: var(--player-sticker-after);
-  transform: rotate(6deg);
+/* After the Game (EndPage): only the sponsors, «Gràcies als col·laboradors» over their centred grid; it fades in as
+   the Break's page does (`break-page`). */
+.end {
+  display: grid;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  transition: opacity 320ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
-.now[data-scene='after'] > .now__heading {
-  padding-right: calc(var(--player-sticker-md) - var(--space-4));
-  font-size: 2.875rem;
+.end__title {
+  margin: 0;
+  font-size: var(--player-text-hero);
+  color: var(--color-accent);
+  text-wrap: balance;
 }
 
 .schedule__rounds,

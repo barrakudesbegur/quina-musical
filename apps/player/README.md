@@ -54,10 +54,10 @@ Premis); the Shuffle shows the round's name over its fan of cards (`logic/break.
 
 ## After the Game
 
-When the night ends (scene `after`) the top of the home (`components/NowPanel.svelte`) shows «Gràcies per venir!», the
-sponsors' stickers («Gràcies als col·laboradors», the Break's centred grid) and «Fins l'any que ve!». No summary of the
-night's prizes or winners (the user, 5 Dec: "remove the … end-of-night summary (Resum de la nit) only leave the
-sponsors"); the prizes stay in Info › Premis, which marks a prize won by one of the phone's own cards.
+When the night ends (scene `after`) the home gives way to the sponsors' page (`components/EndPage.svelte`): «Gràcies als
+col·laboradors» and every sponsor's sticker in the Break's centred grid, nothing else (the user, 5 Dec: "he should simply
+see the sponsors when it ends"). No drum, no Historial | Cartrons, no «+ Cartró», no summary of the night's prizes or
+winners; the prizes stay in Info › Premis, which marks a prize won by one of the phone's own cards.
 
 ## Review links (development and demos)
 

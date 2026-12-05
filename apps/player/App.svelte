@@ -15,6 +15,7 @@
   import AppHeader from './components/AppHeader.svelte';
   import AraHome from './components/AraHome.svelte';
   import BreakPage from './components/BreakPage.svelte';
+  import EndPage from './components/EndPage.svelte';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import ConnectionStrip from './components/ConnectionStrip.svelte';
   import CornerButtons from './components/CornerButtons.svelte';
@@ -140,6 +141,9 @@
         <BreakPage page={app.breakPage} nowMs={app.cloudNow} sponsors={app.plan?.sponsors ?? []} onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })}>
           {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
         </BreakPage>
+      {:else if app.scene === 'after'}
+        <!-- After the night, only the sponsors (the user, 5 Dec): no drum, no Historial | Cartrons. -->
+        <EndPage sponsors={app.plan?.sponsors ?? []} />
       {:else}
         <AraHome {app} />
       {/if}
