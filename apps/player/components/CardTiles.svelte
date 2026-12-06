@@ -108,7 +108,6 @@
 
   /** Where the scribble goes: measured room under the tiles on the screen (at the top of the scroll). */
   let roomUnder = $state(0);
-  let aboveEl: HTMLElement | undefined = $state();
   const slot = $derived<ScribbleSlot>(scribbleSlot(tiles.length, roomUnder, PLAYER_CONFIG.scribbleUnderPx));
   const scribbling = $derived(step === 'scribble' && !opened);
 
@@ -119,8 +118,14 @@
     const boxRect = box === document.scrollingElement ? { top: 0 } : box.getBoundingClientRect();
     const cs = getComputedStyle(box);
     // Where the tiles end at the top of the scroll, without the note above them (it moves them down while it shows).
-    const lift = aboveEl ? aboveEl.offsetHeight + (parseFloat(getComputedStyle(grid).rowGap) || 0) : 0;
-    const bottom = grid.getBoundingClientRect().bottom - boxRect.top + box.scrollTop - lift;
+    // The last tile's bottom, never the grid's: the grid holds the note under the tiles too, and measured with it the
+    // room under shrank by the note's own height, so the note flipped from under to above and back every frame (the
+    // user’s phone, 7 Dec).
+    const last = grid.querySelector<HTMLElement>(':scope > .tiles__list > .cards__item:last-child');
+    if (!last) return;
+    const above = grid.querySelector<HTMLElement>(":scope > .tiles__note[data-slot='above']");
+    const lift = above ? above.offsetHeight + (parseFloat(getComputedStyle(grid).rowGap) || 0) : 0;
+    const bottom = last.getBoundingClientRect().bottom - boxRect.top + box.scrollTop - lift;
     roomUnder = box.clientHeight - (parseFloat(cs.paddingBottom) || 0) - bottom;
   }
 
@@ -150,7 +155,7 @@
 
 <div class="tiles" bind:this={grid} data-scribble={scribbling ? slot : undefined}>
   {#if scribbling && slot === 'above'}
-    <div class="tiles__note" data-slot="above" bind:this={aboveEl}><Scribble words={S.tileHint} point="down" color={scribbleColor} data-anim="tile-scribble" /></div>
+    <div class="tiles__note" data-slot="above"><Scribble words={S.tileHint} point="down" color={scribbleColor} data-anim="tile-scribble" /></div>
   {/if}
   <ul class="tiles__list">
     {#each tiles as tile, i (tile.view.saved.id)}

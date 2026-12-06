@@ -218,6 +218,15 @@
   height: auto;
 }
 
+/* The header band is square: the frame's rounded clip rounds its top corners, in the tile and in the card. Its own
+   snapshot travels outside that clip, so the band keeps the frame's inner corners while it moves (the user, 7 Dec: "the
+   header color band has no corner radius while transitioning"). The card's inner radius; the tile's is 2 px less. */
+:root[data-transition='card-morph']::view-transition-group(card-header) {
+  overflow: clip;
+  border-start-start-radius: calc(var(--radius-lg) - var(--line-width-bold));
+  border-start-end-radius: calc(var(--radius-lg) - var(--line-width-bold));
+}
+
 :root[data-transition='card-morph']::view-transition-old(root),
 :root[data-transition='card-morph']::view-transition-new(root) {
   animation-duration: 240ms;
