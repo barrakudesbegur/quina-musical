@@ -65,3 +65,17 @@ test('leaving asks first only when a number has been typed', () => {
   assert.equal(leaveNeedsConfirm(padValue('12', 'back')), true);
   assert.equal(leaveNeedsConfirm(padValue('1', 'back')), false, 'typed and deleted again: nothing to lose');
 });
+
+test('after a QR every digit is disabled until ⌫, then the keys follow the number as if typed', () => {
+  // The user, 7 Dec: card 10 scanned → only ⌫ works; ⌫ → «1» and the keys open as for a typed 1; 0 → «10», still open.
+  const scanned = padRules('10', [], CATALOG, true);
+  assert.equal([...scanned.digits].join(''), '', 'as after the longest card number');
+  assert.equal(scanned.canDelete, true, '⌫ works');
+  assert.equal(scanned.canSave, true, 'Desar is as for a typed 10');
+  const back = padValue('10', 'back');
+  assert.equal(back, '1');
+  assert.equal(digits(back), '0123456789', 'more cards start with 1');
+  assert.equal(digits(padValue(back, '0')), '0123456789', '100–109 are printed: still open');
+  assert.equal([...padRules('36', [36], CATALOG, true).digits].join(''), '', 'a card the player has: the same keys');
+  assert.equal(padRules('36', [36], CATALOG, true).owned, 36);
+});

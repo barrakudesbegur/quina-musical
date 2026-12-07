@@ -12,7 +12,8 @@
   // it is, with "Veure'l". It holds a form, so it drags stiff (§8 Y3, `drawer-drag`), and leaving with a number typed
   // asks first (PadLeave, `pad-leave`). The QR button opens the camera (D141, QrScan) as its own drawer stacked over
   // this one (`qr-scan`): a card's QR closes it and fills the number in here, keeping the name and icon picked
-  // (`qr-found`); every other way of closing the camera only closes the camera (§8 Y3).
+  // (`qr-found`) with every digit key disabled, as after the longest number, until a key is pressed: ⌫ then edits it as
+  // if it had been typed (logic/pad.ts `scanned`). Every other way of closing the camera only closes the camera (§8 Y3).
   // «Desar» (§8 Y3, `pad-saved`; replaces D200's banner): the card is saved and the drawer itself confirms it, with the
   // card's mark, and asks whether to add another: «+ Un altre» brings a fresh form (`pad-again`); «Fet», or closing it
   // any other way, closes the drawers and shows the new card on the home. The icon picked travels from the form into
@@ -79,6 +80,8 @@
   });
   /** A QR has just filled the number in: the field's green ring (`qr-found`). */
   let found = $state(0);
+  /** The number came from a card's QR and no key has been pressed since: only ⌫ works (logic/pad.ts). */
+  let scanned = $state(false);
   /** The leave question is open; `proceed` closes the drawer the way the player asked ("‹" or ✕). */
   let leaving = $state<{ proceed: () => void } | null>(null);
   /** The card just saved: the drawer confirms it and asks for another (`pad-saved`); `morph` when its disc came in
@@ -94,7 +97,7 @@
   let foot: HTMLDivElement | undefined = $state();
 
   const catalog = $derived(printed ? padCatalog(printed.keys()) : null);
-  const rules = $derived(padRules(value, cards.map((c) => c.id), catalog));
+  const rules = $derived(padRules(value, cards.map((c) => c.id), catalog, scanned));
   // Once saved, the number is the player's own: the form under the success never grows a «Ja és teu» note (it made the
   // success scroll: the user, 4 Dec, "the «cartro #n afegit» screen has scroll and it shouldnt").
   const owned = $derived(saved || rules.owned === null ? null : (cards.find((c) => c.id === rules.owned) ?? null));
@@ -120,12 +123,14 @@
   function press(key: string): void {
     value = padValue(value, key);
     error = null;
+    scanned = false;
   }
 
-  function scanned(cardId: number): void {
+  function fill(cardId: number): void {
     value = String(cardId);
     error = null;
     scanOpen = false;
+    scanned = true;
     found += 1;
   }
 
@@ -175,6 +180,7 @@
     name = '';
     error = null;
     found = 0;
+    scanned = false;
     identity = nextColor(cards);
     saved = null;
     round += 1;
@@ -287,7 +293,7 @@
   </div>
   {#if scanning}
     <Drawer name="qr" title={S.qrTitle} bind:open={scanOpen} onclose={() => (scanning = false)}>
-      <QrScan onfound={scanned} onwrite={() => (scanOpen = false)} />
+      <QrScan onfound={fill} onwrite={() => (scanOpen = false)} />
     </Drawer>
   {/if}
 </Drawer>
