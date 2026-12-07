@@ -2,6 +2,7 @@
 // COMMANDS is the single source of truth: the engine checks every arriving command against it, and the
 // TypeScript types below are derived from it, so a field can never be documented in one place and
 // checked differently in another. docs/protocol.md explains each command.
+import { COMMAND_VIAS, type CommandVia } from './activity.ts';
 import {
   PROTOCOL_VERSION,
   PACE_LIMITS_SEC,
@@ -536,8 +537,23 @@ export function makeCommand<C extends CommandName>(cmd: C, ...[fields]: CommandA
 }
 
 let counter = 0;
-/** A unique request id. */
-export function newReqId(prefix = 'r'): string {
+/**
+ * A unique request id: `<prefix>-<time>-<counter>`, and `-<via>` after it when the sender knows how the person gave
+ * the command (a tap, a key, the Wii remote, a media key, the Mac app's own button: the activity log's `via`, read
+ * back with reqIdVia). The via rides in the id rather than in a field of its own so no command check changes: an
+ * engine or cloud of any age takes it. Consoles read a sender's label from the part before the first dash, which
+ * the via never touches.
+ */
+export function newReqId(prefix = 'r', via?: CommandVia): string {
   counter = (counter + 1) % 1e6;
-  return `${prefix}-${Date.now().toString(36)}-${counter}`;
+  const id = `${prefix}-${Date.now().toString(36)}-${counter}`;
+  return via ? `${id}-${via}` : id;
+}
+
+const VIA_SET: ReadonlySet<string> = new Set(COMMAND_VIAS);
+/** How the command with this reqId was given (newReqId's `via`), or null when its sender didn't say. */
+export function reqIdVia(reqId: string | null | undefined): CommandVia | null {
+  if (typeof reqId !== 'string') return null;
+  const last = reqId.slice(reqId.lastIndexOf('-') + 1);
+  return reqId.includes('-') && VIA_SET.has(last) ? (last as CommandVia) : null;
 }
