@@ -3,12 +3,16 @@
 // is. The file is tools/prep/voices.py's, served as /voiceaudio/chime.flac (the voice folder keeps its name from the
 // voice cues it held until 5 Dec 2026). Decoded ahead, so a ring never waits for it; a missing file rings as silence,
 // and the ring still ends.
+// Each ring has its own gain, so Parlem's tap off fades it out (CHIME.fadeSec) and Panic cuts it.
+import { CHIME } from '../config.ts';
 import type { AudioGraph } from './graph.ts';
 
 export class ChimePlayer {
   readonly graph: AudioGraph;
   private buffer: Promise<AudioBuffer | null> | null = null;
-  private source: AudioBufferSourceNode | null = null;
+  private ringing: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Counts rings and stops, so a stop while a ring waits for its file keeps that ring silent. */
+  private turn = 0;
 
   constructor(graph: AudioGraph) {
     this.graph = graph;
@@ -28,29 +32,45 @@ export class ChimePlayer {
 
   /** Ring it from `at` (audio clock), cutting one still ringing. Returns when it starts and ends. */
   async ring(at: number): Promise<{ start: number; end: number }> {
+    const turn = ++this.turn;
     const buffer = await this.load();
-    this.stop();
     const { ctx } = this.graph;
     const start = Math.max(at, ctx.currentTime + 0.02);
-    if (!buffer) return { start, end: start };
+    // Stopped (or rung again) while it loaded: this ring stays silent.
+    if (!buffer || turn !== this.turn) return { start, end: start };
+    this.fadeOut(CHIME.cutSec);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.graph.vol.chime);
+    const gain = ctx.createGain();
+    source.connect(gain).connect(this.graph.vol.chime);
     source.start(start);
+    const ringing = { source, gain };
     source.onended = () => {
-      if (this.source === source) this.source = null;
+      gain.disconnect();
+      if (this.ringing === ringing) this.ringing = null;
     };
-    this.source = source;
+    this.ringing = ringing;
     return { start, end: start + buffer.duration };
   }
 
-  /** Silence it at once (Panic). */
-  stop(): void {
-    const source = this.source;
-    if (!source) return;
-    this.source = null;
+  /** Fade it out over `fadeSec` from `at` (Parlem's tap off: CHIME.fadeSec; Panic: CHIME.cutSec), and any ring still
+   * waiting for its file with it. */
+  stop(fadeSec: number, at = this.graph.ctx.currentTime): void {
+    this.turn++;
+    this.fadeOut(fadeSec, at);
+  }
+
+  private fadeOut(fadeSec: number, at = this.graph.ctx.currentTime): void {
+    const ringing = this.ringing;
+    if (!ringing) return;
+    this.ringing = null;
+    const from = Math.max(at, this.graph.ctx.currentTime);
+    const g = ringing.gain.gain;
+    g.cancelScheduledValues(from);
+    g.setValueAtTime(g.value, from);
+    g.linearRampToValueAtTime(0, from + fadeSec);
     try {
-      source.stop(this.graph.ctx.currentTime + 0.03);
+      ringing.source.stop(from + fadeSec);
     } catch {}
   }
 }

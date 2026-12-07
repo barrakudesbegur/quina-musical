@@ -24,8 +24,9 @@
   switch (`setAnnounce`), on by default outside a round. On, the button reads «Anunci» with the bell and its tap that
   turns Parlem on rings the chime; the icon and the word roll between the two (`rolling`, ANIMATIONS.md › Console
   `announce-switch`). Aguanta keeps the switch's row clear too (`cornerRow`), so the pair's words line up. While the
-  chime rings the bell swings (`swing`, `announce-ring`) and a tap does nothing (the engine ignores it). The switch is
-  locked with the button (D234, Q33).
+  chime rings the bell swings (`swing`, `announce-ring`), and a tap turns Parlem off as ever, the engine fading the chime
+  out (the user, 7 Dec 2026: "i should be able to toggle off at any point, even before the chime finihes"). The switch
+  is locked with the button (D234, Q33).
 -->
 <script lang="ts">
   import { formatCountdown } from '../../../packages/rules/time.ts';
@@ -90,7 +91,6 @@
     if (mode === 'stay' && model.padOpenBy !== null && model.show.flow.scene === 'play' && !level2.on) return S.cluster.padOpenElsewhere(model.padOpenBy);
     if (mode === 'talk' && level2.on) return S.cluster.pauseOn;
     if (mode === 'stay' && level2.on) return escalated ? S.cluster.suspenseOpen : S.cluster.suspenseTap;
-    if (announce?.ringing) return S.cluster.announceRinging;
     return active === mode ? S.cluster.activeNote : preset.note;
   });
   /** The strip's keys: Pausa's always; Suspens's until it's open, with the shake first while it's on (D148). */

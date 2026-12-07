@@ -119,7 +119,7 @@ export function apply(core: EngineCore, effect: Effect): void {
       if (effect.action === 'play' && effect.track) return void throwPlayer.play(effect.at, effect.offsetSec, effect.track, effect.fadeSec ?? THROW.fadeSec);
       return throwPlayer.stop(effect.at, effect.fadeSec ?? THROW.fadeSec);
     case 'chime': {
-      if (effect.action === 'stop') return chimePlayer.stop();
+      if (effect.action === 'stop') return chimePlayer.stop(effect.fadeSec, effect.at);
       const id = effect.id;
       // The machine hears when it starts and when it has rung out (at once for a missing file).
       return void chimePlayer.ring(effect.at).then(({ start, end }) => {

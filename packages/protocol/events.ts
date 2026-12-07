@@ -705,8 +705,8 @@ export interface ShowState {
   throwSongs: Record<ThrowSong, ThrowTrackInfo>;
   /**
    * The chime «Anunci» rang (Parlem turned on with its chime switch on, `announce`; 5 Dec 2026), while it rings, else
-   * null: Parlem's button swings its bell meanwhile, and a tap on it does nothing. `durationMs`: the chime's length, once
-   * the runtime has started it (null just before). PRIVATE (consoles); not journaled. Optional in the type only: the
+   * null: Parlem's button swings its bell meanwhile (its tap off fades the chime out). `durationMs`: the chime's
+   * length, once the runtime has started it (null just before). PRIVATE (consoles); not journaled. Optional in the type only: the
    * engine always sends it.
    */
   chime?: { sinceMs: number; durationMs: number | null } | null;

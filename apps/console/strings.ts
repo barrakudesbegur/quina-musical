@@ -98,8 +98,6 @@ export const S = {
     /** Parlem with its chime switch on (5 Dec 2026): «Anunci», and what a tap does then. */
     announce: CA.concepts.announce,
     announceNote: 'toca: sona la campaneta',
-    /** While the chime rings: a tap does nothing until it ends. */
-    announceRinging: 'sona la campaneta',
     /** The chime switch on Parlem's corner: its one word (spoken, beside the bell), and what it does. */
     chime: 'Campaneta',
     chimeNote: 'Encesa, Parlem fa sonar la campaneta (Anunci)',

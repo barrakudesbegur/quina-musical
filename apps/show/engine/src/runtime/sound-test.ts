@@ -108,7 +108,7 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     }
     case 'chime':
       every(8, (t) => void chimePlayer.ring(t));
-      stops.push(() => chimePlayer.stop());
+      stops.push(() => chimePlayer.stop(fade));
       return;
   }
 }

@@ -544,10 +544,11 @@ export interface ThrowSongEffect {
   track?: { name: string; trimDb: number };
 }
 /** «Anunci»'s chime (5 Dec 2026): ring it from `at` (audio clock), `id` telling this ring's reports from another's, or
- * silence the one ringing (Panic). The runtime reports when it starts and ends (Show.chimeStarted, Show.chimeEnded). */
+ * fade the one ringing out over `fadeSec` (Parlem's tap off, 7 Dec 2026; Panic at once). The runtime reports when it
+ * starts and ends (Show.chimeStarted, Show.chimeEnded). */
 export type ChimeEffect =
   | { type: 'chime'; action: 'ring'; id: number; at: number }
-  | { type: 'chime'; action: 'stop'; at: number };
+  | { type: 'chime'; action: 'stop'; at: number; fadeSec: number };
 /** The drum roll held on the D-pad (D203): start it on `grid` (a beat at `t0`, `beatSec` apart), change its intensity,
  * or let it go: `land` with a hit at `at` (a beat), else it fades out from `at`. */
 export interface PadHoldEffectMsg {
@@ -2800,14 +2801,18 @@ export class Show {
   /**
    * `hold` from Parlem's or Aguanta's button (the consoles', the remote's − / + and B, the Mac's ⏯), with «Anunci»
    * (5 Dec 2026): while Parlem's chime switch is on (`announce`), Parlem coming on (from off, or from Aguanta) rings the
-   * chime over the ducked music; letting it go never does. While the chime rings, Parlem's button does nothing more:
-   * its tap would only let Parlem go, so two consoles' taps (or a double tap) ring once and leave Parlem on; silently.
+   * chime over the ducked music; letting it go never does. Parlem's tap off works while the chime rings too, from any
+   * console, the remote or the Mac's ⏯, and fades the chime out (the user, 7 Dec 2026: "i should be able to toggle off
+   * at any point, even before the chime finihes. it should simply fade the chime"; until then a tap while it rang was
+   * ignored). Aguanta's tap while it rings switches the Hold and lets the chime ring on.
    */
   holdTap(c: CommandOf<'hold'>) {
-    if (this.chime && this.parlemOn() && this.twoLevelButtonOf(c) === 'hold') return;
+    const button = this.twoLevelButtonOf(c);
     const was = this.parlemOn();
     this.holdCommand(c.reqId, c.on, c.duck, c.from);
-    if (this.announce && !was && this.parlemOn() && !this.chime) this.ringChime();
+    const now = this.parlemOn();
+    if (this.announce && !was && now && !this.chime) this.ringChime();
+    else if (was && !now && button === 'hold') this.stopChime(CHIME.fadeSec);
   }
 
   /**
@@ -4612,11 +4617,11 @@ export class Show {
     return this.flush();
   }
 
-  /** Panic: the chime stops at once. */
-  stopChime() {
+  /** The chime stops: at once (Panic), or fading out (Parlem's tap off while it rings: CHIME.fadeSec). */
+  stopChime(fadeSec: number = CHIME.cutSec) {
     if (!this.chime) return;
     this.chime = null;
-    this.out.push({ type: 'chime', action: 'stop', at: this.env.now() });
+    this.out.push({ type: 'chime', action: 'stop', at: this.env.now(), fadeSec });
   }
 
   // ---------------------------------------------------------------------------------- the drum roll (D203)

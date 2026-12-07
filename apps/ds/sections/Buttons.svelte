@@ -39,7 +39,7 @@
   const playing = { star: 1, drum: 1 };
   /** The live Parlem: its chime switch and its tap act here as the engine would make them (logic/announce.ts): the
    *  switch rolls the button between «Parlem» and «Anunci»; a tap turns it on (and with the switch on, rings for the
-   *  user's chime's 6 s, when a tap does nothing) or off. */
+   *  user's chime's 6 s) or off, while it rings too (the engine fades the chime out, 7 Dec 2026). */
   let chimeOn = $state(true);
   let talking = $state(false);
   let ringing = $state(false);
@@ -50,12 +50,14 @@
     stepping = true;
     setTimeout(() => (stepping = false), 3000);
   }
+  let rung: ReturnType<typeof setTimeout> | undefined;
   function tap(): void {
-    if (ringing) return;
+    clearTimeout(rung);
+    ringing = false;
     talking = !talking;
     if (!talking || !chimeOn) return;
     ringing = true;
-    setTimeout(() => (ringing = false), 6000);
+    rung = setTimeout(() => (ringing = false), 6000);
   }
   const live = $derived(chimeOn ? ACTIONS.announce : ACTIONS.hold);
 </script>
@@ -145,18 +147,19 @@
     clear, the padlock takes the icon's place (rolling in) and the time sits on the icon's left, so the face's words stay
     centred between the row and the strip at every width. On, the button is <code>ACTIONS.announce</code>: «Anunci», the bell, its
     note, and the icon and word <code>rolling</code> between the two looks; while the chime rings the bell
-    <code>swing</code>s for its length (still under reduced motion) and the note says so. Locked with the button (D234,
-    Q33). The first cell is live: the switch rolls it; a tap turns Parlem on (ringing for 6 s with the switch on) or off.
+    <code>swing</code>s for its length (still under reduced motion), and a tap turns Parlem off, the chime fading out (the
+    user, 7 Dec 2026), as the note says. Locked with the button (D234, Q33). The first cell is live: the switch rolls it; a
+    tap turns Parlem on (ringing for 6 s with the switch on) or off, while it rings too.
   </p>
   <div class="ds-gallery__grid ds-buttons__tall">
-    {#snippet p1()}<TwoLevelButton {...live} wii={phone ? null : live.wii} level2={{ ...live.level2, wii: phone ? null : live.level2.wii }} iconPlacement="top" lead="mantén" active={talking ? 1 : null} note={ringing ? 'sona la campaneta' : talking ? 'prem per reprendre' : live.note} corner={liveSwitch} rolling swing={chimeOn && ringing ? 6000 : null} ontap={tap} />{/snippet}
+    {#snippet p1()}<TwoLevelButton {...live} wii={phone ? null : live.wii} level2={{ ...live.level2, wii: phone ? null : live.level2.wii }} iconPlacement="top" lead="mantén" active={talking ? 1 : null} note={talking ? 'prem per reprendre' : live.note} corner={liveSwitch} rolling swing={chimeOn && ringing ? 6000 : null} ontap={tap} />{/snippet}
     {@render cell('live: toggle the switch (the icon and word roll), tap the button', p1)}
     {#snippet p2()}<TwoLevelButton {...ACTIONS.announce} wii={null} level2={{ ...ACTIONS.announce.level2, wii: null }} iconPlacement="top" lead="mantén" corner={onSwitch} rolling />{/snippet}
     {@render cell('chime on: «Anunci», the bell (the doors, the Break, the end by default)', p2)}
     {#snippet p3()}<TwoLevelButton {...ACTIONS.hold} wii={null} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" lead="mantén" corner={offSwitch} rolling />{/snippet}
     {@render cell('chime off: «Parlem», the microphone (a round by default)', p3)}
-    {#snippet p4()}<TwoLevelButton {...ACTIONS.announce} wii={null} level2={{ ...ACTIONS.announce.level2, wii: null }} iconPlacement="top" lead="mantén" active={1} note="sona la campaneta" corner={onSwitch} rolling swing={6000} />{/snippet}
-    {@render cell('ringing: on and pressed, the bell swinging for the chime’s 6 s (once, on load); a tap does nothing', p4)}
+    {#snippet p4()}<TwoLevelButton {...ACTIONS.announce} wii={null} level2={{ ...ACTIONS.announce.level2, wii: null }} iconPlacement="top" lead="mantén" active={1} note="prem per reprendre" corner={onSwitch} rolling swing={6000} />{/snippet}
+    {@render cell('ringing: on and pressed, the bell swinging for the chime’s 6 s (once, on load); a tap turns it off', p4)}
     {#snippet p5()}<TwoLevelButton {...ACTIONS.hold} wii={null} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" lead="mantén" active={1} note="la manté Tauleta" disabled badge={{ icon: 'lock', label: 'La manté Tauleta' }} elapsed={{ text: '0:42', label: 'Parlem des de fa 0:42' }} corner={lockedSwitch} rolling />{/snippet}
     {@render cell('locked: held on another console (D234): the switch disabled with it, the padlock in the icon’s place, the time on its left', p5)}
     {#snippet p6()}<TwoLevelButton {...ACTIONS.hold} wii={null} level2={{ ...ACTIONS.hold.level2, wii: null }} iconPlacement="top" active={2} note="en pausa · toca per tornar" badge={{ icon: 'lock', label: 'Parlem queda posat' }} corner={offSwitch} rolling />{/snippet}

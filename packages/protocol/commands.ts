@@ -64,8 +64,9 @@ export const COMMANDS = Object.freeze({
    * under review (D118) it switches Parlem on or off in place: the round stays in the Check's Hold, nothing lands.
    * «Anunci» (5 Dec 2026): with Parlem's chime switch on (the state's `announce`, `setAnnounce`), a `hold` that turns
    * Parlem on (from off, or from Aguanta) also rings the chime over the ducked music, on its own slider (`chime`). While
-   * the chime rings (the state's `chime`) Parlem's button does nothing more: a `hold` that would let Parlem go is ignored,
-   * silently, so two consoles' taps (or a double tap) ring once and leave Parlem on; Aguanta still switches.
+   * the chime rings (the state's `chime`) Parlem's tap off still lets Parlem go, and fades the chime out (the user, 7 Dec
+   * 2026: "i should be able to toggle off at any point, even before the chime finihes"); Aguanta's switches the Hold and
+   * lets it ring on.
    */
   hold: { on: { type: 'boolean', optional: true }, duck: { type: 'boolean', optional: true } },
   /**

@@ -4,7 +4,9 @@
 // itself"): one switch in the engine (`setAnnounce`, the state's `announce`), on by default outside a round and off in
 // one, back to that default whenever the scene crosses between the two and at every round's intro. With it on, a `hold`
 // that turns Parlem on (from off, or from Aguanta) rings the chime over the ducked music, in every scene where Parlem
-// acts; releasing Parlem and holding it for Pausa never do; while the chime rings Parlem's button does nothing more.
+// acts; releasing Parlem and holding it for Pausa never do. Parlem's tap off while the chime rings lets Parlem go and
+// fades the chime out, from every input (the user, 7 Dec 2026: "tap anuci, i should be able to toggle off at any point,
+// even before the chime finihes. it should simply fade the chime").
 // The recorded voices are gone (earlier on 5 Dec): «Començar la nit», a round's «Introducció» and the end of the night
 // play their music alone. Also the drum roll held on the D-pad (D203).
 import { dataTest as test } from './support/data.ts';
@@ -12,6 +14,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeCommand, replayJournal, type CommandArgs, type CommandName, type JournalEntry } from '@quina/protocol';
 import { CHIME, DRUMROLL, HOLD } from '../engine/src/config.ts';
+import { modeCommand } from '../../console/logic/hold-modes.ts';
+import { talkTap } from '../../console/wii/mapping.ts';
 import type { Effect, EffectOf, EffectType } from '../engine/src/show/show.ts';
 import { setup, allCards, type Harness } from './support/harness.ts';
 
@@ -57,6 +61,14 @@ function assertRings(h: Harness, out: readonly Effect[], where: string) {
   assert.equal(ring.length, 1, `${where}: one ring`);
   assert.ok(Math.abs((ring[0]?.at ?? 0) - (h.clock.t + CHIME.leadSec)) < 1e-9, `${where}: ${CHIME.leadSec} s after the press, under Parlem's duck`);
   assert.deepEqual(h.show.snapshot().chime, { sinceMs: h.env.toEpochMs(h.clock.t + CHIME.leadSec), durationMs: null }, where);
+}
+
+/** Parlem's tap off while the chime rings: Parlem goes, and the chime fades out over CHIME.fadeSec from now. */
+function assertFades(h: Harness, out: readonly Effect[], where: string) {
+  assert.deepEqual(rejected(out), [], where);
+  assert.equal(h.show.parlemOn(), false, `${where}: Parlem off`);
+  assert.deepEqual(chimes(out), [{ type: 'chime', action: 'stop', at: h.clock.t, fadeSec: CHIME.fadeSec }], `${where}: the chime fades`);
+  assert.equal(h.show.snapshot().chime, null, where);
 }
 
 /** The ringing chime rings out (the runtime's report). */
@@ -107,7 +119,7 @@ test("the switch's default: on at the doors, in the Break and at the end; off in
   assert.equal(setup({ seed: 2, restore: record }).show.snapshot().announce, true);
 });
 
-test('in play with the switch on: Parlem\'s tap turns it on and rings the chime once; a tap while it rings does nothing more', () => {
+test("in play with the switch on: Parlem's tap turns it on and rings the chime once; its tap off while it rings fades it", () => {
   const h = playing({ autoAdvance: true });
   assert.equal(announce(h), false, 'off in a round');
   h.send('setAnnounce', { on: true });
@@ -122,17 +134,54 @@ test('in play with the switch on: Parlem\'s tap turns it on and rings the chime 
   assert.ok(ring?.action === 'ring');
   h.show.chimeStarted(ring.id, h.clock.t + CHIME.leadSec, 6);
   assert.equal(h.show.snapshot().chime?.durationMs, 6000);
-  // A tap while it rings (a double tap, another console's, the remote's − / +): nothing, silently; Parlem stays.
-  for (const again of [parlemOff(h), h.send('hold'), parlemOn(h)]) assert.deepEqual([chimes(again), rejected(again), find(again, 'duck')], [[], [], undefined]);
-  assert.equal(h.show.status, 'hold');
+  // A console that saw Parlem off still sends it on: nothing changes, it rings on.
+  assert.deepEqual([chimes(parlemOn(h)), h.show.status], [[], 'hold']);
   h.show.chimeEnded(ring.id + 1);
   assert.notEqual(h.show.snapshot().chime, null, "another ring's end leaves it ringing");
-  ringOut(h);
-  // Nothing lands while Parlem is on.
-  assert.equal(find(h.advance(40), 'startTransition'), undefined);
-  // Rung out: Parlem's tap lets it go, as ever, with no chime.
+  // Parlem's tap off while it rings (the user, 7 Dec 2026): Parlem goes and the music comes back, as on any release,
+  // and the chime fades out.
+  h.advance(1);
   const off = parlemOff(h);
-  assert.deepEqual([h.show.status, chimes(off)], ['playing', []]);
+  assertFades(h, off, 'play');
+  assert.deepEqual([h.show.status, find(off, 'duck')], ['playing', { type: 'duck', db: 0, seconds: HOLD.releaseSec }]);
+  h.show.chimeEnded(ring.id);
+  assert.equal(h.show.status, 'playing', 'its runtime report, late, changes nothing');
+  // On again: it rings again, a new ring; the remote's toggle (`hold` with no `on`) lets it go the same way.
+  const again = parlemOn(h);
+  assertRings(h, again, 'on again');
+  assert.equal(rings(again)[0]?.id, ring.id + 1);
+  h.advance(0.1);
+  assertFades(h, h.send('hold'), 'a toggle');
+  // Rung out, Parlem's tap off is as ever: no chime effect.
+  parlemOn(h);
+  ringOut(h);
+  assert.equal(find(h.advance(40), 'startTransition'), undefined, 'nothing lands while Parlem is on');
+  const quiet = parlemOff(h);
+  assert.deepEqual([h.show.status, chimes(quiet)], ['playing', []]);
+});
+
+test('the tap off while it rings, from every input: a console\'s button, the remote\'s − / + and the Mac\'s ⏯ (one resolver), any sender', () => {
+  const offLevel2 = { on: false, canEnter: true };
+  const inputs: { what: string; send: (h: Harness) => readonly Effect[] }[] = [
+    { what: "the laptop's own page", send: (h) => h.dispatch(makeCommand('hold', modeCommand('talk', 'tap', 'talk', offLevel2)?.args ?? {})) },
+    { what: "the tablet's console", send: (h) => from(h, 'tauleta-a1b2c', 'hold', modeCommand('talk', 'tap', 'talk', offLevel2)?.args ?? {}) },
+    {
+      what: "the remote's − / + (a console's or the Mac app's), the Mac's ⏯",
+      send: (h) => {
+        const command = talkTap({ paused: false, holdMode: 'talk' });
+        assert.ok(command.cmd === 'hold');
+        return from(h, 'Comandament-mac', 'hold', command.args);
+      },
+    },
+  ];
+  for (const { what, send } of inputs) {
+    const h = playing();
+    h.send('setAnnounce', { on: true });
+    // The tap that rang it came from another console: Parlem is one state.
+    assertRings(h, from(h, 'portatil-x9y8z', 'hold', { on: true, duck: true }), what);
+    h.advance(0.3);
+    assertFades(h, send(h), what);
+  }
 });
 
 test('with the switch off Parlem never chimes; from Aguanta with it on, Parlem chimes; Aguanta still switches while it rings', () => {
@@ -148,9 +197,10 @@ test('with the switch off Parlem never chimes; from Aguanta with it on, Parlem c
   assert.equal(h.show.hold?.ducked, true, 'Parlem now');
   assert.equal(find(fromStay, 'duck')?.db, h.show.parlemDb(), 'the song goes down');
   assertRings(h, fromStay, 'from Aguanta');
-  // While it rings, Aguanta (another button) still switches; back to Parlem rings nothing more.
-  h.send('hold', { on: true, duck: false });
-  assert.equal(h.show.hold?.ducked, false);
+  // While it rings, Aguanta (another button) still switches, and the chime rings on; back to Parlem rings nothing more.
+  const stay = h.send('hold', { on: true, duck: false });
+  assert.deepEqual([h.show.hold?.ducked, chimes(stay)], [false, []]);
+  assert.notEqual(h.show.snapshot().chime, null);
   const back = parlemOn(h);
   assert.deepEqual([h.show.hold?.ducked, chimes(back)], [true, []]);
   ringOut(h);
@@ -169,7 +219,7 @@ test('a ring the runtime never reports ended (a missing file) ends by itself; Pa
   parlemOff(h);
   parlemOn(h);
   const panic = h.send('panic');
-  assert.deepEqual(chimes(panic).map((c) => c.action), ['stop']);
+  assert.deepEqual(chimes(panic), [{ type: 'chime', action: 'stop', at: h.clock.t, fadeSec: CHIME.cutSec }], 'at once');
   assert.equal(h.show.snapshot().chime, null);
 });
 
@@ -181,10 +231,12 @@ test("at the doors, in the Break and on the end screen (on by default): the scen
   assert.deepEqual(find(atDoors, 'setLevel'), { type: 'setLevel', set: 'breaks', db: doors.show.setLevelDb(), seconds: HOLD.duckSec });
   assertRings(doors, atDoors, 'the doors');
   assert.equal(doors.show.status, 'idle', 'nothing else changes: no round to hold');
-  assert.deepEqual([rejected(parlemOff(doors)), doors.show.snapshot().sceneParlem], [[], true], 'a tap while it rings does nothing');
-  ringOut(doors);
   const off = parlemOff(doors);
-  assert.deepEqual([doors.show.snapshot().sceneParlem, chimes(off)], [false, []], 'then Parlem goes off, quietly');
+  assertFades(doors, off, 'the doors');
+  assert.deepEqual([doors.show.snapshot().sceneParlem, find(off, 'setLevel')?.db], [false, doors.show.setLevelDb()], "the doors' music comes back");
+  parlemOn(doors);
+  ringOut(doors);
+  assert.deepEqual(chimes(parlemOff(doors)), [], 'rung out: Parlem goes off, quietly');
 
   const h = playing();
   h.show.startInterval();
@@ -194,12 +246,14 @@ test("at the doors, in the Break and on the end screen (on by default): the scen
   assert.equal(h.show.snapshot().sceneParlem, true);
   assert.equal(find(inBreak, 'setLevel')?.db, h.show.setLevelDb());
   assertRings(h, inBreak, 'the Break');
+  assertFades(h, parlemOff(h), 'the Break');
 
   const end = playing();
   end.send('endGame');
   const atEnd = parlemOn(end);
   assert.deepEqual([find(atEnd, 'setLevel')?.set, end.show.snapshot().sceneParlem], ['end', true]);
   assertRings(end, atEnd, 'the end');
+  assertFades(end, parlemOff(end), 'the end');
 });
 
 test('in a Check and a Celebration, with the switch on: their own Parlem and the chime', () => {
@@ -212,7 +266,8 @@ test('in a Check and a Celebration, with the switch on: their own Parlem and the
   assert.equal(h.show.snapshot().checkParlem, true, "the Check's own Parlem (D368)");
   assert.equal(find(inCheck, 'checkTalk')?.db, h.show.parlemDb());
   assertRings(h, inCheck, 'the Check');
-  ringOut(h);
+  assertFades(h, parlemOff(h), 'the Check');
+  assert.equal(h.show.snapshot().checkParlem, false);
   h.send('checkReview', { claimId });
   h.send('reviewEnd', { claimId, outcome: 'win' });
   assert.deepEqual([h.show.scene, announce(h)], ['celebration', true]);
@@ -220,6 +275,8 @@ test('in a Check and a Celebration, with the switch on: their own Parlem and the
   assert.equal(h.show.celebration?.parlem, true);
   assert.equal(find(inCelebration, 'bedDuck')?.db, h.show.parlemDb());
   assertRings(h, inCelebration, 'the Celebration');
+  assertFades(h, parlemOff(h), 'the Celebration');
+  assert.equal(h.show.celebration?.parlem, false);
 });
 
 test('Pausa never chimes: holding Parlem for it, nor its end; the switch still takes a press there', () => {
@@ -250,6 +307,9 @@ test("D234: while another console holds Parlem's button, its switch and its tap 
   assert.deepEqual([rejected(other), chimes(other), h.show.status], [['busy'], [], 'playing']);
   const holder = from(h, 'tauleta-a1b2c', 'hold', { on: true, duck: true });
   assertRings(h, holder, "the holder's");
+  const otherOff = from(h, 'portatil-x9y8z', 'hold', { on: false });
+  assert.deepEqual([rejected(otherOff), chimes(otherOff), h.show.parlemOn()], [['busy'], [], true], "another's tap off: refused, it rings on");
+  assertFades(h, from(h, 'tauleta-a1b2c', 'hold', { on: false }), "the holder's tap off");
 });
 
 test('the night opens, a round is introduced and the night ends with their music alone: no recorded voice, no chime (5 Dec 2026)', () => {

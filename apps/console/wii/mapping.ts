@@ -90,7 +90,8 @@ const out = (command: WiiCommand | null, rumble: RumbleName | null = 'tap'): Wii
 
 /** A tap of − or +: Parlem on or off (a Check's own Parlem in a Check), or out of Pausa. The Mac's ⏯ key is the same
  * tap (D356). With Parlem's chime switch on («Anunci», 5 Dec 2026) the engine rings the chime as Parlem comes on, and
- * ignores a tap while it rings, as for the consoles' own tap: the switch is the engine's, so nothing here changes. */
+ * a tap off while it rings fades it out (7 Dec 2026), as for the consoles' own tap: the switch is the engine's, so
+ * nothing here changes. */
 export const talkTap = (ctx: Pick<WiiContext, 'paused' | 'holdMode'>): WiiCommand =>
   ctx.paused ? { cmd: 'pause', args: { on: false } } : { cmd: 'hold', args: holdPress('talk', ctx.holdMode) };
 

@@ -275,6 +275,16 @@ test('the media keys (D356): ⏭ is the default action, ⏯ Parlem or out of Pau
   assert.equal(t.buzzes(mark), 0);
 });
 
+test("while «Anunci»'s chime rings, ⏯ and the remote's − tap send Parlem's tap off (the engine fades the chime: 7 Dec 2026)", async () => {
+  const t = await setup('announce');
+  t.remote.mediaKey('playPause');
+  assert.deepEqual(t.relay.cmds().at(-1), { cmd: 'hold', on: false }, '⏯');
+  const before = t.relay.sent.length;
+  await t.press(RECORDED.minus);
+  await t.press(RECORDED.rest);
+  assert.deepEqual(t.relay.cmds(before).filter((c) => c.cmd === 'hold'), [{ cmd: 'hold', on: false }], '−');
+});
+
 test('the media keys work with no remote at all', async () => {
   const t = await setup('play', { connect: false });
   assert.equal(t.remote.mediaKey('next'), true);

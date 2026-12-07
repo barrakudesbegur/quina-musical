@@ -1091,18 +1091,6 @@ export const THROW = Object.freeze({
 });
 
 /**
- * The chime «Anunci» rings (`announce`, the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters
- * parlem mode"): the user's recording (data/media/voice/chime.wav, 6.0 s: hits 0.4 s apart up to about 2.0 s, then a
- * long decay), prepared by tools/prep/voices.py, on its own slider (`chime`, «Campaneta») over the music Parlem ducks.
- */
-export const CHIME = Object.freeze({
-  /** It rings this far after the press, so Parlem's duck (HOLD.duckSec) is under way under its first hit. */
-  leadSec: 0.25,
-  /** A ring the runtime never reports ended (its file missing, the audio stalled) ends by itself after this long. */
-  maxSec: 12,
-});
-
-/**
  * The drum roll held on the remote's D-pad (D203): snare hits on the music's beat (DEFAULT_BPM without one), denser and
  * louder with the intensity; let go after `landAfterSec` it lands on the next beat with a hit, sooner it fades out.
  */
@@ -1146,6 +1134,24 @@ export const MIX = Object.freeze({
   ceilingDb: -1,
   /** The ceiling is transparent up to here, then bends towards `ceilingDb`. */
   ceilingKneeDb: -3,
+});
+
+/**
+ * The chime «Anunci» rings (`announce`, the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters
+ * parlem mode"): the user's recording (data/media/voice/chime.wav, 6.0 s: hits 0.4 s apart up to about 2.0 s, then a
+ * long decay), prepared by tools/prep/voices.py, on its own slider (`chime`, «Campaneta») over the music Parlem ducks.
+ */
+export const CHIME = Object.freeze({
+  /** It rings this far after the press, so Parlem's duck (HOLD.duckSec) is under way under its first hit. */
+  leadSec: 0.25,
+  /** A ring the runtime never reports ended (its file missing, the audio stalled) ends by itself after this long. */
+  maxSec: 12,
+  /** Parlem's tap while it rings lets Parlem go and fades the chime out over this long (the user, 7 Dec 2026: "i should
+   * be able to toggle off at any point, even before the chime finihes. it should simply fade the chime"), while the
+   * music comes back over HOLD.releaseSec. */
+  fadeSec: 0.5,
+  /** Silenced at once (Panic, a ring cutting the one before): a ramp this short, so it never clicks. */
+  cutSec: 0.03,
 });
 
 /**
