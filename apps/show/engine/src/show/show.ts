@@ -811,7 +811,7 @@ const tieRule = (kind: RoundKind): TieRule => (kind === 'desgraciat' ? 'none' : 
 const firstClimb = (kind: RoundKind): ClimbTarget => (kind === 'desgraciat' ? 'standing' : 'line');
 const PHASE_RANK: Record<PhaseName, number> = { early: 0, mid: 1, late: 2, final: 3 };
 /** Salts for the delay of a Heat sample drawn away from a landing (heatChanged), so it differs from the landing's. */
-const HEAT_DELAY_SALT = Object.freeze({ line: 0x4c494e45, cards: 0x43415244, round: 0x524f554e });
+const HEAT_DELAY_SALT = Object.freeze({ cards: 0x43415244, round: 0x524f554e });
 /** A Claim with a verdict, or set aside: nothing more happens to it. */
 const settled = (c: ClaimInfo) => c.status === 'valid' || c.status === 'invalid' || c.status === 'discarded';
 const copyClaim = (c: ClaimInfo): ClaimInfo => ({ ...c, warnings: [...c.warnings], markedCard: c.markedCard.map((s) => ({ ...s })) });
@@ -3354,7 +3354,7 @@ export class Show {
     this.phaseModel.start = this.position + 1;
     this.journal({ kind: 'line.confirmed', round: this.round.number, fromPosition: this.phaseModel.start });
     this.rebuildPhase();
-    this.heatChanged('line');
+    this.heatOutNow();
     this.rescheduleAuto();
   }
 
@@ -3479,6 +3479,7 @@ export class Show {
       this.batch = { claimIds: [], celebration: from === 'celebration' ? this.celebration : null };
       this.celebration = null;
       this.setScene('check');
+      if (this.heatSample) this.heatOutNow();
     }
     (this.batch ??= { claimIds: [], celebration: null }).claimIds.push(claim.claimId);
     if (talking && !this.pause) this.setCheckParlem(true);
@@ -4937,13 +4938,24 @@ export class Show {
   }
 
   /**
-   * The Heat changed away from a landing (`cause`): a confirmed Line (the Bingo climb starts cool, the projector's
-   * garland cools visibly: show-and-music.md › Phase, Heat), the cards in play, or a round's start (its first Heat). A
-   * sample a random 4–15 s from now, like a landing's; one already due keeps its time and sends the new Heat with it.
+   * The Heat changed away from a landing (`cause`): the cards in play, or a round's start (its first Heat). A sample a
+   * random 4–15 s from now, like a landing's; one already due keeps its time and sends the new Heat with it.
    */
-  heatChanged(cause: 'line' | 'cards' | 'round') {
+  heatChanged(cause: 'cards' | 'round') {
     if (this.heatSample || this.heatNow() == null) return;
     this.heatSample = { at: this.env.now() + this.heatDelay(this.position, HEAT_DELAY_SALT[cause]) };
+  }
+
+  /**
+   * The Heat goes out now, as it is, instead of a random 4–15 s later: a confirmed Line (public already; the Bingo climb
+   * starts cool and the garland cools under the Celebration: show-and-music.md › Phase, Heat) and a Check taking the
+   * screen with a change still to send (the projector's round is off screen, so no landing shows in it). Then the round
+   * comes back at its Heat (7 Dec 2026, the user: "lights still have the old tempetature after a check on the first
+   * song"; 4 Dec: "the bulbs fire animation stoped one song late"). Nothing out of play or without cards.
+   */
+  heatOutNow() {
+    this.heatSample = { at: this.env.now() };
+    this.sendHeatSample(this.env.now());
   }
 
   /** The Heat the state carries now (null out of play or without cards in play, D335, D426). */

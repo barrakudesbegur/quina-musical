@@ -1,6 +1,6 @@
 // The phones' and the projector's public Heat (`heat.sample`): sent a random 4–15 s after a landing, never at it, or
-// after a change away from a landing (a confirmed Line, the cards in play, a round's start), from the round's seeded
-// randomness, with the Heat as it is when it goes out, and only with cards in play.
+// after a change away from a landing (the cards in play, a round's start), from the round's seeded randomness, with the
+// Heat as it is when it goes out, and only with cards in play; at once on a confirmed Line and as a Check takes the screen.
 import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import type { EventOf } from '@quina/protocol';
@@ -82,38 +82,51 @@ function hot(seed = 11): Harness {
   return h;
 }
 
-test('a confirmed Line cools the Heat 4–15 s later, with the Bingo climb\'s value (4 Dec: the fire stopped one song late)', () => {
+test('a confirmed Line cools the Heat at once, with the Bingo climb\'s value (4 Dec: the fire stopped one song late; 7 Dec: still old after a Check)', () => {
   const h = hot();
   h.advance(FLOW.heatSample.maxDelaySec + 1);
   assert.equal(h.show.heatSample, null, 'the landing\'s sample went out');
   const before = h.show.snapshot().heat;
   h.send('hold');
-  h.send('confirmLine');
-  const confirmedMs = h.env.toEpochMs(h.clock.t);
+  const confirmed = heatSamples(h.send('confirmLine'));
   const cool = h.show.snapshot().heat;
   assert.ok(cool != null && before != null && cool < before, `${before} → ${cool}`);
-  const sent = heatSamples(h.advance(FLOW.heatSample.maxDelaySec + 1));
-  assert.equal(sent.length, 1, 'one sample, with no landing');
-  const delay = sent[0].fromMs - confirmedMs;
-  assert.ok(delay >= FLOW.heatSample.minDelaySec * 1000 - 30 && delay <= FLOW.heatSample.maxDelaySec * 1000 + 30, `${delay} ms after the Line`);
-  assert.equal(sent[0].value, cool, 'the new, cooler Heat');
+  assert.equal(confirmed.length, 1, 'sent with the confirmation');
+  assert.equal(confirmed[0].value, cool, 'the new, cooler Heat');
+  assert.ok(Math.abs(confirmed[0].fromMs - h.env.toEpochMs(h.clock.t)) < 1, 'starting now');
+  assert.equal(h.show.heatSample, null);
+  assert.deepEqual(heatSamples(h.advance(FLOW.heatSample.maxDelaySec + 1)), [], 'and nothing more');
 });
 
-test('a sample due at a Line\'s confirmation keeps its time and sends the new Heat', () => {
+test('a sample due at a Line\'s confirmation goes out with it, with the new Heat', () => {
   const h = hot();
-  const due = h.show.heatSample;
-  assert.ok(due, 'the last landing\'s sample is still to go');
-  const dueMs = Math.round(h.env.toEpochMs(due.at));
+  assert.ok(h.show.heatSample, 'the last landing\'s sample is still to go');
   const hotHeat = h.show.snapshot().heat;
   h.send('hold');
-  h.send('confirmLine');
-  assert.equal(h.show.heatSample?.at, due.at, 'its time kept');
+  const sent = heatSamples(h.send('confirmLine'));
   const cool = h.show.snapshot().heat;
-  const sent = heatSamples(h.advance(FLOW.heatSample.maxDelaySec + 1));
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].fromMs, dueMs);
   assert.equal(sent[0].value, cool);
   assert.notEqual(sent[0].value, hotHeat, 'not the Heat it was drawn with');
+  assert.deepEqual(heatSamples(h.advance(FLOW.heatSample.maxDelaySec + 1)), []);
+});
+
+test('a Check taking the screen sends a Heat change still due at once; with none due it sends nothing (7 Dec: a Check on the first song)', () => {
+  const h = setup({ seed: 6, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.advance(FLOW.heatSample.maxDelaySec + 1); // the round's first Heat
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  assert.ok(h.show.heatSample, 'the first song\'s sample is due');
+  const sent = heatSamples(h.send('claim', { cardId: 150 }));
+  assert.equal(h.show.scene, 'check');
+  assert.equal(sent.length, 1, 'sent as the Check takes the screen');
+  assert.equal(sent[0].value, h.show.snapshot().heat);
+  assert.ok(Math.abs(sent[0].fromMs - h.env.toEpochMs(h.clock.t)) < 1);
+  assert.equal(h.show.heatSample, null);
+  // A second card claimed in the same Check, and a Check with nothing due: nothing more.
+  assert.deepEqual(heatSamples(h.send('claim', { cardId: 151 })), []);
+  assert.deepEqual(heatSamples(h.advance(FLOW.heatSample.maxDelaySec + 1)), []);
 });
 
 test('a round\'s start sends its first Heat 4–15 s after the Shuffle, before any landing; the cards changing send one too', () => {
