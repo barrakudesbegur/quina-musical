@@ -2,7 +2,124 @@
 
 Resume the Frontend's work from this file. Keep it current at every milestone, because sessions get cleared.
 
-## Now (5 Dec 2026, midday): read this block first
+## Now (7 Dec 2026, early morning): the 6–7 Dec test's fixes, read this block first
+
+**Who:** session quina-musical-76 led this batch: eight helpers (A–H), each in its own worktree, integrated in
+`wt-int` (the session's scratchpad). comandes-19 did comandes's half in its own repo. The user said "you, and comandes,
+can publish the changes when you finish" and "make subagents to work on them". For anything unclear: "dont change,
+make a artifact explainign the options … in the moring i will check the artifcat and take a decison".
+
+**The morning page:** https://claude.ai/artifact/D39EMS7L6EYs3qp4DaF6Rp. It has four picks: the pad after a QR (A, B
+or C), the chime's level (keep +12 dB or go to +9), Descans's cut songs, and comandes's two picks on its own page
+(https://claude.ai/artifact/7hGs9NVqms7jAuCm5PK8u8). Nothing is built for a pick until the user chooses.
+
+**Built (the user's words in the Orchestrator section below):**
+- **A, «Anunci»:** a tap on Parlem while the chime rings turns it off from every input; the chime fades over 0.5 s
+  (`CHIME.fadeSec`). The chime is +12 dB at load (audio/chime-level.ts, a 2 ms look-ahead limiter whose peak puts
+  «Campaneta» 150% at the −1 dBFS ceiling). Its hits were 7.5 dB under a full song and are now 2.1 dB over it. Nobody
+  has heard it yet (pick 2). The renders are in the scratchpad's a-measure/.
+- **B, Descans:** the doors and every Break share one shuffled order for the night. It is journaled as `music.track`
+  `{set, place}` (`GameRecord.musicNext`), so a restart or a replacement laptop goes on from it; Pausa works the same.
+  The old cursor in local storage is gone. Cause: the doors played the Descans set from the same seed on their own
+  counter, so every Break replayed them. In a simulation of the 2026 plan: 20 distinct songs a night (19 twice) before,
+  34 (none twice) after.
+- **C, the bulbs:** the Heat goes out at once on `confirmLine` and when a claim's Check takes the screen
+  (`Show.heatOutNow`). The screens settle any ease on the way back (`heatOnScene`). The cloud forwards `heat.sample` to
+  phones; it never did, so phones sat at the idle cyan all night. One tone mapping (`garlandTones`) serves both screens.
+  The calm value is `HEAT_CALM` 0.2. The write-budget test went 5,700 → 7,700 rows a night (one snapshot row per Spin);
+  Workers Paid is on.
+- **D, phone scroll:**
+  - Historial snaps to the top or to «open» (CSS scroll snap, `drum-settle`).
+  - The home's bottom fade and the order pill stay on the screen's bottom edge while Android's URL bar slides: the
+    scroll box is `100lvh`, and device/bar-follow.ts writes the offset from `innerHeight` while the bar moves
+    (`bar-follow`).
+- **E, the phone drum's frame rate:** the beat glide's custom properties moved from `.ara` to the Cartrons view and the
+  garland's groups. At 4× CPU the end of a Spin went from 20 to 60 fps. One heavy frame is left at each landing (the
+  54 tiles' transitions plus the main-thread `--drum-pop`); options in E's report, not done.
+- **F:**
+  - Premis' locked sentence names the round: «Els veuràs quan comenci la Quina 4.»; Manual: «… quan els presentadors
+    els revelin.».
+  - Round 1's prizes are hidden at the doors until its intro (`revealedRounds` no longer adds round 1; amends D27).
+  - The countdowns read in words: «Falten 25 min», «Falten 1 h 20 min».
+  - The pad after a QR is pick 1, not built.
+- **G, «De camí»:** no quina bug. It shows only after a member's take on their own phone (comandes ADR 0012/0014).
+- **H:** Historial gets back exactly the scroll it was left at after a visit to Cartrons. Its new e2e spec
+  `tools/e2e/home-scroll.spec.ts` adds about 50 s to the gate.
+- **The lead:** the baseline lint read a component with no `<style>` block as a stylesheet (AraHome). Fixed in the lint.
+- **comandes (comandes-19, released):**
+  - «Estoc › Afegir» picks from the menu;
+  - a way out of barra mode (manager PIN);
+  - card lines on the bar's shelf («Per donar: 1 Cartró normal»), handed over at «Recollida»;
+  - «Ningú» on shared tablets («Qui ets?»).
+
+  The openapi changes are additive and outside quina's subset, so the pin needs no sync.
+
+**Deploy:** live as cloud `012c9897` from `cc737b44` (verify-live ok), then mac-v0.1.19 on the same sha (release run 47731886959; `/mac/appcast.xml` reads 0.1.19). Gate all 8 green plus the ordering e2e (106). Row in apps/cloud/docs/deploy-plan.md. Rollback only before a laptop runs 0.1.19 (an older cloud refuses `music.track`).
+
+**What tests can't see:**
+- the chime by ear and in the hall;
+- Android's URL bar with the new fade, the snap on a real fling, iPhone Safari 18 (not installed) with the last row;
+- the 0.2 calm glow at the doors on a real phone;
+- `music.track` uploaded to the live cloud by a real 0.1.19 laptop.
+
+**Watch:**
+- quina-musical-1f was working on main the same night (an activity log, scratchpad `wt-activity`). A cloud deploy from
+  a base without these commits would refuse 0.1.19's `music.track` entries and stall the journal's upload.
+- The node-audio F18 chain tests fail on the base too (A's report).
+- The ordering mock's «stripe listen» test timed out once under two gates' load and passed alone.
+
+## For the Orchestrator (7 Dec, not sent yet)
+
+The user's decisions of 7 Dec 2026, from their test of 6–7 Dec. Number them from the log's next free D (D508 when this
+was written, if the 4–5 Dec ones below are still unlogged, they come first).
+
+| The user's words | Built | Amends |
+|---|---|---|
+| "tap anuci, i should be able to toggle off at any point, even before the chime finihes. it should simply fade the chime." | A tap on Parlem while the chime rings turns Parlem off from every input; the chime fades over 0.5 s; Aguanta, Next and Pausa still let it ring | Decision 44 (5 Dec): "a tap while it rings is ignored" |
+| "the chime is too low, should play way louder" | +12 dB at load with a look-ahead limiter; hits 2.1 dB over a full song (were 7.5 under) | 5 Dec's chime level; pending the user's listen (pick 2) |
+| "sentence when prize is locked is confusing" | «Els veuràs quan comenci la Quina N.» / «Els veuràs quan els presentadors els revelin.» | — |
+| "the first round prizes should not show until thepresenters starty the introduction" | Round 1's prizes unlock at its intro (Començar la nit) under perRound | D27 ("Round 1's are visible before the night") |
+| "before start: falten xx:xx should say minutes or somethijgn" | Countdowns to a start in words, whole minutes rounded up | — |
+| "lights still have the old tempetature after a check on the first song" | The Heat is sent at once on a Line and as a Check takes the screen; screens settle on return | The 4 Dec Heat entry in apps/show/docs/HANDOFF.md (4–15 s after a Line) |
+| "on the player app the light bulbs show always blue, they should have same temperature as projector (exept when player has song)" | The cloud forwards the Heat to phones; one tone mapping for both screens | — |
+| "the descans shuffle should be kept during intervals, so the same song doesnt play again until all other played, among all breaks" | One order per set for the night (doors + Breaks; Pausa its own), journaled as `music.track` | D366 (the doors share the Descans order, not only the playlist); decision 45 kept |
+| "when scrolling doen historial … it should snap to top or open, but not end in the middle" | `drum-settle` | — |
+| "scroll up moves the bottom gradient. it should be fixed even when android vh changes" | `bar-follow` | — |
+| "on mobile the drum has low frametate at the end of the animation" | The beat glide's properties on the smallest box | — (a bug) |
+
+### Lines for docs/
+- **docs/requirements/game-rules.md**, Prize secrecy, line 163: replace "Before the night, only round 1's bundle is
+  visible." with "Before the night, no bundle is visible: round 1's unlocks at its intro, like every round's
+  (7 Dec 2026)."
+- **docs/event.md**, line 251: replace "round 1's are visible before the night, and later rounds stay locked;" with
+  "round 1's too: nothing shows before the night starts (7 Dec 2026);".
+- **docs/requirements/screens.md:**
+  - line 143: replace "Before the Game: the night's rounds and the card types, round 1's prizes, and adding cards."
+    with "Before the Game: the night's rounds and the card types (every round's prizes locked, round 1's included),
+    and adding cards.";
+  - Player app: "Countdowns to a start are in words, whole minutes rounded up: «Falten 12 min», «Falten 1 h 20 min»,
+    Horari «Comença d'aquí a 3 min»; no seconds."
+- **docs/requirements/show-and-music.md:**
+  - Music for each moment, a new bullet: "**One order per set for the night (7 Dec 2026):** the Descans set plays one
+    shuffled order across the doors and every Break, and Pausa's set its own; no track plays again until every other
+    has, a new pass never opens with the track that just ended, and the place is journaled (`music.track`), so a
+    restarted or replacement laptop goes on from it. A track counts once it has come in."
+  - Line 77 (the Heat): "It never jumps at a landing; it cools with a confirmed Line (sent at once, under the
+    Celebration); the round comes back from a Check or a Celebration at its current Heat; each round starts from the
+    calm glow; the projector and the phones show the same value and colour at the same moments; and it never reveals
+    how many songs are left."
+- **docs/show-ui-and-platform-decisions.md:217**: add "Phones ease the engine's own `heat.sample`s, forwarded by the
+  cloud since 7 Dec, with the projector's tones (garlandTones)."
+- **docs/research/reports/node-engine.md:81** says the "interval cursors" are in the file store: they're in the
+  journal now (`music.track`).
+- **Real-device checks**, if docs/ lists them:
+  - the home's bottom fade, the pill and the corners stay still while Android's URL bar slides, and the bar still
+    hides;
+  - the Historial snap with a real fling;
+  - iPhone Safari 18 (not installed): the last row clears the toolbar;
+  - the chime over the PA.
+
+## Before (5 Dec 2026, midday)
 
 **The 5 Dec batch is pushed and live** (`ee609eeb`): cloud `f8b67ec1` first (it validates console commands, so it had to
 know `setAnnounce` and `intervalBack`), then Mac app 0.1.15 (tag mac-v0.1.15 on the same sha). The user said "when you
