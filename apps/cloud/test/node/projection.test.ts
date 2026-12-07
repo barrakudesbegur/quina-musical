@@ -670,6 +670,33 @@ test('the shuffle goes public with its timing only', () => {
   assert.deepEqual(projectEvent(state, shuffle, ctx), [{ kind: 'shuffle', shuffle: { round: 2, startAtMs: 100 + OFFSET, endAtMs: 6100 + OFFSET } }]);
 });
 
+test("the engine's Heat samples go public on the cloud's clock, its value and two times only (7 Dec: the phones' bulbs were always blue)", () => {
+  const sample = { v: PROTOCOL_VERSION, type: 'heat.sample', value: 0.62, fromMs: 1000, toMs: 16000 } as unknown as ShowEvent;
+  const changes = projectEvent(emptyPublicState('26'), sample, ctx);
+  assert.deepEqual(changes, [{ kind: 'heat', heat: { value: 0.62, fromMs: 1000 + OFFSET, toMs: 16000 + OFFSET } }]);
+  assert.deepEqual(applyPublic(emptyPublicState('26'), changes).heat, { value: 0.62, fromMs: 1000 + OFFSET, toMs: 16000 + OFFSET });
+});
+
+test("a new round drops the last round's Heat, so phones start it calm as the projector does; the same round's resume and a late upload keep it", () => {
+  const b = new JournalBuilder('g-heat');
+  b.startRound().land(3);
+  const first = project(b.entries);
+  const heatFromMs = b.nowMs;
+  const hot = applyPublic(first.state, [{ kind: 'heat', heat: { value: 0.9, fromMs: heatFromMs, toMs: heatFromMs + 15_000 } }]);
+  b.scene('interval', 2);
+  b.startRound();
+  const started = b.entries.findLast((e) => e.kind === 'round.started');
+  assert.ok(started?.kind === 'round.started');
+  const { record } = project(b.entries.slice(0, b.entries.indexOf(started) + 1));
+  assert.ok(projectEntry(hot, started, record, ctx).some((c) => c.kind === 'heat' && c.heat === null), 'round 2 starts calm');
+  // The same round resumed by hand keeps its Heat; an entry older than the Heat (a late upload) leaves it.
+  const resumed = new JournalBuilder('g-heat').startRound().resume(1, 2).entries.findLast((e) => e.kind === 'round.resumed');
+  assert.ok(resumed?.kind === 'round.resumed');
+  assert.equal(projectEntry(hot, resumed, first.record, ctx).some((c) => c.kind === 'heat'), false);
+  const late = { ...started, atMs: heatFromMs - 1000 - OFFSET };
+  assert.equal(projectEntry(hot, late, record, ctx).some((c) => c.kind === 'heat'), false);
+});
+
 test('every other event is private', () => {
   const state = emptyPublicState('26');
   for (const type of ['journal.entry', 'engine.health', 'command.rejected', 'claim.opened', 'claim.decided', 'celebration.started', 'scene.changed', 'landing.undone']) {

@@ -334,6 +334,8 @@ function forwardedEventError(event: unknown): string | null {
       return null;
     case 'suspense.started':
       return isTime(event.spinStartAtMs) ? null : 'suspense.started needs spinStartAtMs';
+    case 'heat.sample':
+      return typeof event.value === 'number' && event.value >= 0 && event.value <= 1 && isTime(event.fromMs) && isTime(event.toMs) ? null : 'heat.sample needs a value 0..1, fromMs and toMs';
     case 'shuffle.scheduled':
       return isCount(event.round) && isTime(event.startAtMs) && isTime(event.endAtMs) ? null : 'shuffle.scheduled needs round, startAtMs and endAtMs';
     case 'check.started': {

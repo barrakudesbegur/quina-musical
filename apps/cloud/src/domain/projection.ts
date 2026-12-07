@@ -2,11 +2,12 @@
 // one place that decides what phones may learn, so it is a whitelist by construction:
 // - journal entries: an exhaustive switch, so tsc makes every new kind decide whether anything of it is public;
 // - live events: only the cases below, and only the fields named there; every other event is private.
-// Phones never get the Queue, the next song before a Spin, possible winners, the Phase, the real Heat, `roundEndMs`,
-// a Check's steps before its verdict, a claim's details, or winners' names. A Spin does carry its landing song from
-// its start (`targetId`, D277 for U206): phones reveal it only at `landAtMs`. Of the Game's settings, only
-// `announceWins` (the phones' LÍNIA!/QUINA!); of the engine's state, besides the pause, Interval and Game end, only the
-// beat of the song heard (`beat`, never the incoming song's before its Spin's transition.scheduled).
+// Phones never get the Queue, the next song before a Spin, possible winners, the Phase, the raw Heat (only the engine's
+// public samples, `heat.sample`), `roundEndMs`, a Check's steps before its verdict, a claim's details, or winners' names.
+// A Spin does carry its landing song from its start (`targetId`, D277 for U206): phones reveal it only at `landAtMs`.
+// Of the Game's settings, only `announceWins` (the phones' LÍNIA!/QUINA!); of the engine's state, besides the pause,
+// Interval and Game end, only the beat of the song heard (`beat`, never the incoming song's before its Spin's
+// transition.scheduled).
 // Times arrive on the laptop's clock and leave on the cloud's (`toCloudMs`).
 import type { GamePlan, GameRecord, JournalEntry, JournalSettings, ShowEvent, ShowState } from '@quina/protocol';
 import { BREAK_GUIDE_SEC, DEFAULT_SIDE, breakSecAfter, defaultCardType, roundGameEnd, type PublicBeat, type PublicChange, type PublicInterval, type PublicRound, type PublicSpin, type PublicState } from '@quina/protocol';
@@ -39,6 +40,7 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
         landings: [],
       };
       changes.push({ kind: 'round', round });
+      changes.push(...newRoundHeat(state, entry.round, ctx.toCloudMs(entry.atMs)));
       if (state.intro) changes.push({ kind: 'intro', intro: null });
       if (state.spin && ctx.toCloudMs(entry.atMs) >= state.spin.startAtMs) changes.push({ kind: 'spin', spin: null }); // not a late upload's
       if (state.check) changes.push({ kind: 'check', check: null });
@@ -64,6 +66,7 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
         landings: entry.queue.slice(0, entry.position + 1).map((songId, position) => ({ position, songId, atMs })),
       };
       changes.push({ kind: 'round', round });
+      changes.push(...newRoundHeat(state, entry.round, atMs));
       if (state.intro) changes.push({ kind: 'intro', intro: null });
       if (state.shuffle) changes.push({ kind: 'shuffle', shuffle: null });
       if (state.spin && atMs >= state.spin.startAtMs) changes.push({ kind: 'spin', spin: null });
@@ -153,6 +156,16 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
   }
 }
 
+/**
+ * A round other than the last one's starts (`atMs`, cloud clock): the last round's Heat goes, so the phones start it
+ * from the calm glow as the projector does (apps/stage heatSamplesForRound), never on the last round's Bingo fire. Not
+ * for a late upload's entry older than the Heat the phones have.
+ */
+function newRoundHeat(state: PublicState, round: number, atMs: number): PublicChange[] {
+  if (!state.heat || state.rounds.at(-1)?.number === round || atMs < state.heat.fromMs) return [];
+  return [{ kind: 'heat', heat: null }];
+}
+
 /** The public changes a live show event makes. */
 export function projectEvent(state: PublicState, event: ShowEvent, ctx: ProjectionContext): PublicChange[] {
   switch (event.type) {
@@ -173,6 +186,11 @@ export function projectEvent(state: PublicState, event: ShowEvent, ctx: Projecti
     case 'transition.cancelled':
     case 'transition.landed': // the song itself comes from the journal's song.landed
       return spinChange(state, null);
+    // The engine's public Heat (packages/rules/heat.ts): the same samples the projector eases through, so the phones'
+    // bulbs show its Heat at the same moments (7 Dec 2026, the user: "on the player app the light bulbs show always
+    // blue, they should have same temperature as projector"). Only the value and its two times.
+    case 'heat.sample':
+      return [{ kind: 'heat', heat: { value: event.value, fromMs: ctx.toCloudMs(event.fromMs), toMs: ctx.toCloudMs(event.toMs) } }];
     case 'shuffle.scheduled':
       return [{ kind: 'shuffle', shuffle: { round: event.round, startAtMs: ctx.toCloudMs(event.startAtMs), endAtMs: ctx.toCloudMs(event.endAtMs) } }];
     case 'check.started': {
