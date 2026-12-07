@@ -94,7 +94,7 @@ export const S = {
       allSecret: 'Manual',
     } satisfies Record<PrizeReveal, string>,
     prizeRevealHelp: {
-      perRound: 'Els mòbils veuen els premis de la Quina 1 des del principi, i els de cada quina quan es presenta. La consola també els pot revelar abans.',
+      perRound: 'Els mòbils veuen els premis de cada quina quan es presenta, també els de la Quina 1. La consola els pot revelar abans.',
       allPublic: 'Els mòbils veuen els premis de totes les quines des del principi.',
       allSecret: 'Els mòbils no veuen cap premi fins que els presentadors els revelen des de la consola, quina a quina.',
     } satisfies Record<PrizeReveal, string>,

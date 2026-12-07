@@ -1,6 +1,6 @@
 // A small, valid Game plan for edition 26 (protocol/plan.ts, v3), for the tests. Each round names its card type
 // (a card-types.json id), so checkGamePlan gives the plan back unchanged. Round 2's prizes are the secret
-// ones: with `perRound`, phones see them only once round 2 is revealed.
+// ones: with `perRound`, phones see a round's prizes only once it is revealed (round 1's too, at its intro).
 import type { GamePlan } from '@quina/protocol';
 
 export const SECRET_PRIZE = 'Pernil de la ronda especial';

@@ -116,8 +116,12 @@ test('only one special round', () => {
 test('phones see a locked round\'s skeleton only, never its prizes nor how many; no cheat sheet', () => {
   const r = checkGamePlan(good());
   assert.ok(r.ok);
-  const revealed = revealedRounds(r.plan, []);
-  assert.deepEqual(revealed, [1], 'per round: round 1 from the start');
+  // Per round: nothing at the doors, round 1 included (the user, 7 Dec 2026: "the first round prizes should not show
+  // until the presenters start the introduction"); its intro reveals it.
+  assert.deepEqual(revealedRounds(r.plan, []), [], 'per round: no round before its intro, round 1 included');
+  assert.equal(publicPlan(r.plan, []).rounds[0].revealed, false);
+  const revealed = revealedRounds(r.plan, [{ round: 1, by: 'intro' }]);
+  assert.deepEqual(revealed, [1], "round 1's intro («Començar la nit») reveals it");
   const pub = publicPlan(r.plan, revealed);
   assert.deepEqual(pub.rounds[1], { number: 2, kind: 'special', cardType: 'especial', revealed: false }, 'its card type is printed: never secret');
   assert.equal(pub.rounds[0].revealed, true);
@@ -126,7 +130,8 @@ test('phones see a locked round\'s skeleton only, never its prizes nor how many;
   assert.ok(!JSON.stringify(pub.rounds[1]).includes('Pernil'));
   assert.equal(pub.title, 'Quina Quina 3');
   // Announced (roundIntro) or revealed by the presenters.
-  assert.deepEqual(revealedRounds(r.plan, [{ round: 2, by: 'intro' }]), [1, 2]);
+  assert.deepEqual(revealedRounds(r.plan, [{ round: 2, by: 'intro' }]), [2]);
+  assert.deepEqual(revealedRounds(r.plan, [{ round: 1, by: 'intro' }, { round: 2, by: 'presenters' }]), [1, 2]);
   // All secret: only what the presenters reveal, and round 1 is no exception.
   const secret = { ...r.plan, prizeReveal: 'allSecret' as const };
   assert.deepEqual(revealedRounds(secret, [{ round: 2, by: 'intro' }]), []);

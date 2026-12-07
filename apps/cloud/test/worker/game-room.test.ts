@@ -453,8 +453,9 @@ describe('the Game plan and its media (Admin)', () => {
     const saved = await put(PLAN);
     expect(saved.status).toBe(200);
     expect(await getJson('/api/plan')).toEqual({ plan: PLAN, savedAtMs: expect.any(Number) });
-    // Phones get only what they may see: round 1's prizes (perRound), round 2 locked, no cheat sheet.
-    expect((await p.view()).state.plan).toEqual(publicPlan(PLAN, [1]));
+    // Phones get only what they may see: at the doors no round's prizes (perRound: round 1's come with its intro, the
+    // user, 7 Dec 2026), no cheat sheet.
+    expect((await p.view()).state.plan).toEqual(publicPlan(PLAN, []));
     const messages = await link.until(isType('cloud.plan'), 'cloud.plan');
     expect(messages).toContainEqual(expect.objectContaining({ type: 'cloud.plan', plan: PLAN }));
 
@@ -504,8 +505,10 @@ describe('the Game plan and its media (Admin)', () => {
     expect((await put(PLAN)).status).toBe(200);
     const { client: link } = await laptop('g-secret');
     const view = async () => (await p.view()).state.plan;
+    // At the doors every round is locked, round 1 too: its prizes come with its intro (the user, 7 Dec 2026: "the first
+    // round prizes should not show until the presenters start the introduction").
     expect((await view())?.rounds).toEqual([
-      { number: 1, kind: 'normal', cardType: 'normal', revealed: true, line: PLAN.rounds[0]?.line, bingo: PLAN.rounds[0]?.bingo },
+      { number: 1, kind: 'normal', cardType: 'normal', revealed: false },
       { number: 2, kind: 'special', cardType: 'especial', revealed: false },
     ]);
     // A locked round shows its kind and card type (both printed on the cards), never its prizes.
@@ -517,9 +520,10 @@ describe('the Game plan and its media (Admin)', () => {
     expect(JSON.stringify(late.seen)).not.toContain(SECRET_PRIZE);
     expect(JSON.stringify((await late.view()).state)).not.toContain(SECRET_PRIZE);
 
-    // The show introduces round 2: its prizes go public with the journal entry.
-    const game = new JournalBuilder('g-secret').startRound().land(3).reveal(2, 'intro');
+    // The show introduces round 1, then round 2: each round's prizes go public with its journal entry.
+    const game = new JournalBuilder('g-secret').startRound().reveal(1, 'intro').land(3).reveal(2, 'intro');
     await upload(link, 'g-secret', game.entries);
+    await expect.poll(async () => (await view())?.rounds[0]).toMatchObject({ number: 1, revealed: true, bingo: PLAN.rounds[0]?.bingo });
     await expect.poll(async () => (await view())?.rounds[1]).toMatchObject({ number: 2, revealed: true, bingo: PLAN.rounds[1]?.bingo });
 
     // allSecret: an intro reveals nothing, only the presenters do.
@@ -527,7 +531,7 @@ describe('the Game plan and its media (Admin)', () => {
     await expect.poll(async () => (await view())?.rounds.map((r) => r.revealed)).toEqual([false, false]);
     expect(JSON.stringify((await late.view()).state)).not.toContain(SECRET_PRIZE); // locked again in what phones hold
     await link.until(isType('cloud.plan'), 'cloud.plan'); // the new plan, sent to the laptop
-    await upload(link, 'g-secret', new JournalBuilder('g-secret').startRound().land(3).reveal(2, 'intro').reveal(2, 'presenters').entries.slice(game.entries.length));
+    await upload(link, 'g-secret', new JournalBuilder('g-secret').startRound().reveal(1, 'intro').land(3).reveal(2, 'intro').reveal(2, 'presenters').entries.slice(game.entries.length));
     await expect.poll(async () => (await view())?.rounds.map((r) => r.revealed)).toEqual([false, true]);
 
     // Admin and the laptop always have the whole plan.

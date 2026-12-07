@@ -380,13 +380,14 @@ test('the dev feed follows the engine through every scene: before → roundStart
   core.projector.ingest(before, NOW);
   publish();
   assert.equal(core.follower.state?.scene, 'before');
-  assert.deepEqual(core.follower.state?.plan?.rounds.filter((r) => r.revealed).map((r) => r.number), [1], 'before the night: round 1 only');
+  assert.deepEqual(core.follower.state?.plan?.rounds.filter((r) => r.revealed).map((r) => r.number), [], 'before the night: none, round 1 included (the user, 7 Dec 2026)');
 
   const intro = { ...before, seq: 2, scene: 'roundStart', round: { ...before.round, number: 1 }, intro: { round: 1, kind: 'normal', sinceMs: NOW }, prizes: { revealed: [{ round: 1, by: 'intro' }] } } as unknown as ShowState;
   core.projector.ingest(intro, NOW);
   publish();
   assert.equal(core.follower.state?.scene, 'roundStart');
   assert.deepEqual(core.follower.state?.intro, { round: 1, kind: 'normal', cardType: 'normal', side: 1, sinceMs: NOW }, "an engine without card types or sides: the kind's default, side 1");
+  assert.deepEqual(core.follower.state?.plan?.rounds.filter((r) => r.revealed).map((r) => r.number), [1], "round 1's intro reveals its prizes");
 
   const playing = { ...intro, seq: 3, scene: 'play', intro: null, round: { ...intro.round, startedAtMs: NOW }, queue: { position: 0, length: 77 }, landings: [{ songId: 25, title: 'Gasolina', artist: 'Daddy Yankee', position: 0, atMs: NOW, undone: false }] } as unknown as ShowState;
   core.projector.ingest(playing, NOW);

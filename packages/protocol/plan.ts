@@ -68,7 +68,7 @@ export interface RoundPlan {
   bingo: PrizeBundle;
 }
 
-/** When phones see each round's prizes: round by round as announced (round 1 from the start); every round's from the
+/** When phones see each round's prizes: round by round as announced (round 1 too, at its intro); every round's from the
  * start (`allPublic`, the user, 5 Dec 2026: "we should also have all public as an option"); or all kept secret until
  * the presenters reveal a round (`allSecret`, Admin's «Manual»). */
 export type PrizeReveal = 'perRound' | 'allPublic' | 'allSecret';
@@ -375,15 +375,15 @@ export interface PrizesRevealed {
 }
 
 /**
- * The rounds whose prizes phones may see. `perRound`: round 1 from the start, and every round the journal says was
- * revealed (as introduced or by the presenters). `allPublic`: every planned round, from the start. `allSecret`: only
- * the rounds the presenters revealed.
+ * The rounds whose prizes phones may see. `perRound`: every round the journal says was revealed (as introduced or by
+ * the presenters), round 1 included: its prizes stay hidden at the doors until its intro («Començar la nit»; the user,
+ * 7 Dec 2026: "the first round prizes should not show until the presenters start the introduction"). `allPublic`:
+ * every planned round, from the start. `allSecret`: only the rounds the presenters revealed.
  */
 export function revealedRounds(plan: Pick<GamePlan, 'prizeReveal'> & { rounds: readonly { number: number }[] }, revealed: readonly PrizesRevealed[]): number[] {
   const rounds = new Set<number>();
   switch (plan.prizeReveal) {
     case 'perRound':
-      rounds.add(1);
       for (const r of revealed) rounds.add(r.round);
       break;
     case 'allPublic':
