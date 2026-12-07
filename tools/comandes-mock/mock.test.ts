@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, before, beforeEach, test } from 'node:test';
+import { after, afterEach, before, beforeEach, test } from 'node:test';
 import {
   createComandesClient,
   type ComandesClient,
@@ -40,8 +40,27 @@ before(async () => {
   client = createComandesClient({ baseUrl: `${mock.origin}/v1`, clientKey: MOCK_CLIENT_KEY, stream: { initialRetryMs: 10 } });
 });
 after(async () => {
+  closeStreams();
   await mock.close();
 });
+// Every stream a test opens is closed after it, whatever happened. A failed assertion used to leave its streams open:
+// after the file's `after` closed the mock they kept reconnecting (every 10 ms, initialRetryMs), and those timers kept
+// the process alive until the gate's 20-minute step timeout.
+afterEach(() => {
+  closeStreams();
+});
+
+const openStreams = new Set<{ close(): void }>();
+function closeStreams(): void {
+  for (const stream of openStreams) stream.close();
+  openStreams.clear();
+}
+function kept<S extends { close(): void }>(stream: S): S {
+  openStreams.add(stream);
+  return stream;
+}
+const streamEvent = (...args: Parameters<ComandesClient['streamEvent']>) => kept(client.streamEvent(...args));
+const streamCustomerOrders = (...args: Parameters<ComandesClient['streamCustomerOrders']>) => kept(client.streamCustomerOrders(...args));
 beforeEach(async () => {
   await control('reset');
 });
@@ -411,7 +430,7 @@ function until(check: () => boolean, ms = 3000): Promise<void> {
 
 test('the streams: the public one carries the event, the menu and the ready board; the customer one their orders', async () => {
   const publicEvents: PublicStreamEvent[] = [];
-  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  const publicStream = streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
   await until(() => publicEvents.length === 1);
   assert.equal(publicEvents[0]?.type, 'snapshot');
 
@@ -419,7 +438,7 @@ test('the streams: the public one carries the event, the menu and the ready boar
   const token = created.customer?.token;
   assert.ok(token !== undefined);
   const customerEvents: CustomerStreamEvent[] = [];
-  const customerStream = client.streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => customerEvents.push(event) } });
+  const customerStream = streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => customerEvents.push(event) } });
   await until(() => customerEvents.length === 1);
   assert.ok(customerEvents[0]?.type === 'snapshot' && customerEvents[0].orders.length === 1);
 
@@ -542,7 +561,7 @@ test('the venue map: 25 tables A1–E5 in five long tables, the prizes, the stag
 
 test('a venue map change: tables removed and renamed, its version up, venue_map.updated on the public stream, no webhook', async () => {
   const events: PublicStreamEvent[] = [];
-  const stream = client.streamEvent({ eventId, handlers: { onEvent: (event) => events.push(event) } });
+  const stream = streamEvent({ eventId, handlers: { onEvent: (event) => events.push(event) } });
   await until(() => events.length === 1);
   const first = events[0];
   assert.ok(first?.type === 'snapshot');
@@ -566,7 +585,7 @@ test('a venue map change: tables removed and renamed, its version up, venue_map.
   stream.close();
 
   const fresh: PublicStreamEvent[] = [];
-  const again = client.streamEvent({ eventId, handlers: { onEvent: (event) => fresh.push(event) } });
+  const again = streamEvent({ eventId, handlers: { onEvent: (event) => fresh.push(event) } });
   await until(() => fresh.length === 1);
   assert.ok(fresh[0]?.type === 'snapshot');
   assert.equal(fresh[0].venueMapVersion, 2, 'a fresh connection’s snapshot has the map’s version');
@@ -593,7 +612,7 @@ test('a category change: menu.category_updated on the public stream (replayed on
   assert.ok(begudes?.icon !== undefined);
   assert.match(begudes.icon.url, /\/icons\/icon-copa\.svg$/u);
   const events: PublicStreamEvent[] = [];
-  const stream = client.streamEvent({ eventId, handlers: { onEvent: (event) => events.push(event) } });
+  const stream = streamEvent({ eventId, handlers: { onEvent: (event) => events.push(event) } });
   await until(() => events.length === 1);
   const from = events[0]?.seq;
   assert.ok(from !== undefined);
@@ -620,7 +639,7 @@ test('a category change: menu.category_updated on the public stream (replayed on
   stream.close();
 
   const replayed: PublicStreamEvent[] = [];
-  const again = client.streamEvent({ eventId, lastEventId: String(from), handlers: { onEvent: (event) => replayed.push(event) } });
+  const again = streamEvent({ eventId, lastEventId: String(from), handlers: { onEvent: (event) => replayed.push(event) } });
   await until(() => replayed.filter((event) => event.type === 'menu.category_updated').length === 2);
   assert.ok(!replayed.some((event) => event.type === 'snapshot'), 'resumed, not started over');
   again.close();
@@ -657,7 +676,7 @@ async function partsOrder(lines: readonly { input: OrderLineInput; cents: number
 
 test('a pickup in parts: each line ready and collected on its own, as order.updated; the whole moves as order.ready and order.handed_over; the board follows', async () => {
   const publicEvents: PublicStreamEvent[] = [];
-  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  const publicStream = streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
   await until(() => publicEvents.length === 1);
   const created = await partsOrder([await line('Birra', 2), await line('Bikini'), await line('Cartró normal')]);
   const token = created.customer?.token;
@@ -668,7 +687,7 @@ test('a pickup in parts: each line ready and collected on its own, as order.upda
   assert.equal(created.order.status, 'placed');
   assert.deepEqual(created.order.tickets.map((ticket) => [ticket.status, ticket.lineIds]), [['preparing', [birra.id, bikini.id]], ['ready', [card.id]]]);
   const events: CustomerStreamEvent[] = [];
-  const stream = client.streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
+  const stream = streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
   await until(() => events.length === 1);
 
   await control(`orders/${created.order.id}/ready`, { lineIds: [birra.id] });
@@ -693,7 +712,11 @@ test('a pickup in parts: each line ready and collected on its own, as order.upda
     ['order.ready', 'ready'],
     ['order.handed_over', 'handedOver'],
   ]);
-  const board = publicEvents.flatMap((event) => (event.type === 'ready_board.updated' ? [event.change.kind] : []));
+  // The board comes on the public stream, its own connection: having the customer's last event says nothing about it
+  // (under load it came later, and the board was read one change short).
+  const boardOf = () => publicEvents.flatMap((event) => (event.type === 'ready_board.updated' ? [event.change.kind] : []));
+  await until(() => boardOf().length >= 4);
+  const board = boardOf();
   const n = created.order.number ?? 0;
   assert.deepEqual(board, ['ready', 'preparing', 'ready', 'gone'], `the ${String(n)}: ready with the card waiting, preparing once collected, ready, gone`);
   stream.close();
@@ -804,7 +827,7 @@ test('line names: the menu carries comandes’s, and each placed line keeps its 
 test('price labels: set and taken off in the same PATCH as the price (one menu.entry_updated), kept on lines, checked at placing', async () => {
   const { entryId, variantId } = SEED.cards.normal;
   const publicEvents: PublicStreamEvent[] = [];
-  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  const publicStream = streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
   await until(() => publicEvents.length === 1);
   const patch: MenuEntryPatch = { prices: { variants: [{ variantId, priceCents: 1350 }] }, priceLabel: '  Des de la Quina 3 ' };
   const updated = valueOf(await client.updateMenuEntry({ eventId, entryId, patch, secretKey: MOCK_SECRET_KEY }));
@@ -915,7 +938,7 @@ async function controlAnswer(route: string, body: unknown = {}): Promise<{ statu
 test('off sale to customers only (D496): the PATCH keeps `audience`, the menu and the public stream carry it, a customer is refused 409 with the reason', async () => {
   const { entryId, variantId } = SEED.cards.special;
   const publicEvents: PublicStreamEvent[] = [];
-  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  const publicStream = streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
   await until(() => publicEvents.length === 1);
   const offSale = { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' } as const;
   const updated = valueOf(await client.updateMenuEntry({ eventId, entryId, patch: { availability: offSale }, secretKey: MOCK_SECRET_KEY }));
@@ -961,7 +984,7 @@ test('a pickup says where the customer will be: a table (its label kept), a plac
 
 test('bring (ADR 0014): a pickup becomes a delivery to its own table, fromPickup the mock’s member; order.updated, its number gone from the board; again changes nothing', async () => {
   const publicEvents: PublicStreamEvent[] = [];
-  const publicStream = client.streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  const publicStream = streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
   await until(() => publicEvents.length === 1);
   const created = await partsOrder([await line('Birra'), await line('Bikini')], { kind: 'pickup', destination: { kind: 'table', tableId: '3hx9d' } });
   const { id, number } = created.order;
@@ -972,7 +995,7 @@ test('bring (ADR 0014): a pickup becomes a delivery to its own table, fromPickup
   await control(`orders/${id}/ready`, { lineIds: [birra.id] });
   await until(() => publicEvents.some((event) => event.type === 'ready_board.updated' && event.change.kind === 'ready'));
   const events: CustomerStreamEvent[] = [];
-  const stream = client.streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
+  const stream = streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
   await until(() => events.length === 1);
   const before = valueOf(await client.getOrder({ eventId, orderId: id, auth: token }));
 
@@ -1022,7 +1045,7 @@ test('bring: a table or a place given replaces the pickup’s own; with `take` w
   assert.ok(birra?.kind === 'menuEntry');
   await control(`orders/${id}/ready`, { lineIds: [birra.id] });
   const events: CustomerStreamEvent[] = [];
-  const stream = client.streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
+  const stream = streamCustomerOrders({ eventId, customerToken: token, handlers: { onEvent: (event) => events.push(event) } });
   await until(() => events.length === 1);
   const before = valueOf(await client.getOrder({ eventId, orderId: id, auth: token }));
 
