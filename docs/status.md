@@ -2,39 +2,35 @@
 
 One screen: where each area stands, what's blocked, and what waits on the user. Written by the orchestrator from each handoff's "Now" block; the detail is in the handoffs. Dates are in [timeline.md](timeline.md), and the user's items (U1, U2…) in [open-questions.md](open-questions.md).
 
-**Unverified (28 Nov, after the user's realistic test went badly):** this page lists what was deployed and what the sessions reported, not what was checked against the boards and requirements. **The verified list is [whats-left.md](whats-left.md)** (28 Nov): work from it, not from this page. **Updated:** 2026-11-28. **The night:** Sun 27 Dec. **The playlists:** final since Fri 27 Nov (D230, D269). The cards are made on 4–5 Dec (D83); rehearsals have no fixed dates (D82).
+**Deployed is not verified.** This page says what is built and live; the user's own test games (28 Nov, 4 Dec, 6–7 Dec) keep finding what the tests can't see, and their notes are logged: 29–30 Nov in [whats-left.md](whats-left.md) §14, 4 Dec as D516–D559, 6–7 Dec as D586–D595 in [decision-log.md](decision-log.md). The verified list of 28 Nov is whats-left.md's first sections. **Updated:** 2026-12-07. **The night:** Sun 27 Dec. **The playlists:** final since Fri 27 Nov (D230, D269). **The cards:** generated on 5 Dec (D585). Rehearsals: the tech rehearsal on Tue 22 Dec, tentatively (D404).
 
 ## The critical path
 
 | Step | State |
 |---|---|
-| Card type per round, every screen and the cloud | **Done** |
-| The Desgraciat round: engine, cloud and screens | **Done**, as «Quina del Desgraciat» (D251) |
-| The playlists | **Done (27–28 Nov):** final (D230, D269). One repertoire of 135 songs: pool 1 has 70, pool 2 has 70, 5 of them shared (D268, d6bb94ae) |
-| The repertoire downloaded, checked and prepared | **Done (27–28 Nov):** every song downloaded and checked, renumbered in playlist order (3cb10aaa, 8e50cd01), with clean print names (D260, 0800e5e8). It plays on provisional hooks |
-| Hooks approved | Waits on the user (U14); U56 would make it faster. Placeholder voices until the user's recordings |
-| The repertoire in R2, deployed | **Done (28 Nov):** R2 by content (D248): manifests/2026.json, 8.04 GB. Last deploy b488bafa, with 699 temporary cards and the covers. Push again when hooks, stems or voices change |
-| QR domain switched | **Done (25 Nov)** |
-| The card generator | Both layouts built (7092e216, acd8f1a9, 4e4c0fe2); the organizers picked «Apaïsat sense portades» (D295), the default; the A3 layout stays for a test on the night |
-| Cards made | **4–5 Dec (D83)**, in D295's layout, after a proof sheet (D267) |
-| Rehearsals | **No fixed dates (D82).** The realistic run's plan is on quina-dev; its start time waits on U204 |
+| The playlists | **Done (27–28 Nov):** final (D230, D269). One repertoire of 135 songs: pool 1 has 70, pool 2 has 70, 5 of them shared (D268) |
+| The repertoire downloaded, checked and prepared | **Done** (U238's #90 and #117 fixed on 7 Dec, D600): every song downloaded, checked and renumbered, with clean print names (D260); in R2 by content (D248). The fail songs are levelled (D563) and the Windows song gone (D564); the recorded voices left the media (D560): manifest 2026, 2856 files (5 Dec) |
+| Hooks approved | Waits on the user (U14); every song plays on provisional hooks |
+| The voices | **None recorded (D560):** the presenters speak, and «Anunci» rings the chime (D567, D588) |
+| The cards | **Generated 5 Dec (D585):** 450 normal (#1–450) and 348 especial (#500–847), a balanced draw, 266 A4 sheets. The switch (e47276c6, the real 798 cards) is held for the user's OK on the PDFs; until then the cloud serves the 699 temporary cards. The cards session (quina-musical-be) is on it |
+| The Mac app | **0.1.20** (mac-v0.1.20 on 11278b4d, 7 Dec): the activity log (D598), the add-card pad after a QR (D596), and every fix since 0.1.11 |
+| The cloud | **Live:** `02d226da` from fb9d8d76, the Worker and UI of 11278b4d (7 Dec, 21:37 UTC); every deploy in apps/cloud/docs/deploy-plan.md |
+| Ordering | Live through comandes staging «Quina Musical (prova)»; production's live Stripe keys before 22 Dec (U302) |
+| Rehearsals | The tech rehearsal on Tue 22 Dec, tentatively (D404): the first test with the real Wii remote (D325) |
 
 ## By area
 
 | Area | Now | Next | Waiting on the user |
 |---|---|---|---|
-| **Sound engine** ([handoff](../apps/show/docs/HANDOFF.md)) | Important tasks only. Idle: the renumbered 2026 is prepared, in R2 and deployed; D268 is complete (d6bb94ae) | The Pausa, break and Hold music into the repertoire (D268's part C), designed with Backend before the rehearsals; durable cover fixes | U14, U56, U55, U13, U205, U206, U166, U173, U176–U178 |
-| **Frontend** ([handoff](../packages/ui/HANDOFF.md)) | The user's comment list; the projector's end screen (board Projector-Final); the Celebration-prize proposals (D242). apps/cards is Frontend's again | The phone drum's jank; the canvas redraw; the screens switch to `checkLabel` | U206, U207, U157/U158, U169, U173, U177–U179, U181, U188, U193, U196, U197, U202, U203, U12 |
-| **Backend** ([handoff](../apps/cloud/docs/HANDOFF.md)) | Queue empty. The realistic run's plan is up on quina-dev (D235); 2026 in R2 and deployed (b488bafa) | Upload the plan with `--start` once U204 is relayed; push to R2 when Sound engine changes media | U204, U63–U65, U75, U19 |
-| **Card design** ([handoff](../tools/card-mockup/HANDOFF.md)) | Done: the organizers picked the A4 card (D295); the A3 layout stays for a test | The A4 layout as the default, the proof sheet, then the cards on 4–5 Dec | — |
-| **Orchestrator** ([handoff](HANDOFF.md)) | D141–D272 logged | Relay the user's answers | U36–U39, U194–U197, U214 |
+| **Orchestrator** (quina-musical-76, [handoff](HANDOFF.md)) | The main Orchestrator since 7 Dec (D599): leads the test-fix batches with helpers, integrates, pushes and deploys every session's changes; D508–D600 logged | The user's morning answers; helper I's Android bottom fade (D595) | U13, U14, U19, U302 |
+| **Frontend** ([handoff](../packages/ui/HANDOFF.md)) | The 4–7 Dec batches built and live (the phone, the projector, the console, the Mac app's views) | The canvas boards for 4–7 Dec (D236); the layout-cost audit; real devices | U19 |
+| **Sound engine** ([handoff](../apps/show/docs/HANDOFF.md)) | «Anunci» and the chime (D560, D567, D587, D588); one Descans order for the night (D593); the Heat at once (D592) | The listening pass (U13): the chime over the PA, the final-lap minimum (D514) | U13, U14, U56 |
+| **Ordering** ([handoff](../apps/player/ordering/HANDOFF.md)) | The 4–5 Dec reviews built and live (D542–D558, D566, D570, D573, D574, D582); the comandes pin at 9aa17bc | PAYCOMET P6 when the user starts it; the mock's flake (quina-musical-1f) | U302 |
+| **Cards** (quina-musical-be, [README](../apps/cards/README.md)) | The real cards generated (D585); #90 and #117 re-prepared (D600) | The switch (e47276c6), held for the user's OK on the PDFs; the print | The PDFs' OK |
+| **Activity log** (quina-musical-1f, [design](../tools/activity/README.md)) | Built and shipped in 0.1.20 (D598) | The first real check at the 22 Dec rehearsal | — |
 
-## Recently done (27–28 Nov)
+## Recently done (4–7 Dec)
 
-- The playlists made final, and one repertoire with shared songs (D230, D268, D269): 135 songs, renumbered, clean print names.
-- Repertoire 2026 in R2 by content (D248) and deployed (b488bafa), with 699 temporary cards and covers.
-- The card design: last year's style, two options in the generator (D250–D272).
-- The realistic run's plan on quina-dev (D235): D192's order, 96 example prizes, 58 sponsors.
-- The installable player (D221–D223); the drum matching on the phone (D237, D249).
-- The console: the sold cards and the two-level lock (D234), the sound test (D229), the auto-sound switches (D237).
-- The design system in code (D211), with cascade layers.
+- **4 Dec:** the sound session's voices and doors panel in 0.1.12 (D508–D515); the user's test game at 12:05 and its ~75 fixes in 0.1.13 (D516–D559).
+- **5 Dec:** no recorded voices, «Anunci» as Parlem's mode (D560, D567); the fail songs as loud as the songs (D563); every page follows a new deploy (D565); the Break's ⏮ ⏭ (D568); the Mac app's polish (D569); Barra's rows and Premis (D570); «Avís als mòbils» from the console (D578), «Tots públics» (D580), the phone after the night (D583); the real cards generated (D585). Mac app 0.1.14 to 0.1.18.
+- **6–7 Dec:** the user's production test, undone (D586), and its fixes in 0.1.19 (D587–D595); the morning page's picks (D588, D593, D596, D597) and the activity log (D598) in 0.1.20.

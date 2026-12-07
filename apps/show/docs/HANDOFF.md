@@ -9,7 +9,7 @@ The single place to resume the sound engine's work from. It was first written wh
 - The dates are in `docs/timeline.md`: the playlists became final on Fri 27 Nov (D230), the night is Sun 27 Dec.
 - The team roles are in `docs/team.md`. Questions only the user can answer go in `docs/open-questions.md`.
 
-## For the Orchestrator: the user's decisions of 4 Dec 2026 (written here, not sent)
+## For the Orchestrator: the user's decisions of 4 Dec 2026: logged as D508–D515 (item 9 in D592), 7 Dec
 
 The user decided these with session e0008a33 on the night of 3–4 Dec and asked for them to be built and shipped while away (0.1.12, tagged on 762fb409). None has a decision number yet; docs/ still describes the old behaviour. Each line quotes the user.
 

@@ -213,7 +213,7 @@ the 22 Dec rehearsal.
 - The legal drawer against production's real texts on a phone.
 - The confetti's and the beams' cost on a slow Android.
 
-## For the Orchestrator (4 Dec, not sent yet)
+## For the Orchestrator (4 Dec): logged as D538, D540 and D542–D559, 7 Dec
 
 This is the ordering half. The other half (the phone outside ordering, the projector, the console, the engine, the
 beat, the 3D-edge rule) is in packages/ui/HANDOFF.md, in a section with the same name. Every decision below is the
@@ -349,7 +349,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
   - the mock speaks parts (`POST /_mock/orders/<id>/{ready|unready|handed-over}` with `{ lineIds }`); e2e `p-parts.spec.ts`, `h-push.spec.ts`.
   - The research behind the design (sources, copy per mix): session 999948f4's scratchpad research/split-orders.md. The review page for the user has the screenshots, Q13, Q14, the push table and the report for comandes.
   - **For comandes (not sent: no peer messages; the user decides):** (1) `Taken` gains `lineIds`, so «De camí» names only what the member carries; (2) webhooks carry line progress and a `change` on `order.updated`; (3) docs/api/webhooks.md still describes the old `order.updated`. The comandes session asked for a short report; it's on the review page.
-  - **For the Orchestrator (not sent):** the user's go above; Q13 and Q14 are open (UX.md § 14).
+  - **For the Orchestrator (logged as D477; Q13 as D498, Q14 as D478):** the user's go above; Q13 and Q14 are open (UX.md § 14).
   - **Not checked:** production's public reads (the auto-mode classifier refused reading comandes's production key file) and a staging order in parts with a real member; real phones (Android doorbell 40-80-120, iOS ignoring `tag`). Phones whose service worker is older than this deploy don't know the part pushes: deploy well before 22 Dec.
   - Pre-existing, not ours: `npm run test:e2e`'s show.spec.ts:168 («two Spins ask for no cover again», /covers/17.jpg and 31.jpg fetched again) and `derived_inert` console errors on the console page fail on clean `946ec992` too.
 - **The table map is live (1 Dec, early morning; session quina-musical-af).**
@@ -360,8 +360,8 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
   - Production «Assaig» was closed on 1 Dec at the user's choice; the deploy guard refuses while any event is open. Before the 22 Dec rehearsal: reopen it («Tornar-lo a obrir»), then copy the map from «Quina Musical» in its «Mapa del recinte», so both events share the table ids.
   - Done the same morning: `Tables.map` and the snapshot's `venueMapVersion` are required in packages/comandes, as in the contract (the looser `SENT_SINCE_PIN` reading is gone).
 - **The user is trying the UI** and will send more changes. Built on 30 Nov, late (`06d1ada9`): the sticker's 160 ms crossfade, «Com pagues?» with the method's own button, Admin's «Entorn».
-- **For the Orchestrator's decision log (not sent yet: no Orchestrator session was live on 30 Nov, late; quina-musical-29 isn't it):** the user's three asks of 30 Nov, built as above: the sticker crossfade («crossfade opacity quickly, not scale down and up»), the player picking the method with each method's own button, and Admin's «Proves» / «Producció».
-- **Also for the Orchestrator (not sent yet): the table map, 30 Nov (late), from session quina-musical-af.**
+- **For the Orchestrator's decision log (logged as D486–D488):** the user's three asks of 30 Nov, built as above: the sticker crossfade («crossfade opacity quickly, not scale down and up»), the player picking the method with each method's own button, and Admin's «Proves» / «Producció».
+- **Also for the Orchestrator (logged as D489–D492): the table map, 30 Nov (late), from session quina-musical-af.**
   - The venue, for event.md, in the user's words: "on the top (full width) the stage, on bottom (full width) the bar. on the center 3 vertical long rectangles that have 4 segments each, each segment is a table" (12 tables).
   - The table names, for event.md: "a matrix naming system: ABC (left, center, right) for columns and 1234 for rows, examples: A4 B1 C3". Row 1 being nearest the stage is my default; the user hasn't confirmed it.
   - Decisions (design only; nothing is built until the user says implement):

@@ -1,9 +1,10 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D508**, **U302**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D601**, **U303**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
+- **The main Orchestrator is quina-musical-76 (D599, 7 Dec).** Sessions report their commits, the deploy order they need and the user's decisions to it; it pushes and deploys their changes with its own, and keeps docs/. Its helpers work in worktrees in its scratchpad, integrated in `wt-int`.
 - **Commit from the worktree** (`.claude/worktrees/orchestrator-timeline`), docs only. `git fetch` and `git rebase origin/main`, then `git push origin <sha>:main`. The harness refuses compound git commands, so run each one on its own.
 - **The user answers in chat or on the canvas.** Every decision gets a D-entry, the requirement changes, and the U moves to "Answered" the same day. Sessions report their user decisions to the orchestrator, and send docs/ changes to it rather than editing docs/ themselves.
 - **How to work with the user** (all in memory too):
@@ -21,7 +22,26 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (4 Dec, ~4 am): the questions page's answers pushed, deployed and in 0.1.11
+## Now (7 Dec, night): the user away until morning; quina-musical-76 coordinates every session
+
+- **Who:** the user confirmed on 7 Dec that quina-musical-76 is the main Orchestrator (D599). The user is away until the morning; quina-musical-76 coordinates every session (its helpers, quina-musical-1f, quina-musical-be, comandes) and publishes their changes.
+- **Logged on 7 Dec (night):** every user decision the sessions had written "for the Orchestrator, not sent" since 4 Dec, with the user's words, D508–D600:
+  - the sound session's 4 Dec voices, opening, fanfare and doors panel (D508–D515; the voices since superseded by D560);
+  - the 4 Dec test game's phone, projector, console and ordering notes (D516–D559, the pure bug reports grouped in D559);
+  - 5 Dec: no recorded voices and «Anunci» as Parlem's mode (D560, D567), the fail songs' level and the Windows song removed (D563, D564), every page following a new deploy (D565), the Break's ⏮ ⏭ (D568), the Mac app (D569), Barra and Premis (D570), the 5 Dec page's rounds 2 and 3 (D573–D584), the real cards (D585);
+  - 7 Dec: the 6–7 Dec production test undone (D586), the test's fixes (D587–D595), the evening picks (D588's chime, D593's cut track, D596's QR pad, D597 comandes), the activity log (D598), the Orchestrator's role (D599), and U238's songs (D600: #90's Spanish version, #117 without its silence, a7311122).
+  The requirements, event.md, GLOSSARY.md (Announcement) and team.md follow. U168, U194, U238 and U289 are answered, U176 and U181 moot; U302 is new (the live Stripe keys before 22 Dec, a reminder the user asked for). Each source handoff's "not sent" heading now says it's logged.
+- **Live (checked 21:51 UTC, 7 Dec):** cloud `02d226da` from fb9d8d76 (the Worker and UI of 11278b4d; 21:37 UTC, verify-live 3/3). A first deploy from 11278b4d, `8f41eeef`, served 404s for some new files («No s'ha pogut obrir la Quina Musical» on a phone) and was rolled back within 4 minutes; fb9d8d76 fixes the deploy's carry (apps/cloud/docs/deploy-plan.md, 7 Dec). Mac app 0.1.20 (mac-v0.1.20 on 11278b4d, release run 47921022752); `/mac/appcast.xml` → mac-v0.1.20. Gate at 11278b4d: all 8 green (show 2382, cloud 428 + 141 vitest, tools 48, ordering 152, lint, Mac 195, e2e 8). U238's #90 and #117 went out with it (data; R2 by the cards session).
+- **Releases since 4 Dec:** Mac app 0.1.12 (762fb409) to 0.1.20 (11278b4d); every cloud deploy has its row in apps/cloud/docs/deploy-plan.md (4–7 Dec).
+- **In flight:**
+  - the lead's helper I: the Android bottom fade again (D595: "This is still not fixed"), a fixed layer anchored by its bottom alone carrying the fade's mask, as the corners are, proven in Android Chrome in the emulator; it ships with a cloud deploy, then a Mac release if the laptop's player matters;
+  - quina-musical-1f: the ordering mock's flake (tools/comandes-mock «a pickup in parts», which failed once under two gates' load and passes alone);
+  - quina-musical-be: the real cards (D585). Its switch, e47276c6 (cards.json with the real 798 cards), is held for the user's OK on the PDFs; until then the live /cards/cards.json has the 699 temporary cards. Its ship steps: rebase, a cloud deploy with data/media/2026/cards cloned in, check /cards/cards.json and /26/500, then `npm run media -- push --repertoire 2026`;
+  - comandes-19: Redsys, inert until the user sets its secrets; a request without `paymentProvider` still gets Stripe, and quina's client reads the new shape (no strict objects).
+- **Tell the user (morning):** the real cards' PDFs wait for their OK (D585); the morning page's picks are built and live (D588, D593, D596; comandes's D597); nobody has heard «Anunci»'s chime over the PA (D588) or the final-lap minimum (D514, the sound session's 6 songs; both at the listening pass, U13); the real-device checks are U19's item 9; U302, the live Stripe keys, before 22 Dec.
+- **Open follow-ups:** the canvas («Quina Musical look») owes the 4–7 Dec boards (D236; packages/ui/HANDOFF.md › Owed by D236); one heavy frame left at each landing on a slow phone (D595); the node-audio F18 chain tests fail on the base too; the 6–7 Dec test's show.log had about 60 «decoded audio is paged out» warnings (D586); Admin is blank on the dev relay (its /cloud/ route catches Vite's apps/cloud/src imports); the ordering session's P6 design ask (pay now and pay later as two illustrated options, relayed by comandes on 5 Dec) waits for the user's design pass. Next free **D601**, **U303**.
+
+## Before (4 Dec, ~4 am): the questions page's answers pushed, deployed and in 0.1.11
 
 - **The batch:** the user's answers to the questions page of 3 Dec (D453–D476) and the combined verify's fixes (D503–D505), plus «Logos i imatges» (D506) and the circular tab icon (D507): the 35 commits in `043108d2..64128475` but 46cb8798 (another session's voices file), then 5132cd38 (the plan file after Pàdel Indians' sticker upload, D462). Docs: 9dbfb0cd, 1821bb7e and this pass.
 - **Cloud:** `6a7c5c9d-e658-442b-9154-f651f00c6d88` from 64128475 (about 02:56 UTC), «carried 46 files», verify-live 4/4. Rollback: `npx wrangler rollback` to `2b1370c0`. The plan uploaded at 02:01 UTC (only Pàdel Indians' logo path; backup data/link/backups/quina.barrakudesbegur.org-plan-20261204T020152Z.json). R2: `media push --repertoire 2026`, 12 blobs (22.0 MB) and manifests/2026.json (2874 files).

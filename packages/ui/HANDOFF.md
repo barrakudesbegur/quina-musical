@@ -107,7 +107,7 @@ or C), the chime's level (keep +12 dB or go to +9), Descans's cut songs, and com
 - The node-audio F18 chain tests fail on the base too (A's report).
 - The ordering mock's «stripe listen» test timed out once under two gates' load and passed alone.
 
-## For the Orchestrator (7 Dec, not sent yet)
+## For the Orchestrator (7 Dec): logged as D587–D595, 7 Dec
 
 The user's decisions of 7 Dec 2026, from their test of 6–7 Dec. Number them from the log's next free D (D508 when this
 was written, if the 4–5 Dec ones below are still unlogged, they come first).
@@ -336,7 +336,7 @@ Aguanta, F55; the doors' slim line).
 "please dont reuse the same agents because they are almost at max token window capacity", then "in general you can
 reuse, but if they did many tasks and their knowladge is not really needed, you can make another".
 
-## For the Orchestrator (4–5 Dec, not sent yet)
+## For the Orchestrator (4–5 Dec): logged as D516–D541, D559 and D560–D572, 7 Dec
 
 This half covers the phone (outside ordering), the projector, the console, the engine and the beat. The ordering half
 is in apps/player/ordering/HANDOFF.md, in a section with the same name. Decisions are the user's, 4 Dec 2026, unless

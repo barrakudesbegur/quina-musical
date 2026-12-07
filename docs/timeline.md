@@ -16,7 +16,9 @@ The playlists → the repertoire prepared and checked → the cards made → the
 | Done (28 Nov) | The organizers picked «Apaïsat sense portades», the A4 card without covers (D295) | Organizers |
 | Before the cards | Last year's test cards move under the default repertoire, and every test reads cards through its repertoire (still `apps/cards/dist/cards.json` today) | Sound engine, then Frontend and Backend |
 | Done (29 Nov) | Both music playlists checked against Spotify: unchanged since their download on 26 Nov; «break» 50 of 50, «pause» 37 of 39 (D106); all prepared and in R2's 2026 manifest, so a spare laptop pulls them (D366) | Orchestrator |
-| **4–5 Dec** | **The cards generated (`npm start -- --repertoire 2026` in apps/cards) in the organizers' layout (D295: A4, three a page, no covers), proofed on a proof sheet (D267) and printed**. No song changes after this | User, Frontend |
+| Done (4 Dec) | The user's test game in production (the doors at 12:05) and its ~75 fixes, live the same evening (D516–D559) | User, the lead's helpers |
+| Done (5 Dec) | **The cards generated** in the organizers' layout (D295: A4, three a page, no covers): 450 normal (#1–450) and 348 especial (#500–847), a balanced draw, 266 sheets (D585). Still to do, with the cards session: switching them in (data/repertoires/2026.json, the cloud's cards.json), the proof sheet (D267) and the print, whose date is the user's. No song changes after the print | User, the cards session |
+| Done (6–7 Dec) | The user's production test and its fixes (D586–D595), the morning page's picks (D596, D597) and the activity log (D598), in Mac app 0.1.20 | User, the Orchestrator |
 | Then | Hooks approved on the audition page (U14, faster with U56), Signatures vetted, stems rendered, pushed to R2 and both laptops synced; the Pausa, break and Hold music into the repertoire (D268); the night's plan in Admin (U18); the real-device checks (U19) | User, Sound engine, Backend |
 | Mon 14 Dec (tentative, D404) | comandes's API spec frozen; quina builds its ordering screens against a mock of it (their boards first, D401) | comandes-98 |
 | Thu 17 Dec (tentative, D404) | comandes's staging up in Stripe test mode, for development and quina's end-to-end tests | comandes-98 |
@@ -31,8 +33,8 @@ The playlists → the repertoire prepared and checked → the cards made → the
 
 The items themselves, with their defaults, are in [open-questions.md](open-questions.md).
 - **Now:** U13 (the listening pass), U16 (the logo library).
-- **4–5 Dec:** make the cards (D295's layout), after a proof sheet.
-- **Before the tech rehearsal:** U14 (hooks; U56 would make it faster), U18 (the plan in Admin), U19 (real devices), U55 (old song data on the laptop).
+- **The cards:** generated 5 Dec (D585); the proof sheet and the print with the cards session, on the user's date.
+- **Before the tech rehearsal:** U14 (hooks; U56 would make it faster), U18 (the plan in Admin), U19 (real devices), U302 (the live Stripe keys in comandes production).
 - **Any time:** U20 (more Hold and victory music), U12 (the theme pass, not ready yet).
 
 ## Risks
@@ -41,6 +43,6 @@ The items themselves, with their defaults, are in [open-questions.md](open-quest
 - **Storage:** repertoire 2026 takes 8.04 GB in R2 for 135 songs (D248: each file stored once), under the free 10 GB. Past it is fine, at a few cents a month (D113). It's pruned after the night.
 - **The night's length:** first plays at 22 s (D174, D175) put the rounds' end about 21:46, 21:58 in the bad case, against a planned 22:00. Little margin left for a late start. With the organizers' order (D192), Sound engine's model puts the end about **21:45**. That counts an 18:00 start, 2.5-minute breaks between rounds, the Descans after the Desgraciat as a 10-minute break, and first plays costing about 6 minutes in Q1 and Q6. It doesn't count Pausa or long Checks. U167 doesn't change it.
 - **Disk space:** both final pools are prepared, and the laptop has about 70 GiB free (U55). Two old sets wait for the user's OK to delete: last year's 77 test songs and 2026's data from before the final playlists. Nothing is deleted without it (D80).
-- **A late playlist change** is possible until the cards are made on 4–5 Dec (D83). A swapped song must be downloaded, checked, prepared and pushed again first.
+- **No song can change once the cards are printed.** They were generated on 5 Dec (D585); a swap before the print means generating them again, after the song is downloaded, checked, prepared and pushed.
 - **Hooks are proposals:** on last year's songs the automatic top candidate was within a bar of the real hook in only 26 of 77 songs. The user's approval pass is needed, not optional.
 - **The QR domain switch** retires last year's app at that address; nobody uses it (D76). It's in `apps/cloud/docs/deploy-plan.md` (step 7), with an undo.
