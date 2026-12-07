@@ -17,7 +17,8 @@ export function nextHeatSamples(samples: readonly PublicHeat[], from: PublicStat
   const h = state.heat;
   if (!h) return samples.length ? [] : samples;
   const last = samples.at(-1);
-  const kept = last && last.value === h.value && last.fromMs === h.fromMs && last.toMs === h.toMs ? samples : [...samples, h].slice(-HEAT_KEEP);
+  // The same sample (its value and start; a settled one has an earlier end): kept as it is.
+  const kept = last && last.value === h.value && last.fromMs === h.fromMs ? samples : [...samples, h].slice(-HEAT_KEEP);
   return heatOnScene(kept, from, state.scene, nowMs);
 }
 

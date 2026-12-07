@@ -40,6 +40,10 @@ test('back from a Check or a Celebration the phone shows the Heat as it is now, 
   const back = nextHeatSamples(samples, 'celebration', at('play', S2), 35_000);
   assert.equal(heatShown(back, 35_000), 0.3);
   assert.ok(heatShown(nextHeatSamples(samples, 'play', at('play', S2), 35_000), 35_000) > 0.3, 'within play it eases on');
+  // The feed keeps sending the same sample with its own end: the settled one stays settled.
+  const later = nextHeatSamples(back, 'play', at('play', S2), 36_000);
+  assert.equal(later, back);
+  assert.equal(heatShown(later, 36_000), 0.3);
 });
 
 test('the phone\'s bulbs mix their tones from the shared mapping, not a CSS one of their own', () => {
