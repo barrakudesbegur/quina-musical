@@ -2,8 +2,9 @@
  * The phone's home (AraHome; D73, D218; boards Mobil-B-J2 ① ②): the drum on top, the Historial | Cartrons switch, the
  * two views side by side, «+ Cartró» floating between the corners. Its motion (packages/ui/ANIMATIONS.md): `home-swipe`
  * (JS follows the finger; logic/home-swipe.ts), `drum-collapse` (here: the page's scroll drives `--reel-collapse`; the
- * drum's own looks are the Reel's, player.css), `history-edge` and `add-card-float`. Moving things move only with
- * motion allowed (`.player[data-motion='full']`); reduced motion keeps the information still.
+ * drum's own looks are the Reel's, player.css), `drum-settle` (the scroll never rests half-way through the
+ * collapse), `history-edge` and `add-card-float`. Moving things move only with motion allowed
+ * (`.player[data-motion='full']`); reduced motion keeps the information still.
  */
 
 @layer app {
@@ -204,6 +205,39 @@
   .ara[data-drum][data-view='historial'][data-stuck]:not([data-swiping]) > .ara__top > :is(.now, .check-strip) {
     --reel-collapse: 1;
   }
+}
+
+/* ---- the collapse never rests half-way (drum-settle, the user's phone test, 7 Dec) ------------------------------ */
+/* "when scrolling doen historial, the animation should not stop in a intermediate stop. so it should snap to top or
+   open, but not end in the middle": on Historial with the drum, the page's scroll from the top to the end of the
+   collapse (the header scrolling away, then the drum collapsing) has two snap points, the top (scroll 0, the header
+   and the full drum) and «open» (the end of the collapse, `--ara-stick` + `--reel-collapse-range`: the strip stuck
+   and the switch right under it). Let go anywhere between them, the browser settles at the nearer one or the one the
+   fling points to (mandatory snapping takes the fling's momentum into account). Below «open» the list scrolls freely:
+   the swipe's snap area starts at «open» and reaches past the end of the page, so it is larger than the screen, and
+   any place inside such an area is a valid rest (CSS Scroll Snap 1, "Snapping Boxes that Overflow the Scrollport";
+   Chrome 69+, Safari 15+). Its top margin is where the swipe's top sits at «open»: under the garland, the status
+   strips, the stuck strip, the Check's ribbon and the home's gap. Off on Cartrons (the strip always shows there) and
+   while a swipe runs (the box holds still meanwhile, and the end of the swipe sets the coming view's saved scroll, a
+   rest it had). Not motion: the browser's own scroll, whatever the motion preference. */
+.player__scroll:has(> .player__main > .ara[data-drum][data-view='historial']:not([data-swiping])) {
+  scroll-snap-type: y mandatory;
+
+  /* The top: the header's start less the box's top padding (its own −0.5rem margin puts that a little above the
+     top, which the browser clamps to the top). */
+  > .app-header {
+    scroll-snap-align: start;
+    scroll-margin-top: var(--home-fade-top);
+  }
+}
+
+.ara[data-drum][data-view='historial'] > .ara__swipe {
+  scroll-snap-align: start;
+  scroll-margin-top: calc(
+    var(--home-fade-top) + var(--ara-sticky-top, 0px) + var(--reel-strip-height, 5.125rem) + var(--ara-check-room, 0px) +
+      var(--space-4)
+  );
+  scroll-margin-bottom: 100lvh;
 }
 
 /* ---- the content fades out before the stuck strip (strip-fade, 28 Nov) ------------------------------------------ */
