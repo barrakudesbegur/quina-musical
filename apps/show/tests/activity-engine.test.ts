@@ -219,8 +219,18 @@ test("engine.health: a change of its states is a row, and a sample once a minute
   recorder.health(health({ output: { sink: 'default', lost: false, underrunEvents: 2 } }));
   assert.deepEqual(rows.at(-1)?.changed, ['underrunEvents']);
   assert.deepEqual(rows.at(-1)?.was, { underrunEvents: 0 });
+  // More underruns within the minute wait; another change goes at once.
+  const told = rows.length;
+  mono += 5000;
+  recorder.health(health({ output: { sink: 'default', lost: false, underrunEvents: 5 } }));
+  assert.equal(rows.length, told, 'more underruns within the minute: no row yet');
+  mono += 5000;
+  recorder.health(health({ pagedOut: true, output: { sink: 'default', lost: false, underrunEvents: 6 } }));
+  assert.deepEqual(rows.at(-1)?.changed, ['pagedOut']);
   mono += 60_000;
-  recorder.health(health({ output: { sink: 'default', lost: false, underrunEvents: 2 } }));
+  recorder.health(health({ pagedOut: true, output: { sink: 'default', lost: false, underrunEvents: 9 } }));
+  const changed = rows.filter((r) => r.kind === 'health.changed').at(-1);
+  assert.deepEqual([changed?.changed, changed?.was], [['underrunEvents'], { underrunEvents: 2 }]);
   assert.equal(rows.at(-1)?.kind, 'health.sampled');
   assert.equal((rows.at(-1)?.ctx as { round: number }).round, 1);
 });

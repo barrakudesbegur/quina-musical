@@ -34,6 +34,8 @@ const QUIET_COMMANDS: ReadonlySet<string> = new Set(['getState', 'getJournal']);
 export const VOLUME_SETTLE_MS = 1000;
 /** health.sampled's period. */
 export const HEALTH_SAMPLE_MS = 60_000;
+/** New underruns make a health.changed row at most this often (a device that keeps breaking up says so once a minute). */
+export const UNDERRUN_ROW_MS = 60_000;
 /** The prefix the cloud stamps on its consoles' `from` (protocol commands.ts CLOUD_FROM_PREFIX). */
 const CLOUD_PREFIX = 'cloud:';
 
@@ -181,6 +183,7 @@ export class ActivityRecorder {
   /** Intensity updates of the pad effect held now (the remote's shakes), for the row that lets it go. */
   private padUpdates = 0;
   private lastHealth: Record<string, unknown> | null = null;
+  private lastUnderrunMono: number | null = null;
   private lastSampleMono: number | null = null;
 
   constructor(sink: ActivitySink, options: ActivityRecorderOptions = {}) {
@@ -415,7 +418,8 @@ export class ActivityRecorder {
 
   /**
    * engine.health (every 5 s): `health.changed` when its states change (the context, memory over budget or paged out,
-   * the output device or its loss, new underruns, a stalled audio clock), and `health.sampled` once a minute.
+   * the output device or its loss, new underruns (at most once a minute, `was` the count last told), a stalled audio
+   * clock), and `health.sampled` once a minute.
    */
   health(message: Record<string, unknown>): void {
     if (!this.show) return;
@@ -432,10 +436,12 @@ export class ActivityRecorder {
       audioStalled: this.show.audioStall != null,
     };
     const last = this.lastHealth;
-    this.lastHealth = states;
-    const changed = last ? Object.keys(states).filter((key) => states[key] !== last[key]) : [];
-    if (changed.length) this.write({ kind: 'health.changed', changed, was: Object.fromEntries(changed.map((key) => [key, last?.[key] ?? null])), ...fields, audioStalled: states.audioStalled });
     const mono = this.mono();
+    const underrunsDue = this.lastUnderrunMono == null || mono - this.lastUnderrunMono >= UNDERRUN_ROW_MS;
+    const changed = last ? Object.keys(states).filter((key) => states[key] !== last[key] && (key !== 'underrunEvents' || underrunsDue)) : [];
+    if (changed.includes('underrunEvents')) this.lastUnderrunMono = mono;
+    this.lastHealth = last && !changed.includes('underrunEvents') ? { ...states, underrunEvents: last.underrunEvents } : states;
+    if (changed.length) this.write({ kind: 'health.changed', changed, was: Object.fromEntries(changed.map((key) => [key, last?.[key] ?? null])), ...fields, audioStalled: states.audioStalled });
     if (this.lastSampleMono == null || mono - this.lastSampleMono >= HEALTH_SAMPLE_MS) {
       this.lastSampleMono = mono;
       this.write({ kind: 'health.sampled', ...fields, audioStalled: states.audioStalled });
