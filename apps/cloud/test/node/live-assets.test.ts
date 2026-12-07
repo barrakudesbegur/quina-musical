@@ -170,6 +170,22 @@ test('a referenced file the live site answers with its page (the old SPA fallbac
   }
 });
 
+test("a referenced file the live site lacks but this build has doesn't stop the deploy (the edge's page of a rolled-back deploy, 7 Dec)", async () => {
+  const fake = await serve(site({ '/assets/font-HHHHHHHH.woff2': { status: 404, type: 'text/plain', body: 'not found' } }));
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-carry-'));
+  try {
+    fs.mkdirSync(path.join(dist, 'assets'));
+    fs.writeFileSync(path.join(dist, 'assets', 'font-HHHHHHHH.woff2'), 'this build');
+    const result = await carryLive({ dist, origin: fake.origin, log: () => {} });
+    assert.ok(!result.carried.includes('/assets/font-HHHHHHHH.woff2'));
+    assert.equal(fs.readFileSync(path.join(dist, 'assets', 'font-HHHHHHHH.woff2'), 'utf8'), 'this build');
+    assert.ok(result.carried.includes('/assets/deep-GGGGGGGG.js'), `the rest is carried as usual: ${result.carried.join(' ')}`);
+  } finally {
+    await fake.close();
+    fs.rmSync(dist, { recursive: true, force: true });
+  }
+});
+
 test('a live site that cannot be reached is a warning, not a stop', async () => {
   const fake = await serve(site());
   const origin = fake.origin;

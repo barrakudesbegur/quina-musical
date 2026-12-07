@@ -58,9 +58,13 @@ export async function carryLive(options: CarryOptions): Promise<CarryResult> {
   const crawl = await crawlLive({ origin, pages: CARRY_PAGES, plain: true, buildFiles: true, timeoutMs: options.timeoutMs ?? 15_000, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
   const notes = [...new Set(crawl.pages.filter((p) => p.skipped).map((p) => `${new URL(p.url).pathname} ${p.skipped}`))];
   if (crawl.unreachable) return { skipped: `the live site ${origin} didn't answer (${crawl.unreachable})`, carried: [], shared: 0, notes };
-  if (crawl.failures.length > 0) {
+  // A file the live site can't serve but this build has is no loss: this deploy serves it itself. That happens after a
+  // deploy rolled back (7 Dec, 8f41eeef → 012c9897): the edge still had the rolled-back version's page, whose files the
+  // live version lacks, and the same build deployed again brings them all.
+  const failures = crawl.failures.filter((line) => !ownFile(options.dist, line.slice(0, line.indexOf(' '))));
+  if (failures.length > 0) {
     throw new CarryError(
-      `the live site ${origin} answers, but ${crawl.failures.length} of the files its pages reference can't be fetched, so this deploy can't carry them:\n  ${crawl.failures.join('\n  ')}\n` +
+      `the live site ${origin} answers, but ${failures.length} of the files its pages reference can't be fetched, so this deploy can't carry them:\n  ${failures.join('\n  ')}\n` +
         `Check the live site (npm run verify-live). To deploy anyway, without the live version's files: --no-carry.`,
     );
   }
@@ -87,6 +91,11 @@ export async function carryLive(options: CarryOptions): Promise<CarryResult> {
       `${crawl.files.size} referenced, ${shared} already in this build${crawl.buildFiles ? `, its /build-files.json listed ${crawl.buildFiles.length}` : ', no /build-files.json yet'}`,
   );
   return { skipped: null, carried, shared, notes };
+}
+
+/** A build file (an /assets/ path) this build has in `dist`. */
+function ownFile(dist: string, file: string): boolean {
+  return file.startsWith(ASSETS_PREFIX) && !file.includes('..') && fs.existsSync(path.join(dist, file));
 }
 
 /** Every file in a folder, and the biggest. */
