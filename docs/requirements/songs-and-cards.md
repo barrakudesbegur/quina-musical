@@ -104,14 +104,14 @@ _From event.md › The cards; the decisions doc › Changes._
   - **special cards** ("especial") play the Quina Especial, whose prizes are bigger, so its card is sold separately. They also play the Desgraciat, one card for both rounds (D70, D81).
 - Fewer special cards are printed than normal ones. Each type has its own colour.
 - Admin only chooses which type each round plays, and shows the types read-only.
-- 2026, provisionally: normal and especial, 399 and 300, as in 2025 (D68; may change at print time).
+- 2026: normal and especial, 450 and 348 (the user, 5 Dec 2026; D585).
 
 ## Numbers and amounts
 
 _From event.md › The cards (Amounts)._
 
 - Card numbers restart each edition, normal cards first (2025: normal #1–399, special #400–699).
-- The amounts stay as D68: normal cards #1–399 and special cards #400–699, so a card's first digit tells its type (D264). On A4, three a page, both amounts fill whole pages: 133 + 100 = 233 sheets, printed on both sides (D295). D264's «MOSTRA» samples were for the A3 sheet's spare places. The A3 test sheets repeat the last numbers of each run: one sheet per card type, its last 6 cards (normal #394–399, special #694–699; D327); the A4 cards with those numbers stay off sale with the user, who hands one or the other to a known buyer of two cards and tracks who holds them (D306).
+- **2026 (D585, the user, 5 Dec):** 450 normal cards, #1–450, and 348 special cards, #500–847. The special cards start on a round number, so a three-digit card's first digit still tells its type: 1–4 normal, 5–8 special (D264). On A4, three a page, both amounts fill whole pages: 150 + 116 = 266 sheets, printed on both sides (D295), with no «MOSTRA» samples. The A3 test sheets repeat the last numbers of each run: one sheet per card type, its last 6 cards (normal #445–450, special #842–847; D327); the A4 cards with those numbers stay off sale with the user, who hands one or the other to a known buyer of two cards and tracks who holds them (D306).
 - 2024: 250 of each type printed; 214 normal and 147 special sold.
 - 2025: about 250 cards in play expected; about 190 normal and 151 special actually played.
 
@@ -121,7 +121,8 @@ _From event.md › The cards (Printing); timeline.md._
 
 - The cards are generated from the final Pool, so no two cards and no two lines are the same.
 - The same seed and Pool always give the same cards, so a reprint matches.
-- The generator checks everything before it writes: duplicate songs, songs without a title, bad type ids, amounts, a Pool of fewer than 12 songs.
+- The generator checks everything before it writes: duplicate songs, songs without a title, bad type ids, amounts, each type's numbers in order and never overlapping, a Pool of fewer than 12 songs.
+- **A balanced draw (D585):** the user asked for cards "well done distribution wise", with the same chance of winning and the fewest Line ties, "at least on the firstly sold cards". Each type's side is drawn as one group in number order, since cards are sold from the lowest number up. Hard rules: 12 different songs, no line sharing 3 songs with another, no two cards sharing more than 5, no repeated card or line across types. Soft: every song on as many cards as the others at every number, pairs already together in a line or a card avoided. `npm run fairness` measures ties and each card's chances against a plain random draw (apps/cards/README.md).
 - **Once the cards are printed, no song can change.** A playlist change after the cards go to print means reprinting them; after they're printed, it's not possible.
 - **Print well ahead.** Never the day before. Printing takes a few hours at a local print shop, and cards are sold only on the night (D71), The user makes the cards on 4–5 December if the playlist is ready (D83), so the pool is prepared and quality-checked between 1 and 4 December, and swaps happen before then.
 - **Duplex (D102):** the PDF alternates front and back pages in the same card order, for a long-edge flip ("dúplex, vora llarga"). Every element stays at least 5 mm inside the cut edges on both sides; the cut lines are on the front only; the back has no full-bleed colour that depends on alignment. One proof sheet comes first (pending U52).
@@ -137,8 +138,8 @@ _From event.md › The cards (Prices); the user's answer to U5._
 - **A special card has a fixed price** (2025: 5 €).
 - **2026 uses 2025's prices** (D69, confirmed by D451): 1.50 € a round and 5 €, so a normal card is 15 € before Quina 1.
 - Both prices come from the setup data, never from code: a price rule per card type in `card-types.json` (per regular round still to play for normal cards, fixed for special cards), read through one shared helper (D64). Prices are never printed on the cards.
-- The projector shows only the coming round's card price ([screens.md › Projector](screens.md#projector)). Until a price is set, it shows none.
-- **When a card can be sold (D403):** while a round is played, the card type that plays it is off sale; the other type sells. Since D496 (4 Dec, being built) this binds the player app only: players can't buy the card type that plays the round while it's on (comandes's `unavailable` with `audience: 'customers'`, sent at the round's Intro), and staff can sell any type any time. Between rounds, each type sells at the coming round's price. With D192's order:
+- **The screens show comandes's prices (D518, 4 Dec):** before the Game every card type's, in the Break the coming round's card's, on the projector and the phone alike, read from `/card-prices.json` ([screens.md › Projector](screens.md#projector)); card-types.json's rules only set comandes's prices. With no comandes answer, or while that card is off sale, they show none.
+- **When a card can be sold (D403):** while a round is played, the card type that plays it is off sale; the other type sells. Since D496 (4 Dec) this binds the player app only: players can't buy the card type that plays the round while it's on (comandes's `unavailable` with `audience: 'customers'`, sent at the round's Intro), and staff can sell any type any time. Between rounds, each type sells at the coming round's price. With D192's order:
   - during Quines 1–5 and 6–10, normal cards are off sale and special cards sell at 5 €;
   - during the Desgraciat, special cards are off sale and normal cards sell at 7.50 € (Quina 6's price);
   - normal cards are off sale during Quina 10 and never sold after it; special cards stop once the Especial starts.

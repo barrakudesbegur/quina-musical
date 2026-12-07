@@ -78,7 +78,7 @@ Node's clock without getOutputTimestamp (180 s, ~1 ms sampling): currentTime mov
 
 1. A real-time AudioContext (48 kHz, 'interactive') and an AudioClock without getOutputTimestamp: EMA or median offset, plus outputLatency, a calibrated constant per output device and the limiter's 8 ms; re-estimate and re-announce on `sinkchange`; a stall watchdog on currentTime and the underrun counters (stall.ts is pure and reusable; recovery probably recreates the context or calls setSinkId again, unverified).
 2. Media from disk (fs reads into decodeAudioData); budget about 200 MB per decoded 4-minute song.
-3. The Game's local copy (journal, interval cursors, display offsets) as a file-backed store.
+3. The Game's local copy (journal, interval cursors, display offsets) as a file-backed store. (Since 7 Dec the interval cursors are in the journal: `music.track`, D593.)
 4. The bus: a relay socket from Node (bus.ts's `location` replaced) or the relay in-process.
 5. Display-only pages: the drum moves to the page, fed D277-style timestamps; the engine schedules the drum ticks itself from `tickTimes(solution)`.
 6. The Blend in-process: decode, cut and stretch with WASM Rubber Band in worker threads, filling BlendStore directly.

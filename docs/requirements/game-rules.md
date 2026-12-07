@@ -138,7 +138,8 @@ _From event.md › Prizes and sponsors; the 2025 hamper lists._
   - Christmas staples: chocolate, panettone, turrón, neules, wine, cava, fruit, rice, tomatoes, fuet and a Barrakudes T-shirt;
   - vouchers and products from several sponsors.
 - **A Line's bundle** is small (2024: a bottle of white wine, a fuet, neules and a small sponsor prize).
-- Screens always show the whole bundle, headline items first, never a single prize.
+- **The club's small things are one prize** (the user, 5 Dec 2026: "our prizes should be in 1 item when they are small things (medium/big get separated)"; D576): «Ampolla de vi, fuet i neules» on a Line, «Lot de Nadal» with its detail in a hamper; medium and big prizes one by one. The plan's data is grouped as the organizers' sheet is.
+- Screens always show the whole bundle, in the organizers' order (most valuable first), never a single prize, none highlighted (D536).
 - Prizes are assigned to rounds about 3–4 days before the night. A sponsor may still bring a prize on the day, so upcoming rounds' bundles can change during the night.
 
 ## Sponsors
@@ -160,6 +161,6 @@ _From event.md › Prizes and sponsors (The reveal)._
 
 - A round's bundle is revealed at its **intro**, on the projector and phones at once.
 - Until then it's locked everywhere. Future rounds show as locked, game-style, and the Interval shows no prizes.
-- Before the night, only round 1's bundle is visible.
-- The organizers can choose to keep everything secret.
+- Before the night, no bundle is visible: round 1's unlocks at its intro, like every round's (7 Dec 2026, D590). The console shows round 1's to the presenters at the doors.
+- Admin's reveal has three options (D580): «Una quina a la vegada», the default, as above; «Tots públics», every round revealed from the start; «Manual», everything secret until the presenters reveal it (its id stays `allSecret`).
 - The cloud enforces it: a locked prize never reaches the public feed.

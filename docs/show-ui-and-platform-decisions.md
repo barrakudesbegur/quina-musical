@@ -218,6 +218,7 @@ These override the sections below where they differ.
   - It cools down visibly after a confirmed Line.
   - It never reveals how many songs are left.
   - The final design will be iterated with the user.
+  - Phones ease the engine's own `heat.sample`s, forwarded by the cloud since 7 Dec, with the projector's tones (garlandTones; D592).
 
 ## Console
 

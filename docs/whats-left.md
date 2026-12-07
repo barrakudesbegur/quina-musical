@@ -268,7 +268,7 @@ The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in thr
 | F46 | The throw buttons show no player | 0.1.6 (0726e314; D411) |
 | F47 | «Introducció» / «següent quina» | 0.1.6 (3aaa0c1b; D411; «Barreja»'s note goes too, D466) |
 | F48 | The throw song's cover in «Ara sona» | 0.1.6 (0739fe8f, 0b3cdccc, 8e407f40, d2f3e1b7; D411) |
-| F49 | «Ara sona» between rounds: one line each, «Salta la cançó» beside the picker and busy, the cover crossfading | 0.1.6 (0b3cdccc, 1a45ca84, 16184c67, b66230b3, ebc6076e; D411; U289 open) |
+| F49 | «Ara sona» between rounds: one line each, «Salta la cançó» beside the picker and busy, the cover crossfading | 0.1.6 (0b3cdccc, 1a45ca84, 16184c67, b66230b3, ebc6076e; D411); superseded by D568 (5 Dec: ⏮ ⏭ under a smaller «Descans | Pausa»; U289 (a)) |
 | F50, F51, F53, F57 | The Break's time panel (−5 −1 [time] +1 +5 and a ring) and its prizes alone; no «Quina 4 / Premis per anunciar» at the intro | 0.1.6 (f642a09a, c522a4b4, d9d5747e, cb194ae9; D411, D412) |
 | F52, F67 | The header names only the coming round between rounds | 0.1.6 (1b28743b; D413) |
 | F54, F55, F58, F59 | The Break's and the intro's cluster and tabs | 0.1.6 (e959bce1; D411, D412; no tab bar in the Break D464, being built; U281 kept, D476) |
@@ -312,7 +312,7 @@ The user tested 0.1.5 through the night of 29–30 Nov and sent F33–F77 in thr
 - ~~The canvas boards aren't redrawn for F33–F77~~ **Done 30 Nov:** the canvas («Quina Musical look», version 136) has 26 «as built, 30 Nov» boards beside the agreed ones, with 0.1.8's screenshots and a red box where the build differs without a decision; the agreed drawings of D368 (the claim pad, the Check) and D342 (the Break) copied from the side-by-side page; the 28 Nov update's 6 boards (D330's and D331's titles marked amended by D394); Consola-Comprovacio-Ritme and -Casos archived as replaced by D368; D344's note on the intro boards. The D386 icon page (version 3) has D422's as-built Android icon. **Left on the canvas:** AsBuilt-30nov-Consola-Comprovacio-Casos still says its agreed board stays the spec (now archived); the D311 intro board's drawn frames still show the drum's covers (its text now says starry night); the archived Consola-Comprovacio's title still names Ritme and Casos as its replacements; Projector-Descans-Desgraciat still has the look from before D342; the finalists' pad's right half (an empty panel with a hint) isn't compared with its agreed board; the boards' sponsors are flat logos, so the stickers on the projector are unchecked there.
 - ~~The phone check in production (0.1.6's and 0.1.7's deploys) waits for the GameRoom's quota reset at 00:00 UTC on 1 Dec.~~ **Done 30 Nov:** a few minutes after the user's switch to Workers Paid (D442) the GameRoom answered, and a phone on /26/123 showed the live Game with card #123; 0.1.9's deploy checked it again.
 - The engine's automatic Check queue and the cue's «more» don't look at the claim's kind (F64): harmless while only the current kind's claims are undecided.
-- Two error tracks have no cover in their files (Directed by Robert B. Weide, Windows Error Remix).
+- Two error tracks have no cover in their files (Directed by Robert B. Weide, Windows Error Remix; the second is no longer a fail song, D564).
 - On a phone console, the Break's and the intro's cluster with the pads takes most of the screen, and the column above scrolls.
 - Futur's pill squeezes long titles (the verify's nit).
 - The design system page's dark theme: B4's custom-colour chips can't be read (from before).

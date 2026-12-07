@@ -151,7 +151,7 @@ A transition the presenters hold open on purpose. The current song keeps playing
 _Avoid_: Stall, freeze
 
 **Repeat**:
-A song or track left playing plays to its real end, then starts again from its beginning, for as long as nobody moves on, like a music player on repeat: in Aguanta, Parlem, a pad's hold, manual advance, after Enrere or the safety net, in the Check's reveals, a Line's Celebration, a Suspense that runs long, and a fail, celebration or intro track marked `{"repeat": true}` (D458). Its seam is a trimmed restart: the cut is where the ending gets quiet (the end of the last 0.25 s window within 12 dB of the song's best-hook level), then an equal-power 0.15 s crossfade into where the song's sound starts (its first 10 ms window within 40 dB of that level) (D456).
+A song or track left playing plays to its real end, then starts again from its beginning, for as long as nobody moves on, like a music player on repeat: in Aguanta, Parlem (a round's song; at the doors, in the Break and on the end screen Parlem only lowers the set, which plays on, D561), a pad's hold, manual advance, after Enrere or the safety net, in the Check's reveals, a Line's Celebration, a Suspense that runs long, and a fail, celebration or intro track marked `{"repeat": true}` (D458). Its seam is a trimmed restart: the cut is where the ending gets quiet (the end of the last 0.25 s window within 12 dB of the song's best-hook level), then an equal-power 0.15 s crossfade into where the song's sound starts (its first 10 ms window within 40 dB of that level) (D456).
 _Avoid_: Loop, phrase loop, stay loop (no part of a song is looped any more), restart, replay
 
 **Seam**:
@@ -232,8 +232,12 @@ Undoing the last landing: that song stops counting and becomes the next song aga
 _Avoid_: Previous, undo, replay, anterior (outside the UI)
 
 **Hold**:
-A state in which no new song lands by itself and the music ducks under the presenters' voices (labelled "Parlem" on the console). It's for claims and for something important: the presenters normally talk over full-volume music, and Parlem gets the crowd's attention. "Següent" ends it. The music never stops unless silence is intended.
+A state in which no new song lands by itself and the music ducks under the presenters' voices (labelled "Parlem" on the console). It's for claims and for something important: the presenters normally talk over full-volume music, and Parlem gets the crowd's attention. "Següent" ends it. The music never stops unless silence is intended. With its chime switch on it is an Announcement.
 _Avoid_: Pause, low volume
+
+**Announcement**:
+Parlem with the chime: the chime rings over the ducked music as Parlem comes on, to get the room's attention before something important («Anunci» on the console). It's Parlem's mode, set by the small switch on Parlem's button («Campaneta»): on by default outside a round, off in one (D560, D567).
+_Avoid_: Anunci button, jingle, voice
 
 **Stay**:
 A state in which no new song lands by itself (the auto-advance stops) and the current song keeps playing at full volume, a Repeat if it reaches its end (D456), for dancing or crowd moments (labelled "Aguanta" on the console). "Següent" still plays the next song, and ends it (D408).
@@ -244,7 +248,7 @@ A break the presenters can start at any time: no song lands, the Pausa music pla
 _Avoid_: Break, interval (for this)
 
 **Hold music**:
-The tracks that play in place of a round's song: a fail song after a failed Check, a victory track, a round's intro track. The game tracks play their Game loop; a track marked `{"repeat": true}` (the fail songs «Windows» and «Directed by Robert B. Weide») Repeats whole (D458). Nothing takes over a Hold or a Stay by itself, and there is no waiting tune (D318, D366).
+The tracks that play in place of a round's song: a fail song after a failed Check, a victory track, a round's intro track. The game tracks play their Game loop; a track marked `{"repeat": true}` (the fail song «Directed by Robert B. Weide»; the Windows song is gone, D564) Repeats whole (D458). Nothing takes over a Hold or a Stay by itself, and there is no waiting tune (D318, D366).
 _Avoid_: Background music, bed
 
 **Phase**:

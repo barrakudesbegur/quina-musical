@@ -51,6 +51,7 @@ This page explains the event: what happens on the night, who does what, and how 
   - 2025: the Game started at 18:13, the first song landed at 18:19, and the last round ended at 21:55; the DJ played until 23:00.
   - 2024: the start slipped to 18:30 because the lights failed, and the rounds ended at 22:00.
 - **The venue:** a large pop-up tent on a town square (2025: Plaça Esteva i Cruañas).
+  - Its layout, as the user described it (30 Nov): "on the top (full width) the stage, on bottom (full width) the bar. on the center 3 vertical long rectangles that have 4 segments each, each segment is a table", named by "a matrix naming system: ABC (left, center, right) for columns and 1234 for rows". From 1 Dec it is five long tables of five, A1 to E5: columns A to E from left to right, rows 1 to 5 from the top (row 1 along the prizes and the stage), «Premis» across the top left and «Escenari» across the top right, «Barra» full width along the bottom (D489).
   - It's cold, so we ask for heaters.
   - The town council lends:
     - tables and chairs for about 300 people; 2026's request asks for thin tables, trestles and chairs for 400;
@@ -88,7 +89,7 @@ This page explains the event: what happens on the night, who does what, and how 
   - In 2025 the special card also played the Quina del Desgraciat: the price sheet at the bar listed it for "Quina especial i quina del desgraciat".
   - The types are fixed when the cards are printed, with fewer special cards than normal ones. Each type has its own colour.
 - **2026: the normal card is printed on both sides,** with the same number. Side 1 plays Quines 1–5 and side 2 plays Quines 6–10, each with its own songs (D193). Side 2 has its own design, and each side shows which rounds it's for. The presenters explain it in rounds 1 and 6 and keep reminding people during the round.
-- **Each edition** has a new title (the paper colour may stay), so last year's cards are easy to spot and don't count. Card numbers restart each edition, normal cards first (2025: normal #1–399, special #400–699).
+- **Each edition** has a new title (the paper colour may stay), so last year's cards are easy to spot and don't count. Card numbers restart each edition, normal cards first (2025: normal #1–399, special #400–699; 2026: normal #1–450, special #500–847, so the first digit still tells the type, D585).
 - **Corn seeds** are the markers: they're compostable, cheap and don't slide much. They come off easily, so one normal card serves every regular round. The bar's 2026 material list has plastic cups for the corn.
 - **Nobody marks songs for good** (**new rule to explain in 2026**): no stickers or markers on the songs, or the card can't be reused in the next rounds. Kids sit with adults, so it shouldn't happen much. A card that gets spoilt can be exchanged for a new one if any are left, only between rounds, to keep it fair (D232).
 - **Each card gets its sticker** (**new in 2026**): the card has a dotted circle of about 19 mm with the word for sticker in it, and sheets of coloured shape stickers lie on the tables, in the same colours and shapes the phone uses for each card. There are markers on the tables too, and a space on the card for a name. So a player matches the paper card to its mark on the phone (D231). The circle is on both sides; a player who sticks different stickers on the two sides changes the card's mark in the app (D265).
@@ -112,6 +113,7 @@ This page explains the event: what happens on the night, who does what, and how 
 - **Amounts:**
   - 2024: 250 of each type printed; 214 normal and 147 special sold.
   - 2025: about 250 cards in play expected; about 190 normal (#1 to about #190) and 151 special (#400–550) actually played.
+  - 2026: 450 normal and 348 special printed (the organizers, 5 December: "actually 348 so we fit them in 116 sheets of 3"), 266 A4 sheets (D585).
 
 ## The songs
 
@@ -137,9 +139,9 @@ This page explains the event: what happens on the night, who does what, and how 
    - music plays and the bar opens;
    - the mood: people buy cards, find a seat, wait and talk with friends. The music is its own set for this moment (**new in 2026**);
    - the screen shows the night's rounds, the card types with their colours and prices, the QR code for phones, and the sponsors.
-   - a chime and a voice-over count down to the start: "La Quina Musical començarà en …" at 1 hour, 45, 30, 15 and 5 minutes (**new in 2026**).
+   - the presenters announce the time to the start themselves; «Anunci» on the console rings the chime and turns Parlem on first (**new in 2026**; the user, 5 Dec 2026: no recorded voices, D560).
 3. **The welcome:** the presenters explain the game.
-   - It opens with music or a fanfare that kicks off the show, maybe with a funny voice-over story that ends with the presenters coming on stage doing something funny (**new in 2026**).
+   - It opens with round 1's intro music («Començar la nit»; for now Parasail Minigame), and the presenters come on and introduce themselves live (no recorded voice-over: 5 Dec 2026, D560). No fanfare for now: the intro song's own start does that job (**new in 2026**; the user, 4 Dec 2026, D510).
    - They cover the number of rounds, the Desgraciat, which round is the Especial, the throws, and how winners are identified and collect their prizes. They remind everyone about the bar.
    - They say songs are marked only with corn seeds, never stickers or markers, so the card serves every round. The cards don't say it (D255), so the presenters and the table setup do.
    - There are no written instructions anywhere.
@@ -163,7 +165,7 @@ This page explains the event: what happens on the night, who does what, and how 
 **Rounds per night:**
 - 2024: 10 normal and 2 special. The night felt long.
 - 2025: 10 regular rounds, then the Desgraciat, then the Especial: 12 rounds.
-- 2026 (D192): Quines 1–5, the Desgraciat, a 10-minute Descans with the throw, Quines 6–10, and the Especial last: 12 rounds, from 18:00 to about 22:00.
+- 2026 (D192): Quines 1–5, the Desgraciat, a 10-minute Descans with the throw, Quines 6–10, and the Especial last: 12 rounds, from 18:00 to about 22:00. Horari shows it as «Descans · 10 min» (D535).
 - Each edition decides its own. **The order can change during the night**, for example to move the Desgraciat.
 
 ## One round
@@ -248,8 +250,8 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
 - **Assigning prizes to rounds:** about 3–4 days before the night. A sponsor may still bring a prize on the day, so the assignment can change during the night.
 - **The reveal:**
   - a round's prizes are shown only at its intro;
-  - round 1's are visible before the night, and later rounds stay locked;
-  - the organizers can choose to keep everything secret.
+  - round 1's too: nothing shows before the night starts (7 Dec 2026, D590);
+  - the organizers can choose to keep everything secret («Manual»), or to show every round's from the start («Tots públics», 5 Dec 2026, D580).
 - **Mention everyone:**
   - before each round the presenters read out every prize and its sponsor, including sponsors who gave money or appliances;
   - they keep the prizes alive during the round ("a veure qui s'emportarà…");
