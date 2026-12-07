@@ -144,11 +144,21 @@ export function collapseOf(view: AraView, scroll: number, g: { drum: boolean; st
   return g.range > 0 ? clamp01((scroll - g.stickAt) / g.range) : 1;
 }
 
+/**
+ * `drum-settle`: Historial with the drum never rests inside the collapse (home.css's scroll snap between the top and
+ * «open», the collapse's end at `open` px): a scroll there settles at the nearer end, as a release would. Any other
+ * scroll stays exactly where it is (below «open» the list scrolls freely).
+ */
+export function settledScroll(scroll: number, open: number): number {
+  if (scroll <= 0 || scroll >= open) return scroll;
+  return scroll < open / 2 ? 0 : open;
+}
+
 /** The page's geometry at a swipe's start, read once (px; `y` values in the viewport at the scroll `scroll`). */
 export interface HomeGeometry {
   /** The page's scroll now (the leaving view's). */
   scroll: number;
-  /** The coming view's saved scroll (clamped below). */
+  /** The coming view's saved scroll (settled and clamped below). */
   savedScroll: number;
   /** The window's height and the page's height now. */
   viewport: number;
@@ -168,7 +178,8 @@ export interface HomeGeometry {
   gap: number;
   /** The switch's height. */
   switchHeight: number;
-  /** The two views' heights. */
+  /** The two views' content heights, each as it is when shown (the waiting view's box is clipped to the shown one's
+   *  height, so its own box says nothing of its content: Historial left at 600 px came back clamped by Cartrons'). */
   leavingHeight: number;
   comingHeight: number;
 }
@@ -176,7 +187,8 @@ export interface HomeGeometry {
 export interface SwipePlan {
   from: AraView;
   to: AraView;
-  /** The coming view's scroll, clamped to what its page allows. */
+  /** The coming view's scroll: its saved one, settled out of the collapse on Historial (`drum-settle`) and clamped to
+   *  what its content allows. */
   toScroll: number;
   /** The drum's collapse in each view. */
   fromCollapse: number;
@@ -214,8 +226,10 @@ export function planSwipe(from: AraView, g: HomeGeometry): SwipePlan {
   const rFrom = boxHeight(from, g) + g.gap;
   const rTo = boxHeight(to, g) + g.gap;
   const pageTo = g.pageHeight + (rTo - rFrom) + (g.comingHeight - g.leavingHeight);
-  const toScroll = Math.max(0, Math.min(g.savedScroll, pageTo - g.viewport));
   const stick = { drum: g.drum, stickAt: homeDoc - g.alerts, range: g.fullHeight - g.stripHeight };
+  // The browser snaps the commit's scroll on Historial: the frames land where it will rest, so nothing moves after.
+  const wanted = g.drum && to === 'historial' ? settledScroll(g.savedScroll, stick.stickAt + stick.range) : g.savedScroll;
+  const toScroll = Math.max(0, Math.min(wanted, pageTo - g.viewport));
   // Parts that have scrolled away wait just above the screen (or just under the strip), so they come back from there.
   const headAt = (scroll: number) => Math.max(headDoc - scroll, -g.headHeight - 8);
   const boxAt = (scroll: number) => (g.drum ? Math.max(g.alerts, homeDoc - scroll) : Math.max(homeDoc - scroll, -g.fullHeight - 8));

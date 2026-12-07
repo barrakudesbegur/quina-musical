@@ -378,9 +378,20 @@
         : { fullHeight: switchRect.top - root.getBoundingClientRect().top - gap, stripHeight: switchRect.top - root.getBoundingClientRect().top - gap }),
       gap,
       switchHeight: switchRect.height,
-      leavingHeight: leaving?.offsetHeight ?? 0,
-      comingHeight: coming?.offsetHeight ?? 0,
+      leavingHeight: leaving ? contentHeight(leaving) : 0,
+      comingHeight: coming ? contentHeight(coming) : 0,
     });
+  }
+
+  /** A view's own height, as it is when shown. The waiting view's box is stretched to the shown view's height and
+   *  clipped (home.css), so its offsetHeight says nothing of its content: for this one read it lays out as a swipe draws
+   *  it (its height its own, its children's margins inside it, as in the shown view). */
+  function contentHeight(view: HTMLElement): number {
+    if (view.dataset.active !== undefined) return view.offsetHeight;
+    view.style.bottom = 'auto';
+    const height = view.offsetHeight;
+    view.style.bottom = '';
+    return height;
   }
 
   function show(p: number): void {

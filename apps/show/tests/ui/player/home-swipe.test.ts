@@ -13,6 +13,7 @@ import {
   releaseTarget,
   releaseVelocity,
   settleMs,
+  settledScroll,
   swipeAxis,
   swipeFrame,
   type HomeGeometry,
@@ -191,6 +192,35 @@ test("the coming view's saved scroll is clamped to what its page allows", () => 
   const pageTo = g.pageHeight + (g.stripHeight - g.fullHeight) + (400 - 1300);
   assert.equal(plan.toScroll, pageTo - g.viewport);
   assert.equal(planSwipe('historial', phone({ savedScroll: 5000, pageHeight: 600 })).toScroll, 0, 'a page shorter than the screen: the top');
+});
+
+test('back to Historial from a short Cartrons: Historial gets back exactly the scroll it was left at (7 Dec)', () => {
+  // The demo at 390 × 844 on Cartrons: its content 184 px, the page no taller than the screen; Historial's content
+  // 1264 px. The waiting Historial's box is clipped to Cartrons' height, so its content is what counts.
+  const back = (savedScroll: number, comingHeight = 1264) =>
+    planSwipe('cartrons', phone({ savedScroll, pageHeight: 844, leavingHeight: 184, comingHeight })).toScroll;
+  assert.equal(back(330), 330);
+  assert.equal(back(600), 600);
+  const end = 844 + (232 - 82) + (1264 - 184) - 844;
+  assert.equal(back(end), end, "Historial's own end");
+  assert.equal(back(5000), end, 'clamped only to what its own content allows');
+  assert.ok(back(600, 184) < 600, "measured by the clipped box (Cartrons' height), 600 came back clamped: the bug");
+});
+
+test('a restored Historial never rests inside the collapse (`drum-settle`): the nearer end, as a release would', () => {
+  assert.equal(settledScroll(0, 180), 0);
+  assert.equal(settledScroll(40, 180), 0, 'nearer the top');
+  assert.equal(settledScroll(120, 180), 180, 'nearer «open»');
+  assert.equal(settledScroll(180, 180), 180);
+  assert.equal(settledScroll(330, 180), 330, 'below «open»: exactly where it was');
+  // In a swipe: «open» is where the drum has stuck and collapsed (the phone's: 122 + 150 = 272).
+  const back = (savedScroll: number, over: Partial<HomeGeometry> = {}) =>
+    planSwipe('cartrons', phone({ savedScroll, leavingHeight: 184, comingHeight: 1264, ...over })).toScroll;
+  assert.equal(back(100), 0);
+  assert.equal(back(200), 272);
+  assert.equal(back(273), 273);
+  assert.equal(back(200, { drum: false }), 200, 'no drum, no snap');
+  assert.equal(planSwipe('historial', phone({ savedScroll: 100 })).toScroll, 100, 'Cartrons never snaps');
 });
 
 test('a scene without the drum (before the night, the break): the top is the same on both, only the scroll differs', () => {
