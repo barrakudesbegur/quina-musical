@@ -2,7 +2,7 @@
 // here instead of keeping their own constants; tests may pass overrides where a function takes `config`.
 // (Recipe-internal shapes, such as riser frequencies, still live next to each recipe in plan/recipes.ts.)
 // The numbers the remotes share (Pace limits and presets, sound names) come from @quina/protocol.
-import { BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, SFX_NAMES, STINGER_NAMES } from '@quina/protocol';
+import { BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
 import type { PhaseName, SoundName, StingerName, ThrowSong } from '@quina/protocol';
 
 export type { PhaseName } from '@quina/protocol';
@@ -1139,7 +1139,8 @@ export const MIX = Object.freeze({
 /**
  * The chime «Anunci» rings (`announce`, the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters
  * parlem mode"): the user's recording (data/media/voice/chime.wav, 6.0 s: hits 0.4 s apart up to about 2.0 s, then a
- * long decay), prepared by tools/prep/voices.py, on its own slider (`chime`, «Campaneta») over the music Parlem ducks.
+ * long decay), prepared by tools/prep/voices.py (its peak at −6 dBFS), on its own slider (`chime`, «Campaneta») over the
+ * music Parlem ducks.
  */
 export const CHIME = Object.freeze({
   /** It rings this far after the press, so Parlem's duck (HOLD.duckSec) is under way under its first hit. */
@@ -1152,6 +1153,19 @@ export const CHIME = Object.freeze({
   fadeSec: 0.5,
   /** Silenced at once (Panic, a ring cutting the one before): a ramp this short, so it never clicks. */
   cutSec: 0.03,
+  /**
+   * Its level (the user, 7 Dec 2026: "the chime is too low, should play way louder"; audio/chime-level.ts): the file
+   * raised by `gainDb` with its strikes held under `peakDb`, so that at «Campaneta»'s highest (VOLUME_MAX, +7 dB) and
+   * through the headroom (MIX.headroomDb) its peaks reach the ceiling (MIX.ceilingDb) and no further. The file goes from
+   * −20.9 to −11.5 LUFS, its peak from −6.0 to −2.0 dBFS. Over Mamma Mia's chorus (tests/node-audio/chime.test.ts) its
+   * hits went from 7.5 dB under the full song to 2.1 dB over it, and from 5.4 to 15.0 dB over the ducked song.
+   */
+  level: Object.freeze({
+    gainDb: 12,
+    peakDb: MIX.ceilingDb - MIX.headroomDb - volumeDb(VOLUME_MAX.chime),
+    attackSec: 0.002,
+    releaseSec: 0.05,
+  }),
 });
 
 /**

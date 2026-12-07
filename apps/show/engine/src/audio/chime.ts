@@ -1,11 +1,12 @@
 // The chime «Anunci» rings (the user, 5 Dec 2026: "an anouncement button, that plays the chime and enters parlem mode"),
 // on its slider [chime] («Campaneta»), straight to the master: Parlem ducks the music under it, the chime itself never
 // is. The file is tools/prep/voices.py's, served as /voiceaudio/chime.flac (the voice folder keeps its name from the
-// voice cues it held until 5 Dec 2026). Decoded ahead, so a ring never waits for it; a missing file rings as silence,
-// and the ring still ends.
+// voice cues it held until 5 Dec 2026). Decoded ahead and raised to its level (chime-level.ts, CHIME.level: the user,
+// 7 Dec 2026, "way louder"), so a ring never waits for it; a missing file rings as silence, and the ring still ends.
 // Each ring has its own gain, so Parlem's tap off fades it out (CHIME.fadeSec) and Panic cuts it.
 import { CHIME } from '../config.ts';
 import type { AudioGraph } from './graph.ts';
+import { raiseChime } from './chime-level.ts';
 
 export class ChimePlayer {
   readonly graph: AudioGraph;
@@ -18,11 +19,21 @@ export class ChimePlayer {
     this.graph = graph;
   }
 
-  /** Fetch and decode the chime (once). */
+  /** Fetch and decode the chime, and raise it to its level (once). */
   load(): Promise<AudioBuffer | null> {
     this.buffer ??= fetch('/voiceaudio/chime.flac')
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((data) => this.graph.ctx.decodeAudioData(data))
+      .then((buffer) => {
+        const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => {
+          const data = new Float32Array(buffer.length);
+          buffer.copyFromChannel(data, i);
+          return data;
+        });
+        raiseChime(channels, buffer.sampleRate, CHIME.level);
+        channels.forEach((data, i) => buffer.copyToChannel(data, i));
+        return buffer;
+      })
       .catch((error: unknown) => {
         console.warn('the chime (tools/prep/voices.py): it rings as silence', error);
         return null;

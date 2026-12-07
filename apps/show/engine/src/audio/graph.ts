@@ -13,7 +13,7 @@
 //   the Pausa set → [pausa] ┤
 //   everything above but fx, the Check and Pausa, plus the doors' music [doors] → throwDuck (a throw song's music under it) ┤
 //   the throw song [throws], the Pausa set [pausa] ┤
-//   «Anunci»'s chime → [chime] ┤→ master → [master] → headroom (MIX.headroomDb) → limiter → ceiling
+//   «Anunci»'s chime (raised once: chime-level.ts) → its ring's gain (the fade) → [chime] ┤→ master → [master] → headroom (MIX.headroomDb) → limiter → ceiling
 //     → destination (`output`: the last node, which the host's mute and recorder tap)
 
 import { AUTO_SOUNDS, AUTO_SOUNDS_DEFAULT, VOLUME_KEYS, type AutoSound, type AutoSounds, type VolumeKey } from '@quina/protocol';
