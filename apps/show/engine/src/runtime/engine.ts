@@ -32,6 +32,7 @@ import { audioWatchdog, silenceWatchdog } from './watchdogs.ts';
 import { calibrationAllowed, startCalibration, type Calibration } from './calibrate.ts';
 import { allSets, cardsFor, createCore, type EngineCore } from './core.ts';
 import { ActivityRecorder } from './activity.ts';
+import { recordCommand, recordSafely } from './activity-guard.ts';
 import type { EngineHost, EngineOptions } from './host.ts';
 
 /** How a boot resumed a Game: from the laptop's own journal or the cloud's copy, and where in it. */
@@ -118,12 +119,19 @@ export function memoryHealth(rssMB: number, decodedMB: number): { rssMB: number;
 export function createEngine(host: EngineHost, options: EngineOptions): Engine {
   const effectListeners = new Set<(effect: Effect) => void>();
   const drumListeners = new Set<() => void>();
+  /** A recorder's error is logged once and dropped (activity-guard.ts): the show goes on. */
+  let recordFailed = false;
+  const recordError = (error: unknown): void => {
+    if (recordFailed) return;
+    recordFailed = true;
+    host.log.warn(`activity: a row couldn't be recorded (${error instanceof Error ? error.message : String(error)}); the show goes on`);
+  };
   const activity = host.activity ? new ActivityRecorder(host.activity, { audible: () => host.clock.audible() }) : null;
   const core = createCore(
     host,
     options,
     (core, effects) => {
-      activity?.effects(effects);
+      if (activity) recordSafely(() => activity.effects(effects), recordError);
       for (const effect of effects) {
         try {
           apply(core, effect);
@@ -171,12 +179,17 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     command(core.show, { ...makeCommand(cmd, ...fields), reqId: `local-${Date.now().toString(36)}` });
   };
 
-  /** One command through the machine, its effects carried out, and its activity row. */
+  /**
+   * One command through the machine, its effects carried out, and its activity row. The recorder's own failure never
+   * stops the command: it runs exactly once, its own error still reaches the caller as before, and the recorder's is
+   * dropped (activity-guard.ts).
+   */
   const command = (show: Show, message: unknown): void => {
     const handle = () => core.run(show.command(message));
-    if (activity) activity.command(message, handle);
+    if (activity) recordCommand((run) => activity.command(message, run), handle, recordError);
     else handle();
   };
+
 
   // The 25 ms loop: the drum's ticks, the pad's roll, the sets' and the Check's own timing, the tasks due, the machine.
   const tick = (): void => {
@@ -211,7 +224,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
       ...(vitals.output ? { output: vitals.output } : {}),
     });
     bus.emit(health);
-    activity?.health(health as unknown as Record<string, unknown>);
+    if (activity) recordSafely(() => activity.health(health as unknown as Record<string, unknown>), recordError);
   };
 
   async function boot(): Promise<{ resumed: Resumed | null }> {
@@ -291,7 +304,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     core.run(created.flush());
     const round = restore?.round;
     // The activity log starts once the journal is replayed: nothing it replayed is a row (only engine.resumed).
-    activity?.begin(created, round && resumedFrom ? { from: resumedFrom, round: round.number, position: round.position } : null);
+    if (activity) recordSafely(() => activity.begin(created, round && resumedFrom ? { from: resumedFrom, round: round.number, position: round.position } : null), recordError);
     if (round) host.log.info(`resumed game ${created.gameId} (${resumedFrom}): round ${round.number}, song ${round.position + 1} of ${round.queue.length}`);
     bus.on((message, { local }) => {
       if (!local && isRelayMode(message)) core.relayTestMode = message.test;

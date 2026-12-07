@@ -34,6 +34,7 @@ test("a reqId carries how the command was given, and every check still takes it"
 
 test("a command's fields keep no names", () => {
   assert.deepEqual(activityCommandFields({ v: 1, type: 'cmd', cmd: 'noteWinner', reqId: 'r-1-1', from: 'tablet-x', claimId: 'cl-3', name: 'Julia', notes: '' }), { claimId: 'cl-3', name: '(kept out)', notes: '' });
+  assert.deepEqual(activityCommandFields({ cmd: 'addPreset', name: 'Sala gran', lagMs: 40 }, new Set()), { name: 'Sala gran', lagMs: 40 }, 'a caller with no private fields keeps them');
 });
 
 test('the writer numbers its rows, never throws, and comes back after a failure', () => {
@@ -58,4 +59,34 @@ test('the writer numbers its rows, never throws, and comes back after a failure'
   fs.mkdirSync(path.dirname(log.file));
   assert.equal(log.write({ kind: 'song.landed' }), 3, 'no gap: the lost rows took no seq');
   fs.rmSync(home, { recursive: true });
+});
+
+test("the recorder's failure never stops a command, an effect or a boot", async () => {
+  const { recordCommand, recordSafely } = await import('../engine/src/runtime/activity-guard.ts');
+  const boom = (): never => {
+    throw new Error('recorder bug');
+  };
+  const errors: unknown[] = [];
+  const onError = (e: unknown) => errors.push(e);
+  let runs = 0;
+  const handle = () => void runs++;
+
+  recordCommand(() => boom(), handle, onError); // fails before running the command
+  recordCommand((run) => (run(), boom()), handle, onError); // fails after
+  recordCommand((run) => (run(), run()), handle, onError); // runs it twice
+  recordCommand(() => {}, handle, onError); // never runs it
+  recordCommand((run) => run(), handle, onError);
+  assert.equal(runs, 5, 'each command ran exactly once');
+  assert.equal(errors.length, 2);
+
+  const engineError = new Error('engine bug');
+  assert.throws(() => recordCommand((run) => run(), () => { throw engineError; }, onError), (e) => e === engineError, "the command's own error still reaches the caller");
+  assert.throws(() => recordCommand((run) => { try { run(); } finally { boom(); } }, () => { throw engineError; }, onError), (e) => e === engineError);
+  assert.equal(errors.length, 2, "an engine error is never told as the recorder's");
+
+  let done = false;
+  recordSafely(() => boom(), onError);
+  recordSafely(() => void (done = true), onError);
+  assert.equal(done, true);
+  assert.equal(errors.length, 3);
 });

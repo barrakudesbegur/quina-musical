@@ -92,12 +92,16 @@ export function checkActivityRow(value: unknown): ActivityCheck {
 /** Command fields never copied into a row (winner.noted's name and notes: a person's name). */
 export const ACTIVITY_PRIVATE_FIELDS: ReadonlySet<string> = new Set(['name', 'notes']);
 
-/** A command's own fields as a row keeps them: the envelope and private fields left out. */
-export function activityCommandFields(command: Readonly<Record<string, unknown>>): Record<string, unknown> {
+/**
+ * A command's own fields as a row keeps them: the envelope and private fields left out. `privateFields` defaults to
+ * the show's (winners' names and notes); the Mac app's commands hold no person's name (a screen's or a preset's
+ * name), so it passes an empty set.
+ */
+export function activityCommandFields(command: Readonly<Record<string, unknown>>, privateFields: ReadonlySet<string> = ACTIVITY_PRIVATE_FIELDS): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(command)) {
     if (key === 'v' || key === 'type' || key === 'cmd' || key === 'reqId' || key === 'from') continue;
-    out[key] = ACTIVITY_PRIVATE_FIELDS.has(key) ? (value === null || value === undefined || value === '' ? value : '(kept out)') : value;
+    out[key] = privateFields.has(key) ? (value === null || value === undefined || value === '' ? value : '(kept out)') : value;
   }
   return out;
 }

@@ -83,7 +83,7 @@ GROUP BY ALL
 ORDER BY game_id, round NULLS FIRST;
 
 -- Each kind of state change, and how long the state it left had lasted (msInPrevious): Aguanta and Parlem apart, Pausa,
--- Suspense, scenes, statuses. `what` is the field the engine names the changed state with.
+-- Suspense, scenes, statuses. The engine names the changed state in `field` (scene, status, held, paused, suspense, phaseOverride, musicAlert).
 SELECT
   coalesce(j->>'what', j->>'field', j->>'state', '?') AS what,
   j->>'from' AS "from",

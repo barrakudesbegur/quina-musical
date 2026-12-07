@@ -35,6 +35,9 @@ import {
   type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
+/** The app's commands carry no person's name (screens' and presets' names are kept in the activity log). */
+const NO_PRIVATE_FIELDS: ReadonlySet<string> = new Set();
+
 export const SHOW_READY_TIMEOUT_MS = 60_000;
 /** A show process found running at the supervisor's start (a respawn) that says nothing for this long is hung. */
 export const REATTACH_TIMEOUT_MS = 5000;
@@ -629,7 +632,7 @@ export class Supervisor {
 
   /** An app command (its buttons, its settings): the activity log's `command.sent`, and `command.refused` when it is. */
   async command(c: AppCommand): Promise<Result> {
-    this.record({ kind: 'command.sent', cmd: c.cmd, fields: activityCommandFields(c as unknown as Record<string, unknown>), life: this.world.life.kind });
+    this.record({ kind: 'command.sent', cmd: c.cmd, fields: activityCommandFields(c as unknown as Record<string, unknown>, NO_PRIVATE_FIELDS), life: this.world.life.kind });
     const r = await this.runCommand(c);
     if (!r.ok) this.record({ kind: 'command.refused', cmd: c.cmd, message: r.message });
     return r;
