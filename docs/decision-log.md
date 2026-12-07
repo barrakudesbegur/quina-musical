@@ -538,7 +538,7 @@ By: the user. Source: show-ui-and-platform-decisions.md › Changes; transcript 
 Players don't see earlier rounds' songs.
 By: the user. Source: show-ui-and-platform-decisions.md › Changes; transcript 2026-11-24T11:59Z. Lives in: requirements/screens.md › Player app.
 
-### D19 · The player app's three tabs · 2026-11-24 · Active (U10 may replace it)
+### D19 · The player app's three tabs · 2026-11-24 · Active (U10 may replace it); amended by D530 (the view after adding a card is saved)
 Ara (the drum on top, then a Historial | Cartrons switch, remembered per device), Premis and Horari, plus a menu screen with the player's cards, sounds, last year's card and "Esborrar dades". The 4-tab alternative was dropped.
 By: the user, then via canvas. Source: transcript 2026-11-24T11:59Z; canvas 2026-11-24T13:28Z; show-ui-and-platform-decisions.md › Changes. Supersedes: P4. Lives in: requirements/screens.md › Player app.
 
@@ -546,7 +546,7 @@ By: the user, then via canvas. Source: transcript 2026-11-24T11:59Z; canvas 2026
 Offline, the phone shows its normal screens, visibly marked as offline, rather than a full-screen notice.
 By: the user via canvas. Source: canvas 2026-11-24T13:31Z. Lives in: requirements/screens.md › Player app.
 
-### D21 · The night's preview before the Game · 2026-11-24 · Amended by D61
+### D21 · The night's preview before the Game · 2026-11-24 · Amended by D61, D526
 Before the Game, the projector and phones show the night's rounds (regular, Desgraciat, Especial) and each card type with its colour, making clear which card is only for the Especial.
 By: the user via canvas. Source: canvas 2026-11-24T13:59Z, 16:12Z. Amends: R2-Q25. Lives in: requirements/screens.md › Projector, Player app.
 
@@ -570,7 +570,7 @@ By: the sessions, agreed, answering the user's canvas question. Source: canvas 2
 Not on the projector or phones: the presenters explain the game.
 By: the user via canvas. Source: canvas 2026-11-24T14:33Z, 15:08Z. Amends: R2-Q25. Lives in: requirements/screens.md › Projector, Player app.
 
-### D27 · Prize secrecy · 2026-11-24 · Active
+### D27 · Prize secrecy · 2026-11-24 · Active; amended by D580 (three reveal options), D590 (round 1 hidden until its intro)
 Prizes stay secret until the presenters disclose them: future rounds show locked, game-style. Round 1's are visible before the night, so a new player sees what the page holds, and an "everything secret" option exists. The cloud enforces it, so locked prizes never reach the public feed. The moment of the reveal is R2-Q35.
 By: the user via canvas. Source: canvas 2026-11-24T14:48Z, 16:06Z; show-ui-and-platform-decisions.md › Changes. Supersedes: R2-Q15's prizes; amends R1-Q15, R1-Q23. Lives in: requirements/game-rules.md › Prize secrecy.
 
@@ -705,7 +705,7 @@ By: the user (event.md). Source: event.md › When and where, The songs, Timing.
 The default while U5 was open.
 By: the orchestrator. Source: commit ff13a81.
 
-### D61 · Card prices on the projector · 2026-11-25 · Active
+### D61 · Card prices on the projector · 2026-11-25 · Active; amended by D518 (comandes's prices, every card type before the Game)
 Only the price for the coming round, on that round's Interval screen; the before-the-start screen is round 1's. A normal card is the per-round price × the regular rounds still to play, the coming one included, not counting the Desgraciat; before the Quina Especial, the special card's fixed price. From setup data, never hard-coded. Answers U5.
 By: the user. Source: open-questions.md › Answered (U5); transcript 2026-11-25T00:56Z. Supersedes: D60; amends D21. Lives in: requirements/songs-and-cards.md › Prices; requirements/screens.md › Projector.
 
@@ -733,11 +733,11 @@ By: the user. Source: open-questions.md › Answered (U1); the user's answers of
 The title is "QUINA QUINA! 3", with last year's colours. Both may still change at print time; not a blocker. Answers U2.
 By: the user. Source: open-questions.md › Answered (U2). Lives in: requirements/songs-and-cards.md › The card.
 
-### D68 · Card types and amounts, provisionally · 2026-11-25 · Active
+### D68 · Card types and amounts, provisionally · 2026-11-25 · Active; amended by D585 (450 and 348)
 As in 2025: normal and especial, 399 and 300. May change at print time. Answers U3.
 By: the user. Source: open-questions.md › Answered (U3). Lives in: requirements/songs-and-cards.md › Card types, Numbers and amounts.
 
-### D69 · This year's card prices · 2026-11-25 · Active
+### D69 · This year's card prices · 2026-11-25 · Active; amended by D518 (screens show comandes's prices)
 The same as 2025: a normal card is 1.50 € for each regular round still to play (15 € before round 1), a special card 5 €. Answers U25.
 By: the user. Source: open-questions.md › Answered (U25); the 2025 price sheet. Implements: D61, D64. Lives in: requirements/songs-and-cards.md › Prices.
 
@@ -753,7 +753,7 @@ By: the user. Source: open-questions.md › Answered (U4). Supersedes: the timel
 The projector doesn't show how many cards still stand (the count includes unsold cards); the console does. A fallen card shows the sitting nino; the squashed nino stays for a failed Check. Answers U7.
 By: the user. Source: open-questions.md › Answered (U7). Lives in: requirements/screens.md › Projector, Player app.
 
-### D73 · The player app is one home screen with two corner buttons and drawers · 2026-11-25 · Amended by D401
+### D73 · The player app is one home screen with two corner buttons and drawers · 2026-11-25 · Amended by D401, D530
 The tabs go away, and no fallback layout stays in the code. The drawers' current content breaks the visual hierarchy and the prizes drawer isn't liked: the designer (Frontend) makes several proposals for the drawers' content, the prizes drawer and the corner buttons' style, and the user picks. The corner icons must share one style: the best so far is the sky-blue box with a pink ribbon (option C) with a taller lid skirt, and the Horari button needs a better icon. Answers U10 and U8; the pick is U30.
 By: the user. Source: open-questions.md › Answered (U8, U10). Lives in: requirements/screens.md › Player app.
 
@@ -809,7 +809,7 @@ By: the user. Source: open-questions.md › Answered (U31). Amends: event.md's "
 The user deleted the `quina-api` record: last year's API, a tunnel to the 2025 server that was already down, used only by last year's app.
 By: the user. Source: Backend's report of 2026-11-25. Lives in: apps/cloud/docs/deploy-plan.md.
 
-### D87 · The corner buttons' style and the drawers' hierarchy · 2026-11-25 · Active
+### D87 · The corner buttons' style and the drawers' hierarchy · 2026-11-25 · Active; amended by D523 (bigger corner icons)
 Corner-button style B, with its matching icons, and drawer hierarchy J2. The menu drawer's title "Menu" changes to a settings word. The prizes drawer isn't chosen yet: the user needs P1–P3 drawn with real prizes and logos, and P3's dashed circle and left corners fixed (U30 stays open for it).
 By: the user. Source: open-questions.md › U30; the user's answers of 2026-11-25. Implements: D73. Lives in: requirements/screens.md › Player app.
 
@@ -1077,7 +1077,7 @@ By: the user. Source: open-questions.md › Answered (U121, U122). Amends: D144,
 The screens say "Descans" for a break, not "Mitja part". Answers U123.
 By: the user. Source: open-questions.md › Answered (U123). Lives in: GLOSSARY.md › Break; requirements/screens.md.
 
-### D150 · Horari's rows · 2026-11-26 · Amended by D192
+### D150 · Horari's rows · 2026-11-26 · Amended by D192, D535
 The phone's Horari starts with the card-selling time ("the welcome is actually the ticket buying time"), then the rounds with "Primer descans" and "Segon descans" among them, then "Fi". The plan needs the doors' time. Answers U125 with (b).
 By: the user. Source: open-questions.md › Answered (U125). Lives in: requirements/screens.md › Player app.
 
@@ -1109,7 +1109,7 @@ By: the user (to Frontend, 26 Nov). Source: Frontend's report of 26 Nov. Lives i
 The chaotic moments get louder through their slider going above 100%, while the engine plays the whole show lower inside, so the limiter has room (U133 (a)). The user extends it: every slider runs from 0% to about 140–150%, with its default at 100%. The tech turns the sound system up once, at the sound check, by the internal trim.
 By: the user. Source: open-questions.md › Answered (U133). Amends: D139, D154. Lives in: requirements/show-and-music.md › Volumes.
 
-### D158 · Noticeably louder, set by ear · 2026-11-26 · Active
+### D158 · Noticeably louder, set by ear · 2026-11-26 · Active; amended by D563 (the fail songs at the songs' level)
 The chaotic moments must sound noticeably louder than the songs. The amount is set by ear once the user hears it, not decided in advance. Starting point: +6 dB (about 141%), with a −6 dB internal trim so it stays clean, both one-line settings, tuned at the listening pass or the sound check. Answers U134's trim and default.
 By: the user (the amount by ear); the starting point by the orchestrator, as a tunable setting. Source: the user's message of 26 Nov. Amends: D157. Lives in: requirements/show-and-music.md › Volumes.
 
@@ -1248,7 +1248,7 @@ By: the user via canvas (26 Nov). Source: Frontend's report of 26 Nov. Lives in:
 On the canvas the user asked for a title after all: "it is better something related to being lucky or unlucky. in informal funny catalan". From the candidates on canvas v95 they picked "QUINA POTRA!", already drawn on the projector board. The console's presenters-only label "Últim cartró dempeus" stays. The winner's phone is left to U165. Answers U164 with (a).
 By: the user. Source: open-questions.md › Answered (U164). Amends: D62. Lives in: requirements/game-rules.md › The Quina del Desgraciat; requirements/screens.md › Projector; GLOSSARY.md › Last standing.
 
-### D187 · The finale and the new tabs, as drawn on canvas v95 · 2026-11-26 · Active; amended by D414 (Cerca's switch)
+### D187 · The finale and the new tabs, as drawn on canvas v95 · 2026-11-26 · Active; amended by D414 (Cerca's switch), D512 (no tabs at the doors)
 The user confirmed all five points:
 - The remote's A stays "Següent", so the finale opens from the tablet only.
 - Once started, the finalists' view lives in the Dempeus tab.
@@ -1283,7 +1283,7 @@ By: the user. Source: open-questions.md › Answered (U165). Amends: D62 (the ph
 While a Check is under review, the music from before the Check keeps playing (D118) at the level it had during the Check, far down. It doesn't come back to the claim's level. The engine already does this: the Check's duck stays during a review. Answers U78 with (a).
 By: the user. Source: open-questions.md › Answered (U78). Lives in: requirements/show-and-music.md › The Check's sound.
 
-### D192 · The 2026 night's order · 2026-11-26 · Active
+### D192 · The 2026 night's order · 2026-11-26 · Active; amended by D535 (Horari's «Descans · 10 min»)
 Decided by the organizers. The Quina Especial is the last round, not the Desgraciat.
 1. 🎫 Card sales, from 5 pm.
 2. 🎉 The start, at 6 pm.
@@ -1320,7 +1320,7 @@ By: the user via canvas (26 Nov). Source: Frontend's reports of 26 Nov. Lives in
 The plan's throw entry (`schedule.throws: [{ afterRound, minutes }]`) means: "the break after that round lasts `minutes`, with a throw in it". It isn't time added on top of the usual break. The organizers wrote "Descans + llançament (10min)", the break's total, so Admin takes 10 for 2026. The engine's estimate and the countdown follow it, and so does Admin's label (e.g. "Descans de N min, amb llançament"). It agrees with the glossary: a Break is the time between two rounds, and a Throw usually happens inside one. With it, the night ends about 9:45 pm.
 By: the orchestrator, applying the user's D192 to Sound engine's facts. Source: Sound engine's report of 26 Nov. Lives in: packages/protocol plan.ts (Sound engine); Admin (Frontend).
 
-### D198 · Automatic cues and voice-overs · 2026-11-26 · Active; more moments Pending (U171)
+### D198 · Automatic cues and voice-overs · 2026-11-26 · Superseded by D560 (no recorded voices)
 New in 2026: short sound effects and voice-overs that play by themselves at chosen moments, "without being anoying". The user makes the voices with ElevenLabs. The ones the user named:
 - **A short fanfare when a break ends,** "so the presenters dont start talking suddenly". A round never starts by itself, so it plays when a presenter presses "Comença la quina".
 - **The doors' countdown:** a chime, then "La Quina Musical començarà en …", at 1 hour, 45, 30, 15 and 5 minutes before the start.
@@ -1352,7 +1352,7 @@ From Frontend's design-system spec (26 Nov), the points that need no new choice:
 The rest is U175.
 By: the orchestrator, applying earlier decisions to Frontend's spec. Source: Frontend's report of 26 Nov (temp/design-canvas/ds/components.md, board-audit.md). Lives in: packages/ui (Frontend); requirements/screens.md.
 
-### D202 · The automatic cues' moments · 2026-11-26 · Active; the 3-minute line Pending (U176)
+### D202 · The automatic cues' moments · 2026-11-26 · Superseded by D560 (no recorded voices)
 The user's answers to U171:
 1. **Each doors line carries one tip**, still at 1 hour, 45, 30, 15 and 5 minutes: the cards on sale, the phones' QR, the bar, "aneu seient!". The user also said "repeat we're selling tickets at 3min" (U176).
 2. **The round fanfare says the round's name**, like a ring announcer ("Quina… tres!"), with lines of their own for the Desgraciat and the Especial.
@@ -1372,7 +1372,7 @@ One of the D-pad's four effects becomes a drum roll with depth:
 The user asked for more D-pad effects with this kind of depth (U178).
 By: the user. Source: the user's message of 26 Nov. Lives in: requirements/show-and-music.md › The presenters' actions.
 
-### D204 · The automatic voices' rules · 2026-11-26 · Active
+### D204 · The automatic voices' rules · 2026-11-26 · Superseded by D560 (no recorded voices)
 U172 as proposed, with the user's correction to the first rule: "the mic is not conected to the computer, it goes directly to the mixing table, so we cannot know when they speak. what we should do is simply only play when it is unlikely they are speaking. and sentences are short, so if they have to stop for a second is fine altough not ideal". So:
 - automatic voices play only when the presenters are unlikely to be talking: at the doors, in the Descans, and on a presenter's own press, before they speak;
 - a chime comes first, and the music dips under the voice;
@@ -1488,7 +1488,7 @@ By: the user. Source: open-questions.md › Answered (U180). Lives in: requireme
 "dont care for backwards compatibility in tablet nor admin, i use latest. and for the player app they most likely have chrome latest and ios latest, so compatibility is not a concern". The screens target the latest Chrome and Safari, with no fallbacks for older versions: container queries, `@starting-style` and the like can be used freely. The game works fully with paper, so a phone that can't update loses only the companion. Answers U187, beyond its options.
 By: the user. Source: open-questions.md › Answered (U187). Supersedes: the 15.4 floor in packages/ui/HANDOFF.md. Lives in: requirements/screens.md › Every screen.
 
-### D220 · The player app after the user's Android test · 2026-11-27 · Active
+### D220 · The player app after the user's Android test · 2026-11-27 · Active; amended by D528 (the sky fixed to the device), D594 (Historial's snap)
 The user tried the production player on their Android phone and asked for:
 - **It feels like an app:**
   - no blue tap highlight and no pull-to-refresh. `overscroll-behavior: none` is on every app, so the console can't reload from a stray swipe mid-show either;
@@ -1511,13 +1511,13 @@ The user tried the production player on their Android phone and asked for:
   - Historial's rows shrink and fade very slightly at the bottom edge, where the corner buttons are.
 By: the user (to Frontend). Source: Frontend's report of 27 Nov; the quick ones in cca19f4. Lives in: requirements/screens.md › Player app.
 
-### D221 · The player app is an installable PWA · 2026-11-27 · Active; the button's place D463
+### D221 · The player app is an installable PWA · 2026-11-27 · Active; the button's place D463; «App instal·lada» D538
 - **The home:** where the cards list shows the add-card button when a player has no cards, an install button can show instead. It appears only when the browser can install the app and the add-card button isn't showing there (U193 confirms the reading).
 - **Ajustos** also offers the install, or says the app is already installed.
 - **iPhones:** no install button on the home, only the one in Ajustos, which opens a drawer explaining how to install it. "If iOS has a way to trigger the install on one click, we can show the button, but I think apple hasn't done that yet" (research, 27 Nov).
 By: the user. Source: the user's message of 27 Nov. Lives in: requirements/screens.md › Player app.
 
-### D222 · The service worker is network-first and updates aggressively · 2026-11-27 · Active
+### D222 · The service worker is network-first and updates aggressively · 2026-11-27 · Active; amended by D539 (the night's images precached), D565 (every page moves to a new deploy by itself)
 "If you make a service worker make sure that it always uses network first and has a very aggressive auto update policy. I don't want issues of users having a old version." Last year's app was a PWA whose worker kept serving an old cached app at the same address; this year's app already removes it (apps/player/logic/cleanup.ts), and must recognise the new worker as its own. The cache is only the offline fallback: offline, the app keeps its normal screens, marked as offline.
 By: the user. Source: the user's message of 27 Nov. Lives in: requirements/screens.md › Player app.
 
@@ -1630,7 +1630,7 @@ By: the user. Source: the user's message of 27 Nov; Sound engine's check of 27 N
 The user (to Backend), for every future session: "i want you to make more subagents and do less work. for futire sessions". Subagents do the work: features with their tests, docs, investigations, sweeps and long verify runs. The session plans and briefs, reviews each result before committing, commits, pushes and deploys, and talks to peers and the user. Subagents never push, deploy or message peers. Effort follows the existing rule. A limit the user sets on parallel agents (Frontend's two, 27 Nov) wins.
 By: the user (to Backend). Source: Backend's report of 27 Nov. Lives in: docs/team.md; the shared memory (feedback-delegate-to-subagents).
 
-### D241 · "Add another card" becomes a step inside the drawer · 2026-11-27 · Active
+### D241 · "Add another card" becomes a step inside the drawer · 2026-11-27 · Active; amended by D527 (the icon's morph)
 The user asked for the "add another card" flow to be researched and redone (D237). Frontend followed government "add another" patterns: after «Desar», the drawer shows the card's mark with a ✓, «Cartró #N afegit!», the phone's cards, and «Vols afegir un altre cartró?» with «+ Un altre» (a fresh form) and «Fet» (closes, and rings the new card on the home), with a quiet cue and haptics. It replaces D200's banner over the cards list, so U174 is moot. Built in 3e3cb154, with the drawers' and forms' other fixes.
 By: Frontend, as the user asked (D237). Source: Frontend's report of 27 Nov. Supersedes: D200. Lives in: requirements/screens.md › Player app.
 
@@ -1642,7 +1642,7 @@ By: the user via canvas. Source: Frontend's report of 27 Nov. Lives in: requirem
 The normal card plays Quines 1–10, and the special card plays the Desgraciat and the Especial. The prices shown were out of date. They're D69's, from card-types.json: 1.50 € a regular round still to play, so 15 € before Quina 1 (the Desgraciat doesn't count), and 5 € for the special card before each special round (D81).
 By: the user via canvas. Source: Frontend's report of 27 Nov. Lives in: requirements/screens.md › Projector.
 
-### D244 · The player's prizes drawer · 2026-11-27 · Active
+### D244 · The player's prizes drawer · 2026-11-27 · Active; amended by D534, D536, D570
 The round selector from board P1 and the content from P2. A locked round shows «Premis sorpresa» with its sponsors under it. The sponsor cards are bigger, and the drawer scrolls. Answers U30. How prizes really work (U36–U39) is still open.
 By: the user via canvas. Source: Frontend's report of 27 Nov. Lives in: requirements/screens.md › Player app.
 
@@ -1686,7 +1686,7 @@ The user's decisions with the card design session (canvas https://claude.ai/code
 Still open: U200, U201, U52 (the paper), U198, and whether the design is final by 1 Dec (Frontend estimates 2 days of building plus a proof round).
 By: the user (to the card design session). Source: quina-musical-d1's report of 27 Nov. Amends: D67, D231, D233. Lives in: requirements/songs-and-cards.md › The card.
 
-### D251 · The round is "Quina del Desgraciat" · 2026-11-27 · Active
+### D251 · The round is "Quina del Desgraciat" · 2026-11-27 · Active; amended by D581 (the phone's header always short)
 "\"Quina Desgraciada\" is not the name. i want \"Quina del Desgraciat\", or simply desgraciat in some places." Every screen, label and voice line that says «Desgraciada» changes: the round's name, the side label in card-types.json, and the Desgraciat's round voice.
 By: the user (to the card design session). Source: quina-musical-d1's report of 27 Nov. Lives in: requirements/screens.md › Every screen; requirements/game-rules.md › The night's rounds.
 
@@ -1746,7 +1746,7 @@ By: the user (to the card design session). Source: quina-musical-d1's report of 
 "keep the year in the stamp yes, as the old code did." The background stamp carries the year again, as last year's did, so a 2025 card stays easy to spot (D85). Amends D254 and D257.
 By: the user (to the card design session). Source: quina-musical-d1's report of 27 Nov.
 
-### D264 · The amounts stay 399 and 300, with sample cards on the spare places · 2026-11-27 · Amended by D295
+### D264 · The amounts stay 399 and 300, with sample cards on the spare places · 2026-11-27 · Amended by D295, D585
 "i liked that tat the specials started on a round number, so based on the first digit i can know what card type it is. we can make that shose spaces simply repeat the last cards so we can use them as samples, please put a watermark, like a diagonal big word, like the stamp." Normal cards stay #1–399 and special cards #400–699 (D68), so the first digit tells the type. With six a sheet, the last normal sheet's 3 spare places repeat the last cards (#397–399), with a big faint diagonal «MOSTRA» on both sides. The 300 special cards fill 50 sheets exactly: 117 A3 sheets in all. Answers U211, and amends D256's "a multiple of 6".
 By: the user (to the card design session). Source: quina-musical-d1's report of 27 Nov.
 
@@ -1884,7 +1884,7 @@ By: the user (to Frontend, on the canvas). Source: Frontend's report of 28 Nov. 
 - The test carries Frontend's collapsed cards and the beat bob, and Sound engine's `game.announceWins` and `state.beat`, projected to phones as `PublicState.announceWins?` and `PublicState.beat?`.
 By: the user (to Backend; the test's contents through Frontend). Source: Backend's report of 28 Nov. Lives in: requirements/operations.md › Rehearsals.
 
-### D289 · The collapsed cards are approved to build; Line and Quina announced; the beat bob · 2026-11-28 · Active
+### D289 · The collapsed cards are approved to build; Line and Quina announced; the beat bob · 2026-11-28 · Active; amended by D521 (the marks glide through a Spin), D532 (the part-by-part morph)
 After canvas v126, the user approved A with these edits: "Make those changes and i approve directly, so it can be coded. no need to review the changes you make." Boards Mobil-Plegats-A-Graella, -A-Estats v2 and -A-Toc v2. B, C and D stay archived. The count keeps today's rule (`songsToGo`): the fewest songs any line needs until a Line is given, then every song left.
 - **Line and Quina are announced:** "I decided that Line and quina will be shown, but it is an option presenters can disable in the settings." A big «LÍNIA!» or «QUINA!» card fills the tile's map space, with no card icon (the header has it), never on the expanded card, and the tile goes once the winning song passes. Presenters can turn it off in the console's settings, on by default (`game.announceWins`, public as `PublicState.announceWins`). Answers D286's open point.
 - **The playing song on several tiles** gets the full card's running dashes (`cell-playing`), in step on every tile: Frontend's reading of "zig zag", to confirm with the user. Built: ac3b54d2, 3edc252b. Frontend's defaults: a self-opening card holds 2.4 s so its closing ring can be read (a tunable); the Desgraciat round keeps full cards (to confirm with the user); «LÍNIA!» only while the round has no validated Line, as there's one Line per round.
@@ -1895,7 +1895,7 @@ After canvas v126, the user approved A with these edits: "Make those changes and
 - **The fire under a card with 1 song left:** discarded ("in the future i may try other animations, for now not needed").
 By: the user (to Frontend). Source: Frontend's report of 28 Nov, the user's message quoted verbatim. Amends: D286. Lives in: requirements/screens.md › Player app.
 
-### D290 · A phone with no cards: a heading and two floating buttons · 2026-11-28 · Active
+### D290 · A phone with no cards: a heading and two floating buttons · 2026-11-28 · Active; amended by D522, D524
 "The "encara no tens cap cartro" banner should change completely. i dont want a banner, but simply 2 floating buttons centered and a text. Like: Afegir cartrons" (notice the plural, so we teach users they can have more) and 2 buttons, scan qr and using card number (manual). QR is the main button. It is you job to also pick what labels to use." Frontend's labels: the heading «Afegir cartrons»; the main button «Escanejar el QR», which opens the add-card drawer straight into the QR scanner; the second «Escriure el número», which opens it on the number pad. The bottom «+ Cartró» hides while the phone has no cards. A phone whose cards all sit out the round isn't empty. Code, boards (Mobil-Inici-Buit-*) and the design system together.
 By: the user (to Frontend; the labels delegated to Frontend). Source: Frontend's report of 28 Nov. Lives in: requirements/screens.md › Player app.
 
@@ -1964,7 +1964,7 @@ By: the user. Source: the user's message of 28 Nov. Lives in: requirements/scree
 U163 asked what "Quina 4 de N" counts. The user: "here we have an issue because the quina played on the 6th place is not quina 6, it is quina desgraciat. so that count is unecesary, presenter already knows how many rounds are there. if you check the schedule it is like that". So no screen shows a total ("de 12", "de 5"): a round shows its name only, as in the schedule: «Quina 1»…, «Quina Especial», «Quina del Desgraciat» (D251). The engine still takes the number of rounds from the plan, for what comes after the last one (whats-left 1.2). Answers U163 with neither option.
 By: the user. Source: the user's message of 28 Nov. Lives in: requirements/game-rules.md, screens.md.
 
-### D306 · The A3 test cards: the last numbers, kept off sale, for buyers of two cards · 2026-11-28 · Active
+### D306 · The A3 test cards: the last numbers, kept off sale, for buyers of two cards · 2026-11-28 · Active; amended by D585 (the numbers #445–450, #842–847)
 Answers U239 with (a): "those are off sale. my test will be that if a known person wants to try it, it has to be a person that buys 2 cards, and i will ofer him that the 2nd card uses the alternative design. so he can see in realtime how easy it is to find songs side to side (the 2 cards he looks at have different numbers and each has a diferent style), if he wants to go back to normal, i get the design with covers and hand him the same but with no covers. i will keep track of who has the special cards, so no worries about selling them to different people". The one or two A3 sheets repeat the last numbers of each run; the A4 cards with those numbers stay off sale and with the user, who hands out one or the other and tracks who holds them.
 By: the user. Source: the user's message of 28 Nov. Amends: D295. Lives in: requirements/songs-and-cards.md › Numbers and amounts.
 
@@ -2087,7 +2087,7 @@ By: the user (to quina-musical-79). Source: its report of 28 Nov; docs/research/
 Answers the setup session's T3: "wherever is easier to implement and more convinent and add less complecity to code", then "t3 ok" to its pick. The Blend renders in the show page, in Web Workers: the engine already holds B's decoded mix and its stems around the hooks (audio/stems.ts), so no FLAC decoding, no render cache, no `/api/stretch` route and no Python process; only drums, bass and vocals are rendered (blend.ts's PARTS), about 2 s on 3 workers. The relay's spawn of stretch.py (relay/server.ts ~285–323) goes, and with it Python, uv and Homebrew's Rubber Band on the night laptop (setup:laptop, the preflight and the Mac app get shorter); tools/prep keeps its native Rubber Band and verify() for offline QA. The stem windows decoded before each hook may need to cover the Blend's 8+1 bars.
 By: the user (to quina-musical-79). Source: its report of 28 Nov. Amends: R2-Q26. Lives in: requirements/show-and-music.md; operations.md › Setting up.
 
-### D327 · The A3 test sheets: one per card type, its last six numbers (the orchestrator's default) · 2026-11-28 · Active; the user may overrule
+### D327 · The A3 test sheets: one per card type, its last six numbers (the orchestrator's default) · 2026-11-28 · Active; the user may overrule; amended by D585 (the numbers)
 D306's "the last numbers of each run", read as the obvious default: one A3 sheet per card type, each holding that type's last 6 cards (normal #394–399 on blue, special #694–699 on pink), since each type prints on its own colour of paper; both sides, as the A3 layout prints. They're the same numbers, songs and QR codes as those A4 cards, which stay off sale with the user (D306). The generator makes them with their own option, beside the A4 run.
 By: the orchestrator. Source: D306. Lives in: requirements/songs-and-cards.md › Numbers and amounts.
 
@@ -2175,7 +2175,7 @@ On the third drawing (D339): "cartro has to be bigger font size and londrina sam
 - The played Desgraciat's ink circle is smaller around its face; the Especial's star has no black border and rounded points; both icons a bit larger.
 By: the user. Source: the user's message of 29 Nov. Amends: D339. Lives in: requirements/screens.md › Projector.
 
-### D343 · The Premis drawer's sponsors as stickers · 2026-11-29 · Active
+### D343 · The Premis drawer's sponsors as stickers · 2026-11-29 · Active; amended by D536 (the club's logo)
 The user, on the logos session's options (canvas v133, Mobil-Premis-Adhesius-Propostes): "b and c. keep in mind some logos are very long, they should have a max width. lgtm no need to make another proposal".
 - (b) «Col·laboren aquesta nit» is a centred wrapping flow of the prepared stickers at one phone zoom (×0.145, a round sticker about 66 px).
 - (c) A revealed round's prize rows show each prize's sponsor sticker beside it, at the same zoom; a headline prize with a sponsor carries it on its card; a sponsorless prize keeps the gift.
@@ -2241,7 +2241,7 @@ T12, the user: "the media buttons in the keyboard, and your recommendation". Wit
 Confirmed by the user ("t12 ok"): ⏭ the Console's default action (as the Wii remote's A and PageDown, usually «Següent»); ⏯ Parlem / «Reprèn» (as Space today); ⏮ nothing (Enrere needs a long press); they work while another app is in front.
 By: the user (to quina-musical-79); the test-mode switch is the session's default. Source: its report of 29 Nov. Amends: D84, D292. Lives in: requirements/operations.md › Fallbacks.
 
-### D357 · The Mac app looks like a plain macOS app · 2026-11-29 · Active
+### D357 · The Mac app looks like a plain macOS app · 2026-11-29 · Active; amended by D569
 The setup session's T8, the user: "i dont want any design in it, i just want a boring normal macos app with no fancy graphics". The Mac app uses the native macOS look: standard system windows, lists, buttons, toggles and the menu-bar menu; no custom design and no design-system work. So D350's form is a native app (SwiftUI or AppKit) with the engine as a Node child process; Electron and Tauri are out (a web look). D351's mockups show the native look. The setup session's pushback, made once: Swift becomes a second language in the repo, for the app's window only; the engine stays TypeScript. To check: whether the local projector and the laptop's Console can open in WebKit windows inside the app instead of Chrome (the pages already target Safari 18, D293), which would remove Chrome from the night laptop.
 By: the user (to quina-musical-79). Source: its report of 29 Nov. Amends: D350, D351. Lives in: requirements/operations.md › Setting up.
 
@@ -2284,7 +2284,7 @@ Answers U247 with (b): after «Acabar la nit», the console's header reads «Qui
 Built 29 Nov (f12853d8): «Quina Musical», the empty meter, no drift chip (nor in the menu's «Final previst»); Estat shows only «La nit s'ha acabat: ja no es compta res.», no histogram and no «Han sonat» list.
 By: the user ("u247 your recommnedation"). Source: the user's message of 29 Nov. Lives in: requirements/screens.md › Console.
 
-### D366 · No chiptune: Pause music only in Pausa mode; the break playlist for the break, the start and the end · 2026-11-29 · Active; built 6b0e62d5
+### D366 · No chiptune: Pause music only in Pausa mode; the break playlist for the break, the start and the end · 2026-11-29 · Active; built 6b0e62d5; amended by D593 (one order for the doors and every Break)
 The user, to quina-musical-f5, after hearing where the engine starts the synthesized chiptune by itself: "Cheaptune = Pause music. We had the cheaptune before I had the playlist, now it should use pause. And when pause music plays, PAUSE MODE MUST BE ENABLED. Break is only for the break, start and end." Earlier in the same exchange: "the 3 songs you showed are meant for when a check fails, thats it. i think there's an option to pick a pool of songs manually, but that should never get enabled automatically".
 - The chiptune placeholder goes.
 - Wherever it played by itself, real Pausa mode comes on, with the pause playlist and «Tornem de seguida» on the screens: a show page restarted mid-round or mid-Check, the 2 s silence watchdog, the next song failing to load with nothing playing, the rare Back cases, a song too short to loop.
@@ -2308,7 +2308,7 @@ On the drawing of D363 (section 7 of https://claude.ai/code/artifact/392d0bf3-ee
 By: the user. Source: the user's message of 29 Nov. Settles: D363. Amends: D110, D107, D128, D135, D164. Lives in: requirements/screens.md › Console; game-rules.md › Claims.
 
 The first verify found «Seguides» stalled on the next card's Check when Parlem was off: the console read «Destapant…» and nothing was revealed. Fixed 29 Nov (038473cc) as the orchestrator read D107 and D117 (each card's Check is paced by the presenters; «Seguides» goes no further than the cue): «Seguides» goes off whenever the Check waits for a press (the next card's Check, Pausa, a Review continued), so each card starts at «Destapa». The user may overrule.
-### D369 · The Mac app's mockups, with five plain-macOS defaults (the orchestrator's) · 2026-11-29 · Active; the user may overrule
+### D369 · The Mac app's mockups, with five plain-macOS defaults (the orchestrator's) · 2026-11-29 · Active; the user may overrule; amended by D569
 The mockups (D351, D357, D358) are drawn: every state S1–S11, E1–E13, the panes, sheets, alerts, the Settings window, the menu-bar menu and notifications, as real macOS windows from throwaway SwiftUI (page: https://claude.ai/code/artifact/b28f8858-a230-42e6-8ac5-78194b50258c; the images and their index in the orchestrator's scratchpad, macmock/final). Where the spec asked for something macOS doesn't have, or Apple's guidelines differ, the orchestrator took the plain-macOS answer, following "a boring normal macos app" (D357): (1) stopping, quitting, taking over and removing a screen open a standard alert with «Cancel·la» (the caution symbol and a red button during a round), not the spec's held «Mantén premut» button; (2) the window is a sidebar with six panes like System Settings (Estat, Pantalles, Adreces, Comandament, So, Comprovacions), start and stop in the toolbar, the state in the subtitle, a mark on a pane with a problem; (3) Configuració is the app's Settings window (⌘,); (4) the menu-bar icon is a template image (a note with a badge per level), never coloured; a FALLA also notifies (D354); (5) the first close of the window gives a one-time notification. Added beyond the spec: «Configuració…» in the menu-bar menu, «Retard del projector» when a delay is «A mà», «Atura la preparació», an alert before changing «Sortida» in a round, «Copiat al porta-retalls.».
 The user, on the first captures: "the menu bar icon I think is not using the correct fill color, all my icons where white except yours that was black". The icon must be a template image so macOS draws it like the other menu-bar icons (white on that bar); the renderer had forced the button's look, now fixed in the mockups.
 By: the orchestrator (defaults); the icon, the user. Source: the user's message of 29 Nov. Amends: D350, D351. Lives in: requirements/operations.md › Setting up.
@@ -2453,7 +2453,7 @@ The user (F31): "On the break screen, dont show "<1" simply "1" min. and when ti
 - **When the time runs out:** nothing had been agreed (the decision log, screens.md, the Break's boards and ANIMATIONS.md say nothing of the ring's end). The orchestrator's default, open as U265: the ring reads «ARA», its arc empty, and breathes calmly until the round's intro starts (still with reduced motion).
 By: the user; «ARA»'s look, the orchestrator (U265). Source: the user's message of 29 Nov. Lives in: requirements/screens.md › Projector (Interval), Console (During the Interval); requirements/show-and-music.md › The Interval and the throw breaks.
 
-### D399 · Parlem in the Break ducks the Break's music; Aguanta stays refused there · 2026-11-29 · Active; amended by D459 (the doors and the end too)
+### D399 · Parlem in the Break ducks the Break's music; Aguanta stays refused there · 2026-11-29 · Active; amended by D459 (the doors and the end too), D561 (the set plays on)
 The user (F32): "In break parlem button doesnt work, it doesnt do anything". The scene rules refused Parlem in the Break, so a tap (and the remote's − / +) sent nothing, while the button still looked usable because holding it could enter Pausa; no decision said Parlem must not act there. Now, as GLOSSARY › Hold has it and as a Celebration's Parlem does (D117), Parlem in the Break only ducks the Break's music, on Parlem's slider, and a tap again brings it back. It ducks whichever set plays (the break set, or Pausa's set when the presenters picked it, D228) and holds through a set picked, a slider moved, a Pausa ended and the safety net's restart; each Break starts without it. Aguanta stays refused in the Break: nothing lands there and its music already plays at full volume. The doors and the end screen still refuse Parlem (U266).
 By: the user. Source: the user's message of 29 Nov. Lives in: requirements/show-and-music.md › The presenters' actions; requirements/screens.md › Console.
 
@@ -2461,7 +2461,7 @@ By: the user. Source: the user's message of 29 Nov. Lives in: requirements/show-
 D390's «+N s» (F17: "the seconds the transition will last") showed the Pace's target, `pace.spinSec`, because the planner picked the transition only at the press: in 0.1.4 «+11 s» came before a 4.3 s Spin. So the engine draws the next transition's seed once, ahead, and at every tick plans the coming Spin as the press would, with the same seed; the state carries it (`comingSpin`: the press time and where it lands, for auto-advance's press or for a press now, whose landing moves on as the song plays). The console's «+N s» reads it from its press, rounded up as the countdown counts, and shows nothing until the engine has planned it. Which transitions are picked and how they sound are unchanged (D298); only when the seed is drawn moved. Seen on the Node host: 8 presses by hand and 5 auto-advanced Spins, each «+N s» the number its countdown started from. Left as it is: during the Spin the ring's fill still spans the Pace's target, so the fill can start partly empty or full while the number is right.
 By: the user (F17's rule); the orchestrator (the how, on the build agent's report). Source: the user's message of 29 Nov; the build agent's report of 29 Nov. Amends: D390. Lives in: requirements/screens.md › Console.
 
-### D401 · Ordering from the tables: a separate app, comandes, called by quina's player app · 2026-11-29 · Active; being built (D440 lifted «design first» for ordering)
+### D401 · Ordering from the tables: a separate app, comandes, called by quina's player app · 2026-11-29 · Active; being built (D440 lifted «design first» for ordering); amended by D538 («Avisa'm» in Ajustos)
 The organizers' request of 27 Nov (until now in ideas.md), the user on 29 Nov: "i want to build a separate app, that quina-musical connects to via a gRPC or fully typed rest api", for "this year", the night of 27 Dec 2026. **comandes** is its own repo and stack (github.com/barrakudesbegur/comandes), for every Barrakudes event, designed by the session comandes-98; its decisions are in its GLOSSARY.md and docs/adr, its spec in docs/spec. Its API is REST with OpenAPI 3.1 (its ADR 0002), with a typed TS client, SSE and webhooks. quina's part:
 - **The player's ordering screens live in quina's player app** (the user's (a)): the menu, the cart and checkout, and the player's orders, calling comandes's API.
 - **Players stay anonymous:** a per-event customer token kept on the phone, in localStorage plus a cookie copy. No account.
@@ -2521,7 +2521,7 @@ By: the user. Source: the user's message of 30 Nov. Amends: D347 («Reprèn»), 
 The user (F35): "I dont like that the recommended action has a ring arround. the recomended action design pattern we made was for then there are multiple options to know the recomended onw, not to use in the big buttons on the console, those bug buttons dont count." A big button that is the default action gets only its A badge (while a remote is connected), never the ring: «Següent», «Barreja», «Passa al descans», «Introducció», «Celebrem!», the Check's «Destapa» and cues, the pads' «Comprovar» and «Començar final». The orange ring stays only where A picks one control among several: a panel's button that A presses instead of the big one («Acaba la pausa», «Comprovar #57»). A cue's own ring (gold, red) stays, and what A, → and ⏭ send is unchanged. And (F36): "make sure all buttons with centered text use text-balance": one rule in the design system's base styles, so every app's buttons balance their lines; text lined up at the start keeps its own wrapping.
 By: the user. Source: the user's message of 30 Nov. Amends: D213 (where the "recommended" ring goes). Lives in: requirements/screens.md › Console; packages/ui (R6, R11).
 
-### D411 · The console in the Break · 2026-11-30 · Active; amended by D464 (no tab bar) and D466 (no notes); the skip's busy look pending U289
+### D411 · The console in the Break · 2026-11-30 · Active; amended by D464 (no tab bar) and D466 (no notes), D568 (⏮ ⏭; U289 answered (a)), D579 (taller «Anunci» and «Llançament»)
 The user's notes on the console during a Break (F46–F55):
 - **«Ara sona» (F48, F49):** "Some songs still dont show cover, for example when playing llancament the pont aeri cover doesnt show"; "the name and artist max 1 line, and elipsis; remove this "Música del descans · cançó 10 de 50 · el llançament, aturat a 0:00"; salta canco can be just a button, and at the right of the pool selector, not over it; salta canco, when clicked should: show some indication while the transition is happening; the cover should crossfade (opacity effect)". The throw song's cover shows while «Llançament» or «Tempesta» plays (the state now carries it); the title and the artist are one line each, cut with an ellipsis; no line names the set, the track's number or a stopped throw. «Salta la cançó» is a plain button at the right of «Descans | Pausa» (both go under the song where the panel is narrow), busy from the press until the next track takes over (15 s at most), its dots in its icon's place so it never changes size. The cover crossfades over 400 ms.
 - **The time (F50, F51):** "Split the current descans panel in 2: the time management (small height), and the same panel as shown in the next screen"; ""Acaba a les" should use native date time selector, styled for our app. and the buttons should be in this order: -5 -1 [input] +1 +5; show a circular progress with the remaining minutes at the right, like in the projector, but smaller. when 0min, shows "ara" as well." One short row: −5 −1 [«Acaba a les», the device's own time field in the design system's field look] +1 +5, and at its right a 64 px ring with the minutes left, counted as the projector's («1» in the last minute, «Ara» breathing once the time is up). The 12-hour selects, «Compte enrere orientatiu» and the overrun line go.
@@ -2761,7 +2761,7 @@ By: the orchestrator, after the ordering session's security review. Source: the 
 The security review's L2, done centrally as the orchestrator asked: every route behind Access first checks a request that changes something (POST, PUT, DELETE). A `Sec-Fetch-Site` that is present and not same-origin, or an `Origin` that is present and isn't the request's own (`null` included), is refused (403) before any other check, the dev bypass included (OWASP's CSRF cheat sheet: Fetch Metadata, then Origin). GET and HEAD change nothing and pass. A request with neither header isn't a browser's (the laptop's link, the Mac app and the tools, with the service token) and passes as before.
 By: the orchestrator, on the ordering session's security review. Source: the ordering session's review and deploy of 30 Nov. Lives in: requirements/operations.md › Privacy; apps/cloud/docs/deploy-plan.md.
 
-### D448 · The player's corners are «Info» and «Barra», live · 2026-11-30 · Active; built (5e7a95bc), live since version 6e33cdef; amended by D494 («Info»'s clock icon)
+### D448 · The player's corners are «Info» and «Barra», live · 2026-11-30 · Active; built (5e7a95bc), live since version 6e33cdef; amended by D494 («Info»'s clock icon), D523 (bigger icons), D534 («Horari | Premis»)
 D440's corners, built and deployed by the ordering session: the phone's left corner is «Info», one drawer with «Premis | Horari» (a round tapped in Horari turns to its prizes; `?open=premis` and `?open=horari` still open it on that tab), and the right corner is «Barra», the orders button, drawn only while ordering is on, that is while the current Game has a comandes link saved (`/ordering.json` isn't `{enabled:false}`). No link is saved today, so phones show «Info» alone.
 By: the user (D440); built by the ordering session. Source: the ordering session's deploy of 30 Nov, relayed by the orchestrator. Implements: D440. Lives in: requirements/screens.md › Player app (Ordering); apps/player/ordering/README.md.
 
@@ -2803,12 +2803,12 @@ Under a Suspense the playing song simply plays on while the build grows, and sta
 **As built (4 Dec):** the build's bars sit on the outgoing song's own downbeats as it plays, across its Repeat's seam if it reaches its end, and the release lands the next song on the first of its phrase ends with room.
 By: the user. Source: the questions page's Q9 (U262), 3 Dec: (b). Amends: D10 (Suspense keeps the current song), D38 (the release on the phrase stays). Lives in: requirements/show-and-music.md › The presenters' actions; GLOSSARY.md › Suspense.
 
-### D458 · The game tracks keep their game loop; the other two fail songs Repeat whole; a new Windows Error Remix · 2026-12-03 · Active; built (41f2bae9, 2f14f35e; the tracks in R2 since the 4 Dec media push), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and cloud 6a7c5c9d
+### D458 · The game tracks keep their game loop; the other two fail songs Repeat whole; a new Windows Error Remix · 2026-12-03 · Active; built (41f2bae9, 2f14f35e; the tracks in R2 since the 4 Dec media push), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and cloud 6a7c5c9d; amended by D561 (no Repeat outside a round), D564 (the Windows song removed)
 Grand Prix - Low Place (a fail song), Grand Prix - 1st Place («Victòria») and Parasail Minigame (a round's intro) keep the composer's loop the prep marks (their intro once, then the body again). The two fail songs that aren't game music Repeat whole with D456's seam: Directed by Robert B. Weide, and Windows Error Remix, whose file is replaced by the YouTube video dkVcdZZfyek (today it repeats 14 s from 3:41 of a 7-minute three-remix file). The user: "for windows song use this one https://www.youtube.com/watch?v=dkVcdZZfyek&list=PLEFD05C2D2DBA1BD8&index=2 it is just the one i like from the begining".
 **As built (4 Dec):** a fail, celebration or intro track plays whole only when marked `{"repeat": true}` beside it in data/media (tools/prep/hold.py), since the prep can't tell game music: the new Windows file has a 9.6 s exact repeat. Windows Error Remix is now «DJ Titon - Windows» (YouTube dkVcdZZfyek, 1:31); Directed by Robert B. Weide is marked too; the old 7-minute file is kept in data/media/hold-rejected/. The consoles name the two from their files' tags, «Windows» · DJ Titon and «Directed by Robert B. Weide» · Luciano Michelini (2f14f35e, the combined verify).
 By: the user. Source: the questions page's Q10 (U263), 3 Dec: (a). Amends: D432 (the fail songs). Lives in: requirements/show-and-music.md › Hold music and the Check's sound; GLOSSARY.md › Game loop.
 
-### D459 · «Parlem» lowers the music at the doors and on the end screen too · 2026-12-03 · Active; built (0241d65c), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and cloud 6a7c5c9d
+### D459 · «Parlem» lowers the music at the doors and on the end screen too · 2026-12-03 · Active; built (0241d65c), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and cloud 6a7c5c9d; amended by D561 (the set plays on)
 At the doors and on the end screen a tap on «Parlem» lowers the music by 14 dB and a second tap brings it back, as in the Break; holding it still starts «Pausa».
 **As built (4 Dec):** a timed voice cue waits while the scenes' Parlem is on (the doors, the Break, the end), as in a round (the orchestrator's default; the user, 4 Dec: "defaults ok"). `ShowState.sceneParlem` replaces `interval.parlem`.
 By: the user. Source: the questions page's Q13 (U266), 3 Dec: (a). Amends: D399 (the Break only). Lives in: requirements/show-and-music.md › The presenters' actions; requirements/screens.md › Console.
@@ -2862,7 +2862,7 @@ With the remote paired to the Mac app, while the tablet has a pad open, A presse
 **As built (4 Dec):** see D503: A and the Mac's ⏭ send `padPress`; the laptop's → key and the clicker never press another console's pad.
 By: the user. Source: the questions page's Q34 (U284), 3 Dec: (a). Amends: D380 (the remote follows the console). Lives in: requirements/screens.md › Wii remote.
 
-### D471 · «Ritme»: «Auto» is one of the options; «Bloquejar» goes; a Pace picked between rounds carries into the next round · 2026-12-03 · Active; built (09a9e3eb, 889c9587, 782ee0d0), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and cloud 6a7c5c9d
+### D471 · «Ritme»: «Auto» is one of the options; «Bloquejar» goes; a Pace picked between rounds carries into the next round · 2026-12-03 · Active; built (09a9e3eb, 889c9587, 782ee0d0), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and cloud 6a7c5c9d; amended by D519 («Ritme» only on the round's screen)
 A Pace picked in a Break or at the doors is the one the next round starts with (today the Shuffle resets it unless «Bloquejar»). «Bloquejar» is removed. «Auto» becomes one more option in the Pace picker, which the presenters select like the others; the selected Pace looks different when Auto picked it (it can change by itself, to recover Drift) from when a presenter picked it by hand (it won't change). The user: "Remove bloqueja. it is unneded. moreover it is confusing: what is meant to be bloquejat on and auto on? it is a contraciction. and auto should look like one more option, that user selects, and then the selected song should show in a different style when selected by auto vs when selected manually. because when auto it can change, and manually wont change".
 **As built (4 Dec):** the auto-advance switch is renamed «Avança sol» (it was also «Auto»); «Ritme» shows in the Break and at the next round's intro, at the foot of the left column, since the user's answer assumes picking a Pace in the Break; the console's + / − keys step the Pace (they didn't exist on the console) (the orchestrator's defaults; the user, 4 Dec: "defaults ok"). After the combined verify: «Auto» picked during a round from a Pace picked by hand sets the round's target again, its expected end from that moment at Auto's own Pace, so the Drift is 0 then; journaled as `settings.changed.targetEndMs` (optional), which the cloud's journal check accepts (782ee0d0, the orchestrator's (b)).
 By: the user. Source: the questions page's Q35 (U285), 3 Dec: (a). Amends: R1-Q30 (the presenters' lock becomes a Pace picked by hand), D426 (a Pace set in a Break). Lives in: requirements/show-and-music.md › The presenters' actions, Auto-advance, Pace and Drift; GLOSSARY.md › Pace.
@@ -2872,7 +2872,7 @@ By: the user. Source: the questions page's Q35 (U285), 3 Dec: (a). Amends: R1-Q3
 **As built (4 Dec):** between rounds the resume box points to the cloud take-over («Engegar el show» › «Continua la partida» in the Mac app, or Admin's «Fes-la servir al portàtil»), since a fresh laptop offline can only start round 1. The user (4 Dec): "i think it would be a very rare situation, so i wouldnt waste more time on recovery, just make something that is decent". `resume` and `/api/games`' resumePoint exist only while a round is in play.
 By: the user. Source: the questions page's Q36 (U286), 3 Dec: (b). Implements: D426. Lives in: requirements/operations.md › Plan B and resume codes; requirements/screens.md › Console.
 
-### D473 · The phone in a Break: a full-screen Break page, no tabs · 2026-12-03 · Active; built (a1729e1b, 35e1dc24, 6710f2ba), live since cloud 6a7c5c9d (4 Dec)
+### D473 · The phone in a Break: a full-screen Break page, no tabs · 2026-12-03 · Active; built (a1729e1b, 35e1dc24, 6710f2ba), live since cloud 6a7c5c9d (4 Dec); amended by D531 (the later Intros)
 In a Break the phone shows no «Historial» or «Cartrons» tabs but a full-screen, well-designed Break page with the projector's Break information: the minutes left, the next round's name, about when it starts, the sponsors' logos, the card price and type. It never says the prizes are hidden. It may list which of the player's cards play in the next round and which don't, all collapsed. The user: "While in a break we should not show the history/cards tabs. we should show a full screen, well designed, page about the break. show: remaining minutes, next round name, time it starts aprox, sponsors logos card price and type (same info as in the projector). dont show that the prizes are hidden. you could show what card will play and which not, but all collapsed."
 **As built (4 Dec):** the Break's ring empties from the Break's start (the public interval's `sinceMs`), «+ Cartró» stays in its slot, and the page shows no prizes or last winners (the orchestrator's defaults).
 By: the user. Source: the questions page's Q38 (U288), 3 Dec: (b). Implements: D426. Lives in: requirements/screens.md › Player app.
@@ -2894,11 +2894,11 @@ By: the user. Source: the questions page's answer line, 3 Dec. Confirms: D389, D
 comandes's new model lets an order come in parts (comandes ADR 0010). The user, through comandes-3e, asked quina to implement everything it needs "with a great user experience", and to the ordering session directly: "also make the flow good when only a part of an order is comming, and more items pending, etc". Built: the Order page groups lines only while they differ, «Afegeix el cartró» per card line, the corner and the pill per part, cancelling closed once a part is the player's, and one push per order that rings only for a pickup part ready and a delivery part taken.
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next (3 Dec). Lives in: apps/player/ordering/UX.md § 4.7.1, § 9; requirements/screens.md › Player app (Ordering).
 
-### D478 · No ID wording: alcohol shows only the «+18» mark · 2026-12-03 · Active; built (d3aaa2f8), live as cloud version 88f1baa4
+### D478 · No ID wording: alcohol shows only the «+18» mark · 2026-12-03 · Active; built (d3aaa2f8), live as cloud version 88f1baa4; amended by D542 (the «no one under eighteen» sign)
 «Tingues el DNI a punt.» goes everywhere, and so does the product page's «Et podem demanar el DNI.»; alcohol lines on the Order page carry the «+18» chip instead, and a waiter asks if needed. The user: "it sounds as if we dont trust our customers, and we dont want their DNI. simply they should have the +18 icon in the order screen, and if the waiter thinks is under age, the waiter will ask for it". The menu's legal «+18 · No venem alcohol a menors.» and a removed line's «Treta: no s'ha pogut comprovar l'edat» stay for now (UX.md § 14 Q16, open).
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next; UX.md § 14 Q14 (neither), 3 Dec. Lives in: apps/player/ordering/UX.md § 4.7.
 
-### D479 · No Londrina on small text · 2026-12-03 · Active; built in ordering (d3aaa2f8's line); small buttons pending UX.md § 14 Q15
+### D479 · No Londrina on small text · 2026-12-03 · Active; built in ordering (d3aaa2f8's line); small buttons pending UX.md § 14 Q15; amended by D574 (small figures in Londrina's regular cut)
 The user: "londrina should not be used in small texts". Londrina is for headings and big words; small text uses the text face. Whether small buttons' labels (Londrina capitals since D96) follow is UX.md § 14 Q15, built keeping Londrina until the user says.
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next, 3 Dec. Amends: D96 (for small text). Lives in: apps/player/ordering/UX.md § 1.8; the design system's recurring rules.
 
@@ -2918,7 +2918,7 @@ By: the user (through the ordering session); built by comandes. Source: apps/pla
 comandes keeps one entry per card type, repriced (its ADR 0013), with a `priceLabel` quina's cloud sends in the same PATCH: «Des de la Quina N», the user's pick (c); the special card's has none yet. A card left in the cart carries on to the next Quinas, the user's (a), highlighted with «El teu cartró ara és des de la Quina 4, i costa menys.» (how long the note stays is UX.md § 14 Q17, open).
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next, 3 Dec. Implements: D403, D451. Lives in: apps/player/ordering/UX.md; requirements/songs-and-cards.md › Prices.
 
-### D484 · The home's order pill, the corner badge, the drawers' banner · 2026-12-03 · Active; built (d3aaa2f8's line)
+### D484 · The home's order pill, the corner badge, the drawers' banner · 2026-12-03 · Active; built (d3aaa2f8's line); amended by D555, D557, D573
 The user: "think of this as apple does with the dynamic island and live activities". While an order is live a pill (OrderPill) takes «+ Cartró»'s slot between the corners, replacing it (their (b)); the «Barra» corner's badge is the cart's count only (their (a)); the drawers' banner is flat information with «Veure ›» (their (a): "this is a alert/banner not a clickable button"). The pill says «digues l'1» / «l'11» by the order's number.
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next, 3 Dec. Lives in: apps/player/ordering/UX.md; packages/ui/ANIMATIONS.md › Ordering.
 
@@ -2931,7 +2931,7 @@ Amended 3 Dec, late: the user also allowed the ordering session to reply to and 
 When the picks change on a product page, its sticker crossfades to the new one (`sticker-swap`, 160 ms) instead of shrinking and growing back. The user: «crossfade opacity quickly, not scale down and up».
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next, «For the Orchestrator's decision log» (30 Nov, late). Lives in: apps/player/ordering/UX.md § 4.3; packages/ui/ANIMATIONS.md › Ordering.
 
-### D487 · «Com pagues?»: the player picks the method, and the footer shows that method's own button · 2026-11-30 · Active; built (06d1ada9), live; remembering the method pending U299, the wallet button's words pending U300
+### D487 · «Com pagues?»: the player picks the method, and the footer shows that method's own button · 2026-11-30 · Active; built (06d1ada9), live; remembering the method pending U299, the wallet button's words pending U300; amended by D546, D552
 «Com pagues?» is one flat list (Apple Pay or Google Pay where the phone has it, «Targeta», «En rebre-ho»), and the footer shows the picked method's own button: the wallet's own button from Stripe's Express Checkout Element, which opens its sheet at once, or our green «Demana» for «Targeta» and «En rebre-ho». The brands forbid restyling their buttons beyond height, radius and the white theme, and only Stripe's element can open the wallet sheet. Built with the first answer while the user decides: the method is kept only while the app is open (UX.md § 14 Q10, U299), and the wallet button shows the mark alone (Q11, U300).
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next (30 Nov, late); UX.md § 7.1, § 14. Lives in: apps/player/ordering/UX.md § 4.5, § 7.1.
 
@@ -2952,7 +2952,7 @@ The user's decisions of 30 Nov and their "1234 yes" of 1 Dec:
 - landmark icons sit on both sides of the label, quieter; «Escenari»'s icon is the design system's `music`, not a studio mic; no hint line under the picker's title.
 By: the user (through the ordering session). Source: apps/player/ordering/HANDOFF.md › Next («Also for the Orchestrator: the table map»). Builds on: D406 (the table link). Lives in: apps/player/ordering/UX.md § 2.4, § 4.9.
 
-### D491 · The Cistella: «Te la portem» with a destination line, or «A la barra» · 2026-12-01 · Active; built (32db2e50), live
+### D491 · The Cistella: «Te la portem» with a destination line, or «A la barra» · 2026-12-01 · Active; built (32db2e50), live; amended by D549, D550
 «Com t'ho donem?» offers «Te la portem», with a destination line that opens the table map (the same picker as Ajustos), and «A la barra». «En un altre lloc», «A una taula» and «Canviar taula» go: one place to say where you are.
 By: the user (through the ordering session): UX.md § 14 Q12, (a), in their "1234 yes" of 1 Dec. Source: apps/player/ordering/HANDOFF.md › Next; UX.md § 14 Q12. Builds on: D490. Lives in: apps/player/ordering/UX.md § 4.5.
 
@@ -2960,7 +2960,7 @@ By: the user (through the ordering session): UX.md § 14 Q12, (a), in their "123
 The user, 1 Dec: "You can code directly, i accept all", with the 5×5 venue (D489). The ordering session builds comandes's side too, in comandes's repo (the user's answer 4 of "1234 yes"): the venue map drawn, a landmark's optional width and height, a public read of the map's geometry, `venue_map.updated` on the public stream (checked first against customer apps already open), the staff map's landmark icons on both sides. Lifts the table map's "design only until the user says implement".
 By: the user (through the ordering session). Source: the Orchestrator's relay of the ordering session's report, 4 Dec; apps/player/ordering/HANDOFF.md › Next. Lives in: apps/player/ordering/UX.md § 4.9; comandes's repo.
 
-### D493 · The order pill: larger, and sticky with sound and vibration for what needs the player · 2026-12-04 · Active; built (1694b593), live since cloud 1b708886
+### D493 · The order pill: larger, and sticky with sound and vibration for what needs the player · 2026-12-04 · Active; built (1694b593), live since cloud 1b708886; amended by D555, D556, D557
 The user: "the pill when folded is too small, there's more space to use. and the illustration could be larger. when there's something that requires attention the phone should bibrate and make sound, and the order pill stay expanded until user aknowlages (and sound and vibration also stop), so no auto close on important things such as ready to pick up. the other info about the order, can expand and auto close shortly. different shounds for the events and vibrations are also nice." Being built as:
 - the folded pill uses more of its slot, with a larger sticker;
 - sticky for a pickup ready (a part or the whole order) and for a cancel or a reject: it stays expanded and repeats its sound and vibration now, then every 10 s for 1 min, then every 30 s, the repeats stopping at 5 min, until the player acknowledges it; the quiet windows are respected; it ends by itself if staff take the order or turn it into a delivery (D497);
@@ -2989,7 +2989,7 @@ By: the user (through the ordering session). Source: the Orchestrator's relay, 4
 The user: "q13-17 recommended" (Q14 was already D478). So (a) for each: an order in parts shows one row of steps that follows the rest, headed «La resta» with what's missing beside it (U295); buttons keep Londrina capitals, small ones too, so D96 stands beside D479 (U296); the Menú's «+18 · No venem alcohol a menors.» and a removed line's «Treta: no s'ha pogut comprovar l'edat» both stay (U297); the carried card's note «El teu cartró ara és des de la Quina 4, i costa menys.» stays on the Cistella line until the order (U298).
 By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec. Confirms: D96, D477, D478, D483. Lives in: apps/player/ordering/UX.md § 14.
 
-### D499 · The Cistella asks where the player is on every order · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0
+### D499 · The Cistella asks where the player is on every order · 2026-12-04 · Active; built (341d2fb5), live since cloud 2b1370c0; amended by D550
 Every order asks the location, pickups included, prefilled from the phone's saved table or place; under «A la barra» it says «Si no vens, te la portem a la taula B3», and when staff bring a pickup the phone says «Te la portem a…» or «No t'hem vist: te la portem a…». The user: "Always ask".
 By: the user (through the ordering session). Source: the ordering session's relay, 4 Dec (U294 (a)). Implements: D497. Lives in: apps/player/ordering/UX.md.
 
@@ -3025,3 +3025,383 @@ By: the user; the levels the orchestrator's default. Source: the user's message 
 ### D507 · The tab icon is circular on every page · 2026-12-04 · Active; built (0a02ff7b, 52b4d42a), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and live since cloud 6a7c5c9d
 The user, 4 Dec: "the quina favicon i would like it was circular, not square". tools/ninos/app-icons.ts cuts app.svg (D386's ball of covers on gold) to a disc of radius 440 of 1024, transparent outside, as favicon.svg, with 32 and 48 px PNGs, and every page (player, console, admin, projector, the design system, the show's pages, the cloud's placeholder) links them. The home-screen, maskable, apple-touch and Mac icons stay square.
 By: the user. Source: the user's message of 4 Dec; 0a02ff7b. Amends: D386 (the tab icon). Lives in: requirements/screens.md › Player app.
+
+### D508 · The recorded voices: only the doors' six, the opening and the goodbye · 2026-12-04 · Superseded by D560
+The user recorded the voices with ElevenLabs on the night of 3–4 Dec: "I will only do these voices only. the others will be done by the presenters". So the show played only the doors' six announcements, the opening (`start`) and the goodbye; the round names and the Descans's «Tornem en dos minuts» went ("lets remove the voices on those moments"). U176 was answered by the recording: a 3-minute line existed, explaining the phones' app. A day later the organizers dropped every recorded voice (D560).
+By: the user (to session e0008a33). Source: apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 1; 5282092d, 345e74bc; shipped in Mac app 0.1.12 (mac-v0.1.12 on 762fb409) and cloud 929b7c6e. Amends: D198, D202 (the round names, the Descans line). Lives in: nowhere since D560.
+
+### D509 · The opening voice over round 1's intro music, once a night · 2026-12-04 · Superseded by D560
+The `start` voice, introducing the two presenters, played on «Començar la nit» over round 1's intro music, once a night: "it should play right before the first round explanation (opening). and they have dedicated opening music (for now the zelda parasailing)".
+By: the user (to session e0008a33). Source: apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 2; 5282092d; in Mac app 0.1.12. Amends: D198 (the start). Lives in: nowhere since D560 (the presenters introduce themselves live).
+
+### D510 · No fanfare before a round's intro or the night's opening · 2026-12-04 · Active; built (5282092d), in Mac app 0.1.12 (mac-v0.1.12 on 762fb409)
+«Introducció» (and «Començar la nit») starts the round's intro music with nothing over it. The user: "We dont need a fanfare before the intro. it is a nice idea, but ihavent found any sound i like. if i find some, i may add it. for now, the intro song itslef has a nice start".
+By: the user (to session e0008a33). Source: apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 3. Amends: D198, D202 (the round fanfare). Lives in: requirements/show-and-music.md › Music for each moment («Anunci»).
+
+### D511 · The chime is never trimmed; the voice came in over its tail · 2026-12-04 · Amended by D560 (no voice follows it), D588 (its level)
+The chime is the user's ElevenLabs sound, played whole: "dont trim the chime sound, simply overlap them on the right time". The voice came in 2.4 s into it, one beat after its last hit (the session's pick, to tune by ear). Since D560 no voice follows it: «Anunci» rings the whole chime under Parlem's duck.
+By: the user (to session e0008a33); the 2.4 s the session's. Source: apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 4; 5282092d. Amends: D204 (a chime first). Lives in: apps/show/docs/protocol.md › `hold` («Anunci»).
+
+### D512 · No tabs at the doors on the console · 2026-12-04 · Active; built (d82720a8), in Mac app 0.1.12 (mac-v0.1.12 on 762fb409) and cloud 929b7c6e
+The user: "Before starting the night, remove the tabs panel". At the doors the doors panel takes the left column, with round 1's prizes scrolling inside it, as the Break's do (D464). The effect pads go with the tabs there; the remote still plays effects.
+By: the user (to session e0008a33). Source: apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 5. Amends: D187 (the tabs, at the doors). Lives in: requirements/screens.md › Console (Tabs, At the doors).
+
+### D513 · The doors panel counts down to the start · 2026-12-04 · Active; built (d82720a8), in Mac app 0.1.12; amended by D560 (the voices' parts gone), D591 (in words)
+The user: "Before the show starts, in the console, i want to see the time until the next voice anoucement. and also the time until the quina starts (6pm). And i want to be able to play them earlier, or repeat". Built: «Inici previst: 6:00 pm» and «d'aquí a 42 min» (whole minutes rounded up, «Ara» at the start, then «+3 min» in the Drift chip's red); the next voice with «Fes-la sonar ara» and «Repeteix» (`voicePlay`). The voice parts went with D560; the start's countdown stays.
+By: the user (to session e0008a33). Source: apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 6; d82720a8. Lives in: requirements/screens.md › Console (At the doors).
+
+### D514 · The final-lap fanfare never before a climb's 7th song · 2026-12-04 · Active; built (d86d1f5d), in Mac app 0.1.12 (mac-v0.1.12 on 762fb409); the number to confirm by ear (U13)
+The user: "the mario kart last round sound played on the 2nd or 3rd song, it was too early. set a minimum it can show". The "Final Lap!" fanfare («Última volta») now waits for 6 songs landed since the round's start, the Line's confirmation or the Desgraciat's start (`ENGINE.finalLapMinSongs`). The minimum is the user's; the number 6 is the sound session's, to confirm with the user at the listening pass.
+By: the user; the number the sound session's default. Source: apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 7. Amends: R2-Q18's fanfare (when it may play). Lives in: requirements/show-and-music.md › Phase, Heat and the Final Lap.
+
+### D515 · The Windows fail song: no Failure fanfare before it, and louder · 2026-12-04 · Superseded by D563 (the level), D564 (removed)
+The user: "it was i too low bolume, and also the fail fanfare shouldnt play, because the windows song already has a fanfare". Its sidecar became `{"repeat": true, "fanfare": false, "gainDb": 6}` (the +6 dB the session's, measured 6.5 dB under the other fail songs). On 5 Dec every fail song was levelled at the cause (D563, `gainDb` gone) and the song itself removed (D564).
+By: the user (to session e0008a33). Source: apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 8; 675c85fd; in Mac app 0.1.12. Amends: D458 (the new Windows file). Lives in: nowhere since D564.
+
+### D516 · The voices louder, the music lower under them · 2026-12-04 · Superseded by D560
+The user, after the 4 Dec test game: "voices should vave a way higher volume"; "when voices play, the background song is too loud, either make it way les loud". Every voice cue +7 dB, the music −18 dB under it (0.3 s down, 1.5 s up). Gone with the voices on 5 Dec.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 1; fb3d6729, in Mac app 0.1.13 (mac-v0.1.13 on 1e886705). Amends: D204 (the duck's depth). Lives in: nowhere since D560.
+
+### D517 · The projector's start screen shows every logo whole and bigger · 2026-12-04 · Active; built (c4764671), live since cloud 7a519d21 (from 1e886705)
+The user: "The farmacia sinia torreslogo looks cutt off at the bottom on the projector starting screen"; "we can make the logos a bit larger if the top pading is made smaller." Every sticker whole, 210 px, the top padding 32 px, the gaps 24 px. D309 and D336 stand.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 2. Lives in: requirements/screens.md › Projector (Before the Game).
+
+### D518 · Every card price on a screen is comandes's; before the Game, every card type's · 2026-12-04 · Active; built (211e5a5a, c4764671, 7b8d4ff6, 8140749e), in Mac app 0.1.13 (mac-v0.1.13 on 1e886705) and cloud 7a519d21
+The user: "Only the normal card shows the price. in the start the especial should also show the price. and make sure they use the prices from comandes." Before the Game the projector shows each card type's price; the Break (projector and phone) shows the coming round's card at its comandes price. Every screen asks `/card-prices.json` at its own origin: the cloud's public route, or on the laptop the relay, which forwards to the cloud its link is connected to. No price shows while comandes isn't linked or reachable, or while that card is off sale. card-types.json's price rules only set comandes's prices (D403).
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 3. Amends: D61 and U5's answer (only the coming round's price), D69's wording on screens. Lives in: requirements/screens.md › Projector (Card prices); requirements/operations.md › Ordering through comandes.
+
+### D519 · «Ritme» only on the round's screen · 2026-12-04 · Active; built (221bc97d), in Mac app 0.1.13 (mac-v0.1.13 on 1e886705) and cloud 7a519d21
+The user: "the ritme panel is not needed when outside a round. remove it, and only show in round screen." «Ritme» shows in play and its Shuffle, never at the doors, in the Break or at an Intro; a Pace picked stays (D471), and the console's + / − keys step it in any scene.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 4. Amends: D471 (its placement in the Break and at the Intro). Lives in: requirements/show-and-music.md › The presenters' actions.
+
+### D520 · The garland's bulbs pulse on the beat, on the projector and the phones · 2026-12-04 · Active; built (1e6c8093), in Mac app 0.1.13 (mac-v0.1.13 on 1e886705) and cloud 7a519d21
+The user: "the light bulbs can be made animated to the beat? everywhere in projector and player app." `bulb-beat`: the bulbs' halos pulse on the playing song's beat (a slow idle pulse with no song), on top of the Heat's pattern, on the projector's round and Celebration garlands and the phone's. On 5 Dec, asked about the garland behind open drawers: "keep animating, of course".
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 5 and 38. Lives in: requirements/screens.md › Projector, Player app; packages/ui/ANIMATIONS.md › bulb-beat.
+
+### D521 · The beat never stops: it glides through a change of song · 2026-12-04 · Active; built (1e6c8093, 090dd80f), in Mac app 0.1.13 (mac-v0.1.13 on 1e886705) and cloud 7a519d21
+The user: "the beat animations (all in general) suddenly stop when a song is transitioning. please keep them moving and smothly adjust the speed and timing when a change happens." `beat-glide`: the marks and the bulbs glide to the next song's grid in 1.6 s, and to a 50-a-minute idle pulse with no beat; a page opened mid-song takes the beat at once. The pure module is packages/rules/beat-glide.ts.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 6. Amends: D289 (the marks stood still through a Spin), ANIMATIONS.md's `mark-bob`. Lives in: requirements/screens.md › Player app (Collapsed cards); packages/ui/ANIMATIONS.md › beat-glide.
+
+### D522 · One still «Afegir cartrons» across Historial and Cartrons · 2026-12-04 · Active; built (928611f9), live since cloud 7a519d21 (from 1e886705)
+The user: "when i switch between history and cartrons, the «agegir cartrons» and 2 buttons, make layout shift when the animation ends. Can we make that that content is fixed and changing tab doesnt move it?" With no cards and nothing sounded, one «Afegir cartrons» sits outside the sliding views and stays still while they slide.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 7. Amends: D290. Lives in: requirements/screens.md › Player app.
+
+### D523 · Bigger icons in the phone's corner buttons · 2026-12-04 · Active; built (928611f9, 4d4ed5f3), live since cloud 7a519d21 (from 1e886705)
+The user: "the corner buttons icons can be made larger". A 60 px sticker on a 14rem disc, the sticker and the word 15 px from the side and the bottom, measured to the ink.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 8. Amends: D87, D448 (the corners' size). Lives in: apps/player/README.md; the DS page.
+
+### D524 · A teaching empty Historial · 2026-12-04 · Active; built (928611f9, 61c7fb23, 0d62518d), live since cloud 7a519d21 (from 1e886705)
+The user: "on the history tab, instead of showing «Encara no ha sonat cap canco», use that space to teach the user what that screen will have … a svg with the drum, a short text under it, and on the bottom, 2 arrows … pointing to the info and barra. and also a big add card button floating in the center." With cards and no song yet: the drum sticker, «Aquí veuràs les cançons a mesura que sonin», a big «Afegir cartró», and two notes over the corners, «Horari i premis» to Info and «Demana a la barra» to Barra while it shows. On short phones the drum goes first, then the notes, then the words: nothing overlaps (the lead's review).
+By: the user, after the 4 Dec test game; the no-overlap rule the lead's. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 9 and its Lines for docs/. Amends: D290 (Historial's empty case). Lives in: requirements/screens.md › Player app.
+
+### D525 · The afro nino in the welcome · 2026-12-04 · Active; built (928611f9), live since cloud 7a519d21 (from 1e886705)
+The user: "i dont like the nino siting in top right. use another one. i want the afro."
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 10. Lives in: apps/player (the welcome).
+
+### D526 · The phone's header counts down to the start · 2026-12-04 · Active; built (928611f9), live since cloud 7a519d21; amended by D591 (in words)
+The user: "where usually the round name is here is empty. we can use that sapce to show a countdown remaining to start the game." Before the Game the header shows the countdown in the round name's place, «Comencem de seguida!» at zero; the welcome's plate shows «Comencem cap a les …» alone. Built as «Falten 24:55»; since D591 in words («Falten 25 min»).
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 11. Amends: D21, D61 (the preview before the Game). Lives in: requirements/screens.md › Player app (Before the Game).
+
+### D527 · «Cartró #n afegit»: the picked icon morphs into its disc · 2026-12-04 · Active; built (60fe725e, f4d82c15), live since cloud 7a519d21 (from 1e886705)
+The user: "the selected icon should move and scale from the form to the big check on the center of the screen". The picked icon morphs into the big disc (a view transition), and «Desar» fades out before «+ Un altre» and «Fet» fade in. (The screen's scroll was a bug: D559.)
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 12. Amends: D241 (the screen's motion). Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md.
+
+### D528 · The sky and the bottom fade stay fixed to the device · 2026-12-04 · Active; built (928611f9), live since cloud 7a519d21; amended by D595 (the bottom fade, being redone)
+The user: "on android, when the vh changes, the bg is fixed to the top edge … can we make that it is fixed on the device?"; "the gradient on the bottom edge … suddenly hides … we dont need to hide it." The sky, the your-song layers and the offline veil are fixed to the device (the large viewport, by the bottom edge), and the bottom fade never hides.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 13. Amends: D220 (full-screen layers). Lives in: requirements/screens.md › Player app.
+
+### D529 · Android's status and gesture bars stay as they are · 2026-12-04 · Active
+The user: "on android PWA, can we make that the status bar and gesture bar … is transparent?", then "for the edge-to-edge did the agent search online? tell him to research more." Researched again: not possible on stable Chrome (`WebAppShortEdgesCutoutMode` is off by default at Chromium's head); the app is ready for it, and apps/player/README.md says how to try the flag. On 5 Dec: "android bars still the same, but we can't do anything about."
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 14 and 38; 1d147cfe. Lives in: apps/player/README.md.
+
+### D530 · The phone remembers the view shown after adding a card · 2026-12-04 · Active; built (928611f9), live since cloud 7a519d21 (from 1e886705)
+The user: "it should remember the open tab and go back to it." The view shown after adding a card is saved on the device as a tap or a swipe would be.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 15. Amends: D19 ("remembered per device"), D73 ("for this visit only"). Lives in: requirements/screens.md › Player app.
+
+### D531 · A round's Intro on the phone: no prizes, «Parlen els presentadors» · 2026-12-04 · Active; built (928611f9, 08be6021), live since cloud 7a519d21 (from 1e886705)
+The user: "dont show the prizes. remove that. on the first round you can simply keep showing what was before, with the top part updated. and in the other rounds, same as the break." and "on the top where we ususally have the roud number, we can show something that tells players presenters are speaking/telling the prizes". In an Intro the home shows no prizes and the header says «Parlen els presentadors» (with a mic). The night's first round keeps the welcome with Historial | Cartrons; every later round keeps the Break page, titled with the round being introduced («Quina 4»), with no countdown card, until its Shuffle. Info › Premis still unlocks at the Intro (D244).
+By: the user, after the 4 Dec test game; the later Intros' title the lead's call after the verify. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 16. Amends: D473 (its page also covers the later Intros). Lives in: requirements/screens.md › Player app.
+
+### D532 · A tile and its open card morph part by part · 2026-12-04 · Active; built (dd6cd695), live since cloud 7a519d21 (from 1e886705)
+The user: "The expand/collapse card animation, uses generic fade scale. i want that the elements actually morph so they are the same: song slots, frame, icon, header, label, number." Opening and closing a card morphs its frame, header, mark, label, count and the 12 slots, replacing the fade-scale.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 17. Amends: D289 (`tile-open` "grows out of its tile"). Lives in: requirements/screens.md › Player app (Collapsed cards); packages/ui/ANIMATIONS.md.
+
+### D533 · No words on the phone's drum before the round's first landing · 2026-12-04 · Active; built (928611f9), live since cloud 7a519d21 (from 1e886705)
+The user: "on the now playing/drum. there's no need to say «encara no ha sonat cap canco», simply remove that text." The drum shows no words before the first landing, except «Quina sonarà?» while the first Spin waits.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 18. Lives in: requirements/screens.md › Player app.
+
+### D534 · Info: «Horari | Premis», a clock and a trophy, the last tab remembered · 2026-12-04 · Active; built (5a215fc3), live since cloud 7a519d21 (from 1e886705)
+The user: "the info corner button should show the tabs in this order: Horari and then Premis. Horari should be the default one. and it should remember the one you had open before closing, so opening again goes tot he same (session storage)."; "the info tabs should have icons, a clock and a trophy". The last tab is kept for the visit (sessionStorage).
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 20. Amends: D244, D448 («Premis | Horari»). Lives in: requirements/screens.md › Player app (Ordering's corner buttons); apps/player/ordering/UX.md § 2.2.
+
+### D535 · Horari: «Benvinguda», live predictions, real start times, the Descans with its minutes · 2026-12-04 · Active; built (d7395bd0, d94bf4f1), live since cloud 7a519d21 (from 1e886705)
+The user: "on the schedule, before quina 1, add the opening … pick the best one", then "«Benvinguda» is fien"; "th schedule should update in realtime with predictions. and the past events have the actual time they started, withut the ~. it is always updating, even if the game starts late."; "in schedule rename primer descans to simply descans, and indicate how many minutes". Horari's rows: the doors, «Benvinguda», the rounds, «Descans · 10 min» (numbered only when a night has several), «Fi». Past rows show their real start; the rest a live «~» at one pace for every round still to play (8–40 min, the Desgraciat half), with a 5-minute opening before Quina 1's Shuffle and «Fi» at the walk's end. On 5 Dec the user asked for «Benvinguda» at 6 pm and Quina 1 five minutes later, moving when late ("i think benbinguda in shcedule doesnt show a time. it should be 6pm, and the first quina start 5 min later"): that is how it works on the live plan; the blank was the 4 Dec test game on the live feed. Answers U168.
+By: the user, after the 4 Dec test game; the pace model the lead's (H's d94bf4f1). Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 21–23 and 54. Amends: D150, D192 (Horari's rows and words). Lives in: requirements/screens.md › Player app; event.md › Rounds per night.
+
+### D536 · Premis: every prize a row in the organizers' order, the club's logo, a pager that stays put · 2026-12-04 · Active; built (b8005f88, a5012725, 503c8894, 9e4a795b), live since cloud 7a519d21; amended by D570, D575, D576
+The user: "the prizes provided by barrakudes use the barrakudes logo, not the gift box."; "I dont like having a prize highlighted, remove the white card that shows the main prize, and simply put it in the list."; "the prizes should be ordered form most valuable/cool to least. this order will be decided by organizers."; "no need to show the prize count"; "make a component that is full width and is the title linia o quina, so it is a title and also a separator"; "when i scroll down the quina stepper also scrolls a bit, but it should be fized as part of the header." Built: one list per bundle under the new DS TitleRule, in the plan's order, none highlighted, no count; a prize with no sponsor (or the `barrakudes` sponsor) shows the club's logo; the round selector stays put as part of the header (and its arrows no longer freeze the page, D559).
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 24–27. Amends: D244, D343. Lives in: requirements/screens.md › Player app.
+
+### D537 · Song pushes, opt-in in Ajustos · 2026-12-04 · Active; built (c1dc20db, 1901f5bf), live since cloud 7a519d21 (D1 migration 0005 first); amended by D562 (cover and words)
+The user: "If the player wants, When player has a song and is not in the app, would be nice we showed a push notification. this can be configured in setttings. dont prompt the user, simply leave it in settings…". Ajustos › «Cançons dels teus cartrons», off by default and never prompted. Delivery (the lead's design): each matching phone gets each push once, in landing order; the GameRoom queues each landing and drains six phones at a time with a saved cursor, at most 2,000 of Workers Paid's 10,000 subrequests per drain (D442); retried only after a 429 or 5xx, dropped 5 minutes after the landing. Answers U194: not (a), (b) or (c) as asked, but a push per landed song on the phone's own cards, opt-in.
+By: the user, after the 4 Dec test game; the delivery the lead's. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 28 and its Lines for docs/. Lives in: apps/show/docs/protocol.md (Song pushes); requirements/screens.md › Player app.
+
+### D538 · Ajustos › Avisos: the orders' switch, the iPhone install gate, «App instal·lada» · 2026-12-04 · Active; built (1901f5bf, 47c183b3, afde4d34), live since cloud 7a519d21; amended by D571 («Notificacions»)
+The user: "we should also show the notifications settings in the settings menu."; "for ios users, when we have notifications toggles, we should tell them that the app has to be installed, and show him how to do it."; on the Order page, "when user accepts getting order notifications, we can move that option to settings and clean space on the order page."; "\"Ja tens l'app\" i preffer \"App instalada\"". Ajustos › Avisos has «Cançons dels teus cartrons» (D537) and «Comandes»; on an iPhone's Safari tab both wait for the installed app, with «Com s'instal·la»; the Order page's «Avisa'm» folds away once on; «App instal·lada».
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 29–30; apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 24. Amends: D401 (UX.md § 9), D221 («Ja tens l'app»). Lives in: requirements/screens.md › Player app; apps/player/ordering/UX.md § 9.
+
+### D539 · The night's images are precached; JPEG XL in a `<picture>` · 2026-12-04 · Active; built (b446173e, 27a787a0), live since cloud 7a519d21 (from 1e886705)
+The user: "it should download the covers in the background … i preffer jpeg XL.", then "chrome does support jpeg xl, so we're fine https://caniuse.com/jpegxl", then "does he simply use a <picture> element? that's how i expect it". The service worker fetches every cover and the plan's logos at idle, low priority; every image on screen is a `<picture>` with JPEG XL first and JPEG or PNG after. Never WebP.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 31. Amends: D222 (the worker cached only the shell). Lives in: requirements/screens.md › Every screen, Player app.
+
+### D540 · A 3D edge is paint, never room · 2026-12-04 · Active; built (2e17eafa), live since cloud 7a519d21 (from 1e886705)
+The user, on the order pill: "the slight white shade on the bottom of the pill takes space and moves everythig slightly up … that element should not be part of the layout … this mistake may happen in other components." Every design-system component centres its content on its whole face, as Button does: RadioCard, MiniCard, SummaryBar, ChoiceChips, QuantityStepper and DestinationLine had padded theirs above the edge.
+By: the user, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 32; apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 27. Lives in: the design system's recurring rules (packages/ui/README.md).
+
+### D541 · `npm run gate`: every push check side by side · 2026-12-04 · Active; built (3434bc86, 53f8fbed)
+The user (to another session): "i think it is too much time what we have to wait every time we want to push a change". `npm run gate` runs the show's, cloud's, tools', ordering's and Mac app's tests, the lint, pytest and the e2e side by side, about 250 s (it was about 550 s), and fixes flaky tests at their cause.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 33. Lives in: the root package.json; the handoffs' gates.
+
+### D542 · Alcohol shows comandes's «no one under eighteen» sign · 2026-12-04 · Active; built (8bca0a42, ba04a28b), live since cloud 7a519d21 (from 1e886705)
+The user: "for the over 18 age items, use No One Under Eighteen circle icon, The number eighteen with a red stroke through it."; then "the 🔞 is vertically missaligned in has demanat, and maybe more places". comandes's `sign-18.svg` (`AdultsMark`, «Només per a majors d'edat») replaces «+18» on the menu's rows, the product page, the Order page's lines and before «No venem alcohol a menors.», centred on its text's line everywhere; still no ID words (D478).
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 1. Amends: D478 (its «+18» mark). Lives in: requirements/screens.md › Player app (Ordering); apps/player/ordering/UX.md.
+
+### D543 · The Menú: no category chips, a wrapping «Esgotat», the stepper with «›» · 2026-12-04 · Active; built (8bca0a42), live since cloud 7a519d21 (from 1e886705)
+The user: "we have few itens, so we dont need the shortcut pills at the top. remove them in the player app"; "when a item has run out … the esgotat banner looks ugly and is cut"; "I want a button that looks like the other + buttons, but with a > icon instead … the number shows like on the normal [- n +] component, it simply doesnt have the - button." No category chips and no scroll-spy; the off-sale note wraps; a row with choices shows the stepper with «›»: «›», «− n ›» (one configuration), «n ›» (several).
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), rows 2, 4 and 5. Amends: apps/player/ordering/UX.md § 4.3 (the chips, «Tria ▸»). Lives in: apps/player/ordering/UX.md § 4.3.
+
+### D544 · comandes's data: fewer sublines, the Xarrup's shot glass, names without «amb» · 2026-12-04 · Active; done in comandes (7eb5906, 567e44e, ca85eca), live on staging and production
+The user: "i like having the option to add a subline to the items but we can remove some. the clara and palitos are not needed"; "i dont like the xarrup illustration … just in case you know a xarrup is a shot", then "I want (a) Classic shot glass"; "vodka amb llimona i preffer simply vodka llimona (without amb), same for when redbull". comandes's data: no subline on Clara and «Palitos, fuet i formatge» (the feature stays); the Xarrup and the Jägerbomb's glass drawn as a classic shot glass; «Vodka llimona», «Vodka Red Bull», «Jäger Red Bull» and their plurals. quina's mock and e2e follow.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), rows 3, 7 and 8. Lives in: comandes's catalog data.
+
+### D545 · The product page: picture cards, one option group at a time, illustrated quick picks · 2026-12-04 · Active; built (8bca0a42), live since cloud 7a519d21 (from 1e886705)
+The user: "inside the item page, i want to show the ilustrations of the options, so using pills is not suitable", then "I want (e) The grid, one group at a time. but on the suggestion chips: chips with a small illustration." DS `ChoiceCards`: a done group folds into its pick with «Canvia», a later one waits («Primer tria l'alcohol»); grids of 2, 3, 2×2 or rows of 3 with 96, 80 or 72 px pictures; the `group-fold` view transition; quick picks with the combination's own sticker.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 6. Amends: UX.md § 4.4 (option chips). Lives in: apps/player/ordering/UX.md § 4.4.
+
+### D546 · The Cistella's footer is the pay button with the amount; the total sits under the lines · 2026-12-04 · Active; built (8bca0a42, e556d597, 3b4f90e4), live since cloud 7a519d21 (from 1e886705)
+The user: "The bottom part with the total and pay, has scroll inside and should not."; "maybe on the bottom part we dont need to thos the total and info about us … the pay button already has the total amount. make sure it alwaysshows the amount … if we just have the button we can use a gradient or nothing under the button."; "iva inclos, i preffer it has lower visual hyerarchy than the title total". No inner scroll; the footer is the pay button alone over a fade, always with the amount (a blocked button: the reason, then «Demana i paga 7,50 €»; a wallet: the amount beside Stripe's button); the total, with a small muted «IVA inclòs», under the lines. A payment's trouble is a red Notice in «Com pagues?».
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), rows 10 and 11. Amends: D487 (the footer's total and legal lines). Lives in: apps/player/ordering/UX.md § 4.5.
+
+### D547 · «Qui ven i condicions» opens comandes's legal texts in a drawer · 2026-12-04 · Active; built (5a03f44d, 8bca0a42; comandes pin 64e6ac4), live since cloud 7a519d21 (from 1e886705)
+The user: "we can simply put a info link button that moves that info to a separate drawer … the legal texts should also be provided via api so we can display them in the quina app without leaving." A `LegalDrawer` («Condicions») with comandes's `GET /events/{id}/legal` (comandes c84b762).
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 13. Amends: UX.md § 8 (the footer's legal lines, the «Qui ven» Dialog). Lives in: apps/player/ordering/UX.md § 8.
+
+### D548 · The Cistella's lines: one row, tap the item to change it · 2026-12-04 · Active; built (5929de80), live since cloud 7a519d21 (from 1e886705)
+The user: "the line items are missaligned"; "instead of "canvia" link button, i preffer you put the generic item name under … make a button next to the delete button, that is a pencil and has the same shape."; "prize in line may be a little too small."; then "the cistella items are wrong. they are too high and too much whitespace"; "for the cart items, tell the agent to search online best practices, and maybe we have to do a very diferent approach. i can see the options (as mokups, not code) and decide the best"; then "(b) One row, tap the item to change it" (https://claude.ai/artifact/NpMrX28ua8jEwMLKD4Gtyb). One row of about 55 px: the sticker, the name with the generic name faded under it, the stepper, the total; the sticker, the name and a small pencil are one button that opens the product page; − at 1 is the bin; names wrap to 2 lines, then an ellipsis.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 14. Lives in: apps/player/ordering/UX.md § 4.5.
+
+### D549 · «Com t'ho donem?»: two cards side by side with line drawings, R3-S1 · 2026-12-04 · Active; built (8bca0a42, ba04a28b, 70097850), live since cloud 4824fbfb (from 70097850)
+The user: "the selector to pick if we bring it or they come, should be 2 options side to side, each with a better, medium svg … waiter bringing it or you taking it."; then "t'ho portem ilustrations, i like what they display, but i dont like the style nor the hand on the right one. i expected somethign monocolor"; then, from the third round of drawings, «R3-S1, but make the serve gand less long. make it directly in the code». Two cards side by side, drawn as monocolour line icons in the card's ink: `tray-hand` («Te la portem»: a pint and a small glass on a tray, on an open hand) and `pint-hand` («A la barra»: a fist lifting a pint off the bar), the beer the one solid part. The pending A/B/C pick of the pickup drawing is closed by R3-S1.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 15, and Waiting on the user, item 2; apps/cloud/docs/deploy-plan.md's 5 Dec row for 4824fbfb. Amends: D491 (RadioCards). Lives in: apps/player/ordering/UX.md § 4.5; COMPONENTS.md.
+
+### D550 · «On et trobem?» under both handover cards · 2026-12-04 · Active; built (8bca0a42), live since cloud 7a519d21 (from 1e886705)
+The user: "the location now doesnt need to be indented, nor a label for then a la barra is picked. dont present the question as "where you want the order" but rather "where are you sitting" or "where can we find you"". The location line is its own section, «On et trobem?», under both cards, with no kicker.
+By: the user, after the 4 Dec test game; «On et trobem?» the session's pick (alternative «On seus?», which doesn't fit a typed place or standing players). Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 16. Amends: D499 (the line under the picked card), D491. Lives in: apps/player/ordering/UX.md § 4.5.
+
+### D551 · The Cistella's small looks: one section-title look, a gold checked card, «En rebre-ho»'s banknote · 2026-12-04 · Active; built (cca0cd7c, 155e3156, 8bca0a42), live since cloud 7a519d21 (from 1e886705)
+The user: "the com et cridem title looks diferent from the other titles."; "a radio button … have a glitched selected state."; "the en rebre-ho icon i dotn like. it looks like stop hand gesture." One SectionTitle look across ordering (DS B17), «COM ET CRIDEM? · opcional» included; a checked RadioCard has a gold face, ink words and a gold edge; «En rebre-ho» has a `banknote-coin` icon.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), rows 17–19. Lives in: apps/player/ordering/UX.md § 4.5; COMPONENTS.md.
+
+### D552 · «Com pagues?»: one slim row of the methods that work, with no hint of the others · 2026-12-04 · Active; built (8bca0a42, ba04a28b, fd8beabc, e780af1d), live since cloud 5c4af2b5 (from f96a49d4)
+The user: "the com pagues options feel too fat/big. can we use a more elegant UI?"; "i guess apple pay and google pay ar enot shown because they are disabled in the test … check why"; then "remove the "Perque no surt apple pay..." that was a question i was making you. the user should nt event know it is an option if he doesnt get it." One slim row of cards showing only the methods known to work; a wallet joins once its element says yes, and the row is drawn once every wallet has answered (5 s at most). The cause of the missing wallets was quina's own: each wallet's Express Checkout Element was `auto`, which hid it unless the browser confirmed a saved card; now `always`.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), rows 20 and 21, and The wallet finding. Amends: D487 (the stacked list; each method's own button stays). Lives in: apps/player/ordering/UX.md § 7.1.
+
+### D553 · A mistake at «Paga» scrolls to it · 2026-12-04 · Active; built (8bca0a42, e556d597), live since cloud 7a519d21 (from 1e886705)
+The user: "when i click paga, if there's a mistake it should scroll to the wrong inputs (for example wrong card)". A card error scrolls to Stripe's field and focuses it; the blocked «Paga» stays tappable and scrolls to what's wrong, «On et trobem?» included.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 22. Lives in: apps/player/ordering/UX.md § 4.5.
+
+### D554 · The order's confetti fills the screen · 2026-12-04 · Active; built (e2784dca, c1a9fe42), live since cloud 7a519d21 (from 1e886705)
+The user: "the order animation confeti looskbad. it is tiny. please use a proper confeti/particle library". `canvas-confetti` 1.9.4 over the whole screen (packages/ui/motion/confetti-burst.ts), loaded by a dynamic import.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 23. Lives in: apps/player/ordering/UX.md § 4.7; packages/ui/ANIMATIONS.md.
+
+### D555 · The order pill's look: a status word on a solid colour with stripes; ✓ and ✕ solid · 2026-12-04 · Active; built (e7fa8fa9, 8a367c1f), live since cloud 7a519d21 (from 1e886705)
+The user: "It is very empty in the center. We could show the status "Preparant", "venint"... (dont use those exact words, think what are the best ones, mine are just an example)"; "the animated crcle on the product image is a good idea, but i dont like execution. i think would be better to make a solid color pill and a animated bg, like the hold buttons in console."; "in the order pill when it has a icon such as check or x, i dont like how it looks because it has transparency. think about a diferent method". A status word in the middle («Per pagar», «En marxa», «A la barra!», «A punt», «De camí», «Gaudeix!», «Cancel·lada», «Caducada»; the session's words); a solid fill in the moment's colour (orange to pay and while made, green once ready, slate when cancelled), panning R3's stripes while the bar works on it, the sticker's ring gone; ✓ and ✕ in a solid disc in the sticker's place.
+By: the user, after the 4 Dec test game; the words and colours the session's. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), rows 25, 26 and 33. Amends: D484, D493 (the pill). Lives in: apps/player/ordering/UX.md § 5.2.
+
+### D556 · The order pill's motion: it rises and sinks on a spring, an effect per event; its drawer opens from the bottom's centre · 2026-12-04 · Active; built (e7fa8fa9, 217fb054, 2f997c92, 8a367c1f), live since cloud 7a519d21 (from 1e886705)
+The user: "when we show the pill, elements inside should nto move arround (now the order number slides left). thepill should slide up from the bottom of the screen. and to hide, same, slide under it. use a elastic easing"; "when order changes state or the pill elements change. we should have joyful ,and meaningful animations. also using particles or light beams … (the effect should end automatically if user is not required to do an action)."; then "a-05-home-part-ready-alert make the beams way longer"; "when i tap it, the animation to open the order drawer should not be the same as when i tap the corner button. in this case it should come from the bottom center". The pill rises from under the screen's edge on `--ease-bounce` and sinks with a back-in, nothing inside it moving; an effect per event (`PILL_EFFECT`: big or small confetti, a pop, a shake, a shine); a pickup waiting at the bar turns gold beams behind the pill (twice the screen's longer side, on the home only) with a confetti puff every 4 s until the player looks; a tap opens the bar drawer out of the bottom's centre.
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), rows 28, 31 and 32. Amends: D493 (adds the beams and confetti to the sticky alert). Lives in: apps/player/ordering/UX.md § 5.2; packages/ui/ANIMATIONS.md › Ordering.
+
+### D557 · The pill stays under the drawers; the drawers' banner is back · 2026-12-04 · Active; built (1f6409a8), live since cloud 7a519d21 (from 1e886705); the banner's look D573
+The user first said "The pill showuld not hide when a drawer is opened. it should stay there and keep updating", read as the pill drawn over every drawer; then "why did you change the order pill to be always on top? is there a reason? I thought it wasnt that important, and it could be just in the homescreen", and: "i literally meant that when a drawer opened the pill did a hide animation. what i did not mean is that i wanted the pill to overlap the draewer. i want the drawer to cover (so it becomes hidden) the order pill. so the pill is in the same place when i open the drawer and when i close it (exept if it expanded, or finished fo course)". The pill is the home's only: the drawers' sheets cover it with no motion of its own; while covered it keeps its look, and what changed meanwhile plays when the home shows again (beams and puffs wait). The drawers' banner is restored as it was on 3 Dec (the user's choice (a)).
+By: the user, after the 4 Dec test game. Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 30 and Waiting on the user, item 1; 1f6409a8; packages/ui/HANDOFF.md › Waiting on the user ("the pill under drawers (b)"). Amends: D484 (the banner), D493 (where the sticky alert shows). Lives in: apps/player/ordering/UX.md § 5.2.
+
+### D558 · «Número de comanda» · 2026-12-04 · Active; built (8eada455), live since cloud 7a519d21 (from 1e886705)
+The user: "dont say "El teu numero" it is too general, number of what? it should be shorter and clearer". «Número de comanda» over the order's number on the Order page and «Ara».
+By: the user, after the 4 Dec test game; the words the session's (the lead had suggested «Comanda»). Source: apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), row 34. Lives in: apps/player/ordering/UX.md § 13.7.
+
+### D559 · The 4 Dec test game's bug reports, fixed · 2026-12-04 · Active; built, live since cloud 7a519d21 (from 1e886705)
+Reports that set no new rule, each fixed at its cause: "the «cartro #n afegit» screen has scroll and it shouldnt" (it fits); "when a card glows on the player app, the glow is cutted of, like overflow hidden." (only the waiting view clips; e8b2d963); "when i tap the arrows, the page freezes …" (Premis's name plates fitted together, the logo scale read once; a5012725); "the cart button, the left of the Cistell atext is cut, may be an overflow hidden." (cca0cd7c); "the Qui ven dialog has no ope animation, only close." (every Dialog pops in again; cca0cd7c); "when the drawer is opened, the list items move from outside the screen, it is glitched" (the Order page's lines are in place; afde4d34).
+By: the user's reports, after the 4 Dec test game. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 12, 19 and 27; apps/player/ordering/HANDOFF.md › For the Orchestrator (4 Dec), rows 9, 12 and 29. Lives in: the code and its tests.
+
+### D560 · No recorded voices; «Anunci» is Parlem with the chime · 2026-12-05 · Active; built (9d307e8d, 6f2e043c), in Mac app 0.1.14 (mac-v0.1.14 on 158968aa) and cloud c554e6a4; amended by D567 (Parlem's mode, not a button)
+The user: "I spoke with other organizers and we agreed that we wont use the voice off recordings, and our presenters will do it themselves. so you can remove them and instead make a anouncement button, that plays the chime and enters parlem mode. so basically we have parlem without chime and parlem with chime, think what is the best way to put that in the console, and do it." No voice-over at any moment: the voice cues, their commands (`voicePlay`, `voiceSkip`), state and console parts are gone, and the presenters announce the time to the start, introduce themselves and call people back from the bar. «Anunci» is Parlem with the chime (6.0 s, its slider «Campaneta», `chime`; old plans' `volumes.voices` read as `chime`); in Pausa the chime alone. With the show laptop on 0.1.14 ("1 yes"), the eight prepared voices left the media and R2, the chime kept. The drum roll (D203) stays. U176 and U181 are moot.
+By: the user (with the other organizers). Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 34 and 43, and its Lines for docs/ (5 Dec, no recorded voices). Supersedes: D198, D202, D204, D508, D509, D516; amends D511. Lives in: requirements/show-and-music.md › Music for each moment («Anunci»); event.md › The night, step by step; GLOSSARY.md › Announcement.
+
+### D561 · Outside a round Parlem holds no track: the set plays on · 2026-12-05 · Active; built (2ce8c2d2), in Mac app 0.1.14 (mac-v0.1.14 on 158968aa) and cloud c554e6a4
+The user: "When in parlem during a break (or start and end), the songs dont need to loop. the loop is only meant for the round songs that cannot be disclosed if presenter is not expecting it, but the other music pools they can play normally." At the doors, in the Break and on the end screen Parlem only lowers the set, which plays on from track to track under it: no Repeat. The reason: a Repeat exists so a round's song never lands unheard while the presenters talk.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 35. Amends: D458 (the Repeat's list), D399, D459. Lives in: requirements/show-and-music.md › The presenters' actions; GLOSSARY.md › Repeat; apps/show/docs/protocol.md › `hold`.
+
+### D562 · A song push shows the song's cover, its name first · 2026-12-05 · Active; built (95877337, 04dc561a), live since cloud 307947ec (from 04dc561a)
+The user: "can we put the album photo in th enotification? and in the notification content i preffer the first thing is the important data, so the title starts with the song name, and the description with the card label (and if no label, card number)". The title is the song's name, the body starts with the card's label, else its number («Àvia la té», «#123 la té»), with no quotes; the cover is the `icon`; `mutable`, so iOS 26.2+ shows labels.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 36. Amends: D537. Lives in: apps/show/docs/protocol.md (Song pushes).
+
+### D563 · The fail songs play as loud as the songs · 2026-12-05 · Active; built (9c05ed82, 22bb9307, 63d62552), in Mac app 0.1.14 (mac-v0.1.14 on 158968aa); the hold data in R2
+The user: "the windoes error remix song is in too low volume, rise it. the other fail songs may also need it, i dont know if the directors song is also at the right volume". Each fail song plays its first half-minute, as the engine plays it, at the songs' loudness (`HOLD.holdMusicLevelDb` −12 → 0 dB; the hold prep trims by those 30 s); `gainDb` goes. Each throw song plays at the trim of the hook it starts from, as a song does. Asked whether a failed Check's Parlem should now duck the fail song: "i told you i wanted them louder. why do you ask again? of course i want": it plays on at the songs' level under Parlem.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 37 and 41, and its Lines for docs/ (5 Dec, the fail songs). Amends: D158 (the reference level), D515. Lives in: requirements/show-and-music.md › Hold music and the Check's sound.
+
+### D564 · The Windows song is no longer a fail song · 2026-12-05 · Active; built (b9812ed4), in Mac app 0.1.14; the media pushed (manifest 2026, 2856 files)
+The user: "i decided i dont like how the windows song is, remove it". Its file moved to data/media/hold-rejected/; the fail songs are Directed by Robert B. Weide and Grand Prix - Low Place.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 39. Amends: D458 (its new Windows Error Remix), D515. Lives in: requirements/show-and-music.md › Hold music and the Check's sound; GLOSSARY.md › Hold music.
+
+### D565 · Every open page moves to a new deploy by itself · 2026-12-05 · Active; built (737b9cdb, 91cc52db, 2e65eee3, 7fd18f09, c5baf8c0), live since cloud a63118e7 (from 07bef685)
+The user: "i want the cache and service worker to update as soon as theres an update, if they have to reload the site, they must do it. … if we make a hotfix during the event ALL phones must get the update as soon as possible, even if the players dont refresh the screen, updates should come anyways." Every page is stamped with its build, and `/version.json` says which the cloud serves (the phone snapshot carries `build` too); pages check every 60 s and on visible, online, pageshow and reconnect. The player reloads at once unless typing, paying or mid-gesture (drawers restored after); the projector, the consoles and Admin have holds of their own. A rollback reaches open pages once it stays served half a minute. The GameRoom updates `immediate`, so every deploy drops every socket (phones, projector, consoles, the laptop's link), which reconnect with their jitter. The hotfix drill is in the gate's e2e.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 40. Amends: D222 (its reload gate). Lives in: requirements/screens.md › Player app; requirements/operations.md › Where things run; apps/cloud/docs/deploy-plan.md.
+
+### D566 · The narrow order pill keeps its ✓ or ✕ disc · 2026-12-05 · Active; built (8c94d6fe), live since cloud 307947ec (from 04dc561a)
+From real screenshots of the pill on narrow phones, A or B (https://claude.ai/artifact/28M2cN4utJbhprMuzsfN4K), the user: "A · live now". The ✓ or ✕ disc stays and the word drops where both can't fit; the word fits the same whatever came before.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 42. Amends: apps/player/ordering/UX.md § 5.2's 4 Dec narrow-slot rule. Lives in: apps/player/ordering/UX.md § 5.2.
+
+### D567 · «Anunci» is Parlem's mode: a chime switch on Parlem's corner · 2026-12-05 · Active; built (311492df, 5e8273e4), in Mac app 0.1.15 (mac-v0.1.15 on ee609eeb) and cloud f8b67ec1; amended by D587 (a tap off while it rings)
+The user: "i dont like how the anunci button looks, it feels not like a button from the design system. And makes all other buttons smaller. I think that while not in a round, every time we click parlem, we want the chime. shange the button icon and label to be anunci while not in a round. and remove the current anunci button. In case they dont want the chime, can you add a small switch with an icon (or 1 word label) that enables/disables the chime, on the button corner itself. it changes the icon and label when toggled. if need more vertical room, you can make them taller". A small switch on Parlem's top-left corner (`setAnnounce`, the state's `announce`; a bell, «Campaneta»), on by default at the doors, the Break and the end, off in a round, back to its default when the scene crosses round↔not and at every round's intro. On, Parlem reads «Anunci» with the bell, and a tap that turns Parlem on (from off or from Aguanta) rings the chime; letting Parlem go, Pausa and its end never ring; D234's lock covers the switch. One engine state, so every console, the Wii's − / + and the Mac's ⏯ follow it. On every Parlem button (the cluster, the Check's board, the claim pad, the review); the buttons are taller (a phone's row about 160 px, was about 105).
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 44, and its Lines for docs/ (5 Dec batch). Amends: D560 (its separate «Anunci» button, 9d307e8d). Lives in: apps/show/docs/protocol.md › `setAnnounce`, `hold`; requirements/screens.md › Console; packages/ui/ANIMATIONS.md › announce-switch, announce-ring, rolling-swap; GLOSSARY.md › Announcement.
+
+### D568 · The Break's music panel: ⏮ and ⏭ under a smaller «Descans | Pausa» · 2026-12-05 · Active; built (6a9a9086, fd5ec0f4, f830cc44), in Mac app 0.1.15 (mac-v0.1.15 on ee609eeb) and cloud f8b67ec1
+The user: "in breaks there's a next song button, can you also add a prev song button? it would have no lavel, just the icon, and it disables when there's no prev song. … move the song pool selector to the right of the panel, make the selector smaller … put the prev & next buttons under the selector using same width. cover song height should be the same as [selector + next] button height". ⏮ «Cançó anterior» (`intervalBack`, off when `intervalMusic.track.previous` isn't true) and ⏭ «Cançó següent», icons only, under «Descans | Pausa» (SegmentedControl xs), together its width, on the panel's right, the cover as tall as the two. ⏮ covers the set's run in its scene (a set picked again in its Break keeps its history). The doors and the end get the same buttons with no picker. Closes U289 as (a): the skip's busy dots in the icon's place.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 45, and its Lines for docs/ (5 Dec batch). Amends: D411. Lives in: requirements/screens.md › Console; apps/show/docs/protocol.md › `intervalBack`.
+
+### D569 · The Mac app: one capsule for the start button, «Preparat»'s green check, «aturat», each address's two symbols · 2026-12-05 · Active; built (03628329, 27dfae39, 4498eb19, c16a2f9d), in Mac app 0.1.15 (mac-v0.1.15 on ee609eeb)
+The user: "the engega el show button in mac, when i click shows a darker pill inside the button … and the horizontal padding is non-existent. please do that button properly (and also fix others that may have the same issue)"; "add a creen check next to the word preparat"; "the So nivell slider is weird that is empty when i open the page"; "in adreces , in mac, please add an icon (or icons: console/admin and device/online/local) for each option". The toolbar's button is one glass capsule of its own (`ToolbarButtonStyle`, 37 pt, words 16 pt from each end, the whole capsule pressed), the Estat header's buttons all large at one width; «Preparat» with a green check (subtitle and header; none under a FALLA, on «Preparant» or «No preparat»); So › Nivell says «aturat» while the show doesn't run; Adreces and Pantalles show two symbols per address: what it opens (Console slider.vertical.3, Admin gearshape, screen display) and where (tablet ipad.landscape, this laptop laptopcomputer, online globe). A local `swift build` shows the old look; CI's release build has Liquid Glass (`swift build --build-system native` to see what the user sees).
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 46 and 47, and its Lines for docs/ (5 Dec batch). Amends: D357, D369. Lives in: requirements/operations.md › Setting up.
+
+### D570 · The Barra drawer: tab icons, an open-order count, one row per order; Premis's pager · 2026-12-05 · Active; built (60bd67c7, f75c6ae8, f719cddd, fb6a4fbe, 641cb504), live since cloud f8b67ec1 (from ee609eeb)
+The user: "in barra drawer, also use icons for the tabs. comandes number can be a filled circle with number inside … in comandes … it looks bad … maybe just aa label is fine", then "it may not need to look like a button … because the coomanda itself is already a button"; "In barra, there's a small pill with the table location. we can remove it, since it is already in the checkout"; "in premis, when it is the next round, remove the pill that says seguent, it is unnecessary"; "aand for desgraciat and especial, they can skip the word quina, so their lables stay similar length as the other roudns"; "you didnt use the correct barrakudes logo. i want the … logo-cercle-taronja.svg . moreover the sticker you made has the wrong size". The tabs have icons («Menú» a glass, «Comandes» a receipt) and the open-order count as an orange disc on «Comandes»'s corner (replacing «Comandes (n)»); Comandes lists each order as one row (OrderRow: number, the state's label in the pill's words, a what-to-do line, up to 3 stickers; «Repeteix» under «Abans» rows; the products only on the Order page); Menú's table chip goes. Premis: no «La següent»; «Desgraciat» and «Especial» in its pager only (Horari and the headers keep the full names); the club's prizes wear logo-cercle-taronja as a die-cut sticker the size of a sponsor's round one (67 px). The rows' alternatives B and C were shown as mockups only.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decisions 48–51, and its Lines for docs/ (5 Dec batch). Amends: UX.md § 4.6 (OrderCard), UX.md § 14 Q5 (a) (the table chip), D244, D536. Lives in: apps/player/ordering/UX.md § 4.6; requirements/screens.md › Player app.
+
+### D571 · Ajustos says «Notificacions», not «Avisos» · 2026-12-05 · Active; built (3abc6c5c), live since cloud f8b67ec1 (from ee609eeb)
+The user: "in settongs dont say "avisos" say notifications". Ajustos's section is «Notificacions», and so is the iPhone's line.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 53. Amends: D538. Lives in: requirements/screens.md › Player app.
+
+### D572 · The 5 Dec batch goes out without a review wait · 2026-12-05 · Retired (done)
+The user: "when you finish, you can publis the changes directly". The batch was pushed, deployed and released with no review wait; its screenshot page is for the record.
+By: the user. Source: packages/ui/HANDOFF.md › For the Orchestrator (4–5 Dec), decision 52. Lives in: the session's handoff.
+
+### D573 · The drawers' order banner is a design-system Notice · 2026-12-05 · Active; built (77eaa692), in Mac app 0.1.16 (mac-v0.1.16 on ff4d512c) and cloud b62d0895
+The user, on the green banner above Barra's tabs: "the banner has different border colors on each side. it looks as if it was a unstyled html button.just to clarify in case you didnt: you should use components fromt he design system, and if not make new ones or edit existing. and thatt banner needs to be redesigned to have vetter information hyerarchy and layout." The banner is the DS's E4 Notice (one even outline; it gains `sub` and a `leading` slot): the order's number on a green NumberDisc, then the one thing to do or expect, big («Passa a la barra i digues el 23», «Te la portem a la taula B3»), what it's about quieter under it («Llest: …»), «Veure ›» its only action.
+By: the user, on the 5 Dec page. Source: 77eaa692; packages/ui/HANDOFF.md › Before (5 Dec, midday), round 2. Amends: D484, D557 (the banner's look). Lives in: apps/player/ordering/UX.md § 5.2; COMPONENTS.md (E4).
+
+### D574 · Small figures in Londrina's regular cut; a bank card where an order has no number · 2026-12-05 · Active; built (cdb8a274), live since cloud b62d0895 (from ff4d512c)
+The user: "use a font weight thinner, the number in bold is hard toread on that font when small", and "When order pill has !, i preffer you use a icon, not a "!" character". NumberDisc's xs and s sizes draw their figures at 400 (`--font-weight-display-small`) with a thinner ink outline; l and xl keep the 900; the cart bar's count and the pill's number follow. An order to pay shows the bank card (`card-pay`) in the number's place, on Comandes's row and in the pill.
+By: the user, on the 5 Dec page. Source: cdb8a274; packages/ui/HANDOFF.md › Before (5 Dec, midday), round 2. Amends: D479 (small figures stay Londrina, in its regular cut). Lives in: apps/player/ordering/UX.md § 4.6, § 5.2; COMPONENTS.md (G6).
+
+### D575 · Premis says nothing when somebody else won a prize · 2026-12-05 · Active; built (7d670b8e), live since cloud b62d0895 (from ff4d512c)
+The user, on Premis: "Also remove the "ja te guanyador"". The generic «Ja té guanyador» goes; the phone's own win stays, highlighted.
+By: the user, on the 5 Dec page. Source: 7d670b8e. Amends: D536. Lives in: requirements/screens.md › Player app.
+
+### D576 · The club's small prizes are one prize · 2026-12-05 · Active; the production plan already so; the sample plan follows (bf9a5827)
+The user: "our prizes should be in 1 item when they are small things (medium/big get separated)". A bundle lists the club's small things as one prize («Ampolla de vi, fuet i neules»; «Lot de Nadal», with its detail), and its medium and big prizes one by one. The data is grouped, as the organizers' sheet is: no grouping logic.
+By: the user, on the 5 Dec page. Source: bf9a5827. Lives in: requirements/game-rules.md › Prizes and bundles.
+
+### D577 · Parlem and Aguanta keep their words centred on a phone · 2026-12-05 · Active; built (346be282), in Mac app 0.1.16 (mac-v0.1.16 on ff4d512c) and cloud b62d0895
+The user, on the phone console at the doors: "the button contents is missaligned and has uneven whitespace". On a button with a corner row (Parlem, Aguanta) the padlock takes the icon's place, and the time sits on the icon's left, so no row is kept for them; a phone's narrow pair keeps the icon over the words, all centred. «Anunci»'s note is «toca: sona la campaneta».
+By: the user, on the 5 Dec page. Source: 346be282. Lives in: requirements/screens.md › Console; packages/ui/ANIMATIONS.md › rolling-swap.
+
+### D578 · «Avís als mòbils» from the console's menu and the laptop's Admin · 2026-12-05 · Active; built (39daa988, 0b8f5f31, fa6e745b), in Mac app 0.1.17 (mac-v0.1.17 on 31d78516) and cloud 72acb71f
+The user, on the phones' «Avís: …»: "a message from the presenters … I like this, i didnt know we had this feature. can you make that in the console i can add an avis? it can be inside the menu"; then yes to both follow-ups (Admin's field named as the console's, and Admin on the laptop sending it too). A card in the console menu's second column: what the phones show now, a field (200 characters), «Publica» and «Treu», with no confirmation; through the cloud (`notice.set`, `notice.now`) or the laptop's link (`link.notice`, `cloud.notice`). Admin's field is «Avís als mòbils» too.
+By: the user. Source: 39daa988, 0b8f5f31, fa6e745b; packages/ui/HANDOFF.md › Before (5 Dec, midday), round 3. Lives in: requirements/screens.md › Console (The menu), Admin; apps/show/docs/protocol.md.
+
+### D579 · The console's Break: «Anunci» and «Llançament» taller, «Introducció» smaller · 2026-12-05 · Active; built (dc3dd1e0), in Mac app 0.1.17 (mac-v0.1.17 on 31d78516) and cloud 72acb71f
+The user: "the anunci and llancament buttons can be made taller, and the introuduccio a bit smaller." At 1194×834 Parlem («Anunci») and «Llançament» grow from 142 to 194 px and «Introducció» shrinks from 282 to 228 px; the doors follow, as the same pieces.
+By: the user. Source: dc3dd1e0. Amends: D411's cluster. Lives in: requirements/screens.md › Console (During the Interval).
+
+### D580 · Admin's prize reveal: «Una quina a la vegada», «Tots públics» or «Manual» · 2026-12-05 · Active; built (a7d6c6c3), in Mac app 0.1.17 (mac-v0.1.17 on 31d78516) and cloud 72acb71f
+The user, on Admin's «Tots secrets»: "same way we have tots secrets, we should also have all public as an option, or manual." `allPublic` (protocol, additive): every planned round revealed from the start, so Premis shows no lock and the console never offers «Revelar premis». «Tots secrets» shows as «Manual» (its id stays `allSecret`). An older Mac app or cloud refuses a plan with `allPublic`: the Mac app and the cloud ship before anyone picks it.
+By: the user. Source: a7d6c6c3. Amends: D27 (the "everything secret" option). Lives in: requirements/game-rules.md › Prize secrecy; requirements/screens.md › Admin.
+
+### D581 · The phone's header names the special rounds «Desgraciat» and «Especial» · 2026-12-05 · Active; built (3bc95d5b), live since cloud 72acb71f (from 31d78516)
+The user, of the header's «QUINA DEL DESGRACIAT»: "there we can use the short name". The header always shows Premis's pager names; screen readers still hear the full names. The console, Horari, Premis's titles, the projector and Admin keep the full names.
+By: the user. Source: 3bc95d5b. Amends: D251 (the swap only when the full name is too wide). Lives in: requirements/screens.md › Every screen.
+
+### D582 · «En preparació», not «Es prepara» · 2026-12-05 · Active; built (f60d5dd3; comandes ba3f78e), live since cloud 72acb71f (from 31d78516)
+The user: ""Es prepara" is incorrect and confusing, i prefer "Fent-se" o "En preparacio" o "Preaparant-ho" you know, something on those lines." A part's stage reads «En preparació» («En preparació: Bikini de pernil.»), a late part «Encara en preparació: …», an undone ready «De nou en preparació: …»; the pill's word stays «En marxa». comandes matched it.
+By: the user. Source: f60d5dd3. Lives in: apps/player/ordering/UX.md.
+
+### D583 · The phone after the night shows only the sponsors · 2026-12-05 · Active; built (384c3d18, c9e4636c), live since cloud 4b058cfa (from c9e4636c), in Mac app 0.1.18 (mac-v0.1.18 on acc9e0b5)
+The user: "Also remove the "Phone · end-of-night summary (Resum de la nit)" only leave the sponsors.", then "Remove the end-of-night summary on the player app. he should simply see the sponsors when it ends." In the scene `after` the home gives way to EndPage: «Gràcies als col·laboradors» and every sponsor's sticker, nothing else (no tabs, no «+ Cartró», no «Gràcies per venir!» or «Fins l'any que ve!»). Info › Premis is unchanged.
+By: the user. Source: 384c3d18, c9e4636c. Lives in: requirements/screens.md › Player app.
+
+### D584 · The places page is closed: every place the user didn't change stays as it is · 2026-12-05 · Active
+After the user's 5 Dec ask, "when i tell you something i may not know all the places and variations it has. show me the places", a page listed every place showing won states, «Següent» tags, «avís» wording and the special rounds' full names (https://claude.ai/artifact/PVHfHaoJjpy7BCm6EPzUwR). The user acted on places 2, 3, 14, 22, 23 and 24; every other place stays as it is, and isn't asked again.
+By: the user. Source: packages/ui/HANDOFF.md › Before (5 Dec, midday), round 3 (250fb11b). Lives in: the code as built.
+
+### D585 · The 2026 cards: 450 normal (#1–450) and 348 especial (#500–847), drawn balanced · 2026-12-05 · Active; built (b5ce72bf), generated; not yet the cards the cloud serves (data/repertoires/2026.json still names the temporary ones)
+The user: "we decided to make 450 normal card and 350 special cards (actually 348 so we fit them in 116 sheets of 3) … make sure they are well done distribution wise for example no duplicates … and they have same chance of winning … also that minimizes the linea tie chance, at least on the firstly sold cards". Normal #1–450, especial #500–847: the especial cards start on a round number, so a card's first digit still tells its type (1–4 normal, 5–8 especial, D264). A4, three a sheet: 150 + 116 = 266 sheets, no samples; the A3 test sheets hold #445–450 and #842–847. The draw (apps/cards/src/balance.ts) takes each type's side as one group in number order, since cards are sold from the lowest number up. Hard rules: 12 different songs, no line sharing 3 songs with another, no two cards sharing more than 5, no repeated card or line across types. Soft: every song on as many cards as the others at every number (gap at most 2), pairs already in a line or a card avoided. `npm run fairness` measures it against a plain random draw: with 50 sold on Normal 1–5 a Line tie 9.4 % → 6.0 % and a Quina tie 11.6 % → 8.6 %; the cards' chances spread no more than chance alone.
+By: the user (with the organizers; to the cards session). Source: b5ce72bf. Amends: D68, D264 (the amounts and numbers), D306, D327 (the test sheets' numbers). Lives in: requirements/songs-and-cards.md › Card types, Numbers and amounts, Generating and printing; event.md › The cards.
+
+### D586 · The 6–7 Dec production test, undone; the 29 Nov journal copied to the cloud · 2026-12-07 · Retired (done)
+On the user's direct asks, session quina-musical-1f ran and then undid the production test of 6–7 Dec:
+- the plan's start was moved to 6 Dec 23:19 (Begur) for the test and put back early on 7 Dec (doors 27 Dec 17:00, start 18:00; the content identical to the plan before; backup data/link/backups/quina.barrakudesbegur.org-plan-20261206T221635Z-before-2319-test.json);
+- the test ran as Game g-2026-12-06-mxcdzjq6 (279 entries), which stays in the history; comandes stayed on staging «prova»;
+- the current Game is g-2026-12-04-mx8vsu2j again, on the cloud and on the laptop (the user's choice (b));
+- the cloud lacked entries 352–655 of g-2026-11-29-mx24oha6 (stopped 30 Nov 00:51): the user said to copy it as a backup, so the laptop uploaded them and the cloud acked 655;
+- all 21 Games' journals on the cloud match the laptop's (a hash per Game).
+Seen in the test's show.log: about 60 «decoded audio is paged out» memory warnings.
+By: the user (to quina-musical-1f). Source: quina-musical-1f's hand-off note to the Orchestrator, 7 Dec. Lives in: the cloud and the laptop's data.
+
+### D587 · «Anunci»: a tap turns Parlem off while the chime rings, fading it · 2026-12-07 · Active; built (895af6eb), in Mac app 0.1.19 (mac-v0.1.19 on cc737b44) and cloud 012c9897
+The user: "tap anuci, i should be able to toggle off at any point, even before the chime finihes. it should simply fade the chime." A tap on Parlem while the chime rings lets Parlem go from every input (the consoles, the remote's − / +, the Mac's ⏯, the keys) and fades the chime out over 0.5 s (`CHIME.fadeSec`) as the music comes back. Aguanta, «Següent» and Pausa still let it ring.
+By: the user, after the 6–7 Dec test. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), row 1. Amends: D567 ("a tap while it rings is ignored"). Lives in: apps/show/docs/protocol.md › `hold`; requirements/show-and-music.md › Music for each moment («Anunci»).
+
+### D588 · The chime is 12 dB louder · 2026-12-07 · Active; built (465168b4), in Mac app 0.1.19 (mac-v0.1.19 on cc737b44)
+The user: "the chime is too low, should play way louder"; then, on the morning page's renders: "2 soudns good". +12 dB at load with a 2 ms look-ahead limiter whose peak puts «Campaneta» at 150% on the −1 dBFS ceiling: its hits went from 7.5 dB under a full song to 2.1 dB over it (15 dB over the ducked song). Kept at +12 dB (not +9). Not yet heard over the PA.
+By: the user, after the 6–7 Dec test; the morning page's pick 2 on 7 Dec. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), row 2; the lead's 7 Dec evening notes. Amends: D511, D560 (the chime's level). Lives in: apps/show/engine/src/config.ts › CHIME.level.
+
+### D589 · Premis' locked round says when its prizes show, by name · 2026-12-07 · Active; built (b242f320), live since cloud 012c9897 (from cc737b44)
+The user: "sentence when prize is locked is confusing". «Els veuràs quan comenci la Quina 4.» (the round's own name), and in a «Manual» plan «Els veuràs quan els presentadors els revelin.».
+By: the user, after the 6–7 Dec test. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), row 3. Lives in: requirements/screens.md › Player app.
+
+### D590 · Round 1's prizes stay hidden until its intro · 2026-12-07 · Active; built (95d9a2c2), live since cloud 012c9897 (from cc737b44)
+The user: "the first round prizes should not show until thepresenters starty the introduction". Under «Una quina a la vegada», round 1's bundle unlocks at «Començar la nit», like every round's at its intro; before the night no bundle is public. The console still shows them to the presenters at the doors.
+By: the user, after the 6–7 Dec test. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), row 4. Amends: D27 ("Round 1's are visible before the night"). Lives in: requirements/game-rules.md › Prize secrecy; requirements/screens.md › Player app; event.md › Prizes and sponsors.
+
+### D591 · Countdowns to a start read in words · 2026-12-07 · Active; built (0081ec53), in Mac app 0.1.19 (mac-v0.1.19 on cc737b44) and cloud 012c9897
+The user: "before start: falten xx:xx should say minutes or somethijgn". Whole minutes rounded up, no seconds: «Falten 25 min», «Falten 1 h 20 min», «Falten 2 h»; under a minute «Falten 1 min», then «Comencem de seguida!»; Horari's «Comença d'aquí a 3 min»; the console's doors «d'aquí a 1 h 20 min». The projector already counted in words.
+By: the user, after the 6–7 Dec test. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), row 5. Amends: D526, D513. Lives in: requirements/screens.md › Player app.
+
+### D592 · The Heat goes out at once on a Line and a Check; the phones show the projector's · 2026-12-07 · Active; built (d3407e82, 0f8b404c, a4a7ceb6, d8b49fab, 29e8f5dd, fed4cdf4), in Mac app 0.1.19 (mac-v0.1.19 on cc737b44) and cloud 012c9897
+The user: "lights still have the old tempetature after a check on the first song"; "on the player app the light bulbs show always blue, they should have same temperature as projector (exept when player has song)". The engine sends the cooler Heat at once on a confirmed Line and as a claim's Check takes the screen (it waited 4–15 s since the sound session's 4 Dec fix for "the bulbs fire animation stoped one sonl late", eaa0913e), and the screens settle any ease on the way back, so the round comes back from a Check or a Celebration at its current Heat; each round starts from the calm glow (`HEAT_CALM` 0.2). The cloud forwards the engine's `heat.sample` to the phones (it never did, so phones sat at the idle cyan), and one tone mapping (`garlandTones`) serves both screens. The night's write budget goes from 5,700 to 7,700 rows (one snapshot row per Spin; Workers Paid).
+By: the user, after the 6–7 Dec test. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), rows 6 and 7; apps/show/docs/HANDOFF.md › For the Orchestrator (4 Dec), item 9. Lives in: requirements/show-and-music.md › Phase, Heat and the Final Lap; requirements/screens.md › Player app.
+
+### D593 · One Descans order for the whole night; a track cut short counts as played · 2026-12-07 · Active; built (d90a08bb, 19049fa0), in Mac app 0.1.19 (mac-v0.1.19 on cc737b44) and cloud 012c9897 (the cloud first)
+The user: "the descans shuffle should be kept during intervals, so the same song doesnt play again until all other played, among all breaks". The doors and every Break share one shuffled order for the night (Pausa's set its own); no track plays again until every other has, and a new pass never opens with the track that just ended. The place is journaled (`music.track` `{set, place}`, `GameRecord.musicNext`), so a restarted or replacement laptop goes on from it; the old cursor in local storage is gone. The cause: the doors played the Descans set from the same seed on their own counter, so every Break replayed them (in a simulation of the 2026 plan, 20 distinct songs a night with 19 twice before, 34 with none twice after). On the morning page's pick 3 the user chose "3 a": a track counts once it has come in, so one cut short by a Break's end counts as played (as built).
+By: the user, after the 6–7 Dec test; pick 3 on 7 Dec. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), row 8; the lead's 7 Dec evening notes. Amends: D366 (the doors share the Descans order, not only its playlist). Lives in: requirements/show-and-music.md › Music for each moment; apps/show/docs/protocol.md (journal).
+
+### D594 · Historial snaps to the top or to «open» · 2026-12-07 · Active; built (d79b3404), live since cloud 012c9897 (from cc737b44)
+The user: "when scrolling doen historial … it should snap to top or open, but not end in the middle". CSS scroll snap with two rests, the top and the end of the drum's collapse («open»); below «open» the list scrolls free (`drum-settle`).
+By: the user, after the 6–7 Dec test. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), row 9. Amends: D220 (the drum's collapse on scroll). Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md › drum-settle.
+
+### D595 · The 6–7 Dec test's bug reports · 2026-12-07 · Active; the bottom fade being redone
+- "scroll up moves the bottom gradient. it should be fixed even when android vh changes": `bar-follow` (7aafa5f8, live since cloud 012c9897) wrote the fade's offset from `innerHeight` while Android's URL bar slid. On 7 Dec evening: "This is still not fixed. it only happens on android chrome. and the gradient snaps to correct position on touch up … But the corner buttons stay fixed, simply use the same approach". A helper is redoing it with the corners' anchoring (a fixed layer anchored by its bottom alone carries the fade's mask), proven in Android Chrome in the emulator.
+- "on mobile the drum has low frametate at the end of the animation": the beat glide restyled the whole home through a Spin; its properties now sit on the smallest box (c3e089ed, 5ac682fe; at 4× CPU the end of a Spin went from 20 to 60 fps). One heavy frame is left at each landing.
+- The user's phones showed Cartrons' «Toca per veure'l!» note flipping above and under the tiles every frame: fixed (fafce96c, live since cloud a95c2248).
+By: the user's reports. Source: packages/ui/HANDOFF.md › For the Orchestrator (7 Dec), rows 10 and 11; the lead's 7 Dec evening notes; apps/cloud/docs/deploy-plan.md's 7 Dec rows. Amends: D528 (how the fade stays put). Lives in: the code and its tests.
+
+### D596 · The add-card pad after a QR: every digit off until ⌫ · 2026-12-07 · Active; built (15e6d095), in Mac app 0.1.20 (mac-v0.1.20 on 11278b4d)
+On the morning page's options A, B and C for the pad after a QR, the user: "NO. i do not want this ui. i really dislike it. I think we should simply make the numebr keys disabled as if it was the last possible card id, and if he uses the backspace button, then it works normally. so for example if the scaned card is the 10, the keys are all disabled except backspace, and when backpace is taped, the input says 1, and all the other ones are unlocked (because there are more cards stargitn with 1), and if he presses 0, the input marks 10, and the keys are still unloked., so they only look disabled when comming from qr, and dont do any other visual indicator". After a card's QR fills the number in, no digit works and ⌫ does; from the first key the keys follow the number as if typed. The keys take the dashed, disabled look a typed number past the last card gives them, and nothing else is added (the existing `qr-found` ring still fades out). Replaces the options A, B and C.
+By: the user, 7 Dec (the morning page's pick 1). Source: 15e6d095; the lead's 7 Dec evening notes. Builds on: D415 (keys that can't lead to a printed number are off). Lives in: requirements/screens.md › Player app (Getting in); packages/ui/ANIMATIONS.md › qr-found.
+
+### D597 · comandes: a shared tablet goes back to «Ningú» by itself; the bar can mark a delivery «De camí» · 2026-12-07 · Active; built in comandes (90a60dc; member web production 9b7c44de), no API change
+On comandes's page (https://claude.ai/artifact/7hGs9NVqms7jAuCm5PK8u8), the user: "go back to «Ningú» by itself" yes, and "tablet should be able to mark a delivery «De camí», yes. so in case a waiter has the phone away, the bar can mark as de cami". The tablet asks «Qui se l'emporta?» and sends comandes's existing take in that waiter's name. What quina must know: the player shows «De camí» for a take made from the bar as for one made from a waiter's phone; nothing changes in quina's subset of the API. («De camí» shows only after a member's take, comandes ADR 0012 and 0014.)
+By: the user. Source: the lead's 7 Dec evening notes; comandes-19. Lives in: comandes's docs; apps/player/ordering/UX.md (the pill's «De camí»).
+
+### D598 · The activity log: a separate, never-replayed record of how the app was used · 2026-12-07 · Active; built (ded37848..4f897c3e), in Mac app 0.1.20 (mac-v0.1.20 on 11278b4d)
+The organizers want to analyse afterwards how the app was used, to decide next year's: "I want many info to later analyze and understand how we used the app", for example whether each song landed from a presenter's tap or by itself. The user also said to decide what to log without asking, and: "if you add some info i didnt want, it is fine i simply ignore it, so more info is not harmful (unless it generates some problem like bloating excessively the file)". The engine, the relay, the link and the Mac app's supervisor write NDJSON rows to <home>/activity/; the link uploads them as `link.activity` to the GameRoom's `activity` table (created on its next wake; no migration), and `npm run activity -- export` merges them for DuckDB. The journal is untouched; how a command was given rides in its reqId (`-tap`, `-key`, `-wii`, `-mediaKey`, `-app`), so no command check changes. Anonymous only: never winners' names or notes, emails, addresses, user agents, phone ids, the coming songs, or anything tying a card to a person. The cloud first, so the night's laptop uploads from the start; an older cloud refuses the message harmlessly. The write budget's test allows 6,400 rows a night. First real check: the 22 Dec rehearsal.
+By: the user; what to log quina-musical-1f's call, as the user asked. Source: tools/activity/README.md; quina-musical-1f's hand-off note, 7 Dec. Lives in: tools/activity/README.md; requirements/operations.md › Where things run.
+
+### D599 · quina-musical-76 is the main Orchestrator; sessions report to it and it publishes their changes · 2026-12-07 · Active
+The user, to session quina-musical-76: "you are the main orchestrator, another sesion asked you during the night"; and to quina-musical-1f: "you have another orchestrator, he is the main one, you report to him and he publishes your changes with the other changes he's making". Sessions build and test in their own worktrees and report their commits, deploy order and the user's decisions to the Orchestrator, which pushes and deploys them together with its own and keeps docs/. Production operations done on the user's direct ask are reported to it at once.
+By: the user. Source: the lead's 7 Dec evening notes; quina-musical-1f's memory of 7 Dec. Builds on: D156 (relayed decisions are the user's), D485. Lives in: docs/HANDOFF.md › How the orchestrator works here; docs/team.md.
+
+### D600 · The four quality-flagged songs: #18 and #83 kept, #90 the Spanish version, #117 without its silence · 2026-12-07 · Active; done (a7311122), in R2 (36 blobs, 7 Dec)
+The user, 7 Dec: "18, 83 ok"; "90 is completely wrong, it is in another language … this is the correct one we have in the playlist" (Spotify 4bE1OpWxbtFOdNDF7rJMta); "117, the song itself has a silence until around second 24. and i think the volume is also lower. please fix it". #90 «En el Amor Todo Es Empezar» (Raffaella Carrà) was the Italian «A far l'amore comincia tu»: it is now YouTube Music's official Spanish version. #117 «Els Segadors Remix» (Pont Aeri-Chasis) starts without its 24.2 s of digital silence; its level needs no change, since every song plays at the loudness target (it measures −9.8 LUFS, louder than the target like the rest). Both were prepared again, with new provisional hooks (#90 at 73.00 s, #117 at 22.04 s, the same moment as before the cut), and pushed to R2. The songs, titles and artists are unchanged, so the cards stay as they are. Answers U238.
+By: the user (to the cards session, quina-musical-be). Source: a7311122. Lives in: data/repertoires/2026/overrides/90.json, 117.json; requirements/songs-and-cards.md › Song preparation.

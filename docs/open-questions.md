@@ -8,18 +8,6 @@ The only list of what waits on the user: decisions with the default in force mea
 
 ## Decisions
 
-### U289 · «Salta la cançó» while busy (D411)
-From the press until the next track takes over, its three busy dots take the skip icon's place, so the button never changes size and its words never move.
-- (a) The dots in the icon's place (built; the fix's recommendation).
-- (b) The dots after the words, so the button widens while busy.
-
-### U238 · Four songs flagged for quality, before the cards
-No decision is recorded for #90 and #117 (low bitrate: 117 and 114 kbps) or #18 and #83 (remix titles; data/out/repertoires/2026/quality.json). #73 and #133 were kept. A swap needs a download, prep, an R2 push and new cards before 4 Dec.
-- (a) Keep all four (the recommendation, unless one sounds bad to the user; D270 already says #117 is the right song).
-- (b) The user listens and names the ones to swap.
-
-**The user picked (b) on 28 Nov:** "i will do it now, keep a question open on what is the conclusion". Open until the user says which, if any, to swap.
-
 ### U249 · The online projector's address and login (D300)
 A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
@@ -127,14 +115,6 @@ The research (docs/research/reports/ios-install-and-app-clip.md, 27 Nov) recomme
 - (a) Pass.
 - (b) Try it, submitting within about a week.
 
-### U194 · Push notifications for 2026
-The research (docs/research/reports/push-notifications.md, 27 Nov) recommended skipping them. Then the user (27 Nov): "i think it would be nice to have push notifications, so if someone is using the phone on another app, he still gets the song. and if we make an android app, we maybe can make a nice live update notification". The research ruled out a push for each song because about 500 a night would annoy. That goes away with one notification replaced at each landing, silently (the same tag), showing the song that just landed. Android Chrome can do that with web push, with no app. iPhones get push only from a Home Screen install, which starts without the cards (the iOS research). Android's "Live Updates" style needs a native app, and the Play Store app was set aside (U197).
-- (a) Skip push for 2026.
-- (b) One silent notification per phone, updated in place at each landing, opt-in, Android first. About 3–5 days across Backend and Frontend, after the night's core is stable.
-- (c) Only the two-message version (the Descans ending, a thank-you).
-
-Order pushes (D401) will go through quina's cloud with quina's own key, on comandes's webhooks, so they share this push setup. That doesn't answer U194: song pushes are still this question.
-
 ### U195 · Do winners ever leave without collecting their prize?
 If they do, a reminder to an uncollected winner is the one push message with real value (U194), and Admin's winners list would need a "collected" mark.
 - (a) No, or very rarely.
@@ -169,17 +149,6 @@ The menu now closes on a tap outside (D279: the user reported it as a bug). Left
 - (a) It doesn't close on a tap outside, because it may be mid-pairing. The default.
 - (b) It closes too.
 
-### U181 · What the «Veus automàtiques» switch turns off (D204)
-Frontend's board (v104) has the switch on by default: «Apagat: cap veu més en tota la nit». Voices that fall due while it's off are dropped, not saved for later, since a late "15 minuts" would be wrong (D204's 60 s).
-- (a) Every voice, the round's name on «Comença la quina» included. The round fanfare's music still plays, so the presenters keep their cue before talking (D198).
-- (b) Only the timed voices: the doors and the Descans. The round's name and the goodbye still play.
-- (c) Every voice and the round fanfare too.
-
-### U176 · "repeat we're selling tickets at 3min"
-The user's words in U171's first point. The reading: one more doors line, 3 minutes before the start, saying cards are still on sale ("Últims minuts per comprar cartrons!"). Every 3 minutes would mean about 20 announcements in an hour.
-- (a) Yes, one more line at 3 minutes before the start.
-- (b) Something else (say what).
-
 ### U177 · How the remote marks the drum roll's threshold (D203)
 - (a) The 3 vibrations, like the other holds: letting go before the third stops the roll smoothly, and after it, the roll lands.
 - (b) One vibration when the threshold passes.
@@ -192,11 +161,6 @@ Today they're taps: up «tada», right an orchestra hit, down a sad trombone, le
 4. **Left: the crowd.** Held, applause swells; shaking adds cheers and whistles; letting go fades it, and past the threshold it ends in an ovation. It cues the tent to clap: the presenters' entrance, the sponsors, a winner. Among Us moves to the tablet's pad.
 
 Left out on purpose: anything that changes the song's speed or pitch, like a tape stop or a scratch, because the landings follow the song's timing.
-
-### U168 · Horari's rows from the organizers' schedule
-The organizers' list (D192) has two rows that D150's Horari doesn't: "Començem (6pm)" and "Descans + llançament".
-- (a) Horari follows the list: a "Comencem" row at 6 pm (spelled the Catalan way) after "Venda de cartrons", and the break as "Descans + llançament".
-- (b) Keep D150's rows: no start row, and the break as "Descans".
 
 ### U169 · "Tempesta" in the last round's Check
 The user on the canvas: "in this screen we can swap +candidat for tempesta". But a second card can claim during any Check: claims on the same landing share the prize, and late claims count (game-rules › Ties). "+ Candidat" (D179) is the only way to add one during a Check. The last round is now the Especial, a normal round with a Line and a Bingo.
@@ -235,7 +199,7 @@ The proposal: `npm run edition -- build 2026` assembles `data/editions/2026.json
 Pending your go on the visual theme pass across the screens. Not ready yet (25 Nov).
 
 ### U13 · Listening pass on the new sound
-Not heard yet: phrase landings, the lighter early palette and rare impacts, Signatures before the landing, the new Suspense, Aguanta's loop, vocal entries, Count-in. Things to confirm while listening, including the chaotic moments' loudness (D158); and when trying the remote, the cancel window (D148) and how long A is held before "Seguides" starts (600 ms for now):
+Not heard yet: phrase landings, the lighter early palette and rare impacts, Signatures before the landing, the new Suspense, Aguanta's loop, vocal entries, Count-in. Things to confirm while listening, including the chaotic moments' loudness (D158); and when trying the remote, the cancel window (D148) and how long A is held before "Seguides" starts (600 ms for now); since 4–7 Dec also the final-lap fanfare's minimum of 6 songs (D514, the sound session's number) and «Anunci»'s chime at +12 dB over the PA (D588):
 - **Suspense release:** it lands on the outgoing song's phrase boundary, up to about 9 s after the release. The alternative is a 2-bar boundary, about twice as fast. **Default:** the phrase.
 - **Signatures are rarer:** about 5% of transitions (38 of last year's 77 songs get one). Options: keep it; lower the automatic pick's score (0.6); pick more by hand. **Default:** keep, and pick by hand while reviewing this year's songs.
 
@@ -264,6 +228,9 @@ Asked in chat on 2026-11-25 after checking event.md against the 2025 hamper shee
 ## Tasks only the user can do
 
 - **U250 · The devices' facts for the night** (the night laptop is this MacBook Pro 16", M1 Pro, 16 GB, read from the Mac itself; still open, from the setup session's device map, temp/mac-app/device-map.md):** which phones A and B are (iPhone or Android decides whether the tablet reaches the laptop over the hotspot with USB tethering), the tablet's model, who holds it and how it charges for 5 hours, the cable from the tech's table to the stage, projector A's owner and model, the hotspot on 5 GHz. The backup remote: nothing to build until it's bought; the app's media keys (D356) also catch Bluetooth media remotes.
+
+### U302 · The live Stripe keys in comandes production · before the 22 Dec rehearsal
+The rehearsal's ordering runs on the real comandes server in Stripe live mode (D404). The user asked on 4 Dec to be reminded as the date gets closer: "remind me when the date gets closer". Done with comandes's session; comandes tells quina when production cards are on.
 
 ### U220 · Try the Wii remote on this laptop · before the tech rehearsal
 The runbook's old step (pair in System Settings) can't work, and 2025's WiimotePair fails on macOS 26 and 27 (docs/research/reports/wii-remote-mac.md). With the real remote:
@@ -301,11 +268,19 @@ Rounds in order, a card type and side per round, prize bundles, sponsors, the do
 6. The console on the actual tablet (iPad and Android) over the hotspot, then pair a phone as the tech's console. It needs iPadOS 18 / Safari 18 or Chrome 131 or newer (D293).
 7. Scanning a card on Android (a Samsung and an older phone) before the cards are printed on 4–5 Dec: the camera, the Quick Settings scanner and Google Lens. Each must open the card itself, with or without the installed app (D224).
 8. The real Wii remote: every button, the shake for Suspens, and its range from the stage to the laptop.
+9. From the 4–7 Dec batches (the handoffs' «What tests can't see»): on Android Chrome, the home's bottom fade, the order pill and the corners stay still while the URL bar slides, and the bar still hides (D595); the Historial snap with a real fling (D594); on an iPhone with Safari 18, the last row clears the toolbar, and the card morphs (D532) and the product page's `group-fold` (D545) play; a song push with its cover on Android and from the iPhone's Home Screen app (D562); the wallets' sheets and «Avisa'm» from the Home Screen app; Parlem's chime switch by finger on the tablet (D567).
 
 ### U20 · More Hold music and victory tracks
 Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/hold`, `data/media/celebration`). You'll add more.
 
 ## Answered
+
+- **U238 · Four songs flagged for quality, before the cards** (2026-12-07) → D600: (b); #18 and #83 kept, #90 replaced by its Spanish version, #117's 24 s of silence cut.
+- **U289 · «Salta la cançó» while busy (D411)** (2026-12-05) → D568: (a), the busy dots in the icon's place (the skip is now an icon-only ⏭ under «Descans | Pausa»).
+- **U168 · Horari's rows from the organizers' schedule** (2026-12-04) → D535: an opening row, «Benvinguda» (the user's "«Benvinguda» is fien"), and the break as «Descans · 10 min»: neither (a)'s «Comencem» and «Descans + llançament» nor (b).
+- **U194 · Push notifications for 2026** (2026-12-04) → D537: a push for each landed song on the phone's own cards, opt-in in Ajustos and never prompted (none of (a)–(c) as asked; the orders' pushes are D401's).
+- **U176 · "repeat we're selling tickets at 3min"** (2026-12-04): the 4 Dec recording had a 3-minute line (D508); moot since D560 (no recorded voices, 5 Dec).
+- **U181 · What the «Veus automàtiques» switch turns off (D204)** (2026-12-05): moot; D560 dropped the recorded voices and the «Veus» switch.
 
 ### U55 · Old song data on the laptop's disk → D441
 (b), plus the 24–25 Nov draft dry run's prep output (the user, 30 Nov, through quina-musical-3d).
