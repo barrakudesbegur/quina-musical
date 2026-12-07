@@ -2,7 +2,46 @@
 
 Resume the Frontend's work from this file. Keep it current at every milestone, because sessions get cleared.
 
-## Now (7 Dec 2026, early morning): the 6–7 Dec test's fixes, read this block first
+## Now (7 Dec 2026, evening): the user's picks, and the activity log shipped
+
+**Who:** quina-musical-76, which the user confirmed is the main Orchestrator ("you are the main orchestrator, another
+sesion asked you during the night"). quina-musical-1f reported its activity log to it, and it shipped with this batch.
+
+**The user's picks from the morning page** (https://claude.ai/artifact/D39EMS7L6EYs3qp4DaF6Rp):
+1. **The pad after a QR:** none of A, B or C ("NO. i do not want this ui. i really dislike it"). Built as they said
+   (`e1c3fd14`): every digit key disabled after a QR, as after the last card number, and only ⌫ works; from the first ⌫
+   the keys follow the number as if typed. No other sign (the existing `qr-found` ring still fades out).
+2. **The chime:** "2 soudns good". +12 dB kept.
+3. **Descans:** "3 a". A song cut short counts as played, as built.
+4. **comandes:** "go back to «Ningú» by itself" yes, and "tablet should be able to mark a delivery «De camí», yes. so in
+   case a waiter has the phone away, the bar can mark as de cami". comandes-19 builds both: the tablet asks «Qui se
+   l'emporta?» and sends the existing take in that waiter's name. No API or stream change, nothing in quina's subset.
+
+**The Android bottom fade, again:** "This is still not fixed. it only happens on android chrome. and the gradient snaps
+to correct position on touch up … But the corner buttons stay fixed, simply use the same approach". Last night's
+`bar-follow` (JS following `innerHeight`) doesn't work on a real phone. Helper I is redoing it with the corners'
+anchoring: a fixed layer anchored by its bottom alone carries the bottom fade's mask. It has to prove it in Android
+Chrome in the emulator, with mid-gesture frames.Not shipped yet when this was written.
+
+**The activity log** (1f's branch, rebased on 5f51eeba; design in tools/activity/README.md): the engine, the relay, the
+link and the Mac app's supervisor write a separate, never-replayed log of how the app was used. The link uploads it as
+`link.activity` to the GameRoom's new `activity` table (created on wake; no migration), and `npm run activity --
+export` merges it for DuckDB. The journal is untouched. Not yet seen: real tablet taps, the Wii remote, a real night's
+volume, the queries on DuckDB (not installed). The first real check is the 22 Dec rehearsal.
+
+**Deploy:** main a7311122. Cloud `02d226da` from fb9d8d76 (the Worker and UI of 11278b4d) after mac-v0.1.20 on
+11278b4d. A first deploy (`8f41eeef`) served 404s for new files and was rolled back within 4 minutes; details and the
+carry fix in apps/cloud/docs/deploy-plan.md. quina-musical-be's #90 and #117 overrides went out with it (data only;
+R2 done by be). Held for the user's OK on the PDFs: be's cardsJson switch e47276c6 (the real 798 cards; its ship steps
+are in be's message: rebase, cloud deploy with data/media/2026/cards cloned, check /cards/cards.json and /26/500, then
+`npm run media -- push --repertoire 2026`).
+
+**Overnight (the user away, 76 coordinating):** 1f fixes the ordering mock's flake («a pickup in parts…» under load).
+comandes-19 builds Redsys: inert until the user sets the secrets, and a request without `paymentProvider` still gets
+Stripe; quina's client reads its shape (no strict objects). Helper J logs every unsent "for the Orchestrator" note in
+docs/. Helper I does the Android fade.
+
+## Before (7 Dec 2026, early morning): the 6–7 Dec test's fixes
 
 **Who:** session quina-musical-76 led this batch: eight helpers (A–H), each in its own worktree, integrated in
 `wt-int` (the session's scratchpad). comandes-19 did comandes's half in its own repo. The user said "you, and comandes,
