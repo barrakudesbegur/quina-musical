@@ -159,15 +159,17 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
   const loader = new SongLoader(ctx);
   const holdMusic = new HoldMusic(graph);
   holdMusic.onTrack = (mood, label) => core.show && core.run(core.show.holdTrack(mood, label));
-  // The music sets (D129), each on its own player and slider; how far a Game's order has got is kept per pool and set,
-  // so a reload doesn't repeat tracks. The end's set is the breaks' tracks in their playlist order for now (U97).
-  const setPlayer = (set: MusicSet, folder: string, ordered: boolean, out: AudioNode = graph.vol[set], key: string = set) => {
-    const player = new IntervalPlayer(graph, { source: { set, folder, ordered }, out, storage: host.storage, storageKey: () => `${core.storagePrefix}.interval.${key}` });
+  // The music sets (D129), each on its own player and slider. How far a Game's order of each set has got is the machine's
+  // (journaled), so a set never repeats a track until it has played them all, over the doors and every Break, through a
+  // restart too (7 Dec 2026). The end's set is the breaks' tracks in their playlist order for now (U97). The doors play
+  // the breaks' set on their own slider (D366), on from the same place.
+  const setPlayer = (set: MusicSet, folder: string, ordered: boolean, out: AudioNode = graph.vol[set]) => {
+    const player = new IntervalPlayer(graph, { source: { set, folder, ordered }, out });
     player.onTrack = (track, at) => core.show && core.run(core.show.intervalTrack(track, at, set));
     return player;
   };
   const sets: Record<MusicSet, IntervalPlayer> = { breaks: setPlayer('breaks', 'breaks', false), pausa: setPlayer('pausa', 'pausa', false), end: setPlayer('end', 'breaks', true) };
-  const doorsPlayer = setPlayer('breaks', 'breaks', false, graph.vol.doors, 'doors');
+  const doorsPlayer = setPlayer('breaks', 'breaks', false, graph.vol.doors);
   const throwPlayer = new ThrowPlayer(graph);
   const chimePlayer = new ChimePlayer(graph);
   const drumRoll = new DrumRoll(graph);

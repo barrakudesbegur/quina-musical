@@ -52,7 +52,12 @@ test("a run's tracks: «back» steps back through them to its first, whose repor
   const graph = { ctx } as unknown as AudioGraph;
   const player = new IntervalPlayer(graph, { source: { set: 'breaks', folder: 'breaks', ordered: false }, out: ctx.createGain() as unknown as AudioNode });
   const reports: IntervalTrackNow[] = [];
-  player.onTrack = (track) => void reports.push(track);
+  // The machine's part: where the order goes on from in another run (one past the furthest track that came in).
+  let next = 0;
+  player.onTrack = (track) => {
+    reports.push(track);
+    next = Math.max(next, track.place + 1);
+  };
   const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
   /** The engine's loop: 25 ms steps, the player's tick at each, until the `n`th report (a handover on its downbeat). */
   const report = async (n: number) => {
@@ -68,7 +73,7 @@ test("a run's tracks: «back» steps back through them to its first, whose repor
   const seen = () => reports.map((r) => [r.title, r.previous]);
 
   // A Break's run: its first track, then two skips.
-  player.start({ gameId: 'g-back', run: 1000 });
+  player.start({ gameId: 'g-back', run: 1000, place: next });
   const one = await report(1);
   player.skip();
   const two = await report(2);
@@ -92,7 +97,7 @@ test("a run's tracks: «back» steps back through them to its first, whose repor
 
   // The Break picks Pausa's set and its own again (D228): the same run, so «back» still reaches what it played.
   player.stop({ fadeSec: 0.1 });
-  player.start({ gameId: 'g-back', run: 1000 });
+  player.start({ gameId: 'g-back', run: 1000, place: next });
   assert.deepEqual([(await report(7)).title, reports[6].previous], [three.title, true], 'on from where it was, with its tracks before');
   player.back();
   assert.equal((await report(8)).title, two.title);
@@ -105,11 +110,96 @@ test("a run's tracks: «back» steps back through them to its first, whose repor
 
   // The next Break: another run, nothing before its first track.
   player.stop({ fadeSec: 0.1 });
-  player.start({ gameId: 'g-back', run: 2000 });
+  player.start({ gameId: 'g-back', run: 2000, place: next });
   assert.equal((await report(10)).previous, false);
   assert.equal(player.back(), false);
   // A run started with none (Pausa's own music): always a run of its own.
   player.stop({ fadeSec: 0.1 });
-  player.start({ gameId: 'g-back' });
+  player.start({ gameId: 'g-back', place: next });
   assert.equal((await report(11)).previous, false);
+});
+
+/** A breaks' player on the fake context, the engine's loop, and the machine's part: the place another run starts at. */
+function playerRig(ctx: FakeAudioContext) {
+  // The player reads only its context from the graph, and connects its level to `out`.
+  const graph = { ctx } as unknown as AudioGraph;
+  const player = new IntervalPlayer(graph, { source: { set: 'breaks', folder: 'breaks', ordered: false }, out: ctx.createGain() as unknown as AudioNode });
+  const reports: IntervalTrackNow[] = [];
+  const rig = { player, reports, next: 0 };
+  player.onTrack = (track) => {
+    reports.push(track);
+    rig.next = Math.max(rig.next, track.place + 1);
+  };
+  return rig;
+}
+
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+/** The engine's loop: 25 ms steps, every player's tick at each, until `reports` has `n` (a handover on its downbeat). */
+async function reportOf(ctx: FakeAudioContext, player: IntervalPlayer, reports: readonly IntervalTrackNow[], n: number): Promise<IntervalTrackNow> {
+  const end = ctx.currentTime + 20;
+  while (reports.length < n) {
+    assert.ok(ctx.currentTime < end, `report ${n} never came`);
+    ctx.currentTime += 0.025;
+    player.tick();
+    for (let i = 0; i < 4; i++) await settle();
+  }
+  const r = reports[n - 1];
+  assert.ok(r);
+  return r;
+}
+
+test("7 Dec 2026: one order over the doors and every Break: no track plays again until every other has, the next pass never opens with the one that just ended, and a restarted engine goes on from the journaled place", async (t) => {
+  // The user: "the descans shuffle should be kept during intervals, so the same song doesnt play again until all other
+  // played, among all breaks."
+  const { restore } = serveSet();
+  t.after(restore);
+  const ctx = new FakeAudioContext(SR);
+  const doors = playerRig(ctx);
+  const breaks = playerRig(ctx);
+  const heard: IntervalTrackNow[] = [];
+  /** A run of `tracks` tracks on a player: started where the machine says, a skip between tracks, stopped at the end. */
+  const run = async (rig: ReturnType<typeof playerRig>, at: number, tracks: number) => {
+    rig.player.start({ gameId: 'g-bag', run: at, place: rig.next });
+    for (let i = 0; i < tracks; i++) {
+      if (i) rig.player.skip();
+      heard.push(await reportOf(ctx, rig.player, rig.reports, rig.reports.length + 1));
+      for (let k = 0; k < 8; k++) await settle(); // the next one decodes
+    }
+    rig.player.stop({ fadeSec: 0.1 });
+  };
+  // The doors (their own player and slider, D366), then the Breaks, each on from the furthest place the other reached.
+  await run(doors, 1000, 3);
+  breaks.next = doors.next;
+  await run(breaks, 2000, 1);
+  await run(breaks, 3000, 2);
+  // The engine restarts: a fresh player, at the place the journal kept (GameRecord.musicNext).
+  const restarted = playerRig(ctx);
+  restarted.next = breaks.next;
+  await run(restarted, 4000, 4);
+
+  const titles = heard.map((r) => r.title);
+  assert.deepEqual(heard.map((r) => r.place), [...Array(10).keys()], 'each track on from the one before, across runs and the restart');
+  assert.deepEqual(titles.slice(0, 5).toSorted(), SLUGS.toSorted(), 'the first pass: every track once');
+  assert.deepEqual(titles.slice(5, 10).toSorted(), SLUGS.toSorted(), 'the second pass: every track once again');
+  assert.notEqual(titles[5], titles[4], 'the second pass never opens with the track that ended the first');
+  assert.deepEqual(heard.map((r) => r.previous), [false, true, true, false, false, true, false, true, true, true], 'each run its own «back»');
+});
+
+test("7 Dec 2026: a track whose handover was planned but never came in before the set stopped is still to play: the same run (its set picked again) starts with it", async (t) => {
+  const { restore } = serveSet();
+  t.after(restore);
+  const ctx = new FakeAudioContext(SR);
+  const rig = playerRig(ctx);
+  rig.player.start({ gameId: 'g-planned', run: 1000, place: 0 });
+  const first = await reportOf(ctx, rig.player, rig.reports, 1);
+  for (let k = 0; k < 8; k++) await settle(); // the next one decodes, so the skip plans its handover at once
+  assert.equal(rig.player.skip(), true);
+  ctx.currentTime += 0.025;
+  rig.player.tick(); // planned: it comes in on the next downbeat, at least skipLeadSec ahead
+  assert.equal(rig.reports.length, 1);
+  rig.player.stop({ fadeSec: 0.1 });
+  rig.player.start({ gameId: 'g-planned', run: 1000, place: rig.next });
+  const again = await reportOf(ctx, rig.player, rig.reports, 2);
+  assert.equal(again.place, first.place + 1, 'the track that never came in');
+  assert.equal(again.previous, true, 'the same run: what it played stays');
 });

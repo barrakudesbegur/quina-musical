@@ -96,7 +96,8 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     case 'breaks':
     case 'pausa':
     case 'end':
-      sets[kind].start({ levelDb: INTERVAL.volumeDb, gameId: machine(core).gameId });
+      // From where the Game's order has got: a test's tracks aren't the night's, so they don't move it on.
+      sets[kind].start({ levelDb: INTERVAL.volumeDb, gameId: machine(core).gameId, place: machine(core).musicPlace(kind) });
       stops.push(() => sets[kind].stop({ fadeSec: fade }));
       return;
     case 'throws': {

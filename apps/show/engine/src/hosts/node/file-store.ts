@@ -1,7 +1,7 @@
-// The show process's local storage (D348): what the Chrome page keeps in localStorage (the Game journal, the music
-// sets' cursors), as one file per key under <home>/engine/<repertoire>/. Each write goes to a temporary file, is
-// fsynced, then renamed over the old one, so a crash or a power cut leaves the old value or the new one, never half of
-// one (E1: a restarted show resumes from this journal).
+// The show process's local storage (D348): what the Chrome page keeps in localStorage (the Game journal, which keeps
+// the music sets' places too), as one file per key under <home>/engine/<repertoire>/. Each write goes to a temporary
+// file, is fsynced, then renamed over the old one, so a crash or a power cut leaves the old value or the new one, never
+// half of one (E1: a restarted show resumes from this journal).
 import fs from 'node:fs';
 import path from 'node:path';
 import type { KeyValueStorage } from '../../journal-store.ts';

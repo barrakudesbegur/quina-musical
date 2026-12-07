@@ -6,7 +6,7 @@
 //   node apps/show/night/main.ts [--home DIR] [--port 5174] [--lan] [--host ADDR] [--repertoire NAME|PATH] [--test]
 //     [--fresh] [--mute] [--auto 0|1] [--pace SEC] [--queue ID,ID,…] [--sink ID|default|none]
 //     [--device-latency-ms MS] [--dist] [--dist-dir PATH] [--token TOKEN] [--started-at-ms MS]
-// --home: where the engine keeps its journal and the music sets' cursors (<home>/engine/<repertoire>/; default
+// --home: where the engine keeps its journal (<home>/engine/<repertoire>/; the music sets' places are in it; default
 //   ~/Library/Application Support/Quina). --fresh: a new Game, once (a restart after a crash omits it); the process
 //   says `gameStarted` once that Game's first journal entry is stored. --queue: a fixed Queue for test shows (it
 //   bypasses the Shuffle and keeps the journal in memory). --sink: the output device (enumerateDevices' id), the

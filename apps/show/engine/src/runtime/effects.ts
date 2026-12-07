@@ -97,7 +97,7 @@ export function apply(core: EngineCore, effect: Effect): void {
       // Another set (the breaks' as the end's begins, or Pausa's as a break switches back, D228) fades out under it.
       for (const set of MUSIC_SETS) if (set !== effect.set || effect.doors) sets[set].stop({ at: effect.at, fadeSec: effect.fadeSec });
       if (!effect.doors) doorsPlayer.stop({ at: effect.at, fadeSec: effect.fadeSec });
-      return (effect.doors ? doorsPlayer : sets[effect.set]).start({ levelDb: effect.levelDb, gameId: machine(core).gameId, from, run: effect.run });
+      return (effect.doors ? doorsPlayer : sets[effect.set]).start({ levelDb: effect.levelDb, gameId: machine(core).gameId, from, run: effect.run, place: effect.place });
     }
     case 'intervalSkip':
       if (!playerOf(core, effect.set).skip()) host.log.info(`${effect.set}: nothing to skip yet`);
@@ -143,7 +143,7 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'resumePlayback':
       return resumePlayback(core, effect);
     case 'pausaMusic':
-      if (effect.on) return sets.pausa.start({ levelDb: effect.levelDb, gameId: machine(core).gameId });
+      if (effect.on) return sets.pausa.start({ levelDb: effect.levelDb, gameId: machine(core).gameId, place: effect.place });
       return sets.pausa.stop({ at: effect.at, fadeSec: effect.fadeSec });
     case 'pauseOverlay':
       return; // the page's ("Tornem de seguida"; with the stage mounted it shows it itself)

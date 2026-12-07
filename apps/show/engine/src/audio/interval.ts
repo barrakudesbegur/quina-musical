@@ -10,6 +10,9 @@
 //   - on a skip, on the playing track's next downbeat; back to the track before (5 Dec 2026), the same.
 // A run is the set's time in one scene (a Break, the doors, the end: the machine's `run`): the tracks it played there are
 // the ones «back» goes to, through the set stopping and starting again in that run (picked again in its Break, Pausa).
+// Across runs the Game's order goes on (the user, 7 Dec 2026: "the same song doesnt play again until all other played,
+// among all breaks"): each run starts at the place the machine gives it, one past the furthest track of the set that came
+// in this Game (each report's `place`, which the machine journals, so a restarted engine goes on from there too).
 // A voice's chain: source → trim → hpf → lpf → fader → level → intervalBus, and fader → send → echo (delay ⟲
 // hpf · feedback) → return → level. A bed handed over keeps its own bus. Only the playing track and the next one
 // stay decoded.
@@ -56,12 +59,8 @@ export interface IntervalTrackNow {
   cover: string | null;
   /** This run played a track before it: `back()` goes there. */
   previous: boolean;
-}
-
-/** Somewhere to keep how far this Game's order has got, so a reload doesn't play the same tracks again. */
-export interface CursorStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
+  /** Its place in the Game's order of the set (trackAt's cursor): the machine journals how far the order has got. */
+  place: number;
 }
 
 /** One piece of music the player controls: a track, or a bed handed over. */
@@ -126,8 +125,6 @@ export class IntervalPlayer {
   private readonly buffers = new Map<string, Promise<AudioBuffer>>();
   private readonly decoded = new Map<string, AudioBuffer>();
   private readonly failed = new Set<string>();
-  private readonly storage: CursorStorage | null;
-  private readonly storageKey: () => string;
   private gameId = '';
   private seed = 0;
   /** Tracks started in this Game (the next one is trackAt(cursor)). */
@@ -148,16 +145,14 @@ export class IntervalPlayer {
 
   readonly source: IntervalSet;
 
-  /** `out`: the set's slider (graph.vol.breaks, .end, .pausa). */
-  constructor(graph: AudioGraph, { source, out, storage = null, storageKey = () => `mixer.interval.${source.set}` }: { source: IntervalSet; out: AudioNode; storage?: CursorStorage | null; storageKey?: () => string }) {
+  /** `out`: the set's slider (graph.vol.breaks, .end, .pausa, or the doors'). */
+  constructor(graph: AudioGraph, { source, out }: { source: IntervalSet; out: AudioNode }) {
     this.graph = graph;
     this.ctx = graph.ctx;
     this.source = source;
     this.level = this.ctx.createGain();
     this.level.gain.value = dbToGain(INTERVAL.volumeDb);
     this.level.connect(out);
-    this.storage = storage;
-    this.storageKey = storageKey;
   }
 
   /** Read the set's index.json and every track's JSON (tools/prep/interval.py); a track that fails its check is left out. */
@@ -197,9 +192,11 @@ export class IntervalPlayer {
   /**
    * Start the playlist. `from`: the music playing now, handed over (it goes on until the first track comes in on
    * its downbeat); without it the first track fades in. `run`: the run it plays in; the same run again goes on from the
-   * tracks it played (none: a run of its own). Already playing: only the level changes.
+   * tracks it played, from the track it left (none: a run of its own). Another run starts at `place` in the Game's order:
+   * one past the furthest track of the set that came in this Game, as the machine keeps it. Already playing: only the
+   * level changes.
    */
-  start({ levelDb = INTERVAL.volumeDb, gameId = '', from = null, run = null }: { levelDb?: number; gameId?: string; from?: Handoff | null; run?: number | null } = {}): void {
+  start({ levelDb = INTERVAL.volumeDb, gameId = '', from = null, run = null, place }: { levelDb?: number; gameId?: string; from?: Handoff | null; run?: number | null; place: number }): void {
     if (this.active) {
       this.setVolume(levelDb);
       if (from) this.releaseBed(from, INTERVAL.fadeInSec);
@@ -209,8 +206,11 @@ export class IntervalPlayer {
     this.skipWanted = false;
     this.backWanted = false;
     const generation = ++this.generation;
-    this.useGame(gameId);
-    if (run === null || run !== this.run) this.firstCursor = null;
+    const sameRun = !this.useGame(gameId) && run !== null && run === this.run;
+    if (!sameRun) {
+      this.firstCursor = null;
+      this.cursor = Math.max(0, Math.floor(place));
+    }
     this.run = run;
     const now = this.ctx.currentTime;
     this.level.gain.cancelScheduledValues(now);
@@ -249,7 +249,10 @@ export class IntervalPlayer {
     p.linearRampToValueAtTime(dbToGain(db), now + Math.max(0.01, seconds));
   }
 
-  /** Leave: everything fades out from `at` while its low-pass closes, so a build or other music comes out of it. */
+  /**
+   * Leave: everything fades out from `at` while its low-pass closes, so a build or other music comes out of it. A track
+   * whose handover was planned but hasn't come in by then never played: the order goes on from it.
+   */
   stop({ at = this.ctx.currentTime, fadeSec = 1.2 }: { at?: number; fadeSec?: number } = {}): void {
     if (!this.active) return;
     this.active = false;
@@ -257,6 +260,8 @@ export class IntervalPlayer {
     this.skipWanted = false;
     this.backWanted = false;
     const t = Math.max(at, this.ctx.currentTime);
+    const p = this.pending;
+    if (p && p.handover.at > t) this.cursor = this.current?.track ? this.current.cursor + 1 : p.incoming.cursor;
     const voices = [this.current, this.pending?.incoming, this.pending?.outgoing].filter((v): v is Voice => v != null);
     this.current = null;
     this.pending = null;
@@ -352,24 +357,15 @@ export class IntervalPlayer {
   }
 
   // ---------------------------------------------------------------------------------------------- the order
-  private useGame(gameId: string): void {
-    if (gameId === this.gameId && this.seed) return;
+  /** The Game's order (its seed); true when the Game changed (or the first time). */
+  private useGame(gameId: string): boolean {
+    if (gameId === this.gameId && this.seed) return false;
     this.gameId = gameId;
     this.seed = gameSeed(gameId || String(Date.now()));
     this.cursor = 0;
     this.firstCursor = null;
-    try {
-      const saved = this.storage?.getItem(this.storageKey());
-      const [savedGame, savedCursor] = saved?.split('|') ?? [];
-      if (gameId && savedGame === gameId && Number.isInteger(Number(savedCursor))) this.cursor = Math.max(0, Number(savedCursor));
-    } catch {}
-  }
-
-  private saveCursor(): void {
-    if (!this.gameId) return;
-    try {
-      this.storage?.setItem(this.storageKey(), `${this.gameId}|${this.cursor}`);
-    } catch {}
+    this.run = null;
+    return true;
   }
 
   /** The track at a place in the order. The end's set plays the playlist's order, so the first song after the close is
@@ -442,7 +438,6 @@ export class IntervalPlayer {
     this.automate(handover.automation, incoming, outgoing);
     this.firstCursor ??= cursor;
     this.cursor = cursor + 1;
-    this.saveCursor();
     this.pending = { handover, incoming, outgoing };
     // The one after it starts decoding now; it is needed in a couple of minutes, or at the next skip.
     const after = this.nextTrack();
@@ -482,7 +477,7 @@ export class IntervalPlayer {
     if (!track || !this.onTrack) return;
     const count = this.tracks.length;
     const previous = this.previousCursor(voice.cursor) !== null;
-    this.onTrack({ title: track.title, artist: track.artist, index: (voice.cursor % count) + 1, count, cover: intervalCoverUrl(this.source.folder, track), previous }, at);
+    this.onTrack({ title: track.title, artist: track.artist, index: (voice.cursor % count) + 1, count, cover: intervalCoverUrl(this.source.folder, track), previous, place: voice.cursor }, at);
   }
 
   // ---------------------------------------------------------------------------------------------- voices

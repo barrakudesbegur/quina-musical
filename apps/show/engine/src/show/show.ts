@@ -488,6 +488,9 @@ export interface IntervalMusicEffect {
    * its Break, put back after a silence, back to its Break from an intro) keeps the tracks it played there, which
    * `intervalBack` goes back to; another run starts with none. */
   run: number;
+  /** Where another run starts in the Game's order of the set: one past the furthest track of it that came in this Game
+   * (`Show.musicNext`), so no track plays again until all have (7 Dec 2026). */
+  place: number;
   /** The doors (D366): the break playlist on the doors' slider. */
   doors?: true;
 }
@@ -575,13 +578,16 @@ export interface ResumePlaybackEffect {
   setsLevelDb: number;
 }
 /** The Pausa set on its own player, in or out. */
-export interface PausaMusicEffect {
+export type PausaMusicEffect = {
   type: 'pausaMusic';
-  on: boolean;
   at: number;
   fadeSec: number;
   levelDb: number;
-}
+} & (
+  /** On: `place` is where it starts in the Game's order of Pausa's set (as IntervalMusicEffect's). */
+  | { on: true; place: number }
+  | { on: false }
+);
 /** Every volume slider (D139, percent; vocabulary.ts volumeDb), gliding to its new level. */
 /** The sound test (D229): `kind` on a loop at its slider's level, or null to stop. `songIds`: songs whose snippets
  * stand in for the songs and the Check; `parlemDb`: the Parlem duck, for songsParlem. */
@@ -982,6 +988,9 @@ export class Show {
   scene: ShowScene = 'before';
   /** The journal time of the last scene change (0: none yet). */
   sceneSinceMs = 0;
+  /** Each music set's order, as far as it has got this Game (the journal's `music.track`, GameRecord.musicNext). The doors'
+   * music counts as the breaks' set (D366): one order for the doors and every Break. */
+  musicNext: Partial<Record<MusicSet, number>> = {};
   /** Pausa, and when it started (audio clock). */
   pause: { sinceMs: number; since: number } | null = null;
   /** The Pausa set's track playing, while Pausa is on. */
@@ -1112,6 +1121,7 @@ export class Show {
     };
     this.takeVolumes(this.game);
     if (AUTO_SOUNDS.some((k) => !this.game.autoSounds[k])) this.pushVolumes();
+    if (restore?.musicNext) this.musicNext = { ...restore.musicNext };
     // Its effects wait for the runtime's first flush().
     if (restore?.round) {
       this.restore(restore, restore.round);
@@ -1948,6 +1958,7 @@ export class Show {
       winners: this.winners.map((w) => ({ ...w })),
       prizesRevealed: this.prizesRevealed.map((r) => ({ ...r })),
       playedBefore: [...this.playedBefore],
+      ...(Object.keys(this.musicNext).length ? { musicNext: { ...this.musicNext } } : {}),
       round: !this.roundInJournal ? null : {
         number: this.round.number,
         kind: this.round.kind,
@@ -2098,7 +2109,7 @@ export class Show {
   /** The doors play the break playlist (D366), on the doors' slider, from the unlock until the night starts; ducked while
    * Parlem is on there (Q13). */
   startDoorsMusic() {
-    this.out.push({ type: 'intervalMusic', set: 'breaks', at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, doors: true });
+    this.out.push({ type: 'intervalMusic', set: 'breaks', at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, place: this.musicPlace('breaks'), doors: true });
     this.bed = 'interval';
     this.bedSet = 'breaks';
     this.holdMusic = false;
@@ -2161,7 +2172,7 @@ export class Show {
     }
     // The Descans (its set, D228's pick kept) and the end.
     const set: MusicSet = this.scene === 'after' ? 'end' : this.bedSet;
-    this.out.push({ type: 'intervalMusic', set, at: now, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs });
+    this.out.push({ type: 'intervalMusic', set, at: now, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, place: this.musicPlace(set) });
     this.bed = 'interval';
     this.bedSet = set;
   }
@@ -3139,7 +3150,7 @@ export class Show {
       this.bed = 'intro';
       this.holdMusic = false;
     } else if (before.bed === 'interval') {
-      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs });
+      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, place: this.musicPlace(before.bedSet) });
       this.bed = 'interval';
       this.bedSet = before.bedSet;
       this.holdMusic = false;
@@ -4387,7 +4398,7 @@ export class Show {
   playIntervalMusic(set: MusicSet) {
     this.flowHold('music');
     if (this.bed === 'interval' && this.bedSet === set) return;
-    this.out.push({ type: 'intervalMusic', set, at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs });
+    this.out.push({ type: 'intervalMusic', set, at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, place: this.musicPlace(set) });
     this.current = null;
     this.holdMusic = false;
     this.bed = 'interval';
@@ -4414,13 +4425,24 @@ export class Show {
    * comes after the music gave way is ignored. Pausa's set (D129) plays for Pausa (`pausaNow`) and for a break that
    * picked it (D228, `intervalNow`): one player, so its reports go to whichever is on.
    */
-  intervalTrack(track: Omit<IntervalTrackInfo, 'sinceMs'> & { previous: boolean }, at = this.env.now(), set: MusicSet = this.bedSet): Effect[] {
+  intervalTrack(track: Omit<IntervalTrackInfo, 'sinceMs'> & { previous: boolean; place: number }, at = this.env.now(), set: MusicSet = this.bedSet): Effect[] {
     const info = { title: track.title, artist: track.artist, index: track.index, count: track.count, cover: track.cover, sinceMs: Math.round(this.env.toEpochMs(at)), previous: track.previous };
     if (set === 'pausa' && this.pause) this.pausaNow = info;
     else if (this.bed === 'interval' && this.bedSet === set) this.intervalNow = info;
     else return this.flush();
+    // Further along the set's order than any track before it (not one «back» went to): the order goes on after it, in
+    // every later run and after a restart. A sound test's tracks never get here.
+    if (track.place >= this.musicPlace(set)) {
+      this.musicNext[set] = track.place + 1;
+      this.journal({ kind: 'music.track', set, place: track.place });
+    }
     this.emitState();
     return this.flush();
+  }
+
+  /** Where a music set's next run starts in the Game's order: one past the furthest track of it that came in this Game. */
+  musicPlace(set: MusicSet): number {
+    return this.musicNext[set] ?? 0;
   }
 
   /**
@@ -4739,7 +4761,7 @@ export class Show {
     this.pausaNow = this.bed === 'interval' && this.bedSet === 'pausa' ? this.intervalNow : null;
     this.out.push({ type: 'pausePlayback', at: now, fadeSec: PAUSA.fadeOutSec });
     // D128: "the Pausa music plays low, as if in Parlem": the set's level under the Parlem duck (the songsParlem slider).
-    this.out.push({ type: 'pausaMusic', on: true, at: now, fadeSec: PAUSA.musicFadeInSec, levelDb: INTERVAL.volumeDb + this.parlemDb() });
+    this.out.push({ type: 'pausaMusic', on: true, at: now, fadeSec: PAUSA.musicFadeInSec, levelDb: INTERVAL.volumeDb + this.parlemDb(), place: this.musicPlace('pausa') });
     this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
   }
 

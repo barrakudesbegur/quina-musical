@@ -81,7 +81,8 @@ function assertOnTheOne(h: Handover) {
 
 // ---------------------------------------------------------------------------------------------- the order
 test('the order: every track once per cycle, no repeat across cycles, the same for the same Game', () => {
-  for (const count of [1, 2, 5, 17]) {
+  // 50 and 37: the 2026 Descans and Pausa sets (data/out/interval), every track reachable in each pass.
+  for (const count of [1, 2, 5, 17, 37, 50]) {
     const seed = gameSeed(`g-2026-11-24-${count}`);
     const played = Array.from({ length: count * 4 }, (_, cursor) => trackAt(count, seed, cursor));
     for (let cycle = 0; cycle < 4; cycle++) {
@@ -341,10 +342,11 @@ test('the show: each moment\'s music (D129), the intro track, the breaks\' and t
   assert.ok(!skip.some((e) => e.type === 'emit'), 'nothing changes until the next track takes over');
   const at = h.clock.t + 0.4;
   const cover = '/intervalcovers/breaks/cupcake-carpe.jpg';
-  const reported = h.show.intervalTrack({ title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover, previous: false }, at, 'end');
+  const reported = h.show.intervalTrack({ title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover, previous: false, place: 2 }, at, 'end');
+  h.log.push(...reported); // the runtime runs a report's effects (its journal entry among them)
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'end', track: { title: 'cupcake.', artist: 'Carpe', index: 3, count: 17, cover, sinceMs: Math.round(h.env.toEpochMs(at)), previous: false } });
   assert.ok(reported.some((e) => e.type === 'emit' && e.message.type === 'state'));
-  h.show.intervalTrack({ title: 'stale', artist: '', index: 1, count: 9, cover: null, previous: false }, at, 'breaks');
+  h.show.intervalTrack({ title: 'stale', artist: '', index: 1, count: 9, cover: null, previous: false, place: 0 }, at, 'breaks');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'cupcake.', 'another set\'s report is ignored');
 
   // A new round from the end screen: its intro, then its Shuffle under the intro track.
@@ -424,7 +426,7 @@ test("5 Dec 2026: «back» (intervalBack) goes where the state says a track play
   // The user: "in breaks there's a next song button, can you also add a prev song button? … it disables when there's no
   // prev song. it does a transition, as clicking next does."
   const h = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false } });
-  const track = (title: string, previous: boolean) => ({ title, artist: 'A', index: 1, count: 9, cover: null, previous });
+  const track = (title: string, previous: boolean) => ({ title, artist: 'A', index: 1, count: 9, cover: null, previous, place: 0 });
   const doors = find(h.send('unlock'), 'intervalMusic');
   assert.deepEqual([doors?.doors, doors?.run], [true, h.show.sceneSinceMs], "the doors' run: their scene's start");
   // Nothing plays yet, then the run's first track: nothing before it.
@@ -533,6 +535,49 @@ test("D228: in a break the presenters pick the breaks' set or Pausa's; each brea
   assert.equal(find(h.advance(0.05), 'intervalMusic')?.set, 'breaks');
 });
 
+test("7 Dec 2026: one order of each set for the night: the doors and every Break go on from the furthest Descans track that came in, Pausa the same; journaled (music.track), so a restarted engine goes on from there", () => {
+  // The user: "the descans shuffle should be kept during intervals, so the same song doesnt play again until all other
+  // played, among all breaks." The doors play the Descans set too (D366): one order with the Breaks.
+  const h = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false } });
+  const track = (place: number, previous: boolean, title = `T${place}`) => ({ title, artist: 'A', index: (place % 9) + 1, count: 9, cover: null, previous, place });
+  const report = (place: number, previous: boolean, set: 'breaks' | 'pausa', title?: string) => h.log.push(...h.show.intervalTrack(track(place, previous, title), h.clock.t, set));
+  const music = () => journalOf(h.log).flatMap((e) => (e.kind === 'music.track' ? [[e.set, e.place]] : []));
+  const doors = find(h.send('unlock'), 'intervalMusic');
+  assert.deepEqual([doors?.doors, doors?.place], [true, 0], 'a new Game: the doors open the order');
+  report(0, false, 'breaks');
+  report(1, true, 'breaks');
+  report(2, true, 'breaks');
+  // «back» to a track before: the order doesn't go back with it.
+  h.send('intervalBack');
+  report(1, true, 'breaks', 'T1 again');
+  assert.deepEqual(music(), [['breaks', 0], ['breaks', 1], ['breaks', 2]]);
+
+  // The first Break: on from the doors' furthest track; Pausa over it, on its own set's order.
+  h.send('roundIntro');
+  h.advance(60);
+  h.show.startInterval();
+  assert.deepEqual(find(h.advance(0.05), 'intervalMusic')?.place, 3);
+  report(3, false, 'breaks');
+  const on = find(h.send('pause', { on: true }), 'pausaMusic');
+  assert.deepEqual(on?.on && on.place, 0);
+  report(0, false, 'pausa', 'Lofi');
+  h.send('pause', { on: false });
+  const twice = find(h.send('pause', { on: true }), 'pausaMusic');
+  assert.deepEqual(twice?.on && twice.place, 1, "Pausa again: on from its set's furthest track");
+  h.send('pause', { on: false });
+  // A report the state ignores (a sound test's, or late) moves nothing.
+  h.log.push(...h.show.intervalTrack(track(7, true), h.clock.t, 'end'));
+  assert.deepEqual(music(), [['breaks', 0], ['breaks', 1], ['breaks', 2], ['breaks', 3], ['pausa', 0]]);
+
+  // The engine restarts in the Break: the journal's record says where each order goes on.
+  const record = replayJournal(journalOf(h.log));
+  assert.deepEqual([record.musicNext, h.show.record().musicNext], [{ breaks: 4, pausa: 1 }, { breaks: 4, pausa: 1 }]);
+  const again = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false }, restore: record });
+  assert.deepEqual([again.show.musicPlace('breaks'), again.show.musicPlace('pausa'), again.show.musicPlace('end')], [4, 1, 0]);
+  // Its click (the page's unlock) puts the Break's music back: on from the furthest Descans track.
+  assert.equal(find(again.send('unlock'), 'intervalMusic')?.place, 4);
+});
+
 test("D228: a break playing Pausa's set names its track (the console's «Ara sona» and «Salta la cançó»); Pausa over it and out of it keeps naming what plays", () => {
   const h = setup({ seed: 4, settings: { autoAdvance: false } });
   h.send('unlock');
@@ -543,10 +588,10 @@ test("D228: a break playing Pausa's set names its track (the console's «Ara son
   const sinceMs = (at: number) => Math.round(h.env.toEpochMs(at));
   const one = { title: 'Lofi One', artist: 'Pausa', index: 1, count: 6, cover: null, previous: false };
   const at = h.clock.t + 0.4;
-  const reported = h.show.intervalTrack(one, at, 'pausa');
+  const reported = h.show.intervalTrack({ ...one, place: 0 }, at, 'pausa');
   assert.ok(reported.some((e) => e.type === 'emit' && e.message.type === 'state'));
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: { ...one, sinceMs: sinceMs(at) } }, "the break's own track, though Pausa is off");
-  h.show.intervalTrack({ ...one, title: 'stale' }, at, 'breaks');
+  h.show.intervalTrack({ ...one, title: 'stale', place: 0 }, at, 'breaks');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Lofi One', "the breaks' set's late report is ignored");
 
   // Pausa over it: the same player plays on with no new report, so its track is still named right after.
@@ -554,19 +599,19 @@ test("D228: a break playing Pausa's set names its track (the console's «Ara son
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: { ...one, sinceMs: sinceMs(at) } });
   const two = { ...one, title: 'Lofi Two', index: 2, previous: true };
   const at2 = h.clock.t + 0.4;
-  h.show.intervalTrack(two, at2, 'pausa');
+  h.show.intervalTrack({ ...two, place: 1 }, at2, 'pausa');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Lofi Two');
   // Out of it: the track Pausa reported plays on as the break's.
   h.send('pause', { on: false });
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: { ...two, sinceMs: sinceMs(at2) } });
   assert.deepEqual(find(h.send('intervalSkip'), 'intervalSkip'), { type: 'intervalSkip', set: 'pausa' });
   const three = { ...one, title: 'Lofi Three', index: 3, previous: true };
-  h.show.intervalTrack(three, h.clock.t + 0.4, 'pausa');
+  h.show.intervalTrack({ ...three, place: 2 }, h.clock.t + 0.4, 'pausa');
   assert.equal(h.show.snapshot().intervalMusic?.track?.title, 'Lofi Three');
 
   // Back to the breaks' set: Pausa's set's reports are stale now.
   h.send('intervalSet', { set: 'breaks' });
-  h.show.intervalTrack({ ...one, title: 'stale' }, h.clock.t + 0.4, 'pausa');
+  h.show.intervalTrack({ ...one, title: 'stale', place: 0 }, h.clock.t + 0.4, 'pausa');
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'breaks', track: null });
 });
 
@@ -728,7 +773,7 @@ test("Q13: Parlem at the doors and on the end screen ducks their music as in the
 test("Parlem at the doors, in the Break and on the end screen holds no track: the set moves on under it; a round's song in Parlem still Repeats (the user, 5 Dec 2026)", () => {
   // "When in parlem during a break (or start and end), the songs dont need to loop. the loop is only meant for the round
   // songs that cannot be disclosed if presenter is not expecting it, but the other music pools they can play normally."
-  const track = (title: string) => ({ title, artist: 'A', index: 2, count: 50, cover: null, previous: true });
+  const track = (title: string) => ({ title, artist: 'A', index: 2, count: 50, cover: null, previous: true, place: 1 });
   /** Parlem on over the scene's set for 10 minutes, the runtime's next track coming in under it. */
   const playsOn = (h: Harness, set: 'breaks' | 'end', where: string) => {
     const on = h.send('hold', { on: true, duck: true });
