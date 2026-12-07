@@ -74,6 +74,17 @@ export const LINK = Object.freeze({
   stateEveryMs: 250,
   /** Wait this long for an ack before sending the same upload again. */
   ackTimeoutMs: 10_000,
+  /**
+   * The activity log's uploads (laptop/activity-upload.ts, `link.activity`): one batch (at most ACTIVITY_BATCH_MAX rows,
+   * `activityBatchBytes` of JSON) at most this often, and only while no journal upload waits. A backlog of a night's
+   * 10,000 rows goes up in some 12 minutes, under the GameRoom's activity budget (WRITE_GUARD.activityRowsPerMin).
+   */
+  activityEveryMs: 15_000,
+  activityBatchBytes: 512 * 1024,
+  /** The cloud answered `later` (its breaker, its budget, a busy day): the next batch waits this long. */
+  activityLaterMs: 60_000,
+  /** The link's `upload.lagged` row: journal entries waiting for the cloud this long. */
+  uploadLaggedMs: 30_000,
 });
 
 /** The media sync (laptop/media-sync.ts, `npm run media -- push|pull`). */

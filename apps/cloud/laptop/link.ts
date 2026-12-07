@@ -24,6 +24,10 @@
 // Nothing the relay or the cloud sends can stop the process: a handler that throws is logged (once a minute per kind)
 // and the link carries on, since a supervisor restarting it would only meet the same message again. A journal copy the
 // disk refuses is kept in memory and still uploaded (journal-copy.ts), and said loudly until the disk takes it.
+//
+// With a `home`, it also uploads the laptop's activity log (`<home>/activity/`, activity-upload.ts), after the journal and
+// never in its way, and writes its own rows there (src 'link': cloud.connected, cloud.dropped, upload.lagged and
+// upload.caughtUp; tools/activity/README.md).
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -36,6 +40,8 @@ import { CLOUD_PLAN_FILE, LOCAL_PLAN_FILE, readStoredPlan, type StoredPlan } fro
 import { fetchPlanMedia } from './plan-media.ts';
 import { JournalCopy } from './journal-copy.ts';
 import { Uploader, type UploaderState } from './uploader.ts';
+import { ActivityLog } from '../../show/night/activity-log.ts';
+import { ACTIVITY_ACKS_FILE, ActivityUpload } from './activity-upload.ts';
 
 export interface LinkOptions {
   /** The relay's WebSocket, for example ws://localhost:5174/ws. */
@@ -57,6 +63,14 @@ export interface LinkOptions {
   phonesEveryMs?: number;
   /** How often the plan's images are fetched again while one is still missing and the cloud is online. */
   mediaRetryMs?: number;
+  /**
+   * The Quina home whose `activity/` folder holds the laptop's activity log (main.ts: `--home`, by default the data
+   * root, `<home>/data/link` being the link's folder): uploaded, and this link's own rows written there. Null: no
+   * activity log (the tests' links).
+   */
+  home?: string | null;
+  /** The activity uploads' pace (tests shorten it): LINK.activityEveryMs. */
+  activityEveryMs?: number;
 }
 
 /** The phones on the feed are read this often while the cloud is online: a glance on a chip, one request each. */
@@ -149,6 +163,14 @@ export class CloudLink {
   private fetchingMedia = false;
   private mediaAgain = false;
   private mediaMissingSinceMs: number | null = null;
+  /** The activity log: its uploads and this link's own rows (null without a home). */
+  private readonly activity: ActivityUpload | null;
+  private readonly activityLog: ActivityLog | null;
+  /** When the cloud's socket last closed after being open (for cloud.connected's msOffline). */
+  private cloudDroppedAtMs: number | null = null;
+  /** Journal entries waiting for the cloud since (upload.lagged), and whether that was written. */
+  private laggingSinceMs: number | null = null;
+  private lagWritten = false;
 
   constructor(options: LinkOptions) {
     this.options = {
@@ -159,10 +181,17 @@ export class CloudLink {
       reconnectCapMs: LINK.reconnectCapMs,
       phonesEveryMs: PHONES_EVERY_MS,
       mediaRetryMs: MEDIA_RETRY_MS,
+      home: null,
+      activityEveryMs: LINK.activityEveryMs,
       ...options,
     };
     this.journal = new JournalCopy(options.dataDir);
     this.uploader = new Uploader(this.journal);
+    const home = this.options.home;
+    this.activityLog = home ? new ActivityLog({ home, src: 'link', log: (line) => this.log(line) }) : null;
+    this.activity = home
+      ? new ActivityUpload({ dir: path.join(home, 'activity'), acksFile: path.join(options.dataDir, ACTIVITY_ACKS_FILE), log: (line) => this.log(line), everyMs: this.options.activityEveryMs })
+      : null;
   }
 
   start(): void {
@@ -317,6 +346,7 @@ export class CloudLink {
         this.cloudOpenedAtMs = this.options.now();
         this.cloudState = 'online';
         this.log('cloud: connected');
+        this.row({ kind: 'cloud.connected', attempt: this.cloudAttempt, msOffline: this.cloudDroppedAtMs === null ? null : this.cloudOpenedAtMs - this.cloudDroppedAtMs });
         this.sendHello();
         this.sendLinkCloud();
         void this.readPhones();
@@ -342,7 +372,13 @@ export class CloudLink {
       ws.terminate();
     });
     ws.on('close', (code, reason) => {
-      this.guarded('cloud close', () => this.forgetCloud(ws, code));
+      this.guarded('cloud close', () => {
+        if (this.cloudOpenedAtMs) {
+          this.cloudDroppedAtMs = this.options.now();
+          this.row({ kind: 'cloud.dropped', code, msOnline: this.cloudDroppedAtMs - this.cloudOpenedAtMs });
+        }
+        this.forgetCloud(ws, code);
+      });
       this.retryCloud(code, reason);
     });
     ws.on('error', () => {
@@ -354,6 +390,7 @@ export class CloudLink {
   private forgetCloud(ws: WebSocket, code: number): void {
     if (this.cloud === ws) this.cloud = null;
     this.uploader.disconnected();
+    this.activity?.disconnected();
     // Those consoles are gone until the cloud says otherwise (its next cloud.consoles, after the welcome).
     if (this.consoleIds.length > 0) this.keepConsoleIds([]);
     this.cloudPlan = null;
@@ -407,6 +444,8 @@ export class CloudLink {
         this.log(`cloud: CONFLICT at entry ${message.seq}: ${message.detail}. Uploads stopped; resume this Game by hand (docs/deploy-plan.md)`);
         return;
       case 'cloud.refused':
+        // An older cloud that doesn't know link.activity: the activity upload says so once and stops for this connection.
+        if (message.seq === null && this.activity?.refused(message.detail)) return;
         this.log(`cloud: refused: ${message.detail}`);
         if (message.seq !== null) this.uploader.stop(`the cloud refused entry ${message.seq}: ${message.detail}`);
         return;
@@ -438,6 +477,9 @@ export class CloudLink {
       case 'cloud.notice':
         this.notice = { text: typeof message.notice === 'string' ? message.notice : null };
         return this.sendLinkCloud();
+      case 'cloud.activityAck':
+        this.activity?.ack(message, now);
+        return this.pumpActivity();
       case 'cloud.consoles': {
         const before = this.consoles;
         this.consoles = message.count;
@@ -637,11 +679,43 @@ export class CloudLink {
     this.lastSentAtMs = this.options.now();
   }
 
+  /**
+   * The next batch of the activity log, if any is due: only while the cloud is online and no journal upload waits (the
+   * journal always goes first; activity-upload.ts paces the rest).
+   */
+  private pumpActivity(): void {
+    if (!this.activity || this.cloud?.readyState !== WebSocket.OPEN) return;
+    const rows = this.activity.next(this.options.now(), this.uploader.busy());
+    if (rows) this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.activity', rows, sentAtMs: this.options.now() });
+  }
+
+  /** One of this link's own activity rows (never throws; nothing without a home). */
+  private row(fields: { kind: string } & Record<string, unknown>): void {
+    this.activityLog?.write({ ...fields, gameId: this.journal.currentGameId });
+  }
+
+  /** upload.lagged once journal entries waited LINK.uploadLaggedMs for the cloud, and upload.caughtUp when none wait again. */
+  private watchLag(now: number): void {
+    const pending = this.uploader.pending();
+    if (pending === 0) {
+      if (this.lagWritten && this.laggingSinceMs !== null) this.row({ kind: 'upload.caughtUp', msLagged: now - this.laggingSinceMs });
+      this.laggingSinceMs = null;
+      this.lagWritten = false;
+      return;
+    }
+    this.laggingSinceMs ??= now;
+    if (this.lagWritten || now - this.laggingSinceMs < LINK.uploadLaggedMs) return;
+    this.lagWritten = true;
+    this.row({ kind: 'upload.lagged', pending, waitingMs: now - this.laggingSinceMs, cloud: this.cloudState, uploader: this.uploader.state.kind });
+  }
+
   /** Every second: resend an unanswered upload, keep the connection known to be alive, and (every 5 s) write
    * `<dataDir>/status.json` for the preflight, which must not connect as a second laptop to find out. */
   private tick(): void {
     this.pump();
+    this.pumpActivity();
     const now = this.options.now();
+    this.watchLag(now);
     // A hole in the journal copy (the show page wrote entries before this link heard them) is asked for again
     // until it's filled: a request skipped by the 5-second limit isn't lost, so the cloud never waits for the
     // next entry to catch up (it used to miss a round's intro at the start of a Game).

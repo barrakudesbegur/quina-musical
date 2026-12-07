@@ -41,10 +41,17 @@ person. Phones are counted, never followed.
 ## Where rows are written
 
 On the laptop, `apps/show/night/activity-log.ts` writes `<home>/activity/<src>-<start>-<sessionId>.ndjson`: the
-laptop's copy is the archive. The link uploads every file there to the cloud (`link.activity`, batches of 200,
-acked by `(src, sessionId, seq)`; an older cloud refuses the unknown message without a seq, which the link only
-logs). The cloud keeps them in its `activity` table (a non-essential kind for the write breaker) and writes rows of
-its own. `GET /api/activity` gives them back as NDJSON.
+laptop's copy is the archive. The link uploads every file there to the cloud (`apps/cloud/laptop/activity-upload.ts`:
+`link.activity`, batches of 200, acked by `(src, sessionId, seq)`; an older cloud refuses the unknown message without
+a seq, which the link only logs). It tails the files (a torn last line waits until it's whole), sends a batch only
+while no journal upload waits and at most every 15 s, and keeps what the cloud acked in
+`<home>/data/link/activity-acks.json`, so a restart doesn't send everything again. Its home is `--home`, by default the
+data root (`QUINA_ROOT`, the Mac app's home). The cloud keeps them in its `activity` table (the write breaker's own
+`activity` kind: skipped while tripped, at most 1,000 rows a minute, never counted towards a trip, and none once the
+day's usage reaches its warning share; the cloud then answers `later` and the link sends them again) and writes rows of
+its own. `GET /api/activity` gives them back as NDJSON, in key order (src, sessionId, seq), a page at a time:
+`?since=<atMs>&game=<gameId>&src=<src>&limit=<≤5000>`, and `&cursor=` the page before's `x-activity-next` header (none on
+the last page). People and the laptop's service token may read it.
 
 ## What is recorded
 
@@ -79,22 +86,29 @@ calibrate, setOutput, setSetting…), `remote.button` (Wii: button, held ms, the
 
 ### Link (`src: 'link'`)
 
-`cloud.connected`, `cloud.dropped` (msOnline), `upload.lagged` (journal entries waiting over 30 s).
+`cloud.connected` (attempt, msOffline), `cloud.dropped` (code, msOnline), `upload.lagged` (journal entries waiting
+over 30 s: pending, waitingMs, the cloud's state), `upload.caughtUp` (msLagged, once none wait again).
 
 ### Cloud (`src: 'cloud'`)
 
-`phones.sampled` every 60 s while anything is connected (phones connected, accepted, cards followed, distinct cards,
-connects and disconnects in the minute), `console.connected`/`console.left` (label only), `admin.action` (plan saved,
-notice, sounds default, resume, ordering link or sync; never the email), `link.online`/`link.offline`,
-`breaker.tripped`.
+`phones.sampled` every 60 s while anything is connected (phones, phonesWithCards, cardsFollowed, distinctCards,
+connects and disconnects since the last sample, countedFromMs, consoles, projectors, linkOnline). The GameRoom has no
+timer of its own: it samples on its requests and messages, so with only phones connected it samples as they come and
+go. Its rows are the session `gauge`, numbered by the minute (epoch ms / 60,000), so a GameRoom that wakes in a minute
+already sampled writes nothing: the one session whose seq has gaps. `console.connected`/`console.left` (label, role, msConnected), `admin.action` (`action`: plan.saved, notice.set,
+sounds.set, game.resumed, ordering.linkSaved, ordering.synced; `by` a role: organizer, laptop, dev, console, link; never
+the email), `link.online` (the link's anonymous clientId, lastSeq, offsetMs)/`link.offline` (why, msOnline),
+`breaker.tripped` (the minute's count and top statements).
 
 Not recorded here: orders and payments live in comandes's own database, which keeps every order with its times;
 export them from there and join on time.
 
 ## Analysis
 
-`npm run activity -- export [--cloud https://…] [--game <gameId>]` writes `data/out/activity/<date>/` with
-`activity.ndjson` (laptop files merged with the cloud's), `journal.ndjson` and `queries.sql`, a starting set of
+`npm run activity -- export [--cloud https://…|--no-cloud] [--game <gameId>] [--home <Quina home>] [--since <time>]`
+writes `data/out/activity/<date>/` with `activity.ndjson` (laptop files merged with the cloud's, each row once),
+`journal.ndjson` (from the laptop's own journal copies, since `/api/export` is for people only; winners' names left
+out) and `queries.sql` (this folder's), a starting set of
 DuckDB queries (`duckdb -c ".read queries.sql"`): songs per round by trigger and via, the auto-advance override rate,
 time in Hold/Parlem/Pausa, claims and check times, transitions used, refused commands, phones over the night,
 health problems. Write and check the queries against the 22 Dec rehearsal's log.

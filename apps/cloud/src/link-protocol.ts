@@ -13,6 +13,9 @@
 //                                newer than the cloud's: the cloud takes it if it passes checkGamePlan for its edition
 //                  link.notice   the phones' «Avís» from a console on the laptop's relay (protocol notice.ts), or null
 //                                to clear it: the cloud takes it as Admin's PUT /api/notice, and answers cloud.notice
+//                  link.activity the laptop's activity log rows (tools/activity/README.md), at most ACTIVITY_BATCH_MAX;
+//                                the cloud stores them (skipping a row that fails checkActivityRow) and answers
+//                                cloud.activityAck. An older cloud refuses it (cloud.refused, seq null): the link only logs it
 //   cloud → link   cloud.welcome the cloud's edition, and the last entry it has for the hello's Game
 //                  cloud.ack     the last entry it has after an upload (send from ackSeq + 1)
 //                  cloud.need    entries are missing: send again from fromSeq
@@ -30,12 +33,17 @@
 //                                a copy: cloud-plan.json, which the relay pushes to the laptop's screens)
 //                  cloud.journal entries the link asked for, or Admin's resume pushed, in chunks (`done` on the last)
 //                  cloud.resume  Admin's manual resume: the show page should resume this Game (then cloud.journal)
+//                  cloud.activityAck the highest seq stored for each session of a link.activity, or `later` when the cloud
+//                                kept none of it for now (its write breaker, its activity budget): the link sends it again
+//                                later. An older link never sends link.activity, so never hears it
 //                  cloud.notice  the phones' «Avís» (null: none): on the link's hello, after every change (Admin's, a
 //                                console's), and in answer to each link.notice; the link hands it to the relay in its
 //                                protocol `link.cloud`, for the consoles' menu. An older link ignores it
 // Close codes: 4001 another laptop connected (this one stops reconnecting), 4002 silent for too long,
 // 4400 a malformed hello.
 import {
+  ACTIVITY_BATCH_MAX,
+  ACTIVITY_SOURCES,
   PROTOCOL_VERSION,
   WIN_KINDS,
   isEvent,
@@ -127,7 +135,15 @@ export interface LinkNotice {
   sentAtMs: number;
 }
 
-export type LinkMessage = LinkHello | LinkJournal | LinkEvent | LinkPing | LinkFetch | LinkPlan | LinkNotice;
+/** Rows of the laptop's activity log (protocol activity.ts), in each session's seq order; the cloud checks each one. */
+export interface LinkActivity {
+  v: ProtocolVersion;
+  type: 'link.activity';
+  rows: unknown[];
+  sentAtMs: number;
+}
+
+export type LinkMessage = LinkHello | LinkJournal | LinkEvent | LinkPing | LinkFetch | LinkPlan | LinkNotice | LinkActivity;
 
 export interface CloudWelcome {
   v: ProtocolVersion;
@@ -246,7 +262,20 @@ export interface CloudNotice {
   nowMs: number;
 }
 
-export type CloudMessage = CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume | CloudNotice;
+/** What the cloud stored of a link.activity: the highest seq per session (stored now or before). */
+export interface CloudActivityAck {
+  v: ProtocolVersion;
+  type: 'cloud.activityAck';
+  acked: { src: (typeof ACTIVITY_SOURCES)[number]; sessionId: string; seq: number }[];
+  /** Rows of the upload that failed their check: skipped, never sent again. */
+  skipped: number;
+  /** Nothing was stored for now (the write breaker is tripped, the activity budget is spent, or the day's usage is high):
+   * send it again later. */
+  later: boolean;
+  nowMs: number;
+}
+
+export type CloudMessage = CloudActivityAck | CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume | CloudNotice;
 
 export const CLOSE = Object.freeze({
   /** Another laptop connected and took over: don't reconnect. */
@@ -296,6 +325,11 @@ export function checkLinkMessage(value: unknown): LinkCheck {
       // The length is the GameRoom's check (setNotice), as for Admin's PUT, so both refuse with the same words.
       if (!(value.notice === null || typeof value.notice === 'string')) return { ok: false, error: 'notice must be null or a text' };
       return { ok: true, message: value as unknown as LinkNotice };
+    case 'link.activity':
+      // Each row is checked by the GameRoom (domain/activity.ts readActivityBatch): a bad one is skipped, never the batch.
+      if (!Array.isArray(value.rows)) return { ok: false, error: 'rows must be a list' };
+      if (value.rows.length > ACTIVITY_BATCH_MAX) return { ok: false, error: `at most ${ACTIVITY_BATCH_MAX} rows per link.activity` };
+      return { ok: true, message: value as unknown as LinkActivity };
     default:
       return { ok: false, error: `unknown message type ${String(value.type)}` };
   }
@@ -368,5 +402,5 @@ export function linkMessage<M extends LinkMessage>(body: Omit<M, 'v' | 'sentAtMs
 /** Accept a message from the cloud on the laptop. It trusts the cloud for the fields. */
 export function isCloudMessage(value: unknown): value is CloudMessage {
   if (!isRecord(value) || value.v !== PROTOCOL_VERSION || typeof value.type !== 'string') return false;
-  return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.journal', 'cloud.resume', 'cloud.notice'].includes(value.type);
+  return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.journal', 'cloud.resume', 'cloud.notice', 'cloud.activityAck'].includes(value.type);
 }

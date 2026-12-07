@@ -3,7 +3,7 @@
 import type { AccessRule } from '../access.ts';
 import { ORDERING_ROUTES, type OrderingRouteName } from '../ordering/route-table.ts';
 
-export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health' | 'macRelease' | OrderingRouteName;
+export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health' | 'macRelease' | 'activity' | OrderingRouteName;
 
 export interface Route {
   name: RouteName;
@@ -66,6 +66,12 @@ export const ROUTES: Readonly<Record<string, Route>> = Object.freeze({
   /** Connections, messages and rows since the GameRoom last woke, today's usage against the free plan's daily limits, and the laptop link's lag (admins, the preflight, the load test). */
   // Counts only (no names, no Queue): the laptop's preflight reads today's usage against the free limits too.
   '/api/stats': { name: 'stats', websocket: false, access: ANYONE_SIGNED_IN, methods: GET },
+  /**
+   * The activity log (tools/activity/README.md) as NDJSON, a page at a time in key order: `?since=<atMs>&game=<gameId>&src=`
+   * filter it, `limit` (≤ 5,000) and `cursor` (the page before's `x-activity-next`) page it. Anonymous rows only, so the
+   * laptop's token may read it too: `npm run activity -- export` merges it with the laptop's files.
+   */
+  '/api/activity': { name: 'activity', websocket: false, access: ANYONE_SIGNED_IN, methods: GET },
   /** Signed in (the laptop's preflight, organizers): the cloud's clock, edition and current Game. */
   '/api/ping': { name: 'ping', websocket: false, access: ANYONE_SIGNED_IN, methods: GET },
   /**

@@ -28,6 +28,10 @@ export interface RoomStats {
   rowsWritten: number;
   /** Sockets closed for sending far too much (domain/rate-cap.ts). */
   floodsClosed: number;
+  /** The activity log's uploads (link.activity): rows taken, rows skipped for failing their check, uploads answered `later`. */
+  activityStored: number;
+  activityBad: number;
+  activityLater: number;
 }
 
 /**

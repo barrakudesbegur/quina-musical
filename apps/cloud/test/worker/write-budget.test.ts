@@ -30,6 +30,9 @@ type Stats = RoomStats & {
  * plus a quarter again, 7,700; the Free plan's 100,000 a day is some 16 such nights. A refused upload or event fails the
  * test (it would write nothing, and hide from the budget). On 730bb9de's parent this test fails at 00:00 UTC (the usage
  * counter's loop).
+ * The activity log (tools/activity/README.md) adds the cloud's own rows: the phones' gauge, one row a minute (some 249
+ * here), inside the budget; the laptop's uploaded activity rows aren't played here (some 5,000–10,000 a night, at most
+ * WRITE_GUARD.activityRowsPerMin, never counted towards the breaker's trip).
  */
 const NIGHT_BUDGET_ROWS = 7_700;
 

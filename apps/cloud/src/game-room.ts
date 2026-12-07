@@ -11,10 +11,14 @@
 //
 // SQLite: `journal` (game_id, seq) → canonical entry JSON, `snapshot` (one row), and `projector` (the latest drum
 // snapshot and screens, for a projector page that arrives after a hibernation). On wake the GameRoom reads
-// the snapshot only; it reads a Game's history back only to switch to another Game or to export.
+// the snapshot only; it reads a Game's history back only to switch to another Game or to export. `activity` keeps the
+// activity log (tools/activity/README.md, domain/activity.ts): the laptop's uploaded rows and the cloud's own, never read
+// by the night, given back by GET /api/activity.
 import { DurableObject } from 'cloudflare:workers';
 import {
+  checkActivityRow,
   DEFAULT_SIDE,
+  type ActivityRow,
   NOTICE_SET_TYPE,
   PROTOCOL_VERSION,
   noticeNowMessage,
@@ -56,6 +60,22 @@ import { WRITE_GUARD, WriteGuard, statementOf, type Statement, type WriteGuardSt
 import { FLOOD_CLOSE, MessageRate, floodReason, type CappedRole } from './domain/rate-cap.ts';
 import { TRY_AGAIN_CLOSE } from './domain/close-codes.ts';
 import { ingest } from './domain/ingest.ts';
+import {
+  ACTIVITY_INSERT,
+  activityColumns,
+  activityPageSql,
+  actorOf,
+  CloudActivityLog,
+  consoleLabel,
+  formatActivityCursor,
+  newActivitySessionId,
+  PhoneGauge,
+  readActivityBatch,
+  type ActivityActor,
+  type ActivityPage,
+  type ActivityQuery,
+  type CloudActivityFields,
+} from './domain/activity.ts';
 import { ServedBuild } from './domain/served-build.ts';
 import { breakOfRecord, projectEntry, projectEvent, type ProjectionContext } from './domain/projection.ts';
 import {
@@ -68,7 +88,7 @@ import {
   type PublicSnapshot,
   type PublicState,
 } from '@quina/protocol';
-import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkNotice, type LinkPlan } from './link-protocol.ts';
+import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkActivity, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkNotice, type LinkPlan } from './link-protocol.ts';
 import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
 import { devHostsOf } from './ordering/link.ts';
 import { PublicConfigStore } from './ordering/public-config-store.ts';
@@ -134,6 +154,21 @@ const SCHEMA_STEPS: readonly SchemaStep[] = [
       at_ms REAL NOT NULL,
       cursor TEXT NOT NULL,
       PRIMARY KEY (game_id, seq)
+    ) WITHOUT ROWID`,
+  },
+  // The activity log (domain/activity.ts): one row per (src, session_id, seq), the row's JSON as it came. No other index
+  // (each would be one more row written per row); GET /api/activity pages through it in key order.
+  {
+    table: 'activity',
+    sql: `CREATE TABLE IF NOT EXISTS activity (
+      src TEXT NOT NULL,
+      session_id TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      at_ms REAL NOT NULL,
+      kind TEXT NOT NULL,
+      game_id TEXT,
+      row TEXT NOT NULL,
+      PRIMARY KEY (src, session_id, seq)
     ) WITHOUT ROWID`,
   },
 ];
@@ -265,7 +300,18 @@ export class GameRoom extends DurableObject<RoomEnv> {
   private journalDelayMs: number | null = null;
 
   /** The write circuit breaker (domain/write-guard.ts): its counts live in memory only, never in SQLite. */
-  private readonly writes = new WriteGuard(Date.now(), { error: (line) => console.error(line), info: (line) => console.log(line) });
+  private readonly writes = new WriteGuard(Date.now(), {
+    error: (line) => console.error(line),
+    info: (line) => console.log(line),
+    // The trip's row, after the statement that tripped it (never inside its transaction), written whatever the breaker says.
+    tripped: ({ counted, top }) => queueMicrotask(() => void this.cloudRow({ kind: 'breaker.tripped', counted, top }, true)),
+  });
+  /** When this GameRoom woke (the cloud's activity rows' monoMs). */
+  private readonly wokeAtMs = Date.now();
+  /** The cloud's own activity log rows (src 'cloud'): a session per wake. */
+  private readonly activityLog = new CloudActivityLog(newActivitySessionId(), this.wokeAtMs);
+  /** The phones' gauge, written once a minute while anything is connected (`phones.sampled`). */
+  private readonly gauge = new PhoneGauge(Date.now());
   /** Each SQL text as the breaker sees it, parsed once. */
   private readonly statements = new Map<string, Statement>();
   /** The usage counter's saves waiting to be written, by day (saveUsage): never inside a transaction. */
@@ -353,6 +399,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
   /** One request into the GameRoom (a WebSocket upgrade, a call from the Worker, an alarm), for today's usage. */
   private counted(): void {
     this.usage?.count('requests', 1, Date.now());
+    this.sampleActivity(Date.now());
     // The phones' /ordering.json in D1, again once due after D1 refused it (ordering/room.ts).
     this.ordering.called();
   }
@@ -381,6 +428,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     server.serializeAttachment({ role: 'phone', cards, connectedAtMs: Date.now() } satisfies PhoneAttachment);
     this.send(server, this.snapshotMessage());
     this.stats.phonesAccepted += 1;
+    this.gauge.connected();
     this.usage.phones(this.sockets('phone').length, Date.now());
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -432,6 +480,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.usage.count('wsMessagesIn', 1, now);
     const attachment = ws.deserializeAttachment() as Attachment;
     if (!this.withinCap(ws, attachment.role, now)) return;
+    this.sampleActivity(now);
     try {
       if (attachment.role === 'phone') {
         this.stats.phoneMessagesIn += 1; // phones send nothing; whatever arrives is ignored
@@ -483,6 +532,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (!check.ok) return this.refuse(ws, check.error, null);
     const link = check.message;
     const show: ShowAttachment = { ...attachment, lastSeenMs: now, offsetMs: nextClockOffset(attachment.offsetMs, now, link.sentAtMs) };
+    const firstHello = link.type === 'link.hello' && attachment.clientId === null;
     if (link.type === 'link.hello') show.clientId = link.clientId;
     else if (show.clientId === null) return ws.close(CLOSE.badHello, 'say link.hello first');
     ws.serializeAttachment(show);
@@ -490,7 +540,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const ctx: ProjectionContext = { toCloudMs: (ms) => toCloudMs(ms, show.offsetMs) };
     switch (link.type) {
       case 'link.hello':
-        return this.onHello(ws, link);
+        this.onHello(ws, link);
+        if (firstHello) this.cloudRow({ kind: 'link.online', clientId: link.clientId, helloGameId: link.gameId, lastSeq: link.lastSeq, offsetMs: show.offsetMs });
+        return;
       case 'link.journal':
         return this.onJournal(ws, link, ctx);
       case 'link.event':
@@ -501,6 +553,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
         return this.onLinkPlan(ws, link, ctx, now);
       case 'link.notice':
         return this.onLinkNotice(ws, link);
+      case 'link.activity':
+        return this.onActivity(ws, link);
       case 'link.ping':
         return;
     }
@@ -513,8 +567,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
       // already closed
     }
     const attachment = ws.deserializeAttachment() as Attachment | null;
-    if (attachment?.role === 'show' && this.sockets('show').every((other) => other === ws)) this.markOffline(Date.now());
-    if (attachment?.role === 'console') this.consolesChanged(ws);
+    if (attachment?.role === 'show' && this.sockets('show').every((other) => other === ws)) this.markOffline(Date.now(), `closed ${code}`);
+    if (attachment?.role === 'phone') this.gauge.disconnected();
+    if (attachment?.role === 'console') {
+      if (attachment.clientId !== null) {
+        this.cloudRow({ kind: 'console.left', label: consoleLabel(attachment.clientId), role: attachment.consoleRole, msConnected: Date.now() - attachment.connectedAtMs });
+      }
+      this.consolesChanged(ws);
+    }
     if (attachment?.role === 'projector' && attachment.screenId !== null) this.screensChanged(ws);
   }
 
@@ -540,7 +600,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
         else latest = Math.max(latest, lastSeenMs);
       }
       if (latest > 0) next = latest + CLOUD.showSilenceMs;
-      else this.markOffline(now);
+      else this.markOffline(now, 'silent');
       try {
         next = Math.min(next, (await this.ordering.alarm(now)) ?? Number.POSITIVE_INFINITY);
       } catch (error) {
@@ -599,7 +659,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
   /** The phones' «Avís» from a console on the laptop's relay: as Admin's PUT; setNotice answers it (cloud.notice). */
   private onLinkNotice(ws: WebSocket, link: LinkNotice): void {
-    const saved = this.setNotice(link.notice);
+    const saved = this.setNotice(link.notice, 'link');
     if (!saved.ok) this.refuse(ws, `link.notice: ${saved.error}`, null);
   }
 
@@ -858,6 +918,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
       const clientId = typeof m.clientId === 'string' && m.clientId.length > 0 && m.clientId.length <= 60 ? m.clientId : null;
       if (!isConsoleRole(m.role) || !clientId) return ws.close(CLOSE.badHello, 'a console says hello as tablet or admin, with a clientId');
       ws.serializeAttachment({ ...attachment, consoleRole: m.role, clientId } satisfies ConsoleAttachment);
+      // Its label and role only: never its Access identity.
+      if (attachment.clientId === null) this.cloudRow({ kind: 'console.connected', label: consoleLabel(clientId), role: m.role });
       if (this.lastState) this.send(ws, this.lastState);
       this.send(ws, JSON.stringify(this.planMessage()));
       this.send(ws, JSON.stringify(noticeNowMessage(this.room.feed.state.notice)));
@@ -869,7 +931,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     // take (too long) is dropped; the console's field never sends one.
     if (m.type === NOTICE_SET_TYPE) {
       const notice = readNoticeSet(parsed);
-      if (notice) this.setNotice(notice.text);
+      if (notice) this.setNotice(notice.text, 'console');
       return;
     }
     // The test tools stay on the laptop: refused here, so they never reach the show laptop.
@@ -971,9 +1033,13 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { ...this.room, feed: { seq: this.room.feed.seq + 1, state: applyPublic(this.room.feed.state, changes) } };
   }
 
-  private markOffline(now: number): void {
+  private markOffline(now: number, why: string): void {
     try {
-      if (this.room.feed.state.link.online) this.publish([{ kind: 'link', link: { online: false, sinceMs: now } }]);
+      const link = this.room.feed.state.link;
+      if (link.online) {
+        this.publish([{ kind: 'link', link: { online: false, sinceMs: now } }]);
+        this.cloudRow({ kind: 'link.offline', why, msOnline: now - link.sinceMs });
+      }
     } catch (error) {
       this.logEvery('link offline', `the laptop's «offline» wasn't saved: ${errorText(error)}`);
     }
@@ -1022,8 +1088,16 @@ export class GameRoom extends DurableObject<RoomEnv> {
    * it. Checked with the protocol's checkGamePlan, for this edition only. Everyone gets it; the plan it replaces
    * goes to the history.
    */
-  setPlan(json: unknown, base: PlanVersion): PlanSave {
+  setPlan(json: unknown, base: PlanVersion, identity: string | null = null): PlanSave {
     this.counted();
+    const saved = this.savePlan(json, base);
+    const by = identity === null ? null : actorOf(identity);
+    if (saved.ok) this.adminRow('plan.saved', by, { ok: true, title: saved.plan.title, savedAtMs: saved.savedAtMs });
+    else this.adminRow('plan.saved', by, { ok: false, stale: saved.stale === true, errors: saved.errors.length });
+    return saved;
+  }
+
+  private savePlan(json: unknown, base: PlanVersion): PlanSave {
     const own = this.planSavedAtMs();
     if (base !== own) {
       return { ok: false, stale: true, savedAtMs: own, errors: [`plan: changed since this save's version (${base ?? 'none'}); it is ${own ?? 'none'} now: load it again`] };
@@ -1150,7 +1224,11 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const savedAtMs = Math.min(ctx.toCloudMs(link.savedAtMs), now);
     const own = this.planSavedAtMs();
     const same = JSON.stringify(plan) === JSON.stringify(this.room.plan ?? null);
-    if (!same && (own === null || savedAtMs > own)) return this.adoptPlan(plan, savedAtMs, { keepReplaced: true });
+    if (!same && (own === null || savedAtMs > own)) {
+      this.adoptPlan(plan, savedAtMs, { keepReplaced: true });
+      this.adminRow('plan.saved', 'link', { ok: true, title: plan.title, savedAtMs });
+      return;
+    }
     this.reply(ws, { type: 'cloud.plan', plan: this.room.plan ?? null, savedAtMs: own });
   }
 
@@ -1259,8 +1337,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
    * Admin's manual resume: make `gameId` the current Game and hand its whole journal to the laptop, which keeps
    * it for the show page to resume from. History is never rewritten; to go back in a Game, the show uses Back.
    */
-  resumeGame(gameId: string, by: string): ResumeResult {
+  resumeGame(gameId: string, by: string, identity: string | null = null): ResumeResult {
     this.counted();
+    const resumed = this.resume(gameId, by);
+    this.adminRow('game.resumed', identity === null ? null : actorOf(identity), resumed.ok ? { ok: true, resumedGameId: gameId, seq: resumed.seq, laptopOnline: resumed.laptopOnline } : { ok: false, resumedGameId: gameId });
+    return resumed;
+  }
+
+  private resume(gameId: string, by: string): ResumeResult {
     const seq = Number(this.rows('SELECT MAX(seq) AS seq FROM journal WHERE game_id = ?', gameId)[0]?.seq ?? 0);
     if (!seq) return { ok: false, error: `no Game ${gameId} in edition ${this.env.EDITION}` };
     if (this.room.game?.gameId !== gameId) this.switchGame(gameId);
@@ -1287,14 +1371,20 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { notice: this.room.feed.state.notice, soundsDefault: this.room.feed.state.soundsDefault };
   }
 
-  setNotice(notice: unknown): SettingSave {
+  /** The phones' «Avís»: from Admin (`identity`, the Worker's), a console through the cloud, or the laptop's link. */
+  setNotice(notice: unknown, from: string | 'console' | 'link' | null = null): SettingSave {
     this.counted();
+    const by: ActivityActor | null = from === 'console' || from === 'link' ? from : from === null ? null : actorOf(from);
     if (notice !== null && (typeof notice !== 'string' || notice.trim().length > CLOUD.maxNoticeLength)) {
+      this.adminRow('notice.set', by, { ok: false });
       return { ok: false, error: `notice must be null or a text of at most ${CLOUD.maxNoticeLength} characters` };
     }
     const text = typeof notice === 'string' && notice.trim() ? notice.trim() : null;
-    if (text !== this.room.feed.state.notice) this.publishSaved([{ kind: 'notice', notice: text }]);
+    const changed = text !== this.room.feed.state.notice;
+    if (changed) this.publishSaved([{ kind: 'notice', notice: text }]);
     this.tellNotice();
+    // The text is public (every phone shows it).
+    this.adminRow('notice.set', by, { ok: true, changed, notice: text });
     return { ok: true };
   }
 
@@ -1309,10 +1399,12 @@ export class GameRoom extends DurableObject<RoomEnv> {
     for (const show of this.sockets('show')) this.reply(show, { type: 'cloud.notice', notice });
   }
 
-  setSoundsDefault(soundsDefault: unknown): SettingSave {
+  setSoundsDefault(soundsDefault: unknown, identity: string | null = null): SettingSave {
     this.counted();
     if (typeof soundsDefault !== 'boolean') return { ok: false, error: 'soundsDefault must be true or false' };
-    if (soundsDefault !== this.room.feed.state.soundsDefault) this.publishSaved([{ kind: 'sounds', soundsDefault }]);
+    const changed = soundsDefault !== this.room.feed.state.soundsDefault;
+    if (changed) this.publishSaved([{ kind: 'sounds', soundsDefault }]);
+    this.adminRow('sounds.set', identity === null ? null : actorOf(identity), { ok: true, changed, soundsDefault });
     return { ok: true };
   }
 
@@ -1329,9 +1421,11 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return this.ordering.linkNow();
   }
 
-  setOrderingLink(body: unknown): Promise<LinkSave> {
+  async setOrderingLink(body: unknown): Promise<LinkSave> {
     this.counted();
-    return this.ordering.saveLink(body);
+    const saved = await this.ordering.saveLink(body);
+    this.adminRow('ordering.linkSaved', null, saved.ok ? { ok: true } : { ok: false, issues: saved.issues.length });
+    return saved;
   }
 
   orderingStatus(): Promise<OrderingStatus> {
@@ -1339,9 +1433,11 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return this.ordering.status();
   }
 
-  syncOrdering(): Promise<OrderingStatus> {
+  async syncOrdering(): Promise<OrderingStatus> {
     this.counted();
-    return this.ordering.syncNow();
+    const status = await this.ordering.syncNow();
+    this.adminRow('ordering.synced', null, {});
+    return status;
   }
 
   getStats(): RoomStats & { today: UsageReport; writes: WriteGuardState; link: { online: boolean; lastSeenAgoMs: number | null; journalDelayMs: number | null } } {
@@ -1364,6 +1460,104 @@ export class GameRoom extends DurableObject<RoomEnv> {
       writes,
       link: { online: Boolean(show), lastSeenAgoMs: lastSeenMs === null ? null : now - lastSeenMs, journalDelayMs: this.journalDelayMs },
     };
+  }
+
+  // ---- the activity log (tools/activity/README.md, domain/activity.ts) ---------------------------------------
+  /**
+   * The laptop's rows: each checked (a bad one skipped and counted, never the batch), stored once by their id, and the
+   * highest seq of each session acked. Nothing is stored while the write breaker is tripped, past the activity budget or
+   * once the day's usage reaches its warning share: then `later`, and the link sends them again.
+   */
+  private onActivity(ws: WebSocket, upload: LinkActivity): void {
+    const batch = readActivityBatch(upload.rows);
+    if (batch.bad > 0) {
+      this.stats.activityBad += batch.bad;
+      this.logEvery('activity bad', `link.activity: ${batch.bad} row(s) skipped (${batch.firstError ?? 'bad'})`);
+    }
+    if (batch.rows.length > 0 && !this.storeActivity(batch.rows, false)) {
+      this.stats.activityLater += 1;
+      return this.reply(ws, { type: 'cloud.activityAck', acked: [], skipped: batch.bad, later: true });
+    }
+    this.stats.activityStored += batch.rows.length;
+    this.reply(ws, { type: 'cloud.activityAck', acked: batch.acked, skipped: batch.bad, later: false });
+  }
+
+  /** Store rows (INSERT OR IGNORE, one transaction). False when they weren't: refused for now, or SQLite failed. Never throws. */
+  private storeActivity(rows: readonly { row: ActivityRow; json: string }[], force: boolean): boolean {
+    const now = Date.now();
+    try {
+      if (!force) {
+        // The night's own writes come first: past the day's warning share the activity log waits for the next day.
+        if (usageReport(this.usage.read(now), now).level !== 'ok') return false;
+        if (!this.writes.mayWriteActivity(rows.length, now)) return false;
+      }
+      this.ctx.storage.transactionSync(() => {
+        for (const { row, json } of rows) this.rows(ACTIVITY_INSERT, ...activityColumns(row, json));
+      });
+      return true;
+    } catch (error) {
+      this.logEvery('activity', `activity rows weren't stored (the link sends them again): ${errorText(error)}`);
+      return false;
+    }
+  }
+
+  /**
+   * One of the cloud's own rows (src 'cloud'); whether it was written. `force`: even while the breaker is tripped (its own
+   * trip's row). Never throws.
+   */
+  private cloudRow(fields: CloudActivityFields, force = false): boolean {
+    try {
+      const row = this.activityLog.next(fields, Date.now(), this.room.game?.gameId ?? null);
+      const check = checkActivityRow(row);
+      if (!check.ok) {
+        this.logEvery('activity row', `a cloud ${fields.kind} row wasn't written: ${check.error}`);
+        return false;
+      }
+      if (!this.storeActivity([{ row, json: JSON.stringify(row) }], force)) return false;
+      this.activityLog.wrote(row);
+      return true;
+    } catch (error) {
+      this.logEvery('activity row', `a cloud ${fields.kind} row wasn't written: ${errorText(error)}`);
+      return false;
+    }
+  }
+
+  /** An Admin action (or a console's or the link's «Avís», the link's plan): who as a role only, never an email. */
+  private adminRow(action: string, by: ActivityActor | null, fields: Record<string, unknown>): void {
+    this.cloudRow({ kind: 'admin.action', action, by, ...fields });
+  }
+
+  /**
+   * The phones' gauge, once a minute while anything is connected: tried on the first request, message or close of each
+   * minute (the GameRoom has no timer of its own, so with only phones connected it samples as they come and go). Its row
+   * is keyed by the minute (domain/activity.ts PHONE_GAUGE_SESSION), so a wake in a minute already sampled writes nothing.
+   */
+  private sampleActivity(now: number): void {
+    try {
+      if (!this.gauge.newMinute(now)) return;
+      const phones = this.sockets('phone');
+      const consoles = this.consoles().length;
+      const projectors = this.projectors().length;
+      const linkOnline = this.sockets('show').length > 0;
+      if (phones.length === 0 && consoles === 0 && projectors === 0 && !linkOnline) return;
+      const cards = phones.map((ws) => (ws.deserializeAttachment() as PhoneAttachment).cards);
+      const row = this.gauge.row(this.gauge.sample(now, cards, { consoles, projectors, linkOnline }), now, this.wokeAtMs, this.room.game?.gameId ?? null);
+      // Not written (the breaker, the budget): the counts go on, into the next minute's.
+      if (this.storeActivity([{ row, json: JSON.stringify(row) }], false)) this.gauge.taken(now);
+    } catch (error) {
+      this.logEvery('activity gauge', `the phones' gauge wasn't sampled: ${errorText(error)}`);
+    }
+  }
+
+  /** GET /api/activity: a page of rows in key order (domain/activity.ts activityPageSql). */
+  activityPage(query: ActivityQuery): ActivityPage {
+    this.counted();
+    const { sql, bindings } = activityPageSql(query);
+    const found = this.rows(sql, ...bindings);
+    const page = found.slice(0, query.limit);
+    const last = page.at(-1);
+    const next = found.length > query.limit && last ? formatActivityCursor({ src: String(last.src), sessionId: String(last.session_id), seq: Number(last.seq) }) : null;
+    return { rows: page.map((r) => String(r.row)), next };
   }
 
   // ---- storage ---------------------------------------------------------------------------------------------
@@ -1656,5 +1850,8 @@ function newStats(sinceMs: number): RoomStats {
     rowsRead: 0,
     rowsWritten: 0,
     floodsClosed: 0,
+    activityStored: 0,
+    activityBad: 0,
+    activityLater: 0,
   };
 }

@@ -12,6 +12,10 @@
 //   most one every `snapshotEveryMs`, the latest kept in memory meanwhile (the broadcasts to phones carry on).
 // - `optional`: what the room can do without: today's usage row, and the projector pages' rows (the latest drum
 //   snapshot and screens, for a page that arrives after a hibernation). Skipped while tripped.
+// - `activity`: the activity log's rows (tools/activity/README.md: the laptop's uploads and the cloud's own rows). Never
+//   needed for the night: skipped while tripped, and held to its own budget (`activityRowsPerMin`) so a laptop's backlog
+//   can't crowd the rest; not counted towards a trip either (a skipped batch comes again, and must not keep it tripped).
+//   The GameRoom also skips them once the day's usage reaches its warning share (domain/usage.ts WARN_SHARE).
 // - `essential`: everything else (the plan and its history, media, the schema, an alarm), always written.
 import { SlidingCount } from './sliding-count.ts';
 
@@ -33,11 +37,17 @@ export const WRITE_GUARD = Object.freeze({
   snapshotEveryMs: 5_000,
   logEveryMs: 60_000,
   topStatements: 5,
+  /**
+   * The activity log's rows the GameRoom writes in any minute, at most (mayWriteActivity): the link sends a batch of up
+   * to 200 at most every 15 s (LINK.activityEveryMs), 800 a minute while it catches up with a backlog; a night's normal
+   * flow is some 40 a minute.
+   */
+  activityRowsPerMin: 1_000,
 });
 
 export type WriteGuardLimits = typeof WRITE_GUARD;
 
-export type WriteKind = 'journal' | 'snapshot' | 'optional' | 'essential';
+export type WriteKind = 'journal' | 'snapshot' | 'optional' | 'activity' | 'essential';
 
 /** A SQL statement as the breaker sees it: its verb and table ("INSERT journal"), and the kind of write (null: a read). */
 export interface Statement {
@@ -45,7 +55,7 @@ export interface Statement {
   kind: WriteKind | null;
 }
 
-const TABLE_KINDS: Readonly<Record<string, WriteKind>> = { journal: 'journal', snapshot: 'snapshot', usage: 'optional', projector: 'optional' };
+const TABLE_KINDS: Readonly<Record<string, WriteKind>> = { journal: 'journal', snapshot: 'snapshot', usage: 'optional', projector: 'optional', activity: 'activity' };
 
 const WRITE_RE = /^\s*(INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+(?:TABLE|INDEX)(?:\s+IF\s+NOT\s+EXISTS)?|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX)(?:\s+IF\s+EXISTS)?)\s+["`]?(\w+)/i;
 
@@ -69,6 +79,8 @@ export interface WriteGuardState {
   lastMinute: { rowsWritten: number; counted: number };
   /** Since the GameRoom woke: rows written, optional writes skipped and snapshot saves put off. */
   sinceWake: { sinceMs: number; rowsWritten: number; skipped: number; deferred: number };
+  /** The activity log's rows: written in the last minute, and rows not written since the GameRoom woke (tripped, or over budget). */
+  activity: { lastMinute: number; skippedSinceWake: number };
   /** The statements that wrote (or tried to) most in the last minute, most first. */
   top: { statement: string; rows: number; skipped: number }[];
   limits: { tripRows: number; clearRows: number; windowMs: number; quietMs: number; snapshotEveryMs: number };
@@ -85,6 +97,8 @@ export interface WriteGuardLog {
   error: (line: string) => void;
   /** It cleared (console.log). */
   info: (line: string) => void;
+  /** It tripped: the last minute's count and top statements, for the activity log's `breaker.tripped` row. */
+  tripped?: (trip: { counted: number; top: WriteGuardState['top'] }) => void;
 }
 
 const SILENT: WriteGuardLog = { error: () => {}, info: () => {} };
@@ -95,6 +109,8 @@ export class WriteGuard {
   private readonly sinceMs: number;
   private readonly written: SlidingCount;
   private readonly counted: SlidingCount;
+  private readonly activity: SlidingCount;
+  private activitySkipped = 0;
   private readonly statements = new Map<string, PerStatement>();
   private trippedAtMs: number | null = null;
   private lastTripAtMs: number | null = null;
@@ -111,6 +127,7 @@ export class WriteGuard {
     this.sinceMs = nowMs;
     this.written = new SlidingCount(limits.windowMs);
     this.counted = new SlidingCount(limits.windowMs);
+    this.activity = new SlidingCount(limits.windowMs);
   }
 
   isTripped(nowMs: number): boolean {
@@ -123,6 +140,18 @@ export class WriteGuard {
     if (!this.isTripped(nowMs)) return true;
     this.skipped += 1;
     this.attempted(statement, nowMs);
+    return false;
+  }
+
+  /**
+   * May `rows` of the activity log be written now? Not while tripped, nor past `activityRowsPerMin` in the last minute.
+   * Those not written are counted apart, never towards a trip: the link sends them again later.
+   */
+  mayWriteActivity(rows: number, nowMs: number): boolean {
+    if (rows <= 0) return true;
+    if (!this.isTripped(nowMs) && this.activity.sum(nowMs) + rows <= this.limits.activityRowsPerMin) return true;
+    this.activitySkipped += rows;
+    this.perStatement('INSERT activity').skipped.add(nowMs, rows);
     return false;
   }
 
@@ -144,7 +173,8 @@ export class WriteGuard {
     this.written.add(nowMs, rows);
     if (statement.kind === 'snapshot') this.snapshotSavedAtMs = nowMs;
     this.perStatement(statement.key).rows.add(nowMs, rows);
-    if (statement.kind !== 'journal') this.counted.add(nowMs, rows);
+    if (statement.kind === 'activity') this.activity.add(nowMs, rows);
+    else if (statement.kind !== 'journal') this.counted.add(nowMs, rows);
     this.update(nowMs);
   }
 
@@ -157,6 +187,7 @@ export class WriteGuard {
       trips: this.trips,
       lastMinute: { rowsWritten: this.written.sum(nowMs), counted: this.counted.sum(nowMs) },
       sinceWake: { sinceMs: this.sinceMs, rowsWritten: this.rowsWritten, skipped: this.skipped, deferred: this.deferred },
+      activity: { lastMinute: this.activity.sum(nowMs), skippedSinceWake: this.activitySkipped },
       top: this.top(nowMs),
       limits: { tripRows, clearRows, windowMs, quietMs, snapshotEveryMs },
     };
@@ -195,9 +226,10 @@ export class WriteGuard {
       this.loggedAtMs = nowMs;
       this.log.error(
         `write breaker TRIPPED: ${counted} rows written or tried in the last minute, past ${this.limits.tripRows} (the journal's not counted). ` +
-          `Top: ${this.topText(nowMs)}. Until a quiet minute: optional writes (usage, projector) skipped, feed snapshots at most one every ` +
+          `Top: ${this.topText(nowMs)}. Until a quiet minute: optional writes (usage, projector) and the activity log skipped, feed snapshots at most one every ` +
           `${this.limits.snapshotEveryMs / 1000} s, the journal, plans and media written as usual.`,
       );
+      this.log.tripped?.({ counted, top: this.top(nowMs) });
       return;
     }
     if (nowMs - this.trippedAtMs >= this.limits.quietMs && counted < this.limits.clearRows) {

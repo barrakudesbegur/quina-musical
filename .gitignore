@@ -5,3 +5,5 @@ node_modules
 .claude/settings.local.json
 # Last year's database export: personal data, never committed
 /legacy/2025/last-year-data/
+# The activity log a dev link or show writes under the data root (tools/activity/README.md): the night's, not the repo's
+/activity/

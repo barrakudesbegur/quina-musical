@@ -87,6 +87,15 @@ export class Uploader {
     return { gameId: this.gameId, entries: this.journal.slice(this.gameId, fromSeq, toSeq) };
   }
 
+  /**
+   * A journal upload waits, or is waiting for the cloud's welcome: the activity log (activity-upload.ts) holds back. Once
+   * stopped (a person must decide), the journal sends nothing, so it holds nothing back.
+   */
+  busy(): boolean {
+    if (this.state.kind === 'stopped') return false;
+    return this.state.kind === 'waiting' || this.inFlight !== null || this.pending() > 0;
+  }
+
   /** Entries the cloud doesn't have yet. */
   pending(): number {
     return this.gameId ? Math.max(0, this.journal.contiguous(this.gameId) - this.ackSeq) : 0;

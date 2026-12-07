@@ -5,6 +5,7 @@ import { identityLabel, requireAccess, type AccessEnv, type AccessIdentity } fro
 import { laptopKey, type LaptopKeyEnv } from './laptop-key.ts';
 import { CLOUD } from './config.ts';
 import { MAC_REDIRECT_CACHE_CONTROL, macReleaseUrl } from './domain/mac-release.ts';
+import { readActivityQuery } from './domain/activity.ts';
 import { findRoute, jxlUploadKey, mediaId, planHistoryVersion, SYNC_METHODS, syncTarget, wantsJxl, type SyncTarget } from './domain/routes.ts';
 import { PLAN_BASE_HEADER, parsePlanBase } from './domain/plan-versions.ts';
 import {
@@ -120,7 +121,7 @@ const routes = {
         } catch {
           return json({ ok: false, errors: ['plan: not JSON'] }, {}, 400);
         }
-        const saved = await room.setPlan(parsed, base);
+        const saved = await room.setPlan(parsed, base, identity);
         return json(saved, {}, saved.ok ? 200 : saved.stale ? 409 : 400);
       }
       case 'planHistory': {
@@ -157,7 +158,7 @@ const routes = {
         if (typeof gameId !== 'string' || !gameId || gameId.length > 100) return json({ ok: false, error: 'send { "gameId": "…" }' }, {}, 400);
         // Who asked goes to the cloud's log only: the laptop gets a role, never an email (it lands in a file).
         console.log(`manual resume of ${gameId} by ${identity}`);
-        const resumed = await room.resumeGame(gameId, identity.startsWith('person:') ? 'an organizer' : identity === 'dev' ? 'dev' : 'the laptop');
+        const resumed = await room.resumeGame(gameId, identity.startsWith('person:') ? 'an organizer' : identity === 'dev' ? 'dev' : 'the laptop', identity);
         return json(resumed, {}, resumed.ok ? 200 : 404);
       }
       case 'ping':
@@ -178,13 +179,21 @@ const routes = {
         } catch {
           return json({ ok: false, error: 'not JSON' }, {}, 400);
         }
-        const saved = route.name === 'notice' ? await room.setNotice(parsed?.notice) : await room.setSoundsDefault(parsed?.soundsDefault);
+        const saved = route.name === 'notice' ? await room.setNotice(parsed?.notice, identity) : await room.setSoundsDefault(parsed?.soundsDefault, identity);
         return json(saved, {}, saved.ok ? 200 : 400);
       }
       case 'export':
         return json(await room.exportEdition(), { 'content-disposition': `attachment; filename="quina-${env.EDITION}-export.json"` });
       case 'stats':
         return json(await room.getStats());
+      case 'activity': {
+        const read = readActivityQuery(url.searchParams);
+        if (!read.ok) return text(400, read.error);
+        const page = await room.activityPage(read.query);
+        const headers: Record<string, string> = { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' };
+        if (page.next) headers['x-activity-next'] = page.next;
+        return new Response(page.rows.length ? `${page.rows.join('\n')}\n` : '', { headers });
+      }
       case 'feed':
       case 'projector':
       case 'show':
