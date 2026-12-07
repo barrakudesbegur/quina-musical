@@ -3197,8 +3197,9 @@
 @media (prefers-reduced-motion: no-preference) {
   /* `bulb-beat` (the user, 4 Dec 2026): on every beat each halo swells and brightens and settles, on top of the pattern
      (which moves the lamp's own opacity), all bulbs together: the loop is the phone's pulse (`--pulse-period`, its
-     phase `--pulse-delay` on the timeline's zero, Heat.svelte pins it), gliding through a change of song. */
-  :where(.player[data-motion='full']) .heat[data-beat] .heat__lamp::before {
+     phase `--pulse-delay` on the timeline's zero, Heat.svelte pins it), gliding through a change of song. The pulse is
+     on the lamps' groups (Heat.svelte), so a write restyles the lamps alone. */
+  :where(.player[data-motion='full']) .heat__group[data-beat] .heat__lamp::before {
     animation: player-garland-beat var(--pulse-period) linear var(--pulse-delay, 0ms) infinite;
   }
 
