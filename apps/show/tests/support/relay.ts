@@ -26,6 +26,9 @@ export interface Relay {
   stop: () => Promise<void>;
 }
 
+/** How long a test relay may take to answer: well inside the tests' own 120 s timeout. */
+const RELAY_START_MS = 60_000;
+
 /** A relay of its own on a free port: a test token (nothing written to data/cache) and a scratch cloud link folder. */
 export async function startRelay(flags: string[]): Promise<Relay> {
   const port = await freePort();
@@ -44,7 +47,10 @@ export async function startRelay(flags: string[]): Promise<Relay> {
     }
     fs.rmSync(linkDir, { recursive: true, force: true });
   };
-  for (let i = 0; i < 200; i++) {
+  // A deadline, not a count of tries: under the gate the suites run side by side, and a relay process took over 17 s
+  // just to load (7 Dec: 200 tries of 50 ms gave it about 10). It still fails at once if the relay exits.
+  const deadline = Date.now() + RELAY_START_MS;
+  while (Date.now() < deadline) {
     try {
       if ((await fetch(`http://127.0.0.1:${port}/api/repertoire`)).ok) return { ws: `ws://127.0.0.1:${port}/ws`, output: () => output, stop };
     } catch {
