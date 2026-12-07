@@ -16,7 +16,6 @@ import type { PublicLink } from './public.ts';
 export interface DevRelayFeedOptions {
   client?: ShowClient;
   planStore?: PlanStore;
-  random?: () => number;
 }
 
 export class DevRelayFeed implements PlayerFeed {
@@ -28,11 +27,11 @@ export class DevRelayFeed implements PlayerFeed {
   private link: PublicLink = { online: false, sinceMs: 0 };
   private offs: (() => void)[] = [];
 
-  constructor({ client, planStore, random }: DevRelayFeedOptions = {}) {
+  constructor({ client, planStore }: DevRelayFeedOptions = {}) {
     this.client = client ?? new ShowClient({ role: 'drum', token: relayTokenForPage() });
     this.planStore = planStore ?? new LocalPlanStore();
     this.plan = this.planStore.load();
-    this.core = new ProjectedFeedCore(random);
+    this.core = new ProjectedFeedCore();
   }
 
   start(): void {

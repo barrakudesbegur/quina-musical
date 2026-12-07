@@ -11,8 +11,8 @@ export class ProjectedFeedCore {
   private readonly clock: () => number;
   private readonly listeners = new Set<(update: FeedUpdate) => void>();
 
-  constructor(random: () => number = Math.random, clock: () => number = Date.now) {
-    this.projector = new PublicProjector(random);
+  constructor(clock: () => number = Date.now) {
+    this.projector = new PublicProjector();
     this.clock = clock;
     this.connection = new ConnectionTracker(clock);
   }

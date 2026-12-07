@@ -211,7 +211,7 @@ test('the dev projection keeps the Desgraciat kind and ends the round on its las
   const s = baseState(NOW);
   const desgraciat = { ...s, round: { ...s.round, kind: 'desgraciat' as const, cardType: 'normal' } };
   const ctx = { nowMs: NOW, edition: '26', gameId: 'g', link: { online: true, sinceMs: 0 }, plan: null, notice: null, soundsDefault: true };
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   p.ingest(desgraciat as ShowState, NOW);
   const playing = p.project(ctx).rounds.at(-1);
   assert.deepEqual([playing?.kind, playing?.cardType, playing?.ended], ['desgraciat', 'normal', false]);

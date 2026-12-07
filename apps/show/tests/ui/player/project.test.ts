@@ -116,7 +116,7 @@ function walk(value: unknown, keys = new Set<string>(), values = new Set<unknown
 }
 
 function projected(events: IncomingEvent[] = []) {
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   p.ingest(secretState(), NOW);
   for (const e of events) p.ingest(e, NOW);
   return p.project(ctx);
@@ -173,7 +173,7 @@ test('the public state has exactly the contract keys', () => {
 test("the beat (mark-bob): the engine's three numbers, built one by one; null when it sends none or a bad one", () => {
   assert.equal(projected().beat, null, 'an engine with no beat');
   const withBeat = (beat: unknown) => {
-    const p = new PublicProjector(() => 0.5);
+    const p = new PublicProjector();
     p.ingest({ ...secretState(), beat } as unknown as IncomingEvent, NOW);
     return p.project(ctx).beat;
   };
@@ -186,7 +186,7 @@ test("the beat (mark-bob): the engine's three numbers, built one by one; null wh
 
 test('the presenters’ announceWins (D289) reaches the phones; absent in the engine means on', () => {
   assert.equal(projected().announceWins, true);
-  const off = new PublicProjector(() => 0.5);
+  const off = new PublicProjector();
   const s = secretState();
   off.ingest({ ...s, game: { ...s.game, announceWins: false } }, NOW);
   assert.equal(off.project(ctx).announceWins, false);
@@ -215,7 +215,7 @@ test("the drum's public seeds (D237), as the cloud projects them: a Spin's spinS
   for (const none of [null, undefined, 0, '1']) assert.ok(!('fakeOut' in (projected([faking(none)]).spin ?? {})), String(none));
   assert.ok(!JSON.stringify(projected([faking(1)])).includes('"phase"'), 'never the Phase');
   // A held Suspense has no landing, so no seed and no target.
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   p.ingest(scheduled(9), NOW);
   p.ingest({ ...secretState(), transition: null, suspense: { id: 'tr-secret' } } as unknown as ShowState, NOW);
   assert.ok(!('spinSeed' in (p.project(ctx).spin ?? {})));
@@ -223,7 +223,7 @@ test("the drum's public seeds (D237), as the cloud projects them: a Spin's spinS
   // The engine's state alone (the Spin's event not seen): its timing, nothing of its target.
   assert.ok(!('targetId' in (projected().spin ?? {})), 'transition.to is never read');
   // drumSeed: where the projector is given it (the demos), or from the engine's state.
-  const q = new PublicProjector(() => 0.5);
+  const q = new PublicProjector();
   q.seedRound(1, 'normal', NOW - 60_000, false, [], 'normal', 1, 77);
   q.ingest(secretState(), NOW);
   const n = secretState().round.number;
@@ -232,7 +232,7 @@ test("the drum's public seeds (D237), as the cloud projects them: a Spin's spinS
   q.setDrumSeed(n, 5);
   assert.equal(q.project(ctx).rounds.find((r) => r.number === n)?.drumSeed, 5);
   // The engine's state carries it (aa865883): the relay's feed projects it too.
-  const r = new PublicProjector(() => 0.5);
+  const r = new PublicProjector();
   const st = secretState();
   r.ingest({ ...st, round: { ...st.round, drumSeed: 4_294_967_295 } } as ShowState, NOW);
   assert.equal(r.project(ctx).rounds.find((x) => x.number === n)?.drumSeed, 4_294_967_295);
@@ -240,7 +240,7 @@ test("the drum's public seeds (D237), as the cloud projects them: a Spin's spinS
 
 test("the phones see a Check's result only from its cue: pending while revealing, under review and at the cue", () => {
   const resultOf = (name: string) => {
-    const p = new PublicProjector(() => 0.5);
+    const p = new PublicProjector();
     p.ingest(FIXTURES[name](NOW).state, NOW);
     return p.project(ctx).check;
   };
@@ -255,7 +255,7 @@ test("the phones see a Check's result only from its cue: pending while revealing
 });
 
 test("D121: a review back on screen after another card's Check projects as that card's Check again, with no reveals to replay", () => {
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   const resumed = FIXTURES.checkResumed(NOW).state;
   assert.ok(resumed.check);
   // #204's Check had the screen meanwhile; then #57 comes back with its 3 earlier reveals.
@@ -273,7 +273,7 @@ test("D121: a review back on screen after another card's Check projects as that 
 
 test('a Check stays pending until a presenter decides, whatever the engine found', () => {
   assert.deepEqual(projected().check, { round: 3, cardId: 57, kind: 'line', result: 'pending' });
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   const s = secretState() as ShowState & { claims: { status: string }[] };
   p.ingest({ ...s, claims: s.claims.map((c) => ({ ...c, status: 'invalid' })) } as unknown as ShowState, NOW);
   assert.equal(p.project(ctx).check?.result, 'invalid');
@@ -290,7 +290,7 @@ test('winners are card numbers per prize, never names', () => {
 });
 
 test('landings come from the snapshot and the landing events; undone ones and Back are dropped', () => {
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   const s = secretState();
   const last = s.queue.position;
   // An undone landing in the list, and one beyond the queue position, must not count.
@@ -308,7 +308,7 @@ test('landings come from the snapshot and the landing events; undone ones and Ba
 });
 
 test('the fixture story projects as a playable round', () => {
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   const s = baseState(NOW) as unknown as ShowState;
   p.ingest(s, NOW);
   const out = p.project(ctx);
@@ -319,7 +319,7 @@ test('the fixture story projects as a playable round', () => {
 });
 
 test('snapshots go through followFeed like the cloud messages', () => {
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   p.ingest(secretState(), NOW);
   const first = followFeed(null, p.snapshot(ctx));
   assert.equal(first.kind, 'ok');
@@ -327,15 +327,22 @@ test('snapshots go through followFeed like the cloud messages', () => {
   assert.equal(second.kind === 'ok' && second.view.seq, 2);
 });
 
-test('the Heat leaves only as an eased sample that starts later', () => {
-  const heat = projected().heat;
-  assert.ok(heat);
-  assert.ok(heat.fromMs >= NOW + 4000, 'never moves at the moment it changes');
-  assert.ok(heat.toMs > heat.fromMs);
+test("the Heat leaves only as the engine's sample, never the raw value; a new round starts without the last one's", () => {
+  assert.equal(projected().heat, null, 'the raw Heat alone never goes out');
+  const sample: IncomingEvent = { v: PROTOCOL_VERSION, type: 'heat.sample', value: 0.7, fromMs: NOW + 5000, toMs: NOW + 20_000 };
+  assert.deepEqual(projected([sample]).heat, { value: 0.7, fromMs: NOW + 5000, toMs: NOW + 20_000 });
+  const p = new PublicProjector();
+  const state = secretState();
+  p.ingest(state, NOW);
+  p.ingest(sample, NOW);
+  p.ingest({ ...state, round: { ...state.round } }, NOW + 1000);
+  assert.ok(p.project(ctx).heat, 'the same round keeps it');
+  p.ingest({ ...state, round: { ...state.round, number: state.round.number + 1 } }, NOW + 2000);
+  assert.equal(p.project(ctx).heat, null, 'a new round starts calm, as on the projector');
 });
 
 test('the plan goes out as the public plan: locked rounds without prizes, never the cheat sheet', () => {
-  const p = new PublicProjector(() => 0.5);
+  const p = new PublicProjector();
   p.ingest(baseState(NOW) as unknown as ShowState, NOW); // rounds 1 to 3 introduced
   const out = p.project({ ...ctx, plan: SAMPLE_PLAN });
   assert.ok(out.plan);
@@ -349,7 +356,7 @@ test('the plan goes out as the public plan: locked rounds without prizes, never 
   // All secret: the intro reveals count for nothing, the presenters' do.
   const secret = p.project({ ...ctx, plan: { ...SAMPLE_PLAN, prizeReveal: 'allSecret' } });
   assert.deepEqual(secret.plan?.rounds.filter((r) => r.revealed).map((r) => r.number), []);
-  const revealed = new PublicProjector(() => 0.5);
+  const revealed = new PublicProjector();
   revealed.ingest({ ...baseState(NOW), prizes: { revealed: [{ round: 5, by: 'presenters' }] } } as unknown as ShowState, NOW);
   assert.deepEqual(revealed.project({ ...ctx, plan: { ...SAMPLE_PLAN, prizeReveal: 'allSecret' } }).plan?.rounds.filter((r) => r.revealed).map((r) => r.number), [5]);
   // «Tots públics»: every round's bundles leave from the start.
@@ -359,7 +366,7 @@ test('the plan goes out as the public plan: locked rounds without prizes, never 
 });
 
 test("the projection carries each round's card type and side, and its intro's (public: printed on the cards)", () => {
-  const projector = new PublicProjector(() => 0.5);
+  const projector = new PublicProjector();
   const base = FIXTURES.play(NOW).state as unknown as ShowState;
   projector.ingest({ ...base, round: { ...base.round, cardType: 'desgraciat', side: 2 } } as ShowState, NOW);
   assert.equal(projector.project(ctx).rounds.at(-1)?.cardType, 'desgraciat');
@@ -374,7 +381,7 @@ test("the projection carries each round's card type and side, and its intro's (p
 });
 
 test('the dev feed follows the engine through every scene: before → roundStart → play after a landing', () => {
-  const core = new ProjectedFeedCore(() => 0.5, () => NOW);
+  const core = new ProjectedFeedCore(() => NOW);
   const publish = () => core.publish({ ...ctx, plan: SAMPLE_PLAN });
   const before = FIXTURES.before(NOW).state as unknown as ShowState;
   core.projector.ingest(before, NOW);
@@ -406,7 +413,7 @@ test('DevRelayFeed over a relay socket: the engine\'s states reach the player as
   const transport = { connected: false, connect(h: typeof handlers) { handlers = h; }, send(text: string) { sent.push(text); return true; } };
   const client = new ShowClient({ role: 'drum', transport });
   const planStore = { load: () => SAMPLE_PLAN, save: () => {}, subscribe: () => () => {} };
-  const feed = new DevRelayFeed({ client, planStore, random: () => 0.5 });
+  const feed = new DevRelayFeed({ client, planStore });
   const scenes: (string | null)[] = [];
   feed.subscribe((u) => scenes.push(u.state?.scene ?? null));
   feed.start();

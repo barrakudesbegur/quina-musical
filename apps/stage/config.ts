@@ -10,8 +10,6 @@ import { CARD_PRICES_PATH } from '@quina/protocol';
 const CLOUD_ORIGIN = 'https://quina.barrakudesbegur.org';
 
 export const STAGE = Object.freeze({
-  /** The Heat shown before the first `heat.sample` starts: a calm glow. */
-  heatNeutral: 0.2,
   /** How many of the engine's Heat samples the stage keeps. */
   heatSamplesKept: 8,
   /** The reference box every scene is laid out in (px). */

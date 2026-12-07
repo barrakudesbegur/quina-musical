@@ -22,6 +22,7 @@
   import { Garland } from '../../stage/render/garland.ts';
   import { STAGE_ROOT_CLASS } from '../stage-garland.ts';
   import { BeatPulseDriver } from '../../../packages/ui/motion/beat-pulse.ts';
+  import { HEAT_CALM } from '../../../packages/rules/heat.ts';
   import { pulseCss, sidePulseGrid, type PulseCss } from '../../../packages/rules/beat-glide.ts';
 
   let { density }: { density: 'console' | 'phone' | 'projector' } = $props();
@@ -82,7 +83,8 @@
   });
 
   // ---- the phone ----
-  const PHONE: { caption: string; value: number; off?: boolean; party?: boolean; win?: boolean; beat?: boolean }[] = [
+  const PHONE: { caption: string; value: number | null; off?: boolean; party?: boolean; win?: boolean; beat?: boolean }[] = [
+    { caption: caption(`idle · no Heat yet, the projector’s calm glow (Heat ${HEAT_CALM})`, HEAT_CALM, 'idle', PLAYER_CONFIG.garland.flameEvery), value: null },
     ...HEATS.map((h) => ({ caption: caption(`${h.name} · Heat ${h.value}`, h.value, 'live', PLAYER_CONFIG.garland.flameEvery), value: h.value })),
     { caption: caption('party · your song, Heat 0.62', 0.62, 'party', PLAYER_CONFIG.garland.flameEvery), value: 0.62, party: true },
     { caption: caption('win · a Celebration’s scene, Heat 0.62', 0.62, 'win', PLAYER_CONFIG.garland.flameEvery), value: 0.62, win: true },
@@ -94,6 +96,7 @@
 
   // ---- the projector ----
   const STAGE_CASES: { caption: string; heat: number; mood: 'live' | 'win'; beat?: boolean }[] = [
+    { caption: caption(`calm · before a round’s first Heat (Heat ${HEAT_CALM})`, HEAT_CALM, 'live', STAGE.garland.flameEvery), heat: HEAT_CALM, mood: 'live' },
     ...HEATS.map((h) => ({ caption: caption(`${h.name} · Heat ${h.value}`, h.value, 'live', STAGE.garland.flameEvery), heat: h.value, mood: 'live' as const })),
     { caption: caption('win · the Celebration, Heat 0.62', 0.62, 'win', STAGE.garland.flameEvery), heat: 0.62, mood: 'win' },
     { caption: `${caption('win · the Celebration, very hot, Heat 0.88', 0.88, 'win', STAGE.garland.flameEvery)}: no flames with the party colours (F66)`, heat: 0.88, mood: 'win' },
@@ -154,7 +157,9 @@
     </div>
   {:else}
     <p class="ds-prose">
-      The Heat as a garland of lights across the top, never a bar that fills (D-t): its colour and glow follow the value, and its
+      The Heat as a garland of lights across the top, never a bar that fills (D-t): its colour and glow follow the value (the
+      phone and the projector mix the same tones for the same Heat, garlandTones: cool to gold over its first half, gold to red
+      over its second), and its
       lights play a pattern for the Heat’s level ({mode === 'phone' ? '13 bulbs on 2 swags, 390 px wide, stretched to the screen' : '34 bulbs on 4 swags across the boards’ 1440 px, centred on the screen with its wings past them on a wider one, hung from the screen’s top edge so every bulb shows whole (F5)'}).
       Only each bulb’s lamp moves, by opacity, on CSS keyframes (with motion allowed{mode === 'phone' ? ' and the phone’s data-motion="full"' : ''}),
       and on the song’s beat every halo swells and settles (bulb-beat), gliding through each change of song (beat-glide).

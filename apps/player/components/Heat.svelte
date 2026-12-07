@@ -12,7 +12,8 @@
   // pinned as it starts, so they all pulse together. The pulse is set on the lamps' groups, not the whole garland: each
   // write (about ten a second while it glides through a Spin) restyles everything under the element that holds it.
   import { PLAYER_CONFIG } from '../config.ts';
-  import { garlandBulbs, garlandLayout, garlandLights, type GarlandBulb, type GarlandMood } from '../../../packages/ui/motion/garland.ts';
+  import { garlandBulbs, garlandLayout, garlandLights, garlandTones, type GarlandBulb, type GarlandMood } from '../../../packages/ui/motion/garland.ts';
+  import { HEAT_CALM } from '../../../packages/rules/heat.ts';
   import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
   import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
   import { pulseStyle } from '../logic/beat.ts';
@@ -31,7 +32,10 @@
   const bulbs = garlandBulbs(shape.bulbs, shape.flameEvery, Math.random);
   /** The `party` pattern blinks these groups (3 animated elements); the other patterns move each lamp. */
   const GROUPS = [0, 1, 2] as const;
-  const shown = $derived(value ?? shape.idleHeat);
+  // With no Heat yet, the projector's calm glow; the tones are the projector's mapping (garlandTones), so a phone's bulbs
+  // are the colour of the projector's at the same Heat.
+  const shown = $derived(value ?? HEAT_CALM);
+  const tones = $derived(garlandTones(shown));
   const mood: GarlandMood = $derived(off ? 'off' : party ? 'party' : win ? 'win' : value === null ? 'idle' : 'live');
   const lights = $derived(garlandLights(shown, mood));
   /** A bulb's place on the wire and in the pattern, the same on each of its pieces. */
@@ -51,6 +55,8 @@
   data-palette={lights.palette}
   data-fire={lights.fire ? 'on' : 'off'}
   style:--heat={shown.toFixed(3)}
+  style:--heat-warm={tones.warm}
+  style:--heat-hot={tones.hot}
   style:--period="{lights.periodMs}ms"
   style:--n={bulbs.length}
   onanimationstart={(e) => pinToTimelineZero(e, 'player-garland-beat')}

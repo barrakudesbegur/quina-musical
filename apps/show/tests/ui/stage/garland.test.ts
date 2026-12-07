@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { activeHeatSample, garlandLook, garlandWings, heatDisplay, heatSamplesForRound } from '../../../../stage/model/garland.ts';
 import { garlandLayout } from '../../../../../packages/ui/motion/garland.ts';
 import { STAGE } from '../../../../stage/config.ts';
+import { HEAT_CALM } from '../../../../../packages/rules/heat.ts';
 import { readFileSync } from 'node:fs';
 
 const CSS = readFileSync(new URL('../../../../stage/stage.css', import.meta.url), 'utf8');
@@ -47,13 +48,13 @@ test('the displayed Heat eases, or steps under reduced motion', () => {
   assert.ok(eased > 0.2 && eased < 0.8);
   assert.equal(heatDisplay(samples, 40000, true), 0.8);
   assert.equal(heatDisplay(samples, 29999, true), 0.2);
-  assert.equal(heatDisplay([], 0, false), STAGE.heatNeutral);
+  assert.equal(heatDisplay([], 0, false), HEAT_CALM);
 });
 
 test('a page loaded mid-round shows a calm glow, never the target before its sample starts', () => {
   const future = [{ value: 0.9, fromMs: 10000, toMs: 30000 }];
-  assert.equal(heatDisplay(future, 5000, false), STAGE.heatNeutral);
-  assert.equal(heatDisplay(future, 5000, true), STAGE.heatNeutral);
+  assert.equal(heatDisplay(future, 5000, false), HEAT_CALM);
+  assert.equal(heatDisplay(future, 5000, true), HEAT_CALM);
 });
 
 test('the active sample is the latest that has started', () => {
@@ -73,11 +74,11 @@ test('a new round starts from the calm glow, never on the last round\'s fire; it
   assert.equal(heatSamplesForRound(last, null, 3), last, 'the first snapshot keeps any');
   const fresh = heatSamplesForRound(last, 2, 3);
   assert.deepEqual(fresh, []);
-  assert.equal(heatDisplay(fresh, 60000, false), STAGE.heatNeutral);
+  assert.equal(heatDisplay(fresh, 60000, false), HEAT_CALM);
   const first = [...fresh, { value: 0.1, fromMs: 70000, toMs: 85000 }];
-  assert.equal(heatDisplay(first, 69000, false), STAGE.heatNeutral, 'calm until the round\'s first sample');
+  assert.equal(heatDisplay(first, 69000, false), HEAT_CALM, 'calm until the round\'s first sample');
   const easing = heatDisplay(first, 77500, false);
-  assert.ok(easing < STAGE.heatNeutral && easing > 0.1, `${easing}: eases from the calm glow`);
+  assert.ok(easing < HEAT_CALM && easing > 0.1, `${easing}: eases from the calm glow`);
 });
 
 test('the wings past the box: the same swags and bulb spacing, the box\'s part drawn as without them (D276)', () => {

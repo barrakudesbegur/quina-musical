@@ -2,7 +2,8 @@
 // `public.state` snapshots. Development only: in production the cloud builds the public state itself
 // (cloud/src/domain/projection.ts). It exists so the player app runs on the same shape and the same
 // `followFeed` path with every adapter, and it follows the cloud's semantics where they matter (a Check stays
-// 'pending' until a presenter decides; `intro` until the round starts; Heat only as eased samples).
+// 'pending' until a presenter decides; `intro` until the round starts; Heat only as the engine's `heat.sample`, the
+// last round's gone when a new one starts).
 //
 // STRICT WHITELIST. Every output field is built here one by one from named inputs; nothing from the engine
 // is spread or copied whole. It never reads, so can never leak:
@@ -23,7 +24,6 @@
 import { DEFAULT_SIDE, PROTOCOL_VERSION, defaultCardType, isRoundKind, type FakeOutSide, type IncomingEvent, type RoundKind, type ShowState } from '@quina/protocol';
 import { flowOf, type FlowFields } from '../../../packages/ui/flow.ts';
 import { publicPlan, revealedRounds, type GamePlan } from '../../../packages/ui/plan.ts';
-import { HeatSmoother } from '../../../packages/rules/heat.ts';
 import { roundGameEnd, type PublicBeat, type PublicCheck, type PublicHeat, type PublicLanding, type PublicLink, type PublicRound, type PublicShuffle, type PublicSnapshot, type PublicSpin, type PublicState, type PublicWinner } from './public.ts';
 
 /** What the projection needs besides the engine's events. */
@@ -88,13 +88,10 @@ export class PublicProjector {
   private readonly spinTargets = new Map<string, number>();
   /** Each Spin's fake-out (F61), from its `transition.scheduled`: only the Spins that fake out. */
   private readonly spinFakeOuts = new Map<string, FakeOutSide>();
-  private readonly heat: HeatSmoother;
+  /** The engine's latest Heat sample (`heat.sample`), as the cloud keeps it: the projector eases through the same. */
+  private heat: PublicHeat | null = null;
   /** Each round's intro and following Break start, by round, as first seen (or seeded). */
   private readonly moments = new Map<number, RoundMoments>();
-
-  constructor(random: () => number = Math.random) {
-    this.heat = new HeatSmoother(random);
-  }
 
   /** Feed one engine event, at the show clock's `nowMs`. Unknown events are ignored. */
   ingest(event: IncomingEvent, nowMs: number): void {
@@ -119,6 +116,9 @@ export class PublicProjector {
         break;
       case 'landing.undone':
         this.currentLog()?.landings.delete(event.position);
+        break;
+      case 'heat.sample':
+        this.heat = { value: event.value, fromMs: event.fromMs, toMs: event.toMs };
         break;
       default:
         break;
@@ -183,7 +183,7 @@ export class PublicProjector {
       link: { online: ctx.link.online, sinceMs: ctx.link.sinceMs },
       rounds,
       spin: this.projectSpin(s, ctx.nowMs),
-      heat: this.projectHeat(),
+      heat: this.heat,
       check: projectCheck(flow, currentNumber ?? 0),
       winners,
       interval: flow.interval ? { nextRound: flow.interval.nextRound, sinceMs: flow.interval.sinceMs, guideEndMs: flow.interval.guideEndMs } : null,
@@ -203,6 +203,8 @@ export class PublicProjector {
   }
 
   private ingestState(s: ShowState, nowMs: number): void {
+    // A new round starts calm, as on the projector (apps/stage heatSamplesForRound) and the cloud.
+    if (this.state && this.state.round.number !== s.round.number) this.heat = null;
     this.state = s;
     // When an intro and a Break began stay with their rounds (the first time seen counts).
     const intro = (s as MaybeIntro).intro;
@@ -233,7 +235,6 @@ export class PublicProjector {
       // Back undid these.
       for (const p of [...log.landings.keys()]) if (p > last) log.landings.delete(p);
     }
-    this.heat.push(s.heat, nowMs);
     if (s.transition) this.noteSpin(s.transition.id, nowMs, false);
     if (s.suspense) this.noteSpin(s.suspense.id, nowMs, false);
   }
@@ -271,10 +272,7 @@ export class PublicProjector {
     return null;
   }
 
-  private projectHeat(): PublicHeat | null {
-    const last = this.heat.samples[this.heat.samples.length - 1];
-    return last ? { value: last.value, fromMs: last.fromMs, toMs: last.toMs } : null;
-  }
+
 }
 
 const landing = (position: number, songId: number, atMs: number): PublicLanding => ({ position, songId, atMs });

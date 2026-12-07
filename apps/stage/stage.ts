@@ -15,7 +15,7 @@ import { flowOf, type ShowScene } from '../../packages/ui/flow.ts';
 import { loadCatalog, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { loadPlanForPage, planStoreForPage, type PlanStore } from '../../packages/ui/data/plan-store.ts';
 import type { GamePlan } from '../../packages/ui/plan.ts';
-import type { HeatSample } from '../../packages/rules/heat.ts';
+import { heatOnScene, type HeatSample } from '../../packages/rules/heat.ts';
 import { keepScreenOn } from '../../packages/ui/client/wake-lock.ts';
 import '../../packages/ui/tokens.css';
 import './stage.css';
@@ -378,6 +378,12 @@ class Stage {
     const from = this.active;
     const previous = from ? this.scenes[from].root : null;
     this.active = scene;
+    // The round back from a Check or a Celebration: its garland shows the Heat as it is now, painted at once.
+    const settled = heatOnScene(this.heatSamples, from, scene, this.source.now());
+    if (settled !== this.heatSamples) {
+      this.heatSamples = settled;
+      this.lastHeatPaint = Number.NEGATIVE_INFINITY;
+    }
     // The scenes with prices ask comandes's again as they come on (the Break's are the coming round's, D403).
     if (scene === 'before' || scene === 'interval') void this.prices?.refresh();
     this.enter(this.scenes[scene].root);

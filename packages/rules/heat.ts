@@ -1,9 +1,10 @@
 // Heat on screen: how hot the round looks. The engine's Heat is already blurred so it never tells how many
 // songs are left, and it publishes it as `heat.sample` events {value, fromMs, toMs} that start a random
-// 4–15 s after a change, so the display never moves at a landing. The projector and the phones both ease
-// through those same samples with `heatAt`, so they show the same Heat. `HeatSmoother` makes such samples
-// from a raw value, for development projections that only see `state.heat`.
-// Pure: the random source and the clock are passed in.
+// 4–15 s after a change, so the display never moves at a landing (a confirmed Line's and a Check's go out at once:
+// the screen has moved off the round by then). The projector and the phones both ease through those same samples
+// with `heatAt`, from the same calm value before a round's first one, so they show the same Heat.
+// Pure: the clock is passed in.
+import type { ShowScene } from '@quina/protocol';
 
 export interface HeatSample {
   /** The target value, 0..1. */
@@ -14,64 +15,39 @@ export interface HeatSample {
   toMs: number;
 }
 
-export const HEAT = Object.freeze({
-  /** Random delay before a new target starts to show, so it never lines up with a landing. */
-  delayMinMs: 4000,
-  delayMaxMs: 15000,
-  /** How long the easing towards a new target takes. */
-  easeMs: 20000,
-  /** Changes smaller than this are ignored (no restless display). */
-  minStep: 0.02,
-});
+/** The Heat shown before a round's first sample starts (the projector and the phones alike): a calm glow. */
+export const HEAT_CALM = 0.2;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** The displayed Heat at `nowMs`, from samples in any order. `initial` is the value before the first sample. */
+/**
+ * The displayed Heat at `nowMs`, from samples in any order. `initial` is the value before the first sample. A sample
+ * that starts while the one before it is still easing takes over from where that one got to.
+ */
 export function heatAt(samples: readonly HeatSample[], nowMs: number, initial = 0): number {
   const sorted = [...samples].sort((a, b) => a.fromMs - b.fromMs);
   let value = clamp01(initial);
-  for (const s of sorted) {
+  for (const [i, s] of sorted.entries()) {
     if (nowMs <= s.fromMs) break;
-    if (nowMs >= s.toMs || s.toMs <= s.fromMs) {
+    const next = sorted[i + 1];
+    const until = next && next.fromMs < nowMs ? next.fromMs : nowMs;
+    if (until >= s.toMs || s.toMs <= s.fromMs) {
       value = clamp01(s.value);
       continue;
     }
-    const t = smooth((nowMs - s.fromMs) / (s.toMs - s.fromMs));
-    value = value + (clamp01(s.value) - value) * t;
-    break;
+    value = value + (clamp01(s.value) - value) * smooth((until - s.fromMs) / (s.toMs - s.fromMs));
   }
   return value;
 }
 
 /**
- * Turns the engine's Heat targets into display samples. Feed it every `state.heat` you receive. It adds a
- * sample only when the target really changes, with a random start delay, so the display never reacts at
- * the moment of a landing.
+ * The samples as the screen moves from scene `from` to `to`: when the round comes back from a Check or a Celebration,
+ * every ease under way is finished, so the garland shows the round's Heat as it is now, never the end of a change it
+ * went through off the round (7 Dec 2026, the user: "lights still have the old tempetature after a check on the first
+ * song"). The same on the projector and the phones. Any other move keeps them (the same array).
  */
-export class HeatSmoother {
-  samples: HeatSample[] = [];
-  private target: number | null = null;
-  private readonly random: () => number;
-
-  constructor(random: () => number = Math.random) {
-    this.random = random;
-  }
-
-  /** A new target from the engine at `nowMs`. Returns true when it added a sample. */
-  push(value: number | null, nowMs: number): boolean {
-    if (value === null || !Number.isFinite(value)) return false;
-    const v = clamp01(value);
-    if (this.target !== null && Math.abs(v - this.target) < HEAT.minStep) return false;
-    this.target = v;
-    const fromMs = nowMs + HEAT.delayMinMs + this.random() * (HEAT.delayMaxMs - HEAT.delayMinMs);
-    this.samples.push({ value: v, fromMs, toMs: fromMs + HEAT.easeMs });
-    // Keep the history short: everything that has fully arrived before the newest sample can go.
-    while (this.samples.length > 8) this.samples.shift();
-    return true;
-  }
-
-  at(nowMs: number): number {
-    return heatAt(this.samples, nowMs, this.samples[0]?.value ?? 0);
-  }
+export function heatOnScene<S extends HeatSample>(samples: readonly S[], from: ShowScene | null, to: ShowScene, nowMs: number): readonly S[] {
+  if (to !== 'play' || (from !== 'check' && from !== 'celebration')) return samples;
+  return samples.map((s) => (s.fromMs <= nowMs && nowMs < s.toMs ? { ...s, toMs: nowMs } : s));
 }

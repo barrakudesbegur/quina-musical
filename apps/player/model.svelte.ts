@@ -3,7 +3,6 @@
 // Side effects (storage, sounds, vibration, the feed's cards) happen here, never in components.
 import type { Catalog } from '../../packages/ui/data/catalog.ts';
 import { knownCardTypes } from '../../packages/ui/data/card-types.ts';
-import { heatAt } from '../../packages/rules/heat.ts';
 import { touchRelease, touchTap } from '../../packages/ui/sounds/touch.ts';
 import { buzz } from '../../packages/ui/sounds/delegate.ts';
 import { untrack } from 'svelte';
@@ -16,6 +15,7 @@ import type { PublicHeat, PublicState } from './feed/public.ts';
 import { budgetMarks, fallStagger, fallenKeys, isDesgraciat, standingIds } from './logic/desgraciat.ts';
 import { buzzFor, feedbackFor, type FeedbackSnapshot } from './logic/feedback.ts';
 import { nearKeys } from './logic/remaining.ts';
+import { heatShown, nextHeatSamples } from './logic/heat.ts';
 import { SongPush } from './device/song-push.svelte.ts';
 import { popDrawer, pushDrawer, readInfoTab, saveInfoTab, type Drawer, type InfoTab } from './logic/drawers.ts';
 import { nextRibbon, type Ribbon } from './logic/ribbon.ts';
@@ -129,8 +129,6 @@ export interface ToastNote {
   identity: number | null;
 }
 
-const HEAT_KEEP = 6;
-
 export class PlayerApp {
   // ---- inputs -------------------------------------------------------------------------------------------
   state = $state.raw<PublicState | null>(null);
@@ -145,7 +143,7 @@ export class PlayerApp {
   /** The cloud's clock and the local one, refreshed every PLAYER_CONFIG.tickMs while visible. */
   cloudNow = $state(Date.now());
   localNow = $state(Date.now());
-  heatSamples = $state.raw<PublicHeat[]>([]);
+  heatSamples = $state.raw<readonly PublicHeat[]>([]);
 
   // ---- UI state -----------------------------------------------------------------------------------------
   /** Ara's view for this visit only, over the player's saved choice: a phone opened offline with no state shows its
@@ -271,7 +269,7 @@ export class PlayerApp {
     }),
   );
   soundsOn = $derived(soundsOn(this.data, this.state?.soundsDefault ?? true));
-  heat = $derived(this.heatSamples.length ? heatAt(this.heatSamples, this.cloudNow, this.heatSamples[0].value) : null);
+  heat = $derived(heatShown(this.heatSamples, this.cloudNow));
   /** A game is live: the screen is kept on (logic/awake.ts, §8 Y4). */
   awake = $derived(gameLive(this.state));
   /**
@@ -823,9 +821,10 @@ export class PlayerApp {
     this.cloudNow = this.feed.now();
     if (state !== this.state) {
       const first = this.state === null && state !== null;
+      const from = this.state?.scene ?? null;
       this.state = state;
       if (state) {
-        this.noteState(state);
+        this.noteState(state, from);
         saveBootState(this.bootStore, this.data.edition, state, Date.now());
       }
       if (first) this.settle();
@@ -876,15 +875,13 @@ export class PlayerApp {
   }
 
   /** Edition, Game and Heat bookkeeping for a new public state. */
-  private noteState(state: PublicState): void {
+  private noteState(state: PublicState, from: PublicState['scene'] | null): void {
     let data = this.data;
     const edition = noteEdition(data, state.edition);
     data = noteGame(edition.data, state.gameId);
     if (data !== this.data) this.saveData(data, false);
     if (edition.wiped) this.resetFeedback();
-    const h = state.heat;
-    const last = this.heatSamples[this.heatSamples.length - 1];
-    if (h && (!last || last.value !== h.value || last.fromMs !== h.fromMs)) this.heatSamples = [...this.heatSamples, h].slice(-HEAT_KEEP);
+    this.heatSamples = nextHeatSamples(this.heatSamples, from, state, this.cloudNow);
   }
 
   /** Sounds, vibration, the mark-in cells, the falls and the stand-up for what just changed. */

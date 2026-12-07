@@ -226,6 +226,12 @@ export const demoBeat = (songId: number, downbeatAtMs: number): ShowState['beat'
 const SPIN_MS = 6000;
 const BETWEEN_MS = 4000;
 const SLOT_MS = 14_000;
+/** A landing's Heat sample, as the engine sends one: some seconds after it (never at it), eased over 15 s. */
+const HEAT_AFTER_LANDING_MS = 6000;
+const HEAT_EASE_MS = 15_000;
+
+/** The engine's `heat.sample`, for the demo's own engine. */
+const heatSample = (value: number, fromMs: number, toMs: number): EventOf<'heat.sample'> => ({ v: PROTOCOL_VERSION, type: 'heat.sample', value, fromMs, toMs });
 
 /** A demo round's public drum seed (D237), as the engine would journal it: fixed per round, so a demo replays. */
 const demoDrumSeed = (round: number): number => Math.imul(0x9e3779b9, round + 1) >>> 0;
@@ -280,10 +286,10 @@ export class DemoFeed implements PlayerFeed {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private online = false;
 
-  constructor(name: string, random: () => number = Math.random) {
+  constructor(name: string) {
     this.name = name;
     this.demo = demoFor(name);
-    this.core = new ProjectedFeedCore(random);
+    this.core = new ProjectedFeedCore();
   }
 
   start(): void {
@@ -322,6 +328,9 @@ export class DemoFeed implements PlayerFeed {
       // The fixture's running Spin, scheduled as it is first seen (its public seed).
       const t = this.engine?.transition;
       if (t && this.engine) this.core.projector.ingest(scheduled(t.id, t.to, this.engine.queue.position + 1, Date.now(), t.landAtMs, this.engine.phase), Date.now());
+      // The fixture's Heat, its sample already arrived (as the fixtures give the projector, fixtures/states.ts withHeat).
+      const heat = this.engine?.heat;
+      if (heat != null) this.core.projector.ingest(heatSample(heat, Date.now() - 40_000, Date.now() - 20_000), Date.now());
       this.ingestState();
       if (this.engine) this.core.projector.setDrumSeed(this.engine.round.number, demoDrumSeed(this.engine.round.number));
       this.publish();
@@ -421,6 +430,8 @@ export class DemoFeed implements PlayerFeed {
       heat: Math.min(1, (this.engine.heat ?? 0.5) + 0.04),
     };
     this.core.projector.ingest({ v: PROTOCOL_VERSION, type: 'transition.landed', id, songId, position, atMs }, atMs);
+    const heat = this.engine.heat;
+    if (heat != null) this.core.projector.ingest(heatSample(heat, atMs + HEAT_AFTER_LANDING_MS, atMs + HEAT_AFTER_LANDING_MS + HEAT_EASE_MS), atMs);
     this.ingestState();
     this.later(BETWEEN_MS, () => this.spin());
   }

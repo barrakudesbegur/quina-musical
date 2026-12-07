@@ -57,6 +57,27 @@ export function heatLevel(value: number): HeatLevel {
   return 'fire';
 }
 
+/** The bulbs' colour and glow for a Heat, the projector's and the phones' alike. Each 0..1. */
+export interface GarlandTones {
+  /** Cool → gold, over the first half of the Heat. */
+  warm: number;
+  /** Gold → red, over the second half. */
+  hot: number;
+  /** The halo's size and strength. */
+  glow: number;
+}
+
+/**
+ * The tones for a Heat (0..1, clamped): the CSS mixes each bulb's three colours by `warm` and `hot`. One mapping for
+ * both screens, so a phone's bulbs are the colour of the projector's at the same Heat (7 Dec 2026, the user: "on the
+ * player app the light bulbs show always blue, they should have same temperature as projector").
+ */
+export function garlandTones(heat: number): GarlandTones {
+  const h = Math.min(1, Math.max(0, Number.isFinite(heat) ? heat : 0));
+  const r3 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+  return { warm: r3(h / 0.5), hot: r3((h - 0.5) / 0.5), glow: r3(h) };
+}
+
 /**
  * What the garland is showing: `live` (the Heat), `idle` (no Heat yet: calm decoration), `off` (offline: the
  * lights out), `party` (a phone's `your-song`), `win` (a Celebration).
