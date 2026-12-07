@@ -38,6 +38,7 @@
   import YourSong from './components/YourSong.svelte';
   import { markedIdentities } from './logic/view.ts';
   import { keepScreenOn } from './device/screen.ts';
+  import { followBar } from './device/bar-follow.ts';
   import { S } from './strings.ts';
 
   let { app }: { app: PlayerApp } = $props();
@@ -50,6 +51,9 @@
   $effect(() => {
     if (app.awake) return keepScreenOn();
   });
+  // The home's bottom fade stays on the screen's bottom edge while Android's URL bar slides (device/bar-follow.ts).
+  let scrollBox: HTMLElement | undefined = $state();
+  $effect(() => (scrollBox ? followBar(scrollBox, () => app.drawers.length > 0) : undefined));
   const closeTop = () => app.closeTop();
   const closeAll = () => app.closeAll();
   const ordering = $derived(app.ordering.store);
@@ -115,7 +119,7 @@
   <Heat value={app.heat} off={app.offline} party={app.yourSong !== null} win={app.scene === 'celebration'} pulse={app.pulse.bulb} />
   <!-- The home scrolls in its own box under the garland, masked at the top and bottom so the content fades to
        see-through there (the night, the gold or the beams show behind, never a painted gradient: §8 Y1, Y2). -->
-  <div class="player__scroll">
+  <div class="player__scroll" bind:this={scrollBox}>
   <AppHeader {app} />
   <div class="player__alerts">
     <StatusStrip {app} />

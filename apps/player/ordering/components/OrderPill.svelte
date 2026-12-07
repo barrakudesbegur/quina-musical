@@ -23,10 +23,11 @@
   //
   // It rises from under the screen's bottom edge on a spring and sinks back under it (the user, 4 Dec: "the pill should
   // slide up from the bottom of the screen. and to hide, same, slide under it. use a elastic easing"); nothing inside it
-  // moves as it comes. No layout shift, ever: it floats (fixed), its box anchored by its top-left
-  // (`left: 50%`, a fixed `top`), growing by its own width and height, `translate` centring and lifting it. Its 3D edge
-  // and drop are paint, never layout: the content is centred on the whole face (the user, 4 Dec: "that element should
-  // not be part of the layout").
+  // moves as it comes. No layout shift, ever: it floats (in a fixed layer anchored by the screen's bottom edge, which
+  // Android's URL bar never moves), its box anchored by its top-left (`left: 50%`, a fixed `top` in the layer),
+  // growing by its own width and height, `translate` centring and lifting it. Its 3D edge and drop are paint, never
+  // layout: the content is centred on the whole face (the user, 4 Dec: "that element should not be part of the
+  // layout").
   import { untrack } from 'svelte';
   import { cubicOut } from 'svelte/easing';
   import type { TransitionConfig } from 'svelte/transition';
@@ -367,12 +368,17 @@
     --pill-fold: 260ms;
     /* A gentle spring: about 3 % past the end, settled by 70 % (--ease-bounce overshoots 11 %: too far for 230 px). */
     --pill-spring: linear(0, 0.18 6%, 0.5 15%, 0.78 25%, 0.94 36%, 1.02 47%, 1.03 55%, 1.01 68%, 1);
-    /* A layer over the whole home that takes no taps itself (only the pill and «+1» do), under the drawers. Its pieces
-       are fixed too, placed against the viewport, as the pill always was: a viewport that changes size moves them with
-       no layout shift. */
+    /* A layer over the whole home that takes no taps itself (only the pill and «+1» do), under the drawers. Anchored by
+       its bottom alone (the user, 7 Dec: the bottom layers stay fixed "even when android vh changes"): while Android's
+       URL bar slides, Chrome lays nothing out again until the finger lifts, and keeps only such layers on the screen's
+       bottom edge; anything placed from the top, as the pieces were (`top: 100% − …` against the viewport), rode with
+       the bar and jumped back as it settled. Its pieces are placed in it as they were in the viewport, from its top
+       (their top-left never moves: no layout shift); when the viewport's height changes the layer's top moves and its
+       bottom, and so the pieces, stay. */
     position: fixed;
     z-index: 6;
-    inset: 0;
+    inset: auto 0 0;
+    height: 100%;
     overflow: hidden;
     color: var(--color-ink);
     pointer-events: none;
@@ -406,26 +412,26 @@
     --rays-step: 7deg;
     --rays-inner: 3%;
     --rays-outer: 72%;
-    --beams-at: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - 4px - 58px / 2);
     position: fixed;
     z-index: -1;
     left: 50%;
-    top: var(--beams-at);
+    /* Anchored by the bottom, as the pill's layer (above): their centre on the pill's, from the screen's bottom edge. */
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem + 4px + 58px / 2);
     width: 200vmax;
     aspect-ratio: 1;
-    translate: -50% -50%;
+    translate: -50% 50%;
     pointer-events: none;
   }
 
   /* Over the alert, the beams centre on it (it's lifted above the corners: OrderPill's --pill-rise). */
   .order-pill-beams[data-expanded] {
-    translate: -50% calc(-50% + (58px - 84px) / 2 - (var(--player-corner, 14rem) / 2 - 0.75rem + 0.5rem - 1.25rem - 4px));
+    translate: -50% calc(50% + (58px - 84px) / 2 - (var(--player-corner, 14rem) / 2 - 0.75rem + 0.5rem - 1.25rem - 4px));
   }
 
-  /* The pill. Its box's top-left never moves (left 50 %, a fixed top: no layout shift); `translate` centres it (−50 %
-     of its own width, whatever the width is on this frame) and lifts the alert. */
+  /* The pill. Its box's top-left never moves (left 50 %, a fixed top in the layer: no layout shift); `translate`
+     centres it (−50 % of its own width, whatever the width is on this frame) and lifts the alert. */
   .order-pill__piece {
-    position: fixed;
+    position: absolute;
     left: 50%;
     top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - var(--pill-h-c));
     box-sizing: border-box;
@@ -677,7 +683,7 @@
 
   /* «+1»: a detached 32 px paper disc beside the pill, 6 px from it, the two centred together in the slot. */
   .order-pill__more {
-    position: fixed;
+    position: absolute;
     left: 50%;
     top: calc(100% - env(safe-area-inset-bottom, 0px) - 1.25rem - var(--pill-drop) - (var(--pill-h-c) + 32px) / 2);
     box-sizing: border-box;

@@ -1176,7 +1176,9 @@ the app's markup from the start, says one sentence per event: «Comanda 23. Lles
 Sep 2026, so the region stays the base.)
 
 **No layout shift, ever.** The pill's box is anchored by its top-left, which never moves (`left: 50%` and a fixed
-`top`); it grows by its own width and height, and `translate` centres it (−50 % of its own width on every frame) and
+`top` in the pill's layer, a fixed layer anchored by the screen's bottom edge alone, so it stays there while Android's
+URL bar slides: the user, 7 Dec, "it should be fixed even when android vh changes"; the beams are anchored by the
+bottom too); it grows by its own width and height, and `translate` centres it (−50 % of its own width on every frame) and
 lifts the alert, with the same easing, so the two agree. Inside, the disc moves by `translate` and `scale`, and the word
 and the number sit in one flex row that grows with the pill; the alert's words are laid out at their alert width from
 the start, unseen while compact, so they never re-wrap. «+1» is placed by `translate` too. The ordering e2e (`b2-pill.spec.ts`) records every `layout-shift` entry of a

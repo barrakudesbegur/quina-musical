@@ -3,8 +3,9 @@
  * two views side by side, «+ Cartró» floating between the corners. Its motion (packages/ui/ANIMATIONS.md): `home-swipe`
  * (JS follows the finger; logic/home-swipe.ts), `drum-collapse` (here: the page's scroll drives `--reel-collapse`; the
  * drum's own looks are the Reel's, player.css), `drum-settle` (the scroll never rests half-way through the
- * collapse), `history-edge` and `add-card-float`. Moving things move only with motion allowed
- * (`.player[data-motion='full']`); reduced motion keeps the information still.
+ * collapse), `history-edge` and `add-card-float`; `bar-follow` keeps the bottom fade still while Android's URL bar
+ * slides. Moving things move only with motion allowed (`.player[data-motion='full']`); reduced motion keeps the
+ * information still.
  */
 
 @layer app {
@@ -18,8 +19,9 @@
    masked: the content fades to see-through under the garland and under the corners, so whatever is behind shows there
    (the night, the gold, the beams), never a gradient painted in one colour. Each fade is anchored to its control and
    runs on to the screen's edge (the status bar's, the gesture bar's), so the content passes faintly under the bars
-   instead of stopping short of them. (No scroll padding: Historial's rows take their bottom-edge range, history-edge,
-   from the scrollport's edge.) No pull-to-refresh, no scroll chaining to the page, no sideways scroll. */
+   instead of stopping short of them. (No scroll padding for the corners: Historial's rows take their bottom-edge
+   range, history-edge, from the screen's edge.) No pull-to-refresh, no scroll chaining to the page, no sideways
+   scroll. */
 .player__scroll {
   --home-fade-top: calc(env(safe-area-inset-top, 0px) + var(--player-garland-height));
   /* The bottom inset at its largest, never the live one (the user, 4 Dec, B8: "the gradient on the bottom edge, when i
@@ -28,20 +30,36 @@
      up (Chrome's edge-to-edge guide: pad with `safe-area-max-inset-bottom`, Chrome 135+; elsewhere the live inset, which
      an iPhone never changes). */
   --home-fade-bottom: calc(env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px)) + var(--player-corner-space));
+  /* The bottom fade pinned to the screen's bottom edge while Android's URL bar comes and goes (the user, 7 Dec:
+     "scroll up moves the bottom gradient. it should be fixed even when android vh changes"). Chrome slides its bar
+     over the page as the home scrolls and lays nothing out again until the finger lifts: the whole page rides with the
+     bar, and only fixed layers anchored by their bottom alone are kept on the bottom edge (the compositor moves them by
+     the bar's travel). This box can't be one (its top holds the content, which must ride with the bar), so it never
+     changes size instead: always the large viewport's height, from the top, so it reaches the bottom edge whatever
+     the bar does (with the bar shown its last part lies below the screen). Its fade ends `--home-bar-shift` above its
+     own bottom, on the screen's bottom edge: at rest the large viewport less the dynamic one (0 with the bar hidden,
+     in an installed app and on a computer); while the bar moves, device/bar-follow.ts sets it each frame from the
+     live `innerHeight`. The bottom padding and the scroll padding take the same room at rest, so the last row
+     still rests clear of the corners and Historial's rows take their bottom-edge range (history-edge) from the
+     screen's bottom edge. */
+  --home-bar-shift: calc(100lvh - 100dvh);
   position: fixed;
-  inset: 0;
+  top: 0;
+  inset-inline: 0;
+  height: 100lvh;
   display: flex;
   flex-direction: column;
   overflow: hidden auto;
   overscroll-behavior: none;
   padding-top: var(--home-fade-top);
-  padding-bottom: var(--home-fade-bottom);
+  padding-bottom: calc(var(--home-fade-bottom) + 100lvh - 100dvh);
+  scroll-padding-bottom: calc(100lvh - 100dvh);
   mask-image: linear-gradient(
     to bottom,
     transparent,
     #000 var(--home-fade-top),
-    #000 calc(100% - var(--home-fade-bottom)),
-    transparent
+    #000 calc(100% - var(--home-bar-shift) - var(--home-fade-bottom)),
+    transparent calc(100% - var(--home-bar-shift))
   );
 }
 
