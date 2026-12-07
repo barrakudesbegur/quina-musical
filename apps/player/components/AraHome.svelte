@@ -20,7 +20,10 @@
   //   (`data-beat`, `--beat-period`, `--beat-delay`) from the phone's pulse (`app.pulse`, device/pulse.svelte.ts):
   //   written once per song, and about ten times a second only while it glides to the next song's beat (a transition)
   //   or to the idle pulse (no beat); each bob's start time is pinned as it starts, so marks that come later swing in
-  //   step, and only the marks on screen bob (device/bob.ts).
+  //   step, and only the marks on screen bob (device/bob.ts). The swing is set on the Cartrons view, where every mark
+  //   is, never on the whole home: a custom property is inherited, so each write restyles everything under it, and on
+  //   the home that was the drum's every tile and cover and Historial too (about 600 elements ten times a second
+  //   through a Spin's glide: at 4× CPU the drum dropped to 13–25 frames a second, the user's 7 Dec test).
   // It scrolls in the shell's `.player__scroll` box (App.svelte), not the page.
   import { flushSync, onMount, untrack } from 'svelte';
   import { touchRelease } from '../../../packages/ui/sounds/touch.ts';
@@ -546,9 +549,6 @@
   data-swiping={frame ? 'true' : undefined}
   data-stuck={(!scrollTimelines && stuck) || undefined}
   data-anim="home-swipe"
-  data-beat={bobbing || undefined}
-  style:--beat-period={bobCss?.period}
-  style:--beat-delay={bobCss?.delay}
   onanimationstart={bobWatch.onanimationstart}
   style:--ara-stick="{stickAt}px"
   style:--ara-full="{fullHeight}px"
@@ -597,6 +597,9 @@
           data-view={view}
           data-active={active || undefined}
           inert={!active}
+          data-beat={view === 'cartrons' && bobbing ? '' : undefined}
+          style:--beat-period={view === 'cartrons' ? bobCss?.period : undefined}
+          style:--beat-delay={view === 'cartrons' ? bobCss?.delay : undefined}
           style:translate={frame ? `0 ${active ? frame.leavingY : frame.comingY}px` : undefined}
         >
           {#if view === 'cartrons'}

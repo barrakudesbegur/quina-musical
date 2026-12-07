@@ -3026,10 +3026,11 @@
 }
 
 /* `mark-bob` (the user, 28 Nov): the marks bob like a head on the beat, −8° ↔ +8°, each side easing out from the beat.
-   The home sets the beat (`data-beat`, `--beat-period`: two sides; `--beat-delay`: the phase, in the document
-   timeline's time, as every bob's start time is pinned to its zero: logic/beat.ts). The bob is the `rotate` of an HTML
-   box round the mark (Chrome runs an SVG element's animation on the main thread), pivoting near its bottom; the random
-   tilt stays on the kernel box round it (its `transform`), so they compose. A mark outside the screen stops
+   The home sets the beat on its Cartrons view, where the marks are (`data-beat`, `--beat-period`: two sides;
+   `--beat-delay`: the phase, in the document timeline's time, as every bob's start time is pinned to its zero:
+   logic/beat.ts); on the whole home, each write of the glide restyled the drum and Historial too. The bob is the
+   `rotate` of an HTML box round the mark (Chrome runs an SVG element's animation on the main thread), pivoting near its
+   bottom; the random tilt stays on the kernel box round it (its `transform`), so they compose. A mark outside the screen stops
    (`data-bob-out`, device/bob.ts), and so does one a still drawer hides (`data-bob-under`): each animated element
    costs the main thread a little every frame. */
 :where([data-bob]) {
