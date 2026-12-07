@@ -4,7 +4,7 @@
 // drops it publishes, the media keys, and macOS's refusal (Input Monitoring).
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, type ShowState } from '@quina/protocol';
+import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, reqIdVia, type ShowState } from '@quina/protocol';
 import { CONSOLE, WII } from '../../../console/config.ts';
 import type { RelayClient, RelayListener } from '../relay-client.ts';
 import { FakeHid, NOT_PERMITTED_ERROR, RECORDED, buttonsReport, hex, statusReport } from './fake-hid.ts';
@@ -78,8 +78,10 @@ async function setup(scene: string | null = 'play', o: { connect?: boolean } = {
   const hid = new FakeHid();
   const relay = new FakeRelay();
   const logs: string[] = [];
+  /** The activity rows it wrote (the supervisor's ActivityLog adds the envelope). */
+  const rows: Record<string, unknown>[] = [];
   let changes = 0;
-  const remote = new SupervisorRemote({ backend: async () => hid, log: (l) => logs.push(l), onChange: () => changes++, findEveryMs: 10 });
+  const remote = new SupervisorRemote({ backend: async () => hid, log: (l) => logs.push(l), onChange: () => changes++, findEveryMs: 10, activity: (row) => rows.push(row) });
   running.push(remote);
   remote.use(relay as unknown as RelayClient);
   if (scene) relay.state(scene);
@@ -95,7 +97,9 @@ async function setup(scene: string | null = 'play', o: { connect?: boolean } = {
     hid.send(typeof report === 'string' ? hex(report) : report);
     await sleep(0);
   };
-  return { hid, relay, remote, logs, changes: () => changes, buzzes, writes, press };
+  /** The rows of one kind. */
+  const kind = (k: string) => rows.filter((r) => r.kind === k);
+  return { hid, relay, remote, logs, rows, kind, changes: () => changes, buzzes, writes, press };
 }
 
 test('it opens the remote: LED 1, buttons + accelerometer continuously, a tap, the battery asked; the consoles hear it', async () => {
@@ -330,4 +334,94 @@ test('the shake: B held and three jolts is Suspens at once', async () => {
     await t.press(buttonsReport(['b']));
   }
   assert.deepEqual(t.relay.cmds().at(-1), { cmd: 'suspense', on: true });
+});
+
+// ---- the activity log (tools/activity/README.md) -------------------------------------------------------------------
+
+test('activity: a press of A writes remote.button with what it resolved to and its reqId, ending -wii; the let-go its held time', async () => {
+  const t = await setup('play');
+  assert.deepEqual(t.kind('remote.connected').length, 1, 'the connection');
+  await t.press(RECORDED.a);
+  await sleep(30);
+  await t.press(RECORDED.rest);
+  const reqId = t.relay.lastReqId('next');
+  assert.match(reqId, /^Comandament-.*-wii$/, 'the remote prefix kept (consoles read «Comandament»), and how it was given');
+  assert.equal(reqIdVia(reqId), 'wii');
+  const [down, up, ...more] = t.kind('remote.button');
+  assert.deepEqual(more, [], 'one row per edge, never one per report');
+  assert.deepEqual({ ...down }, { kind: 'remote.button', button: 'a', edge: 'down', action: 'next', reqId, sent: [{ cmd: 'next', reqId }] });
+  assert.equal(up?.edge, 'up');
+  assert.equal(up?.action, null, 'the let-go sends nothing');
+  assert.ok(typeof up?.heldMs === 'number' && up.heldMs >= 25, `held ${String(up?.heldMs)} ms`);
+  // Reports with no change (the accelerometer, continuously) write nothing.
+  const before = t.rows.length;
+  for (let i = 0; i < 20; i++) await t.press(RECORDED.rest);
+  assert.equal(t.rows.length, before);
+});
+
+test("activity: B held lists the lock's mirror and Aguanta; − held long enough is Pausa from the mapping's clock (`held`)", async () => {
+  const t = await setup('play');
+  await t.press(RECORDED.b);
+  const [b] = t.kind('remote.button');
+  assert.equal(b?.action, 'hold', 'the mirror (twoLevelHold) is listed, not the action');
+  assert.deepEqual((b?.sent as { cmd: string }[]).map((s) => s.cmd), ['twoLevelHold', 'hold']);
+  assert.deepEqual((b?.sent as { fields?: unknown }[])[1]?.fields, { on: true, duck: false });
+  await t.press(RECORDED.rest);
+
+  const c = await setup('check');
+  await c.press(RECORDED.minus);
+  await sleep(WII.pauseHoldMs + 150);
+  const held = c.kind('remote.button').find((r) => r.edge === 'held');
+  assert.equal(held?.button, 'minus');
+  assert.equal(held?.action, 'pause');
+  assert.match(String(held?.reqId), /-wii$/);
+  assert.ok(typeof held?.heldMs === 'number' && held.heldMs >= WII.pauseHoldMs - 20);
+});
+
+test('activity: a media key writes mediaKey.pressed; its command\'s reqId ends -mediaKey, the remote\'s after it -wii again', async () => {
+  const t = await setup('play');
+  assert.equal(t.remote.mediaKey('next'), true);
+  const reqId = t.relay.lastReqId('next');
+  assert.match(reqId, /^Comandament-.*-mediaKey$/);
+  assert.equal(reqIdVia(reqId), 'mediaKey');
+  assert.deepEqual({ ...t.kind('mediaKey.pressed')[0] }, { kind: 'mediaKey.pressed', key: 'next', action: 'next', reqId, sent: [{ cmd: 'next', reqId }], remote: 'connected' });
+  assert.equal(t.kind('remote.button').length, 0, 'not a remote press');
+  t.relay.state('before');
+  assert.equal(t.remote.mediaKey('next'), false);
+  assert.deepEqual(t.kind('mediaKey.pressed')[1], { kind: 'mediaKey.pressed', key: 'next', action: null, reqId: null, sent: [], remote: 'connected' }, 'one that sent nothing is kept too');
+  t.relay.state('play', { padOpen: null });
+  await sleep(CONSOLE.defaultSettleMs);
+  await t.press(RECORDED.b);
+  assert.match(t.relay.lastReqId('hold'), /-wii$/, 'the remote again');
+});
+
+test('activity: battery rows only when its level changes; the drop and the reconnection; Input Monitoring', async () => {
+  const t = await setup('play');
+  await t.press(statusReport(0.8));
+  await until('80 %', () => t.remote.status(null)?.battery === 0.8);
+  await t.press(statusReport(0.8));
+  await t.press(statusReport(0.8));
+  await t.press(statusReport(0.15));
+  await until('15 %', () => t.remote.status(null)?.battery === 0.15);
+  assert.deepEqual(t.kind('remote.battery').map((r) => r.battery), [80, 15]);
+
+  await t.press(RECORDED.b);
+  t.hid.drop();
+  await until('lost', () => t.remote.session.status === 'lost');
+  const [dropped] = t.kind('remote.dropped');
+  assert.equal(dropped?.drops, 1);
+  assert.equal(typeof dropped?.connectedMs, 'number');
+  assert.deepEqual((dropped?.sent as { cmd: string; fields?: unknown }[]).map((s) => [s.cmd, s.fields]), [['twoLevelHold', { button: 'stay', on: false }]], "B's let-go, sent by the drop");
+  t.hid.connect();
+  await until('back', () => t.remote.session.status === 'connected');
+  assert.deepEqual(t.kind('remote.connected').map((r) => r.drops), [0, 1]);
+
+  const p = await setup('play', { connect: false });
+  p.hid.openError = NOT_PERMITTED_ERROR;
+  p.hid.connect();
+  await until('refused', () => p.remote.permissionRefused);
+  await sleep(60);
+  p.hid.openError = null;
+  await until('connected', () => p.remote.session.status === 'connected');
+  assert.deepEqual(p.kind('remote.permission').map((r) => r.refused), [true, false], 'once each way, though it retries every few ms');
 });

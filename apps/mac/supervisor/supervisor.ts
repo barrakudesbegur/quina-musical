@@ -1,12 +1,12 @@
 // The supervisor's runtime (plan §1.4): it gathers facts into the World, runs the person's commands, starts and
 // stops the night's processes, restarts the ones that die (E1, E2), and sends the app a new view after every change.
 // Every word and rule of the view is view.ts's; this file never builds one.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_CHECKLIST, APP_PROTOCOL_VERSION, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
+import { APP_CHECKLIST, APP_PROTOCOL_VERSION, activityCommandFields, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
 import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
@@ -17,6 +17,7 @@ import { forkChild, keepAwake, type Child } from './children/children.ts';
 import { ShowProcess, keepAwakeForShow, type ShowAnswer, type ShowReady } from './children/show.ts';
 import { SHOW_SILENT_MS, SHOW_TERM_GRACE_MS, SHOW_WATCH_TICK_MS, SOUND_ANSWER_MS, STALL_RESTART_MS, STALL_SOUND_MS, ShowWatch, StallWatch, type WatchTime } from './children/show-watch.ts';
 import type { ShowUp } from '../../show/night/ipc.ts';
+import { ActivityLog, type ActivityFields } from '../../show/night/activity-log.ts';
 import { RelayClient } from './relay-client.ts';
 import { appendPreset, readPresets } from './presets.ts';
 import { lagFromCalibration, liveScreens, relayScreens, screenDelayMs } from './screens.ts';
@@ -156,6 +157,39 @@ const readJson = (file: string): unknown => {
 
 const steps = <K extends string>(ids: readonly K[]): Record<K, StepRun> => Object.fromEntries(ids.map((id) => [id, 'pending'])) as Record<K, StepRun>;
 
+/** Why the show process is being started again (the activity log's `show.restarted`). */
+type RestartWhy = 'crashed' | 'hung' | 'asked' | 'reattachHung';
+
+/** The app's version and commit, for the activity log's `app.started`: the version from apps/mac/package.json; the
+ * commit from the app's Info.plist (QuinaCommit, apps/mac/tools/build.ts) when the code is the app's own copy
+ * (Contents/Resources/app), else the checkout's HEAD. Null where unknown; never throws. */
+export function appBuild(repo: string): { version: string | null; sha: string | null } {
+  let version: string | null = null;
+  try {
+    version = (JSON.parse(fs.readFileSync(path.join(repo, 'apps/mac/package.json'), 'utf8')) as { version?: string }).version ?? null;
+  } catch {
+    // Unknown.
+  }
+  let sha: string | null = null;
+  try {
+    const plist = fs.readFileSync(path.join(repo, '..', '..', 'Info.plist'), 'utf8');
+    sha = /<key>QuinaCommit<\/key>\s*<string>([^<]*)<\/string>/.exec(plist)?.[1] ?? null;
+  } catch {
+    // Not the app's copy.
+  }
+  if (sha === null) {
+    try {
+      sha = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { cwd: repo, timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' }).trim() || null;
+    } catch {
+      // No git.
+    }
+  }
+  return { version, sha };
+}
+
+/** A process's last line, as a row keeps it: the home folder's path (the laptop's user name) as `~`, and short. */
+const rowLine = (line: string | null): string | null => (line === null ? null : line.split(os.homedir()).join('~').slice(0, 300));
+
 export class Supervisor {
   readonly home: string;
   readonly repo: string;
@@ -225,6 +259,8 @@ export class Supervisor {
   private cloudFailures = 0;
   private cloudPolledAtMs = 0;
   private cloudStatsAtMs = 0;
+  /** The activity log (tools/activity/README.md, `src: 'mac'`): `<home>/activity/`, uploaded by the link. */
+  private readonly activity: ActivityLog;
 
   constructor(o: SupervisorOptions) {
     this.home = o.home;
@@ -269,7 +305,18 @@ export class Supervisor {
       takeOver: null,
       windows: [],
     };
-    this.wii = new SupervisorRemote({ backend: o.hid ?? nodeHid, log: this.log, onChange: () => this.changed() });
+    this.activity = new ActivityLog({ home: this.home, src: 'mac', log: this.log });
+    this.wii = new SupervisorRemote({ backend: o.hid ?? nodeHid, log: this.log, onChange: () => this.changed(), activity: (row) => this.record(row) });
+    this.record({ kind: 'app.started', ...appBuild(this.repo), node: process.version, os: os.release(), arch: process.arch, repertoire: settings.repertoire });
+  }
+
+  /** One activity row, with the Game it was on when known. Never throws, never waits (the writer appends at once). */
+  private record(fields: ActivityFields): void {
+    try {
+      this.activity.write({ gameId: this.world.link.status?.gameId ?? this.world.lastGame?.gameId ?? null, ...fields });
+    } catch {
+      // The night never stops for its own log.
+    }
   }
 
   // ---- lifecycle ---------------------------------------------------------------------------------------------
@@ -311,6 +358,7 @@ export class Supervisor {
    */
   async shutdown(reason: 'quit' | 'idle' | 'replaced'): Promise<void> {
     this.closed = true;
+    this.record({ kind: 'app.stopped', reason, life: this.world.life.kind });
     this.server?.broadcast({ type: 'bye', reason });
     // A setup step runs in its own process group: it goes with the supervisor (it resumes from its button).
     this.setupRun?.run.stop();
@@ -519,6 +567,7 @@ export class Supervisor {
         if (this.idleTimer) clearTimeout(this.idleTimer);
         this.idleTimer = null;
         this.log(`app connected: ${m.app || '?'}`);
+        this.record({ kind: 'app.connected', app: m.app || null, windowOpen: m.windowOpen });
         // The view as it is now (the last one sent may be a debounce behind).
         client.send({ type: 'view', v: APP_PROTOCOL_VERSION, seq: this.seq, view: this.current() });
         if (m.windowOpen) this.cloudSoon();
@@ -560,6 +609,7 @@ export class Supervisor {
   }
 
   private onDisconnect(): void {
+    this.record({ kind: 'app.disconnected' });
     this.changed();
     this.armIdle();
   }
@@ -577,7 +627,15 @@ export class Supervisor {
 
   // ---- commands ----------------------------------------------------------------------------------------------
 
+  /** An app command (its buttons, its settings): the activity log's `command.sent`, and `command.refused` when it is. */
   async command(c: AppCommand): Promise<Result> {
+    this.record({ kind: 'command.sent', cmd: c.cmd, fields: activityCommandFields(c as unknown as Record<string, unknown>), life: this.world.life.kind });
+    const r = await this.runCommand(c);
+    if (!r.ok) this.record({ kind: 'command.refused', cmd: c.cmd, message: r.message });
+    return r;
+  }
+
+  private async runCommand(c: AppCommand): Promise<Result> {
     const s = stateName({ ...this.world, nowMs: Date.now() });
     const stopped = this.world.life.kind === 'stopped' || this.world.life.kind === 'startFailed';
     switch (c.cmd) {
@@ -615,12 +673,12 @@ export class Supervisor {
         if (this.world.life.kind !== 'starting' && this.world.life.kind !== 'startFailed') return refuse(T.ack.notNow);
         this.run.id += 1;
         await this.stopProcesses();
-        this.setLife({ kind: 'stopped' });
+        this.setLife({ kind: 'stopped' }, { why: 'cancelled' });
         return done;
       case 'retryStart':
         if (this.world.life.kind !== 'startFailed') return refuse(T.ack.notNow);
         await this.stopProcesses();
-        this.setLife({ kind: 'stopped' });
+        this.setLife({ kind: 'stopped' }, { why: 'retry' });
         void this.startShow(this.run.game, true);
         return done;
       case 'stop':
@@ -644,7 +702,7 @@ export class Supervisor {
       case 'restartShow':
         if (this.world.life.kind !== 'running') return refuse(T.ack.notNow);
         this.showFailures = 0;
-        void this.restartShowChild();
+        void this.restartShowChild('asked');
         return done;
       case 'restartLink':
         if (this.world.life.kind !== 'running' || !this.world.cloud.origin) return refuse(T.ack.notNow);
@@ -671,7 +729,7 @@ export class Supervisor {
       case 'restartSound': {
         if (this.world.life.kind !== 'running' || !this.show) return refuse(T.ack.notNow);
         // No answer at all: the show itself is hung (30 Nov), and restarts (E1): taken all the same.
-        const r = await this.restartSound(this.show);
+        const r = await this.restartSound(this.show, 'app');
         return r.ok || r.timedOut ? done : refuse(T.ack.soundFailed);
       }
       case 'rumble':
@@ -967,7 +1025,11 @@ export class Supervisor {
     this.cloudFailures = failed(health) || failed(ping) || failed(stats) ? before + 1 : 0;
     if (before === 0 && this.cloudFailures > 0) {
       this.log(`the cloud doesn't answer (health ${health.status}, ping ${ping?.status ?? '-'}): asking it less often until it does`);
-    } else if (before > 0 && this.cloudFailures === 0) this.log('the cloud answers again');
+      this.record({ kind: 'cloud.unreachable', health: health.status, ping: ping?.status ?? null, stats: stats?.status ?? null });
+    } else if (before > 0 && this.cloudFailures === 0) {
+      this.log('the cloud answers again');
+      this.record({ kind: 'cloud.reachable', failedPolls: before });
+    }
     if (ping) this.keyPinged(ping.status);
     const p = ping?.body as { current?: { gameId: string; seq: number } | null } | null;
     // Not asked this time: the last answer's usage, link and write breaker stand (unknown while the cloud is down).
@@ -980,7 +1042,11 @@ export class Supervisor {
     if (tripped && !prev?.writes?.tripped) {
       const top = statsFacts.writes?.top;
       this.log(`the cloud's write breaker tripped: it skips the writes it can do without${top ? ` (most: ${top.statement}, ${top.rows + top.skipped} rows in the last minute)` : ''}`);
-    } else if (tripped === false && prev?.writes?.tripped) this.log("the cloud's write breaker cleared");
+      this.record({ kind: 'breaker.tripped', top: top ? { statement: top.statement, rows: top.rows, skipped: top.skipped } : null });
+    } else if (tripped === false && prev?.writes?.tripped) {
+      this.log("the cloud's write breaker cleared");
+      this.record({ kind: 'breaker.cleared' });
+    }
     this.world.cloud.answer = {
       ok: health.ok,
       refused: keyAnswer(ping?.status ?? 0) === 'refused' || keyAnswer(stats?.status ?? 0) === 'refused',
@@ -1042,6 +1108,7 @@ export class Supervisor {
     const running = this.world.life.kind === 'running' || this.world.life.kind === 'starting';
     this.world.preflight = { ...this.world.preflight, running: true };
     this.changed();
+    const t0 = Date.now();
     try {
       const checks = await runPreflight({
         repertoire: this.world.settings.repertoire,
@@ -1056,8 +1123,15 @@ export class Supervisor {
         app: this.preflightFacts(),
       });
       this.world.preflight = { checks, atMs: Date.now(), running: false, scope: running ? 'running' : 'stopped' };
+      const count = (status: string) => checks.filter((c) => c.status === status).length;
+      // The checks' names and verdicts; their details stay out (paths, addresses).
+      this.record({
+        kind: 'preflight.result', scope: running ? 'running' : 'stopped', ms: Date.now() - t0, pass: count('pass'), warn: count('warn'), fail: count('fail'),
+        problems: checks.filter((c) => c.status !== 'pass').map((c) => ({ group: c.group, name: c.name, status: c.status })),
+      });
     } catch (error) {
       this.log(`preflight failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.record({ kind: 'preflight.result', scope: running ? 'running' : 'stopped', ms: Date.now() - t0, error: error instanceof Error ? error.message : String(error) });
       this.world.preflight = { ...this.world.preflight, running: false };
     }
     this.changed();
@@ -1085,8 +1159,12 @@ export class Supervisor {
 
   // ---- the show's life ---------------------------------------------------------------------------------------
 
-  private setLife(life: Life): void {
+  /** The life's kind changing is the activity log's `life.changed` (`why`: what changed it); a start's or a stop's steps
+   * aren't. */
+  private setLife(life: Life, why: { why: string } & Record<string, unknown> = { why: 'step' }): void {
+    const from = this.world.life;
     this.world.life = life;
+    if (from.kind !== life.kind) this.record({ kind: 'life.changed', from: from.kind, to: life.kind, msInPrevious: 'sinceMs' in from ? Date.now() - from.sinceMs : null, ...why });
     this.changed();
     this.armIdle();
   }
@@ -1100,7 +1178,7 @@ export class Supervisor {
   private failStart(id: StartStepId, why: StartFailure): void {
     const life = this.world.life;
     if (life.kind !== 'starting') return;
-    this.setLife({ kind: 'startFailed', sinceMs: life.sinceMs, steps: { ...life.steps, [id]: 'failed' }, failed: id, why });
+    this.setLife({ kind: 'startFailed', sinceMs: life.sinceMs, steps: { ...life.steps, [id]: 'failed' }, failed: id, why }, { why: why.kind, step: id });
   }
 
   /** S3: the six steps (spec §2.1), each ticked as it's done. */
@@ -1118,7 +1196,7 @@ export class Supervisor {
     const id = ++this.run.id;
     this.run.game = game;
     const live = () => this.run.id === id && this.world.life.kind === 'starting';
-    this.setLife({ kind: 'starting', sinceMs: Date.now(), steps: steps(START_STEPS) });
+    this.setLife({ kind: 'starting', sinceMs: Date.now(), steps: steps(START_STEPS) }, { why: 'start', game, takeOver });
     // «Partida nova»: --fresh until the new Game's first journal entry (a restart before it starts it fresh again).
     if (game === 'new') {
       this.world.lastGame = null;
@@ -1183,7 +1261,7 @@ export class Supervisor {
     await this.awake?.stop();
     this.awake = null;
     // «En marxa fa …» counts from the show's own start, as a supervisor that reattaches to it reads it (D374).
-    this.setLife({ kind: 'running', sinceMs: this.show?.ready?.startedAtMs ?? Date.now() });
+    this.setLife({ kind: 'running', sinceMs: this.show?.ready?.startedAtMs ?? Date.now() }, { why: 'started' });
   }
 
   /** The windows a start opens: the local screens (a setting), and the Console on this laptop «Sense tauleta». */
@@ -1265,32 +1343,35 @@ export class Supervisor {
     const silent = w.watch.tick(now, w.show.lastHeardMs);
     const stall = w.stall.tick(now, w.show.audioStalledSinceMs !== null);
     const seconds = (ms: number | null) => Math.round((ms ?? 0) / 1000);
-    if (silent) this.hung(w.show, `has said nothing for ${this.waits.showSilentMs / 1000} s`);
+    if (silent) this.hung(w.show, `has said nothing for ${this.waits.showSilentMs / 1000} s`, 'silent');
     else if (stall === 'hung') {
-      this.hung(w.show, `has said its audio clock is stalled for ${seconds(w.stall.stalledForMs(now))} s, and «Torna a engegar el so» didn't bring it back in ${this.waits.stallRestartMs / 1000} s`);
+      this.hung(w.show, `has said its audio clock is stalled for ${seconds(w.stall.stalledForMs(now))} s, and «Torna a engegar el so» didn't bring it back in ${this.waits.stallRestartMs / 1000} s`, 'stalled');
     } else if (stall === 'restartSound') {
       this.log(`the show's audio clock has been stalled for ${seconds(w.stall.stalledForMs(now))} s: restarting its sound (E8), and the show if that doesn't bring it back in ${this.waits.stallRestartMs / 1000} s`);
-      void this.restartSound(w.show);
+      void this.restartSound(w.show, 'stall');
     }
   }
 
   /** «Torna a engegar el so» (E8), a person's or the stall watch's: the show's output closed and opened again. A show that
    * doesn't answer is hung, and restarts (E1). */
-  private async restartSound(show: ShowProcess): Promise<ShowAnswer> {
+  private async restartSound(show: ShowProcess, by: 'app' | 'stall'): Promise<ShowAnswer> {
     if (this.watched?.show === show) this.watched.stall.soundRestarted(watchNow());
+    const t0 = Date.now();
     const r = await show.send({ type: 'restartAudio' }, this.waits.soundAnswerMs);
-    if (r.timedOut) this.hung(show, `didn't answer «Torna a engegar el so» in ${this.waits.soundAnswerMs / 1000} s`);
+    this.record({ kind: 'sound.restarted', by, ok: r.ok, timedOut: r.timedOut === true, ms: Date.now() - t0 });
+    if (r.timedOut) this.hung(show, `didn't answer «Torna a engegar el so» in ${this.waits.soundAnswerMs / 1000} s`, 'soundUnanswered');
     else if (!r.ok) this.log(`«Torna a engegar el so» failed: ${r.message ?? ''}`);
     return r;
   }
 
   /** A running show that stopped answering: SIGTERM, then SIGKILL; its exit is E1's (a restart from its journal, the
    * cap, E1b). */
-  private hung(show: ShowProcess, why: string): void {
+  private hung(show: ShowProcess, why: string, code: 'silent' | 'stalled' | 'soundUnanswered'): void {
     const w = this.watched;
     if (!w || w.show !== show || w.hung || this.show !== show) return;
     w.hung = true;
     this.log(`the show process (pid ${show.pid}) ${why}: it is hung; stopping it (SIGTERM, SIGKILL after ${this.waits.showTermGraceMs / 1000} s) to start it again`);
+    this.record({ kind: 'show.hung', why: code });
     void show.terminate(this.waits.showTermGraceMs);
   }
 
@@ -1311,8 +1392,8 @@ export class Supervisor {
       this.show = null;
       show.kill();
       this.world.testMode = false;
-      this.setLife({ kind: 'running', sinceMs: Date.now() });
-      void this.restartShowChild();
+      this.setLife({ kind: 'running', sinceMs: Date.now() }, { why: 'reattachHung' });
+      void this.restartShowChild('reattachHung');
       return;
     }
     this.log(`reattached to the running show (pid ${show.pid}, port ${ready.port}, since ${new Date(ready.startedAtMs).toISOString()})`);
@@ -1325,7 +1406,7 @@ export class Supervisor {
     this.adoptShow(show, ready);
     // A calibration the last supervisor left clicking has no sheet any more: the clicks stop.
     void show.send({ type: 'calibrate', screenId: null });
-    this.setLife({ kind: 'running', sinceMs: ready.startedAtMs });
+    this.setLife({ kind: 'running', sinceMs: ready.startedAtMs }, { why: 'reattached', test: ready.test });
     if (this.world.cloud.origin) this.startLinkChild();
     // The windows the app keeps open (a new supervisor's view must list them, or the app would close them).
     const open = this.windowsAtStart();
@@ -1339,6 +1420,7 @@ export class Supervisor {
       case 'gameStarted':
         this.freshPending = false;
         this.log(`the show started Game ${m.gameId}`);
+        this.record({ kind: 'game.started', gameId: m.gameId, test: this.world.testMode });
         return;
       case 'health':
         this.world.show = { ...this.world.show, health: { atMs: Date.now(), contextState: m.health.contextState, memoryOver: m.health.memoryOver === true } };
@@ -1362,6 +1444,7 @@ export class Supervisor {
         return;
       case 'audioStall':
         this.log(m.sinceMs === null ? "the show says its audio clock advances again" : `the show says its audio clock is stalled (since ${new Date(m.sinceMs).toISOString()})`);
+        this.record(m.sinceMs === null ? { kind: 'sound.resumed' } : { kind: 'sound.stalled', sinceMs: m.sinceMs });
         return;
       case 'error':
         this.log(`the show says: ${m.message}`);
@@ -1400,6 +1483,7 @@ export class Supervisor {
     this.changed();
     await old.stop();
     const up = await this.startShowChild();
+    this.record({ kind: 'show.restarted', why: 'testReset', ok: up === 'up', ...(up === 'up' ? {} : { failure: up.kind }) });
     if (this.world.life.kind !== 'running') return;
     if (up !== 'up') {
       this.world.show = { ...this.world.show, child: 'failed' };
@@ -1443,6 +1527,7 @@ export class Supervisor {
   /** E1: the show died while running → restart it from its journal; after two failed restarts, «Torna a engegar». */
   private onShowExit(show: ShowProcess): void {
     if (this.closed || this.show !== show) return;
+    const wasHung = this.watched?.show === show && this.watched.hung;
     this.show = null;
     this.watched = null;
     this.relay?.stop();
@@ -1460,15 +1545,16 @@ export class Supervisor {
     }
     this.world.show = { ...this.world.show, clients: null, repertoire: null, resumedAtMs: null, health: null };
     if (this.world.calibration) this.world.calibration = { ...this.world.calibration, running: false };
+    this.record({ kind: 'show.crashed', why: wasHung ? 'hung' : 'exited', lastLine: rowLine(show.lastLine()), failures: this.showFailures, restarting: this.showFailures < 2 });
     if (this.showFailures >= 2) {
       this.world.show = { ...this.world.show, child: 'failed' };
       this.changed();
       return;
     }
-    void this.restartShowChild();
+    void this.restartShowChild(wasHung ? 'hung' : 'crashed');
   }
 
-  private async restartShowChild(): Promise<void> {
+  private async restartShowChild(why: RestartWhy): Promise<void> {
     // A supervisor shutting down starts nothing: the next one reattaches, or restarts the show itself.
     if (this.closed || this.world.life.kind !== 'running') return;
     this.world.show = { ...this.world.show, child: 'restarting', restarts: this.world.show.restarts + 1 };
@@ -1477,8 +1563,10 @@ export class Supervisor {
     this.show = null;
     await old?.stop();
     const up = await this.startShowChild();
+    const attempt = this.world.show.restarts;
     if (this.world.life.kind !== 'running') return;
     if (up === 'up') {
+      this.record({ kind: 'show.restarted', why, attempt, ok: true });
       this.world.show = { ...this.world.show, resumedAtMs: Date.now() };
       this.armStable(this.waits.showStableMs);
       this.changed();
@@ -1486,12 +1574,13 @@ export class Supervisor {
     }
     this.showFailures += 1;
     this.log(`the show's restart failed (${this.showFailures})`);
+    this.record({ kind: 'show.restarted', why, attempt, ok: false, failure: up.kind, failures: this.showFailures, gaveUp: this.showFailures >= 2 });
     if (this.showFailures >= 2) {
       this.world.show = { ...this.world.show, child: 'failed' };
       this.changed();
     } else {
       await sleep(1000);
-      void this.restartShowChild();
+      void this.restartShowChild(why);
     }
   }
 
@@ -1541,14 +1630,17 @@ export class Supervisor {
       // worked: not failing. A crash, or E2's stop of a silent link, before it worked: one more in a row.
       this.linkFailures = why === 'asked' || this.linkWorked() ? 0 : this.linkFailures + 1;
       const ended = why === 'silent' ? 'was stopped for its silence' : `exited (${code ?? 'signal'})`;
+      const linkWhy = why ?? 'exited';
       if (this.linkFailures >= LINK_FAILURES_MAX) {
         this.log(`the link ${ended}: ${this.linkFailures} runs in a row ended before it worked for ${this.waits.linkStableMs / 1000} s; not starting it again until «Torna a engegar»`);
+        this.record({ kind: 'link.failed', why: linkWhy, code, failures: this.linkFailures });
         this.world.link = { child: 'failed', status: null };
         this.changed();
         return;
       }
       const delay = linkRestartDelayMs(this.linkFailures);
       this.log(`the link ${ended}: restarting it in ${delay / 1000} s`);
+      this.record({ kind: 'link.restarted', why: linkWhy, code, attempt: this.linkFailures, delayMs: delay });
       this.world.link = { ...this.world.link, child: 'restarting' };
       this.changed();
       this.linkTimer = setTimeout(() => {
@@ -1587,7 +1679,7 @@ export class Supervisor {
     let life: Extract<Life, { kind: 'stopping' }> = { kind: 'stopping', sinceMs: Date.now(), steps: { ...steps(STOP_STEPS), uploads: 'running' }, uploads: { left: total, total }, stuck: false };
     const set = (next: Partial<typeof life>) => {
       life = { ...life, ...next };
-      this.setLife(life);
+      this.setLife(life, { why: 'stop', force });
     };
     set({});
     let lastLeft = total;
@@ -1626,7 +1718,7 @@ export class Supervisor {
     this.world.remote = null;
     // The night is over (or stopped to be started again): «Preparació» starts again unticked (F1).
     if (this.world.settings.checklist.length) this.saveSettings({ ...this.world.settings, checklist: [] });
-    this.setLife({ kind: 'stopped' });
+    this.setLife({ kind: 'stopped' }, { why: 'stopped' });
     void this.recheck();
   }
 

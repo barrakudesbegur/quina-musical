@@ -12,6 +12,7 @@ import {
   newReqId,
   remoteStatusMessage,
   type CommandRejected,
+  type CommandVia,
   type RelayClients,
   type RemoteStatus,
   type ShowState,
@@ -34,6 +35,13 @@ const SENT_KEPT = 32;
  * the remote as its sender. */
 export const REQ_PREFIX = 'Comandament';
 
+/** A command it sent, as the activity log keeps it. */
+export interface SentCommand {
+  cmd: string;
+  reqId: string;
+  fields: Record<string, unknown>;
+}
+
 export class RelayConsole implements WiiHost, RelayListener {
   private relay: RelayClient | null = null;
   private unlisten: (() => void) | null = null;
@@ -53,6 +61,11 @@ export class RelayConsole implements WiiHost, RelayListener {
   onOpen: () => void = () => {};
   /** A refusal the lock explains, of one of its commands (the session rumbles «no»). */
   onLockRefusal: (reqId: string) => void = () => {};
+  /** How the commands it sends now were given, at the end of their reqIds (newReqId's via, the activity log's): the
+   * remote's, but while a media key is being applied (SupervisorRemote.mediaKey). */
+  via: CommandVia = 'wii';
+  /** Each command that left (the activity log). */
+  onSent: (sent: SentCommand) => void = () => {};
 
   constructor(log: (line: string) => void) {
     this.log = log;
@@ -138,11 +151,16 @@ export class RelayConsole implements WiiHost, RelayListener {
 
   act: Act = <C extends AnyCommandName>(cmd: C, ...args: AnyCommandArgs<C>): string | null => {
     // As the console's client sends it (packages/ui/client/show-client.ts).
-    const reqId = newReqId(REQ_PREFIX);
+    const reqId = newReqId(REQ_PREFIX, this.via);
     const fields = (args[0] ?? {}) as Record<string, unknown>;
     if (!this.relay?.send({ ...fields, v: PROTOCOL_VERSION, type: 'cmd', cmd, reqId })) {
       this.log(`remote: ${cmd} not sent (no relay)`);
       return null;
+    }
+    try {
+      this.onSent({ cmd, reqId, fields });
+    } catch {
+      // The activity log never stops a command.
     }
     this.sent.add(reqId);
     for (const old of this.sent) {
