@@ -24,11 +24,14 @@ type Stats = RoomStats & {
  * that pass the link's check (the Game's end, and the beat as the engine sends it: a new one at each Spin's exit). By
  * table: the snapshot 2,198 (each upload and each live event phones see), the projector's drum 1,080, the journal 722,
  * the alarms 299, the usage row 249 (once a minute); the busiest minute wrote 26. The budget is that plus a quarter,
- * 5,700, so a change that writes a few more rows a Spin fails here, as any loop does; the Free plan's 100,000 a day is
- * some 22 such nights. A refused upload or event fails the test (it would write nothing, and hide from the budget). On
- * 730bb9de's parent this test fails at 00:00 UTC (the usage counter's loop).
+ * 5,700, so a change that writes a few more rows a Spin fails here, as any loop does. On 7 Dec the Heat started reaching
+ * the phones (the user: "on the player app the light bulbs show always blue"): each `heat.sample` is now a public change,
+ * so one more snapshot row a Spin, 540 a night; measured then, 6,168 rows (5,628 or so before it). The budget is that
+ * plus a quarter again, 7,700; the Free plan's 100,000 a day is some 16 such nights. A refused upload or event fails the
+ * test (it would write nothing, and hide from the budget). On 730bb9de's parent this test fails at 00:00 UTC (the usage
+ * counter's loop).
  */
-const NIGHT_BUDGET_ROWS = 5_700;
+const NIGHT_BUDGET_ROWS = 7_700;
 
 const drum = (atMs: number, rest: number) => ({ v, type: 'drum', cards: [5, 9, 12, 33], rest, selectedId: 9, motion: null, atMs });
 
