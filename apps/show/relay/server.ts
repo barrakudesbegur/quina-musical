@@ -38,6 +38,8 @@ import { LatestDrum } from './drum-snapshot.ts';
 import { hearsScreens, ScreensHub } from './screens.ts';
 import { clockPong, relayClockMs } from './clock-ping.ts';
 import { Faults } from './faults.ts';
+import { RelayActivity } from './activity.ts';
+import type { ActivitySink } from '../engine/src/runtime/activity.ts';
 import { forProjector, projectorRewrite } from './projector.ts';
 import { CACHE, LINK, NIGHT_REPERTOIRE, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
 import { runPython } from './python.ts';
@@ -59,6 +61,8 @@ export interface RelayOptions {
   test: boolean;
   /** The relay token, or null for the one kept in cache/ (made on first use). */
   token: string | null;
+  /** Where the relay's activity log rows go (relay/activity.ts: who connected), or none. */
+  activity?: ActivitySink | null;
 }
 
 export interface Relay {
@@ -432,6 +436,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   const screens = new ScreensHub();
   /** What a handler threw, logged once per kind; its message is dropped (relay/faults.ts). */
   const faults = new Faults();
+  /** Who connected and for how long, in the activity log (relay/activity.ts). */
+  const activity = new RelayActivity(opts.activity ?? null);
   const LOCAL_ROLES: readonly Role[] = ['show', 'cloud'];
   const LISTENERS: readonly Role[] = ['tablet', 'admin', 'drum', 'cloud'];
   const JOURNAL_EVENTS = new Set(['journal.entry', 'journal.entries']);
@@ -478,6 +484,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         self.role = role && (LOCAL_ROLES.includes(role) ? local : paired) ? role : 'unknown';
         self.clientId = String(message.clientId ?? '');
         if (self.role === 'unknown') return; // unpaired: it hears nothing
+        activity.hello(peer, self.clientId, self.role, local ? 'laptop' : 'lan');
         if (self.role === 'show') showStates.connected(peer);
         const state = showStates.current();
         const stateText = state && receives(self, 'state') ? textFor(self, state, JSON.stringify(state)) : null;
@@ -508,6 +515,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         const ids = readCloudConsoles(message);
         if (!ids) return;
         self.cloudConsoles = ids;
+        activity.consoles(peer, ids);
         broadcast(clientList());
         return;
       }
@@ -565,6 +573,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     }
     const close = (): void => {
       clients.delete(peer);
+      activity.closed(peer);
       try {
         showPageLeft(peer);
         // The host's remote goes with its socket: the other consoles see it disconnected.

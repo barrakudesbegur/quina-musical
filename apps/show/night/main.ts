@@ -7,7 +7,9 @@
 //     [--fresh] [--mute] [--auto 0|1] [--pace SEC] [--queue ID,ID,…] [--sink ID|default|none]
 //     [--device-latency-ms MS] [--dist] [--dist-dir PATH] [--token TOKEN] [--started-at-ms MS]
 // --home: where the engine keeps its journal (<home>/engine/<repertoire>/; the music sets' places are in it; default
-//   ~/Library/Application Support/Quina). --fresh: a new Game, once (a restart after a crash omits it); the process
+//   ~/Library/Application Support/Quina). Given (the Mac app always gives it), the engine and the relay also write the
+//   activity log there (<home>/activity/, tools/activity/README.md); a run on the default home writes none. --fresh: a
+//   new Game, once (a restart after a crash omits it); the process
 //   says `gameStarted` once that Game's first journal entry is stored. --queue: a fixed Queue for test shows (it
 //   bypasses the Shuffle and keeps the journal in memory). --sink: the output device (enumerateDevices' id), the
 //   system's default (the default), or none (nothing reaches a speaker; the clock runs). --device-latency-ms: the
@@ -34,6 +36,8 @@ import { mediaFetch } from '../engine/src/hosts/node/media-fetch.ts';
 import { createEngine } from '../engine/src/runtime/engine.ts';
 import { mediaRoutes } from '../relay/media-routes.ts';
 import { relayCli, relayOptions, startRelay } from '../relay/server.ts';
+import { REPO } from '../relay/repertoire.ts';
+import { ActivityLog } from './activity-log.ts';
 import { SHOW_HEARTBEAT_MS, audioStallOf, continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
 import { nodeStretchPool } from './stretch-pool.ts';
 
@@ -55,7 +59,8 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
-const home = path.resolve(cli.value('--home', path.join(os.homedir(), 'Library', 'Application Support', 'Quina')));
+const homeArg = cli.value('--home', '');
+const home = path.resolve(homeArg || path.join(os.homedir(), 'Library', 'Application Support', 'Quina'));
 const lock = takeShowLock(home);
 if (!lock.ok) {
   console.error(`show: another show process (pid ${lock.pid}) runs for ${home}`);
@@ -97,9 +102,18 @@ if (!Number.isFinite(deviceLatencyMs) || deviceLatencyMs < 0) fail('--device-lat
 // The relay: the pages always from the build (never Vite on the night).
 const options = relayOptions(cli, { dist: true });
 const repertoire = options.repertoire;
+// The activity log (tools/activity/README.md): the engine's rows and the relay's, each in its own file, with --home only.
+const engineActivity = homeArg ? new ActivityLog({ home, src: 'engine' }) : null;
+const relayActivity = homeArg ? new ActivityLog({ home, src: 'relay' }) : null;
+engineActivity?.write({
+  kind: 'engine.started', version: appVersion(), node: process.version, repertoire: repertoire.name, sink: sinkName(sink), deviceLatencyMs, fresh,
+  test: flag('--test'), mute: flag('--mute'), auto: cli.value('--auto', '1') !== '0', pace, fixedQueue: queue != null,
+  // A restart of a show already running (the supervisor's E1, a test mode's new Game): when that show started.
+  continuesFromMs: cli.value('--started-at-ms', '') ? startedAtMs : null,
+});
 let relay: Awaited<ReturnType<typeof startRelay>>;
 try {
-  relay = await startRelay(options);
+  relay = await startRelay({ ...options, activity: relayActivity });
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
   throw error;
@@ -141,6 +155,7 @@ const engine = createEngine(
     blendRenderer,
     log: console,
     nowMs: () => Date.now(),
+    activity: engineActivity,
     vitals: () => {
       const s = output.status();
       return {
@@ -282,6 +297,7 @@ async function shutdown(code = 0): Promise<void> {
   stopping = true;
   clearInterval(levelTimer);
   clearInterval(heartbeat);
+  engine.activity?.flush();
   engine.calibrate(null);
   for (const socket of supervisors) socket.end();
   socketServer.close();
@@ -337,6 +353,15 @@ process.on('uncaughtException', (error) => {
   up({ type: 'error', message: String(error instanceof Error ? error.stack ?? error.message : error) });
 });
 
+/** The Mac app's version (apps/mac/package.json), or null where it can't be read. */
+function appVersion(): string | null {
+  try {
+    const json: unknown = JSON.parse(fs.readFileSync(path.join(REPO, 'apps', 'mac', 'package.json'), 'utf8'));
+    return isRecord(json) && typeof json.version === 'string' ? json.version : null;
+  } catch {
+    return null;
+  }
+}
 function sinkName(choice: SinkChoice): string {
   return choice.kind === 'device' ? choice.id : choice.kind;
 }

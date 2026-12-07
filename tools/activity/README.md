@@ -52,9 +52,11 @@ its own. `GET /api/activity` gives them back as NDJSON.
 
 | Kind | When | Fields |
 |---|---|---|
-| `engine.started` | the process starts | version, repertoire, sink, deviceLatencyMs, fresh, resumed gameId |
+| `engine.started` | the process starts | version, repertoire, sink, deviceLatencyMs, fresh (a resumed Game's id: `engine.resumed`) |
+| `engine.resumed` | a resumed Game's journal is replayed (its replay writes no other row) | gameId, resumedSeq, from (local/cloud), round, position |
+| `song.undone` | Back undoes a landing | songId, position, reqId, via |
 | `command.handled` | every command, applied or refused | cmd, reqId, from, client (the label before the first dash), via, fields (activityCommandFields), outcome `applied`/`refused`/`noop`, reason, handleMs, journalSeqs it wrote |
-| `song.landed` | each landing | round, position, songId, trigger `command`/`auto`/`resume`/…, reqId, via, msSincePrevLanding, autoDueInMs (when auto-advance would have fired; negative if overdue), pace |
+| `song.landed` | each landing | round, position, songId, trigger `command`/`auto` (autoReason `timer`/`runOut`)/`suspenseAuto` (a Suspense let go after its 30 s), delayed (the press waited for its song to decode), reqId, via, msSincePrevLanding, autoDueInMs (when auto-advance would have fired; negative if overdue), pace |
 | `transition.planned` | each transition chosen | id, recipe, name, timing (mid/late/final), landing style, blend bars and BPM, durationS, landsInS, trigger |
 | `transition.cancelled` | Back, Panic, a cancelled spin | id, why, reqId |
 | `state.changed` | scene, status, held (Aguanta/Parlem), paused (Pausa), Suspense, phase override changes | from, to, msInPrevious |

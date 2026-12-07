@@ -3,6 +3,7 @@
 // that differs between the two comes through here, and today's URL parameters come as EngineOptions.
 import type { EngineOutputHealth, PhaseName } from '@quina/protocol';
 import type { BlendRenderer } from '../audio/blend.ts';
+import type { ActivitySink } from './activity.ts';
 import type { KeyValueStorage } from '../journal-store.ts';
 import type { Transport } from '../net/bus.ts';
 
@@ -43,6 +44,8 @@ export interface EngineHost {
   /** What `engine.health` says of the host itself, where it can tell (Chrome's heap and long tasks; the show process's
    * memory and output). */
   vitals?: () => HostVitals;
+  /** Where the activity log's engine rows go (runtime/activity.ts; the show process's ActivityLog), or none. */
+  activity?: ActivitySink | null;
 }
 
 export interface HostVitals {

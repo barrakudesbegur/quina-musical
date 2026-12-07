@@ -31,6 +31,7 @@ import { songBounds } from './music.ts';
 import { audioWatchdog, silenceWatchdog } from './watchdogs.ts';
 import { calibrationAllowed, startCalibration, type Calibration } from './calibrate.ts';
 import { allSets, cardsFor, createCore, type EngineCore } from './core.ts';
+import { ActivityRecorder } from './activity.ts';
 import type { EngineHost, EngineOptions } from './host.ts';
 
 /** How a boot resumed a Game: from the laptop's own journal or the cloud's copy, and where in it. */
@@ -53,6 +54,8 @@ export interface Engine {
   tick(): void;
   /** A command from the host itself (a page's keys and buttons); a test tool only while the relay is in test mode. */
   send<C extends CommandName>(cmd: C, ...fields: CommandArgs<C>): void;
+  /** The activity log's engine rows (runtime/activity.ts), when the host gives them somewhere to go. */
+  readonly activity: ActivityRecorder | null;
   /** Hear every effect once it has been carried out (what only a page shows is the host's: a flash, the status line). */
   onEffect(listener: (effect: Effect) => void): void;
   /** Hear every drum change (its cards, motion or selection). */
@@ -115,10 +118,12 @@ export function memoryHealth(rssMB: number, decodedMB: number): { rssMB: number;
 export function createEngine(host: EngineHost, options: EngineOptions): Engine {
   const effectListeners = new Set<(effect: Effect) => void>();
   const drumListeners = new Set<() => void>();
+  const activity = host.activity ? new ActivityRecorder(host.activity, { audible: () => host.clock.audible() }) : null;
   const core = createCore(
     host,
     options,
     (core, effects) => {
+      activity?.effects(effects);
       for (const effect of effects) {
         try {
           apply(core, effect);
@@ -163,7 +168,14 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
   const send = <C extends CommandName>(cmd: C, ...fields: CommandArgs<C>): void => {
     if (!core.show || !testToolAllowed(cmd)) return;
     // Commands from the host carry a `local-` reqId instead of the one makeCommand draws.
-    core.run(core.show.command({ ...makeCommand(cmd, ...fields), reqId: `local-${Date.now().toString(36)}` }));
+    command(core.show, { ...makeCommand(cmd, ...fields), reqId: `local-${Date.now().toString(36)}` });
+  };
+
+  /** One command through the machine, its effects carried out, and its activity row. */
+  const command = (show: Show, message: unknown): void => {
+    const handle = () => core.run(show.command(message));
+    if (activity) activity.command(message, handle);
+    else handle();
   };
 
   // The 25 ms loop: the drum's ticks, the pad's roll, the sets' and the Check's own timing, the tasks due, the machine.
@@ -186,7 +198,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
   const emitHealth = (): void => {
     const vitals = host.vitals?.() ?? { jsHeapMB: null, longTasks: 0 };
     const decodedMB = core.loader.decodedMB() + core.checkSongs.decodedMB();
-    bus.emit(makeEvent({
+    const health = makeEvent({
       type: 'engine.health',
       atMs: host.nowMs(),
       ...host.clock.latencyMs(),
@@ -197,7 +209,9 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
       holdMusic: core.holdMusic.title,
       ...(vitals.rssMB != null ? memoryHealth(vitals.rssMB, decodedMB) : {}),
       ...(vitals.output ? { output: vitals.output } : {}),
-    }));
+    });
+    bus.emit(health);
+    activity?.health(health as unknown as Record<string, unknown>);
   };
 
   async function boot(): Promise<{ resumed: Resumed | null }> {
@@ -276,10 +290,12 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     core.show = created;
     core.run(created.flush());
     const round = restore?.round;
+    // The activity log starts once the journal is replayed: nothing it replayed is a row (only engine.resumed).
+    activity?.begin(created, round && resumedFrom ? { from: resumedFrom, round: round.number, position: round.position } : null);
     if (round) host.log.info(`resumed game ${created.gameId} (${resumedFrom}): round ${round.number}, song ${round.position + 1} of ${round.queue.length}`);
     bus.on((message, { local }) => {
       if (!local && isRelayMode(message)) core.relayTestMode = message.test;
-      if (!local && isRecord(message) && message.type === 'cmd' && testToolAllowed(message.cmd)) core.run(created.command(message));
+      if (!local && isRecord(message) && message.type === 'cmd' && testToolAllowed(message.cmd)) command(created, message);
       // Who is connected: a two-level button held on a console that left is let go (D234).
       if (!local && isRecord(message) && message.type === 'relay.clients' && Array.isArray(message.clients)) {
         core.run(created.clientsChanged(message.clients.flatMap((c: unknown) => (isRecord(c) && typeof c.clientId === 'string' ? [c.clientId] : []))));
@@ -327,6 +343,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
 
   return {
     core,
+    activity,
     start,
     boot,
     tick,
