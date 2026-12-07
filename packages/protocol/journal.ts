@@ -6,7 +6,7 @@
 // `extendJournal` share the one reducer every side uses, so they all agree on the result.
 // Live playback (decks, effects, the Spin in flight, a Check's snippets) is deliberately not in here: it
 // restarts fresh. PRIVATE as a whole: it holds the Queues and the Winners' names.
-import { DEFAULT_SIDE, defaultCardType, type AutoSounds, type CheckOutcome, type ClimbTarget, type RoundKind, type ShowScene, type SoundSettings, type WinKind } from './vocabulary.ts';
+import { DEFAULT_SIDE, defaultCardType, type AutoSounds, type CheckOutcome, type ClimbTarget, type MusicSet, type RoundKind, type ShowScene, type SoundSettings, type WinKind } from './vocabulary.ts';
 import type { GameSettings, WinnerInfo } from './events.ts';
 
 /**
@@ -250,6 +250,18 @@ export interface IntervalEndEntry extends EntryBase {
   endMs: number;
 }
 
+/**
+ * A music set's track came in further along its order than any before it in this Game: `place` is its place in the
+ * Game's order of that set (the engine's interval/plan.ts `trackAt`, from the Game's seed), so a resumed Game, on this
+ * laptop or another, goes on with the tracks not played yet (the user, 7 Dec 2026: "the same song doesnt play again
+ * until all other played, among all breaks"). The doors' music is the breaks' set (D366), so it counts there.
+ */
+export interface MusicTrackEntry extends EntryBase {
+  kind: 'music.track';
+  set: MusicSet;
+  place: number;
+}
+
 export type JournalEntry =
   | RoundStartedEntry
   | RoundResumedEntry
@@ -268,7 +280,8 @@ export type JournalEntry =
   | WinnerNotedEntry
   | PrizesRevealedEntry
   | FinaleSetEntry
-  | IntervalEndEntry;
+  | IntervalEndEntry
+  | MusicTrackEntry;
 export type JournalEntryKind = JournalEntry['kind'];
 type WithoutBase<E> = E extends unknown ? Omit<E, keyof EntryBase> : never;
 /** An entry as the engine builds it, before the journal stamps `gameId`, `seq` and `atMs`. */
@@ -376,6 +389,12 @@ export interface GameRecord {
    * only: a record kept from before it lacks it, and reads as none.
    */
   playedBefore?: number[];
+  /**
+   * Where each music set's order goes on from (`music.track`): one past the furthest place a track of it came in at in
+   * this Game. A set missing here starts at its order's first track. Absent before any track came in, and in a journal
+   * from before it.
+   */
+  musicNext?: Partial<Record<MusicSet, number>>;
 }
 
 export class JournalError extends Error {
@@ -526,6 +545,9 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       return;
     case 'prizes.revealed':
       if (!record.prizesRevealed.some((r) => r.round === entry.round && r.by === entry.by)) record.prizesRevealed.push({ round: entry.round, by: entry.by });
+      return;
+    case 'music.track':
+      record.musicNext = { ...record.musicNext, [entry.set]: Math.max(record.musicNext?.[entry.set] ?? 0, entry.place + 1) };
       return;
     case 'interval.end':
       if (record.scene !== 'interval') throw new JournalError(`entry ${entry.seq}: a break's end outside a break`);

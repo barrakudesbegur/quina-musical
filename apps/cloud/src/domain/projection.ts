@@ -145,6 +145,7 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
     case 'cards.set': // the cards in play are the organizers' business
     case 'finale.set': // the Desgraciat's finalists: whether phones see the finale is U150; its wins come as claims
     case 'interval.end': // the break's new end reaches phones with the state's `interval` (projectState)
+    case 'music.track': // where the music sets' orders have got: the engine's own, for a resume
       return [];
     default:
       entry satisfies never;

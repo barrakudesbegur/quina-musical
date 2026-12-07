@@ -3,7 +3,7 @@
 // Known fields must have the right type; extra fields are allowed, so an additive protocol change doesn't stall
 // uploads. An unknown `kind` is refused, because the cloud can't replay what it doesn't know.
 // There is one checker per kind, so tsc flags a kind added to the protocol until it gets one here.
-import { CHECK_OUTCOMES, isAutoSound, isCardTypeId, isPhaseName, isShowScene, isSide, isVolumeKey, ROUND_KINDS, SIDE_MAX, VOLUME_MAX, WIN_KINDS, type JournalEntry, type JournalEntryKind } from '@quina/protocol';
+import { CHECK_OUTCOMES, MUSIC_SETS, isAutoSound, isCardTypeId, isPhaseName, isShowScene, isSide, isVolumeKey, ROUND_KINDS, SIDE_MAX, VOLUME_MAX, WIN_KINDS, type JournalEntry, type JournalEntryKind } from '@quina/protocol';
 import { CLOUD } from '../config.ts';
 
 export type EntryCheck = { ok: true; entry: JournalEntry } | { ok: false; error: string };
@@ -165,6 +165,8 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   'prizes.revealed': { round, by: oneOf('presenters', 'intro') },
   // The break's end as the presenters set it (F31).
   'interval.end': { round, endMs: finite },
+  // A music set's track further along its order than any before (7 Dec 2026): a resumed Game goes on from there.
+  'music.track': { set: oneOf(...MUSIC_SETS), place: integer(0, 1_000_000) },
 };
 
 const BASE: Record<string, FieldCheck> = {

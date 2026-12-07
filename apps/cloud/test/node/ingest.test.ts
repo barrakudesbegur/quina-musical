@@ -167,6 +167,13 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   const end = { gameId: decided.gameId, seq: 99, atMs: 1, kind: 'interval.end', round: 1, endMs: 1_800_000_000_000 };
   assert.ok(checkJournalEntry(end).ok, "a break's end");
   assert.equal(checkJournalEntry({ ...end, endMs: 'soon' }).ok, false, "a break's end must be a time");
+  // 7 Dec 2026: how far a music set's order has got (a resumed Game goes on with the tracks not played yet).
+  const music = { gameId: decided.gameId, seq: 99, atMs: 1, kind: 'music.track', set: 'breaks', place: 12 };
+  assert.ok(checkJournalEntry(music).ok, "a Descans track's place");
+  for (const set of ['pausa', 'end']) assert.ok(checkJournalEntry({ ...music, set }).ok, `a ${set} track's place`);
+  assert.equal(checkJournalEntry({ ...music, set: 'hold' }).ok, false, 'only a music set');
+  assert.equal(checkJournalEntry({ ...music, place: -1 }).ok, false, 'a place in the order counts from 0');
+  assert.equal(checkJournalEntry({ ...music, place: 1.5 }).ok, false, 'a whole place');
   const base = { gameId: decided.gameId, seq: 99, atMs: 1, round: 1, claimId: 'c1' };
   assert.ok(checkJournalEntry({ ...base, kind: 'claim.reviewing' }).ok, 'a Check put under review');
   assert.ok(checkJournalEntry({ ...base, kind: 'claim.continued' }).ok, 'a Review that goes on with the Check');
