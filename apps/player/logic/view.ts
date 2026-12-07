@@ -231,9 +231,12 @@ export interface PrizeRound {
    * Its prizes aren't revealed yet (shown locked, game-style): 'intro' when they come as the round is
    * introduced, 'presenters' when only the presenters reveal them (an all-secret plan). Null once revealed.
    */
-  lockedUntil: 'intro' | 'presenters' | null;
+  lockedUntil: PrizeLock | null;
   lines: PrizeLine[];
 }
+
+/** Until when a locked round's prizes stay hidden: its intro, or the presenters' reveal (PrizeRound.lockedUntil). */
+export type PrizeLock = 'intro' | 'presenters';
 
 /**
  * Premis: every planned round with its Line and Quina bundles (locked until revealed), and whether each was won.

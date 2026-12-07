@@ -315,6 +315,19 @@ test('rounds not revealed yet show locked, with no prize, but keep their winners
   assert.ok(all[7].lines[1].headline.length > 0, "the last round's prizes, before it's introduced");
 });
 
+test('at the doors round 1 is locked too, until its intro (the user, 7 Dec 2026); the lock says when, naming the round', () => {
+  const doors = { ...playing(), scene: 'before' as const };
+  const atDoors = prizeRounds(publicPlan(SAMPLE_PLAN, revealedRounds(SAMPLE_PLAN, [])), doors);
+  assert.ok(atDoors.every((r) => r.lockedUntil === 'intro'), "perRound: no round's prizes at the doors, round 1 included");
+  assert.ok(atDoors[0].lines.every((l) => l.items.length === 0), "nothing of round 1's bundles");
+  const opened = prizeRounds(publicPlan(SAMPLE_PLAN, revealedRounds(SAMPLE_PLAN, [{ round: 1, by: 'intro' }])), doors);
+  assert.equal(opened[0].lockedUntil, null, "round 1's intro («Començar la nit») reveals it");
+  assert.equal(opened[0].lines[1].items.length > 0, true);
+  assert.equal(S.prizesSurpriseNote('intro', 'Quina 4'), 'Els veuràs quan comenci la Quina 4.');
+  assert.equal(S.prizesSurpriseNote('intro', 'Quina del Desgraciat'), 'Els veuràs quan comenci la Quina del Desgraciat.');
+  assert.equal(S.prizesSurpriseNote('presenters', 'Quina 4'), 'Els veuràs quan els presentadors els revelin.');
+});
+
 test('the feed\'s plan is checked as a public plan: locked rounds stay locked, junk reads as no plan', () => {
   const state = playing({ plan: PUBLIC });
   const plan = planOf(state);

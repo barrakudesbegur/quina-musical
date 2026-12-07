@@ -6,6 +6,7 @@ import { roundPagerTitle, roundTitle } from '../../packages/ui/plan.ts';
 import type { PublicWinKind } from './feed/public.ts';
 import type { HeatLevel } from '../../packages/ui/motion/garland.ts';
 import type { AraView } from './logic/tabs.ts';
+import type { PrizeLock } from './logic/view.ts';
 
 /** A card by its number, as the design system writes card numbers (components-v2.md: the header's «#123», the console's
  * «#57»): «Cartró #123», the shared CA.card. Every string here that names a card by number uses it (28 Nov). */
@@ -212,7 +213,17 @@ export const S = {
   /** The club, as the giver of the prizes it buys (beside its logo). */
   prizesByClub: 'Barrakudes',
   prizesSurprise: 'Premis sorpresa',
-  prizesSurpriseNote: { intro: 'Es descobreixen quan comenci la quina.', presenters: 'Es descobriran durant la nit.' },
+  /** Under «Premis sorpresa»: when the round's prizes will show, naming the round (the user, 7 Dec 2026: "sentence when
+   *  prize is locked is confusing": «…quan comenci la quina» read as the night, already started). `intro`: at its
+   *  intro (perRound); `presenters`: when the presenters reveal them (Admin's «Manual»). */
+  prizesSurpriseNote: (until: PrizeLock, round: string): string => {
+    switch (until) {
+      case 'intro':
+        return `Els veuràs quan comenci la ${round}.`;
+      case 'presenters':
+        return 'Els veuràs quan els presentadors els revelin.';
+    }
+  },
   /** Above the night's sponsors on a locked round's page. */
   prizesSponsors: 'Col·laboren aquesta nit',
 
