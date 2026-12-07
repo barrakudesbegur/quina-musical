@@ -249,6 +249,9 @@ export function scriptProblems(source: string): string[] {
 /** A file's CSS: a stylesheet whole, or a component's <style> blocks with everything else blanked (lines kept). */
 function cssOf(file: string, text: string): string {
   if (file.endsWith('.css')) return text;
+  // A component with no <style> block has no CSS: its script and markup must never be read as a stylesheet, where
+  // a brace in the markup could put a comment's `animation-timeline: scroll()` inside a "rule".
+  if (!/<style[^>]*>/.test(text)) return text.replace(/[^\n]/g, '');
   return text.replace(/^[\s\S]*?<style[^>]*>|<\/style>[\s\S]*?(<style[^>]*>|$)/g, (m) => m.replace(/[^\n]/g, ''));
 }
 
