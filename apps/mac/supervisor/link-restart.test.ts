@@ -149,9 +149,21 @@ test('a link that runs but stops writing its status: E2 stops it with growing wa
   // status at the start alone isn't working: the 30 Nov probe's link restarted every 61 s, forever.
   const silentMs = 1500;
   const r = await running('writeStatus();\nsetInterval(() => {}, 1000);', { linkSilentMs: silentMs });
+  // Its starts as the supervisor makes them, not as each link records its own: E2's silence counts from the start, so
+  // on a loaded machine (the gate's suites side by side) a link that took over silentMs just to load was stopped
+  // before it wrote a line, and the test saw 4 starts of 5 (7 Dec). Each link here lives at least silentMs: a look
+  // every 10 ms sees them all.
+  const launched: number[] = [];
+  let seen: unknown = null;
+  const watch = setInterval(() => {
+    const now = r.link();
+    if (now !== null && now !== seen) launched.push(Date.now());
+    seen = now;
+  }, 10);
+  const startTimes = () => [...launched];
   try {
-    assert.ok(await until(() => r.world().link.child === 'failed', 45_000), `E2b: ${r.world().link.child} after ${r.startTimes().length} starts`);
-    const times = r.startTimes();
+    assert.ok(await until(() => r.world().link.child === 'failed', 45_000), `E2b: ${r.world().link.child} after ${startTimes().length} starts`);
+    const times = startTimes();
     assert.equal(times.length, LINK_FAILURES_MAX);
     // Each run is stopped after its silence, then the next waits 1, 2, 4, 8 s (the old: 1 s each time).
     const gaps = times.slice(1).map((t, i) => t - times[i]!);
@@ -161,17 +173,18 @@ test('a link that runs but stops writing its status: E2 stops it with growing wa
     assert.equal(r.link(), null, 'the silent link is gone');
     assertE2b(r.sup);
     await sleep(3000);
-    assert.equal(r.startTimes().length, LINK_FAILURES_MAX, 'no start while it waits for the person');
+    assert.equal(startTimes().length, LINK_FAILURES_MAX, 'no start while it waits for the person');
 
     // «Torna a engegar»: it starts at once, its count from 0 (its next silence waits LINK_RESTART_MS).
     assert.deepEqual(await r.sup.command({ cmd: 'restartLink' }), { ok: true, message: null });
-    assert.ok(await until(() => r.startTimes().length === LINK_FAILURES_MAX + 1, 10_000), 'started again');
+    assert.ok(await until(() => startTimes().length === LINK_FAILURES_MAX + 1, 10_000), 'started again');
     assert.equal(r.world().link.child, 'up');
-    assert.ok(await until(() => r.startTimes().length === LINK_FAILURES_MAX + 2, 20_000), 'stopped for its silence and started again');
+    assert.ok(await until(() => startTimes().length === LINK_FAILURES_MAX + 2, 20_000), 'stopped for its silence and started again');
     assert.equal(r.lines.filter((l) => l.startsWith('the link was stopped for its silence')).at(-1), 'the link was stopped for its silence: restarting it in 1 s', 'its count from 0: LINK_RESTART_MS');
-    const [a, b] = r.startTimes().slice(-2);
+    const [a, b] = startTimes().slice(-2);
     assert.ok(b! - a! >= silentMs + LINK_RESTART_MS - 50, `after «Torna a engegar», one silence later: ${b! - a!} ms`);
   } finally {
+    clearInterval(watch);
     await r.done();
   }
 });
