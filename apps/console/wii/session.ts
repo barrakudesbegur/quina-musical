@@ -7,7 +7,7 @@
 // Free of Svelte and the DOM, so the remote behaves the same whichever reads it: the console over WebHID
 // (controller.svelte.ts, driver.ts) and the Mac app's supervisor over node-hid (apps/mac/supervisor/wii/). The Mac's
 // media keys go through the same resolver (D356): ⏭ is A's default action, ⏯ a tap of − (Parlem, or out of Pausa).
-import type { RemoteStatus, ShowState, TwoLevelButton } from '@quina/protocol';
+import type { CommandVia, RemoteStatus, ShowState, TwoLevelButton } from '@quina/protocol';
 import { flowOf } from '../../../packages/ui/flow.ts';
 import { WII } from '../config.ts';
 import { canToggleAuto, checkBackCommand, talkMode } from '../logic/check.ts';
@@ -78,6 +78,9 @@ export interface WiiHost {
   heldElsewhereNow(button: TwoLevelButton): boolean;
   /** Tell every console how the remote is (`remote.status`, through the relay). */
   publish(status: RemoteStatus): void;
+  /** Run `fn` with the commands it sends marked as given by `via` (the activity log's via, in their reqIds: the remote's
+   *  'wii', a media key's 'mediaKey'); a host without it sends them unmarked. */
+  withVia?<T>(via: CommandVia, fn: () => T): T;
 }
 
 /** The drops this host counted: in the last WII.dropWindowMs, and the latest. */
@@ -159,7 +162,7 @@ export class WiiSession {
     this.publish();
     device.rumble(WII.rumble.tap);
     device.requestStatus();
-    this.ticker = setInterval(() => this.apply(this.mapper.tick(Date.now(), this.context())), WII.tickMs);
+    this.ticker = setInterval(() => this.by('wii', () => this.apply(this.mapper.tick(Date.now(), this.context()))), WII.tickMs);
     // Once a minute: the battery, and the drops count republished as old drops leave the window.
     this.batteryTimer = setInterval(() => {
       device.requestStatus();
@@ -173,7 +176,9 @@ export class WiiSession {
     this._battery = null;
     this.device = null;
     // Held keys let go with the remote (the lock mirror, D234), as the mapper forgets them.
-    for (const b of this.pressed) if (wiiLockButton(b)) this.host.twoLevelReleaseAll(`wii-${b}`);
+    this.by('wii', () => {
+      for (const b of this.pressed) if (wiiLockButton(b)) this.host.twoLevelReleaseAll(`wii-${b}`);
+    });
     this.pressed = new Set();
     this.mapper.reset();
     this.gate.reset();
@@ -195,6 +200,10 @@ export class WiiSession {
 
   /** One input report: the buttons' edges, then the accelerometer. */
   input(report: WiiReport): void {
+    this.by('wii', () => this.read(report));
+  }
+
+  private read(report: WiiReport): void {
     const now = Date.now();
     const ctx = this.context();
     const { down, up } = buttonChanges(this.pressed, report.pressed);
@@ -242,7 +251,7 @@ export class WiiSession {
    */
   mediaKey(key: MediaKey): boolean {
     const command: WiiCommand = key === 'next' ? { cmd: 'default' } : talkTap(this.context());
-    return this.dispatch(command) !== null;
+    return this.by('mediaKey', () => this.dispatch(command)) !== null;
   }
 
   /** Tell the other consoles (through the relay) how this host's remote is. Only a host publishes. */
@@ -264,6 +273,11 @@ export class WiiSession {
     if (this.batteryTimer) clearInterval(this.batteryTimer);
     this.ticker = null;
     this.batteryTimer = null;
+  }
+
+  /** Send what `fn` sends as given by `via` (the host's withVia). */
+  private by<T>(via: CommandVia, fn: () => T): T {
+    return this.host.withVia ? this.host.withVia(via, fn) : fn();
   }
 
   /** What the mapping needs now. */

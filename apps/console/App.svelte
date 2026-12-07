@@ -23,7 +23,8 @@
   a press of the default action would be ignored (it has just changed to another step: one press is one step).
   The Wii remote's controller is made here, once, and shared through context (context.ts › getWii). The keyboard's
   fallback (→ or PageDown: the default action, as the remote's A; logic/keys.ts) and the screen wake lock (the
-  tablet mustn't dim mid-show; only where the browser allows it) are set up here too.
+  tablet mustn't dim mid-show; only where the browser allows it) are set up here too, and so is how each command was given
+  (input-via.ts: a tap or a key, in its reqId for the activity log).
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
@@ -44,6 +45,7 @@
   import { sendDefault } from './logic/default-action.ts';
   import { nowPanels } from './logic/now-line.ts';
   import { keepScreenOn } from '../../packages/ui/client/wake-lock.ts';
+  import { trackInputVia } from './input-via.ts';
   import { S } from './strings.ts';
   import AfterPanel from './components/AfterPanel.svelte';
   import BeforePanel from './components/BeforePanel.svelte';
@@ -85,6 +87,16 @@
   });
   onMount(() => wii.start());
   onMount(() => keepScreenOn());
+  // How each command was given (a tap or a key) rides in its reqId, for the activity log; the remote says 'wii' itself.
+  onMount(() => {
+    const input = trackInputVia(window);
+    const client = model.show.client;
+    client.inputVia = input.current;
+    return () => {
+      client.inputVia = null;
+      input.stop();
+    };
+  });
   // A console the cloud serves moves to a newer build by itself, never mid-Check (logic/update-holds.ts); it looks again
   // when its socket comes back (a deploy drops it). The laptop's relay pages aren't stamped: they update with the Mac app.
   onMount(() => {

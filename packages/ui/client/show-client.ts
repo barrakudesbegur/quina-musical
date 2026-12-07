@@ -11,6 +11,7 @@ import {
   readLinkCloud,
   readNoticeNow,
   type CommandRejected,
+  type CommandVia,
   type IncomingEvent,
   type LinkCloud,
   type PhonesNotice,
@@ -91,6 +92,13 @@ export class ShowClient {
   /** Starts every reqId this client sends (the device label, or 'r'). */
   readonly reqPrefix: string;
 
+  /**
+   * How the page's input being handled now was given (the activity log's via, ridden in the reqId: newReqId), when the
+   * page tells: its taps and keys (the console's input-via.ts). A remote's press says so itself (withVia).
+   */
+  inputVia: (() => CommandVia | null) | null = null;
+  private via: CommandVia | null = null;
+
   /** The relay token this client pairs with, or null. */
   readonly token: string | null;
 
@@ -158,9 +166,20 @@ export class ShowClient {
     return () => void this.changeListeners.delete(listener);
   }
 
+  /** Run `fn` with every command it sends given by `via` (a Wii remote's press, a key): it rides in their reqIds. */
+  withVia<T>(via: CommandVia, fn: () => T): T {
+    const outer = this.via;
+    this.via = via;
+    try {
+      return fn();
+    } finally {
+      this.via = outer;
+    }
+  }
+
   /** Send a command (merged or proposed). Returns its reqId, or null when not connected. */
   send<C extends AnyCommandName>(cmd: C, ...args: AnyCommandArgs<C>): string | null {
-    const reqId = newReqId(this.reqPrefix);
+    const reqId = newReqId(this.reqPrefix, this.via ?? this.inputVia?.() ?? undefined);
     const fields = (args[0] ?? {}) as Record<string, unknown>;
     const message = { ...fields, v: PROTOCOL_VERSION, type: 'cmd', cmd, reqId };
     return this.bus.sendRemote(message) ? reqId : null;

@@ -30,6 +30,7 @@ function consoleHost(model: ConsoleModel, shake: () => boolean): WiiHost {
     twoLevelReleaseAll: (source) => model.twoLevelReleaseAll(source),
     heldElsewhereNow: (button) => model.heldElsewhereNow(button),
     publish: (status) => model.show.client.bus.sendRemote(remoteStatusMessage(status)),
+    withVia: (via, fn) => model.show.client.withVia(via, fn),
   };
 }
 
