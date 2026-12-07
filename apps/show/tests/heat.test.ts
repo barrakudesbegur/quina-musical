@@ -129,6 +129,22 @@ test('a Check taking the screen sends a Heat change still due at once; with none
   assert.deepEqual(heatSamples(h.advance(FLOW.heatSample.maxDelaySec + 1)), []);
 });
 
+test('the Desgraciat round: a Check on its first song sends its Heat at once too, its value the standing climb\'s', () => {
+  const especial = allCards.filter((c) => c.type === 'especial').slice(0, 120).map((c) => c.id);
+  const h = setup({ shuffled: false, seed: 11, cards: allCards, cardsInPlay: especial.join(','), settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('roundIntro', { number: 4, kind: 'desgraciat' });
+  h.send('newRound');
+  h.advance(FLOW.heatSample.maxDelaySec + 1);
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  assert.equal(h.show.round.kind, 'desgraciat');
+  assert.ok(h.show.heatSample, 'the first song\'s sample is due');
+  const sent = heatSamples(h.send('claim', { cardId: especial[0], kind: 'standing' }));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].value, h.show.snapshot().heat);
+});
+
 test('a round\'s start sends its first Heat 4–15 s after the Shuffle, before any landing; the cards changing send one too', () => {
   const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false } });
   h.send('unlock');
