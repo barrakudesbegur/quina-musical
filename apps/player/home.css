@@ -234,7 +234,10 @@
    fling points to (mandatory snapping takes the fling's momentum into account). Below «open» the list scrolls freely:
    the swipe's snap area starts at «open» and reaches past the end of the page, so it is larger than the screen, and
    any place inside such an area is a valid rest (CSS Scroll Snap 1, "Snapping Boxes that Overflow the Scrollport";
-   Chrome 69+, Safari 15+). Its top margin is where the swipe's top sits at «open»: under the garland, the status
+   Chrome 69+, Safari 15+). It reaches two screens past the swipe's end: Chrome snaps a scroll asked for past the end
+   (`scrollTo` the page's height) by where it was asked for, before clamping it, and one screen took that to «open».
+   (A snap point at the page's end instead would cut the free scroll: the spec allows it only between snap points
+   more than a screen apart.) Its top margin is where the swipe's top sits at «open»: under the garland, the status
    strips, the stuck strip, the Check's ribbon and the home's gap. Off on Cartrons (the strip always shows there) and
    while a swipe runs (the box holds still meanwhile, and the end of the swipe sets the coming view's saved scroll, a
    rest it had). Not motion: the browser's own scroll, whatever the motion preference. */
@@ -255,7 +258,7 @@
     var(--home-fade-top) + var(--ara-sticky-top, 0px) + var(--reel-strip-height, 5.125rem) + var(--ara-check-room, 0px) +
       var(--space-4)
   );
-  scroll-margin-bottom: 100lvh;
+  scroll-margin-bottom: 200lvh;
 }
 
 /* ---- the content fades out before the stuck strip (strip-fade, 28 Nov) ------------------------------------------ */
