@@ -31,7 +31,7 @@
   </h1>
   {#if app.scene === 'before' && app.nightStartMs !== null}
     <p class="app-header__note" data-kind="countdown">
-      <Countdown atMs={app.nightStartMs} nowMs={app.cloudNow} label={S.startCountdown} doneLabel={S.startNow} long />
+      <Countdown atMs={app.nightStartMs} nowMs={app.cloudNow} label={S.startCountdown} doneLabel={S.startNow} />
     </p>
   {:else if app.intro}
     <p class="app-header__note" data-kind="presenters"><Icon name="presenters" />{S.introSpeaking}</p>

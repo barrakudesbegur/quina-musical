@@ -151,7 +151,8 @@ export const S = {
   // Before the Game
   welcome: 'Benvinguts a la Quina Musical!',
   startsAround: (time: string) => `Comencem cap a les ${time}`,
-  /** The header's countdown to the night's start, in the round's name's place (the user, 4 Dec, B5). */
+  /** The header's countdown to the night's start, in the round's name's place (the user, 4 Dec, B5), in words:
+   *  «Falten 12 min», «Falten 1 h 20 min» (the user, 7 Dec: "falten xx:xx should say minutes or something"). */
   startCountdown: (time: string) => `Falten ${time}`,
   startNow: 'Comencem de seguida!',
   /** The header during a round's Intro, in its name's place (the user, 4 Dec, B11: "something that tells players
@@ -167,7 +168,8 @@ export const S = {
   interval: CA.scene.interval,
   /** "Següent: Quina 5", with the round's name (S.roundName). */
   nextRound: CA.nextRound,
-  startsIn: (mmss: string) => `Comença d’aquí a uns ${mmss}`,
+  /** Horari's line in a Break: «Comença d’aquí a 12 min» (words, not m:ss: the user, 7 Dec). */
+  startsIn: (time: string) => `Comença d’aquí a ${time}`,
   startsSoon: 'Comença ben aviat',
   /** The Break page (Q38, BreakPage): «Següent» over the round's name, and when it should start (the Break's end). */
   breakNext: 'Següent',

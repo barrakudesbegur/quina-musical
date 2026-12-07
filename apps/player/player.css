@@ -47,7 +47,7 @@
   --dur-your-song-sweep-right: 2.8s;
   --dur-your-song-comet: 3.2s; /* one pass: the fall, then a rest until the next comet */
   --dur-reconnect: 200ms;
-  --dur-countdown: 1s;
+  --dur-countdown: 300ms; /* a countdown's new minute ticking in, as the Break ring's number */
   --dur-garland-flame: 0.9s; /* a flame's flicker, plus up to 0.4 s by its seed; the patterns' periods come from garland.ts */
   --dur-shuffle-jiggle: 400ms;
   --dur-pause-breath: 4s; /* the meditating nino breathes, scale 1 → 1.04 */
@@ -3162,7 +3162,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) [data-anim='countdown'][data-state='final'] {
+  :where(.player[data-motion='full']) [data-anim='countdown'][data-tick] {
     animation: player-tick var(--dur-countdown) var(--ease-out) both;
   }
 }

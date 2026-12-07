@@ -5,6 +5,7 @@
 // every known value has its own text.
 import type { AutoSound, BreakSet, MusicSet, PhaseName, RejectReason, ShowStatus, SoundName, SoundTestKind, ThrowSong, VolumeKey } from '@quina/protocol';
 import { CA } from '../../packages/ui/i18n/ca.ts';
+import { formatMinutes } from '../../packages/rules/time.ts';
 import { roundShortTitle, roundTitle } from '../../packages/ui/plan.ts';
 import type { AnyCommandName, CelebrationMusic, ClaimStatus, WinKind } from '../../packages/ui/flow.ts';
 import type { HeaderChip, LinkName, LinkState } from './logic/status.ts';
@@ -696,8 +697,9 @@ export const S = {
     title: CA.scene.before,
     /** The plan's start, then its clock time (bold) and how long until it (the user, 4 Dec 2026). */
     startAt: 'Inici previst:',
-    /** Whole minutes to the start, rounded up (the Break ring's count). */
-    startIn: (minutes: number) => `d'aquí a ${minutes} min`,
+    /** Whole minutes to the start, rounded up (the Break ring's count), in hours past an hour as the phones say it:
+     *  «d'aquí a 42 min», «d'aquí a 1 h 20 min» (the user, 7 Dec 2026: "should say minutes or something"). */
+    startIn: (minutes: number) => `d'aquí a ${formatMinutes(minutes)}`,
     startNow: 'Ara',
     /** Past the start: how late, in the Drift chip's words («+3 min»). */
     startLate: (drift: string) => drift,

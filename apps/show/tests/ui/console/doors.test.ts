@@ -15,4 +15,5 @@ test('the start: whole minutes rounded up, as the Break ring counts; «Ara» at 
   assert.deepEqual(startCountdown(NOW - 20_000, NOW), { kind: 'now' }, "the Drift chip's «a l'hora»");
   assert.deepEqual(startCountdown(NOW - 3 * MIN, NOW), { kind: 'late', drift: '+3 min' });
   assert.equal(S.before.startIn(42), "d'aquí a 42 min");
+  assert.equal(S.before.startIn(80), "d'aquí a 1 h 20 min", 'hours past an hour, as the phones say it');
 });

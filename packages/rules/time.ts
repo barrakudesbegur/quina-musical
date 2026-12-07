@@ -83,6 +83,28 @@ export function secondsLeft(atMs: number | null | undefined, nowMs: number): num
   return Math.max(0, Math.ceil((atMs - nowMs) / 1000));
 }
 
+/**
+ * Whole minutes left until `atMs`, rounded up, so the last minute reads 1 (the user's F31, 29 Nov: "dont show "<1"
+ * simply "1" min"); 0 once it's reached, or with no time.
+ */
+export function minutesLeft(atMs: number | null | undefined, nowMs: number): number {
+  if (atMs === null || atMs === undefined || !Number.isFinite(atMs)) return 0;
+  return Math.max(0, Math.ceil((atMs - nowMs) / 60_000));
+}
+
+/**
+ * A rough time left in words, from whole minutes: «12 min», «1 h 20 min», «2 h» (the user, 7 Dec 2026: "before start:
+ * falten xx:xx should say minutes or something"). The countdowns to a start are guides (the presenters start by hand),
+ * so they never tick seconds.
+ */
+export function formatMinutes(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  if (!h) return `${rest} min`;
+  return rest ? `${h} h ${rest} min` : `${h} h`;
+}
+
 /** "m:ss" for a countdown. */
 export function formatCountdown(totalSec: number): string {
   const s = Math.max(0, Math.round(totalSec));
