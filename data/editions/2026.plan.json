@@ -1009,6 +1009,11 @@
       "logo": "/media/4876306b3a61cbd6548a76b1eaeeab60.png"
     },
     {
+      "id": "ivan-gastronomic",
+      "name": "Ivan Gastronomic",
+      "logo": null
+    },
+    {
       "id": "l-autentic",
       "name": "L'Autèntic",
       "logo": "/media/3dc4902e2f17f55b597c3c46df8ca405.png"
@@ -1104,6 +1109,11 @@
       "logo": "/media/96725114dbf3cae8dbe85a27a1ce655c.png"
     },
     {
+      "id": "somnis-estetica",
+      "name": "Estètica Somni's",
+      "logo": null
+    },
+    {
       "id": "farmacia-es-mirador",
       "name": "Farmàcia Es Mirador",
       "logo": "/media/1a6154289eb19a8a7bb2dcbbd9d24c8a.png"
@@ -1122,6 +1132,11 @@
       "id": "nepoca",
       "name": "Nèpoca",
       "logo": "/media/92b5527d8404e17bdfa9c3b753516df4.png"
+    },
+    {
+      "id": "perruqueria-styl",
+      "name": "Perruqueria Styl",
+      "logo": null
     },
     {
       "id": "141-ceramica",
@@ -1269,6 +1284,11 @@
       "logo": "/media/aac3ac441fbb55995fd47753ed8b3fbe.png"
     },
     {
+      "id": "fusteria-pascual",
+      "name": "Fusteria Pascual",
+      "logo": null
+    },
+    {
       "id": "motos-v-roses",
       "name": "Motos V. Roses",
       "logo": "/media/c24b3ccf0d8bae97e4698b51c3b3c8f5.png"
@@ -1297,6 +1317,11 @@
       "id": "figa-estudio",
       "name": "Figa Estudio",
       "logo": "/media/ebbb3a490646d4446c14ae668396973b.png"
+    },
+    {
+      "id": "cales-begur",
+      "name": "CalesBegur",
+      "logo": null
     },
     {
       "id": "villas-begur",
@@ -1337,6 +1362,11 @@
       "id": "construccions-bolivar",
       "name": "Construccions Bolívar",
       "logo": "/media/ca6ffed1849fd5275ca77925fd6e1c1f.png"
+    },
+    {
+      "id": "pintures-vicens-costa",
+      "name": "Pintures Vicens Costa",
+      "logo": null
     },
     {
       "id": "galeria-mas-comangau",
