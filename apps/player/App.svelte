@@ -38,7 +38,6 @@
   import YourSong from './components/YourSong.svelte';
   import { markedIdentities } from './logic/view.ts';
   import { keepScreenOn } from './device/screen.ts';
-  import { followBar } from './device/bar-follow.ts';
   import { S } from './strings.ts';
 
   let { app }: { app: PlayerApp } = $props();
@@ -51,9 +50,6 @@
   $effect(() => {
     if (app.awake) return keepScreenOn();
   });
-  // The home's bottom fade stays on the screen's bottom edge while Android's URL bar slides (device/bar-follow.ts).
-  let scrollBox: HTMLElement | undefined = $state();
-  $effect(() => (scrollBox ? followBar(scrollBox, () => app.drawers.length > 0) : undefined));
   const closeTop = () => app.closeTop();
   const closeAll = () => app.closeAll();
   const ordering = $derived(app.ordering.store);
@@ -118,8 +114,11 @@
   <span hidden data-testid="now" data-song-id={app.latest?.songId ?? ''}></span>
   <Heat value={app.heat} off={app.offline} party={app.yourSong !== null} win={app.scene === 'celebration'} pulse={app.pulse.bulb} />
   <!-- The home scrolls in its own box under the garland, masked at the top and bottom so the content fades to
-       see-through there (the night, the gold or the beams show behind, never a painted gradient: §8 Y1, Y2). -->
-  <div class="player__scroll" bind:this={scrollBox}>
+       see-through there (the night, the gold or the beams show behind, never a painted gradient: §8 Y1, Y2): the box
+       carries the top fade, and the layer around it the bottom one, anchored to the screen's bottom edge as the corners
+       are (home.css). -->
+  <div class="player__fade">
+  <div class="player__scroll">
   <AppHeader {app} />
   <div class="player__alerts">
     <StatusStrip {app} />
@@ -153,6 +152,7 @@
       {/if}
     {/if}
   </main>
+  </div>
   </div>
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->
   {#if app.home}<HomeFloats {app} />{/if}

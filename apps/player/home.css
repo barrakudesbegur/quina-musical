@@ -3,9 +3,9 @@
  * two views side by side, «+ Cartró» floating between the corners. Its motion (packages/ui/ANIMATIONS.md): `home-swipe`
  * (JS follows the finger; logic/home-swipe.ts), `drum-collapse` (here: the page's scroll drives `--reel-collapse`; the
  * drum's own looks are the Reel's, player.css), `drum-settle` (the scroll never rests half-way through the
- * collapse), `history-edge` and `add-card-float`; `bar-follow` keeps the bottom fade still while Android's URL bar
- * slides. Moving things move only with motion allowed (`.player[data-motion='full']`); reduced motion keeps the
- * information still.
+ * collapse), `history-edge` and `add-card-float`; `url-bar-slide` (the bottom fade stays on the screen's bottom edge
+ * while Android's URL bar slides). Moving things move only with motion allowed (`.player[data-motion='full']`); reduced
+ * motion keeps the information still.
  */
 
 @layer app {
@@ -15,14 +15,27 @@
    behind it reach every edge of the screen, under the status bar and the Android gesture bar, and only the controls
    keep clear of those bars (the garland, the corners, «+ Cartró», the hint, the toasts and the drawers add the safe
    area to their own place). The box's padding is the garland's room and the corners' room, safe area included, so the
-   first and last rows rest clear of them, and the content scrolls on past them to the screen's edges. The box is
-   masked: the content fades to see-through under the garland and under the corners, so whatever is behind shows there
-   (the night, the gold, the beams), never a gradient painted in one colour. Each fade is anchored to its control and
-   runs on to the screen's edge (the status bar's, the gesture bar's), so the content passes faintly under the bars
-   instead of stopping short of them. (No scroll padding for the corners: Historial's rows take their bottom-edge
-   range, history-edge, from the screen's edge.) No pull-to-refresh, no scroll chaining to the page, no sideways
+   first and last rows rest clear of them, and the content scrolls on past them to the screen's edges. The content
+   fades to see-through under the garland and under the corners, so whatever is behind shows there (the night, the
+   gold, the beams), never a gradient painted in one colour: two masks, the top fade on the box and the bottom fade on
+   the layer around it (.player__fade, below), each anchored to the screen's edge it fades to. Each fade is anchored to
+   its control and runs on to the screen's edge (the status bar's, the gesture bar's), so the content passes faintly
+   under the bars instead of stopping short of them. No pull-to-refresh, no scroll chaining to the page, no sideways
    scroll. */
-.player__scroll {
+
+/* The bottom fade, on the screen's bottom edge even while Android's URL bar slides (the user, 7 Dec: "the gradient
+   moves, and no longer is aligned to the bottom edge, until i release. But the corner buttons stay fixed, simply use
+   the same approach"; `url-bar-slide`). As the home scrolls, Chrome slides its bar over the page and lays nothing out
+   again until the finger lifts: the page, and every fixed layer placed from the top, rides with the bar, and the
+   compositor keeps on the screen's bottom edge only the fixed layers anchored by their bottom alone (`bottom` set,
+   `top: auto`: Chromium's IsFixedToBottom, moved by the outer viewport's bounds delta), the corner buttons among them.
+   So the bottom fade is this layer's mask, and the layer is anchored as the corners are: from the bottom, the large
+   viewport's height (with the bar shown it reaches above the screen's top), like the sky behind it. A mask fades its
+   whole stacking context, the fixed box inside included, so the content goes see-through here while it rides with
+   the bar. The layer is never a containing block for the box (a mask isn't one), so the box stays the page's scroller
+   for Chrome (its "implicit root scroller", which needs no ancestor of its containing chain clipped or masked) and
+   still hides and shows the bar. */
+.player__fade {
   --home-fade-top: calc(env(safe-area-inset-top, 0px) + var(--player-garland-height));
   /* The bottom inset at its largest, never the live one (the user, 4 Dec, B8: "the gradient on the bottom edge, when i
      scroll down on the touch up, it suddenly hides ... we dont need to hide it"): Chrome on Android changes
@@ -30,19 +43,18 @@
      up (Chrome's edge-to-edge guide: pad with `safe-area-max-inset-bottom`, Chrome 135+; elsewhere the live inset, which
      an iPhone never changes). */
   --home-fade-bottom: calc(env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px)) + var(--player-corner-space));
-  /* The bottom fade pinned to the screen's bottom edge while Android's URL bar comes and goes (the user, 7 Dec:
-     "scroll up moves the bottom gradient. it should be fixed even when android vh changes"). Chrome slides its bar
-     over the page as the home scrolls and lays nothing out again until the finger lifts: the whole page rides with the
-     bar, and only fixed layers anchored by their bottom alone are kept on the bottom edge (the compositor moves them by
-     the bar's travel). This box can't be one (its top holds the content, which must ride with the bar), so it never
-     changes size instead: always the large viewport's height, from the top, so it reaches the bottom edge whatever
-     the bar does (with the bar shown its last part lies below the screen). Its fade ends `--home-bar-shift` above its
-     own bottom, on the screen's bottom edge: at rest the large viewport less the dynamic one (0 with the bar hidden,
-     in an installed app and on a computer); while the bar moves, device/bar-follow.ts sets it each frame from the
-     live `innerHeight`. The bottom padding and the scroll padding take the same room at rest, so the last row
-     still rests clear of the corners and Historial's rows take their bottom-edge range (history-edge) from the
-     screen's bottom edge. */
-  --home-bar-shift: calc(100lvh - 100dvh);
+  position: fixed;
+  inset: auto 0 0;
+  height: 100lvh;
+  mask-image: linear-gradient(to top, transparent, #000 var(--home-fade-bottom));
+}
+
+/* The scroll box, from the top (its content rides with the bar, as the garland does), the large viewport's height
+   whatever the bar does: with the bar shown its last part lies below the screen, so its bottom padding and its scroll
+   padding take that part too (100lvh − 100dvh: 0 with the bar hidden, in an installed app and on a computer), and the
+   last row still rests clear of the corners and Historial's rows take their bottom-edge range (history-edge) from the
+   screen's bottom edge. Chrome promotes it to the page's scroller as it fills the large viewport from the top. */
+.player__scroll {
   position: fixed;
   top: 0;
   inset-inline: 0;
@@ -54,13 +66,7 @@
   padding-top: var(--home-fade-top);
   padding-bottom: calc(var(--home-fade-bottom) + 100lvh - 100dvh);
   scroll-padding-bottom: calc(100lvh - 100dvh);
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 var(--home-fade-top),
-    #000 calc(100% - var(--home-bar-shift) - var(--home-fade-bottom)),
-    transparent calc(100% - var(--home-bar-shift))
-  );
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--home-fade-top));
 }
 
 /* Its rows never shrink to fit: the box scrolls instead. A row that scrolls itself (the status strips' box, which caps
