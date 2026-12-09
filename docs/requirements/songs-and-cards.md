@@ -153,7 +153,7 @@ _From event.md › The cards, Players' phones; the decisions doc › Player app.
 - The edition tag is the same as the Game plan's edition, so phones keep each year's cards apart.
 - Last year's links show "Aquest cartró és de l'any passat".
 - The QR keeps its own white background, so it scans on any paper colour.
-- **A table's QR** is another kind of link, on its own path so it's never read as a card: `quina.barrakudesbegur.org/26/t/<code>`, lowercase. There is one per table of the venue map (`a1`…`e5`), the bar's (`bar-1`…`bar-3`), spares for places improvised on the night (`extra-1`…`extra-4`), and the bar's price poster's (`preus-barra`), which opens the bar's menu (D601).
+- **A table's QR** is another kind of link, on its own path so it's never read as a card: `quina.barrakudesbegur.org/26/t/<code>`, lowercase. There is one per table of the venue map (`a1`…`e5`), three outside the tent (`fora-1`…`fora-3`, «Exterior»), eight spares for places improvised on the night (`extra-1`…`extra-8`), and the bar's price poster's (`preus-barra`), which opens the bar's menu (D601).
   - The QR map, data/editions/2026.qr.json, says what each code opens. A table's code saves that table's comandes id (D406), and the others only open the app (the menu for `preus-barra`).
   - The label printed big on the QR's card lets a player whose app is already open pick the same table by hand.
   - A printed code is never reused; what it opens changes in the map (a deploy).
