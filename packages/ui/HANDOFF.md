@@ -9,7 +9,7 @@ sesion asked you during the night"). quina-musical-1f reported its activity log 
 
 **The user's picks from the morning page** (https://claude.ai/artifact/D39EMS7L6EYs3qp4DaF6Rp):
 1. **The pad after a QR:** none of A, B or C ("NO. i do not want this ui. i really dislike it"). Built as they said
-   (`e1c3fd14`): every digit key disabled after a QR, as after the last card number, and only ⌫ works; from the first ⌫
+   (`15e6d095`): every digit key disabled after a QR, as after the last card number, and only ⌫ works; from the first ⌫
    the keys follow the number as if typed. No other sign (the existing `qr-found` ring still fades out).
 2. **The chime:** "2 soudns good". +12 dB kept.
 3. **Descans:** "3 a". A song cut short counts as played, as built.
@@ -19,9 +19,13 @@ sesion asked you during the night"). quina-musical-1f reported its activity log 
 
 **The Android bottom fade, again:** "This is still not fixed. it only happens on android chrome. and the gradient snaps
 to correct position on touch up … But the corner buttons stay fixed, simply use the same approach". Last night's
-`bar-follow` (JS following `innerHeight`) doesn't work on a real phone. Helper I is redoing it with the corners'
-anchoring: a fixed layer anchored by its bottom alone carries the bottom fade's mask. It has to prove it in Android
-Chrome in the emulator, with mid-gesture frames.Not shipped yet when this was written.
+`bar-follow` (JS following `innerHeight`) doesn't work on a real phone: Chrome keeps `innerHeight` until the finger
+lifts (read over CDP on the emulator: 811 while `visualViewport.height` went to 867). Done (35c42a52, helper I):
+`.player__fade`, a fixed layer anchored by its bottom alone like the corners, carries the bottom fade's mask; the box
+keeps the top fade; bar-follow is removed (`url-bar-slide` in ANIMATIONS.md). Proven mid-gesture in Android Chrome 133 on
+the emulator, finger down, both directions: the fade's 50 % point sat 301 / 7 device px above the edge before, 154 (as
+at rest) after. Frames in the session's scratchpad i-shots/. Only the user's phone can confirm Chrome 135+'s
+edge-to-edge drawing. WebKit at rest and mid-scroll is pixel-identical to before.
 
 **The activity log** (1f's branch, rebased on 5f51eeba; design in tools/activity/README.md): the engine, the relay, the
 link and the Mac app's supervisor write a separate, never-replayed log of how the app was used. The link uploads it as
@@ -70,8 +74,8 @@ or C), the chime's level (keep +12 dB or go to +9), Descans's cut songs, and com
 - **D, phone scroll:**
   - Historial snaps to the top or to «open» (CSS scroll snap, `drum-settle`).
   - The home's bottom fade and the order pill stay on the screen's bottom edge while Android's URL bar slides: the
-    scroll box is `100lvh`, and device/bar-follow.ts writes the offset from `innerHeight` while the bar moves
-    (`bar-follow`).
+    scroll box is `100lvh`, and the bottom fade is the mask of `.player__fade`, a fixed layer anchored by its bottom
+    alone, like the corners (`url-bar-slide`, 35c42a52; last night's `bar-follow` didn't work on a phone).
 - **E, the phone drum's frame rate:** the beat glide's custom properties moved from `.ara` to the Cartrons view and the
   garland's groups. At 4× CPU the end of a Spin went from 20 to 60 fps. One heavy frame is left at each landing (the
   54 tiles' transitions plus the main-thread `--drum-pop`); options in E's report, not done.
@@ -123,7 +127,7 @@ was written, if the 4–5 Dec ones below are still unlogged, they come first).
 | "on the player app the light bulbs show always blue, they should have same temperature as projector (exept when player has song)" | The cloud forwards the Heat to phones; one tone mapping for both screens | — |
 | "the descans shuffle should be kept during intervals, so the same song doesnt play again until all other played, among all breaks" | One order per set for the night (doors + Breaks; Pausa its own), journaled as `music.track` | D366 (the doors share the Descans order, not only the playlist); decision 45 kept |
 | "when scrolling doen historial … it should snap to top or open, but not end in the middle" | `drum-settle` | — |
-| "scroll up moves the bottom gradient. it should be fixed even when android vh changes" | `bar-follow` | — |
+| "scroll up moves the bottom gradient. it should be fixed even when android vh changes" | `url-bar-slide` (35c42a52; `bar-follow` first, which failed on the phone) | — |
 | "on mobile the drum has low frametate at the end of the animation" | The beat glide's properties on the smallest box | — (a bug) |
 
 ### Lines for docs/
