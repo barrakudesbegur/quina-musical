@@ -1,7 +1,8 @@
 // The venue's printed QRs (data/editions/2026.qr.json, apps/player/logic/venue-qr.ts; the user, 9 Dec): a QR carries a
 // code, `/26/t/<code>`, and the map says what it opens. A table's code saves that table as a table link with its
 // comandes id does; the bar's and the spares' open the app's home and save nothing, never «No trobem aquesta taula»;
-// and the cloud serves a code's link (dashes included) as the app, so the printed link opens it.
+// the bar's price poster's (`preus-barra`, kind menu) opens the bar's menu with ordering on, saving no table; and the
+// cloud serves a code's link (dashes included) as the app, so the printed link opens it.
 //   npm run test:e2e:ordering -- q-printed-qr
 // The mock's tables have their own ids (tools/comandes-mock/seed.ts), not production's that the map names, so with
 // ordering on a table's code reads «No trobem aquesta taula» here, as its id would; with ordering off (the dev page
@@ -45,6 +46,22 @@ test("the bar's and a spare's codes open the home and save nothing, with orderin
     await expect(toast(page), `${code}: no toast`).not.toContainText(/taula/iu);
     expect(await savedTable(page), `${code}: no table saved`).toBeNull();
   }
+});
+
+test("the price poster's code opens the bar's menu with ordering on, and saves no table; with ordering off, the home", async ({ page }) => {
+  await page.goto(`${PLAYER}#/26/t/preus-barra`);
+  await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(2500);
+  await expect(page.locator('.drawer--bar[open]'), 'ordering off: no bar drawer').toHaveCount(0);
+  await expect(toast(page), 'ordering off: no toast').not.toContainText(/taula/iu);
+  expect(await savedTable(page)).toBeNull();
+  await page.goto('about:blank');
+  await page.goto(`${PLAYER}?${comandesHint()}#/26/t/preus-barra`);
+  await expect(page.locator('.drawer--bar[open] [data-testid="menu"]')).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId('table-unknown'), 'no «No trobem aquesta taula»').toHaveCount(0);
+  await expect(toast(page), 'no table toast').not.toContainText(/taula/iu);
+  expect(await savedTable(page), 'no table saved').toBeNull();
 });
 
 test("the cloud serves a code's link as the app (dashes included), and the address settles on the home", async ({ page }) => {

@@ -29,7 +29,8 @@ test('every entry of the shipped file is read, once', () => {
     [...VENUE_QR_MAP.codes.keys()].sort(),
   );
   const kinds = raw.codes.reduce<Record<string, number>>((count, entry) => ({ ...count, [entry.kind]: (count[entry.kind] ?? 0) + 1 }), {});
-  assert.deepEqual(kinds, { table: 25, bar: 3, spare: 4 }, 'A1–E5, the bar\'s three and four spares (9 Dec)');
+  assert.equal(raw.codes.length, 33);
+  assert.deepEqual(kinds, { table: 25, bar: 3, spare: 4, menu: 1 }, 'A1–E5, the bar\'s three, four spares and the price poster\'s (9 Dec)');
 });
 
 test("no code has the shape of comandes's table id, so a code never hides a table link (nor one a code)", () => {
@@ -57,6 +58,7 @@ test("every table code names a comandes id of the right shape, and tables' ids a
 test("a lookup: the edition's codes only, any case; an unknown code is null", () => {
   assert.deepEqual(venueQr('26', 'BAR-2'), { code: 'bar-2', kind: 'bar', label: 'Barra' });
   assert.deepEqual(venueQr('26', 'extra-3'), { code: 'extra-3', kind: 'spare', label: null });
+  assert.deepEqual(venueQr('26', 'preus-barra'), { code: 'preus-barra', kind: 'menu', label: null }, "the bar's price poster");
   assert.equal(venueQr('25', 'a1'), null);
   assert.equal(venueQr('26', 'zaqts'), null, "comandes's id isn't a code");
   assert.equal(venueQr('26', 'bar-9'), null);

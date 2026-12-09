@@ -9,7 +9,8 @@ const MAP = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../
 /** The event's tables as the map read them on 9 Dec. */
 const LIVE = MAP.codes.filter((entry) => entry.kind === 'table').map((entry) => ({ id: entry.tableId ?? '', label: entry.label ?? '' }));
 
-test("the shipped map against the tables it was read from: every table code matches, the bar's and spares' are no tables", () => {
+test("the shipped map against the tables it was read from: every table code matches; menu, bar and spare codes are no tables", () => {
+  assert.ok(MAP.codes.some((entry) => entry.kind === 'menu'), 'the price poster\'s code is in the map');
   assert.deepEqual(checkQrMap(MAP, LIVE), { errors: [], warnings: [], matched: 25 });
 });
 

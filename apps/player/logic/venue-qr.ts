@@ -1,20 +1,22 @@
 // The venue's printed QRs (the user, 9 Dec, amending D406): each one carries a code (`/26/t/a1`, `/26/t/bar-1`), never
 // comandes's table id, and data/editions/2026.qr.json says what each code opens: a table (its comandes id, saved as a
-// table link with that id saves it), the bar's or a spare (for now they only open the app). So a code printed once can
-// be pointed elsewhere by editing the map, and places that aren't tables still open the app for discovery.
+// table link with that id saves it), the bar's menu (the bar's price poster, `preus-barra`: to order from the phone),
+// or the bar's QRs and spares (for now they only open the app). So a code printed once can be pointed elsewhere by
+// editing the map, and places that aren't tables still open the app for discovery.
 // The map is bundled into the app, not served: it ships with the build that reads it, works offline from the service
 // worker's copy of the app like everything else, and needs no endpoint. Changing it means a deploy of the player.
 // A code belongs to an edition: the map names its own, and only that edition's links are looked up. Pure.
 import QR_MAP from '../../../data/editions/2026.qr.json' with { type: 'json' };
 
 /** What a code opens. A new kind gets its own behaviour in PlayerApp.openVenueQr (model.svelte.ts). */
-export type VenueQrKind = 'table' | 'bar' | 'spare';
+export type VenueQrKind = 'table' | 'menu' | 'bar' | 'spare';
 
 export type VenueQr =
   /** A table of the venue map: `tableId` is comandes's id; `label` is the one printed on the QR's card. */
   | { readonly code: string; readonly kind: 'table'; readonly label: string; readonly tableId: string }
-  /** The bar's QRs, or spares for places improvised on the night: they open the app's home and save nothing. */
-  | { readonly code: string; readonly kind: 'bar' | 'spare'; readonly label: string | null };
+  /** The bar's menu (the price poster's QR), the bar's QRs, or spares for places improvised on the night: none saves a
+   *  table; what each opens is PlayerApp.openVenueQr's. */
+  | { readonly code: string; readonly kind: 'menu' | 'bar' | 'spare'; readonly label: string | null };
 
 export interface VenueQrMap {
   /** The edition its links are printed for ('26'). */
@@ -32,6 +34,7 @@ function readEntry(entry: unknown): VenueQr | null {
   switch (entry['kind']) {
     case 'table':
       return label !== null && typeof entry['tableId'] === 'string' ? { code, kind: 'table', label, tableId: entry['tableId'] } : null;
+    case 'menu':
     case 'bar':
     case 'spare':
       return { code, kind: entry['kind'], label };

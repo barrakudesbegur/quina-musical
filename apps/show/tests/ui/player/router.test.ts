@@ -68,6 +68,10 @@ test('the venue\'s printed QRs: /26/t/<code> does what the map says, looked up b
   assert.deepEqual(parseRoute(url('/26/t/bar-3'), opts), { kind: 'venueQr', edition: '26', code: 'bar-3', qrKind: 'bar' });
   assert.deepEqual(parseRoute(url('/26/t/extra-4'), opts), { kind: 'venueQr', edition: '26', code: 'extra-4', qrKind: 'spare' });
   assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/extra-1'), opts), { kind: 'venueQr', edition: '26', code: 'extra-1', qrKind: 'spare' });
+  // The bar's price poster: its menu (with ordering on), no table.
+  assert.deepEqual(parseRoute(url('/26/t/preus-barra'), opts), { kind: 'venueQr', edition: '26', code: 'preus-barra', qrKind: 'menu' });
+  assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/preus-barra'), opts), { kind: 'venueQr', edition: '26', code: 'preus-barra', qrKind: 'menu' }, 'the dev hash');
+  assert.equal(settledHref(url('/26/t/preus-barra'), { edition: '26' }), '/26/');
   // comandes's own links keep working, and anything else still reaches ordering as it came.
   assert.deepEqual(parseRoute(url('/26/t/zaqts'), opts), { kind: 'table', edition: '26', tableId: 'zaqts' }, 'A1 by its id');
   assert.deepEqual(parseRoute(url('/26/t/bar-9'), opts), { kind: 'table', edition: '26', tableId: 'bar-9' }, 'not a code: ordering says it is no table');

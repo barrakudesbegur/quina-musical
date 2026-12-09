@@ -3,7 +3,8 @@
 // on 9 Dec. A table renamed, removed or redrawn in comandes would leave a printed QR saving a table that isn't there
 // («No trobem aquesta taula»), so this reads comandes's public table list and checks every table code's id is one of
 // its tables, with the label the map prints. A manual command: it needs the network, which tests and CI don't have.
-// The check itself is pure (tested in qr.test.ts with a list of tables).
+// Only table codes name a table: the menu, bar and spare codes are left alone. The check itself is pure (tested in
+// qr.test.ts with a list of tables).
 
 /** comandes production's Quina 2026 event, its public table list and the publishable client key (not a secret). */
 export const LIVE = Object.freeze({
