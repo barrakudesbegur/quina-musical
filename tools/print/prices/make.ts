@@ -18,8 +18,9 @@ const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const HERE = 'tools/print/prices';
 const OUT = 'temp/print-2026';
+/** Each poster is laid out and rendered once, on A3; its A4 is that PDF scaled by 210/297 as vectors
+ * (tools/print/scale-pdf.py), so every line keeps its proportion (a zoomed A4 layout rounded its borders, 10 Dec). */
 const SIZES = ['A3', 'A4'] as const;
-type Size = (typeof SIZES)[number];
 /** Each poster's stylesheets: the bar's, the Barrakudes theme over the posters' layout (the user, 9 Dec: Londrina Solid,
  * black and orange); the cards', the app's look (option E, the user's pick of 9 Dec). */
 const BAR_CSS = ['poster.css', 'barrakudes.css'];
@@ -124,7 +125,7 @@ const CHECKS = `
     console.log('head: title ' + size.toFixed(2) + ' mm; top ' + off[0].toFixed(3) + ' mm, bottom ' + off[1].toFixed(3) + ' mm from the QR modules; gaps ' + gaps.map((g) => g.toFixed(1)).join(' / ') + ' mm');
   }
   const box = sheet.getBoundingClientRect();
-  const perMm = box.width / (sheet.classList.contains('a4') ? 210 : 297);
+  const perMm = box.width / 297;
   const safe = 10 * perMm;
   for (const el of sheet.querySelectorAll('*')) {
     if (el.matches('svg.qr')) continue;   // its quiet zone is white and may reach into the margin; its modules are checked
@@ -138,16 +139,16 @@ const CHECKS = `
   if (sheet.scrollHeight > sheet.clientHeight + 1) console.error('the sheet overflows by ' + (sheet.scrollHeight - sheet.clientHeight) + ' px');
   window.printReady = true;`;
 
-const page = (title: string, size: Size, cls: string, body: string, css: readonly string[]): string => `<!doctype html>
+const page = (title: string, cls: string, body: string, css: readonly string[]): string => `<!doctype html>
 <html lang="ca">
 <head>
 <meta charset="utf-8">
 <title>${esc(title)}</title>
 ${css.map((f) => `<link rel="stylesheet" href="/${HERE}/${f}">`).join('\n')}
-<style>@page { size: ${size} portrait; }</style>
+<style>@page { size: A3 portrait; }</style>
 </head>
 <body>
-<section class="sheet ${cls}${size === 'A4' ? ' a4' : ''}">${body}
+<section class="sheet ${cls}">${body}
 </section>
 <script type="module">${CHECKS}
 </script>
@@ -155,7 +156,7 @@ ${css.map((f) => `<link rel="stylesheet" href="/${HERE}/${f}">`).join('\n')}
 </html>
 `;
 
-async function barra(size: Size): Promise<string> {
+async function barra(): Promise<string> {
   const menu = JSON.parse(await readFile(join(ROOT, HERE, 'menu.json'), 'utf8')) as Menu;
   const groups: string[] = [];
   for (const g of menu.groups) {
@@ -173,7 +174,7 @@ async function barra(size: Size): Promise<string> {
     groups.push(`<section class="group"><h2 class="grp lab">${esc(g.name)}</h2>${rows.join('')}</section>`);
   }
   const qr = await menuQr();
-  return page('Preus barra · 3a Quina Quina!', size, 'barrakudes barra', `
+  return page('Preus barra · 3a Quina Quina!', 'barrakudes barra', `
   <header class="head" data-symbol-mm="${qr.symbolMm.toFixed(3)}" data-gap-mm="${String(HEAD_GAP_MM)}" style="--qr-symbol: ${qr.symbolMm.toFixed(3)}mm; --qr-quiet: ${(QUIET_MODULES * qr.moduleMm).toFixed(3)}mm">
     <div class="words">
       <h1 class="title">Preus barra</h1>
@@ -206,7 +207,7 @@ async function menuQr(): Promise<{ svg: string; url: string; version: number; si
  * the line under «CARTRÓ NORMAL» saying the card plays every quina (the user's pick, 10 Dec). */
 const CARD_LINE = 'Juga totes les quines fins a la 10';
 
-function cartrons(size: Size): string {
+function cartrons(): string {
   const quines = Array.from({ length: REGULAR_QUINES }, (_, i) => i + 1);
   const priceBefore = (n: number) => {
     const cents = NORMAL.priceCents * (REGULAR_QUINES - n + 1);
@@ -214,7 +215,7 @@ function cartrons(size: Size): string {
     return `${String(Math.floor(cents / 100))}${rest === 0 ? '' : `<span class="cts">,${String(rest).padStart(2, '0')}</span>`} €`;
   };
   const prices = quines.map((n) => `<div class="q"><span>Quina ${String(n)}</span><b class="lt">${priceBefore(n)}</b></div>`);
-  return page('Preus cartrons · 3a Quina Quina!', size, 'cartrons', `
+  return page('Preus cartrons · 3a Quina Quina!', 'cartrons', `
   <h1 class="title gt">Preus cartrons</h1>
   <div class="bands">
     <section class="band normal" style="--type: ${NORMAL.color}">
@@ -230,18 +231,19 @@ function cartrons(size: Size): string {
 
 await mkdir(join(ROOT, OUT, 'src'), { recursive: true });
 const jobs: Promise<void>[] = [];
-const POSTERS: [string, (size: Size) => Promise<string>, readonly Size[]][] = [
-  ['preus-barra', barra, SIZES],
-  ['preus-cartrons', async (size) => cartrons(size), SIZES],
+const POSTERS: [string, () => Promise<string>][] = [
+  ['preus-barra', barra],
+  ['preus-cartrons', async () => cartrons()],
 ];
-for (const [name, build, sizes] of POSTERS) {
-  for (const size of sizes) {
-    const html = `${OUT}/src/${name}-${size}.html`;
-    const pdf = `${OUT}/${name}-${size}.pdf`;
-    await writeFile(join(ROOT, html), await build(size));
-    jobs.push(
-      (async () => {
-        await run('node', ['tools/print/render.ts', html, pdf], { cwd: ROOT });
+for (const [name, build] of POSTERS) {
+  const html = `${OUT}/src/${name}-A3.html`;
+  await writeFile(join(ROOT, html), await build());
+  jobs.push(
+    (async () => {
+      await run('node', ['tools/print/render.ts', html, `${OUT}/${name}-A3.pdf`], { cwd: ROOT });
+      await run('uv', ['run', '-q', '--with', 'pypdf', 'python', '-I', 'tools/print/scale-pdf.py', `${OUT}/${name}-A3.pdf`, `${OUT}/${name}-A4.pdf`, '--to', 'A4'], { cwd: ROOT });
+      for (const size of SIZES) {
+        const pdf = `${OUT}/${name}-${size}.pdf`;
         await run('uv', ['run', '-q', '--with', 'pypdfium2', '--with', 'pillow', 'python', '-I', 'tools/print/preview.py', pdf, `${OUT}/preview`, '--dpi', '60'], { cwd: ROOT });
         let checked = '';
         if (name.startsWith('preus-barra')) {
@@ -253,9 +255,9 @@ for (const [name, build, sizes] of POSTERS) {
           checked = `\n${stdout.trimEnd()}`;
         }
         process.stdout.write(`${pdf}${checked}\n`);
-      })(),
-    );
-  }
+      }
+    })(),
+  );
 }
 await Promise.all(jobs);
 const qr = await menuQr();

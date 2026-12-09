@@ -1,6 +1,6 @@
 /* The bar's price poster's layout; barrakudes.css, loaded over it, gives it the Barrakudes theme (its type and colours).
    No event footer: it hangs at the event. Everything is measured in mm on an A3 portrait sheet; the A4 file is the
-   same sheet zoomed by 210/297 (make.ts sets `.a4`), so it stays vector. (The cards' poster has its own stylesheet,
+   A3 PDF scaled by 210/297 as vectors (tools/print/scale-pdf.py). (The cards' poster has its own stylesheet,
    cartrons.css.) */
 
 :root {
@@ -20,7 +20,6 @@ body { font-synthesis: none; -webkit-print-color-adjust: exact; print-color-adju
   background: #fff; color: var(--ink);
   font-size: 8mm; line-height: 1.25;
 }
-.sheet.a4 { zoom: calc(210 / 297); }
 
 /* Capital labels (the menu's sections) */
 .lab { font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.1; }

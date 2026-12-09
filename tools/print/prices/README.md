@@ -46,7 +46,7 @@ Then `check_qr.py` decodes each bar PDF's QR at 300 and at 100 dpi. The build st
   - Each type's `color` is the colour of the paper it prints on.
   - Change them there, because the show reads them too, then rebuild.
 
-Words and layout are in `make.ts` (the HTML), `poster.css` with `barrakudes.css` (the bar's) and `cartrons.css` (the cards'). Sizes are in mm on the A3 sheet; the A4 file is the same sheet zoomed by 210/297.
+Words and layout are in `make.ts` (the HTML), `poster.css` with `barrakudes.css` (the bar's) and `cartrons.css` (the cards'). Sizes are in mm on the A3 sheet. The A4 file is the A3 PDF scaled by 210/297 as vectors (`tools/print/scale-pdf.py`), so every line keeps its proportion: a layout zoomed to A4 rounded its borders to whole pixels, up to a quarter thinner than the A3's (10 Dec).
 
 ## Assets
 

@@ -2,7 +2,8 @@
    and apps/stage adapted to print. The gold outlined title, a band per card type in its paper colour (make.ts sets
    --type from apps/cards/src/config.ts), the MiniCard drawing, the gold price tag, the pills.
    Londrina Solid only for the title, the names, the prices and the ball numbers (never small text); Nunito for the rest.
-   Everything is measured in mm on an A3 portrait sheet; the A4 file is the same sheet zoomed by 210/297 (`.a4`). */
+   Everything is measured in mm on an A3 portrait sheet; the A4 file is the A3 PDF scaled by 210/297
+   as vectors (tools/print/scale-pdf.py). */
 
 @font-face { font-family: 'Londrina Solid'; font-weight: 900; src: url(/node_modules/@fontsource/londrina-solid/files/londrina-solid-latin-900-normal.woff2) format('woff2'); font-display: block; }
 @font-face { font-family: 'Nunito'; font-weight: 800; src: url(/node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2) format('woff2'); font-display: block; }
@@ -28,7 +29,6 @@ body { font-synthesis: none; -webkit-print-color-adjust: exact; print-color-adju
   background: #fff; color: var(--ink);
   font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 8mm; line-height: 1.2;
 }
-.sheet.a4 { zoom: calc(210 / 297); }
 
 /* Outlined game text (apps/stage stage.css .game-text): Londrina 900 capitals, a fill over a thick ink stroke and a
    hard ink drop. Chrome writes it to the PDF as vector glyphs (Type3). */
