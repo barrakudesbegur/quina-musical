@@ -20,10 +20,10 @@ const HERE = 'tools/print/prices';
 const OUT = 'temp/print-2026';
 const SIZES = ['A3', 'A4'] as const;
 type Size = (typeof SIZES)[number];
-/** Each poster's stylesheets: both wear the Barrakudes theme over the posters' layout (the user, 9 Dec: Londrina Solid,
- * black and orange); the cards' adds its own layout (option E2 flattened: "also use the generic barrakudes style"). */
+/** Each poster's stylesheets: the bar's, the Barrakudes theme over the posters' layout (the user, 9 Dec: Londrina Solid,
+ * black and orange); the cards', the app's look (option E, the user's pick of 9 Dec). */
 const BAR_CSS = ['poster.css', 'barrakudes.css'];
-const CARDS_CSS = ['poster.css', 'barrakudes.css', 'cartrons.css'];
+const CARDS_CSS = ['cartrons.css'];
 
 /** The arrow from the ordering line to the QR: a line that stretches to the QR, and the slides' arrowhead. */
 const ARROW = `<span class="arrow" aria-hidden="true"><i></i><svg viewBox="0 0 18.6 28.8"><path d="M0 0L18.6 14.4L0 28.8Z" fill="currentColor"/></svg></span>`;
@@ -85,6 +85,9 @@ const ESPECIAL = cardType('especial');
 /** The app's icons (packages/ui/icons/line.ts), as the projector draws them: the Especial's star, the Desgraciat's sad face. */
 const icon = (name: 'star' | 'sad-face', cls: string): string =>
   `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINE_ICONS[name].map(pathOf).join('')}"/></svg>`;
+/** packages/ui's MiniCard: a card type drawn small in its paper colour, with the star on the especial. */
+const miniCard = (star: boolean): string =>
+  `<div class="mini"><i></i><div class="cells">${'<b></b>'.repeat(12)}</div>${star ? icon('star', 'star') : ''}</div>`;
 
 /** The page's own checks, run before it says it's ready: every font face loaded, nothing closer than 10 mm to the
  * paper's edge, no line wider than its box. A problem is a console error, which stops render.ts. */
@@ -119,12 +122,6 @@ const CHECKS = `
     const gaps = rows.slice(1).map((r, i) => (r.top - rows[i].bottom) / pxPerMm);
     if (Math.min(...gaps) < Number(head.dataset.gapMm)) console.error('the head is too crowded: gaps ' + gaps.map((g) => g.toFixed(1)).join(' / ') + ' mm');
     console.log('head: title ' + size.toFixed(2) + ' mm; top ' + off[0].toFixed(3) + ' mm, bottom ' + off[1].toFixed(3) + ' mm from the QR modules; gaps ' + gaps.map((g) => g.toFixed(1)).join(' / ') + ' mm');
-  }
-  // A one-line title fitted to the sheet's width (the cards' «PREUS CARTRONS», as the bar's is fitted beside its QR).
-  for (const el of sheet.querySelectorAll('.title.fit')) {
-    el.style.fontSize = '100mm';
-    const w100 = el.scrollWidth;
-    el.style.fontSize = (100 * el.clientWidth / w100 * 0.999).toFixed(3) + 'mm';
   }
   const box = sheet.getBoundingClientRect();
   const perMm = box.width / (sheet.classList.contains('a4') ? 210 : 297);
@@ -199,30 +196,31 @@ async function menuQr(): Promise<{ svg: string; url: string; version: number; si
   return { url, moduleMm, ...qrSvg({ text: url, moduleMm }) };
 }
 
-/** The cards' poster, in the bar poster's Barrakudes style (the user, 9 Dec): «PREUS CARTRONS» fitted to the width, and
- * a flat area per card type in the colour of its paper, no outlines. The normal card's lists its price before each
- * Quina (its per-quina price × the regular quines still to play; the Desgraciat doesn't count) as the bar's rows,
- * «Quina N», orange dot leaders, the price: 1–5 down the left column and 6–10 down the right (option E2). The
- * especial card's has its fixed price and its two quines, in the night's order, with the sad face and the star.
- * Every listed price has two decimals, its euros strong and its cents smaller and faded ("so they dont get so much
- * attention"), each part in a fixed-width box, so the commas and the «€» line up down each column. */
+/** The cards' poster: a band per card type in its paper colour, each with the MiniCard and its name. The normal card's
+ * band lists its price before each Quina (its per-quina price × the regular quines still to play; the Desgraciat
+ * doesn't count) in white cells «Quina N», 1–5 down the left column and 6–10 down the right (option E2, the user's pick
+ * of 9 Dec); the especial card's carries its fixed price on the gold tag and its two quines, in the night's order, as
+ * the projector's pills. The ten prices all have two decimals («15,00 €», «9,00 €»: the user, 9 Dec, "the prices have
+ * different lengths and numbers are hard to compare"), so, right-aligned in Nunito's equal-width figures, their
+ * commas and «€» line up down each column. */
 function cartrons(size: Size): string {
   const quines = Array.from({ length: REGULAR_QUINES }, (_, i) => i + 1);
+  // The cents in their own span, smaller and softer (the user, 9 Dec: "make the cents a bit more faded (or smaller)").
   const priceBefore = (n: number) => {
     const cents = NORMAL.priceCents * (REGULAR_QUINES - n + 1);
-    return `<b class="p"><span class="eur">${String(Math.floor(cents / 100))}</span><span class="cts">,${String(cents % 100).padStart(2, '0')}</span><span class="unit">€</span></b>`;
+    return `${String(Math.floor(cents / 100))}<span class="cts">,${String(cents % 100).padStart(2, '0')}</span> €`;
   };
-  const rows = quines.map((n) => `<div class="item"><div class="line"><span class="n">Quina ${String(n)}</span><span class="dots"></span></div>${priceBefore(n)}</div>`);
-  return page('Preus cartrons · 3a Quina Quina!', size, 'barrakudes cartrons', `
-  <h1 class="title fit">Preus cartrons</h1>
-  <div class="cards">
-    <section class="card normal" style="--type: ${NORMAL.color}">
-      <header class="top"><h2 class="name">Cartró normal</h2><p class="rule">–${esc(euros(NORMAL.priceCents))} per cada quina jugada</p></header>
-      <div class="prices">${rows.join('')}</div>
+  const prices = quines.map((n) => `<div class="q"><span>Quina ${String(n)}</span><b class="p">${priceBefore(n)}</b></div>`);
+  return page('Preus cartrons · 3a Quina Quina!', size, 'cartrons', `
+  <h1 class="title gt">Preus dels cartrons</h1>
+  <div class="bands">
+    <section class="band normal" style="--type: ${NORMAL.color}">
+      <div class="top">${miniCard(false)}<div><h2 class="gt name">Cartró normal</h2><p class="rule">−${esc(euros(NORMAL.priceCents))} per cada quina jugada</p></div></div>
+      <div class="prices">${prices.join('')}</div>
     </section>
-    <section class="card especial" style="--type: ${ESPECIAL.color}">
-      <header class="top"><h2 class="name">Cartró especial</h2><b class="p big"><span class="eur">${esc(euros(ESPECIAL.priceCents).replace(' €', ''))}</span><span class="unit">€</span></b></header>
-      <div class="plays"><span class="play">${icon('sad-face', 'sad')}Quina del Desgraciat</span><span class="play">${icon('star', 'star')}Quina Especial</span></div>
+    <section class="band especial" style="--type: ${ESPECIAL.color}">
+      <div class="top">${miniCard(true)}<h2 class="gt name">Cartró especial</h2><span class="tag gt">${esc(euros(ESPECIAL.priceCents))}</span></div>
+      <div class="plays"><span class="pill">${icon('sad-face', 'sad')}Quina del Desgraciat</span><span class="pill">${icon('star', 'star')}Quina Especial</span></div>
     </section>
   </div>`, CARDS_CSS);
 }
