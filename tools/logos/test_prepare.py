@@ -167,6 +167,25 @@ class Trim(unittest.TestCase):
     def test_nothing_left_is_none(self):
         self.assertIsNone(trim(np.zeros((3, 3, 4))))
 
+    def test_faint_specks_away_from_the_logo_dont_widen_it(self):
+        # Can Pol, 9 Dec: a few near-invisible specks left by a photo's background kept a third of the file empty
+        # below the logo, so everything that centres the file showed the logo too high.
+        px = np.zeros((40, 40, 4))
+        px[5:10, 5:20, 3] = 1
+        px[35, 30, 3] = 0.12
+        self.assertEqual(trim(px).shape[:2], (5, 15))
+
+    def test_the_soft_edge_next_to_the_logo_stays(self):
+        px = np.zeros((20, 20, 4))
+        px[5:10, 5:10, 3] = 1
+        px[10, 5:10, 3] = 0.1  # anti-aliased edge right under the logo
+        self.assertEqual(trim(px).shape[:2], (6, 5))
+
+    def test_a_logo_that_is_all_pale_is_still_trimmed_to_its_pixels(self):
+        px = np.zeros((10, 10, 4))
+        px[2:4, 3:6, 3] = 0.15
+        self.assertEqual(trim(px).shape[:2], (2, 3))
+
 
 class Sizing(unittest.TestCase):
     """The sizing numbers come from packages/ui/components/sticker-sizing.json, shared with Admin's sticker-sizing.ts."""

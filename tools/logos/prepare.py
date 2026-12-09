@@ -312,12 +312,28 @@ def ellipse_mask(px: np.ndarray) -> np.ndarray:
     return out
 
 
+# What counts when trimming: the logo is the pixels at least this opaque; fainter ones count only within TRIM_PAD
+# pixels of it (its anti-aliased edge). So a few near-invisible specks a cleaned photo leaves far from the logo don't
+# keep empty canvas round it (Can Pol, 9 Dec: a third of its file empty below the logo, so it sat high wherever the
+# file was centred: the logo sheets, the collage, the sticker).
+TRIM_SOLID = 0.2
+TRIM_PAD = 3
+
+
 def trim(px: np.ndarray) -> np.ndarray | None:
-    solid = px[..., 3] > 8 / 255
-    if not solid.any():
+    alpha = px[..., 3]
+    visible = alpha > 8 / 255
+    if not visible.any():
         return None
+    solid = alpha > TRIM_SOLID
+    if not solid.any():  # an all-pale logo: its own pixels are the logo
+        solid = visible
+    h, w = alpha.shape
     ys, xs = np.nonzero(solid)
-    return px[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+    t, b = max(ys.min() - TRIM_PAD, 0), min(ys.max() + TRIM_PAD + 1, h)
+    l, r = max(xs.min() - TRIM_PAD, 0), min(xs.max() + TRIM_PAD + 1, w)
+    ys, xs = np.nonzero(visible[t:b, l:r])
+    return px[t + ys.min() : t + ys.max() + 1, l + xs.min() : l + xs.max() + 1]
 
 
 def to_image(px: np.ndarray) -> Image.Image:
