@@ -66,6 +66,7 @@
     "pa-de-pessic": "drive3:pa-de-pessic.png",
     "padel-indians": "drive3:padel-indians.JPEG",
     "perduts-begur": "drive3:els-perduts.jpg",
+    "perruqueria-styl": "search:perruqueria-styl/business-card-photo.jpg",
     "pet-love": "search:pet-love/last-year.png",
     "pintures-vicens-costa": "drive3:Pintures Vicens Costa.jpg",
     "platillos": "drive3:can climent platillos.jpeg",
@@ -85,7 +86,8 @@
   },
   "sentWhole": {
     "installacions-poch": "the user, 10 Dec: \"the poch should be kept as a rectangle\": its file is a whole card on white",
-    "dana-taboe": "a photo of their badge on a grey gradient: no plain ground to remove, so it prints whole, as a box"
+    "dana-taboe": "a photo of their badge on a grey gradient: no plain ground to remove, so it prints whole, as a box",
+    "perruqueria-styl": "the user, 10 Dec: \"Perruqueria styl in the pdf use the one i sent you\": the photo of their business card, as it came (grey card, no plain ground)"
   },
   "print": {
     "can-pere": {"file": "2025:can-pere.png", "note": "last year's file of the same logo, 2.3 times this year's pixels: for the sheets only; the screens keep this year's (D322)"}
