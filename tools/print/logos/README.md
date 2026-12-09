@@ -59,3 +59,19 @@ The PDF goes to the copy shop by email, so it's kept small (2026: 21 MB for 88 p
 - The page itself stops the render if a font or an image didn't load, if a name doesn't fit, or if anything is
   inside the margin.
 - Print at 100 % ("actual size"), on white paper.
+
+## Folders for the organizers' Drive
+
+```sh
+node tools/print/logos/drive.ts [--plan data/editions/2026.plan.json]
+```
+
+Run it after `make.ts`. It fills `temp/drive-logos-<year>/`, rewriting it each time:
+- `tots/`: every business on the sheets, the sponsors and the waiting ones;
+- `confirmats/`: the plan's sponsors only;
+- a zip of each folder, and `LLEGEIX-ME.txt`, in Catalan, for the organizers.
+
+Each folder has `original/` (the file as it came), `transparent/` and `sticker/` (the logos tool's files, at full size, not
+the cloud's upload factor), every file named by the business's id. A logo the catalog takes from a hand-edited file
+(`edited:`) gets the file it was made from in `original/`: `<year>.json`'s `originals` names that file, with a line for
+`LLEGEIX-ME.txt` (2026: Perruqueria Styl, from a photo of their business card).
