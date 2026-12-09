@@ -4,7 +4,7 @@
 // comandes starts over with a snapshot), `done` and `error` frames answered with a resuming reconnect, and a 401 that
 // stops the stream with its problem.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import { createComandesClient } from './client.ts';
 import { AT, combinat, refresc, wireOrder } from './fixtures.test-data.ts';
 import { PublicStreamEventSchema, type CustomerStreamEvent, type PublicStreamEvent } from './schemas.ts';
@@ -18,6 +18,19 @@ interface Connection {
   write(text: string): void;
   end(): void;
 }
+
+// Every stream a test opens is closed after it, whatever happened: a failed assertion skipped the test's own close(),
+// and the stream went on retrying (every millisecond) for ever, which kept the file's process alive until the gate's
+// step timeout (the comandes mock's test did, 7 Dec).
+const openStreams = new Set<{ close(): void }>();
+function kept<S extends { close(): void }>(stream: S): S {
+  openStreams.add(stream);
+  return stream;
+}
+afterEach(() => {
+  for (const stream of openStreams) stream.close();
+  openStreams.clear();
+});
 
 /** A fetch whose every call is a stream the test writes to (or `answer` for a plain response). */
 function sseServer(answer?: (index: number) => Response | null) {
@@ -39,13 +52,14 @@ function sseServer(answer?: (index: number) => Response | null) {
     });
     return Promise.resolve(fixed ?? new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }));
   };
-  const client = createComandesClient({
+  const raw = createComandesClient({
     baseUrl: 'https://comandes.test/v1',
     clientKey: 'cpk_test',
     fetch: fetchFake,
     random: () => 0,
     stream: { initialRetryMs: 1 },
   });
+  const client: typeof raw = { ...raw, streamEvent: (params) => kept(raw.streamEvent(params)), streamCustomerOrders: (params) => kept(raw.streamCustomerOrders(params)) };
   return { client, connections };
 }
 

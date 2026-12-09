@@ -1,7 +1,7 @@
 // The event-stream parser against the WHATWG standard's examples and rules, and the reconnecting connection
 // (Last-Event-ID, backoff with jitter and a cap, which answers stop it, retryNow, close, the idle watch).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import { connectEventStream, createEventStreamParser, type EventStreamError, type EventStreamMessage } from './sse.ts';
 
 function parseAll(chunks: readonly string[], lastEventId?: string): { messages: EventStreamMessage[]; retries: number[] } {
@@ -159,8 +159,21 @@ function record(): Recorded {
   return { messages: [], retries: [], stopped: null };
 }
 
+// Every stream a test opens is closed after it, whatever happened: a failed assertion skipped the test's own close(),
+// and the stream went on retrying (every millisecond) for ever, which kept the file's process alive until the gate's
+// step timeout (the comandes mock's test did, 7 Dec).
+const openStreams = new Set<{ close(): void }>();
+function kept<S extends { close(): void }>(stream: S): S {
+  openStreams.add(stream);
+  return stream;
+}
+afterEach(() => {
+  for (const stream of openStreams) stream.close();
+  openStreams.clear();
+});
+
 function connect(server: FakeServer, recorded: Recorded, extra: Partial<Parameters<typeof connectEventStream>[0]> = {}) {
-  return connectEventStream({
+  return kept(connectEventStream({
     url: 'https://comandes.test/v1/events/evt_1/stream',
     headers: { 'Comandes-Client': 'cpk_test' },
     lastEventId: null,
@@ -175,7 +188,7 @@ function connect(server: FakeServer, recorded: Recorded, extra: Partial<Paramete
       recorded.stopped = { error };
     },
     ...extra,
-  });
+  }));
 }
 
 test('reconnects after the server ends the stream, sending the last event id', async () => {
