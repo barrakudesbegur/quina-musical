@@ -1,8 +1,8 @@
 // Opening the app: which card, table or order a link names. Pure: it reads only the URL parts passed in.
 // - Production links: quina.barrakudesbegur.org/<edition>/<cardId>, for example /26/123 (the printed QR).
-// - The venue's printed QRs (amending D406): /<edition>/t/<code>, for example /26/t/a1 or /26/t/bar-1. The code is
+// - The venue's printed QRs (amending D406): /<edition>/t/<code>, for example /26/t/a1 or /26/t/fora-1. The code is
 //   looked up in the edition's map (logic/venue-qr.ts) first: a table's code reads as a table link with its comandes
-//   id; the others are a `venueQr` route (the bar's menu, the bar's QRs, the spares: PlayerApp.openVenueQr). The printed QRs carry codes so what each opens can
+//   id; the others are a `venueQr` route (the bar's menu, «Fora» outside the tent, the spares: PlayerApp.openVenueQr). The printed QRs carry codes so what each opens can
 //   change without reprinting, and so places that aren't tables can have QRs too.
 // - A table link with comandes's own id (D406): /<edition>/t/<tableId>, for example /26/t/k7m2q, as comandes builds
 //   them. The `t/` keeps any id from being read as a card; the id itself is checked with comandes's own rule where it's
@@ -33,7 +33,8 @@ export type Route =
   /** A table link (D406): a printed table code's comandes id, or the last part as it came; ordering checks it's a
    *  table id (logic/table.ts). */
   | { kind: 'table'; edition: string; tableId: string }
-  /** A printed QR that isn't a table's (the bar's price poster's menu, the bar's, a spare): its code and kind. */
+  /** A printed QR that isn't a table's (the bar's price poster's menu, «Fora» outside the tent, a spare): its code and
+   *  kind. */
   | { kind: 'venueQr'; edition: string; code: string; qrKind: Exclude<VenueQrKind, 'table'> }
   /** An order's notification: open that order (if it's this phone's). */
   | { kind: 'order'; orderId: string };

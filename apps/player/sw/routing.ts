@@ -41,7 +41,7 @@ export interface RequestLike {
 
 /**
  * The player's own pages: the root (also last year's /?c=123 links), this or any edition's card links (/26/123) and
- * its table links: comandes's ids (/26/t/k7m2q, D406) and the venue's printed codes (/26/t/a1, /26/t/bar-1,
+ * its table links: comandes's ids (/26/t/k7m2q, D406) and the venue's printed codes (/26/t/a1, /26/t/fora-1,
  * logic/venue-qr.ts), the router's `t/` routes, a last part of up to 32 characters, dashes included.
  */
 export function isPlayerPage(path: string): boolean {

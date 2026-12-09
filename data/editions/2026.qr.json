@@ -1,8 +1,8 @@
 {
   "about": [
-    "The 2026 venue's printed QR codes (the user, 9 Dec): one per table of the venue map (A1-E5), the bar's, spares for places improvised on the night, and the bar's price poster's.",
+    "The 2026 venue's printed QR codes (the user, 9-10 Dec): one per table of the venue map (A1-E5), three for the open area outside the tent («Fora», which replaced the bar's, 10 Dec), eight spares for places improvised on the night, and the bar's price poster's.",
     "Each QR links to `link` with its `code`; the code never is comandes's table id. The player looks the code up here and does what its entry says.",
-    "`kind`: table (saves `tableId` for orders, as a table link with that id does), menu (opens the bar's menu, to order from the phone: the price poster's QR, the user, 9 Dec), bar or spare (for now they only open the app; a later change can give them their own behaviour).",
+    "`kind`: table (saves `tableId` for orders, as a table link with that id does), menu (opens the bar's menu, to order from the phone: the price poster's QR, the user, 9 Dec), outside (the open area beside the tent: for now it only opens the app) or spare (for now it only opens the app; a later change can give it its own behaviour).",
     "`label`: printed big on the QR's card, so a player whose app is already open can pick the same table by hand. `tableId`: comandes's id of the table with that label on the Quina's venue map (event quina-2026, read 9 Dec); the «Assaig» event copies the map, so it shares the ids.",
     "A printed code is never reused for another place: change what it opens here instead."
   ],
@@ -160,19 +160,19 @@
       "tableId": "7j48g"
     },
     {
-      "code": "bar-1",
-      "kind": "bar",
-      "label": "Barra"
+      "code": "fora-1",
+      "kind": "outside",
+      "label": "Fora"
     },
     {
-      "code": "bar-2",
-      "kind": "bar",
-      "label": "Barra"
+      "code": "fora-2",
+      "kind": "outside",
+      "label": "Fora"
     },
     {
-      "code": "bar-3",
-      "kind": "bar",
-      "label": "Barra"
+      "code": "fora-3",
+      "kind": "outside",
+      "label": "Fora"
     },
     {
       "code": "extra-1",
@@ -191,6 +191,26 @@
     },
     {
       "code": "extra-4",
+      "kind": "spare",
+      "label": null
+    },
+    {
+      "code": "extra-5",
+      "kind": "spare",
+      "label": null
+    },
+    {
+      "code": "extra-6",
+      "kind": "spare",
+      "label": null
+    },
+    {
+      "code": "extra-7",
+      "kind": "spare",
+      "label": null
+    },
+    {
+      "code": "extra-8",
       "kind": "spare",
       "label": null
     },

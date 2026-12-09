@@ -458,18 +458,19 @@ export class PlayerApp {
 
   /**
    * A printed QR that isn't a table's (logic/venue-qr.ts; the user, 9 Dec). None saves a table or says anything about
-   * one (never «No trobem aquesta taula»): a player at the bar or in a corner has no table to save.
+   * one (never «No trobem aquesta taula»): a player outside the tent or in a corner has no table to save.
    * - `menu`, the bar's price poster ("on the barra i also want a QR to order from the phone"): with ordering on, the bar
    *   drawer opens on Menú, as a table's QR opens it (Q5's (a)); with ordering off, the home, silently.
-   * - `bar` and `spare`: there for players to discover and open the app, so for now its home ("for now it would not do
-   *   anything special"). A kind that should do more gets its own case here.
+   * - `outside` («Fora», the open area beside the tent; it replaced the bar's QRs on 10 Dec) and `spare`: there for
+   *   players to discover and open the app, so for now its home ("for now it would not do anything special", said of
+   *   the bar's). A kind that should do more gets its own case here.
    */
   private openVenueQr(route: Extract<Route, { kind: 'venueQr' }>): void {
     switch (route.qrKind) {
       case 'menu':
         void this.openMenuQr();
         return;
-      case 'bar':
+      case 'outside':
       case 'spare':
         return;
     }

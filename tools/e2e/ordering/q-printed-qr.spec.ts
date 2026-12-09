@@ -1,8 +1,8 @@
-// The venue's printed QRs (data/editions/2026.qr.json, apps/player/logic/venue-qr.ts; the user, 9 Dec): a QR carries a
-// code, `/26/t/<code>`, and the map says what it opens. A table's code saves that table as a table link with its
-// comandes id does; the bar's and the spares' open the app's home and save nothing, never «No trobem aquesta taula»;
-// the bar's price poster's (`preus-barra`, kind menu) opens the bar's menu with ordering on, saving no table; and the
-// cloud serves a code's link (dashes included) as the app, so the printed link opens it.
+// The venue's printed QRs (data/editions/2026.qr.json, apps/player/logic/venue-qr.ts; the user, 9–10 Dec): a QR
+// carries a code, `/26/t/<code>`, and the map says what it opens. A table's code saves that table as a table link with
+// its comandes id does; «Fora»'s (outside the tent) and the spares' open the app's home and save nothing, never «No
+// trobem aquesta taula»; the bar's price poster's (`preus-barra`, kind menu) opens the bar's menu with ordering on,
+// saving no table; and the cloud serves a code's link (dashes included) as the app, so the printed link opens it.
 //   npm run test:e2e:ordering -- q-printed-qr
 // The mock's tables have their own ids (tools/comandes-mock/seed.ts), not production's that the map names, so with
 // ordering on a table's code reads «No trobem aquesta taula» here, as its id would; with ordering off (the dev page
@@ -33,8 +33,8 @@ test("a table's code with ordering off: its comandes id is saved for later («Ta
   await expect.poll(() => savedTable(page)).toBe('s0gmy');
 });
 
-test("the bar's and a spare's codes open the home and save nothing, with ordering on or off", async ({ page }) => {
-  for (const [code, hint] of [['bar-2', ''], ['extra-1', ''], ['bar-1', comandesHint()], ['extra-4', comandesHint()]] as const) {
+test("«Fora»'s and a spare's codes open the home and save nothing, with ordering on or off", async ({ page }) => {
+  for (const [code, hint] of [['fora-2', ''], ['extra-1', ''], ['fora-1', comandesHint()], ['extra-8', comandesHint()]] as const) {
     await page.goto('about:blank');
     await page.goto(`${PLAYER}?${hint}#/26/t/${code}`);
     await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 20_000 });

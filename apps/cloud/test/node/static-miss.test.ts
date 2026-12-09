@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { staticMiss } from '../../src/domain/static-miss.ts';
 
 test("a page no file matches gets the player's page: card and table links, this and other editions, last year's root links", () => {
-  for (const path of ['/26/123', '/26/', '/26', '/26/t/k7m2q', '/26/t/a1', '/26/t/bar-1', '/26/t/extra-4', '/25/7', '/cartro', '/console/whatever']) {
+  for (const path of ['/26/123', '/26/', '/26', '/26/t/k7m2q', '/26/t/a1', '/26/t/fora-1', '/26/t/extra-8', '/26/t/preus-barra', '/25/7', '/cartro', '/console/whatever']) {
     assert.equal(staticMiss('GET', path, 'document'), 'page', path);
     assert.equal(staticMiss('GET', path, null), 'page', `${path} without Sec-Fetch-Dest (curl, an old browser)`);
     assert.equal(staticMiss('HEAD', path, null), 'page', `${path} HEAD`);

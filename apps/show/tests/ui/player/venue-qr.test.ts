@@ -29,8 +29,8 @@ test('every entry of the shipped file is read, once', () => {
     [...VENUE_QR_MAP.codes.keys()].sort(),
   );
   const kinds = raw.codes.reduce<Record<string, number>>((count, entry) => ({ ...count, [entry.kind]: (count[entry.kind] ?? 0) + 1 }), {});
-  assert.equal(raw.codes.length, 33);
-  assert.deepEqual(kinds, { table: 25, bar: 3, spare: 4, menu: 1 }, 'A1–E5, the bar\'s three, four spares and the price poster\'s (9 Dec)');
+  assert.equal(raw.codes.length, 37);
+  assert.deepEqual(kinds, { table: 25, outside: 3, spare: 8, menu: 1 }, 'A1–E5, three «Fora», eight spares and the price poster\'s (10 Dec)');
 });
 
 test("no code has the shape of comandes's table id, so a code never hides a table link (nor one a code)", () => {
@@ -56,12 +56,14 @@ test("every table code names a comandes id of the right shape, and tables' ids a
 });
 
 test("a lookup: the edition's codes only, any case; an unknown code is null", () => {
-  assert.deepEqual(venueQr('26', 'BAR-2'), { code: 'bar-2', kind: 'bar', label: 'Barra' });
+  assert.deepEqual(venueQr('26', 'FORA-2'), { code: 'fora-2', kind: 'outside', label: 'Fora' });
+  assert.deepEqual(venueQr('26', 'extra-8'), { code: 'extra-8', kind: 'spare', label: null });
+  assert.equal(venueQr('26', 'bar-1'), null, 'the bar\'s QRs were never printed: replaced by «Fora» (10 Dec)');
   assert.deepEqual(venueQr('26', 'extra-3'), { code: 'extra-3', kind: 'spare', label: null });
   assert.deepEqual(venueQr('26', 'preus-barra'), { code: 'preus-barra', kind: 'menu', label: null }, "the bar's price poster");
   assert.equal(venueQr('25', 'a1'), null);
   assert.equal(venueQr('26', 'zaqts'), null, "comandes's id isn't a code");
-  assert.equal(venueQr('26', 'bar-9'), null);
+  assert.equal(venueQr('26', 'fora-9'), null);
 });
 
 test("a table's code arrives as a table link with its id does (ordering's tableArrival); the code itself never would", () => {
@@ -84,12 +86,13 @@ test('an entry the app cannot read is left out, never an error', () => {
       { code: 'a1', kind: 'table', label: 'A1', tableId: 'zaqts' },
       { code: 'a2', kind: 'table', label: 'A2' },
       { code: 'x', kind: 'stage' },
-      { kind: 'bar' },
-      'bar-1',
-      { code: 'A1', kind: 'bar', label: null },
+      { code: 'bar-1', kind: 'bar', label: 'Barra' },
+      { kind: 'outside' },
+      'fora-1',
+      { code: 'A1', kind: 'outside', label: null },
     ],
   });
-  assert.deepEqual([...map.codes.keys()], ['a1'], 'no tableId, an unknown kind, no code, not an entry, a code twice');
+  assert.deepEqual([...map.codes.keys()], ['a1'], 'no tableId, unknown kinds (the bar\'s, gone 10 Dec), no code, not an entry, a code twice');
   assert.deepEqual(readVenueQrMap(null), { edition: '', codes: new Map() });
   assert.equal(venueQr('26', 'a1', readVenueQrMap(null)), null);
 });
