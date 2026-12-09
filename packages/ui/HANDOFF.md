@@ -33,7 +33,10 @@ link and the Mac app's supervisor write a separate, never-replayed log of how th
 export` merges it for DuckDB. The journal is untouched. Not yet seen: real tablet taps, the Wii remote, a real night's
 volume, the queries on DuckDB (not installed). The first real check is the 22 Dec rehearsal.
 
-**Deploy:** main a7311122. Cloud `02d226da` from fb9d8d76 (the Worker and UI of 11278b4d) after mac-v0.1.20 on
+**Deploy (9 Dec):** the bottom fade (35c42a52) is live as cloud `afdbd739` from 311f79ed, with mac-v0.1.21 on the same
+sha; row in apps/cloud/docs/deploy-plan.md.
+
+**Deploy (7 Dec):** main a7311122. Cloud `02d226da` from fb9d8d76 (the Worker and UI of 11278b4d) after mac-v0.1.20 on
 11278b4d. A first deploy (`8f41eeef`) served 404s for new files and was rolled back within 4 minutes; details and the
 carry fix in apps/cloud/docs/deploy-plan.md. quina-musical-be's #90 and #117 overrides went out with it (data only;
 R2 done by be). Held for the user's OK on the PDFs: be's cardsJson switch e47276c6 (the real 798 cards; its ship steps
