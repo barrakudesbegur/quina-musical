@@ -1,5 +1,15 @@
 # Card design handoff
 
+> **9 Dec: the real cards are printed-ready and live; nothing is open.** The user confirmed them ("cards lgtm. i
+> confirm them"): 450 normal #1–450 and 348 especial #500–847 (150 + 116 A4 sheets; the A3 test sheets #445–450 and
+> #842–847, whose A4 twins stay off sale), drawn by apps/cards' balanced draw (b5ce72bf: song balance, few Line and
+> Quina ties, the same chance for every card; `npm run fairness` measures it), titles fitted as the PDF breaks lines
+> (6fee3ad4). The print files are `data/media/2026/cards/` (gitignored): cards-normal.pdf, cards-especial.pdf, the two
+> -test-a3.pdf, and songs-2026.md (every song as printed, its playlist position and song number). U238 is answered:
+> #18, #83 kept, #90 the Spanish version, #117 without its 24 s of silence (a7311122, R2). Repertoire 2026 serves
+> these cards (aaa2e09c; cloud ed3d5108 and R2, 5bf56d18). Once printed, no song can change: a reprint uses the same
+> repertoire and SEED (byte-identical cards.json).
+
 > **28 Nov: D295 picked Option 2, «Apaïsat sense portades»; apps/cards is now the source of truth.** The A4 card
 > (`'a4-3'`) is the generator's default; the A3 square card with covers (`'a3-6'`) stays for the user's A3 test sheets
 > (D306, `--test-sheets`), and `--proof` makes the print shop's proof (D267). The cards are made on 4–5 Dec with
