@@ -11,7 +11,7 @@ const LIVE = MAP.codes.filter((entry) => entry.kind === 'table').map((entry) => 
 
 test("the shipped map against the tables it was read from: every table code matches; menu, outside and spare codes are no tables", () => {
   assert.ok(MAP.codes.some((entry) => entry.kind === 'menu'), 'the price poster\'s code is in the map');
-  assert.ok(MAP.codes.some((entry) => entry.kind === 'outside'), '«Fora»\'s codes are in the map');
+  assert.ok(MAP.codes.some((entry) => entry.kind === 'outside'), '«Exterior»\'s codes are in the map');
   assert.deepEqual(checkQrMap(MAP, LIVE), { errors: [], warnings: [], matched: 25 });
 });
 

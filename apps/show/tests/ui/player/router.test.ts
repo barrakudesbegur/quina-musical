@@ -63,7 +63,7 @@ test('the venue\'s printed QRs: /26/t/<code> does what the map says, looked up b
   assert.deepEqual(parseRoute(url('/26/t/e5/'), opts), { kind: 'table', edition: '26', tableId: '7j48g' });
   assert.deepEqual(parseRoute(url('/26/t/B3'), opts), { kind: 'table', edition: '26', tableId: 's0gmy' }, 'a code typed in capitals');
   assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/c2'), opts), { kind: 'table', edition: '26', tableId: 'cnxzc' }, 'the dev hash');
-  // «Fora» (outside the tent) and the spares: the app's home, nothing saved (never «No trobem aquesta taula»).
+  // «Exterior» (outside the tent) and the spares: the app's home, nothing saved (never «No trobem aquesta taula»).
   assert.deepEqual(parseRoute(url('/26/t/fora-1'), opts), { kind: 'venueQr', edition: '26', code: 'fora-1', qrKind: 'outside' });
   assert.deepEqual(parseRoute(url('/26/t/fora-3'), opts), { kind: 'venueQr', edition: '26', code: 'fora-3', qrKind: 'outside' });
   assert.deepEqual(parseRoute(url('/26/t/extra-8'), opts), { kind: 'venueQr', edition: '26', code: 'extra-8', qrKind: 'spare' });

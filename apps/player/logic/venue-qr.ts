@@ -1,7 +1,7 @@
 // The venue's printed QRs (the user, 9 Dec, amending D406): each one carries a code (`/26/t/a1`, `/26/t/fora-1`), never
 // comandes's table id, and data/editions/2026.qr.json says what each code opens: a table (its comandes id, saved as a
 // table link with that id saves it), the bar's menu (the bar's price poster, `preus-barra`: to order from the phone),
-// or the open area outside the tent («Fora», 10 Dec, in place of the bar's QRs) and spares (for now they only open the
+// or the open area outside the tent («Exterior», 10 Dec, in place of the bar's QRs) and spares (for now they only open the
 // app). So a code printed once can be pointed elsewhere by
 // editing the map, and places that aren't tables still open the app for discovery.
 // The map is bundled into the app, not served: it ships with the build that reads it, works offline from the service
@@ -15,7 +15,7 @@ export type VenueQrKind = 'table' | 'menu' | 'outside' | 'spare';
 export type VenueQr =
   /** A table of the venue map: `tableId` is comandes's id; `label` is the one printed on the QR's card. */
   | { readonly code: string; readonly kind: 'table'; readonly label: string; readonly tableId: string }
-  /** The bar's menu (the price poster's QR), the open area outside the tent («Fora»), or spares for places improvised
+  /** The bar's menu (the price poster's QR), the open area outside the tent («Exterior»), or spares for places improvised
    *  on the night: none saves a table; what each opens is PlayerApp.openVenueQr's. */
   | { readonly code: string; readonly kind: 'menu' | 'outside' | 'spare'; readonly label: string | null };
 
