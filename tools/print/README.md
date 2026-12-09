@@ -17,8 +17,8 @@ add the event info in the event itself"):
   as the 2026 Instagram slides drew it. The fonts are in `fonts/` (SIL Open Font License, `fonts/OFL.txt`).
 - **The app's**, adapted to print (the user, 9 Dec, for the QR cards: "use the app style, but adapted to print media
   with white bg"): `packages/ui`'s Londrina Solid and Nunito (from `node_modules/@fontsource`), its ink, colours,
-  paper pieces and stickers. The QR cards and the cards' price poster (`prices/cartrons.css`) use it.
-- **The Barrakudes theme**: Londrina Solid, black with orange details; the bar's price poster (`prices/barrakudes.css`).
+  paper pieces and stickers. The QR cards use it.
+- **The Barrakudes theme**: Londrina Solid, black with orange details; both price posters (`prices/barrakudes.css`).
 
 A printed sheet is a printed document, never a web page: no app chrome, and information is never drawn as a button.
 

@@ -2,20 +2,23 @@
 
 The two posters that hang at the bar: «Preus barra» and «Preus cartrons».
 
-- **«Preus barra»** uses the Barrakudes theme (the user, 9 Dec): Londrina Solid only, black ink with orange details (`#ff8200`, and `#c45a00` for orange words that must be read). That is `barrakudes.css`, loaded over `poster.css`, whose layout it keeps.
-- **«Preus cartrons»** uses the player app's look on white paper (option E, the user's pick of 9 Dec), from `cartrons.css` alone:
-  - the gold outlined title «PREUS DELS CARTRONS»;
-  - a band per card type in the colour of the paper it prints on, with the app's MiniCard drawing and the card's name in outlined Londrina, the same size on both bands;
-  - the normal card's band lists its price before each Quina in white cells «Quina N», 1–5 down the left column and 6–10 down the right (option E2, picked 9 Dec);
-  - the especial card's band carries its fixed price on the app's gold price tag («5 €») and its two quines as the projector's pills, which fill the band's width;
-  - Londrina Solid only for the title, the names, the price tag and the pills, Nunito for the rest, both from `node_modules/@fontsource`; the star and the sad face come from `packages/ui/icons/line.ts`.
+Both use the Barrakudes theme (the user, 9 Dec): Londrina Solid only (900, and 400 for small text), black ink with orange details (`#ff8200`, and `#c45a00` for orange words that must be read), no outlines. That is `barrakudes.css`, loaded over `poster.css`.
 
-  The ten prices are made to be compared (the user, 9 Dec: "the prices have different lengths and numbers are hard to compare … too blocky"):
-  - they are Nunito 800 at 18 mm, lighter than the Londrina 900 they replaced;
+- **«Preus barra»** keeps `poster.css`'s layout.
+- **«Preus cartrons»** adds `cartrons.css` (option E2, flattened into the bar's style: "also use the generic barrakudes style and dont use so many borders"):
+  - the orange title «PREUS CARTRONS», on one line, fitted to the sheet's width by the page (`.title.fit`);
+  - a flat area per card type in the colour of the paper it prints on (light blue, pink, from `apps/cards/src/config.ts`), with no border; its name in ink capitals, the same size on both, over a thin orange rule;
+  - the normal card's ten prices as the bar's rows: «Quina N», orange dot leaders, the price, 1–5 down the left column and 6–10 down the right;
+  - the especial card's fixed price at its head, and its two quines with the Desgraciat's sad face and the Especial's star in orange (from `packages/ui/icons/line.ts`).
+
+  The ten prices are made to be compared (the user, 9 Dec: "the prices have different lengths … too blocky … make the cents a bit more faded"):
   - each has two decimals («15,00 €», «9,00 €»), written by `make.ts`;
-  - they are right-aligned in their cells. Nunito's digits all have one width (the Fontsource cut has no `tnum` feature, and needs none), so the commas and the «€» line up down each column.
+  - the euros are Londrina 900 at 24 mm; the cents at 14 mm in Londrina 400 and ink at 55 %, so the eye reads 15, 13, 12… first; «€» at 14 mm in ink;
+  - Londrina's figures differ in width, so the euros sit right-aligned in a box as wide as two figures and the cents in a box as wide as «,00»: every comma and every «€» lines up down each column.
 
-They carry no event footer, because they hang at the event itself. Each poster comes as A3 portrait, to hang, and as the same design at A4 portrait. Both are vector. The cards poster's outlined Londrina (the title, the names, the price tag) reaches the PDF as vector glyphs in Type3 fonts, which is how Chrome writes stroked text.
+  Londrina has no minus sign (U+2212): the rule line «–1,50 € per cada quina jugada» uses the en dash, or Chrome would fall back to another font.
+
+They carry no event footer, because they hang at the event itself. Each poster comes as A3 portrait, to hang, and as the same design at A4 portrait. Both are vector.
 
 The bar's poster has the QR to order from the phone. It encodes the `link` of `data/editions/2026.qr.json` with the code `preus-barra` (kind `menu`: the player opens the bar's menu): `https://quina.barrakudesbegur.org/26/t/preus-barra`. It is drawn by the shared `tools/print/qr-svg.ts`, as the table cards' are: error correction Q, vector modules, nothing in the middle, a 4-module quiet zone. It is version 5 (37 modules), with the symbol 69.7 mm on the A3 (modules of 1.88 mm) and about 49 mm on the A4.
 
@@ -49,10 +52,10 @@ Then `check_qr.py` decodes each bar PDF's QR at 300 and at 100 dpi. The build st
   - Each type's `color` is the colour of the paper it prints on.
   - Change them there, because the show reads them too, then rebuild.
 
-Words and layout are in `make.ts` (the HTML), `poster.css` with `barrakudes.css` (the bar's) and `cartrons.css` (the cards'). Sizes are in mm on the A3 sheet; the A4 file is the same sheet zoomed by 210/297.
+Words and layout are in `make.ts` (the HTML), `poster.css` and `barrakudes.css` (both posters) and `cartrons.css` (the cards' layout). Sizes are in mm on the A3 sheet; the A4 file is the same sheet zoomed by 210/297.
 
 ## Assets
 
 - The bar's drawings are the shared ones in `../assets/` (see [../README.md](../README.md)).
-- The cards poster draws the app's pieces itself (the MiniCard, the price tag and the pills, after `packages/ui/components` and `apps/stage/stage.css`), with the icons of `packages/ui/icons/line.ts`.
-- The fonts are Londrina Solid and Nunito from `node_modules/@fontsource`.
+- The cards poster's sad face and star are the icons of `packages/ui/icons/line.ts`.
+- The font is Londrina Solid from `node_modules/@fontsource`.

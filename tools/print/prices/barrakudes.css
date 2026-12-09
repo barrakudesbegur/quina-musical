@@ -16,8 +16,9 @@
   font-family: 'Londrina Solid', sans-serif; font-weight: 400; color: var(--ink);
 }
 
-/* The head: the title in orange capitals; the badge, an orange stamp; the line in ink with the orange arrow to the QR. */
-.sheet.barrakudes .head .title { font-family: 'Londrina Solid', sans-serif; font-weight: 900; color: var(--orange);
+/* The title, on both posters: orange capitals. The bar's head: the badge, an orange stamp; the line in ink with the
+   orange arrow to the QR. */
+.sheet.barrakudes .title { font-family: 'Londrina Solid', sans-serif; font-weight: 900; color: var(--orange);
   text-transform: uppercase; letter-spacing: 0.01em; word-spacing: normal; }
 .sheet.barrakudes .head .badge { font-weight: 900; font-size: 9.5mm; line-height: 1; letter-spacing: 0.02em; color: var(--orange);
   border: 0.9mm solid var(--orange); border-radius: 999px; padding: 2mm 6mm 2.4mm; rotate: -3deg; margin-left: 1mm; white-space: nowrap; }
