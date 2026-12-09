@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import QRCode from 'qrcode';
+import { qrSvg as printedQr, QUIET_MODULES as QUIET } from '../qr-svg.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const MAPPING = 'data/editions/2026.qr.json';
@@ -24,15 +24,16 @@ const ASSETS = '/tools/print/assets';
 const QR_VERSION = 6;
 /** A module's printed size, mm: 41 modules make a 59.45 mm symbol, plus the 4-module quiet zone round it. */
 const MODULE_MM = 1.45;
-const QUIET = 4;
-/** The white pad in the centre, in modules (odd, so it centres on a module), and the icon on it. */
-const PAD_MODULES = 9;
-const ICON_MODULES = 7.4;
+
+/** The kinds that get a card; any other (`menu`: the bar's price poster's QR, prices/make.ts) is printed elsewhere. */
+const CARD_KINDS = ['table', 'bar', 'spare'] as const;
+type CardKind = (typeof CARD_KINDS)[number];
+const KINDS = [...CARD_KINDS, 'menu'] as const;
 
 interface Code {
   code: string;
-  kind: 'table' | 'bar' | 'spare';
-  label?: string;
+  kind: (typeof KINDS)[number];
+  label?: string | null;
   tableId?: string;
 }
 interface Mapping {
@@ -41,9 +42,14 @@ interface Mapping {
 }
 
 const mapping = JSON.parse(await readFile(join(ROOT, MAPPING), 'utf8')) as Mapping;
-const kinds = mapping.codes.map((c) => c.kind);
-const order = ['table', 'bar', 'spare'] as const;
-if (kinds.some((k, i) => i > 0 && order.indexOf(k) < order.indexOf(kinds[i - 1] ?? 'table'))) {
+for (const c of mapping.codes) {
+  if (!(KINDS as readonly string[]).includes(c.kind)) throw new Error(`${MAPPING}: ${c.code} has an unknown kind ${String(c.kind)}`);
+}
+const isCard = (c: Code): c is Code & { kind: CardKind } => (CARD_KINDS as readonly string[]).includes(c.kind);
+/** The codes that get a card, in the mapping's order (check.py picks the same ones). */
+const cardCodes = mapping.codes.filter(isCard);
+const kinds = cardCodes.map((c) => c.kind);
+if (kinds.some((k, i) => i > 0 && CARD_KINDS.indexOf(k) < CARD_KINDS.indexOf(kinds[i - 1] ?? 'table'))) {
   throw new Error(`${MAPPING}: the codes should run tables, then bars, then spares (the cards' order)`);
 }
 if (new Set(mapping.codes.map((c) => c.code)).size !== mapping.codes.length) throw new Error(`${MAPPING}: a code repeats`);
@@ -63,36 +69,9 @@ function escapeHtml(text: string): string {
 
 // ---- The QR ----
 
-/** The symbol as one SVG path of rectangles (runs of dark modules per row), in module units, the pad's modules left out. */
+/** The card's QR (tools/print/qr-svg.ts): every card the same version and size. */
 function qrSvg(code: string): { svg: string; version: number; size: number } {
-  const qr = QRCode.create(linkOf(code), { errorCorrectionLevel: 'H', version: QR_VERSION });
-  const size = qr.modules.size;
-  const padFrom = (size - PAD_MODULES) / 2;
-  const padTo = padFrom + PAD_MODULES;
-  const underPad = (r: number, c: number): boolean => r >= padFrom && r < padTo && c >= padFrom && c < padTo;
-  const runs: string[] = [];
-  for (let r = 0; r < size; r += 1) {
-    let c = 0;
-    while (c < size) {
-      if (!qr.modules.get(r, c) || underPad(r, c)) {
-        c += 1;
-        continue;
-      }
-      const start = c;
-      while (c < size && qr.modules.get(r, c) && !underPad(r, c)) c += 1;
-      runs.push(`M${String(start)} ${String(r)}h${String(c - start)}v1h-${String(c - start)}z`);
-    }
-  }
-  const total = size + 2 * QUIET;
-  const iconAt = (size - ICON_MODULES) / 2;
-  const clip = `qr-icon-${code}`;
-  const svg = `<svg class="qr" viewBox="${String(-QUIET)} ${String(-QUIET)} ${String(total)} ${String(total)}" style="width:${String(total * MODULE_MM)}mm;height:${String(total * MODULE_MM)}mm" shape-rendering="crispEdges" role="img" aria-label="${escapeHtml(linkOf(code))}">
-      <path fill="#000" d="${runs.join('')}"/>
-      <rect x="${String(padFrom)}" y="${String(padFrom)}" width="${String(PAD_MODULES)}" height="${String(PAD_MODULES)}" fill="#fff"/>
-      <clipPath id="${clip}"><rect x="${String(iconAt)}" y="${String(iconAt)}" width="${String(ICON_MODULES)}" height="${String(ICON_MODULES)}" rx="1.7"/></clipPath>
-      <image href="/apps/player/icons/app.svg" x="${String(iconAt)}" y="${String(iconAt)}" width="${String(ICON_MODULES)}" height="${String(ICON_MODULES)}" clip-path="url(#${clip})" shape-rendering="auto"/>
-    </svg>`;
-  return { svg, version: qr.version, size };
+  return printedQr({ text: linkOf(code), moduleMm: MODULE_MM, id: code, version: QR_VERSION });
 }
 
 // ---- The venue map (comandes's map for quina-2026, as the player draws it: logic/venue-map.ts) ----
@@ -144,10 +123,9 @@ const TEXT = {
   tableHand: (label: string) => `Ja tens l’app oberta? Tria la taula <b>${label}</b> al mapa.`,
   appWhat: 'Escaneja’m i obre l’app de la Quina.',
   appHand: 'Demana des de la taula i t’ho portem.',
-  brand: '3a QUINA QUINA!',
 };
 
-function card(entry: Code): string {
+function card(entry: Code & { kind: CardKind }): string {
   const { svg } = qrSvg(entry.code);
   let top: string;
   let what: string;
@@ -168,7 +146,7 @@ function card(entry: Code): string {
     <div class="qr-box">${svg}</div>
     <div class="say">${stickers}<p class="what">${what}</p></div>
     <p class="hand">${hand}</p>
-    <footer><img class="logo" src="${ASSETS}/logo-barrakudes.svg" alt="Barrakudes"><span class="brand">${TEXT.brand}</span><span class="code">${escapeHtml(entry.code)}</span></footer>
+    <footer><span class="code">${escapeHtml(entry.code)}</span></footer>
   </section>`;
 }
 
@@ -232,8 +210,6 @@ const CSS = `
   .hand b { font-weight: 800; color: var(--red); }
 
   footer { width: 100%; align-self: end; display: flex; align-items: center; gap: 2mm; }
-  .logo { width: 7.5mm; height: 7.5mm; display: block; }
-  .brand { font: 700 9.5pt/1 'Kalnia', serif; color: var(--red); }
   .code { margin-left: auto; font-size: 7pt; line-height: 1; font-weight: 500; color: #6a6a6a; letter-spacing: 0.02em; }
 `;
 
@@ -283,8 +259,8 @@ function guides(): string {
 }
 
 const sheets: string[] = [];
-for (let i = 0; i < mapping.codes.length; i += 4) {
-  const cards = mapping.codes.slice(i, i + 4).map(card).join('\n');
+for (let i = 0; i < cardCodes.length; i += 4) {
+  const cards = cardCodes.slice(i, i + 4).map(card).join('\n');
   sheets.push(`<div class="sheet">${cards}${guides()}</div>`);
 }
 
@@ -303,13 +279,13 @@ ${sheets.join('\n')}
 </html>
 `;
 
-const { version, size } = qrSvg(mapping.codes[0]?.code ?? '');
+const { version, size } = qrSvg(cardCodes[0]?.code ?? '');
 await mkdir(join(ROOT, OUT_DIR, 'preview'), { recursive: true });
 const pagePath = `${OUT_DIR}/${NAME}.html`;
 const pdfPath = `${OUT_DIR}/${NAME}.pdf`;
 await writeFile(join(ROOT, pagePath), html);
 process.stdout.write(
-  `${String(mapping.codes.length)} cards, ${String(sheets.length)} sheets; QR version ${String(version)} (${String(size)} modules), H, ` +
+  `${String(cardCodes.length)} cards, ${String(sheets.length)} sheets; QR version ${String(version)} (${String(size)} modules), H, ` +
     `module ${String(MODULE_MM)} mm, symbol ${(size * MODULE_MM).toFixed(2)} mm (${((size + 2 * QUIET) * MODULE_MM).toFixed(2)} mm with the quiet zone)\n`,
 );
 

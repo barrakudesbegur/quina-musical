@@ -28,7 +28,9 @@ args = parser.parse_args()
 
 with open(args.mapping, encoding="utf-8") as f:
     mapping = json.load(f)
-codes = [c["code"] for c in mapping["codes"]]
+# The kinds that get a card (make.ts's CARD_KINDS): a `menu` code is the bar's price poster's (prices/check_qr.py).
+CARD_KINDS = ("table", "bar", "spare")
+codes = [c["code"] for c in mapping["codes"] if c["kind"] in CARD_KINDS]
 expected = [mapping["link"].replace("{code}", code) for code in codes]
 failures: list[str] = []
 

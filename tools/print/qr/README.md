@@ -1,12 +1,14 @@
 # The QR cards for the tables
 
 One A6 card per code of [`data/editions/2026.qr.json`](../../../data/editions/2026.qr.json): the 25 tables (A1–E5),
-the bar's three and four spares. There are four cards to an A4 portrait sheet with no gutters, so each sheet needs
+the bar's three and four spares. Codes of any other kind get no card: `preus-barra` (kind `menu`) is the bar's price
+poster's QR (../prices/). The cards carry no event footer, as they hang at the event; only the code, small in a corner,
+for the staff. There are four cards to an A4 portrait sheet with no gutters, so each sheet needs
 just two guillotine cuts, along the light centre lines (the black ticks mark them at the paper's edges). Each card is
 then laminated and taped in its place.
 
 Every QR encodes the mapping's `link` with its code (`https://quina.barrakudesbegur.org/26/t/a1`). It is version 6,
-error correction H, with 1.45 mm modules (a 59.45 mm symbol plus a 4-module quiet zone), and the player app's icon sits
+error correction H (drawn by the shared `../qr-svg.ts`), with 1.45 mm modules (a 59.45 mm symbol plus a 4-module quiet zone), and the player app's icon sits
 on a white pad in the centre.
 
 ```sh
@@ -38,5 +40,5 @@ change what its code opens in the mapping; for a new place, add a new code.
 
 ## Assets
 
-- The drawings and the Barrakudes logo are the shared ones in `../assets/` (see [../README.md](../README.md)).
+- The drawings are the shared ones in `../assets/` (see [../README.md](../README.md)).
 - The QR's icon is `apps/player/icons/app.svg` itself.

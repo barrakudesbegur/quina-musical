@@ -18,7 +18,9 @@ The look is this year's poster («3a QUINA QUINA!», `ig-post.jpg`): white paper
 The shared pictures are in `assets/`:
 - `product-*.svg`: comandes's sticker drawings, unchanged, from `design/illustrations/` at comandes `origin/main`
   7faad83c (9 Dec 2026); see that folder's README and manifest.json. Copy a new one from there the same way.
-- `logo-barrakudes.svg`: the association's black logo, as the 2026 Instagram slides drew it.
+
+`qr-svg.ts` draws the printed QRs (the table cards' and the bar poster's): error correction H, vector modules, the
+player app's icon on a white pad, a 4-module quiet zone.
 
 ## How a sheet is made
 
