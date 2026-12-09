@@ -1,6 +1,7 @@
 // Builds the two price posters that hang at the bar, the bar's (menu.json) and the cards' (apps/cards/src/config.ts:
 // each type's paper colour and price), each at A3 and A4 portrait, as print-ready PDFs with PNG previews
-// (tools/print/prices/README.md). Writes the pages to temp/print-2026/src/, then renders them with tools/print/render.ts.
+// (tools/print/prices/README.md). The bar's wears the Barrakudes theme (poster.css + barrakudes.css), the cards' the
+// player app's look on white paper (cartrons.css). Writes the pages to temp/print-2026/src/, then renders them with tools/print/render.ts.
 // The bar's poster carries the QR to order from the phone (the `menu` code of data/editions/2026.qr.json); check_qr.py
 // decodes it in every bar PDF, at 300 and 100 dpi, and the build stops if it isn't exactly that link.
 //
@@ -11,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { CARD_TYPES } from '../../../apps/cards/src/config.ts';
 import { QUIET_MODULES, qrSvg } from '../qr-svg.ts';
+import { LINE_ICONS, pathOf } from '../../../packages/ui/icons/line.ts';
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -18,9 +20,15 @@ const HERE = 'tools/print/prices';
 const OUT = 'temp/print-2026';
 const SIZES = ['A3', 'A4'] as const;
 type Size = (typeof SIZES)[number];
-/** The look: the bar's poster wears the Barrakudes theme (barrakudes.css over poster.css: Londrina Solid, black and
- * orange, the user, 9 Dec); the cards' poster keeps this year's poster look («Cartell», poster.css) until its redesign. */
-type Theme = 'cartell' | 'barrakudes';
+/** Each poster's stylesheets: the bar's, the Barrakudes theme over the posters' layout (the user, 9 Dec: Londrina Solid,
+ * black and orange); the cards', the app's look (option E, the user's pick of 9 Dec). */
+const BAR_CSS = ['poster.css', 'barrakudes.css'];
+const CARDS_CSS = ['cartrons.css'];
+/** How the cards' poster lists the normal card's ten prices (the user dropped option E's triangle of balls, 9 Dec, and
+ * hasn't said what replaces it): 'balls' (E1, the default), each Quina's ball with its price under it, 1–5 over 6–10
+ * as on the projector's doors screen; 'cells' (E2), white cells «Quina N» + price, 1–5 and 6–10 in two columns.
+ * Both are built until the user picks; then the other goes. */
+type PriceList = 'balls' | 'cells';
 
 /** The arrow from the ordering line to the QR: a line that stretches to the QR, and the slides' arrowhead. */
 const ARROW = `<span class="arrow" aria-hidden="true"><i></i><svg viewBox="0 0 18.6 28.8"><path d="M0 0L18.6 14.4L0 28.8Z" fill="currentColor"/></svg></span>`;
@@ -55,8 +63,6 @@ const euros = (cents: number): string => {
   const rest = cents % 100;
   return rest === 0 ? `${String(whole)} €` : `${String(whole)},${String(rest).padStart(2, '0')} €`;
 };
-/** Digits in Fraunces Cartell Black inside a Kalnia line (Kalnia's 2 and 7 read as «Z»). */
-const nums = (s: string): string => esc(s).replace(/\d[\d,.]*/g, (d) => `<span class="num">${d}</span>`);
 
 /** An SVG file to inline (vector in the PDF): no XML prolog, a viewBox, sized by CSS. */
 async function svg(file: string, recolour: Record<string, string> = {}, cls = 'sticker'): Promise<string> {
@@ -79,9 +85,13 @@ const cardType = (id: string) => {
 };
 const NORMAL = cardType('normal');
 const ESPECIAL = cardType('especial');
-/** comandes's card stickers are cream (normal) and gold (especial): drawn here in the paper each type prints on. */
-const normalSticker = () => svg('product-cartro-normal.svg', { '#fff6e5': NORMAL.color });
-const especialSticker = () => svg('product-cartro-especial.svg', { '#ffc531': ESPECIAL.color, '#ffe08a': ESPECIAL.color });
+
+/** The app's icons (packages/ui/icons/line.ts), as the projector draws them: the Especial's star, the Desgraciat's sad face. */
+const icon = (name: 'star' | 'sad-face', cls: string): string =>
+  `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINE_ICONS[name].map(pathOf).join('')}"/></svg>`;
+/** packages/ui's MiniCard: a card type drawn small in its paper colour, with the star on the especial. */
+const miniCard = (star: boolean): string =>
+  `<div class="mini"><i></i><div class="cells">${'<b></b>'.repeat(12)}</div>${star ? icon('star', 'star') : ''}</div>`;
 
 /** The page's own checks, run before it says it's ready: every font face loaded, nothing closer than 10 mm to the
  * paper's edge, no line wider than its box. A problem is a console error, which stops render.ts. */
@@ -127,21 +137,21 @@ const CHECKS = `
     if (r.left < box.left + safe - 0.5 || r.top < box.top + safe - 0.5 || r.right > box.right - safe + 0.5 || r.bottom > box.bottom - safe + 0.5)
       console.error('closer than 10 mm to the edge: ' + el.outerHTML.slice(0, 80));
   }
-  for (const el of sheet.querySelectorAll('.line, .q, .bar, .band, .kind, .price, .title, .words'))
+  for (const el of sheet.querySelectorAll('.line, .q, .band, .name, .rule, .pill, .title, .words'))
     if (el.scrollWidth > el.clientWidth + 1) console.error('too wide: ' + el.outerHTML.slice(0, 80));
   if (sheet.scrollHeight > sheet.clientHeight + 1) console.error('the sheet overflows by ' + (sheet.scrollHeight - sheet.clientHeight) + ' px');
   window.printReady = true;`;
 
-const page = (title: string, size: Size, cls: string, body: string, theme: Theme = 'cartell'): string => `<!doctype html>
+const page = (title: string, size: Size, cls: string, body: string, css: readonly string[]): string => `<!doctype html>
 <html lang="ca">
 <head>
 <meta charset="utf-8">
 <title>${esc(title)}</title>
-<link rel="stylesheet" href="/${HERE}/poster.css">${theme === 'barrakudes' ? `\n<link rel="stylesheet" href="/${HERE}/barrakudes.css">` : ''}
+${css.map((f) => `<link rel="stylesheet" href="/${HERE}/${f}">`).join('\n')}
 <style>@page { size: ${size} portrait; }</style>
 </head>
 <body>
-<section class="sheet ${theme} ${cls}${size === 'A4' ? ' a4' : ''}">${body}
+<section class="sheet ${cls}${size === 'A4' ? ' a4' : ''}">${body}
 </section>
 <script type="module">${CHECKS}
 </script>
@@ -167,16 +177,16 @@ async function barra(size: Size): Promise<string> {
     groups.push(`<section class="group"><h2 class="grp lab">${esc(g.name)}</h2>${rows.join('')}</section>`);
   }
   const qr = await menuQr();
-  return page('Preus barra · 3a Quina Quina!', size, 'barra', `
+  return page('Preus barra · 3a Quina Quina!', size, 'barrakudes barra', `
   <header class="head" data-symbol-mm="${qr.symbolMm.toFixed(3)}" data-gap-mm="${String(HEAD_GAP_MM)}" style="--qr-symbol: ${qr.symbolMm.toFixed(3)}mm; --qr-quiet: ${(QUIET_MODULES * QR_MODULE_MM).toFixed(3)}mm">
     <div class="words">
-      <h1 class="title k"><span>Preus</span> <span>barra</span></h1>
+      <h1 class="title"><span>Preus</span> <span>barra</span></h1>
       <p class="order"><span class="say">Escaneja i demana des del mòbil</span>${ARROW}</p>
     </div>
     ${qr.svg}
   </header>
   <div class="menu">${groups.join('')}
-  </div>`, 'barrakudes');
+  </div>`, BAR_CSS);
 }
 
 /** The QR to order from the phone: the mapping's link with the `menu` code. */
@@ -188,50 +198,37 @@ async function menuQr(): Promise<{ svg: string; url: string; version: number; si
   return { url, ...qrSvg({ text: url, moduleMm: QR_MODULE_MM, id: MENU_CODE }) };
 }
 
-async function cartrons(size: Size): Promise<string> {
-  const perQuina = NORMAL.priceCents;
-  const start = perQuina * REGULAR_QUINES;
-  const MAX_BAR_MM = 118;
-  const quina = (n: number, row: number) => {
-    const cents = perQuina * (REGULAR_QUINES - n + 1);
-    const w = ((cents / start) * MAX_BAR_MM).toFixed(2);
-    return `
-    <div class="q" style="grid-row: ${String(row)}">Quina ${String(n)}</div>
-    <div class="bar" style="grid-row: ${String(row)}"><i style="width: ${w}mm; background: ${NORMAL.color}"></i><b class="k">${nums(euros(cents))}</b></div>`;
-  };
-  const face = (side: number, row: number) =>
-    `<div class="face" style="grid-row: ${String(row)} / span 5; background: ${NORMAL.color}"><span class="lab">Cara</span><span class="num">${String(side)}</span></div>`;
-  const band = async (name: string, row: number) =>
-    `<div class="band" style="grid-row: ${String(row)}; background: ${ESPECIAL.color}">${await especialSticker()}<span class="q">${esc(name)}</span><span class="who lab">Cartró especial</span></div>`;
-  const rows = [
-    face(1, 1),
-    ...[1, 2, 3, 4, 5].map((n) => quina(n, n)),
-    await band('Quina del Desgraciat', 6),
-    `<div class="break lab" style="grid-row: 7"><span>Descans</span></div>`,
-    face(2, 8),
-    ...[6, 7, 8, 9, 10].map((n) => quina(n, n + 2)),
-    await band('Quina Especial', 13),
-  ];
+/** The cards' poster: a band per card type in its paper colour, each with the MiniCard and its name. The normal card's
+ * band lists its price before each Quina (its per-quina price × the regular quines still to play; the Desgraciat
+ * doesn't count) as `list` says; the especial card's carries its fixed price on the gold tag and its two quines, in the
+ * night's order, as the projector's pills. */
+function cartrons(size: Size, list: PriceList): string {
+  const quines = Array.from({ length: REGULAR_QUINES }, (_, i) => i + 1);
+  const priceBefore = (n: number) => esc(euros(NORMAL.priceCents * (REGULAR_QUINES - n + 1)));
+  const prices =
+    list === 'balls'
+      ? quines.map((n) => `<div class="q"><span class="ball">${String(n)}</span><b class="lt">${priceBefore(n)}</b></div>`)
+      : quines.map((n) => `<div class="q"><span>Quina ${String(n)}</span><b class="lt">${priceBefore(n)}</b></div>`);
   return page('Preus cartrons · 3a Quina Quina!', size, 'cartrons', `
-  <h1 class="title k">Preus cartrons</h1>
-  <div class="kind normal">
-    ${await normalSticker()}
-    <div><h2 class="lab">Cartró normal</h2><p>Juga totes les quines que queden: com més tard, més barat.</p></div>
-  </div>
-  <div class="night">${rows.join('')}
-  </div>
-  <div class="kind especial">
-    ${await especialSticker()}
-    <div><h2 class="lab">Cartró especial</h2><p>Quina del Desgraciat i Quina Especial</p></div>
-    <div class="price k">${nums(euros(ESPECIAL.priceCents))}</div>
-  </div>`);
+  <h1 class="title gt">Preus dels cartrons</h1>
+  <div class="bands">
+    <section class="band normal" style="--type: ${NORMAL.color}">
+      <div class="top">${miniCard(false)}<div><h2 class="gt name">Cartró normal</h2><p class="rule">−${esc(euros(NORMAL.priceCents))} per cada quina jugada</p></div></div>
+      <div class="prices ${list}">${prices.join('')}</div>
+    </section>
+    <section class="band especial" style="--type: ${ESPECIAL.color}">
+      <div class="top">${miniCard(true)}<h2 class="gt name">Cartró especial</h2><span class="tag gt">${esc(euros(ESPECIAL.priceCents))}</span></div>
+      <div class="plays"><span class="pill">${icon('sad-face', 'sad')}Quina del Desgraciat</span><span class="pill">${icon('star', 'star')}Quina Especial</span></div>
+    </section>
+  </div>`, CARDS_CSS);
 }
 
 await mkdir(join(ROOT, OUT, 'src'), { recursive: true });
 const jobs: Promise<void>[] = [];
 const POSTERS: [string, (size: Size) => Promise<string>, readonly Size[]][] = [
   ['preus-barra', barra, SIZES],
-  ['preus-cartrons', cartrons, SIZES],
+  ['preus-cartrons', async (size) => cartrons(size, 'balls'), SIZES],
+  ['preus-cartrons-e2', async (size) => cartrons(size, 'cells'), SIZES],
 ];
 for (const [name, build, sizes] of POSTERS) {
   for (const size of sizes) {
