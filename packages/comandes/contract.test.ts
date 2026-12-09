@@ -239,11 +239,13 @@ const OLDER_COMANDES = [
   '.data.change: required there, optional here',
 ];
 /**
- * Paying on PAYCOMET's page (comandes ADR 0015, in the contract since comandes 9adfbee): the player's P6, not mirrored
- * yet, wherever it shows. Until then quina pays with Stripe, which comandes still takes while an event's provider is
- * PAYCOMET: it sends neither `paymentProvider` nor `returnUrl`, so it never gets a `redirect` nor
- * `paymentProviderChanged` (read as an unknown problem if it did), and an order's PAYCOMET payment reads without its
- * `provider` and `paycometOrder`, a PAYCOMET refund's route as `'unknown'`.
+ * Paying on the bank's page, PAYCOMET's (comandes ADR 0015, in the contract since comandes 9adfbee) or Redsys's (since
+ * comandes af467bc, 9 Dec: a third provider, the default where it's set up): the player's P6, not mirrored yet, wherever
+ * it shows. Until then quina pays with Stripe, which comandes still takes while an event's provider is PAYCOMET or Redsys
+ * (comandes's Workers tests: a request without `paymentProvider` pays with Stripe): it sends neither `paymentProvider`
+ * nor `returnUrl`, so it never gets a `redirect` nor `paymentProviderChanged` (read as an unknown problem if it did),
+ * and an order's bank payment reads without its `provider`, `paycometOrder` and `redsysOrder`, a bank refund's route as
+ * `'unknown'`.
  */
 const PAYCOMET_LATER = [
   'getEvent.paycomet: not read',
@@ -253,7 +255,9 @@ const PAYCOMET_LATER = [
   'Problem<paymentProviderChanged>: not read',
   '.payments[]<customerPhone>.provider: not read',
   '.payments[]<customerPhone>.paycometOrder: not read',
-  '.refunds[].route: enum ["stripe","paycomet","cashBox","externalTerminal"] vs ["stripe","cashBox","externalTerminal"]',
+  'getEvent.redsys: not read',
+  '.payments[]<customerPhone>.redsysOrder: not read',
+  '.refunds[].route: enum ["stripe","paycomet","redsys","cashBox","externalTerminal"] vs ["stripe","cashBox","externalTerminal"]',
 ];
 const PAYCOMET_PROBLEMS = ['paymentProviderChanged'];
 const isDifference = (issue: string): boolean =>

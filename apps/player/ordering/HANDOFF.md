@@ -122,7 +122,7 @@ The user then said the players should never see it ("remove the "Perque no surt 
 making you. the user should nt event know it is an option if he doesnt get it"), so the help line D added is gone.
 
 ### comandes (contract pin and what it did today)
-- **The pin is comandes `9aa17bc`** (from `64e6ac4`, 5 Dec, agent W): `menu.category_updated` on the public stream, applied by id (logic/menu.ts `withCategory`); the PAYCOMET contract vendored but not mirrored (contract.test.ts `NOT_CALLED`, `PAYCOMET_LATER`, `PAYCOMET_PROBLEMS`: P6 takes them off). Before that it was `64e6ac4` (from `18b3e12`): additive, `GET /events/{eventId}/legal` (getLegalTexts, the API
+- **The pin is comandes `af467bc`** (9 Dec, the Orchestrator: Redsys, a third bank-page provider and the default where it's set up; additive: `PublicEvent.redsys?`, `Payment.redsysOrder?`, `redsys` in PaymentProvider and Refund.route, all in contract.test.ts's PAYCOMET_LATER list, P6's; comandes's Workers tests prove a request without `paymentProvider` still pays with Stripe). Before: comandes `9aa17bc` (from `64e6ac4`, 5 Dec, agent W): `menu.category_updated` on the public stream, applied by id (logic/menu.ts `withCategory`); the PAYCOMET contract vendored but not mirrored (contract.test.ts `NOT_CALLED`, `PAYCOMET_LATER`, `PAYCOMET_PROBLEMS`: P6 takes them off). Before that it was `64e6ac4` (from `18b3e12`): additive, `GET /events/{eventId}/legal` (getLegalTexts, the API
   itself is c84b762) and the LegalTexts / LegalDocument / LegalBlock / LegalSpan schemas. `packages/comandes` skips
   unknown document ids and block types.
 - **Live on staging and production today:**
