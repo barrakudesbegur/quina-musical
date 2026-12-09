@@ -79,7 +79,9 @@ source of truth. Last year's card, with only what 2026 needs: the side's heading
 box), the GOMET circle for the sticker, «CARTRÓ #n» next to its QR (45 pt, never smaller), the faint logo stamp with
 «2026» above it, and the 3 × 4 grid of songs, each title in capitals fitted to its cell (up to 3 lines from the
 layout's largest size down to 7 pt, the artist up to 2 lines, 8 pt or more when it fits), **never hyphenated**
-([`src/print/fit.ts`](./src/print/fit.ts), measured on the real fonts with fontkit). White pages: they print on last
+([`src/print/fit.ts`](./src/print/fit.ts), measured on the real fonts with fontkit, in the cell's real text width, its
+lines broken as the PDF renderer breaks them: a space may shrink by a third, so «SUERTE (WHENEVER, / WHEREVER)» is 2
+lines and its artist full size; checked against the rendered PDF for all 135 songs, 9 Dec). White pages: they print on last
 year's coloured paper (blue normal, pink especial, D267), duplex.
 
 **Two layouts.** The organizers picked «Apaïsat sense portades» (D295, U212). `CARD_LAYOUT` in

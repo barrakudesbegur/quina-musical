@@ -1,7 +1,8 @@
 // The song's print size: the largest title, then artist, that fits its cell's text box. Titles are never hyphenated (a
 // word is never split, the renderer is told so too), so a size is chosen instead, by measuring the words on the real
-// fonts (measure.ts, fontkit, as the PDF renderer lays them out). Pure and self-contained (no imports): the widths come
-// in as functions, so the tests run it with made-up ones.
+// fonts (measure.ts, fontkit, as the PDF renderer lays them out) and breaking the lines as the renderer breaks them
+// (lineCount: a space may shrink by a third). Pure and self-contained (no imports): the widths come in as functions, so
+// the tests run it with made-up ones.
 
 /** The width of a text at a font size, in points, letter spacing included. */
 export type MeasureText = (text: string, size: number) => number;
@@ -28,15 +29,25 @@ export const ARTIST_MAX = 12;
 export const ARTIST_FLOORS = [8, 6] as const;
 /** The sizes go down in half points. */
 export const SIZE_STEP = 0.5;
+/**
+ * How much a space between words may shrink to keep a line together: a third of its width. The PDF renderer
+ * (@react-pdf/textkit's line breaker, Knuth and Plass) gives each space that shrink (`width × 3 / 9`) and keeps words on
+ * a line while its width less its spaces' shrink fits. Measured on the 5 Dec cards: «SUERTE (WHENEVER,» and «GUILLE Y
+ * LOS DEMÁS» stay on one line at 15.5 pt, though wider than the cell without the shrink.
+ */
+export const SPACE_SHRINK = 1 / 3;
 
-/** The lines a text wraps to at word breaks in `maxWidth`, or null when one word alone is wider (it would be split). */
+/** The lines a text wraps to at word breaks in `maxWidth`, as the renderer breaks them (its spaces may shrink by
+ * SPACE_SHRINK), or null when one word alone is wider (it would be split). */
 export function lineCount(text: string, measure: MeasureText, size: number, maxWidth: number): number | null {
+  const shrink = measure(' ', size) * SPACE_SHRINK;
+  const fits = (line: string) => measure(line, size) - (line.split(' ').length - 1) * shrink <= maxWidth;
   let lines = 0;
   let current = '';
   for (const word of text.split(' ').filter(Boolean)) {
     if (measure(word, size) > maxWidth) return null;
     const joined = current ? `${current} ${word}` : word;
-    if (measure(joined, size) <= maxWidth) current = joined;
+    if (fits(joined)) current = joined;
     else {
       lines += 1;
       current = word;

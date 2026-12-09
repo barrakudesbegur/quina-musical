@@ -68,6 +68,8 @@ export const HEADING_BOX_PAD_Y = 7;
 export const GOMET = { diameter: 42.52, fontSize: 10.5, letterSpacingEm: 0.15 } as const;
 /** The grid's outer border and padding: a 1 pt border, 1 pt in, so with the cells' borders it reads as a double line. */
 export const GRID_FRAME = 4;
+/** A song cell's border, in points (generate-cards-pdf.tsx's CELL: 1 pt, with -0.5 pt margins so neighbours overlap). */
+export const CELL_BORDER = 1;
 /**
  * The faint logo stamp in the bottom-right corner: its size and place, and the year on top of it (D263). The year sits
  * as on last year's card (its code: the stamp at bottom 10, right 10, 70 pt; the year at bottom 80, right 15, react-pdf's
@@ -126,9 +128,12 @@ export function cardGeometry(layout: CardLayout): CardGeometry {
     // The cover above the title: the layout's size, never more than 55 % of the cell's height.
     const cover = Math.min(layout.coverSize ?? Infinity, cellSize.width - 10, (cellSize.height - 6) * 0.55);
     const textWidth = cellSize.width - 8;
-    cell = { kind: 'coverAbove', cover, padding: 4, gap: 4, textWidth, textBox: { width: textWidth - 3, height: cellSize.height - cover - 14 } };
+    // The text box is as wide as the text's own box in the PDF (the renderer breaks its lines in that width).
+    cell = { kind: 'coverAbove', cover, padding: 4, gap: 4, textWidth, textBox: { width: textWidth, height: cellSize.height - cover - 14 } };
   } else {
-    cell = { kind: 'textOnly', paddingX: 4, textBox: { width: cellSize.width - 11 - 3, height: cellSize.height - 8 } };
+    // The cell's text area in the PDF: its width (the -0.5 pt margins add 1 pt), less its 1 pt borders and the padding.
+    const paddingX = 4;
+    cell = { kind: 'textOnly', paddingX, textBox: { width: cellSize.width + 1 - 2 * CELL_BORDER - 2 * paddingX, height: cellSize.height - 8 } };
   }
   const stamp = { size: Math.min(STAMP.maxSize, card.width * STAMP.widthShare) };
   return { layout, page, card, inner, header, headingRoom, grid, cellSize, cell, stamp };

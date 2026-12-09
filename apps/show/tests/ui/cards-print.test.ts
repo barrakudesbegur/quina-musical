@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { printPages, sampleCount, sheetSlots, sideRows, testSheetCardIndexes, testSheetCards } from '../../../cards/src/print/sheets.ts';
-import { fitSong, lineCount, TITLE_MIN, type SongMeasures } from '../../../cards/src/print/fit.ts';
+import { fitSong, lineCount, SPACE_SHRINK, TITLE_MIN, type SongMeasures } from '../../../cards/src/print/fit.ts';
 import { CARD_LAYOUTS, CARD_LAYOUT_IDS, HEADING_SIZE, QR_SIZE, cardGeometry, headingProblems, layoutIdFrom } from '../../../cards/src/print/layouts.ts';
 import { inPool, poolCounts, poolProblems, sideSources, songPools } from '../../../cards/src/sides.ts';
 import { cardTypeProblems, printedTypeProblems } from '../../../cards/src/card-types.ts';
@@ -119,6 +119,16 @@ test('lines wrap at word breaks; a word wider than the box would be split, so it
   assert.equal(lineCount('AB CD', HALF.title, 10, 20), 2);
   assert.equal(lineCount('ABCDEFGH', HALF.title, 10, 20), null);
   assert.equal(lineCount('AB  CD', HALF.title, 10, 25), 1, 'a double space is one break');
+});
+
+test("a line's spaces may shrink by a third, as the PDF renderer breaks lines (SPACE_SHRINK)", () => {
+  // 'AB CD' at 10 pt is 25 pt wide; its space (5 pt) may give 5 / 3 pt.
+  assert.equal(SPACE_SHRINK, 1 / 3);
+  assert.equal(lineCount('AB CD', HALF.title, 10, 24), 1, '25 − 1.67 ≤ 24: one line, as «SUERTE (WHENEVER,» prints');
+  assert.equal(lineCount('AB CD', HALF.title, 10, 23), 2, '25 − 1.67 > 23');
+  assert.equal(lineCount('AB CD EF', HALF.title, 10, 37), 1, 'two spaces: 40 − 3.33 ≤ 37');
+  assert.equal(lineCount('AB CD EF', HALF.title, 10, 36), 2, '40 − 3.33 > 36');
+  assert.equal(lineCount('ABCDE', HALF.title, 10, 24), null, 'a word has no space to shrink');
 });
 
 test('a song gets the largest title that fits (up to 3 lines), then the largest artist (up to 2, 8 pt or more first)', () => {
