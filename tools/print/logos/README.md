@@ -22,7 +22,24 @@ It writes `temp/print-<year>/logos-colaboradors-A4.pdf`, its 60 dpi previews in 
 
 ## Which logo
 
-- **A sponsor:** its transparent logo, `temp/logos-<year>/transparent/<id>.png`, from the logos tool.
+- **A business that sent us its logo this year:** that file, as they sent it. The other organizers asked for this
+  (the user, 10 Dec: "use the original logos as they sent them to us").
+  - `<year>.json`'s `sent` names each business's file in the organizers' Drive folder: for 2026, «Logos 3», the source
+    `drive3`.
+  - **On a white ground** (white, off-white, light-grey paper, or already transparent): only that ground goes, the
+    logos tool's plain way. The edges and the holes in letters go; nothing is cropped, recoloured or erased. So
+    off-white paper doesn't print as a faint box.
+  - **With a real background** (a coloured box, a gradient, a photo, a card on colour): it prints whole.
+  - `resample.py --measure` tells the two apart. It reads the file's border (its outer 1 %): when at least 60 % is
+    near-white or transparent, the ground is white. It goes by share, not the median, so a logo that touches its edge
+    still counts as on white.
+  - The ground's tolerance is fitted to the file: the tool's 0.1, up to 0.16 when it fades, as a screenshot's shading
+    does.
+  - `sentWhole` in `<year>.json` names files on white that print whole anyway, with the reason. 2026:
+    - Instal·lacions Poch, its whole card (the user: "the poch should be kept as a rectangle");
+    - Dana Taboe, a photo of their badge on a grey gradient.
+  - Their pages say «sent» in the list, with «white removed» or «whole».
+- **A sponsor that sent nothing:** our transparent logo, `temp/logos-<year>/transparent/<id>.png`, from the logos tool.
   - Run `npm run logos -- data/businesses.json --plan data/editions/<year>.plan.json` first.
   - Those crops already drop addresses, phones and social handles.
 - **A waiting business:** its catalog logo (`data/businesses.json`), prepared the same way into
@@ -44,7 +61,7 @@ It writes `temp/print-<year>/logos-colaboradors-A4.pdf`, its 60 dpi previews in 
 
 ## File size
 
-The PDF goes to the copy shop by email, so it's kept small (2026: 21 MB for 88 pages) with no visible loss at print size.
+The PDF goes to the copy shop by email, so it's kept small (2026: 24 MB for 88 pages) with no visible loss at print size.
 - The page is white, so `resample.py` flattens each logo onto white: no transparency in the PDF.
 - A logo in flat colours (most) is saved as a 256-colour palette PNG, when that changes nothing visible (PSNR ≥ 42 dB).
   JPEG would ring round its flat edges.
@@ -71,7 +88,8 @@ Run it after `make.ts`. It fills `temp/drive-logos-<year>/`, rewriting it each t
 - `confirmats/`: the plan's sponsors only;
 - a zip of each folder, and `LLEGEIX-ME.txt`, in Catalan, for the organizers.
 
-Each folder has `original/` (the file as it came), `transparent/` and `sticker/` (the logos tool's files, at full size, not
+Each folder has `original/` (the file the business sent us, `<year>.json`'s `sent`; else the file our logo came from),
+`transparent/` and `sticker/` (the logos tool's files, at full size, not
 the cloud's upload factor), every file named by the business's id. A logo the catalog takes from a hand-edited file
 (`edited:`) gets the file it was made from in `original/`: `<year>.json`'s `originals` names that file, with a line for
 `LLEGEIX-ME.txt` (2026: Perruqueria Styl, from a photo of their business card).

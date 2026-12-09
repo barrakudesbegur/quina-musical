@@ -1,7 +1,9 @@
 // Builds the sheets of sponsors' logos to hang around the venue: A4 landscape, one business per page, its logo as big
 // as fits inside 18 mm margins, nothing else (tools/print/logos/README.md). First the year's sponsors (its plan), by
 // name; then the businesses still waiting for an answer (tools/print/logos/<year>.json), by name, so their pages are
-// easy to pull out. A business with no logo gets its name instead.
+// easy to pull out. A business that sent us a file (<year>.json's `sent`) gets that file as it came (the user, 10 Dec):
+// on a white ground only that white goes, with a real background it prints whole. One that sent none gets our clean
+// logo; one with no logo at all, its name.
 //
 //   node tools/print/logos/make.ts [--plan data/editions/2026.plan.json]
 //
@@ -52,6 +54,10 @@ interface Extras {
   waiting?: { id: string; name: string }[];
   found?: Record<string, Logo>;
   print?: Record<string, Logo>;
+  /** The file each business sent us this year, printed as it came: "<source>:<file name>". */
+  sent?: Record<string, string>;
+  /** Sent files on white that print whole anyway, with why (Instal·lacions Poch: "kept as a rectangle"). */
+  sentWhole?: Record<string, string>;
 }
 type Status = 'confirmed' | 'waiting';
 type Source = 'logo' | 'found online' | 'name only';
@@ -67,6 +73,10 @@ interface Page {
   printPx?: { width: number; height: number };
   /** A file for the print only, from <year>.json's `print`, in place of the catalog's. */
   printOnly?: boolean;
+  /** «sent»: the file the business sent us, whole, as it came; «ours»: our clean logo (or a found or edited one). */
+  kind?: 'sent' | 'ours';
+  /** A sent file on white (its white ground removed, the logos tool's plain way) or with a real background (whole). */
+  sentAs?: 'white' | 'whole';
   format?: string;
 }
 
@@ -84,12 +94,15 @@ const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 const byName = new Intl.Collator('ca', { numeric: true, sensitivity: 'base' });
 
-/** A PNG's size, from its header. */
-async function pngSize(path: string): Promise<{ width: number; height: number }> {
-  const head = (await readFile(join(ROOT, path))).subarray(0, 24);
-  if (head.toString('latin1', 1, 4) !== 'PNG') throw new Error(`${path}: not a PNG`);
-  return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
-}
+/** resample.py, given a JSON input on stdin: its stdout lines. */
+const resample = (args: string[], input: unknown): Promise<string[]> =>
+  new Promise((done, fail) => {
+    const child = execFile(PYTHON, ['-I', `${HERE}/resample.py`, ...args], { cwd: ROOT, maxBuffer: 1 << 24 }, (error, stdout) => {
+      if (error) fail(error);
+      else done(stdout.trim().split('\n'));
+    });
+    child.stdin?.end(JSON.stringify(input));
+  });
 
 const catalog = await readJson<Catalog>('data/businesses.json');
 const plan = await readJson<Plan>(planPath);
@@ -97,6 +110,7 @@ const extrasPath = `${HERE}/${year}.json`;
 const extras = existsSync(join(ROOT, extrasPath)) ? await readJson<Extras>(extrasPath) : {};
 const found = extras.found ?? {};
 const printOnly = extras.print ?? {};
+const sent = extras.sent ?? {};
 const known = new Map(catalog.businesses.map((b) => [b.id, b]));
 
 const pages: Page[] = [
@@ -106,10 +120,38 @@ const pages: Page[] = [
 
 // The logos to prepare here: the print-only files, the waiting businesses' catalog logos, and every logo found online.
 const toPrepare: Business[] = [];
+// The files they sent, and whether each is on white (the user, 10 Dec: "the logos that already use a white bg can be
+// made as stickers, no need to make them square. only make square the ones they have backgrounds").
+const sentPath = (id: string, ref: string): string => {
+  const [key, name] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
+  const dir = catalog.sources[key];
+  if (dir === undefined) throw new Error(`${id}: sent file ${ref}: no source ${key}`);
+  if (!existsSync(join(ROOT, dir, name))) throw new Error(`${id}: sent file ${ref} not found`);
+  return `${dir}/${name}`;
+};
+const sentIds = pages.filter((p) => sent[p.id] !== undefined).map((p) => p.id);
+const onWhite = new Map(
+  (await resample(['--measure'], sentIds.map((id) => join(ROOT, sentPath(id, sent[id] ?? ''))))).map((line, i) => {
+    const { white, tolerance } = JSON.parse(line) as { white: boolean; tolerance: number };
+    const id = sentIds[i] ?? '';
+    return [id, white && extras.sentWhole?.[id] === undefined ? tolerance : undefined] as const;
+  }),
+);
 for (const page of pages) {
   const logo = known.get(page.id)?.logo;
   const own = printOnly[page.id];
-  if (own !== undefined) {
+  const theirs = sent[page.id];
+  page.kind = 'ours';
+  const tolerance = onWhite.get(page.id);
+  if (theirs !== undefined && tolerance !== undefined) {
+    // On white: only that white goes, the logos tool's plain way (no crop, recolour or erase), its tolerance fitted to
+    // the ground (resample.py --measure).
+    toPrepare.push({ id: page.id, name: page.name, logo: { file: theirs, tolerance } });
+    Object.assign(page, { source: 'logo', kind: 'sent', sentAs: 'white', file: `${EXTRA}/transparent/${page.id}.png` });
+  } else if (theirs !== undefined) {
+    // A real background (a box, a photo, a card on colour): whole, as they sent it.
+    Object.assign(page, { source: 'logo', kind: 'sent', sentAs: 'whole', file: sentPath(page.id, theirs) });
+  } else if (own !== undefined) {
     toPrepare.push({ id: page.id, name: page.name, logo: own });
     Object.assign(page, { source: 'logo', printOnly: true, file: `${EXTRA}/transparent/${page.id}.png` });
   } else if (page.status === 'confirmed' && existsSync(join(ROOT, PREPARED, `${page.id}.png`))) {
@@ -134,10 +176,17 @@ if (toPrepare.length > 0) {
 await rm(join(ROOT, PRINT), { recursive: true, force: true });
 await mkdir(join(ROOT, PRINT), { recursive: true });
 const jobs: { from: string; to: string; width: number; height: number }[] = [];
-for (const page of pages) {
+const drawn = pages.filter((p) => p.file !== undefined);
+for (const page of drawn) {
+  if (!existsSync(join(ROOT, page.file ?? ''))) throw new Error(`${page.id}: ${page.file ?? ''} wasn't made: see ${EXTRA}/report.md`);
+}
+const sizes = (await resample(['--measure'], drawn.map((p) => join(ROOT, p.file ?? '')))).map(
+  (line) => JSON.parse(line) as { width: number; height: number },
+);
+for (const [i, page] of drawn.entries()) {
   if (page.file === undefined) continue;
-  if (!existsSync(join(ROOT, page.file))) throw new Error(`${page.id}: ${page.file} wasn't made: see ${EXTRA}/report.md`);
-  const px = await pngSize(page.file);
+  const px = sizes[i];
+  if (px === undefined) throw new Error(`${page.id}: no size`);
   const scale = Math.min(BOX.width / px.width, BOX.height / px.height);
   const mm = { width: px.width * scale, height: px.height * scale };
   const dpi = px.width / (mm.width / MM_PER_INCH);
@@ -147,14 +196,7 @@ for (const page of pages) {
   Object.assign(page, { px, mm, dpi, printPx });
 }
 // Each written as the smallest file that prints the same (resample.py): palette PNG, PNG or JPEG, flattened on white.
-const written = await new Promise<string>((done, fail) => {
-  const child = execFile(PYTHON, ['-I', `${HERE}/resample.py`], { cwd: ROOT, maxBuffer: 1 << 24 }, (error, stdout) => {
-    if (error) fail(error);
-    else done(stdout);
-  });
-  child.stdin?.end(JSON.stringify(jobs));
-});
-for (const line of written.trim().split('\n')) {
+for (const line of await resample([], jobs)) {
   const { to, format } = JSON.parse(line) as { to: string; format: string };
   const page = pages.find((p) => p.mm !== undefined && to.startsWith(join(ROOT, PRINT, `${p.id}.`)));
   if (page === undefined) throw new Error(`resample.py wrote an unknown file: ${to}`);
@@ -268,14 +310,14 @@ const rows = pages.map((p, i) => {
   const paper = p.mm === undefined ? '—' : `${String(Math.round(p.mm.width))}×${String(Math.round(p.mm.height))} mm`;
   const px = p.px === undefined ? '—' : `${String(p.px.width)}×${String(p.px.height)}`;
   const resampled = p.dpi === undefined || p.printPx === undefined ? '' : p.dpi < LOW ? `upscaled to ${String(TARGET)} dpi` : p.dpi > HIGH ? `shrunk to ${String(HIGH)} dpi` : '';
-  return `| ${String(i + 1)} | ${p.name} | \`${p.id}\` | ${label(p)} | ${px} | ${paper} | ${dpi} | ${resampled} | ${p.format ?? ''} |`;
+  return `| ${String(i + 1)} | ${p.name} | \`${p.id}\` | ${label(p)} | ${p.kind === 'sent' ? `sent, ${p.sentAs === 'white' ? 'white removed' : 'whole'}` : 'ours'} | ${px} | ${paper} | ${dpi} | ${resampled} | ${p.format ?? ''} |`;
 });
 const report = `# Logo sheets ${year}
 
-\`${pdfPath}\`: ${String(pages.length)} pages, A4 landscape, ${String(MARGIN)} mm margins. The confirmed sponsors of \`${planPath}\` by name, then the businesses still waiting (\`${extrasPath}\`). «dpi» is the logo's own resolution at its size on paper.
+\`${pdfPath}\`: ${String(pages.length)} pages, A4 landscape, ${String(MARGIN)} mm margins. The confirmed sponsors of \`${planPath}\` by name, then the businesses still waiting (\`${extrasPath}\`). «Logo»: «sent» is the file the business sent us: on a white ground, only that white is removed; with a real background, it prints whole; «ours» is our clean logo (or a found or edited one), for a business that sent none. «dpi» is the logo's own resolution at its size on paper.
 
-| Page | Business | id | Status | Logo px | On paper | dpi | Resampled | File |
-|---|---|---|---|---|---|---|---|---|
+| Page | Business | id | Status | Logo | Logo px | On paper | dpi | Resampled | File |
+|---|---|---|---|---|---|---|---|---|---|
 ${rows.join('\n')}
 `;
 await writeFile(join(ROOT, OUT, `${NAME}.md`), report);

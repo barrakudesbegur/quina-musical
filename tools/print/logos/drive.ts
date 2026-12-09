@@ -6,7 +6,8 @@
 // Run after tools/print/logos/make.ts, whose businesses it takes: temp/drive-logos-<year>/ gets
 // - tots/: every business on the logo sheets, the year's sponsors and the ones still waiting (<year>.json);
 // - confirmats/: only the plan's sponsors;
-// each with original/ (the file as it came, in its own format), transparent/ and sticker/ (the logos tool's files, at
+// each with original/ (the file the business sent us, as it came, in its own format: <year>.json's `sent`, else the
+// file our logo was made from), transparent/ and sticker/ (the logos tool's files, at
 // full size), every file named by the business's id; a zip of each, and LLEGEIX-ME.txt. Rewritten on every run.
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -27,6 +28,7 @@ interface Extras {
   waiting?: { id: string; name: string }[];
   found?: Record<string, unknown>;
   originals?: Record<string, { file: string; readme: string }>;
+  sent?: Record<string, string>;
 }
 
 const { values } = parseArgs({ options: { plan: { type: 'string', default: 'data/editions/2026.plan.json' } } });
@@ -59,7 +61,8 @@ for (const [folder, ids] of [['tots', [...confirmed, ...waiting]], ['confirmats'
     await mkdir(join(OUT, folder, kind), { recursive: true });
     for (const id of ids) {
       let from = await find(kind, id);
-      const own = extras.originals?.[id]?.file;
+      // original/ is the file the business sent us this year, else the file our logo was made from.
+      const own = extras.sent?.[id] ?? extras.originals?.[id]?.file;
       if (kind === 'original' && own !== undefined) {
         const [key, name] = [own.slice(0, own.indexOf(':')), own.slice(own.indexOf(':') + 1)];
         const dir = catalog.sources[key];
@@ -83,9 +86,12 @@ await writeFile(
 - tots.zip i confirmats.zip: les mateixes carpetes, comprimides, per pujar-les d'un cop.
 
 Cada carpeta té tres versions de cada logo, amb el nom del comerç:
-- original/: el fitxer tal com va arribar.
+- original/: el fitxer que ens va enviar cada comerç, tal com va arribar (si no n'ha enviat cap, el que hem fet servir).
 - transparent/: només el logo, sense fons.
 - sticker/: l'adhesiu blanc que surt a les pantalles.
+
+El PDF dels logos (logos-colaboradors-A4.pdf) imprimeix cada logo tal com el va enviar el comerç: si té el fons blanc,
+només se li treu aquest blanc; si té un fons de color o és una foto, surt sencer.
 ${found.length > 0 ? `\nEl logo de ${found.join(', ')} l'hem trobat a internet: encara no està confirmat.\n` : ''}${Object.values(extras.originals ?? {})
     .map((o) => `${o.readme}\n`)
     .join('')}`,
