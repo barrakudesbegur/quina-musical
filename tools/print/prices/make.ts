@@ -10,7 +10,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { CARD_TYPES } from '../../../apps/cards/src/config.ts';
-import { qrSvg } from '../qr-svg.ts';
+import { QUIET_MODULES, qrSvg } from '../qr-svg.ts';
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -18,15 +18,19 @@ const HERE = 'tools/print/prices';
 const OUT = 'temp/print-2026';
 const SIZES = ['A3', 'A4'] as const;
 type Size = (typeof SIZES)[number];
+/** The look: this year's poster («Cartell», poster.css) or the player app's, adapted to paper (app.css over it). */
+type Style = 'cartell' | 'app';
 
-/** The slides' red arrow (their «swipe» arrow), here pointing from the ordering line to the QR. */
-const ARROW = `<svg class="arrow" viewBox="0 0 64 30" aria-hidden="true"><path d="M0 11.7H45.4V0.6L64 15L45.4 29.4V18.3H0Z" fill="#c11418"/></svg>`;
+/** The arrow from the ordering line to the QR: a line that stretches to the QR, and the slides' arrowhead. */
+const ARROW = `<span class="arrow" aria-hidden="true"><i></i><svg viewBox="0 0 18.6 28.8"><path d="M0 0L18.6 14.4L0 28.8Z" fill="currentColor"/></svg></span>`;
 
 /** The QR mapping, and the code of the poster's QR: the player opens the bar's menu for it (kind `menu`). */
 const MAPPING = 'data/editions/2026.qr.json';
 const MENU_CODE = 'preus-barra';
 /** A module's printed size on the A3 sheet: version 6 is 41 modules, a 69.7 mm symbol (49.3 mm on the A4). */
 const QR_MODULE_MM = 1.7;
+/** The space between the title's baseline and the ordering line's capitals, mm on the A3. */
+const HEAD_GAP_MM = 9;
 
 /** The night's regular quines: the normal card costs its per-quina price × the regular quines still to play. */
 const REGULAR_QUINES = 10;
@@ -87,6 +91,31 @@ const CHECKS = `
   loaded.forEach((r, i) => { if (r.status !== 'fulfilled') console.error('font failed: ' + faces[i].family + ' ' + faces[i].weight); });
   await document.fonts.ready;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const head = sheet.querySelector('.head');
+  if (head !== null) {
+    // The bar's head: the title's cap top on the QR's top module row, the ordering line's baseline on its bottom one.
+    // .words is the symbol's height (CSS) and trims its text to cap height and baseline (text-box); the title is sized
+    // here so the gap between it and the line is data-gap-mm (HEAD_GAP_MM) of the A3 design. Then both edges are measured.
+    if (!CSS.supports('text-box', 'trim-both cap alphabetic')) console.error('text-box is not supported: the head cannot align');
+    const title = head.querySelector('.title');
+    const line = head.querySelector('.order .say');
+    const modules = head.querySelector('svg.qr path').getBoundingClientRect();
+    const pxPerMm = modules.height / Number(head.dataset.symbolMm);
+    const gap = Number(head.dataset.gapMm) * pxPerMm;
+    title.style.fontSize = '100mm';
+    const h100 = title.getBoundingClientRect().height;
+    // An outlined title's ink starts above its capitals by half its stroke: .words pads it down by that much.
+    const words = head.querySelector('.words');
+    const scale = words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).height);
+    const inkAbove = parseFloat(getComputedStyle(words).paddingTop) * scale;
+    const room = modules.height - inkAbove - head.querySelector('.order').getBoundingClientRect().height - gap;
+    title.style.fontSize = (100 * room / h100).toFixed(3) + 'mm';
+    const t = title.getBoundingClientRect();
+    const l = line.getBoundingClientRect();
+    const off = [t.top - inkAbove - modules.top, l.bottom - modules.bottom].map((d) => d / pxPerMm);
+    if (Math.max(...off.map(Math.abs)) > 0.2) console.error('the head misses the QR by ' + off.map((d) => d.toFixed(2)).join(' / ') + ' mm');
+    console.log('head: title ' + (100 * room / h100).toFixed(2) + ' mm; top ' + off[0].toFixed(3) + ' mm, bottom ' + off[1].toFixed(3) + ' mm from the QR modules');
+  }
   const box = sheet.getBoundingClientRect();
   const perMm = box.width / (sheet.classList.contains('a4') ? 210 : 297);
   const safe = 10 * perMm;
@@ -102,16 +131,16 @@ const CHECKS = `
   if (sheet.scrollHeight > sheet.clientHeight + 1) console.error('the sheet overflows by ' + (sheet.scrollHeight - sheet.clientHeight) + ' px');
   window.printReady = true;`;
 
-const page = (title: string, size: Size, cls: string, body: string): string => `<!doctype html>
+const page = (title: string, size: Size, cls: string, body: string, style: Style = 'cartell'): string => `<!doctype html>
 <html lang="ca">
 <head>
 <meta charset="utf-8">
 <title>${esc(title)}</title>
-<link rel="stylesheet" href="/${HERE}/poster.css">
+<link rel="stylesheet" href="/${HERE}/poster.css">${style === 'app' ? `\n<link rel="stylesheet" href="/${HERE}/app.css">` : ''}
 <style>@page { size: ${size} portrait; }</style>
 </head>
 <body>
-<section class="sheet ${cls}${size === 'A4' ? ' a4' : ''}">${body}
+<section class="sheet ${style} ${cls}${size === 'A4' ? ' a4' : ''}">${body}
 </section>
 <script type="module">${CHECKS}
 </script>
@@ -119,7 +148,7 @@ const page = (title: string, size: Size, cls: string, body: string): string => `
 </html>
 `;
 
-async function barra(size: Size): Promise<string> {
+async function barra(size: Size, style: Style = 'cartell'): Promise<string> {
   const menu = JSON.parse(await readFile(join(ROOT, HERE, 'menu.json'), 'utf8')) as Menu;
   const groups: string[] = [];
   for (const g of menu.groups) {
@@ -134,21 +163,19 @@ async function barra(size: Size): Promise<string> {
         ${it.extra === undefined ? '' : `<span class="x">${esc(it.extra)}</span>`}
       </div>`);
     }
-    groups.push(`<h2 class="grp lab">${esc(g.name)}</h2>${rows.join('')}`);
+    groups.push(`<section class="group"><h2 class="grp lab">${esc(g.name)}</h2>${rows.join('')}</section>`);
   }
   const qr = await menuQr();
   return page('Preus barra · 3a Quina Quina!', size, 'barra', `
-  <header class="head">
+  <header class="head" data-symbol-mm="${qr.symbolMm.toFixed(3)}" data-gap-mm="${String(HEAD_GAP_MM)}" style="--qr-symbol: ${qr.symbolMm.toFixed(3)}mm; --qr-quiet: ${(QUIET_MODULES * QR_MODULE_MM).toFixed(3)}mm">
     <div class="words">
-      <h1 class="title k">Preus barra</h1>
-      <div class="stamp k">Servei a taula</div>
-      <div class="order"><p><b>Escaneja i demana des del mòbil:</b><br>t’ho portem a la taula.</p>${ARROW}</div>
-      <p class="pay">Pots pagar en efectiu o amb targeta.</p>
+      <h1 class="title k"><span>Preus</span> <span>barra</span></h1>
+      <p class="order"><span class="say">Escaneja i demana des del mòbil</span>${ARROW}</p>
     </div>
     ${qr.svg}
   </header>
   <div class="menu">${groups.join('')}
-  </div>`);
+  </div>`, style);
 }
 
 /** The QR to order from the phone: the mapping's link with the `menu` code. */
@@ -201,8 +228,14 @@ async function cartrons(size: Size): Promise<string> {
 
 await mkdir(join(ROOT, OUT, 'src'), { recursive: true });
 const jobs: Promise<void>[] = [];
-for (const [name, build] of [['preus-barra', barra], ['preus-cartrons', cartrons]] as const) {
-  for (const size of SIZES) {
+const POSTERS: [string, (size: Size) => Promise<string>, readonly Size[]][] = [
+  ['preus-barra', (size) => barra(size), SIZES],
+  ['preus-cartrons', cartrons, SIZES],
+  /** The bar's poster in the player app's look, for the user to compare (9 Dec). */
+  ['preus-barra-app', (size) => barra(size, 'app'), ['A3']],
+];
+for (const [name, build, sizes] of POSTERS) {
+  for (const size of sizes) {
     const html = `${OUT}/src/${name}-${size}.html`;
     const pdf = `${OUT}/${name}-${size}.pdf`;
     await writeFile(join(ROOT, html), await build(size));
@@ -211,7 +244,7 @@ for (const [name, build] of [['preus-barra', barra], ['preus-cartrons', cartrons
         await run('node', ['tools/print/render.ts', html, pdf], { cwd: ROOT });
         await run('uv', ['run', '-q', '--with', 'pypdfium2', '--with', 'pillow', 'python', '-I', 'tools/print/preview.py', pdf, `${OUT}/preview`, '--dpi', '60'], { cwd: ROOT });
         let checked = '';
-        if (name === 'preus-barra') {
+        if (name.startsWith('preus-barra')) {
           const { stdout } = await run(
             'uv',
             ['run', '-q', '--with', 'zxing-cpp', '--with', 'pypdfium2', '--with', 'pillow', 'python', '-I', `${HERE}/check_qr.py`, pdf, (await menuQr()).url],

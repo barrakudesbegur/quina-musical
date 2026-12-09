@@ -1,0 +1,52 @@
+/* The bar's poster in the player app's look (packages/ui: tokens.css, fonts.css), adapted to paper: a white page, no
+   night sky and no phone chrome. Loaded after poster.css by make.ts's `app` style: the same page, restyled.
+   - Titles: Londrina Solid 900, capitals, a colour fill over an ink outline with a hard ink drop (the app's outlined
+     titles). Never on small text: everything else is Nunito.
+   - Each group of the menu is a snow paper piece: an ink outline, a hard ink drop and the paper's 3D bottom edge.
+   - Section titles as the app's SectionTitle: Nunito capitals, tracked; information, never styled as a button. */
+
+@font-face { font-family: 'Londrina Solid'; font-weight: 900; src: url(/node_modules/@fontsource/londrina-solid/files/londrina-solid-latin-900-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Nunito'; font-weight: 600; src: url(/node_modules/@fontsource/nunito/files/nunito-latin-600-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Nunito'; font-weight: 700; src: url(/node_modules/@fontsource/nunito/files/nunito-latin-700-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Nunito'; font-weight: 800; src: url(/node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Nunito'; font-weight: 900; src: url(/node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff2) format('woff2'); font-display: block; }
+
+.sheet.app {
+  /* packages/ui/tokens.css */
+  --ink: #17132b;           /* --color-ink */
+  --ink-soft: #4a4270;      /* --color-ink-soft: small print on paper */
+  --snow: #fff6e5;          /* --color-snow: a paper piece */
+  --snow-edge: #e8d9bc;     /* --color-snow-edge: its 3D bottom edge */
+  --gold: #ffc531;          /* --color-gold: titles (--color-accent) */
+  --orange: #ff8200;        /* --color-orange: the main action's colour */
+  font-family: 'Nunito', sans-serif; font-weight: 700; color: var(--ink);
+}
+
+/* The ink of the title's outline reaches half the stroke above its capitals: the head starts that much lower. */
+.sheet.app .words { padding-top: 1.1mm; }
+/* The title: outlined, as the app's sheet titles (an ink stroke painted under the fill, a hard drop). */
+.sheet.app .head .title {
+  font-family: 'Londrina Solid', sans-serif; font-weight: 900; text-transform: uppercase; letter-spacing: 0.02em; word-spacing: normal;
+  color: var(--gold); -webkit-text-stroke: 2.2mm var(--ink); paint-order: stroke fill; text-shadow: 0 1.4mm 0 var(--ink);
+  line-height: 0.96;
+}
+.sheet.app .order { color: var(--orange); }
+.sheet.app .order .say { font-weight: 900; font-size: 8.4mm; color: var(--ink); }
+.sheet.app .arrow i { height: 1.4mm; border-radius: 1mm; }
+
+/* The menu: one paper piece per group. */
+.sheet.app .menu { margin-top: 7mm; }
+.sheet.app .group {
+  background: var(--snow); border: 0.8mm solid var(--ink); border-radius: 5mm;
+  box-shadow: inset 0 -1.6mm 0 var(--snow-edge), 0 1.6mm 0 var(--ink);
+  padding: 2.6mm 6mm 3.4mm;
+}
+.sheet.app .group + .group { margin-top: 5.5mm; }
+.sheet.app .grp { font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 6.4mm; letter-spacing: 0.08em; color: var(--ink-soft);
+  border-bottom: 0.5mm dashed var(--ink-soft); padding-bottom: 1.6mm; margin-bottom: 0.6mm; }
+.sheet.app .item { padding: 0.9mm 0; }
+.sheet.app .item .n { font-weight: 800; font-size: 11.6mm; }
+.sheet.app .item .dots { border-bottom: 0.8mm dotted var(--ink-soft); opacity: 0.6; }
+.sheet.app .item .p { font-family: 'Londrina Solid', sans-serif; font-weight: 900; font-size: 13.6mm; letter-spacing: 0.01em; }
+.sheet.app .item .kinds { font-weight: 600; font-size: 5.4mm; color: var(--ink-soft); }
+.sheet.app .item .x { font-weight: 800; font-size: 5.4mm; color: var(--ink-soft); }
