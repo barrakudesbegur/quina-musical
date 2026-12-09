@@ -1,8 +1,7 @@
 /* «Preus cartrons» in the player app's look on white paper (option E of 9 Dec): the projector's pieces from packages/ui
    and apps/stage adapted to print. The gold outlined title, a band per card type in its paper colour (make.ts sets
    --type from apps/cards/src/config.ts), the MiniCard drawing, the gold price tag, the pills.
-   Londrina Solid only for the title, the names, the price tag and the pills (never small text); Nunito for the rest,
-   the ten prices included.
+   Londrina Solid only for the title, the names, the prices and the ball numbers (never small text); Nunito for the rest.
    Everything is measured in mm on an A3 portrait sheet; the A4 file is the same sheet zoomed by 210/297 (`.a4`). */
 
 @font-face { font-family: 'Londrina Solid'; font-weight: 900; src: url(/node_modules/@fontsource/londrina-solid/files/londrina-solid-latin-900-normal.woff2) format('woff2'); font-display: block; }
@@ -40,7 +39,13 @@ body { font-synthesis: none; -webkit-print-color-adjust: exact; print-color-adju
   text-shadow: 0 var(--gt-drop, 1.1mm) 0 var(--ink);
   color: var(--gt-fill, #fff);
 }
-.title { --gt-fill: #ff8200; --gt-stroke: 2.4mm; --gt-drop: 1.8mm; font-size: 29mm; text-align: center; }
+/* The title in the Barrakudes orange with no outline and no drop (the user, 10 Dec: "i dont want a stroke on the main
+   title"; a drop alone read as a heavy offset shadow), as «PREUS BARRA» is drawn. */
+/* «PREUS CARTRONS» (the user, 10 Dec), sized to fill the width as E2's «PREUS DELS CARTRONS» did at 29 mm (256.5 of 263 mm). */
+.title { --gt-fill: #ff8200; font-size: 38.3mm; text-align: center; -webkit-text-stroke: 0; text-shadow: none; }
+/* Plain Londrina figures in ink: the ten prices. */
+.lt { font-family: 'Londrina Solid', sans-serif; font-weight: 900; line-height: 1; white-space: nowrap; color: var(--ink); }
+
 /* The two bands, the normal card's and the especial card's: the normal one takes the height the especial one leaves. */
 .bands { flex: 1; margin-top: 12mm; display: flex; flex-direction: column; gap: 11mm; }
 .band.normal { flex: 1; display: flex; flex-direction: column; }
@@ -85,23 +90,17 @@ body { font-synthesis: none; -webkit-print-color-adjust: exact; print-color-adju
   border: 0.6mm solid var(--ink); border-radius: 50%; background: #fff; }
 
 /* ---------- The normal card's ten prices ---------- */
-/* White cells, «Quina N» and its price, Quines 1–5 down the left column and 6–10 down the right (E2, the user's pick).
-   The prices (the user, 9 Dec: "hard to compare … too blocky, maybe too thick black font") are Nunito 800, not
-   Londrina 900, all with two decimals (make.ts), right-aligned in the cell. Nunito's digits are all one width (600
-   units; the Fontsource cut has no `tnum` feature to ask for, so tabular-nums is a no-op kept for intent), and the
-   comma, the space and «€» are the same in every price: so the commas and the «€» line up down each column. */
+
+/* E2 (the user's pick of 9 Dec): white cells, «Quina N» and its price, Quines 1–5 down the left column and 6–10 down the right. */
 .prices { margin-top: 7mm; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, 1fr);
   grid-auto-flow: column; gap: 4mm 5mm; }
 .prices .q { display: flex; align-items: center; justify-content: space-between; gap: 4mm; padding: 0 7mm; min-width: 0;
   border: 0.9mm solid var(--ink); border-radius: 4mm; background: #fff; }
 .prices .q > span { font-weight: 800; font-size: 9.5mm; white-space: nowrap; }
-.prices .p { display: inline-flex; align-items: baseline; font-weight: 800; font-size: 16mm; line-height: 1; letter-spacing: 0;
-  white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink); }
-/* The user, 10 Dec: whole euros with no decimals («15 €»), the others' cents smaller, in the same ink («13,50 €»). The
-   euros are right-aligned in Nunito's equal-width figures, and what follows them (the cents and «€») sits in a box as
-   wide as «,50 €» in every price: so the euros' units line up down each column, and each price ends at the same place. */
-.prices .p .tail { display: inline-block; width: 2.05em; text-align: left; }
-.prices .p .cts { font-size: 0.7em; }
+.prices .lt { font-size: 19mm; }
+/* The cents smaller, in the same ink (the user, 10 Dec); a whole euro has none. The price stays right-aligned in its
+   cell, so every «€» ends at the cell's right. */
+.prices .lt .cts { font-size: 0.68em; }
 
 /* ---------- The especial card's quines ---------- */
 /* Its two rounds as the projector's pills (stage.css .night__pill), in the night's order, filling the band's width:

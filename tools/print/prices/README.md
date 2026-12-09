@@ -3,18 +3,14 @@
 The two posters that hang at the bar: «Preus barra» and «Preus cartrons».
 
 - **«Preus barra»** uses the Barrakudes theme (the user, 9 Dec): Londrina Solid only, black ink with orange details (`#ff8200`, and `#c45a00` for orange words that must be read). That is `barrakudes.css`, loaded over `poster.css`, whose layout it keeps.
-- **«Preus cartrons»** uses the player app's look on white paper (option E, the user's pick of 9 Dec), from `cartrons.css` alone:
-  - the outlined title «PREUS DELS CARTRONS», filled in the Barrakudes orange `#ff8200` (the user, 10 Dec);
+- **«Preus cartrons»** uses the player app's look on white paper (option E2, the user's pick of 9 Dec, with their edits of 10 Dec), from `cartrons.css` alone:
+  - the title «PREUS CARTRONS» in Londrina 900 capitals, in the Barrakudes orange `#ff8200`, with no outline and no drop, as wide as the sheet allows (38.3 mm);
   - a band per card type in the colour of the paper it prints on, with the app's MiniCard drawing and the card's name in outlined Londrina, the same size on both bands;
-  - under «CARTRÓ NORMAL», one line saying the card plays every quina up to the 10 (`CARD_LINE` in `make.ts`; the five lines offered on 10 Dec are drawn side by side in `temp/print-2026/cartrons-lines.png`);
-  - the normal card's band lists its price before each Quina in white cells «Quina N», 1–5 down the left column and 6–10 down the right (option E2, picked 9 Dec);
+  - under «CARTRÓ NORMAL», «Juga totes les quines fins a la 10» (`CARD_LINE` in `make.ts`);
+  - the normal card's band lists its price before each Quina in white cells: «Quina N» on the left, the price right-aligned on the right, so every «€» ends at the cell's right; 1–5 down the left column and 6–10 down the right;
+  - the prices are Londrina 900 at 19 mm, in ink; a whole euro has no decimals («15 €», «9 €»), and the others' cents are smaller, at 68 % (12.9 mm), in the same ink («13,50 €»);
   - the especial card's band carries its fixed price on the app's gold price tag («5 €») and its two quines as the projector's pills, «QUINA DESGRACIAT» + «QUINA ESPECIAL», with a «+» between them, filling the band's width;
-  - Londrina Solid only for the title, the names, the price tag and the pills, Nunito for the rest, both from `node_modules/@fontsource`; the star, the sad face and the plus come from `packages/ui/icons/line.ts`.
-
-  The ten prices are made to be compared (the user, 9 Dec: "the prices have different lengths and numbers are hard to compare … too blocky"):
-  - they are Nunito 800 at 16 mm, lighter than the Londrina 900 they replaced;
-  - whole euros show no decimals («15 €», «9 €»); the others' cents are smaller, at 70 % (11.2 mm), in the same ink («13,50 €») (the user, 10 Dec);
-  - the euros' units line up down each column: Nunito's digits all have one width (the Fontsource cut has no `tnum` feature, and needs none), the euros sit right-aligned, and what follows them (the cents and «€») sits in a box as wide as «,50 €» in every price. So every price ends at the same place, and a whole price's «€» follows its number.
+  - Londrina Solid for the title, the names, the prices, the price tag and the pills, Nunito for the rest, both from `node_modules/@fontsource`; the star, the sad face and the plus come from `packages/ui/icons/line.ts`.
 
 They carry no event footer, because they hang at the event itself. Each poster comes as A3 portrait, to hang, and as the same design at A4 portrait. Both are vector. The cards poster's outlined Londrina (the title, the names, the price tag) reaches the PDF as vector glyphs in Type3 fonts, which is how Chrome writes stroked text.
 
