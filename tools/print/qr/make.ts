@@ -3,8 +3,9 @@
 // (Londrina Solid, Nunito), in black and white only, with light grey cut marks at the paper's edges. A card lies flat on a long table with people on both sides, so it is
 // symmetric under a half turn (the user, 9 Dec: "people sits in both sides of the table, so everyone can read it"):
 // - at each end «TAULA», then the place's name further from the QR, each the right way up for the people on its own
-//   side (the bottom one as printed, the top one turned 180°): the table's number, or «FORA» on the cards for the people outside the
-//   tent (the user, 10 Dec: "replace the barra qrs with "FORA" for the people out the venue"). Every
+//   side (the bottom one as printed, the top one turned 180°): the table's number, or «EXTERIOR» under «ZONA» on the cards for the
+//   people outside the tent (the user, 10 Dec: "replace the barra qrs with "FORA" for the people out the venue", then
+//   "i prefer EXTERIOR instead of fora. and instead of taula as title, zona"). Every
 //   name is one size; only one too wide for the card shrinks. A spare's ends are empty (no title either): the team
 //   writes the place there by hand;
 // - the QR in the middle (version 4, error correction Q, bare on the paper: ../qr-svg.ts);
@@ -93,12 +94,16 @@ function qrSvg(code: string): { svg: string; version: number; size: number } {
 
 // ---- A card ----
 
-/** One end: «TAULA», then the name (the table's number, «FORA»); a spare's is empty, to write the place in by hand. */
+/** One end: the title, then the name («TAULA» over the table's number, «ZONA» over «EXTERIOR»); a spare's is empty, to
+ * write the place in by hand. */
 function end(entry: CardCode, far: boolean): string {
   const cls = far ? 'end end--far' : 'end';
   if (entry.kind === 'spare') return `<div class="${cls}"></div>`;
   const name = `<h1 class="label"><span>${escapeHtml((entry.label ?? '').toUpperCase())}</span></h1>`;
-  return `<div class="${cls}"><p class="title">Taula</p><div class="label-room">${name}</div></div>`;
+  // The title says what the name is: a table's «TAULA», the outside's «ZONA» (the user, 10 Dec: "instead of taula as
+  // title, zona").
+  const title = entry.kind === 'outside' ? 'Zona' : 'Taula';
+  return `<div class="${cls}"><p class="title">${title}</p><div class="label-room">${name}</div></div>`;
 }
 
 function card(entry: CardCode): string {
@@ -135,7 +140,8 @@ const CSS = `
 
   /* A card: everything inside the safe inset (copy-shop printers can't print to the edge; cuts drift a little). The two
      ends share what the QR leaves, the same each side. */
-  .card { position: relative; padding: var(--safe); display: grid; grid-template-rows: 1fr auto 1fr;
+  .card { position: relative; padding: var(--safe); display: grid; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto 1fr;
     justify-items: center; width: 105mm; height: 148.5mm; overflow: hidden; background: #fff; }
 
   /* An end, as its readers see it: «TAULA» next to the QR, the name big under it, nearer the card's edge (the user, 9 Dec:
@@ -180,9 +186,11 @@ const SCRIPT = `
   const nameSize = Math.min(...labels.map((l) => (l.parentElement.getBoundingClientRect().height / MM - 1.2) / 0.8 * MM));
   const shrunk = [];
   for (const label of labels) {
+    // (the room's width first: the card's one column never grows with its contents, but measure before the trial size)
+    const room = label.parentElement.getBoundingClientRect().width;
     label.style.fontSize = '100px';
     const width = label.querySelector('span').getBoundingClientRect().width;
-    const fits = 100 * label.parentElement.getBoundingClientRect().width / width * 0.97;
+    const fits = 100 * room / width * 0.97;
     label.style.fontSize = Math.min(nameSize, fits) + 'px';
     if (fits < nameSize) shrunk.push(label.textContent + ' ' + (fits / MM).toFixed(1) + ' mm');
   }
