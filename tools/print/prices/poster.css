@@ -1,4 +1,6 @@
-/* The price posters in this year's «Cartell» style (the Instagram carousel of 2 Dec): white paper, red Kalnia titles,
+/* The price posters' layout, and this year's «Cartell» look, which the cards' poster wears; the bar's poster wears the
+   Barrakudes theme, barrakudes.css over this file (make.ts's Theme).
+   The «Cartell» style (the Instagram carousel of 2 Dec): white paper, red Kalnia titles,
    black Fraunces Cartell text, comandes's sticker drawings (no event footer: they hang at the event). Everything is measured in mm
    on an A3 portrait sheet; the A4 file is the same sheet zoomed by 210/297 (make.ts sets `.a4`), so it stays vector. */
 

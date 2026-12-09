@@ -18,8 +18,9 @@ const HERE = 'tools/print/prices';
 const OUT = 'temp/print-2026';
 const SIZES = ['A3', 'A4'] as const;
 type Size = (typeof SIZES)[number];
-/** The look: this year's poster («Cartell», poster.css) or the player app's, adapted to paper (app.css over it). */
-type Style = 'cartell' | 'app';
+/** The look: the bar's poster wears the Barrakudes theme (barrakudes.css over poster.css: Londrina Solid, black and
+ * orange, the user, 9 Dec); the cards' poster keeps this year's poster look («Cartell», poster.css) until its redesign. */
+type Theme = 'cartell' | 'barrakudes';
 
 /** The arrow from the ordering line to the QR: a line that stretches to the QR, and the slides' arrowhead. */
 const ARROW = `<span class="arrow" aria-hidden="true"><i></i><svg viewBox="0 0 18.6 28.8"><path d="M0 0L18.6 14.4L0 28.8Z" fill="currentColor"/></svg></span>`;
@@ -104,7 +105,7 @@ const CHECKS = `
     const gap = Number(head.dataset.gapMm) * pxPerMm;
     title.style.fontSize = '100mm';
     const h100 = title.getBoundingClientRect().height;
-    // An outlined title's ink starts above its capitals by half its stroke: .words pads it down by that much.
+    // Any ink above the title's capitals (an outline) is kept inside the block by .words' top padding (0 today).
     const words = head.querySelector('.words');
     const scale = words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).height);
     const inkAbove = parseFloat(getComputedStyle(words).paddingTop) * scale;
@@ -131,16 +132,16 @@ const CHECKS = `
   if (sheet.scrollHeight > sheet.clientHeight + 1) console.error('the sheet overflows by ' + (sheet.scrollHeight - sheet.clientHeight) + ' px');
   window.printReady = true;`;
 
-const page = (title: string, size: Size, cls: string, body: string, style: Style = 'cartell'): string => `<!doctype html>
+const page = (title: string, size: Size, cls: string, body: string, theme: Theme = 'cartell'): string => `<!doctype html>
 <html lang="ca">
 <head>
 <meta charset="utf-8">
 <title>${esc(title)}</title>
-<link rel="stylesheet" href="/${HERE}/poster.css">${style === 'app' ? `\n<link rel="stylesheet" href="/${HERE}/app.css">` : ''}
+<link rel="stylesheet" href="/${HERE}/poster.css">${theme === 'barrakudes' ? `\n<link rel="stylesheet" href="/${HERE}/barrakudes.css">` : ''}
 <style>@page { size: ${size} portrait; }</style>
 </head>
 <body>
-<section class="sheet ${style} ${cls}${size === 'A4' ? ' a4' : ''}">${body}
+<section class="sheet ${theme} ${cls}${size === 'A4' ? ' a4' : ''}">${body}
 </section>
 <script type="module">${CHECKS}
 </script>
@@ -148,7 +149,7 @@ const page = (title: string, size: Size, cls: string, body: string, style: Style
 </html>
 `;
 
-async function barra(size: Size, style: Style = 'cartell'): Promise<string> {
+async function barra(size: Size): Promise<string> {
   const menu = JSON.parse(await readFile(join(ROOT, HERE, 'menu.json'), 'utf8')) as Menu;
   const groups: string[] = [];
   for (const g of menu.groups) {
@@ -175,7 +176,7 @@ async function barra(size: Size, style: Style = 'cartell'): Promise<string> {
     ${qr.svg}
   </header>
   <div class="menu">${groups.join('')}
-  </div>`, style);
+  </div>`, 'barrakudes');
 }
 
 /** The QR to order from the phone: the mapping's link with the `menu` code. */
@@ -229,10 +230,8 @@ async function cartrons(size: Size): Promise<string> {
 await mkdir(join(ROOT, OUT, 'src'), { recursive: true });
 const jobs: Promise<void>[] = [];
 const POSTERS: [string, (size: Size) => Promise<string>, readonly Size[]][] = [
-  ['preus-barra', (size) => barra(size), SIZES],
+  ['preus-barra', barra, SIZES],
   ['preus-cartrons', cartrons, SIZES],
-  /** The bar's poster in the player app's look, for the user to compare (9 Dec). */
-  ['preus-barra-app', (size) => barra(size, 'app'), ['A3']],
 ];
 for (const [name, build, sizes] of POSTERS) {
   for (const size of sizes) {

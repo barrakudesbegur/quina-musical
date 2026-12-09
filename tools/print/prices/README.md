@@ -1,6 +1,11 @@
 # Price posters
 
-The two posters that hang at the bar, in this year's «Cartell» style (the 2 Dec Instagram carousel's slides «La barra» and «Els cartrons», re-laid out for paper): «Preus barra» and «Preus cartrons». They carry no event footer, because they hang at the event itself. Each poster comes as A3 portrait, to hang, and as the same design at A4 portrait. Both are vector (but the app icon's glow in the QR, which Chrome rasterizes at about 300 dpi).
+The two posters that hang at the bar: «Preus barra» and «Preus cartrons».
+
+- **«Preus barra»** uses the Barrakudes theme (the user, 9 Dec): Londrina Solid only, black ink with orange details (`#ff8200`, and `#c45a00` for orange words that must be read). That is `barrakudes.css`, loaded over `poster.css`, whose layout it keeps.
+- **«Preus cartrons»** still uses this year's «Cartell» look (Kalnia and Fraunces, the poster red; the 2 Dec Instagram carousel's slides, re-laid out for paper), from `poster.css` alone, until its redesign is picked. The page's theme is set in `make.ts` (`Theme`).
+
+They carry no event footer, because they hang at the event itself. Each poster comes as A3 portrait, to hang, and as the same design at A4 portrait. Both are vector (but the app icon's glow in the QR, which Chrome rasterizes at about 300 dpi).
 
 The bar's poster has the QR to order from the phone. It encodes the `link` of `data/editions/2026.qr.json` with the code `preus-barra` (kind `menu`: the player opens the bar's menu): `https://quina.barrakudesbegur.org/26/t/preus-barra`. It is drawn by the shared `tools/print/qr-svg.ts`, as the table cards' are: error correction H, vector modules, the app's icon on a white pad, a 4-module quiet zone. It is version 6 with 1.7 mm modules on the A3 (a 69.7 mm symbol, about 49 mm on the A4).
 
@@ -13,7 +18,7 @@ The head beside the QR is the title on two lines and one line to order from the 
 node tools/print/prices/make.ts
 ```
 
-This writes `temp/print-2026/preus-barra-{A3,A4}.pdf` and `preus-cartrons-{A3,A4}.pdf`, plus `preus-barra-app-A3.pdf`, with 60 dpi previews in `temp/print-2026/preview/`. The pages it renders are in `temp/print-2026/src/`.
+This writes `temp/print-2026/preus-barra-{A3,A4}.pdf` and `preus-cartrons-{A3,A4}.pdf`, with 60 dpi previews in `temp/print-2026/preview/`. The pages it renders are in `temp/print-2026/src/`.
 
 A page fails to render if one of these is true:
 - a font didn't load;
@@ -22,8 +27,6 @@ A page fails to render if one of these is true:
 - the sheet overflows.
 
 When that happens, shorten the text or shrink the sizes in `poster.css`.
-
-`preus-barra-app-A3.pdf` is the same bar poster in the player app's look (packages/ui's tokens and fonts, adapted to a white page), for comparison. It is the same page (`barra(size, 'app')` in `make.ts`), with `app.css` loaded over `poster.css`.
 
 Then `check_qr.py` decodes each bar PDF's QR at 300 and at 100 dpi. The build stops unless the page holds exactly one QR, at error correction H, reading exactly the poster's link.
 

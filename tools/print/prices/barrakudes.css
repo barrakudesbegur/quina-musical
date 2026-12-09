@@ -1,0 +1,35 @@
+/* The bar's poster in the Barrakudes theme (the user, 9 Dec: "Londrina Solid and orange details #FF8200"), loaded
+   over poster.css, whose layout it keeps: a clean printed list, no outlines or paper pieces.
+   - Type: Londrina Solid only, the printed cards' face. 900 for the title, the names and the prices; 400 for the
+     sentences and the small lines (sized up: its thin strokes need it at 2–3 m).
+   - Colour: black ink for what is read; orange for the details. #FF8200 (packages/ui --color-orange) is for big or
+     non-text marks (the title, the arrow, the rules, the dot leaders); text that must be read small in orange uses
+     its edge shade #c45a00 (--color-orange-edge), which holds its contrast on white. */
+
+@font-face { font-family: 'Londrina Solid'; font-weight: 400; src: url(/node_modules/@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Londrina Solid'; font-weight: 900; src: url(/node_modules/@fontsource/londrina-solid/files/londrina-solid-latin-900-normal.woff2) format('woff2'); font-display: block; }
+
+.sheet.barrakudes {
+  --ink: #0e0e0e;
+  --orange: #ff8200;        /* --color-orange */
+  --orange-edge: #c45a00;   /* --color-orange-edge: orange words that must be read */
+  font-family: 'Londrina Solid', sans-serif; font-weight: 400; color: var(--ink);
+}
+
+/* The head: the title in orange, the line in ink with the orange arrow to the QR. */
+.sheet.barrakudes .head .title { font-family: 'Londrina Solid', sans-serif; font-weight: 900; color: var(--orange);
+  letter-spacing: 0.01em; word-spacing: normal; line-height: 0.94; }
+.sheet.barrakudes .order { color: var(--orange); }
+.sheet.barrakudes .order .say { font-weight: 400; font-size: 10mm; letter-spacing: 0.01em; color: var(--ink); }
+
+/* The sections: orange-edge capitals over an orange rule. */
+.sheet.barrakudes .grp { font-weight: 900; font-size: 8.4mm; letter-spacing: 0.07em; color: var(--orange-edge);
+  border-bottom: 0.8mm solid var(--orange); padding-bottom: 1.4mm; margin-bottom: 1mm; }
+
+/* The rows: names and prices in ink, orange dot leaders between them, the kinds in ink at 400. */
+.sheet.barrakudes .item { padding: 1.1mm 0; }
+.sheet.barrakudes .item .n { font-weight: 900; font-size: 13mm; letter-spacing: 0.01em; line-height: 1.04; }
+.sheet.barrakudes .item .dots { border-bottom: 1.1mm dotted var(--orange); opacity: 1; }
+.sheet.barrakudes .item .p { font-weight: 900; font-size: 14.4mm; letter-spacing: 0.01em; line-height: 1.04; }
+.sheet.barrakudes .item .kinds { font-weight: 400; font-size: 6.4mm; line-height: 1.12; letter-spacing: 0.01em; }
+.sheet.barrakudes .item .x { font-weight: 400; font-size: 6.4mm; line-height: 1.12; letter-spacing: 0.01em; }
