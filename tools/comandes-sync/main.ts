@@ -40,7 +40,9 @@ function readSource(): Source | null {
   return { repository, commit, path: sourcePath, sha256 };
 }
 
-const git = (dir: string, ...args: string[]): string => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+/** Room for comandes's whole openapi.json (past 1 MB, execFileSync's default buffer, since comandes 7c2b3d5, 9 Dec). */
+const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+const git = (dir: string, ...args: string[]): string => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', maxBuffer: GIT_MAX_BUFFER });
 
 /** comandes next to quina's main checkout (found through git, so it works from a worktree too). */
 function defaultComandesDir(): string {
