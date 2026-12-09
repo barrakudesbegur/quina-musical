@@ -1,10 +1,11 @@
 # The QR cards for the tables
 
 One A6 card per code of [`data/editions/2026.qr.json`](../../../data/editions/2026.qr.json): the 25 tables (A1–E5), the
-bar's three and four spares. Codes of any other kind get no card: `preus-barra` (kind `menu`) is the bar's price
-poster's QR (../prices/). There are four cards to an A4 portrait sheet with no gutters, so each sheet needs just two
-guillotine cuts, through the centre of the sheet. Only their ends are marked: 7 mm ticks in a very light grey
-(`#d0d0d0`) where each cut line meets the paper's edges. Each card is then laminated and taped in its place.
+three for the people outside the tent (FORA) and eight spares. Codes of any other kind get no card: `preus-barra` (kind
+`menu`) is the bar's price poster's QR (../prices/). There are four cards to an A4 portrait sheet with no gutters, so
+each sheet needs just two guillotine cuts, through the centre of the sheet. Only their ends are marked: 7 mm ticks in a
+very light grey (`#d0d0d0`) where each cut line meets the paper's edges. Each card is then laminated and taped in its
+place.
 
 The cards use the player app's type (`packages/ui`: Londrina Solid, Nunito), in black and white only: every word and the
 QR are pure black `#000000`. A card lies flat on a long table with people on both sides, so it reads the same after a
@@ -20,9 +21,10 @@ half turn:
   BARRA» (on the left) top to bottom, which is bottom to top for the people across. Both are one size, Nunito 900, as
   large as the QR's height and the strip beside it allow (about 18 pt; «DEMANA A BARRA» runs the QR's full height).
 
-The bar's cards say «TAULA» over «BARRA» at each end. A spare has no title and no name: its ends are empty, and the team
-writes the place there by hand with a marker. No event footer and no small code: the cards hang at the event, and the
-spares are told apart by what's written on them.
+The cards for the people outside the tent (kind `outside`, label «Fora») say «TAULA» over «FORA» at each end, at the
+names' size. The bar has no card of its own. A spare has no title and no name: its ends are empty, and the team writes
+the place there by hand with a marker. No event footer and no small code: the cards hang at the event, and the spares
+are told apart by what's written on them.
 
 Every QR encodes the mapping's `link` with its code (`https://quina.barrakudesbegur.org/26/t/a1`). It is drawn by the
 shared `../qr-svg.ts` with nothing in its middle, at version 4 and error correction Q: a quarter of the code can be dirty
@@ -48,11 +50,11 @@ line comes within 1.5 mm of the QR's box (its quiet zone included).
 
 ## Adding a place
 
-Add an entry to `codes` in the mapping, in the right group (tables, then bars, then spares), and rebuild. Print only
+Add an entry to `codes` in the mapping, in the right group (tables, then outside, then spares), and rebuild. Print only
 the new sheet.
 
 - A table: `kind: "table"`, its label, and comandes's `tableId`.
-- A bar: `kind: "bar"` and its label.
+- A place outside: `kind: "outside"` and its label.
 - A spare: `kind: "spare"`, with no label.
 
 Its code is lowercase and is never changed afterwards.

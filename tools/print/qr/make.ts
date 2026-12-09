@@ -3,7 +3,8 @@
 // (Londrina Solid, Nunito), in black and white only, with light grey cut marks at the paper's edges. A card lies flat on a long table with people on both sides, so it is
 // symmetric under a half turn (the user, 9 Dec: "people sits in both sides of the table, so everyone can read it"):
 // - at each end «TAULA», then the place's name further from the QR, each the right way up for the people on its own
-//   side (the bottom one as printed, the top one turned 180°): the table's number, or «BARRA» on the bar's cards. Every
+//   side (the bottom one as printed, the top one turned 180°): the table's number, or «FORA» on the cards for the people outside the
+//   tent (the user, 10 Dec: "replace the barra qrs with "FORA" for the people out the venue"). Every
 //   name is one size; only one too wide for the card shrinks. A spare's ends are empty (no title either): the team
 //   writes the place there by hand;
 // - the QR in the middle (version 4, error correction Q, bare on the paper: ../qr-svg.ts);
@@ -43,7 +44,7 @@ const CUT_MARK = '#d0d0d0';
 const CUT_MARK_MM = 7;
 
 /** The kinds that get a card; any other (`menu`: the bar's price poster's QR, prices/make.ts) is printed elsewhere. */
-const CARD_KINDS = ['table', 'bar', 'spare'] as const;
+const CARD_KINDS = ['table', 'outside', 'spare'] as const;
 type CardKind = (typeof CARD_KINDS)[number];
 const KINDS = [...CARD_KINDS, 'menu'] as const;
 
@@ -68,14 +69,14 @@ const isCard = (c: Code): c is CardCode => (CARD_KINDS as readonly string[]).inc
 const cardCodes = mapping.codes.filter(isCard);
 const kinds = cardCodes.map((c) => c.kind);
 if (kinds.some((k, i) => i > 0 && CARD_KINDS.indexOf(k) < CARD_KINDS.indexOf(kinds[i - 1] ?? 'table'))) {
-  throw new Error(`${MAPPING}: the codes should run tables, then bars, then spares (the cards' order)`);
+  throw new Error(`${MAPPING}: the codes should run tables, then outside, then spares (the cards' order)`);
 }
 if (new Set(mapping.codes.map((c) => c.code)).size !== mapping.codes.length) throw new Error(`${MAPPING}: a code repeats`);
 for (const c of mapping.codes) {
   if (c.kind === 'table' && (c.label !== c.code.toUpperCase() || c.tableId === undefined)) {
     throw new Error(`${MAPPING}: table ${c.code} should have the label ${c.code.toUpperCase()} and a tableId`);
   }
-  if (c.kind === 'bar' && c.label === undefined) throw new Error(`${MAPPING}: ${c.code} has no label`);
+  if (c.kind === 'outside' && (c.label ?? '') === '') throw new Error(`${MAPPING}: ${c.code} has no label`);
   if (!/^[a-z0-9-]+$/.test(c.code)) throw new Error(`${MAPPING}: ${c.code} isn't a lowercase code`);
 }
 
@@ -92,7 +93,7 @@ function qrSvg(code: string): { svg: string; version: number; size: number } {
 
 // ---- A card ----
 
-/** One end: «TAULA», then the name (the table's number, «BARRA»); a spare's is empty, to write the place in by hand. */
+/** One end: «TAULA», then the name (the table's number, «FORA»); a spare's is empty, to write the place in by hand. */
 function end(entry: CardCode, far: boolean): string {
   const cls = far ? 'end end--far' : 'end';
   if (entry.kind === 'spare') return `<div class="${cls}"></div>`;
