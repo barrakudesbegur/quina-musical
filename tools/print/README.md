@@ -1,0 +1,42 @@
+# Printed material for the venue
+
+What the copy shop prints for the night, besides the cards (apps/cards): the sponsors' logo sheets, the bar's and the
+cards' price posters, and the QR cards for the tables. Each lives in its own folder, with a `make.ts` that writes its
+PDFs to `temp/print-<year>/` (git-ignored: the real logos never go in git) and preview PNGs to
+`temp/print-<year>/preview/`.
+
+| Folder | What it prints | Paper |
+|---|---|---|
+| [logos/](logos/README.md) | one sponsor's logo per page, to hang around the tent | A4 landscape |
+| [prices/](prices/README.md) | the bar's price list and the cards' price list | A3 portrait (and A4) |
+| [qr/](qr/README.md) | the QR cards for the tables, the bar and spares, four to a sheet, to cut and laminate | A4 portrait |
+
+The look is this year's poster («3a QUINA QUINA!», `ig-post.jpg`): white paper, red `#c11418` Kalnia titles, black
+`#0e0e0e` text in Fraunces, as the 2026 Instagram slides drew it. The fonts are in `fonts/` (SIL Open Font License,
+`fonts/OFL.txt`). A printed sheet is a printed document, never a web page: no app components or chrome.
+
+The shared pictures are in `assets/`:
+- `product-*.svg`: comandes's sticker drawings, unchanged, from `design/illustrations/` at comandes `origin/main`
+  7faad83c (9 Dec 2026); see that folder's README and manifest.json. Copy a new one from there the same way.
+- `logo-barrakudes.svg`: the association's black logo, as the 2026 Instagram slides drew it.
+
+## How a sheet is made
+
+Each sheet is an HTML page with its paper set by CSS (`@page { size: A4 landscape; margin: 0 }`). Once it has built
+itself and loaded its images, it sets `window.printReady = true`. `render.ts` prints it to PDF with the system Chrome
+through the repo's Playwright, after the fonts load, and stops on any failed request or page error:
+
+```sh
+node tools/print/render.ts tools/print/<folder>/page.html temp/print-2026/<name>.pdf
+uv run --with pypdfium2 --with pillow python -I tools/print/preview.py temp/print-2026/<name>.pdf temp/print-2026/preview --dpi 60
+```
+
+It serves the repo root on a local port, so a page names files by their path from the root (`/temp/logos-2026/…`,
+`/tools/print/fonts/…`). In a worktree, `temp/` is a link to the main checkout's: never `git add -A` there, since git
+doesn't ignore a link named `temp`.
+
+## Before the copy shop
+
+- Look at every page's preview, and check the PDF's fonts are the real ones (a fallback font means a missing file).
+- Keep everything at least 8 mm inside the paper or the card: copy-shop printers don't print to the edge.
+- Print at 100 % ("actual size"), never "fit to page", or the QR cards' cut lines move.

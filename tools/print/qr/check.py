@@ -1,0 +1,121 @@
+"""Checks the QR cards' PDF (tools/print/qr/README.md); make.ts runs it after every build.
+
+    uv run --with zxing-cpp --with pypdfium2 --with pillow --with pypdf python -I tools/print/qr/check.py <pdf> <mapping.json>
+
+- Every card's QR decodes, at 300 and at 100 dpi, to exactly its code's link, at its card's place: the mapping's order,
+  four A6 cards to an A4 page (left to right, then top to bottom). The codes are all different.
+- The fonts embedded are Kalnia and Fraunces only (no fallback font).
+- Nothing prints within 8 mm of a card's edge, but the cut guides on the cut lines.
+Exits 1 on any failure.
+"""
+import argparse
+import json
+import sys
+
+import pypdfium2 as pdfium
+import zxingcpp
+from pypdf import PdfReader
+
+MM_PER_PT = 25.4 / 72
+CARD_W, CARD_H = 105.0, 148.5
+SAFE_MM = 8.0
+GUIDE_MM = 1.0  # the band along a card's edge where the cut guides may print
+
+parser = argparse.ArgumentParser()
+parser.add_argument("pdf")
+parser.add_argument("mapping")
+args = parser.parse_args()
+
+with open(args.mapping, encoding="utf-8") as f:
+    mapping = json.load(f)
+codes = [c["code"] for c in mapping["codes"]]
+expected = [mapping["link"].replace("{code}", code) for code in codes]
+failures: list[str] = []
+
+if len(set(codes)) != len(codes) or len(set(expected)) != len(expected):
+    failures.append("the mapping's codes or links repeat")
+
+pdf = pdfium.PdfDocument(args.pdf)
+pages_needed = (len(codes) + 3) // 4
+if len(pdf) != pages_needed:
+    failures.append(f"{len(pdf)} pages, expected {pages_needed}")
+
+for index in range(len(pdf)):
+    w, h = pdf[index].get_size()
+    if abs(w * MM_PER_PT - 210) > 0.5 or abs(h * MM_PER_PT - 297) > 0.5:
+        failures.append(f"page {index + 1} is {w * MM_PER_PT:.1f} x {h * MM_PER_PT:.1f} mm, not A4 portrait")
+
+
+def card_box(i: int, dpi: float) -> tuple[int, int, int, int]:
+    pos = i % 4
+    col, row = pos % 2, pos // 2
+    px = dpi / 25.4
+    return (round(col * CARD_W * px), round(row * CARD_H * px), round((col + 1) * CARD_W * px), round((row + 1) * CARD_H * px))
+
+
+found: dict[int, list[str]] = {300: [], 100: []}
+details: list[str] = []
+for dpi in (300, 100):
+    images = [pdf[p].render(scale=dpi / 72).to_pil().convert("L") for p in range(len(pdf))]
+    for i, url in enumerate(expected):
+        page = i // 4
+        if page >= len(images):
+            failures.append(f"{codes[i]}: no page {page + 1}")
+            continue
+        crop = images[page].crop(card_box(i, dpi))
+        results = zxingcpp.read_barcodes(crop, formats=zxingcpp.BarcodeFormat.QRCode)
+        texts = [r.text for r in results]
+        found[dpi].append(texts[0] if len(texts) == 1 else "")
+        if texts != [url]:
+            failures.append(f"{dpi} dpi, page {page + 1} card {i % 4 + 1} ({codes[i]}): read {texts!r}, expected {url!r}")
+        elif dpi == 300:
+            r = results[0]
+            extra = r.extra if isinstance(r.extra, dict) else json.loads(r.extra or "{}")
+            details.append(f"{codes[i]:8} page {page + 1} card {i % 4 + 1}  version {extra.get('Version', '?')} EC {r.ec_level} "
+                           f"(zxing UEC {extra.get('UEC', '?')})  {r.text}")
+            if r.ec_level != "H":
+                failures.append(f"{codes[i]}: error correction {r.ec_level}, expected H")
+
+    if dpi == 300:
+        # Ink in the band between the cut guides and the safe inset of every card.
+        px = dpi / 25.4
+        for i in range(len(codes)):
+            page = i // 4
+            if page >= len(images):
+                continue
+            card = images[page].crop(card_box(i, dpi))
+            cw, ch = card.size
+            g, s = round(GUIDE_MM * px), round(SAFE_MM * px)
+            bands = [(g, g, cw - g, s), (g, ch - s, cw - g, ch - g), (g, g, s, ch - g), (cw - s, g, cw - g, ch - g)]
+            darkest = min(card.crop(b).getextrema()[0] for b in bands)
+            if darkest < 245:
+                failures.append(f"{codes[i]}: something prints within {SAFE_MM:g} mm of the card's edge (darkest {darkest})")
+
+for dpi in (300, 100):
+    if len(set(t for t in found[dpi] if t)) != len(codes):
+        failures.append(f"{dpi} dpi: {len(set(t for t in found[dpi] if t))} distinct links read, expected {len(codes)}")
+
+fonts: set[str] = set()
+for page in PdfReader(args.pdf).pages:
+    resources = page.get("/Resources") or {}
+    for font in (resources.get("/Font") or {}).values():
+        font = font.get_object()
+        descriptor = font.get("/FontDescriptor") or {}
+        embedded = any(k in descriptor for k in ("/FontFile", "/FontFile2", "/FontFile3"))
+        for sub in font.get("/DescendantFonts") or []:
+            d = sub.get_object().get("/FontDescriptor") or {}
+            embedded = embedded or any(k in d for k in ("/FontFile", "/FontFile2", "/FontFile3"))
+        name = str(font.get("/BaseFont", "?")).split("+")[-1]
+        fonts.add(f"{name}{'' if embedded else ' (NOT embedded)'}")
+stray = [f for f in fonts if not (f.startswith("Kalnia") or f.startswith("Fraunces")) or "NOT" in f]
+if stray:
+    failures.append(f"unexpected fonts: {sorted(stray)}")
+
+print("\n".join(details))
+print(f"fonts: {', '.join(sorted(fonts))}")
+print(f"300 dpi: {sum(1 for t in found[300] if t)}/{len(codes)} read; 100 dpi: {sum(1 for t in found[100] if t)}/{len(codes)} read")
+if failures:
+    print("FAILED:\n  " + "\n  ".join(failures), file=sys.stderr)
+    sys.exit(1)
+print(f"OK: {len(codes)} distinct codes, each its mapping's link at its card's place, at 300 and 100 dpi; fonts embedded; "
+      f"nothing within {SAFE_MM:g} mm of a card's edge")

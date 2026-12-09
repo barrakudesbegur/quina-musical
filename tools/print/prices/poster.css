@@ -1,0 +1,99 @@
+/* The price posters in this year's «Cartell» style (the Instagram carousel of 2 Dec): white paper, red Kalnia titles,
+   black Fraunces Cartell text, comandes's sticker drawings, the «3a QUINA QUINA!» mark. Everything is measured in mm
+   on an A3 portrait sheet; the A4 file is the same sheet zoomed by 210/297 (make.ts sets `.a4`), so it stays vector. */
+
+/* Fraunces Cartell is Fraunces with the poster's soft corners, one file per weight (tools/print/fonts). */
+@font-face { font-family: 'Cartell'; font-weight: 300; src: url(/tools/print/fonts/Fraunces-Cartell-Light.ttf) format('truetype'); font-display: block; }
+@font-face { font-family: 'Cartell'; font-weight: 350; src: url(/tools/print/fonts/Fraunces-Cartell-Book.ttf) format('truetype'); font-display: block; }
+@font-face { font-family: 'Cartell'; font-weight: 400; src: url(/tools/print/fonts/Fraunces-Cartell-Regular.ttf) format('truetype'); font-display: block; }
+@font-face { font-family: 'Cartell'; font-weight: 500; src: url(/tools/print/fonts/Fraunces-Cartell-Medium.ttf) format('truetype'); font-display: block; }
+@font-face { font-family: 'Cartell'; font-weight: 700; src: url(/tools/print/fonts/Fraunces-Cartell-Bold.ttf) format('truetype'); font-display: block; }
+@font-face { font-family: 'Cartell'; font-weight: 800; src: url(/tools/print/fonts/Fraunces-Cartell-ExtraBold.ttf) format('truetype'); font-display: block; }
+@font-face { font-family: 'Cartell'; font-weight: 900; src: url(/tools/print/fonts/Fraunces-Cartell-Black.ttf) format('truetype'); font-display: block; }
+@font-face { font-family: 'Kalnia'; font-weight: 700; src: url(/tools/print/fonts/Kalnia-Bold.ttf) format('truetype'); font-display: block; }
+
+:root {
+  --red: #c11418;
+  --ink: #0e0e0e;
+  --line: 0.6mm;            /* thin rules and outlines */
+  --side: 17mm;             /* ≥ 10 mm from the edge at A4 too (17 × 210/297 = 12 mm) */
+}
+@page { margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #fff; }
+body { font-synthesis: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.sheet {
+  position: relative; width: 297mm; height: 420mm; overflow: hidden;
+  display: flex; flex-direction: column;
+  padding: 15mm var(--side) 15mm;
+  background: #fff; color: var(--ink);
+  font-family: 'Cartell', serif; font-weight: 350; font-size: 8mm; line-height: 1.25;
+}
+.sheet.a4 { zoom: calc(210 / 297); }
+
+/* Type roles, as on the slides */
+.k { font-family: 'Kalnia', serif; font-weight: 700; color: var(--red); word-spacing: -0.1em; letter-spacing: -0.01em; }
+.lab { font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.1; }
+/* Kalnia's swash 2 and 7 read as «Z»: digits inside Kalnia are set in Fraunces Cartell Black (as the slides do). */
+.num { font-family: 'Cartell', serif; font-weight: 900; letter-spacing: -0.01em; }
+.title { font-size: 40mm; line-height: 0.9; white-space: nowrap; }
+.sticker { display: block; width: 100%; height: auto; }
+
+/* The poster-red stamp: a thin red pill, slightly turned. */
+.stamp { border: 0.9mm solid var(--red); border-radius: 999px; text-align: center; white-space: nowrap; rotate: -5deg; }
+
+/* The mark at the foot: the title lockup, the date and place, the Barrakudes logo. */
+.mark { margin-top: auto; padding-top: 5mm; display: flex; align-items: center; justify-content: space-between; gap: 8mm; }
+.mark .t { display: grid; gap: 2.4mm; }
+.mark .t b { font-size: 11mm; line-height: 1; }
+.mark .t span { font-weight: 800; font-size: 6.6mm; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.1; }
+.mark svg { width: 23mm; height: 23mm; display: block; flex: none; }
+
+/* ---------- La barra ---------- */
+.barra .head { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 6mm; }
+.barra .head .title { font-size: 37mm; }
+.barra .head .lead { grid-column: 1 / -1; }
+.barra .head .stamp { grid-column: 2; grid-row: 1; padding: 2.2mm 6mm 3.2mm; font-size: 9.2mm; line-height: 1; margin: 4mm 2mm 0 0; }
+.barra .lead { margin-top: 4mm; font-size: 8.2mm; line-height: 1.3; }
+.barra .menu { margin-top: 5.5mm; display: grid; }
+.barra .grp { font-size: 8mm; padding-bottom: 1.6mm; border-bottom: var(--line) solid var(--ink); margin-bottom: 1mm; }
+.barra .grp ~ .grp { margin-top: 4.5mm; }
+/* A row: the sticker, the name with dot leaders to the price; under them, the kinds (and the Combinat's Red Bull). */
+.barra .item { display: grid; grid-template-columns: 18mm 1fr auto; grid-template-rows: auto auto; column-gap: 6mm; align-items: baseline; padding: 0.9mm 0; }
+.barra .item .sticker { grid-row: 1 / -1; grid-column: 1; align-self: center; }
+.barra .item .line { grid-column: 2; display: flex; align-items: baseline; gap: 4mm; min-width: 0; }
+.barra .item .n { font-weight: 500; font-size: 12.4mm; line-height: 1.06; white-space: nowrap; }
+.barra .item .dots { flex: 1; min-width: 8mm; border-bottom: 0.9mm dotted var(--ink); opacity: 0.55; }
+.barra .item .p { grid-column: 3; text-align: right; font-weight: 900; font-size: 14mm; line-height: 1.06; white-space: nowrap; }
+.barra .item .kinds { grid-column: 2 / -1; grid-row: 2; font-size: 5.6mm; line-height: 1.16; text-wrap: pretty; }
+.barra .item.has-extra .kinds { grid-column: 2; }
+.barra .item .x { grid-column: 3; grid-row: 2; align-self: start; text-align: right; font-weight: 700; font-size: 5.6mm; line-height: 1.16; white-space: nowrap; }
+
+/* ---------- Els cartrons ---------- */
+.cartrons .kind { display: grid; grid-template-columns: 32mm 1fr auto; column-gap: 7mm; align-items: center; }
+.cartrons .kind .lab { font-size: 10.5mm; }
+.cartrons .kind p { font-size: 8mm; line-height: 1.25; margin-top: 1.6mm; text-wrap: balance; }
+.cartrons .kind .price { font-size: 30mm; line-height: 0.9; white-space: nowrap; word-spacing: -0.15em; }
+.cartrons .normal { margin-top: 10mm; }
+.cartrons .especial { margin-top: 9mm; padding-top: 8mm; border-top: var(--line) solid var(--ink); }
+
+/* The night, top to bottom: the normal card's price before each Quina as a bar, its two sides as two blue panels,
+   the special card's two quines as pink bands, the Descans between them. */
+.cartrons .night { margin-top: 7mm; display: grid; grid-template-columns: 26mm 46mm 1fr; column-gap: 5mm; row-gap: 1.8mm; }
+.cartrons .face { grid-column: 1; display: grid; place-content: center; justify-items: center; gap: 0.5mm;
+  border: 0.7mm solid var(--ink); border-radius: 3.5mm; }
+.cartrons .face .lab { font-size: 5.6mm; letter-spacing: 0.05em; }
+.cartrons .face .num { font-size: 19mm; line-height: 0.9; }
+.cartrons .q { grid-column: 2; align-self: center; font-weight: 500; font-size: 11mm; line-height: 1; white-space: nowrap; }
+.cartrons .bar { grid-column: 3; display: flex; align-items: center; gap: 4mm; height: 15.4mm; }
+.cartrons .bar i { display: block; height: 11mm; border: 0.6mm solid var(--ink); border-radius: 1.6mm; flex: none; }
+.cartrons .bar b { font-size: 14mm; line-height: 1; white-space: nowrap; word-spacing: -0.15em; }
+.cartrons .band { grid-column: 1 / -1; display: flex; align-items: center; gap: 4mm; height: 17mm; padding: 0 5mm 0 2mm;
+  border: 0.7mm solid var(--ink); border-radius: 3.5mm; }
+.cartrons .band svg { width: 16mm; height: 16mm; flex: none; }
+.cartrons .band .q { font-weight: 500; }
+.cartrons .band .who { margin-left: auto; font-size: 6.4mm; letter-spacing: 0.05em; }
+.cartrons .break { grid-column: 1 / -1; display: flex; align-items: center; gap: 5mm; height: 11mm; }
+.cartrons .break::before, .cartrons .break::after { content: ''; flex: 1; border-top: 0.7mm dashed var(--ink); opacity: 0.5; }
+.cartrons .break span { font-size: 6.6mm; letter-spacing: 0.08em; }

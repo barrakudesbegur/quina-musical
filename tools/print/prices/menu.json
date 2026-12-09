@@ -1,0 +1,30 @@
+{
+  "_source": "The bar's menu for 27 Dec 2026: comandes's production catalog (apps/api/src/seed/quina.ts on comandes origin/main) and docs/event.md › Money. Prices in cents. `kinds` is the small line under the name; `extra` the small line under the price. The cards have their own poster (cartrons).",
+  "groups": [
+    {
+      "name": "Per beure",
+      "items": [
+        { "name": "Aigua", "cents": 150, "sticker": "product-aigua.svg" },
+        { "name": "Refresc", "cents": 200, "sticker": "product-refresc.svg",
+          "kinds": "Coca-Cola, Coca-Cola Zero, Fanta Llimona, Fanta Taronja, Nestea, Aquarius o Red Bull" },
+        { "name": "Clara", "cents": 250, "sticker": "product-clara.svg" },
+        { "name": "Birra", "cents": 250, "sticker": "product-cervesa.svg", "kinds": "Estrella o Daura" },
+        { "name": "Vi blanc", "cents": 300, "sticker": "product-vi-blanc.svg" },
+        { "name": "Combinat", "cents": 500, "sticker": "product-combinat.svg",
+          "kinds": "Ginebra, rom, vodka, Jäger o whisky, amb Coca-Cola, Coca-Cola Zero, Fanta Taronja, Fanta Llimona, Nestea o Tònica",
+          "extra": "Amb Red Bull, +1 €" },
+        { "name": "Xarrup", "cents": 200, "sticker": "product-xarrup.svg", "kinds": "Ginebra, rom, vodka, Jäger o whisky" }
+      ]
+    },
+    {
+      "name": "Per picar",
+      "items": [
+        { "name": "Patates xips", "cents": 150, "sticker": "product-patates-xips.svg", "kinds": "Ruedas o Caseras" },
+        { "name": "Fruits secs", "cents": 100, "sticker": "product-fruits-secs.svg" },
+        { "name": "Crispetes", "cents": 100, "sticker": "product-crispetes.svg" },
+        { "name": "Palitos, fuet i formatge", "cents": 400, "sticker": "product-palitos-fuet-formatge.svg" },
+        { "name": "Bikini", "cents": 350, "sticker": "product-bikini.svg", "kinds": "Pernil, formatge, pernil i formatge o Nutella" }
+      ]
+    }
+  ]
+}

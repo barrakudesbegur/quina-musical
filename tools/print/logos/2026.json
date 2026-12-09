@@ -1,0 +1,15 @@
+{
+  "about": "The 2026 logo sheets beyond the plan's sponsors (tools/print/logos/README.md). `waiting`: businesses the organizers' sheet marks «Esperant» (9 Dec): they get a page after the confirmed ones, to pull out if they don't take part. `print`: a bigger file of a business's logo, for the sheets only (the catalog and the screens keep theirs). `found`: a logo found online for a business with none in the catalog, printed until the organizers confirm it or send theirs; the same fields as a catalog entry's `logo` (tools/logos/prepare.py).",
+  "waiting": [
+    {"id": "casa-begur", "name": "CasaBegur"},
+    {"id": "clara-begur", "name": "Clara Begur"},
+    {"id": "domus", "name": "Domus"},
+    {"id": "turandot", "name": "Turandot"}
+  ],
+  "print": {
+    "can-pere": {"file": "2025:can-pere.png", "note": "last year's file of the same logo, 2.3 times this year's pixels: for the sheets only; the screens keep this year's (D322)"}
+  },
+  "found": {
+    "turandot": {"file": "search:turandot/website-logo-black-xl.png", "note": "their website's logo, the black version (turandot.es, 9 Dec); already on transparency"}
+  }
+}

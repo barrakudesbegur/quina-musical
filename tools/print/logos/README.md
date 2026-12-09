@@ -1,0 +1,61 @@
+# Logo sheets: every collaborator, one per page
+
+Sheets to hang around the venue, one business per A4 landscape page, its logo as big as fits inside 18 mm margins
+(copy-shop printers don't print to the edge). Nothing else is on the page: no title, no page number (the user, 9 Dec:
+"each in a page in big").
+
+```sh
+node tools/print/logos/make.ts [--plan data/editions/2026.plan.json]
+```
+
+It writes `temp/print-<year>/logos-colaboradors-A4.pdf`, its 60 dpi previews in `temp/print-<year>/preview/`, and
+`logos-colaboradors-A4.md`: each page, who it is, why it's there, and its logo's resolution on paper.
+
+## Who gets a page
+
+- **First, the year's sponsors:** every sponsor in the plan, `data/editions/<year>.plan.json`, by name.
+- **Then, the businesses still waiting for an answer:** the ones the organizers' sheet marks «Esperant», by name.
+  - They're listed in `<year>.json` here, under `waiting`. They don't go in the plan until they confirm.
+  - Their pages come last, so they're easy to pull out. The user: "include the confirmed but also the pending, and in
+    case they fail on the last moment, we simply discard their sheet".
+- A business that confirms moves from `waiting` to the plan (see `tools/logos/README.md`).
+
+## Which logo
+
+- **A sponsor:** its transparent logo, `temp/logos-<year>/transparent/<id>.png`, from the logos tool.
+  - Run `npm run logos -- data/businesses.json --plan data/editions/<year>.plan.json` first.
+  - Those crops already drop addresses, phones and social handles.
+- **A waiting business:** its catalog logo (`data/businesses.json`), prepared the same way into
+  `temp/print-<year>/logos-extra/`.
+- **No logo in the catalog:** a logo found online, if `<year>.json` has one under `found`.
+  - It takes the same fields as a catalog entry's `logo`, with its file in `temp/logos-<year>/candidates/<id>/`.
+  - It prints until the organizers confirm it or send theirs. Its page says «found online» in the list.
+- **Nothing at all:** the business's name, large, in black Fraunces Cartell Black.
+
+## Print quality
+
+- Each logo's resolution is worked out at its size on paper.
+- Under 190 dpi, the logo is upscaled with Lanczos to 200 dpi, so it prints soft rather than as visible pixels.
+- Over 300 dpi, it's shrunk to 300 dpi, to keep the PDF small. `resample.py` does both, on premultiplied alpha, so no
+  fringe shows round the logo.
+- A soft logo needs a bigger file: ask the business for its original, then point its catalog entry at it.
+  - A bigger file of the same logo that the screens shouldn't use (last year's, while D322 keeps this year's) goes in
+    `<year>.json` under `print`: the sheets use it, the catalog and the stickers don't. 2026: Can Pere.
+
+## File size
+
+The PDF goes to the copy shop by email, so it's kept small (2026: 21 MB for 88 pages) with no visible loss at print size.
+- The page is white, so `resample.py` flattens each logo onto white: no transparency in the PDF.
+- A logo in flat colours (most) is saved as a 256-colour palette PNG, when that changes nothing visible (PSNR ≥ 42 dB).
+  JPEG would ring round its flat edges.
+- Any other (a photo, a gradient, a watercolour) is the smaller of a lossless PNG and a JPEG at quality 92 with no
+  chroma subsampling.
+- Chrome keeps a JPEG as it is, but stores every other image as raw RGB. `compact.py` stores those again as indexed
+  images: the same pixels, a fraction of the bytes. Chrome's own PDF stays in `temp/print-<year>/src/`.
+
+## Before the copy shop
+
+- Look at every page's preview. Watch for clipping, leftover background, a white box behind a logo, or a halo.
+- The page itself stops the render if a font or an image didn't load, if a name doesn't fit, or if anything is
+  inside the margin.
+- Print at 100 % ("actual size"), on white paper.
