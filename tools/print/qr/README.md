@@ -9,16 +9,18 @@ laminated and taped in its place.
 The cards use the player app's type (`packages/ui`: Londrina Solid, Nunito) in plain black on white. A card lies flat
 on a long table with people on both sides, so it reads the same after a half turn:
 
-- at each end, the table's number (Londrina Solid 400) with «TAULA» (Nunito 900, 17 pt, spaced capitals) under it. Each
-  end is the right way up for the people on its own side: the bottom one as printed, the top one turned 180°;
+- at each end, «TAULA» (Nunito 900, 17 pt, spaced capitals) next to the QR, then the place's name (Londrina Solid 400)
+  nearer the card's edge. Each end is the right way up for the people on its own side: the bottom one as printed, the
+  top one turned 180°. Every name is one size, the largest that fits its room (about 30 mm type, 21 mm capitals); only
+  a name too wide for the card at that size would shrink, and none does today;
 - in the middle, the QR, bare on the paper;
 - along each side of the QR, one short line turned 90°, in the user's words and capitals: «APP QUINA» and «DEMANA A
   BARRA», their letters' tops towards the QR. «APP QUINA» (on the right as printed) reads bottom to top, «DEMANA A
   BARRA» (on the left) top to bottom, which is bottom to top for the people across. Both are one size, Nunito 900, as
   large as the QR's height and the strip beside it allow (about 18 pt; «DEMANA A BARRA» runs the QR's full height).
 
-The bar's cards say «BARRA» at each end, with no title, since the word says what it is. A spare has an empty field at
-each end, for the team to write the place on with a marker. No event footer and no small code: the cards hang at the
+The bar's cards say «TAULA» over «BARRA» at each end. A spare has «TAULA» at each end over an empty space, where the
+team writes the place by hand with a marker. No event footer and no small code: the cards hang at the
 event, and the spares are told apart by what's written on them.
 
 Every QR encodes the mapping's `link` with its code (`https://quina.barrakudesbegur.org/26/t/a1`). It is drawn by the
@@ -38,8 +40,8 @@ It writes `temp/print-2026/qr-taules-A4.pdf` (and the `.html` it prints) and its
 - the only fonts are the app's, Londrina Solid and Nunito, embedded;
 - nothing prints within 8 mm of a card's edge.
 
-The page itself also refuses to render if a font fails to load, if a number overflows, or if a word, a side line or a
-field comes within 1.5 mm of the QR's box (its quiet zone included).
+The page itself also refuses to render if a font fails to load, if a number overflows, or if a title, a name or a side
+line comes within 1.5 mm of the QR's box (its quiet zone included).
 
 ## Adding a place
 

@@ -2,9 +2,10 @@
 // A4 portrait sheet with no gutters (two guillotine cuts per sheet), in the mapping's order, in the player app's type
 // (Londrina Solid, Nunito) in plain black on white. A card lies flat on a long table with people on both sides, so it is
 // symmetric under a half turn (the user, 9 Dec: "people sits in both sides of the table, so everyone can read it"):
-// - the table's number with «TAULA» under it at each end, each the right way up for the people on its own side (the
-//   bottom one as printed, the top one turned 180°); «BARRA» alone on the bar's cards; an empty field to write the
-//   place on, at each end, on a spare;
+// - at each end «TAULA», then the place's name further from the QR, each the right way up for the people on its own
+//   side (the bottom one as printed, the top one turned 180°): the table's number, «BARRA» on the bar's cards, nothing
+//   on a spare's (the team writes the place there by hand). Every name is one size; only one too wide for the card
+//   shrinks;
 // - the QR in the middle (version 4, error correction Q, bare on the paper: ../qr-svg.ts);
 // - a short line along each side of the QR, turned 90° (the user's words, 9 Dec): «APP QUINA» on one, «DEMANA A BARRA»
 //   on the other. Each faces one side of the table (read with the head tilted left, as a book's spine).
@@ -86,13 +87,12 @@ function qrSvg(code: string): { svg: string; version: number; size: number } {
 
 // ---- A card ----
 
-/** One end: the number with «TAULA» under it (a table), «BARRA» alone (the bar), or a field to write on (a spare). */
+/** One end: «TAULA», then the name (the table's number, «BARRA»), or an empty space to write the place in (a spare). */
 function end(entry: CardCode, far: boolean): string {
   const cls = far ? 'end end--far' : 'end';
-  if (entry.kind === 'spare') return `<div class="${cls}"><div class="write" aria-label="Escriu-hi el lloc"></div></div>`;
-  const title = entry.kind === 'table' ? `<p class="title">Taula</p>` : '';
-  const label = escapeHtml((entry.label ?? '').toUpperCase());
-  return `<div class="${cls}"><div class="label-room"><h1 class="label"><span>${label}</span></h1></div>${title}</div>`;
+  const name =
+    entry.kind === 'spare' ? '' : `<h1 class="label"><span>${escapeHtml((entry.label ?? '').toUpperCase())}</span></h1>`;
+  return `<div class="${cls}"><p class="title">Taula</p><div class="label-room">${name}</div></div>`;
 }
 
 function card(entry: CardCode): string {
@@ -133,19 +133,16 @@ const CSS = `
   .card { position: relative; padding: var(--safe); display: grid; grid-template-rows: 1fr auto 1fr;
     justify-items: center; width: 105mm; height: 148.5mm; overflow: hidden; background: #fff; }
 
-  /* An end, as its readers see it: the number big, «TAULA» under it, the number nearer the QR. The far end is the same
-     turned 180°, for the people across the table. */
-  .end { width: 100%; height: 100%; display: grid; grid-template-rows: 1fr auto; justify-items: center; row-gap: 1.8mm;
-    padding-top: 2.5mm; }
+  /* An end, as its readers see it: «TAULA» next to the QR, the name big under it, nearer the card's edge (the user, 9 Dec:
+     "i want taula title above the table name"). The far end is the same turned 180°, for the people across the table.
+     A spare's name room stays empty, for the place written by hand. */
+  .end { width: 100%; height: 100%; display: grid; grid-template-rows: auto 1fr; justify-items: center; row-gap: 1.6mm;
+    padding-top: 2mm; }
   .end--far { rotate: 180deg; }
-  .label-room { width: 100%; min-height: 0; display: flex; align-items: end; justify-content: center; }
+  .label-room { width: 100%; min-height: 0; display: flex; align-items: start; justify-content: center; }
   .label { margin: 0; font: 400 10px/0.8 'Londrina Solid', sans-serif; letter-spacing: 0.01em; white-space: nowrap; }
   .label span { display: inline-block; }
   .title { margin: 0 -0.22em 0 0; font-size: 17pt; line-height: 1; letter-spacing: 0.22em; text-transform: uppercase; }
-  /* The bar's word, with no title under it, takes the whole end. */
-  .bar .label-room { grid-row: 1 / -1; }
-  /* A spare's place, written by hand on the night: an empty field. */
-  .write { grid-row: 1 / -1; align-self: start; width: 64mm; height: 19mm; border: 0.6mm solid var(--ink); border-radius: 3mm; }
 
   /* The QR, bare on the paper (its quiet zone is the page's white), a line along each side. */
   .middle { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
@@ -162,7 +159,7 @@ const CSS = `
 const SCRIPT = `
   const MM = 96 / 25.4;
   const SAFE_MM = 8;
-  /** Words and fields keep this far off the QR's box (its quiet zone included). */
+  /** Titles, names and side lines keep this far off the QR's box (its quiet zone included). */
   const QR_GAP_MM = 1.5;
   const problems = [];
   await document.fonts.ready;
@@ -170,14 +167,22 @@ const SCRIPT = `
     await document.fonts.load(face, 'A1');
     if (!document.fonts.check(face, 'A1')) problems.push('font not loaded: ' + face);
   }
-  for (const label of document.querySelectorAll('.label')) {
-    const room = label.parentElement.getBoundingClientRect();
+  // The names: one size for all, the largest whose capitals (0.722 em) fit the name's room: the line box (0.8 em) holds
+  // just them, and 1.2 mm is left over them for a round letter's overshoot (a «C» rises past the capitals). Only a name
+  // too wide for its room at that size shrinks to fit it (the user, 9 Dec: "table names that are long, make their font
+  // smaller").
+  const labels = [...document.querySelectorAll('.label')];
+  const nameSize = Math.min(...labels.map((l) => (l.parentElement.getBoundingClientRect().height / MM - 1.2) / 0.8 * MM));
+  const shrunk = [];
+  for (const label of labels) {
     label.style.fontSize = '100px';
     const width = label.querySelector('span').getBoundingClientRect().width;
-    // As wide as its room, its capitals (0.722 em) no taller than it: the line box (0.8 em) holds just them, and 1.2 mm
-    // is left over them for a round letter's overshoot (a «C» rises past the capitals).
-    label.style.fontSize = Math.min(100 * room.width / width * 0.97, (room.height / MM - 1.2) / 0.8 * MM) + 'px';
+    const fits = 100 * label.parentElement.getBoundingClientRect().width / width * 0.97;
+    label.style.fontSize = Math.min(nameSize, fits) + 'px';
+    if (fits < nameSize) shrunk.push(label.textContent + ' ' + (fits / MM).toFixed(1) + ' mm');
   }
+  document.body.dataset.nameMm = (nameSize / MM).toFixed(2);
+  document.body.dataset.shrunk = [...new Set(shrunk)].join(', ');
   for (const card of document.querySelectorAll('.card')) {
     // The side lines: one size for both, the largest at which each runs no longer than the QR's box and its line fits
     // beside the box, QR_GAP_MM off it.
@@ -204,7 +209,7 @@ const SCRIPT = `
       if (r.width === 0 && r.height === 0) continue;
       const gaps = [r.left - box.left, r.top - box.top, box.right - r.right, box.bottom - r.bottom].map((g) => g / MM);
       if (Math.min(...gaps) < SAFE_MM - 0.01) problems.push(card.dataset.code + ': ' + (el.getAttribute('class') ?? el.tagName) + ' is ' + Math.min(...gaps).toFixed(2) + ' mm from the edge');
-      if (el.matches('.label span, .title, .write, .side') && r.left < near.right && r.right > near.left && r.top < near.bottom && r.bottom > near.top) {
+      if (el.matches('.label span, .title, .side') && r.left < near.right && r.right > near.left && r.top < near.bottom && r.bottom > near.top) {
         problems.push(card.dataset.code + ': ' + el.className + ' comes within ' + QR_GAP_MM + ' mm of the QR');
       }
     }
