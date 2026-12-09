@@ -57,6 +57,28 @@ test("a table's QR (D406): /26/t/<id>, never read as a card, whatever its id loo
   assert.equal(settledHref(url('/player/', '?demo=play', '#/26/t/k7m2q'), opts), '/player/?demo=play');
 });
 
+test('the venue\'s printed QRs: /26/t/<code> does what the map says, looked up before comandes\'s id', () => {
+  // A table's code is its table link: the map's comandes id (A1 = zaqts, read from comandes on 9 Dec).
+  assert.deepEqual(parseRoute(url('/26/t/a1'), opts), { kind: 'table', edition: '26', tableId: 'zaqts' });
+  assert.deepEqual(parseRoute(url('/26/t/e5/'), opts), { kind: 'table', edition: '26', tableId: '7j48g' });
+  assert.deepEqual(parseRoute(url('/26/t/B3'), opts), { kind: 'table', edition: '26', tableId: 's0gmy' }, 'a code typed in capitals');
+  assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/c2'), opts), { kind: 'table', edition: '26', tableId: 'cnxzc' }, 'the dev hash');
+  // The bar's and the spares': the app's home, nothing saved (never «No trobem aquesta taula»).
+  assert.deepEqual(parseRoute(url('/26/t/bar-1'), opts), { kind: 'venueQr', edition: '26', code: 'bar-1', qrKind: 'bar' });
+  assert.deepEqual(parseRoute(url('/26/t/bar-3'), opts), { kind: 'venueQr', edition: '26', code: 'bar-3', qrKind: 'bar' });
+  assert.deepEqual(parseRoute(url('/26/t/extra-4'), opts), { kind: 'venueQr', edition: '26', code: 'extra-4', qrKind: 'spare' });
+  assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/extra-1'), opts), { kind: 'venueQr', edition: '26', code: 'extra-1', qrKind: 'spare' });
+  // comandes's own links keep working, and anything else still reaches ordering as it came.
+  assert.deepEqual(parseRoute(url('/26/t/zaqts'), opts), { kind: 'table', edition: '26', tableId: 'zaqts' }, 'A1 by its id');
+  assert.deepEqual(parseRoute(url('/26/t/bar-9'), opts), { kind: 'table', edition: '26', tableId: 'bar-9' }, 'not a code: ordering says it is no table');
+  assert.deepEqual(parseRoute(url('/26/t/f1'), opts), { kind: 'table', edition: '26', tableId: 'f1' });
+  // A code belongs to its edition: another edition's link is that edition's.
+  assert.deepEqual(parseRoute(url('/25/t/a1'), opts), { kind: 'otherEdition', edition: '25', cardId: null, older: true });
+  assert.deepEqual(parseRoute(url('/27/t/bar-1'), { ...opts, edition: '27' }), { kind: 'table', edition: '27', tableId: 'bar-1' }, "next year's app doesn't read this year's map");
+  assert.equal(settledHref(url('/26/t/bar-1'), { edition: '26' }), '/26/', 'the address settles on the home');
+  assert.equal(settledHref(url('/26/t/a1'), { edition: '26' }), '/26/');
+});
+
 test("an order's notification opens it (/26/?order=<id>), and the address drops it", () => {
   assert.deepEqual(parseRoute(url('/26/', '?order=ord_01abc'), opts), { kind: 'order', orderId: 'ord_01abc' });
   assert.deepEqual(parseRoute(url('/player/', '?order=ord_01abc&demo=play'), opts), { kind: 'order', orderId: 'ord_01abc' }, 'development');

@@ -1,8 +1,13 @@
 // Opening the app: which card, table or order a link names. Pure: it reads only the URL parts passed in.
 // - Production links: quina.barrakudesbegur.org/<edition>/<cardId>, for example /26/123 (the printed QR).
-// - A table's QR (D406): /<edition>/t/<tableId>, for example /26/t/k7m2q. The `t/` keeps any id from being read as a
-//   card; the id itself is checked with comandes's own rule where it's used (ordering/logic/table.ts), so the router
-//   stays free of comandes's client.
+// - The venue's printed QRs (amending D406): /<edition>/t/<code>, for example /26/t/a1 or /26/t/bar-1. The code is
+//   looked up in the edition's map (logic/venue-qr.ts) first: a table's code reads as a table link with its comandes
+//   id, the bar's and the spares' open the app's home (`venueQr`). The printed QRs carry codes so what each opens can
+//   change without reprinting, and so places that aren't tables can have QRs too.
+// - A table link with comandes's own id (D406): /<edition>/t/<tableId>, for example /26/t/k7m2q, as comandes builds
+//   them. The `t/` keeps any id from being read as a card; the id itself is checked with comandes's own rule where it's
+//   used (ordering/logic/table.ts), so the router stays free of comandes's client. A last part that is neither a code
+//   nor a table id reaches ordering the same way, which says «No trobem aquesta taula».
 // - An order's push notification: /<edition>/?order=<orderId> (@quina/protocol order-push.ts) opens that order.
 // - Development: the app lives at /player/, so the same routes also work as a hash: /player/#/26/123, #/26/t/k7m2q.
 // - Last year's links: /?c=123 (several c= allowed). They get "Aquest cartró és de l'any passat".
@@ -14,6 +19,7 @@ import { LEGACY, PLAYER_CONFIG } from '../config.ts';
 import { isOpenable, type OpenableDrawer } from './drawers.ts';
 import { isInstallOffer, type InstallOffer } from './install.ts';
 import { isAraView, type AraView } from './tabs.ts';
+import { venueQr, type VenueQrKind } from './venue-qr.ts';
 
 export type Route =
   /** No card in the link. */
@@ -24,8 +30,11 @@ export type Route =
   | { kind: 'otherEdition'; edition: string; cardId: number | null; older: boolean }
   /** Last year's `?c=` link. */
   | { kind: 'legacy'; cardIds: number[] }
-  /** A table's QR (D406): the last part as it came; ordering checks it's a table id (logic/table.ts). */
+  /** A table link (D406): a printed table code's comandes id, or the last part as it came; ordering checks it's a
+   *  table id (logic/table.ts). */
   | { kind: 'table'; edition: string; tableId: string }
+  /** A printed QR that isn't a table's (the bar's, a spare): its code and kind; for now it only opens the app. */
+  | { kind: 'venueQr'; edition: string; code: string; qrKind: Exclude<VenueQrKind, 'table'> }
   /** An order's notification: open that order (if it's this phone's). */
   | { kind: 'order'; orderId: string };
 
@@ -44,9 +53,10 @@ export interface RouterOptions {
 
 const EDITION_RE = /^\d{2}$/;
 const CARD_RE = /^\d{1,4}$/;
-/** The table link's own path segment: `/26/t/<tableId>`. */
+/** The table link's own path segment: `/26/t/<code or tableId>`. */
 export const TABLE_SEGMENT = 't';
-/** What a table link's last part may be at most before ordering checks it (comandes's ids are 5 characters). */
+/** What a table link's last part may be at most: a printed code (logic/venue-qr.ts) or comandes's id (5 characters),
+ *  the same 32 the service worker (sw/routing.ts) serves as the app. */
 const TABLE_RAW_MAX = 32;
 /** The push's `?order=`: comandes's opaque id, letters, digits, `_` and `-`. */
 export const ORDER_PARAM = 'order';
@@ -86,7 +96,12 @@ export function parseRoute(url: UrlParts, { edition, base = PLAYER_CONFIG.devBas
   if (first && EDITION_RE.test(first)) {
     if (second === TABLE_SEGMENT) {
       if (first !== edition) return { kind: 'otherEdition', edition: first, cardId: null, older: Number(first) < Number(edition) };
-      return third && third.length <= TABLE_RAW_MAX ? { kind: 'table', edition: first, tableId: third } : { kind: 'home' };
+      if (!third || third.length > TABLE_RAW_MAX) return { kind: 'home' };
+      // A printed code before comandes's id: no code has an id's shape (the map's tests check it), so neither hides
+      // the other, and a code always does what the map says.
+      const printed = venueQr(first, third);
+      if (printed === null) return { kind: 'table', edition: first, tableId: third };
+      return printed.kind === 'table' ? { kind: 'table', edition: first, tableId: printed.tableId } : { kind: 'venueQr', edition: first, code: printed.code, qrKind: printed.kind };
     }
     if (first === edition && second === undefined) return orderRoute(url.search) ?? { kind: 'home' };
     const id = cardId(second);
@@ -107,7 +122,7 @@ function orderRoute(search: string): Route | null {
 
 /**
  * The address to show once a link has been taken in, so reloading doesn't add a removed card (or save a table, or
- * open an order) again: the card, the table, `c=` and `order=` are dropped, everything else (dev hints such as
+ * open an order) again: the card, the table or printed code, `c=` and `order=` are dropped, everything else (dev hints such as
  * ?demo=) stays.
  */
 export function homeHref(url: UrlParts, { edition, base = PLAYER_CONFIG.devBase }: RouterOptions): string {

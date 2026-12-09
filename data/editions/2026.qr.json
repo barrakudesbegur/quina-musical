@@ -1,0 +1,198 @@
+{
+  "about": [
+    "The 2026 venue's printed QR codes (the user, 9 Dec): one per table of the venue map (A1-E5), the bar's, and spares for places improvised on the night.",
+    "Each QR links to `link` with its `code`; the code never is comandes's table id. The player looks the code up here and does what its entry says.",
+    "`kind`: table (saves `tableId` for orders, as a table link with that id does), bar or spare (for now they only open the app; a later change can give them their own behaviour).",
+    "`label`: printed big on the QR's card, so a player whose app is already open can pick the same table by hand. `tableId`: comandes's id of the table with that label on the Quina's venue map (event quina-2026, read 9 Dec); the «Assaig» event copies the map, so it shares the ids.",
+    "A printed code is never reused for another place: change what it opens here instead."
+  ],
+  "edition": "26",
+  "link": "https://quina.barrakudesbegur.org/26/t/{code}",
+  "codes": [
+    {
+      "code": "a1",
+      "kind": "table",
+      "label": "A1",
+      "tableId": "zaqts"
+    },
+    {
+      "code": "a2",
+      "kind": "table",
+      "label": "A2",
+      "tableId": "780hp"
+    },
+    {
+      "code": "a3",
+      "kind": "table",
+      "label": "A3",
+      "tableId": "0t5ng"
+    },
+    {
+      "code": "a4",
+      "kind": "table",
+      "label": "A4",
+      "tableId": "c5j0p"
+    },
+    {
+      "code": "a5",
+      "kind": "table",
+      "label": "A5",
+      "tableId": "bxh0d"
+    },
+    {
+      "code": "b1",
+      "kind": "table",
+      "label": "B1",
+      "tableId": "6vhab"
+    },
+    {
+      "code": "b2",
+      "kind": "table",
+      "label": "B2",
+      "tableId": "pddrr"
+    },
+    {
+      "code": "b3",
+      "kind": "table",
+      "label": "B3",
+      "tableId": "s0gmy"
+    },
+    {
+      "code": "b4",
+      "kind": "table",
+      "label": "B4",
+      "tableId": "ttqzn"
+    },
+    {
+      "code": "b5",
+      "kind": "table",
+      "label": "B5",
+      "tableId": "nymyv"
+    },
+    {
+      "code": "c1",
+      "kind": "table",
+      "label": "C1",
+      "tableId": "95523"
+    },
+    {
+      "code": "c2",
+      "kind": "table",
+      "label": "C2",
+      "tableId": "cnxzc"
+    },
+    {
+      "code": "c3",
+      "kind": "table",
+      "label": "C3",
+      "tableId": "d1h2g"
+    },
+    {
+      "code": "c4",
+      "kind": "table",
+      "label": "C4",
+      "tableId": "3wb2h"
+    },
+    {
+      "code": "c5",
+      "kind": "table",
+      "label": "C5",
+      "tableId": "ee6pd"
+    },
+    {
+      "code": "d1",
+      "kind": "table",
+      "label": "D1",
+      "tableId": "fc6fv"
+    },
+    {
+      "code": "d2",
+      "kind": "table",
+      "label": "D2",
+      "tableId": "afvfw"
+    },
+    {
+      "code": "d3",
+      "kind": "table",
+      "label": "D3",
+      "tableId": "1qv33"
+    },
+    {
+      "code": "d4",
+      "kind": "table",
+      "label": "D4",
+      "tableId": "bwyse"
+    },
+    {
+      "code": "d5",
+      "kind": "table",
+      "label": "D5",
+      "tableId": "rc8m1"
+    },
+    {
+      "code": "e1",
+      "kind": "table",
+      "label": "E1",
+      "tableId": "zs5ma"
+    },
+    {
+      "code": "e2",
+      "kind": "table",
+      "label": "E2",
+      "tableId": "p7dtk"
+    },
+    {
+      "code": "e3",
+      "kind": "table",
+      "label": "E3",
+      "tableId": "bn14a"
+    },
+    {
+      "code": "e4",
+      "kind": "table",
+      "label": "E4",
+      "tableId": "6jbr1"
+    },
+    {
+      "code": "e5",
+      "kind": "table",
+      "label": "E5",
+      "tableId": "7j48g"
+    },
+    {
+      "code": "bar-1",
+      "kind": "bar",
+      "label": "Barra"
+    },
+    {
+      "code": "bar-2",
+      "kind": "bar",
+      "label": "Barra"
+    },
+    {
+      "code": "bar-3",
+      "kind": "bar",
+      "label": "Barra"
+    },
+    {
+      "code": "extra-1",
+      "kind": "spare",
+      "label": null
+    },
+    {
+      "code": "extra-2",
+      "kind": "spare",
+      "label": null
+    },
+    {
+      "code": "extra-3",
+      "kind": "spare",
+      "label": null
+    },
+    {
+      "code": "extra-4",
+      "kind": "spare",
+      "label": null
+    }
+  ]
+}

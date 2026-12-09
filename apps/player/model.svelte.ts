@@ -449,13 +449,28 @@ export class PlayerApp {
       this.legacy = route;
     } else if (route.kind === 'table') {
       void this.arriveAtTable(route.tableId);
+    } else if (route.kind === 'venueQr') {
+      this.openVenueQr(route);
     } else if (route.kind === 'order') {
       void this.openOrderLink(route.orderId);
     }
   }
 
   /**
-   * A table's QR (D406; UX.md § 4.8): with ordering on, the bar drawer opens on Menú at once (Q5's (a)) while the id
+   * A printed QR that isn't a table's (logic/venue-qr.ts; the user, 9 Dec): the QRs at the bar, and spares for places
+   * improvised on the night. They're there for players to discover and open the app, so for now they open its home and
+   * save nothing, and never say «No trobem aquesta taula». A kind that should do more gets its own case here.
+   */
+  private openVenueQr(route: Extract<Route, { kind: 'venueQr' }>): void {
+    switch (route.qrKind) {
+      case 'bar':
+      case 'spare':
+        return;
+    }
+  }
+
+  /**
+   * A table's QR (D406; UX.md § 4.8), its printed code's comandes id or the id itself: with ordering on, the bar drawer opens on Menú at once (Q5's (a)) while the id
    * is checked against the event's tables and saved (the menu's chip stamps in: `table-saved`, the `added` cue and
    * buzz); an id that isn't the event's saves nothing («No trobem aquesta taula»). With ordering off, a table id is
    * saved for later («Taula desada»). A card's QR and a table's are separate: the table never replaces a card.

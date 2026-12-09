@@ -4,6 +4,7 @@
 //   npm run edition -- upload <file> [--repertoire 2026] [--start "2026-11-27 19:00"] [--cloud https://…] [--yes]
 //   npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--factor <0–1>] [--cloud https://…] [--yes]
 //   npm run edition -- history [<savedAtMs>] [--cloud https://…]
+//   npm run edition -- qr [<map file>] [--api https://…/v1] [--event evt_…] [--key cpk_…]
 // <file> is a plan source (data/editions/2026.plan.json, a GamePlan), an edition file (checked whole with the
 // protocol's checkEdition, then its `plan`), or a backup this tool saved (data/link/backups/…, to undo an upload).
 // - build: the plan source, the repertoire's songs with their pools and its printed card types and cards, in one
@@ -20,6 +21,9 @@
 //   their JPEG XL; with --yes, the plan file gets their /media/ paths.
 // - history: the plans saves replaced in the cloud (the newest 20: when, size, title, rounds, sponsors); with a
 //   savedAtMs, that one saved to data/link/backups/, to restore with `upload <that file> --yes`.
+// - qr: the venue's printed QR map (by default data/editions/2026.qr.json) against comandes's public table list of the
+//   event (production's Quina 2026 by default: qr.ts LIVE): every table code's id is one of its tables, with the label
+//   the map prints. Read-only; it needs the network, so it is never part of the tests.
 // The cloud and the laptop's service token come from apps/cloud/.env.link, as for the link and the media sync.
 // Not yet (U68–U75 are with the user): the cards as uploaded data, a rehearsal reset.
 import fs from 'node:fs';
@@ -30,6 +34,7 @@ import { checkEdition } from '@quina/protocol';
 import { buildEdition } from './build.ts';
 import { logoFiles, uploadLogos } from './logos.ts';
 import { checkPlan, venueTimeMs, withStart, type PlanContext } from './plan.ts';
+import { checkQrMap, fetchLiveTables, LIVE } from './qr.ts';
 import { uploadPlan } from './upload.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -48,6 +53,7 @@ const usage = [
   '       npm run edition -- check|upload <file> [--repertoire NAME] [--start "YYYY-MM-DD HH:MM"] [--cloud https://…] [--yes]',
   '       npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--factor <0–1>] [--cloud https://…] [--yes]',
   '       npm run edition -- history [<savedAtMs>] [--cloud https://…]',
+  '       npm run edition -- qr [<map file>] [--api https://…/v1] [--event evt_…] [--key cpk_…]',
 ].join('\n');
 const fail = (message: string): never => {
   console.error(message);
@@ -171,11 +177,25 @@ async function history(version: string | undefined): Promise<void> {
   console.log(`saved to ${file}. To restore it: npm run edition -- upload ${file} --yes`);
 }
 
+/** The printed QR map against comandes's live table list (qr.ts). */
+async function qr(file: string | undefined): Promise<void> {
+  const mapFile = file === undefined || file.startsWith('--') ? path.join(ROOT, 'data/editions/2026.qr.json') : file;
+  const map = readJson(mapFile);
+  const source = { api: flag('--api') ?? LIVE.api, eventId: flag('--event') ?? LIVE.eventId, clientKey: flag('--key') ?? LIVE.clientKey };
+  const tables = await fetchLiveTables(source);
+  const check = checkQrMap(map, tables);
+  for (const warning of check.warnings) console.warn(`WARN  ${warning}`);
+  for (const error of check.errors) console.error(`ERROR ${error}`);
+  if (check.errors.length > 0) return fail(`${mapFile}: ${check.errors.length} printed QR(s) don't match ${source.eventId}'s tables.`);
+  console.log(`${mapFile}: all ${check.matched} table codes match ${source.eventId}'s ${tables.length} tables (ids and labels).`);
+}
+
 const isEditionFile = (json: unknown): boolean => Boolean(json) && typeof json === 'object' && 'songs' in (json as object) && 'repertoire' in (json as object);
 
 async function main(): Promise<void> {
   const [action, file] = args;
   if (action === 'history') return history(file?.startsWith('--') ? undefined : file);
+  if (action === 'qr') return qr(file);
   if (!file || (action !== 'build' && action !== 'check' && action !== 'upload' && action !== 'logos')) return fail(usage);
   if (action === 'logos') return logos(file);
   if (action === 'build') return build(file);

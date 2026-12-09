@@ -1,0 +1,65 @@
+// The venue's printed QRs (data/editions/2026.qr.json, apps/player/logic/venue-qr.ts; the user, 9 Dec): a QR carries a
+// code, `/26/t/<code>`, and the map says what it opens. A table's code saves that table as a table link with its
+// comandes id does; the bar's and the spares' open the app's home and save nothing, never «No trobem aquesta taula»;
+// and the cloud serves a code's link (dashes included) as the app, so the printed link opens it.
+//   npm run test:e2e:ordering -- q-printed-qr
+// The mock's tables have their own ids (tools/comandes-mock/seed.ts), not production's that the map names, so with
+// ordering on a table's code reads «No trobem aquesta taula» here, as its id would; with ordering off (the dev page
+// without the `&comandes=` hint) the code's id is saved for later, which is what shows the code was looked up.
+import { expect, test, type Page } from '@playwright/test';
+import { Bar } from './h-support.ts';
+import { CLOUD, PLAYER, REAL_STRIPE, comandesHint } from './stack.ts';
+
+test.describe.configure({ mode: 'serial' });
+test.skip(REAL_STRIPE, 'fake payments (the sandbox run is the last test)');
+
+const bar = new Bar();
+
+test.beforeEach(async () => {
+  await bar.reset();
+});
+
+/** The player's toast (components/Toast.svelte). */
+const toast = (page: Page) => page.locator('.toast-slot');
+
+const savedTable = (page: Page): Promise<string | null> =>
+  page.evaluate(() => (JSON.parse(localStorage.getItem('quina.player.v1') ?? '{}') as { table?: string | null }).table ?? null);
+
+test("a table's code with ordering off: its comandes id is saved for later («Taula desada»)", async ({ page }) => {
+  await page.goto(`${PLAYER}#/26/t/b3`);
+  await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 20_000 });
+  await expect(toast(page)).toContainText('Taula desada', { timeout: 20_000 });
+  await expect.poll(() => savedTable(page)).toBe('s0gmy');
+});
+
+test("the bar's and a spare's codes open the home and save nothing, with ordering on or off", async ({ page }) => {
+  for (const [code, hint] of [['bar-2', ''], ['extra-1', ''], ['bar-1', comandesHint()], ['extra-4', comandesHint()]] as const) {
+    await page.goto('about:blank');
+    await page.goto(`${PLAYER}?${hint}#/26/t/${code}`);
+    await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 20_000 });
+    if (hint !== '') await expect(page.getByTestId('corner-bar')).toBeVisible({ timeout: 20_000 });
+    // Long enough for a table link's arrival (the config, the tables) to have shown anything it would.
+    await page.waitForTimeout(2500);
+    await expect(page.locator('.drawer--bar[open]'), `${code}: no bar drawer`).toHaveCount(0);
+    await expect(page.getByTestId('table-unknown'), `${code}: no «No trobem aquesta taula»`).toHaveCount(0);
+    await expect(toast(page), `${code}: no toast`).not.toContainText(/taula/iu);
+    expect(await savedTable(page), `${code}: no table saved`).toBeNull();
+  }
+});
+
+test("the cloud serves a code's link as the app (dashes included), and the address settles on the home", async ({ page }) => {
+  const opened = await page.goto(`${CLOUD}/26/t/extra-4`);
+  expect(opened?.status()).toBe(200);
+  await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(`${CLOUD}/26/`);
+  await page.waitForTimeout(2000);
+  await expect(page.locator('.drawer--bar[open]')).toHaveCount(0);
+  await expect(page.getByTestId('table-unknown')).toHaveCount(0);
+  expect(await savedTable(page)).toBeNull();
+});
+
+test("comandes's own table link still saves its table, with ordering on", async ({ page }) => {
+  await page.goto(`${PLAYER}?${comandesHint()}#/26/t/k7m2q`);
+  await expect(page.locator('.drawer--bar[open] [data-testid="menu"]')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => savedTable(page)).toBe('k7m2q');
+});

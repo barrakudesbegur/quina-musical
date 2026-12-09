@@ -34,7 +34,7 @@ test('the player pages are answered, network first: the root, last year’s ?c= 
 });
 
 test('a table link is a player page too (D406): opened offline, it gets the cached app', () => {
-  for (const path of ['/26/t/k7m2q', '/26/t/k7m2q/', '/26/t/3hx9d', '/25/t/k7m2q', `/26/t/${'x'.repeat(32)}`]) assert.equal(routeOf(page(path), ORIGIN), 'page', path);
+  for (const path of ['/26/t/k7m2q', '/26/t/k7m2q/', '/26/t/3hx9d', '/26/t/a1', '/26/t/bar-1', '/26/t/extra-4', '/26/t/extra-4/', '/25/t/k7m2q', `/26/t/${'x'.repeat(32)}`]) assert.equal(routeOf(page(path), ORIGIN), 'page', path);
   assert.equal(cacheKeyOf('page', `${ORIGIN}/26/t/k7m2q`), SHELL_KEY, 'every page is the one app');
   // not a table link: no id, an id the router wouldn't read, more after it, or not a page load
   for (const path of ['/26/t', '/26/t/', `/26/t/${'x'.repeat(33)}`, '/26/t/k7m2q/x', '/t/k7m2q', '/226/t/k7m2q']) assert.equal(routeOf(page(path), ORIGIN), null, path);
