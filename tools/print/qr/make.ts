@@ -1,11 +1,11 @@
 // The QR cards for the venue (tools/print/qr/README.md): one A6 card per code of data/editions/2026.qr.json, four to an
 // A4 portrait sheet with no gutters (two guillotine cuts per sheet), in the mapping's order, in the player app's type
-// (Londrina Solid, Nunito) in plain black on white. A card lies flat on a long table with people on both sides, so it is
+// (Londrina Solid, Nunito), in black and white only, with light grey cut marks at the paper's edges. A card lies flat on a long table with people on both sides, so it is
 // symmetric under a half turn (the user, 9 Dec: "people sits in both sides of the table, so everyone can read it"):
 // - at each end «TAULA», then the place's name further from the QR, each the right way up for the people on its own
-//   side (the bottom one as printed, the top one turned 180°): the table's number, «BARRA» on the bar's cards, nothing
-//   on a spare's (the team writes the place there by hand). Every name is one size; only one too wide for the card
-//   shrinks;
+//   side (the bottom one as printed, the top one turned 180°): the table's number, or «BARRA» on the bar's cards. Every
+//   name is one size; only one too wide for the card shrinks. A spare's ends are empty (no title either): the team
+//   writes the place there by hand;
 // - the QR in the middle (version 4, error correction Q, bare on the paper: ../qr-svg.ts);
 // - a short line along each side of the QR, turned 90° (the user's words, 9 Dec): «APP QUINA» on one, «DEMANA A BARRA»
 //   on the other. Each faces one side of the table (read with the head tilted left, as a book's spine).
@@ -34,8 +34,13 @@ const MODULE_MM = 1.5;
  * `app` beside the QR's right edge as printed, `order` beside its left. */
 const SIDE = { app: 'APP QUINA', order: 'DEMANA A BARRA' } as const;
 
-/** The app's ink (packages/ui/tokens.css). */
-const INK = '#17132b';
+/** Every word and the QR in pure black: the cards print in black and white only (the user, 10 Dec: "they must be in
+ * black and white, no color"). */
+const INK = '#000000';
+/** The cut marks: a very light grey, only where each cut line meets the paper's edges (the user, 10 Dec: "make the cut
+ * line very light gray, and only on the ends, not the full line"). */
+const CUT_MARK = '#d0d0d0';
+const CUT_MARK_MM = 7;
 
 /** The kinds that get a card; any other (`menu`: the bar's price poster's QR, prices/make.ts) is printed elsewhere. */
 const CARD_KINDS = ['table', 'bar', 'spare'] as const;
@@ -87,11 +92,11 @@ function qrSvg(code: string): { svg: string; version: number; size: number } {
 
 // ---- A card ----
 
-/** One end: «TAULA», then the name (the table's number, «BARRA»), or an empty space to write the place in (a spare). */
+/** One end: «TAULA», then the name (the table's number, «BARRA»); a spare's is empty, to write the place in by hand. */
 function end(entry: CardCode, far: boolean): string {
   const cls = far ? 'end end--far' : 'end';
-  const name =
-    entry.kind === 'spare' ? '' : `<h1 class="label"><span>${escapeHtml((entry.label ?? '').toUpperCase())}</span></h1>`;
+  if (entry.kind === 'spare') return `<div class="${cls}"></div>`;
+  const name = `<h1 class="label"><span>${escapeHtml((entry.label ?? '').toUpperCase())}</span></h1>`;
   return `<div class="${cls}"><p class="title">Taula</p><div class="label-room">${name}</div></div>`;
 }
 
@@ -125,8 +130,7 @@ const CSS = `
     grid-template-rows: 148.5mm 148.5mm; break-after: page; overflow: hidden; }
   .sheet:last-child { break-after: auto; }
   .guides { position: absolute; inset: 0; width: 210mm; height: 297mm; pointer-events: none; }
-  .guides .cut { stroke: #c9c9c9; stroke-width: 0.2; }
-  .guides .tick { stroke: var(--ink); stroke-width: 0.3; }
+  .guides .tick { stroke: ${CUT_MARK}; stroke-width: 0.3; }
 
   /* A card: everything inside the safe inset (copy-shop printers can't print to the edge; cuts drift a little). The two
      ends share what the QR leaves, the same each side. */
@@ -135,7 +139,7 @@ const CSS = `
 
   /* An end, as its readers see it: «TAULA» next to the QR, the name big under it, nearer the card's edge (the user, 9 Dec:
      "i want taula title above the table name"). The far end is the same turned 180°, for the people across the table.
-     A spare's name room stays empty, for the place written by hand. */
+     A spare's ends are empty (no title either), for the place written by hand. */
   .end { width: 100%; height: 100%; display: grid; grid-template-rows: auto 1fr; justify-items: center; row-gap: 1.6mm;
     padding-top: 2mm; }
   .end--far { rotate: 180deg; }
@@ -221,10 +225,10 @@ const SCRIPT = `
   window.printReady = true;
 `;
 
+/** The two cut lines' ends at the paper's edges (the guillotine lines up on them); nothing across the sheet. */
 function guides(): string {
-  const tick = 7;
+  const tick = CUT_MARK_MM;
   return `<svg class="guides" viewBox="0 0 210 297" aria-hidden="true">
-    <line class="cut" x1="105" x2="105" y1="0" y2="297"/><line class="cut" x1="0" x2="210" y1="148.5" y2="148.5"/>
     <line class="tick" x1="105" x2="105" y1="0" y2="${String(tick)}"/><line class="tick" x1="105" x2="105" y1="${String(297 - tick)}" y2="297"/>
     <line class="tick" x1="0" x2="${String(tick)}" y1="148.5" y2="148.5"/><line class="tick" x1="${String(210 - tick)}" x2="210" y1="148.5" y2="148.5"/>
   </svg>`;

@@ -7,7 +7,10 @@
   different.
 - Each QR's 4-module quiet zone is white all round (nothing drawn into it, no coloured piece behind it).
 - The fonts embedded are the app's, Londrina Solid and Nunito, only (no fallback font).
-- Nothing prints within 8 mm of a card's edge, but the cut guides on the cut lines.
+- Nothing prints within 8 mm of a card's edge, but the cut marks on the cut lines.
+- Black and white only: no pixel has any colour, and every card's darkest ink is pure black (the app's navy ink, or a
+  grey, would fail).
+- The cut marks are only at the paper's edges: the cut lines are blank between them (the centre of the sheet included).
 Exits 1 on any failure.
 """
 import argparse
@@ -17,6 +20,7 @@ import sys
 
 import pypdfium2 as pdfium
 import zxingcpp
+from PIL import ImageChops
 from pypdf import PdfReader
 
 MM_PER_PT = 25.4 / 72
@@ -129,6 +133,34 @@ for dpi in (300, 100):
     if len(set(t for t in found[dpi] if t)) != len(codes):
         failures.append(f"{dpi} dpi: {len(set(t for t in found[dpi] if t))} distinct links read, expected {len(codes)}")
 
+# Black and white: at 150 dpi, no pixel's red, green and blue differ by more than anti-aliasing's rounding (2), and each
+# card's darkest pixel is black. The cut lines are blank from 10 mm inside the paper's edges (the marks are 7 mm).
+ink_dpi = 150
+ink_px = ink_dpi / 25.4
+colour_max = 0
+for index in range(len(pdf)):
+    rgb = pdf[index].render(scale=ink_dpi / 72).to_pil().convert("RGB")
+    r, g, b = rgb.split()
+    spread = max(ImageChops.difference(r, g).getextrema()[1], ImageChops.difference(g, b).getextrema()[1],
+                 ImageChops.difference(r, b).getextrema()[1])
+    colour_max = max(colour_max, spread)
+    if spread > 2:
+        failures.append(f"page {index + 1}: coloured ink (channels differ by up to {spread})")
+    grey = rgb.convert("L")
+    for pos in range(4):
+        i = index * 4 + pos
+        if i >= len(codes):
+            continue
+        darkest = grey.crop(card_box(i, ink_dpi)).getextrema()[0]
+        if darkest > 0:
+            failures.append(f"{codes[i]}: its darkest ink is {darkest}, not black (0)")
+    w, h = grey.size
+    margin = round(10 * ink_px)
+    lines = [(round(105 * ink_px) - 2, margin, round(105 * ink_px) + 3, h - margin),
+             (margin, round(148.5 * ink_px) - 2, w - margin, round(148.5 * ink_px) + 3)]
+    if min(grey.crop(box).getextrema()[0] for box in lines) < 250:
+        failures.append(f"page {index + 1}: a cut line is drawn across the sheet (only its ends should be marked)")
+
 fonts: set[str] = set()
 for page in PdfReader(args.pdf).pages:
     resources = page.get("/Resources") or {}
@@ -152,6 +184,7 @@ if stray:
 
 print("\n".join(details))
 print(f"fonts: {', '.join(sorted(fonts))}")
+print(f"colour: channels differ by at most {colour_max} on any pixel (0 is pure grey); every card's darkest ink is black")
 if quiet_min:
     print(f"quiet zones: {len(quiet_min)} checked 4 modules wide, darkest pixel {min(quiet_min)} (255 is white); "
           f"module {sum(module_mm) / len(module_mm):.3f} mm as read at 300 dpi")
@@ -159,5 +192,5 @@ print(f"300 dpi: {sum(1 for t in found[300] if t)}/{len(codes)} read; 100 dpi: {
 if failures:
     print("FAILED:\n  " + "\n  ".join(failures), file=sys.stderr)
     sys.exit(1)
-print(f"OK: {len(codes)} distinct codes, each its mapping's link at its card's place, at 300 and 100 dpi; quiet zones white; fonts embedded; "
+print(f"OK: {len(codes)} distinct codes, each its mapping's link at its card's place, at 300 and 100 dpi; quiet zones white; black and white only; cut marks only at the edges; fonts embedded; "
       f"nothing within {SAFE_MM:g} mm of a card's edge")

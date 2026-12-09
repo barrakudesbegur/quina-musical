@@ -1,13 +1,14 @@
 # The QR cards for the tables
 
-One A6 card per code of [`data/editions/2026.qr.json`](../../../data/editions/2026.qr.json): the 25 tables (A1–E5),
-the bar's three and four spares. Codes of any other kind get no card: `preus-barra` (kind `menu`) is the bar's price
+One A6 card per code of [`data/editions/2026.qr.json`](../../../data/editions/2026.qr.json): the 25 tables (A1–E5), the
+bar's three and four spares. Codes of any other kind get no card: `preus-barra` (kind `menu`) is the bar's price
 poster's QR (../prices/). There are four cards to an A4 portrait sheet with no gutters, so each sheet needs just two
-guillotine cuts, along the light centre lines (the black ticks mark them at the paper's edges). Each card is then
-laminated and taped in its place.
+guillotine cuts, through the centre of the sheet. Only their ends are marked: 7 mm ticks in a very light grey
+(`#d0d0d0`) where each cut line meets the paper's edges. Each card is then laminated and taped in its place.
 
-The cards use the player app's type (`packages/ui`: Londrina Solid, Nunito) in plain black on white. A card lies flat
-on a long table with people on both sides, so it reads the same after a half turn:
+The cards use the player app's type (`packages/ui`: Londrina Solid, Nunito), in black and white only: every word and the
+QR are pure black `#000000`. A card lies flat on a long table with people on both sides, so it reads the same after a
+half turn:
 
 - at each end, «TAULA» (Nunito 900, 17 pt, spaced capitals) next to the QR, then the place's name (Londrina Solid 400)
   nearer the card's edge. Each end is the right way up for the people on its own side: the bottom one as printed, the
@@ -19,9 +20,9 @@ on a long table with people on both sides, so it reads the same after a half tur
   BARRA» (on the left) top to bottom, which is bottom to top for the people across. Both are one size, Nunito 900, as
   large as the QR's height and the strip beside it allow (about 18 pt; «DEMANA A BARRA» runs the QR's full height).
 
-The bar's cards say «TAULA» over «BARRA» at each end. A spare has «TAULA» at each end over an empty space, where the
-team writes the place by hand with a marker. No event footer and no small code: the cards hang at the
-event, and the spares are told apart by what's written on them.
+The bar's cards say «TAULA» over «BARRA» at each end. A spare has no title and no name: its ends are empty, and the team
+writes the place there by hand with a marker. No event footer and no small code: the cards hang at the event, and the
+spares are told apart by what's written on them.
 
 Every QR encodes the mapping's `link` with its code (`https://quina.barrakudesbegur.org/26/t/a1`). It is drawn by the
 shared `../qr-svg.ts` with nothing in its middle, at version 4 and error correction Q: a quarter of the code can be dirty
@@ -37,6 +38,8 @@ It writes `temp/print-2026/qr-taules-A4.pdf` (and the `.html` it prints) and its
 
 - every QR, rendered at 300 and at 100 dpi, decodes to exactly its code's link, on its card, at version 4 and Q;
 - each QR's 4-module quiet zone is white all round;
+- black and white only: no pixel has any colour, and every card's darkest ink is black;
+- the cut lines are blank across the sheet, marked only at the paper's edges;
 - the only fonts are the app's, Londrina Solid and Nunito, embedded;
 - nothing prints within 8 mm of a card's edge.
 
