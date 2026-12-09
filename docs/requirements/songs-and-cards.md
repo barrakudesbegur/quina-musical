@@ -153,5 +153,10 @@ _From event.md › The cards, Players' phones; the decisions doc › Player app.
 - The edition tag is the same as the Game plan's edition, so phones keep each year's cards apart.
 - Last year's links show "Aquest cartró és de l'any passat".
 - The QR keeps its own white background, so it scans on any paper colour.
-- **A table's QR** is another kind of link, `quina.barrakudesbegur.org/26/t/<tableId>` with comandes's table id (D406), for example `/26/t/k7m2q`, on its own path so it's never read as a card. The id is 5 lowercase Crockford base32 characters, unique within an event and kept when the venue map is copied, so the printed table QRs also work at the «Assaig» rehearsal and later events. See [screens.md › Player app](screens.md#player-app) (Ordering). **Not built yet.**
+- **A table's QR** is another kind of link, on its own path so it's never read as a card: `quina.barrakudesbegur.org/26/t/<code>`, lowercase. There is one per table of the venue map (`a1`…`e5`), the bar's (`bar-1`…`bar-3`), spares for places improvised on the night (`extra-1`…`extra-4`), and the bar's price poster's (`preus-barra`), which opens the bar's menu (D601).
+  - The QR map, data/editions/2026.qr.json, says what each code opens. A table's code saves that table's comandes id (D406), and the others only open the app (the menu for `preus-barra`).
+  - The label printed big on the QR's card lets a player whose app is already open pick the same table by hand.
+  - A printed code is never reused; what it opens changes in the map (a deploy).
+  - `npm run edition -- qr` checks the table codes. comandes's own `/26/t/<tableId>` links still work. See [screens.md › Player app](screens.md#player-app) (Ordering).
+  - **Built (cb6a0baa, 1a4f7213).** The cards are printed by tools/print/qr (A6, four per A4 sheet).
 - The address points at the new app since 25 Nov (D76); last year's app lives on at its GitHub Pages address. A printed card is checked against it once the cards are printed.
