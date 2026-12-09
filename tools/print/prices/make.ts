@@ -83,7 +83,7 @@ const NORMAL = cardType('normal');
 const ESPECIAL = cardType('especial');
 
 /** The app's icons (packages/ui/icons/line.ts), as the projector draws them: the Especial's star, the Desgraciat's sad face. */
-const icon = (name: 'star' | 'sad-face', cls: string): string =>
+const icon = (name: 'star' | 'sad-face' | 'plus', cls: string): string =>
   `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINE_ICONS[name].map(pathOf).join('')}"/></svg>`;
 /** packages/ui's MiniCard: a card type drawn small in its paper colour, with the star on the especial. */
 const miniCard = (star: boolean): string =>
@@ -201,26 +201,31 @@ async function menuQr(): Promise<{ svg: string; url: string; version: number; si
  * doesn't count) in white cells «Quina N», 1–5 down the left column and 6–10 down the right (option E2, the user's pick
  * of 9 Dec); the especial card's carries its fixed price on the gold tag and its two quines, in the night's order, as
  * the projector's pills. The ten prices all have two decimals («15,00 €», «9,00 €»: the user, 9 Dec, "the prices have
- * different lengths and numbers are hard to compare"), so, right-aligned in Nunito's equal-width figures, their
- * commas and «€» line up down each column. */
+ * different lengths and numbers are hard to compare"). The user's edits of 10 Dec: whole euros show no decimals
+ * («15 €»), the others their cents smaller («13,50 €»); the euros sit right-aligned in Nunito's equal-width figures
+ * and the cents and «€» in a box of the same width in every price, so the euros' units line up down each column. */
+/** The line under «CARTRÓ NORMAL»: the one card plays every regular quina up to Quina 10 (the user, 10 Dec, picks it
+ * from five; temp/print-2026/cartrons-lines.png shows them). */
+const CARD_LINE = 'Juga totes les quines fins a la 10';
+
 function cartrons(size: Size): string {
   const quines = Array.from({ length: REGULAR_QUINES }, (_, i) => i + 1);
-  // The cents in their own span, smaller and softer (the user, 9 Dec: "make the cents a bit more faded (or smaller)").
   const priceBefore = (n: number) => {
     const cents = NORMAL.priceCents * (REGULAR_QUINES - n + 1);
-    return `${String(Math.floor(cents / 100))}<span class="cts">,${String(cents % 100).padStart(2, '0')}</span> €`;
+    const rest = cents % 100;
+    return `<span class="eur">${String(Math.floor(cents / 100))}</span><span class="tail">${rest === 0 ? '' : `<span class="cts">,${String(rest).padStart(2, '0')}</span>`}\u00a0€</span>`;
   };
   const prices = quines.map((n) => `<div class="q"><span>Quina ${String(n)}</span><b class="p">${priceBefore(n)}</b></div>`);
   return page('Preus cartrons · 3a Quina Quina!', size, 'cartrons', `
   <h1 class="title gt">Preus dels cartrons</h1>
   <div class="bands">
     <section class="band normal" style="--type: ${NORMAL.color}">
-      <div class="top">${miniCard(false)}<div><h2 class="gt name">Cartró normal</h2><p class="rule">−${esc(euros(NORMAL.priceCents))} per cada quina jugada</p></div></div>
+      <div class="top">${miniCard(false)}<div><h2 class="gt name">Cartró normal</h2><p class="rule">${esc(CARD_LINE)}</p></div></div>
       <div class="prices">${prices.join('')}</div>
     </section>
     <section class="band especial" style="--type: ${ESPECIAL.color}">
       <div class="top">${miniCard(true)}<h2 class="gt name">Cartró especial</h2><span class="tag gt">${esc(euros(ESPECIAL.priceCents))}</span></div>
-      <div class="plays"><span class="pill">${icon('sad-face', 'sad')}Quina del Desgraciat</span><span class="pill">${icon('star', 'star')}Quina Especial</span></div>
+      <div class="plays"><span class="pill">${icon('sad-face', 'sad')}Quina Desgraciat</span>${icon('plus', 'plus')}<span class="pill">${icon('star', 'star')}Quina Especial</span></div>
     </section>
   </div>`, CARDS_CSS);
 }

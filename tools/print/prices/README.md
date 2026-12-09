@@ -4,19 +4,17 @@ The two posters that hang at the bar: «Preus barra» and «Preus cartrons».
 
 - **«Preus barra»** uses the Barrakudes theme (the user, 9 Dec): Londrina Solid only, black ink with orange details (`#ff8200`, and `#c45a00` for orange words that must be read). That is `barrakudes.css`, loaded over `poster.css`, whose layout it keeps.
 - **«Preus cartrons»** uses the player app's look on white paper (option E, the user's pick of 9 Dec), from `cartrons.css` alone:
-  - the gold outlined title «PREUS DELS CARTRONS»;
+  - the outlined title «PREUS DELS CARTRONS», filled in the Barrakudes orange `#ff8200` (the user, 10 Dec);
   - a band per card type in the colour of the paper it prints on, with the app's MiniCard drawing and the card's name in outlined Londrina, the same size on both bands;
+  - under «CARTRÓ NORMAL», one line saying the card plays every quina up to the 10 (`CARD_LINE` in `make.ts`; the five lines offered on 10 Dec are drawn side by side in `temp/print-2026/cartrons-lines.png`);
   - the normal card's band lists its price before each Quina in white cells «Quina N», 1–5 down the left column and 6–10 down the right (option E2, picked 9 Dec);
-  - the especial card's band carries its fixed price on the app's gold price tag («5 €») and its two quines as the projector's pills, which fill the band's width;
-  - Londrina Solid only for the title, the names, the price tag and the pills, Nunito for the rest, both from `node_modules/@fontsource`; the star and the sad face come from `packages/ui/icons/line.ts`.
+  - the especial card's band carries its fixed price on the app's gold price tag («5 €») and its two quines as the projector's pills, «QUINA DESGRACIAT» + «QUINA ESPECIAL», with a «+» between them, filling the band's width;
+  - Londrina Solid only for the title, the names, the price tag and the pills, Nunito for the rest, both from `node_modules/@fontsource`; the star, the sad face and the plus come from `packages/ui/icons/line.ts`.
 
   The ten prices are made to be compared (the user, 9 Dec: "the prices have different lengths and numbers are hard to compare … too blocky"):
-  - they are Nunito 800 at 18 mm, lighter than the Londrina 900 they replaced;
-  - each has two decimals («15,00 €», «9,00 €»), written by `make.ts`;
-  - they are right-aligned in their cells. Nunito's digits all have one width (the Fontsource cut has no `tnum` feature, and needs none), so the commas and the «€» line up down each column;
-  - the cents («,00», «,50») are smaller (14 mm) and in a softer ink (55 %), so the eye reads 15, 13, 12… first (the user: "make the cents a bit more faded (or smaller)"). Being the same width in every price, they keep the alignment.
-
-  Only the header pieces have black outlines (the user, 10 Dec: "dont use black borders (except on the header elements (card icon, card name stroke, price tag on special))"): the title, the MiniCards, the outlined names and the 5 € tag. The bands, the price cells and the pills have none: they stand apart by their fills, and the bands keep their own darker bottom edge.
+  - they are Nunito 800 at 16 mm, lighter than the Londrina 900 they replaced;
+  - whole euros show no decimals («15 €», «9 €»); the others' cents are smaller, at 70 % (11.2 mm), in the same ink («13,50 €») (the user, 10 Dec);
+  - the euros' units line up down each column: Nunito's digits all have one width (the Fontsource cut has no `tnum` feature, and needs none), the euros sit right-aligned, and what follows them (the cents and «€») sits in a box as wide as «,50 €» in every price. So every price ends at the same place, and a whole price's «€» follows its number.
 
 They carry no event footer, because they hang at the event itself. Each poster comes as A3 portrait, to hang, and as the same design at A4 portrait. Both are vector. The cards poster's outlined Londrina (the title, the names, the price tag) reaches the PDF as vector glyphs in Type3 fonts, which is how Chrome writes stroked text.
 
