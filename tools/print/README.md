@@ -26,8 +26,8 @@ The shared pictures are in `assets/`:
 - `product-*.svg`: comandes's sticker drawings, unchanged, from `design/illustrations/` at comandes `origin/main`
   7faad83c (9 Dec 2026); see that folder's README and manifest.json. Copy a new one from there the same way.
 
-`qr-svg.ts` draws the printed QRs (the table cards' and the bar poster's): error correction H, vector modules, the
-player app's icon on a white pad, a 4-module quiet zone.
+`qr-svg.ts` draws the printed QRs (the table cards' and the bar poster's): error correction Q, vector modules, nothing
+in the middle, a 4-module quiet zone.
 
 ## How a sheet is made
 

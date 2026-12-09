@@ -11,7 +11,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { CARD_TYPES } from '../../../apps/cards/src/config.ts';
-import { QUIET_MODULES, qrSvg } from '../qr-svg.ts';
+import { ERROR_CORRECTION, QUIET_MODULES, qrSvg } from '../qr-svg.ts';
 import { LINE_ICONS, pathOf } from '../../../packages/ui/icons/line.ts';
 
 const run = promisify(execFile);
@@ -24,11 +24,6 @@ type Size = (typeof SIZES)[number];
  * black and orange); the cards', the app's look (option E, the user's pick of 9 Dec). */
 const BAR_CSS = ['poster.css', 'barrakudes.css'];
 const CARDS_CSS = ['cartrons.css'];
-/** How the cards' poster lists the normal card's ten prices (the user dropped option E's triangle of balls, 9 Dec, and
- * hasn't said what replaces it): 'balls' (E1, the default), each Quina's ball with its price under it, 1–5 over 6–10
- * as on the projector's doors screen; 'cells' (E2), white cells «Quina N» + price, 1–5 and 6–10 in two columns.
- * Both are built until the user picks; then the other goes. */
-type PriceList = 'balls' | 'cells';
 
 /** The arrow from the ordering line to the QR: a line that stretches to the QR, and the slides' arrowhead. */
 const ARROW = `<span class="arrow" aria-hidden="true"><i></i><svg viewBox="0 0 18.6 28.8"><path d="M0 0L18.6 14.4L0 28.8Z" fill="currentColor"/></svg></span>`;
@@ -36,10 +31,11 @@ const ARROW = `<span class="arrow" aria-hidden="true"><i></i><svg viewBox="0 0 1
 /** The QR mapping, and the code of the poster's QR: the player opens the bar's menu for it (kind `menu`). */
 const MAPPING = 'data/editions/2026.qr.json';
 const MENU_CODE = 'preus-barra';
-/** A module's printed size on the A3 sheet: version 6 is 41 modules, a 69.7 mm symbol (49.3 mm on the A4). */
-const QR_MODULE_MM = 1.7;
-/** The space between the title's baseline and the ordering line's capitals, mm on the A3. */
-const HEAD_GAP_MM = 9;
+/** The QR symbol's side on the A3 sheet (49.3 mm on the A4); its modules are what it leaves (version 5 at Q: 37 modules,
+ * 1.88 mm each). It kept its size when the app's icon left its centre and the error correction went from H to Q. */
+const QR_SYMBOL_MM = 69.7;
+/** The least space between the head's rows (the title, the badge, the ordering line), mm on the A3. */
+const HEAD_GAP_MM = 4;
 
 /** The night's regular quines: the normal card costs its per-quina price × the regular quines still to play. */
 const REGULAR_QUINES = 10;
@@ -104,28 +100,28 @@ const CHECKS = `
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   const head = sheet.querySelector('.head');
   if (head !== null) {
-    // The bar's head: the title's cap top on the QR's top module row, the ordering line's baseline on its bottom one.
-    // .words is the symbol's height (CSS) and trims its text to cap height and baseline (text-box); the title is sized
-    // here so the gap between it and the line is data-gap-mm (HEAD_GAP_MM) of the A3 design. Then both edges are measured.
+    // The bar's head: the title's cap top on the QR's top module row, the ordering line's baseline on its bottom one,
+    // the badge between them. .words is the symbol's height (CSS), spreads its three rows apart and trims its text to
+    // cap height and baseline (text-box). The title, one line, is sized here to the width beside the QR. Then both
+    // edges are measured, and the rows must stay at least data-gap-mm (HEAD_GAP_MM) of the A3 design apart.
     if (!CSS.supports('text-box', 'trim-both cap alphabetic')) console.error('text-box is not supported: the head cannot align');
     const title = head.querySelector('.title');
     const line = head.querySelector('.order .say');
+    const words = head.querySelector('.words');
     const modules = head.querySelector('svg.qr path').getBoundingClientRect();
     const pxPerMm = modules.height / Number(head.dataset.symbolMm);
-    const gap = Number(head.dataset.gapMm) * pxPerMm;
     title.style.fontSize = '100mm';
-    const h100 = title.getBoundingClientRect().height;
-    // Any ink above the title's capitals (an outline) is kept inside the block by .words' top padding (0 today).
-    const words = head.querySelector('.words');
-    const scale = words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).height);
-    const inkAbove = parseFloat(getComputedStyle(words).paddingTop) * scale;
-    const room = modules.height - inkAbove - head.querySelector('.order').getBoundingClientRect().height - gap;
-    title.style.fontSize = (100 * room / h100).toFixed(3) + 'mm';
+    const w100 = title.getBoundingClientRect().width;
+    const size = 100 * words.getBoundingClientRect().width / w100;
+    title.style.fontSize = size.toFixed(3) + 'mm';
     const t = title.getBoundingClientRect();
     const l = line.getBoundingClientRect();
-    const off = [t.top - inkAbove - modules.top, l.bottom - modules.bottom].map((d) => d / pxPerMm);
+    const off = [t.top - modules.top, l.bottom - modules.bottom].map((d) => d / pxPerMm);
     if (Math.max(...off.map(Math.abs)) > 0.2) console.error('the head misses the QR by ' + off.map((d) => d.toFixed(2)).join(' / ') + ' mm');
-    console.log('head: title ' + (100 * room / h100).toFixed(2) + ' mm; top ' + off[0].toFixed(3) + ' mm, bottom ' + off[1].toFixed(3) + ' mm from the QR modules');
+    const rows = [...words.children].map((el) => el.getBoundingClientRect());
+    const gaps = rows.slice(1).map((r, i) => (r.top - rows[i].bottom) / pxPerMm);
+    if (Math.min(...gaps) < Number(head.dataset.gapMm)) console.error('the head is too crowded: gaps ' + gaps.map((g) => g.toFixed(1)).join(' / ') + ' mm');
+    console.log('head: title ' + size.toFixed(2) + ' mm; top ' + off[0].toFixed(3) + ' mm, bottom ' + off[1].toFixed(3) + ' mm from the QR modules; gaps ' + gaps.map((g) => g.toFixed(1)).join(' / ') + ' mm');
   }
   const box = sheet.getBoundingClientRect();
   const perMm = box.width / (sheet.classList.contains('a4') ? 210 : 297);
@@ -178,9 +174,10 @@ async function barra(size: Size): Promise<string> {
   }
   const qr = await menuQr();
   return page('Preus barra · 3a Quina Quina!', size, 'barrakudes barra', `
-  <header class="head" data-symbol-mm="${qr.symbolMm.toFixed(3)}" data-gap-mm="${String(HEAD_GAP_MM)}" style="--qr-symbol: ${qr.symbolMm.toFixed(3)}mm; --qr-quiet: ${(QUIET_MODULES * QR_MODULE_MM).toFixed(3)}mm">
+  <header class="head" data-symbol-mm="${qr.symbolMm.toFixed(3)}" data-gap-mm="${String(HEAD_GAP_MM)}" style="--qr-symbol: ${qr.symbolMm.toFixed(3)}mm; --qr-quiet: ${(QUIET_MODULES * qr.moduleMm).toFixed(3)}mm">
     <div class="words">
-      <h1 class="title"><span>Preus</span> <span>barra</span></h1>
+      <h1 class="title">Preus barra</h1>
+      <p class="badge">Servei a taula</p>
       <p class="order"><span class="say">Escaneja i demana des del mòbil</span>${ARROW}</p>
     </div>
     ${qr.svg}
@@ -190,31 +187,35 @@ async function barra(size: Size): Promise<string> {
 }
 
 /** The QR to order from the phone: the mapping's link with the `menu` code. */
-async function menuQr(): Promise<{ svg: string; url: string; version: number; size: number; symbolMm: number; totalMm: number }> {
+async function menuQr(): Promise<{ svg: string; url: string; version: number; size: number; moduleMm: number; symbolMm: number; totalMm: number }> {
   const mapping = JSON.parse(await readFile(join(ROOT, MAPPING), 'utf8')) as { link: string; codes: { code: string; kind: string }[] };
   const entry = mapping.codes.find((c) => c.code === MENU_CODE);
   if (entry?.kind !== 'menu') throw new Error(`${MAPPING}: no code ${MENU_CODE} of kind menu`);
   const url = mapping.link.replace('{code}', MENU_CODE);
-  return { url, ...qrSvg({ text: url, moduleMm: QR_MODULE_MM, id: MENU_CODE }) };
+  const moduleMm = QR_SYMBOL_MM / qrSvg({ text: url, moduleMm: 1 }).size;
+  return { url, moduleMm, ...qrSvg({ text: url, moduleMm }) };
 }
 
 /** The cards' poster: a band per card type in its paper colour, each with the MiniCard and its name. The normal card's
  * band lists its price before each Quina (its per-quina price × the regular quines still to play; the Desgraciat
- * doesn't count) as `list` says; the especial card's carries its fixed price on the gold tag and its two quines, in the
- * night's order, as the projector's pills. */
-function cartrons(size: Size, list: PriceList): string {
+ * doesn't count) in white cells «Quina N», 1–5 down the left column and 6–10 down the right (option E2, the user's pick
+ * of 9 Dec); the especial card's carries its fixed price on the gold tag and its two quines, in the night's order, as
+ * the projector's pills. The ten prices all have two decimals («15,00 €», «9,00 €»: the user, 9 Dec, "the prices have
+ * different lengths and numbers are hard to compare"), so, right-aligned in Nunito's equal-width figures, their
+ * commas and «€» line up down each column. */
+function cartrons(size: Size): string {
   const quines = Array.from({ length: REGULAR_QUINES }, (_, i) => i + 1);
-  const priceBefore = (n: number) => esc(euros(NORMAL.priceCents * (REGULAR_QUINES - n + 1)));
-  const prices =
-    list === 'balls'
-      ? quines.map((n) => `<div class="q"><span class="ball">${String(n)}</span><b class="lt">${priceBefore(n)}</b></div>`)
-      : quines.map((n) => `<div class="q"><span>Quina ${String(n)}</span><b class="lt">${priceBefore(n)}</b></div>`);
+  const priceBefore = (n: number) => {
+    const cents = NORMAL.priceCents * (REGULAR_QUINES - n + 1);
+    return `${String(Math.floor(cents / 100))},${String(cents % 100).padStart(2, '0')} €`;
+  };
+  const prices = quines.map((n) => `<div class="q"><span>Quina ${String(n)}</span><b class="p">${esc(priceBefore(n))}</b></div>`);
   return page('Preus cartrons · 3a Quina Quina!', size, 'cartrons', `
   <h1 class="title gt">Preus dels cartrons</h1>
   <div class="bands">
     <section class="band normal" style="--type: ${NORMAL.color}">
       <div class="top">${miniCard(false)}<div><h2 class="gt name">Cartró normal</h2><p class="rule">−${esc(euros(NORMAL.priceCents))} per cada quina jugada</p></div></div>
-      <div class="prices ${list}">${prices.join('')}</div>
+      <div class="prices">${prices.join('')}</div>
     </section>
     <section class="band especial" style="--type: ${ESPECIAL.color}">
       <div class="top">${miniCard(true)}<h2 class="gt name">Cartró especial</h2><span class="tag gt">${esc(euros(ESPECIAL.priceCents))}</span></div>
@@ -227,8 +228,7 @@ await mkdir(join(ROOT, OUT, 'src'), { recursive: true });
 const jobs: Promise<void>[] = [];
 const POSTERS: [string, (size: Size) => Promise<string>, readonly Size[]][] = [
   ['preus-barra', barra, SIZES],
-  ['preus-cartrons', async (size) => cartrons(size, 'balls'), SIZES],
-  ['preus-cartrons-e2', async (size) => cartrons(size, 'cells'), SIZES],
+  ['preus-cartrons', async (size) => cartrons(size), SIZES],
 ];
 for (const [name, build, sizes] of POSTERS) {
   for (const size of sizes) {
@@ -256,6 +256,6 @@ for (const [name, build, sizes] of POSTERS) {
 await Promise.all(jobs);
 const qr = await menuQr();
 process.stdout.write(
-  `the bar's QR: ${qr.url}, version ${String(qr.version)} (${String(qr.size)} modules), H, module ${String(QR_MODULE_MM)} mm on the A3: ` +
+  `the bar's QR: ${qr.url}, version ${String(qr.version)} (${String(qr.size)} modules), ${ERROR_CORRECTION}, module ${qr.moduleMm.toFixed(3)} mm on the A3: ` +
     `symbol ${qr.symbolMm.toFixed(1)} mm, ${qr.totalMm.toFixed(1)} mm with the quiet zone (× 210/297 on the A4)\n`,
 );

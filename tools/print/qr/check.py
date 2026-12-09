@@ -3,7 +3,8 @@
     uv run --with zxing-cpp --with pypdfium2 --with pillow --with pypdf python -I tools/print/qr/check.py <pdf> <mapping.json>
 
 - Every card's QR decodes, at 300 and at 100 dpi, to exactly its code's link, at its card's place: the mapping's order,
-  four A6 cards to an A4 page (left to right, then top to bottom). The codes are all different.
+  four A6 cards to an A4 page (left to right, then top to bottom), version 4 at error correction Q. The codes are all
+  different.
 - Each QR's 4-module quiet zone is white all round (nothing drawn into it, no coloured piece behind it).
 - The fonts embedded are the app's, Londrina Solid and Nunito, only (no fallback font).
 - Nothing prints within 8 mm of a card's edge, but the cut guides on the cut lines.
@@ -21,6 +22,8 @@ from pypdf import PdfReader
 MM_PER_PT = 25.4 / 72
 CARD_W, CARD_H = 105.0, 148.5
 SAFE_MM = 8.0
+# make.ts draws every card's QR at version 4, error correction Q (../qr-svg.ts).
+VERSION, EC_LEVEL = "4", "Q"
 GUIDE_MM = 1.0  # the band along a card's edge where the cut guides may print
 
 parser = argparse.ArgumentParser()
@@ -80,8 +83,8 @@ for dpi in (300, 100):
             extra = r.extra if isinstance(r.extra, dict) else json.loads(r.extra or "{}")
             details.append(f"{codes[i]:8} page {page + 1} card {i % 4 + 1}  version {extra.get('Version', '?')} EC {r.ec_level} "
                            f"(zxing UEC {extra.get('UEC', '?')})  {r.text}")
-            if r.ec_level != "H":
-                failures.append(f"{codes[i]}: error correction {r.ec_level}, expected H")
+            if r.ec_level != EC_LEVEL or extra.get("Version") != VERSION:
+                failures.append(f"{codes[i]}: version {extra.get('Version')} at {r.ec_level}, expected {VERSION} at {EC_LEVEL}")
             # The quiet zone: from just outside the symbol (a third of a module, past the edge's anti-aliasing) to 4
             # modules out, every pixel white.
             pos = r.position

@@ -6,36 +6,39 @@ poster's QR (../prices/). There are four cards to an A4 portrait sheet with no g
 guillotine cuts, along the light centre lines (the black ticks mark them at the paper's edges). Each card is then
 laminated and taped in its place.
 
-The cards use the player app's type (`packages/ui`: Londrina Solid, Nunito) in plain black on white. Each QR is bare on
-the paper with its quiet zone. There are two layouts, for the user to pick one; the other then goes:
+The cards use the player app's type (`packages/ui`: Londrina Solid, Nunito) in plain black on white. A card lies flat
+on a long table with people on both sides, so it reads the same after a half turn:
 
-- **main** (`qr-taules-A4.pdf`): «TAULA» in small spaced capitals over the table's number, big and centred; the QR;
-  under it, two things the app does, each with the menu's drawing: the card (`../assets/product-cartro-normal.svg`)
-  with «Quina cançó sona» / «i els teus cartrons», and the bar's glass with «Demana i» / «t’ho portem».
-- **minimal** (`qr-taules-minimal-A4.pdf`): «TAULA», the number, the QR, then the number and «TAULA» again turned 180°,
-  so both sides of a long table read it the right way up. Nothing else.
+- at each end, the table's number (Londrina Solid 400) with «TAULA» (Nunito 900, 17 pt, spaced capitals) under it. Each
+  end is the right way up for the people on its own side: the bottom one as printed, the top one turned 180°;
+- in the middle, the QR, bare on the paper;
+- along each side of the QR, one short line turned 90°, in the user's words and capitals: «APP QUINA» and «DEMANA A
+  BARRA», their letters' tops towards the QR. «APP QUINA» (on the right as printed) reads bottom to top, «DEMANA A
+  BARRA» (on the left) top to bottom, which is bottom to top for the people across. Both are one size, Nunito 900, as
+  large as the QR's height and the strip beside it allow (about 18 pt; «DEMANA A BARRA» runs the QR's full height).
 
-The bar's cards say «BARRA», with no title over it, since the word says what it is. A spare has an empty field to write
-the place on with a marker; the minimal layout has one at each end. No event footer and no small code: the cards hang
-at the event, and the spares are told apart by what's written on them.
+The bar's cards say «BARRA» at each end, with no title, since the word says what it is. A spare has an empty field at
+each end, for the team to write the place on with a marker. No event footer and no small code: the cards hang at the
+event, and the spares are told apart by what's written on them.
 
-Every QR encodes the mapping's `link` with its code (`https://quina.barrakudesbegur.org/26/t/a1`). It is version 6,
-error correction H (drawn by the shared `../qr-svg.ts`), with 1.4 mm modules: a 57.4 mm symbol, plus a 4-module quiet
-zone. The player app's icon sits on a white pad in the centre.
+Every QR encodes the mapping's `link` with its code (`https://quina.barrakudesbegur.org/26/t/a1`). It is drawn by the
+shared `../qr-svg.ts` with nothing in its middle, at version 4 and error correction Q: a quarter of the code can be dirty
+or worn and it still reads. Version 4 just holds the longest link (`…/26/t/extra-4`, 46 bytes), so every card shares
+it. The modules are 1.5 mm: a 49.5 mm symbol, 61.5 mm with the 4-module quiet zone.
 
 ```sh
 node tools/print/qr/make.ts
 ```
 
-It writes both layouts' PDFs (and the `.html` each prints) to `temp/print-2026/`, and their previews to
-`temp/print-2026/preview/`. Then it runs `check.py` on each PDF, and the build stops if any of these fails:
+It writes `temp/print-2026/qr-taules-A4.pdf` (and the `.html` it prints) and its previews to
+`temp/print-2026/preview/`. Then it runs `check.py`, and the build stops if any of these fails:
 
-- every QR, rendered at 300 and at 100 dpi, decodes to exactly its code's link, on its card;
+- every QR, rendered at 300 and at 100 dpi, decodes to exactly its code's link, on its card, at version 4 and Q;
 - each QR's 4-module quiet zone is white all round;
 - the only fonts are the app's, Londrina Solid and Nunito, embedded;
 - nothing prints within 8 mm of a card's edge.
 
-The page itself also refuses to render if a font or an image fails to load, if any text overflows, or if a word or a
+The page itself also refuses to render if a font fails to load, if a number overflows, or if a word, a side line or a
 field comes within 1.5 mm of the QR's box (its quiet zone included).
 
 ## Adding a place
@@ -54,6 +57,4 @@ change what its code opens in the mapping; for a new place, add a new code.
 
 ## Assets
 
-- The card is the menu's, `../assets/product-cartro-normal.svg` (see [../README.md](../README.md)). The «Barra»
-  corner's glass is redrawn from `packages/ui/icons/StickerIcon.svelte`, with its colours from `tokens.css`.
-- The QR's icon is `apps/player/icons/app.svg` itself.
+None: the cards are type and the QR only.

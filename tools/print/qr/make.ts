@@ -1,49 +1,40 @@
 // The QR cards for the venue (tools/print/qr/README.md): one A6 card per code of data/editions/2026.qr.json, four to an
 // A4 portrait sheet with no gutters (two guillotine cuts per sheet), in the mapping's order, in the player app's type
-// (Londrina Solid, Nunito) in plain black on white. Every QR is version 6, error correction H (../qr-svg.ts), bare on the
-// paper with its 4-module quiet zone. Two layouts, for the user to pick one (the other then goes):
-// - `main`: «TAULA» over the table's number, centred; the QR; under it, two things the app does, each with the menu's
-//   drawing (the card: «Quina cançó sona» / «i els teus cartrons»; the bar's glass: «Demana i» / «t’ho portem»).
-// - `minimal`: «TAULA», the number, the QR, then the number and «TAULA» again turned 180°, so both sides of a long table
-//   read it the right way up. Nothing else.
-// The bar's cards say «BARRA» (no title: the word says what it is); a spare has an empty field to write the place on.
+// (Londrina Solid, Nunito) in plain black on white. A card lies flat on a long table with people on both sides, so it is
+// symmetric under a half turn (the user, 9 Dec: "people sits in both sides of the table, so everyone can read it"):
+// - the table's number with «TAULA» under it at each end, each the right way up for the people on its own side (the
+//   bottom one as printed, the top one turned 180°); «BARRA» alone on the bar's cards; an empty field to write the
+//   place on, at each end, on a spare;
+// - the QR in the middle (version 4, error correction Q, bare on the paper: ../qr-svg.ts);
+// - a short line along each side of the QR, turned 90° (the user's words, 9 Dec): «APP QUINA» on one, «DEMANA A BARRA»
+//   on the other. Each faces one side of the table (read with the head tilted left, as a book's spine).
 //
 //   node tools/print/qr/make.ts
 //
-// Writes temp/print-2026/qr-taules-A4.{html,pdf} (main) and qr-taules-minimal-A4.{html,pdf}, previews in
-// temp/print-2026/preview/, and runs check.py on each (every QR decodes to its code's link at its card's place, its quiet
-// zone is white, the fonts are embedded, nothing prints within 8 mm of a card's edge); it stops if either fails.
+// Writes temp/print-2026/qr-taules-A4.{html,pdf} and its previews (temp/print-2026/preview/), runs check.py on it (every
+// QR decodes to its code's link at its card's place, version 4 at Q, its quiet zone is white, the fonts are embedded,
+// nothing prints within 8 mm of a card's edge) and stops if it fails.
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { qrSvg as printedQr, QUIET_MODULES as QUIET } from '../qr-svg.ts';
+import { ERROR_CORRECTION, qrSvg as printedQr, QUIET_MODULES as QUIET } from '../qr-svg.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const MAPPING = 'data/editions/2026.qr.json';
 const OUT_DIR = 'temp/print-2026';
-const ASSETS = '/tools/print/assets';
+const NAME = 'qr-taules-A4';
 
-type Layout = 'main' | 'minimal';
-const LAYOUTS: Record<Layout, { name: string; title: string }> = {
-  main: { name: 'qr-taules-A4', title: 'Quina 2026: els QR de les taules' },
-  minimal: { name: 'qr-taules-minimal-A4', title: 'Quina 2026: els QR de les taules (mínim)' },
-};
+/** Every QR's version: the longest link (`…/26/t/extra-4`, 46 bytes) just fits version 4 at Q; all cards share it. */
+const QR_VERSION = 4;
+/** A module's printed size, mm: 33 modules make a 49.5 mm symbol, plus the 4-module quiet zone round it (61.5 mm). */
+const MODULE_MM = 1.5;
 
-/** Every QR's version: the longest link (`…/26/t/extra-4`, 46 bytes) needs 6 at H; all cards share it, so one size. */
-const QR_VERSION = 6;
-/** A module's printed size, mm: 41 modules make a 57.4 mm symbol, plus the 4-module quiet zone round it. */
-const MODULE_MM = 1.4;
+/** The lines along the QR's sides, as the user wrote them (9 Dec: ""APP QUINA" on one side and "DEMANA A BARRA""):
+ * `app` beside the QR's right edge as printed, `order` beside its left. */
+const SIDE = { app: 'APP QUINA', order: 'DEMANA A BARRA' } as const;
 
-/** The app's colours (packages/ui/tokens.css). */
-const C = {
-  ink: '#17132b',
-  white: '#ffffff',
-  gold: '#ffc531',
-  goldLight: '#ffe08a',
-  orange: '#ff8200',
-  cyanFaint: '#e6f7ff',
-  pink: '#ff4fa3',
-};
+/** The app's ink (packages/ui/tokens.css). */
+const INK = '#17132b';
 
 /** The kinds that get a card; any other (`menu`: the bar's price poster's QR, prices/make.ts) is printed elsewhere. */
 const CARD_KINDS = ['table', 'bar', 'spare'] as const;
@@ -90,76 +81,44 @@ function escapeHtml(text: string): string {
 
 /** The card's QR (tools/print/qr-svg.ts): every card the same version and size. */
 function qrSvg(code: string): { svg: string; version: number; size: number } {
-  return printedQr({ text: linkOf(code), moduleMm: MODULE_MM, id: code, version: QR_VERSION });
-}
-
-/**
- * The «Barra» corner's sticker: the glass with a straw and a lemon slice (packages/ui/icons/StickerIcon.svelte,
- * `glass-straw`, and sticker.css), its colours resolved from the tokens and its ink a fixed width for this size.
- */
-function glassSticker(cls: string): string {
-  const GLASS = 'M12.5 16h23l-2.6 25.4a2.6 2.6 0 0 1-2.6 2.4H17.7a2.6 2.6 0 0 1-2.6-2.4Z';
-  const DRINK = 'M13.1 22h21.8l-2 19.4a2.6 2.6 0 0 1-2.6 2.4H17.7a2.6 2.6 0 0 1-2.6-2.4Z';
-  const STRAW = 'M28.6 24L31.2 8.4L38 4.6';
-  const L = { cx: 12.6, cy: 15.2, r: 6.4 };
-  const silhouette = (fill: string, width: number, strawWidth: number): string =>
-    `<g fill="${fill}" stroke="${fill}" stroke-width="${String(width)}" stroke-linejoin="round" stroke-linecap="round">` +
-    `<path d="${GLASS}"/><circle cx="${String(L.cx)}" cy="${String(L.cy)}" r="${String(L.r)}"/>` +
-    `<path d="${STRAW}" fill="none" stroke-width="${String(strawWidth)}"/></g>`;
-  return `<svg class="${cls}" viewBox="-2 -2 52 52" aria-hidden="true">
-    ${silhouette(C.ink, 8.5, 11.6)}${silhouette(C.white, 5, 8.2)}
-    <g stroke="${C.ink}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
-      <path d="${STRAW}" fill="none" stroke-width="5.6"/>
-      <path d="${STRAW}" fill="none" stroke="${C.pink}" stroke-width="2.8"/>
-      <path d="${GLASS}" fill="${C.cyanFaint}" stroke="none"/>
-      <path d="${DRINK}" fill="${C.orange}" stroke="none"/>
-      <path d="M13.1 22h21.8l-.3 3.2H13.4Z" fill="${C.goldLight}" stroke="none"/>
-      <path d="${GLASS}" fill="none"/>
-      <path d="M16.4 27.5v11" fill="none" stroke="rgb(255 255 255 / 0.7)"/>
-      <circle cx="${String(L.cx)}" cy="${String(L.cy)}" r="${String(L.r)}" fill="${C.gold}"/>
-      <circle cx="${String(L.cx)}" cy="${String(L.cy)}" r="${String(L.r - 2.2)}" fill="${C.goldLight}" stroke="none"/>
-      <path d="M${String(L.cx)} ${String(L.cy)}v-4.2M${String(L.cx)} ${String(L.cy)}l3.6 2.1M${String(L.cx)} ${String(L.cy)}l-3.6 2.1" fill="none" stroke="#fff" stroke-width="1.2"/>
-    </g>
-  </svg>`;
+  return printedQr({ text: linkOf(code), moduleMm: MODULE_MM, version: QR_VERSION });
 }
 
 // ---- A card ----
 
-/** The head: «TAULA» over the number (a table), «BARRA» alone (the bar), or a field to write on (a spare). */
-function head(entry: CardCode, flip: boolean): string {
-  const cls = flip ? 'head head--flip' : 'head';
+/** One end: the number with «TAULA» under it (a table), «BARRA» alone (the bar), or a field to write on (a spare). */
+function end(entry: CardCode, far: boolean): string {
+  const cls = far ? 'end end--far' : 'end';
   if (entry.kind === 'spare') return `<div class="${cls}"><div class="write" aria-label="Escriu-hi el lloc"></div></div>`;
   const title = entry.kind === 'table' ? `<p class="title">Taula</p>` : '';
   const label = escapeHtml((entry.label ?? '').toUpperCase());
-  return `<div class="${cls}">${title}<div class="label-room"><h1 class="label"><span>${label}</span></h1></div></div>`;
+  return `<div class="${cls}"><div class="label-room"><h1 class="label"><span>${label}</span></h1></div>${title}</div>`;
 }
 
-/** Under the QR (main): what the app does, each with the menu's own drawing, in two lines each. */
-const UNDER = `<div class="under">
-    <div class="item"><img class="item__art" src="${ASSETS}/product-cartro-normal.svg" alt=""><p>Quina cançó sona<br>i els teus cartrons</p></div>
-    <div class="item">${glassSticker('item__art')}<p>Demana i<br>t’ho portem</p></div>
-  </div>`;
-
-function card(entry: CardCode, layout: Layout): string {
+function card(entry: CardCode): string {
   const { svg } = qrSvg(entry.code);
-  const qr = `<div class="qr-spot">${svg}</div>`;
-  const body = layout === 'main' ? `${head(entry, false)}${qr}${UNDER}` : `${head(entry, false)}${qr}${head(entry, true)}`;
-  return `<section class="card card--${layout} ${entry.kind}" data-code="${escapeHtml(entry.code)}">${body}</section>`;
+  return `<section class="card ${entry.kind}" data-code="${escapeHtml(entry.code)}">
+    ${end(entry, true)}
+    <div class="middle">
+      <p class="side side--left">${SIDE.order}</p>
+      <div class="qr-spot">${svg}</div>
+      <p class="side side--right">${SIDE.app}</p>
+    </div>
+    ${end(entry, false)}
+  </section>`;
 }
 
 // ---- The page ----
 
 const FONTS = '/node_modules/@fontsource';
 const CSS = `
-  @font-face { font-family: 'Londrina Solid'; font-weight: 900; src: url('${FONTS}/londrina-solid/files/londrina-solid-latin-900-normal.woff2') format('woff2'); font-display: block; }
-  @font-face { font-family: 'Nunito'; font-weight: 800; src: url('${FONTS}/nunito/files/nunito-latin-800-normal.woff2') format('woff2'); font-display: block; }
+  @font-face { font-family: 'Londrina Solid'; font-weight: 400; src: url('${FONTS}/londrina-solid/files/londrina-solid-latin-400-normal.woff2') format('woff2'); font-display: block; }
   @font-face { font-family: 'Nunito'; font-weight: 900; src: url('${FONTS}/nunito/files/nunito-latin-900-normal.woff2') format('woff2'); font-display: block; }
 
-  @page { size: A4 portrait; margin: 0; }
-  :root { --ink: ${C.ink}; --safe: 9mm; }
+  :root { --ink: ${INK}; --safe: 9mm; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
-  body { font-family: 'Nunito', sans-serif; font-weight: 800; color: var(--ink); background: #fff;
+  body { font-family: 'Nunito', sans-serif; font-weight: 900; color: var(--ink); background: #fff;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
   .sheet { position: relative; width: 210mm; height: 297mm; display: grid; grid-template-columns: 105mm 105mm;
@@ -169,51 +128,48 @@ const CSS = `
   .guides .cut { stroke: #c9c9c9; stroke-width: 0.2; }
   .guides .tick { stroke: var(--ink); stroke-width: 0.3; }
 
-  /* A card: everything inside the safe inset (copy-shop printers can't print to the edge; cuts drift a little). */
-  .card { position: relative; padding: var(--safe); display: grid; justify-items: center;
-    width: 105mm; height: 148.5mm; overflow: hidden; background: #fff; }
-  .card--main { grid-template-rows: 33mm auto 1fr; }
-  /* minimal: the two heads share what the QR leaves, the same each side */
-  .card--minimal { grid-template-rows: 1fr auto 1fr; }
+  /* A card: everything inside the safe inset (copy-shop printers can't print to the edge; cuts drift a little). The two
+     ends share what the QR leaves, the same each side. */
+  .card { position: relative; padding: var(--safe); display: grid; grid-template-rows: 1fr auto 1fr;
+    justify-items: center; width: 105mm; height: 148.5mm; overflow: hidden; background: #fff; }
 
-  /* The head: a small spaced title, then the number big, centred, in plain black (the app's Londrina, no outline). */
-  .head { width: 100%; height: 100%; display: grid; grid-template-rows: auto 1fr; justify-items: center;
-    padding-bottom: 3mm; }
-  .card--minimal .head { padding-block: 2.5mm; }
-  .head--flip { rotate: 180deg; }
-  .title { margin: 0; font-weight: 900; font-size: 10pt; line-height: 1; letter-spacing: 0.32em; margin-right: -0.32em;
-    text-transform: uppercase; }
-  /* (always the second row, so the bar's number, with no title over it, still gets the whole head) */
-  .label-room { grid-row: 2; width: 100%; min-height: 0; display: flex; align-items: end; justify-content: center; }
-  .label { margin: 0; font: 900 10px/0.8 'Londrina Solid', sans-serif; color: var(--ink); letter-spacing: 0.01em;
-    white-space: nowrap; }
+  /* An end, as its readers see it: the number big, «TAULA» under it, the number nearer the QR. The far end is the same
+     turned 180°, for the people across the table. */
+  .end { width: 100%; height: 100%; display: grid; grid-template-rows: 1fr auto; justify-items: center; row-gap: 1.8mm;
+    padding-top: 2.5mm; }
+  .end--far { rotate: 180deg; }
+  .label-room { width: 100%; min-height: 0; display: flex; align-items: end; justify-content: center; }
+  .label { margin: 0; font: 400 10px/0.8 'Londrina Solid', sans-serif; letter-spacing: 0.01em; white-space: nowrap; }
   .label span { display: inline-block; }
+  .title { margin: 0 -0.22em 0 0; font-size: 17pt; line-height: 1; letter-spacing: 0.22em; text-transform: uppercase; }
+  /* The bar's word, with no title under it, takes the whole end. */
+  .bar .label-room { grid-row: 1 / -1; }
   /* A spare's place, written by hand on the night: an empty field. */
-  .write { grid-row: 1 / -1; align-self: end; width: 64mm; height: 17mm; border: 0.6mm solid var(--ink); border-radius: 3mm; }
+  .write { grid-row: 1 / -1; align-self: start; width: 64mm; height: 19mm; border: 0.6mm solid var(--ink); border-radius: 3mm; }
 
-  /* The QR, bare on the paper: its quiet zone is the page's white. */
-  .qr-spot { display: block; }
+  /* The QR, bare on the paper (its quiet zone is the page's white), a line along each side. */
+  .middle { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
   .qr { display: block; }
-
-  /* main: two things the app does, side by side, each a drawing over two lines */
-  .under { width: 100%; display: grid; grid-template-columns: 1fr 1fr; column-gap: 3mm; align-content: center;
-    padding-top: 1mm; }
-  .item { display: grid; justify-items: center; row-gap: 1.6mm; text-align: center; }
-  .item__art { width: 13mm; height: 13mm; display: block; }
-  .item p { margin: 0; font-weight: 900; font-size: 10.5pt; line-height: 1.15; white-space: nowrap; }
+  /* Each line reads along the QR's side, the tops of its letters towards the QR: the right one from bottom to top, the
+     left one from top to bottom (the right one, turned 180°, for the people across). */
+  .side { margin: 0; justify-self: center; font-size: 10px; line-height: 1.1; letter-spacing: 0.04em; white-space: nowrap;
+    writing-mode: vertical-rl;
+    text-orientation: sideways; }
+  .side--right { rotate: 180deg; }
 `;
 
-/** Fits each number to its room, then checks every card's contents keep the safe inset, then says it's ready. */
+/** Fits the numbers and the side lines to their room, checks every card's layout, then says it's ready. */
 const SCRIPT = `
   const MM = 96 / 25.4;
   const SAFE_MM = 8;
+  /** Words and fields keep this far off the QR's box (its quiet zone included). */
+  const QR_GAP_MM = 1.5;
   const problems = [];
   await document.fonts.ready;
-  for (const face of ['900 10px "Londrina Solid"', '800 10px Nunito', '900 10px Nunito']) {
+  for (const face of ['400 10px "Londrina Solid"', '900 10px Nunito']) {
     await document.fonts.load(face, 'A1');
     if (!document.fonts.check(face, 'A1')) problems.push('font not loaded: ' + face);
   }
-  await Promise.all([...document.images].map((img) => img.decode().catch(() => problems.push('image failed: ' + img.src))));
   for (const label of document.querySelectorAll('.label')) {
     const room = label.parentElement.getBoundingClientRect();
     label.style.fontSize = '100px';
@@ -223,20 +179,36 @@ const SCRIPT = `
     label.style.fontSize = Math.min(100 * room.width / width * 0.97, (room.height / MM - 1.2) / 0.8 * MM) + 'px';
   }
   for (const card of document.querySelectorAll('.card')) {
+    // The side lines: one size for both, the largest at which each runs no longer than the QR's box and its line fits
+    // beside the box, QR_GAP_MM off it.
+    const qr = card.querySelector('.qr').getBoundingClientRect();
+    const sides = [...card.querySelectorAll('.side')];
+    const column = (card.querySelector('.middle').getBoundingClientRect().width - qr.width) / 2 - QR_GAP_MM * MM;
+    let size = Infinity;
+    for (const side of sides) {
+      side.style.fontSize = '100px';
+      const r = side.getBoundingClientRect();
+      size = Math.min(size, 100 * qr.height / r.height, 100 * column / r.width);
+    }
+    for (const side of sides) side.style.fontSize = size + 'px';
+    card.dataset.sideMm = (size / MM).toFixed(2);
+  }
+  for (const card of document.querySelectorAll('.card')) {
     const box = card.getBoundingClientRect();
     const qr = card.querySelector('.qr').getBoundingClientRect();
+    const gap = QR_GAP_MM * MM - 0.5;
+    const near = { left: qr.left - gap, top: qr.top - gap, right: qr.right + gap, bottom: qr.bottom + gap };
     for (const el of card.querySelectorAll('*')) {
       if (el.closest('svg') !== null && el.tagName.toLowerCase() !== 'svg') continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
       const gaps = [r.left - box.left, r.top - box.top, box.right - r.right, box.bottom - r.bottom].map((g) => g / MM);
       if (Math.min(...gaps) < SAFE_MM - 0.01) problems.push(card.dataset.code + ': ' + (el.getAttribute('class') ?? el.tagName) + ' is ' + Math.min(...gaps).toFixed(2) + ' mm from the edge');
-      // Nothing overlaps the QR's box (its quiet zone included), and the words keep 1.5 mm off it.
-      if (el.matches('.label, .title, .write, .item') && r.bottom > qr.top - 1.5 * MM && r.top < qr.bottom + 1.5 * MM) {
-        problems.push(card.dataset.code + ': ' + el.className + ' comes within 1.5 mm of the QR');
+      if (el.matches('.label span, .title, .write, .side') && r.left < near.right && r.right > near.left && r.top < near.bottom && r.bottom > near.top) {
+        problems.push(card.dataset.code + ': ' + el.className + ' comes within ' + QR_GAP_MM + ' mm of the QR');
       }
     }
-    for (const el of card.querySelectorAll('.label, .item p')) {
+    for (const el of card.querySelectorAll('.label')) {
       if (el.scrollWidth > el.clientWidth + 1) problems.push(card.dataset.code + ': ' + el.className + ' overflows');
     }
   }
@@ -253,25 +225,17 @@ function guides(): string {
   </svg>`;
 }
 
-function page(layout: Layout): string {
-  const sheets: string[] = [];
-  for (let i = 0; i < cardCodes.length; i += 4) {
-    const cards = cardCodes
-      .slice(i, i + 4)
-      .map((c) => card(c, layout))
-      .join('\n');
-    sheets.push(`<div class="sheet">${cards}${guides()}</div>`);
-  }
+function page(title: string, size: string, body: string): string {
   return `<!DOCTYPE html>
 <html lang="ca">
 <head>
 <meta charset="utf-8">
-<title>${LAYOUTS[layout].title}</title>
+<title>${title}</title>
 <!-- Written by tools/print/qr/make.ts from ${MAPPING}: don't edit, rebuild. -->
-<style>${CSS}</style>
+<style>@page { size: ${size}; margin: 0; }${CSS}</style>
 </head>
 <body>
-${sheets.join('\n')}
+${body}
 <script type="module">${SCRIPT}</script>
 </body>
 </html>
@@ -282,21 +246,26 @@ const run = (cmd: string, cmdArgs: string[]): void => {
   execFileSync(cmd, cmdArgs, { cwd: ROOT, stdio: 'inherit' });
 };
 await mkdir(join(ROOT, OUT_DIR, 'preview'), { recursive: true });
+
+const sheets: string[] = [];
+for (let i = 0; i < cardCodes.length; i += 4) {
+  const cards = cardCodes
+    .slice(i, i + 4)
+    .map((c) => card(c))
+    .join('\n');
+  sheets.push(`<div class="sheet">${cards}${guides()}</div>`);
+}
 const { version, size } = qrSvg(cardCodes[0]?.code ?? '');
 process.stdout.write(
-  `${String(cardCodes.length)} cards, ${String(Math.ceil(cardCodes.length / 4))} sheets per layout; QR version ${String(version)} ` +
-    `(${String(size)} modules), H, module ${String(MODULE_MM)} mm, symbol ${(size * MODULE_MM).toFixed(2)} mm ` +
-    `(${((size + 2 * QUIET) * MODULE_MM).toFixed(2)} mm with the quiet zone)\n`,
+  `${String(cardCodes.length)} cards, ${String(sheets.length)} sheets; side lines «${SIDE.app}» / «${SIDE.order}»; ` +
+    `QR version ${String(version)} (${String(size)} modules), ${ERROR_CORRECTION}, module ${String(MODULE_MM)} mm, ` +
+    `symbol ${(size * MODULE_MM).toFixed(2)} mm (${((size + 2 * QUIET) * MODULE_MM).toFixed(2)} mm with the quiet zone)\n`,
 );
-for (const layout of Object.keys(LAYOUTS) as Layout[]) {
-  const pagePath = `${OUT_DIR}/${LAYOUTS[layout].name}.html`;
-  const pdfPath = `${OUT_DIR}/${LAYOUTS[layout].name}.pdf`;
-  process.stdout.write(`\n== ${layout}\n`);
-  await writeFile(join(ROOT, pagePath), page(layout));
-  run(process.execPath, ['tools/print/render.ts', pagePath, pdfPath]);
-  run('uv', ['run', '--quiet', '--with', 'pypdfium2', '--with', 'pillow', 'python', '-I', 'tools/print/preview.py', pdfPath, `${OUT_DIR}/preview`, '--dpi', '60']);
-  run('uv', [
-    'run', '--quiet', '--with', 'zxing-cpp', '--with', 'pypdfium2', '--with', 'pillow', '--with', 'pypdf',
-    'python', '-I', 'tools/print/qr/check.py', pdfPath, MAPPING,
-  ]);
-}
+await writeFile(join(ROOT, `${OUT_DIR}/${NAME}.html`), page('Quina 2026: els QR de les taules', 'A4 portrait', sheets.join('\n')));
+run(process.execPath, ['tools/print/render.ts', `${OUT_DIR}/${NAME}.html`, `${OUT_DIR}/${NAME}.pdf`]);
+run('uv', ['run', '--quiet', '--with', 'pypdfium2', '--with', 'pillow', 'python', '-I', 'tools/print/preview.py', `${OUT_DIR}/${NAME}.pdf`, `${OUT_DIR}/preview`, '--dpi', '60']);
+run('uv', [
+  'run', '--quiet', '--with', 'zxing-cpp', '--with', 'pypdfium2', '--with', 'pillow', '--with', 'pypdf',
+  'python', '-I', 'tools/print/qr/check.py', `${OUT_DIR}/${NAME}.pdf`, MAPPING,
+]);
+

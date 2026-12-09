@@ -28,14 +28,15 @@ body { font-synthesis: none; -webkit-print-color-adjust: exact; print-color-adju
 .sticker { display: block; width: 100%; height: auto; }
 
 /* ---------- La barra ---------- */
-/* The head: the title on two lines and one line to order from the phone, its arrow running to the QR. The block is
-   exactly the QR's symbol tall (make.ts sets --qr-symbol) and its text is trimmed to cap height and baseline, so the
-   title's capitals start on the QR's top row of modules and the line's baseline sits on its bottom row; the QR's
-   white quiet zone reaches into the page margin. The page sizes the title to fill the height and checks both edges. */
+/* The head: the title on one line, the badge, and one line to order from the phone, its arrow running to the QR. The
+   block is exactly the QR's symbol tall (make.ts sets --qr-symbol), its rows spread apart, its text trimmed to cap
+   height and baseline, so the title's capitals start on the QR's top row of modules and the line's baseline sits on
+   its bottom row; the QR's white quiet zone reaches into the page margin. The page sizes the title to the width
+   beside the QR and checks both edges. */
 .barra .head { display: grid; grid-template-columns: 1fr auto; column-gap: 8mm; align-items: start; }
 .barra .words { box-sizing: border-box; height: var(--qr-symbol); display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
-.barra .head .title { font-size: 30mm; line-height: 0.92; text-box: trim-both cap alphabetic; }
-.barra .head .title span { display: block; }
+.barra .head .title { align-self: flex-start; font-size: 30mm; line-height: 1; white-space: nowrap; text-box: trim-both cap alphabetic; }
+.barra .head .badge { align-self: flex-start; }
 .barra .order { display: flex; align-items: center; gap: 5mm; }
 .barra .order .say { color: var(--ink); font-weight: 700; font-size: 8.6mm; line-height: 1; white-space: nowrap; text-box: trim-both cap alphabetic; }
 .barra .arrow { flex: 1; display: flex; align-items: center; min-width: 12mm; }
