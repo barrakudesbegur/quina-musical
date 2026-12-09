@@ -1,7 +1,7 @@
 {
   "name": "@quina/mac",
   "private": true,
-  "version": "0.1.20",
+  "version": "0.1.21",
   "description": "The Mac app (D360): the Node supervisor that runs the night (the show, the cloud link, keep-awake, the preflight) and computes every state and Catalan word of the app's view, its socket protocol's fixtures, and appctl. The Swift shell (AppKit + SwiftUI) comes beside it.",
   "type": "module",
   "scripts": {
