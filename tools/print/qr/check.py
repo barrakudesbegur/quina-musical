@@ -4,12 +4,14 @@
 
 - Every card's QR decodes, at 300 and at 100 dpi, to exactly its code's link, at its card's place: the mapping's order,
   four A6 cards to an A4 page (left to right, then top to bottom). The codes are all different.
-- The fonts embedded are Kalnia and Fraunces only (no fallback font).
+- Each QR's 4-module quiet zone is white all round (nothing drawn into it, no coloured piece behind it).
+- The fonts embedded are the app's, Londrina Solid and Nunito, only (no fallback font).
 - Nothing prints within 8 mm of a card's edge, but the cut guides on the cut lines.
 Exits 1 on any failure.
 """
 import argparse
 import json
+import math
 import sys
 
 import pypdfium2 as pdfium
@@ -56,6 +58,9 @@ def card_box(i: int, dpi: float) -> tuple[int, int, int, int]:
 
 
 found: dict[int, list[str]] = {300: [], 100: []}
+quiet_min: list[int] = []
+module_mm: list[float] = []
+px300 = 300 / 25.4
 details: list[str] = []
 for dpi in (300, 100):
     images = [pdf[p].render(scale=dpi / 72).to_pil().convert("L") for p in range(len(pdf))]
@@ -77,6 +82,30 @@ for dpi in (300, 100):
                            f"(zxing UEC {extra.get('UEC', '?')})  {r.text}")
             if r.ec_level != "H":
                 failures.append(f"{codes[i]}: error correction {r.ec_level}, expected H")
+            # The quiet zone: from just outside the symbol (a third of a module, past the edge's anti-aliasing) to 4
+            # modules out, every pixel white.
+            pos = r.position
+            xs = [pos.top_left.x, pos.top_right.x, pos.bottom_left.x, pos.bottom_right.x]
+            ys = [pos.top_left.y, pos.top_right.y, pos.bottom_left.y, pos.bottom_right.y]
+            modules = 17 + 4 * int(extra.get("Version", "0"))
+            module_px = (max(xs) - min(xs)) / modules if modules > 17 else 0
+            if module_px <= 0:
+                failures.append(f"{codes[i]}: can't size its modules")
+            else:
+                left, top, right, bottom = min(xs), min(ys), max(xs), max(ys)  # zxing's corners: the symbol's outer edges
+                inner, outer = module_px / 3, 4 * module_px
+                rings = [
+                    (left - outer, top - outer, right + outer, top - inner),
+                    (left - outer, bottom + inner, right + outer, bottom + outer),
+                    (left - outer, top - outer, left - inner, bottom + outer),
+                    (right + inner, top - outer, right + outer, bottom + outer),
+                ]
+                # Whole pixels inside each band (rounded inwards), so a neighbour's anti-aliasing isn't counted.
+                darkest = min(crop.crop((math.ceil(b[0]), math.ceil(b[1]), math.floor(b[2]), math.floor(b[3]))).getextrema()[0] for b in rings)
+                quiet_min.append(darkest)
+                if darkest < 245:
+                    failures.append(f"{codes[i]}: its quiet zone isn't white (darkest {darkest})")
+                module_mm.append(module_px / px300)
 
     if dpi == 300:
         # Ink in the band between the cut guides and the safe inset of every card.
@@ -107,17 +136,25 @@ for page in PdfReader(args.pdf).pages:
         for sub in font.get("/DescendantFonts") or []:
             d = sub.get_object().get("/FontDescriptor") or {}
             embedded = embedded or any(k in d for k in ("/FontFile", "/FontFile2", "/FontFile3"))
-        name = str(font.get("/BaseFont", "?")).split("+")[-1]
+        if font.get("/Subtype") == "/Type3":
+            # Chrome draws outlined text (the label's ink stroke) as a Type 3 font: its glyphs are drawings in the PDF.
+            embedded = True
+            name = str(descriptor.get("/FontFamily", "?")).replace(" ", "") + " (Type 3)"
+        else:
+            name = str(font.get("/BaseFont", "?")).split("+")[-1]
         fonts.add(f"{name}{'' if embedded else ' (NOT embedded)'}")
-stray = [f for f in fonts if not (f.startswith("Kalnia") or f.startswith("Fraunces")) or "NOT" in f]
+stray = [f for f in fonts if not (f.startswith("Londrina") or f.startswith("Nunito")) or "NOT" in f]
 if stray:
     failures.append(f"unexpected fonts: {sorted(stray)}")
 
 print("\n".join(details))
 print(f"fonts: {', '.join(sorted(fonts))}")
+if quiet_min:
+    print(f"quiet zones: {len(quiet_min)} checked 4 modules wide, darkest pixel {min(quiet_min)} (255 is white); "
+          f"module {sum(module_mm) / len(module_mm):.3f} mm as read at 300 dpi")
 print(f"300 dpi: {sum(1 for t in found[300] if t)}/{len(codes)} read; 100 dpi: {sum(1 for t in found[100] if t)}/{len(codes)} read")
 if failures:
     print("FAILED:\n  " + "\n  ".join(failures), file=sys.stderr)
     sys.exit(1)
-print(f"OK: {len(codes)} distinct codes, each its mapping's link at its card's place, at 300 and 100 dpi; fonts embedded; "
+print(f"OK: {len(codes)} distinct codes, each its mapping's link at its card's place, at 300 and 100 dpi; quiet zones white; fonts embedded; "
       f"nothing within {SAFE_MM:g} mm of a card's edge")

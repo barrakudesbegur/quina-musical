@@ -11,9 +11,15 @@ PDFs to `temp/print-<year>/` (git-ignored: the real logos never go in git) and p
 | [prices/](prices/README.md) | the bar's price list and the cards' price list | A3 portrait (and A4) |
 | [qr/](qr/README.md) | the QR cards for the tables, the bar and spares, four to a sheet, to cut and laminate | A4 portrait |
 
-The look is this year's poster («3a QUINA QUINA!», `ig-post.jpg`): white paper, red `#c11418` Kalnia titles, black
-`#0e0e0e` text in Fraunces, as the 2026 Instagram slides drew it. The fonts are in `fonts/` (SIL Open Font License,
-`fonts/OFL.txt`). A printed sheet is a printed document, never a web page: no app components or chrome.
+Two looks, both on white paper, and nothing carries the event's name, date or place (the user, 9 Dec: "no need to
+add the event info in the event itself"):
+- **The poster's** («3a QUINA QUINA!», `ig-post.jpg`): red `#c11418` Kalnia titles, black `#0e0e0e` text in Fraunces,
+  as the 2026 Instagram slides drew it. The fonts are in `fonts/` (SIL Open Font License, `fonts/OFL.txt`).
+- **The app's**, adapted to print (the user, 9 Dec, for the QR cards: "use the app style, but adapted to print media
+  with white bg"): `packages/ui`'s Londrina Solid and Nunito (from `node_modules/@fontsource`), its ink, colours,
+  paper pieces and stickers. The QR cards use it; the bar poster has it as a second look (`prices/app.css`).
+
+A printed sheet is a printed document, never a web page: no app chrome, and information is never drawn as a button.
 
 The shared pictures are in `assets/`:
 - `product-*.svg`: comandes's sticker drawings, unchanged, from `design/illustrations/` at comandes `origin/main`
