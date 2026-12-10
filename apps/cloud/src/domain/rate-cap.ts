@@ -19,7 +19,8 @@ import { SlidingCount } from './sliding-count.ts';
  * - console: a hello and the presenters' commands. A dragged volume slider sends at most one `setVolume` every 100 ms
  *   (apps/console/logic/volumes.ts VOLUME_SEND_EVERY_MS), about 10 a second, 100 in a window; all its sliders dragged
  *   at once with every button pressed stay in the hundreds. 200 a second for 10 s is a loop.
- * - phone: phones send nothing (whatever arrives is ignored, and billed): 3 a second is already a broken client.
+ * - phone: only a `phone.qrOpened` as it opens a printed QR (protocol phone.ts), about one per page load; anything else
+ *   is ignored (and billed): 3 a second is already a broken client.
  */
 export const MESSAGE_CAPS = Object.freeze({
   windowMs: 10_000,

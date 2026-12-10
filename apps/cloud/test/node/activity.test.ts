@@ -1,9 +1,9 @@
 // The cloud's side of the activity log (src/domain/activity.ts, tools/activity/README.md): a link.activity upload checked
-// row by row, the cloud's own rows, the minute's phone gauge, GET /api/activity's query and pages, and the write
-// breaker's `activity` kind. The GameRoom's SQL is tested in workerd (test/worker/activity.test.ts).
+// row by row, the cloud's own rows, the minute's phone gauge, a phone's `phone.qrOpened` read and its row, GET
+// /api/activity's query and pages, and the write breaker's `activity` kind. The GameRoom's SQL is tested in workerd (test/worker/activity.test.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTIVITY_BATCH_MAX, PROTOCOL_VERSION } from '@quina/protocol';
+import { ACTIVITY_BATCH_MAX, PHONE_MESSAGES, PROTOCOL_VERSION, checkActivityRow, checkPhoneMessage, emptyPublicState, type PhoneQrOpened } from '@quina/protocol';
 import {
   ACTIVITY_INSERT,
   activityColumns,
@@ -17,8 +17,10 @@ import {
   PHONE_GAUGE_EVERY_MS,
   PHONE_GAUGE_SESSION,
   PhoneGauge,
+  qrOpenedFields,
   readActivityBatch,
   readActivityQuery,
+  readPhoneMessage,
 } from '../../src/domain/activity.ts';
 import { WRITE_GUARD, WriteGuard, statementOf } from '../../src/domain/write-guard.ts';
 import { checkLinkMessage, isCloudMessage } from '../../src/link-protocol.ts';
@@ -104,6 +106,81 @@ test("the phones' gauge: one row a minute, keyed by the minute, counts only, the
   const next = gauge.sample(T + 61_000, [], { consoles: 0, projectors: 0, linkOnline: true });
   assert.equal(next.connects, 0, 'counted from the last sample');
   assert.equal(next.windowMs, 60_000);
+});
+
+/** A phone's `phone.qrOpened` (protocol phone.ts), as CloudFeed sends it. */
+const qrOpened = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  v: PROTOCOL_VERSION,
+  type: 'phone.qrOpened',
+  edition: '26',
+  code: 'a1',
+  qrKind: 'table',
+  label: 'A1',
+  tableId: 'zaqts',
+  agoMs: 1_200,
+  savedData: 'kept',
+  cards: 2,
+  destination: 'table',
+  sameTable: false,
+  standalone: false,
+  installed: false,
+  ordering: true,
+  ...extra,
+});
+
+test("a phone's phone.qrOpened: JSON text of at most PHONE_MESSAGES.maxBytes, checked field by field; a field it doesn't know is dropped", () => {
+  const read = readPhoneMessage(JSON.stringify(qrOpened({ cardIds: [12, 57], name: 'Anna' })));
+  assert.ok(read.ok);
+  assert.deepEqual(read.message, qrOpened(), 'only the checked fields: never the extra ones a client adds');
+  for (const [bad, why] of [
+    ['hello?', 'not JSON'],
+    [new ArrayBuffer(8), 'binary'],
+    [JSON.stringify(qrOpened({ padding: 'x'.repeat(PHONE_MESSAGES.maxBytes) })), 'too long, though only by a field it would drop'],
+    [JSON.stringify(qrOpened({ v: 2 })), 'another version'],
+    [JSON.stringify(qrOpened({ type: 'phone.hello' })), 'another type'],
+    [JSON.stringify(qrOpened({ code: '../a1' })), 'not a code'],
+    [JSON.stringify(qrOpened({ code: 'A1' })), 'a code is lowercase'],
+    [JSON.stringify(qrOpened({ edition: '2026' })), 'an edition is two digits'],
+    [JSON.stringify(qrOpened({ qrKind: 'Table!' })), 'a kind is a word'],
+    [JSON.stringify(qrOpened({ label: '' })), 'an empty label'],
+    [JSON.stringify(qrOpened({ tableId: 'Z!' })), 'not a table id'],
+    [JSON.stringify(qrOpened({ agoMs: -1 })), 'a negative wait'],
+    [JSON.stringify(qrOpened({ cards: 1.5 })), 'a count is whole'],
+    [JSON.stringify(qrOpened({ destination: 'Al bar' })), "a destination's words"],
+    [JSON.stringify(qrOpened({ sameTable: 'yes' })), 'sameTable'],
+    [JSON.stringify(qrOpened({ ordering: 1 })), 'a boolean'],
+  ] as const) {
+    assert.equal(readPhoneMessage(bad).ok, false, why);
+  }
+  assert.ok(checkPhoneMessage(qrOpened({ qrKind: 'stage', label: null, tableId: null, destination: null, sameTable: null })).ok, 'a later kind passes; nulls are fine');
+});
+
+test('a phone.qrOpened row: its fields, the open on the cloud\'s clock, where the show was; a valid row, nothing else', () => {
+  const read = checkPhoneMessage(qrOpened());
+  assert.ok(read.ok);
+  const show = { ...emptyPublicState('26'), scene: 'play' as const, rounds: [{ number: 1, kind: 'normal' as const, startedAtMs: 0, lineConfirmed: true, ended: true, landings: [] }, { number: 2, kind: 'normal' as const, startedAtMs: 0, lineConfirmed: false, ended: false, landings: [] }] };
+  const fields = qrOpenedFields(read.message satisfies PhoneQrOpened, T, show);
+  assert.deepEqual(fields, {
+    kind: 'phone.qrOpened',
+    edition: '26',
+    code: 'a1',
+    qrKind: 'table',
+    label: 'A1',
+    tableId: 'zaqts',
+    agoMs: 1_200,
+    savedData: 'kept',
+    cards: 2,
+    destination: 'table',
+    sameTable: false,
+    standalone: false,
+    installed: false,
+    ordering: true,
+    openedAtMs: T - 1_200,
+    scene: 'play',
+    round: 2,
+  });
+  assert.equal(qrOpenedFields(read.message, T, emptyPublicState('26')).round, null, 'before the first round');
+  assert.ok(checkActivityRow(new CloudActivityLog('wake-1', T - 5_000).next(fields, T, 'g-night')).ok);
 });
 
 test('GET /api/activity: its query checked, its pages in key order after the cursor', () => {

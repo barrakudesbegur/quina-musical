@@ -1,9 +1,11 @@
 // The activity log in workerd, through the real GameRoom (tools/activity/README.md): the laptop's link.activity stored
 // once by row id, bad rows skipped and acked around, nothing stored while the write breaker is tripped; the cloud's own
-// rows (the link, consoles, Admin, the phones' gauge once a minute); and GET /api/activity's NDJSON pages.
+// rows (the link, consoles, Admin, the phones' gauge once a minute, a phone's printed QR); and GET /api/activity's NDJSON
+// pages.
 import { env, evictDurableObject, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ActivityRow } from '@quina/protocol';
+import { PHONE_MESSAGES, PROTOCOL_VERSION, type ActivityRow, type PhoneQrOpened } from '@quina/protocol';
+import type { RoomStats } from '../../src/api.ts';
 import type { CloudMessage } from '../../src/link-protocol.ts';
 import type { GameRoom } from '../../src/game-room.ts';
 import { roomOf } from '../../src/worker.ts';
@@ -150,6 +152,81 @@ describe("the cloud's own rows", () => {
     await phone('153');
     expect((await gauges()).length).toBe(count + 1);
     for (const c of [p1.client, p2.client]) c.ws.close();
+  });
+});
+
+describe("a phone's printed QR (U303)", () => {
+  const qrOpened = (code: string) => ({
+    v: PROTOCOL_VERSION,
+    type: 'phone.qrOpened',
+    edition: '26',
+    code,
+    qrKind: 'table',
+    label: code.toUpperCase(),
+    tableId: 'zaqts',
+    agoMs: 800,
+    savedData: 'fresh',
+    cards: 2,
+    destination: null,
+    sameTable: null,
+    standalone: false,
+    installed: false,
+    ordering: true,
+  }) satisfies PhoneQrOpened;
+  const qrRows = async (since: number) => (await stored("src = 'cloud' AND kind = 'phone.qrOpened'")).filter((r) => r.atMs >= since);
+
+  it("one row per message, with the phone's fields and none of its socket's cards; at most PHONE_MESSAGES.qrOpenedPerConnection a connection", async () => {
+    await freshRoom();
+    const since = now();
+    const p = await phone('12,57');
+    for (const code of ['a1', 'a2', 'a3', 'a4', 'a5']) p.client.send(qrOpened(code));
+    await expect.poll(async () => (await getJson<RoomStats>('/api/stats')).qrOpenedDropped).toBe(2);
+    const rows = await qrRows(since);
+    expect(rows.map((r) => r['code'])).toEqual(['a1', 'a2', 'a3'].slice(0, PHONE_MESSAGES.qrOpenedPerConnection));
+    expect(rows[0]).toMatchObject({ kind: 'phone.qrOpened', src: 'cloud', edition: '26', code: 'a1', qrKind: 'table', label: 'A1', tableId: 'zaqts', agoMs: 800, cards: 2, ordering: true, scene: expect.any(String) });
+    // The open on the cloud's clock: as the message came, less the 800 ms the phone held it (the row's atMs is a moment later).
+    const held = Number(rows[0]?.atMs) - Number(rows[0]?.['openedAtMs']);
+    expect(held).toBeGreaterThanOrEqual(800);
+    expect(held).toBeLessThan(1_000);
+    expect(Object.keys(rows[0] ?? {})).not.toContain('type'); // the message's envelope stays out (the row's `v` is the row's)
+    // The socket's cards (12, 57) never: the row's `cards` is the phone's count, and no field is a list.
+    expect(rows.every((r) => r['cards'] === 2 && !Object.values(r).some(Array.isArray))).toBe(true);
+    expect((await getJson<RoomStats>('/api/stats')).qrOpenedStored).toBe(PHONE_MESSAGES.qrOpenedPerConnection);
+    // The cap is the connection's: a new one (the next page load) has its own.
+    const again = await phone('12,57');
+    again.client.send(qrOpened('b1'));
+    await expect.poll(async () => (await qrRows(since)).map((r) => r['code'])).toContain('b1');
+    // Junk is only counted, and the socket stays.
+    again.client.ws.send('hello?');
+    again.client.send({ ...qrOpened('b2'), code: '../b2' });
+    await expect.poll(async () => (await getJson<RoomStats>('/api/stats')).phoneMessagesIn).toBeGreaterThanOrEqual(8);
+    expect((await qrRows(since)).map((r) => r['code'])).not.toContain('../b2');
+    expect(again.client.closed).toBeNull();
+    for (const c of [p.client, again.client]) c.ws.close();
+  });
+
+  it('the cap holds through hibernation (the socket keeps its count), and nothing is stored while the write breaker is tripped', async () => {
+    await freshRoom();
+    const since = now();
+    const p = await phone('3');
+    for (const code of ['c1', 'c2', 'c3']) p.client.send(qrOpened(code));
+    await expect.poll(async () => (await qrRows(since)).length).toBe(3);
+    await evictDurableObject(roomOf(env));
+    p.client.send(qrOpened('c4'));
+    await expect.poll(async () => (await getJson<RoomStats>('/api/stats')).qrOpenedDropped).toBe(1);
+    expect((await qrRows(since)).map((r) => r['code'])).toEqual(['c1', 'c2', 'c3']);
+
+    const tripped = await phone('4');
+    await runInDurableObject(roomOf(env), (room: GameRoom) => {
+      const writes = (room as unknown as { writes: { wrote: (s: { key: string; kind: string }, n: number, t: number) => void } }).writes;
+      writes.wrote({ key: 'INSERT projector', kind: 'optional' }, 1_000, Date.now());
+    });
+    tripped.client.send(qrOpened('d1'));
+    await expect.poll(async () => (await getJson<RoomStats>('/api/stats')).qrOpenedDropped).toBe(2);
+    expect((await qrRows(since)).map((r) => r['code'])).not.toContain('d1');
+    expect(tripped.client.closed).toBeNull();
+    for (const c of [p.client, tripped.client]) c.ws.close();
+    await evictDurableObject(roomOf(env), { webSockets: 'close' }); // the breaker lives in memory: a fresh room for the next test
   });
 });
 

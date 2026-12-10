@@ -32,6 +32,9 @@ export interface RoomStats {
   activityStored: number;
   activityBad: number;
   activityLater: number;
+  /** The phones' `phone.qrOpened` (U303): rows written, and messages not kept (over a connection's share, or the write guard's). */
+  qrOpenedStored: number;
+  qrOpenedDropped: number;
 }
 
 /**

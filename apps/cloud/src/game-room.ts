@@ -3,7 +3,8 @@
 // the show laptop's uploads, and feeds the players' phones. I/O only: what to accept and what phones may see
 // is decided by the pure modules in domain/ and feed/.
 //
-// WebSockets use the Hibernation API, so idle phones cost nothing. Phones send nothing; the laptop sends its
+// WebSockets use the Hibernation API, so idle phones cost nothing. Phones send only a `phone.qrOpened` when one opens a
+// printed QR (protocol phone.ts: one activity row each, U303); the laptop sends its
 // journal, a few live events and a keepalive. An alarm notices a laptop that went silent. Consoles (C2) speak the
 // relay protocol on /ws/console: their commands go to the laptop link, the show's events come back to them. The online
 // projector screens (D300, the plan's M6) speak it on /ws/projector as role `drum`, public, and hear only what a projector
@@ -20,6 +21,7 @@ import {
   DEFAULT_SIDE,
   type ActivityRow,
   NOTICE_SET_TYPE,
+  PHONE_MESSAGES,
   PROTOCOL_VERSION,
   noticeNowMessage,
   readNoticeSet,
@@ -70,7 +72,9 @@ import {
   formatActivityCursor,
   newActivitySessionId,
   PhoneGauge,
+  qrOpenedFields,
   readActivityBatch,
+  readPhoneMessage,
   type ActivityActor,
   type ActivityPage,
   type ActivityQuery,
@@ -229,6 +233,8 @@ interface PhoneAttachment {
   role: 'phone';
   cards: number[];
   connectedAtMs: number;
+  /** Its `phone.qrOpened` messages so far (at most PHONE_MESSAGES.qrOpenedPerConnection are kept). */
+  qrOpened: number;
 }
 
 /** An online projector screen (`/ws/projector`, role `drum`). */
@@ -425,7 +431,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, ['phone']);
-    server.serializeAttachment({ role: 'phone', cards, connectedAtMs: Date.now() } satisfies PhoneAttachment);
+    server.serializeAttachment({ role: 'phone', cards, connectedAtMs: Date.now(), qrOpened: 0 } satisfies PhoneAttachment);
     this.send(server, this.snapshotMessage());
     this.stats.phonesAccepted += 1;
     this.gauge.connected();
@@ -483,8 +489,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.sampleActivity(now);
     try {
       if (attachment.role === 'phone') {
-        this.stats.phoneMessagesIn += 1; // phones send nothing; whatever arrives is ignored
-        return;
+        this.stats.phoneMessagesIn += 1;
+        return this.onPhoneMessage(ws, attachment, message, now);
       }
       if (attachment.role === 'console') return this.onConsoleMessage(ws, attachment, message);
       if (attachment.role === 'projector') return this.onProjectorMessage(ws, attachment, message);
@@ -1482,6 +1488,24 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.reply(ws, { type: 'cloud.activityAck', acked: batch.acked, skipped: batch.bad, later: false });
   }
 
+  /**
+   * A phone's message (protocol phone.ts): a `phone.qrOpened` becomes one row (U303); anything else is ignored, only
+   * counted. At most PHONE_MESSAGES.qrOpenedPerConnection a connection (its attachment counts them, through hibernation),
+   * so a client in a loop adds no more; the rows go through the write guard's `activity` kind like the cloud's others
+   * (none while tripped, at most its rows a minute in all, none past the day's warning share). The phone gets no answer.
+   */
+  private onPhoneMessage(ws: WebSocket, attachment: PhoneAttachment, message: string | ArrayBuffer, now: number): void {
+    const read = readPhoneMessage(message);
+    if (!read.ok) return;
+    if (attachment.qrOpened >= PHONE_MESSAGES.qrOpenedPerConnection) {
+      this.stats.qrOpenedDropped += 1;
+      return;
+    }
+    ws.serializeAttachment({ ...attachment, qrOpened: attachment.qrOpened + 1 } satisfies PhoneAttachment);
+    if (this.cloudRow(qrOpenedFields(read.message, now, this.room.feed.state))) this.stats.qrOpenedStored += 1;
+    else this.stats.qrOpenedDropped += 1;
+  }
+
   /** Store rows (INSERT OR IGNORE, one transaction). False when they weren't: refused for now, or SQLite failed. Never throws. */
   private storeActivity(rows: readonly { row: ActivityRow; json: string }[], force: boolean): boolean {
     const now = Date.now();
@@ -1853,5 +1877,7 @@ function newStats(sinceMs: number): RoomStats {
     activityStored: 0,
     activityBad: 0,
     activityLater: 0,
+    qrOpenedStored: 0,
+    qrOpenedDropped: 0,
   };
 }

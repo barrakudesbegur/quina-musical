@@ -4,7 +4,7 @@
 //
 // The table: (src, session_id, seq) is a row's id, so an upload sent twice is stored once (INSERT OR IGNORE); `row`
 // is the row's JSON as it came. No other index: each one would be a row written more per row.
-import { ACTIVITY_BATCH_MAX, checkActivityRow, type ActivityRow, type ActivitySource } from '@quina/protocol';
+import { ACTIVITY_BATCH_MAX, PHONE_MESSAGES, checkActivityRow, checkPhoneMessage, type ActivityRow, type ActivitySource, type PhoneMessageCheck, type PhoneQrOpened, type PublicState } from '@quina/protocol';
 
 /** The highest seq stored for one writer's session (the link's per-file progress). */
 export interface ActivityAcked {
@@ -181,6 +181,32 @@ export class PhoneGauge {
     this.disconnects = 0;
     this.countedFromMs = nowMs;
   }
+}
+
+/**
+ * A phone's message on the feed (@quina/protocol phone.ts), read: JSON text of at most PHONE_MESSAGES.maxBytes, then
+ * checked field by field. Anything else is not ok (the GameRoom only counts it). Never throws.
+ */
+export function readPhoneMessage(message: string | ArrayBuffer): PhoneMessageCheck {
+  if (typeof message !== 'string') return { ok: false, error: 'not text' };
+  if (message.length > PHONE_MESSAGES.maxBytes) return { ok: false, error: `longer than ${PHONE_MESSAGES.maxBytes} characters` };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(message);
+  } catch {
+    return { ok: false, error: 'not JSON' };
+  }
+  return checkPhoneMessage(parsed);
+}
+
+/**
+ * A `phone.qrOpened` row's fields (U303): the phone's checked fields, when it opened the QR on the cloud's clock
+ * (`openedAtMs`: now less the time the phone held it), and where the show was (the public scene, the round in play).
+ * Never the socket's cards or anything else about the phone.
+ */
+export function qrOpenedFields(message: PhoneQrOpened, nowMs: number, show: Pick<PublicState, 'scene' | 'rounds'>): CloudActivityFields {
+  const { v: _v, type: _type, ...fields } = message;
+  return { kind: 'phone.qrOpened', ...fields, openedAtMs: nowMs - message.agoMs, scene: show.scene, round: show.rounds.at(-1)?.number ?? null };
 }
 
 /** GET /api/activity's page size: by default, and at most. */

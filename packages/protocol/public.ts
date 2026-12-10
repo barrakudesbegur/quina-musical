@@ -6,8 +6,9 @@
 // names. A song becomes public only once the laptop has journalled its landing, so phones follow the projector
 // and never lead it.
 //
-// Phones send nothing: they connect to `/feed?cards=12,123` (the card numbers feed Admin's anonymous "cards
-// opened on phones"), get one `public.state` snapshot, then `public.delta` messages. Every message carries the
+// Phones connect to `/feed?cards=12,123` (the card numbers feed Admin's anonymous "cards opened on phones"), get one
+// `public.state` snapshot, then `public.delta` messages. They send nothing but a `phone.qrOpened` as they open a printed
+// QR (phone.ts: one activity row each). Every message carries the
 // feed's `seq`; a phone that sees a gap, or a delta before any snapshot, reconnects for a fresh snapshot.
 // No heartbeats and no polling: reconnect with `reconnectDelayMs` when the socket closes (slower after ten failed
 // tries in a row; a connection counts as working only once it stayed up `reconnectStableMs`). Back in the foreground, reconnect only if the socket closed meanwhile (an open one is fine):
