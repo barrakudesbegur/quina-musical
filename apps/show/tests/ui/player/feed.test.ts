@@ -1,10 +1,11 @@
 // The phone's feed path: FeedFollower over the contract's followFeed (snapshot, deltas, gap → resync, clock
 // offset), the full-jitter backoff, and CloudFeed driven by a fake socket (URL, gap reconnect, retries,
-// coming back to the foreground).
+// coming back to the foreground, the printed QR's report).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Backoff, resumeDelayMs } from '../../../../player/feed/backoff.ts';
 import { CloudFeed, cloudFeedUrl, defaultFeedBase, type SocketLike, type Timers, type VisibilitySource } from '../../../../player/feed/cloud-feed.ts';
+import { checkPhoneMessage, PHONE_MESSAGES, type PhoneReport } from '@quina/protocol';
 import type { FeedUpdate } from '../../../../player/feed/feed.ts';
 import { FeedFollower } from '../../../../player/feed/follow.ts';
 import { emptyPublicState, FLOOD_CLOSE, PUBLIC_FEED, type PublicChange, type PublicDelta, type PublicSnapshot } from '../../../../player/feed/public.ts';
@@ -93,7 +94,14 @@ class FakeSocket implements SocketLike {
     this.readyState = 1;
     this.onopen?.();
   }
-  send(message: unknown) {
+  /** What the page sent on it. */
+  readonly sent: string[] = [];
+  send(data: string) {
+    if (this.readyState !== 1) throw new Error('not open');
+    this.sent.push(data);
+  }
+  /** The cloud sends `message`. */
+  deliver(message: unknown) {
     this.onmessage?.({ data: JSON.stringify(message) });
   }
   /** Closed by the page (a browser's 1005) or by the cloud with `code`. */
@@ -167,9 +175,9 @@ test('CloudFeed connects with the cards, goes online with the first snapshot, fo
   assert.equal(sockets[0].url, 'wss://h/feed?cards=57,123');
   sockets[0].open();
   assert.equal(updates.at(-1)?.connection.online, false, 'not online until a snapshot arrives');
-  sockets[0].send(snapshot(1));
+  sockets[0].deliver(snapshot(1));
   assert.equal(updates.at(-1)?.connection.online, true);
-  sockets[0].send(delta(2, [{ kind: 'scene', scene: 'play' }]));
+  sockets[0].deliver(delta(2, [{ kind: 'scene', scene: 'play' }]));
   assert.equal(updates.at(-1)?.state?.scene, 'play');
 });
 
@@ -177,8 +185,8 @@ test('CloudFeed reconnects for a fresh snapshot on a gap, keeping the last state
   const { feed, sockets, timers, updates } = setup();
   feed.start();
   sockets[0].open();
-  sockets[0].send(snapshot(1));
-  sockets[0].send(delta(3, [{ kind: 'scene', scene: 'play' }]));
+  sockets[0].deliver(snapshot(1));
+  sockets[0].deliver(delta(3, [{ kind: 'scene', scene: 'play' }]));
   assert.equal(sockets[0].closed, true);
   assert.equal(updates.at(-1)?.state?.scene, 'before', 'the gapped delta was not applied');
   assert.equal(timers.pending.length, 1);
@@ -186,7 +194,7 @@ test('CloudFeed reconnects for a fresh snapshot on a gap, keeping the last state
   timers.runAll();
   assert.equal(sockets.length, 2);
   sockets[1].open();
-  sockets[1].send(snapshot(9));
+  sockets[1].deliver(snapshot(9));
   assert.equal(updates.at(-1)?.connection.online, true);
 });
 
@@ -201,7 +209,7 @@ test('CloudFeed backs off while the socket keeps closing, and starts again after
   }
   assert.deepEqual(waits, [500, 1000, 2000, 4000], 'random 0.5 × 1, 2, 4, 8 s');
   assert.equal(feed.attempts, 4);
-  sockets.at(-1)!.send(snapshot(1));
+  sockets.at(-1)!.deliver(snapshot(1));
   assert.equal(feed.attempts, 4, 'a snapshot alone is no proof: the connection has to hold');
   advance(PUBLIC_FEED.reconnectStableMs);
   sockets.at(-1)!.close();
@@ -217,7 +225,7 @@ test('CloudFeed against a room that accepts, sends the snapshot and closes at on
   for (;;) {
     const socket = f.sockets.at(-1)!;
     socket.open();
-    socket.send(snapshot(1));
+    socket.deliver(snapshot(1));
     f.advance(50);
     socket.close();
     const ms = f.timers.pending[0].ms;
@@ -244,7 +252,7 @@ test('CloudFeed: a connection that held a minute comes back within 1 s; one that
     f.timers.runAll();
     const socket = f.sockets.at(-1)!;
     socket.open();
-    socket.send(snapshot(1));
+    socket.deliver(snapshot(1));
     f.advance(ms);
     socket.close();
     return f.timers.pending[0].ms;
@@ -258,7 +266,7 @@ test('CloudFeed: a socket the cloud cut for flooding (4429) waits up to the 30 s
   const f = setup();
   f.feed.start();
   f.sockets[0].open();
-  f.sockets[0].send(snapshot(1));
+  f.sockets[0].deliver(snapshot(1));
   f.advance(3_600_000);
   f.sockets[0].close(FLOOD_CLOSE);
   assert.equal(f.timers.pending[0].ms, 15_000, 'random 0.5 × 30 s, where an hour up would have been 0.5 × 1 s');
@@ -273,7 +281,7 @@ test('CloudFeed reconnects after 0–2 s when back in the foreground with a dead
   const { feed, sockets, timers, visibility, advance } = setup();
   feed.start();
   sockets[0].open();
-  sockets[0].send(snapshot(1));
+  sockets[0].deliver(snapshot(1));
   visibility.set(true);
   advance(2000);
   visibility.set(false);
@@ -308,7 +316,7 @@ test('CloudFeed slows to one try every 1.5 min on average once 10 tries in a row
   feed.advance(feed.timers.pending[0].ms);
   feed.timers.runAll();
   feed.sockets.at(-1)!.open();
-  feed.sockets.at(-1)!.send(snapshot(1));
+  feed.sockets.at(-1)!.deliver(snapshot(1));
   assert.equal(feed.updates.at(-1)?.connection.online, true);
   feed.advance(PUBLIC_FEED.reconnectStableMs);
   feed.sockets.at(-1)!.close();
@@ -357,4 +365,76 @@ test('CloudFeed reconnects when the cards change, and stop() ends everything', (
   feed.stop();
   assert.equal(sockets[1].closed, true);
   assert.equal(timers.pending.length, 0);
+});
+
+/** A printed QR's report, as the app hands it to the feed (logic/qr-opened.ts). */
+const qrReport = (code: string): PhoneReport => ({
+  v: 1,
+  type: 'phone.qrOpened',
+  edition: '26',
+  code,
+  qrKind: 'spare',
+  label: null,
+  tableId: null,
+  savedData: 'fresh',
+  cards: 0,
+  destination: null,
+  sameTable: null,
+  standalone: false,
+  installed: false,
+  ordering: false,
+});
+
+test("CloudFeed's report (U303): held until a connection's snapshot, sent on it once with how long it waited, never again", () => {
+  const { feed, sockets, timers, advance } = setup();
+  feed.report(qrReport('extra-4'), 1_000_000);
+  feed.start();
+  sockets[0].open();
+  advance(1_500);
+  assert.deepEqual(sockets[0].sent, [], 'not before the snapshot: the cloud may still refuse the connection');
+  sockets[0].deliver(snapshot(1));
+  assert.equal(sockets[0].sent.length, 1);
+  assert.deepEqual(JSON.parse(sockets[0].sent[0] ?? ''), { ...qrReport('extra-4'), agoMs: 1_500 });
+  sockets[0].deliver(delta(2, [{ kind: 'scene', scene: 'play' }]));
+  assert.equal(sockets[0].sent.length, 1, 'once');
+  // A reconnect (a gap) sends nothing again.
+  sockets[0].deliver(delta(4, [{ kind: 'scene', scene: 'play' }]));
+  timers.runAll();
+  const next = sockets.at(-1);
+  assert.ok(next && next !== sockets[0]);
+  next.open();
+  next.deliver(snapshot(5));
+  assert.deepEqual(next.sent, []);
+});
+
+test("CloudFeed's report while online goes at once, and the next connection never sends it again", () => {
+  const { feed, sockets, timers } = setup();
+  feed.start();
+  sockets[0].open();
+  sockets[0].deliver(snapshot(1));
+  feed.report(qrReport('a1'), 1_000_000);
+  assert.equal(sockets[0].sent.length, 1);
+  assert.equal((JSON.parse(sockets[0].sent[0] ?? '') as { agoMs: number }).agoMs, 0);
+  sockets[0].close();
+  timers.runAll();
+  const second = sockets.at(-1);
+  assert.ok(second && second !== sockets[0]);
+  second.open();
+  second.deliver(snapshot(1));
+  assert.deepEqual(second.sent, [], 'already sent');
+});
+
+test("CloudFeed holds at most PHONE_MESSAGES.qrOpenedPerConnection reports, and sends nothing personal: only the report's fields and agoMs", () => {
+  const { feed, sockets } = setup([12, 57]);
+  for (const code of ['a1', 'a2', 'a3', 'a4', 'a5']) feed.report(qrReport(code), 1_000_000);
+  feed.start();
+  sockets[0].open();
+  sockets[0].deliver(snapshot(1));
+  assert.equal(sockets[0].sent.length, PHONE_MESSAGES.qrOpenedPerConnection);
+  for (const text of sockets[0].sent) {
+    const sent = JSON.parse(text) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(sent).sort(), [...Object.keys(qrReport('a1')), 'agoMs'].sort());
+    assert.ok(checkPhoneMessage(sent).ok, 'the cloud takes it');
+    assert.doesNotMatch(text, /\b(12|57)\b/, "never the phone's cards");
+  }
 });

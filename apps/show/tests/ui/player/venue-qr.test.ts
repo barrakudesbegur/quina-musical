@@ -68,7 +68,7 @@ test("a lookup: the edition's codes only, any case; an unknown code is null", ()
 
 test("a table's code arrives as a table link with its id does (ordering's tableArrival); the code itself never would", () => {
   const route = parseRoute({ pathname: '/26/t/b3', search: '', hash: '' }, { edition: '26', base: '/' });
-  assert.deepEqual(route, { kind: 'table', edition: '26', tableId: 's0gmy' });
+  assert.deepEqual(route, { kind: 'table', edition: '26', tableId: 's0gmy', code: 'b3' });
   const tableId = route.kind === 'table' ? route.tableId : '';
   const [first] = TABLES.tables;
   assert.ok(first);

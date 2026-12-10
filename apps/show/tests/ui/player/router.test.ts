@@ -42,16 +42,16 @@ test("another edition's card link is flagged, older or not", () => {
 });
 
 test("a table's QR (D406): /26/t/<id>, never read as a card, whatever its id looks like", () => {
-  assert.deepEqual(parseRoute(url('/26/t/k7m2q'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q' });
-  assert.deepEqual(parseRoute(url('/26/t/k7m2q/'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q' });
-  assert.deepEqual(parseRoute(url('/26/t/12345'), opts), { kind: 'table', edition: '26', tableId: '12345' }, 'a numeric-looking id is a table, never card 12345');
-  assert.deepEqual(parseRoute(url('/26/t/123'), opts), { kind: 'table', edition: '26', tableId: '123' }, 'nor card 123: ordering checks the id (logic/table.ts)');
+  assert.deepEqual(parseRoute(url('/26/t/k7m2q'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q', code: null });
+  assert.deepEqual(parseRoute(url('/26/t/k7m2q/'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q', code: null });
+  assert.deepEqual(parseRoute(url('/26/t/12345'), opts), { kind: 'table', edition: '26', tableId: '12345', code: null }, 'a numeric-looking id is a table, never card 12345');
+  assert.deepEqual(parseRoute(url('/26/t/123'), opts), { kind: 'table', edition: '26', tableId: '123', code: null }, 'nor card 123: ordering checks the id (logic/table.ts)');
   assert.deepEqual(parseRoute(url('/26/123'), opts), { kind: 'card', edition: '26', cardId: 123 }, '/26/123 still adds card 123');
   assert.deepEqual(parseRoute(url('/26/t'), opts), { kind: 'home' }, 'no id: home');
   assert.deepEqual(parseRoute(url('/26/t/'), opts), { kind: 'home' });
   assert.deepEqual(parseRoute(url('/26/t/' + 'x'.repeat(33)), opts), { kind: 'home' }, 'a long tail is no table link');
   assert.deepEqual(parseRoute(url('/25/t/k7m2q'), opts), { kind: 'otherEdition', edition: '25', cardId: null, older: true });
-  assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/k7m2q'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q' }, 'the dev hash');
+  assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/k7m2q'), opts), { kind: 'table', edition: '26', tableId: 'k7m2q', code: null }, 'the dev hash');
   assert.equal(homeHref(url('/26/t/k7m2q'), opts), '/26/', 'the address settles on the home');
   assert.equal(settledHref(url('/26/t/k7m2q'), { edition: '26' }), '/26/');
   assert.equal(settledHref(url('/player/', '?demo=play', '#/26/t/k7m2q'), opts), '/player/?demo=play');
@@ -59,10 +59,10 @@ test("a table's QR (D406): /26/t/<id>, never read as a card, whatever its id loo
 
 test('the venue\'s printed QRs: /26/t/<code> does what the map says, looked up before comandes\'s id', () => {
   // A table's code is its table link: the map's comandes id (A1 = zaqts, read from comandes on 9 Dec).
-  assert.deepEqual(parseRoute(url('/26/t/a1'), opts), { kind: 'table', edition: '26', tableId: 'zaqts' });
-  assert.deepEqual(parseRoute(url('/26/t/e5/'), opts), { kind: 'table', edition: '26', tableId: '7j48g' });
-  assert.deepEqual(parseRoute(url('/26/t/B3'), opts), { kind: 'table', edition: '26', tableId: 's0gmy' }, 'a code typed in capitals');
-  assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/c2'), opts), { kind: 'table', edition: '26', tableId: 'cnxzc' }, 'the dev hash');
+  assert.deepEqual(parseRoute(url('/26/t/a1'), opts), { kind: 'table', edition: '26', tableId: 'zaqts', code: 'a1' });
+  assert.deepEqual(parseRoute(url('/26/t/e5/'), opts), { kind: 'table', edition: '26', tableId: '7j48g', code: 'e5' });
+  assert.deepEqual(parseRoute(url('/26/t/B3'), opts), { kind: 'table', edition: '26', tableId: 's0gmy', code: 'b3' }, 'a code typed in capitals');
+  assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/c2'), opts), { kind: 'table', edition: '26', tableId: 'cnxzc', code: 'c2' }, 'the dev hash');
   // «Exterior» (outside the tent) and the spares: the app's home, nothing saved (never «No trobem aquesta taula»).
   assert.deepEqual(parseRoute(url('/26/t/fora-1'), opts), { kind: 'venueQr', edition: '26', code: 'fora-1', qrKind: 'outside' });
   assert.deepEqual(parseRoute(url('/26/t/fora-3'), opts), { kind: 'venueQr', edition: '26', code: 'fora-3', qrKind: 'outside' });
@@ -74,12 +74,12 @@ test('the venue\'s printed QRs: /26/t/<code> does what the map says, looked up b
   assert.deepEqual(parseRoute(url('/player/', '', '#/26/t/preus-barra'), opts), { kind: 'venueQr', edition: '26', code: 'preus-barra', qrKind: 'menu' }, 'the dev hash');
   assert.equal(settledHref(url('/26/t/preus-barra'), { edition: '26' }), '/26/');
   // comandes's own links keep working, and anything else still reaches ordering as it came.
-  assert.deepEqual(parseRoute(url('/26/t/zaqts'), opts), { kind: 'table', edition: '26', tableId: 'zaqts' }, 'A1 by its id');
-  assert.deepEqual(parseRoute(url('/26/t/bar-1'), opts), { kind: 'table', edition: '26', tableId: 'bar-1' }, 'not a code (the bar\'s, never printed, 10 Dec): ordering says it is no table');
-  assert.deepEqual(parseRoute(url('/26/t/f1'), opts), { kind: 'table', edition: '26', tableId: 'f1' });
+  assert.deepEqual(parseRoute(url('/26/t/zaqts'), opts), { kind: 'table', edition: '26', tableId: 'zaqts', code: null }, 'A1 by its id');
+  assert.deepEqual(parseRoute(url('/26/t/bar-1'), opts), { kind: 'table', edition: '26', tableId: 'bar-1', code: null }, 'not a code (the bar\'s, never printed, 10 Dec): ordering says it is no table');
+  assert.deepEqual(parseRoute(url('/26/t/f1'), opts), { kind: 'table', edition: '26', tableId: 'f1', code: null });
   // A code belongs to its edition: another edition's link is that edition's.
   assert.deepEqual(parseRoute(url('/25/t/a1'), opts), { kind: 'otherEdition', edition: '25', cardId: null, older: true });
-  assert.deepEqual(parseRoute(url('/27/t/fora-1'), { ...opts, edition: '27' }), { kind: 'table', edition: '27', tableId: 'fora-1' }, "next year's app doesn't read this year's map");
+  assert.deepEqual(parseRoute(url('/27/t/fora-1'), { ...opts, edition: '27' }), { kind: 'table', edition: '27', tableId: 'fora-1', code: null }, "next year's app doesn't read this year's map");
   assert.equal(settledHref(url('/26/t/fora-1'), { edition: '26' }), '/26/', 'the address settles on the home');
   assert.equal(settledHref(url('/26/t/a1'), { edition: '26' }), '/26/');
 });

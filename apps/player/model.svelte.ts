@@ -40,10 +40,12 @@ import {
   setTilesTaught,
   setInstallHidden,
   soundsOn,
+  type LoadOutcome,
   type PlayerData,
   type PlayerStorage,
   type StorageLike,
 } from './logic/storage.ts';
+import { printedQrOf, qrOpenedReport, type PrintedQrOpen } from './logic/qr-opened.ts';
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf, introLook } from './logic/break.ts';
@@ -350,7 +352,9 @@ export class PlayerApp {
     this.storage = storage;
     this.sounds = sounds;
     this.loadCatalog = loadCatalog;
-    this.data = storage.load(edition).data;
+    const loaded = storage.load(edition);
+    this.data = loaded.data;
+    this.savedData = loaded.outcome;
     this.bootStore = bootStore;
     this.infoTab = readInfoTab(bootStore);
     this.state = initialState;
@@ -368,6 +372,8 @@ export class PlayerApp {
   }
 
   private readonly bootStore: StorageLike | null;
+  /** What the phone had saved for the app as it opened (a printed QR's report says it: new players or returning). */
+  private readonly savedData: LoadOutcome;
 
   /** The first state is painted: let transitions run again two frames later (after that paint has happened). */
   private settle(): void {
@@ -441,6 +447,8 @@ export class PlayerApp {
 
   /** What the link that opened the app asks for. */
   openRoute(route: Route): void {
+    const printed = printedQrOf(route);
+    if (printed !== null) void this.reportQrOpened(printed);
     if (route.kind === 'card') {
       const error = this.addCard(route.cardId, false);
       if (error === S.addError.duplicate(route.cardId)) this.seeCard(route.cardId);
@@ -454,6 +462,19 @@ export class PlayerApp {
     } else if (route.kind === 'order') {
       void this.openOrderLink(route.orderId);
     }
+  }
+
+  /**
+   * Tell the cloud's activity log which printed QR opened the app (U303; logic/qr-opened.ts): what the phone had before
+   * the link saves anything, then, once ordering's first answer is in, whether ordering is on. The feed sends it once
+   * connected (CloudFeed.report).
+   */
+  private async reportQrOpened(printed: PrintedQrOpen): Promise<void> {
+    const atMs = Date.now();
+    const before = { savedData: this.savedData, cards: this.data.cards.length, destination: destinationOf(this.data) };
+    await this.ordering.ready();
+    const after = { standalone: this.install.standalone, installed: this.install.installed, ordering: this.ordering.on };
+    this.feed.report?.(qrOpenedReport(printed, before, after), atMs);
   }
 
   /**

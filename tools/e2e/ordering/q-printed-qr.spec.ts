@@ -2,7 +2,8 @@
 // carries a code, `/26/t/<code>`, and the map says what it opens. A table's code saves that table as a table link with
 // its comandes id does; «Exterior»'s (outside the tent) and the spares' open the app's home and save nothing, never «No
 // trobem aquesta taula»; the bar's price poster's (`preus-barra`, kind menu) opens the bar's menu with ordering on,
-// saving no table; and the cloud serves a code's link (dashes included) as the app, so the printed link opens it.
+// saving no table; and the cloud serves a code's link (dashes included) as the app, so the printed link opens it. Each
+// printed code a phone opens is one `phone.qrOpened` row in the cloud's activity log (U303), never comandes's own ids.
 //   npm run test:e2e:ordering -- q-printed-qr
 // The mock's tables have their own ids (tools/comandes-mock/seed.ts), not production's that the map names, so with
 // ordering on a table's code reads «No trobem aquesta taula» here, as its id would; with ordering off (the dev page
@@ -79,4 +80,43 @@ test("comandes's own table link still saves its table, with ordering on", async 
   await page.goto(`${PLAYER}?${comandesHint()}#/26/t/k7m2q`);
   await expect(page.locator('.drawer--bar[open] [data-testid="menu"]')).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => savedTable(page)).toBe('k7m2q');
+});
+
+/** The local cloud's `phone.qrOpened` rows since `sinceMs` (GET /api/activity: the dev bypass on 127.0.0.1). */
+async function qrRows(sinceMs: number): Promise<Record<string, unknown>[]> {
+  const response = await fetch(`${CLOUD}/api/activity?src=cloud&since=${String(sinceMs)}`);
+  expect(response.status).toBe(200);
+  return (await response.text())
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((row) => row['kind'] === 'phone.qrOpened');
+}
+
+test("each printed code the phone opens is one phone.qrOpened row in the cloud's activity log; comandes's own id and a reload add none (U303)", async ({ page }) => {
+  const since = Date.now();
+  await page.goto(`${CLOUD}/26/t/fora-2`);
+  await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await qrRows(since)).map((r) => r['code']), { timeout: 20_000 }).toEqual(['fora-2']);
+  const [row] = await qrRows(since);
+  expect(row).toMatchObject({ edition: '26', code: 'fora-2', qrKind: 'outside', label: 'Exterior', tableId: null, savedData: 'fresh', cards: 0, destination: null, sameTable: null, standalone: false });
+  expect(Number(row?.['agoMs'])).toBeLessThan(20_000);
+  // A reload is the home's address: nothing more. Then a table's code, on the same phone: its own row, the phone no longer new.
+  await page.reload();
+  await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 30_000 });
+  await page.goto(`${CLOUD}/26/t/c2`);
+  await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await qrRows(since)).map((r) => r['code']), { timeout: 20_000 }).toEqual(['fora-2', 'c2']);
+  expect((await qrRows(since))[1]).toMatchObject({ code: 'c2', qrKind: 'table', label: 'C2', tableId: 'cnxzc', savedData: 'kept', ordering: true });
+  // comandes's own table link opens the app and sends nothing.
+  await page.goto(`${CLOUD}/26/t/k7m2q`);
+  await expect(page.getByTestId('corner-info')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(3000);
+  expect((await qrRows(since)).map((r) => r['code'])).toEqual(['fora-2', 'c2']);
+  // Nothing personal: no card numbers, no place, no phone id; the QR's own fields, the phone's counts and the show's place.
+  for (const r of await qrRows(since)) {
+    expect(Object.keys(r).sort()).toEqual(
+      ['v', 'src', 'sessionId', 'seq', 'atMs', 'monoMs', 'gameId', 'kind', 'edition', 'code', 'qrKind', 'label', 'tableId', 'agoMs', 'savedData', 'cards', 'destination', 'sameTable', 'standalone', 'installed', 'ordering', 'openedAtMs', 'scene', 'round'].sort(),
+    );
+  }
 });

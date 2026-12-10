@@ -31,8 +31,9 @@ export type Route =
   /** Last year's `?c=` link. */
   | { kind: 'legacy'; cardIds: number[] }
   /** A table link (D406): a printed table code's comandes id, or the last part as it came; ordering checks it's a
-   *  table id (logic/table.ts). */
-  | { kind: 'table'; edition: string; tableId: string }
+   *  table id (logic/table.ts). `code`: the printed code the link carried (the activity log's `phone.qrOpened`), null
+   *  for comandes's own id. */
+  | { kind: 'table'; edition: string; tableId: string; code: string | null }
   /** A printed QR that isn't a table's (the bar's price poster's menu, «Exterior» outside the tent, a spare): its code and
    *  kind. */
   | { kind: 'venueQr'; edition: string; code: string; qrKind: Exclude<VenueQrKind, 'table'> }
@@ -101,8 +102,8 @@ export function parseRoute(url: UrlParts, { edition, base = PLAYER_CONFIG.devBas
       // A printed code before comandes's id: no code has an id's shape (the map's tests check it), so neither hides
       // the other, and a code always does what the map says.
       const printed = venueQr(first, third);
-      if (printed === null) return { kind: 'table', edition: first, tableId: third };
-      return printed.kind === 'table' ? { kind: 'table', edition: first, tableId: printed.tableId } : { kind: 'venueQr', edition: first, code: printed.code, qrKind: printed.kind };
+      if (printed === null) return { kind: 'table', edition: first, tableId: third, code: null };
+      return printed.kind === 'table' ? { kind: 'table', edition: first, tableId: printed.tableId, code: printed.code } : { kind: 'venueQr', edition: first, code: printed.code, qrKind: printed.kind };
     }
     if (first === edition && second === undefined) return orderRoute(url.search) ?? { kind: 'home' };
     const id = cardId(second);

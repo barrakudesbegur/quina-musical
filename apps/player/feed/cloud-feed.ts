@@ -1,5 +1,6 @@
-// CloudFeed: the cloud's public WebSocket, `wss://<host>/feed?cards=<ids>`. The phone sends nothing: no
-// hello, no heartbeat, no polling (the free tier's budget). It gets a snapshot on every connection, then
+// CloudFeed: the cloud's public WebSocket, `wss://<host>/feed?cards=<ids>`. The phone sends no hello, no heartbeat
+// and no polling (the free tier's budget): only a `phone.qrOpened` when it opened a printed QR (`report`, @quina/protocol
+// phone.ts), held until the next connection's snapshot and sent on it once. It gets a snapshot on every connection, then
 // deltas; a seq gap reconnects for a fresh snapshot. Reconnects use full-jitter backoff (1 s doubling to 30 s, up
 // to 3 min after 10 failures in a row, so a cloud that stays down isn't flooded); a connection that ends within a
 // minute of its snapshot is one more failure, so a room that accepts and drops isn't flooded either, and one the cloud
@@ -8,6 +9,7 @@
 //
 // UNTESTED AGAINST THE REAL CLOUD until it is deployed; tests/ui/player/cloud-feed.test.ts drives it with a
 // fake socket, and `npx wrangler dev` in cloud/ serves the real endpoint locally (ws://localhost:8787/feed).
+import { PHONE_MESSAGES, type PhoneMessage, type PhoneReport } from '@quina/protocol';
 import { PLAYER_CONFIG } from '../config.ts';
 import { Backoff, resumeDelayMs } from './backoff.ts';
 import { ConnectionTracker, type FeedUpdate, type PlayerFeed } from './feed.ts';
@@ -21,6 +23,7 @@ export interface SocketLike {
   onmessage: ((event: { data: unknown }) => void) | null;
   onclose: ((event: { code: number }) => void) | null;
   onerror: (() => void) | null;
+  send(data: string): void;
   close(): void;
 }
 
@@ -87,6 +90,8 @@ export class CloudFeed implements PlayerFeed {
   private hiddenAtMs: number | null = null;
   private started = false;
   private readonly onBuild: (build: PageBuild) => void;
+  /** Reports waiting for a connection, with when each happened (local clock). */
+  private outbox: { report: PhoneReport; atMs: number }[] = [];
 
   constructor({ url, cards = [], createSocket, random = Math.random, timers = browserTimers, visibility = null, clock = Date.now, onBuild = () => {} }: CloudFeedOptions) {
     this.onBuild = onBuild;
@@ -137,6 +142,17 @@ export class CloudFeed implements PlayerFeed {
     if (this.started) this.connect();
   }
 
+  /**
+   * Send this once connected: at once when the feed is online, else with the next connection's snapshot. Kept in memory
+   * only: a page closed before it connects loses it (the activity log is for analysis; a lost row never matters). At
+   * most PHONE_MESSAGES.qrOpenedPerConnection wait, as the cloud takes no more from one connection.
+   */
+  report(report: PhoneReport, atMs: number): void {
+    if (this.outbox.length >= PHONE_MESSAGES.qrOpenedPerConnection) return;
+    this.outbox.push({ report, atMs });
+    this.flush();
+  }
+
   subscribe(listener: (update: FeedUpdate) => void): () => void {
     this.listeners.add(listener);
     listener(this.update());
@@ -183,9 +199,25 @@ export class CloudFeed implements PlayerFeed {
     if (result !== 'ok') return;
     this.backoff.up(this.clockNow());
     this.connection.set(true);
+    this.flush();
     this.emit();
     const build = this.follower.build;
     if (build !== null) this.onBuild(build);
+  }
+
+  /** The waiting reports, on a connection that has had its snapshot; each goes once, with how long ago it happened. */
+  private flush(): void {
+    const socket = this.socket;
+    if (this.outbox.length === 0 || socket === null || socket.readyState !== OPEN || !this.connection.value.online) return;
+    const now = this.clockNow();
+    for (const { report, atMs } of this.outbox.splice(0)) {
+      const message: PhoneMessage = { ...report, agoMs: Math.max(0, Math.round(now - atMs)) };
+      try {
+        socket.send(JSON.stringify(message));
+      } catch {
+        // The socket closed under it: lost, as one sent just before a close would be.
+      }
+    }
   }
 
   private readonly onVisibility = (): void => {

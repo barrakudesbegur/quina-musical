@@ -3,6 +3,7 @@
 // - DevRelayFeed: development only, the relay's engine events projected into PublicState;
 // - DemoFeed: `?demo=<fixture>`, the shared fixtures projected the same way.
 // Also the pure choice of adapter from the page's URL.
+import type { PhoneReport } from '@quina/protocol';
 import type { PublicPlan } from '../../../packages/ui/plan.ts';
 import type { PublicState } from './public.ts';
 
@@ -32,6 +33,12 @@ export interface PlayerFeed {
   setCards(ids: readonly number[]): void;
   /** Called with every change, and once right away. Returns an unsubscribe function. */
   subscribe(listener: (update: FeedUpdate) => void): () => void;
+  /**
+   * CloudFeed only: tell the cloud's activity log something (@quina/protocol phone.ts: which printed QR opened the app),
+   * `atMs` when it happened (the local clock). It goes once the feed is connected. The relay and demo feeds have none: a
+   * development or demo phone's opens aren't the night's.
+   */
+  report?(report: PhoneReport, atMs: number): void;
   /**
    * DemoFeed only: change the plan the view gets, after the phone's checks (planOf). The prizes demo puts its made-up
    * logos on here, which the checks would drop. The cloud and relay feeds have none: the view gets planOf's plan.
