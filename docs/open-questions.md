@@ -8,11 +8,6 @@ The only list of what waits on the user: decisions with the default in force mea
 
 ## Decisions
 
-### U303 · Count which printed QR a phone opened? (D601, D598)
-The activity log (D598) records the laptop's and the cloud's side; phones write no rows today, so it can't tell which printed QR (`a1`, `bar-1`, `preus-barra`…) brought a player in. Raised by quina-musical-51, 9 Dec.
-- (a) Leave it: the log stays as it is.
-- (b) Record it: the phone sends the cloud a new message when it opens a printed QR's code, and the cloud stores one row (`phone.qrOpened {edition, code, kind}`), no person's data.
-
 ### U249 · The online projector's address and login (D300)
 A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
@@ -279,6 +274,12 @@ Rounds in order, a card type and side per round, prize bundles, sponsors, the do
 Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/hold`, `data/media/celebration`). You'll add more.
 
 ## Answered
+
+### U303 · Count which printed QR a phone opened? (D601, D598)
+The activity log (D598) records the laptop's and the cloud's side; phones write no rows today, so it can't tell which printed QR (`a1`, `bar-1`, `preus-barra`…) brought a player in. Raised by quina-musical-51, 9 Dec.
+- (a) Leave it: the log stays as it is.
+- (b) Record it: the phone sends the cloud a new message when it opens a printed QR's code, and the cloud stores one row (`phone.qrOpened {edition, code, kind}`), no person's data.
+**Answered 10 Dec: (b), "U303 yes" (D603).**
 
 - **U238 · Four songs flagged for quality, before the cards** (2026-12-07) → D600: (b); #18 and #83 kept, #90 replaced by its Spanish version, #117's 24 s of silence cut.
 - **U289 · «Salta la cançó» while busy (D411)** (2026-12-05) → D568: (a), the busy dots in the icon's place (the skip is now an icon-only ⏭ under «Descans | Pausa»).
