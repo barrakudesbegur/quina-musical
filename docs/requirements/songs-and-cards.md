@@ -157,6 +157,7 @@ _From event.md › The cards, Players' phones; the decisions doc › Player app.
   - The QR map, data/editions/2026.qr.json, says what each code opens. A table's code saves that table's comandes id (D406), and the others only open the app (the menu for `preus-barra`).
   - The label printed big on the QR's card lets a player whose app is already open pick the same table by hand.
   - A printed code is never reused; what it opens changes in the map (a deploy).
-  - `npm run edition -- qr` checks the table codes. comandes's own `/26/t/<tableId>` links still work. See [screens.md › Player app](screens.md#player-app) (Ordering).
+  - `npm run edition -- qr` checks the table codes. comandes's own `/26/t/<tableId>` links still work.
+  - Each printed code a phone opens is one `phone.qrOpened` row in the activity log (D603): which QR, never which phone. See [screens.md › Player app](screens.md#player-app) (Ordering).
   - **Built (cb6a0baa, 1a4f7213).** The cards are printed by tools/print/qr (A6, four per A4 sheet).
 - The address points at the new app since 25 Nov (D76); last year's app lives on at its GitHub Pages address. A printed card is checked against it once the cards are printed.
