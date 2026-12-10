@@ -2,7 +2,7 @@
 
 The email the user sent the copy shop on 10 Dec 2026 with the files to print, kept as a template for next year. The repo
 is public, so the person's name and phone and the association's NIF are placeholders: fill them in from the
-organizers. Next year, update the counts (sheets, pages, copies), the date and the folder's link.
+organizers. Next year, update the year in the subject, the counts (sheets, pages, copies), the date and the folder's link.
 
 The files it numbers 1–8 were, in this order:
 1. `cards-normal.pdf`
@@ -17,6 +17,8 @@ The files it numbers 1–8 were, in this order:
 The cards and their tests come from `apps/cards` (`data/media/<year>/cards/`), the rest from `tools/print`.
 
 ---
+
+Assumpte: Impressió Quina Musical 2026 – Barrakudes Begur
 
 Hola,
 
