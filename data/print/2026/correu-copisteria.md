@@ -27,7 +27,7 @@ Us envio els arxius per imprimir per a la Quina Musical de Begur. Són en aquest
 
 GENERAL
 - Mida: imprimir-ho tot al 100 % (mida real, sense «ajustar a la pàgina»).
-- Dubtes: em podeu trucar quan vulgueu: ‹nom›, ‹telèfon›.
+- Dubtes: em podeu trucar quan vulgueu: ‹nom›, ‹telèfon›
 
 1–2. CARTRONS (el més important)
 - Arxius: 1 (cartrons normals) i 2 (cartrons especials).
@@ -66,8 +66,10 @@ DADES PER A LA FACTURA
 - Adreça: Carrer Carles d'Homs 19, 17255 Begur
 - Correu: hola@barrakudesbegur.org
 
+
 Ens podeu fer un pressupost?
 Fem la Quina el 27 de desembre: com més aviat el tinguem, millor.
+
 
 Moltes gràcies!
 
