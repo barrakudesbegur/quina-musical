@@ -173,6 +173,38 @@ FROM activity
 WHERE kind = 'phones.sampled'
 ORDER BY at_ts;
 
+-- The printed QRs opened (U303): per code and kind, how many opens, how many from phones new to the app (nothing saved:
+-- a first visit in that browser) and from last year's, in the installed app, with ordering on, and when.
+SELECT
+  j->>'code' AS code,
+  j->>'qrKind' AS qr_kind,
+  j->>'label' AS label,
+  count(*) AS opens,
+  count(*) FILTER (WHERE j->>'savedData' = 'fresh') AS new_phones,
+  count(*) FILTER (WHERE j->>'savedData' = 'otherEdition') AS from_last_year,
+  count(*) FILTER (WHERE CAST(j->>'cards' AS INTEGER) = 0) AS without_cards,
+  count(*) FILTER (WHERE CAST(j->>'sameTable' AS BOOLEAN)) AS same_table_again,
+  count(*) FILTER (WHERE CAST(j->>'standalone' AS BOOLEAN)) AS in_the_app,
+  count(*) FILTER (WHERE CAST(j->>'ordering' AS BOOLEAN)) AS ordering_on,
+  min(to_timestamp(CAST(j->>'openedAtMs' AS DOUBLE) / 1000)) AS first_open,
+  max(to_timestamp(CAST(j->>'openedAtMs' AS DOUBLE) / 1000)) AS last_open
+FROM activity
+WHERE kind = 'phone.qrOpened'
+GROUP BY ALL
+ORDER BY qr_kind, opens DESC;
+
+-- The printed QRs opened over the night: per half hour and kind, with where the show was.
+SELECT
+  time_bucket(INTERVAL 30 MINUTE, to_timestamp(CAST(j->>'openedAtMs' AS DOUBLE) / 1000)) AS half_hour,
+  j->>'qrKind' AS qr_kind,
+  string_agg(DISTINCT j->>'scene', ', ') AS scenes,
+  count(*) AS opens,
+  count(*) FILTER (WHERE j->>'savedData' = 'fresh') AS new_phones
+FROM activity
+WHERE kind = 'phone.qrOpened'
+GROUP BY ALL
+ORDER BY half_hour, qr_kind;
+
 -- The laptop's connection to the cloud: drops, how long it was up, journal uploads that lagged, the cloud's own view.
 SELECT at_ts, src, kind, j->>'code' AS code, j->>'why' AS why,
   round(CAST(coalesce(j->>'msOnline', j->>'msOffline', j->>'waitingMs', j->>'msLagged') AS DOUBLE) / 1000, 1) AS seconds,

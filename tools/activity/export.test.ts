@@ -102,7 +102,9 @@ test("queries.sql reads the views' files from its own folder and names only the 
   const sql = fs.readFileSync(path.join(import.meta.dirname, 'queries.sql'), 'utf8');
   assert.match(sql, /read_ndjson_objects\('activity\.ndjson'\)/);
   assert.match(sql, /read_ndjson_objects\('journal\.ndjson'\)/);
-  for (const kind of ['song.landed', 'state.changed', 'claim.opened', 'transition.planned', 'command.handled', 'phones.sampled', 'health.changed']) assert.ok(sql.includes(`'${kind}'`), kind);
+  for (const kind of ['song.landed', 'state.changed', 'claim.opened', 'transition.planned', 'command.handled', 'phones.sampled', 'phone.qrOpened', 'health.changed']) assert.ok(sql.includes(`'${kind}'`), kind);
+  // The printed QRs' queries (U303) read the row's own fields (protocol phone.ts), never `kind` for the QR's.
+  for (const field of ['code', 'qrKind', 'label', 'savedData', 'openedAtMs', 'scene']) assert.ok(sql.includes(`j->>'${field}'`), field);
   // Every statement ends with a semicolon (DuckDB's .read runs them one by one).
   const statements = sql.replace(/--[^\n]*\n/g, '\n').split(';').map((s) => s.trim()).filter(Boolean);
   assert.ok(statements.length >= 15);

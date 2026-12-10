@@ -36,7 +36,7 @@ age take it.
 
 **Privacy:** anonymous only. Never winners' names or notes (`activityCommandFields` keeps them out), emails, IP
 addresses, user agents, phone ids, the coming songs (`getUpcoming`'s answer), or anything that ties a card to a
-person. Phones are counted, never followed.
+person. Phones are counted, never followed: a printed QR's row says which QR, never which phone.
 
 ## Where rows are written
 
@@ -100,6 +100,20 @@ sounds.set, game.resumed, ordering.linkSaved, ordering.synced; `by` a role: orga
 the email), `link.online` (the link's anonymous clientId, lastSeq, offsetMs)/`link.offline` (why, msOnline),
 `breaker.tripped` (the minute's count and top statements).
 
+`phone.qrOpened`: a phone opened one of the venue's printed QRs (`/26/t/<code>`, data/editions/2026.qr.json, D601;
+U303, the user on 10 Dec 2026: "U303 yes"). The phone (apps/player/logic/qr-opened.ts) sends it on its feed socket
+(`@quina/protocol` phone.ts: the only thing a phone sends), held until its connection's snapshot if it was offline and
+lost if the page closes first; the cloud checks it field by field and writes one row: `edition`, `code`, `qrKind`
+(table, menu, outside, spare: not `kind`, which is the row's), `label`, `tableId` (a table's comandes id, so orders join
+by table), `agoMs` (how long the phone held it) and `openedAtMs` (the open on the cloud's clock), what the phone had as
+it opened it (`savedData`: fresh for a first visit in that browser, kept, restored, otherEdition for last year's,
+corrupt; `cards`, a count; `destination`, table, place or null, never a place's words; `sameTable`, a second scan of the
+saved table), `standalone` (opened in the installed app), `installed` (Android Chrome's word that the app is
+installed), `ordering` (ordering was on), and where the show was (`scene`, `round`). Only the map's codes: a link with
+comandes's own table id or an unknown last part sends nothing. Never a card number, a phone id or anything that tells
+phones apart. At most 3 rows per feed connection (one per page load is all a working phone sends; the address settles
+on the home, so a reload sends none), and through the write guard as every other row.
+
 Not recorded here: orders and payments live in comandes's own database, which keeps every order with its times;
 export them from there and join on time.
 
@@ -110,11 +124,12 @@ writes `data/out/activity/<date>/` with `activity.ndjson` (laptop files merged w
 `journal.ndjson` (from the laptop's own journal copies, since `/api/export` is for people only; winners' names left
 out) and `queries.sql` (this folder's), a starting set of
 DuckDB queries (`duckdb -c ".read queries.sql"`): songs per round by trigger and via, the auto-advance override rate,
-time in Hold/Parlem/Pausa, claims and check times, transitions used, refused commands, phones over the night,
-health problems. Write and check the queries against the 22 Dec rehearsal's log.
+time in Hold/Parlem/Pausa, claims and check times, transitions used, refused commands, phones over the night, the
+printed QRs opened (per code and kind, and per half hour), health problems. Write and check the queries against the 22 Dec rehearsal's log.
 
 ## Volume
 
-About 5–10k laptop rows a night (2–5 MB). The cloud adds about 300 rows (one gauge a minute) plus the laptop's
-uploads: a few thousand rows against the free plan's 100k a day. Nothing is written per frame, per tick or per
-phone message; volume drags are recorded as their settled value (as the journal does).
+About 5–10k laptop rows a night (2–5 MB). The cloud adds about 300 rows (one gauge a minute), one per printed QR
+opened (a few hundred), plus the laptop's uploads: a few thousand rows against the free plan's 100k a day. Nothing is
+written per frame, per tick or per feed message; volume drags are recorded as their settled value (as the journal
+does).
