@@ -22,7 +22,20 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (9 Dec): everything shipped but what waits for the user; quina-musical-76 coordinates every session
+## Now (10 Dec): the Orchestrator session ends; nothing unshipped; everything left waits for the user
+
+- **Who:** the main Orchestrator (D599) was quina-musical-76, renamed quina-musical-cd after the 9 Dec reboot; the user ended it on 10 Dec. A new Orchestrator resumes from this file. Its integration worktree is `.claude/worktrees/orch-int` (reboot-safe, its own `npm ci`, apps/cloud/.env.link, data/media, data/out and data/cache cloned in, so `npm run gate` and `QUINA_REPERTOIRE=2026 npm run deploy` run there). Sessions that report to the Orchestrator send it tested shas; it pushes (`git push origin <sha>:main`), deploys the cloud, runs `npm run verify-live -- --repeat 3 --every 45` from apps/cloud, and writes the deploy-plan row.
+- **Live (10 Dec):** main 36b18c45. Cloud `8df76fd0` from 88e6c177 (deploy-plan row): the real cards (798, D585), the printed QR codes with the outside «Exterior» codes and eight spares (D601), the 84 sponsors' plan with re-trimmed stickers (D602), Mac app 0.1.21. comandes's contract pin is comandes 7c2b3d5 (quina's subset unchanged since af467bc; `npm run comandes:sync` now reads an openapi.json past 1 MB). The print set is in tools/print, and what went to the copy shop is in data/print/2026 (with the email as a template).
+- **Waits for the user:**
+  - the live ordering on production «Quina 2026», with the live Stripe keys (U302): /ordering.json still points at comandes staging's «prova» (left from the 6–7 Dec test), so the printed table QRs a1–e5 say «No trobem aquesta taula» until then (`npm run edition -- qr` matches 25/25 on production, 0 on prova); the outside, spare and preus-barra QRs work now;
+  - the association's public phone number (entered in comandes's member app; it shows in comandes's and quina's legal texts);
+  - U303: count which printed QR a phone opened?;
+  - Redsys (comandes, switched off everywhere): Sabadell's «TPV Virtual Redsys» (17 questions on comandes's page; Sabadell reviews comandes.barrakudesbegur.org first, whose front page and legal texts are ready), the velocity checks, optionally the staging test secrets, Stripe's terms on games of chance, the go to make it the default;
+  - P6, paying on the bank's page in the player (PAYCOMET or Redsys): design first, mockups for the user;
+  - the real-device checks: the Android bottom fade on the user's own phone (Chrome 135+), the chime over the PA.
+- **Sessions:** quina-musical-f3 (the print set) may send more print-only commits; comandes-e0 sends shapes before API changes that touch quina's subset or stream (none pending).
+
+## Before (9 Dec): everything shipped but what waits for the user; quina-musical-76 coordinates every session
 
 - **Who:** the user confirmed on 7 Dec that quina-musical-76 is the main Orchestrator (D599). The user is away until the morning; quina-musical-76 coordinates every session (its helpers, quina-musical-1f, quina-musical-be, comandes) and publishes their changes.
 - **Logged on 7 Dec (night):** every user decision the sessions had written "for the Orchestrator, not sent" since 4 Dec, with the user's words, D508–D600:
