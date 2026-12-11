@@ -14,5 +14,5 @@ Not here, on purpose:
 - **The bingo cards** and their A3 test sheets: they list every song, and the songs are never published; the test
   sheets also carry the album covers. They live in `data/media/2026/cards/` (git-ignored media).
 
-Print everything at 100 %, never "fit to page". The email that went to the copy shop with all eight files (the cards
+Print everything at 100 %, never "fit to page". The email that went to the copy shop with all eight files (lettered A–H in next year's template) (the cards
 and the logo sheets too) is [correu-copisteria.md](correu-copisteria.md), a template for next year.
