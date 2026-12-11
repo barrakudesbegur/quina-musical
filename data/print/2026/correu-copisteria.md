@@ -4,6 +4,15 @@ The email the user sent the copy shop on 10 Dec 2026 with the files to print, ke
 is public, so the person's name and phone and the association's NIF are placeholders: fill them in from the
 organizers. Next year, update the year in the subject, the counts (sheets, pages, copies), the date and the folder's link.
 
+The copy shop's first quote misread the email, so this copy differs from the sent one in these lines:
+- The quote counted the PDFs' pages as sheets (300 + 232 instead of 150 + 116). The cards' print line now says each PDF
+  has two pages a sheet.
+- «Paper blanc normal» had no weight, and the quote put the posters on 300 g card and the logos on 120 g. These lines now
+  say 80 g.
+- The QR cards never needed «blanc gruixut (160 g)». They are on 80 g now.
+
+The shop cut the cards for free (2 cuts a sheet). The cards go on coloured card: ask the shop for its weight.
+
 The files it numbers 1–8 were, in this order:
 1. `cards-normal.pdf`
 2. `cards-especial.pdf`
@@ -32,7 +41,7 @@ GENERAL
 1–2. CARTRONS (el més important)
 - Arxius: 1 (cartrons normals) i 2 (cartrons especials).
 - Paper: cartolina de color pastel, un color per arxiu: l'1 blau clar i el 2 rosa.
-- Impressió: blanc i negre, a dues cares (vora llarga). 266 fulls en total (150 + 116).
+- Impressió: blanc i negre, a dues cares (vora llarga). 266 fulls en total (150 + 116): cada PDF té dues pàgines per full (davant i darrere).
 - Cares: les pàgines alternen davant i darrere, i el número de cada cartró ha de coincidir a les dues cares. Abans de tirar-ho tot, feu un full de prova de cada arxiu per comprovar que quadra.
 - Tall: 2 talls per full, seguint les línies discontínues (3 cartrons de 21 × 9,9 cm per full). Talleu cada pila sencera de cop.
 - Ordre: apileu els cartrons ja tallats per número (el número és a la cantonada de dalt a la dreta).
@@ -46,17 +55,17 @@ GENERAL
 
 5–6. CARTELLS DE PREUS
 - Format: A3, a color, una cara.
-- Paper: blanc normal.
+- Paper: blanc normal (80 g).
 - Còpies: 3 de cadascun.
 
 7. LOGOS DELS COL·LABORADORS
 - Format: A4 horitzontal, a color, una cara. 88 pàgines.
-- Paper: blanc normal.
+- Paper: blanc normal (80 g).
 - Còpies: 1.
 
 8. QR DE LES TAULES
 - Format: A4, blanc i negre, una cara. 9 fulls.
-- Paper: blanc gruixut (160 g).
+- Paper: blanc normal (80 g).
 - Còpies: 1.
 - Tall: si no té cost addicional, talleu-los per les guies; si en té, no cal, ja ho farem nosaltres.
 

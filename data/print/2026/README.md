@@ -5,9 +5,9 @@ The PDFs sent to the copy shop for the night (10 Dec 2026), as `tools/print` mad
 
 | File | Paper | Print |
 |---|---|---|
-| `preus-cartrons-A3.pdf` | A3, white, normal | colour, one side, 3 copies |
-| `preus-barra-A3.pdf` | A3, white, normal | colour, one side, 3 copies |
-| `qr-taules-A4.pdf` | A4, white, 160 g | black and white, one side, 9 sheets; cut into four A6 cards each (the ticks at the edges), then laminated |
+| `preus-cartrons-A3.pdf` | A3, white, 80 g | colour, one side, 3 copies |
+| `preus-barra-A3.pdf` | A3, white, 80 g | colour, one side, 3 copies |
+| `qr-taules-A4.pdf` | A4, white, 80 g | black and white, one side, 9 sheets; cut into four A6 cards each (the ticks at the edges), then laminated |
 
 Not here, on purpose:
 - **The logo sheets** (`logos-colaboradors-A4.pdf`): the sponsors' logo files stay out of git (D307).
