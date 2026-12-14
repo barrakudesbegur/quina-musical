@@ -16,6 +16,7 @@ export type { ComandesStream, StreamHandlers, StreamStatus } from './stream.ts';
 export type { EventStreamTuning } from './sse.ts';
 
 export { CUSTOMER_PROOF_PATTERN, customerProof, verifyCustomerProof } from './customer-proof.ts';
+export { BIZUM_REQUEST_TTL_MS, bizumPhone, bizumPhoneEnding, formatBizumPhone } from './bizum.ts';
 export { resolveIllustration } from './illustration.ts';
 export type { IllustratedEntry, IllustrationPick, ResolvedIllustration } from './illustration.ts';
 export { fromPriceCents, priceCart, priceLine, relabelledLines, showsVariants } from './pricing.ts';
