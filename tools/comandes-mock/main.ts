@@ -2,10 +2,13 @@
 //   node tools/comandes-mock/main.ts --port 8710 [--webhook-url <url> --webhook-secret <whsec_…>]
 //     [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
 //     [--expire-after-sec <n>] [--design-dir <comandes/design>]
+//     [--payment-provider stripe|redsys|redsys-bizum|none] [--bizum-answer-sec <n>] [--bizum-ttl-sec <n>]
+//     [--bizum-lapse-sec <n>] [--pay-later-sec <n>]
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { signWebhook } from '../../packages/comandes/webhooks.ts';
+import { isProviderFlag, PROVIDER_FLAGS, type BankTiming } from './bank.ts';
 import { defaultDesignDir } from './design.ts';
 import { MOCK_CLIENT_KEY, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
 import { startMock } from './server.ts';
@@ -26,6 +29,11 @@ const { values } = parseArgs({
     'stripe-payment-method-configuration': { type: 'string' },
     'expire-after-sec': { type: 'string', default: '900' },
     'design-dir': { type: 'string' },
+    'payment-provider': { type: 'string', default: 'stripe' },
+    'bizum-answer-sec': { type: 'string' },
+    'bizum-ttl-sec': { type: 'string' },
+    'bizum-lapse-sec': { type: 'string' },
+    'pay-later-sec': { type: 'string' },
   },
 });
 
@@ -33,6 +41,26 @@ const port = Number(values.port);
 if (!Number.isInteger(port) || port < 0 || port > 65_535) fail('--port: a port number');
 const expireAfterSec = Number(values['expire-after-sec']);
 if (!Number.isFinite(expireAfterSec) || expireAfterSec <= 0) fail('--expire-after-sec: seconds, more than 0');
+const providerFlag = values['payment-provider'];
+if (!isProviderFlag(providerFlag)) fail(`--payment-provider: one of ${Object.keys(PROVIDER_FLAGS).join(', ')}`);
+/** A timing flag in seconds (fractions allowed, for the e2e), as milliseconds; left out, comandes's. */
+const seconds = (name: 'bizum-answer-sec' | 'bizum-ttl-sec' | 'bizum-lapse-sec' | 'pay-later-sec'): number | undefined => {
+  const text = values[name];
+  if (text === undefined) return undefined;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value <= 0) fail(`--${name}: seconds, more than 0`);
+  return value * 1000;
+};
+const timing: Partial<Record<keyof BankTiming, number>> = {};
+for (const [flag, key] of [
+  ['bizum-answer-sec', 'bizumAnswerMs'],
+  ['bizum-ttl-sec', 'bizumTtlMs'],
+  ['bizum-lapse-sec', 'bizumLapseMs'],
+  ['pay-later-sec', 'payLaterMs'],
+] as const) {
+  const ms = seconds(flag);
+  if (ms !== undefined) timing[key] = ms;
+}
 const webhookUrl = values['webhook-url'];
 const webhookSecret = values['webhook-secret'];
 if ((webhookUrl === undefined) !== (webhookSecret === undefined)) fail('--webhook-url and --webhook-secret go together');
@@ -65,6 +93,8 @@ const mock = await startMock({
   designDir: hasDesign ? designDir : null,
   payments: stripe ?? 'fake',
   expireAfterMs: expireAfterSec * 1000,
+  provider: PROVIDER_FLAGS[providerFlag],
+  bank: timing,
   ...(webhookUrl === undefined || webhookSecret === undefined ? {} : { webhook: { url: webhookUrl, secret: webhookSecret, sign: signWebhook } }),
 }).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
 
@@ -74,6 +104,7 @@ console.log(`  client key ${MOCK_CLIENT_KEY}`);
 console.log(`  secret key ${MOCK_SECRET_KEY} (may change the card entries)`);
 console.log(`  proof key  ${MOCK_PROOF_KEY} (signs the customer proofs)`);
 console.log(`  cards      normal ${SEED.cards.normal.entryId} · special ${SEED.cards.special.entryId}`);
+console.log(`  provider   ${providerFlag} (switch: POST /_mock/payment-provider; Bizum by the last digit: 1 rejected, 2 unanswered, 3 no requests to pay, 4 Bizum's own confirmation, 9 no Bizum, else approved)`);
 if (webhookUrl !== undefined) console.log(`  webhooks → ${webhookUrl}`);
 
 const stop = (): void => {

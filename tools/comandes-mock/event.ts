@@ -5,7 +5,8 @@
 // each line's `readyAt` and `handedOver`, the status from the lines), lines taken by members (ADR 0012: each line's
 // `taken`, the order's the latest), line names and price labels kept on the lines (ADR 0011, 0013), pickups with where
 // the customer will be and a member bringing one instead (ADR 0014: it becomes a delivery `fromPickup`), entries off
-// sale to customers only (`audience`), payments and refunds, and expiry. Every change appends to the event log (seq) with what changed (the event-log type and the lines
+// sale to customers only (`audience`), payments and refunds, paying on Redsys's page and Bizum from the app's own page
+// (comandes ADR 0017, docs/plan-bizum-rtp.md: the tries, the fake bank, bank.ts), and expiry. Every change appends to the event log (seq) with what changed (the event-log type and the lines
 // whose marks moved), which the streams and the webhooks send out. No HTTP here: server.ts maps it.
 import {
   canPayAtHandover,
@@ -18,7 +19,9 @@ import {
   problemType,
   PROBLEM_STATUS,
   showsVariants,
+  bizumPhone,
   type AvailabilityInput,
+  type BizumRequest,
   type CATEGORY_TONES,
   type Category,
   type DeliveryDestination,
@@ -33,6 +36,7 @@ import {
   type OrderLine,
   type OrderMoney,
   type Payment,
+  type PaymentRedirect,
   type PricedLine,
   type PublicEvent,
   type ReadyBoard,
@@ -40,6 +44,16 @@ import {
   type Tables,
   type Taken,
 } from '../../packages/comandes/index.ts';
+import {
+  BIZUM_ORDER_LIMITS,
+  bizumFakeOutcome,
+  isAllowedReturnUrl,
+  redsysOrderNumber,
+  returnLocation,
+  type BankPageView,
+  type BankTiming,
+  type ProviderSetting,
+} from './bank.ts';
 import { newId, newToken } from './ids.ts';
 import { iconAt, SEED, seedEvent, seedMenu, seedStock, seedTables, type MockStockItem, type MockStripePublic } from './seed.ts';
 import { reserveItems, shownEntry, type ItemQuantity } from './stock.ts';
@@ -67,6 +81,8 @@ const TITLES: Partial<Record<KnownProblemCode, string>> = {
   unknownTable: 'No such table at this event',
   paymentProviderUnavailable: 'The payment provider can’t be reached right now',
   amountTooLow: 'Below the minimum for card payments',
+  paymentProviderChanged: 'Pay with the other provider',
+  rateLimited: 'Too many requests',
 };
 
 /** Stripe's minimum charge in EUR (comandes's STRIPE_MINIMUM_CENTS): a card payment under it is `amountTooLow`. */
@@ -87,9 +103,9 @@ export function problem(code: KnownProblemCode, extra: Readonly<Record<string, u
   };
 }
 
-const fail = (code: KnownProblemCode, extra?: Readonly<Record<string, unknown>>): Outcome<never> => ({
+const fail = (code: KnownProblemCode, extra?: Readonly<Record<string, unknown>>, detail?: string): Outcome<never> => ({
   ok: false,
-  problem: problem(code, extra),
+  problem: problem(code, extra, detail),
 });
 
 /** How payments happen: in `fake` mode the control API pays; in `stripe` mode real test-mode PaymentIntents. */
@@ -153,7 +169,13 @@ export type LogEntry =
    * A category changed in the catalog: the public stream's `menu.category_updated` while customers see an entry in it
    * (`customersSee`, as it was then), no webhook (comandes 9aa17bc).
    */
-  | { readonly seq: number; readonly at: string; readonly kind: 'category'; readonly category: Category; readonly customersSee: boolean };
+  | { readonly seq: number; readonly at: string; readonly kind: 'category'; readonly category: Category; readonly customersSee: boolean }
+  /**
+   * A payment try made or moved without the order's payment state moving (a try on the bank's page, a Bizum request, a
+   * try refused or lapsed): members only in comandes (`payment.*`), so neither stream nor the webhooks carry it. The
+   * order turning paid is an order entry as ever.
+   */
+  | { readonly seq: number; readonly at: string; readonly kind: 'payment'; readonly order: Order; readonly change: 'payment.created' | 'payment.updated' };
 type Distribute<T> = T extends unknown ? Omit<T, 'seq' | 'at'> : never;
 export type NewLogEntry = Distribute<LogEntry>;
 type OrderLogType = Extract<LogEntry, { kind: 'order' }>['type'];
@@ -183,6 +205,10 @@ export interface MockEventOptions {
   readonly now: () => number;
   /** Called with every new log entry. */
   readonly onLog: (entry: LogEntry) => void;
+  /** Who takes «Pagar ara» at the start (and after a reset). */
+  readonly provider: ProviderSetting;
+  /** The fake bank's and Bizum's timings. */
+  readonly bank: BankTiming;
 }
 
 function vatBreakdown(lines: readonly OrderLine[]): OrderMoney['vat'] {
@@ -429,9 +455,30 @@ export interface MockEvent {
   createOrder(
     input: OrderCreateInput,
     customer: Customer | undefined,
-  ): Promise<Outcome<{ readonly order: Order; readonly customer?: Customer; readonly payment?: OnlinePaymentStart }>>;
+  ): Promise<
+    Outcome<{ readonly order: Order; readonly customer?: Customer; readonly payment?: OnlinePaymentStart; readonly redirect?: PaymentRedirect }>
+  >;
   cancelByCustomer(orderId: string, customerId: string, version: number): Promise<Outcome<Order>>;
   onlinePayment(orderId: string, customerId: string): Promise<Outcome<OnlinePaymentStart>>;
+  /** Who takes «Pagar ara» now. */
+  provider(): ProviderSetting;
+  /** A manager switching the event's provider: `event.updated` on the public stream; the answer is the public event. */
+  setProvider(setting: ProviderSetting): PublicEvent;
+  /**
+   * `POST …/payment-redirect`: another try on Redsys's page for what the order owes, reusing a pending one for the same
+   * amount and return address, else superseding every pending phone payment.
+   */
+  paymentRedirect(orderId: string, customerId: string, returnUrl: string | undefined): Outcome<PaymentRedirect>;
+  /** `POST …/bizum-request`: the fake Bizum answers by the number's last digit (bank.ts), within the order's limits. */
+  requestBizum(orderId: string, customerId: string, phone: string, returnUrl: string | undefined): Outcome<BizumRequest>;
+  /** The fake bank page's view of a try, by the reference in its address; undefined for none. */
+  bankPage(ref: string): BankPageView | undefined;
+  /**
+   * A button on the fake bank page: `ok` pays now, `ko` fails the try, `later` pays after `payLaterMs`; the answer is
+   * where the customer goes (the return address with `payment` and `orderId`), or null to show the page again (the try
+   * isn't open any more).
+   */
+  bankAnswer(ref: string, action: 'ok' | 'ko' | 'later'): Outcome<{ readonly location: string | null }>;
   /** Whether the PaymentIntent is one this event made (`stripe listen` hears the whole sandbox). */
   hasIntent(intentId: string): boolean;
   /** Stripe's state of one of the mock's PaymentIntents, or of its refunds (others are ignored). */
@@ -498,9 +545,32 @@ export interface BringBody {
 /** The member the control API acts as. */
 export const MOCK_MEMBER_ID = MOCK_MEMBER.memberId;
 
+/** A try on the bank's page (Redsys's, or Redsys's on Bizum), by the reference in the fake page's address. */
+interface BankTry {
+  readonly ref: string;
+  readonly paymentId: string;
+  readonly orderId: string;
+  readonly amountCents: number;
+  readonly returnUrl?: string;
+  readonly expiresAt: string;
+  /** Redsys's page straight on Bizum, with the customer's number (E.164). */
+  readonly bizumPhone?: string;
+  /** «Paga més tard»: paid on the page, waiting for the bank's word. */
+  confirming: boolean;
+}
+
+/** How long a try's page is handed out (comandes's ATTEMPT_TTL_MS): about 15 minutes, never past the order's expiry. */
+const ATTEMPT_TTL_MS = 15 * 60_000;
+
 export function createMockEvent(options: MockEventOptions): MockEvent {
   const { payments } = options;
   let event = seedEvent(options.stripe);
+  let provider = options.provider;
+  const bankTries = new Map<string, BankTry>();
+  /** The Bizum requests each order sent (the limits): how many, and when the last one Bizum took went out. */
+  const bizumSent = new Map<string, { readonly count: number; readonly lastSentMs?: number }>();
+  const bankTimers = new Set<ReturnType<typeof setTimeout>>();
+  let redsysOrders = 0;
   /** The menu as stored: the variants' and options' stock links, not what they show from them (stock.ts). */
   let menu = seedMenu(options.origin);
   const stock = new Map(seedStock().map((item) => [item.id, item]));
@@ -747,6 +817,23 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     const refunds: Refund[] = [];
     for (const payment of order.payments) {
       if (payment.method !== 'customerPhone' || payment.status !== 'succeeded') continue;
+      if (payment.provider === 'redsys') {
+        // Redsys refunds at once (a REST refund in comandes): the fake bank always takes it.
+        refunds.push({
+          id: newId('ref', options.now()),
+          orderId: order.id,
+          paymentId: payment.id,
+          method: 'customerPhone',
+          route: 'redsys',
+          amountCents: payment.amountCents,
+          status: 'succeeded',
+          lineIds: [],
+          reason: 'orderCancelled',
+          createdAt: iso(),
+          succeededAt: iso(),
+        });
+        continue;
+      }
       const intentId = intents.get(payment.id);
       const refund = intentId === undefined ? null : await payments.refund(intentId, payment.amountCents);
       refunds.push({
@@ -793,6 +880,142 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     return save({ ...cancelled, refunds: [...cancelled.refunds, ...refunds] }, 'order.payment_updated', 'order.payment_updated');
   }
 
+  /**
+   * Saves a payment try that leaves the order's payment state as it was (members only in comandes): its version up, and
+   * a `payment` log entry that neither stream nor the webhooks carry, so the order's seq stays its last entry's.
+   */
+  function saveQuietly(order: Order, change: 'payment.created' | 'payment.updated'): Order {
+    const settled = settle({ ...order, updatedAt: iso(), version: order.version + 1, seq: seq + 1 });
+    orders.set(settled.id, settled);
+    log({ kind: 'payment', order: settled, change });
+    return settled;
+  }
+
+  /** A timer of the fake bank's, stopped with the event. */
+  function later(ms: number, run: () => void): void {
+    const timer = setTimeout(() => {
+      bankTimers.delete(timer);
+      run();
+    }, ms);
+    timer.unref();
+    bankTimers.add(timer);
+  }
+
+  /** A pending phone payment fails (refused at the bank or in the bank's app, or lapsed): the order still waits. */
+  function failPayment(orderId: string, paymentId: string, failureReason: string): void {
+    const order = orders.get(orderId);
+    const payment = order?.payments.find((candidate) => candidate.id === paymentId);
+    if (order === undefined || payment?.status !== 'pending') return;
+    const failed = order.payments.map((candidate) => (candidate.id === paymentId ? { ...candidate, status: 'failed' as const, failureReason } : candidate));
+    saveQuietly({ ...order, payments: failed }, 'payment.updated');
+  }
+
+  /** The pending phone payments cancelled: a new try supersedes them (comandes's supersedePending). */
+  function superseded(order: Order): Payment[] {
+    return order.payments.map((payment) => {
+      if (payment.method !== 'customerPhone' || payment.status !== 'pending') return payment;
+      const intentId = intents.get(payment.id);
+      if (intentId !== undefined) void payments.cancel(intentId);
+      return { ...payment, status: 'cancelled' as const };
+    });
+  }
+
+  /** What an online payment would be for now (comandes's onlineAmount): what the order owes, or why not. */
+  function onlineAmount(order: Order, command: string): Outcome<number> {
+    if (order.status === 'cancelled' || order.status === 'expired') return fail('invalidTransition', { orderId: order.id, orderStatus: order.status, command });
+    if (event.status !== 'open' && order.status !== 'awaitingPayment') return fail('eventNotOpen', { eventStatus: event.status });
+    const amountCents = order.money.balanceCents;
+    if (amountCents === 0) return fail('invalidTransition', { orderId: order.id, orderStatus: order.status, command });
+    if (amountCents < STRIPE_MINIMUM_CENTS) return fail('amountTooLow', { minimumCents: STRIPE_MINIMUM_CENTS });
+    return { ok: true, value: amountCents };
+  }
+
+  /** The event pays on Redsys; otherwise pay with Stripe (`switched`), or, with Stripe off too, nobody can. */
+  function requireRedsys(): Outcome<Extract<ProviderSetting, { kind: 'redsys' }>> {
+    if (provider.kind === 'redsys') return { ok: true, value: provider };
+    if (provider.kind === 'none') return fail('paymentProviderUnavailable');
+    return fail('paymentProviderChanged', { provider: 'stripe', reason: 'switched' });
+  }
+
+  /** A return address on one of quina's origins, or `validation` (comandes checks the API client's allowed origins). */
+  function checkReturnUrl(returnUrl: string | undefined, path: readonly (string | number)[]): Outcome<undefined> {
+    if (returnUrl === undefined || isAllowedReturnUrl(returnUrl)) return { ok: true, value: undefined };
+    return fail('validation', { issues: [{ path: [...path, 'returnUrl'], message: 'Not one of the app’s allowed origins' }] });
+  }
+
+  /** A pending Redsys payment with a new order number. */
+  function redsysPayment(orderId: string, amountCents: number, bizumRequest: boolean): Payment {
+    redsysOrders += 1;
+    return {
+      id: newId('pay', options.now()),
+      orderId,
+      amountCents,
+      status: 'pending',
+      createdAt: iso(),
+      method: 'customerPhone',
+      provider: 'redsys',
+      redsysOrder: redsysOrderNumber(redsysOrders),
+      ...(bizumRequest ? { bizumRequest: true } : {}),
+    };
+  }
+
+  /** Until when a try's page is handed out: 15 minutes, never past an order's expiry while it awaits payment. */
+  function attemptExpiry(order: Pick<Order, 'status' | 'expiresAt'>): string {
+    const ttl = options.now() + ATTEMPT_TTL_MS;
+    const until = order.status === 'awaitingPayment' && order.expiresAt !== undefined ? Math.min(ttl, Date.parse(order.expiresAt)) : ttl;
+    return new Date(until).toISOString();
+  }
+
+  /** A new try on the fake bank page, with its pending payment (not yet on the order). */
+  function newBankTry(
+    order: Pick<Order, 'id' | 'status' | 'expiresAt'>,
+    amountCents: number,
+    returnUrl: string | undefined,
+    bizum?: string,
+  ): { readonly payment: Payment; readonly redirect: PaymentRedirect } {
+    const payment = redsysPayment(order.id, amountCents, false);
+    const bankTry: BankTry = {
+      ref: newToken('rsp'),
+      paymentId: payment.id,
+      orderId: order.id,
+      amountCents,
+      ...(returnUrl === undefined ? {} : { returnUrl }),
+      expiresAt: attemptExpiry(order),
+      ...(bizum === undefined ? {} : { bizumPhone: bizum }),
+      confirming: false,
+    };
+    bankTries.set(bankTry.ref, bankTry);
+    return { payment, redirect: redirectOf(bankTry) };
+  }
+
+  function redirectOf(bankTry: BankTry): PaymentRedirect {
+    return {
+      provider: 'redsys',
+      paymentId: bankTry.paymentId,
+      url: `${options.origin}/bank/pay/${bankTry.ref}`,
+      amountCents: bankTry.amountCents,
+      currency: 'eur',
+      expiresAt: bankTry.expiresAt,
+    };
+  }
+
+  /** A new page try for the order, superseding its pending phone payments, saved quietly. */
+  function pageTry(order: Order, amountCents: number, returnUrl: string | undefined, bizum?: string): PaymentRedirect {
+    const made = newBankTry(order, amountCents, returnUrl, bizum);
+    saveQuietly({ ...order, payments: [...superseded(order), made.payment] }, 'payment.created');
+    return made.redirect;
+  }
+
+  /** The order's own payment by id and the try on the page, as they are now. */
+  function tryState(bankTry: BankTry): BankPageView['state'] {
+    const payment = orders.get(bankTry.orderId)?.payments.find((candidate) => candidate.id === bankTry.paymentId);
+    if (payment === undefined) return 'failed';
+    if (payment.status === 'succeeded') return 'paid';
+    if (payment.status !== 'pending') return 'failed';
+    if (bankTry.confirming) return 'confirming';
+    return Date.parse(bankTry.expiresAt) <= options.now() ? 'expired' : 'open';
+  }
+
   /** The order's lines as placed: a line at a station that prepares nothing («Cartrons») is ready at once (`at`). */
   function linesOf(input: OrderCreateInput, priced: readonly PricedLine[], at: string): OrderLine[] {
     return input.lines.map((line, index) => {
@@ -835,7 +1058,15 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
 
   return {
     payments,
-    publicEvent: () => ({ ...event, seq: seq === 0 ? 1 : seq }),
+    publicEvent: () => {
+      const { stripe, ...rest } = event;
+      return {
+        ...rest,
+        ...(provider.kind === 'none' || stripe === undefined ? {} : { stripe }),
+        ...(provider.kind === 'redsys' ? { redsys: { livemode: false, bizumRequest: provider.bizumRequest } } : {}),
+        seq: seq === 0 ? 1 : seq,
+      };
+    },
     eventState: () => ({ status: event.status, customerOrdering: event.customerOrdering }),
     menu: () => ({ ...menu, entries: menu.entries.map((entry) => shownEntry(entry, itemOf)), ...(seq === 0 ? {} : { seq }) }),
     tables: () => tables,
@@ -880,6 +1111,16 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (input.paymentChoice === 'payNow' && totalCents > 0 && totalCents < STRIPE_MINIMUM_CENTS) {
         return fail('amountTooLow', { minimumCents: STRIPE_MINIMUM_CENTS });
       }
+      // Who takes it (paying now only): Stripe unless the order names a bank's page, which the event must be on.
+      const onBank = input.paymentChoice === 'payNow' && input.paymentProvider !== undefined && input.paymentProvider !== 'stripe';
+      if (input.paymentChoice === 'payNow' && !onBank && provider.kind === 'none') return fail('paymentProviderUnavailable');
+      if (onBank) {
+        if (input.paymentProvider !== 'redsys') return provider.kind === 'none' ? fail('paymentProviderUnavailable') : fail('paymentProviderChanged', { provider: 'stripe', reason: 'switched' });
+        const redsys = requireRedsys();
+        if (!redsys.ok) return redsys;
+        const back = checkReturnUrl(input.returnUrl, ['body']);
+        if (!back.ok) return back;
+      }
       const issued = customer ?? this.createCustomer();
       // One moment for the order, its first marks and (paying at handover) its placing.
       const at = iso();
@@ -923,19 +1164,33 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         const order = save(place(draft, at), 'order.placed', 'order.placed', true);
         return { ok: true, value: { order, ...(known === undefined ? { customer: issued } : {}) } };
       }
-      const started = await startPayment(draft, totalCents);
-      if (started === null) return fail('paymentProviderUnavailable');
+      const expiresAt = new Date(options.now() + options.expireAfterMs).toISOString();
+      let first: { readonly payment: Payment; readonly start?: OnlinePaymentStart; readonly redirect?: PaymentRedirect };
+      if (onBank) {
+        first = newBankTry({ id: draft.id, status: 'awaitingPayment', expiresAt }, totalCents, input.returnUrl);
+      } else {
+        const started = await startPayment(draft, totalCents);
+        if (started === null) return fail('paymentProviderUnavailable');
+        first = { payment: started.payment, start: started.start };
+      }
       changeStock(lines, 'take');
       moveItems(items.taken, 'take');
       stockTaken.set(draft.id, claims);
-      const expiresAt = new Date(options.now() + options.expireAfterMs).toISOString();
-      const order = save({ ...draft, payments: [started.payment], expiresAt }, 'order.created', 'order.created', true);
+      const order = save({ ...draft, payments: [first.payment], expiresAt }, 'order.created', 'order.created', true);
       const timer = setTimeout(() => {
         expire(order.id);
       }, options.expireAfterMs);
       timer.unref();
       expiryTimers.set(order.id, timer);
-      return { ok: true, value: { order, payment: started.start, ...(known === undefined ? { customer: issued } : {}) } };
+      return {
+        ok: true,
+        value: {
+          order,
+          ...(first.start === undefined ? {} : { payment: first.start }),
+          ...(first.redirect === undefined ? {} : { redirect: first.redirect }),
+          ...(known === undefined ? { customer: issued } : {}),
+        },
+      };
     },
 
     async cancelByCustomer(orderId, customerId, version) {
@@ -971,6 +1226,140 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (started === null) return fail('paymentProviderUnavailable');
       save({ ...order, payments: [...order.payments, started.payment] }, 'order.payment_updated', 'order.payment_updated');
       return { ok: true, value: started.start };
+    },
+
+    provider: () => provider,
+
+    setProvider(setting) {
+      provider = setting;
+      // comandes sends the event's change; the phone reads the event again for its provider.
+      log({ kind: 'event', event: { status: event.status, customerOrdering: event.customerOrdering } });
+      return this.publicEvent();
+    },
+
+    paymentRedirect(orderId, customerId, returnUrl) {
+      const order = orders.get(orderId);
+      if (order?.customerId !== customerId) return fail('notFound');
+      const amount = onlineAmount(order, 'payment.redirect');
+      if (!amount.ok) return amount;
+      const redsys = requireRedsys();
+      if (!redsys.ok) return redsys;
+      const back = checkReturnUrl(returnUrl, ['body']);
+      if (!back.ok) return back;
+      // A pending try on the page for the same amount and return address is handed out again (comandes's prepare).
+      const pending = new Set(order.payments.filter((payment) => payment.status === 'pending').map((payment) => payment.id));
+      const reuse = [...bankTries.values()].find(
+        (candidate) =>
+          candidate.orderId === order.id &&
+          pending.has(candidate.paymentId) &&
+          candidate.amountCents === amount.value &&
+          candidate.returnUrl === returnUrl &&
+          candidate.bizumPhone === undefined &&
+          tryState(candidate) === 'open',
+      );
+      if (reuse !== undefined) return { ok: true, value: redirectOf(reuse) };
+      return { ok: true, value: pageTry(order, amount.value, returnUrl) };
+    },
+
+    requestBizum(orderId, customerId, phone, returnUrl) {
+      const order = orders.get(orderId);
+      if (order?.customerId !== customerId) return fail('notFound');
+      // comandes's order: what it owes, then Redsys, the number, whether requests are on, the limits.
+      const amount = onlineAmount(order, 'payment.bizum');
+      if (!amount.ok) return amount;
+      const redsys = requireRedsys();
+      if (!redsys.ok) return redsys;
+      const back = checkReturnUrl(returnUrl, ['body']);
+      if (!back.ok) return back;
+      const e164 = bizumPhone(phone);
+      if (e164 === undefined) return fail('validation', { issues: [{ path: ['phone'], message: 'Not a mobile number Bizum takes.' }] });
+      // Requests switched off: Redsys's page on Bizum, no request sent (nothing counted).
+      if (!redsys.value.bizumRequest) {
+        return { ok: true, value: { outcome: 'redirect', reason: 'unavailable', redirect: pageTry(order, amount.value, returnUrl, e164) } };
+      }
+      const nowMs = options.now();
+      const sent = bizumSent.get(order.id) ?? { count: 0 };
+      if (sent.count >= BIZUM_ORDER_LIMITS.perOrder) {
+        return fail('rateLimited', { retryAfterSeconds: BIZUM_ORDER_LIMITS.orderQuotaRetryMs / 1000 }, 'Too many Bizum requests (order).');
+      }
+      const waiting = order.payments.some((payment) => payment.method === 'customerPhone' && payment.bizumRequest === true && payment.status === 'pending');
+      if (waiting && sent.lastSentMs !== undefined && nowMs - sent.lastSentMs < BIZUM_ORDER_LIMITS.resendAfterMs) {
+        const seconds = Math.max(1, Math.ceil((sent.lastSentMs + BIZUM_ORDER_LIMITS.resendAfterMs - nowMs) / 1000));
+        return fail('rateLimited', { retryAfterSeconds: seconds }, 'Too many Bizum requests (resend).');
+      }
+      const outcome = bizumFakeOutcome(e164);
+      const isSent = outcome === 'approved' || outcome === 'rejected' || outcome === 'unanswered';
+      // Every request counts, whatever came of it; only one Bizum took starts the resend wait.
+      bizumSent.set(order.id, { count: sent.count + 1, ...(isSent ? { lastSentMs: nowMs } : sent.lastSentMs === undefined ? {} : { lastSentMs: sent.lastSentMs }) });
+      switch (outcome) {
+        case 'notBizum':
+          return { ok: true, value: { outcome: 'notBizum' } };
+        case 'noRequestToPay':
+        case 'backup':
+          return { ok: true, value: { outcome: 'redirect', reason: outcome, redirect: pageTry(order, amount.value, returnUrl, e164) } };
+        case 'approved':
+        case 'rejected':
+        case 'unanswered': {
+          const payment = redsysPayment(order.id, amount.value, true);
+          saveQuietly({ ...order, payments: [...superseded(order), payment] }, 'payment.created');
+          const { bank } = options;
+          if (outcome === 'approved') {
+            later(bank.bizumAnswerMs, () => {
+              succeed(order.id, payment.id);
+            });
+          } else if (outcome === 'rejected') {
+            later(bank.bizumAnswerMs, () => {
+              failPayment(order.id, payment.id, 'Bizum: rebutjat a l’app del banc');
+            });
+          } else {
+            later(bank.bizumLapseMs, () => {
+              failPayment(order.id, payment.id, "Bizum: no s'ha acceptat a temps");
+            });
+          }
+          return {
+            ok: true,
+            value: { outcome: 'sent', paymentId: payment.id, amountCents: payment.amountCents, currency: 'eur', expiresAt: new Date(nowMs + bank.bizumTtlMs).toISOString() },
+          };
+        }
+        default:
+          return outcome satisfies never;
+      }
+    },
+
+    bankPage(ref) {
+      const bankTry = bankTries.get(ref);
+      if (bankTry === undefined) return undefined;
+      const order = orders.get(bankTry.orderId);
+      return {
+        amountCents: bankTry.amountCents,
+        description: `${event.name} · comanda${order?.number === undefined ? '' : ` ${String(order.number)}`}`,
+        ...(bankTry.bizumPhone === undefined ? {} : { bizumPhone: bankTry.bizumPhone }),
+        state: tryState(bankTry),
+        payLaterSeconds: options.bank.payLaterMs / 1000,
+      };
+    },
+
+    bankAnswer(ref, action) {
+      const bankTry = bankTries.get(ref);
+      if (bankTry === undefined) return fail('notFound');
+      if (tryState(bankTry) !== 'open') return { ok: true, value: { location: null } };
+      const back = (payment: 'ok' | 'ko'): string => returnLocation(bankTry.returnUrl ?? `${options.origin}/bank/returned`, payment, bankTry.orderId);
+      switch (action) {
+        case 'ok':
+          succeed(bankTry.orderId, bankTry.paymentId);
+          return { ok: true, value: { location: back('ok') } };
+        case 'ko':
+          failPayment(bankTry.orderId, bankTry.paymentId, 'Cancel·lat a la pàgina del banc');
+          return { ok: true, value: { location: back('ko') } };
+        case 'later':
+          bankTry.confirming = true;
+          later(options.bank.payLaterMs, () => {
+            succeed(bankTry.orderId, bankTry.paymentId);
+          });
+          return { ok: true, value: { location: back('ok') } };
+        default:
+          return action satisfies never;
+      }
     },
 
     hasIntent(intentId) {
@@ -1308,6 +1697,8 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     async close() {
       for (const timer of expiryTimers.values()) clearTimeout(timer);
       expiryTimers.clear();
+      for (const timer of bankTimers) clearTimeout(timer);
+      bankTimers.clear();
       // An order still awaiting its payment leaves no PaymentIntent open behind it (Stripe mode: the sandbox).
       const waiting = [...orders.values()]
         .filter((order) => order.status === 'awaitingPayment')

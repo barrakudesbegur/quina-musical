@@ -60,7 +60,10 @@ export function orderSummary(order: Order): OrderSummary {
   };
 }
 
-/** The webhook body for a log entry, or null (the ready board, the venue map, a category and `order.created` have none). */
+/**
+ * The webhook body for a log entry, or null (the ready board, the venue map, a category, a payment try and
+ * `order.created` have none).
+ */
 export function webhookBody(entry: LogEntry, eventId: string): Record<string, unknown> | null {
   const envelope = { timestamp: entry.at, eventId, seq: entry.seq };
   switch (entry.kind) {
@@ -75,6 +78,7 @@ export function webhookBody(entry: LogEntry, eventId: string): Record<string, un
     case 'readyBoard':
     case 'venueMap':
     case 'category':
+    case 'payment':
       return null;
     default:
       return entry satisfies never;

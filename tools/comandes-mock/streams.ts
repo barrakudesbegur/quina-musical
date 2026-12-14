@@ -53,6 +53,9 @@ function eventFor(entry: LogEntry, audience: Audience): Record<string, unknown> 
       return audience.kind === 'public' && entry.customersSee
         ? { type: 'menu.category_updated', seq: entry.seq, at: entry.at, category: entry.category }
         : null;
+    case 'payment':
+      // A payment try is members-only in comandes: the customer stream carries the order turning paid, not its tries.
+      return null;
     default:
       return entry satisfies never;
   }

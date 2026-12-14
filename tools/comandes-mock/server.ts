@@ -1,12 +1,14 @@
 // A local comandes for development, UI tests and the e2e (D401): the /v1 operations quina uses, as the contract
 // has them (packages/comandes's schemas validate what comes in), its two streams, its webhooks to quina's cloud, an
-// optional Stripe test mode, the illustrations and icons from comandes's design folder, and a control API
-// (`/_mock/…`) that does what members and managers do. node:http only.
+// optional Stripe test mode, Redsys with a fake bank page (`/bank/pay/…`) and Bizum from the app's own page, the
+// illustrations and icons from comandes's design folder, and a control API (`/_mock/…`) that does what members and
+// managers do. node:http only.
 import fs from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import * as z from 'zod/mini';
 import {
+  BizumRequestInputSchema,
   CATEGORY_TONES,
   isCustomerToken,
   LIMITS,
@@ -14,9 +16,11 @@ import {
   OrderCreateInputSchema,
   ORDER_STATUSES,
   PAYMENT_STATES,
+  PaymentRedirectInputSchema,
   TABLE_ID_PATTERN,
 } from '../../packages/comandes/index.ts';
 import { customerProof } from '../../packages/comandes/customer-proof.ts';
+import { bankPageHtml, bankTiming, returnedHtml, type BankTiming, type ProviderSetting } from './bank.ts';
 import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Payments, type Problem } from './event.ts';
 import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED, seedLegal, type MockStripePublic } from './seed.ts';
 import {
@@ -52,6 +56,10 @@ export interface MockOptions {
   readonly logLimit?: number;
   readonly pingMs?: number;
   readonly webhookRetryDelaysMs?: readonly number[];
+  /** Who takes «Pagar ara» at the start and after a reset (bank.ts). Default: Stripe. */
+  readonly provider?: ProviderSetting;
+  /** The fake bank's and Bizum's timings (bank.ts); comandes's by default. */
+  readonly bank?: Partial<BankTiming>;
 }
 
 export interface MockServer {
@@ -148,6 +156,17 @@ const ManagerPatchSchema = z.extend(MenuEntryPatchSchema, { allowNotes: z.exactO
 const StockControlSchema = z.object({ remaining: z.int().check(z.gte(0), z.lte(100_000)) });
 const TableIdSchema = z.string().check(z.regex(TABLE_ID_PATTERN));
 /**
+ * A manager switching the event's provider: `stripe`, `redsys` (with `bizumRequest`: Bizum from the app's own page too),
+ * or `none` (no online payment).
+ */
+const ProviderControlSchema = z.union([
+  z.object({ provider: z.literal('stripe') }),
+  z.object({ provider: z.literal('redsys'), bizumRequest: z.exactOptional(z.boolean()) }),
+  z.object({ provider: z.literal('none') }),
+]);
+/** A button on the fake bank page (a form post). */
+const BANK_ACTIONS = ['ok', 'ko', 'later'] as const;
+/**
  * A member bringing a pickup instead (comandes's `POST …/orders/{id}/bring`, ADR 0014): to a table or a place (not
  * both: event.ts says so; neither, the pickup's own), taking what's ready with `take`, as the mock's member or another.
  */
@@ -207,6 +226,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
           retryDelaysMs: options.webhookRetryDelaysMs ?? [1000, 2000, 5000, 10_000, 30_000],
         });
   const idempotency = new Map<string, { readonly fingerprint: string; readonly answer: Answer } | 'inFlight'>();
+  const timing = bankTiming(options.bank);
 
   async function seed(): Promise<void> {
     await state?.close();
@@ -216,6 +236,8 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       stripe: stripePublic,
       expireAfterMs: options.expireAfterMs ?? 15 * 60 * 1000,
       now,
+      provider: options.provider ?? { kind: 'stripe' },
+      bank: timing,
       onLog: (entry) => {
         hub.publish(entry);
         webhooks?.publish(entry, SEED.eventId);
@@ -303,11 +325,12 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
         if (!body.success) return invalid(issuesOf(body.error, ['body']));
         const created = await event.createOrder(body.data, known);
         if (!created.ok) return fromProblem(created.problem);
-        const { order, customer, payment } = created.value;
+        const { order, customer, payment, redirect } = created.value;
         return answer(201, {
           order,
           ...(customer === undefined ? {} : { customer: await issued(customer) }),
           ...(payment === undefined ? {} : { payment }),
+          ...(redirect === undefined ? {} : { redirect }),
         });
       });
     }
@@ -373,6 +396,28 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       });
     }
 
+    if (orderId !== undefined && method === 'POST' && rest[2] === 'payment-redirect' && rest.length === 3) {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      return idempotent(request, `redirect|${customer.id}|${orderId}`, text, true, () => {
+        const body = PaymentRedirectInputSchema.safeParse(json.value ?? {});
+        if (!body.success) return Promise.resolve(invalid(issuesOf(body.error, ['body'])));
+        const made = event.paymentRedirect(orderId, customer.id, body.data.returnUrl);
+        return Promise.resolve(made.ok ? answer(200, made.value) : fromProblem(made.problem));
+      });
+    }
+
+    if (orderId !== undefined && method === 'POST' && rest[2] === 'bizum-request' && rest.length === 3) {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      return idempotent(request, `bizum|${customer.id}|${orderId}`, text, true, () => {
+        const body = BizumRequestInputSchema.safeParse(json.value);
+        if (!body.success) return Promise.resolve(invalid(issuesOf(body.error, ['body'])));
+        const asked = event.requestBizum(orderId, customer.id, body.data.phone, body.data.returnUrl);
+        return Promise.resolve(asked.ok ? answer(200, asked.value) : fromProblem(asked.problem));
+      });
+    }
+
     if (method === 'PATCH' && rest[0] === 'menu' && rest[1] === 'entries' && rest[2] !== undefined && rest.length === 3) {
       if (bearer(request) !== MOCK_SECRET_KEY) return fromProblem(problem('unauthorized'));
       const entry = event.menu().entries.find((candidate) => candidate.id === rest[2]);
@@ -414,6 +459,8 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
         secretKey: MOCK_SECRET_KEY,
         proofKey: MOCK_PROOF_KEY,
         payments: payments.mode,
+        paymentProvider: event.provider(),
+        bank: timing,
         webhooks: options.webhook?.url ?? null,
         seed: SEED,
       });
@@ -425,6 +472,14 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       idempotency.clear();
       await seed();
       return answer(200, { reset: true });
+    }
+    if (method === 'POST' && parts[0] === 'payment-provider' && parts.length === 1) {
+      // A manager switching the provider: the public stream sends `event.updated`, the answer is the public event.
+      const change = ProviderControlSchema.safeParse(body);
+      if (!change.success) return invalid(issuesOf(change.error, ['body']));
+      const setting: ProviderSetting =
+        change.data.provider === 'redsys' ? { kind: 'redsys', bizumRequest: change.data.bizumRequest ?? false } : { kind: change.data.provider };
+      return answer(200, event.setProvider(setting));
     }
     if (method === 'POST' && parts[0] === 'event' && parts.length === 1) {
       const change = EventControlSchema.safeParse(body);
@@ -497,6 +552,34 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     return answer(200, { received: true });
   }
 
+  /**
+   * The fake bank page (`/bank/pay/<ref>`): GET shows it; a POST of its form (`action` ok, ko or later) answers the
+   * try and sends the customer back (303) to the return address, or to the page again once the try isn't open.
+   * `/bank/returned` is where a try without a return address lands.
+   */
+  async function bank(request: IncomingMessage, response: ServerResponse, parts: readonly string[], url: URL): Promise<Answer | null> {
+    const html = (status: number, page: string): null => {
+      response.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(page);
+      return null;
+    };
+    if (request.method === 'GET' && parts[0] === 'returned' && parts.length === 1) return html(200, returnedHtml(url.searchParams));
+    const ref = parts[0] === 'pay' && parts.length === 2 ? parts[1] : undefined;
+    if (ref === undefined) return fromProblem(problem('notFound'));
+    const event = current();
+    if (request.method === 'GET') {
+      const view = event.bankPage(ref);
+      return view === undefined ? html(404, '<!DOCTYPE html><title>No trobat</title><p>Aquest pagament no existeix.</p>') : html(200, bankPageHtml(view));
+    }
+    if (request.method !== 'POST') return fromProblem(problem('notFound'));
+    const form = new URLSearchParams((await readBody(request)) ?? '');
+    const action = BANK_ACTIONS.find((candidate) => candidate === form.get('action'));
+    if (action === undefined) return invalid([{ path: ['body', 'action'], message: 'ok, ko or later' }]);
+    const answered = event.bankAnswer(ref, action);
+    if (!answered.ok) return fromProblem(answered.problem);
+    response.writeHead(303, { Location: answered.value.location ?? `${origin}/bank/pay/${ref}`, 'Cache-Control': 'no-store' }).end();
+    return null;
+  }
+
   function asset(parts: readonly string[], response: ServerResponse, cors: Record<string, string>): void {
     const [folder, file] = parts;
     const ok = (folder === 'illustrations' || folder === 'icons') && file !== undefined && /^[a-z0-9-]+\.svg$/u.test(file) && parts.length === 2;
@@ -548,6 +631,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
         return api(request, response, parts.slice(1), url);
       }
       if (parts[0] === '_mock') return control(request, parts.slice(1));
+      if (parts[0] === 'bank') return bank(request, response, parts.slice(1), url);
       if (parts[0] === 'stripe' && parts[1] === 'webhook' && request.method === 'POST') return stripeWebhook(request);
       if (request.method === 'GET') {
         asset(parts, response, cors);
