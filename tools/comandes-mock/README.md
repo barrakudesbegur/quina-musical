@@ -2,14 +2,16 @@
 
 A local comandes (D401) for development, UI tests, the e2e and the final verify: the `/v1` operations quina uses, as
 comandes's contract has them (packages/comandes's schemas validate what comes in, and its rules price the orders),
-both streams, webhooks to quina's cloud, an optional Stripe test mode, and a control API for what members and
-managers do. Node only (`node:http`), no packages beyond the repo's.
+both streams, webhooks to quina's cloud, an optional Stripe test mode, Redsys with a fake bank page and Bizum from the
+app's own page, and a control API for what members and managers do. Node only (`node:http`), no packages beyond the repo's.
 
 ```sh
 npm run comandes:mock -- --port 8710
 node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secret <whsec_…>]
   [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
   [--expire-after-sec <n>] [--design-dir <comandes/design>]
+  [--payment-provider stripe|redsys|redsys-bizum|none] [--bizum-answer-sec <n>] [--bizum-ttl-sec <n>]
+  [--bizum-lapse-sec <n>] [--pay-later-sec <n>]
 ```
 
 | Flag | |
@@ -20,6 +22,11 @@ node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secre
 | `--stripe-publishable-key-file` | A file with the sandbox's `pk_test_…` (bare, or a `STRIPE_PUBLISHABLE_KEY=pk_test_…` line). Without it, `--stripe` reads `STRIPE_PUBLISHABLE_KEY`. |
 | `--stripe-payment-method-configuration` | The sandbox's Payment Method Configuration (`pmc_…`) the event hands out and the intents use, as comandes's own (card, Apple Pay, Google Pay). Without it, the sandbox's default configuration, read through the CLI at the start. |
 | `--expire-after-sec` | How long an order paid now waits for its payment (default 900, comandes's 15 minutes). |
+| `--payment-provider` | Who takes «Pagar ara» (below, «Redsys and Bizum»): `stripe` (default, as before), `redsys` (Redsys's page), `redsys-bizum` (and Bizum from the app's own page, comandes's default where Redsys is), `none` (no online payment). |
+| `--bizum-answer-sec` | When a Bizum request is approved or rejected in the «bank's app» (default 5, comandes's fake). Fractions allowed, for the e2e. |
+| `--bizum-ttl-sec` | Bizum's wait: `sent.expiresAt` (default 240, Bizum's 4 minutes). |
+| `--bizum-lapse-sec` | When an unanswered request fails («no s'ha acceptat a temps»): default an eighth after the TTL (270, comandes's 4½ minutes). |
+| `--pay-later-sec` | «Paga més tard» on the fake page: confirmed this long after the return (default 90, past the player's 60 s «Encara no ens ha arribat»). |
 | `--design-dir` | comandes's `design` folder, whose `illustrations/` and `icons/` it serves (default: `../comandes/design` beside quina's main checkout). Missing: the images are 404s. |
 
 It prints its keys and ids. The API is `http://localhost:<port>/v1`; the event id, the keys and the seeded ids are
@@ -153,11 +160,70 @@ comment every 20 s), and so do the webhooks (one at a time in seq order, the sam
 after 1, 2, 5, 10 and 30 s). A venue map change is `venue_map.updated` on the public stream and no webhook, and a
 category change `menu.category_updated` (no webhook either).
 
+## Redsys and Bizum
+
+As comandes fd68a91 (its ADR 0017 and docs/plan-bizum-rtp.md), with a fake bank instead of Redsys:
+
+```sh
+npm run comandes:mock -- --payment-provider redsys-bizum                       # Bizum from the app's page, and the card on the bank's
+npm run comandes:mock -- --payment-provider redsys                             # the bank's page only (Bizum there)
+npm run comandes:mock -- --payment-provider redsys-bizum --bizum-answer-sec 1 --bizum-ttl-sec 3 --pay-later-sec 2   # e2e speed
+curl -X POST localhost:8710/_mock/payment-provider -d '{"provider":"stripe"}'   # a manager switches mid-way
+```
+
+- **The event:** with Redsys, `GET …/events/<id>` has `redsys: { livemode: false, bizumRequest }` beside `stripe` (the
+  fallback); with `none`, neither (paying now is `paymentProviderUnavailable`). `POST /_mock/payment-provider` switches
+  it at any time and the public stream says `event.updated` (read the event again); `/_mock/reset` goes back to the
+  `--payment-provider` the mock started with. After a switch to Stripe, any Redsys call (an order with
+  `paymentProvider: 'redsys'`, `…/payment-redirect`, `…/bizum-request`) is `paymentProviderChanged` `{ provider:
+  'stripe', reason: 'switched' }` (409); orders that name no provider still pay with Stripe.
+- **An order on the bank's page:** `createOrder` with `paymentChoice: 'payNow'`, `paymentProvider: 'redsys'` and a
+  `returnUrl` (on `http://localhost:*`, `http://127.0.0.1:*` or `https://quina.barrakudesbegur.org`, else
+  `validation`) awaits payment with a pending payment (`provider: 'redsys'`, a 12-character `redsysOrder`) and answers
+  `redirect` (`url` the fake page, `expiresAt` 15 minutes or the order's expiry). `POST …/payment-redirect` makes
+  another try: a pending try for the same amount and `returnUrl` is handed out again, else every pending phone payment
+  is cancelled (superseded) and a new one made.
+- **The fake page** (`GET /bank/pay/<ref>`): «Banc Sabadell (fals)», the amount, and three buttons, each a form post
+  that answers 303 to `returnUrl` with `payment` and `orderId` set in its query (its own query kept):
+  - **«Paga»:** the payment succeeds and the order is placed with its number (`order.placed` on the customer stream
+    and the webhooks, as a Stripe payment), then `payment=ok`;
+  - **«Cancel·la»:** the try fails («Cancel·lat a la pàgina del banc»), the order still waits, then `payment=ko`;
+  - **«Paga més tard»:** `payment=ok` at once, but the payment is confirmed only after `--pay-later-sec`.
+
+  A try that's done (paid, failed, superseded, expired) shows what became of it, and its buttons go back to the page.
+  Without a `returnUrl` the customer lands on `/bank/returned`. In Playwright: `page.goto(redirect.url)`, then click the
+  button by its name.
+- **Bizum from the app's page** (`POST …/bizum-request` `{ phone, returnUrl? }`, with `redsys-bizum`): the number is
+  checked as comandes does (`bizumPhone`; not a mobile: `validation`), then the fake Bizum answers by its **last
+  digit**:
+
+  | Last digit | Answer | Then |
+  |---|---|---|
+  | 1 | `sent` | rejected in the «bank's app» after `--bizum-answer-sec`: the payment `failed` |
+  | 2 | `sent` | never answered: `failed` at `--bizum-lapse-sec` with «Bizum: no s'ha acceptat a temps» |
+  | 3 | `redirect`, `noRequestToPay` | the fake page on Bizum, with the number |
+  | 4 | `redirect`, `backup` | the fake page on Bizum (Bizum's own confirmation) |
+  | 9 | `notBizum` | nothing created |
+  | anything else (`600 00 00 05`, `700 000 000`) | `sent` | approved after `--bizum-answer-sec`: the order placed |
+
+  `sent.expiresAt` is now plus `--bizum-ttl-sec`. The try is on the order's `payments` (`method: 'customerPhone'`,
+  `provider: 'redsys'`, `bizumRequest: true`, `status` `pending`, then `succeeded` or `failed`, `createdAt`) when you
+  `GET` it, superseding the pending ones. With `redsys` (no `bizumRequest`) every request is `redirect`, `unavailable`.
+- **The limits** (the per-order ones of comandes's `BIZUM_LIMITS`): 3 requests per order, whatever came of them
+  (the fourth: `rateLimited`, `retryAfterSeconds` 86400), and a resend within 20 s of the last `sent` one while it
+  still waits (`rateLimited` with the seconds left; also `Retry-After`). comandes also limits per number (4 in 15
+  minutes, 15 a day) and per customer (8 an hour); the mock doesn't, so tests can reuse numbers.
+- **What the streams carry:** a payment try (made, refused, lapsed, superseded) moves the order's `version` but is
+  members-only in comandes, so neither stream nor the webhooks carry it: read the order. Only the order turning paid is
+  sent (`order.placed`, or `order.payment_updated` for an order placed already).
+- **Refunds:** a customer cancelling an order paid on Redsys gets a refund with `route: 'redsys'`, `succeeded` at once.
+- `/_mock/orders/<id>/pay` still pays the pending try (a page try or a Bizum request) at once, without `--stripe`.
+
 ## The control API
 
 | Request | What |
 |---|---|
-| `GET /_mock` | The API URL, the event id, the keys, the payment mode, the seeded ids. |
+| `GET /_mock` | The API URL, the event id, the keys, the payment mode, the provider and the bank's timings, the seeded ids. |
 | `GET /_mock/orders` | Every order, whole. |
 | `POST /_mock/orders/<orderId>/ready` · `/unready` · `/taken` · `/handed-over` `{ "lineIds"?: ["lin_…"], "memberId"?: "mem_…" }` | A member's steps, the whole order or a part (comandes ADR 0010, 0012), as the mock's member (`mem_01kdgc5m0000000000000mock0`) or, for `taken` and `handed-over`, the `memberId` given. `ready`: the lines named, or every line still to hand over, get `readyAt` (ready already: harmless). `unready`: the lines named, or every ready line still to hand over but those ready from the start (a card), lose it and their `taken`. `taken`, on a delivery: the lines named (each ready and still to bring, else refused with its `lineId`), or the ready lines nobody carries (none: those others carry), get the member's `taken`; nothing new to take is harmless. `handed-over`: the lines named (any line still to hand over), or everything ready; the member's other lines lose their `taken`. A line handed over already, or not on the order, is refused (`invalidTransition` with its `lineId`). The status and the order's `taken` follow the lines. |
 | `POST /_mock/orders/<orderId>/bring` `{ "tableId"?: "k7m2q", "place"?: "…", "take"?: true, "memberId"?: "mem_…" }` | «Portar-la» (comandes's `POST …/orders/{id}/bring`, ADR 0014): an open pickup (placed or ready) becomes a delivery to the table or place given (not both: `validation`), which replaces the pickup's own, else to the pickup's own (none: `validation` on `destination`, 400), `fromPickup` the mock's member (or `memberId`) and now. An unknown table is `unknownTable` (422). One step, as comandes commits it: the customer stream's `order.updated` with the whole order and the webhook `order.updated` with `change: { type: 'order.handover_changed', lineIds: [] }`; the public stream's `ready_board.updated` with `change: { kind: 'gone', number }`; then, with `take: true`, what's ready and nobody carries (as `/taken` with no lines) gets the member's `taken` with the same `at`, as `order.taken` on the stream and the webhooks (both entries then name the lines taken, and carry the same order, its version up once). Brought already: 200 with the order unchanged, nothing sent. A delivery from the start, or an order not open (awaiting payment, handed over, cancelled, expired): `invalidTransition` (409). |
@@ -166,6 +232,7 @@ category change `menu.category_updated` (no webhook either).
 | `POST /_mock/orders/<orderId>/expire` | An order awaiting payment runs out of time now, as at `--expire-after-sec` (its stock back, its intent cancelled, `order.expired`). |
 | `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"?, "priceLabel"?, "allowNotes"? }` | A manager's menu change, of any entry, as one `menu.entry_updated`: the PATCH's fields (`priceLabel: null` takes the label off) and whether it takes a note (no entry does on the real menu; the e2e turns it on to test the note), absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
 | `POST /_mock/event` `{ "open"?, "paused"?, "message"? }` | Open or close the event; pause or resume customer ordering. |
+| `POST /_mock/payment-provider` `{ "provider": "stripe" \| "redsys" \| "none", "bizumRequest"?: true }` | A manager switching who takes «Pagar ara» (above, «Redsys and Bizum»): `event.updated` on the public stream; the answer is the public event. |
 | `POST /_mock/venue-map` `{ "remove"?: ["<tableId>"], "rename"?: { "<tableId>": "<label>" } }` | A manager's change of the venue map: those tables go (from the list and the map; an order to one is then `unknownTable`), those are renamed (labels stay unique, 1–24 characters). Its `version` goes up by one, even with an empty body, the public stream sends `venue_map.updated`, and the answer is the new table list. Unknown ids are refused. |
 | `POST /_mock/categories/<categoryId>` `{ "name"?, "sortOrder"?, "tone"?, "icon"? }` | A manager's change of a category in comandes's catalog (comandes 9aa17bc): its name, order, tone (`drink`, `beer`, `mix`, `food`, `card`; `null` takes it off) or icon (a name in comandes's design folder, `icon-refresc`, served at `/icons/<name>.svg`; `null` takes it off). The menu keeps its categories in their order, the public stream sends the category whole as `menu.category_updated` while customers see an entry in it, and no webhook goes. The same values again send nothing; an id the menu doesn't hold is `notFound`. The answer is the category. |
 | `POST /_mock/stock/<stockItemId>` `{ "remaining": 2 }` | A manager counts a shared stock item (`SEED.stock.nestea`, `SEED.stock.redBull`): every entry linked to it shows it. |
@@ -221,6 +288,6 @@ isn't part of `npm test`.
 ## Tests
 
 `npm run test:ordering` runs them with packages/comandes's client against a mock on a free port
-([mock.test.ts](mock.test.ts)), a local webhook receiver that verifies each signature with packages/comandes/webhooks.ts
+([mock.test.ts](mock.test.ts)), Redsys and Bizum with fast timings ([bank.test.ts](bank.test.ts)), a local webhook receiver that verifies each signature with packages/comandes/webhooks.ts
 ([hooks.test.ts](hooks.test.ts)), Stripe mode against a faked CLI ([stripe-mode.test.ts](stripe-mode.test.ts)), and the
 CLI runner against a fake `stripe` executable ([stripe.test.ts](stripe.test.ts)).
