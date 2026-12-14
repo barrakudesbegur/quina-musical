@@ -10,6 +10,8 @@
 // - this phone's orders, read with `GET /orders` and kept live by the customer stream (a skipped version reads them
 //   again), with an order being placed shown as `placing` and a cancel shown at once (`cancelling`) and rolled back if
 //   comandes refuses it;
+// - paying on Redsys (P6, logic/bank-pay.ts): the order placed for the bank's page, another try on it, Bizum's request
+//   from this page, the Bizum number kept 12 h, the returns from the bank's page, and the fall back to Stripe;
 // - where the player is (D406, the table map): the player's data (logic/storage.ts), a table of the venue map or a place
 //   typed in, shown with the table's label from the event's list; the list and its map are read again when comandes
 //   says the venue map changed (`venue_map.updated`, or a snapshot's newer `venueMapVersion`), and a saved table that's
@@ -35,6 +37,7 @@ import {
   type OrderCreateInput,
   type OrderingBlock,
   type PaymentChoice,
+  type PaymentRedirect,
   type PricingProblem,
   type PublicEvent,
   type LegalTexts,
@@ -43,6 +46,7 @@ import {
 } from '../../../packages/comandes/index.ts';
 import type { OrderingOn } from '../../../packages/protocol/ordering-config.ts';
 import type { PayMethod } from './logic/pay-method.ts';
+import { bankRefusal, bankView, bizumNext, freshPhone, paysNow, type BankNext, type BankReturn, type BankView, type BizumSent, type KeptPhone } from './logic/bank-pay.ts';
 import { cleanPlace, type CookieJarLike, type StorageLike } from '../logic/storage.ts';
 import {
   acknowledgePrices,
@@ -78,6 +82,8 @@ import {
   ORDERING_KEY,
   eventData,
   readOrderingData,
+  withBankReturn,
+  withBizumPhone,
   withCheckout,
   withEventData,
   withPayMethod,
@@ -141,11 +147,16 @@ export interface PlaceInput {
 export interface PlaceOptions {
   /** How long a lost connection is retried with the same key (UX.md § 3.9: 60 s; a wallet's sheet may want less). */
   readonly retryWindowMs?: number;
+  /** Paying now on Redsys (P6): the order goes to `paymentProvider: 'redsys'`, and the bank's page sends the player back here. */
+  readonly bank?: { readonly returnUrl: string };
 }
 
 export type PlaceResult =
-  /** Placed: `payment` (paying now) is what Stripe.js confirms; the order's number comes once it's paid. */
-  | { readonly ok: true; readonly order: Order; readonly payment: OnlinePayment | null }
+  /**
+   * Placed: `payment` (paying now with Stripe) is what Stripe.js confirms; `redirect` (on Redsys) is the bank's page;
+   * the order's number comes once it's paid.
+   */
+  | { readonly ok: true; readonly order: Order; readonly payment: OnlinePayment | null; readonly redirect: PaymentRedirect | null }
   | { readonly ok: false; readonly refusal: OrderRefusal };
 
 /** The order being placed (an optimistic placeholder: no number, no state, nothing invented). */
@@ -230,6 +241,17 @@ export class OrderingStore {
   paidHere = $state.raw<ReadonlySet<string>>(NONE);
   /** The Cistella's payment is in progress (agent G: Stripe's sheet, a 3-D Secure step): the app never reloads then. */
   checkoutBusy = $state(false);
+  /**
+   * comandes said to pay with Stripe instead of the bank's page (`paymentProviderChanged`, P6): «Paga ara» is Stripe's on
+   * this page until a payment goes through (then the next order tries the bank again), whatever the event still says.
+   */
+  bankFallback = $state(false);
+  /** The Bizum number kept on this phone (P6; fresh for 12 h: `bizumPhoneNow`), for every event. */
+  keptPhone = $state.raw<KeptPhone | null>(null);
+  /** Returns from the bank's page by order (`?payment=ok|ko`), kept on the phone: logic/bank-pay.ts `bankView`. */
+  bankReturns = $state.raw<Readonly<Record<string, BankReturn>>>({});
+  /** The answer to the last Bizum request this phone sent, by order: its try and deadline («Tens 3:58»). */
+  bizumSent = $state.raw<Readonly<Record<string, BizumSent>>>({});
   /**
    * What the player has seen on their Order page («ready», «onItsWay», each with its moment: logic/orders.ts noticeKey):
    * the ready pill stops showing it until a newer part is ready or it's taken again.
@@ -806,6 +828,7 @@ export class OrderingStore {
       paymentChoice: input.paymentChoice,
       ...(name === '' ? {} : { customerName: name }),
       expectedTotalCents: view.totalCents,
+      ...(options.bank === undefined || input.paymentChoice !== 'payNow' ? {} : { paymentProvider: 'redsys' as const, returnUrl: options.bank.returnUrl }),
     };
     const fingerprint = JSON.stringify(order);
     const attempt = attemptFor(this.eventData().attempt, fingerprint, this.newId);
@@ -826,7 +849,7 @@ export class OrderingStore {
         });
         if (sent.ok) {
           this.placed(sent.value, input, cart);
-          return { ok: true, order: sent.value.order, payment: sent.value.payment ?? null };
+          return { ok: true, order: sent.value.order, payment: sent.value.payment ?? null, redirect: sent.value.redirect ?? null };
         }
         const step = placeStep(sent.error, tries);
         if (step.kind === 'refused') {
@@ -867,6 +890,125 @@ export class OrderingStore {
   paymentSucceeded(orderId: string): void {
     this.paidHere = withMember(this.paidHere, orderId);
     this.settleAwaiting(orderId, true);
+  }
+
+  // ---- paying on Redsys (P6; UX.md § 4.5, § 4.7, § 7.5) ---------------------------------------------------------
+  /**
+   * Another try on the bank's page for an order awaiting its payment («Pagar amb targeta», «Paga · 12,50 €» after Back
+   * or `payment=ko`): its URL, or what to do instead (logic/bank-pay.ts `BankNext`: Stripe instead, the order changed,
+   * no answer). One key per try (comandes reuses a pending try for the same amount and `returnUrl`); a lost connection
+   * is sent again with it. Never throws.
+   */
+  async bankRedirect(orderId: string, returnUrl: string): Promise<{ readonly ok: true; readonly url: string } | { readonly ok: false; readonly next: BankNext }> {
+    const token = this.customer?.token;
+    if (token === undefined) return { ok: false, next: { kind: 'failed' } };
+    const idempotencyKey = this.newId();
+    for (let tries = 0; tries < 3; tries += 1) {
+      const sent = await this.client.createPaymentRedirect({ eventId: this.eventId, orderId, customerToken: token, idempotencyKey, returnUrl });
+      if (sent.ok) {
+        this.forgetReturn(orderId);
+        return { ok: true, url: sent.value.url };
+      }
+      if (sent.error.kind !== 'network') return { ok: false, next: this.bankRefused(orderId, bankRefusal(sent.error)) };
+      await this.sleep(1000 * (tries + 1));
+    }
+    return { ok: false, next: { kind: 'notSent' } };
+  }
+
+  /**
+   * Bizum from this page for an order awaiting its payment (`POST …/bizum-request`, `phone` in E.164): `sent` waits in
+   * the player's bank app (its deadline kept for the Order page, the order read again: the stream doesn't carry payment
+   * tries), `redirect` is Redsys's page on Bizum, `notBizum` and the refusals are the panel's. The number is kept 12 h
+   * once Bizum has seen it. One key per request (a resend is a new one). Never throws.
+   */
+  async requestBizum(orderId: string, phone: string, returnUrl: string): Promise<BankNext> {
+    const token = this.customer?.token;
+    if (token === undefined) return { kind: 'failed' };
+    const idempotencyKey = this.newId();
+    for (let tries = 0; tries < 3; tries += 1) {
+      const sent = await this.client.requestBizumPayment({ eventId: this.eventId, orderId, customerToken: token, idempotencyKey, phone, returnUrl });
+      if (sent.ok) {
+        const next = bizumNext(sent.value);
+        if (next.kind === 'wait' || next.kind === 'leave') {
+          this.rememberPhone(phone);
+          this.forgetReturn(orderId);
+        }
+        if (next.kind === 'wait') {
+          this.bizumSent = { ...this.bizumSent, [orderId]: { paymentId: next.paymentId, expiresAtMs: next.expiresAtMs } };
+          await this.refreshOrder(orderId);
+        }
+        return next;
+      }
+      if (sent.error.kind !== 'network') return this.bankRefused(orderId, bankRefusal(sent.error));
+      await this.sleep(1000 * (tries + 1));
+    }
+    return { kind: 'notSent' };
+  }
+
+  /** What a refusal changes here: Stripe instead (and the event read again when a manager switched), or the order read again. */
+  private bankRefused(orderId: string, next: BankNext): BankNext {
+    if (next.kind === 'providerChanged') {
+      this.bankFallback = true;
+      if (next.reason === 'switched') void this.loadEvent();
+    }
+    if (next.kind === 'changed') void this.refreshOrder(orderId);
+    return next;
+  }
+
+  /** One order read again (`GET …/orders/{id}`): a Bizum request's rejection, which the customer stream doesn't carry. */
+  async refreshOrder(orderId: string): Promise<void> {
+    const token = this.customer?.token;
+    if (token === undefined) return;
+    const read = await this.client.getOrder({ eventId: this.eventId, orderId, auth: token });
+    if (read.ok) this.upsert(read.value);
+  }
+
+  /** The Bizum number kept on this phone, while it's fresh (12 h), or null. */
+  bizumPhoneNow(nowMs = this.now()): string | null {
+    return freshPhone(this.keptPhone, nowMs);
+  }
+
+  /** Kept 12 h from now, once Bizum has seen it (`sent` or `redirect`), for every event on this phone. */
+  rememberPhone(phone: string): void {
+    this.keptPhone = { phone, atMs: this.now() };
+    this.data = withBizumPhone(this.data, this.keptPhone);
+    this.save();
+  }
+
+  /** «Oblida'l». */
+  forgetPhone(): void {
+    this.keptPhone = null;
+    this.data = withBizumPhone(this.data, null);
+    this.save();
+  }
+
+  /** Back from the bank's page (`?payment=ok|ko&orderId=…`): kept with the order, so the cleaned address's reload still knows. */
+  bankReturned(orderId: string, outcome: 'ok' | 'ko'): void {
+    this.keepReturn(orderId, { outcome, atMs: this.now() });
+  }
+
+  /** The return is done with: the order paid or closed, or a new try started. */
+  forgetReturn(orderId: string): void {
+    if (this.bankReturns[orderId] !== undefined) this.keepReturn(orderId, null);
+  }
+
+  private keepReturn(orderId: string, record: BankReturn | null): void {
+    const bankReturns = withBankReturn(this.eventData().bankReturns, orderId, record, this.now());
+    this.saveEvent({ bankReturns });
+    this.bankReturns = bankReturns;
+  }
+
+  /** Where an order's payment stands on Redsys now (logic/bank-pay.ts `bankView`): Bizum waiting, a return being confirmed… */
+  bankViewOf(order: Order, nowMs: number): BankView | null {
+    return bankView(order, this.bankReturns[order.id] ?? null, this.bizumSent[order.id] ?? null, nowMs);
+  }
+
+  /** The open orders whose pill says «Pagant» now (a Bizum request waiting, a bank payment being confirmed), as one key. */
+  payingKey(nowMs: number): string {
+    return this.openOrders
+      .filter((order) => paysNow(this.bankViewOf(order, nowMs)))
+      .map((order) => order.id)
+      .join(' ');
   }
 
   /**
@@ -923,6 +1065,8 @@ export class OrderingStore {
     this.data = readOrderingData(null);
     this.adopt();
     this.orders = [];
+    this.bizumSent = {};
+    this.bankFallback = false;
     this.publicSeq = null;
     this.customerSeq = null;
     if (this.started && this.visible) this.openPublic();
@@ -976,6 +1120,11 @@ export class OrderingStore {
       case 'unknownTable':
         void this.loadTables();
         break;
+      case 'providerChanged':
+        // Nothing was created: the next placing (with Stripe) gets a new key. A manager switched: read the event again.
+        this.bankFallback = true;
+        if (refusal.reason === 'switched') void this.loadEvent();
+        break;
       case 'amountTooLow':
       case 'rateLimited':
       case 'blocked':
@@ -1016,11 +1165,22 @@ export class OrderingStore {
     }
     const awaiting = this.eventData().awaiting;
     if (awaiting?.orderId === order.id && order.status !== 'awaitingPayment') this.settleAwaiting(order.id, isOpen(order) || order.status === 'handedOver');
+    // Paid, or closed: a return from the bank's page has nothing left to say (the Order page plays the paid moment first).
+    if (order.status !== 'awaitingPayment' && this.bankReturns[order.id] !== undefined) this.forgetReturnSoon(order.id);
     this.listeners.emit({ order, previous });
+  }
+
+  /** After the change's listeners and the screens' effects (the Order page's paid moment reads the return as it was). */
+  private forgetReturnSoon(orderId: string): void {
+    setTimeout(() => {
+      this.forgetReturn(orderId);
+    }, 0);
   }
 
   /** The order paid now stopped waiting: placed (its cart goes, if unchanged since) or gone (the cart stays). */
   private settleAwaiting(orderId: string, paid: boolean): void {
+    // Paid: the next order tries the bank's page again (a fall back to Stripe was for that payment).
+    if (paid) this.bankFallback = false;
     const awaiting = this.eventData().awaiting;
     if (awaiting?.orderId !== orderId) return;
     if (paid && cartFingerprint(this.cart) === awaiting.fingerprint) this.setCart([]);
@@ -1069,6 +1229,8 @@ export class OrderingStore {
     this.cart = kept.cart;
     this.checkout = this.data.checkout;
     this.payMethod = this.data.payMethod;
+    this.keptPhone = this.data.bizumPhone;
+    this.bankReturns = kept.bankReturns;
   }
 
   private read(): string | null {

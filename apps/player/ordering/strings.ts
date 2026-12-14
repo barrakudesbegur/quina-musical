@@ -306,6 +306,65 @@ export const O = {
   orderMissing: 'No trobem aquesta comanda en aquest mòbil.',
   ordersError: 'No s’han pogut carregar les comandes.',
 
+  // ---- P6: paying on Redsys, Bizum first (comandes's words, approved by the user; UX.md § 4.5, § 4.7, § 7.5) ----------
+  /** «Com pagues?»'s card for paying now on a Redsys event, and its sub: Bizum first, or the bank's page. */
+  payNow: 'Paga ara',
+  payNowBizum: 'Bizum o targeta',
+  payNowBank: 'Targeta o Bizum',
+  /** «En rebre-ho»'s sub beside «Paga ara». */
+  payLaterShort: 'Efectiu o targeta',
+  /** The Bizum panel under the cards: its title, the field, the kept number. */
+  bizumTitle: 'Paga amb Bizum',
+  bizumPhone: 'El teu mòbil',
+  bizumChange: 'Canviar',
+  /** «Canviar»'s name for screen readers: what it changes. */
+  bizumChangeLabel: 'Canviar el número',
+  bizumHow: 'T’arribarà un avís a l’app del teu banc.',
+  bizumKeep: 'El recordarem unes hores en aquest mòbil.',
+  bizumKept: 'Recordat unes hores en aquest mòbil.',
+  bizumForget: 'Oblida’l',
+  /** Said (the live region) once «Oblida'l» dropped the number. */
+  bizumForgotten: 'Número oblidat',
+  bizumNone: 'Aquest número no té Bizum. Revisa’l o paga amb targeta.',
+  bizumTooMany: 'Massa intents. Paga amb targeta.',
+  bizumBadNumber: 'Revisa el número: un mòbil, o amb el prefix si no és d’Espanya.',
+  /** The footer's Bizum button («Pagar 12,50 € amb Bizum»), the card's under it, and where the card is paid. */
+  bizumPay: (x: string) => `Pagar ${x} amb Bizum`,
+  bankCard: 'Pagar amb targeta',
+  bankWhere: 'A la pàgina segura del Banc Sabadell.',
+  /** Under «Demana i paga» on a Redsys event without Bizum from our page. */
+  bankWhereAll: 'Targeta o Bizum, a la pàgina segura del Banc Sabadell.',
+  /** Leaving for the bank's page: the busy button, then the veil's title. */
+  bankOpening: 'Obrint el banc…',
+  bankLeaving: 'Obrint la pàgina del banc…',
+  /** Leaving for Redsys's page on Bizum (a `redirect` answer). */
+  bizumLeaving: 'Obrint Bizum…',
+  /** The Order page while the request waits in the bank's app. */
+  bizumAccept: 'Accepta el Bizum',
+  bizumAcceptHow: 'Obre l’app del teu banc i accepta el pagament.',
+  /** «Tens 3:58» (`clock`: logic/bank-pay.ts `clockText`). */
+  bizumTimeLeft: (clock: string) => `Tens ${clock}`,
+  /** The countdown for screen readers, said once a minute (never every second). */
+  bizumMinutesLeft: (m: number) => (m === 1 ? 'Tens 1 minut' : `Tens ${String(m)} minuts`),
+  bizumSentTo: (phone: string) => `Enviat al ${phone}`,
+  bizumMissing: 'No m’arriba',
+  bizumMissingHelp: 'Obre l’app del teu banc: el trobaràs a Bizum. Si no hi és, torna-l’hi a enviar o paga amb targeta.',
+  bizumResend: 'Tornar a enviar',
+  /** Bizum again after a failed or lapsed request (the number kept), its amount under it. */
+  bizumRetry: 'Tornar-ho a provar',
+  /** A payment that didn't go through (`payment=ko`, a failed try, a rejected Bizum), and a Bizum request not accepted in time. */
+  payFailedTitle: 'No s’ha pogut pagar.',
+  bizumLapsed: 'No s’ha acceptat a temps.',
+  payStillWaits: 'La comanda encara t’espera.',
+  /** Back from the bank's page with `payment=ok`, until comandes says it's paid; after 60 s, the late words and the reference. */
+  confirming: 'Confirmant el pagament…',
+  lateTitle: 'Encara no ens ha arribat.',
+  lateDetail: 'Si t’han cobrat, no tornis a pagar: arribarà en uns minuts.',
+  bankRef: (ref: string) => `Ref. ${ref}`,
+  /** `paymentProviderChanged`: Stripe pays on this page instead (P6 mockup e3, the lead's (a)). */
+  bankFallback: 'El banc no respon ara. Paga aquí mateix.',
+  // ---- end of P6 ------------------------------------------------------------------------------------------------
+
   // ---- Agent W's additions (comandes d31d68b: quick picks) ---------------------------------------------------------
   /** The product page's quick picks' heading («Gintònic», «Roncola»): comandes's own word for them. */
   quickPicks: 'Suggeriments',

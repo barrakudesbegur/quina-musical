@@ -58,6 +58,8 @@ export const SHELL_O = {
    * status"): at most about 11 characters, to fit between the sticker and the number at 360 px.
    */
   pillWordToPay: 'Per pagar',
+  /** A Bizum request waiting in the bank's app, or a payment on the bank's page being confirmed (P6: never «Per pagar» then). */
+  pillWordPaying: 'Pagant',
   pillWordMaking: 'En marxa',
   pillWordPickup: 'A la barra!',
   pillWordReady: 'A punt',

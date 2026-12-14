@@ -1,13 +1,15 @@
 // What ordering keeps on the phone (UX.md § 1.3 "Remember everything", § 6), in localStorage under its own key: per
 // comandes event, the customer (token, id and proof), the cart, the order attempt's idempotency key and the order paid now
 // whose payment the cart waits for; and, for every event, the player's last checkout choices (the handover, the name,
-// now or «En rebre-ho») and the way they last paid now (Apple Pay, Google Pay or «Targeta», D500). A cart from the
+// now or «En rebre-ho»), the way they last paid now (Apple Pay, Google Pay or «Targeta», D500) and the Bizum number
+// (P6: per phone, kept 12 h once Bizum has seen it); per event, a return from the bank's page per order. A cart from the
 // «Assaig» rehearsal never shows on the night: each event has its own (D404). The token also has a cookie copy
 // (token-cookie.ts); where to bring an order (a table or a place) is the player's data (logic/storage.ts, logic/table.ts).
 // Pure: the JSON in and out; the store does the I/O.
 import { CUSTOMER_PROOF_PATTERN } from '../../../../packages/comandes/customer-proof.ts';
 import { isCustomerToken, type CustomerToken, type PaymentChoice } from '../../../../packages/comandes/index.ts';
 import { isCartLine, type CartLine } from './cart.ts';
+import { RETURN_KEEP_MS, type BankReturn, type KeptPhone } from './bank-pay.ts';
 import { isPayMethod, type PayMethod } from './pay-method.ts';
 import type { Attempt } from './place.ts';
 
@@ -55,6 +57,11 @@ export interface EventData {
   readonly cart: readonly CartLine[];
   readonly attempt: Attempt | null;
   readonly awaiting: AwaitingPayment | null;
+  /**
+   * Returns from the bank's page by order (`?payment=ok|ko`), so «Confirmant el pagament…» and its 60 s survive a reload
+   * of the cleaned address; forgotten once the order is paid or closed, or after RETURN_KEEP_MS.
+   */
+  readonly bankReturns: Readonly<Record<string, BankReturn>>;
   /** When it was last changed: the oldest event goes first past MAX_EVENTS. */
   readonly usedAtMs: number;
 }
@@ -67,11 +74,16 @@ export interface OrderingData {
    * null: none yet, so the default (logic/pay-method.ts shownMethod, which also skips a wallet not offered here).
    */
   readonly payMethod: PayMethod | null;
+  /**
+   * The Bizum number (P6), on this phone for every event, from when Bizum saw it (`sent` or `redirect`): kept 12 h
+   * (logic/bank-pay.ts `freshPhone`), dropped by «Oblida'l» and «Esborrar dades».
+   */
+  readonly bizumPhone: KeptPhone | null;
   readonly events: Readonly<Record<string, EventData>>;
 }
 
-export const EMPTY_EVENT: EventData = Object.freeze({ customer: null, cart: [], attempt: null, awaiting: null, usedAtMs: 0 });
-export const emptyOrderingData = (): OrderingData => ({ v: VERSION, checkout: DEFAULT_CHECKOUT, payMethod: null, events: {} });
+export const EMPTY_EVENT: EventData = Object.freeze({ customer: null, cart: [], attempt: null, awaiting: null, bankReturns: {}, usedAtMs: 0 });
+export const emptyOrderingData = (): OrderingData => ({ v: VERSION, checkout: DEFAULT_CHECKOUT, payMethod: null, bizumPhone: null, events: {} });
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -108,6 +120,23 @@ function readAwaiting(value: unknown): AwaitingPayment | null {
   return typeof orderId === 'string' && orderId !== '' && typeof fingerprint === 'string' ? { orderId, fingerprint } : null;
 }
 
+function readReturns(value: unknown): Record<string, BankReturn> {
+  const returns: Record<string, BankReturn> = {};
+  if (!isRecord(value)) return returns;
+  for (const [orderId, record] of Object.entries(value)) {
+    if (!isRecord(record)) continue;
+    const { outcome, atMs } = record;
+    if ((outcome === 'ok' || outcome === 'ko') && typeof atMs === 'number' && Number.isFinite(atMs)) returns[orderId] = { outcome, atMs };
+  }
+  return returns;
+}
+
+function readPhone(value: unknown): KeptPhone | null {
+  if (!isRecord(value)) return null;
+  const { phone, atMs } = value;
+  return typeof phone === 'string' && /^\+[1-9]\d{6,14}$/u.test(phone) && typeof atMs === 'number' && Number.isFinite(atMs) ? { phone, atMs } : null;
+}
+
 function readEvent(value: unknown): EventData | null {
   if (!isRecord(value)) return null;
   const cart = Array.isArray(value['cart']) ? value['cart'].filter(isCartLine) : [];
@@ -117,6 +146,7 @@ function readEvent(value: unknown): EventData | null {
     cart,
     attempt: readAttempt(value['attempt']),
     awaiting: readAwaiting(value['awaiting']),
+    bankReturns: readReturns(value['bankReturns']),
     usedAtMs: typeof usedAtMs === 'number' && Number.isFinite(usedAtMs) ? usedAtMs : 0,
   };
 }
@@ -140,7 +170,7 @@ export function readOrderingData(raw: string | null): OrderingData {
     }
   }
   const payMethod = json['payMethod'];
-  return { v: VERSION, checkout: readCheckout(json['checkout']), payMethod: isPayMethod(payMethod) ? payMethod : null, events };
+  return { v: VERSION, checkout: readCheckout(json['checkout']), payMethod: isPayMethod(payMethod) ? payMethod : null, bizumPhone: readPhone(json['bizumPhone']), events };
 }
 
 /** One event's data. */
@@ -163,4 +193,17 @@ export function withCheckout(data: OrderingData, patch: Partial<CheckoutChoices>
 
 export function withPayMethod(data: OrderingData, payMethod: PayMethod): OrderingData {
   return { ...data, payMethod };
+}
+
+/** The Bizum number kept (or dropped: null), for every event. */
+export function withBizumPhone(data: OrderingData, bizumPhone: KeptPhone | null): OrderingData {
+  return { ...data, bizumPhone };
+}
+
+/** An order's return from the bank's page kept (or forgotten: null), the ones older than RETURN_KEEP_MS dropped. */
+export function withBankReturn(returns: Readonly<Record<string, BankReturn>>, orderId: string, record: BankReturn | null, nowMs: number): Record<string, BankReturn> {
+  const next: Record<string, BankReturn> = {};
+  for (const [id, kept] of Object.entries(returns)) if (id !== orderId && nowMs - kept.atMs <= RETURN_KEEP_MS) next[id] = kept;
+  if (record !== null) next[orderId] = record;
+  return next;
 }

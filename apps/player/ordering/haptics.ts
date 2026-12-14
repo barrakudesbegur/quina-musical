@@ -38,6 +38,11 @@ export type HapticKind =
   | 'backToMaking'
   /** Refused, a payment failed, a disabled control tapped. */
   | 'refused'
+  /**
+   * Something to fix before paying, said in place (P6): no Bizum on that number, too many tries, the bank can't take it
+   * (Stripe here instead). Softer than `refused`: nothing failed.
+   */
+  | 'warning'
   /** The player's own cancel, confirmed. */
   | 'cancelled'
   /** Cancelled or rejected by the bar: a double knock. */
@@ -61,6 +66,7 @@ export const HAPTIC_PATTERNS: Readonly<Record<HapticKind, readonly number[]>> = 
   pickupBrought: [30, 60, 30],
   backToMaking: [50, 100, 20],
   refused: [40, 30, 40],
+  warning: [24, 60, 24],
   cancelled: [24],
   gone: [60, 90, 60],
   expired: [60],

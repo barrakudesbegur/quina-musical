@@ -261,6 +261,45 @@ export const LINE_ICONS = {
     'M10.6 13.35L12.9 13.35',
     'M16.6 8.9L16.6 14.8',
   ],
+  /**
+   * A fist holding a phone up, a bank card solid on its screen («Paga ara» on a bank's page: card or Bizum; P6, the
+   * lead's drawing (a), 10 Dec). The phone lies behind, cut where the fist passes; the fist is `pint-hand`'s, lower, so
+   * the two payment cards and the handover's read as one family.
+   */
+  'phone-hand': [
+    behind(roundRect(4.6, 1.8, 8.2, 18, 1.9)),
+    // the earpiece
+    'M7.6 3.6h2.2',
+    // the card: solid, its stripe a gap (drawn the other way round, so the fill leaves it out)
+    solid(roundRect(5.9, 5.2, 5.6, 4, 0.7) + 'M5.9 6.2v0.9h5.6v-0.9z'),
+    // the fist (pint-hand's), 4.6 lower: the thumb's round tip, the back of the hand, the cuff, four fingertips
+    { d: 'M10.68 8.95A0.38 0.38 0 0 1 10.25 8.57L10.25 8.15A0.85 0.85 0 0 1 11.1 7.3L12.73 7.3A1.5 1.5 0 0 1 13.73 7.68L15.78 9.5A0.79 0.79 0 0 0 16.3 9.7L16.6 9.7L16.6 9.05A0.35 0.35 0 0 1 16.95 8.7L18.9 8.7A0.5 0.5 0 0 1 19.4 9.2L19.4 14.5A0.5 0.5 0 0 1 18.9 15L16.95 15A0.35 0.35 0 0 1 16.6 14.65L16.6 13.9L16.1 13.9A0.8 0.8 0 0 0 15.9 13.93L12.94 14.69A1.4 1.4 0 0 1 12.46 14.73L10.62 14.55A0.58 0.58 0 0 1 10.1 13.98L10.1 13.6A0.25 0.25 0 0 1 10.35 13.35L10.6 13.35L10.05 13.35A0.55 0.55 0 0 1 9.5 12.8L9.5 12.2A0.25 0.25 0 0 1 9.75 11.95L10 11.95L9.6 11.95A0.4 0.4 0 0 1 9.2 11.55L9.2 10.85A0.4 0.4 0 0 1 9.6 10.45L10 10.45L9.75 10.45A0.25 0.25 0 0 1 9.5 10.2L9.5 9.68A0.77 0.77 0 0 1 10.27 8.9L11.1 8.9z', transform: 'translate(0 4.6)' },
+    // the thumb's lower edge, the creases between the fingers, the cuff's seam
+    { d: 'M11.1 9L13.6 8.9', transform: 'translate(0 4.6)' },
+    { d: 'M10 10.45L12.9 10.45', transform: 'translate(0 4.6)' },
+    { d: 'M10 11.95L12.9 11.95', transform: 'translate(0 4.6)' },
+    { d: 'M10.6 13.35L12.9 13.35', transform: 'translate(0 4.6)' },
+    { d: 'M16.6 8.9L16.6 14.8', transform: 'translate(0 4.6)' },
+  ],
+  /**
+   * An open hand, palm up (`tray-hand`'s), holding up a banknote with a coin on the fingertips («En rebre-ho»: cash or
+   * card when it's handed over; P6, the lead's drawing (a), 10 Dec). The note and its round lie behind the coin.
+   */
+  'cash-hand': [
+    behind(roundRect(3.4, 6.4, 12.6, 7.4, 1.6)),
+    { d: circle(9.7, 10.1, 1.9), behind: true },
+    { d: circle(5.9, 10.1, 0.55), part: 'solid', behind: true },
+    // the coin and its mark
+    circle(17.2, 12.5, 2.9),
+    'M17.2 11.1v2.8',
+    // the hand (tray-hand's): the cuff, the thumb on top, the hand's round end, the heel of the palm
+    'M3.8 15.2A0.5 0.5 0 0 1 4.3 14.7L5.85 14.7A0.35 0.35 0 0 1 6.2 15.05L6.2 15.5L8.5 14.79A1.4 1.4 0 0 1 9.67 14.95L10.04 15.19A0.52 0.52 0 0 1 10.17 15.95A0.26 0.26 0 0 0 10.39 16.38L15.48 16.15A1.15 1.15 0 0 1 16.68 17.3L16.68 17.34A1.2 1.2 0 0 1 15.52 18.54L11.99 18.64A1.8 1.8 0 0 0 11.66 18.69L8.77 19.32A1.8 1.8 0 0 1 8.07 19.34L6.2 19L6.2 19.55A0.35 0.35 0 0 1 5.85 19.9L4.3 19.9A0.5 0.5 0 0 1 3.8 19.4z',
+    // the thumb's lower edge, the cuff's seam
+    'M9.82 16.4L8.2 16.7',
+    'M6.2 14.9L6.2 19.7',
+  ],
+  /** A phone, its earpiece and its home bar: Bizum's request in the bank's app («Accepta el Bizum», «Obrint Bizum…»). */
+  phone: ['M7.5 2.5h9a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z', 'M10.75 5h2.5', 'M10.5 18h3'],
   /** A round «i» in a ring: information to read (the Cistella's «Informació»: who sells, the legal texts). */
   'info-circle': [circle(12, 12, 9), 'M12 11v5.5', fill(circle(12, 7.6, 0.6))],
 

@@ -1,0 +1,268 @@
+// Paying on Redsys (Banc Sabadell; comandes ADR 0017, docs/plan-bizum-rtp.md; UX.md § 4.5, § 4.7, § 7.5), pure: which way
+// «Paga ara» pays for an event (Stripe on this page as before, the bank's page, or Bizum from this page first), where the
+// bank's page sends the player back, what Bizum's answer means, where an order's payment stands after a Bizum request
+// or a return from the bank's page (waiting in the bank's app, not accepted in time, failed, being confirmed, late), the
+// countdown's words, and whether the live order pill says «Pagant». The store and the screens do the I/O.
+import { BIZUM_REQUEST_TTL_MS, type BizumRequest, type ComandesError, type Order, type PublicEvent } from '../../../../packages/comandes/index.ts';
+import { O } from '../strings.ts';
+
+// ---- which way pays ----------------------------------------------------------------------------------------------
+
+/**
+ * How «Paga ara» pays at this event now:
+ * - `stripe`: Stripe.js on this page, exactly as before (no `event.redsys`, or this phone fell back after
+ *   `paymentProviderChanged`);
+ * - `bank`: the order goes to Redsys (`paymentProvider: 'redsys'`); `bizum`: Bizum from this page first
+ *   (`redsys.bizumRequest`), the card on the bank's page under it; else the bank's page alone (card or Bizum there);
+ * - `none`: nobody takes payments now: only «En rebre-ho».
+ */
+export type PayWay = { readonly kind: 'stripe' } | { readonly kind: 'bank'; readonly bizum: boolean } | { readonly kind: 'none' };
+
+export const NO_WAY: PayWay = Object.freeze({ kind: 'none' });
+
+/** The way for `event` now (a manager can switch it live: read it at each tap). `fellBack`: comandes said to pay with Stripe. */
+export function payWay(event: Pick<PublicEvent, 'stripe' | 'redsys'> | null, fellBack: boolean): PayWay {
+  if (event === null) return NO_WAY;
+  if (!fellBack && event.redsys !== undefined) return { kind: 'bank', bizum: event.redsys.bizumRequest };
+  return event.stripe === undefined ? NO_WAY : { kind: 'stripe' };
+}
+
+/** The query parameters a return from the bank's page (and a push's link) adds: never sent back to it. */
+export const RETURN_PARAMS = ['payment', 'orderId', 'order'] as const;
+
+/**
+ * Where the bank's page sends the player back: this page's address without its hash or an earlier return's (or a
+ * push's) parameters. comandes keeps its query and adds `payment=ok|ko` and `orderId`, so a development page keeps its
+ * `?demo=…&comandes=…`.
+ */
+export function bankReturnUrl(href: string): string {
+  const url = new URL(href);
+  url.hash = '';
+  for (const name of RETURN_PARAMS) url.searchParams.delete(name);
+  return url.href;
+}
+
+// ---- what comandes answered ----------------------------------------------------------------------------------------
+
+/**
+ * What the phone does next after asking for Bizum (or a try on the bank's page):
+ * - `wait`: the request is in the player's bank app: the order's page waits (`paymentId` and `expiresAtMs`: the
+ *   try and Bizum's deadline, null when the answer didn't say);
+ * - `leave`: to `url` in this tab (Redsys's page; `bizum`: on Bizum, «Obrint Bizum…»);
+ * - `notBizum`, `tooMany`, `badNumber`: said in the Bizum panel, nothing else changes;
+ * - `providerChanged`: nothing was created; pay with Stripe on this page (`switched`: read the event again);
+ * - `changed`: the order isn't waiting for a payment any more (paid at the bar, expired): read it again;
+ * - `notSent`, `failed`: no answer, or one this phone can't use («Torna-ho a provar»).
+ */
+export type BankNext =
+  | { readonly kind: 'wait'; readonly paymentId: string | null; readonly expiresAtMs: number | null }
+  | { readonly kind: 'leave'; readonly url: string; readonly bizum: boolean }
+  | { readonly kind: 'notBizum' }
+  | { readonly kind: 'tooMany' }
+  | { readonly kind: 'badNumber' }
+  | { readonly kind: 'providerChanged'; readonly reason: 'switched' | 'unavailable' }
+  | { readonly kind: 'changed' }
+  | { readonly kind: 'notSent' }
+  | { readonly kind: 'failed' };
+
+/** Bizum's answer to a request (`POST …/bizum-request`). An outcome this client doesn't know waits like `sent`: the order's page shows what's true. */
+export function bizumNext(answer: BizumRequest): BankNext {
+  switch (answer.outcome) {
+    case 'sent': {
+      const at = Date.parse(answer.expiresAt);
+      return { kind: 'wait', paymentId: answer.paymentId, expiresAtMs: Number.isFinite(at) ? at : null };
+    }
+    case 'redirect':
+      return { kind: 'leave', url: answer.redirect.url, bizum: true };
+    case 'notBizum':
+      return { kind: 'notBizum' };
+    case 'unknown':
+      return { kind: 'wait', paymentId: null, expiresAtMs: null };
+    default:
+      return answer satisfies never;
+  }
+}
+
+/**
+ * A refused request for Bizum or for a try on the bank's page: `rateLimited` (Bizum's limits: 3 per order, a resend
+ * 20 s after the last, per number and per customer) and `validation` (not a mobile) are the panel's; a reason this
+ * version doesn't know reads as `switched`, which reads the event again (comandes's own rule).
+ */
+export function bankRefusal(error: ComandesError): BankNext {
+  switch (error.kind) {
+    case 'network':
+      return { kind: 'notSent' };
+    case 'aborted':
+    case 'badResponse':
+      return { kind: 'failed' };
+    case 'problem': {
+      const { problem } = error;
+      switch (problem.code) {
+        case 'rateLimited':
+          return { kind: 'tooMany' };
+        case 'validation':
+          return { kind: 'badNumber' };
+        case 'paymentProviderChanged':
+          return { kind: 'providerChanged', reason: problem.reason === 'unavailable' ? 'unavailable' : 'switched' };
+        case 'invalidTransition':
+        case 'notFound':
+          return { kind: 'changed' };
+        default:
+          return { kind: 'failed' };
+      }
+    }
+    default:
+      return error satisfies never;
+  }
+}
+
+/** What the Bizum panel says for an answer that stays on the page (`role="alert"`), or null. */
+export function bizumMessage(next: BankNext): string | null {
+  switch (next.kind) {
+    case 'notBizum':
+      return O.bizumNone;
+    case 'tooMany':
+      return O.bizumTooMany;
+    case 'badNumber':
+      return O.bizumBadNumber;
+    case 'wait':
+    case 'leave':
+    case 'providerChanged':
+    case 'changed':
+    case 'notSent':
+    case 'failed':
+      return null;
+    default:
+      return next satisfies never;
+  }
+}
+
+// ---- where an order's payment stands -------------------------------------------------------------------------------
+
+type PhonePayment = Extract<Order['payments'][number], { method: 'customerPhone' }>;
+
+/** The order's latest payment on the player's phone if it's a bank's (Redsys's or PAYCOMET's), else null. */
+export function latestBankTry(order: Pick<Order, 'payments'>): PhonePayment | null {
+  let latest: PhonePayment | null = null;
+  for (const payment of order.payments) {
+    if (payment.method !== 'customerPhone') continue;
+    if (latest === null || payment.createdAt >= latest.createdAt) latest = payment;
+  }
+  return latest !== null && (latest.provider === 'redsys' || latest.provider === 'paycomet') ? latest : null;
+}
+
+/** The bank's reference of the latest try («Ref. …»: a manager finds it in Redsys's admin), or null. */
+export function bankReference(order: Pick<Order, 'payments'>): string | null {
+  const latest = latestBankTry(order);
+  return latest?.redsysOrder ?? latest?.paycometOrder ?? null;
+}
+
+/** A return from the bank's page (`?payment=ok|ko&orderId=…`), kept with the order (logic/persist.ts) so a reload still knows. */
+export interface BankReturn {
+  readonly outcome: 'ok' | 'ko';
+  readonly atMs: number;
+}
+
+/** How long «Confirmant el pagament…» waits before it says the payment hasn't arrived. */
+export const CONFIRM_TIMEOUT_MS = 60_000;
+/** A return is kept while its order could still be paid (15 minutes to pay, and some slack). */
+export const RETURN_KEEP_MS = 30 * 60_000;
+
+/** The answer to the last Bizum request this phone sent for an order: its payment and deadline («Tens 3:58»). */
+export interface BizumSent {
+  /** The try's payment id (the answer's `paymentId`), null when the answer didn't say. */
+  readonly paymentId: string | null;
+  /** Bizum's deadline from the answer, or null (then the request's `createdAt` + 4 min). */
+  readonly expiresAtMs: number | null;
+}
+
+/**
+ * Where the payment of an order awaiting it stands, as the Order page shows it (null: nothing to say, the usual «Pendent
+ * de pagar» and the ways to pay):
+ * - `waiting`: a Bizum request in the player's bank app, until `deadlineMs`;
+ * - `lapsed`: no answer within Bizum's 4 minutes (comandes fails it shortly; a late approval still pays);
+ * - `failed`: rejected in the app, `payment=ko`, or the bank's try failed;
+ * - `confirming`: back from the bank's page with `payment=ok`, until comandes says it's paid;
+ * - `late`: still not, 60 s on (`ref`: the bank's reference).
+ */
+export type BankView =
+  | { readonly kind: 'waiting'; readonly deadlineMs: number }
+  | { readonly kind: 'lapsed' }
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'confirming' }
+  | { readonly kind: 'late'; readonly ref: string | null };
+
+export function bankView(order: Pick<Order, 'status' | 'payments'> | null, back: BankReturn | null, sent: BizumSent | null, nowMs: number): BankView | null {
+  const confirming = (record: BankReturn): BankView =>
+    nowMs - record.atMs >= CONFIRM_TIMEOUT_MS ? { kind: 'late', ref: order === null ? null : bankReference(order) } : { kind: 'confirming' };
+  if (order === null) return back === null ? null : back.outcome === 'ko' ? { kind: 'failed' } : confirming(back);
+  if (order.status !== 'awaitingPayment') return null;
+  const latest = latestBankTry(order);
+  // The latest try is a Bizum request: a return from the bank's page is older (the store forgets it when one is sent).
+  if (latest !== null && latest.bizumRequest === true) {
+    if (latest.status === 'failed') return { kind: 'failed' };
+    if (latest.status === 'pending') {
+      const deadlineMs = bizumDeadline(latest, sent);
+      return nowMs < deadlineMs ? { kind: 'waiting', deadlineMs } : { kind: 'lapsed' };
+    }
+  }
+  if (back !== null) return back.outcome === 'ko' || latest?.status === 'failed' ? { kind: 'failed' } : confirming(back);
+  return latest?.status === 'failed' ? { kind: 'failed' } : null;
+}
+
+/** Bizum's deadline for a request: the answer's when this phone has it for that very try, else its `createdAt` + 4 min. */
+export function bizumDeadline(request: Pick<PhonePayment, 'id' | 'createdAt'>, sent: BizumSent | null): number {
+  if (sent !== null && sent.expiresAtMs !== null && sent.paymentId === request.id) return sent.expiresAtMs;
+  const made = Date.parse(request.createdAt);
+  return (Number.isFinite(made) ? made : 0) + BIZUM_REQUEST_TTL_MS;
+}
+
+/** The live order pill says «Pagant» (orange, panning stripes) while a request waits or the bank's payment is confirmed, never «Per pagar». */
+export function paysNow(view: BankView | null): boolean {
+  return view !== null && (view.kind === 'waiting' || view.kind === 'confirming' || view.kind === 'late');
+}
+
+/** The order's payment just came through after a wait this page showed (the usual paid moment: stamp, cue, buzz). */
+export function paidAfterWait(before: BankView | null, order: Pick<Order, 'status' | 'money'>): boolean {
+  if (before === null || before.kind === 'failed') return false;
+  return order.status !== 'awaitingPayment' && order.status !== 'cancelled' && order.status !== 'expired' && order.money.balanceCents === 0;
+}
+
+// ---- the countdown ----------------------------------------------------------------------------------------------
+
+/** Whole seconds left until `deadlineMs`, at least 0. */
+export function secondsLeft(deadlineMs: number, nowMs: number): number {
+  return Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000));
+}
+
+/** «3:58». */
+export function clockText(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** The whole minutes a screen reader is told («Tens 3 minuts»), once each: 4, 3, 2, 1, then nothing. */
+export function minutesToSay(seconds: number): number | null {
+  return seconds <= 0 ? null : Math.ceil(seconds / 60);
+}
+
+// ---- the number kept on the phone ------------------------------------------------------------------------------------
+
+/**
+ * How long the phone keeps the Bizum number once Bizum has seen it (`sent` or `redirect`): the night, so the next round
+ * is one tap. Said next to the field, with «Oblida'l» (comandes's rule: a preference kept a few hours, never sent
+ * anywhere but to pay).
+ */
+export const PHONE_KEEP_MS = 12 * 60 * 60_000;
+
+export interface KeptPhone {
+  /** E.164 (packages/comandes `bizumPhone`). */
+  readonly phone: string;
+  readonly atMs: number;
+}
+
+/** The number kept, while it's fresh (12 h; a clock set back counts as stale). */
+export function freshPhone(kept: KeptPhone | null, nowMs: number): string | null {
+  if (kept === null || nowMs < kept.atMs || nowMs - kept.atMs > PHONE_KEEP_MS) return null;
+  return kept.phone;
+}

@@ -15,6 +15,7 @@ import {
   type PublicEvent,
 } from '../../../../packages/comandes/index.ts';
 import { O } from '../strings.ts';
+import { payWay, type PayWay } from './bank-pay.ts';
 import { sameLine, type CartLine, type CartLineView } from './cart.ts';
 import { euro } from './money.ts';
 import type { CheckoutChoices } from './persist.ts';
@@ -47,7 +48,7 @@ export const CARD_MINIMUM_CENTS = 50;
 
 /** «Com pagues?»: the options shown, and why one can't be picked now. */
 export interface PayOptions {
-  /** Paying now (Apple Pay, Google Pay, «Targeta»): card payments are on (`PublicEvent.stripe`). */
+  /** Paying now: someone takes payments (Stripe: Apple Pay, Google Pay, «Targeta»; Redsys: Bizum and the bank's page). */
   readonly now: boolean;
   /** Paying now is disabled: the total is under the card minimum («Amb targeta, mínim 0,50 €»). */
   readonly nowMinimumCents: number | null;
@@ -66,9 +67,9 @@ export interface PayRefusals {
 
 export const NO_REFUSALS: PayRefusals = Object.freeze({ laterRefused: false, minimumCents: null });
 
-/** The payment options for an order of `totalCents`. */
-export function payOptions(event: PublicEvent | null, orders: readonly Order[], totalCents: number, refusals: PayRefusals = NO_REFUSALS): PayOptions {
-  const now = event?.stripe !== undefined;
+/** The payment options for an order of `totalCents` (`way`: who takes «Paga ara», logic/bank-pay.ts). */
+export function payOptions(event: PublicEvent | null, orders: readonly Order[], totalCents: number, refusals: PayRefusals = NO_REFUSALS, way: PayWay = payWay(event, false)): PayOptions {
+  const now = way.kind !== 'none';
   const minimum = Math.max(CARD_MINIMUM_CENTS, refusals.minimumCents ?? 0);
   const nowMinimumCents = now && totalCents > 0 && totalCents < minimum ? minimum : null;
   const limits = event?.unpaidOrderLimits;
@@ -210,14 +211,20 @@ export function confirmOutcome(result: ConfirmResultLike): ConfirmOutcome {
   }
 }
 
-/** How the player is paying: a wallet's sheet, the card form, or at the handover (no payment now). */
-export type Via = 'wallet' | 'card' | 'later';
+/**
+ * How the player is paying: a wallet's sheet, the card form, at the handover (no payment now), or on Redsys (P6):
+ * Bizum from this page (`bizum`) or the bank's page (`bank`).
+ */
+export type Via = 'wallet' | 'card' | 'later' | 'bizum' | 'bank';
 
 /** The pay area's moment. */
 export type PayPhase =
   | { readonly kind: 'idle' }
-  /** Placing the order (`sending`) or confirming its payment (`paying`). */
-  | { readonly kind: 'working'; readonly via: Via; readonly step: 'sending' | 'paying' }
+  /**
+   * Placing the order (`sending`), confirming its payment (`paying`), or on the way to the bank's page (`leaving`: the
+   * veil, until the page goes or the browser's Back brings it back from its cache).
+   */
+  | { readonly kind: 'working'; readonly via: Via; readonly step: 'sending' | 'paying' | 'leaving' }
   /**
    * The order is placed and still to pay: its payment failed (`failure`), or the player left it unfinished (null).
    * Every next attempt pays this order (a fresh client secret for what it owes), never a new one.
@@ -273,7 +280,7 @@ export type PayAction =
    * paga, if there's a mistake it should scroll to the wrong inputs"): a tap shakes it, and with `missing` it shows
    * what's wrong above (scrolls to it, focuses it, rings it).
    */
-  | { readonly kind: 'blocked'; readonly label: string; readonly sub: string; readonly missing: Missing | null }
+  | { readonly kind: 'blocked'; readonly label: string; readonly sub: string | null; readonly missing: Missing | null }
   /** The picked wallet's own button is the action (Stripe's Express Checkout Element), with the amount beside it. */
   | { readonly kind: 'wallet'; readonly wallet: WalletKind; readonly amount: string }
   | { readonly kind: 'go'; readonly label: string; readonly sub: string | null }
@@ -306,6 +313,25 @@ export interface ActionInput {
   readonly totalCents: number;
 }
 
+/** What can keep the order button from ordering, whatever takes the payment. */
+type BlockInput = Pick<ActionInput, 'online' | 'block' | 'menuReady' | 'cardIssue' | 'orderable' | 'payment' | 'handoverReady' | 'waitS'>;
+
+/** Why the button can't order now (`label`, what a tap would do, as its sub), or null. An order placed (`unpaid`) has its choices made. */
+function blockOf(input: BlockInput, unpaid: boolean, label: string | null): PayAction | null {
+  const blocked = (why: string, missing: Missing | null = null): PayAction => ({ kind: 'blocked', label: why, sub: label, missing });
+  if (!input.online) return blocked(O.noConnection);
+  if (input.block !== null) return blocked(O.cantOrderNow);
+  if (!unpaid) {
+    if (!input.menuReady) return blocked(O.menuLoading);
+    if (input.cardIssue) return blocked(O.removeCard, 'line');
+    if (!input.orderable) return blocked(O.fixCart, 'line');
+    if (input.payment === null) return blocked(O.cantOrderNow);
+    if (!input.handoverReady) return blocked(O.placeNeeded, 'place');
+  }
+  if (input.waitS > 0) return blocked(O.waitSeconds(input.waitS));
+  return null;
+}
+
 /** What the pay area's action is now (§ 4.5's states, § 3.4's prevention, § 3.9). */
 export function payAction(input: ActionInput): PayAction {
   const { phase } = input;
@@ -326,21 +352,12 @@ export function payAction(input: ActionInput): PayAction {
   const later = !unpaid && input.payment === 'atHandover';
   /** What a tap would do, with its amount: the label whether or not it can be tapped now. */
   const label = unpaid ? (phase.failure === null ? O.payIt(amount) : O.retryPay(amount)) : later ? O.orderLater(amount) : O.orderPay(amount);
-  const blocked = (why: string, missing: Missing | null = null): PayAction => ({ kind: 'blocked', label: why, sub: label, missing });
-  if (!input.online) return blocked(O.noConnection);
-  if (input.block !== null) return blocked(O.cantOrderNow);
-  if (!unpaid) {
-    if (!input.menuReady) return blocked(O.menuLoading);
-    if (input.cardIssue) return blocked(O.removeCard, 'line');
-    if (!input.orderable) return blocked(O.fixCart, 'line');
-    if (input.payment === null) return blocked(O.cantOrderNow);
-    if (!input.handoverReady) return blocked(O.placeNeeded, 'place');
-  }
-  if (input.waitS > 0) return blocked(O.waitSeconds(input.waitS));
+  const blocked = blockOf(input, unpaid, label);
+  if (blocked !== null) return blocked;
   if (later) return { kind: 'go', label, sub: O.orderLaterSub };
   switch (input.stripe) {
     case 'off':
-      return blocked(O.cantOrderNow);
+      return { kind: 'blocked', label: O.cantOrderNow, sub: label, missing: null };
     case 'loading':
       return { kind: 'busy', label };
     case 'failed':
@@ -353,6 +370,69 @@ export function payAction(input: ActionInput): PayAction {
   // Until the wallets have answered (a fraction of a second, Stripe preloaded), the button waits as it does for Stripe.
   if (input.method === null) return { kind: 'busy', label };
   return input.method === 'card' ? { kind: 'go', label, sub: null } : { kind: 'wallet', wallet: input.method, amount };
+}
+
+/** The pay area on a Redsys event (P6; UX.md § 4.5, § 7.5): its buttons, and where the card is paid under them. */
+export interface BankActions {
+  /**
+   * The primary button: «Pagar 12,50 € amb Bizum» (Bizum first), else «Demana i paga 12,50 €» («Paga · 12,50 €» for an
+   * order placed and unpaid) to the bank's page, with the lock; «Demana · 12,50 €» while «En rebre-ho» is picked.
+   */
+  readonly primary: PayAction;
+  /** Under Bizum's: «Pagar amb targeta» (outlined, as tall), to the bank's page; null otherwise. */
+  readonly card: PayAction | null;
+  /** The small line under the buttons: where the card is paid, or what the bank's page takes; null with «En rebre-ho». */
+  readonly line: string | null;
+}
+
+export interface BankActionInput extends BlockInput {
+  readonly phase: PayPhase;
+  readonly placing: 'sending' | 'reconnecting' | null;
+  /** Bizum from this page first (`redsys.bizumRequest`). */
+  readonly bizum: boolean;
+  /** Bizum again after a failed or lapsed request: «Tornar-ho a provar», its amount under it. */
+  readonly retry: boolean;
+  readonly totalCents: number;
+}
+
+/** The Redsys pay area now: the same blocks as `payAction` on both buttons (aria-disabled, the shake, what's missing). */
+export function bankActions(input: BankActionInput): BankActions {
+  const { phase, bizum } = input;
+  const amount = euro(input.totalCents);
+  const unpaid = phase.kind === 'unpaid';
+  const later = !unpaid && input.payment === 'atHandover';
+  const line = later ? null : bizum ? O.bankWhere : O.bankWhereAll;
+  const primaryLabel = bizum ? (input.retry ? O.bizumRetry : O.bizumPay(amount)) : unpaid ? O.payIt(amount) : O.orderPay(amount);
+  const primarySub = bizum && input.retry ? O.bizumPay(amount) : null;
+  const card = (action: PayAction): PayAction | null => (bizum && !later ? action : null);
+  const cardGo: PayAction = { kind: 'go', label: O.bankCard, sub: null };
+  switch (phase.kind) {
+    case 'done':
+      return { primary: { kind: 'done', label: phase.paid ? O.paid : O.sent }, card: card(cardGo), line };
+    case 'working': {
+      if (input.placing === 'reconnecting') return { primary: { kind: 'busy', label: O.reconnecting }, card: card(cardGo), line };
+      if (phase.via === 'later') return { primary: { kind: 'busy', label: O.sending }, card: null, line: null };
+      const opening: PayAction = { kind: 'busy', label: phase.via === 'bizum' && phase.step !== 'leaving' ? O.sending : O.bankOpening };
+      // Bizum's button sends; the card's (or the one button, without Bizum) opens the bank's page.
+      if (!bizum) return { primary: opening, card: null, line };
+      return phase.via === 'bizum' ? { primary: opening, card: cardGo, line } : { primary: { kind: 'go', label: primaryLabel, sub: primarySub }, card: opening, line };
+    }
+    case 'idle':
+    case 'unpaid':
+      break;
+    default:
+      return phase satisfies never;
+  }
+  if (later) {
+    const label = O.orderLater(amount);
+    return { primary: blockOf(input, false, label) ?? { kind: 'go', label, sub: O.orderLaterSub }, card: null, line: null };
+  }
+  const blocked = blockOf(input, unpaid, primaryLabel);
+  if (blocked !== null) {
+    // Both buttons refuse the same way; the card's keeps its own words.
+    return { primary: blocked, card: card({ kind: 'blocked', label: O.bankCard, sub: null, missing: blocked.kind === 'blocked' ? blocked.missing : null }), line };
+  }
+  return { primary: { kind: 'go', label: primaryLabel, sub: primarySub }, card: card(cardGo), line };
 }
 
 /**
@@ -459,6 +539,9 @@ export function refusalView(refused: OrderRefusal, names: Names): RefusalView {
     case 'failed':
       return refusal(error(O.failed));
     case 'busy':
+      return refusal(null, { shake: false });
+    case 'providerChanged':
+      // Not a refusal to show: Stripe takes the payment on this page, «Com pagues?» says so (P6 mockup e3).
       return refusal(null, { shake: false });
     default:
       return refused satisfies never;
@@ -691,6 +774,7 @@ export function refusedLine(refused: OrderRefusal, views: readonly CartLineView[
     case 'blocked':
     case 'cart':
     case 'busy':
+    case 'providerChanged':
     case 'notSent':
     case 'failed':
       return null;

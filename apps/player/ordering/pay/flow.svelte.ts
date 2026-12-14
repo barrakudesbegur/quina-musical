@@ -7,6 +7,10 @@
 //   the placed order's payment asked again), and confirms; a refusal closes the sheet with `paymentFailed`.
 // - **The card form** (the Payment Element): the order button does the same steps.
 // - **At handover:** the order is placed; nothing to pay now.
+// - **On Redsys (P6, logic/bank-pay.ts):** the order is placed for the bank (`paymentProvider: 'redsys'`, the return
+//   address) and the player goes to the bank's page in this tab (the veil, `leaving`), or Bizum's request is sent from
+//   this page (`sent`: the order's page waits; `redirect`: Redsys's page on Bizum). The browser's Back, restoring the
+//   page from its cache (`pageshow` persisted), wakes it up with the order kept unpaid.
 // A payment that fails leaves the order placed and awaiting its payment: every next attempt (another card, the wallet
 // again, «Torna-ho a provar») pays that same order through `createOnlinePayment`, never a second one. While anything is
 // on its way the store is busy (`setCheckoutBusy`), so the app never reloads into an update mid-payment.
@@ -21,6 +25,7 @@ import type {
 import { untrack } from 'svelte';
 import type { PublicEvent } from '../../../../packages/comandes/index.ts';
 import { haptic } from '../haptics.ts';
+import { bankReturnUrl, type BankNext } from '../logic/bank-pay.ts';
 import { afterConfirm, cardNeedsFix, confirmOutcome, returnUrl, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState } from '../logic/checkout.ts';
 import { WALLET_KINDS, WALLETS_UNKNOWN, availabilityFrom, availabilityFromReady, type WalletAvailability, type WalletKind } from '../logic/pay-method.ts';
 import type { OrderRefusal } from '../logic/place.ts';
@@ -72,6 +77,16 @@ export interface PayFlowOptions {
   readonly onRefused: (refusal: OrderRefusal) => void;
   /** The address Stripe comes back to after a payment that leaves the page: the order's own page. */
   readonly pageHref: () => string;
+  /** Goes to the bank's page in this tab (`location.assign`; a test's fake). */
+  readonly leave?: (url: string) => void;
+}
+
+/** On the way to the bank's page: what the veil says, and the order to wake up with after the browser's Back. */
+export interface Leaving {
+  /** Redsys's page on Bizum («Obrint Bizum…», the phone), else the bank's («Obrint la pàgina del banc…», the lock). */
+  readonly bizum: boolean;
+  readonly orderId: string;
+  readonly amountCents: number;
 }
 
 type Obtained =
@@ -92,6 +107,8 @@ export class PayFlow {
    * card form scrolls itself into view and takes the focus (`card-fix`).
    */
   cardAttention = $state(0);
+  /** On the way to the bank's page (the veil over everything), until the page goes or the browser's Back brings it back. */
+  leaving = $state.raw<Leaving | null>(null);
 
   private readonly options: PayFlowOptions;
   private stripe: Stripe | null = null;
@@ -119,11 +136,17 @@ export class PayFlow {
     const off = (): void => {
       this.online = false;
     };
+    // Back from the bank's page, restored from the back/forward cache: the page is as it was left, the veil up.
+    const shown = (event: PageTransitionEvent): void => {
+      if (event.persisted) this.wake();
+    };
     addEventListener('online', on);
     addEventListener('offline', off);
+    addEventListener('pageshow', shown);
     return () => {
       removeEventListener('online', on);
       removeEventListener('offline', off);
+      removeEventListener('pageshow', shown);
       this.dispose();
     };
   }
@@ -377,6 +400,115 @@ export class PayFlow {
     return { ok: true, orderId: order.id, clientSecret: payment?.clientSecret ?? null, amountCents: payment?.amountCents ?? order.money.balanceCents };
   }
 
+  // ---- paying on Redsys (P6) --------------------------------------------------------------------------------------
+  /**
+   * «Demana i paga» on the bank's page, «Pagar amb targeta» under Bizum, «Paga · 12,50 €» for an order left unpaid: the
+   * order placed for Redsys (or, placed already, another try on it), then the bank's page in this tab. Returns what
+   * happened when the page stays (Stripe instead, the order changed, no answer), else null.
+   */
+  async payOnBank(): Promise<BankNext | null> {
+    if (!this.idle()) return null;
+    const before = this.phase;
+    this.begin({ kind: 'working', via: 'bank', step: 'sending' });
+    const order = await this.bankOrder(before);
+    if (order === null) return null;
+    if (order.redirect !== null) {
+      this.leave(order.redirect, false, order);
+      return null;
+    }
+    const tried = await this.options.store.bankRedirect(order.orderId, this.returnUrl());
+    if (tried.ok) {
+      this.leave(tried.url, false, order);
+      return null;
+    }
+    this.bankStayed(tried.next, order);
+    return tried.next;
+  }
+
+  /**
+   * «Pagar 12,50 € amb Bizum» (`phone` in E.164, checked by the panel): the order placed for Redsys (or the one placed
+   * already), then Bizum's request to that number. `wait`: the order's page takes over (✓ «Enviada» first, as any order
+   * placed); `leave`: Redsys's page on Bizum; anything else is said where it was asked (the panel, or the page), and the
+   * order, placed now, waits to be paid. Returns the answer, or null when nothing was sent (a refusal the Cistella shows).
+   */
+  async payWithBizum(phone: string): Promise<BankNext | null> {
+    if (!this.idle()) return null;
+    const before = this.phase;
+    this.begin({ kind: 'working', via: 'bizum', step: 'sending' });
+    const order = await this.bankOrder(before);
+    if (order === null) return null;
+    const next = await this.options.store.requestBizum(order.orderId, phone, this.returnUrl());
+    switch (next.kind) {
+      case 'wait':
+        this.finish({ kind: 'done', orderId: order.orderId, paid: false });
+        return next;
+      case 'leave':
+        this.leave(next.url, true, order);
+        return next;
+      default:
+        this.bankStayed(next, order);
+        return next;
+    }
+  }
+
+  /** The order to pay on Redsys: the one placed and unpaid, or placed now (its redirect with it); null when refused. */
+  private async bankOrder(before: PayPhase): Promise<{ readonly orderId: string; readonly amountCents: number; readonly redirect: string | null } | null> {
+    if (before.kind === 'unpaid') return { orderId: before.orderId, amountCents: before.amountCents, redirect: null };
+    const input = this.options.place?.() ?? null;
+    if (input === null) {
+      this.settle(before);
+      return null;
+    }
+    const placed = await this.options.store.placeOrder({ ...input, paymentChoice: 'payNow' }, { bank: { returnUrl: this.returnUrl() } });
+    if (!placed.ok) {
+      this.refused(placed.refusal);
+      return null;
+    }
+    return { orderId: placed.order.id, amountCents: placed.redirect?.amountCents ?? placed.order.money.balanceCents, redirect: placed.redirect?.url ?? null };
+  }
+
+  /** The bank's page or Bizum didn't take it from here: the order (placed now) waits to be paid, and what to say. */
+  private bankStayed(next: BankNext, order: { readonly orderId: string; readonly amountCents: number }): void {
+    const unpaid = { kind: 'unpaid', orderId: order.orderId, amountCents: order.amountCents } as const;
+    switch (next.kind) {
+      case 'notSent':
+      case 'failed':
+        this.failed({ ...unpaid, failure: { kind: next.kind } });
+        return;
+      default:
+        // Said in the Bizum panel (no Bizum on that number, too many tries, a bad number), Stripe instead (the store's
+        // fall back: the page swaps to Stripe's ways), or the order read again (paid at the bar, expired).
+        this.settle({ ...unpaid, failure: null });
+    }
+  }
+
+  /** To the bank's page in this tab: the veil over everything first, then the address (never a frame). */
+  private leave(url: string, bizum: boolean, order: { readonly orderId: string; readonly amountCents: number }): void {
+    this.phase = { kind: 'working', via: bizum ? 'bizum' : 'bank', step: 'leaving' };
+    this.leaving = { bizum, orderId: order.orderId, amountCents: order.amountCents };
+    const go = this.options.leave ?? ((to: string) => {
+      location.assign(to);
+    });
+    // A frame for the veil and the button's words to show, then the bank's page loads behind them.
+    requestAnimationFrame(() => {
+      go(url);
+    });
+  }
+
+  /** Back from the bank's page by the browser's Back: the veil goes, and the order waits to be paid (read again). */
+  wake(): void {
+    const leaving = this.leaving;
+    if (leaving === null) return;
+    this.leaving = null;
+    this.settle({ kind: 'unpaid', orderId: leaving.orderId, amountCents: leaving.amountCents, failure: null });
+    void this.options.store.refreshOrder(leaving.orderId);
+  }
+
+  /** Where the bank's page sends the player back: this page, without its hash or an earlier return's parameters. */
+  private returnUrl(): string {
+    return bankReturnUrl(this.options.pageHref());
+  }
+
   /** «Deixa-ho estar»: the unpaid order is cancelled (its stock goes back); the cart stays. */
   async letGo(): Promise<boolean> {
     const phase = this.phase;
@@ -415,7 +547,8 @@ export class PayFlow {
 
   private refused(refusal: OrderRefusal): void {
     this.settle({ kind: 'idle' });
-    if (refusal.kind !== 'busy') this.refuse();
+    // The bank can't take it (P6): not a failure, Stripe takes it on this page (the Cistella says so, with a warning).
+    if (refusal.kind !== 'busy' && refusal.kind !== 'providerChanged') this.refuse();
     this.options.onRefused(refusal);
   }
 

@@ -31,6 +31,11 @@ export type OrderRefusal =
   | { readonly kind: 'unknownTable' }
   /** This phone may not order (a blocked customer). */
   | { readonly kind: 'blocked' }
+  /**
+   * The bank's page can't take it (P6, `paymentProviderChanged`): nothing was created; pay with Stripe on this page.
+   * `switched`: a manager changed the event's provider (read the event again); `unavailable`: Redsys can't start now.
+   */
+  | { readonly kind: 'providerChanged'; readonly reason: 'switched' | 'unavailable' }
   /** The phone's own check (the cart as the menu has it now) refuses it before sending anything. */
   | { readonly kind: 'cart'; readonly problem: PricingProblem | null }
   /** Another order of this phone is being placed right now. */
@@ -70,6 +75,9 @@ export function refusalOfProblem(problem: Problem): OrderRefusal {
     case 'customerBlocked':
     case 'forbidden':
       return { kind: 'blocked' };
+    case 'paymentProviderChanged':
+      // A reason this version doesn't know reads as `switched`, which reads the event again (comandes's own rule).
+      return { kind: 'providerChanged', reason: problem.reason === 'unavailable' ? 'unavailable' : 'switched' };
     case 'unauthorized':
     case 'approvalRequired':
     case 'notFound':
