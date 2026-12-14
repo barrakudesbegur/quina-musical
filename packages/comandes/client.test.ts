@@ -387,3 +387,135 @@ test('a fetch that fails is offline; one that takes too long is a timeout; the c
   assert.deepEqual(errorOf(await pending), { kind: 'aborted' });
   assert.deepEqual(errorOf(await slow.client.getEvent({ eventId: 'evt_1', signal: AbortSignal.abort() })), { kind: 'aborted' });
 });
+
+// Paying on the bank's page (PAYCOMET, Redsys) and Bizum from quina's own page (comandes ADR 0015, 0017,
+// docs/plan-bizum-rtp.md): the event's provider, the order's redirect, another try, and a Bizum request to pay.
+
+const REDIRECT = {
+  provider: 'redsys',
+  paymentId: 'pay_2',
+  url: 'https://comandes.test/v1/redsys/pay/ref_1',
+  amountCents: 1000,
+  currency: 'eur',
+  expiresAt: AT,
+};
+
+test('an event on Redsys reads bizumRequest, absent as false; one on PAYCOMET reads its livemode', async () => {
+  const read = async (extra: Record<string, unknown>) => {
+    const { client } = clientAnswering(() => json(200, { ...publicEvent, ...extra }));
+    return valueOf(await client.getEvent({ eventId: 'evt_1' }));
+  };
+  assert.deepEqual((await read({ redsys: { livemode: false, bizumRequest: true } })).redsys, { livemode: false, bizumRequest: true });
+  assert.deepEqual((await read({ redsys: { livemode: true } })).redsys, { livemode: true, bizumRequest: false });
+  assert.deepEqual((await read({ paycomet: { livemode: false } })).paycomet, { livemode: false });
+  const stripeOnly = await read({});
+  assert.equal(stripeOnly.redsys, undefined);
+  assert.equal(stripeOnly.paycomet, undefined);
+});
+
+test('createOrder on Redsys sends paymentProvider and returnUrl, and reads the redirect', async () => {
+  const created = { order: wireOrder({ status: 'awaitingPayment', number: undefined, paymentChoice: 'payNow' }), redirect: REDIRECT };
+  const { client, sent } = clientAnswering(() => json(201, created));
+  const order: OrderCreateInput = {
+    lines: [{ kind: 'menuEntry', menuEntryId: 'ent_combinat', variantId: 'var_combinat', optionIds: ['opt_gin', 'opt_tonica'], quantity: 2 }],
+    handover: { kind: 'pickup' },
+    paymentChoice: 'payNow',
+    expectedTotalCents: 1000,
+    paymentProvider: 'redsys',
+    returnUrl: 'http://localhost:5173/26/comanda?tab=ordres',
+  };
+  const value = valueOf(await client.createOrder({ eventId: 'evt_1', order, customerToken: TOKEN, idempotencyKey: 'key-0000000000002' }));
+  assert.deepEqual(nth(sent, 0).body, order);
+  assert.equal(value.payment, undefined);
+  assert.deepEqual(value.redirect, REDIRECT);
+});
+
+test('createPaymentRedirect posts the return URL (or an empty body) with the token and an idempotency key', async () => {
+  const { client, sent } = clientAnswering(() => json(200, REDIRECT));
+  const value = valueOf(
+    await client.createPaymentRedirect({
+      eventId: 'evt_1',
+      orderId: 'ord_1',
+      customerToken: TOKEN,
+      idempotencyKey: 'key-0000000000003',
+      returnUrl: 'http://localhost:5173/26/comanda',
+    }),
+  );
+  assert.equal(nth(sent, 0).method, 'POST');
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt_1/orders/ord_1/payment-redirect');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), `Bearer ${TOKEN}`);
+  assert.equal(nth(sent, 0).headers.get('Idempotency-Key'), '"key-0000000000003"');
+  assert.deepEqual(nth(sent, 0).body, { returnUrl: 'http://localhost:5173/26/comanda' });
+  assert.deepEqual(value, REDIRECT);
+  await client.createPaymentRedirect({ eventId: 'evt_1', orderId: 'ord_1', customerToken: TOKEN, idempotencyKey: 'key-0000000000004' });
+  assert.deepEqual(nth(sent, 1).body, {});
+});
+
+test('requestBizumPayment posts the phone and reads sent, redirect, notBizum, and an outcome it does not know as unknown', async () => {
+  const answers: unknown[] = [
+    { outcome: 'sent', paymentId: 'pay_3', amountCents: 1000, currency: 'eur', expiresAt: AT },
+    { outcome: 'redirect', reason: 'noRequestToPay', redirect: REDIRECT },
+    { outcome: 'redirect', reason: 'smsFirst', redirect: REDIRECT },
+    { outcome: 'notBizum' },
+    { outcome: 'queued', paymentId: 'pay_4' },
+  ];
+  const { client, sent } = clientAnswering(() => json(200, answers[sent.length - 1]));
+  const ask = async (returnUrl?: string) =>
+    valueOf(
+      await client.requestBizumPayment({
+        eventId: 'evt_1',
+        orderId: 'ord_1',
+        customerToken: TOKEN,
+        idempotencyKey: `key-000000000001${String(sent.length)}`,
+        phone: '+34600000001',
+        ...(returnUrl === undefined ? {} : { returnUrl }),
+      }),
+    );
+  assert.deepEqual(await ask('http://localhost:5173/26/comanda'), answers[0]);
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt_1/orders/ord_1/bizum-request');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), `Bearer ${TOKEN}`);
+  assert.equal(nth(sent, 0).headers.get('Idempotency-Key'), '"key-0000000000010"');
+  assert.deepEqual(nth(sent, 0).body, { phone: '+34600000001', returnUrl: 'http://localhost:5173/26/comanda' });
+  const redirect = await ask();
+  assert.deepEqual(nth(sent, 1).body, { phone: '+34600000001' });
+  assert.ok(redirect.outcome === 'redirect' && redirect.reason === 'noRequestToPay' && redirect.redirect.url === REDIRECT.url);
+  const later = await ask();
+  assert.ok(later.outcome === 'redirect' && later.reason === 'unknown');
+  assert.deepEqual(await ask(), { outcome: 'notBizum' });
+  assert.deepEqual(await ask(), { outcome: 'unknown' });
+});
+
+test('a bank payment reads its provider, references and bizumRequest; a refund through Redsys reads its route', async () => {
+  const base = { orderId: 'ord_1', amountCents: 1000, createdAt: AT, method: 'customerPhone' };
+  const payments = [
+    { ...base, id: 'pay_1', status: 'failed', provider: 'redsys', redsysOrder: '0001A2B3C4D5', bizumRequest: true, failureReason: 'Bizum: rebutjat' },
+    { ...base, id: 'pay_2', status: 'succeeded', provider: 'paycomet', paycometOrder: 'P-1', succeededAt: AT },
+    { ...base, id: 'pay_3', status: 'pending', provider: 'monei' },
+  ];
+  const refunds = [
+    { id: 'ref_1', orderId: 'ord_1', paymentId: 'pay_2', method: 'customerPhone', route: 'redsys', amountCents: 1000, status: 'succeeded', lineIds: [], reason: 'orderCancelled', createdAt: AT },
+  ];
+  const { client } = clientAnswering(() => json(200, wireOrder({ payments, refunds })));
+  const order = valueOf(await client.getOrder({ eventId: 'evt_1', orderId: 'ord_1', auth: TOKEN }));
+  const [bizum, paycomet, other] = order.payments;
+  assert.ok(bizum?.method === 'customerPhone' && paycomet?.method === 'customerPhone' && other?.method === 'customerPhone');
+  assert.equal(bizum.provider, 'redsys');
+  assert.equal(bizum.redsysOrder, '0001A2B3C4D5');
+  assert.equal(bizum.bizumRequest, true);
+  assert.equal(paycomet.paycometOrder, 'P-1');
+  assert.equal(paycomet.bizumRequest, undefined);
+  assert.equal(other.provider, 'unknown');
+  assert.equal(nth(order.refunds, 0).route, 'redsys');
+});
+
+test('paymentProviderChanged and rateLimited come back typed; a reason it does not know reads as unknown', async () => {
+  const base = { type: 'https://comandes.barrakudesbegur.org/problems/payment-provider-changed', title: 'Pay with Stripe', status: 409 };
+  const changed = await problemFor({ ...base, code: 'paymentProviderChanged', provider: 'stripe', reason: 'switched' });
+  assert.ok(changed.kind === 'problem' && changed.problem.code === 'paymentProviderChanged');
+  assert.equal(changed.problem.provider, 'stripe');
+  assert.equal(changed.problem.reason, 'switched');
+  const later = await problemFor({ ...base, code: 'paymentProviderChanged', provider: 'stripe', reason: 'maintenance' });
+  assert.ok(later.kind === 'problem' && later.problem.code === 'paymentProviderChanged' && later.problem.reason === 'unknown');
+  const limited = await problemFor({ type: 'x', title: 'Too many', status: 429, code: 'rateLimited', retryAfterSeconds: 14 }, 429);
+  assert.ok(limited.kind === 'problem' && limited.problem.code === 'rateLimited' && limited.problem.retryAfterSeconds === 14);
+});

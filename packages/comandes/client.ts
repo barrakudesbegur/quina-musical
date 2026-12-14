@@ -6,6 +6,7 @@
 import type * as z from 'zod/mini';
 import { err, ok, type ComandesError, type Result } from './result.ts';
 import {
+  BizumRequestSchema,
   CustomerIdentitySchema,
   CustomerStreamEventSchema,
   IssuedCustomerSchema,
@@ -16,10 +17,12 @@ import {
   OrderCreatedSchema,
   OrderPageSchema,
   OrderSchema,
+  PaymentRedirectSchema,
   ProblemBodySchema,
   PublicEventSchema,
   PublicStreamEventSchema,
   TablesSchema,
+  type BizumRequest,
   type ClientKey,
   type CustomerIdentity,
   type CustomerStreamEvent,
@@ -35,6 +38,7 @@ import {
   type OrderCreateInput,
   type OrderPage,
   type OrderStatus,
+  type PaymentRedirect,
   type PaymentState,
   type PublicEvent,
   type PublicStreamEvent,
@@ -143,6 +147,38 @@ export interface ComandesClient {
       readonly idempotencyKey: string;
     },
   ): Promise<Result<OnlinePayment>>;
+  /**
+   * `POST /events/{eventId}/orders/{orderId}/payment-redirect`: another try on the bank's page (PAYCOMET or Redsys) for
+   * what the order still owes, after `payment=ko` or a redirect that expired. comandes reuses a pending try for the same
+   * amount and `returnUrl`. `paymentProviderChanged` when the event left the bank meanwhile: pay with Stripe.
+   */
+  createPaymentRedirect(
+    params: EventScoped & {
+      readonly orderId: string;
+      readonly customerToken: CustomerToken;
+      readonly idempotencyKey: string;
+      /** Where the bank's page sends the customer back (`payment=ok|ko` and `orderId` added to its query). */
+      readonly returnUrl?: string;
+    },
+  ): Promise<Result<PaymentRedirect>>;
+  /**
+   * `POST /events/{eventId}/orders/{orderId}/bizum-request`: Bizum from quina's own page (Redsys's «request to pay»,
+   * while `PublicEvent.redsys.bizumRequest`). `sent`, `redirect` (Redsys's page on Bizum) or `notBizum`. Refused with
+   * `validation` (not a mobile), `rateLimited` (`retryAfterSeconds`: 3 per order, a resend 20 s after the last while it
+   * waits, per number and per customer), `paymentProviderChanged`, `invalidTransition`, `amountTooLow`.
+   * `idempotencyKey`: one per request the customer means to send (a resend is a new key).
+   */
+  requestBizumPayment(
+    params: EventScoped & {
+      readonly orderId: string;
+      readonly customerToken: CustomerToken;
+      readonly idempotencyKey: string;
+      /** The mobile as typed, or `bizumPhone`'s E.164. */
+      readonly phone: string;
+      /** Where Redsys's page sends the customer back when the answer is `redirect`. */
+      readonly returnUrl?: string;
+    },
+  ): Promise<Result<BizumRequest>>;
   /** `PATCH /events/{eventId}/menu/entries/{entryId}` (secret key, within its scopes): absolute values. */
   updateMenuEntry(
     params: EventScoped & { readonly entryId: string; readonly patch: MenuEntryPatch; readonly secretKey: SecretKey },
@@ -359,6 +395,32 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
           idempotencyKey: params.idempotencyKey,
         },
         OnlinePaymentSchema,
+        callOptionsOf(params),
+      ),
+
+    createPaymentRedirect: (params) =>
+      call(
+        {
+          method: 'POST',
+          path: `${orderPath(params.eventId, params.orderId)}/payment-redirect`,
+          bearer: params.customerToken,
+          idempotencyKey: params.idempotencyKey,
+          body: params.returnUrl === undefined ? {} : { returnUrl: params.returnUrl },
+        },
+        PaymentRedirectSchema,
+        callOptionsOf(params),
+      ),
+
+    requestBizumPayment: (params) =>
+      call(
+        {
+          method: 'POST',
+          path: `${orderPath(params.eventId, params.orderId)}/bizum-request`,
+          bearer: params.customerToken,
+          idempotencyKey: params.idempotencyKey,
+          body: { phone: params.phone, ...(params.returnUrl === undefined ? {} : { returnUrl: params.returnUrl }) },
+        },
+        BizumRequestSchema,
         callOptionsOf(params),
       ),
 

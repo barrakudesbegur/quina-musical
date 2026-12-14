@@ -12,6 +12,8 @@ import { CUSTOMER_PROOF_PATTERN } from './customer-proof.ts';
 import {
   AvailabilityInputSchema,
   AvailabilitySchema,
+  BizumRequestInputSchema,
+  BizumRequestSchema,
   CustomerIdentitySchema,
   CustomerStreamEventSchema,
   HandoverInputSchema,
@@ -28,6 +30,8 @@ import {
   OrderPageSchema,
   OrderSchema,
   OrderSummarySchema,
+  PaymentRedirectInputSchema,
+  PaymentRedirectSchema,
   ProblemBodySchema,
   PROBLEM_STATUS,
   PublicEventSchema,
@@ -79,12 +83,12 @@ function child(schema: Schema, key: string): Schema | undefined {
   return isSchema(value) ? value : undefined;
 }
 
-/** Without optional, nullable, readonly and pipe wrappers (a pipe reads as its input). */
+/** Without optional, default, nullable, readonly and pipe wrappers (a pipe reads as its input). */
 function unwrap(schema: Schema): Schema {
   let current = schema;
   for (;;) {
     const type = prop(current, 'type');
-    const wrapper = type === 'optional' || type === 'nullable' || type === 'readonly';
+    const wrapper = type === 'optional' || type === 'default' || type === 'nullable' || type === 'readonly';
     const inner = type === 'pipe' ? child(current, 'in') : wrapper ? child(current, 'innerType') : undefined;
     if (inner === undefined) return current;
     current = inner;
@@ -123,7 +127,8 @@ function shape(schema: Schema): Record<string, Schema> | null {
   return Object.fromEntries(Object.entries(value).flatMap(([key, inner]) => (isSchema(inner) ? [[key, inner]] : [])));
 }
 
-const isOptional = (schema: Schema): boolean => schema._zod.optin === 'optional';
+/** Optional on the wire: left out, or read with a default when left out (`RedsysPublic.bizumRequest`, false). */
+const isOptional = (schema: Schema): boolean => schema._zod.optin === 'optional' || schema._zod.optin === 'defaulted';
 
 // --- The walk ----------------------------------------------------------------------------------------------------
 
@@ -238,33 +243,10 @@ const OLDER_COMANDES = [
   '<menuEntry>.otherPicks: required there, optional here',
   '.data.change: required there, optional here',
 ];
-/**
- * Paying on the bank's page, PAYCOMET's (comandes ADR 0015, in the contract since comandes 9adfbee) or Redsys's (since
- * comandes af467bc, 9 Dec: a third provider, the default where it's set up): the player's P6, not mirrored yet, wherever
- * it shows. Until then quina pays with Stripe, which comandes still takes while an event's provider is PAYCOMET or Redsys
- * (comandes's Workers tests: a request without `paymentProvider` pays with Stripe): it sends neither `paymentProvider`
- * nor `returnUrl`, so it never gets a `redirect` nor `paymentProviderChanged` (read as an unknown problem if it did),
- * and an order's bank payment reads without its `provider`, `paycometOrder` and `redsysOrder`, a bank refund's route as
- * `'unknown'`.
- */
-const PAYCOMET_LATER = [
-  'getEvent.paycomet: not read',
-  'createOrder.body.paymentProvider: not read',
-  'createOrder.body.returnUrl: not read',
-  'createOrder.redirect: not read',
-  'Problem<paymentProviderChanged>: not read',
-  '.payments[]<customerPhone>.provider: not read',
-  '.payments[]<customerPhone>.paycometOrder: not read',
-  'getEvent.redsys: not read',
-  '.payments[]<customerPhone>.redsysOrder: not read',
-  '.refunds[].route: enum ["stripe","paycomet","redsys","cashBox","externalTerminal"] vs ["stripe","cashBox","externalTerminal"]',
-];
-const PAYCOMET_PROBLEMS = ['paymentProviderChanged'];
 const isDifference = (issue: string): boolean =>
   Object.hasOwn(DIFFERENCES, issue) ||
   issue.endsWith(MEMBERS_ONLY) ||
-  OLDER_COMANDES.some((suffix) => issue.endsWith(suffix)) ||
-  PAYCOMET_LATER.some((suffix) => issue.endsWith(suffix));
+  OLDER_COMANDES.some((suffix) => issue.endsWith(suffix));
 
 interface Operation {
   readonly operationId: string;
@@ -309,10 +291,14 @@ const RESPONSES: Readonly<Record<string, Schema>> = {
   getOrder: OrderSchema,
   cancelOrder: OrderSchema,
   createOnlinePayment: OnlinePaymentSchema,
+  createPaymentRedirect: PaymentRedirectSchema,
+  requestBizumPayment: BizumRequestSchema,
   updateMenuEntry: MenuEntrySchema,
 };
 const BODIES: Readonly<Record<string, Schema>> = {
   createOrder: OrderCreateInputSchema,
+  createPaymentRedirect: PaymentRedirectInputSchema,
+  requestBizumPayment: BizumRequestInputSchema,
   updateMenuEntry: MenuEntryPatchSchema,
 };
 const STREAMS = ['streamEvent', 'streamCustomerOrders'];
@@ -320,9 +306,7 @@ const STREAMS = ['streamEvent', 'streamCustomerOrders'];
  * Operations the contract marks for quina that quina doesn't call yet: no client method, and their answers and bodies
  * aren't mirrored. Each: the operationId, and why.
  */
-const NOT_CALLED: Readonly<Record<string, string>> = {
-  createPaymentRedirect: 'paying on PAYCOMET’s page (comandes ADR 0015) is the player’s P6; until then it pays with Stripe, which comandes still takes',
-};
+const NOT_CALLED: Readonly<Record<string, string>> = {};
 const called = (operation: Operation): boolean => !Object.hasOwn(NOT_CALLED, operation.operationId);
 
 test('the client has one method per quina operation of the contract, by operationId, but for NOT_CALLED', () => {
@@ -364,11 +348,9 @@ test('every answer, request body, stream event, webhook and problem matches the 
   assert.deepEqual(unexpected, []);
   const stale = Object.keys(DIFFERENCES).filter((difference) => !issues.includes(difference));
   assert.deepEqual(stale, [], 'DIFFERENCES the contract no longer has');
-  const mirrored = PAYCOMET_LATER.filter((suffix) => !issues.some((issue) => issue.endsWith(suffix)));
-  assert.deepEqual(mirrored, [], 'PAYCOMET_LATER that schemas.ts now mirrors, or the contract no longer has');
 });
 
-test('every problem code has the contract’s HTTP status, but for PAYCOMET_PROBLEMS', () => {
+test('every problem code has the contract’s HTTP status', () => {
   const problem = resolve(componentSchemas['Problem']);
   assert.ok(Array.isArray(problem['oneOf']));
   const statuses: Record<string, unknown> = {};
@@ -379,8 +361,7 @@ test('every problem code has the contract’s HTTP status, but for PAYCOMET_PROB
     assert.ok(typeof code === 'string');
     statuses[code] = constValues(properties['status'])?.[0];
   }
-  for (const code of PAYCOMET_PROBLEMS) assert.ok(Object.hasOwn(statuses, code), `${code} is still in the contract`);
-  assert.deepEqual(Object.fromEntries(Object.entries(statuses).filter(([code]) => !PAYCOMET_PROBLEMS.includes(code))), PROBLEM_STATUS);
+  assert.deepEqual(statuses, PROBLEM_STATUS);
 });
 
 test('the contract’s examples parse', () => {

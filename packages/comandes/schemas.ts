@@ -135,7 +135,20 @@ export const REFUND_REASONS = [
   'complaint',
   'other',
 ] as const;
-export const REFUND_ROUTES = ['stripe', 'cashBox', 'externalTerminal'] as const;
+export const REFUND_ROUTES = ['stripe', 'paycomet', 'redsys', 'cashBox', 'externalTerminal'] as const;
+/**
+ * Who takes a payment on the customer's phone: `stripe` (Stripe.js on the app's own page, `OnlinePayment`), or a bank's
+ * page reached through `PaymentRedirect.url`: `paycomet` (ADR 0015) or `redsys` (Banc Sabadell, ADR 0017; card and Bizum
+ * there, and Bizum from the app's own page with `RedsysPublic.bizumRequest`).
+ */
+export const PAYMENT_PROVIDERS = ['stripe', 'paycomet', 'redsys'] as const;
+/** What a Bizum request to pay sends the customer to a bank's page for (`BizumRequest` `redirect`). */
+export const BIZUM_REDIRECT_REASONS = ['noRequestToPay', 'backup', 'unavailable'] as const;
+export const BIZUM_REQUEST_OUTCOMES = ['sent', 'redirect', 'notBizum'] as const;
+/** `paymentProviderChanged`: pay with this one instead (always `stripe` today). */
+export const PROVIDER_CHANGED_PROVIDERS = ['stripe', 'paycomet'] as const;
+/** `switched`: a manager changed the event's provider (read the event again); `unavailable`: the bank's page can't start now. */
+export const PROVIDER_CHANGED_REASONS = ['switched', 'unavailable'] as const;
 /** What an order owes. Whether money went back is `refunded`, separately. */
 export const PAYMENT_STATES = ['nothingDue', 'unpaid', 'partlyPaid', 'paid'] as const;
 export const AVAILABILITY_KINDS = ['available', 'soldOut', 'limited', 'unavailable'] as const;
@@ -169,6 +182,7 @@ export type EventStatus = (typeof EVENT_STATUSES)[number] | 'unknown';
 export type OrderStatus = (typeof ORDER_STATUSES)[number] | 'unknown';
 export type PaymentState = (typeof PAYMENT_STATES)[number] | 'unknown';
 export type PaymentChoice = (typeof PAYMENT_CHOICES)[number];
+export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 export type SelectionIssue = (typeof SELECTION_ISSUES)[number];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -224,6 +238,32 @@ export const StripePublicSchema = z.object({
   paymentMethodConfiguration: z.string().check(z.regex(/^pmc_[A-Za-z0-9]+$/u)),
 });
 
+/**
+ * Present while the event's customers pay on PAYCOMET's page (ADR 0015): «Pagar ara» places the order with
+ * `paymentProvider: 'paycomet'` and sends the customer to `redirect.url`.
+ */
+export const PaycometPublicSchema = z.object({
+  /** False on a test terminal: no real money moves. */
+  livemode: z.boolean(),
+});
+export type PaycometPublic = z.infer<typeof PaycometPublicSchema>;
+
+/**
+ * Present while the event's customers pay on Redsys (Banc Sabadell, ADR 0017): «Pagar ara» places the order with
+ * `paymentProvider: 'redsys'`, then either sends the customer to `redirect.url` (card, and Bizum, on Redsys's page) or,
+ * with `bizumRequest`, asks for Bizum from the app's own page (`requestBizumPayment`).
+ */
+export const RedsysPublicSchema = z.object({
+  /** False on a test terminal: no real money moves. */
+  livemode: z.boolean(),
+  /**
+   * Whether customers can pay with Bizum from the app's own page (Redsys's «request to pay»). Optional in the contract;
+   * absent reads as `false` (Bizum only on Redsys's page).
+   */
+  bizumRequest: z._default(z.boolean(), false),
+});
+export type RedsysPublic = z.infer<typeof RedsysPublicSchema>;
+
 /** `GET /events/{eventId}`: an event's public info, for customer apps. */
 export const PublicEventSchema = z.object({
   id: Id,
@@ -240,8 +280,15 @@ export const PublicEventSchema = z.object({
   /** Always there on an open event. */
   seller: z.exactOptional(OrganizationSchema),
   notices: EventNoticesSchema,
-  /** Left out while card payments are off: then hide «Pagar ara». */
+  /**
+   * Present while Stripe is set up: pay with Stripe.js when `paycomet` and `redsys` are absent, and as the fallback after
+   * `paymentProviderChanged`. With none of the three, offer only paying at handover.
+   */
   stripe: z.exactOptional(StripePublicSchema),
+  /** Present while customers pay on PAYCOMET's page. Comes and goes with `event.updated`: read it at each «Pagar ara». */
+  paycomet: z.exactOptional(PaycometPublicSchema),
+  /** Present while customers pay on Redsys; never with `paycomet`. Comes and goes with `event.updated`. */
+  redsys: z.exactOptional(RedsysPublicSchema),
   /** comandes's own Web Push (its customer app); quina's player gets its pushes from quina's cloud. */
   webPush: z.exactOptional(z.object({ vapidPublicKey: Text })),
   /** The event log position when this was read. */
@@ -694,7 +741,22 @@ const paymentBase = {
 
 /** Money received for an order by one method. An order can have several. */
 export const PaymentSchema = z.union([
-  z.object({ ...paymentBase, method: z.literal('customerPhone'), stripePaymentIntentId: z.exactOptional(Text) }),
+  z.object({
+    ...paymentBase,
+    method: z.literal('customerPhone'),
+    /** Who took it. Absent means `stripe`. */
+    provider: z.exactOptional(openEnum(PAYMENT_PROVIDERS)),
+    stripePaymentIntentId: z.exactOptional(Text),
+    /** PAYCOMET's reference, to find it in PAYCOMET's panel. */
+    paycometOrder: z.exactOptional(Text),
+    /** Redsys's order number (`Ds_Merchant_Order`, up to 12 characters), to find it in Redsys's admin module. */
+    redsysOrder: z.exactOptional(Text),
+    /**
+     * `true`: a Bizum request to pay sent to the customer's mobile (`requestBizumPayment`). While it's `pending` the
+     * customer approves it in their bank's app; Bizum waits `BIZUM_REQUEST_TTL_MS` (4 minutes) from `createdAt`.
+     */
+    bizumRequest: z.exactOptional(z.boolean()),
+  }),
   z.object({
     ...paymentBase,
     method: z.literal('tapToPay'),
@@ -836,13 +898,35 @@ export const OnlinePaymentSchema = z.object({
 });
 export type OnlinePayment = z.infer<typeof OnlinePaymentSchema>;
 
+/**
+ * A payment on the bank's page (PAYCOMET or Redsys) for what the order still owes: send the customer to `url` in the
+ * same tab (`location.assign`). They come back to `returnUrl` with `payment=ok` or `payment=ko` and `orderId` added to
+ * its query. `ok` only says they finished there: the order is paid when its payment succeeds (`paymentState` `paid` on
+ * the customer's stream); show «Confirmant el pagament…» until then. With `ko`, offer another try
+ * (`createPaymentRedirect`).
+ */
+export const PaymentRedirectSchema = z.object({
+  /** `paycomet` or `redsys`. */
+  provider: openEnum(PAYMENT_PROVIDERS),
+  paymentId: Id,
+  /** The bank's page (for Redsys, comandes's own page, which posts the signed form to Redsys's at once). */
+  url: Url,
+  amountCents: PositiveCents,
+  currency: z.literal('eur'),
+  /** After this the page may refuse to pay: ask for another (`createPaymentRedirect`). */
+  expiresAt: Timestamp,
+});
+export type PaymentRedirect = z.infer<typeof PaymentRedirectSchema>;
+
 /** `POST /events/{eventId}/orders` (201). */
 export const OrderCreatedSchema = z.object({
   order: OrderSchema,
   /** When this order created the customer: keep its token. */
   customer: z.exactOptional(IssuedCustomerSchema),
-  /** With `payNow`: confirm it with Stripe.js. */
+  /** With `payNow` on Stripe: confirm it with Stripe.js. */
   payment: z.exactOptional(OnlinePaymentSchema),
+  /** With `payNow` on a bank's page (`paymentProvider` `paycomet` or `redsys`): send the customer to `redirect.url`. */
+  redirect: z.exactOptional(PaymentRedirectSchema),
 });
 export type OrderCreated = z.infer<typeof OrderCreatedSchema>;
 
@@ -909,6 +993,13 @@ export const HandoverInputSchema = z.union([
 ]);
 export type HandoverInput = z.infer<typeof HandoverInputSchema>;
 
+/**
+ * Where a bank's page sends the customer back, in quina's own app: on one of quina's API client's allowed origins (else
+ * `validation`). comandes adds `payment=ok` or `payment=ko` and `orderId` to its query, keeping its own. At most 2000
+ * characters.
+ */
+export const ReturnUrlSchema = z.url({ protocol: /^https?$/u }).check(z.maxLength(2000));
+
 /** A customer order's body. comandes computes the price; a different total is refused with `priceChanged`. */
 export const OrderCreateInputSchema = z.object({
   lines: z.array(OrderLineInputSchema).check(z.minLength(1), z.maxLength(LIMITS.linesPerOrder)),
@@ -918,7 +1009,67 @@ export const OrderCreateInputSchema = z.object({
   customerName: z.exactOptional(text(LIMITS.customerName)),
   /** The total the phone showed. */
   expectedTotalCents: NonNegativeCents,
+  /**
+   * With `payNow`: who takes the payment. Left out: `stripe` (`payment` in the answer). `paycomet` while the event has
+   * `paycomet`, `redsys` while it has `redsys` (`redirect` in the answer); switched off meanwhile, or the bank's page
+   * can't start it: `paymentProviderChanged`, pay with Stripe instead.
+   */
+  paymentProvider: z.exactOptional(z.enum(PAYMENT_PROVIDERS)),
+  /** With `paycomet` or `redsys`: where the customer comes back to. */
+  returnUrl: z.exactOptional(ReturnUrlSchema),
 });
+
+/** `POST …/orders/{orderId}/payment-redirect`'s body: another try on the bank's page. */
+export const PaymentRedirectInputSchema = z.object({
+  /** Where the bank's page sends the customer back. Left out, they land in comandes's own customer app: always send it. */
+  returnUrl: z.exactOptional(ReturnUrlSchema),
+});
+export type PaymentRedirectInput = z.infer<typeof PaymentRedirectInputSchema>;
+
+/** `POST …/orders/{orderId}/bizum-request`'s body. */
+export const BizumRequestInputSchema = z.object({
+  /**
+   * The customer's mobile as they typed it (1–30 characters): Spanish with or without `+34`, or from abroad with `+` and
+   * its country code (bizum.ts `bizumPhone` checks it on the phone first). Not a mobile: `validation`.
+   */
+  phone: z.string().check(z.minLength(1), z.maxLength(30)),
+  /** Where Redsys's page sends the customer back when the answer is `redirect`. */
+  returnUrl: z.exactOptional(ReturnUrlSchema),
+});
+export type BizumRequestInput = z.infer<typeof BizumRequestInputSchema>;
+
+/**
+ * What became of a Bizum request to pay, by `outcome`:
+ * - `sent`: it's in the customer's bank app. Say «Accepta el Bizum» with the countdown to `expiresAt` (4 minutes), and
+ *   watch the order: it turns paid on the customer's stream; a rejection shows only on the order's `payments` (`GET` it,
+ *   the stream doesn't carry payment tries).
+ * - `redirect`: send the customer to `redirect.url` (Redsys's page on Bizum), as for any try on the bank's page;
+ *   `reason`: `noRequestToPay` (their bank takes no requests to pay), `backup` (Bizum wants its own confirmation),
+ *   `unavailable` (requests can't be sent now).
+ * - `notBizum`: that number has no Bizum; nothing was sent. Offer another number or the card.
+ * - `unknown`: an outcome this client doesn't know.
+ */
+export const BizumRequestSchema = z.union([
+  z.object({
+    outcome: z.literal('sent'),
+    paymentId: Id,
+    amountCents: PositiveCents,
+    currency: z.literal('eur'),
+    /** When Bizum stops waiting for the customer's approval (4 minutes). */
+    expiresAt: Timestamp,
+  }),
+  z.object({
+    outcome: z.literal('redirect'),
+    reason: openEnum(BIZUM_REDIRECT_REASONS),
+    redirect: PaymentRedirectSchema,
+  }),
+  z.object({ outcome: z.literal('notBizum') }),
+  z.pipe(
+    z.object({ outcome: z.string().check(z.refine(isUnknown(BIZUM_REQUEST_OUTCOMES))) }),
+    z.transform((): { readonly outcome: 'unknown' } => ({ outcome: 'unknown' })),
+  ),
+]);
+export type BizumRequest = z.infer<typeof BizumRequestSchema>;
 export type OrderCreateInput = z.infer<typeof OrderCreateInputSchema>;
 
 /** An absolute availability. Sending the same value again is harmless. */
@@ -1001,6 +1152,7 @@ export const PROBLEM_STATUS = {
   internal: 500,
   cancelNeedsBar: 409,
   featureDisabled: 503,
+  paymentProviderChanged: 409,
 } as const;
 export type KnownProblemCode = keyof typeof PROBLEM_STATUS;
 export const PROBLEM_CODES: readonly KnownProblemCode[] = Object.keys(PROBLEM_STATUS).filter(
@@ -1123,6 +1275,15 @@ export const ProblemBodySchema = z.union([
   z.extend(ProblemBase, { code: z.literal('cancelNeedsBar'), orderId: z.exactOptional(Id) }),
   /** E.g. `onlinePayments` while card payments are off. */
   z.extend(ProblemBase, { code: z.literal('featureDisabled'), feature: Text }),
+  /**
+   * Pay with the other provider (`provider`, always `stripe` today): the event left PAYCOMET or Redsys (`switched`: read
+   * the event again), or the bank's page can't start payments now (`unavailable`). Nothing was created either way.
+   */
+  z.extend(ProblemBase, {
+    code: z.literal('paymentProviderChanged'),
+    provider: openEnum(PROVIDER_CHANGED_PROVIDERS),
+    reason: openEnum(PROVIDER_CHANGED_REASONS),
+  }),
   z.pipe(
     z.object({
       title: z.exactOptional(Text),
