@@ -150,11 +150,11 @@
           },
           {
             "label": "Partida en aquest portàtil",
-            "value": "Descans després de la Quina 3 · 41 cançons comptades"
+            "value": "Quina 1 · En joc · 4 cançons comptades"
           },
           {
             "label": "Partida al núvol",
-            "value": "Una altra: 61 entrades"
+            "value": "Una altra: 361 entrades"
           }
         ],
         "footer": "En engegar, trieu «Continua la partida» o «Partida nova»."
@@ -1863,7 +1863,7 @@
           {
             "game": "continue",
             "title": "Continua la partida",
-            "detail": "Descans després de la Quina 3 · 41 cançons comptades"
+            "detail": "Quina 6 · En joc · 23 cançons comptades · fa 3 min\nContinua l'última partida jugada, d'aquest portàtil o del núvol."
           },
           {
             "game": "new",
@@ -1871,8 +1871,8 @@
             "detail": "A «Abans de començar», sense cartrons en joc. La partida d'abans (assaig) no continua. Els mòbils guarden els cartrons."
           }
         ],
-        "selected": "new",
-        "warning": "La partida del núvol no és la d'aquest portàtil. Partides diferents: un assaig? La nit comença amb una partida nova.",
+        "selected": "continue",
+        "warning": "El núvol té una altra partida que aquest portàtil. Si substituïu l'altre portàtil: «Continua la partida». Per començar la nit: «Partida nova».",
         "cancel": "Cancel·la",
         "confirm": "Engegar"
       },

@@ -993,6 +993,10 @@ describe("a new laptop, and Admin's manual resume", () => {
       current: true,
       resumePoint: { round: 1, kind: 'normal', cardType: 'groc', side: 2, shuffleSeed: 100, shuffleAttempts: 0, position: 3, lastSongId: b.queue[3], lineConfirmedFrom: null },
     });
+    // The laptops' /api/ping says where it stands (the Mac app's «Continua la partida» names it).
+    expect((await getJson<{ current: unknown }>('/api/ping')).current).toEqual({
+      gameId: 'g-night', seq: b.entries.length, atMs: b.entries.at(-1)?.atMs, scene: 'play', round: { number: 1, kind: 'normal' }, intro: null, songsCounted: 4,
+    });
     const night = games.find((g) => g.gameId === 'g-night') as unknown as { resumePoint: { text: string } };
     // The code carries the card type and the side, since the round's valid cards and its Queue depend on them.
     expect(parseResumeToken(night.resumePoint.text)).toMatchObject({ round: 1, cardType: 'groc', side: 2, position: 3, shuffleSeed: 100, lastSongId: b.queue[3] });

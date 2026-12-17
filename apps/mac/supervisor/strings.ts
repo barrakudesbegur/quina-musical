@@ -169,6 +169,8 @@ export const T = {
     showSlowNote: 'Torneu-ho a provar; si torna a passar, reinicieu el Mac.',
     noOutput: (name: string | null) => (name ? `La sortida triada no hi és: ${name}.` : 'No hi ha cap sortida de so.'),
     noOutputNote: 'Connecteu-la o trieu-ne una altra a So, i torneu-ho a provar.',
+    nothingToContinue: "No s'ha pogut recuperar la partida del núvol.",
+    nothingToContinueNote: "No s'ha pogut recuperar la partida del núvol. Torna-ho a provar, o «Cancel·la» i «Partida nova» per començar de zero.",
     caffeinate: "No s'ha pogut mantenir el portàtil despert.",
   },
   stopSteps: { uploads: '', show: 'Show', screens: 'Pantalles locals', keepAwake: 'Portàtil despert' } satisfies Record<StopStepId, string>,
@@ -368,8 +370,12 @@ export const T = {
     continue: 'Continua la partida',
     fresh: 'Partida nova',
     freshDetail: "A «Abans de començar», sense cartrons en joc. La partida d'abans (assaig) no continua. Els mòbils guarden els cartrons.",
-    cloudDiffers: "La partida del núvol no és la d'aquest portàtil. Partides diferents: un assaig? La nit comença amb una partida nova.",
+    cloudDiffers: "El núvol té una altra partida que aquest portàtil. Si substituïu l'altre portàtil: «Continua la partida». Per començar la nit: «Partida nova».",
     cloudOnly: "Aquest portàtil no té cap partida; el núvol en té una. «Continua la partida» la reprèn des del núvol.",
+    /** The cloud's Game is another one, or has gone further: which of the two goes on. */
+    continueLatest: "Continua l'última partida jugada, d'aquest portàtil o del núvol.",
+    /** The Game «Continua la partida» resumes, and when it was last played. */
+    stands: (place: string, agoMs: number) => `${place} · ${ago(agoMs)}`,
     confirm: 'Engegar',
   },
   stopMessage: "La música s'atura i les pantalles es queden sense show. La partida es desa: en tornar a engegar, continua a l'última cançó comptada.",

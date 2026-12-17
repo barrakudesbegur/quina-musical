@@ -3,7 +3,7 @@
 // the mockups' D369 defaults (alerts, not held buttons; the toolbar's one button).
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { APP_CHECKLIST, type AppAction, type AppButton, type AppLightId, type AppView } from '@quina/protocol';
+import { APP_CHECKLIST, type AppAction, type AppButton, type AppLightId, type AppView, type GameStand } from '@quina/protocol';
 import { NOW, WORLDS } from './test-worlds.ts';
 import { describeGame, failures, levelFromDb, view } from './view.ts';
 import type { World } from './world.ts';
@@ -152,6 +152,9 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(v.toolbar.primary.title, 'Torna-ho a provar');
     assert.deepEqual(v.estat.header.buttons.map((b) => b.title), ['Cancel·la']);
     assert.equal(v.icon.badge, 'fail');
+    const none = V('s04b-nothing-to-continue').estat;
+    assert.equal(none.header.note, "No s'ha pogut recuperar la partida del núvol. Torna-ho a provar, o «Cancel·la» i «Partida nova» per començar de zero.");
+    assert.equal(none.steps[0]!.steps[1]!.detail, "No s'ha pogut recuperar la partida del núvol.");
   });
 
   test('S5: the doors, the note, how long, «Aturar» asks (plainly), «Calibra» on, Sortida asks nothing', () => {
@@ -248,13 +251,46 @@ describe('S1–S11 (spec §3)', () => {
     assert.deepEqual(v.toolbar.primary.action, { do: 'sheet', sheet: { sheet: 'start' } });
     const sheet = v.sheets.start!;
     assert.deepEqual(sheet.options.map((o) => [o.title, o.detail]), [
-      ['Continua la partida', 'Descans després de la Quina 3 · 41 cançons comptades'],
+      ['Continua la partida', 'Descans després de la Quina 3 · 41 cançons comptades · fa 20 min'],
       ['Partida nova', "A «Abans de començar», sense cartrons en joc. La partida d'abans (assaig) no continua. Els mòbils guarden els cartrons."],
     ]);
     assert.equal(sheet.selected, 'continue');
     const differs = V('sh-start-cloud-differs').sheets.start!;
-    assert.equal(differs.selected, 'new');
-    assert.match(differs.warning!, /Partides diferents: un assaig\? La nit comença amb una partida nova\./);
+    assert.equal(differs.selected, 'continue');
+    assert.equal(differs.options[0]!.detail, "Quina 6 · En joc · 23 cançons comptades · fa 3 min\nContinua l'última partida jugada, d'aquest portàtil o del núvol.");
+    assert.equal(differs.warning, "El núvol té una altra partida que aquest portàtil. Si substituïu l'altre portàtil: «Continua la partida». Per començar la nit: «Partida nova».");
+  });
+
+  test('the start sheet names the Game the engine will resume (chooseResume), and only when it can tell', () => {
+    const sheet = (change: (w: World) => void, name = 'sh-start-cloud-differs') => {
+      const w = WORLDS[name]!();
+      change(w);
+      const s = view(w).sheets.start!;
+      return { first: s.options[0]!.detail.split('\n')[0], selected: s.selected, warning: s.warning };
+    };
+    const latest = "Continua l'última partida jugada, d'aquest portàtil o del núvol.";
+    const HOUR = 3_600_000;
+    // This laptop's was played last (offline): its own.
+    assert.equal(sheet((w) => { w.ownGame!.atMs = w.nowMs - 60_000; }).first, 'Quina 1 · En joc · 4 cançons comptades · fa 1 min');
+    // A cloud that doesn't say where its Game stands (before this version's): no guess.
+    const untold = sheet((w) => { w.cloud.answer!.current = { gameId: 'g-other', seq: 361 }; });
+    assert.deepEqual([untold.first, untold.selected], [latest, 'continue']);
+    // The same Game, gone further on another laptop: the cloud's place, and no warning.
+    const further = sheet((w) => { w.cloud.answer!.current = { ...w.ownGame!, seq: 300, atMs: w.nowMs - 120_000, scene: 'play', round: { number: 5, kind: 'normal' }, songsCounted: 12 }; }, 's11-ready-after-game');
+    assert.deepEqual([further.first, further.warning], ['Quina 5 · En joc · 12 cançons comptades · fa 2 min', null]);
+    // The same Game with entries not uploaded: this laptop's.
+    assert.match(sheet((w) => { w.cloud.answer!.current = { ...w.ownGame!, seq: 200, songsCounted: 35 }; }, 's11-ready-after-game').first!, /41 cançons/);
+    // A new laptop.
+    const only = sheet((w) => { w.ownGame = null; w.lastGame = null; });
+    assert.deepEqual([only.first, only.selected, only.warning], ['Quina 6 · En joc · 23 cançons comptades · fa 3 min', 'continue', null]);
+    // Admin's manual resume, after this laptop's last entry.
+    assert.match(sheet((w) => { w.ownGame!.atMs = w.nowMs - 120_000; w.manualResume = { gameId: 'g-2026-12-27-r2x9', atMs: w.nowMs - 60_000 }; }).first!, /^Quina 6/);
+    // The night on the show laptop, after the morning's test: one Game, the test, named with its time.
+    const night = sheet((w) => { for (const g of [w.ownGame!, w.cloud.answer!.current as GameStand]) Object.assign(g, { atMs: w.nowMs - 6 * HOUR }); }, 's11-ready-after-game');
+    assert.deepEqual([night.first, night.selected, night.warning], ['Descans després de la Quina 3 · 41 cançons comptades · fa 6 h 0 min', 'continue', null]);
+    // Over 12 h old: the engine would resume neither.
+    const old = sheet((w) => { w.ownGame!.atMs = w.nowMs - 20 * HOUR; w.cloud.answer!.current = { ...w.ownGame! }; }, 's11-ready-after-game');
+    assert.equal(old.selected, 'new');
   });
 });
 

@@ -2,7 +2,7 @@
 // view(world) of each, and view.test.ts checks each against the spec's labels and its S/E tables. The facts are the
 // mockups' own (two screens, the Scarlett and the headphones, Quina 3 with 14 songs counted…), so a fixture drawn
 // by the Swift app can be laid beside its mockup image.
-import type { AppAudioDevice, AppDisplay } from '@quina/protocol';
+import type { AppAudioDevice, AppDisplay, GameStand } from '@quina/protocol';
 import { defaultSettings, type Settings } from './settings.ts';
 import { START_STEPS, STOP_STEPS, type CheckFact, type LastGame, type ShowGame, type SetupFacts, type StepRun, type World } from './world.ts';
 
@@ -139,6 +139,8 @@ export function ready(): World {
     preflight: { checks: preflightChecks('stopped'), atMs: NOW - MIN, running: false, scope: 'stopped' },
     lan: { address: '192.168.43.27', iface: 'en0' },
     lastGame: null,
+    ownGame: null,
+    manualResume: null,
     takeOver: null,
     windows: [],
   };
@@ -167,6 +169,8 @@ export function running(game: ShowGame | null, sinceMs = NOW - 25 * MIN): World 
 }
 
 const doorsGame: ShowGame = { scene: 'before', status: 'idle', round: { number: 0, kind: 'normal' }, intro: null, songsCounted: 0, paused: false, held: false, audioStalled: false };
+/** The stopped laptop's Game as its journal has it. */
+const OWN_GAME: GameStand = { gameId: GAME_ID, seq: 214, atMs: NOW - 20 * MIN, scene: 'interval', round: { number: 3, kind: 'normal' }, intro: null, songsCounted: 41 };
 const lastGameAt = (g: ShowGame, atMs: number): LastGame => ({ ...g, atMs, gameId: GAME_ID, roundsInPlan: 6 });
 
 const NOT_LINKED: SetupFacts['cloudKey'] = { step: 'cloudKey', done: false, source: null, cloudHost: null, by: null, problem: 'missing' };
@@ -211,6 +215,11 @@ export const WORLDS: Record<string, () => World> = {
     ...ready(),
     life: { kind: 'startFailed', sinceMs: NOW - 9000, steps: steps(START_STEPS, ['done', 'failed']), failed: 'show', why: { kind: 'portTaken', port: 5174 } },
   }),
+  // «Continua la partida» with a Game in the cloud that couldn't be copied, and none here.
+  's04b-nothing-to-continue': () => ({
+    ...ready(),
+    life: { kind: 'startFailed', sinceMs: NOW - 12_000, steps: steps(START_STEPS, ['done', 'failed']), failed: 'show', why: { kind: 'nothingToContinue' } },
+  }),
   // At the doors with «Preparació» four-sixths done (F1): the resume code comes at the Shuffle, the sound check still to do.
   's05-doors': () => err(doors(), (w) => { w.settings.checklist = ['hotspot', 'charger', 'autolock', 'reach']; }),
   's05t-doors-test-mode': () => ({ ...doors(), testMode: true }),
@@ -232,7 +241,8 @@ export const WORLDS: Record<string, () => World> = {
   's11-ready-after-game': () => ({
     ...ready(),
     lastGame: lastGameAt(roundGame({ scene: 'interval', status: 'idle', songsCounted: 41 }), NOW - 20 * MIN),
-    cloud: { ...ready().cloud, answer: { ...ready().cloud.answer!, current: { gameId: GAME_ID, seq: 214 } } },
+    ownGame: OWN_GAME,
+    cloud: { ...ready().cloud, answer: { ...ready().cloud.answer!, current: OWN_GAME } },
   }),
   'e01a-show-crashed': () => err(round(), (w) => { w.show.child = 'restarting'; w.show.restarts = 1; }),
   'e01b-show-restart-failed': () => err(round(), (w) => { w.show.child = 'failed'; w.show.restarts = 2; w.show.repertoire = null; }),
@@ -278,7 +288,12 @@ export const WORLDS: Record<string, () => World> = {
   }),
   // macOS refused to open the remote (Input Monitoring): it never connected.
   'p-comandament-permission': () => err(doors(), (w) => { w.remote = null; w.remoteRefused = true; }),
-  'sh-start-cloud-differs': () => err(WORLDS['s11-ready-after-game']!(), (w) => { w.cloud.answer!.current = { gameId: 'g-2026-12-26-r2x9', seq: 61 }; }),
+  'sh-start-cloud-differs': () => err(WORLDS['s11-ready-after-game']!(), (w) => {
+    // A spare laptop with the morning's test, and the night's Game in the cloud.
+    w.ownGame = { ...OWN_GAME, atMs: NOW - 7 * 60 * MIN, scene: 'play', round: { number: 1, kind: 'normal' }, songsCounted: 4 };
+    w.lastGame = lastGameAt(roundGame({ round: { number: 1, kind: 'normal' }, songsCounted: 4 }), NOW - 7 * 60 * MIN);
+    w.cloud.answer!.current = { gameId: 'g-2026-12-27-r2x9', seq: 361, atMs: NOW - 3 * MIN, scene: 'play', round: { number: 6, kind: 'normal' }, intro: null, songsCounted: 23 };
+  }),
   'sh-calibrate': () => err(doors(), (w) => { w.calibration = { screen: 1, filmDistanceM: 12, running: true, totalMs: -13 }; }),
   'm05-running-warn': () => err(round(), (w) => { w.remote!.battery = 0.15; w.cloud.answer!.ms = 2300; }),
   'm06-running-fail': () => err(round(), (w) => { w.show.game!.audioStalled = true; w.remote!.battery = 0.15; }),

@@ -1,7 +1,7 @@
 // The World: every fact the supervisor knows, as plain data. view.ts derives the whole AppView from it (a pure
 // function), so each state of the app is a World, and the fixtures are Worlds (fixtures/worlds.ts). The supervisor's
 // runtime (supervisor.ts) only gathers facts into the World and runs commands; it never builds a word for the screen.
-import type { AppAudioDevice, AppAudioTransport, AppDisplay, AppSetupStepId, AppWindow, RemoteStatus, RoundKind, ShowScene, ShowStatus } from '@quina/protocol';
+import type { AppAudioDevice, AppAudioTransport, AppDisplay, AppSetupStepId, AppWindow, GameStand, RemoteStatus, RoundKind, ShowScene, ShowStatus } from '@quina/protocol';
 import type { Settings } from './settings.ts';
 
 /** A preflight row, as apps/cloud/laptop/preflight/checks.ts gives it. */
@@ -49,6 +49,8 @@ export type StartFailure =
   | { kind: 'portTaken'; port: number }
   | { kind: 'showExited'; code: number | null; line: string | null }
   | { kind: 'showSlow'; seconds: number }
+  /** «Continua la partida» with a Game in the cloud, and nothing to resume (night/ipc.ts NOTHING_TO_CONTINUE_EXIT). */
+  | { kind: 'nothingToContinue' }
   | { kind: 'noOutput'; name: string | null }
   | { kind: 'caffeinate'; message: string };
 
@@ -140,8 +142,8 @@ export interface CloudFacts {
     /** The GameRoom's write breaker (`/api/stats` writes; apps/cloud/src/domain/write-guard.ts), or null when unknown
      * or from a cloud before it. */
     writes: CloudWrites | null;
-    /** The cloud's current Game (`/api/ping`). */
-    current: { gameId: string; seq: number } | null;
+    /** The cloud's current Game (`/api/ping`), with where it stands, or its name alone (a cloud from before 17 Dec). */
+    current: GameStand | { gameId: string; seq: number; atMs?: undefined } | null;
   };
   /** Since when it hasn't answered, or null. */
   downSinceMs: number | null;
@@ -177,6 +179,13 @@ export function readCloudStats(body: unknown): StatsFacts {
       ? { tripped: wr.tripped, trippedAtMs: isCount(wr.trippedAtMs) ? wr.trippedAtMs : null, top: top ? { statement: top.statement, rows: top.rows, skipped: top.skipped } : null }
       : null,
   };
+}
+
+/** `/api/ping`'s `current`: the Game with where it stands when the cloud says it, else its name alone. */
+export function readCurrentGame(v: unknown): NonNullable<CloudFacts['answer']>['current'] {
+  if (!isObject(v) || typeof v.gameId !== 'string' || !isCount(v.seq)) return null;
+  const told = isCount(v.atMs) && isCount(v.songsCounted) && typeof v.scene === 'string';
+  return told ? (v as unknown as GameStand) : { gameId: v.gameId, seq: v.seq };
 }
 
 export interface ScreenLive {
@@ -249,6 +258,10 @@ export interface World {
   lan: { address: string; iface: string } | null;
   /** The last Game the show reported (this launch or before). */
   lastGame: LastGame | null;
+  /** This laptop's own Game as the engine's journal has it (what it would resume by itself), read while stopped. */
+  ownGame: GameStand | null;
+  /** Admin's manual resume as the link left it (data/link/resume.json), or null. */
+  manualResume: { gameId: string; atMs: number } | null;
   /** The take-over question at the start (E12), or null. */
   takeOver: { game: 'continue' | 'new' } | null;
   windows: AppWindow[];

@@ -30,6 +30,10 @@
       "fixture": "s04-start-failed"
     },
     {
+      "image": "s04b-nothing-to-continue",
+      "fixture": "s04b-nothing-to-continue"
+    },
+    {
       "image": "s05-doors",
       "fixture": "s05-doors"
     },

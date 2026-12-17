@@ -401,14 +401,38 @@ export class JournalError extends Error {
   override name = 'JournalError';
 }
 
+type LastEntry = Pick<JournalEntry, 'gameId' | 'seq' | 'atMs'>;
+
 /**
  * «Continua la partida» with two copies to continue, each by its last entry (undefined: empty): whether `theirs`, the
  * cloud's, goes on rather than `mine`, this laptop's. The same Game: only if it has more entries, so the ones this laptop
  * hasn't uploaded yet are never lost, whatever the clocks say. Another Game: if it was played last.
  */
-export function goesOn(theirs: JournalEntry | undefined, mine: JournalEntry | undefined): boolean {
+export function goesOn(theirs: LastEntry | undefined, mine: LastEntry | undefined): boolean {
   if (!theirs || !mine) return theirs !== undefined;
   return theirs.gameId === mine.gameId ? theirs.seq > mine.seq : theirs.atMs > mine.atMs;
+}
+
+/** Where a Game stands, for a person choosing what to continue (the Mac app's «Continua la partida»): its last entry, and
+ * the round and songs counted. The cloud's `/api/ping` gives its current Game's, to organizers and the laptops. */
+export interface GameStand extends LastEntry {
+  scene: ShowScene;
+  /** The last round started (out of play, the one before), or null before the first Shuffle. */
+  round: { number: number; kind: RoundKind } | null;
+  /** The round being introduced, before its Shuffle. */
+  intro: { number: number; kind: RoundKind } | null;
+  songsCounted: number;
+}
+
+/** `record`'s stand; `atMs`: its last entry's time. */
+export function gameStand(record: GameRecord, atMs: number): GameStand {
+  const { gameId, seq, scene, round, intro } = record;
+  return {
+    gameId, seq, atMs, scene,
+    round: round && { number: round.number, kind: round.kind },
+    intro: scene === 'roundStart' && intro ? { number: intro.round, kind: intro.kind } : null,
+    songsCounted: scene === 'before' || !round ? 0 : round.position + 1,
+  };
 }
 
 /** The record of a Game before its first entry. */

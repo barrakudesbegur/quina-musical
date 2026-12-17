@@ -67,7 +67,7 @@ struct StartSheet: View {
       }
       .formStyle(.grouped)
       .scrollDisabled(true)
-      .frame(height: s.warning == nil ? 170 : 230)
+      .fixedSize(horizontal: false, vertical: true)
     } buttons: {
       Spacer()
       Button(s.cancel, role: .cancel) { store.sheet = nil }.keyboardShortcut(.cancelAction)

@@ -7,7 +7,7 @@ import { fetchJson, isRecord } from '../audio/loader.ts';
 import { plannerWithInputs } from '../audio/plan-inputs.ts';
 import { drumTick } from '../audio/synth/clicks.ts';
 import { indexPools, playableSongs } from '../analysis.ts';
-import { LocalJournal, chooseResume, parseJournalLines, type CloudCopy } from '../journal-store.ts';
+import { LocalJournal, chooseResume, journalPrefix, parseJournalLines, storagePrefix, type CloudCopy } from '../journal-store.ts';
 import { Show, type Effect, type ShowOptions } from '../show/show.ts';
 import type { PrintedCard } from '../game/cards.ts';
 import { randomSeed, secureRandom } from '../rng.ts';
@@ -94,12 +94,12 @@ function checkCardTypes(json: unknown): CardTypeSides[] {
 /**
  * «Continua la partida» found nothing to resume though the cloud has a Game (it couldn't be copied, its last entry is
  * over 12 h old, or it doesn't replay). A new Game in its place would become the cloud's, and the phones would follow it,
- * so the start stops here. The message is the line the Mac app shows («Ha dit: «…»», startFailure.showExitedNote).
+ * so the start stops here (night/main.ts exits with a code of its own, which the Mac app has words for).
  */
 export class NothingToContinue extends Error {
   override name = 'NothingToContinue';
   constructor() {
-    super("no s'ha pogut recuperar cap partida. Per començar de zero: «Cancel·la» i «Partida nova»");
+    super('nothing to continue, though the cloud has a Game: neither its copy nor this laptop\'s can be resumed');
   }
 }
 
@@ -243,12 +243,10 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     const { rt, loader, stems, signatures, blends, preverbs } = core;
     const repertoire = await fetchJson('/api/repertoire').catch(() => null);
     const repertoireName = isRecord(repertoire) && typeof repertoire.name === 'string' && /^[a-z0-9-]+$/.test(repertoire.name) ? repertoire.name : 'default';
-    // Storage is per repertoire (the relay's --repertoire): ids restart at 1 in every repertoire. The default repertoire
-    // keeps the original key names, so what is already stored stays.
-    if (repertoireName !== 'default') core.storagePrefix = `mixer.${repertoireName}`;
+    core.storagePrefix = storagePrefix(repertoireName);
     // The Game journal: kept in the host's storage so a restart resumes the Game. A test show with a fixed Queue or
     // without a journal keeps it in memory only; `fresh` starts a new Game (the old journal stays).
-    core.journal = new LocalJournal(options.journal ? host.storage : null, `${core.storagePrefix}.journal`);
+    core.journal = new LocalJournal(options.journal ? host.storage : null, journalPrefix(repertoireName));
     const songs = playableSongs(await fetchJson('/analysis/index.json'));
     let cards: readonly PrintedCard[] = [];
     try {

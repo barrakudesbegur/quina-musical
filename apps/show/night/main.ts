@@ -40,7 +40,7 @@ import { mediaRoutes } from '../relay/media-routes.ts';
 import { relayCli, relayOptions, startRelay } from '../relay/server.ts';
 import { REPO } from '../relay/repertoire.ts';
 import { ActivityLog } from './activity-log.ts';
-import { SHOW_HEARTBEAT_MS, audioStallOf, continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
+import { NOTHING_TO_CONTINUE_EXIT, SHOW_HEARTBEAT_MS, audioStallOf, continuedFrom, listenUnix, readDown, readLines, showSocketFile, takeShowLock, writeLine, type ShowDown, type ShowUp } from './ipc.ts';
 import { nodeStretchPool } from './stretch-pool.ts';
 
 /** The limiter's look-ahead in node-web-audio-api 2.3.0 (384 frames at 48 kHz, measured; Chrome's is 6 ms). */
@@ -55,10 +55,10 @@ const supervisors = new Set<net.Socket>();
 const up = (message: ShowUp): void => {
   for (const socket of supervisors) writeLine(socket, message);
 };
-const fail = (message: string): never => {
+const fail = (message: string, code = 1): never => {
   console.error(`show: ${message}`);
   up({ type: 'error', message });
-  process.exit(1);
+  process.exit(code);
 };
 
 const homeArg = cli.value('--home', '');
@@ -270,7 +270,7 @@ try {
   announceGame();
   if (resumed) console.log(`show: resumed ${resumed.from === 'cloud' ? 'from the cloud' : 'from this laptop'}: round ${resumed.round.number}, song ${resumed.round.position + 1}`);
 } catch (error) {
-  fail(error instanceof NothingToContinue ? error.message : `the engine did not start: ${error instanceof Error ? error.message : String(error)}`);
+  fail(`the engine did not start: ${error instanceof Error ? error.message : String(error)}`, error instanceof NothingToContinue ? NOTHING_TO_CONTINUE_EXIT : 1);
 }
 // The machine starts locked; the show process unlocks it itself once its audio runs (the page's «Start show»).
 const unlock = () => engine.send('unlock');

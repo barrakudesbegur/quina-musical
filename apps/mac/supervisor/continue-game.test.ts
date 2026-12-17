@@ -12,9 +12,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { WebSocketServer } from 'ws';
 import { PROTOCOL_VERSION, type AppCommand } from '@quina/protocol';
-import { runningShowPid } from '../../show/night/ipc.ts';
+import { NOTHING_TO_CONTINUE_EXIT, runningShowPid } from '../../show/night/ipc.ts';
 import { FAKE_SHOW, scratch } from './children/fake-show.ts';
 import { FakeHid } from './wii/fake-hid.ts';
+import type { World } from './world.ts';
 
 const LINK_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-link-'));
 process.env.QUINA_LINK_DIR = LINK_DIR;
@@ -63,7 +64,7 @@ async function fakeCloud(o: { current?: boolean; answers?: boolean } = {}) {
 }
 
 /** Starts the show on a laptop whose link folder is empty; what the show found as it started, and how long it took. */
-async function start(cloudPort: number, command: Extract<AppCommand, { cmd: 'start' }>, relayPort: number, waits: object = {}) {
+async function start(cloudPort: number, command: Extract<AppCommand, { cmd: 'start' }>, relayPort: number, waits: object = {}, before: (s: { home: string; repo: string }) => void = () => {}) {
   for (const f of fs.readdirSync(LINK_DIR)) fs.rmSync(path.join(LINK_DIR, f), { recursive: true });
   const s = scratch();
   const found = path.join(s.base, 'found.json');
@@ -74,18 +75,21 @@ ${FAKE_SHOW}`);
   fs.mkdirSync(path.join(s.repo, 'apps/cloud/laptop'), { recursive: true });
   fs.writeFileSync(path.join(s.repo, 'apps/cloud/laptop/main.ts'), 'setInterval(() => {}, 1000);\n');
   fs.writeFileSync(path.join(s.repo, 'apps/cloud/.env.link'), `QUINA_CLOUD_URL=ws://127.0.0.1:${cloudPort}/ws/show\nCF_ACCESS_CLIENT_ID=test.access\nCF_ACCESS_CLIENT_SECRET=test-secret\n`);
+  before(s);
   const lines: string[] = [];
   const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: relayPort, log: (l) => lines.push(l), onExit: () => {}, hid: async () => new FakeHid(), waits });
   const started = (sup as unknown as { startShow(game: string, takeOver: boolean): Promise<void> }).startShow.bind(sup);
   try {
     // A supervisor's start reads the laptop and asks the cloud; the laptop's setup (its media) isn't what's tested.
     await sup.start(async () => ({ clients: () => [], broadcast: () => {}, close: async () => {} }));
+    const { world } = sup as unknown as { world: World };
+    const { ownGame } = world;
     const t0 = Date.now();
     void started(command.game, command.takeOver);
     assert.ok(await until(() => fs.existsSync(found), 20_000), `the show starts\n${lines.join('\n')}`);
     const ms = Date.now() - t0;
-    await sleep(100);
-    return { ms, lines, ...(JSON.parse(fs.readFileSync(found, 'utf8')) as { args: string[]; current: string | null; journal: string | null }) };
+    await until(() => world.life.kind === 'startFailed', command.game === 'continue' ? 1500 : 0);
+    return { ms, lines, ownGame, life: world.life, ...(JSON.parse(fs.readFileSync(found, 'utf8')) as { args: string[]; current: string | null; journal: string | null }) };
   } finally {
     await (sup as unknown as { stopProcesses(): Promise<void> }).stopProcesses();
     await sup.shutdown('quit');
@@ -104,6 +108,26 @@ test("«Continua la partida» on a spare laptop: the cloud's Game is in the link
     assert.deepEqual(r.journal?.trim().split('\n').map((l) => JSON.parse(l) as unknown), NIGHT);
     assert.ok(r.args.includes('--continue'), r.args.join(' '));
     assert.deepEqual(cloud.hellos, [null], "its hello names no Game: the cloud's current one can't change");
+  } finally {
+    await cloud.close();
+  }
+});
+
+test('nothing to resume: the start stops with its own words; and the Game this laptop has is read from its journal', { timeout: 60_000 }, async () => {
+  const cloud = await fakeCloud();
+  try {
+    const r = await start(cloud.port, CONTINUE, 5976, {}, ({ home, repo }) => {
+      const main = path.join(repo, 'apps/show/night/main.ts');
+      fs.writeFileSync(main, fs.readFileSync(main, 'utf8').replace('const args = process.argv.slice(2);', `process.exit(${NOTHING_TO_CONTINUE_EXIT});`));
+      // As the engine keeps it (journal-store.ts, file-store.ts).
+      const dir = path.join(home, 'engine', '2026');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'mixer.2026.journal.current'), 'g-night');
+      fs.writeFileSync(path.join(dir, 'mixer.2026.journal.g-night'), JSON.stringify(NIGHT));
+    });
+    assert.ok(r.life.kind === 'startFailed', r.life.kind);
+    assert.deepEqual([r.life.failed, r.life.why], ['show', { kind: 'nothingToContinue' }]);
+    assert.deepEqual(r.ownGame, { gameId: 'g-night', seq: 2, atMs: NIGHT[1]!.atMs, scene: 'before', round: null, intro: null, songsCounted: 0 });
   } finally {
     await cloud.close();
   }

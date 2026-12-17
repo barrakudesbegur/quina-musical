@@ -37,12 +37,14 @@ import {
   recordInPlay,
   emptyRecord,
   extendJournal,
+  gameStand,
   replayJournal,
   type ClockPong,
   type CommandRejected,
   type GamePlan,
   type PublicPlan,
   type GameRecord,
+  type GameStand,
   type IncomingEvent,
   type JournalEntry,
   type RelayClients,
@@ -1414,11 +1416,22 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { ok: true };
   }
 
-  /** The cloud's clock, edition and current Game (the laptop's preflight). */
-  ping(): { nowMs: number; edition: string; current: { gameId: string; seq: number } | null } {
+  /** The cloud's clock, edition and current Game (the laptop's preflight), with where it stands: the Mac app names it
+   * before a start that continues it. One row read, the Game's last entry's time; without it, the Game alone. */
+  ping(): { nowMs: number; edition: string; current: { gameId: string; seq: number } | GameStand | null } {
     this.counted();
     const game = this.room.game;
-    return { nowMs: Date.now(), edition: this.env.EDITION, current: game && game.seq > 0 ? { gameId: game.gameId, seq: game.seq } : null };
+    let current: { gameId: string; seq: number } | GameStand | null = null;
+    if (game && game.seq > 0) {
+      current = { gameId: game.gameId, seq: game.seq };
+      try {
+        const [last] = this.rows('SELECT at_ms FROM journal WHERE game_id = ? AND seq = ?', game.gameId, game.seq);
+        if (last) current = gameStand(game, Number(last.at_ms));
+      } catch (error) {
+        this.logEvery('ping', `the current Game's last entry wasn't read (its place isn't said): ${errorText(error)}`);
+      }
+    }
+    return { nowMs: Date.now(), edition: this.env.EDITION, current };
   }
 
   // ---- ordering through comandes (D401, D403, D404): Admin's «Comandes» panel (/ordering.json is D1's) ----

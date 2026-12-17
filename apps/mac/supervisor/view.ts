@@ -6,8 +6,9 @@ import {
   type AppComandament, type AppComprovacions, type AppEstat, type AppLevel, type AppLight, type AppLightId, type AppMenuEntry, type AppPane,
   type AppPantalles, type AppPicker, type AppScreenRow, type AppSettings, type AppSo, type AppStartSheet, type AppStateName, type AppStep,
   type AppStepGroup, type AppView, type AppAdreces, type AppCalibrateSheet, type AppAudioDevice, APP_PANES, type AppSetupStepId,
-  APP_CHECKLIST,
+  APP_CHECKLIST, goesOn, type GameStand,
 } from '@quina/protocol';
+import { ENGINE } from '../../show/engine/src/config.ts';
 import { T, gb, percent, roundName, songsCounted, ago } from './strings.ts';
 import { lagFromCalibration, screenDelayMs, screenLag, soundMs } from './screens.ts';
 import {
@@ -492,6 +493,7 @@ function startStepDetail(w: World, id: (typeof START_STEPS)[number], run: StepRu
       case 'portTaken': return T.startFailure.portTaken(why.port);
       case 'showExited': return T.startFailure.showExited;
       case 'showSlow': return T.startFailure.showSlow(why.seconds);
+      case 'nothingToContinue': return T.startFailure.nothingToContinue;
       case 'noOutput': return T.startFailure.noOutput(why.name);
       case 'caffeinate': return T.startFailure.caffeinate;
     }
@@ -609,6 +611,7 @@ function estat(w: World, s: AppStateName, banners: AppBanner[], lights: AppLight
       : why.kind === 'showExited' ? T.startFailure.showExitedNote(why.line)
       : why.kind === 'showSlow' ? T.startFailure.showSlowNote
       : why.kind === 'noOutput' ? T.startFailure.noOutputNote
+      : why.kind === 'nothingToContinue' ? T.startFailure.nothingToContinueNote
       : why.message;
   }
   const buttons: AppButton[] = s === 'notSetUp' ? [button(T.prepare, cmd({ cmd: 'prepare' }), { style: 'prominent' }), button(T.recheck, cmd({ cmd: 'recheck' }))]
@@ -655,7 +658,7 @@ function gameSection(w: World, s: AppStateName): NonNullable<AppEstat['game']> {
   };
 }
 
-const localGameId = (w: World): string | null => w.link.status?.gameId ?? w.lastGame?.gameId ?? null;
+const localGameId = (w: World): string | null => w.link.status?.gameId ?? (w.life.kind === 'stopped' ? w.ownGame?.gameId : null) ?? w.lastGame?.gameId ?? null;
 
 function cloudGame(w: World): string {
   const a = w.cloud.answer;
@@ -664,18 +667,41 @@ function cloudGame(w: World): string {
   return a.current.gameId === localGameId(w) ? T.game.cloudSame : T.game.cloudOther(a.current.seq);
 }
 
+/**
+ * The Game «Continua la partida» resumes, as the engine will choose it (journal-store.ts chooseResume): Admin's manual
+ * resume when it came after this laptop's last entry, else the later of this laptop's Game and the cloud's (goesOn). Null
+ * when the app can't tell: an older cloud doesn't say where its Game stands.
+ */
+function continued(w: World): GameStand | null {
+  const own = w.ownGame;
+  const current = w.cloud.answer?.ok ? w.cloud.answer.current : null;
+  const theirs = current?.atMs === undefined ? null : current;
+  if (w.manualResume && (!own || w.manualResume.atMs > own.atMs)) return theirs?.gameId === w.manualResume.gameId ? theirs : null;
+  if (!current) return own;
+  if (theirs) return goesOn(theirs, own ?? undefined) ? theirs : own;
+  return own && own.gameId === current.gameId && own.seq >= current.seq ? own : null;
+}
+
+const describeStand = (g: GameStand, w: World): string =>
+  describeGame({ ...g, round: g.round ?? { number: 0, kind: 'normal' }, status: 'idle', paused: false, held: false, audioStalled: false, roundsInPlan: w.setup.plan.rounds });
+
 function startSheet(w: World): AppStartSheet | null {
   const current = w.cloud.answer?.ok ? w.cloud.answer.current : null;
   if (!w.lastGame && !current) return null;
-  const differs = Boolean(w.lastGame && current && current.gameId !== localGameId(w));
+  const differs = Boolean((w.ownGame ?? w.lastGame) && current && current.gameId !== localGameId(w));
+  const game = continued(w);
+  // Over 12 h old, the engine resumes neither: «Partida nova» is what's left.
+  const old = game !== null && w.nowMs - game.atMs > ENGINE.resumeWithinMs;
+  const place = game ? T.startSheet.stands(describeStand(game, w), w.nowMs - game.atMs) : null;
+  const how = differs ? T.startSheet.continueLatest : !w.ownGame && !w.lastGame ? T.startSheet.cloudOnly : null;
   return {
     title: T.startSheet.title,
     label: T.startSheet.label,
     options: [
-      { game: 'continue', title: T.startSheet.continue, detail: w.lastGame ? describeGame(w.lastGame) : T.startSheet.cloudOnly },
+      { game: 'continue', title: T.startSheet.continue, detail: [place, how].filter(Boolean).join('\n') || (w.lastGame ? describeGame(w.lastGame) : T.startSheet.cloudOnly) },
       { game: 'new', title: T.startSheet.fresh, detail: T.startSheet.freshDetail },
     ],
-    selected: differs ? 'new' : 'continue',
+    selected: old ? 'new' : 'continue',
     warning: differs ? T.startSheet.cloudDiffers : null,
     cancel: T.common.cancel,
     confirm: T.startSheet.confirm,

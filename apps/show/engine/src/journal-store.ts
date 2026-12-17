@@ -20,6 +20,11 @@ const isEntry = (value: unknown): value is JournalEntry => {
   return typeof e.gameId === 'string' && Number.isInteger(e.seq) && typeof e.atMs === 'number' && typeof e.kind === 'string';
 };
 
+/** Storage is per repertoire (the relay's --repertoire; ids restart at 1 in every one). The default one keeps the original
+ * key names, so what is already stored stays. */
+export const storagePrefix = (repertoire: string): string => (repertoire === 'default' ? 'mixer' : `mixer.${repertoire}`);
+export const journalPrefix = (repertoire: string): string => `${storagePrefix(repertoire)}.journal`;
+
 export class LocalJournal {
   readonly storage: KeyValueStorage | null;
   readonly prefix: string;

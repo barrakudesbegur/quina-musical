@@ -52,6 +52,9 @@ export type ShowUp =
    * alive or not. */
   | { type: 'audioStall'; sinceMs: number | null };
 
+/** The show process's exit code when it was told to continue a Game (`--continue`) and has none to resume. */
+export const NOTHING_TO_CONTINUE_EXIT = 4;
+
 /** How often the show says `heartbeat`. */
 export const SHOW_HEARTBEAT_MS = 1000;
 

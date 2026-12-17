@@ -6,18 +6,20 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_CHECKLIST, APP_PROTOCOL_VERSION, activityCommandFields, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
+import { APP_CHECKLIST, APP_PROTOCOL_VERSION, activityCommandFields, gameStand, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
 import { fetchCloudGame } from '../../cloud/laptop/link.ts';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
 import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
 import { playableSongs } from '../../show/engine/src/analysis.ts';
+import { FileStore } from '../../show/engine/src/hosts/node/file-store.ts';
+import { LocalJournal, journalPrefix } from '../../show/engine/src/journal-store.ts';
 import { defaultRouteInterface, lanAddresses } from '../../show/relay/lan.ts';
 import { LINK, NIGHT_REPERTOIRE, REPO, ROOT, availableRepertoires, loadRepertoire } from '../../show/relay/repertoire.ts';
 import { forkChild, keepAwake, type Child } from './children/children.ts';
 import { ShowProcess, keepAwakeForShow, type ShowAnswer, type ShowReady } from './children/show.ts';
 import { SHOW_SILENT_MS, SHOW_TERM_GRACE_MS, SHOW_WATCH_TICK_MS, SOUND_ANSWER_MS, STALL_RESTART_MS, STALL_SOUND_MS, ShowWatch, StallWatch, type WatchTime } from './children/show-watch.ts';
-import type { ShowUp } from '../../show/night/ipc.ts';
+import { NOTHING_TO_CONTINUE_EXIT, type ShowUp } from '../../show/night/ipc.ts';
 import { ActivityLog, type ActivityFields } from '../../show/night/activity-log.ts';
 import { RelayClient } from './relay-client.ts';
 import { appendPreset, readPresets } from './presets.ts';
@@ -32,7 +34,7 @@ import { LINK_SILENT_MS, audioClock, failures, kindWord, levelFromDb, stateName,
 import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
-  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, readCloudStats, stepToRun, toUpload,
+  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, readCloudStats, readCurrentGame, stepToRun, toUpload,
   type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
@@ -311,6 +313,8 @@ export class Supervisor {
       preflight: { checks: null, atMs: null, running: false, scope: 'stopped' },
       lan: null,
       lastGame: readJson(this.lastGameFile()) as LastGame | null,
+      ownGame: null,
+      manualResume: null,
       takeOver: null,
       windows: [],
     };
@@ -476,9 +480,24 @@ export class Supervisor {
     this.useCredentials();
     this.world.setup = await detectSetup(this.places());
     this.world.presets = readPresets(this.repo, this.root);
+    if (this.world.life.kind === 'stopped') this.readOwnGame();
     this.pushScreens();
     this.changed();
     if (preflight && isSetUp(this.world.setup) && this.world.life.kind === 'stopped') void this.preflight();
+  }
+
+  /** What «Continua la partida» would find on this laptop (chooseResume's own journal and Admin's manual resume), for the
+   * start sheet to name the Game it resumes. Nothing readable: none. */
+  private readOwnGame(): void {
+    this.world.ownGame = null;
+    const resume = readJson(path.join(LINK, 'resume.json')) as { gameId?: unknown; atMs?: unknown } | null;
+    this.world.manualResume = typeof resume?.gameId === 'string' && typeof resume.atMs === 'number' ? { gameId: resume.gameId, atMs: resume.atMs } : null;
+    const { name } = loadRepertoire(this.world.settings.repertoire);
+    const dir = path.join(this.home, 'engine', name);
+    if (!fs.existsSync(dir)) return;
+    const own = new LocalJournal(new FileStore(dir), journalPrefix(name)).resume(Date.now(), Infinity);
+    const last = own.ok ? own.entries.at(-1) : undefined;
+    if (own.ok && last) this.world.ownGame = gameStand(own.record, last.atMs);
   }
 
   /** The key, else `.env.link` (cloud-key.ts credentials): the cloud's origin, the headers, the children's env. */
@@ -1040,7 +1059,6 @@ export class Supervisor {
       this.record({ kind: 'cloud.reachable', failedPolls: before });
     }
     if (ping) this.keyPinged(ping.status);
-    const p = ping?.body as { current?: { gameId: string; seq: number } | null } | null;
     // Not asked this time: the last answer's usage, link and write breaker stand (unknown while the cloud is down).
     const prev = this.world.cloud.answer;
     const unknown = { usage: null, linkOnline: null, writes: null };
@@ -1062,7 +1080,7 @@ export class Supervisor {
       edition: (health.body as { edition?: string } | null)?.edition ?? null,
       ms: health.ms,
       ...statsFacts,
-      current: ping?.ok ? p?.current ?? null : null,
+      current: ping?.ok ? readCurrentGame((ping.body as { current?: unknown } | null)?.current) : null,
     };
     this.world.cloud.downSinceMs = health.ok ? null : this.world.cloud.downSinceMs ?? Date.now();
     this.changed();
@@ -1334,6 +1352,7 @@ export class Supervisor {
       const exited = show.exited;
       if (!exited) await show.stop(2000);
       this.show = null;
+      if (exited && show.exitCode === NOTHING_TO_CONTINUE_EXIT) return { kind: 'nothingToContinue' };
       return exited ? { kind: 'showExited', code: null, line: show.lastLine() } : { kind: 'showSlow', seconds: Math.round(SHOW_READY_TIMEOUT_MS / 1000) };
     }
     this.adoptShow(show, ready);

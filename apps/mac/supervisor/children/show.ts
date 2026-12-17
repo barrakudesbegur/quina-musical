@@ -55,6 +55,8 @@ export class ShowProcess {
   private pending = new Map<string, (ack: ShowAnswer) => void>();
   private nextId = 1;
   private gone = false;
+  /** Its exit code once it exited, when this supervisor started it (null: a signal, or not known). */
+  exitCode: number | null = null;
   private goneListeners = new Set<() => void>();
   private watch: NodeJS.Timeout;
   /** The log's size when this process started: its own lines come after. */
@@ -102,7 +104,10 @@ export class ShowProcess {
     child.unref();
     if (!child.pid) throw new Error('the show process did not start');
     const show = new ShowProcess(child.pid, o.home, logFile, logFrom);
-    child.once('exit', () => show.markGone());
+    child.once('exit', (code) => {
+      show.exitCode = code;
+      show.markGone();
+    });
     show.connect();
     return show;
   }
