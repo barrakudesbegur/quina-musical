@@ -1,4 +1,4 @@
-// The main window's content (D357, D369): a sidebar with six grouped-Form panes, like System Settings. Lifted from
+// The main window's content (D357, D369): a sidebar with grouped-Form panes, like System Settings. Lifted from
 // the mockups' throwaway Views.swift (temp/mac-app/mockups/render/src), their scenario data replaced by the AppView.
 // Standard controls, but for the toolbar's button (ToolbarButtonStyle); every word, symbol and enabled flag comes from
 // the view.
@@ -236,14 +236,12 @@ struct MainContent: View {
     NavigationSplitView {
       List(selection: Binding(get: { Optional(store.pane) }, set: { if let p = $0 { store.pane = p } })) {
         if let v = store.view {
-          ForEach(v.sidebar) { item in
-            HStack {
-              Label(item.title, systemImage: item.symbol)
-              Spacer()
-              if let mark = item.mark { LevelSymbol(level: mark).imageScale(.small) }
-            }
-            .tag(item.pane)
-          }
+          // The show's panes, then the app's own, apart.
+          Section { ForEach(v.showPanes) { SidebarRow(item: $0) } }
+          // The badge leads to Configuració: on the pane itself its first section says it, and the selection's own
+          // colour would swallow the badge's.
+          let update = store.pane == .configuracio ? nil : v.updates.words.available(store.updates.found)
+          Section { ForEach(v.appPanes) { SidebarRow(item: $0, update: update) } }
         }
       }
       .navigationSplitViewColumnWidth(min: 190, ideal: 200)
@@ -257,6 +255,7 @@ struct MainContent: View {
           case .comandament: ComandamentPane(v: v, store: store)
           case .so: SoPane(v: v, store: store)
           case .comprovacions: ComprovacionsPane(v: v, store: store)
+          case .configuracio: ConfiguracioPane(v: v, store: store)
           }
         } else {
           OwnMessagePane(message: store.ownMessage)
@@ -277,6 +276,26 @@ struct MainContent: View {
     guard let v = store.view else { return Text(verbatim: "") }
     guard let level = v.subtitleLevel else { return Text(verbatim: v.subtitle) }
     return Text("\(Text(Image(systemName: level.symbol)).foregroundStyle(level.color)) \(v.subtitle)")
+  }
+}
+
+extension AppView {
+  var showPanes: [SidebarItem] { sidebar.filter { $0.pane != .configuracio } }
+  var appPanes: [SidebarItem] { sidebar.filter { $0.pane == .configuracio } }
+}
+
+struct SidebarRow: View {
+  let item: AppView.SidebarItem
+  /// A new version's words (Configuració only): the badge.
+  var update: String? = nil
+  var body: some View {
+    HStack {
+      Label(item.title, systemImage: item.symbol)
+      Spacer()
+      if let mark = item.mark { LevelSymbol(level: mark).imageScale(.small) }
+      if let update { UpdateSymbol().imageScale(.small).accessibilityLabel(update) }
+    }
+    .tag(item.pane)
   }
 }
 

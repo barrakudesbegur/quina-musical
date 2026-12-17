@@ -1,12 +1,13 @@
-// The Snapshot hook (plan §1.6), for tests and agents: renders the main window (with its sheet or alert), the
-// Settings window, or the menu-bar menu and icon to files, with no Screen Recording permission: the windows draw
+// The Snapshot hook (plan §1.6), for tests and agents: renders the main window (with its sheet or alert), or
+// the menu-bar menu and icon to files, with no Screen Recording permission: the windows draw
 // themselves into a bitmap (cacheDisplay) while kept off every screen. Three uses:
 //   --fixture <name|file> [--pane <pane>] [--open <what>] [--appearance light|dark] --snapshot <file.png>
 //   --snapshot-index <dir>      every image fixtures/index.json lists, light and dark, then quit
 //   --snapshot-dir <dir>        the live app: the window after every view from the supervisor, and the menu
 // `--open` takes index.json's words: sheet:start, sheet:calibrate:<n>, sheet:addProjector, sheet:<path to a button>,
-// alert:<path to a button>, alert:menu.quit, alert:so.output[<option title>], prompt, settings, menu,
-// copied:<address row id>, scrolledToBottom, swift:inputMonitoring, swift:cloudKeyRefused.
+// alert:<path to a button>, alert:menu.quit, alert:so.output[<option title>], prompt, menu,
+// updates:<state> (Sparkle's, which no view carries: `updateState`), copied:<address row id>, scrolledToBottom,
+// swift:inputMonitoring, swift:cloudKeyRefused.
 import AppKit
 import ObjectiveC
 import QuartzCore
@@ -63,14 +64,13 @@ final class Snapshotter {
     let fixture = try JSONDecoder().decode(AppFixture.self, from: Data(contentsOf: job.fixture))
     let appearance = NSAppearance(named: job.look == .dark ? .darkAqua : .aqua)
     NSApp.appearance = appearance
-    let controller = Controller()
+    let controller = Controller(updates: UpdateModel(installed: Self.installedVersion))
     controller.store.drawsAsKey = true
     controller.offscreen = true
     defer {
-      for w in [controller.main.window, controller.settings.window] {
-        for s in w.sheets { w.endSheet(s) }
-        w.orderOut(nil)
-      }
+      let w = controller.main.window
+      for s in w.sheets { w.endSheet(s) }
+      w.orderOut(nil)
     }
     controller.show(fixture: fixture.view)
     if let pane = job.pane { controller.store.pane = pane }
@@ -89,13 +89,6 @@ final class Snapshotter {
     }
     if open == "menu" {
       try Self.writeMenu(fixture.view, look: job.look, to: job.out)
-      return
-    }
-    if open == "settings" {
-      controller.settings.update(title: fixture.view.settings.title)
-      controller.settings.showOffscreen()
-      try await settle()
-      try write(Self.image(of: controller.settings.window, toolbar: nil), to: job.out)
       return
     }
     controller.main.show()
@@ -124,8 +117,39 @@ final class Snapshotter {
 
   enum OpenError: Error { case unknown(String), notFound(String) }
 
+  /// The images' installed version, whatever this build's is.
+  static let installedVersion = "0.1.22"
+
+  /// Every state of «Actualitzacions», by the name after `updates:`.
+  static func updateState(_ name: String, in model: UpdateModel) -> Bool {
+    let new = FoundUpdate(version: "0.1.23", notes: "Quina Musical 0.1.23 per a Mac (1a2b3c4d).")
+    let checked = Calendar.current.date(bySettingHour: 18, minute: 5, second: 0, of: Date()) ?? Date()
+    let phase: UpdatePhase
+    switch name {
+    case "never": return true
+    case "upToDate": model.answered(nil, at: checked); return true
+    case "checking": model.phase = .checking; return true
+    case "failedCheck": model.phase = .failed(UpdateFailure(step: .check, reason: .network)); return true
+    case "available": phase = .idle
+    case "downloading": phase = .downloading(done: 36_400_000, total: 88_300_000)
+    case "extracting": phase = .extracting(0.7)
+    case "ready": phase = .ready
+    case "installing": phase = .installing
+    case "failedDownload": phase = .failed(UpdateFailure(step: .download, reason: .network))
+    case "failedInstall": phase = .failed(UpdateFailure(step: .install, reason: .damaged))
+    default: return false
+    }
+    model.answered(new, at: checked)
+    model.phase = phase
+    return true
+  }
+
   static func open(_ open: String, in c: Controller, view v: AppView) throws {
     if open.isEmpty { return }
+    if open.hasPrefix("updates:") {
+      guard updateState(String(open.dropFirst(8)), in: c.store.updates) else { throw OpenError.unknown(open) }
+      return
+    }
     if open == "prompt" || open == permissionAlert || open == signInAgainAlert { c.apply(v); return }
     if open == "scrolledToBottom" { c.store.scrolledToBottom = true; return }
     if open.hasPrefix("copied:") {
@@ -212,7 +236,14 @@ final class Snapshotter {
     guard let rep = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { return nil }
     root.cacheDisplay(in: root.bounds, to: rep)
     if #available(macOS 26, *) {
+      // The main window only (it has a title in its toolbar): a sheet's Form draws itself.
+      let titles = all(root, "NSToolbarTitleView")
+      if !titles.isEmpty, let ns = NSGraphicsContext(bitmapImageRep: rep) {
+        fill(root.bounds, in: root, ns.cgContext)
+        for scroll in all(root, "HostingScrollView") { (scroll as? NSScrollView)?.documentView.map { drawThroughLayers($0, in: root, onto: rep) } }
+      }
       drawGlass(in: root, toolbar: toolbar, onto: rep)
+      for title in titles { drawThroughLayers(title, in: root, onto: rep) }
       drawAlertContent(in: root, onto: rep)
     }
     return rep.cgImage
@@ -233,6 +264,115 @@ final class Snapshotter {
       if let image = layerImage(of: content) { ns.cgContext.draw(image, in: content.convert(content.bounds, to: root)) }
     }
     NSGraphicsContext.restoreGraphicsState()
+  }
+
+  /// A pane's grouped Form, or the window's title, through its layers over the window's background: on macOS 27
+  /// cacheDisplay leaves them all blank while the toolbar's button is prominent (its tinted glass).
+  private static func drawThroughLayers(_ view: NSView, in root: NSView, onto rep: NSBitmapImageRep) {
+    guard let ns = NSGraphicsContext(bitmapImageRep: rep),
+          let image = visibleLayerImage(of: view, scale: CGFloat(rep.pixelsWide) / rep.size.width) else { return }
+    let rect = view.convert(shown(view), to: root)
+    fill(rect, in: root, ns.cgContext)
+    ns.cgContext.draw(image, in: rect)
+  }
+
+  private static func fill(_ rect: NSRect, in root: NSView, _ ctx: CGContext) {
+    root.effectiveAppearance.performAsCurrentDrawingAppearance {
+      ctx.setFillColor(NSColor.windowBackgroundColor.cgColor)
+      ctx.fill(rect)
+    }
+  }
+
+  /// Every view of this class under `root`, itself included.
+  private static func all(_ root: NSView, _ className: String) -> [NSView] {
+    (String(describing: type(of: root)) == className ? [root] : []) + root.subviews.flatMap { all($0, className) }
+  }
+
+  /// A view that doesn't clip can say more than its own bounds is visible.
+  private static func shown(_ view: NSView) -> NSRect { view.visibleRect.intersection(view.bounds) }
+
+  /// The part of `view` that shows, drawn through its layers without their materials (they come out as black boxes).
+  /// `under` draws in the view's own coordinates first.
+  private static func visibleLayerImage(of view: NSView, scale: CGFloat, under: (NSGraphicsContext) -> Void = { _ in }) -> CGImage? {
+    let visible = shown(view)
+    guard visible.width > 0, visible.height > 0, let layer = view.layer,
+          let ctx = CGContext(data: nil, width: Int(visible.width * scale), height: Int(visible.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    ctx.scaleBy(x: scale, y: scale)
+    if view.isFlipped {
+      ctx.translateBy(x: 0, y: visible.height)
+      ctx.scaleBy(x: 1, y: -1)
+    }
+    ctx.translateBy(x: -visible.minX, y: -visible.minY)
+    var hidden: [CALayer] = []
+    func hideMaterials(_ l: CALayer) {
+      if !l.isHidden, l.delegate is NSVisualEffectView || String(describing: type(of: l)).contains("Backdrop") { l.isHidden = true; hidden.append(l) }
+      l.sublayers?.forEach(hideMaterials)
+    }
+    hideMaterials(layer)
+    let filled = fillVibrant(layer, in: view)
+    under(NSGraphicsContext(cgContext: ctx, flipped: view.isFlipped))
+    layer.render(in: ctx)
+    hidden.forEach { $0.isHidden = false }
+    filled.forEach { $0.0.fillColor = $0.1 }
+    return ctx.makeImage()
+  }
+
+  /// A symbol's colours in a sidebar are shapes the window server fills with a colour matrix of what's behind them,
+  /// which a layer drawn by itself leaves white: those shapes filled with the matrix's answer for the window's
+  /// background. Returns each with the fill it had.
+  private static func fillVibrant(_ root: CALayer, in view: NSView) -> [(CAShapeLayer, CGColor?)] {
+    var behind: [CGFloat] = [1, 1, 1, 1]
+    view.effectiveAppearance.performAsCurrentDrawingAppearance {
+      if let c = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) { behind = [c.redComponent, c.greenComponent, c.blueComponent, 1] }
+    }
+    var changed: [(CAShapeLayer, CGColor?)] = []
+    func visit(_ l: CALayer) {
+      if let filter = l.filters?.first as? NSObject, String(describing: filter) == "vibrantColorMatrix", let value = filter.value(forKey: "inputColorMatrix") as? NSValue {
+        var m = [Float](repeating: 0, count: 20)
+        var size = 0
+        NSGetSizeAndAlignment(value.objCType, &size, nil)
+        if size == MemoryLayout<Float>.size * m.count { value.getValue(&m, size: size) }
+        func channel(_ row: Int) -> CGFloat {
+          var sum = CGFloat(m[row * 5 + 4])
+          for i in 0..<4 { sum += CGFloat(m[row * 5 + i]) * behind[i] }
+          return min(max(sum, 0), 1)
+        }
+        let color = CGColor(srgbRed: channel(0), green: channel(1), blue: channel(2), alpha: 1)
+        for case let shape as CAShapeLayer in l.sublayers ?? [] {
+          changed.append((shape, shape.fillColor))
+          shape.fillColor = color
+        }
+      }
+      l.sublayers?.forEach(visit)
+    }
+    visit(root)
+    return changed
+  }
+
+  /// The sidebar's words and symbols take their colour from the window server too (drawn by themselves they're black):
+  /// each one again in the label colour, or white on the selected row.
+  private static func drawSidebarWords(of table: NSTableView, in root: NSView, scale: CGFloat, onto ctx: CGContext) {
+    func inks(_ l: CALayer) -> [CALayer] {
+      (["ImageLayer", "CGDrawingLayer"].contains(String(describing: type(of: l))) ? [l] : []) + (l.sublayers ?? []).flatMap(inks)
+    }
+    for row in 0..<table.numberOfRows {
+      guard let rowView = table.rowView(atRow: row, makeIfNecessary: false), let rowLayer = rowView.layer else { continue }
+      var color = CGColor.white
+      if !table.selectedRowIndexes.contains(row) { root.effectiveAppearance.performAsCurrentDrawingAppearance { color = NSColor.labelColor.cgColor } }
+      for ink in inks(rowLayer) where !ink.bounds.isEmpty {
+        guard let c = CGContext(data: nil, width: Int(ceil(ink.bounds.width * scale)), height: Int(ceil(ink.bounds.height * scale)), bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+        c.scaleBy(x: scale, y: scale)
+        c.translateBy(x: 0, y: ink.bounds.height)
+        c.scaleBy(x: 1, y: -1)
+        ink.render(in: c)
+        c.setBlendMode(.sourceIn)
+        c.setFillColor(color)
+        c.fill(ink.bounds)
+        if let image = c.makeImage() { ctx.draw(image, in: rowView.convert(ink.convert(ink.bounds, to: rowLayer), to: root)) }
+      }
+    }
   }
 
   /// Liquid Glass (macOS 26+: the sidebar) is the window server's material, and the lists inside it draw only
@@ -260,43 +400,29 @@ final class Snapshotter {
         contentRep.draw(in: content.convert(content.bounds, to: root), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
       }
       for table in all(g).compactMap({ $0 as? NSTableView }) {
-        let visible = table.visibleRect
-        guard visible.width > 0, visible.height > 0, let layer = table.layer,
-              let ctx = CGContext(data: nil, width: Int(visible.width * scale), height: Int(visible.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
-        ctx.scaleBy(x: scale, y: scale)
-        if table.isFlipped {
-          ctx.translateBy(x: 0, y: visible.height)
-          ctx.scaleBy(x: 1, y: -1)
-        }
-        ctx.translateBy(x: -visible.minX, y: -visible.minY)
-        // Materials (the selection's) come out as black boxes: hide them and draw the selection as its plain colour.
-        var hidden: [CALayer] = []
-        func hideMaterials(_ l: CALayer) {
-          if !l.isHidden, l.delegate is NSVisualEffectView || String(describing: type(of: l)).contains("Backdrop") { l.isHidden = true; hidden.append(l) }
-          l.sublayers?.forEach(hideMaterials)
-        }
-        hideMaterials(layer)
-        for row in table.selectedRowIndexes {
-          guard let rowView = table.rowView(atRow: row, makeIfNecessary: false) else { continue }
-          let cg = NSGraphicsContext(cgContext: ctx, flipped: table.isFlipped)
+        // The selection's material is hidden with the others: its plain colour under the row instead.
+        let image = visibleLayerImage(of: table, scale: scale) { cg in
           NSGraphicsContext.saveGraphicsState()
           NSGraphicsContext.current = cg
           root.effectiveAppearance.performAsCurrentDrawingAppearance {
-            NSColor.selectedContentBackgroundColor.setFill()
-            NSBezierPath(roundedRect: rowView.frame.insetBy(dx: 10, dy: 0), xRadius: 8, yRadius: 8).fill()
+            for row in table.selectedRowIndexes {
+              guard let rowView = table.rowView(atRow: row, makeIfNecessary: false) else { continue }
+              NSColor.selectedContentBackgroundColor.setFill()
+              NSBezierPath(roundedRect: rowView.frame.insetBy(dx: 10, dy: 0), xRadius: 8, yRadius: 8).fill()
+            }
           }
           NSGraphicsContext.restoreGraphicsState()
         }
-        layer.render(in: ctx)
-        hidden.forEach { $0.isHidden = false }
-        if let image = ctx.makeImage() { ns.cgContext.draw(image, in: table.convert(visible, to: root)) }
+        if let image { ns.cgContext.draw(image, in: table.convert(shown(table), to: root)) }
+        drawSidebarWords(of: table, in: root, scale: scale, onto: ns.cgContext)
       }
     }
     // The toolbar's button is a SwiftUI glass capsule (ToolbarButtonStyle) with no view of its own to draw: its capsule
     // as a plain fill under its words (the accent colour when prominent, as the glass is tinted), drawn with the bar.
     if let toolbar {
-      for host in all(root) where host.superview.map({ String(describing: type(of: $0)) == "NSToolbarItemViewer" }) == true {
+      // The last item: the sidebar's own toggle and the space beside it are items too.
+      let hosts = all(root).filter { $0.superview.map { String(describing: type(of: $0)) == "NSToolbarItemViewer" } == true }
+      if let host = hosts.max(by: { $0.convert($0.bounds, to: root).minX < $1.convert($1.bounds, to: root).minX }) {
         let r = host.convert(host.bounds, to: root)
         let capsule = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2)
         root.effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -443,7 +569,7 @@ final class LiveSnapshots {
         if controller.main.isOpen, let image = Snapshotter.image(of: controller.main.window, toolbar: v.toolbar.primary) {
           try? Snapshotter.writePNG(image, to: self.dir.appendingPathComponent("\(base).png"))
         }
-        let menu = buildMenu(v.menu, target: nil, selector: nil)
+        let menu = buildMenu(controller.menu, target: nil, selector: nil)
         try? Snapshotter.describe(menu, icon: v.icon).write(to: self.dir.appendingPathComponent("\(base)-menu.txt"), atomically: true, encoding: .utf8)
         // The status item as this Mac's menu bar draws it (the button's own drawing, in the bar's appearance).
         if let bar = controller.statusItem?.button?.window?.contentView, let image = Snapshotter.layerImage(of: bar) {

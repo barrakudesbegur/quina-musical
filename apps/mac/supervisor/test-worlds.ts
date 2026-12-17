@@ -297,8 +297,10 @@ export const WORLDS: Record<string, () => World> = {
   'sh-calibrate': () => err(doors(), (w) => { w.calibration = { screen: 1, filmDistanceM: 12, running: true, totalMs: -13 }; }),
   'm05-running-warn': () => err(round(), (w) => { w.remote!.battery = 0.15; w.cloud.answer!.ms = 2300; }),
   'm06-running-fail': () => err(round(), (w) => { w.show.game!.audioStalled = true; w.remote!.battery = 0.15; }),
-  'w-settings-running': doors,
 };
+
+/** The states of «Configuració» › «Actualitzacions» a click away from its usual one (up to date, in p-configuracio-stopped). */
+const UPDATE_STATES = ['never', 'checking', 'available', 'downloading', 'extracting', 'ready', 'installing', 'failedCheck', 'failedDownload', 'failedInstall'];
 
 /**
  * Every mockup image (without -light/-dark) and how to show it from a fixture: which fixture, which pane, and which
@@ -337,8 +339,12 @@ export const MOCKUPS: { image: string; fixture: string; pane?: string; open?: st
   { image: 'sh-qr-projector-online', fixture: 's05-doors', pane: 'pantalles', open: 'sheet:pantalles.screens[1].addresses[1].qr' },
   { image: 'sh-calibrate', fixture: 'sh-calibrate', pane: 'pantalles', open: 'sheet:calibrate:1' },
   { image: 'sh-add-projector', fixture: 's05-doors', pane: 'pantalles', open: 'sheet:addProjector' },
-  { image: 'w-settings-stopped', fixture: 's02-ready', open: 'settings' },
-  { image: 'w-settings-running', fixture: 'w-settings-running', open: 'settings' },
+  { image: 'p-configuracio-stopped', fixture: 's02-ready', pane: 'configuracio', open: 'updates:upToDate' },
+  // «Actualitzacions» while the show runs: a version found before it started, its buttons dimmed, and why.
+  { image: 'p-configuracio-running', fixture: 's05-doors', pane: 'configuracio', open: 'updates:available' },
+  // Sparkle's states are Swift's (no view carries them): Snapshot.swift's `updateState` draws each one by its name.
+  ...UPDATE_STATES.map((s) => ({ image: `p-configuracio-update-${s}`, fixture: 's02-ready', pane: 'configuracio', open: `updates:${s}` })),
+  { image: 's02-ready-update-badge', fixture: 's02-ready', open: 'updates:available' },
   { image: 'm01-not-set-up', fixture: 's01a-not-set-up', open: 'menu' },
   { image: 'm02-stopped', fixture: 's02-ready', open: 'menu' },
   { image: 'm03-starting', fixture: 's03-starting', open: 'menu' },

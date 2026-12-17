@@ -4,12 +4,13 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
   let options: LaunchOptions
-  let controller = Controller()
+  let controller: Controller
   private var live: LiveSnapshots?
   private var testSocket: TestSocket?
 
   init(options: LaunchOptions) {
     self.options = options
+    controller = Controller(updates: UpdateModel(defaults: options.snapshot == nil && options.snapshotIndex == nil ? .standard : nil))
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {

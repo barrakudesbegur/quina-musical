@@ -6,10 +6,9 @@ import CoreAudio
 
 @MainActor
 final class Controller {
-  let store = AppStore()
+  let store: AppStore
   let alerts = Alerts()
   private(set) lazy var main = MainWindowController(store: store) { [weak self] in self?.windowClosed() }
-  private(set) lazy var settings = SettingsWindowController(store: store)
   private(set) var statusItem: StatusItemController?
   private var client: SupervisorClient?
   private var mediaKeys: MediaKeys?
@@ -33,6 +32,7 @@ final class Controller {
   private var quitting = false
   /// The supervisor's question last asked (asked once, even while its answer travels).
   private var askedPrompt: String?
+  /// The menus as last built: `view.menu` with the updates' state.
   private var lastMenuBar: [AppMenuEntry]?
   private var lastDisplays: [AppDisplay] = []
   private var lastDevices: [AppAudioDevice] = []
@@ -41,6 +41,9 @@ final class Controller {
   var onView: ((AppView) -> Void)?
   /// The Snapshot hook: windows drawn off screen, the app never activated.
   var offscreen = false { didSet { main.offscreen = offscreen } }
+
+  /// `updates`: what the last launch knew of the updates (live runs), or a blank one (fixtures).
+  init(updates: UpdateModel? = nil) { store = AppStore(updates: updates) }
 
   // MARK: Starting
 
@@ -60,7 +63,10 @@ final class Controller {
     web.onEvent = { [weak self] id, event in self?.client?.send(.windowEvent(windowId: id, event: event)) }
     webWindows = web
     loginItem = LoginItem()
-    updater = Updates(host: self)
+    let updater = Updates(host: self, model: store.updates)
+    self.updater = updater
+    store.performUpdate = { [weak updater] in updater?.perform($0) }
+    store.updates.onFound = { [weak self] in self?.buildMenus() }
     client.onConnect = { [weak self] in self?.connected() }
     client.onDisconnect = { [weak self] in self?.disconnected() }
     client.onMessage = { [weak self] in self?.received($0) }
@@ -165,15 +171,13 @@ final class Controller {
   func apply(_ view: AppView) {
     store.view = view
     store.ownMessage = nil
-    statusItem?.update(view: view, own: nil)
-    settings.update(title: view.settings.title)
     mediaKeys?.update(running: view.running, title: OwnStrings.appName, subtitle: view.subtitle)
-    if view.menu != lastMenuBar { buildMenuBar(view) }
+    buildMenus()
     // A sheet whose content the view no longer has closes (the start sheet once nothing asks which Game).
     if case .start = store.sheet, view.sheets.start == nil { store.sheet = nil }
     if case .calibrate(let n) = store.sheet, !view.pantalles.screens.contains(where: { $0.n == n }) { store.sheet = nil }
     webWindows?.update(view.windows)
-    updater?.start()
+    updater?.viewChanged()
     if let toggle = view.settings.toggles.first(where: { $0.id == "openAtLogin" }) { loginItem?.apply(toggle.value) }
     // macOS won't let the app read the Wii remote: say so once, over the Comandament pane; «Ara no» sends nothing.
     if let ask = view.comandament.permission {
@@ -245,10 +249,8 @@ final class Controller {
       NSPasteboard.general.setString(text, forType: .string)
       store.showCopied(text)
     case .signIn(let url, let failed):
-      // From Settings too: the sign-in sits over the window it was asked from.
-      let window = NSApp.keyWindow ?? main.window
-      if window === main.window { showWindow() }
-      signIn.start(urlText: url, on: window) { [weak self] outcome in
+      showWindow()
+      signIn.start(urlText: url, on: main.window) { [weak self] outcome in
         guard let self else { return }
         switch outcome {
         case .linked(let key):
@@ -266,12 +268,13 @@ final class Controller {
         CloudKeychain.delete()
         self?.client?.send(.cloudKey(nil))
       }
-    case .settings:
-      settings.show()
     case .window:
       showWindow()
     case .checkForUpdates:
-      updater?.check()
+      // The pane shows the check, or what a check already found (its «Baixa l'actualització» looks again anyway).
+      store.pane = .configuracio
+      showWindow()
+      if store.updates.found == nil { updater?.perform(.check) }
     }
   }
 
@@ -346,9 +349,22 @@ final class Controller {
 
   // MARK: The app's menu bar (while the window is open)
 
-  /// The app menu and «Show» from `view.menu`, and the standard Edit and Window menus with the view's words.
+  /// The view's menu with the updates' state: the one both menus are built from.
+  var menu: [AppMenuEntry] {
+    guard let v = store.view else { return [] }
+    return menuEntries(v.menu, words: v.updates.words, found: store.updates.found)
+  }
+
+  private func buildMenus() {
+    guard let v = store.view else { return }
+    let entries = menu
+    statusItem?.update(view: v, own: nil, entries: entries)
+    if entries != lastMenuBar { buildMenuBar(v) }
+  }
+
+  /// The app menu and «Show» from `menu`, and the standard Edit and Window menus with the view's words.
   private func buildMenuBar(_ view: AppView?) {
-    lastMenuBar = view?.menu
+    lastMenuBar = view == nil ? nil : menu
     let bar = NSMenu()
     let appItem = NSMenuItem()
     bar.addItem(appItem)
@@ -359,7 +375,7 @@ final class Controller {
       NSApp.mainMenu = bar
       return
     }
-    let sections = Controller.menuBarSections(view.menu)
+    let sections = Controller.menuBarSections(menu)
     let target = MenuTarget.shared
     target.handler = { [weak self] in self?.perform($0) }
     let sel = #selector(MenuTarget.performItem(_:))
@@ -411,7 +427,7 @@ final class Controller {
 
   nonisolated static func menuBarSections(_ entries: [AppMenuEntry]) -> MenuBarSections {
     func does(_ e: AppMenuEntry, _ what: (AppAction) -> Bool) -> Bool { if case .item(_, _, _, let a) = e { return what(a) }; return false }
-    let isSettings = { (e: AppMenuEntry) in does(e) { $0 == .settings } }
+    let isSettings = { (e: AppMenuEntry) in does(e) { $0 == .pane(.configuracio) } }
     let isQuit = { (e: AppMenuEntry) in does(e) { if case .cmd(let c, _) = $0 { return c.name == "quit" }; return false } }
     let isWindow = { (e: AppMenuEntry) in does(e) { $0 == .window } }
     let isUpdates = { (e: AppMenuEntry) in does(e) { $0 == .checkForUpdates } }
@@ -469,9 +485,10 @@ extension Controller: UpdateHost {
   var updates: AppUpdates? { store.view?.updates }
 
   func refuseUpdate(_ text: String) {
-    guard let v = store.view else { return }
+    // Configuració says it already, under its dimmed buttons (`updates.refused`).
+    NSLog("quina: the update was refused: \(text)")
+    store.pane = .configuracio
     showWindow()
-    alerts.showMessage(text, button: v.common.close, on: main.window)
   }
 
   /// The supervisor's plain quit (the show is stopped: the gate allowed the install); the reply waits for its goodbye.

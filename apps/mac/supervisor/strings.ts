@@ -32,9 +32,11 @@ export const T = {
   appName: 'Quina Musical',
   panes: {
     estat: 'Estat', pantalles: 'Pantalles', adreces: 'Adreces', comandament: 'Comandament', so: 'So', comprovacions: 'Comprovacions',
+    configuracio: 'Configuració',
   } satisfies Record<AppPane, string>,
   paneSymbols: {
     estat: 'gauge.with.dots.needle.67percent', pantalles: 'display.2', adreces: 'link', comandament: 'av.remote', so: 'speaker.wave.2', comprovacions: 'checklist',
+    configuracio: 'gearshape',
   } satisfies Record<AppPane, string>,
   /** Adreces and Pantalles: what an address opens and where it's opened, as SF Symbols before its title (the user,
    * 5 Dec: "an icon … console/admin and device/online/local for each option"). The Console is the sound desk's faders. */
@@ -596,11 +598,44 @@ export const T = {
   updates: {
     refusedShow: "Ara no es pot actualitzar Quina Musical: el show està engegat. Atura'l i torna a cercar actualitzacions.",
     refusedPreparing: "Ara no es pot actualitzar Quina Musical: s'està preparant el portàtil. Quan acabi, torna a cercar actualitzacions.",
+    /** Swift fills in `{version}`, `{when}`, `{done}` and `{total}` (AppUpdateWords). */
+    words: {
+      title: 'Actualitzacions',
+      version: 'Versió instal·lada',
+      neverChecked: "Encara no s'han cercat actualitzacions",
+      upToDate: 'Quina Musical està actualitzada',
+      checkedAt: 'Última comprovació: {when}',
+      checking: "S'estan cercant actualitzacions…",
+      available: 'Hi ha una versió nova: {version}',
+      availableDetail: "Primer es baixa; després tries quan s'instal·la.",
+      notes: 'Novetats',
+      downloading: "S'està baixant la versió {version}…",
+      downloaded: '{done} de {total}',
+      extracting: "S'està preparant la versió {version}…",
+      ready: 'La versió {version} està a punt per instal·lar',
+      readyDetail: 'Quina Musical es tanca i es torna a obrir amb la versió nova.',
+      installing: "S'està instal·lant la versió {version}…",
+      check: 'Cerca actualitzacions',
+      download: "Baixa l'actualització",
+      install: 'Instal·la i reinicia',
+      retry: 'Torna-ho a provar',
+      failedCheck: "No s'han pogut cercar actualitzacions",
+      failedDownload: "No s'ha pogut baixar la versió {version}",
+      failedInstall: "No s'ha pogut instal·lar la versió {version}",
+      reasons: {
+        network: 'Comprova la connexió a internet.',
+        feed: "El servidor de les actualitzacions no ha respost bé. Torna-ho a provar d'aquí a una estona.",
+        damaged: "El fitxer baixat no és correcte i no s'ha fet servir.",
+        place: "Mou Quina Musical a la carpeta Aplicacions i obre-la des d'allà.",
+        permission: "macOS no deixa canviar l'app: cal un compte d'administrador.",
+        macos: 'La versió nova necessita un macOS més nou.',
+        other: 'Quina Musical continua com abans.',
+      },
+    },
   },
 
   // ---- Configuració (§2.9) ---------------------------------------------------------------------------------------
   settings: {
-    title: 'Configuració de Quina Musical',
     repertoire: 'Repertori',
     laptopOnly: 'Sense tauleta: la consola en aquest portàtil',
     openScreens: 'Obre les pantalles locals en engegar',

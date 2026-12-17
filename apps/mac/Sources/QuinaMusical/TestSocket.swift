@@ -2,11 +2,11 @@
 // one JSON answer per line. It lets an agent see and drive the real app while its window stays wherever it is (often
 // another Space, out of Accessibility's reach) and without taking the person's focus or Screen Recording:
 //   {"do":"state"}                                   the pane, sheet, alert, window, the view's code
-//   {"do":"snapshot","path":"/x.png","window":"main"|"settings"|<a window's title>}   the window drawn to a PNG
-//                                                     (Snapshot.swift; by title: Sparkle's windows)
+//   {"do":"snapshot","path":"/x.png"}                the window drawn to a PNG (Snapshot.swift)
 //   {"do":"press","path":"toolbar.primary"}         a button of the view, as a click (paths as index.json's)
 //   {"do":"menu","title":"Aturar el show…"}         a menu-bar menu item, by its title
-//   {"do":"pane","pane":"so"}  {"do":"window","open":true|false}
+//   {"do":"pane","pane":"so"}  {"do":"window","open":true|false}   with "offscreen":true, from then on the window opens
+//                                                     on no screen and never takes the person's focus (start --hidden)
 //   {"do":"alert","button":"confirm"|"cancel"}      clicks the open alert's button
 //   {"do":"key","key":"return"|"escape"}             the sheet's default or cancel button, as the keyboard does
 //   {"do":"quit"}                                    as ⌘Q
@@ -14,11 +14,13 @@
 //                                                     it (into the verify build's own Keychain item, then to the
 //                                                     supervisor), to link the app to a local wrangler dev
 // Sparkle (Updates.swift, D379):
-//   {"do":"updates"}                                  the gate (the view's), Sparkle's state, the last check refused
-//   {"do":"checkForUpdates"}                          Sparkle's check as «Cerca actualitzacions…» asks, even with the
-//                                                     item dimmed (so the gate's own refusal shows)
-//   {"do":"windows"}                                  every visible window: its title, class and buttons
-//   {"do":"click","title":"Instal·la i reinicia"}     a button of any visible window (Sparkle's), by its title
+//   {"do":"updates"}                                  the gate (the view's), Sparkle's state, the last check refused, and
+//                                                     Configuració's row: its title, detail, progress and button
+//   {"do":"update","step":"check"|"download"|"install"|"cancel"}   the row's button, even dimmed (so the gate's own
+//                                                     refusal shows)
+//   {"do":"checkInBackground"}                        Sparkle's own check, as its 6 h timer does it (a verify build's
+//                                                     timer is off)
+//   {"do":"windows"}                                  every visible window: its title and class (never one of Sparkle's)
 // The WKWebView windows (WebWindows.swift):
 //   {"do":"web"}                                      each one: id, kind, url, loaded, visible, frame, its web process, crashes
 //   {"do":"webSnapshot","id":"screen-1","path":"/x.png"}   the page as WebKit draws it (takeSnapshot)
@@ -154,16 +156,7 @@ final class TestSocket {
       return answer
     case "snapshot":
       guard let path = m["path"] as? String else { return ["ok": false, "error": "path"] }
-      let name = m["window"] as? String
-      let window: NSWindow
-      switch name {
-      case nil, "main": window = c.main.window
-      case "settings": window = c.settings.window
-      case let title?:
-        guard let w = NSApp.windows.first(where: { $0.isVisible && $0.title == title }) else { return ["ok": false, "error": "no window \(title)"] }
-        window = w
-      }
-      guard let image = Snapshotter.image(of: window, toolbar: window === c.main.window ? c.store.view?.toolbar.primary : nil) else { return ["ok": false, "error": "no image"] }
+      guard let image = Snapshotter.image(of: c.main.window, toolbar: c.store.view?.toolbar.primary) else { return ["ok": false, "error": "no image"] }
       do { try Snapshotter.writePNG(image, to: URL(fileURLWithPath: path)) } catch { return ["ok": false, "error": "\(error)"] }
       return ["ok": true]
     case "press":
@@ -173,8 +166,8 @@ final class TestSocket {
       c.perform(button.action)
       return ["ok": true, "title": button.title]
     case "menu":
-      guard let title = m["title"] as? String, let v = c.store.view else { return ["ok": false, "error": "title or view"] }
-      for entry in v.menu {
+      guard let title = m["title"] as? String, c.store.view != nil else { return ["ok": false, "error": "title or view"] }
+      for entry in c.menu {
         if case .item(let t, let enabled, _, let action) = entry, t == title {
           guard enabled else { return ["ok": false, "error": "\(t) is dimmed"] }
           c.perform(action)
@@ -187,6 +180,7 @@ final class TestSocket {
       c.store.pane = p
       return ["ok": true]
     case "window":
+      if (m["offscreen"] as? Bool) == true { c.offscreen = true }
       if (m["open"] as? Bool) == false { c.main.window.performClose(nil) } else { c.showWindow() }
       return ["ok": true]
     case "alert":
@@ -212,38 +206,29 @@ final class TestSocket {
       return c.link(AppCloudKey(id: id, secret: secret, cloud: cloud, by: by)) ? ["ok": true] : ["ok": false, "error": "the Keychain refused it"]
     case "updates":
       let u = c.updater?.updater
-      return ["ok": true, "allowed": c.updates?.allowed ?? NSNull(), "started": u != nil, "canCheck": u?.canCheckForUpdates ?? false,
+      let model = c.store.updates
+      let row = c.store.view.map { updateRow(phase: model.phase, found: model.found, checkedAt: model.checkedAt, words: $0.updates.words, cancel: $0.common.cancel) }
+      return ["ok": true, "phase": String(describing: model.phase), "found": model.found?.version ?? NSNull(), "notes": model.found?.notes ?? NSNull(),
+              "title": row?.title ?? NSNull(), "detail": row?.detail ?? NSNull(), "progress": row?.progress ?? NSNull(), "button": row?.button?.title ?? NSNull(),
+ "allowed": c.updates?.allowed ?? NSNull(), "started": u != nil, "canCheck": u?.canCheckForUpdates ?? false,
               "sessionInProgress": u?.sessionInProgress ?? false, "automaticChecks": u?.automaticallyChecksForUpdates ?? false,
               "feed": u?.feedURL?.absoluteString ?? NSNull(), "lastRefusal": c.updater?.lastRefusal ?? NSNull(),
               "supervisorQuit": c.updater?.driver.supervisorQuit ?? false,
               "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? NSNull()]
-    case "checkForUpdates":
-      guard let u = c.updater else { return ["ok": false, "error": "no updater"] }
-      u.check()
+    case "update":
+      guard let step = (m["step"] as? String).flatMap(UpdateStep.init(rawValue:)) else { return ["ok": false, "error": "step"] }
+      c.store.performUpdate(step)
+      return ["ok": true]
+    case "checkInBackground":
+      guard let u = c.updater?.updater else { return ["ok": false, "error": "no updater"] }
+      u.checkForUpdatesInBackground()
       return ["ok": true]
     case "windows":
       return ["ok": true, "windows": NSApp.windows.filter(\.isVisible).map { w -> [String: Any] in
-        ["title": w.title, "class": String(describing: type(of: w)), "key": w.isKeyWindow,
-         "buttons": Self.buttons(in: w.contentView).map { ["title": $0.title, "enabled": $0.isEnabled] }]
+        ["title": w.title, "class": String(describing: type(of: w)), "key": w.isKeyWindow]
       }]
-    case "click":
-      guard let title = m["title"] as? String else { return ["ok": false, "error": "title"] }
-      for w in NSApp.windows where w.isVisible {
-        if let b = Self.buttons(in: w.contentView).first(where: { $0.title == title }) {
-          guard b.isEnabled else { return ["ok": false, "error": "\(title) is dimmed"] }
-          b.performClick(nil)
-          return ["ok": true, "window": w.title]
-        }
-      }
-      return ["ok": false, "error": "no button \(title)"]
     default:
       return ["ok": false, "error": "unknown \(verb)"]
     }
-  }
-
-  /// Every NSButton under `view`, depth first.
-  private static func buttons(in view: NSView?) -> [NSButton] {
-    guard let view else { return [] }
-    return ((view as? NSButton).map { [$0] } ?? []) + view.subviews.flatMap { buttons(in: $0) }
   }
 }

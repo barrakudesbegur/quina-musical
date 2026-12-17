@@ -614,12 +614,21 @@ describe('the panes', () => {
     ]);
   });
 
+  test('Configuració (the user, 17 Dec): the sidebar’s last pane, never marked, opened by «Configuració…» (⌘,) in every state', () => {
+    for (const name of Object.keys(WORLDS)) {
+      const v = V(name);
+      assert.deepEqual(v.sidebar.at(-1), { pane: 'configuracio', title: 'Configuració', symbol: 'gearshape', mark: null }, name);
+      const item = menuItem(v, 'Configuració…')!;
+      assert.deepEqual([item.enabled, item.key, item.action], [true, ',', { do: 'pane', pane: 'configuracio' }], name);
+    }
+  });
+
   test('Configuració: the repertoire and the test mode only while stopped', () => {
     assert.equal(V('s02-ready').settings.repertoire.enabled, true);
     assert.equal(V('s02-ready').settings.testMode.toggle.enabled, true);
-    assert.equal(V('w-settings-running').settings.repertoire.enabled, false);
-    assert.equal(V('w-settings-running').settings.testMode.toggle.enabled, false);
-    assert.equal(V('w-settings-running').settings.footer, 'El repertori i el mode proves només es canvien amb el show aturat.');
+    assert.equal(V('s05-doors').settings.repertoire.enabled, false);
+    assert.equal(V('s05-doors').settings.testMode.toggle.enabled, false);
+    assert.equal(V('s05-doors').settings.footer, 'El repertori i el mode proves només es canvien amb el show aturat.');
     assert.deepEqual(V('s02-ready').settings.cloud.rows.map((r) => r.value), ['quina.barrakudesbegur.org', 'Vinculat per organitzacio@barrakudesbegur.org']);
   });
 
@@ -635,7 +644,7 @@ describe('the panes', () => {
         confirm: 'Desvincula', cancel: 'Cancel·la', destructive: true, critical: false,
       },
     });
-    assert.equal(V('w-settings-running').settings.cloud.button!.enabled, false, 'a running link keeps the key it started with');
+    assert.equal(V('s05-doors').settings.cloud.button!.enabled, false, 'a running link keeps the key it started with');
     const unlinked = V('s01a-not-set-up').settings;
     assert.deepEqual(unlinked.cloud.rows.map((r) => r.value), ['—', 'Sense vincular']);
     assert.equal(unlinked.cloud.button?.title, 'Vincula amb el núvol');

@@ -66,7 +66,7 @@ struct AppCommand: Codable, Equatable, Sendable {
   static func start(game: String) -> AppCommand {
     AppCommand(["cmd": .string("start"), "game": .string(game), "takeOver": .bool(false)])
   }
-  /// A switch in the Settings window flipped (AppToggle).
+  /// A switch in Configuració flipped (AppToggle).
   static func setSetting(_ key: String, _ value: Bool) -> AppCommand {
     AppCommand(["cmd": .string("setSetting"), "key": .string(key), "value": .bool(value)])
   }
@@ -196,7 +196,7 @@ enum AppOutbound: Decodable {
 enum AppLevel: String, Codable, Sendable { case ok, warn, fail, off, busy, pending }
 
 enum AppPane: String, Codable, CaseIterable, Identifiable, Sendable {
-  case estat, pantalles, adreces, comandament, so, comprovacions
+  case estat, pantalles, adreces, comandament, so, comprovacions, configuracio
   var id: String { rawValue }
 }
 
@@ -253,7 +253,6 @@ enum AppAction: Codable, Equatable {
   case signIn(url: String, failed: String)
   /// «Desvincula aquest portàtil…»: after `confirm`, the key leaves the Keychain.
   case forgetCloudKey(confirm: AppAlert)
-  case settings
   case window
   /// Sparkle's «Cerca actualitzacions…» (D379, Updates.swift).
   case checkForUpdates
@@ -269,7 +268,6 @@ enum AppAction: Codable, Equatable {
     case "copy": self = .copy(try c.decode(String.self, forKey: .text))
     case "signIn": self = .signIn(url: try c.decode(String.self, forKey: .url), failed: try c.decode(String.self, forKey: .failed))
     case "forgetCloudKey": self = .forgetCloudKey(confirm: try c.decode(AppAlert.self, forKey: .confirm))
-    case "settings": self = .settings
     case "window": self = .window
     case "checkForUpdates": self = .checkForUpdates
     case let other: throw DecodingError.dataCorruptedError(forKey: .do, in: c, debugDescription: "unknown action \(other)")
@@ -285,7 +283,6 @@ enum AppAction: Codable, Equatable {
     case .copy(let t): try c.encode("copy", forKey: .do); try c.encode(t, forKey: .text)
     case .signIn(let url, let failed): try c.encode("signIn", forKey: .do); try c.encode(url, forKey: .url); try c.encode(failed, forKey: .failed)
     case .forgetCloudKey(let confirm): try c.encode("forgetCloudKey", forKey: .do); try c.encode(confirm, forKey: .confirm)
-    case .settings: try c.encode("settings", forKey: .do)
     case .window: try c.encode("window", forKey: .do)
     case .checkForUpdates: try c.encode("checkForUpdates", forKey: .do)
     }
@@ -599,7 +596,6 @@ struct AppSettings: Codable, Equatable {
   struct TestMode: Codable, Equatable { var toggle: AppToggle; var footer: String }
   /// `button`: «Vincula amb el núvol», «Desvincula aquest portàtil…», or nil (a developer's `.env.link`).
   struct Cloud: Codable, Equatable { var title: String; var rows: [AppValueRow]; var button: AppButton? }
-  var title: String
   var repertoire: AppPicker
   var toggles: [AppToggle]
   var footer: String
@@ -645,8 +641,19 @@ struct AppMenuBar: Codable, Equatable {
 /// When Sparkle may check and install (D379): only while the show is stopped (Updates.swift's gate).
 struct AppUpdates: Codable, Equatable {
   var allowed: Bool
-  /// Said when an install is picked, or a check asked for, while it isn't allowed.
+  /// The section's note while it isn't allowed.
   var refused: String
+  var words: AppUpdateWords
+}
+
+/// The words of «Actualitzacions», with `{version}`, `{when}`, `{done}` and `{total}` to fill in (UpdateModel.swift).
+struct AppUpdateWords: Codable, Equatable {
+  struct Reasons: Codable, Equatable { var network, feed, damaged, place, permission, macos, other: String }
+  var title, version, neverChecked, upToDate, checkedAt, checking, available, availableDetail, notes: String
+  var downloading, downloaded, extracting, ready, readyDetail, installing: String
+  var check, download, install, retry: String
+  var failedCheck, failedDownload, failedInstall: String
+  var reasons: Reasons
 }
 
 struct AppView: Codable, Equatable {

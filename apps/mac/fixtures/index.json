@@ -322,14 +322,81 @@
       "open": "sheet:addProjector"
     },
     {
-      "image": "w-settings-stopped",
+      "image": "p-configuracio-stopped",
       "fixture": "s02-ready",
-      "open": "settings"
+      "pane": "configuracio",
+      "open": "updates:upToDate"
     },
     {
-      "image": "w-settings-running",
-      "fixture": "w-settings-running",
-      "open": "settings"
+      "image": "p-configuracio-running",
+      "fixture": "s05-doors",
+      "pane": "configuracio",
+      "open": "updates:available"
+    },
+    {
+      "image": "p-configuracio-update-never",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:never"
+    },
+    {
+      "image": "p-configuracio-update-checking",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:checking"
+    },
+    {
+      "image": "p-configuracio-update-available",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:available"
+    },
+    {
+      "image": "p-configuracio-update-downloading",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:downloading"
+    },
+    {
+      "image": "p-configuracio-update-extracting",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:extracting"
+    },
+    {
+      "image": "p-configuracio-update-ready",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:ready"
+    },
+    {
+      "image": "p-configuracio-update-installing",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:installing"
+    },
+    {
+      "image": "p-configuracio-update-failedCheck",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:failedCheck"
+    },
+    {
+      "image": "p-configuracio-update-failedDownload",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:failedDownload"
+    },
+    {
+      "image": "p-configuracio-update-failedInstall",
+      "fixture": "s02-ready",
+      "pane": "configuracio",
+      "open": "updates:failedInstall"
+    },
+    {
+      "image": "s02-ready-update-badge",
+      "fixture": "s02-ready",
+      "open": "updates:available"
     },
     {
       "image": "m01-not-set-up",

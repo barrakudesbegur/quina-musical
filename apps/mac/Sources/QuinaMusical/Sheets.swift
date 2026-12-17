@@ -1,5 +1,5 @@
-// The sheets over the main window (HIG Sheets: title, content, «Cancel·la» and the default button trailing) and the
-// Settings window's form. Lifted from the mockups' Sheets.swift; the words come from the view.
+// The sheets over the main window (HIG Sheets: title, content, «Cancel·la» and the default button trailing). Lifted
+// from the mockups' Sheets.swift; the words come from the view.
 import AppKit
 import CoreImage.CIFilterBuiltins
 import SwiftUI
@@ -206,49 +206,5 @@ struct AddProjectorSheet: View {
       .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
       .disabled(store.addProjector.name.trimmingCharacters(in: .whitespaces).isEmpty || lag == nil)
     }
-  }
-}
-
-// MARK: Settings window
-
-/// «Configuració de Quina Musical» (D369 (3)): mini switches in a grouped form; each flip goes back as `setSetting`.
-struct SettingsContent: View {
-  let store: AppStore
-  var body: some View {
-    if let v = store.view {
-      let s = v.settings
-      Form {
-        Section {
-          ViewPicker(picker: s.repertoire, store: store)
-          ForEach(s.toggles) { t in toggle(t) }
-        } footer: {
-          Text(s.footer).foregroundStyle(.secondary)
-        }
-        Section {
-          toggle(s.testMode.toggle)
-        } footer: {
-          Text(s.testMode.footer).foregroundStyle(.secondary)
-        }
-        Section(s.cloud.title) {
-          ForEach(Array(s.cloud.rows.enumerated()), id: \.offset) { _, r in ValueRowView(row: r) }
-          // «Vincula amb el núvol» or «Desvincula aquest portàtil…» (D382), trailing as a form's action row.
-          if let b = s.cloud.button {
-            HStack {
-              Spacer()
-              ViewButton(button: b, store: store)
-            }
-          }
-        }
-      }
-      .formStyle(.grouped)
-    } else {
-      OwnMessagePane(message: store.ownMessage)
-    }
-  }
-
-  func toggle(_ t: AppToggle) -> some View {
-    Toggle(t.title, isOn: Binding(get: { t.value }, set: { store.send(.setSetting(t.id, $0)) }))
-      .controlSize(.mini)
-      .disabled(!t.enabled)
   }
 }

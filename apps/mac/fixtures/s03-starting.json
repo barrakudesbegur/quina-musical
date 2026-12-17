@@ -63,6 +63,12 @@
         "title": "Comprovacions",
         "symbol": "checklist",
         "mark": null
+      },
+      {
+        "pane": "configuracio",
+        "title": "Configuració",
+        "symbol": "gearshape",
+        "mark": null
       }
     ],
     "estat": {
@@ -1688,7 +1694,8 @@
         "enabled": true,
         "key": ",",
         "action": {
-          "do": "settings"
+          "do": "pane",
+          "pane": "configuracio"
         }
       },
       {
@@ -1735,7 +1742,6 @@
       }
     },
     "settings": {
-      "title": "Configuració de Quina Musical",
       "repertoire": {
         "label": "Repertori",
         "selected": "2026",
@@ -1874,7 +1880,40 @@
     "windows": [],
     "updates": {
       "allowed": false,
-      "refused": "Ara no es pot actualitzar Quina Musical: el show està engegat. Atura'l i torna a cercar actualitzacions."
+      "refused": "Ara no es pot actualitzar Quina Musical: el show està engegat. Atura'l i torna a cercar actualitzacions.",
+      "words": {
+        "title": "Actualitzacions",
+        "version": "Versió instal·lada",
+        "neverChecked": "Encara no s'han cercat actualitzacions",
+        "upToDate": "Quina Musical està actualitzada",
+        "checkedAt": "Última comprovació: {when}",
+        "checking": "S'estan cercant actualitzacions…",
+        "available": "Hi ha una versió nova: {version}",
+        "availableDetail": "Primer es baixa; després tries quan s'instal·la.",
+        "notes": "Novetats",
+        "downloading": "S'està baixant la versió {version}…",
+        "downloaded": "{done} de {total}",
+        "extracting": "S'està preparant la versió {version}…",
+        "ready": "La versió {version} està a punt per instal·lar",
+        "readyDetail": "Quina Musical es tanca i es torna a obrir amb la versió nova.",
+        "installing": "S'està instal·lant la versió {version}…",
+        "check": "Cerca actualitzacions",
+        "download": "Baixa l'actualització",
+        "install": "Instal·la i reinicia",
+        "retry": "Torna-ho a provar",
+        "failedCheck": "No s'han pogut cercar actualitzacions",
+        "failedDownload": "No s'ha pogut baixar la versió {version}",
+        "failedInstall": "No s'ha pogut instal·lar la versió {version}",
+        "reasons": {
+          "network": "Comprova la connexió a internet.",
+          "feed": "El servidor de les actualitzacions no ha respost bé. Torna-ho a provar d'aquí a una estona.",
+          "damaged": "El fitxer baixat no és correcte i no s'ha fet servir.",
+          "place": "Mou Quina Musical a la carpeta Aplicacions i obre-la des d'allà.",
+          "permission": "macOS no deixa canviar l'app: cal un compte d'administrador.",
+          "macos": "La versió nova necessita un macOS més nou.",
+          "other": "Quina Musical continua com abans."
+        }
+      }
     },
     "common": {
       "open": "Obre",

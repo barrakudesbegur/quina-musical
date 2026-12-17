@@ -994,7 +994,7 @@ function menu(w: World, s: AppStateName, shorts: { level: AppLevel; text: string
     running || stopping
       ? { kind: 'item', title: T.menu.stop, enabled: running, key: null, action: cmd({ cmd: 'stop', force: false }, stopAlert(s)) }
       : { kind: 'item', title: T.menu.start, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: startAction(w) },
-    { kind: 'item', title: T.menu.settings, enabled: true, key: ',', action: { do: 'settings' } },
+    { kind: 'item', title: T.menu.settings, enabled: true, key: ',', action: { do: 'pane', pane: 'configuracio' } },
     { kind: 'item', title: T.menu.checkForUpdates, enabled: updatesAllowed(s), key: null, action: { do: 'checkForUpdates' } },
     { kind: 'separator' },
     running
@@ -1010,7 +1010,6 @@ function settings(w: World, s: AppStateName): AppSettings {
   const h = host(w.cloud.origin);
   const k = w.setup.cloudKey;
   return {
-    title: t.title,
     repertoire: {
       label: t.repertoire, selected: w.settings.repertoire, enabled: stopped,
       sections: [{ title: null, options: w.repertoires.map((r) => ({ id: r, title: r, enabled: true, action: cmd({ cmd: 'setSetting', key: 'repertoire', value: r }) })) }],
@@ -1038,7 +1037,7 @@ function settings(w: World, s: AppStateName): AppSettings {
   };
 }
 
-/** Settings › Núvol › Vinculació. */
+/** Configuració › Núvol › Vinculació. */
 function pairing(w: World): string {
   const k = w.setup.cloudKey;
   const t = T.settings;
@@ -1120,7 +1119,7 @@ export function view(w: World): AppView {
       : null,
     notices: { firstClose: { ...T.firstClose } },
     windows: w.windows,
-    updates: { allowed: updatesAllowed(s), refused: s === 'preparing' ? T.updates.refusedPreparing : T.updates.refusedShow },
+    updates: { allowed: updatesAllowed(s), refused: s === 'preparing' ? T.updates.refusedPreparing : T.updates.refusedShow, words: T.updates.words },
     common: { ...T.common },
   };
 }

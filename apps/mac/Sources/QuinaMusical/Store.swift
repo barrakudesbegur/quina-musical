@@ -71,8 +71,14 @@ final class AppStore {
 
   /// Performs a button's action (set by the controller).
   @ObservationIgnored var perform: (AppAction) -> Void = { _ in }
+  /// What Sparkle found and is doing (Updates.swift), for Configuració and its badge.
+  let updates: UpdateModel
+  /// A button of «Actualitzacions».
+  @ObservationIgnored var performUpdate: (UpdateStep) -> Void = { _ in }
   /// Sends a command as it is, with no confirmation.
   @ObservationIgnored var send: (AppCommand) -> Void = { _ in }
+
+  init(updates: UpdateModel? = nil) { self.updates = updates ?? UpdateModel() }
 
   /// A field's text: what is being typed, else the view's value.
   func text(_ field: AppField) -> String { edits[field.edit] ?? field.value }

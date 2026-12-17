@@ -1,6 +1,6 @@
 // The menu-bar extra (D350, D369 (4)): one template image (a note with a badge per level) that macOS colours like
 // every other menu-bar icon (nothing here sets an appearance: the user saw a forced black icon once), «Proves» beside
-// it in test mode, and an NSMenu rebuilt from `view.menu` on every view.
+// it in test mode, and an NSMenu rebuilt from `view.menu` on every view (and when Sparkle finds a new version).
 import AppKit
 
 /// The icon: the `music.note` symbol and its badge in one template image (D369 (4)): none (stopped), ▶ (running, all
@@ -80,13 +80,14 @@ final class StatusItemController: NSObject {
 
   private(set) var menu = NSMenu()
 
-  func update(view: AppView?, own: OwnMessage?) {
+  /// `entries`: the view's menu with the updates' state (menuEntries).
+  func update(view: AppView?, own: OwnMessage?, entries: [AppMenuEntry] = []) {
     guard let button = item.button else { return }
     if let v = view {
       button.image = menuBarIcon(v.icon.badge)
       button.title = v.icon.title ?? ""
       button.setAccessibilityLabel(v.icon.accessibilityLabel)
-      menu = buildMenu(v.menu, target: self, selector: #selector(performItem(_:)))
+      menu = buildMenu(entries, target: self, selector: #selector(performItem(_:)))
     } else {
       button.image = menuBarIcon(own == nil ? .busy : .fail)
       button.title = ""

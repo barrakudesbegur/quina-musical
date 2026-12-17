@@ -133,7 +133,7 @@ export type AppSetupStepId = (typeof APP_SETUP_STEPS)[number];
 export const APP_CHECKLIST = ['hotspot', 'charger', 'backupPhone', 'autolock', 'reach', 'address', 'resumeCode', 'tabletClicks'] as const;
 export type AppChecklistId = (typeof APP_CHECKLIST)[number];
 
-/** A setting changed in the Settings window. `repertoire` and `testMode` only while the show is stopped. */
+/** A setting changed in the Configuració pane. `repertoire` and `testMode` only while the show is stopped. */
 export type AppSettingChange =
   | { key: 'repertoire'; value: string }
   | { key: 'laptopOnly'; value: boolean }
@@ -250,9 +250,10 @@ export const APP_STATE_CODES: Record<AppStateName, AppStateCode> = {
 /** A status level: the spec's OK, AVÍS, FALLA and «aturat», plus a step in progress and one not started. */
 export type AppLevel = 'ok' | 'warn' | 'fail' | 'off' | 'busy' | 'pending';
 
-/** The window's six panes (D369's sidebar). */
-export type AppPane = 'estat' | 'pantalles' | 'adreces' | 'comandament' | 'so' | 'comprovacions';
-export const APP_PANES = ['estat', 'pantalles', 'adreces', 'comandament', 'so', 'comprovacions'] as const satisfies readonly AppPane[];
+/** The window's panes (D369's sidebar): the show's six, then the app's own «Configuració» (with Sparkle's updates in
+ * it), which Swift sets apart from them. */
+export type AppPane = 'estat' | 'pantalles' | 'adreces' | 'comandament' | 'so' | 'comprovacions' | 'configuracio';
+export const APP_PANES = ['estat', 'pantalles', 'adreces', 'comandament', 'so', 'comprovacions', 'configuracio'] as const satisfies readonly AppPane[];
 
 /** A sheet Swift opens over the main window. Its content is in the view (`AppView.sheets`, or the screen's row). */
 export type AppSheetRef =
@@ -293,12 +294,10 @@ export type AppAction =
   | { do: 'signIn'; url: string; failed: string }
   /** «Desvincula aquest portàtil…»: after `confirm`, Swift removes the key from the Keychain and sends `cloudKey` null. */
   | { do: 'forgetCloudKey'; confirm: AppAlert }
-  /** The Settings window (⌘,). */
-  | { do: 'settings' }
   /** The main window (⌘0). */
   | { do: 'window' }
-  /** Sparkle's check for an update, asked by the person («Cerca actualitzacions…», D379): enabled only while
-   * `AppView.updates.allowed`. */
+  /** Sparkle's check for an update, asked by the person («Cerca actualitzacions…», D379): the window opens on
+   * «Configuració», where the check and what it finds show. Enabled only while `AppView.updates.allowed`. */
   | { do: 'checkForUpdates' };
 
 export interface AppButton {
@@ -626,8 +625,8 @@ export interface AppToggle {
   enabled: boolean;
 }
 
+/** The «Configuració» pane, below Swift's «Actualitzacions» section (AppUpdates). */
 export interface AppSettings {
-  title: string;
   repertoire: AppPicker;
   toggles: AppToggle[];
   footer: string;
@@ -686,9 +685,62 @@ export interface AppMenuBar {
 export interface AppUpdates {
   /** The show is stopped and nothing is starting, stopping or preparing. */
   allowed: boolean;
-  /** Said when the person picks an update's install while it isn't allowed (it was found while it was), or when a
-   * check is asked for then. */
+  /** The «Actualitzacions» section's note while it isn't allowed (its buttons are dimmed then). */
   refused: string;
+  words: AppUpdateWords;
+}
+
+/**
+ * The words of «Configuració» › «Actualitzacions». Which of them shows is Swift's: only the app hears Sparkle (a check,
+ * a download's progress, a failure), so the view sends them all, with `{version}`, `{when}`, `{done}` and `{total}` for
+ * Swift to fill in.
+ */
+export interface AppUpdateWords {
+  title: string;
+  /** The installed version's label. */
+  version: string;
+  /** No check answered yet. */
+  neverChecked: string;
+  upToDate: string;
+  /** `{when}`: the last check that got an answer. */
+  checkedAt: string;
+  checking: string;
+  /** Also the sidebar badge's words for VoiceOver, and the title «Cerca actualitzacions…» takes in the menus. */
+  available: string;
+  availableDetail: string;
+  /** The notes' label, when the appcast has any. */
+  notes: string;
+  downloading: string;
+  /** `{done}` of `{total}`. */
+  downloaded: string;
+  extracting: string;
+  ready: string;
+  readyDetail: string;
+  installing: string;
+  /** The buttons (and `common.cancel`). */
+  check: string;
+  download: string;
+  install: string;
+  retry: string;
+  failedCheck: string;
+  failedDownload: string;
+  failedInstall: string;
+  /** What failed, under one of the three above. */
+  reasons: {
+    /** No answer from the network. */
+    network: string;
+    /** An appcast that isn't one. */
+    feed: string;
+    /** A download whose signature or archive is wrong. */
+    damaged: string;
+    /** The app runs from the dmg, or from where macOS put a copy of it. */
+    place: string;
+    /** macOS doesn't let this person replace the app. */
+    permission: string;
+    /** The new version needs a newer macOS. */
+    macos: string;
+    other: string;
+  };
 }
 
 export interface AppView {
