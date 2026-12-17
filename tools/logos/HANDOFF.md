@@ -50,6 +50,19 @@ copy too). What changed, and what was done:
   nothing from them is copied anywhere, ever (the user, 2 Dec).
 - **Uploaded** to https://quina.barrakudesbegur.org at the same factor 0.6, then the plan.
 
+## 17 Dec: the organizers' files of 16 Dec
+
+`temp/17 dec info/Logos 4/` (the catalog's source `drive4`), copied from the download the user put in comandes's temp/.
+- **8 more sponsors** join the plan, 92 in all: Salut 360 Quiropràctic, Adre fet amb cor, CasaBegur (its file was already
+  in the catalog), Eva Oller, P. Martín Llamas, Finestres Reyló, Carles Ponsatí and Garatge Mediterrà. LocadeAmor gets a
+  bigger file. All 92 have a sticker, uploaded at the factor 0.6; the other 83 stickers are byte for byte the same.
+- **Garatge Mediterrà's** car sits above its name, not at its left as on the card: side by side it was 9 times as wide as
+  tall. The user hasn't seen it yet.
+- Small sources worth replacing: Finestres Reyló (316×162), Eva Oller (367×272), P. Martín Llamas (a photo of a print).
+- **The plan's Quina prizes are the organizers' real paneres now** (1–10, Desgraciat, Especial), no longer examples. The
+  Lines hold only «Ampolla de vi, fuet i neules»: the sponsors with no panera in the organizers' document wait for the
+  user to say where their prizes go.
+
 ## Open
 
 1. **1 sponsor has no logo,** so it shows a name plate: Arran de Mar (no logo online, the user checked, 2 Dec).
