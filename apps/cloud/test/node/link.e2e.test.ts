@@ -414,7 +414,10 @@ test("before a start that continues: the cloud's Game is copied whole, its curre
   const relay = await fakeRelay();
   const main = makeLink(relay.url, server.ws);
   const night = JournalBuilder.sampleGame('g-night', Date.now() - 3_600_000);
-  const current = async () => ((await (await fetch(`${server.http}/api/ping`)).json()) as { current: { gameId: string; seq: number } | null }).current;
+  const current = async () => {
+    const ping = (await (await fetch(`${server.http}/api/ping`)).json()) as { current: { gameId: string; seq: number } | null };
+    return ping.current && { gameId: ping.current.gameId, seq: ping.current.seq };
+  };
   /** A laptop's link folder holding `entries`, as its link wrote them. */
   const folder = (entries: readonly JournalEntry[] = []): string => {
     const dir = tempDir('quina-link-e2e-');

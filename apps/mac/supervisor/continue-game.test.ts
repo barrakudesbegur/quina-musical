@@ -64,7 +64,7 @@ async function fakeCloud(o: { current?: boolean; answers?: boolean } = {}) {
 }
 
 /** Starts the show on a laptop whose link folder is empty; what the show found as it started, and how long it took. */
-async function start(cloudPort: number, command: Extract<AppCommand, { cmd: 'start' }>, relayPort: number, waits: object = {}, before: (s: { home: string; repo: string }) => void = () => {}) {
+async function start(cloudPort: number, command: Extract<AppCommand, { cmd: 'start' }>, relayPort: number, waits: object = {}, before?: (s: { home: string; repo: string }) => void) {
   for (const f of fs.readdirSync(LINK_DIR)) fs.rmSync(path.join(LINK_DIR, f), { recursive: true });
   const s = scratch();
   const found = path.join(s.base, 'found.json');
@@ -75,7 +75,7 @@ ${FAKE_SHOW}`);
   fs.mkdirSync(path.join(s.repo, 'apps/cloud/laptop'), { recursive: true });
   fs.writeFileSync(path.join(s.repo, 'apps/cloud/laptop/main.ts'), 'setInterval(() => {}, 1000);\n');
   fs.writeFileSync(path.join(s.repo, 'apps/cloud/.env.link'), `QUINA_CLOUD_URL=ws://127.0.0.1:${cloudPort}/ws/show\nCF_ACCESS_CLIENT_ID=test.access\nCF_ACCESS_CLIENT_SECRET=test-secret\n`);
-  before(s);
+  before?.(s);
   const lines: string[] = [];
   const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: relayPort, log: (l) => lines.push(l), onExit: () => {}, hid: async () => new FakeHid(), waits });
   const started = (sup as unknown as { startShow(game: string, takeOver: boolean): Promise<void> }).startShow.bind(sup);
@@ -88,10 +88,11 @@ ${FAKE_SHOW}`);
     void started(command.game, command.takeOver);
     assert.ok(await until(() => fs.existsSync(found), 20_000), `the show starts\n${lines.join('\n')}`);
     const ms = Date.now() - t0;
-    await until(() => world.life.kind === 'startFailed', command.game === 'continue' ? 1500 : 0);
+    await until(() => world.life.kind === 'startFailed', before ? 5000 : 100);
     return { ms, lines, ownGame, life: world.life, ...(JSON.parse(fs.readFileSync(found, 'utf8')) as { args: string[]; current: string | null; journal: string | null }) };
   } finally {
-    await (sup as unknown as { stopProcesses(): Promise<void> }).stopProcesses();
+    // As «Cancel·la»: the start goes no further (it would start the link after this).
+    await sup.command({ cmd: 'cancelStart' });
     await sup.shutdown('quit');
     const pid = runningShowPid(s.home);
     if (pid) process.kill(pid, 'SIGKILL');
