@@ -25,7 +25,7 @@ For the organizers, next to the cheat sheet. **The night: Sunday 27 December 202
 
 At home, with good internet, on the show laptop and on the spare:
 
-1. Open the app. With the show stopped, choose **Cerca actualitzacions…** in its menu and install what it offers.
+1. Open the app. With the show stopped, choose **Cerca actualitzacions…** in its menu: the window opens on Configuració. If it says «Hi ha una versió nova», press **Baixa l'actualització**, then **Instal·la i reinicia**. It must end on «Quina Musical està actualitzada».
 2. Estat must say **Preparat**. If it doesn't, press **Prepara aquest portàtil**, and do what stays under «A mà».
 3. Comprovacions → **Comprova-ho tot**. If it says files are missing or don't match, press **Baixa els fitxers** in Estat's banner.
 4. If the Wii remote is already there, pair it now ([step 9 below](#the-morning-of-the-27th-in-the-venue)), with each laptop. Don't update macOS after that.
@@ -41,7 +41,7 @@ At home, with good internet, on the show laptop and on the spare:
    - *If it fails:* do the same with phone B.
 2. **The cables.** Plug in the laptop's power. Plug the mixing desk in by cable. Connect the projector by HDMI, as a separate screen, never a copy of the laptop's (System Settings → Displays).
 3. **Start a test show.**
-   - The app's menu → **Configuració…** → switch on **Mode proves**. The console then has a «Proves» section, to jump to any round.
+   - **Configuració** (the window's last pane, or ⌘,) → switch on **Mode proves**. The console then has a «Proves» section, to jump to any round.
    - So → **Sortida**: choose the mixing desk's output, not the laptop's speakers.
    - Press **Engegar el show** → **Partida nova** → **Engegar**.
    - Anyone who opens the player app now follows this test.
@@ -100,7 +100,7 @@ At home, with good internet, on the show laptop and on the spare:
 
 Before the doors open (17:00):
 
-1. Configuració… → **Mode proves off**. Estat mustn't say «Mode proves».
+1. **Configuració** (the window's last pane, or ⌘,) → **Mode proves off**. Estat mustn't say «Mode proves».
 2. **Engegar el show** → choose **Partida nova** → **Engegar**. The app may offer «Continua la partida» already chosen: that would go on with the morning's test.
 3. Comprovacions: no FALLA. Go through **Preparació**, the list you tick by hand. (Stopping the show unticks it, so tick it now.)
 4. The projector shows the doors' screen, the tablet says «Abans de començar», and the music plays.
@@ -123,7 +123,7 @@ At the start (18:00): the console's big button, **Començar la nit**. The Wii re
 
 If the presenters don't want the tablet, or it fails, the tech drives the show from the laptop and the presenters advance with the Wii remote or by hand.
 
-1. Open the console on the laptop: the app's menu → **Obre la consola en aquest portàtil**. To have it open at every start, and the checks not ask for a tablet, switch on **Sense tauleta: la consola en aquest portàtil** in Configuració….
+1. Open the console on the laptop: the app's menu → **Obre la consola en aquest portàtil**. To have it open at every start, and the checks not ask for a tablet, switch on **Sense tauleta: la consola en aquest portàtil** in **Configuració** (the window's last pane, or ⌘,).
 2. The projector must be a separate screen. If it copies the laptop's, everyone sees the next song.
 3. The laptop's keys:
    - **⏭** (F9) does what the Wii remote's A does: usually «Següent». **⏯** (F8) is «Parlem», and again to go on. Both work with any window in front.
