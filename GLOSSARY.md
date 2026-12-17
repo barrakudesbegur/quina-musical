@@ -95,7 +95,7 @@ _Avoid_: Stopped, paused, on hold
 A player whose claimed card passed the check. The console notes the card's number, with an optional name and notes, and they collect the prize later by showing the card to the organizers.
 
 **Celebration**:
-The moment after a successful check, with a big impact, celebratory music and the stickers of the prize's sponsors.
+The moment after a successful check, with a big impact, celebratory music and, for a Quina, the stickers of its prize's sponsors (a Line's shows none).
 _Avoid_: Ceremony, prize giving
 
 **Prize**:

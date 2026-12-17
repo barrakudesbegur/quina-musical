@@ -3468,3 +3468,15 @@ The user asked for the presenters' script in the console, then: "on the left pan
 - **Turning the card over belongs to Quina 6's intro,** where they can't miss it.
 - **The prizes must be quick to read,** with little or no scrolling.
 By: the user. Source: the user's messages of 17 Dec to the Orchestrator. Amends: D464, D512 (the panels' content at the doors and in the Break), D304 (the doors' line about the button). Lives in: apps/console/script-text.ts; requirements/screens.md › Console, once built.
+
+### D611 · A Line's Celebration shows no sponsors · 2026-12-17 · Active; built, on the laptop with Mac app 0.1.22
+After the rehearsal: "on the linea animation, remove the sponsors logos (for example in the projector) because they only participate in the quinas, not the lineas". A Line draws none, whatever its prize in the plan says, on every projector; with nothing round them, «LÍNIA!» and its plate sit 70 px lower. The lists of a round's prizes (the phone's Premis, the console's table) still name who gives each one.
+By: the user, 17 Dec. Amends: D285, D312, D317 (the Line's half); board Projector-Linia-D302. Lives in: packages/ui/plan.ts `celebrationSponsors`; apps/stage.
+
+### D612 · The phones' light bulbs cool down when a round ends · 2026-12-17 · Active; built
+After the rehearsal: "when a round ends and i'm in the break or end, the light bulbs still show fire, they should cool down animation". Out of a round (the Break, an Intro, the end) the bulbs go back to the calm glow in 6 s and the flames die down; the next round heats up by itself. The projector shows no garland there.
+By: the user, 17 Dec. Lives in: packages/ui/ANIMATIONS.md `heat-cool`; apps/player/logic/heat.ts.
+
+### D613 · The console shows no bottom tabs after the night · 2026-12-17 · Active; built, on the laptop with Mac app 0.1.22
+After the rehearsal: "at the end, on the console, the bottom tabs panel should not show". As at the doors, at an Intro and in the Break: the goodbye and the winners take the column.
+By: the user, 17 Dec. Amends: D365 (Estat after the night). Lives in: apps/console/logic/scene.ts `hasTabs`.
