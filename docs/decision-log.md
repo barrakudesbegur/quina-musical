@@ -789,7 +789,7 @@ By: the user. Source: open-questions.md › Answered (U32); the user's answers o
 A special card bought before the Desgraciat also plays the Quina Especial. The projector shows its 5 € before each of the two rounds, for players who don't have one yet. Answers U26.
 By: the user. Source: open-questions.md › Answered (U26). Amends: D70. Lives in: requirements/game-rules.md › Cards in play.
 
-### D82 · Rehearsals have no fixed dates · 2026-11-25 · Amended by D404
+### D82 · Rehearsals have no fixed dates · 2026-11-25 · Amended by D404, D605
 The user runs a tech rehearsal when everything feels ready. A presenters' rehearsal, if there is one, is a day or two before the night or on the day itself. Answers U27.
 By: the user. Source: open-questions.md › Answered (U27). Supersedes: D59's rehearsal dates. Lives in: requirements/operations.md › Rehearsals; docs/timeline.md.
 
@@ -2484,7 +2484,7 @@ The user, 30 Nov: "cards cannot be sold during rounds (exept if the card type is
 quina's cloud sets each card entry's price and availability in comandes (D401, D404), so ordered cards follow the same rule. **It covers every sale, not only orders:** paper cards at the bar and between the tables follow it too (the user's "yes", 30 Nov, when asked).
 By: the user; the reading quina-musical-f4's, its scope confirmed by the user. Source: the user's message of 30 Nov. Amends: D71 ("at the start, and during it"). Lives in: event.md › The cards (Sales); requirements/songs-and-cards.md › Prices.
 
-### D404 · comandes's dates, and the tech rehearsal on Tue 22 Dec on a separate «Assaig» event · 2026-11-30 · Active; the dates tentative, the user may adjust them
+### D404 · comandes's dates, and the tech rehearsal on Tue 22 Dec on a separate «Assaig» event · 2026-11-30 · Amended by D605 (no rehearsal on 22 Dec: it was the online one of 17 Dec)
 Relayed by comandes-98 on 30 Nov; the user: "I don't care about the dates, I will adjust later, those are fine."
 - **Mon 14 Dec:** comandes's API spec frozen; quina builds against a mock of it.
 - **Thu 17 Dec:** comandes's staging runs in Stripe test mode, for development and quina's end-to-end tests.
@@ -3433,3 +3433,19 @@ By: the user. Source: the user's message of 10 Dec to the Orchestrator. Answers:
 The user: "live ordering will be enabled on the event day, this is not a thinkg for me to do now." Until then the live /ordering.json keeps pointing at comandes staging's «prova» event, so the printed table QRs (a1–e5) say «No trobem aquesta taula» until that day; the outside, spare and preus-barra QRs work now (D601).
 By: the user. Source: the user's message of 10 Dec to the Orchestrator. Lives in: the night runbook (the day's switch).
 
+
+### D605 · No rehearsal on 22 Dec: tonight's is the rehearsal; the equipment is tested in the venue on the morning of 27 Dec · 2026-12-17 · Active
+The user: "There wont be a 22 dec rehesal, today is the rehersal. on the morning of the day of the event i can do some tests in the vebnue before we open to the public."
+- The tech rehearsal of Tue 22 Dec is off. The online staff rehearsal of 17 Dec, on comandes production's «Assaig 17 desembre», is the rehearsal.
+- What waited for 22 Dec with the real equipment is tried for the first time on the morning of 27 Dec, in the venue, before the public comes in: the projector and its delay, the PA and the chime over it, the hotspot, the tablet, the Wii remote (its range, and its pairing unless it's done at home once the remote is back, D325), real phones, and the swap to a spare laptop. The runbook has it as one ordered list, with what to do if each thing fails.
+- So the runbook is written for the Mac app (D282, D370) and for an organizer who isn't a developer. The terminals and the Chrome windows are out of it (D84).
+- **Read from it, not said by the user:** the code freeze that followed the tech rehearsal now follows this one, with the hooks' work (D607) still going on.
+By: the user. Source: the user's message of 17 Dec to the Orchestrator. Amends: D404, D82, D325 (the first test with the real remote). Lives in: night-runbook.md › The morning of the 27th, in the venue; requirements/operations.md › Rehearsals; timeline.md; event.md › Before the night.
+
+### D606 · The copy shop has finished the prints · 2026-12-17 · Done
+The user: "the copy shop has finished the prints and a volunteer is picking them up now, so that task is done." That is the print set of 10 Dec (D585, D601, D602): the cards, the logo sheets, the price lists and the tables' QR cards. The cards are printed, so no song can change any more, and the printed QR codes stay as they are.
+By: the user. Source: the user's message of 17 Dec to the Orchestrator. Closes: the print left open in D585 and D602. Lives in: timeline.md; status.md; event.md › Before the night.
+
+### D607 · The hooks are reviewed now · 2026-12-17 · Active; being built, not done
+The user: "hooks are worth doing now". The user reviews this year's hooks (U14) before the night. To make it faster, the quick-review mode (U56's (a)) and a playground to hear the transitions are being built. Every song keeps playing on its provisional hook until its own is approved. After the review the songs are prepared again, go up to R2, and both laptops download them.
+By: the user. Source: the user's message of 17 Dec to the Orchestrator. Builds on: D227. Lives in: open-questions.md › U14, U56; timeline.md; requirements/songs-and-cards.md › Hooks.

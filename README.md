@@ -36,14 +36,14 @@ The show runs on the **show laptop**. The cloud only feeds the players' phones a
 
 | Device | What runs on it | How to start it |
 |---|---|---|
-| **Show laptop** | The relay, the cloud link, and the show page (the engine, which plays all the audio) | `cd apps/show && npm start -- --lan` (it builds the show first), then `cd apps/cloud && npm run link`, each in its own terminal. Then open the show page in Chrome with the runbook's command, and run `npm run preflight` in `apps/cloud` |
-| **Projector** | The show page, on its own display (never mirrored) | HDMI from the laptop, set as the main display |
+| **Show laptop** | The Mac app **Quina Musical**: the show (the engine, which plays all the audio), the cloud link, the projector's windows, the checks | Open the app and press **Engegar el show** |
+| **Projector** | A projector screen (`/projector/?screen=1`), opened by the app on its own display (never mirrored) | HDMI from the laptop |
 | **Mixing desk and speakers** | The PA | A cable from the laptop, never Bluetooth |
-| **Tablet** | The presenters' **console** | On phone A's hotspot: the address and token the relay prints (`http://<laptop IP>:5174/console/?t=…`). Elsewhere: the cloud console at `https://quina.barrakudesbegur.org/console/` |
-| **Wii remote** (optional) | Next, Back and the effects, paired with the **laptop** | Bluetooth on the laptop, then the console on the laptop: menu → **Comandament** → **Connectar** |
-| **Phone A** (and phone B, the backup) | The laptop's internet (USB tethering) and the tablet's network (hotspot) | Before everything else |
+| **Tablet** | The presenters' **console** | On the laptop's hotspot: scan the app's QR (**Adreces** → **Consola a la tauleta**). Elsewhere: the cloud console at `https://quina.barrakudesbegur.org/console/` |
+| **Wii remote** (optional) | Next, Back and the effects, paired with the **laptop** | Paired once with MacWiiPair; then the app finds it when a button is pressed |
+| **Phone A** (and phone B, the backup) | The laptop's internet and the tablet's network (hotspot) | Before everything else |
 | **Players' phones** | The **player app**, following their cards | They scan the QR on their card (`https://quina.barrakudesbegur.org/26/<card>`). Nothing to install |
-| **Spare laptop** | Ready to take over | `npm run setup:laptop` the day before ([runbook](docs/night-runbook.md#prepare-a-spare-laptop)) |
+| **Spare laptop** | Ready to take over | The same app, prepared at home ([runbook](docs/night-runbook.md#prepare-a-spare-laptop)) |
 
 To develop, run `npm run dev` at the root: the relay, with Vite serving the show page and the screens. `npm test` runs the tests, and `npm run test:e2e` plays one whole show headless; `npm run test:e2e:ordering` runs ordering's flows (tools/e2e/ordering: the comandes mock, the player and a local cloud, headless at phone sizes). `npm run check:css` (about 7 minutes, needs Chrome) compares every screen's computed styles on the dev server and in the build, and fails on any difference ([packages/ui/README.md › Cascade layers](packages/ui/README.md#cascade-layers)).
 
@@ -59,7 +59,7 @@ Organizers sign in with Google through Cloudflare Access. The show laptop uses i
 
 - **Editing the plan** (**Preparació**): the rounds with their card type and side, the prizes, the sponsors and their logos, the schedule, and the cheat sheet. Changes are checked and saved to the cloud as you type. A plan that fails the check is kept as a draft, with every error listed. **Importar i exportar** replaces the whole plan from JSON. The [plan's JSON](apps/admin/README.md#the-plans-json-for-an-ai-agent) is documented for agents too.
 - **Starting the night** (**La nit**): **Començar la Quina Musical** introduces round 1. The show page must be open on the laptop, and the link connected when Admin is used from the cloud. **Acabar la Quina Musical** ends the Game; it can't be undone, so it asks for the word ACABAR. The Winners' names and notes are noted there too. They're private: never in git or on a screen.
-- **Resetting a game:** there's no reset button. A new Game starts on the show laptop, by opening the show page with `&fresh=1` (runbook step 5). The old Games stay in the cloud, so a rehearsal never erases the night.
+- **Resetting a game:** there's no reset button. A new Game starts on the show laptop: **Engegar el show** → **Partida nova** in the Mac app. The old Games stay in the cloud, so a rehearsal never erases the night.
 - **Coming: the night's admin on the console** (D234). The presenters' console will add sold cards to the cards in play, and do the other in-game admin, without opening Admin. Every console will stay in sync, so the tech can follow on the laptop.
 - **Plan B:** **Recuperar el show (pla B)** resumes a Game on this laptop or a spare one, from the cloud or from a noted resume code. See the runbook's "When something goes wrong".
 - **The message banner on every phone** (**Missatge per a tots els mòbils**, at most 200 characters), and the phones' default for interface sounds: Admin sends both to every phone through the cloud.

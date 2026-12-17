@@ -1,4 +1,4 @@
-// The night's Chrome profiles: the ps-line parser, the folders setup:laptop makes, and the runbook's commands.
+// The night's Chrome profiles: the ps-line parser, the folders setup:laptop makes, and the commands in apps/show/README.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,10 +8,10 @@ import { RUNBOOK_COMMANDS, chromeProfiles, ensureChromeProfiles, isChromeMain, i
 import { CHROME, HELPER, psLine } from '../support/chrome.ts';
 import { tempDir } from '../support/temp.ts';
 
-test('the runbook has these exact commands', () => {
-  const runbook = fs.readFileSync(path.join(import.meta.dirname, '../../../../docs/night-runbook.md'), 'utf8');
-  assert.ok(runbook.includes(`\`${RUNBOOK_COMMANDS.show}\``), 'step 5');
-  assert.ok(runbook.includes(`\`${RUNBOOK_COMMANDS.console}\``), 'step 7 and "Without the tablet"');
+test('the show README has these exact commands (the runbook runs the Mac app since 17 Dec)', () => {
+  const readme = fs.readFileSync(path.join(import.meta.dirname, '../../../show/README.md'), 'utf8');
+  assert.ok(readme.includes(`\`${RUNBOOK_COMMANDS.show}\``), 'the show page');
+  assert.ok(readme.includes(`\`${RUNBOOK_COMMANDS.console}\``), "the laptop's Console");
 });
 
 test('userDataDir: up to the next flag or address, spaces included', () => {

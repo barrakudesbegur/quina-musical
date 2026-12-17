@@ -199,11 +199,12 @@ The proposal: `npm run edition -- build 2026` assembles `data/editions/2026.json
 Pending your go on the visual theme pass across the screens. Not ready yet (25 Nov).
 
 ### U13 · Listening pass on the new sound
-Not heard yet: phrase landings, the lighter early palette and rare impacts, Signatures before the landing, the new Suspense, Aguanta's loop, vocal entries, Count-in. Things to confirm while listening, including the chaotic moments' loudness (D158); and when trying the remote, the cancel window (D148) and how long A is held before "Seguides" starts (600 ms for now); since 4–7 Dec also the final-lap fanfare's minimum of 6 songs (D514, the sound session's number) and «Anunci»'s chime at +12 dB over the PA (D588):
+Not heard yet: phrase landings, the lighter early palette and rare impacts, Signatures before the landing, the new Suspense, Aguanta's loop, vocal entries, Count-in. Things to confirm while listening, including the chaotic moments' loudness (D158); and when trying the remote, the cancel window (D148) and how long A is held before "Seguides" starts (600 ms for now); since 4–7 Dec also the final-lap fanfare's minimum of 6 songs (D514, the sound session's number) and «Anunci»'s chime at +12 dB over the PA (D588; on the morning of 27 Dec, in the venue, D605):
 - **Suspense release:** it lands on the outgoing song's phrase boundary, up to about 9 s after the release. The alternative is a 2-bar boundary, about twice as fast. **Default:** the phrase.
 - **Signatures are rarer:** about 5% of transitions (38 of last year's 77 songs get one). Options: keep it; lower the automatic pick's score (0.6); pick more by hand. **Default:** keep, and pick by hand while reviewing this year's songs.
 
 ### U56 · Cutting the hook approval from 7 hours
+**(a) is going ahead (17 Dec, D607):** it's being built, not done. (b) and (c) are still open.
 About 2 minutes a song is about 4.7 hours for 140 songs. Sound engine's options: (a) a quick-review mode on the audition page, playing the top automatic hook (Enter accepts, the arrows step through candidates, the next song loads by itself), so 30–40 s a song and about 1.4 hours, at half a day of work; (b) one approved hook per song instead of two, which also cuts stems, disk and storage (each song plays in 5 rounds now, not 10); (c) other organizers review one set each, on the same page over the local network.
 **Default:** (a) and (b); (c) if the user wants it.
 
@@ -229,16 +230,15 @@ Asked in chat on 2026-11-25 after checking event.md against the 2025 hamper shee
 
 - **U250 · The devices' facts for the night** (the night laptop is this MacBook Pro 16", M1 Pro, 16 GB, read from the Mac itself; still open, from the setup session's device map, temp/mac-app/device-map.md):** which phones A and B are (iPhone or Android decides whether the tablet reaches the laptop over the hotspot with USB tethering), the tablet's model, who holds it and how it charges for 5 hours, the cable from the tech's table to the stage, projector A's owner and model, the hotspot on 5 GHz. The backup remote: nothing to build until it's bought; the app's media keys (D356) also catch Bluetooth media remotes.
 
-### U302 · The live Stripe keys in comandes production · before the 22 Dec rehearsal
-The rehearsal's ordering runs on the real comandes server in Stripe live mode (D404). The user asked on 4 Dec to be reminded as the date gets closer: "remind me when the date gets closer". Done with comandes's session; comandes tells quina when production cards are on.
+### U302 · The live Stripe keys in comandes production · before the night
+The night's ordering runs on the real comandes server, with the bank's page (Redsys) first and Stripe behind it. There is no rehearsal on 22 Dec (D605). On 17 Dec production's «Quina Musical» answered with Redsys live and a live Stripe key; comandes hasn't said yet that a real payment and its refund went through. The user asked on 4 Dec to be reminded as the date gets closer: "remind me when the date gets closer". Done with comandes's session; comandes tells quina when production cards are on.
 
-### U220 · Try the Wii remote on this laptop · before the tech rehearsal
-The runbook's old step (pair in System Settings) can't work, and 2025's WiimotePair fails on macOS 26 and 27 (docs/research/reports/wii-remote-mac.md). With the real remote:
+### U220 · Try the Wii remote on this laptop · at home once it's back, else on the morning of 27 Dec in the venue (D605)
+System Settings can't pair it, and 2025's WiimotePair fails on macOS 26 and 27 (docs/research/reports/wii-remote-mac.md). With the real remote:
 1. Pair it with MacWiiPair and the red SYNC button; note the model printed on the back (RVL-CNT-01, or -TR "Wii MotionPlus Inside").
-2. In the Console on the laptop: the buttons, rumble, the LED, the battery and the three strong shakes.
-3. Turn the remote off and on, then restart the Mac: does the Console reconnect by itself, or does it need Comandament → Connectar again?
-4. Quit Chrome hard (`kill -9`) and restart the Mac: does a "Restore pages?" or "profile in use" dialog appear in the show or console window (Backend's check)?
-Then the spare laptop, the same way. A Mayflash DolphinBar on a USB extension may fix both pairing and range, but nobody has confirmed it on a Mac: optional, to try at a rehearsal.
+2. In the Mac app, with the show running: the buttons, rumble («Fes-lo vibrar»), the LED, the battery and the three strong shakes. Does macOS ask for permission to read it (Monitoratge de l'entrada)?
+3. Turn the remote off and on, then restart the Mac: does the app find it again by itself at a button press?
+Then the spare laptop, the same way. A Mayflash DolphinBar on a USB extension may fix both pairing and range, but nobody has confirmed it on a Mac: optional, never for the first time on the night.
 
 ### U191 · Ask the presenters about a notebook on the tablet
 The idea is in [ideas.md](ideas.md): their own colour-coded notes, imported and shown as a draggable notebook over half the console. First, do they want it at all, or do they prefer paper?
@@ -246,28 +246,30 @@ The idea is in [ideas.md](ideas.md): their own colour-coded notes, imported and 
 ### U126 · Check for lost Admin edits on quina-dev
 Backend found a bug (fixed in 5fdc2c9): the cloud didn't save a plan edit that phones don't see, like a later round's prizes or the cheat sheet, and the edit was lost when the cloud restarted. If you edited those in Admin on quina-dev, check that the edits are still there.
 
-### U65 · Rotate the relay's pairing token · optional, before the tech rehearsal
+### U65 · Rotate the relay's pairing token · optional, before the tests in the venue
 The relay's pairing secret (`data/cache/relay-token`) sat in the private R2 bucket from 24 to 26 Nov, readable only with the laptop's service token. Backend removed it and excluded it from the sync (6397550). To rotate it: delete `data/cache/relay-token` on the show laptop; the relay makes a new one, and the tablet pairs again.
 **Default:** rotate it when the tablet next gets paired anyway.
 
 ### U64 · Check R2's payment method
 D113 lets R2 go past the free 10 GB. Backend can't see billing. In Cloudflare: Manage Account → Billing → Payment info, check a payment method is there.
 
-### U14 · Approve this year's hooks · before the first rehearsal
+### U14 · Approve this year's hooks · now (D607)
+**Under way since 17 Dec** (the user: "hooks are worth doing now"). The quick-review mode (U56's (a)) and a playground for the transitions are being built.
 On the audition page: about 2 minutes a song, so about 3 hours for 90 songs, and about 4.7 hours for 140 unless U56 cuts it. A song can't play until its hook is approved. It starts once the playlist is handed over and prepared (D80).
 
-### U18 · The night's plan in Admin · before the first rehearsal
+### U18 · The night's plan in Admin · before the night
 Rounds in order, a card type and side per round, prize bundles, sponsors, the doors' time and the throws. Since D116 it goes in through the edition file (U68–U75).
 
-### U19 · Checks on real devices · before the rehearsals
+### U19 · Checks on real devices · phones any day; the equipment on the morning of 27 Dec, in the venue (D605)
+Items 5, 6 and 8, and the chime over the PA, need the venue's equipment: the runbook's list for that morning has them.
 1. An iPhone with Safari (iOS 26 or 27, set to Catalan, for the labels and screenshots) and an Android phone with Chrome: scan a test QR, add a second card by number, lock and unlock (it reconnects, and the screen stays awake), sounds after the first tap. The touch sounds (D208): the iPhone's silent switch mutes them (Safari's "ambient" audio), and a tap on a faded key thuds or stays silent, either of which is fine.
 2. An older phone: smooth scrolling with 3–4 cards, usable at the end of a round.
 3. Last year's offline cache (can be checked now): open the QR address on a phone that used last year's app; it must load this year's player, not the cached old one.
 4. On the iPad console, the Llançament icon's crossed swords: the front sword's outline must cut a clean gap in the back one (Safari, e4c0a3ca).
 5. The projector at 4:3, 16:10 and 16:9 (D276): the drum, the last-3 row and the Check readable from the back.
 6. The console on the actual tablet (iPad and Android) over the hotspot, then pair a phone as the tech's console. It needs iPadOS 18 / Safari 18 or Chrome 131 or newer (D293).
-7. Scanning a card on Android (a Samsung and an older phone) before the cards are printed on 4–5 Dec: the camera, the Quick Settings scanner and Google Lens. Each must open the card itself, with or without the installed app (D224).
-8. The real Wii remote: every button, the shake for Suspens, and its range from the stage to the laptop.
+7. Scanning a printed card on Android (a Samsung and an older phone): the camera, the Quick Settings scanner and Google Lens. Each must open the card itself, with or without the installed app (D224).
+8. The real Wii remote: every button, the shake for Suspens, and its range from the stage to the laptop (U220).
 9. From the 4–7 Dec batches (the handoffs' «What tests can't see»): on Android Chrome, the home's bottom fade, the order pill and the corners stay still while the URL bar slides, and the bar still hides (D595); the Historial snap with a real fling (D594); on an iPhone with Safari 18, the last row clears the toolbar, and the card morphs (D532) and the product page's `group-fold` (D545) play; a song push with its cover on Android and from the iPhone's Home Screen app (D562); the wallets' sheets and «Avisa'm» from the Home Screen app; Parlem's chime switch by finger on the tablet (D567).
 
 ### U20 · More Hold music and victory tracks

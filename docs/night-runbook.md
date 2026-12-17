@@ -1,93 +1,188 @@
 # Quina Musical: night runbook
 
-One page for the organizers, next to the cheat sheet. The show runs on the **laptop**; the cloud only feeds the phones and remote consoles. If the internet fails, the show goes on.
+For the organizers, next to the cheat sheet. **The night: Sunday 27 December 2026.** Print this page.
 
-## Setting up (in this order)
+- The show runs on the **show laptop**, in the Mac app **Quina Musical**. The app plays the music, opens the projector's picture, talks to the cloud, keeps the Mac awake and checks everything. There are no terminals and no commands.
+- The cloud only feeds the players' phones and the consoles away from the hotspot. If the internet fails, the show goes on.
+- The app's window has six panes: **Estat**, **Pantalles**, **Adreces**, **Comandament**, **So** and **Comprovacions**. Closing the window stops nothing: open it again from its icon in the menu bar (**Obre Quina Musical**).
+- A light or a row says **OK**, **AVÍS** (read it) or **FALLA** (fix it). When something is wrong, a banner in Estat says what happened and what to do.
+- «☰» is the console's menu. Words in bold or «quotes» are what you see on screen.
+- The bar and the orders have their own runbook, in comandes.
 
-1. **Phone A** (main): plug it into the laptop by USB and turn on **USB tethering** and its **personal hotspot**. The hotspot must have a **password**. **Phone B** (another carrier): charged, hotspot ready as the backup.
-2. **Laptop**: plug in the power. Plug the **PA in with a cable** (headphone jack, USB or HDMI), never Bluetooth or AirPlay. Connect the **projector** by HDMI.
-3. **Keep the laptop awake**: in a terminal, run `caffeinate -dis` and leave it open. If the projector runs from a second computer, keep that one awake with its own system setting too. Over the hotspot's plain `http`, pages can't keep a screen awake by themselves.
-4. **Start the show** (each in its own terminal, and leave them open):
-   - the relay: `cd apps/show && npm start -- --lan`. It serves the night's repertoire (2026) by itself; `--repertoire` only for another one. It builds the show first, then serves it, and refuses to start an out-of-date build (since 27 Nov, f89d972; that day's test ran a build two days old, with no Pausa). Without `--lan` it only listens on the laptop and the tablet can't reach it. **The night never uses `--test`:** that flag is for rehearsals and test runs only, and adds the console's «Proves» section (D292). At start it prints the tablet's pairing address with its **token** (`?t=…`);
-   - the cloud link: `cd apps/cloud && npm run link`. It should say `cloud: connected`.
-5. **Open the show page on the projector**:
-   `open -na "Google Chrome" --args --user-data-dir="$HOME/Library/Application Support/Quina/chrome-show" --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --kiosk "http://localhost:5174/show/"`
-   With this command the sound starts by itself and there's nothing to click. If «Start show» shows on the projector, Chrome was opened without the command's flags: click it once (it only unlocks the sound and starts nothing), and next time use step 5's command; the projector shows the doors. Never minimise or cover the show window. The flags above stop Chrome slowing down a hidden show page (the music would keep playing, but transitions could stall). For the night's Game, add `?fresh=1` the first time (`"http://localhost:5174/show/?fresh=1"`), so the rehearsal's Game isn't continued. Its profile folder keeps the show page's own copy of the Game, its display offset and the music's place across a restart: never use a folder in /tmp, which macOS empties at every restart.
-6. **Tablet**: join phone A's hotspot and open the console with the token: `http://<laptop IP>:5174/console/?t=<token>` (the address and token the relay printed, or the console's QR). The tablet remembers the pairing, even across relay restarts, so a tablet paired at the rehearsal stays paired. Treat the token like the hotspot password: no photos. Away from the hotspot, the tablet uses the cloud console instead (the cloud's address + `/console/`). **Turn the tablet's Auto-Lock off for the night** (iPad: Settings → Display & Brightness → Auto-Lock → Never; Android: Display → Screen timeout, the longest). Over the hotspot's plain `http` the console can't keep the screen on by itself.
-7. **Wii remote** (optional; it pairs with the **laptop**, not the tablet):
-   - **Pair it once, at home, on each laptop, with a pairing app.** System Settings can't pair a Wii remote: it needs a binary PIN the dialog can't type. 2025's app, WiimotePair, fails on macOS 26 and 27. MacWiiPair is reported to work on macOS 27.0.1 (to be tried, U220). Pair with the red **SYNC** button under the battery cover, not 1+2. The pairing survives reboots, and any button press reconnects the remote. Don't update macOS after pairing without trying it again.
-   - Open the console on the laptop with its own profile: `open -na "Google Chrome" --args --user-data-dir="$HOME/Library/Application Support/Quina/chrome-console" --no-first-run --no-default-browser-check --app=http://localhost:5174/console/` (on the laptop itself it needs no token), then menu → **Comandament** → **Connectar**, and pick it from the list. Keep that console window open on the laptop's own screen. If the console doesn't reconnect the remote by itself after a drop or a restart (U220), press a button on the remote, then **Comandament** → **Connectar** again.
-   - **Range test**, at the setup and at every rehearsal. In 2025 the range from the stage to the laptop was at the limit. Stand where the presenters will stand, at both ends of the stage, and press a **D-pad arrow** every few seconds for a minute: each press plays an effect through the PA. Every press should play at once, and the console must not say «S'ha desconnectat».
-   - If presses get lost or it disconnects:
-     - the laptop stays at the tech's table (D281): keep a clear line from the stage to it (no metal or crowd in between, lid open);
-     - or put a USB Bluetooth adapter on a USB extension cable near the stage. On a Mac this only helps if macOS actually uses the adapter instead of its own Bluetooth, and many adapters and Apple-silicon Macs don't. Try it at a rehearsal, never for the first time on the night;
-     - otherwise the presenters use the tablet: it does everything the remote does.
-   - The preflight shows whether the remote is connected, its battery, and how often it dropped in the last 10 minutes. It warns from 2 drops, like the console. A remote at the edge of its range drops, but only this walk test shows the range before it does.
-8. **Run the checks**: `cd apps/cloud && npm run preflight`. **Fix every FAIL** before the doors open; read the WARNs. At the setup its Game line says «before the night (the doors)»; «Show page» FAILs if an old show page is still open somewhere (close it).
-9. **Sound check**: play an effect from the console at low volume, then a few seconds of Hold music. Tap a few tablet buttons near the microphones: if the PA carries the clicks, switch the tablet's sounds off in its settings (D208).
-10. **The projector's delay** (at the tech rehearsal, and at the setup if the projector or its cable changed):
-   - Quit the show window (⌘Q). Open the test page in the **show's own profile**, without the kiosk: `open -na "Google Chrome" --args --user-data-dir="$HOME/Library/Application Support/Quina/chrome-show" --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required "http://localhost:5174/show/test.html"`. Drag it to the projector.
-   - In «Flash-and-click», press **Start**: a click every 1.5 s through the PA, and the area flashes white when the click should be heard.
-   - Film the screen and the sound together, in slow motion, with a phone **from the middle of the tent, about 12 m from the stage**, not next to the speakers.
-   - If the **flash comes before the click**, press **+5 ms**, which delays the picture. If the **click comes first**, press **−5 ms**. Repeat until they coincide. The page shows the offset in ms.
-   - Quit, and start the show page again with step 5's command. It reads the same offset from that profile. On the show page, `[` and `]` still nudge it by 5 ms if a later check needs it.
-   - From the middle, every seat gets each landing's sound within the broadcast limits, from the front to the bar end: the sound takes about 35 ms to travel those 12 m, so at the front the sound comes about 35 ms before the picture, and at the back about 35 ms after it (docs/research/reports/two-projectors.md). With a second projector on a splitter, both screens share this one offset.
+## What to bring
+
+- **Show laptop** and its charger. **Spare laptop**, prepared, and its charger.
+- **Projector**, HDMI cable, and the laptop's HDMI adapter if it needs one.
+- **Audio cable** from the laptop to the mixing desk (headphones, USB or HDMI). Never Bluetooth or AirPlay.
+- **Phone A** (its hotspot is the laptop's and the tablet's network) and **phone B** (another carrier, the backup), each with a charger.
+- **Tablet**, its charger and a long cable: it stays on for about 5 hours.
+- **Wii remote** and spare batteries.
+- Extension leads, and tape for the cables on the floor.
+- On paper: this page, the cheat sheet (Admin → **Xuleta** → **Imprimir**), the cards, the price lists, the tables' QR cards. Pens, and paper for the resume codes.
+
+## The day before
+
+At home, with good internet, on the show laptop and on the spare:
+
+1. Open the app. With the show stopped, choose **Cerca actualitzacions…** in its menu and install what it offers.
+2. Estat must say **Preparat**. If it doesn't, press **Prepara aquest portàtil**, and do what stays under «A mà».
+3. Comprovacions → **Comprova-ho tot**. If it says files are missing or don't match, press **Baixa els fitxers** in Estat's banner.
+4. If the Wii remote is already there, pair it now ([step 9 below](#the-morning-of-the-27th-in-the-venue)), with each laptop. Don't update macOS after that.
+5. Charge everything.
+
+## The morning of the 27th, in the venue
+
+**This is the first time most of this equipment works together.** Nothing here was tried at the 17 December rehearsal, which was online: the projector, the PA, the hotspot, the tablet, the Wii remote. Go in order, and leave time to fix things.
+
+1. **The network.**
+   - Phone A: on its charger, hotspot on, with a password, and its automatic switch-off disabled.
+   - Laptop: join phone A's hotspot over **Wi-Fi**. With only a USB cable to the phone, the tablet can't reach the laptop. Switch off any VPN.
+   - *If it fails:* do the same with phone B.
+2. **The cables.** Plug in the laptop's power. Plug the mixing desk in by cable. Connect the projector by HDMI, as a separate screen, never a copy of the laptop's (System Settings → Displays).
+3. **Start a test show.**
+   - The app's menu → **Configuració…** → switch on **Mode proves**. The console then has a «Proves» section, to jump to any round.
+   - So → **Sortida**: choose the mixing desk's output, not the laptop's speakers.
+   - Press **Engegar el show** → **Partida nova** → **Engegar**.
+   - Anyone who opens the player app now follows this test.
+   - *If it fails:* the step that failed says why. «El port 5174 ja és ocupat»: another show is open on this Mac; close it and press **Torna-ho a provar**.
+4. **Run the checks.** Comprovacions → **Comprova-ho tot**. Fix every FALLA: its row says how. These AVÍS are normal: «Ganxos» provisional, and «Comandament» or «Consola» until they connect.
+5. **The projector.**
+   - The doors' screen must fill it. Pantalles → **Identifica** shows which screen is which.
+   - Walk to the back of the tent: can you read it?
+   - *If there's no picture:* check the cable, and that the projector isn't a copy of the laptop's screen. Then Pantalles → «Adreça local» → **Obre**.
+6. **The tablet.**
+   - Join it to phone A's hotspot. Set its screen to never turn off (iPad: Settings → Display & Brightness → Auto-Lock → Never; Android: Display → Screen timeout, the longest).
+   - On the laptop: Adreces → **Consola a la tauleta** → **QR…**. Scan it with the tablet. Treat that QR like the hotspot's password: no photos.
+   - Switch phone A's hotspot off and on again: do the laptop and the tablet both come back by themselves?
+   - *If the console doesn't open:* some phones keep their hotspot's devices apart. Try phone B's hotspot. Or open the console online on the tablet's own data: Adreces → **Consola en línia** → **QR…**, with the Barrakudes login. Or work [without the tablet](#without-the-tablet).
+7. **The sound.**
+   - Console ☰ → «Prova de so» → **Comença la prova**. It plays each kind of sound in turn, the chime of «Anunci» included: adjust each one's volume while it plays. It only works before the first round.
+   - This year the laptop plays quieter than in 2025: turn the PA up about 6 dB.
+   - Listen from the back of the tent and from the bar.
+   - Try «Anunci»: the «Campaneta» switch on Parlem's button on, then press it. Does the chime get the room's attention?
+   - Open the presenters' microphones and tap the tablet's buttons near them. If the PA carries the clicks, switch off ☰ → **Sons de la tauleta**.
+   - *If there's no sound:* the desk's channel and volume, then So → Sortida, then the Mac's own volume (So → «Volum del Mac»).
+8. **The projector's delay,** so the picture and the sound arrive together. Do it even if the app already shows a delay: that one was set for another screen.
+   - Pantalles → **Calibra…** → **Comença**. The speakers click every 1.5 s, and the screen flashes when the click should be heard.
+   - Stand in the middle of the tent, about 12 m from the stage, and film the screen and the sound together in slow motion. «Filmeu des de» must say your distance from the speakers.
+   - The flash comes before the click: **+5 ms**. The click comes first: **−5 ms**. Repeat until they coincide, then **Desa**.
+   - It only works before the first round or in a Break. *If you can't get it right,* press **Cancel·la** and go on: the game works, the landings only look a little early or late.
+9. **The Wii remote** (the presenters' main control, but optional).
+   - **Pair it once with each laptop.** Comandament → **Obre MacWiiPair**, then press the red **SYNC** button under the battery cover, not 1+2. System Settings can't pair it.
+   - Press any button: the Comandament pane must say «Connectat». **Fes-lo vibrar** makes it buzz. If the app asks for permission to read it, press **Obre la configuració** and switch on Quina Musical there.
+   - **Range.** In 2025 it was at the limit. Stand at both ends of the stage and press a D-pad arrow every few seconds for a minute: each press plays an effect through the PA. Every press should sound at once, and «Caigudes en els últims 10 minuts» should stay at 0.
+   - *If presses get lost:* keep the laptop's lid open, with nothing metal and no crowd between it and the stage. From 2 drops the app warns.
+   - *If it doesn't work:* leave it. **The tablet does everything it does.** The laptop's keys ⏭ and ⏯ help too ([below](#without-the-tablet)).
+10. **The ordering link** (phones order from the bar through comandes).
+    - Adreces → **Admin en línia** → **Obre** → **Comandes**. Under «Enllaç d'aquesta partida»: «Comandes actives» on, Entorn **Producció**, and these values. Leave «Clau de client» as it is. Press **Desa**.
+
+      | Field | Value |
+      |---|---|
+      | Esdeveniment | `evt_01m8pb3w4n21c9kvcek3c4zcqg` |
+      | Cartró normal | `ent_01m8pb40fye24r4qbftjj0yady` |
+      | Cartró especial | `ent_01m8pb40skk1dd3nywy1bvqm9z` |
+
+    - It must now say **«Esdeveniment a comandes: Quina Musical»**, not «Assaig 17 desembre». The event must also be open in comandes.
+    - The normal card must read **15 €** and the special one **5 €**: in that panel, on the projector, and in a phone's «Barra». *If it doesn't:* **Sincronitza ara**.
+11. **The phones.** With an iPhone and an Android, on their own data:
+    - scan a printed card: it opens that card;
+    - scan a table's QR: «Barra» opens with that table. «No trobem aquesta taula» means the link still names the wrong event (step 10);
+    - make one small order, pay for it, and refund it in comandes.
+12. **Play a little.** Console: enter some cards in ☰ → «Cartrons venuts», **Començar la nit**, **Barreja**, a few songs, «Parlem», a claim and its Check. From the back of the tent, can you read the songs and the Check? Use the tablet, then the Wii remote. If there's time, let the presenters do it.
+13. **Break it on purpose.**
+    - Switch off phone A's mobile data: the show must go on, and the app say «Sense núvol: el show continua.» Switch it back on: Enllaç goes back to «Al dia» by itself.
+    - Try the [swap to the spare laptop](#swap-to-the-spare-laptop). Then stop the spare's show and, on the show laptop, press **Torna a agafar el relleu…**.
+14. **Stop the test:** **Aturar el show…** → **Atura el show**.
+
+## Starting the night
+
+Before the doors open (17:00):
+
+1. Configuració… → **Mode proves off**. Estat mustn't say «Mode proves».
+2. **Engegar el show** → choose **Partida nova** → **Engegar**. The app may offer «Continua la partida» already chosen: that would go on with the morning's test.
+3. Comprovacions: no FALLA. Go through **Preparació**, the list you tick by hand. (Stopping the show unticks it, so tick it now.)
+4. The projector shows the doors' screen, the tablet says «Abans de començar», and the music plays.
+5. Admin en línia → **Comandes** once more: «Quina Musical», and the normal card at **15 €**. A new Game copies the last one's link.
+6. From now on, no tests on this laptop.
+
+At the start (18:00): the console's big button, **Començar la nit**. The Wii remote's A does nothing before that. Then **Barreja**, once the presenters have introduced the round, then **Següent**.
 
 ## During the night
 
-- **Starting the night:** on the console, the doors' big button **«Començar la nit»** (a tap; round 1's intro; the Wii remote's A does nothing before the night), then **«Barreja»** once the presenters have introduced the round, then **«Següent»**.
-- **A claim:** someone shouts; tap Parlem if you need to talk, open the claim pad and type the number (no song lands while the pad is open: it holds the round in Aguanta, D391). **Ask «Algú més?» out loud** before «Comprovar» (the console no longer reminds you, D368): each extra number goes in as a chip with the keypad's **↵**, under the 9, and they're all checked for one prize.
-- **The sold cards, before each round's «Barreja»:** enter the cards sold so far: console ☰ → **«Cartrons venuts»** → the range (normal cards 1-450) → **«Afegeix»**; the special cards (500-847, D585) before the Desgraciat and the Especial. Without them the Heat meter stays empty, the Phase is a guess, the possible winners are blank, and a Plan B resume can't rebuild the round.
-
-At each Shuffle, note the round's **resume code** (console ☰ → **Recuperar el show** → **Mostra els codis**, under «Codi de recuperació de la quina»). Keep it like the box of cards: never on a screen, never in a photo.
+- **Before each «Barreja»,** enter the cards sold so far: ☰ → «Cartrons venuts» → the range → **Afegeix**. Normal cards are 1–450; add the special ones (500–847) before the Desgraciat and the Especial. Without them the show can't know how close a win is, and a resume code can't rebuild the round.
+- **After each «Barreja»,** write down the round's **resume code**: ☰ → «Recuperar el show» → **Mostra els codis**. Keep it like the box of cards: never on a screen, never in a photo.
+- **A claim:** someone shouts. Press «Parlem» if you need to talk, open the claim pad and type the number: no song lands while the pad is open. **Ask «Algú més?» out loud** before «Comprovar». Each extra number goes in with **↵**, and they're all checked for one prize.
+- **Phone A** stays on its charger, next to the laptop.
+- **The tech** can have a second console: on the laptop (Adreces → **Consola en aquest portàtil** → **Obre**), or on a phone with the same QR as the tablet.
 
 ## Without the tablet
 
-If the presenters don't want the tablet, or it fails, the **tech drives the whole show from the laptop** and the presenters advance by hand or with the Wii remote. Set up as above (the tablet's step 6 can be skipped), with these changes:
+If the presenters don't want the tablet, or it fails, the tech drives the show from the laptop and the presenters advance with the Wii remote or by hand.
 
-1. **The projector as a separate display, never mirrored.** System Settings → Displays → select the projector → **Use as: Main display**. The console will be on the laptop's own screen: mirrored, the next song and the possible winners would be on the projector for everyone.
-2. **The show page** (step 5): with the projector as the main display, the kiosk window opens on it.
-3. **The console on the laptop's screen:** `open -na "Google Chrome" --args --user-data-dir="$HOME/Library/Application Support/Quina/chrome-console" --no-first-run --no-default-browser-check --app=http://localhost:5174/console/`, then move its window to the laptop's screen (drag it there, or Window → Move to the built-in display). On the laptop itself it needs no token. This is also the console that hosts the Wii remote (step 7).
-4. **Run the checks** with `npm run preflight -- --laptop-only`. It fails if the console isn't open or the projector mirrors the laptop's screen, and it doesn't need the tablet's LAN address.
-5. **Drive from the console.** The show page's keys (→, Space…) only work while its window has focus, and that window is on the projector, so stay on the console.
-6. **The presenters can advance by hand** with a **USB presenter clicker** plugged into the laptop: with the console window focused, its → (or PageDown) does the console's default action, the same as the Wii remote's A. It does nothing while typing, with a dialog open, or on a held key. Back, Parlem and the rest stay on the console's screen. The Wii remote works here too (step 7).
-
-## Prepare a spare laptop
-
-Do this at home, the day before or earlier, with good internet: it downloads about 7 GB.
-
-1. Install Homebrew (brew.sh), then run `brew install node uv rubberband git`. Also install Google Chrome.
-2. `git clone https://github.com/barrakudesbegur/quina-musical && cd quina-musical`
-3. Get `apps/cloud/.env.link`, the show laptop's key, from the organizers' password manager (the secure note "quina .env.link"), or AirDrop it from the main show laptop. **Never send it by chat or email**: anyone who has it can act as the show laptop.
-4. Run `npm run setup:laptop`.
-   - It says exactly what's missing and how to install it, then installs everything.
-   - It pulls the repertoire's media from the cloud, fetches the Game plan and its logos, and finishes with the preflight.
-   - If anything stops it, fix that and run it again: finished steps are skipped, and an interrupted download resumes where it stopped.
-   - It never connects as the show laptop, so it's safe to run while the main laptop is playing.
-5. If the night may use the Wii remote, pair it with this laptop too (step 7 of "Setting up": MacWiiPair, SYNC), then open the console with its command and do **Comandament** → **Connectar** once.
-6. It's ready when it says **This laptop is set up** and the preflight says **READY**. Warnings about the speakers and Chrome are expected until the night's setup.
-
-After any change to the prepared repertoire (new songs, approved hooks, overrides), the main laptop runs `npm run media -- push` in `apps/cloud` (the night's repertoire; `--repertoire` only for another one), so spares pull the same files.
-
-**To swap laptops on the night,** follow steps 3–8 of "Setting up" on the spare (the Wii remote must already be paired with the spare, at home: step 7). Its link takes over from the main laptop's when it connects.
+1. Open the console on the laptop: the app's menu → **Obre la consola en aquest portàtil**. To have it open at every start, and the checks not ask for a tablet, switch on **Sense tauleta: la consola en aquest portàtil** in Configuració….
+2. The projector must be a separate screen. If it copies the laptop's, everyone sees the next song.
+3. The laptop's keys:
+   - **⏭** (F9) does what the Wii remote's A does: usually «Següent». **⏯** (F8) is «Parlem», and again to go on. Both work with any window in front.
+   - With the console's window in front, **→** does the same as ⏭. So does a USB presenter clicker.
+   - Everything else is on the console's screen.
 
 ## When something goes wrong
 
+Read the app's banner first: it usually says what to do, and the app repairs most things by itself.
+
 | What you see | What to do |
 |---|---|
-| **5G drops.** Phones say "Connexió perduda". The link says `cloud: closed … retrying`. | Nothing: the show goes on. Switch the laptop to **phone B** if phone A has no signal. When the connection is back, the link catches up by itself; check that `npm run preflight` shows "journal in sync". |
-| **The tablet's console won't connect** (or the hotspot drops it). | Drive the show from the **laptop keys**: → Next, ← Back, Space Hold/resume, S Suspense, M Hold music, Esc Panic (silence). Or use the **Wii remote**. Check that the relay was started with `--lan` and that the tablet opened the address with the token. Then try the console's other address (the LAN one or the cloud one). |
-| **The tablet is on the hotspot but the LAN console never opens.** The hotspot isolates its clients. | Use the cloud console with the tablet's own data, or put the tablet on phone B's hotspot with the laptop. Until then, use the laptop keys or the Wii remote. |
-| **The laptop crashes, or its browser closes.** | Start everything again (steps 3–5, without `?fresh=1`, and the laptop's console: step 7). The show page resumes the same Game by itself, at the last counted song. The show then waits, silent, at that song. The presenters press **«Següent»** when ready, which lands the next song as usual. |
-| **We swap to the spare laptop** (with internet). | On the spare (prepared beforehand with `npm run setup:laptop`), do steps 3–5 without `?fresh=1`. The link copies the Game from the cloud, and the show page says "Represa des del núvol". If it doesn't, an admin uses Admin → **Recuperar el show (pla B)** → **Recuperar al portàtil**. |
-| **The laptop was restarted offline and lost its Game.** | Open the show page with step 5's command and `?fresh=1` (a new Game, at the doors, with no cards in play). First enter the sold cards again, exactly as before (console ☰ → «Cartrons venuts»). Then Admin on the laptop (http://localhost:5174/admin/#nit) → **Recuperar el show (pla B)** → type the noted **Codi de recuperació** (it carries the round, the seed and the song: nothing else to type) → **Recuperar al portàtil** → **Sí, recuperar-lo**. The round comes back on Hold with its music; the presenters press «Següent» when ready. |
-| **Phones stop updating, and the link or Admin shows errors 429 or 1027.** The free daily quota ran out (only on the Free plan: the account is on Workers Paid until after the night, D442). | The show itself is fine. To bring phones back at once: Cloudflare dashboard → **Workers & Pages → Plans → Workers Paid** (5 USD a month). It works within a minute. Otherwise phones come back at 01:00. |
-| **The Mac app's Núvol says AVÍS «Escrivia massa: s'ha frenat»** (E4c): the cloud's write breaker has tripped. | Nothing to do on the night: the game record is safe and phones keep working. Tell the developer afterwards. It isn't the quota running out: don't move to Workers Paid for it. |
-| **The Shuffle never ends, or the drum freezes, with no error.** The show's audio clock may have stopped (seen on 28 Nov in Chrome, and on 30 Nov in the Mac app's show under memory pressure). Every console shows a red alert, the Mac app a banner with the button «Torna a engegar el so», and the preflight fails with "Audio clock" (D284). | **With the Mac app:** nothing to do at once. The app restarts the sound by itself after 15 s («Torna a engegar el so» does it at once) and, if the clock is still stalled 10 s later, the show, which comes back in Pausa: end the Pausa at the console (D443). If it comes back: close the laptop's other apps, and at the next Break restart the Mac and press «Engegar el show». **With the Chrome show page only:** quit every Chrome window (⌘Q in each, including the show and the console), then start them again with steps 5 and 7. If it's still frozen, run `sudo killall coreaudiod` in a terminal (it asks for the password; macOS restarts it at once), then start Chrome again. Last resort: restart the Mac and follow "The laptop crashes". |
-| **The sound stops and the Mac app says «El show s'ha aturat. Tornant a engegar…»** (the show hung or crashed). | Wait about 15 s: the app restarts the show by itself, and the round comes back in Pausa; end the Pausa at the console. If the app says «El show no s'ha pogut tornar a engegar», press **«Torna a engegar»** in it. |
-| **The music stops, or something sounds wrong.** | **Esc** (Panic) silences everything; the Game is kept. Press Space or Next to go on. |
-| **The projector goes dark.** | Check the HDMI cable and that `caffeinate -dis` is still running. The show page is still on the laptop. |
+| **«Sense núvol: el show continua.»** Phones say «Sense connexió». | Nothing: the show goes on, and everything catches up by itself. If phone A has no signal, join the laptop and the tablet to **phone B**'s hotspot, and scan the tablet's QR again (Adreces): the address changes. |
+| **The tablet's console won't connect.** | Drive from the laptop or the Wii remote ([Without the tablet](#without-the-tablet)). Meanwhile, check that the tablet is on the laptop's hotspot and scan the QR again. If it still fails, use «Consola en línia» on the tablet's own data, or phone B's hotspot for both. |
+| **«El show s'ha aturat. Tornant a engegar…»** | Wait about 15 s: the app starts it again. The round comes back in **Pausa**, at the last song that counted: end the Pausa on the console. If it says «El show no s'ha pogut tornar a engegar.», press **Torna a engegar**. |
+| **The app closes, but the music goes on.** | Open the app again. It finds the show as it was. |
+| **The laptop crashes or restarts.** | Open the app (it may not open by itself) → **Engegar el show** → **Continua la partida** → **Engegar**. The round comes back in Pausa at the last song that counted: end the Pausa on the console, then «Següent». |
+| **The laptop is dead.** | [Swap to the spare laptop](#swap-to-the-spare-laptop). |
+| **The Shuffle never ends, or the drum freezes.** «L'àudio s'ha encallat: el show no avança.» | Nothing at first: the app restarts the sound after 15 s, then the show if it must. **Torna a engegar el so** does it at once. The round may come back in Pausa: end it on the console. If it happens again, close the laptop's other apps, and at the next Break restart the Mac and press «Engegar el show» → «Continua la partida». |
+| **No sound, or «La sortida de so ha desaparegut».** | Plug the cable back in, or choose another output in So. |
+| **The music sounds wrong and must stop now.** | Console ☰ → hold **Pànic**. It silences everything and keeps the Game. «Següent» goes on. |
+| **The projector goes dark.** | Check its power and the HDMI cable: the picture comes back by itself when the screen does. If not: Pantalles → «Adreça local» → **Obre**. The show doesn't need it to go on. |
+| **«Cap cartró en joc per a aquesta quina».** | Press it and enter the cards sold. |
+| **Phones say «No trobem aquesta taula», or a card has the wrong price.** | Admin en línia → **Comandes**: the event must be «Quina Musical». Then **Sincronitza ara**. A member can also set a card's price by hand in comandes. |
+| **«El núvol escrivia massa i s'ha frenat.»** | Nothing: the Game is safe and phones keep working. Tell the developer afterwards. Don't buy anything in Cloudflare for it. |
+| **«Quota diària gairebé exhaurida», or phones stop with errors 429 or 1027.** | It shouldn't happen: the account is on Workers Paid until after the night (D442). Check it in the Cloudflare dashboard → **Workers & Pages → Plans**. Without it, phones come back at 01:00. The show goes on either way. |
+
+## Swap to the spare laptop
+
+Never done for real yet: try it in the morning (step 13).
+
+**With internet:**
+1. If the old laptop still works, unplug it. Plug the sound and the projector into the spare, and join phone A's hotspot.
+2. Open the app → So → **Sortida**: the mixing desk. Then **Engegar el show**. If it offers a choice, **Continua la partida**. If it says «Un altre portàtil porta la partida», **Agafa el relleu**.
+3. Look at Estat. If it names the night's round (or its Break), end the Pausa on the console and go on.
+4. If it says **«Abans de començar»**, the spare began an empty Game. Bring the night's one:
+   - Adreces → **Admin en línia** → **Obre** → **La nit** → «Recuperar el show (pla B)» → «Partides al núvol». Find the night's Game, the one with the rounds you've played, and press **Fes-la servir al portàtil**;
+   - then, right away: **Aturar el show…** → **Atura el show**, and **Engegar el show** → **Continua la partida** → **Engegar**.
+5. On the tablet, scan the spare's QR. Press a button on the Wii remote if it's paired with the spare.
+
+**Without internet** (or if the above fails), with the round's resume code on paper:
+1. **Engegar el show** → **Partida nova**.
+2. Enter the cards sold, exactly as they were before that round's «Barreja»: ☰ → «Cartrons venuts».
+3. ☰ → «Recuperar el show» → type the code in «Codi per recuperar» → hold **Recuperar el show**. The round comes back as it was when the code was written down: press «Següent» through the songs that had already landed.
+
+The code only exists while a round is being played. In a Break without internet, a new laptop can only start from Quina 1.
+
+## Prepare a spare laptop
+
+At home, with good internet: it downloads about 7 GB. It needs a Mac with an Apple chip and macOS 15 or newer.
+
+1. Download the app: Admin → **Eines** → **Descarrega l'app per a Mac** (or `https://quina.barrakudesbegur.org/mac/QuinaMusical.dmg`). Open the file and drag the app to Applications.
+2. Open it and press **Prepara aquest portàtil**. If it stops, press it again: it goes on where it was.
+3. Under «A mà», press **Vincula amb el núvol** and sign in with the Barrakudes account, the same as Admin.
+4. Press **Prepara aquest portàtil** again for what was waiting for that: the files and the night's plan.
+5. Pair the Wii remote with this laptop too, if it's there.
+6. It's ready when Estat says **Preparat**. Preparing it never takes the show from the main laptop; only **Engegar el show** does.
+
+After any change to the songs, the hooks or the plan, repeat [The day before](#the-day-before) on both laptops.
 
 ## After the show
 
-Stop the link and the relay with Ctrl+C. Everything is already in the cloud: an admin can download it from Admin → **Importar i exportar** → **Exportació completa**.
+1. End the night on the console: hold **Acabar la nit**.
+2. **Before stopping the show,** save the night's file: Admin en línia → **Eines** → «Exportació completa» → **Descarregar**. It has the winners' names: keep it private, never in git or a chat.
+3. **Aturar el show…** → **Atura el show**. Wait for «Tot pujat al núvol». If the internet is slow, leave it: what's missing goes up the next time the show starts.
+4. The laptop can leave the sound system now. The Game stays in the cloud.

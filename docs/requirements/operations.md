@@ -90,10 +90,10 @@ _From event.md › The presenters (Their equipment), What must never fail (Peopl
 Fallbacks are requirements: new tools are hard to introduce, so every new way of working falls back to the old one.
 
 - **If the presenters reject the tablet,** the tech drives the whole show from the laptop, and the presenters advance by hand.
-  - The console runs on the laptop's own screen, with the show page on the projector as a separate display (never mirrored). A USB presenter clicker (→ or PageDown) runs the console's default action. The night runbook's "Without the tablet" has the setup, and `npm run preflight -- --laptop-only` checks it.
-  - The show page's own keys work too: → "Següent", ← "Enrere", Space Hold, S Suspense, M Hold music, Esc Panic.
+  - The console runs on the laptop's own screen, with the projector as a separate display (never mirrored). A USB presenter clicker (→ or PageDown) runs the console's default action. The night runbook's "Without the tablet" has the setup; the Mac app's «Sense tauleta: la consola en aquest portàtil» opens that console at the start, and its checks then ask for it.
+  - The Mac's media keys work too, with any window in front (D356): ⏭ the default action, ⏯ "Parlem" and back. The other Plan B keys (Space, S, Esc, ←) were the Chrome show page's, which the Mac app doesn't open.
 - **The Wii remote comes first;** the tablet is its plan B and can do everything the remote does.
-- **The Wii remote's Bluetooth range** from the stage to the laptop was at the limit in 2025. The runbook has a walk test from both ends of the stage at setup and every rehearsal, the console counts the remote's drops, and the venue check is pending U19.
+- **The Wii remote's Bluetooth range** from the stage to the laptop was at the limit in 2025. The runbook has a walk test from both ends of the stage, on the morning of the night in the venue (D605; pending U19), and the console and the Mac app count the remote's drops.
 - **iPad and Android tablets** must both work (pending U19). The tablet's auto-lock is set to never, since the console on the hotspot can't keep the screen awake.
 - **A tablet that can't reach the laptop** on the hotspot uses the cloud console on its own data, or the other phone's hotspot.
 
@@ -102,9 +102,9 @@ Fallbacks are requirements: new tools are hard to introduce, so every new way of
 _From event.md › What must never fail; the night runbook._
 
 - A spare laptop is prepared at home before the night, with good internet: about 7 GB to download.
-- Its setup is one command, safe to rerun, and never connects as the show laptop, so it's safe while the main laptop plays.
+- Its setup is the Mac app's «Prepara aquest portàtil» and one sign-in, safe to rerun. It never connects as the show laptop until someone presses «Engegar el show» there, so it's safe while the main laptop plays.
 - After any change to the prepared Pool (new songs, approved hooks), the main laptop pushes the media again, so the spare pulls the same files.
-- On the night, its link takes over from the main laptop's when it connects.
+- On the night, its link takes over from the main laptop's when it connects. The swap has never been done for real: it's tried on the morning of the night (D605).
 
 ## The free tier
 
@@ -140,7 +140,7 @@ _From D401–D406, D428–D431, D440 and D448; the plan is in comandes's spec (`
 
 - **comandes is a separate app** with its own server. quina's player app and cloud are its clients, through its REST API (OpenAPI 3.1, SSE, webhooks). comandes knows nothing about the game (its ADR 0004).
 - **quina's own client (D428):** `packages/comandes` mirrors the part of comandes's contract quina uses, pinned to a commit of it and held to it by a test; comandes's own client isn't used (it breaks on new enum values, weighs 73–141 KB gzipped against about 18, and retries POSTs by itself).
-- **Per Game, a link to a comandes event and its two card entries** («Cartró normal», «Cartró especial», D404), set for the current Game in Admin's «Comandes» tab, which names comandes's event. The tech rehearsal's Game points at comandes's «Assaig» event, the night's at the Quina's event. A Game the cloud first hears of starts with a copy of the link of the Game it was on (D429).
+- **Per Game, a link to a comandes event and its two card entries** («Cartró normal», «Cartró especial», D404), set for the current Game in Admin's «Comandes» tab, which names comandes's event. The rehearsal's Game points at comandes's «Assaig 17 desembre» event, the night's at «Quina Musical»'s. A Game the cloud first hears of starts with a copy of the link of the Game it was on (D429), so the night's link is set by hand in Admin, and checked, on the event day (D604; the runbook).
 - **quina's cloud sets the card entries' price and availability** (D403) whenever they change: a round is being played from its Intro until its Bingo (or last card standing) is confirmed, and its card type is off sale then; otherwise a type sells at the coming round's price (D429). Failures that may pass are retried on the GameRoom's alarm; any other refusal waits for «Sincronitza ara». The comandes secret key it uses goes only to https hosts under barrakudesbegur.org, or to http on localhost for the local mock (D431). Members can set both by hand in comandes, for example while the show laptop is offline (its ADR 0004).
 - **comandes sends order webhooks to quina's cloud,** which pushes to the phones that follow the order's comandes customer at that event (at most 3 phones per customer and 3 customers per phone), with quina's own VAPID key (D430). A push for each song on the phone's own cards, opt-in, goes the same way (D537, answering U194).
 - **The secrets** (Worker secrets, never in git): `COMANDES_SECRET_KEY` (comandes's `csk_` key for the card entries), `COMANDES_WEBHOOK_SECRET` (its `whsec_` signing secret for the webhooks) and `VAPID_PRIVATE_KEY` (the pushes); `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` are plain settings in wrangler.jsonc.
@@ -155,12 +155,12 @@ _From D401–D406, D428–D431, D440 and D448; the plan is in comandes's spec (`
 
 _From event.md › Timing (Rehearsals)._
 
-- Full-show rehearsals happen on days before the night, never on the day itself: they share the cloud's free daily quota. In 2026 the tech rehearsal is on Tue 22 Dec, tentatively (D404), and maybe a presenters' rehearsal a day or two before or on the day itself (D82). A rehearsal with no phones costs under 1% of the daily quota; phones are the only big cost.
+- Full-show rehearsals happen on days before the night, never on the day itself: they share the cloud's free daily quota. In 2026 the rehearsal is the online one of Thu 17 Dec, with the staff at home (D605); a presenters' rehearsal is possible (D82), none is planned. A rehearsal with no phones costs under 1% of the daily quota; phones are the only big cost.
+- **The real equipment is tested on the morning of the night, in the venue, before the public comes in (D605):** the hotspot, the projector and its delay, the PA and the chime, the tablet, the Wii remote's pairing and range, real phones, the ordering link and the swap to the spare laptop, by the [runbook's list](../night-runbook.md#the-morning-of-the-27th-in-the-venue). It's a short test, not a full show: in «Mode proves», on a Game of its own, stopped before the night's. The cloud link is on, so phones follow it; on Workers Paid (D442) the day's quota doesn't limit it.
 - **A presenters' rehearsal on the day itself runs laptop-only:** the cloud link stays off and the tablet joins the laptop's hotspot, so it uses none of the cloud's quota and phones never see its songs or prizes.
-- **The night's Game starts fresh** (`&fresh=1`, as always), so a rehearsal's Game is never continued. Players' cards are kept, since they're saved per edition.
-- A tech rehearsal on an earlier day keeps the full setup: the cloud link and real phones.
-- **The tech rehearsal is joint with comandes (D404):** ordering runs on the real comandes server in Stripe live mode, on a separate «Assaig» event, and its small real payments are refunded afterwards.
-- They use this year's Pool, the real plan, the tablet, the Wii remote, real phones, and the spare laptop.
+- **The night's Game starts fresh** («Engegar el show» › «Partida nova» in the Mac app, never in «Mode proves»), so a rehearsal's Game is never continued. Players' cards are kept, since they're saved per edition.
+- **The rehearsal is joint with comandes (D404, D605):** ordering runs on the real comandes server, taking real payments, on a separate event («Assaig 17 desembre»); its small payments are refunded afterwards.
+- It uses this year's Repertoire, the real plan and real phones.
 - A rehearsal is its own Game in the same edition, so phones keep their cards.
 
 ## Privacy
@@ -182,9 +182,8 @@ _From event.md › What must never fail (Privacy), The songs._
 
 _From event.md › Before the night (On the day), The night, step by step._
 
-- Everyone comes to set up in the afternoon, and the whole day is kept free.
-- The laptop, phones, PA, projector and tablet are set up by the [night runbook](../night-runbook.md).
-- The preflight runs before the doors open, and every failure is fixed first.
+- In the morning the tech sets up the laptop, phones, PA, projector, tablet and Wii remote in the venue and tests them, by the [night runbook](../night-runbook.md) (D605). Everyone comes to set up in the afternoon, and the whole day is kept free.
+- The checks (the Mac app's Comprovacions) run before the doors open, and every FALLA is fixed first.
 - The sound check: an effect at low volume, then a few seconds of Hold music. Since D157–D158 the laptop plays about 6 dB quieter inside, to leave room for the chaotic moments, so the sound system is turned up about 6 dB compared with 2025. The cheat sheet and the laptop's setup notes say so. The console's sound test (D229) plays each kind of sound in turn for adjusting every level. With the tablet's interface sounds on (D208), tap a few tablet buttons near the presenters' microphones and check that the PA doesn't carry the clicks; if it does, switch them off in the tablet's settings.
 - The night is started from the console only: the doors' big button «Començar la nit», by a tap (D299, D304). Nothing on the projector starts it.
 - The QR address points at the new app since 25 Nov (D76).
