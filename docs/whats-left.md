@@ -149,7 +149,7 @@ The generator works today: the final cards in both layouts from repertoire 2026,
 
 | # | P | What's left | Source | Owner |
 |---|---|---|---|---|
-| 10.1 | P1 | **Never load-tested against the deployed Worker.** The only test (24 Nov) was 400 phones on `wrangler dev`, 3 rounds, before the 12-round plan, the logos (about 22,000 Worker requests for 400 phones), the beat and the drum seeds | B | Backend |
+| 10.1 | P1 | **Done 17 Dec, on a deployed copy:** 400 phones all ended with the right songs; opening the page passed in two runs of three, and phones lost their connection at random when the game was quiet and made it again (apps/cloud/reports/loadtest-2026-12-17-deployed.md; whether to look into those drops is open). Before: never load-tested against the deployed Worker. The only test (24 Nov) was 400 phones on `wrangler dev`, 3 rounds, before the 12-round plan, the logos (about 22,000 Worker requests for 400 phones), the beat and the drum seeds | B | Backend |
 | 10.2 | P1 | «Daily usage» counts only the GameRoom's requests, not the Worker's | B | Backend |
 | 10.3 | P1 | Real devices (U19): the iOS 18 fixes only seen on a simulator; the tablet never on a real hotspot; the cloud console never with a login on the night's network | B, F | The user, with Backend |
 | 10.4 | P2 | R2's payment method (U64); the QR domain's Access destinations | B | The user, Backend |
