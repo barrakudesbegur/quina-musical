@@ -49,7 +49,8 @@ export function bankReturnUrl(href: string): string {
  * - `wait`: the request is in the player's bank app: the order's page waits (`paymentId` and `expiresAtMs`: the
  *   try and Bizum's deadline, null when the answer didn't say);
  * - `leave`: to `url` in this tab (Redsys's page; `bizum`: on Bizum, «Obrint Bizum…»);
- * - `notBizum`, `tooMany`, `badNumber`: said in the Bizum panel, nothing else changes;
+ * - `notBizum`, `tooSoon` (another request goes in `waitS` seconds), `tooMany` (a real limit: the card), `badNumber`:
+ *   said in the Bizum panel, nothing else changes;
  * - `providerChanged`: nothing was created; pay with Stripe on this page (`switched`: read the event again);
  * - `changed`: the order isn't waiting for a payment any more (paid at the bar, expired): read it again;
  * - `notSent`, `failed`: no answer, or one this phone can't use («Torna-ho a provar»).
@@ -58,6 +59,7 @@ export type BankNext =
   | { readonly kind: 'wait'; readonly paymentId: string | null; readonly expiresAtMs: number | null }
   | { readonly kind: 'leave'; readonly url: string; readonly bizum: boolean }
   | { readonly kind: 'notBizum' }
+  | { readonly kind: 'tooSoon'; readonly waitS: number }
   | { readonly kind: 'tooMany' }
   | { readonly kind: 'badNumber' }
   | { readonly kind: 'providerChanged'; readonly reason: 'switched' | 'unavailable' }
@@ -84,8 +86,14 @@ export function bizumNext(answer: BizumRequest): BankNext {
 }
 
 /**
- * A refused request for Bizum or for a try on the bank's page: `rateLimited` (Bizum's limits: 3 per order, a resend
- * 20 s after the last, per number and per customer) and `validation` (not a mobile) are the panel's; a reason this
+ * The longest wait a refused request is asked to try again after: Bizum's resend gap, 20 s (comandes `BIZUM_LIMITS`
+ * `resendAfterMs`). Its real limits (3 per order, per customer and per number) answer with minutes or hours.
+ */
+export const RESEND_WAIT_S = 20;
+
+/**
+ * A refused request for Bizum or for a try on the bank's page: `rateLimited` (a resend within 20 s of the last, or
+ * Bizum's limits: 3 per order, per number and per customer; `retryAfterSeconds` tells them apart) and `validation` (not a mobile) are the panel's; a reason this
  * version doesn't know reads as `switched`, which reads the event again (comandes's own rule).
  */
 export function bankRefusal(error: ComandesError): BankNext {
@@ -97,7 +105,7 @@ export function bankRefusal(error: ComandesError): BankNext {
       return { kind: 'failed' };
     case 'problem': {
       const { problem } = error;
-      if (problem.code === 'rateLimited') return { kind: 'tooMany' };
+      if (problem.code === 'rateLimited') return problem.retryAfterSeconds <= RESEND_WAIT_S ? { kind: 'tooSoon', waitS: problem.retryAfterSeconds } : { kind: 'tooMany' };
       if (problem.code === 'validation') return { kind: 'badNumber' };
       if (problem.code === 'paymentProviderChanged') return { kind: 'providerChanged', reason: problem.reason === 'unavailable' ? 'unavailable' : 'switched' };
       return problem.code === 'invalidTransition' || problem.code === 'notFound' ? { kind: 'changed' } : { kind: 'failed' };
@@ -112,6 +120,8 @@ export function bizumMessage(next: BankNext): string | null {
   switch (next.kind) {
     case 'notBizum':
       return O.bizumNone;
+    case 'tooSoon':
+      return O.bizumTooSoon;
     case 'tooMany':
       return O.bizumTooMany;
     case 'badNumber':

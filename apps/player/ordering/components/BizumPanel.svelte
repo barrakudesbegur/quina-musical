@@ -57,7 +57,7 @@
       enterkeyhint="send"
       maxlength={20}
       prefixIcon="phone"
-      invalid={form.message !== null}
+      invalid={form.invalid}
       aria-describedby={describedby}
       bind:value={form.typed}
       bind:element={() => form.input, (element) => (form.input = element instanceof HTMLInputElement ? element : undefined)}
@@ -74,7 +74,7 @@
   {/if}
   {#if form.message !== null}
     <div transition:messageIn>
-      <Notice id="{uid}-message" layout="box" color="red" icon="warning" live="assertive" text={form.message} data-testid="bizum-message" />
+      <Notice id="{uid}-message" layout="box" color={form.waits ? 'orange' : 'red'} icon={form.waits ? 'clock' : 'warning'} live="assertive" text={form.message} data-testid="bizum-message" />
     </div>
   {/if}
   <div class="bizum-panel__notes">

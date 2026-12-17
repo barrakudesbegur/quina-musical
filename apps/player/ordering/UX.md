@@ -639,7 +639,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   - **Said in place,** in red under the field (`bizum-message`, `role="alert"`, the `warning` buzz): a number that can't
     be a mobile («Revisa el número…», nothing is sent), one with no Bizum («Aquest número no té Bizum…»), both with the
     field in view, focused and selected; too many tries («Massa intents. Paga amb targeta.»), the focus on the card's
-    button. Typing clears the first two.
+    button; or another request within 20 s of the last, in an orange box with a clock, «Espera uns segons i torna-ho a
+    provar.» (the user, 17 Dec), which goes by itself once comandes would take it. Typing clears the first two.
   - **Once the order is placed and left to pay** (no Bizum on that number, Back from the bank's page), paying now is the
     only way, so the cards go and the section itself is «Paga amb Bizum» (without Bizum, the «Paga ara» card stays
     alone); «Deixa-ho estar» is in the footer as ever. While that order is being paid on the bank's side (a Bizum request
@@ -1464,7 +1465,8 @@ Stripe.js isn't loaded while the bank takes the payments.
 
 | Comandes says | The phone does |
 |---|---|
-| `rateLimited` (3 requests per order, 20 s between them, and per number and customer) | «Massa intents. Paga amb targeta.» |
+| `rateLimited`, to try again in 20 s or less (another request just after the last) | «Espera uns segons i torna-ho a provar.», until then |
+| `rateLimited`, for longer (3 requests per order, and the limits per number and per customer) | «Massa intents. Paga amb targeta.» |
 | `validation` | «Revisa el número: un mòbil, o amb el prefix si no és d'Espanya.» |
 | `invalidTransition`, `notFound` | Reads the order again (paid at the bar, expired) |
 | No answer, or one it can't use | «No s'ha pogut enviar…» as any payment, and the button tries again |
@@ -1822,6 +1824,7 @@ label, `{x}` an amount.
 | `bizumKeep` · `bizumKept` · `bizumForget` · `bizumForgotten` | El recordarem unes hores en aquest mòbil. · Recordat unes hores en aquest mòbil. · Oblida'l · Número oblidat | Under it; the last is only said |
 | `bizumNone` | Aquest número no té Bizum. Revisa'l o paga amb targeta. | In place, red |
 | `bizumTooMany` | Massa intents. Paga amb targeta. | In place, red |
+| `bizumTooSoon` | Espera uns segons i torna-ho a provar. | In place, orange |
 | `bizumBadNumber` | Revisa el número: un mòbil, o amb el prefix si no és d'Espanya. | In place, red |
 | `bizumPay(x)` | Pagar {x} amb Bizum | The Bizum button; the sub of «Tornar-ho a provar» and «Tornar a enviar» |
 | `bankCard` | Pagar amb targeta | The outlined button under it |

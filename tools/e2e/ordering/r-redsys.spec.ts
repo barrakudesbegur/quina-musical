@@ -1,8 +1,8 @@
 // Paying on Redsys (Banc Sabadell) and with Bizum from the player's own page (P6; apps/player/ordering/UX.md § 7.5),
 // headless against tools/comandes-mock on the shared stack (stack.ts, its bank's times short): Bizum accepted, rejected
-// then the card, no Bizum on that number, sent again too soon, not accepted in time, answered with Redsys's page; the
+// then the card, no Bizum on that number, sent again too soon or too many times, not accepted in time, answered with Redsys's page; the
 // bank's page paid, cancelled and confirmed late; the bank that can't take it (Stripe on this page, the same order); and
-// Stripe never loaded while the bank takes the payments.   npm run test:e2e:ordering -- r-redsys
+// Stripe never loaded while the bank takes the payments, and a Stripe event as before.   npm run test:e2e:ordering -- r-redsys
 import { expect, test, type Page } from '@playwright/test';
 import { useFakeStripe } from './g-fake-stripe.ts';
 import { MOCK, PLAYER, comandesHint } from './stack.ts';
@@ -34,12 +34,14 @@ interface Seed {
   readonly bizum: boolean;
   readonly beers?: number;
   readonly table?: string | null;
+  /** The event pays with Stripe instead (no `redsys`). */
+  readonly stripe?: boolean;
 }
 
 /** A phone with beers in the cart on a Redsys event's Cistella; the review link's hints gone from its address, as a player's. */
 async function openCistella(page: Page, seed: Seed): Promise<void> {
   await control('reset');
-  await control('payment-provider', { provider: 'redsys', bizumRequest: seed.bizum });
+  await control('payment-provider', seed.stripe === true ? { provider: 'stripe' } : { provider: 'redsys', bizumRequest: seed.bizum });
   const info = await json<{ eventId: string; clientKey: string }>(await fetch(`${MOCK}/_mock`));
   const menu = await json<{ entries: { id: string; name: string; variants: { id: string; priceCents: number }[] }[] }>(
     await fetch(`${MOCK}/v1/events/${info.eventId}/menu`, { headers: { 'Comandes-Client': info.clientKey } }),
@@ -142,7 +144,7 @@ test('a number that can’t be a mobile sends nothing; one without Bizum keeps t
   await expectPaid(page);
 });
 
-test('«No m’arriba»: sent again too soon, «Massa intents» and the focus on the card; not accepted in time, the ways to pay again', async ({ page }) => {
+test('«No m’arriba»: sent again too soon, «Espera uns segons»; not accepted in time, the ways to pay again', async ({ page }) => {
   await openCistella(page, { bizum: true });
   await phone(page).fill(PHONE.unanswered);
   await primary(page).click();
@@ -151,14 +153,29 @@ test('«No m’arriba»: sent again too soon, «Massa intents» and the focus on
   await expect(page.getByTestId('bizum-missing')).toHaveAttribute('aria-expanded', 'true');
   await expect(primary(page)).toContainText('Tornar a enviar');
   await primary(page).click();
-  await expect(message(page)).toContainText('Massa intents.');
-  await expect(card(page)).toBeFocused();
+  await expect(message(page)).toHaveText('Espera uns segons i torna-ho a provar.');
   await expect(page.getByTestId('bank-lapsed')).toContainText('No s’ha acceptat a temps.');
   await expect(page.getByTestId('bizum-wait')).toHaveCount(0);
   await expect(card(page)).toBeVisible();
   // comandes fails the try a little later: the page says it by itself.
   await expect(page.getByTestId('bank-failed')).toBeVisible();
   await onlyOrder();
+});
+
+test('three requests for an order are the most: then «Massa intents», the focus on the card', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await phone(page).fill(PHONE.rejected);
+  await primary(page).click();
+  for (let tries = 2; tries <= 3; tries += 1) {
+    await expect(page.getByTestId('bank-failed')).toBeVisible();
+    await primary(page).click();
+    await expect(page.getByTestId('bizum-wait')).toBeVisible();
+  }
+  await expect(page.getByTestId('bank-failed')).toBeVisible();
+  await primary(page).click();
+  await expect(message(page)).toHaveText('Massa intents. Paga amb targeta.');
+  await expect(card(page)).toBeFocused();
+  expect((await onlyOrder()).payments.filter((payment) => payment.bizumRequest === true)).toHaveLength(3);
 });
 
 test('the Cistella opened while a request waits shows its order, never a second request by mistake', async ({ page }) => {
@@ -259,6 +276,23 @@ test('the Bizum button reads on one line at 360 px, three figures included, over
   expect(Math.round(lines)).toBe(1);
   const [first, second] = [await primary(page).boundingBox(), await card(page).boundingBox()];
   expect(Math.abs((first?.height ?? 0) - (second?.height ?? 1))).toBeLessThanOrEqual(2);
+});
+
+test('a Stripe event is as before: no bank, no Bizum, the order names no provider and no return address', async ({ page }) => {
+  const placed: Record<string, unknown>[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/orders')) placed.push(request.postDataJSON() as Record<string, unknown>);
+  });
+  await openCistella(page, { bizum: true, stripe: true });
+  await expect(page.getByTestId('pay-methods')).toBeVisible();
+  for (const id of ['pay-when', 'bizum-panel', 'bank-card-button', 'pay-line', 'bank-fallback']) await expect(page.getByTestId(id), id).toHaveCount(0);
+  await expect(primary(page).locator('.button__icon'), 'no lock').toHaveCount(0);
+  await page.getByTestId('card-form').locator('input[name="number"]').fill('4242424242424242');
+  await primary(page).click();
+  await expectPaid(page);
+  expect(placed).toHaveLength(1);
+  expect(Object.keys(placed[0] ?? {}).filter((key) => ['paymentProvider', 'returnUrl'].includes(key))).toEqual([]);
+  expect((await onlyOrder()).payments.map((payment) => payment.provider ?? 'stripe')).toEqual(['stripe']);
 });
 
 test('reduced motion: the phone doesn’t ring, and everything still shows', async ({ page }) => {

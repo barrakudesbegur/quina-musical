@@ -62,9 +62,11 @@ test("Bizum's answers: wait for the app, go to Redsys's page, no Bizum there; on
   assert.deepEqual(bizumNext({ outcome: 'unknown' }), { kind: 'wait', paymentId: null, expiresAtMs: null });
 });
 
-test('the refusals: too many tries, a bad number, Stripe instead, an order that moved on, no answer', () => {
+test('the refusals: too soon, too many tries, a bad number, Stripe instead, an order that moved on, no answer', () => {
   const of = (code: string, extra = {}) => bankRefusal((problem(code, extra) as unknown as { error: ComandesError }).error);
-  assert.deepEqual(of('rateLimited', { retryAfterSeconds: 20 }), { kind: 'tooMany' });
+  assert.deepEqual(of('rateLimited', { retryAfterSeconds: 20 }), { kind: 'tooSoon', waitS: 20 }, 'a resend just after the last');
+  assert.deepEqual(of('rateLimited', { retryAfterSeconds: 86_400 }), { kind: 'tooMany' }, 'three for this order');
+  assert.deepEqual(of('rateLimited', { retryAfterSeconds: 21 }), { kind: 'tooMany' }, 'a limit per number or customer');
   assert.deepEqual(of('validation'), { kind: 'badNumber' });
   assert.deepEqual(of('paymentProviderChanged', { provider: 'stripe', reason: 'unavailable' }), { kind: 'providerChanged', reason: 'unavailable' });
   assert.deepEqual(of('paymentProviderChanged', { provider: 'stripe', reason: 'somethingNew' }), { kind: 'providerChanged', reason: 'switched' });
@@ -73,6 +75,7 @@ test('the refusals: too many tries, a bad number, Stripe instead, an order that 
   assert.deepEqual(of('internal'), { kind: 'failed' });
   assert.deepEqual(bankRefusal({ kind: 'network', reason: 'offline' }), { kind: 'notSent' });
   assert.equal(bizumMessage({ kind: 'notBizum' }), O.bizumNone);
+  assert.equal(bizumMessage({ kind: 'tooSoon', waitS: 12 }), O.bizumTooSoon);
   assert.equal(bizumMessage({ kind: 'tooMany' }), O.bizumTooMany);
   assert.equal(bizumMessage({ kind: 'badNumber' }), O.bizumBadNumber);
   assert.equal(bizumMessage({ kind: 'failed' }), null, 'said as any payment that failed');

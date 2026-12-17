@@ -26,6 +26,9 @@ export class BizumForm {
   editing = $state(true);
   /** What the panel says under the field (`role="alert"`): a bad number, no Bizum, too many tries; null: nothing. */
   message = $state<string | null>(null);
+  /** Why, for its look: something to fix in the number, only to wait a few seconds, or no more tries. */
+  private why = $state<'number' | 'wait' | 'limit'>('number');
+  private waitTimer: ReturnType<typeof setTimeout> | null = null;
   /** Bumped when the message wants the focus on the card's button (too many tries). */
   toCard = $state(0);
   /** Said by the page's live region («Número oblidat»). */
@@ -53,6 +56,16 @@ export class BizumForm {
     return kept === null ? null : formatBizumPhone(kept);
   }
 
+  /** The message is about the number itself: the field is marked invalid. */
+  get invalid(): boolean {
+    return this.message !== null && this.why === 'number';
+  }
+
+  /** The message only asks to wait a few seconds: an orange box with the clock, gone by itself once they pass. */
+  get waits(): boolean {
+    return this.message !== null && this.why === 'wait';
+  }
+
   /** The field shows: being changed, or nothing kept. */
   get fieldShown(): boolean {
     return this.editing || this.kept === null;
@@ -74,7 +87,7 @@ export class BizumForm {
 
   /**
    * Bizum's answer, said in place when it stays on the page: no Bizum on that number (the field again, focused), too
-   * many tries (the focus to the card), a bad number. A request Bizum saw (`wait`, `leave`) shows the kept number.
+   * many tries (the focus to the card), too soon after the last one (the button keeps the focus), a bad number. A request Bizum saw (`wait`, `leave`) shows the kept number.
    */
   answered(next: BankNext | null): void {
     if (next === null) return;
@@ -93,6 +106,15 @@ export class BizumForm {
     if (text === null) return;
     haptic('warning');
     this.message = text;
+    this.why = next.kind === 'tooSoon' ? 'wait' : next.kind === 'tooMany' ? 'limit' : 'number';
+    if (this.waitTimer !== null) clearTimeout(this.waitTimer);
+    this.waitTimer = null;
+    if (next.kind === 'tooSoon') {
+      this.waitTimer = setTimeout(() => {
+        if (this.waits) this.message = null;
+      }, next.waitS * 1000);
+      return;
+    }
     if (next.kind === 'tooMany') {
       this.toCard += 1;
       return;
@@ -138,6 +160,6 @@ export class BizumForm {
 
   /** Typing clears a message about the number (never one about tries). */
   typing(): void {
-    if (this.message !== null && this.message !== O.bizumTooMany) this.message = null;
+    if (this.invalid) this.message = null;
   }
 }

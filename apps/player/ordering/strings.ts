@@ -327,6 +327,8 @@ export const O = {
   bizumForgotten: 'Número oblidat',
   bizumNone: 'Aquest número no té Bizum. Revisa’l o paga amb targeta.',
   bizumTooMany: 'Massa intents. Paga amb targeta.',
+  /** Sent again within 20 s of the last request (the user, 17 Dec: «Massa intents» was too strong for a second try). */
+  bizumTooSoon: 'Espera uns segons i torna-ho a provar.',
   bizumBadNumber: 'Revisa el número: un mòbil, o amb el prefix si no és d’Espanya.',
   /** The footer's Bizum button («Pagar 12,50 € amb Bizum»), the card's under it, and where the card is paid. */
   bizumPay: (x: string) => `Pagar ${x} amb Bizum`,

@@ -99,6 +99,8 @@
   const refusedForm = new BizumForm(keeper(null));
   refusedForm.typed = '600 00 00 01';
   refusedForm.message = O.bizumNone;
+  const waitForm = new BizumForm(keeper('+34600000001'));
+  waitForm.answered({ kind: 'tooSoon', waitS: 86_400 });
   let when = $state<'now' | 'later'>('now');
   let helpOpen = $state(false);
   let veil = $state<'bank' | 'bizum' | null>(null);
@@ -177,6 +179,8 @@
     {@render cell('a number kept on the phone: plain words, never a button; only «Canviar» and «Oblida’l» are links', b2)}
     {#snippet b3()}<BizumPanel form={refusedForm} busy={false} onsubmit={() => {}} />{/snippet}
     {@render cell('Bizum’s answer in place: the field’s red edge and the red box under it (bizum-message); the same for a bad number and for too many tries', b3)}
+    {#snippet b3w()}<BizumPanel form={waitForm} busy={false} onsubmit={() => {}} />{/snippet}
+    {@render cell('sent again within 20 s: only a wait, so an orange box with the clock; it goes by itself', b3w)}
     {#snippet b4()}
       <div class="ds-ordering__stack">
         <Button color="green" size="l" icon="lock" label={O.bizumPay(euro(1250))} style="inline-size: 100%; --button-label-size: 1.0625rem" />

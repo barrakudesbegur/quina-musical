@@ -640,7 +640,7 @@ test("no Bizum on that number keeps nothing; an existing order's bank says to us
   const s = await started(
     setup({
       createOrder: ok({ order: awaitingWith(), customer: NEW_CUSTOMER }),
-      requestBizumPayment: [ok({ outcome: 'notBizum' }), problem('rateLimited', { retryAfterSeconds: 20 }, 429), problem('paymentProviderChanged', { provider: 'stripe', reason: 'unavailable' }), problem('invalidTransition')],
+      requestBizumPayment: [ok({ outcome: 'notBizum' }), problem('rateLimited', { retryAfterSeconds: 86_400 }, 429), problem('paymentProviderChanged', { provider: 'stripe', reason: 'unavailable' }), problem('invalidTransition')],
       createPaymentRedirect: [ok(redirectTo('https://bank.test/2')), offline],
       getOrder: ok(awaitingWith()),
     }),
