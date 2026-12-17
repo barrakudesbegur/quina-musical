@@ -155,6 +155,8 @@ export class PayFlow {
   async load(event: PublicEvent | null): Promise<void> {
     const pub = event?.stripe;
     if (pub === undefined) {
+      // Made again when Stripe is the way once more (a manager switching, the bank's fall back).
+      this.keyLoaded = null;
       this.stripeState = 'off';
       return;
     }
@@ -162,7 +164,8 @@ export class PayFlow {
     this.keyLoaded = pub.publishableKey;
     this.stripeState = 'loading';
     const stripe = await stripeFor(pub.publishableKey);
-    if (this.disposed) return;
+    // Gone, or the payments switched to the bank meanwhile.
+    if (this.disposed || this.keyLoaded !== pub.publishableKey) return;
     if (stripe === null) {
       // No wallet can answer without Stripe.js: the list shows «Targeta» alone, and the button «Torna-ho a provar».
       this.wallets = { applePay: 'no', googlePay: 'no' };

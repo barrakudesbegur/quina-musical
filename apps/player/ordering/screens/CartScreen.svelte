@@ -423,6 +423,8 @@
 
   /** The bank's primary button, and the phone keyboard's «Envia» in the Bizum panel. */
   async function payOnBank(): Promise<void> {
+    // The keyboard's send key on a button that can't go: what's missing, as a tap shows it.
+    if (bank?.primary.kind === 'blocked' && bank.primary.missing !== null) showMissing(bank.primary.missing);
     if (bank?.primary.kind !== 'go') return;
     if (!payNow) {
       order();

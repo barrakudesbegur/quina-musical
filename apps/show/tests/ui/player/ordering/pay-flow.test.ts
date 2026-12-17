@@ -437,3 +437,13 @@ test('the bank refused as the order was placed: nothing to pay, the Cistella say
   assert.equal(await s.flow.payOnBank(), null);
   assert.deepEqual([s.flow.phase, s.refused, s.flow.refusals], [{ kind: 'idle' }, ['providerChanged'], 0]);
 });
+
+test('the event’s payments switched to the bank and back: Stripe’s elements are made again', async () => {
+  const s = await cart({});
+  await s.flow.load(s.store.event);
+  assert.equal(s.flow.stripeState, 'ready');
+  await s.flow.load(null);
+  assert.equal(s.flow.stripeState, 'off');
+  await s.flow.load(s.store.event);
+  assert.equal(s.flow.stripeState, 'ready');
+});
