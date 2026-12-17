@@ -390,8 +390,11 @@ export interface BankActionInput extends BlockInput {
   readonly placing: 'sending' | 'reconnecting' | null;
   /** Bizum from this page first (`redsys.bizumRequest`). */
   readonly bizum: boolean;
-  /** Bizum again after a failed or lapsed request: «Tornar-ho a provar», its amount under it. */
-  readonly retry: boolean;
+  /**
+   * Bizum again, its amount under the words: `retry` after a failed or lapsed request («Tornar-ho a provar»), `resend`
+   * while one waits («Tornar a enviar»); null: the first time.
+   */
+  readonly again: 'retry' | 'resend' | null;
   readonly totalCents: number;
 }
 
@@ -402,8 +405,8 @@ export function bankActions(input: BankActionInput): BankActions {
   const unpaid = phase.kind === 'unpaid';
   const later = !unpaid && input.payment === 'atHandover';
   const line = later ? null : bizum ? O.bankWhere : O.bankWhereAll;
-  const primaryLabel = bizum ? (input.retry ? O.bizumRetry : O.bizumPay(amount)) : unpaid ? O.payIt(amount) : O.orderPay(amount);
-  const primarySub = bizum && input.retry ? O.bizumPay(amount) : null;
+  const primaryLabel = bizum ? (input.again === 'retry' ? O.bizumRetry : input.again === 'resend' ? O.bizumResend : O.bizumPay(amount)) : unpaid ? O.payIt(amount) : O.orderPay(amount);
+  const primarySub = bizum && input.again !== null ? O.bizumPay(amount) : null;
   const card = (action: PayAction): PayAction | null => (bizum && !later ? action : null);
   const cardGo: PayAction = { kind: 'go', label: O.bankCard, sub: null };
   switch (phase.kind) {

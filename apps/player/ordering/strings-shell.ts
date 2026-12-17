@@ -113,6 +113,7 @@ export const SHELL_O = {
   /** …and how many more alerts wait behind it (the «+1» on its sticker). */
   pillWaiting: (c: number) => (c === 1 ? 'Hi ha un altre avís.' : `Hi ha ${String(c)} avisos més.`),
   pillToPay: (title: string) => `${title}: per pagar`,
+  pillPaying: (title: string) => `${title}: pagant`,
   pillAllYours: (title: string) => `${title}: ja ho tens tot`,
   /** The pill's accessible name: its sentences, then what a tap does. */
   pillName: (parts: readonly string[]) => `${parts.join('. ')}. Obre-la.`,

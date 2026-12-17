@@ -9,6 +9,8 @@
 //   used (ordering/logic/table.ts), so the router stays free of comandes's client. A last part that is neither a code
 //   nor a table id reaches ordering the same way, which says «No trobem aquesta taula».
 // - An order's push notification: /<edition>/?order=<orderId> (@quina/protocol order-push.ts) opens that order.
+// - Back from the bank's page (P6): /<edition>/?payment=ok|ko&orderId=<orderId> (comandes adds both to the return
+//   address) opens that order, which says how the payment went.
 // - Development: the app lives at /player/, so the same routes also work as a hash: /player/#/26/123, #/26/t/k7m2q.
 // - Last year's links: /?c=123 (several c= allowed). They get "Aquest cartró és de l'any passat".
 // - Development hints, for reviewing screens: &view=historial|cartrons (the home screen's switch),
@@ -37,8 +39,9 @@ export type Route =
   /** A printed QR that isn't a table's (the bar's price poster's menu, «Exterior» outside the tent, a spare): its code and
    *  kind. */
   | { kind: 'venueQr'; edition: string; code: string; qrKind: Exclude<VenueQrKind, 'table'> }
-  /** An order's notification: open that order (if it's this phone's). */
-  | { kind: 'order'; orderId: string };
+  /** An order's notification, or the bank's page sending the player back (`payment`: how it went there; null: a
+   *  notification): open that order (if it's this phone's). */
+  | { kind: 'order'; orderId: string; payment: 'ok' | 'ko' | null };
 
 export interface UrlParts {
   pathname: string;
@@ -62,6 +65,9 @@ export const TABLE_SEGMENT = 't';
 const TABLE_RAW_MAX = 32;
 /** The push's `?order=`: comandes's opaque id, letters, digits, `_` and `-`. */
 export const ORDER_PARAM = 'order';
+/** comandes's return from the bank's page: how it went, and the order. */
+export const PAYMENT_PARAM = 'payment';
+export const PAYMENT_ORDER_PARAM = 'orderId';
 const ORDER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 const cardId = (text: string | undefined): number | null => {
@@ -116,21 +122,27 @@ export function parseRoute(url: UrlParts, { edition, base = PLAYER_CONFIG.devBas
   return (first === undefined ? orderRoute(url.search) : null) ?? { kind: 'home' };
 }
 
-/** The push's `?order=<orderId>`, or null. */
+/** The bank's return (`?payment=ok|ko&orderId=<orderId>`) or the push's `?order=<orderId>`, or null. */
 function orderRoute(search: string): Route | null {
-  const order = new URLSearchParams(search).get(ORDER_PARAM);
-  return order !== null && ORDER_ID_RE.test(order) ? { kind: 'order', orderId: order } : null;
+  const params = new URLSearchParams(search);
+  const payment = params.get(PAYMENT_PARAM);
+  const paid = params.get(PAYMENT_ORDER_PARAM);
+  if ((payment === 'ok' || payment === 'ko') && paid !== null && ORDER_ID_RE.test(paid)) return { kind: 'order', orderId: paid, payment };
+  const order = params.get(ORDER_PARAM);
+  return order !== null && ORDER_ID_RE.test(order) ? { kind: 'order', orderId: order, payment: null } : null;
 }
 
 /**
  * The address to show once a link has been taken in, so reloading doesn't add a removed card (or save a table, or
- * open an order) again: the card, the table or printed code, `c=` and `order=` are dropped, everything else (dev hints such as
+ * open an order) again: the card, the table or printed code, `c=`, `order=` and the bank's `payment=` and `orderId=` are dropped, everything else (dev hints such as
  * ?demo=) stays.
  */
 export function homeHref(url: UrlParts, { edition, base = PLAYER_CONFIG.devBase }: RouterOptions): string {
   const params = new URLSearchParams(url.search);
   params.delete(LEGACY.cardParam);
   params.delete(ORDER_PARAM);
+  params.delete(PAYMENT_PARAM);
+  params.delete(PAYMENT_ORDER_PARAM);
   const query = params.toString() ? `?${params.toString()}` : '';
   const devPath = url.pathname === base.replace(/\/$/, '') || url.pathname.startsWith(base);
   const path = devPath ? base : url.hash.startsWith('#/') ? url.pathname : `/${edition}/`;

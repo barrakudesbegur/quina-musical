@@ -4,7 +4,7 @@
   // its screen: `phone-hand`; sub «Bizum o targeta», or «Targeta o Bizum» without Bizum from this page) and «En rebre-ho»
   // (an open hand with a banknote and a coin: `cash-hand`; sub «Efectiu o targeta»), only where the event allows unpaid
   // orders, disabled with today's reasons past its limits («Ja en tens una per pagar»). One «Paga ara» card alone when
-  // paying later isn't offered. Under the cards, `under` (the Bizum panel while «Paga ara» is picked), then one quiet line:
+  // paying later isn't offered, but with Bizum, where the panel says it all. Under the cards, `under` (the Bizum panel while «Paga ara» is picked), then one quiet line:
   // a disabled card's reason (red) or what «En rebre-ho» means.
   import type { Snippet } from 'svelte';
   import ChoiceCards, { type ChoiceCard } from '../../../../packages/ui/components/ChoiceCards.svelte';
@@ -16,6 +16,8 @@
     picked: When | null;
     /** «Paga ara»'s sub says Bizum first (`redsys.bizumRequest`). */
     bizum: boolean;
+    /** Paying now is under the card minimum: «Paga ara» disabled with this reason. */
+    minimumNote: string | null;
     /** «En rebre-ho»: offered (`note`: why it can't be picked now, or null), or null: not offered. */
     later: { readonly note: string | null } | null;
     labelledby: string;
@@ -24,21 +26,23 @@
     under?: Snippet | undefined;
   }
 
-  let { picked, bizum, later, labelledby, onpick, under }: Props = $props();
+  let { picked, bizum, minimumNote, later, labelledby, onpick, under }: Props = $props();
   const uid = $props.id();
 
   const options = $derived.by((): ChoiceCard<When>[] => {
-    const cards: ChoiceCard<When>[] = [{ id: 'now', label: O.payNow, sub: bizum ? O.payNowBizum : O.payNowBank, picture: { kind: 'icon', icon: 'phone-hand' } }];
+    const cards: ChoiceCard<When>[] = [{ id: 'now', label: O.payNow, sub: bizum ? O.payNowBizum : O.payNowBank, picture: { kind: 'icon', icon: 'phone-hand' }, disabled: minimumNote !== null }];
     if (later !== null) cards.push({ id: 'later', label: O.payLater, sub: O.payLaterShort, picture: { kind: 'icon', icon: 'cash-hand' }, disabled: later.note !== null });
     return cards;
   });
-  const note = $derived(later?.note ?? null);
+  const note = $derived(minimumNote ?? later?.note ?? null);
+  /** One choice with Bizum is no choice: the panel under it says what it pays with. */
+  const cardsShown = $derived(!(bizum && options.length === 1 && minimumNote === null));
   /** A disabled card's reason first, else what «En rebre-ho» means. */
   const caption = $derived(note ?? (picked === 'later' ? O.payLaterSub : null));
 </script>
 
 <div class="pay-when" data-testid="pay-when" data-alone={later === null || undefined}>
-  <ChoiceCards
+  {#if cardsShown}<ChoiceCards
     {options}
     value={picked === null ? [] : [picked]}
     {labelledby}
@@ -47,7 +51,7 @@
       const choice = ids.at(-1);
       if (choice !== undefined) onpick(choice);
     }}
-  />
+  />{/if}
   {#if caption !== null}
     <p class="pay-when__caption" id="{uid}-caption" data-note={note !== null || undefined} data-testid="pay-when-caption">{caption}</p>
   {/if}

@@ -3,6 +3,8 @@
   const FRESH_MS = 20_000;
   /** `paid-stamp`: the slam, then the hold, before it flies into the chip. */
   const STAMP_HOLD_MS = 1000;
+  /** How often the order is read again while a bank's payment is under way. */
+  const BANK_POLL_MS = 4000;
 </script>
 
 <script lang="ts">
@@ -19,6 +21,11 @@
   // headline says the newest thing and a sub-line what's still to come, «La resta» and what's missing («Falta 1
   // Bikini», «Falten 3 productes») label the steps, a line moving to another section glides there (`part-move`: one keyed list, FLIP), a line handed over draws
   // its ✓ (`part-check`), the counts roll, and the cancel link gives way to who to ask.
+  // Paying on Redsys (P6; § 7.5; logic/bank-pay.ts `bankView`): a Bizum request waits in the bank's app (BizumWait, inside
+  // PayOrder, counting down), it lapsed or failed (a box, and the ways to pay again), or the bank's page sent the player
+  // back and the payment is being confirmed, or is late (its reference). The stream doesn't carry payment tries, so the
+  // page reads the order again every 4 s meanwhile; paid, it plays the same paid moment as Stripe's.
+  import { untrack } from 'svelte';
   import { flip } from 'svelte/animate';
   import { cubicIn, cubicOut } from 'svelte/easing';
   import { slide, type TransitionConfig } from 'svelte/transition';
@@ -35,6 +42,7 @@
   import Switch from '../../../../packages/ui/components/Switch.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import { motionAllowed, motionToken } from '../../../../packages/ui/motion/allowed.ts';
+  import { paidAfterWait, paysNow, type BankView } from '../logic/bank-pay.ts';
   import { cueStart } from '../../device/cue-wait.ts';
   import { keepScreenOn } from '../../device/screen.ts';
   import { ORDER } from '../actions.ts';
@@ -58,12 +66,19 @@
   const ticker = new Ticker();
   $effect(() => ticker.follow());
 
+  /** A second at a time while the order waits for its payment: Bizum's time left, the bank's minute. */
+  const second = new Ticker(1000);
+
   const push = $derived(pushFor(store));
   const order = $derived(store.order(orderId));
   const context: OrderContext = $derived({ cancelling: store.cancelling.has(orderId), paidHere: store.paidHere.has(orderId), nowMs: ticker.now });
+  const awaiting = $derived(order?.status === 'awaitingPayment');
+  $effect(() => (awaiting ? second.follow() : undefined));
+  /** Where the bank's payment stands (P6), or null: nothing to say, or paid. */
+  const bankView = $derived(order === null || context.cancelling || context.paidHere ? null : store.bankViewOf(order, awaiting ? second.now : ticker.now));
   const steps = $derived(order === null ? null : orderSteps(order, context));
   const status = $derived(order === null ? null : statusLine(order, context));
-  const chip = $derived(order === null ? null : paymentChip(order, context));
+  const chip = $derived(order === null ? null : paymentChip(order, { ...context, paying: paysNow(bankView) }));
   const stamp = $derived(order === null ? null : stampOf(order, context));
   const can = $derived(order === null ? null : orderActions(order, context, store.cardEntryIds));
   const lines = $derived(order === null ? [] : orderLines(order));
@@ -118,7 +133,7 @@
   });
 
   // ---- `order-number`: once, as the number comes (or for an order just placed) --------------------------------------
-  let hadNoNumber = false;
+  let hadNoNumber = untrack(() => store.bankReturns[orderId]?.outcome === 'ok');
   $effect(() => {
     if (order === null) return;
     if (order.number === undefined) {
@@ -141,6 +156,66 @@
   // ---- `paid-stamp`: once, when this phone's payment is confirmed ---------------------------------------------------
   $effect(() => {
     if (context.paidHere && firstTime('paidStamp', orderId) && !host.reducedMotion) stamping = true;
+  });
+
+  // ---- paying on Redsys: the order read again while the bank works, and how it ends --------------------------------
+  const bankKind = $derived(bankView?.kind ?? null);
+  /** The bank can still answer by itself: read the order again until it does. */
+  const bankWorking = $derived(bankKind === 'waiting' || bankKind === 'lapsed' || bankKind === 'confirming' || bankKind === 'late');
+  $effect(() => {
+    if (!bankWorking) return;
+    const id = orderId;
+    const read = (): void => {
+      if (!document.hidden) void store.refreshOrder(id);
+    };
+    const timer = setInterval(read, BANK_POLL_MS);
+    // Back from the bank's app: at once.
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', read);
+    };
+  });
+
+  /** What the bank's payment was a moment ago; back from its page with `ok`, it may be paid already. */
+  let bankBefore: BankView | null = untrack(() => (store.bankReturns[orderId]?.outcome === 'ok' ? { kind: 'confirming' } : null));
+  $effect(() => {
+    const view = bankView;
+    const now = order;
+    untrack(() => {
+      const before = bankBefore;
+      bankBefore = view;
+      if (now !== null && view === null && paidAfterWait(before, now)) {
+        store.paymentSucceeded(orderId);
+        store.forgetReturn(orderId);
+        host.cue('paid');
+        haptic('paid');
+        return;
+      }
+      if (view === null || view.kind === before?.kind) return;
+      if (view.kind === 'failed') haptic('refused');
+      else if (view.kind === 'lapsed') haptic('warning');
+    });
+  });
+
+  /** What the page's status says for the bank's payment (its box draws it; a screen reader hears it once, here). */
+  const bankStatus = $derived.by((): string | null => {
+    switch (bankKind) {
+      case null:
+        return null;
+      case 'waiting':
+        return `${O.bizumAccept}. ${O.bizumAcceptHow}`;
+      case 'lapsed':
+        return `${O.bizumLapsed} ${O.payStillWaits}`;
+      case 'failed':
+        return `${O.payFailedTitle} ${O.payStillWaits}`;
+      case 'confirming':
+        return O.confirming;
+      case 'late':
+        return `${O.lateTitle} ${O.lateDetail}`;
+      default:
+        return bankKind satisfies never;
+    }
   });
 
   /** The stamp holds, then shrinks and flies into the chip's place (a FLIP), where the chip appears. */
@@ -313,8 +388,10 @@
         {/if}
         <StatusSteps class="order-page__steps" steps={steps.steps} current={steps.current} color={steps.look.color} pattern={steps.look.pattern ?? 'none'} doneLabel={O.stepDone} />
       {/if}
-      <p class="order-page__status" role="status" data-testid="order-status" data-parts={parts?.status ? true : undefined}>
-        {#if parts?.status}
+      <p class={['order-page__status', bankStatus !== null && 'visually-hidden']} role="status" data-testid="order-status" data-parts={parts?.status ? true : undefined}>
+        {#if bankStatus !== null}
+          {bankStatus}
+        {:else if parts?.status}
           <span class="order-page__swap order-page__headline" data-testid="order-headline">
             {#key parts.status.headline}<span in:swap out:swapOut>{parts.status.headline}</span>{/key}
           </span>
@@ -323,15 +400,31 @@
           </span>
         {:else if status}{#key status}<span class="order-page__status-text">{status}</span>{/key}{/if}
       </p>
+      {#if bankView !== null && bankView.kind !== 'waiting'}
+        {#key bankView.kind}
+          <div class="order-page__bank" data-testid="bank-{bankView.kind}">
+            {#if bankView.kind === 'confirming'}
+              <Notice layout="note" color="slate" progress="dots" live="off" text={O.confirming} data-anim="notice-drop" />
+            {:else if bankView.kind === 'late'}
+              <Notice layout="box" color="orange" icon="clock" live="off" text={O.lateTitle} sub={O.lateDetail} data-anim="notice-drop" />
+              {#if bankView.ref !== null}<p class="order-page__bank-ref">{O.bankRef(bankView.ref)}</p>{/if}
+            {:else if bankView.kind === 'lapsed'}
+              <Notice layout="box" color="orange" icon="clock" live="off" text={O.bizumLapsed} sub={O.payStillWaits} data-anim="notice-drop" />
+            {:else}
+              <Notice layout="box" color="red" icon="warning" live="off" text={O.payFailedTitle} sub={O.payStillWaits} data-anim="notice-drop" />
+            {/if}
+          </div>
+        {/key}
+      {/if}
       {#if stamp}
         <div class="order-page__veil" aria-hidden="true" transition:veil></div>
         <div class="order-page__stamp" data-anim="order-cancel" out:lift><Stamp label={stamp.label} color={stamp.color} tilt={-8} /></div>
       {/if}
     </section>
 
-    {#if can?.pay}
+    {#if can?.pay && bankKind !== 'confirming' && bankKind !== 'late'}
       <!-- Awaiting payment: the Cistella's pay area for this order's balance (agent G's PayOrder), never a new order. -->
-      <div class="order-page__pay" data-testid="order-pay"><PayOrder {store} {host} {orderId} amountCents={order.money.balanceCents} onlegal={nav.openLegal} /></div>
+      <div class="order-page__pay" data-testid="order-pay"><PayOrder {store} {host} {orderId} view={bankView} nowMs={second.now} amountCents={order.money.balanceCents} onlegal={nav.openLegal} /></div>
     {/if}
 
     {#if rowsShown}
@@ -501,6 +594,22 @@
 
   :global(.order-page__steps) {
     width: 100%;
+  }
+
+  /* Where the bank's payment stands: its box as wide as the page, the reference quiet under it. */
+  .order-page__bank {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: center;
+    width: 100%;
+  }
+
+  .order-page__bank-ref {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
   }
 
   .order-page__status {

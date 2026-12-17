@@ -14,6 +14,7 @@
   import PageStack from '../../../../packages/ui/components/PageStack.svelte';
   import Drawer from '../../components/Drawer.svelte';
   import { ROOT_KEY, pageKey, popPage, pushPage, showOrder, showTab, type BarPage, type BarTab } from '../logic/bar-nav.ts';
+  import { payWay } from '../logic/bank-pay.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { preloadStripe } from '../pay/stripe.ts';
   import CartScreen from '../screens/CartScreen.svelte';
@@ -117,9 +118,9 @@
   const footer = $derived(footers.get(footerKey));
 
   // Stripe.js starts loading once the cart has something (UX.md § 7.3), so the wallet's button is ready when the
-  // Cistella opens; never on the home (this drawer is open).
+  // Cistella opens; never on the home (this drawer is open), nor while the bank's page takes the payments (P6).
   $effect(() => {
-    if (store.cartView.count > 0) preloadStripe(store.event);
+    if (store.cartView.count > 0 && payWay(store.event, store.bankFallback).kind === 'stripe') preloadStripe(store.event);
   });
 
   // An order's page on top: the store knows it's showing (no banner for it, ever: a ready or taken step would push the

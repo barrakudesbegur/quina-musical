@@ -2,7 +2,9 @@
 // and the message said in place. The panel (components/BizumPanel.svelte) draws it; the page whose button sends the
 // request (the Cistella's footer, an order's page) asks it for the number to send and gives it the answer. Runes, so
 // both read it live; no I/O beyond the store's kept number and the field's focus.
+import { tick } from 'svelte';
 import { bizumPhone, formatBizumPhone } from '../../../../packages/comandes/index.ts';
+import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
 import { haptic } from '../haptics.ts';
 import { bizumMessage, type BankNext } from '../logic/bank-pay.ts';
 import type { OrderingStore } from '../model.svelte.ts';
@@ -93,9 +95,17 @@ export class BizumForm {
       return;
     }
     this.editing = true;
-    queueMicrotask(() => {
-      this.input?.focus();
-      this.input?.select();
+    this.focusField();
+  }
+
+  /** The field in view (over the footer, smoothly), focused, its number selected; once it's drawn. */
+  private focusField(): void {
+    void tick().then(() => {
+      const field = this.input;
+      if (field === undefined) return;
+      field.scrollIntoView({ block: 'center', behavior: motionAllowed(field) ? 'smooth' : 'auto' });
+      field.focus({ preventScroll: true });
+      field.select();
     });
   }
 
@@ -104,10 +114,7 @@ export class BizumForm {
     haptic('pick');
     this.editing = true;
     this.message = null;
-    queueMicrotask(() => {
-      this.input?.focus();
-      this.input?.select();
-    });
+    this.focusField();
   }
 
   /** «Oblida'l»: the number goes from this phone; the field, empty and focused; «Número oblidat» is said. */
@@ -118,9 +125,7 @@ export class BizumForm {
     this.editing = true;
     this.message = null;
     this.announce = O.bizumForgotten;
-    queueMicrotask(() => {
-      this.input?.focus();
-    });
+    this.focusField();
   }
 
   /** The field left: a whole number reads `600 00 00 01`. */

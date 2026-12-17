@@ -12,6 +12,9 @@
   // (`data-footer='fade'`: no strip, no scroll of its own); PayOrder holds it on an order's page. Its motion: `pay-swap`
   // (the buttons crossfade in place), `pay-button` (press, busy, ✓ done, the refused shake and red ring), `total-tick`
   // (the amount beside a wallet), `ordering-resumed`'s pop.
+  // On a Redsys event (P6; § 7.5; logic/checkout.ts `bankActions`) our button wears the lock, «Pagar amb targeta» comes
+  // under Bizum's as tall and outlined, then one quiet line says where the card is paid; leaving for the bank's page, the
+  // veil covers everything (BankLeaving).
   import { untrack, type Snippet } from 'svelte';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
@@ -20,6 +23,8 @@
   import { ORDER } from '../actions.ts';
   import { tick } from '../haptics.ts';
   import type { Missing, PayAction } from '../logic/checkout.ts';
+  import { euro } from '../logic/money.ts';
+  import BankLeaving from './BankLeaving.svelte';
   import { refuse } from './refuse.ts';
   import { WALLET_KINDS } from '../logic/pay-method.ts';
   import type { PayFlow } from '../pay/flow.svelte.ts';
@@ -45,11 +50,30 @@
     onmissing?: ((missing: Missing) => void) | null;
     /** The card form, when the pay area holds it itself (an order's page). */
     card?: Snippet | undefined;
+    /** The bank takes the payment (Redsys): the lock on our button. */
+    lock?: boolean;
+    /** «Pagar amb targeta», outlined under the primary (Bizum first), or null: only the primary. */
+    second?: PayAction | null;
+    onsecond?: () => void;
+    /** The quiet line under the buttons: where the card is paid. */
+    line?: string | null;
+    /** Bumped when the second button takes the focus (Bizum refused more tries: «Paga amb targeta»). */
+    focusSecond?: number;
   }
 
-  let { flow, action, walletsWanted, letGo, resumed, onorder, onletgo, onmissing = null, card }: Props = $props();
+  let { flow, action, walletsWanted, letGo, resumed, onorder, onletgo, onmissing = null, card, lock = false, second = null, onsecond, line = null, focusSecond = 0 }: Props = $props();
 
   let actionBox: HTMLDivElement | undefined = $state();
+  let secondButton: HTMLButtonElement | undefined = $state();
+  /** The button tapped last: a refusal shakes that one. */
+  let tapped = $state<'primary' | 'second'>('primary');
+
+  let focusSeen = untrack(() => focusSecond);
+  $effect(() => {
+    if (focusSecond === focusSeen) return;
+    focusSeen = focusSecond;
+    secondButton?.focus();
+  });
   let ring = $state(false);
   /** The wallet whose own button is the action now, or null: ours is. */
   const walletShown = $derived(action.kind === 'wallet' ? action.wallet : null);
@@ -65,7 +89,7 @@
       touchPress('refused');
       ring = true;
       const shown = actionBox?.querySelector(':scope > [data-shown]');
-      const el = shown?.classList.contains('pay-area__wallet') === true ? shown : shown?.querySelector('button');
+      const el = tapped === 'second' ? secondButton : shown?.classList.contains('pay-area__wallet') === true ? shown : shown?.querySelector('button');
       if (el === undefined || el === null) return;
       el.removeAttribute('data-anim');
       requestAnimationFrame(() => {
@@ -74,6 +98,7 @@
     });
     const off = setTimeout(() => {
       ring = false;
+      secondButton?.removeAttribute('data-anim');
       for (const el of actionBox?.querySelectorAll('[data-anim="refused-tap"]') ?? []) el.removeAttribute('data-anim');
     }, 1200);
     return () => {
@@ -94,6 +119,11 @@
       clearTimeout(off);
     };
   });
+
+  function refuseTap(event: MouseEvent, missing: Missing | null): void {
+    if (event.currentTarget instanceof Element) refuse(event.currentTarget);
+    if (missing !== null) onmissing?.(missing);
+  }
 
   const preset = $derived(action.kind === 'go' && action.sub !== null ? ORDER.orderLater : ORDER.pay);
 </script>
@@ -117,28 +147,50 @@
         {...preset}
         label={action.kind === 'wallet' ? O.orderPay(action.amount) : action.label}
         sub={action.kind === 'go' || action.kind === 'blocked' ? action.sub : null}
-        icon={action.kind === 'done' ? 'check' : null}
+        icon={action.kind === 'done' ? 'check' : lock ? 'lock' : null}
         aria-disabled={action.kind === 'blocked' || undefined}
         busy={action.kind === 'busy'}
-        ring={ring ? 'red' : null}
+        ring={ring && tapped === 'primary' ? 'red' : null}
         data-done={action.kind === 'done' || undefined}
         data-testid="order-button"
         onclick={(event: MouseEvent) => {
+          tapped = 'primary';
           if (action.kind === 'go' || action.kind === 'reload') onorder();
-          else if (action.kind === 'blocked') {
-            if (event.currentTarget instanceof Element) refuse(event.currentTarget);
-            if (action.missing !== null) onmissing?.(action.missing);
-          }
+          else if (action.kind === 'blocked') refuseTap(event, action.missing);
         }}
       />
     </div>
   </div>
+  {#if second !== null}
+    <div class="pay-area__second" inert={second.kind !== 'busy' && (flow.phase.kind === 'working' || flow.phase.kind === 'done')} use:tick>
+      <Button
+        color="navy"
+        variant="plain"
+        size="l"
+        sound="submit"
+        icon="card-pay"
+        label={second.kind === 'wallet' ? O.bankCard : second.label}
+        aria-disabled={second.kind === 'blocked' || undefined}
+        busy={second.kind === 'busy'}
+        ring={ring && tapped === 'second' ? 'red' : null}
+        data-testid="bank-card-button"
+        bind:element={secondButton}
+        onclick={(event: MouseEvent) => {
+          tapped = 'second';
+          if (second.kind === 'go') onsecond?.();
+          else if (second.kind === 'blocked') refuseTap(event, second.missing);
+        }}
+      />
+    </div>
+  {/if}
+  {#if line !== null}<p class="pay-area__line" data-testid="pay-line">{line}</p>{/if}
   {#if letGo}
     <div class="pay-area__let-go">
       <TextLink label={O.letItGo} color="red" onclick={onletgo} />
     </div>
   {/if}
 </div>
+{#if flow.leaving !== null}<BankLeaving bizum={flow.leaving.bizum} amount={euro(flow.leaving.amountCents)} />{/if}
 
 <style>
   @layer app {
@@ -199,8 +251,23 @@
       position: relative;
     }
 
-    .pay-area__button :global(.button) {
+    .pay-area__button :global(.button),
+    .pay-area__second :global(.button) {
       inline-size: 100%;
+    }
+
+    /* The outlined button's words stay a step under the primary's, its box as tall. */
+    .pay-area__second :global(.button__icon) {
+      --button-icon-size: 1.5rem;
+    }
+
+    .pay-area__line {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: var(--text-sm);
+      font-weight: 800;
+      text-align: center;
+      text-wrap: balance;
     }
 
     .pay-area__let-go {

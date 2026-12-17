@@ -171,8 +171,11 @@ export interface ChipView {
   readonly color: (typeof ORDER_PAYMENT_CHIP)[keyof typeof ORDER_PAYMENT_CHIP]['color'];
 }
 
-/** «Pagada», «Per pagar · 14,00 €», «Retornada», «Part retornada», or null (nothing owed, nothing paid). */
-export function paymentChip(order: Order, context: Pick<OrderContext, 'paidHere'>): ChipView | null {
+/**
+ * «Pagada», «Per pagar · 14,00 €», «Retornada», «Part retornada», or null (nothing owed, nothing paid). `paying`: a Bizum
+ * request waits in the bank's app, or the bank's payment is being confirmed (logic/bank-pay.ts `paysNow`): «Pagant…».
+ */
+export function paymentChip(order: Order, context: Pick<OrderContext, 'paidHere'> & { readonly paying?: boolean }): ChipView | null {
   if (order.refunded) {
     const whole = order.money.dueCents === 0 || order.status === 'cancelled' || order.status === 'expired';
     return whole ? { label: O.refunded, ...ORDER_PAYMENT_CHIP.refunded } : { label: O.partRefunded, ...ORDER_PAYMENT_CHIP.partRefunded };
@@ -183,6 +186,7 @@ export function paymentChip(order: Order, context: Pick<OrderContext, 'paidHere'
       return { label: O.paid, ...ORDER_PAYMENT_CHIP.paid };
     case 'unpaid':
     case 'partlyPaid':
+      if (context.paying === true && order.status === 'awaitingPayment') return { label: O.statusPaying, ...ORDER_PAYMENT_CHIP.unpaid };
       return order.status === 'cancelled' || order.status === 'expired' ? null : { label: O.toPay(euro(order.money.balanceCents)), ...ORDER_PAYMENT_CHIP.unpaid };
     case 'nothingDue':
     case 'unknown':

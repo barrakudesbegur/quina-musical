@@ -128,6 +128,9 @@ export const PILL_LOOK: Readonly<Record<PillMoment, { readonly color: PillColor;
   cancelled: { color: 'slate', pattern: null, word: O.pillWordCancelled },
 });
 
+/** An order being paid on the bank's side (Bizum waiting, a payment being confirmed): `toPay`'s fill, moving. */
+export const PILL_PAYING: { readonly color: PillColor; readonly pattern: PillPattern; readonly word: string } = Object.freeze({ color: 'orange', pattern: 'stripes', word: O.pillWordPaying });
+
 /** The status word: the moment's, an expiry's own («Caducada»). */
 const wordOf = (order: Order, moment: PillMoment): string => (moment === 'cancelled' && order.status === 'expired' ? O.pillWordExpired : PILL_LOOK[moment].word);
 
@@ -315,8 +318,11 @@ function labelOf(order: Order, moment: PillMoment, progress: OrderProgress): str
   }
 }
 
-/** The compact pill for an order (open, or just ended), or null when it has nothing to show. */
-export function pillView(order: Order, options: { readonly ending?: PillEnding | null; readonly paidHere?: boolean } = {}): PillView | null {
+/**
+ * The compact pill for an order (open, or just ended), or null when it has nothing to show. `paying` (P6): a Bizum
+ * request waits in the bank's app, or the bank's payment is being confirmed: «Pagant» on its stripes, never «Per pagar».
+ */
+export function pillView(order: Order, options: { readonly ending?: PillEnding | null; readonly paidHere?: boolean; readonly paying?: boolean } = {}): PillView | null {
   const moment = pillMoment(order, options.ending ?? null);
   if (moment === null) return null;
   const progress = orderProgress(order);
@@ -326,7 +332,8 @@ export function pillView(order: Order, options: { readonly ending?: PillEnding |
   const part = (stage === 'ready' || stage === 'onItsWay') && progress.partial;
   const paidHere = options.paidHere === true && moment === 'toPay';
   // A payment this phone confirmed is being made as far as the player knows (the number comes with comandes's word).
-  const shown = paidHere ? PILL_LOOK.making : look;
+  const paying = options.paying === true && moment === 'toPay' && !paidHere;
+  const shown = paidHere ? PILL_LOOK.making : paying ? PILL_PAYING : look;
   return {
     orderId: order.id,
     moment: paidHere ? 'making' : moment,
@@ -335,11 +342,11 @@ export function pillView(order: Order, options: { readonly ending?: PillEnding |
     numberIcon: numberIconOf(order, moment, paidHere),
     color: shown.color,
     pattern: shown.pattern,
-    word: paidHere ? PILL_LOOK.making.word : wordOf(order, moment),
+    word: paidHere || paying ? shown.word : wordOf(order, moment),
     sticker: line?.line.kind === 'menuEntry' ? (line.line.illustration ?? null) : null,
     stickerKey: line?.lineId ?? order.id,
     mark: moment === 'handedOver' ? 'check' : moment === 'cancelled' ? 'close' : null,
-    label: labelOf(order, paidHere ? 'making' : moment, progress),
+    label: paying ? O.pillName([O.pillPaying(titleOf(order))]) : labelOf(order, paidHere ? 'making' : moment, progress),
   };
 }
 

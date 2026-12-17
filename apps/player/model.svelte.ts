@@ -274,6 +274,8 @@ export class PlayerApp {
   heat = $derived(heatShown(this.heatSamples, this.cloudNow));
   /** A game is live: the screen is kept on (logic/awake.ts, §8 Y4). */
   awake = $derived(gameLive(this.state));
+  /** The open orders being paid on the bank's side now (P6: «Pagant»), as one string: the pill only follows its changes. */
+  #paying = $derived.by(() => this.ordering.store?.payingKey(this.localNow) ?? '');
   /**
    * The live order pill (UX.md § 5.2): the order to act on first (or the one whose alert is open), its words while the
    * alert is open, and how many more are open; null while no order is live (then «+ Cartró» is back). An order whose
@@ -289,7 +291,7 @@ export class PlayerApp {
     const pick = pickPill([...open.map((order) => ({ order, ending: null })), ...ended], this.pill.alerted);
     if (pick === null) return null;
     const { order, ending } = pick.lead;
-    const view = pillView(order, { ending, paidHere: store.paidHere.has(order.id) });
+    const view = pillView(order, { ending, paidHere: store.paidHere.has(order.id), paying: this.#paying.split(' ').includes(order.id) });
     if (view === null) return null;
     const held = this.readyHeld.has(order.id);
     const alert = this.pill.open;
@@ -460,7 +462,7 @@ export class PlayerApp {
     } else if (route.kind === 'venueQr') {
       this.openVenueQr(route);
     } else if (route.kind === 'order') {
-      void this.openOrderLink(route.orderId);
+      void this.openOrderLink(route.orderId, route.payment);
     }
   }
 
@@ -528,12 +530,16 @@ export class PlayerApp {
     }
   }
 
-  /** An order's notification (`?order=<id>`): its page, if it's this phone's; else the orders. */
-  private async openOrderLink(orderId: string): Promise<void> {
+  /**
+   * An order's notification (`?order=<id>`), or the bank's page sending the player back (`?payment=ok|ko&orderId=<id>`,
+   * P6: its outcome kept with the order first): its page, if it's this phone's; else the orders.
+   */
+  private async openOrderLink(orderId: string, payment: 'ok' | 'ko' | null): Promise<void> {
     await this.ordering.ready();
     const store = this.ordering.store;
     if (!store) return;
     await store.loadOrders();
+    if (payment !== null && store.order(orderId) !== null) store.bankReturned(orderId, payment);
     this.openBar(store.order(orderId) ? { kind: 'order', orderId } : { kind: 'tab', tab: 'orders' });
   }
 
