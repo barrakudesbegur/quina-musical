@@ -11,8 +11,9 @@ For the organizers, next to the cheat sheet. **The night: Sunday 27 December 202
 
 ## What to bring
 
-- **Show laptop** and its charger. **Spare laptop**, prepared, and its charger.
-- **Projector**, HDMI cable, and the laptop's HDMI adapter if it needs one.
+- **Show laptop** and its charger. **Spare laptop** (2026: a MacBook Air M2), prepared, with its charger and a **USB-C to HDMI adapter**: it has no HDMI port. It can wait at home, a minute away, but already set up.
+- **Projector**, HDMI cable, and the laptop's HDMI adapter if it needs one. If there's an extra projector, it's the backup. To use both at once, bring an HDMI splitter (1 in, 2 out) and a long cable: both show the same picture.
+- **Speakers** from the town hall. Nothing about the sound can be tested before they're in the tent, so pick them up first.
 - **Audio cable** from the laptop to the mixing desk (headphones, USB or HDMI). Never Bluetooth or AirPlay.
 - **Phone A** (its hotspot is the laptop's and the tablet's network) and **phone B** (another carrier, the backup), each with a charger.
 - **Tablet**, its charger and a long cable: it stays on for about 5 hours.
