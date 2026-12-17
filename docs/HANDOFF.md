@@ -22,7 +22,18 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (17 Dec, 10:50 pm on the Mac): the rehearsal is over and its fixes are live
+## Now (18 Dec, ~12:45 am on the Mac): the user's notes after the rehearsal, being built
+
+- **The user on the rehearsal:** "the rehersal went really well. and they liked it. I really have to work on the hooks and improvign the transitions, the rest works fine." They get the Wii remote on 23 Dec and try it then.
+- **Releasing now:** Mac app 0.1.23 from 488f5a35 (tag pushed; then the cloud from the same sha, `npm run verify-live`, the appcast). In it: D614 (a claim during a round's Pausa ends it; the rehearsal's greyed «Comprovar» after a jump, which a restarted or swapped laptop could hit too), D615 (Configuració is the window's last pane, the updates inside it, no Sparkle window), and verify-live's new `laptop:` line, which says when the released app draws a different console or projector than the deployed sources.
+- **The two consoles showed different things at the rehearsal:** the laptop ran 0.1.21 (9 Dec, the prize tickets) while the online console had the 17 Dec table. Not a bug; the laptop needs the newest app. On the night both consoles are the laptop's (LAN), unless the tablet falls back to «Consola en línia».
+- **Decision waiting for the user:** the Desgraciat's small cards, four working options on https://claude.ai/artifact/P1bFeQrZcAbfpqhxkDeLfV (recommended (d): plaques with each card's nino). Prototype in the worktree `desgraciat-cards` (f544c74e, `?demo=stand-8-2-live&opt=a|b|c|d&view=cartrons`, not to merge as is); its helper's notes on what the real build needs are in that commit's parent message and below. Once picked: build it for real (strings, config, tests, a11y, DS page, ANIMATIONS.md `card-fall` and a new `card-sort`), amend "cards never reorder" (ANIMATIONS.md › card-fall; logic/collapsed.ts `showsTiles`).
+- **Being built (helpers in worktrees):**
+  - `end-logos`: after the night the phone's sponsors drift up endlessly, native scroll and inertia, the drift resuming after a fling (`logo-drift`).
+  - `pay-later`: an unpaid order can change how it's paid (another way now, or «Pagar quan m'ho portin»), against comandes's new contract (`POST …/pay-at-handover`, `Order.hold`, `PublicEvent.payFirst`, `handoverPayment` with «Com pagaràs?» chips on the order page, the unpaid limits gone). comandes's session designed the flat «Com pagues?» list for both apps and sends its staging commit to pin. Order agreed: comandes API on staging → pin → API on production → our cloud and player. If our player isn't live by the 26th, comandes sets `payFirst` to never on «Quina Musical». The user sees the stills before it goes live.
+- **Found and cleared:** in Playwright's WebKit screenshots the phone's drum looks broken (mirrored covers, two halves): those screenshots don't draw 3D. In real iOS Safari (the iOS 27 Simulator on this Mac, `xcrun simctl`) the live drum lands centred on the right cover, landing after landing.
+
+## Before (17 Dec, 10:50 pm on the Mac): the rehearsal is over and its fixes are live
 
 - **Live:** cloud `fda65142` from f7339614 (main), the Mac app 0.1.22 released from the same sha (signed, notarized; the appcast names it). Gate: all 9 green. Rollback: `f59d8784` (the page of 8d54e02f, with this build's files and the shared-files Worker), not an older one.
 - **What changed after the rehearsal:**
