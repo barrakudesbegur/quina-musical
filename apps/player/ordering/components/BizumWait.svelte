@@ -114,8 +114,7 @@
 
     .bizum-wait__clock {
       margin-block-start: var(--space-1);
-      color: var(--color-gold);
-      font-size: 1.5rem;
+      font-size: 1.75rem;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
       line-height: 1.2;

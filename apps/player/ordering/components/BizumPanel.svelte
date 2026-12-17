@@ -19,7 +19,7 @@
     form: BizumForm;
     /** The request is on its way: the number can't change. */
     busy: boolean;
-    /** Its title (off in «No m'arriba», which says it already). */
+    /** Its title, under the cards; off where the section's own title says it, and in «No m'arriba». */
     titled?: boolean;
     /** The keyboard's «Envia»: the primary button's tap. */
     onsubmit: () => void;

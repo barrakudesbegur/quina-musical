@@ -438,17 +438,10 @@ export class PayFlow {
     const order = await this.bankOrder(before);
     if (order === null) return null;
     const next = await this.options.store.requestBizum(order.orderId, phone, this.returnUrl());
-    switch (next.kind) {
-      case 'wait':
-        this.finish({ kind: 'done', orderId: order.orderId, paid: false });
-        return next;
-      case 'leave':
-        this.leave(next.url, true, order);
-        return next;
-      default:
-        this.bankStayed(next, order);
-        return next;
-    }
+    if (next.kind === 'wait') this.finish({ kind: 'done', orderId: order.orderId, paid: false });
+    else if (next.kind === 'leave') this.leave(next.url, true, order);
+    else this.bankStayed(next, order);
+    return next;
   }
 
   /** The order to pay on Redsys: the one placed and unpaid, or placed now (its redirect with it); null when refused. */
@@ -470,16 +463,13 @@ export class PayFlow {
   /** The bank's page or Bizum didn't take it from here: the order (placed now) waits to be paid, and what to say. */
   private bankStayed(next: BankNext, order: { readonly orderId: string; readonly amountCents: number }): void {
     const unpaid = { kind: 'unpaid', orderId: order.orderId, amountCents: order.amountCents } as const;
-    switch (next.kind) {
-      case 'notSent':
-      case 'failed':
-        this.failed({ ...unpaid, failure: { kind: next.kind } });
-        return;
-      default:
-        // Said in the Bizum panel (no Bizum on that number, too many tries, a bad number), Stripe instead (the store's
-        // fall back: the page swaps to Stripe's ways), or the order read again (paid at the bar, expired).
-        this.settle({ ...unpaid, failure: null });
+    if (next.kind === 'notSent' || next.kind === 'failed') {
+      this.failed({ ...unpaid, failure: { kind: next.kind } });
+      return;
     }
+    // Said in the Bizum panel (no Bizum on that number, too many tries, a bad number), Stripe instead (the store's fall
+    // back: the page swaps to Stripe's ways), or the order read again (paid at the bar, expired).
+    this.settle({ ...unpaid, failure: null });
   }
 
   /** To the bank's page in this tab: the veil over everything first, then the address (never a frame). */

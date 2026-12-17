@@ -89,6 +89,7 @@ test('kept per event: the cart, the customer, the attempt; the choices for every
     cart: [],
     attempt: null,
     awaiting: null,
+    bankReturns: {},
     usedAtMs: 0,
   });
   assert.deepEqual(readOrderingData('not json'), emptyOrderingData());

@@ -85,12 +85,23 @@ test('the venue\'s printed QRs: /26/t/<code> does what the map says, looked up b
 });
 
 test("an order's notification opens it (/26/?order=<id>), and the address drops it", () => {
-  assert.deepEqual(parseRoute(url('/26/', '?order=ord_01abc'), opts), { kind: 'order', orderId: 'ord_01abc' });
-  assert.deepEqual(parseRoute(url('/player/', '?order=ord_01abc&demo=play'), opts), { kind: 'order', orderId: 'ord_01abc' }, 'development');
+  assert.deepEqual(parseRoute(url('/26/', '?order=ord_01abc'), opts), { kind: 'order', orderId: 'ord_01abc', payment: null });
+  assert.deepEqual(parseRoute(url('/player/', '?order=ord_01abc&demo=play'), opts), { kind: 'order', orderId: 'ord_01abc', payment: null }, 'development');
   assert.deepEqual(parseRoute(url('/26/', '?order=<script>'), opts), { kind: 'home' }, 'not an id');
   assert.deepEqual(parseRoute(url('/26/123', '?order=ord_1'), opts), { kind: 'card', edition: '26', cardId: 123 }, 'a card link stays a card link');
   assert.equal(homeHref(url('/26/', '?order=ord_1'), opts), '/26/');
   assert.equal(homeHref(url('/player/', '?order=ord_1&feed=relay'), opts), '/player/?feed=relay');
+});
+
+test("back from the bank's page (?payment=ok|ko&orderId=<id>): that order, with how it went, and the address drops both", () => {
+  assert.deepEqual(parseRoute(url('/26/', '?payment=ok&orderId=ord_01abc'), opts), { kind: 'order', orderId: 'ord_01abc', payment: 'ok' });
+  assert.deepEqual(parseRoute(url('/player/', '?feed=relay&payment=ko&orderId=ord_01abc'), opts), { kind: 'order', orderId: 'ord_01abc', payment: 'ko' }, 'development');
+  assert.deepEqual(parseRoute(url('/26/', '?order=ord_1&payment=ok&orderId=ord_2'), opts), { kind: 'order', orderId: 'ord_2', payment: 'ok' }, 'the bank wins over a push');
+  assert.deepEqual(parseRoute(url('/26/', '?payment=maybe&orderId=ord_1'), opts), { kind: 'home' }, 'an outcome nobody sends');
+  assert.deepEqual(parseRoute(url('/26/', '?payment=ok&orderId=<b>'), opts), { kind: 'home' }, 'not an id');
+  assert.deepEqual(parseRoute(url('/26/', '?payment=ok'), opts), { kind: 'home' });
+  assert.equal(homeHref(url('/26/', '?payment=ok&orderId=ord_1'), opts), '/26/');
+  assert.equal(homeHref(url('/player/', '?feed=relay&payment=ko&orderId=ord_1'), opts), '/player/?feed=relay');
 });
 
 test('this year\'s path wins over a stray ?c=', () => {

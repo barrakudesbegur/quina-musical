@@ -161,7 +161,7 @@
 
 {#snippet bankWays()}
   {#if way.kind === 'bank' && bank !== null}
-    {#if way.bizum}<BizumPanel {form} busy={flow.phase.kind === 'working'} titled={waiting === null} onsubmit={() => void payBank()} />{/if}
+    {#if way.bizum}<BizumPanel {form} busy={flow.phase.kind === 'working'} titled={false} onsubmit={() => void payBank()} />{/if}
     <PayTrouble text={payTroubleText('off', flow.failure)} />
     <PayArea
       {flow}
@@ -222,8 +222,9 @@
       help={way.kind === 'bank' ? bankWays : stripeWays}
     />
   {:else if way.kind === 'bank'}
-    <section class="pay-order__methods" data-bank aria-labelledby="{uid}-pay">
-      <SectionTitle id="{uid}-pay" label={O.payTitle} />
+    <!-- One button to the bank's page needs no title of its own: it says it all. -->
+    <section class="pay-order__methods" data-bank aria-label={way.bizum ? O.bizumTitle : O.payTitle}>
+      {#if way.bizum}<SectionTitle label={O.bizumTitle} />{/if}
       {@render bankWays()}
       <SaleInfoLink onopen={onlegal} />
     </section>

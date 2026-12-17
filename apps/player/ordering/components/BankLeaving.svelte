@@ -1,10 +1,10 @@
 <script lang="ts">
   // Leaving for the bank's page (P6; UX.md § 7.5; mockup b1; ANIMATIONS.md › Ordering `bank-veil`): the moment between
-  // the tap and Redsys's page, over everything (a manual popover: the top layer, above the drawer), so nothing under it
+  // the tap and Redsys's page, over everything (a modal dialog: the top layer, above the drawer), so nothing under it
   // can be tapped twice: a gold disc with the lock («Obrint la pàgina del banc…») or the phone («Obrint Bizum…»: Redsys's
-  // page on Bizum), and the amount. It stays until the page goes; the browser's Back takes it off (PayFlow `wake`).
-  // PayArea mounts it while `flow.leaving`. Its words are said once (the alert beside it), the veil itself hidden from screen
-  // readers.
+  // page on Bizum), and the amount. It stays until the page goes, whatever is pressed (Esc or
+  // Android's back don't take it off); the browser's Back brings the page without it (PayFlow `wake`). PayArea mounts it
+  // while `flow.leaving`. Its name is its words, so a screen reader says them as it opens.
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
   import { O } from '../strings.ts';
 
@@ -18,18 +18,26 @@
   let { bizum, amount }: Props = $props();
   const title = $derived(bizum ? O.bizumLeaving : O.bankLeaving);
 
-  /** Over the drawer's own layer: shown after it. */
-  function cover(node: HTMLElement): void {
-    node.showPopover();
+  /** Over the drawer's own layer: opened after it. */
+  function cover(node: HTMLDialogElement): void {
+    node.showModal();
   }
 </script>
 
-<p class="visually-hidden" role="alert">{title}</p>
-<div class="bank-leaving" popover="manual" aria-hidden="true" data-testid="bank-leaving" data-bizum={bizum || undefined} {@attach cover}>
-  <span class="bank-leaving__disc"><Icon name={bizum ? 'phone' : 'lock'} alone /></span>
+<dialog
+  class="bank-leaving"
+  aria-label={title}
+  data-testid="bank-leaving"
+  data-bizum={bizum || undefined}
+  oncancel={(event) => {
+    event.preventDefault();
+  }}
+  {@attach cover}
+>
+  <span class="bank-leaving__disc" aria-hidden="true"><Icon name={bizum ? 'phone' : 'lock'} alone /></span>
   <span class="bank-leaving__title">{title}</span>
   <span class="bank-leaving__amount">{amount}</span>
-</div>
+</dialog>
 
 <style>
   @layer app {
@@ -44,12 +52,16 @@
       margin: 0;
       padding: var(--space-5);
       border: 0;
-      background: color-mix(in oklab, var(--color-night-deep) 94%, transparent);
+      background: var(--color-night-deep);
       color: var(--color-text);
       text-align: center;
     }
 
-    .bank-leaving:popover-open {
+    .bank-leaving::backdrop {
+      background: none;
+    }
+
+    .bank-leaving[open] {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -89,7 +101,7 @@
     }
 
     /* bank-veil: it fades in over 160 ms, always. */
-    .bank-leaving:popover-open {
+    .bank-leaving[open] {
       animation: bank-leaving-fade 160ms var(--ease-out) backwards;
     }
 

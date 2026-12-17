@@ -142,7 +142,7 @@
         </div>
       {/each}
     {/if}
-    <div class="pay-area__button" data-shown={walletShown === null || undefined} inert={walletShown !== null} data-pop={pop || undefined} use:tick>
+    <div class="pay-area__button" data-long={second !== null || undefined} data-shown={walletShown === null || undefined} inert={walletShown !== null} data-pop={pop || undefined} use:tick>
       <Button
         {...preset}
         label={action.kind === 'wallet' ? O.orderPay(action.amount) : action.label}
@@ -254,6 +254,16 @@
     .pay-area__button :global(.button),
     .pay-area__second :global(.button) {
       inline-size: 100%;
+    }
+
+    /* «Pagar 12,50 € amb Bizum» beside its lock on one line, at 360 px too. */
+    .pay-area__button[data-long] :global(.button) {
+      --button-label-size: clamp(1.125rem, 6.6vw, 1.75rem);
+    }
+
+    /* A clear step under the primary's hard shadow, so the two don't read as one. */
+    .pay-area__second {
+      margin-block-start: var(--space-1);
     }
 
     /* The outlined button's words stay a step under the primary's, its box as tall. */

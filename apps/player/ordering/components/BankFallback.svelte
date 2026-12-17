@@ -19,8 +19,8 @@
 
 <style>
   @layer app {
-    .bank-fallback:focus:not(:focus-visible) {
-      outline: none;
+    .bank-fallback {
+      margin-block-end: var(--space-2);
     }
   }
 </style>

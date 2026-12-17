@@ -97,19 +97,10 @@ export function bankRefusal(error: ComandesError): BankNext {
       return { kind: 'failed' };
     case 'problem': {
       const { problem } = error;
-      switch (problem.code) {
-        case 'rateLimited':
-          return { kind: 'tooMany' };
-        case 'validation':
-          return { kind: 'badNumber' };
-        case 'paymentProviderChanged':
-          return { kind: 'providerChanged', reason: problem.reason === 'unavailable' ? 'unavailable' : 'switched' };
-        case 'invalidTransition':
-        case 'notFound':
-          return { kind: 'changed' };
-        default:
-          return { kind: 'failed' };
-      }
+      if (problem.code === 'rateLimited') return { kind: 'tooMany' };
+      if (problem.code === 'validation') return { kind: 'badNumber' };
+      if (problem.code === 'paymentProviderChanged') return { kind: 'providerChanged', reason: problem.reason === 'unavailable' ? 'unavailable' : 'switched' };
+      return problem.code === 'invalidTransition' || problem.code === 'notFound' ? { kind: 'changed' } : { kind: 'failed' };
     }
     default:
       return error satisfies never;

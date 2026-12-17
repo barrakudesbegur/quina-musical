@@ -20,13 +20,15 @@
     minimumNote: string | null;
     /** «En rebre-ho»: offered (`note`: why it can't be picked now, or null), or null: not offered. */
     later: { readonly note: string | null } | null;
+    /** The Bizum panel is the only way here: no cards. */
+    bizumAlone: boolean;
     labelledby: string;
     onpick: (when: When) => void;
     /** Under the cards while «Paga ara» is picked: the Bizum panel. */
     under?: Snippet | undefined;
   }
 
-  let { picked, bizum, minimumNote, later, labelledby, onpick, under }: Props = $props();
+  let { picked, bizum, minimumNote, later, bizumAlone, labelledby, onpick, under }: Props = $props();
   const uid = $props.id();
 
   const options = $derived.by((): ChoiceCard<When>[] => {
@@ -35,8 +37,8 @@
     return cards;
   });
   const note = $derived(minimumNote ?? later?.note ?? null);
-  /** One choice with Bizum is no choice: the panel under it says what it pays with. */
-  const cardsShown = $derived(!(bizum && options.length === 1 && minimumNote === null));
+  /** One choice with Bizum is no choice (an order placed, to pay): the section is «Paga amb Bizum» (the page's title). */
+  const cardsShown = $derived(!bizumAlone);
   /** A disabled card's reason first, else what «En rebre-ho» means. */
   const caption = $derived(note ?? (picked === 'later' ? O.payLaterSub : null));
 </script>

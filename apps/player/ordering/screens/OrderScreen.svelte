@@ -422,7 +422,7 @@
       {/if}
     </section>
 
-    {#if can?.pay && bankKind !== 'confirming' && bankKind !== 'late'}
+    {#if can?.pay === true && bankKind !== 'confirming' && bankKind !== 'late'}
       <!-- Awaiting payment: the Cistella's pay area for this order's balance (agent G's PayOrder), never a new order. -->
       <div class="order-page__pay" data-testid="order-pay"><PayOrder {store} {host} {orderId} view={bankView} nowMs={second.now} amountCents={order.money.balanceCents} onlegal={nav.openLegal} /></div>
     {/if}

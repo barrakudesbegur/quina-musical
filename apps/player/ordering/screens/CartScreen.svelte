@@ -406,6 +406,8 @@
           totalCents: unpaid?.amountCents ?? view.totalCents,
         }),
   );
+  /** An order placed from this cart pays now, and only now: with Bizum, the panel is the section. */
+  const bizumAlone = $derived(way.kind === 'bank' && way.bizum && (unpaid !== null || !options.later) && options.nowMinimumCents === null);
   const bizumShown = $derived(way.kind === 'bank' && way.bizum && payNow);
 
   /** The last refusal's words go and the choices are kept, as another tap pays. */
@@ -433,7 +435,8 @@
     if (phone === null) return;
     beforePaying();
     const next = await flow.payWithBizum(phone);
-    form.answered(next);
+    // Sent: the order's page takes over as the panel is (the number kept shows there).
+    if (next?.kind !== 'wait') form.answered(next);
     if (next?.kind === 'providerChanged') haptic('warning');
   }
 
@@ -641,7 +644,7 @@
     </section>
 
     <section class="cart-screen__section" aria-labelledby="{uid}-pay">
-      <SectionTitle id="{uid}-pay" label={O.payTitle} />
+      <SectionTitle id="{uid}-pay" label={bizumAlone ? O.bizumTitle : O.payTitle} />
       <div class="cart-screen__pay" use:tick={'.choice-cards__card'} inert={working}>
         {#if way.kind === 'bank'}
           <PayWhen
@@ -649,13 +652,14 @@
             bizum={way.bizum}
             minimumNote={unpaid === null && options.nowMinimumCents !== null ? O.amountTooLow(euro(options.nowMinimumCents)) : null}
             later={options.later && unpaid === null ? { note: options.laterBlock === null ? null : laterBlockText(options.laterBlock) } : null}
+            {bizumAlone}
             labelledby="{uid}-pay"
             onpick={(when) => {
               pickPayment(when === 'now' ? 'payNow' : 'atHandover');
             }}
           >
             {#snippet under()}
-              {#if bizumShown}<BizumPanel {form} busy={working} onsubmit={() => void payOnBank()} />{/if}
+              {#if bizumShown}<BizumPanel {form} busy={working} titled={!bizumAlone} onsubmit={() => void payOnBank()} />{/if}
             {/snippet}
           </PayWhen>
         {:else}
