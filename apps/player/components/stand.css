@@ -97,8 +97,9 @@
 }
 
 /* ---- the scene: the nino on a pale of the card's colour with the Celebration's rays, or lying by the song's cover ---- */
-/* Over a card's colour, LOCAL until the shared per-identity tokens land (packages/ui/tokens.css, another helper's sweep of
-   every card-colour effect, 18 Dec; switch these two to them then):
+/* Over a card's colour. The shared per-identity tokens (packages/ui/tokens.css: --card-effect, --card-glow, --card-tint)
+   are for effects over the full colour or on the night, where the gold keeps white stripes; these two sit on the very
+   light pale of the colour, where the gold needs ink as much as the white does, so they keep their own rule:
    - the rays (--stand-rays): white at 0.5, but on a light card (oklch lightness over 0.82: the white and the gold) the
      ink (#17132B, oklch 0.2 0.045 293) at 0.1, which reads about as strongly on a near-white pale as the white does on
      the other colours' pales, never white on white (the user, 18 Dec). Chosen by the colour's lightness, never its
