@@ -18,11 +18,14 @@
 //      answered with HTML, or a body without what the moment shows once the page settles
 //      (the card's first song on the side in play; the cards' heading in a Break or a round its type rests in; the thanks
 //      after the night: a false alarm then could roll a good deploy back, 17 Dec). Console errors are listed.
+// After the runs, whether the released Mac app draws the console and the projector as the deployed sources do
+// (scripts/mac-behind.ts); it never fails the check.
 // --repeat N --every S runs it N times S seconds apart, to catch the edge's lag after a deploy.
 import { readSiteVersion, SITE_VERSION_PATH } from '@quina/protocol';
 import { COVER_INDEX_ID, readCoverIndex } from '../../../packages/ui/data/cover-index.ts';
 import { BUST_PARAM, crawlLive, type CrawlResult } from './live-assets.ts';
 import { LIVE_ORIGIN, LIVE_ORIGIN_ENV } from './carry-live.ts';
+import { laptopNote } from './mac-behind.ts';
 
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => {
@@ -265,4 +268,5 @@ for (let i = 0; i < repeat; i += 1) {
   if (i > 0) await new Promise((resolve) => setTimeout(resolve, everySec * 1000));
   ok = (await once(i)) && ok;
 }
+console.log(await laptopNote(origin, TIMEOUT_MS));
 process.exit(ok ? 0 : 1);
