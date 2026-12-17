@@ -23,7 +23,7 @@ export const PLAYER_TOUCH: TouchWiring = {
   ],
   // The lists people scroll: a control in them sounds at its click, so a scroll that starts on it stays silent. The
   // home's switch too: a swipe can start on it (home-swipe), so a tap sounds at its click.
-  scrollers: '.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos, .drawer--any-passat, .cards, .song-list, .view-switch',
+  scrollers: '.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos, .drawer--any-passat, .cards, .song-list, .view-switch, .sponsor-loop',
   // An icon another card has is a label over a disabled radio: the label itself isn't disabled.
   unusable: ':disabled, [aria-disabled="true"], [data-disabled]',
   // A short vibration with each press (R4), where the phone can.

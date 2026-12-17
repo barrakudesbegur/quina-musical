@@ -201,6 +201,8 @@
 /* ---- the logo's dialog (phone): the logo large on white, its name, a close button ---------------------------- */
 .logo-dialog {
   box-sizing: border-box;
+  /* its rows from the top, never stretched: Safari kept the dialog as tall as the logo's file before it was sized */
+  align-content: start;
   width: min(100% - 2 * var(--space-4), 30rem);
   max-height: calc(100dvh - 2 * var(--space-6));
   padding: var(--space-4);

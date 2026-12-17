@@ -1,0 +1,120 @@
+/*
+ * G4 · SponsorLoop (the phone): the endless, slowly drifting list of sponsor stickers (ANIMATIONS.md › logo-drift). A
+ * scroll box over its positioned parent, whose content starts `--sponsor-loop-top` down and fades out just above there,
+ * so the stickers pass under whatever stands at the top; `--sponsor-loop-bottom` is the room the app's own controls take
+ * at the bottom. Every size is a variable set in :where(), so a page places it by setting variables.
+ */
+
+@layer components {
+:where(.sponsor-loop) {
+  --sponsor-loop-top: 0px;
+  --sponsor-loop-bottom: 0px;
+  --sponsor-loop-fade: 2rem;
+  --sponsor-loop-gap: var(--space-3);
+  --sponsor-loop-gutter: 0px;
+  --sponsor-loop-column: 100%;
+}
+
+.sponsor-loop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  /* the copies move about as it scrolls: the browser must not hold on to one of them */
+  overflow-anchor: none;
+  /* no scrollbar: it has no beginning or end to point at */
+  scrollbar-width: none;
+  /* a sticker the keyboard goes to stops clear of the top and of the controls */
+  scroll-padding-block: calc(var(--sponsor-loop-top) + var(--space-2)) calc(var(--sponsor-loop-bottom) + var(--space-2));
+  /* an eased fade: a white sticker on the night already looks solid at half strength, so a straight one would look cut */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--sponsor-loop-top) - var(--sponsor-loop-fade)),
+    rgb(0 0 0 / 0.08) calc(var(--sponsor-loop-top) - 0.75 * var(--sponsor-loop-fade)),
+    rgb(0 0 0 / 0.28) calc(var(--sponsor-loop-top) - 0.5 * var(--sponsor-loop-fade)),
+    rgb(0 0 0 / 0.62) calc(var(--sponsor-loop-top) - 0.25 * var(--sponsor-loop-fade)),
+    #000 var(--sponsor-loop-top)
+  );
+}
+
+.sponsor-loop::-webkit-scrollbar {
+  display: none;
+}
+
+/* The top's own piece of the box: the stickers that have faded out under it take no taps, and a finger there scrolls the
+   list as anywhere else. */
+.sponsor-loop__head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  height: var(--sponsor-loop-top);
+}
+
+.sponsor-loop__foot {
+  height: var(--sponsor-loop-bottom);
+}
+
+/* While the list is endless the runway is as long as its scroll (an inline height); what moves in it never changes how far
+   it scrolls. */
+.sponsor-loop__runway {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100% - 2 * var(--sponsor-loop-gutter), var(--sponsor-loop-column) - 2 * var(--sponsor-loop-gutter));
+  margin-inline: auto;
+  /* read by SponsorLoop, which lays the lines out itself */
+  row-gap: var(--sponsor-loop-gap);
+}
+
+.sponsor-loop__runway[data-endless] {
+  contain: layout paint;
+}
+
+/* What the drift moves: as tall as the runway, so it is always in view and the layers inside it are kept drawn while the
+   compositor moves it on its own. It draws nothing itself. */
+.sponsor-loop__track {
+  height: 100%;
+  will-change: transform;
+}
+
+.sponsor-loop__runway[data-endless] .sponsor-loop__copy {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.sponsor-loop__copy {
+  position: relative;
+}
+
+/* A layer of a few lines (sponsor-loop.ts SPONSOR_LOOP.layerPx), drawn once and then only moved. */
+.sponsor-loop__layer {
+  position: absolute;
+  inset-inline: 0;
+  will-change: transform;
+}
+
+.sponsor-loop__line {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sponsor-loop-gap);
+}
+
+.sponsor-loop__item {
+  display: grid;
+  flex: none;
+}
+
+/* logo-reveal (sponsor-reveal.ts): the last line laid out waits unseen, in its place, until it is full */
+.sponsor-loop__line[data-held] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-motion='full']) .sponsor-loop__line {
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+}
+}

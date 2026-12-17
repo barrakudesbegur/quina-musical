@@ -146,7 +146,7 @@
         </BreakPage>
       {:else if app.scene === 'after'}
         <!-- After the night, only the sponsors (the user, 5 Dec): no drum, no Historial | Cartrons. -->
-        <EndPage sponsors={app.plan?.sponsors ?? []} />
+        <EndPage sponsors={app.plan?.sponsors ?? []} reduced={app.reducedMotion} covered={app.drawers.length > 0} />
       {:else}
         <AraHome {app} />
       {/if}

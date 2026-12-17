@@ -21,6 +21,7 @@
     size,
     label = null,
     onclick = null,
+    focusable = true,
     imgStyle = undefined,
     element = $bindable(),
   }: {
@@ -32,6 +33,8 @@
     /** The button's accessible name (it says what a tap does); the image's alt is the sponsor's name. */
     label?: string | null;
     onclick?: ((event: MouseEvent) => void) | null;
+    /** Off: a copy of a sticker the list already has (SponsorLoop): it takes taps, never the keyboard's focus. */
+    focusable?: boolean;
     /** The face's inline style (the view transition's name while it morphs). */
     imgStyle?: string;
     element?: HTMLElement;
@@ -73,7 +76,7 @@
 {/snippet}
 
 {#if onclick}
-  <button bind:this={element} type="button" class="sponsor-sticker" data-touch="small" data-waiting={(sticker && !reveal) || undefined} aria-label={label ?? sponsor.name} {onclick}>{@render face()}</button>
+  <button bind:this={element} type="button" class="sponsor-sticker" data-touch="small" data-waiting={(sticker && !reveal) || undefined} aria-label={label ?? sponsor.name} tabindex={focusable ? undefined : -1} {onclick}>{@render face()}</button>
 {:else}
   <span bind:this={element} class="sponsor-sticker" data-waiting={(sticker && !reveal) || undefined}>{@render face()}</span>
 {/if}

@@ -1,7 +1,7 @@
 <!--
   Work stream S's gallery sections (status, the finale, the stickers): E1 Ring, E2 Garland + HeatMeter (its own file,
   sections/HeatGarland.svelte), E3 Toast, F1 Nino, F2's compact «Editar», G1 StickerTitle, G2 Plate, G4 LogoTile +
-  SponsorList / SponsorStrip, the sponsor stickers (SponsorList's stickers, the sticker wall, the collage), G5 QrBlock. Each in its variants and states at the page's density; the projector's pieces
+  SponsorList / SponsorLoop / SponsorStrip, the sponsor stickers (SponsorList's stickers, the sticker wall, the collage), G5 QrBlock. Each in its variants and states at the page's density; the projector's pieces
   show on /ds/?density=projector. Captions in English (GLOSSARY.md); the words inside the components are UI content, so
   Catalan.
 -->
@@ -14,6 +14,7 @@
   import Plate from '../../packages/ui/components/Plate.svelte';
   import Ring from '../../packages/ui/components/Ring.svelte';
   import SponsorList from '../../packages/ui/components/SponsorList.svelte';
+  import SponsorLoop from '../../packages/ui/components/SponsorLoop.svelte';
   import StickerCollage from '../../packages/ui/components/StickerCollage.svelte';
   import { boxObstacle } from '../../packages/ui/components/sticker-collage.ts';
   import StickerTitle from '../../packages/ui/components/StickerTitle.svelte';
@@ -33,6 +34,7 @@
   import { RING_BADGES, RING_LOOKS } from '../console/ring-looks.ts';
   import { RING_STATES } from '../console/logic/now-ring.ts';
   import { PLAYER_TOASTS } from '../player/actions.ts';
+  import { PLAYER_CONFIG } from '../player/config.ts';
   import CardMark from '../player/components/CardMark.svelte';
   import { SponsorStrip } from '../stage/render/parts.ts';
   import { imagePixels, stickerDataUrl } from '../../packages/ui/components/sticker-canvas.ts';
@@ -50,6 +52,7 @@
   /** Sample logos of different shapes (a wide wordmark, a square badge, a tall crest), drawn here as SVG. */
   const logo = (w: number, h: number, fill: string, text: string): string =>
     `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" rx="${h / 6}" fill="${fill}"/><text x="50%" y="58%" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="${h / 3}" fill="#fff">${text}</text></svg>`)}`;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SPONSORS: SponsorLogo[] = [
     { name: 'Forn del poble', logo: logo(300, 100, '#C45A00', 'FORN') },
     { name: 'Botiga d’esports', logo: logo(120, 120, '#2D8FC4', 'BE') },
@@ -115,6 +118,8 @@
   }
   let collageStickers = $state<SponsorLogo[] | null>(null);
   let listStickers = $state<SponsorLogo[] | null>(null);
+  /** Enough stand-ins for a list longer than its box (each of both sets once). */
+  const loopStickers = $derived(collageStickers && listStickers ? [...listStickers, ...collageStickers.filter((c) => !listStickers?.some((l) => l.name === c.name))] : null);
   $effect(() => {
     void asStickers(COLLAGE).then((s) => (collageStickers = s));
     void asStickers(SPONSORS).then((s) => (listStickers = s));
@@ -440,7 +445,7 @@
 
 <!-- ---- G4 · LogoTile, SponsorList / SponsorStrip ------------------------------------------------------------------ -->
 <section class="ds-gallery__section" aria-labelledby="s-g4">
-  <h2 id="s-g4">G4 · LogoTile, {projector ? 'SponsorStrip' : 'SponsorList'}</h2>
+  <h2 id="s-g4">G4 · LogoTile, {projector ? 'SponsorStrip' : 'SponsorList, SponsorLoop'}</h2>
   {#if projector}
     <p class="ds-prose">
       The strip before the Game and in the Break (#88, D-v, S4): 240 × 150 px tiles in one row that pans slowly without end (60 px/s), from a random
@@ -471,6 +476,16 @@
       as the stand-ins here do. Measured with 2026’s 77 stickers at 4× CPU on “Fast 4G”: the first sticker at 0.34 s instead of 2.8 s (the last still
       arrives with the network, 2.8 s).
     </p>
+    <h3>SponsorLoop: without end (logo-drift)</h3>
+    <p class="ds-prose">
+      The phone’s page after the night (the user, 17 Dec): the same flow drifting up by itself (24 px/s), in a list with no end either way that scrolls and
+      flings with the phone’s own scrolling. A finger stops it; a fling dies down into the drift, the way it was going. The stickers fade out
+      under the page’s title. A tap opens a sticker from whichever copy is under the finger. It fills its positioned parent; <code>--sponsor-loop-top</code>,
+      <code>--sponsor-loop-bottom</code> and <code>--sponsor-loop-fade</code> place it. A list that fits stands still; reduced motion gets SponsorList, as here.
+    </p>
+    <div class="ds-s__phone ds-s__phone--loop">
+      {#if loopStickers && reducedMotion}<SponsorList sponsors={loopStickers} />{:else if loopStickers}<SponsorLoop sponsors={loopStickers} drift={PLAYER_CONFIG.endLogos} />{/if}
+    </div>
     <h3>layout: row</h3>
     <p class="ds-prose">The phone’s Break and the end of the night: one row that scrolls sideways, at the same zoom.</p>
     <div class="ds-s__phone">
@@ -699,6 +714,18 @@
     padding: var(--space-4);
     border-radius: var(--radius-lg);
     background: var(--color-night);
+  }
+
+  .ds-s__phone--loop {
+    position: relative;
+    /* shorter than the stand-ins' list, or it would stand still */
+    height: 13rem;
+    overflow: hidden auto;
+  }
+
+  .ds-s__phone--loop > :global(.sponsor-loop) {
+    --sponsor-loop-top: 2rem;
+    --sponsor-loop-gutter: var(--space-4);
   }
 
   .ds-s__strip {

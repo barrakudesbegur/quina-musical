@@ -55,14 +55,19 @@ Premis); the Shuffle shows the round's name over its fan of cards (`logic/break.
 ## After the Game
 
 When the night ends (scene `after`) the home gives way to the sponsors' page (`components/EndPage.svelte`): «Gràcies als
-col·laboradors» and every sponsor's sticker in the Break's centred grid, nothing else (the user, 5 Dec: "he should simply
+col·laboradors» and every sponsor's sticker in the Break's centred flow, nothing else (the user, 5 Dec: "he should simply
 see the sponsors when it ends"). No drum, no Historial | Cartrons, no «+ Cartró», no summary of the night's prizes or
 winners; the prizes stay in Info › Premis, which marks a prize won by one of the phone's own cards.
+
+The stickers drift up by themselves in a list with no end, which the player scrolls and flings with the phone's own
+scrolling (the user, 17 Dec; `packages/ui/components/SponsorLoop.svelte`, ANIMATIONS.md › `logo-drift`; its speed is
+`PLAYER_CONFIG.endLogos`). It has a scroll box of its own over the whole screen, under the header and the title, so the
+home's is never touched. Reduced motion or Data Saver, and a list short enough to fit, show the plain list.
 
 ## Review links (development and demos)
 
 `?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`, `breakDesgraciat`,
-`breakNoCards`; a round that ends and its bulbs cooling down: `roundOver` (into the Break), `nightOver` (into the end), `roundDropped` (by hand, its flames burning); a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome), `turnCard` (Quina 6, «Gireu el cartró!»; the Break before it: `turnCardBreak`);
+`breakNoCards`; a round that ends and its bulbs cooling down: `roundOver` (into the Break), `nightOver` (into the end), `after` (the end), `roundDropped` (by hand, its flames burning); a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome), `turnCard` (Quina 6, «Gireu el cartró!»; the Break before it: `turnCardBreak`);
 before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header's countdown)), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
 `&tab=horari|premis` (Info; none: the tab last open), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, `&prices=<url>` (a /card-prices.json for the Break's price: a demo asks no cloud, so none shows without it; a data: URL will do), and
 `&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --

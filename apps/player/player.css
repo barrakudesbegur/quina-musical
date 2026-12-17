@@ -741,6 +741,11 @@
   margin-top: var(--space-3);
 }
 
+/* Not a sponsor's dialog (SponsorDialog): it stands in the middle of the screen. */
+.player__main .logo-dialog {
+  margin: auto;
+}
+
 /* Panels (night blue, inked) and paper pieces. */
 .shuffle,
 .legacy-notice {
@@ -1210,10 +1215,11 @@
   text-shadow: var(--title-drop-sm);
 }
 
-/* After the Game (EndPage): only the sponsors, «Gràcies als col·laboradors» over their centred grid; it fades in as
+/* After the Game (EndPage): only the sponsors, «Gràcies als col·laboradors» over their centred flow; it fades in as
    the Break's page does (`break-page`). */
 .end {
   display: grid;
+  align-content: start;
   gap: var(--space-4);
   padding-bottom: var(--space-4);
   transition: opacity 320ms var(--ease-out);
@@ -1228,6 +1234,48 @@
   font-size: var(--player-text-hero);
   color: var(--color-accent);
   text-wrap: balance;
+}
+
+/* The endless stickers (`logo-drift`; SponsorLoop): their own scroll box over the whole screen, as the home's is
+   (home.css .player__scroll: from the top, the large viewport's height, so Chrome takes it for the page's scroller and
+   its URL bar comes and goes as on the home), under the header, the notices and the title, which stay where they are and
+   let a finger through to it. The stickers fade out right under the title (as the home's lists under the stuck
+   drum, `strip-fade`: see-through right under it, then a soft fade) and under the corners (.player__fade). */
+.end[data-endless] > .sponsor-loop {
+  --sponsor-loop-top: calc(var(--end-title-end) + 2rem);
+  --sponsor-loop-bottom: calc(var(--home-fade-bottom) + 100lvh - 100dvh);
+  --sponsor-loop-gutter: var(--player-gutter);
+  --sponsor-loop-column: var(--player-column);
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100lvh;
+  margin: 0;
+}
+
+.player__main:has(> .end[data-endless]) {
+  display: flex;
+  flex-direction: column;
+
+  > .end {
+    flex: 1;
+    padding-bottom: 0;
+  }
+
+  > .legacy-notice {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.player__scroll:has(> .player__main > .end[data-endless]) > .app-header,
+.end[data-endless] > .end__title {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.player__scroll:has(> .player__main > .end[data-endless]) > .app-header > :where(button) {
+  pointer-events: auto;
 }
 
 .schedule__rounds,
