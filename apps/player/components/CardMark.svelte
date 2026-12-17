@@ -2,7 +2,8 @@
   // A card's mark: its own icon in its own colour (identity N = --card-color-N plus icon N), so a player who
   // follows several cards can tell them apart by shape alone, colour-blind or not. The first card is always
   // corn, like the seeds on the paper cards; the rest are the Christmas and New Year set the user chose.
-  // Identity 9 is black, so its outline is paper instead of ink (--card-line-N), drawn outside the shape only.
+  // Identity 9 is black, so its outline is paper instead of ink (--card-line, tokens.css › the identity rules), drawn
+  // outside the shape only. `data-identity` gives the svg its card's colour and outline.
   import { markName } from '../logic/marks-identity.ts';
 
   let { identity, decorative = false }: { identity: number; decorative?: boolean } = $props();
@@ -20,8 +21,7 @@
   class="card-mark"
   data-mark={kind}
   viewBox="-1 -1 26 26"
-  style:--card-color="var(--card-color-{identity})"
-  style:--card-line="var(--card-line-{identity}, var(--color-line))"
+  data-identity={identity}
   role={decorative ? undefined : 'img'}
   aria-hidden={decorative ? 'true' : undefined}
   aria-label={decorative ? undefined : kind}

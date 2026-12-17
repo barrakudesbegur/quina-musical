@@ -223,10 +223,11 @@
 }
 
 .pad-saved__disc {
-  /* the icon picker's look (D131): the mark in full colour on a paper swatch, ringed in its colour */
+  /* the icon picker's look (D131): the mark in full colour on a paper swatch, ringed in its colour as it shows on paper
+     (--card-tint: the white card's ring is warm grey, as a white one vanished into the paper) */
   background: var(--color-paper);
   box-shadow:
-    inset 0 0 0 0.375rem var(--card-color),
+    inset 0 0 0 0.375rem var(--card-tint),
     inset 0 -0.625rem 0 rgb(23 19 43 / 0.12),
     0 6px 0 var(--color-night-shadow);
 }

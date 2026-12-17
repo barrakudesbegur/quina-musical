@@ -150,7 +150,27 @@
   --card-color-8: #fff6e5; /* snowflake, white */
   --card-color-9: #17132b; /* top hat, black */
   --card-color-10: #8b5a2b; /* the Tió's poop, brown */
-  /* A mark's outline: ink, except the black one, outlined in paper so it shows on the night background. */
+  /* What an effect draws from a card's colour, where the colour as it is would melt into its ground (the user, 18 Dec
+     2026: "the white color card, the light beams efect, should be dark instead of light, because it is not visible and
+     shows solid white"). Only the colours that vanish have their own; the rest take the defaults in the identity rules
+     below, so they look exactly as before.
+       --card-effect-N  light drawn over the card's colour or a pale of it (a header's stripes, rays): white by default;
+                        ink on the white card, whose white stripes showed nothing.
+       --card-glow-N    the colour as a ring, a glow or an edge on the night sky or a navy panel: the colour by
+                        default; warm grey for the black card, whose black glow showed nothing on the night. On a
+                        gold ground (data-ground="gold": the phone's «your song») --card-glow-gold-N instead: the
+                        colour, white for the corn, the black and the brown cards (theirs vanished on the gold).
+       --card-tint-N    the colour as a ring on paper or as a pale mixed with white (a marked cell, a disc's ring): the
+                        colour by default; warm grey for the white card, whose pale was white.
+       --card-line-N    a mark's outline: ink by default; paper for the black card, so it shows on the night. */
+  --card-effect-8: var(--color-ink);
+  --card-glow-9: var(--color-grey);
+  /* on a gold ground («your song»): the corn's glow was the gold itself, the black's read as a shadow, the brown's
+     sank into the gold's dark foot */
+  --card-glow-gold-1: var(--color-white);
+  --card-glow-gold-9: var(--color-white);
+  --card-glow-gold-10: var(--color-white);
+  --card-tint-8: var(--color-grey);
   --card-line-9: var(--color-paper);
   --color-wood: #7a4a1e; /* the Christmas tree's trunk */
   --color-wood-light: #c9965f; /* the Tió's poop, its dents */
@@ -237,4 +257,30 @@
   --z-banner: 40;
   --z-toast: 60;
 }
+
+/* A followed card's identity on an element (data-identity="N": CardTile, PlayerCard, CardMark, the pad's saved card,
+   Ajustos' card rows): it and everything inside it get the card's whole set, --card-color plus what its effects draw
+   (above: --card-effect, --card-glow, --card-tint, --card-line). One rule for every place, so an effect never takes
+   the bare colour where it vanishes. Zero weight (:where), so a component may still set one of them itself. */
+:where([data-identity]) {
+  --card-effect: var(--color-white);
+  --card-glow: var(--card-color);
+  --card-tint: var(--card-color);
+  --card-line: var(--color-line);
+}
+:where([data-identity='1']) { --card-color: var(--card-color-1); }
+:where([data-identity='2']) { --card-color: var(--card-color-2); }
+:where([data-identity='3']) { --card-color: var(--card-color-3); }
+:where([data-identity='4']) { --card-color: var(--card-color-4); }
+:where([data-identity='5']) { --card-color: var(--card-color-5); }
+:where([data-identity='6']) { --card-color: var(--card-color-6); }
+:where([data-identity='7']) { --card-color: var(--card-color-7); }
+:where([data-identity='8']) { --card-color: var(--card-color-8); --card-effect: var(--card-effect-8); --card-tint: var(--card-tint-8); }
+:where([data-identity='9']) { --card-color: var(--card-color-9); --card-glow: var(--card-glow-9); --card-line: var(--card-line-9); }
+:where([data-identity='10']) { --card-color: var(--card-color-10); }
+/* On a gold ground the glows take their gold-ground colours: the card's own, white for the corn, the black and the brown. */
+:where([data-ground='gold'] [data-identity]) { --card-glow: var(--card-color); }
+:where([data-ground='gold'] [data-identity='1']) { --card-glow: var(--card-glow-gold-1); }
+:where([data-ground='gold'] [data-identity='9']) { --card-glow: var(--card-glow-gold-9); }
+:where([data-ground='gold'] [data-identity='10']) { --card-glow: var(--card-glow-gold-10); }
 }

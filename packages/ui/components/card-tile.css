@@ -87,7 +87,8 @@
 }
 
 /* The glow round the whole tile: in the card's own colour (it holds the song playing now), or gold (the card just
-   added, D241). A layer under the piece, faded in and out (opacity). */
+   added, D241). A layer under the piece, faded in and out (opacity). The colour is --card-glow (tokens.css): the black
+   card's glows warm grey, as a black one vanished on the night. */
 .card-tile__glow {
   position: absolute;
   top: 0;
@@ -96,8 +97,8 @@
   left: 0;
   border-radius: var(--ds-radius);
   box-shadow:
-    0 0 0 var(--line-width-bold) var(--card-color),
-    0 0 1.5rem 0.375rem color-mix(in srgb, var(--card-color) 70%, transparent);
+    0 0 0 var(--line-width-bold) var(--card-glow),
+    0 0 1.5rem 0.375rem color-mix(in srgb, var(--card-glow) 70%, transparent);
   pointer-events: none;
   animation: card-tile-glow-in 300ms var(--ease-out);
 }
@@ -145,8 +146,10 @@
   border-bottom: 0;
 }
 
-/* The stripes fill the band edge to edge (the piece clips the corners). */
+/* The stripes fill the band edge to edge (the piece clips the corners), in the light the card's colour takes
+   (--card-effect: white, ink on the white card, where white stripes showed nothing). */
 .card-tile__header > .ds-pattern {
+  --pattern-color: var(--card-effect);
   border-radius: 0;
 }
 
@@ -301,8 +304,9 @@
   background: var(--color-white);
 }
 
+/* A pale of the card's colour (--card-tint: the white card's is warm grey, as its own pale was the empty cell's white). */
 .card-tile__cell[data-marked] {
-  background: color-mix(in srgb, var(--card-color) 45%, var(--color-white));
+  background: color-mix(in srgb, var(--card-tint) 45%, var(--color-white));
 }
 
 /* What the app draws on a marked cell (its card's mark), centred with a hard drop, as the full card's kernel. */

@@ -78,7 +78,7 @@
             data-anim="card-reorder"
             data-dragging={drag?.id === card.id ? 'true' : undefined}
             data-moving={drag && drag.id !== card.id ? 'true' : undefined}
-            style:--card-color="var(--card-color-{card.color})"
+            data-identity={card.color}
             style:--shift="{drag?.id === card.id ? drag.dy : shiftOf(i)}px"
           >
             <!-- The grip owns its gesture (data-own-gesture): a drag on it never drags the drawer (§8 Y3). -->

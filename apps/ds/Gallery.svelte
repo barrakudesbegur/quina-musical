@@ -18,6 +18,7 @@
   import CardsSongs from './sections/CardsSongs.svelte';
   import ProjectorTiles from './sections/ProjectorTiles.svelte';
   import TilesSection from './sections/TilesSection.svelte';
+  import CardColorsSection from './sections/CardColorsSection.svelte';
   import EmptyCardsSection from './sections/EmptyCardsSection.svelte';
   import BreakPageSection from './sections/BreakPageSection.svelte';
   import InfoSection from './sections/InfoSection.svelte';
@@ -309,6 +310,7 @@
   {#if !projector}<CardsSongs {phone} {cell} />{/if}
   {#if projector}<ProjectorTiles />{/if}
   {#if phone}<TilesSection {cell} />{/if}
+  {#if phone}<CardColorsSection />{/if}
   {#if phone}<EmptyCardsSection {cell} />{/if}
   {#if phone}<BreakPageSection {cell} />{/if}
   {#if phone}<InfoSection {cell} />{/if}

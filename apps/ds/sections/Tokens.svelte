@@ -75,7 +75,20 @@
   const CARD_OTHER = take([...has('--card-').filter((t) => !/^--card-color-\d+$/.test(t.name))]);
   const WOOD = has('--color-wood');
   const identityOf = (t: Tok) => Number(t.name.split('-').pop());
-  const lineOf = (n: number) => CARD_OTHER.find((t) => t.name === `--card-line-${n}`) ?? null;
+  /** What identity N's effects draw instead of its bare colour where that would vanish (tokens.css › A followed card's
+   *  identity): its --card-effect-N, --card-glow-N, --card-glow-gold-N, --card-tint-N and --card-line-N, if it has any. */
+  const EFFECT_WORDS: Record<string, string> = {
+    effect: 'stripes and rays over the colour',
+    glow: 'a glow or an edge on the night',
+    'glow-gold': 'a glow on the gold',
+    tint: 'a ring or a pale on paper',
+    line: 'a mark’s outline',
+  };
+  const effectsOf = (n: number) =>
+    CARD_OTHER.flatMap((t) => {
+      const m = t.name.match(/^--card-(effect|glow-gold|glow|tint|line)-(\d+)$/);
+      return m && Number(m[2]) === n ? [{ t, word: EFFECT_WORDS[m[1] as string] ?? '' }] : [];
+    });
 
   /** The card types as the screens load them (card-types.json next to cards.json), each with whether it plays the Quina
    *  Especial in the sample plan (its MiniCard's star). */
@@ -238,17 +251,26 @@
   <!-- ---- card identity ---- -->
   <h3>Card identity</h3>
   <p class="ds-gallery__note">
-    A followed card’s colour N goes with mark N (CardMark), in the order new cards take them (D5): corn first.
-    {#if CARD_OTHER.length}{CARD_OTHER.map((t) => t.name).join(', ')}: a mark’s outline where ink wouldn’t show.{/if}
+    A followed card’s colour N goes with mark N (CardMark), in the order new cards take them (D5): corn first. An element with
+    <code>data-identity="N"</code> gets the card’s set: <code>--card-color</code>, and what its effects draw where the bare colour
+    would vanish (18 Dec 2026): <code>--card-effect</code> (stripes and rays over the colour: white; ink on the white card),
+    <code>--card-glow</code> (a ring, a glow or an edge on the night: the colour; warm grey for the black card; on the gold of
+    «your song», <code>data-ground="gold"</code>, white for the corn, the black and the brown), <code>--card-tint</code> (a ring or a
+    pale on paper: the colour; warm grey for the white card) and <code>--card-line</code> (a mark’s outline: ink; paper for the black
+    card). Only the exceptions are tokens of their own, listed under their colour; the rest is the default. Every effect on all ten:
+    the phone page’s «Card colours».
   </p>
   <div class="ds-gallery__grid ds-tok__grid ds-tok__grid--cards">
     {#each CARD_COLORS as t (t.name)}
       {@const n = identityOf(t)}
-      {@const line = lineOf(n)}
+      {@const effects = effectsOf(n)}
       {#snippet s()}
         <div class="ds-tok__identity">
           <span class="ds-tok__mark"><CardMark identity={n} decorative /></span>
-          {@render swatch(t, null, line ? `outline ${line.name}` : null)}
+          <div class="ds-tok__swatches">
+            {@render swatch(t)}
+            {#each effects as e (e.t.name)}{@render swatch(e.t, null, e.word)}{/each}
+          </div>
         </div>
       {/snippet}
       {@render fig(`${n} · ${CARD_MARKS[(n - 1) % CARD_MARKS.length]}`, s)}

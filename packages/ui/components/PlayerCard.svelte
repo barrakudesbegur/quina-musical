@@ -75,7 +75,7 @@
 
 <div {...rest} class="player-card-wrap {className}" data-compact={compact || undefined} data-sunk={sunk || undefined}>
   {#if glow === 'green'}<div class="player-card__glow" aria-hidden="true"></div>{/if}
-  <article class="player-card" class:is-glowing={glow === 'gold'} data-identity={identity} style:--card-color="var(--card-color-{identity})">
+  <article class="player-card" class:is-glowing={glow === 'gold'} data-identity={identity}>
     <header class="player-card__header">
       {@render mark?.()}
       <svelte:element this={`h${headingLevel}`} class="player-card__title">

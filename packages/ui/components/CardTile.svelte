@@ -98,7 +98,6 @@
   data-identity={identity}
   data-glow={glow ?? undefined}
   data-stamped={stamp ? 'true' : undefined}
-  style:--card-color="var(--card-color-{identity})"
 >
   {#if glow}<span class="card-tile__glow" aria-hidden="true"></span>{/if}
   <span class="card-tile__piece {compact ? '' : 'ds-piece'}">

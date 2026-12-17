@@ -1,0 +1,75 @@
+/* The gallery's card colours (development only): one row per effect, the ten identities side by side, each on the
+   ground it sits on in the app. A row is wider than the phone's page, so it scrolls sideways. */
+
+@layer app {
+.ds-colors__row {
+  display: flex;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: none;
+  margin: 0 0 var(--space-4);
+  /* room for the glows (2.25 rem at most), each row clipped to its own, so one row's glow never paints on the next */
+  padding: 2.5rem;
+  overflow: clip;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-night);
+}
+
+.ds-colors__row[data-ground='panel'] {
+  background: var(--color-surface);
+}
+
+.ds-colors__row[data-ground='paper'] {
+  background: var(--color-paper);
+}
+
+.ds-colors__row[data-ground='gold'] {
+  /* «your song»'s gold (player.css --player-your-song-gold) from its light top to its dark foot, where the tiles sit */
+  background: linear-gradient(var(--color-gold-light), #ffb020 45%, #b86a00);
+}
+
+.ds-colors__item {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+/* A tile at the phone's two-column width (a 390 px phone: (390 − 2 × 16 − 12) / 2). */
+.ds-colors__item--tile {
+  width: 10.8rem;
+}
+
+/* A resting header at the phone's three-to-a-row width. */
+.ds-colors__item--resting {
+  width: 7rem;
+}
+
+/* A full card at the phone's column. */
+.ds-colors__item--card {
+  width: 22rem;
+  place-items: stretch;
+}
+
+.ds-colors__item--disc {
+  width: 8.5rem;
+  padding-bottom: 6px;
+}
+
+.ds-colors__item--menu {
+  width: 14rem;
+  place-items: stretch;
+}
+
+.ds-colors__item--menu > .menu__card {
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 0.75rem;
+}
+
+.ds-colors__item--mark {
+  width: 3rem;
+  height: 3rem;
+}
+}

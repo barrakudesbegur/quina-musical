@@ -257,7 +257,7 @@
         </div>
       {/key}
       {#if saved}
-        <div class="pad-saved" role="status" data-anim="pad-saved" data-morph={saved.morph || undefined} style:--card-color="var(--card-color-{saved.identity})" out:leaveLeft>
+        <div class="pad-saved" role="status" data-anim="pad-saved" data-morph={saved.morph || undefined} data-identity={saved.identity} out:leaveLeft>
           <span class="pad-saved__disc" aria-hidden="true">
             <span class="pad-saved__mark"><CardMark identity={saved.identity} decorative /></span>
             <span class="pad-saved__tick"><Icon name="check" alone /></span>

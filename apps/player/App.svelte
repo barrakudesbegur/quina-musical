@@ -116,8 +116,9 @@
   <!-- The home scrolls in its own box under the garland, masked at the top and bottom so the content fades to
        see-through there (the night, the gold or the beams show behind, never a painted gradient: §8 Y1, Y2): the box
        carries the top fade, and the layer around it the bottom one, anchored to the screen's bottom edge as the corners
-       are (home.css). -->
-  <div class="player__fade">
+       are (home.css). On «your song» the home's ground is the gold (data-ground="gold"): the cards' glows take their
+       gold-ground colours (tokens.css › the identity rules). -->
+  <div class="player__fade" data-ground={app.yourSong ? 'gold' : undefined}>
   <div class="player__scroll">
   <AppHeader {app} />
   <div class="player__alerts">

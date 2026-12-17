@@ -233,13 +233,15 @@
   background-size: var(--pattern-period) var(--pattern-tile-height, var(--pattern-period));
 }
 
-/* 45° stripes, 16 px of white at 13 % then 16 px clear: 32 px across the stripes, 45.25 px along the row. */
+/* 45° stripes, 16 px of white at 13 % then 16 px clear: 32 px across the stripes, 45.25 px along the row. A piece whose
+   fill is light sets --pattern-color for the stripes' and the dots' light (a card's header: its --card-effect, ink on
+   the white card); the zigzag stays white. */
 .ds-pattern[data-pattern='stripes'] {
   --pattern-period: 45.25px;
 }
 
 .ds-pattern[data-pattern='stripes']::before {
-  background-image: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.13) 0 16px, transparent 16px 32px);
+  background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--pattern-color, #fff) 13%, transparent) 0 16px, transparent 16px 32px);
 }
 
 /* The zigzag (locked on, 2b853e91): bands of white at 13 % stepping up at 45°, 32 px steps, one band 16 px thick,
@@ -264,9 +266,9 @@
 
 .ds-pattern[data-pattern='dots']::before {
   background-image:
-    radial-gradient(circle at 8px 6.9px, rgb(255 255 255 / 0.3) 3px, transparent 3.6px),
-    radial-gradient(circle at 0 20.8px, rgb(255 255 255 / 0.3) 3px, transparent 3.6px),
-    radial-gradient(circle at 16px 20.8px, rgb(255 255 255 / 0.3) 3px, transparent 3.6px);
+    radial-gradient(circle at 8px 6.9px, color-mix(in srgb, var(--pattern-color, #fff) 30%, transparent) 3px, transparent 3.6px),
+    radial-gradient(circle at 0 20.8px, color-mix(in srgb, var(--pattern-color, #fff) 30%, transparent) 3px, transparent 3.6px),
+    radial-gradient(circle at 16px 20.8px, color-mix(in srgb, var(--pattern-color, #fff) 30%, transparent) 3px, transparent 3.6px);
 }
 
 @media (prefers-reduced-motion: no-preference) {
