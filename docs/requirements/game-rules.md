@@ -53,6 +53,7 @@ _From event.md › The special rounds; the decisions doc › Changes, the Desgra
 - It's played once a night, in reverse. Everyone with a card stands up.
 - A card is **fallen** as soon as any of its songs lands, and its player sits down. **The last card standing wins.**
 - **Always one winner (D180):** a landing can knock out several cards at once, but if it would knock out every card left, it doesn't count for them, and the songs go on until exactly one is left. There's no shared win.
+- On a phone with 2 or more cards in the round, the cards sort themselves: the standing ones first in the player's order, then the fallen, the latest first (D617). The phone only ever counts its own cards, never anyone else's.
 - There's no Line. The round's only prize is its bundle.
 - The standing cards are the round's cards in play, so unsold cards inside an entered range count too. The system can't tell which. So it never ends the round itself:
   - auto-advance stops when one card stands;
