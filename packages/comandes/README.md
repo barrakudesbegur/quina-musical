@@ -34,14 +34,16 @@ members-only `history`. Operations quina doesn't call aren't vendored at all: co
 …/orders/{orderId}/bring` (`BringInput { tableId?, place?, take? }`) is the members' app's; quina only reads what it
 leaves on the order (`handover.fromPickup`, below).
 
-**PAYCOMET, later** (comandes ADR 0015, in the contract since the pin moved to 9aa17bc): paying on PAYCOMET's page is
-the player's P6, so the client doesn't mirror it yet. comandes marks `POST …/orders/{orderId}/payment-redirect`
-(`createPaymentRedirect`) for quina, so it is vendored, but it has no method (contract.test.ts's `NOT_CALLED`), and
-the rest is listed in `PAYCOMET_LATER` and `PAYCOMET_PROBLEMS`: `PublicEvent.paycomet`, `OrderCreateInput`'s
-`paymentProvider` and `returnUrl`, `OrderCreated.redirect`, a payment's `provider` and `paycometOrder`, a refund's
-`paycomet` route, and the `paymentProviderChanged` problem. Until then the player pays with Stripe, which comandes still
-takes when an event's provider is PAYCOMET: it never sends `paymentProvider`, so it never gets a `redirect` nor
-`paymentProviderChanged`; a PAYCOMET payment reads without its provider, a PAYCOMET refund's route as `'unknown'`.
+**The bank's page and Bizum** (comandes ADR 0015, 0017 and docs/plan-bizum-rtp.md; the pin at fd68a91): the player's
+P6 pays on Redsys (Banc Sabadell). `PublicEvent.redsys` (`{ livemode, bizumRequest }`; `bizumRequest` is optional in
+the contract and reads `false` when absent) and `paycomet` (`{ livemode }`) say which bank page the event pays on, beside
+`stripe`, the fallback. `OrderCreateInput.paymentProvider` (`'stripe' | 'paycomet' | 'redsys'`, absent: Stripe) and
+`returnUrl` (`ReturnUrlSchema`: http(s), on quina's API client's allowed origins) place the order on the bank's page,
+and `OrderCreated.redirect` (`PaymentRedirect`) says where to send the customer. `createPaymentRedirect` asks for
+another try; `requestBizumPayment` sends a Bizum request to pay (`BizumRequest`: `sent`, `redirect` with its `reason`,
+`notBizum`). A `customerPhone` payment carries `provider?` (absent: Stripe), `paycometOrder?`, `redsysOrder?` and
+`bizumRequest?`; a refund's route can be `paycomet` or `redsys`; the `paymentProviderChanged` problem (409, `provider`,
+`reason`) says to pay with Stripe instead. A request that names no provider still pays with Stripe, as before.
 
 **Read as optional, required in the contract** (comandes 6aebd48, 3 Dec): a menu line's `lineName` and `otherPicks`,
 and an order webhook's `data.change`. A comandes still on an older build (production, until it's deployed) leaves them
@@ -141,7 +143,7 @@ IETF draft's Structured Field string) and `If-Match: "<version>"`.
 
 | Method | Operation | Returns |
 |---|---|---|
-| `getEvent({ eventId })` | `GET /events/{eventId}` | `PublicEvent`: `status`, `customerOrdering { paused, message? }`, `unpaidOrderLimits`, `seller?`, `notices`, `stripe?` (absent while card payments are off: hide «Pagar ara») |
+| `getEvent({ eventId })` | `GET /events/{eventId}` | `PublicEvent`: `status`, `customerOrdering { paused, message? }`, `unpaidOrderLimits`, `seller?`, `notices`, `stripe?`, `redsys?` (`{ livemode, bizumRequest }`), `paycomet?` (none of the three: hide «Pagar ara») |
 | `getMenu({ eventId })` | `GET …/menu` | `Menu`: `categories` (`icon?`, `tone?`) and `entries`, in display order |
 | `listTables({ eventId })` | `GET …/tables` | `Tables`: `tables { id, label, areaId? }`, `areas`, `version` (the venue map's, 1 before any map), `map` (`VenueMapGeometry`, the venue map in map units: `width`, `height`, `tables` (`TableGeometry { id, shape, x, y, width, height, rotation }`) centred and turned clockwise about the centre, a shape this client doesn't know read as `'unknown'`; `landmarks { id, label, x, y, icon?, width?, height? }`; `areas { id, label, x, y, width, height }` from their top-left corner) |
 | `getLegalTexts({ eventId })` | `GET …/legal` | `LegalTexts { documents }` (comandes c84b762): «sale» (who sells and the terms) and «privacy», each `{ id, title, language, updatedOn, blocks }`; a block is a `heading`, a `paragraph` of spans (`note`: muted, the seller not filled in yet), a `list` of span lines, or the seller's `facts` (label + spans); a span is `{ text, strong?, href? }` (absolute `http(s):`, `mailto:`, `tel:`), joined as they come. A document id or block type this client doesn't know is skipped |
@@ -152,6 +154,8 @@ IETF draft's Structured Field string) and `If-Match: "<version>"`.
 | `getOrder({ eventId, orderId, auth })` | `GET …/orders/{orderId}` | `Order` |
 | `cancelOrder({ eventId, orderId, customerToken, version })` | `POST …/orders/{orderId}/cancel` | `Order` |
 | `createOnlinePayment({ eventId, orderId, customerToken, idempotencyKey })` | `POST …/orders/{orderId}/online-payment` | `OnlinePayment { paymentId, clientSecret, amountCents, currency }` |
+| `createPaymentRedirect({ eventId, orderId, customerToken, idempotencyKey, returnUrl? })` | `POST …/orders/{orderId}/payment-redirect` | `PaymentRedirect { provider, paymentId, url, amountCents, currency, expiresAt }`: another try on the bank's page (a pending one for the same amount and `returnUrl` is handed out again) |
+| `requestBizumPayment({ eventId, orderId, customerToken, idempotencyKey, phone, returnUrl? })` | `POST …/orders/{orderId}/bizum-request` | `BizumRequest`: `{ outcome: 'sent', paymentId, amountCents, currency, expiresAt }`, `{ outcome: 'redirect', reason, redirect }`, `{ outcome: 'notBizum' }`, or `{ outcome: 'unknown' }` |
 | `updateMenuEntry({ eventId, entryId, patch, secretKey })` | `PATCH …/menu/entries/{entryId}` | `MenuEntry` |
 | `streamEvent({ eventId, lastEventId?, handlers })` | `GET …/stream` | `ComandesStream` |
 | `streamCustomerOrders({ eventId, customerToken, lastEventId?, handlers })` | `GET …/customers/me/stream` | `ComandesStream` |
@@ -179,7 +183,35 @@ if (placed.ok) {
 ```
 
 With `payNow` the order is `awaitingPayment`: it holds its stock, has no number, and expires after 15 minutes
-without a payment (`expiresAt`). It becomes `placed`, with its number, once Stripe's payment succeeds.
+without a payment (`expiresAt`). It becomes `placed`, with its number, once its payment succeeds (Stripe's, or the
+bank's below).
+
+### Paying on Redsys, and Bizum from quina's page
+
+Read `event.redsys` at each «Pagar ara» (it comes and goes with `event.updated`):
+
+```ts
+const order = { ...input, paymentChoice: 'payNow', paymentProvider: 'redsys', returnUrl: `${location.origin}/26/comanda` };
+const placed = await client.createOrder({ eventId, order, customerToken, idempotencyKey });
+// Card (and Bizum) on Redsys's page: location.assign(placed.value.redirect.url).
+// Bizum from quina's page, while event.redsys.bizumRequest: don't follow the redirect, send the request.
+const phone = bizumPhone(typed); // E.164, or undefined: «Revisa el número…» without sending anything
+const asked = await client.requestBizumPayment({ eventId, orderId, customerToken, idempotencyKey: crypto.randomUUID(), phone, returnUrl });
+```
+
+- **Back from the bank's page** the customer lands on `returnUrl` with `payment=ok` or `payment=ko` and `orderId` set in
+  its query (its own query kept). `ok` only says they finished there: show «Confirmant el pagament…» until the order
+  turns paid on the customer's stream. `ko`: offer another try (`createPaymentRedirect`).
+- **`sent`:** the request is in the bank's app; count down to `expiresAt` (Bizum's 4 minutes, `BIZUM_REQUEST_TTL_MS`).
+  The order turns paid on the customer's stream. **The stream doesn't carry payment tries:** a rejection or a lapse
+  only shows on the order's `payments` (the last `bizumRequest` payment `failed`, with `failureReason`), so `getOrder`
+  every few seconds while it waits, and when the page is shown again. A try also moves the order's `version`, so
+  read it again before a cancel's `If-Match`.
+- **`redirect`:** `location.assign(redirect.url)`: Redsys's page on Bizum (`noRequestToPay`, `backup`, `unavailable`).
+- **`notBizum`:** another number, or the card. Nothing was sent.
+- **Refusals:** `validation` (not a mobile), `rateLimited` (`retryAfterSeconds`: 3 requests per order, a resend 20 s
+  after the last while it waits, and comandes's per-number and per-customer limits), `paymentProviderChanged` (pay with
+  Stripe; `switched`: read the event again), `invalidTransition` (paid or closed meanwhile), `amountTooLow`.
 
 **Stripe's deferred intent:** the PaymentIntent is the order's amount in EUR, automatic payment methods, automatic
 capture, no `setup_future_usage`. Mount the Express Checkout Element and the Payment Element with
@@ -350,6 +382,7 @@ $effect(() => {
 | `openUnpaidBalances(orders)`, `canPayAtHandover(limits, balances, totalCents)` | Whether «Pagar quan m'ho portin» can be offered (orders paid now don't count) |
 | `fromPriceCents(entry)`, `showsVariants(entry)` | «des de 3,50 €»; a single variant isn't shown |
 | `landmarkIcon(icon)`, `LANDMARK_ICONS` | Which icon a landmark shows (venue.ts: comandes's rule, with the new `prizes`): `bar`, `stage`, `prizes`, `entrance` or `wc` when its free-text `icon` names one in English or Catalan (`barra`, `escenari`, `premis`/`premi`/`prize`, `entrada`/`porta`, `lavabos`…), ignoring case and spaces around it; otherwise `pin` |
+| `bizumPhone(typed)`, `formatBizumPhone(e164)`, `bizumPhoneEnding(e164)`, `BIZUM_REQUEST_TTL_MS` | A Bizum number as typed, in E.164 or `undefined` (bizum.ts, comandes's own rule): a Spanish 6 or 7 and 8 digits (700 000 000 too), with or without `+34`, `0034` or `34`, spaces, dashes, dots, brackets; from abroad with `+` or `00` and the country code. Shown as «600 00 00 01»; the ending «001». Bizum waits 4 minutes. The request limits are the API's |
 | `isTableId(text)`, `TABLE_ID_PATTERN` | The `/26/t/<tableId>` link's last part: 5 lowercase Crockford base32 characters (D406) |
 | `isCustomerToken(text)` | `ct_` and 32 base32 characters |
 | `LIMITS` | Lines per order 50, quantity 99, options per line 30, a note 140, a name 40, a place 80, an unavailable reason 40, a table label 24, a price label 40 |
