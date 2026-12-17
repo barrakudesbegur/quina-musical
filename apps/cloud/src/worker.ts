@@ -29,6 +29,7 @@ import {
   type MediaManifest,
   type SyncOverview,
 } from './domain/media-sync.ts';
+import { sharedFile, sharedHeaders } from './domain/shared-build.ts';
 import { MISSING_FILE_HEADERS, staticMiss } from './domain/static-miss.ts';
 import { GameRoom, IDENTITY_HEADER } from './game-room.ts';
 // ── Ordering pushes (D401): comandes's webhooks and the players' Web Push subscriptions ──
@@ -400,11 +401,14 @@ async function readBody(request: Request, limit: number): Promise<ArrayBuffer | 
 
 /**
  * No static file and none of the Worker's routes: a page (a card link /26/123) gets the player's page, as the SPA fallback
- * gave it, and anything else 404, never cached and never HTML (domain/static-miss.ts: a page of one deploy asking for a
- * build file only another one has must fail to load it, not get the page as its script).
+ * gave it; a build file only another deploy has, that file (domain/shared-build.ts); and anything else 404, never cached and
+ * never HTML (domain/static-miss.ts: a page must fail to load a missing file, not get the page as its script).
  */
-async function notStatic(request: Request, env: Env, url: URL): Promise<Response> {
+async function notStatic(request: Request, env: Env & MediaEnv, url: URL): Promise<Response> {
   if (staticMiss(request.method, url.pathname, request.headers.get('sec-fetch-dest')) === 'notFound') {
+    const file = request.method === 'GET' ? sharedFile(url.pathname) : null;
+    const object = file && (await env.MEDIA?.get(file.key));
+    if (file && object) return new Response(object.body, { headers: sharedHeaders(file) });
     return new Response(request.method === 'HEAD' ? null : 'not found\n', { status: 404, headers: MISSING_FILE_HEADERS });
   }
   // The root's index.html, with the request's own method and revalidation headers (If-None-Match: a 304 stays one).
