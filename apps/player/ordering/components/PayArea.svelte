@@ -142,7 +142,7 @@
         </div>
       {/each}
     {/if}
-    <div class="pay-area__button" data-long={second !== null || undefined} data-shown={walletShown === null || undefined} inert={walletShown !== null} data-pop={pop || undefined} use:tick>
+    <div class="pay-area__button" data-long={second !== null || undefined} data-shown={walletShown === null || undefined} inert={walletShown !== null} data-pop={pop || undefined} use:tick={'button'}>
       <Button
         {...preset}
         label={action.kind === 'wallet' ? O.orderPay(action.amount) : action.label}
@@ -162,7 +162,7 @@
     </div>
   </div>
   {#if second !== null}
-    <div class="pay-area__second" inert={second.kind !== 'busy' && (flow.phase.kind === 'working' || flow.phase.kind === 'done')} use:tick>
+    <div class="pay-area__second" inert={second.kind !== 'busy' && (flow.phase.kind === 'working' || flow.phase.kind === 'done')} use:tick={'button'}>
       <Button
         color="navy"
         variant="plain"

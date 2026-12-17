@@ -178,21 +178,19 @@ function overlay(host: HTMLElement): () => void {
 }
 
 /**
- * `use:tick` (iPhones only; a no-op elsewhere): the invisible switch over the element, or with `selector` over each
- * descendant that matches it, as they come and go (a stepper's − and +, a group's chips, inside a design-system
- * component the screen can't put an action on).
+ * `use:tick={'button'}` (iPhones only; a no-op elsewhere): the invisible switch over each descendant that matches the
+ * selector, as they come and go (the order button, a stepper's − and +, a group's cards, inside a design-system
+ * component the screen can't put an action on). Always over the control itself, inside it, so the tap's click goes up to
+ * it: over a box around the button it took the tap and the button never heard it (17 Dec: on an iPhone the order button
+ * did nothing), so there's no form without a selector.
  */
-export function tick(node: HTMLElement, selector: string | null = null): { destroy(): void } {
+export function tick(node: HTMLElement, selector: string): { destroy(): void } {
   if (!ticksHere()) {
     return {
       destroy: () => {
         // nothing was laid here
       },
     };
-  }
-  if (selector === null) {
-    const remove = overlay(node);
-    return { destroy: remove };
   }
   const laid = new Map<HTMLElement, () => void>();
   const sweep = (): void => {

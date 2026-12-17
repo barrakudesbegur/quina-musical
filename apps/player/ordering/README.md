@@ -177,8 +177,8 @@ animates its own steps and plays a cancel or an expiry it shows.
   both), in the `quina_cards` cookie's copy as `t.<id>` or `p.<place>`; an id saved before the map reads as a table.
   The store reads it through the app's `DestinationPort`.
 - **Haptics:** `haptics.ts`: `haptic(kind)` (Android's patterns, after a tap; the async ones never two within 1 s) and
-  `use:tick` (iPhones: an invisible native switch under the finger, the only tick iOS 26.5 allows; `use:tick={'button'}`
-  lays one over each matching descendant, for a design-system component). `setHapticsEnv` is the test seam.
+  `use:tick={'button'}` (iPhones: an invisible native switch under the finger, the only tick iOS 26.5 allows; it lays
+  one over each matching descendant, always inside the control itself, so the tap's click goes up to it). `setHapticsEnv` is the test seam.
 - **Words:** `strings.ts` (`O`: every string of UX.md § 13, with the pushes' from @quina/protocol). The few the app
   needs before ordering loads (the corners, Info, the pill, the table row, the presets in actions.ts) are
   `strings-shell.ts`'s `SHELL_O`, spread into `O`, so the player's first chunk carries only those; a screen imports `O`.

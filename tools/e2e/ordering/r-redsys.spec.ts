@@ -278,6 +278,19 @@ test('the Bizum button reads on one line at 360 px, three figures included, over
   expect(Math.abs((first?.height ?? 0) - (second?.height ?? 1))).toBeLessThanOrEqual(2);
 });
 
+test('on an iPhone, the tick’s invisible switch lies inside the buttons: a tap on it still opens the bank’s page', async ({ page }) => {
+  // Chrome stands in for Safari: `switch` on inputs is all haptics.ts asks of an iPhone, besides a finger.
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true });
+  });
+  await openCistella(page, { bizum: true });
+  for (const button of [primary(page), card(page)]) await expect(button.locator(':scope > .haptic-tick')).toHaveCount(1);
+  await expect(page.locator('.haptic-tick:not(button *, label *)'), 'never over a box around the control').toHaveCount(0);
+  await card(page).tap({ force: true });
+  await bankButton(page, 'Cancel').waitFor();
+  await onlyOrder();
+});
+
 test('a Stripe event is as before: no bank, no Bizum, the order names no provider and no return address', async ({ page }) => {
   const placed: Record<string, unknown>[] = [];
   page.on('request', (request) => {

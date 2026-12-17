@@ -1600,7 +1600,8 @@ its product page and its lines on the Order page (§ 4.7).
 `apps/player/ordering/haptics.ts`, one function `haptic(kind: HapticKind)` for the async events (Android only), and one
 Svelte action `use:tick` that lays the invisible switch over a control (iPhones only, where `'switch' in
 HTMLInputElement.prototype` is true and the pointer is coarse). The switch is `aria-hidden`, `tabindex="-1"`, covers
-the control exactly, takes the pointer, and on its `click` runs the control's own click and press look (`data-sunk`
+the control exactly (it sits inside the button itself, never on a box around it, which took the tap and left the order
+button dead on iPhones until 17 Dec), takes the pointer, and on its `click` runs the control's own click and press look (`data-sunk`
 for the press's 80 ms), so the press, the sound and the action still happen once. Keyboard and screen readers use
 the real button underneath (the overlay isn't focusable). It's on only the controls marked "iPhone tick" below, to
 keep the overlay count small. **(Q9)**: built, then tested on a real iPhone at the rehearsal.
