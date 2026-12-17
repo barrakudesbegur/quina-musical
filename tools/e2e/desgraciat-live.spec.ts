@@ -43,10 +43,11 @@ test.skip(!fs.existsSync(ENV_LINK), 'no apps/cloud/.env.link: the laptop service
 test.skip(PLAYED.length < 30, `fewer than 30 ${CARD_TYPE} cards in apps/cards/dist/cards.json (npm run build in apps/cards)`);
 
 type PrintedCard = { id: number; type?: string; sides?: { side: number; lines: { id: number }[][] }[] };
-const printed = (): PrintedCard[] => {
+// A declaration, hoisted: PLAYED above reads it as the module loads (a `const` arrow there threw before any test ran).
+function printed(): PrintedCard[] {
   const file = path.join(REPO, 'apps/cards/dist/cards.json');
   return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as PrintedCard[]) : [];
-};
+}
 
 /** The printed cards of one type, by number (the default repertoire's cards, as the relay serves them). */
 function cardIdsOfType(type: string): number[] {
