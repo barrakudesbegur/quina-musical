@@ -99,6 +99,38 @@ test('a fresh show page resumes the round exactly from the token: same Queue, po
   assert.equal(b.show.current?.songId, a.show.queue[6]);
 });
 
+test('a claim shouted during a resumed round\'s first Spin (a replacement laptop, or the page restarted): the pad\'s Aguanta brings Pausa back, and the claim ends it', () => {
+  const a = played(6, { lineAfter: 3 });
+  const token = tokenOf(a);
+  const swapped = setup({ shuffled: false, seed: 99, cards: allCards, cardsInPlay: CARDS, settings: { autoAdvance: false } });
+  swapped.send('unlock');
+  assert.deepEqual(rejections(swapped.dispatch(makeCommand('resumeAt', fieldsOf(token)))), []);
+  const restarted = setup({ seed: 98, cards: allCards, restore: a.show.record(), startSec: 0.5 });
+  restarted.send('unlock');
+  for (const [name, b] of [['swapped', swapped], ['restarted', restarted]] as const) {
+    const live = () => b.show;
+    assert.ok(b.show.pause && b.show.scene === 'play', `${name}: in Pausa (D366)`);
+    b.send('next');
+    b.advance(1);
+    assert.deepEqual([live().pause, live().status], [null, 'transition'], name);
+    b.send('padOpen', { pad: 'claim', ready: false });
+    b.send('hold', { on: true, duck: false });
+    assert.ok(live().pause, `${name}: Pausa again`);
+    const out = b.send('claim', { cardId: 1, kind: 'bingo' });
+    assert.deepEqual(rejections(out), [], name);
+    assert.deepEqual([live().pause, live().scene, live().check?.info.cardId, live().position], [null, 'check', 1, 5], name);
+    // The last landed song from its hook, ducked: nothing was saved.
+    assert.equal(b.show.current?.songId, a.show.queue[5]);
+    b.pressCue();
+    b.until(() => b.show.scene !== 'check', 10);
+    b.send('padOpen', { pad: null });
+    if (live().scene === 'celebration') continue; // card 1 had its Bingo
+    b.send('next');
+    b.until(() => b.show.position === 6 && b.show.status === 'playing');
+    assert.equal(b.show.current?.songId, a.show.queue[6], `${name}: then the round plays on`);
+  }
+});
+
 test('a Queue that does not match the token is refused, never resumed', () => {
   const a = played(4);
   const token = fieldsOf(tokenOf(a));

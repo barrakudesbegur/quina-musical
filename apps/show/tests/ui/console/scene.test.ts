@@ -162,12 +162,16 @@ test('the Interval: Start round, and Parlem for its music (F32); the other big b
   assert.equal(m.hold.enabled, true);
 });
 
-test('the technical pause lets only the always-allowed commands through', () => {
+test("the technical pause lets only the always-allowed commands through, and in a round in play the pads' claim and finalists", () => {
   const c = fixture('pause');
   const ctx = sceneContext(c.flow);
   assert.equal(ctx.paused, true);
   assert.equal(sceneAllows('next', ctx), true, 'Next ends Pausa with its transition (D128)');
-  assert.equal(sceneAllows('claim', ctx), false);
+  // «Comprovar cartró» and its pad's «Comprovar» in play: the claim ends the Pausa. In a Check or a Celebration not.
+  assert.equal(controlsModel(c).claim.enabled, true);
+  assert.equal(canSend('finale', c), true);
+  for (const scene of ['check', 'celebration', 'roundStart', 'interval'] as const) assert.equal(sceneAllows('claim', { ...ctx, scene }), false, scene);
+  for (const cmd of ['back', 'hold', 'suspense', 'confirmLine', 'finaleCue'] as const) assert.equal(sceneAllows(cmd, ctx), false, cmd);
   assert.equal(sceneAllows('checkNext', { ...ctx, scene: 'check' }), false, 'a Check waits during Pausa');
   assert.equal(sceneAllows('pause', ctx), true);
   assert.equal(sceneAllows('panic', ctx), true);

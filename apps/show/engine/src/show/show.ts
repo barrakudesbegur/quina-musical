@@ -1030,9 +1030,9 @@ export class Show {
   checkAutoOn = false;
   /** The Check's own Parlem (D363, D368; the state's `checkParlem`): its sounds ducked under the voices. Not journaled. */
   checkParlem = false;
-  /** A show page restarted mid-Check came back in Pausa (D366): when that Pausa ends, the restart puts the last landed
-   * song back itself, under the Check's duck, with no `musicAlert` (D371). */
-  restartSongDue = false;
+  /** A Check in a Pausa that may have saved nothing: a page restarted mid-Check (D366), or a claim in a resumed round's
+   * Pausa. As that Pausa ends, the last landed song comes back, under the Check's duck, with no `musicAlert` (D371). */
+  replayDue = false;
   /** The Desgraciat's finale (D161, D166–D172): its finalists in order; `byHand`, a removal left one standing. */
   finale: { cardIds: number[]; byHand: boolean } | null = null;
   /** The presenters gave the finale's cue (the Celebration is on). */
@@ -1196,7 +1196,7 @@ export class Show {
         // A pad open on a console holds the round until it closes (Q33): Next is refused from every console meanwhile.
         if (this.padOpen) this.reject(reqId, c.cmd, 'padOpen', `the ${this.padOpen.pad} pad is open on ${this.padOpen.clientId}`);
         else if (this.suspense) this.reject(reqId, c.cmd, 'nextBlocked', 'Suspens is on: it lands when B is let go');
-        else if (this.finaleInfo()?.winner && !this.finaleCued) this.reject(reqId, c.cmd, 'finaleDecided', 'the finale has its winner: the cue comes first');
+        else if (this.finaleDecided()) this.reject(reqId, c.cmd, 'finaleDecided', 'the finale has its winner: the cue comes first');
         else {
           if (this.pause) this.endPause({ forNext: true });
           this.next(reqId);
@@ -3393,7 +3393,7 @@ export class Show {
     if (previous === 'celebration') this.out.push({ type: 'bedDuck', db: 0, seconds: HOLD.releaseSec });
     if (previous === 'check') {
       this.setCheckParlem(false);
-      this.restartSongDue = false;
+      this.replayDue = false;
     }
     if (this.pause) this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
     this.sceneSinceMs = sinceMs ?? atMs;
@@ -3451,18 +3451,15 @@ export class Show {
   // ---------------------------------------------------------------------------------- Claims and the Check
   /**
    * A Claim: the round stops like a Hold, the Claim queues, and its Check comes on screen when nothing is in the way
-   * (nothing revealed: the first reveal waits for a press, D107).
+   * (nothing revealed: the first reveal waits for a press, D107). In Pausa it ends the Pausa, as «Acaba la pausa» and
+   * then the claim would, except that no song lands when there is nothing to come back to.
    */
   claim(cardId: number, kind: WinKind) {
     const from = this.scene;
     // Parlem on as the claim comes in (the round's, or a Celebration's): the Check starts with its own Parlem on (D368).
     const talking = from === 'celebration' ? this.celebration?.parlem === true : from === 'play' && this.status === 'hold' && this.hold != null && this.hold.ducked !== false;
-    // A Spin in flight is cancelled like Hold does ('hold'); too close to its landing, the Hold comes right after.
-    this.holdOn(null);
-    if (this.transition?.afterLanding === 'hold') this.transition.afterLanding = 'claim';
-    // A claim in Aguanta: the song ducks under the presenters, as in Parlem.
-    if (this.hold && !this.hold.ducked) this.holdMode(true);
-    if (this.hold) this.hold.reason = 'claim';
+    // In Pausa the Hold comes as it ends, below. (Cancelling a Spin out of Pausa's music brings Pausa back.)
+    if (!this.pause) this.claimHold();
     const atMs = this.env.nowMs();
     const known = this.allCards.some((c) => c.id === cardId);
     const claim: ClaimInfo = {
@@ -3486,6 +3483,21 @@ export class Show {
     // A new card to check: the Celebration waits for it.
     this.celebrationNext = null;
     this.autoCheck = true;
+    if (this.pause) {
+      // What Pausa saved plays on under the Check, ducked; with nothing saved (a resumed round), the last landed song.
+      this.replayDue = true;
+      this.endPause();
+      this.claimHold();
+    }
+  }
+
+  /** A claim's Hold: a Spin in flight is cancelled like Hold does ('hold'); too close to its landing, it comes right after. */
+  claimHold() {
+    this.holdOn(null);
+    if (this.transition?.afterLanding === 'hold') this.transition.afterLanding = 'claim';
+    // A claim in Aguanta: the song ducks under the presenters, as in Parlem.
+    if (this.hold && !this.hold.ducked) this.holdMode(true);
+    if (this.hold) this.hold.reason = 'claim';
   }
 
   /** A claim's card numbers that aren't printed cards (D126); none when no cards are loaded (nothing to check against). */
@@ -4112,6 +4124,11 @@ export class Show {
         : { cardId: standing[0], position: lastFall, songId: this.queue[lastFall] ?? null, atMs: atMsOf(lastFall) };
     }
     return { cardIds: [...f.cardIds], standing, fallen, winner, cued: this.finaleCued };
+  }
+
+  /** The finale has its winner and waits for the presenters' cue (`finaleCue`): no song lands meanwhile. */
+  finaleDecided(): boolean {
+    return this.finaleInfo()?.winner != null && !this.finaleCued;
   }
 
   /**
@@ -4784,8 +4801,10 @@ export class Show {
   endPause({ forNext = false }: { forNext?: boolean } = {}) {
     const pause = this.pause;
     if (!pause) return;
-    // Nothing to come back to in a round (a Pausa the show came into by itself, D366): it ends into the next song.
-    const intoNext = !forNext && this.scene === 'play' && !this.current && !this.holdMusic && this.bed == null && !this.throwSong?.playing && this.position + 1 < this.queue.length;
+    // Nothing to come back to in a round (a Pausa the show came into by itself, D366): it ends into the next song, unless
+    // the finale has its winner (finalists removed during Pausa), where no song lands before the cue.
+    const decided = this.scene === 'play' && this.finaleDecided();
+    const intoNext = !forNext && !decided && this.scene === 'play' && !this.current && !this.holdMusic && this.bed == null && !this.throwSong?.playing && this.position + 1 < this.queue.length;
     if (intoNext) {
       this.endPause({ forNext: true });
       return this.next(null);
@@ -4839,15 +4858,15 @@ export class Show {
     if (this.scene === 'check') {
       // In a Check, its own Parlem comes back on over what resumes (D128, D368), until «Destapa» or the cue.
       this.setCheckParlem(true);
-      // A page restarted mid-Check (D371): nothing was saved to resume, so the restart puts the last landed song back
-      // itself, under the Check's Hold (ducked as the Check has it), with no alert: the silence was expected.
-      // A Check with nothing left (checkOver) ends at once instead, into the music its end starts (maybeAutoCheck).
-      const restart = this.restartSongDue && !this.checkOver();
-      this.restartSongDue = false;
-      const last = this.position >= 0 ? this.queue[this.position] : null;
-      if (restart && !this.current && !this.holdMusic && this.bed == null && last != null && this.replayFromHook(last, at)) {
-        this.out.push({ type: 'duck', db: this.parlemDb(), seconds: HOLD.duckSec, at: Math.max(now, at - HOLD.duckSec) });
-      }
+    }
+    // Nothing was saved to resume: after a page restarted mid-Check (D371), a claim in such a Pausa, or with the finale
+    // decided. The last landed song comes back, under the Hold (ducked), with no alert: the silence was expected.
+    // A Check with nothing left (checkOver) ends at once instead, into the music its end starts (maybeAutoCheck).
+    const replay = decided || (this.replayDue && !this.checkOver());
+    this.replayDue = false;
+    const last = this.position >= 0 ? this.queue[this.position] : null;
+    if (replay && !this.current && !this.holdMusic && this.bed == null && last != null && this.replayFromHook(last, at)) {
+      this.out.push({ type: 'duck', db: this.parlemDb(), seconds: HOLD.duckSec, at: Math.max(now, at - HOLD.duckSec) });
     }
   }
 
@@ -4901,7 +4920,7 @@ export class Show {
         if (this.status !== 'hold') this.enterHold('claim');
         if (this.restoredMidRound) {
           this.autoPausa();
-          this.restartSongDue = this.pause != null;
+          this.replayDue = this.pause != null;
         }
         return;
       case 'before':

@@ -104,7 +104,12 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'intervalSkip', 'intervalBack']],
     ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'intervalSkip', 'intervalBack']],
     // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped, and go back a track.
-    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack']],
+    // In a round in play the pads' claim and finalists go through too: a pad's Aguanta brings Pausa back in a resumed
+    // round's first Spin. In a Check or a Celebration the presenters end Pausa first.
+    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'claim', 'finale']],
+    ['paused in a Celebration', { scene: 'celebration', celebrating: 'line', paused: true }, ['next', 'intervalSkip', 'intervalBack']],
+    ['paused at a round\'s start', { scene: 'roundStart', paused: true }, ['next', 'intervalSkip', 'intervalBack']],
+    ['paused in the Break', { scene: 'interval', paused: true }, ['intervalSkip', 'intervalBack']],
     ['paused in a Check', { scene: 'check', paused: true }, ['intervalSkip', 'intervalBack']],
   ];
   for (const [name, partial, extra] of cases) {
@@ -1305,7 +1310,6 @@ test('Pausa saves what plays and resumes it where it was, under Parlem (D128, D1
   assert.ok(song);
   const posAt = (t: number) => song.offset + (t - song.startCtx) * song.rate;
   const pos = posAt(h.clock.t);
-  assert.deepEqual(rejected(h.send('claim', { cardId: card.id })), ['wrongScene']);
   assert.deepEqual(rejected(h.send('back')), ['wrongScene']);
   assert.deepEqual(rejected(h.send('setPace', { delta: 1 })), []);
   const autoAt = h.show.timers.autoAt;
@@ -1674,6 +1678,82 @@ test("the night's rounds are the plan's (whats-left 1.2): after the last round's
   e.pressCue();
   e.advance(FLOW.celebration.toIntervalSec + 0.1);
   assert.deepEqual([e.show.scene, e.show.interval?.nextRound], ['interval', 2]);
+});
+
+/** The claim that ends a Pausa: the Pausa set stops, «Tornem de seguida» goes, nothing lands, and its Check is on screen. */
+function assertClaimEndedPausa(h: Harness, out: readonly Effect[]) {
+  assert.deepEqual(rejected(out), []);
+  assert.equal(h.show.pause, null);
+  assert.equal(h.show.snapshot().pause, null, 'the phones and the projector leave «Tornem de seguida»');
+  assert.equal(all(out, 'pauseOverlay').at(-1)?.on, false);
+  assert.equal(all(out, 'pausaMusic').at(-1)?.on, false, 'the Pausa set stops');
+  assert.ok(!find(out, 'startTransition'), 'no song lands');
+  assert.deepEqual([h.show.scene, h.show.status, h.show.hold?.reason, h.show.hold?.ducked], ['check', 'hold', 'claim', true]);
+  assert.equal(h.show.snapshot().checkParlem, true, "the Check's own Parlem, as Pausa's end turns it on (D373)");
+  assert.equal(emitted(out, 'check.started').length, 1);
+  assert.deepEqual([h.show.check?.info.revealed.length, h.show.check?.info.cue], [0, null]);
+}
+
+test('a claim in an ordinary Pausa ends it: the song it saved plays on from where it was, ducked under the Check; then the round as after any Check', () => {
+  const paused = (landed: number, hold?: 'stay' | 'talk') => {
+    const h = flow();
+    landSongs(h, landed);
+    if (hold) h.send('hold', { on: true, duck: hold === 'talk' });
+    h.send('pause', { on: true });
+    h.advance(20);
+    return h;
+  };
+  for (const hold of [undefined, 'stay', 'talk'] as const) {
+    const h: Harness = paused(2, hold);
+    const song = h.show.current;
+    assert.ok(song);
+    // A number that isn't printed is refused, privately, and the Pausa stays as it is (D126).
+    const no: Effect[] = h.send('claim', { cardIds: [card.id, 9999] });
+    assert.deepEqual(rejected(no), ['unknownCard']);
+    assert.ok(!no.some((e) => e.type !== 'reject' && e.type !== 'emit'), 'nothing else happens');
+    assert.ok(h.show.pause && h.show.scene === 'play' && !h.show.claims.length);
+    const out: Effect[] = h.send('claim', { cardId: loser.id, kind: 'line' });
+    assertClaimEndedPausa(h, out);
+    const resume: EffectOf<'resumePlayback'> | undefined = find(out, 'resumePlayback');
+    assert.ok(resume && !resume.discard && resume.song?.songId === song.songId, 'what Pausa saved plays on');
+    assert.ok(!find(out, 'replaySong'));
+    assert.ok((h.show.hold?.since ?? Infinity) <= h.clock.t + 0.2, "the Hold's time isn't ahead of the clock");
+    // Its Check fails: the round's fail moment, then Next lands the next song.
+    h.pressCue();
+    h.advance(FLOW.check.nextCardSec + 0.1);
+    assert.deepEqual([h.show.scene, h.show.hold?.reason], ['play', 'checkFailed'], `${hold}`);
+    landSongs(h, 1);
+    assert.equal(h.show.position, 2);
+    assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
+  }
+  // Valid: its Celebration.
+  const won = paused(4);
+  won.send('claim', { cardId: card.id });
+  won.pressCue();
+  assert.deepEqual([won.show.scene, won.show.celebration?.kind], ['celebration', 'line']);
+  // Reviewed, then discarded: the music from before the Check in Parlem (D142).
+  const r = paused(2);
+  const before = r.show.current?.songId;
+  r.send('claim', { cardId: loser.id });
+  r.send('checkReview', { claimId: 'cl-1' });
+  r.send('reviewEnd', { claimId: 'cl-1', outcome: 'discard' });
+  assert.deepEqual([r.show.scene, r.show.status, r.show.hold?.reason, r.show.hold?.ducked, r.show.current?.songId], ['play', 'hold', 'discarded', true, before]);
+  // Several numbers in one claim: the first ends the Pausa, every card has its Check.
+  const two = paused(4);
+  assertClaimEndedPausa(two, two.send('claim', { cardIds: [loser.id, card.id], kind: 'line' }));
+  two.checkAll();
+  assert.deepEqual([two.show.claims.map((c) => c.status), two.show.scene], [['invalid', 'valid'], 'celebration']);
+  // A Pausa over a fail song (no song plays): the fail song comes back, as at any Pausa's end.
+  const f = flow();
+  landSongs(f, 2);
+  f.send('claim', { cardId: loser.id });
+  f.pressCue();
+  f.advance(FLOW.check.nextCardSec + 5);
+  assert.ok(f.show.holdMusic && f.show.scene === 'play');
+  f.send('pause', { on: true });
+  const over = f.send('claim', { cardId: loser.id });
+  assertClaimEndedPausa(f, over);
+  assert.ok(f.show.holdMusic && !find(over, 'replaySong'));
 });
 
 test("D366: Back of a first landing that built out of Pausa brings Pausa back (a real Pausa); of one out of a Celebration's music, that music", () => {

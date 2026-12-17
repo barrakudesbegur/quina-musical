@@ -129,6 +129,17 @@ test('Pausa: end it, whatever the scene underneath', () => {
   assert.equal(defaultAction(input({ ...s, pause: { sinceMs: NOW - 1000, overlay: true } }))?.control, 'endPause');
 });
 
+test("a pad open during Pausa: its numbers are claimed (or its finalists sent); with none yet, A does nothing; another console's pad is pressed there", () => {
+  const paused = input(FIXTURES.pause(NOW).state);
+  const claim = { cardId: 57, kind: 'line' } as const;
+  assert.deepEqual(defaultAction({ ...paused, pad: { claim } }), { control: 'claimPad', command: { cmd: 'claim', args: claim }, enabled: true });
+  assert.equal(defaultAction({ ...paused, pad: { claim: null } }), null);
+  const command = { cardIds: [401, 402] };
+  assert.deepEqual(defaultAction({ ...paused, finalePad: { command } }), { control: 'finalePad', command: { cmd: 'finale', args: command }, enabled: true });
+  assert.deepEqual(defaultAction({ ...paused, padElsewhere: { ready: true } }), { control: 'padElsewhere', command: { cmd: 'padPress' }, enabled: true });
+  assert.equal(defaultAction(paused)?.control, 'endPause', 'no pad: A ends Pausa, as always');
+});
+
 test('before and after the night, and without a snapshot: nothing', () => {
   assert.equal(of('before'), null);
   assert.equal(of('after'), null);

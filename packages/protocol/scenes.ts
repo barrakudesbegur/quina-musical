@@ -9,8 +9,8 @@
 //   - `roundIntro` is allowed in `after`, so an `endGame` by mistake can be undone (then its Shuffle).
 //   - `back` (Enrere) at a round's intro out of a Break, before its Shuffle, goes back to that Break (F56).
 // During Pausa only the commands allowed in every scene go through, plus Next (it ends Pausa with that song's
-// transition, D128) and intervalSkip and intervalBack (the Pausa music's next or previous track), each where its own rule
-// allows it. Also here: which scenes are a round's (`isRoundScene`), where Parlem's chime switch is off by default
+// transition, D128), intervalSkip and intervalBack (the Pausa music's next or previous track), each where its own rule
+// allows it, and, in play, claim (the claim ends Pausa and its Check comes on) and finale (Pausa stays). Also here: which scenes are a round's (`isRoundScene`), where Parlem's chime switch is off by default
 // (`announceDefault`).
 import type { CommandName } from './commands.ts';
 import type { ShowScene, WinKind } from './vocabulary.ts';
@@ -43,6 +43,12 @@ const PLAY: readonly ShowScene[] = ['play'];
 const INTERVAL_MUSIC: readonly ShowScene[] = ['interval', 'after'];
 /** What goes through during Pausa besides the 'any' commands, where its own rule allows it. */
 const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'intervalBack'];
+/**
+ * What goes through in a Pausa over a round in play too: the two pads' commands. A pad's Aguanta cancels a Spin that
+ * builds out of Pausa, which brings Pausa back, so without this nothing could be sent from the pad during a resumed
+ * round's first Spin. In a Check or a Celebration the presenters end Pausa first.
+ */
+const PAUSED_PLAY_OK: readonly CommandName[] = ['claim', 'finale'];
 /** Where Parlem acts (`hold`). */
 const PARLEM: readonly ShowScene[] = ['play', 'check', 'celebration', 'interval', 'before', 'after'];
 const celebratingLine = (c: SceneContext) => c.scene === 'celebration' && c.celebrating === 'line';
@@ -144,6 +150,6 @@ export const announceDefault = (scene: ShowScene): boolean => !isRoundScene(scen
 export function sceneAllows(cmd: CommandName, ctx: SceneContext): boolean {
   const rule = SCENE_RULES[cmd];
   if (rule === 'any') return true;
-  if (ctx.paused && !PAUSED_OK.includes(cmd)) return false;
+  if (ctx.paused && !PAUSED_OK.includes(cmd) && !(ctx.scene === 'play' && PAUSED_PLAY_OK.includes(cmd))) return false;
   return typeof rule === 'function' ? rule(ctx) : rule.includes(ctx.scene);
 }

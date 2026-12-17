@@ -181,3 +181,39 @@ test('D183: a fallen finalist never comes back by hand; a removed one standing c
   assert.deepEqual(g.show.finaleInfo()?.standing, pair);
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
 });
+
+test("the finalists' pad in a resumed Desgraciat's first Spin: its Aguanta brings Pausa back, and the finalists are taken there (F74)", () => {
+  const a = desgraciat();
+  land(a, 3);
+  const h = setup({ seed: 5, cards: allCards, restore: a.show.record(), startSec: 0.5 });
+  h.send('unlock');
+  h.send('next');
+  h.advance(1);
+  h.send('padOpen', { pad: 'finale', ready: false });
+  h.send('hold', { on: true, duck: false });
+  const live = () => h.show;
+  assert.ok(live().pause, 'nothing to come back to: Pausa');
+  const three = h.show.standingNow().map((c) => c.id).slice(0, 3);
+  const out = h.send('finale', { cardIds: three });
+  assert.deepEqual(rejected(out), []);
+  assert.deepEqual(live().finaleInfo()?.standing, three);
+  // The finale takes no screen and starts no music: the presenters end the Pausa themselves, into the next song.
+  assert.ok(live().pause && live().scene === 'play');
+  assert.ok(out.every((e) => e.type === 'journal' || e.type === 'emit'), 'the Pausa as it was');
+  h.send('padOpen', { pad: null });
+  // Removed by hand down to one during the Pausa: the winner waits for the cue, so the Pausa's end lands no song; the
+  // last landed one comes back in Parlem.
+  h.send('finale', { cardIds: three.slice(0, 1) });
+  assert.equal(live().finaleInfo()?.winner?.cardId, three[0]);
+  assert.deepEqual(rejected(h.send('finaleCue')), ['wrongScene: paused (scene play)']);
+  const off = h.send('pause', { on: false });
+  assert.ok(!off.some((e) => e.type === 'startTransition'));
+  assert.deepEqual([live().pause, live().status, live().hold?.ducked, live().current?.songId], [null, 'hold', true, h.show.queue[2]]);
+  assert.deepEqual(rejected(h.send('finaleCue')), []);
+  assert.equal(live().scene, 'celebration');
+  // With the finale still on, the Pausa's end is the next song, as before.
+  const b = setup({ seed: 5, cards: allCards, restore: a.show.record(), startSec: 0.5 });
+  b.send('unlock');
+  b.send('finale', { cardIds: three });
+  assert.ok(b.send('pause', { on: false }).some((e) => e.type === 'startTransition'));
+});

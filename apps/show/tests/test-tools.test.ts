@@ -10,6 +10,7 @@ import {
   type CardTypeSides, type GamePlan, type JournalEntry, type ShowScene,
 } from '@quina/protocol';
 import { TEST_JUMP } from '../engine/src/config.ts';
+import { cardSongIds } from '../engine/src/game/cards.ts';
 import type { Effect, EffectOf, EffectType, SongInfo } from '../engine/src/show/show.ts';
 import { setup, songs, allCards, type Harness } from './support/harness.ts';
 import { SAMPLE_PLAN } from '../../../packages/ui/fixtures/plan.ts';
@@ -233,6 +234,63 @@ test("L13: a jump from a Break to another round's intro has no Enrere back to th
   assert.deepEqual(rejections(k.send('back')), []);
   assert.deepEqual([k.show.scene, k.show.interval?.nextRound], ['interval', 2], 'back to the Break it came out of');
   assert.deepEqual(replayJournal(journalOf(k.log)), k.show.record());
+});
+
+test("the rehearsal of 17 Dec: a jump into a round, Next, and the claim pad opened during its first Spin: the pad's Aguanta brings Pausa back, and the claim ends it", () => {
+  // `pad`: the pad's Aguanta first (F8), or the claim straight into the Spin; `stay`: from the jump's own Pausa, no Spin.
+  for (const how of ['pad', 'spin', 'stay'] as const) {
+    const h = night();
+    jump(h, { round: 2, songs: 30 }, how);
+    const last = h.show.queue[29];
+    if (how !== 'stay') {
+      h.send('next');
+      assert.equal(live(h).pause, null, 'Next ends Pausa');
+      h.advance(1);
+      assert.equal(h.show.status, 'transition');
+    }
+    if (how === 'pad') {
+      h.send('padOpen', { pad: 'claim', ready: false });
+      h.send('hold', { on: true, duck: false });
+      assert.ok(live(h).pause, 'no song to come back to: Pausa again');
+      // The way out that looped: Pausa's end is another Spin, which the pad's Aguanta cancels again.
+      h.send('pause', { on: false });
+      h.advance(0.05);
+      h.send('hold', { on: true, duck: false });
+      assert.ok(live(h).pause && h.show.transition == null);
+    }
+    assert.equal(sceneAllows('claim', h.show.sceneContext()), true, how);
+    const refused = h.send('claim', { cardId: 9999 });
+    assert.deepEqual(rejections(refused), ['unknownCard: 9999']);
+    if (how !== 'spin') assert.ok(live(h).pause, 'a refused number leaves the Pausa on');
+    const out = h.send('claim', { cardId: 1, kind: 'bingo' });
+    assert.deepEqual(rejections(out), [], how);
+    assert.deepEqual([live(h).pause, h.show.scene, h.show.status, h.show.hold?.reason, h.show.position], [null, 'check', 'hold', 'claim', 29], how);
+    assert.equal(h.show.check?.info.cardId, 1, 'its Check on screen');
+    assert.equal(all(out, 'pausaMusic').at(-1)?.on, false, 'the Pausa set stops');
+    assert.equal(all(out, 'pauseOverlay').at(-1)?.on, false);
+    assert.equal(find(out, 'startTransition'), undefined);
+    // Nothing was saved: the last landed song comes back, ducked, with no alert (D371).
+    assert.equal(find(out, 'replaySong')?.songId, last);
+    assert.ok((all(out, 'duck').at(-1)?.db ?? 0) < 0);
+    assert.deepEqual([h.show.current?.songId, h.show.snapshot().musicAlert ?? null], [last, null]);
+    // Discarded after a review: that song in Parlem; Next lands the next one.
+    h.send('padOpen', { pad: null });
+    const claimId = h.show.check?.info.claimId ?? '';
+    h.send('checkReview', { claimId });
+    h.send('reviewEnd', { claimId, outcome: 'discard' });
+    assert.deepEqual([live(h).scene, h.show.hold?.reason, h.show.current?.songId, h.show.pause], ['play', 'discarded', last, null]);
+    landSongs(h, 1);
+    assert.equal(h.show.position, 30);
+    // A failed one: the fail moment, then on.
+    const landed = new Set(h.show.queue.slice(0, 31));
+    const failing = h.show.phaseModel.valid.find((c) => cardSongIds(c).flat().some((id) => !landed.has(id)));
+    assert.ok(failing);
+    h.send('claim', { cardId: failing.id, kind: 'bingo' });
+    h.pressCue();
+    h.until(() => h.show.scene !== 'check', 10);
+    assert.deepEqual([h.show.scene, h.show.hold?.reason], ['play', 'checkFailed']);
+    assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
+  }
 });
 
 test('testJump with 0 songs: the round in play with nothing landed yet; with its whole Queue, every song counted', () => {

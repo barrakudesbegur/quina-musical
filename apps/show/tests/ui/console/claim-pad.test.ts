@@ -126,6 +126,19 @@ test('F8: already held (Parlem, Aguanta, Pausa), or in a Check or a Celebration,
   assert.deepEqual(run([at('play')], false).asks, [false], 'the pad closed: nothing');
 });
 
+test("the pad in Pausa leaves it as it is, open or closed: opened there, or over a Spin whose cancelling brought Pausa back (a resumed round's first)", () => {
+  // Opened during Pausa: nothing asked, nothing let go.
+  const opened = run([at('pause'), at('pause')]);
+  assert.deepEqual(opened.asks, [false, false]);
+  assert.equal(padReleaseCommand(at('pause'), opened.memory), null);
+  // Over a Spin: its Aguanta is asked for once, the Spin goes, and Pausa shows.
+  const spin = run([at('spin'), at('pause'), at('pause')]);
+  assert.deepEqual(spin.asks, [true, false, false]);
+  assert.equal(padReleaseCommand(at('pause'), spin.memory), null, '«Torna a la quina» keeps the Pausa');
+  // «Comprovar» from there: the Check takes the round over.
+  assert.deepEqual(run([at('check')], false, spin.memory).memory, NO_PAD_HOLD);
+});
+
 test("F8: closing the pad lets its Aguanta go; Parlem chosen since, someone else's Hold, or a claim's Check stay", () => {
   const held = { held: true, asked: false };
   assert.deepEqual(padReleaseCommand(at('stay'), held), { on: false }, 'the round plays on as before');
