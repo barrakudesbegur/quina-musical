@@ -18,6 +18,16 @@ export interface HeatSample {
 /** The Heat shown before a round's first sample starts (the projector and the phones alike): a calm glow. */
 export const HEAT_CALM = 0.2;
 
+/** How long the bulbs take to cool from the round's Heat to the calm glow once the round is over. */
+export const HEAT_COOL_MS = 6000;
+
+/**
+ * Whether the bulbs show a Heat in this scene: only while a round is on (GLOSSARY.md: only a round in play has one).
+ * In the Break, the next round's Intro, the end and the doors they are calm decoration (17 Dec 2026, the user: "when a
+ * round ends and i'm in the break or end, the light bulbs still show fire, they should cool down animation").
+ */
+export const heatInScene = (scene: ShowScene): boolean => scene === 'play' || scene === 'check' || scene === 'celebration';
+
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 

@@ -22,7 +22,7 @@
   import { Garland } from '../../stage/render/garland.ts';
   import { STAGE_ROOT_CLASS } from '../stage-garland.ts';
   import { BeatPulseDriver } from '../../../packages/ui/motion/beat-pulse.ts';
-  import { HEAT_CALM } from '../../../packages/rules/heat.ts';
+  import { HEAT_CALM, HEAT_COOL_MS, heatAt } from '../../../packages/rules/heat.ts';
   import { pulseCss, sidePulseGrid, type PulseCss } from '../../../packages/rules/beat-glide.ts';
 
   let { density }: { density: 'console' | 'phone' | 'projector' } = $props();
@@ -80,6 +80,20 @@
       clearInterval(timer);
       driver.stop();
     };
+  });
+
+  // ---- the phone's cool-down (`heat-cool`) ----
+  const COOL_FROM = 0.88;
+  /** A round very hot for COOL_AFTER_MS, over at 0, then calm a while: round again. */
+  const COOL_AFTER_MS = 4000;
+  const COOL_LOOP_MS = COOL_AFTER_MS + HEAT_COOL_MS + 4000;
+  let coolingMs = $state(-COOL_AFTER_MS);
+  const cooling = $derived(heatAt([{ value: HEAT_CALM, fromMs: 0, toMs: HEAT_COOL_MS }], coolingMs, COOL_FROM));
+  $effect(() => {
+    if (mode !== 'phone') return;
+    const startedAt = performance.now();
+    const timer = setInterval(() => (coolingMs = ((performance.now() - startedAt) % COOL_LOOP_MS) - COOL_AFTER_MS), PLAYER_CONFIG.tickMs);
+    return () => clearInterval(timer);
   });
 
   // ---- the phone ----
@@ -173,6 +187,10 @@
           {/snippet}
           {@render cell(p.caption, b)}
         {/each}
+        {#snippet cool()}
+          <div class="ds-e2__phone"><Heat value={cooling} calm={coolingMs >= 0} /></div>
+        {/snippet}
+        {@render cell(`the round ends (heat-cool): from very hot, Heat ${COOL_FROM}, the flames die down and the bulbs cool to the calm glow in ${HEAT_COOL_MS / 1000} s, breathing, and stay calm through the Break, the Intro and the end`, cool)}
       </div>
     {:else}
       <div class="ds-e2__stack">
@@ -183,7 +201,7 @@
           {@render cell(s.caption, b)}
         {/each}
       </div>
-      <p class="ds-gallery__note">The stage has no <code>party</code> (a phone’s own song) and no <code>off</code> (it has no offline look of its own).</p>
+      <p class="ds-gallery__note">The stage has no <code>party</code> (a phone’s own song) and no <code>off</code> (it has no offline look of its own), and no cool-down: its Break, Intro and end show no garland.</p>
     {/if}
   {/if}
 </section>

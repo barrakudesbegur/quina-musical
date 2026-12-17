@@ -5,7 +5,9 @@
   // Celebration's scene. It never fills like a bar. Each bulb is its dark glass, a lamp (the light and its halo: the
   // only part that moves, by opacity) and its outline with the cap; its part in the pattern is set once as custom
   // properties, so the CSS keyframes run it with no JS per frame. With no Heat yet it is calm decoration, hidden from
-  // screen readers. `off`: the phone is offline, so the lights go out.
+  // screen readers. `calm`: no round is on, so it is that decoration whatever the value: as a round ends its lights go
+  // straight to the calm breathing and the flames die down, while the value (the model's) cools the colour and the glow
+  // (ANIMATIONS.md `heat-cool`). `off`: the phone is offline, so the lights go out.
   // `bulb-beat` (the user, 4 Dec 2026: "the light bulbs can be made animated to the beat?"): on top of the pattern, each
   // bulb's halo swells and brightens on every beat (one pulse a side, as `mark-bob`), from the phone's pulse (`pulse`:
   // device/pulse.svelte.ts, gliding through a change of song, the idle pulse with no beat); each halo's start time is
@@ -21,11 +23,12 @@
 
   let {
     value,
+    calm = false,
     off = false,
     party = false,
     win = false,
     pulse = null,
-  }: { value: number | null; off?: boolean; party?: boolean; win?: boolean; pulse?: PulseCss | null } = $props();
+  }: { value: number | null; calm?: boolean; off?: boolean; party?: boolean; win?: boolean; pulse?: PulseCss | null } = $props();
   const pulseCss = $derived(pulse && !off ? pulseStyle(pulse) : null);
   const shape = PLAYER_CONFIG.garland;
   const layout = garlandLayout(shape);
@@ -36,7 +39,9 @@
   // are the colour of the projector's at the same Heat.
   const shown = $derived(value ?? HEAT_CALM);
   const tones = $derived(garlandTones(shown));
-  const mood: GarlandMood = $derived(off ? 'off' : party ? 'party' : win ? 'win' : value === null ? 'idle' : 'live');
+  /** No Heat to tell: decoration. */
+  const idle = $derived(calm || value === null);
+  const mood: GarlandMood = $derived(off ? 'off' : party ? 'party' : win ? 'win' : idle ? 'idle' : 'live');
   const lights = $derived(garlandLights(shown, mood));
   /** A bulb's place on the wire and in the pattern, the same on each of its pieces. */
   const place = (bulb: GarlandBulb) => {
@@ -50,7 +55,7 @@
   data-testid="heat"
   data-heat={value === null ? '' : value.toFixed(3)}
   data-level={lights.level}
-  data-state={off ? 'off' : value === null ? 'idle' : 'live'}
+  data-state={off ? 'off' : idle ? 'idle' : 'live'}
   data-pattern={lights.pattern}
   data-palette={lights.palette}
   data-fire={lights.fire ? 'on' : 'off'}
@@ -60,9 +65,9 @@
   style:--period="{lights.periodMs}ms"
   style:--n={bulbs.length}
   onanimationstart={(e) => pinToTimelineZero(e, 'player-garland-beat')}
-  role={value === null ? undefined : 'img'}
-  aria-label={value === null ? undefined : `${S.heatTitle}: ${S.heatLevel[lights.level]}`}
-  aria-hidden={value === null ? 'true' : undefined}
+  role={idle ? undefined : 'img'}
+  aria-label={idle ? undefined : `${S.heatTitle}: ${S.heatLevel[lights.level]}`}
+  aria-hidden={idle ? 'true' : undefined}
 >
   <svg class="heat__wire" viewBox="0 0 {shape.width} {shape.height}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     <path d={layout.wire} vector-effect="non-scaling-stroke" />
@@ -71,7 +76,7 @@
        blink a group by one opacity) and its outline. One layer per piece keeps every halo above every glass and
        under every outline, and dims only the light, never the ink. -->
   <div class="heat__garland" aria-hidden="true">
-    <div class="heat__layer">
+    <div class="heat__layer heat__flames">
       {#each bulbs as bulb (bulb.index)}
         {#if bulb.flame}<span class="heat__flame" style={place(bulb)}></span>{/if}
       {/each}

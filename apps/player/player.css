@@ -49,6 +49,7 @@
   --dur-reconnect: 200ms;
   --dur-countdown: 300ms; /* a countdown's new minute ticking in, as the Break ring's number */
   --dur-garland-flame: 0.9s; /* a flame's flicker, plus up to 0.4 s by its seed; the patterns' periods come from garland.ts */
+  --dur-flame-die: 1.6s; /* the flames die down as the round ends (`heat-cool`) */
   --dur-shuffle-jiggle: 400ms;
   --dur-pause-breath: 4s; /* the meditating nino breathes, scale 1 → 1.04 */
   --dur-offline-grey: 400ms; /* the screen greys, and the colour comes back */
@@ -421,6 +422,13 @@
   opacity: 0.6;
 }
 
+/* The flames come and go by their layer's opacity, never their own: that one flickers, and WebKit starts no transition as
+   an animation ends (on an iPhone they went out at once). */
+.heat__flames {
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
 /* Very hot: a flame licks up behind some bulbs, from the bulb's foot past the wire. Upright, whatever the tilt. The
    box flickers from its base; its ::before is the drawn flame, a teardrop (a square with one sharp corner, turned
    point-up and stretched) filled from a gold core out to red. */
@@ -432,8 +440,6 @@
   height: var(--player-flame-h);
   margin-left: calc(var(--player-flame-w) / -2);
   transform-origin: 50% 100%;
-  opacity: 0;
-  transition: opacity var(--dur-slow) var(--ease-out);
 }
 
 .heat__flame::before {
@@ -456,8 +462,18 @@
   transform: translateY(50%) scaleY(1.7) rotate(45deg);
 }
 
-.heat[data-fire='on'] .heat__flame {
+.heat[data-fire='on'] .heat__flames {
   opacity: 1;
+}
+
+/* `heat-cool`: the round is over. The flames die down slowly (and sink into their bulbs: with the opt-in motion, below),
+   and the colours fade from one step of the cooling to the next, from the Celebration's party colours too. */
+.heat[data-state='idle'] .heat__flames {
+  transition: opacity var(--dur-flame-die) linear;
+}
+
+.heat[data-state='idle'] :is(.heat__glass, .heat__lamp::after) {
+  transition: background-color var(--dur-slow) linear;
 }
 
 /* While a card is checked, the garland steps back. */
@@ -3221,6 +3237,15 @@
 
   :where(.player[data-motion='full']) .heat[data-fire='on'] .heat__flame {
     animation: player-garland-flame calc(var(--dur-garland-flame) + var(--seed) * 0.4s) ease-in-out calc(var(--seed) * -1.3s) infinite alternate;
+  }
+
+  /* `heat-cool`: each flame sinks into its bulb as it dies. */
+  :where(.player[data-motion='full']) .heat[data-state='idle'] .heat__flame::before {
+    scale: 0.6 0.4;
+    translate: 0 40%;
+    transition:
+      scale var(--dur-flame-die) ease-in-out,
+      translate var(--dur-flame-die) ease-in-out;
   }
 
   /* Your song: the party colours blink in three groups, two lit at a time (3 animated elements, D-t's budget). */

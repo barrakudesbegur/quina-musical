@@ -11,11 +11,12 @@ import { InstallState } from './device/install.svelte.ts';
 import { vibrate } from './device/screen.ts';
 import type { Sounds } from './device/sounds.ts';
 import type { FeedConnection, FeedUpdate, PlayerFeed } from './feed/feed.ts';
-import type { PublicHeat, PublicState } from './feed/public.ts';
+import type { PublicState } from './feed/public.ts';
 import { budgetMarks, fallStagger, fallenKeys, isDesgraciat, standingIds } from './logic/desgraciat.ts';
 import { buzzFor, feedbackFor, type FeedbackSnapshot } from './logic/feedback.ts';
 import { nearKeys } from './logic/remaining.ts';
-import { heatShown, nextHeatSamples } from './logic/heat.ts';
+import { heatShown, nextHeatSamples, type PhoneHeat } from './logic/heat.ts';
+import { heatInScene } from '../../packages/rules/heat.ts';
 import { SongPush } from './device/song-push.svelte.ts';
 import { popDrawer, pushDrawer, readInfoTab, saveInfoTab, type Drawer, type InfoTab } from './logic/drawers.ts';
 import { nextRibbon, type Ribbon } from './logic/ribbon.ts';
@@ -145,7 +146,7 @@ export class PlayerApp {
   /** The cloud's clock and the local one, refreshed every PLAYER_CONFIG.tickMs while visible. */
   cloudNow = $state(Date.now());
   localNow = $state(Date.now());
-  heatSamples = $state.raw<readonly PublicHeat[]>([]);
+  heatSamples = $state.raw<readonly PhoneHeat[]>([]);
 
   // ---- UI state -----------------------------------------------------------------------------------------
   /** Ara's view for this visit only, over the player's saved choice: a phone opened offline with no state shows its
@@ -272,6 +273,8 @@ export class PlayerApp {
   );
   soundsOn = $derived(soundsOn(this.data, this.state?.soundsDefault ?? true));
   heat = $derived(heatShown(this.heatSamples, this.cloudNow));
+  /** No round is on (the Break, an Intro, the end, the doors): the bulbs are calm decoration, cooling if they were hot. */
+  heatCalm = $derived(!heatInScene(this.scene));
   /** A game is live: the screen is kept on (logic/awake.ts, §8 Y4). */
   awake = $derived(gameLive(this.state));
   /** The open orders being paid on the bank's side now (P6: «Pagant»), as one string: the pill only follows its changes. */

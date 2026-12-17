@@ -62,7 +62,7 @@ winners; the prizes stay in Info › Premis, which marks a prize won by one of t
 ## Review links (development and demos)
 
 `?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`, `breakDesgraciat`,
-`breakNoCards`; a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome), `turnCard` (Quina 6, «Gireu el cartró!»; the Break before it: `turnCardBreak`);
+`breakNoCards`; a round that ends and its bulbs cooling down: `roundOver` (into the Break), `nightOver` (into the end), `roundDropped` (by hand, its flames burning); a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome), `turnCard` (Quina 6, «Gireu el cartró!»; the Break before it: `turnCardBreak`);
 before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header's countdown)), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
 `&tab=horari|premis` (Info; none: the tab last open), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, `&prices=<url>` (a /card-prices.json for the Break's price: a demo asks no cloud, so none shows without it; a data: URL will do), and
 `&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --

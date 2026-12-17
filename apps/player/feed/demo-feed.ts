@@ -32,6 +32,8 @@ export interface PlayerDemo {
   liveFirst?: readonly number[];
   /** Drop the feed after `afterMs`, for `forMs` (the reconnect pill). */
   dropFeed?: { afterMs: number; forMs: number };
+  /** The fixture that takes over after `afterMs`: a round that ends, into the Break or the end (`heat-cool`). */
+  next?: { afterMs: number; fixture: string };
   /** The Game plan the demo publishes (else SAMPLE_PLAN). */
   plan?: GamePlan;
   /**
@@ -50,6 +52,9 @@ export const DEMO_CARDS: readonly { id: number; name: string | null }[] = [
 
 /** The presenters' setting off: the phones' tiles announce no Line or Quina (D289, `announceWins`). */
 const quiet = (s: ShowState): ShowState => ({ ...s, game: { ...s.game, announceWins: false } });
+
+/** The round's Heat very hot, as it is at a Quina. */
+const veryHot = (s: ShowState): ShowState => ({ ...s, heat: 0.92 });
 
 /** The presenters' verdict on the Check's claim. */
 const decided = (status: 'valid' | 'invalid') => (s: ShowState): ShowState => {
@@ -165,6 +170,11 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   breakDesgraciat: { fixture: 'interval', cards: [123, 57, 412, 405], logos: DEMO_LOGOS, patch: breakBefore(5) },
   breakNoCards: { fixture: 'interval', cards: 'none', logos: DEMO_LOGOS },
   after: { fixture: 'after', cards: 'default' },
+  // A round ends very hot and the garland cools down (`heat-cool`): its Quina's Celebration, then the Break, or the end
+  // after the night's last; and ended by hand from the round, with the flames burning.
+  roundOver: { fixture: 'celebrationBingo', cards: 'default', patch: veryHot, next: { afterMs: 3000, fixture: 'interval' } },
+  nightOver: { fixture: 'celebrationBingo', cards: 'default', patch: veryHot, next: { afterMs: 3000, fixture: 'after' } },
+  roundDropped: { fixture: 'playFire', cards: 'default', next: { afterMs: 3000, fixture: 'interval' } },
   pause: { fixture: 'pause', cards: 'default' },
   /** Before the start with the plan's start time 25 minutes away: «Comencem cap a les …» and its countdown. */
   beforeStart: { fixture: 'beforeStart', cards: 'default', plan: demoPlan('beforeStart') },
@@ -339,6 +349,13 @@ export class DemoFeed implements PlayerFeed {
       this.publish();
       if (this.demo.live) this.continueLive();
     });
+    const next = this.demo.next;
+    if (next) {
+      this.later(next.afterMs, () => {
+        this.engine = FIXTURES[next.fixture](Date.now()).state as ShowState;
+        this.ingestState();
+      });
+    }
     const drop = this.demo.dropFeed;
     if (drop) {
       this.later(drop.afterMs, () => this.setOnline(false));
