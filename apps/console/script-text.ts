@@ -62,11 +62,11 @@ export const ANNOUNCE = {
   done: `Ja els heu fet tots. Quan estigueu a punt, ${b(S.before.start)}.`,
   text: {
     60: 'Falta una hora. Ja podeu comprar els cartrons.',
-    45: 'Escanegeu el QR i seguiu la quina des del mòbil.',
-    30: 'La barra és oberta. També servim menjar durant la quina.',
-    15: "Encara podeu comprar cartrons. Aneu seient, sense deixar seients buits entre grups. Obriu l'app i poseu-hi els cartrons.",
-    5: "Aneu seient. Última oportunitat d'anar al lavabo.",
-    3: "L'app: s'obre amb el QR del cartró o de la taula. Afegiu-hi els cartrons: us hi marca cada cançó que surt. Hi teniu l'horari i podeu demanar a la barra des de la taula. La línia i la quina, les heu de cridar vosaltres!",
+    45: 'Falten 45 minuts. Escanegeu el QR i seguiu la quina des del mòbil.',
+    30: 'Falten 30 minuts. La barra és oberta. També servim menjar durant la quina.',
+    15: "Falten 15 minuts. Encara podeu comprar cartrons. Aneu seient, sense deixar seients buits entre grups. Obriu l'app i poseu-hi els cartrons.",
+    5: "Falten 5 minuts. Aneu seient. Última oportunitat d'anar al lavabo.",
+    3: "Falten 3 minuts. L'app: s'obre amb el QR del cartró o de la taula. Afegiu-hi els cartrons: us hi marca cada cançó que surt. Hi teniu l'horari i podeu demanar a la barra des de la taula. La línia i la quina, les heu de cridar vosaltres!",
   } satisfies Record<AnnounceMin, string>,
 } as const;
 
