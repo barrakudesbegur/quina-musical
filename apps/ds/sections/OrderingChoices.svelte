@@ -2,7 +2,7 @@
   The gallery's «Comandes · picking and paying» section (4 Dec, the user's review of the test game): B15 ChoiceCards
   (the product page's option grid, one group at a time, the Cistella's two handover cards, «Com pagues?»'s row), B11
   QuantityStepper's › for a row with choices («›», «− n ›», «n ›»), B9 TextField's section label, A8 TextLink's icon,
-  the «no one under eighteen» sign (comandes's drawing) and the new line icons. Every state, long names included, at
+  the «no one under eighteen» sign (comandes's drawing), the new line icons, and paying on Redsys and with Bizum (P6). Every state, long names included, at
   the phone's density on the night ground. Captions in English with GLOSSARY.md's terms; the specimens' words are UI
   content, so Catalan.
 -->
@@ -15,6 +15,13 @@
   import Button from '../../../packages/ui/components/Button.svelte';
   import Icon from '../../../packages/ui/icons/Icon.svelte';
   import AdultsMark from '../../player/ordering/components/AdultsMark.svelte';
+  import BankLeaving from '../../player/ordering/components/BankLeaving.svelte';
+  import BizumPanel from '../../player/ordering/components/BizumPanel.svelte';
+  import BizumWait from '../../player/ordering/components/BizumWait.svelte';
+  import PayWhen from '../../player/ordering/components/PayWhen.svelte';
+  import { BizumForm } from '../../player/ordering/pay/bizum-form.svelte.ts';
+  import { euro } from '../../player/ordering/logic/money.ts';
+  import { O } from '../../player/ordering/strings.ts';
   import cervesa from '../stickers/product-cervesa.svg';
   import combinat from '../stickers/product-combinat.svg';
   import ginTonica from '../stickers/combination-combinat-gin-tonica.svg';
@@ -81,6 +88,25 @@
   // The row's stepper with ›: none, one configuration, several.
   let one = $state(2);
   let name = $state('');
+
+  // P6: the Bizum panel's states, each on its own number (nothing is sent from here).
+  const keeper = (phone: string | null) => {
+    let kept = $state(phone);
+    return { bizumPhoneNow: () => kept, forgetPhone: () => { kept = null; } };
+  };
+  const emptyForm = new BizumForm(keeper(null));
+  const keptForm = new BizumForm(keeper('+34600000001'));
+  const refusedForm = new BizumForm(keeper(null));
+  refusedForm.typed = '600 00 00 01';
+  refusedForm.message = O.bizumNone;
+  let when = $state<'now' | 'later'>('now');
+  let helpOpen = $state(false);
+  let veil = $state<'bank' | 'bizum' | null>(null);
+  function showVeil(kind: 'bank' | 'bizum'): void {
+    veil = kind;
+    setTimeout(() => (veil = null), 2500);
+  }
+  const DEADLINE = 238_000;
 </script>
 
 <section class="ds-gallery__section ds-ordering" aria-labelledby="comandes-choices">
@@ -137,5 +163,43 @@
       </ul>
     {/snippet}
     {@render cell('line: banknote-coin («En rebre-ho»: the note cut where the coin passes), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎), tray-hand and pint-hand (the handover cards’ drawings, small here)', t4)}
+  </div>
+
+  <h3>Paying on Redsys and with Bizum (P6): «Com pagues?», the panel, the buttons, the wait, the veil</h3>
+  <div class="ds-gallery__grid">
+    {#snippet w1()}<PayWhen picked={when} bizum minimumNote={null} later={{ note: null }} bizumAlone={false} labelledby="comandes-choices" onpick={(v) => (when = v)} />{/snippet}
+    {@render cell('PayWhen: two picture cards, phone-hand (a fist holding up a phone with a card on it) and cash-hand (an open hand with a note and a coin); «En rebre-ho» picked says what it means under them', w1)}
+    {#snippet w2()}<PayWhen picked="now" bizum={false} minimumNote={null} later={{ note: O.payLaterBusy }} bizumAlone={false} labelledby="comandes-choices" onpick={() => {}} />{/snippet}
+    {@render cell('only the bank’s page: «Targeta o Bizum»; «En rebre-ho» refused, its reason in red under the cards', w2)}
+    {#snippet b1()}<BizumPanel form={emptyForm} busy={false} onsubmit={() => {}} />{/snippet}
+    {@render cell('BizumPanel, no number yet: a TextField with its phone icon and no placeholder; a whole number reads 600 00 00 01 once left', b1)}
+    {#snippet b2()}<BizumPanel form={keptForm} busy={false} onsubmit={() => {}} />{/snippet}
+    {@render cell('a number kept on the phone: plain words, never a button; only «Canviar» and «Oblida’l» are links', b2)}
+    {#snippet b3()}<BizumPanel form={refusedForm} busy={false} onsubmit={() => {}} />{/snippet}
+    {@render cell('Bizum’s answer in place: the field’s red edge and the red box under it (bizum-message); the same for a bad number and for too many tries', b3)}
+    {#snippet b4()}
+      <div class="ds-ordering__stack">
+        <Button color="green" size="l" icon="lock" label={O.bizumPay(euro(1250))} style="inline-size: 100%; --button-label-size: 1.0625rem" />
+        <Button color="navy" variant="plain" size="l" icon="card-pay" label={O.bankCard} style="inline-size: 100%" />
+        <Button color="green" size="l" icon="lock" label={O.bizumRetry} sub={O.bizumPay(euro(1250))} style="inline-size: 100%; --button-label-size: 1.25rem; --button-sub-size: 0.9375rem" />
+      </div>
+    {/snippet}
+    {@render cell('the footer’s two buttons: the Bizum one, and the card’s outlined (variant plain) and as tall; after a failed request the amount stays as its sub', b4)}
+    {#snippet b5()}<BizumWait deadlineMs={DEADLINE} nowMs={0} phone="600 00 00 01" {helpOpen} onhelp={() => (helpOpen = !helpOpen)}>{#snippet help()}<Button color="green" size="l" icon="lock" label={O.bizumResend} sub={O.bizumPay(euro(1250))} />{/snippet}</BizumWait>{/snippet}
+    {@render cell('BizumWait: the phone rings on its gold disc (bizum-ring), the countdown in tabular figures, «No m’arriba» opening what to do', b5)}
+    {#snippet b6()}
+      <div class="ds-ordering__stack">
+        <Button color="grey" size="xs" label="El banc" onclick={() => { showVeil('bank'); }} />
+        <Button color="grey" size="xs" label="Bizum" onclick={() => { showVeil('bizum'); }} />
+        {#if veil !== null}<BankLeaving bizum={veil === 'bizum'} amount="12,50 €" />{/if}
+      </div>
+    {/snippet}
+    {@render cell('BankLeaving: the veil over everything on the way to the bank’s page (shown for 2,5 s here): the lock, or the phone for Redsys’s page on Bizum', b6)}
+    {#snippet b7()}
+      <ul class="ds-ordering__icons">
+        {#each ['phone', 'phone-hand', 'cash-hand', 'lock', 'card-pay'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
+      </ul>
+    {/snippet}
+    {@render cell('line: phone, phone-hand and cash-hand (the two payment cards’ drawings, small here), beside the lock and the card', b7)}
   </div>
 </section>

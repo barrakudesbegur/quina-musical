@@ -18,6 +18,8 @@ export interface OrderContext {
   readonly cancelling: boolean;
   /** This phone's Stripe payment succeeded before comandes said so: «Pagada ✓», the number on its way. */
   readonly paidHere: boolean;
+  /** A Bizum request waits in the bank's app, or the bank's payment is being confirmed (logic/bank-pay.ts `paysNow`): «Pagant…». */
+  readonly paying?: boolean;
   /** The page's clock (ms): the minutes left to pay. */
   readonly nowMs: number;
 }
@@ -171,11 +173,8 @@ export interface ChipView {
   readonly color: (typeof ORDER_PAYMENT_CHIP)[keyof typeof ORDER_PAYMENT_CHIP]['color'];
 }
 
-/**
- * «Pagada», «Per pagar · 14,00 €», «Retornada», «Part retornada», or null (nothing owed, nothing paid). `paying`: a Bizum
- * request waits in the bank's app, or the bank's payment is being confirmed (logic/bank-pay.ts `paysNow`): «Pagant…».
- */
-export function paymentChip(order: Order, context: Pick<OrderContext, 'paidHere'> & { readonly paying?: boolean }): ChipView | null {
+/** «Pagada», «Per pagar · 14,00 €» («Pagant…» while `paying`), «Retornada», «Part retornada», or null (nothing owed, nothing paid). */
+export function paymentChip(order: Order, context: Pick<OrderContext, 'paidHere' | 'paying'>): ChipView | null {
   if (order.refunded) {
     const whole = order.money.dueCents === 0 || order.status === 'cancelled' || order.status === 'expired';
     return whole ? { label: O.refunded, ...ORDER_PAYMENT_CHIP.refunded } : { label: O.partRefunded, ...ORDER_PAYMENT_CHIP.partRefunded };

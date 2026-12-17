@@ -16,6 +16,9 @@ export function shownPhone(typed: string): string {
   return phone === undefined ? typed : formatBizumPhone(phone);
 }
 
+/** What the panel needs of the store: the number it keeps. */
+export type PhoneKeeper = Pick<OrderingStore, 'bizumPhoneNow' | 'forgetPhone'>;
+
 export class BizumForm {
   /** The field's text. */
   typed = $state('');
@@ -30,9 +33,9 @@ export class BizumForm {
   /** The field, while it's drawn. */
   input = $state<HTMLInputElement | undefined>(undefined);
 
-  private readonly store: OrderingStore;
+  private readonly store: PhoneKeeper;
 
-  constructor(store: OrderingStore) {
+  constructor(store: PhoneKeeper) {
     this.store = store;
     const kept = store.bizumPhoneNow();
     this.editing = kept === null;

@@ -28,7 +28,9 @@
   /** «Alguna cosa ja no hi és.» under a row whose reorder left something out. */
   const notes = new SvelteMap<string, string>();
 
-  const contextOf = (orderId: string): OrderContext => ({ cancelling: store.cancelling.has(orderId), paidHere: store.paidHere.has(orderId), nowMs: ticker.now });
+  /** The orders being paid on the bank's side now (P6): «Pagant». */
+  const paying = $derived(store.payingKey(ticker.now).split(' '));
+  const contextOf = (orderId: string): OrderContext => ({ cancelling: store.cancelling.has(orderId), paidHere: store.paidHere.has(orderId), paying: paying.includes(orderId), nowMs: ticker.now });
 
   const loading = $derived(store.orders.length === 0 && (store.ordersStatus === 'loading' || store.ordersStatus === 'idle'));
   const failed = $derived(store.orders.length === 0 && store.ordersStatus === 'error');

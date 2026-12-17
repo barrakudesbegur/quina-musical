@@ -627,6 +627,26 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
     page, preselected next time where it's still offered (a wallet missing on this browser gives the default), and
     forgotten by «Esborrar dades».
   - The marks and the line icons take one width (`--radio-card-icon-slot`), so the labels line up.
+- **Com pagues? on a Redsys event** (P6, § 7.5: the event has `redsys`): two picture cards as «Com t'ho donem?»'s
+  (`PayWhen`), «Paga ara» (a fist holding up a phone with a card on it, `phone-hand`; sub «Bizum o targeta», or «Targeta o
+  Bizum» when only the bank's page takes it) and «En rebre-ho» (an open hand with a banknote and a coin, `cash-hand`; sub
+  «Efectiu o targeta»), the second only where the event allows unpaid orders, with today's reasons when it can't be picked.
+  - **With Bizum from this page** (`redsys.bizumRequest`), «Paga ara» opens the panel «Paga amb Bizum» under the cards
+    (`BizumPanel`, `bizum-panel-in`): the field «El teu mòbil» (`type="tel"`, no placeholder; left, a whole number reads
+    `600 00 00 01`; the keyboard's send key is the Bizum button), or the number this phone kept, as plain words with
+    «Canviar»; «T'arribarà un avís a l'app del teu banc.»; «El recordarem unes hores en aquest mòbil.», or once kept
+    «Recordat unes hores en aquest mòbil. Oblida'l».
+  - **Said in place,** in red under the field (`bizum-message`, `role="alert"`, the `warning` buzz): a number that can't
+    be a mobile («Revisa el número…», nothing is sent), one with no Bizum («Aquest número no té Bizum…»), both with the
+    field in view, focused and selected; too many tries («Massa intents. Paga amb targeta.»), the focus on the card's
+    button. Typing clears the first two.
+  - **Once the order is placed and left to pay** (no Bizum on that number, Back from the bank's page), paying now is the
+    only way, so the cards go and the section itself is «Paga amb Bizum» (without Bizum, the «Paga ara» card stays
+    alone); «Deixa-ho estar» is in the footer as ever.
+  - **Its footer:** «Pagar 14,00 € amb Bizum» with a lock, «Pagar amb targeta» under it, outlined and as tall, and «A la
+    pàgina segura del Banc Sabadell.»; without Bizum, «Demana i paga 14,00 €» («Paga · 14,00 €» once placed) with the lock and
+    «Targeta o Bizum, a la pàgina segura del Banc Sabadell.». When the order can't go yet, both buttons refuse the same way.
+    The Bizum label stays on one line at 360 px.
 - **The footer** (sticky, always visible, as D188's pad): the total, the legal lines, and the pay area, whose button
   follows the pick ("each method has its button"), crossfading in one place (`pay-swap`, no layout jump):
   - **Apple Pay or Google Pay:** that wallet's own button (§ 7.1). Its tap opens the wallet's sheet at once.
@@ -701,6 +721,7 @@ better. because the coomanda itself is already a button". Built the same day; wh
   | The order | State (colour) | Its line |
   |---|---|---|
   | Awaiting payment | «Per pagar · 14,00 €» (orange) | «Caduca d'aquí a 12 min» (none without an expiry) |
+  | Being paid on the bank's side (§ 7.5) | «Pagant» (orange) | none |
   | Paid on this phone, the number on its way | «En marxa» (orange) | «Esperant el número…» |
   | Being made | «En marxa» (orange) | «La barra la prepara» |
   | Something to collect (a pickup) | «A la barra!» (green) | «Passa a la barra i digues el 23» |
@@ -758,6 +779,11 @@ better. because the coomanda itself is already a button". Built the same day; wh
 |---|---|---|---|---|
 | `awaitingPayment` (this phone paying) | «La teva comanda» | none | «Pagant…» (`busy` dots) | — |
 | `awaitingPayment` (left, or failed) | «La teva comanda» | none | «Pendent de pagar · Caduca d'aquí a 12 min» **(A2)** | «Paga · 14,00 €» (opens the pay area), «Cancel·la la comanda» |
+| `awaitingPayment`, a Bizum request in the bank's app (P6, § 7.5) | «La teva comanda» | none | «Accepta el Bizum» · «Obre l'app del teu banc i accepta el pagament.» · «Tens 3:58» · «Enviat al 600 00 00 01» | «No m'arriba» (opens what to check, the number, «Tornar a enviar» and «Pagar amb targeta»), «Cancel·la la comanda» |
+| …, not accepted in Bizum's 4 minutes | | none | An orange box: «No s'ha acceptat a temps.» · «La comanda encara t'espera.» | Bizum again («Tornar-ho a provar», its amount under it), «Pagar amb targeta» |
+| …, rejected, or `payment=ko` | | none | A red box: «No s'ha pogut pagar.» · «La comanda encara t'espera.» | The same; without Bizum, «Paga · 14,00 €» to the bank's page |
+| …, back from the bank's page with `payment=ok` | | none | «Confirmant el pagament…» (stepping dots) | No way to pay again meanwhile |
+| …, still not paid a minute later | | none | An orange box: «Encara no ens ha arribat.» · «Si t'han cobrat, no tornis a pagar: arribarà en uns minuts.»; under it «Ref. …», the bank's reference | — |
 | `placed` | «Comanda 23» | Rebuda ● (current, stripes panning) | «La barra ja la prepara.» | «Avisa'm», «Cancel·la la comanda» |
 | `ready`, pickup | «Comanda 23» | Llesta ● | «Llesta! Passa a la barra i digues el 23.» | «Avisa'm» hidden (it's here) |
 | `ready`, delivery | | Llesta ● | «Llesta! Te la portaran.» | — |
@@ -767,7 +793,8 @@ better. because the coomanda itself is already a button". Built the same day; wh
 | `cancelled` | | greyed, stamped | «Cancel·lada. L'has cancel·lada tu.» or «La barra diu: …» | «Torna a demanar» |
 | `expired` | | greyed | «Caducada. No s'ha pagat a temps. No t'hem cobrat res.» | «Torna a demanar» |
 
-- **Payment chip:** «Pagada» (green), «Per pagar · 14,00 €» (orange), «Retornada» (slate, after a refund),
+- **Payment chip:** «Pagada» (green), «Per pagar · 14,00 €» (orange; «Pagant…» while a Bizum request waits or the bank's
+  payment is being confirmed), «Retornada» (slate, after a refund),
   «Part retornada» (a partial refund, e.g. an ID check that removed a line).
 - **One line per order line** (comandes ADR 0011, 6aebd48; the user, 3 Dec: "this way the uis that show order items,
   can be just 1 line"): its count and line name as comandes kept it («Estrella», «2 Estrelles», «Bikini de pernil»;
@@ -1076,6 +1103,7 @@ page; from the pill the bar drawer grows out of the bottom's centre, not the cor
 | Moment | Fill | Stripes | Word | Trailing | Alert |
 |---|---|---|---|---|---|
 | Awaiting payment | Orange | — | Per pagar | the bank card (`card-pay`, outlined as the figures are; no number yet, never a «!»: the user, 5 Dec) | — |
+| Being paid on the bank's side (P6: a Bizum request waiting, or a payment being confirmed) | Orange | Panning | Pagant | the bank card | — |
 | Paid here, the number on its way | Orange | Panning | En marxa | «··» | — |
 | Being made (a part may be the player's already) | Orange | Panning | En marxa | «23» | — |
 | Something to collect (pickup: the whole order or a part) | Green | — (the gold beams turn behind it, `order-pill-beams`) | A la barra! | «23» | **Attention:** open until the player looks (§ 5.3) |
@@ -1404,6 +1432,42 @@ opens, so the wallets have answered and the Apple Pay button is ready when the C
 `confirmPayment` resolving with `paymentIntent.status === 'succeeded'` is enough to show «Pagada ✓» at once (§ 6); the
 number and «Rebuda» follow from comandes. The `paid` cue and its buzz play at «Pagada ✓», not again at the number.
 
+### 7.5 Redsys (Banc Sabadell) and Bizum (P6)
+
+Who takes «Paga ara» is the event's: `redsys` present, Banc Sabadell; else Stripe, exactly as above (`logic/bank-pay.ts`
+`payWay`, read at every tap, since a manager can switch it live). The contract is comandes's docs/plan-bizum-rtp.md and
+ADR 0017. The texts are its customer app's, approved by the user; that's why they use infinitives («Pagar amb targeta»).
+Stripe.js isn't loaded while the bank takes the payments.
+
+1. **The order first.** Paying now places the order with `paymentProvider: 'redsys'` and `returnUrl` (this page, without
+   its hash or an earlier return's parameters). From then on every try pays that same order, never a second one.
+2. **With Bizum from this page** (`redsys.bizumRequest`): the order's redirect isn't followed; `POST …/bizum-request`
+   asks Bizum for the number typed or kept. `sent`: «Enviada ✓», then the Order page waits (§ 4.7). `redirect` (the
+   customer's bank takes no requests, or Bizum is down): Redsys's page on Bizum. `notBizum` and the refusals are said in the
+   panel (§ 4.5). The number is kept on the phone for 12 hours once Bizum has seen it, for every order, until «Oblida'l» or
+   «Esborrar dades»; it's sent nowhere else.
+3. **The bank's page** (the card; or everything, without Bizum from here) opens in this tab (`location.assign`, never a
+   frame) behind a veil over everything (`bank-veil`): «Obrint la pàgina del banc…» with a lock, or «Obrint Bizum…» with a
+   phone, and the amount. Another try on an order asks `createPaymentRedirect` first. The browser's Back takes the veil off
+   and the order waits to be paid.
+4. **Back from it** with `?payment=ok|ko&orderId=…` (logic/router.ts): that order's page opens and the parameters leave the
+   address. The outcome is kept with the order for half an hour (a reload still knows), until it's paid or tried again.
+   `ok` is only what the page said: the order is paid when comandes says so.
+5. **The Order page reads the order again** every 4 s, and at once when the app comes back to the front, while the bank can
+   still answer (waiting, not accepted in time, confirming, late): the customer's stream doesn't carry payment tries. Paid, the usual paid
+   moment plays (`paid-stamp`, the `paid` cue and buzz, the number's reveal).
+6. **The bank can't take it** (`paymentProviderChanged`): Stripe's ways come back in «Com pagues?» on this page, under an
+   orange note, «El banc no respon ara. Paga aquí mateix.», brought into view and focused. An order already placed is paid
+   with Stripe (`createOnlinePayment`); one refused as it was placed is placed again with a new key. The next order tries the bank
+   again. The event is read again when a manager switched it.
+
+| Comandes says | The phone does |
+|---|---|
+| `rateLimited` (3 requests per order, 20 s between them, and per number and customer) | «Massa intents. Paga amb targeta.» |
+| `validation` | «Revisa el número: un mòbil, o amb el prefix si no és d'Espanya.» |
+| `invalidTransition`, `notFound` | Reads the order again (paid at the bar, expired) |
+| No answer, or one it can't use | «No s'ha pogut enviar…» as any payment, and the button tries again |
+
 ## 8. The legal lines before paying
 
 **4 Dec:** they moved behind «Qui ven i condicions» (a drawer over the bar drawer, comandes's `GET …/legal`, c84b762: who sells and the terms, then privacy, as comandes's blocks; only what comandes returns shows). The text below describes the footer they replaced.
@@ -1558,6 +1622,7 @@ keep the overlay count small. **(Q9)**: built, then tested on a real iPhone at t
 | Taken, on its way (`onItsWay`) | 20-60-20 | — | Two quick taps |
 | Back to being made (`backToMaking`) | 50-100-20 | — | A longer tap, then a short one |
 | Refused, payment failed, a disabled control tapped | 40-30-40 | — | With `refused-tap`'s shake |
+| Something to fix before paying, said in place (`warning`: no Bizum on that number, a bad number, too many tries, not accepted in time, the bank that can't take it) | 24-60-24 | — | Softer than a refusal: nothing failed |
 | Cancelled (by the player, confirmed) | 24 | — | A single soft knock |
 | Cancelled or rejected by the bar (`gone`) | 60-90-60 | — | A double knock. Repeats while its alert waits |
 | Expired (`expired`) | 60 | — | The Desgraciat fall's single beat |
@@ -1642,7 +1707,12 @@ adds **cues** (synthesised, no new recording) and reuses the **touch classes** a
 - **Reduced motion** (`prefers-reduced-motion: reduce`, or Data Saver: `data-motion='reduced'`): every ordering
   animation has its still fallback in ANIMATIONS.md › Ordering. Nothing in ordering loops forever except the "on"
   stripes of a preparing step, the pill's running ring, and an attention alert's halo (`order-pill-ringing`: at most
-  5 minutes, and it stops the moment the player taps it), which are all still under reduced motion.
+  5 minutes, and it stops the moment the player taps it), and on the way to a bank payment the ringing phone
+  (`bizum-ring`: at most Bizum's 4 minutes) and the veil's disc (`bank-veil`), which are all still under reduced motion.
+- **Paying on the bank's side** (§ 7.5): the Bizum field's label is visible, its notes and its message describe it
+  (`aria-describedby`), and it's `aria-invalid` while the message shows. The Order page's status says each new state once
+  (its boxes aren't live regions of their own); the countdown is hidden from screen readers, which hear the minutes left as they change
+  («Tens 3 minuts»). The veil is a modal dialog named with its words.
 - **Colour is never alone:** a sold-out row says «Esgotat»; an error line has its words; the steps have labels and ✓.
 - **Stripe's elements** are Stripe's accessible iframes; our labels sit outside them («Targeta»).
 
@@ -1742,6 +1812,22 @@ label, `{x}` an amount.
 | `payLaterOver(x)` | Passa de {x}: paga-la ara | Disabled reason |
 | `cardTitle` | Dades de la targeta | The card form's label |
 | `stripeNote` | El pagament el fa Stripe. No guardem la targeta. | Under the card form |
+| `payNow` · `payNowBizum` · `payNowBank` | Paga ara · Bizum o targeta · Targeta o Bizum | A Redsys event's card and its sub (§ 7.5) |
+| `payLaterShort` | Efectiu o targeta | «En rebre-ho»'s sub beside it |
+| `bizumTitle` | Paga amb Bizum | The Bizum panel's title |
+| `bizumPhone` | El teu mòbil | Its field |
+| `bizumChange` (`bizumChangeLabel`) | Canviar (Canviar el número) | Beside the kept number |
+| `bizumHow` | T'arribarà un avís a l'app del teu banc. | Under the field |
+| `bizumKeep` · `bizumKept` · `bizumForget` · `bizumForgotten` | El recordarem unes hores en aquest mòbil. · Recordat unes hores en aquest mòbil. · Oblida'l · Número oblidat | Under it; the last is only said |
+| `bizumNone` | Aquest número no té Bizum. Revisa'l o paga amb targeta. | In place, red |
+| `bizumTooMany` | Massa intents. Paga amb targeta. | In place, red |
+| `bizumBadNumber` | Revisa el número: un mòbil, o amb el prefix si no és d'Espanya. | In place, red |
+| `bizumPay(x)` | Pagar {x} amb Bizum | The Bizum button; the sub of «Tornar-ho a provar» and «Tornar a enviar» |
+| `bankCard` | Pagar amb targeta | The outlined button under it |
+| `bankWhere` · `bankWhereAll` | A la pàgina segura del Banc Sabadell. · Targeta o Bizum, a la pàgina segura del Banc Sabadell. | Under the buttons |
+| `bankOpening` | Obrint el banc… | Busy, on the way to the bank's page |
+| `bankLeaving` · `bizumLeaving` | Obrint la pàgina del banc… · Obrint Bizum… | The veil |
+| `bankFallback` | El banc no respon ara. Paga aquí mateix. | Over Stripe's ways when the bank can't take it |
 | `total` | Total | Under the lines (4 Dec: no longer in the footer) |
 | `vatIncluded` | IVA inclòs | Under «Total», quieter |
 | `orderPay(x)` | Demana i paga {x} | Pay now |
@@ -1809,6 +1895,14 @@ label, `{x}` an amount.
 | `orderNumberLabel` | Número de comanda | Above the number (4 Dec: «El teu número» said number of what?) |
 | `waitingNumber` | Esperant el número… | Paid, the number not here yet (also a row's line) |
 | `orderRowLabel(…)` | {Comanda 23}: {state}. {line}. Obre-la | A row's name in Comandes (5 Dec) |
+| `bizumAccept` · `bizumAcceptHow` | Accepta el Bizum · Obre l'app del teu banc i accepta el pagament. | The Order page while the request waits (§ 7.5) |
+| `bizumTimeLeft(c)` · `bizumMinutesLeft(m)` | Tens {3:58} · Tens {m} minuts | The countdown; what a screen reader hears |
+| `bizumSentTo(p)` | Enviat al {600 00 00 01} | Under it |
+| `bizumMissing` · `bizumMissingHelp` | No m'arriba · Obre l'app del teu banc: el trobaràs a Bizum. Si no hi és, torna-l'hi a enviar o paga amb targeta. | The link and what it opens |
+| `bizumResend` · `bizumRetry` | Tornar a enviar · Tornar-ho a provar | Bizum again: while one waits; after one failed |
+| `bizumLapsed` · `payFailedTitle` · `payStillWaits` | No s'ha acceptat a temps. · No s'ha pogut pagar. · La comanda encara t'espera. | The boxes |
+| `confirming` | Confirmant el pagament… | Back from the bank's page |
+| `lateTitle` · `lateDetail` · `bankRef(r)` | Encara no ens ha arribat. · Si t'han cobrat, no tornis a pagar: arribarà en uns minuts. · Ref. {r} | A minute later |
 | `rowMaking` | La barra la prepara | A row's line while it's made |
 | `rowExpires(m)` | Caduca d'aquí a {m} min | A row's line while it's to pay |
 | `rowCancelledByYou` | L'has cancel·lada tu | A cancelled row's line |
@@ -1894,7 +1988,7 @@ label, `{x}` an amount.
 | `pillSentence(parts)` | {parts, joined by «. »}. | The status region's sentence |
 | `pillMore(c)` | Una comanda més. Obre Comandes. · {c} comandes més. Obre Comandes. | The «+1» disc's name |
 | `bannerSeeShort`, `bannerSee(n)`, `bannerSeePending` | Veure › · Veure la comanda {n} · Veure la comanda | The banner's link and its name |
-| `pillWordToPay` … `pillWordExpired` | Per pagar · En marxa · A la barra! · A punt · De camí · Gaudeix! · Cancel·lada · Caducada | The compact pill's status word, per moment (§ 5.2) |
+| `pillWordToPay` … `pillWordExpired` | Per pagar · Pagant (§ 7.5) · En marxa · A la barra! · A punt · De camí · Gaudeix! · Cancel·lada · Caducada | The compact pill's status word, per moment (§ 5.2) |
 | `notify` | Avisa'm quan sigui llesta | The push row |
 | `notifySub` | Amb una notificació, encara que tanquis l'app | Its sub |
 | `notifyOn` | T'avisarem | Its sub when on |

@@ -131,8 +131,11 @@ export function orderRow(order: Order, context: OrderContext): OrderRowView {
   const live = context.cancelling ? null : pillMoment(order);
   // A payment confirmed on this phone is being made as far as the player knows (the pill says so too).
   const moment: PillMoment | null = live === 'toPay' && context.paidHere ? 'making' : live;
-  const state = moment === null ? pastState(order, context) : openState(order, moment);
-  const hint = moment === null ? pastHint(order, context) : context.paidHere && live === 'toPay' ? O.waitingNumber : openHint(order, moment, context);
+  /** Being paid on the bank's side (P6): «Pagant», with nothing for the player to hurry about. */
+  const paying = moment === 'toPay' && context.paying === true;
+  const open = moment === null ? null : openState(order, moment);
+  const state = open === null ? pastState(order, context) : paying ? { ...open, label: O.pillWordPaying } : open;
+  const hint = moment === null ? pastHint(order, context) : context.paidHere && live === 'toPay' ? O.waitingNumber : paying ? null : openHint(order, moment, context);
   const lines = orderProgress(order).lines.filter((line) => line.state !== 'removed');
   const title = orderTitle(order);
   return {

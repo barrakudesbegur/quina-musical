@@ -40,6 +40,10 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `badge` | The corner's badge (`BarBadge`): only the cart's count (the live order pill owns the orders: `PlayerApp.livePill`) |
 | `placing` | The order being placed: `{ key, paymentChoice, totalCents, count, state: 'sending' \| 'reconnecting' }`, or null |
 | `cancelling`, `paidHere` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it) |
+| `bankFallback` | comandes said the bank can't take payments (P6): «Paga ara» is Stripe's on this page until a payment goes through (`logic/bank-pay.ts payWay`) |
+| `keptPhone`, `bizumPhoneNow(nowMs?)` | The Bizum number kept on this phone; the same while it's fresh (12 h), or null |
+| `bankReturns`, `bizumSent` | Returns from the bank's page by order (`ok` or `ko`, when; kept half an hour), and the last Bizum request's payment and deadline by order |
+| `bankViewOf(order, nowMs)`, `payingKey(nowMs)` | Where an order's payment stands on the bank's side (`bankView`: `waiting`, `lapsed`, `failed`, `confirming`, `late`, or null); the open orders that say «Pagant» now, as one string |
 | `viewing` | The order whose page is on top of the bar drawer (BarDrawer sets it): a cancel or an expiry it shows plays there |
 | `busy` | Placing or paying (`setCheckoutBusy`): the app never reloads into an update then |
 | `publicStream`, `customerStream` | `connecting`, `live`, `retrying`, `stopped` or `closed` |
@@ -54,6 +58,11 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `payLaterAllowed(totalCents)` | «En rebre-ho» allowed: the event allows unpaid orders, within its limits |
 | `setCheckout(patch)`, `setCheckoutBusy(busy)` | The Cistella's choices; a payment in progress (Stripe's sheet, 3-D Secure) |
 | `placeOrder({ handover, paymentChoice, customerName }, { retryWindowMs? })` | One `POST /orders` with the cart's lines and `expectedTotalCents`, nothing read first (call it from Stripe's `confirm`), one Idempotency-Key per order kept across retries; a lost connection is retried with that key for 60 s (or `retryWindowMs`). Returns `{ ok: true, order, payment }` (`payment`: the `clientSecret` for `stripe.confirmPayment`, paying now) or `{ ok: false, refusal: OrderRefusal }` (logic/place.ts: `priceChanged`, `soldOut` (with `variantId` when a variant's stock item ran short), `optionSoldOut` (with `remaining` when its stock item did; logic/checkout.ts `refusedLine` points the Cistella at the line, with «Deixa'n N» or «Canvia»), `unavailable`, `orderingPaused`, `eventNotOpen` with `when`, `unpaidLimitReached`, `amountTooLow` with `minimumCents` (paying now under Stripe's 0,50 €: offer «En rebre-ho», `O.amountTooLow(euro(minimumCents))`), `rateLimited`, `invalid`, `unknownTable`, `blocked`, `cart` (the phone's own check), `busy`, `notSent`, `failed`). Never throws. The first order creates the customer and keeps its token. Paying at handover empties the cart; paying now keeps it until the payment succeeds |
+| `placeOrder(input, { bank: { returnUrl } })` | The same, placed for Redsys (P6): `{ ok: true, order, redirect }` with the bank's page; `providerChanged` (`switched` or `unavailable`) is its own refusal: nothing was created, pay with Stripe |
+| `requestBizum(orderId, phone, returnUrl)` | Asks Bizum for a payment of the order (`phone` in E.164). Returns a `BankNext` (`wait`, `leave` with a URL, `notBizum`, `tooMany`, `badNumber`, `providerChanged`, `changed`, `notSent`, `failed`); a lost connection is sent again with the same key. Never throws |
+| `bankRedirect(orderId, returnUrl)` | Another try on the bank's page: `{ ok: true, url }` or `{ ok: false, next: BankNext }` |
+| `refreshOrder(orderId)` | Reads one order again: the customer's stream doesn't carry payment tries |
+| `rememberPhone(phone)`, `forgetPhone()`, `bankReturned(orderId, 'ok' \| 'ko')`, `forgetReturn(orderId)` | The kept number; a return from the bank's page (the app's `openOrderLink` sets it) |
 | `payOrder(orderId)` | The PaymentIntent for an order awaiting payment («Torna-ho a provar», «Paga»): `{ ok: true, payment }` or `{ ok: false, refusal: 'notSent' \| 'failed' }` |
 | `paymentSucceeded(orderId)` | Stripe confirmed: «Pagada ✓» at once (`paidHere`), the cart it came from emptied |
 | `cancelOrder(orderId)` | Optimistic: in `cancelling` at once; a stale version is read again and retried once; comandes's `forbidden` (ready, or part handed over) is read again to say which; `{ ok: true, order }` or `{ ok: false, refusal: 'ready' \| 'partlyHandedOver' \| 'needsBar' \| 'notSent' \| 'failed' }` (rolled back) |
@@ -132,10 +141,18 @@ Checkout Element (`flow.wallets` says which work here; `flow.walletSlots` mounts
 handover, and a failed payment paid again through `createOnlinePayment`, never a second order. `logic/pay-method.ts`
 (pure) lists «Com pagues?»'s methods and picks the default (Apple Pay, else Google Pay, else the card); the store's
 `payMethod` (`setPayMethod`) is the player's last pick, kept on the phone (`OrderingData.payMethod`, D500). **An order awaiting payment** (the Order page) mounts
-`components/PayOrder.svelte` with `{ store, host, orderId, amountCents, onlegal }` (`amountCents`: `order.money.balanceCents`): the
+`components/PayOrder.svelte` with `{ store, host, orderId, view, nowMs, amountCents, onlegal }` (`view`: `bankViewOf`; `amountCents`: `order.money.balanceCents`): the
 «Com pagues?» (`PayMethods`), «Qui ven i condicions» (`onlegal`: the navigator's `openLegal`), the picked wallet's button or ours, the card form, the failure,
 «Paga · 14,00 €»; paid, the store's
 `paidHere` has it at once and the `paid` cue plays. Review link: `&open=bar&tab=cistella` opens the Cistella.
+
+**Paying on Redsys (P6, UX.md § 7.5):** `logic/bank-pay.ts` (pure) says who takes «Paga ara» (`payWay`), what Bizum's
+answers and comandes's refusals mean (`BankNext`) and where an order's payment stands (`bankView`); `logic/checkout.ts`
+`bankActions` the buttons. `PayFlow.payOnBank()` places the order (or takes the unpaid one) and leaves for the bank's
+page behind the veil (`flow.leaving`, `BankLeaving`); `payWithBizum(phone)` places it and asks Bizum; `wake()` is the
+browser's Back. `pay/bizum-form.svelte.ts` (`BizumForm`) holds the number for `BizumPanel`. The bank's return is the
+router's `order` route with `payment`. Try it: `npm run comandes:mock -- --port 8750 --payment-provider redsys-bizum` (or
+`redsys`); the number's last digit picks Bizum's answer (tools/comandes-mock/README.md).
 
 **Already done here, so the screens don't:** each order's event on the home (UX.md § 5.3: the pill's alert, the
 event's own cue and Android buzz, after the game's quiet window) is the app's (`PlayerApp.orderMoment` over

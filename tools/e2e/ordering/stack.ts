@@ -40,6 +40,8 @@ export const REAL_STRIPE = process.env['ORDERING_E2E_STRIPE'] === 'real';
 export const SHOTS = process.env['ORDERING_E2E_SHOTS'] ?? path.join(REPO, 'tools/e2e/results/ordering-shots');
 /** The Game the cloud plays, with its doors open. */
 export const GAME = 'g-ordering-e2e';
+/** The fake bank's and Bizum's times, short (r-redsys.spec.ts): an answer in 1,5 s, 6 s to accept, a late payment in 3 s. */
+export const BANK = { bizumAnswerMs: 1500, bizumTtlMs: 6000, bizumLapseMs: 9000, payLaterMs: 3000 } as const;
 /** A test-only webhook secret, shared by the mock (it signs) and the cloud (it verifies). */
 export const WEBHOOK_SECRET = `whsec_${Buffer.from('quina-ordering-e2e-webhook-secret').toString('base64')}`;
 /** The player with ordering through the mock (development's hint). */
@@ -104,6 +106,7 @@ export async function startOrderingStack(log: (line: string) => void = console.l
       payments: await startPayments(),
       webhook: { url: `${CLOUD}/hooks/comandes`, secret: WEBHOOK_SECRET, sign: signWebhook },
       webhookRetryDelaysMs: [250, 500, 1000],
+      bank: BANK,
     });
     stops.push(() => mock.close());
 

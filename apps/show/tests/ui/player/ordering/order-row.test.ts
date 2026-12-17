@@ -64,6 +64,12 @@ test('a pickup a member brings instead (D497): comandes’s words as its line', 
   assert.equal(orderRow(order({ ...brought, number: 12, status: 'placed' }), plain).hint, 'Te la portem a la taula B3');
 });
 
+test("being paid on the bank's side (P6): «Pagant», with nothing to hurry about", () => {
+  const row = orderRow(order(awaiting), { ...plain, paying: true });
+  assert.deepEqual([row.state.label, row.state.color, row.hint], ['Pagant', 'orange', null]);
+  assert.equal(orderRow(order(awaiting), { ...plain, paying: true, paidHere: true }).state.label, 'En marxa');
+});
+
 test('an order that’s over: the past word on the palette’s pale fill, with ✓ or ✕, muted when it stopped early', () => {
   const closed = '2026-12-27T20:47:00.000Z'; // 9:47 pm in Begur
   assert.deepEqual(shown(order({ number: 21, ...DELIVERY, status: 'handedOver', closedAt: closed })), ['21', 'snow', 'Lliurada', 'green', false, 'check', '9:47 pm']);
