@@ -1,346 +1,382 @@
-// Load test: 400 simulated phones follow the public feed while a scripted show plays through the real laptop link
-// into the Worker under `wrangler dev`. Midway, every phone drops at once and reconnects with the app's jittered
-// backoff (a 5G blip). It measures what the GameRoom did, checks every phone ends with the cloud's exact public
-// state, and projects a show night against the Workers Free plan's daily limits.
-//   npm run loadtest -- [--phones 400] [--consoles 2] [--rounds 3] [--songs 30] [--song-ms 500] [--report reports/loadtest.md]
-// Consoles connect through the cloud (/ws/console) as the tablet does away from the laptop's hotspot, so the
-// laptop forwards its full event stream (coalesced `state`), as on the night.
-// Local workerd is not Cloudflare's edge: the latencies are this machine's; the counts are what gets billed.
+// The load test: a room of phones against the load test's own cloud (never the night's: target.ts), while a whole night
+// plays in minutes through the real laptop link, with consoles and an online projector listening.
+//   npm run loadtest -- --phones 100                                        on this machine, under `wrangler dev`
+//   npm run loadtest -- --target https://quina-loadtest.barrakudesbegur.org the deployed one (npm run loadtest:cloud -- up)
+// The worst moments, in order: every phone opens the QR at once; every phone loses its signal at once mid-song (half of
+// them without a goodbye, so the cloud still holds their old sockets); and late in the night, with the state at its
+// biggest, every phone does it again. In between phones are looked at and put away all the time, and every round's change
+// and Break sends the whole room for the prices. Ctrl-C ends it at once and still prints what it saw.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PROTOCOL_VERSION } from '@quina/protocol';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import type { GamePlan } from '@quina/protocol';
 import { CloudLink } from '../laptop/link.ts';
 import type { EditionExport, RoomStats } from '../src/api.ts';
-import { LINK } from '../src/config.ts';
-import { followFeed, type PublicChange, type PublicView } from '@quina/protocol';
-import { Backoff } from '../../player/feed/backoff.ts';
-import { JournalBuilder } from '../test/support/journal-builder.ts';
+import { checkDist, DIST, OUT, readKey, writeConfig } from './cloud.ts';
 import { startDevServer, type DevServer } from './dev-server.ts';
-import { fakeRelay, type FakeRelay } from './fake-relay.ts';
-import { FREE_PLAN, projectNight, NIGHT, type Measured } from './model.ts';
-
-/** A scratch folder for this run, removed when it exits. */
-function scratchDir(prefix: string): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  process.once('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
-}
+import { fakeRelay } from './fake-relay.ts';
+import { nightUsage, PLANS, type Usage } from './model.ts';
+import { HttpLog } from './net.ts';
+import { nightMs, playNight, SONGS_PER_ROUND } from './night.ts';
+import { Phone, RoomLog } from './phone.ts';
+import { Screen } from './screens.ts';
+import { LOGOS_DIR, PLAN_FILE, seed } from './seed.ts';
+import { checkTarget, LOADTEST } from './target.ts';
+import { checks, doubts, percentile, verdict, type Numbers } from './verdict.ts';
 
 const args = process.argv.slice(2);
-const option = (name: string, fallback: number): number => {
+const text = (name: string): string | null => {
   const i = args.indexOf(name);
-  return i >= 0 ? Number(args[i + 1]) : fallback;
+  return i >= 0 ? (args[i + 1] ?? null) : null;
 };
-const PHONES = option('--phones', 400);
-const ROUNDS = option('--rounds', 3);
-const SONGS = option('--songs', 30);
-const SONG_MS = option('--song-ms', 500);
-const CONSOLES = option('--consoles', 2);
-const reportIndex = args.indexOf('--report');
-const REPORT = reportIndex >= 0 ? path.resolve(args[reportIndex + 1] as string) : null;
-const v = PROTOCOL_VERSION;
+const number = (name: string, fallback: number): number => {
+  const value = Number(text(name) ?? fallback);
+  if (!Number.isFinite(value) || value < 0) throw new Error(`${name} must be a number`);
+  return value;
+};
+const PHONES = number('--phones', 400);
+const CONSOLES = number('--consoles', 2);
+/** Every phone scans the QR within this long. */
+const ARRIVE_MS = number('--arrive-ms', 2_000);
+const ROUNDS = number('--rounds', 12);
+const LIVE_SONGS = number('--live-songs', 6);
+const SONG_MS = number('--song-ms', 2_500);
+const BREAK_MS = number('--break-ms', 6_000);
+/** Phones that fetch everything a first visit does, the static files too (about 5.5 MB each). */
+const FULL = Math.min(PHONES, number('--full-phones', 20));
+/** Phones looked at again, a minute, for 400: 200 is each one every two minutes, a restless night. */
+const GLANCES_PER_MIN = (number('--glances', 200) * PHONES) / 400;
+const MAX_MS = number('--max-minutes', 20) * 60_000;
+const REPORT = text('--report');
+/** A live song writes about 12 rows the write breaker counts, and it trips at 1,000 a minute (night.ts). */
+if (SONG_MS < 1_500) throw new Error('--song-ms under 1500 would trip the write breaker, which a real night never nears');
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+let aborted: string | null = null;
+const abort = (why: string) => {
+  if (aborted !== null) process.exit(130); // asked twice
+  aborted = why;
+  console.log(`\nstopping: ${why}`);
+};
+process.on('SIGINT', () => abort('Ctrl-C'));
+process.on('SIGTERM', () => abort('SIGTERM'));
 
-// ---- phones ------------------------------------------------------------------------------------------------
-interface PhoneStats {
-  connects: number;
-  snapshots: number;
-  deltas: number;
-  resyncs: number;
-  bytes: number;
-  landingLatencyMs: number[];
+async function waitFor(what: string, ready: () => boolean, timeoutMs = 60_000): Promise<boolean> {
+  for (const deadline = Date.now() + timeoutMs; !ready(); await sleep(50)) {
+    if (aborted !== null) return false;
+    if (Date.now() < deadline) continue;
+    console.log(`  gave up waiting for ${what} after ${String(timeoutMs / 1000)} s`);
+    return false;
+  }
+  return true;
 }
 
-/**
- * One phone on the feed, reconnecting as the app does (apps/player/feed/cloud-feed.ts), with the app's own Backoff: the
- * waits start again only once a connection stayed up a minute from its snapshot (PUBLIC_FEED.reconnectStableMs), a
- * shorter one counts as one more failure, and a socket the cloud cut for flooding (FLOOD_CLOSE) waits the 30 s ceiling.
- */
-class Phone {
-  view: PublicView | null = null;
-  readonly stats: PhoneStats = { connects: 0, snapshots: 0, deltas: 0, resyncs: 0, bytes: 0, landingLatencyMs: [] };
-  private ws: WebSocket | null = null;
-  private readonly backoff = new Backoff();
-  private running = true;
-  connectedAt: number[] = [];
-  readonly url: string;
+type Stats = RoomStats & { writes: { trips: number; lastMinute: { counted: number } } };
 
-  constructor(url: string) {
-    this.url = url;
+/** The GameRoom's counts, read every few seconds: they start again when it restarts, so each life is added up. */
+class StatsWatch {
+  private readonly read: () => Promise<Stats>;
+  private readonly lives = new Map<number, Stats>();
+  private base: Stats | null = null;
+  busiestMinuteRows = 0;
+  constructor(read: () => Promise<Stats>) {
+    this.read = read;
   }
-
-  connect(): void {
-    if (!this.running) return;
-    const ws = new WebSocket(this.url);
-    this.ws = ws;
-    ws.addEventListener('open', () => {
-      this.stats.connects += 1;
-      this.connectedAt.push(Date.now());
-    });
-    ws.addEventListener('message', (event) => {
-      const text = String(event.data);
-      this.stats.bytes += text.length;
-      const message: unknown = JSON.parse(text);
-      const result = followFeed(this.view, message);
-      if (result.kind === 'resync') {
-        this.stats.resyncs += 1;
-        this.view = null;
-        ws.close();
-        return;
-      }
-      if (result.kind !== 'ok') return;
-      this.backoff.up(Date.now()); // the connection proved itself (the first message followed is its snapshot)
-      const m = message as { type: string; changes?: PublicChange[] };
-      if (m.type === 'public.state') this.stats.snapshots += 1;
-      else {
-        this.stats.deltas += 1;
-        for (const change of m.changes ?? []) if (change.kind === 'landed') this.stats.landingLatencyMs.push(Date.now() - change.landing.atMs);
-      }
-      this.view = result.view;
-    });
-    ws.addEventListener('close', (event) => {
-      if (this.ws !== ws || !this.running) return;
-      this.ws = null;
-      this.backoff.ended(Date.now(), event.code);
-      setTimeout(() => this.connect(), this.backoff.next());
-    });
-    ws.addEventListener('error', () => {});
+  async look(): Promise<Stats> {
+    const stats = await this.read();
+    this.base ??= stats;
+    this.lives.set(stats.sinceMs, stats);
+    if (stats !== this.base) this.busiestMinuteRows = Math.max(this.busiestMinuteRows, stats.writes.lastMinute.counted);
+    return stats;
   }
-
-  /** The network drops: the socket dies and the app reconnects as usual. */
-  drop(): void {
-    this.view = null;
-    this.ws?.close();
+  get restarts(): number {
+    return this.lives.size - 1;
   }
-
-  stop(): void {
-    this.running = false;
-    this.ws?.close();
+  sum(of: (stats: Stats) => number): number {
+    return [...this.lives.values()].reduce((sum, s) => sum + of(s), 0) - (this.base ? of(this.base) : 0);
   }
-
-  get open(): boolean {
-    return this.ws?.readyState === WebSocket.OPEN && this.view !== null;
-  }
-}
-
-// ---- the scripted show -----------------------------------------------------------------------------------
-/** A state as the engine sends it; `spinning` while a transition is in flight (the cloud stops the Spin without one). */
-function state(interval: { nextRound: number } | null, spinning = false): unknown {
-  const now = Date.now();
-  return {
-    v,
-    type: 'state',
-    next: { songId: 1, title: 'private', artist: 'private' },
-    possibleWinners: { line: [], bingo: [] },
-    pause: null,
-    interval: interval ? { sinceMs: now, nextRound: interval.nextRound, guideEndMs: now + 600_000 } : null,
-    schedule: { roundEndMs: now + 1_000_000, gameEndMs: now + 3 * 3_600_000, roundDriftSec: 0, gameDriftSec: 0 },
-    transition: spinning ? { id: 'spin', recipe: 'R1', phase: 'early', to: 0, landAtMs: now + 1000 } : null,
-    suspense: null,
-  };
-}
-
-async function playShow(relay: FakeRelay, storm: () => Promise<void>): Promise<JournalBuilder> {
-  const b = new JournalBuilder(`load-${Date.now().toString(36)}`, Date.now(), Date.now);
-  let emitted = 0;
-  // Live: each entry goes out once, as the engine emits it.
-  const sent = () => {
-    relay.journal(b.entries.slice(emitted));
-    emitted = b.entries.length;
-  };
-  b.cards('1-400').settings();
-  sent();
-  for (let round = 1; round <= ROUNDS; round++) {
-    b.startRound(round % 4 === 0 ? 'special' : 'normal');
-    relay.emit({ v, type: 'shuffle.scheduled', round, kind: 'normal', startAtMs: Date.now(), endAtMs: Date.now() + 1000, songCount: 77 });
-    sent();
-    for (let song = 0; song < SONGS; song++) {
-      const start = Date.now();
-      relay.emit({ v, type: 'transition.scheduled', id: `t${round}-${song}`, to: 0, drum: { removeId: null, targetId: 0, minLaps: 1 }, spinStartAtMs: start, landAtMs: start + SONG_MS * 0.8 });
-      // The engine sends a state after every change: several per song, which the link coalesces (at most 4 a second).
-      for (let i = 0; i < 4; i++) {
-        relay.emit(state(null, true));
-        await sleep(SONG_MS * 0.2);
-      }
-      if (song % 10 === 0) relay.emit({ v, type: 'engine.health', atMs: Date.now(), outputLatencyMs: 10, baseLatencyMs: 5, contextState: 'running', decodedMB: 100, jsHeapMB: 50, longTasks: 0, holdMusic: null });
-      b.land(1);
-      sent();
-      relay.emit({ v, type: 'transition.landed', id: `t${round}-${song}`, songId: 0, position: song, atMs: Date.now() });
-      if (round === 2 && song === Math.floor(SONGS / 2)) await storm();
-      if (song === Math.floor((SONGS * 2) / 3)) {
-        const claim = b.claim(17 + round, 'line');
-        b.scene('check');
-        sent();
-        relay.emit({ v, type: 'check.scheduled', check: { claimId: claim, cardId: 17 + round, kind: 'line', outcome: 'complete', row: 0, otherRows: [], steps: [], startAtMs: Date.now(), endAtMs: Date.now() + 1000 } });
-        b.decide(claim, 'valid').confirmLine().scene('celebration').scene('play');
-        sent();
-      }
-    }
-    const bingo = b.claim(100 + round, 'bingo');
-    b.scene('check').decide(bingo, 'valid').scene('celebration').scene('interval', round + 1);
-    sent();
-    relay.emit(state({ nextRound: round + 1 }));
-    await sleep(LINK.stateEveryMs * 2);
-  }
-  return b;
-}
-
-// ---- run ---------------------------------------------------------------------------------------------------
-const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
-
-function percentile(values: number[], p: number): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] as number;
-}
-
-async function waitFor(what: string, check: () => boolean, timeoutMs = 60_000): Promise<number> {
-  const start = Date.now();
-  while (!check()) {
-    if (Date.now() - start > timeoutMs) throw new Error(`timed out waiting for ${what}`);
-    await sleep(50);
-  }
-  return Date.now() - start;
 }
 
 async function main(): Promise<void> {
-  console.log(`load test: ${PHONES} phones, ${ROUNDS} rounds × ${SONGS} songs at ${SONG_MS} ms`);
-  const server: DevServer = await startDevServer();
-  const relay = await fakeRelay();
-  const link = new CloudLink({
-    relayUrl: relay.url,
-    cloudUrl: `${server.ws}/ws/show`,
-    cloudHeaders: {},
-    dataDir: scratchDir('quina-load-'),
-    clientId: 'laptop-load',
-    log: () => {},
-  });
-  const phones = Array.from({ length: PHONES }, (_, i) => new Phone(`${server.ws}/feed?cards=${(i % 400) + 1},${((i * 7) % 400) + 1}`));
-  const consoles = Array.from({ length: CONSOLES }, (_, i) => ({ id: `Tauleta-${i + 1}`, ws: null as WebSocket | null, messages: 0, bytes: 0, types: new Set<string>() }));
-  let stormReconnectMs = 0;
-  let stormSpreadMs = 0;
+  const target = text('--target');
+  let server: DevServer | null = null;
+  let origin: string;
+  let key: string;
+  if (target === null) {
+    checkDist(DIST);
+    key = 'local';
+    server = await startDevServer({
+      configPath: writeConfig({ databaseId: 'local', dist: DIST }),
+      // Without the dev bypass: the private routes open with the run's key only, as on the deployed one.
+      vars: { LOADTEST_KEY: key, ACCESS_DEV: 'false', ORDERING_DEV_HOSTS: 'false' },
+    });
+    origin = server.http;
+  } else {
+    const checked = checkTarget(target);
+    if (!checked.ok) throw new Error(checked.error);
+    if (!checked.local && showIsOn()) throw new Error('the show is running on this Mac (its relay listens on 5174): this test would take its line and its processor. Run it after the show.');
+    origin = checked.origin;
+    key = readKey();
+  }
   try {
-    link.start();
-    await waitFor('the link', () => link.status().cloud === 'online');
-    for (const c of consoles) {
-      const ws = new WebSocket(`${server.ws}/ws/console`);
-      c.ws = ws;
-      ws.addEventListener('open', () => ws.send(JSON.stringify({ v, type: 'hello', role: 'tablet', clientId: c.id })));
-      ws.addEventListener('message', (event) => {
-        const text = String(event.data);
-        c.messages += 1;
-        c.bytes += text.length;
-        c.types.add((JSON.parse(text) as { type: string }).type);
-      });
-    }
-    if (CONSOLES > 0) await waitFor('the consoles', () => link.status().consoles === CONSOLES);
-    const connectStart = Date.now();
-    for (const [i, phone] of phones.entries()) {
-      phone.connect();
-      if (i % 50 === 49) await sleep(100); // phones arrive over ~1 s, as doors open
-    }
-    const connectMs = await waitFor('every phone to connect', () => phones.every((p) => p.open));
-    console.log(`  ${PHONES} phones connected in ${connectMs + (Date.now() - connectStart - connectMs)} ms`);
-
-    const storm = async () => {
-      console.log('  storm: every phone drops at once');
-      const at = Date.now();
-      for (const phone of phones) phone.drop();
-      stormReconnectMs = await waitFor('every phone back after the storm', () => phones.every((p) => p.open));
-      const back = phones.map((p) => (p.connectedAt.at(-1) ?? at) - at);
-      stormSpreadMs = Math.max(...back) - Math.min(...back);
-      console.log(`  storm: all back in ${stormReconnectMs} ms (spread over ${stormSpreadMs} ms)`);
-    };
-    const show = await playShow(relay, storm);
-    await waitFor('the cloud to have the whole journal', () => link.status().ackSeq === show.entries.length);
-    await sleep(1000);
-
-    const stats = (await (await fetch(`${server.http}/api/stats`)).json()) as RoomStats;
-    const exported = (await (await fetch(`${server.http}/api/export`)).json()) as EditionExport;
-    const expected = JSON.stringify(exported.publicState);
-    const matching = phones.filter((p) => JSON.stringify(p.view?.state) === expected).length;
-    const totals = phones.reduce(
-      (t, p) => ({
-        connects: t.connects + p.stats.connects,
-        snapshots: t.snapshots + p.stats.snapshots,
-        deltas: t.deltas + p.stats.deltas,
-        resyncs: t.resyncs + p.stats.resyncs,
-        bytes: t.bytes + p.stats.bytes,
-      }),
-      { connects: 0, snapshots: 0, deltas: 0, resyncs: 0, bytes: 0 },
-    );
-    const latencies = phones.flatMap((p) => p.stats.landingLatencyMs);
-    const songs = ROUNDS * SONGS;
-    const journal = exported.games.find((g) => g.gameId === exported.currentGameId)?.entries.length ?? 0;
-    const linkMessages = stats.messagesIn - stats.phoneMessagesIn;
-
-    const measured: Measured = {
-      songs,
-      journalEntries: journal,
-      linkMessagesPerSong: linkMessages / songs,
-      rowsWrittenPerSong: stats.rowsWritten / songs,
-      rowsReadPerSong: stats.rowsRead / songs,
-      broadcastsPerSong: stats.broadcasts / songs,
-      bytesPerPhonePerSong: totals.bytes / PHONES / songs,
-      snapshotBytes: JSON.stringify(exported.publicState).length,
-    };
-    const night = projectNight(measured, NIGHT);
-
-    const lines = [
-      `# Cloud load test, ${new Date().toISOString().slice(0, 10)}`,
-      '',
-      `${PHONES} simulated phones followed the public feed while a scripted show played ${ROUNDS} rounds × ${SONGS} songs (a landing every ${SONG_MS} ms) through the real laptop link into the Worker under \`wrangler dev\` (workerd, the real wrangler.jsonc). In round 2 every phone dropped at once and came back with the app's jittered backoff. Produced by \`npm run loadtest\` (loadtest/run.ts); the projection model is loadtest/model.ts.`,
-      '',
-      '## What happened',
-      '',
-      '| | |',
-      '|---|---|',
-      `| Phones that ended with exactly the cloud's public state | **${matching} / ${PHONES}** |`,
-      `| Gaps seen by phones (a delta out of order → resync) | ${totals.resyncs} |`,
-      `| Phone connections (first + after the storm) | ${totals.connects} (GameRoom accepted ${stats.phonesAccepted}) |`,
-      `| Storm: every phone back after | ${(stormReconnectMs / 1000).toFixed(1)} s, reconnections spread over ${(stormSpreadMs / 1000).toFixed(1)} s |`,
-      `| Landing → phone (local machine) | median ${percentile(latencies, 50)} ms, p95 ${percentile(latencies, 95)} ms, max ${percentile(latencies, 100)} ms |`,
-      `| Journal entries in the cloud | ${journal} of ${show.entries.length} (${stats.uploads} uploads, ${stats.duplicates} duplicates, ${stats.conflicts} conflicts, ${stats.refused} refused) |`,
-      `| Messages from the laptop | ${linkMessages} (${measured.linkMessagesPerSong.toFixed(1)} per song) |`,
-      `| Messages from phones | ${stats.phoneMessagesIn} |`,
-      `| Messages to phones and consoles | ${stats.messagesOut} (${stats.broadcasts} broadcasts to phones) |`,
-      `| Consoles through the cloud | ${CONSOLES}: ${consoles.map((c) => c.messages).join(', ')} messages each (${consoles.map((c) => kb(c.bytes)).join(', ')}), of types ${[...(consoles[0]?.types ?? [])].sort().join(', ') || 'none'} |`,
-      `| SQLite rows written / read | ${stats.rowsWritten} / ${stats.rowsRead} (${measured.rowsWrittenPerSong.toFixed(2)} written per song) |`,
-      `| Data per phone | ${(totals.bytes / PHONES / 1024).toFixed(1)} KB for ${songs} songs; the full public state is ${(measured.snapshotBytes / 1024).toFixed(1)} KB |`,
-      '',
-      `## A show night against the Free plan (per day, resetting 00:00 UTC)`,
-      '',
-      `Assumptions: ${NIGHT.phones} phones, ${NIGHT.hours} h of show, ${NIGHT.rounds} rounds × ${NIGHT.songsPerRound} songs, each phone reconnecting ${NIGHT.reconnectsPerPhonePerHour} times an hour (screen locks, network changes; worst case ${NIGHT.worstReconnectsPerPhonePerHour}), ${NIGHT.adminRequests} admin API calls, plus a same-day rehearsal of ${NIGHT.rehearsalPhones} phones for ${NIGHT.rehearsalHours} h. The per-song costs are the measured ones above.`,
-      '',
-      '| Limit | Free plan | Show night | Worst case | Used (worst) |',
-      '|---|---|---|---|---|',
-      ...night.rows.map((r) => `| ${r.label} | ${r.limit.toLocaleString('en')} | ${Math.round(r.typical).toLocaleString('en')} | ${Math.round(r.worst).toLocaleString('en')} | ${((r.worst / r.limit) * 100).toFixed(1)}% |`),
-      '',
-      ...night.notes.map((n) => `- ${n}`),
-      '',
-      `Free plan limits as published by Cloudflare (Durable Objects pricing and Workers limits pages, read ${new Date().toISOString().slice(0, 10)}): ${FREE_PLAN.source}`,
-      '',
-    ];
-    const report = lines.join('\n');
-    console.log(`\n${report}`);
-    if (REPORT) {
-      fs.mkdirSync(path.dirname(REPORT), { recursive: true });
-      fs.writeFileSync(REPORT, report);
-      console.log(`report written to ${path.relative(process.cwd(), REPORT)}`);
-    }
-    const ok = matching === PHONES && totals.resyncs === 0 && journal === show.entries.length && stats.conflicts === 0 && stats.refused === 0;
-    if (!ok) {
-      console.error('LOAD TEST FAILED: see the table above');
-      process.exitCode = 1;
-    }
+    await test(origin, { [LOADTEST.keyHeader]: key }, server !== null);
   } finally {
+    await server?.stop();
+  }
+}
+
+/** The night's relay listens on this Mac (asked of the system, never connected to). */
+function showIsOn(): boolean {
+  try {
+    return execFileSync('lsof', ['-nP', '-iTCP:5174', '-sTCP:LISTEN', '-t'], { encoding: 'utf8' }).trim() !== '';
+  } catch {
+    return false; // lsof exits 1 when nothing listens
+  }
+}
+
+async function test(origin: string, headers: Record<string, string>, local: boolean): Promise<void> {
+  const get = async <T>(at: string): Promise<T> => {
+    const response = await fetch(`${origin}${at}`, { headers });
+    if (!response.ok) throw new Error(`GET ${at}: ${String(response.status)} ${(await response.text()).slice(0, 200)}`);
+    return (await response.json()) as T;
+  };
+  // Only ever the load test's own cloud, and one that can't reach comandes.
+  const health = await get<{ edition: string }>('/api/health');
+  if (health.edition !== LOADTEST.edition) throw new Error(`${origin} serves edition ${health.edition}, not the load test's ${LOADTEST.edition}: refused`);
+  if ((await get<{ enabled: boolean }>('/ordering.json')).enabled) throw new Error('this cloud has ordering on, so its prices come from comandes: refused');
+
+  const plan = JSON.parse(fs.readFileSync(PLAN_FILE, 'utf8')) as GamePlan;
+  const rounds = plan.rounds.slice(0, ROUNDS);
+  console.log(`load test of ${origin}: ${String(PHONES)} phones, ${String(rounds.length)} rounds, about ${String(Math.ceil((nightMs(rounds.length, { liveSongs: LIVE_SONGS, songMs: SONG_MS, breakMs: BREAK_MS }) + 120_000) / 60_000))} minutes. Ctrl-C stops it.`);
+  const seeded = await seed(origin, headers, text('--logos') ?? LOGOS_DIR);
+  console.log(`  the plan is in: ${String(seeded.rounds)} rounds, ${String(seeded.logos)} sponsors' logos (${mb(seeded.logoBytes)})`);
+
+  const room = new RoomLog();
+  /** On the logos' addresses, so the edge has none of them yet, as a data centre no phone has used. */
+  const run = Date.now().toString(36);
+  const log = new HttpLog();
+  const pressed = new Map<string, number>();
+  const pressMs: number[] = [];
+  const relay = await fakeRelay((message) => {
+    const at = pressed.get(String((message as { reqId?: unknown } | null)?.reqId));
+    if (at !== undefined) pressMs.push(performance.now() - at);
+  });
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-load-'));
+  const link = new CloudLink({ relayUrl: relay.url, cloudUrl: `${origin.replace(/^http/, 'ws')}/ws/show`, cloudHeaders: headers, dataDir, clientId: 'laptop-load', log: () => {} });
+  const cards = Array.from({ length: 798 }, (_, i) => (i < 450 ? i + 1 : i + 50)); // 2026's: 1–450 and 500–847
+  const card = (i: number) => cards[(i * 7) % cards.length] as number;
+  // Two to four cards a phone; one in ten shows PNG logos (an old browser), the rest JPEG XL.
+  const phones = Array.from({ length: PHONES }, (_, i) => new Phone({ origin, cards: Array.from({ length: 2 + (i % 3) }, (_, k) => card(i * 4 + k)), room, http: log, run, full: i % Math.max(1, Math.round(PHONES / Math.max(1, FULL))) === 0 && FULL > 0, jxl: i % 10 !== 9 }));
+  const screens = [...Array.from({ length: CONSOLES }, (_, i) => new Screen('console', `Tauleta-${String(i + 1)}`, origin, headers, log)), new Screen('projector', 'screen-1', origin, headers, log)];
+  const stats = new StatsWatch(() => get<Stats>('/api/stats'));
+  const lag = monitorEventLoopDelay({ resolution: 10 });
+  const timers: NodeJS.Timeout[] = [];
+  const startedAt = Date.now();
+  const online = () => phones.filter((p) => p.online).length;
+  let journalSent = 0;
+
+  try {
+    timers.push(setTimeout(() => abort(`past ${String(MAX_MS / 60_000)} minutes`), MAX_MS));
+    link.start();
+    if (!(await waitFor('the laptop\'s link', () => link.status().cloud === 'online'))) throw new Error('the laptop\'s link never got in');
+    for (const screen of screens) screen.start();
+    await waitFor('the consoles and the projector', () => screens.every((s) => s.ready));
+    await stats.look();
+    lag.enable();
+    timers.push(setInterval(() => void stats.look().catch(() => {}), 5_000));
+    timers.push(
+      setInterval(() => {
+        const screen = screens[Math.floor(Math.random() * CONSOLES)];
+        const reqId = screen?.kind === 'console' ? screen.press() : null;
+        if (reqId) pressed.set(reqId, performance.now());
+      }, 3_000),
+    );
+
+    console.log(`  the doors: ${String(PHONES)} phones open the QR within ${String(ARRIVE_MS / 1000)} s`);
+    await Promise.all(phones.map(async (phone, i) => {
+      await sleep((i / PHONES) * ARRIVE_MS);
+      if (aborted === null) await phone.open();
+    }));
+    await waitFor('every phone', () => online() === PHONES);
+    console.log(`  ${String(online())} phones in: p50 ${ms(room.doorsMs, 50)}, p95 ${ms(room.doorsMs, 95)}, the last ${ms(room.doorsMs, 100)}`);
+    if (aborted === null && online() < PHONES / 2) abort('fewer than half the phones got in');
+    // Phones are looked at and put away; a quarter of the time the browser has to load the page again.
+    let restless = true;
+    timers.push(
+      setInterval(() => {
+        const phone = phones[Math.floor(Math.random() * PHONES)];
+        if (!restless || !phone?.online) return;
+        if (Math.random() < 0.25) void phone.reload();
+        else void phone.glance(2_000 + Math.random() * 8_000);
+      }, 60_000 / Math.max(1, GLANCES_PER_MIN)),
+    );
+    await waitFor('every phone\'s logos', () => phones.every((p) => p.imagesKept), 240_000);
+    console.log(`  every phone has the sponsors' logos, ${String(Math.round((Date.now() - startedAt) / 1000))} s in`);
+
+    const storm = async (why: string) => {
+      console.log(`  ${why}`);
+      restless = false;
+      const before = room.backMs.length;
+      const dropping = phones.filter((p) => p.online);
+      for (const [i, phone] of dropping.entries()) phone.drop(i % 2 === 0);
+      await waitFor('every phone back', () => room.backMs.length - before >= dropping.length);
+      const back = room.backMs.slice(before);
+      console.log(`    ${String(back.length)} of ${String(dropping.length)} back: p50 ${ms(back, 50)}, p95 ${ms(back, 95)}, the last ${ms(back, 100)}`);
+      restless = true;
+    };
+    const half = Math.floor(LIVE_SONGS / 2);
+    const night = await playNight({
+      relay, plan: { rounds }, liveSongs: LIVE_SONGS, songMs: SONG_MS, breakMs: BREAK_MS,
+      sent: (what) => room.sent(what),
+      aborted: () => aborted !== null,
+      afterLanding: async (round, song) => {
+        if (song === 0) console.log(`  round ${String(round)}: ${String(online())} phones on`);
+        if (song !== half) return;
+        if (round === Math.min(3, rounds.length)) await storm('every phone loses its signal at once, mid-song');
+        else if (round === rounds.length) await storm('again, late in the night, the state at its biggest');
+      },
+    });
+    journalSent = night.entries.length;
+    restless = false;
+    await waitFor('the cloud to have the whole journal', () => link.status().ackSeq === night.entries.length);
+    await waitFor('every phone on again', () => online() === PHONES, 45_000);
+    await sleep(2_000);
+  } finally {
+    // Read before anything closes; a cloud that no longer answers leaves what was seen so far.
+    for (const timer of timers) clearInterval(timer);
+    lag.disable();
+    await stats.look().catch(() => null);
+    const exported = await get<EditionExport>('/api/export').catch(() => null);
+    const expected = JSON.stringify(exported?.publicState);
+    const current = exported?.games.find((g) => g.gameId === exported.currentGameId);
+    const failures = [...log.failures, ...room.connectFailures];
+    const count = (source: string) => failures.filter((f) => f.source === source).length;
+    const numbers: Numbers = {
+      phones: PHONES,
+      matching: phones.filter((p) => JSON.stringify(p.view?.state) === expected).length,
+      resyncs: room.resyncs,
+      requests: [...log.kinds.values()].reduce((sum, k) => sum + k.count, 0) + room.connects + room.connectFailures.length,
+      failures: { ours: count('ours'), cloudflare: count('cloudflare'), network: count('network') },
+      dropped: [...room.dropped.values()].reduce((a, b) => a + b, 0),
+      doorsMs: room.doorsMs,
+      backMs: room.backMs,
+      landMs: room.latencies('land'),
+      spinMs: room.latencies('spin'),
+      pressMs,
+      journal: { sent: journalSent, stored: current?.entries.length ?? 0, gaps: stats.sum((s) => s.gaps), conflicts: stats.sum((s) => s.conflicts), refused: stats.sum((s) => s.refused) },
+      floodsClosed: stats.sum((s) => s.floodsClosed),
+      breakerTrips: stats.sum((s) => s.writes.trips),
+      busiestMinuteRows: stats.busiestMinuteRows,
+      restarts: stats.restarts,
+      driverLagMs: lag.percentile(99) / 1e6,
+    };
     for (const phone of phones) phone.stop();
-    for (const c of consoles) c.ws?.close();
+    for (const screen of screens) screen.stop();
     link.stop();
     await relay.close();
-    await server.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+
+    const report = write({ origin, local, numbers, room, log, stats, screens, rounds: rounds.length, minutes: (Date.now() - startedAt) / 60_000, snapshotBytes: expected?.length ?? 0, logos: seeded.logos });
+    console.log(`\n${report}`);
+    fs.mkdirSync(OUT, { recursive: true });
+    const raw = path.join(OUT, `run-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+    fs.writeFileSync(raw, JSON.stringify({ origin, aborted, numbers, failures: failures.slice(0, 1_000), dropped: [...room.dropped], http: [...log.kinds].map(([kind, k]) => ({ kind, ...k })) }));
+    console.log(`raw numbers: ${raw}`);
+    if (REPORT !== null) fs.writeFileSync(path.resolve(REPORT), report);
+    process.exitCode = aborted === null && verdict(numbers) === 'PASS' ? 0 : 1;
   }
+}
+
+const mb = (bytes: number): string => `${(bytes / 1e6).toFixed(1)} MB`;
+const ms = (values: readonly number[], p: number): string => (values.length === 0 ? 'none' : `${Math.round(percentile(values, p)).toLocaleString('en')} ms`);
+const spread = (values: readonly number[]): string => `${ms(values, 50)} / ${ms(values, 95)} / ${ms(values, 99)} / ${ms(values, 100)}`;
+const count = (n: number): string => Math.round(n).toLocaleString('en');
+
+/** The most /card-prices.json requests the edge's cache didn't have in any one second. */
+function burst(log: HttpLog): number {
+  const at = log.kinds.get('/card-prices.json')?.missedAtMs ?? [];
+  return Math.max(0, ...at.map((start) => at.filter((t) => t >= start && t - start <= 1_000).length));
+}
+
+interface Run {
+  origin: string;
+  local: boolean;
+  numbers: Numbers;
+  room: RoomLog;
+  log: HttpLog;
+  stats: StatsWatch;
+  screens: readonly Screen[];
+  rounds: number;
+  minutes: number;
+  snapshotBytes: number;
+  logos: number;
+}
+
+function write({ origin, local, numbers: n, room, log, stats, screens, rounds, minutes, snapshotBytes, logos }: Run): string {
+  const songs = Math.max(1, rounds * LIVE_SONGS);
+  const caughtUp = rounds * (SONGS_PER_ROUND - LIVE_SONGS); // each wrote its journal row only
+  const rowsWritten = stats.sum((s) => s.rowsWritten);
+  const linkMessages = stats.sum((s) => s.messagesIn - s.phoneMessagesIn);
+  const media = log.kinds.get('logo /media/*');
+  const night = nightUsage({ rowsPerSong: Math.max(0, rowsWritten - caughtUp) / songs, linkMessagesPerSong: linkMessages / songs, logos, logoMissShare: media ? 1 - media.edgeHits / media.count : 0 });
+  const rows: [string, keyof Usage][] = [['Worker requests', 'workerRequests'], ['GameRoom requests', 'doRequests'], ['GameRoom time, GB-s', 'durationGBs'], ['Rows written', 'rowsWritten']];
+  const reasons = new Map<string, number>();
+  for (const f of [...log.failures, ...room.connectFailures]) {
+    const what = `${f.source}: ${String(f.status)} ${f.detail}`;
+    reasons.set(what, (reasons.get(what) ?? 0) + 1);
+  }
+  const unsure = doubts(n);
+  return [
+    `# Cloud load test, ${new Date().toISOString().slice(0, 10)}: ${aborted === null ? verdict(n) : `stopped (${aborted})`}`,
+    '',
+    `${String(n.phones)} phones against ${local ? '`wrangler dev` on this machine (its times are this machine\'s; its counts are what Cloudflare would bill)' : origin}, ${String(rounds)} rounds in ${minutes.toFixed(1)} minutes, with ${String(CONSOLES)} consoles and an online projector. Produced by \`npm run loadtest\` (loadtest/run.ts).`,
+    ...(unsure.length > 0 ? ['', `**It proves nothing either way:** ${unsure.join('; ')}.`] : []),
+    '',
+    '## The limits',
+    '',
+    '| | Got | Limit | | Why this limit |',
+    '|---|---|---|---|---|',
+    ...checks(n).map((c) => `| ${c.what} | ${c.got} | ${c.limit} | ${c.ok ? 'ok' : '**FAIL**'} | ${c.why} |`),
+    '',
+    '## Times (p50 / p95 / p99 / the slowest)',
+    '',
+    '| | |',
+    '|---|---|',
+    `| Doors: QR opened → page and live state | ${spread(n.doorsMs)} |`,
+    `| A feed connection → its snapshot (all ${count(room.connects)}) | ${spread(room.connectMs)} |`,
+    `| A page loaded again → live state | ${spread(room.reloadMs)} |`,
+    `| After a drop, back on | ${spread(n.backMs)} |`,
+    `| Landing → phone (${count(n.landMs.length)} heard) | ${spread(n.landMs)} |`,
+    `| The same landing, first phone to last | ${spread(room.spreads())} |`,
+    `| Spin → phone | ${spread(n.spinMs)} |`,
+    `| A presenter's press → the show | ${spread(n.pressMs)} |`,
+    `| The projector's clock, there and back | ${spread(screens.flatMap((s) => s.pongMs))} |`,
+    `| This machine's event loop, late by p99 | ${Math.round(n.driverLagMs).toString()} ms |`,
+    '',
+    '## Requests',
+    '',
+    '| | Requests | Runs our Worker | From the edge\'s cache | MB | p50 / p95 / p99 / the slowest |',
+    '|---|---|---|---|---|---|',
+    ...[...log.kinds].sort((a, b) => b[1].count - a[1].count).map(([kind, k]) => `| ${kind} | ${count(k.count)} | ${k.worker ? 'yes' : 'no'} | ${k.worker ? count(k.edgeHits) : ''} | ${(k.bytes / 1e6).toFixed(1)} | ${spread(k.ms)} |`),
+    '',
+    `- Feed: ${count(room.connects)} connections, ${count(room.deltas)} updates, ${mb(room.feedBytes)} of JSON; the public state ends at ${(snapshotBytes / 1024).toFixed(0)} KB.`,
+    `- Sockets dropped by themselves, by close code: ${[...room.dropped].map(([code, c]) => `${String(code)} × ${String(c)}`).join(', ') || 'none'}.`,
+    `- The prices: at most ${String(burst(log))} requests in one second that the edge's cache didn't have. On the night each of those asks comandes for its menu.`,
+    `- Failures: ${[...reasons].map(([what, c]) => `${what} × ${String(c)}`).join('; ') || 'none'}.`,
+    `- Screens: ${screens.map((s) => `${s.clientId} ${count(s.messages)} messages (${mb(s.bytes)}), ${String(s.drops)} drops`).join('; ')}.`,
+    `- GameRoom: ${count(rowsWritten)} rows written (${String(caughtUp)} of them the rounds' fast-forwards), ${count(stats.sum((s) => s.rowsRead))} read, ${count(linkMessages)} messages in, ${count(stats.sum((s) => s.messagesOut))} out, ${count(stats.sum((s) => s.phonesAccepted))} phones accepted.`,
+    '',
+    '## A whole night at this cost',
+    '',
+    '400 phones for 4 hours, 12 rounds of 45 songs, each phone looked at again 12 times an hour (assumptions: loadtest/model.ts).',
+    '',
+    '| | A night | Workers Paid includes, a month | Workers Free allows, a day |',
+    '|---|---|---|---|',
+    ...rows.map(([label, k]) => `| ${label} | ${count(night[k])} | ${count(PLANS.paidMonth[k])} | ${count(PLANS.freeDay[k])}${night[k] > PLANS.freeDay[k] ? ' **(over)**' : ''} |`),
+    '',
+  ].join('\n');
 }
 
 await main();

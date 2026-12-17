@@ -13,6 +13,8 @@ proposals/
 # A test copy of wrangler.jsonc without the R2 binding (loadtest/dev-server.ts).
 wrangler.no-media-test.*.jsonc
 wrangler.media-test.jsonc
+# The load test's own config, written from wrangler.jsonc (loadtest/cloud.ts).
+wrangler.loadtest.jsonc
 # Built by `npm run assets`: the UI build and the album covers never go into the public repo.
 dist/
 .assets-cache/

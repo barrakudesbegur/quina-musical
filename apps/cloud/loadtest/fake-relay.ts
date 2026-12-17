@@ -8,15 +8,19 @@ const v = PROTOCOL_VERSION;
 
 export type FakeRelay = Awaited<ReturnType<typeof fakeRelay>>;
 
-/** Start one on a free port. */
-export async function fakeRelay() {
+/** Start one on a free port. `onMessage` hears each message as it arrives (the load test times the consoles' commands). */
+export async function fakeRelay(onMessage: (message: unknown) => void = () => {}) {
   const port = await freePort();
   const server = new WebSocketServer({ port, host: '127.0.0.1' });
   const clients = new Set<ServerSocket>();
   const received: unknown[] = [];
   server.on('connection', (socket) => {
     clients.add(socket);
-    socket.on('message', (data) => received.push(JSON.parse(String(data))));
+    socket.on('message', (data) => {
+      const message: unknown = JSON.parse(String(data));
+      received.push(message);
+      onMessage(message);
+    });
     socket.on('close', () => clients.delete(socket));
   });
   await new Promise((resolve) => server.once('listening', resolve));

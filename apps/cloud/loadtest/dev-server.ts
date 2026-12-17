@@ -34,9 +34,10 @@ export async function freePort(): Promise<number> {
  * Start `wrangler dev`; resolves once /api/health answers. `port` lets a test start it on a port chosen earlier.
  * `media` keeps the R2 binding (a local bucket) for the media sync; without it the Worker runs as a cloud with no
  * bucket. `assets` serves another static folder than dist/. `vars` are more bindings (test-only secrets among them),
- * as `--var` passes them, so a test never depends on a .dev.vars file.
+ * as `--var` passes them, so a test never depends on a .dev.vars file. `configPath` runs another wrangler config than
+ * wrangler.jsonc's (the load test's, loadtest/cloud.ts): its own file, never removed here.
  */
-export async function startDevServer({ port, persistTo, media = false, assets, vars = {} }: { port?: number; persistTo?: string; media?: boolean; assets?: string; vars?: Record<string, string> } = {}): Promise<DevServer> {
+export async function startDevServer({ port, persistTo, media = false, assets, vars = {}, configPath }: { port?: number; persistTo?: string; media?: boolean; assets?: string; vars?: Record<string, string>; configPath?: string } = {}): Promise<DevServer> {
   const chosen = port ?? (await freePort());
   const inspector = await freePort(); // its own debugger port, so several dev servers can run at once (parallel tests)
   const state = persistTo ?? fs.mkdtempSync(path.join(os.tmpdir(), 'quina-cloud-'));
@@ -51,7 +52,10 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
   const configFile: string[] = [];
   /** Config copies written for this server, removed when it stops. */
   const copies: string[] = [];
-  if (!media) {
+  if (configPath) {
+    configFile.push('--config', configPath);
+    config.push(...configFile);
+  } else if (!media) {
     // A copy of wrangler.jsonc beside it (its paths stay right) without the R2 binding: most tests run without
     // the bucket, as a cloud that has none (the sync answers 503).
     // One per dev server: tests start several at once.
@@ -66,12 +70,11 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
   }
   // Another static folder than dist/ (tools/e2e assembles its own build, so a deploy's dist/ is never touched).
   if (assets) config.push('--assets', assets);
-  for (const [name, value] of Object.entries(vars)) config.push('--var', `${name}:${value}`);
   const wranglerEnv = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
   // quina-ordering's tables in the local D1 (the order pushes, and the phones' /ordering.json the GameRoom mirrors):
   // without them /ordering.json answers 503 and the GameRoom retries its mirror on the alarm. Applying twice is harmless.
   try {
-    execFileSync(process.execPath, [wrangler, 'd1', 'migrations', 'apply', 'quina-ordering', '--local', ...configFile, '--persist-to', state], { cwd: ROOT, stdio: 'pipe', env: wranglerEnv });
+    execFileSync(process.execPath, [wrangler, 'd1', 'migrations', 'apply', 'ORDERING_DB', '--local', ...configFile, '--persist-to', state], { cwd: ROOT, stdio: 'pipe', env: wranglerEnv });
   } catch (error) {
     for (const at of copies) fs.rmSync(at, { force: true });
     removeState();
@@ -79,7 +82,7 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
   }
   const child: ChildProcess = spawn(
     process.execPath,
-    [wrangler, 'dev', ...config, '--port', String(chosen), '--inspector-port', String(inspector), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ACCESS_DEV:true', '--var', 'ORDERING_DEV_HOSTS:true', '--log-level', 'warn', '--show-interactive-dev-session=false'],
+    [wrangler, 'dev', ...config, '--port', String(chosen), '--inspector-port', String(inspector), '--ip', '127.0.0.1', '--persist-to', state, ...Object.entries({ ACCESS_DEV: 'true', ORDERING_DEV_HOSTS: 'true', ...vars }).flatMap(([name, value]) => ['--var', `${name}:${value}`]), '--log-level', 'warn', '--show-interactive-dev-session=false'],
     { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: wranglerEnv },
   );
   let output = '';

@@ -31,7 +31,7 @@ npm run media -- prune               # the bucket's repertoires, real size (10 G
 npm run preflight                    # before every rehearsal and show: a pass/warn/fail table (exits 1 on any FAIL); --laptop-only without the tablet
 npm test                             # dist/ assembled (assets --quick), then typecheck, Node tests, workerd tests (about 70 s)
 npm run test:checks                  # the same on the dist/ already there (npm run gate assembles it once, before these and the e2e)
-npm run loadtest -- --report reports/loadtest-$(date +%F).md   # 400 phones (about 1 min)
+npm run loadtest -- --phones 400     # a room of phones and a whole night in 8 minutes (see Load test)
 ```
 
 A phone in a browser console: `new WebSocket('ws://localhost:8787/feed?cards=12,123').onmessage = (e) => console.log(JSON.parse(e.data))`.
@@ -122,9 +122,26 @@ token) is not a browser's and passes.
   - the deploy carries the live version's files: `npm run assets` ends with [`scripts/carry-live.ts`](scripts/carry-live.ts), which fetches the live pages (`/`, `/26/1`, `/projector/`, the player's service worker; cache-busted and as phones get them), follows every script's imports and stylesheet's `url()`s ([`scripts/live-assets.ts`](scripts/live-assets.ts)) plus the live build's own `/build-files.json` (which every deploy writes; it covers the console's and Admin's chunks, behind Access), and writes the ones this build lacks into `dist/assets/`, never over one of its own. One generation: what is live now. The live site answering but a file failing stops the deploy (`--no-carry` to go anyway); a site that can't be reached only warns. `--live <origin>` or `QUINA_LIVE_ORIGIN` for another site; dist/ stays far under Workers Static Assets' 20,000 files a version (about 400 + 100);
   - a missing file is 404, never the page: wrangler.jsonc has no SPA fallback (`not_found_handling: "none"`), so a request no file matches runs the Worker ([`src/domain/static-miss.ts`](src/domain/static-miss.ts)): a page (`/26/123`, `/26/t/k7m2q`, any path without a file extension) gets the root's `index.html` through the `ASSETS` binding, one Worker request per such page load; anything under `/assets/`, `/cards/`, `/covers/`, `/icons/`, a name with an extension, or a script, stylesheet, image or font request gets 404 `no-store`;
   - the player's page reloads itself once when a build file fails (apps/player/index.html), and its service worker never keeps or serves a page as a build file (apps/player/sw/).
-- **Free plan.** Phones send one message per printed QR opened (one activity row each), nothing else; there are no heartbeats except the laptop's, one snapshot row, and static files that never run the Worker. The [load test](reports/) puts a pessimistic show night at about half the daily request quota.
+- **What a night uses.** Phones send one message per printed QR opened (one activity row each), nothing else; there are no heartbeats except the laptop's, one snapshot row, and static files that never run the Worker. The sponsors' logos (one Worker request each, once a phone) and the Break's prices (every 15 s a phone) are most of the Worker's requests: the [load test](reports/) counts a night of 400 phones at about 150,000, past the Free plan's 100,000 a day and 1.5% of what Workers Paid includes a month.
 
 Every tunable is in [`src/config.ts`](src/config.ts); the phones' own are `PUBLIC_FEED` in `packages/protocol/public.ts`. Deployment, secrets and dashboard steps: [docs/deploy-plan.md](docs/deploy-plan.md). Where Platform's work stands and what comes next: [docs/HANDOFF.md](docs/HANDOFF.md).
+
+## Load test
+
+A room of phones against a cloud of its own, never the night's. `loadtest/run.ts` opens them all at once, as when the doors' QR goes up; plays the edition's 12 rounds in five minutes through the real laptop link, with two consoles and an online projector listening; cuts every phone's signal at once twice; and checks every phone ended with exactly the cloud's state. It prints PASS, FAIL or INCONCLUSIVE with each limit and its reason ([`loadtest/verdict.ts`](loadtest/verdict.ts)). INCONCLUSIVE means Cloudflare's edge, this line or this machine was the limit, which says nothing of 400 phones on their own networks.
+
+It serves a built player from `loadtest/out/dist` (gitignored), so first copy the deployed one: `cp -Rc <the worktree that deployed>/apps/cloud/dist loadtest/out/dist`. The sponsors' logos come from the Mac app's copy of the plan's images (`--logos <folder>` for another).
+
+```sh
+npm run loadtest -- --phones 400                                           # on this machine, under wrangler dev: no account, no network
+npm run loadtest:cloud -- up                                               # deploys the Worker quina-loadtest, its D1 and its hostname
+npm run loadtest -- --target https://quina-loadtest.barrakudesbegur.org    # the deployed one
+npm run loadtest:cloud -- down                                             # deletes all three (it asks first)
+```
+
+- **Why another Worker.** `quina-cloud` has one GameRoom, its `EDITION`'s: no route reaches another, so a test there would need new code on the night's Worker. `quina-loadtest` is the same source, assets, compatibility date and zone under another script name, and a script's Durable Objects are its own. It has edition 99, its own D1, no R2, no Cron, no push key and no ordering link, so it can't reach edition 26, the phones or comandes. A run refuses any other host, and any cloud that doesn't answer with edition 99.
+- **What it can't show.** Cloudflare Access (its private routes open with the run's own key instead, [`loadtest/worker.ts`](loadtest/worker.ts)), the pushes (they would go to real phones' services), ordering, and the venue's mobile network.
+- **One machine, one address.** 20 of the phones fetch every file of a first visit, the rest only what runs our Worker: one line can't carry 400 first visits (about 5.5 MB each), and static files are the edge's, not ours. The night is squeezed only as far as the write breaker allows (`loadtest/night.ts`).
 
 ## Layout
 
@@ -137,7 +154,7 @@ Every tunable is in [`src/config.ts`](src/config.ts); the phones' own are `PUBLI
 | `src/link-protocol.ts` | Laptop ↔ cloud messages |
 | `src/api.ts` | The HTTP API's response types |
 | `laptop/` | The laptop link: `main.ts` (CLI), `link.ts`, `uploader.ts` (pure), `journal-copy.ts` (disk); the media sync: `media.ts` (CLI), `media-sync.ts`, `repertoire-roots.ts`; the preflight: `preflight.ts` (CLI), `preflight/checks.ts` (pure), `preflight/gather.ts`; `chrome-profiles.ts`: the night's Chrome profiles and commands (Node's modules only, so setup:laptop imports it before npm ci) |
-| `loadtest/` | `run.ts`, the night `model.ts`, `dev-server.ts`, `fake-relay.ts` |
+| `loadtest/` | `run.ts` (the test), `cloud.ts` (its own cloud, up and down), `target.ts` (where it may go), `worker.ts` (its Worker), `seed.ts`, `phone.ts`, `page.ts`, `net.ts`, `screens.ts`, `night.ts`, `verdict.ts` (the limits), `model.ts` (a night's cost); `dev-server.ts` and `fake-relay.ts`, which the end-to-end tests use too |
 | `scripts/assets.ts` | Builds `dist/`, the static files (gitignored: the built UI and album covers never enter the repo) |
 | `scripts/carry-live.ts`, `scripts/live-assets.ts` | The deploy's carry of the live version's build files, and the crawl of a live site's build files it shares with `verify-live` |
 | `scripts/verify-live.ts` | `npm run verify-live`: the live site checked as a phone gets it, after every deploy |
