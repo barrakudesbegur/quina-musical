@@ -3439,7 +3439,7 @@ The user: "There wont be a 22 dec rehesal, today is the rehersal. on the morning
 - The tech rehearsal of Tue 22 Dec is off. The online staff rehearsal of 17 Dec, on comandes production's «Assaig 17 desembre», is the rehearsal.
 - What waited for 22 Dec with the real equipment is tried for the first time on the morning of 27 Dec, in the venue, before the public comes in: the projector and its delay, the PA and the chime over it, the hotspot, the tablet, the Wii remote (its range, and its pairing unless it's done at home once the remote is back, D325), real phones, and the swap to a spare laptop. The runbook has it as one ordered list, with what to do if each thing fails.
 - So the runbook is written for the Mac app (D282, D370) and for an organizer who isn't a developer. The terminals and the Chrome windows are out of it (D84).
-- **Read from it, not said by the user:** the code freeze that followed the tech rehearsal now follows this one, with the hooks' work (D607) still going on.
+- **No code freeze came with it.** The user, the same day, about deploying: "i dont care about deploying now, we have railguards, something very big would have to happen to miss them, so i'm chill". Deploys go on as before, each after its checks.
 By: the user. Source: the user's message of 17 Dec to the Orchestrator. Amends: D404, D82, D325 (the first test with the real remote). Lives in: night-runbook.md › The morning of the 27th, in the venue; requirements/operations.md › Rehearsals; timeline.md; event.md › Before the night.
 
 ### D606 · The copy shop has finished the prints · 2026-12-17 · Done

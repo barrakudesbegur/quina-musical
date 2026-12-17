@@ -24,7 +24,7 @@ The playlists → the repertoire prepared and checked → the cards made → the
 | Mon 14 Dec (tentative, D404) | comandes's API spec frozen; quina builds its ordering screens against a mock of it (their boards first, D401) | comandes-98 |
 | **Thu 17 Dec** | **The rehearsal (D605):** online, with the staff at home, on comandes production's «Assaig 17 desembre». No projector, PA, hotspot or Wii remote | User, everyone |
 | From 22 Dec | The user has the Wii remote again (D325). Pairing it with both laptops (U220) can be done at home from then | User |
-| After the rehearsal | **Code freeze:** only fixes for what the rehearsal found, and the hooks' work (D607). Every deploy changes what the printed QR codes open | All sessions |
+| After the rehearsal | The fixes for what it found, and the hooks' work (D607). Deploys go on, each after its checks (D605); every one changes what the printed QR codes open | All sessions |
 | The day before | Pack and charge, update the app, prepare both laptops ([runbook](night-runbook.md#the-day-before)) | Organizers |
 | **Sun 27 Dec, morning** | **The tests in the venue (D605),** all the real equipment together for the first time: the hotspot, the projector and its delay, the PA, the tablet, the Wii remote's pairing and range, real phones, the ordering link, the swap to the spare laptop ([the list](night-runbook.md#the-morning-of-the-27th-in-the-venue)) | User, organizers |
 | **Sun 27 Dec** | **The night**; cards sold at the start and during it, never a type during a round it plays (D403) | |
