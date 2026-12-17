@@ -73,10 +73,10 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
     }
   }
 
-  /** The turn of the card shows until the Shuffle starts (its first phase), not from when it is scheduled, so the name
+  /** The turn of the card shows until the Shuffle's grid appears, not from when it is scheduled, so the name
    * doesn't jump just before the grid covers it. */
   private showTurn(): void {
-    const turns = !!this.body?.turn && this.phase === null;
+    const turns = !!this.body?.turn && (this.phase === null || this.phase === 'before');
     setHidden(this.turn, !turns);
     setData(this.root, 'turn', turns ? 'true' : null);
   }
