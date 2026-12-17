@@ -36,11 +36,11 @@ test("2026's night from its plan: ten Quines and the two special rounds, the sid
   assert.match(said, /Només al descans de després del Desgraciat \(10 minuts\)\./);
 });
 
-test("the plan's rules, edited in Admin, are the script's: the claim rules where someone claims, the special round's at the end", () => {
+test("the special round's rules, edited in Admin, are the script's; the claim rules stay on the printed sheet (D461)", () => {
   const plan = night();
   const edited = { ...plan, cheatSheet: { claimRules: ['Norma nova.'], specialRoundRules: ['Norma especial.'] } };
   const lines = (part: 'claim' | 'end') => scriptBlocks(part, nightFacts(edited), edited).flatMap((b) => b.lines);
-  assert.ok(lines('claim').includes('Norma nova.'));
+  assert.ok(!lines('claim').includes('Norma nova.'));
   assert.ok(lines('end').includes('Norma especial.'));
 });
 

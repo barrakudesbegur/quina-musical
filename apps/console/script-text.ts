@@ -109,7 +109,6 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
             `${b(cluster.next)} i la quina continua. Si era la quina, ${b(celebration.toInterval)}.`,
           ],
         },
-        ...(facts?.claimRules.length ? [{ title: 'Normes per cantar', kind: 'notes' as const, lines: facts.claimRules }] : []),
         {
           title: 'Casos estranys',
           kind: 'notes',

@@ -1,7 +1,8 @@
 // «Guió de la nit», the presenters' running script (NightScript.svelte): what the night's plan says about it, and the
 // part to open on. Its words are script-text.ts's. Everything that changes with the edition or with an edit in Admin is
 // worked out here from the live plan: how many Quines, the card's side each plays, when the throw comes, who gave only
-// money and is thanked in which round, and the plan's own rules (`cheatSheet`). Pure.
+// money and is thanked in which round, and the special round's rules (`cheatSheet`). The claim rules («Normes per
+// cantar») stay on Admin's printed sheet only (D414, D461). Pure.
 import { roundOnScreen, type RoundKind, type ShowState } from '@quina/protocol';
 import { moneySponsorsByRound, quinaNumber, roundSide, type GamePlan, type RoundPlan } from '../../../packages/ui/plan.ts';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
@@ -30,7 +31,6 @@ export interface NightFacts {
   specialSide: number | null;
   /** The breaks with a throw: the round before each, and its minutes. */
   throws: readonly { after: RoundPlan; minutes: number }[];
-  claimRules: readonly string[];
   specialRules: readonly string[];
 }
 
@@ -60,7 +60,6 @@ export function nightFacts(plan: GamePlan | null): NightFacts | null {
       const after = plan.rounds.find((r) => r.number === t.afterRound);
       return after ? [{ after, minutes: t.minutes }] : [];
     }),
-    claimRules: plan.cheatSheet.claimRules,
     specialRules: plan.cheatSheet.specialRoundRules,
   };
 }
