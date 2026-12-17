@@ -12,7 +12,8 @@ import { CA } from '../i18n/ca.ts';
 /**
  * One printed side of a type, as apps/cards writes it: its number, its pool, and `checkLabel`, the side's whole name on
  * the screens (D266: «Normal 1–5», «Normal 6–10», «Desgraciat», «Especial», the words printed on it; typeSideLabel).
- * `label` ("1–5", "Desgraciat") and `heading` («QUINES 1–5») come along; no screen reads them.
+ * `heading` («QUINES 1–5», as printed) names the side to turn the card to (card-turn.ts); `label` ("1–5",
+ * "Desgraciat") comes along, no screen reads it.
  */
 export interface PrintedCardTypeSide extends CardTypeSide {
   checkLabel: string;

@@ -21,6 +21,10 @@ export const CA = {
   /** A printed card type card-types.json doesn't name (its id, "Cartró daurat"). */
   cardType: (id: string) => `Cartró ${id}`,
   cards: 'Cartrons',
+  /** The round that plays the other side of the normal card (data/card-turn.ts): the projector and the phones. */
+  turnCard: 'Gireu el cartró!',
+  /** Under it, the heading printed on the side to play: «Ara toca «Quines 6–10»». */
+  turnCardTo: (heading: string) => `Ara toca «${heading}»`,
   line: 'Línia',
   bingo: 'Quina',
   /** The Desgraciat round's win: the last card standing. */

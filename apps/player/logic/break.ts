@@ -5,6 +5,7 @@
 // it in Historial | Cartrons' place from what this works out. Pure.
 import type { Catalog } from '../../../packages/ui/data/catalog.ts';
 import { cardTypeLabel, priceLabel, roundsByCardType, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
+import { cardTurn, type CardTurn } from '../../../packages/ui/data/card-turn.ts';
 import { cardPriceOf } from '../../../packages/ui/data/card-prices.ts';
 import { roundCardType, type CardPrices } from '@quina/protocol';
 import type { PublicPlan } from '../../../packages/ui/plan.ts';
@@ -37,6 +38,9 @@ export interface BreakPage {
   /** When the Break began: the ring empties from here to `endAtMs`. Null from an older cloud or engine (a full ring). */
   sinceMs: number | null;
   price: BreakPrice | null;
+  /** The coming round plays the normal card's other side (Quina 6, from the plan: card-turn.ts): «Gireu el cartró!». Null
+   * on every other round, and on a phone whose cards all rest in it (only special cards: none of them turns). */
+  turn: CardTurn | null;
   /** The phone's cards that play the coming round (its card type, its side), and those that don't, in the phone's order. */
   playing: SavedCard[];
   resting: SavedCard[];
@@ -79,6 +83,7 @@ export function breakPage(state: PublicState | null, plan: PublicPlan | null, ca
     landings: [],
   };
   const views = cardViews(cards, catalog, coming);
+  const playing = views.filter((v) => v.valid).map((v) => v.saved);
   const interval = intro ? null : state.interval;
   return {
     round: { number, kind, name: roundNameOf(number, state, plan) },
@@ -86,7 +91,8 @@ export function breakPage(state: PublicState | null, plan: PublicPlan | null, ca
     endAtMs: interval?.guideEndMs ?? null,
     sinceMs: interval?.sinceMs ?? null,
     price: breakPrice(plan, number, catalog?.cardTypes ?? [], prices),
-    playing: views.filter((v) => v.valid).map((v) => v.saved),
+    turn: playing.length || !views.length ? cardTurn(plan?.rounds ?? [], number, catalog?.cardTypes ?? []) : null,
+    playing,
     resting: views.filter((v) => !v.valid).map((v) => v.saved),
   };
 }

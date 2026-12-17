@@ -151,7 +151,7 @@ Each event fires at the show-clock time from its timestamp, never when the messa
 ```sh
 npx tsc -p tsconfig.ui.json
 node --test "tests/ui/**/*.test.ts"
-node relay/server.ts --port 5192   # then open /projector/?screen=1 (following the show page), or /projector/?demo=play (or before, roundStart, shuffle, spin, hold,
+node relay/server.ts --port 5192   # then open /projector/?screen=1 (following the show page), or /projector/?demo=play (or before, roundStart, turnCard, shuffle, spin, hold,
                                    # suspense, checkStarted, check, checkAuto, checkValid, checkFailed, checkReview, checkTwo,
                                    # checkCuePass, checkCueFail, checkCelebrateNext, checkWrongType, celebration, celebrationBingo,
                                    # celebrationEnd, celebrationBingoEnd, celebrationLastEnd (each ends 4 s in: celebrate-end),

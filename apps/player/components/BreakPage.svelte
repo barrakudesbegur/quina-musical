@@ -15,6 +15,7 @@
   // introduced («Quina 4», «Quina del Desgraciat», as the app names rounds elsewhere) and the countdown card goes (no
   // end, so no ring and no time, and «Següent» would repeat the title).
   import { onMount, type Snippet } from 'svelte';
+  import CardTurn from '../../../packages/ui/components/CardTurn.svelte';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
   import MiniCard from '../../../packages/ui/components/MiniCard.svelte';
   import Nino from '../../../packages/ui/components/Nino.svelte';
@@ -22,6 +23,7 @@
   import Ring from '../../../packages/ui/components/Ring.svelte';
   import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
   import type { SponsorLogo } from '../../../packages/ui/components/sponsor-types.ts';
+  import { CA } from '../../../packages/ui/i18n/ca.ts';
   import { ninoFor } from '../../../packages/ui/concepts.ts';
   import { formatClock } from '../../../packages/rules/time.ts';
   import { PLAYER_CONFIG } from '../config.ts';
@@ -126,6 +128,16 @@
         {#if page.endAtMs !== null}
           <p class="break__when"><ClockText text={minutes === null ? S.startsSoon : S.breakStarts(formatClock(page.endAtMs))} /></p>
         {/if}
+      </div>
+    </section>
+  {/if}
+
+  {#if page.turn}
+    <section class="break__turn" style:--i="1" data-testid="break-turn">
+      <CardTurn turn={page.turn} class="break__turn-card" />
+      <div class="break__turn-words">
+        <h3 class="break__turn-title">{CA.turnCard}</h3>
+        <p class="break__turn-to">{CA.turnCardTo(page.turn.to)}</p>
       </div>
     </section>
   {/if}

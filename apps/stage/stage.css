@@ -994,6 +994,52 @@
   color: var(--color-text-muted);
 }
 
+/* The round the card is turned over for (`card-turn`): the card turning over at the left, as tall as the room under the
+   drum's band, the round's name and the words at its right. It has to read from the back of the tent. */
+.scene--roundStart[data-turn] .round-start__intro {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: var(--space-4) var(--space-6);
+  padding-block: 0;
+}
+
+.scene--roundStart[data-turn] .round-start__head {
+  grid-area: 1 / 2;
+  justify-content: start;
+}
+
+.round-start__turn {
+  display: contents;
+}
+
+.round-start__card {
+  --ct-turns: infinite;
+  grid-area: 1 / 1 / 3;
+  align-self: center;
+  font-size: 2.5rem;
+}
+
+.round-start__turn-words {
+  grid-area: 2 / 2;
+  display: grid;
+  gap: var(--space-4);
+  text-align: start;
+}
+
+.round-start__turn-title {
+  margin: 0;
+  font-size: 8rem;
+  white-space: nowrap;
+}
+
+.round-start__turn-to {
+  margin: 0;
+  font-size: 4rem;
+  font-weight: var(--font-weight-strong);
+  line-height: 1.1;
+  color: var(--color-text);
+}
+
 /* `shuffle`: ① the grid appears, ② jiggles, ③ covers fly into the drum one by one, ④ the drum settles. */
 .shuffle {
   position: absolute;

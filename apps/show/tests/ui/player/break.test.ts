@@ -182,3 +182,15 @@ test('once the Shuffle runs, and outside an Intro, there is no intro look', () =
   assert.equal(introLook(inBreak(3), PLAN), null);
   assert.equal(introLook(null, PLAN), null);
 });
+
+test('«Gireu el cartró!» in the Break before the round on the other side and in its Intro; not on a phone with only special cards', () => {
+  const catalog = { ...CATALOG, cardTypes: TYPES.map((t) => ({ ...t, sides: t.sides.map((s) => ({ ...s, heading: `QUINES ${s.checkLabel.replace('Normal ', '')}` })) })) };
+  const turn = (state: PublicState, cards = CARDS) => breakPage(state, PLAN, catalog, cards, PRICES)?.turn?.to ?? null;
+  // The sample plan's Quina 6 is its 8th round.
+  assert.equal(turn(inBreak(7)), 'Quines 6–10');
+  assert.equal(turn(inIntro(8, { intro: { round: 8, kind: 'normal', cardType: 'normal', side: 2 } })), 'Quines 6–10');
+  assert.equal(turn(inBreak(3)), null);
+  assert.equal(turn(inIntro(4)), null);
+  assert.equal(turn(inBreak(7), []), 'Quines 6–10', 'no cards on the phone: the paper ones still turn');
+  assert.equal(turn(inBreak(7), CARDS.filter((c) => c.id === 412)), null, 'only special cards');
+});

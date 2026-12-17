@@ -12,6 +12,7 @@ import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
 import { celebrationSponsors, roundPlan, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { cardTypeLabel, knownCardTypes } from '../../packages/ui/data/card-types.ts';
+import { cardTurn, type CardTurn } from '../../packages/ui/data/card-turn.ts';
 import { cardPriceOf } from '../../packages/ui/data/card-prices.ts';
 import { STAGE } from './config.ts';
 import { stageScene } from './model/scene.ts';
@@ -61,6 +62,9 @@ export interface BeforeView {
 export interface RoundStartView {
   scene: 'roundStart';
   round: RoundView | null;
+  /** The round everyone turns their card over for (Quina 6, from the plan: card-turn.ts), from its Intro until its Shuffle
+   * starts (RoundStartScene hides it then), or null. */
+  turn: CardTurn | null;
   shuffle: (ShuffleTimeline & { key: string }) | null;
   /** Song ids for the Shuffle's grid: the round's pool (the engine's `shuffle.songIds`), by id, never in Queue order (the
    * stage doesn't know it). Not the whole repertoire: a cover that can't come up never flies in (3.1). */
@@ -253,6 +257,7 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       return {
         scene,
         round: round && roundView(round, plan),
+        turn: intro || s ? cardTurn(plan?.rounds ?? [], number, knownCardTypes(catalog?.cardTypes)) : null,
         shuffle: s ? { ...shuffleTimeline(s.startAtMs, s.endAtMs, STAGE.shuffle.split), key: `${s.round}@${s.startAtMs}` } : null,
         tiles: s ? [...s.songIds].sort((a, b) => a - b) : [],
       };

@@ -325,6 +325,20 @@ test('roundStart: the round, no prizes (D311); the Shuffle grid by song id, its 
   assert.deepEqual(narrowed.tiles, [3, 12, 70]);
 });
 
+test('the turn of the card: only in the Intro of the first normal round on its other side, from the plan, with the printed headings', () => {
+  const types = EDITION_TYPES!.map((t) => ({ ...t, sides: t.sides.map((s) => ({ ...s, heading: `QUINES ${s.label}` })) }));
+  const turnIn = (round: number, plan: typeof SAMPLE_PLAN | null = EDITION_PLAN) => {
+    const base = FIXTURES.turnCard(NOW).state;
+    const planned = EDITION_PLAN.rounds[round - 1];
+    const state: FlowState = { ...base, outOfPlay: undefined, intro: { round, kind: planned.kind, cardType: planned.cardType!, side: planned.side!, sinceMs: NOW, afterBreak: true } } as FlowState;
+    const view = stageView(state, flowOf(state), plan, { ...CATALOG, cardTypes: types });
+    return view.body.scene === 'roundStart' ? view.body.turn : assert.fail('not roundStart');
+  };
+  assert.deepEqual(turnIn(7), { color: '#cfe8ff', from: 'Quines 1–5', to: 'Quines 6–10' }, 'Quina 6, the plan’s 7th round');
+  for (const round of [1, 2, 5, 6, 8, 11, 12]) assert.equal(turnIn(round), null, `round ${round}`);
+  assert.equal(turnIn(7, null), null, 'no plan');
+});
+
 test('a missing plan hides the sponsors', () => {
   const state = FIXTURES.interval(NOW).state;
   const view = stageView(state, flowOf(state), null, null);

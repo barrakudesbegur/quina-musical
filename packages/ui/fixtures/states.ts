@@ -719,6 +719,13 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       state: withFlow(s, { ...outOfPlay(s, 3, planned(4)), scene: 'roundStart', status: 'idle', current: null, next: null, queue: { position: -1, length: 77 }, landings: [], autoAtMs: null, intro: { round: 4, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now - 20000, afterBreak: true }, prizes: revealedUpTo(4) }),
     };
   },
+  /** Quina 6's Intro (plan round 8): the first normal round on the card's other side, so everyone turns the card over. */
+  turnCard: (now) => {
+    const s = baseState(now);
+    return {
+      state: withFlow(s, { ...outOfPlay(s, 7, planned(8)), scene: 'roundStart', status: 'idle', current: null, next: null, queue: { position: -1, length: 77 }, landings: [], autoAtMs: null, round: { ...s.round, number: 7 }, intro: { round: 8, kind: 'normal', cardType: 'normal', side: 2, sinceMs: now - 20000, afterBreak: true }, prizes: revealedUpTo(8) }),
+    };
+  },
   shuffle: (now) => {
     const s = baseState(now);
     return {

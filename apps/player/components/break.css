@@ -189,6 +189,55 @@
   text-wrap: pretty;
 }
 
+/* ---- «Gireu el cartró!» (`card-turn`), before the round that plays the card's other side: the countdown's panel, the
+   card turning over at its left, the words at its right -------------------------------------------------------- */
+.break__turn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: var(--line-width-bold) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--shine-panel),
+    var(--shadow-piece);
+}
+
+.break__turn > .break__turn-card {
+  font-size: clamp(0.75rem, 3.4vw, 0.9375rem);
+}
+
+.break__turn-words {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.break__turn-words > .break__turn-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-strong);
+  font-size: 2.125rem;
+  line-height: 1;
+  letter-spacing: var(--title-tracking-sm);
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--color-accent);
+  -webkit-text-stroke: var(--title-stroke-sm) var(--color-line);
+  paint-order: stroke fill;
+  text-shadow: var(--title-drop-sm);
+}
+
+.break__turn-words > .break__turn-to {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-strong);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
 /* ---- the coming round's card and its price: the MiniCard, its name, the gold tag ------------------------------- */
 .break__price > .break__price-row {
   display: flex;
