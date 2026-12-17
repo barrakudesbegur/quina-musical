@@ -701,24 +701,23 @@ export const S = {
     startNow: 'Ara',
     /** Past the start: how late, in the Drift chip's words («+3 min»). */
     startLate: (drift: string) => drift,
-    howToStart: 'Per començar la nit: el botó gros de sota, «Començar la nit».',
     /** The cluster's big button at the doors (D304): a tap only. */
     start: 'Començar la nit',
     startNote: 'toca: presenta la Quina 1',
   },
 
-  after: { title: 'Final de la nit', note: CA.thanks },
+  after: { title: 'Final de la nit', thanks: CA.thanks },
 
   prizes: {
-    line: CA.prize.line,
-    bingo: CA.prize.bingo,
-    standing: CA.prize.standing,
-    desgraciat: CA.desgraciatRound,
-    sponsoredBy: CA.sponsoredBy,
-    /** The ticket's ribbon ("LÍNIA", "QUINA"; drawn in capitals). */
-    ribbon: kindLabel,
+    /** The prize table's groups, and its columns (spoken: the table shows no head). */
+    group: { line: CA.line, bingo: CA.bingo, standing: "L'últim dempeus" } satisfies Record<WinKind, string>,
+    giver: 'Qui el dona',
+    prize: 'Premi',
+    /** Who gives a prize no sponsor gave: the club (the phones' Premis says it so too). */
+    club: 'Barrakudes',
+    /** Before the money-only sponsors to thank with a round's prizes. */
+    thanks: 'Agraïu també:',
     none: 'Sense premi',
-    special: CA.specialRound,
     noPlan: "Encara no hi ha pla de la nit: deseu-lo des de l'Admin.",
     /** With the round's name (plan.ts roundTitle). */
     noRound: (name: string) => `El pla no té la ${name}.`,

@@ -4,7 +4,7 @@
 import { winKindsOf, type CommandFields, type RoundKind, type ShowState, type SongRef } from '@quina/protocol';
 import type { Catalog } from '../../../packages/ui/data/catalog.ts';
 import type { CelebrationInfo, WinKind, WinnerInfo } from '../../../packages/ui/flow.ts';
-import { prizeBundleOf, revealedRounds, roundIntroFields, roundPlan, sponsorOf, splitBundle, type GamePlan, type Prize } from '../../../packages/ui/plan.ts';
+import { prizeBundleOf, revealedRounds, roundIntroFields, roundPlan, sponsorOf, type GamePlan, type Prize } from '../../../packages/ui/plan.ts';
 
 /** A song's title: from the snapshot (current, next, recent landings), then the printed cards, else null. */
 export function songTitleOf(songId: number | null | undefined, state: ShowState | null, catalog: Catalog | null): string | null {
@@ -28,15 +28,14 @@ export function songIndex(catalog: Catalog | null, state: ShowState | null, upco
 export interface PrizeView {
   title: string;
   detail: string | null;
+  /** Who gives it; null: Barrakudes (the club). */
   sponsor: string | null;
-  /** Shown first and bigger. */
-  headline: boolean;
 }
 
 export interface RoundPrizes {
   number: number;
   kind: RoundKind;
-  /** The bundles, headline prizes first; empty when none is set. */
+  /** The bundles, in the organizers' order (D536); empty when none is set. */
   line: PrizeView[];
   bingo: PrizeView[];
   /** One bundle per win the round can have (winKindsOf): Line and Quina, or the Desgraciat round's last card
@@ -47,13 +46,9 @@ export interface RoundPrizes {
 /** What `roundPrizes` found: the plan is missing, the round isn't in it, or its prizes. */
 export type RoundPrizesResult = { status: 'noPlan' } | { status: 'noRound'; number: number } | { status: 'ok'; prizes: RoundPrizes };
 
-const prizeView = (plan: GamePlan, prize: Prize, headline: boolean): PrizeView => ({ title: prize.title, detail: prize.detail, sponsor: sponsorOf(plan, prize)?.name ?? null, headline });
-
-/** A bundle as the console lists it: headline prizes first (splitBundle), then the others. */
-function bundleView(plan: GamePlan, bundle: readonly Prize[]): PrizeView[] {
-  const { headline, others } = splitBundle(bundle);
-  return [...headline.map((p) => prizeView(plan, p, true)), ...others.map((p) => prizeView(plan, p, false))];
-}
+/** A bundle as the console lists it: the plan's order, the organizers', none highlighted (D536). */
+const bundleView = (plan: GamePlan, bundle: readonly Prize[]): PrizeView[] =>
+  bundle.map((prize) => ({ title: prize.title, detail: prize.detail, sponsor: sponsorOf(plan, prize)?.name ?? null }));
 
 export function roundPrizes(plan: GamePlan | null, number: number): RoundPrizesResult {
   if (!plan) return { status: 'noPlan' };

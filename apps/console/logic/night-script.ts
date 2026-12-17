@@ -1,9 +1,9 @@
-// «Guió de la nit», the presenters' running script (NightScript.svelte): what the night's plan says about it, and the
-// part to open on. Its words are script-text.ts's. Everything that changes with the edition or with an edit in Admin is
+// «Guió de la nit», the presenters' running script (NightScript.svelte): what the night's plan says about it, the part
+// to open on, and the moments whose words the left column shows by itself (SayNow.svelte). Its words are script-text.ts's. Everything that changes with the edition or with an edit in Admin is
 // worked out here from the live plan: how many Quines, the card's side each plays, when the throw comes, who gave only
 // money and is thanked in which round, and the special round's rules (`cheatSheet`). The claim rules («Normes per
 // cantar») stay on Admin's printed sheet only (D414, D461). Pure.
-import { roundOnScreen, type RoundKind, type ShowState } from '@quina/protocol';
+import { outOfPlayOf, roundOnScreen, type RoundKind, type ShowState } from '@quina/protocol';
 import { moneySponsorsByRound, quinaNumber, roundSide, type GamePlan, type RoundPlan } from '../../../packages/ui/plan.ts';
 import type { FlowFields } from '../../../packages/ui/flow.ts';
 
@@ -94,8 +94,36 @@ export function thanksFor(part: ScriptPart, plan: GamePlan | null, onScreen: num
   const kind: RoundKind | null = part === 'round' ? 'normal' : part === 'desgraciat' ? 'desgraciat' : part === 'end' ? 'special' : null;
   if (!kind) return null;
   const round = plan.rounds.find((r) => r.kind === kind && (kind !== 'normal' || r.number >= (onScreen ?? 1)));
-  const names = round ? (moneySponsorsByRound(plan).get(round.number) ?? []).map((s) => s.name) : [];
+  const names = round ? thanksIn(plan, round.number) : [];
   return round && names.length ? { round, names } : null;
+}
+
+/** The money-only sponsors to thank in a round, by name: its intro reads them after its prizes. */
+export const thanksIn = (plan: GamePlan | null, round: number): readonly string[] => (plan ? (moneySponsorsByRound(plan).get(round) ?? []).map((s) => s.name) : []);
+
+/** A moment with words of its own in the left column: the doors, an intro, a break after a round, the night's goodbye
+ *  (in the last round's Celebration, where «Acabar la nit» waits) and the end. */
+export type SayMoment = { at: 'doors' } | { at: 'intro'; round: RoundPlan } | { at: 'break'; after: RoundPlan | null } | { at: 'goodbye' } | { at: 'after' };
+
+export function sayMoment(state: ShowState | null, flow: FlowFields, plan: GamePlan | null): SayMoment | null {
+  if (!state) return null;
+  const planned = (number: number | null | undefined): RoundPlan | null => plan?.rounds.find((r) => r.number === number) ?? null;
+  switch (flow.scene) {
+    case 'before':
+      return { at: 'doors' };
+    case 'roundStart': {
+      const round = planned(flow.intro?.round);
+      return round ? { at: 'intro', round } : null;
+    }
+    case 'interval':
+      return { at: 'break', after: planned(outOfPlayOf(state, plan)?.previous) };
+    case 'celebration':
+      return state.lastRound && flow.celebration?.kind !== 'line' ? { at: 'goodbye' } : null;
+    case 'after':
+      return { at: 'after' };
+    default:
+      return null;
+  }
 }
 
 /** A line cut into plain words and the names in «» (a button, a tab, what people shout), which are drawn heavier. */

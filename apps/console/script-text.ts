@@ -1,8 +1,9 @@
-// «Guió de la nit»: the words of the presenters' running script, in Catalan (NightScript.svelte draws it, the facts come
-// from the live plan: logic/night-script.ts). Short lines, to read at a glance on stage. Every button it names is taken
+// «Guió de la nit»: the words of the presenters' running script, in Catalan, in one place: the dialog's parts
+// (scriptBlocks; NightScript.svelte) and what the left column says by itself (sayNow; SayNow.svelte). The facts come
+// from the live plan (logic/night-script.ts). Short lines, to read at a glance on stage. Every button it names is taken
 // from strings.ts, so the script and the console can't disagree; a name in «» is drawn heavier.
 import { quinaNumber, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
-import type { NightFacts, ScriptPart, SideRun } from './logic/night-script.ts';
+import type { NightFacts, SayMoment, ScriptPart, SideRun } from './logic/night-script.ts';
 import { S } from './strings.ts';
 
 /** One block of a part: numbered steps to do in order, or things to say or know. */
@@ -38,6 +39,76 @@ export const SCRIPT = {
   thanks: (round: string) => `Agraïu també · ${round}`,
 } as const;
 
+// ---- what to say, shared by the dialog and the left column ------------------------------------------------------------
+const EXPLAIN = 'Expliqueu a la sala';
+const COLLECT = 'Els premis es recullen en marxar, ensenyant el cartró.';
+const BAR = 'Recordeu què hi ha a la barra.';
+const TURN = (side: number): string => `que girin el cartró, ${cara(side)}.`;
+const THROW = 'Animeu la sala fins que la cançó peta. Llavors, llenceu!';
+const GOODBYE = ['Digueu com es recullen els premis: en marxar, ensenyant el cartró.', 'Agraïu els patrocinadors i acomiadeu-vos.'];
+
+/** The cards: how many Quines, and which side each plays. */
+const theCards = (facts: NightFacts | null): string[] =>
+  facts
+    ? [...(facts.sides.length ? [`Cartró normal: ${facts.sides.map((run) => `${cara(run.side)}, ${quines(run)}`).join('; ')}.`] : []), ...specialCard(facts)]
+    : [];
+
+const howToPlay = (facts: NightFacts | null, plan: GamePlan | null): string[] => [
+  ...(facts ? [howMany(facts)] : []),
+  ...theCards(facts),
+  'Marqueu només amb blat de moro, mai amb retolador.',
+  'Una fila de 4: crideu «Línia!». Tot el cartró: crideu «Quina!».',
+  'Si la teniu i no la crideu, ningú us avisarà.',
+  ...(facts?.throws.map((t) => `Llançament: al descans de després ${after(t.after, plan)}.`) ?? []),
+  COLLECT,
+  BAR,
+];
+
+const howTheDesgraciatGoes = (facts: NightFacts | null): string[] => [
+  `Es juga amb el cartró especial${facts?.desgraciatSide ? `, ${cara(facts.desgraciatSide)}` : ''}.`,
+  'Va al revés: tothom dret!',
+  'Surt una cançó del vostre cartró? Seieu.',
+  "Guanya l'últim dempeus. No hi ha línia.",
+];
+
+const howTheEspecialGoes = (facts: NightFacts | null): string[] => [
+  ...(facts?.specialRules ?? []),
+  ...(facts?.specialSide ? [`Juga la ${cara(facts.specialSide)} del cartró especial.`] : []),
+  'La resta, com les altres: línia i quina.',
+];
+
+/**
+ * What the left column says at a moment, beside the buttons it has on screen, so no line explains those. Null: nothing
+ * of its own (most Quines' intros: their prizes and whom to thank are enough).
+ */
+export function sayNow(moment: SayMoment, facts: NightFacts | null, plan: GamePlan | null): ScriptBlock | null {
+  switch (moment.at) {
+    case 'doors':
+      return {
+        title: 'Mentre entra la gent',
+        kind: 'notes',
+        lines: ['Aviseu quant falta i que comprin els cartrons.', ...theCards(facts), BAR],
+      };
+    case 'intro': {
+      const { round } = moment;
+      if (round.kind === 'desgraciat') return { title: EXPLAIN, kind: 'notes', lines: howTheDesgraciatGoes(facts) };
+      if (round.kind === 'special') return { title: EXPLAIN, kind: 'notes', lines: howTheEspecialGoes(facts) };
+      const quina = plan ? quinaNumber(round, plan.rounds) : null;
+      if (quina === 1) return { title: 'Presenteu-vos i expliqueu com es juga', kind: 'notes', lines: howToPlay(facts, plan) };
+      const turned = facts?.sides.slice(1).find((run) => run.from === quina);
+      return turned ? { title: EXPLAIN, kind: 'notes', lines: [`Ara toca ${TURN(turned.side)}`] } : null;
+    }
+    case 'break': {
+      const thrown = facts?.throws.some((t) => t.after.number === moment.after?.number);
+      return { title: 'Al descans', kind: 'notes', lines: [...(thrown ? [`Llançament: ${THROW.charAt(0).toLowerCase()}${THROW.slice(1)}`] : []), 'Digueu a quina hora tornem.', SOLD('els venuts')] };
+    }
+    case 'goodbye':
+      return { title: "Abans d'acabar", kind: 'notes', lines: GOODBYE };
+    case 'after':
+      return { title: 'Digueu a la sala', kind: 'notes', lines: [`${S.after.thanks} ${COLLECT}`] };
+  }
+}
+
 /** A part's blocks: the first one is the left column, the rest the right. `plan` names the throw's round. */
 export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: GamePlan | null): ScriptBlock[] {
   switch (part) {
@@ -53,21 +124,7 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
             `Seguiu amb la Quina 1: la pestanya ${b(SCRIPT.tabs.round)}.`,
           ],
         },
-        {
-          title: 'Expliqueu a la sala',
-          kind: 'notes',
-          lines: [
-            ...(facts ? [howMany(facts)] : []),
-            ...(facts?.sides.length ? [`Cartró normal: ${facts.sides.map((run) => `${cara(run.side)}, ${quines(run)}`).join('; ')}.`] : []),
-            ...(facts ? specialCard(facts) : []),
-            'Marqueu només amb blat de moro, mai amb retolador.',
-            'Una fila de 4: crideu «Línia!». Tot el cartró: crideu «Quina!».',
-            "Si la teniu i no la crideu, ningú us avisarà.",
-            ...(facts?.throws.map((t) => `Llançament: al descans de després ${after(t.after, plan)}.`) ?? []),
-            'Els premis es recullen en marxar, ensenyant el cartró.',
-            'Recordeu què hi ha a la barra.',
-          ],
-        },
+        { title: EXPLAIN, kind: 'notes', lines: howToPlay(facts, plan) },
       ];
     case 'round':
       return [
@@ -90,7 +147,7 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
           lines: [
             'Recordeu què es guanya: “a veure qui s\'ho emportarà…”.',
             'Sota la cançó que sona hi ha la que ve. Només la veieu vosaltres.',
-            ...(facts?.sides.slice(1).map((run) => `A la Quina ${run.from}, que girin el cartró: ${cara(run.side)}.`) ?? []),
+            ...(facts?.sides.slice(1).map((run) => `A la Quina ${run.from}: ${TURN(run.side)}`) ?? []),
           ],
         },
       ];
@@ -162,7 +219,7 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
           lines: [
             ...(facts?.throws.map((t) => `Només al descans de després ${after(t.after, plan)} (${t.minutes} minuts).`) ?? []),
             `${b(throws.names.throw.label)}: un toc i sona la cançó.`,
-            'Animeu la sala fins que la cançó peta. Llavors, llenceu!',
+            THROW,
             `Un altre toc l'atura. Mantingut, torna ${b(throws.restart)}.`,
           ],
         },
@@ -182,35 +239,20 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
             `Quan només en queda un: ${b(finale.celebrate)}. Després, ${b(celebration.toInterval)}.`,
           ],
         },
-        {
-          title: 'Expliqueu a la sala',
-          kind: 'notes',
-          lines: [
-            `Es juga amb el cartró especial${facts?.desgraciatSide ? `, ${cara(facts.desgraciatSide)}` : ''}.`,
-            'Va al revés: tothom dret!',
-            'Surt una cançó del vostre cartró? Seieu.',
-            "Guanya l'últim dempeus. No hi ha línia.",
-          ],
-        },
+        { title: EXPLAIN, kind: 'notes', lines: howTheDesgraciatGoes(facts) },
       ];
     case 'end':
       return [
         {
           title: 'La Quina Especial',
           kind: 'notes',
-          lines: [
-            SOLD('els especials venuts'),
-            ...(facts?.specialRules ?? []),
-            ...(facts?.specialSide ? [`Juga la ${cara(facts.specialSide)} del cartró especial.`] : []),
-            'La resta, com les altres: línia i quina.',
-          ],
+          lines: [SOLD('els especials venuts'), ...howTheEspecialGoes(facts)],
         },
         {
           title: 'El final de la nit',
           kind: 'steps',
           lines: [
-            'Digueu com es recullen els premis: en marxar, ensenyant el cartró.',
-            'Agraïu els patrocinadors i acomiadeu-vos.',
+            ...GOODBYE,
             `${b(S.menu.end)}, mantingut.`,
             `Si la sala llença el blat de moro: ${b(throws.names.storm.label)}.`,
           ],

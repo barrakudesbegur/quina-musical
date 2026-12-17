@@ -188,7 +188,7 @@ test('no line names who started the last Spin (the user, F15: «Últim gir» was
   assert.equal('lastSpinBy' in S.nowPlaying, false);
 });
 
-test('round prize bundles from the plan, headline prizes first, or why not', () => {
+test("round prize bundles from the plan, in the organizers' order with none highlighted (D536), or why not", () => {
   assert.deepEqual(roundPrizes(null, 1), { status: 'noPlan' });
   assert.deepEqual(roundPrizes(SAMPLE_PLAN, 99), { status: 'noRound', number: 99 });
   const r = roundPrizes(SAMPLE_PLAN, 7);
@@ -197,13 +197,13 @@ test('round prize bundles from the plan, headline prizes first, or why not', () 
     assert.equal(r.prizes.kind, 'special');
     assert.equal(r.prizes.line[0].sponsor, null, "the club's own: «Ampolla de vi, fuet i neules», one prize");
     assert.equal(r.prizes.line[1].sponsor, 'Forn del poble');
-    assert.deepEqual(r.prizes.bingo.map((p) => [p.title, p.headline]).slice(0, 2), [['Televisor', true], ['Jersei', false]]);
+    assert.deepEqual(r.prizes.bingo.map((p) => p.title).slice(0, 2), ['Televisor', 'Jersei']);
     assert.equal(r.prizes.bingo.length, SAMPLE_PLAN.rounds[6].bingo.length);
   }
   const plan = structuredClone(SAMPLE_PLAN);
   plan.rounds[0].bingo = [{ ...plan.rounds[0].bingo[1], title: 'Tassa' }, { ...plan.rounds[0].bingo[0], title: 'Pernil' }];
   const unsorted = roundPrizes(plan, 1);
-  assert.deepEqual(unsorted.status === 'ok' && unsorted.prizes.bingo.map((p) => p.title), ['Pernil', 'Tassa'], 'headline first even from an unsorted bundle');
+  assert.deepEqual(unsorted.status === 'ok' && unsorted.prizes.bingo.map((p) => p.title), ['Tassa', 'Pernil'], "the plan's order, whatever is marked headline");
 });
 
 test('whether phones may see a round\'s prizes: the plan\'s reveal setting over the engine\'s reveals', () => {

@@ -1924,15 +1924,120 @@
   gap: var(--space-4);
 }
 
-.prize-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  /* A Line's short ticket keeps its height beside a 17–19-prize hamper. */
-  align-items: start;
-  gap: var(--space-4) 14px;
+/* ---- what the presenters read aloud in the left column: a round's prizes, whom to thank, what to say ----------------- */
+/* Sized by the column, so it reads from a tablet held on stage: 22 px on the 1194 tablet, 18 on a narrower one or a
+   phone. */
+.read-out {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-/* A prize ticket: the design system's Ticket recipe (packages/ui/recipes, prizes.css; PaperCard). */
+:is(.round-prizes, .before-panel, .after-panel, .prizes-tab, .celebration-goodbye) {
+  container-type: inline-size;
+}
+
+.say {
+  font-size: clamp(1.125rem, 4cqi, 1.375rem);
+  line-height: 1.3;
+}
+
+.say .script__title,
+.read-out > .script__title {
+  margin-bottom: var(--space-1);
+  font-size: clamp(1.125rem, 4cqi, 1.375rem);
+}
+
+.say .script__lines {
+  gap: var(--space-1);
+}
+
+.prize-list {
+  font-size: clamp(1.125rem, 4cqi, 1.375rem);
+  line-height: 1.25;
+}
+
+/* The Premis tab is low: smaller there, so more prizes show at once */
+.prizes-tab .prize-list {
+  font-size: 1.125rem;
+}
+
+/* Who gives it, and the prize: a row each, a hairline between (PrizeList) */
+.prize-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.prize-table :is(th, td) {
+  padding: 2px 0;
+  text-align: start;
+  vertical-align: baseline;
+}
+
+/* Línia and Quina, apart: each opens with its own colour under it (the concepts': gold, orange, the last standing green) */
+.prize-table__kind th {
+  border-bottom: 5px solid var(--prize-kind, var(--color-line));
+  font-weight: 900;
+}
+
+.prize-table [data-prize='line'] {
+  --prize-kind: var(--color-gold);
+}
+
+.prize-table [data-prize='bingo'] {
+  --prize-kind: var(--color-orange);
+}
+
+.prize-table [data-prize='standing'] {
+  --prize-kind: var(--color-green);
+}
+
+.prize-table tbody + tbody .prize-table__kind th {
+  padding-top: var(--space-3);
+}
+
+.prize-table__row ~ .prize-table__row {
+  border-top: var(--line-width-thin) solid var(--color-track);
+}
+
+.prize-table__giver {
+  max-width: 45cqi;
+  color: var(--color-text-muted);
+}
+
+.prize-table .prize-table__giver {
+  padding-inline-end: var(--space-4);
+}
+
+.prize-table__prize {
+  font-weight: 900;
+  text-wrap: pretty;
+}
+
+.prize-table__more td {
+  padding-top: 0;
+  font-size: 0.875em;
+  text-wrap: pretty;
+}
+
+.prize-list__thanks {
+  margin: var(--space-3) 0 0;
+  text-wrap: pretty;
+}
+
+.prize-list__thanks strong {
+  color: var(--color-title);
+  font-weight: 900;
+}
+
+/* The title and «Revelats…» share a row where they fit: the tab is low */
+.prizes-tab__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
 
 .prizes-tab__reveal {
   display: flex;
@@ -3729,7 +3834,7 @@
     flex: 1 1 auto;
   }
 
-  .before-panel > :not(.prize-list) {
+  .before-panel > :not(.read-out) {
     flex: none;
   }
 
@@ -3737,7 +3842,7 @@
      edge, and a ticket's 3D edge (PaperCard's drop, 4px at the console's scale) is a drop-shadow under its box: with no
      room under the last ticket it was cut flat whenever the list fits its panel (a Break or an intro since Ritme left
      those screens, 4 Dec) and at the end of its scroll. The padding is that room. */
-  :is(.round-prizes, .before-panel) > .prize-list {
+  :is(.round-prizes, .before-panel) > .read-out {
     --list-fade: 2.5rem;
     flex: 0 1 auto;
     min-height: 0;
@@ -3748,7 +3853,7 @@
   /* Sized as if empty (size containment), so the panel's own minimum is its lines and 6rem of prizes, not all of them:
      a scroll container's content still counts towards its parent's minimum, and the panel didn't shrink (4 Dec). It
      then grows into the panel's room and scrolls inside it. */
-  .before-panel > .prize-list {
+  .before-panel > .read-out {
     flex: 1 1 auto;
     min-height: 6rem;
     contain: size;
@@ -3788,7 +3893,7 @@
 
 @media (min-width: 48rem) {
   @supports (animation-timeline: scroll()) {
-    :is(.round-prizes > .prize-list, .before-panel > .prize-list, .check-card:not(.finale-pad__card) > .check-grid) {
+    :is(.round-prizes > .read-out, .before-panel > .read-out, .check-card:not(.finale-pad__card) > .check-grid) {
       mask:
         linear-gradient(#000, #000) no-clip subtract,
         linear-gradient(to bottom, #000, transparent) 0 0 / 100% var(--list-fade-start) no-repeat no-clip,
@@ -3808,7 +3913,7 @@
 
 @supports not (animation-timeline: scroll()) {
   @media (orientation: landscape) and (min-width: 48rem) {
-    :is(.round-prizes, .before-panel) > .prize-list {
+    :is(.round-prizes, .before-panel) > .read-out {
       padding-block-end: var(--list-fade);
       mask: linear-gradient(to bottom, #000 calc(100% - var(--list-fade)), transparent);
     }
@@ -4916,8 +5021,8 @@ kbd {
   text-wrap: pretty;
 }
 
-/* A sponsor's name stays whole unless it's wider than its column */
-.script__sponsor {
+/* A name to read out stays whole unless it's wider than its column (Names) */
+.names__one {
   display: inline-block;
   max-width: 100%;
 }

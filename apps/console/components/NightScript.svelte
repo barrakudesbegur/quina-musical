@@ -16,8 +16,10 @@
   import { untrack } from 'svelte';
   import { MINI } from '../actions.ts';
   import { getConsole } from '../context.ts';
-  import { lineParts, nightFacts, partNow, thanksFor, type ScriptPart } from '../logic/night-script.ts';
+  import { nightFacts, partNow, thanksFor, type ScriptPart } from '../logic/night-script.ts';
   import { SCRIPT, scriptBlocks } from '../script-text.ts';
+  import Names from './Names.svelte';
+  import ScriptLines from './ScriptLines.svelte';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
@@ -50,22 +52,19 @@
     {#snippet panel(id: ScriptPart)}
       {@const blocks = scriptBlocks(id, facts, model.plan)}
       {@const thanks = thanksFor(id, model.plan, onScreen)}
-      {#snippet words(line: string)}{#each lineParts(line) as bit, i (i)}{#if bit.name}<strong class="script__name">{bit.text}</strong>{:else}{bit.text}{/if}{/each}{/snippet}
       <div class="script__columns" data-part={id} data-testid="script-{id}">
         {#each [blocks.slice(0, 1), blocks.slice(1)] as column, c (c)}
           <div class="script__column">
             {#each column as block (block.title)}
               <section class="script__block">
                 <h2 class="script__title">{block.title}</h2>
-                <svelte:element this={block.kind === 'steps' ? 'ol' : 'ul'} class="script__lines" data-kind={block.kind}>
-                  {#each block.lines as line, i (i)}<li class="script__line"><span>{@render words(line)}</span></li>{/each}
-                </svelte:element>
+                <ScriptLines {block} />
               </section>
             {/each}
             {#if thanks && c === (id === 'end' ? 0 : 1)}
               <section class="script__block">
                 <h2 class="script__title">{SCRIPT.thanks(roundTitle(thanks.round, model.plan))}</h2>
-                <p class="script__thanks">{#each thanks.names as name, i (i)}{#if i}{' · '}{/if}<span class="script__sponsor">{name}</span>{/each}</p>
+                <p class="script__thanks"><Names names={thanks.names} /></p>
               </section>
             {/if}
           </div>

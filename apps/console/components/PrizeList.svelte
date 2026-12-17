@@ -1,18 +1,19 @@
 <!--
-  A round's Line and Quina prize bundles with their sponsors, from the Game plan (which may be missing), as two prize
-  tickets (the design system's Ticket recipe, packages/ui/recipes; the Consola-Pestanyes board): a ribbon names the
-  prize ("LÍNIA", "QUINA"); the headline prizes come first, big, with their sponsor; a perforation; then the rest of
-  the bundle (a real hamper holds 17–19 prizes; the tab scrolls). The Quina del Desgraciat has one ticket, "DEMPEUS"
-  (the last card standing's prize), and no Line.
+  A round's prizes as a plain table to read aloud (the user, 17 Dec 2026: "a simple bullet list/table with the sponsor and
+  prize, so the presenters can read it easily"; it replaced the two tickets): who gives it, and the prize, a row each,
+  in the organizers' order, none highlighted (D536). «Línia» and «Quina» are the table's two groups; the Quina del
+  Desgraciat has one («L'últim dempeus») and no Line. A prize no sponsor gave is the club's, «Barrakudes», as on the
+  phones' Premis. A prize's detail (what the «Lot de Nadal» holds) runs across the table under it. `thanks`: the
+  money-only sponsors to thank in this round (logic/night-script.ts thanksFor), read out after the prizes.
 -->
 <script lang="ts">
   import { getConsole } from '../context.ts';
   import { roundAt } from '../../../packages/ui/plan.ts';
-  import Ticket from '../../../packages/ui/recipes/Ticket.svelte';
   import { roundPrizes } from '../logic/show-data.ts';
   import { S } from '../strings.ts';
+  import Names from './Names.svelte';
 
-  let { round }: { round: number } = $props();
+  let { round, thanks = [] }: { round: number; thanks?: readonly string[] } = $props();
 
   const model = getConsole();
   const result = $derived(roundPrizes(model.plan, round));
@@ -23,11 +24,28 @@
 {:else if result.status === 'noRound'}
   <p class="note note--warning" data-state="no-round">{S.prizes.noRound(S.round(roundAt(model.plan, result.number), model.plan))}</p>
 {:else}
-  {#if result.prizes.kind === 'special'}<p class="badge badge--special">{S.prizes.special}</p>{/if}
-  {#if result.prizes.kind === 'desgraciat'}<p class="badge badge--special">{S.prizes.desgraciat}</p>{/if}
-  <div class="prize-list" data-kind={result.prizes.kind}>
-    {#each result.prizes.bundles as { kind, prizes: bundle } (kind)}
-      <Ticket {kind} prizes={bundle} label={S.prizes[kind]} empty={S.prizes.none} />
-    {/each}
+  <div class="prize-list" data-kind={result.prizes.kind} data-testid="prize-list">
+    <table class="prize-table">
+      <thead class="visually-hidden">
+        <tr><th scope="col">{S.prizes.giver}</th><th scope="col">{S.prizes.prize}</th></tr>
+      </thead>
+      {#each result.prizes.bundles as { kind, prizes: bundle } (kind)}
+        <tbody data-prize={kind}>
+          <tr class="prize-table__kind"><th scope="rowgroup" colspan="2">{S.prizes.group[kind]}</th></tr>
+          {#each bundle as prize, i (i)}
+            <tr class="prize-table__row">
+              <td class="prize-table__giver">{prize.sponsor ?? S.prizes.club}</td>
+              <td class="prize-table__prize">{prize.title}</td>
+            </tr>
+            {#if prize.detail}<tr class="prize-table__more"><td colspan="2">{prize.detail}</td></tr>{/if}
+          {:else}
+            <tr class="prize-table__more"><td colspan="2">{S.prizes.none}</td></tr>
+          {/each}
+        </tbody>
+      {/each}
+    </table>
+    {#if thanks.length}
+      <p class="prize-list__thanks"><strong>{S.prizes.thanks}</strong> <Names names={thanks} /></p>
+    {/if}
   </div>
 {/if}

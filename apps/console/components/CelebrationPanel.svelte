@@ -9,6 +9,7 @@
   import { CA, S } from '../strings.ts';
   import CelebrationMusic from './CelebrationMusic.svelte';
   import Icon from './Icon.svelte';
+  import SayNow from './SayNow.svelte';
   import WinnerForm from './WinnerForm.svelte';
 
   const model = getConsole();
@@ -40,4 +41,9 @@
       <p class="note">{S.celebration.continueLine}</p>
     {/if}
   </section>
+{/if}
+
+<!-- The night's last round: the goodbye is said here, before «Acabar la nit». -->
+{#if celebration && snap?.lastRound && celebration.kind !== 'line'}
+  <section class="panel celebration-goodbye" aria-label={S.after.title}><SayNow /></section>
 {/if}

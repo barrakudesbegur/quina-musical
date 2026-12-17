@@ -1,5 +1,5 @@
 <!--
-  The Premis tab: this round's prize bundles and sponsors as two tickets (the round the header names: in the Break the
+  The Premis tab: this round's prizes and who gives them, as a table (PrizeList; the round the header names: in the Break the
   round after, F73; after the night the last one played; at the doors round 1),
   whether phones may see them yet with "Revelar premis" while they can't (GamePlan.prizeReveal), and the special
   round's rules when this round is the special one. The claim rules («Normes per cantar») are the printed cheat sheet's
@@ -25,7 +25,10 @@
 
 <div class="prizes-tab">
   <section class="prizes-tab__section">
-    <h3 class="panel__label">{S.cheatSheet.prizes(S.round(roundAt(model.plan, round), model.plan))}</h3>
+    <div class="prizes-tab__head">
+      <h3 class="panel__label">{S.cheatSheet.prizes(S.round(roundAt(model.plan, round), model.plan))}</h3>
+      {#if reveal === 'revealed'}<p class="prizes-tab__reveal note" data-state="revealed"><Icon name="eye" /> {S.prizes.revealed}</p>{/if}
+    </div>
     {#if reveal === 'secret'}
       <div class="prizes-tab__reveal" data-state="secret">
         <p class="badge badge--warning"><Icon name="lock" /> {S.prizes.secret}</p>
@@ -33,8 +36,6 @@
           <Icon name="eye" /><span>{S.prizes.reveal}</span>
         </button>
       </div>
-    {:else if reveal === 'revealed'}
-      <p class="prizes-tab__reveal note" data-state="revealed"><Icon name="eye" /> {S.prizes.revealed}</p>
     {/if}
     <PrizeList {round} />
   </section>

@@ -1,5 +1,5 @@
 <!--
-  Before the night, at the doors: when it starts, how to start, and the first round's prizes. No tabs at the doors (the
+  Before the night, at the doors: when it starts, what to say meanwhile (SayNow) and the first round's prizes. No tabs at the doors (the
   user, 4 Dec 2026: "Before starting the night, remove the tabs panel"): in landscape the panel takes the rest of the
   column, its prizes scrolling inside it, as the Break's do (D464). «Inici previst: 6:00 pm» and how long until it (the
   user, 4 Dec 2026: "the time until the quina starts"): whole minutes rounded up, as the Break's ring counts them, «Ara»
@@ -16,6 +16,7 @@
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import PrizeList from './PrizeList.svelte';
+  import SayNow from './SayNow.svelte';
 
   const model = getConsole();
   const startAt = $derived(model.plan?.schedule.startAtMs ?? null);
@@ -34,9 +35,11 @@
       {/if}
     </p>
   {/if}
-  <p class="note">{S.before.howToStart}</p>
-  <h3 class="panel__subtitle">{S.round(roundAt(model.plan, 1), model.plan)}</h3>
-  <PrizeList round={1} />
+  <div class="read-out" data-moment="doors">
+    <SayNow />
+    <h3 class="script__title">{S.interval.prizes(S.round(roundAt(model.plan, 1), model.plan))}</h3>
+    <PrizeList round={1} />
+  </div>
 </Panel>
 
 <style>
