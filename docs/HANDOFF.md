@@ -22,7 +22,16 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (10 Dec, ~4 am): the Orchestrator session ends and the Mac shuts down (the user's ask); nothing unshipped; the rest waits for the user
+## Now (17 Dec): the online staff rehearsal tonight, 7:15 pm in Begur; the paneres, the new logos and paying with Bizum are live
+
+- **Live:** cloud `22348299` from 21ccaa30: the player pays on Redsys events, Bizum from our own page first, the bank's page for cards (P6; the user: "new payment screens, lgtm", then "goes live now"; page https://claude.ai/artifact/Brkkv8u7QYomf98zdzNRC2; details in apps/player/ordering/UX.md § 7.5). The plan has the organizers' real paneres (Quines 1–10, Desgraciat, Especial) and 92 sponsors (f9490e3a). Mac app still 0.1.21.
+- **The live ordering points at comandes production's «Assaig 17 desembre»** (the user switched it in Admin on 17 Dec, for tonight). **Before the night it must point at «Quina Musical»** (D604).
+- **Tonight:** the user's Mac runs the show in «Mode proves», a new Game, and jumps to the Desgraciat with «Proves» (☰). comandes's session has the staff PDF and the timetable (../comandes/temp/2026-12-17/, out of git).
+- **Not proven:** no real Bizum payment from the player yet. When a customer's bank takes no Bizum requests, the veil says «Obrint Bizum…» but the bank's page offers only cards.
+- **Waits for the user:** the prizes with no panera and Farmàcia Es Mirador's (the user, 17 Dec: "we'll check all prizes when the event gets closer"); whether vouchers show their amounts; Garatge Mediterrà's sticker, with the car above the name.
+- **Next Mac release:** 0.1.21's repertoire still names the temporary cards' folder; on this laptop the file in it is already the printed cards. Another laptop needs a release from main (or a media pull checked by its md5) before the night.
+
+## Before (10 Dec, ~4 am): the Orchestrator session ends and the Mac shuts down (the user's ask); nothing unshipped; the rest waits for the user
 
 - **Who:** the main Orchestrator (D599) was quina-musical-76, renamed quina-musical-cd after the 9 Dec reboot; the user ended it on 10 Dec. A new Orchestrator resumes from this file. Its integration worktree is `.claude/worktrees/orch-int` (reboot-safe, its own `npm ci`, apps/cloud/.env.link, data/media, data/out and data/cache cloned in, so `npm run gate` and `QUINA_REPERTOIRE=2026 npm run deploy` run there). Sessions that report to the Orchestrator send it tested shas; it pushes (`git push origin <sha>:main`), deploys the cloud, runs `npm run verify-live -- --repeat 3 --every 45` from apps/cloud, and writes the deploy-plan row.
 - **Live (10 Dec, ~4 am):** cloud `6a6bea41` from 2f813d59, adding D603 (the printed QRs' opens in the activity log, checked live end to end). Before that, cloud `8df76fd0` from 88e6c177: the real cards (798, D585), the printed QR codes with the outside «Exterior» codes and eight spares (D601), the 84 sponsors' plan with re-trimmed stickers (D602), Mac app 0.1.21. comandes's contract pin is comandes 7c2b3d5 (quina's subset unchanged since af467bc; `npm run comandes:sync` now reads an openapi.json past 1 MB). The print set is in tools/print, and what went to the copy shop is in data/print/2026 (with the email as a template).
