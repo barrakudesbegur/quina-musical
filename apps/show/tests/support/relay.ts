@@ -29,12 +29,13 @@ export interface Relay {
 /** How long a test relay may take to answer: well inside the tests' own 120 s timeout. */
 const RELAY_START_MS = 60_000;
 
-/** A relay of its own on a free port: a test token (nothing written to data/cache) and a scratch cloud link folder. */
-export async function startRelay(flags: string[]): Promise<Relay> {
+/** A relay of its own on a free port: a test token (nothing written to data/cache) and a scratch cloud link folder.
+ * `env`: more of its environment (QUINA_ROOT for a scratch data root). */
+export async function startRelay(flags: string[], env: Record<string, string> = {}): Promise<Relay> {
   const port = await freePort();
   const linkDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-relay-'));
   const child: ChildProcess = spawn(process.execPath, ['relay/server.ts', '--port', String(port), '--token', 'GATETESTTOKEN2345', '--repertoire', 'default', ...flags], {
-    cwd: SHOW, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, QUINA_LINK_DIR: linkDir },
+    cwd: SHOW, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, QUINA_LINK_DIR: linkDir, ...env },
   });
   let output = '';
   child.stdout?.on('data', (d) => (output += d));

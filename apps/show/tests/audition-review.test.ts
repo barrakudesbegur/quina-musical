@@ -1,0 +1,168 @@
+// The quick review of the hooks (engine/src/audition/review.ts): the songs left, where a nudged hook lands, and what each
+// decision writes in the song's overrides file, the format the song page and tools/prep/analyze.py read.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  approve, barLines, barShift, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, matches, moveByBars, moveByBeats, moveTo, nearest,
+  nextSong, progressOf, reject, runUpFrom, startSong, statusOf, type Landing, type SongStatus,
+} from '../engine/src/audition/review.ts';
+import { isOverride, withoutEmpty, type HookCandidate, type Override } from '../engine/src/audition/override.ts';
+import { actionFor, type KeyAction } from '../engine/src/audition/keys.ts';
+import { closeSpan } from '../engine/src/audition/pictures.ts';
+import type { AuditionAnalysis, AuditionHook, IndexRow } from '../engine/src/audition/song-data.ts';
+
+/** 120 bpm in 4/4: a beat every half second, the first downbeat on beat `first`; `bars` with 4 beats each. */
+function analysis({ first = 0, bars = 40, flags = [], override = null, hooks = [] }: { first?: number; bars?: number; flags?: string[]; override?: AuditionAnalysis['override']; hooks?: AuditionHook[] } = {}): AuditionAnalysis {
+  const beats = Array.from({ length: bars * 4 }, (_, i) => i * 0.5);
+  const downbeatBeatIndex = beats.map((_, i) => i).filter((i) => i >= first && (i - first) % 4 === 0);
+  return {
+    schemaVersion: 1, songId: 7, title: 'T', artist: 'A', source: { durationSec: bars * 2, sampleRate: 48000 },
+    tempo: { bpm: 120, beatsPerBar: 4, barSecMedian: 2 }, beats, downbeatBeatIndex, downbeats: downbeatBeatIndex.map((i) => beats[i]), hooks, flags, override,
+  };
+}
+const candidate = (k: number, downbeatSec: number): HookCandidate => ({ id: `7-auto-${k}`, bar: downbeatSec / 2, downbeatSec, score: 1 - k / 10, evidence: { chorus: 1, jump: 1, vocal: 0 }, suggestedTag: k ? 'main' : 'best' });
+const CANDIDATES = [candidate(0, 20), candidate(1, 40), candidate(2, 60)];
+const PROVISIONAL: Override = { autoHooks: { '7-auto-0': { tag: 'best', downbeatSec: 20, provisional: true } } };
+const row = (over: Partial<IndexRow> = {}): IndexRow => ({ id: 7, title: 'T', artist: 'A', flags: [], excluded: false, hooks: [], ...over });
+
+test('a song is reviewed once its best hook is nobody’s bulk approval; later and excluded songs say so', () => {
+  assert.equal(statusOf(row({ hooks: [{ id: '7-best-0', tag: 'best', valid: true, provisional: true }] }), PROVISIONAL), 'todo');
+  assert.equal(statusOf(row(), { autoHooks: { '7-auto-0': { tag: 'best', downbeatSec: 20 } } }), 'approved');
+  assert.equal(statusOf(row(), { autoHooks: { '7-auto-0': { tag: 'main', downbeatSec: 20 } } }), 'todo', 'a second hook alone is not the best one');
+  assert.equal(statusOf(row({ hooks: [{ id: '7-best-0', tag: 'best', valid: true }] }), {}), 'approved', 'a hand tag of last year');
+  assert.equal(statusOf(row(), later(PROVISIONAL)), 'later');
+  assert.equal(statusOf(row({ excluded: true }), {}), 'out');
+  assert.deepEqual(progressOf(['todo', 'approved', 'later', 'out', 'approved']), { approved: 2, later: 1, todo: 1, total: 4 });
+  assert.ok(matches('all', 'out') && matches('later', 'later') && !matches('todo', 'later'));
+});
+
+test('the next song goes round the list from the open one, and a visit starts where the last one was', () => {
+  const ids = [1, 2, 3, 4];
+  const statuses = new Map<number, SongStatus>([[1, 'todo'], [2, 'approved'], [3, 'later'], [4, 'todo']]);
+  assert.equal(nextSong(ids, statuses, 'todo', 1), 4);
+  assert.equal(nextSong(ids, statuses, 'todo', 4), 1);
+  assert.equal(nextSong(ids, statuses, 'all', 1, -1), 4);
+  assert.equal(nextSong(ids, statuses, 'later', 3), null, 'the open song is the only one');
+  assert.equal(nextSong(ids, statuses, 'todo', null), 1);
+  assert.equal(startSong(ids, statuses, { asked: 2, last: 4 }), 2);
+  assert.equal(startSong(ids, statuses, { asked: 99, last: 4 }), 4);
+  assert.equal(startSong(ids, statuses, { asked: null, last: 2 }), 4, 'the last one was approved: the one after it');
+  assert.equal(startSong(ids, new Map(ids.map((id): [number, SongStatus] => [id, 'approved'])), { asked: null, last: 3 }), 3);
+});
+
+test('a hook moves by bars on its beat, by beats, to the bar nearest to a moment, and never off the song', () => {
+  const a = analysis({ first: 2 }); // downbeats at 1, 3, 5 … s
+  const at = landingOf(a, {}, candidate(0, 21));
+  assert.equal(landingSec(a, at), 21);
+  assert.equal(landingSec(a, moveByBars(a, at, 1)), 23);
+  assert.equal(landingSec(a, moveByBeats(a, at, -1)), 20.5);
+  assert.equal(landingSec(a, moveByBars(a, moveByBeats(a, at, 1), -2)), 17.5);
+  assert.equal(landingSec(a, moveTo(a, at, 33.9)), 33);
+  assert.deepEqual(moveByBars(a, at, -100), at);
+  assert.equal(moveByBeats(a, at, 1000).beat, a.beats.length - 1);
+  assert.equal(changePickup(changePickup(at, 1), -3).pickupBeats, 0);
+  assert.equal(changePickup(at, 99).pickupBeats, 2);
+  assert.equal(runUpFrom(a, at), 17, 'two bars of 2 s before it');
+  assert.equal(nearest([1, 2, 4], 3), 1, 'a tie goes to the earlier one');
+});
+
+test('the bars move with a hook off them, from the nearer side; the picture counts them from the hook', () => {
+  const a = analysis();
+  assert.deepEqual([40, 41, 42, 43, 44].map((beat) => barShift(a, beat)), [0, 1, 2, -1, 0]);
+  const lines = barLines(a, { beat: 43, pickupBeats: 0 }, 17, 26);
+  assert.deepEqual(lines.map((l) => [l.sec, l.fromHook, l.phrase]), [[17.5, -2, false], [19.5, -1, false], [21.5, 0, true], [23.5, 1, false], [25.5, 2, false]]);
+  // A short bar (2 beats): the shift is to a downbeat the song has.
+  const short = { ...a, downbeatBeatIndex: [0, 4, 6, 10], downbeats: [0, 2, 3, 5] };
+  assert.equal(barShift(short, 5), 1);
+  assert.equal(barShift(short, 9), -1);
+});
+
+test('an approval is the song’s one best hook, as the song page writes it', () => {
+  const a = analysis();
+  const before: Override = {
+    note: 'kept', autoHooks: { ...PROVISIONAL.autoHooks, '7-auto-2': { tag: 'main', downbeatSec: 60 } }, autoHooksRejected: ['7-auto-1'], reviewLater: true, mine: 1,
+  };
+  const after = approve(a, before, CANDIDATES[1], landingOf(a, before, CANDIDATES[1]));
+  assert.deepEqual(after, { note: 'kept', autoHooks: { '7-auto-2': { tag: 'main', downbeatSec: 60 }, '7-auto-1': { tag: 'best', downbeatSec: 40 } }, mine: 1 });
+  assert.ok(isOverride(after));
+  assert.deepEqual(approve(a, PROVISIONAL, CANDIDATES[0], landingOf(a, PROVISIONAL, CANDIDATES[0])), { autoHooks: { '7-auto-0': { tag: 'best', downbeatSec: 20 } } });
+  // Opened again, it is the one heard first, with its pickup.
+  const withPickup = approve(a, PROVISIONAL, CANDIDATES[1], { beat: 84, pickupBeats: 1.5 });
+  assert.deepEqual(withPickup.hookPickupBeats, { '7-best-0': 1.5 });
+  assert.equal(firstCandidate(withPickup, CANDIDATES), 1);
+  assert.deepEqual(landingOf(a, withPickup, CANDIDATES[1]), { beat: 84, pickupBeats: 1.5 });
+  assert.equal(approve(a, withPickup, CANDIDATES[1], { beat: 84, pickupBeats: 0 }).hookPickupBeats, undefined);
+});
+
+test('a hook a beat off moves the song’s bars, on top of what its file moved already', () => {
+  const beatOn = (a: AuditionAnalysis, o: Override, beats: number) => approve(a, o, CANDIDATES[0], moveByBeats(a, landingOf(a, o, CANDIDATES[0]), beats));
+  const a = analysis();
+  assert.deepEqual(beatOn(a, PROVISIONAL, 1), { autoHooks: { '7-auto-0': { tag: 'best', downbeatSec: 20.5 } }, downbeatShiftBeats: 1 });
+  assert.equal(beatOn(a, PROVISIONAL, -1).downbeatShiftBeats, -1);
+  // Derived with that shift, the bars are there: another bar keeps it, a beat back takes it away.
+  const shifted = analysis({ first: 1, override: { downbeatShiftBeats: 1 } });
+  const saved = beatOn(a, PROVISIONAL, 1);
+  const landing: Landing = landingOf(shifted, saved, CANDIDATES[0]);
+  assert.equal(landingSec(shifted, landing), 20.5);
+  assert.equal(approve(shifted, saved, CANDIDATES[0], moveByBars(shifted, landing, 1)).downbeatShiftBeats, 1);
+  assert.equal(approve(shifted, saved, CANDIDATES[0], moveByBeats(shifted, landing, -1)).downbeatShiftBeats, undefined);
+  // The other candidates follow the moved bars.
+  assert.equal(landingSec(shifted, landingOf(shifted, saved, CANDIDATES[1])), 40.5);
+  // A second hook of the song stays on a downbeat.
+  assert.equal(beatOn(a, { autoHooks: { ...PROVISIONAL.autoHooks, '7-auto-2': { tag: 'main', downbeatSec: 60 } } }, 1).autoHooks?.['7-auto-2'].downbeatSec, 60.5);
+  // Halved songs: the tags chose the phase; the file's shift counts from before that, and says 0 out loud.
+  const halved = analysis({ flags: ['auto_half_time_librosa', 'auto_phase_from_tags'] });
+  assert.equal(beatOn(halved, PROVISIONAL, 1).downbeatShiftBeats, 3);
+  assert.equal(beatOn(halved, PROVISIONAL, -2).downbeatShiftBeats, 4, 'two beats on is as near: the same bars');
+  assert.equal(beatOn(analysis({ flags: ['auto_half_time'], override: { downbeatShiftBeats: 1 } }), PROVISIONAL, -1).downbeatShiftBeats, 0);
+});
+
+test('turning a hook down leaves the next one playing meanwhile, so the song always has a hook', () => {
+  const a = analysis();
+  const first = reject(a, PROVISIONAL, CANDIDATES, '7-auto-0');
+  assert.deepEqual(first, { override: { autoHooks: { '7-auto-1': { tag: 'best', downbeatSec: 40, provisional: true } }, autoHooksRejected: ['7-auto-0'] }, next: 1 });
+  const third = reject(a, first.override, CANDIDATES, '7-auto-2');
+  assert.deepEqual([third.next, third.override.autoHooks], [1, first.override.autoHooks], 'one that was not playing changes nothing else; back to the one left');
+  const all = reject(a, third.override, CANDIDATES, '7-auto-1');
+  assert.deepEqual(all, {
+    override: { autoHooks: { '7-auto-1': { tag: 'best', downbeatSec: 40, provisional: true } }, autoHooksRejected: ['7-auto-0', '7-auto-2', '7-auto-1'] }, next: null,
+  });
+  assert.equal(statusOf(row(), all.override), 'todo');
+  // The user's own approval turned down goes with its pickup.
+  const approved = approve(a, {}, CANDIDATES[0], { beat: 40, pickupBeats: 1 });
+  assert.equal(reject(a, approved, CANDIDATES, '7-auto-0').override.hookPickupBeats, undefined);
+});
+
+test('a save that lands elsewhere than approved is told', () => {
+  const hook = (over: Partial<AuditionHook>): AuditionAnalysis => analysis({ hooks: [{ id: '7-best-0', tag: 'best', auto: '7-auto-0', valid: true, downbeatSec: 20, downbeatIndex: 10, pickupSec: 0, pickupBeats: 0, ...over }] });
+  const wanted = { sec: 20, pickupBeats: 0 };
+  assert.equal(landingProblem(hook({}), '7-auto-0', wanted), null);
+  assert.match(landingProblem(hook({ downbeatSec: 18 }), '7-auto-0', wanted) ?? '', /2\.00 s earlier/);
+  assert.match(landingProblem(hook({ pickupBeats: 0.5 }), '7-auto-0', wanted) ?? '', /pickup is 0\.5/);
+  assert.match(landingProblem(hook({ valid: false, issues: ['downbeat_past_end'] }), '7-auto-0', wanted) ?? '', /downbeat_past_end/);
+  assert.match(landingProblem(analysis(), '7-auto-0', wanted) ?? '', /not in the song/);
+});
+
+test('an override is written without its empty fields, whatever else it holds kept', () => {
+  assert.deepEqual(withoutEmpty({ note: null, autoHooks: {}, autoHooksRejected: [], exclude: false, downbeatShiftBeats: 0, other: 'x' }), { exclude: false, downbeatShiftBeats: 0, other: 'x' });
+  assert.ok(!isOverride({ reviewLater: 'yes' }));
+});
+
+test('the close picture stays round the hook, and turns pages elsewhere', () => {
+  assert.deepEqual(closeSpan(100, 2, 95, 300), { from: 92, to: 116 });
+  assert.deepEqual(closeSpan(100, 2, 120, 300), { from: 116, to: 140 });
+  assert.deepEqual(closeSpan(100, 2, 10, 300), { from: -4, to: 20 });
+});
+
+test('a key runs its action with exactly its modifiers; ⌘Z undoes, and the browser keeps the rest', () => {
+  const ran: string[] = [];
+  const actions: KeyAction[] = [{ key: 'arrowleft', run: () => ran.push('candidate') }, { key: 'arrowleft', shift: true, run: () => ran.push('bar') }, { key: 'r', run: () => ran.push('again') }];
+  const press = (key: string, mods: Partial<KeyboardEvent> = {}) => actionFor({ key, shiftKey: false, altKey: false, metaKey: false, ctrlKey: false, target: null, ...mods } as KeyboardEvent, actions, () => ran.push('undo'))?.();
+  press('ArrowLeft');
+  press('ArrowLeft', { shiftKey: true });
+  press('ArrowLeft', { altKey: true });
+  press('R');
+  press('r', { metaKey: true });
+  press('z', { metaKey: true });
+  assert.deepEqual(ran, ['candidate', 'bar', 'again', 'undo']);
+});

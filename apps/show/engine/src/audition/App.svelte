@@ -1,0 +1,259 @@
+<!--
+  The quick review of the hooks (U56, the user, 17 Dec 2026: "how do i check them? last year i had a page i could listen
+  the songs and manage the hooks"). It plays the open song's hook from a few seconds before it; Enter approves it and the
+  next song not reviewed yet plays. Every action is a button with its key on it. The rules are review.ts's, the saves
+  review-session.svelte.ts's; one song's other settings are on audition-song.html.
+-->
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import Chip from '../../../../../packages/ui/components/Chip.svelte';
+  import Cover from '../../../../../packages/ui/components/Cover.svelte';
+  import SegmentedControl from '../../../../../packages/ui/components/SegmentedControl.svelte';
+  import { actionFor, releaseFocus, type KeyAction } from './keys.ts';
+  import KeyButton from './KeyButton.svelte';
+  import { closeSpan, colorsOf, computePeaks, drawBars, drawSong, type Colors } from './pictures.ts';
+  import { barSecAt, candidateState, landingSec, matches, type Filter, type SongStatus } from './review.ts';
+  import { ReviewSession } from './review-session.svelte.ts';
+
+  const s = new ReviewSession();
+  const STATUS: Record<SongStatus, { label: string; color: 'green' | 'gold' | 'grey' }> = {
+    approved: { label: 'Approved', color: 'green' },
+    later: { label: 'Later', color: 'gold' },
+    todo: { label: 'Not reviewed', color: 'grey' },
+    out: { label: 'Out of the show', color: 'grey' },
+  };
+
+  const ACTIONS: readonly KeyAction[] = [
+    { key: 'enter', run: s.approve },
+    { key: 'x', run: s.reject },
+    { key: 'n', run: s.later },
+    { key: 'z', run: s.undo },
+    { key: ' ', run: s.toggle },
+    { key: 'r', run: s.replay },
+    { key: 'l', run: s.landFromSilence },
+    { key: 'c', run: () => s.setMarks(!s.marks) },
+    { key: 'arrowleft', run: () => s.stepCandidate(-1) },
+    { key: 'arrowright', run: () => s.stepCandidate(1) },
+    { key: 'arrowleft', shift: true, run: () => s.nudgeBars(-1) },
+    { key: 'arrowright', shift: true, run: () => s.nudgeBars(1) },
+    { key: 'arrowleft', alt: true, run: () => s.nudgeBeats(-1) },
+    { key: 'arrowright', alt: true, run: () => s.nudgeBeats(1) },
+    { key: 'arrowup', run: () => s.step(-1) },
+    { key: 'arrowdown', run: () => s.step(1) },
+    { key: 'h', run: () => s.hookAt() },
+    { key: 'backspace', run: s.resetNudge },
+    { key: ',', run: () => s.nudgePickup(-1) },
+    { key: '.', run: () => s.nudgePickup(1) },
+  ];
+
+  let whole: HTMLCanvasElement | undefined = $state();
+  let close: HTMLCanvasElement | undefined = $state();
+  let colors: Colors | null = null;
+  const peaks = $derived(s.song ? computePeaks(s.song.buffer) : null);
+  const status = $derived(s.song ? (s.statuses.get(s.song.row.id) ?? 'todo') : null);
+  const listed = $derived(s.rows.filter((r) => matches(s.filter, s.statuses.get(r.id) ?? 'todo') || r.id === s.song?.row.id));
+  const landsAt = $derived(s.song ? landingSec(s.song.analysis, s.landing) : 0);
+  const filters = $derived([
+    { id: 'todo' as const, label: `To review ${s.progress.todo}` },
+    { id: 'later' as const, label: `Later ${s.progress.later}` },
+    { id: 'all' as const, label: `All ${s.rows.length}` },
+  ]);
+
+  const time = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  const beats = (n: number) => (n === 0 ? 'none' : `${n} ${n === 1 ? 'beat' : 'beats'}`);
+
+  function span(position: number): { from: number; to: number } {
+    if (!s.song) return { from: 0, to: 1 };
+    return closeSpan(landsAt, barSecAt(s.song.analysis, s.landing), position, s.song.buffer.duration);
+  }
+
+  function frame(): void {
+    const { song } = s;
+    if (song && peaks && whole && close) {
+      colors ??= colorsOf(whole);
+      const position = s.position();
+      const picture = { analysis: song.analysis, peaks, candidates: song.candidates, current: s.candidate, landing: s.landing, position };
+      drawSong(whole, picture, colors);
+      drawBars(close, picture, span(position), (s.landing.pickupBeats * barSecAt(song.analysis, s.landing)) / song.analysis.tempo.beatsPerBar, colors);
+    }
+    handle = requestAnimationFrame(frame);
+  }
+  let handle = 0;
+
+  onMount(() => {
+    s.start().catch((error: unknown) => (s.error = error instanceof Error ? error.message : String(error)));
+    handle = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(handle);
+  });
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (['Shift', 'Alt', 'Control', 'Meta', 'Tab'].includes(event.key)) return;
+    if (!s.awake && s.song && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      return s.wake();
+    }
+    const action = actionFor(event, ACTIONS, s.undo);
+    if (!action) return;
+    event.preventDefault();
+    // A key held down moves the hook on, but decides once.
+    if (!event.repeat || event.key.startsWith('Arrow')) action();
+  }
+
+  /** Where across its picture a click fell, 0 to 1. */
+  const share = (event: MouseEvent, canvas: HTMLCanvasElement) => (event.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth;
+
+  function scrollToOpen(node: HTMLElement, open: boolean): { update: (open: boolean) => void } {
+    const show = (on: boolean) => on && node.scrollIntoView({ block: 'nearest' });
+    show(open);
+    return { update: show };
+  }
+</script>
+
+<svelte:window
+  {onkeydown}
+  onclick={releaseFocus}
+  onbeforeunload={(event) => s.saving > 0 && event.preventDefault()}
+/>
+
+<div class="tool" data-density="console">
+  <header class="tool__bar">
+    <h1 class="tool__title">Hooks</h1>
+    <div class="tool__progress">
+      <progress class="tool__meter" max={Math.max(1, s.progress.total)} value={s.progress.approved} aria-label="Songs approved"></progress>
+      <span data-testid="progress"><strong>{s.progress.approved} of {s.progress.total}</strong> approved{s.progress.later ? ` · ${s.progress.later} for later` : ''}</span>
+    </div>
+    <span class="tool__saving" data-testid="saving">{s.saving > 0 ? 'Saving…' : 'All saved'}</span>
+    <nav class="tool__links" aria-label="Tools">
+      <a href={s.song ? `audition-song.html?song=${s.song.row.id}` : 'audition-song.html'}>All of this song’s settings</a>
+    </nav>
+  </header>
+
+  <div class="tool__columns">
+    <aside class="song-list" aria-label="Songs">
+      <SegmentedControl options={filters} value={s.filter} label="Which songs" size="xs" weights={[1.45, 1, 1]} sound={null} onchange={(id: Filter) => s.setFilter(id)} data-testid="filter" />
+      <ul class="song-list__rows">
+        {#each listed as row (row.id)}
+          {@const state = s.statuses.get(row.id) ?? 'todo'}
+          <li>
+            <button type="button" class="song-list__row" data-status={state} aria-current={row.id === (s.opening ?? s.song?.row.id) || undefined} onclick={() => s.open(row.id)} use:scrollToOpen={row.id === s.song?.row.id}>
+              <span class="song-list__mark" aria-hidden="true">{state === 'approved' ? '✓' : state === 'later' ? '…' : state === 'out' ? '×' : ''}</span>
+              <span class="song-list__words"><span class="song-list__title">{row.title}</span><span class="song-list__artist">{row.artist}</span></span>
+              <span class="visually-hidden">{STATUS[state].label}</span>
+            </button>
+          </li>
+        {:else}
+          <li class="song-list__empty">No songs here.</li>
+        {/each}
+      </ul>
+    </aside>
+
+    <main class="review" aria-busy={s.opening != null}>
+      {#if s.error}<p class="tool__alert" role="alert">{s.error}</p>{/if}
+      {#if s.song}
+        {@const song = s.song}
+        <section class="review__song">
+          <Cover songId={song.row.id} size={84} />
+          <div class="review__names">
+            <h2 class="review__title" data-testid="title">{song.row.title}</h2>
+            <p class="review__artist">{song.row.artist}</p>
+          </div>
+          {#if status}<Chip label={STATUS[status].label} color={STATUS[status].color} variant="solid" data-testid="status" />{/if}
+        </section>
+
+        <section class="pictures" aria-label="The song and its hook">
+          <canvas bind:this={whole} class="pictures__whole" title="Click: play from there" onclick={(e) => s.playFrom(share(e, e.currentTarget) * song.analysis.source.durationSec)}></canvas>
+          <canvas
+            bind:this={close}
+            class="pictures__close"
+            title="Click: the hook on the nearest bar"
+            onclick={(e) => {
+              const { from, to } = span(s.position());
+              s.hookAt(from + share(e, e.currentTarget) * (to - from));
+            }}
+          ></canvas>
+          <p class="pictures__words">
+            <span data-testid="lands">The hook is at <strong>{time(landsAt)}</strong>{s.nudged ? ', moved by you' : ''}{s.landing.pickupBeats ? `, its pickup ${beats(s.landing.pickupBeats)} before` : ''}.</span>
+            Click the whole song to play from there; click the bars to move the hook.
+          </p>
+        </section>
+
+        <section class="review__row" aria-label="Candidates">
+          <KeyButton label="Previous" keys="←" shortcut="ArrowLeft" onclick={() => s.stepCandidate(-1)} />
+          {#each song.candidates as c, i (c.id)}
+            {@const state = candidateState(s.override, c.id)}
+            <button type="button" class="candidate" data-state={state ?? undefined} aria-pressed={i === s.candidate} onclick={() => s.choose(i)} data-testid="candidate">
+              <span class="candidate__number">{i + 1}</span>
+              <span>{time(c.downbeatSec)}</span>
+              {#if state}<span class="candidate__state">{state}</span>{/if}
+            </button>
+          {:else}
+            <p>No automatic hooks were found for this song: place it on “All of this song’s settings”.</p>
+          {/each}
+          <KeyButton label="Next" keys="→" shortcut="ArrowRight" onclick={() => s.stepCandidate(1)} />
+        </section>
+
+        <section class="review__row review__row--decide" aria-label="Decide">
+          <KeyButton label="Approve" keys="Enter" shortcut="Enter" color="green" size="s" icon="check" disabled={!song.candidates.length} title="This is the hook: save it and play the next song" onclick={s.approve} data-testid="approve" />
+          <KeyButton label="Reject" keys="X" shortcut="X" color="red" size="s" icon="close" disabled={!song.candidates.length} title="Not this one: hear the next candidate" onclick={s.reject} data-testid="reject" />
+          <KeyButton label="Later" keys="N" shortcut="N" color="gold" size="s" icon="clock" title="Come back to this song later" onclick={s.later} data-testid="later" />
+          <KeyButton label="Undo" keys="Z" shortcut="Z" size="s" icon="undo" disabled={!s.decisions.length} title={s.decisions.length ? `Undo: ${s.decisions.at(-1)?.what}` : undefined} onclick={s.undo} data-testid="undo" />
+        </section>
+
+        <div class="review__groups">
+          <section class="group">
+            <h3 class="group__title">Listen</h3>
+            <div class="group__keys">
+              <KeyButton label={s.playing ? 'Stop' : 'Play'} keys="Space" shortcut="Space" icon={s.playing ? 'pause' : 'play'} onclick={s.toggle} data-testid="play" />
+              <KeyButton label="Again" keys="R" shortcut="R" icon="restart" onclick={s.replay} />
+              <KeyButton label="From silence" keys="L" shortcut="L" title="A count, then the song starts on its hook, as when no song plays before it" onclick={s.landFromSilence} />
+              <KeyButton label="Count and bell" keys="C" shortcut="C" icon="bell" pressed={s.marks} color={s.marks ? 'cyan' : 'navy'} title="A count on the bar before the hook and a bell on it" onclick={() => s.setMarks(!s.marks)} />
+              <label class="volume">Volume <input type="range" min="0" max="1" step="0.05" value={s.volume} oninput={(e) => s.setVolume(Number(e.currentTarget.value))} /></label>
+            </div>
+          </section>
+          <section class="group">
+            <h3 class="group__title">Move the hook</h3>
+            <div class="group__keys">
+              <KeyButton label="Bar back" keys="⇧ ←" shortcut="Shift+ArrowLeft" onclick={() => s.nudgeBars(-1)} data-testid="bar-back" />
+              <KeyButton label="Bar on" keys="⇧ →" shortcut="Shift+ArrowRight" onclick={() => s.nudgeBars(1)} data-testid="bar-on" />
+              <KeyButton label="Beat back" keys="⌥ ←" shortcut="Alt+ArrowLeft" onclick={() => s.nudgeBeats(-1)} data-testid="beat-back" />
+              <KeyButton label="Beat on" keys="⌥ →" shortcut="Alt+ArrowRight" onclick={() => s.nudgeBeats(1)} data-testid="beat-on" />
+              <KeyButton label="Here" keys="H" shortcut="H" title="The hook on the bar nearest to what you hear now" onclick={() => s.hookAt()} data-testid="here" />
+              <KeyButton label="Back to its place" keys="⌫" shortcut="Backspace" disabled={!s.nudged} onclick={s.resetNudge} />
+            </div>
+          </section>
+          <section class="group">
+            <h3 class="group__title">Pickup: {beats(s.landing.pickupBeats)}</h3>
+            <div class="group__keys">
+              <KeyButton label="Shorter" keys="," shortcut="," disabled={s.landing.pickupBeats === 0} onclick={() => s.nudgePickup(-1)} />
+              <KeyButton label="Longer" keys="." shortcut="." title="The words start before the bar: the song is heard this much before its hook" onclick={() => s.nudgePickup(1)} data-testid="pickup-longer" />
+            </div>
+          </section>
+          <section class="group">
+            <h3 class="group__title">Songs</h3>
+            <div class="group__keys">
+              <KeyButton label="Previous" keys="↑" shortcut="ArrowUp" onclick={() => s.step(-1)} />
+              <KeyButton label="Next" keys="↓" shortcut="ArrowDown" onclick={() => s.step(1)} data-testid="next-song" />
+            </div>
+          </section>
+        </div>
+      {:else if s.opening != null || !s.error}
+        <p>Loading…</p>
+      {/if}
+
+      <p class="tool__message" role="status" data-testid="message">{s.message}</p>
+      {#each s.problems as problem (problem.songId)}
+        <p class="tool__alert" role="alert">
+          <strong>{problem.title}</strong>: {problem.text}
+          <button type="button" class="link" onclick={() => s.open(problem.songId)}>Open it</button>
+          {#if problem.retry}<button type="button" class="link" onclick={problem.retry}>Try again</button>{/if}
+        </p>
+      {/each}
+    </main>
+  </div>
+
+  {#if s.song && !s.awake}
+    <div class="wake">
+      <KeyButton label="Start listening" keys="any key" color="green" size="s" icon="play" onclick={() => s.wake()} data-testid="wake" />
+    </div>
+  {/if}
+</div>

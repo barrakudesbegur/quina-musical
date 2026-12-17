@@ -99,6 +99,20 @@ def test_approved_candidates_become_hooks_after_the_hand_tags():
     assert hooks[1]["auto"] == "7-auto-0" and hooks[1]["downbeatSec"] == 62.0
 
 
+def test_an_approved_hook_lands_on_its_own_downbeat_whatever_its_rounding():
+    """The page saves the analysis's downbeats, rounded to 4 decimals: on a downbeat at 62.00004 s, 62.0 is that bar, with no
+    pickup (it read as a half-beat pickup on 37 of 2026's 135 songs), also after a short bar (song 51 landed a bar early)."""
+    song = {"id": 7}
+    downbeats = np.array([58.0, 60.0, 61.0, 63.0, 65.0, 67.0]) + 0.00004
+    for at in (60.0, 61.0, 63.0, 63.0001):
+        merged = hooks_step.with_auto_hooks(song, {"autoHooks": {"7-auto-0": {"tag": "best", "downbeatSec": at}}})
+        hook, = hooks_step.snap_hooks(merged, downbeats, downbeats, np.arange(6), 120.0, {}, 2.0, 4)
+        assert (hook["downbeatSec"], hook["pickupBeats"], hook["tagBarPositionBeats"], hook["issues"]) == (round(at), 0.0, 0.0, [])
+    first = hooks_step.with_auto_hooks(song, {"autoHooks": {"7-auto-0": {"tag": "best", "downbeatSec": 58.0}}})
+    assert hooks_step.snap_hooks(first, downbeats, downbeats, np.arange(6), 120.0, {}, 2.0, 4)[0]["pickupBeats"] == 0.0
+
+
+
 def test_a_provisional_best_is_the_top_undecided_candidate_and_never_overrides_a_decision():
     import hooks_auto
     doc = {"candidates": [{"id": "7-auto-0", "downbeatSec": 60.0}, {"id": "7-auto-1", "downbeatSec": 90.0}]}

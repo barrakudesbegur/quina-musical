@@ -1,0 +1,343 @@
+/*
+ * The tools for the organizers on the laptop: the quick review of the hooks (App.svelte). The design system's dark
+ * look (tokens.css), laid out for a laptop's window: the songs on the left, the open one beside them.
+ */
+@layer app {
+.tool {
+  min-block-size: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding-inline: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.tool a,
+.link {
+  color: var(--color-accent);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tool__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding-block: var(--space-3);
+}
+
+.tool__title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+
+.tool__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.tool__meter {
+  inline-size: 14rem;
+  block-size: 0.75rem;
+  accent-color: var(--color-ok);
+}
+
+.tool__saving {
+  color: var(--color-text-muted);
+}
+
+.tool__links {
+  display: flex;
+  gap: var(--space-4);
+  margin-inline-start: auto;
+}
+
+.tool__columns {
+  display: grid;
+  grid-template-columns: 21rem minmax(0, 1fr);
+  gap: var(--space-5);
+  padding-block-end: var(--space-4);
+}
+
+.tool__message {
+  min-block-size: 1.5em;
+  color: var(--color-text-soft);
+}
+
+.tool__alert {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-red-subtle);
+  color: var(--color-ink);
+
+  .link {
+    color: var(--color-red-text);
+  }
+}
+
+/* The keys on the buttons: one line, the key after the words. */
+.key-button .button__body {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.key {
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius-sm);
+  background: rgb(0 0 0 / 0.28);
+  color: var(--color-white);
+  font: var(--font-weight-strong) var(--text-xs) / 1.4 var(--font-body);
+  white-space: nowrap;
+}
+
+/* The songs */
+.song-list {
+  position: sticky;
+  inset-block-start: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  max-block-size: calc(100dvh - 5rem);
+}
+
+.song-list__rows {
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  scrollbar-gutter: stable;
+}
+
+.song-list__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-sunk);
+  }
+
+  &[aria-current] {
+    background: var(--color-surface-raised);
+  }
+
+  &:focus-visible {
+    outline-offset: -3px; /* the list clips a ring outside its rows */
+  }
+}
+
+.song-list__mark {
+  flex: none;
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  border: 2px solid var(--color-divider);
+  border-radius: 50%;
+  line-height: 1.15rem;
+  text-align: center;
+
+  [data-status='approved'] > & {
+    border-color: transparent;
+    background: var(--color-ok);
+    color: var(--color-white);
+  }
+
+  [data-status='later'] > & {
+    border-color: transparent;
+    background: var(--color-accent);
+    color: var(--color-ink);
+  }
+}
+
+.song-list__words {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.song-list__title,
+.song-list__artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-list__artist {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.song-list__empty {
+  padding: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+/* The open song */
+.review {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+
+  &[aria-busy='true'] > section {
+    opacity: 0.5;
+  }
+}
+
+.review__song {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.review__names {
+  min-inline-size: 0;
+}
+
+.review__title {
+  font-size: var(--text-xl);
+}
+
+.review__artist {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.review__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pictures {
+  display: grid;
+  gap: var(--space-2);
+
+  canvas {
+    display: block;
+    inline-size: 100%;
+    border-radius: var(--radius-md);
+    background: var(--color-bg-deep);
+    cursor: pointer;
+  }
+}
+
+.pictures__whole {
+  block-size: 64px;
+}
+
+.pictures__close {
+  block-size: 170px;
+}
+
+.pictures__words {
+  color: var(--color-text-muted);
+
+  strong {
+    color: var(--color-text);
+  }
+}
+
+.candidate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 44px;
+  padding-inline: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    background: var(--color-surface-raised);
+  }
+
+  &[data-state='rejected'] {
+    color: var(--color-text-muted);
+    text-decoration: line-through;
+  }
+}
+
+.candidate__number {
+  display: grid;
+  place-items: center;
+  inline-size: 1.7rem;
+  block-size: 1.7rem;
+  border-radius: 50%;
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-weight: var(--font-weight-strong);
+
+  [aria-pressed='true'] > & {
+    background: var(--color-accent);
+  }
+}
+
+.candidate__state {
+  font-size: var(--text-xs);
+}
+
+.review__groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.group__title {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.group__keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  input {
+    accent-color: var(--color-accent);
+  }
+}
+
+/* The browser plays nothing before a key or a click: over the page, until then. */
+.wake {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(15 20 51 / 0.7);
+}
+}

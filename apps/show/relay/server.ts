@@ -9,8 +9,10 @@
 // data/repertoires/<name>.json) decides what the song routes serve; the URLs are the same for every repertoire. The
 // routes themselves are relay/media-routes.ts's table (the show process's engine reads the same one). Besides them:
 // POST /api/stretch renders B's bars before a hook at A's tempo (tools/prep/stretch.py, the Chrome show page's Blend),
-// GET/POST /api/override/<id> → its overridesDir (the audition page saves there, then analyze.py and signatures.py
-// re-derive the song), GET /api/repertoire → { name }, GET/PUT /api/plan, /ws.
+// GET/POST /api/override/<id> → its overridesDir (the audition pages save there, then analyze.py and signatures.py
+// re-derive the song; with ?derive=0 it only writes the file, and POST /api/derive/<id> re-derives it: the quick review
+// saves at once and derives behind), GET /api/overrides → all of them by song id, GET /api/repertoire → { name },
+// GET/PUT /api/plan, /ws.
 // Repertoire media is revalidated (ETag) instead of cached for a day: the same URL means another file in another repertoire.
 // The hub forwards commands (@quina/protocol) to the show engine and the engine's events to everyone else. The engine is
 // the Chrome show page on a WebSocket, or the show process's own engine (apps/show/night/main.ts) through
@@ -214,13 +216,36 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     return { code, output: `${out}${err}`.split('\n').filter((l) => !/warn/i.test(l)).join('\n').trim() };
   }
 
+  // One song at a time: each run rewrites the repertoire's index.json whole, and the quick review goes on to the next
+  // song while the one before is still deriving.
+  let deriveQueue: Promise<unknown> = Promise.resolve();
   /** Re-apply a song's overrides: the analysis, then the Signature approvals. */
-  async function rederive(songId: number): Promise<{ code: number | null; output: string }> {
-    const song = ['--derive-only', '--song', String(songId)];
-    const analysis = await runAnalysis('analyze.py', song);
-    if (analysis.code !== 0) return analysis;
-    const signatures = await runAnalysis('signatures.py', song);
-    return { code: signatures.code, output: [analysis.output, signatures.output].filter(Boolean).join('\n') };
+  function rederive(songId: number): Promise<{ code: number | null; output: string }> {
+    const run = async () => {
+      const song = ['--derive-only', '--song', String(songId)];
+      const analysis = await runAnalysis('analyze.py', song);
+      if (analysis.code !== 0) return analysis;
+      const signatures = await runAnalysis('signatures.py', song);
+      return { code: signatures.code, output: [analysis.output, signatures.output].filter(Boolean).join('\n') };
+    };
+    const job = deriveQueue.then(run, run);
+    deriveQueue = job;
+    return job;
+  }
+
+  /** Every song's hand fixes by id (overridesDir), for the quick review's list; a file that isn't JSON is left out. */
+  async function allOverrides(): Promise<Record<string, unknown>> {
+    const files = await fsp.readdir(REPERTOIRE.overridesDir).catch((): string[] => []);
+    const ids = files.flatMap((f) => f.match(/^(\d+)\.json$/)?.[1] ?? []);
+    const read = async (id: string): Promise<[string, unknown] | null> => {
+      try {
+        return [id, JSON.parse(await fsp.readFile(path.join(REPERTOIRE.overridesDir, `${id}.json`), 'utf8'))];
+      } catch (error) {
+        console.warn(`overrides/${id}.json: ${String(error)}`);
+        return null;
+      }
+    };
+    return Object.fromEntries((await Promise.all(ids.map(read))).filter((x) => x != null));
   }
 
   let stretchQueue: Promise<unknown> = Promise.resolve();
@@ -295,6 +320,21 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       }
       return true;
     }
+    if (url.pathname === '/api/overrides' && req.method === 'GET') {
+      json(200, await allOverrides());
+      return true;
+    }
+    // Both answer with the song derived from its file as it is now.
+    const derived = async (id: number): Promise<void> => {
+      const result = await rederive(id);
+      const analysis: unknown = JSON.parse(await fsp.readFile(path.join(ANALYSIS_DIR, `${id}.json`), 'utf8'));
+      json(200, { ok: result.code === 0, log: result.output, analysis });
+    };
+    const derive = url.pathname.match(/^\/api\/derive\/(\d+)$/);
+    if (derive && req.method === 'POST') {
+      await derived(Number(derive[1])).catch((error: unknown) => json(400, { ok: false, error: String(error) }));
+      return true;
+    }
     const match = url.pathname.match(/^\/api\/override\/(\d+)$/);
     if (!match) return false;
     const id = Number(match[1]);
@@ -316,9 +356,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
           await fsp.mkdir(REPERTOIRE.overridesDir, { recursive: true });
           await fsp.writeFile(file, JSON.stringify(body, null, 2) + '\n');
         }
-        const result = await rederive(id);
-        const analysis: unknown = JSON.parse(await fsp.readFile(path.join(ANALYSIS_DIR, `${id}.json`), 'utf8'));
-        json(200, { ok: result.code === 0, log: result.output, analysis });
+        if (url.searchParams.get('derive') === '0') json(200, { ok: true });
+        else await derived(id);
       } catch (error) {
         json(400, { ok: false, error: String(error) });
       }

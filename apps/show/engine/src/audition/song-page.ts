@@ -1,127 +1,14 @@
-// Audition page: hear the beat grid (clicks on beats, accent on downbeats, a bell every 4 bars from the
-// selected hook), see it over the waveform, preview a landing from silence, and save hand fixes.
-import { AudioClock } from './clock.ts';
-import { SongLoader, fetchJson, isRecord, type DecodedSong } from './audio/loader.ts';
-import { metronomeClick, bell } from './audio/synth/clicks.ts';
-import { analysisProblems, checkSignaturesMeta, type Analysis, type Hook, type SignatureMeta } from './analysis.ts';
-import { el as $, targetOf } from './dom.ts';
-
-/** A song in data/analysis/index.json, as the song picker shows it. */
-interface IndexRow {
-  id: number;
-  title: string;
-  artist: string;
-  flags: string[];
-  excluded: boolean;
-}
-
-/** The hook fields this page shows besides the ones the engine checks (tools/prep/analyze.py writes them). */
-interface AuditionHook extends Hook {
-  tagTimeSec?: number;
-  beatIndex?: number;
-  tagBarPositionBeats?: number;
-  pickupBeats?: number;
-}
-
-/** The analysis fields this page shows besides the ones the engine checks (tools/prep/analyze.py writes them). */
-interface AuditionAnalysis extends Analysis {
-  hooks: AuditionHook[];
-  downbeatBeatIndex?: number[];
-  tempo: Analysis['tempo'] & {
-    barSecIqrPct?: number;
-    estimates?: { spotify?: number | null; librosa?: number | null; beatThisRaw?: number | null };
-  };
-  source: Analysis['source'] & { durationDeltaSec?: number | null };
-  loudness?: NonNullable<Analysis['loudness']> & { integratedLufs?: number };
-  energy?: { barRmsDb?: number[] };
-}
-
-/** data/repertoires/<repertoire>/overrides/<id>.json: hand fixes, re-derived by the relay. Unknown fields are kept as they are. */
-interface Override {
-  note?: string | null;
-  downbeatShiftBeats?: number | null;
-  tempoFactor?: number | null;
-  exclude?: boolean | null;
-  disableHooks?: string[] | null;
-  hookDownbeats?: Record<string, number> | null;
-  hookPickupBeats?: Record<string, number> | null;
-  /** Signature id → picked (true) or vetoed (false); tools/prep/signatures.py applies them. */
-  signatures?: Record<string, boolean> | null;
-  /** No Signature plays for this song. */
-  signaturesOff?: boolean | null;
-  /** Approved automatic hooks (tools/prep/hooks_auto.py): candidate id → its tag and where it lands (analyze.py adds them). */
-  autoHooks?: Record<string, AutoHookDecision> | null;
-  /** Automatic candidates turned down (kept so the page shows them as rejected). */
-  autoHooksRejected?: string[] | null;
-  /** Hand tags whose suggested one-bar shift was turned down. */
-  hookShiftDeclined?: string[] | null;
-  [field: string]: unknown;
-}
-
-interface AutoHookDecision {
-  tag: string;
-  downbeatSec: number;
-  /** Bulk-approved by hooks_auto.py --provisional (D227) until the user decides here; any decision on it drops this. */
-  provisional?: boolean;
-}
-
-/** data/hooks/<id>.json (tools/prep/hooks_auto.py). */
-interface AutoHooksMeta {
-  candidates: { id: string; bar: number; downbeatSec: number; score: number; evidence: { chorus: number; jump: number; vocal: number }; suggestedTag: string }[];
-  refine: { hookId: string; bar: number; suggestShiftBars: number }[];
-}
-
-const isAutoHooksMeta = (x: unknown): x is AutoHooksMeta =>
-  isRecord(x) && isArray(x.candidates) && isArray(x.refine) &&
-  x.candidates.every((c) => isRecord(c) && typeof c.id === 'string' && Number.isInteger(c.bar) && typeof c.downbeatSec === 'number' && typeof c.score === 'number' && isRecord(c.evidence)) &&
-  x.refine.every((r) => isRecord(r) && typeof r.hookId === 'string' && Number.isInteger(r.bar) && Number.isInteger(r.suggestShiftBars));
-
-/** POST /api/override/<id> (relay/server.ts): the re-derived analysis, or why it failed. */
-interface SaveReply {
-  ok: boolean;
-  log?: string;
-  error?: string;
-  analysis?: unknown;
-}
-
-const isArray = (x: unknown): x is readonly unknown[] => Array.isArray(x);
-
-const isIndexRow = (row: unknown): row is IndexRow =>
-  isRecord(row) && Number.isInteger(row.id) && typeof row.title === 'string' && typeof row.artist === 'string' &&
-  isArray(row.flags) && row.flags.every((flag) => typeof flag === 'string') && typeof row.excluded === 'boolean';
-
-function indexRows(index: unknown): readonly IndexRow[] {
-  if (!isRecord(index) || !isArray(index.songs)) throw new Error('analysis index: bad schema');
-  const rows = index.songs;
-  if (!rows.every(isIndexRow)) throw new Error('analysis index: bad song entry');
-  return rows;
-}
-
-const isNumberMap = (x: unknown): x is Record<string, number> => isRecord(x) && Object.values(x).every((v) => typeof v === 'number');
-const optional = (x: unknown, check: (x: unknown) => boolean) => x == null || check(x);
-
-const isOverride = (x: unknown): x is Override =>
-  isRecord(x) && !isArray(x) &&
-  optional(x.note, (v) => typeof v === 'string') &&
-  optional(x.downbeatShiftBeats, (v) => typeof v === 'number') &&
-  optional(x.tempoFactor, (v) => typeof v === 'number') &&
-  optional(x.exclude, (v) => typeof v === 'boolean') &&
-  optional(x.disableHooks, (v) => isArray(v) && v.every((id) => typeof id === 'string')) &&
-  optional(x.hookDownbeats, isNumberMap) &&
-  optional(x.hookPickupBeats, isNumberMap) &&
-  optional(x.signatures, (v) => isRecord(v) && Object.values(v).every((d) => typeof d === 'boolean')) &&
-  optional(x.signaturesOff, (v) => typeof v === 'boolean') &&
-  optional(x.autoHooks, (v) => isRecord(v) && Object.values(v).every((d) => isRecord(d) && typeof d.tag === 'string' && typeof d.downbeatSec === 'number')) &&
-  optional(x.autoHooksRejected, (v) => isArray(v) && v.every((id) => typeof id === 'string')) &&
-  optional(x.hookShiftDeclined, (v) => isArray(v) && v.every((id) => typeof id === 'string'));
-
-function checkOverride(x: unknown): Override {
-  if (!isOverride(x)) throw new Error('override: unexpected fields');
-  return x;
-}
-
-const isSaveReply = (x: unknown): x is SaveReply =>
-  isRecord(x) && typeof x.ok === 'boolean' && optional(x.log, (v) => typeof v === 'string') && optional(x.error, (v) => typeof v === 'string');
+// The audition's song page (audition-song.html): every hand fix of one song. Hear the beat grid (clicks on beats, accent
+// on downbeats, a bell every 4 bars from the selected hook), see it over the waveform, preview a landing from silence,
+// and save the fixes. The quick review of every song's hook is audition.html (App.svelte).
+import { AudioClock } from '../clock.ts';
+import { SongLoader, fetchJson, type DecodedSong } from '../audio/loader.ts';
+import { metronomeClick, bell } from '../audio/synth/clicks.ts';
+import { analysisProblems, checkSignaturesMeta, type Analysis, type SignatureMeta } from '../analysis.ts';
+import { el as $, targetOf } from '../dom.ts';
+import { checkOverride, isAutoHooksMeta, isSaveReply, withoutEmpty, type AutoHooksMeta, type Override } from './override.ts';
+import { computePeaks, drawWave, sizeCanvas, type Peaks } from './pictures.ts';
+import { indexRows, type AuditionAnalysis, type AuditionHook, type IndexRow } from './song-data.ts';
 
 const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
 const clock = new AudioClock(ctx);
@@ -131,7 +18,6 @@ const clickGain = ctx.createGain();
 musicGain.connect(ctx.destination);
 clickGain.connect(ctx.destination);
 
-const PEAKS_PER_SEC = 400;
 const ZOOM_BEFORE = 2.5;
 const ZOOM_AFTER = 3.5;
 const FLAG_TEXT: Record<string, string> = {
@@ -149,7 +35,7 @@ const FLAG_TEXT: Record<string, string> = {
 let index: readonly IndexRow[] = [];
 let songId: number | null = null;
 let entry: DecodedSong | null = null;
-let peaks: { mins: Float32Array; maxs: Float32Array } | null = null;
+let peaks: Peaks | null = null;
 let selectedHook = 0;
 let override: Override = {};
 let savedOverrideText = '{}';
@@ -204,6 +90,7 @@ async function loadSong(id: number) {
   stop();
   songId = id;
   history.replaceState(null, '', `?song=${id}`);
+  $('to-review', HTMLAnchorElement).href = `audition.html?song=${id}`;
   $('song-select', HTMLSelectElement).value = String(id);
   $('title').textContent = 'Loading…';
   loader.retain([id]);
@@ -245,29 +132,6 @@ function refreshAnalysisViews() {
   renderAutoHooks();
   renderSignatures();
   renderOverride();
-}
-
-function computePeaks(buffer: AudioBuffer) {
-  const channels = [...Array(buffer.numberOfChannels).keys()].map((c) => buffer.getChannelData(c));
-  const bin = Math.round(buffer.sampleRate / PEAKS_PER_SEC);
-  const count = Math.ceil(buffer.length / bin);
-  const mins = new Float32Array(count);
-  const maxs = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    let lo = 1;
-    let hi = -1;
-    const end = Math.min(buffer.length, (i + 1) * bin);
-    for (let s = i * bin; s < end; s += 2) {
-      let v = 0;
-      for (const ch of channels) v += ch[s];
-      v /= channels.length;
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-    }
-    mins[i] = lo;
-    maxs[i] = hi;
-  }
-  return { mins, maxs };
 }
 
 // ---------- helpers ----------
@@ -375,20 +239,6 @@ function scheduler() {
 }
 
 // ---------- drawing ----------
-function sizeCanvas(canvas: HTMLCanvasElement) {
-  const ratio = devicePixelRatio || 1;
-  const width = Math.round(canvas.clientWidth * ratio);
-  const height = Math.round(canvas.clientHeight * ratio);
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  const g = canvas.getContext('2d');
-  if (!g) throw new Error('no 2D canvas context');
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  return { g, width, height, ratio };
-}
-
 function drawOverview(pos: number, a: AuditionAnalysis) {
   const { g, width, height, ratio } = sizeCanvas($('overview', HTMLCanvasElement));
   const duration = a.source.durationSec;
@@ -408,24 +258,15 @@ function drawOverview(pos: number, a: AuditionAnalysis) {
   g.fillRect(x(pos) - ratio, 0, 2 * ratio, height);
 }
 
-function drawZoom(pos: number, a: AuditionAnalysis, peaks: { mins: Float32Array; maxs: Float32Array }) {
-  const { g, width, height, ratio } = sizeCanvas($('zoom', HTMLCanvasElement));
+function drawZoom(pos: number, a: AuditionAnalysis, peaks: Peaks) {
+  const surface = sizeCanvas($('zoom', HTMLCanvasElement));
+  const { g, width, height, ratio } = surface;
   const t0 = pos - ZOOM_BEFORE;
   const span = ZOOM_BEFORE + ZOOM_AFTER;
   const x = (t: number) => ((t - t0) / span) * width;
-  const mid = height / 2;
   g.clearRect(0, 0, width, height);
 
-  // waveform
-  g.fillStyle = 'rgba(185,176,200,0.55)';
-  for (let px = 0; px < width; px++) {
-    const t = t0 + (px / width) * span;
-    const i = Math.floor(t * PEAKS_PER_SEC);
-    if (i < 0 || i >= peaks.mins.length) continue;
-    const top = mid - peaks.maxs[i] * mid * 0.95;
-    const bottom = mid - peaks.mins[i] * mid * 0.95;
-    g.fillRect(px, top, 1, Math.max(1, bottom - top));
-  }
+  drawWave(surface, peaks, t0, t0 + span, 'rgba(185,176,200,0.55)');
 
   // grid
   const h = hook();
@@ -585,6 +426,7 @@ function autoHookAction(act: string | undefined, id: string | undefined) {
     if (act === 'best') for (const [id, d] of Object.entries(approved)) if (d.provisional && id !== c.id) delete approved[id];
     approved[c.id] = { tag: act, downbeatSec: approved[c.id]?.downbeatSec ?? c.downbeatSec };
     rejected.delete(c.id);
+    override.reviewLater = null; // decided
   } else if (act === 'reject') {
     delete approved[c.id];
     rejected.add(c.id);
@@ -686,11 +528,7 @@ async function signatureAction(act: string | undefined, id: string | undefined) 
 }
 
 function renderOverride() {
-  // Drop the empty fields (null, {} and []), keeping the others in order.
-  for (const [key, v] of Object.entries(override)) {
-    const keep = v != null && !(typeof v === 'object' && !isArray(v) && !Object.keys(v).length) && !(isArray(v) && !v.length);
-    if (!keep) delete override[key];
-  }
+  override = withoutEmpty(override);
   $('override-json').textContent = JSON.stringify(override, null, 2);
   $('override-note', HTMLInputElement).value = override.note || '';
   const dirty = JSON.stringify(override) !== savedOverrideText;

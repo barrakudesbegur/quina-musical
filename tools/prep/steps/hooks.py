@@ -17,6 +17,9 @@ import numpy as np
 NEAR_END_SEC = 8.0
 LOCAL_BARS = 8
 PICKUP_MAX_BEATS = 1.5
+# A tag this close to a downbeat is on it. An approved automatic hook's time is a downbeat rounded to 4 decimals: just
+# under the real one, it read as the end of the bar before (a half-beat pickup, or a short bar's whole bar early).
+ON_DOWNBEAT_SEC = 0.002
 AMBIGUOUS_AFTER_BEATS = 1.0
 
 
@@ -79,17 +82,18 @@ def snap_hooks(song: dict, beats: np.ndarray, downbeats: np.ndarray, db_idx: np.
                           "tagTimeSec": round(tag_time, 4), "valid": False, "issues": issues + ["no_downbeats"]})
             continue
 
-        prev = int(np.searchsorted(downbeats, tag_time, side="right")) - 1
+        prev = int(np.searchsorted(downbeats, tag_time + ON_DOWNBEAT_SEC, side="right")) - 1
         prev = max(0, min(prev, len(downbeats) - 1))
         bar = _bar_local(downbeats, prev, bar_median)
         beat = bar / bpb
-        position_beats = (tag_time - downbeats[prev]) / beat  # beats since the previous downbeat
+        since = float(tag_time - downbeats[prev])
+        position_beats = 0.0 if abs(since) <= ON_DOWNBEAT_SEC else since / beat  # beats since the previous downbeat
         pickup_beats = 0.0
         if hook_id in forced_db:
             d = int(np.argmin(np.abs(downbeats - float(forced_db[hook_id]))))
             pickup_beats = float(forced_pickup.get(hook_id, 0.0))
             issues.append("downbeat_by_override")
-        elif tag_time < downbeats[0]:
+        elif tag_time < downbeats[0] - ON_DOWNBEAT_SEC:
             d = 0
             pickup_beats = math.ceil(((downbeats[0] - tag_time) / beat) * 2) / 2
         elif position_beats >= bpb - PICKUP_MAX_BEATS and prev + 1 < len(downbeats):
