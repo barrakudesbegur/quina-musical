@@ -3457,3 +3457,14 @@ By: the user, relayed by the comandes session on 17 Dec. Amends: the PAYCOMET ha
 ### D609 · «Quina Musical» opens in comandes on the morning of 27 Dec, with the customers' orders paused until the doors · 2026-12-17 · Active
 The user agreed to it in comandes's session. The event opens that morning so that the venue's test orders can be made from the real table QRs. Then the customers' orders are paused until the doors at 17:00, with the message «La barra encara no ha obert. Obrim a les 17:00.» (`customerOrdering.message`; resuming clears it). When the bar is full there is no message, and phones show our own words.
 By: the user, relayed by the comandes session on 17 Dec. Lives in: night-runbook.md › The morning of the 27th, Starting the night; apps/player/ordering/UX.md § 3.10.
+
+### D610 · The presenters' script on the console, the words for the moment in the left panel, and the prizes as a table · 2026-12-17 · Active; being built
+The user asked for the presenters' script in the console, then: "on the left panel we have moments where it is empty so it has a guio of what to say (before start, on round intro, maybe more). currently i dont like how the prizes are displayed, make it a simple bullet list/table with the sponsor and prize, so the presenters can read it easily." Their corrections to the text, the same day:
+- **A card's sides go by their printed names,** never «cara 1» or «cara 2»: "als cartrons no posa cara 1 o 2 en cap lloc [...] al cartro diu "quines 1-5" "quines 6-10" "especial" "desgraciat", han de indicar aixo". This holds for the script and the app.
+- **The Llançament is a surprise:** the presenters don't announce it ("no. aixo es sorpresa").
+- **The announcements at the doors are several,** and the script says which and when.
+- **The sold cards aren't entered at every round,** since the show keeps them; they matter before the Desgraciat and the Especial, whose cards many people buy at the last moment.
+- **The presenters say each song's name out loud** as it plays.
+- **Turning the card over belongs to Quina 6's intro,** where they can't miss it.
+- **The prizes must be quick to read,** with little or no scrolling.
+By: the user. Source: the user's messages of 17 Dec to the Orchestrator. Amends: D464, D512 (the panels' content at the doors and in the Break), D304 (the doors' line about the button). Lives in: apps/console/script-text.ts; requirements/screens.md › Console, once built.

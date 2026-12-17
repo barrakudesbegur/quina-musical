@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D610**, **U304**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D611**, **U304**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -32,6 +32,8 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
 - **To fix before the night:** on a spare laptop, «Continua la partida» starts an empty Game (the show boots before the link copies the cloud's), or the morning's test if the spare ran one. Found by reading; the fix goes in 0.1.22; the runbook has a workaround.
 - **comandes, before the night (D609):** «Quina Musical» starts at 18:00 and is still a draft. A manager opens it on the morning of the 27th for the venue's test orders, then pauses the customers' orders until the doors at 17:00, with a message that comandes's member app can send once its next deploy is out. **Our Cistella shows that message only after 9748da07 is deployed** (worktree `cheat-sheet`; the Menú already does): it must be live before the 27th.
 - **The hooks' timing bug:** 39 of 2026's 135 songs land in the wrong place in the live data, most marked half a beat off, #51 1.2 s early (tools/prep/steps/hooks.py, fixed in 9fb25b1f, worktree `hook-tools`). The real show gets it with the approved hooks: prep, an R2 push, the laptops' pull.
+- **The presenters' script on the console (D610), in the worktree `cheat-sheet`, not released:** a dialog «Guió de la nit», the words for the moment in the left panel, and the prizes as a plain table. The user sent corrections on 17 Dec, being applied; they see it again before it goes out.
+- **Pending, the user's (17 Dec), not started:** (1) the Shuffle's animation is slow and boring: a faster one that "builds" the drum; (2) at Quina 6's intro, the projector and the phones tell people to turn the card over, as the console will.
 - **Not proven:** no real Bizum payment from the player yet. When a customer's bank takes no Bizum requests, the veil says «Obrint Bizum…» and opens the bank's page; comandes saw only cards there, but from Cyprus, and Redsys may hide Bizum from abroad. The bank refuses a card after its third payment of the day.
 - **Waits for the user:** the prizes with no panera and Farmàcia Es Mirador's (the user, 17 Dec: "we'll check all prizes when the event gets closer"); whether vouchers show their amounts; Garatge Mediterrà's sticker, with the car above the name.
 - **Next Mac release:** 0.1.21's repertoire still names the temporary cards' folder; on this laptop the file in it is already the printed cards. Another laptop needs a release from main (or a media pull checked by its md5) before the night.
