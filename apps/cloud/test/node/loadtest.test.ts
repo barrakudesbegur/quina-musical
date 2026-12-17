@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { loadtestConfig } from '../../loadtest/cloud.ts';
 import { nightUsage, PLANS } from '../../loadtest/model.ts';
 import { failureSource, HttpLog, kindOf } from '../../loadtest/net.ts';
-import { logoPaths, pageFiles } from '../../loadtest/page.ts';
+import { pageFiles } from '../../loadtest/page.ts';
 import { checkTarget, LOADTEST } from '../../loadtest/target.ts';
 import { checks, doubts, percentile, verdict, type Numbers } from '../../loadtest/verdict.ts';
 
@@ -35,14 +35,14 @@ test('its config: the night\'s, under other names, with no bucket, no Cron, no p
   assert.equal(config.workers_dev, false);
 });
 
-test('the page\'s files: what it names, what the worker keeps, every cover in both formats; a placeholder page is refused', () => {
-  const html = '<link href="/assets/a-1.css"><script src="/assets/a-1.js"></script><script type="application/json" id="covers">{"base":"/assets/covers/","keys":{"12":"abc"}}</script>';
-  const files = pageFiles(html, 'x=["/assets/a-1.js","/assets/font-2.woff2"]');
+test('the page\'s files: what it names, what the worker keeps, the covers and the cards; a placeholder page is refused', () => {
+  const html = '<link href="/assets/a-1.css"><script src="/assets/a-1.js"></script><script type="application/json" id="covers">{"base":"/assets/covers/","keys":{"12":"0123456789ab"}}</script>';
+  const files = pageFiles(html, 'x=["/assets/a-1.js","/assets/font-2.woff2"]', [{ id: 7, type: 'normal', lines: [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]] }]);
   assert.deepEqual(files.first, ['/assets/a-1.css', '/assets/a-1.js']);
   assert.deepEqual(files.worker, ['/assets/font-2.woff2']);
-  assert.deepEqual(files.covers, { jxl: ['/assets/covers/12.abc.jxl'], jpg: ['/assets/covers/12.abc.jpg'] });
-  assert.throws(() => pageFiles('<p>placeholder</p>', ''), /not the built player/);
-  assert.deepEqual(logoPaths({ sponsors: [{ id: 'a', name: 'A', logo: '/media/x.png' }, { id: 'b', name: 'B', logo: null }] }, true), ['/media/x.jxl']);
+  assert.equal(files.covers.keys.get(12), '0123456789ab');
+  assert.equal(files.catalog.cards.has(7), true);
+  assert.throws(() => pageFiles('<p>placeholder</p>', '', []), /not the built player/);
 });
 
 test('answers are told apart: what runs our Worker, and who refused', () => {

@@ -1,15 +1,17 @@
 // One player's phone, as apps/player behaves towards the cloud: it opens the card's page, follows the feed with the
-// app's own reducer and backoff, asks for the prices at a round's change and through a Break, and gets the sponsors'
-// logos in the background. It never calls comandes: the load test's cloud has no ordering link, so /ordering.json says
+// app's own reducer and backoff, asks for the prices through a Break, and keeps the covers and the sponsors' logos at the
+// app's own pace. It never calls comandes: the load test's cloud has no ordering link, so /ordering.json says
 // ordering is off (run.ts checks it before the first phone opens).
 import WebSocket from 'ws';
 import { followFeed, type PublicChange, type PublicView } from '@quina/protocol';
 import { Backoff, resumeDelayMs } from '../../player/feed/backoff.ts';
+import { pricesAskAt } from '../../../packages/ui/data/card-prices.ts';
 import { PLAYER_CONFIG } from '../../player/config.ts';
 import { failureSource, PhoneHttp, type Answer, type FailureSource, type HttpLog } from './net.ts';
-import { logoPaths, pageFiles, type PageFiles } from './page.ts';
+import { nightImages, trickle, type NightImageList } from '../../player/logic/precache.ts';
+import { pageFiles, type PageFiles } from './page.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** What the whole room saw, filled by every phone. */
 export class RoomLog {
@@ -71,6 +73,10 @@ export interface PhoneOptions {
 
 /** The page's files, read once from the first page any phone got. */
 let files: Promise<PageFiles> | null = null;
+let known: PageFiles | null = null;
+
+/** The songs round 1 plays: the normal cards' side 1. */
+const firstRoundSongs = ({ catalog }: PageFiles): number[] => [...new Set([...catalog.cards.values()].flatMap((c) => (c.type === 'normal' ? (c.sides[0]?.lines.flat() ?? []) : [])))];
 
 export class Phone {
   view: PublicView | null = null;
@@ -81,18 +87,29 @@ export class Phone {
   private retry: NodeJS.Timeout | null = null;
   private running = false;
   private orderingAskedAtMs = Number.NEGATIVE_INFINITY;
-  private pricesRound: number | null = null;
-  private pricesShown = false;
-  private pricesAskedAtMs = Number.NEGATIVE_INFINITY;
+  private pricesAskAtMs: number | null = null;
+  private openedAtMs = 0;
+  /** Bytes of files by second since the QR was opened (the whole first visit, for a full phone). */
+  readonly bytesBySecond: number[] = [];
   /** What the next snapshot ends: since when, and the list its time goes to. */
   private timing: { sinceMs: number; into: number[] } | null = null;
   private timers: NodeJS.Timeout[] = [];
-  /** The sponsors' logos are all here (kept by the service worker: never asked for again). */
-  imagesKept = false;
+  private readonly kept = new Set<string>();
+  private readonly stopped = new AbortController();
+  private list: { plan: unknown; images: NightImageList } | null = null;
 
   constructor(options: PhoneOptions) {
     this.o = options;
     this.http = new PhoneHttp(options.origin);
+  }
+
+  get full(): boolean {
+    return this.o.full;
+  }
+
+  /** Every cover and logo is here: kept by the phone, never asked for again. */
+  get imagesKept(): boolean {
+    return this.view?.state.plan != null && this.images()?.rest.every((path) => this.kept.has(path)) === true;
   }
 
   get online(): boolean {
@@ -102,9 +119,10 @@ export class Phone {
   /** The QR scanned: the page for the first time. Resolves once the page and the feed's snapshot are here. */
   async open(): Promise<void> {
     this.running = true;
+    this.openedAtMs = performance.now();
     this.timing = { sinceMs: performance.now(), into: this.o.room.doorsMs };
     await this.loadPage();
-    void this.images();
+    void this.keepImages();
     if (this.o.full) this.timers.push(setInterval(() => void this.get('/version.json'), 60_000));
     this.timers.push(setInterval(() => this.stepPrices(), 250 + Math.random() * 10));
   }
@@ -149,6 +167,7 @@ export class Phone {
 
   stop(): void {
     this.running = false;
+    this.stopped.abort();
     for (const timer of this.timers) clearInterval(timer);
     this.close();
     this.http.close();
@@ -170,6 +189,8 @@ export class Phone {
   private async get(path: string, keep = false): Promise<Answer> {
     const answer = await this.http.get(path, { keep });
     this.o.http.add(path, answer);
+    const second = Math.floor((performance.now() - this.openedAtMs) / 1_000);
+    this.bytesBySecond[second] = (this.bytesBySecond[second] ?? 0) + answer.bytes;
     return answer;
   }
 
@@ -177,17 +198,20 @@ export class Phone {
   private async loadPage(): Promise<void> {
     const page = await this.get(`/26/${String(this.o.cards[0])}`, true);
     if (!this.running) return;
-    const first = !this.imagesKept;
-    let part: PageFiles | null = null;
-    if (page.status === 200 && (files === null || this.o.full)) {
-      files ??= this.get('/player-sw.js', true).then((sw) => pageFiles(page.body.toString('utf8'), sw.body.toString('utf8')));
-      part = await files;
+    const first = this.kept.size === 0;
+    if (page.status === 200) {
+      files ??= Promise.all([this.get('/player-sw.js', true), this.get('/cards/cards.json', true)]).then(([sw, cards]) => {
+        known = pageFiles(page.body.toString('utf8'), sw.body.toString('utf8'), JSON.parse(cards.body.toString('utf8')));
+        return known;
+      });
     }
-    if (part && this.o.full && first) await Promise.all(part.first.map((path) => this.get(path)));
+    const part = this.o.full && files ? await files : null;
+    if (part && first) await Promise.all(part.first.map((path) => this.get(path)));
     this.connect();
     const more: Promise<unknown>[] = [this.askOrdering()];
-    if (part && this.o.full) more.push(...part.app.map((path) => this.get(path)));
+    if (part) more.push(...part.app.map((path) => this.get(path)));
     await Promise.all(more);
+    if (part && first) void Promise.all(part.worker.map((path) => this.get(path)));
   }
 
   private async askOrdering(): Promise<void> {
@@ -196,30 +220,53 @@ export class Phone {
     await this.get('/ordering.json');
   }
 
-  /** The night's images, one at a time, once the app is idle and the plan has come. */
-  private async images(): Promise<void> {
-    // apps/player/main.ts precacheWhenReady: its first look finds the cards still loading, so it looks again 5 s later.
-    for (let tries = 0; tries < 12 && (tries === 0 || !this.view?.state.plan); tries++) await sleep(5_000);
-    const own = this.o.full && files ? (await files).worker.concat((await files).covers[this.o.jxl ? 'jxl' : 'jpg']) : [];
-    for (const path of [...own, ...logoPaths(this.view?.state.plan ?? null, this.o.jxl).map((logo) => `${logo}?run=${this.o.run}`)]) {
-      if (!this.running) return;
-      await this.get(path);
+  /** What the app would keep now (apps/player/main.ts precacheWhenIdle); null before the cards and the first state. */
+  private images(): NightImageList | null {
+    const plan = this.view?.state.plan ?? null;
+    if (known === null || (plan === null && this.list === null)) return null;
+    if (plan !== null && this.list?.plan !== plan) {
+      const covers = { base: '/covers/', jxl: true, keyed: known.covers };
+      this.list = { plan, images: nightImages({ catalog: known.catalog, plan, ownCards: this.o.cards, roundSongs: firstRoundSongs(known), covers, jxl: this.o.jxl }) };
     }
-    this.imagesKept = true;
+    return this.list?.images ?? null;
   }
 
-  /** apps/player/model.svelte.ts stepPrices: at a round's change, as the Break shows, and every 15 s while it does. */
+  /** The app's own trickle. A phone that isn't full skips the covers' requests (the edge's files), never their turns. */
+  private async keepImages(): Promise<void> {
+    await trickle(
+      {
+        wanted: () => this.images(),
+        kept: async () => [],
+        keep: async (path) => {
+          const logo = path.startsWith('/media/');
+          if (logo || this.o.full) {
+            const answer = await this.get(logo ? `${path}?run=${this.o.run}` : path);
+            if (answer.status === 0 || answer.status >= 500) return 'failed';
+          }
+          this.kept.add(path);
+          return 'kept';
+        },
+        savingData: () => false,
+        now: () => performance.now(),
+        random: Math.random,
+        sleep,
+      },
+      this.stopped.signal,
+    );
+  }
+
+  /** apps/player/model.svelte.ts stepPrices: as the Break page shows, spread as the Break begins, and every 15 s after. */
   private stepPrices(): void {
     const state = this.view?.state;
     if (!state) return;
-    const shown = state.interval !== null;
-    const round = state.rounds.at(-1)?.number ?? null;
-    const now = performance.now();
-    const due = round !== this.pricesRound || (shown && (!this.pricesShown || now - this.pricesAskedAtMs >= PLAYER_CONFIG.cardPrices.refreshMs));
-    this.pricesShown = shown;
-    this.pricesRound = round;
-    if (!due) return;
-    this.pricesAskedAtMs = now;
+    const { refreshMs, spreadMs } = PLAYER_CONFIG.cardPrices;
+    const now = Date.now();
+    const sinceMs = state.interval?.sinceMs;
+    // apps/player/logic/break.ts breakPage: the Break, and the Intro after it (never the night's first) until its Shuffle.
+    const shown = state.scene === 'interval' || (state.scene === 'roundStart' && state.shuffle === null && (state.intro?.round ?? 1) > 1);
+    this.pricesAskAtMs = pricesAskAt({ shown, askAtMs: this.pricesAskAtMs, nowMs: now, roomMs: sinceMs === undefined ? null : now - sinceMs, spreadMs, random: Math.random() });
+    if (this.pricesAskAtMs === null || now < this.pricesAskAtMs) return;
+    this.pricesAskAtMs = now + refreshMs;
     void this.get('/card-prices.json');
   }
 

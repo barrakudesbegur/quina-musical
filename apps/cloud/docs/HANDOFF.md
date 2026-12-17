@@ -86,7 +86,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
 - The installable player, and the strict sponsor-logo rule.
 
 **Untested at the night's scale:**
-- **The only load test is 24 Nov's:** 400 simulated phones, under `wrangler dev` on this Mac, a 3 × 30-song script, never against the deployed Worker. Its estimate ("a pessimistic night is about half the daily quota") predates:
+- **(17 Dec: superseded. `npm run loadtest` now models today's phone and the whole night, against a cloud of its own: README › Load test.)** Until then the only load test was 24 Nov's: 400 simulated phones, under `wrangler dev` on this Mac, a 3 × 30-song script, never against the deployed Worker. Its estimate ("a pessimistic night is about half the daily quota") predates:
   - the 12-round plan with 96 prizes and 58 sponsors (a bigger snapshot);
   - drum seeds and targetId;
   - the beat (deltas about once a minute, capped at one per 4 s; outgoing messages are free);
@@ -156,7 +156,7 @@ What follows was checked against the code, docs/requirements/operations.md and d
   - its preflight and setup commands lack `--repertoire 2026`;
   - step 6's "or the console's QR" isn't true for the first pairing;
   - it's 10+ manual steps with three terminals and three long Chrome commands. **It isn't usable by a non-developer**, and D282 is on hold.
-- **"A pessimistic night is about half the daily quota":** from a local load test on 24 Nov, before logos on phones and the real plan. It was never measured against the deployed Worker, and the usage counter doesn't count Worker requests.
+- **"A pessimistic night is about half the daily quota":** from a local load test on 24 Nov, before logos on phones and the real plan. It was wrong: the logos and the Break's prices make a night of 400 phones about 150,000 Worker requests, past the Free plan's 100,000 a day (17 Dec's load test). **The account must stay on Workers Paid through the night.** The usage counter still doesn't count Worker requests.
 - **"The e2e covers the phones' production path":** true for the plumbing (wrangler dev, default repertoire, Chrome only, 2 rounds), not for the night's path.
 - **"Preflight: fix every FAIL, then READY":** today it gave:
   - a wrong FAIL without `--repertoire` (still in the runbook);
@@ -393,7 +393,7 @@ Nothing half-built. Card type per round and the Desgraciat round are done on Pla
 ## Known issues and risks
 
 - **Prepared data.** The e2e and the media sync need the default repertoire prepared on this machine (`data/out`, `data/cache`); without it the e2e skips. CI has no prepared repertoire, so CI doesn't run the e2e.
-- **Free plan.** A pessimistic night is about half the daily request quota; rehearsals the same UTC day share it (deploy-plan step 5).
+- **Workers Paid through the night.** 400 phones make about 150,000 Worker requests in a night, past the Free plan's 100,000 a day; Paid includes 10 million a month (the load test, 17 Dec). Never move the account back to Free before 28 Dec.
 - **R2 is 10 GB free, and going past it is fine (D113).** Last year's songs take 6.6 GB. For size: Each song is about 92 MB in the bucket (the decoded `mix.flac` about 45 MB, plus `stems/` about 47 MB). With the shared Hold and Interval music, that's room for about **100 songs**. Past that, R2 just costs a few cents a month (D113); option d above shrinks it if needed. Measure it once the repertoire is prepared (2 Dec): `npm run media -- prune` shows the bucket against 10 GB.
 - **The shared tree.** Other sessions' uncommitted edits sit in the same checkout: commit by path, and test the committed state in a detached worktree of HEAD (node_modules symlinked, `QUINA_OUT_DIR` pointing at the real `data/out`). Never `rm` inside a copy whose node_modules is a symlink. When main and origin have diverged, use `npm run sync-main`, never `pull --rebase --autostash`. For the e2e in a worktree, also link `data/out`, `data/cache`, the untracked `data/media/*` folders and `tools/prep/.venv` (the relay renders Blends with it; without it the relay crashes at the first Check).
 - **The live Desgraciat run** (`QUINA_LIVE_CLOUD=https://quina.barrakudesbegur.org npx playwright test desgraciat-live` in tools/e2e) leaves a rehearsal Game as the cloud's current Game. Its phone screenshots go to `tools/e2e/results/`. Run it again after any change to the feed or the player's Desgraciat screens.
@@ -408,7 +408,7 @@ From the repo root, once: `npm install` (workspaces). Then:
 - `npm test` (repo root): the show's suites, then the cloud's (`apps/cloud`: typecheck, Node tests, the Worker in workerd).
 - `npm run test:e2e` (repo root): one whole show, headless, with the phones' production path. It builds apps/show first and needs the prepared default repertoire. About 4 minutes.
 - `npm run relay-audit` in apps/cloud (on a build): the relay lockdown checks.
-- `npm run loadtest -- --report reports/loadtest-$(date +%F).md` in apps/cloud: 400 phones.
+- `npm run loadtest` in apps/cloud: 400 phones and a whole night, on this machine or against the load test's own deployed cloud (README › Load test).
 
 **Run:**
 - `npm run dev` in apps/cloud: wrangler dev on http://localhost:8787 (copy `.dev.vars.example` to `.dev.vars` first).

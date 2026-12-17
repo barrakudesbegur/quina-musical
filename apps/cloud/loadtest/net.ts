@@ -145,18 +145,20 @@ async function collect(stream: NodeJS.ReadableStream, keep: boolean, headers: Re
 
 /** Every answer of the run, by kind. */
 export class HttpLog {
-  readonly kinds = new Map<string, { worker: boolean; count: number; bytes: number; ms: number[]; edgeHits: number; missedAtMs: number[] }>();
+  readonly kinds = new Map<string, { worker: boolean; count: number; bytes: number; ms: number[]; edgeHits: number; missedAtMs: number[]; readAtMs: number[]; askedAtMs: number[] }>();
   readonly failures: { path: string; status: number; source: FailureSource; detail: string }[] = [];
 
   add(path: string, answer: Answer): void {
     const { kind, worker } = kindOf(path);
-    const entry = this.kinds.get(kind) ?? { worker, count: 0, bytes: 0, ms: [], edgeHits: 0, missedAtMs: [] };
+    const entry = this.kinds.get(kind) ?? { worker, count: 0, bytes: 0, ms: [], edgeHits: 0, missedAtMs: [], readAtMs: [], askedAtMs: [] };
     this.kinds.set(kind, entry);
     entry.count += 1;
     entry.bytes += answer.bytes;
     entry.ms.push(answer.ms);
+    if (worker) entry.askedAtMs.push(performance.now() - answer.ms);
     if (answer.headers['cf-cache-status'] === 'HIT') entry.edgeHits += 1;
-    else if (worker) entry.missedAtMs.push(performance.now() - answer.ms);
+    else if (worker && answer.status !== 0) entry.missedAtMs.push(performance.now() - answer.ms);
+    if (answer.headers['x-loadtest-read'] === '1') entry.readAtMs.push(performance.now() - answer.ms);
     if (answer.status === 200 || answer.status === 304) return;
     const body = answer.status === 0 ? (answer.headers.error ?? '') : answer.body.toString('utf8');
     this.failures.push({ path, status: answer.status, source: failureSource(answer.status, answer.headers, body), detail: body.replace(/\s+/g, ' ').slice(0, 120) });

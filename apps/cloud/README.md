@@ -31,7 +31,7 @@ npm run media -- prune               # the bucket's repertoires, real size (10 G
 npm run preflight                    # before every rehearsal and show: a pass/warn/fail table (exits 1 on any FAIL); --laptop-only without the tablet
 npm test                             # dist/ assembled (assets --quick), then typecheck, Node tests, workerd tests (about 70 s)
 npm run test:checks                  # the same on the dist/ already there (npm run gate assembles it once, before these and the e2e)
-npm run loadtest -- --phones 400     # a room of phones and a whole night in 8 minutes (see Load test)
+npm run loadtest -- --phones 400     # a room of phones and a whole night in 10 minutes (see Load test)
 ```
 
 A phone in a browser console: `new WebSocket('ws://localhost:8787/feed?cards=12,123').onmessage = (e) => console.log(JSON.parse(e.data))`.
@@ -128,7 +128,7 @@ Every tunable is in [`src/config.ts`](src/config.ts); the phones' own are `PUBLI
 
 ## Load test
 
-A room of phones against a cloud of its own, never the night's. `loadtest/run.ts` opens them all at once, as when the doors' QR goes up; plays the edition's 12 rounds in five minutes through the real laptop link, with two consoles and an online projector listening; cuts every phone's signal at once twice; and checks every phone ended with exactly the cloud's state. It prints PASS, FAIL or INCONCLUSIVE with each limit and its reason ([`loadtest/verdict.ts`](loadtest/verdict.ts)). INCONCLUSIVE means Cloudflare's edge, this line or this machine was the limit, which says nothing of 400 phones on their own networks.
+A room of phones against a cloud of its own, never the night's. `loadtest/run.ts` opens them all at once, as when the doors' QR goes up; plays the edition's 12 rounds in five minutes through the real laptop link, with two consoles and an online projector listening; cuts every phone's signal at once twice; waits for every phone's covers and logos, which trickle in at the app's own pace; and checks every phone ended with exactly the cloud's state. It prints PASS, FAIL or INCONCLUSIVE with each limit and its reason ([`loadtest/verdict.ts`](loadtest/verdict.ts)). INCONCLUSIVE means Cloudflare's edge, this line or this machine was the limit, which says nothing of 400 phones on their own networks.
 
 It serves a built player from `loadtest/out/dist` (gitignored), so first copy the deployed one: `cp -Rc <the worktree that deployed>/apps/cloud/dist loadtest/out/dist`. The sponsors' logos come from the Mac app's copy of the plan's images (`--logos <folder>` for another).
 

@@ -221,9 +221,10 @@ Undo: delete the two Access applications and the service token, and `npx wrangle
 - Size: 2026's repertoire is 8.2 GB in 2,796 files (about 2,800 requests to push the first time). R2's free tier is 10 GB; going past it is fine (D113: a few cents a month).
 - Undo: `npx wrangler r2 bucket delete quina-media` (empty it first).
 
-### 5. If a free limit is hit on the night
+### 5. The account's plan on the night: Workers Paid
 
-- The free plan's daily limits reset at **00:00 UTC (01:00 in Catalonia in winter)**. The load test projects a pessimistic night at about half the request limit ([reports/](../reports/)).
+- **The account must stay on Workers Paid through the night** (D442; not back to Free before 28 Dec). 400 phones make about 150,000 Worker requests in a night, most of them the sponsors' logos and the Break's prices: past the Free plan's 100,000 a day, 1.5% of what Paid includes a month ([the load test](../reports/), 17 Dec 2026; the 24 Nov estimate of half the daily limit came before both). On Free, the phones would stop partway through the evening.
+- What follows is for an account on Free. Its daily limits reset at **00:00 UTC (01:00 in Catalonia in winter)**.
 - **Rehearsals the same UTC day share the quota.** Rehearse on another day when it's big, or keep rehearsals to a few phones.
 - If it happens anyway: phones and remote consoles stop getting updates, and the show itself goes on, because the laptop never needs the cloud (ADR 0003). Upgrade on the spot: Dashboard → Workers & Pages → Plans → **Workers Paid** (5 USD a month minimum, usage-based beyond what's included). It takes effect at once.
 - Watch it live: Workers & Pages → quina-cloud → Metrics, plus Durable Objects → GameRoom, and `/api/stats` (admins).

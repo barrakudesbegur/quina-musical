@@ -50,6 +50,8 @@ const FULL = Math.min(PHONES, number('--full-phones', 20));
 const GLANCES_PER_MIN = (number('--glances', 200) * PHONES) / 400;
 const MAX_MS = number('--max-minutes', 20) * 60_000;
 const REPORT = text('--report');
+/** How long the app takes to bring a phone every cover and logo, about (apps/player/logic/precache.ts TRICKLE). */
+const TRICKLE_MS = 9 * 60_000;
 /** A live song writes about 12 rows the write breaker counts, and it trips at 1,000 a minute (night.ts). */
 if (SONG_MS < 1_500) throw new Error('--song-ms under 1500 would trip the write breaker, which a real night never nears');
 
@@ -149,7 +151,7 @@ async function test(origin: string, headers: Record<string, string>, local: bool
 
   const plan = JSON.parse(fs.readFileSync(PLAN_FILE, 'utf8')) as GamePlan;
   const rounds = plan.rounds.slice(0, ROUNDS);
-  console.log(`load test of ${origin}: ${String(PHONES)} phones, ${String(rounds.length)} rounds, about ${String(Math.ceil((nightMs(rounds.length, { liveSongs: LIVE_SONGS, songMs: SONG_MS, breakMs: BREAK_MS }) + 120_000) / 60_000))} minutes. Ctrl-C stops it.`);
+  console.log(`load test of ${origin}: ${String(PHONES)} phones, ${String(rounds.length)} rounds, about ${String(Math.ceil((Math.max(TRICKLE_MS, nightMs(rounds.length, { liveSongs: LIVE_SONGS, songMs: SONG_MS, breakMs: BREAK_MS })) + 60_000) / 60_000))} minutes. Ctrl-C stops it.`);
   const seeded = await seed(origin, headers, text('--logos') ?? LOGOS_DIR);
   console.log(`  the plan is in: ${String(seeded.rounds)} rounds, ${String(seeded.logos)} sponsors' logos (${mb(seeded.logoBytes)})`);
 
@@ -176,6 +178,7 @@ async function test(origin: string, headers: Record<string, string>, local: bool
   const startedAt = Date.now();
   const online = () => phones.filter((p) => p.online).length;
   let journalSent = 0;
+  const cold = async (): Promise<void> => void (await get('/loadtest/cold'));
 
   try {
     timers.push(setTimeout(() => abort(`past ${String(MAX_MS / 60_000)} minutes`), MAX_MS));
@@ -194,6 +197,7 @@ async function test(origin: string, headers: Record<string, string>, local: bool
       }, 3_000),
     );
 
+    await cold();
     console.log(`  the doors: ${String(PHONES)} phones open the QR within ${String(ARRIVE_MS / 1000)} s`);
     await Promise.all(phones.map(async (phone, i) => {
       await sleep((i / PHONES) * ARRIVE_MS);
@@ -212,9 +216,6 @@ async function test(origin: string, headers: Record<string, string>, local: bool
         else void phone.glance(2_000 + Math.random() * 8_000);
       }, 60_000 / Math.max(1, GLANCES_PER_MIN)),
     );
-    await waitFor('every phone\'s logos', () => phones.every((p) => p.imagesKept), 240_000);
-    console.log(`  every phone has the sponsors' logos, ${String(Math.round((Date.now() - startedAt) / 1000))} s in`);
-
     const storm = async (why: string) => {
       console.log(`  ${why}`);
       restless = false;
@@ -230,6 +231,7 @@ async function test(origin: string, headers: Record<string, string>, local: bool
     const night = await playNight({
       relay, plan: { rounds }, liveSongs: LIVE_SONGS, songMs: SONG_MS, breakMs: BREAK_MS,
       sent: (what) => room.sent(what),
+      cold,
       aborted: () => aborted !== null,
       afterLanding: async (round, song) => {
         if (song === 0) console.log(`  round ${String(round)}: ${String(online())} phones on`);
@@ -239,6 +241,8 @@ async function test(origin: string, headers: Record<string, string>, local: bool
       },
     });
     journalSent = night.entries.length;
+    // The logos trickle in over some eight minutes: the night in this test is shorter than that.
+    if (await waitFor('every phone\'s logos', () => phones.every((p) => p.imagesKept), 420_000)) console.log(`  every phone has the covers and logos, ${String(Math.round((Date.now() - startedAt) / 1000))} s in`);
     restless = false;
     await waitFor('the cloud to have the whole journal', () => link.status().ackSeq === night.entries.length);
     await waitFor('every phone on again', () => online() === PHONES, 45_000);
@@ -278,7 +282,7 @@ async function test(origin: string, headers: Record<string, string>, local: bool
     await relay.close();
     fs.rmSync(dataDir, { recursive: true, force: true });
 
-    const report = write({ origin, local, numbers, room, log, stats, screens, rounds: rounds.length, minutes: (Date.now() - startedAt) / 60_000, snapshotBytes: expected?.length ?? 0, logos: seeded.logos });
+    const report = write({ phones, origin, local, numbers, room, log, stats, screens, rounds: rounds.length, minutes: (Date.now() - startedAt) / 60_000, snapshotBytes: expected?.length ?? 0, logos: seeded.logos });
     console.log(`\n${report}`);
     fs.mkdirSync(OUT, { recursive: true });
     const raw = path.join(OUT, `run-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
@@ -294,13 +298,25 @@ const ms = (values: readonly number[], p: number): string => (values.length === 
 const spread = (values: readonly number[]): string => `${ms(values, 50)} / ${ms(values, 95)} / ${ms(values, 99)} / ${ms(values, 100)}`;
 const count = (n: number): string => Math.round(n).toLocaleString('en');
 
-/** The most /card-prices.json requests the edge's cache didn't have in any one second. */
-function burst(log: HttpLog): number {
-  const at = log.kinds.get('/card-prices.json')?.missedAtMs ?? [];
+/** The most of these moments in any one second. */
+function burst(at: readonly number[]): number {
   return Math.max(0, ...at.map((start) => at.filter((t) => t >= start && t - start <= 1_000).length));
 }
 
+/** A whole first visit, from the phones that fetch everything: how much at first, and the room's worst ten seconds. */
+function firstVisit(phones: readonly Phone[]): string[] {
+  const full = phones.filter((p) => p.full);
+  if (full.length === 0) return [];
+  const between = (p: Phone, from: number, to: number): number => p.bytesBySecond.slice(from, to).reduce((sum, b) => sum + (b ?? 0), 0);
+  const mean = (from: number, to: number): number => full.reduce((sum, p) => sum + between(p, from, to), 0) / full.length;
+  const worst = Math.max(...Array.from({ length: 120 }, (_, s) => mean(s, s + 10)));
+  const all = full.map((p) => between(p, 0, p.bytesBySecond.length));
+  const done = full.map((p) => p.bytesBySecond.length);
+  return [`- A first visit (the ${String(full.length)} phones that fetch every file): ${mb(mean(0, 60))} in the first minute, ${mb(all.reduce((a, b) => a + b, 0) / all.length)} in all, its last file ${String(Math.min(...done))}–${String(Math.max(...done))} s in. For 400 phones opening together: ${mb(mean(0, 60) * 400)} in the first minute, ${((worst * 400 * 8) / 10 / 1e6).toFixed(0)} Mbit/s in its worst ten seconds, ${((mean(90, 300) * 400 * 8) / 210 / 1e6).toFixed(0)} Mbit/s from a minute and a half to five.`];
+}
+
 interface Run {
+  phones: readonly Phone[];
   origin: string;
   local: boolean;
   numbers: Numbers;
@@ -314,7 +330,7 @@ interface Run {
   logos: number;
 }
 
-function write({ origin, local, numbers: n, room, log, stats, screens, rounds, minutes, snapshotBytes, logos }: Run): string {
+function write({ phones, origin, local, numbers: n, room, log, stats, screens, rounds, minutes, snapshotBytes, logos }: Run): string {
   const songs = Math.max(1, rounds * LIVE_SONGS);
   const caughtUp = rounds * (SONGS_PER_ROUND - LIVE_SONGS); // each wrote its journal row only
   const rowsWritten = stats.sum((s) => s.rowsWritten);
@@ -363,7 +379,13 @@ function write({ origin, local, numbers: n, room, log, stats, screens, rounds, m
     '',
     `- Feed: ${count(room.connects)} connections, ${count(room.deltas)} updates, ${mb(room.feedBytes)} of JSON; the public state ends at ${(snapshotBytes / 1024).toFixed(0)} KB.`,
     `- Sockets dropped by themselves, by close code: ${[...room.dropped].map(([code, c]) => `${String(code)} × ${String(c)}`).join(', ') || 'none'}.`,
-    `- The prices: at most ${String(burst(log))} requests in one second that the edge's cache didn't have. On the night each of those asks comandes for its menu.`,
+    ...['/card-prices.json', '/ordering.json'].map((at) => {
+      const kind = log.kinds.get(at);
+      const [missed, read] = [kind?.missedAtMs ?? [], kind?.readAtMs ?? []];
+      const what = at === '/card-prices.json' ? 'reads of comandes\'s menu' : 'reads of D1';
+      return `- ${at}: ${count(kind?.count ?? 0)} asked (at most ${count(burst([...(kind?.askedAtMs ?? [])]))} in one second), ${count(missed.length)} not in the edge's cache (${count(burst(missed))}), ${count(read.length)} ${what} (${count(burst(read))}).`;
+    }),
+    ...firstVisit(phones),
     `- Failures: ${[...reasons].map(([what, c]) => `${what} × ${String(c)}`).join('; ') || 'none'}.`,
     `- Screens: ${screens.map((s) => `${s.clientId} ${count(s.messages)} messages (${mb(s.bytes)}), ${String(s.drops)} drops`).join('; ')}.`,
     `- GameRoom: ${count(rowsWritten)} rows written (${String(caughtUp)} of them the rounds' fast-forwards), ${count(stats.sum((s) => s.rowsRead))} read, ${count(linkMessages)} messages in, ${count(stats.sum((s) => s.messagesOut))} out, ${count(stats.sum((s) => s.phonesAccepted))} phones accepted.`,

@@ -28,6 +28,8 @@ export interface NightOptions {
   sent: (key: string) => void;
   /** After each live landing: where the run's own moments (the drops) go. */
   afterLanding: (round: number, song: number) => Promise<void>;
+  /** Before the whole room asks for the prices: the edge forgets them, the worst case. */
+  cold: () => Promise<void>;
   aborted: () => boolean;
 }
 
@@ -84,6 +86,7 @@ export async function playNight(o: NightOptions): Promise<JournalBuilder> {
     await sleep(1_500);
     relay.emit({ v, type: 'shuffle.scheduled', round, kind, startAtMs: Date.now(), endAtMs: Date.now() + 1_000, songCount: 135 });
     const queue = shuffledQueue(round, 135);
+    await o.cold();
     b.startRound(kind, queue, cardType, side);
     // The round so far, caught up at once (its drum, its intro and its start first).
     for (let song = 0; song < SONGS_PER_ROUND - o.liveSongs; song++) {
@@ -126,6 +129,7 @@ export async function playNight(o: NightOptions): Promise<JournalBuilder> {
     await check(kind === 'desgraciat' ? 'standing' : 'bingo', 100 + round, () => b.scene('celebration'));
     await sleep(1_500);
     if (round === o.plan.rounds.length) break;
+    await o.cold();
     b.scene('interval', round + 1);
     journal();
     const sinceMs = Date.now();
