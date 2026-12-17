@@ -16,13 +16,6 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Val per una copa",
-          "detail": null,
-          "sponsorId": "la-lluna",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
@@ -34,50 +27,50 @@
           "headline": true
         },
         {
-          "title": "Sopar per a dues persones",
+          "title": "Menú doble (entre setmana)",
           "detail": null,
-          "sponsorId": "sa-barra",
+          "sponsorId": "carbo",
           "image": null,
           "headline": false
         },
         {
-          "title": "Lot de productes de farmàcia",
+          "title": "Tapa i dues begudes",
           "detail": null,
-          "sponsorId": "farmacia-sonia-torres",
+          "sponsorId": "de-begur",
           "image": null,
           "headline": false
         },
         {
-          "title": "Gorra",
+          "title": "Entrada al spa per a dues persones",
           "detail": null,
-          "sponsorId": "blauet",
+          "sponsorId": "hotel-rosa",
           "image": null,
           "headline": false
         },
         {
-          "title": "Pizza i refresc",
+          "title": "Val regal",
           "detail": null,
-          "sponsorId": "sa-pizza",
+          "sponsorId": "tocineria-mario",
           "image": null,
           "headline": false
         },
         {
-          "title": "Dues ampolles",
+          "title": "Bufanda",
           "detail": null,
-          "sponsorId": "carnisseria-figuerola",
+          "sponsorId": "cactus-begur",
           "image": null,
           "headline": false
         },
         {
-          "title": "Inscripció i samarreta de la Marxa dels Perduts",
+          "title": "Pilota",
           "detail": null,
-          "sponsorId": "perduts-begur",
+          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, panettone, torró, neules, dues ampolles de vi, cava, taronges, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -96,13 +89,6 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Pizza i refresc",
-          "detail": null,
-          "sponsorId": "sa-pizza",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
@@ -114,37 +100,16 @@
           "headline": true
         },
         {
-          "title": "Menú diari per a dues persones",
+          "title": "Menú doble (entre setmana)",
           "detail": null,
-          "sponsorId": "can-pere",
+          "sponsorId": "can-ruben",
           "image": null,
           "headline": false
         },
         {
-          "title": "Tall de cabell",
+          "title": "Dos vals de pizza i refresc",
           "detail": null,
-          "sponsorId": "botanical-hair-spa",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Pack de productes",
-          "detail": null,
-          "sponsorId": "el-taller",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Val per a una smash burger",
-          "detail": null,
-          "sponsorId": "la-motxa",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Val regal i samarreta",
-          "detail": null,
-          "sponsorId": "figa-estudio",
+          "sponsorId": "sa-pizza",
           "image": null,
           "headline": false
         },
@@ -156,8 +121,29 @@
           "headline": false
         },
         {
+          "title": "Val descompte",
+          "detail": null,
+          "sponsorId": "carnisseria-can-ribas",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pack de mitjons i un mocador",
+          "detail": null,
+          "sponsorId": "indians",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Inscripcions i marxandatge de la Marxa dels Perduts",
+          "detail": null,
+          "sponsorId": "perduts-begur",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, Raffaello, torró, neules, dues ampolles de vi, cava, pinya, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -176,22 +162,22 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Val per un braç de gitano",
-          "detail": null,
-          "sponsorId": "pa-de-pessic",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
         {
-          "title": "Fregidora d'aire",
+          "title": "Pernil",
           "detail": null,
           "sponsorId": null,
           "image": null,
           "headline": true
+        },
+        {
+          "title": "Sopar per a dues persones",
+          "detail": null,
+          "sponsorId": "can-pol",
+          "image": null,
+          "headline": false
         },
         {
           "title": "Esmorzar per a dues persones",
@@ -201,43 +187,36 @@
           "headline": false
         },
         {
-          "title": "Neteja dental",
+          "title": "Massatge facial Kobido",
           "detail": null,
-          "sponsorId": "cambra-clinic",
+          "sponsorId": "somnis-estetica",
           "image": null,
           "headline": false
         },
         {
-          "title": "Puzzle i nina",
+          "title": "Val de peix",
           "detail": null,
-          "sponsorId": "ca-l-angie",
+          "sponsorId": "peixos-arnau",
           "image": null,
           "headline": false
         },
         {
-          "title": "Tapa i dues begudes",
+          "title": "Jersei de dona",
           "detail": null,
-          "sponsorId": "de-begur",
+          "sponsorId": "zig-zag",
           "image": null,
           "headline": false
         },
         {
-          "title": "Bossa Pou Nou i val de descompte",
+          "title": "Joc",
           "detail": null,
-          "sponsorId": "abril",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Pilota",
-          "detail": null,
-          "sponsorId": "fundacio-esportiva",
+          "sponsorId": "esplai-autentic",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, panettone, torró, neules, dues ampolles de vi, cava, taronges, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -256,68 +235,61 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Ambientador i llumins",
-          "detail": null,
-          "sponsorId": "kumade",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
         {
-          "title": "Pernil",
+          "title": "Altaveu",
           "detail": null,
           "sponsorId": null,
           "image": null,
           "headline": true
         },
         {
-          "title": "Menú per a dues persones",
+          "title": "Val per a dues smash burgers",
           "detail": null,
-          "sponsorId": "farolillo",
+          "sponsorId": "la-motxa",
           "image": null,
           "headline": false
         },
         {
-          "title": "Tractament",
+          "title": "Tapa i dues begudes",
           "detail": null,
-          "sponsorId": "sals-de-mar",
+          "sponsorId": "de-begur",
           "image": null,
           "headline": false
         },
         {
-          "title": "Polsera",
+          "title": "Tall de cabell",
           "detail": null,
-          "sponsorId": "lebagu",
+          "sponsorId": "botanical-hair-spa",
           "image": null,
           "headline": false
         },
         {
-          "title": "Val regal",
+          "title": "Sangria, vi negre i caldo",
           "detail": null,
-          "sponsorId": "tocineria-mario",
+          "sponsorId": "can-dolc",
           "image": null,
           "headline": false
         },
         {
-          "title": "Val per a dues pizzes",
+          "title": "Tovallola i necesser",
           "detail": null,
-          "sponsorId": "la-pizza-di-simo",
+          "sponsorId": "arran-de-mar",
           "image": null,
           "headline": false
         },
         {
-          "title": "Paquet de ceràmica",
+          "title": "Pilota",
           "detail": null,
-          "sponsorId": "141-ceramica",
+          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, Raffaello, torró, neules, dues ampolles de vi, cava, pinya, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -336,18 +308,11 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Paquet de ceràmica",
-          "detail": null,
-          "sponsorId": "141-ceramica",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
         {
-          "title": "Auriculars",
+          "title": "Pernil",
           "detail": null,
           "sponsorId": null,
           "image": null,
@@ -361,23 +326,9 @@
           "headline": false
         },
         {
-          "title": "Jersei de dona",
+          "title": "Dos vals de pizza i refresc",
           "detail": null,
-          "sponsorId": "zig-zag",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Val regal",
-          "detail": null,
-          "sponsorId": "la-havana",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Paquet de plats, bol i drap",
-          "detail": null,
-          "sponsorId": "s-and-s",
+          "sponsorId": "sa-pizza",
           "image": null,
           "headline": false
         },
@@ -389,7 +340,21 @@
           "headline": false
         },
         {
-          "title": "Inscripció i samarreta de la Marxa dels Perduts",
+          "title": "Dues ampolles",
+          "detail": null,
+          "sponsorId": "carnisseria-figuerola",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pack de productes",
+          "detail": null,
+          "sponsorId": "el-taller",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Inscripcions i marxandatge de la Marxa dels Perduts",
           "detail": null,
           "sponsorId": "perduts-begur",
           "image": null,
@@ -397,7 +362,7 @@
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, panettone, torró, neules, dues ampolles de vi, cava, taronges, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -412,50 +377,50 @@
       "line": [],
       "bingo": [
         {
-          "title": "Bateig de submarinisme",
+          "title": "Pernil",
           "detail": null,
-          "sponsorId": "begur-dive",
+          "sponsorId": null,
           "image": null,
           "headline": true
         },
         {
-          "title": "Lot d'ampolles",
+          "title": "Sopar per a dues persones",
           "detail": null,
-          "sponsorId": "gourmet",
+          "sponsorId": "galeria-mas-comangau",
           "image": null,
           "headline": false
         },
         {
-          "title": "Cinturó i un detall per a la porta",
+          "title": "Val regal",
           "detail": null,
-          "sponsorId": "dana-taboe",
+          "sponsorId": "l-autentic",
           "image": null,
           "headline": false
         },
         {
-          "title": "Joc",
+          "title": "Val de descompte",
           "detail": null,
-          "sponsorId": "esplai-autentic",
+          "sponsorId": "nepoca",
           "image": null,
           "headline": false
         },
         {
-          "title": "Àpat per a dues persones",
+          "title": "Tres vals per a una copa",
           "detail": null,
-          "sponsorId": "la-gandula",
+          "sponsorId": "la-lluna",
           "image": null,
           "headline": false
         },
         {
-          "title": "Pilota",
+          "title": "Bossa Pou Nou i val de descompte",
           "detail": null,
-          "sponsorId": "fundacio-esportiva",
+          "sponsorId": "abril",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, panettone, torró, neules, dues ampolles de vi, cava, taronges, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -474,68 +439,61 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Val per una copa",
-          "detail": null,
-          "sponsorId": "la-lluna",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
         {
-          "title": "Torradora",
+          "title": "Projector",
           "detail": null,
           "sponsorId": null,
           "image": null,
           "headline": true
         },
         {
-          "title": "Sopar per a dues persones",
+          "title": "Menú per a dues persones",
           "detail": null,
-          "sponsorId": "can-pol",
+          "sponsorId": "farolillo",
           "image": null,
           "headline": false
         },
         {
           "title": "Val regal",
           "detail": null,
-          "sponsorId": "la-petite",
+          "sponsorId": "platillos",
           "image": null,
           "headline": false
         },
         {
-          "title": "Pilota",
+          "title": "Reflexologia podal",
           "detail": null,
-          "sponsorId": "fundacio-esportiva",
+          "sponsorId": "somnis-estetica",
           "image": null,
           "headline": false
         },
         {
-          "title": "Tapa i dues begudes",
+          "title": "Val regal",
           "detail": null,
-          "sponsorId": "de-begur",
+          "sponsorId": "tocineria-mario",
           "image": null,
           "headline": false
         },
         {
-          "title": "Dues ampolles",
+          "title": "Gorra",
           "detail": null,
-          "sponsorId": "rostei",
+          "sponsorId": "blauet",
           "image": null,
           "headline": false
         },
         {
-          "title": "Paquet de ceràmica",
+          "title": "Joc",
           "detail": null,
-          "sponsorId": "141-ceramica",
+          "sponsorId": "esplai-autentic",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, Raffaello, torró, neules, dues ampolles de vi, cava, pinya, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -554,13 +512,6 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Pizza i refresc",
-          "detail": null,
-          "sponsorId": "sa-pizza",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
@@ -572,50 +523,50 @@
           "headline": true
         },
         {
-          "title": "Menú doble (entre setmana)",
+          "title": "Menú diari per a dues persones",
           "detail": null,
-          "sponsorId": "can-ruben",
+          "sponsorId": "can-pere",
           "image": null,
           "headline": false
         },
         {
-          "title": "Val per un drop in",
-          "detail": null,
-          "sponsorId": "bravos-crossbox",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Gorra",
-          "detail": null,
-          "sponsorId": "blauet",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Val per a una smash burger",
+          "title": "Val per a dues smash burgers",
           "detail": null,
           "sponsorId": "la-motxa",
           "image": null,
           "headline": false
         },
         {
-          "title": "Bufanda",
+          "title": "Neteja dental",
           "detail": null,
-          "sponsorId": "cactus-begur",
+          "sponsorId": "cambra-clinic",
           "image": null,
           "headline": false
         },
         {
-          "title": "Entrada al spa per a dues persones",
+          "title": "Dues ampolles",
           "detail": null,
-          "sponsorId": "classic-begur",
+          "sponsorId": "rostei",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pack de productes",
+          "detail": null,
+          "sponsorId": "el-taller",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pilota",
+          "detail": null,
+          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, panettone, torró, neules, dues ampolles de vi, cava, taronges, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -634,41 +585,34 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Bossa de tela",
-          "detail": null,
-          "sponsorId": "set-vetes",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
         {
-          "title": "Planxa",
+          "title": "Fregidora d'aire",
           "detail": null,
           "sponsorId": null,
           "image": null,
           "headline": true
         },
         {
-          "title": "Mensualitat al gimnàs-pàdel",
+          "title": "Val regal",
           "detail": null,
-          "sponsorId": "padel-indians",
+          "sponsorId": "l-autentic",
           "image": null,
           "headline": false
         },
         {
-          "title": "Sangria, vi negre i caldo",
+          "title": "Tapa i dues begudes",
           "detail": null,
-          "sponsorId": "can-dolc",
+          "sponsorId": "de-begur",
           "image": null,
           "headline": false
         },
         {
-          "title": "Pack de productes",
+          "title": "Entrada al spa per a dues persones",
           "detail": null,
-          "sponsorId": "el-taller",
+          "sponsorId": "classic-begur",
           "image": null,
           "headline": false
         },
@@ -680,22 +624,15 @@
           "headline": false
         },
         {
-          "title": "Menú doble (entre setmana)",
+          "title": "Gorra",
           "detail": null,
-          "sponsorId": "carbo",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Val regal",
-          "detail": null,
-          "sponsorId": "tocineria-mario",
+          "sponsorId": "blauet",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, Raffaello, torró, neules, dues ampolles de vi, cava, pinya, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -712,13 +649,6 @@
           "title": "Ampolla de vi, fuet i neules",
           "detail": null,
           "sponsorId": null,
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Paquet de ceràmica",
-          "detail": null,
-          "sponsorId": "141-ceramica",
           "image": null,
           "headline": false
         }
@@ -739,43 +669,43 @@
           "headline": false
         },
         {
-          "title": "Val regal i vi",
+          "title": "Val per a dues pizzes",
           "detail": null,
-          "sponsorId": "l-autentic",
+          "sponsorId": "la-pizza-di-simo",
           "image": null,
           "headline": false
         },
         {
-          "title": "Polsera",
+          "title": "Manicura",
           "detail": null,
-          "sponsorId": "lebagu",
+          "sponsorId": "somnis-estetica",
           "image": null,
           "headline": false
         },
         {
-          "title": "Val descompte",
+          "title": "Lot d'ampolles",
           "detail": null,
-          "sponsorId": "carnisseria-can-ribas",
+          "sponsorId": "gourmet",
           "image": null,
           "headline": false
         },
         {
-          "title": "Joc",
+          "title": "Pack de productes",
           "detail": null,
-          "sponsorId": "esplai-autentic",
+          "sponsorId": "el-taller",
           "image": null,
           "headline": false
         },
         {
-          "title": "Inscripció i samarreta de la Marxa dels Perduts",
+          "title": "Pilota",
           "detail": null,
-          "sponsorId": "perduts-begur",
+          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, panettone, torró, neules, dues ampolles de vi, cava, taronges, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -794,68 +724,61 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Val per una copa",
-          "detail": null,
-          "sponsorId": "la-lluna",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
         {
-          "title": "Cafetera",
+          "title": "Raclette",
           "detail": null,
           "sponsorId": null,
           "image": null,
           "headline": true
         },
         {
-          "title": "Entrada al spa per a dues persones",
-          "detail": null,
-          "sponsorId": "classic-begur",
-          "image": null,
-          "headline": false
-        },
-        {
           "title": "Val regal",
           "detail": null,
-          "sponsorId": "platillos",
+          "sponsorId": "l-autentic",
           "image": null,
           "headline": false
         },
         {
-          "title": "Pack de productes",
+          "title": "Àpat per a dues persones",
           "detail": null,
-          "sponsorId": "el-taller",
+          "sponsorId": "la-gandula",
           "image": null,
           "headline": false
         },
         {
-          "title": "Val de peix",
+          "title": "Bateig de submarinisme",
           "detail": null,
-          "sponsorId": "peixos-arnau",
+          "sponsorId": "begur-dive",
           "image": null,
           "headline": false
         },
         {
-          "title": "Dinar per a dues persones",
+          "title": "Val per un braç de gitano",
           "detail": null,
-          "sponsorId": "galeria-mas-comangau",
+          "sponsorId": "pa-de-pessic",
           "image": null,
           "headline": false
         },
         {
-          "title": "Tapa i dues begudes",
+          "title": "Cinturó i un detall per a la porta",
           "detail": null,
-          "sponsorId": "de-begur",
+          "sponsorId": "dana-taboe",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Lot de productes de farmàcia",
+          "detail": null,
+          "sponsorId": "farmacia-sonia-torres",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, Raffaello, torró, neules, dues ampolles de vi, cava, pinya, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -874,48 +797,34 @@
           "sponsorId": null,
           "image": null,
           "headline": false
-        },
-        {
-          "title": "Pizza i refresc",
-          "detail": null,
-          "sponsorId": "sa-pizza",
-          "image": null,
-          "headline": false
         }
       ],
       "bingo": [
         {
-          "title": "Televisor",
+          "title": "iPad",
           "detail": null,
           "sponsorId": null,
           "image": null,
           "headline": true
         },
         {
-          "title": "Casc de moto",
+          "title": "Val regal",
           "detail": null,
-          "sponsorId": "motos-v-roses",
-          "image": null,
-          "headline": true
-        },
-        {
-          "title": "Circuit d'aigües al spa per a dues persones",
-          "detail": null,
-          "sponsorId": "hotel-rosa",
+          "sponsorId": "can-kai",
           "image": null,
           "headline": false
         },
         {
-          "title": "Mensualitat al gimnàs-pàdel",
+          "title": "Sopar per a dues persones",
           "detail": null,
-          "sponsorId": "padel-indians",
+          "sponsorId": "sa-barra",
           "image": null,
           "headline": false
         },
         {
-          "title": "Sessió de tatuatge",
+          "title": "Entrada al spa per a dues persones",
           "detail": null,
-          "sponsorId": "17255-studio",
+          "sponsorId": "classic-begur",
           "image": null,
           "headline": false
         },
@@ -927,29 +836,15 @@
           "headline": false
         },
         {
-          "title": "Inscripció i samarreta de la Marxa dels Perduts",
+          "title": "Val regal i samarreta",
           "detail": null,
-          "sponsorId": "perduts-begur",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Val regal",
-          "detail": null,
-          "sponsorId": "can-kai",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Pilota",
-          "detail": null,
-          "sponsorId": "fundacio-esportiva",
+          "sponsorId": "figa-estudio",
           "image": null,
           "headline": false
         },
         {
           "title": "Lot de Nadal",
-          "detail": "Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes",
+          "detail": "Xocolata, Raffaello, torró, neules, dues ampolles de vi, cava, pinya, arròs, tomàquet, fuet i una samarreta de Barrakudes",
           "sponsorId": null,
           "image": null,
           "headline": false
@@ -1129,6 +1024,11 @@
       "logo": "/media/82b6557919b483481ac67af9d8281734.png"
     },
     {
+      "id": "salut-360",
+      "name": "Salut 360 Quiropràctic",
+      "logo": "/media/2ef465c6a22eb3b56c9fddd73242431b.png"
+    },
+    {
       "id": "nepoca",
       "name": "Nèpoca",
       "logo": "/media/92b5527d8404e17bdfa9c3b753516df4.png"
@@ -1157,6 +1057,11 @@
       "id": "abril",
       "name": "Abril",
       "logo": "/media/1df296e10ab40657da37cfeceb5349f3.png"
+    },
+    {
+      "id": "adre",
+      "name": "Adre fet amb cor",
+      "logo": "/media/c7b91e80aa4aa0bb72d08ac0d2e88021.png"
     },
     {
       "id": "arran-de-mar",
@@ -1231,7 +1136,7 @@
     {
       "id": "locadeamor",
       "name": "LocadeAmor",
-      "logo": "/media/9307e9befa5607c149dbe448bf78de77.png"
+      "logo": "/media/f2ac247e75f434082dfecb7524feb546.png"
     },
     {
       "id": "pet-love",
@@ -1324,6 +1229,11 @@
       "logo": "/media/b65939353c81a4862a7707d389eab9a1.png"
     },
     {
+      "id": "casa-begur",
+      "name": "CasaBegur",
+      "logo": "/media/04e3d738951e6929e23ee4c82f8186ca.png"
+    },
+    {
       "id": "villas-begur",
       "name": "VillasBegur",
       "logo": "/media/4def33f9335d36d794541a31219324c0.png"
@@ -1367,6 +1277,31 @@
       "id": "pintures-vicens-costa",
       "name": "Pintures Vicens Costa",
       "logo": "/media/2e00fb46c2c52f75069552ceb3bf8cc1.png"
+    },
+    {
+      "id": "eva-oller",
+      "name": "Eva Oller Pilates i Reformer",
+      "logo": "/media/a783a6b9ad0cef8e1a6cddbf3e6925d4.png"
+    },
+    {
+      "id": "p-martin-llamas",
+      "name": "P. Martín Llamas",
+      "logo": "/media/9b9872e84bd90cca4ab0c86d5b19fc96.png"
+    },
+    {
+      "id": "finestres-reylo",
+      "name": "Finestres Reyló",
+      "logo": "/media/fe90547b983f5d2165833d2c6c12794c.png"
+    },
+    {
+      "id": "carles-ponsati",
+      "name": "Carles Ponsatí Instal·lacions i Reparacions",
+      "logo": "/media/860fd9b78b1c7b05ed44bd2ab1b270d3.png"
+    },
+    {
+      "id": "garatge-mediterra",
+      "name": "Garatge Mediterrà",
+      "logo": "/media/894ec391f6a493f819f6a5632c5f3ed2.png"
     },
     {
       "id": "galeria-mas-comangau",
