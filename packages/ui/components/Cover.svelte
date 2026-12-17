@@ -6,12 +6,14 @@
   the state names, F23: drawn instead of a song's), `size` (a step of the ladder, any px, or none:
   the context sizes it), `alt` (decorative by default: the title sits beside it), `fallback` (a navy tile with a note,
   or the surface's own empty box), `blurred` (the phone's drum while it turns; set once, never animated), and `morph`
-  (the console's next-to-now hook). JPEG XL with a JPEG fallback where the app's provider says the server has it
+  (the console's next-to-now hook), and `eager` (load it now, before the rest, even out of view: the drum's next song).
+  A file that fails is asked for again, as a JPEG, after a few seconds (17 Dec: one lost request left a card back for the
+  whole round). JPEG XL with a JPEG fallback where the app's provider says the server has it
   (`provideDs({ covers })`, R2-Q28: never WebP). Native attributes and `class` pass through to the root.
 -->
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
-  import { coverFiles, coverPx, type CoverFallback, type CoverSize } from './cover.ts';
+  import { COVER_RETRY_MS, coverFiles, coverPx, type CoverFallback, type CoverSize } from './cover.ts';
   import { useDs } from './providers.ts';
   import './cover.css';
 
@@ -23,17 +25,28 @@
     fallback?: CoverFallback;
     blurred?: boolean;
     morph?: string | null;
+    eager?: boolean;
     class?: string;
   }
 
-  let { songId, src = null, size = null, alt = '', fallback = 'note', blurred = false, morph = null, class: className = '', ...rest }: Props = $props();
+  let { songId, src = null, size = null, alt = '', fallback = 'note', blurred = false, morph = null, eager = false, class: className = '', ...rest }: Props = $props();
 
   const { covers } = useDs();
   const files = $derived(src !== null ? coverFiles({ src }, covers) : songId === null ? null : coverFiles(songId, covers));
   const px = $derived(coverPx(size));
-  /** The file that failed, so a new song tries again. */
-  let failed = $state<string | null>(null);
-  const missing = $derived(files === null || failed === files.jpg);
+  /** The file that failed, how many times, and whether it waits for its next try; a new song starts afresh. */
+  let failed = $state.raw<{ jpg: string; times: number; waiting: boolean } | null>(null);
+  const failure = $derived(files !== null && failed?.jpg === files.jpg ? failed : null);
+  const missing = $derived(files === null || failure?.waiting === true);
+  const onerror = (jpg: string): void => {
+    failed = { jpg, times: failed?.jpg === jpg ? failed.times + 1 : 1, waiting: true };
+  };
+  $effect(() => {
+    const f = failure;
+    if (!f?.waiting) return;
+    const timer = setTimeout(() => (failed = { ...f, waiting: false }), COVER_RETRY_MS[Math.min(f.times, COVER_RETRY_MS.length) - 1]);
+    return () => clearTimeout(timer);
+  });
 </script>
 
 <span
@@ -52,8 +65,8 @@
   {#if files && !missing}
     {#key files.jpg}
       <picture class="cover__picture">
-        {#if files.jxl}<source type="image/jxl" srcset={files.jxl} />{/if}
-        <img class="cover__img" src={files.jpg} alt="" loading="lazy" decoding="async" draggable="false" onerror={() => (failed = files.jpg)} />
+        {#if files.jxl && !failure}<source type="image/jxl" srcset={files.jxl} />{/if}
+        <img class="cover__img" src={files.jpg} alt="" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async" draggable="false" onerror={() => onerror(files.jpg)} />
       </picture>
     {/key}
   {/if}

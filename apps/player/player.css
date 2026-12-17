@@ -913,9 +913,9 @@
 /* The ring's tile count changes at each Spin's start (the last landing leaves the ring), and each tile's place in it
    (`--drum-i`) shifts by one after that landing: registered as not inherited too, so they restyle the ring and its
    tiles, never the covers inside the tiles (as inherited properties, the count and the step and radius it gives
-   restyled every element in the ring at a Spin's start: about 350). The tiles take the count by `inherit` from their
-   own box (`.drum__tiles`), which stays still while the ring turns: taken from the turning ring, every frame of a turn
-   would restyle every tile. The step and the radius are written out where they're used, from the count (as registered
+   restyled every element in the ring at a Spin's start: about 350). The ring and each tile get the count inline
+   (Reel.svelte), never by `inherit`: Safari doesn't pass a changed non-inherited property on, so the tiles kept the
+   first count and the drum came to rest between two covers (17 Dec). The step and the radius are written out where they're used, from the count (as registered
    properties of their own they'd be rounded to six digits on the way, moving the turned tiles by a pixel). */
 @property --drum-n {
   syntax: '<number>';
@@ -945,7 +945,6 @@
 
 /* The tiles' box: the ring's 3D space, unmoved (its turn is the ring's). */
 .drum__tiles {
-  --drum-n: inherit;
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
@@ -970,7 +969,6 @@
   border-radius: 0.75rem;
   background: var(--color-paper);
   backface-visibility: hidden;
-  --drum-n: inherit;
   transform: rotateY(calc(var(--drum-i) * calc(360deg / var(--drum-n, 10))))
     translateZ(calc(max(var(--tile), calc(var(--tile) * (1 + var(--drum-gap)) / (2 * tan(180deg / max(3, var(--drum-n, 10)))))) + var(--drum-pop)));
 }

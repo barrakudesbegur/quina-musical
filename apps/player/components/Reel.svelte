@@ -90,7 +90,10 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  const tiles = $derived(frame.ring.length ? frame.ring : Array.from({ length: BACKS }, (_, i) => -1 - i));
+  // Before the cards are here the last song's own cover is under the window, among the backs.
+  const tiles = $derived(frame.ring.length ? frame.ring : Array.from({ length: BACKS }, (_, i) => (i === 0 && latest ? latest.songId : -1 - i)));
+  /** The Spin's song (public from its start, D277): its cover loads while the drum turns, so it is there as it lands. */
+  const nextSong = $derived(spin?.targetId ?? null);
   // The words wait for the drum (`landing`): the latest landing's once it rests on its tile, until then the last ones.
   let shownWords: PublicLanding | null = null;
   const titled = $derived((shownWords = wordsLanding(frame, latest, shownWords)));
@@ -203,12 +206,14 @@
         style:--drum-n={tiles.length}
         style:--drum-turn={frame.position + tug}
       >
-        <!-- The tiles' own box, still while the ring turns: the tiles take the ring's tile count from it (player.css). -->
+        <!-- The tiles' own box, still while the ring turns. Each tile carries the tile count itself: Safari doesn't pass
+             a changed non-inherited property on by `inherit`, so the tiles kept the first count and the drum came to rest
+             between two covers (17 Dec, the rehearsal's iPhones; player.css). -->
         <div class="drum__tiles">
           {#each tiles as tileSong, i (tileSong)}
-            <span class="drum__tile" style:--drum-i={i} data-song-id={tileSong >= 0 ? tileSong : undefined} data-selected={tileSong === frame.selectedId || undefined}>
+            <span class="drum__tile" style:--drum-n={tiles.length} style:--drum-i={i} data-song-id={tileSong >= 0 ? tileSong : undefined} data-selected={tileSong === frame.selectedId || undefined}>
               {#if tileSong >= 0}
-                <Cover songId={tileSong} class="cover--lg" fallback="empty" />
+                <Cover songId={tileSong} class="cover--lg" fallback="empty" eager={tileSong === nextSong || tileSong === frame.selectedId} />
               {:else}
                 <span class="reel__back reel__back--{i % 3}"></span>
               {/if}

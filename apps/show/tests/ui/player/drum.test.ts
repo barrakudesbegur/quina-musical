@@ -4,6 +4,7 @@
 // where a song row's card icons sit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { PublicLanding, PublicSpin } from '../../../../player/feed/public.ts';
 import { DRUM, PhoneDrum, creepStart, glideSec, lastLanding, motionBlurPx, ringOf, roundOrder, spinSolution, spinStart, standInMotion, wordsLanding, wordsStale, type DrumFrame } from '../../../../player/logic/drum.ts';
 import { markerLayout } from '../../../../player/logic/markers.ts';
@@ -279,4 +280,11 @@ test('a Spin starts from the tiles on screen: the last landing turns away with t
   const end = run(drum, input, spin.startAtMs, spin.landAtMs!);
   assert.deepEqual(end.ring, spinStart(ORDER, landings).ring, "today's ring once it has turned away");
   assert.equal(under(end), ORDER[40], 'and on the song at the landing');
+});
+
+test("each tile carries the ring's tile count itself: Safari doesn't pass a changed non-inherited property on by `inherit`", () => {
+  // The rehearsal of 17 Dec: on iPhones the tiles kept the first count, so the drum came to rest between two covers.
+  const read = (path: string) => readFileSync(new URL(`../../../../player/${path}`, import.meta.url), 'utf8');
+  assert.match(read('components/Reel.svelte'), /class="drum__tile" style:--drum-n=\{tiles\.length\}/);
+  assert.doesNotMatch(read('player.css'), /--drum-n:\s*inherit/);
 });

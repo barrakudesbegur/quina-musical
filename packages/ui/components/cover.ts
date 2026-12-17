@@ -17,6 +17,9 @@ export function coverPx(size: CoverSize | number | null | undefined): number | n
   return typeof size === 'number' ? size : COVER_SIZES[size];
 }
 
+/** A cover whose file failed asks again after these (ms), then every time after the last one. */
+export const COVER_RETRY_MS = [3_000, 10_000, 30_000] as const;
+
 /** What a cover shows when there is no song (the Hold's music) or its file fails: a navy tile with a note (C5), or the
  *  surface's own empty box (the phone's card back). */
 export type CoverFallback = 'note' | 'empty';
