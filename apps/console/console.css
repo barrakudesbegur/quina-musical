@@ -5142,7 +5142,7 @@ kbd {
 
 /* «Benvinguda» says the most, the announcements beside how to play: a size smaller, so it all fits */
 .script__columns[data-part='welcome'] {
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
 }
 
 .script__columns[data-part='welcome'] .script__lines {

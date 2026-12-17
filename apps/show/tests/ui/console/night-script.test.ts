@@ -33,8 +33,8 @@ test("2026's night from its plan: ten Quines and the two special rounds, the sid
   assert.deepEqual([facts.desgraciatSide, facts.specialSide], ['Desgraciat', 'Especial']);
   const said = textOf(plan).replaceAll('\u00a0', ' ');
   assert.match(said, /Juguem 10 quines, el Desgraciat i l'Especial: 12 en total\./);
-  assert.match(said, /Cartró normal: d'un costat «Quines 1–5», de l'altre «Quines 6–10»\./);
-  assert.match(said, /Cartró especial: d'un costat «Desgraciat», de l'altre «Especial»\./);
+  assert.match(said, /Cartró normal: per un costat, «Quines 1–5»; per l'altre, «Quines 6–10»\./);
+  assert.match(said, /Cartró especial: per un costat, «Desgraciat»; per l'altre, «Especial»\./);
   assert.match(said, /Només al descans de després del Desgraciat \(10 minuts\)\./);
 });
 
@@ -107,7 +107,7 @@ test('the left column says what each intro needs: how to play in Quina 1, the sp
 test("Quina 6's intro, and no other, says to turn the card over, by the side's printed name", () => {
   const plan = night();
   assert.deepEqual(plan.rounds.map((r) => turnTo(nightFacts(plan, TYPES ?? []), plan, r.number)).map((side) => side && turnCard(side)), [
-    null, null, null, null, null, null, 'Que girin el cartró: ara toca «Quines 6–10».', null, null, null, null, null,
+    null, null, null, null, null, null, 'Que girin el cartró! Ara toca «Quines 6–10».', null, null, null, null, null,
   ]);
 });
 
@@ -118,7 +118,7 @@ test('the Breaks: the throw after the Desgraciat, a surprise; the sold cards onl
   assert.equal(after(3), 'Digueu a quina hora tornem.\nPoseu la tauleta a carregar.');
   for (const round of [3, 5, 6, 11]) assert.match(after(round), /Poseu la tauleta a carregar\.$/, `the charger, last, after round ${round}`);
   assert.match(after(5), /al més exacte possible/);
-  assert.match(after(11), /just abans/);
+  assert.match(after(11), /última hora/);
 });
 
 test('the throw is a surprise: nothing they explain to the room names it', () => {

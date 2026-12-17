@@ -19,8 +19,8 @@ const FULL_BACK = `${b(cluster.back)}, mantingut`;
 /** Where the sold cards are entered: the menu's card. The show keeps them all night, so only the two rounds of the
  *  special card ask for them (the user, 17 Dec 2026), each for its reason. */
 const SOLD = {
-  desgraciat: `Important: al menú (☰), ${b(cardsAdd.title)}, entreu els especials venuts, al més exacte possible.`,
-  special: `Al menú (☰), ${b(cardsAdd.title)}: actualitzeu els especials just abans. Molta gent el compra a última hora.`,
+  desgraciat: `Abans, al menú (☰), ${b(cardsAdd.title)}: escriviu els especials venuts i ${b(cardsAdd.add)}. És important: al més exacte possible.`,
+  special: `Abans, al menú (☰), ${b(cardsAdd.title)}: actualitzeu els especials venuts. Molta gent compra el cartró a última hora.`,
 };
 
 export const SCRIPT = {
@@ -66,7 +66,7 @@ export const ANNOUNCE = {
     30: 'Falten 30 minuts. La barra és oberta. També servim menjar durant la quina.',
     15: "Falten 15 minuts. Encara podeu comprar cartrons. Aneu seient, sense deixar seients buits entre grups. Obriu l'app i poseu-hi els cartrons.",
     5: "Falten 5 minuts. Aneu seient. Última oportunitat d'anar al lavabo.",
-    3: "Falten 3 minuts. L'app: s'obre amb el QR del cartró o de la taula. Afegiu-hi els cartrons: us hi marca cada cançó que surt. Hi teniu l'horari i podeu demanar a la barra des de la taula. La línia i la quina, les heu de cridar vosaltres!",
+    3: "Falten 3 minuts. Com funciona l'app: s'obre amb el QR del cartró o de la taula; s'hi marca la cançó que sona; hi podeu afegir els vostres cartrons, veure l'horari i demanar a la barra. La línia i la quina, les heu de cridar vosaltres!",
   } satisfies Record<AnnounceMin, string>,
 } as const;
 
@@ -77,7 +77,7 @@ export const FIRST_INTRO = { label: 'Què es veu', play: 'Com es juga', prizes: 
 export const DOORS = { label: 'Què es veu', announce: ANNOUNCE.title, prizes: FIRST_INTRO.prizes } as const;
 
 /** At the intro of the first Quina of the card's other side, over everything. */
-export const turnCard = (side: string): string => `Que girin el cartró: ara toca ${b(side)}.`;
+export const turnCard = (side: string): string => `Que girin el cartró! Ara toca ${b(side)}.`;
 
 /** The cards: what's printed on each side, as the Quines and the special rounds play them. */
 const theCards = (facts: NightFacts | null): string[] =>
@@ -143,8 +143,9 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
           title: 'Per començar',
           kind: 'steps',
           lines: [
-            `Feu els anuncis. Amb ${b(cluster.announce)} sona la campaneta i la música baixa.`,
-            `${b(S.before.start)}: sona la música d'introducció. Sortiu, presenteu-vos i expliqueu com es juga.`,
+            `Feu els anuncis. Amb ${b(cluster.announce)} sona la campaneta i la música baixa. Un altre toc i torna.`,
+            `${b(S.before.start)}: sona la música d'introducció. Sortiu i presenteu-vos.`,
+            'Expliqueu com es juga.',
           ],
         },
         { title: EXPLAIN, kind: 'notes', lines: howToPlay(facts) },
@@ -155,10 +156,10 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
           title: 'Cada quina, pas a pas',
           kind: 'steps',
           lines: [
-            'Llegiu tots els premis i qui els dona.',
+            'Llegiu tots els premis i qui els dona. Agraïu també els col·laboradors que surten a sota.',
             `${b(S.roundStart.shuffle)}: les cançons entren al bombo.`,
             `${b(cluster.next)}: gira i surt la primera cançó.`,
-            "Digueu en veu alta el nom de cada cançó, quan s'atura el bombo.",
+            'Digueu en veu alta el nom de cada cançó quan sona.',
             `Després van soles. Amb ${b(cluster.next)} les avanceu, i amb ${b(cluster.stay)} no avancen.`,
             `Després de la línia: ${b(cluster.next)} i la quina continua.`,
             `Després de la quina: ${b(celebration.toInterval)}.`,
@@ -232,7 +233,7 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
           kind: 'steps',
           lines: [
             `Digueu a quina hora tornem: ${b(interval.endsAt)}. Amb ${interval.step(-5)} i ${interval.step(5)} la canvieu.`,
-            `${b(cluster.announce)} per avisar: sona la campaneta i la música baixa. Un altre toc i torna.`,
+            `${b(cluster.announce)} per avisar que tornem.`,
             `${b(interval.start)}: surt la quina següent, i els mòbils en veuen els premis.`,
             CHARGE,
           ],
@@ -242,8 +243,8 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
           kind: 'notes',
           lines: [
             ...(facts?.throws.map((t) => `Només al descans de després ${after(t.after, plan)} (${t.minutes} minuts).`) ?? []),
-            `${b(throws.names.throw.label)}: un toc i sona la cançó.`,
             SURPRISE,
+            `${b(throws.names.throw.label)}: un toc i sona la cançó.`,
             THROW,
             `Un altre toc l'atura. Mantingut, torna ${b(throws.restart)}.`,
           ],
@@ -291,11 +292,11 @@ function howMany(facts: NightFacts): string {
   return `Juguem ${facts.quines} quines${extra.length === 2 ? ',' : extra.length ? ' i' : ''}${extra.length ? ` ${extra.join(' i ')}: ${facts.total}\u00a0en\u00a0total` : ''}.`;
 }
 
-/** «Cartró normal: d'un costat «Quines 1–5», de l'altre «Quines 6–10».» */
+/** «Cartró normal: per un costat, «Quines 1–5»; per l'altre, «Quines 6–10».» */
 function printedCard(card: string, sides: readonly (string | null)[]): string[] {
   const [first, second] = sides.filter((side) => side !== null).map(b);
   if (!first) return [];
-  return [second ? `${card}: d'un costat ${first}, de l'altre ${second}.` : `${card}: pel costat ${first}.`];
+  return [second ? `${card}: per un costat, ${first}; per l'altre, ${second}.` : `${card}: pel costat ${first}.`];
 }
 
 /** «de la Quina 5», «del Desgraciat»: the round a break follows. */
