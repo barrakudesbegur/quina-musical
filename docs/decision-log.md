@@ -3458,7 +3458,7 @@ By: the user, relayed by the comandes session on 17 Dec. Amends: the PAYCOMET ha
 The user agreed to it in comandes's session. The event opens that morning so that the venue's test orders can be made from the real table QRs. Then the customers' orders are paused until the doors at 17:00, with the message «La barra encara no ha obert. Obrim a les 17:00.» (`customerOrdering.message`; resuming clears it). When the bar is full there is no message, and phones show our own words.
 By: the user, relayed by the comandes session on 17 Dec. Lives in: night-runbook.md › The morning of the 27th, Starting the night; apps/player/ordering/UX.md § 3.10.
 
-### D610 · The presenters' script on the console, the words for the moment in the left panel, and the prizes as a table · 2026-12-17 · Active; being built
+### D610 · The presenters' script on the console, the words for the moment in the left panel, and the prizes as a table · 2026-12-17 · Active; built, live since cloud e06d9935 (17 Dec); on the laptop with Mac app 0.1.22
 The user asked for the presenters' script in the console, then: "on the left panel we have moments where it is empty so it has a guio of what to say (before start, on round intro, maybe more). currently i dont like how the prizes are displayed, make it a simple bullet list/table with the sponsor and prize, so the presenters can read it easily." Their corrections to the text, the same day:
 - **A card's sides go by their printed names,** never «cara 1» or «cara 2»: "als cartrons no posa cara 1 o 2 en cap lloc [...] al cartro diu "quines 1-5" "quines 6-10" "especial" "desgraciat", han de indicar aixo". This holds for the script and the app.
 - **The Llançament is a surprise:** the presenters don't announce it ("no. aixo es sorpresa").
