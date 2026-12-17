@@ -7,6 +7,12 @@
  *   --tile-pad        the map's margin, the same on all four sides    --tile-gap        between the map's cells
  *   --tile-label-size the header's words                               --tile-mark-size  the header's mark
  *   --tile-cell-line  a cell's outline   --tile-cell-radius its corner --tile-ring-w / -gap the playing cell's dashes
+ *   --tile-header-min the header's height
+ *   --tile-figure     what a `body` draws in the card's colour (--tile-figure-color), greyed while sunk
+ *
+ * States: `data-glow` (own, gold, green: a card still standing), `data-sunk` (a card that fell: its colour sunk into
+ * slate, its words quiet, its piece dark), `data-small` (three to a row), and a `body` in the map's place
+ * (`.card-tile__body[data-free]`: edge to edge, no margin).
  *
  * Motion (ANIMATIONS.md `line-card`, `quina-card`, `collapsed-grid`): the stamp pops in where the map was (the map
  * folds away) and leaves the reverse way; moving parts only with motion allowed (the phone's [data-motion='full']).
@@ -30,6 +36,23 @@
   --tile-count-height: 1.875rem;
   --tile-count-size: 1.25rem;
   --tile-stamp-in: 500ms; /* the stamp waits for the landing's mark to drop in (mark-in) */
+  --tile-header-min: 2.75rem;
+  --tile-figure-color: var(--card-color);
+  --tile-figure: var(--tile-figure-color);
+}
+
+/* Three to a row (the Desgraciat's fallen): the resting header's sizes, on a button. */
+:where(.card-tile[data-small]) {
+  --ds-radius: 0.875rem;
+  --ds-drop: 3px;
+  --tile-label-size: 1.125rem;
+  --tile-mark-size: 1.375rem;
+  --tile-header-min: 2.375rem;
+}
+
+/* A card that fell: its figure greys with it. */
+:where(.card-tile[data-sunk]) {
+  --tile-figure: color-mix(in oklab, var(--tile-figure-color) 40%, var(--color-grey));
 }
 
 /* The resting header (compact): smaller, three to a row. */
@@ -89,6 +112,13 @@
     0 0 1.75rem 0.5rem rgb(255 197 49 / 0.7);
 }
 
+/* A card still standing (the Desgraciat round): the full card's live green outline and glow, static (never breathing). */
+.card-tile[data-glow='green'] > .card-tile__glow {
+  box-shadow:
+    0 0 0 var(--line-width-bold) var(--color-live),
+    0 0 1.5rem 0.375rem color-mix(in srgb, var(--color-live) 55%, transparent);
+}
+
 @keyframes card-tile-glow-in {
   from {
     opacity: 0;
@@ -102,7 +132,7 @@
   align-items: center;
   gap: 0.375rem;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: var(--tile-header-min);
   box-sizing: border-box;
   padding: 0.375rem 0.4375rem 0.375rem 0.5rem;
   background: var(--card-color);
@@ -217,6 +247,30 @@
 
 .card-tile__count[data-icon-only][data-color] .icon path:first-of-type {
   fill: var(--palette-solid);
+}
+
+/* ---- a card that fell (`sunk`): its colours sink (the app animates the change: the phone's `card-fall`) ------------ */
+.card-tile[data-sunk] .card-tile__header {
+  background: color-mix(in oklab, var(--card-color) 24%, var(--color-slate));
+}
+
+.card-tile[data-sunk] .card-tile__piece {
+  background: var(--color-slate-deep);
+}
+
+.card-tile[data-sunk] .card-tile__label {
+  color: var(--color-mist);
+}
+
+.card-tile[data-small] .card-tile__header {
+  gap: 0.25rem;
+  padding: 0.25rem 0.3125rem 0.25rem 0.375rem;
+}
+
+/* ---- a body of the app's own in the map's place: edge to edge, the height the app gives it ---------------------- */
+.card-tile__body[data-free] {
+  padding: 0;
+  overflow: hidden;
 }
 
 /* ---- the map: 4 × 3, the same margin on every side ------------------------------------------------------------ */

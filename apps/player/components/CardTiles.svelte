@@ -160,7 +160,7 @@
   <ul class="tiles__list">
     {#each tiles as tile, i (tile.view.saved.id)}
       {@const v = tile.view}
-      {@const label = v.saved.name ?? S.cardNumber(v.saved.id)}
+      {@const label = S.tileLabel(v.saved)}
       {@const count = v.remaining !== null ? S.remaining(v.remaining) : null}
       <li class="cards__item" data-card-id={v.saved.id} data-highlight={app.highlightCard === v.saved.id ? 'true' : undefined}>
         <CardTile
@@ -173,7 +173,7 @@
           stamp={tile.big}
           stripes={tile.stripes}
           glow={app.highlightCard === v.saved.id ? 'gold' : tile.holds ? 'own' : null}
-          aria-label={S.tile(v.saved.name ? `${v.saved.name}, ${S.cardNumber(v.saved.id)}` : S.cardNumber(v.saved.id), count, tile.holds, tile.big)}
+          aria-label={S.tile(S.tileName(v.saved), count, tile.holds, tile.big)}
           aria-haspopup="dialog"
           data-playing={tile.holds || undefined}
           data-anim={tile.big ? (tile.big === S.bigQuina ? 'quina-card' : 'line-card') : 'collapsed-grid'}

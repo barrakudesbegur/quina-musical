@@ -14,6 +14,7 @@ import type { GamePlan, PublicPlan } from '../../../packages/ui/plan.ts';
 import type { FeedUpdate, PlayerFeed } from './feed.ts';
 import { ProjectedFeedCore } from './projected-feed.ts';
 import type { PublicLink } from './public.ts';
+import { desgraciatManyDemo } from './stand-demo.ts';
 
 export interface PlayerDemo {
   /** The shared fixture it starts from. */
@@ -35,6 +36,14 @@ export interface PlayerDemo {
   liveFirst?: readonly number[];
   /** Drop the feed after `afterMs`, for `forMs` (the reconnect pill). */
   dropFeed?: { afterMs: number; forMs: number };
+  /** Names for the demo's cards (else DEMO_CARDS' own). */
+  names?: Readonly<Record<number, string>>;
+  /** A live demo's songs that aren't the fixtures' (FIXTURE_SONGS): their title and artist. */
+  songs?: Readonly<Record<number, readonly [string, string]>>;
+  /** A live demo's pace: a Spin's length, and the wait after a landing (else SPIN_MS, BETWEEN_MS). */
+  pace?: { spinMs: number; betweenMs: number };
+  /** «Enrere» after `afterMs`: the latest landing is undone, as the console's Back does. */
+  undo?: { afterMs: number };
   /** The fixture that takes over after `afterMs`: a round that ends, into the Break or the end (`heat-cool`). */
   next?: { afterMs: number; fixture: string };
   /** The Game plan the demo publishes (else SAMPLE_PLAN). */
@@ -232,7 +241,7 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
 
 /** The demo for a name: a player demo, else a shared fixture as it is, else `play`. */
 export function demoFor(name: string): PlayerDemo {
-  return PLAYER_DEMOS[name] ?? (FIXTURES[name] ? { fixture: name, cards: 'default' } : PLAYER_DEMOS.play);
+  return desgraciatManyDemo(name) ?? PLAYER_DEMOS[name] ?? (FIXTURES[name] ? { fixture: name, cards: 'default' } : PLAYER_DEMOS.play);
 }
 
 const LIVE_FIRST = [74, 69, 20, 11, 64, 55, 66];
@@ -261,7 +270,8 @@ function scheduled(id: string, to: number, position: number, spinStartAtMs: numb
   };
 }
 
-const songRef = (songId: number) => ({ songId, title: FIXTURE_SONGS[songId]?.[0] ?? `Cançó ${songId}`, artist: FIXTURE_SONGS[songId]?.[1] ?? '' });
+/** A song as the engine names it: a demo's own songs first, else the fixtures'. */
+const songRef = (songId: number, songs: PlayerDemo['songs'] = FIXTURE_SONGS) => ({ songId, title: songs[songId]?.[0] ?? `Cançó ${songId}`, artist: songs[songId]?.[1] ?? '' });
 
 /** The fixtures' stories: Quina 3's, and the Desgraciat round's (Quina 5). */
 const STORIES: readonly (readonly number[])[] = [FIXTURE_LANDED, DESGRACIAT_LANDED];
@@ -315,7 +325,7 @@ export class DemoFeed implements PlayerFeed {
     const full = storyLandings(state, this.demo.extraLanded ?? [], now);
     if (full) {
       const latest = full[full.length - 1].songId;
-      state = { ...state, landings: full, queue: { ...state.queue, position: full.length - 1 }, current: { ...songRef(latest), hookId: 'h1', firstPlay: false, posSec: 6, endsAtMs: now + 60_000 } };
+      state = { ...state, landings: full, queue: { ...state.queue, position: full.length - 1 }, current: { ...songRef(latest, this.demo.songs), hookId: 'h1', firstPlay: false, posSec: 6, endsAtMs: now + 60_000 } };
     }
     if (this.demo.patch) state = this.demo.patch(state, now);
     // A live demo's song is heard with its beat (the incoming one's while a fixture's Spin runs), as the engine sends it.
@@ -359,6 +369,8 @@ export class DemoFeed implements PlayerFeed {
         this.ingestState();
       });
     }
+    const undo = this.demo.undo;
+    if (undo) this.later(undo.afterMs, () => this.undoLatest());
     const drop = this.demo.dropFeed;
     if (drop) {
       this.later(drop.afterMs, () => this.setOnline(false));
@@ -423,20 +435,36 @@ export class DemoFeed implements PlayerFeed {
   private continueLive(): void {
     const t = this.engine?.transition;
     if (t) this.later(Math.max(0, t.landAtMs - Date.now()), () => this.land(t.to, t.id));
-    else this.later(BETWEEN_MS, () => this.spin());
+    else this.later(this.demo.pace?.betweenMs ?? BETWEEN_MS, () => this.spin());
   }
 
   private spin(): void {
     const songId = this.upcoming.shift();
     if (!this.engine || songId === undefined) return;
     const id = `demo-${this.engine.queue.position + 1}`;
-    const landAtMs = Date.now() + SPIN_MS;
+    const landAtMs = Date.now() + (this.demo.pace?.spinMs ?? SPIN_MS);
     // The target sits in the engine's private field, as in a real show; the projection never reads it.
     // The incoming song's beat from the Spin's start, anchored on its landing (the engine's `state.beat` from the exit on).
     this.engine = { ...this.engine, status: 'transition', autoAtMs: null, transition: { id, recipe: 'R1', phase: this.engine.phase, to: songId, landAtMs }, beat: demoBeat(songId, landAtMs) };
     this.core.projector.ingest(scheduled(id, songId, this.engine.queue.position + 1, Date.now(), landAtMs, this.engine.phase), Date.now());
     this.ingestState();
-    this.later(SPIN_MS, () => this.land(songId, id));
+    this.later(this.demo.pace?.spinMs ?? SPIN_MS, () => this.land(songId, id));
+  }
+
+  /** The console's «Enrere»: the latest landing is undone, the song before it is the current one again. */
+  private undoLatest(): void {
+    const latest = this.engine?.landings.at(-1);
+    if (!this.engine || !latest) return;
+    const landings = this.engine.landings.slice(0, -1);
+    const before = landings.at(-1);
+    this.engine = {
+      ...this.engine,
+      landings,
+      queue: { ...this.engine.queue, position: latest.position - 1 },
+      current: before ? { ...songRef(before.songId, this.demo.songs), hookId: 'h1', firstPlay: false, posSec: 6, endsAtMs: Date.now() + 60_000 } : null,
+    };
+    this.core.projector.ingest({ v: PROTOCOL_VERSION, type: 'landing.undone', songId: latest.songId, position: latest.position, atMs: Date.now() }, Date.now());
+    this.ingestState();
   }
 
   private land(songId: number, id: string): void {
@@ -448,14 +476,14 @@ export class DemoFeed implements PlayerFeed {
       status: 'playing',
       transition: null,
       queue: { ...this.engine.queue, position },
-      current: { ...songRef(songId), hookId: 'h1', firstPlay: true, posSec: 0, endsAtMs: atMs + 60_000 },
-      landings: [...this.engine.landings, { ...songRef(songId), position, atMs, undone: false }],
+      current: { ...songRef(songId, this.demo.songs), hookId: 'h1', firstPlay: true, posSec: 0, endsAtMs: atMs + 60_000 },
+      landings: [...this.engine.landings, { ...songRef(songId, this.demo.songs), position, atMs, undone: false }],
       heat: Math.min(1, (this.engine.heat ?? 0.5) + 0.04),
     };
     this.core.projector.ingest({ v: PROTOCOL_VERSION, type: 'transition.landed', id, songId, position, atMs }, atMs);
     const heat = this.engine.heat;
     if (heat != null) this.core.projector.ingest(heatSample(heat, atMs + HEAT_AFTER_LANDING_MS, atMs + HEAT_AFTER_LANDING_MS + HEAT_EASE_MS), atMs);
     this.ingestState();
-    this.later(BETWEEN_MS, () => this.spin());
+    this.later(this.demo.pace?.betweenMs ?? BETWEEN_MS, () => this.spin());
   }
 }

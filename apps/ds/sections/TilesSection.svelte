@@ -1,15 +1,19 @@
 <!--
   The gallery's collapsed cards (D289, the phone's option A; components-v2.md § 5 D7, D8): CardTile in its states (the
   count, the song playing now, the rosette alone, «LÍNIA!» and «QUINA!» in the map's place, the card just added, the
-  white and black cards, a long name), the resting headers on all ten colours, and the Scribble in its three places,
-  gold on the night and ink on the your-song gold. Captions in English; the words on the pieces are UI content.
+  white and black cards, a long name), the Desgraciat round's tiles (a `body` with the card's nino, the green glow,
+  `sunk`, `small`), the resting headers on all ten colours, and the Scribble in its three places, gold on the night and
+  ink on the your-song gold. Captions in English; the words on the pieces are UI content.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import CardTile, { type TileCell } from '../../../packages/ui/components/CardTile.svelte';
   import Scribble from '../../../packages/ui/components/Scribble.svelte';
   import CardMark from '../../player/components/CardMark.svelte';
+  import StandNino from '../../player/components/StandNino.svelte';
+  import { standPose } from '../../player/logic/stand-order.ts';
   import '../../player/components/tiles.css';
+  import '../../player/components/stand.css';
   import './tiles-section.css';
 
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
@@ -56,6 +60,42 @@
     {#snippet t11()}<CardTile identity={10} label="Superestrelladelanit" cells={map('010001100010')} count={3} countLabel="En falten 3" aria-label="Superestrelladelanit">{#snippet mark()}{@render chip(10)}{/snippet}{#snippet cellMark(i)}{@render kernel(10, i)}{/snippet}</CardTile>{/snippet}
     {@render cell('a long name (R9): one line, an ellipsis', t11)}
   </div>
+
+  <h4>The Desgraciat round's tiles (StandTiles; the user's pick of 18 Dec)</h4>
+  <p class="ds-gallery__note">
+    The same header as every round's tile; in the map's place (<code>body</code>) the card's own nino, one of the projector finale's
+    poses by the card's place, in the card's colour on a pale of it with the Celebration's rays, hands up and bobbing to the beat
+    while it stands, with the live green glow (<code>glow="green"</code>). As it falls the song's cover pops on with its ✗, the nino
+    tips over onto its back and greys, the colours sink (<code>sunk</code>); then it glides to «Asseguts», smaller, three to a row
+    (<code>small</code>), the latest first. The black card's figure is lifted so it reads inside its ink outline.
+  </p>
+  {#snippet scene(i: number, fallen: boolean)}
+    <span class="stand-scene">
+      {#if !fallen}<span class="stand-scene__ground"></span>{/if}
+      <span class="stand-scene__nino"><StandNino pose={standPose(i)} /></span>
+      {#if fallen}<span class="stand-cover"><span class="cover ds-gallery__cover"></span><span class="stand-cross" aria-hidden="true"><svg class="cross" viewBox="0 0 24 24" focusable="false"><path class="cross__edge" d="M6 6l12 12M18 6L6 18" /><path class="cross__mark" d="M6 6l12 12M18 6L6 18" /></svg></span></span>{/if}
+    </span>
+  {/snippet}
+  <div class="stand ds-gallery__stand">
+    <ul class="stand__list">
+      {#each [[1, 'Àvia'], [5, '#604'], [9, '#525'], [8, 'Marc']] as const as [identity, label], i (label)}
+        <li class="stand__item" data-state="standing">
+          <CardTile {identity} {label} glow="green" aria-label={label}>{#snippet mark()}{@render chip(identity)}{/snippet}{#snippet body()}{@render scene(i, false)}{/snippet}</CardTile>
+        </li>
+      {/each}
+      <li class="stand__item" data-state="falling">
+        <CardTile identity={3} label="#688" glow="green" sunk aria-label="#688">{#snippet mark()}{@render chip(3)}{/snippet}{#snippet body()}{@render scene(4, true)}{/snippet}</CardTile>
+      </li>
+    </ul>
+    <ul class="stand__list" data-list="fallen">
+      {#each [[4, '#843'], [7, '#802'], [9, 'Cosí Bernat']] as const as [identity, label], i (label)}
+        <li class="stand__item" data-state="seated">
+          <CardTile {identity} {label} small sunk aria-label={label}>{#snippet mark()}{@render chip(identity)}{/snippet}{#snippet body()}{@render scene(i + 5, true)}{/snippet}</CardTile>
+        </li>
+      {/each}
+    </ul>
+  </div>
+  <p class="ds-gallery__note">standing (the white and the black card too); falling, in its old place; fallen, three to a row</p>
 
   <h4>Resting cards: the header alone, three to a row, nothing at its end</h4>
   <ul class="ds-gallery__resting">

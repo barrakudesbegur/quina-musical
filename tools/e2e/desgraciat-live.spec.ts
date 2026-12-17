@@ -3,7 +3,9 @@
 // its player app. The round is played Next by Next until one card stands, that card claims, its Check passes,
 // and the Celebration plays. Checked on the way: the phone gets every landing, the round's kind and card type,
 // the 'standing' winner and the round's end with no Line; nothing private ever reaches it; the link never has an
-// entry refused and ends with the cloud holding the whole journal.
+// entry refused and ends with the cloud holding the whole journal. The phone holds three of the round's cards, so it
+// shows the round's small view (StandTiles): after every landing its count says how many of them still stand, and
+// once a fall's hold is over the fallen are under «Asseguts», the latest first.
 //
 //   QUINA_LIVE_CLOUD=https://quina.barrakudesbegur.org npm run test:e2e -- desgraciat-live
 //
@@ -18,6 +20,9 @@ import { CloudLink } from '../../apps/cloud/laptop/link.ts';
 import { Phone } from './support/phone.ts';
 import { REPO, hasPreparedRepertoire, startRelay, type Relay } from './support/relay.ts';
 import { Remote } from './support/remote.ts';
+import { standCount } from '../../apps/player/logic/stand-order.ts';
+import { PLAYER_CONFIG } from '../../apps/player/config.ts';
+import { S } from '../../apps/player/strings.ts';
 import { bounded } from './support/teardown.ts';
 
 const LIVE = process.env.QUINA_LIVE_CLOUD?.replace(/\/+$/, '') ?? null;
@@ -37,12 +42,27 @@ test.skip(!hasPreparedRepertoire(), 'the default repertoire is not prepared here
 test.skip(!fs.existsSync(ENV_LINK), 'no apps/cloud/.env.link: the laptop service token is needed');
 test.skip(PLAYED.length < 30, `fewer than 30 ${CARD_TYPE} cards in apps/cards/dist/cards.json (npm run build in apps/cards)`);
 
+type PrintedCard = { id: number; type?: string; sides?: { side: number; lines: { id: number }[][] }[] };
+const printed = (): PrintedCard[] => {
+  const file = path.join(REPO, 'apps/cards/dist/cards.json');
+  return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as PrintedCard[]) : [];
+};
+
 /** The printed cards of one type, by number (the default repertoire's cards, as the relay serves them). */
 function cardIdsOfType(type: string): number[] {
-  const file = path.join(REPO, 'apps/cards/dist/cards.json');
-  if (!fs.existsSync(file)) return [];
-  const cards = JSON.parse(fs.readFileSync(file, 'utf8')) as { id: number; type?: string }[];
-  return cards.filter((c) => c.type === type).map((c) => c.id).sort((a, b) => a - b);
+  return printed().filter((c) => c.type === type).map((c) => c.id).sort((a, b) => a - b);
+}
+
+/** A card's songs on side 1, the side the Desgraciat round plays (D226). */
+function songsOnSide1(cardId: number): number[] {
+  return printed().find((c) => c.id === cardId)?.sides?.find((s) => s.side === 1)?.lines.flat().map((song) => song.id) ?? [];
+}
+
+/** What the phone's small view should say and list after these landings (the phone's own cards only). */
+function smallView(landed: readonly number[]): { words: string; fallen: number } {
+  const fell = PHONE_CARDS.filter((id) => songsOnSide1(id).some((song) => landed.includes(song)));
+  const { before, figure, after } = S.standCount(standCount(PHONE_CARDS.length - fell.length, PHONE_CARDS.length));
+  return { words: `${before} ${figure} ${after}`, fallen: fell.length };
 }
 
 let relay: Relay;
@@ -118,7 +138,8 @@ test('a Desgraciat round on the live cloud, a phone following', async ({ browser
   // With the night's flag (playwright.config.ts) the page unlocks by itself: «Start show» never shows (whats-left 1.1).
   await remote.until('the show unlocked by itself', (s) => s.status !== 'locked');
   await remote.command('setCardsInPlay', { ranges: CARDS_IN_PLAY });
-  await phonePage.goto(`${LIVE}/#/26/${PHONE_CARDS[0]}`);
+  // The player adds the phone's three cards from their QR links, as a family would.
+  for (const id of PHONE_CARDS) await phonePage.goto(`${LIVE}/26/${id}`);
 
   // ---- the round: introduced as Desgraciat, then its Shuffle ------------------------------------------------
   await remote.command('roundIntro', { number: 1, kind: 'desgraciat' });
@@ -132,6 +153,9 @@ test('a Desgraciat round on the live cloud, a phone following', async ({ browser
   // ---- Next by Next until one card stands ------------------------------------------------------------------
   let state = remote.state as ShowState;
   const curve: number[] = [];
+  const landed: number[] = [];
+  const cartrons = phonePage.getByRole('tab', { name: S.araViews.cartrons });
+  if (await cartrons.isVisible()) await cartrons.click();
   for (let i = 1; i <= MAX_LANDINGS; i++) {
     state = await land(state.current?.songId ?? null);
     const standing = await remote.until('the standing count', (s) => s.standing != null && s.current?.songId === state.current?.songId);
@@ -140,6 +164,13 @@ test('a Desgraciat round on the live cloud, a phone following', async ({ browser
     // The player shows the landed song within moments: on 2026-11-25 its reel turned 'landed' 70–150 ms after
     // the engine's landing, through the link and the cloud. Two seconds leaves room for a slow network.
     await expect.poll(() => reelState(phonePage), { message: `the phone's reel shows landing ${i}`, timeout: 2_000 }).toBe('landed');
+    // The small view: the count at once, the fallen under «Asseguts» once their hold and glide are over.
+    landed.push(state.current?.songId ?? -1);
+    const want = smallView(landed);
+    const count = phonePage.locator('.stand__count [role="status"]');
+    await expect.poll(async () => (await count.textContent())?.replace(/\s+/g, ' ').trim(), { message: `the phone's count after landing ${i}`, timeout: 3_000 }).toBe(want.words);
+    const fallenTiles = phonePage.locator('.stand__list[data-list="fallen"] .stand__item');
+    await expect(fallenTiles, `the phone's fallen after landing ${i}`).toHaveCount(want.fallen, { timeout: PLAYER_CONFIG.stand.holdMs + 3_000 });
     if (i === 3) await snap(phonePage, 'phone-after-3-landings');
     if ((standing.standing?.count ?? 0) <= 1) break;
   }

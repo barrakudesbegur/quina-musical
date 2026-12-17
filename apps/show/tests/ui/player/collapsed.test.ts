@@ -21,13 +21,11 @@ const none: PublicWinner[] = [];
 const big = (landed: number[], over: Partial<Parameters<typeof bigCardOf>[0]> = {}) =>
   bigCardOf({ card, marks: cardMarks(card, landed), round, latest: landed.at(-1) ?? null, winners: none, announce: true, ...over });
 
-test('tiles: two or more playing cards collapse, one shows in full; never in the Desgraciat round', () => {
-  assert.equal(showsTiles(0, 'normal'), false);
-  assert.equal(showsTiles(1, 'normal'), false, 'one card: the full card, as before');
-  assert.equal(showsTiles(2, 'normal'), true);
-  assert.equal(showsTiles(7, 'special'), true);
-  assert.equal(showsTiles(3, null), true, 'before any round');
-  assert.equal(showsTiles(3, 'desgraciat'), false);
+test('tiles: two or more playing cards collapse, one shows in full, in every round (the Desgraciat: its small view)', () => {
+  assert.equal(showsTiles(0), false);
+  assert.equal(showsTiles(1), false, 'one card: the full card, as before');
+  assert.equal(showsTiles(2), true);
+  assert.equal(showsTiles(7), true);
 });
 
 test('the presenters’ setting: absent means on', () => {

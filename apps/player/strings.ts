@@ -7,6 +7,7 @@ import type { PublicWinKind } from './feed/public.ts';
 import type { HeatLevel } from '../../packages/ui/motion/garland.ts';
 import type { AraView } from './logic/tabs.ts';
 import type { PrizeLock } from './logic/view.ts';
+import type { StandCount } from './logic/stand-order.ts';
 
 /** A card by its number, as the design system writes card numbers (components-v2.md: the header's «#123», the console's
  * «#57»): «Cartró #123», the shared CA.card. Every string here that names a card by number uses it (28 Nov). */
@@ -15,6 +16,9 @@ const card = CA.card;
 const ofName = (name: string): string => (/^h?[aeiouàáèéíïòóúü]/i.test(name) && !/^h?[iu][aeiouàáèéíòóú]/i.test(name) ? `d’${name}` : `de ${name}`);
 /** "Primer", "Segon"…: the plan's Throws come after a round that isn't the last, so 19 at most (20 rounds). */
 const ORDINALS = ['Primer', 'Segon', 'Tercer', 'Quart', 'Cinquè', 'Sisè', 'Setè', 'Vuitè', 'Novè', 'Desè', 'Onzè', 'Dotzè', 'Tretzè', 'Catorzè', 'Quinzè', 'Setzè', 'Dissetè', 'Divuitè', 'Dinovè'] as const;
+
+/** The Desgraciat round: a playing card still standing, or seated (sunk by one of its songs). */
+const stand = { standing: 'Dempeus', seated: 'Assegut' } as const;
 
 export const S = {
   appTitle: CA.gameTitle,
@@ -27,6 +31,11 @@ export const S = {
   card,
   /** A card's number next to its name: "#123" (the user's decision on names on screen). */
   cardNumber: (id: number) => `#${id}`,
+  /** A mini card's header words, the same in every round (the tiles, the Desgraciat's tiles, the resting headers): its
+   * name, else «#123». One place, so a change reaches them all. */
+  tileLabel: (card: { id: number; name: string | null }) => card.name ?? `#${card.id}`,
+  /** A mini card for a screen reader: «Àvia, #123», or «#123». */
+  tileName: (card: { id: number; name: string | null }) => (card.name ? `${card.name}, #${card.id}` : `#${card.id}`),
 
   /** The home screen's switch under the drum. */
   araViews: { historial: 'Historial', cartrons: 'Cartrons' } satisfies Record<AraView, string>,
@@ -106,9 +115,25 @@ export const S = {
   /** Which printed type a round plays (card-types.json's name, "Cartró normal"), so a card that rests is explained. */
   unknownCard: 'No trobem aquest cartró.',
   /** The Desgraciat round: a playing card's badge, still standing or seated (sunk by one of its songs). */
-  stand: { standing: 'Dempeus', seated: 'Assegut' },
+  stand,
   /** A seated card, for screen readers: which song sank it. */
   sankBy: (title: string) => `Assegut: ha sonat «${title}»`,
+  /**
+   * The Desgraciat round's small view (StandTiles): the line over the cards, its figure apart to draw it bigger. It only
+   * counts the phone's own cards, never anything about the other players.
+   */
+  standCount: ({ kind, standing, total }: StandCount): { before: string; figure: string; after: string } =>
+    kind === 'none'
+      ? { before: 'Ja no te’n queda', figure: 'cap', after: 'dempeus' }
+      : kind === 'all'
+        ? { before: 'Tots', figure: String(total), after: 'dempeus!' }
+        : kind === 'one'
+          ? { before: 'Només te’n queda', figure: '1', after: 'dempeus' }
+          : { before: 'Te’n queden', figure: String(standing), after: `de ${total} dempeus` },
+  /** The fallen cards' list, under the standing ones. */
+  fallenTitle: 'Asseguts',
+  /** A standing tile, for screen readers. */
+  standTile: (card: string, sankBy: string | null) => `${card}. ${sankBy ?? stand.standing}. Obre el cartró`,
   loadingCards: 'Carregant els cartrons…',
   catalogError: 'No s’han pogut carregar els cartrons. Ho tornem a provar…',
   /** The card's edit drawer (the user's phone test, 27 Nov): just «Editar». */

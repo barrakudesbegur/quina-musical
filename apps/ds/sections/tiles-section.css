@@ -10,6 +10,22 @@
   align-items: start;
 }
 
+.ds-gallery__stand {
+  max-width: 23rem;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-night);
+}
+
+/* a song's cover, drawn plain: the gallery has no covers */
+.ds-gallery__cover {
+  display: block;
+  aspect-ratio: 1;
+  border: var(--line-width) solid var(--color-line);
+  border-radius: 0.5rem;
+  background: linear-gradient(135deg, var(--color-orange), var(--color-pink));
+}
+
 .ds-gallery__resting {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

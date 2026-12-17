@@ -222,8 +222,8 @@ export class PlayerApp {
   restingViews = $derived(this.views.filter((v) => !v.valid));
   /** Every song on the cards that play this round. */
   playingSongs = $derived(songsOnCards(this.playingViews));
-  /** Cartrons collapses the playing cards into tiles (§8 Y2, option A): 2+ of them play (logic/collapsed.ts). */
-  tiles = $derived(showsTiles(this.playingViews.length, this.round?.kind ?? null));
+  /** Cartrons collapses the playing cards into tiles (§8 Y2, option A): 2+ of them play, in every round (logic/collapsed.ts). */
+  tiles = $derived(showsTiles(this.playingViews.length));
   /**
    * The presenters' setting: the tiles announce a Line or a Quina («LÍNIA!», «QUINA!»). The one place it is read
    * (`PublicState.announceWins`, default on: logic/collapsed.ts `announceWinsOf`).

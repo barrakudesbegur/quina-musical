@@ -42,8 +42,11 @@ export function fellAtLatest(cards: readonly StandEntry[], round: PublicRound | 
   return cards.filter((c) => c.stand?.fall?.position === latest).map((c) => c.cardId);
 }
 
-/** How many elements one `card-fall` animates: the cell's ✗, the card, its veil, its glow, both badges, the nino. */
-export const FALL_ELEMENTS = 7;
+/** How many elements one `card-fall` animates, at most: on a tile (StandTiles, 2+ playing cards) the cover, its ✗, the
+ * tile, its header (its words greying with it, one paint), its ground (the pale and the rays), its glow and the nino
+ * (its place and its tip); on the full card (one card) the cell's ✗, the card, its veil, its glow, both badges and the
+ * nino. */
+export const FALL_ELEMENTS = 8;
 
 /**
  * The falls that animate, each with its place in the 120 ms stagger: at most as many as fit in the phone budget

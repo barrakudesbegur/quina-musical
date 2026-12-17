@@ -56,6 +56,11 @@ export const PLAYER_CONFIG = Object.freeze({
    * standing up as it starts, by this much (`stand-up`). */
   fallStaggerMs: 120,
   standUpStaggerMs: 80,
+  /** The Desgraciat round's small view (StandTiles; ANIMATIONS.md `card-fall`, `card-sort`): a card that fell stays where
+   * it stood `holdMs` (its fall plays there), then glides to «Asseguts» in `glideMs` (its easing: player.css
+   * `--ease-card-sort`); the cards that fell leave first, `leavingStaggerMs` apart, and the others close the gap
+   * `leadMs` later, one after another `rippleMs` apart. With reduced motion there is no hold and no glide. */
+  stand: Object.freeze({ holdMs: 1500, glideMs: 560, leavingStaggerMs: 70, leadMs: 60, rippleMs: 24 }),
   /** How long a fresh cell, fall or stand-up keeps its animation hook (longer than the longest of them). */
   freshMs: 2000,
   /** The collapsed cards (D289, ANIMATIONS.md `tile-open`, `tile-peek`): the card opens out of its tile and closes

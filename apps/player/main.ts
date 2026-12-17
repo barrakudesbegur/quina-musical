@@ -92,8 +92,8 @@ async function demoStorage(name: string, hints: DevHints): Promise<PlayerStorage
     const added = addCard(data, id, Date.now());
     if (!added.ok) continue;
     data = added.data;
-    const name = DEMO_CARDS.find((c) => c.id === id)?.name;
-    if (name) data = renameCard(data, id, name);
+    const label = demoFor(name).names?.[id] ?? DEMO_CARDS.find((c) => c.id === id)?.name;
+    if (label) data = renameCard(data, id, label);
   }
   // A demo phone has seen the tiles open (no peek, no scribble) unless `&teach=` asks for them (T3, D289).
   if (hints.teach !== 'peek') data = setTilesTaught(data, hints.teach === 'scribble' ? 'peeked' : 'tapped');

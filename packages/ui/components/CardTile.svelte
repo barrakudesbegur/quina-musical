@@ -9,10 +9,13 @@
   (the map, row by row: `marked`, `ring`), `columns` (4), the count badge (`count`, its accessible `countLabel`,
   `countColor` paper or orange; at 0 the rosette alone, as a sticker), `stamp` (a big word that takes the map's place
   in the same footprint, «LÍNIA!», «QUINA!»: gold with rays, as the Celebration's), `stripes` (the header pans R3's
-  stripes), `glow` (`own`: in the card's own colour; `gold`: the card just added), `compact` (the header band alone,
-  not a button: a card that rests this round). Slots: `mark` (the header's mark, data), `cellMark` (what a marked
-  cell shows, given its index: the app's CardMark). Native attributes pass through to the root (a <button>, or a <div>
-  when compact): its accessible name, `onclick`, the app's motion hooks.
+  stripes), `glow` (`own`: in the card's own colour; `gold`: the card just added; `green`: the live green of a card
+  still standing, as the full card's), `sunk` (the card's colour sunk into slate, its words quiet: a card that has
+  fallen), `small` (smaller, for three to a row), `compact` (the header band alone, not a button: a card that rests
+  this round). Slots: `mark` (the header's mark, data), `cellMark` (what a marked cell shows, given its index: the
+  app's CardMark), `body` (what fills the body in the map's place, edge to edge: the Desgraciat's nino). Native
+  attributes pass through to the root (a <button>, or a <div> when compact): its accessible name, `onclick`, the
+  app's motion hooks.
   Motion (ANIMATIONS.md `collapsed-grid`, `line-card`, `quina-card`): the stamp pops in over the map (the map folds
   away) and leaves the reverse way; the press is R4's.
 -->
@@ -42,7 +45,13 @@
     countColor?: 'paper' | 'orange';
     stamp?: string | null;
     stripes?: boolean;
-    glow?: 'own' | 'gold' | null;
+    glow?: 'own' | 'gold' | 'green' | null;
+    /** The card's colour sunk into slate, its words quiet (a card that fell). */
+    sunk?: boolean;
+    /** Smaller: three to a row. */
+    small?: boolean;
+    /** What fills the body in the map's place, edge to edge. */
+    body?: Snippet;
     compact?: boolean;
     class?: string;
     mark?: Snippet;
@@ -61,6 +70,9 @@
     stripes = false,
     glow = null,
     compact = false,
+    sunk = false,
+    small = false,
+    body,
     class: className = '',
     mark,
     cellMark,
@@ -81,6 +93,8 @@
   data-touch={compact ? undefined : 'big'}
   class="card-tile {compact ? '' : 'ds-pushable'} {className}"
   data-compact={compact || undefined}
+  data-sunk={sunk || undefined}
+  data-small={small || undefined}
   data-identity={identity}
   data-glow={glow ?? undefined}
   data-stamped={stamp ? 'true' : undefined}
@@ -102,7 +116,9 @@
         >{#if count === 0}<Icon name="rosette" alone />{:else}{count}{/if}</span>
       {/if}
     </span>
-    {#if !compact}
+    {#if body}
+      <span class="card-tile__body" data-free>{@render body()}</span>
+    {:else if !compact}
       <span class="card-tile__body">
         <span class="card-tile__map" style:--tile-columns={columns} aria-hidden="true">
           {#each cells as cell, i (i)}
