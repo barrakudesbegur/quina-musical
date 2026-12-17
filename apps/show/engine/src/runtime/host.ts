@@ -59,6 +59,9 @@ export interface HostVitals {
 export interface EngineOptions {
   /** Start a new Game instead of resuming one (`?fresh=1`; the old journal stays). */
   fresh: boolean;
+  /** «Continua la partida» with a Game in the cloud (the show process's `--continue`): the later of this laptop's Game
+   * and the cloud's copy, and never a new one: with neither to resume, the engine doesn't start (NothingToContinue). */
+  continueGame?: boolean;
   /** A fixed Queue for test shows (`?queue=`): it bypasses the Shuffle. */
   queue: number[] | null;
   /** Keep the journal in `storage` (false: in memory only, `?journal=0` or a fixed Queue). */

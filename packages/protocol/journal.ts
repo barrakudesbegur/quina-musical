@@ -401,6 +401,16 @@ export class JournalError extends Error {
   override name = 'JournalError';
 }
 
+/**
+ * «Continua la partida» with two copies to continue, each by its last entry (undefined: empty): whether `theirs`, the
+ * cloud's, goes on rather than `mine`, this laptop's. The same Game: only if it has more entries, so the ones this laptop
+ * hasn't uploaded yet are never lost, whatever the clocks say. Another Game: if it was played last.
+ */
+export function goesOn(theirs: JournalEntry | undefined, mine: JournalEntry | undefined): boolean {
+  if (!theirs || !mine) return theirs !== undefined;
+  return theirs.gameId === mine.gameId ? theirs.seq > mine.seq : theirs.atMs > mine.atMs;
+}
+
 /** The record of a Game before its first entry. */
 export function emptyRecord(gameId: string): GameRecord {
   return {

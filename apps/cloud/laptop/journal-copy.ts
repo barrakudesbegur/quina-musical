@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import type { JournalEntry } from '@quina/protocol';
+import { goesOn, type JournalEntry } from '@quina/protocol';
 import { canonicalJson, checkJournalEntry } from '../src/domain/journal-check.ts';
 
 export type AddResult = 'new' | 'duplicate' | 'conflict' | 'invalid';
@@ -65,6 +65,25 @@ export class JournalCopy {
     this.unwritten.push({ file: this.file(entry.gameId), line: `${JSON.stringify(entry)}\n` });
     this.writeToDisk();
     return 'new';
+  }
+
+  /**
+   * The cloud's copy of a Game, before a start that continues it (link.ts fetchCloudGame): `entries` is the Game from its
+   * first entry, kept whole in place of this copy's if it has more of them (another laptop went on with it: entries this
+   * one had that the cloud never got can't be mixed in), and dropped if not. The Game then becomes the current one, unless
+   * this copy's current Game was played later (protocol goesOn). Throws when the disk refuses.
+   */
+  adopt(gameId: string, entries: readonly unknown[]): void {
+    const theirs = entries.map((value) => checkJournalEntry(value)).map((check) => (check.ok ? check.entry : null));
+    if (theirs.length > this.contiguous(gameId) && theirs.every((e, i) => e !== null && e.gameId === gameId && e.seq === i + 1)) {
+      writeAtomic(this.file(gameId), theirs.map((e) => `${JSON.stringify(e)}\n`).join(''));
+      this.games.delete(gameId); // read again from the file
+    }
+    if (gameId === this.currentGameId) return;
+    const last = (id: string | null) => (id === null ? undefined : this.game(id).entries.get(this.contiguous(id)));
+    if (!goesOn(last(gameId), last(this.currentGameId))) return;
+    writeAtomic(path.join(this.dir, 'current'), gameId);
+    this.currentGameId = gameId;
   }
 
   /** Entries kept in memory only (the disk refused them), waiting to be written. */

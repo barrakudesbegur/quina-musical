@@ -59,7 +59,7 @@ the last page). People and the laptop's service token may read it.
 
 | Kind | When | Fields |
 |---|---|---|
-| `engine.started` | the process starts | version, repertoire, sink, deviceLatencyMs, fresh (a resumed Game's id: `engine.resumed`) |
+| `engine.started` | the process starts | version, repertoire, sink, deviceLatencyMs, fresh, continued (`--continue`: «Continua la partida» with a Game in the cloud) (a resumed Game's id: `engine.resumed`) |
 | `engine.resumed` | a resumed Game's journal is replayed (its replay writes no other row) | gameId, resumedSeq, from (local/cloud), round, position |
 | `song.undone` | Back undoes a landing | songId, position, reqId, via |
 | `command.handled` | every command, applied or refused | cmd, reqId, from, client (the label before the first dash), via, fields (activityCommandFields), outcome `applied`/`refused`/`noop`, reason, handleMs, journalSeqs it wrote |

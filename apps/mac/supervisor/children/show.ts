@@ -30,6 +30,9 @@ export interface ShowArgs {
   test: boolean;
   /** A new Game (once: a restart omits it unless that Game has no journal entry yet). */
   fresh: boolean;
+  /** «Continua la partida» with a Game in the cloud (once, at the person's start): the later of this laptop's and the
+   * cloud's, and no new Game in their place. */
+  continueGame?: boolean;
   /** An output device id (the show's own list), 'default' or 'none'. */
   sink: string;
   deviceLatencyMs: number;
@@ -40,7 +43,7 @@ export interface ShowArgs {
 export const showArgs = (home: string, a: ShowArgs): string[] => [
   '--home', home, '--lan', '--port', String(a.port), '--repertoire', a.repertoire, '--sink', a.sink,
   '--device-latency-ms', String(Math.round(a.deviceLatencyMs * 100) / 100),
-  ...(a.test ? ['--test'] : []), ...(a.fresh ? ['--fresh'] : []),
+  ...(a.test ? ['--test'] : []), ...(a.fresh ? ['--fresh'] : []), ...(a.continueGame ? ['--continue'] : []),
   ...(a.startedAtMs !== undefined ? ['--started-at-ms', String(a.startedAtMs)] : []),
 ];
 

@@ -299,6 +299,8 @@ Every entry also carries `gameId`, `seq` (1, 2, 3… with no gaps within a Game)
 2. **This page's own journal,** if its last entry is under 12 hours old (`ENGINE.resumeWithinMs`).
 3. **The cloud copy's current Game** (`/cloud/current`), if it is recent: a new laptop.
 
+The Mac app's «Continua la partida», with the cloud reachable and on a Game, copies that Game into the link's folder before the show boots (`fetchCloudGame` in `apps/cloud/laptop/link.ts`, at most `CLOUD_GAME_MS`) and starts it with `--continue`. Then 3 goes before 2 where the cloud's copy goes on (`goesOn` in `packages/protocol/journal.ts`): another Game played later, or the same one with more entries. A laptop's own entries not uploaded yet are never dropped for a shorter copy. With nothing to resume the show process exits with the reason, rather than start an empty Game the phones would follow. A restart after a crash has no `--continue`: the order above.
+
 A cloud journal becomes the page's own: new entries continue its numbering, and whatever was stored for that Game moves to an archive key and is never deleted. A broken journal is never resumed from: the console says why, and the next source is tried. Resumed means the same round, Queue, position, landings, Line and settings, with the drum showing the last landing. The status line says "Represa des del núvol" or "Represa des d'aquest portàtil". Nothing plays until Next. `?fresh=1` starts a new Game. A test show with `?queue=` or `?journal=0` keeps its journal in memory only. With no journal anywhere, see "Resuming by hand".
 
 ## Resuming by hand (plan B)

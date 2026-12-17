@@ -133,3 +133,65 @@ test('a broken cloud journal is never resumed from: the page says why and tries 
   assert.equal(choice.source, 'local', 'fell back to the local journal');
   assert.ok(choice.warnings.some((w) => /cloud resume not used/.test(w)), choice.warnings.join('; '));
 });
+
+/** «Continua la partida» (the Mac app, with a Game in the cloud): `continueLatest`. */
+const continued = (local: LocalJournal, cloud: CloudCopy, nowMs: number) => chooseResume({ local, cloud, nowMs, maxAgeMs: 12 * HOUR, continueLatest: true });
+const stored = (entries: readonly JournalEntry[]) => {
+  const { data, kv } = storage();
+  const local = new LocalJournal(kv);
+  for (const e of entries) local.append(e);
+  return { data, local };
+};
+
+test("continuing on a spare laptop that has the morning's test: the night's Game, the later one, is resumed", async () => {
+  const morning = journalOf(game(2, 21, 1_700_000_000_000).log);
+  const night = game(4, 22, 1_700_000_000_000 + 9 * HOUR);
+  const entries = journalOf(night.log);
+  const { data, local } = stored(morning);
+  const cloud = cloudOf({ [night.show.gameId]: entries }, { current: night.show.gameId });
+  const choice = await continued(local, cloud, entries.at(-1)!.atMs + 60_000);
+  assert.ok(choice.source === 'cloud', choice.source);
+  assert.equal(choice.record.gameId, night.show.gameId);
+  assert.equal(choice.record.round?.position, 3);
+  assert.equal(data.get('mixer.journal.current'), night.show.gameId, "it is this laptop's Game now");
+  assert.ok(data.has(`mixer.journal.${morning[0]!.gameId}`), "the morning's is still stored");
+});
+
+test("continuing where this laptop's own Game is the later one (played offline): its own, not the cloud's older one", async () => {
+  const older = game(4, 23, 1_700_000_000_000);
+  const mine = journalOf(game(2, 24, 1_700_000_000_000 + 3 * HOUR).log);
+  const choice = await continued(stored(mine).local, cloudOf({ [older.show.gameId]: journalOf(older.log) }, { current: older.show.gameId }), mine.at(-1)!.atMs + 1000);
+  assert.ok(choice.source === 'local', choice.source);
+  assert.equal(choice.record.gameId, mine[0]!.gameId);
+});
+
+test('continuing the same Game after a crash: the entries not uploaded yet stay, whatever the clocks say; only a longer copy is taken', async () => {
+  const g = game(4, 25);
+  const all = journalOf(g.log);
+  const now = all.at(-1)!.atMs + 1000;
+  const shorter = all.slice(0, -2);
+  // The laptop's clock stepped back during the Game: the cloud's shorter copy ends "later" than this one's last entry.
+  const ahead = shorter.map((e, i) => (i === shorter.length - 1 ? { ...e, atMs: now + 5000 } : e));
+  for (const copy of [shorter, all, ahead]) {
+    const choice = await continued(stored(all).local, cloudOf({ [g.show.gameId]: copy }, { current: g.show.gameId }), now);
+    assert.ok(choice.source === 'local', choice.source);
+    assert.equal(choice.record.seq, all.length);
+  }
+  // Another laptop went on with it (a swap and back): its longer copy is the Game.
+  const choice = await continued(stored(shorter).local, cloudOf({ [g.show.gameId]: all }, { current: g.show.gameId }), now);
+  assert.ok(choice.source === 'cloud', choice.source);
+  assert.equal(choice.record.seq, all.length);
+});
+
+test("continuing: Admin's manual resume still goes first, and a broken cloud copy leaves this laptop's Game", async () => {
+  const mine = journalOf(game(2, 26).log);
+  const picked = game(3, 27);
+  const later = game(5, 28, 1_700_000_000_000 + 5 * HOUR);
+  const entries = { [picked.show.gameId]: journalOf(picked.log), [later.show.gameId]: journalOf(later.log) };
+  const now = journalOf(later.log).at(-1)!.atMs + 1000;
+  const manual = await continued(stored(mine).local, cloudOf(entries, { current: later.show.gameId, resume: { gameId: picked.show.gameId, seq: entries[picked.show.gameId]!.length, atMs: now } }), now);
+  assert.ok(manual.source === 'cloud' && manual.record.gameId === picked.show.gameId);
+  const broken = await continued(stored(mine).local, cloudOf({ [later.show.gameId]: journalOf(later.log).filter((e) => e.seq !== 2) }, { current: later.show.gameId }), now);
+  assert.equal(broken.source, 'local');
+  assert.ok(broken.warnings.some((w) => /cloud journal not used/.test(w)), broken.warnings.join('; '));
+});

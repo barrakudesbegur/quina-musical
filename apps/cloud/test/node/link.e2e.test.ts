@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PROTOCOL_VERSION, replayJournal, type JournalEntry } from '@quina/protocol';
-import { CloudLink } from '../../laptop/link.ts';
+import { JournalCopy } from '../../laptop/journal-copy.ts';
+import { CloudLink, fetchCloudGame } from '../../laptop/link.ts';
 import { fakeRelay } from '../../loadtest/fake-relay.ts';
 import { freePort, startDevServer, type DevServer } from '../../loadtest/dev-server.ts';
 import { followFeed, type PublicView } from '@quina/protocol';
@@ -406,4 +407,66 @@ test('a show restarted on a new Game (--fresh, a testReset) is asked for that Ga
     link.stop();
     await relay.close();
   }
+});
+
+test("before a start that continues: the cloud's Game is copied whole, its current Game never changes, and this laptop's own later Game stays its own", async () => {
+  const server = await startDevServer();
+  const relay = await fakeRelay();
+  const main = makeLink(relay.url, server.ws);
+  const night = JournalBuilder.sampleGame('g-night', Date.now() - 3_600_000);
+  const current = async () => ((await (await fetch(`${server.http}/api/ping`)).json()) as { current: { gameId: string; seq: number } | null }).current;
+  /** A laptop's link folder holding `entries`, as its link wrote them. */
+  const folder = (entries: readonly JournalEntry[] = []): string => {
+    const dir = tempDir('quina-link-e2e-');
+    const copy = new JournalCopy(dir);
+    for (const e of entries) copy.add(e);
+    return dir;
+  };
+  const take = (dataDir: string) => fetchCloudGame({ cloudUrl: `${server.ws}/ws/show`, cloudHeaders: {}, dataDir, clientId: 'laptop-spare', log: () => {} }, 8000);
+  const read = (dir: string) => {
+    const copy = new JournalCopy(dir);
+    return { current: copy.currentGameId, entries: copy.slice('g-night', 1, 10_000) };
+  };
+  try {
+    main.start();
+    await until('the link on the cloud', () => main.status().cloud === 'online');
+    relay.journal(night.entries);
+    await until('the cloud to have the Game', () => main.status().ackSeq === night.entries.length);
+    main.stop();
+    const inCloud = { gameId: 'g-night', seq: night.entries.length };
+
+    // A spare with nothing, and one with the morning's test.
+    const morning = JournalBuilder.sampleGame('g-morning', Date.now() - 9 * 3_600_000).entries;
+    for (const dir of [folder(), folder(morning)]) {
+      assert.equal(await take(dir), true);
+      assert.deepEqual(read(dir), { current: 'g-night', entries: night.entries });
+      assert.deepEqual(await current(), inCloud, 'the cloud is on the same Game');
+    }
+    // This laptop's own Game, later than the cloud's (played offline): copied, not followed.
+    const offline = folder(JournalBuilder.sampleGame('g-offline', Date.now() - 600_000).entries);
+    assert.equal(await take(offline), true);
+    assert.equal(read(offline).current, 'g-offline');
+    // The same Game with entries not uploaded yet: kept.
+    const ahead = JournalBuilder.sampleGame('g-night', Date.now() - 3_600_000);
+    ahead.cards('1-9');
+    const kept = [...night.entries, { ...ahead.entries.at(-1)!, seq: night.entries.length + 1 }];
+    const dir = folder(kept);
+    assert.equal(await take(dir), true);
+    assert.deepEqual(read(dir).entries, kept);
+    // The same Game left early, with an entry of its own that the laptop that went on never saw: the longer one.
+    const branch = folder([...night.entries.slice(0, 10), { ...kept.at(-1)!, seq: 11 }]);
+    assert.equal(await take(branch), true);
+    assert.deepEqual(read(branch).entries, night.entries);
+    assert.deepEqual(await current(), inCloud);
+  } finally {
+    main.stop();
+    await relay.close();
+    await server.stop();
+  }
+  // No cloud: it gives up in time, and the folder is as it was.
+  const alone = folder();
+  const t0 = Date.now();
+  assert.equal(await fetchCloudGame({ cloudUrl: 'ws://127.0.0.1:1/ws/show', cloudHeaders: {}, dataDir: alone, clientId: 'laptop-spare', log: () => {} }, 700), false);
+  assert.ok(Date.now() - t0 < 3000);
+  assert.equal(read(alone).current, null);
 });

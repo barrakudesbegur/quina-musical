@@ -19,7 +19,8 @@
 // (plan-media.ts; one that couldn't be fetched is tried again every minute while online). A plan Admin saved on the laptop's network
 // with no cloud (`local-plan.json`) goes up once the cloud is back; the cloud keeps the newest. A new laptop
 // (or a copy behind the cloud's) fetches the cloud's current Game into its copy, and Admin's manual resume
-// writes `<dataDir>/resume.json` next to the Game's journal: the show page resumes from those files.
+// writes `<dataDir>/resume.json` next to the Game's journal: the show page resumes from those files. On the Mac app a
+// start that continues a Game fetches it first (fetchCloudGame), since the engine reads those files once, as it boots.
 //
 // Nothing the relay or the cloud sends can stop the process: a handler that throws is logged (once a minute per kind)
 // and the link carries on, since a supervisor restarting it would only meet the same message again. A journal copy the
@@ -166,6 +167,8 @@ export class CloudLink {
   /** The activity log: its uploads and this link's own rows (null without a home). */
   private readonly activity: ActivityUpload | null;
   private readonly activityLog: ActivityLog | null;
+  /** fetchGame: this link only copies the cloud's current Game, and these are the Game's entries so far. */
+  private copying: { entries: unknown[]; end: (copied: boolean) => void } | null = null;
   /** When the cloud's socket last closed after being open (for cloud.connected's msOffline). */
   private cloudDroppedAtMs: number | null = null;
   /** Journal entries waiting for the cloud since (upload.lagged), and whether that was written. */
@@ -207,6 +210,46 @@ export class CloudLink {
     if (this.tickTimer) clearInterval(this.tickTimer);
     this.relay?.close();
     this.cloud?.close();
+  }
+
+  /**
+   * Copy the cloud's current Game into this laptop's copy and go, without the relay (the show isn't up yet): true once the
+   * copy has it. Its hello names no Game, so the cloud stays on its own; nothing is uploaded.
+   */
+  async fetchGame(timeoutMs: number): Promise<boolean> {
+    const copied = new Promise<boolean>((end) => (this.copying = { entries: [], end }));
+    const timer = setTimeout(() => this.copying?.end(false), timeoutMs);
+    this.running = true;
+    this.connectCloud();
+    try {
+      return await copied;
+    } finally {
+      clearTimeout(timer);
+      this.stop();
+    }
+  }
+
+  /** The cloud's answers to fetchGame: the Game's name, then (if this copy has fewer entries) all of it. */
+  private onCopyMessage(copying: NonNullable<CloudLink['copying']>, message: CloudMessage): void {
+    let gameId: string;
+    if (message.type === 'cloud.welcome') {
+      if (!message.current) return copying.end(false);
+      gameId = message.current.gameId;
+      copying.entries = [];
+      if (this.journal.contiguous(gameId) < message.current.seq) return this.askForGame(gameId, 1);
+    } else if (message.type === 'cloud.journal') {
+      gameId = message.gameId;
+      copying.entries.push(...message.entries);
+      if (!message.done) return;
+    } else return;
+    try {
+      this.journal.adopt(gameId, copying.entries);
+      this.log(`cloud: Game ${gameId} copied before the show starts, ${this.journal.contiguous(gameId)} entries; this laptop's is ${this.journal.currentGameId ?? '-'}`);
+      copying.end(this.journal.contiguous(gameId) > 0);
+    } catch (error) {
+      this.log(`cloud: Game ${gameId} couldn't be copied: ${String(error)}`);
+      copying.end(false);
+    }
   }
 
   status(): LinkStatus {
@@ -348,6 +391,7 @@ export class CloudLink {
         this.log('cloud: connected');
         this.row({ kind: 'cloud.connected', attempt: this.cloudAttempt, msOffline: this.cloudDroppedAtMs === null ? null : this.cloudOpenedAtMs - this.cloudDroppedAtMs });
         this.sendHello();
+        if (this.copying) return;
         this.sendLinkCloud();
         void this.readPhones();
       }),
@@ -415,6 +459,7 @@ export class CloudLink {
     if (code === CLOSE.replaced) {
       this.cloudState = 'replaced';
       this.log('cloud: another laptop took over; this link stops uploading (restart it to take over again)');
+      this.copying?.end(false);
       return;
     }
     this.cloudState = 'offline';
@@ -428,6 +473,7 @@ export class CloudLink {
   }
 
   private onCloudMessage(message: CloudMessage): void {
+    if (this.copying) return this.onCopyMessage(this.copying, message);
     const now = this.options.now();
     switch (message.type) {
       case 'cloud.welcome':
@@ -641,11 +687,15 @@ export class CloudLink {
     if (current.seq <= have) return;
     this.fetching = current.gameId;
     this.log(`cloud: the cloud has Game ${current.gameId} up to entry ${current.seq}, this laptop up to ${have}: fetching`);
-    this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.fetch', gameId: current.gameId, fromSeq: have + 1, sentAtMs: this.options.now() });
+    this.askForGame(current.gameId, have + 1);
+  }
+
+  private askForGame(gameId: string, fromSeq: number): void {
+    this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.fetch', gameId, fromSeq, sentAtMs: this.options.now() });
   }
 
   private sendHello(): void {
-    const gameId = this.journal.currentGameId;
+    const gameId = this.copying ? null : this.journal.currentGameId;
     this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.hello', clientId: this.options.clientId, gameId, lastSeq: gameId ? this.journal.contiguous(gameId) : 0, sentAtMs: this.options.now() });
   }
 
@@ -794,4 +844,14 @@ const FAILURE_LOG_EVERY_MS = 60_000;
 function typeOf(message: unknown): string {
   const type = message && typeof message === 'object' ? (message as { type?: unknown }).type : undefined;
   return typeof type === 'string' ? type.slice(0, 40) : 'message';
+}
+
+/**
+ * Before a show that continues a Game boots («Continua la partida», apps/mac/supervisor): the cloud's current Game in
+ * `dataDir`, where the engine looks for it. The engine picks its Game once, as it boots, and the link only starts after it,
+ * so on a spare laptop the Game wouldn't be there: an empty one started, and its link made it the cloud's. False when the
+ * cloud didn't answer within `timeoutMs`, or has no Game.
+ */
+export function fetchCloudGame(options: Pick<LinkOptions, 'cloudUrl' | 'cloudHeaders' | 'dataDir' | 'clientId' | 'log'>, timeoutMs: number): Promise<boolean> {
+  return new CloudLink({ ...options, relayUrl: '' }).fetchGame(timeoutMs);
 }

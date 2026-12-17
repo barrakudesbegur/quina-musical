@@ -4,13 +4,15 @@
 // table, keeping its journal in files under <home>, rendering the Blend with WebAssembly Rubber Band in worker
 // threads, and talking to the hub in-process. The projector is a display page (/stage/ until M5's /projector/).
 //   node apps/show/night/main.ts [--home DIR] [--port 5174] [--lan] [--host ADDR] [--repertoire NAME|PATH] [--test]
-//     [--fresh] [--mute] [--auto 0|1] [--pace SEC] [--queue ID,ID,…] [--sink ID|default|none]
+//     [--fresh] [--continue] [--mute] [--auto 0|1] [--pace SEC] [--queue ID,ID,…] [--sink ID|default|none]
 //     [--device-latency-ms MS] [--dist] [--dist-dir PATH] [--token TOKEN] [--started-at-ms MS]
 // --home: where the engine keeps its journal (<home>/engine/<repertoire>/; the music sets' places are in it; default
 //   ~/Library/Application Support/Quina). Given (the Mac app always gives it), the engine and the relay also write the
 //   activity log there (<home>/activity/, tools/activity/README.md); a run on the default home writes none. --fresh: a
 //   new Game, once (a restart after a crash omits it); the process
-//   says `gameStarted` once that Game's first journal entry is stored. --queue: a fixed Queue for test shows (it
+//   says `gameStarted` once that Game's first journal entry is stored. --continue («Continua la partida», the cloud having
+//   a Game): the later of this laptop's Game and the cloud link's copy of the cloud's, once (a restart after a crash omits
+//   it: this laptop's own, then); with nothing to resume the process exits instead of starting a new Game. --queue: a fixed Queue for test shows (it
 //   bypasses the Shuffle and keeps the journal in memory). --sink: the output device (enumerateDevices' id), the
 //   system's default (the default), or none (nothing reaches a speaker; the clock runs). --device-latency-ms: the
 //   output device's own delay (CoreAudio's stream latency), which the supervisor will pass. The pages are always the
@@ -33,7 +35,7 @@ import { createShowContext, describe, Output, outputDevices, parseSink, startSin
 import { NodeClock } from '../engine/src/hosts/node/clock.ts';
 import { FileStore } from '../engine/src/hosts/node/file-store.ts';
 import { mediaFetch } from '../engine/src/hosts/node/media-fetch.ts';
-import { createEngine } from '../engine/src/runtime/engine.ts';
+import { createEngine, NothingToContinue } from '../engine/src/runtime/engine.ts';
 import { mediaRoutes } from '../relay/media-routes.ts';
 import { relayCli, relayOptions, startRelay } from '../relay/server.ts';
 import { REPO } from '../relay/repertoire.ts';
@@ -69,6 +71,7 @@ if (!lock.ok) {
 const releaseLock = lock.release;
 process.on('exit', releaseLock);
 const fresh = flag('--fresh');
+const continueGame = flag('--continue');
 
 // The supervisors' socket, open from the start so a supervisor waiting for `ready` hears a failure too. Once the engine
 // runs, each one hears where the show is as it connects, then everything the show says.
@@ -106,7 +109,7 @@ const repertoire = options.repertoire;
 const engineActivity = homeArg ? new ActivityLog({ home, src: 'engine' }) : null;
 const relayActivity = homeArg ? new ActivityLog({ home, src: 'relay' }) : null;
 engineActivity?.write({
-  kind: 'engine.started', version: appVersion(), node: process.version, repertoire: repertoire.name, sink: sinkName(sink), deviceLatencyMs, fresh,
+  kind: 'engine.started', version: appVersion(), node: process.version, repertoire: repertoire.name, sink: sinkName(sink), deviceLatencyMs, fresh, continued: continueGame,
   test: flag('--test'), mute: flag('--mute'), auto: cli.value('--auto', '1') !== '0', pace, fixedQueue: queue != null,
   // A restart of a show already running (the supervisor's E1, a test mode's new Game): when that show started.
   continuesFromMs: cli.value('--started-at-ms', '') ? startedAtMs : null,
@@ -171,6 +174,7 @@ const engine = createEngine(
   },
   {
     fresh,
+    continueGame,
     queue,
     journal: queue == null,
     auto: cli.value('--auto', '1') !== '0',
@@ -266,7 +270,7 @@ try {
   announceGame();
   if (resumed) console.log(`show: resumed ${resumed.from === 'cloud' ? 'from the cloud' : 'from this laptop'}: round ${resumed.round.number}, song ${resumed.round.position + 1}`);
 } catch (error) {
-  fail(`the engine did not start: ${error instanceof Error ? error.message : String(error)}`);
+  fail(error instanceof NothingToContinue ? error.message : `the engine did not start: ${error instanceof Error ? error.message : String(error)}`);
 }
 // The machine starts locked; the show process unlocks it itself once its audio runs (the page's «Start show»).
 const unlock = () => engine.send('unlock');

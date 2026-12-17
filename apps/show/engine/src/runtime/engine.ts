@@ -91,6 +91,18 @@ function checkCardTypes(json: unknown): CardTypeSides[] {
   });
 }
 
+/**
+ * «Continua la partida» found nothing to resume though the cloud has a Game (it couldn't be copied, its last entry is
+ * over 12 h old, or it doesn't replay). A new Game in its place would become the cloud's, and the phones would follow it,
+ * so the start stops here. The message is the line the Mac app shows («Ha dit: «…»», startFailure.showExitedNote).
+ */
+export class NothingToContinue extends Error {
+  override name = 'NothingToContinue';
+  constructor() {
+    super("no s'ha pogut recuperar cap partida. Per començar de zero: «Cancel·la» i «Partida nova»");
+  }
+}
+
 // What the laptop's cloud link left for the show (relay /cloud/, read-only); anything missing reads as null.
 const cloudCopy: CloudCopy = {
   resume: async () => {
@@ -260,12 +272,12 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     let restore: ShowOptions['restore'] = null;
     let resumedFrom: Resumed['from'] | null = null;
     if (options.journal && !options.fresh) {
-      const choice = await chooseResume({ local: core.journal, cloud: cloudCopy, nowMs: host.nowMs(), maxAgeMs: ENGINE.resumeWithinMs });
+      const choice = await chooseResume({ local: core.journal, cloud: cloudCopy, nowMs: host.nowMs(), maxAgeMs: ENGINE.resumeWithinMs, continueLatest: options.continueGame });
       for (const warning of choice.warnings) host.log.warn(warning);
       if (choice.source !== 'none') {
         restore = choice.record;
         resumedFrom = choice.source;
-      }
+      } else if (options.continueGame) throw new NothingToContinue();
     }
     const created = new Show({
       env: {

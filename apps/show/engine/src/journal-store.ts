@@ -2,7 +2,7 @@
 // a reload or a crash resumes the Game where it was: same round, Queue, landings and settings. One key per
 // Game holds its entries in `seq` order, and another names the current Game. Nothing is ever deleted
 // here: starting a new Game only moves the "current" pointer, so an old Game can still be uploaded.
-import { replayJournal, JournalError, type GameRecord, type JournalEntry } from '@quina/protocol';
+import { goesOn, replayJournal, JournalError, type GameRecord, type JournalEntry } from '@quina/protocol';
 
 /** The part of the Web Storage API this needs (tests pass a Map-backed fake). */
 export interface KeyValueStorage {
@@ -164,10 +164,13 @@ export type ResumeChoice =
  *    up to its entry `seq`.
  * 2. Otherwise this page's own journal, if its last entry is recent (`maxAgeMs`).
  * 3. Otherwise the cloud copy's current Game, if its last entry is recent (a new laptop).
+ * With `continueLatest` («Continua la partida» on the Mac app, with a Game in the cloud: the app has just copied it, so a
+ * spare laptop may have both the night's Game and a test of its own) 3 comes before 2 where the cloud's copy goes on
+ * (protocol goesOn): another Game played later, or the same one with more entries.
  * A cloud journal is adopted as this page's journal, so new entries continue its numbering. A broken one is
  * never resumed from: the warning says why, and the next source is tried.
  */
-export async function chooseResume({ local, cloud, nowMs, maxAgeMs }: { local: LocalJournal; cloud: CloudCopy | null; nowMs: number; maxAgeMs: number }): Promise<ResumeChoice> {
+export async function chooseResume({ local, cloud, nowMs, maxAgeMs, continueLatest = false }: { local: LocalJournal; cloud: CloudCopy | null; nowMs: number; maxAgeMs: number; continueLatest?: boolean }): Promise<ResumeChoice> {
   const warnings: string[] = [];
   const fetchJournal = (gameId: string, why: string) =>
     cloud?.journal(gameId).catch((error: unknown) => {
@@ -196,17 +199,17 @@ export async function chooseResume({ local, cloud, nowMs, maxAgeMs }: { local: L
     if (chosen) return chosen;
   }
   const mine = local.resume(nowMs, maxAgeMs);
-  if (mine.ok) return { source: 'local', record: mine.record, entries: mine.entries, warnings };
-  if (mine.reason === 'broken') warnings.push(`local journal not resumed: ${mine.detail ?? ''}`);
+  if (mine.ok && !continueLatest) return { source: 'local', record: mine.record, entries: mine.entries, warnings };
+  if (!mine.ok && mine.reason === 'broken') warnings.push(`local journal not resumed: ${mine.detail ?? ''}`);
   const current = await cloud?.current().catch(() => null);
   if (current) {
     const why = 'cloud journal not used';
     const all = await fetchJournal(current, why);
     const last = all?.at(-1);
-    if (last && nowMs - last.atMs <= maxAgeMs) {
+    if (last && nowMs - last.atMs <= maxAgeMs && (!mine.ok || goesOn(last, mine.entries.at(-1)))) {
       const chosen = fromCloud(current, all, null, why);
       if (chosen) return chosen;
     }
   }
-  return { source: 'none', warnings };
+  return mine.ok ? { source: 'local', record: mine.record, entries: mine.entries, warnings } : { source: 'none', warnings };
 }

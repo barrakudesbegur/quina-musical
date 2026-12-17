@@ -7,6 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { APP_CHECKLIST, APP_PROTOCOL_VERSION, activityCommandFields, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
+import { fetchCloudGame } from '../../cloud/laptop/link.ts';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
 import { repertoireRoots } from '../../cloud/laptop/repertoire-roots.ts';
@@ -44,6 +45,9 @@ export const REATTACH_TIMEOUT_MS = 5000;
 /** «Identifica»: the screen shows its name this long (D349, D355). */
 export const IDENTIFY_MS = 5000;
 export const LINK_FIRST_STATUS_MS = 15_000;
+/** «Continua la partida»: the cloud's Game is copied before the show boots, waiting this long at most. A night's Game is a
+ * few hundred KB; on a connection that can't give it in this time, the show starts with what the laptop has. */
+export const CLOUD_GAME_MS = 8000;
 export const SCREENS_CONNECT_MS = 15_000;
 export const RESTART_STABLE_MS = 30_000;
 export const UPLOADS_STUCK_MS = 30_000;
@@ -111,6 +115,8 @@ export interface SupervisorWaits {
   stallSoundMs: number;
   /** Still stalled this long after «Torna a engegar el so»: the show is hung (STALL_RESTART_MS). */
   stallRestartMs: number;
+  /** A start that continues waits this long at most for the cloud's Game (CLOUD_GAME_MS). */
+  cloudGameMs: number;
   /** E1's restart worked once it has run this long with its audio clock advancing then (RESTART_STABLE_MS). */
   showStableMs: number;
 }
@@ -275,7 +281,7 @@ export class Supervisor {
     this.waits = {
       linkSilentMs: LINK_SILENT_MS, linkStableMs: RESTART_STABLE_MS, cloudStatsMs: CLOUD_STATS_EVERY_MS,
       showSilentMs: SHOW_SILENT_MS, showTermGraceMs: SHOW_TERM_GRACE_MS, soundAnswerMs: SOUND_ANSWER_MS,
-      stallSoundMs: STALL_SOUND_MS, stallRestartMs: STALL_RESTART_MS, showStableMs: RESTART_STABLE_MS, ...o.waits,
+      stallSoundMs: STALL_SOUND_MS, stallRestartMs: STALL_RESTART_MS, showStableMs: RESTART_STABLE_MS, cloudGameMs: CLOUD_GAME_MS, ...o.waits,
     };
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
@@ -1216,7 +1222,9 @@ export class Supervisor {
     this.setStep('keepAwake', 'done');
 
     this.setStep('show', 'running');
-    const up = await this.startShowChild();
+    const continueGame = game === 'continue' && await this.copyCloudGame();
+    if (!live()) return void this.stopProcesses();
+    const up = await this.startShowChild(continueGame);
     // Cancelled while the show started: it goes too.
     if (!live()) return void this.stopProcesses();
     if (up !== 'up') return this.failStart('show', up);
@@ -1267,6 +1275,24 @@ export class Supervisor {
     this.setLife({ kind: 'running', sinceMs: this.show?.ready?.startedAtMs ?? Date.now() }, { why: 'started' });
   }
 
+  /**
+   * «Continua la partida»: the cloud's current Game into the link's folder before the show boots, since the engine picks
+   * its Game there once, as it boots. True when the cloud said it has one, copied or not: then the show resumes the later
+   * of it and this laptop's, or doesn't start. False with no cloud, or no Game in it: the show starts as ever.
+   */
+  private async copyCloudGame(): Promise<boolean> {
+    const answer = this.world.cloud.answer;
+    if (!answer?.ok || !answer.current || !this.creds.source) return false;
+    const copied = await fetchCloudGame({
+      cloudUrl: this.cloudVars.QUINA_CLOUD_URL!, cloudHeaders: this.envHeaders, dataDir: LINK, clientId: 'laptop-continua', log: (line) => this.log(line),
+    }, this.waits.cloudGameMs).catch((error: unknown) => {
+      this.log(`the cloud's Game couldn't be copied: ${String(error)}`);
+      return false;
+    });
+    if (!copied) this.log(`the cloud's Game ${answer.current.gameId} isn't copied: the show continues with what this laptop has`);
+    return true;
+  }
+
   /** The windows a start opens: the local screens (a setting), and the Console on this laptop «Sense tauleta». */
   private windowsAtStart(): ('screens' | 'console')[] {
     const open: ('screens' | 'console')[] = [];
@@ -1279,7 +1305,7 @@ export class Supervisor {
    * Starts the show process (detached, D374) and waits for its engine to run. A port already answering (a relay or a
    * show from a terminal) would answer for ours, so that's the start's failure; so is an exit before `ready`.
    */
-  private async startShowChild(): Promise<'up' | StartFailure> {
+  private async startShowChild(continueGame = false): Promise<'up' | StartFailure> {
     const port = this.port();
     if (await portTaken(port)) return { kind: 'portTaken', port };
     const fresh = this.freshPending;
@@ -1290,7 +1316,7 @@ export class Supervisor {
       repo: this.repo,
       home: this.home,
       args: {
-        port, repertoire: this.world.settings.repertoire, test: this.world.testMode, fresh, sink: this.sinkArg(), deviceLatencyMs: output.device?.streamLatencyMs ?? 0,
+        port, repertoire: this.world.settings.repertoire, test: this.world.testMode, fresh, continueGame, sink: this.sinkArg(), deviceLatencyMs: output.device?.streamLatencyMs ?? 0,
         ...(life.kind === 'running' ? { startedAtMs: life.sinceMs } : {}),
       },
     });
