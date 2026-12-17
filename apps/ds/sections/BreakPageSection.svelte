@@ -40,6 +40,7 @@
     price: NORMAL,
     playing: [card(123, 1, 'Àvia'), card(57, 2)],
     resting: [card(412, 3)],
+    turn: null,
   });
   const ESPECIAL_PAGE: BreakView = {
     round: { number: 12, kind: 'special', name: 'Quina Especial' },
@@ -49,6 +50,7 @@
     price: ESPECIAL,
     playing: [card(412, 3), card(405, 4)],
     resting: [card(123, 1, 'Àvia'), card(57, 2)],
+    turn: null,
   };
   const NO_CARDS: BreakView = { ...quina4(2 * 60_000), playing: [], resting: [] };
   /** A later round's Intro (introLook 'break'): the presenters present the Quina del Desgraciat after its Break. */
@@ -60,6 +62,7 @@
     price: NORMAL,
     playing: [card(123, 1, 'Àvia'), card(57, 2)],
     resting: [card(412, 3)],
+    turn: null,
   };
 </script>
 
