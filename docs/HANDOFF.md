@@ -25,9 +25,9 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
 ## Now (17 Dec): the online staff rehearsal tonight, 7:15 pm in Begur; the paneres, the new logos and paying with Bizum are live
 
 - **Live:** cloud `22348299` from 21ccaa30: the player pays on Redsys events, Bizum from our own page first, the bank's page for cards (P6; the user: "new payment screens, lgtm", then "goes live now"; page https://claude.ai/artifact/Brkkv8u7QYomf98zdzNRC2; details in apps/player/ordering/UX.md § 7.5). The plan has the organizers' real paneres (Quines 1–10, Desgraciat, Especial) and 92 sponsors (f9490e3a). Mac app still 0.1.21.
-- **The live ordering points at comandes production's «Assaig 17 desembre»** (the user switched it in Admin on 17 Dec, for tonight). **Before the night it must point at «Quina Musical»** (D604).
+- **The live ordering points at comandes production's «Assaig 17 desembre»** (the user switched it in Admin on 17 Dec, for tonight). **Before the night it must point at «Quina Musical»** (evt_01m8pb3w4n21c9kvcek3c4zcqg; D604).
 - **Tonight:** the user's Mac runs the show in «Mode proves», a new Game, and jumps to the Desgraciat with «Proves» (☰). comandes's session has the staff PDF and the timetable (../comandes/temp/2026-12-17/, out of git).
-- **Not proven:** no real Bizum payment from the player yet. When a customer's bank takes no Bizum requests, the veil says «Obrint Bizum…» but the bank's page offers only cards.
+- **Not proven:** no real Bizum payment from the player yet. When a customer's bank takes no Bizum requests, the veil says «Obrint Bizum…» and opens the bank's page; comandes saw only cards there, but from Cyprus, and Redsys may hide Bizum from abroad. The bank refuses a card after its third payment of the day.
 - **Waits for the user:** the prizes with no panera and Farmàcia Es Mirador's (the user, 17 Dec: "we'll check all prizes when the event gets closer"); whether vouchers show their amounts; Garatge Mediterrà's sticker, with the car above the name.
 - **Next Mac release:** 0.1.21's repertoire still names the temporary cards' folder; on this laptop the file in it is already the printed cards. Another laptop needs a release from main (or a media pull checked by its md5) before the night.
 
