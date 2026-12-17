@@ -10,7 +10,7 @@
 // The snapshot carries only the round's last 10 landings, so the console gathers the counted songs from the
 // snapshots it sees (`recordLandings`): a console opened mid-round knows them all only after a short round.
 // Pure.
-import { roundInPlay, type FutureInfo, type OutOfPlayFields, type PlannedRounds, type PossibleWinners, type RoundInfo, type ShowScene, type ShowState } from '@quina/protocol';
+import { roundInPlay, type FutureInfo, type OutOfPlayFields, type PlannedRounds, type PossibleWinners, type RoundInfo, type ShowState } from '@quina/protocol';
 import { cardsForRound, type PlayerCard } from '../../../packages/rules/marks.ts';
 import { cardFace, type CatalogCard } from '../../../packages/ui/data/catalog.ts';
 import { possibleWinnersOf, possibleWinnersView, type CardsInPlay, type PossibleWinnersView } from './possible-winners.ts';
@@ -122,9 +122,9 @@ export function missingBars(counts: readonly number[], max: number): MissingBar[
   return Array.from({ length: max + 1 }, (_, missing) => ({ missing, cards: counts[missing] ?? 0 }));
 }
 
-/** Why the chart can't be drawn: after the night, no printed cards (cards.json), no cards in play, or not every counted
- * song seen. (The doors show no tabs: the user, 4 Dec 2026.) */
-export type ChartGap = 'after' | 'cards' | 'inPlay' | 'landings';
+/** Why the chart can't be drawn: no printed cards (cards.json), no cards in play, or not every counted
+ * song seen. */
+export type ChartGap = 'cards' | 'inPlay' | 'landings';
 
 export interface ChartInput {
   /** The engine's private future (ShowState.future): absent from an older engine, null without cards in play; the
@@ -139,8 +139,6 @@ export interface ChartInput {
   side: number;
   counted: CountedSongs;
   lineConfirmed: boolean;
-  /** Where the night is: after it (D365) no round runs, so nothing is counted (no histogram). */
-  night?: EstatNight;
 }
 
 export interface ChartView {
@@ -153,17 +151,8 @@ export interface ChartView {
   validCount: number | null;
 }
 
-/** Where the night is, for Estat: on (a round has started), or after it (D365: no round's histogram and no «Han sonat»
- *  list, only the end note). The doors show no tabs (the user, 4 Dec 2026). */
-export type EstatNight = 'on' | 'after';
-
-export function estatNight(scene: ShowScene): EstatNight {
-  return scene === 'after' ? 'after' : 'on';
-}
-
-export function chartView({ engine, printed, inPlay, cardType, side, counted, lineConfirmed, night = 'on' }: ChartInput): ChartView {
+export function chartView({ engine, printed, inPlay, cardType, side, counted, lineConfirmed }: ChartInput): ChartView {
   const kind = lineConfirmed ? 'bingo' : 'line';
-  if (night !== 'on') return { kind, bars: null, gap: night, validCount: null };
   if (engine) {
     const counts = kind === 'line' ? engine.toLine : engine.toBingo;
     return { kind, bars: missingBars(counts, MISSING_MAX[kind]), gap: null, validCount: counts.reduce((a, b) => a + b, 0) };

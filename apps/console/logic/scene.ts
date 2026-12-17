@@ -70,6 +70,12 @@ export function stayOn(state: Pick<ShowState, 'status' | 'hold' | 'pause'> | nul
   return state != null && state.pause == null && state.status === 'hold' && state.hold?.ducked === false;
 }
 
+/** Where the helpers' tabs show: while a round is on. Not at the doors, at a round's intro (F58), in a break (Q25) nor
+ *  after the night (the user, 4 and 17 Dec 2026): the doors panel, the prizes or the winners take the column. */
+export function hasTabs({ scene, intro }: Pick<FlowFields, 'scene' | 'intro'>): boolean {
+  return scene !== 'before' && scene !== 'interval' && scene !== 'after' && !(scene === 'roundStart' && intro !== null);
+}
+
 /** Where Aguanta has nothing to hold: nothing lands there by itself, and the music already plays on at full volume
  *  (Parlem only ducks it). */
 const NOTHING_TO_STAY: readonly ShowScene[] = ['celebration', 'check', 'before', 'interval', 'after'];

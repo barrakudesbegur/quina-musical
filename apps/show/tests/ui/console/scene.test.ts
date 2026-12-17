@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES, baseState } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
-import { canSend, controlsModel, nextBlocked, sceneAllows, sceneContext, stayOn } from '../../../../console/logic/scene.ts';
+import { canSend, controlsModel, hasTabs, nextBlocked, sceneAllows, sceneContext, stayOn } from '../../../../console/logic/scene.ts';
 import { activeHoldMode, holdPress, padLockedMode, secondLevel } from '../../../../console/logic/hold-modes.ts';
 import { wiiContext } from '../../../../console/wii/session.ts';
 import { talkMode } from '../../../../console/logic/check.ts';
@@ -269,4 +269,10 @@ test('the Break (F32): Parlem ducks its music, so it can be pressed; Aguanta has
   assert.equal(activeHoldMode(on), 'talk', 'on: Parlem shows pressed');
   assert.deepEqual(holdPress('talk', activeHoldMode(on)), { on: false }, 'a tap again brings the music back');
   assert.deepEqual(talkTap({ paused: false, holdMode: talkMode(on) }), { cmd: 'hold', args: { on: false } }, "the remote's − / + too");
+});
+
+test("the helpers' tabs show only while a round is on: not at the doors, an intro, a break nor after the night (the user, 4 and 17 Dec)", () => {
+  const shown = (name: string) => hasTabs(fixture(name).flow);
+  for (const name of ['before', 'roundStart', 'interval', 'after']) assert.equal(shown(name), false, name);
+  for (const name of ['shuffle', 'play', 'hold', 'check', 'celebration']) assert.equal(shown(name), true, name);
 });

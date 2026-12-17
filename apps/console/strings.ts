@@ -270,7 +270,6 @@ export const S = {
     validCount: (n: number) => `${n} cartrons en joc en aquesta quina`,
     unknown: '—',
     gaps: {
-      after: "La nit s'ha acabat: ja no es compta res.",
       cards: 'Falten els cartrons impresos (cards.json).',
       inPlay: 'No hi ha cartrons en joc registrats.',
       landings: "Aquesta consola no ha vist totes les cançons d'aquesta quina.",

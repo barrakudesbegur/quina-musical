@@ -9,7 +9,8 @@
   tablet's keyboard doesn't cover the results. A tab's own control sits on the tab while it's selected (D-g, #41): the
   Futur's switch (the track alone, F37: the tab names what it shows; «Visible» is its accessible name). Cerca's
   «Cançons / Cartró» is in the panel, at the right of the search box (the user's F38, SearchPanel). Not at the doors (the
-  user, 4 Dec 2026), in a break nor at a round's intro (App.svelte: the doors panel or the prizes take the column, Q25).
+  user, 4 Dec 2026), in a break, at a round's intro nor after the night (App.svelte: the doors panel, the prizes or the
+  winners take the column, Q25).
 -->
 <script lang="ts">
   import Switch from '../../../packages/ui/components/Switch.svelte';

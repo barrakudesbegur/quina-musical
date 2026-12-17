@@ -1097,11 +1097,6 @@
   min-height: 0;
 }
 
-/* After the night (D365): only the end note, no «Han sonat» list beside it */
-.state-tab[data-night='after'] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .state-tab__chart,
 .future__side {
   display: flex;
@@ -4013,6 +4008,12 @@
      Break's), and past that the column scrolls on */
   .console__main > .before-panel {
     flex: 1 1 auto;
+  }
+
+  /* Nor has the end (the user, 17 Dec 2026): the goodbye and the winners take the rest of the column, and past it, with
+     a whole night's winners, the column scrolls */
+  .console__main > .after-panel {
+    flex: 1 0 auto;
   }
 
   .before-panel > :not(.read-out) {

@@ -4,20 +4,19 @@
   (0 to 12 for the Quina once the Line is confirmed), and over each number a bar as tall as the cards that miss that
   many, the count above it; a short title. The bars grow up with a stagger (hook estat-bars). On the right, the
   round's played songs.
-  What the console can't count shows "—" and why (logic/future.ts chartView); after the night (D365), "—" and that the
-  night is over, and no played songs (nothing round-specific). The doors show no tabs (the user, 4 Dec 2026).
+  What the console can't count shows "—" and why (logic/future.ts chartView). The doors and the end show no tabs (the
+  user, 4 and 17 Dec 2026).
 -->
 <script lang="ts">
   import { roundCardType, roundSide } from '@quina/protocol';
   import { getConsole } from '../context.ts';
-  import { chartView, estatNight } from '../logic/future.ts';
+  import { chartView } from '../logic/future.ts';
   import { S } from '../strings.ts';
   import PlayedList from './PlayedList.svelte';
 
   const model = getConsole();
   const uid = $props.id();
   const snap = $derived(model.show.state);
-  const night = $derived(estatNight(model.show.flow.scene));
   const chart = $derived(
     snap
       ? chartView({
@@ -28,7 +27,6 @@
           side: roundSide(snap.round),
           counted: model.counted,
           lineConfirmed: snap.round.lineConfirmed,
-          night,
         })
       : null,
   );
@@ -36,7 +34,7 @@
 </script>
 
 {#if chart}
-  <div class="state-tab" data-private="true" data-night={night}>
+  <div class="state-tab" data-private="true">
     <section class="state-tab__chart" aria-labelledby="{uid}-chart">
       <h3 class="panel__label" id="{uid}-chart">{S.estat.chart(chart.kind)}</h3>
       {#if chart.bars}
@@ -60,6 +58,6 @@
         {#if chart.gap}<p class="note">{S.estat.gaps[chart.gap]}</p>{/if}
       {/if}
     </section>
-    {#if night !== 'after'}<PlayedList sub={S.played.newest} scrollKey="state" />{/if}
+    <PlayedList sub={S.played.newest} scrollKey="state" />
   </div>
 {/if}

@@ -7,7 +7,8 @@
     In a break the column is «Ara sona», the Break's time and the next round's prizes, with no tabs (F50; the questions
     page's Q25, the user's (b): the Efectes pads are the cluster's); at a round's intro, «Ara sona» and its prizes, with
     no tabs either (F57, F58); at the doors, «Ara sona» and the doors panel (the start, round 1's
-    prizes), with no tabs (the user, 4 Dec 2026; the remote still plays the effects). Ritme shows only on the round's
+    prizes), with no tabs (the user, 4 Dec 2026; the remote still plays the effects); after the night, «Ara sona» and the
+    goodbye with the winners, with no tabs either (the user, 17 Dec 2026). Ritme shows only on the round's
     screen, its Shuffle's included (the user, 4 Dec 2026: "the ritme panel is not needed when outside a round. remove it,
     and only show in round screen"); + and − still change the Pace anywhere. The playback opens the column on every
     screen (D196): «Ara sona», one panel (IntervalMusic while the breaks', Pausa's or the end's playlist plays, also at
@@ -44,6 +45,7 @@
   import { keyCommand } from './logic/keys.ts';
   import { sendDefault } from './logic/default-action.ts';
   import { nowPanels } from './logic/now-line.ts';
+  import { hasTabs } from './logic/scene.ts';
   import { keepScreenOn } from '../../packages/ui/client/wake-lock.ts';
   import { trackInputVia } from './input-via.ts';
   import { S } from './strings.ts';
@@ -241,8 +243,9 @@
       {#if snap}
         <NowLine />
         <!-- No tabs at the doors (the user, 4 Dec 2026: "Before starting the night, remove the tabs panel"), at a round's
-             intro (F58) nor in a break (Q25): the doors panel or the prizes take the column. -->
-        {#if !(flow.scene === 'roundStart' && flow.intro) && flow.scene !== 'interval' && flow.scene !== 'before'}
+             intro (F58), in a break (Q25) nor after the night (the user, 17 Dec 2026: "at the end, on the console, the
+             bottom tabs panel should not show"): the doors panel, the prizes or the winners take the column. -->
+        {#if hasTabs(flow)}
           <HelperTabs />
         {/if}
       {/if}
