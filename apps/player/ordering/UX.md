@@ -642,7 +642,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
     button. Typing clears the first two.
   - **Once the order is placed and left to pay** (no Bizum on that number, Back from the bank's page), paying now is the
     only way, so the cards go and the section itself is «Paga amb Bizum» (without Bizum, the «Paga ara» card stays
-    alone); «Deixa-ho estar» is in the footer as ever.
+    alone); «Deixa-ho estar» is in the footer as ever. While that order is being paid on the bank's side (a Bizum request
+    waiting, a payment being confirmed), the Cistella opens its page instead: never a second request by mistake.
   - **Its footer:** «Pagar 14,00 € amb Bizum» with a lock, «Pagar amb targeta» under it, outlined and as tall, and «A la
     pàgina segura del Banc Sabadell.»; without Bizum, «Demana i paga 14,00 €» («Paga · 14,00 €» once placed) with the lock and
     «Targeta o Bizum, a la pàgina segura del Banc Sabadell.». When the order can't go yet, both buttons refuse the same way.

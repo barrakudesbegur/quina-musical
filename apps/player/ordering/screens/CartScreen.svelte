@@ -48,7 +48,7 @@
   import PayWhen from '../components/PayWhen.svelte';
   import SaleInfoLink from '../components/SaleInfoLink.svelte';
   import { haptic, tick } from '../haptics.ts';
-  import { payWay } from '../logic/bank-pay.ts';
+  import { payWay, paysNow } from '../logic/bank-pay.ts';
   import { lineMax, type CartView } from '../logic/cart.ts';
   import {
     bankActions,
@@ -197,7 +197,9 @@
       if (phase.kind !== 'idle' && phase.kind !== 'unpaid') return;
       const order = unpaidOrderFor(cart, orders);
       if (phase.kind === 'idle') {
-        if (order !== null) flow.adopt({ kind: 'unpaid', orderId: order.id, amountCents: order.money.balanceCents, failure: null });
+        // Being paid on the bank's side already (P6: a Bizum request waiting, a payment confirmed): its page says so.
+        if (order !== null && paysNow(store.bankViewOf(order, Date.now()))) nav.showOrder(order.id);
+        else if (order !== null) flow.adopt({ kind: 'unpaid', orderId: order.id, amountCents: order.money.balanceCents, failure: null });
         return;
       }
       if (order?.id === phase.orderId) return;

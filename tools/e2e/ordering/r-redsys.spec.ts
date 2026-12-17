@@ -161,6 +161,16 @@ test('«No m’arriba»: sent again too soon, «Massa intents» and the focus on
   await onlyOrder();
 });
 
+test('the Cistella opened while a request waits shows its order, never a second request by mistake', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await phone(page).fill(PHONE.unanswered);
+  await primary(page).click();
+  await expect(page.getByTestId('bizum-wait')).toBeVisible();
+  await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
+  await expect(page.getByTestId('bizum-wait')).toBeVisible();
+  await expect(page.getByTestId('cart-screen')).toHaveCount(0);
+});
+
 test('Bizum answers with Redsys’s page on Bizum: the veil, the page, and back paid', async ({ page }) => {
   await openCistella(page, { bizum: true });
   await phone(page).fill(PHONE.bankPage);
@@ -233,9 +243,10 @@ test('the bank can’t take it: Stripe’s ways on this page with a note, on the
 test('nowhere saved: both buttons refuse and show where to say it', async ({ page }) => {
   await openCistella(page, { bizum: true, table: null });
   await expect(card(page)).toHaveAttribute('aria-disabled', 'true');
-  await card(page).click();
+  // `aria-disabled` still answers a tap; Playwright waits for it to be enabled, hence `force`.
+  await card(page).click({ force: true });
   await expect(page.getByTestId('destination-line')).toBeFocused();
-  await primary(page).click();
+  await primary(page).click({ force: true });
   await expect(page.getByTestId('destination-line')).toBeFocused();
   expect(await orders()).toEqual([]);
 });

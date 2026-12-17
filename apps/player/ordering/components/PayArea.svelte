@@ -258,7 +258,7 @@
 
     /* «Pagar 12,50 € amb Bizum» beside its lock on one line, at 360 px too. */
     .pay-area__button[data-long] :global(.button) {
-      --button-label-size: clamp(1.125rem, 6.6vw, 1.75rem);
+      --button-label-size: clamp(1.125rem, 6.4vw, 1.75rem);
     }
 
     /* A clear step under the primary's hard shadow, so the two don't read as one. */
