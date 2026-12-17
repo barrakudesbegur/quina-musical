@@ -208,7 +208,7 @@ let runningUpdates = AppUpdates(allowed: false, refused: runningWords, words: up
       controller.show(fixture: v)
       controller.perform(try #require(item.appAction))
       #expect(controller.store.pane == .configuracio)
-      #expect(v.sidebar.last?.pane == .configuracio && v.appPanes.map(\.title) == ["Configuració"] && v.showPanes.count == 6)
+      #expect(v.sidebar.last?.pane == .configuracio && v.sidebar.last?.title == "Configuració" && v.sidebar.count == 7)
       controller.main.window.orderOut(nil)
     }
   }

@@ -236,12 +236,10 @@ struct MainContent: View {
     NavigationSplitView {
       List(selection: Binding(get: { Optional(store.pane) }, set: { if let p = $0 { store.pane = p } })) {
         if let v = store.view {
-          // The show's panes, then the app's own, apart.
-          Section { ForEach(v.showPanes) { SidebarRow(item: $0) } }
-          // The badge leads to Configuració: on the pane itself its first section says it, and the selection's own
-          // colour would swallow the badge's.
+          // One list of panes, Configuració last as one more row (the user, 18 Dec: not set apart). The badge leads to
+          // it: on the pane itself its first section says it, and the selection's own colour would swallow the badge's.
           let update = store.pane == .configuracio ? nil : v.updates.words.available(store.updates.found)
-          Section { ForEach(v.appPanes) { SidebarRow(item: $0, update: update) } }
+          ForEach(v.sidebar) { SidebarRow(item: $0, update: $0.pane == .configuracio ? update : nil) }
         }
       }
       .navigationSplitViewColumnWidth(min: 190, ideal: 200)
@@ -277,11 +275,6 @@ struct MainContent: View {
     guard let level = v.subtitleLevel else { return Text(verbatim: v.subtitle) }
     return Text("\(Text(Image(systemName: level.symbol)).foregroundStyle(level.color)) \(v.subtitle)")
   }
-}
-
-extension AppView {
-  var showPanes: [SidebarItem] { sidebar.filter { $0.pane != .configuracio } }
-  var appPanes: [SidebarItem] { sidebar.filter { $0.pane == .configuracio } }
 }
 
 struct SidebarRow: View {
