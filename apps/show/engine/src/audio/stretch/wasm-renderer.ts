@@ -29,14 +29,17 @@ async function fetchJson(url: string): Promise<unknown> {
 export class WasmBlendRenderer implements BlendRenderer {
   private readonly ctx: DecodingContext;
   private readonly pool: StretchPool;
+  private readonly analysisOf: (songId: number) => Promise<unknown>;
 
-  constructor(ctx: DecodingContext, pool: StretchPool) {
+  /** `analysisOf`: a song's analysis, the prepared one by default (the transition playground tries hooks not saved yet). */
+  constructor(ctx: DecodingContext, pool: StretchPool, analysisOf: (songId: number) => Promise<unknown> = (id) => fetchJson(`/analysis/${id}.json`)) {
     this.ctx = ctx;
     this.pool = pool;
+    this.analysisOf = analysisOf;
   }
 
   async render({ songId, hookId, toBpm, bars, afterBars }: BlendRenderRequest): Promise<BlendRendered> {
-    const plan = blendPlan(checkBlendAnalysis(await fetchJson(`/analysis/${songId}.json`)), hookId, toBpm, bars, afterBars);
+    const plan = blendPlan(checkBlendAnalysis(await this.analysisOf(songId)), hookId, toBpm, bars, afterBars);
     const anchors = blendAnchors(plan);
     const meta = checkStemsMeta(await fetchJson(`/data/stems/${songId}.json`));
     if (!meta) throw new Error(`stretch ${songId}/${hookId}: no stems`);

@@ -53,6 +53,7 @@ Relative paths are relative to the data root, `songsJson` to the repo; absolute 
 |---|---|---|
 | Show | http://localhost:5174/show/ | Engine and drum in one page. It unlocks its audio by itself when Chrome allows it (else click **Start show**, which only unlocks the sound); the night starts from a console's «Començar la nit», then «Barreja» |
 | Hooks | http://localhost:5174/show/audition.html | The quick review of every song's hook (see "The quick review of the hooks") |
+| Transitions | http://localhost:5174/show/transitions.html | The transition playground: any pair, hook, type, Phase and Pace (see "The transition playground") |
 | One song's settings | http://localhost:5174/show/audition-song.html?song=N | Beat-grid clicks, hook preview, every hand fix, Signatures |
 | Tests | http://localhost:5174/show/test.html?run=1 | Offline landing renders, flash-and-click calibration |
 | Remote | http://localhost:5174/show/remote/ (or `http://<LAN IP>:5174/show/remote/` on a tablet or phone) | Next, Back, Hold, Hold music, Pace, sound effects, Schedule, cards in play, possible winners |
@@ -203,9 +204,28 @@ The page watches its audio clock (D284): if the context is running but its clock
 | Backspace | the hook back to its place |
 | Space, R, L | play or stop; again; from silence, as with no song before it |
 | C | the count and the bell on or off |
+| T | this hook, as it is now, in a transition (the playground, in its own tab) |
 | ↑ ↓ | the songs |
 
 Each decision is written to the song's overrides file at once (`POST /api/override/<id>?derive=0`), then the relay derives the song again behind it (`POST /api/derive/<id>`, about 3 s), and the page says so if the derived hook lands elsewhere than approved. An approval is the candidate's `autoHooks` entry tagged `best`, without `provisional`, and any other `best` goes: one best hook per song. A song never goes without a hook: when the one playing is rejected, the next candidate stands in, provisionally. The snippets, keys, stems and Signatures of a moved hook still need the prep: «After the approvals», below.
+
+### After the approvals
+
+An approval that keeps the hook where it was needs nothing more: it only takes `provisional` off. For the hooks that moved, in the checkout that holds the overrides and the prepared data:
+1. `npm run prep -- --steps analyze,snippets,validate,keys,stems,signatures` (about 1.5 minutes for the 135 songs, plus about 25 s of stems per moved song; finished work is skipped). Until then a moved hook lands right, but A's and B's parts aren't separated around it (no Blend, drum swap, stem peel, mashup, vocal chop or scratch there), its key is the old place's, and the Check plays the old place. Leave the `hooks` step out while the review is half done: it can number a song's candidates anew, and what was rejected goes by number.
+2. `tools/prep/.venv/bin/python tools/prep/signatures.py --repertoire 2026 --force` (7 s): without `--force` a song that has a Signatures file keeps it, cut round its old hook. It also cuts the Signatures of the songs whose file was written before their stems (112 of 2026's 135 on 17 Dec): they tease much more often after it.
+3. Commit the overrides; `npm run media -- push` in `apps/cloud` from that checkout.
+4. On each laptop, with the show stopped: the overrides and the prepared files are data, so the Mac app needs no new version, only to pull them. Its «Fitxers del repertori» compares with the manifest of its last pull, so it doesn't offer the new files: `node apps/mac/tools/appctl.ts cmd '{"cmd":"prepareStep","step":"media"}'` with the app open, then start the show (it reads the hooks as it starts).
+
+A half-done review is safe to ship the same way: every song keeps a hook, the ones not reviewed their provisional one, and the preflight only warns about them.
+
+## The transition playground
+
+`/show/transitions.html` (`engine/src/transitions/`): a song playing (A), the next one (B), the hook of each (its own, or a candidate nobody approved), a type of transition or what the show would pick, the Phase and the Pace. Every change plays the transition, from a few seconds before Next is pressed to a while after B lands. It runs the engine's own core: the stores, the planner (`recipeOverride`, `hookOverride`), the decks, the effects of the press and the landing, the drum's ticks, and the Blend's Rubber Band in WebAssembly, on Web Workers. Only the machine is left out: A starts as its landing leaves it and Next comes when auto-advance would press it (`trial.ts`; `tests/transition-playground.test.ts` compares the press and the plan with the machine's). The page names what really played, and why when it isn't what was asked; each type shows how often the Phase draws it for this pair. A song's first play in the Game has a Pace 22/14 longer, so 22 s is a first play at the default 14. Suspense isn't in the list: the presenters hold it, and the show never draws it.
+
+Space plays or stops, R the same transition exactly, V another take (the engine varies each), ↑ ↓ the types, ← → B's hook, ⇧← ⇧→ A's, S swaps the two, B another B, N goes on from B, 1–4 the Phases. `?a=&b=&type=&beat=&pickup=` opens a pair (`beat` is an index of B's beats: the review's T sends it).
+
+A hook not derived yet plays as it would be (`review.ts` withLanding), but what the prep measures round a hook isn't there until it runs: the separated parts outside the stored windows, its key, its own loudness (the song's is used).
 
 ## Verification so far
 

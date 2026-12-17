@@ -91,6 +91,7 @@ async function loadSong(id: number) {
   songId = id;
   history.replaceState(null, '', `?song=${id}`);
   $('to-review', HTMLAnchorElement).href = `audition.html?song=${id}`;
+  $('to-transitions', HTMLAnchorElement).href = `transitions.html?b=${id}`;
   $('song-select', HTMLSelectElement).value = String(id);
   $('title').textContent = 'Loading…';
   loader.retain([id]);

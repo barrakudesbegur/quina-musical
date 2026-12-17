@@ -44,6 +44,7 @@
     { key: 'backspace', run: s.resetNudge },
     { key: ',', run: () => s.nudgePickup(-1) },
     { key: '.', run: () => s.nudgePickup(1) },
+    { key: 't', run: () => tryIt() },
   ];
 
   let whole: HTMLCanvasElement | undefined = $state();
@@ -58,6 +59,14 @@
     { id: 'later' as const, label: `Later ${s.progress.later}` },
     { id: 'all' as const, label: `All ${s.rows.length}` },
   ]);
+
+  /** The transition playground with this song landing on this hook, as it is now. */
+  const tryUrl = $derived(s.song ? `transitions.html?b=${s.song.row.id}&beat=${s.landing.beat}&pickup=${s.landing.pickupBeats}` : 'transitions.html');
+  /** In its own tab, so a hook being moved here stays as it is. */
+  const tryIt = () => {
+    s.halt();
+    window.open(tryUrl, 'transitions');
+  };
 
   const time = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   const beats = (n: number) => (n === 0 ? 'none' : `${n} ${n === 1 ? 'beat' : 'beats'}`);
@@ -81,6 +90,7 @@
   let handle = 0;
 
   onMount(() => {
+    window.name = 'hooks'; // the playground's links come back to this tab
     s.start().catch((error: unknown) => (s.error = error instanceof Error ? error.message : String(error)));
     handle = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(handle);
@@ -123,7 +133,9 @@
       <span data-testid="progress"><strong>{s.progress.approved} of {s.progress.total}</strong> approved{s.progress.later ? ` · ${s.progress.later} for later` : ''}</span>
     </div>
     <span class="tool__saving" data-testid="saving">{s.saving > 0 ? 'Saving…' : 'All saved'}</span>
+    <label class="volume">Volume <input type="range" min="0" max="1" step="0.05" value={s.volume} oninput={(e) => s.setVolume(Number(e.currentTarget.value))} /></label>
     <nav class="tool__links" aria-label="Tools">
+      <a href={tryUrl} target="transitions" onclick={() => s.halt()}>Transitions</a>
       <a href={s.song ? `audition-song.html?song=${s.song.row.id}` : 'audition-song.html'}>All of this song’s settings</a>
     </nav>
   </header>
@@ -207,7 +219,7 @@
               <KeyButton label="Again" keys="R" shortcut="R" icon="restart" onclick={s.replay} />
               <KeyButton label="From silence" keys="L" shortcut="L" title="A count, then the song starts on its hook, as when no song plays before it" onclick={s.landFromSilence} />
               <KeyButton label="Count and bell" keys="C" shortcut="C" icon="bell" pressed={s.marks} color={s.marks ? 'cyan' : 'navy'} title="A count on the bar before the hook and a bell on it" onclick={() => s.setMarks(!s.marks)} />
-              <label class="volume">Volume <input type="range" min="0" max="1" step="0.05" value={s.volume} oninput={(e) => s.setVolume(Number(e.currentTarget.value))} /></label>
+              <KeyButton label="In a transition" keys="T" shortcut="T" icon="swap" title="Hear this hook land after another song, as in the show" onclick={tryIt} data-testid="try" />
             </div>
           </section>
           <section class="group">

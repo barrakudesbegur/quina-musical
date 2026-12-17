@@ -1,0 +1,194 @@
+/* The transition playground's own parts, on the tools' layout (audition/tools.css). */
+@layer app {
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: var(--space-4);
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunk);
+}
+
+.side__song {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.side__names {
+  min-inline-size: 0;
+}
+
+.side__title {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-strong);
+  line-height: 1.15;
+}
+
+.side__search {
+  position: relative;
+}
+
+.side__field {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: var(--space-3);
+  border: var(--line-width) solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-deep);
+  color: inherit;
+  font: inherit;
+}
+
+.side__found {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + var(--space-1));
+  z-index: 1;
+  margin: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-piece);
+  list-style: none;
+}
+
+.side__none {
+  padding: var(--space-3);
+}
+
+.side__result {
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-surface);
+  }
+}
+
+.side__hooks {
+  gap: var(--space-2);
+
+  .candidate {
+    padding-inline: var(--space-3);
+  }
+}
+
+.side__words {
+  color: var(--color-text-muted);
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+
+  > .group {
+    flex: 1 1 14rem;
+    max-inline-size: 24rem;
+  }
+}
+
+/* The types: the name and how often the show draws it on one line, what it sounds like under them. */
+.type {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--space-2);
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-sunk);
+  }
+
+  &[aria-current] {
+    background: var(--color-surface-raised);
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.type__name {
+  font-weight: var(--font-weight-strong);
+
+  [data-impossible] > & {
+    color: var(--color-text-muted);
+    text-decoration: line-through;
+  }
+}
+
+.type__chance {
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+
+  [data-impossible] > & {
+    color: var(--color-text-muted);
+  }
+}
+
+.type__heard {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+
+  [aria-current] > & {
+    color: var(--color-text-soft);
+  }
+}
+
+.pictures .pictures__try {
+  block-size: 150px;
+  cursor: default;
+}
+
+.result {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.result__why {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-gold-subtle);
+  color: var(--color-ink);
+}
+
+.result__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+}

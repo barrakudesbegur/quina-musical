@@ -111,6 +111,7 @@
 }
 
 .song-list__rows {
+  position: relative; /* its hidden words scroll with it, not down the page */
   overflow-y: auto;
   margin: 0;
   padding: 0;

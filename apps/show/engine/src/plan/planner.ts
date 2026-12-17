@@ -316,7 +316,7 @@ export function trimDbFor(analysis: Analysis, hook: Hook): number {
 }
 
 /** True when the recipe can play with what this transition has (an opener only plays S2 recipes). */
-function possible(recipe: Recipe, hasA: boolean, caps: Caps): boolean {
+export function possible(recipe: Recipe, hasA: boolean, caps: Caps): boolean {
   if (!recipe.implemented || recipe.shape === 'S0' || (!hasA && recipe.shape !== 'S2')) return false;
   return recipe.needs?.(caps) ?? true;
 }
@@ -445,15 +445,7 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   }
   const duckLevel = dbToGain(phase.duckDb ?? -3);
 
-  // The beat-matched Blend needs B's stretched render for this hook at this A's tempo (runtime BlendStore).
-  const blend = tl && A && B.blend && B.blend.hookId === hook.id && B.blend.aSongId === A.songId ? B.blend : null;
-  const teaseStems = B.stems?.[hook.id]?.parts ?? null;
-  const caps: Caps = {
-    blend: Boolean(blend),
-    aLanes: laneWindow(A, tl),
-    chop: chopSource(B, hook, pickup, teaseStems),
-    blendVocals: Boolean(blend?.vocals) && singsBeforeHook(B, hook, teaseStems),
-  };
+  const { caps, blend, teaseStems } = transitionCaps(A, B, hook, tl);
   const aState: OutgoingDeck | null = tl ? { tl, level: duckLevel, bars: A?.stemBars ?? null, rate: A?.deck.rate ?? 1 } : null;
   const memory = memoryOf(history);
   // Vocals across the transition: B's singer comes in suddenly at its hook, or A's line is answered by B's.
@@ -801,6 +793,23 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
     },
     events,
   };
+}
+
+/**
+ * What this pair can layer at this hook (which recipes are possible: the transition playground asks too), with what it is
+ * made of: B's stretched render, and the stems decoded around the hook. `tl`: A's clock, null when A is not sounding.
+ */
+export function transitionCaps(A: OutgoingSong | null, B: IncomingSong, hook: Hook, tl: Timeline | null): { caps: Caps; blend: BlendSource | null; teaseStems: readonly StemName[] | null } {
+  // The beat-matched Blend needs B's stretched render for this hook at this A's tempo (runtime BlendStore).
+  const blend = tl && A && B.blend && B.blend.hookId === hook.id && B.blend.aSongId === A.songId ? B.blend : null;
+  const teaseStems = B.stems?.[hook.id]?.parts ?? null;
+  const caps: Caps = {
+    blend: Boolean(blend),
+    aLanes: laneWindow(A, tl),
+    chop: chopSource(B, hook, Math.min(hook.pickupSec || 0, hook.downbeatSec), teaseStems),
+    blendVocals: Boolean(blend?.vocals) && singsBeforeHook(B, hook, teaseStems),
+  };
+  return { caps, blend, teaseStems };
 }
 
 /**

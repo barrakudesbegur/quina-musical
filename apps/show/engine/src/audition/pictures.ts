@@ -91,7 +91,7 @@ export function drawWave({ g, width, height }: Surface, peaks: Peaks, from: numb
  * The song's level over [from, to), as bars `step` CSS pixels wide: a loud master's peaks fill the picture from end to end,
  * and its level is what shows the choruses, the breaks and the beats.
  */
-function drawLevel({ g, width, height, ratio }: Surface, peaks: Peaks, from: number, to: number, step: number, color: string): void {
+export function drawLevel({ g, width, height, ratio }: Surface, peaks: Peaks, from: number, to: number, step: number, color: string): void {
   g.fillStyle = color;
   const w = step * ratio;
   const perPx = ((to - from) / width) * PEAKS_PER_SEC;
@@ -133,7 +133,7 @@ export function colorsOf(el: HTMLElement): Colors {
 }
 
 /** A label on a small filled tag, its left edge (or its middle) at `x`. */
-function tag({ g, ratio, width }: Surface, text: string, x: number, y: number, fill: string, ink: string, font: string, centred = false): void {
+export function tag({ g, ratio, width }: Surface, text: string, x: number, y: number, fill: string, ink: string, font: string, centred = false): void {
   g.font = `900 ${12 * ratio}px ${font}`;
   const w = g.measureText(text).width + 10 * ratio;
   const left = Math.max(0, Math.min(width - w, centred ? x - w / 2 : x));

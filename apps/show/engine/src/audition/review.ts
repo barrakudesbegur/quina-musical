@@ -1,7 +1,7 @@
 // The quick review of the hooks, apart from the page and the sound: which songs are left, what each key does to a song's
 // overrides file, and where a nudged hook lands. The files are the ones the song page writes (override.ts): an approval
 // is the candidate's `autoHooks` entry, tagged best and no longer provisional, so each song keeps one best hook (U56 b).
-import type { AuditionAnalysis, IndexRow } from './song-data.ts';
+import type { AuditionAnalysis, AuditionHook, IndexRow } from './song-data.ts';
 import { withoutEmpty, type AutoHookDecision, type HookCandidate, type Override } from './override.ts';
 
 // ---------------------------------------------------------------------------------------------- the songs
@@ -255,4 +255,33 @@ export function landingProblem(derived: AuditionAnalysis, candidateId: string, w
   if (Math.abs(off) > 0.02) return `it lands ${Math.abs(off).toFixed(2)} s ${off < 0 ? 'earlier' : 'later'} than approved`;
   if ((hook.pickupBeats ?? 0) !== wanted.pickupBeats) return `its pickup is ${hook.pickupBeats ?? 0} beats, not ${wanted.pickupBeats}`;
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------- trying a hook
+/** hooks.py's LOCAL_BARS: the bars before a hook whose median is its local bar. */
+const LOCAL_BARS = 8;
+
+/**
+ * The song as it would be derived with this landing as its best hook (hooks.py snap_hooks), so a hook can be tried in a
+ * transition before it is saved: its bars moved with it, and the hook in front of the ones it has. A landing the song
+ * already has is that hook itself, with everything the prep measured there.
+ */
+export function withLanding(a: AuditionAnalysis, landing: Landing): { analysis: AuditionAnalysis; hook: AuditionHook } {
+  const sec = landingSec(a, landing);
+  const prepared = a.hooks.find((h) => h.valid && Math.abs(h.downbeatSec - sec) < 0.002 && (h.pickupBeats ?? 0) === landing.pickupBeats);
+  if (prepared) return { analysis: a, hook: prepared };
+  const shift = barShift(a, landing.beat);
+  const downbeatBeatIndex = downbeatBeats(a).map((d) => d + shift).filter((d) => d >= 0 && d < a.beats.length);
+  const downbeats = downbeatBeatIndex.map((d) => a.beats[d]);
+  const bar = nearest(downbeats, sec);
+  const before = downbeats.slice(Math.max(0, bar - LOCAL_BARS), bar + 1);
+  const lengths = before.slice(1).map((d, i) => d - before[i]).sort((x, y) => x - y);
+  const mid = lengths.length >> 1;
+  const barSecLocal = lengths.length < 2 ? a.tempo.barSecMedian : lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2;
+  const hook: AuditionHook = {
+    id: `${a.songId}-try-${landing.beat * 10 + landing.pickupBeats * 2}`, tag: 'best', valid: true, downbeatSec: sec, downbeatIndex: bar, beatIndex: landing.beat,
+    pickupBeats: landing.pickupBeats, pickupSec: Math.min(sec, (landing.pickupBeats * barSecLocal) / a.tempo.beatsPerBar), barSecLocal,
+    ...(a.loudness?.gainToTargetDb == null ? {} : { gainToTargetDb: a.loudness.gainToTargetDb }),
+  };
+  return { analysis: { ...a, downbeats, downbeatBeatIndex, hooks: [hook, ...a.hooks] }, hook };
 }
