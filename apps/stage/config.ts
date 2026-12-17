@@ -63,7 +63,7 @@ export const STAGE = Object.freeze({
    *   Celebration is a Quina's, D331).
    * - `pause`: the meditating nino over «Tornem de seguida» while the presenters' Pausa is on; it breathes
    *   (ANIMATIONS.md › pause).
-   * A Celebration has no ninos (F9, 29 Nov): only its sponsors' stickers.
+   * A Celebration has no ninos (F9, 29 Nov): only a Quina's sponsors' stickers.
    */
   stickers: Object.freeze({
     checkFailed: 'failedCheck' as NinoMoment | null,
@@ -75,11 +75,16 @@ export const STAGE = Object.freeze({
    * The Celebration's layout in the box (px; boards Projector-Linia-D302, D330): «LÍNIA!» or «QUINA!» and the round's
    * gold plate sit together in the middle of the screen, on the plain night sky (F9: no drum behind them). `titleTop`
    * and `plateTop` are their tops; `lightAt` is where the rays turn, behind the title's middle (its 272 px type at line
-   * height 0.9: 300 + 122), so the light comes from behind the shout (D330).
+   * height 0.9: its top + 122), so the light comes from behind the shout (D330). A Line's has no stickers round it (the
+   * user, 17 Dec 2026), so the same three sit 70 px lower: as much sky under the plate as between the garland and the
+   * title.
    */
-  celebration: Object.freeze({ titleTop: 300, plateTop: 610, lightAt: 422 }),
+  celebration: Object.freeze({
+    line: Object.freeze({ titleTop: 370, plateTop: 680, lightAt: 492 }),
+    bingo: Object.freeze({ titleTop: 300, plateTop: 610, lightAt: 422 }),
+  }),
   /**
-   * A Celebration's sticker collage, the prize's sponsors (D312, D317; packages/ui sticker-collage.ts): spread over the
+   * A Quina's Celebration's sticker collage, the prize's sponsors (D312, D317; packages/ui sticker-collage.ts): spread over the
    * whole screen (F9) below the garland (`top`, px: its lowest bulbs and their halos) and `inset` in from the other
    * edges, round the title's words and its plate (each grown by `margin` for their ink outline and drop). More than fit
    * at the floor turn pages every `pageMs`.

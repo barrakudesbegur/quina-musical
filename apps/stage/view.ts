@@ -90,13 +90,14 @@ export interface CheckSceneView {
 export type CelebrationLook = 'line' | 'bingo';
 
 /** No winning card numbers and no prize (D311, for now): the shout and the round's name on its gold plate (U175
- * item 7), and the stickers of the sponsors who gave the prize it celebrates, with the money-only sponsors spread to
- * its round (D312, D317; packages/ui/plan.ts celebrationSponsors). */
+ * item 7), and on a Quina's the stickers of the sponsors who gave its prize, with the money-only sponsors spread to
+ * its round (D312, D317; packages/ui/plan.ts celebrationSponsors). A Line's has none (the user, 17 Dec 2026). */
 export interface CelebrationView {
   scene: 'celebration';
   key: string;
   kind: CelebrationLook;
   round: RoundView;
+  /** Always empty for a Line. */
   sponsors: SponsorView[];
 }
 

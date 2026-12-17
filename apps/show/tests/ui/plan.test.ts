@@ -205,11 +205,16 @@ test('the money-only sponsors are those no prize names, spread evenly through th
   assert.equal(moneySponsorsByRound({ ...SPONSOR_PLAN, rounds: [] }).size, 0);
 });
 
-test("a Celebration shows its prize's sponsors once each, in bundle order, then its round's money-only sponsors (D312)", () => {
+test("a Quina's Celebration shows its prize's sponsors once each, in bundle order, then its round's money-only sponsors (D312)", () => {
   assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 1, 'bingo').map((s) => s.id), ['b', 'a', 'm1', 'm2', 'm3']);
-  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 1, 'line').map((s) => s.id), ['a', 'm1', 'm2', 'm3']);
   // the Desgraciat's last card standing wins the round's `bingo`; a prize with no sponsor adds none
   assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 2, 'standing').map((s) => s.id), ['m4', 'm5']);
-  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 9, 'line'), []);
+  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 9, 'bingo'), []);
+  assert.deepEqual(celebrationSponsors(null, 1, 'bingo'), []);
+});
+
+test("a Line's Celebration shows no sponsors, whoever gave its prize or money to its round (the user, 17 Dec 2026)", () => {
+  // Round 1's Line has a prize from sponsor `a`, round 2's from `c`; both rounds have money-only sponsors.
+  for (const round of [1, 2, 9]) assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, round, 'line'), []);
   assert.deepEqual(celebrationSponsors(null, 1, 'line'), []);
 });

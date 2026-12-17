@@ -2939,7 +2939,8 @@
 
 /* ------------------------------------------------------------------------------------- celebration */
 /* The title and its plate in the middle of the screen, the rays turning behind the title (D330; board
-   Projector-Linia-D302). Their tops come from config.ts STAGE.celebration (`--celebration-*`, set by celebration.ts). */
+   Projector-Linia-D302). Their tops come from config.ts STAGE.celebration (`--celebration-*`, set by celebration.ts): a
+   Line's, with no stickers round it, a little lower than a Quina's. */
 .celebration {
   position: absolute;
   inset: 0;
@@ -2987,7 +2988,7 @@
   height: 100%;
 }
 
-/* The prize's sponsors as stickers (D312; celebration.ts spreads them over the screen round the title and the plate, in
+/* A Quina's prize's sponsors as stickers (D312; celebration.ts spreads them over the screen round the title and the plate, in
    the box's px, F9): the whole screen, never catching a click. */
 .celebration__collage {
   position: absolute;

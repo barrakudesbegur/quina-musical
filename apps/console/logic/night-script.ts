@@ -98,7 +98,7 @@ export function partNow(state: ShowState | null, flow: FlowFields, plan: GamePla
 
 /**
  * Whom to thank in a part, beside the prizes' own sponsors: the money-only sponsors the plan spreads to its round, the
- * same ones the projector shows in that round's Celebration (moneySponsorsByRound, D312, D317). «Cada quina» takes the
+ * same ones the projector shows when that round's Quina is won (moneySponsorsByRound, D312, D317). «Cada quina» takes the
  * round on screen, or the next Quina when that one is another kind (Quina 1 at the doors); the Desgraciat and the
  * Especial, their own round. Null: nobody, or no such round.
  */

@@ -26,7 +26,7 @@ function rule(selector: string): string {
 }
 
 test('the title and its plate sit in the middle of the screen, as board Projector-Linia-D302 draws them (D330)', () => {
-  assert.deepEqual({ ...STAGE.celebration }, { titleTop: 300, plateTop: 610, lightAt: 422 });
+  assert.deepEqual({ ...STAGE.celebration.bingo }, { titleTop: 300, plateTop: 610, lightAt: 422 });
   // The stage draws them from the config: celebration.ts sets the variables, stage.css places by them.
   const source = readFileSync(new URL('render/celebration.ts', STAGE_DIR), 'utf8');
   for (const name of ['title-top', 'plate-top', 'light-at']) assert.match(source, new RegExp(`'--celebration-${name}'`), name);
@@ -37,9 +37,25 @@ test('the title and its plate sit in the middle of the screen, as board Projecto
 test("the rays turn behind the title's middle, so the light comes from behind «LÍNIA!» (D330)", () => {
   assert.match(rule('.celebration__rays'), /top: var\(--celebration-light-at\);/);
   // «LÍNIA!» is 272 px type at line height 0.9: its middle is 122 px under its top, above the plate.
-  const { titleTop, plateTop, lightAt } = STAGE.celebration;
-  assert.equal(lightAt, titleTop + Math.round((272 * 0.9) / 2));
-  assert.ok(lightAt < plateTop);
+  for (const { titleTop, plateTop, lightAt } of Object.values(STAGE.celebration)) {
+    assert.equal(lightAt, titleTop + Math.round((272 * 0.9) / 2));
+    assert.ok(lightAt < plateTop);
+  }
+});
+
+test("a Line's Celebration, with no sponsors round it, sits in the middle of the sky under the garland (the user, 17 Dec 2026)", () => {
+  const { line, bingo } = STAGE.celebration;
+  // The same composition as the Quina's, moved down whole.
+  const down = line.titleTop - bingo.titleTop;
+  assert.deepEqual({ ...line }, { titleTop: bingo.titleTop + down, plateTop: bingo.plateTop + down, lightAt: bingo.lightAt + down });
+  // The sky over it (from the garland's lowest bulbs) and under it, to within 45 px. Its ink, as Chrome draws it: 35 px
+  // over the title's top (the Í's accent, tilted) to 146 px under the plate's top (its shadow, tilted).
+  const above = line.titleTop - 35 - STAGE.celebrationCollage.top;
+  const below = STAGE.box.height - (line.plateTop + 146);
+  assert.ok(Math.abs(above - below) <= 45, `${above} px over it, ${below} px under it`);
+  // With no sponsors the empty collage isn't there at all, for a screen reader either.
+  const source = readFileSync(new URL('render/celebration.ts', STAGE_DIR), 'utf8');
+  assert.match(source, /setHidden\(this\.collage\.root, !body\.sponsors\.length\);/);
 });
 
 test('no drum and no ninos behind or round a Celebration: it draws on the plain night sky (F9)', () => {
@@ -192,8 +208,8 @@ test("the Celebration's stickers lie inside the screen on every shape, and sprea
     const box = fitBox(vw, vh, STAGE.box.width, STAGE.box.height);
     const grown = (x: number, y: number, w: number, h: number) => ({ x: x - margin, y: y - margin, width: w + 2 * margin, height: h + 2 * margin });
     const obstacles = [
-      boxObstacle(grown((box.width - 700) / 2, STAGE.celebration.titleTop, 700, 245), -5),
-      boxObstacle(grown((box.width - 360) / 2, STAGE.celebration.plateTop, 360, 132), 2),
+      boxObstacle(grown((box.width - 700) / 2, STAGE.celebration.bingo.titleTop, 700, 245), -5),
+      boxObstacle(grown((box.width - 360) / 2, STAGE.celebration.bingo.plateTop, 360, 132), 2),
     ];
     const region = { x: inset, y: top, width: box.width - 2 * inset, height: box.height - top - inset };
     const middle = box.width / 2;

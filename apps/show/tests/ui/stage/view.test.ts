@@ -6,7 +6,7 @@ import { defaultCardType, type CardPrices } from '@quina/protocol';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
 import { FIXTURES, FIXTURE_NAMES } from '../../../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { celebrationSponsors, moneySponsors } from '../../../../../packages/ui/plan.ts';
+import { celebrationSponsors, moneySponsors, type GamePlan } from '../../../../../packages/ui/plan.ts';
 import { parseCards, type Catalog } from '../../../../../packages/ui/data/catalog.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import { stageView, type StageView } from '../../../../stage/view.ts';
@@ -496,19 +496,37 @@ test('celebration: the shout kind and the round, never the winning card numbers 
   assert.ok(!/\b(57|301)\b/.test(JSON.stringify(view)), 'no winning card number');
 });
 
-test("a Celebration's stickers: the sponsors who gave its prize, each once, then the money-only ones spread to its round (D312, D317)", () => {
-  for (const [name, kind] of [['celebration', 'line'], ['celebrationBingo', 'bingo'], ['celebrationStanding', 'standing']] as const) {
+test("a Quina's Celebration's stickers: the sponsors who gave its prize, each once, then the money-only ones spread to its round (D312, D317)", () => {
+  for (const name of ['celebrationBingo', 'celebrationStanding', 'finaleCelebration']) {
     const state = FIXTURES[name](NOW).state;
     const view = stageView(state, flowOf(state), SAMPLE_PLAN, CATALOG);
     if (view.body.scene !== 'celebration') return assert.fail(`${name}: not celebration`);
     const round = SAMPLE_PLAN.rounds.find((r) => r.number === view.body.round.number)!;
-    const bundle = kind === 'line' ? round.line : round.bingo;
-    const givers = [...new Set(bundle.flatMap((p) => (p.sponsorId ? [p.sponsorId] : [])))].map((id) => SAMPLE_PLAN.sponsors.find((s) => s.id === id)!.name);
+    const givers = [...new Set(round.bingo.flatMap((p) => (p.sponsorId ? [p.sponsorId] : [])))].map((id) => SAMPLE_PLAN.sponsors.find((s) => s.id === id)!.name);
     const labels = view.body.sponsors.map((s) => s.label);
     assert.deepEqual(labels.slice(0, givers.length), givers, `${name}: the prize's sponsors first, in bundle order`);
     assert.equal(new Set(labels).size, labels.length, `${name}: each sponsor once`);
     for (const extra of labels.slice(givers.length)) assert.ok(moneySponsors(SAMPLE_PLAN).some((s) => s.name === extra), `${name}: ${extra} gave only money`);
   }
+});
+
+test("a Line's Celebration never shows a sponsor, in any fixture, whatever its prize (the user, 17 Dec 2026)", () => {
+  // Every sponsor of the plan on the Line's prizes, then a Line with no prize: the same screen, and no sponsor on it.
+  const everyone = SAMPLE_PLAN.sponsors.map((s) => ({ title: 'Val', detail: null, sponsorId: s.id, image: null, headline: false }));
+  const withLine = (line: GamePlan['rounds'][number]['line']): GamePlan => ({ ...SAMPLE_PLAN, rounds: SAMPLE_PLAN.rounds.map((r) => ({ ...r, line })) });
+  let lines = 0;
+  for (const name of FIXTURE_NAMES) {
+    const state = FIXTURES[name](NOW).state;
+    if (flowOf(state).celebration?.kind !== 'line') continue;
+    for (const plan of [SAMPLE_PLAN, withLine(everyone), withLine([]), null]) {
+      const view = stageView(state, flowOf(state), plan, CATALOG);
+      if (view.body.scene !== 'celebration') continue;
+      lines++;
+      assert.deepEqual(view.body.sponsors, [], name);
+      for (const s of SAMPLE_PLAN.sponsors) assert.ok(!JSON.stringify(view.body).includes(s.name), `${name}: ${s.name}`);
+    }
+  }
+  assert.ok(lines >= 4, 'no fixture shows a Line\'s Celebration');
 });
 
 // D311: no prizes on the projector for now, revealed or not, on every screen that had one (and the Line's Celebration,

@@ -509,7 +509,7 @@
   {/if}
   <h3>Sticker collage</h3>
   <p class="ds-prose">
-    A Celebration’s sponsors (D285, D287, D312): those who gave its prize, with the money-only sponsors spread to its round (D317), as their prepared
+    A Quina’s Celebration’s sponsors (D285, D287, D312; a Line’s shows none, the user, 17 Dec 2026: they take part only in the Quines): those who gave its prize, with the money-only sponsors spread to its round (D317), as their prepared
     sticker files shown as they are (D328: no die-cut in the browser; the hull from each file’s alpha), spread out by <code>sticker-collage.ts</code>
     round what the box holds, by their real shapes (F9, 29 Nov: never packed together): every sticker at one zoom, its natural size × the zoom, so their
     sizes stay in proportion (D336: no bigger headline sponsor, no random size variety), the one at which they cover about
@@ -552,7 +552,7 @@
     {/if}
   {/key}
   <p class="ds-gallery__note">
-    The stand-in stickers are made here from drawn logos; the boards (Projector-Celebracio-Stickers) show real ones. On the projector’s Celebrations
+    The stand-in stickers are made here from drawn logos; the boards (Projector-Celebracio-Stickers) show real ones. On the projector’s Quina’s Celebrations
     since D312; the phones have no Celebration screen (D315, D334), so the phone look is the collage’s alone.
   </p>
 </section>

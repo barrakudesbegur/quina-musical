@@ -179,11 +179,13 @@ export function moneySponsorsByRound(plan: Pick<GamePlan, 'rounds' | 'sponsors'>
 }
 
 /**
- * The sponsors a Celebration shows as stickers (D312, D317): those whose gifts make up the prize it celebrates (the
- * Line's bundle, else the Quina's; the Desgraciat's last card standing wins its `bingo`), each once in bundle order,
- * then the money-only sponsors spread to that round. None for a round the plan doesn't have.
+ * The sponsors a Celebration shows as stickers (D312, D317): those whose gifts make up the Quina's prize (the
+ * Desgraciat's last card standing wins its `bingo`), each once in bundle order, then the money-only sponsors spread to
+ * that round. **None for a Line**, whatever its prize in the plan says: the sponsors take part only in the Quines (the
+ * user, 17 Dec 2026: "they only participate in the quinas, not the lineas"). None for a round the plan doesn't have.
  */
 export function celebrationSponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'> | null, roundNumber: number, kind: WinKind): Sponsor[] {
+  if (kind === 'line') return [];
   const round = plan?.rounds.find((r) => r.number === roundNumber);
   if (!plan || !round) return [];
   const byId = new Map(plan.sponsors.map((s) => [s.id, s]));
