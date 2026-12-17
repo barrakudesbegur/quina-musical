@@ -3480,3 +3480,7 @@ By: the user, 17 Dec. Lives in: packages/ui/ANIMATIONS.md `heat-cool`; apps/play
 ### D613 · The console shows no bottom tabs after the night · 2026-12-17 · Active; built, on the laptop with Mac app 0.1.22
 After the rehearsal: "at the end, on the console, the bottom tabs panel should not show". As at the doors, at an Intro and in the Break: the goodbye and the winners take the column.
 By: the user, 17 Dec. Amends: D365 (Estat after the night). Lives in: apps/console/logic/scene.ts `hasTabs`.
+
+### D614 · A claim goes through during a round's Pausa, and ends it · 2026-12-18 · Active; built
+From the 17 Dec rehearsal: "when i fast forwarded to last round, there was a bug and in the card checking keypad i couldnt click check because it was disabled [...] this is probably not going to happen during the real event so i'm not concerned. but check it anyways." It could happen: a round picked up again (a restarted or swapped laptop, or the test jump) has no song playing, the pad opened during its first Spin cancels that Spin and Pausa comes back, where claims were refused. Now «Comprovar» works there: the claim ends the Pausa and its Check comes on. The Desgraciat's finalists can be entered during Pausa too; that Pausa stays until the presenters end it.
+By: the Orchestrator, on the user's ask to check it. Amends: D128 (what goes through in Pausa). Lives in: requirements/show-and-music.md › The controls; packages/protocol/scenes.ts; apps/show/engine/src/show/show.ts `claim`.
