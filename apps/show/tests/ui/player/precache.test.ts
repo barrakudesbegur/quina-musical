@@ -1,13 +1,13 @@
 // The night's images in the background (the user, 4 Dec 2026; apps/player/logic/precache.ts, sw/routing.ts,
-// sw/player-sw.ts): which URLs the page sends (every cover, its own cards' first, then the plan's logos, in the format
-// the browser shows; on the cloud by their content's hash, the user, 5 Dec 2026), which requests the worker answers
-// from its media cache (only names that change with their content), what a precache message may name, and that the
-// media cache outlives a new build.
+// device/precache.ts): which a phone keeps (its own cards' covers, then the round's, the others and the plan's logos, in
+// the format the browser shows; on the cloud by their content's hash, the user, 5 Dec 2026) and how fast (17 Dec 2026:
+// its own at once, the rest a trickle, through a page put away, a lost network and data saver), which requests the worker
+// answers from its media cache (only names that change with their content), and that the media cache outlives a new build.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCards } from '../../../../../packages/ui/data/catalog.ts';
-import { nightMediaUrls } from '../../../../player/logic/precache.ts';
-import { isNightMedia, isOldCache, MEDIA_CACHE, MEDIA_MAX_URLS, PRECACHE_MESSAGE, precacheUrls, routeOf } from '../../../../player/sw/routing.ts';
+import { nightImages, trickle, TRICKLE, type NightImageList, type TricklePort } from '../../../../player/logic/precache.ts';
+import { isNightMedia, isOldCache, MEDIA_CACHE, routeOf } from '../../../../player/sw/routing.ts';
 
 const ORIGIN = 'https://quina.barrakudesbegur.org';
 const lines = (from: number) => [0, 1, 2].map((l) => [0, 1, 2, 3].map((i) => ({ id: from + l * 4 + i, title: 't', artist: 'a' })));
@@ -22,40 +22,113 @@ const keyOf = (id: number) => id.toString(16).padStart(12, '0');
 /** The cloud's covers: every song but 24 has a cover (24's has none in the index). */
 const KEYED = { base: '/covers/', jxl: true, keyed: { base: '/assets/covers/', keys: new Map(Array.from({ length: 23 }, (_, i) => [i + 1, keyOf(i + 1)] as const)) } };
 
-test("every cover, the phone's own cards' first, then the plan's logos, in the format this browser shows", () => {
-  const jpeg = nightMediaUrls({ catalog: CATALOG, plan: PLAN, ownCards: [2], covers: KEYED, jxl: false });
-  assert.equal(jpeg.length, 23 + 1, 'a song with no cover in the index is left out');
-  assert.deepEqual(jpeg.slice(0, 2), [`/assets/covers/13.${keyOf(13)}.jpg`, `/assets/covers/14.${keyOf(14)}.jpg`], "card 2's songs first");
-  assert.equal(jpeg[11], `/assets/covers/1.${keyOf(1)}.jpg`, 'then the rest by id');
-  assert.equal(jpeg.at(-1), LOGO, 'the PNG where JPEG XL isn’t shown');
-  const jxl = nightMediaUrls({ catalog: CATALOG, plan: PLAN, ownCards: [], covers: KEYED, jxl: true });
-  assert.deepEqual([jxl[0], jxl.at(-1)], [`/assets/covers/1.${keyOf(1)}.jxl`, '/media/0123456789abcdef0123456789abcdef.jxl']);
-  assert.equal(nightMediaUrls({ catalog: CATALOG, plan: null, ownCards: [], covers: KEYED, jxl: false }).length, 23, 'no plan yet: the covers');
-  // The laptop's relay: the plain names (it has no worker to keep them, but the list is the same shape).
-  const plain = nightMediaUrls({ catalog: CATALOG, plan: null, ownCards: [], covers: { base: '/covers/', jxl: false }, jxl: false });
-  assert.equal(plain[0], '/covers/1.jpg');
+const cover = (id: number, ext = 'jpg') => `/assets/covers/${String(id)}.${keyOf(id)}.${ext}`;
+
+test("the phone's own cards' covers, then the round's, the others and the logos, in the format this browser shows", () => {
+  const jpeg = nightImages({ catalog: CATALOG, plan: PLAN, ownCards: [2], roundSongs: [5, 6, 13], covers: KEYED, jxl: false });
+  assert.deepEqual(jpeg.own, [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23].map((id) => cover(id)), "card 2's songs; 24 has no cover in the index");
+  assert.deepEqual(jpeg.rest.slice(0, 4), [cover(5), cover(6), cover(1), cover(2)], "the round's first (13 is the phone's own), then by id");
+  assert.equal(jpeg.rest.at(-1), LOGO, 'the logos last, the PNG where JPEG XL isn’t shown');
+  assert.equal(new Set([...jpeg.own, ...jpeg.rest]).size, 23 + 1, 'each once');
+  const jxl = nightImages({ catalog: CATALOG, plan: PLAN, ownCards: [], roundSongs: [], covers: KEYED, jxl: true });
+  assert.deepEqual([jxl.own.length, jxl.rest[0], jxl.rest.at(-1)], [0, cover(1, 'jxl'), '/media/0123456789abcdef0123456789abcdef.jxl']);
+  assert.equal(nightImages({ catalog: CATALOG, plan: null, ownCards: [], roundSongs: [], covers: KEYED, jxl: false }).rest.length, 23, 'no plan yet: the covers');
+});
+
+/** A phone on a clock of its own: what it fetched and when, until `untilMs`. */
+async function phone(o: { list: () => NightImageList | null; untilMs: number; kept?: string[]; random?: () => number; down?: (nowMs: number) => boolean; gone?: string; saving?: (nowMs: number) => boolean }) {
+  const end = new AbortController();
+  let nowMs = 0;
+  const got: { url: string; atMs: number }[] = [];
+  const port: TricklePort = {
+    wanted: () => (clock.nowMs = nowMs, o.list()),
+    kept: async () => o.kept ?? [],
+    keep: async (url) => {
+      nowMs += 100;
+      if (o.down?.(nowMs)) return 'failed';
+      got.push({ url, atMs: nowMs });
+      return url === o.gone ? 'gone' : 'kept';
+    },
+    savingData: () => o.saving?.(nowMs) ?? false,
+    now: () => nowMs,
+    random: o.random ?? (() => 0.5),
+    sleep: async (ms) => {
+      nowMs += ms;
+      if (nowMs >= o.untilMs) end.abort();
+    },
+  };
+  await trickle(port, end.signal);
+  return got;
+}
+const clock = { nowMs: 0 };
+const names = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `i${String(from + i)}`);
+/** 2026's: a card's 24 covers, and some 190 images more. */
+const NIGHT: NightImageList = { own: names(24), rest: names(190, 24) };
+
+test("its own covers come at once; the rest from a start of its own, one image every couple of seconds, each once", async () => {
+  const got = await phone({ list: () => NIGHT, untilMs: 20 * 60_000 });
+  assert.deepEqual(got.map((g) => g.url), [...NIGHT.own, ...NIGHT.rest]);
+  assert.ok((got[23]?.atMs ?? Infinity) < 5_000, 'its own, one after another');
+  const rest = got.slice(24);
+  assert.ok((rest[0]?.atMs ?? 0) >= TRICKLE.startWithinMs * 0.5);
+  for (const [i, g] of rest.entries()) if (i > 0) assert.ok(g.atMs - (rest[i - 1]?.atMs ?? 0) >= TRICKLE.gapMs[0]);
+  assert.ok((got.at(-1)?.atMs ?? Infinity) < 10 * 60_000, 'all here within ten minutes');
+});
+
+test('400 phones opening together: never more than a few of the trickle in the same instant', async () => {
+  let seed = 7;
+  const random = () => ((seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647);
+  const perSecond = new Map<number, number>();
+  for (let i = 0; i < 400; i++) {
+    for (const { atMs } of (await phone({ list: () => ({ own: [], rest: NIGHT.rest }), untilMs: 15 * 60_000, random })).values()) {
+      const second = Math.floor(atMs / 1_000);
+      perSecond.set(second, (perSecond.get(second) ?? 0) + 1);
+    }
+  }
+  const most = Math.max(...perSecond.values());
+  assert.ok(most < 210, `${String(most)} images in the busiest second (400 phones, one every 2.6 s: about 155)`);
+});
+
+test('a card added later: its covers come next, before the rest goes on', async () => {
+  const added = names(12, 100);
+  const got = await phone({ list: () => (clock.nowMs < 120_000 ? NIGHT : { own: [...NIGHT.own, ...added], rest: NIGHT.rest.filter((u) => !added.includes(u)) }), untilMs: 20 * 60_000 });
+  const first = got.findIndex((g) => g.url === 'i100');
+  assert.ok((got[first]?.atMs ?? Infinity) < 125_000);
+  assert.deepEqual(got.slice(first, first + 12).map((g) => g.url), added);
+});
+
+test('a page opened again goes on from what it has, soon', async () => {
+  const got = await phone({ list: () => NIGHT, kept: names(100), untilMs: 15 * 60_000 });
+  assert.equal(got[0]?.url, 'i100');
+  assert.ok((got[0]?.atMs ?? Infinity) <= TRICKLE.resumeWithinMs + TRICKLE.gapMs[0] + 100);
+  assert.equal(got.length, 114);
+});
+
+test('offline for a while: it waits, loses nothing and goes on; an image that is gone is not asked for again', async () => {
+  const got = await phone({ list: () => NIGHT, down: (t) => t > 60_000 && t < 240_000, gone: 'i30', untilMs: 25 * 60_000 });
+  assert.equal(got.some((g) => g.atMs > 60_000 && g.atMs < 240_000), false);
+  assert.deepEqual(got.map((g) => g.url).sort(), [...NIGHT.own, ...NIGHT.rest].sort());
+});
+
+test('nothing while the phone saves data or the cards have not loaded; then it goes on', async () => {
+  const saving = await phone({ list: () => NIGHT, saving: (t) => t < 300_000, untilMs: 20 * 60_000 });
+  assert.ok((saving[0]?.atMs ?? 0) >= 300_000);
+  assert.equal(saving.length, 214);
+  const loading = await phone({ list: () => (clock.nowMs < 30_000 ? null : NIGHT), untilMs: 20 * 60_000 });
+  assert.ok((loading[0]?.atMs ?? 0) >= 30_000);
 });
 
 test('the worker answers only the night images from its media cache: content-keyed covers and uploads, never audio', () => {
   const get = (path: string) => ({ url: `${ORIGIN}${path}`, method: 'GET', mode: 'no-cors' });
-  const cover = `/assets/covers/12.${keyOf(12)}`;
-  for (const path of [`${cover}.jpg`, `${cover}.jxl`, `/media/${'a'.repeat(32)}.png`, `/media/${'0'.repeat(32)}.jxl`]) assert.equal(routeOf(get(path), ORIGIN), 'media', path);
+  const twelve = `/assets/covers/12.${keyOf(12)}`;
+  for (const path of [`${twelve}.jpg`, `${twelve}.jxl`, `/media/${'a'.repeat(32)}.png`, `/media/${'0'.repeat(32)}.jxl`]) assert.equal(routeOf(get(path), ORIGIN), 'media', path);
   // A cover's plain name keeps its address across a new preparation: never kept by the worker (the HTTP cache revalidates it).
   for (const path of ['/covers/12.jpg', '/covers/12.jxl', '/media/12.mp3', '/media/song.png', '/covers/12.webp', '/covers/x.jpg', '/assets/covers/12.jpg', `/assets/covers/12.${keyOf(12)}.webp`]) {
     assert.notEqual(routeOf(get(path), ORIGIN), 'media', path);
   }
-  assert.equal(routeOf({ ...get(`${cover}.jpg`), method: 'POST' }, ORIGIN), null);
-  assert.equal(routeOf(get(`${cover}.jpg`), 'https://other.example'), null, 'another origin');
+  assert.equal(routeOf({ ...get(`${twelve}.jpg`), method: 'POST' }, ORIGIN), null);
+  assert.equal(routeOf(get(`${twelve}.jpg`), 'https://other.example'), null, 'another origin');
   assert.equal(isNightMedia('/media/12.mp3'), false);
-});
-
-test('a precache message names same-origin night images only, at most MEDIA_MAX_URLS', () => {
-  const cover = `/assets/covers/1.${keyOf(1)}.jpg`;
-  assert.deepEqual(precacheUrls({ type: PRECACHE_MESSAGE, urls: [cover, '/covers/1.jpg', '/api/plan', `https://evil.example${cover}`, 7] }), [cover]);
-  assert.equal(precacheUrls({ type: 'other', urls: [] }), null);
-  assert.equal(precacheUrls('hello'), null);
-  const many = Array.from({ length: MEDIA_MAX_URLS + 5 }, (_, i) => `/assets/covers/${String(i)}.${keyOf(i)}.jpg`);
-  assert.equal(precacheUrls({ type: PRECACHE_MESSAGE, urls: many })?.length, MEDIA_MAX_URLS);
 });
 
 test('the media cache outlives a new build', () => {

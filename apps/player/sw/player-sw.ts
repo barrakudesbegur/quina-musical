@@ -14,11 +14,10 @@
 //   its media cache when it holds them; everything else never reaches respondWith, so /push/subscriptions and
 //   /ordering.json always reach the cloud.
 // - The night's images in the background (the user, 4 Dec 2026: "it should download the covers in the background, so
-//   they dont show loading the first time user sees them"): once the app is idle the page sends the list (every cover of
-//   the repertoire in the format it shows, then the plan's logos: device/precache.ts); the worker fetches what it doesn't
-//   hold, one at a time at low priority, and lets go of what the list no longer names (a new repertoire's covers, or a
-//   cover prepared again, replace the old). Every name it keeps changes with its content, so a kept copy never needs
-//   checking again (the user, 5 Dec 2026: a fix must reach every phone). It stops when the phone asks to save data.
+//   they dont show loading the first time user sees them"): the page fetches and keeps them, slowly (logic/precache.ts;
+//   a browser stops a worker long before they are all here), and this worker answers them from where the page keeps
+//   them. Every name in there changes with its content, so a kept copy never needs checking again (the user, 5 Dec 2026:
+//   a fix must reach every phone).
 // - «Avisa'm» (D401, push.ts): an order's push is shown as its Declarative Web Push message says (Chrome and Firefox
 //   hand it here; Safari shows it by itself), unless a player page is focused on screen; a tap takes a player window to
 //   the order, or opens one; a subscription the browser replaced is made again and the cloud told. A song's push (Ajustos
@@ -49,7 +48,7 @@ import {
   type ProposedNotification,
   type PushFollow,
 } from './push.ts';
-import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, MEDIA_CACHE, precacheUrls, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
+import { assetMissing, cacheKeyOf, cacheName, cacheable, isOldCache, MEDIA_CACHE, routeOf, SHELL_KEY, type SwRoute } from './routing.ts';
 
 declare const __QUINA_BUILD__: string;
 declare const __QUINA_PRECACHE__: readonly string[];
@@ -161,7 +160,7 @@ async function networkFirst(event: FetchEventLike, route: Exclude<SwRoute, null>
   }
 }
 
-/** A night image: the kept copy at once, else the network (the page's precache run keeps it). */
+/** A night image: the kept copy at once, else the network (the page keeps it when its turn comes: device/precache.ts). */
 async function mediaFirst(request: Request): Promise<Response> {
   const kept = await (await caches.open(MEDIA_CACHE)).match(request.url);
   return kept ?? fetch(request);
@@ -171,33 +170,6 @@ worker.addEventListener('fetch', (event) => {
   const route = routeOf(event.request, worker.location.origin);
   if (route === 'media') event.respondWith(mediaFirst(event.request));
   else if (route) event.respondWith(networkFirst(event, route));
-});
-
-// ---- the night's images ---------------------------------------------------------------------------------------------
-
-/** The phone asks to save data (Chrome's Save-Data, the worker's own navigator): no background downloads. */
-const savingData = (): boolean => Reflect.get(Reflect.get(self.navigator, 'connection') ?? {}, 'saveData') === true;
-
-async function precacheMedia(urls: readonly string[]): Promise<void> {
-  const cache = await caches.open(MEDIA_CACHE);
-  const wanted = new Set(urls.map((u) => new URL(u, worker.location.origin).href));
-  for (const request of await cache.keys()) if (!wanted.has(request.url)) await cache.delete(request);
-  for (const url of wanted) {
-    if (savingData()) return;
-    if (await cache.match(url)) continue;
-    try {
-      // Low priority: the page's own requests (the feed, a card's covers on screen) go first.
-      const response = await fetch(url, { priority: 'low' });
-      if (response.ok && response.type === 'basic' && !response.redirected) await cache.put(url, response);
-    } catch {
-      return; // offline: the next idle moment tries again
-    }
-  }
-}
-
-worker.addEventListener('message', (event) => {
-  const urls = precacheUrls(event.data);
-  if (urls) event.waitUntil(precacheMedia(urls));
 });
 
 // ---- «Avisa'm» -----------------------------------------------------------------------------------------------------

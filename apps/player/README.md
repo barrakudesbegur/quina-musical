@@ -127,17 +127,26 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
   drum's place, no marks and no round, greyed under the strip, while the feed keeps retrying (`logic/status.ts`
   `homeShown`).
 - **The night's images in the background** (the user, 4 Dec 2026: "it should download the covers in the background, so
-  they dont show loading the first time user sees them"): once the app is idle and has its catalog and plan, the page
-  sends the worker every cover of the repertoire (its own cards' first) and the plan's sponsor logos, in the format the
-  `<picture>` shows: JPEG XL where the browser decodes a 1-pixel one (a feature test, never the user agent: Chrome 155+,
-  Firefox 158+, Safari 17+), else the JPEG cover or PNG logo (Chrome 131–154); never WebP (`logic/precache.ts`,
-  `device/precache.ts`). The worker fetches what it lacks one at a time at low priority into `quina-player-media` (kept
-  across builds), drops what the list no longer names (a new repertoire, a cover prepared again), stops on Save-Data,
-  and answers `/assets/covers/<id>.<hash>.jpg|jxl` and `/media/<32 hex>.png|jpg|jxl` from it first (`sw/routing.ts`
-  `isNightMedia`; other `/media/` paths, the audio, and the covers' plain names still pass through). Every name it keeps
-  changes with its content, so nothing it holds is ever stale and it never checks again. 2026: 135 covers, 2.0 MB as
-  JPEG XL (3.5 MB as JPEG on a browser without it), and 77 logos, 2.1 MB JPEG XL (3.9 MB PNG), once a night. The build's own
-  files (fonts, ninos, stickers, illustrations) are kept as the worker installs.
+  they dont show loading the first time user sees them"): every cover of the repertoire and the plan's sponsor logos, in
+  the format the `<picture>` shows: JPEG XL where the browser decodes a 1-pixel one (a feature test, never the user agent:
+  Chrome 155+, Firefox 158+, Safari 17+), else the JPEG cover or PNG logo (Chrome 131–154); never WebP. The page fetches
+  them at low priority into `quina-player-media` (kept across builds), and the worker answers
+  `/assets/covers/<id>.<hash>.jpg|jxl` and `/media/<32 hex>.png|jpg|jxl` from it first (`sw/routing.ts` `isNightMedia`;
+  other `/media/` paths, the audio, and the covers' plain names still pass through). Every name it keeps changes with its
+  content, so nothing it holds is ever stale and it never checks again; what the night no longer names (a new
+  repertoire, a cover prepared again) goes. The build's own files (fonts, ninos, stickers, illustrations) are kept as the
+  worker installs.
+  - **How fast** (17 Dec 2026, `logic/precache.ts` `TRICKLE`): the phone's own cards' covers at once, a card added later
+    too. The rest starts within a minute, at random, then one image every 2.5 s or so, the round's songs first, the
+    logos last: about 8 minutes of the page open. Hundreds of phones open together at the doors, on the mobile cells the
+    laptop's hotspot and the card payments are on; all at once, 400 were 2 GB in the first minute.
+  - **What's on screen never waits for it**: an `<img>` asks for itself, and what the screen fetched costs the trickle
+    nothing (the HTTP cache). The order comes from the printed cards and the round's public side, so nothing a phone
+    fetches tells the next song.
+  - **The page drives it, not the worker**, which a browser stops soon after its last event. A page put away pauses, and
+    goes on from what it has when it shows or opens again; an image that fails is tried again later, after the others.
+    Nothing is fetched while the phone asks to save data.
+  - 2026: 135 covers, 2.0 MB as JPEG XL (3.5 MB as JPEG), and 92 logos, 2.4 MB (4.6 MB as PNG), once a night.
 - **A new deploy reaches every open phone by itself** (the user, 5 Dec 2026: "if they have to reload the site, they must
   do it … ALL phones must get the update as soon as possible, even if the players dont refresh the screen"). The deploy
   stamps each page with its build (`<meta name="quina-build">`: an id of its files, the player's worker and covers

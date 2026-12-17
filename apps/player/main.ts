@@ -8,9 +8,10 @@ import { mount } from 'svelte';
 import { loadCatalog } from '../../packages/ui/data/catalog.ts';
 import App from './App.svelte';
 import { SongPush } from './device/song-push.svelte.ts';
-import { precacheNightMedia, savingData, showsJxl } from './device/precache.ts';
+import { keepNightImages, showsJxl } from './device/precache.ts';
 import { playerCovers } from './device/covers.ts';
-import { nightMediaUrls } from './logic/precache.ts';
+import { roundSongs } from './logic/drum.ts';
+import { nightImages, type NightImageList } from './logic/precache.ts';
 import { PlayerApp } from './model.svelte.ts';
 import { PLAYER_CONFIG } from './config.ts';
 import { watchReducedMotion } from './device/screen.ts';
@@ -20,7 +21,7 @@ import { wireTouchSounds } from '../../packages/ui/sounds/delegate.ts';
 import { registerTouchSounds } from '../../packages/ui/sounds/touch.ts';
 import { CloudFeed, defaultFeedBase } from './feed/cloud-feed.ts';
 import { chooseFeed, type FeedChoice, type PlayerFeed } from './feed/feed.ts';
-import { CARD_PRICES_PATH } from '@quina/protocol';
+import { CARD_PRICES_PATH, DEFAULT_SIDE } from '@quina/protocol';
 import { DEFAULT_CLEANUP, browserCleanupEnv, cleanupLegacy } from './logic/cleanup.ts';
 import { watchUpdates } from './device/updates.ts';
 import { saveAfterUpdate, takeAfterUpdate, type AfterUpdate } from './logic/update-restore.ts';
@@ -107,17 +108,28 @@ function whenIdle(run: () => void): void {
 }
 
 /**
- * The night's images kept by the worker in the background (logic/precache.ts): once the catalog has loaded and the plan
- * has come (within a minute of the idle moment), in the format this browser shows.
+ * The night's images kept in the background (logic/precache.ts: which and how slowly), in the format this browser shows.
+ * The lists are made again only when the cards, the plan, the round or the phone's cards change.
  */
-async function precacheWhenReady(app: PlayerApp): Promise<void> {
-  if (savingData()) return;
-  // The format the covers' <picture> picks (App.svelte's provider: JPEG XL is offered only off the laptop's own pages).
+async function precacheWhenIdle(app: PlayerApp): Promise<void> {
   const covers = playerCovers();
+  // The format the covers' <picture> picks (App.svelte's provider: JPEG XL is offered only off the laptop's own pages).
   const jxl = covers.jxl && (await showsJxl());
-  for (let tries = 0; tries < 12 && !(app.catalog && app.plan); tries++) await new Promise((resolve) => setTimeout(resolve, 5_000));
-  if (!app.catalog) return;
-  await precacheNightMedia(nightMediaUrls({ catalog: app.catalog, plan: app.plan, ownCards: app.data.cards.map((c) => c.id), covers, jxl }));
+  let made: { of: readonly unknown[]; list: NightImageList } | null = null;
+  const wanted = (): NightImageList | null => {
+    const { catalog, plan, data } = app;
+    if (!catalog) return null;
+    // The round being introduced, coming after a Break or in play; before the night, its first.
+    const planned = plan?.rounds.find((r) => r.number === (app.state?.interval?.nextRound ?? plan.rounds[0]?.number));
+    const round = app.state?.intro ?? (app.state?.interval ? null : app.round) ?? planned ?? null;
+    const of = [catalog, plan, data.cards, round?.cardType, round?.side];
+    if (made === null || made.of.some((value, i) => value !== of[i])) {
+      const songs = round?.cardType === undefined ? [] : roundSongs(catalog, round.cardType, round.side ?? DEFAULT_SIDE);
+      made = { of, list: nightImages({ catalog, plan, ownCards: data.cards.map((c) => c.id), roundSongs: songs, covers, jxl }) };
+    }
+    return made.list;
+  };
+  await keepNightImages({ wanted, all: () => (app.plan ? wanted() : null) });
 }
 
 /**
@@ -235,7 +247,7 @@ async function main(): Promise<void> {
     });
     if (builds.last) builds.watch?.served(builds.last);
     // The covers and logos in the background, so none shows loading the first time (the user, 4 Dec 2026).
-    whenIdle(() => void precacheWhenReady(app));
+    whenIdle(() => void precacheWhenIdle(app));
   }
 }
 
