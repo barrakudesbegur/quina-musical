@@ -19,7 +19,7 @@ const setRow = (json: unknown) =>
 const dropCache = () => caches.default.delete(new Request(URL_));
 
 /** comandes's menu as the fake answers it, and how many times it was asked; `status` other than 200 fails it. */
-const comandes = { menu: MENU as Menu, status: 200, asked: 0 };
+const comandes = { menu: MENU as Menu, status: 200, asked: 0, takesMs: 0 };
 
 /** The menu with one entry changed. */
 const withEntry = (id: string, change: (e: MenuEntry) => MenuEntry): Menu => ({ ...MENU, entries: MENU.entries.map((e) => (e.id === id ? change(e) : e)) });
@@ -28,6 +28,7 @@ beforeEach(() => {
   comandes.menu = MENU;
   comandes.status = 200;
   comandes.asked = 0;
+  comandes.takesMs = 0;
   const realFetch = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -36,6 +37,7 @@ beforeEach(() => {
     comandes.asked++;
     expect(url.pathname).toBe(`/v1/events/${IDS.assaig}/menu`);
     expect(request.headers.get('comandes-client')).toBe(IDS.clientKey);
+    if (comandes.takesMs > 0) await new Promise((resolve) => setTimeout(resolve, comandes.takesMs));
     return comandes.status === 200 ? Response.json(comandes.menu) : Response.json({ type: 'about:blank', title: 'down', status: comandes.status }, { status: comandes.status });
   });
 });
@@ -94,6 +96,26 @@ describe('GET /card-prices.json, from comandes', () => {
     const down = await prices();
     expect(down.status).toBe(502);
     expect(down.headers.get('cache-control')).toBe('no-store');
+    comandes.status = 200;
+    expect((await prices()).body).toEqual({ linked: true, prices: { normal: 1500, especial: 500 } });
+    expect(comandes.asked).toBe(2);
+  });
+
+  it('a room asking at once, with nothing at the edge: comandes is asked once and everyone gets its price', async () => {
+    await setRow(ON);
+    comandes.takesMs = 100;
+    const room = await Promise.all(Array.from({ length: 60 }, () => prices()));
+    expect(room.every((r) => r.status === 200 && r.body?.linked === true && r.body.prices.normal === 1500)).toBe(true);
+    expect(comandes.asked).toBe(1);
+  });
+
+  it('a room asking at once while comandes is down: no price for anyone, nothing kept, and the next ask reads again', async () => {
+    await setRow(ON);
+    comandes.takesMs = 100;
+    comandes.status = 503;
+    const room = await Promise.all(Array.from({ length: 20 }, () => prices()));
+    expect(room.every((r) => r.status === 502 && r.headers.get('cache-control') === 'no-store')).toBe(true);
+    expect(comandes.asked).toBe(1);
     comandes.status = 200;
     expect((await prices()).body).toEqual({ linked: true, prices: { normal: 1500, especial: 500 } });
     expect(comandes.asked).toBe(2);

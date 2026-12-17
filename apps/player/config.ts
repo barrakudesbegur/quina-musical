@@ -44,10 +44,11 @@ export const PLAYER_CONFIG = Object.freeze({
   tickMs: 250,
   /**
    * The cards' prices on comandes (packages/ui/data/card-prices.ts, the cloud's /card-prices.json): asked as the Break
-   * page shows and at every round's change, and every `refreshMs` only while the Break page shows (the cloud's edge keeps
-   * them 30 s); an answer older than `maxAgeMs` shows no price rather than an old one.
+   * page shows and every `refreshMs` while it does (the cloud's edge keeps them 30 s); an answer older than `maxAgeMs`
+   * shows no price rather than an old one. As a Break begins, each phone asks at a random moment of its first
+   * `spreadMs`: 400 phones are some 130 a second instead of all in the same quarter of one.
    */
-  cardPrices: { refreshMs: 15_000, maxAgeMs: 60_000 },
+  cardPrices: { refreshMs: 15_000, maxAgeMs: 60_000, spreadMs: 3_000 },
   /** Animations: at most this many elements animate at once on a phone (ui/ANIMATIONS.md budget). */
   maxAnimated: 24,
   markStaggerMs: 80,

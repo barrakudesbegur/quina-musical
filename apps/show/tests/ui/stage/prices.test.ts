@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readCardPrices } from '@quina/protocol';
-import { cardPriceOf, pricesDue, pricesNow } from '../../../../../packages/ui/data/card-prices.ts';
+import { cardPriceOf, CardPricesFeed, pricesAskAt, pricesNow } from '../../../../../packages/ui/data/card-prices.ts';
 import { STAGE } from '../../../../stage/config.ts';
 
 test("/card-prices.json as the cloud answers it, and nothing else", () => {
@@ -35,12 +35,34 @@ test("a type's price is comandes's, for the types comandes sells; none without c
   assert.equal(cardPriceOf(null, 'normal'), null);
 });
 
-test('the phone asks only as its Break page shows, at a round change, and every refreshMs while the page shows', () => {
-  const base = { shown: true, wasShown: true, round: 3, lastRound: 3, nowMs: 100_000, askedAtMs: 95_000, refreshMs: 15_000 };
-  assert.equal(pricesDue(base), false, 'showing, asked 5 s ago');
-  assert.equal(pricesDue({ ...base, askedAtMs: 85_000 }), true, 'showing, asked 15 s ago');
-  assert.equal(pricesDue({ ...base, wasShown: false }), true, 'the page has just come into view');
-  assert.equal(pricesDue({ ...base, shown: false, askedAtMs: 0 }), false, 'not showing: no poll');
-  assert.equal(pricesDue({ ...base, shown: false, round: 4 }), true, "a round's change, page or not");
-  assert.equal(pricesDue({ ...base, shown: false, lastRound: null }), true, 'the first round heard');
+test('the phone asks only while its Break page shows: at once, or somewhere in the first seconds of a Break', () => {
+  const base = { shown: true, askAtMs: null, nowMs: 100_000, roomMs: null, spreadMs: 3_000, random: 0.5 };
+  assert.equal(pricesAskAt(base), 100_000, 'the page has just come into view');
+  assert.equal(pricesAskAt({ ...base, roomMs: 40_000 }), 100_000, 'back on a phone in the middle of a Break');
+  assert.equal(pricesAskAt({ ...base, roomMs: 200 }), 101_500, 'the Break has just begun, for the whole room');
+  assert.equal(pricesAskAt({ ...base, askAtMs: 112_000, roomMs: 200 }), 112_000, 'showing: the moment chosen stands');
+  assert.equal(pricesAskAt({ ...base, shown: false, askAtMs: 112_000 }), null, 'not showing: no ask');
+});
+
+test('a room of 400 as a Break begins: spread over the seconds, never all at once', () => {
+  const at = Array.from({ length: 400 }, (_, i) => pricesAskAt({ shown: true, askAtMs: null, nowMs: 0, roomMs: 100, spreadMs: 3_000, random: i / 400 }) as number);
+  const most = Math.max(...at.map((t) => at.filter((u) => u >= t && u < t + 1_000).length));
+  assert.ok(most <= 134, String(most));
+});
+
+test('settle drops an answer gone too old without asking for another', async () => {
+  const realFetch = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = (async () => (asked++, Response.json({ linked: true, prices: { normal: 1500, especial: 500 } }))) as typeof fetch;
+  try {
+    const feed = new CardPricesFeed('/card-prices.json', { refreshMs: 15_000, maxAgeMs: 20 }, () => {});
+    await feed.refresh();
+    assert.equal(cardPriceOf(feed.prices, 'normal'), 1500);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    feed.settle();
+    assert.equal(feed.prices, null);
+    assert.equal(asked, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

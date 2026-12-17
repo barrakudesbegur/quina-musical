@@ -4,7 +4,8 @@
 // link is connected to) is the one source: card-types.json's price rules only set comandes's
 // prices (the cloud, D403), never a screen's. An answer is used for `maxAgeMs` after it came, so a cloud or a comandes
 // that stops answering (no internet at the venue) leaves no price on screen rather than an old one. The projector asks
-// on a timer (`start`); the phone only while its Break page shows a price, and at a round's change (`refresh`).
+// on a timer (`start`); the phone only while its Break page shows a price (`refresh`), and as a Break begins for the
+// whole room, each phone a little later than the last (`pricesAskAt`).
 import { CARD_ENTRY_TYPES, readCardPrices, type CardPrices } from '@quina/protocol';
 
 export interface CardPricesTiming {
@@ -29,12 +30,20 @@ export function cardPriceOf(prices: CardPrices | null, type: string): number | n
 }
 
 /**
- * Whether a screen that asks only when it must (the phone) should ask now: as the page with a price comes into view, at
- * every round's change (comandes's prices move with the rounds, D403), and every `refreshMs` while that page shows. Pure.
+ * When a screen that asks only while it shows a price (the phone) asks next (ms), or null while it doesn't show.
+ * `askAtMs` is the last answer of this (null: it wasn't showing): it stands until the caller asks, and then moves it on by
+ * `refreshMs`. As the page comes into view it asks at once; but when a Break has just begun (`roomMs` ago, under
+ * `spreadMs`), every phone's page came into view in the same instant, so each waits a random part of `spreadMs`.
+ * `random` is 0..1. Pure.
+ *
+ * Nothing at a round's change by itself: no page shows a price then, and an answer from then is too old (`maxAgeMs`) by
+ * the next Break.
  */
-export function pricesDue(input: { shown: boolean; wasShown: boolean; round: number | null; lastRound: number | null; nowMs: number; askedAtMs: number; refreshMs: number }): boolean {
-  const { shown, wasShown, round, lastRound, nowMs, askedAtMs, refreshMs } = input;
-  return round !== lastRound || (shown && (!wasShown || nowMs - askedAtMs >= refreshMs));
+export function pricesAskAt(input: { shown: boolean; askAtMs: number | null; nowMs: number; roomMs: number | null; spreadMs: number; random: number }): number | null {
+  const { shown, askAtMs, nowMs, roomMs, spreadMs, random } = input;
+  if (!shown) return null;
+  if (askAtMs !== null) return askAtMs;
+  return roomMs !== null && roomMs < spreadMs ? nowMs + random * spreadMs : nowMs;
 }
 
 /** What the screen shows now: the last answer while it's fresh, else none. Pure. */
@@ -48,8 +57,6 @@ export class CardPricesFeed {
   private shown: CardPrices | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private asking = false;
-  /** When it last asked (ms, `Date.now()`), or −∞. */
-  askedAtMs = Number.NEGATIVE_INFINITY;
   private readonly url: string;
   private readonly timing: CardPricesTiming;
   private readonly onChange: () => void;
@@ -81,7 +88,6 @@ export class CardPricesFeed {
     this.settle();
     if (!this.asking) {
       this.asking = true;
-      this.askedAtMs = Date.now();
       try {
         const response = await fetch(this.url, { cache: 'no-store' });
         const prices = response.ok ? readCardPrices(await response.json()) : null;
@@ -95,8 +101,9 @@ export class CardPricesFeed {
     this.settle();
   }
 
-  /** What shows now (the last answer while fresh), telling `onChange` when it changed. */
-  private settle(): void {
+  /** What shows now (the last answer while fresh), telling `onChange` when it changed: called by itself, it drops an
+   * answer gone too old without asking for another yet. */
+  settle(): void {
     const now = pricesNow(this.heard, Date.now(), this.timing.maxAgeMs);
     if (JSON.stringify(now) === JSON.stringify(this.shown)) return;
     this.shown = now;

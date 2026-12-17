@@ -51,7 +51,7 @@ import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf, introLook } from './logic/break.ts';
 import { heardBeat, pulseGrid, songBeat } from './logic/beat.ts';
 import { BeatPulse } from './device/pulse.svelte.ts';
-import { CardPricesFeed, pricesDue } from '../../packages/ui/data/card-prices.ts';
+import { CardPricesFeed, pricesAskAt } from '../../packages/ui/data/card-prices.ts';
 import type { CardPrices } from '@quina/protocol';
 import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markKeys, plannedStarts, roundKindOf, viewPlan } from './logic/view.ts';
 import { songsOnCards, yourSongOf } from './logic/your-song.ts';
@@ -248,8 +248,8 @@ export class PlayerApp {
   cardPrices = $state.raw<CardPrices | null>(null);
   private readonly prices: CardPricesFeed | null;
   /** The Break page was showing at the last step, and the round then (`stepPrices`). */
-  private pricesShown = false;
-  private pricesRound: number | null = null;
+  /** When the Break page asks for the prices next, or null while it doesn't show (pricesAskAt). */
+  private pricesAskAtMs: number | null = null;
   breakPage = $derived(breakPageOf(this.state, this.plan, this.catalog, this.data.cards, this.cardPrices));
   /** A round's Intro, before its Shuffle (the presenters speaking): the first round keeps the welcome, the others the
    *  Break page (logic/break.ts introLook); null otherwise. */
@@ -892,18 +892,21 @@ export class PlayerApp {
   }
 
   /**
-   * The cards' prices are asked only when they can change or show: as the Break page shows (it carries the coming
-   * round's), at every round's change (comandes's prices move with the rounds, D403), and every `refreshMs` while the
-   * Break page shows on a visible page. No constant poll otherwise.
+   * The cards' prices are asked only while they can show: as the Break page shows (it carries the coming round's), and
+   * every `refreshMs` while it shows on a visible page. As a Break begins, the whole room's pages show at once, so each
+   * phone waits a random part of `spreadMs` (pricesAskAt); a price heard before that and too old by now goes at once.
    */
   private stepPrices(): void {
     if (!this.prices) return;
+    const { refreshMs, spreadMs } = PLAYER_CONFIG.cardPrices;
     const shown = this.breakPage !== null && !this.hidden;
-    const round = this.round?.number ?? null;
-    const due = pricesDue({ shown, wasShown: this.pricesShown, round, lastRound: this.pricesRound, nowMs: Date.now(), askedAtMs: this.prices.askedAtMs, refreshMs: PLAYER_CONFIG.cardPrices.refreshMs });
-    this.pricesShown = shown;
-    this.pricesRound = round;
-    if (due) void this.prices.refresh();
+    const sinceMs = this.state?.interval?.sinceMs;
+    const nowMs = Date.now();
+    if (shown && this.pricesAskAtMs === null) this.prices.settle();
+    this.pricesAskAtMs = pricesAskAt({ shown, askAtMs: this.pricesAskAtMs, nowMs, roomMs: sinceMs === undefined ? null : this.cloudNow - sinceMs, spreadMs, random: Math.random() });
+    if (this.pricesAskAtMs === null || nowMs < this.pricesAskAtMs) return;
+    this.pricesAskAtMs = nowMs + refreshMs;
+    void this.prices.refresh();
   }
 
   /**

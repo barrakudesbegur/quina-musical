@@ -5,10 +5,12 @@ import { CARD_PRICES_MAX_AGE_S, CARD_PRICES_PATH, ORDERING_CONFIG_MAX_AGE_S, ORD
 import type { LinkAnswer, LinkSave, OrderingStatus } from './api.ts';
 import { readCappedBody } from './body.ts';
 import { cardEntryPrices } from './comandes.ts';
+import { ORDERING } from './config.ts';
 import { devHostsOf } from './link.ts';
 import { PublicConfigStore } from './public-config-store.ts';
 import { servedConfig, type PublicOrderingConfig } from './public-config.ts';
 import type { OrderingRouteName } from './route-table.ts';
+import { SharedReads, type SharedAnswer } from './shared-read.ts';
 
 /** What these handlers call on the edition's GameRoom (its stub, game-room.ts › ordering through comandes). */
 export interface OrderingRoomRpc {
@@ -30,6 +32,8 @@ export interface OrderingConfigEnv {
 
 /** Admin's link is a few hundred bytes. */
 const MAX_LINK_BYTES = 4096;
+/** The phones' two public reads, each read once for all who ask meanwhile. Those waiting give up only past comandes's own time limit. */
+const READS = new SharedReads(ORDERING.requestTimeoutMs + 1_000);
 
 export async function orderingRoute(name: OrderingRouteName, request: Request, env: OrderingConfigEnv, ctx: ExecutionContext, room: OrderingRoomRpc): Promise<Response> {
   switch (name) {
@@ -42,7 +46,14 @@ export async function orderingRoute(name: OrderingRouteName, request: Request, e
       const body = await readJson(request);
       if (!body.ok) return json({ ok: false, issues: [body.issue] }, 400);
       const saved = await room.setOrderingLink(body.value);
-      if (saved.ok) ctx.waitUntil(caches.default.delete(configCacheKey(request)));
+      if (saved.ok) {
+        // Both follow the link: a read of the old one still under way is never kept either.
+        for (const path of [ORDERING_CONFIG_PATH, CARD_PRICES_PATH]) {
+          const key = edgeKey(request, path);
+          READS.forget(key.url);
+          ctx.waitUntil(caches.default.delete(key));
+        }
+      }
       return json(saved, saved.ok ? 200 : 400);
     }
     case 'orderingSync':
@@ -55,32 +66,49 @@ export async function orderingRoute(name: OrderingRouteName, request: Request, e
 }
 
 /**
+ * A public file of the phones': this data centre's copy, else read once for everyone asking meanwhile (shared-read.ts)
+ * and kept if it's a 200. One cache entry whatever the query string, so a query can't make the edge miss.
+ */
+async function atEdge(request: Request, ctx: ExecutionContext, path: string, read: () => Promise<SharedAnswer>, late: SharedAnswer): Promise<Response> {
+  const key = edgeKey(request, path);
+  const cached = await caches.default.match(key);
+  if (cached) return cached;
+  const answer = await READS.get(key.url, read, {
+    keep: (kept) => caches.default.put(key, new Response(kept.body, { status: kept.status, headers: kept.headers })),
+    late,
+    waitUntil: (promise) => {
+      ctx.waitUntil(promise);
+    },
+  });
+  return new Response(answer.body, { status: answer.status, headers: answer.headers });
+}
+
+const edgeKey = (request: Request, path: string): Request => new Request(new URL(path, request.url).toString());
+
+const CONFIG_FAILED: SharedAnswer = {
+  status: 503,
+  body: 'the ordering config could not be read now: try again',
+  headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '5' },
+};
+
+/**
  * GET /ordering.json: hundreds of phones open the player on the night, so it is kept in the edge's cache (the Cache API,
  * per data centre, on the custom domain) for ORDERING_CONFIG_MAX_AGE_S, as phones keep it, and a miss reads
- * D1's row (one row read), never the GameRoom. No row yet is ordering off. D1 failing is 503, never cached, so a phone
+ * D1's row (one row read, shared by those asking meanwhile), never the GameRoom. No row yet is ordering off. D1 failing is 503, never cached, so a phone
  * keeps the config it has rather than hiding the bar corner. A saved link drops this data centre's copy at once (the
  * tech's, likely the venue's too), after the GameRoom has written the row; elsewhere it follows within that time.
  */
-async function orderingConfig(request: Request, env: OrderingConfigEnv, ctx: ExecutionContext): Promise<Response> {
-  const key = configCacheKey(request);
-  const cached = await caches.default.match(key);
-  if (cached) return cached;
-  let stored: PublicOrderingConfig | null;
-  try {
-    stored = await new PublicConfigStore(env.ORDERING_DB).read();
-  } catch (error) {
-    console.error(`GET ${ORDERING_CONFIG_PATH}: D1's ordering_config could not be read: ${error instanceof Error ? error.message : String(error)}`);
-    return new Response('the ordering config could not be read now: try again', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '5' } });
-  }
-  const response = new Response(JSON.stringify(servedConfig(stored, env.VAPID_PUBLIC_KEY)), {
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': `public, max-age=${String(ORDERING_CONFIG_MAX_AGE_S)}`,
-      'x-content-type-options': 'nosniff',
-    },
-  });
-  ctx.waitUntil(caches.default.put(key, response.clone()));
-  return response;
+function orderingConfig(request: Request, env: OrderingConfigEnv, ctx: ExecutionContext): Promise<Response> {
+  const read = async (): Promise<SharedAnswer> => {
+    try {
+      const stored = await new PublicConfigStore(env.ORDERING_DB).read();
+      return publicJson(servedConfig(stored, env.VAPID_PUBLIC_KEY), 200, ORDERING_CONFIG_MAX_AGE_S);
+    } catch (error) {
+      console.error(`GET ${ORDERING_CONFIG_PATH}: D1's ordering_config could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      return CONFIG_FAILED;
+    }
+  };
+  return atEdge(request, ctx, ORDERING_CONFIG_PATH, read, CONFIG_FAILED);
 }
 
 /**
@@ -88,49 +116,41 @@ async function orderingConfig(request: Request, env: OrderingConfigEnv, ctx: Exe
  * card-prices.ts; comandes.ts cardEntryPrices), so the projector shows the bar's prices (the user, 4 Dec 2026: "make sure
  * they use the prices from comandes"). Same origin only: the laptop's screens ask their relay, which forwards here
  * (apps/show/relay/card-prices.ts). Kept in the edge's cache for CARD_PRICES_MAX_AGE_S,
- * so the projectors and the show page ask comandes about twice a minute per data centre at most; no link (D1's row, as
+ * so the phones, the projectors and the show page ask comandes about twice a minute per data centre, and a room asking
+ * as a Break begins asks it once (shared-read.ts); no link (D1's row, as
  * /ordering.json reads it) is `linked: false`. D1 or comandes failing is 502, never cached: a screen then shows no price
  * rather than an old one (apps/stage/prices.ts).
  */
-async function cardPrices(request: Request, env: OrderingConfigEnv, ctx: ExecutionContext): Promise<Response> {
-  const key = new Request(new URL(CARD_PRICES_PATH, request.url).toString());
-  const cached = await caches.default.match(key);
-  if (cached) return cached;
-  let stored: PublicOrderingConfig | null;
-  try {
-    stored = await new PublicConfigStore(env.ORDERING_DB).read();
-  } catch (error) {
-    console.error(`GET ${CARD_PRICES_PATH}: D1's ordering_config could not be read: ${error instanceof Error ? error.message : String(error)}`);
-    return publicJson({ error: 'the ordering link could not be read now' }, 502, null);
-  }
-  let body: CardPrices;
-  if (stored?.enabled === true) {
-    const read = await cardEntryPrices(fetch, stored, devHostsOf(env));
-    if (!read.ok) {
-      console.error(`GET ${CARD_PRICES_PATH}: comandes's menu: ${read.error}`);
-      return publicJson({ error: 'comandes could not be read now' }, 502, null);
+function cardPrices(request: Request, env: OrderingConfigEnv, ctx: ExecutionContext): Promise<Response> {
+  const read = async (): Promise<SharedAnswer> => {
+    let stored: PublicOrderingConfig | null;
+    try {
+      stored = await new PublicConfigStore(env.ORDERING_DB).read();
+    } catch (error) {
+      console.error(`GET ${CARD_PRICES_PATH}: D1's ordering_config could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      return publicJson({ error: 'the ordering link could not be read now' }, 502, null);
     }
-    body = { linked: true, prices: read.prices };
-  } else body = { linked: false };
-  const response = publicJson(body, 200, CARD_PRICES_MAX_AGE_S);
-  ctx.waitUntil(caches.default.put(key, response.clone()));
-  return response;
+    if (stored?.enabled !== true) return publicJson({ linked: false } satisfies CardPrices, 200, CARD_PRICES_MAX_AGE_S);
+    const prices = await cardEntryPrices(fetch, stored, devHostsOf(env));
+    if (prices.ok) return publicJson({ linked: true, prices: prices.prices } satisfies CardPrices, 200, CARD_PRICES_MAX_AGE_S);
+    console.error(`GET ${CARD_PRICES_PATH}: comandes's menu: ${prices.error}`);
+    return publicJson({ error: 'comandes could not be read now' }, 502, null);
+  };
+  return atEdge(request, ctx, CARD_PRICES_PATH, read, publicJson({ error: 'comandes did not answer in time' }, 502, null));
 }
 
 /** A public answer; `maxAgeS` null: never kept. */
-function publicJson(body: unknown, status: number, maxAgeS: number | null): Response {
-  return new Response(JSON.stringify(body), {
+function publicJson(body: unknown, status: number, maxAgeS: number | null): SharedAnswer {
+  return {
     status,
+    body: JSON.stringify(body),
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': maxAgeS === null ? 'no-store' : `public, max-age=${String(maxAgeS)}`,
       'x-content-type-options': 'nosniff',
     },
-  });
+  };
 }
-
-/** One cache entry whatever the query string, so a query can't make the edge miss. */
-const configCacheKey = (request: Request): Request => new Request(new URL(ORDERING_CONFIG_PATH, request.url).toString());
 
 async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; issue: string }> {
   const body = await readCappedBody(request, MAX_LINK_BYTES);
