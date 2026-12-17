@@ -569,7 +569,7 @@ export function blockNotice(block: OrderingBlock | null, status: PublicEvent['st
   if (block === null) return null;
   switch (block.kind) {
     case 'orderingPaused':
-      return { text: O.paused, look: 'paused' };
+      return { text: block.message ?? O.paused, look: 'paused' };
     case 'eventNotOpen':
       return { text: closedText(status === 'draft' ? 'before' : status === 'closed' ? 'after' : 'unknown'), look: 'closed' };
     default:

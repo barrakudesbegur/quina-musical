@@ -296,6 +296,7 @@ test('a refusal → what the Cistella shows (§ 3.4): the words, the limits, the
 test('notices before any tap: the bar paused or not open, and a changed price', () => {
   assert.equal(blockNotice(null, 'open'), null);
   assert.deepEqual(blockNotice({ kind: 'orderingPaused' }, 'open'), { text: O.paused, look: 'paused' });
+  assert.deepEqual(blockNotice({ kind: 'orderingPaused', message: 'Obrim a les 17:00.' }, 'open'), { text: 'Obrim a les 17:00.', look: 'paused' }, "comandes's own words, as the Menú shows them");
   assert.deepEqual(blockNotice({ kind: 'eventNotOpen' }, 'draft'), { text: 'La barra encara no ha obert.', look: 'closed' });
   assert.deepEqual(blockNotice({ kind: 'eventNotOpen' }, 'closed'), { text: 'La barra ha tancat. Gràcies!', look: 'closed' });
   const dearer = menuOf({ ...cervesa, variants: [{ id: 'var_cervesa', name: 'Cervesa', priceCents: 300 }] });
