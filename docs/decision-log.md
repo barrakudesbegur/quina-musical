@@ -3449,3 +3449,7 @@ By: the user. Source: the user's message of 17 Dec to the Orchestrator. Closes: 
 ### D607 · The hooks are reviewed now · 2026-12-17 · Active; being built, not done
 The user: "hooks are worth doing now". The user reviews this year's hooks (U14) before the night. To make it faster, the quick-review mode (U56's (a)) and a playground to hear the transitions are being built. Every song keeps playing on its provisional hook until its own is approved. After the review the songs are prepared again, go up to R2, and both laptops download them.
 By: the user. Source: the user's message of 17 Dec to the Orchestrator. Builds on: D227. Lives in: open-questions.md › U14, U56; timeline.md; requirements/songs-and-cards.md › Hooks.
+
+### D608 · PAYCOMET is dropped; phones pay through Redsys, with Stripe behind it · 2026-12-17 · Active
+The user decided it in comandes's session, because of PAYCOMET's fixed monthly fee. No event ever used it. In quina nothing that players read names it. The contract's `paycomet` values and the player's code for them stay until comandes removes them in January; its session sends the diff first.
+By: the user, relayed by the comandes session on 17 Dec. Amends: the PAYCOMET half of P6. Lives in: apps/player/ordering (logic/bank-pay.ts).

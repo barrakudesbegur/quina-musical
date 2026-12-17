@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D608**, **U304**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D609**, **U304**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -30,7 +30,8 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
 - **The user's answers of 17 Dec, afternoon (D605–D607):** no rehearsal on 22 Dec, tonight's is the rehearsal, and the real equipment is tested in the venue on the morning of 27 Dec, by the rewritten docs/night-runbook.md; the prints are finished; the hooks are reviewed now. Deploys go on.
 - **In flight (helpers, each in its worktree under .claude/worktrees/):** Mac app 0.1.22 with the swap fix (`mac-0122`; tagged only once the user is done with the app tonight); a load test of the deployed Worker (`loadtest`; run after the rehearsal, never during it); the presenters' script in the cheat sheet (`cheat-sheet`; the user sees it before it goes live); the hooks' quick review and the transition playground (`hook-tools`). The user reviews hooks in the worktree `hooks`, on port 5180: its override files are the user's work, to commit, never to reset.
 - **To fix before the night:** on a spare laptop, «Continua la partida» starts an empty Game (the show boots before the link copies the cloud's), or the morning's test if the spare ran one. Found by reading; the fix goes in 0.1.22; the runbook has a workaround.
-- **comandes, before the night:** production's «Quina Musical» is still a draft and starts at 20:00; the plan says 18:00. It must be opened before phones can order from it.
+- **comandes, before the night:** «Quina Musical» starts at 18:00 now (checked 17 Dec) and is still a draft. The comandes session suggests opening it on the morning of the 27th for the venue's test orders, then pausing customers' orders, with a message, until the doors at 17:00; the user hasn't said yet. The Menú shows that message today; the Cistella from our next cloud deploy (9748da07, worktree `cheat-sheet`).
+- **The hooks' timing bug:** 39 of 2026's 135 songs land in the wrong place in the live data, most marked half a beat off, #51 1.2 s early (tools/prep/steps/hooks.py, fixed in 9fb25b1f, worktree `hook-tools`). The real show gets it with the approved hooks: prep, an R2 push, the laptops' pull.
 - **Not proven:** no real Bizum payment from the player yet. When a customer's bank takes no Bizum requests, the veil says «Obrint Bizum…» and opens the bank's page; comandes saw only cards there, but from Cyprus, and Redsys may hide Bizum from abroad. The bank refuses a card after its third payment of the day.
 - **Waits for the user:** the prizes with no panera and Farmàcia Es Mirador's (the user, 17 Dec: "we'll check all prizes when the event gets closer"); whether vouchers show their amounts; Garatge Mediterrà's sticker, with the car above the name.
 - **Next Mac release:** 0.1.21's repertoire still names the temporary cards' folder; on this laptop the file in it is already the printed cards. Another laptop needs a release from main (or a media pull checked by its md5) before the night.
