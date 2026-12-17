@@ -193,8 +193,11 @@ export const STICKERS: Readonly<Record<string, StickerSpec>> = {
     details: { 5: 'none' }, // the leotard's neckline: its fill was a white band across the chest
     fillFirst: [1], // the body under the tutu, so the tutu's frills stay over the raised leg
     patches: [
-      body('the waist inside the tutu', 'M208 372L212 358L350 348L352 380L340 405L310 422L270 428L235 422L212 405Z'),
-      body('the standing leg under the tutu', 'M240 551L298 551L296 620L294 688L252 688L246 620Z', 0),
+      // the leotard (the user, 18 Dec: "the t-shirt and shoes should be white filled"), from the neckline to the tutu
+      white('the leotard', 'M224 303L272 327L316 281L356 360L352 380L340 405L310 422L270 430L235 422L212 405L198 360Z'),
+      body('the standing leg under the tutu', 'M240 551L298 551L296 620L294 684L252 684L246 620Z', 0),
+      white('the standing foot\'s shoe', 'M236 684L294 684L288 722L280 748L272 758L262 748L252 722Z'),
+      white('the raised foot\'s shoe', 'M356 571L395 637L334 640L318 610L334 574Z'),
     ],
   },
   // the same drawing as ballet, 20 units left and 16 up
@@ -203,8 +206,10 @@ export const STICKERS: Readonly<Record<string, StickerSpec>> = {
     details: { 5: 'none' },
     fillFirst: [1],
     patches: [
-      body('the waist inside the tutu', 'M188 356L192 342L330 332L332 364L320 389L290 406L250 412L215 406L192 389Z'),
-      body('the standing leg under the tutu', 'M220 535L278 535L276 604L274 672L232 672L226 604Z', 0),
+      white('the leotard', 'M204 287L252 311L296 265L336 344L332 364L320 389L290 406L250 414L215 406L192 389L178 344Z'),
+      body('the standing leg under the tutu', 'M220 535L278 535L276 604L274 668L232 668L226 604Z', 0),
+      white('the standing foot\'s shoe', 'M216 668L274 668L268 706L260 732L252 742L242 732L232 706Z'),
+      white('the raised foot\'s shoe', 'M336 555L375 621L314 624L298 594L314 558Z'),
     ],
   },
   bikini: { color: 'orange' },
