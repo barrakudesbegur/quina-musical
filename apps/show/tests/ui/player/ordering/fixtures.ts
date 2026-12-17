@@ -111,6 +111,17 @@ export function order(overrides: Record<string, unknown> = {}): Order {
   return OrderSchema.parse(wire);
 }
 
+/** A try on the bank's side (Redsys) for `awaitingWith`'s 5,00 €; `provider: undefined`: Stripe's. */
+export function bankTry(id: string, status: 'pending' | 'failed' | 'succeeded', extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const wire: Record<string, unknown> = { id, orderId: 'ord_7', method: 'customerPhone', provider: 'redsys', amountCents: 500, refundedCents: 0, status, createdAt: AT, ...extra };
+  for (const [key, value] of Object.entries(wire)) if (value === undefined) delete wire[key];
+  return wire;
+}
+
+/** `ord_7`, paying now, awaiting its payment, with these tries. */
+export const awaitingWith = (...payments: Record<string, unknown>[]): Order =>
+  order({ id: 'ord_7', status: 'awaitingPayment', paymentChoice: 'payNow', number: undefined, placedAt: undefined, customerId: 'cus_1', payments });
+
 export const TOKEN = 'ct_0123456789abcdefghjkmnpqrstvwxyz';
 export const TOKEN_2 = 'ct_zyxwvtsrqpnmkjhgfedcba9876543210';
 /** Customer proofs (comandes's test vectors: packages/contract/test/customer-proof.test.ts). */
@@ -181,6 +192,8 @@ export function fakeClient(answers: Partial<Record<keyof ComandesClient, unknown
     getOrder: (p: Record<string, unknown>) => answer('getOrder', p) as Promise<Answer<'getOrder'>>,
     cancelOrder: (p: Record<string, unknown>) => answer('cancelOrder', p) as Promise<Answer<'cancelOrder'>>,
     createOnlinePayment: (p: Record<string, unknown>) => answer('createOnlinePayment', p) as Promise<Answer<'createOnlinePayment'>>,
+    createPaymentRedirect: (p: Record<string, unknown>) => answer('createPaymentRedirect', p) as Promise<Answer<'createPaymentRedirect'>>,
+    requestBizumPayment: (p: Record<string, unknown>) => answer('requestBizumPayment', p) as Promise<Answer<'requestBizumPayment'>>,
     updateMenuEntry: (p: Record<string, unknown>) => answer('updateMenuEntry', p) as Promise<Answer<'updateMenuEntry'>>,
     streamEvent: stream('public'),
     streamCustomerOrders: stream('customer'),

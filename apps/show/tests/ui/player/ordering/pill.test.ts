@@ -252,3 +252,14 @@ test('a drawer covers the pill: the home keeps it as it was until the last drawe
   assert.deepEqual(coverPill(null, 0, 1, null), { pill: null }, 'no pill when the drawer came: none until the home shows');
   assert.equal(coverPill(null, 0, 0, 'making'), null);
 });
+
+test("a payment under way on the bank's side (P6): «Pagant» on its stripes, never «Per pagar»; confirmed here or placed, the order's own look", () => {
+  const waiting = parts([beer()], { status: 'awaitingPayment', number: undefined, placedAt: undefined, tickets: [] });
+  const still = pillView(waiting);
+  assert.deepEqual([still?.word, still?.color, still?.pattern], ['Per pagar', 'orange', null]);
+  const paying = pillView(waiting, { paying: true });
+  assert.deepEqual([paying?.moment, paying?.word, paying?.color, paying?.pattern, paying?.numberIcon], ['toPay', 'Pagant', 'orange', 'stripes', 'card-pay']);
+  assert.match(paying?.label ?? '', /pagant/u);
+  assert.equal(pillView(waiting, { paying: true, paidHere: true })?.word, 'En marxa');
+  assert.equal(pillView(parts([beer()]), { paying: true })?.word, 'En marxa');
+});

@@ -29,6 +29,7 @@ import {
   cardNeedsFix,
   payAction,
   payTroubleText,
+  bankActions,
   payOptions,
   priceNotice,
   refusalView,
@@ -474,4 +475,56 @@ test('the payment\u2019s trouble in «Com pagues?»: Stripe that didn\u2019t loa
   assert.equal(payTroubleText('off', null), null, 'paying at handover: Stripe isn\u2019t wanted, nothing to say');
   assert.equal(payTroubleText('loading', null), null);
   assert.equal(payTroubleText('ready', null), null);
+});
+
+// ---- paying on Redsys (P6; UX.md § 4.5, § 7.5) -------------------------------------------------------------------
+const BANK: Parameters<typeof bankActions>[0] = {
+  phase: { kind: 'idle' },
+  placing: null,
+  online: true,
+  block: null,
+  menuReady: true,
+  orderable: true,
+  cardIssue: false,
+  payment: 'payNow',
+  handoverReady: true,
+  waitS: 0,
+  bizum: true,
+  again: null,
+  totalCents: 1250,
+};
+const unpaidPhase = { kind: 'unpaid', orderId: 'ord_7', amountCents: 1250, failure: null } as const;
+
+test("the bank's buttons: Bizum over the card, or the one to the bank's page, each saying where it is paid", () => {
+  const card = { kind: 'go', label: 'Pagar amb targeta', sub: null };
+  assert.deepEqual(bankActions(BANK), { primary: { kind: 'go', label: 'Pagar 12,50\u00a0€ amb Bizum', sub: null }, card, line: O.bankWhere });
+  assert.deepEqual(bankActions({ ...BANK, bizum: false }), { primary: { kind: 'go', label: 'Demana i paga 12,50\u00a0€', sub: null }, card: null, line: O.bankWhereAll });
+  assert.deepEqual(bankActions({ ...BANK, bizum: false, phase: unpaidPhase }).primary, { kind: 'go', label: 'Paga · 12,50\u00a0€', sub: null });
+  assert.deepEqual(bankActions({ ...BANK, phase: unpaidPhase, again: 'retry' }).primary, { kind: 'go', label: O.bizumRetry, sub: 'Pagar 12,50\u00a0€ amb Bizum' }, 'the amount stays');
+  assert.deepEqual(bankActions({ ...BANK, phase: unpaidPhase, again: 'resend' }).primary, { kind: 'go', label: O.bizumResend, sub: 'Pagar 12,50\u00a0€ amb Bizum' });
+  assert.deepEqual(bankActions({ ...BANK, payment: 'atHandover' }), { primary: { kind: 'go', label: 'Demana · 12,50\u00a0€', sub: O.orderLaterSub }, card: null, line: null }, '«En rebre-ho» as ever');
+});
+
+test("the bank's buttons can't order: both refuse the same way, the card's in its own words; busy, the one tapped says it", () => {
+  const nowhere = bankActions({ ...BANK, handoverReady: false });
+  assert.deepEqual(nowhere.primary, { kind: 'blocked', label: O.placeNeeded, sub: 'Pagar 12,50\u00a0€ amb Bizum', missing: 'place' });
+  assert.deepEqual(nowhere.card, { kind: 'blocked', label: O.bankCard, sub: null, missing: 'place' });
+  assert.equal(bankActions({ ...BANK, online: false }).primary.kind, 'blocked');
+  const sending = bankActions({ ...BANK, phase: { kind: 'working', via: 'bizum', step: 'sending' } });
+  assert.deepEqual([sending.primary, sending.card?.kind], [{ kind: 'busy', label: O.sending }, 'go']);
+  const opening = bankActions({ ...BANK, phase: { kind: 'working', via: 'bank', step: 'leaving' } });
+  assert.deepEqual([opening.primary.kind, opening.card], ['go', { kind: 'busy', label: O.bankOpening }]);
+  assert.deepEqual(bankActions({ ...BANK, bizum: false, phase: { kind: 'working', via: 'bank', step: 'leaving' } }).primary, { kind: 'busy', label: O.bankOpening });
+  assert.deepEqual(bankActions({ ...BANK, placing: 'reconnecting', phase: { kind: 'working', via: 'bizum', step: 'sending' } }).primary, { kind: 'busy', label: O.reconnecting });
+  assert.deepEqual(bankActions({ ...BANK, phase: { kind: 'done', orderId: 'ord_7', paid: false } }).primary, { kind: 'done', label: O.sent });
+});
+
+test("«Com pagues?» by who takes the payments: the bank pays now too; `providerChanged` is no refusal to show", () => {
+  assert.equal(payOptions(EVENT, [], 500, undefined, { kind: 'bank', bizum: true }).now, true);
+  assert.equal(payOptions(withStripe, [], 500, undefined, { kind: 'none' }).now, false);
+  assert.equal(payOptions(EVENT, [], 40, undefined, { kind: 'bank', bizum: false }).nowMinimumCents, 50);
+  const changed = { kind: 'providerChanged', reason: 'switched' } as const;
+  const shown = refusalView(changed, { entry: () => '', variant: () => '', option: () => '' });
+  assert.deepEqual([shown.notice, shown.shake], [null, false]);
+  assert.equal(refusedLine(changed, []), null);
 });

@@ -1,11 +1,11 @@
 // The player's ordering store (apps/player/ordering/model.svelte.ts) with a fake comandes client: the cart kept per
 // event, placing an order (one request, one key across retries, the token kept with its cookie copy), paying now,
 // refusals, the optimistic cancel and its rollback, the customer stream (a skipped version reads the orders again),
-// the public stream, the table link, and the streams closing in the background.
+// the public stream, the table link, the streams closing in the background, and paying on Redsys (P6).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
-import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, cervesa, combinat, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
+import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, awaitingWith, bankTry, cervesa, combinat, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
 import { stickerSrc } from '../../../../../player/ordering/components/sticker.ts';
 import { initialPicks, pageIllustration, productGroups } from '../../../../../player/ordering/logic/product-page.ts';
 import { menuSections } from '../../../../../player/ordering/logic/menu-rows.ts';
@@ -562,4 +562,118 @@ test('the picker opening with no tables read (or a failed reading) reads them; a
   assert.equal(s.store.tableLabel, '🌵');
   s.store.savePlace('   ');
   assert.equal(s.destination(), null);
+});
+
+// ---- paying on Redsys (P6; UX.md § 7.5) --------------------------------------------------------------------------
+const RETURN = 'https://quina.barrakudesbegur.org/26/';
+const redirectTo = (url: string) => ({ provider: 'redsys', paymentId: 'pay_1', url, amountCents: 500, currency: 'eur' });
+const NEW_CUSTOMER = { customerId: 'cus_1', token: TOKEN, customerProof: PROOF };
+const payNow = { handover: { kind: 'pickup' as const }, paymentChoice: 'payNow' as const, customerName: null };
+
+test("an order for the bank names Redsys and where to come back, and answers with the bank's page; Stripe's order names neither", async () => {
+  const s = await started(setup({ createOrder: ok({ order: awaitingWith(bankTry('pay_1', 'pending')), customer: NEW_CUSTOMER, redirect: redirectTo('https://bank.test/1') }) }));
+  s.store.add(beer, 2);
+  const placed = await s.store.placeOrder(payNow, { bank: { returnUrl: RETURN } });
+  assert.ok(placed.ok);
+  assert.equal(placed.redirect?.url, 'https://bank.test/1');
+  assert.equal(placed.payment, null);
+  const sent = s.fake.named('createOrder')[0]?.params['order'] as Record<string, unknown>;
+  assert.equal(sent['paymentProvider'], 'redsys');
+  assert.equal(sent['returnUrl'], RETURN);
+  assert.equal(s.store.cart.length, 1, 'the cart stays until it is paid');
+  const stripe = await started(setup({ createOrder: ok({ order: awaitingWith(), customer: NEW_CUSTOMER }) }));
+  stripe.store.add(beer, 2);
+  await stripe.store.placeOrder(payNow);
+  const plain = stripe.fake.named('createOrder')[0]?.params['order'] as Record<string, unknown>;
+  assert.equal('paymentProvider' in plain || 'returnUrl' in plain, false);
+});
+
+test('the bank refused as the order is placed: nothing exists, Stripe takes the next try with a new key; switched, the event is read again', async () => {
+  const answers = [problem('paymentProviderChanged', { provider: 'stripe', reason: 'switched' }), ok({ order: awaitingWith(), customer: NEW_CUSTOMER })];
+  const s = await started(setup({ createOrder: answers }));
+  s.store.add(beer, 2);
+  const reads = s.fake.named('getEvent').length;
+  assert.deepEqual(await s.store.placeOrder(payNow, { bank: { returnUrl: RETURN } }), { ok: false, refusal: { kind: 'providerChanged', reason: 'switched' } });
+  assert.equal(s.store.bankFallback, true);
+  assert.equal(s.fake.named('getEvent').length, reads + 1);
+  assert.ok((await s.store.placeOrder(payNow)).ok);
+  const keys = s.fake.named('createOrder').map((call) => call.params['idempotencyKey']);
+  assert.notEqual(keys[0], keys[1]);
+  s.store.paymentSucceeded('ord_7');
+  assert.equal(s.store.bankFallback, false, 'the next order tries the bank again');
+});
+
+test("Bizum's request: sent, its deadline and the number are kept and the order read again; a lost connection repeats the same key", async () => {
+  const expiresAt = new Date(1_240_000).toISOString();
+  // comandes bumps the order's version at every payment try, so the copy read again is newer.
+  const asked = { ...awaitingWith(bankTry('pay_2', 'pending', { bizumRequest: true })), version: 2 };
+  const s = await started(
+    setup({
+      createOrder: ok({ order: awaitingWith(), customer: NEW_CUSTOMER }),
+      requestBizumPayment: [offline, ok({ outcome: 'sent', paymentId: 'pay_2', amountCents: 500, currency: 'eur', expiresAt })],
+      getOrder: ok(asked),
+    }),
+  );
+  s.store.add(beer, 2);
+  await s.store.placeOrder(payNow, { bank: { returnUrl: RETURN } });
+  s.store.bankReturned('ord_7', 'ko');
+  assert.deepEqual(await s.store.requestBizum('ord_7', '+34600000001', RETURN), { kind: 'wait', paymentId: 'pay_2', expiresAtMs: 1_240_000 });
+  const calls = s.fake.named('requestBizumPayment');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0]?.params['idempotencyKey'], calls[1]?.params['idempotencyKey']);
+  assert.equal(calls[0]?.params['phone'], '+34600000001');
+  assert.equal(s.store.bizumPhoneNow(), '+34600000001');
+  assert.deepEqual(s.store.bankReturns, {}, 'an older return has nothing left to say');
+  const now = s.store.order('ord_7');
+  assert.ok(now);
+  assert.deepEqual(s.store.bankViewOf(now, 1_100_000), { kind: 'waiting', deadlineMs: 1_240_000 });
+  assert.equal(s.store.payingKey(1_100_000), 'ord_7', '«Pagant» on the pill');
+  assert.equal(s.store.payingKey(1_240_000), '');
+  // Another visit on this phone: the number is still there; «Oblida'l» drops it.
+  const again = setup({}, { storage: s.storage, cookies: s.cookies });
+  assert.equal(again.store.bizumPhoneNow(1_100_000), '+34600000001');
+  again.store.forgetPhone();
+  assert.equal(setup({}, { storage: s.storage }).store.bizumPhoneNow(1_100_000), null);
+});
+
+test("no Bizum on that number keeps nothing; an existing order's bank says to use Stripe; one that moved on is read again", async () => {
+  const s = await started(
+    setup({
+      createOrder: ok({ order: awaitingWith(), customer: NEW_CUSTOMER }),
+      requestBizumPayment: [ok({ outcome: 'notBizum' }), problem('rateLimited', { retryAfterSeconds: 20 }, 429), problem('paymentProviderChanged', { provider: 'stripe', reason: 'unavailable' }), problem('invalidTransition')],
+      createPaymentRedirect: [ok(redirectTo('https://bank.test/2')), offline],
+      getOrder: ok(awaitingWith()),
+    }),
+  );
+  s.store.add(beer, 2);
+  await s.store.placeOrder(payNow, { bank: { returnUrl: RETURN } });
+  const ask = () => s.store.requestBizum('ord_7', '+34600000009', RETURN);
+  assert.deepEqual(await ask(), { kind: 'notBizum' });
+  assert.equal(s.store.bizumPhoneNow(), null);
+  assert.deepEqual(await ask(), { kind: 'tooMany' });
+  assert.equal(s.store.bankFallback, false);
+  assert.deepEqual(await ask(), { kind: 'providerChanged', reason: 'unavailable' });
+  assert.equal(s.store.bankFallback, true);
+  const reads = s.fake.named('getOrder').length;
+  assert.deepEqual(await ask(), { kind: 'changed' });
+  assert.equal(s.fake.named('getOrder').length, reads + 1);
+  s.store.bankReturned('ord_7', 'ko');
+  assert.deepEqual(await s.store.bankRedirect('ord_7', RETURN), { ok: true, url: 'https://bank.test/2' });
+  assert.deepEqual(s.store.bankReturns, {});
+  assert.deepEqual(await s.store.bankRedirect('ord_7', RETURN), { ok: false, next: { kind: 'notSent' } });
+});
+
+test("a return from the bank's page survives a reload, and goes once the order is paid", async () => {
+  const s = await started(setup({ createOrder: ok({ order: awaitingWith(bankTry('pay_1', 'pending')), customer: NEW_CUSTOMER }), getOrder: ok(order({ id: 'ord_7', status: 'placed', version: 9 })) }));
+  s.store.add(beer, 2);
+  await s.store.placeOrder(payNow, { bank: { returnUrl: RETURN } });
+  s.store.bankReturned('ord_7', 'ok');
+  assert.equal(setup({}, { storage: s.storage }).store.bankReturns['ord_7']?.outcome, 'ok');
+  const waiting = s.store.order('ord_7');
+  assert.ok(waiting);
+  assert.equal(s.store.bankViewOf(waiting, s.store.bankReturns['ord_7']?.atMs ?? 0)?.kind, 'confirming');
+  await s.store.refreshOrder('ord_7');
+  assert.equal(s.store.bankReturns['ord_7']?.outcome, 'ok', 'the page’s paid moment reads it first');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(s.store.bankReturns, {});
 });

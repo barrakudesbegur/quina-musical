@@ -61,5 +61,6 @@ test("haptics: Android's patterns once the page has had a tap; the ones that com
   assert.equal(ticksHere(), true, 'an iPhone: the switch under the finger');
   setHapticsEnv(null);
   assert.deepEqual(HAPTIC_PATTERNS.refused, [40, 30, 40]);
+  assert.deepEqual(HAPTIC_PATTERNS.warning, [24, 60, 24], 'something to fix before paying: softer than a refusal');
   assert.deepEqual(HAPTIC_PATTERNS.tableSaved, [16, 60, 24], 'as a card\'s link');
 });

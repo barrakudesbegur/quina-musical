@@ -228,3 +228,10 @@ test('the drawers’ banner shows the newest ready (or on its way) order the pla
   store.markSeen('old');
   assert.equal(store.readyNotice, null);
 });
+
+test("the payment chip while the bank's payment is under way (P6): «Pagant…», only on an order still to pay", () => {
+  const waiting = order({ status: 'awaitingPayment', paymentChoice: 'payNow', number: undefined, placedAt: undefined });
+  assert.equal(paymentChip(waiting, { paidHere: false, paying: true })?.label, 'Pagant…');
+  assert.match(paymentChip(waiting, { paidHere: false, paying: false })?.label ?? '', /^Per pagar/u);
+  assert.equal(paymentChip(waiting, { paidHere: true, paying: true })?.label, 'Pagada');
+});

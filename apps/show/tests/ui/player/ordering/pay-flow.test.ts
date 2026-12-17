@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
-import { CONFIG, EVENT, MENU, MemoryStore, TABLES, TOKEN, cervesa, fakeClient, ok, order, problem } from './fixtures.ts';
+import { CONFIG, EVENT, MENU, MemoryStore, TABLES, TOKEN, awaitingWith, bankTry, cervesa, fakeClient, offline, ok, order, problem } from './fixtures.ts';
 
 /** What the fake Stripe.js does, test by test. */
 interface StripeScript {
@@ -83,6 +83,7 @@ Object.assign(globalThis, {
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
   addEventListener: () => {},
   removeEventListener: () => {},
+  requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
 });
 
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
@@ -113,6 +114,7 @@ function setup(answers: Parameters<typeof fakeClient>[0], storage = new MemorySt
   const cues: string[] = [];
   const done: { orderId: string; paid: boolean }[] = [];
   const refused: string[] = [];
+  const left: string[] = [];
   const host = { cue: (cue: string) => cues.push(cue), soundsOn: true, toggleSounds: () => {}, reducedMotion: true, openInstall: () => {}, openCardScan: () => {}, quietWindows: () => [] };
   const make = (initial: ConstructorParameters<typeof PayFlow>[0]['initial'] = { kind: 'idle' }) =>
     new PayFlow({
@@ -124,9 +126,10 @@ function setup(answers: Parameters<typeof fakeClient>[0], storage = new MemorySt
       initial,
       onDone: (orderId, paid) => done.push({ orderId, paid }),
       onRefused: (refusal) => refused.push(refusal.kind),
-      pageHref: () => 'https://quina.barrakudesbegur.org/26/',
+      pageHref: () => 'https://quina.barrakudesbegur.org/26/?order=ord_0#x',
+      leave: (url) => left.push(url),
     });
-  return { store, fake, cues, done, refused, make };
+  return { store, fake, cues, done, refused, left, make };
 }
 
 const awaiting = order({ id: 'ord_7', status: 'awaitingPayment', paymentChoice: 'payNow', number: undefined, placedAt: undefined, customerId: 'cus_1' });
@@ -341,4 +344,96 @@ test("each wallet's own element says whether it works here; one that never answe
   assert.deepEqual(quiet.wallets, { applePay: 'unknown', googlePay: 'no' });
   stopQuiet();
   context.mock.timers.reset();
+});
+
+// ---- paying on Redsys (P6; UX.md § 7.5) --------------------------------------------------------------------------
+const CUSTOMER = { customerId: 'cus_1', token: TOKEN };
+const bankPage = (url: string) => ({ provider: 'redsys', paymentId: 'pay_1', url, amountCents: 500, currency: 'eur' });
+const bizumSent = ok({ outcome: 'sent', paymentId: 'pay_2', amountCents: 500, currency: 'eur', expiresAt: '2026-12-27T21:04:00.000Z' });
+const placedForBank = ok({ order: awaitingWith(bankTry('pay_1', 'pending')), customer: CUSTOMER, redirect: bankPage('https://bank.test/1') });
+
+async function cart(answers: Parameters<typeof setup>[0]) {
+  const s = setup(answers);
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  return { ...s, flow: s.make() };
+}
+
+test("the bank's page: the order placed for it, the veil, then its address; the browser's Back wakes the page with the order to pay", async () => {
+  const s = await cart({ createOrder: placedForBank, getOrder: ok(awaitingWith(bankTry('pay_1', 'pending'))), createPaymentRedirect: ok(bankPage('https://bank.test/2')) });
+  assert.equal(await s.flow.payOnBank(), null);
+  assert.deepEqual(s.flow.leaving, { bizum: false, orderId: 'ord_7', amountCents: 500 });
+  assert.equal(s.store.busy, true, 'never reloaded into an update on the way out');
+  await sleep(5);
+  assert.deepEqual(s.left, ['https://bank.test/1']);
+  const sent = s.fake.named('createOrder')[0]?.params['order'] as { returnUrl: string };
+  assert.equal(sent.returnUrl, 'https://quina.barrakudesbegur.org/26/', 'without a push’s order or the hash');
+  s.flow.wake();
+  assert.equal(s.flow.leaving, null);
+  assert.deepEqual(s.flow.phase, { kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: null });
+  assert.equal(s.store.busy, false);
+  await s.flow.payOnBank();
+  await sleep(5);
+  assert.equal(s.fake.named('createOrder').length, 1, 'one order, another try on it');
+  assert.deepEqual(s.left, ['https://bank.test/1', 'https://bank.test/2']);
+});
+
+test('Bizum: the order placed, the request sent, «Enviada» ✓, then the order’s page; nothing is followed to the bank', async () => {
+  const s = await cart({ createOrder: placedForBank, requestBizumPayment: bizumSent, getOrder: ok(awaitingWith(bankTry('pay_2', 'pending', { bizumRequest: true }))) });
+  assert.equal((await s.flow.payWithBizum('+34700000000'))?.kind, 'wait');
+  assert.deepEqual(s.flow.phase, { kind: 'done', orderId: 'ord_7', paid: false });
+  await sleep(DONE_HOLD_MS + 50);
+  assert.deepEqual(s.done, [{ orderId: 'ord_7', paid: false }]);
+  assert.deepEqual([s.left, s.cues], [[], []], 'not paid yet: no cue');
+});
+
+test('Bizum answers with its page: the veil says Bizum; no Bizum there: the order waits and the next try pays it, with the card', async () => {
+  const s = await cart({
+    createOrder: placedForBank,
+    requestBizumPayment: [ok({ outcome: 'notBizum' }), ok({ outcome: 'redirect', reason: 'noRequestToPay', redirect: bankPage('https://bank.test/bizum') })],
+    createPaymentRedirect: ok(bankPage('https://bank.test/card')),
+  });
+  assert.deepEqual(await s.flow.payWithBizum('+34600000009'), { kind: 'notBizum' });
+  assert.deepEqual(s.flow.phase, { kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: null });
+  assert.equal(s.flow.refusals, 0, 'said in the panel: nothing shakes');
+  await s.flow.payWithBizum('+34600000003');
+  assert.deepEqual(s.flow.leaving, { bizum: true, orderId: 'ord_7', amountCents: 500 });
+  await sleep(5);
+  s.flow.wake();
+  await s.flow.payOnBank();
+  await sleep(5);
+  assert.deepEqual(s.left, ['https://bank.test/bizum', 'https://bank.test/card']);
+  assert.equal(s.fake.named('createOrder').length, 1);
+});
+
+test('no answer from the bank: the order waits with the reason, the button shakes', async () => {
+  const s = await cart({ createOrder: ok({ order: awaitingWith(), customer: CUSTOMER }), createPaymentRedirect: offline });
+  assert.deepEqual(await s.flow.payOnBank(), { kind: 'notSent' });
+  assert.deepEqual(s.flow.failure, { kind: 'notSent' });
+  assert.equal(s.flow.refusals, 1);
+  assert.equal(s.flow.leaving, null);
+});
+
+test('the bank can’t take it: the order already placed is paid with Stripe on this page, never a second one', async () => {
+  const s = await cart({
+    createOrder: placedForBank,
+    requestBizumPayment: problem('paymentProviderChanged', { provider: 'stripe', reason: 'unavailable' }),
+    createOnlinePayment: ok(payment('b')),
+  });
+  assert.deepEqual(await s.flow.payWithBizum('+34700000000'), { kind: 'providerChanged', reason: 'unavailable' });
+  assert.equal(s.store.bankFallback, true);
+  assert.equal(s.flow.refusals, 0, 'nothing failed');
+  await s.flow.load(s.store.event);
+  await s.flow.payWithCard();
+  assert.equal(s.fake.named('createOrder').length, 1);
+  assert.equal(s.fake.named('createOnlinePayment')[0]?.params['orderId'], 'ord_7');
+  assert.deepEqual(s.flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
+  assert.equal(s.store.bankFallback, false);
+  await sleep(DONE_HOLD_MS + 50);
+});
+
+test('the bank refused as the order was placed: nothing to pay, the Cistella says it and nothing shakes', async () => {
+  const s = await cart({ createOrder: problem('paymentProviderChanged', { provider: 'stripe', reason: 'switched' }) });
+  assert.equal(await s.flow.payOnBank(), null);
+  assert.deepEqual([s.flow.phase, s.refused, s.flow.refusals], [{ kind: 'idle' }, ['providerChanged'], 0]);
 });
