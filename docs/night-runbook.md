@@ -16,7 +16,7 @@ For the organizers, next to the cheat sheet. **The night: Sunday 27 December 202
 - **Speakers** from the town hall. Nothing about the sound can be tested before they're in the tent, so pick them up first.
 - **Audio cable** from the laptop to the mixing desk (headphones, USB or HDMI). Never Bluetooth or AirPlay.
 - **Phone A** (its hotspot is the laptop's and the tablet's network) and **phone B** (another carrier, the backup), each with a charger.
-- **Tablet**, its charger and a long cable: it stays on for about 5 hours.
+- **Tablet**, its charger, a long cable and a **power bank** (USB-C, 20 W or more) with its own cable: it stays on for about 5 hours.
 - **Wii remote** and spare batteries.
 - Extension leads, and tape for the cables on the floor.
 - On paper: this page, the cheat sheet (Admin → **Xuleta** → **Imprimir**), the cards, the price lists, the tables' QR cards. Pens, and paper for the resume codes.
@@ -116,6 +116,7 @@ At the start (18:00): the console's big button, **Començar la nit**. The Wii re
 - **After each «Barreja»,** write down the round's **resume code**: ☰ → «Recuperar el show» → **Mostra els codis**. Keep it like the box of cards: never on a screen, never in a photo.
 - **A claim:** someone shouts. Press «Parlem» if you need to talk, open the claim pad and type the number: no song lands while the pad is open. **Ask «Algú més?» out loud** before «Comprovar». Each extra number goes in with **↵**, and they're all checked for one prize.
 - **Phone A** stays on its charger, next to the laptop.
+- **The tablet** starts the night at 100 %: charge it again after the morning's tests. In each Break, plug it into the power bank or the charger, above all in the long one after the Desgraciat.
 - **The tech** can have a second console: on the laptop (Adreces → **Consola en aquest portàtil** → **Obre**), or on a phone with the same QR as the tablet.
 
 ## Without the tablet
