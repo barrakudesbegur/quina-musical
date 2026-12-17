@@ -6,6 +6,9 @@
 import { PROTOCOL_VERSION, type EventOf, type LandingInfo, type ShowState } from '@quina/protocol';
 import { DESGRACIAT_LANDED, FIXTURES, FIXTURE_LANDED, FIXTURE_SONGS } from '../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN, demoPlan } from '../../../packages/ui/fixtures/plan.ts';
+// The night's own plan (the one Admin saved; public, as phones get it): its 92 sponsors and their uploaded logos, for the
+// demos of the end of the night, where a sample's few placeholders never fill the screen (`logo-drift`).
+import NIGHT_PLAN from '../../../data/editions/2026.plan.json' with { type: 'json' };
 import type { FlowFields } from '../../../packages/ui/flow.ts';
 import type { GamePlan, PublicPlan } from '../../../packages/ui/plan.ts';
 import type { FeedUpdate, PlayerFeed } from './feed.ts';
@@ -169,11 +172,11 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   breakSpecial: { fixture: 'interval', cards: [123, 57, 412, 405], logos: DEMO_LOGOS, patch: breakBefore(7) },
   breakDesgraciat: { fixture: 'interval', cards: [123, 57, 412, 405], logos: DEMO_LOGOS, patch: breakBefore(5) },
   breakNoCards: { fixture: 'interval', cards: 'none', logos: DEMO_LOGOS },
-  after: { fixture: 'after', cards: 'default' },
+  after: { fixture: 'after', cards: 'default', plan: NIGHT_PLAN as GamePlan },
   // A round ends very hot and the garland cools down (`heat-cool`): its Quina's Celebration, then the Break, or the end
   // after the night's last; and ended by hand from the round, with the flames burning.
   roundOver: { fixture: 'celebrationBingo', cards: 'default', patch: veryHot, next: { afterMs: 3000, fixture: 'interval' } },
-  nightOver: { fixture: 'celebrationBingo', cards: 'default', patch: veryHot, next: { afterMs: 3000, fixture: 'after' } },
+  nightOver: { fixture: 'celebrationBingo', cards: 'default', plan: NIGHT_PLAN as GamePlan, patch: veryHot, next: { afterMs: 3000, fixture: 'after' } },
   roundDropped: { fixture: 'playFire', cards: 'default', next: { afterMs: 3000, fixture: 'interval' } },
   pause: { fixture: 'pause', cards: 'default' },
   /** Before the start with the plan's start time 25 minutes away: «Comencem cap a les …» and its countdown. */
