@@ -3,7 +3,8 @@
   round, then cards in three columns (two, then one, on narrower screens):
   - this device (label, theme), the connections, the Wii remote (its status, Connectar, and the Comandament
     dialog), a QR to open the console on another phone;
-  - the night (rounds in total, the night's expected end with the header's Drift chip, start the night), the game (the
+  - the night (its expected end with the header's Drift chip, and «Guió de la nit», the presenters' running script:
+    NightScript), the game (the
     technical pause, which is the Pausa, the phones' «LÍNIA!»/«QUINA!» announce (D289), a Phase override), the tools (a Line
     confirmed without a Check);
   - the Game's Winners, plan B resume, and the Plan B cheat sheet (the laptop's keys) behind a disclosure; last,
@@ -52,8 +53,8 @@
   import Sheet from '../../../packages/ui/components/Sheet.svelte';
   import WinnersList from './WinnersList.svelte';
 
-  /** `onwii`: open the Comandament dialog (the menu closes). `spotCards`: opened for «Cartrons venuts» (D335). */
-  let { open = $bindable(false), spotCards = $bindable(false), onwii }: { open: boolean; spotCards?: boolean; onwii: () => void } = $props();
+  /** `onwii`, `onscript`: open the Comandament dialog or «Guió de la nit» (the menu closes). `spotCards`: opened for «Cartrons venuts» (D335). */
+  let { open = $bindable(false), spotCards = $bindable(false), onwii, onscript }: { open: boolean; spotCards?: boolean; onwii: () => void; onscript: () => void } = $props();
 
   const model = getConsole();
   const wii = getWii();
@@ -168,6 +169,8 @@
             {#if drift}<span class="menu-end__drift" data-tone={drift.tone}>{drift.text}</span>{/if}
           </p>
         {/if}
+        <p class="menu-script"><MiniButton {...MINI.scriptOpen} data-testid="script-open" onclick={onscript} /></p>
+        <p class="note">{S.menu.scriptNote}</p>
       </section>
 
       {#if snap}

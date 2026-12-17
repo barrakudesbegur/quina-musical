@@ -287,6 +287,13 @@
   }
 }
 
+/* Seven (the console's «Guió de la nit»): 58.3 rem with its labels */
+@container tabs (width < 58.5rem) {
+  .tabs[data-count='7']:not([data-extra]) > .tabs__bar {
+    --tabs-collapsed: yes;
+  }
+}
+
 /* With the selected tab's extra control (a segmented control or a switch, up to about 14 rem) */
 @container tabs (width < 42.5rem) {
   .tabs[data-extra]:is([data-count='2'], [data-count='3']) > .tabs__bar {

@@ -541,7 +541,7 @@ export const DEFAULT_RULES: CheatSheet = {
 
 /**
  * The fixed parts of the cheat sheet. The keys are the show page's (README "Show keys"); keep them in sync
- * when the engine's keys change.
+ * when the engine's keys change. The show page's debug keys, D and H, aren't the night's: not listed (whats-left 7.2).
  */
 export const CHEAT_SHEET_COPY: CheatSheetCopy = {
   keys: [
@@ -553,8 +553,6 @@ export const CHEAT_SHEET_COPY: CheatSheetCopy = {
     { keys: '+ / −', action: 'Ritme ±1 s' },
     { keys: 'A', action: 'Avança sol sí / no' },
     { keys: '0–4', action: 'Fase: automàtica, inicial, mitjana, avançada, final' },
-    { keys: 'D', action: 'Panell de depuració' },
-    { keys: 'H', action: 'Amagar els controls (projector)' },
     { keys: '[ / ]', action: 'Desfasament de la pantalla ±5 ms' },
   ],
   wiiReminder: 'El comandament de la Wii es vincula al portàtil, no a la tauleta. És opcional: la consola fa tot el que fa.',

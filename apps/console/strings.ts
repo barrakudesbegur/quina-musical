@@ -736,7 +736,7 @@ export const S = {
     keys: 'Tecles del portàtil (pla B)',
   },
 
-  /** The laptop's Plan B keys, from the mixer README's "Show keys". */
+  /** The laptop's Plan B keys, from the mixer README's "Show keys"; not its debug keys, D and H (whats-left 7.2). */
   showKeys: [
     { keys: '→ / Retorn', action: 'Següent (no durant el suspens ni amb un teclat obert; durant Aguanta, l\'acaba)' },
     { keys: '←', action: 'Enrere' },
@@ -746,8 +746,6 @@ export const S = {
     { keys: '+ / −', action: 'Ritme ±1 s' },
     { keys: 'A', action: 'Avança sol' },
     { keys: '0–4', action: 'Fase: automàtica, inici, mig, tardana, final' },
-    { keys: 'D', action: 'Informació de depuració' },
-    { keys: 'H', action: 'Amaga els controls (projector)' },
     { keys: '[ / ]', action: 'Desfasament de pantalla ±5 ms' },
   ] as const,
 
@@ -858,6 +856,9 @@ export const S = {
     winners: CA.winners,
     planB: 'Xuleta del pla B',
     planBNote: 'Tecles del portàtil',
+    /** Opens the presenters' running script (NightScript; its words are script-text.ts's). */
+    script: 'Guió de la nit',
+    scriptNote: 'Què dir i què tocar a cada moment.',
     tools: 'Eines',
     confirmLine: 'Confirmar la línia sense comprovació',
     confirmLineNote: "Mantén premut · només si no s'ha pogut comprovar",

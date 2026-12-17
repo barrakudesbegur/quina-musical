@@ -156,6 +156,8 @@ export const MINI = {
   wiiConnect: { label: S.wii.connect },
   wiiOpen: { label: S.wii.open },
   wiiClose: { icon: 'close', label: S.wii.close },
+  /** «Guió de la nit»: the presenters' running script. */
+  scriptOpen: { icon: 'mic', label: S.menu.script },
   winnerEdit: { size: 'xs', label: S.winnerForm.edit },
   resumeUseSaved: { size: 's', label: S.resume.useSaved },
   /** «Cartrons venuts» (D234): adds the typed cards to the cards in play. */

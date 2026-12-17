@@ -68,6 +68,7 @@
   import ThumbCluster from './components/ThumbCluster.svelte';
   import Toasts from './components/Toasts.svelte';
   import WiiDialog from './components/WiiDialog.svelte';
+  import NightScript from './components/NightScript.svelte';
 
   const model = setConsole(new ConsoleModel());
   // The generic components (packages/ui/components) draw the console's Wii keys.
@@ -140,6 +141,7 @@
   /** The menu opened by the no-cards banner, for «Cartrons venuts» (D335). */
   let menuSpotCards = $state(false);
   let wiiOpen = $state(false);
+  let scriptOpen = $state(false);
   const openCards = () => ((menuSpotCards = true), (menuOpen = true));
 
   // A rejection of one of this console's commands becomes a toast (untracked: toasting writes state).
@@ -249,7 +251,8 @@
     <ThumbCluster onclaim={openPad} />
   {/if}
 
-  <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} onwii={() => ((menuOpen = false), (wiiOpen = true))} />
+  <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} onwii={() => ((menuOpen = false), (wiiOpen = true))} onscript={() => ((menuOpen = false), (scriptOpen = true))} />
   <WiiDialog bind:open={wiiOpen} />
+  <NightScript bind:open={scriptOpen} />
   <Toasts />
 </div>
