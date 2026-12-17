@@ -16,8 +16,9 @@
   import { untrack } from 'svelte';
   import { MINI } from '../actions.ts';
   import { getConsole } from '../context.ts';
-  import { nightFacts, partNow, thanksFor, type ScriptPart } from '../logic/night-script.ts';
-  import { SCRIPT, scriptBlocks } from '../script-text.ts';
+  import { partNow, thanksFor, type ScriptPart } from '../logic/night-script.ts';
+  import { ANNOUNCE, SCRIPT, scriptBlocks } from '../script-text.ts';
+  import Announcements from './Announcements.svelte';
   import Names from './Names.svelte';
   import ScriptLines from './ScriptLines.svelte';
 
@@ -34,7 +35,6 @@
     { id: 'end', label: SCRIPT.tabs.end, icon: 'flag-finish' },
   ];
   let part = $state<ScriptPart>('welcome');
-  const facts = $derived(nightFacts(model.plan));
   const onScreen = $derived(model.show.state ? (roundOnScreen(model.show.state, model.plan)?.number ?? null) : null);
 
   // Opening: the part of the moment the show is in.
@@ -50,11 +50,17 @@
 
   <Tabs class="script" tabs={TABS} bind:selected={part} label={SCRIPT.tabsLabel}>
     {#snippet panel(id: ScriptPart)}
-      {@const blocks = scriptBlocks(id, facts, model.plan)}
+      {@const blocks = scriptBlocks(id, model.nightFacts, model.plan)}
       {@const thanks = thanksFor(id, model.plan, onScreen)}
       <div class="script__columns" data-part={id} data-testid="script-{id}">
-        {#each [blocks.slice(0, 1), blocks.slice(1)] as column, c (c)}
+        {#each id === 'welcome' ? [[], blocks] : [blocks.slice(0, 1), blocks.slice(1)] as column, c (c)}
           <div class="script__column">
+            {#if id === 'welcome' && c === 0}
+              <section class="script__block">
+                <h2 class="script__title">{ANNOUNCE.title}</h2>
+                <Announcements />
+              </section>
+            {/if}
             {#each column as block (block.title)}
               <section class="script__block">
                 <h2 class="script__title">{block.title}</h2>

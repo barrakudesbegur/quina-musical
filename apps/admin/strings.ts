@@ -153,7 +153,7 @@ export const S = {
 
   rounds: {
     title: 'Quines',
-    help: "Cada quina, normal, especial o del Desgraciat, amb el tipus de cartró i la cara que hi juguen, i els seus premis: de línia i de quina, o a la del Desgraciat només el de l'últim dempeus. Es numeren soles quan les mous.",
+    help: "Cada quina, normal, especial o del Desgraciat, amb el tipus de cartró i el costat que hi juguen, i els seus premis: de línia i de quina, o a la del Desgraciat només el de l'últim dempeus. Es numeren soles quan les mous.",
     liveHelp: 'Durant la nit, les quines jugades i la que està en joc queden fixades. Les següents es poden moure i editar en directe: el show, la pantalla i els mòbils ho veuen en desar.',
     played: 'Jugada',
     inPlay: 'En joc',
@@ -173,10 +173,10 @@ export const S = {
     lineInDesgraciat: "La Quina del Desgraciat no té línia: aquests premis no es lliurarien. Passa'ls al premi de l'últim dempeus o treu-los.",
     moveLine: "Passar-los al premi de l'últim dempeus",
     cardType: 'Cartrons que hi juguen',
-    side: 'Cara',
-    /** A side in the picker, with its name as every screen gives it (typeSideLabel, D266): «Cara 1 · Normal 1–5»,
-     * «Cara 2 · Especial»; a side its type doesn't print, just its number. */
-    sideOption: (side: number, label: string | null) => (label ? `Cara ${side} · ${label}` : `Cara ${side}`),
+    side: 'Costat del cartró',
+    /** A side in the picker, by its name as every screen gives it (typeSideLabel, D266): «Normal 1–5», «Especial», the
+     * words printed on it (the cards say no «cara 1»: the user, 17 Dec 2026); a side its type doesn't print, its number. */
+    sideOption: (side: number, label: string | null) => label ?? `Costat ${side}`,
     /** The plan's side problems against the printed cards (sideWarnings): they don't stop saving. */
     sideWarnings: 'Cares dels cartrons',
     unknownCardType: (id: string) =>
@@ -345,7 +345,7 @@ export const S = {
     roundsRemoved: (list: string) => `tretes: ${list}`,
     roundsKind: (list: string) => `canvien de tipus: ${list}`,
     roundsCardType: (list: string) => `canvien de cartrons: ${list}`,
-    roundsSide: (list: string) => `canvien de cara: ${list}`,
+    roundsSide: (list: string) => `canvien de costat: ${list}`,
     prizes: (n: number) => plural(n, 'premi canvia', 'premis canvien'),
     prizeLine: (round: string, label: string, before: string | null, after: string | null) => `${round}, ${label.toLowerCase()}: ${before ?? '(cap)'} → ${after ?? '(cap)'}`,
     sponsorsAdded: (list: string) => `Patrocinadors nous: ${list}`,

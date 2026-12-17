@@ -6,10 +6,11 @@ import { readFileSync } from 'node:fs';
 import { checkGamePlan, type GamePlan } from '@quina/protocol';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
+import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import { moneySponsors } from '../../../../../packages/ui/plan.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { SCRIPT_PARTS, lineParts, nightFacts, partNow, sayMoment, thanksFor, thanksIn } from '../../../../console/logic/night-script.ts';
-import { SCRIPT, sayNow, scriptBlocks } from '../../../../console/script-text.ts';
+import { SCRIPT_PARTS, announcements, lineParts, nightFacts, partNow, sayMoment, thanksFor, thanksIn, turnTo } from '../../../../console/logic/night-script.ts';
+import { ANNOUNCE, SCRIPT, sayNow, scriptBlocks, turnCard } from '../../../../console/script-text.ts';
 import { S } from '../../../../console/strings.ts';
 
 /** This year's real plan, as the organizers have it in git. */
@@ -18,28 +19,29 @@ const night = (): GamePlan => {
   assert.ok(check.ok);
   return check.plan;
 };
+/** The printed cards' types, as the laptop serves them. */
+const TYPES = readPrintedCardTypes(JSON.parse(readFileSync(new URL('../../../../cards/dist/card-types.json', import.meta.url), 'utf8')));
 const textOf = (plan: GamePlan | null): string =>
-  SCRIPT_PARTS.flatMap((part) => scriptBlocks(part, nightFacts(plan), plan).flatMap((b) => [b.title, ...b.lines])).join('\n');
+  SCRIPT_PARTS.flatMap((part) => scriptBlocks(part, nightFacts(plan, TYPES ?? []), plan).flatMap((b) => [b.title, ...b.lines])).join('\n');
 
 test("2026's night from its plan: ten Quines and the two special rounds, the sides and the throw", () => {
   const plan = night();
-  const facts = nightFacts(plan);
+  const facts = nightFacts(plan, TYPES ?? []);
   assert.ok(facts);
   assert.deepEqual([facts.quines, facts.total], [10, 12]);
-  assert.deepEqual(facts.sides, [{ side: 1, from: 1, to: 5 }, { side: 2, from: 6, to: 10 }]);
-  assert.deepEqual([facts.desgraciatSide, facts.specialSide], [1, 2]);
+  assert.deepEqual(facts.sides, [{ side: 1, name: 'Quines 1–5', from: 1, to: 5 }, { side: 2, name: 'Quines 6–10', from: 6, to: 10 }]);
+  assert.deepEqual([facts.desgraciatSide, facts.specialSide], ['Desgraciat', 'Especial']);
   const said = textOf(plan).replaceAll('\u00a0', ' ');
   assert.match(said, /Juguem 10 quines, el Desgraciat i l'Especial: 12 en total\./);
-  assert.match(said, /Cartró normal: cara 1, Quines 1–5; cara 2, Quines 6–10\./);
-  assert.match(said, /Cartró especial: cara 1, el Desgraciat; cara 2, l'Especial\./);
-  assert.match(said, /A la Quina 6: que girin el cartró, cara 2\./);
+  assert.match(said, /Cartró normal: d'un costat «Quines 1–5», de l'altre «Quines 6–10»\./);
+  assert.match(said, /Cartró especial: d'un costat «Desgraciat», de l'altre «Especial»\./);
   assert.match(said, /Només al descans de després del Desgraciat \(10 minuts\)\./);
 });
 
 test("the special round's rules, edited in Admin, are the script's; the claim rules stay on the printed sheet (D461)", () => {
   const plan = night();
   const edited = { ...plan, cheatSheet: { claimRules: ['Norma nova.'], specialRoundRules: ['Norma especial.'] } };
-  const lines = (part: 'claim' | 'end') => scriptBlocks(part, nightFacts(edited), edited).flatMap((b) => b.lines);
+  const lines = (part: 'claim' | 'end') => scriptBlocks(part, nightFacts(edited, TYPES ?? []), edited).flatMap((b) => b.lines);
   assert.ok(!lines('claim').includes('Norma nova.'));
   assert.ok(lines('end').includes('Norma especial.'));
 });
@@ -52,7 +54,7 @@ test('with no plan, every part still has its steps and nothing is undefined or n
 test("every button it names is one the console has, in the console's words", () => {
   const known = JSON.stringify(S);
   // What isn't a button: what people shout, and the script's own tab.
-  const others = ['Línia!', 'Quina!', SCRIPT.tabs.round, S.numpad.submit([])];
+  const others = ['Línia!', 'Quina!', 'Quines 1–5', 'Quines 6–10', 'Desgraciat', 'Especial', S.numpad.submit([])];
   for (const [, name] of textOf(night()).matchAll(/«([^»]+)»/g)) assert.ok(known.includes(name) || others.includes(name), `«${name}»`);
 });
 
@@ -87,32 +89,68 @@ test('the names in «» are cut out to be drawn heavier, and the words stay whol
 const saysAt = (name: string, plan: GamePlan) => {
   const { state } = FIXTURES[name]!(Date.now());
   const moment = sayMoment(state, flowOf(state), plan);
-  return moment ? sayNow(moment, nightFacts(plan), plan) : null;
+  return moment ? sayNow(moment, nightFacts(plan, TYPES ?? []), plan) : null;
 };
 const introOf = (number: number) => {
   const plan = night();
-  return sayNow({ at: 'intro', round: plan.rounds[number - 1]! }, nightFacts(plan), plan);
+  return sayNow({ at: 'intro', round: plan.rounds[number - 1]! }, nightFacts(plan, TYPES ?? []), plan);
 };
 const plain = (lines: readonly string[] | undefined) => (lines ?? []).join('\n').replaceAll('\u00a0', ' ');
 
-test('the left column says what each intro needs: how to play in Quina 1, the side in Quina 6, the specials their rules, the rest nothing', () => {
+test('the left column says what each intro needs: how to play in Quina 1, the specials their rules, the rest nothing', () => {
   assert.match(plain(introOf(1)?.lines), /Juguem 10 quines[^]*Cartró normal[^]*blat de moro/);
-  assert.equal(plain(introOf(7)?.lines), 'Ara toca que girin el cartró, cara 2.', 'Quina 6 is round 7');
   assert.match(plain(introOf(6)?.lines), /tothom dret/);
   assert.match(plain(introOf(12)?.lines), /Només compten els cartrons especials\./);
-  for (const round of [2, 3, 4, 5, 8, 9, 10, 11]) assert.equal(introOf(round), null, `round ${round}`);
+  for (const round of [2, 3, 4, 5, 7, 8, 9, 10, 11]) assert.equal(introOf(round), null, `round ${round}`);
 });
 
-test('the Break after the Desgraciat speaks of the throw, the others do not', () => {
+test("Quina 6's intro, and no other, says to turn the card over, by the side's printed name", () => {
   const plan = night();
-  const after = (number: number) => plain(sayNow({ at: 'break', after: plan.rounds[number - 1]! }, nightFacts(plan), plan)?.lines);
-  assert.match(after(6), /^Llançament: animeu la sala/);
-  assert.doesNotMatch(after(3), /Llançament/);
+  assert.deepEqual(plan.rounds.map((r) => turnTo(nightFacts(plan, TYPES ?? []), plan, r.number)).map((side) => side && turnCard(side)), [
+    null, null, null, null, null, null, 'Que girin el cartró: ara toca «Quines 6–10».', null, null, null, null, null,
+  ]);
 });
 
-test('it speaks at the doors, the intros, the Break, the last Celebration and the end; never in play, a Check or a Line', () => {
+test('the Breaks: the throw after the Desgraciat, a surprise; the sold cards only before the rounds of the special card', () => {
+  const plan = night();
+  const after = (number: number) => plain(sayNow({ at: 'break', after: plan.rounds[number - 1]!, next: plan.rounds[number]! }, nightFacts(plan, TYPES ?? []), plan)?.lines);
+  assert.match(after(6), /sorpresa[^]*llenceu!/);
+  assert.equal(after(3), 'Digueu a quina hora tornem.\nPoseu la tauleta a carregar.');
+  for (const round of [3, 5, 6, 11]) assert.match(after(round), /Poseu la tauleta a carregar\.$/, `the charger, last, after round ${round}`);
+  assert.match(after(5), /al més exacte possible/);
+  assert.match(after(11), /just abans/);
+});
+
+test('the throw is a surprise: nothing they explain to the room names it', () => {
+  const plan = night();
+  for (const round of [1, 6, 12]) assert.doesNotMatch(plain(introOf(round)?.lines), /llançament|llenceu/i);
+  for (const part of ['welcome', 'round', 'desgraciat', 'end'] as const) assert.doesNotMatch(scriptBlocks(part, nightFacts(plan, TYPES ?? []), plan).flatMap((b) => b.lines).join(' '), /llançament|llenceu/i, part);
+  assert.doesNotMatch(Object.values(ANNOUNCE.text).join(' '), /llançament/i);
+});
+
+test('no text the presenters see says «cara»: the cards do not (the user, 17 Dec 2026)', () => {
+  const words = /(^|[^\p{L}])cares?([^\p{L}]|$)/iu;
+  const plan = night();
+  const says = [textOf(plan), textOf(null), ...plan.rounds.map((r) => plain(introOf(r.number)?.lines)), ...Object.values(ANNOUNCE.text), turnCard('Quines 6–10')];
+  for (const text of says) assert.doesNotMatch(text, words);
+  const source = readFileSync(new URL('../../../../console/strings.ts', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\/|\/\/.*$/gm, '');
+  assert.doesNotMatch(source, words);
+});
+
+test('the announcements, by the clock: each at its time, the next one marked until two minutes after it, the past ones gone by', () => {
+  const start = Date.UTC(2026, 11, 27, 17);
+  const at = (minBefore: number) => announcements(start, start - minBefore * 60_000).map((a) => a.state);
+  assert.deepEqual(at(90), ['next', 'later', 'later', 'later', 'later', 'later']);
+  assert.deepEqual(at(59), ['next', 'later', 'later', 'later', 'later', 'later'], 'a minute late, still the one to make');
+  assert.deepEqual(at(40), ['past', 'past', 'next', 'later', 'later', 'later']);
+  assert.deepEqual(at(0), ['past', 'past', 'past', 'past', 'past', 'past']);
+  assert.equal(announcements(start, start)[0]!.atMs, start - 3_600_000);
+  assert.ok(announcements(null, start).every((a) => a.atMs === null && a.state === 'later'));
+});
+
+test('it speaks at the intros, the Break, the last Celebration and the end; never in play, a Check or a Line (the doors have their announcements)', () => {
   const spoken = (name: string) => saysAt(name, SAMPLE_PLAN) !== null;
-  assert.deepEqual(['before', 'desgraciatIntro', 'interval', 'after'].map(spoken), [true, true, true, true]);
+  assert.deepEqual(['before', 'desgraciatIntro', 'interval', 'after'].map(spoken), [false, true, true, true]);
   assert.deepEqual(['play', 'check', 'celebration', 'celebrationBingo', 'shuffle', 'roundStart'].map(spoken), [false, false, false, false, false, false]);
   const { state } = FIXTURES.celebrationBingo!(Date.now());
   const last = { ...state, lastRound: true };

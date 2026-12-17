@@ -1,5 +1,6 @@
 <!--
-  Before the night, at the doors: when it starts, what to say meanwhile (SayNow) and the first round's prizes. No tabs at the doors (the
+  Before the night, at the doors: when it starts, and a switch between the announcements to make
+  (Announcements; the user, 17 Dec 2026) and the first round's prizes, so each fits with little or no scrolling. No tabs at the doors (the
   user, 4 Dec 2026: "Before starting the night, remove the tabs panel"): in landscape the panel takes the rest of the
   column, its prizes scrolling inside it, as the Break's do (D464). «Inici previst: 6:00 pm» and how long until it (the
   user, 4 Dec 2026: "the time until the quina starts"): whole minutes rounded up, as the Break's ring counts them, «Ara»
@@ -16,9 +17,13 @@
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import PrizeList from './PrizeList.svelte';
-  import SayNow from './SayNow.svelte';
+  import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
+  import { DOORS } from '../script-text.ts';
+  import Announcements from './Announcements.svelte';
 
   const model = getConsole();
+  const uid = $props.id();
+  let view = $state<'announce' | 'prizes'>('announce');
   const startAt = $derived(model.plan?.schedule.startAtMs ?? null);
   const start = $derived(startAt ? startCountdown(startAt, model.show.now) : null);
 </script>
@@ -35,10 +40,17 @@
       {/if}
     </p>
   {/if}
-  <div class="read-out" data-moment="doors">
-    <SayNow />
-    <h3 class="script__title">{S.interval.prizes(S.round(roundAt(model.plan, 1), model.plan))}</h3>
-    <PrizeList round={1} />
+  <SegmentedControl
+    size="s"
+    semantics="tabs"
+    idPrefix="{uid}-view"
+    label={DOORS.label}
+    options={[{ id: 'announce', label: DOORS.announce, icon: 'bell' }, { id: 'prizes', label: S.interval.prizes(S.round(roundAt(model.plan, 1), model.plan)), icon: 'gift' }]}
+    value={view}
+    onchange={(id) => (view = id)}
+  />
+  <div class="read-out" role="tabpanel" aria-labelledby="{uid}-view-{view}" data-moment="doors">
+    {#if view === 'announce'}<Announcements upcoming />{:else}<PrizeList round={1} />{/if}
   </div>
 </Panel>
 

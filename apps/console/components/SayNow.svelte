@@ -5,13 +5,13 @@
 -->
 <script lang="ts">
   import { getConsole } from '../context.ts';
-  import { nightFacts, sayMoment } from '../logic/night-script.ts';
+  import { sayMoment } from '../logic/night-script.ts';
   import { sayNow } from '../script-text.ts';
   import ScriptLines from './ScriptLines.svelte';
 
   const model = getConsole();
   const moment = $derived(sayMoment(model.show.state, model.show.flow, model.plan));
-  const block = $derived(moment ? sayNow(moment, nightFacts(model.plan), model.plan) : null);
+  const block = $derived(moment ? sayNow(moment, model.nightFacts, model.plan) : null);
 </script>
 
 {#if block}

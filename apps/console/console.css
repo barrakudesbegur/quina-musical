@@ -1925,8 +1925,18 @@
 }
 
 /* ---- what the presenters read aloud in the left column: a round's prizes, whom to thank, what to say ----------------- */
-/* Sized by the column, so it reads from a tablet held on stage: 22 px on the 1194 tablet, 18 on a narrower one or a
-   phone. */
+/* Sized by the column, so it reads from a tablet held on stage, and by the screen's height, so an intro's prizes fit it
+   on any tablet with little or no scrolling: 22 px on the 1194 tablet, never under 17 (18 on a phone). */
+:is(.read-out, .say, .prize-list, .announce__done) {
+  --read-size: clamp(1.125rem, 4cqi, 1.375rem);
+}
+
+@media (orientation: landscape) and (min-width: 48rem) {
+  :is(.read-out, .say, .prize-list, .announce__done) {
+    --read-size: clamp(1.0625rem, min(4cqi, 2.64dvh), 1.375rem);
+  }
+}
+
 .read-out {
   display: flex;
   flex-direction: column;
@@ -1938,27 +1948,106 @@
 }
 
 .say {
-  font-size: clamp(1.125rem, 4cqi, 1.375rem);
+  font-size: var(--read-size);
   line-height: 1.3;
 }
 
 .say .script__title,
 .read-out > .script__title {
   margin-bottom: var(--space-1);
-  font-size: clamp(1.125rem, 4cqi, 1.375rem);
+  font-size: var(--read-size);
 }
 
 .say .script__lines {
   gap: var(--space-1);
 }
 
+/* «Que girin el cartró», over Quina 6's prizes: the biggest words of the panel on a flat gold wash edge to edge of its
+   column. No outline, no 3D edge: nothing to press. */
+.turn-card {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-gold);
+  color: var(--color-ink);
+  font-size: clamp(1.375rem, 5.4cqi, 1.875rem);
+  font-weight: 900;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.turn-card .icon {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+/* The doors' announcements: the time, then what to say; the next one on a gold wash, the past ones faded */
+.announce {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.3;
+}
+
+.read-out > .announce {
+  font-size: 1.1875rem;
+}
+
+.announce__item {
+  display: grid;
+  grid-template-columns: 5.25em minmax(0, 1fr);
+  gap: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+.announce__item[data-state='next'] {
+  background: color-mix(in srgb, var(--color-gold) 38%, var(--color-surface));
+}
+
+.announce__item[data-state='past'] {
+  opacity: 0.5;
+}
+
+.announce__when {
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+
+.announce__time {
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.announce__next {
+  font-size: 0.8em;
+  font-weight: 900;
+}
+
+.announce__text {
+  text-wrap: pretty;
+}
+
+.announce__done {
+  margin: 0;
+  font-size: var(--read-size);
+}
+
 .prize-list {
-  font-size: clamp(1.125rem, 4cqi, 1.375rem);
+  font-size: var(--read-size);
   line-height: 1.25;
 }
 
-/* The Premis tab is low: smaller there, so more prizes show at once */
-.prizes-tab .prize-list {
+/* Smaller where the panel is low and they aren't being read out (the Premis tab; at the doors and in a Break, the intro
+   is when they are): more of them show at once */
+:is(.prizes-tab, [data-moment='break'], [data-moment='doors']) .prize-list {
   font-size: 1.125rem;
 }
 
@@ -2469,6 +2558,84 @@
   --button-head-gap: var(--space-3);
 }
 
+/* A smaller tablet has narrower slots. At 1024 × 768 «Enrere» broke in two, «Llançament» ran off its half of the Break's
+   row, and the Pace's names ran into each other (17 Dec). At 1194 nothing changes. */
+@media (orientation: landscape) and (min-width: 48rem) and (max-width: 73.5rem) {
+  .thumb-cluster[data-layout='break'] .thumb-cluster__slot--line .throw-button.two-level {
+    --button-label-size: 2rem;
+    --button-icon-size: 2rem;
+    --button-head-gap: 6px;
+    --button-pad-inline: var(--space-1);
+  }
+
+  .pace__body {
+    gap: var(--space-2);
+  }
+
+  .pace__row {
+    gap: 3px;
+  }
+
+  .pace__step {
+    --mini-width: 31px;
+  }
+
+  .pace__auto {
+    margin-inline-end: 2px;
+    --mini-pad: 5px;
+  }
+
+  .pace__preset {
+    --mini-pad: 1px;
+  }
+
+  .pace__preset:not([data-named]) {
+    --mini-pad: 4px;
+  }
+
+  .pace__preset .mini-button__label {
+    letter-spacing: -0.02em;
+    white-space: normal;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 48rem) and (max-width: 68rem) {
+  .thumb-cluster__slot--back .button {
+    --button-label-size: 1.3125rem;
+    --button-icon-size: 1.5rem;
+    --button-head-gap: 6px;
+    --button-pad-inline: var(--space-1);
+  }
+
+  .thumb-cluster[data-layout='break'] .thumb-cluster__slot--line .throw-button.two-level {
+    --button-label-size: 1.75rem;
+    --button-icon-size: 1.75rem;
+  }
+}
+
+/* A short screen (an iPad mini, 1024 × 768, or any tablet with the browser's toolbar): the effects' last row was cut,
+   and the Check's Parlem had its note under the strip */
+@media (orientation: landscape) and (min-width: 48rem) and (max-height: 51rem) {
+  .thumb-cluster__slot--fx {
+    padding-block: var(--space-1);
+  }
+
+  .thumb-cluster__slot--fx .sound-pad {
+    --sound-pad-cell: 2.375rem;
+    --sound-pad-art: 1.625rem;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 48rem) and (max-height: 46rem) {
+  .check-board__talk .button__note {
+    display: none;
+  }
+
+  .check-board__talk .two-level {
+    --button-icon-size: 1.75rem;
+  }
+}
+
 /* A break's slim line along the top (D195): the name and its note on the left, and a thinner strip under them (F46: no
    time bar) */
 .throw-button[data-layout='line'] {
@@ -2667,6 +2834,20 @@
 }
 
 /* ---- pause ---------------------------------------------------------------------------------------------- */
+.pause-panel__since {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .pause-panel__charge {
+    display: none;
+  }
+}
+
 .pause-panel {
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -4959,9 +5140,19 @@ kbd {
   line-height: 1.3;
 }
 
-/* «Benvinguda» has far more to say than to press. */
+/* «Benvinguda» says the most, the announcements beside how to play: a size smaller, so it all fits */
 .script__columns[data-part='welcome'] {
-  grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+  font-size: 1.1875rem;
+}
+
+.script__columns[data-part='welcome'] .script__lines {
+  gap: 0.25rem;
+}
+
+@media (max-height: 50rem) {
+  .script__columns[data-part='welcome'] {
+    font-size: 1.0625rem;
+  }
 }
 
 .script__column {

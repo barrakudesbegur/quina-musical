@@ -86,8 +86,8 @@
     container: break-time / inline-size;
   }
 
-  /* The steps round the field in one row, in the user's order (−5 −1 [field] +1 +5); on a narrow panel (a phone) the
-     ring goes under it and the field's words are only spoken */
+  /* The steps round the field in one row, in the user's order (−5 −1 [field] +1 +5); on a narrow panel (a small
+     tablet) the field's words are only spoken, and on a phone the ring goes under it too */
   .break-time__row {
     display: flex;
     flex: 1 1 auto;
@@ -128,7 +128,7 @@
     white-space: nowrap;
   }
 
-  @container break-time (width < 30rem) {
+  @container break-time (width < 32rem) {
     .break-time__label {
       position: absolute;
       overflow: hidden;

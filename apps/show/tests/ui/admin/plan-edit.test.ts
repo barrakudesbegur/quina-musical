@@ -144,9 +144,9 @@ test("the side picker offers the type's sides; a new type keeps the side when it
   assert.deepEqual(sideChoices([], 'normal', 1), [{ side: 1, label: null }], 'without card-types.json');
   assert.deepEqual(sideChoices(SIDED, 'plata', 1), [{ side: 1, label: null }], 'a type card-types.json lacks');
   const named = (type: string, side = 1) => sideChoices(SIDED, type, side).map((c) => S.rounds.sideOption(c.side, c.label));
-  assert.deepEqual(named('normal'), ['Cara 1 · Normal 1–5', 'Cara 2 · Normal 6–10'], 'each side as every screen names it (D266)');
-  assert.deepEqual(named('especial'), ['Cara 1 · Desgraciat', 'Cara 2 · Especial'], 'U198 answered (a): the words printed on it');
-  assert.deepEqual(named('daurat', 2), ['Cara 1 · Daurat', 'Cara 2'], 'a side the type does not print: just its number');
+  assert.deepEqual(named('normal'), ['Normal 1–5', 'Normal 6–10'], 'each side as every screen names it (D266)');
+  assert.deepEqual(named('especial'), ['Desgraciat', 'Especial'], 'U198 answered (a): the words printed on it');
+  assert.deepEqual(named('daurat', 2), ['Daurat', 'Costat 2'], 'a side the type does not print: just its number');
   // Five normal rounds before it: the sixth is Quina 6, on side 2.
   const before = [1, 2, 3, 4, 5].map((n) => blankRound(n, 'normal', SIDED));
   const six = blankRound(6, 'normal', SIDED, before);
