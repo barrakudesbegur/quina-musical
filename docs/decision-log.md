@@ -3453,3 +3453,7 @@ By: the user. Source: the user's message of 17 Dec to the Orchestrator. Builds o
 ### D608 · PAYCOMET is dropped; phones pay through Redsys, with Stripe behind it · 2026-12-17 · Active
 The user decided it in comandes's session, because of PAYCOMET's fixed monthly fee. No event ever used it. In quina nothing that players read names it. The contract's `paycomet` values and the player's code for them stay until comandes removes them in January; its session sends the diff first.
 By: the user, relayed by the comandes session on 17 Dec. Amends: the PAYCOMET half of P6. Lives in: apps/player/ordering (logic/bank-pay.ts).
+
+### D609 · «Quina Musical» opens in comandes on the morning of 27 Dec, with the customers' orders paused until the doors · 2026-12-17 · Active
+The user agreed to it in comandes's session. The event opens that morning so that the venue's test orders can be made from the real table QRs. Then the customers' orders are paused until the doors at 17:00, with the message «La barra encara no ha obert. Obrim a les 17:00.» (`customerOrdering.message`; resuming clears it). When the bar is full there is no message, and phones show our own words.
+By: the user, relayed by the comandes session on 17 Dec. Lives in: night-runbook.md › The morning of the 27th, Starting the night; apps/player/ordering/UX.md § 3.10.

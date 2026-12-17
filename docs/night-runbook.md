@@ -83,12 +83,13 @@ At home, with good internet, on the show laptop and on the spare:
       | Cartró normal | `ent_01m8pb40fye24r4qbftjj0yady` |
       | Cartró especial | `ent_01m8pb40skk1dd3nywy1bvqm9z` |
 
-    - It must now say **«Esdeveniment a comandes: Quina Musical»**, not «Assaig 17 desembre». The event must also be open in comandes.
+    - It must now say **«Esdeveniment a comandes: Quina Musical»**, not «Assaig 17 desembre». A manager opens the event in comandes this morning (D609). While it's a draft, phones say «La barra encara no ha obert.» and can't order.
     - The normal card must read **15 €** and the special one **5 €**: in that panel, on the projector, and in a phone's «Barra». *If it doesn't:* **Sincronitza ara**.
 11. **The phones.** With an iPhone and an Android, on their own data:
     - scan a printed card: it opens that card;
     - scan a table's QR: «Barra» opens with that table. «No trobem aquesta taula» means the link still names the wrong event (step 10);
-    - make one small order, pay for it, and refund it in comandes.
+    - make one small order, pay for it, and refund it in comandes;
+    - then, in comandes, a manager **pauses the customers' orders** with the message «Encara no hem obert», so nobody orders before the doors. Phones show that message. Don't close the event: it can't be opened again as it was.
 12. **Play a little.** Console: enter some cards in ☰ → «Cartrons venuts», **Començar la nit**, **Barreja**, a few songs, «Parlem», a claim and its Check. From the back of the tent, can you read the songs and the Check? Use the tablet, then the Wii remote. If there's time, let the presenters do it.
 13. **Break it on purpose.**
     - Switch off phone A's mobile data: the show must go on, and the app say «Sense núvol: el show continua.» Switch it back on: Enllaç goes back to «Al dia» by itself.
@@ -103,8 +104,9 @@ Before the doors open (17:00):
 2. **Engegar el show** → choose **Partida nova** → **Engegar**. The app may offer «Continua la partida» already chosen: that would go on with the morning's test.
 3. Comprovacions: no FALLA. Go through **Preparació**, the list you tick by hand. (Stopping the show unticks it, so tick it now.)
 4. The projector shows the doors' screen, the tablet says «Abans de començar», and the music plays.
-5. Admin en línia → **Comandes** once more: «Quina Musical», and the normal card at **15 €**. A new Game copies the last one's link.
-6. From now on, no tests on this laptop.
+5. At 17:00, a manager **resumes the customers' orders** in comandes. Check on a phone that «Barra» takes an order.
+6. Admin en línia → **Comandes** once more: «Quina Musical», and the normal card at **15 €**. A new Game copies the last one's link.
+7. From now on, no tests on this laptop.
 
 At the start (18:00): the console's big button, **Començar la nit**. The Wii remote's A does nothing before that. Then **Barreja**, once the presenters have introduced the round, then **Següent**.
 
