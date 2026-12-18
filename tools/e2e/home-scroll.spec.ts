@@ -2,6 +2,11 @@
 // (ANIMATIONS.md `home-swipe`; 7 Dec: 330 px came back as 180, 600 as 180, clamped to Cartrons' height). The demo feed
 // on the relay's build, at 390 × 844 and 360 × 780 with touch: Historial scrolled to 330 and to 600 (below «open», where
 // the list scrolls freely), then to Cartrons and back by a tap on the switch and by a swipe.
+// And the home with nothing to scroll doesn't scroll (the user, 18 Dec, D627: "when quina hasnt started theres a small
+// scroll"): before the night and at the first round's Intro with no cards, and Cartrons with none in a round, at the
+// iPhone 13/15 Pro Max's and a common Android's sizes, the home's box has no overflow (an empty state filled the room
+// down to the box's content end and .player__main's bottom padding ran 32 px past it). The iPhone SE's 375 × 667 and
+// 320 px phones are left out: there the welcome, the switch and «Afegir cartrons» are taller than the screen.
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -71,4 +76,29 @@ for (const [width, height] of [
       await context.close();
     });
   }
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [430, 932],
+  [412, 915],
+] as const) {
+  test(`${width} × ${height}: the home with no cards doesn't scroll before the night, at the first Intro, nor on an empty Cartrons`, async ({ browser }) => {
+    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    for (const demo of ['before', 'introFirst&cards=none', 'play&cards=none&view=cartrons']) {
+      await page.goto(`${relay.url}/player/?demo=${demo}`);
+      await expect(page.locator('.empty-cards').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      // The room is measured after layout settles (a frame or two): poll until it has.
+      await expect
+        .poll(() => page.evaluate(() => {
+          const box = document.querySelector('.player__scroll');
+          const doc = document.scrollingElement;
+          return [box ? box.scrollHeight - box.clientHeight : -1, doc ? doc.scrollHeight - doc.clientHeight : -1];
+        }), { message: demo })
+        .toEqual([0, 0]);
+    }
+    await context.close();
+  });
 }

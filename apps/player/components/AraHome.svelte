@@ -162,13 +162,17 @@
   }
 
   /** The free space of the views (`room`): from the top of the track (where the view shown starts, at scroll 0) to the
-   *  bottom of the scroll box content; the other view starts lower or higher by the room of the drum on Historial (the
-   *  full drum vs its strip). Reads layout only, never the heights of the views, so the room it sets never feeds back. */
+   *  bottom of the scroll box content, less the column's own bottom padding under the home (.player__main's: an empty
+   *  state that filled the box's content to its end pushed that padding past it, and the box scrolled by it, 32 px,
+   *  before the night with no cards; the user, 18 Dec); the other view starts lower or higher by the room of the drum
+   *  on Historial (the full drum vs its strip). Reads layout only, never the heights of the views, so the room it sets
+   *  never feeds back. */
   function measureRoom(): void {
     if (!track) return;
     const sc = box();
     const scTop = sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top;
-    const bottom = sc.clientHeight - (parseFloat(getComputedStyle(sc).paddingBottom) || 0);
+    const under = root?.parentElement ? parseFloat(getComputedStyle(root.parentElement).paddingBottom) || 0 : 0;
+    const bottom = sc.clientHeight - (parseFloat(getComputedStyle(sc).paddingBottom) || 0) - under;
     const at = track.getBoundingClientRect().top - scTop + sc.scrollTop;
     const drumRoom = drum ? Math.max(0, fullHeight - stripPx()) : 0;
     const tops: Record<AraView, number> =
