@@ -428,6 +428,8 @@ export const S = {
     winnersTitle: 'Guanyadors',
     privacy: 'Els noms són privats: mai surten al projector, als mòbils ni a git. Només es guarden a les dades de la partida.',
     noWinners: 'Encara no hi ha guanyadors.',
+    /** D634: the console enters them during the Game; Admin corrects them after the night. */
+    winnersLive: "Durant la partida, els noms s'entren a la consola. Aquí es poden corregir quan s'acabi la nit.",
     col: { round: 'Quina', kind: 'Premi', card: 'Cartró', song: 'Cançó guanyadora', prize: 'Què guanya', name: 'Nom', notes: 'Notes', action: 'Desar' },
     /** What a Winner won: "Línia", "Quina", or the Desgraciat round's "Últim cartró dempeus" (D186). */
     kind: { line: CA.line, bingo: CA.bingo, standing: 'Últim cartró dempeus' } satisfies Record<WinKind, string>,

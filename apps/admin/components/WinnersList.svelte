@@ -1,6 +1,7 @@
-<!-- The night's Winners: round, Line or Quina, card, Winning song, and the PRIVATE name and notes, edited
-     with `winnerInfo`. An edit stays here until the engine's state shows it, so a rejected or unsent one is
-     never lost. -->
+<!-- The night's Winners: round, Line or Quina, card, Winning song, and the PRIVATE name and notes. The presenters enter
+     them on the console during the Game; Admin lists them, read only while the Game is live, and corrects them after the
+     night (D634: scene `after`) with `winnerInfo`. An edit stays here until the engine's state shows it, so a rejected or
+     unsent one is never lost. -->
 <script lang="ts">
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
@@ -14,6 +15,8 @@
   let { show, commands, plan, catalog }: { show: ShowStore; commands: CommandTracker; plan: GamePlan | null; catalog: Catalog | null } = $props();
 
   const rows = $derived(winnerRows(show.flow.winners, plan));
+  /** Corrections only after the night: during the Game the console enters them (D634). */
+  const editable = $derived(show.flow.scene === 'after');
   /** Edits being typed, by claimId. */
   let edits = $state<Record<string, WinnerEdit>>({});
 
@@ -45,6 +48,7 @@
 <section class="panel surface winners" aria-labelledby="winners-title">
   <h2 class="panel__title" id="winners-title">{S.night.winnersTitle}</h2>
   <p class="notice notice--private">{S.night.privacy}</p>
+  {#if rows.length && !editable}<p class="panel__help">{S.night.winnersLive}</p>{/if}
 
   {#if !rows.length}
     <p class="panel__help">{S.night.noWinners}</p>
@@ -60,7 +64,7 @@
             <th scope="col">{S.night.col.prize}</th>
             <th scope="col">{S.night.col.name}</th>
             <th scope="col">{S.night.col.notes}</th>
-            <th scope="col">{S.night.col.action}</th>
+            {#if editable}<th scope="col">{S.night.col.action}</th>{/if}
           </tr>
         </thead>
         <tbody>
@@ -77,17 +81,19 @@
               <td>{prize ?? '—'}</td>
               <td>
                 <label class="visually-hidden" for="winner-{winner.claimId}-name">{S.night.nameLabel(card)}</label>
-                <input id="winner-{winner.claimId}-name" type="text" maxlength="80" autocomplete="off" value={current.name} oninput={(e) => edit(winner.claimId, base, 'name', e.currentTarget.value)} />
+                <input id="winner-{winner.claimId}-name" type="text" maxlength="80" autocomplete="off" readonly={!editable} value={current.name} oninput={(e) => edit(winner.claimId, base, 'name', e.currentTarget.value)} />
               </td>
               <td>
                 <label class="visually-hidden" for="winner-{winner.claimId}-notes">{S.night.notesLabel(card)}</label>
-                <textarea id="winner-{winner.claimId}-notes" rows="1" maxlength="500" value={current.notes} oninput={(e) => edit(winner.claimId, base, 'notes', e.currentTarget.value)}></textarea>
+                <textarea id="winner-{winner.claimId}-notes" rows="1" maxlength="500" readonly={!editable} value={current.notes} oninput={(e) => edit(winner.claimId, base, 'notes', e.currentTarget.value)}></textarea>
               </td>
-              <td class="winners__action">
-                <button type="button" onclick={() => save(winner.claimId)} disabled={!dirty || !commands.canSend}>{S.night.saveWinner}</button>
-                <span class="panel__help">{dirty ? S.night.winnerDirty : S.night.winnerSynced}</span>
-                <CommandStatus record={commands.last('winnerInfo', winner.claimId)} />
-              </td>
+              {#if editable}
+                <td class="winners__action">
+                  <button type="button" onclick={() => save(winner.claimId)} disabled={!dirty || !commands.canSend}>{S.night.saveWinner}</button>
+                  <span class="panel__help">{dirty ? S.night.winnerDirty : S.night.winnerSynced}</span>
+                  <CommandStatus record={commands.last('winnerInfo', winner.claimId)} />
+                </td>
+              {/if}
             </tr>
           {/each}
         </tbody>
