@@ -118,6 +118,16 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'throwSong':
       if (effect.action === 'play' && effect.track) return void throwPlayer.play(effect.at, effect.offsetSec, effect.track, effect.fadeSec ?? THROW.fadeSec);
       return throwPlayer.stop(effect.at, effect.fadeSec ?? THROW.fadeSec);
+    case 'musicOff':
+      // D644: the night's last Celebration's music, under the storm that carries on into the end screen, stops for good
+      // (as `intervalMusic` stops it, with no set after it); the throw song and its duck stay as they are.
+      dropCurrentSong(core, effect.fadeSec);
+      winningLoop.stop({ at: effect.at, fadeSec: effect.fadeSec });
+      holdMusic.stop({ at: effect.at, fadeSec: effect.fadeSec });
+      void holdMusic.starting?.then(() => holdMusic.stop({ fadeSec: effect.fadeSec })); // one still loading gives way too
+      stopSets(core, { at: effect.at, fadeSec: effect.fadeSec });
+      doorsPlayer.stop({ at: effect.at, fadeSec: effect.fadeSec });
+      return;
     case 'chime': {
       if (effect.action === 'stop') return chimePlayer.stop(effect.fadeSec, effect.at);
       const id = effect.id;

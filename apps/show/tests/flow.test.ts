@@ -1462,13 +1462,19 @@ test('the corn-seed storm in the night\'s last round (D155): the round holds fir
   assert.deepEqual(rejected(e.send('storm')), ['wrongScene']);
 });
 
-test("the corn-seed storm in the last round's Celebration (D642): from its drop over the Celebration's music, which plays on under it; «Acabar la nit» ends it", () => {
-  const h = flow();
-  h.show.setPlan(planOf(1));
+/** Round 1 of `rounds` in play on QUEUE, through its Bingo's Check into its Celebration (the night's last with one round). */
+function bingoCelebration(seed: number, rounds: number): Harness {
+  const h = flow(seed);
+  h.show.setPlan(planOf(rounds));
   landSongs(h, 14);
   h.send('claim', { cardId: card.id, kind: 'bingo' });
   h.pressCue();
-  assert.deepEqual([h.show.scene, h.show.celebration?.kind, h.show.snapshot().lastRound], ['celebration', 'bingo', true]);
+  assert.deepEqual([h.show.scene, h.show.celebration?.kind, h.show.snapshot().lastRound], ['celebration', 'bingo', rounds === 1]);
+  return h;
+}
+
+test("the corn-seed storm in the last round's Celebration (D642): from its drop over the Celebration's music, which plays on under it", () => {
+  const h = bingoCelebration(3, 1);
   const celebration = h.show.celebration;
   const status = h.show.status;
   const out = h.send('storm');
@@ -1484,19 +1490,76 @@ test("the corn-seed storm in the last round's Celebration (D642): from its drop 
   // The same taps as anywhere.
   assert.equal(find(h.send('storm'), 'throwSong')?.action, 'stop');
   assert.equal(find(h.send('storm'), 'throwSong')?.action, 'play');
-  // «Acabar la nit» changes the scene, which ends a throw song (D138, as a Check ends one started in play).
+  // Not in an earlier round's Celebration.
+  assert.deepEqual(rejected(bingoCelebration(5, 2).send('storm')), ['wrongScene']);
+});
+
+test("D644: the storm carries on from the last round's Celebration into the end screen; the end's music waits until it is stopped, and the end screen's taps act on it", () => {
+  const h = bingoCelebration(3, 1);
+  h.send('storm');
+  h.advance(20);
   const end = h.send('endGame');
   assert.equal(h.show.scene, 'after');
-  assert.equal(find(end, 'throwSong')?.action, 'end');
-  assert.equal(h.show.snapshot().throwSong, null);
-  // Not in an earlier round's Celebration.
-  const e = flow(5);
-  e.show.setPlan(planOf(2));
-  landSongs(e, 14);
-  e.send('claim', { cardId: card.id, kind: 'bingo' });
-  e.pressCue();
-  assert.deepEqual([e.show.scene, e.show.snapshot().lastRound], ['celebration', false]);
-  assert.deepEqual(rejected(e.send('storm')), ['wrongScene']);
+  assert.equal(find(end, 'throwSong'), undefined, 'not faded out');
+  assert.equal(find(end, 'intervalMusic'), undefined, 'no end music yet');
+  assert.deepEqual(find(end, 'musicOff')?.fadeSec, INTERVAL.fadeInSec, "the Celebration's music stops under it");
+  const carried = h.show.snapshot().throwSong;
+  assert.deepEqual([carried?.song, carried?.playing, h.show.snapshot().intervalMusic, h.show.status], ['storm', true, null, 'hold']);
+  assert.deepEqual(rejected(h.send('intervalSkip')), ['wrongScene'], 'no set to skip');
+  // Its taps, as if it had been started there: a tap stops it where it is, and the end's music starts then.
+  h.advance(10);
+  const stop = h.send('storm');
+  assert.equal(find(stop, 'throwSong')?.action, 'stop');
+  assert.ok(near(find(stop, 'throwSong')?.offsetSec, THROW.songs.storm.hookSec + 30 - THROW.leadSec), `stopped 30 s after the tap (it starts THROW.leadSec after it): ${find(stop, 'throwSong')?.offsetSec}`);
+  assert.equal(find(stop, 'intervalMusic')?.set, 'end', 'the end music, now');
+  // The next tap resumes it from there, over the end music; a hold restarts it from the drop; neither starts the set again.
+  const resume = h.send('storm');
+  assert.deepEqual([find(resume, 'throwSong')?.action, find(resume, 'throwSong')?.offsetSec, find(resume, 'intervalMusic')], ['play', find(stop, 'throwSong')?.offsetSec, undefined]);
+  const restart = h.send('storm', { restart: true });
+  assert.deepEqual([find(restart, 'throwSong')?.offsetSec, find(restart, 'intervalMusic')], [THROW.songs.storm.hookSec, undefined]);
+});
+
+test('D644: played to its end on the end screen, the carried storm gives way to the end music; a stopped one comes along stopped, the end music at once', () => {
+  const h = bingoCelebration(3, 1);
+  h.send('storm');
+  h.send('endGame');
+  assert.equal(h.show.snapshot().throwSong?.playing, true);
+  h.advance(60);
+  const ended = h.show.throwEnded();
+  assert.equal(find(ended, 'intervalMusic')?.set, 'end');
+  assert.deepEqual([h.show.snapshot().throwSong, h.show.snapshot().intervalMusic?.set], [null, 'end']);
+  // Stopped by a tap in the Celebration: the end's music starts with the end, and the next tap resumes the storm.
+  const s = bingoCelebration(5, 1);
+  s.send('storm');
+  s.advance(12);
+  const stopped = find(s.send('storm'), 'throwSong');
+  const end = s.send('endGame');
+  assert.deepEqual([find(end, 'throwSong'), find(end, 'intervalMusic')?.set], [undefined, 'end']);
+  assert.deepEqual([s.show.snapshot().throwSong?.playing, s.show.snapshot().throwSong?.posSec], [false, Math.round(stopped!.offsetSec * 100) / 100]);
+  assert.deepEqual([find(s.send('storm'), 'throwSong')?.offsetSec], [stopped?.offsetSec], 'resumed where it stopped');
+});
+
+test('D644: only that way to the end carries the storm; a restart on the end screen comes back with the end music', () => {
+  // The night ended from the menu during the last round's play: the scene change ends the storm, as before.
+  const p = flow();
+  p.show.setPlan(planOf(1));
+  landSongs(p, 2);
+  p.send('storm');
+  const fromPlay = p.send('endGame');
+  assert.deepEqual([find(fromPlay, 'throwSong')?.action, find(fromPlay, 'intervalMusic')?.set, p.show.snapshot().throwSong], ['end', 'end', null]);
+  // A carried storm ends when the scene changes again (an end by mistake undone: the round's intro).
+  const h = bingoCelebration(3, 1);
+  h.send('storm');
+  h.send('endGame');
+  const record = h.show.record();
+  const intro = h.send('roundIntro', { number: 1 });
+  assert.deepEqual([find(intro, 'throwSong')?.action, find(intro, 'intervalMusic'), h.show.snapshot().throwSong], ['end', undefined, null]);
+  // The page restarted on the end screen with the storm playing: the journal has no throw song (it's music), so the end
+  // comes back with its music and «Tempesta» ready to start from its drop.
+  const r = setup({ seed: 98, cards: allCards, restore: record, startSec: 0.5 });
+  const unlocked = r.send('unlock');
+  assert.deepEqual([r.show.scene, find(unlocked, 'intervalMusic')?.set, r.show.snapshot().throwSong], ['after', 'end', null]);
+  assert.equal(find(r.send('storm'), 'throwSong')?.offsetSec, THROW.songs.storm.hookSec);
 });
 
 test('the corn-seed storm (D151): after the Game, its song right from the drop over the end music; the same taps; no throw there (D194)', () => {

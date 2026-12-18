@@ -1182,6 +1182,13 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const track = FIXTURE_THROW_SONGS.storm;
     return { state: { ...s, throwSong: { ...track, song: 'storm', playing: true, sinceMs: now - 20000, posSec: track.startSec } } };
   },
+  /** The end screen with the storm carried on from the last round's Celebration (D644), 40 s in: no end music until it
+   *  ends or is stopped. */
+  afterStormCarried: (now) => {
+    const s = FIXTURES.after(now).state as FullState;
+    const track = FIXTURE_THROW_SONGS.storm;
+    return { state: { ...s, intervalMusic: null, throwSong: { ...track, song: 'storm', playing: true, sinceMs: now - 40000, posSec: track.startSec } } };
+  },
   /** Some volume sliders moved at the sound check (D139, D157): the menu shows them against their defaults. */
   volumes: (now) => {
     const s = baseState(now);

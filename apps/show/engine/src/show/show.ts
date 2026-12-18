@@ -543,6 +543,14 @@ export interface ThrowSongEffect {
   /** With `play`: the track (THROW.songs) and its loudness trim. */
   track?: { name: string; trimDb: number };
 }
+/** The scene's music stops for good from `at`, over `fadeSec`, with nothing after it: the songs, Hold music, the
+ * Celebration's, the sets, the doors'. Not the throw song: the night's last Celebration's music under a storm that carries
+ * on into the end screen (D644), whose end music waits for the storm. */
+export interface MusicOffEffect {
+  type: 'musicOff';
+  at: number;
+  fadeSec: number;
+}
 /** «Anunci»'s chime (5 Dec 2026): ring it from `at` (audio clock), `id` telling this ring's reports from another's, or
  * fade the one ringing out over `fadeSec` (Parlem's tap off, 7 Dec 2026; Panic at once). The runtime reports when it
  * starts and ends (Show.chimeStarted, Show.chimeEnded). */
@@ -655,6 +663,7 @@ export type Effect =
   | IntervalBackEffect
   | IntroMusicEffect
   | ThrowSongEffect
+  | MusicOffEffect
   | ChimeEffect
   | PadHoldEffectMsg
   | BedDuckEffect
@@ -998,6 +1007,9 @@ export class Show {
   pausaNow: IntervalTrackInfo | null = null;
   /** A throw song (D138, D151): which, where it plays from, since `startedAt` (audio clock) while playing. */
   throwSong: { song: ThrowSong; playing: boolean; offsetSec: number; startedAt: number; sinceMs: number } | null = null;
+  /** The end screen's music waits for the storm carried on from the last round's Celebration (D644): it starts when the
+   * storm ends or is stopped. */
+  endMusicDue = false;
   /** «Anunci»'s chime while it rings (Parlem turned on with `announce` on): since when (audio clock and epoch ms), its
    * length once the runtime knows it, and when it ends by itself at the latest. `id` tells one ring's reports from
    * another's. */
@@ -1378,7 +1390,8 @@ export class Show {
         this.finaleCue(reqId);
         break;
       case 'storm':
-        // During the last round's play the round holds first (Parlem), so no song lands unheard under the storm (D155).
+        // During the last round's play the round holds first (Parlem), so no song lands unheard under the storm (D155). In
+        // its Celebration nothing lands: the Celebration's music fades under it (D642).
         if (this.scene === 'play' && !(this.throwSong?.song === 'storm' && this.throwSong.playing) && this.status !== 'hold') this.holdOn(reqId);
         this.throwTap('storm', c.restart ?? false);
         break;
@@ -3378,7 +3391,7 @@ export class Show {
    * when it is the scene already (a test jump to an intro from a round's start, which another round's intro replaces).
    * `sinceMs`: back in a scene it left (F56: the Break), since when that scene was on.
    */
-  setScene(scene: ShowScene, round = this.round.number, roundKind: RoundKind = this.round.kind, cardType: string = this.round.cardType, side: number = this.round.side, { again = false, sinceMs }: { again?: boolean; sinceMs?: number } = {}) {
+  setScene(scene: ShowScene, round = this.round.number, roundKind: RoundKind = this.round.kind, cardType: string = this.round.cardType, side: number = this.round.side, { again = false, sinceMs, keepThrow = false }: { again?: boolean; sinceMs?: number; keepThrow?: boolean } = {}) {
     if (scene === this.scene && !again) return;
     this.setSoundTest(null); // a scene change ends the sound test (D229)
     this.musicAlert = null;
@@ -3389,7 +3402,8 @@ export class Show {
     this.sceneAnnounce(previous);
     // Parlem over a scene's music (Q13) is that scene's: the next one starts without it.
     if (scene !== previous) this.sceneTalk = false;
-    this.endThrow();
+    // A throw song ends with its scene, except the storm the night's end carries on (D644: endGame).
+    if (!keepThrow) this.endThrow();
     if (previous === 'celebration') this.out.push({ type: 'bedDuck', db: 0, seconds: HOLD.releaseSec });
     if (previous === 'check') {
       this.setCheckParlem(false);
@@ -4506,8 +4520,14 @@ export class Show {
     if (!keepMusic && this.unlocked) this.playIntroMusic();
   }
 
-  /** The end of the Game: the end's music plays until the laptop is disconnected (D137). */
+  /**
+   * The end of the Game: the end's music plays until the laptop is disconnected (D137). A storm from the night's last
+   * round's Celebration carries on into the end screen (D644), as if started there: playing, the Celebration's music
+   * stops under it and the end's music waits until it ends or is stopped; stopped by a tap, the end's music starts and the
+   * next tap resumes it. Every other way to the end, and every other scene change, ends a throw song.
+   */
   endGame() {
+    const carry = this.scene === 'celebration' && this.isLastRound() && this.throwSong?.song === 'storm' && !this.pause;
     if (this.transition) this.cancel(this.transition, 'hold');
     if (this.suspense) this.cancelSuspense(this.suspense, 'hold');
     this.pending = null;
@@ -4520,9 +4540,28 @@ export class Show {
     this.interval = null;
     this.intro = null;
     this.shuffle = null;
-    this.setScene('after');
+    this.setScene('after', undefined, undefined, undefined, undefined, { keepThrow: carry });
+    if (carry && this.throwSong?.playing) return this.endMusicAfterStorm();
     // The end set from its first song; the presenters say goodbye themselves (5 Dec 2026: no recorded voice).
     this.playIntervalMusic('end');
+  }
+
+  /** D644: the storm plays on alone into the end screen; the Celebration's music under it stops for good, silently. */
+  endMusicAfterStorm() {
+    this.flowHold('music');
+    this.out.push({ type: 'musicOff', at: this.env.now(), fadeSec: INTERVAL.fadeInSec });
+    this.current = null;
+    this.holdMusic = false;
+    this.bed = null;
+    this.intervalNow = null;
+    this.endMusicDue = true;
+  }
+
+  /** The storm carried on into the end screen has ended or been stopped (D644): the end's music starts now. */
+  startDueEndMusic() {
+    if (!this.endMusicDue) return;
+    this.endMusicDue = false;
+    if (this.scene === 'after') this.playIntervalMusic('end');
   }
 
   // ------------------------------------------------------------------ rehearsal test tools (TEST_COMMANDS, never the night)
@@ -4701,6 +4740,7 @@ export class Show {
       t.playing = false;
       t.sinceMs = this.env.toEpochMs(now);
       this.out.push({ type: 'throwSong', action: 'stop', at: now, offsetSec: t.offsetSec });
+      this.startDueEndMusic();
       return;
     }
     this.playThrow(song, t.offsetSec);
@@ -4723,6 +4763,7 @@ export class Show {
   throwEnded(): Effect[] {
     if (this.throwSong?.playing) {
       this.throwSong = null;
+      this.startDueEndMusic();
       this.emitState();
     }
     return this.flush();
@@ -4744,6 +4785,7 @@ export class Show {
 
   /** The scene changes, or Panic: the throw song stops for good. */
   endThrow(fadeSec: number = THROW.endFadeSec) {
+    this.endMusicDue = false; // the scene that ends it starts its own music (Panic, none)
     if (!this.throwSong) return;
     this.throwSong = null;
     this.out.push({ type: 'throwSong', action: 'end', at: this.env.now(), offsetSec: 0, fadeSec });
