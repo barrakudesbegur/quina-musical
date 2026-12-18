@@ -87,7 +87,7 @@
     <Switch
       label={O.keptSave}
       checked={store.saveCardTicked}
-      onchange={(on) => {
+      onchange={(on: boolean) => {
         haptic('pick');
         store.setSaveCard(on);
       }}
