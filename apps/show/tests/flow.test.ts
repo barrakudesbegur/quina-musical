@@ -1463,7 +1463,7 @@ test('the corn-seed storm in the night\'s last round (D155): the round holds fir
 });
 
 /** Round 1 of `rounds` in play on QUEUE, through its Bingo's Check into its Celebration (the night's last with one round). */
-function bingoCelebration(seed: number, rounds: number): Harness {
+const bingoCelebration = (seed: number, rounds: number): Harness => {
   const h = flow(seed);
   h.show.setPlan(planOf(rounds));
   landSongs(h, 14);
@@ -1471,7 +1471,7 @@ function bingoCelebration(seed: number, rounds: number): Harness {
   h.pressCue();
   assert.deepEqual([h.show.scene, h.show.celebration?.kind, h.show.snapshot().lastRound], ['celebration', 'bingo', rounds === 1]);
   return h;
-}
+};
 
 test("the corn-seed storm in the last round's Celebration (D642): from its drop over the Celebration's music, which plays on under it", () => {
   const h = bingoCelebration(3, 1);
