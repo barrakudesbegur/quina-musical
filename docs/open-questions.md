@@ -38,11 +38,6 @@ Frontend's board (canvas v83) calls it "Tempesta de blat de moro", marked provis
 - (a) Keep "Tempesta de blat de moro".
 - (b) Another name.
 
-### U138 · The storm button in the last round's Celebration
-D155 lists the last round's normal screen, its Check and the end screen. The corn may fly during the Celebration itself.
-- (a) Show it in the last round's Celebration too.
-- (b) Only where D155 says.
-
 ### U139 · The break music while a throw is stopped
 A tap stops the throw song, and the next tap resumes it (D138).
 - (a) While it's stopped, the break music comes back up.
@@ -287,6 +282,12 @@ Items 5, 6 and 8, and the chime over the PA, need the venue's equipment: the run
 Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/hold`, `data/media/celebration`). You'll add more.
 
 ## Answered
+
+### U138 · The storm button in the last round's Celebration
+D155 lists the last round's normal screen, its Check and the end screen. The corn may fly during the Celebration itself.
+- (a) Show it in the last round's Celebration too.
+- (b) Only where D155 says.
+**Answered 18 Dec: (a), asked again as Q23 (D642).**
 
 ### U303 · Count which printed QR a phone opened? (D601, D598)
 The activity log (D598) records the laptop's and the cloud's side; phones write no rows today, so it can't tell which printed QR (`a1`, `bar-1`, `preus-barra`…) brought a player in. Raised by quina-musical-51, 9 Dec.

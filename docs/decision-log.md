@@ -1097,7 +1097,7 @@ By: the user. Source: open-questions.md › U132. Amends: D151. Lives in: requir
 The throws and the corn-seed storm play louder than the usual songs.
 By: the user. Source: the user's message of 26 Nov. Amends: D139. Lives in: requirements/show-and-music.md › Volumes.
 
-### D155 · Where the corn-seed storm's button appears · 2026-11-26 · Active
+### D155 · Where the corn-seed storm's button appears · 2026-11-26 · Active; amended by D642
 In more places than after the last round, but not everywhere: on the tablet's normal screen during the night's last round, inside its Check, and after it, on the end screen. Answers U132.
 By: the user. Source: open-questions.md › Answered (U132). Amends: D151. Lives in: requirements/screens.md › Console.
 
@@ -3595,4 +3595,8 @@ By: the user, 18 Dec, in the «Durada de cada quina» session. Page: https://cla
 ### D641 · The activity log keeps the night's predictions and the presenters' holds and skips · 2026-12-18 · Active; building
 The user: "save snapshots of our predictions throigh the actual game night … and also track on what moments the presenters did more holds or skips … the data will have to be analyzed understanding the whole context". New activity rows `schedule.sampled` (the forecast as it stood) and `schedule.steered` (what Auto changed), with queries for the analysis.
 By: the user, 18 Dec, in the «Durada de cada quina» session. Amends: D598. Lives in: requirements/operations.md › The activity log; tools/activity/README.md.
+
+### D642 · «Tempesta» in the last round's Celebration too · 2026-12-18 · Active; building
+The corn-seed storm usually starts right after the last Bingo, during that round's Celebration, where the console had no «Tempesta»: the tech had to long-press «Acabar la nit» first and then use the end screen's button. Asked again as Q23: (a) also show it in the last round's Celebration, (b) keep D155's places. The user: "of course "q32 a" means " Q23 (a), showing «Tempesta» in the last round's celebration too"". «Tempesta» is now on the console during the last round's play, its Check, its Celebration and the end screen.
+By: the user, 18 Dec. Answers U138. Amends: D155. Lives in: requirements/screens.md › Console; apps/console.
 
