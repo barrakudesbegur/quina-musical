@@ -12,11 +12,13 @@
     deck: Deck | null;
     rows: readonly IndexRow[];
     keys: readonly [back: string, on: string];
+    /** Its song is changing: the page is loading another. */
+    changing?: boolean;
     onsong: (id: number) => void;
     onhook: (choice: number) => void;
     onstep: (step: 1 | -1) => void;
   }
-  let { side, title, deck, rows, keys, onsong, onhook, onstep }: Props = $props();
+  let { side, title, deck, rows, keys, changing = false, onsong, onhook, onstep }: Props = $props();
 
   const RESULTS = 8;
   let query = $state('');
@@ -47,13 +49,15 @@
 
 <section class="side" aria-label={title} data-testid="side-{side}">
   <h2 class="group__title">{title}</h2>
-  <div class="side__song">
-    <Cover songId={deck?.row.id ?? null} size={72} />
-    <div class="side__names">
-      <p class="side__title" data-testid="title-{side}">{deck?.row.title ?? '…'}</p>
-      <p class="review__artist">{deck?.row.artist ?? ''}{deck ? ` · ${Math.round(deck.analysis.tempo.bpm)} bpm` : ''}</p>
+  {#key deck?.row.id}
+    <div class="side__song" data-changing={changing || undefined}>
+      <Cover songId={deck?.row.id ?? null} size={72} />
+      <div class="side__names">
+        <p class="side__title" data-testid="title-{side}">{deck?.row.title ?? '…'}</p>
+        <p class="review__artist">{deck?.row.artist ?? ''}{deck ? ` · ${Math.round(deck.analysis.tempo.bpm)} bpm` : ''}</p>
+      </div>
     </div>
-  </div>
+  {/key}
   <div class="side__search">
     <input type="search" class="side__field" placeholder="Another song: title or artist" aria-label="Find a song for {side.toUpperCase()}" autocomplete="off" spellcheck="false" bind:value={query} {onkeydown} data-testid="search-{side}" />
     {#if found.length}

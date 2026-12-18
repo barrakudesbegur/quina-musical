@@ -2,12 +2,18 @@
 // pair, Pace, Phase and draw; its list is every transition the engine draws; and it says why one can't play.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { PHASE_NAMES, firstPlaySec } from '@quina/protocol';
 import { NO_CAPS, RECIPES, type Caps } from '../engine/src/plan/recipes.ts';
 import { planTransition, transitionCaps } from '../engine/src/plan/planner.ts';
 import { PHASES } from '../engine/src/config.ts';
 import { heardFrom, pressAfterLanding, tryRequest, type Decoded } from '../engine/src/transitions/trial.ts';
-import { TYPE_IDS, chances, isTypeId, planWords, whyFellBack, whyImpossible, type PairFacts } from '../engine/src/transitions/types.ts';
+import { RARE_SHARE, TYPES, TYPE_IDS, chances, isTypeId, needsOf, planWords, shareByPhase, typeTags, whyFellBack, whyImpossible, type PairFacts } from '../engine/src/transitions/types.ts';
+import { noteErrors, noteInput, noteLine, parseNotes, replayOf, type NoteInput } from '../engine/src/transitions/notes.ts';
+import { LAYERING, MOVES, VARIETY } from '../engine/src/config.ts';
+import { startRelay } from './support/relay.ts';
 import { landingOf, withLanding } from '../engine/src/audition/review.ts';
 import type { AuditionAnalysis } from '../engine/src/audition/song-data.ts';
 import type { ShowPlan } from '../engine/src/show/show.ts';
@@ -124,4 +130,81 @@ test('a candidate nobody approved plays as it would be derived: its bars, its pi
   assert.ok(Math.abs(plan.b.offset + (plan.T - plan.b.startCtx) - tried.hook.downbeatSec) < 1e-6, 'its hook sounds at the landing');
   assert.deepEqual(planWords(plan).map((w) => w.label).slice(0, 2), ['The Spin', 'It lands']);
   assert.equal(transitionCaps(request.A, request.B, tried.hook, null).caps.blend, false);
+});
+
+// ------------------------------------------------------------------------------------------ what each type is for
+test('each type’s pills come from the engine’s own data; only the feel is written by hand, beside its recipe', () => {
+  for (const t of TYPES) assert.ok(t.feel.length > 2 && t.feel.length < 40, `${t.id} feel «${t.feel}»`);
+  const texts = (id: Parameters<typeof typeTags>[0]) => typeTags(id).map((x) => x.text);
+  assert.deepEqual(texts('R1'), [], 'a cut needs nothing and is never held back');
+  assert.ok(texts('R8').includes(`tempos ±${LAYERING.maxStretch * 100}%`));
+  assert.ok(texts('D16').includes(`tempos ±${LAYERING.tightStretch * 100}%, keys agree`) && !texts('D16').includes(`tempos ±${LAYERING.maxStretch * 100}%`), 'the stricter tempo only');
+  assert.deepEqual(needsOf('D10').aParts, ['drums']);
+  assert.deepEqual(needsOf('D8').aParts, ['drums', 'bass', 'vocals', 'other']);
+  assert.ok(needsOf('D11').chop && needsOf('D19').chop && !needsOf('R7').chop);
+  assert.ok(texts('D6').includes(`1 in ${MOVES.fake.cooldown + 1} at most`) && texts('D6').includes('theatrical'));
+  assert.ok(texts('D6').includes(`a ${MOVES.fake.minBridgeBars}-bar build`));
+  for (const id of TYPE_IDS) {
+    const opens = Object.values(VARIETY.openers).some((o) => (o[id] ?? 0) > 0);
+    assert.equal(texts(id).includes('opens a round'), opens, id);
+    const shares = Object.values(shareByPhase(id)).filter((x) => x > 0);
+    assert.ok(shares.length > 0, `${id} is drawn in some Phase`);
+    assert.equal(texts(id).includes('rare'), Math.max(...shares) < RARE_SHARE, id);
+  }
+  assert.equal(shareByPhase('R10').early, 0, 'the power-down waits for the final Phase');
+});
+
+// ------------------------------------------------------------------------------------------ the notes
+const SONG = (id: number, beat: number) => ({ id, title: `Song ${id}`, artist: 'Someone', hook: { sec: 61.25, beat, pickupBeats: 0.5, is: 'candidate 2' } });
+const HISTORY = [{ recipe: 'R7', family: 'build', exit: 'echo', songId: 9, hookId: '9-best-0', move: 'echo', landing: 'dry', impact: 'sub', riser: 'tone', bridge: 'roll', bridgeBars: 2, bars: null, gapBeats: 0.5 }];
+const input = (over: Partial<NoteInput> = {}): NoteInput => ({
+  ...noteInput({
+    verdict: 'bad', comment: '  B lands a beat late  ', a: SONG(4, 120), b: SONG(7, 88),
+    take: { asked: 'D11', phase: 'late', pace: 22, lead: 'whole', ticks: false, seed: 4_000_000_000, history: HISTORY },
+    askedName: 'Vocal-chop build', played: { type: 'R7', name: 'Build & land', whyNotAsked: '«Vocal-chop build» can’t play here.', words: [{ label: 'The Spin', value: '7.0 s' }] },
+  }),
+  ...over,
+});
+
+test('a note holds all it takes to play its try again, through the file and back', () => {
+  const line = noteLine(input(), { at: '2026-12-18T12:00:00.000Z', repertoire: '2026', code: 'e90d7717' });
+  assert.equal(line.comment, 'B lands a beat late');
+  const [back] = parseNotes(`${JSON.stringify(line)}\n{ broken\n`);
+  assert.deepEqual(back, line, 'a broken line is left out');
+  assert.deepEqual(replayOf(back), {
+    a: 4, b: 7, aHook: { beat: 120, pickupBeats: 0.5 }, bHook: { beat: 88, pickupBeats: 0.5 }, asked: 'D11', phase: 'late', pace: 22, lead: 'whole', ticks: false, seed: 4_000_000_000, history: HISTORY,
+  });
+  assert.deepEqual(noteErrors(input()), []);
+  assert.deepEqual(Object.keys(line).slice(0, 5), ['at', 'repertoire', 'code', 'verdict', 'comment'], 'each line reads the same, its when and verdict first');
+});
+
+test('the relay appends a note as one line, and refuses a bad one', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-notes-'));
+  const file = path.join(root, 'data/repertoires/default/transition-notes.jsonl');
+  const relay = await startRelay([], { QUINA_ROOT: root });
+  const url = `${relay.ws.replace('ws:', 'http:').replace(/\/ws$/, '')}/api/transition-notes`;
+  const post = (body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  try {
+    assert.deepEqual(await (await fetch(url)).json(), [], 'no file: no notes');
+    const saved = await post(input());
+    assert.equal(saved.status, 200);
+    const { note } = (await saved.json()) as { note: { at: string; repertoire: string; seed: number } };
+    assert.equal(note.repertoire, 'default');
+    assert.ok(!Number.isNaN(Date.parse(note.at)));
+    await post(input({ verdict: 'good', comment: '' }));
+    const lines = fs.readFileSync(file, 'utf8').trimEnd().split('\n');
+    assert.equal(lines.length, 2);
+    assert.deepEqual(noteErrors(JSON.parse(lines[0])), []);
+    const listed = (await (await fetch(url)).json()) as { verdict: string }[];
+    assert.deepEqual(listed.map((n) => n.verdict), ['good', 'bad'], 'newest first');
+    for (const bad of ['{ not json', { ...input(), verdict: 'meh' }, { ...input(), seed: -1 }, { ...input(), a: { id: 4 } }, { ...input(), comment: 'x'.repeat(5000) }, [], null]) {
+      const refused = await post(bad);
+      assert.equal(refused.status, 400, JSON.stringify(bad).slice(0, 40));
+      assert.ok(((await refused.json()) as { errors: string[] }).errors.length > 0);
+    }
+    assert.equal(fs.readFileSync(file, 'utf8').trimEnd().split('\n').length, 2, 'nothing refused was written');
+  } finally {
+    await relay.stop();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

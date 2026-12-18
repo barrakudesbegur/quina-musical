@@ -10,7 +10,9 @@ import { PHASES } from '../config.ts';
 import { summarize, type PlanSummary } from '../plan/planner.ts';
 import { TransitionLab, drumCards, type Playing, type Side, type Take } from './lab.ts';
 import type { LeadIn } from './trial.ts';
-import { TYPE_IDS, chances, isTypeId, whyFellBack, type PairFacts, type TypeId } from './types.ts';
+import { noteInput, type NoteSong, type Replay, type TransitionNote, type Verdict } from './notes.ts';
+import { RECIPES } from '../plan/recipes.ts';
+import { TYPE_IDS, chances, isTypeId, planWords, whyFellBack, type PairFacts, type TypeId } from './types.ts';
 
 const STORE = 'transitions';
 export const PACES = [11, 14, 18, 22] as const;
@@ -44,6 +46,8 @@ export interface Played {
   take: Take;
   /** Why the asked type didn't play; null when it did, or the show chose. */
   fellBack: string | null;
+  /** The two songs and their hooks as they played, for a note on it. */
+  pair: { a: NoteSong; b: NoteSong };
 }
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -51,7 +55,7 @@ const randomSeed = (): number => Math.floor(Math.random() * 2 ** 32);
 const anyOf = <T>(list: readonly T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
 
 /** The hooks to try: the candidates, with the hook the song has now first, whatever made it. */
-export function hookChoices(a: AuditionAnalysis, override: Override, candidates: readonly HookCandidate[], asked: Landing | null): HookChoice[] {
+export function hookChoices(a: AuditionAnalysis, override: Override, candidates: readonly HookCandidate[], asked: Landing | null, from = 'from the review'): HookChoice[] {
   const out: HookChoice[] = [];
   const add = (landing: Landing, words: string) => {
     const sec = landingSec(a, landing);
@@ -61,7 +65,7 @@ export function hookChoices(a: AuditionAnalysis, override: Override, candidates:
     if (!h.valid) continue;
     add({ beat: nearest(a.beats, h.downbeatSec), pickupBeats: h.pickupBeats ?? 0 }, h.provisional ? 'plays now, not approved' : h.tag === 'best' ? 'approved' : 'a second hook');
   }
-  if (asked) add(asked, 'from the review');
+  if (asked) add(asked, from);
   for (const [i, c] of candidates.entries()) {
     const rejected = candidateState(override, c.id) === 'rejected';
     add(landingOf(a, override, c), rejected ? `candidate ${i + 1}, rejected` : `candidate ${i + 1}`);
@@ -86,6 +90,10 @@ export class PlaygroundSession {
   working = $state<string | null>(null);
   error = $state<string | null>(null);
   awake = $state(false);
+  /** The sides whose song is changing while the pair loads (the page dims them). */
+  changing = $state.raw<{ a: boolean; b: boolean }>({ a: false, b: false });
+  /** The notes on tries, newest first (notes.ts); null until the relay answered. */
+  notes = $state.raw<readonly TransitionNote[] | null>(null);
 
   readonly lab = new TransitionLab();
   readonly chances = $derived(this.facts ? chances(PHASES[this.phase], this.facts.caps) : null);
@@ -98,6 +106,7 @@ export class PlaygroundSession {
     this.restore();
     this.lab.onEnded = () => (this.playing = false);
     this.lab.ctx.onstatechange = () => (this.awake = this.lab.ctx.state === 'running');
+    void this.loadNotes();
     const [index, overrides] = await Promise.all([fetchJson('/analysis/index.json'), fetchJson('/api/overrides')]);
     if (!isRecord(overrides)) throw new Error('overrides: bad reply');
     this.overrides = Object.fromEntries(Object.entries(overrides).map(([id, x]) => [id, checkOverride(x)]));
@@ -151,35 +160,42 @@ export class PlaygroundSession {
     return row;
   }
 
-  private async load(row: IndexRow, asked: Landing | null = null): Promise<Deck> {
+  private async load(row: IndexRow, asked: Landing | null = null, askedWords = 'from the review'): Promise<Deck> {
     const override = this.overrides[String(row.id)] ?? {};
     const [song, prepared, hooks] = await Promise.all([this.lab.decode(row.id), fetchJson(`/analysis/${row.id}.json`), fetchJson(`/data/hooks/${row.id}.json`).catch(() => null)]);
     const analysis = prepared as AuditionAnalysis; // the loader checked the same file
-    const choices = hookChoices(analysis, override, isAutoHooksMeta(hooks) ? hooks.candidates : [], asked);
+    const choices = hookChoices(analysis, override, isAutoHooksMeta(hooks) ? hooks.candidates : [], asked, askedWords);
     const from = asked ? choices.findIndex((c) => c.landing.beat === asked.beat && c.landing.pickupBeats === asked.pickupBeats) : 0;
     return { row, status: statusOf(row, override), analysis, buffer: song.buffer, choices, choice: Math.max(0, from) };
   }
 
-  /** Put this pair on, A's and B's decks kept when they are there already (on either side), and play it. */
-  async pair(a: IndexRow, b: IndexRow, bLanding: Landing | null = null): Promise<void> {
+  /**
+   * Put this pair on, A's and B's decks kept when they are there already (on either side), and play it: a new draw, or
+   * `draw`'s (a note played again), each side on its `landing` when one is given.
+   */
+  async pair(a: IndexRow, b: IndexRow, bLanding: Landing | null = null, aLanding: Landing | null = null, draw: Draw | null = null): Promise<void> {
     const turn = ++this.turn;
     this.error = null;
     this.facts = null;
     this.working = 'Loading the songs…';
+    this.changing = { a: a.id !== this.a?.row.id, b: b.id !== this.b?.row.id };
     void this.lab.stop();
     this.playing = false;
     this.lab.keep([a.id, b.id]);
     const now = [this.a, this.b];
-    const deck = (row: IndexRow, landing: Landing | null) => (landing ? null : now.find((d) => d?.row.id === row.id)) ?? this.load(row, landing);
+    const from = draw ? 'from a note' : 'from the review';
+    const deck = (row: IndexRow, landing: Landing | null) => (landing ? null : now.find((d) => d?.row.id === row.id)) ?? this.load(row, landing, from);
     try {
-      const [da, db] = await Promise.all([deck(a, null), deck(b, bLanding)]);
+      const [da, db] = await Promise.all([deck(a, aLanding), deck(b, bLanding)]);
       if (turn !== this.turn) return;
       this.a = da;
       this.b = db;
+      this.changing = { a: false, b: false };
       this.store();
-      await this.play();
+      await this.play(draw ?? false);
     } catch (error) {
       if (turn !== this.turn) return;
+      this.changing = { a: false, b: false };
       this.working = null;
       this.error = errorText(error);
     }
@@ -199,6 +215,15 @@ export class PlaygroundSession {
   };
   randomB = (): void => {
     if (this.a) void this.pair(this.a.row, this.random([this.a.row.id, this.b?.row.id]));
+  };
+  randomA = (): void => {
+    if (this.b) void this.pair(this.random([this.a?.row.id, this.b.row.id]), this.b.row);
+  };
+  /** Both new: neither of the two playing now. */
+  randomPair = (): void => {
+    if (this.rows.length < 4) return;
+    const a = this.random([this.a?.row.id, this.b?.row.id]);
+    void this.pair(a, this.random([a.id, this.a?.row.id, this.b?.row.id]));
   };
   /** On as in a round: B becomes the song playing, and another comes. */
   goOn = (): void => {
@@ -263,8 +288,8 @@ export class PlaygroundSession {
     return { id: deck.row.id, analysis, hook };
   }
 
-  /** Play the pair as asked: a new draw, or the last one again exactly (`again`). */
-  play = async (again = false): Promise<void> => {
+  /** Play the pair as asked: a new draw, the last one again exactly (`again`), or a given one (a note's). */
+  play = async (again: boolean | Draw = false): Promise<void> => {
     const { a, b } = this;
     if (!a || !b || !a.choices.length || !b.choices.length) return;
     const turn = ++this.turn;
@@ -277,7 +302,8 @@ export class PlaygroundSession {
       await this.lab.prepare(sides.a, sides.b);
       if (turn !== this.turn) return;
       this.facts = this.lab.facts(sides.a, sides.b, this);
-      const last = again ? this.played?.take : undefined;
+      const last = again === true ? this.played?.take : again || undefined;
+      const pair = { a: noteSong(a), b: noteSong(b) };
       const take: Take = {
         asked: this.asked === 'show' ? null : this.asked, phase: this.phase, pace: this.pace, lead: this.lead, ticks: this.ticks,
         seed: last?.seed ?? randomSeed(), history: last?.history ?? (this.asked === 'show' ? this.history : []),
@@ -285,7 +311,7 @@ export class PlaygroundSession {
       if (!this.awake && this.lab.ctx.state !== 'running') return void (this.working = null);
       const playing = await this.lab.play(sides.a, sides.b, take, drumCards(this.rows.map(({ id, title, artist }) => ({ id, title, artist, cover: `/covers/${id}.jpg` })), sides.a.id, sides.b.id), () => turn === this.turn);
       if (!playing) return;
-      this.played = { playing, take, fellBack: whyFellBack(this.asked === 'show' ? null : this.asked, playing.plan, this.facts) };
+      this.played = { playing, take, fellBack: whyFellBack(this.asked === 'show' ? null : this.asked, playing.plan, this.facts), pair };
       if (!again) this.history = [...this.history, summarize(playing.plan)].slice(-REMEMBERED);
       this.playing = true;
       this.working = null;
@@ -304,4 +330,64 @@ export class PlaygroundSession {
   };
 
   toggle = (): void => void (this.playing || this.working ? this.halt() : this.play(this.played != null));
+
+  // ------------------------------------------------------------------------------------------ the notes
+  async loadNotes(): Promise<void> {
+    try {
+      const notes = await fetchJson('/api/transition-notes');
+      this.notes = Array.isArray(notes) ? (notes as TransitionNote[]) : [];
+    } catch (error) {
+      this.notes = [];
+      this.error = `The notes couldn’t be read: ${errorText(error)}`;
+    }
+  }
+
+  /** Save a verdict on a try that played; false (and the page says why) when the relay refused it. */
+  async saveNote(played: Played, verdict: Verdict, comment: string): Promise<boolean> {
+    const { take, playing: { plan } } = played;
+    const body = noteInput({
+      verdict, comment, a: played.pair.a, b: played.pair.b, take, askedName: take.asked ? RECIPES[take.asked].name : null,
+      played: { type: plan.recipe, name: plan.recipeName, whyNotAsked: played.fellBack, words: planWords(plan) },
+    });
+    try {
+      const response = await fetch('/api/transition-notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const reply: unknown = await response.json();
+      if (!response.ok || !isRecord(reply) || reply.ok !== true) {
+        const errors = isRecord(reply) && Array.isArray(reply.errors) ? reply.errors.join('; ') : `HTTP ${response.status}`;
+        throw new Error(errors);
+      }
+      this.notes = [reply.note as TransitionNote, ...(this.notes ?? [])];
+      return true;
+    } catch (error) {
+      this.error = `The note wasn’t saved: ${errorText(error)}`;
+      return false;
+    }
+  }
+
+  /** Play a note's try again exactly: its pair on its hooks, its type, Phase, Pace and draw. */
+  replay = async (r: Replay): Promise<void> => {
+    const a = this.rows.find((row) => row.id === r.a);
+    const b = this.rows.find((row) => row.id === r.b);
+    if (!a || !b) return void (this.error = `Song ${a ? r.b : r.a} can’t play here any more (left out, or no hook).`);
+    if (r.asked != null && !isTypeId(r.asked)) return void (this.error = `«${r.asked}» isn’t a type the show plays any more.`);
+    this.asked = r.asked ?? 'show';
+    this.phase = r.phase;
+    this.pace = r.pace as Pace; // a Pace the list has no more still plays as noted
+    this.lead = r.lead;
+    this.ticks = r.ticks;
+    if (!this.awake) {
+      this.awake = true;
+      void this.lab.ctx.resume();
+    }
+    await this.pair(a, b, r.bHook, r.aHook, { seed: r.seed, history: r.history });
+  };
+}
+
+/** A draw to play: the same seed and history play the same transition. */
+export type Draw = Pick<Take, 'seed' | 'history'>;
+
+/** A side of the pair as it plays, for a note. */
+function noteSong(deck: Deck): NoteSong {
+  const { sec, landing, words } = deck.choices[deck.choice];
+  return { id: deck.row.id, title: deck.row.title, artist: deck.row.artist, hook: { sec, beat: landing.beat, pickupBeats: landing.pickupBeats, is: words } };
 }

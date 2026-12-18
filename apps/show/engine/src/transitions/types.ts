@@ -1,12 +1,12 @@
 // The transitions the engine plays (plan/recipes.ts), as the playground lists them: each by its name, with what is heard,
 // how often the show draws it for a pair, and, in words, why it can't play or didn't. A is the song playing, B the next.
 // Suspense isn't here: the presenters hold it open (GLOSSARY), and the show never draws it.
-import { RECIPES, type Caps, type RecipeId } from '../plan/recipes.ts';
+import { RECIPES, type Caps, type LanePart, type RecipeId } from '../plan/recipes.ts';
 import { possible, type Plan } from '../plan/planner.ts';
-import { LAYERING } from '../config.ts';
+import { LAYERING, PHASES, VARIETY } from '../config.ts';
 import type { PhaseEffects } from '../config.ts';
 import type { PairClass } from '../plan/tempo.ts';
-import type { PhaseName } from '@quina/protocol';
+import { PHASE_NAMES, type PhaseName } from '@quina/protocol';
 
 export type TypeId = Exclude<RecipeId, 'FADE' | 'SUSPENSE'>;
 
@@ -40,8 +40,10 @@ export interface TransitionType {
   id: TypeId;
   name: string;
   heard: string;
+  /** How it feels, in a few words (the recipe's own `feel`). */
+  feel: string;
 }
-export const TYPES: readonly TransitionType[] = TYPE_IDS.map((id) => ({ id, name: RECIPES[id].name, heard: HEARD[id] }));
+export const TYPES: readonly TransitionType[] = TYPE_IDS.map((id) => ({ id, name: RECIPES[id].name, heard: HEARD[id], feel: RECIPES[id].feel ?? '' }));
 
 /** What decides whether a pair can play a type: what the planner was given, and why a part of it is missing. */
 export interface PairFacts {
@@ -123,4 +125,82 @@ export function planWords(plan: Plan): { label: string; value: string }[] {
   const extras = [...plan.layers.map((l) => LAYERS[l]), ...(plan.signature ? ['B’s Signature'] : []), ...(plan.teaseBars ? [`a Tease of B (${bars(plan.teaseBars)})`] : [])];
   if (extras.length) out.push({ label: 'On top', value: extras.join(', ') });
   return out;
+}
+
+// ------------------------------------------------------------------------------------------ what each type is for
+// The list's pills (the user, 18 Dec 2026: "add pills (or icons with tooltips) to the transitions on the list so i know a
+// bit better what they are meant/used for"): every fact is read from the engine's own data (the recipe, the Phases'
+// weights, the openers, LAYERING), so it can't drift from what the show does; only the feel is written by hand, beside
+// the recipe (`feel` in plan/recipes.ts).
+
+const ALL_PARTS: readonly LanePart[] = ['drums', 'bass', 'vocals', 'other'];
+/** A pair that can play every type: each type's needs are what turning one of these off takes away. */
+export const EVERY_CAPS: Caps = { blend: true, aLanes: { from: -Infinity, to: Infinity, parts: ALL_PARTS }, chop: { from: 'stem', offset: 0 }, blendVocals: true };
+const PART_WORDS: Readonly<Record<LanePart, string>> = { drums: 'drums', bass: 'bass', vocals: 'voice', other: 'the rest' };
+const list = (words: readonly string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
+/** How often the show draws a type in each Phase, for a pair that can play every type (0: never in that Phase). */
+export const shareByPhase = (id: TypeId, caps: Caps = EVERY_CAPS): Readonly<Record<PhaseName, number>> =>
+  Object.fromEntries(PHASE_NAMES.map((p) => [p, chances(PHASES[p], caps).get(id) ?? 0])) as Record<PhaseName, number>;
+
+/** What a type needs of the pair beyond A playing: found by taking each capability away (the recipe's `needs`). */
+export function needsOf(id: TypeId): { blend: boolean; blendVocals: boolean; chop: boolean; aParts: LanePart[] } {
+  const ok = (caps: Caps) => RECIPES[id].needs?.(caps) ?? true;
+  return {
+    blend: !ok({ ...EVERY_CAPS, blend: false }),
+    blendVocals: !ok({ ...EVERY_CAPS, blendVocals: false }),
+    chop: !ok({ ...EVERY_CAPS, chop: null }),
+    aParts: ALL_PARTS.filter((p) => !ok({ ...EVERY_CAPS, aLanes: { from: -Infinity, to: Infinity, parts: ALL_PARTS.filter((q) => q !== p) } })),
+  };
+}
+
+/** A pill on a type: a few words, and what they mean. */
+export interface TypeTag {
+  kind: 'needs' | 'rule' | 'rare' | 'opener';
+  text: string;
+  about: string;
+}
+
+/** Under this share in every Phase it draws in, even for a pair that can play everything, a type is rare. */
+export const RARE_SHARE = 0.04;
+const pct = (x: number) => (x === 0 ? '0%' : x < 0.01 ? 'under 1%' : `${Math.round(x * 100)}%`);
+
+/** The Phases that draw a type, each with its share for a pair that can play every type, in words. */
+export function phaseWords(id: TypeId, caps: Caps = EVERY_CAPS): string {
+  const share = shareByPhase(id, caps);
+  const drawn = PHASE_NAMES.filter((p) => share[p] > 0);
+  return drawn.length ? list(drawn.map((p) => `${PHASE_WORDS[p]} ${pct(share[p])}`)) : 'never';
+}
+
+/** The pills of a type: what the pair must offer, the rules that space it out, how rare it is, and whether it opens a round. */
+export function typeTags(id: TypeId): TypeTag[] {
+  const r = RECIPES[id];
+  const tags: TypeTag[] = [];
+  const needs = needsOf(id);
+  const tempo = (x: number) => `±${Math.round(x * 100)}%`;
+  if (needs.blendVocals) {
+    tags.push({ kind: 'needs', text: `tempos ${tempo(LAYERING.tightStretch)}, keys agree`, about: `B’s voice, stretched to A’s tempo, sings over A: their tempos within ${tempo(LAYERING.tightStretch)}, their keys agreeing, and B singing just before its hook.` });
+  } else if (needs.blend) {
+    tags.push({ kind: 'needs', text: `tempos ${tempo(LAYERING.maxStretch)}`, about: `B’s bars before its hook are stretched to A’s tempo: the two within ${tempo(LAYERING.maxStretch)}, and B’s drums, bass and voice separated round its hook.` });
+  }
+  if (needs.aParts.length) {
+    const all = needs.aParts.length === ALL_PARTS.length;
+    tags.push({ kind: 'needs', text: all ? 'A’s stems' : `A’s ${list(needs.aParts.map((p) => PART_WORDS[p]))} stem`, about: `A’s ${all ? 'drums, bass, voice and the rest' : list(needs.aParts.map((p) => PART_WORDS[p]))} separated round its hook (the preparation does it once the hook is approved).` });
+  }
+  if (needs.chop) tags.push({ kind: 'needs', text: 'B sings on its hook', about: 'B’s first word comes right on its hook (a sudden vocal entry), from its approved call or its voice’s stem.' });
+  if (r.fits) tags.push({ kind: 'needs', text: 'A sings', about: 'Only where A’s bars before the landing suit it: A singing there.' });
+  if (r.minBridgeBars) {
+    const long = PHASE_NAMES.filter((p) => Math.max(...PHASES[p].bridgeBars) >= (r.minBridgeBars ?? 0));
+    tags.push({ kind: 'needs', text: `a ${r.minBridgeBars}-bar build`, about: `A build of at least ${r.minBridgeBars} of B’s bars: only the Phases whose builds are that long (${list(long.map((p) => PHASE_WORDS[p]))}).` });
+  }
+  if (r.cooldown) tags.push({ kind: 'rule', text: `1 in ${r.cooldown + 1} at most`, about: `Never within ${r.cooldown} transitions of the last one.` });
+  if (r.theatrical) {
+    const others = TYPE_IDS.filter((t) => t !== id && RECIPES[t].theatrical).map((t) => RECIPES[t].name);
+    tags.push({ kind: 'rule', text: 'theatrical', about: `Never right after another theatrical move (${list(others)}).` });
+  }
+  const share = Object.values(shareByPhase(id)).filter((x) => x > 0);
+  if (share.length && Math.max(...share) < RARE_SHARE) tags.push({ kind: 'rare', text: 'rare', about: `Under ${pct(RARE_SHARE)} of the show’s draws in every Phase, even for a pair that can play every type.` });
+  const opens = PHASE_NAMES.filter((p) => (VARIETY.openers[p][id] ?? 0) > 0);
+  if (opens.length) tags.push({ kind: 'opener', text: 'opens a round', about: `Also a build from silence (the round’s first Spin, after Hold music or a Celebration), in ${list(opens.map((p) => PHASE_WORDS[p]))}.` });
+  return tags;
 }

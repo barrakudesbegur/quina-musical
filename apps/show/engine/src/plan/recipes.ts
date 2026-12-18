@@ -371,6 +371,8 @@ export interface Recipe {
   shape: RecipeShape;
   implemented: boolean;
   family: RecipeFamily;
+  /** How it feels, in a few words: the playground's list says it beside the facts it reads from here (transitions/types.ts). */
+  feel?: string;
   /** Two theatrical recipes never run back to back. */
   theatrical?: boolean;
   /** S2: the exit moves A may use, rotated. */
@@ -470,6 +472,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R1: {
     id: 'R1',
     name: 'Slam cut',
+    feel: 'clean and punchy',
     shape: 'S1',
     implemented: true,
     family: 'cut',
@@ -518,6 +521,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R2: {
     id: 'R2',
     name: 'Echo-out',
+    feel: 'smooth and light',
     shape: 'S1',
     implemented: true,
     family: 'echo',
@@ -584,6 +588,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R4: {
     id: 'R4',
     name: 'Loop roll',
+    feel: 'a stutter, showy',
     shape: 'S1',
     implemented: true,
     family: 'roll',
@@ -614,6 +619,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R5: {
     id: 'R5',
     name: 'Brake / spinback',
+    feel: 'a comic stop',
     shape: 'S1',
     implemented: true,
     family: 'stop',
@@ -650,6 +656,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R6: {
     id: 'R6',
     name: 'Reverb wash',
+    feel: 'dreamy, soft',
     shape: 'S1',
     implemented: true,
     family: 'wash',
@@ -675,6 +682,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R7: {
     id: 'R7',
     name: 'Build & land',
+    feel: 'a build-up, big',
     shape: 'S2',
     implemented: true,
     family: 'build',
@@ -703,6 +711,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R10: {
     id: 'R10',
     name: 'Power-down',
+    feel: 'the biggest moment',
     shape: 'S2',
     implemented: true,
     family: 'powerdown',
@@ -738,6 +747,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R8: {
     id: 'R8',
     name: 'Blend',
+    feel: 'seamless, a DJ’s mix',
     shape: 'S3',
     implemented: true,
     family: 'blend',
@@ -776,6 +786,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D1: {
     id: 'D1',
     name: 'Trans gate',
+    feel: 'choppy, energetic',
     shape: 'S1',
     implemented: true,
     family: 'gate',
@@ -804,6 +815,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D2: {
     id: 'D2',
     name: 'Stop-time hits',
+    feel: 'a call for the room to shout',
     shape: 'S1',
     implemented: true,
     family: 'hits',
@@ -823,6 +835,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D3: {
     id: 'D3',
     name: 'Spiral echo-out',
+    feel: 'swirling up',
     shape: 'S1',
     implemented: true,
     family: 'spiral',
@@ -846,6 +859,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D20: {
     id: 'D20',
     name: 'Count-in',
+    feel: 'playful: the room claps along',
     shape: 'S1',
     implemented: true,
     family: 'count',
@@ -879,6 +893,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D8: {
     id: 'D8',
     name: 'Stem peel',
+    feel: 'tension, stripped bare',
     shape: 'S1',
     implemented: true,
     family: 'strip',
@@ -909,6 +924,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D10: {
     id: 'D10',
     name: 'Drum swap',
+    feel: 'groovy, seamless',
     shape: 'S3',
     implemented: true,
     family: 'swap',
@@ -991,6 +1007,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D11: {
     id: 'D11',
     name: 'Vocal-chop build',
+    feel: 'hype: B’s word teased',
     shape: 'S2',
     implemented: true,
     family: 'chop',
@@ -1020,6 +1037,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D6: {
     id: 'D6',
     name: 'Fake drop',
+    feel: 'a joke: the drop that isn’t',
     shape: 'S2',
     implemented: true,
     family: 'fake',
@@ -1077,6 +1095,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D7: {
     id: 'D7',
     name: 'Pitch-up rush',
+    feel: 'a rush of excitement',
     shape: 'S1',
     implemented: true,
     family: 'pitch',
@@ -1101,6 +1120,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D15: {
     id: 'D15',
     name: 'Instrumental braker',
+    feel: 'a dramatic halt',
     shape: 'S1',
     implemented: true,
     family: 'stop',
@@ -1130,6 +1150,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D16: {
     id: 'D16',
     name: 'Acapella-in mashup',
+    feel: 'a surprise mashup',
     shape: 'S3',
     implemented: true,
     family: 'swap',
@@ -1187,6 +1208,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D19: {
     id: 'D19',
     name: 'Scratch-in',
+    feel: 'a DJ’s scratch, hype',
     shape: 'S2',
     implemented: true,
     family: 'scratch',

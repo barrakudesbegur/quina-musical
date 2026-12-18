@@ -12,11 +12,13 @@
 // GET/POST /api/override/<id> → its overridesDir (the audition pages save there, then analyze.py and signatures.py
 // re-derive the song; with ?derive=0 it only writes the file, and POST /api/derive/<id> re-derives it: the quick review
 // saves at once and derives behind), GET /api/overrides → all of them by song id, GET /api/repertoire → { name },
-// GET/PUT /api/plan, /ws.
+// GET/POST /api/transition-notes → the transition playground's verdicts, one JSON line each, appended to
+// data/repertoires/<name>/transition-notes.jsonl (engine/src/transitions/notes.ts), GET/PUT /api/plan, /ws.
 // Repertoire media is revalidated (ETag) instead of cached for a day: the same URL means another file in another repertoire.
 // The hub forwards commands (@quina/protocol) to the show engine and the engine's events to everyone else. The engine is
 // the Chrome show page on a WebSocket, or the show process's own engine (apps/show/night/main.ts) through
 // `Relay.inProcess()`, which the hub treats as a socket from this laptop.
+import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -43,7 +45,8 @@ import { Faults } from './faults.ts';
 import { RelayActivity } from './activity.ts';
 import type { ActivitySink } from '../engine/src/runtime/activity.ts';
 import { forProjector, projectorRewrite } from './projector.ts';
-import { CACHE, LINK, NIGHT_REPERTOIRE, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
+import { noteErrors, noteLine, parseNotes, type NoteInput } from '../engine/src/transitions/notes.ts';
+import { CACHE, DATA, LINK, NIGHT_REPERTOIRE, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
 import { runPython } from './python.ts';
 
 /** With --lan, how often the relay checks whether the laptop's address changed (and prints the console URL again). */
@@ -233,6 +236,15 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     return job;
   }
 
+  /** The transition playground's notes: tracked beside the overrides, one JSON line a verdict. */
+  const NOTES_FILE = path.join(DATA, 'repertoires', REPERTOIRE.name, 'transition-notes.jsonl');
+  /** The commit this relay runs, for a note (the transitions change from commit to commit); null outside a checkout. */
+  const commit = (): Promise<string | null> => new Promise((resolve) => {
+    execFile('git', ['describe', '--always', '--dirty', '--abbrev=8', '--exclude=*'], { cwd: REPO, timeout: 2000 }, (error, out) => resolve(error ? null : out.trim() || null));
+  });
+  /** One at a time, so two saves never interleave their lines. */
+  let notesQueue: Promise<unknown> = Promise.resolve();
+
   /** Every song's hand fixes by id (overridesDir), for the quick review's list; a file that isn't JSON is left out. */
   async function allOverrides(): Promise<Record<string, unknown>> {
     const files = await fsp.readdir(REPERTOIRE.overridesDir).catch((): string[] => []);
@@ -317,6 +329,38 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         else json(200, await stretchRender(b));
       } catch (error) {
         json(400, { ok: false, reason: 'invalid', log: String(error) });
+      }
+      return true;
+    }
+    if (url.pathname === '/api/transition-notes' && req.method === 'GET') {
+      json(200, parseNotes(await fsp.readFile(NOTES_FILE, 'utf8').catch(() => '')));
+      return true;
+    }
+    if (url.pathname === '/api/transition-notes' && req.method === 'POST') {
+      let body: unknown;
+      try {
+        body = JSON.parse(await readBody(req, 64 * 1024));
+      } catch (error) {
+        json(400, { ok: false, errors: [`not JSON: ${String(error)}`] });
+        return true;
+      }
+      const errors = noteErrors(body);
+      if (errors.length) {
+        json(400, { ok: false, errors });
+        return true;
+      }
+      const note = noteLine(body as NoteInput, { at: new Date().toISOString(), repertoire: REPERTOIRE.name, code: await commit() });
+      const append = async () => {
+        await fsp.mkdir(path.dirname(NOTES_FILE), { recursive: true });
+        await fsp.appendFile(NOTES_FILE, `${JSON.stringify(note)}\n`);
+      };
+      const job = notesQueue.then(append, append);
+      notesQueue = job;
+      try {
+        await job;
+        json(200, { ok: true, note });
+      } catch (error) {
+        json(500, { ok: false, errors: [String(error)] });
       }
       return true;
     }
