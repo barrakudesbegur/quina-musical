@@ -330,6 +330,13 @@
           "headline": false
         },
         {
+          "title": "Lot de productes",
+          "detail": null,
+          "sponsorId": "pet-love",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Sangria, vi negre i caldo",
           "detail": null,
           "sponsorId": "can-dolc",
@@ -645,6 +652,13 @@
           "title": "Pilota",
           "detail": null,
           "sponsorId": "fundacio-esportiva",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Joies",
+          "detail": null,
+          "sponsorId": "1701",
           "image": null,
           "headline": false
         },
