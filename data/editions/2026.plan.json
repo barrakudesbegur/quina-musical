@@ -48,23 +48,37 @@
           "headline": false
         },
         {
+          "title": "Jersei de dona",
+          "detail": null,
+          "sponsorId": "zig-zag",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Joc",
+          "detail": null,
+          "sponsorId": "esplai-autentic",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Samarreta",
+          "detail": null,
+          "sponsorId": "figa-estudio",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Val regal",
           "detail": null,
+          "sponsorId": "la-bugada",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Val de descompte",
+          "detail": null,
           "sponsorId": "tocineria-mario",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Bufanda",
-          "detail": null,
-          "sponsorId": "cactus-begur",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Pilota",
-          "detail": null,
-          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
@@ -121,23 +135,37 @@
           "headline": false
         },
         {
-          "title": "Val descompte",
+          "title": "Bufanda",
+          "detail": null,
+          "sponsorId": "cactus-begur",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Dos parells d'arracades",
+          "detail": null,
+          "sponsorId": "lebagu",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Moneder, joc i tassa",
+          "detail": null,
+          "sponsorId": "estanc-begur",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Val per a un drop-in",
+          "detail": null,
+          "sponsorId": "bravos-crossbox",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Val de descompte",
           "detail": null,
           "sponsorId": "carnisseria-can-ribas",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Pack de mitjons i un mocador",
-          "detail": null,
-          "sponsorId": "indians",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Inscripcions i marxandatge de la Marxa dels Perduts",
-          "detail": null,
-          "sponsorId": "perduts-begur",
           "image": null,
           "headline": false
         },
@@ -194,23 +222,37 @@
           "headline": false
         },
         {
+          "title": "Pilota",
+          "detail": null,
+          "sponsorId": "fundacio-esportiva",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Gorra",
+          "detail": null,
+          "sponsorId": "blauet",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pack de productes",
+          "detail": null,
+          "sponsorId": "el-taller",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Tatuatge",
+          "detail": null,
+          "sponsorId": "17255-studio",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Val de peix",
           "detail": null,
           "sponsorId": "peixos-arnau",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Jersei de dona",
-          "detail": null,
-          "sponsorId": "zig-zag",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Joc",
-          "detail": null,
-          "sponsorId": "esplai-autentic",
           "image": null,
           "headline": false
         },
@@ -267,23 +309,30 @@
           "headline": false
         },
         {
+          "title": "Camisa i pantalons",
+          "detail": null,
+          "sponsorId": "soho",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Dos paquets de ceràmica",
+          "detail": null,
+          "sponsorId": "141-ceramica",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Lot de productes de farmàcia",
+          "detail": null,
+          "sponsorId": "farmacia-sonia-torres",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Sangria, vi negre i caldo",
           "detail": null,
           "sponsorId": "can-dolc",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Tovallola i necesser",
-          "detail": null,
-          "sponsorId": "arran-de-mar",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Pilota",
-          "detail": null,
-          "sponsorId": "fundacio-esportiva",
           "image": null,
           "headline": false
         },
@@ -340,16 +389,16 @@
           "headline": false
         },
         {
-          "title": "Dues ampolles",
+          "title": "Lot de plats",
           "detail": null,
-          "sponsorId": "carnisseria-figuerola",
+          "sponsorId": "s-and-s",
           "image": null,
           "headline": false
         },
         {
-          "title": "Pack de productes",
+          "title": "Pack de mitjons i un mocador",
           "detail": null,
-          "sponsorId": "el-taller",
+          "sponsorId": "indians",
           "image": null,
           "headline": false
         },
@@ -357,6 +406,20 @@
           "title": "Inscripcions i marxandatge de la Marxa dels Perduts",
           "detail": null,
           "sponsorId": "perduts-begur",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Una mensualitat de pàdel",
+          "detail": null,
+          "sponsorId": "padel-indians",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Dues ampolles",
+          "detail": null,
+          "sponsorId": "carnisseria-figuerola",
           "image": null,
           "headline": false
         },
@@ -405,16 +468,37 @@
           "headline": false
         },
         {
-          "title": "Tres vals per a una copa",
+          "title": "Val regal",
           "detail": null,
-          "sponsorId": "la-lluna",
+          "sponsorId": "la-petite",
           "image": null,
           "headline": false
         },
         {
-          "title": "Bossa Pou Nou i val de descompte",
+          "title": "Lot de productes de farmàcia",
           "detail": null,
-          "sponsorId": "abril",
+          "sponsorId": "farmacia-es-mirador",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Tovallola i necesser",
+          "detail": null,
+          "sponsorId": "arran-de-mar",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Trencaclosques i nina",
+          "detail": null,
+          "sponsorId": "ca-l-angie",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Tres vals per a una copa",
+          "detail": null,
+          "sponsorId": "la-lluna",
           "image": null,
           "headline": false
         },
@@ -471,23 +555,37 @@
           "headline": false
         },
         {
+          "title": "Cinturó i un detall per a la porta",
+          "detail": null,
+          "sponsorId": "dana-taboe",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Jaqueta",
+          "detail": null,
+          "sponsorId": "estanc-begur",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pilota",
+          "detail": null,
+          "sponsorId": "fundacio-esportiva",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Val regal",
           "detail": null,
+          "sponsorId": "la-bugada",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Val de descompte",
+          "detail": null,
           "sponsorId": "tocineria-mario",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Gorra",
-          "detail": null,
-          "sponsorId": "blauet",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Joc",
-          "detail": null,
-          "sponsorId": "esplai-autentic",
           "image": null,
           "headline": false
         },
@@ -544,23 +642,30 @@
           "headline": false
         },
         {
-          "title": "Dues ampolles",
-          "detail": null,
-          "sponsorId": "rostei",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Pack de productes",
-          "detail": null,
-          "sponsorId": "el-taller",
-          "image": null,
-          "headline": false
-        },
-        {
           "title": "Pilota",
           "detail": null,
           "sponsorId": "fundacio-esportiva",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Barret, ponxo i clauer",
+          "detail": null,
+          "sponsorId": "locadeamor",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Taller per a dues persones",
+          "detail": null,
+          "sponsorId": "adre",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Dues ampolles",
+          "detail": null,
+          "sponsorId": "rostei",
           "image": null,
           "headline": false
         },
@@ -617,16 +722,30 @@
           "headline": false
         },
         {
-          "title": "Val de peix",
+          "title": "Inscripcions i marxandatge de la Marxa dels Perduts",
           "detail": null,
-          "sponsorId": "peixos-arnau",
+          "sponsorId": "perduts-begur",
           "image": null,
           "headline": false
         },
         {
-          "title": "Gorra",
+          "title": "Pack de productes",
           "detail": null,
-          "sponsorId": "blauet",
+          "sponsorId": "el-taller",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Bossa i mitjons",
+          "detail": null,
+          "sponsorId": "set-vetes",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Val de peix",
+          "detail": null,
+          "sponsorId": "peixos-arnau",
           "image": null,
           "headline": false
         },
@@ -683,13 +802,6 @@
           "headline": false
         },
         {
-          "title": "Lot d'ampolles",
-          "detail": null,
-          "sponsorId": "gourmet",
-          "image": null,
-          "headline": false
-        },
-        {
           "title": "Pack de productes",
           "detail": null,
           "sponsorId": "el-taller",
@@ -697,9 +809,30 @@
           "headline": false
         },
         {
-          "title": "Pilota",
+          "title": "Gorra",
           "detail": null,
-          "sponsorId": "fundacio-esportiva",
+          "sponsorId": "blauet",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Joc",
+          "detail": null,
+          "sponsorId": "esplai-autentic",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Una mensualitat de pàdel",
+          "detail": null,
+          "sponsorId": "padel-indians",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Lot d'ampolles",
+          "detail": null,
+          "sponsorId": "gourmet",
           "image": null,
           "headline": false
         },
@@ -756,23 +889,37 @@
           "headline": false
         },
         {
+          "title": "Ambientador i llumins",
+          "detail": null,
+          "sponsorId": "kumade",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Pilota",
+          "detail": null,
+          "sponsorId": "fundacio-esportiva",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Botes i mocador",
+          "detail": null,
+          "sponsorId": "begu-u",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Descompte en tallers i una joia",
+          "detail": null,
+          "sponsorId": "begur-jewellery",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Val per un braç de gitano",
           "detail": null,
           "sponsorId": "pa-de-pessic",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Cinturó i un detall per a la porta",
-          "detail": null,
-          "sponsorId": "dana-taboe",
-          "image": null,
-          "headline": false
-        },
-        {
-          "title": "Lot de productes de farmàcia",
-          "detail": null,
-          "sponsorId": "farmacia-sonia-torres",
           "image": null,
           "headline": false
         },
@@ -829,16 +976,37 @@
           "headline": false
         },
         {
-          "title": "Panera de verdures",
+          "title": "Val regal",
           "detail": null,
-          "sponsorId": "verdures-andreu",
+          "sponsorId": "figa-estudio",
           "image": null,
           "headline": false
         },
         {
-          "title": "Val regal i samarreta",
+          "title": "Dos paquets de ceràmica",
           "detail": null,
-          "sponsorId": "figa-estudio",
+          "sponsorId": "141-ceramica",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Bossa Pou Nou i val de descompte",
+          "detail": null,
+          "sponsorId": "abril",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Casc de moto",
+          "detail": null,
+          "sponsorId": "motos-v-roses",
+          "image": null,
+          "headline": false
+        },
+        {
+          "title": "Panera de verdures",
+          "detail": null,
+          "sponsorId": "verdures-andreu",
           "image": null,
           "headline": false
         },
@@ -1337,7 +1505,7 @@
     ]
   },
   "volumes": {
-    "master": 75,
+    "master": 34,
     "songs": 100,
     "songsParlem": 45,
     "djFx": 100,
