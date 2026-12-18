@@ -289,8 +289,8 @@ export const RedsysPublicSchema = z.object({
   bizumRequest: z._default(z.boolean(), false),
   /**
    * Whether customers can keep their card at Redsys's for later payments (pay-by-reference, comandes 18 Dec): offer
-   * «Recorda-la per a la propera» (`saveCard`) and paying with the card kept (`createSavedCardPayment`) only then. Not in
-   * the pinned contract yet; absent reads as `false` (production stays off until the bank enables it).
+   * «Recorda-la per a la propera» (`saveCard`) and paying with the card kept (`paySavedCard`) only then. Optional in
+   * the contract; absent reads as `false` (production stays off until the bank enables it).
    */
   savedCards: z._default(z.boolean(), false),
 });
@@ -387,6 +387,11 @@ export const MenuVariantSchema = z.object({
   soldOut: z.exactOptional(z.boolean()),
   /** How many more can be ordered, sent only once 5 or fewer are left («Queden N»). */
   remaining: z.exactOptional(Count),
+  /**
+   * `false`: members only (comandes e7d768c, ADR 0019); customers never read it, and quina's cloud only reads the card
+   * entries. Absent: customers see it.
+   */
+  customerVisible: z.exactOptional(z.boolean()),
 });
 export type MenuVariant = z.infer<typeof MenuVariantSchema>;
 
@@ -403,6 +408,11 @@ export const MenuOptionSchema = z.object({
   /** What a pick with it is called on orders («Estrella» for Birra · Estrella). */
   lineName: z.exactOptional(LineNameSchema),
   stockLink: z.exactOptional(StockLinkSchema),
+  /**
+   * `false`: members only (comandes e7d768c, ADR 0019); customers never read it, and quina's cloud only reads the card
+   * entries. Absent: customers see it.
+   */
+  customerVisible: z.exactOptional(z.boolean()),
   /** How many more can be ordered, sent only once 5 or fewer are left («Queden N»). */
   remaining: z.exactOptional(Count),
 });
@@ -1136,9 +1146,12 @@ export const SavedCardSchema = z.object({
 });
 export type SavedCard = z.infer<typeof SavedCardSchema>;
 
+/** A 204's answer (`forgetSavedCard`): no content, read as `null`. */
+export const NoContentSchema: z.ZodMiniType<null> = z.null();
+
 /** `GET …/customers/me/saved-card`: the card kept, or `null`. */
-export const SavedCardAnswerSchema = z.object({ card: z.nullable(SavedCardSchema) });
-export type SavedCardAnswer = z.infer<typeof SavedCardAnswerSchema>;
+export const SavedCardStateSchema = z.object({ card: z.nullable(SavedCardSchema) });
+export type SavedCardState = z.infer<typeof SavedCardStateSchema>;
 
 /**
  * The customer's browser, for the bank's 3-D Secure (EMV 3DS browser data), read in the player's own browser:
@@ -1146,10 +1159,10 @@ export type SavedCardAnswer = z.infer<typeof SavedCardAnswerSchema>;
  */
 export const BrowserInfoSchema = z.object({
   language: z.string().check(z.minLength(1), z.maxLength(35)),
-  colorDepth: z.int().check(z.gte(1)),
-  screenWidth: z.int().check(z.gte(1)),
-  screenHeight: z.int().check(z.gte(1)),
-  timeZoneOffset: z.int(),
+  colorDepth: z.int().check(z.gte(1), z.lte(64)),
+  screenWidth: z.int().check(z.gte(1), z.lte(100_000)),
+  screenHeight: z.int().check(z.gte(1), z.lte(100_000)),
+  timeZoneOffset: z.int().check(z.gte(-840), z.lte(840)),
   javaEnabled: z.exactOptional(z.boolean()),
 });
 export type BrowserInfo = z.infer<typeof BrowserInfoSchema>;

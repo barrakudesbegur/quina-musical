@@ -1116,7 +1116,7 @@ export class OrderingStore {
     this.otherCard = false;
     if (token === undefined) return;
     for (let tries = 0; tries < 3; tries += 1) {
-      const sent = await this.client.deleteSavedCard({ eventId: this.eventId, customerToken: token });
+      const sent = await this.client.forgetSavedCard({ eventId: this.eventId, customerToken: token });
       if (sent.ok || sent.error.kind !== 'network') return;
       await this.sleep(1000 * (tries + 1));
     }
@@ -1144,7 +1144,7 @@ export class OrderingStore {
     if (token === undefined) return { kind: 'failed' };
     const idempotencyKey = this.newId();
     for (let tries = 0; tries < 3; tries += 1) {
-      const sent = await this.client.createSavedCardPayment({ eventId: this.eventId, orderId, customerToken: token, idempotencyKey, browser, returnUrl });
+      const sent = await this.client.paySavedCard({ eventId: this.eventId, orderId, customerToken: token, idempotencyKey, browser, returnUrl });
       if (sent.ok) {
         const next = keptNext(sent.value);
         if (next.kind === 'pending') {

@@ -519,13 +519,13 @@ test('the card kept: read with the token (a card, its fallbacks, none), forgotte
   assert.equal(nth(sent, 0).headers.get('Authorization'), `Bearer ${TOKEN}`);
   assert.deepEqual(valueOf(await read()), { card: { brand: 'unknown', expiry: '2028-08' } }, 'a brand it doesn’t know');
   assert.deepEqual(valueOf(await read()), { card: null });
-  assert.equal(valueOf(await client.deleteSavedCard({ eventId: 'evt_1', customerToken: TOKEN })), null);
+  assert.equal(valueOf(await client.forgetSavedCard({ eventId: 'evt_1', customerToken: TOKEN })), null);
   assert.equal(nth(sent, 3).method, 'DELETE');
   assert.equal(nth(sent, 3).url.pathname, '/v1/events/evt_1/customers/me/saved-card');
   assert.equal(nth(sent, 3).body, undefined);
 });
 
-test('createSavedCardPayment posts the browser and the return URL, and reads paid, confirm, pending, refused, unknown and notFound', async () => {
+test('paySavedCard posts the browser and the return URL, and reads paid, confirm, pending, refused, unknown and notFound', async () => {
   const browser = { language: 'ca-ES', colorDepth: 24, screenWidth: 390, screenHeight: 844, timeZoneOffset: -60, javaEnabled: false };
   const answers: Response[] = [
     json(200, { outcome: 'paid', paymentId: 'pay_5', amountCents: 1250, currency: 'eur' }),
@@ -537,7 +537,7 @@ test('createSavedCardPayment posts the browser and the return URL, and reads pai
   ];
   const { client, sent } = clientAnswering(() => nth(answers, sent.length - 1));
   const pay = (returnUrl?: string) =>
-    client.createSavedCardPayment({
+    client.paySavedCard({
       eventId: 'evt_1',
       orderId: 'ord_1',
       customerToken: TOKEN,

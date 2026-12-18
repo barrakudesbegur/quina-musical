@@ -517,7 +517,7 @@ const keptAnswers = (pay: unknown, extra: Parameters<typeof fakeClient>[0] = {})
   createOrder: placedForBank,
   getSavedCard: ok({ card: KEPT }),
   getOrder: ok(awaitingWith(bankTry('pay_3', 'pending'))),
-  createSavedCardPayment: pay,
+  paySavedCard: pay,
   ...extra,
 });
 /** A customer with a card kept: the token from an earlier visit, so the event's read brings the card. */
@@ -539,7 +539,7 @@ test('the card kept: the order placed for Redsys, its redirect not followed, the
   const next = await s.flow.payWithKeptCard();
   assert.deepEqual(next, { kind: 'paid' });
   assert.equal(s.fake.named('createOrder').length, 1, 'the cart’s order placed');
-  const [paid] = s.fake.named('createSavedCardPayment');
+  const [paid] = s.fake.named('paySavedCard');
   assert.equal(paid?.params['orderId'], 'ord_7');
   assert.deepEqual(paid?.params['browser'], { language: navigator.language, colorDepth: 24, screenWidth: 390, screenHeight: 844, timeZoneOffset: new Date().getTimezoneOffset(), javaEnabled: false });
   assert.equal(paid?.params['returnUrl'], 'https://quina.barrakudesbegur.org/26/');
@@ -567,7 +567,7 @@ test('the card kept, the bank wants 3-D Secure: its page behind the veil; pendin
   assert.deepEqual(pending.store.bankViewOf(order, Date.now()), { kind: 'confirming' });
   await sleep(DONE_HOLD_MS + 50);
   assert.deepEqual(pending.done, [{ orderId: 'ord_7', paid: false }]);
-  assert.equal(pending.fake.named('createSavedCardPayment').length, 1);
+  assert.equal(pending.fake.named('paySavedCard').length, 1);
 });
 
 test('the card kept refused: the order waits with why, the button shakes, «Targeta» is the bank’s page now; forgotten: the card goes', async () => {
@@ -604,7 +604,7 @@ test('no card kept any more, or cards off: hidden, nothing shakes; no answer: th
   const lost = await keptCart(keptAnswers(offline));
   assert.deepEqual(await lost.flow.payWithKeptCard(), { kind: 'notSent' });
   assert.deepEqual(lost.flow.failure, { kind: 'notSent' });
-  const keys = new Set(lost.fake.named('createSavedCardPayment').map((call) => call.params['idempotencyKey']));
+  const keys = new Set(lost.fake.named('paySavedCard').map((call) => call.params['idempotencyKey']));
   assert.equal(keys.size, 1, 'one payment, one key, across the retries');
 });
 

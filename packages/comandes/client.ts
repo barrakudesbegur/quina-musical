@@ -13,6 +13,7 @@ import {
   LegalTextsSchema,
   MenuEntrySchema,
   MenuSchema,
+  NoContentSchema,
   OnlinePaymentSchema,
   OrderCreatedSchema,
   OrderPageSchema,
@@ -21,7 +22,7 @@ import {
   ProblemBodySchema,
   PublicEventSchema,
   PublicStreamEventSchema,
-  SavedCardAnswerSchema,
+  SavedCardStateSchema,
   SavedCardPaymentSchema,
   TablesSchema,
   type BizumRequest,
@@ -45,7 +46,7 @@ import {
   type PaymentState,
   type PublicEvent,
   type PublicStreamEvent,
-  type SavedCardAnswer,
+  type SavedCardState,
   type SavedCardPayment,
   type SecretKey,
   type SentHandoverPayment,
@@ -195,9 +196,9 @@ export interface ComandesClient {
    * `GET /events/{eventId}/customers/me/saved-card`: the card Redsys keeps for this customer at this event, or `null`
    * (while `PublicEvent.redsys.savedCards`). Read it again once a payment that asked to keep the card turns paid.
    */
-  getSavedCard(params: EventScoped & { readonly customerToken: CustomerToken }): Promise<Result<SavedCardAnswer>>;
+  getSavedCard(params: EventScoped & { readonly customerToken: CustomerToken }): Promise<Result<SavedCardState>>;
   /** `DELETE /events/{eventId}/customers/me/saved-card` (204, always): «Oblida-la». */
-  deleteSavedCard(params: EventScoped & { readonly customerToken: CustomerToken }): Promise<Result<null>>;
+  forgetSavedCard(params: EventScoped & { readonly customerToken: CustomerToken }): Promise<Result<null>>;
   /**
    * `POST /events/{eventId}/orders/{orderId}/saved-card-payment`: pays what the order owes with the card kept, from the
    * customer's own browser (`browser`, for 3-D Secure). `paid`, `confirm` (the bank's page), `pending` (wait for it on
@@ -205,7 +206,7 @@ export interface ComandesClient {
    * kept), `featureDisabled`, `paymentProviderChanged`, `invalidTransition`, `amountTooLow`, `eventNotOpen`,
    * `validation` and the idempotency problems. `idempotencyKey`: one per payment the customer means to make.
    */
-  createSavedCardPayment(
+  paySavedCard(
     params: EventScoped & {
       readonly orderId: string;
       readonly customerToken: CustomerToken;
@@ -254,8 +255,6 @@ export interface ComandesClient {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-/** A 204's answer. */
-const NoContentSchema: z.ZodMiniType<null> = z.null();
 
 interface Call {
   readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -503,18 +502,18 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
     getSavedCard: (params) =>
       call(
         { method: 'GET', path: `${eventPath(params.eventId)}/customers/me/saved-card`, bearer: params.customerToken },
-        SavedCardAnswerSchema,
+        SavedCardStateSchema,
         callOptionsOf(params),
       ),
 
-    deleteSavedCard: (params) =>
+    forgetSavedCard: (params) =>
       call(
         { method: 'DELETE', path: `${eventPath(params.eventId)}/customers/me/saved-card`, bearer: params.customerToken },
         NoContentSchema,
         callOptionsOf(params),
       ),
 
-    createSavedCardPayment: (params) =>
+    paySavedCard: (params) =>
       call(
         {
           method: 'POST',

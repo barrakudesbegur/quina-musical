@@ -787,7 +787,7 @@ test('the card kept: read with the event once there’s a token, «Recorda-la» 
       createOrder: ok({ order: awaitingWith(bankTry('pay_1', 'pending')), customer: NEW_CUSTOMER }),
       getSavedCard: [ok({ card: null }), ok({ card: KEPT }), offline],
       getOrder: ok(paid),
-      deleteSavedCard: [offline, ok(null)],
+      forgetSavedCard: [offline, ok(null)],
     }),
   );
   assert.equal(s.fake.named('getSavedCard').length, 0, 'no token yet: nothing to read');
@@ -806,7 +806,7 @@ test('the card kept: read with the event once there’s a token, «Recorda-la» 
   s.store.setSaveCard(true);
   await s.store.forgetSavedCard();
   assert.deepEqual([s.store.savedCard, s.store.otherCard], [null, false]);
-  assert.equal(s.fake.named('deleteSavedCard').length, 2, 'a lost connection sent again');
+  assert.equal(s.fake.named('forgetSavedCard').length, 2, 'a lost connection sent again');
   s.store.wipe();
   assert.equal(s.store.saveCardTicked, false);
 });

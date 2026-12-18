@@ -331,13 +331,15 @@ export function browserInfo(
   shown: Pick<Screen, 'colorDepth' | 'width' | 'height'>,
   now: Pick<Date, 'getTimezoneOffset'> = new Date(),
 ): BrowserInfo {
-  const whole = (value: number, fallback: number): number => (Number.isInteger(value) && value >= 1 ? value : fallback);
+  // Within comandes's limits (BrowserInfo), else a phone's usual value: a browser's odd one never refuses the payment.
+  const whole = (value: number, fallback: number, max: number): number => (Number.isInteger(value) && value >= 1 && value <= max ? value : fallback);
+  const offset = now.getTimezoneOffset();
   return {
     language: nav.language === '' ? 'ca' : nav.language.slice(0, 35),
-    colorDepth: whole(shown.colorDepth, 24),
-    screenWidth: whole(shown.width, 390),
-    screenHeight: whole(shown.height, 844),
-    timeZoneOffset: now.getTimezoneOffset(),
+    colorDepth: whole(shown.colorDepth, 24, 64),
+    screenWidth: whole(shown.width, 390, 100_000),
+    screenHeight: whole(shown.height, 844, 100_000),
+    timeZoneOffset: Number.isInteger(offset) && Math.abs(offset) <= 840 ? offset : 0,
     javaEnabled: false,
   };
 }

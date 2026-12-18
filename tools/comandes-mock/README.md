@@ -236,7 +236,7 @@ curl -X POST localhost:8710/_mock/payment-provider -d '{"provider":"stripe"}'   
 
 ## The card the bank keeps (pay-by-reference)
 
-comandes's «keep the card» of 18 Dec (final shape, ahead of its contract): `npm run comandes:mock -- --payment-provider
+comandes's «keep the card» (bac4c63, the contract at 8cd097e): `npm run comandes:mock -- --payment-provider
 redsys-bizum --saved-cards [--saved-card-outcome refused]`.
 
 - **The switch:** `redsys.savedCards` in the public event (`POST /_mock/payment-provider` takes `"savedCards": true`).

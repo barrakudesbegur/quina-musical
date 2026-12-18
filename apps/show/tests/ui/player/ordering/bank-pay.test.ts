@@ -202,6 +202,8 @@ test('3-D Secure’s browser data, from the player’s own browser', () => {
     javaEnabled: false,
   });
   const odd = browserInfo({ language: '' }, { colorDepth: 0, width: 0, height: 812.5 }, { getTimezoneOffset: () => 0 });
+  const big = browserInfo({ language: 'ca' }, { colorDepth: 96, width: 200_000, height: 844 }, { getTimezoneOffset: () => 900 });
+  assert.deepEqual([big.colorDepth, big.screenWidth, big.timeZoneOffset], [24, 390, 0], 'past comandes’s limits: the usual values');
   assert.deepEqual([odd.language, odd.colorDepth, odd.screenWidth, odd.screenHeight], ['ca', 24, 390, 844], 'never a value comandes would refuse');
 });
 

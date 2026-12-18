@@ -95,7 +95,7 @@ async function press(url: string, action: string): Promise<string> {
 
 const cardOf = async (token: CustomerToken) => valueOf(await client.getSavedCard({ eventId, customerToken: token })).card;
 const payKept = (orderId: string, token: CustomerToken) =>
-  client.createSavedCardPayment({ eventId, orderId, customerToken: token, idempotencyKey: key(), browser: BROWSER, returnUrl: RETURN });
+  client.paySavedCard({ eventId, orderId, customerToken: token, idempotencyKey: key(), browser: BROWSER, returnUrl: RETURN });
 
 /** A customer whose card is kept: their first order paid on the bank's page with «Recorda-la per a la propera». */
 async function keptCustomer(): Promise<CustomerToken> {
@@ -111,9 +111,9 @@ test('the switch is in the public event; a try with saveCard keeps the card once
   assert.equal(await cardOf(first.token), null, 'not before it’s paid');
   await press(first.redirect.url, 'ok');
   assert.deepEqual(await cardOf(first.token), MOCK_SAVED_CARD);
-  valueOf(await client.deleteSavedCard({ eventId, customerToken: first.token }));
+  valueOf(await client.forgetSavedCard({ eventId, customerToken: first.token }));
   assert.equal(await cardOf(first.token), null);
-  valueOf(await client.deleteSavedCard({ eventId, customerToken: first.token }));
+  valueOf(await client.forgetSavedCard({ eventId, customerToken: first.token }));
   // Without saveCard, or on another try that asks for it.
   const plain = await placeOnRedsys({}, first.token);
   await press(plain.redirect.url, 'ok');
