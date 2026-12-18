@@ -22,16 +22,28 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (18 Dec, ~12:45 am on the Mac): the user's notes after the rehearsal, being built
+## Now (18 Dec, 5:05 am on the Mac): the session ends; everything the user asked after the rehearsal is live
 
-- **The user on the rehearsal:** "the rehersal went really well. and they liked it. I really have to work on the hooks and improvign the transitions, the rest works fine." They get the Wii remote on 23 Dec and try it then.
-- **Live (18 Dec, 4:59 am):** cloud `1afd7738` from 116123d2, Mac app 0.1.28 (same sha): D614–D621 (D620 the payments, pinned at comandes 21f4993, in comandes's production). **The live site still shows the rehearsal's end:** the user starts a «Partida nova» on the laptop (then stops the show) to put the phones back at «Abans de començar». Known, test-only: the ordering e2e's i-verify «arrival» fails on main too (404 /covers/7.jpg from the e2e's Vite player since b600beeb's cover precache).
-- **The two consoles showed different things at the rehearsal:** the laptop ran 0.1.21 (9 Dec, the prize tickets) while the online console had the 17 Dec table. Not a bug; the laptop needs the newest app. On the night both consoles are the laptop's (LAN), unless the tablet falls back to «Consola en línia».
-- **D617, D618, D619 live in 0.1.26:** the Desgraciat's small view with each card's nino, the ninos' fills (page https://claude.ai/artifact/3PWTncERjH3RFU2XxCcSzw), and every card colour's effects. Open with the user: named cards' numbers on the mini cards, (a) name only / (b) name and «#123» (one line: `S.tileLabel` in apps/player/strings.ts).
-- **Being built (helpers in worktrees):**
-  - D620 and D621 are live (0.1.27, 0.1.28). Nothing in flight. Open with the user: named cards' numbers on the mini cards, (a)/(b).
-- **D616, built (9e2cec3b), going live with the cloud from it:** after the night the phone's sponsors drift up in an endless list (`logo-drift`, packages/ui SponsorLoop). Seen in iOS Safari (the Simulator): drifting at 24 px/s, no seam. The user tried it on their phone, 18 Dec: "it works very well". The laptop's app gets it with the next release (its own player, Plan B only).
-- **Found and cleared:** in Playwright's WebKit screenshots the phone's drum looks broken (mirrored covers, two halves): those screenshots don't draw 3D. In real iOS Safari (the iOS 27 Simulator on this Mac, `xcrun simctl`) the live drum lands centred on the right cover, landing after landing.
+- **Live:** cloud `1afd7738` from 116123d2, Mac app 0.1.28 (same sha; appcast → mac-v0.1.28). Gate all 9 green on it. Rollback: `npx wrangler rollback 08475fac-28af-4cdd-a9c9-39b960776901` (0.1.27's). Each release of the day has its row in apps/cloud/docs/deploy-plan.md. comandes's production is at 21f4993 (its API a1a85c8a), which our player pins.
+- **What went live on 18 Dec (D614–D621):**
+  - D614 a claim during a round's Pausa ends it (the rehearsal's greyed «Comprovar» after a jump; a restarted or swapped laptop could hit it too).
+  - D615 «Configuració» is the Mac window's last sidebar row (0.1.24 makes it one more row in the list, after the user's "it doesnt integrate well"), with Sparkle's updates inside it; no Sparkle window.
+  - D616 after the night the phone's sponsors drift in an endless list (the user tried it on their phone: "it works very well"); `?demo=after` uses the night's 92 sponsors.
+  - D617 the Desgraciat's small view: tiles with each card's own nino (the finale's poses), the count on top, the fallen under «Asseguts», the latest first.
+  - D618 the ninos' fills follow their doodles (page https://claude.ai/artifact/3PWTncERjH3RFU2XxCcSzw; the ballet ninos' leotard and shoes white).
+  - D619 every effect drawn from a card's colour reads on all ten colours (tokens in packages/ui/tokens.css).
+  - D620 the payments: an unpaid order can change how it's paid; «Com pagues?» is comandes's researched design for both apps (two groups, Bizum on a phone's first order, the way used last after; «Amb què pagaràs?» notes and coins per the event's askCashAmount; holds above 50 € with the «Pagada» step). Page: https://claude.ai/artifact/WrzZWt5TvpJMRkEovZ6rqk. Also iPhones' order and pay buttons answer taps again (the tick switch sat over a box around them).
+  - D621 a round's intro on the projector shows its sponsors; a Quina's Celebration shows all of the round's.
+  - `npm run verify-live` now ends with a `laptop:` line: it says when the released Mac app draws a different console or projector than the deployed sources (the rehearsal's two consoles differed because the laptop ran 0.1.21).
+- **Found and cleared:** Playwright WebKit's screenshots don't draw 3D, so the phone's drum looks broken there; in real iOS Safari (the iOS 27 Simulator on this Mac, `xcrun simctl`, memory reference-ios-simulator-safari) it lands right.
+- **Known, test-only:** the ordering e2e's i-verify «arrival» test fails on main too (404 /covers/7.jpg from the e2e's Vite player, since b600beeb's cover precache): to fix.
+- **Waiting for the user:**
+  1. Named cards on the mini cards (every round): (a) the name only, as now, or (b) the name and «#123» (recommended; one place: `S.tileLabel` in apps/player/strings.ts).
+  2. The laptop: update to 0.1.28 («Cerca actualitzacions…» opens Configuració), then «Engegar el show» → «Partida nova», wait for «Núvol» green, «Aturar el show»: the live site still shows the rehearsal's end until a new Game reaches the cloud. On the morning of the 27th another «Partida nova».
+  3. Refund any real payment of the rehearsal.
+  4. The hooks (http://localhost:5180/show/audition.html from the worktree `hooks`, never reset; then the steps in apps/show/README.md), the transitions, and the Wii remote on 23 Dec (the user: "I really have to work on the hooks and improvign the transitions, the rest works fine").
+- **Worktrees of 18 Dec (all integrated, nothing unmerged):** claim-pausa, mac-settings, end-logos, desgraciat-cards (prototype only), desgraciat-a, ninos-fix, card-colors, pay-later, intro-sponsors, int-0126, int-pay, int-0128. Remove them with `tools/cleanup.sh --fetch` when convenient (the cleanup guard asks for it); never `hooks`.
+- **How the day worked:** the user's asks went to helpers in worktrees; each result was reviewed (stills, iOS Simulator), integrated by cherry-pick or squash in an `int-*` worktree, then `npm run gate`, push of the exact sha, `mac-v*` tag, wait for the release run, `QUINA_REPERTOIRE=2026 npm run deploy` from the same sha, `npm run verify-live`, a deploy-plan row. The comandes session ("Compact waiter order grid" today) owns the shared payment design: relay the user's words to it, not proposals (memory feedback-peer-owns-design).
 
 ## Before (17 Dec, 10:50 pm on the Mac): the rehearsal is over and its fixes are live
 
