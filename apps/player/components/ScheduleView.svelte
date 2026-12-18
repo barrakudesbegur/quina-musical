@@ -8,7 +8,9 @@
   // the end ("Fi") closes the list. The doors, the opening, the Descans and the end are quiet: italic, on a dashed dot,
   // each with its icon (a ticket, a mic, a cup, the finish flag); the opening and a Descans going on now are on paper
   // with "Ara", as a round is. Above the list, only what helps now: "not started yet" before the Game, and the
-  // Interval's countdown.
+  // Interval's countdown; and while some rows are «~» forecasts, the quiet «Previsió en directe» with a green dot (the
+  // user, 18 Dec 2026: "discreately indicate that the sehcdule prediction updates in real time"): plain text, never a
+  // control and never announced; the dot pings once each time the forecast moves (`forecast-ping`).
   import { formatClock } from '../../../packages/rules/time.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { timelineKey, timelineOf, type TimelineRow } from '../logic/timeline.ts';
@@ -17,12 +19,17 @@
   import Countdown from './Countdown.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import RoundMark from './RoundMark.svelte';
+  import ScheduleLive from './ScheduleLive.svelte';
 
   let { app, onround }: { app: PlayerApp; onround: (round: number) => void } = $props();
   /** The cloud's clock to the minute: the predictions move once a minute, not with every tick. */
   const minute = $derived(Math.floor(app.cloudNow / 60_000) * 60_000);
   const rows = $derived(timelineOf(app.plan, app.state, minute));
   const hasRounds = $derived(rows.some((r) => r.kind === 'round'));
+  /** The «~» rows the night moves (the doors keep the plan's time). */
+  const forecast = $derived(rows.filter((r) => r.predicted && r.kind !== 'doors'));
+  /** Changes whenever a «~» time does: the dot's ping plays again. */
+  const forecastKey = $derived(forecast.map((r) => `${timelineKey(r)}@${r.atMs}`).join(' '));
   const timeOf = (row: TimelineRow): string => (row.atMs === null ? '' : `${row.predicted ? '~' : ''}${formatClock(row.atMs)}`);
   type Moment = Exclude<TimelineRow, { kind: 'round' }>;
   /** The quiet rows' icon and name. */
@@ -49,6 +56,7 @@
       <Countdown atMs={app.state.interval.guideEndMs} nowMs={app.cloudNow} label={S.startsIn} doneLabel={S.startsSoon} />
     </p>
   {/if}
+  {#if hasRounds && forecast.length}<ScheduleLive {forecastKey} />{/if}
   {#if hasRounds}
     <ol class="schedule__rounds">
       {#each rows as row (timelineKey(row))}

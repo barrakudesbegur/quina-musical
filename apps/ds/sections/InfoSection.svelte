@@ -1,5 +1,5 @@
 <!--
-  The phone's Info drawer pieces (the user, 4 Dec 2026): its «Horari | Premis» tabs (TabPanels over the SegmentedControl,
+  The phone's Info drawer pieces (the user, 4 Dec 2026): its «Horari | Premis» tabs, Horari's «Previsió en directe» (TabPanels over the SegmentedControl,
   as InfoDrawer draws them: the clock and the trophy), B16 TitleRule, the title that is also a separator (every colour,
   both sizes, a long label in a narrow column), and the Premis page's bundle (apps/player/components/PrizeBundle.svelte):
   one list in the organizers' order, none highlighted, each prize beside its giver (Barrakudes's own round orange
@@ -11,6 +11,7 @@
   import TitleRule from '../../../packages/ui/components/TitleRule.svelte';
   import type { ChipColor } from '../../../packages/ui/components/control-types.ts';
   import PrizeBundle from '../../player/components/PrizeBundle.svelte';
+  import ScheduleLive from '../../player/components/ScheduleLive.svelte';
   import TabPanels from '../../player/ordering/components/TabPanels.svelte';
   import { SHELL_O } from '../../player/ordering/strings-shell.ts';
   import type { SavedCard } from '../../player/logic/storage.ts';
@@ -42,6 +43,12 @@
   ] as const;
   type InfoTabId = (typeof INFO_TABS)[number]['id'];
   let onSchedule = $state<InfoTabId>('horari');
+  /** «Previsió en directe», live: the forecast "moves" every 5 s here, so the dot rings out again. */
+  let forecastMoves = $state(0);
+  $effect(() => {
+    const timer = setInterval(() => (forecastMoves += 1), 5000);
+    return () => clearInterval(timer);
+  });
   let onPrizes = $state<InfoTabId>('premis');
   const COLORS: { color: ChipColor; label: string }[] = [
     { color: 'gold', label: 'Línia' },
@@ -71,6 +78,18 @@
       </div>
     {/snippet}
     {@render cell('on Premis', prizes)}
+  </div>
+  <p class="ds-prose">
+    Over Horari’s rows while some are «~» forecasts (the user, 18 Dec 2026: «discreetly indicate that the schedule
+    prediction updates in real time»): «Previsió en directe», muted Nunito at <code>--text-xs</code> after a 10 px green
+    dot with its edge. Information, not a control: no frame, no press, never announced. The dot rings out once as it
+    shows and each time a «~» time moves (<code>forecast-ping</code>, 1.2 s); with reduced motion it stays still.
+  </p>
+  <div class="ds-gallery__grid ds-gallery__grid--info">
+    {#snippet live()}
+      <div class="ds-info__column ds-info__sheet schedule"><ScheduleLive forecastKey={String(forecastMoves)} /></div>
+    {/snippet}
+    {@render cell('live: the forecast moves every 5 s here, and the dot rings out', live)}
   </div>
   <p class="ds-prose">
     TitleRule is a section’s title and its separator at once: full width, the label in a pill of its colour, a rule of the

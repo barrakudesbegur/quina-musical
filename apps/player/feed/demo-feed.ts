@@ -114,6 +114,34 @@ const breakBefore = (next: number) => (s: ShowState): ShowState => {
   return flow.interval ? ({ ...flow, interval: { ...flow.interval, nextRound: next } } as ShowState) : s;
 };
 
+/**
+ * The 2026 night's plan (12 rounds of 16 minutes, 3-minute Intervals, the 10-minute Descans after the Desgraciat: its
+ * «Final previst» 3 h 52 min after the start) starting at `startAtMs`, the doors an hour before.
+ */
+const nightFrom = (startAtMs: number): GamePlan => ({
+  ...(NIGHT_PLAN as GamePlan),
+  schedule: { doorsAtMs: startAtMs - 60 * 60_000, startAtMs, roundMinutes: 16, intervalMinutes: 3, throws: [{ afterRound: 6, minutes: 10 }] },
+});
+
+/**
+ * The engine's timetable (`schedule.night`, its public part what phones get) for rounds `from`..12, the first at
+ * `firstMs`: a normal round and its Interval 19 min, the Desgraciat 10 and the Descans after it 10; the end 18 min after
+ * the Especial starts. Off the minute on purpose: Horari shows it to the minute.
+ */
+const nightTimetable = (from: number, firstMs: number) => (s: ShowState): ShowState => {
+  const rounds: { number: number; startMs: number }[] = [];
+  let at = firstMs;
+  for (let n = from; n <= 12; n++) {
+    rounds.push({ number: n, startMs: at });
+    at += n === 6 ? 20 * 60_000 : 19 * 60_000;
+  }
+  const endMs = (rounds.at(-1)?.startMs ?? firstMs) + 18 * 60_000;
+  return { ...s, schedule: { ...s.schedule, night: { targetEndMs: endMs, steeredEndMs: endMs, steer: { paceFactor: 1, breakSec: 180 }, public: { rounds, endMs } } } };
+};
+
+/** The next whole hour at least 30 minutes away: the night's start in `scheduleBefore`. */
+const nextHour = (): number => Math.ceil((Date.now() + 30 * 60_000) / 3_600_000) * 3_600_000;
+
 /** Every player state, by demo name. The README lists the URLs. */
 export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   before: { fixture: 'before', cards: 'none' },
@@ -236,6 +264,27 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
       const throws = [{ afterRound: 2, minutes: 6 }, { afterRound: 6, minutes: 6 }];
       return { ...SAMPLE_PLAN, schedule: { doorsAtMs: startAtMs - 30 * 60_000, startAtMs, roundMinutes: 22, intervalMinutes: 4, throws } };
     })(),
+  },
+  /**
+   * Horari before the night with the engine's timetable (the user, 18 Dec 2026): the 2026 plan starting at the next
+   * whole hour, «~» rows from the engine, «Previsió en directe», and «Fi» the plan's «Final previst» rounded up to the
+   * quarter hour (start + 3 h 52 → «~» start + 4 h). Open it with `&open=horari`.
+   */
+  scheduleBefore: {
+    fixture: 'before',
+    cards: 'default',
+    plan: nightFrom(nextHour()),
+    patch: (s) => nightTimetable(1, nextHour() + 5 * 60_000 + 20_000)(s),
+  },
+  /**
+   * Horari during Quina 3 with the engine's timetable: Quines 1 and 2 at their real times (no «~»), Quina 4 onwards
+   * and «Fi» from the engine, to the minute (a «Fi» before the planned end shows as it is). `&open=horari`.
+   */
+  scheduleLive: {
+    fixture: 'play',
+    cards: 'default',
+    plan: nightFrom(Math.floor(Date.now() / 60_000) * 60_000 - 92 * 60_000),
+    patch: (s, nowMs) => nightTimetable(4, nowMs + 9 * 60_000 + 20_000)(s),
   },
 };
 

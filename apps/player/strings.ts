@@ -275,6 +275,12 @@ export const S = {
   scheduleMinutes: (minutes: number) => `${minutes} min`,
   /** The end of the night, with its expected time. */
   scheduleEnd: 'Fi',
+  /**
+   * Above Horari's rows while some are «~» forecasts: they move live with the night (the user, 18 Dec 2026: "discreately
+   * indicate that the sehcdule prediction updates in real time"). «Previsió» says what the «~» means, «en directe» that
+   * it keeps changing.
+   */
+  scheduleLive: 'Previsió en directe',
   around: (time: string) => `cap a les ${time}`,
   roundsPlanned: (n: number) => `${n} quines`,
 
