@@ -3512,3 +3512,31 @@ By: the user, 17–18 Dec, partly through comandes's session. Lives in: apps/pla
 ### D621 · A round's intro shows its sponsors; a Quina's Celebration shows all of the round's · 2026-12-18 · Active; built (4ce9766e)
 The user: "on the projector during the round intros we should show the sponsors of those rounds. and on quina we should show all of the sponsors for that round". A round's sponsors are who gives its Quina's and its Line's prizes, then the money-only sponsors spread to it (D317), each once (packages/ui/plan.ts `roundSponsors`). Every round's intro (regular, Desgraciat, Especial) shows them as the Celebration's stickers round the round's name, which moves to the screen's middle while they show; smaller than a Celebration's (never under the 240 × 150 floor), one or two in a band under the name; they slap on after the name rises and go as the Shuffle's grid comes up; more than fit turn pages every 6 s. A Quina's Celebration shows the same set; a Line's still none (D611). Still no prizes on the projector (D311). The phones and the console's script are unchanged.
 By: the user, 18 Dec. Amends: D312, D317. Lives in: requirements/screens.md › Projector; packages/ui/ANIMATIONS.md `scene-enter` (the round's intro), `celebrate`.
+
+### D622 · A named card's mini cards show its name and «#123» · 2026-12-18 · Active; building
+Asked: named cards on the mini cards (every round), (a) the name only, as before, or (b) the name and «#123». The user: "1 b, recommneded". The number stays whole; a long name is what shortens. One place: `S.tileLabel` in apps/player/strings.ts.
+By: the user, 18 Dec. Lives in: apps/player/strings.ts.
+
+### D623 · The preparation tools open from the Mac app's window; the menu bar is the night's, with the disco ball · 2026-12-18 · Active; building
+Asked: «Revisa els hooks» and «Prova transicions» in the Mac app (starting the hooks server if it's down). The user: "yes, but the menubar may not be the best place for those, they are only for preparing the quina, not for duuring the quina (i expect the menubar items to be for the quina day)", and "if you edit the mac app use for the menubar the icon from pwa badge (the monochrome icon of the disco ball)". So: a place in the window (a sidebar row before «Configuració»), shown only on a Mac with the repo's `hooks` worktree; the status item draws apps/player/icons/badge.svg as its template image, with the state badges over it.
+By: the user, 18 Dec. Amends: D615. Lives in: apps/mac.
+
+### D624 · The Signatures are redone, after the hooks · 2026-12-18 · Active; waiting
+Asked: redo the Signatures after the hooks (14 songs have one, about 65 would). The user: "we have to do it, but leave it for a bit later".
+By: the user, 18 Dec.
+
+### D625 · The transition player: another A, a new pair, verdicts with comments, what each type is for · 2026-12-18 · Active; building
+The user: "in transitions i would like to be able to get another A, and both. and i would also need a way to mark when they dont sond good and maybe include a comment, or approve. add pills (or icons with tooltips) to the transitions on the list so i know a bit better what they are meant/used for", and the elements that change instantly should animate ("it desorients me a lot … also in the transitions"). The verdicts are lines in `data/repertoires/<repertoire>/transition-notes.jsonl`, each enough to replay what played, for the transition fixes.
+By: the user, 18 Dec. Lives in: apps/show/engine/src/transitions/, apps/show/README.md › The transition playground.
+
+### D626 · The hooks review: the beat nudge, drag on the wave, animations, covers · 2026-12-18 · Active; building
+The user: "only bar back/on work, beat back/on doesnt do anything. and please animate the audiowaves and elements moving, because now they instantly change and it desorients me a lot … we also need better controls, i expect to be able to click and hold and drag on the audio wave and get some feedback like the wave move or the sound change as i drag", and "the songs in the list should also show the covers".
+By: the user, 18 Dec. Lives in: apps/show/engine/src/audition/, apps/show/README.md › The quick review of the hooks.
+
+### D627 · The phone doesn't scroll before the quina starts · 2026-12-18 · Active; building
+The user: "when quina hasnt started theres a small scroll, i would expect to not have scroll it is happening now in prod".
+By: the user, 18 Dec. Lives in: apps/player.
+
+### D628 · The prizes follow «Premis paneres» of 18 Dec · 2026-12-18 · Active; building
+The user: "we have the prizes almost definitive here. please use them" (the organizers' document, 12 paneres). It replaces the 16 Dec paneres in data/editions/2026.plan.json, in the plan's wording, still with no voucher amounts in the titles.
+By: the user, 18 Dec. Amends: f9490e3a's prizes. Lives in: data/editions/2026.plan.json, the cloud's plan.

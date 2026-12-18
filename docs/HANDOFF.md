@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D622**, **U304**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D629**, **U305**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -22,7 +22,16 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (18 Dec, 5:05 am on the Mac): the session ends; everything the user asked after the rehearsal is live
+## Now (18 Dec, afternoon on the Mac): five helpers on the user's asks of 18 Dec
+
+- **Done by the user:** the laptop (this Mac, the night laptop of U250) updated to 0.1.28 and made a new Game: the live site shows the doors again (`npm run verify-live`, 2:38 pm: scene before, laptop 0.1.28). Make another «Partida nova» on the morning of the 27th.
+- **Decided (D622–D628):** named cards' mini cards show the name and «#123» (D622); the preparation tools go in the Mac app's window, not the menu bar, which gets the disco ball (D623); the Signatures redone, later (D624); the transition player gets another A, a new pair, verdicts with comments and what each type is for (D625); the hooks review gets a beat nudge that works or shows, drag on the wave with scrubbing, animations and covers (D626); no scroll on the phone before the quina (D627); the prizes from «Premis paneres» of 18 Dec (D628).
+- **Helpers (worktrees under .claude/worktrees/, brief in the session scratchpad's briefs/common.md):** `hooks-ux` (D626, port 5181), `trans-ux` (D625, 5182), `mac-prep` (D623; then a Mac release), `prizes-1218` (D628; the plan upload is mine, after its preview diff), `player-1218` (D622, D627). After they land: gate, push, deploy, the Mac tag, and bring the `hooks` worktree to main (it is clean: 0 of 135 hooks reviewed on 18 Dec) and restart its server on 5180.
+- **Asked, open:** U304 (hook categories: (a) only best, recommended, or (b) an optional second hook).
+- **The user's list for future sessions (18 Dec):** "what i should work on is: hooks, transitions, more songs for intros and other fanfares and similar moments, and try bizum and credit card on redsys".
+- Still waiting from before: refund any real payment of the rehearsal; the Wii remote on 23 Dec.
+
+## Before (18 Dec, 5:05 am on the Mac): the session ends; everything the user asked after the rehearsal is live
 
 - **Live:** cloud `1afd7738` from 116123d2, Mac app 0.1.28 (same sha; appcast → mac-v0.1.28). Gate all 9 green on it. Rollback: `npx wrangler rollback 08475fac-28af-4cdd-a9c9-39b960776901` (0.1.27's). Each release of the day has its row in apps/cloud/docs/deploy-plan.md. comandes's production is at 21f4993 (its API a1a85c8a), which our player pins.
 - **What went live on 18 Dec (D614–D621):**
