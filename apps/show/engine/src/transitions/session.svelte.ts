@@ -96,6 +96,9 @@ export class PlaygroundSession {
   changing = $state.raw<{ a: boolean; b: boolean }>({ a: false, b: false });
   /** The notes on tries, newest first (notes.ts); null until the relay answered. */
   notes = $state.raw<readonly TransitionNote[] | null>(null);
+  /** With the cloud's store (D630): notes the server still has to send to the cloud («Pendent de desar»). */
+  pending = $state(0);
+  private pendingTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly lab = new TransitionLab();
   readonly chances = $derived(this.facts ? chances(PHASES[this.phase], this.facts.caps) : null);
@@ -433,11 +436,23 @@ export class PlaygroundSession {
         throw new Error(errors);
       }
       this.notes = [reply.note as TransitionNote, ...(this.notes ?? [])];
+      if (typeof reply.pending === 'number') this.notePending(reply.pending);
       return true;
     } catch (error) {
       this.error = `The note wasn’t saved: ${errorText(error)}`;
       return false;
     }
+  }
+
+  /** How many saves the server still has to send to the cloud; while any, asked again every 5 s until they're sent. */
+  private notePending(pending: number): void {
+    this.pending = pending;
+    if (pending === 0 || this.pendingTimer) return;
+    this.pendingTimer = setTimeout(async () => {
+      this.pendingTimer = null;
+      const now: unknown = await fetchJson('/api/review-pending').catch(() => null);
+      this.notePending(isRecord(now) && typeof now.pending === 'number' ? now.pending : this.pending);
+    }, 5000);
   }
 
   /** Play a note's try again exactly: its pair on its hooks, its type, Phase, Pace and draw. */

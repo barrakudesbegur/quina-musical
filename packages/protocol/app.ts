@@ -193,13 +193,11 @@ export type AppCommand =
   | { cmd: 'checklist'; item: AppChecklistId; done: boolean }
   | AppHooksCommand;
 
-/** «Cançons» (D623): the hooks server's pages, for preparing the quina, never on the night. `open` starts the server
- * first when nothing answers on its port, then opens the page in the default browser once it answers. */
-export type AppHooksCommand =
-  | { cmd: 'hooks'; op: 'open'; page: AppHooksPage }
-  | { cmd: 'hooks'; op: 'stop' };
+/** «Cançons» (D623, D630): the review pages, for preparing the quina, never on the night. `open` starts the app's own
+ * review server when it isn't running, then opens the page in the default browser. */
+export type AppHooksCommand = { cmd: 'hooks'; op: 'open'; page: AppHooksPage };
 
-/** The hooks server's pages: the hooks' review (apps/show/audition.html) and the transition playground. */
+/** The review pages: the hooks' review (apps/show/audition.html) and the transition playground. */
 export type AppHooksPage = 'audition' | 'transitions';
 
 export type AppCommandName = AppCommand['cmd'];
@@ -260,8 +258,8 @@ export const APP_STATE_CODES: Record<AppStateName, AppStateCode> = {
 /** A status level: the spec's OK, AVÍS, FALLA and «aturat», plus a step in progress and one not started. */
 export type AppLevel = 'ok' | 'warn' | 'fail' | 'off' | 'busy' | 'pending';
 
-/** The window's panes (D369's sidebar): the show's six, «Cançons» (D623: the hooks server's pages, only on a laptop
- * with the hooks worktree and with the show stopped), then the app's own «Configuració» (with Sparkle's updates in it). */
+/** The window's panes (D369's sidebar): the show's six, «Cançons» (D623, D630: the review pages the app serves, only
+ * with the repertoire's media here and the show stopped), then the app's own «Configuració» (with Sparkle's updates in it). */
 export type AppPane = 'estat' | 'pantalles' | 'adreces' | 'comandament' | 'so' | 'comprovacions' | 'cancons' | 'configuracio';
 export const APP_PANES = ['estat', 'pantalles', 'adreces', 'comandament', 'so', 'comprovacions', 'cancons', 'configuracio'] as const satisfies readonly AppPane[];
 
@@ -635,7 +633,7 @@ export interface AppToggle {
   enabled: boolean;
 }
 
-/** One page of the hooks server in «Cançons», as Adreces lists an address: its «Obre» sends `hooks` `open`. */
+/** One review page in «Cançons», as Adreces lists an address: its «Obre» sends `hooks` `open`. */
 export interface AppHooksPageRow {
   id: AppHooksPage;
   title: string;
@@ -647,17 +645,15 @@ export interface AppHooksPageRow {
   open: AppButton;
 }
 
-/** The «Cançons» pane (D623): the hooks server's two pages, then the server (running or not, and its stop). */
+/** The «Cançons» pane (D623, D630): the two review pages, then where their saves stand (this Mac and the cloud). */
 export interface AppCancons {
   pages: { rows: AppHooksPageRow[]; footer: string };
-  server: {
+  saves: {
     title: string;
+    /** «Tot desat al núvol», «Pendent de desar · 3»… */
     status: { text: string; level: AppLevel };
-    /** Why a start or a stop failed, or null. */
+    /** How many reached the cloud and when the last one did, or why they wait; null when nothing was saved yet. */
     detail: string | null;
-    /** «Atura el servidor»: enabled while it answers and nothing is under way. */
-    stop: AppButton;
-    /** Where it runs from and its log. */
     footer: string;
   };
 }
@@ -802,7 +798,7 @@ export interface AppView {
   comandament: AppComandament;
   so: AppSo;
   comprovacions: AppComprovacions;
-  /** «Cançons» (D623), or null when its row isn't in the sidebar (no hooks worktree on this laptop, or the show not
+  /** «Cançons» (D623, D630), or null when its row isn't in the sidebar (no repertoire media here, or the show not
    * stopped). */
   cancons: AppCancons | null;
   /** The menu-bar menu, top to bottom (D350). */

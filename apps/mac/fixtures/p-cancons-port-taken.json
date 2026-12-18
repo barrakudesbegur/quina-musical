@@ -1649,12 +1649,12 @@
           {
             "id": "audition",
             "title": "Revisa els hooks",
-            "url": "http://localhost:5180/show/audition.html",
+            "url": "http://localhost:5178/show/audition.html",
             "note": "Escolta el hook de cada cançó i aprova'l o tria'n un altre.",
             "symbol": "waveform",
             "open": {
               "title": "Obre",
-              "enabled": false,
+              "enabled": true,
               "style": "plain",
               "symbol": null,
               "action": {
@@ -1670,12 +1670,12 @@
           {
             "id": "transitions",
             "title": "Prova les transicions",
-            "url": "http://localhost:5180/show/transitions.html",
+            "url": "http://localhost:5178/show/transitions.html",
             "note": "Escolta dues cançons seguides amb la transició que triïs.",
             "symbol": "arrow.triangle.swap",
             "open": {
               "title": "Obre",
-              "enabled": false,
+              "enabled": true,
               "style": "plain",
               "symbol": null,
               "action": {
@@ -1689,29 +1689,16 @@
             }
           }
         ],
-        "footer": "Per preparar la quina, no per a la nit. «Obre» engega el servidor dels hooks si no està en marxa i obre la pàgina al navegador quan respon."
+        "footer": "No s'han pogut obrir: el port 5178 l'ocupa un altre programa."
       },
-      "server": {
-        "title": "Servidor dels hooks",
+      "saves": {
+        "title": "Desament",
         "status": {
-          "text": "El port 5180 l'ocupa un altre programa",
-          "level": "warn"
+          "text": "Encara no hi ha res desat",
+          "level": "off"
         },
         "detail": null,
-        "stop": {
-          "title": "Atura el servidor",
-          "enabled": false,
-          "style": "plain",
-          "symbol": null,
-          "action": {
-            "do": "cmd",
-            "cmd": {
-              "cmd": "hooks",
-              "op": "stop"
-            }
-          }
-        },
-        "footer": "Des de ~/Projects/barrakudes/quina-musical/.claude/worktrees/hooks/apps/show. Registre: ~/Library/Application Support/Quina/logs/hooks-server.log. Continua en marxa si sortiu de l'app."
+        "footer": "Cada decisió i cada nota es desa en aquest Mac i al núvol, on no se n'esborra cap: es pot desfer i recuperar qualsevol versió."
       }
     },
     "menu": [

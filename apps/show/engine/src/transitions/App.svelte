@@ -189,6 +189,7 @@
   <header class="tool__bar">
     <h1 class="tool__title">Transitions</h1>
     <span class="tool__saving" role="status" data-testid="working">{s.working ?? (s.playing ? 'Playing' : 'Stopped')}</span>
+    {#if s.pending > 0}<span class="tool__saving" data-testid="pending">Pendent de desar ({s.pending})</span>{/if}
     <nav class="tool__links" aria-label="Tools"><a href="audition.html" target="hooks">Review the hooks</a></nav>
   </header>
 

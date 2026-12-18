@@ -3,7 +3,7 @@
 import type { AccessRule } from '../access.ts';
 import { ORDERING_ROUTES, type OrderingRouteName } from '../ordering/route-table.ts';
 
-export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health' | 'macRelease' | 'activity' | OrderingRouteName;
+export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health' | 'macRelease' | 'activity' | 'review' | OrderingRouteName;
 
 export interface Route {
   name: RouteName;
@@ -104,6 +104,26 @@ export const MEDIA_JXL_ROUTE: Route = Object.freeze({ name: 'uploadJxl', websock
 const MEDIA_JXL_PATH = /^\/api\/media\/([0-9a-f]{32})\.jxl$/;
 
 /**
+ * The hooks' review and the transition notes (D630): append-only rows per repertoire. GET /api/review/<repertoire> (each
+ * song's newest decision, every note), GET /api/review/<repertoire>/hooks/<songId> (that song's rows, newest first),
+ * POST /api/review/<repertoire>/hooks/<songId> (one decision, or a restore of an earlier row) and POST
+ * /api/review/<repertoire>/notes (one note). The laptop's key (the Mac app, the relay, the agents' pull) and organizers.
+ */
+export const REVIEW_ROUTE: Route = Object.freeze({ name: 'review', websocket: false, access: ANYONE_SIGNED_IN, methods: ['GET', 'POST'] });
+const REVIEW_PATH = /^\/api\/review\/([a-z0-9][a-z0-9_-]{0,39})(?:\/hooks\/([1-9]\d{0,5})|\/(notes))?$/;
+
+/** What a review path names. */
+export type ReviewTarget = { repertoire: string; resource: 'state' } | { repertoire: string; resource: 'hook'; songId: number } | { repertoire: string; resource: 'notes' };
+
+export function reviewTarget(pathname: string): ReviewTarget | null {
+  const match = REVIEW_PATH.exec(pathname);
+  if (!match) return null;
+  const [, repertoire = '', songId, notes] = match;
+  if (songId) return { repertoire, resource: 'hook', songId: Number(songId) };
+  return notes ? { repertoire, resource: 'notes' } : { repertoire, resource: 'state' };
+}
+
+/**
  * The repertoire's media in R2 (C3, D248), content-addressed: the laptops only (their service token), never public.
  * `/api/sync` (the overview), `/api/sync/blobs` (a page of the list), `/api/sync/blobs/<sha256>`,
  * `/api/sync/manifests/<repertoire>` and `/api/sync/prune`. Each resource's methods: SYNC_METHODS.
@@ -128,6 +148,7 @@ export function findRoute(pathname: string): Route | null {
   if (SYNC_PATH.test(pathname)) return SYNC_ROUTE;
   if (MEDIA_JXL_PATH.test(pathname)) return MEDIA_JXL_ROUTE;
   if (PLAN_HISTORY_PATH.test(pathname)) return PLAN_HISTORY_ROUTE;
+  if (REVIEW_PATH.test(pathname)) return REVIEW_ROUTE;
   return MEDIA_PATH.test(pathname) ? MEDIA_ROUTE : null;
 }
 

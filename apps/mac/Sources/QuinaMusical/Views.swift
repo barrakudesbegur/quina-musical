@@ -575,8 +575,8 @@ struct AdrecesPane: View {
 
 // MARK: Cançons
 
-/// «Cançons» (D623): the hooks server's two pages, each as Adreces lists an address (its symbol, title, address, note
-/// and «Obre»), then the server: running or not, why a start failed, and its stop.
+/// «Cançons» (D623, D630): the two review pages the app serves, each as Adreces lists an address (its symbol, title,
+/// address, note and «Obre»), then where their saves stand: this Mac's journal against the cloud.
 struct CanconsPane: View {
   let c: AppCancons
   let store: AppStore
@@ -600,16 +600,12 @@ struct CanconsPane: View {
       } footer: {
         Text(c.pages.footer).foregroundStyle(.secondary)
       }
-      FormSection(header: c.server.title, footer: c.server.footer) {
-        HStack(alignment: .center, spacing: 10) {
-          VStack(alignment: .leading, spacing: 3) {
-            StatusLabel(text: c.server.status.text, level: c.server.status.level)
-            if let d = c.server.detail {
-              Text(d).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            }
+      FormSection(header: c.saves.title, footer: c.saves.footer) {
+        VStack(alignment: .leading, spacing: 3) {
+          StatusLabel(text: c.saves.status.text, level: c.saves.status.level)
+          if let d = c.saves.detail {
+            Text(d).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
           }
-          Spacer(minLength: 8)
-          ViewButton(button: c.server.stop, store: store)
         }
       }
     }

@@ -16,7 +16,7 @@ import {
   toUpload, type CheckFact, type CloudWrites, type OutputEntry, type ShowGame, type StepRun, type World,
 } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
-import { hooksUrl } from './hooks-server.ts';
+import { reviewUrl } from './review-server.ts';
 
 /** How long E1's «Represa» stays after the show came back. */
 export const RESUMED_BANNER_MS = 5 * 60_000;
@@ -1040,41 +1040,31 @@ function settings(w: World, s: AppStateName): AppSettings {
 
 const HOOKS_PAGE_IDS: readonly AppHooksPage[] = ['audition', 'transitions'];
 
-/** «Cançons» (D623): only on a laptop with the hooks worktree, and only with the show stopped (it's for preparing the
- * quina, never on the night). */
+/** «Cançons» (D623, D630): with the repertoire's media in this data folder, and only with the show stopped (it's for
+ * preparing the quina, never on the night). */
 function cancons(w: World, s: AppStateName): AppCancons | null {
-  const h = w.hooks;
-  if (!h || !STOPPED.includes(s)) return null;
+  const r = w.review;
+  if (!r.media || !STOPPED.includes(s)) return null;
   const t = T.cancons;
-  const f = h.failure;
-  const status: AppCancons['server']['status'] = h.busy === 'starting' ? { text: t.starting, level: 'busy' }
-    : h.busy === 'stopping' ? { text: t.stopping, level: 'busy' }
-    : f?.kind === 'notStopped' && h.answer === 'up' ? { text: t.notStopped, level: 'warn' }
-    : h.answer === 'up' ? { text: t.up(h.port), level: 'ok' }
-    : h.answer === 'other' ? { text: t.other(h.port), level: 'warn' }
-    : f && (f.kind === 'exited' || f.kind === 'slow') ? { text: t.failed, level: 'fail' }
-    : { text: t.off, level: 'off' };
-  const detail = h.busy ? null
-    : f?.kind === 'exited' ? t.exited(f.code, f.line)
-    : f?.kind === 'slow' ? t.slow(f.seconds)
-    : f?.kind === 'notRelay' && h.answer === 'other' ? t.notRelay
-    : null;
+  const { sent, refused, pending, lastSentAtMs } = r.saves;
+  const status: AppCancons['saves']['status'] = pending > 0 ? { text: t.pending(pending), level: 'warn' }
+    : sent > 0 ? { text: t.allSaved, level: 'ok' }
+    : { text: t.nothingYet, level: 'off' };
+  const detail = [
+    pending > 0 ? (r.linked ? t.waitCloud : t.waitKey) : null,
+    sent > 0 ? t.sent(sent, lastSentAtMs === null ? null : ago(w.nowMs - lastSentAtMs)) : null,
+    refused > 0 ? t.refused(refused) : null,
+  ].filter(Boolean).join(' ') || null;
   return {
     pages: {
       rows: HOOKS_PAGE_IDS.map((id) => ({
-        id, title: t.pages[id].title, url: hooksUrl(h.port, id),
+        id, title: t.pages[id].title, url: reviewUrl(r.port, id),
         note: t.pages[id].note, symbol: t.pages[id].symbol,
-        open: button(T.common.open, cmd({ cmd: 'hooks', op: 'open', page: id }), { enabled: h.busy !== 'stopping' && h.answer !== 'other' }),
+        open: button(T.common.open, cmd({ cmd: 'hooks', op: 'open', page: id })),
       })),
-      footer: t.footer,
+      footer: r.failure ?? t.footer,
     },
-    server: {
-      title: t.server,
-      status,
-      detail,
-      stop: button(t.stop, cmd({ cmd: 'hooks', op: 'stop' }), { enabled: h.answer === 'up' && !h.busy }),
-      footer: t.serverFooter(h.dir, h.log),
-    },
+    saves: { title: t.saves, status, detail, footer: t.savesFooter },
   };
 }
 

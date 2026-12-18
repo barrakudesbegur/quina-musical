@@ -3,15 +3,14 @@
 // line to data/repertoires/<repertoire>/transition-notes.jsonl (POST /api/transition-notes), and the Orchestrator reads
 // that file to fix the transitions: so a line says in words what played and why, and holds all it takes to play it
 // again exactly (`replayOf`). Plain data and checks only: the relay imports this file too.
-import type { PhaseName } from '@quina/protocol';
+import { VERDICTS, MAX_COMMENT, noteErrors, parseNoteLines, stampNote, type PhaseName, type Verdict } from '@quina/protocol';
+// The checks are shared with the cloud's store (D630): packages/protocol/review.ts.
+export { VERDICTS, MAX_COMMENT, noteErrors, type Verdict };
 import type { Landing } from '../audition/review.ts';
 import type { PlanSummary } from '../plan/planner.ts';
 
-export type Verdict = 'good' | 'bad';
-export const VERDICTS: readonly Verdict[] = ['good', 'bad'];
 /** As the page says them (the user's words). */
 export const VERDICT_WORDS: Readonly<Record<Verdict, string>> = { good: 'Bé', bad: 'Sona malament' };
-export const MAX_COMMENT = 2000;
 
 /** A song of the pair as it played: which song, and the hook it played with. */
 export interface NoteSong {
@@ -113,67 +112,9 @@ export const replayOf = (n: NoteInput): Replay => ({
   history: n.history,
 });
 
-const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-const isText = (x: unknown, max = 200): x is string => typeof x === 'string' && x.length <= max;
-const isCount = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0;
-const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-const TYPE_ID = /^[A-Z]+\d*$/;
-const PHASES: readonly string[] = ['early', 'mid', 'late', 'final'];
-
-function songErrors(x: unknown, side: string): string[] {
-  if (!isObject(x)) return [`${side}: not a song`];
-  const out: string[] = [];
-  if (!Number.isInteger(x.id) || (x.id as number) < 1) out.push(`${side}.id`);
-  if (!isText(x.title) || !isText(x.artist)) out.push(`${side}.title, ${side}.artist`);
-  const h = x.hook;
-  if (!isObject(h) || !isNumber(h.sec) || !isCount(h.beat) || !isNumber(h.pickupBeats) || h.pickupBeats < 0 || !isText(h.is)) out.push(`${side}.hook`);
-  return out;
-}
-
-/** What is wrong with a note the page sent, field by field; empty when it can be saved. */
-export function noteErrors(x: unknown): string[] {
-  if (!isObject(x)) return ['not a note'];
-  const out = [...songErrors(x.a, 'a'), ...songErrors(x.b, 'b')];
-  if (!VERDICTS.includes(x.verdict as Verdict)) out.push('verdict: good or bad');
-  if (!isText(x.comment, MAX_COMMENT)) out.push(`comment: text, at most ${MAX_COMMENT} characters`);
-  if (x.askedType !== null && !(isText(x.askedType, 8) && TYPE_ID.test(x.askedType))) out.push('askedType');
-  if (x.askedName !== null && !isText(x.askedName)) out.push('askedName');
-  if (!isText(x.playedType, 8) || !TYPE_ID.test(x.playedType) || !isText(x.playedName)) out.push('playedType, playedName');
-  if (x.whyNotAsked !== null && !isText(x.whyNotAsked, 1000)) out.push('whyNotAsked');
-  if (!Array.isArray(x.plan) || x.plan.length > 20 || !x.plan.every((w) => isObject(w) && isText(w.label) && isText(w.value, 400))) out.push('plan');
-  if (!PHASES.includes(x.phase as string)) out.push('phase');
-  if (!isNumber(x.paceSec) || x.paceSec <= 0 || x.paceSec > 120) out.push('paceSec');
-  if (x.heard !== 'short' && x.heard !== 'whole') out.push('heard');
-  if (typeof x.ticks !== 'boolean') out.push('ticks');
-  if (!Number.isInteger(x.seed) || (x.seed as number) < 0 || (x.seed as number) >= 2 ** 32) out.push('seed');
-  if (!Array.isArray(x.history) || x.history.length > 16 || !x.history.every((s) => isObject(s) && Number.isInteger(s.songId) && typeof s.hookId === 'string' && typeof s.recipe === 'string')) out.push('history');
-  return out;
-}
-
-/** The line to append: its fields in a fixed order, so the file reads the same from line to line. */
-export function noteLine(input: NoteInput, stamp: { at: string; repertoire: string; code: string | null }): TransitionNote {
-  const { verdict, comment, a, b, askedType, askedName, playedType, playedName, whyNotAsked, plan, phase, paceSec, heard, ticks, seed, history } = input;
-  return {
-    at: stamp.at, repertoire: stamp.repertoire, code: stamp.code, verdict, comment: comment.trim(),
-    a: { id: a.id, title: a.title, artist: a.artist, hook: { sec: a.hook.sec, beat: a.hook.beat, pickupBeats: a.hook.pickupBeats, is: a.hook.is } },
-    b: { id: b.id, title: b.title, artist: b.artist, hook: { sec: b.hook.sec, beat: b.hook.beat, pickupBeats: b.hook.pickupBeats, is: b.hook.is } },
-    askedType, askedName, playedType, playedName, whyNotAsked,
-    plan: plan.map(({ label, value }) => ({ label, value })),
-    phase, paceSec, heard, ticks, seed, history,
-  };
-}
+/** The line to append (packages/protocol/review.ts stampNote: its fields in a fixed order). */
+export const noteLine = (input: NoteInput, stamp: { at: string; repertoire: string; code: string | null }): TransitionNote =>
+  stampNote(input as unknown as Record<string, unknown>, stamp) as unknown as TransitionNote;
 
 /** The file's notes, newest first; a line that isn't a note is left out. */
-export function parseNotes(text: string): TransitionNote[] {
-  const out: TransitionNote[] = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      const x: unknown = JSON.parse(line);
-      if (isObject(x) && typeof x.at === 'string' && noteErrors(x).length === 0) out.push(x as unknown as TransitionNote);
-    } catch {
-      // Not a note.
-    }
-  }
-  return out.reverse();
-}
+export const parseNotes = (text: string): TransitionNote[] => parseNoteLines(text) as unknown as TransitionNote[];

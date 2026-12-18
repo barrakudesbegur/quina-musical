@@ -638,7 +638,7 @@ struct AppMenuBar: Codable, Equatable {
   var window: Window
 }
 
-/// «Cançons» (D623): the hooks server's pages, for preparing the quina, and the server itself.
+/// «Cançons» (D623, D630): the review pages the app serves, for preparing the quina, and where their saves stand.
 struct AppCancons: Codable, Equatable {
   struct PageRow: Codable, Equatable, Identifiable {
     var id: String
@@ -652,16 +652,15 @@ struct AppCancons: Codable, Equatable {
     var rows: [PageRow]
     var footer: String
   }
-  struct Server: Codable, Equatable {
+  struct Saves: Codable, Equatable {
     struct Status: Codable, Equatable { var text: String; var level: AppLevel }
     var title: String
     var status: Status
     var detail: String?
-    var stop: AppButton
     var footer: String
   }
   var pages: Pages
-  var server: Server
+  var saves: Saves
 }
 
 /// When Sparkle may check and install (D379): only while the show is stopped (Updates.swift's gate).

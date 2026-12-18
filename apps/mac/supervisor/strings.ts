@@ -659,27 +659,25 @@ export const T = {
     none: '—',
   },
 
-  /** «Cançons» (D623): the hooks server's pages, for preparing the quina (the user, 18 Dec: "only for preparing the
-   * quina, not for during the quina"). Not «Preparació»: that is Comprovacions' checklist for the night. */
+  /** «Cançons» (D623, D630): the review pages, for preparing the quina (the user, 18 Dec: "only for preparing the quina,
+   * not for during the quina"; "the mac app should work completely standalone without the repo"). Not «Preparació»:
+   * that is Comprovacions' checklist for the night. */
   cancons: {
     pages: {
       audition: { title: 'Revisa els hooks', note: "Escolta el hook de cada cançó i aprova'l o tria'n un altre.", symbol: 'waveform' },
       transitions: { title: 'Prova les transicions', note: 'Escolta dues cançons seguides amb la transició que triïs.', symbol: 'arrow.triangle.swap' },
     },
-    footer: "Per preparar la quina, no per a la nit. «Obre» engega el servidor dels hooks si no està en marxa i obre la pàgina al navegador quan respon.",
-    server: 'Servidor dels hooks',
-    up: (port: number) => `En marxa · localhost:${port}`,
-    off: 'Aturat',
-    starting: 'Engegant…',
-    stopping: 'Aturant…',
-    failed: "No s'ha pogut engegar",
-    notStopped: "No s'ha pogut aturar",
-    other: (port: number) => `El port ${port} l'ocupa un altre programa`,
-    exited: (code: number | null, line: string | null) => `S'ha aturat en engegar${code === null ? '' : ` (codi ${code})`}${line ? `: ${line}` : '.'}`,
-    slow: (seconds: number) => `No ha respost en ${seconds} s: mireu el registre.`,
-    notRelay: "Al port hi ha un altre programa: l'app no l'atura.",
-    stop: 'Atura el servidor',
-    serverFooter: (dir: string, log: string) => `Des de ${dir}. Registre: ${log}. Continua en marxa si sortiu de l'app.`,
+    footer: "Per preparar la quina, no per a la nit. L'app serveix les pàgines amb les cançons d'aquest Mac; «Obre» les obre al navegador.",
+    portTaken: (port: number) => `No s'han pogut obrir: el port ${port} l'ocupa un altre programa.`,
+    saves: 'Desament',
+    allSaved: 'Tot desat al núvol',
+    nothingYet: 'Encara no hi ha res desat',
+    pending: (n: number) => `Pendent de desar · ${n}`,
+    refused: (n: number) => (n === 1 ? "El núvol n'ha refusat 1: mireu el registre." : `El núvol n'ha refusat ${n}: mireu el registre.`),
+    sent: (n: number, agoText: string | null) => `${n === 1 ? '1 desada' : `${n} desades`} al núvol${agoText ? ` · l'última ${agoText}` : ''}`,
+    waitCloud: "S'enviaran quan torni la connexió.",
+    waitKey: "S'enviaran quan l'app estigui vinculada amb el núvol (Configuració).",
+    savesFooter: "Cada decisió i cada nota es desa en aquest Mac i al núvol, on no se n'esborra cap: es pot desfer i recuperar qualsevol versió.",
   },
 
   // ---- windows --------------------------------------------------------------------------------------------------
@@ -704,6 +702,6 @@ export const T = {
     outputFailed: "El show no ha pogut canviar de sortida: mireu el registre del show.",
     screenNotConnected: 'Aquesta pantalla no està connectada.',
     unknown: 'Ordre desconeguda.',
-    hooksPortTaken: (port: number) => `El port ${port} l'ocupa un altre programa.`,
+    reviewPortTaken: (port: number) => `El port ${port} l'ocupa un altre programa.`,
   },
 } as const;

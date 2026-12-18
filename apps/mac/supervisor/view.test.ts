@@ -623,49 +623,43 @@ describe('the panes', () => {
     }
   });
 
-  test('Cançons (D623): only with the hooks worktree and the show stopped, before Configuració; never in the menu', () => {
+  test('Cançons (D623, D630): only with the repertoire’s media here and the show stopped, before Configuració; never in the menu', () => {
     const panes = (v: AppView) => v.sidebar.map((x) => x.pane);
     for (const name of Object.keys(WORLDS)) {
       const v = V(name);
       const w = WORLDS[name]!();
-      const shown = w.hooks !== null && ['notSetUp', 'needsHand', 'preparing', 'ready', 'readyAfterGame', 'startFailed'].includes(v.state);
+      const shown = w.review.media && ['notSetUp', 'needsHand', 'preparing', 'ready', 'readyAfterGame', 'startFailed'].includes(v.state);
       assert.equal(v.cancons !== null, shown, name);
       assert.equal(panes(v).includes('cancons'), shown, name);
       assert.ok(!v.menu.some((m) => m.kind === 'item' && m.action.do === 'cmd' && m.action.cmd.cmd === 'hooks'), `${name}: the menu bar is for the night`);
     }
-    assert.deepEqual(panes(V('p-cancons-off')), ['estat', 'pantalles', 'adreces', 'comandament', 'so', 'comprovacions', 'cancons', 'configuracio']);
-    assert.deepEqual(V('p-cancons-off').sidebar.find((x) => x.pane === 'cancons'), { pane: 'cancons', title: 'Cançons', symbol: 'music.note.list', mark: null });
-    // The worktree there, but the show running: nothing of it on the night.
+    assert.deepEqual(panes(V('p-cancons-new')), ['estat', 'pantalles', 'adreces', 'comandament', 'so', 'comprovacions', 'cancons', 'configuracio']);
+    assert.deepEqual(V('p-cancons-new').sidebar.find((x) => x.pane === 'cancons'), { pane: 'cancons', title: 'Cançons', symbol: 'music.note.list', mark: null });
+    // The media there, but the show running: nothing of it on the night.
     for (const life of [{ kind: 'running', sinceMs: NOW }, WORLDS['s03-starting']!().life] as World['life'][]) {
-      const v = view({ ...WORLDS['s06-round']!(), life, hooks: WORLDS['p-cancons-running']!().hooks });
+      const v = view({ ...WORLDS['s06-round']!(), life, review: WORLDS['p-cancons-saved']!().review });
       assert.equal(v.cancons, null, life.kind);
       assert.ok(!panes(v).includes('cancons'), life.kind);
     }
   });
 
-  test('Cançons: its two pages, each with «Obre» (it starts the server when needed), and the server', () => {
-    const c = V('p-cancons-off').cancons!;
+  test('Cançons: its two pages, each with «Obre», served by the app; then where the saves stand', () => {
+    const c = V('p-cancons-new').cancons!;
     assert.deepEqual(c.pages.rows.map((r) => [r.title, r.url, r.open.title, r.open.enabled, r.open.action]), [
-      ['Revisa els hooks', 'http://localhost:5180/show/audition.html', 'Obre', true, { do: 'cmd', cmd: { cmd: 'hooks', op: 'open', page: 'audition' } }],
-      ['Prova les transicions', 'http://localhost:5180/show/transitions.html', 'Obre', true, { do: 'cmd', cmd: { cmd: 'hooks', op: 'open', page: 'transitions' } }],
+      ['Revisa els hooks', 'http://localhost:5178/show/audition.html', 'Obre', true, { do: 'cmd', cmd: { cmd: 'hooks', op: 'open', page: 'audition' } }],
+      ['Prova les transicions', 'http://localhost:5178/show/transitions.html', 'Obre', true, { do: 'cmd', cmd: { cmd: 'hooks', op: 'open', page: 'transitions' } }],
     ]);
     assert.match(c.pages.footer, /^Per preparar la quina, no per a la nit\./);
-    assert.equal(c.server.title, 'Servidor dels hooks');
-    assert.match(c.server.footer, /^Des de ~\/Projects\/.+\/\.claude\/worktrees\/hooks\/apps\/show\. Registre: ~\/.+hooks-server\.log\. Continua en marxa si sortiu de l'app\.$/);
-    const server = (name: string) => {
-      const x = V(name).cancons!;
-      return [x.server.status.text, x.server.status.level, x.server.detail, x.server.stop.title, x.server.stop.enabled, x.pages.rows.every((r) => r.open.enabled)];
+    assert.equal(c.saves.title, 'Desament');
+    const saves = (name: string) => {
+      const x = V(name).cancons!.saves;
+      return [x.status.text, x.status.level, x.detail];
     };
-    assert.deepEqual(server('p-cancons-off'), ['Aturat', 'off', null, 'Atura el servidor', false, true]);
-    assert.deepEqual(server('p-cancons-starting'), ['Engegant…', 'busy', null, 'Atura el servidor', false, true]);
-    assert.deepEqual(server('p-cancons-running'), ['En marxa · localhost:5180', 'ok', null, 'Atura el servidor', true, true]);
-    assert.deepEqual(server('p-cancons-failed').slice(0, 2), ["No s'ha pogut engegar", 'fail']);
-    assert.match(server('p-cancons-failed')[2] as string, /^S'ha aturat en engegar \(codi 1\): Error \[ERR_MODULE_NOT_FOUND\]/);
-    assert.deepEqual(server('p-cancons-port-taken'), ["El port 5180 l'ocupa un altre programa", 'warn', null, 'Atura el servidor', false, false]);
-    const hooks = WORLDS['p-cancons-running']!().hooks!;
-    const at = (h: Partial<NonNullable<World['hooks']>>) => view({ ...WORLDS['p-cancons-running']!(), hooks: { ...hooks, ...h } }).cancons!.server;
-    assert.deepEqual([at({ busy: 'stopping' }).status, at({ busy: 'stopping' }).stop.enabled], [{ text: 'Aturant…', level: 'busy' }, false]);
-    assert.deepEqual([at({ failure: { kind: 'notStopped' } }).status.text, at({ failure: { kind: 'slow', seconds: 60 }, answer: 'off' }).detail], ["No s'ha pogut aturar", 'No ha respost en 60 s: mireu el registre.']);
+    assert.deepEqual(saves('p-cancons-new'), ['Encara no hi ha res desat', 'off', null]);
+    assert.deepEqual(saves('p-cancons-saved'), ['Tot desat al núvol', 'ok', "42 desades al núvol · l'última fa 3 min"]);
+    assert.deepEqual(saves('p-cancons-pending'), ['Pendent de desar · 3', 'warn', "S'enviaran quan torni la connexió. 42 desades al núvol · l'última fa 25 min"]);
+    assert.deepEqual(saves('p-cancons-unlinked'), ['Pendent de desar · 5', 'warn', "S'enviaran quan l'app estigui vinculada amb el núvol (Configuració)."]);
+    assert.equal(V('p-cancons-port-taken').cancons!.pages.footer, "No s'han pogut obrir: el port 5178 l'ocupa un altre programa.");
   });
 
   test('Configuració: the repertoire and the test mode only while stopped', () => {

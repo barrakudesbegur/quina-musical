@@ -6,7 +6,7 @@ import { laptopKey, type LaptopKeyEnv } from './laptop-key.ts';
 import { CLOUD } from './config.ts';
 import { MAC_REDIRECT_CACHE_CONTROL, macReleaseUrl } from './domain/mac-release.ts';
 import { readActivityQuery } from './domain/activity.ts';
-import { findRoute, jxlUploadKey, mediaId, planHistoryVersion, SYNC_METHODS, syncTarget, wantsJxl, type SyncTarget } from './domain/routes.ts';
+import { findRoute, jxlUploadKey, mediaId, planHistoryVersion, reviewTarget, SYNC_METHODS, syncTarget, wantsJxl, type SyncTarget } from './domain/routes.ts';
 import { PLAN_BASE_HEADER, PLAN_RESTORE_HEADER, parsePlanBase } from './domain/plan-versions.ts';
 import { writeBackup } from './domain/backups.ts';
 import {
@@ -172,6 +172,29 @@ const routes = {
         console.log(`manual resume of ${gameId} by ${identity}`);
         const resumed = await room.resumeGame(gameId, identity.startsWith('person:') ? 'an organizer' : identity === 'dev' ? 'dev' : 'the laptop', identity);
         return json(resumed, {}, resumed.ok ? 200 : 404);
+      }
+      case 'review': {
+        // The hooks' review and the transition notes (D630): one row per write, never a whole state.
+        const target = reviewTarget(url.pathname);
+        if (!target) return text(404, 'not found');
+        if (target.resource === 'state') {
+          if (request.method !== 'GET') return text(405, 'only GET');
+          return json(await room.reviewState(target.repertoire));
+        }
+        if (target.resource === 'hook' && request.method === 'GET') return json({ history: await room.reviewHistory(target.repertoire, target.songId) });
+        if (request.method !== 'POST') return text(405, target.resource === 'hook' ? 'only GET, POST' : 'only POST');
+        const body = await readBody(request, 64 * 1024);
+        if (body === null) return json({ ok: false, error: 'at most 64 KB' }, {}, 413);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(new TextDecoder().decode(body));
+        } catch {
+          return json({ ok: false, error: 'not JSON' }, {}, 400);
+        }
+        const saved = target.resource === 'hook'
+          ? await room.addReviewHook(target.repertoire, target.songId, parsed, identity)
+          : await room.addReviewNote(target.repertoire, parsed, identity);
+        return json(saved.body, {}, saved.status);
       }
       case 'ping':
         return json(await room.ping());

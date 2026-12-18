@@ -1,5 +1,5 @@
 // Relay: the pages, the audio and a dumb WebSocket hub. No game logic lives here; the show engine owns the state.
-//   node relay/server.ts [--port 5174] [--host 0.0.0.0] [--dist [--dist-dir PATH]] [--repertoire NAME|PATH] [--test]
+//   node relay/server.ts [--port 5174] [--host 0.0.0.0] [--dist [--dist-dir PATH]] [--repertoire NAME|PATH] [--test] [--review-cloud]
 // `--test` (rehearsal test runs only, never on the night) lets the consoles' test tools through (relay/gate.ts).
 // Pages are a Vite app (vite.config.ts): in development Vite runs here as middleware, so everything shares
 // one origin; with --dist the relay serves the built dist/ instead (`npm start` builds it first) and refuses a dist
@@ -13,7 +13,9 @@
 // re-derive the song; with ?derive=0 it only writes the file, and POST /api/derive/<id> re-derives it: the quick review
 // saves at once and derives behind), GET /api/overrides → all of them by song id, GET /api/repertoire → { name },
 // GET/POST /api/transition-notes → the transition playground's verdicts, one JSON line each, appended to
-// data/repertoires/<name>/transition-notes.jsonl (engine/src/transitions/notes.ts), GET/PUT /api/plan, /ws.
+// data/repertoires/<name>/transition-notes.jsonl (engine/src/transitions/notes.ts), GET /api/review-pending, GET/PUT
+// /api/plan, /ws. Every review save also goes to the local journal, and with --review-cloud to the cloud's store
+// (relay/review.ts, D630), which the Mac app's «Cançons» saves to as well.
 // Repertoire media is revalidated (ETag) instead of cached for a day: the same URL means another file in another repertoire.
 // The hub forwards commands (@quina/protocol) to the show engine and the engine's events to everyone else. The engine is
 // the Chrome show page on a WebSocket, or the show process's own engine (apps/show/night/main.ts) through
@@ -35,7 +37,7 @@ import { distProblem } from './build-stamp.ts';
 import { relayCardPrices } from './card-prices.ts';
 import { TEST_MODE_BANNER, relayAcceptsCommand, relayModeMessage } from './gate.ts';
 import { defaultRouteInterface, describeAddress, lanAddresses, type LanAddress } from './lan.ts';
-import { insideDir, mediaRoutes, mimeOf, type StaticTarget } from './media-routes.ts';
+import { insideDir, mediaRoutes, serveFile } from './media-routes.ts';
 import { LaptopPlan, PLAN_BASE_HEADER, parsePlanBase, type CurrentPlan } from './plan.ts';
 import { ShowStates } from './show-states.ts';
 import { LatestDrum } from './drum-snapshot.ts';
@@ -45,7 +47,7 @@ import { Faults } from './faults.ts';
 import { RelayActivity } from './activity.ts';
 import type { ActivitySink } from '../engine/src/runtime/activity.ts';
 import { forProjector, projectorRewrite } from './projector.ts';
-import { noteErrors, noteLine, parseNotes, type NoteInput } from '../engine/src/transitions/notes.ts';
+import { ReviewStore, handleReviewApi, type ReviewCloud } from './review.ts';
 import { CACHE, DATA, LINK, NIGHT_REPERTOIRE, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
 import { runPython } from './python.ts';
 
@@ -68,6 +70,8 @@ export interface RelayOptions {
   token: string | null;
   /** Where the relay's activity log rows go (relay/activity.ts: who connected), or none. */
   activity?: ActivitySink | null;
+  /** The cloud the review's saves go to as well (D630, `--review-cloud`: apps/cloud/.env.link's), or none. */
+  reviewCloud?: ReviewCloud | null;
 }
 
 export interface Relay {
@@ -105,41 +109,6 @@ function relayToken(given: string | null): string {
     fs.writeFileSync(file, fresh + '\n', { mode: 0o600 });
   } catch {}
   return fresh;
-}
-
-/** Serve a file with range support. Resolves false when it does not exist. */
-async function serveFile(req: http.IncomingMessage, res: http.ServerResponse, { file, cache }: StaticTarget): Promise<boolean> {
-  let stat: fs.Stats;
-  try {
-    stat = await fsp.stat(file);
-    if (stat.isDirectory()) return serveFile(req, res, { file: path.join(file, 'index.html'), cache });
-  } catch {
-    return false;
-  }
-  // Weak validator: which file (repertoires share URLs), its size and its mtime.
-  const etag = `"${crypto.createHash('sha1').update(file).digest('hex').slice(0, 12)}-${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
-  const headers = {
-    'content-type': mimeOf(file),
-    'cache-control': cache,
-    'accept-ranges': 'bytes',
-    etag,
-  };
-  if (req.headers['if-none-match'] === etag) {
-    res.writeHead(304, { 'cache-control': cache, etag }).end();
-    return true;
-  }
-  const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
-  if (range) {
-    const start = range[1] ? Number(range[1]) : stat.size - Number(range[2]);
-    const end = range[1] && range[2] ? Math.min(Number(range[2]), stat.size - 1) : stat.size - 1;
-    res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${stat.size}`, 'content-length': end - start + 1 });
-    fs.createReadStream(file, { start, end }).pipe(res);
-    return true;
-  }
-  res.writeHead(200, { ...headers, 'content-length': stat.size });
-  if (req.method === 'HEAD') res.end();
-  else fs.createReadStream(file).pipe(res);
-  return true;
 }
 
 /** A request from this machine (the show page, the preflight), not from the hotspot's LAN. */
@@ -236,28 +205,26 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     return job;
   }
 
-  /** The transition playground's notes: tracked beside the overrides, one JSON line a verdict. */
-  const NOTES_FILE = path.join(DATA, 'repertoires', REPERTOIRE.name, 'transition-notes.jsonl');
   /** The commit this relay runs, for a note (the transitions change from commit to commit); null outside a checkout. */
   const commit = (): Promise<string | null> => new Promise((resolve) => {
     execFile('git', ['describe', '--always', '--dirty', '--abbrev=8', '--exclude=*'], { cwd: REPO, timeout: 2000 }, (error, out) => resolve(error ? null : out.trim() || null));
   });
-  /** One at a time, so two saves never interleave their lines. */
-  let notesQueue: Promise<unknown> = Promise.resolve();
-
-  /** Every song's hand fixes by id (overridesDir), for the quick review's list; a file that isn't JSON is left out. */
-  async function allOverrides(): Promise<Record<string, unknown>> {
-    const files = await fsp.readdir(REPERTOIRE.overridesDir).catch((): string[] => []);
-    const ids = files.flatMap((f) => f.match(/^(\d+)\.json$/)?.[1] ?? []);
-    const read = async (id: string): Promise<[string, unknown] | null> => {
-      try {
-        return [id, JSON.parse(await fsp.readFile(path.join(REPERTOIRE.overridesDir, `${id}.json`), 'utf8'))];
-      } catch (error) {
-        console.warn(`overrides/${id}.json: ${String(error)}`);
-        return null;
-      }
-    };
-    return Object.fromEntries((await Promise.all(ids.map(read))).filter((x) => x != null));
+  /** The review's saves (relay/review.ts, D630): the files as before, the local journal, and the cloud's store with
+   * --review-cloud. */
+  const review = new ReviewStore({
+    repertoire: REPERTOIRE,
+    notesFile: path.join(DATA, 'repertoires', REPERTOIRE.name, 'transition-notes.jsonl'),
+    dir: path.join(DATA, 'review'),
+    cloud: () => opts.reviewCloud ?? null,
+    forCloud: opts.reviewCloud != null,
+    version: async () => `relay ${(await commit()) ?? 'unknown'}`,
+    code: commit,
+    log: (line) => console.warn(line),
+  });
+  if (opts.reviewCloud) {
+    console.log(`review: saves go to ${opts.reviewCloud.origin} too (--review-cloud)`);
+    const flush = setInterval(() => void review.flush(), 30_000);
+    flush.unref();
   }
 
   let stretchQueue: Promise<unknown> = Promise.resolve();
@@ -332,82 +299,12 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       }
       return true;
     }
-    if (url.pathname === '/api/transition-notes' && req.method === 'GET') {
-      json(200, parseNotes(await fsp.readFile(NOTES_FILE, 'utf8').catch(() => '')));
-      return true;
-    }
-    if (url.pathname === '/api/transition-notes' && req.method === 'POST') {
-      let body: unknown;
-      try {
-        body = JSON.parse(await readBody(req, 64 * 1024));
-      } catch (error) {
-        json(400, { ok: false, errors: [`not JSON: ${String(error)}`] });
-        return true;
-      }
-      const errors = noteErrors(body);
-      if (errors.length) {
-        json(400, { ok: false, errors });
-        return true;
-      }
-      const note = noteLine(body as NoteInput, { at: new Date().toISOString(), repertoire: REPERTOIRE.name, code: await commit() });
-      const append = async () => {
-        await fsp.mkdir(path.dirname(NOTES_FILE), { recursive: true });
-        await fsp.appendFile(NOTES_FILE, `${JSON.stringify(note)}\n`);
-      };
-      const job = notesQueue.then(append, append);
-      notesQueue = job;
-      try {
-        await job;
-        json(200, { ok: true, note });
-      } catch (error) {
-        json(500, { ok: false, errors: [String(error)] });
-      }
-      return true;
-    }
-    if (url.pathname === '/api/overrides' && req.method === 'GET') {
-      json(200, await allOverrides());
-      return true;
-    }
-    // Both answer with the song derived from its file as it is now.
-    const derived = async (id: number): Promise<void> => {
+    // The review's saves (relay/review.ts); the song derived again by tools/prep's Python after a save.
+    return handleReviewApi(review, req, res, url, async (id) => {
       const result = await rederive(id);
       const analysis: unknown = JSON.parse(await fsp.readFile(path.join(ANALYSIS_DIR, `${id}.json`), 'utf8'));
-      json(200, { ok: result.code === 0, log: result.output, analysis });
-    };
-    const derive = url.pathname.match(/^\/api\/derive\/(\d+)$/);
-    if (derive && req.method === 'POST') {
-      await derived(Number(derive[1])).catch((error: unknown) => json(400, { ok: false, error: String(error) }));
-      return true;
-    }
-    const match = url.pathname.match(/^\/api\/override\/(\d+)$/);
-    if (!match) return false;
-    const id = Number(match[1]);
-    const file = path.join(REPERTOIRE.overridesDir, `${id}.json`);
-    if (req.method === 'GET') {
-      try {
-        json(200, JSON.parse(await fsp.readFile(file, 'utf8')));
-      } catch {
-        json(200, {});
-      }
-      return true;
-    }
-    if (req.method === 'POST') {
-      try {
-        const body: unknown = JSON.parse(await readBody(req));
-        const isEmpty = !body || typeof body !== 'object' || Object.keys(body).length === 0;
-        if (isEmpty) await fsp.rm(file, { force: true });
-        else {
-          await fsp.mkdir(REPERTOIRE.overridesDir, { recursive: true });
-          await fsp.writeFile(file, JSON.stringify(body, null, 2) + '\n');
-        }
-        if (url.searchParams.get('derive') === '0') json(200, { ok: true });
-        else await derived(id);
-      } catch (error) {
-        json(400, { ok: false, error: String(error) });
-      }
-      return true;
-    }
-    return false;
+      return { ok: result.code === 0, log: result.output, analysis };
+    });
   }
 
   // ---- pages: Vite in development, dist/ with --dist ---------------------------------------------------------
@@ -890,7 +787,23 @@ export function relayOptions(cli: RelayCli, { dist }: { dist: boolean }): RelayO
     repertoire: repertoireOrExit(cli),
     test: cli.args.includes('--test'),
     token: cli.value('--token', process.env.QUINA_RELAY_TOKEN ?? '') || null,
+    reviewCloud: cli.args.includes('--review-cloud') ? reviewCloudOrExit() : null,
   };
+}
+
+/** `--review-cloud` (D630): the cloud and the laptop's service token, from the environment or apps/cloud/.env.link, as
+ * the edition tool and the link read them. Never without the flag: the tests' relays must never write to a cloud. */
+function reviewCloudOrExit(): ReviewCloud {
+  const envLink = path.join(REPO, 'apps', 'cloud', '.env.link');
+  if (fs.existsSync(envLink)) process.loadEnvFile(envLink);
+  const ws = process.env.QUINA_CLOUD_URL;
+  const id = process.env.CF_ACCESS_CLIENT_ID;
+  const secret = process.env.CF_ACCESS_CLIENT_SECRET;
+  if (!ws || !id || !secret) {
+    console.error('relay: --review-cloud needs QUINA_CLOUD_URL, CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET (apps/cloud/.env.link)');
+    process.exit(1);
+  }
+  return { origin: new URL(ws.replace(/^ws/, 'http')).origin, headers: { 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } };
 }
 
 if (import.meta.main) {

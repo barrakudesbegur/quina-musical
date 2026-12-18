@@ -2,6 +2,7 @@
 // (the quick review and the song page), and the automatic hook candidates they decide on (tools/prep/hooks_auto.py).
 // tools/prep/analyze.py applies a file when the relay re-derives the song after a save. Unknown fields are kept as they
 // are, so a page never loses what another wrote.
+import { isOverrideShape } from '@quina/protocol';
 import { isRecord } from '../audio/loader.ts';
 
 /** An approved automatic hook (analyze.py adds it as a hook): its tag and where it lands. */
@@ -64,27 +65,17 @@ export interface SaveReply {
   log?: string;
   error?: string;
   analysis?: unknown;
+  /** False where the server can't derive (the Mac app's review server, D630: no Python there): the page keeps the song
+   * as it has it, and the prep derives it after the agents' pull. */
+  derived?: boolean;
+  /** With the cloud's store (D630): the saves this server still has to send it (shown as «Pendent de desar»). */
+  pending?: number;
 }
 
-const isNumberMap = (x: unknown): x is Record<string, number> => isRecord(x) && Object.values(x).every((v) => typeof v === 'number');
 const optional = (x: unknown, check: (x: unknown) => boolean) => x == null || check(x);
-const isStrings = (x: unknown) => isArray(x) && x.every((v) => typeof v === 'string');
 
-export const isOverride = (x: unknown): x is Override =>
-  isRecord(x) && !isArray(x) &&
-  optional(x.note, (v) => typeof v === 'string') &&
-  optional(x.downbeatShiftBeats, (v) => typeof v === 'number') &&
-  optional(x.tempoFactor, (v) => typeof v === 'number') &&
-  optional(x.exclude, (v) => typeof v === 'boolean') &&
-  optional(x.disableHooks, isStrings) &&
-  optional(x.hookDownbeats, isNumberMap) &&
-  optional(x.hookPickupBeats, isNumberMap) &&
-  optional(x.signatures, (v) => isRecord(v) && Object.values(v).every((d) => typeof d === 'boolean')) &&
-  optional(x.signaturesOff, (v) => typeof v === 'boolean') &&
-  optional(x.autoHooks, (v) => isRecord(v) && Object.values(v).every((d) => isRecord(d) && typeof d.tag === 'string' && typeof d.downbeatSec === 'number')) &&
-  optional(x.autoHooksRejected, isStrings) &&
-  optional(x.hookShiftDeclined, isStrings) &&
-  optional(x.reviewLater, (v) => typeof v === 'boolean');
+/** The shape the cloud's store checks too (D630): packages/protocol/review.ts. */
+export const isOverride = (x: unknown): x is Override => isOverrideShape(x);
 
 export function checkOverride(x: unknown): Override {
   if (!isOverride(x)) throw new Error('override: unexpected fields');

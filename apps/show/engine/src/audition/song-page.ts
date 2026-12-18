@@ -611,6 +611,12 @@ async function saveOverride() {
     $('save-status').textContent = `Failed: ${isSaveReply(result) ? result.error || result.log : 'unexpected reply'}`;
     return;
   }
+  if (result.derived === false) {
+    // The Mac app's review server (D630) saves without deriving: the prep derives the song after the agents' pull.
+    savedOverrideText = JSON.stringify(override);
+    $('save-status').textContent = result.pending ? `Saved here. Pendent de desar (${result.pending}).` : 'Saved. The song is derived again after the next pull.';
+    return;
+  }
   // The page keeps a song whose hooks are all disabled now, so they can be enabled again.
   const problems = analysisProblems(result.analysis).filter((problem) => problem !== 'no valid hook');
   if (problems.length) throw new Error(`re-derived analysis: ${problems.join(', ')}`);

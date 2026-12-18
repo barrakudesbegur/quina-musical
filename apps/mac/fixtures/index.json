@@ -322,23 +322,23 @@
       "open": "sheet:addProjector"
     },
     {
-      "image": "p-cancons-off",
-      "fixture": "p-cancons-off",
+      "image": "p-cancons-new",
+      "fixture": "p-cancons-new",
       "pane": "cancons"
     },
     {
-      "image": "p-cancons-starting",
-      "fixture": "p-cancons-starting",
+      "image": "p-cancons-saved",
+      "fixture": "p-cancons-saved",
       "pane": "cancons"
     },
     {
-      "image": "p-cancons-running",
-      "fixture": "p-cancons-running",
+      "image": "p-cancons-pending",
+      "fixture": "p-cancons-pending",
       "pane": "cancons"
     },
     {
-      "image": "p-cancons-failed",
-      "fixture": "p-cancons-failed",
+      "image": "p-cancons-unlinked",
+      "fixture": "p-cancons-unlinked",
       "pane": "cancons"
     },
     {

@@ -10,7 +10,10 @@
 // /data/hold/, /intervalaudio/<set>/ and /intervalcovers/<set>/ (data/cache/interval) and /data/interval/, /voiceaudio/
 // (data/cache/voice: «Anunci»'s chime),
 // /media/<key>.<ext> (the cloud link's copy of Admin's images), /cloud/* (data/link).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import type http from 'node:http';
 import path from 'node:path';
 import { CACHE, LINK, MEDIA, OUT, type Repertoire } from './repertoire.ts';
 
@@ -103,15 +106,15 @@ export function mediaRoutes(repertoire: Repertoire): MediaRoutes {
   const cache = repertoire.cacheDir;
   return (urlPath) => {
     const audio = urlPath.match(/^\/audio\/(\d+)\.flac$/);
-    if (audio) return { file: path.join(cache, audio[1], 'mix.flac'), cache: REVALIDATE };
+    if (audio) return { file: path.join(cache, audio[1] ?? '', 'mix.flac'), cache: REVALIDATE };
     const stem = urlPath.match(/^\/stems\/(\d+)\/(drums|bass|vocals)\.(\d+)\.flac$/);
-    if (stem) return { file: path.join(cache, stem[1], 'stems', `${stem[2]}.${stem[3]}.flac`), cache: REVALIDATE };
+    if (stem) return { file: path.join(cache, stem[1] ?? '', 'stems', `${stem[2]}.${stem[3]}.flac`), cache: REVALIDATE };
     const signature = urlPath.match(/^\/signatures\/(\d+)\/(\d+-[a-z]+-\d+)\.flac$/);
-    if (signature) return { file: path.join(cache, signature[1], 'signatures', `${signature[2]}.flac`), cache: REVALIDATE };
+    if (signature) return { file: path.join(cache, signature[1] ?? '', 'signatures', `${signature[2]}.flac`), cache: REVALIDATE };
     const snippet = urlPath.match(/^\/snippets\/(\d+)\.flac$/);
-    if (snippet) return { file: path.join(cache, snippet[1], 'snippet.flac'), cache: REVALIDATE };
+    if (snippet) return { file: path.join(cache, snippet[1] ?? '', 'snippet.flac'), cache: REVALIDATE };
     const stretched = safeDecode(urlPath).match(/^\/stretch\/(\d+)\/(\d+-[a-z]+-\d+@[0-9.]+)\/(drums|bass|vocals|other|mix)\.flac$/);
-    if (stretched) return { file: path.join(cache, 'stretch', stretched[1], stretched[2], `${stretched[3]}.flac`), cache: REVALIDATE };
+    if (stretched) return { file: path.join(cache, 'stretch', stretched[1] ?? '', stretched[2] ?? '', `${stretched[3]}.flac`), cache: REVALIDATE };
     const hold = urlPath.match(/^\/holdaudio\/([A-Za-z0-9._-]+)\.flac$/);
     if (hold) return { file: path.join(CACHE, 'hold', `${hold[1]}.flac`), cache: LONG_CACHE };
     // The music's covers (F23, tools/prep/steps/cover_art.py), beside their audio; revalidated, as a cover may come later.
@@ -120,9 +123,9 @@ export function mediaRoutes(repertoire: Repertoire): MediaRoutes {
     const voice = urlPath.match(/^\/voiceaudio\/([a-z][a-z0-9-]*)\.flac$/);
     if (voice) return { file: path.join(CACHE, 'voice', `${voice[1]}.flac`), cache: REVALIDATE };
     const interval = urlPath.match(/^\/intervalaudio\/([a-z][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\.flac$/);
-    if (interval) return { file: path.join(CACHE, 'interval', interval[1], `${interval[2]}.flac`), cache: REVALIDATE };
+    if (interval) return { file: path.join(CACHE, 'interval', interval[1] ?? '', `${interval[2]}.flac`), cache: REVALIDATE };
     const intervalCover = urlPath.match(/^\/intervalcovers\/([a-z][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\.jpg$/);
-    if (intervalCover) return { file: path.join(CACHE, 'interval', intervalCover[1], `${intervalCover[2]}.jpg`), cache: REVALIDATE };
+    if (intervalCover) return { file: path.join(CACHE, 'interval', intervalCover[1] ?? '', `${intervalCover[2]}.jpg`), cache: REVALIDATE };
     if (urlPath === '/data/hold-report.md') return { file: path.join(OUT, 'hold-report.md'), cache: 'no-store' };
     const media = urlPath.match(/^\/media\/([0-9a-f]{32})\.(png|jpg|webp|jxl)$/);
     if (media) return mediaTarget(media[1] as string, media[2] as string);
@@ -132,4 +135,39 @@ export function mediaRoutes(repertoire: Repertoire): MediaRoutes {
     }
     return null;
   };
+}
+
+/** Serve a file with range support. Resolves false when it does not exist. */
+export async function serveFile(req: http.IncomingMessage, res: http.ServerResponse, { file, cache }: StaticTarget): Promise<boolean> {
+  let stat: fs.Stats;
+  try {
+    stat = await fsp.stat(file);
+    if (stat.isDirectory()) return serveFile(req, res, { file: path.join(file, 'index.html'), cache });
+  } catch {
+    return false;
+  }
+  // Weak validator: which file (repertoires share URLs), its size and its mtime.
+  const etag = `"${crypto.createHash('sha1').update(file).digest('hex').slice(0, 12)}-${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
+  const headers = {
+    'content-type': mimeOf(file),
+    'cache-control': cache,
+    'accept-ranges': 'bytes',
+    etag,
+  };
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { 'cache-control': cache, etag }).end();
+    return true;
+  }
+  const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+  if (range) {
+    const start = range[1] ? Number(range[1]) : stat.size - Number(range[2]);
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), stat.size - 1) : stat.size - 1;
+    res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${stat.size}`, 'content-length': end - start + 1 });
+    fs.createReadStream(file, { start, end }).pipe(res);
+    return true;
+  }
+  res.writeHead(200, { ...headers, 'content-length': stat.size });
+  if (req.method === 'HEAD') res.end();
+  else fs.createReadStream(file).pipe(res);
+  return true;
 }

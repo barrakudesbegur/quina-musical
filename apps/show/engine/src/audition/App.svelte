@@ -312,7 +312,7 @@
       <progress class="tool__meter" max={Math.max(1, s.progress.total)} value={s.progress.approved} aria-label="Songs approved"></progress>
       <span data-testid="progress"><strong>{s.progress.approved} of {s.progress.total}</strong> approved{s.progress.later ? ` · ${s.progress.later} for later` : ''}</span>
     </div>
-    <span class="tool__saving" data-testid="saving">{s.saving > 0 ? 'Saving…' : 'All saved'}</span>
+    <span class="tool__saving" data-testid="saving">{s.saving > 0 ? 'Saving…' : s.pending > 0 ? `Pendent de desar (${s.pending})` : 'All saved'}</span>
     <label class="volume">Volume <input type="range" min="0" max="1" step="0.05" value={s.volume} oninput={(e) => s.setVolume(Number(e.currentTarget.value))} /></label>
     <nav class="tool__links" aria-label="Tools">
       <a href={tryUrl} target="transitions" onclick={() => s.halt()}>Transitions</a>

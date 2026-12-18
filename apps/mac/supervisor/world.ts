@@ -223,30 +223,18 @@ export interface PreflightFacts {
   scope: 'stopped' | 'running';
 }
 
-/** Why the hooks server's last start or stop failed (D623). */
-export type HooksFailure =
-  /** It ended before it answered: its exit code and the log's last line. */
-  | { kind: 'exited'; code: number | null; line: string | null }
-  /** It didn't answer within HOOKS_START_MS. */
-  | { kind: 'slow'; seconds: number }
-  /** Still answering after the stop. */
-  | { kind: 'notStopped' }
-  /** Something that isn't a relay listens on the port. */
-  | { kind: 'notRelay' };
-
-/** «Cançons» (D623): the hooks server, on a laptop with the hooks worktree. */
-export interface HooksFacts {
-  /** The worktree's apps/show, where the server starts, as shown: the home folder as `~`. */
-  dir: string;
+/** «Cançons» (D623, D630): the review pages the app serves, and where their saves stand. */
+export interface ReviewFacts {
+  /** The repertoire's media is in this data folder (review-server.ts hasReviewMedia): the pages have songs to play. */
+  media: boolean;
+  /** The review server's port. */
   port: number;
-  /** The server's log, in the app's home, as shown (`~`). */
-  log: string;
-  /** What answers on the port: the hooks pages, something else, or nothing. */
-  answer: 'up' | 'other' | 'off';
-  /** The app's own start or stop under way. */
-  busy: 'starting' | 'stopping' | null;
-  /** The last start or stop that failed, until the next one. */
-  failure: HooksFailure | null;
+  /** Why the last start of the review server failed, until the next one (its port held by another program…). */
+  failure: string | null;
+  /** The app has the cloud's credentials (the key, or `.env.link`): the saves can go. */
+  linked: boolean;
+  /** The local journal against the cloud (relay/review.ts ReviewSent). */
+  saves: { sent: number; refused: number; pending: number; lastSentAtMs: number | null };
 }
 
 export interface World {
@@ -291,8 +279,8 @@ export interface World {
   /** The take-over question at the start (E12), or null. */
   takeOver: { game: 'continue' | 'new' } | null;
   windows: AppWindow[];
-  /** The hooks server (D623), or null on a laptop without the hooks worktree. */
-  hooks: HooksFacts | null;
+  /** «Cançons»: the review pages and their saves (D630). */
+  review: ReviewFacts;
 }
 
 /** A projector preset (D349): its own lag only; a splitter or wireless kit is part of the entry. */

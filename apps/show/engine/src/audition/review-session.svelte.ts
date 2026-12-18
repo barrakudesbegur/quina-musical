@@ -74,6 +74,8 @@ export class ReviewSession {
   volume = $state(0.8);
   marks = $state(true);
   saving = $state(0);
+  /** With the cloud's store (D630): saves this server still has to send to the cloud («Pendent de desar»). */
+  pending = $state(0);
   problems = $state.raw<readonly SaveProblem[]>([]);
   decisions = $state.raw<readonly Decision[]>([]);
   /** What the last key did, or why it did nothing. */
@@ -401,9 +403,13 @@ export class ReviewSession {
     this.written = written.then(() => {}, () => {});
     const save = async () => {
       try {
-        await written;
+        this.notePending(await written);
         if (this.versions.get(row.id) !== version) return;
-        const derived = checkDerived(await this.post(`/api/derive/${row.id}`));
+        const reply = await this.post(`/api/derive/${row.id}`);
+        // The Mac app's review server can't derive (no Python there): the song stays as it is here, and the prep
+        // derives it after the agents' pull.
+        if (reply.derived === false) return;
+        const derived = checkDerived(reply);
         if (this.versions.get(row.id) !== version) return; // derived from a newer file, whose own turn comes
         const open = this.loader.get(row.id);
         if (open) open.analysis = derived;
@@ -416,6 +422,24 @@ export class ReviewSession {
       }
     };
     this.saves.set(row.id, (this.saves.get(row.id) ?? Promise.resolve()).then(save));
+  }
+
+  private pendingTimer: ReturnType<typeof setTimeout> | null = null;
+  /** How many saves the server still has to send to the cloud; while any, asked again every 5 s until they're sent. */
+  private notePending(reply: SaveReply): void {
+    if (reply.pending === undefined) return;
+    this.pending = reply.pending;
+    if (this.pending > 0 && !this.pendingTimer) {
+      this.pendingTimer = setTimeout(async () => {
+        this.pendingTimer = null;
+        try {
+          const now: unknown = await fetchJson('/api/review-pending');
+          if (isRecord(now) && typeof now.pending === 'number') this.notePending({ ok: true, pending: now.pending });
+        } catch {
+          this.notePending({ ok: true, pending: this.pending });
+        }
+      }, 5000);
+    }
   }
 
   private async post(url: string, body?: Override): Promise<SaveReply> {

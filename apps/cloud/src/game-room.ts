@@ -18,6 +18,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   checkActivityRow,
+  type ReviewHookRow,
+  type ReviewState,
   DEFAULT_SIDE,
   type ActivityRow,
   NOTICE_SET_TYPE,
@@ -51,6 +53,7 @@ import {
   type RelayPlan,
   type ResumeToken,
 } from '@quina/protocol';
+import { hookRowOf, reviewStateOf, reviewHookWrite, reviewNoteWrite, type ReviewAnswer } from './domain/review.ts';
 import type { AccessEnv } from './access.ts';
 import type { EditionExport, GameSummary, MediaItem, MediaSave, PhonesNow, PlanHistoryItem, PlanSave, ResumeResult, RoomStats, SettingSave } from './api.ts';
 import type { RoomBackup } from './domain/backups.ts';
@@ -178,6 +181,36 @@ const SCHEMA_STEPS: readonly SchemaStep[] = [
       game_id TEXT,
       row TEXT NOT NULL,
       PRIMARY KEY (src, session_id, seq)
+    ) WITHOUT ROWID`,
+  },  // The hooks' review and the transition notes (D630, domain/review.ts): append-only, one row per save, never updated or
+  // deleted; a song's decision now is its newest row.
+  {
+    table: 'review_hooks',
+    sql: `CREATE TABLE IF NOT EXISTS review_hooks (
+      repertoire TEXT NOT NULL,
+      id TEXT NOT NULL,
+      song_id INTEGER NOT NULL,
+      at_ms REAL NOT NULL,
+      saved_ms REAL NOT NULL,
+      body TEXT NOT NULL,
+      restored_from TEXT,
+      saved_by TEXT NOT NULL,
+      device TEXT NOT NULL,
+      version TEXT NOT NULL,
+      PRIMARY KEY (repertoire, id)
+    ) WITHOUT ROWID`,
+  },
+  {
+    table: 'review_notes',
+    sql: `CREATE TABLE IF NOT EXISTS review_notes (
+      repertoire TEXT NOT NULL,
+      id TEXT NOT NULL,
+      saved_ms REAL NOT NULL,
+      body TEXT NOT NULL,
+      saved_by TEXT NOT NULL,
+      device TEXT NOT NULL,
+      version TEXT NOT NULL,
+      PRIMARY KEY (repertoire, id)
     ) WITHOUT ROWID`,
   },
 ];
@@ -1447,6 +1480,54 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (changed) this.publishSaved([{ kind: 'sounds', soundsDefault }]);
     this.adminRow('sounds.set', identity === null ? null : actorOf(identity), { ok: true, changed, soundsDefault });
     return { ok: true };
+  }
+
+  // ---- the hooks' review (D630) ---------------------------------------------------------------------------
+  /** Each song's newest decision and every note of a repertoire, with how many rows it keeps. */
+  reviewState(repertoire: string): ReviewState {
+    this.counted();
+    const hooks = this.rows('SELECT * FROM review_hooks WHERE repertoire = ?', repertoire);
+    const notes = this.rows('SELECT * FROM review_notes WHERE repertoire = ? ORDER BY saved_ms', repertoire);
+    return reviewStateOf(repertoire, hooks, notes);
+  }
+
+  /** A song's rows, newest first: its history, to restore one. */
+  reviewHistory(repertoire: string, songId: number): ReviewHookRow[] {
+    this.counted();
+    return this.rows('SELECT * FROM review_hooks WHERE repertoire = ? AND song_id = ?', repertoire, songId).map(hookRowOf)
+      .sort((a, b) => b.atMs - a.atMs || b.savedAtMs - a.savedAtMs);
+  }
+
+  /** One hook decision, or a restore of one of the song's rows: a new row, never an update. */
+  addReviewHook(repertoire: string, songId: number, write: unknown, identity: string): ReviewAnswer {
+    this.counted();
+    const now = Date.now();
+    const result = reviewHookWrite(write, {
+      repertoire, songId, by: identity, nowMs: now,
+      row: (id) => this.rows('SELECT * FROM review_hooks WHERE repertoire = ? AND id = ?', repertoire, id)[0] ?? null,
+    });
+    if (result.insert) {
+      const r = result.insert;
+      this.rows('INSERT INTO review_hooks (repertoire, id, song_id, at_ms, saved_ms, body, restored_from, saved_by, device, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        repertoire, r.id, songId, r.atMs, now, JSON.stringify(r.override), r.restoredFrom, identity, r.device, r.version);
+    }
+    return result.answer;
+  }
+
+  /** One transition note: a new row (a resend of one it has is a duplicate). */
+  addReviewNote(repertoire: string, write: unknown, identity: string): ReviewAnswer {
+    this.counted();
+    const now = Date.now();
+    const result = reviewNoteWrite(write, {
+      repertoire, nowMs: now,
+      has: (id) => this.rows('SELECT id FROM review_notes WHERE repertoire = ? AND id = ?', repertoire, id).length > 0,
+    });
+    if (result.insert) {
+      const r = result.insert;
+      this.rows('INSERT INTO review_notes (repertoire, id, saved_ms, body, saved_by, device, version) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        repertoire, r.id, now, JSON.stringify(r.note), identity, r.device, r.version);
+    }
+    return result.answer;
   }
 
   /** The cloud's clock, edition and current Game (the laptop's preflight), with where it stands: the Mac app names it

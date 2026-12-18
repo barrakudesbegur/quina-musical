@@ -122,6 +122,10 @@ test('routes: phones, health and the Mac app’s links are public, the laptop ne
   assert.deepEqual(findRoute('/api/media')?.access, { people: true, services: true }, "the edition tool uploads the sponsors' logos");
   assert.deepEqual(findRoute(`/api/media/${'0'.repeat(32)}.jxl`)?.access, { people: true, services: true });
   assert.deepEqual(findRoute('/api/ping')?.access, { people: true, services: true }, 'the preflight signs in with the laptop token');
+  assert.deepEqual(findRoute('/api/review/2026')?.access, { people: true, services: true }, "the Mac app's review saves with the laptop's key (D630)");
+  assert.deepEqual(findRoute('/api/review/2026/hooks/12')?.methods, ['GET', 'POST']);
+  assert.equal(findRoute('/api/review/2026/hooks/0'), null);
+  assert.equal(findRoute('/api/review/../x'), null);
   assert.equal(findRoute('/'), null);
   assert.equal(findRoute('/toString'), null, 'no prototype keys');
   assert.equal(findRoute('/feed/'), null);
