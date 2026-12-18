@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D630**, **U306**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D631**, **U306**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -28,7 +28,8 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
 - **The one step left:** the Mac app 0.1.30 (the tablet's press sound on touch down) was tagged `mac-v0.1.30` at 9d14aee9 at 6:32 pm; GitHub's macOS runners were slow today (one run had to be re-run: «not acquired by Runner»). Check `gh run list --workflow "Mac release" --limit 1`; when it succeeded, deploy the cloud from 9d14aee9 (`QUINA_REPERTOIRE=2026 npm run deploy` in apps/cloud from an exact install, e.g. worktree int-0128), `npm run verify-live`, curl `/mac/appcast.xml` (→ mac-v0.1.30), and a deploy-plan row (also this evening's 0970c6e0: D627's last pixel, the press sound, D622 undone). Then the user updates the laptop with «Cerca actualitzacions…».
 - **Since 4 pm:** D622 undone (the user disliked both «#123» under the name and at the header's end: "undo the change and leave as it was initially"); the welcome's last 1 px of scroll (D627: the empty home's room is CSS layout now); the press sound at pointerdown everywhere, phone and console (the user: "the mouse down does not have a sound, only the mouse up (same for touch)"; a scroll that starts on a button now ticks once).
 - **Relayed to comandes (comandes-8a), waiting for its design:** the user's four points on «Com pagues?»: the yellow detail panel "looks like a warning"; "Are we allowed to remember it for the next time, without needing explicit user consent? if so, do it" (drop «Recorda-la per a la propera» if consent allows); the Bizum button (no label, logo off-centre and unlike the other buttons) and the Datàfon icon (cramped); after a saved payment, later purchases show that method on one simple line with the others collapsed. comandes researches and decides; we match (screens of today's: https://claude.ai/artifact/NPffrujsEXKqv8daXoV1ZT).
-- **Asked, open:** Q13 (new today): the hooks review and transition player without the repo: (a) the Mac app serves both pages from its own data (it has mix.flac, analysis, hooks, stems in ~/Library/Application Support/Quina/data) and saves decisions and comments to the cloud for any session to read, recommended; (b) as now, only this Mac with the repo. U304 (hook categories), U305 (prizes).
+- **D630 (Q13 → a), being built:** the Mac app works completely standalone (memory feedback-mac-app-standalone): helper worktree `mac-standalone` builds the review pages served by the app from its own data, decisions and notes saved to the cloud, `edition review pull` for agents. Deploy order: cloud first, then a Mac release. A read-only survey of the Mac app vs Admin overlap is under way, for a proposed ownership split (D631) to show the user.
+- **Asked, open:** U304 (hook categories), U305 (prizes).
 - Everything else of 18 Dec is in the block below and in D622–D629.
 
 ## Before (18 Dec, 4 pm on the Mac): the user's asks of 18 Dec are live; the hooks pass is the user's
