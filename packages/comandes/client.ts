@@ -3,7 +3,7 @@
  * their operationId), each returning a typed Result (result.ts) and parsing every answer with schemas.ts. Works with
  * any WHATWG fetch: browsers, Workers, Node.
  */
-import * as z from 'zod/mini';
+import type * as z from 'zod/mini';
 import { err, ok, type ComandesError, type Result } from './result.ts';
 import {
   BizumRequestSchema,
