@@ -112,7 +112,7 @@ The presenters can do any of these at any time, from the console or the Wii remo
 _From event.md › One round, Timing; the mixer decisions › Pace, auto-advance and schedule._
 
 - **By default the songs advance by themselves** at a **Pace**, the target time from one landing to the next:
-  - about 22 s for a song's first play of the night, whatever the round, always from its main hook (D174);
+  - about 22 s for a song's first play of the night, whatever the round, always from its best hook (D174, D643);
   - about 14 s for every later play of it.
 - Each gap snaps to the playing song's phrases, so the Pace holds on average, not for every song.
 - The presenters can take over at any time: pick a Pace by hand (it then stays as picked), pick «Auto» (the show picks the Pace and may change it), or switch auto-advance off. The picker draws the selected Pace differently when Auto picked it. A Pace picked in a Break or at the doors is the one the next round starts with; «Bloquejar» is gone (D471; built 4 Dec).

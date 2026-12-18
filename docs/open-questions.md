@@ -14,11 +14,6 @@ The only list of what waits on the user: decisions with the default in force mea
 - S&S (Quina 5): «Lot de plats», or the sheet's «plats, bol i drap»?
 - 1701's «Joies» (Quina 7) to be confirmed; La Palma (Quina 8): the user asks them.
 
-### U304 · Hook categories this year: only each song's best hook, or a second one too? (asked 18 Dec)
-The user: "do hooks have categories like last year or not? why, and what you recommend." Last year every song had hand tags in three categories: `best` (77, one per song), `main` (237, about 3 per song, mostly its other choruses) and `secondary` (72). The engine uses two: a song's first landings (early Phases, and every first play in the Game, D175) land on `best`; later Phases land on `best` or `main`, avoiding the hook the song used last time, so a song heard again can land somewhere else. `secondary` was never used. This year the playlist has no hand tags (Q33 b): the computer proposes up to five candidates per song, the review approves one `best`, so every landing of a song is the same moment.
-- (a) Only the best hook (recommended): the user's time goes to the 135 approvals and the transitions; a song's other chorus sounds like its first, and the transitions already vary.
-- (b) A second hook where a song has a clearly different strong moment: a key in the review («M»: also land here in later rounds), used only when the user hears one; no extra pass.
-
 ### U249 · The online projector's address and login (D300)
 A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
@@ -282,6 +277,12 @@ Items 5, 6 and 8, and the chime over the PA, need the venue's equipment: the run
 Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/hold`, `data/media/celebration`). You'll add more.
 
 ## Answered
+
+### U304 · Hook categories this year: only each song's best hook, or a second one too? (asked 18 Dec)
+The user: "do hooks have categories like last year or not? why, and what you recommend." Last year every song had hand tags in three categories: `best` (77, one per song), `main` (237, about 3 per song, mostly its other choruses) and `secondary` (72). The engine uses two: a song's first landings (early Phases, and every first play in the Game, D175) land on `best`; later Phases land on `best` or `main`, avoiding the hook the song used last time, so a song heard again can land somewhere else. `secondary` was never used. This year the playlist has no hand tags (Q33 b): the computer proposes up to five candidates per song, the review approves one `best`, so every landing of a song is the same moment.
+- (a) Only the best hook (recommended): the user's time goes to the 135 approvals and the transitions; a song's other chorus sounds like its first, and the transitions already vary.
+- (b) A second hook where a song has a clearly different strong moment: a key in the review («M»: also land here in later rounds), used only when the user hears one; no extra pass.
+**Answered 18 Dec: neither as asked: the best hook in the late and final Phases, alternate and reserve hooks otherwise, after the first play (D643).**
 
 ### U138 · The storm button in the last round's Celebration
 D155 lists the last round's normal screen, its Check and the end screen. The corn may fly during the Celebration itself.

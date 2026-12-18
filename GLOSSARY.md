@@ -130,6 +130,18 @@ The public moment at the start of a round where the queue is decided, shown on t
 A moment in a song where its most recognizable part starts on a downbeat, such as a chorus. Songs only ever land on a hook.
 _Avoid_: Timestamp, start point, punt d'inici, cue
 
+**Best hook**:
+A song's strongest hook: where it lands the first time it plays in the night, and whenever a win may be near (the late and final Phases).
+_Avoid_: Main hook, top hook
+
+**Alternate hook**:
+Another strong moment of a song, such as a different chorus, that the song can land on when it comes back, so it sounds fresh. A song has none, one or two.
+_Avoid_: Extra hook, second hook, main (last year's tag)
+
+**Reserve hook**:
+One more alternate hook beyond the first two. It's used only after the song's alternates have each had a turn.
+_Avoid_: Extra extra, secondary, backup
+
 **Transition**:
 Everything that happens from the moment the next song is requested until it lands: overlapping layers of the outgoing and incoming songs, extra sounds and effects.
 _Avoid_: Crossfade, mix

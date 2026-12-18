@@ -51,9 +51,11 @@ The storage limit also caps the size: about 100 songs fit in today's format ([op
 
 _From event.md › The songs; the decisions doc › Changes; the mixer decisions › Transitions._
 
-- **Every song lands on a Hook:** a moment where its most recognizable part starts on a downbeat, usually a chorus. A song can have more than one. Its first play of the night always starts at its main hook (D174).
+- **Every song lands on a Hook:** a moment where its most recognizable part starts on a downbeat, usually a chorus. A song has one best hook, and may have alternate and reserve hooks (D643). Its first play of the night always lands on its best hook (D174).
+- **Which hook a song lands on (D643; building):** its best hook on its first play of the night, in the late and final Phases (a win may be near: no anticlimax), and out of a Suspense. Otherwise, in the early and mid Phases, whichever of its best and alternate hooks it landed on longest ago tonight (one it hasn't landed on yet first), so a song heard again sounds fresh; its reserve hooks join once each alternate has had a turn. A song with no alternates always lands on its best hook. A song is heard about 4 times a night (6 rounds of a 70-song pool), so two alternates cover its later landings.
 - This year's hooks are detected automatically: the chorus start, an energy jump and the vocals coming in, snapped to phrases.
 - **They're proposals.** On last year's songs, the top automatic candidate was within a bar of the real hook in only 26 of 77 songs.
+- **In the review (D643; building),** Enter approves the candidate playing as the best hook; «M» marks it as an alternate hook (a song's first two marks; later ones are reserve hooks, no limit); Shift+M moves a hook between alternate and reserve; «M» on a marked hook unmarks it. Alternates are optional, marked in the same pass, only where a song has a clearly good one.
 - **The user approves, rejects or nudges each hook** on the audition page, about 2 minutes a song (pending U14, under way since 17 Dec, D607). A song can't play until its hook is approved.
 - A song keeps its id when the playlist is reordered (the id follows its Spotify track), so approvals made on the draft carry over to the final pool (D79).
 - **Once a pool is final, its ids are alphabetical (D103):** the user sorts the playlist by hand, leading articles included ("The …" under T, unlike Spotify's sort), and Sound engine checks the order before numbering. pool 1 is 1–70; pool 2 continues from 71 (pending U57).
