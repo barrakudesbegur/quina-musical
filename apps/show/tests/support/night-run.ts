@@ -14,7 +14,7 @@ export function nightPlan2026(startAtMs: number, kinds: RoundKind[] = KINDS_2026
   const checked = checkGamePlan({
     v: 3, edition: '26', title: 'Q', prizeReveal: 'perRound', sponsors: [],
     rounds: kinds.map((kind, i) => ({ number: i + 1, kind, line: [], bingo: [] })),
-    schedule: { startAtMs, roundMinutes: 16, intervalMinutes: 3, throws: [{ afterRound: 6, minutes: 10 }] },
+    schedule: { startAtMs, roundMinutes: 16, intervalMinutes: 3, ...(kinds.length > 6 ? { throws: [{ afterRound: 6, minutes: 10 }] } : {}) },
     cheatSheet: { claimRules: [], specialRoundRules: [] },
   });
   assert.ok(checked.ok, checked.ok ? '' : checked.errors.join('; '));

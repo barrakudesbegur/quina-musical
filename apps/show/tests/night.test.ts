@@ -35,6 +35,38 @@ dataTest('the Show aims at it: night.targetEndMs, the Drift against it; no night
   assert.equal(h.show.snapshot().schedule.night, null);
 });
 
+dataTest("the phones' timetable in every scene: the rounds not started yet and the night's end; after the night, when it ended", () => {
+  const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  const start = h.env.nowMs() + 5 * MIN;
+  h.show.setPlan(nightPlan2026(start, ['normal', 'normal', 'special']));
+  h.send('unlock');
+  const pub = () => h.show.snapshot().schedule.night!.public;
+  const numbers = () => pub().rounds.map((r) => r.number);
+  assert.deepEqual(numbers(), [1, 2, 3], 'the doors');
+  assert.equal(pub().rounds[0]!.startMs, start);
+  h.send('roundIntro', { number: 1, kind: 'normal' });
+  assert.deepEqual(numbers(), [2, 3], 'an intro: its round has started');
+  h.send('newRound', { number: 1, kind: 'normal' });
+  h.advance(10);
+  h.send('next');
+  h.until(() => h.show.position === 2 && h.show.status === 'playing', 300);
+  assert.deepEqual(numbers(), [2, 3], 'a round');
+  const inPlay = pub();
+  assert.ok(inPlay.rounds[0]!.startMs > h.env.nowMs() && inPlay.endMs > inPlay.rounds[1]!.startMs);
+  h.send('claim', { cardId: 1, kind: 'bingo' });
+  const claimId = h.show.claims.at(-1)!.claimId;
+  h.send('checkReview', { claimId });
+  h.send('reviewEnd', { claimId, outcome: 'win' });
+  assert.equal(h.show.scene, 'celebration');
+  assert.deepEqual(numbers(), [2, 3], 'its Celebration');
+  h.send('interval');
+  assert.deepEqual(numbers(), [2, 3], 'a Break');
+  assert.ok(pub().rounds[0]!.startMs >= h.show.interval!.guideEndMs, 'round 2 when the Break ends');
+  h.advance(30);
+  h.send('endGame');
+  assert.deepEqual(pub(), { rounds: [], endMs: h.show.sceneSinceMs }, 'after: when it ended');
+});
+
 // ---- the learner, on journals written by hand
 const SETTINGS = { pace: 14, paceLocked: false, autoAdvance: true, phaseOverride: null } as unknown as JournalSettings;
 interface RoundScript {
