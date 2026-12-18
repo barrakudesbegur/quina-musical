@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D620**, **U304**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D621**, **U304**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -29,7 +29,7 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
 - **The two consoles showed different things at the rehearsal:** the laptop ran 0.1.21 (9 Dec, the prize tickets) while the online console had the 17 Dec table. Not a bug; the laptop needs the newest app. On the night both consoles are the laptop's (LAN), unless the tablet falls back to «Consola en línia».
 - **D617, D618, D619 live in 0.1.26:** the Desgraciat's small view with each card's nino, the ninos' fills (page https://claude.ai/artifact/3PWTncERjH3RFU2XxCcSzw), and every card colour's effects. Open with the user: named cards' numbers on the mini cards, (a) name only / (b) name and «#123» (one line: `S.tileLabel` in apps/player/strings.ts).
 - **Being built (helpers in worktrees):**
-  - `pay-later` (worktree, 0f797357 on c78d7a31; not in main): an unpaid order can change how it's paid, «Pagar quan m'ho portin», holds with the «Pagada» step, «Com pagaràs?», the limits gone, pinned at comandes b7981dc (4e997f2 for `releasedAt`). Screens for the user: https://claude.ai/artifact/WrzZWt5TvpJMRkEovZ6rqk. The user (18 Dec, ~2:40 am): sections 1 («Com pagues?» as one list) and 3 («Com pagaràs?») "i have some coments i will write soon. the rest ok"; comandes holds production for them. Once those are applied and agreed: tell comandes's session it's its turn (it deploys its API, customer app, member web, phones), then integrate (cherry-pick 179d2788..0f797357 minus 02e16af8, already in main; the WIP commits 74e42826 and a87db716 squashed), gate, deploy our cloud and release the Mac app.
+  - D620, the payment change, integrated (worktree `int-pay`, squashed from `pay-later`), pinned at comandes 21f4993, which is in comandes's production since 18 Dec ~4 am.
 - **D616, built (9e2cec3b), going live with the cloud from it:** after the night the phone's sponsors drift up in an endless list (`logo-drift`, packages/ui SponsorLoop). Seen in iOS Safari (the Simulator): drifting at 24 px/s, no seam. The user tried it on their phone, 18 Dec: "it works very well". The laptop's app gets it with the next release (its own player, Plan B only).
 - **Found and cleared:** in Playwright's WebKit screenshots the phone's drum looks broken (mirrored covers, two halves): those screenshots don't draw 3D. In real iOS Safari (the iOS 27 Simulator on this Mac, `xcrun simctl`) the live drum lands centred on the right cover, landing after landing.
 
