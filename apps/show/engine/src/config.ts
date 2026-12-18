@@ -241,10 +241,11 @@ export const NIGHT = Object.freeze({
   priorRounds: 1,
   /**
    * A landing gap over the slot the engine aimed it at, on average, with nobody touching anything: the phrase alignment
-   * lands near the slot, rather later than sooner. Measured on the engine (tests/night.test.ts): the forecast learns
-   * tonight's ratio against this one.
+   * lands near the slot, rather later than sooner. Measured on whole simulated nights (tests/night.test.ts): 1.01–1.045,
+   * the most when Auto steers the songs to their fastest (a shorter slot, the same phrases). The forecast learns tonight's
+   * ratio against this one.
    */
-  alignRatio: 1.01,
+  alignRatio: 1.02,
   /** A gap's ratio counts between these; beyond the top, the rest of it is a stop (a long Aguanta, Parlem or Pausa). */
   ratioLimits: [0.25, 3] as const,
   /** A per-round time counts up to this many times its allowance (a one-off beyond it is no pattern). */

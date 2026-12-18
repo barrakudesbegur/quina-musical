@@ -126,7 +126,7 @@ test("the landing gaps against the aimed slots: early taps and Holds move the Pa
   const taps = learn([{ ratio: 0.75 }, { ratio: 0.75 }]);
   assert.ok(taps.slotFactor < 0.85, `early taps: ×${taps.slotFactor.toFixed(3)}`);
   const holds = learn([{ ratio: 1.4 }, { ratio: 1.4 }]);
-  assert.ok(holds.slotFactor > 1.25, `holds: ×${holds.slotFactor.toFixed(3)}`);
+  assert.ok(holds.slotFactor > 1.2, `holds: ×${holds.slotFactor.toFixed(3)}`);
   const pausa = learn([{ stopAt: [20, 600] }, {}]);
   assert.ok(Math.abs(pausa.slotFactor - 1) < 0.02, `a 10-minute Pausa leaves the Pace's factor: ×${pausa.slotFactor.toFixed(3)}`);
   assert.ok(pausa.stopsSec > 50 && pausa.stopsSec < NIGHT.stopsMaxSec, `and is a stop, a round ago: ${pausa.stopsSec.toFixed(0)} s a round`);
@@ -282,6 +282,16 @@ dataTest('a night from 6 pm with long Checks, a long intro and Breaks run over e
   }
   for (const r of run.rounds.filter((r) => r.kind !== 'normal')) assert.ok(r.nudges.every((n) => n === 1), `${r.kind}: never steered`);
   assert.equal(run.breaks.find((b) => b.afterRound === 6)?.countdownSec, 600, "the Throw's Descans keeps its 10 minutes");
+  // NIGHT.alignRatio: the engine's own gap over the slot it aimed at, nobody touching anything (no Claim in the gap).
+  const ratios: number[] = [];
+  for (const [i, e] of run.journal.entries()) {
+    if (e.kind !== 'song.landed' || e.slotSec == null) continue;
+    const k = run.journal.findLastIndex((x, j) => j < i && x.kind === 'song.landed' && x.round === e.round);
+    if (k < 0 || run.journal.slice(k + 1, i).some((x) => x.kind.startsWith('claim') || x.kind === 'line.confirmed')) continue;
+    ratios.push((e.atMs - run.journal[k]!.atMs) / 1000 / e.slotSec);
+  }
+  const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+  assert.ok(ratios.length > 400 && Math.abs(mean - NIGHT.alignRatio) < 0.04, `${ratios.length} gaps, ×${mean.toFixed(3)} their aimed slots`);
 });
 
 dataTest('a night 30 minutes late ends late, the normal rounds and Breaks as short as allowed, the Especial and the Desgraciat never rushed', () => {
