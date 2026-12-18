@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { APP_CHECKLIST, type AppAction, type AppButton, type AppLightId, type AppView, type GameStand } from '@quina/protocol';
 import { NOW, WORLDS } from './test-worlds.ts';
-import { describeGame, failures, levelFromDb, view } from './view.ts';
+import { describeGame, failures, levelFromDb, startNeedsChoice, view } from './view.ts';
 import type { World } from './world.ts';
 
 const V = (name: string): AppView => {
@@ -352,6 +352,12 @@ describe('S1–S11 (spec §3)', () => {
     // Over 12 h old: the engine would resume neither.
     const old = sheet((w) => { w.ownGame!.atMs = w.nowMs - 20 * HOUR; w.cloud.answer!.current = { ...w.ownGame! }; }, 's11-ready-after-game');
     assert.equal(old.selected, 'new');
+    // …and «Engegar» opens the sheet for it instead of continuing at once (19 Dec: the show refused to start).
+    const w = WORLDS['s11-ready-after-game']!();
+    w.ownGame!.atMs = w.nowMs - 20 * HOUR; w.cloud.answer!.current = { ...w.ownGame! };
+    assert.equal(startNeedsChoice(w), true);
+    for (const g of [w.ownGame!, w.cloud.answer!.current as GameStand]) g.atMs = w.nowMs - 6 * HOUR;
+    assert.equal(startNeedsChoice(w), false);
   });
 });
 

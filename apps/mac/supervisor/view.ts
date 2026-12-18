@@ -597,7 +597,13 @@ function stepGroups(w: World, s: AppStateName): AppStepGroup[] {
 export function startNeedsChoice(w: World): boolean {
   const current = w.cloud.answer?.ok ? w.cloud.answer.current : null;
   const own = w.ownGame ?? w.lastGame;
-  return !own || Boolean(current && current.gameId !== localGameId(w));
+  return !own || Boolean(current && current.gameId !== localGameId(w)) || tooOldToContinue(w);
+}
+
+/** The Game «Continua la partida» would resume is over 12 h old: the engine resumes neither copy, so the sheet asks (with «Partida nova» selected). */
+function tooOldToContinue(w: World): boolean {
+  const game = continued(w);
+  return game !== null && w.nowMs - game.atMs > ENGINE.resumeWithinMs;
 }
 
 const START_SHEET: AppAction = { do: 'sheet', sheet: { sheet: 'start' } };
@@ -745,7 +751,7 @@ function startSheet(w: World): AppStartSheet {
   const differs = Boolean((w.ownGame ?? w.lastGame) && current && current.gameId !== localGameId(w));
   const game = continued(w);
   // Over 12 h old, the engine resumes neither: «Partida nova» is what's left.
-  const old = game !== null && w.nowMs - game.atMs > ENGINE.resumeWithinMs;
+  const old = tooOldToContinue(w);
   const place = game ? T.startSheet.stands(describeStand(game, w), w.nowMs - game.atMs) : null;
   const how = differs ? T.startSheet.continueLatest : !w.ownGame && !w.lastGame && current ? T.startSheet.cloudOnly : null;
   // D633, Q15: the one place that picks the Game also takes over another of the cloud's (Admin's manual resume, moved):
