@@ -22,7 +22,17 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (18 Dec, 9:15 pm on the Mac): everything of 18 Dec is live; open: U304, U305
+## Now (18 Dec, ~11:30 pm on the Mac): the session ends; D642–D644 live in Mac app 0.1.34
+
+- **Live:** cloud `d37ae17b` from 68b178bb; Mac app 0.1.34 (appcast → mac-v0.1.34). Rollback: `npx wrangler rollback 87ef41b5-7c88-4177-ad1e-3127bca59a5e`. This laptop: «Cerca actualitzacions…» to 0.1.34 before the hooks pass.
+- **Built tonight:** D642 «Tempesta» in the last round's Celebration (Q23 a); D644 a storm started there carries on into the end screen (Q24 a); D643 best, alternate and reserve hooks (Q4: the best hook on a song's first play, in the late and final Phases and out of a Suspense; otherwise the hook it landed on longest ago, reserves after each alternate's turn; the review's «M» and Shift+M; glossary Best hook, Alternate hook, Reserve hook). Recorded for the «Durada de cada quina» session: D636–D641 (rounds planned at 16 min; Horari's past rows; Auto wins back time over the night; never in the Desgraciat or Especial, the Especial's Pace 17 s to confirm; the phones' «Fi» a steady 10 pm; forecasts in the activity log).
+- **The hooks pass is the user's:** from the Mac app's «Cançons» on 0.1.34. After it: `edition review pull`, prep (analyze), R2; only from a laptop on 0.1.34 or later (0.1.33's engine would land alternates late).
+- **Flaky, to fix at the cause:** node-audio F9 «Celebrem!» and two of the F18 "chain at rest" tests fail at 513d6405 too (not in the gate: `npm run test:node-audio` in apps/show).
+- **Recovered:** a failed relative `cd` ran `git reset --hard HEAD~1` in the main checkout (memory feedback-git-absolute-paths). `main` there is back at 95e2d13c. Its uncommitted card/data edits were already in origin/main (b5ce72bf, 6fee3ad4, a7311122). The two legacy/2025/client edits were replayed from transcript a88dff2c.
+- **The user, 18 Dec:** sessions shouldn't message the Orchestrator just to commit docs/ lines (memory feedback-no-peer-docs-relays). The proposed rule (sessions write their own docs/ decisions and message only for deploys, releases or conflicts) is still unanswered. With no Orchestrator running, the «Durada de cada quina» session was told to deploy and record its decisions itself. Release batching depends on the user's tokens (memory feedback-efficient-helpers).
+- **Open:** U305 (prizes, waiting on the staff); the Especial's Pace value (D639, asked in that session). The user's list for next sessions: hooks (their pass), transitions, intro/fanfare songs, Bizum and card on Redsys.
+
+## Before (18 Dec, 9:15 pm on the Mac): everything of 18 Dec is live; open: U304, U305
 
 - **Live:** cloud `5e797b3c` from 4ba22513; Mac app 0.1.33 (appcast → mac-v0.1.33); the plan names `"repertoire": "2026"` (uploaded 8:36 pm; undo file …20261218T183651Z in data/link/backups). This laptop: «Cerca actualitzacions…» to 0.1.33 (0.1.32 needed a manual `prepareStep plan`, fixed in 0.1.33). The sister's spare laptop: install from Admin › Eines.
 - **«Com pagues?» (D635) is live** in our look: the console-like folder tabs joined to the box (C), the total under the lines and the small print last (B, and the user's move). comandes has its own look, same flow (67fe448: the Amex inset and the small print last there too).
