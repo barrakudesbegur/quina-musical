@@ -9,6 +9,7 @@ import { STEMS } from '../config.ts';
 import { readFrames } from '../frames.ts';
 import { FlacFile } from './flac-window.ts';
 import { LANE_PARTS } from '../plan/events.ts';
+import { LANDING_TAGS } from '../plan/hooks.ts';
 import type { LanePart, StemName } from '../plan/events.ts';
 import type { LaneCoverage } from '../plan/planner.ts';
 import type { StemBars } from '../plan/moves.ts';
@@ -93,8 +94,8 @@ export class StemStore {
     return meta;
   }
 
-  // Decode the stems around the song's valid best/main hooks. Never rejects: a song without stems just
-  // gets low-passed Teases.
+  // Decode the stems around the song's valid best, alternate and reserve hooks. Never rejects: a song without stems
+  // just gets low-passed Teases.
   ensure(songId: number, analysis: Analysis): Promise<void> {
     let entry = this.songs.get(songId);
     if (!entry) {
@@ -112,7 +113,7 @@ export class StemStore {
     const meta = await this.meta(songId);
     if (!meta) return;
     entry.bars = barsOf(meta);
-    const wanted = analysis.hooks.filter((h) => h.valid && (h.tag === 'best' || h.tag === 'main'));
+    const wanted = analysis.hooks.filter((h) => h.valid && LANDING_TAGS.includes(h.tag));
     const decoded = new Map<string, AudioBuffer>(); // `${stem}.${startSample}` → the whole window, dropped after slicing
     for (const hook of wanted) {
       const fromSec = Math.max(0, hook.downbeatSec - STEMS.leadSec);

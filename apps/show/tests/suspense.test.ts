@@ -471,7 +471,7 @@ function spinning(seed: number) {
 const emitted = (out: readonly Effect[], type: string) =>
   out.flatMap((e) => (e.type === 'emit' && e.message.type === type ? [e.message as unknown as Record<string, unknown>] : []));
 
-test('the show (D177): B pressed while a Spin runs, before A exits: the Spin becomes a Suspense over A, same id, song and hook', () => {
+test('the show (D177): B pressed while a Spin runs, before A exits: the Spin becomes a Suspense over A, same id and song, on its best hook (D643)', () => {
   const { h, t, position, aId } = spinning(4);
   h.advance(0.3);
   assert.ok(t.aExitStart! > h.clock.t + 0.1, 'A has not started its exit');
@@ -486,7 +486,7 @@ test('the show (D177): B pressed while a Spin runs, before A exits: the Spin bec
   assert.deepEqual([started?.id, started?.fromSpin, started?.from, started?.to], [t.id, true, aId, t.songId]);
   const s = h.show.suspense;
   assert.ok(s && s.open.overA?.songId === aId, 'over A');
-  assert.equal(s.open.hook.id, t.plan.hook.id, 'the same hook');
+  assert.equal(analyses.get(t.songId)?.hooks.find((x) => x.id === s.open.hook.id)?.tag, 'best', 'its best hook (a first play: the Spin\'s too)');
   assert.deepEqual([h.show.transition, h.show.current?.songId, h.show.status], [null, aId, 'transition']);
   // Letting go lands the Spin's song with the Suspense's release, under the same id.
   h.advance(2);

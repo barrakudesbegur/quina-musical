@@ -5,6 +5,7 @@
 // a second render per hook comes from its vocal stem (its first word, not the chord).
 import { MOVES } from '../config.ts';
 import { readFrames } from '../frames.ts';
+import { LANDING_TAGS } from '../plan/hooks.ts';
 import { hookGrid } from '../plan/timeline.ts';
 import type { Analysis, Hook } from '../analysis.ts';
 import type { PreverbSource } from '../plan/events.ts';
@@ -90,8 +91,8 @@ interface SongPreverbs {
   buffers: Map<string, AudioBuffer>;
 }
 
-/** The hooks a pre-verb is rendered for: the valid best and main ones. */
-const renderedHooks = (analysis: Analysis): Hook[] => analysis.hooks.filter((h) => h.valid && (h.tag === 'best' || h.tag === 'main'));
+/** The hooks a pre-verb is rendered for: the valid best, alternate and reserve ones (any a song may land on, D643). */
+const renderedHooks = (analysis: Analysis): Hook[] => analysis.hooks.filter((h) => h.valid && LANDING_TAGS.includes(h.tag));
 
 /** The excerpt for a hook: its pickup, one beat, and the reverb's length. */
 function excerpt(analysis: Analysis, hook: Hook): { fromSec: number; durSec: number; rt60: number } {
@@ -103,7 +104,7 @@ function excerpt(analysis: Analysis, hook: Hook): { fromSec: number; durSec: num
 export class PreverbStore {
   readonly songs = new Map<number, SongPreverbs>();
 
-  /** Render the pre-verb of each valid best/main hook. Never rejects. */
+  /** Render the pre-verb of each valid best, alternate and reserve hook. Never rejects. */
   ensure(songId: number, analysis: Analysis, buffer: AudioBuffer): Promise<void> {
     let entry = this.songs.get(songId);
     if (!entry) {

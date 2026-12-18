@@ -93,7 +93,8 @@ export interface SuspenseOpen {
 /** Start a Suspense: A exits on its first downbeat that leaves room for the exit move after the duck. */
 export function openSuspense({ now, A, B, phase, rng, history = [], hookOverride = null }: SuspenseRequest): SuspenseOpen | PlanError {
   const spinStart = now + LOOKAHEAD_SEC;
-  const hook = hookOverride || pickHook(B.analysis, phase, history, rng, { minTailSec: 12 });
+  // Out of a Suspense a song lands on its best hook (D643).
+  const hook = hookOverride || pickHook(B.analysis, { bestHookOnly: true }, history, { minTailSec: 12 });
   if (!hook) return { error: 'noHook' };
   const grid = hookGrid(B.analysis, hook);
   const events: PlanEvent[] = [sfx('whoosh', spinStart, phase.dress.whooshDb)];
@@ -202,12 +203,10 @@ function overA(A: SuspenseA, from: number, until: number): SuspenseOverA | null 
 /**
  * A Spin turned into a Suspense after A's exit had started (D177): A can't come back, so its exit plays out as the Spin
  * planned it, and the build runs on B's grid from where A's move ends (S2: where the bridge would start), without B.
- * Nothing new is scheduled before then: the runtime cuts the rest of the Spin there (`fromSpin.cutAt`).
- * @returns null when the Spin's hook isn't B's (it always is)
+ * Nothing new is scheduled before then: the runtime cuts the rest of the Spin there (`fromSpin.cutAt`). B lands on
+ * `hook` (its best, D643), whichever hook the Spin had picked.
  */
-export function suspenseFromExit({ now, plan, B, phase }: { now: number; plan: Pick<Plan, 'spinStart' | 'exitAt' | 'exit' | 'exitIndex' | 'a' | 'hook'>; B: IncomingSong; phase: PhaseEffects }): SuspenseOpen | null {
-  const hook = B.analysis.hooks.find((h) => h.id === plan.hook.id);
-  if (!hook) return null;
+export function suspenseFromExit({ now, plan, B, hook, phase }: { now: number; plan: Pick<Plan, 'spinStart' | 'exitAt' | 'exit' | 'exitIndex' | 'a'>; B: IncomingSong; hook: Hook; phase: PhaseEffects }): SuspenseOpen {
   return {
     phase, spinStart: plan.spinStart, loopStart: Math.max(plan.exitAt, now + LOOKAHEAD_SEC), ...hookGrid(B.analysis, hook), hook,
     exit: plan.exit, exitIndex: plan.exitIndex, a: plan.a, events: [], overA: null,

@@ -14,9 +14,10 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
+  LandedHook,
   AutoSounds,
   SoundTestKind,
   Command,
@@ -225,6 +226,8 @@ export interface Landing {
   T: number;
   atMs: number;
   undone: boolean;
+  /** The hook it landed on (D643); unknown for a round resumed by hand. */
+  hookId?: string;
   /** What played before it when no song did (a round's first landing): Back puts it back (D345). */
   before?: MusicBefore | null;
 }
@@ -982,6 +985,8 @@ export class Show {
   /** The songs counted in this Game's earlier rounds (GameRecord.playedBefore, D174); `played` looks them up. */
   playedBefore: number[] = [];
   played = new Set<number>();
+  /** The hooks songs landed on in this Game's earlier rounds (GameRecord.hooksBefore, D643), oldest landing first. */
+  hooksBefore: LandedHook[] = [];
   blendRequested = '';
   /** The Game this show belongs to, and the last journal entry's number. */
   gameId: string;
@@ -1142,7 +1147,7 @@ export class Show {
     }
     if (restore) {
       this.journalSeq = restore.seq; // a journal without a round yet: keep numbering it
-      this.setPlayed(restore.playedBefore ?? []);
+      this.setPlayed(restore.playedBefore ?? [], restore.hooksBefore ?? []);
     }
     if (restore?.settings) {
       this.takeSettings(restore.settings);
@@ -1848,12 +1853,12 @@ export class Show {
     } catch {} // ranges were checked when they were entered
     this.queue = [...round.queue];
     this.position = Math.min(round.position, this.queue.length - 1);
-    this.setPlayed(record.playedBefore ?? []);
+    this.setPlayed(record.playedBefore ?? [], record.hooksBefore ?? []);
     this.resetLive();
     const now = this.env.now();
     const nowMs = this.env.nowMs();
     // Landing times on this page's audio clock (in the past, possibly before it started).
-    this.landings = round.landings.map((l) => ({ songId: l.songId, position: l.position, atMs: l.atMs, undone: l.undone, T: now - (nowMs - l.atMs) / 1000 }));
+    this.landings = round.landings.map((l) => ({ songId: l.songId, position: l.position, atMs: l.atMs, undone: l.undone, T: now - (nowMs - l.atMs) / 1000, ...(l.hookId != null ? { hookId: l.hookId } : {}) }));
     const cardType = round.cardType ?? defaultCardType(round.kind);
     const side = round.side ?? DEFAULT_SIDE;
     this.round = {
@@ -1972,6 +1977,7 @@ export class Show {
       winners: this.winners.map((w) => ({ ...w })),
       prizesRevealed: this.prizesRevealed.map((r) => ({ ...r })),
       playedBefore: [...this.playedBefore],
+      ...(this.hooksBefore.length ? { hooksBefore: this.hooksBefore.map((h) => ({ ...h })) } : {}),
       ...(Object.keys(this.musicNext).length ? { musicNext: { ...this.musicNext } } : {}),
       round: !this.roundInJournal ? null : {
         number: this.round.number,
@@ -1985,7 +1991,7 @@ export class Show {
         position: this.position,
         climbingTo: this.phaseModel.kind,
         climbFrom: this.phaseModel.start,
-        landings: this.landings.map(({ position, songId, atMs, undone }) => ({ position, songId, atMs, undone })),
+        landings: this.landings.map(({ position, songId, atMs, undone, hookId }) => ({ position, songId, atMs, undone, ...(hookId != null ? { hookId } : {}) })),
         shuffleSeed: this.shuffleSeed,
         shuffleAttempts: this.shuffleAttempts,
         drumSeed: this.drumSeed,
@@ -2346,7 +2352,8 @@ export class Show {
     const A = cur && aAnalysis && cur.endCtx > now + ENGINE.minOutgoingTailSec
       ? { songId: cur.songId, analysis: aAnalysis, deck: cur, landedDownbeatIndex: cur.landedDownbeatIndex, signatures: this.env.signatures?.(cur.songId) ?? null }
       : null;
-    const chosen = this.nextHook?.songId === songId ? this.nextHook.hook : null;
+    // The hook prepareNext chose, unless the Phase or the landings changed it since.
+    const chosen = this.hookFor(songId, analysis);
     const blend = A && chosen ? this.env.blend?.(A.songId, chosen.id) ?? null : null;
     const planner = this.env.plan ?? planTransition;
     const planned = planner({
@@ -2354,7 +2361,7 @@ export class Show {
       A,
       B: { songId, analysis, stems: this.env.stems?.(songId) ?? null, blend, signatures: this.env.signatures?.(songId) ?? null },
       hookOverride: chosen,
-      phase: this.hookPhase(PHASES[this.phaseName()], songId),
+      phase: PHASES[this.phaseName()],
       spin: this.spin(),
       history: this.history,
       rng: seededRandom(seed),
@@ -2524,13 +2531,14 @@ export class Show {
       ? { songId: cur.songId, analysis: aAnalysis, deck: cur, landedDownbeatIndex: cur.landedDownbeatIndex, repeat: { seam: aSeam, firstAt: seamAt(cur, aSeam, now + REPEAT.aheadSec + 0.05) } }
       : null;
     const seed = spin ? spin.plan.seed : Math.floor(this.env.random() * 2 ** 32) >>> 0;
-    const chosen = spin ? analysis.hooks.find((h) => h.id === spin.plan.hook.id) ?? null : this.nextHook?.songId === songId ? this.nextHook.hook : null;
+    // Out of a Suspense the song lands on its best hook (D643), whichever one a Spin it came from had picked.
+    const chosen = this.hookFor(songId, analysis, { suspense: true, minTailSec: 12 });
     this.nextHook = null;
     this.blendRequested = '';
     const B = { songId, analysis };
     const open = spin && !keepA && spin.fromSongId != null
-      ? suspenseFromExit({ now, plan: spin.plan, B, phase }) ?? { error: 'noHook' as const }
-      : openSuspense({ now, A, B, phase: this.hookPhase(phase, songId), rng: seededRandom(seed), history: this.history, hookOverride: chosen });
+      ? chosen ? suspenseFromExit({ now, plan: spin.plan, B, hook: chosen, phase }) : { error: 'noHook' as const }
+      : openSuspense({ now, A, B, phase, rng: seededRandom(seed), history: this.history, hookOverride: chosen });
     if ('error' in open) return this.reject(reqId, 'suspense', 'planFailed', open.error);
     // The Spin had its whoosh.
     if (spin) open.events = open.events.filter((e) => !(e.kind === 'sfx' && e.name === 'whoosh'));
@@ -2749,8 +2757,8 @@ export class Show {
     this.status = 'playing';
     this.history.push({ ...summarize(plan), songId: t.songId, phase: plan.phase });
     const atMs = this.env.toEpochMs(t.T);
-    this.landings.push({ songId: t.songId, position: t.targetPos, T: t.T, atMs, undone: false, before: t.before ?? null });
-    this.journal({ kind: 'song.landed', round: this.round.number, position: t.targetPos, songId: t.songId }, atMs);
+    this.landings.push({ songId: t.songId, position: t.targetPos, T: t.T, atMs, undone: false, hookId: plan.hook.id, before: t.before ?? null });
+    this.journal({ kind: 'song.landed', round: this.round.number, position: t.targetPos, songId: t.songId, hookId: plan.hook.id }, atMs);
     this.out.push({ type: 'landed', planId: t.id, plan });
     const completes = this.phaseStep(t.targetPos)?.completes ?? 0;
     this.emit({ type: 'transition.landed', id: t.id, songId: t.songId, position: t.targetPos, atMs: this.env.toEpochMs(t.T) });
@@ -3303,20 +3311,17 @@ export class Show {
     this.emit({ type: 'transition.cancelled', id, reason, keptOutgoing, atMs: this.env.nowMs() });
   }
 
-  // Choose the next song's hook as soon as it is decoded, and ask for its Blend render (B's bars before the
-  // hook stretched to the current song's tempo) when the two tempos can be matched. Not once the Queue has nothing to
-  // come (F73: a won round's Celebration, out of play): its next song never plays, and the pick would spend a draw of
-  // the Game's random stream, which the next round's Shuffle reads.
+  // Choose the next song's hook as soon as it is decoded (again if the Phase changed it), and ask for its Blend render
+  // (B's bars before the hook stretched to the current song's tempo) when the two tempos can be matched. Not once the
+  // Queue has nothing to come (F73: a won round's Celebration, out of play): its next song never plays.
   prepareNext() {
     if (!this.queueAhead()) return;
     const nextId = this.queue[this.position + 1];
     if (nextId == null) return;
     const analysis = this.env.analysis(nextId);
     if (!analysis) return;
-    if (this.nextHook?.songId !== nextId) {
-      const spin = this.spin();
-      const rng = seededRandom(Math.floor(this.env.random() * 2 ** 32) >>> 0);
-      const hook = pickHook(analysis, this.hookPhase(PHASES[this.phaseName()], nextId), this.history, rng, { minTailSec: Math.min(12, spin.slot + 2) });
+    const hook = this.hookFor(nextId, analysis);
+    if (this.nextHook?.songId !== nextId || this.nextHook.hook.id !== hook?.id) {
       this.nextHook = hook ? { songId: nextId, hook } : null;
       this.blendRequested = '';
     }
@@ -5125,19 +5130,35 @@ export class Show {
     return cur && this.isFirstPlay(cur.songId) ? firstPlaySec(this.game.pace) : this.game.pace;
   }
 
-  /** The Phase as the hook choice sees it: a first play always lands on its best hook (D174). */
-  hookPhase<T extends { readonly hookTags?: readonly string[] }>(phase: T, songId: number): T {
-    return this.isFirstPlay(songId) ? { ...phase, hookTags: ['best'] } : phase;
+  /**
+   * The hook `songId` lands on now (D643, plan/hooks.ts pickHook): its best hook on its first play of the night (D174),
+   * in the late and final Phases (the Phase the engine decides with, the presenters' override included, never the Heat)
+   * and out of a Suspense; otherwise whichever of its best and alternate hooks it landed on longest ago tonight, its
+   * reserve hooks joining once each alternate has had a turn. Null when it has no usable hook.
+   */
+  hookFor(songId: number, analysis: Analysis, { suspense = false, minTailSec = Math.min(12, this.spin().slot + 2) } = {}): Hook | null {
+    const bestHookOnly = suspense || this.isFirstPlay(songId) || PHASES[this.phaseName()].bestHookOnly;
+    return pickHook(analysis, { bestHookOnly }, this.hookHistory(), { minTailSec });
   }
 
-  setPlayed(list: readonly number[]) {
+  /** The hooks songs landed on tonight, oldest first: the earlier rounds', then this round's counted landings (one undone
+   * with «Enrere» doesn't count). */
+  hookHistory(): LandedHook[] {
+    const thisRound = this.landings.flatMap((l) => (!l.undone && l.hookId != null ? [{ songId: l.songId, hookId: l.hookId }] : []));
+    return [...this.hooksBefore, ...thisRound];
+  }
+
+  setPlayed(list: readonly number[], hooks: readonly LandedHook[]) {
     this.playedBefore = [...list];
     this.played = new Set(list);
+    this.hooksBefore = hooks.map((h) => ({ ...h }));
   }
 
-  /** Round `next` starts or is resumed: the round in progress's counted songs join `playedBefore` (as the journal's replay). */
+  /** Round `next` starts or is resumed: the round in progress's counted songs join `playedBefore`, and the hooks they
+   * landed on `hooksBefore` (as the journal's replay). */
   foldPlayed(next: number) {
-    this.setPlayed(foldPlayed(this.playedBefore, { number: this.round.number, queue: this.queue, position: this.position }, next));
+    const hooks = foldHooks(this.hooksBefore, { number: this.round.number, landings: this.landings }, next);
+    this.setPlayed(foldPlayed(this.playedBefore, { number: this.round.number, queue: this.queue, position: this.position }, next), hooks);
   }
 
   /** First plays among the Queue's indexes from `from` to before `to`. */

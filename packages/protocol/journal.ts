@@ -101,6 +101,9 @@ export interface SongLandedEntry extends EntryBase {
   /** Its Queue index. */
   position: number;
   songId: number;
+  /** The hook it landed on (D643: a song heard again lands on the one it landed on longest ago); absent in an older
+   * journal. */
+  hookId?: string;
 }
 
 /** Back undid the landing at `position`: the song no longer counts and is next again. */
@@ -292,6 +295,14 @@ export interface RecordedLanding {
   songId: number;
   atMs: number;
   undone: boolean;
+  /** The hook it landed on (`song.landed`); absent in an older journal and for a resumed round's songs. */
+  hookId?: string;
+}
+
+/** A hook a song landed on (D643). */
+export interface LandedHook {
+  songId: number;
+  hookId: string;
 }
 
 /** The last round started, as the journal knows it (GameRecord.round): in play, or out of play the round before. */
@@ -390,6 +401,12 @@ export interface GameRecord {
    */
   playedBefore?: number[];
   /**
+   * The hooks songs landed on in this Game's earlier rounds (D643), each song and hook once, oldest landing first: a song
+   * heard again lands on the hook it landed on longest ago. Folded from each round as the next one starts (foldHooks),
+   * from its counted landings that know their hook. Absent while there are none, and in a record kept from before it.
+   */
+  hooksBefore?: LandedHook[];
+  /**
    * Where each music set's order goes on from (`music.track`): one past the furthest place a track of it came in at in
    * this Game. A set missing here starts at its order's first track. Absent before any track came in, and in a journal
    * from before it.
@@ -471,6 +488,28 @@ export function foldPlayed(playedBefore: readonly number[], round: { number: num
 }
 
 /**
+ * `hooksBefore` as round `next` starts (or is resumed), as foldPlayed: the round in progress's counted landings that know
+ * their hook join it, each song and hook moving to its latest landing, unless `next` is that same round again.
+ */
+export function foldHooks(hooksBefore: readonly LandedHook[], round: { number: number; landings: readonly Pick<RecordedLanding, 'songId' | 'hookId' | 'undone'>[] } | null, next: number): LandedHook[] {
+  let hooks = hooksBefore.map((h) => ({ ...h }));
+  if (!round || round.number === next) return hooks;
+  for (const { songId, hookId, undone } of round.landings) {
+    if (undone || hookId == null) continue;
+    hooks = hooks.filter((h) => h.songId !== songId || h.hookId !== hookId);
+    hooks.push({ songId, hookId });
+  }
+  return hooks;
+}
+
+/** The record's `hooksBefore` as round `next` starts: absent while there are none. */
+function foldRecordHooks(record: GameRecord, next: number): void {
+  const hooks = foldHooks(record.hooksBefore ?? [], record.round, next);
+  if (hooks.length) record.hooksBefore = hooks;
+  else delete record.hooksBefore;
+}
+
+/**
  * Replay a Game's journal into a GameRecord. Entries must be one Game's, in `seq` order with no gaps; a
  * broken journal throws a JournalError rather than resuming from a wrong state.
  */
@@ -503,6 +542,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
   switch (entry.kind) {
     case 'round.started':
       record.playedBefore = foldPlayed(record.playedBefore ?? [], record.round, entry.round);
+      foldRecordHooks(record, entry.round);
       record.settings = { ...entry.settings };
       record.round = {
         number: entry.round,
@@ -529,6 +569,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       return;
     case 'round.resumed':
       record.playedBefore = foldPlayed(record.playedBefore ?? [], record.round, entry.round);
+      foldRecordHooks(record, entry.round);
       record.settings = { ...entry.settings };
       record.round = {
         number: entry.round,
@@ -558,7 +599,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       const round = currentRound(record, entry);
       if (round.queue[entry.position] !== entry.songId) throw new JournalError(`entry ${entry.seq}: song ${entry.songId} is not at Queue index ${entry.position}`);
       round.position = entry.position;
-      round.landings.push({ position: entry.position, songId: entry.songId, atMs: entry.atMs, undone: false });
+      round.landings.push({ position: entry.position, songId: entry.songId, atMs: entry.atMs, undone: false, ...(entry.hookId != null ? { hookId: entry.hookId } : {}) });
       return;
     }
     case 'landing.undone': {

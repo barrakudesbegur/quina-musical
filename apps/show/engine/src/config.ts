@@ -48,8 +48,9 @@ export interface PhaseEffects {
   readonly duckDb: number;
   /** Samples layered on the landing impact: [name, gain dB]. */
   readonly impactSamples: ReadonlyArray<readonly [string, number]>;
-  /** Which hook tags this Phase may land. */
-  readonly hookTags: readonly string[];
+  /** Every song lands on its best hook (D643: late and final, a win may be near, no anticlimax); otherwise a song
+   * heard again lands on whichever of its best and alternate hooks it landed on longest ago (plan/hooks.ts pickHook). */
+  readonly bestHookOnly: boolean;
   readonly autoAdvance: boolean;
   readonly dress: PhaseDress;
 }
@@ -82,7 +83,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     snarePitch: 3,
     duckDb: -2,
     impactSamples: [['boom', -12]],
-    hookTags: ['best'],
+    bestHookOnly: false,
     autoAdvance: true,
     dress: { riser: 0.2, riserDb: -6, whooshDb: -12 },
   },
@@ -103,7 +104,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     snarePitch: 5,
     duckDb: -3,
     impactSamples: [['boom', -8]],
-    hookTags: ['best', 'main'],
+    bestHookOnly: false,
     autoAdvance: true,
     dress: { riser: 0.55, riserDb: -3, whooshDb: -8 },
   },
@@ -122,7 +123,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     snarePitch: 7,
     duckDb: -4,
     impactSamples: [['orchestra-hit', -6], ['boom', -8]],
-    hookTags: ['best', 'main'],
+    bestHookOnly: true,
     autoAdvance: true,
     dress: { riser: 0.85, riserDb: -1, whooshDb: -6 },
   },
@@ -140,7 +141,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     snarePitch: 12,
     duckDb: -4,
     impactSamples: [['orchestra-hit', -3], ['boom', -5]],
-    hookTags: ['best'],
+    bestHookOnly: true,
     autoAdvance: true, // D387: as the presenters set it, as in every Phase
     dress: { riser: 1, riserDb: 0, whooshDb: -5 },
   },

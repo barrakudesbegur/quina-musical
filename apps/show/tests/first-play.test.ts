@@ -35,7 +35,8 @@ test('foldPlayed: the round in progress joins as the next one starts, each song 
 });
 
 dataTest("round 2 knows round 1's songs: repeats at the Pace, first plays longer and on their best hook; the record equals the replay", () => {
-  // The same Queue every round (a fixed Queue): round 2 starts with round 1's songs. Mid phase lands best or main hooks.
+  // The same Queue every round (a fixed Queue): round 2 starts with round 1's songs. In mid a song heard again lands on an
+  // alternate hook (D643, hooks.test.ts).
   const h = setup({ seed: 3, fixedQueue: songs.map((s) => s.id), settings: { phaseOverride: 'mid' } });
   h.send('unlock');
   h.send('next');
@@ -56,7 +57,7 @@ dataTest("round 2 knows round 1's songs: repeats at the Pace, first plays longer
   const firsts = h.show.history.filter((l) => !round1.includes(l.songId));
   assert.equal(repeats.length, 6);
   for (const l of firsts) assert.equal(tagOf(l.songId, l.hookId), 'best', `song ${l.songId}: a first play on its best hook`);
-  assert.ok(repeats.some((l) => tagOf(l.songId, l.hookId) === 'main'), 'a repeat may land another approved hook');
+  assert.ok(repeats.some((l) => tagOf(l.songId, l.hookId) === 'main'), 'a repeat lands on an alternate hook');
   const record = h.show.record();
   assert.deepEqual(record.playedBefore, round1);
   assert.deepEqual(replayJournal(journalOf(h.log)), record);

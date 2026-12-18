@@ -298,7 +298,8 @@ export interface PlanRequest {
   recipeOverride?: RecipeId | null;
   /** Force variants (tests). */
   force?: PlanForce | null;
-  /** Land this hook instead of picking one. */
+  /** Land this hook instead of picking one from `history` (the show gives it: its choice counts the whole Game's
+   * landings, D643). */
   hookOverride?: Hook | null;
   /** Copied to the plan ('next' by default). */
   kind?: string;
@@ -432,7 +433,7 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   const spinStart = now + LOOKAHEAD_SEC;
   const minStart = spinStart + AFTER_DUCK;
   const win = spin ?? spinWindow({ pace: 14, phase: phase.name });
-  const hook = hookOverride || pickHook(B.analysis, phase, history, rng, { minTailSec: Math.min(12, (win.slot ?? 14) + 2) });
+  const hook = hookOverride || pickHook(B.analysis, phase, history, { minTailSec: Math.min(12, (win.slot ?? 14) + 2) });
   if (!hook) return { error: 'noHook' };
   const gB = hookGrid(B.analysis, hook);
   const pickup = Math.min(hook.pickupSec || 0, hook.downbeatSec);
