@@ -1,7 +1,7 @@
 // Cards in play preview: counts per printed type, unknown numbers, compact ranges, and typed errors.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RANGES_MAX_LENGTH, formatRanges, previewCardRanges, sameCards } from '../../../../admin/logic/cards-preview.ts';
+import { RANGES_MAX_LENGTH, formatRanges, previewCardRanges } from '../../../../admin/logic/cards-preview.ts';
 
 /** Cards 1–10 normal, 11–15 special, 16 desgraciat (as apps/cards types them). */
 const TYPES = new Map<number, string>([
@@ -59,11 +59,4 @@ test('ranges longer than the protocol allows are refused', () => {
   assert.ok(p.ranges.length > RANGES_MAX_LENGTH);
   assert.equal(p.ok, false);
   assert.equal(p.error?.kind, 'tooLong');
-});
-
-test('sameCards compares the cards named, not the text', () => {
-  assert.equal(sameCards('1-3, 5', '5,3,2,1'), true);
-  assert.equal(sameCards('1-3', '1-4'), false);
-  assert.equal(sameCards('1-3', 'junk'), false);
-  assert.equal(sameCards('', ''), true);
 });

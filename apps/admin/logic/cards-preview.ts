@@ -80,14 +80,3 @@ export function previewCardRanges(text: string, cardTypes: CardTypes | null): Ca
     types,
   };
 }
-
-/** Whether two range texts name the same cards ("1-3" and "3, 1, 2" do). Junk never matches. */
-export function sameCards(a: string, b: string): boolean {
-  try {
-    const x = parseCardRanges(a);
-    const y = parseCardRanges(b);
-    return x.length === y.length && x.every((id, i) => id === y[i]);
-  } catch {
-    return false;
-  }
-}

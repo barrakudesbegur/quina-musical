@@ -1,12 +1,14 @@
-<!-- Cards in play as ranges, with a live preview, sent to the engine with `setCardsInPlay`. They live in the
-     engine's Game journal, not in the plan. -->
+<!-- Cards in play, for long lists typed at a desk (D634, Q18 a): ranges with a live preview, added with «Afegeix»
+     (`addCardsInPlay`) or taken out with «Treu» (`removeCardsInPlay`), as the console's «Cartrons venuts» does: the
+     engine merges them, so Admin never replaces the whole list and two devices at once keep each other's changes. They
+     are Game data (the engine's journal, not the plan): in «La nit». -->
 <script lang="ts">
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
   import type { CommandTracker } from '../state/commands.svelte.ts';
   import { cardTypeLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
   import type { GamePlan } from '../../../packages/ui/plan.ts';
   import { gameRound } from '../logic/game-round.ts';
-  import { RANGES_MAX_LENGTH, previewCardRanges, sameCards, type CardTypes, type RangesError } from '../logic/cards-preview.ts';
+  import { RANGES_MAX_LENGTH, previewCardRanges, type CardTypes, type RangesError } from '../logic/cards-preview.ts';
   import { S } from '../strings.ts';
   import CommandStatus from './CommandStatus.svelte';
 
@@ -37,14 +39,12 @@
     return named.round ? S.cards.comingRound(S.round(named.round, plan)) : null;
   });
   let text = $state('');
-  let touched = $state(false);
-  // Start from what the engine has, until the admin types.
-  $effect(() => {
-    if (!touched && engine) text = engine.inPlay;
-  });
 
   const preview = $derived(previewCardRanges(text, cardTypes));
-  const matchesEngine = $derived(engine !== null && sameCards(preview.ranges, engine.inPlay));
+  const canSend = $derived(preview.ok && preview.count > 0 && commands.canSend);
+  /** The engine's answer to the last add or remove, once its state says it (cards.lastAdd / lastRemove by reqId). */
+  const added = $derived(engine?.lastAdd && engine.lastAdd.reqId === commands.last('addCardsInPlay')?.reqId ? engine.lastAdd : null);
+  const removed = $derived(engine?.lastRemove && engine.lastRemove.reqId === commands.last('removeCardsInPlay')?.reqId ? engine.lastRemove : null);
 
   function errorText(error: RangesError): string {
     switch (error.kind) {
@@ -59,10 +59,19 @@
     }
   }
 
+  // The engine took them: the field empties for the next ones, as the console's does.
+  $effect(() => {
+    if (added || removed) text = '';
+  });
+
+  function send(cmd: 'addCardsInPlay' | 'removeCardsInPlay') {
+    if (!canSend) return;
+    commands.send(cmd, null, { ranges: preview.ranges });
+  }
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (!preview.ok) return;
-    commands.send('setCardsInPlay', null, { ranges: preview.ranges });
+    send('addCardsInPlay');
   }
 </script>
 
@@ -76,7 +85,6 @@
       <textarea
         rows="2"
         bind:value={text}
-        oninput={() => (touched = true)}
         placeholder="1-180, 200-215, 400-460"
         spellcheck="false"
         autocomplete="off"
@@ -101,22 +109,24 @@
         {#if catalogFailed}<p class="panel__help">{S.cards.typesUnknown}</p>{/if}
         <p class="cards-in-play__send">
           {S.cards.willSend}: <code>{preview.ranges || '—'}</code>
-          {#if !preview.count}<span class="panel__help">{S.cards.empty}</span>{/if}
         </p>
       {/if}
     </div>
 
     <div class="panel__actions">
-      <button type="submit" data-color="orange" disabled={!preview.ok || !commands.canSend}>{S.cards.send}</button>
-      <CommandStatus record={commands.last('setCardsInPlay')} />
+      <button type="submit" data-color="orange" disabled={!canSend}>{S.cards.add}</button>
+      <button type="button" onclick={() => send('removeCardsInPlay')} disabled={!canSend}>{S.cards.remove}</button>
+      <CommandStatus record={commands.last('addCardsInPlay')} />
+      <CommandStatus record={commands.last('removeCardsInPlay')} />
     </div>
+    {#if added}<p class="notice notice--ok" role="status">{S.cards.added(added.added, added.alreadyIn)}</p>{/if}
+    {#if removed}<p class="notice notice--ok" role="status">{S.cards.removed(removed.removed, removed.notIn)}</p>{/if}
   </form>
 
   <p class="cards-in-play__engine">
     {S.cards.engine}:
     {#if engine && engine.inPlayCount}
       <code>{engine.inPlay}</code> — {S.cards.engineCounts(engine.inPlayCount, engine.validCount, forRound)}.
-      {matchesEngine ? S.cards.matches : S.cards.differs}
     {:else}
       {S.cards.engineNone}.
     {/if}

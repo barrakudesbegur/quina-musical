@@ -130,7 +130,7 @@ export const S = {
 
   cards: {
     title: 'Cartrons en joc',
-    help: 'Els cartrons venuts, per rangs: «1-180, 200-215, 400-460». Cada quina només compta els del tipus que hi juga.',
+    help: "Els cartrons venuts, per rangs: «1-180, 200-215, 400-460». «Afegeix» els suma als que ja hi ha i «Treu» els treu, com a la consola: mai se substitueix tota la llista. Cada quina només compta els del tipus que hi juga.",
     label: 'Rangs de cartrons',
     count: (n: number) => plural(n, 'cartró', 'cartrons'),
     /** How many cards of a printed type ("Cartró normal: 180"). */
@@ -138,8 +138,11 @@ export const S = {
     unknown: (n: number, ranges: string) => `${plural(n, 'número no és', 'números no són')} cap cartró generat: ${ranges}`,
     typesUnknown: "No s'han pogut carregar els cartrons generats: no se sap de quin tipus és cada un.",
     willSend: "S'enviarà",
-    empty: "Buit: s'esborraran els cartrons en joc.",
-    send: 'Enviar al show',
+    /** D634, Q18 (a): as the console's «Cartrons venuts». */
+    add: 'Afegeix',
+    remove: 'Treu',
+    added: (added: string, alreadyIn: string) => `${added ? `Afegits: ${added}.` : 'Cap de nou.'}${alreadyIn ? ` Ja hi eren: ${alreadyIn}.` : ''}`,
+    removed: (removed: string, notIn: string) => `${removed ? `Trets: ${removed}.` : 'Cap tret.'}${notIn ? ` No hi eren: ${notIn}.` : ''}`,
     engine: 'El show té',
     engineNone: 'cap cartró en joc',
     /** `round`: the round they count for, «la quina actual» in play, else the round to come («la Quina 4», F73); null when
@@ -148,8 +151,6 @@ export const S = {
       round ? `${plural(inPlay, 'cartró', 'cartrons')} en joc, ${valid} valen per a ${round}` : `${plural(inPlay, 'cartró', 'cartrons')} en joc`,
     currentRound: 'la quina actual',
     comingRound: (round: string) => `la ${round}`,
-    matches: 'Coincideix amb el que té el show.',
-    differs: 'És diferent del que té el show.',
     error: {
       token: (t: string) => `«${t}» no és un número ni un rang`,
       tooLarge: (t: string) => `El rang «${t}» és massa gran`,

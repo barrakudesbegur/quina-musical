@@ -117,7 +117,6 @@
     {:else if route === 'preparacio'}
       <PlanErrors errors={session.errors} />
       <PlanMeta {session} printed={printedTypes} />
-      <CardsInPlay {show} {commands} {cardTypes} {catalogFailed} types={knownTypes} plan={session.current} />
       <RoundsEditor {session} {show} printed={printedTypes} />
       <SponsorsEditor {session} />
       <SponsorImport {session} />
@@ -130,6 +129,7 @@
       {#if session.store.kind === 'cloud'}<PlanHistory {session} />{/if}
     {:else if route === 'nit'}
       <GameStatus {show} plan={session.current} />
+      <CardsInPlay {show} {commands} {cardTypes} {catalogFailed} types={knownTypes} plan={session.current} />
       <WinnersList {show} {commands} plan={session.current} {catalog} />
       <ManualResume {show} {commands} {catalog} plan={session.current} cloud={session.store.kind === 'cloud'} />
       <PhoneCards />
