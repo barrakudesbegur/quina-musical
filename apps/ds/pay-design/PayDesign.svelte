@@ -76,6 +76,14 @@
     {/each}
   {/each}
 
+  <h2 class="option-title">In context: the whole Cistella, 390 × 844</h2>
+  {#each OPTIONS as o (o.id)}
+    <section class="ctx-shot" id="{o.id}-ctx" data-ctx="{o.id}-ctx">
+      <p class="shot__caption">{o.id}-ctx · {o.name}, Targeta with a kept card</p>
+      <PayScreen option={o.id} initial={{ way: 'card', keptCard: true }} context />
+    </section>
+  {/each}
+
   <h2 class="option-title">New components</h2>
   <section class="shot components" id="components" data-shot="components">
     <h3>B18 · OptionTabs</h3>
@@ -134,7 +142,7 @@
     </div>
     <div class="coin-spec">
       <MoneyToken shape="coin" color="silver" rim="gold" value="1" unit="€" count={counts.c1} label="1 €" removeLabel="Treu" onadd={() => counts.c1++} onremove={() => counts.c1--} />
-      <MoneyToken shape="coin" color="gold" value="50" unit="cent" count={counts.c50} label="50 cent" removeLabel="Treu" onadd={() => counts.c50++} onremove={() => counts.c50--} />
+      <MoneyToken shape="coin" color="gold" value="50" unit="c" count={counts.c50} label="50 cent" removeLabel="Treu" onadd={() => counts.c50++} onremove={() => counts.c50--} />
       <MoneyToken shape="coin" color="gold" rim="silver" value="2" unit="€" label="2 €" removeLabel="Treu" />
     </div>
 

@@ -24,7 +24,6 @@
 }
 
 :where(.option-tabs[data-look='folder']) {
-  --option-tabs-split: var(--space-2);
   --option-tabs-on: var(--color-snow);
   --option-tabs-line: var(--line-width);
   --option-tabs-rise: 6px;
@@ -142,10 +141,6 @@
   width: 1px;
   height: 60%;
   background: var(--option-tabs-rule);
-}
-
-.option-tabs[data-look='folder'] .option-tabs__split {
-  display: none;
 }
 
 /* ---- pill: the chosen one on a flat gold pill ------------------------------------------------------------------ */

@@ -5,7 +5,7 @@
   the palette's own fills, so they sit with everything else on the sheet.
   Props say what it draws: `shape` (note | coin), `color` (the fill: grey, red, cyan, orange, green, gold, silver),
   `rim` (a coin's outer ring in another metal: gold | silver | null), `value` and `unit` (the big figure and the small
-  word under or beside it: «20» «€», «50» «cent»), `count`, and the words for screen readers `label` («20 €»),
+  unit on its right, notes and coins alike: «20» «€», «2» «€», «50» «c»), `count`, and the words for screen readers `label` («20 €»),
   `removeLabel`; `onadd`, `onremove`.
   How a count shows, without moving anything round it: one more copy of the token peeks out behind it for each one
   added (up to two), a «×N» paper badge on its top-end corner (the × in the body face, the figure in Londrina's regular cut), and a «−» on its top-start corner; the badge and the «−»

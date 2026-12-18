@@ -23,8 +23,8 @@
   --ds-radius: 50%;
   --money-w: 3.25rem;
   --money-h: 3.25rem;
-  --money-value: 1.375rem;
-  --money-unit: 0.6875rem;
+  --money-value: 1.75rem;
+  --money-unit: 0.75rem;
   --money-copy-step: -3px;
 }
 
@@ -94,12 +94,6 @@
   align-items: baseline;
   gap: 1px;
   line-height: 1;
-}
-
-.money-token[data-shape='coin'] .money-token__words {
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
 }
 
 .money-token__value {

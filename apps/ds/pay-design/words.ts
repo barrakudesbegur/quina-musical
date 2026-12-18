@@ -21,6 +21,9 @@ export const W = {
   cashAsk: 'Amb què pagaràs?',
   optional: 'opcional',
   exact: 'Ho tinc just',
+  /** comandes's line before a tap (BillsPicker, 585b144) and with «Ho tinc just». */
+  cashWhy: 'Així et portem el canvi.',
+  exactLine: 'Just, sense canvi',
   terminalLine: 'Et portem el datàfon.',
   orderPay: 'Demanar i pagar',
   total: 'Total',

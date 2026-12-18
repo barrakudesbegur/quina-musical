@@ -50,7 +50,8 @@
 
   const uid = $props.id();
   const group = $derived(name ?? `option-tabs-${uid}`);
-  const hasSplit = $derived(split !== null && split > 0 && split < options.length);
+  /** The folder look keeps its tabs evenly spaced (the user, 18 Dec: "no need to add extra space between the tab groups"). */
+  const hasSplit = $derived(look !== 'folder' && split !== null && split > 0 && split < options.length);
   /** The grid's column of option i (1-based), after the split's own column. */
   const columnOf = (i: number): number => i + 1 + (hasSplit && split !== null && i >= split ? 1 : 0);
   const columns = $derived(
