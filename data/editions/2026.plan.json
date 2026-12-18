@@ -332,7 +332,7 @@
         {
           "title": "Lot de productes",
           "detail": null,
-          "sponsorId": "pet-love",
+          "sponsorId": "perruqueria-canina-claudia-caballero",
           "image": null,
           "headline": false
         },
@@ -1321,8 +1321,8 @@
       "logo": "/media/f2ac247e75f434082dfecb7524feb546.png"
     },
     {
-      "id": "pet-love",
-      "name": "Pet Love",
+      "id": "perruqueria-canina-claudia-caballero",
+      "name": "Perruqueria Canina Clàudia Caballero",
       "logo": "/media/0c372d1da512ee1d06aa18dc13124eb1.png"
     },
     {
