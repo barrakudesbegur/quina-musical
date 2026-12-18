@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D635**, **U306**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D636**, **U306**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -24,9 +24,9 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
 
 ## Now (18 Dec, 8:25 pm on the Mac): Mac app 0.1.32 and cloud f5cb98bf are live; «Com pagues?» waits for the user's pick
 
-- **Live:** cloud `f5cb98bf` from 9c4e058d; Mac app 0.1.32 (appcast → mac-v0.1.32). This laptop and the user's sister's spare must update («Cerca actualitzacions…»); THEN upload the plan with `"repertoire": "2026"` (data/editions/2026.plan.json has it; `npm run edition -- upload … --repertoire 2026` preview, then `--yes`): older apps refuse a plan with the key.
+- **Live:** cloud `34bd62d2` from 9c4e058d (rebuilt: `f5cb98bf` had served the previous build's player, without the countdown; `npm run deploy` doesn't build, memory feedback-deploy-builds-first); Mac app 0.1.32 (appcast → mac-v0.1.32). This laptop and the user's sister's spare must update («Cerca actualitzacions…»); THEN upload the plan with `"repertoire": "2026"` (data/editions/2026.plan.json has it; `npm run edition -- upload … --repertoire 2026` preview, then `--yes`): older apps refuse a plan with the key.
 - **Built today after 6:35 pm:** D630 the standalone «Cançons» (pages served by the app, saves append-only in the cloud + the Mac's journal; agents: `npm run edition -- review pull`); D631 no lost work (plan history by bursts, hourly R2 backups, Admin «Historial», .bak for Mac settings); D633/D634 the Mac app / Admin / console split (Q14 b, Q15–Q21 as recommended; the resume code stays per round); countdowns in days and months; D565's auto-reload checked live (a held page reloaded the second the deploy finished).
-- **Held, not merged:** the «Com pagues?» redesign. comandes's structure is built in worktree `pay-redesign` (e29524d6, 67d39ce8, eb1e1466) but the user said it doesn't match our style; three looks in our style are in worktree `pay-design` (a6536282, 5b26b328; new packages/ui components OptionTabs, Tray, ListRow, CardFace, MoneyToken, TotalLine). Page: https://claude.ai/artifact/G7AaBZ6LE7ByW8FXzidY16. **Q22 open: A boxed, B no box (recommended), C console tabs.** After the pick: apply it to pay-redesign's flow, gate, deploy (cloud only).
+- **Held, not merged:** the «Com pagues?» redesign. comandes's structure is built in worktree `pay-redesign` (e29524d6, 67d39ce8, eb1e1466) but the user said it doesn't match our style; three looks in our style are in worktree `pay-design` (a6536282, 5b26b328; new packages/ui components OptionTabs, Tray, ListRow, CardFace, MoneyToken, TotalLine). Page: https://claude.ai/artifact/G7AaBZ6LE7ByW8FXzidY16. **Q22 answered: C, with B's total (D635)**: being built in worktree `pay-c` (pay-redesign's three commits + pay-design's two + the real screens); then gate, build, deploy (cloud only). Tell comandes: the Amex card face shows white bars (the user: "probably comandes app too").
 - **Open questions:** Q22; U304 (hook categories); U305 (prizes: Begu.u, Styl/Sals de Mar/Salut 360, S&S).
 - **The hooks worktree** keeps its dev server on 5180 for development; the user now reviews from the Mac app's «Cançons» (0 of 135 approved).
 
