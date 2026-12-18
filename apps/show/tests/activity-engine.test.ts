@@ -13,7 +13,8 @@ import { ActivityRecorder, VOLUME_SETTLE_MS, senderLabel } from '../engine/src/r
 import { RelayActivity } from '../relay/activity.ts';
 import { ActivityLog } from '../night/activity-log.ts';
 import type { Effect } from '../engine/src/show/show.ts';
-import { setup, type SetupOptions } from './support/harness.ts';
+import { allCards, setup, type SetupOptions } from './support/harness.ts';
+import { nightPlan2026 } from './support/night-run.ts';
 
 type Row = { kind: string } & Record<string, unknown>;
 
@@ -143,6 +144,44 @@ dataTest('Aguanta and Parlem are state changes with how long they lasted; Back c
   assert.ok(r.of('state.changed').some((row) => row.field === 'status' && row.from === 'transition'));
 });
 
+dataTest("the night's forecast: a sample at each landing and scene change, else once a minute; Auto's steer as it moves; the presenters' Pace and auto-advance switches with how long they lasted", () => {
+  const r = recorded({ cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false, settings: { autoAdvance: true } });
+  r.h.show.setPlan(nightPlan2026(r.h.env.nowMs() - 20 * 60_000)); // twenty minutes late
+  r.send('unlock', { from: null });
+  r.send('roundIntro', {}, { number: 1, kind: 'normal' });
+  r.send('newRound', {}, { number: 1, kind: 'normal' });
+  r.until(() => r.h.show.scene === 'play');
+  r.send('next', { via: 'tap' });
+  r.until(() => r.h.show.position === 3 && r.h.show.status === 'playing', 300);
+  const samples = r.of('schedule.sampled');
+  assert.ok(samples.filter((row) => row.reason === 'landing').length >= 4, 'one at each landing');
+  assert.ok(samples.some((row) => row.reason === 'scene'), 'and at each scene change');
+  const last = samples.at(-1)!;
+  const night = last.night as { targetEndMs: number; steeredEndMs: number; public: { rounds: unknown[]; endMs: number }; steer: { paceFactor: number } };
+  assert.equal(night.targetEndMs, r.h.show.nightTargetMs());
+  assert.equal(night.public.rounds.length, 11, 'the rounds to come');
+  assert.deepEqual([typeof last.learned, typeof last.gameEndMs, typeof last.roundDriftSec, last.phase, last.position, last.paceAuto], ['object', 'number', 'number', r.h.show.phaseName(), 3, true]);
+  // Late: Auto speeds the normal songs up.
+  const steered = r.of('schedule.steered');
+  assert.ok(steered.length >= 1 && (steered.at(-1)!.paceFactor as number) < 1, JSON.stringify(steered));
+  // Nothing landing: one sample a minute (here Aguanta, held for 3 minutes).
+  r.send('hold', { via: 'wii' }, { on: true, duck: false });
+  const before = r.of('schedule.sampled').length;
+  r.tick(180_000);
+  const timed = r.of('schedule.sampled').slice(before);
+  assert.ok(timed.length >= 2 && timed.length <= 4 && timed.every((row) => row.reason === 'timer'), timed.map((row) => row.reason).join());
+  r.send('hold', { via: 'wii' }, { on: false });
+  // A Pace by hand and the auto-advance off: state changes with how long the one before lasted; no steer then.
+  r.send('setPace', { via: 'tap' }, { pace: 18 });
+  r.send('setGame', { via: 'tap' }, { autoAdvance: false });
+  r.tick(5000);
+  r.send('setGame', { via: 'tap' }, { autoAdvance: true });
+  const fields = r.of('state.changed').filter((row) => row.field === 'paceAuto' || row.field === 'autoAdvance');
+  assert.deepEqual(fields.map((row) => [row.field, row.from, row.to]), [['paceAuto', true, false], ['autoAdvance', true, false], ['autoAdvance', false, true]]);
+  assert.ok((fields[2].msInPrevious as number) >= 5000);
+  assert.equal(r.of('schedule.steered').at(-1)?.paceFactor, null, 'by hand: Auto no longer steers');
+});
+
 dataTest("a volume drag is one row with its last value; a pad's keep-alive and the shakes of a held effect write none", () => {
   const r = recorded({ settings: { autoAdvance: false } });
   r.send('unlock', { from: null });
@@ -204,8 +243,12 @@ dataTest('the rows pass the reader\'s check, written by the laptop\'s writer', (
 test("engine.health: a change of its states is a row, and a sample once a minute", () => {
   const rows: Row[] = [];
   let mono = 0;
-  const recorder = new ActivityRecorder({ write: (fields) => void rows.push(fields) }, { mono: () => mono });
-  const show = { gameId: 'g-1', journalSeq: 7, audioStall: null, scene: 'play', status: 'playing', roundInJournal: true, round: { number: 1, kind: 'normal' }, position: 3, game: { pace: 30, autoAdvance: true, phaseOverride: null }, hold: null, pause: null, suspense: null, sceneTalk: false, checkParlem: false, musicAlert: null, timers: { autoAt: null }, pending: null };
+  // The health rows only (the forecast's minute sample comes with them: tests/night.test.ts).
+  const recorder = new ActivityRecorder({ write: (fields) => void (String(fields.kind).startsWith('health.') && rows.push(fields)) }, { mono: () => mono });
+  const show = {
+    gameId: 'g-1', journalSeq: 7, audioStall: null, scene: 'play', status: 'playing', roundInJournal: true, round: { number: 1, kind: 'normal' }, position: 3, game: { pace: 30, paceLocked: true, autoAdvance: true, phaseOverride: null }, hold: null, pause: null, suspense: null, sceneTalk: false, checkParlem: false, musicAlert: null, timers: { autoAt: null }, pending: null,
+    schedule: () => ({ roundEndMs: 0, gameEndMs: 0, roundDriftSec: 0, gameDriftSec: null, night: null }), steering: () => false, steer: 0, nudge: 1, steeredBreak: null, phaseName: () => 'early', nightTargetMs: () => null,
+  };
   recorder.begin(show as never, null);
   const health = (extra: Record<string, unknown> = {}) => ({ v: 1, type: 'engine.health', atMs: 1, contextState: 'running', decodedMB: 400, rssMB: 600, memoryOver: false, pagedOut: false, output: { sink: 'default', lost: false, underrunEvents: 0 }, ...extra });
   recorder.health(health());

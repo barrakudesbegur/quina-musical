@@ -12,6 +12,8 @@
 //   that it was asked) nor a song before it is heard (`transition.planned` is written as its Spin starts).
 import { activityCommandFields, reqIdVia, type ActivityShowContext, type CommandVia } from '@quina/protocol';
 import type { Effect, EffectOf, Show } from '../show/show.ts';
+import { NIGHT } from '../config.ts';
+import { steerFactor } from '../plan/night.ts';
 
 /** Where the rows go (night/activity-log.ts's ActivityLog in the show process). Writing must never throw. */
 export interface ActivitySink {
@@ -71,8 +73,11 @@ interface Observed {
   autoAt: number | null;
   /** A Next waiting for its song to decode (or the Shuffle to end). */
   pending: { reqId: string | null } | null;
+  /** The auto-advance on, and «Auto»'s Pace (false: a Pace picked by hand): how long the presenters ran without them. */
+  autoAdvance: boolean;
+  paceAuto: boolean;
 }
-const STATE_FIELDS = ['scene', 'status', 'held', 'paused', 'suspense', 'phaseOverride', 'musicAlert'] as const;
+const STATE_FIELDS = ['scene', 'status', 'held', 'paused', 'suspense', 'phaseOverride', 'musicAlert', 'autoAdvance', 'paceAuto'] as const;
 type StateField = (typeof STATE_FIELDS)[number];
 
 /** Aguanta (the song at full volume, nothing advancing) or Parlem (ducked under the voices), as the consoles name them. */
@@ -93,6 +98,8 @@ function observe(show: Show): Observed {
     musicAlert: show.musicAlert?.kind ?? null,
     autoAt: show.timers.autoAt,
     pending: show.pending ? { reqId: show.pending.reqId } : null,
+    autoAdvance: show.game.autoAdvance,
+    paceAuto: !show.game.paceLocked,
   };
 }
 
@@ -185,6 +192,9 @@ export class ActivityRecorder {
   private lastHealth: Record<string, unknown> | null = null;
   private lastUnderrunMono: number | null = null;
   private lastSampleMono: number | null = null;
+  /** `schedule.sampled`'s last row (mono ms), and the steer `schedule.steered` last told. */
+  private lastScheduleMono: number | null = null;
+  private lastSteer: { factor: number | null; breakRound: number | null } | null = null;
 
   constructor(sink: ActivitySink, options: ActivityRecorderOptions = {}) {
     this.sink = sink;
@@ -276,7 +286,9 @@ export class ActivityRecorder {
     const prev = this.prev;
     if (!show || !prev) return;
     const run = this.cause;
+    let landed = false;
     for (const e of effects) {
+      if (e.type === 'landed') landed = true;
       switch (e.type) {
         case 'journal':
           run?.journalSeqs.push(e.entry.seq);
@@ -298,7 +310,48 @@ export class ActivityRecorder {
       }
       if (run && !run.acted && e.type !== 'reject' && e.type !== 'journal' && !(e.type === 'emit' && (e.message.type === 'state' || e.message.type === 'command.rejected' || e.message.type === 'journal.entry'))) run.acted = true;
     }
+    const sceneChanged = prev.scene !== show.scene;
     this.stateChanged(show, prev);
+    this.schedule(show, landed ? 'landing' : sceneChanged ? (show.scene === 'interval' ? 'break' : 'scene') : null);
+  }
+
+  /**
+   * The night's forecast for the analysis (the user, 18 Dec 2026: "save snapshots of our predictions throigh the actual
+   * game night"): `schedule.sampled` at each landing, each scene change, each Break's start, else every
+   * NIGHT.sampleEverySec; `schedule.steered` when Auto's steer moves materially (its Pace factor by 0.02 or more since the
+   * last row, or a Break's countdown chosen). Never per tick: a run that is none of these costs a clock read.
+   */
+  private schedule(show: Show, reason: 'landing' | 'scene' | 'break' | 'timer' | null): void {
+    const mono = this.mono();
+    const due = reason ?? (this.lastScheduleMono == null || mono - this.lastScheduleMono >= NIGHT.sampleEverySec * 1000 ? 'timer' : null);
+    if (due) {
+      this.lastScheduleMono = mono;
+      const s = show.schedule();
+      this.write({
+        kind: 'schedule.sampled', reason: due,
+        roundEndMs: Math.round(s.roundEndMs), gameEndMs: Math.round(s.gameEndMs), roundDriftSec: Math.round(s.roundDriftSec), gameDriftSec: s.gameDriftSec == null ? null : Math.round(s.gameDriftSec),
+        night: s.night ?? null, learned: s.night?.learned ?? null,
+        pace: show.game.pace, paceAuto: !show.game.paceLocked, nudge: round3(show.nudge), steer: round3(show.steer), phase: show.phaseName(),
+        round: show.round.number, roundKind: show.round.kind, position: show.position, scene: show.scene,
+      });
+    }
+    const factor = show.steering() ? round3(steerFactor(show.steer)) : null;
+    const breakRound = show.steeredBreak?.round ?? null;
+    const last = this.lastSteer;
+    const moved = !last || (factor == null) !== (last.factor == null) || (factor != null && last.factor != null && Math.abs(factor - last.factor) >= 0.02);
+    const breakChosen = breakRound != null && breakRound !== last?.breakRound;
+    if (!last && factor == null && !breakChosen) {
+      this.lastSteer = { factor, breakRound };
+      return;
+    }
+    if (moved || breakChosen) {
+      this.lastSteer = { factor: moved ? factor : last!.factor, breakRound };
+      this.write({
+        kind: 'schedule.steered', what: breakChosen ? 'break' : 'pace', paceFactor: factor, steer: round3(show.steer), from: last?.factor ?? null,
+        ...(breakChosen ? { breakAfterRound: breakRound, breakSec: show.steeredBreak!.sec, plannedSec: show.steeredBreak!.plannedSec } : {}),
+        targetEndMs: show.nightTargetMs(),
+      });
+    }
   }
 
   /** A transition's plan, as its Spin starts: how it was asked for is kept for its landing. */
@@ -446,6 +499,8 @@ export class ActivityRecorder {
       this.lastSampleMono = mono;
       this.write({ kind: 'health.sampled', ...fields, audioStalled: states.audioStalled });
     }
+    // The forecast's minute sample also comes with the health report (every 5 s), whatever else runs.
+    this.schedule(this.show, null);
   }
 
   /** One row, with the Game, its journal's last seq and the show's place (unless the row brings its own). */

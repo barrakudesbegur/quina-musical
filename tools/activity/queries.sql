@@ -83,7 +83,8 @@ GROUP BY ALL
 ORDER BY game_id, round NULLS FIRST;
 
 -- Each kind of state change, and how long the state it left had lasted (msInPrevious): Aguanta and Parlem apart, Pausa,
--- Suspense, scenes, statuses. The engine names the changed state in `field` (scene, status, held, paused, suspense, phaseOverride, musicAlert).
+-- Suspense, scenes, statuses. The engine names the changed state in `field` (scene, status, held, paused, suspense, phaseOverride, musicAlert,
+-- autoAdvance, paceAuto: false while a Pace picked by hand plays).
 SELECT
   coalesce(j->>'what', j->>'field', j->>'state', '?') AS what,
   j->>'from' AS "from",
@@ -225,3 +226,82 @@ SELECT at_ts, src, kind, j
 FROM activity
 WHERE kind IN ('health.changed', 'show.crashed', 'show.restarted', 'link.restarted', 'remote.dropped')
 ORDER BY at_ts;
+
+-- The night's forecast against what happened (schedule.sampled, the user on 18 Dec 2026: "save snapshots of our
+-- predictions"): each sample's end (the console's, with the steer as it stood; the phones'; the target) against the
+-- night's real end (the journal's move to `after`), by how long before it. + = it said later than it was.
+WITH real_end AS (
+  SELECT game_id, max(at_ms) AS end_ms FROM journal WHERE kind = 'scene.changed' AND j->>'scene' = 'after' GROUP BY ALL
+)
+SELECT
+  a.game_id, a.at_ts, CAST(a.j->>'round' AS INTEGER) AS round, a.j->>'scene' AS scene, a.j->>'reason' AS reason,
+  round((r.end_ms - a.at_ms) / 60000, 1) AS min_to_end,
+  round((CAST(a.j->'night'->>'steeredEndMs' AS DOUBLE) - r.end_ms) / 60000, 1) AS console_err_min,
+  round((CAST(a.j->'night'->'public'->>'endMs' AS DOUBLE) - r.end_ms) / 60000, 1) AS phones_err_min,
+  round((CAST(a.j->'night'->>'targetEndMs' AS DOUBLE) - r.end_ms) / 60000, 1) AS target_err_min,
+  CAST(a.j->'night'->'steer'->>'paceFactor' AS DOUBLE) AS pace_factor,
+  CAST(a.j->'learned'->>'slotFactor' AS DOUBLE) AS learned_slot_factor
+FROM activity a JOIN real_end r USING (game_id)
+WHERE a.kind = 'schedule.sampled'
+ORDER BY a.game_id, a.at_ts;
+
+-- The forecast's error per round (the same samples): how far off its end was, on average and at worst, while each round
+-- (and the Break after it) went on.
+WITH real_end AS (
+  SELECT game_id, max(at_ms) AS end_ms FROM journal WHERE kind = 'scene.changed' AND j->>'scene' = 'after' GROUP BY ALL
+), err AS (
+  SELECT a.game_id, CAST(a.j->>'round' AS INTEGER) AS round,
+    (CAST(a.j->'night'->>'steeredEndMs' AS DOUBLE) - r.end_ms) / 60000 AS console_min,
+    (CAST(a.j->'night'->'public'->>'endMs' AS DOUBLE) - r.end_ms) / 60000 AS phones_min
+  FROM activity a JOIN real_end r USING (game_id)
+  WHERE a.kind = 'schedule.sampled' AND (a.j->>'night') IS NOT NULL AND (a.j->>'night') <> 'null'
+)
+SELECT game_id, round, count(*) AS samples,
+  round(avg(abs(console_min)), 1) AS console_mae_min, round(avg(console_min), 1) AS console_bias_min, round(max(abs(console_min)), 1) AS console_worst_min,
+  round(avg(abs(phones_min)), 1) AS phones_mae_min, round(avg(phones_min), 1) AS phones_bias_min
+FROM err
+GROUP BY ALL
+ORDER BY ALL;
+
+-- The presenters' corrections per round (the user: "track on what moments the presenters did more holds or skips"):
+-- Aguanta/Parlem and Pausa (how many, how long), Back, taps more than a second before the auto-advance was due, Paces
+-- picked by hand, the auto-advance switched, a Break's end moved. A round's Break counts with it (ctx.round).
+SELECT
+  game_id, CAST(ctx->>'round' AS INTEGER) AS round,
+  count(*) FILTER (WHERE kind = 'state.changed' AND j->>'field' = 'held' AND j->>'to' IS NOT NULL AND coalesce(j->>'reason', '') <> 'claim') AS holds_not_claims,
+  count(*) FILTER (WHERE kind = 'state.changed' AND j->>'field' = 'held' AND j->>'reason' = 'claim') AS claims_held,
+  round(sum(CAST(j->>'msInPrevious' AS DOUBLE)) FILTER (WHERE kind = 'state.changed' AND j->>'field' = 'held' AND j->>'from' IS NOT NULL) / 1000) AS held_s_with_checks,
+  count(*) FILTER (WHERE kind = 'state.changed' AND j->>'field' = 'paused' AND j->>'to' = 'true') AS pausas,
+  round(sum(CAST(j->>'msInPrevious' AS DOUBLE)) FILTER (WHERE kind = 'state.changed' AND j->>'field' = 'paused' AND j->>'from' = 'true') / 1000) AS paused_s,
+  count(*) FILTER (WHERE kind = 'song.undone') AS backs,
+  count(*) FILTER (WHERE kind = 'song.landed' AND j->>'trigger' = 'command' AND CAST(j->>'autoDueInMs' AS DOUBLE) > 1000) AS early_taps,
+  round(median(CAST(j->>'autoDueInMs' AS DOUBLE)) FILTER (WHERE kind = 'song.landed' AND j->>'trigger' = 'command' AND CAST(j->>'autoDueInMs' AS DOUBLE) > 1000) / 1000, 1) AS early_by_s,
+  count(*) FILTER (WHERE kind = 'command.handled' AND j->>'cmd' = 'setPace' AND j->>'outcome' = 'applied') AS pace_changes,
+  count(*) FILTER (WHERE kind = 'state.changed' AND j->>'field' = 'autoAdvance') AS auto_advance_switches,
+  count(*) FILTER (WHERE kind = 'command.handled' AND j->>'cmd' = 'intervalEnd' AND j->>'outcome' = 'applied') AS break_ends_moved
+FROM activity
+WHERE src = 'engine'
+GROUP BY ALL
+ORDER BY ALL;
+
+-- The steering applied (schedule.steered): each move of Auto's Pace factor (by 0.02 or more) and each Break countdown it
+-- chose, against the planned one; with the round and scene it happened in.
+SELECT
+  game_id, at_ts, CAST(ctx->>'round' AS INTEGER) AS round, ctx->>'scene' AS scene, j->>'what' AS what,
+  CAST(j->>'from' AS DOUBLE) AS from_factor, CAST(j->>'paceFactor' AS DOUBLE) AS pace_factor,
+  CAST(j->>'breakAfterRound' AS INTEGER) AS break_after_round, CAST(j->>'breakSec' AS INTEGER) AS break_s, CAST(j->>'plannedSec' AS INTEGER) AS planned_s
+FROM activity
+WHERE kind = 'schedule.steered'
+ORDER BY game_id, at_ts;
+
+-- What the forecast learned, as each round ended (the last sample of each round): the slots' factor, the Line's stop, the
+-- Check, the Celebration, the intro, the Breaks' overrun and the stops, against the allowances it started from.
+SELECT game_id, round, at_ts, learned
+FROM (
+  SELECT game_id, CAST(j->>'round' AS INTEGER) AS round, at_ts, j->'learned' AS learned,
+    row_number() OVER (PARTITION BY game_id, CAST(j->>'round' AS INTEGER) ORDER BY at_ms DESC) AS k
+  FROM activity
+  WHERE kind = 'schedule.sampled'
+)
+WHERE k = 1
+ORDER BY game_id, round;

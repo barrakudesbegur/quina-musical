@@ -66,10 +66,12 @@ the last page). People and the laptop's service token may read it.
 | `song.landed` | each landing | round, position, songId, trigger `command`/`auto` (autoReason `timer`/`runOut`)/`suspenseAuto` (a Suspense let go after its 30 s), delayed (the press waited for its song to decode), reqId, via, msSincePrevLanding, autoDueInMs (when auto-advance would have fired; negative if overdue), pace |
 | `transition.planned` | each transition chosen | id, recipe, name, timing (mid/late/final), landing style, blend bars and BPM, durationS, landsInS, trigger |
 | `transition.cancelled` | Back, Panic, a cancelled spin | id, why, reqId |
-| `state.changed` | scene, status, held (Aguanta/Parlem), paused (Pausa), Suspense, phase override changes | from, to, msInPrevious |
+| `state.changed` | scene, status, held (Aguanta/Parlem), paused (Pausa), Suspense, phase override, auto-advance and «Auto»'s Pace (paceAuto false: a Pace picked by hand) changes | from, to, msInPrevious |
 | `sound.played` | pads, sfx, fanfares, voices, throws, break music, sound tests | name, by (command/auto), reqId |
 | `health.changed` | the engine's health changes (context state, memory paged out, underruns, stalls) | the health fields |
 | `health.sampled` | every 60 s | the health fields, resident and decoded MB |
+| `schedule.sampled` | the night's forecast (the user, 18 Dec 2026: "save snapshots of our predictions"): at each landing, each scene change and each Break's start (`reason`: landing, scene, break), else every 60 s (`timer`) | the round's and the night's ends and Drifts (roundEndMs, gameEndMs, roundDriftSec, gameDriftSec), `night` (ScheduleInfo.night: the target, the steered end, the steer, the phones' timetable), `learned` (NightLearned), pace, paceAuto, nudge, steer, phase, round, roundKind, position, scene |
+| `schedule.steered` | «Auto»'s steer moves its Pace factor by 0.02 or more, or chooses a Break's countdown | what (pace, break), paceFactor (null: Auto doesn't steer, a Pace by hand), from, steer, breakAfterRound, breakSec, plannedSec, targetEndMs |
 
 ### Relay (`src: 'relay'`)
 
@@ -125,11 +127,17 @@ writes `data/out/activity/<date>/` with `activity.ndjson` (laptop files merged w
 out) and `queries.sql` (this folder's), a starting set of
 DuckDB queries (`duckdb -c ".read queries.sql"`): songs per round by trigger and via, the auto-advance override rate,
 time in Hold/Parlem/Pausa, claims and check times, transitions used, refused commands, phones over the night, the
-printed QRs opened (per code and kind, and per half hour), health problems. Write and check the queries against the 22 Dec rehearsal's log.
+printed QRs opened (per code and kind, and per half hour), health problems, and the night's forecast: each sample's end
+against the real one (and per round), the presenters' corrections per round (Aguanta/Parlem and Pausa with their
+durations, Back, early taps, Paces by hand, the auto-advance switched, Break ends moved: frequent corrections may say
+the steer isn't what they needed, read with the whole night's context), the steering applied and what the forecast
+learned as each round ended. Write and check the queries against the 22 Dec rehearsal's log.
 
 ## Volume
 
-About 5–10k laptop rows a night (2–5 MB). The cloud adds about 300 rows (one gauge a minute), one per printed QR
+About 5–10k laptop rows a night (2–5 MB); the night's forecast adds about 700 (`schedule.sampled` at each of about 550
+landings and 70 scene changes, a minute's ones only where nothing else wrote one, about 1 KB each) and a few dozen
+`schedule.steered`. The cloud adds about 300 rows (one gauge a minute), one per printed QR
 opened (a few hundred), plus the laptop's uploads: a few thousand rows against the free plan's 100k a day. Nothing is
 written per frame, per tick or per feed message; volume drags are recorded as their settled value (as the journal
 does).
