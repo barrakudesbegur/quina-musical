@@ -663,8 +663,8 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
       stored-credential rules), sent only while none is kept. Never under Bizum;
     - «Datàfon»: «Et portem el datàfon.» (a pickup at the bar: «Amb targeta, a la barra.»);
     - «Efectiu»: «Amb què pagaràs?» with an «Opcional» pill (`CashPicker`), the drawing the button (D632): the notes
-      5, 10, 20, 50 € in the ECB's colours with a frame, a round window and the value in white; the coins 0,50, 1,
-      2 € as 48 px gold and silver circles; then «Ho tinc just». A tap adds one, a «×2» badge at its top right; a small
+      5, 10, 20, 50 € in the ECB's colours symmetric, a lighter bar down each side and the value centred in white; the coins 0,50, 1,
+      2 € as 52 px gold and silver circles, the value as the coin says it («2» over «€», «50» over «cent»); then «Ho tinc just». A tap adds one, a «×2» badge at its top right; a small
       «−» at its top left takes one back (a 44 px target). One line under them: «Així et portem el canvi.» before any tap, then «Portes 40 €: et
       tornem 7,50 €», «Just, sense canvi» or «Falten 2,50 €» (orange). Only the total goes (`handoverPayment: {
       method: 'cash', cashCents }`; «Ho tinc just» sends what's owed, nothing tapped `{ method: 'cash' }`); «Datàfon»

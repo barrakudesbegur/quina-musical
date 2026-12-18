@@ -2,9 +2,10 @@
   // «Amb què pagaràs?» («Opcional»; 18 Dec, comandes 142fbdc, both apps; UX.md § 4.5, § 4.7;
   // logic/handover-payment.ts): in «Efectiu»'s panel, in the Cistella and on a cash order's page until it's paid. The
   // drawing is the button, with no tile round it (D632, comandes c10bae0; the user, 18 Dec): the notes (5, 10, 20, 50 €)
-  // as 2:1 rounded rectangles in the ECB's colours (grey, red, blue, orange) with a light frame inside, a round window
-  // on the right and the value in white; the coins (0,50, 1, 2 €) as 48 px circles, gold and silver as each euro coin
-  // is, the value in dark ink. Plain shapes, never a picture of a real note (Decision ECB/2013/10). Then «Ho tinc
+  // as 2:1 rounded rectangles in the ECB's colours (grey, red, blue, orange), symmetric: a lighter bar down each side
+  // and the value in the middle in white («20» large, «€» smaller; comandes 585b144); the coins (0,50, 1, 2 €) as 52 px
+  // circles, gold and silver as each euro coin is, the value as the coin says it in dark ink («2» over «€», «50» over
+  // «cent», never «0,50»). Plain shapes, never a picture of a real note (Decision ECB/2013/10). Then «Ho tinc
   // just». A tap adds one: «×2» on a badge at its top right, a small «−» at its top left takes one back (a 44 px
   // target), and the drawing wears the gold ring. One line under them: why it's asked
   // («Així et portem el canvi.»), then the change: «Portes 40 €: et tornem 7,50 €», «Just, sense canvi», «Falten 2,50 €»
@@ -61,7 +62,7 @@
       }}
     >
       <span class="cash-picker__art" aria-hidden="true">
-        {#if note}<span class="cash-picker__value">{String(piece / 100)}</span><span class="cash-picker__euro">€</span>{:else}{amount}{/if}
+        {#if note}<span class="cash-picker__value">{String(piece / 100)}</span><span class="cash-picker__euro">€</span>{:else}<!-- As the coin says it: «2» over «€», «50» over «cent», never «0,50». --><span class="cash-picker__value">{String(piece >= 100 ? piece / 100 : piece)}</span><span class="cash-picker__unit">{piece >= 100 ? '€' : 'cent'}</span>{/if}
       </span>
     </button>
     {#if n > 0}
@@ -176,48 +177,52 @@
       outline-offset: 2px;
     }
 
-    /* A note: its colour, a frame inside its edge, a round window on the right, its value in white. */
+    /* A note, symmetric (comandes 585b144): its colour, a lighter bar down each side, its value in the middle in white. */
     .cash-picker__slot[data-kind='note'] .cash-picker__art {
+      justify-content: center;
       gap: 1px;
       inline-size: 100%;
       max-inline-size: 5.5rem;
       aspect-ratio: 2 / 1;
       box-sizing: border-box;
-      padding-inline-start: 9px;
       border-radius: 6px;
       background: var(--note);
       color: #fff;
     }
 
-    .cash-picker__slot[data-kind='note'] .cash-picker__art::before {
-      content: '';
-      position: absolute;
-      inset: 3px;
-      border: 1.5px solid rgb(255 255 255 / 0.35);
-      border-radius: 4px;
-    }
-
+    .cash-picker__slot[data-kind='note'] .cash-picker__art::before,
     .cash-picker__slot[data-kind='note'] .cash-picker__art::after {
       content: '';
       position: absolute;
-      inset-block-start: 50%;
-      inset-inline-end: 9%;
-      inline-size: 30%;
-      aspect-ratio: 1;
-      border-radius: 50%;
-      background: rgb(255 255 255 / 0.24);
-      translate: 0 -50%;
+      inset-block: 4px;
+      inline-size: 11%;
+      border-radius: 3px;
+      background: rgb(255 255 255 / 0.28);
+    }
+
+    .cash-picker__slot[data-kind='note'] .cash-picker__art::before {
+      inset-inline-start: 5px;
+    }
+
+    .cash-picker__slot[data-kind='note'] .cash-picker__art::after {
+      inset-inline-end: 5px;
     }
 
     .cash-picker__value {
       position: relative;
-      font-size: 1.25rem;
+      font-size: 1.375rem;
       line-height: 1;
     }
 
     .cash-picker__euro {
       position: relative;
-      font-size: 0.8125rem;
+      font-size: 0.875rem;
+    }
+
+    .cash-picker__unit {
+      font-size: 0.6875rem;
+      font-weight: 800;
+      line-height: 1;
     }
 
     /* The ECB's colours, the same whatever the theme. */
@@ -239,15 +244,16 @@
 
     /* A coin: round, gold and silver as each euro coin is, its value in dark ink. */
     .cash-picker__slot[data-kind='coin'] .cash-picker__art {
+      flex-direction: column;
       justify-content: center;
-      inline-size: 48px;
-      block-size: 48px;
+      inline-size: 52px;
+      block-size: 52px;
       border-radius: 50%;
       box-shadow:
         0 2px 0 rgb(10 14 38 / 0.45),
         inset 0 -2px 0 rgb(59 45 11 / 0.18);
       color: #3b2d0b;
-      font-size: 0.75rem;
+      line-height: 1;
     }
 
     [data-piece='200'] .cash-picker__art {
