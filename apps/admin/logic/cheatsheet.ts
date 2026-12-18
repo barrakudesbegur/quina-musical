@@ -2,18 +2,15 @@
 // prizes first) with their sponsors, the sponsors no prize names (money donors: every sponsor is thanked),
 // the claim and special-round rules from the plan, and the fixed parts (the laptop's Plan B keys, the Wii
 // remote reminder, the setup checklist) passed in as copy. Pure, so the console can show the same content
-// (one round's prizes during the Interval) and Admin prints all of it.
-// Proposed for ui/ (rules + words) once the console needs it.
+// (one round's prizes during the Interval) and Admin prints all of it. What the console's «Guió de la nit» shares with
+// it (the Plan B keys, the special round's rules, the money-only sponsors) comes from packages/ui/night-sheet.ts (D634).
 import { winKindsOf } from '@quina/protocol';
 import { prizeBundleOf, roundTitle, sponsorOf, splitBundle, type GamePlan, type Prize, type RoundPlan } from '../../../packages/ui/plan.ts';
 import type { WinKind } from '../../../packages/ui/flow.ts';
 import { CA } from '../../../packages/ui/i18n/ca.ts';
+import { moneySponsorNames, specialRoundRules, type ShowKey } from '../../../packages/ui/night-sheet.ts';
 
-export interface ShowKey {
-  /** The key(s) as printed on the sheet ("→ / Retorn"). */
-  keys: string;
-  action: string;
-}
+export type { ShowKey };
 
 /** The parts of the sheet that don't come from the plan. */
 export interface CheatSheetCopy {
@@ -93,13 +90,12 @@ export function cheatRound(plan: GamePlan, round: RoundPlan): CheatRound {
 export function cheatSheetModel(plan: GamePlan | null, copy: CheatSheetCopy): CheatSheetModel {
   const rounds = plan ? plan.rounds.map((r) => cheatRound(plan, r)) : [];
   const hasSpecialRound = rounds.some((r) => r.special);
-  const named = new Set(plan ? plan.rounds.flatMap((r) => [...r.line, ...r.bingo]).map((p) => p.sponsorId) : []);
   return {
     title: plan?.title || CA.gameTitle,
     rounds,
-    otherSponsors: plan ? plan.sponsors.filter((s) => !named.has(s.id)).map((s) => s.name) : [],
+    otherSponsors: moneySponsorNames(plan),
     claimRules: plan ? [...plan.cheatSheet.claimRules] : [],
-    specialRoundRules: plan && hasSpecialRound ? [...plan.cheatSheet.specialRoundRules] : [],
+    specialRoundRules: specialRoundRules(plan),
     hasSpecialRound,
     keys: copy.keys,
     wiiReminder: copy.wiiReminder,

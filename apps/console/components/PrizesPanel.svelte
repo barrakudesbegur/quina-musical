@@ -13,12 +13,14 @@
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import PrizeList from './PrizeList.svelte';
+  import { specialRoundRules } from '../../../packages/ui/night-sheet.ts';
 
   const model = getConsole();
   const snap = $derived(model.show.state);
   const round = $derived(snap ? (roundOnScreen(snap, model.plan)?.number ?? outOfPlayOf(snap, model.plan)?.previous ?? 1) : 1);
   const planned = $derived(roundPrizes(model.plan, round));
-  const rules = $derived(model.plan?.cheatSheet ?? null);
+  /** The special round's rules, as the printed Xuleta has them (packages/ui/night-sheet.ts, D634). */
+  const rules = $derived(specialRoundRules(model.plan));
   const special = $derived(planned.status === 'ok' && planned.prizes.kind === 'special');
   const reveal = $derived(prizeRevealOf(model.plan, model.show.state, round));
 </script>
@@ -40,11 +42,11 @@
     <PrizeList {round} />
   </section>
 
-  {#if rules && special && rules.specialRoundRules.length}
+  {#if special && rules.length}
     <section class="prizes-tab__section">
       <h3 class="panel__label">{S.cheatSheet.specialRules}</h3>
       <ul class="rule-list">
-        {#each rules.specialRoundRules as rule, i (i)}<li>{rule}</li>{/each}
+        {#each rules as rule, i (i)}<li>{rule}</li>{/each}
       </ul>
     </section>
   {/if}

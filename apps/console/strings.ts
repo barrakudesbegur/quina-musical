@@ -7,6 +7,7 @@ import type { AutoSound, BreakSet, MusicSet, PhaseName, RejectReason, ShowStatus
 import { CA } from '../../packages/ui/i18n/ca.ts';
 import { formatMinutes } from '../../packages/rules/time.ts';
 import { roundShortTitle, roundTitle } from '../../packages/ui/plan.ts';
+import { SHOW_KEYS } from '../../packages/ui/night-sheet.ts';
 import type { AnyCommandName, CelebrationMusic, ClaimStatus, WinKind } from '../../packages/ui/flow.ts';
 import type { HeaderChip, LinkName, LinkState } from './logic/status.ts';
 import type { RecoveryNotice } from './logic/pace-panel.ts';
@@ -734,18 +735,8 @@ export const S = {
     keys: 'Tecles del portàtil (pla B)',
   },
 
-  /** The laptop's Plan B keys, from the mixer README's "Show keys"; not its debug keys, D and H (whats-left 7.2). */
-  showKeys: [
-    { keys: '→ / Retorn', action: 'Següent (no durant el suspens ni amb un teclat obert; durant Aguanta, l\'acaba)' },
-    { keys: '←', action: 'Enrere' },
-    { keys: 'Espai', action: 'Parlem / Reprèn' },
-    { keys: 'S', action: 'Suspens' },
-    { keys: 'Esc', action: 'Pànic' },
-    { keys: '+ / −', action: 'Ritme ±1 s' },
-    { keys: 'A', action: 'Avança sol' },
-    { keys: '0–4', action: 'Fase: automàtica, inici, mig, tardana, final' },
-    { keys: '[ / ]', action: 'Desfasament de pantalla ±5 ms' },
-  ] as const,
+  /** The laptop's Plan B keys: the printed Xuleta's too (packages/ui/night-sheet.ts, D634). */
+  showKeys: SHOW_KEYS,
 
   sounds: {
     stingers: 'Fanfares',

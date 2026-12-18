@@ -4,6 +4,7 @@ import type { ShowStatus, WinKind } from '@quina/protocol';
 import { CA } from '../../packages/ui/i18n/ca.ts';
 import { roundTitle, type CheatSheet, type PrizeReveal } from '../../packages/ui/plan.ts';
 import { printedSetupChecklist } from '../../packages/ui/setup-checklist.ts';
+import { SHOW_KEYS } from '../../packages/ui/night-sheet.ts';
 import type { CheatSheetCopy } from './logic/cheatsheet.ts';
 import type { Route } from './logic/route.ts';
 import type { StoreKind } from './data/admin-plan-store.ts';
@@ -553,22 +554,9 @@ export const DEFAULT_RULES: CheatSheet = {
   specialRoundRules: ['Només compten els cartrons especials.'],
 };
 
-/**
- * The fixed parts of the cheat sheet. The keys are the show page's (README "Show keys"); keep them in sync
- * when the engine's keys change. The show page's debug keys, D and H, aren't the night's: not listed (whats-left 7.2).
- */
+/** The fixed parts of the cheat sheet; the keys are the console's too (packages/ui/night-sheet.ts, D634). */
 export const CHEAT_SHEET_COPY: CheatSheetCopy = {
-  keys: [
-    { keys: '→ / Retorn', action: "Següent (no durant el Suspens ni amb un teclat obert; durant Aguanta, l'acaba)" },
-    { keys: '←', action: "Enrere: desfà l'última cançó" },
-    { keys: 'Espai', action: 'Parlem / Reprèn' },
-    { keys: 'S', action: 'Suspens' },
-    { keys: 'Esc', action: 'Pànic: silenci total' },
-    { keys: '+ / −', action: 'Ritme ±1 s' },
-    { keys: 'A', action: 'Avança sol sí / no' },
-    { keys: '0–4', action: 'Fase: automàtica, inicial, mitjana, avançada, final' },
-    { keys: '[ / ]', action: 'Desfasament de la pantalla ±5 ms' },
-  ],
+  keys: SHOW_KEYS,
   wiiReminder: 'El comandament de la Wii es vincula al portàtil, no a la tauleta. És opcional: la consola fa tot el que fa.',
   checklist: printedSetupChecklist(),
 };

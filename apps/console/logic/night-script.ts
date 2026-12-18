@@ -5,6 +5,7 @@
 // announcement of the doors is due, who gave only money and is thanked in which round, and the special round's rules
 // (`cheatSheet`). The claim rules («Normes per cantar») stay on Admin's printed sheet only (D414, D461). Pure.
 import { outOfPlayOf, roundOnScreen, type RoundKind, type ShowState } from '@quina/protocol';
+import { specialRoundRules } from '../../../packages/ui/night-sheet.ts';
 import { moneySponsorsByRound, quinaNumber, roundSide, type GamePlan, type RoundPlan } from '../../../packages/ui/plan.ts';
 import { roundCardType } from '@quina/protocol';
 import type { PrintedCardType } from '../../../packages/ui/data/card-types.ts';
@@ -73,7 +74,7 @@ export function nightFacts(plan: GamePlan | null, types: readonly PrintedCardTyp
       const after = plan.rounds.find((r) => r.number === t.afterRound);
       return after ? [{ after, minutes: t.minutes }] : [];
     }),
-    specialRules: plan.cheatSheet.specialRoundRules,
+    specialRules: specialRoundRules(plan),
   };
 }
 

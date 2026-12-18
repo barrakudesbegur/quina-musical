@@ -104,3 +104,13 @@ test("the printed «Abans de començar» is the Mac app's «Preparació», word 
   assert.match(CHEAT_SHEET_COPY.checklist[APP_CHECKLIST.indexOf('resumeCode')]!, /: Q__ _+$/, 'a blank for the code');
   for (const line of CHEAT_SHEET_COPY.checklist) assert.doesNotMatch(line, /menú ›/, '«menú de la consola ›» (Q1)');
 });
+
+test("the Xuleta and the console's «Guió de la nit» share one source (D634, Q20 a): the keys, the special rules, the money-only sponsors", async () => {
+  const { S: CONSOLE } = await import('../../../../console/strings.ts');
+  const { SHOW_KEYS, specialRoundRules, moneySponsorNames } = await import('../../../../../packages/ui/night-sheet.ts');
+  assert.equal(CHEAT_SHEET_COPY.keys, SHOW_KEYS);
+  assert.equal(CONSOLE.showKeys, SHOW_KEYS);
+  const plan = { rounds: [{ kind: 'normal', line: [], bingo: [] }], sponsors: [{ id: 'a', name: 'Forn', logo: null }], cheatSheet: { claimRules: [], specialRoundRules: ['Només especials.'] } } as never;
+  assert.deepEqual(specialRoundRules(plan), [], 'no special round planned: no special rules');
+  assert.deepEqual(moneySponsorNames(plan), ['Forn']);
+});
