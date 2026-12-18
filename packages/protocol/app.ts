@@ -162,9 +162,10 @@ export type AppCalibrateCommand =
 
 /**
  * The Game a start plays (D633, Q15: the start sheet is the one place that picks it): «Continua la partida», «Partida
- * nova», or one of the cloud's Games taken over (`cloud:<gameId>`: the cloud makes it current, and the show resumes it).
+ * nova», one of the cloud's Games taken over (`cloud:<gameId>`: the cloud makes it current, and the show resumes it), or
+ * a round resumed from its resume code (`code`, D634 Q21 b: the start's `code` field; the show's `resumeAt` once it is up).
  */
-export type AppStartGame = 'continue' | 'new' | `cloud:${string}`;
+export type AppStartGame = 'continue' | 'new' | 'code' | `cloud:${string}`;
 
 /** The cloud's Game a start takes over, or null. */
 export const cloudGameOf = (game: AppStartGame): string | null => (game.startsWith('cloud:') ? game.slice('cloud:'.length) || null : null);
@@ -175,7 +176,8 @@ export type AppCommand =
   | { cmd: 'prepareStep'; step: AppSetupStepId }
   | { cmd: 'stopPreparing' }
   | { cmd: 'recheck' }
-  | { cmd: 'start'; game: AppStartGame; takeOver: boolean }
+  /** `code`: the resume code typed in the start sheet, with `game: 'code'`. */
+  | { cmd: 'start'; game: AppStartGame; takeOver: boolean; code?: string }
   | { cmd: 'cancelStart' }
   | { cmd: 'retryStart' }
   /** `force`: stop without waiting for the uploads (S10's «Atura igualment»). */
@@ -189,6 +191,8 @@ export type AppCommand =
   | { cmd: 'retakeOver' }
   /** «Acaba la partida…» (D633, Q15: the Mac app ends the Game): the show's `endGame`, as a console sends it. */
   | { cmd: 'endGame' }
+  /** The resume code's banner «Torna a provar el codi» (D634): `resumeAt` again with the code the start was given. */
+  | { cmd: 'resumeCode' }
   | { cmd: 'runChecks' }
   | ({ cmd: 'setSetting' } & AppSettingChange)
   | { cmd: 'setOutput'; uid: string }
@@ -686,6 +690,8 @@ export interface AppStartSheet {
   selected: AppStartGame;
   /** The cloud's Game isn't this laptop's, or null. */
   warning: string | null;
+  /** The resume code's field (D634, Q21 b), under the radio group: typing in it picks the `code` option. */
+  code: { label: string; placeholder: string } | null;
   cancel: string;
   /** «Engegar»: sends `{cmd: 'start', game: <the chosen option>, takeOver: false}`. */
   confirm: string;

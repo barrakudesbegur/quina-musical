@@ -63,8 +63,11 @@ struct AppCommand: Codable, Equatable, Sendable {
   /// The supervisor's quit, as Sparkle's install asks for it first (Updates.swift).
   static let quit = AppCommand(["cmd": .string("quit")])
   /// The start sheet's «Engegar» (app.ts AppStartSheet.confirm).
-  static func start(game: String) -> AppCommand {
-    AppCommand(["cmd": .string("start"), "game": .string(game), "takeOver": .bool(false)])
+  /// `code`: the resume code typed in the sheet, with the `code` option (D634).
+  static func start(game: String, code: String? = nil) -> AppCommand {
+    var fields: [String: JSONValue] = ["cmd": .string("start"), "game": .string(game), "takeOver": .bool(false)]
+    if let code { fields["code"] = .string(code) }
+    return AppCommand(fields)
   }
   /// A switch in Configuració flipped (AppToggle).
   static func setSetting(_ key: String, _ value: Bool) -> AppCommand {
@@ -604,11 +607,14 @@ struct AppSettings: Codable, Equatable {
 
 struct AppStartSheet: Codable, Equatable {
   struct Option: Codable, Equatable { var game: String; var title: String; var detail: String }
+  /// The resume code's field (D634): typing in it picks the `code` option.
+  struct CodeField: Codable, Equatable { var label: String; var placeholder: String }
   var title: String
   var label: String
   var options: [Option]
   var selected: String
   var warning: String?
+  var code: CodeField?
   var cancel: String
   var confirm: String
 }

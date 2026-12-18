@@ -141,6 +141,7 @@ export function ready(): World {
     ownGame: null,
     manualResume: null,
     takeOver: null,
+    resumeCode: null,
     windows: [],
     // The night's look: no «Cançons» (the p-cancons-* fixtures have the repertoire's media).
     review: reviewFacts({ media: false }),
@@ -330,6 +331,11 @@ export const WORLDS: Record<string, () => World> = {
       { gameId: 'g-2026-12-22-assaig', seq: 402, lastAtMs: NOW - 5 * 24 * 60 * MIN, rounds: 3, current: false },
       { gameId: 'g-2026-12-20-proves', seq: 88, lastAtMs: NOW - 7 * 24 * 60 * MIN, rounds: 1, current: false },
     ];
+  }),
+  // D634, Q21 (b): a start from a resume code; the show took it (a banner for a few minutes), or refused it (no cards).
+  'p-resume-code-resumed': () => err(round(), (w) => { w.resumeCode = { round: 3, kind: 'normal', counted: 14, state: 'resumed', detail: null, atMs: NOW - MIN }; }),
+  'p-resume-code-refused': () => err(doors(), (w) => {
+    w.resumeCode = { round: 3, kind: 'normal', counted: 14, state: 'refused', detail: "Encara no hi ha cartrons en joc: afegiu-los a la consola (☰ › «Cartrons venuts») o a l'Admin (La nit)", atMs: NOW - MIN };
   }),
   'sh-calibrate': () => err(doors(), (w) => { w.calibration = { screen: 1, filmDistanceM: 12, running: true, totalMs: -13 }; }),
   'p-cancons-new': () => ({ ...ready(), review: reviewFacts() }),

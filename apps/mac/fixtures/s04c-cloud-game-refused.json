@@ -1715,11 +1715,9 @@
         "enabled": false,
         "key": null,
         "action": {
-          "do": "cmd",
-          "cmd": {
-            "cmd": "start",
-            "game": "continue",
-            "takeOver": false
+          "do": "sheet",
+          "sheet": {
+            "sheet": "start"
           }
         }
       },
@@ -1843,7 +1841,35 @@
       }
     },
     "sheets": {
-      "start": null,
+      "start": {
+        "title": "Engegar el show",
+        "label": "Quina partida",
+        "options": [
+          {
+            "game": "continue",
+            "title": "Continua la partida",
+            "detail": "Cap: en engegar, comença a «Abans de començar»"
+          },
+          {
+            "game": "new",
+            "title": "Partida nova",
+            "detail": "A «Abans de començar», sense cartrons en joc. La partida d'abans (assaig) no continua. Els mòbils guarden els cartrons."
+          },
+          {
+            "game": "code",
+            "title": "Recupera amb el codi",
+            "detail": "Sense internet ni partida en aquest portàtil: el codi de recuperació de la quina (el menú de la consola el mostra, o el paper). Cal que hi hagi els cartrons en joc."
+          }
+        ],
+        "selected": "continue",
+        "warning": null,
+        "code": {
+          "label": "Codi de recuperació",
+          "placeholder": "Q3N-4K7XM2P-17-S41"
+        },
+        "cancel": "Cancel·la",
+        "confirm": "Engegar"
+      },
       "addProjector": {
         "title": "Afegeix un projector",
         "name": {

@@ -225,3 +225,15 @@ test('a take-over the cloud refuses stops the start before the show, and says so
     await cloud.close();
   }
 });
+
+test("«Recupera amb el codi» (D634): the code's round is rebuilt on what this laptop has, so no cloud Game is copied over it", { timeout: 60_000 }, async () => {
+  const cloud = await fakeCloud();
+  try {
+    const r = await start(cloud.port, { cmd: 'start', game: 'code', takeOver: false }, 5979);
+    assert.equal(r.current, null, "the cloud's Game isn't copied");
+    assert.ok(!r.args.includes('--continue') && !r.args.includes('--fresh'), r.args.join(' '));
+    assert.deepEqual(cloud.resumes, []);
+  } finally {
+    await cloud.close();
+  }
+});

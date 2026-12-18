@@ -355,6 +355,13 @@ export const T = {
     imagesJxlDetail: 'El projector mostra el PNG, que és la mateixa imatge.',
     e11wrong: (served: string, wanted: string) => `El show serveix el repertori ${served}, no el ${wanted}.`,
     e11wrongDetail: "El pla de la nit ha canviat de repertori. Atureu el show i torneu a engegar.",
+    /** D634: the round a start's resume code named. */
+    codeSending: (round: string) => `Recuperant la ${round} amb el codi…`,
+    codeResumed: (round: string, counted: string) => `${round} recuperada amb el codi: ${counted}.`,
+    codeResumedDetail: 'Queda en espera: «Següent» a la consola quan toqui.',
+    codeRefused: (round: string) => `El show no ha acceptat el codi de la ${round}.`,
+    codeRefusedDetail: (why: string) => `${why}. Torneu-ho a provar quan estigui arreglat.`,
+    codeRetry: 'Torna a provar el codi',
     e13: 'Cap consola connectada.',
     e13Detail: 'Obriu la consola a la tauleta: Adreces › Consola a la tauleta › QR.',
     e13laptop: 'Cap consola connectada, i és sense tauleta.',
@@ -398,6 +405,11 @@ export const T = {
     stands: (place: string, agoMs: number) => `${place} · ${ago(agoMs)}`,
     /** One of the cloud's other Games, taken over (D633, Q15: Admin's «Fes-la servir al portàtil» moved here). */
     cloudGame: (agoMs: number) => `Partida del núvol · ${agoDays(agoMs)}`,
+    /** D634, Q21 (b): the resume code is typed here (the console only shows it). */
+    code: 'Recupera amb el codi',
+    codeDetail: "Sense internet ni partida en aquest portàtil: el codi de recuperació de la quina (el menú de la consola el mostra, o el paper). Cal que hi hagi els cartrons en joc.",
+    codeLabel: 'Codi de recuperació',
+    codePlaceholder: 'Q3N-4K7XM2P-17-S41',
     cloudGameDetail: (rounds: number, gameId: string) => `${rounds === 1 ? '1 quina' : `${rounds} quines`} · ${gameId}. Aquest portàtil la continua on la va deixar el núvol.`,
     confirm: 'Engegar',
   },
@@ -713,6 +725,11 @@ export const T = {
   },
 
   // ---- acks ------------------------------------------------------------------------------------------------------
+  /** The show's refusal of a start's resume code (D634), when it gives no Catalan detail of its own. */
+  resumeRefusal: (reason: string): string => (reason === 'noCardsInPlay'
+    ? "Encara no hi ha cartrons en joc: afegiu-los a la consola (☰ › «Cartrons venuts») o a l'Admin (La nit)"
+    : reason === 'busy' ? 'El show estava ocupat' : reason === 'noRelay' ? 'El show no ha respost' : `Motiu: ${reason}`),
+
   ack: {
     notNow: 'Ara no es pot: mireu l\'estat de l\'app.',
     notYet: 'Encara no funciona en aquesta versió de l\'app.',
@@ -720,6 +737,8 @@ export const T = {
     onlyQuiet: 'Només abans de començar o al descans.',
     notSetUp: 'Aquest portàtil encara no està preparat.',
     badValue: 'Aquest valor no és vàlid.',
+    /** D634: the start sheet's resume code doesn't parse. */
+    badCode: 'Aquest codi no és vàlid. Ha de ser com Q3N-4K7XM2P-17-S41.',
     lastScreen: "No es pot treure l'última pantalla.",
     noMacWiiPair: 'MacWiiPair no és a Aplicacions.',
     nothingToPrepare: "L'app ja ha fet tots els seus passos.",

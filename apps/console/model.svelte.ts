@@ -4,7 +4,7 @@
 // Futur), the Cerca tab's search, the claim pad, the finalists' pad and the Dempeus tab's finale switches, the winner
 // forms' text, and the toasts. It derives what the components need from the pure logic in logic/, and `act` is the one way commands leave
 // the console.
-import { noticeSetMessage, outOfPlayOf, roundCardType, roundSide, type CommandFields, type CommandRejected, type ResumePoint, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
+import { noticeSetMessage, outOfPlayOf, roundCardType, roundSide, type CommandFields, type CommandRejected, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
 import { createShow, type ShowStore } from '../../packages/ui/client/show.svelte.ts';
 import { nightFacts } from './logic/night-script.ts';
 import { loadCatalog, type Catalog } from '../../packages/ui/data/catalog.ts';
@@ -63,7 +63,7 @@ import { claimKind, songIndex } from './logic/show-data.ts';
 import { acceptUpcoming, forecastWins, freshUpcoming, roundSongs, shouldAskUpcoming, upcomingMoment, wantsUpcoming, type UpcomingSongs } from './logic/upcoming.ts';
 import { canSend, controlsModel, sceneContext } from './logic/scene.ts';
 import { EMPTY_TAB_MEMORY, fallenBetween, helperTabAfter, type HelperTab, type TabMemory } from './logic/standing.ts';
-import { nextSavedCode, resumeCommand } from '../../packages/rules/resume.ts';
+import { nextSavedCode } from '../../packages/rules/resume.ts';
 import { cloudView, consoleAlert, isOnline, looksUnpaired } from './logic/status.ts';
 import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
 import { noCardsWarning } from './logic/no-cards.ts';
@@ -752,11 +752,6 @@ export class ConsoleModel {
       const due = shouldResend(draft, { waiting: this.winnerSaveTimers.has(claimId), sentAtMs: this.winnerSentAt.get(claimId) ?? null, nowMs, retryMs: CONSOLE.autosave.retryMs });
       if (due) this.saveWinner(claimId);
     }
-  }
-
-  /** Plan B: resume a round by hand on this laptop (a replacement one, or after a restart). */
-  resume(point: ResumePoint): string | null {
-    return this.act('resumeAt', resumeCommand(point));
   }
 
   /** Whether `cmd` would be accepted now, as far as the console can tell (the engine has the last word). */

@@ -427,6 +427,24 @@ function stoppedBanners(w: World, s: AppStateName): AppBanner[] {
   return banners;
 }
 
+/** The start's resume code (D634), while the show runs: being applied, applied (for RESUMED_BANNER_MS), or refused with
+ * the show's reason and «Torna a provar el codi». */
+function resumeCodeBanners(w: World, s: AppStateName): AppBanner[] {
+  const c = w.resumeCode;
+  if (!c || !RUNNING.includes(s)) return [];
+  const round = roundName(c.round, c.kind);
+  if (c.state === 'sending') return [{ id: 'resume-code', level: 'warn', title: T.banner.codeSending(round), detail: '', action: null }];
+  if (c.state === 'resumed') {
+    return w.nowMs - c.atMs < RESUMED_BANNER_MS
+      ? [{ id: 'resume-code', level: 'warn', title: T.banner.codeResumed(round, songsCounted(c.counted)), detail: T.banner.codeResumedDetail, action: null }]
+      : [];
+  }
+  return [{
+    id: 'resume-code', level: 'fail', title: T.banner.codeRefused(round), detail: T.banner.codeRefusedDetail(c.detail ?? '?'),
+    action: button(T.banner.codeRetry, cmd({ cmd: 'resumeCode' }), { style: 'prominent' }),
+  }];
+}
+
 const byLevel = (banners: AppBanner[]): AppBanner[] => banners.map((b, i) => ({ b, i })).sort((x, y) => RANK[x.b.level] - RANK[y.b.level] || x.i - y.i).map(({ b }) => b);
 
 // ---- the steps -----------------------------------------------------------------------------------------------------------
@@ -569,8 +587,9 @@ function stepGroups(w: World, s: AppStateName): AppStepGroup[] {
 
 // ---- the panes -------------------------------------------------------------------------------------------------------------
 
-function startAction(w: World): AppAction {
-  return startSheet(w) ? { do: 'sheet', sheet: { sheet: 'start' } } : cmd({ cmd: 'start', game: 'continue', takeOver: false });
+/** «Engegar»: always the start sheet (D634: its resume code is there even with no Game anywhere). */
+function startAction(): AppAction {
+  return { do: 'sheet', sheet: { sheet: 'start' } };
 }
 
 function stopAlert(s: AppStateName): AppAlert {
@@ -586,8 +605,8 @@ function quitAlert(s: AppStateName): AppAlert {
 }
 
 function toolbar(w: World, s: AppStateName): AppButton {
-  if (SETUP.includes(s)) return button(T.start, startAction(w), { enabled: false, symbol: 'play.fill' });
-  if (s === 'ready' || s === 'readyAfterGame') return button(T.start, startAction(w), { style: 'prominent', symbol: 'play.fill' });
+  if (SETUP.includes(s)) return button(T.start, startAction(), { enabled: false, symbol: 'play.fill' });
+  if (s === 'ready' || s === 'readyAfterGame') return button(T.start, startAction(), { style: 'prominent', symbol: 'play.fill' });
   if (s === 'starting') return button(T.common.cancel, cmd({ cmd: 'cancelStart' }));
   if (s === 'startFailed') return button(T.retry, cmd({ cmd: 'retryStart' }), { style: 'prominent', symbol: 'arrow.clockwise' });
   return button(T.stopEllipsis, cmd({ cmd: 'stop', force: false }, stopAlert(s)), { enabled: RUNNING.includes(s), symbol: 'stop.fill' });
@@ -706,15 +725,14 @@ const describeStand = (g: GameStand, w: World): string =>
 /** The cloud's other Games the start sheet offers to take over (D633), newest first. */
 const CLOUD_GAMES_IN_SHEET = 4;
 
-function startSheet(w: World): AppStartSheet | null {
+function startSheet(w: World): AppStartSheet {
   const current = w.cloud.answer?.ok ? w.cloud.answer.current : null;
-  if (!w.lastGame && !current) return null;
   const differs = Boolean((w.ownGame ?? w.lastGame) && current && current.gameId !== localGameId(w));
   const game = continued(w);
   // Over 12 h old, the engine resumes neither: «Partida nova» is what's left.
   const old = game !== null && w.nowMs - game.atMs > ENGINE.resumeWithinMs;
   const place = game ? T.startSheet.stands(describeStand(game, w), w.nowMs - game.atMs) : null;
-  const how = differs ? T.startSheet.continueLatest : !w.ownGame && !w.lastGame ? T.startSheet.cloudOnly : null;
+  const how = differs ? T.startSheet.continueLatest : !w.ownGame && !w.lastGame && current ? T.startSheet.cloudOnly : null;
   // D633, Q15: the one place that picks the Game also takes over another of the cloud's (Admin's manual resume, moved):
   // every cloud Game but the one «Continua la partida» already resumes.
   const others = (w.cloud.answer?.ok ? w.cloud.games ?? [] : [])
@@ -725,12 +743,14 @@ function startSheet(w: World): AppStartSheet | null {
     title: T.startSheet.title,
     label: T.startSheet.label,
     options: [
-      { game: 'continue', title: T.startSheet.continue, detail: [place, how].filter(Boolean).join('\n') || (w.lastGame ? describeGame(w.lastGame) : T.startSheet.cloudOnly) },
+      { game: 'continue', title: T.startSheet.continue, detail: [place, how].filter(Boolean).join('\n') || (w.lastGame ? describeGame(w.lastGame) : current ? T.startSheet.cloudOnly : T.game.none) },
       { game: 'new', title: T.startSheet.fresh, detail: T.startSheet.freshDetail },
       ...others,
+      { game: 'code', title: T.startSheet.code, detail: T.startSheet.codeDetail },
     ],
     selected: old ? 'new' : 'continue',
     warning: differs ? T.startSheet.cloudDiffers : null,
+    code: { label: T.startSheet.codeLabel, placeholder: T.startSheet.codePlaceholder },
     cancel: T.common.cancel,
     confirm: T.startSheet.confirm,
   };
@@ -1021,7 +1041,7 @@ function menu(w: World, s: AppStateName, shorts: { level: AppLevel; text: string
     { kind: 'separator' },
     running || stopping
       ? { kind: 'item', title: T.menu.stop, enabled: running, key: null, action: cmd({ cmd: 'stop', force: false }, stopAlert(s)) }
-      : { kind: 'item', title: T.menu.start, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: startAction(w) },
+      : { kind: 'item', title: T.menu.start, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: startAction() },
     { kind: 'item', title: T.menu.settings, enabled: true, key: ',', action: { do: 'pane', pane: 'configuracio' } },
     { kind: 'item', title: T.menu.checkForUpdates, enabled: updatesAllowed(s), key: null, action: { do: 'checkForUpdates' } },
     { kind: 'separator' },
@@ -1127,7 +1147,7 @@ function sidebar(s: AppStateName, lights: AppLight[], withCancons: boolean): App
 export function view(w: World): AppView {
   const s = stateName(w);
   const { lights, banners: lightBanners, shorts } = readLights(w, s);
-  const banners = byLevel([...lightBanners, ...stoppedBanners(w, s)]);
+  const banners = byLevel([...lightBanners, ...stoppedBanners(w, s), ...resumeCodeBanners(w, s)]);
   const line = stateLine(w, s);
   const cal = w.calibration;
   const calScreen = cal ? w.settings.screens.find((x) => x.n === cal.screen) : undefined;

@@ -80,7 +80,7 @@
     {@render cell('row · plain red (Acabar la nit)', l3)}
     {#snippet l4()}<LongPressButton {...ACTIONS.confirmLine} label={LONG} tag="Mantén premut" onconfirm={noop} />{/snippet}
     {@render cell('row · green, a long label, the tag (D92)', l4)}
-    {#snippet l5()}<LongPressButton {...ACTIONS.resume} disabled onconfirm={noop} />{/snippet}
+    {#snippet l5()}<LongPressButton {...ACTIONS.testReset} disabled onconfirm={noop} />{/snippet}
     {@render cell('row · disabled', l5)}
   </div>
 </section>

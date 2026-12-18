@@ -1000,21 +1000,13 @@ export const S = {
     none: 'Encara no hi ha codi: apareix quan es barreja la primera quina.',
     /** Between rounds (a Break, an intro): no code, the round is over (Q36); a replacement laptop takes the night back from
      *  the cloud: the Mac app's start sheet (startSheet.continue) or Admin's «Partides al núvol» (night.cloudUse). */
-    noneBetween: "Entre quines no hi ha codi. Un portàtil nou recupera la nit del núvol: a l'app, «Engegar el show» › «Continua la partida», o a Admin, «Fes-la servir al portàtil».",
+    noneBetween: "Entre quines no hi ha codi. Un portàtil nou recupera la nit del núvol: a l'app, «Engegar el show» › «Continua la partida».",
     /** After the night. */
     noneAfter: "La Quina Musical s'ha acabat: no hi ha codi.",
-    field: 'Codi per recuperar',
-    placeholder: 'Q3N-4K7XM2P-17-S41',
-    useSaved: 'Fes servir el darrer codi desat',
-    invalid: 'Aquest codi no és vàlid. Ha de ser com Q3N-4K7XM2P-17-S41.',
-    preview: (round: string, counted: number, title: string | null) =>
-      counted === 0
-        ? `${round}: encara no ha comptat cap cançó.`
-        : `${round}: ${counted} cançons comptades. L'última: ${title ?? 'cançó desconeguda'}.`,
-    lineFrom: (song: number) => `Línia confirmada (la quina comptava des de la cançó ${song}).`,
-    send: 'Recuperar el show',
-    sendNote: 'Mantén premut. El portàtil reconstrueix la quina i es queda en espera.',
-    notNow: "Només es pot recuperar abans de començar, en un descans o al final, i amb el portàtil connectat.",
+    /** No live code (the laptop gone): the last one this tablet kept (D634). */
+    savedNote: "El darrer codi que ha guardat aquesta tauleta. Escriviu-lo al portàtil nou.",
+    /** D634, Q21 (b): the code is typed in the Mac app, never here. */
+    whereToType: "Per recuperar la quina en un altre portàtil: a l'app del Mac, «Engegar el show» › «Recupera amb el codi».",
   },
 
   toast: {

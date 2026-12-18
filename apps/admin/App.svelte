@@ -27,7 +27,7 @@
   import JsonExport from './components/JsonExport.svelte';
   import PlanHistory from './components/PlanHistory.svelte';
   import GameStatus from './components/GameStatus.svelte';
-  import ManualResume from './components/ManualResume.svelte';
+  import PlayingGame from './components/PlayingGame.svelte';
   import WinnersList from './components/WinnersList.svelte';
   import PhoneCards from './components/PhoneCards.svelte';
   import PlayerSettings from './components/PlayerSettings.svelte';
@@ -131,7 +131,7 @@
       <GameStatus {show} plan={session.current} />
       <CardsInPlay {show} {commands} {cardTypes} {catalogFailed} types={knownTypes} plan={session.current} />
       <WinnersList {show} {commands} plan={session.current} {catalog} />
-      <ManualResume {show} {commands} {catalog} plan={session.current} cloud={session.store.kind === 'cloud'} />
+      {#if session.store.kind === 'cloud'}<PlayingGame />{/if}
       <PhoneCards />
       <PlayerSettings {show} cloud={session.store.kind === 'cloud'} />
     {:else if route === 'comandes'}

@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_CHECKLIST, APP_PROTOCOL_VERSION, PROTOCOL_VERSION, activityCommandFields, cloudGameOf, gameStand, newReqId, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppStartGame, type AppView, type AppWindow } from '@quina/protocol';
+import { APP_CHECKLIST, APP_PROTOCOL_VERSION, PROTOCOL_VERSION, activityCommandFields, cloudGameOf, gameStand, newReqId, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppStartGame, type AppView, type AppWindow, type CommandRejected, type ResumePoint } from '@quina/protocol';
+import { readResume, resumeCommand, resumeSummary } from '../../../packages/rules/resume.ts';
 import { fetchCloudGame } from '../../cloud/laptop/link.ts';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
@@ -70,6 +71,8 @@ export const CLOUD_STATS_EVERY_MS = 60_000;
 export const CLOUD_GAMES_EVERY_MS = 10 * 60_000;
 /** The reqId of «Acaba la partida…»: the consoles name its sender by the part before the dash (as the remote's). */
 const END_GAME_REQ_PREFIX = 'App';
+/** How long a start's resume code waits for the show's refusal before it counts as taken (D634). */
+export const RESUME_ANSWER_MS = 3000;
 /** The wait before the next cloud poll after `failures` failed ones in a row. */
 export const cloudPollDelayMs = (failures: number): number => Math.min(CLOUD_EVERY_MS * 2 ** failures, CLOUD_BACKOFF_MAX_MS);
 /** E2: a link that exits, or that E2's silence stopped, is started again after this; after each run in a row that ended
@@ -237,7 +240,8 @@ export class Supervisor {
   /** The Wii remote and the media keys (M7, wii/remote.ts): read for the supervisor's whole life. */
   private readonly wii: SupervisorRemote;
   /** Each start gets a token; a cancel or a new start makes the old one's steps stop where they are. */
-  private run = { id: 0, game: 'continue' as AppStartGame };
+  /** The start under way: its id, its Game, and the resume code it was given (D634), kept for E12's take-over and a retry. */
+  private run: { id: number; game: AppStartGame; code: ResumePoint | null } = { id: 0, game: 'continue', code: null };
   /** The repertoire the show last said it serves: a crashed show's restart keeps it (D633), whatever the plan says now. */
   private servedRepertoire: string | null = null;
   /** When the cloud's Games were last read, and its current Game then (askCloudGames). */
@@ -337,6 +341,7 @@ export class Supervisor {
       ownGame: null,
       manualResume: null,
       takeOver: null,
+      resumeCode: null,
       windows: [],
       review: { media: false, port: reviewPort(o.port ?? settings.port), failure: null, linked: false, saves: { sent: 0, refused: 0, pending: 0, lastSentAtMs: null } },
     };
@@ -739,9 +744,20 @@ export class Supervisor {
       case 'recheck':
         await this.recheck();
         return done;
-      case 'start':
+      case 'start': {
         if (s !== 'ready' && s !== 'readyAfterGame') return refuse(isSetUp(this.world.setup) ? T.ack.notNow : T.ack.notSetUp);
+        // «Recupera amb el codi» (D634): a code that parses, else nothing starts; E12's take-over repeats it without one.
+        if (c.game === 'code') {
+          const read = c.code !== undefined ? readResume(c.code).point : this.run.code;
+          if (!read) return refuse(T.ack.badCode);
+          this.run.code = read;
+        }
         void this.startShow(c.game, c.takeOver);
+        return done;
+      }
+      case 'resumeCode':
+        if (this.world.life.kind !== 'running' || this.world.resumeCode?.state !== 'refused' || !this.run.code) return refuse(T.ack.notNow);
+        void this.applyResumeCode(this.run.code);
         return done;
       case 'cancelStart':
         if (this.world.takeOver) {
@@ -1354,6 +1370,7 @@ export class Supervisor {
       }
     }
     this.world.takeOver = null;
+    this.world.resumeCode = null;
     const id = ++this.run.id;
     this.run.game = game;
     const live = () => this.run.id === id && this.world.life.kind === 'starting';
@@ -1383,7 +1400,8 @@ export class Supervisor {
       if (!live()) return void this.stopProcesses();
       if (refused) return this.failStart('show', refused);
     }
-    const continueGame = game !== 'new' && await this.copyCloudGame();
+    // A resume code (D634) rebuilds its round on what this laptop has: no cloud Game copied over it.
+    const continueGame = (game === 'continue' || taken !== null) && await this.copyCloudGame();
     if (!live()) return void this.stopProcesses();
     const up = await this.startShowChild(continueGame);
     // Cancelled while the show started: it goes too.
@@ -1434,6 +1452,43 @@ export class Supervisor {
     this.awake = null;
     // «En marxa fa …» counts from the show's own start, as a supervisor that reattaches to it reads it (D374).
     this.setLife({ kind: 'running', sinceMs: this.show?.ready?.startedAtMs ?? Date.now() }, { why: 'started' });
+    if (game === 'code' && this.run.code) void this.applyResumeCode(this.run.code);
+  }
+
+  /**
+   * «Recupera amb el codi» (D634, Q21 b: the code is typed in the start sheet, the console only shows it): the show's
+   * `resumeAt` for the code, on the supervisor's relay socket, once the show runs. The engine checks the code against
+   * its cards in play and refuses one that doesn't fit, with its reason; no refusal within RESUME_ANSWER_MS is taken.
+   * Estat's banner says which; a refusal offers «Torna a provar el codi» (cards added in the meantime).
+   */
+  private async applyResumeCode(point: ResumePoint): Promise<void> {
+    const { counted } = resumeSummary(point);
+    const facts = { round: point.round, kind: point.kind, counted };
+    this.world.resumeCode = { ...facts, state: 'sending', detail: null, atMs: Date.now() };
+    this.changed();
+    const reqId = newReqId(END_GAME_REQ_PREFIX);
+    let refusal: CommandRejected | null = null;
+    const relay = this.relay;
+    const unlisten = relay?.listen({
+      open: () => {},
+      closed: () => {},
+      message: (m) => {
+        if (m.type === 'command.rejected' && m.reqId === reqId) refusal = m as unknown as CommandRejected;
+      },
+    });
+    let sent = false;
+    for (let t = 0; t < 10_000 && this.world.life.kind === 'running'; t += 250) {
+      sent = relay?.send({ ...resumeCommand(point), v: PROTOCOL_VERSION, type: 'cmd', cmd: 'resumeAt', reqId }) ?? false;
+      if (sent) break;
+      await sleep(250);
+    }
+    for (let t = 0; sent && t < RESUME_ANSWER_MS && !refusal; t += 100) await sleep(100);
+    unlisten?.();
+    const why: string | null = !sent ? T.resumeRefusal('noRelay') : refusal ? ((refusal as CommandRejected).detail ?? T.resumeRefusal((refusal as CommandRejected).reason)) : null;
+    this.world.resumeCode = { ...facts, state: why ? 'refused' : 'resumed', detail: why, atMs: Date.now() };
+    this.log(why ? `the show refused the start's resume code (round ${point.round}): ${why}` : `round ${point.round} resumed from the start's code`);
+    this.record({ kind: 'game.resumedFromCode', round: point.round, position: point.position, ok: !why, reason: refusal ? (refusal as CommandRejected).reason : sent ? null : 'noRelay' });
+    this.changed();
   }
 
   /**

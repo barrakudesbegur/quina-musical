@@ -397,22 +397,6 @@ export const S = {
     } satisfies Record<ShowStatus, string>,
     /** D633: who starts the rounds (Q16) and who picks and ends the Game (Q15). */
     whoRuns: "Les quines es comencen a la consola. La partida es tria i s'acaba a l'app del Mac.",
-    resumeTitle: 'Recuperar el show (pla B)',
-    resumeHelp: "Si el portàtil s'ha reiniciat o se n'ha posat un altre, continua la quina on era amb el codi de recuperació. La tauleta el guarda sola, i també es pot apuntar en paper.",
-    resumeField: 'Codi de recuperació',
-    resumePlaceholder: 'Q3N-4K7XM2P-17-S41',
-    resumeInvalid: 'Aquest codi no és vàlid. Ha de ser com Q3N-4K7XM2P-17-S41.',
-    resumePreview: (round: string, counted: number, title: string | null) =>
-      counted === 0
-        ? `${round}: encara no ha comptat cap cançó.`
-        : `${round}: ${counted} cançons comptades. L'última: ${title ?? 'cançó desconeguda'}.`,
-    resumeLineFrom: (song: number) => `Línia confirmada (la quina comptava des de la cançó ${song}).`,
-    resume: 'Recuperar al portàtil',
-    resumeConfirm: 'Sí, recuperar-lo',
-    /** Closes the question; nothing is recovered (D164, D188). */
-    resumeCancel: 'Tanca',
-    resumeAsk: 'El portàtil reconstruirà la quina i es quedarà en espera. Segur?',
-    resumeNotNow: 'Només es pot fer abans de començar, en un descans o al final.',
     cloudTitle: 'Partida que es juga',
     cloudHelp: "La partida actual del núvol. Per agafar-ne una altra en un portàtil: a l'app del Mac, «Engegar el show».",
     cloudLoading: 'Carregant les partides…',

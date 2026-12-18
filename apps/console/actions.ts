@@ -81,7 +81,6 @@ export const ACTIONS = {
   confirmLine: { color: colorOf('claim'), layout: 'row', icon: 'check', label: S.menu.confirmLine, note: S.menu.confirmLineNote },
   panic: { color: colorOf('back'), layout: 'row', icon: 'warning', label: S.menu.panic, note: S.menu.panicNote },
   endNight: { color: colorOf('back'), layout: 'row', variant: 'plain', icon: 'power', label: S.menu.end, note: S.menu.endNote },
-  resume: { color: colorOf('celebration'), layout: 'row', icon: 'play', label: S.resume.send, note: S.resume.sendNote },
   /** «Proves» (test runs only): a new Game, behind the same hold as «Acabar la nit». */
   testReset: { color: colorOf('back'), layout: 'row', variant: 'plain', icon: 'restart', label: S.tests.reset, note: S.tests.resetNote },
 
@@ -159,7 +158,6 @@ export const MINI = {
   /** «Guió de la nit»: the presenters' running script. */
   scriptOpen: { icon: 'mic', label: S.menu.script },
   winnerEdit: { size: 'xs', label: S.winnerForm.edit },
-  resumeUseSaved: { size: 's', label: S.resume.useSaved },
   /** «Cartrons venuts» (D234): adds the typed cards to the cards in play. */
   cardsAdd: { icon: 'plus', label: S.cardsAdd.add },
   /** «Cartrons venuts»' «Treu»: takes the typed cards out of the cards in play (one entered by mistake). */

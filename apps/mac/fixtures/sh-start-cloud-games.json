@@ -1847,10 +1847,19 @@
             "game": "cloud:g-2026-12-20-proves",
             "title": "Partida del núvol · fa 7 dies",
             "detail": "1 quina · g-2026-12-20-proves. Aquest portàtil la continua on la va deixar el núvol."
+          },
+          {
+            "game": "code",
+            "title": "Recupera amb el codi",
+            "detail": "Sense internet ni partida en aquest portàtil: el codi de recuperació de la quina (el menú de la consola el mostra, o el paper). Cal que hi hagi els cartrons en joc."
           }
         ],
         "selected": "continue",
         "warning": "El núvol té una altra partida que aquest portàtil. Si substituïu l'altre portàtil: «Continua la partida». Per començar la nit: «Partida nova».",
+        "code": {
+          "label": "Codi de recuperació",
+          "placeholder": "Q3N-4K7XM2P-17-S41"
+        },
         "cancel": "Cancel·la",
         "confirm": "Engegar"
       },

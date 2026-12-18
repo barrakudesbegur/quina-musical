@@ -1681,11 +1681,9 @@
         "enabled": false,
         "key": null,
         "action": {
-          "do": "cmd",
-          "cmd": {
-            "cmd": "start",
-            "game": "continue",
-            "takeOver": false
+          "do": "sheet",
+          "sheet": {
+            "sheet": "start"
           }
         }
       },

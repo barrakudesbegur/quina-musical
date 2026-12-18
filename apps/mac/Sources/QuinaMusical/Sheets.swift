@@ -61,6 +61,17 @@ struct StartSheet: View {
         }
         .pickerStyle(.radioGroup)
         .labelsHidden()
+        if let c = s.code {
+          LabeledContent(c.label) {
+            TextField(c.label, text: Binding(get: { store.startCode }, set: { text in
+              store.startCode = text
+              if !text.isEmpty { store.startChoice = "code" }
+            }), prompt: Text(c.placeholder))
+            .labelsHidden()
+            .font(.body.monospaced())
+            .autocorrectionDisabled()
+          }
+        }
         if let w = s.warning {
           Label { Text(w).fixedSize(horizontal: false, vertical: true) } icon: { LevelSymbol(level: .warn) }
         }
@@ -73,7 +84,9 @@ struct StartSheet: View {
       Button(s.cancel, role: .cancel) { store.sheet = nil }.keyboardShortcut(.cancelAction)
       Button(s.confirm) {
         store.sheet = nil
-        store.send(.start(game: store.startChoice))
+        let code = store.startChoice == "code" ? store.startCode : nil
+        store.startCode = ""
+        store.send(.start(game: store.startChoice, code: code))
       }
       .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
     }

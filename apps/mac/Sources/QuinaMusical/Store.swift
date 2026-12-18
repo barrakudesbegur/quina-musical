@@ -59,6 +59,8 @@ final class AppStore {
   var sheet: AppSheetRef?
   /// The start sheet's radio group.
   var startChoice = "continue"
+  /// The start sheet's resume code, as typed (D634).
+  var startCode = ""
   /// The text just copied: the row that copied it shows `common.copied` for a moment.
   var copiedText: String?
   /// Fields being typed, by what they edit, until they're sent (Return or leaving the field).

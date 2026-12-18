@@ -302,9 +302,23 @@ export interface World {
   manualResume: { gameId: string; atMs: number } | null;
   /** The take-over question at the start (E12), or null. */
   takeOver: { game: AppStartGame } | null;
+  /** The resume code the start sheet was given (D634, Q21 b), and what the show made of it; null without one. */
+  resumeCode: ResumeCodeFacts | null;
   windows: AppWindow[];
   /** «Cançons»: the review pages and their saves (D630). */
   review: ReviewFacts;
+}
+
+/** A round resumed from its code (D634): the code's round and counted songs, and the show's answer to its `resumeAt`. */
+export interface ResumeCodeFacts {
+  round: number;
+  kind: RoundKind;
+  /** The songs the code says were counted. */
+  counted: number;
+  /** `sending` until the show answers; `resumed` when it took it; `refused` with the show's reason. */
+  state: 'sending' | 'resumed' | 'refused';
+  detail: string | null;
+  atMs: number;
 }
 
 /** A projector preset (D349): its own lag only; a splitter or wireless kit is part of the entry. */

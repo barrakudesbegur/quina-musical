@@ -109,9 +109,10 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(v.subtitleLevel, 'ok');
     assert.deepEqual([v.estat.header.symbol, v.estat.header.tone], ['checkmark.circle.fill', 'ok']);
     assert.deepEqual([v.toolbar.primary.title, v.toolbar.primary.enabled, v.toolbar.primary.style], ['Engegar el show', true, 'prominent']);
-    // No Game anywhere: «Engegar» starts at once, continuing whatever the show has (never a fresh Game by default).
-    assert.deepEqual(v.toolbar.primary.action, { do: 'cmd', cmd: { cmd: 'start', game: 'continue', takeOver: false } });
-    assert.equal(v.sheets.start, null);
+    // No Game anywhere: «Engegar» still opens the start sheet (D634: its resume code), «Continua» first and chosen.
+    assert.deepEqual(v.toolbar.primary.action, { do: 'sheet', sheet: { sheet: 'start' } });
+    assert.deepEqual(v.sheets.start!.options.map((o) => [o.game, o.detail.slice(0, 4)]), [['continue', 'Cap:'], ['new', 'A «A'], ['code', 'Sens']]);
+    assert.equal(v.sheets.start!.selected, 'continue');
     assert.ok(v.estat.lights.every((l) => l.level === 'off' && l.word === 'aturat' && l.message === ''));
     assert.equal(v.icon.badge, 'none');
     const rows = v.adreces.sections.flatMap((s) => s.rows);
@@ -257,7 +258,9 @@ describe('S1–S11 (spec §3)', () => {
     assert.deepEqual(sheet.options.map((o) => [o.title, o.detail]), [
       ['Continua la partida', 'Descans després de la Quina 3 · 41 cançons comptades · fa 20 min'],
       ['Partida nova', "A «Abans de començar», sense cartrons en joc. La partida d'abans (assaig) no continua. Els mòbils guarden els cartrons."],
+      ['Recupera amb el codi', "Sense internet ni partida en aquest portàtil: el codi de recuperació de la quina (el menú de la consola el mostra, o el paper). Cal que hi hagi els cartrons en joc."],
     ]);
+    assert.deepEqual(sheet.code, { label: 'Codi de recuperació', placeholder: 'Q3N-4K7XM2P-17-S41' });
     assert.equal(sheet.selected, 'continue');
     const differs = V('sh-start-cloud-differs').sheets.start!;
     assert.equal(differs.selected, 'continue');
@@ -272,21 +275,33 @@ describe('S1–S11 (spec §3)', () => {
       ['new', 'Partida nova'],
       ['cloud:g-2026-12-22-assaig', 'Partida del núvol · fa 5 dies'],
       ['cloud:g-2026-12-20-proves', 'Partida del núvol · fa 7 dies'],
+      ['code', 'Recupera amb el codi'],
     ]);
     assert.equal(sheet.options[3]!.detail, "1 quina · g-2026-12-20-proves. Aquest portàtil la continua on la va deixar el núvol.");
     assert.equal(sheet.selected, 'continue');
     // This laptop's own Game is the one «Continua» resumes: the cloud's night Game is offered to take over.
     const own = WORLDS['sh-start-cloud-games']!();
     own.ownGame!.atMs = own.nowMs - 60_000;
-    assert.deepEqual(view(own).sheets.start!.options.slice(2).map((o) => o.game), ['cloud:g-2026-12-27-r2x9', 'cloud:g-2026-12-22-assaig', 'cloud:g-2026-12-20-proves']);
+    assert.deepEqual(view(own).sheets.start!.options.slice(2).map((o) => o.game), ['cloud:g-2026-12-27-r2x9', 'cloud:g-2026-12-22-assaig', 'cloud:g-2026-12-20-proves', 'code']);
     // No cloud answer: none.
     const offline = WORLDS['sh-start-cloud-games']!();
     offline.cloud.answer!.ok = false;
-    assert.deepEqual(view(offline).sheets.start!.options.map((o) => o.game), ['continue', 'new']);
+    assert.deepEqual(view(offline).sheets.start!.options.map((o) => o.game), ['continue', 'new', 'code']);
     // The cloud refused the take-over: the start stops and says so.
     const refused = V('s04c-cloud-game-refused');
     assert.equal(refused.estat.steps[0]!.steps.find((x) => x.id === 'show')!.detail, 'El núvol no ha deixat agafar la partida (error 404).');
     assert.equal(refused.estat.header.note, "No s'ha pogut agafar la partida del núvol. Torneu-ho a provar amb internet, o «Cancel·la» i trieu-ne una altra.");
+  });
+
+  test('a start from a resume code (D634, Q21 b): its banner while the show runs, taken or refused with «Torna a provar el codi»', () => {
+    const ok = V('p-resume-code-resumed').estat.banners.find((b) => b.id === 'resume-code')!;
+    assert.deepEqual([ok.level, ok.title, ok.action], ['warn', 'Quina 3 recuperada amb el codi: 14 cançons comptades.', null]);
+    const refused = V('p-resume-code-refused').estat.banners.find((b) => b.id === 'resume-code')!;
+    assert.deepEqual([refused.level, refused.title, refused.action?.title], ['fail', 'El show no ha acceptat el codi de la Quina 3.', 'Torna a provar el codi']);
+    assert.deepEqual(refused.action!.action, { do: 'cmd', cmd: { cmd: 'resumeCode' } });
+    const later = WORLDS['p-resume-code-resumed']!();
+    later.nowMs += 10 * 60_000;
+    assert.ok(!view(later).estat.banners.some((b) => b.id === 'resume-code'), 'the taken one goes after a few minutes');
   });
 
   test('«Acaba la partida…» (D633, Q15): the Mac app ends the Game, with a critical alert; not once the night has ended', () => {
