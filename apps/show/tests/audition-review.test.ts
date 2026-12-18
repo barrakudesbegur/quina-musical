@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  approve, barLines, barShift, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, matches, moveByBars, moveByBeats, moveTo, nearest,
-  nextSong, progressOf, reject, runUpFrom, startSong, statusOf, type Landing, type SongStatus,
+  approve, barLines, barShift, changePickup, dragSec, firstCandidate, gridShiftSec, landingOf, landingProblem, landingSec, later, matches, moveByBars, moveByBeats,
+  moveTo, nearest, nextSong, offsetBeats, offsetWords, progressOf, reject, runUpFrom, snapTo, startSong, statusOf, type Landing, type SongStatus,
 } from '../engine/src/audition/review.ts';
+import { Glide } from '../engine/src/audition/glide.ts';
 import { isOverride, withoutEmpty, type HookCandidate, type Override } from '../engine/src/audition/override.ts';
 import { actionFor, type KeyAction } from '../engine/src/audition/keys.ts';
 import { closeSpan } from '../engine/src/audition/pictures.ts';
@@ -165,4 +166,58 @@ test('a key runs its action with exactly its modifiers; ⌘Z undoes, and the bro
   press('r', { metaKey: true });
   press('z', { metaKey: true });
   assert.deepEqual(ran, ['candidate', 'bar', 'again', 'undo']);
+});
+
+test('a beat’s nudge is told in bars and beats, and the bars’ picture slides its lines by it', () => {
+  const a = analysis();
+  const home: Landing = { beat: 40, pickupBeats: 0 };
+  const on = moveByBeats(a, home, 1);
+  assert.equal(offsetBeats(home, on), 1);
+  assert.equal(offsetWords(offsetBeats(home, on), 4), '+1 beat');
+  assert.deepEqual([-1, -4, 6, -9, 8, 0].map((n) => offsetWords(n, 4)), ['−1 beat', '−1 bar', '+1 bar 2 beats', '−2 bars 1 beat', '+2 bars', '']);
+  // The bars move with the hook: a beat on, the lines are half a second later (120 bpm); a beat back, earlier.
+  assert.equal(gridShiftSec(a, home), 0);
+  assert.equal(gridShiftSec(a, on), 0.5);
+  assert.equal(gridShiftSec(a, moveByBeats(a, home, -1)), -0.5);
+  assert.deepEqual(barLines(a, on, 19, 23).map((l) => l.sec), [20.5, 22.5], 'the hook’s bar starts on it');
+});
+
+test('a drag moves the wave under the hook line, and a drop lands on the bars as they are, or on a beat with ⌥', () => {
+  // The wave follows the hand: dragged 100 px to the left at 0.02 s a pixel, the music 2 s later is under the line.
+  assert.equal(dragSec(20, -100, 0.02, 80), 22);
+  assert.equal(dragSec(20, 100, 0.02, 80), 18);
+  assert.equal(dragSec(1, 500, 0.02, 80), 0, 'never before the song');
+  assert.equal(dragSec(79, -500, 0.02, 80), 80, 'nor after it');
+  const a = analysis(); // downbeats every 2 s
+  const home = landingOf(a, PROVISIONAL, CANDIDATES[0]);
+  // On the bars: the nearest downbeat, as ⇧→ twice would put it, and the same file.
+  const dropped = snapTo(a, home, 23.4, 'bar');
+  assert.deepEqual(dropped, moveByBars(a, home, 2));
+  assert.deepEqual(approve(a, PROVISIONAL, CANDIDATES[0], dropped), { autoHooks: { '7-auto-0': { tag: 'best', downbeatSec: 24 } } });
+  // On a beat (⌥): the bars move with it, as ⌥→ moves them.
+  const beat = snapTo(a, home, 20.6, 'beat');
+  assert.deepEqual(beat, moveByBeats(a, home, 1));
+  assert.deepEqual(approve(a, PROVISIONAL, CANDIDATES[0], beat), approve(a, PROVISIONAL, CANDIDATES[0], moveByBeats(a, home, 1)));
+  assert.equal(approve(a, PROVISIONAL, CANDIDATES[0], beat).downbeatShiftBeats, 1);
+  // A hook a beat off stays a beat off on the bars' lines it shows, and keeps its pickup.
+  const off = { beat: 41, pickupBeats: 1 };
+  assert.deepEqual(snapTo(a, off, 24.2, 'bar'), { beat: 49, pickupBeats: 1 });
+  assert.equal(approve(a, PROVISIONAL, CANDIDATES[0], snapTo(a, off, 24.2, 'bar')).downbeatShiftBeats, 1);
+});
+
+test('a picture glides from where it is to where it goes, and jumps when asked', () => {
+  const g = new Glide();
+  g.go(10, 0, 200);
+  assert.equal(g.value(0), 10, 'the first value is placed, not glided to');
+  g.go(20, 1000, 200);
+  assert.equal(g.value(1000), 10);
+  assert.ok(g.value(1100) > 15 && g.value(1100) < 20, 'fast at first');
+  assert.equal(g.value(1200), 20);
+  const midway = g.value(1100);
+  g.go(30, 1100, 200); // pressed again mid-way: on from where it is, without a jump
+  assert.equal(g.value(1100), midway);
+  assert.equal(g.value(1300), 30);
+  g.jump(5);
+  assert.equal(g.value(1301), 5);
+  assert.equal(g.target, 5);
 });

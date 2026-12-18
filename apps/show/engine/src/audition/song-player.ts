@@ -6,6 +6,8 @@ import { bell, metronomeClick } from '../audio/synth/clicks.ts';
 
 const START_AHEAD_SEC = 0.05;
 const COUNT_LEVEL = 0.35;
+/** The grains heard while the wave is dragged: their length, their fades and their level against the song's. */
+const SCRUB = { grainSec: 0.09, fadeSec: 0.015, level: 0.5 } as const;
 
 /** What to play: a decoded song, from where, and the moments to mark (song seconds). */
 export interface Cue {
@@ -82,6 +84,30 @@ export class SongPlayer {
       this.voice = null;
       this.onEnded();
     };
+  }
+
+  /**
+   * A grain of the song at `sec` while its wave is dragged (vinyl-style scrubbing): a short piece, quieter than the song,
+   * faster or slower as the hand moves, faded in and out so the grains never click. Nothing else plays meanwhile.
+   */
+  grain(buffer: AudioBuffer, sec: number, gainDb: number, rate: number): void {
+    void this.ctx.resume();
+    const { ctx } = this;
+    const at = ctx.currentTime + 0.005;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    const gain = ctx.createGain();
+    const level = SCRUB.level * 10 ** (gainDb / 20);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + SCRUB.fadeSec);
+    gain.gain.setValueAtTime(level, at + SCRUB.grainSec - SCRUB.fadeSec);
+    gain.gain.linearRampToValueAtTime(0, at + SCRUB.grainSec);
+    source.connect(gain).connect(this.out);
+    source.start(at, Math.min(Math.max(0, sec), Math.max(0, buffer.duration - 0.2)));
+    source.stop(at + SCRUB.grainSec);
+    source.onended = () => gain.disconnect();
+    this.stoppedAt = sec;
   }
 
   stop(): void {

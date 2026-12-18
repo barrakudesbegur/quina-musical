@@ -11,8 +11,9 @@
   import SegmentedControl from '../../../../../packages/ui/components/SegmentedControl.svelte';
   import { actionFor, releaseFocus, type KeyAction } from './keys.ts';
   import KeyButton from './KeyButton.svelte';
+  import { Glide, reducedMotion } from './glide.ts';
   import { closeSpan, colorsOf, computePeaks, drawBars, drawSong, type Colors } from './pictures.ts';
-  import { barSecAt, candidateState, landingSec, matches, type Filter, type SongStatus } from './review.ts';
+  import { barSecAt, candidateState, dragSec, gridShiftSec, landingSec, matches, offsetBeats, offsetWords, type Filter, type Snap, type SongStatus } from './review.ts';
   import { ReviewSession } from './review-session.svelte.ts';
 
   const s = new ReviewSession();
@@ -68,26 +69,197 @@
     window.open(tryUrl, 'transitions');
   };
 
+  /** The hook's distance from the candidate's own place, in words («+1 beat»). */
+  const offsetText = $derived(s.song ? offsetWords(s.offset, s.song.analysis.tempo.beatsPerBar) : '');
+
   const time = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   const beats = (n: number) => (n === 0 ? 'none' : `${n} ${n === 1 ? 'beat' : 'beats'}`);
 
-  function span(position: number): { from: number; to: number } {
-    if (!s.song) return { from: 0, to: 1 };
-    return closeSpan(landsAt, barSecAt(s.song.analysis, s.landing), position, s.song.buffer.duration);
+  // ---------------------------------------------------------------------------------------- the pictures, moving
+  // The hook, the bars and the candidates' marker glide to where a key, a click or a drop put them; a new song (or a
+  // hook too far to slide to) fades in from the side it comes from. README › "The quick review of the hooks" › Animations.
+  const GLIDE_MS = 200;
+  const GLIDE_MAX_MS = 320;
+  const MARKER_MS = 260;
+  /** Where the bars' picture draws the hook (its middle stays on it), the bars' shift, and the whole song's marker. */
+  const hookGlide = new Glide();
+  const gridGlide = new Glide();
+  const markerGlide = new Glide();
+  let drawnSong: number | null = null;
+  /** The span last drawn, so a click or a drag reads the picture as it was seen. */
+  let shown = { from: 0, to: 1 };
+  let songHeader: HTMLElement | undefined = $state();
+
+  /** A picture comes in from the side it moves to (`side` −1: from the left), or only fades in with less motion. */
+  function arrive(el: Element | undefined, side: number): void {
+    if (!el) return;
+    const keyframes = reducedMotion() ? [{ opacity: 0.35 }, { opacity: 1 }] : [{ opacity: 0.2, translate: `${side * 28}px 0` }, { opacity: 1, translate: '0 0' }];
+    el.animate(keyframes, { duration: reducedMotion() ? 150 : 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
   }
 
-  function frame(): void {
+  /** Point the glides at what the page holds now. */
+  function follow(now: number): void {
+    const { song } = s;
+    if (!song) return;
+    const target = live ? live.sec : landsAt;
+    const grid = live ? gridGlide.target : gridShiftSec(song.analysis, s.landing);
+    if (drawnSong !== song.row.id) {
+      const before = s.rows.findIndex((r) => r.id === drawnSong);
+      const side = before < 0 ? 0 : s.rows.findIndex((r) => r.id === song.row.id) < before ? -1 : 1;
+      hookGlide.jump(target);
+      gridGlide.jump(grid);
+      markerGlide.jump(landsAt);
+      if (drawnSong != null) [whole, close, songHeader].forEach((el) => arrive(el, side));
+      drawnSong = song.row.id;
+      return;
+    }
+    if (live) hookGlide.jump(target); // the wave follows the hand; the bars stay as they are
+    else if (target !== hookGlide.target || grid !== gridGlide.target) {
+      const distance = Math.abs(target - hookGlide.value(now));
+      const bar = barSecAt(song.analysis, s.landing);
+      if (reducedMotion() || distance > 12 * bar) {
+        if (distance > 0.01) arrive(close, Math.sign(target - hookGlide.value(now)));
+        hookGlide.jump(target);
+        gridGlide.jump(grid);
+      } else {
+        const ms = Math.min(GLIDE_MAX_MS, GLIDE_MS + (distance / bar) * 15);
+        hookGlide.go(target, now, ms);
+        gridGlide.go(grid, now, ms);
+      }
+    }
+    if (landsAt !== markerGlide.target) {
+      if (reducedMotion()) markerGlide.jump(landsAt);
+      else markerGlide.go(landsAt, now, MARKER_MS);
+    }
+  }
+
+  function frame(now: number): void {
     const { song } = s;
     if (song && peaks && whole && close) {
       colors ??= colorsOf(whole);
-      const position = s.position();
-      const picture = { analysis: song.analysis, peaks, candidates: song.candidates, current: s.candidate, landing: s.landing, position };
-      drawSong(whole, picture, colors);
-      drawBars(close, picture, span(position), (s.landing.pickupBeats * barSecAt(song.analysis, s.landing)) / song.analysis.tempo.beatsPerBar, colors);
+      follow(now);
+      const position = live?.moved ? live.sec : s.position(); // while dragged, what is heard is under the hook line
+      const hookSec = hookGlide.value(now);
+      const barSec = barSecAt(song.analysis, s.landing);
+      shown = closeSpan(hookSec, barSec, position, song.buffer.duration);
+      const picture = { analysis: song.analysis, peaks, candidates: song.candidates, current: s.candidate, landing: s.landing, position, hookSec };
+      drawSong(whole, { ...picture, hookSec: markerGlide.value(now) }, colors);
+      const ghost = live?.moved ? s.snapped(live.sec, live.snap) : null;
+      const bpb = song.analysis.tempo.beatsPerBar;
+      drawBars(close, picture, {
+        ...shown,
+        gridDelta: gridGlide.value(now) - gridShiftSec(song.analysis, s.landing),
+        hookLabel: offsetText ? `Hook ${offsetText}` : 'Hook',
+        ghost: ghost && { sec: landingSec(song.analysis, ghost), label: offsetWords(s.offset + offsetBeats(s.landing, ghost), bpb) || 'Its place' },
+      }, (s.landing.pickupBeats * barSec) / bpb, colors);
     }
     handle = requestAnimationFrame(frame);
   }
   let handle = 0;
+
+  // ---------------------------------------------------------------------------------------- dragging the wave
+  // Press and drag the bars' picture (or swipe it sideways with two fingers): the wave follows under the hook line, the
+  // song is heard in short grains where it passes, and on release the hook lands on the nearest bar line (⌥: the nearest
+  // beat) and plays from before it. A click without a drag keeps the click's «hook on the nearest bar».
+  const DRAG_PX = 4;
+  const GRAIN_MS = 45;
+  const WHEEL_IDLE_MS = 250;
+  interface Live {
+    kind: 'pointer' | 'wheel';
+    pointer: number;
+    x0: number;
+    startSec: number;
+    secPerPx: number;
+    sec: number;
+    moved: boolean;
+    snap: Snap;
+    grainAt: number;
+    grainSec: number;
+  }
+  let live: Live | null = null;
+  let dragging = $state(false);
+  /** A drag ends in a click event too: that one is not a click. */
+  let dragged = false;
+  let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function begin(kind: Live['kind'], pointer: number, x0: number): Live | null {
+    if (!s.song || !s.current || !close) return null;
+    return { kind, pointer, x0, startSec: landsAt, secPerPx: (shown.to - shown.from) / close.clientWidth, sec: landsAt, moved: false, snap: 'bar', grainAt: 0, grainSec: landsAt };
+  }
+
+  /** The wave under the hook line is now at `sec`: draw it there, and let it be heard. */
+  function slide(l: Live, sec: number): void {
+    if (!s.song) return;
+    if (!l.moved) {
+      l.moved = true;
+      dragging = true;
+      s.halt();
+    }
+    l.sec = Math.min(s.song.buffer.duration, Math.max(0, sec));
+    const now = performance.now();
+    if (now - l.grainAt < GRAIN_MS || Math.abs(l.sec - l.grainSec) < 0.004) return;
+    // Vinyl: the grain is as fast as the hand, within reason.
+    const speed = l.grainAt ? Math.abs(l.sec - l.grainSec) / ((now - l.grainAt) / 1000) : 1;
+    s.scrub(l.sec, Math.min(2, Math.max(0.5, speed)));
+    l.grainAt = now;
+    l.grainSec = l.sec;
+  }
+
+  function drop(l: Live): void {
+    live = null;
+    dragging = false;
+    clearTimeout(wheelTimer);
+    if (l.moved) s.dropAt(l.sec, l.snap);
+  }
+
+  /** The wave back where it was, nothing moved (Esc, or the browser took the pointer). */
+  function cancel(): void {
+    dragged = live?.moved ?? false;
+    live = null;
+    dragging = false;
+    clearTimeout(wheelTimer);
+  }
+
+  function onpointerdown(event: PointerEvent): void {
+    dragged = false;
+    if (event.button !== 0 || live || !close) return;
+    live = begin('pointer', event.pointerId, event.clientX);
+    if (live) close.setPointerCapture(event.pointerId);
+  }
+
+  function onpointermove(event: PointerEvent): void {
+    if (live?.kind !== 'pointer' || event.pointerId !== live.pointer) return;
+    const dx = event.clientX - live.x0;
+    if (!live.moved && Math.abs(dx) < DRAG_PX) return;
+    live.snap = event.altKey ? 'beat' : 'bar';
+    slide(live, dragSec(live.startSec, dx, live.secPerPx, Infinity));
+  }
+
+  function onpointerup(event: PointerEvent): void {
+    if (live?.kind !== 'pointer' || event.pointerId !== live.pointer) return;
+    dragged = live.moved;
+    live.snap = event.altKey ? 'beat' : 'bar';
+    drop(live);
+  }
+
+  /** A two-finger swipe sideways on a trackpad (a wheel's sideways turn): the same as a drag, dropped when it stops. */
+  function onwheel(event: WheelEvent): void {
+    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) || live?.kind === 'pointer') return;
+    event.preventDefault(); // nor Chrome's swipe back a page
+    live ??= begin('wheel', -1, 0);
+    if (!live) return;
+    const l = live;
+    l.snap = event.altKey ? 'beat' : 'bar';
+    slide(l, l.sec + event.deltaX * (event.deltaMode === 1 ? 16 : 1) * l.secPerPx);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => live === l && drop(l), WHEEL_IDLE_MS);
+  }
+
+  /** The bars' picture listens to sideways swipes itself, so it can keep them from scrolling or going back a page. */
+  function swipes(node: HTMLCanvasElement): { destroy: () => void } {
+    node.addEventListener('wheel', onwheel, { passive: false });
+    return { destroy: () => node.removeEventListener('wheel', onwheel) };
+  }
 
   onMount(() => {
     window.name = 'hooks'; // the playground's links come back to this tab
@@ -97,6 +269,12 @@
   });
 
   function onkeydown(event: KeyboardEvent): void {
+    if (live) {
+      // While dragging, ⌥ picks the beats and Esc puts the wave back; no other key.
+      live.snap = event.altKey ? 'beat' : 'bar';
+      if (event.key === 'Escape') cancel();
+      return event.preventDefault();
+    }
     if (['Shift', 'Alt', 'Control', 'Meta', 'Tab'].includes(event.key)) return;
     if (!s.awake && s.song && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
@@ -113,7 +291,7 @@
   const share = (event: MouseEvent, canvas: HTMLCanvasElement) => (event.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth;
 
   function scrollToOpen(node: HTMLElement, open: boolean): { update: (open: boolean) => void } {
-    const show = (on: boolean) => on && node.scrollIntoView({ block: 'nearest' });
+    const show = (on: boolean) => on && node.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' });
     show(open);
     return { update: show };
   }
@@ -121,6 +299,7 @@
 
 <svelte:window
   {onkeydown}
+  onkeyup={(event) => live && (live.snap = event.altKey ? 'beat' : 'bar')}
   onclick={releaseFocus}
   onbeforeunload={(event) => s.saving > 0 && event.preventDefault()}
 />
@@ -148,6 +327,7 @@
           {@const state = s.statuses.get(row.id) ?? 'todo'}
           <li>
             <button type="button" class="song-list__row" data-status={state} aria-current={row.id === (s.opening ?? s.song?.row.id) || undefined} onclick={() => s.open(row.id)} use:scrollToOpen={row.id === s.song?.row.id}>
+              <Cover songId={row.id} size={36} />
               <span class="song-list__mark" aria-hidden="true">{state === 'approved' ? '✓' : state === 'later' ? '…' : state === 'out' ? '×' : ''}</span>
               <span class="song-list__words"><span class="song-list__title">{row.title}</span><span class="song-list__artist">{row.artist}</span></span>
               <span class="visually-hidden">{STATUS[state].label}</span>
@@ -163,7 +343,7 @@
       {#if s.error}<p class="tool__alert" role="alert">{s.error}</p>{/if}
       {#if s.song}
         {@const song = s.song}
-        <section class="review__song">
+        <section class="review__song" bind:this={songHeader}>
           <Cover songId={song.row.id} size={84} />
           <div class="review__names">
             <h2 class="review__title" data-testid="title">{song.row.title}</h2>
@@ -176,16 +356,25 @@
           <canvas bind:this={whole} class="pictures__whole" title="Click: play from there" onclick={(e) => s.playFrom(share(e, e.currentTarget) * song.analysis.source.durationSec)}></canvas>
           <canvas
             bind:this={close}
+            use:swipes
             class="pictures__close"
-            title="Click: the hook on the nearest bar"
+            data-dragging={dragging || undefined}
+            title="Drag: move the hook (it lands on a bar; hold ⌥ for a beat). Click: the hook on the nearest bar"
+            {onpointerdown}
+            {onpointermove}
+            {onpointerup}
+            onpointercancel={cancel}
+            onlostpointercapture={() => live?.kind === 'pointer' && cancel()}
             onclick={(e) => {
-              const { from, to } = span(s.position());
+              if (dragged) return void (dragged = false);
+              const { from, to } = shown;
               s.hookAt(from + share(e, e.currentTarget) * (to - from));
             }}
+            data-testid="bars"
           ></canvas>
           <p class="pictures__words">
-            <span data-testid="lands">The hook is at <strong>{time(landsAt)}</strong>{s.nudged ? ', moved by you' : ''}{s.landing.pickupBeats ? `, its pickup ${beats(s.landing.pickupBeats)} before` : ''}.</span>
-            Click the whole song to play from there; click the bars to move the hook.
+            <span data-testid="lands">The hook is at <strong>{time(landsAt)}</strong>{#if offsetText}, {#key offsetText}<strong class="pictures__offset" data-testid="offset">{offsetText}</strong>{/key} from its place{/if}{s.landing.pickupBeats ? `, its pickup ${beats(s.landing.pickupBeats)} before` : ''}.</span>
+            Drag the bars to move the hook (it lands on a bar; hold ⌥ for a beat), or click one; click the whole song to play from there.
           </p>
         </section>
 

@@ -146,6 +146,34 @@
   }
 }
 
+/* The open song's highlight slides from the row it leaves to the one it opens (anchor positioning), above the rows'
+   own hover and under their words; without anchor positioning the open row has its own background (above). */
+@supports (anchor-name: --a) {
+  .song-list__rows::before {
+    content: '';
+    position: absolute;
+    position-anchor: --hooks-open;
+    inset-block: anchor(self-start) anchor(self-end);
+    inset-inline: anchor(self-start) anchor(self-end);
+    position-visibility: anchors-valid;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-raised);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: inset-block 200ms cubic-bezier(0.2, 0, 0, 1);
+    }
+  }
+
+  .song-list__row {
+    position: relative; /* over the highlight */
+
+    &[aria-current] {
+      anchor-name: --hooks-open;
+      background: none;
+    }
+  }
+}
+
 .song-list__mark {
   flex: none;
   inline-size: 1.4rem;
@@ -240,6 +268,44 @@
   }
 }
 
+/* The bars' picture is dragged: the wave follows the hand, the page neither scrolls nor selects meanwhile. */
+.pictures__close {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+
+  .pictures & {
+    cursor: grab;
+  }
+
+  .pictures &[data-dragging] {
+    cursor: grabbing;
+  }
+}
+
+/* The hook's distance from its place: it pops as it changes, so a beat's nudge is seen as well as heard. */
+.pictures__offset {
+  display: inline-block;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+
+  .pictures__words & {
+    color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: offset-pop 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+@keyframes offset-pop {
+  from {
+    scale: 1.25;
+  }
+}
+
 .pictures__whole {
   block-size: 64px;
 }
@@ -269,6 +335,7 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
 
   &[aria-pressed='true'] {
     border-color: var(--color-accent);
@@ -290,6 +357,8 @@
   background: var(--color-mist);
   color: var(--color-ink);
   font-weight: var(--font-weight-strong);
+
+  transition: background-color 150ms ease-out;
 
   [aria-pressed='true'] > & {
     background: var(--color-accent);

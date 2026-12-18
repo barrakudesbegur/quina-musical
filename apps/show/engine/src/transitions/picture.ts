@@ -26,10 +26,10 @@ export function drawTry(canvas: HTMLCanvasElement, { playing, a, b, now }: { pla
   const mid = lane + 2 * ratio;
   g.fillStyle = c.other;
   g.fillRect(x(pressAt), 0, ratio, height);
-  tag(s, 'Next pressed', x(pressAt), mid, c.other, c.onHook, c.font, true);
+  tag(s, 'Next pressed', x(pressAt), mid, c.other, c.onHook, c.font, 'centre');
   g.fillStyle = c.hook;
   g.fillRect(x(plan.T) - 1.5 * ratio, 0, 3 * ratio, height);
-  tag(s, now < plan.T ? `B lands in ${Math.max(0, plan.T - now).toFixed(0)} s` : 'B lands', x(plan.T), mid, c.hook, c.onHook, c.font, true);
+  tag(s, now < plan.T ? `B lands in ${Math.max(0, plan.T - now).toFixed(0)} s` : 'B lands', x(plan.T), mid, c.hook, c.onHook, c.font, 'centre');
   if (now >= startedAt && now <= endsAt) {
     g.fillStyle = c.playhead;
     g.fillRect(x(now) - ratio, 0, 2 * ratio, height);

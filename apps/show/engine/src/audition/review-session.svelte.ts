@@ -6,8 +6,8 @@ import { analysisProblems } from '../analysis.ts';
 import { SongLoader, fetchJson, isRecord } from '../audio/loader.ts';
 import { checkOverride, isAutoHooksMeta, isSaveReply, type HookCandidate, type Override, type SaveReply } from './override.ts';
 import {
-  approve, barSecAt, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, moveByBars, moveByBeats, moveTo, nextSong, progressOf,
-  reject, runUpFrom, sameLanding, startSong, statusOf, type Filter, type Landing, type SongStatus,
+  approve, barSecAt, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, moveByBars, moveByBeats, moveTo, nextSong, offsetBeats,
+  progressOf, reject, runUpFrom, sameLanding, snapTo, startSong, statusOf, type Filter, type Landing, type Snap, type SongStatus,
 } from './review.ts';
 import { indexRows, type AuditionAnalysis, type IndexRow } from './song-data.ts';
 import { SongPlayer } from './song-player.ts';
@@ -86,6 +86,8 @@ export class ReviewSession {
   /** Where the candidate was before any nudge. */
   private readonly home: Landing | null = $derived(this.song && this.current ? landingOf(this.song.analysis, this.override, this.current) : null);
   readonly nudged: boolean = $derived(this.home != null && !sameLanding(this.home, this.landing));
+  /** How many beats the hook is from the candidate's own place (the readout «+1 beat»). */
+  readonly offset: number = $derived(this.home ? offsetBeats(this.home, this.landing) : 0);
 
   private readonly player = new SongPlayer();
   private readonly loader = new SongLoader(this.player.ctx);
@@ -223,6 +225,14 @@ export class ReviewSession {
   /** The hook on the downbeat nearest to a moment: what is heard now, or where the picture was clicked. */
   hookAt = (sec = this.player.position()): void => this.move((a, l) => moveTo(a, l, sec));
   resetNudge = (): void => this.move((_, l) => this.home ?? l);
+  /** Where a landing would be with `sec` under the hook line (the drag's ghost line and readout). */
+  snapped = (sec: number, snap: Snap): Landing | null => (this.song ? snapTo(this.song.analysis, this.landing, sec, snap) : null);
+  /** The wave dropped with `sec` under the hook line: the hook on the bar (or beat) nearest to it, heard from before it. */
+  dropAt = (sec: number, snap: Snap): void => {
+    if (!this.song || !this.current) return;
+    this.landing = snapTo(this.song.analysis, this.landing, sec, snap);
+    this.replay();
+  };
 
   // ------------------------------------------------------------------------------------------ the sound
   private cue(from: number, fromSilence = false): void {
@@ -250,6 +260,11 @@ export class ReviewSession {
   };
 
   playFrom = (sec: number): void => this.cue(sec);
+
+  /** A grain of the song at `sec` while its wave is dragged; `rate` follows the hand. */
+  scrub = (sec: number, rate: number): void => {
+    if (this.song) this.player.grain(this.song.buffer, sec, this.song.analysis.loudness?.gainToTargetDb ?? 0, rate);
+  };
 
   halt(): void {
     this.player.stop();

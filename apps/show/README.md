@@ -188,7 +188,7 @@ The page watches its audio clock (D284): if the context is running but its clock
 
 ## The quick review of the hooks
 
-`/show/audition.html` (U56; `engine/src/audition/`): every song's hook, one after the other. It plays the song from a few seconds before its hook, with a count on the bar before and a bell on the landing; the pictures show the whole song with its candidates, and the bars around the hook in fours. It starts at the first song not reviewed yet, from where the last visit ended, and the list shows the songs to review, the ones left for later, or all. Every action is a button with its key on it:
+`/show/audition.html` (U56; `engine/src/audition/`): every song's hook, one after the other. It plays the song from a few seconds before its hook, with a count on the bar before and a bell on the landing; the pictures show the whole song with its candidates, and the bars around the hook in fours, the hook line standing still a third of the way in while the music moves under it. The list shows each song's cover (`/covers/<id>.jpg`, lazy, the note tile when there is none). It starts at the first song not reviewed yet, from where the last visit ended, and the list shows the songs to review, the ones left for later, or all. Every action is a button with its key on it:
 
 | Key | Action |
 |---|---|
@@ -198,14 +198,28 @@ The page watches its audio clock (D284): if the context is running but its clock
 | Z or ⌘Z | undo the last decision, and back to its song |
 | ← → | the candidates |
 | ⇧← ⇧→ | the hook a bar back or on |
-| ⌥← ⌥→ | the hook a beat back or on; the song's bars move with it (`downbeatShiftBeats`), as a hook is always a downbeat |
+| ⌥← ⌥→ | the hook a beat back or on; the song's bars move with it (`downbeatShiftBeats`), as a hook is always a downbeat. So the bars' lines stay round the hook line and the wave slides a beat under them; the hook's tag and the words under the pictures say how far it is from the candidate's place («+1 beat», «−1 bar 2 beats») |
 | , . | a shorter or longer pickup, by half a beat: the song starts that much before its hook |
 | H | the hook on the bar nearest to what plays now; a click on the bars' picture does it too |
+| drag the bars' picture | press and drag it (or swipe it sideways with two fingers on a trackpad): the wave follows the hand under the hook line, the song is heard in short quiet grains where it passes (faster or slower with the hand, as a record), and a dashed line shows where it would land. Released (a swipe: 250 ms after it stops), the hook lands on the nearest of the bars' lines (the bars as they stand, so a hook a beat off stays a beat off), or with ⌥ held on the nearest beat (the bars move with it, as ⌥→); then it plays from before the hook. Esc while dragging puts it back. A click without a drag (under 4 px) is the click above |
 | Backspace | the hook back to its place |
 | Space, R, L | play or stop; again; from silence, as with no song before it |
 | C | the count and the bell on or off |
 | T | this hook, as it is now, in a transition (the playground, in its own tab) |
 | ↑ ↓ | the songs |
+
+**Animations** (glide.ts, App.svelte, tools.css; none delays the sound or a key: a press mid-glide glides on from where the picture is). With `prefers-reduced-motion: reduce` nothing slides: the pictures jump and only fade, and the colours still change.
+
+| What | Trigger | Motion | Reduced motion |
+|---|---|---|---|
+| The bars' picture slides | the hook moved by a key, a click or a drop, within 12 bars | the wave (and, for a bar, the bars' lines) slides under the still hook line; for a beat the lines stay round the hook and only the wave slides. 200 ms, up to 320 ms for a long move, cubic ease-out | jumps, with a 150 ms fade |
+| The bars' picture comes in | another candidate, or a hook more than 12 bars away | from 28 px on the side it moves to, opacity 0.2 → 1, 220 ms, cubic-bezier(0.2, 0, 0, 1) | opacity 0.35 → 1, 150 ms |
+| The song comes in | the next or another song, Undo (it reopens a song) | both pictures and the title come in from the side of the list it is on (later: the right), as above | as above |
+| The candidates' marker | the hook moved or another candidate | the whole song's hook marker and its number glide to the new place, 260 ms, cubic ease-out | jumps |
+| The dragged wave | a drag or a swipe | follows the hand 1:1, then glides the last half bar to where it snaps on release | jumps to it |
+| The readout | the hook's distance from its place changes | the «+1 beat» chip pops from 125 %, 220 ms | none (the chip still changes) |
+| The list's highlight | another song opens | slides from row to row (anchor positioning), 200 ms; the list scrolls smoothly to it | jumps; the list scrolls at once |
+| The candidates | another one is heard | border and colours fade, 150 ms | the same (colour only) |
 
 Each decision is written to the song's overrides file at once (`POST /api/override/<id>?derive=0`), then the relay derives the song again behind it (`POST /api/derive/<id>`, about 3 s), and the page says so if the derived hook lands elsewhere than approved. An approval is the candidate's `autoHooks` entry tagged `best`, without `provisional`, and any other `best` goes: one best hook per song. A song never goes without a hook: when the one playing is rejected, the next candidate stands in, provisionally. The snippets, keys, stems and Signatures of a moved hook still need the prep: «After the approvals», below.
 
