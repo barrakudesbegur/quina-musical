@@ -179,6 +179,10 @@ export const S = {
   /** The header's countdown to the night's start, in the round's name's place (the user, 4 Dec, B5), in words:
    *  «Falten 12 min», «Falten 1 h 20 min» (the user, 7 Dec: "falten xx:xx should say minutes or something"). */
   startCountdown: (time: string) => `Falten ${time}`,
+  /** Far away, the countdowns count whole days, then whole months (the user, 18 Dec: "would be nice it showed just days
+   *  when far away (and months if even further)"; logic/time-left.ts). */
+  daysLeft: (n: number) => (n === 1 ? '1 dia' : `${n} dies`),
+  monthsLeft: (n: number) => (n === 1 ? '1 mes' : `${n} mesos`),
   startNow: 'Comencem de seguida!',
   /** The header during a round's Intro, in its name's place (the user, 4 Dec, B11: "something that tells players
    *  presenters are speaking/telling the prizes"). */
