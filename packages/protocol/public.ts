@@ -171,6 +171,12 @@ export interface PublicIntro {
   sinceMs?: number;
 }
 
+/** Horari's timetable to come (PublicState.schedule): no round's start once it has started, nothing from the Queue. */
+export interface PublicSchedule {
+  rounds: { number: number; startMs: number }[];
+  endMs: number;
+}
+
 /** Whether the show laptop is connected to the cloud, and since when. */
 export interface PublicLink {
   online: boolean;
@@ -201,6 +207,12 @@ export interface PublicState {
   interval: PublicInterval | null;
   /** The expected end of the Game, rounded to `gameEndRoundingMs`. */
   gameEndMs: number | null;
+  /**
+   * Horari's timetable (the engine's NightSchedule.public, on the cloud's clock): each round not started yet with its
+   * expected start, and the night's expected end. Optional in the type only: absent from an older cloud or engine, and
+   * null without a planned start.
+   */
+  schedule?: PublicSchedule | null;
   /**
    * The Game plan from Admin as phones may see it (plan.ts publicPlan): rounds, sponsors with logo paths, card
    * types, schedule, and only the revealed rounds' prizes (a locked round shows no bundle and no count; never the
@@ -237,6 +249,7 @@ export type PublicChange =
   | { kind: 'pause'; pause: { sinceMs: number } | null }
   | { kind: 'link'; link: PublicLink }
   | { kind: 'gameEnd'; gameEndMs: number | null }
+  | { kind: 'schedule'; schedule: PublicSchedule | null }
   | { kind: 'plan'; plan: PublicPlan | null }
   | { kind: 'notice'; notice: string | null }
   | { kind: 'sounds'; soundsDefault: boolean }
@@ -369,6 +382,8 @@ function applyOne(state: PublicState, change: PublicChange): PublicState {
       return { ...state, link: change.link };
     case 'gameEnd':
       return { ...state, gameEndMs: change.gameEndMs };
+    case 'schedule':
+      return { ...state, schedule: change.schedule };
     case 'plan':
       return { ...state, plan: change.plan };
     case 'notice':

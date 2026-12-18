@@ -248,7 +248,36 @@ export interface ScheduleInfo {
   roundEndMs: number;
   gameEndMs: number;
   roundDriftSec: number;
+  /** The night's Drift: `night.steeredEndMs` minus `night.targetEndMs`, in s; null without a target. */
   gameDriftSec: number | null;
+  /** The night aimed at one end (NightSchedule). Absent from an older engine; null without a planned start. */
+  night?: NightSchedule | null;
+}
+
+/**
+ * The night aimed at one end (the user, 18 Dec 2026: Q1 (a), Q2 (a)). The target is the plan's «Final previst» (start +
+ * rounds × roundMinutes + Breaks, as Admin shows it). The forecast learns tonight's real Checks, Celebrations, intros,
+ * Breaks and pauses, the latest rounds weighing most, starting from the config's allowances. In Auto, the show steers
+ * towards the target over everything left: the Pace of the normal rounds' early and mid songs (±20%) and the normal
+ * Breaks' countdowns (1–5 min). It never steers the Desgraciat or the Especial ("i preffer to end late than to not take
+ * advantage of the special round exitement"), nor a Throw's Descans.
+ */
+export interface NightSchedule {
+  /** The target end, epoch ms. */
+  targetEndMs: number;
+  /** When the night should end with Auto's steering as it stands (the forecast; gameDriftSec measures it). */
+  steeredEndMs: number;
+  /**
+   * What Auto does now: the factor on the coming normal songs' slots (1 = none, below 1 faster), and the countdown the
+   * next normal Break gets, in s (null when no normal Break is left). Null when Auto is off (a Pace picked by hand).
+   */
+  steer: { paceFactor: number; breakSec: number | null } | null;
+  /**
+   * PUBLIC-SAFE, for the phones' Horari: when each round not started yet should start, and when the night should end,
+   * with the steering. Worked out without the Queue (the round in play counts its expected songs from its cards, given
+   * the songs already landed), so it never hints at how close the Quina is.
+   */
+  public: { rounds: { number: number; startMs: number }[]; endMs: number };
 }
 
 export interface TransitionInfo {
