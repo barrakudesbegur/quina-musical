@@ -1,0 +1,193 @@
+/*
+ * B23 · StopSlider (StopSlider.svelte): `[lead] [‹] rail [›]` in one row with no frame. The row's buttons are
+ * MiniButtons at 52 px; the handle is drawn to their measure (the line, the 14 px corners, the 4 px drop), so the four
+ * line up top and bottom. Sizes are custom properties in :where(), so an app tunes them by variables.
+ */
+
+@layer components {
+:where(.stop-slider) {
+  /* The line and the rings: the muted text, faded into the ground */
+  --stop-rail-ink: color-mix(in srgb, var(--color-text-muted) 30%, var(--color-bg));
+  --stop-rail-width: 4px;
+  /* A stop's icon and the 6 px the line stops short of it (half the icon and the gap) */
+  --stop-icon: 26px;
+  --stop-gap: 6px;
+  --stop-height: 52px;
+  /* The band's own height: the handle's middle on the line, the mark above it */
+  --stop-band: 66px;
+  --stop-pad: 30px;
+  --stop-glide: 420ms;
+}
+
+.stop-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stop-slider__step {
+  flex: none;
+  --mini-height: var(--stop-height);
+  --mini-width: 48px;
+  --mini-icon: 1.25rem;
+}
+
+/* The band: the rail and the room round it a tap or a drag reads (half a stop gap past the end stops) */
+.stop-slider__band {
+  flex: 1;
+  min-width: 0;
+  height: var(--stop-band);
+  padding-inline: var(--stop-pad);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.stop-slider[data-disabled] .stop-slider__band {
+  cursor: not-allowed;
+}
+
+.stop-slider__rail {
+  --line-y: calc(var(--stop-band) / 2);
+  position: relative;
+  height: 100%;
+}
+
+/* A piece of the line between two stops, ending --stop-gap short of each icon; the first and the last reach 12 px into
+   the band's room past the rail's ends */
+.stop-slider__line {
+  --short: calc(var(--stop-icon) / 2 + var(--stop-gap));
+  position: absolute;
+  top: var(--line-y);
+  left: calc(var(--from) * 100% + var(--short));
+  right: calc((1 - var(--to)) * 100% + var(--short));
+  height: var(--stop-rail-width);
+  translate: 0 -50%;
+  border-radius: var(--radius-pill);
+  background: var(--stop-rail-ink);
+}
+
+.stop-slider__line[data-first] {
+  left: -12px;
+}
+
+.stop-slider__line[data-last] {
+  right: -12px;
+}
+
+/* A stop: its icon on the line, in the muted text a little faded */
+.stop-slider__stop {
+  position: absolute;
+  z-index: 1;
+  top: var(--line-y);
+  left: calc(var(--at) * 100%);
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--color-text-muted) 85%, var(--color-bg));
+}
+
+.stop-slider__stop > .icon {
+  width: var(--stop-icon);
+  height: var(--stop-icon);
+}
+
+/* The stop the mark sits on: a ring in the line's colour and thickness, the icon's 4 px gap inside it */
+.stop-slider__stop[data-ringed] {
+  box-shadow: 0 0 0 var(--stop-rail-width) var(--stop-rail-ink);
+}
+
+/* The mark: a small navy triangle above the line, pointing down at it, behind the handle and a little above it, so at
+   the handle's own value it shows in and above the dent with an even gap */
+.stop-slider__mark {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--line-y) - 32px);
+  left: calc(var(--at) * 100%);
+  width: 16px;
+  height: 10px;
+  translate: -50% 0;
+  overflow: visible;
+  fill: var(--color-navy);
+  stroke: var(--color-navy);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* The handle: the row's buttons' height, line and drop, solid white, the nearest stop's icon in ink; a V dent in its
+   top edge, the mark's shape */
+.stop-slider__handle {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--line-y) - var(--stop-height) / 2);
+  left: calc(var(--at) * 100%);
+  width: var(--stop-height);
+  height: calc(var(--stop-height) + 4px);
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  cursor: grab;
+}
+
+.stop-slider__handle[data-dragging] {
+  cursor: grabbing;
+}
+
+.stop-slider__handle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.stop-slider__face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.stop-slider__drop,
+.stop-slider__fill {
+  stroke: var(--color-line);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.stop-slider__drop {
+  fill: var(--color-line);
+}
+
+.stop-slider__fill {
+  fill: #ffffff;
+}
+
+.stop-slider__handle-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-top: 2px;
+  color: var(--color-ink);
+}
+
+.stop-slider__handle-icon > .icon {
+  width: var(--stop-icon);
+  height: var(--stop-icon);
+}
+
+/* ANIMATIONS.md › stop-glide: the handle and the mark glide to a new value (Auto moving them, or a pick sent); never
+   while a finger drags the handle, which follows it step by step */
+@media (prefers-reduced-motion: no-preference) {
+  .stop-slider__handle,
+  .stop-slider__mark {
+    transition: left var(--stop-glide) var(--ease-out);
+  }
+
+  .stop-slider__handle[data-dragging] {
+    transition-duration: 90ms;
+  }
+}
+}

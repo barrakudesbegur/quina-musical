@@ -4,10 +4,13 @@
   the soft chip, the others their palette's solid), `pressedColor` (the fill while pressed: gold or green), `size`
   (xs | s | m | l; xs is D-h's compact height for tight spots, #87), `variant` ('dashed' is R11's «suggested» look,
   its edge dashed too, #25), `ring` (R1), `pressed`, `disabled` and the `sound` a press plays. Slots: `icon`, `label`
-  (one line; an icon-only mini takes `aria-label` instead), `sub` (a second line: the pace preset's «18 s»), `wii`.
+  (one line; an icon-only mini takes `aria-label` instead), `sub` (a second line: the pace preset's «18 s»), `wii`,
+  `children` (free content under the label: the console's «Auto» shows its recommendation there, «↑ 6%»). `white`: a
+  white face at rest, no edge (the console's «Auto» off, 19 Dec); `navy`: a navy press (that «Auto» on).
   Built on the press resource (ds-pushable / ds-piece), so it sinks onto its shadow and a toggle that's on stays down.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import Icon from '../icons/Icon.svelte';
   import { useDs } from './providers.ts';
@@ -18,8 +21,8 @@
     label?: string | null;
     sub?: string | null;
     icon?: IconName | null;
-    color?: 'grey' | 'gold' | 'green' | 'orange';
-    pressedColor?: 'gold' | 'green';
+    color?: 'grey' | 'white' | 'gold' | 'green' | 'orange';
+    pressedColor?: 'gold' | 'green' | 'navy';
     size?: 'xs' | 's' | 'm' | 'l';
     variant?: 'solid' | 'dashed';
     ring?: Ring | null;
@@ -29,6 +32,7 @@
     wii?: WiiKeySpec | null;
     class?: string;
     element?: HTMLButtonElement;
+    children?: Snippet;
   };
 
   let {
@@ -44,6 +48,7 @@
     disabled = false,
     sound = 'small',
     wii = null,
+    children,
     class: className = '',
     element = $bindable(),
     type = 'button',
@@ -75,6 +80,7 @@
       <span class="mini-button__words">
         <span class="mini-button__label">{label}</span>
         {#if sub}<span class="mini-button__sub">{sub}</span>{/if}
+        {@render children?.()}
       </span>
     {/if}
     {#if wii && Wii}<span class="mini-button__wii" aria-hidden="true"><Wii spec={wii} /></span>{/if}

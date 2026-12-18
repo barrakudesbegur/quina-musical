@@ -79,6 +79,7 @@ The controls family (components-v2.md § 3, B1–B10). Each control carries its 
 | `swatch-press` (B8, #33) | An IconPicker swatch is pressed | The swatch sinks onto its drop (its ring with it), then `icon-pick` pops it | Down 80 ms, up 240 ms `--ease-bounce` | `iconPick` (a disabled one: `refused-tap`) | No travel: the drop goes |
 | `qr-press` (phone, #33) | The QR button at a number field's end is pressed | The QR code shrinks to 0.9 and springs back («Veure'l» is a TextLink, with its own press) | Down 80 ms, up 240 ms `--ease-bounce` | `small` | The QR doesn't shrink |
 | `slider-step` (B10) | A Slider's − or + is pressed (1 % a press) | The buttons press like any small control (R4); the thumb and the fill follow the value with no animation of their own (a range never lags the finger) | Press 80 ms | none (D139: the volume sliders are silent) | No travel |
+| `stop-glide` (B23 StopSlider, 19 Dec 2026: the console's Pace) | The handle and the mark move to a new value: Auto's steering moves them (the night's Drift, a round's own Pace), or the engine's answer to a pick arrives | The handle (the white square) and the navy mark slide along the rail to their new place, together; while a finger drags the handle it follows the finger from step to step (90 ms a step), never lagging it | 420 ms `--ease-out` (`--stop-glide`) | A presenter's tap, drag (each step it lands on), ‹ › or arrow key ticks the keypad's `digit` (an exception to D139's silent sliders, the user's pick of 19 Dec); never when Auto moves it | No glide: they jump to the new place |
 
 ## Projector (`apps/stage/`)
 
@@ -262,7 +263,7 @@ The console is a tool. Its motion is feedback, never decoration, and it never de
 
 ### Console sounds (U182)
 
-Soft, crisp touch sounds for this tablet's own taps (`packages/ui/sounds/`, the `console` sprite), on by default and switchable off in the menu («Sons de la tauleta», beside the volume sliders), at gain 0.15. Never for the Wii remote, the clicker, another console's commands or a feed update, never while the page is hidden, and never on the show laptop. None for the Efectes pads (`SoundPad`: their effect plays on the PA) or the volume sliders.
+Soft, crisp touch sounds for this tablet's own taps (`packages/ui/sounds/`, the `console` sprite), on by default and switchable off in the menu («Sons de la tauleta», beside the volume sliders), at gain 0.15. Never for the Wii remote, the clicker, another console's commands or a feed update, never while the page is hidden, and never on the show laptop. None for the Efectes pads (`SoundPad`: their effect plays on the PA) or the volume sliders; the Pace slider ticks (`stop-glide`).
 
 | Hook | Sound (tablet) |
 |---|---|
@@ -289,6 +290,7 @@ Soft, crisp touch sounds for this tablet's own taps (`packages/ui/sounds/`, the 
 | `hold-locked-elsewhere` | None: nothing was pressed here, and a locked button takes no press (`data-touch="none"`, as every two-level button) |
 | `announce-ring` | «Anunci»'s tap is Parlem's: the two-level button's press; the room hears the chime from the PA. A tap while it rings plays its press and turns Parlem off, the chime fading out (7 Dec 2026) |
 | `announce-switch` | The Switch's `guitar-toggle-on` / `-off` on the console that pressed it; none on the others, nor when a scene change resets it |
+| `stop-glide` | The Pace slider (19 Dec 2026): each step a presenter's tap, drag, ‹ › or arrow lands the handle on plays the keypad's `digit` (`hi75-soft`, six samples, so repeats don't sound mechanical); ‹ › have no click of their own (the tick takes its place); nothing when Auto moves the handle. «Avança sol» on Següent's corner: the Switch's `guitar-toggle-on` / `-off` |
 
 ## The garland's lights (projector and phones)
 

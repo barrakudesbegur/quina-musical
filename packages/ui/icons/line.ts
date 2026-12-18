@@ -366,6 +366,15 @@ export const LINE_ICONS = {
     fill('M10.6 11a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0z'),
     'M12 15.5v.01M12 18.5v.01',
   ],
+
+  // ---- speeds, slow → fast (the console's Pace slider, 19 Dec 2026): from Lucide 1.94.0 (https://lucide.dev), ISC
+  // License, © Lucide Icons and Contributors (LICENSE-lucide.txt beside this file); their path data unchanged, the
+  // stroke ours (icons.css).
+  snail: ['M2 13a6 6 0 1 0 12 0 4 4 0 1 0-8 0 2 2 0 0 0 4 0', circle(10, 13, 8), 'M2 21h12c4.4 0 8-3.6 8-8V7a2 2 0 1 0-4 0v6', 'm18 3 1.1 2.2', 'm22 3-1.1 2.2'],
+  turtle: ['m12 10 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a8 8 0 1 0-16 0v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3l2-4z', 'M4.82 7.9 8 10', 'M15.18 7.9 12 10', 'M16.93 10H20a2 2 0 0 1 0 4H2'],
+  'person-walking': ['m17 21-1.774-4.119a2 2 0 0 0-.694-.85l-2.275-1.584a2 2 0 0 1-.74-2.317L13 8', 'm6 21 2.429-1.62a2 2 0 0 0 .788-1.031l.442-1.325', 'm7 12 1.16-2.32a2 2 0 0 1 1.046-.962l1.436-.575A2 2 0 0 1 11.385 8h2.174a2 2 0 0 1 1.897 1.367l.282.847a2 2 0 0 0 1.003 1.156L18 12', fill(circle(14, 4, 1))],
+  rabbit: ['M13 16a3 3 0 0 1 2.24 5', 'M18 12h.01', 'M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3', 'M20 8.54V4a2 2 0 1 0-4 0v3', 'M7.612 12.524a3 3 0 1 0-1.6 4.3'],
+  rocket: ['M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5', 'M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09', 'M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z', 'M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05'],
 } as const satisfies Record<string, readonly IconPath[]>;
 
 export type LineIconName = keyof typeof LINE_ICONS;

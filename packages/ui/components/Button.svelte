@@ -16,7 +16,10 @@
   Slots, in a fixed order: `icon` (data), `label` (data, the accessible name; `rolling`: its changed characters roll
   like an odometer, RollingNumber's `total-tick`, so an amount in it ticks: «Afegeix · 8,00 €»), `sub` (data, a subtitle under the label,
   smaller, part of the name: «Introducció» / «següent quina», F47; TwoLevelButton's too), `note` (data, the description),
-  `children` (a snippet: free content such as a switch drawn inside); `ribbon` and `wii` overlay the body.
+  `children` (a snippet: free content such as a switch drawn inside); `ribbon` and `wii` overlay the body. `corner`
+  (19 Dec 2026, the console's «Avança sol» on Següent): a control of its own over the body's top-left corner, drawn
+  beside the <button>, never inside it (no control in a control), as TwoLevelButton's `corner` (Parlem's chime
+  switch): the two share a box (`.button-host`), and the corner rides the face down when it sinks.
   Structure (packages/ui/ds/resources.css): the <button> is the static part (`ds-pushable`: the hit area, the hard
   shadow, the rings, the focus outline), and `.button__piece` (`ds-piece`) is what sinks when pressed.
 -->
@@ -32,6 +35,8 @@
   type Props = ButtonLook &
     Omit<HTMLButtonAttributes, keyof ButtonLook | 'children' | 'class' | 'aria-pressed' | 'aria-busy'> & {
       children?: Snippet;
+      /** A control of its own on the body's top-left corner, beside the <button> (never inside it). */
+      corner?: Snippet | null;
       class?: string;
       /** The <button> element, for a parent that must focus it (`bind:element`). */
       element?: HTMLButtonElement | undefined;
@@ -57,6 +62,7 @@
     note = null,
     wii = null,
     children,
+    corner = null,
     class: className = '',
     element = $bindable(),
     type = 'button',
@@ -72,6 +78,7 @@
   const labelledBy = $derived(rest['aria-label'] || rest['aria-labelledby'] ? rest['aria-labelledby'] : `${uid}-label${sub ? ` ${uid}-sub` : ''}${ribbon ? ` ${uid}-ribbon` : ''}`);
 </script>
 
+{#snippet face()}
 <button
   bind:this={element}
   {...rest}
@@ -111,3 +118,13 @@
     {/if}
   </span>
 </button>
+{/snippet}
+
+{#if corner}
+  <span class="button-host" data-color={color}>
+    {@render face()}
+    <span class="button__corner">{@render corner()}</span>
+  </span>
+{:else}
+  {@render face()}
+{/if}

@@ -46,8 +46,8 @@
   --mini-sub: 0.8125rem;
 }
 
-/* At rest, grey is the soft chip with no edge (a coloured fill keeps its own, R2) */
-:where(.mini-button[data-rest='grey']) {
+/* At rest, grey is the soft chip with no edge (a coloured fill keeps its own, R2); white too, a plain white face */
+:where(.mini-button:is([data-rest='grey'], [data-rest='white'])) {
   --ds-edge: 0px;
 }
 

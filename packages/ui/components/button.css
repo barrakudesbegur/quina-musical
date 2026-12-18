@@ -350,4 +350,45 @@
 .button:is([data-size='xs'], [data-size='s']):has(.button__wii > *) .button__piece {
   padding-inline-end: calc(var(--button-pad-inline) + 2rem);
 }
+
+/* ---- the corner control (`corner`, 19 Dec 2026: the console's «Avança sol» switch on Següent) ---------------------
+   Beside the <button> in one box, over the body's top-left corner at the corner inset from both edges (R7), as
+   TwoLevelButton's (two-level.css): centred on a 24 px row, its own box may be taller (the Switch's 44 px tap target).
+   It takes the face's colours (the box carries the button's palette) and rides the face: down with it when it sinks
+   (R4's travel), back up with its spring. */
+.button-host {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.button__corner {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--line-width-bold) + var(--corner-inset));
+  left: calc(var(--line-width-bold) + var(--corner-inset));
+  display: flex;
+  align-items: center;
+  height: 24px;
+  color: var(--palette-contrast);
+}
+
+.button__corner .switch {
+  --switch-off: var(--palette-pale, var(--color-snow));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .button__corner {
+    transition: translate var(--dur-press-up) var(--ease-bounce);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full'])
+    :is(.button:active:not(:disabled), .button[aria-pressed='true'], .button[aria-busy='true'])
+    + .button__corner {
+    translate: 0 5px;
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--ease-out);
+  }
+}
 }
