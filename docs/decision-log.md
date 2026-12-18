@@ -3513,30 +3513,37 @@ By: the user, 17–18 Dec, partly through comandes's session. Lives in: apps/pla
 The user: "on the projector during the round intros we should show the sponsors of those rounds. and on quina we should show all of the sponsors for that round". A round's sponsors are who gives its Quina's and its Line's prizes, then the money-only sponsors spread to it (D317), each once (packages/ui/plan.ts `roundSponsors`). Every round's intro (regular, Desgraciat, Especial) shows them as the Celebration's stickers round the round's name, which moves to the screen's middle while they show; smaller than a Celebration's (never under the 240 × 150 floor), one or two in a band under the name; they slap on after the name rises and go as the Shuffle's grid comes up; more than fit turn pages every 6 s. A Quina's Celebration shows the same set; a Line's still none (D611). Still no prizes on the projector (D311). The phones and the console's script are unchanged.
 By: the user, 18 Dec. Amends: D312, D317. Lives in: requirements/screens.md › Projector; packages/ui/ANIMATIONS.md `scene-enter` (the round's intro), `celebrate`.
 
-### D622 · A named card's mini cards show its name and «#123» · 2026-12-18 · Active; building
+### D622 · A named card's mini cards show its name and «#123» · 2026-12-18 · Active; built (69eb1256, live f04c39a4)
 Asked: named cards on the mini cards (every round), (a) the name only, as before, or (b) the name and «#123». The user: "1 b, recommneded". The number stays whole; a long name is what shortens. One place: `S.tileLabel` in apps/player/strings.ts.
+Built: the name on the first line, «#123» smaller under it (beside it, a 390 px tile cut every name to two letters); unnamed cards keep «#123» alone.
 By: the user, 18 Dec. Lives in: apps/player/strings.ts.
 
-### D623 · The preparation tools open from the Mac app's window; the menu bar is the night's, with the disco ball · 2026-12-18 · Active; building
-Asked: «Revisa els hooks» and «Prova transicions» in the Mac app (starting the hooks server if it's down). The user: "yes, but the menubar may not be the best place for those, they are only for preparing the quina, not for duuring the quina (i expect the menubar items to be for the quina day)", and "if you edit the mac app use for the menubar the icon from pwa badge (the monochrome icon of the disco ball)". So: a place in the window (a sidebar row before «Configuració»), shown only on a Mac with the repo's `hooks` worktree; the status item draws apps/player/icons/badge.svg as its template image, with the state badges over it.
+### D623 · The preparation tools open from the Mac app's window; the menu bar is the night's, with the disco ball · 2026-12-18 · Active; built (ea3e67f7, Mac app 0.1.29)
+Asked: «Revisa els hooks» and «Prova transicions» in the Mac app (starting the hooks server if it's down). The user: "yes, but the menubar may not be the best place for those, they are only for preparing the quina, not for duuring the quina (i expect the menubar items to be for the quina day)", and "if you edit the mac app use for the menubar the icon from pwa badge (the monochrome icon of the disco ball)". So: a place in the window (a sidebar row before «Configuració», named «Cançons» because «Preparació» is already the night's checklist in Comprovacions), shown only on a Mac with the repo's `hooks` worktree; the status item draws apps/player/icons/badge.svg as its template image, with the state badges over it.
 By: the user, 18 Dec. Amends: D615. Lives in: apps/mac.
 
 ### D624 · The Signatures are redone, after the hooks · 2026-12-18 · Active; waiting
 Asked: redo the Signatures after the hooks (14 songs have one, about 65 would). The user: "we have to do it, but leave it for a bit later".
 By: the user, 18 Dec.
 
-### D625 · The transition player: another A, a new pair, verdicts with comments, what each type is for · 2026-12-18 · Active; building
+### D625 · The transition player: another A, a new pair, verdicts with comments, what each type is for · 2026-12-18 · Active; built (e298ec63; streaming follow-up 4c12c7e8)
 The user: "in transitions i would like to be able to get another A, and both. and i would also need a way to mark when they dont sond good and maybe include a comment, or approve. add pills (or icons with tooltips) to the transitions on the list so i know a bit better what they are meant/used for", and the elements that change instantly should animate ("it desorients me a lot … also in the transitions"). The verdicts are lines in `data/repertoires/<repertoire>/transition-notes.jsonl`, each enough to replay what played, for the transition fixes.
+Then the user: "in general picking songs in hooks or transitions should be quick. maybe streaming is a nice thing to look at": both pages fetch only the seconds about to play (HTTP Range on the FLAC, audio/flac-window.ts), sample-identical to a whole decode; a pick plays in 0.2–0.6 s (was up to 6 s). The show still decodes whole songs.
 By: the user, 18 Dec. Lives in: apps/show/engine/src/transitions/, apps/show/README.md › The transition playground.
 
-### D626 · The hooks review: the beat nudge, drag on the wave, animations, covers · 2026-12-18 · Active; building
+### D626 · The hooks review: the beat nudge, drag on the wave, animations, covers · 2026-12-18 · Active; built (4d9dae62)
 The user: "only bar back/on work, beat back/on doesnt do anything. and please animate the audiowaves and elements moving, because now they instantly change and it desorients me a lot … we also need better controls, i expect to be able to click and hold and drag on the audio wave and get some feedback like the wave move or the sound change as i drag", and "the songs in the list should also show the covers".
 By: the user, 18 Dec. Lives in: apps/show/engine/src/audition/, apps/show/README.md › The quick review of the hooks.
 
-### D627 · The phone doesn't scroll before the quina starts · 2026-12-18 · Active; building
+### D627 · The phone doesn't scroll before the quina starts · 2026-12-18 · Active; built (69eb1256, live f04c39a4)
 The user: "when quina hasnt started theres a small scroll, i would expect to not have scroll it is happening now in prod".
 By: the user, 18 Dec. Lives in: apps/player.
 
-### D628 · The prizes follow «Premis paneres» of 18 Dec · 2026-12-18 · Active; building
+### D628 · The prizes follow «Premis paneres» of 18 Dec · 2026-12-18 · Active; built (the cloud's plan, 18 Dec)
 The user: "we have the prizes almost definitive here. please use them" (the organizers' document, 12 paneres). It replaces the 16 Dec paneres in data/editions/2026.plan.json, in the plan's wording, still with no voucher amounts in the titles.
+Then: Quina 4 gets the dog groomer's «Lot de productes» (the document's «Perruqueria Claudia», D629); Quina 7 gets 1701's «Joies», to be confirmed; La Palma stays out (in the sheet and the document with nothing given yet). «Col·laboradors (3)» checked against the document and the plan: every business is in the app (the 20 money-only ones too), Ajuntament de Begur is the only sponsor not in the sheet (the user added it on 2 Dec). 130 prizes; volumes.master kept at Admin's 34.
 By: the user, 18 Dec. Amends: f9490e3a's prizes. Lives in: data/editions/2026.plan.json, the cloud's plan.
+
+### D629 · The dog groomer is «Perruqueria Canina Clàudia Caballero», with its own green box and pink letters · 2026-12-18 · Active; built (5eff4a7f, the cloud's plan and sticker)
+The user: "pet-love filename is wrong. the bussines changed names, now it is called "Perruqueria Canina Clàudia Caballero", perrurqueria claudia was the wort name we use internally. and the owner asked me to keep the green bg and pink letters because it is part of the brand, but the original image was too wide, we can adjust that"; then "Paw at the RIGHT as it is in the logo...", "2 lines, as it is in the logo", "corners can be rounded to not be so sharp". Id `perruqueria-canina-claudia-caballero` (was `pet-love`). The sticker keeps the logo's layout (two lines, the paw on the right), the brand's colours (no D321 cut-out), the original's parts moved closer and the photo smudge gone, a rounded box with the white rim: 3.3 : 1 (was 4.2 : 1).
+By: the user, 18 Dec. Amends: D321 for this sponsor. Lives in: data/editions/2026.plan.json, data/businesses.json, temp/logos-2026-edited/perruqueria-canina-claudia-caballero.py (git-ignored).

@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D629**, **U305**) and [timeline.md](timeline.md). This file holds only what's in flight.
+Resume the orchestrator from this file after a clear. The durable state is in [status.md](status.md), [open-questions.md](open-questions.md), [decision-log.md](decision-log.md) (next free: **D630**, **U306**) and [timeline.md](timeline.md). This file holds only what's in flight.
 
 ## How the orchestrator works here
 
@@ -22,13 +22,14 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (18 Dec, afternoon on the Mac): five helpers on the user's asks of 18 Dec
+## Now (18 Dec, 4 pm on the Mac): the user's asks of 18 Dec are live; the hooks pass is the user's
 
-- **Done by the user:** the laptop (this Mac, the night laptop of U250) updated to 0.1.28 and made a new Game: the live site shows the doors again (`npm run verify-live`, 2:38 pm: scene before, laptop 0.1.28). Make another «Partida nova» on the morning of the 27th.
-- **Decided (D622–D628):** named cards' mini cards show the name and «#123» (D622); the preparation tools go in the Mac app's window, not the menu bar, which gets the disco ball (D623); the Signatures redone, later (D624); the transition player gets another A, a new pair, verdicts with comments and what each type is for (D625); the hooks review gets a beat nudge that works or shows, drag on the wave with scrubbing, animations and covers (D626); no scroll on the phone before the quina (D627); the prizes from «Premis paneres» of 18 Dec (D628).
-- **Helpers (worktrees under .claude/worktrees/, brief in the session scratchpad's briefs/common.md):** `hooks-ux` (D626, port 5181), `trans-ux` (D625, 5182), `mac-prep` (D623; then a Mac release), `prizes-1218` (D628; the plan upload is mine, after its preview diff), `player-1218` (D622, D627). After they land: gate, push, deploy, the Mac tag, and bring the `hooks` worktree to main (it is clean: 0 of 135 hooks reviewed on 18 Dec) and restart its server on 5180.
-- **Asked, open:** U304 (hook categories: (a) only best, recommended, or (b) an optional second hook).
-- **The user's list for future sessions (18 Dec):** "what i should work on is: hooks, transitions, more songs for intros and other fanfares and similar moments, and try bizum and credit card on redsys".
+- **Live:** cloud `f04c39a4` from 69eb1256 (gate 9/9); Mac app 0.1.29 released (mac-v0.1.29; the appcast redirects to it). The laptop (this Mac, U250) still runs 0.1.28: «Cerca actualitzacions…». Rollback: `npx wrangler rollback 1afd7738-bb39-4cee-b75f-a7044930996b`. The plan: uploaded three times today (D628, D629); undo files in the main checkout's data/link/backups/ (…20261218T124101Z, …T125305Z, …T134940Z).
+- **Built on 18 Dec (D622–D629):** named mini cards show the name and «#123» under it (D622); the menu bar's disco ball and the window's «Cançons» row (hooks review, transition player; starts the hooks server on 5180; only on this Mac, only while the show is stopped) (D623); the transition player's A / P, verdicts O «Bé» / M «Sona malament» with comments in `data/repertoires/2026/transition-notes.jsonl` (read it to fix transitions: each line replays exactly), type pills (D625); the hooks review's visible beat nudge, drag with scrubbing, glides, covers (D626); streaming on both pages: a pick plays in 0.2–0.6 s (D625 follow-up, 4c12c7e8, being integrated); no scroll before the night (D627); the paneres of «Premis paneres» (D628); the groomer renamed, its sticker (D629). «Keep the card» (Redsys pay-by-reference) is in the player behind comandes's `redsys.savedCards` (off in production): when comandes sends the openapi diff, update contract/openapi.quina.json and the contract test (drop AHEAD_OF_CONTRACT's three entries; operationIds getSavedCard, deleteSavedCard, createSavedCardPayment) and try it on staging.
+- **The hooks worktree** is at main with the user's server on 5180 (restarted 18 Dec; `nohup node relay/server.ts --port 5180 --repertoire 2026` in its apps/show, log ../hooks-relay.log). 0 of 135 hooks approved so far. After the pass: apps/show/README.md › After the approvals; then the Signatures (D624).
+- **Asked, open:** U304 (hook categories), U305 (prizes).
+- **How to work (the user, 18 Dec, memory feedback-efficient-helpers):** helpers run only their touched tests and 1–3 shots and report briefly (scratchpad briefs/common.md › «Be efficient», a copy is in this session's scratchpad); the gate once per integrated batch.
+- **The user's list for future sessions:** hooks, transitions, more songs for intros and fanfares, try Bizum and card on Redsys.
 - Still waiting from before: refund any real payment of the rehearsal; the Wii remote on 23 Dec.
 
 ## Before (18 Dec, 5:05 am on the Mac): the session ends; everything the user asked after the rehearsal is live

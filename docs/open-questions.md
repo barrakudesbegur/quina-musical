@@ -8,6 +8,12 @@ The only list of what waits on the user: decisions with the default in force mea
 
 ## Decisions
 
+### U305 · The prizes still open (asked 18 Dec)
+- Begu.u (Quina 10): the document says «Botes + mocador», the sheet «1 botes i 1 gorro»: which?
+- Perruqueria Styl, Sals de Mar and Salut 360 Quiropràctic gave prizes (delivered in the sheet) but are in no panera: which panera, or none?
+- S&S (Quina 5): «Lot de plats», or the sheet's «plats, bol i drap»?
+- 1701's «Joies» (Quina 7) to be confirmed; La Palma (Quina 8): the user asks them.
+
 ### U304 · Hook categories this year: only each song's best hook, or a second one too? (asked 18 Dec)
 The user: "do hooks have categories like last year or not? why, and what you recommend." Last year every song had hand tags in three categories: `best` (77, one per song), `main` (237, about 3 per song, mostly its other choruses) and `secondary` (72). The engine uses two: a song's first landings (early Phases, and every first play in the Game, D175) land on `best`; later Phases land on `best` or `main`, avoiding the hook the song used last time, so a song heard again can land somewhere else. `secondary` was never used. This year the playlist has no hand tags (Q33 b): the computer proposes up to five candidates per song, the review approves one `best`, so every landing of a song is the same moment.
 - (a) Only the best hook (recommended): the user's time goes to the 135 approvals and the transitions; a song's other chorus sounds like its first, and the transitions already vary.
