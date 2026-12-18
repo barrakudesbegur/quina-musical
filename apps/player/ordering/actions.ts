@@ -12,10 +12,8 @@ export type OrderButtonPreset = Omit<ButtonPreset, 'color' | 'label'> & { readon
 export const ORDER = {
   /** «+» on a row and «Afegeix · 8,00 €» on the product page: the add colour. */
   add: { color: 'orange', size: 'l', icon: 'plus', sound: 'submit' },
-  /** «Demana i paga 7,50 €»: green, `busy` while working. */
+  /** «Demanar i pagar 7,50 €», whichever way it's paid: green, `busy` while working. */
   pay: { color: 'green', size: 'l', sound: 'submit' },
-  /** «Demana · 7,50 €» (pay at handover): the same look. */
-  orderLater: { color: 'green', size: 'l', sound: 'submit', sub: O.orderLaterSub },
   /** «Repeteix» on the reorder strip and a past order. */
   reorder: { color: 'navy', size: 's', icon: 'cycle', label: O.reorder },
   /** «Torna a demanar» on an expired or cancelled order. */
@@ -51,6 +49,8 @@ export interface OrderStepsLook {
 export const ORDER_STEPS = {
   /** The bar is preparing it: orange, the current segment panning stripes (the "on" state). */
   placed: { color: 'orange', pattern: 'stripes' },
+  /** Held until it's paid (logic/orders.ts isHeld): still, nobody is on it. */
+  held: { color: 'orange' },
   ready: { color: 'green', pattern: 'stripes' },
   onItsWay: { color: 'green', pattern: 'stripes' },
   handedOver: { color: 'green', pattern: 'none' },

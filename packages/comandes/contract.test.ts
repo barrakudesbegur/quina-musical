@@ -17,6 +17,7 @@ import {
   CustomerIdentitySchema,
   CustomerStreamEventSchema,
   HandoverInputSchema,
+  HandoverPaymentInputSchema,
   IllustrationSchema,
   IssuedCustomerSchema,
   LegalTextsSchema,
@@ -31,6 +32,7 @@ import {
   OrderSchema,
   OrderSummarySchema,
   PaymentRedirectInputSchema,
+  PayAtHandoverInputSchema,
   PaymentRedirectSchema,
   ProblemBodySchema,
   PROBLEM_STATUS,
@@ -242,10 +244,17 @@ const OLDER_COMANDES = [
   '<menuEntry>.lineName: required there, optional here',
   '<menuEntry>.otherPicks: required there, optional here',
   '.data.change: required there, optional here',
+  // Since b7981dc (ADR 0018); absent reads as `never`.
+  '.payFirst: required there, optional here',
+  // Since 21f4993; absent reads as `always`.
+  '.askCashAmount: required there, optional here',
 ];
+/** Members' details of a hold (who's going to collect it, the floor told again): the player shows neither. */
+const HOLD_NOT_READ = ['.hold.collector: not read', '.hold.remindedAt: not read'];
 const isDifference = (issue: string): boolean =>
   Object.hasOwn(DIFFERENCES, issue) ||
   issue.endsWith(MEMBERS_ONLY) ||
+  HOLD_NOT_READ.some((suffix) => issue.endsWith(suffix)) ||
   OLDER_COMANDES.some((suffix) => issue.endsWith(suffix));
 
 interface Operation {
@@ -293,12 +302,16 @@ const RESPONSES: Readonly<Record<string, Schema>> = {
   createOnlinePayment: OnlinePaymentSchema,
   createPaymentRedirect: PaymentRedirectSchema,
   requestBizumPayment: BizumRequestSchema,
+  payOrderAtHandover: OrderSchema,
+  setHandoverPayment: OrderSchema,
   updateMenuEntry: MenuEntrySchema,
 };
 const BODIES: Readonly<Record<string, Schema>> = {
   createOrder: OrderCreateInputSchema,
   createPaymentRedirect: PaymentRedirectInputSchema,
   requestBizumPayment: BizumRequestInputSchema,
+  payOrderAtHandover: PayAtHandoverInputSchema,
+  setHandoverPayment: HandoverPaymentInputSchema,
   updateMenuEntry: MenuEntryPatchSchema,
 };
 const STREAMS = ['streamEvent', 'streamCustomerOrders'];
@@ -313,10 +326,7 @@ test('the client has one method per quina operation of the contract, by operatio
   const client = createComandesClient({ baseUrl: 'https://comandes.test/v1', clientKey: 'cpk_test', fetch: () => Promise.reject(new Error('unused')) });
   assert.deepEqual(
     Object.keys(client).toSorted(),
-    operations()
-      .filter(called)
-      .map((operation) => operation.operationId)
-      .toSorted(),
+    operations().filter(called).map((operation) => operation.operationId).toSorted(),
   );
   const ids = new Set(operations().map((operation) => operation.operationId));
   assert.deepEqual(

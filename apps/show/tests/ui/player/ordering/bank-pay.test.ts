@@ -29,6 +29,7 @@ import { O } from '../../../../../player/ordering/strings.ts';
 import { AT, EVENT, awaitingWith, bankTry, order, problem } from './fixtures.ts';
 
 const T0 = Date.parse(AT);
+const PAID = { itemsCents: 1000, giveAwayCents: 0, dueCents: 1000, paidCents: 1000, balanceCents: 0, refundedCents: 0, pendingCents: 0, vat: [] };
 const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const };
 const REDSYS = { livemode: false, bizumRequest: true };
 
@@ -108,7 +109,7 @@ test('back from the bank’s page: confirming for a minute, then late with its r
   assert.deepEqual(bankView(tried, back, null, T0 + CONFIRM_TIMEOUT_MS), { kind: 'late', ref: '000100000001' });
   assert.deepEqual(bankView(tried, { outcome: 'ko', atMs: T0 }, null, T0), { kind: 'failed' });
   assert.deepEqual(bankView(awaitingWith(bankTry('pay_1', 'failed')), back, null, T0), { kind: 'failed' });
-  assert.equal(bankView(order({ id: 'ord_7', status: 'placed' }), back, null, T0), null, 'paid');
+  assert.equal(bankView(order({ id: 'ord_7', status: 'placed', money: PAID }), back, null, T0), null, 'paid');
 });
 
 test('the pill says «Pagant» while the bank can still answer; paid after a wait plays the paid moment, never after a failure', () => {
@@ -152,4 +153,16 @@ test('the number is kept 12 h, for every event; the returns half an hour; bad da
   const bad = readOrderingData('{"v":1,"bizumPhone":{"phone":"600","atMs":1},"events":{"e":{"bankReturns":{"a":{"outcome":"maybe","atMs":1},"b":{"outcome":"ok"}}}}}');
   assert.equal(bad.bizumPhone, null);
   assert.deepEqual(eventData(bad, 'e').bankReturns, {});
+});
+
+test('an order placed and left to pay («Paga-la ara»): its own tries say where it stands, never the ones from before it was switched', () => {
+  const later = (minutes: number) => new Date(T0 + minutes * 60_000).toISOString();
+  const placed = (...payments: Record<string, unknown>[]) => order({ id: 'ord_7', status: 'placed', placedAt: later(5), payments });
+  const before = bankTry('pay_1', 'failed', { bizumRequest: true });
+  assert.equal(bankView(placed(before), null, null, T0), null, 'rejected before the switch: done with');
+  assert.equal(bankView(placed(bankTry('pay_1', 'cancelled')), null, null, T0), null);
+  const asked = placed(before, bankTry('pay_2', 'pending', { bizumRequest: true, createdAt: later(6) }));
+  assert.deepEqual(bankView(asked, null, null, T0 + 6 * 60_000), { kind: 'waiting', deadlineMs: T0 + 6 * 60_000 + BIZUM_REQUEST_TTL_MS });
+  assert.deepEqual(bankView(placed(bankTry('pay_2', 'pending', { createdAt: later(6) })), { outcome: 'ok', atMs: T0 + 7 * 60_000 }, null, T0 + 7 * 60_000), { kind: 'confirming' });
+  assert.equal(bankView(order({ id: 'ord_7', status: 'handedOver', payments: [bankTry('pay_2', 'failed')] }), null, null, T0), null, 'over: nothing to say');
 });

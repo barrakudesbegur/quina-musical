@@ -2,7 +2,7 @@
   // The Order page while Bizum's request waits in the player's bank app (P6; UX.md § 4.7; ANIMATIONS.md › Ordering
   // `bizum-ring`, `bizum-clock`, `bizum-help`): the phone ringing on its gold disc, «Accepta el Bizum» with what to do,
   // Bizum's time left counting down, and the number it went to. «No m'arriba» opens what to check and the ways out
-  // (`help`: PayOrder's number, «Tornar a enviar» and «Pagar amb targeta»). Nothing here polls: the page does.
+  // (`help`: PayOrder's «Com pagues?», Bizum again with «Tornar a enviar», and every other way). Nothing here polls: the page does.
   import { slide, type TransitionConfig } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { untrack, type Snippet } from 'svelte';

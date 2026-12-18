@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { comandesHint, configDue, configFromMock, eventKey, mockControlUrl, nextConfig, readKeptConfig } from '../../../../../player/ordering/logic/config.ts';
-import { MAX_EVENTS, emptyOrderingData, eventData, readOrderingData, withCheckout, withEventData, withPayMethod } from '../../../../../player/ordering/logic/persist.ts';
+import { MAX_EVENTS, emptyOrderingData, eventData, readOrderingData, withCheckout, withEventData, withPayChoice } from '../../../../../player/ordering/logic/persist.ts';
 import { MAX_TOKEN_EVENTS, readTokenCookie, tokenCookieWrite, withCustomer } from '../../../../../player/ordering/logic/token-cookie.ts';
 import { tableArrival, tableLabel, usableDestination } from '../../../../../player/ordering/logic/table.ts';
 import { cardCookieValue, readCardCookie, readCookiePlace, readCookieTable } from '../../../../../player/logic/card-cookie.ts';
@@ -81,7 +81,7 @@ test('kept per event: the cart, the customer, the attempt; the choices for every
   assert.deepEqual(eventData(back, 'evt_1').customer, { token: TOKEN, customerId: 'cus_1', customerProof: PROOF });
   const old = readOrderingData(`{"v":1,"events":{"evt_1":{"customer":{"token":"${TOKEN}","customerId":"cus_1"}}}}`);
   assert.deepEqual(eventData(old, 'evt_1').customer, { token: TOKEN, customerId: 'cus_1', customerProof: null }, 'kept before proofs');
-  assert.deepEqual(back.checkout, { handover: 'pickup', name: 'Laia', payment: 'payNow' });
+  assert.deepEqual(back.checkout, { handover: 'pickup', name: 'Laia' });
   for (let i = 0; i < 5; i++) data = withEventData(data, `evt_${String(i)}`, {}, 10 + i);
   assert.equal(Object.keys(data.events).length, MAX_EVENTS);
   assert.deepEqual(readOrderingData('{"v":1,"events":{"e":{"cart":[{"id":1}],"customer":{"token":"nope"}}}}').events['e'], {
@@ -95,16 +95,15 @@ test('kept per event: the cart, the customer, the attempt; the choices for every
   assert.deepEqual(readOrderingData('not json'), emptyOrderingData());
 });
 
-test('the way to pay now (D500): kept on the phone for every event; anything else reads as none', () => {
-  assert.equal(emptyOrderingData().payMethod, null, 'none yet: the default');
-  for (const method of ['applePay', 'googlePay', 'card'] as const) {
-    assert.equal(readOrderingData(JSON.stringify(withPayMethod(emptyOrderingData(), method))).payMethod, method);
+test('the way last used (D500; the user, 18 Dec: "last method used has preference to be preselected"): kept for every event; an older phone’s `payMethod` reads too', () => {
+  assert.equal(emptyOrderingData().payChoice, null, 'none yet: Bizum, else the first');
+  for (const choice of ['applePay', 'googlePay', 'bizum', 'card', 'cash', 'terminal'] as const) {
+    assert.equal(readOrderingData(JSON.stringify(withPayChoice(emptyOrderingData(), choice))).payChoice, choice);
   }
-  const card = withPayMethod(withCheckout(emptyOrderingData(), { payment: 'atHandover' }), 'card');
-  assert.deepEqual([card.checkout.payment, card.payMethod], ['atHandover', 'card'], '«En rebre-ho» is the checkout choice; the method waits beside it');
-  assert.equal(readOrderingData('{"v":1,"events":{}}').payMethod, null, 'kept before D500');
-  assert.equal(readOrderingData('{"v":1,"payMethod":"paypal","events":{}}').payMethod, null);
-  assert.equal(readOrderingData('{"v":1,"payMethod":7,"events":{}}').payMethod, null);
+  assert.equal(readOrderingData('{"v":1,"payMethod":"card","events":{}}').payChoice, 'card', 'kept before 18 Dec');
+  assert.equal(readOrderingData('{"v":1,"payChoice":"paypal","events":{}}').payChoice, null);
+  const old = readOrderingData('{"v":1,"checkout":{"handover":"pickup","name":"Laia","payment":"atHandover"},"events":{}}');
+  assert.deepEqual(old.checkout, { handover: 'pickup', name: 'Laia' }, 'the old `payment` goes');
 });
 
 test("a table link (D406): comandes's id checked against the event's tables, saved for later while ordering is off", () => {

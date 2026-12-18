@@ -25,7 +25,7 @@
       "get": {
         "operationId": "getEvent",
         "summary": "Get an event’s public info",
-        "description": "Name, whether it’s open, whether customer ordering is paused, the unpaid-order limits, the seller and the notices to show, the Stripe publishable key to load Stripe.js with, and `paycomet` or `redsys` while customers pay on that bank’s page.\n\n**Auth:** a client key, or a member session, or a secret key.",
+        "description": "Name, whether it’s open, whether customer ordering is paused, which unpaid orders are collected before they’re prepared (`payFirst`), where cash payers are asked what they’ll hand over (`askCashAmount`), the seller and the notices to show, the Stripe publishable key to load Stripe.js with, and `paycomet` or `redsys` while customers pay on that bank’s page.\n\n**Auth:** a client key, or a member session, or a secret key.",
         "tags": [
           "Events"
         ],
@@ -906,7 +906,7 @@
       "post": {
         "operationId": "createOrder",
         "summary": "Place an order",
-        "description": "A customer order (client key, plus the customer token if the phone has one) or a member order (member session).\n\n- **Customers:** `pickup` or `delivery`; `paymentChoice` and `expectedTotalCents` are required. Without a token, the response carries a new `customer`. With `payNow` the order is `awaitingPayment` and holds its stock; confirm `payment.clientSecret` with Stripe.js, or, with `paymentProvider` `paycomet` or `redsys`, send the customer to `redirect.url` (ADR 0015, 0017). It gets its number once the payment succeeds, and expires after 15 minutes without one. A `payNow` total under the online minimum (0,50 €) is refused with `amountTooLow`: offer `atHandover` instead. With `atHandover` it must fit the event’s unpaid limits.\n- **Members:** also `onTheSpot`, custom amounts and give-aways. An on-the-spot order is created handed over when everything on it is done at once (the placing device’s own station prepares it, or there’s nothing to prepare). Otherwise it’s `placed`, with no number, until the other stations’ tickets are ready, and is then handed over by itself.\n\nThe server always computes the price. If it differs from `expectedTotalCents` the order is refused with `priceChanged` and the new total; if stock ran out meanwhile, with `soldOut` and how many are left. A line that sends `expectedPriceLabel` is refused the same way when its entry’s price label is different now, with the label and unit price now in the problem’s `lines` (ADR 0013).\n\n**Who:** Any member at the event (everyday work).\n\n**Auth:** a client key and a customer token, or a client key, or a member session.",
+        "description": "A customer order (client key, plus the customer token if the phone has one) or a member order (member session).\n\n- **Customers:** `pickup` or `delivery`; `paymentChoice` and `expectedTotalCents` are required. Without a token, the response carries a new `customer`. With `payNow` the order is `awaitingPayment` and holds its stock; confirm `payment.clientSecret` with Stripe.js, or, with `paymentProvider` `paycomet` or `redsys`, send the customer to `redirect.url` (ADR 0015, 0017). It gets its number once the payment succeeds, and expires after 15 minutes without one. A `payNow` total under the online minimum (0,50 €) is refused with `amountTooLow`: offer `atHandover` instead. With `atHandover` it may be on hold (`hold`): collected before it’s prepared, by the event’s `payFirst`.\n- **Members:** also `onTheSpot`, custom amounts and give-aways. An on-the-spot order is created handed over when everything on it is done at once (the placing device’s own station prepares it, or there’s nothing to prepare). Otherwise it’s `placed`, with no number, until the other stations’ tickets are ready, and is then handed over by itself.\n\nThe server always computes the price. If it differs from `expectedTotalCents` the order is refused with `priceChanged` and the new total; if stock ran out meanwhile, with `soldOut` and how many are left. A line that sends `expectedPriceLabel` is refused the same way when its entry’s price label is different now, with the label and unit price now in the problem’s `lines` (ADR 0013).\n\n**Who:** Any member at the event (everyday work).\n\n**Auth:** a client key and a customer token, or a client key, or a member session.",
         "tags": [
           "Orders"
         ],
@@ -1748,6 +1748,329 @@
           }
         ],
         "x-comandes-access": "everyday",
+        "x-comandes-quina": true
+      }
+    },
+    "/events/{eventId}/orders/{orderId}/pay-at-handover": {
+      "post": {
+        "operationId": "payOrderAtHandover",
+        "summary": "Pay at handover instead of now",
+        "description": "The order’s own customer gives up paying now: an order `awaitingPayment` becomes `placed` with `paymentChoice` `atHandover`, keeping its id and its stock, and gets its number (`order.placed`). It may start on hold, as a new order paid at handover would. A payment still open on the customer’s phone is cancelled; if its money arrives all the same, it counts, and whatever goes beyond what the order owes is refunded (`overpaid`). Asking again, or once it was paid meanwhile, changes nothing and returns the order as it is. An expired or cancelled order is `invalidTransition`. It works while customer ordering is paused: the order is already in.\n\n**Auth:** a client key and a customer token.",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EventId"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrderId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Optional here. Accepted on every POST, PUT, PATCH and DELETE: a retry with the same key gets the stored response replayed instead of doing it twice.",
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayAtHandoverInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation`: The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: Not allowed. `customerBlocked`: This customer can’t order",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CustomerBlockedProblem"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "code"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`notFound`: Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`eventNotOpen`: The event is not open. `unpaidLimitReached`: Too much left to pay at handover. `invalidTransition`: The order can’t do that now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/InvalidTransitionProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnpaidLimitReachedProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EventNotOpenProblem"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "code"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rateLimited`: Too many requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedProblem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Something went wrong on our side",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clientKey": [],
+            "customerToken": []
+          }
+        ],
+        "x-comandes-quina": true
+      }
+    },
+    "/events/{eventId}/orders/{orderId}/handover-payment": {
+      "put": {
+        "operationId": "setHandoverPayment",
+        "summary": "Say how you’ll pay at handover",
+        "description": "Cash (with which note, if they like) or card, so the member comes prepared. By the order’s own customer, while it’s open and paid at handover. Members see it at once (`order.updated`, `change.type` `order.handover_payment_changed`).\n\n**Auth:** a client key and a customer token.",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EventId"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrderId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Optional here. Accepted on every POST, PUT, PATCH and DELETE: a retry with the same key gets the stored response replayed instead of doing it twice.",
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverPaymentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation`: The request is not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Not signed in, or the credentials are not valid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: Not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`notFound`: Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`eventNotOpen`: The event is not open. `invalidTransition`: The order can’t do that now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/InvalidTransitionProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EventNotOpenProblem"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "code"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rateLimited`: Too many requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedProblem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Something went wrong on our side",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "clientKey": [],
+            "customerToken": []
+          }
+        ],
         "x-comandes-quina": true
       }
     },
@@ -3700,6 +4023,18 @@
           "label"
         ]
       },
+      "AskCashAmount": {
+        "enum": [
+          "always",
+          "afterOrdering",
+          "never"
+        ],
+        "type": "string",
+        "description": "Where a customer paying cash at handover is asked what they’ll hand over (`HandoverPayment.cashCents`), so the member brings the change: `always` (as they pick cash before ordering, and on the order’s page until it’s paid), `afterOrdering` (only on the order’s page, until it’s paid) or `never`. A manager’s choice for the customer apps to follow; the API takes `cashCents` whatever it says.",
+        "examples": [
+          "always"
+        ]
+      },
       "Availability": {
         "oneOf": [
           {
@@ -4915,6 +5250,115 @@
             "kind": "pickup"
           }
         ]
+      },
+      "HandoverPayment": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "method": {
+                "const": "cash"
+              },
+              "cashCents": {
+                "$ref": "#/components/schemas/PositiveCents",
+                "description": "What they’ll pay with: a note, or the exact amount (`quickTenders` in @comandes/domain)."
+              }
+            },
+            "required": [
+              "method"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "method": {
+                "const": "card"
+              }
+            },
+            "required": [
+              "method"
+            ]
+          }
+        ],
+        "discriminator": {
+          "propertyName": "method"
+        },
+        "description": "How the customer says they’ll pay at handover, so the member brings change or the card terminal. A hint, always optional: they can pay any way in the end.",
+        "examples": [
+          {
+            "method": "card"
+          },
+          {
+            "method": "cash"
+          },
+          {
+            "method": "cash",
+            "cashCents": 2000
+          }
+        ]
+      },
+      "HandoverPaymentInput": {
+        "type": "object",
+        "properties": {
+          "handoverPayment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoverPayment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` takes it back."
+          }
+        },
+        "required": [
+          "handoverPayment"
+        ],
+        "examples": [
+          {
+            "handoverPayment": {
+              "method": "cash",
+              "cashCents": 2000
+            }
+          }
+        ]
+      },
+      "Hold": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "memberId": {
+            "$ref": "#/components/schemas/MemberId",
+            "description": "The member who put it on hold. Absent when the event’s rule did, as it was placed (`payFirst`)."
+          },
+          "collector": {
+            "type": "object",
+            "properties": {
+              "memberId": {
+                "$ref": "#/components/schemas/MemberId"
+              },
+              "at": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            },
+            "required": [
+              "memberId",
+              "at"
+            ],
+            "description": "The member going to collect («Hi vaig»), and since when. It counts for 5 minutes."
+          },
+          "remindedAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When the floor was told again: nobody had gone."
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "description": "The order waits for its money before anyone prepares it (ADR 0018). It stays `placed`, with its number and its stock, and never expires by itself. It ends once it’s paid, or when a member lets it through."
       },
       "IdempotencyKey": {
         "type": "string",
@@ -6578,6 +7022,17 @@
             "$ref": "#/components/schemas/PaymentChoice",
             "description": "Customer orders only."
           },
+          "handoverPayment": {
+            "$ref": "#/components/schemas/HandoverPayment"
+          },
+          "hold": {
+            "$ref": "#/components/schemas/Hold",
+            "description": "Only on a `placed` order that still owes and has something to prepare. Tell the customer it’s waiting for its payment, not that it’s being prepared: a member comes to collect (delivery), or they pay at the bar (pickup). Offer paying on the phone too: it starts at once."
+          },
+          "releasedAt": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When its last hold ended and its stations got it."
+          },
           "lines": {
             "type": "array",
             "minItems": 1,
@@ -6713,6 +7168,11 @@
               "order.unready",
               "order.taken",
               "order.handover_changed",
+              "order.held",
+              "order.released",
+              "order.hold_claimed",
+              "order.hold_reminded",
+              "order.handover_payment_changed",
               "order.lines_handed_over",
               "order.handed_over",
               "order.cancelled",
@@ -6778,6 +7238,10 @@
           "paymentChoice": {
             "$ref": "#/components/schemas/PaymentChoice",
             "description": "Required for customer orders; members leave it out."
+          },
+          "handoverPayment": {
+            "$ref": "#/components/schemas/HandoverPayment",
+            "description": "With `atHandover` only, and optional. It can be said later too (`PUT …/handover-payment`)."
           },
           "customerName": {
             "type": "string",
@@ -6886,6 +7350,11 @@
               "order.unready",
               "order.taken",
               "order.handover_changed",
+              "order.held",
+              "order.released",
+              "order.hold_claimed",
+              "order.hold_reminded",
+              "order.handover_payment_changed",
               "order.lines_handed_over",
               "order.handed_over",
               "order.cancelled",
@@ -7165,6 +7634,10 @@
           "paymentState": {
             "$ref": "#/components/schemas/PaymentState"
           },
+          "held": {
+            "const": true,
+            "description": "On hold: nobody prepares it until it’s paid, or a member lets it through (`Order.hold`)."
+          },
           "refunded": {
             "type": "boolean"
           },
@@ -7428,6 +7901,50 @@
           "email"
         ],
         "description": "Who sells, at every event: shown before paying, as consumer law asks."
+      },
+      "PayAtHandoverInput": {
+        "type": "object",
+        "properties": {
+          "handoverPayment": {
+            "$ref": "#/components/schemas/HandoverPayment"
+          }
+        },
+        "examples": [
+          {},
+          {
+            "handoverPayment": {
+              "method": "card"
+            }
+          }
+        ]
+      },
+      "PayFirst": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "never",
+              "above",
+              "always"
+            ],
+            "type": "string"
+          },
+          "aboveCents": {
+            "$ref": "#/components/schemas/PositiveCents",
+            "description": "With `above`: what a customer may owe, all their open orders together, before their next one waits. Kept with the other modes."
+          }
+        },
+        "required": [
+          "mode",
+          "aboveCents"
+        ],
+        "description": "Which orders paid at handover are collected before they’re prepared (ADR 0018): `never`, `above` an amount, or `always`. They start on hold (`Order.hold`). `startsOnHold` in @comandes/domain says it for a cart, to tell the customer before they order. Members can hold or release any order whatever this says.",
+        "examples": [
+          {
+            "mode": "above",
+            "aboveCents": 5000
+          }
+        ]
       },
       "PaycometPublic": {
         "type": "object",
@@ -7700,7 +8217,7 @@
           "atHandover"
         ],
         "type": "string",
-        "description": "`payNow` on the customer’s phone before it’s prepared, or `atHandover` within the unpaid limits."
+        "description": "`payNow` on the customer’s phone before it’s prepared, or `atHandover`: cash or card, when they get it or before it’s prepared (`hold`)."
       },
       "PaymentFailedProblem": {
         "type": "object",
@@ -8366,6 +8883,12 @@
           "unpaidOrderLimits": {
             "$ref": "#/components/schemas/UnpaidOrderLimits"
           },
+          "payFirst": {
+            "$ref": "#/components/schemas/PayFirst"
+          },
+          "askCashAmount": {
+            "$ref": "#/components/schemas/AskCashAmount"
+          },
           "seller": {
             "$ref": "#/components/schemas/Organization",
             "description": "The organization (`GET /organization`). Left out until an admin fills it in; an open event always has one."
@@ -8414,6 +8937,8 @@
           "defaultVatRate",
           "customerOrdering",
           "unpaidOrderLimits",
+          "payFirst",
+          "askCashAmount",
           "notices"
         ],
         "description": "An event’s public info, for customer apps.",
@@ -8431,9 +8956,14 @@
               "paused": false
             },
             "unpaidOrderLimits": {
-              "maxOpenOrders": 1,
-              "maxTotalCents": 3000
+              "maxOpenOrders": 10,
+              "maxTotalCents": 100000
             },
+            "payFirst": {
+              "mode": "above",
+              "aboveCents": 5000
+            },
+            "askCashAmount": "always",
             "seller": {
               "name": "Barrakudes",
               "taxId": "G00000000",
@@ -9446,11 +9976,11 @@
           "maxOpenOrders",
           "maxTotalCents"
         ],
-        "description": "The limits on paying at handover («Pagar quan m’ho portin»). Orders paid now don’t count. Offer paying at handover only within them.",
+        "description": "A ceiling on what a customer may have unpaid at once, against abuse: far above what anyone orders, and the same at every event. Orders paid now don’t count. Nothing to show: large orders wait for their money instead (`payFirst`).",
         "examples": [
           {
-            "maxOpenOrders": 1,
-            "maxTotalCents": 3000
+            "maxOpenOrders": 10,
+            "maxTotalCents": 100000
           }
         ]
       },

@@ -40,7 +40,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `badge` | The corner's badge (`BarBadge`): only the cart's count (the live order pill owns the orders: `PlayerApp.livePill`) |
 | `placing` | The order being placed: `{ key, paymentChoice, totalCents, count, state: 'sending' \| 'reconnecting' }`, or null |
 | `cancelling`, `paidHere` | Orders whose cancel is out (shown cancelled); orders this phone's Stripe confirmed («Pagada ✓» before comandes says it) |
-| `bankFallback` | comandes said the bank can't take payments (P6): «Paga ara» is Stripe's on this page until a payment goes through (`logic/bank-pay.ts payWay`) |
+| `bankFallback` | comandes said the bank can't take payments (P6): paying now is Stripe's on this page until a payment goes through (`logic/bank-pay.ts payWay`) |
 | `keptPhone`, `bizumPhoneNow(nowMs?)` | The Bizum number kept on this phone; the same while it's fresh (12 h), or null |
 | `bankReturns`, `bizumSent` | Returns from the bank's page by order (`ok` or `ko`, when; kept half an hour), and the last Bizum request's payment and deadline by order |
 | `bankViewOf(order, nowMs)`, `payingKey(nowMs)` | Where an order's payment stands on the bank's side (`bankView`: `waiting`, `lapsed`, `failed`, `confirming`, `late`, or null); the open orders that say «Pagant» now, as one string |
@@ -55,9 +55,12 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `replace(lineId, pick, quantity)` | «Desa» on the product page (merged into an identical line) |
 | `clearCart()`, `acknowledgePrices()` | Empty it; the changed prices have been shown («Han canviat els preus») |
 | `reorder(orderId)` | «Repeteix», «Torna a demanar»: `{ added, skipped }` (skipped: «Alguna cosa ja no hi és.») |
-| `payLaterAllowed(totalCents)` | «En rebre-ho» allowed: the event allows unpaid orders, within its limits |
+| `payAtHandover(orderId, handoverPayment?)` | An order left unpaid sent to the bar to pay at the handover (`payOrderAtHandover`, comandes ADR 0018), saying how («Efectiu» or «Datàfon»): its number and stock, maybe on hold. Tried three times on a lost connection; safe to repeat. Returns a `HandoverSwitch` (logic/pay-later.ts: `placed`, `changed` (paid, expired or cancelled meanwhile: read again), `closed`, `blocked`, `unpaidLimit`, `notSent`, `failed`). Never throws |
+| `payPick`, `setPayPick(choice \| null)`, `usedPay(choice)` | «Com pagues?»'s way picked on this visit, starting on the one this phone used last (`usedPay`: ordered with, «Efectiu» or «Datàfon» said on an order's page, or a payment started there; kept on the phone, `OrderingData.payChoice`, D500; comandes d857012); null: Bizum on the first order, else the first (logic/pay-method.ts `shownChoice`). A look (`setPayPick`) keeps nothing |
+| `cashDraft`, `setCashDraft(count)`, `cashSaid`, `setCashSaid(orderId, count)` | «Amb què pagaràs?»'s tiles: the Cistella's until the order is placed (then they go with it, `cashSaid`), and an order's page's as set on this visit (logic/handover-payment.ts `CashCount`; comandes keeps only the total) |
+| `setHandoverPayment(orderId, payment \| null)`, `handoverPaymentOf(order)`, `sayingHow` | How they'll pay at the handover, on an order's page («Amb què pagaràs?», «Canviar a efectiu», «Com pagaràs?»): saves how the player will pay at the handover (`PUT …/handover-payment`), shown at once (`sayingHow`, what's being said by order) and taken back if comandes refuses (`notSent`, `failed`); `handoverPaymentOf` is what to show, the one being said or the order's |
 | `setCheckout(patch)`, `setCheckoutBusy(busy)` | The Cistella's choices; a payment in progress (Stripe's sheet, 3-D Secure) |
-| `placeOrder({ handover, paymentChoice, customerName }, { retryWindowMs? })` | One `POST /orders` with the cart's lines and `expectedTotalCents`, nothing read first (call it from Stripe's `confirm`), one Idempotency-Key per order kept across retries; a lost connection is retried with that key for 60 s (or `retryWindowMs`). Returns `{ ok: true, order, payment }` (`payment`: the `clientSecret` for `stripe.confirmPayment`, paying now) or `{ ok: false, refusal: OrderRefusal }` (logic/place.ts: `priceChanged`, `soldOut` (with `variantId` when a variant's stock item ran short), `optionSoldOut` (with `remaining` when its stock item did; logic/checkout.ts `refusedLine` points the Cistella at the line, with «Deixa'n N» or «Canvia»), `unavailable`, `orderingPaused`, `eventNotOpen` with `when`, `unpaidLimitReached`, `amountTooLow` with `minimumCents` (paying now under Stripe's 0,50 €: offer «En rebre-ho», `O.amountTooLow(euro(minimumCents))`), `rateLimited`, `invalid`, `unknownTable`, `blocked`, `cart` (the phone's own check), `busy`, `notSent`, `failed`). Never throws. The first order creates the customer and keeps its token. Paying at handover empties the cart; paying now keeps it until the payment succeeds |
+| `placeOrder({ handover, paymentChoice, customerName, handoverPayment? }, { retryWindowMs? })` | One `POST /orders` with the cart's lines and `expectedTotalCents`, nothing read first (call it from Stripe's `confirm`), one Idempotency-Key per order kept across retries; a lost connection is retried with that key for 60 s (or `retryWindowMs`). Returns `{ ok: true, order, payment }` (`payment`: the `clientSecret` for `stripe.confirmPayment`, paying now) or `{ ok: false, refusal: OrderRefusal }` (logic/place.ts: `priceChanged`, `soldOut` (with `variantId` when a variant's stock item ran short), `optionSoldOut` (with `remaining` when its stock item did; logic/checkout.ts `refusedLine` points the Cistella at the line, with «Deixa'n N» or «Canvia»), `unavailable`, `orderingPaused`, `eventNotOpen` with `when`, `unpaidLimitReached`, `amountTooLow` with `minimumCents` (paying now under Stripe's 0,50 €: offer paying later, `O.amountTooLow(euro(minimumCents))`), `rateLimited`, `invalid`, `unknownTable`, `blocked`, `cart` (the phone's own check), `busy`, `notSent`, `failed`). Never throws. The first order creates the customer and keeps its token. Paying at handover empties the cart; paying now keeps it until the payment succeeds |
 | `placeOrder(input, { bank: { returnUrl } })` | The same, placed for Redsys (P6): `{ ok: true, order, redirect }` with the bank's page; `providerChanged` (`switched` or `unavailable`) is its own refusal: nothing was created, pay with Stripe |
 | `requestBizum(orderId, phone, returnUrl)` | Asks Bizum for a payment of the order (`phone` in E.164). Returns a `BankNext` (`wait`, `leave` with a URL, `notBizum`, `tooMany`, `badNumber`, `providerChanged`, `changed`, `notSent`, `failed`); a lost connection is sent again with the same key. Never throws |
 | `bankRedirect(orderId, returnUrl)` | Another try on the bank's page: `{ ok: true, url }` or `{ ok: false, next: BankNext }` |
@@ -139,18 +142,19 @@ the amount shown, EUR, `PublicEvent.stripe.captureMethod` and `.paymentMethodCon
 wallet, one for the card form). `pay/flow.svelte.ts` (`PayFlow`) is one order's payment: each wallet's own Express
 Checkout Element (`flow.wallets` says which work here; `flow.walletSlots` mounts them), the card form, paying at
 handover, and a failed payment paid again through `createOnlinePayment`, never a second order. `logic/pay-method.ts`
-(pure) lists «Com pagues?»'s methods and picks the default (Apple Pay, else Google Pay, else the card); the store's
-`payMethod` (`setPayMethod`) is the player's last pick, kept on the phone (`OrderingData.payMethod`, D500). **An order awaiting payment** (the Order page) mounts
-`components/PayOrder.svelte` with `{ store, host, orderId, view, nowMs, amountCents, onlegal }` (`view`: `bankViewOf`; `amountCents`: `order.money.balanceCents`): the
-«Com pagues?» (`PayMethods`), «Qui ven i condicions» (`onlegal`: the navigator's `openLegal`), the picked wallet's button or ours, the card form, the failure,
-«Paga · 14,00 €»; paid, the store's
+(pure) lists «Com pagues?»'s cards and groups (the ways to pay now, then «Efectiu» and «Datàfon») and picks the way
+used last, else Bizum, else the first, and their words; the store's `payPick` is the pick on this visit; `logic/handover-payment.ts` (pure) is «Amb què pagaràs?» and how a handover card is placed. **An order awaiting payment** (the Order page) mounts
+`components/PayOrder.svelte` with `{ store, host, order, view, nowMs, onlegal }` (`view`: `bankViewOf`): the
+«Com pagues?» (`PayChoices`, «Efectiu» and «Datàfon» included: on an order awaiting its payment `flow.sendToBar(handoverPayment)`, on one placed to pay at the handover saved at once), «Qui ven i condicions» (`onlegal`: the navigator's `openLegal`), the picked wallet's button or ours, the card form, the failure,
+«Pagar 14,00 €» · «amb targeta»; paid, the store's
 `paidHere` has it at once and the `paid` cue plays. Review link: `&open=bar&tab=cistella` opens the Cistella.
 
-**Paying on Redsys (P6, UX.md § 7.5):** `logic/bank-pay.ts` (pure) says who takes «Paga ara» (`payWay`), what Bizum's
+**Paying on Redsys (P6, UX.md § 7.5):** `logic/bank-pay.ts` (pure) says who takes paying now (`payWay`), what Bizum's
 answers and comandes's refusals mean (`BankNext`) and where an order's payment stands (`bankView`); `logic/checkout.ts`
-`bankActions` the buttons. `PayFlow.payOnBank()` places the order (or takes the unpaid one) and leaves for the bank's
+`payAction` the one button and `bankLock` its lock. `PayFlow.payOnBank()` places the order (or takes the unpaid one) and leaves for the bank's
 page behind the veil (`flow.leaving`, `BankLeaving`); `payWithBizum(phone)` places it and asks Bizum; `wake()` is the
-browser's Back. `pay/bizum-form.svelte.ts` (`BizumForm`) holds the number for `BizumPanel`. The bank's return is the
+browser's Back, the app back in front still here, or the bank's page not opening in `BANK_OPEN_MS` (15 s:
+`bankNotOpened`). `pay/bizum-form.svelte.ts` (`BizumForm`) holds the number for `BizumPanel`. The bank's return is the
 router's `order` route with `payment`. Try it: `npm run comandes:mock -- --port 8750 --payment-provider redsys-bizum` (or
 `redsys`); the number's last digit picks Bizum's answer (tools/comandes-mock/README.md).
 
@@ -177,8 +181,9 @@ animates its own steps and plays a cancel or an expiry it shows.
   both), in the `quina_cards` cookie's copy as `t.<id>` or `p.<place>`; an id saved before the map reads as a table.
   The store reads it through the app's `DestinationPort`.
 - **Haptics:** `haptics.ts`: `haptic(kind)` (Android's patterns, after a tap; the async ones never two within 1 s) and
-  `use:tick={'button'}` (iPhones: an invisible native switch under the finger, the only tick iOS 26.5 allows; it lays
-  one over each matching descendant, always inside the control itself, so the tap's click goes up to it). `setHapticsEnv` is the test seam.
+  `use:tick` (iPhones: an invisible native switch under the finger, the only tick iOS 26.5 allows), on the control itself,
+  or `use:tick={'button'}` over each matching descendant, for a design-system component; always inside the control, so
+  the tap's click goes up to it. `setHapticsEnv` is the test seam.
 - **Words:** `strings.ts` (`O`: every string of UX.md § 13, with the pushes' from @quina/protocol). The few the app
   needs before ordering loads (the corners, Info, the pill, the table row, the presets in actions.ts) are
   `strings-shell.ts`'s `SHELL_O`, spread into `O`, so the player's first chunk carries only those; a screen imports `O`.

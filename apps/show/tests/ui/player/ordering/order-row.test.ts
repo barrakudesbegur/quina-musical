@@ -96,3 +96,11 @@ test('its name: who, the state and its line, then what a tap does', () => {
   assert.equal(orderRow(order({ ...PICKUP, number: 12, status: 'ready', readyAt: T(4) }), plain).label, 'Comanda 12: A la barra! Passa a la barra i digues el\u00a012. Obre-la');
   assert.equal(orderRow(order(awaiting), { ...plain, paidHere: true }).label, 'La teva comanda: En marxa. Esperant el número… Obre-la');
 });
+
+test('held until it’s paid: «Per pagar» with its number, and who does what; paying meanwhile, «Pagant»', () => {
+  const held = { number: 12, status: 'placed', hold: { at: T(0) } };
+  assert.deepEqual(shown(order({ ...DELIVERY, ...held })), ['12', 'snow', 'Per pagar · 10,00\u00a0€', 'orange', true, null, 'Ara passem a cobrar-te']);
+  assert.equal(shown(order({ ...PICKUP, ...held }))[6], 'Paga-la a la barra');
+  assert.deepEqual(shown(order({ ...PICKUP, ...held }), { ...plain, paying: true }).slice(2), ['Pagant', 'orange', true, null, null]);
+  assert.deepEqual(shown(order({ ...PICKUP, ...held }), { ...plain, paidHere: true }).slice(2), ['En marxa', 'orange', true, null, 'La barra la prepara']);
+});

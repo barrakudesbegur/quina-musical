@@ -34,6 +34,24 @@ members-only `history`. Operations quina doesn't call aren't vendored at all: co
 …/orders/{orderId}/bring` (`BringInput { tableId?, place?, take? }`) is the members' app's; quina only reads what it
 leaves on the order (`handover.fromPickup`, below).
 
+**Collecting before preparing** (comandes ADR 0018; the pin at 21f4993, 18 Dec 2026, past b7981dc): `payOrderAtHandover` (`POST
+…/pay-at-handover`, body optional `{ handoverPayment }`: an order left unpaid is placed to pay when it's handed over;
+safe to repeat), `setHandoverPayment` (`PUT …/handover-payment`, `{ handoverPayment: {…} | null }`, null clears it),
+`PublicEvent.payFirst` (`{ mode: 'never' | 'above' | 'always', aboveCents }`, comandes's default `above` 3000; read as
+optional, absent: never, for a comandes not yet on it; pay-first.ts `startsOnHold`), `Order.hold` (`{ at, memberId? }`:
+`placed`, but nobody prepares or brings it, and a pickup is on no ready board, until it's paid or let through; never tell
+the customer who held it or why; its members' `collector` and `remindedAt` aren't read), `Order.releasedAt` (when its
+last hold ended; comandes 4e997f2 records it on every payment, only a member's undo within a minute leaves none:
+pay-first.ts `paidFirst`, «Pagada» as a step),
+`OrderSummary.held`, the change types `order.held`, `order.released`, `order.handover_payment_changed` and the
+members-only `order.hold_claimed` and `order.hold_reminded`, and `handoverPayment` (`{ method: 'card' } | { method:
+'cash', cashCents? }`, on the order, with `createOrder` and `payOrderAtHandover`, or later with `setHandoverPayment`;
+pay-first.ts `changeToBring`, `likelyCash`). Where a held order is collected: pay-first.ts `collectedWhereTheyAre` (a
+delivery, or a pickup with a `destination`: a member comes; else the bar). `unpaidOrderLimits` is only a ceiling now
+(10 orders, 1000 €). `PublicEvent.askCashAmount` (21f4993: `always`, `afterOrdering` or `never`; read as optional,
+absent: `always`) says where a customer paying cash is asked which notes and coins; a hint, `cashCents` is taken
+whatever it says. `event.updated` carries only the event's state, so the player reads the event again on it.
+
 **The bank's page and Bizum** (comandes ADR 0015, 0017 and docs/plan-bizum-rtp.md; the pin at fd68a91): the player's
 P6 pays on Redsys (Banc Sabadell). `PublicEvent.redsys` (`{ livemode, bizumRequest }`; `bizumRequest` is optional in
 the contract and reads `false` when absent) and `paycomet` (`{ livemode }`) say which bank page the event pays on, beside
@@ -143,7 +161,7 @@ IETF draft's Structured Field string) and `If-Match: "<version>"`.
 
 | Method | Operation | Returns |
 |---|---|---|
-| `getEvent({ eventId })` | `GET /events/{eventId}` | `PublicEvent`: `status`, `customerOrdering { paused, message? }`, `unpaidOrderLimits`, `seller?`, `notices`, `stripe?`, `redsys?` (`{ livemode, bizumRequest }`), `paycomet?` (none of the three: hide «Pagar ara») |
+| `getEvent({ eventId })` | `GET /events/{eventId}` | `PublicEvent`: `status`, `customerOrdering { paused, message? }`, `unpaidOrderLimits`, `payFirst?`, `seller?`, `notices`, `stripe?`, `redsys?` (`{ livemode, bizumRequest }`), `paycomet?` (none of the three: hide «Pagar ara») |
 | `getMenu({ eventId })` | `GET …/menu` | `Menu`: `categories` (`icon?`, `tone?`) and `entries`, in display order |
 | `listTables({ eventId })` | `GET …/tables` | `Tables`: `tables { id, label, areaId? }`, `areas`, `version` (the venue map's, 1 before any map), `map` (`VenueMapGeometry`, the venue map in map units: `width`, `height`, `tables` (`TableGeometry { id, shape, x, y, width, height, rotation }`) centred and turned clockwise about the centre, a shape this client doesn't know read as `'unknown'`; `landmarks { id, label, x, y, icon?, width?, height? }`; `areas { id, label, x, y, width, height }` from their top-left corner) |
 | `getLegalTexts({ eventId })` | `GET …/legal` | `LegalTexts { documents }` (comandes c84b762): «sale» (who sells and the terms) and «privacy», each `{ id, title, language, updatedOn, blocks }`; a block is a `heading`, a `paragraph` of spans (`note`: muted, the seller not filled in yet), a `list` of span lines, or the seller's `facts` (label + spans); a span is `{ text, strong?, href? }` (absolute `http(s):`, `mailto:`, `tel:`), joined as they come. A document id or block type this client doesn't know is skipped |
@@ -153,6 +171,8 @@ IETF draft's Structured Field string) and `If-Match: "<version>"`.
 | `listOrders({ eventId, auth, status?, paymentState?, updatedSince?, cursor?, limit? })` | `GET …/orders` | `OrderPage { items, nextCursor? }` |
 | `getOrder({ eventId, orderId, auth })` | `GET …/orders/{orderId}` | `Order` |
 | `cancelOrder({ eventId, orderId, customerToken, version })` | `POST …/orders/{orderId}/cancel` | `Order` |
+| `payOrderAtHandover({ eventId, orderId, customerToken, handoverPayment? })` | `POST …/orders/{orderId}/pay-at-handover` | `Order`: `placed`, to pay at the handover, maybe on hold; one placed or paid meanwhile as it is |
+| `setHandoverPayment({ eventId, orderId, customerToken, handoverPayment })` | `PUT …/orders/{orderId}/handover-payment` (`{ handoverPayment }`, null clears it) | `Order` |
 | `createOnlinePayment({ eventId, orderId, customerToken, idempotencyKey })` | `POST …/orders/{orderId}/online-payment` | `OnlinePayment { paymentId, clientSecret, amountCents, currency }` |
 | `createPaymentRedirect({ eventId, orderId, customerToken, idempotencyKey, returnUrl? })` | `POST …/orders/{orderId}/payment-redirect` | `PaymentRedirect { provider, paymentId, url, amountCents, currency, expiresAt }`: another try on the bank's page (a pending one for the same amount and `returnUrl` is handed out again) |
 | `requestBizumPayment({ eventId, orderId, customerToken, idempotencyKey, phone, returnUrl? })` | `POST …/orders/{orderId}/bizum-request` | `BizumRequest`: `{ outcome: 'sent', paymentId, amountCents, currency, expiresAt }`, `{ outcome: 'redirect', reason, redirect }`, `{ outcome: 'notBizum' }`, or `{ outcome: 'unknown' }` |
@@ -380,6 +400,7 @@ $effect(() => {
 | `isOnSale(availability)` | `available` or `limited` |
 | `orderingBlock(eventState)` | `eventNotOpen`, `orderingPaused` (`message?`), or `null` |
 | `openUnpaidBalances(orders)`, `canPayAtHandover(limits, balances, totalCents)` | Whether «Pagar quan m'ho portin» can be offered (orders paid now don't count) |
+| `startsOnHold(payFirst, { totalCents, openUnpaidBalances })`, `collectedWhereTheyAre(handover)`, `paidFirst(order)`, `changeToBring(payment, balanceCents)`, `likelyCash(amountCents)` | Collecting before preparing (pay-first.ts, comandes ADR 0018 at b7981dc): whether an order to pay at the handover starts on hold (said before ordering; never for only cards, the caller knows), whether a member comes to collect it or it's paid at the bar, whether «Pagada» is a step (held, or let through by its payment), the change a member brings, and the notes a customer is likely to pay with (at most three) |
 | `fromPriceCents(entry)`, `showsVariants(entry)` | «des de 3,50 €»; a single variant isn't shown |
 | `landmarkIcon(icon)`, `LANDMARK_ICONS` | Which icon a landmark shows (venue.ts: comandes's rule, with the new `prizes`): `bar`, `stage`, `prizes`, `entrance` or `wc` when its free-text `icon` names one in English or Catalan (`barra`, `escenari`, `premis`/`premi`/`prize`, `entrada`/`porta`, `lavabos`…), ignoring case and spaces around it; otherwise `pin` |
 | `bizumPhone(typed)`, `formatBizumPhone(e164)`, `bizumPhoneEnding(e164)`, `BIZUM_REQUEST_TTL_MS` | A Bizum number as typed, in E.164 or `undefined` (bizum.ts, comandes's own rule): a Spanish 6 or 7 and 8 digits (700 000 000 too), with or without `+34`, `0034` or `34`, spaces, dashes, dots, brackets; from abroad with `+` or `00` and the country code. Shown as «600 00 00 01»; the ending «001». Bizum waits 4 minutes. The request limits are the API's |

@@ -17,6 +17,7 @@ import {
   paymentChip,
   stampOf,
   statusLine,
+  statusSub,
   type OrderContext,
 } from '../../../../../player/ordering/logic/order-view.ts';
 import { firstTime } from '../../../../../player/ordering/logic/once.ts';
@@ -61,8 +62,10 @@ test('the steps: a pickup ends at «Recollida», a delivery passes «De camí»;
 
 test('the status line, as UX.md § 4.7 says it', () => {
   const line = (o: Record<string, unknown>, context: Partial<OrderContext> = {}) => statusLine(order(o), { ...plain, ...context });
-  assert.equal(line(awaiting), 'Pendent de pagar · Caduca d’aquí a 12 min');
-  assert.equal(line({ ...awaiting, expiresAt: undefined }), 'Pendent de pagar');
+  assert.equal(line(awaiting), 'Falta pagar-la');
+  assert.equal(statusSub(order(awaiting), plain), 'Caduca d’aquí a 12 min', 'the minutes under it');
+  assert.equal(statusSub(order({ ...awaiting, expiresAt: undefined }), plain), null);
+  assert.equal(statusSub(order({ status: 'placed' }), plain), null);
   assert.equal(line(awaiting, { paidHere: true }), 'Esperant el número…', 'Stripe said paid: the number is on its way');
   assert.equal(line({ ...pickup, status: 'placed' }), 'La barra ja la prepara.');
   assert.equal(line({ ...pickup, status: 'ready', number: 23 }), 'Llesta! Passa a la barra i digues el 23.');
@@ -113,10 +116,14 @@ test('the stamp: «Cancel·lada» in red (also while the cancel is out), «Caduc
 
 test('what can be done: cancel until ready, pay while awaiting, reorder once closed, the card after its handover, «Avisa’m» on its way', () => {
   const can = (o: Record<string, unknown>, context: Partial<OrderContext> = {}) => orderActions(order(o), { ...plain, ...context }, cards);
-  assert.deepEqual(can({ status: 'placed' }), { cancel: true, pay: false, reorder: null, addCard: false, notify: true });
+  assert.deepEqual(can({ status: 'placed' }), { cancel: true, pay: false, payNow: true, reorder: null, addCard: false, notify: true });
+  assert.equal(can({ status: 'placed' }, { paidHere: true }).payNow, false);
+  assert.equal(can({ status: 'placed', paymentState: 'paid', money: paidMoney }).payNow, false, 'nothing left to pay');
+  assert.equal(can({ status: 'ready' }).payNow, true, 'still to pay: before it’s handed over');
+  assert.equal(can({ status: 'handedOver' }).payNow, false);
   assert.deepEqual(can({ status: 'placed', paymentState: 'paid', money: paidMoney }).cancel, true, 'paid on the phone: refunded');
-  assert.deepEqual(can(awaiting), { cancel: true, pay: true, reorder: null, addCard: false, notify: false });
-  assert.deepEqual(can(awaiting, { paidHere: true }), { cancel: true, pay: false, reorder: null, addCard: false, notify: true });
+  assert.deepEqual(can(awaiting), { cancel: true, pay: true, payNow: false, reorder: null, addCard: false, notify: false });
+  assert.deepEqual(can(awaiting, { paidHere: true }), { cancel: true, pay: false, payNow: false, reorder: null, addCard: false, notify: true });
   assert.equal(can({ status: 'ready' }).cancel, false, 'ready: no cancel');
   assert.equal(can({ status: 'ready' }).notify, false, 'ready: «Avisa’m» has nothing left to say');
   assert.equal(can({ status: 'handedOver' }).reorder, 'reorder');
@@ -234,4 +241,40 @@ test("the payment chip while the bank's payment is under way (P6): «Pagant…»
   assert.equal(paymentChip(waiting, { paidHere: false, paying: true })?.label, 'Pagant…');
   assert.match(paymentChip(waiting, { paidHere: false, paying: false })?.label ?? '', /^Per pagar/u);
   assert.equal(paymentChip(waiting, { paidHere: true, paying: true })?.label, 'Pagada');
+});
+
+test('collected first (comandes 4e997f2): «Pagada» is a step, next while held, current once paid; not when the bar trusted them', () => {
+  const at = '2026-12-27T20:04:00.000Z';
+  const hold = { hold: { at: '2026-12-27T20:00:00.000Z' } };
+  const steps = (o: Record<string, unknown>, context: Partial<OrderContext> = {}) => {
+    const s = orderSteps(order({ status: 'placed', ...o }), { ...plain, ...context });
+    return s === null ? null : [s.steps.map((step) => step.label).join(' > '), s.current, s.look.pattern ?? 'none'];
+  };
+  assert.deepEqual(steps({ ...pickup, ...hold }), ['Rebuda > Pagada > Llesta > Recollida', 0, 'none'], 'held: «Rebuda» current, «Pagada» next');
+  assert.deepEqual(steps({ ...delivery, ...hold }), ['Rebuda > Pagada > Llesta > De camí > Lliurada', 0, 'none']);
+  const paid = { releasedAt: at, paymentState: 'paid', money: paidMoney };
+  assert.deepEqual(steps({ ...pickup, ...paid }), ['Rebuda > Pagada > Llesta > Recollida', 1, 'stripes'], 'paid: «Pagada» current, the bar on it');
+  assert.deepEqual(steps({ ...pickup, ...hold }, { paidHere: true }), ['Rebuda > Pagada > Llesta > Recollida', 1, 'stripes'], 'paid on this phone');
+  assert.deepEqual(steps({ ...pickup, ...paid, status: 'ready', readyAt: at }), ['Rebuda > Pagada > Llesta > Recollida', 2, 'stripes']);
+  assert.deepEqual(steps({ ...pickup, releasedAt: at, paymentState: 'unpaid' }), ['Rebuda > Llesta > Recollida', 0, 'stripes'], 'let through unpaid: no such step');
+  assert.deepEqual(steps({ ...pickup, ...hold, status: 'cancelled' })?.slice(0, 2), ['Rebuda > Pagada > Llesta > Recollida', 0], 'cancelled while held: never paid');
+  const ctx = { ...plain };
+  assert.equal(statusLine(order({ status: 'placed', ...pickup, ...paid }), ctx), 'Pagada');
+  assert.equal(statusSub(order({ status: 'placed', ...pickup, ...paid }), ctx), 'La barra ja la prepara.');
+  assert.equal(statusLine(order({ status: 'placed', ...pickup, releasedAt: at }), ctx), 'La barra ja la prepara.', 'let through unpaid');
+});
+
+test('held until it’s paid: what happens instead of «La barra ja la prepara.», its steps still; paid or let through, as any order', () => {
+  const hold = { hold: { at: '2026-12-27T20:00:00.000Z', memberId: 'mem_1' } };
+  const table = { kind: 'delivery', destination: { kind: 'table', tableId: 'k7m2q', tableLabel: 'B3' } };
+  const line = (o: Record<string, unknown>, context: Partial<OrderContext> = {}) => statusLine(order({ status: 'placed', ...o }), { ...plain, ...context });
+  assert.equal(line({ ...hold, handover: table }), 'Ara passem a cobrar-te');
+  assert.equal(line({ ...hold, handover: { kind: 'pickup', destination: table.destination } }), 'Ara passem a cobrar-te', 'a pickup that says where they are: comandes’s rule');
+  assert.equal(line({ ...hold, handover: { kind: 'pickup' } }), 'Paga-la a la barra', 'only a pickup that doesn’t');
+  assert.equal(statusSub(order({ status: 'placed', ...hold }), plain), 'Quan estigui pagada, la preparem.', 'never why');
+  assert.equal(line({ handover: table }), 'La barra ja la prepara.', 'let through');
+  assert.equal(line({ ...hold, paymentState: 'paid', money: paidMoney }), 'Pagada', 'paid: on its own step');
+  assert.equal(line(hold, { paidHere: true }), 'Pagada', 'paid on this phone, before comandes says it');
+  assert.equal(orderSteps(order({ status: 'placed', ...hold }), { cancelling: false })?.look.pattern, undefined);
+  assert.equal(orderSteps(order({ status: 'placed' }), { cancelling: false })?.look.pattern, 'stripes');
 });

@@ -8,7 +8,7 @@
 // pickup ready, the bar's cancel), 3 s when it's news. Its words also make the drawers' banner, the status region's
 // sentence and the pill's accessible name. Which order it shows when there are several: the one to
 // act on first (logic/orders.ts actRank), with a «+1» for the rest. Pure; the words are strings-shell.ts's.
-import type { Illustration, Order } from '../../../../packages/comandes/index.ts';
+import { collectedWhereTheyAre, type Illustration, type Order } from '../../../../packages/comandes/index.ts';
 import { SHELL_O as O } from '../strings-shell.ts';
 import { orderProgress, type LineProgress, type LineStage, type OrderProgress } from './line-progress.ts';
 import { actRank, liveStateOf } from './orders.ts';
@@ -18,6 +18,7 @@ import type { PillEvent } from './pill-alerts.ts';
 /**
  * What the pill shows (UX.md § 5.2's table):
  * - `toPay`: awaiting payment («!»);
+ * - `held`: placed, but nobody prepares it until it's paid (logic/orders.ts isHeld);
  * - `making`: placed, nothing to collect or bring yet (a part may be with the player already);
  * - `readyPickup`: something to collect at the bar (the whole order or a part);
  * - `readyDelivery`: something ready that a member will bring;
@@ -25,7 +26,7 @@ import type { PillEvent } from './pill-alerts.ts';
  * - `handedOver`: all of it is the player's (the ✓, for HANDED_OVER_MS);
  * - `cancelled`: the bar cancelled it, or it expired unpaid (for CANCELLED_MS, or until opened).
  */
-export type PillMoment = 'toPay' | 'making' | 'readyPickup' | 'readyDelivery' | 'onItsWay' | 'handedOver' | 'cancelled';
+export type PillMoment = 'toPay' | 'held' | 'making' | 'readyPickup' | 'readyDelivery' | 'onItsWay' | 'handedOver' | 'cancelled';
 
 /** An order that has just ended, kept on the pill a moment (PlayerApp's `pillEndings`). */
 export type PillEnding = 'handedOver' | 'cancelled';
@@ -120,6 +121,7 @@ const titleOf = (order: Order): string => (order.number === undefined ? O.pillTi
  */
 export const PILL_LOOK: Readonly<Record<PillMoment, { readonly color: PillColor; readonly pattern: PillPattern; readonly word: string }>> = Object.freeze({
   toPay: { color: 'orange', pattern: null, word: O.pillWordToPay },
+  held: { color: 'orange', pattern: null, word: O.pillWordToPay },
   making: { color: 'orange', pattern: 'stripes', word: O.pillWordMaking },
   readyPickup: { color: 'green', pattern: null, word: O.pillWordPickup },
   readyDelivery: { color: 'green', pattern: 'stripes', word: O.pillWordReady },
@@ -140,6 +142,8 @@ export function pillMoment(order: Order, ending: PillEnding | null = null): Pill
   switch (liveStateOf(order)) {
     case 'toPay':
       return 'toPay';
+    case 'held':
+      return 'held';
     case 'placed':
       return 'making';
     case 'ready':
@@ -164,6 +168,7 @@ function stageOf(moment: PillMoment): LineStage | null {
     case 'making':
       return 'making';
     case 'toPay':
+    case 'held':
     case 'handedOver':
     case 'cancelled':
       return null;
@@ -226,6 +231,7 @@ export function pillNews(order: Order, moment: PillMoment): PillNews | null {
       return { headline: order.number === undefined ? O.pillCancelledPending : O.pillCancelled(order.number), sub: reason === undefined ? O.pillCancelledSub : O.pillBarSays(reason) };
     }
     case 'toPay':
+    case 'held':
     case 'making':
     case 'handedOver':
       return null;
@@ -298,6 +304,8 @@ function labelOf(order: Order, moment: PillMoment, progress: OrderProgress): str
   switch (moment) {
     case 'toPay':
       return O.pillName([O.pillToPay(title)]);
+    case 'held':
+      return O.pillName([title, collectedWhereTheyAre(order.handover) ? O.heldThere : O.heldAtBar, O.heldThen.slice(0, -1)]);
     case 'handedOver':
       return O.pillName([O.pillAllYours(title)]);
     case 'cancelled':
@@ -330,9 +338,10 @@ export function pillView(order: Order, options: { readonly ending?: PillEnding |
   const line = stickerLine(progress, moment);
   const stage = stageOf(moment);
   const part = (stage === 'ready' || stage === 'onItsWay') && progress.partial;
-  const paidHere = options.paidHere === true && moment === 'toPay';
+  const toPay = moment === 'toPay' || moment === 'held';
+  const paidHere = options.paidHere === true && toPay;
   // A payment this phone confirmed is being made as far as the player knows (the number comes with comandes's word).
-  const paying = options.paying === true && moment === 'toPay' && !paidHere;
+  const paying = options.paying === true && toPay && !paidHere;
   const shown = paidHere ? PILL_LOOK.making : paying ? PILL_PAYING : look;
   return {
     orderId: order.id,
@@ -352,7 +361,7 @@ export function pillView(order: Order, options: { readonly ending?: PillEnding |
 
 /**
  * Where an order that has just ended stands in the pick (logic/orders.ts actRank: pickup ready 0, on its way 1, delivery
- * ready 2, placed 3, awaiting payment 4): a cancel or the ✓ after anything ready or coming, before what's still made.
+ * ready 2, held 2.9, placed 3, awaiting payment 4): a cancel or the ✓ after anything ready or coming, before what's still made.
  */
 export const ENDING_RANK: Readonly<Record<PillEnding, number>> = Object.freeze({ cancelled: 2.3, handedOver: 2.6 });
 
@@ -437,6 +446,7 @@ function bannerText(order: Order, moment: PillMoment): string | null {
     case 'onItsWay':
       return arrives(order);
     case 'toPay':
+    case 'held':
     case 'making':
     case 'handedOver':
     case 'cancelled':

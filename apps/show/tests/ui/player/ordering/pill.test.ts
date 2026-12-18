@@ -263,3 +263,16 @@ test("a payment under way on the bank's side (P6): «Pagant» on its stripes, ne
   assert.equal(pillView(waiting, { paying: true, paidHere: true })?.word, 'En marxa');
   assert.equal(pillView(parts([beer()]), { paying: true })?.word, 'En marxa');
 });
+
+test('an order held until it’s paid: «Per pagar» with its number, still, its name saying what happens; before the ones being made', () => {
+  const hold = { hold: { at: T(0) } };
+  const held = parts([beer()], hold);
+  assert.equal(look(held), 'held orange - «Per pagar» 23 -');
+  assert.equal(pillView(held)?.label, 'Comanda 23. Ara passem a cobrar-te. Quan estigui pagada, la preparem. Obre-la.');
+  assert.equal(pillView(parts([beer()], { ...hold, handover: PICKUP }))?.label, 'Comanda 23. Paga-la a la barra. Quan estigui pagada, la preparem. Obre-la.');
+  assert.equal(look(held, { paidHere: true }), 'making orange stripes «En marxa» 23 -');
+  assert.equal(look(held, { paying: true }), 'held orange stripes «Pagant» 23 -');
+  const made = parts([beer()], { id: 'ord_made' });
+  assert.equal(pickPill([{ order: made, ending: null }, { order: held, ending: null }])?.lead.order.id, held.id);
+  assert.equal(pillEventOf(parts([beer()], { version: 2 }), held), null, 'let through or paid: it changes silently');
+});

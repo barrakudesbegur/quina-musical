@@ -1,20 +1,21 @@
 // Paying on Redsys (Banc Sabadell; comandes ADR 0017, docs/plan-bizum-rtp.md; UX.md § 4.5, § 4.7, § 7.5), pure: which way
-// «Paga ara» pays for an event (Stripe on this page as before, the bank's page, or Bizum from this page first), where the
+// paying now takes at an event (Stripe on this page as before, the bank's page, or Bizum from this page first), where the
 // bank's page sends the player back, what Bizum's answer means, where an order's payment stands after a Bizum request
 // or a return from the bank's page (waiting in the bank's app, not accepted in time, failed, being confirmed, late), the
 // countdown's words, and whether the live order pill says «Pagant». The store and the screens do the I/O.
 import { BIZUM_REQUEST_TTL_MS, type BizumRequest, type ComandesError, type Order, type PublicEvent } from '../../../../packages/comandes/index.ts';
 import { O } from '../strings.ts';
+import { owesPlaced } from './orders.ts';
 
 // ---- which way pays ----------------------------------------------------------------------------------------------
 
 /**
- * How «Paga ara» pays at this event now:
+ * Who takes a payment now at this event:
  * - `stripe`: Stripe.js on this page, exactly as before (no `event.redsys`, or this phone fell back after
  *   `paymentProviderChanged`);
  * - `bank`: the order goes to Redsys (`paymentProvider: 'redsys'`); `bizum`: Bizum from this page first
  *   (`redsys.bizumRequest`), the card on the bank's page under it; else the bank's page alone (card or Bizum there);
- * - `none`: nobody takes payments now: only «En rebre-ho».
+ * - `none`: nobody takes payments now: only «Efectiu» and «Datàfon».
  */
 export type PayWay = { readonly kind: 'stripe' } | { readonly kind: 'bank'; readonly bizum: boolean } | { readonly kind: 'none' };
 
@@ -178,7 +179,7 @@ export interface BizumSent {
 }
 
 /**
- * Where the payment of an order awaiting it stands, as the Order page shows it (null: nothing to say, the usual «Pendent
+ * Where the payment of an order awaiting it (or placed and left to pay, paid from the phone meanwhile) stands, as the Order page shows it (null: nothing to say, the usual «Pendent
  * de pagar» and the ways to pay):
  * - `waiting`: a Bizum request in the player's bank app, until `deadlineMs`;
  * - `lapsed`: no answer within Bizum's 4 minutes (comandes fails it shortly; a late approval still pays);
@@ -193,12 +194,16 @@ export type BankView =
   | { readonly kind: 'confirming' }
   | { readonly kind: 'late'; readonly ref: string | null };
 
-export function bankView(order: Pick<Order, 'status' | 'payments'> | null, back: BankReturn | null, sent: BizumSent | null, nowMs: number): BankView | null {
+export function bankView(order: Pick<Order, 'status' | 'payments' | 'placedAt' | 'money'> | null, back: BankReturn | null, sent: BizumSent | null, nowMs: number): BankView | null {
   const confirming = (record: BankReturn): BankView =>
     nowMs - record.atMs >= CONFIRM_TIMEOUT_MS ? { kind: 'late', ref: order === null ? null : bankReference(order) } : { kind: 'confirming' };
   if (order === null) return back === null ? null : back.outcome === 'ko' ? { kind: 'failed' } : confirming(back);
-  if (order.status !== 'awaitingPayment') return null;
-  const latest = latestBankTry(order);
+  const placed = owesPlaced(order);
+  if (order.status !== 'awaitingPayment' && !placed) return null;
+  // On an order placed already («Paga-la ara»), only the tries made since: the ones from before it was switched to pay at
+  // the handover are done with.
+  const tried = latestBankTry(order);
+  const latest = placed && tried !== null && order.placedAt !== undefined && tried.createdAt < order.placedAt ? null : tried;
   // The latest try is a Bizum request: a return from the bank's page is older (the store forgets it when one is sent).
   if (latest !== null && latest.bizumRequest === true) {
     if (latest.status === 'failed') return { kind: 'failed' };

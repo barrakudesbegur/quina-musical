@@ -5,16 +5,15 @@
   // an order left unpaid. The action follows «Com pagues?»'s pick ("each method has its button"): Apple Pay's or Google
   // Pay's own button (each wallet's Express Checkout Element, both kept mounted in one place, one over the other, so
   // each can say whether it works here and a pick never reloads one) with the amount beside it (Stripe's button can't
-  // carry our words: "make sure it always shows the amount"), or our order button, whose label always says the amount
-  // («Demana i paga 7,50 €», «Demana · 2,50 €», «Torna-ho a provar · 3,00 €»; what's missing on its second line) but
-  // once the order is on its way («Pagant», «Pagada»). The payment's trouble isn't here: PayTrouble says it in «Com
+  // carry our words: "make sure it always shows the amount"), or our order button, which always says the amount
+  // («Demanar i pagar» with how much and how under it, «7,50 € amb Bizum», «7,50 € després»; what's missing on its
+  // second line) but once the order is on its way («Pagant», «Pagada»). The payment's trouble isn't here: PayTrouble says it in «Com
   // pagues?», in the page's flow. In the Cistella it's the sheet's footer with the fade behind it
   // (`data-footer='fade'`: no strip, no scroll of its own); PayOrder holds it on an order's page. Its motion: `pay-swap`
   // (the buttons crossfade in place), `pay-button` (press, busy, ✓ done, the refused shake and red ring), `total-tick`
   // (the amount beside a wallet), `ordering-resumed`'s pop.
-  // On a Redsys event (P6; § 7.5; logic/checkout.ts `bankActions`) our button wears the lock, «Pagar amb targeta» comes
-  // under Bizum's as tall and outlined, then one quiet line says where the card is paid; leaving for the bank's page, the
-  // veil covers everything (BankLeaving).
+  // On a Redsys event (P6; § 7.5) our button wears the lock; leaving for the bank's page, the veil covers everything
+  // (BankLeaving).
   import { untrack, type Snippet } from 'svelte';
   import Button from '../../../../packages/ui/components/Button.svelte';
   import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
@@ -52,28 +51,11 @@
     card?: Snippet | undefined;
     /** The bank takes the payment (Redsys): the lock on our button. */
     lock?: boolean;
-    /** «Pagar amb targeta», outlined under the primary (Bizum first), or null: only the primary. */
-    second?: PayAction | null;
-    onsecond?: () => void;
-    /** The quiet line under the buttons: where the card is paid. */
-    line?: string | null;
-    /** Bumped when the second button takes the focus (Bizum refused more tries: «Paga amb targeta»). */
-    focusSecond?: number;
   }
 
-  let { flow, action, walletsWanted, letGo, resumed, onorder, onletgo, onmissing = null, card, lock = false, second = null, onsecond, line = null, focusSecond = 0 }: Props = $props();
+  let { flow, action, walletsWanted, letGo, resumed, onorder, onletgo, onmissing = null, card, lock = false }: Props = $props();
 
   let actionBox: HTMLDivElement | undefined = $state();
-  let secondButton: HTMLButtonElement | undefined = $state();
-  /** The button tapped last: a refusal shakes that one. */
-  let tapped = $state<'primary' | 'second'>('primary');
-
-  let focusSeen = untrack(() => focusSecond);
-  $effect(() => {
-    if (focusSecond === focusSeen) return;
-    focusSeen = focusSecond;
-    secondButton?.focus();
-  });
   let ring = $state(false);
   /** The wallet whose own button is the action now, or null: ours is. */
   const walletShown = $derived(action.kind === 'wallet' ? action.wallet : null);
@@ -89,7 +71,7 @@
       touchPress('refused');
       ring = true;
       const shown = actionBox?.querySelector(':scope > [data-shown]');
-      const el = tapped === 'second' ? secondButton : shown?.classList.contains('pay-area__wallet') === true ? shown : shown?.querySelector('button');
+      const el = shown?.classList.contains('pay-area__wallet') === true ? shown : shown?.querySelector('button');
       if (el === undefined || el === null) return;
       el.removeAttribute('data-anim');
       requestAnimationFrame(() => {
@@ -98,7 +80,6 @@
     });
     const off = setTimeout(() => {
       ring = false;
-      secondButton?.removeAttribute('data-anim');
       for (const el of actionBox?.querySelectorAll('[data-anim="refused-tap"]') ?? []) el.removeAttribute('data-anim');
     }, 1200);
     return () => {
@@ -125,7 +106,6 @@
     if (missing !== null) onmissing?.(missing);
   }
 
-  const preset = $derived(action.kind === 'go' && action.sub !== null ? ORDER.orderLater : ORDER.pay);
 </script>
 
 <div class="pay-area" data-footer="fade">
@@ -142,48 +122,24 @@
         </div>
       {/each}
     {/if}
-    <div class="pay-area__button" data-long={second !== null || undefined} data-shown={walletShown === null || undefined} inert={walletShown !== null} data-pop={pop || undefined} use:tick={'button'}>
+    <div class="pay-area__button" data-long={lock || ('label' in action && action.label.length > 16) || undefined} data-shown={walletShown === null || undefined} inert={walletShown !== null} data-pop={pop || undefined} use:tick={'button'}>
       <Button
-        {...preset}
-        label={action.kind === 'wallet' ? O.orderPay(action.amount) : action.label}
-        sub={action.kind === 'go' || action.kind === 'blocked' ? action.sub : null}
+        {...ORDER.pay}
+        label={action.kind === 'wallet' ? O.orderPay : action.label}
+        sub={action.kind === 'go' || action.kind === 'blocked' || action.kind === 'busy' ? (action.sub ?? null) : null}
         icon={action.kind === 'done' ? 'check' : lock ? 'lock' : null}
         aria-disabled={action.kind === 'blocked' || undefined}
         busy={action.kind === 'busy'}
-        ring={ring && tapped === 'primary' ? 'red' : null}
+        ring={ring ? 'red' : null}
         data-done={action.kind === 'done' || undefined}
         data-testid="order-button"
         onclick={(event: MouseEvent) => {
-          tapped = 'primary';
           if (action.kind === 'go' || action.kind === 'reload') onorder();
           else if (action.kind === 'blocked') refuseTap(event, action.missing);
         }}
       />
     </div>
   </div>
-  {#if second !== null}
-    <div class="pay-area__second" inert={second.kind !== 'busy' && (flow.phase.kind === 'working' || flow.phase.kind === 'done')} use:tick={'button'}>
-      <Button
-        color="navy"
-        variant="plain"
-        size="l"
-        sound="submit"
-        icon="card-pay"
-        label={second.kind === 'wallet' ? O.bankCard : second.label}
-        aria-disabled={second.kind === 'blocked' || undefined}
-        busy={second.kind === 'busy'}
-        ring={ring && tapped === 'second' ? 'red' : null}
-        data-testid="bank-card-button"
-        bind:element={secondButton}
-        onclick={(event: MouseEvent) => {
-          tapped = 'second';
-          if (second.kind === 'go') onsecond?.();
-          else if (second.kind === 'blocked') refuseTap(event, second.missing);
-        }}
-      />
-    </div>
-  {/if}
-  {#if line !== null}<p class="pay-area__line" data-testid="pay-line">{line}</p>{/if}
   {#if letGo}
     <div class="pay-area__let-go">
       <TextLink label={O.letItGo} color="red" onclick={onletgo} />
@@ -251,33 +207,14 @@
       position: relative;
     }
 
-    .pay-area__button :global(.button),
-    .pay-area__second :global(.button) {
+    .pay-area__button :global(.button) {
       inline-size: 100%;
     }
 
-    /* «Pagar 12,50 € amb Bizum» beside its lock on one line, at 360 px too. */
+    /* «Demanar i pagar» beside its lock on one line, and «112,50 € amb targeta» under it, at 320 px too. */
     .pay-area__button[data-long] :global(.button) {
       --button-label-size: clamp(1.125rem, 6.4vw, 1.75rem);
-    }
-
-    /* A clear step under the primary's hard shadow, so the two don't read as one. */
-    .pay-area__second {
-      margin-block-start: var(--space-1);
-    }
-
-    /* The outlined button's words stay a step under the primary's, its box as tall. */
-    .pay-area__second :global(.button__icon) {
-      --button-icon-size: 1.5rem;
-    }
-
-    .pay-area__line {
-      margin: 0;
-      color: var(--color-text-muted);
-      font-size: var(--text-sm);
-      font-weight: 800;
-      text-align: center;
-      text-wrap: balance;
+      --button-sub-size: clamp(1rem, 5.4vw, 1.25rem);
     }
 
     .pay-area__let-go {

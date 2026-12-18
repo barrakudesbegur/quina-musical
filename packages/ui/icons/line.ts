@@ -211,8 +211,24 @@ export const LINE_ICONS = {
    */
   receipt: ['M5.5 3h13v17.5l-2.17-1.5-2.17 1.5-2.16-1.5-2.17 1.5-2.17-1.5-2.16 1.5z', 'M9 7.5h6', 'M9 11h6', 'M9 14.5h3.5'],
   /**
-   * A banknote with a coin in front of it, the note cut where the coin passes («En rebre-ho»: cash or card when it's
-   * handed over; 4 Dec, the user: the raised hand "looks like stop hand gesture").
+   * A card terminal (a datàfon) held upright: its screen, two rows of keys, and the contactless waves beside it («Com
+   * pagues?»'s «Datàfon»: the card on the terminal when it's handed over; 18 Dec).
+   */
+  'pay-terminal': [
+    roundRect(3.5, 2.5, 11.5, 19, 2),
+    roundRect(6, 5, 6.5, 4.5, 1),
+    fill(circle(7, 13.5, 0.7)),
+    fill(circle(9.25, 13.5, 0.7)),
+    fill(circle(11.5, 13.5, 0.7)),
+    fill(circle(7, 16.75, 0.7)),
+    fill(circle(9.25, 16.75, 0.7)),
+    fill(circle(11.5, 16.75, 0.7)),
+    'M17.5 9.5a3.5 3.5 0 0 1 0 5',
+    'M20 7.25a6.75 6.75 0 0 1 0 9.5',
+  ],
+  /**
+   * A banknote with a coin in front of it, the note cut where the coin passes («Com pagues?»'s «Efectiu»; 4 Dec, the
+   * user: the raised hand "looks like stop hand gesture").
    */
   'banknote-coin': [behind(roundRect(2.5, 5, 15.5, 10, 2)), behind(circle(10.25, 10, 2.2)), circle(17, 15.5, 4.5), 'M17 13.3v4.4'],
   /**

@@ -3,14 +3,15 @@
 // handed over, what the player can do with it (cancel, pay, «Repeteix», «Afegeix el cartró», «Avisa'm»), and a past
 // order's word (its row: logic/order-row.ts). comandes decides every state (UX.md § 6); the phone adds only what it knows before
 // comandes says it: a cancel it asked for (`cancelling`) and a payment Stripe confirmed (`paidHere`). Pure.
-import type { Illustration, Order } from '../../../../packages/comandes/index.ts';
+import { collectedWhereTheyAre, paidFirst, type Illustration, type Order } from '../../../../packages/comandes/index.ts';
 import { ORDER_PAYMENT_CHIP, ORDER_STEPS, type OrderStepsLook } from '../actions.ts';
 import { O } from '../strings.ts';
 import { euro } from './money.ts';
 import { cardWithPlayer, orderProgress } from './line-progress.ts';
 import { countedNameOf, quietPartOf } from './line-name.ts';
 import { broughtNote, broughtOf } from './parts-words.ts';
-import { canCancel } from './orders.ts';
+import { canCancel, isHeld, owesPlaced } from './orders.ts';
+import { CARD_MINIMUM_CENTS } from './pay-method.ts';
 
 /** What the phone knows of an order besides comandes's copy of it. */
 export interface OrderContext {
@@ -36,19 +37,27 @@ export interface OrderStepsView {
 }
 
 /** A delivery has «De camí» between «Llesta» and «Lliurada»; a pickup ends at «Recollida». */
-function stepLabels(order: Pick<Order, 'handover'>): readonly string[] {
-  return order.handover.kind === 'delivery' ? [O.stepPlaced, O.stepReady, O.stepOnTheWay, O.stepDelivered] : [O.stepPlaced, O.stepReady, O.stepCollected];
+/** «Pagada» after «Rebuda» when the order is, or was, collected before it's prepared (packages/comandes `paidFirst`). */
+function stepLabels(order: Pick<Order, 'handover' | 'hold' | 'releasedAt' | 'paymentState'>): readonly string[] {
+  const paid = paidFirst(order) ? [O.stepPaid] : [];
+  return order.handover.kind === 'delivery' ? [O.stepPlaced, ...paid, O.stepReady, O.stepOnTheWay, O.stepDelivered] : [O.stepPlaced, ...paid, O.stepReady, O.stepCollected];
 }
+
+/** Paid on its own step: collected first and paid (paid on this phone counts before comandes lets it through). */
+const onPaidStep = (order: Order, paidHere: boolean): boolean => paidFirst(order) && (order.hold === undefined || paidHere || order.money.balanceCents === 0);
 
 /**
  * The steps and where the order is on them, or null while it has none (awaiting payment: the number and «Rebuda»
  * come once it's paid). A cancelled or expired order keeps the step it had reached, greyed; one cancelled before it
  * was ever placed has none.
  */
-export function orderSteps(order: Order, context: Pick<OrderContext, 'cancelling'>): OrderStepsView | null {
+export function orderSteps(order: Order, context: Pick<OrderContext, 'cancelling'> & Partial<Pick<OrderContext, 'paidHere'>>): OrderStepsView | null {
   const labels = stepLabels(order);
   const steps = labels.map((label) => ({ label }));
-  const reached = order.readyAt === undefined ? 0 : 1;
+  // «Pagada», when it's a step, sits between «Rebuda» and «Llesta» (comandes's stepIndex).
+  const paid = paidFirst(order) ? 1 : 0;
+  const paidStep = onPaidStep(order, context.paidHere === true) ? 1 : 0;
+  const reached = order.readyAt === undefined ? paidStep : 1 + paid;
   const stopped = (look: OrderStepsLook): OrderStepsView | null => (order.placedAt === undefined ? null : { steps, current: reached, look });
   if (context.cancelling) return order.status === 'awaitingPayment' ? null : stopped(ORDER_STEPS.cancelled);
   switch (order.status) {
@@ -56,9 +65,9 @@ export function orderSteps(order: Order, context: Pick<OrderContext, 'cancelling
     case 'unknown':
       return null;
     case 'placed':
-      return { steps, current: 0, look: ORDER_STEPS.placed };
+      return { steps, current: paidStep, look: isHeld(order) && context.paidHere !== true ? ORDER_STEPS.held : ORDER_STEPS.placed };
     case 'ready':
-      return allOnItsWay(order) ? { steps, current: 2, look: ORDER_STEPS.onItsWay } : { steps, current: 1, look: ORDER_STEPS.ready };
+      return allOnItsWay(order) ? { steps, current: 2 + paid, look: ORDER_STEPS.onItsWay } : { steps, current: 1 + paid, look: ORDER_STEPS.ready };
     case 'handedOver':
       return { steps, current: labels.length, look: ORDER_STEPS.handedOver };
     case 'cancelled':
@@ -110,11 +119,11 @@ export function statusLine(order: Order, context: OrderContext): string | null {
   switch (order.status) {
     case 'awaitingPayment': {
       if (context.paidHere) return O.waitingNumber;
-      const minutes = minutesLeft(order, context.nowMs);
-      return minutes === null ? O.statusPendingOnly : O.statusPending(minutes);
+      return O.statusPendingOnly;
     }
     case 'placed':
-      return broughtLine(order) ?? O.statusPlaced;
+      if (isHeld(order) && !context.paidHere) return heldWords(order);
+      return broughtLine(order) ?? (onPaidStep(order, context.paidHere) ? O.stepPaid : O.statusPlaced);
     case 'ready': {
       const brought = broughtLine(order);
       if (brought !== null) return brought;
@@ -135,6 +144,29 @@ export function statusLine(order: Order, context: OrderContext): string | null {
       return order.status satisfies never;
   }
 }
+
+/**
+ * The quieter line under the status, or null: an order awaiting its payment, the minutes it has left («Caduca d'aquí a
+ * 12 min»); one on hold, what happens once it's paid («Quan estigui pagada, la preparem.»); one collected first and
+ * paid, under «Pagada», «La barra ja la prepara.».
+ */
+export function statusSub(order: Order, context: OrderContext): string | null {
+  if (context.cancelling) return null;
+  // Collected first and paid: «Pagada», then what happens now (comandes's heading and detail).
+  if (order.status === 'placed' && onPaidStep(order, context.paidHere) && broughtLine(order) === null) return O.statusPlaced;
+  if (context.paidHere) return null;
+  if (order.status === 'awaitingPayment') {
+    const minutes = minutesLeft(order, context.nowMs);
+    return minutes === null ? null : O.rowExpires(minutes);
+  }
+  return isHeld(order) ? O.heldThen : null;
+}
+
+/**
+ * What a held order waits for: somebody comes to collect it where the order says the player is, or they pay at the bar;
+ * then it's prepared.
+ */
+export const heldWords = (order: Pick<Order, 'handover'>): string => (collectedWhereTheyAre(order.handover) ? O.heldThere : O.heldAtBar);
 
 /**
  * A pickup a member brings instead (D497, comandes ADR 0014), while it's open: «Te la portem a la taula B3.», or «No
@@ -185,7 +217,7 @@ export function paymentChip(order: Order, context: Pick<OrderContext, 'paidHere'
       return { label: O.paid, ...ORDER_PAYMENT_CHIP.paid };
     case 'unpaid':
     case 'partlyPaid':
-      if (context.paying === true && order.status === 'awaitingPayment') return { label: O.statusPaying, ...ORDER_PAYMENT_CHIP.unpaid };
+      if (context.paying === true) return { label: O.statusPaying, ...ORDER_PAYMENT_CHIP.unpaid };
       return order.status === 'cancelled' || order.status === 'expired' ? null : { label: O.toPay(euro(order.money.balanceCents)), ...ORDER_PAYMENT_CHIP.unpaid };
     case 'nothingDue':
     case 'unknown':
@@ -280,8 +312,10 @@ export interface OrderActions {
    * is in the player's hands yet.
    */
   readonly cancel: boolean;
-  /** «Paga · 14,00 €»: awaiting payment and not paid on this phone yet (the pay area, agent G's). */
+  /** «Pagar 14,00 €»: awaiting payment and not paid on this phone yet (the pay area, agent G's). */
   readonly pay: boolean;
+  /** «Paga-la ara»: placed and left to pay (at the handover, or held), payable from the phone meanwhile. */
+  readonly payNow: boolean;
   /** «Repeteix» once handed over; «Torna a demanar» once cancelled or expired. */
   readonly reorder: ReorderKind | null;
   /** «Afegeix el cartró»: a card line is in the player's hands (Q8): the order handed over, or that part of it. */
@@ -296,6 +330,7 @@ export function orderActions(order: Order, context: Pick<OrderContext, 'cancelli
   return {
     cancel: live && canCancel(order),
     pay: live && order.status === 'awaitingPayment' && !context.paidHere,
+    payNow: live && !context.paidHere && owesPlaced(order) && order.money.balanceCents >= CARD_MINIMUM_CENTS,
     reorder: !live ? null : order.status === 'handedOver' ? 'reorder' : order.status === 'cancelled' || order.status === 'expired' ? 'reorderAgain' : null,
     addCard: cardWithPlayer(order, cardEntryIds),
     notify: live && (order.status === 'placed' || (order.status === 'awaitingPayment' && context.paidHere)),

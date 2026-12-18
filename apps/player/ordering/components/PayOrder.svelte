@@ -1,22 +1,29 @@
 <script lang="ts">
-  // Paying an order that awaits its payment (UX.md § 3.5, § 4.7: «Pendent de pagar» with «Paga · 14,00 €»), for agent
-  // H's Order page: «Com pagues?» with the Cistella's pay-now options (PayMethods' row: Apple Pay, Google Pay where they
-  // work, «Targeta»; the pick is the store's, shared with the Cistella), «Qui ven i condicions», and the same pay area
-  // (PayArea: the picked wallet's button with the amount, or ours, the card form; PayTrouble: the failure in the
-  // flow, under the methods), paying this order's
-  // balance through `createOnlinePayment`,
-  // never placing another. Paid: «Pagada ✓» at once (the store's `paidHere`), the `paid` cue and buzz; the page follows the order.
-  // On a Redsys event (P6; § 7.5) the ways are the bank's: the Bizum panel with its two buttons, or the one to the bank's
-  // page. While a Bizum request waits (`view`), BizumWait takes their place, the ways under its «No m'arriba».
-  // Mount it while the order is `awaitingPayment`, but not while the bank's payment is being confirmed:
-  // <PayOrder {store} {host} {view} nowMs={…} orderId={order.id} amountCents={order.money.balanceCents} onlegal={nav.openLegal} />
+  // How an order still owing is paid (UX.md § 3.5, § 4.7), for the Order page, with the Cistella's «Com pagues?»
+  // (PayChoices: the same cards and groups; 18 Dec, comandes 142fbdc):
+  // - one that awaits its payment («Falta pagar-la»: the bank's page left without paying, a card declined): the way last
+  //   used picked first, else Bizum; «Efectiu» (with «Amb què pagaràs?») or «Datàfon» shows «Pagar quan me la portin»
+  //   («Pagar en recollir-la») in its panel, which sends it to the bar now (`payOrderAtHandover` with its
+  //   `handoverPayment`; 17 Dec, the user: "i couldnt mark edit the order to pay later or change payment method");
+  // - one placed to pay at the handover (on hold or not), changeable until it's paid: what they said is picked («Efectiu»
+  //   for cash, «Datàfon» for the card, nothing if they never said). «Efectiu» or «Datàfon» saves at once (`PUT
+  //   …/handover-payment`, shown before comandes answers), the notes and coins 700 ms after the last tap; «Bizum» or
+  //   «Targeta» opens that payment right in its panel («Pagar 12,50 €» · «amb Bizum»), and nothing saves until it's paid.
+  // The button lives in the picked card's panel (PayArea: the picked wallet's button with the amount, or ours; the card
+  // form; PayTrouble: the failure), paying this order's balance (`createOnlinePayment`, the bank's `payment-redirect` or
+  // `bizum-request`), never placing another. Paid: «Pagada ✓» at once (the store's `paidHere`), the `paid` cue and buzz;
+  // the page follows the order. While a Bizum request waits (`view`), BizumWait takes their place, the ways under its «No
+  // m'arriba». Mount it while the order can be paid, not while the bank's payment is being confirmed:
+  // <PayOrder {store} {host} {order} {view} nowMs={…} onlegal={nav.openLegal} />
   import { untrack } from 'svelte';
   import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
-  import { haptic, tick } from '../haptics.ts';
-  import { formatBizumPhone } from '../../../../packages/comandes/index.ts';
+  import Notice from '../../../../packages/ui/components/Notice.svelte';
+  import { haptic } from '../haptics.ts';
+  import { collectedWhereTheyAre, formatBizumPhone, openUnpaidBalances, type Order, type PaymentChoice, type SentHandoverPayment } from '../../../../packages/comandes/index.ts';
+  import { bankLock, payAction, payFirstNote, payOptions, payTroubleText } from '../logic/checkout.ts';
+  import { asksCash, cashFrom, cashPayment, handoverPaymentOf, NO_CASH, type CashCount } from '../logic/handover-payment.ts';
   import { payWay, type BankView } from '../logic/bank-pay.ts';
-  import { bankActions, payAction, payTroubleText } from '../logic/checkout.ts';
-  import { shownMethod, walletsSettled, type PayChoice } from '../logic/pay-method.ts';
+  import { isLater, shownChoice, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { BizumForm } from '../pay/bizum-form.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
@@ -26,17 +33,17 @@
   import BizumPanel from './BizumPanel.svelte';
   import BizumWait from './BizumWait.svelte';
   import CardForm from './CardForm.svelte';
+  import CashPicker from './CashPicker.svelte';
   import PayArea from './PayArea.svelte';
-  import PayMethods from './PayMethods.svelte';
+  import PayChoices from './PayChoices.svelte';
   import PayTrouble from './PayTrouble.svelte';
   import SaleInfoLink from './SaleInfoLink.svelte';
 
   interface Props {
     store: OrderingStore;
     host: OrderingHost;
-    orderId: string;
-    /** What the order still owes (`order.money.balanceCents`). */
-    amountCents: number;
+    /** The order: what it owes (`money.balanceCents`), and whether it can still go to the bar to pay at the handover. */
+    order: Order;
     /** Where the bank's payment stands (logic/bank-pay.ts): waiting for Bizum, lapsed, failed; null: nothing tried. */
     view: BankView | null;
     /** The page's clock, a second at a time while a request waits. */
@@ -45,10 +52,12 @@
     onlegal: () => void;
   }
 
-  let { store, host, orderId, amountCents, view, nowMs, onlegal }: Props = $props();
+  let { store, host, order, view, nowMs, onlegal }: Props = $props();
   const uid = $props.id();
+  const amountCents = $derived(order.money.balanceCents);
+  const awaiting = $derived(order.status === 'awaitingPayment');
 
-  /** Who takes the payment now (a manager can switch it live): Stripe on this page, or the bank. */
+  /** Who takes the payment now (a manager can switch it live): Stripe on this page, the bank, or nobody. */
   const way = $derived(payWay(store.event, store.bankFallback));
 
   const flow = new PayFlow({
@@ -57,9 +66,9 @@
     place: null,
     amount: () => amountCents,
     walletLines: () => [],
-    initial: untrack(() => ({ kind: 'unpaid', orderId, amountCents, failure: null })),
+    initial: untrack(() => ({ kind: 'unpaid', orderId: order.id, amountCents: order.money.balanceCents, failure: null })),
     onDone: () => {
-      // The order's page follows the order from here (paid, or still awaiting a payment Stripe is finishing).
+      // The order's page follows the order from here (paid, sent to the bar, or a payment Stripe is finishing).
     },
     onRefused: () => {
       // Nothing is placed here: an order's payment is never refused as an order.
@@ -69,64 +78,107 @@
 
   $effect(() => flow.start());
   $effect(() => {
-    const event = way.kind === 'bank' ? null : store.event;
+    const event = way.kind === 'stripe' ? store.event : null;
     untrack(() => void flow.load(event));
   });
   $effect(() => {
     flow.syncAmount();
   });
 
-  // ---- on Redsys (P6) --------------------------------------------------------------------------------------------
+  // ---- «Com pagues?» --------------------------------------------------------------------------------------------
+  const options = $derived(payOptions(store.event, amountCents, undefined, way));
+  /** «Efectiu» and «Datàfon»: while it awaits its payment where the event takes it, and always on one placed to pay at the handover. */
+  const rules = $derived<ChoiceRules>({ way, wallets: flow.wallets, nowBlocked: false, later: awaiting ? options.later : order.paymentChoice === 'atHandover' });
+  const said = $derived(store.handoverPaymentOf(order));
+  /** On an order placed already: a way to pay now tapped here (nothing saved until it's paid). */
+  let nowPick = $state<PayChoice | null>(null);
+  const picked = $derived.by((): PayChoice | null => {
+    if (awaiting) return shownChoice(store.payPick, rules);
+    if (nowPick !== null) return shownChoice(nowPick, rules);
+    return said?.method === 'cash' ? 'cash' : said?.method === 'card' ? 'terminal' : null;
+  });
+  const payment = $derived<PaymentChoice>(picked !== null && isLater(picked) ? 'atHandover' : 'payNow');
+  const method = $derived<PayMethod | null>(picked !== null && !isLater(picked) ? picked : null);
+  const handover = $derived<'delivery' | 'pickup'>(order.handover.kind === 'pickup' ? 'pickup' : 'delivery');
+  const comesToThem = $derived(collectedWhereTheyAre(order.handover));
+  const onlyCards = $derived(order.lines.every((line) => line.kind === 'menuEntry' && store.cardEntryIds.includes(line.menuEntryId)));
+  const firstNote = $derived(
+    payFirstNote(store.event, { totalCents: amountCents, openUnpaidBalances: openUnpaidBalances(store.orders), onlyCards }, collectedWhereTheyAre(order.handover)),
+  );
+
+  function pick(choice: PayChoice): void {
+    haptic('pick');
+    flow.pickedAnother();
+    if (awaiting) {
+      store.setPayPick(choice);
+      return;
+    }
+    if (!isLater(choice)) {
+      nowPick = choice;
+      store.setPayPick(choice);
+      return;
+    }
+    // Placed already: how they'll pay at the handover is saved at once, and used.
+    nowPick = null;
+    store.usedPay(choice);
+    void say(choice === 'terminal' ? { method: 'card' } : cashPayment(cashCount, amountCents));
+  }
+
+  /** «Amb què pagaràs?», as the event says (`askCashAmount`): before ordering on one left unpaid, else on its page. */
+  const askCash = $derived(asksCash(store.event?.askCashAmount, awaiting ? 'beforeOrdering' : 'orderPage'));
+
+  // ---- placed already: how they'll pay at the handover, saved --------------------------------------------------
+  /** The notes and coins: as set on this visit, else from the order's total. */
+  const cashCount = $derived(store.cashSaid[order.id] ?? cashFrom(said, amountCents));
+  /** A change of the notes and coins saves this long after the last tap, so a run of taps sends one total. */
+  const SAVE_AFTER_MS = 700;
+  let refused = $state<string | null>(null);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending: SentHandoverPayment | null = null;
+
+  async function say(payment: SentHandoverPayment): Promise<void> {
+    refused = null;
+    const answer = await store.setHandoverPayment(order.id, payment);
+    if (!answer.ok) {
+      haptic('refused');
+      refused = answer.refusal === 'notSent' ? O.notSent : O.failed;
+    }
+  }
+
+  function flush(): void {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    const next = pending;
+    pending = null;
+    if (next !== null) void say(next);
+  }
+
+  function counted(count: CashCount): void {
+    if (awaiting) {
+      store.setCashDraft(count);
+      return;
+    }
+    store.setCashSaid(order.id, count);
+    pending = cashPayment(count, amountCents);
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(flush, SAVE_AFTER_MS);
+  }
+
+  // Leaving the page with a change not sent yet: it goes now.
+  $effect(() => () => {
+    flush();
+  });
+
+  // ---- Bizum, and «No m'arriba» ----------------------------------------------------------------------------------
   const form = new BizumForm(untrack(() => store));
   const waiting = $derived(view?.kind === 'waiting' ? view : null);
   /** «No m'arriba», open until another request goes. */
   let helpOpen = $state(false);
-  const bank = $derived(
-    way.kind !== 'bank'
-      ? null
-      : bankActions({
-          phase: flow.phase,
-          placing: null,
-          online: flow.online,
-          block: null,
-          menuReady: true,
-          orderable: true,
-          cardIssue: false,
-          payment: 'payNow',
-          handoverReady: true,
-          waitS: 0,
-          bizum: way.bizum,
-          again: waiting !== null ? 'resend' : view === null ? null : 'retry',
-          totalCents: flow.phase.kind === 'unpaid' ? flow.phase.amountCents : amountCents,
-        }),
-  );
   const sentTo = $derived.by(() => {
     const kept = store.bizumPhoneNow(nowMs);
     return kept === null ? null : formatBizumPhone(kept);
   });
 
-  async function payBank(): Promise<void> {
-    if (bank?.primary.kind !== 'go') return;
-    haptic('pick');
-    if (way.kind !== 'bank' || !way.bizum) {
-      await flow.payOnBank();
-      return;
-    }
-    const phone = form.phoneToSend();
-    if (phone === null) return;
-    const next = await flow.payWithBizum(phone);
-    form.answered(next);
-    if (next?.kind === 'wait') helpOpen = false;
-    if (next?.kind === 'providerChanged') haptic('warning');
-  }
-
-  async function payCardOnBank(): Promise<void> {
-    haptic('pick');
-    const next = await flow.payOnBank();
-    if (next?.kind === 'providerChanged') haptic('warning');
-  }
-
-  const method = $derived(shownMethod(store.payMethod, flow.wallets));
   const action = $derived(
     payAction({
       phase: flow.phase,
@@ -136,20 +188,47 @@
       menuReady: true,
       orderable: true,
       cardIssue: false,
-      payment: 'payNow',
+      payment,
       handoverReady: true,
       waitS: 0,
+      way,
       stripe: flow.stripeState,
       method,
       totalCents: flow.phase.kind === 'unpaid' ? flow.phase.amountCents : amountCents,
+      page: 'order',
+      handover,
+      again: waiting !== null ? 'resend' : view === null ? null : 'retry',
     }),
   );
-  const showCard = $derived(method === 'card');
+  const showCard = $derived(way.kind === 'stripe' && payment === 'payNow' && method === 'card');
 
-  function pickMethod(picked: PayChoice): void {
-    if (picked === 'later') return;
+  async function pay(): Promise<void> {
+    if (action.kind === 'reload') {
+      void flow.load(store.event);
+      return;
+    }
+    if (action.kind !== 'go') return;
+    // A payment started here (or the order sent to the bar) is the way used.
+    if (picked !== null) store.usedPay(picked);
+    if (picked !== null && isLater(picked)) {
+      await flow.sendToBar(handoverPaymentOf(picked, askCash ? store.cashDraft : NO_CASH, amountCents));
+      return;
+    }
+    if (way.kind !== 'bank') {
+      await flow.payWithCard();
+      return;
+    }
     haptic('pick');
-    store.setPayMethod(picked);
+    if (method !== 'bizum') {
+      if ((await flow.payOnBank())?.kind === 'providerChanged') haptic('warning');
+      return;
+    }
+    const phone = form.phoneToSend();
+    if (phone === null) return;
+    const next = await flow.payWithBizum(phone);
+    form.answered(next);
+    if (next?.kind === 'wait') helpOpen = false;
+    if (next?.kind === 'providerChanged') haptic('warning');
   }
 </script>
 
@@ -159,52 +238,55 @@
   {/if}
 {/snippet}
 
-{#snippet bankWays()}
-  {#if way.kind === 'bank' && bank !== null}
-    {#if way.bizum}<BizumPanel {form} busy={flow.phase.kind === 'working'} titled={false} onsubmit={() => void payBank()} />{/if}
-    <PayTrouble text={payTroubleText('off', flow.failure)} />
-    <PayArea
-      {flow}
-      action={bank.primary}
-      walletsWanted={false}
-      letGo={false}
-      resumed={0}
-      lock
-      second={bank.card}
-      line={bank.line}
-      focusSecond={form.toCard}
-      onorder={() => void payBank()}
-      onsecond={() => void payCardOnBank()}
-      onletgo={() => {
-        // «Cancel·la la comanda» is the Order page's own.
-      }}
-    />
-  {/if}
+{#snippet bizum()}
+  <BizumPanel {form} busy={flow.phase.kind === 'working'} onsubmit={() => void pay()} />
 {/snippet}
 
-{#snippet stripeWays()}
-  <section class="pay-order__methods" aria-labelledby="{uid}-pay" use:tick={'.choice-cards__card'} inert={flow.phase.kind === 'working'}>
-    <SectionTitle id="{uid}-pay" label={O.payTitle} />
-    {#if store.bankFallback}<BankFallback />{/if}
-    <PayMethods wallets={flow.wallets} settled={walletsSettled(flow.wallets, flow.stripeState)} picked={method} minimumNote={null} later={null} now={true} labelledby="{uid}-pay" onpick={pickMethod} />
-    <PayTrouble text={payTroubleText(flow.stripeState, flow.failure)} />
-    <SaleInfoLink onopen={onlegal} />
-  </section>
+{#snippet area()}
   <PayArea
     {flow}
     {action}
-    walletsWanted={true}
+    walletsWanted={way.kind === 'stripe' && payment === 'payNow'}
     letGo={false}
     resumed={0}
-    onorder={() => {
-      if (action.kind === 'reload') void flow.load(store.event);
-      else void flow.payWithCard();
-    }}
+    lock={bankLock(way, payment)}
+    onorder={() => void pay()}
     onletgo={() => {
       // «Cancel·la la comanda» is the Order page's own.
     }}
     {card}
   />
+{/snippet}
+
+{#snippet panel(at: PayCard)}
+  {#if at === 'bizum'}{@render bizum()}{/if}
+  {#if at === 'cash' && askCash}<CashPicker {amountCents} count={awaiting ? store.cashDraft : cashCount} onchange={counted} />{/if}
+  <!-- The button: paying now; on an order left unpaid, sending it to the bar. On one placed, the handover cards save as tapped. -->
+  {#if awaiting || !isLater(at)}{@render area()}{/if}
+{/snippet}
+
+{#snippet ways()}
+  <section class="pay-order__methods" aria-labelledby="{uid}-pay" inert={flow.phase.kind === 'working'}>
+    <SectionTitle id="{uid}-pay" label={O.payTitle} />
+    {#if store.bankFallback && way.kind === 'stripe'}<BankFallback />{/if}
+    <PayChoices
+      {rules}
+      settled={walletsSettled(flow.wallets, way.kind === 'stripe' ? flow.stripeState : 'off')}
+      {picked}
+      {comesToThem}
+      minimum={null}
+      {firstNote}
+      labelledby="{uid}-pay"
+      onpick={pick}
+      {panel}
+      focusCard={form.toCard}
+    />
+    <!-- Nothing picked yet (the wallets still answering, whose elements live in the pay area): the area waits here. -->
+    {#if picked === null && awaiting}{@render area()}{/if}
+    <PayTrouble text={payTroubleText(way.kind === 'stripe' && payment === 'payNow' ? flow.stripeState : 'off', flow.failure)} />
+    {#if refused !== null}<Notice layout="box" color="red" icon="warning" live="assertive" text={refused} data-anim="notice-drop" />{/if}
+    <SaleInfoLink onopen={onlegal} />
+  </section>
 {/snippet}
 
 <div class="pay-order" data-testid="pay-order">
@@ -219,17 +301,10 @@
         haptic('pick');
         helpOpen = !helpOpen;
       }}
-      help={way.kind === 'bank' ? bankWays : stripeWays}
+      help={ways}
     />
-  {:else if way.kind === 'bank'}
-    <!-- One button to the bank's page needs no title of its own: it says it all. -->
-    <section class="pay-order__methods" data-bank aria-label={way.bizum ? O.bizumTitle : O.payTitle}>
-      {#if way.bizum}<SectionTitle label={O.bizumTitle} />{/if}
-      {@render bankWays()}
-      <SaleInfoLink onopen={onlegal} />
-    </section>
   {:else}
-    {@render stripeWays()}
+    {@render ways()}
   {/if}
 </div>
 
@@ -237,6 +312,7 @@
   @layer app {
     .pay-order {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--space-4);
     }
 
@@ -246,14 +322,10 @@
       gap: var(--space-2);
     }
 
-    /* The bank's ways: the number, then its buttons, a step apart. */
-    .pay-order__methods[data-bank] {
-      gap: var(--space-3);
-    }
-
     .pay-order__methods :global(.sale-info) {
       justify-self: start;
       margin-inline-start: calc(-1 * var(--space-3));
     }
+
   }
 </style>

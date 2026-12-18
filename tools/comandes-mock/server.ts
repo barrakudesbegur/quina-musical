@@ -10,18 +10,22 @@ import * as z from 'zod/mini';
 import {
   BizumRequestInputSchema,
   CATEGORY_TONES,
+  HandoverPaymentInputSchema,
   isCustomerToken,
   LIMITS,
   MenuEntryPatchSchema,
   OrderCreateInputSchema,
   ORDER_STATUSES,
   PAYMENT_STATES,
+  PAY_FIRST_MODES,
+  ASK_CASH_AMOUNT,
+  PayAtHandoverInputSchema,
   PaymentRedirectInputSchema,
   TABLE_ID_PATTERN,
 } from '../../packages/comandes/index.ts';
 import { customerProof } from '../../packages/comandes/customer-proof.ts';
 import { bankPageHtml, bankTiming, returnedHtml, type BankTiming, type ProviderSetting } from './bank.ts';
-import { CONTROL_ACTIONS, createMockEvent, problem, type MockEvent, type Payments, type Problem } from './event.ts';
+import { CONTROL_ACTIONS, createMockEvent, problem, type EventChange, type MockEvent, type Payments, type Problem } from './event.ts';
 import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED, seedLegal, type MockStripePublic } from './seed.ts';
 import {
   checkTestMode,
@@ -58,6 +62,10 @@ export interface MockOptions {
   readonly webhookRetryDelaysMs?: readonly number[];
   /** Who takes «Pagar ara» at the start and after a reset (bank.ts). Default: Stripe. */
   readonly provider?: ProviderSetting;
+  /** Where a customer paying cash is asked which notes and coins (`PublicEvent.askCashAmount`). Default: `always`. */
+  readonly askCashAmount?: 'always' | 'afterOrdering' | 'never';
+  /** Orders to pay at the handover held until they're paid (`PublicEvent.payFirst`). Default: comandes's, above 50 €. */
+  readonly payFirst?: NonNullable<EventChange['payFirst']>;
   /** The fake bank's and Bizum's timings (bank.ts); comandes's by default. */
   readonly bank?: Partial<BankTiming>;
 }
@@ -149,6 +157,11 @@ const EventControlSchema = z.object({
   open: z.exactOptional(z.boolean()),
   paused: z.exactOptional(z.boolean()),
   message: z.exactOptional(z.string().check(z.minLength(1), z.maxLength(120))),
+  /** Orders to pay at the handover held until they're paid; null: the event says nothing, as an older comandes. */
+  payFirst: z.exactOptional(z.nullable(z.object({ mode: z.enum(PAY_FIRST_MODES), aboveCents: z._default(z.int().check(z.gte(1)), 5000) }))),
+  /** The ceiling on what a customer may leave to pay. */
+  unpaidOrderLimits: z.exactOptional(z.object({ maxOpenOrders: z.int().check(z.gte(0)), maxTotalCents: z.int().check(z.gte(0)) })),
+  askCashAmount: z.exactOptional(z.enum(ASK_CASH_AMOUNT)),
 });
 /** A manager's change of an entry: the integration's PATCH, and `allowNotes` (members only in comandes). */
 const ManagerPatchSchema = z.extend(MenuEntryPatchSchema, { allowNotes: z.exactOptional(z.boolean()) });
@@ -237,6 +250,8 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       expireAfterMs: options.expireAfterMs ?? 15 * 60 * 1000,
       now,
       provider: options.provider ?? { kind: 'stripe' },
+      ...(options.payFirst === undefined ? {} : { payFirst: options.payFirst }),
+      ...(options.askCashAmount === undefined ? {} : { askCashAmount: options.askCashAmount }),
       bank: timing,
       onLog: (entry) => {
         hub.publish(entry);
@@ -387,6 +402,24 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       return cancelled.ok ? answer(200, cancelled.value) : fromProblem(cancelled.problem);
     }
 
+    if (orderId !== undefined && method === 'POST' && rest[2] === 'pay-at-handover' && rest.length === 3) {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      const body = PayAtHandoverInputSchema.safeParse(json.value ?? {});
+      if (!body.success) return invalid(issuesOf(body.error, ['body']));
+      const switched = event.payAtHandover(orderId, customer.id, body.data.handoverPayment);
+      return switched.ok ? answer(200, switched.value) : fromProblem(switched.problem);
+    }
+
+    if (orderId !== undefined && method === 'PUT' && rest[2] === 'handover-payment' && rest.length === 3) {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      const body = HandoverPaymentInputSchema.safeParse(json.value);
+      if (!body.success) return invalid(issuesOf(body.error, ['body']));
+      const said = event.setHandoverPayment(orderId, customer.id, body.data.handoverPayment);
+      return said.ok ? answer(200, said.value) : fromProblem(said.problem);
+    }
+
     if (orderId !== undefined && method === 'POST' && rest[2] === 'online-payment' && rest.length === 3) {
       const customer = customerOf(request);
       if (isAnswer(customer)) return customer;
@@ -460,6 +493,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
         proofKey: MOCK_PROOF_KEY,
         payments: payments.mode,
         paymentProvider: event.provider(),
+        payFirst: event.publicEvent().payFirst ?? null,
         bank: timing,
         webhooks: options.webhook?.url ?? null,
         seed: SEED,
@@ -602,7 +636,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       response
         .writeHead(204, {
           ...cors,
-          'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, OPTIONS',
           'Access-Control-Allow-Headers': 'Authorization, Comandes-Client, Content-Type, Idempotency-Key, If-Match, Last-Event-ID',
           'Access-Control-Max-Age': '86400',
         })

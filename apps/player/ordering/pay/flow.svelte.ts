@@ -6,11 +6,13 @@
 //   at once, with no network call; its `confirm` submits the sheet, gets the client secret (the order placed now, or
 //   the placed order's payment asked again), and confirms; a refusal closes the sheet with `paymentFailed`.
 // - **The card form** (the Payment Element): the order button does the same steps.
-// - **At handover:** the order is placed; nothing to pay now.
+// - **At handover:** the order is placed; nothing to pay now. An order left unpaid can go so too («Efectiu» or «Datàfon», `sendToBar`):
+//   it's placed as it is, with its number, to pay when it's handed over.
 // - **On Redsys (P6, logic/bank-pay.ts):** the order is placed for the bank (`paymentProvider: 'redsys'`, the return
 //   address) and the player goes to the bank's page in this tab (the veil, `leaving`), or Bizum's request is sent from
 //   this page (`sent`: the order's page waits; `redirect`: Redsys's page on Bizum). The browser's Back, restoring the
-//   page from its cache (`pageshow` persisted), wakes it up with the order kept unpaid.
+//   page from its cache (`pageshow` persisted), wakes it up with the order kept unpaid; so does the page coming back to
+//   the front with the veil still up (the bank opened over an installed app), or the bank's page not opening at all.
 // A payment that fails leaves the order placed and awaiting its payment: every next attempt (another card, the wallet
 // again, «Torna-ho a provar») pays that same order through `createOnlinePayment`, never a second one. While anything is
 // on its way the store is busy (`setCheckoutBusy`), so the app never reloads into an update mid-payment.
@@ -23,11 +25,11 @@ import type {
   StripePaymentElement,
 } from '@stripe/stripe-js';
 import { untrack } from 'svelte';
-import type { PublicEvent } from '../../../../packages/comandes/index.ts';
+import type { PublicEvent, SentHandoverPayment } from '../../../../packages/comandes/index.ts';
 import { haptic } from '../haptics.ts';
-import { bankReturnUrl, type BankNext } from '../logic/bank-pay.ts';
+import { bankReturnUrl, payWay, type BankNext } from '../logic/bank-pay.ts';
 import { afterConfirm, cardNeedsFix, confirmOutcome, returnUrl, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState } from '../logic/checkout.ts';
-import { WALLET_KINDS, WALLETS_UNKNOWN, availabilityFrom, availabilityFromReady, type WalletAvailability, type WalletKind } from '../logic/pay-method.ts';
+import { WALLET_KINDS, WALLETS_UNKNOWN, availabilityFrom, availabilityFromReady, offeredMethods, type WalletAvailability, type WalletKind } from '../logic/pay-method.ts';
 import type { OrderRefusal } from '../logic/place.ts';
 import type { OrderingStore, PlaceInput } from '../model.svelte.ts';
 import type { OrderingHost } from '../screens/types.ts';
@@ -41,6 +43,8 @@ export const DONE_HOLD_MS = 500;
 export const WALLET_RETRY_MS = 10_000;
 /** A wallet's element that never reports counts as that wallet not working here after this long. */
 export const WALLET_WAIT_MS = 5000;
+/** The bank's page has this long to take this one's place; then the veil goes, so it's never a dead end. */
+export const BANK_OPEN_MS = 15_000;
 
 /**
  * Stripe's own teardown of an element, never throwing. Stripe.js also destroys an element by itself (one that can't
@@ -107,6 +111,8 @@ export class PayFlow {
    * card form scrolls itself into view and takes the focus (`card-fix`).
    */
   cardAttention = $state(0);
+  /** What's under way (`working`, `done`) is about an order placed before this tap, not one being placed. */
+  onPlaced = $state(false);
   /** On the way to the bank's page (the veil over everything), until the page goes or the browser's Back brings it back. */
   leaving = $state.raw<Leaving | null>(null);
 
@@ -119,6 +125,7 @@ export class PayFlow {
   private cardElement: StripePaymentElement | null = null;
   private walletTimers: Record<WalletKind, ReturnType<typeof setTimeout> | null> = { applePay: null, googlePay: null };
   private doneTimer: ReturnType<typeof setTimeout> | null = null;
+  private bankTimer: ReturnType<typeof setTimeout> | null = null;
   private amountShown = 0;
   private disposed = false;
 
@@ -140,13 +147,19 @@ export class PayFlow {
     const shown = (event: PageTransitionEvent): void => {
       if (event.persisted) this.wake();
     };
+    // The bank opened over this page (an installed app's own browser) and closed, with no `pageshow`.
+    const visible = (): void => {
+      if (document.visibilityState === 'visible') this.wake();
+    };
     addEventListener('online', on);
     addEventListener('offline', off);
     addEventListener('pageshow', shown);
+    document.addEventListener('visibilitychange', visible);
     return () => {
       removeEventListener('online', on);
       removeEventListener('offline', off);
       removeEventListener('pageshow', shown);
+      document.removeEventListener('visibilitychange', visible);
       this.dispose();
     };
   }
@@ -290,7 +303,7 @@ export class PayFlow {
     return this.pay('card', this.cardGroup, null);
   }
 
-  /** «Demana · 2,50 €»: placed to pay at handover. */
+  /** «Demanar i pagar» · «2,50 € després»: placed to pay at handover. */
   async placeLater(input: PlaceInput): Promise<void> {
     if (!this.idle()) return;
     this.begin({ kind: 'working', via: 'later', step: 'sending' });
@@ -300,6 +313,42 @@ export class PayFlow {
       return;
     }
     this.refused(placed.refusal);
+  }
+
+  /** Another card picked in «Com pagues?» for an order left unpaid: the last failure was the other way's. */
+  pickedAnother(): void {
+    if (this.phase.kind === 'unpaid' && this.phase.failure !== null) this.phase = { ...this.phase, failure: null };
+  }
+
+  /**
+   * «Pagar quan me la portin»: the order left unpaid goes to the bar now, to pay when it's handed over (the store's
+   * `payAtHandover`). Placed: «Enviada ✓», then its page's arrival, as any order to pay at the handover. Paid meanwhile:
+   * «Pagada» and the paid moment. Expired or cancelled meanwhile: its page says it.
+   */
+  async sendToBar(handoverPayment: SentHandoverPayment): Promise<void> {
+    const before = this.phase;
+    if (before.kind !== 'unpaid') return;
+    this.begin({ kind: 'working', via: 'later', step: 'sending' });
+    const next = await this.options.store.payAtHandover(before.orderId, handoverPayment);
+    switch (next.kind) {
+      case 'placed':
+      case 'paid':
+        this.finish({ kind: 'done', orderId: before.orderId, paid: next.kind === 'paid' });
+        return;
+      case 'changed':
+        this.settle({ ...before, failure: null });
+        return;
+      case 'refused':
+        // Too many unpaid already: this one has to be paid now.
+        if (next.failure.kind === 'unpaidLimit') {
+          const { store } = this.options;
+          store.setPayPick(offeredMethods(payWay(store.event, store.bankFallback), this.wallets)[0] ?? null);
+        }
+        this.failed({ ...before, failure: next.failure });
+        return;
+      default:
+        next satisfies never;
+    }
   }
 
   /** The wallet button's tap: the sheet opens at once (§ 7.1: within a second, no network). */
@@ -405,7 +454,7 @@ export class PayFlow {
 
   // ---- paying on Redsys (P6) --------------------------------------------------------------------------------------
   /**
-   * «Demana i paga» on the bank's page, «Pagar amb targeta» under Bizum, «Paga · 12,50 €» for an order left unpaid: the
+   * «Targeta» on the bank's page («Demanar i pagar» · «12,50 € amb targeta», or «Pagar 12,50 €» for an order left unpaid): the
    * order placed for Redsys (or, placed already, another try on it), then the bank's page in this tab. Returns what
    * happened when the page stays (Stripe instead, the order changed, no answer), else null.
    */
@@ -429,7 +478,7 @@ export class PayFlow {
   }
 
   /**
-   * «Pagar 12,50 € amb Bizum» (`phone` in E.164, checked by the panel): the order placed for Redsys (or the one placed
+   * «Bizum» («Demanar i pagar» · «12,50 € amb Bizum»; `phone` in E.164, checked by the panel): the order placed for Redsys (or the one placed
    * already), then Bizum's request to that number. `wait`: the order's page takes over (✓ «Enviada» first, as any order
    * placed); `leave`: Redsys's page on Bizum; anything else is said where it was asked (the panel, or the page), and the
    * order, placed now, waits to be paid. Returns the answer, or null when nothing was sent (a refusal the Cistella shows).
@@ -479,6 +528,10 @@ export class PayFlow {
   private leave(url: string, bizum: boolean, order: { readonly orderId: string; readonly amountCents: number }): void {
     this.phase = { kind: 'working', via: bizum ? 'bizum' : 'bank', step: 'leaving' };
     this.leaving = { bizum, orderId: order.orderId, amountCents: order.amountCents };
+    this.clearBankTimer();
+    this.bankTimer = setTimeout(() => {
+      if (this.leaving !== null) this.wake({ kind: 'bankNotOpened' });
+    }, BANK_OPEN_MS);
     const go = this.options.leave ?? ((to: string) => {
       location.assign(to);
     });
@@ -488,13 +541,24 @@ export class PayFlow {
     });
   }
 
-  /** Back from the bank's page by the browser's Back: the veil goes, and the order waits to be paid (read again). */
-  wake(): void {
+  /**
+   * Back from the bank's page by the browser's Back, or it never opened (`failure`): the veil goes, and the order waits
+   * to be paid (read again).
+   */
+  wake(failure: PayFailure | null = null): void {
     const leaving = this.leaving;
     if (leaving === null) return;
+    this.clearBankTimer();
     this.leaving = null;
-    this.settle({ kind: 'unpaid', orderId: leaving.orderId, amountCents: leaving.amountCents, failure: null });
+    const unpaid = { kind: 'unpaid', orderId: leaving.orderId, amountCents: leaving.amountCents, failure } as const;
+    if (failure === null) this.settle(unpaid);
+    else this.failed(unpaid);
     void this.options.store.refreshOrder(leaving.orderId);
+  }
+
+  private clearBankTimer(): void {
+    if (this.bankTimer !== null) clearTimeout(this.bankTimer);
+    this.bankTimer = null;
   }
 
   /** Where the bank's page sends the player back: this page, without its hash or an earlier return's parameters. */
@@ -529,6 +593,7 @@ export class PayFlow {
   }
 
   private begin(phase: PayPhase): void {
+    this.onPlaced = this.phase.kind === 'unpaid';
     this.phase = phase;
     this.options.store.setCheckoutBusy(true);
   }
@@ -559,7 +624,8 @@ export class PayFlow {
   private finish(done: PayPhase & { kind: 'done' }): void {
     const { store, host } = this.options;
     this.phase = done;
-    if (done.paid) {
+    // Once: an order read paid meanwhile may have played it on its own page already.
+    if (done.paid && !store.paidHere.has(done.orderId)) {
       store.paymentSucceeded(done.orderId);
       host.cue('paid');
       haptic('paid');
@@ -605,6 +671,7 @@ export class PayFlow {
       // Leaving during the done face: the order's page is still the place to go, and the store isn't busy any more.
       this.options.store.setCheckoutBusy(false);
     }
+    this.clearBankTimer();
     if (this.phase.kind === 'working') this.options.store.setCheckoutBusy(false);
     this.destroyElements();
   }

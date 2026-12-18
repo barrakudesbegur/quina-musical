@@ -18,7 +18,10 @@
   import BankLeaving from '../../player/ordering/components/BankLeaving.svelte';
   import BizumPanel from '../../player/ordering/components/BizumPanel.svelte';
   import BizumWait from '../../player/ordering/components/BizumWait.svelte';
-  import PayWhen from '../../player/ordering/components/PayWhen.svelte';
+  import CashPicker from '../../player/ordering/components/CashPicker.svelte';
+  import PayChoices from '../../player/ordering/components/PayChoices.svelte';
+  import { NO_CASH, type CashCount } from '../../player/ordering/logic/handover-payment.ts';
+  import type { PayCard, PayChoice } from '../../player/ordering/logic/pay-method.ts';
   import { BizumForm } from '../../player/ordering/pay/bizum-form.svelte.ts';
   import { euro } from '../../player/ordering/logic/money.ts';
   import { O } from '../../player/ordering/strings.ts';
@@ -28,8 +31,6 @@
   import redBull from '../stickers/option-combinat-red-bull.svg';
   import cartro from '../stickers/product-cartro-normal.svg';
   import patates from '../stickers/product-patates-xips.svg';
-  import applePayMark from '../../player/ordering/assets/apple-pay-mark.svg';
-  import googlePayMark from '../../player/ordering/assets/google-pay-mark.svg';
   import './ordering.css';
 
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
@@ -75,15 +76,15 @@
   ];
   let handover = $state<('delivery' | 'pickup')[]>(['delivery']);
 
-  const APPLE = { kind: 'logo', src: applePayMark, width: 165.52, height: 105.97 } as const;
-  const GOOGLE = { kind: 'logo', src: googlePayMark, width: 752, height: 400 } as const;
-  const PAY: ChoiceCard<string>[] = [
-    { id: 'applePay', label: 'Apple Pay', labelHidden: true, picture: APPLE },
-    { id: 'googlePay', label: 'Google Pay', labelHidden: true, picture: GOOGLE },
-    { id: 'card', label: 'Targeta', picture: { kind: 'icon', icon: 'card-pay' } },
-    { id: 'later', label: 'En rebre-ho', picture: { kind: 'icon', icon: 'banknote-coin' } },
-  ];
-  let pay = $state<string[]>(['applePay']);
+  const NO_WALLETS = { applePay: 'no', googlePay: 'no' } as const;
+  const BOTH_WALLETS = { applePay: 'yes', googlePay: 'yes' } as const;
+  let payRedsys = $state<PayChoice>('bizum');
+  let payStripe = $state<PayChoice>('applePay');
+  let cashCount = $state<CashCount>({ exact: false, counts: { 2000: 1, 1000: 1, 100: 2 } });
+  let cashEmpty = $state<CashCount>(NO_CASH);
+  const BANK_BIZUM = { way: { kind: 'bank', bizum: true }, wallets: NO_WALLETS, nowBlocked: false, later: true } as const;
+  const BANK_ONLY = { way: { kind: 'bank', bizum: false }, wallets: NO_WALLETS, nowBlocked: false, later: true } as const;
+  const STRIPE = { way: { kind: 'stripe' }, wallets: BOTH_WALLETS, nowBlocked: false, later: true } as const;
 
   // The row's stepper with ›: none, one configuration, several.
   let one = $state(2);
@@ -101,7 +102,6 @@
   refusedForm.message = O.bizumNone;
   const waitForm = new BizumForm(keeper('+34600000001'));
   waitForm.answered({ kind: 'tooSoon', waitS: 86_400 });
-  let when = $state<'now' | 'later'>('now');
   let helpOpen = $state(false);
   let veil = $state<'bank' | 'bizum' | null>(null);
   function showVeil(kind: 'bank' | 'bizum'): void {
@@ -135,8 +135,6 @@
   <div class="ds-gallery__grid">
     {#snippet h1()}<ChoiceCards options={HANDOVER} value={handover} label="Com t’ho donem?" onchange={(v) => (handover = v)} />{/snippet}
     {@render cell('two cards side by side with their line drawings in the card’s own ink (tray-hand: a tray carried on an open hand; pint-hand: a hand taking the pint at the bar; the beer the one solid part), as a kiosk’s eat-in / take-away; an icon in the grid is drawn big (80 px) with the family’s line at the cards’ text size', h1)}
-    {#snippet p1()}<ChoiceCards options={PAY} value={pay} layout="row" label="Com pagues?" onchange={(v) => (pay = v)} />{/snippet}
-    {@render cell('layout row: one slim row; Apple Pay’s and Google Pay’s own marks as their only visible name (labelHidden: the name is for screen readers), then the line icons card-pay and banknote-coin', p1)}
   </div>
 
   <h3>B11 · QuantityStepper with ›: a menu row with choices</h3>
@@ -161,18 +159,24 @@
     {@render cell('«no one under eighteen» (packages/ui/icons/sign-18.svg, comandes’s drawing as it is): a light disc, a red ring, «18», the stroke from upper left to lower right; s 20 px, m 28 px; named «Només per a majors d’edat»', t3)}
     {#snippet t4()}
       <ul class="ds-ordering__icons">
-        {#each ['banknote-coin', 'info-circle', 'pencil', 'tray-hand', 'pint-hand'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
+        {#each ['banknote-coin', 'pay-terminal', 'info-circle', 'pencil', 'tray-hand', 'pint-hand'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
       </ul>
     {/snippet}
-    {@render cell('line: banknote-coin («En rebre-ho»: the note cut where the coin passes), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎), tray-hand and pint-hand (the handover cards’ drawings, small here)', t4)}
+    {@render cell('line: banknote-coin («Efectiu»: the note cut where the coin passes), pay-terminal («Datàfon»: a card terminal, its keys and the contactless waves), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎), tray-hand and pint-hand (the handover cards’ drawings, small here)', t4)}
   </div>
 
   <h3>Paying on Redsys and with Bizum (P6): «Com pagues?», the panel, the buttons, the wait, the veil</h3>
   <div class="ds-gallery__grid">
-    {#snippet w1()}<PayWhen picked={when} bizum minimumNote={null} later={{ note: null }} bizumAlone={false} labelledby="comandes-choices" onpick={(v) => (when = v)} />{/snippet}
-    {@render cell('PayWhen: two picture cards, phone-hand (a fist holding up a phone with a card on it) and cash-hand (an open hand with a note and a coin); «En rebre-ho» picked says what it means under them', w1)}
-    {#snippet w2()}<PayWhen picked="now" bizum={false} minimumNote={null} later={{ note: O.payLaterBusy }} bizumAlone={false} labelledby="comandes-choices" onpick={() => {}} />{/snippet}
-    {@render cell('only the bank’s page: «Targeta o Bizum»; «En rebre-ho» refused, its reason in red under the cards', w2)}
+    {#snippet w1()}<PayChoices rules={BANK_BIZUM} settled picked={payRedsys} comesToThem minimum={null} firstNote={null} labelledby="comandes-choices" onpick={(v: PayChoice) => (payRedsys = v)}>{#snippet panel(at: PayCard)}{#if at === 'bizum'}<BizumPanel form={emptyForm} busy={false} onsubmit={() => {}} />{/if}{#if at === 'cash'}<CashPicker amountCents={1250} count={cashEmpty} onchange={(c) => (cashEmpty = c)} />{/if}{/snippet}</PayChoices>{/snippet}
+    {@render cell('PayChoices (18 Dec, comandes 142fbdc): picture cards two to a row in two labelled groups, «Ara, amb el mòbil» (Bizum, its mark only; «Targeta», the bank’s page) and «Quan te la portem» («Efectiu», «Datàfon»); the way last used picked first, else Bizum. The picked card opens a panel under its group in the card’s gold, its notch pointing at the card: Bizum’s field, «A la pàgina segura del banc.», «Et portem el datàfon.», or «Amb què pagaràs?»', w1)}
+    {#snippet w2()}<PayChoices rules={BANK_ONLY} settled picked="terminal" comesToThem={false} minimum={null} firstNote={O.firstBig(O.firstPayAtBar)} labelledby="comandes-choices" onpick={() => {}} />{/snippet}
+    {@render cell('without Bizum from our page: one «Targeta» («Targeta o Bizum, a la pàgina segura del banc.»); a pickup that doesn’t say where: «Quan la recullis», «Datàfon» «Amb targeta, a la barra.», and the pay-first line in its panel', w2)}
+    {#snippet w3()}<PayChoices rules={STRIPE} settled picked={payStripe} comesToThem minimum={null} firstNote={null} labelledby="comandes-choices" onpick={(v: PayChoice) => (payStripe = v)} />{/snippet}
+    {@render cell('on Stripe: one «Targeta», «Apple Pay, Google Pay o targeta, aquí mateix.», the wallets that work here and the card form picked in its panel', w3)}
+    {#snippet w4()}<PayChoices rules={{ ...STRIPE, nowBlocked: true }} settled picked="cash" comesToThem minimum={euro(50)} firstNote={null} labelledby="comandes-choices" onpick={() => {}} />{/snippet}
+    {@render cell('under 0,50 €: «Targeta» is disabled with «Mínim 0,50 €», «Efectiu» picked', w4)}
+    {#snippet w5()}<CashPicker amountCents={1250} count={cashCount} onchange={(c) => (cashCount = c)} />{/snippet}
+    {@render cell('CashPicker, «Amb què pagaràs?» with its «Opcional» pill: note tiles (long) and coin tiles (round), then «Ho tinc just»; a tap adds one («×2» inside the tile), «−» on its corner takes one back; the line: «Així et portem el canvi.», then «Portes 32 €: et tornem 19,50 €», «Just, sense canvi», «Falten 2,50 €» (orange)', w5)}
     {#snippet b1()}<BizumPanel form={emptyForm} busy={false} onsubmit={() => {}} />{/snippet}
     {@render cell('BizumPanel, no number yet: a TextField with its phone icon and no placeholder; a whole number reads 600 00 00 01 once left', b1)}
     {#snippet b2()}<BizumPanel form={keptForm} busy={false} onsubmit={() => {}} />{/snippet}
@@ -183,13 +187,14 @@
     {@render cell('sent again within 20 s: only a wait, so an orange box with the clock; it goes by itself', b3w)}
     {#snippet b4()}
       <div class="ds-ordering__stack">
-        <Button color="green" size="l" icon="lock" label={O.bizumPay(euro(1250))} style="inline-size: 100%; --button-label-size: 1.0625rem" />
-        <Button color="navy" variant="plain" size="l" icon="card-pay" label={O.bankCard} style="inline-size: 100%" />
-        <Button color="green" size="l" icon="lock" label={O.bizumRetry} sub={O.bizumPay(euro(1250))} style="inline-size: 100%; --button-label-size: 1.25rem; --button-sub-size: 0.9375rem" />
+        <Button color="green" size="l" icon="lock" label={O.orderPay} sub={`${euro(1250)} ${O.withBizum}`} style="inline-size: 100%; --button-label-size: 1.25rem" />
+        <Button color="green" size="l" label={O.orderPay} sub={`${euro(1250)} ${O.onDelivery}`} style="inline-size: 100%; --button-label-size: 1.25rem" />
+        <Button color="green" size="l" label={O.payLaterDelivery} style="inline-size: 100%; --button-label-size: 1.25rem" />
+        <Button color="green" size="l" icon="lock" label={O.bizumRetry} sub={`${euro(1250)} ${O.withBizum}`} style="inline-size: 100%; --button-label-size: 1.25rem" />
       </div>
     {/snippet}
-    {@render cell('the footer’s two buttons: the Bizum one, and the card’s outlined (variant plain) and as tall; after a failed request the amount stays as its sub', b4)}
-    {#snippet b5()}<BizumWait deadlineMs={DEADLINE} nowMs={0} phone="600 00 00 01" {helpOpen} onhelp={() => (helpOpen = !helpOpen)}>{#snippet help()}<Button color="green" size="l" icon="lock" label={O.bizumResend} sub={O.bizumPay(euro(1250))} />{/snippet}</BizumWait>{/snippet}
+    {@render cell('the one button, its words following «Com pagues?»: «Demanar i pagar» with how much and how under it («12,50 € amb Bizum») (the lock when the bank takes it), «12,50 € en rebre-la» for «Efectiu» and «Datàfon» («en recollir-la» for a pickup); on an order left unpaid, «Efectiu» or «Datàfon»’s panel sends it to the bar, «Pagar quan me la portin»; after a failure «Tornar-ho a provar», the amount under it', b4)}
+    {#snippet b5()}<BizumWait deadlineMs={DEADLINE} nowMs={0} phone="600 00 00 01" {helpOpen} onhelp={() => (helpOpen = !helpOpen)}>{#snippet help()}<Button color="green" size="l" icon="lock" label={O.bizumResend} sub={`${euro(1250)} ${O.withBizum}`} />{/snippet}</BizumWait>{/snippet}
     {@render cell('BizumWait: the phone rings on its gold disc (bizum-ring), the countdown in tabular figures, «No m’arriba» opening what to do', b5)}
     {#snippet b6()}
       <div class="ds-ordering__stack">
@@ -204,6 +209,6 @@
         {#each ['phone', 'phone-hand', 'cash-hand', 'lock', 'card-pay'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
       </ul>
     {/snippet}
-    {@render cell('line: phone, phone-hand and cash-hand (the two payment cards’ drawings, small here), beside the lock and the card', b7)}
+    {@render cell('line: phone (Bizum), phone-hand and cash-hand (the lead’s drawings for the two payment cards, unused since 18 Dec’s one list), beside the lock and the card', b7)}
   </div>
 </section>

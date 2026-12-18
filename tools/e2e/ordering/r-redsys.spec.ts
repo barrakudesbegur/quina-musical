@@ -1,7 +1,8 @@
 // Paying on Redsys (Banc Sabadell) and with Bizum from the player's own page (P6; apps/player/ordering/UX.md § 7.5),
 // headless against tools/comandes-mock on the shared stack (stack.ts, its bank's times short): Bizum accepted, rejected
 // then the card, no Bizum on that number, sent again too soon or too many times, not accepted in time, answered with Redsys's page; the
-// bank's page paid, cancelled and confirmed late; the bank that can't take it (Stripe on this page, the same order); and
+// bank's page paid, cancelled and confirmed late; left unpaid, the order sent to the bar to pay at the handover (from the
+// Cistella, its page or «No m'arriba»), paid from its page after that, and held until it's paid; the bank that can't take it (Stripe on this page, the same order); and
 // Stripe never loaded while the bank takes the payments, and a Stripe event as before.   npm run test:e2e:ordering -- r-redsys
 import { expect, test, type Page } from '@playwright/test';
 import { useFakeStripe } from './g-fake-stripe.ts';
@@ -71,7 +72,20 @@ async function openCistella(page: Page, seed: Seed): Promise<void> {
 }
 
 const primary = (page: Page) => page.getByTestId('order-button');
-const card = (page: Page) => page.getByTestId('bank-card-button');
+/** «Com pagues?»'s picture cards (18 Dec, comandes's final design): Bizum and the card now, cash and the terminal later. */
+type Way = 'bizum' | 'card' | 'cash' | 'terminal';
+const way = (page: Page, id: Way) => page.getByTestId('pay-choices').locator(`[data-option="${id}"]`).first();
+/** Paying when it's brought: «Efectiu». */
+const later = (page: Page) => way(page, 'cash');
+/** The Order page's current step. */
+const currentStep = (page: Page) => page.locator('.order-page .status-steps__step[aria-current="step"]');
+/** A card as a radio (its `aria-checked`, its focus). */
+const wayInput = way;
+/** The card on the bank's page: its way picked, then the one button. */
+async function payByCard(page: Page): Promise<void> {
+  await way(page, 'card').click();
+  await primary(page).click();
+}
 const phone = (page: Page) => page.getByTestId('bizum-phone');
 const message = (page: Page) => page.getByTestId('bizum-message');
 const stamp = (page: Page) => page.locator('.order-page__paid');
@@ -90,9 +104,11 @@ test('Bizum accepted: the order waits for the bank’s app counting down, then t
     if (request.url().includes('js.stripe.com')) stripe.push(request.url());
   });
   await openCistella(page, { bizum: true });
-  await expect(primary(page)).toContainText('amb Bizum');
-  await expect(card(page)).toContainText('Pagar amb targeta');
-  await expect(page.getByTestId('pay-line')).toHaveText('A la pàgina segura del Banc Sabadell.');
+  await expect(primary(page)).toContainText('Demanar i pagar');
+  await expect(primary(page)).toContainText(/5,00.€ amb Bizum/u);
+  await expect(wayInput(page, 'bizum'), 'Bizum always picked first').toBeChecked();
+  await expect(page.getByTestId('pay-choices').getByRole('radio')).toHaveText(['Bizum', 'Targeta', 'Efectiu', 'Datàfon']);
+  await expect(page.getByTestId('pay-line'), 'Bizum’s field says it').toHaveCount(0);
   await phone(page).fill('700000000');
   await phone(page).blur();
   await expect(phone(page)).toHaveValue('700 00 00 00');
@@ -116,7 +132,7 @@ test('Bizum rejected: the order still waits; the card on the bank’s page pays 
   await expect(page.locator('.order-page__chip')).toContainText('Per pagar');
   await expect(primary(page)).toContainText('Tornar-ho a provar');
   await expect(primary(page)).toContainText('amb Bizum');
-  await card(page).click();
+  await payByCard(page);
   await bankButton(page, 'Paga').first().click();
   await expect(page.getByTestId('order-page')).toBeVisible();
   await expectPaid(page);
@@ -156,7 +172,7 @@ test('«No m’arriba»: sent again too soon, «Espera uns segons»; not accepte
   await expect(message(page)).toHaveText('Espera uns segons i torna-ho a provar.');
   await expect(page.getByTestId('bank-lapsed')).toContainText('No s’ha acceptat a temps.');
   await expect(page.getByTestId('bizum-wait')).toHaveCount(0);
-  await expect(card(page)).toBeVisible();
+  await expect(way(page, 'card')).toBeVisible();
   // comandes fails the try a little later: the page says it by itself.
   await expect(page.getByTestId('bank-failed')).toBeVisible();
   await onlyOrder();
@@ -174,7 +190,7 @@ test('three requests for an order are the most: then «Massa intents», the focu
   await expect(page.getByTestId('bank-failed')).toBeVisible();
   await primary(page).click();
   await expect(message(page)).toHaveText('Massa intents. Paga amb targeta.');
-  await expect(card(page)).toBeFocused();
+  await expect(wayInput(page, 'card'), 'the focus on «Targeta»').toBeFocused();
   expect((await onlyOrder()).payments.filter((payment) => payment.bizumRequest === true)).toHaveLength(3);
 });
 
@@ -204,12 +220,14 @@ test('Bizum answers with Redsys’s page on Bizum: the veil, the page, and back 
 test('without Bizum from our page: one button to the bank’s page; cancelled there, the order waits; paid later, it’s confirmed by itself', async ({ page }) => {
   await openCistella(page, { bizum: false });
   await expect(page.getByTestId('bizum-panel')).toHaveCount(0);
-  await expect(card(page)).toHaveCount(0);
-  await expect(page.getByTestId('pay-line')).toHaveText('Targeta o Bizum, a la pàgina segura del Banc Sabadell.');
+  await expect(way(page, 'bizum')).toHaveCount(0);
+  await expect(way(page, 'card')).toContainText('Targeta');
+  await expect(page.getByTestId('pay-line')).toHaveText('Targeta o Bizum, a la pàgina segura del banc.');
   await primary(page).click();
   await bankButton(page, 'Cancel').click();
   await expect(page.getByTestId('bank-failed')).toBeVisible();
-  await expect(primary(page)).toContainText('Paga ·');
+  await expect(later(page), 'every way again, paying later included').toBeVisible();
+  await expect(primary(page)).toContainText(/Pagar 5,00/u);
   await primary(page).click();
   await bankButton(page, 'Paga més tard').click();
   await expect(page.getByTestId('bank-confirming')).toContainText('Confirmant el pagament…');
@@ -257,25 +275,256 @@ test('the bank can’t take it: Stripe’s ways on this page with a note, on the
   await expectPaid(page);
 });
 
-test('nowhere saved: both buttons refuse and show where to say it', async ({ page }) => {
+test('nowhere saved: the button refuses and shows where to say it, whatever the way', async ({ page }) => {
   await openCistella(page, { bizum: true, table: null });
-  await expect(card(page)).toHaveAttribute('aria-disabled', 'true');
+  await way(page, 'card').click();
+  await expect(primary(page)).toHaveAttribute('aria-disabled', 'true');
   // `aria-disabled` still answers a tap; Playwright waits for it to be enabled, hence `force`.
-  await card(page).click({ force: true });
+  await primary(page).click({ force: true });
   await expect(page.getByTestId('destination-line')).toBeFocused();
+  await way(page, 'bizum').click();
   await primary(page).click({ force: true });
   await expect(page.getByTestId('destination-line')).toBeFocused();
   expect(await orders()).toEqual([]);
 });
 
-test('the Bizum button reads on one line at 360 px, three figures included, over the card’s as tall', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
+test('the button’s words fit a 320 px phone, three figures included: «Demanar i pagar» on one line, how much and how under it', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
   await openCistella(page, { bizum: true, beers: 45 });
-  await expect(primary(page)).toContainText(/Pagar 1\d\d,\d\d/u);
-  const lines = await primary(page).locator('.button__label').evaluate((el) => el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight));
-  expect(Math.round(lines)).toBe(1);
-  const [first, second] = [await primary(page).boundingBox(), await card(page).boundingBox()];
-  expect(Math.abs((first?.height ?? 0) - (second?.height ?? 1))).toBeLessThanOrEqual(2);
+  for (const method of ['bizum', 'card', 'cash', 'terminal'] as const) {
+    await way(page, method).click();
+    await expect(primary(page)).toContainText(/1\d\d,\d\d.€/u);
+    for (const part of ['.button__label', '.button__sub']) {
+      const lines = await primary(page).locator(part).evaluate((el) => el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight));
+      expect(Math.round(lines), `${method} ${part}`).toBe(1);
+    }
+  }
+});
+
+interface Placed extends WireOrder {
+  readonly number?: number;
+  readonly paymentChoice: string;
+  readonly paymentState: string;
+  readonly hold?: unknown;
+  readonly releasedAt?: string;
+}
+const placedOrder = async (): Promise<Placed> => (await onlyOrder()) as Placed;
+
+for (const bizum of [true, false]) {
+  test(`the bank's page left without paying (${bizum ? 'Bizum from our page' : 'the bank’s page only'}): paying later from the order's page sends it to the bar; then paid from there`, async ({ page }) => {
+    await openCistella(page, { bizum });
+    if (bizum) await payByCard(page);
+    else await primary(page).click();
+    await bankButton(page, 'Cancel').waitFor();
+    const { id } = await onlyOrder();
+    await page.goto(`${PLAYER}?${comandesHint()}&order=${id}`);
+    await expect(page.getByTestId('order-status')).toContainText('Falta pagar-la');
+    await expect(wayInput(page, 'card'), 'the way last used').toBeChecked();
+    await expect(way(page, 'terminal')).toContainText('Datàfon');
+    await later(page).click();
+    await expect(page.getByTestId('cash-picker')).toBeVisible();
+    await expect(page.getByTestId('bizum-panel')).toHaveCount(0);
+    await expect(primary(page)).toContainText('Pagar quan me la portin');
+    await expect(primary(page)).toContainText(/5,00.€/u);
+    await primary(page).click();
+    await expect(page.locator('.sheet__title').last()).toContainText('Comanda 1');
+    await expect(page.getByTestId('order-status')).toHaveText('La barra ja la prepara.');
+    await expect(page.locator('.order-page__chip')).toContainText('Per pagar');
+    await expect(stamp(page)).toHaveCount(0);
+    const placed = await placedOrder();
+    expect([placed.status, placed.paymentChoice, placed.paymentState]).toEqual(['placed', 'atHandover', 'unpaid']);
+    expect(Reflect.get(placed, 'handoverPayment')).toEqual({ method: 'cash' });
+    // Its page: the same cards, «Efectiu» picked, changeable until it's paid; no button for it (it's saved).
+    await expect(wayInput(page, 'cash')).toBeChecked();
+    await expect(primary(page)).toHaveCount(0);
+    // The other way round: pay it now after all.
+    if (bizum) {
+      await way(page, 'bizum').click();
+      await phone(page).fill(PHONE.approved);
+      await primary(page).click();
+      await expect(page.getByTestId('bizum-wait')).toBeVisible();
+      await expect(page.getByTestId('order-status')).toContainText('La barra ja la prepara.');
+    } else {
+      await way(page, 'card').click();
+      await expect(page.getByTestId('pay-line')).toHaveText('Targeta o Bizum, a la pàgina segura del banc.');
+      await primary(page).click();
+      await bankButton(page, 'Paga').first().click();
+    }
+    await expectPaid(page);
+    expect((await placedOrder()).number, 'the same number').toBe(placed.number);
+  });
+}
+
+test('paying later from the Cistella: its order to the bar, the Cistella gives way to its page and is empty after', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await phone(page).fill(PHONE.none);
+  await primary(page).click();
+  await expect(message(page)).toBeVisible();
+  await later(page).click();
+  await primary(page).click();
+  await expect(page.locator('.sheet__title').last()).toContainText('Comanda 1');
+  await expect(page.getByTestId('order-status')).toHaveText('La barra ja la prepara.');
+  await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
+  await expect(page.getByText('La cistella és buida')).toBeVisible();
+  expect((await placedOrder()).paymentChoice).toBe('atHandover');
+});
+
+test('a Bizum request waiting: paying later sits under «No m’arriba»; the order goes to the bar', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await phone(page).fill(PHONE.unanswered);
+  await primary(page).click();
+  await expect(page.getByTestId('bizum-wait')).toBeVisible();
+  await page.getByTestId('bizum-missing').click();
+  await later(page).click();
+  await primary(page).click();
+  await expect(page.getByTestId('bizum-wait')).toHaveCount(0);
+  await expect(page.getByTestId('order-status')).toHaveText('La barra ja la prepara.');
+  await expect(wayInput(page, 'cash'), 'its page: the same cards, «Efectiu» picked').toBeChecked();
+  await expect(page.getByTestId('bank-failed')).toHaveCount(0);
+});
+
+test('the switch with no connection, then too late: it says so, the order waits, and an expired one says it expired', async ({ page }) => {
+  await openCistella(page, { bizum: false });
+  await primary(page).click();
+  await bankButton(page, 'Cancel').waitFor();
+  const { id } = await onlyOrder();
+  await page.goto(`${PLAYER}?${comandesHint()}&order=${id}`);
+  await later(page).click();
+  await page.route('**/pay-at-handover', (route) => route.abort());
+  await primary(page).click();
+  await expect(page.getByTestId('pay-trouble')).toHaveText('No s’ha pogut enviar. Torna-ho a provar.', { timeout: 20_000 });
+  await expect(primary(page)).toContainText('Pagar quan me la portin');
+  await page.unroute('**/pay-at-handover');
+  // Its time runs out on the bar's side; the phone, off the stream, taps before it knows.
+  await page.route('**/customers/me/stream', (route) => route.abort());
+  await page.goto(`${PLAYER}?${comandesHint()}&order=${id}`);
+  await expect(primary(page)).toBeVisible();
+  await later(page).click();
+  await control(`orders/${id}/expire`);
+  await primary(page).click();
+  await expect(page.getByTestId('order-status')).toContainText('Caducada.');
+  expect((await onlyOrder()).status).toBe('expired');
+});
+
+test('collected before it’s prepared: the Cistella says it before ordering, its page says what happens, and paying it now lets it through', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await control('event', { payFirst: { mode: 'above', aboveCents: 300 } });
+  await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
+  await later(page).click();
+  await expect(page.getByTestId('pay-first-note')).toHaveText('És una comanda gran: passem a cobrar\u2011te i la preparem.');
+  await expect(primary(page)).toContainText(/5,00.€ en rebre-la/u);
+  await primary(page).click();
+  await expect(page.getByTestId('order-status')).toContainText('Ara passem a cobrar-te');
+  await expect(page.getByTestId('order-status-sub')).toHaveText('Quan estigui pagada, la preparem.');
+  await expect(currentStep(page), '«Pagada» next, a step of its own').toContainText('Rebuda');
+  await expect(page.locator('.order-page .status-steps__step')).toHaveCount(5);
+  expect((await placedOrder()).hold).toBeDefined();
+  // Held: the cards high on the page, «Efectiu» picked; paying now from there lets it through.
+  await expect(wayInput(page, 'cash')).toBeChecked();
+  await way(page, 'bizum').click();
+  await phone(page).fill(PHONE.approved);
+  await primary(page).click();
+  await expectPaid(page);
+  await expect(page.getByTestId('order-status')).toContainText('Pagada');
+  await expect(page.getByTestId('order-status-sub')).toHaveText('La barra ja la prepara.');
+  await expect(currentStep(page)).toContainText('Pagada');
+  expect((await placedOrder()).hold).toBeUndefined();
+});
+
+test('held, then a member collects it: the paid moment, «Pagada» the step it’s on', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await control('event', { payFirst: { mode: 'always', aboveCents: 3000 } });
+  await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
+  await later(page).click();
+  await primary(page).click();
+  await expect(page.getByTestId('order-status')).toContainText('Ara passem a cobrar-te');
+  const { id } = await placedOrder();
+  await control(`orders/${id}/pay`);
+  await expect(page.locator('.order-page__chip')).toContainText('Pagada', { timeout: 15_000 });
+  await expect(page.getByTestId('order-status')).toContainText('Pagada');
+  await expect(currentStep(page)).toContainText('Pagada');
+  expect((await placedOrder()).releasedAt).toBeDefined();
+});
+
+test('the bank’s page that never opens: the veil goes by itself, and the order can be paid another way', async ({ page }) => {
+  await openCistella(page, { bizum: false });
+  // The bank's page never comes: a 204 leaves the browser where it was (an aborted one is Chrome's error page instead,
+  // and one left pending blocks the test's own reads).
+  await page.route('**/bank/pay/**', (route) => route.fulfill({ status: 204 }));
+  await primary(page).click();
+  await expect(page.getByTestId('bank-leaving')).toBeVisible();
+  await expect(page.getByTestId('bank-leaving')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('pay-trouble')).toHaveText('No s’ha pogut obrir el banc. Torna-ho a provar.');
+  await expect(later(page)).toBeVisible();
+  await expect(primary(page)).toContainText('Tornar-ho a provar');
+});
+
+test('«Efectiu» with «Amb què pagaràs?»: the tiles add up before ordering, only the total goes, and the order page saves a change after a pause', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await later(page).click();
+  const picker = page.getByTestId('cash-picker');
+  await expect(picker).toContainText('Amb què pagaràs?');
+  await expect(page.getByTestId('cash-line'), 'nothing picked first').toHaveText('Així et portem el canvi.');
+  const tile = (piece: number) => picker.locator(`[data-piece="${String(piece)}"] .cash-picker__tile`);
+  await tile(200).click();
+  await expect(page.getByTestId('cash-line')).toHaveText('Falten 3,00 €');
+  await tile(1000).click();
+  await expect(page.getByTestId('cash-line')).toHaveText('Portes 12 €: et tornem 7,00 €');
+  await picker.locator('[data-piece="200"] .cash-picker__less').click();
+  await expect(page.getByTestId('cash-line')).toHaveText('Portes 10 €: et tornem 5,00 €');
+  await primary(page).click();
+  await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash', cashCents: 1000 });
+  // The order's page: the same tiles, as picked; a change saves after a short pause.
+  const onPage = page.getByTestId('order-pay').getByTestId('cash-picker');
+  await expect(onPage.locator('[data-piece="1000"] .cash-picker__tile')).toHaveAttribute('data-count', '1');
+  await onPage.locator('[data-piece="2000"] .cash-picker__tile').click();
+  await expect(page.getByTestId('order-pay').getByTestId('cash-line')).toHaveText('Portes 30 €: et tornem 25,00 €');
+  await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash', cashCents: 3000 });
+  await page.getByTestId('order-pay').getByTestId('cash-exact').click();
+  await expect(page.getByTestId('order-pay').getByTestId('cash-line')).toHaveText('Just, sense canvi');
+  await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash', cashCents: 500 });
+});
+
+test('askCashAmount (comandes 21f4993): `afterOrdering` hides the notes and coins before ordering only; switched live to `never`, they go from the order’s page too', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await control('event', { askCashAmount: 'afterOrdering' });
+  await later(page).click();
+  await expect(page.getByTestId('pay-panel')).toBeVisible();
+  await expect(page.getByTestId('cash-picker'), 'not before ordering').toHaveCount(0);
+  await primary(page).click();
+  await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash' });
+  await expect(page.getByTestId('order-pay').getByTestId('cash-picker'), 'on the order’s page').toBeVisible();
+  await control('event', { askCashAmount: 'never' });
+  await expect(page.getByTestId('order-pay').getByTestId('cash-picker'), 'never: gone, live').toHaveCount(0);
+  await expect(wayInput(page, 'cash'), '«Efectiu» still said').toBeChecked();
+});
+
+test('«Datàfon»: placed with the card on the terminal; its page has it picked, and it can change to cash', async ({ page }) => {
+  await openCistella(page, { bizum: true });
+  await way(page, 'terminal').click();
+  await expect(page.getByTestId('pay-line')).toHaveText('Et portem el datàfon.');
+  await expect(primary(page)).toContainText(/5,00.€ en rebre-la/u);
+  await primary(page).click();
+  await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'card' });
+  // Its page: «Datàfon» picked; «Efectiu» saves at once, the notes and coins under it.
+  await expect(wayInput(page, 'terminal')).toBeChecked();
+  await later(page).click();
+  await expect(page.getByTestId('order-pay').getByTestId('cash-picker')).toBeVisible();
+  await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash' });
+});
+
+test('on an iPhone, the tick’s invisible switch lies inside the controls: a tap on them still picks the card and opens the bank’s page', async ({ page }) => {
+  // Chrome stands in for Safari: `switch` on inputs is all haptics.ts asks of an iPhone, besides a finger.
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, writable: true, configurable: true });
+  });
+  await openCistella(page, { bizum: true });
+  await expect(primary(page).locator(':scope > .haptic-tick')).toHaveCount(1);
+  await expect(page.locator('.haptic-tick:not(button *, label *)'), 'never over a box around the control').toHaveCount(0);
+  await way(page, 'card').tap({ force: true });
+  await primary(page).tap({ force: true });
+  await bankButton(page, 'Cancel').waitFor();
+  await onlyOrder();
 });
 
 test('on an iPhone, the tick’s invisible switch lies inside the buttons: a tap on it still opens the bank’s page', async ({ page }) => {
@@ -297,8 +546,9 @@ test('a Stripe event is as before: no bank, no Bizum, the order names no provide
     if (request.method() === 'POST' && request.url().endsWith('/orders')) placed.push(request.postDataJSON() as Record<string, unknown>);
   });
   await openCistella(page, { bizum: true, stripe: true });
-  await expect(page.getByTestId('pay-methods')).toBeVisible();
-  for (const id of ['pay-when', 'bizum-panel', 'bank-card-button', 'pay-line', 'bank-fallback']) await expect(page.getByTestId(id), id).toHaveCount(0);
+  await expect(page.getByTestId('pay-choices')).toBeVisible();
+  await expect(way(page, 'bizum')).toHaveCount(0);
+  for (const id of ['bizum-panel', 'bank-fallback']) await expect(page.getByTestId(id), id).toHaveCount(0);
   await expect(primary(page).locator('.button__icon'), 'no lock').toHaveCount(0);
   await page.getByTestId('card-form').locator('input[name="number"]').fill('4242424242424242');
   await primary(page).click();

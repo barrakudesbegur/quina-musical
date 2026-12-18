@@ -15,6 +15,7 @@ import {
   linesToBring,
   linesToHandOver,
   openUnpaidBalances,
+  startsOnHold,
   priceCart,
   problemType,
   PROBLEM_STATUS,
@@ -41,6 +42,7 @@ import {
   type PublicEvent,
   type ReadyBoard,
   type Refund,
+  type SentHandoverPayment,
   type Tables,
   type Taken,
 } from '../../packages/comandes/index.ts';
@@ -207,6 +209,10 @@ export interface MockEventOptions {
   readonly onLog: (entry: LogEntry) => void;
   /** Who takes «Pagar ara» at the start (and after a reset). */
   readonly provider: ProviderSetting;
+  /** Where a customer paying cash is asked which notes and coins, at the start and after a reset; left out: `always`. */
+  readonly askCashAmount?: 'always' | 'afterOrdering' | 'never';
+  /** Orders to pay at the handover held until they're paid, at the start and after a reset; left out: comandes's default, above 50 €. */
+  readonly payFirst?: NonNullable<EventChange['payFirst']>;
   /** The fake bank's and Bizum's timings. */
   readonly bank: BankTiming;
 }
@@ -247,6 +253,20 @@ function settle(order: Order): Order {
   const paymentState = due === 0 ? 'nothingDue' : paidCents <= 0 ? 'unpaid' : paidCents < due ? 'partlyPaid' : 'paid';
   return { ...order, money, paymentState, refunded: order.refunds.length > 0 };
 }
+
+/**
+ * A hold goes by itself once there's nothing left to pay, or the order is no longer waiting at the bar. Paid, it was let
+ * through by its payment: `releasedAt` (comandes 4e997f2, `release.paid`).
+ */
+function withoutOldHold(order: Order, at: string): Order {
+  if (order.hold === undefined || (order.status === 'placed' && order.money.balanceCents > 0)) return order;
+  const { hold: _hold, ...rest } = order;
+  const paid = (order.status === 'placed' || order.status === 'ready') && order.money.balanceCents === 0;
+  return paid ? { ...rest, releasedAt: at } : rest;
+}
+
+/** comandes's HOLD_UNDO_MS: a member letting an order go this soon after holding it undoes a slip, leaving no trace. */
+const HOLD_UNDO_MS = 60_000;
 
 /** domain.md › Order numbers: the first after the last issued that no open order holds; past 99 held, from 100. */
 export function allocateNumber(lastIssued: number | undefined, held: ReadonlySet<number>): number {
@@ -398,7 +418,8 @@ function progressed(changed: Order, at: string): { readonly order: Order; readon
 
 /** Where a pickup's number is on the ready board (comandes's boardPlace): ready while any part waits to be collected. */
 function boardPlace(order: Order): 'preparing' | 'ready' | 'gone' {
-  if (order.handover.kind !== 'pickup' || order.number === undefined) return 'gone';
+  // Held: on no board until it's paid or let through (comandes b7981dc).
+  if (order.handover.kind !== 'pickup' || order.number === undefined || order.hold !== undefined) return 'gone';
   if (order.status !== 'placed' && order.status !== 'ready') return 'gone';
   return toBring(order).length > 0 ? 'ready' : 'preparing';
 }
@@ -460,6 +481,14 @@ export interface MockEvent {
   >;
   cancelByCustomer(orderId: string, customerId: string, version: number): Promise<Outcome<Order>>;
   onlinePayment(orderId: string, customerId: string): Promise<Outcome<OnlinePaymentStart>>;
+  /**
+   * `POST …/pay-at-handover` (17 Dec 2026, ahead of comandes's contract): an order awaiting its payment is placed, to pay
+   * at the handover, held if the event's `payFirst` says so; its open try is cancelled, and if its money comes anyway
+   * the order ends paid. One placed, or paid, meanwhile comes back as it is. Works while ordering is paused.
+   */
+  payAtHandover(orderId: string, customerId: string, handoverPayment: SentHandoverPayment | undefined): Outcome<Order>;
+  /** `PUT …/handover-payment` (ahead of the contract): how the customer means to pay, until it's paid. */
+  setHandoverPayment(orderId: string, customerId: string, handoverPayment: SentHandoverPayment | null): Outcome<Order>;
   /** Who takes «Pagar ara» now. */
   provider(): ProviderSetting;
   /** A manager switching the event's provider: `event.updated` on the public stream; the answer is the public event. */
@@ -495,7 +524,7 @@ export interface MockEvent {
    * `take`, they take what's ready in the same step. Brought already: nothing changes.
    */
   bring(orderId: string, body: BringBody): Outcome<Order>;
-  setEvent(change: { readonly open?: boolean; readonly paused?: boolean; readonly message?: string }): EventState;
+  setEvent(change: EventChange): EventState;
   /**
    * A manager's change of the venue map: its version goes up by one (with no change too) and the public stream sends
    * `venue_map.updated`. Every id must be a table's, and labels stay unique (comandes's rule).
@@ -518,7 +547,26 @@ export interface OnlinePaymentStart {
   readonly currency: 'eur';
 }
 
-export const CONTROL_ACTIONS = ['ready', 'unready', 'taken', 'handed-over', 'cancel', 'reject', 'pay', 'expire'] as const;
+/**
+ * A manager's switches: open or closed, customer ordering paused (with its message), the orders to pay at the handover
+ * held until they're paid (`payFirst`; null: the event says nothing, as an older comandes), and the unpaid ceiling.
+ */
+/** `PublicEvent.payFirst` as a manager sets it; `aboveCents` is kept with every mode. */
+export interface PayFirstChange {
+  readonly mode: 'never' | 'above' | 'always';
+  readonly aboveCents: number;
+}
+export interface EventChange {
+  readonly open?: boolean;
+  readonly paused?: boolean;
+  readonly message?: string;
+  readonly payFirst?: PayFirstChange | null;
+  readonly unpaidOrderLimits?: { readonly maxOpenOrders: number; readonly maxTotalCents: number };
+  /** Where a customer paying cash is asked which notes and coins (comandes 21f4993). */
+  readonly askCashAmount?: 'always' | 'afterOrdering' | 'never';
+}
+
+export const CONTROL_ACTIONS = ['ready', 'unready', 'taken', 'handed-over', 'cancel', 'reject', 'pay', 'expire', 'hold', 'release'] as const;
 export type ControlAction = (typeof CONTROL_ACTIONS)[number];
 
 /**
@@ -564,11 +612,17 @@ const ATTEMPT_TTL_MS = 15 * 60_000;
 
 export function createMockEvent(options: MockEventOptions): MockEvent {
   const { payments } = options;
-  let event = seedEvent(options.stripe);
+  let event: Omit<PublicEvent, 'seq'> = {
+    ...seedEvent(options.stripe),
+    ...(options.payFirst === undefined ? {} : { payFirst: options.payFirst }),
+    ...(options.askCashAmount === undefined ? {} : { askCashAmount: options.askCashAmount }),
+  };
   let provider = options.provider;
   const bankTries = new Map<string, BankTry>();
   /** The Bizum requests each order sent (the limits): how many, and when the last one Bizum took went out. */
   const bizumSent = new Map<string, { readonly count: number; readonly lastSentMs?: number }>();
+  /** The tries cancelled by a switch to the handover: their money can still come (the bank's page was open already). */
+  const leftOpen = new Set<string>();
   const bankTimers = new Set<ReturnType<typeof setTimeout>>();
   let redsysOrders = 0;
   /** The menu as stored: the variants' and options' stock links, not what they show from them (stock.ts). */
@@ -714,7 +768,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
    */
   function saveSteps(order: Order, steps: readonly [OrderStep, ...OrderStep[]], first = false, at = iso()): Order {
     const before = first ? undefined : orders.get(order.id);
-    const settled = settle({ ...order, updatedAt: at, version: first ? 1 : order.version + 1 });
+    const settled = withoutOldHold(settle({ ...order, updatedAt: at, version: first ? 1 : order.version + 1 }), at);
     orders.set(settled.id, settled);
     const moves = boardMoves();
     const [head, ...rest] = steps;
@@ -750,6 +804,25 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     const number = allocateNumber(lastNumber, heldNumbers());
     lastNumber = number;
     return { ...order, number, status: 'placed', placedAt: at };
+  }
+
+  /**
+   * An order to pay at the handover, on hold from the start when the event says it's paid first (comandes's startsOnHold:
+   * with what the customer's other orders owe), unless nothing on it is prepared (only cards).
+   */
+  function heldIfPaidFirst(order: Order, totalCents: number, openUnpaidBalances: readonly number[], at: string): Order {
+    const prepares = order.lines.some((line) => line.kind === 'menuEntry' && !NON_PREPARING.has(line.stationId));
+    return prepares && startsOnHold(event.payFirst, { totalCents, openUnpaidBalances }) ? { ...order, hold: { at } } : order;
+  }
+
+  /** The unpaid ceiling, or why another order to pay at the handover doesn't fit under it. */
+  function overUnpaidCeiling(balances: readonly number[], totalCents: number): Outcome<never> | null {
+    if (canPayAtHandover(event.unpaidOrderLimits, balances, totalCents)) return null;
+    return fail('unpaidLimitReached', {
+      ...event.unpaidOrderLimits,
+      openOrders: balances.length,
+      openTotalCents: balances.reduce((sum, cents) => sum + cents, 0),
+    });
   }
 
   function clearExpiry(orderId: string): void {
@@ -800,7 +873,9 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
   function succeed(orderId: string, paymentId: string): void {
     const order = orders.get(orderId);
     const payment = order?.payments.find((candidate) => candidate.id === paymentId);
-    if (order === undefined || payment?.status !== 'pending') return;
+    if (order === undefined || payment === undefined) return;
+    if (payment.status !== 'pending' && !(payment.status === 'cancelled' && leftOpen.has(paymentId) && order.money.balanceCents > 0)) return;
+    leftOpen.delete(paymentId);
     const paid = order.payments.map((candidate) =>
       candidate.id === paymentId ? { ...candidate, status: 'succeeded' as const, succeededAt: iso() } : candidate,
     );
@@ -1011,7 +1086,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     const payment = orders.get(bankTry.orderId)?.payments.find((candidate) => candidate.id === bankTry.paymentId);
     if (payment === undefined) return 'failed';
     if (payment.status === 'succeeded') return 'paid';
-    if (payment.status !== 'pending') return 'failed';
+    if (payment.status !== 'pending' && !leftOpen.has(payment.id)) return 'failed';
     if (bankTry.confirming) return 'confirming';
     return Date.parse(bankTry.expiresAt) <= options.now() ? 'expired' : 'open';
   }
@@ -1098,15 +1173,10 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (!items.ok) return fail(items.shortage.code, items.shortage);
       const totalCents = priced.value.totalCents;
       const customer = known ?? null;
+      const balances = customer === null ? [] : openUnpaidBalances(this.ordersOf(customer.id));
       if (input.paymentChoice === 'atHandover') {
-        const balances = customer === null ? [] : openUnpaidBalances(this.ordersOf(customer.id));
-        if (!canPayAtHandover(event.unpaidOrderLimits, balances, totalCents)) {
-          return fail('unpaidLimitReached', {
-            ...event.unpaidOrderLimits,
-            openOrders: balances.length,
-            openTotalCents: balances.reduce((sum, cents) => sum + cents, 0),
-          });
-        }
+        const over = overUnpaidCeiling(balances, totalCents);
+        if (over !== null) return over;
       }
       if (input.paymentChoice === 'payNow' && totalCents > 0 && totalCents < STRIPE_MINIMUM_CENTS) {
         return fail('amountTooLow', { minimumCents: STRIPE_MINIMUM_CENTS });
@@ -1141,6 +1211,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
               ? { kind: 'pickup', destination }
               : { kind: 'delivery', destination },
         paymentChoice: input.paymentChoice,
+        ...(input.paymentChoice === 'atHandover' && input.handoverPayment !== undefined ? { handoverPayment: input.handoverPayment } : {}),
         lines,
         // An order whose only lines were ready from the start stays placed here until `/ready` (comandes makes it
         // ready at once), as the e2e expects; its lines still carry their marks.
@@ -1161,7 +1232,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         changeStock(lines, 'take');
         moveItems(items.taken, 'take');
         stockTaken.set(draft.id, claims);
-        const order = save(place(draft, at), 'order.placed', 'order.placed', true);
+        const order = save(heldIfPaidFirst(place(draft, at), totalCents, balances, at), 'order.placed', 'order.placed', true);
         return { ok: true, value: { order, ...(known === undefined ? { customer: issued } : {}) } };
       }
       const expiresAt = new Date(options.now() + options.expireAfterMs).toISOString();
@@ -1206,6 +1277,40 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       const atTheBar = order.payments.some((payment) => payment.status === 'succeeded' && payment.method !== 'customerPhone');
       if (atTheBar) return fail('cancelNeedsBar', { orderId });
       return { ok: true, value: await cancel(order, { kind: 'cancelled', by: 'customer' }) };
+    },
+
+    payAtHandover(orderId, customerId, handoverPayment) {
+      const order = orders.get(orderId);
+      if (order?.customerId !== customerId) return fail('notFound');
+      if (order.status === 'cancelled' || order.status === 'expired') return fail('invalidTransition', { orderId, orderStatus: order.status, command: 'order.pay_at_handover' });
+      // Placed already (or paid, or handed over) meanwhile: as it is.
+      if (order.status !== 'awaitingPayment') return { ok: true, value: order };
+      if (event.status !== 'open') return fail('eventNotOpen', { eventStatus: event.status });
+      const balances = openUnpaidBalances(this.ordersOf(customerId));
+      const over = overUnpaidCeiling(balances, order.money.balanceCents);
+      if (over !== null) return over;
+      clearExpiry(orderId);
+      for (const payment of order.payments) if (payment.method === 'customerPhone' && payment.status === 'pending') leftOpen.add(payment.id);
+      const at = iso();
+      const { expiresAt: _expiresAt, ...rest } = order;
+      const switched: Order = {
+        ...rest,
+        paymentChoice: 'atHandover',
+        payments: superseded(order),
+        ...(handoverPayment === undefined ? {} : { handoverPayment }),
+      };
+      return { ok: true, value: save(heldIfPaidFirst(place(switched, at), order.money.balanceCents, balances, at), 'order.placed', 'order.placed') };
+    },
+
+    setHandoverPayment(orderId, customerId, handoverPayment) {
+      const order = orders.get(orderId);
+      if (order?.customerId !== customerId) return fail('notFound');
+      const open = order.status === 'placed' || order.status === 'ready';
+      if (event.status !== 'open') return fail('eventNotOpen', { eventStatus: event.status });
+      if (!open || order.money.balanceCents === 0) return fail('invalidTransition', { orderId, orderStatus: order.status, command: 'order.set_handover_payment' });
+      const { handoverPayment: was, ...rest } = order;
+      if (JSON.stringify(was ?? null) === JSON.stringify(handoverPayment)) return { ok: true, value: order };
+      return { ok: true, value: save(handoverPayment === null ? rest : { ...rest, handoverPayment }, 'order.updated', 'order.handover_payment_changed') };
     },
 
     async onlinePayment(orderId, customerId) {
@@ -1486,7 +1591,8 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       switch (action) {
         case 'ready': {
           // «Llest»: the lines named, or every line still to hand over (any station). Ready already: harmless.
-          if (!open) return refuse();
+          // Held: nobody prepares it.
+          if (!open || order.hold !== undefined) return refuse();
           const picked = body.lineIds === undefined ? { lines: toHandOver(order) } : named(body.lineIds);
           if ('refused' in picked) return refuse(picked.refused);
           const ids = new Set(picked.lines.filter((line) => !lineReady(line)).map((line) => line.id));
@@ -1508,7 +1614,8 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         case 'taken': {
           // «M'ho emporto» (ADR 0012): the member carries the lines named (each ready and to bring), or else the ready
           // lines nobody carries; with none, those other members carry (the order was stuck). What they carry stays.
-          if (!open || order.handover.kind !== 'delivery') return refuse();
+          // Held: nobody brings it yet either (comandes b7981dc).
+          if (!open || order.handover.kind !== 'delivery' || order.hold !== undefined) return refuse();
           const bring = toBring(order);
           let taking: readonly KnownLine[];
           if (body.lineIds === undefined) {
@@ -1585,6 +1692,19 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
           };
           return { ok: true, value: save({ ...order, payments: [...order.payments, cash] }, 'order.payment_updated', 'order.payment_updated') };
         }
+        case 'hold': {
+          // A member holds an order left to pay: nobody prepares it until it's paid, or let through.
+          if (order.status !== 'placed' || order.money.balanceCents <= 0) return refuse();
+          if (order.hold !== undefined) return { ok: true, value: order };
+          return { ok: true, value: save({ ...order, hold: { at, memberId } }, 'order.updated', 'order.held') };
+        }
+        case 'release': {
+          // «Deixa-la passar»: prepared as any other, still to pay. Within a minute of holding it, a slip undone: no trace.
+          if (order.hold === undefined) return refuse();
+          const { hold, ...rest } = order;
+          const slip = Date.parse(at) - Date.parse(hold.at) < HOLD_UNDO_MS;
+          return { ok: true, value: save(slip ? rest : { ...rest, releasedAt: at }, 'order.updated', 'order.released') };
+        }
         case 'expire': {
           // Its time to pay runs out now, as the timer would (tests that can't wait 15 minutes).
           if (order.status !== 'awaitingPayment') return refuse();
@@ -1638,7 +1758,9 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       const status = change.open === undefined ? event.status : change.open ? 'open' : 'closed';
       const paused = change.paused ?? event.customerOrdering.paused;
       const customerOrdering = paused && change.message !== undefined ? { paused, message: change.message } : { paused };
-      event = { ...event, status, customerOrdering };
+      const { payFirst: was, ...rest } = event;
+      const payFirst = change.payFirst === undefined ? was : (change.payFirst ?? undefined);
+      event = { ...rest, status, customerOrdering, ...(payFirst === undefined ? {} : { payFirst }), unpaidOrderLimits: change.unpaidOrderLimits ?? event.unpaidOrderLimits, ...(change.askCashAmount === undefined ? {} : { askCashAmount: change.askCashAmount }) };
       const state = { status, customerOrdering };
       log({ kind: 'event', event: state });
       return state;

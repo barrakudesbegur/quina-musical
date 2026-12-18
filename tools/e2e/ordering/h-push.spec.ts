@@ -162,8 +162,7 @@ test('«Avisa’m» follows the customer at the cloud; the bar’s «ready» rea
   await blank.waitForTimeout(600);
   await shot(blank, '390-31-push-opens-the-order');
 
-  // The player pays at the bar and takes the beers: comandes lets a phone keep at most one open order unpaid, so the
-  // next one, paid at handover too, needs this one closed. The mock sends its webhooks one at a time and the cloud
+  // The player pays at the bar and takes the beers, so the next order is the only one open. The mock sends its webhooks one at a time and the cloud
   // decides on the order as comandes has it when the webhook arrives, so each step below waits for the cloud's answer
   // to the one before: a webhook still queued would be read after the next step and decide that step's push.
   await bar.step(placed.order.id, 'pay');

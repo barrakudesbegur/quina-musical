@@ -11,7 +11,7 @@ import { formatClock } from '../../../../packages/rules/time.ts';
 import { O } from '../strings.ts';
 import { orderProgress } from './line-progress.ts';
 import { euro } from './money.ts';
-import { isStopped, minutesLeft, orderTitle, pastWord, type OrderContext } from './order-view.ts';
+import { heldWords, isStopped, minutesLeft, orderTitle, pastWord, type OrderContext } from './order-view.ts';
 import { partsStatus, showsParts } from './parts-view.ts';
 import { broughtNote, broughtOf } from './parts-words.ts';
 import { pillMoment, PILL_LOOK, type PillMoment } from './pill.ts';
@@ -62,7 +62,7 @@ export interface OrderRowView {
 /** The open moment's state: the pill's word and fill (a payment this phone confirmed is being made as far as it knows). */
 function openState(order: Order, moment: PillMoment): OrderRowState {
   const look = PILL_LOOK[moment];
-  const label = moment === 'toPay' ? O.toPay(euro(order.money.balanceCents)) : look.word;
+  const label = moment === 'toPay' || moment === 'held' ? O.toPay(euro(order.money.balanceCents)) : look.word;
   return { label, color: look.color, solid: true, icon: null };
 }
 
@@ -91,6 +91,8 @@ function openHint(order: Order, moment: PillMoment, context: OrderContext): stri
       const minutes = minutesLeft(order, context.nowMs);
       return minutes === null ? null : O.rowExpires(minutes);
     }
+    case 'held':
+      return heldWords(order);
     case 'making':
       return brought === null ? O.rowMaking : broughtNote(brought);
     case 'readyPickup':
@@ -130,9 +132,9 @@ function discOf(order: Order, context: OrderContext, open: boolean): OrderRowVie
 export function orderRow(order: Order, context: OrderContext): OrderRowView {
   const live = context.cancelling ? null : pillMoment(order);
   // A payment confirmed on this phone is being made as far as the player knows (the pill says so too).
-  const moment: PillMoment | null = live === 'toPay' && context.paidHere ? 'making' : live;
+  const moment: PillMoment | null = (live === 'toPay' || live === 'held') && context.paidHere ? 'making' : live;
   /** Being paid on the bank's side (P6): «Pagant», with nothing for the player to hurry about. */
-  const paying = moment === 'toPay' && context.paying === true;
+  const paying = (moment === 'toPay' || moment === 'held') && context.paying === true;
   const open = moment === null ? null : openState(order, moment);
   const state = open === null ? pastState(order, context) : paying ? { ...open, label: O.pillWordPaying } : open;
   const hint = moment === null ? pastHint(order, context) : context.paidHere && live === 'toPay' ? O.waitingNumber : paying ? null : openHint(order, moment, context);

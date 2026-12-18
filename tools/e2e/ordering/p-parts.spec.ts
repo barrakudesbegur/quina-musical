@@ -107,6 +107,8 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await expect(section(page, 'making')).toHaveAccessibleName('En preparació: 1');
   await expect(page.getByTestId('order-rest')).toHaveCount(0);
   await expect(page.getByTestId('cancel-order')).toBeVisible();
+  // A delivery to pay when it's brought: «Com pagues?»'s cards until it's paid or handed over (18 Dec).
+  await expect(page.getByTestId('order-pay')).toBeVisible();
   await shot(page, 'order-delivery-1-part-ready');
 
   await bar.step(placed.order.id, 'taken');
@@ -145,19 +147,24 @@ test('a delivery in parts: the beer ready, taken and handed over while the bikin
   await expect(sub(page)).toHaveText('Arriba a la taula B3. La resta ja la tens.');
   await shot(page, 'order-delivery-5-rest-on-its-way');
 
+  // The shifts so far: the last step's (the cards leaving, «Lliurada.») is the order's end, meant.
+  const before = await page.evaluate(() => (window as unknown as { e2eShifts: unknown[] }).e2eShifts.length);
   await bar.step(placed.order.id, 'handed-over');
   await expect(status(page)).toHaveText('Lliurada.');
   await expect(page.getByTestId('order-headline')).toHaveCount(0);
   await expect(section(page, 'withYou')).toHaveAccessibleName('Ja ho tens: 3');
   await expect(page.getByTestId('cancel-gone')).toHaveCount(0);
   await shot(page, 'order-delivery-6-all-with-you');
-  const shifts = await page.evaluate(() => (window as unknown as { e2eShifts: { value: number; sources: string[] }[] }).e2eShifts);
-  console.log(`layout shifts on the open Order page: ${JSON.stringify(shifts)}`);
+  await expect(page.getByTestId('order-pay')).toHaveCount(0);
+  const all = await page.evaluate(() => (window as unknown as { e2eShifts: { value: number; sources: string[] }[] }).e2eShifts);
+  console.log(`layout shifts on the open Order page: ${JSON.stringify(all)}`);
+  // «Com pagues?»'s cards leaving once it's handed over let what's below move up, as on comandes's page: meant.
+  const shifts = all.filter((shift) => !shift.sources.some((source) => source.includes('order-page__pay')));
   expect(page.locator('.drawer--bar .sheet__banner [data-testid="order-banner"]')).toHaveCount(0);
   // The banner's push was 0.105 at each step; what's left is the sections changing (the lines glide) and the last step's
   // headline becoming «Lliurada.».
   expect(Math.max(0, ...shifts.map((shift) => shift.value)), 'no banner pushes the page down at a ready or taken step').toBeLessThan(0.05);
-  expect(shifts.reduce((sum, shift) => sum + shift.value, 0), 'six steps move the open page little').toBeLessThan(0.1);
+  expect(all.slice(0, before).reduce((sum, shift) => sum + shift.value, 0), 'the steps before the end move the open page little').toBeLessThan(0.1);
   expect(realErrors(errors)).toEqual([]);
   await context.close();
 });

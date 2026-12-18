@@ -53,6 +53,7 @@ export function orderSummary(order: Order): OrderSummary {
     refunded: order.refunded,
     totalCents: order.money.dueCents,
     balanceCents: order.money.balanceCents,
+    ...(order.hold === undefined ? {} : { held: true }),
     ...(order.taken === undefined ? {} : { takenAt: order.taken.at }),
     ...(order.cancellation?.reason === undefined ? {} : { reason: order.cancellation.reason }),
     updatedAt: order.updatedAt,

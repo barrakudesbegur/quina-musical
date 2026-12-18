@@ -250,7 +250,8 @@ for (const { name, viewport } of PHONES) {
       await expect(page.getByTestId('corner-bar')).toHaveAttribute('aria-label', 'Barra');
       await openOrder(page);
       await expect(page.locator('.drawer--bar .sheet__title')).toHaveText('La teva comanda');
-      await expect(status(page)).toHaveText('Pendent de pagar · Caduca d’aquí a 15 min');
+      await expect(status(page)).toContainText('Falta pagar-la');
+      await expect(page.getByTestId('order-status-sub')).toHaveText('Caduca d’aquí a 15 min');
       await expect(page.locator('.order-page__chip')).toHaveText('Per pagar · 2,50 €');
       // The pay area with its card form (Stripe's elements, the stand-in for the mock's `pk_test_mock`).
       await expect(page.getByTestId('pay-order')).toBeVisible();

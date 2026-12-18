@@ -203,6 +203,28 @@ export const UnpaidOrderLimitsSchema = z.object({
 });
 export type UnpaidOrderLimits = z.infer<typeof UnpaidOrderLimitsSchema>;
 
+/** comandes's ADR 0018 (b7981dc). */
+export const PAY_FIRST_MODES = ['never', 'above', 'always'] as const;
+/**
+ * Which orders to pay at handover are collected before they're prepared (they start on hold, `Order.hold`): never, those
+ * that take what the customer owes past `aboveCents` (`above`; kept with the other modes), or every one (`always`):
+ * pay-first.ts `startsOnHold`. A mode this client doesn't know reads as `unknown`: say nothing before ordering; the
+ * order's `hold` says it.
+ */
+export const PayFirstSchema = z.object({ mode: openEnum(PAY_FIRST_MODES), aboveCents: PositiveCents });
+export type PayFirst = z.infer<typeof PayFirstSchema>;
+
+/** comandes 21f4993. */
+export const ASK_CASH_AMOUNT = ['always', 'afterOrdering', 'never'] as const;
+/**
+ * Where a customer paying cash at the handover is asked which notes and coins they'll hand over («Amb què pagaràs?»):
+ * `always` (before ordering, as they pick «Efectiu», and on the order's page until it's paid), `afterOrdering` (only on
+ * the order's page) or `never`. A hint: the API takes `cashCents` whatever it says. A value this client doesn't know
+ * reads as `unknown` (the player treats it as `always`).
+ */
+export const AskCashAmountSchema = openEnum(ASK_CASH_AMOUNT);
+export type AskCashAmount = z.infer<typeof AskCashAmountSchema>;
+
 /** Who sells, at every event (the organization): shown before paying, as consumer law asks. */
 export const OrganizationSchema = z.object({
   name: Text,
@@ -276,7 +298,11 @@ export const PublicEventSchema = z.object({
   currency: z.literal('eur'),
   defaultVatRate: VatRate,
   customerOrdering: CustomerOrderingSchema,
+  /** Since 17 Dec 2026 only a high ceiling: customers may order anything to pay at handover. */
   unpaidOrderLimits: UnpaidOrderLimitsSchema,
+  /** Whether an order to pay at handover waits to be paid before it's prepared. Absent: never (an older comandes). */
+  payFirst: z.exactOptional(PayFirstSchema),
+  askCashAmount: z.exactOptional(AskCashAmountSchema),
   /** Always there on an open event. */
   seller: z.exactOptional(OrganizationSchema),
   notices: EventNoticesSchema,
@@ -826,6 +852,32 @@ export const OrderMoneySchema = z.object({
 });
 export type OrderMoney = z.infer<typeof OrderMoneySchema>;
 
+/** comandes's ADR 0018 (b7981dc). */
+export const HANDOVER_PAYMENT_METHODS = ['card', 'cash'] as const;
+/**
+ * How the customer means to pay when it's handed over, so whoever brings it comes prepared: by card, or in cash
+ * (`cashCents`: what they'll pay with, for the change). Optional everywhere; a method this client doesn't know reads
+ * as `unknown`.
+ */
+export const HandoverPaymentSchema = z.union([
+  z.object({ method: z.literal('card') }),
+  z.object({ method: z.literal('cash'), cashCents: z.exactOptional(PositiveCents) }),
+  z.pipe(
+    z.object({ method: z.string().check(z.refine(isUnknown(HANDOVER_PAYMENT_METHODS))) }),
+    z.transform((): { readonly method: 'unknown' } => ({ method: 'unknown' })),
+  ),
+]);
+export type HandoverPayment = z.infer<typeof HandoverPaymentSchema>;
+
+/**
+ * A `placed` order that still owes and has something to prepare, which nobody prepares until it's paid or a member lets
+ * it through. It keeps its number and its stock, and never expires by itself. `memberId`: a member held it (absent: the
+ * event's `payFirst` did, as it was placed); the customer is never told who or why. The members' `collector` and
+ * `remindedAt` aren't read.
+ */
+export const OrderHoldSchema = z.object({ at: Timestamp, memberId: z.exactOptional(Id) });
+export type OrderHold = z.infer<typeof OrderHoldSchema>;
+
 /**
  * One order, as its customer (or quina's cloud, with the secret key) reads it. Payment progress (`paymentState`,
  * `refunded`) is separate from the order's progress (`status`). The members-only `history` isn't read.
@@ -849,6 +901,15 @@ export const OrderSchema = z.object({
   handover: HandoverSchema,
   /** Customer orders only. */
   paymentChoice: z.exactOptional(openEnum(PAYMENT_CHOICES)),
+  /** With `atHandover`: how they mean to pay, if they said so. */
+  handoverPayment: z.exactOptional(HandoverPaymentSchema),
+  /** Held: nobody prepares it until it's paid or let through. Goes by itself then. */
+  hold: z.exactOptional(OrderHoldSchema),
+  /**
+   * When its last hold ended and its stations got it (comandes 4e997f2: every payment records it; only a member's undo
+   * within a minute leaves none). With the order paid, «Pagada» was a step of its own (logic: `paidFirst`).
+   */
+  releasedAt: z.exactOptional(Timestamp),
   lines: z.array(OrderLineSchema).check(z.minLength(1)),
   tickets: z.array(StationTicketSchema),
   /** The latest line `taken` among the lines still to hand over (ADR 0012). Each line has its own: read those. */
@@ -945,6 +1006,8 @@ export const OrderSummarySchema = z.object({
   /** What it costs (`money.dueCents`). */
   totalCents: NonNegativeCents,
   balanceCents: NonNegativeCents,
+  /** `true` while it's on hold: nobody prepares it until it's paid or let through. Absent otherwise. */
+  held: z.exactOptional(z.literal(true)),
   /** While a member is bringing some of it: when the latest part was taken. */
   takenAt: z.exactOptional(Timestamp),
   /** The cancellation or rejection reason, for the customer. */
@@ -1000,6 +1063,21 @@ export type HandoverInput = z.infer<typeof HandoverInputSchema>;
  */
 export const ReturnUrlSchema = z.url({ protocol: /^https?$/u }).check(z.maxLength(2000));
 
+/** How they mean to pay, as a customer sends it. */
+const SentHandoverPaymentSchema = z.union([
+  z.object({ method: z.literal('card') }),
+  z.object({ method: z.literal('cash'), cashCents: z.exactOptional(PositiveCents) }),
+]);
+export type SentHandoverPayment = z.infer<typeof SentHandoverPaymentSchema>;
+
+/** `PUT …/orders/{orderId}/handover-payment`'s body; `null` takes it back. */
+export const HandoverPaymentInputSchema = z.object({ handoverPayment: z.nullable(SentHandoverPaymentSchema) });
+export type HandoverPaymentInput = z.infer<typeof HandoverPaymentInputSchema>;
+
+/** `POST …/orders/{orderId}/pay-at-handover`'s body (it may be left out). */
+export const PayAtHandoverInputSchema = z.object({ handoverPayment: z.exactOptional(SentHandoverPaymentSchema) });
+export type PayAtHandoverInput = z.infer<typeof PayAtHandoverInputSchema>;
+
 /** A customer order's body. comandes computes the price; a different total is refused with `priceChanged`. */
 export const OrderCreateInputSchema = z.object({
   lines: z.array(OrderLineInputSchema).check(z.minLength(1), z.maxLength(LIMITS.linesPerOrder)),
@@ -1017,6 +1095,8 @@ export const OrderCreateInputSchema = z.object({
   paymentProvider: z.exactOptional(z.enum(PAYMENT_PROVIDERS)),
   /** With `paycomet` or `redsys`: where the customer comes back to. */
   returnUrl: z.exactOptional(ReturnUrlSchema),
+  /** With `atHandover`: how they mean to pay, if they say so. */
+  handoverPayment: z.exactOptional(SentHandoverPaymentSchema),
 });
 
 /** `POST …/orders/{orderId}/payment-redirect`'s body: another try on the bank's page. */
@@ -1439,6 +1519,13 @@ export const EVENT_LOG_TYPES = [
   'order.unready',
   'order.taken',
   'order.handover_changed',
+  // ADR 0018: a member put it on hold; it was paid, or let through; how they'll pay at handover;
+  // and, for members only, a member going to collect it, and the floor told again.
+  'order.held',
+  'order.released',
+  'order.handover_payment_changed',
+  'order.hold_claimed',
+  'order.hold_reminded',
   'order.lines_handed_over',
   'order.handed_over',
   'order.cancelled',

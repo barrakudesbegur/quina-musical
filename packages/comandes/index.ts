@@ -38,6 +38,7 @@ export {
 export type { LineStage } from './order-stage.ts';
 export type { Priced, PricedCart, PricedLine, PricingProblem } from './pricing.ts';
 export { canPayAtHandover, checkAdd, isOnSale, openUnpaidBalances, orderingBlock } from './availability.ts';
+export { changeToBring, collectedWhereTheyAre, likelyCash, paidFirst, startsOnHold } from './pay-first.ts';
 export type { AddBlock, AddCheck, AddRequest, OrderingBlock } from './availability.ts';
 export { entryLeft, hasPickOnSale, lineShortages, linesClaims, NO_STOCK_USE, pickClaims, stockRoom, stockShortage, stockUse } from './stock.ts';
 export type { StockClaim, StockLine, StockPick, StockShortage, StockSource, StockUse } from './stock.ts';
@@ -56,6 +57,7 @@ export {
   CUSTOMER_ORDER_EVENT_TYPES,
   CustomerStreamEventSchema,
   EVENT_LOG_TYPES,
+  HandoverPaymentInputSchema,
   isCustomerToken,
   isTableId,
   LEGAL_BLOCK_TYPES,
@@ -74,6 +76,9 @@ export {
   PAYMENT_CHOICES,
   PAYMENT_PROVIDERS,
   PAYMENT_STATES,
+  PAY_FIRST_MODES,
+  ASK_CASH_AMOUNT,
+  PayAtHandoverInputSchema,
   PaymentRedirectInputSchema,
   PaymentRedirectSchema,
   PROBLEM_CODES,
@@ -113,6 +118,8 @@ export type {
   EventStatus,
   Handover,
   HandoverInput,
+  HandoverPayment,
+  HandoverPaymentInput,
   Illustration,
   IssuedCustomer,
   KnownProblemCode,
@@ -140,6 +147,7 @@ export type {
   OrderCreated,
   OrderChange,
   OrderCreateInput,
+  OrderHold,
   OrderLine,
   OrderLineInput,
   OrderMoney,
@@ -147,7 +155,10 @@ export type {
   OrderStatus,
   OrderSummary,
   OrderWebhookType,
+  PayAtHandoverInput,
   PaycometPublic,
+  PayFirst,
+  AskCashAmount,
   Payment,
   PaymentChoice,
   PaymentProvider,
@@ -165,6 +176,7 @@ export type {
   Refund,
   SecretKey,
   SelectionIssue,
+  SentHandoverPayment,
   StockLink,
   TableSummary,
   Taken,

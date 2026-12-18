@@ -1,12 +1,11 @@
 // The Cistella's pure logic (apps/player/ordering/logic/checkout.ts; UX.md § 3.4–§ 3.6, § 3.9, § 4.5, § 7): the
-// handover and the way to pay shown chosen and what they send, the payment options and their limits (the unpaid
-// limits, the card minimum), what the order button says, a refusal → what the Cistella shows, Stripe's answers →
+// handover and the way to pay shown chosen and what they send, the payment options (the card minimum, an order paid
+// before it's prepared), an order left unpaid sent to the bar to pay at the handover, what the order button says, a refusal → what the Cistella shows, Stripe's answers →
 // the next phase (a failed payment keeps the order, to pay that same one again), a line's problem and its fix, and the
 // order a cart already placed and still has to pay. Amounts are Intl's: «7,50 €» with a no-break space.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CARD_MINIMUM_CENTS,
   NO_REFUSALS,
   afterConfirm,
   blockNotice,
@@ -17,7 +16,7 @@ import {
   failureText,
   fixLabel,
   handoverInput,
-  laterBlockText,
+  payFirstNote,
   carriedOnNote,
   lineDetails,
   lineName,
@@ -27,15 +26,14 @@ import {
   lineProblem,
   minutesLeft,
   cardNeedsFix,
+  bankLock,
   payAction,
   payTroubleText,
-  bankActions,
   payOptions,
   priceNotice,
   refusalView,
   refusedLine,
   returnUrl,
-  shownPayment,
   unpaidOrderFor,
   waitingOrder,
   walletLines,
@@ -44,10 +42,12 @@ import {
   type PayPhase,
 } from '../../../../../player/ordering/logic/checkout.ts';
 import { reconcileCart, type CartLine } from '../../../../../player/ordering/logic/cart.ts';
-import type { MenuEntry } from '../../../../../../packages/comandes/index.ts';
+import type { ComandesError, MenuEntry } from '../../../../../../packages/comandes/index.ts';
+import { switchRefused, switchedTo } from '../../../../../player/ordering/logic/pay-later.ts';
 import type { OrderRefusal } from '../../../../../player/ordering/logic/place.ts';
+import { euro } from '../../../../../player/ordering/logic/money.ts';
 import { O } from '../../../../../player/ordering/strings.ts';
-import { EVENT, MENU, cartro, cervesa, combinat, menuOf, order, pizza, refresc } from './fixtures.ts';
+import { EVENT, MENU, cartro, cervesa, combinat, menuOf, order, pizza, problem, refresc } from './fixtures.ts';
 
 const CARDS = ['ent_cartro_normal', 'ent_cartro_especial'];
 const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const, paymentMethodConfiguration: 'pmc_1Test' };
@@ -74,46 +74,46 @@ test('the handover (Q12 a, D499): both send the saved table or place, a pickup a
   assert.equal(cleanText('x'.repeat(100), 80).length, 80, 'comandes takes at most 80');
 });
 
-test('the payment options: «Ara» only with card payments on; «En rebre-ho» only where allowed, disabled past the limits', () => {
-  assert.deepEqual(payOptions(EVENT, [], 500), { now: false, nowMinimumCents: null, later: true, laterBlock: null }, 'no stripe: «Ara» hides');
-  assert.deepEqual(payOptions(withStripe, [], 500), { now: true, nowMinimumCents: null, later: true, laterBlock: null });
-  const noLater = { ...withStripe, unpaidOrderLimits: { maxOpenOrders: 0, maxTotalCents: 0 } };
-  assert.equal(payOptions(noLater, [], 500).later, false, 'the event takes no unpaid orders: hidden');
-  const unpaid = order({ id: 'ord_u', status: 'placed', paymentChoice: 'atHandover' });
-  assert.deepEqual(payOptions(withStripe, [unpaid], 500).laterBlock, { kind: 'openUnpaid' }, '«Ja en tens una per pagar»');
-  assert.deepEqual(payOptions(withStripe, [], 3001).laterBlock, { kind: 'over', maxCents: 3000 }, '«Passa de 30,00 €»');
-  const paidNow = order({ id: 'ord_p', status: 'placed', paymentChoice: 'payNow', paymentState: 'paid' });
-  assert.equal(payOptions(withStripe, [paidNow], 500).laterBlock, null, 'orders paid now never count');
-  assert.deepEqual(payOptions(withStripe, [], 500, { laterRefused: true, minimumCents: null }).laterBlock, { kind: 'openUnpaid' }, 'comandes said so');
-  assert.equal(laterBlockText({ kind: 'openUnpaid' }), O.payLaterBusy);
-  assert.equal(laterBlockText({ kind: 'over', maxCents: 3000 }), 'Passa de 30,00\u00a0€: paga-la ara');
+test('the payment options: «Ara» only with card payments on; «En rebre-ho» wherever the event takes it, for any order', () => {
+  assert.deepEqual(payOptions(EVENT, 500), { now: false, nowMinimumCents: null, later: true }, 'no stripe: «Ara» hides');
+  assert.deepEqual(payOptions(withStripe, 500), { now: true, nowMinimumCents: null, later: true });
+  assert.equal(payOptions(withStripe, 50_000).later, true, 'its ceiling is comandes’s to say');
+  assert.equal(payOptions({ ...withStripe, unpaidOrderLimits: { maxOpenOrders: 0, maxTotalCents: 0 } }, 500).later, false, 'the event takes no unpaid orders: hidden');
+  assert.equal(payOptions(null, 500).later, false);
 });
 
-test('the card minimum (amountTooLow): «Ara» disabled under 0,50\u00a0€ with its reason, «En rebre-ho» chosen', () => {
-  assert.equal(CARD_MINIMUM_CENTS, 50);
-  const low = payOptions(withStripe, [], 40);
+test('said before ordering when it’ll be collected before it’s prepared (comandes’s payFirst), never for only cards', () => {
+  const at = (policy: unknown, totalCents: number, balances: number[] = [], onlyCards = false, whereTheyAre = true) =>
+    payFirstNote({ payFirst: policy as never }, { totalCents, openUnpaidBalances: balances, onlyCards }, whereTheyAre);
+  const above = { mode: 'above', aboveCents: 3000 };
+  assert.equal(at(undefined, 9000), null, 'an older comandes says nothing');
+  assert.equal(at(above, 3000), null);
+  assert.equal(at(above, 3001), 'És una comanda gran: passem a cobrar-te i la preparem.');
+  assert.equal(at(above, 3001, [], false, false), 'És una comanda gran: paga-la a la barra i la preparem.', 'an order left unpaid that doesn’t say where they are');
+  assert.equal(at(above, 500, [2600]), 'Ja en tens per pagar: passem a cobrar-te i la preparem.', 'what this phone owes already counts');
+  assert.equal(at({ mode: 'always', aboveCents: 3000 }, 100), 'Passem a cobrar-te i la preparem.');
+  assert.equal(at({ mode: 'always', aboveCents: 3000 }, 1500, [], true), null, 'only bingo cards: nothing to prepare, never held');
+  assert.equal(payFirstNote(null, { totalCents: 9000, openUnpaidBalances: [], onlyCards: false }, true), null);
+});
+
+test('the card minimum (amountTooLow): paying now off under 0,50\u00a0€, with its reason', () => {
+  const low = payOptions(withStripe, 40);
   assert.equal(low.nowMinimumCents, 50);
-  assert.equal(shownPayment('payNow', low), 'atHandover');
-  assert.equal(payOptions(withStripe, [], 50).nowMinimumCents, null);
-  assert.equal(payOptions(withStripe, [], 0).nowMinimumCents, null, 'an empty cart says nothing');
-  assert.equal(payOptions(withStripe, [], 80, { laterRefused: false, minimumCents: 100 }).nowMinimumCents, 100, "comandes's own minimum wins");
+  assert.equal(payOptions(withStripe, 50).nowMinimumCents, null);
+  assert.equal(payOptions(withStripe, 0).nowMinimumCents, null, 'an empty cart says nothing');
+  assert.equal(payOptions(withStripe, 80, { minimumCents: 100 }).nowMinimumCents, 100, "comandes's own minimum wins");
   const view = refusalView({ kind: 'amountTooLow', minimumCents: 50 }, NAMES);
-  assert.equal(view.notice?.text, 'Amb targeta, mínim 0,50\u00a0€. Tria «En rebre-ho».');
+  assert.equal(view.notice?.text, 'Amb el mòbil, mínim 0,50\u00a0€. Tria efectiu o datàfon.');
   assert.equal(view.minimumCents, 50);
 });
 
-test('the way to pay shown chosen: the last choice while allowed, else the other one', () => {
-  const both = payOptions(withStripe, [], 500);
-  assert.equal(shownPayment('payNow', both), 'payNow');
-  assert.equal(shownPayment('atHandover', both), 'atHandover');
-  const laterBlocked = payOptions(withStripe, [], 5000);
-  assert.equal(shownPayment('atHandover', laterBlocked), 'payNow', 'over the limit: «Ara»');
-  const noStripe = payOptions(EVENT, [], 500);
-  assert.equal(shownPayment('payNow', noStripe), 'atHandover', 'card payments off');
-  assert.equal(shownPayment('payNow', payOptions(EVENT, [], 5000)), null, 'neither: nothing can be ordered');
-  assert.deepEqual(NO_REFUSALS, { laterRefused: false, minimumCents: null });
+test('no refusals yet: nothing more than the event says', () => {
+  assert.deepEqual(NO_REFUSALS, { minimumCents: null });
 });
 
+const STRIPE_WAY = { kind: 'stripe' } as const;
+const BIZUM_WAY = { kind: 'bank', bizum: true } as const;
+const BANK_WAY = { kind: 'bank', bizum: false } as const;
 const READY: ActionInput = {
   phase: { kind: 'idle' },
   placing: null,
@@ -125,35 +125,46 @@ const READY: ActionInput = {
   payment: 'payNow',
   handoverReady: true,
   waitS: 0,
+  way: STRIPE_WAY,
   stripe: 'ready',
   method: 'card',
   totalCents: 750,
+  page: 'cart',
+  handover: 'delivery',
 };
 
-const EURO = '7,50 €';
+const EURO = euro(750);
+const ORDER_PAY = 'Demanar i pagar';
 /** Disabled: why (its label), and the action with its amount under it (`sub`). */
 const blockedAs = (action: string, why: string, missing: 'place' | 'line' | null = null): PayAction => ({ kind: 'blocked', label: why, sub: action, missing });
 
-test('the order button: what it says, and why it can’t be tapped (prevention before the tap)', () => {
-  assert.deepEqual(payAction(READY), { kind: 'go', label: `Demana i paga ${EURO}`, sub: null });
+test('the one button: its words follow «Com pagues?» (18 Dec), and why it can’t be tapped (prevention before the tap)', () => {
+  assert.deepEqual(payAction(READY), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb targeta` });
   assert.deepEqual(payAction({ ...READY, method: 'applePay' }), { kind: 'wallet', wallet: 'applePay', amount: EURO }, 'Apple Pay picked: its own button, the amount beside it');
   assert.deepEqual(payAction({ ...READY, method: 'googlePay' }), { kind: 'wallet', wallet: 'googlePay', amount: EURO });
-  assert.deepEqual(payAction({ ...READY, method: null }), { kind: 'busy', label: `Demana i paga ${EURO}` }, 'busy while the wallets answer');
-  assert.deepEqual(payAction({ ...READY, method: 'applePay', payment: 'atHandover' }), { kind: 'go', label: `Demana · ${EURO}`, sub: 'Pagues en rebre-ho' }, 'paying at handover: ours, whatever the pick');
-  assert.deepEqual(payAction({ ...READY, method: 'applePay', online: false }), blockedAs(`Demana i paga ${EURO}`, 'Sense connexió'), 'offline: ours, saying why, not the wallet');
-  assert.deepEqual(payAction({ ...READY, payment: 'atHandover' }), { kind: 'go', label: `Demana · ${EURO}`, sub: 'Pagues en rebre-ho' });
-  assert.deepEqual(payAction({ ...READY, stripe: 'loading' }), { kind: 'busy', label: `Demana i paga ${EURO}` }, '§ 4.5: busy until Stripe is ready');
-  assert.deepEqual(payAction({ ...READY, stripe: 'failed' }), { kind: 'reload', label: `Torna-ho a provar · ${EURO}` });
-  assert.deepEqual(payAction({ ...READY, online: false }), blockedAs(`Demana i paga ${EURO}`, 'Sense connexió'));
-  assert.deepEqual(payAction({ ...READY, block: { kind: 'orderingPaused' } }), blockedAs(`Demana i paga ${EURO}`, 'Ara no es pot demanar'));
-  assert.deepEqual(payAction({ ...READY, cardIssue: true, orderable: false }), blockedAs(`Demana i paga ${EURO}`, 'Treu el cartró per demanar', 'line'), 'a card line: a tap shows that line');
-  assert.deepEqual(payAction({ ...READY, orderable: false }), blockedAs(`Demana i paga ${EURO}`, 'Ajusta la cistella', 'line'), 'a line to fix: a tap shows it');
-  assert.deepEqual(payAction({ ...READY, menuReady: false, orderable: false }), blockedAs(`Demana i paga ${EURO}`, O.menuLoading));
-  assert.deepEqual(payAction({ ...READY, handoverReady: false }), blockedAs(`Demana i paga ${EURO}`, 'Digues on ets', 'place'), 'the place is missing: a tap shows it');
-  assert.deepEqual(payAction({ ...READY, handoverReady: false, payment: 'atHandover' }), blockedAs(`Demana · ${EURO}`, 'Digues on ets', 'place'));
-  assert.deepEqual(payAction({ ...READY, payment: null }), blockedAs(`Demana i paga ${EURO}`, 'Ara no es pot demanar'));
-  assert.deepEqual(payAction({ ...READY, waitS: 5 }), blockedAs(`Demana i paga ${EURO}`, 'Espera 5 s'), 'rateLimited counts down');
-  assert.deepEqual(payAction({ ...READY, stripe: 'off' }), blockedAs(`Demana i paga ${EURO}`, 'Ara no es pot demanar'));
+  assert.deepEqual(payAction({ ...READY, method: null }), { kind: 'busy', label: ORDER_PAY, sub: EURO }, 'busy while the wallets answer (no way picked yet)');
+  assert.deepEqual(payAction({ ...READY, method: 'applePay', payment: 'atHandover' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} en rebre-la` }, '«Efectiu» or «Datàfon»: ours');
+  assert.deepEqual(payAction({ ...READY, way: BIZUM_WAY, method: 'bizum', stripe: 'off' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb Bizum` });
+  assert.deepEqual(payAction({ ...READY, way: BIZUM_WAY, method: 'card', stripe: 'off' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb targeta` });
+  assert.deepEqual(payAction({ ...READY, way: BANK_WAY, method: 'card', stripe: 'off' }), { kind: 'go', label: ORDER_PAY, sub: EURO }, 'card or Bizum on the bank’s page');
+  assert.deepEqual(payAction({ ...READY, way: { kind: 'none' }, method: null, stripe: 'off', payment: 'atHandover' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} en rebre-la` });
+  assert.deepEqual(payAction({ ...READY, method: 'applePay', online: false }), blockedAs(EURO, 'Sense connexió'), 'offline: ours, saying why, not the wallet');
+  assert.deepEqual(payAction({ ...READY, stripe: 'loading' }), { kind: 'busy', label: ORDER_PAY, sub: `${EURO} amb targeta` }, '§ 4.5: busy until Stripe is ready');
+  assert.deepEqual(payAction({ ...READY, stripe: 'failed' }), { kind: 'reload', label: `Tornar-ho a provar · ${EURO}` });
+  assert.deepEqual(payAction({ ...READY, online: false }), blockedAs(`${EURO} amb targeta`, 'Sense connexió'));
+  assert.deepEqual(payAction({ ...READY, block: { kind: 'orderingPaused' } }), blockedAs(`${EURO} amb targeta`, 'Ara no es pot demanar'));
+  assert.deepEqual(payAction({ ...READY, cardIssue: true, orderable: false }), blockedAs(`${EURO} amb targeta`, 'Treu el cartró per demanar', 'line'), 'a card line: a tap shows that line');
+  assert.deepEqual(payAction({ ...READY, orderable: false }), blockedAs(`${EURO} amb targeta`, 'Ajusta la cistella', 'line'), 'a line to fix: a tap shows it');
+  assert.deepEqual(payAction({ ...READY, menuReady: false, orderable: false }), blockedAs(`${EURO} amb targeta`, O.menuLoading));
+  assert.deepEqual(payAction({ ...READY, handoverReady: false }), blockedAs(`${EURO} amb targeta`, 'Digues on ets', 'place'), 'the place is missing: a tap shows it');
+  assert.deepEqual(payAction({ ...READY, handoverReady: false, payment: 'atHandover' }), blockedAs(`${EURO} en rebre-la`, 'Digues on ets', 'place'));
+  assert.deepEqual(payAction({ ...READY, payment: 'atHandover', handover: 'pickup' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} en recollir-la` }, 'a pickup');
+  assert.deepEqual(payAction({ ...READY, payment: null }), blockedAs(`${EURO} amb targeta`, 'Ara no es pot demanar'));
+  assert.deepEqual(payAction({ ...READY, waitS: 5 }), blockedAs(`${EURO} amb targeta`, 'Espera 5 s'), 'rateLimited counts down');
+  assert.deepEqual(payAction({ ...READY, stripe: 'off' }), blockedAs(`${EURO} amb targeta`, 'Ara no es pot demanar'));
+  assert.equal(bankLock(BIZUM_WAY, 'payNow'), true);
+  assert.equal(bankLock(BIZUM_WAY, 'atHandover'), false);
+  assert.equal(bankLock(STRIPE_WAY, 'payNow'), false);
 });
 
 /** What the button shows: our button's label and its second line, or the amount beside the wallet's own button. */
@@ -165,8 +176,9 @@ function shown(action: PayAction): string {
       return [action.label, action.sub ?? ''].join(' ');
     case 'blocked':
       return `${action.label} ${action.sub}`;
-    case 'reload':
     case 'busy':
+      return [action.label, action.sub ?? ''].join(' ');
+    case 'reload':
     case 'done':
       return action.label;
     default:
@@ -174,8 +186,12 @@ function shown(action: PayAction): string {
   }
 }
 
-test('the order button always says the amount (the user, 4 Dec): every way to pay, every setting, until the order is on its way', () => {
-  const methods = ['applePay', 'googlePay', 'card', null] as const;
+test('the order button always says the amount (the user, 4 Dec): every way to pay, every setting, on both pages, until the order is on its way', () => {
+  const ways = [
+    { way: STRIPE_WAY, methods: ['applePay', 'googlePay', 'card', null] },
+    { way: BIZUM_WAY, methods: ['bizum', 'card'] },
+    { way: BANK_WAY, methods: ['card'] },
+  ] as const;
   const payments = ['payNow', 'atHandover', null] as const;
   const phases: readonly PayPhase[] = [
     { kind: 'idle' },
@@ -196,39 +212,54 @@ test('the order button always says the amount (the user, 4 Dec): every way to pa
     { stripe: 'loading' },
     { stripe: 'failed' },
     { placing: 'reconnecting' },
+    { again: 'retry' },
+    { again: 'resend' },
   ];
   let checked = 0;
-  for (const method of methods)
-    for (const payment of payments)
-      for (const phase of phases)
-        for (const setting of settings) {
-          const action = payAction({ ...READY, method, payment, phase, ...setting });
-          const words = shown(action);
-          assert.ok(words.includes(EURO), `${JSON.stringify({ method, payment, phase: phase.kind, setting })}: «${words}» has no amount`);
-          checked += 1;
-        }
-  assert.equal(checked, 4 * 3 * 3 * 13);
+  for (const { way, methods } of ways)
+    for (const method of methods)
+      for (const payment of payments)
+        for (const phase of phases)
+          for (const page of ['cart', 'order'] as const)
+            for (const setting of settings) {
+              const action = payAction({ ...READY, way, method, payment, phase, page, ...setting });
+              const words = shown(action);
+              assert.ok(words.includes(EURO), `${JSON.stringify({ way, method, payment, phase: phase.kind, page, setting })}: «${words}» has no amount`);
+              checked += 1;
+            }
+  assert.equal(checked, 7 * 3 * 3 * 2 * 15);
 });
 
-test('the order button while working, done, and with an order left unpaid', () => {
+test('the order button while working, done, and on an order left unpaid (its page, or the Cistella again)', () => {
   // Once the order is on its way (the tap made), «Pagant», «Enviant» and the done face need no amount (the user).
   assert.deepEqual(payAction({ ...READY, phase: { kind: 'working', via: 'card', step: 'sending' } }), { kind: 'busy', label: 'Pagant' });
   assert.deepEqual(payAction({ ...READY, phase: { kind: 'working', via: 'later', step: 'sending' } }), { kind: 'busy', label: 'Enviant' });
+  assert.deepEqual(payAction({ ...READY, phase: { kind: 'working', via: 'bizum', step: 'sending' } }), { kind: 'busy', label: 'Enviant' });
+  assert.deepEqual(payAction({ ...READY, phase: { kind: 'working', via: 'bank', step: 'leaving' } }), { kind: 'busy', label: O.bankOpening });
   assert.deepEqual(payAction({ ...READY, phase: { kind: 'working', via: 'card', step: 'sending' }, placing: 'reconnecting' }), { kind: 'busy', label: 'Reconnectant' });
   assert.deepEqual(payAction({ ...READY, phase: { kind: 'done', orderId: 'o', paid: true } }), { kind: 'done', label: 'Pagada' });
   assert.deepEqual(payAction({ ...READY, phase: { kind: 'done', orderId: 'o', paid: false } }), { kind: 'done', label: 'Enviada' });
   const failed: PayPhase = { kind: 'unpaid', orderId: 'o', amountCents: 300, failure: { kind: 'declined' } };
-  assert.deepEqual(payAction({ ...READY, phase: failed, totalCents: 300 }), { kind: 'go', label: 'Torna-ho a provar · 3,00 €', sub: null });
-  assert.deepEqual(payAction({ ...READY, phase: { ...failed, failure: null }, totalCents: 300 }), { kind: 'go', label: 'Paga · 3,00 €', sub: null });
-  assert.deepEqual(payAction({ ...READY, phase: failed, orderable: false, payment: 'atHandover' }), { kind: 'go', label: `Torna-ho a provar · ${EURO}`, sub: null }, 'the order is placed: the cart’s checks no longer apply');
-  assert.deepEqual(payAction({ ...READY, phase: failed, totalCents: 300, method: 'googlePay' }), { kind: 'wallet', wallet: 'googlePay', amount: '3,00 €' });
-  assert.deepEqual(payAction({ ...READY, phase: failed, totalCents: 300, online: false }), blockedAs('Torna-ho a provar · 3,00 €', 'Sense connexió'));
+  const order = { ...READY, page: 'order' } as const;
+  assert.deepEqual(payAction({ ...order, phase: failed, totalCents: 300 }), { kind: 'go', label: 'Tornar-ho a provar', sub: `${euro(300)} amb targeta` });
+  assert.deepEqual(payAction({ ...order, phase: { ...failed, failure: null }, totalCents: 300 }), { kind: 'go', label: `Pagar ${euro(300)}`, sub: 'amb targeta' });
+  assert.deepEqual(payAction({ ...READY, phase: { ...failed, failure: null }, totalCents: 300 }), { kind: 'go', label: 'Demanar i pagar', sub: `${euro(300)} amb targeta` }, 'the Cistella says it as ever');
+  assert.deepEqual(payAction({ ...order, phase: failed, orderable: false }), { kind: 'go', label: 'Tornar-ho a provar', sub: `${EURO} amb targeta` }, 'the order is placed: the cart’s checks no longer apply');
+  assert.deepEqual(payAction({ ...order, phase: failed, totalCents: 300, method: 'googlePay' }), { kind: 'wallet', wallet: 'googlePay', amount: euro(300) });
+  assert.deepEqual(payAction({ ...order, phase: failed, totalCents: 300, online: false }), blockedAs(`${euro(300)} amb targeta`, 'Sense connexió'));
+  const bizum = { ...order, way: BIZUM_WAY, method: 'bizum', stripe: 'off', phase: { ...failed, failure: null }, totalCents: 1250 } as const;
+  assert.deepEqual(payAction({ ...bizum, again: 'resend' }), { kind: 'go', label: 'Tornar a enviar', sub: `${euro(1250)} amb Bizum` });
+  assert.deepEqual(payAction({ ...bizum, again: 'retry' }), { kind: 'go', label: 'Tornar-ho a provar', sub: `${euro(1250)} amb Bizum` });
+  assert.deepEqual(payAction({ ...bizum, again: 'retry', method: 'card' }), { kind: 'go', label: `Pagar ${euro(1250)}`, sub: 'amb targeta' }, 'another way: its own words');
+  assert.deepEqual(payAction({ ...bizum, payment: 'atHandover' }), { kind: 'go', label: 'Pagar quan me la portin', sub: euro(1250) });
+  assert.deepEqual(payAction({ ...bizum, payment: 'atHandover', block: { kind: 'orderingPaused' } }).kind, 'go', 'a paused bar still takes it');
+  assert.equal(payAction({ ...bizum, block: { kind: 'eventNotOpen' } }).kind, 'blocked');
 });
 
 test('the card form needs the player’s eyes (the user, 4 Dec: "scroll to the wrong inputs"): its details, or the card refused', () => {
   for (const kind of ['validation', 'declined', 'funds', 'expired', 'cvc'] as const) assert.equal(cardNeedsFix({ kind }), true, kind);
   assert.equal(cardNeedsFix({ kind: 'stripe', message: 'Tu tarjeta no es válida.' }), true);
-  for (const kind of ['notDone', 'notSent', 'failed'] as const) assert.equal(cardNeedsFix({ kind }), false, kind);
+  for (const kind of ['notDone', 'notSent', 'bankNotOpened', 'closed', 'blocked', 'unpaidLimit', 'failed'] as const) assert.equal(cardNeedsFix({ kind }), false, kind);
 });
 
 test("Stripe's errors: our Catalan line for the common ones, Stripe's message otherwise", () => {
@@ -281,8 +312,8 @@ test('a refusal → what the Cistella shows (§ 3.4): the words, the limits, the
   assert.deepEqual(view({ kind: 'eventNotOpen', when: 'after' }).notice, { text: 'La barra ha tancat. Gràcies!', look: 'closed' });
   assert.deepEqual(view({ kind: 'eventNotOpen', when: 'before' }).notice?.text, 'La barra encara no ha obert.');
   const limit = view({ kind: 'unpaidLimitReached' });
-  assert.equal(limit.notice?.text, 'Ja tens una comanda per pagar. Paga aquesta ara.');
-  assert.equal(limit.laterRefused, true);
+  assert.equal(limit.notice?.text, 'Tens massa comandes per pagar. Paga aquesta ara.');
+  assert.equal(limit.payNow, true);
   assert.equal(view({ kind: 'rateLimited', retryAfterS: 4.2 }).waitS, 5);
   assert.equal(view({ kind: 'invalid', lineIndex: 1 }).notice?.text, O.checkCart);
   assert.equal(view({ kind: 'blocked' }).notice?.text, 'No pots demanar des d’aquest mòbil. Parla amb la barra.');
@@ -290,7 +321,7 @@ test('a refusal → what the Cistella shows (§ 3.4): the words, the limits, the
   assert.equal(view({ kind: 'failed' }).notice?.text, 'Alguna cosa ha fallat. Torna-ho a provar.');
   assert.equal(view({ kind: 'unknownTable' }).notice?.text, 'No trobem aquesta taula.');
   assert.equal(view({ kind: 'failed' }).shake, true, 'the button shakes, the thud, the buzz');
-  assert.deepEqual(view({ kind: 'busy' }), { notice: null, laterRefused: false, minimumCents: null, waitS: 0, shake: false });
+  assert.deepEqual(view({ kind: 'busy' }), { notice: null, payNow: false, minimumCents: null, waitS: 0, shake: false });
 });
 
 test('notices before any tap: the bar paused or not open, and a changed price', () => {
@@ -479,53 +510,28 @@ test('the payment\u2019s trouble in «Com pagues?»: Stripe that didn\u2019t loa
 });
 
 // ---- paying on Redsys (P6; UX.md § 4.5, § 7.5) -------------------------------------------------------------------
-const BANK: Parameters<typeof bankActions>[0] = {
-  phase: { kind: 'idle' },
-  placing: null,
-  online: true,
-  block: null,
-  menuReady: true,
-  orderable: true,
-  cardIssue: false,
-  payment: 'payNow',
-  handoverReady: true,
-  waitS: 0,
-  bizum: true,
-  again: null,
-  totalCents: 1250,
-};
-const unpaidPhase = { kind: 'unpaid', orderId: 'ord_7', amountCents: 1250, failure: null } as const;
-
-test("the bank's buttons: Bizum over the card, or the one to the bank's page, each saying where it is paid", () => {
-  const card = { kind: 'go', label: 'Pagar amb targeta', sub: null };
-  assert.deepEqual(bankActions(BANK), { primary: { kind: 'go', label: 'Pagar 12,50\u00a0€ amb Bizum', sub: null }, card, line: O.bankWhere });
-  assert.deepEqual(bankActions({ ...BANK, bizum: false }), { primary: { kind: 'go', label: 'Demana i paga 12,50\u00a0€', sub: null }, card: null, line: O.bankWhereAll });
-  assert.deepEqual(bankActions({ ...BANK, bizum: false, phase: unpaidPhase }).primary, { kind: 'go', label: 'Paga · 12,50\u00a0€', sub: null });
-  assert.deepEqual(bankActions({ ...BANK, phase: unpaidPhase, again: 'retry' }).primary, { kind: 'go', label: O.bizumRetry, sub: 'Pagar 12,50\u00a0€ amb Bizum' }, 'the amount stays');
-  assert.deepEqual(bankActions({ ...BANK, phase: unpaidPhase, again: 'resend' }).primary, { kind: 'go', label: O.bizumResend, sub: 'Pagar 12,50\u00a0€ amb Bizum' });
-  assert.deepEqual(bankActions({ ...BANK, payment: 'atHandover' }), { primary: { kind: 'go', label: 'Demana · 12,50\u00a0€', sub: O.orderLaterSub }, card: null, line: null }, '«En rebre-ho» as ever');
-});
-
-test("the bank's buttons can't order: both refuse the same way, the card's in its own words; busy, the one tapped says it", () => {
-  const nowhere = bankActions({ ...BANK, handoverReady: false });
-  assert.deepEqual(nowhere.primary, { kind: 'blocked', label: O.placeNeeded, sub: 'Pagar 12,50\u00a0€ amb Bizum', missing: 'place' });
-  assert.deepEqual(nowhere.card, { kind: 'blocked', label: O.bankCard, sub: null, missing: 'place' });
-  assert.equal(bankActions({ ...BANK, online: false }).primary.kind, 'blocked');
-  const sending = bankActions({ ...BANK, phase: { kind: 'working', via: 'bizum', step: 'sending' } });
-  assert.deepEqual([sending.primary, sending.card?.kind], [{ kind: 'busy', label: O.sending }, 'go']);
-  const opening = bankActions({ ...BANK, phase: { kind: 'working', via: 'bank', step: 'leaving' } });
-  assert.deepEqual([opening.primary.kind, opening.card], ['go', { kind: 'busy', label: O.bankOpening }]);
-  assert.deepEqual(bankActions({ ...BANK, bizum: false, phase: { kind: 'working', via: 'bank', step: 'leaving' } }).primary, { kind: 'busy', label: O.bankOpening });
-  assert.deepEqual(bankActions({ ...BANK, placing: 'reconnecting', phase: { kind: 'working', via: 'bizum', step: 'sending' } }).primary, { kind: 'busy', label: O.reconnecting });
-  assert.deepEqual(bankActions({ ...BANK, phase: { kind: 'done', orderId: 'ord_7', paid: false } }).primary, { kind: 'done', label: O.sent });
-});
-
 test("«Com pagues?» by who takes the payments: the bank pays now too; `providerChanged` is no refusal to show", () => {
-  assert.equal(payOptions(EVENT, [], 500, undefined, { kind: 'bank', bizum: true }).now, true);
-  assert.equal(payOptions(withStripe, [], 500, undefined, { kind: 'none' }).now, false);
-  assert.equal(payOptions(EVENT, [], 40, undefined, { kind: 'bank', bizum: false }).nowMinimumCents, 50);
+  assert.equal(payOptions(EVENT, 500, undefined, { kind: 'bank', bizum: true }).now, true);
+  assert.equal(payOptions(withStripe, 500, undefined, { kind: 'none' }).now, false);
+  assert.equal(payOptions(EVENT, 40, undefined, { kind: 'bank', bizum: false }).nowMinimumCents, 50);
   const changed = { kind: 'providerChanged', reason: 'switched' } as const;
   const shown = refusalView(changed, { entry: () => '', variant: () => '', option: () => '' });
   assert.deepEqual([shown.notice, shown.shake], [null, false]);
   assert.equal(refusedLine(changed, []), null);
+});
+
+test('what comandes answers to the switch: placed, paid meanwhile, gone, or why it still waits', () => {
+  assert.deepEqual(switchedTo({ status: 'placed', paymentState: 'unpaid' }), { kind: 'placed' });
+  assert.deepEqual(switchedTo({ status: 'ready', paymentState: 'unpaid' }), { kind: 'placed' });
+  assert.deepEqual(switchedTo({ status: 'placed', paymentState: 'paid' }), { kind: 'paid' });
+  assert.deepEqual(switchedTo({ status: 'expired', paymentState: 'unpaid' }), { kind: 'changed' });
+  const of = (code: string, extra = {}) => switchRefused((problem(code, extra) as unknown as { error: ComandesError }).error);
+  assert.deepEqual(of('invalidTransition'), { kind: 'changed' });
+  assert.deepEqual(of('notFound'), { kind: 'changed' });
+  const why = (next: ReturnType<typeof switchRefused>) => (next.kind === 'refused' ? failureText(next.failure) : next.kind);
+  assert.equal(why(of('eventNotOpen', { eventStatus: 'closed' })), 'La barra està tancada.');
+  assert.equal(why(of('customerBlocked')), O.blocked);
+  assert.equal(why(of('unpaidLimitReached')), 'Tens massa comandes per pagar. Paga aquesta ara.');
+  assert.equal(why(of('internal')), O.failed);
+  assert.equal(why(switchRefused({ kind: 'network', reason: 'offline' })), O.notSent);
 });

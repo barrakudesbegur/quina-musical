@@ -33,7 +33,6 @@ export const SHELL_O = {
   choose: 'Tria',
   retry: 'Torna-ho a provar',
   seeMenu: 'Veure el menú',
-  orderLaterSub: 'Pagues en rebre-ho',
   orderTitlePending: 'La teva comanda',
   cancelYes: 'Sí, cancel·la-la',
   cancelNo: 'No, la vull',
@@ -98,6 +97,17 @@ export const SHELL_O = {
   broughtWhereMissed: 'No t’hem vist',
   /** What's still made, after the news: «Bikini, després». */
   pillLater: (names: string) => `${names}, després`,
+  // ---- An order held until it's paid (comandes's `hold`): what happens instead of «La barra la prepara» ------------
+  /**
+   * The order says where the player is (a delivery, or a pickup with its table or place: packages/comandes
+   * `collectedWhereTheyAre`): somebody comes to collect. The Order page's status, the row's line and the pill's name
+   * (comandes's words).
+   */
+  heldThere: 'Ara passem a cobrar-te',
+  /** A pickup that doesn't say where they are: the player pays at the bar. */
+  heldAtBar: 'Paga-la a la barra',
+  /** Under either: what happens then. Never why it waits. */
+  heldThen: 'Quan estigui pagada, la preparem.',
   pillCancelled: (n: number) => `Comanda ${String(n)} cancel·lada`,
   pillCancelledPending: 'Comanda cancel·lada',
   pillBarSays: (reason: string) => `La barra diu: ${reason}`,

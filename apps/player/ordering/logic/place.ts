@@ -19,9 +19,9 @@ export type OrderRefusal =
   | { readonly kind: 'orderingPaused' }
   /** The bar isn't open: before it opens, after it closed, or this client can't tell. */
   | { readonly kind: 'eventNotOpen'; readonly when: 'before' | 'after' | 'unknown' }
-  /** Over the unpaid limits: «En rebre-ho» isn't allowed now. */
+  /** Over comandes's unpaid ceiling (10 orders, 1000 €): pay this one now. */
   | { readonly kind: 'unpaidLimitReached' }
-  /** Paying now, under Stripe's minimum (`minimumCents`: 0,50 €): only «En rebre-ho» can take it. */
+  /** Paying now, under Stripe's minimum (`minimumCents`: 0,50 €): only «Efectiu» or «Datàfon» can take it. */
   | { readonly kind: 'amountTooLow'; readonly minimumCents: number }
   /** Too many tries: the button waits `retryAfterS`. */
   | { readonly kind: 'rateLimited'; readonly retryAfterS: number }

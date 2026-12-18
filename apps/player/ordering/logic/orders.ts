@@ -64,14 +64,31 @@ export function pastOrders(orders: readonly Order[], cancelling: ReadonlySet<str
   return orders.filter((order) => !isOpen(order) || cancelling.has(order.id));
 }
 
+/** Left to pay once placed (to pay at the handover, or held until it's paid): it can be paid from the phone meanwhile. */
+export const owesPlaced = (order: Pick<Order, 'status' | 'money'>): boolean => (order.status === 'placed' || order.status === 'ready') && order.money.balanceCents > 0;
+
+/**
+ * Held (comandes's `hold`, 17 Dec 2026): placed and left to pay, and nobody prepares it until it's paid or a member lets
+ * it through. The status stays `placed`, so every «the bar is on it» asks this first. Who held it is never said.
+ */
+export const isHeld = (order: Pick<Order, 'status' | 'money' | 'hold'>): boolean => order.hold !== undefined && order.status === 'placed' && order.money.balanceCents > 0;
+
+/**
+ * A held order the page saw held is now paid and let through (a member collected it, or a payment came): the usual
+ * paid moment, as comandes's customer app plays it (4e997f2). One let through unpaid isn't.
+ */
+export const paidOffHold = (wasHeld: boolean, order: Pick<Order, 'status' | 'money' | 'hold'>): boolean =>
+  wasHeld && order.hold === undefined && (order.status === 'placed' || order.status === 'ready') && order.money.balanceCents === 0;
+
 /**
  * What an open order is, as the corner and the pill show it: «ready» splits in two once a member has taken it. An
  * order is handed over in parts (comandes ADR 0010), so this reads its lines, not only its status: a `placed` order
  * with a part a station made ready to collect or bring is `ready` (comandes's ready board lists that pickup's number as
  * ready too), and a delivery taken while only a part is ready is `onItsWay`. One with part handed over and nothing
  * ready is `placed`, and so is one whose only ready lines were ready from the start (a card: `madePartReady`).
+ * `held`: placed, but waiting to be paid before it's prepared (`isHeld`).
  */
-export type LiveState = 'toPay' | 'placed' | 'ready' | 'onItsWay';
+export type LiveState = 'toPay' | 'held' | 'placed' | 'ready' | 'onItsWay';
 
 export function liveStateOf(order: Order): LiveState | null {
   switch (order.status) {
@@ -82,7 +99,8 @@ export function liveStateOf(order: Order): LiveState | null {
       const { counts } = orderProgress(order);
       if (counts.onItsWay.lines > 0) return 'onItsWay';
       if (order.status === 'ready') return counts.ready.lines > 0 ? 'ready' : 'placed';
-      return madePartReady(order) ? 'ready' : 'placed';
+      if (madePartReady(order)) return 'ready';
+      return isHeld(order) ? 'held' : 'placed';
     }
     case 'handedOver':
     case 'cancelled':
@@ -96,11 +114,11 @@ export function liveStateOf(order: Order): LiveState | null {
 
 /**
  * How soon the player has to act on an open order (UX.md § 3.3, § 5.1), lower first: a pickup ready (they must walk to
- * the bar) over one on its way (look up) over a delivery ready (a member will bring it) over placed over awaiting
- * payment. A part counts as its order's live state (comandes ADR 0010). The live order pill shows the lowest
+ * the bar) over one on its way (look up) over a delivery ready (a member will bring it) over one held (it waits to be
+ * paid; after an ending: logic/pill.ts ENDING_RANK) over placed over awaiting payment. A part counts as its order's live state (comandes ADR 0010). The live order pill shows the lowest
  * (logic/pill.ts pickPill).
  */
-const RANK: Readonly<Record<LiveState | 'readyPickup', number>> = { readyPickup: 0, onItsWay: 1, ready: 2, placed: 3, toPay: 4 };
+const RANK: Readonly<Record<LiveState | 'readyPickup', number>> = { readyPickup: 0, onItsWay: 1, ready: 2, held: 2.9, placed: 3, toPay: 4 };
 
 /** An open order's rank (RANK), or null for one that isn't open. */
 export function actRank(order: Order): number | null {

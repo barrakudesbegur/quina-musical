@@ -75,7 +75,7 @@ test('the Cistella, «A la barra»: «On et trobem?» keeps «A la taula B3», a
   const birra = await bar.entry('Birra');
   const cart = [{ id: 'line-0', menuEntryId: birra.id, variantId: birra.variants[0]?.id, optionIds: [], quantity: 1, note: null, seenUnitCents: birra.variants[0]?.priceCents }];
   const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: B3, place: null };
-  const ordering = { v: 1, checkout: { handover: 'delivery', name: '', payment: 'atHandover' }, events: { [SEED.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } } };
+  const ordering = { v: 1, checkout: { handover: 'delivery', name: '' }, events: { [SEED.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } } };
   await page.setViewportSize(VIEWPORT);
   await page.addInitScript(
     ({ player, ordering }) => {
@@ -89,6 +89,8 @@ test('the Cistella, «A la barra»: «On et trobem?» keeps «A la taula B3», a
   await useFakeStripe(page, MOCK);
   await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
   await expect(page.getByTestId('cart-screen')).toBeVisible({ timeout: 20_000 });
+  // Paying in cash when it's handed over (the pick isn't kept on the phone: 18 Dec).
+  await page.getByTestId('pay-choices').locator('[data-option="cash"]').tap();
   const line = page.getByTestId('destination-line');
   await expect(line).toContainText('A la taula B3');
   await page.getByRole('radio', { name: 'A la barra', exact: true }).tap();
@@ -97,7 +99,7 @@ test('the Cistella, «A la barra»: «On et trobem?» keeps «A la taula B3», a
   await expect(line).toHaveCount(1);
   await expect(line).toContainText('A la taula B3');
   await expect(line).not.toContainText('Si no vens');
-  await expect(page.getByTestId('order-button')).toHaveText(/Demana · 2,50/u);
+  await expect(page.getByTestId('order-button')).toHaveText(/Demanar i pagar\s*2,50.€ en recollir-la/u);
   await line.scrollIntoViewIfNeeded();
   await shot(page, 'cistella-a-la-barra');
   for (const width of [390, 412]) {

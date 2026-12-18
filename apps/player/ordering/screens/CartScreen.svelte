@@ -11,12 +11,14 @@
   //   place, «Tria on ets ›» with nowhere saved; it opens the table map. With nowhere saved the order button says
   //   «Digues on ets», and a tap on it scrolls to the line, focuses it and rings it red for 1 s.
   // - «Com et cridem? · opcional»: its label reads as the sections' titles.
-  // - «Com pagues?»: one row (PayMethods): Apple Pay, Google Pay (each where it works on this phone), «Targeta», «En
-  //   rebre-ho» (only where the event allows unpaid orders; disabled with its reason past the limits). The default is
-  //   Apple Pay, else Google Pay, else the card (logic/pay-method.ts). The card form opens under it with «Targeta».
-  //   On a Redsys event (P6; § 7.5): two picture cards instead, «Paga ara» and «En rebre-ho» (PayWhen), with «Paga amb
-  //   Bizum» under them (BizumPanel) when comandes takes Bizum's requests; the footer has Bizum's button over the card's,
-  //   or the one to the bank's page. If the bank can't take it, Stripe's row is back with a note (BankFallback).
+  // - «Com pagues?» (18 Dec, comandes's final design; PayChoices): picture cards, a name each; the top row pays now
+  //   (on Redsys «Bizum», its number's field under the cards, BizumPanel, and «Targeta», the bank's page; on Stripe the
+  //   wallet that works on this phone and «Targeta», the card form under the cards), the bottom row when it's handed
+  //   over («Efectiu», with «Amb què pagaràs?» under it, CashPicker; «Datàfon»). One short line for the card picked, and
+  //   the line that says it'll be collected before it's prepared (comandes's `payFirst`). Bizum is always picked first
+  //   where it's offered. If the bank can't take it, Stripe's ways are back with a note (BankFallback). An order placed
+  //   from this cart and left unpaid keeps every card (17 Dec, the user: "i couldnt mark edit the order to pay later or
+  //   change payment method"): «Efectiu» or «Datàfon» sends it to the bar now.
   // - The footer (PayArea): only the action, always with the amount, over the sheet's fade.
   // The choices are the phone's (the store keeps them for the next order). The order is placed with one tap (or the
   // wallet's sheet); a refusal keeps the cart and shows what to fix; a wrong card brings the card form into view and
@@ -37,25 +39,25 @@
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
   import DestinationLine from '../components/DestinationLine.svelte';
   import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
-  import { LIMITS, type PaymentChoice } from '../../../../packages/comandes/index.ts';
+  import { collectedWhereTheyAre, LIMITS, openUnpaidBalances, type PaymentChoice } from '../../../../packages/comandes/index.ts';
   import BankFallback from '../components/BankFallback.svelte';
   import BizumPanel from '../components/BizumPanel.svelte';
   import CardForm from '../components/CardForm.svelte';
   import CartLine from '../components/CartLine.svelte';
+  import CashPicker from '../components/CashPicker.svelte';
   import PayArea from '../components/PayArea.svelte';
-  import PayMethods from '../components/PayMethods.svelte';
+  import PayChoices from '../components/PayChoices.svelte';
   import PayTrouble from '../components/PayTrouble.svelte';
-  import PayWhen from '../components/PayWhen.svelte';
   import SaleInfoLink from '../components/SaleInfoLink.svelte';
   import { haptic, tick } from '../haptics.ts';
   import { payWay, paysNow } from '../logic/bank-pay.ts';
   import { lineMax, type CartView } from '../logic/cart.ts';
   import {
-    bankActions,
     blockNotice,
     cleanText,
     handoverInput,
-    laterBlockText,
+    bankLock,
+    payFirstNote,
     lineProblem,
     minutesLeft,
     NO_REFUSALS,
@@ -66,7 +68,6 @@
     priceNotice,
     refusalView,
     refusedLine,
-    shownPayment,
     unpaidOrderFor,
     variantName,
     waitingOrder,
@@ -79,7 +80,8 @@
     type PayRefusals,
   } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
-  import { shownMethod, walletsSettled, type PayChoice } from '../logic/pay-method.ts';
+  import { asksCash, handoverPaymentOf, NO_CASH, type CashCount } from '../logic/handover-payment.ts';
+  import { isLater, offeredMethods, shownChoice, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderRefusal } from '../logic/place.ts';
   import type { PlaceInput } from '../model.svelte.ts';
   import { BizumForm } from '../pay/bizum-form.svelte.ts';
@@ -93,7 +95,7 @@
 
   // ---- the choices (the store keeps them for next time) -----------------------------------------------------------
   let name = $state(untrack(() => store.checkout.name));
-  /** What comandes refused that this phone's lists may not know yet (`unpaidLimitReached`, `amountTooLow`). */
+  /** What comandes refused that this phone may not know yet (`amountTooLow`'s minimum). */
   let payRefusals = $state.raw<PayRefusals>(NO_REFUSALS);
 
   const handover = $derived(store.checkout.handover);
@@ -111,16 +113,16 @@
     { id: 'delivery', label: O.deliver, picture: { kind: 'icon', icon: 'tray-hand' } },
     { id: 'pickup', label: O.atBar, picture: { kind: 'icon', icon: 'pint-hand' } },
   ] as const;
-  /** Who takes «Paga ara» now: Stripe on this page, the bank (P6), or nobody. A manager can switch it live. */
+  /** Who takes paying now now: Stripe on this page, the bank (P6), or nobody. A manager can switch it live. */
   const way = $derived(payWay(store.event, store.bankFallback));
-  const options = $derived(payOptions(store.event, store.orders, store.cartView.totalCents, payRefusals, way));
-  const payment = $derived(shownPayment(store.checkout.payment, options));
+  const options = $derived(payOptions(store.event, store.cartView.totalCents, payRefusals, way));
 
   function placeInput(): PlaceInput | null {
     const handoverNow = handoverInput(store.checkout.handover, store.destination);
-    if (handoverNow === null || payment === null) return null;
+    if (handoverNow === null || choice === null || picked === null) return null;
     const who = cleanText(name, LIMITS.customerName);
-    return { handover: handoverNow, paymentChoice: payment, customerName: who === '' ? null : who };
+    const handoverPayment = isLater(picked) ? { handoverPayment: handoverPaymentOf(picked, askCash ? store.cashDraft : NO_CASH, totalCents) } : {};
+    return { handover: handoverNow, paymentChoice: choice, customerName: who === '' ? null : who, ...handoverPayment };
   }
 
   function pickHandover(choice: HandoverChoice): void {
@@ -128,19 +130,14 @@
     store.setCheckout({ handover: choice });
   }
 
-  function pickPayment(choice: PaymentChoice): void {
+  /**
+   * «Com pagues?»: a card picked (the store keeps it for this visit; the button follows: `pay-swap`). For the order placed
+   * from the cart and left unpaid, the last failure was the other way's.
+   */
+  function pickChoice(next: PayChoice): void {
     haptic('pick');
-    store.setCheckout({ payment: choice });
-  }
-
-  /** Apple Pay, Google Pay or «Targeta»: paying now, that way (the bottom button follows: `pay-swap`); or «En rebre-ho». */
-  function pickMethod(choice: PayChoice): void {
-    if (choice === 'later') {
-      pickPayment('atHandover');
-      return;
-    }
-    store.setPayMethod(choice);
-    pickPayment('payNow');
+    store.setPayPick(next);
+    flow.pickedAnother();
   }
 
   function saveTexts(): void {
@@ -163,9 +160,13 @@
   });
 
   $effect(() => flow.start());
+  // Who takes the payment, and whether an order to pay at the handover is paid first (`payFirst`): as they are now.
+  $effect(() => {
+    untrack(() => void store.loadEvent());
+  });
   $effect(() => {
     // Stripe.js only where Stripe takes the payment (the bank's fall back loads it then).
-    const event = way.kind === 'bank' ? null : store.event;
+    const event = way.kind === 'stripe' ? store.event : null;
     untrack(() => void flow.load(event));
   });
   $effect(() => {
@@ -186,6 +187,8 @@
   const working = $derived(flow.phase.kind === 'working' || flow.phase.kind === 'done');
   /** An order placed from this cart and still to pay: its choices are made. */
   const unpaid = $derived(flow.phase.kind === 'unpaid' ? flow.phase : null);
+  /** The same, while its payment (or its switch to pay at the handover) is on its way too. */
+  const onOrder = $derived(unpaid !== null || (working && flow.onPlaced));
 
   // The order this cart already placed and hasn't paid (the drawer closed mid-payment, the app reopened): pay that one.
   // A cart changed since goes back to placing a new order; an order paid meanwhile opens its page.
@@ -234,11 +237,9 @@
     refusalNotice = shown.notice;
     refusedAt = refusedLine(refusal, store.cartView.lines);
     waitingId = refusal.kind === 'rateLimited' ? (waitingOrder(store.orders)?.id ?? null) : null;
-    if (shown.laterRefused) {
-      payRefusals = { ...payRefusals, laterRefused: true };
-      store.setCheckout({ payment: 'payNow' });
-    }
-    if (shown.minimumCents !== null) payRefusals = { ...payRefusals, minimumCents: shown.minimumCents };
+    // Too many to pay at the handover: back to the first card, which pays now.
+    if (shown.payNow) store.setPayPick(offeredMethods(way, flow.wallets)[0] ?? null);
+    if (shown.minimumCents !== null) payRefusals = { minimumCents: shown.minimumCents };
     if (shown.waitS > 0) waitS = shown.waitS;
   }
 
@@ -363,10 +364,24 @@
   });
 
   // ---- the action ----------------------------------------------------------------------------------------------------
-  /** Paying now: chosen, or an order placed from this cart that's still to pay. */
-  const payNow = $derived(payment === 'payNow' || unpaid !== null);
-  /** How: the player's pick this visit while it works here, else Apple Pay, Google Pay or the card (null: still asking). */
-  const method = $derived(shownMethod(store.payMethod, flow.wallets));
+  /** «Amb què pagaràs?» before ordering, as the event says (`askCashAmount`, changing live). */
+  const askCash = $derived(asksCash(store.event?.askCashAmount, 'beforeOrdering'));
+  /** The order placed from this cart and left unpaid, if any. */
+  const unpaidOrder = $derived(unpaid === null ? null : store.order(unpaid.orderId));
+  /** How it's handed over: the order left unpaid's, else the Cistella's (the handover cards' words follow it). */
+  const payHandover = $derived<'delivery' | 'pickup'>((unpaidOrder?.handover.kind ?? (unpaid === null ? handover : 'delivery')) === 'pickup' ? 'pickup' : 'delivery');
+  /** A member brings it (a delivery, or a pickup that says where): «Quan te la portem», else «Quan la recullis». */
+  const comesToThem = $derived(unpaidOrder === null ? handover === 'delivery' || store.destination !== null : collectedWhereTheyAre(unpaidOrder.handover));
+  /** What «Com pagues?» offers: under the minimum (the cart's, not an order's placed already) its now cards are off. */
+  const rules = $derived<ChoiceRules>({ way, wallets: flow.wallets, nowBlocked: !onOrder && options.nowMinimumCents !== null, later: options.later });
+  /** «Com pagues?»'s card: the player's pick while it can be picked, else Bizum, or the first (null: still asking). */
+  const picked = $derived(shownChoice(store.payPick, rules));
+  /** Paying now or at the handover (for the order placed from the cart, `atHandover` sends it to the bar now). */
+  const choice = $derived<PaymentChoice | null>(picked === null ? null : isLater(picked) ? 'atHandover' : 'payNow');
+  const payNow = $derived(choice === 'payNow');
+  const totalCents = $derived(unpaid?.amountCents ?? view.totalCents);
+  /** How it pays now: the card picked, when it's one of those. */
+  const method = $derived<PayMethod | null>(picked !== null && !isLater(picked) ? picked : null);
   const action = $derived(
     payAction({
       phase: flow.phase,
@@ -376,41 +391,30 @@
       menuReady: store.menu !== null,
       orderable: view.orderable,
       cardIssue: view.cardIssue,
-      payment,
+      payment: choice,
       handoverReady: handoverInput(store.checkout.handover, store.destination) !== null,
       waitS,
+      way,
       stripe: payNow ? flow.stripeState : 'off',
       method,
-      totalCents: unpaid?.amountCents ?? view.totalCents,
+      totalCents,
+      page: 'cart',
+      handover: payHandover,
     }),
   );
-  const showCard = $derived(way.kind !== 'bank' && payNow && method === 'card');
+  const showCard = $derived(way.kind === 'stripe' && payNow && method === 'card');
+  /** Said under «Efectiu» or «Datàfon» when it'll be collected before it's prepared (comandes's `payFirst`). */
+  const firstNote = $derived(
+    payFirstNote(
+      store.event,
+      { totalCents, openUnpaidBalances: openUnpaidBalances(store.orders), onlyCards: view.lines.every((line) => line.card) },
+      // A new order always says where the player is (handoverInput); one left unpaid, as it was sent.
+      unpaidOrder === null || collectedWhereTheyAre(unpaidOrder.handover),
+    ),
+  );
 
   // ---- paying on Redsys (P6) ---------------------------------------------------------------------------------------
   const form = new BizumForm(untrack(() => store));
-  /** The bank's buttons (logic/checkout.ts), or null: Stripe's as ever. */
-  const bank = $derived(
-    way.kind !== 'bank'
-      ? null
-      : bankActions({
-          phase: flow.phase,
-          placing: store.placing?.state ?? null,
-          online: flow.online,
-          block: store.block,
-          menuReady: store.menu !== null,
-          orderable: view.orderable,
-          cardIssue: view.cardIssue,
-          payment,
-          handoverReady: handoverInput(store.checkout.handover, store.destination) !== null,
-          waitS,
-          bizum: way.bizum,
-          again: null,
-          totalCents: unpaid?.amountCents ?? view.totalCents,
-        }),
-  );
-  /** An order placed from this cart pays now, and only now: with Bizum, the panel is the section. */
-  const bizumAlone = $derived(way.kind === 'bank' && way.bizum && (unpaid !== null || !options.later) && options.nowMinimumCents === null);
-  const bizumShown = $derived(way.kind === 'bank' && way.bizum && payNow);
 
   /** The last refusal's words go and the choices are kept, as another tap pays. */
   function beforePaying(): void {
@@ -421,49 +425,42 @@
     saveTexts();
   }
 
-  /** The bank's primary button, and the phone keyboard's «Envia» in the Bizum panel. */
-  async function payOnBank(): Promise<void> {
-    // The keyboard's send key on a button that can't go: what's missing, as a tap shows it.
-    if (bank?.primary.kind === 'blocked' && bank.primary.missing !== null) showMissing(bank.primary.missing);
-    if (bank?.primary.kind !== 'go') return;
-    if (!payNow) {
-      order();
-      return;
-    }
-    haptic('pick');
-    if (!bizumShown) {
-      await payCardOnBank();
-      return;
-    }
-    const phone = form.phoneToSend();
-    if (phone === null) return;
-    beforePaying();
-    const next = await flow.payWithBizum(phone);
-    // Sent: the order's page takes over as the panel is (the number kept shows there).
-    if (next?.kind !== 'wait') form.answered(next);
-    if (next?.kind === 'providerChanged') haptic('warning');
-  }
-
-  /** The card on the bank's page: «Pagar amb targeta», or the one button without Bizum. */
-  async function payCardOnBank(): Promise<void> {
-    beforePaying();
-    const next = await flow.payOnBank();
-    if (next?.kind === 'providerChanged') haptic('warning');
-  }
-
-  function order(): void {
+  /** The one button, and the phone keyboard's «Envia» in the Bizum panel: its words follow «Com pagues?». */
+  async function order(): Promise<void> {
     if (action.kind === 'reload') {
       void flow.load(store.event);
       return;
     }
+    // The keyboard's send key on a button that can't go: what's missing, as a tap shows it.
+    if (action.kind === 'blocked' && action.missing !== null) showMissing(action.missing);
     if (action.kind !== 'go') return;
     beforePaying();
-    if (flow.phase.kind === 'idle' && payment === 'atHandover') {
+    // The way it orders with is the way used: the next order starts on it.
+    if (picked !== null) store.usedPay(picked);
+    if (!payNow) {
+      if (onOrder) {
+        if (picked !== null && isLater(picked)) void flow.sendToBar(handoverPaymentOf(picked, askCash ? store.cashDraft : NO_CASH, totalCents));
+        return;
+      }
       const input = placeInput();
       if (input !== null) void flow.placeLater(input);
       return;
     }
-    void flow.payWithCard();
+    if (way.kind !== 'bank') {
+      void flow.payWithCard();
+      return;
+    }
+    haptic('pick');
+    if (method !== 'bizum') {
+      if ((await flow.payOnBank())?.kind === 'providerChanged') haptic('warning');
+      return;
+    }
+    const phone = form.phoneToSend();
+    if (phone === null) return;
+    const next = await flow.payWithBizum(phone);
+    // Sent: the order's page takes over as the panel is (the number kept shows there).
+    if (next?.kind !== 'wait') form.answered(next);
+    if (next?.kind === 'providerChanged') haptic('warning');
   }
 
   async function letGo(): Promise<void> {
@@ -522,22 +519,12 @@
 {#snippet payFooter()}
   <PayArea
     {flow}
-    action={bank?.primary ?? action}
-    walletsWanted={bank === null && (options.now || unpaid !== null)}
-    lock={bank !== null && payNow}
-    second={bank?.card ?? null}
-    line={bank?.line ?? null}
-    focusSecond={form.toCard}
-    onsecond={() => {
-      haptic('pick');
-      void payCardOnBank();
-    }}
+    {action}
+    walletsWanted={way.kind === 'stripe' && (options.now || unpaid !== null)}
+    lock={bankLock(way, choice)}
     letGo={unpaid !== null && !working}
     {resumed}
-    onorder={() => {
-      if (bank === null) order();
-      else void payOnBank();
-    }}
+    onorder={() => void order()}
     onletgo={() => void letGo()}
     onmissing={showMissing}
   />
@@ -595,7 +582,7 @@
     <div class="cart-screen__summary" data-testid="cart-summary">
       <p class="cart-screen__total">
         <span class="cart-screen__total-label">{O.total}</span>
-        <span class="cart-screen__total-amount"><RollingNumber value={euro(unpaid?.amountCents ?? view.totalCents)} size="m" /></span>
+        <span class="cart-screen__total-amount"><RollingNumber value={euro(totalCents)} size="m" /></span>
       </p>
       <p class="cart-screen__vat">{O.vatIncluded}</p>
       <SaleInfoLink
@@ -648,39 +635,27 @@
     </section>
 
     <section class="cart-screen__section" aria-labelledby="{uid}-pay">
-      <SectionTitle id="{uid}-pay" label={bizumAlone ? O.bizumTitle : O.payTitle} />
-      <div class="cart-screen__pay" use:tick={'.choice-cards__card'} inert={working}>
-        {#if way.kind === 'bank'}
-          <PayWhen
-            picked={payNow ? 'now' : payment === 'atHandover' ? 'later' : null}
-            bizum={way.bizum}
-            minimumNote={unpaid === null && options.nowMinimumCents !== null ? O.amountTooLow(euro(options.nowMinimumCents)) : null}
-            later={options.later && unpaid === null ? { note: options.laterBlock === null ? null : laterBlockText(options.laterBlock) } : null}
-            {bizumAlone}
-            labelledby="{uid}-pay"
-            onpick={(when) => {
-              pickPayment(when === 'now' ? 'payNow' : 'atHandover');
-            }}
-          >
-            {#snippet under()}
-              {#if bizumShown}<BizumPanel {form} busy={working} titled={!bizumAlone} onsubmit={() => void payOnBank()} />{/if}
-            {/snippet}
-          </PayWhen>
-        {:else}
+      <SectionTitle id="{uid}-pay" label={O.payTitle} />
+      <div class="cart-screen__pay" inert={working}>
         {#if store.bankFallback && way.kind === 'stripe'}<BankFallback />{/if}
-        <PayMethods
-          wallets={flow.wallets}
-          settled={walletsSettled(flow.wallets, flow.stripeState)}
-          picked={unpaid !== null || payment === 'payNow' ? method : payment === 'atHandover' ? 'later' : null}
-          minimumNote={unpaid === null && options.nowMinimumCents !== null ? O.amountTooLow(euro(options.nowMinimumCents)) : null}
-          later={options.later && unpaid === null ? { note: options.laterBlock === null ? null : laterBlockText(options.laterBlock) } : null}
-          now={options.now || unpaid !== null}
+        <PayChoices
+          {rules}
+          settled={walletsSettled(flow.wallets, way.kind === 'stripe' ? flow.stripeState : 'off')}
+          {picked}
+          {comesToThem}
+          minimum={rules.nowBlocked && options.nowMinimumCents !== null ? euro(options.nowMinimumCents) : null}
+          {firstNote}
           labelledby="{uid}-pay"
-          onpick={pickMethod}
-        />
-        {/if}
+          onpick={pickChoice}
+          focusCard={form.toCard}
+        >
+          {#snippet panel(at: PayCard)}
+            {#if at === 'bizum'}<BizumPanel {form} busy={working} onsubmit={() => void order()} />{/if}
+            {#if at === 'cash' && askCash}<CashPicker amountCents={totalCents} count={store.cashDraft} onchange={(count: CashCount) => { store.setCashDraft(count); }} />{/if}
+          {/snippet}
+        </PayChoices>
       </div>
-      <PayTrouble text={payTroubleText(payNow && bank === null ? flow.stripeState : 'off', flow.failure)} />
+      <PayTrouble text={payTroubleText(payNow && way.kind === 'stripe' ? flow.stripeState : 'off', flow.failure)} />
       {#if showCard}
         <div inert={working}>
           <CardForm {flow} />

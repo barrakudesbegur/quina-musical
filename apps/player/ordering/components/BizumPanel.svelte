@@ -1,13 +1,13 @@
 <script lang="ts">
-  // «Paga amb Bizum» (P6; UX.md § 4.5, § 4.7; ANIMATIONS.md › Ordering `bizum-panel-in`, `bizum-message`): the player's
-  // mobile, for Bizum's request to their bank's app. The field «El teu mòbil» (no placeholder: the label and the keypad
-  // say it; whole, it reads `600 00 00 01`), or the number kept on this phone with «Canviar»; what happens next, and that
-  // the number is kept a few hours («Oblida'l»). Bizum's answer is said in place, under the field. The panel only holds
+  // Bizum's number (P6; UX.md § 4.5, § 4.7; ANIMATIONS.md › Ordering `bizum-panel-in`, `bizum-message`), under «Com
+  // pagues?»'s cards while «Bizum» is picked: the player's mobile,
+  // for Bizum's request to their bank's app. The field «El teu mòbil» (no placeholder: the label and the keypad say it;
+  // whole, it reads `600 00 00 01`), or the number kept on this phone with «Canviar», and that the number is kept a few
+  // hours («Oblida'l»). Bizum's answer is said in place, under the field. The panel only holds
   // the number (pay/bizum-form.svelte.ts): the buttons are the pay area's; the keyboard's «Envia» is the primary's tap.
   import { slide, type TransitionConfig } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
-  import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
   import TextField from '../../../../packages/ui/components/TextField.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
@@ -19,15 +19,13 @@
     form: BizumForm;
     /** The request is on its way: the number can't change. */
     busy: boolean;
-    /** Its title, under the cards; off where the section's own title says it, and in «No m'arriba». */
-    titled?: boolean;
     /** The keyboard's «Envia»: the primary button's tap. */
     onsubmit: () => void;
   }
 
-  let { form, busy, titled = true, onsubmit }: Props = $props();
+  let { form, busy, onsubmit }: Props = $props();
   const uid = $props.id();
-  const describedby = $derived([form.message === null ? null : `${uid}-message`, `${uid}-how`, `${uid}-keep`].filter((id) => id !== null).join(' '));
+  const describedby = $derived([form.message === null ? null : `${uid}-message`, `${uid}-keep`].filter((id) => id !== null).join(' '));
 
   /** `bizum-message`: it opens under the field (180 ms); reduced, it fades. */
   function messageIn(node: Element): TransitionConfig {
@@ -47,7 +45,6 @@
   }}
 >
   <p class="visually-hidden" role="status">{form.announce}</p>
-  {#if titled}<SectionTitle level={4} label={O.bizumTitle} />{/if}
   {#if form.fieldShown}
     <TextField
       label={O.bizumPhone}
@@ -78,7 +75,6 @@
     </div>
   {/if}
   <div class="bizum-panel__notes">
-    <p id="{uid}-how">{O.bizumHow}</p>
     {#if form.kept === null}
       <p id="{uid}-keep">{O.bizumKeep}</p>
     {:else}
@@ -147,7 +143,7 @@
     }
 
     @media (prefers-reduced-motion: no-preference) {
-      /* bizum-panel-in: «Paga ara» picked, the panel drops out from under the cards and settles. */
+      /* bizum-panel-in: «Bizum» picked, the panel drops out from under it and settles. */
       :global(.player[data-motion='full']) .bizum-panel {
         animation: bizum-panel-in 260ms var(--ease-bounce) backwards;
       }

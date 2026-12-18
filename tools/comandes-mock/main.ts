@@ -3,13 +3,14 @@
 //     [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
 //     [--expire-after-sec <n>] [--design-dir <comandes/design>]
 //     [--payment-provider stripe|redsys|redsys-bizum|none] [--bizum-answer-sec <n>] [--bizum-ttl-sec <n>]
-//     [--bizum-lapse-sec <n>] [--pay-later-sec <n>]
+//     [--bizum-lapse-sec <n>] [--pay-later-sec <n>] [--pay-first never|always|<cents>] [--ask-cash-amount always|afterOrdering|never]
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { signWebhook } from '../../packages/comandes/webhooks.ts';
 import { isProviderFlag, PROVIDER_FLAGS, type BankTiming } from './bank.ts';
 import { defaultDesignDir } from './design.ts';
+import type { EventChange } from './event.ts';
 import { MOCK_CLIENT_KEY, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
 import { startMock } from './server.ts';
 import { publishableKeyFrom, stripeCli, type StripeMode } from './stripe.ts';
@@ -30,6 +31,8 @@ const { values } = parseArgs({
     'expire-after-sec': { type: 'string', default: '900' },
     'design-dir': { type: 'string' },
     'payment-provider': { type: 'string', default: 'stripe' },
+    'pay-first': { type: 'string' },
+    'ask-cash-amount': { type: 'string' },
     'bizum-answer-sec': { type: 'string' },
     'bizum-ttl-sec': { type: 'string' },
     'bizum-lapse-sec': { type: 'string' },
@@ -43,6 +46,17 @@ const expireAfterSec = Number(values['expire-after-sec']);
 if (!Number.isFinite(expireAfterSec) || expireAfterSec <= 0) fail('--expire-after-sec: seconds, more than 0');
 const providerFlag = values['payment-provider'];
 if (!isProviderFlag(providerFlag)) fail(`--payment-provider: one of ${Object.keys(PROVIDER_FLAGS).join(', ')}`);
+/** `--pay-first`: never, always, or the cents a customer may owe before an order to pay at the handover is held (default 5000, comandes's). */
+function payFirstOf(text: string): NonNullable<EventChange['payFirst']> {
+  if (text === 'never' || text === 'always') return { mode: text, aboveCents: 5000 };
+  const aboveCents = Number(text);
+  if (!Number.isInteger(aboveCents) || aboveCents < 1) fail('--pay-first: never, always, or the cents an order must be over');
+  return { mode: 'above', aboveCents };
+}
+const payFirst = values['pay-first'] === undefined ? undefined : payFirstOf(values['pay-first']);
+/** `--ask-cash-amount`: where a customer paying cash is asked which notes and coins (default `always`, comandes's). */
+const askCash = values['ask-cash-amount'];
+if (askCash !== undefined && askCash !== 'always' && askCash !== 'afterOrdering' && askCash !== 'never') fail('--ask-cash-amount: always, afterOrdering or never');
 /** A timing flag in seconds (fractions allowed, for the e2e), as milliseconds; left out, comandes's. */
 const seconds = (name: 'bizum-answer-sec' | 'bizum-ttl-sec' | 'bizum-lapse-sec' | 'pay-later-sec'): number | undefined => {
   const text = values[name];
@@ -94,6 +108,8 @@ const mock = await startMock({
   payments: stripe ?? 'fake',
   expireAfterMs: expireAfterSec * 1000,
   provider: PROVIDER_FLAGS[providerFlag],
+  ...(payFirst === undefined ? {} : { payFirst }),
+  ...(askCash === undefined ? {} : { askCashAmount: askCash }),
   bank: timing,
   ...(webhookUrl === undefined || webhookSecret === undefined ? {} : { webhook: { url: webhookUrl, secret: webhookSecret, sign: signWebhook } }),
 }).catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));

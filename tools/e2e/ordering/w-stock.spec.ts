@@ -157,7 +157,7 @@ test.describe('shared stock and quick picks (agent W)', () => {
         const cart = [{ id: 'line-0', menuEntryId: refresc.id, variantId: variant.id, optionIds: [], quantity: 9, note: null, seenUnitCents: 200 }];
         const ordering = {
           v: 1,
-          checkout: { handover: 'pickup', name: '', payment: 'atHandover' },
+          checkout: { handover: 'pickup', name: '' },
           events: { [SEED.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } },
         };
         // At B3: every order says where the player is, pickups too (D499).
@@ -174,8 +174,9 @@ test.describe('shared stock and quick picks (agent W)', () => {
         if (!REAL_STRIPE) await useFakeStripe(page, MOCK);
         await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
         await expect(page.getByTestId('cart-screen')).toBeVisible();
+        await page.getByTestId('pay-choices').locator('[data-option="cash"]').click();
         const button = page.getByTestId('order-button');
-        await expect(button).toHaveText(/Demana · 18,00/u);
+        await expect(button).toHaveText(/Demanar i pagar\s*18,00.€ en recollir-la/u);
         await button.click();
         await expect(page.getByTestId('cart-notice')).toHaveText('Nestea: en queden 7');
         const line = page.locator('.cart-line[data-problem]');
@@ -184,7 +185,7 @@ test.describe('shared stock and quick picks (agent W)', () => {
         await shot(page, 'c1-refused-line');
         await line.getByRole('button', { name: 'Deixa’n 7' }).click();
         await expect(page.locator('.cart-line[data-problem]')).toHaveCount(0);
-        await expect(button).toHaveText(/Demana · 14,00/u);
+        await expect(button).toHaveText(/Demanar i pagar\s*14,00.€ en recollir-la/u);
         await button.click();
         await expect(page.locator('.sheet__title').last()).toHaveText(/Comanda \d+/u, { timeout: 20_000 });
       });

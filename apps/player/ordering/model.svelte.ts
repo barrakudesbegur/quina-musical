@@ -19,9 +19,7 @@
 // Side effects (storage, cookies, requests, streams) happen here, never in components. It loads only once ordering is
 // on (shell.svelte.ts imports it on demand), so phones on a Game without ordering never download comandes's client.
 import {
-  canPayAtHandover,
   checkAdd,
-  openUnpaidBalances,
   orderingBlock,
   priceCart,
   priceLine,
@@ -32,6 +30,7 @@ import {
   type Menu,
   type MenuEntry,
   type OnlinePayment,
+  type HandoverPayment,
   type Order,
   type OrderCreated,
   type OrderCreateInput,
@@ -40,12 +39,14 @@ import {
   type PaymentRedirect,
   type PricingProblem,
   type PublicEvent,
+  type SentHandoverPayment,
   type LegalTexts,
   type StreamStatus,
   type Tables,
 } from '../../../packages/comandes/index.ts';
 import type { OrderingOn } from '../../../packages/protocol/ordering-config.ts';
-import type { PayMethod } from './logic/pay-method.ts';
+import type { PayChoice } from './logic/pay-method.ts';
+import { NO_CASH, type CashCount } from './logic/handover-payment.ts';
 import { bankRefusal, bankView, bizumNext, freshPhone, paysNow, type BankNext, type BankReturn, type BankView, type BizumSent, type KeptPhone } from './logic/bank-pay.ts';
 import { cleanPlace, type CookieJarLike, type StorageLike } from '../logic/storage.ts';
 import {
@@ -63,6 +64,7 @@ import {
 } from './logic/cart.ts';
 import { barBadge, type BarBadge } from './logic/corner.ts';
 import { NONE, createListeners, withMember, withoutMember } from './logic/listeners.ts';
+import { switchRefused, switchedTo, type HandoverSwitch } from './logic/pay-later.ts';
 import { menuStale, publicResumeSeq, removeEntry, upsertEntry, withCategory, withEventState } from './logic/menu.ts';
 import {
   canCancel,
@@ -74,6 +76,7 @@ import {
   noticeKey,
   openOrders,
   ordersSeq,
+  owesPlaced,
   pastOrders,
   upsertOrder,
 } from './logic/orders.ts';
@@ -85,8 +88,8 @@ import {
   withBankReturn,
   withBizumPhone,
   withCheckout,
+  withPayChoice,
   withEventData,
-  withPayMethod,
   type CheckoutChoices,
   type EventData,
   type KeptCustomer,
@@ -142,6 +145,8 @@ export interface PlaceInput {
   readonly paymentChoice: PaymentChoice;
   /** «Com et cridem?»; null or empty: none. */
   readonly customerName: string | null;
+  /** Paying at the handover: «Efectiu» (with what they'll bring) or «Datàfon» (logic/handover-payment.ts). */
+  readonly handoverPayment?: SentHandoverPayment;
 }
 
 export interface PlaceOptions {
@@ -227,22 +232,32 @@ export class OrderingStore {
   checkout = $state.raw<CheckoutChoices>(DEFAULT_CHECKOUT);
   customer = $state.raw<KeptCustomer | null>(null);
   /**
-   * How the player last picked to pay now (Apple Pay, Google Pay, the card; null: the default, logic/pay-method.ts),
-   * kept on the phone like the name (D500): the Cistella and an order's page share it, and the next visit starts on it
-   * where it's still offered. «Esborrar dades» forgets it.
+   * «Com pagues?»'s way picked on this visit, starting on the one this phone used last (`usedPay`, kept on the phone:
+   * D500; the user, 18 Dec: "last method used has preference to be preselected"); null: never used, so Bizum on the
+   * phone's first order, else the first (logic/pay-method.ts `shownChoice`). The Cistella and an order's page share it.
+   * «Esborrar dades» forgets it.
    */
-  payMethod = $state<PayMethod | null>(null);
+  payPick = $state<PayChoice | null>(null);
+  /** «Amb què pagaràs?» under «Efectiu» in the Cistella, until the order is placed (logic/handover-payment.ts). */
+  cashDraft = $state.raw<CashCount>(NO_CASH);
+  /**
+   * The tiles as the player set them, by order, on this visit: comandes keeps only the total (`cashCents`), so the order
+   * page shows them as they were picked, not as the fewest pieces.
+   */
+  cashSaid = $state.raw<Readonly<Partial<Record<string, CashCount>>>>({});
 
   // ---- what's happening ------------------------------------------------------------------------------------------
   placing = $state.raw<Placing | null>(null);
   /** Orders whose cancel was asked for and not yet answered: shown cancelled at once. */
   cancelling = $state.raw<ReadonlySet<string>>(NONE);
+  /** «Com pagaràs?» said on this phone and not answered yet, by order (null: taken back): shown at once. */
+  sayingHow = $state.raw<Readonly<Partial<Record<string, SentHandoverPayment | null>>>>({});
   /** Orders this phone's payment confirmed (Stripe said so) before comandes says it: «Pagada ✓» at once. */
   paidHere = $state.raw<ReadonlySet<string>>(NONE);
   /** The Cistella's payment is in progress (agent G: Stripe's sheet, a 3-D Secure step): the app never reloads then. */
   checkoutBusy = $state(false);
   /**
-   * comandes said to pay with Stripe instead of the bank's page (`paymentProviderChanged`, P6): «Paga ara» is Stripe's on
+   * comandes said to pay with Stripe instead of the bank's page (`paymentProviderChanged`, P6): paying now is Stripe's on
    * this page until a payment goes through (then the next order tries the bank again), whatever the event still says.
    */
   bankFallback = $state(false);
@@ -598,6 +613,8 @@ export class OrderingStore {
               return;
             case 'event.updated':
               if (this.event !== null) this.event = withEventState(this.event, event.event);
+              // A manager's change: what the state doesn't carry (who takes payments, `payFirst`, `askCashAmount`) is read again.
+              void this.loadEvent();
               return;
             case 'menu.entry_updated':
               if (this.menu !== null) this.menu = upsertEntry(this.menu, event.entry);
@@ -760,13 +777,6 @@ export class OrderingStore {
     return checkAdd(entry, { variantId, optionIds, inCart: unitsOf(this.cart, entry.id), stockUsed: stockUse(this.entryOf, this.cart) }).ok;
   }
 
-  /** «En rebre-ho» is allowed for this total: the event allows unpaid orders, within its limits (orders paid now don't count). */
-  payLaterAllowed(totalCents: number): boolean {
-    const limits = this.event?.unpaidOrderLimits;
-    if (limits === undefined || limits.maxOpenOrders === 0) return false;
-    return canPayAtHandover(limits, openUnpaidBalances(this.orders), totalCents);
-  }
-
   /** The Cistella's choices, kept for the next order. */
   setCheckout(patch: Partial<CheckoutChoices>): void {
     this.data = withCheckout(this.data, patch);
@@ -774,12 +784,37 @@ export class OrderingStore {
     this.save();
   }
 
-  /** «Com pagues?»: Apple Pay, Google Pay or the card picked (paying now), kept for the next visit (D500). */
-  setPayMethod(method: PayMethod): void {
-    this.payMethod = method;
-    if (this.data.payMethod === method) return;
-    this.data = withPayMethod(this.data, method);
+  /** «Com pagues?»: a way picked (null: back to the last used, else the default). Looking isn't using: nothing is kept. */
+  setPayPick(pick: PayChoice | null): void {
+    this.payPick = pick ?? this.data.payChoice;
+  }
+
+  /**
+   * A way to pay used (comandes d857012): picked in the Cistella as it orders, «Efectiu» or «Datàfon» said on an order's
+   * page, or a payment started there (Bizum sent, the bank's page opened, Stripe's form). Kept on the phone: the next
+   * order starts on it. A wallet is kept as it is, and reads as «Targeta» where the bank takes the card.
+   */
+  usedPay(choice: PayChoice): void {
+    this.payPick = choice;
+    if (this.data.payChoice === choice) return;
+    this.data = withPayChoice(this.data, choice);
     this.save();
+  }
+
+  /** «Amb què pagaràs?»'s tiles in the Cistella. */
+  setCashDraft(count: CashCount): void {
+    this.cashDraft = count;
+  }
+
+  /** «Amb què pagaràs?»'s tiles on an order's page (saved with `setHandoverPayment`). */
+  setCashSaid(orderId: string, count: CashCount): void {
+    this.cashSaid = { ...this.cashSaid, [orderId]: count };
+  }
+
+  /** The Cistella's notes and coins go with the order they were said for; the next order starts with none. */
+  private startAfresh(orderId: string, payment: SentHandoverPayment | undefined): void {
+    if (payment?.method === 'cash') this.cashSaid = { ...this.cashSaid, [orderId]: this.cashDraft };
+    this.cashDraft = NO_CASH;
   }
 
   /** The Cistella's payment started or ended (agent G): the app never reloads into an update meanwhile. */
@@ -827,6 +862,7 @@ export class OrderingStore {
       handover: input.handover,
       paymentChoice: input.paymentChoice,
       ...(name === '' ? {} : { customerName: name }),
+      ...(input.paymentChoice === 'atHandover' && input.handoverPayment !== undefined ? { handoverPayment: input.handoverPayment } : {}),
       expectedTotalCents: view.totalCents,
       ...(options.bank === undefined || input.paymentChoice !== 'payNow' ? {} : { paymentProvider: 'redsys' as const, returnUrl: options.bank.returnUrl }),
     };
@@ -892,9 +928,78 @@ export class OrderingStore {
     this.settleAwaiting(orderId, true);
   }
 
+  /**
+   * «Efectiu» or «Datàfon» for an order left unpaid (17 Dec; logic/pay-later.ts): it goes to the bar now, with its number,
+   * to pay when it's handed over, saying how (`handoverPayment`). A lost answer is sent again (the same order, whatever was done with the first), and the order
+   * read if none comes. A return from the bank's page has nothing left to say. Never throws.
+   */
+  async payAtHandover(orderId: string, handoverPayment?: SentHandoverPayment): Promise<HandoverSwitch> {
+    const token = this.customer?.token;
+    if (token === undefined) return { kind: 'refused', failure: { kind: 'failed' } };
+    for (let tries = 0; tries < 3; tries += 1) {
+      const sent = await this.client.payOrderAtHandover({ eventId: this.eventId, orderId, customerToken: token, ...(handoverPayment === undefined ? {} : { handoverPayment }) });
+      if (sent.ok) {
+        const next = switchedTo(sent.value);
+        if (next.kind === 'placed') {
+          this.forgetReturn(orderId);
+          this.startAfresh(orderId, handoverPayment);
+        }
+        this.upsert(sent.value);
+        return next;
+      }
+      if (sent.error.kind !== 'network') {
+        const next = switchRefused(sent.error);
+        if (next.kind === 'changed') await this.refreshOrder(orderId);
+        else if (next.kind === 'refused' && next.failure.kind === 'closed') void this.loadEvent();
+        return next;
+      }
+      await this.sleep(1000 * (tries + 1));
+    }
+    void this.refreshOrder(orderId);
+    return { kind: 'refused', failure: { kind: 'notSent' } };
+  }
+
+  /** How the player said they'll pay at the handover: what this phone just said, else the order's. */
+  handoverPaymentOf(order: Pick<Order, 'id' | 'handoverPayment'>): HandoverPayment | undefined {
+    const saying = this.sayingHow[order.id];
+    if (saying === undefined) return order.handoverPayment;
+    return saying ?? undefined;
+  }
+
+  /**
+   * «Com pagaràs?» (logic/handover-payment.ts): shown at once, sent (`PUT …/handover-payment`, a lost connection sent
+   * again), the order as comandes answers it; refused, it shows what it was. Never throws.
+   */
+  async setHandoverPayment(orderId: string, payment: SentHandoverPayment | null): Promise<{ readonly ok: true } | { readonly ok: false; readonly refusal: 'notSent' | 'failed' }> {
+    const token = this.customer?.token;
+    if (token === undefined) return { ok: false, refusal: 'failed' };
+    this.sayingHow = { ...this.sayingHow, [orderId]: payment };
+    const done = (): void => {
+      this.sayingHow = Object.fromEntries(Object.entries(this.sayingHow).filter(([id]) => id !== orderId));
+    };
+    for (let tries = 0; tries < 3; tries += 1) {
+      const sent = await this.client.setHandoverPayment({ eventId: this.eventId, orderId, customerToken: token, handoverPayment: payment });
+      // A later tap is on its way: its answer decides.
+      const latest = this.sayingHow[orderId] === payment;
+      if (sent.ok) {
+        this.upsert(sent.value);
+        if (latest) done();
+        return { ok: true };
+      }
+      if (sent.error.kind !== 'network') {
+        if (latest) done();
+        void this.refreshOrder(orderId);
+        return { ok: false, refusal: 'failed' };
+      }
+      await this.sleep(1000 * (tries + 1));
+    }
+    if (this.sayingHow[orderId] === payment) done();
+    return { ok: false, refusal: 'notSent' };
+  }
+
   // ---- paying on Redsys (P6; UX.md § 4.5, § 4.7, § 7.5) ---------------------------------------------------------
   /**
-   * Another try on the bank's page for an order awaiting its payment («Pagar amb targeta», «Paga · 12,50 €» after Back
+   * Another try on the bank's page for an order awaiting its payment («Pagar 12,50 €» · «amb targeta» after Back
    * or `payment=ko`): its URL, or what to do instead (logic/bank-pay.ts `BankNext`: Stripe instead, the order changed,
    * no answer). One key per try (comandes reuses a pending try for the same amount and `returnUrl`); a lost connection
    * is sent again with it. Never throws.
@@ -1081,8 +1186,10 @@ export class OrderingStore {
           ? null
           : { ...this.customer, customerId: this.customer.customerId ?? order.customerId ?? null }
         : { token: created.customer.token, customerId: created.customer.customerId, customerProof: created.customer.customerProof };
-    this.data = withCheckout(this.data, { handover: input.handover.kind, name: input.customerName?.trim() ?? '', payment: input.paymentChoice });
+    this.data = withCheckout(this.data, { handover: input.handover.kind, name: input.customerName?.trim() ?? '' });
     this.checkout = this.data.checkout;
+    // The next order starts with no notes said, unless this one still waits for its payment here.
+    if (order.status !== 'awaitingPayment') this.startAfresh(order.id, input.paymentChoice === 'atHandover' ? input.handoverPayment : undefined);
     const fresh = customer !== null && customer.token !== this.customer?.token;
     this.saveEvent({
       customer,
@@ -1165,8 +1272,10 @@ export class OrderingStore {
     }
     const awaiting = this.eventData().awaiting;
     if (awaiting?.orderId === order.id && order.status !== 'awaitingPayment') this.settleAwaiting(order.id, isOpen(order) || order.status === 'handedOver');
-    // Paid, or closed: a return from the bank's page has nothing left to say (the Order page plays the paid moment first).
-    if (order.status !== 'awaitingPayment' && this.bankReturns[order.id] !== undefined) this.forgetReturnSoon(order.id);
+    // Paid, closed, or switched to pay at the handover: a return from the bank's page has nothing left to say (the Order
+    // page plays the paid moment first). One placed and left to pay may have been paid on the bank's page since: kept.
+    const stillPaying = order.status === 'awaitingPayment' || (owesPlaced(order) && previous?.status !== 'awaitingPayment');
+    if (!stillPaying && this.bankReturns[order.id] !== undefined) this.forgetReturnSoon(order.id);
     this.listeners.emit({ order, previous });
   }
 
@@ -1228,7 +1337,8 @@ export class OrderingStore {
     this.customer = customer;
     this.cart = kept.cart;
     this.checkout = this.data.checkout;
-    this.payMethod = this.data.payMethod;
+    this.payPick = this.data.payChoice;
+    this.cashDraft = NO_CASH;
     this.keptPhone = this.data.bizumPhone;
     this.bankReturns = kept.bankReturns;
   }

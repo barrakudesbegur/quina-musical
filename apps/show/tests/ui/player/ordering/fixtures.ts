@@ -191,6 +191,8 @@ export function fakeClient(answers: Partial<Record<keyof ComandesClient, unknown
     listOrders: (p: Record<string, unknown>) => answer('listOrders', p) as Promise<Answer<'listOrders'>>,
     getOrder: (p: Record<string, unknown>) => answer('getOrder', p) as Promise<Answer<'getOrder'>>,
     cancelOrder: (p: Record<string, unknown>) => answer('cancelOrder', p) as Promise<Answer<'cancelOrder'>>,
+    payOrderAtHandover: (p: Record<string, unknown>) => answer('payOrderAtHandover', p) as Promise<Answer<'payOrderAtHandover'>>,
+    setHandoverPayment: (p: Record<string, unknown>) => answer('setHandoverPayment', p) as Promise<Answer<'setHandoverPayment'>>,
     createOnlinePayment: (p: Record<string, unknown>) => answer('createOnlinePayment', p) as Promise<Answer<'createOnlinePayment'>>,
     createPaymentRedirect: (p: Record<string, unknown>) => answer('createPaymentRedirect', p) as Promise<Answer<'createPaymentRedirect'>>,
     requestBizumPayment: (p: Record<string, unknown>) => answer('requestBizumPayment', p) as Promise<Answer<'requestBizumPayment'>>,

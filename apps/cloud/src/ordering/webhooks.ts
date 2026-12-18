@@ -15,6 +15,9 @@
 // - order.handed_over (the last part), order.expired → nothing (recorded, so an older change arriving late is stale);
 // - order.payment_updated → nothing, and not recorded: money moves no line, and one command's payment webhook (seq N+1)
 //   arriving before its part's (seq N) must not make that one stale;
+// - order.held (comandes ADR 0018, 18 Dec) → «La 23: ara passem a cobrar-te» when a member held it; order.released (let
+//   through, or paid), order.handover_payment_changed (how they'll pay at handover) and the members-only
+//   order.hold_claimed, order.hold_reminded → nothing, and not recorded, as money: no line moves;
 // - a first order.placed → nothing, unless it's ready at once (cards only: «ready»).
 // The push itself is decided on the order as comandes has it now (comandes.ts readOrder, with the secret key: its lines
 // and their names), not on the change: one command sends several webhooks, and a retried one can come late. A webhook
@@ -71,6 +74,12 @@ export function changeRoute(change: OrderChange | null): ChangeRoute {
 }
 
 /** Money only: no line moves. */
-const SKIPPED_CHANGES: ReadonlySet<OrderChange['type']> = new Set(['order.payment_updated']);
+const SKIPPED_CHANGES: ReadonlySet<OrderChange['type']> = new Set([
+  'order.payment_updated',
+  'order.released',
+  'order.handover_payment_changed',
+  'order.hold_claimed',
+  'order.hold_reminded',
+]);
 /** The order closed with nothing to tell: the last part handed over, or never paid. */
 const RECORDED_CHANGES: ReadonlySet<OrderChange['type']> = new Set(['order.handed_over', 'order.expired']);

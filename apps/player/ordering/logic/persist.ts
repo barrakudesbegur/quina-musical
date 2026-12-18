@@ -1,16 +1,15 @@
 // What ordering keeps on the phone (UX.md § 1.3 "Remember everything", § 6), in localStorage under its own key: per
 // comandes event, the customer (token, id and proof), the cart, the order attempt's idempotency key and the order paid now
-// whose payment the cart waits for; and, for every event, the player's last checkout choices (the handover, the name,
-// now or «En rebre-ho»), the way they last paid now (Apple Pay, Google Pay or «Targeta», D500) and the Bizum number
-// (P6: per phone, kept 12 h once Bizum has seen it); per event, a return from the bank's page per order. A cart from the
+// whose payment the cart waits for; and, for every event, the player's last checkout choices (the handover, the name),
+// the way they last paid (a wallet, Bizum, «Targeta», «Efectiu» or «Datàfon», D500) and the Bizum number (P6: per phone, kept 12 h once Bizum has seen it); per event, a return from the bank's page per order. A cart from the
 // «Assaig» rehearsal never shows on the night: each event has its own (D404). The token also has a cookie copy
 // (token-cookie.ts); where to bring an order (a table or a place) is the player's data (logic/storage.ts, logic/table.ts).
 // Pure: the JSON in and out; the store does the I/O.
 import { CUSTOMER_PROOF_PATTERN } from '../../../../packages/comandes/customer-proof.ts';
-import { isCustomerToken, type CustomerToken, type PaymentChoice } from '../../../../packages/comandes/index.ts';
+import { isCustomerToken, type CustomerToken } from '../../../../packages/comandes/index.ts';
 import { isCartLine, type CartLine } from './cart.ts';
 import { RETURN_KEEP_MS, type BankReturn, type KeptPhone } from './bank-pay.ts';
-import { isPayMethod, type PayMethod } from './pay-method.ts';
+import { isPayChoice, type PayChoice } from './pay-method.ts';
 import type { Attempt } from './place.ts';
 
 export const ORDERING_KEY = 'quina.ordering.v1';
@@ -24,11 +23,10 @@ export interface CheckoutChoices {
   readonly handover: 'delivery' | 'pickup';
   /** The last name given («Com et cridem?»). */
   readonly name: string;
-  readonly payment: PaymentChoice;
 }
 
-/** UX.md Q4's (a): «Te la portem» first; paying now. */
-export const DEFAULT_CHECKOUT: CheckoutChoices = Object.freeze({ handover: 'delivery', name: '', payment: 'payNow' });
+/** UX.md Q4's (a): «Te la portem» first. How they pay is `payChoice`, beside it (a phone's old `payment` is ignored). */
+export const DEFAULT_CHECKOUT: CheckoutChoices = Object.freeze({ handover: 'delivery', name: '' });
 
 export interface KeptCustomer {
   readonly token: CustomerToken;
@@ -70,10 +68,11 @@ export interface OrderingData {
   readonly v: typeof VERSION;
   readonly checkout: CheckoutChoices;
   /**
-   * «Com pagues?»'s last pick of a way to pay now, on this phone, for every event (D500, the user, 4 Dec; UX.md Q10);
-   * null: none yet, so the default (logic/pay-method.ts shownMethod, which also skips a wallet not offered here).
+   * «Com pagues?»'s way last used on this phone, for every event (D500; the user, 18 Dec: "last method used has
+   * preference to be preselected, of course"); null: none yet, so Bizum, else the first (logic/pay-method.ts
+   * `shownChoice`, which also skips one not offered here). Read from a phone's older `payMethod` too.
    */
-  readonly payMethod: PayMethod | null;
+  readonly payChoice: PayChoice | null;
   /**
    * The Bizum number (P6), on this phone for every event, from when Bizum saw it (`sent` or `redirect`): kept 12 h
    * (logic/bank-pay.ts `freshPhone`), dropped by «Oblida'l» and «Esborrar dades».
@@ -83,7 +82,7 @@ export interface OrderingData {
 }
 
 export const EMPTY_EVENT: EventData = Object.freeze({ customer: null, cart: [], attempt: null, awaiting: null, bankReturns: {}, usedAtMs: 0 });
-export const emptyOrderingData = (): OrderingData => ({ v: VERSION, checkout: DEFAULT_CHECKOUT, payMethod: null, bizumPhone: null, events: {} });
+export const emptyOrderingData = (): OrderingData => ({ v: VERSION, checkout: DEFAULT_CHECKOUT, payChoice: null, bizumPhone: null, events: {} });
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -91,12 +90,11 @@ const text = (value: unknown, max: number): string => (typeof value === 'string'
 
 function readCheckout(value: unknown): CheckoutChoices {
   if (!isRecord(value)) return DEFAULT_CHECKOUT;
-  const { handover, name, payment } = value;
+  const { handover, name } = value;
   return {
     // Before the table map a delivery was `table` or `place` (where to is now the player's data): both read as delivery.
     handover: handover === 'pickup' ? 'pickup' : 'delivery',
     name: text(name, 40),
-    payment: payment === 'atHandover' ? 'atHandover' : 'payNow',
   };
 }
 
@@ -169,8 +167,8 @@ export function readOrderingData(raw: string | null): OrderingData {
       if (event !== null) events[eventId] = event;
     }
   }
-  const payMethod = json['payMethod'];
-  return { v: VERSION, checkout: readCheckout(json['checkout']), payMethod: isPayMethod(payMethod) ? payMethod : null, bizumPhone: readPhone(json['bizumPhone']), events };
+  const choice = json['payChoice'] ?? json['payMethod'];
+  return { v: VERSION, checkout: readCheckout(json['checkout']), payChoice: isPayChoice(choice) ? choice : null, bizumPhone: readPhone(json['bizumPhone']), events };
 }
 
 /** One event's data. */
@@ -191,8 +189,8 @@ export function withCheckout(data: OrderingData, patch: Partial<CheckoutChoices>
   return { ...data, checkout: { ...data.checkout, ...patch } };
 }
 
-export function withPayMethod(data: OrderingData, payMethod: PayMethod): OrderingData {
-  return { ...data, payMethod };
+export function withPayChoice(data: OrderingData, payChoice: PayChoice | null): OrderingData {
+  return { ...data, payChoice };
 }
 
 /** The Bizum number kept (or dropped: null), for every event. */

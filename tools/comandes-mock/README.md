@@ -11,7 +11,7 @@ node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secre
   [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
   [--expire-after-sec <n>] [--design-dir <comandes/design>]
   [--payment-provider stripe|redsys|redsys-bizum|none] [--bizum-answer-sec <n>] [--bizum-ttl-sec <n>]
-  [--bizum-lapse-sec <n>] [--pay-later-sec <n>]
+  [--bizum-lapse-sec <n>] [--pay-later-sec <n>] [--pay-first never|always|<cents>] [--ask-cash-amount always|afterOrdering|never]
 ```
 
 | Flag | |
@@ -27,6 +27,8 @@ node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secre
 | `--bizum-ttl-sec` | Bizum's wait: `sent.expiresAt` (default 240, Bizum's 4 minutes). |
 | `--bizum-lapse-sec` | When an unanswered request fails («no s'ha acceptat a temps»): default an eighth after the TTL (270, comandes's 4½ minutes). |
 | `--pay-later-sec` | «Paga més tard» on the fake page: confirmed this long after the return (default 90, past the player's 60 s «Encara no ens ha arribat»). |
+| `--pay-first` | The event's `payFirst`: orders to pay at the handover held until they're paid: `never`, `always`, or past what the phone owes in cents (`2000`). Default `above` 5000, comandes's. |
+| `--ask-cash-amount` | The event's `askCashAmount` (comandes 21f4993): where a customer paying cash is asked which notes and coins, `always` (default), `afterOrdering` or `never`; `POST /_mock/event { "askCashAmount" }` switches it live (`event.updated`). |
 | `--design-dir` | comandes's `design` folder, whose `illustrations/` and `icons/` it serves (default: `../comandes/design` beside quina's main checkout). Missing: the images are 404s. |
 
 It prints its keys and ids. The API is `http://localhost:<port>/v1`; the event id, the keys and the seeded ids are
@@ -45,8 +47,8 @@ in [seed.ts](seed.ts) (`SEED`, `MOCK_CLIENT_KEY`, `MOCK_SECRET_KEY`, `MOCK_PROOF
 
 ## What's seeded
 
-One open event, «Quina Musical 2026 (mock)», with a placeholder seller (no real NIF or address), the unpaid limits
-(1 order, 30 €), and the Quina's real menu as comandes's staging has it (comandes 18b3e12's `apps/api/src/seed/quina.ts`),
+One open event, «Quina Musical 2026 (mock)», with a placeholder seller (no real NIF or address), a high unpaid ceiling
+(10 orders, 1000 €, comandes's ceiling: since ADR 0018 customers may order anything to pay at the handover), and the Quina's real menu as comandes's staging has it (comandes 18b3e12's `apps/api/src/seed/quina.ts`),
 in its order, in the three categories the organizers asked for (D495):
 
 - **Begudes** (tone `drink`, the glass icon `icon-copa`): Aigua 1,50 €; Refresc 2 € (Fanta Llimona, Fanta Taronja,
@@ -120,6 +122,17 @@ paid on the phone is refunded; an order also paid at the bar gets `cancelNeedsBa
 card entry PATCHed to under it is. Idempotency keys replay, refuse
 reuse with another body (`idempotencyKeyReused`) and in-flight duplicates (`idempotencyKeyInUse`); `If-Match` is
 required to cancel.
+
+**Collecting before preparing** (comandes ADR 0018, b7981dc): `POST …/orders/<id>/pay-at-handover` places an order
+awaiting its payment, to pay at the handover (its number, the stock it held, `order.placed`), works while ordering is
+paused, gives back as it is one placed or paid meanwhile, and cancels its open try, whose money still pays the order if
+it comes (pay on the fake bank page left open). The event's `payFirst` is comandes's default, `above` 5000, as on its
+staging: an order to pay at the handover that takes what the phone owes (its other open orders too) past 50 € carries
+`hold { at }` (never only cards): «ready» and «taken» are refused (`invalidTransition`), and a held pickup is on no ready
+board, until it's paid (the hold goes by itself, with `releasedAt`) or a member lets it through (`releasedAt` too,
+unless within a minute of holding it: a slip undone, as comandes 4e997f2); the webhooks' summary says `held`.
+`handoverPayment` is kept on the order (`POST …/orders`, pay-at-handover, `PUT …/orders/<id>/handover-payment` `{
+handoverPayment }` until it's paid, null clears it).
 
 **In parts** (comandes ADR 0010, 1cf646e): each line carries `readyAt` (a card's, at «Cartrons», from the moment it's
 placed) and `handedOver` (`{ memberId, deviceId, at }`, the mock's member); the status follows the lines (`ready` once
@@ -230,8 +243,9 @@ curl -X POST localhost:8710/_mock/payment-provider -d '{"provider":"stripe"}'   
 | `POST /_mock/orders/<orderId>/cancel` · `/reject` `{ "reason"?: "…" }` | A member cancels, or the bar rejects (the reason is shown); paid phone payments are refunded. |
 | `POST /_mock/orders/<orderId>/pay` | An order awaiting payment: the phone's payment succeeds (fake mode only). A placed or ready one: a member takes the rest in cash. |
 | `POST /_mock/orders/<orderId>/expire` | An order awaiting payment runs out of time now, as at `--expire-after-sec` (its stock back, its intent cancelled, `order.expired`). |
+| `POST /_mock/orders/<orderId>/hold` · `/release` | A member holds a placed order left to pay (`hold { at, memberId }`, `order.updated` with the change `order.held`), or lets it through (`order.released`). |
 | `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"?, "priceLabel"?, "allowNotes"? }` | A manager's menu change, of any entry, as one `menu.entry_updated`: the PATCH's fields (`priceLabel: null` takes the label off) and whether it takes a note (no entry does on the real menu; the e2e turns it on to test the note), absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
-| `POST /_mock/event` `{ "open"?, "paused"?, "message"? }` | Open or close the event; pause or resume customer ordering. |
+| `POST /_mock/event` `{ "open"?, "paused"?, "message"?, "payFirst"?: { "mode": "never" \| "above" \| "always", "aboveCents"? (5000) } \| null, "askCashAmount"?: "always" \| "afterOrdering" \| "never", "unpaidOrderLimits"?: { "maxOpenOrders", "maxTotalCents" } }` | Open or close the event; pause or resume customer ordering; which orders to pay at the handover are held until they're paid (null: the event says nothing, as a comandes before ADR 0018); the unpaid ceiling. |
 | `POST /_mock/payment-provider` `{ "provider": "stripe" \| "redsys" \| "none", "bizumRequest"?: true }` | A manager switching who takes «Pagar ara» (above, «Redsys and Bizum»): `event.updated` on the public stream; the answer is the public event. |
 | `POST /_mock/venue-map` `{ "remove"?: ["<tableId>"], "rename"?: { "<tableId>": "<label>" } }` | A manager's change of the venue map: those tables go (from the list and the map; an order to one is then `unknownTable`), those are renamed (labels stay unique, 1–24 characters). Its `version` goes up by one, even with an empty body, the public stream sends `venue_map.updated`, and the answer is the new table list. Unknown ids are refused. |
 | `POST /_mock/categories/<categoryId>` `{ "name"?, "sortOrder"?, "tone"?, "icon"? }` | A manager's change of a category in comandes's catalog (comandes 9aa17bc): its name, order, tone (`drink`, `beer`, `mix`, `food`, `card`; `null` takes it off) or icon (a name in comandes's design folder, `icon-refresc`, served at `/icons/<name>.svg`; `null` takes it off). The menu keeps its categories in their order, the public stream sends the category whole as `menu.category_updated` while customers see an entry in it, and no webhook goes. The same values again send nothing; an id the menu doesn't hold is `notFound`. The answer is the category. |

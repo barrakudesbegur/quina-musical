@@ -194,9 +194,9 @@ test('«Un altre lloc» saves as it’s typed: 300 ms after the last key, at onc
 });
 
 test('the checkout from before the map: a table or a place handover reads as «Te la portem»; the place moved to the player’s data', () => {
-  const kept = (handover: string) => readOrderingData(JSON.stringify({ v: 1, checkout: { handover, place: 'porta', name: 'Laia', payment: 'atHandover' }, events: {} })).checkout;
-  assert.deepEqual(kept('table'), { handover: 'delivery', name: 'Laia', payment: 'atHandover' });
-  assert.deepEqual(kept('place'), { handover: 'delivery', name: 'Laia', payment: 'atHandover' });
-  assert.deepEqual(kept('pickup'), { handover: 'pickup', name: 'Laia', payment: 'atHandover' });
-  assert.deepEqual(readOrderingData(null).checkout, { handover: 'delivery', name: '', payment: 'payNow' }, 'Q4: «Te la portem» first');
+  const kept = (handover: string) => readOrderingData(JSON.stringify({ v: 1, checkout: { handover, place: 'porta', name: 'Laia' }, events: {} })).checkout;
+  assert.deepEqual(kept('table'), { handover: 'delivery', name: 'Laia' });
+  assert.deepEqual(kept('place'), { handover: 'delivery', name: 'Laia' });
+  assert.deepEqual(kept('pickup'), { handover: 'pickup', name: 'Laia' });
+  assert.deepEqual(readOrderingData(null).checkout, { handover: 'delivery', name: '' }, 'Q4: «Te la portem» first');
 });

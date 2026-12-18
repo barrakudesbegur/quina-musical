@@ -79,7 +79,7 @@ registerSvelteModules();
 // The flow reads the design system's tokens from the page and the connection from the navigator.
 Object.assign(globalThis, {
   location: new URL('https://quina.barrakudesbegur.org/26/'),
-  document: { documentElement: {} },
+  document: { documentElement: {}, addEventListener: () => {}, removeEventListener: () => {} },
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
   addEventListener: () => {},
   removeEventListener: () => {},
@@ -87,7 +87,7 @@ Object.assign(globalThis, {
 });
 
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
-const { PayFlow, DONE_HOLD_MS, WALLET_WAIT_MS } = await import('../../../../../player/ordering/pay/flow.svelte.ts');
+const { PayFlow, BANK_OPEN_MS, DONE_HOLD_MS, WALLET_WAIT_MS } = await import('../../../../../player/ordering/pay/flow.svelte.ts');
 
 const STRIPE = { publishableKey: 'pk_test_abc', livemode: false, captureMethod: 'automatic_async' as const, paymentMethodConfiguration: 'pmc_1Test' };
 const beer = { menuEntryId: cervesa.id, variantId: 'var_cervesa', optionIds: [] };
@@ -446,4 +446,63 @@ test('the event’s payments switched to the bank and back: Stripe’s elements 
   assert.equal(s.flow.stripeState, 'off');
   await s.flow.load(s.store.event);
   assert.equal(s.flow.stripeState, 'ready');
+});
+
+// ---- an order left unpaid, to pay at the handover instead -----------------------------------------------------------
+const switchable = { createOrder: placedForBank, getOrder: ok(awaitingWith(bankTry('pay_1', 'pending'))) };
+async function leftUnpaid(answers: Parameters<typeof fakeClient>[0]) {
+  const s = await cart({ ...switchable, ...answers });
+  await s.flow.payOnBank();
+  s.flow.wake();
+  return s;
+}
+
+test('back from the bank without paying, «Efectiu»: the same order goes to the bar with how it’s paid, «Enviada», then its page; a double tap sends it once', async () => {
+  const placed = order({ id: 'ord_7', number: 24, version: 4, customerId: 'cus_1', paymentChoice: 'atHandover' });
+  const s = await leftUnpaid({ payOrderAtHandover: ok(placed) });
+  await Promise.all([s.flow.sendToBar({ method: 'cash', cashCents: 2000 }), s.flow.sendToBar({ method: 'cash', cashCents: 2000 })]);
+  assert.equal(s.fake.named('payOrderAtHandover').length, 1);
+  assert.deepEqual(s.fake.named('payOrderAtHandover')[0]?.params['handoverPayment'], { method: 'cash', cashCents: 2000 });
+  assert.equal(s.fake.named('createOrder').length, 1);
+  assert.deepEqual([s.flow.phase, s.flow.onPlaced, s.store.busy], [{ kind: 'done', orderId: 'ord_7', paid: false }, true, true]);
+  assert.deepEqual(s.cues, [], 'the number’s landing plays `placed` (the Order page)');
+  await sleep(DONE_HOLD_MS + 50);
+  assert.deepEqual([s.done, s.store.busy], [[{ orderId: 'ord_7', paid: false }], false]);
+});
+
+test('paid meanwhile: «Pagada» and the paid moment, once', async () => {
+  const money = { itemsCents: 500, giveAwayCents: 0, dueCents: 500, paidCents: 500, balanceCents: 0, refundedCents: 0, pendingCents: 0, vat: [] };
+  const s = await leftUnpaid({ payOrderAtHandover: ok(order({ id: 'ord_7', number: 24, version: 4, customerId: 'cus_1', paymentState: 'paid', money })) });
+  await s.flow.sendToBar({ method: 'card' });
+  assert.deepEqual(s.flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
+  assert.deepEqual(s.cues, ['paid']);
+  await sleep(DONE_HOLD_MS + 50);
+});
+
+test('no answer, too many unpaid, or gone meanwhile: the order waits with the reason, and picking another way clears it', async () => {
+  const s = await leftUnpaid({ payOrderAtHandover: [offline, offline, offline, problem('unpaidLimitReached'), problem('invalidTransition')] });
+  s.store.setPayPick('cash');
+  await s.flow.sendToBar({ method: 'cash' });
+  assert.deepEqual([s.flow.failure, s.flow.refusals], [{ kind: 'notSent' }, 1], 'the same button tries again');
+  s.flow.pickedAnother();
+  assert.equal(s.flow.failure, null);
+  await s.flow.sendToBar({ method: 'cash' });
+  assert.deepEqual(s.flow.failure, { kind: 'unpaidLimit' });
+  assert.ok(s.store.payPick !== 'cash' && s.store.payPick !== null, 'this one has to be paid now: the first way to pay now');
+  await s.flow.sendToBar({ method: 'cash' });
+  assert.deepEqual([s.flow.failure, s.flow.phase.kind], [null, 'unpaid'], 'the page follows the order as read again');
+});
+
+test('the bank’s page never opens: the veil goes by itself and says it, never a dead end', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const s = setup(switchable);
+  await s.store.refresh();
+  s.store.add(beer, 2);
+  const flow = s.make();
+  await flow.payOnBank();
+  context.mock.timers.tick(BANK_OPEN_MS - 1);
+  assert.notEqual(flow.leaving, null);
+  context.mock.timers.tick(1);
+  assert.equal(flow.leaving, null);
+  assert.deepEqual([flow.failure, s.store.busy], [{ kind: 'bankNotOpened' }, false]);
 });

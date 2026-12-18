@@ -13,7 +13,7 @@
 //   stops, at any event (the proof again, from either environment, so nobody unlinks someone else).
 // Their rows are in D1 (ORDERING_DB, push-store.ts), never in the GameRoom: these routes never wake it. The Worker's
 // hourly Cron Trigger deletes what is past its time (pruneOrdering).
-import { ORDER_WEBHOOK_TYPES, verifyCustomerProof, WebhookPayloadSchema, type ClientKey, type OrderSummary, type OrderWebhookType, type WebhookPayload } from '../../../../packages/comandes/index.ts';
+import { collectedWhereTheyAre, ORDER_WEBHOOK_TYPES, verifyCustomerProof, WebhookPayloadSchema, type ClientKey, type OrderSummary, type OrderWebhookType, type WebhookPayload } from '../../../../packages/comandes/index.ts';
 import { WEBHOOK_HEADERS } from '../../../../packages/comandes/webhooks.ts';
 import { buildOrderPush, type OrderPushStatus } from '../../../../packages/protocol/order-push.ts';
 import { readCappedBody } from './body.ts';
@@ -270,6 +270,7 @@ async function pushOrder(env: OrderingPushEnv, store: PushStore, work: OrderPush
       orderId: order.id,
       number: work.number,
       handover: pushHandover(order.handover.kind),
+      whereTheyAre: collectedWhereTheyAre(order.handover),
       atMs: work.atMs,
       ring: push.ring,
       ...(push.parts === undefined ? {} : { parts: push.parts }),

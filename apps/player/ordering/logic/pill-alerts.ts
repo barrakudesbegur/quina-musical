@@ -210,6 +210,7 @@ export function infoAfterAttention(order: Order): PillEvent | null {
     case 'ready':
       return order.handover.kind === 'pickup' ? null : 'deliveryReady';
     case 'placed':
+    case 'held':
     case 'toPay':
     case null:
       return null;

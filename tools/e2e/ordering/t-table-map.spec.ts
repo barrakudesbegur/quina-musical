@@ -361,18 +361,20 @@ async function openCistella(page: Page, spot: Spot, handover: 'delivery' | 'pick
   const cart = [{ id: 'line-0', menuEntryId: birra.id, variantId: birra.variantId, optionIds: [], quantity: 1, note: null, seenUnitCents: birra.priceCents }];
   const ordering = {
     v: 1,
-    checkout: { handover, name: '', payment: 'atHandover' },
+    checkout: { handover, name: '' },
     events: { [SEED.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } },
   };
   await seed(page, spot, ordering);
   await page.goto(`${PLAYER}?${comandesHint()}&open=bar&tab=cistella`);
   await expect(page.getByTestId('cart-screen')).toBeVisible({ timeout: 20_000 });
+  // Paying in cash when it's handed over (the pick isn't kept on the phone: 18 Dec).
+  await page.getByTestId('pay-choices').locator('[data-option="cash"]').click();
   await page.waitForTimeout(500);
 }
 
 /** The order placed from the Cistella: its page takes the Cistella's place, and the mock has it. */
 async function placed(page: Page): Promise<MockOrder> {
-  await expect(orderButton(page)).toHaveText(/Demana · 2,50/u);
+  await expect(orderButton(page)).toHaveText(/Demanar i pagar\s*2,50.€ en (rebre|recollir)-la/u);
   await orderButton(page).tap();
   await expect(sheetTitle(page)).toHaveText(/^Comanda \d+$/u, { timeout: 20_000 });
   const all = await mockOrders();
@@ -532,7 +534,7 @@ test('the venue map changing live under the Cistella: D4 saved, then removed; th
   const logs = watch(page);
   await openCistella(page, { table: '3hx9d' });
   await expect(line(page)).toContainText('A la taula D4');
-  await expect(orderButton(page)).toHaveText(/Demana · 2,50/u);
+  await expect(orderButton(page)).toHaveText(/Demanar i pagar\s*2,50.€ en (rebre|recollir)-la/u);
   await changeMap({ remove: ['3hx9d'] });
   await expect(line(page)).toContainText('Tria on ets');
   await expect(line(page)).not.toContainText('D4');

@@ -545,7 +545,12 @@ export function seedEvent(stripe: MockStripePublic | null): Omit<PublicEvent, 's
     currency: 'eur',
     defaultVatRate: 10,
     customerOrdering: { paused: false },
-    unpaidOrderLimits: { maxOpenOrders: 1, maxTotalCents: 3000 },
+    // comandes's default, as on its staging (142fbdc, ADR 0018): what a customer owes past 50 € is collected first.
+    payFirst: { mode: 'above', aboveCents: 5000 },
+    // comandes 21f4993's default: «Amb què pagaràs?» before ordering and on the order's page.
+    askCashAmount: 'always',
+    // Only a ceiling since ADR 0018: customers may order anything to pay at the handover (comandes's UNPAID_ORDER_CEILING).
+    unpaidOrderLimits: { maxOpenOrders: 10, maxTotalCents: 100_000 },
     seller: MOCK_SELLER,
     notices: {
       ageRestriction: 'No venem alcohol a menors de 18 anys.',

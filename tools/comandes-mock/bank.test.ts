@@ -376,3 +376,25 @@ test('the same Idempotency-Key replays a Bizum request instead of sending anothe
   const order = valueOf(await client.getOrder({ eventId, orderId: created.order.id, auth: created.token }));
   assert.equal(order.payments.filter((payment) => payment.method === 'customerPhone' && payment.bizumRequest === true).length, 1);
 });
+
+test('switched to pay at the handover with the bank’s page still open: the try is cancelled, and its money, if it comes, pays the order', async () => {
+  const { order, token, redirect } = await placeOnRedsys();
+  assert.ok(redirect !== undefined);
+  const placed = valueOf(await client.payOrderAtHandover({ eventId, orderId: order.id, customerToken: token }));
+  assert.deepEqual([placed.status, placed.paymentChoice, placed.payments.at(-1)?.status], ['placed', 'atHandover', 'cancelled']);
+  const back = await fetch(redirect.url, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'action=ok' });
+  assert.equal(back.status, 303);
+  const paid = await orderWhen(order.id, token, (read) => read.paymentState === 'paid');
+  assert.deepEqual([paid.status, paid.number], ['placed', placed.number], 'paid, the same number');
+});
+
+test('an order to pay at the handover is paid on the bank’s page or with Bizum while it’s being made', async () => {
+  const created = valueOf(await client.createOrder({ eventId, order: { ...(await birraNow()), paymentChoice: 'atHandover' }, idempotencyKey: key() }));
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  const redirect = valueOf(await client.createPaymentRedirect({ eventId, orderId: created.order.id, customerToken: token, idempotencyKey: key(), returnUrl: RETURN }));
+  assert.equal(redirect.amountCents, 500);
+  const asked = valueOf(await client.requestBizumPayment({ eventId, orderId: created.order.id, customerToken: token, idempotencyKey: key(), phone: '+34700000000', returnUrl: RETURN }));
+  assert.equal(asked.outcome, 'sent');
+  await orderWhen(created.order.id, token, (read) => read.paymentState === 'paid');
+});

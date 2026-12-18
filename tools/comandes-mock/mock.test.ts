@@ -158,7 +158,7 @@ test('the reads parse with the client: the event, the menu, the tables', async (
   assert.equal(problemCode(await client.getEvent({ eventId: 'evt_other' })), 'notFound');
 });
 
-test('paying at handover: placed with a number, a new customer, then the unpaid limit', async () => {
+test('paying at handover: placed with a number, a new customer, as many as they want under the ceiling', async () => {
   const first = valueOf(await place(await birraOrder()));
   assert.equal(first.order.status, 'placed');
   assert.equal(first.order.number, 1);
@@ -166,13 +166,117 @@ test('paying at handover: placed with a number, a new customer, then the unpaid 
   assert.equal(first.order.money.dueCents, 250);
   const token = first.customer?.token;
   assert.ok(token !== undefined);
-  assert.equal(problemCode(await place(await birraOrder(), token)), 'unpaidLimitReached');
-  assert.equal(problemCode(await place(await birraOrder({}, 13))), 'unpaidLimitReached');
+  const second = valueOf(await place(await birraOrder({}, 13), token));
   const mine = valueOf(await client.listOrders({ eventId, auth: token }));
-  assert.deepEqual(
-    mine.items.map((order) => order.id),
-    [first.order.id],
-  );
+  assert.deepEqual(mine.items.map((order) => order.id).toSorted(), [first.order.id, second.order.id].toSorted());
+  await control('event', { unpaidOrderLimits: { maxOpenOrders: 2, maxTotalCents: 100_000 } });
+  assert.equal(problemCode(await place(await birraOrder(), token)), 'unpaidLimitReached');
+});
+
+test('an order left unpaid switched to pay at the handover: the same order, placed with its number, once', async () => {
+  const created = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' })));
+  const token = created.customer?.token;
+  assert.ok(token !== undefined);
+  const switchIt = () => client.payOrderAtHandover({ eventId, orderId: created.order.id, customerToken: token });
+  // It works while ordering is paused.
+  await control('event', { paused: true });
+  const placed = valueOf(await switchIt());
+  assert.equal(placed.id, created.order.id);
+  assert.deepEqual([placed.status, placed.paymentChoice, placed.paymentState, placed.number, placed.expiresAt], ['placed', 'atHandover', 'unpaid', 1, undefined]);
+  assert.deepEqual(placed.payments.map((payment) => payment.status), ['cancelled']);
+  assert.deepEqual(valueOf(await switchIt()), placed, 'a repeat gives it back as it is');
+  // It never expires: expireAfterMs is 300 here.
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.equal(valueOf(await client.getOrder({ eventId, orderId: placed.id, auth: token })).status, 'placed');
+  await control('event', { paused: false });
+  const gone = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' }), token));
+  await control(`orders/${gone.order.id}/expire`);
+  assert.equal(problemCode(await client.payOrderAtHandover({ eventId, orderId: gone.order.id, customerToken: token })), 'invalidTransition');
+  const last = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' }), token));
+  await control('event', { open: false });
+  assert.equal(problemCode(await client.payOrderAtHandover({ eventId, orderId: last.order.id, customerToken: token })), 'eventNotOpen');
+  assert.equal(problemCode(await client.payOrderAtHandover({ eventId, orderId: 'ord_other', customerToken: token })), 'notFound');
+});
+
+test('payFirst: an order to pay at the handover is held until it’s paid, or a member lets it through', async () => {
+  assert.deepEqual(valueOf(await client.getEvent({ eventId })).payFirst, { mode: 'above', aboveCents: 5000 }, 'comandes’s default, as on its staging');
+  await control('event', { payFirst: null });
+  assert.equal(valueOf(await client.getEvent({ eventId })).payFirst, undefined, 'an older comandes: nothing said, never');
+  await control('event', { payFirst: { mode: 'above', aboveCents: 500 } });
+  assert.deepEqual(valueOf(await client.getEvent({ eventId })).payFirst, { mode: 'above', aboveCents: 500 });
+  const small = valueOf(await place(await birraOrder({}, 2)));
+  assert.equal(small.order.hold, undefined, 'over it, not at it');
+  // What their other orders owe counts too: the same small order is held for a phone that owes 5 € already.
+  const second = valueOf(await place(await birraOrder(), small.customer?.token));
+  assert.ok(second.order.hold !== undefined);
+  // Only cards: nothing to prepare, never held.
+  const card = await menuEntry('Cartró normal');
+  const cardVariant = card.variants[0];
+  assert.ok(cardVariant !== undefined);
+  const cards = await birraOrder({ lines: [{ kind: 'menuEntry', menuEntryId: card.id, variantId: cardVariant.id, optionIds: [], quantity: 1 }], expectedTotalCents: cardVariant.priceCents });
+  assert.equal(valueOf(await place(cards)).order.hold, undefined);
+  const held = valueOf(await place(await birraOrder({}, 3)));
+  assert.ok(held.order.hold !== undefined);
+  assert.deepEqual([held.order.status, held.order.number], ['placed', 4]);
+  const at = `orders/${held.order.id}`;
+  const now = async (orderId: string) => valueOf(await client.getOrder({ eventId, orderId, auth: MOCK_SECRET_KEY }));
+  await control(`${at}/ready`);
+  assert.equal((await now(held.order.id)).status, 'placed', 'nobody prepares it');
+  await control(`${at}/taken`);
+  assert.equal((await now(held.order.id)).lines.some((line) => line.kind !== 'unknown' && line.taken !== undefined), false, 'nor brings it');
+  await control(`${at}/pay`);
+  const paid = await now(held.order.id);
+  assert.deepEqual([paid.paymentState, paid.hold], ['paid', undefined], 'it goes by itself');
+  assert.ok(paid.releasedAt !== undefined, 'let through by its payment: «Pagada» is a step (comandes 4e997f2)');
+  // A member holds one, and lets it through.
+  await control(`orders/${small.order.id}/hold`);
+  assert.equal((await now(small.order.id)).hold?.memberId, MOCK_MEMBER_ID);
+  await control(`orders/${small.order.id}/release`);
+  const released = await now(small.order.id);
+  assert.deepEqual([released.paymentState, released.hold, released.releasedAt], ['unpaid', undefined, undefined], 'let go within a minute: a slip undone, no trace');
+});
+
+test('askCashAmount (comandes 21f4993): always by default; a manager’s switch is read live, with an event.updated', async () => {
+  assert.equal(valueOf(await client.getEvent({ eventId })).askCashAmount, 'always');
+  const publicEvents: PublicStreamEvent[] = [];
+  const publicStream = streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  await until(() => publicEvents.length === 1);
+  for (const value of ['afterOrdering', 'never', 'always'] as const) {
+    await control('event', { askCashAmount: value });
+    assert.equal(valueOf(await client.getEvent({ eventId })).askCashAmount, value);
+  }
+  await until(() => publicEvents.filter((event) => event.type === 'event.updated').length === 3);
+  publicStream.close();
+});
+
+test('a held pickup is on no ready board, nor brought, until it’s let through', async () => {
+  await control('event', { payFirst: { mode: 'always', aboveCents: 3000 } });
+  const held = valueOf(await place(await birraOrder()));
+  assert.ok(held.order.hold !== undefined);
+  const publicEvents: PublicStreamEvent[] = [];
+  const publicStream = streamEvent({ eventId, handlers: { onEvent: (event) => publicEvents.push(event) } });
+  await until(() => publicEvents.length === 1);
+  const snapshot = publicEvents[0];
+  assert.ok(snapshot?.type === 'snapshot');
+  assert.deepEqual(snapshot.readyBoard, { ready: [], preparing: [] });
+  await control(`orders/${held.order.id}/release`);
+  await until(() => publicEvents.some((event) => event.type === 'ready_board.updated' && event.change.kind === 'preparing'));
+  publicStream.close();
+});
+
+test('how the customer means to pay at the handover: with the order, with the switch, or later, until it’s paid', async () => {
+  const placed = valueOf(await place(await birraOrder({ handoverPayment: { method: 'cash', cashCents: 2000 } })));
+  assert.deepEqual(placed.order.handoverPayment, { method: 'cash', cashCents: 2000 });
+  const token = placed.customer?.token;
+  assert.ok(token !== undefined);
+  const say = (orderId: string, handoverPayment: { method: 'card' } | null = { method: 'card' }) => client.setHandoverPayment({ eventId, orderId, customerToken: token, handoverPayment });
+  assert.deepEqual(valueOf(await say(placed.order.id)).handoverPayment, { method: 'card' });
+  assert.equal(valueOf(await say(placed.order.id, null)).handoverPayment, undefined, 'taken back');
+  await control(`orders/${placed.order.id}/pay`);
+  assert.equal(problemCode(await say(placed.order.id)), 'invalidTransition');
+  const now = valueOf(await place(await birraOrder({ paymentChoice: 'payNow' }), token));
+  const switched = valueOf(await client.payOrderAtHandover({ eventId, orderId: now.order.id, customerToken: token, handoverPayment: { method: 'cash' } }));
+  assert.deepEqual(switched.handoverPayment, { method: 'cash' });
 });
 
 test('paying now: awaiting payment with a client secret, then placed with its number once paid', async () => {

@@ -13,6 +13,9 @@ import { useFakeStripe } from './g-fake-stripe.ts';
 import { Bar, type Placed } from './h-support.ts';
 import { API, CLOUD, MOCK, PLAYER, REAL_STRIPE, SHOTS, comandesHint } from './stack.ts';
 
+/** «Com pagues?»'s «Efectiu»: paying in cash when it's handed over. */
+const cash = (page: Page) => page.getByTestId('pay-choices').getByRole('radio', { name: 'Efectiu' });
+
 const PHONES = [
   { name: '390', viewport: { width: 390, height: 844 } },
   { name: '360', viewport: { width: 360, height: 780 } },
@@ -336,7 +339,7 @@ for (const { name, viewport, motion } of RUNS) {
       await expect(sheetTitle(page)).toHaveText('Cistella');
       await expect(page.getByTestId('cart-screen')).toContainText('A la taula B3');
       await page.getByTestId('card-form').locator('input[name="number"]').fill('4242424242424242');
-      await expect(orderButton(page)).toHaveText(/Demana i paga 21,00/u);
+      await expect(orderButton(page)).toHaveText(/Demanar i pagar\s*21,00/u);
       await page.waitForTimeout(400);
       await shot(page, `${tag}22-cistella-pay-now`);
       await orderButton(page).tap();
@@ -397,7 +400,7 @@ for (const { name, viewport } of PHONES) {
     test.use({ viewport });
     test.skip(REAL_STRIPE, 'fake payments (the sandbox run is the last test)');
 
-    test('«Repeteix», paid at handover, then the unpaid limit; a card under 0,50 €; a price changing with the Cistella open; paused, resumed, closed', async ({ context }) => {
+    test('«Repeteix», paid at handover, as many times as they want; a card under 0,50 €; a price changing with the Cistella open; paused, resumed, closed', async ({ context }) => {
       const water = await bar.entry('Aigua');
       const first = await bar.place([{ entry: water, quantity: 2 }], { token: null });
       for (const step of ['pay', 'ready', 'handed-over']) await bar.step(first.order.id, step);
@@ -407,9 +410,9 @@ for (const { name, viewport } of PHONES) {
       await page.locator('#bar-tab-orders').tap();
       await page.getByTestId('past-order').first().getByRole('button', { name: 'Repeteix' }).tap();
       await expect(sheetTitle(page)).toHaveText('Cistella');
-      await page.getByText('En rebre-ho', { exact: true }).tap();
+      await cash(page).tap();
       await page.getByText('A la barra', { exact: true }).tap();
-      await expect(orderButton(page)).toHaveText(/Demana · 3,00/u);
+      await expect(orderButton(page)).toHaveText(/Demanar i pagar\s*3,00.€ en recollir-la/u);
       await shot(page, '30-repeat-pay-later');
       await orderButton(page).tap();
       await expect(sheetTitle(page)).toHaveText(/^Comanda \d+$/u);
@@ -417,28 +420,28 @@ for (const { name, viewport } of PHONES) {
       await page.waitForTimeout(600);
       await shot(page, '31-placed-unpaid');
 
-      // One order already to pay at the bar: the next can't wait for its payment too (unpaidOrderLimits: 1).
+      // One order already to pay at the bar: the next can wait for its payment too.
       await page.locator('.drawer--bar .sheet__back').tap();
       await page.locator('#bar-tab-menu').tap();
       await row(page, 'Aigua').getByRole('button', { name: 'Afegir Aigua' }).tap();
       await cartBar(page).tap();
-      await expect(page.getByText('Ja en tens una per pagar')).toBeVisible();
-      await page.getByText('Ja en tens una per pagar').scrollIntoViewIfNeeded();
-      await expect(orderButton(page)).toHaveText(/Demana i paga 1,50/u);
+      // The way last used is picked again (D500; the user, 18 Dec).
+      await expect(cash(page)).toBeChecked();
+      await expect(orderButton(page)).toHaveText(/Demanar i pagar\s*1,50.€ en recollir-la/u);
       await page.waitForTimeout(900);
-      await shot(page, '32-unpaid-limit');
+      await shot(page, '32-second-unpaid');
 
-      // A card patched to 0,40 €: under Stripe's minimum, «Ara» can't, «En rebre-ho» can (once the unpaid one is paid).
-      await bar.step((await mockOrders()).find((o) => o.status === 'placed')?.id ?? '', 'pay');
+      // A card patched to 0,40 €: under Stripe's minimum, «Targeta» can't, paying later can.
       const special = await entryId('Cartró especial');
       await control(`entries/${special.id}`, { prices: { variants: [{ variantId: special.variantId, priceCents: 40 }] } });
       await page.locator('.drawer--bar .sheet__back').tap();
       await row(page, 'Aigua').getByRole('button', { name: 'Treure Aigua' }).tap();
       await row(page, 'Cartró especial').getByRole('button', { name: 'Afegir Cartró especial' }).tap();
       await cartBar(page).tap();
-      await expect(page.getByTestId('cart-screen')).toContainText('Amb targeta, mínim 0,50 €');
-      await page.getByText('En rebre-ho', { exact: true }).scrollIntoViewIfNeeded();
-      await expect(orderButton(page)).toHaveText(/Demana · 0,40/u);
+      await expect(page.getByTestId('cart-screen')).toContainText('Amb el mòbil, mínim 0,50 €. Tria efectiu o datàfon.');
+      await cash(page).scrollIntoViewIfNeeded();
+      await expect(cash(page)).toBeChecked();
+      await expect(orderButton(page)).toHaveText(/Demanar i pagar\s*0,40.€ en recollir-la/u);
       await page.waitForTimeout(900);
       await shot(page, '33-amount-too-low');
 
@@ -473,7 +476,7 @@ test('the ready moment waits for a landing’s quiet window (the live demo lands
   await corner(page).tap();
   await row(page, 'Aigua').getByRole('button', { name: 'Afegir Aigua' }).tap();
   await cartBar(page).tap();
-  await page.getByText('En rebre-ho', { exact: true }).tap();
+  await cash(page).tap();
   await page.getByText('A la barra', { exact: true }).tap();
   // A demo keeps its own data, so where the player is is picked here: B3 on the map (D499: a pickup says it too).
   await page.getByTestId('destination-line').tap();

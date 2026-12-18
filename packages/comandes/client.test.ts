@@ -519,3 +519,36 @@ test('paymentProviderChanged and rateLimited come back typed; a reason it does n
   const limited = await problemFor({ type: 'x', title: 'Too many', status: 429, code: 'rateLimited', retryAfterSeconds: 14 }, 429);
   assert.ok(limited.kind === 'problem' && limited.problem.code === 'rateLimited' && limited.problem.retryAfterSeconds === 14);
 });
+
+test('payOrderAtHandover posts with the token, with no body unless they said how they pay; setHandoverPayment puts it', async () => {
+  const placed = wireOrder({ paymentChoice: 'atHandover', hold: { at: AT, memberId: 'mem_1' }, releasedAt: AT, handoverPayment: { method: 'cash', cashCents: 2000 } });
+  const { client, sent } = clientAnswering(() => json(200, placed));
+  const order = valueOf(await client.payOrderAtHandover({ eventId: 'evt_1', orderId: 'ord_1', customerToken: TOKEN }));
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt_1/orders/ord_1/pay-at-handover');
+  assert.equal(nth(sent, 0).method, 'POST');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), `Bearer ${TOKEN}`);
+  assert.equal(nth(sent, 0).body, undefined);
+  assert.deepEqual(order.hold, { at: AT, memberId: 'mem_1' });
+  assert.deepEqual(order.handoverPayment, { method: 'cash', cashCents: 2000 });
+  assert.ok('releasedAt' in order, 'read since comandes 4e997f2: «Pagada» as a step');
+  await client.payOrderAtHandover({ eventId: 'evt_1', orderId: 'ord_1', customerToken: TOKEN, handoverPayment: { method: 'card' } });
+  assert.deepEqual(nth(sent, 1).body, { handoverPayment: { method: 'card' } });
+  await client.setHandoverPayment({ eventId: 'evt_1', orderId: 'ord_1', customerToken: TOKEN, handoverPayment: { method: 'cash' } });
+  await client.setHandoverPayment({ eventId: 'evt_1', orderId: 'ord_1', customerToken: TOKEN, handoverPayment: null });
+  assert.equal(nth(sent, 2).method, 'PUT');
+  assert.equal(nth(sent, 2).url.pathname, '/v1/events/evt_1/orders/ord_1/handover-payment');
+  assert.deepEqual(nth(sent, 2).body, { handoverPayment: { method: 'cash' } });
+  assert.deepEqual(nth(sent, 3).body, { handoverPayment: null }, 'taken back');
+});
+
+test('payFirst and a way to pay this client doesn’t know read without failing; without them an event and an order read as before', async () => {
+  const read = async (extra: Record<string, unknown>) => {
+    const { client } = clientAnswering(() => json(200, { ...publicEvent, ...extra }));
+    return valueOf(await client.getEvent({ eventId: 'evt_1' })).payFirst;
+  };
+  assert.equal(await read({}), undefined);
+  assert.deepEqual(await read({ payFirst: { mode: 'above', aboveCents: 2000 } }), { mode: 'above', aboveCents: 2000 });
+  assert.deepEqual(await read({ payFirst: { mode: 'sometimes', aboveCents: 3000 } }), { mode: 'unknown', aboveCents: 3000 });
+  const { client } = clientAnswering(() => json(200, wireOrder({ handoverPayment: { method: 'bizum', phone: 'x' } })));
+  assert.deepEqual(valueOf(await client.getOrder({ eventId: 'evt_1', orderId: 'ord_1', auth: TOKEN })).handoverPayment, { method: 'unknown' });
+});

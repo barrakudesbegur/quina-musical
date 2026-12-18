@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Order } from '../../../../../../packages/comandes/index.ts';
-import { canCancel, customerIdOf, liveStateOf, mergeOrders, openOrders, ordersSeq, pastOrders, upsertOrder } from '../../../../../player/ordering/logic/orders.ts';
+import { canCancel, customerIdOf, liveStateOf, mergeOrders, openOrders, ordersSeq, paidOffHold, pastOrders, upsertOrder } from '../../../../../player/ordering/logic/orders.ts';
 import { pickPill } from '../../../../../player/ordering/logic/pill.ts';
 import { barBadge, barBadgeLook, barCornerLabel } from '../../../../../player/ordering/logic/corner.ts';
 import { attemptFor, cancelRefusalOf, placeStep, refusalOfProblem } from '../../../../../player/ordering/logic/place.ts';
@@ -157,4 +157,14 @@ test('the menu as the public stream changes it; when a snapshot means reading it
   assert.equal(menuStale({ ...MENU, seq: undefined }, 1, true), false, 'read for this very connection');
   assert.equal(publicResumeSeq(MENU, { ...EVENT, seq: 8 }), 8);
   assert.equal(publicResumeSeq(MENU, { ...EVENT, seq: undefined }), null);
+});
+
+test('held, then paid to a member: the paid moment plays; let through unpaid, or never held, it doesn’t', () => {
+  const paidMoney = { ...order().money, paidCents: order().money.dueCents, balanceCents: 0 };
+  const paid = order({ status: 'placed', money: paidMoney, paymentState: 'paid', releasedAt: '2026-12-27T21:04:00.000Z' });
+  assert.equal(paidOffHold(true, paid), true);
+  assert.equal(paidOffHold(false, paid), false, 'never seen held');
+  assert.equal(paidOffHold(true, order({ status: 'placed' })), false, 'let through unpaid');
+  assert.equal(paidOffHold(true, { ...paid, hold: { at: '2026-12-27T21:00:00.000Z' } }), false, 'still held');
+  assert.equal(paidOffHold(true, { ...paid, status: 'cancelled' }), false);
 });

@@ -298,7 +298,7 @@ test('the pill between the corners: «+ Cartró» with no order, then each momen
 test('a delivery and a pickup: «+1», a part on its way (the alert), and the alert and the pill at 412 px', async ({ browser }) => {
   const birra = await bar.entry('Birra');
   const bikini = await bar.entry('Bikini');
-  // The first paid at the bar (the event allows one unpaid order at a time).
+  // The first paid at the bar.
   const first = await bar.place([{ entry: birra, quantity: 1 }], { token: null, payNow: true });
   await bar.step(first.order.id, 'pay');
   const token = first.customer?.token ?? null;

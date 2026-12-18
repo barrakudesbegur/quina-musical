@@ -41,9 +41,15 @@ export type OrderPushStatus =
    * portem», where to, and «No t'hem vist» when something of it had waited ready a minute (comandes's
    * `broughtAfterWaiting`).
    */
-  | 'brought';
+  | 'brought'
+  /**
+   * A member put it on hold (comandes ADR 0018, 18 Dec): nobody prepares it until it's paid. «La 23: ara passem a
+   * cobrar-te» (a delivery) or «La 23: paga-la a la barra» (a pickup), «Quan estigui pagada, la preparem.» Never why.
+   * One the event's rule held as it was placed says it on the phone's own page instead.
+   */
+  | 'held';
 
-export const ORDER_PUSH_STATUSES: readonly OrderPushStatus[] = Object.freeze(['ready', 'onItsWay', 'cancelled', 'preparing', 'partReady', 'partOnItsWay', 'partWithYou', 'brought']);
+export const ORDER_PUSH_STATUSES: readonly OrderPushStatus[] = Object.freeze(['ready', 'onItsWay', 'cancelled', 'preparing', 'partReady', 'partOnItsWay', 'partWithYou', 'brought', 'held']);
 
 /** «La 12», or «La teva comanda» (UX.md's `orderTitlePending`) while it has no number. */
 function theOrder(number: number | null): string {
@@ -113,6 +119,11 @@ export const ORDER_PUSH_STRINGS = Object.freeze({
   pushBroughtPlace: (place: string, missed: boolean) => `${missed ? "No t'hem vist. " : ''}${upperFirst(place)}${/[.!?…]$/u.test(place) ? '' : '.'}`,
   /** Where to, unknown (the cloud read only the webhook's summary of a place it can't name): the title says it all. */
   pushBroughtSomewhere: 'On ens has dit.',
+  // On hold until it's paid (comandes's words, the player's `heldThere`, `heldAtBar` and `heldThen`): collected where the
+  // order says they are, else paid at the bar.
+  pushHeldThere: (number: number | null) => `${theOrder(number)}: ara passem a cobrar-te`,
+  pushHeldAtBar: (number: number | null) => `${theOrder(number)}: paga-la a la barra`,
+  pushHeldBody: 'Quan estigui pagada, la preparem.',
 });
 
 /** A typed place at the start of a sentence: «vora la porta» → «Vora la porta». */
@@ -185,6 +196,11 @@ export interface OrderPushInput {
   parts?: OrderPushParts;
   /** With `brought`: where to, and «No t'hem vist». */
   brought?: OrderPushBrought;
+  /**
+   * The order says where they are (a delivery, or a pickup with a table or place: packages/comandes
+   * `collectedWhereTheyAre`): a held one is collected there, else paid at the bar. Left out: a delivery's.
+   */
+  whereTheyAre?: boolean;
 }
 
 export interface OrderPushParts {
@@ -223,7 +239,7 @@ export function buildOrderPush(input: OrderPushInput, origin: string, edition: s
   };
 }
 
-function orderPushText({ status, number, handover, parts, brought }: OrderPushInput): { title: string; body: string } {
+function orderPushText({ status, number, handover, parts, brought, whereTheyAre = handover === 'delivery' }: OrderPushInput): { title: string; body: string } {
   const s = ORDER_PUSH_STRINGS;
   const now = pushNames(parts?.now ?? []);
   const later = pushNames(parts?.later ?? []);
@@ -252,6 +268,8 @@ function orderPushText({ status, number, handover, parts, brought }: OrderPushIn
       const body = to === null ? s.pushBroughtSomewhere : to.kind === 'table' ? s.pushBroughtTable(to.label, missed) : s.pushBroughtPlace(to.place, missed);
       return { title: s.pushBroughtTitle(number), body };
     }
+    case 'held':
+      return { title: whereTheyAre ? s.pushHeldThere(number) : s.pushHeldAtBar(number), body: s.pushHeldBody };
     default: {
       const unknown: never = status;
       throw new Error(`no push text for ${String(unknown)}`);

@@ -86,19 +86,57 @@ export const O = {
   nameOptional: 'opcional',
   namePlaceholder: 'El teu nom',
   payTitle: 'Com pagues?',
-  /** «Com pagues?»'s card option (Apple Pay and Google Pay go by their brands' own names, logic/pay-method.ts). */
+  /**
+   * «Com pagues?»'s picture cards (18 Dec, comandes 142fbdc): a name each, in two groups, paid now on the phone and paid
+   * when they get it («Quan la recullis» for a pickup that doesn't say where they are). Bizum's card shows its mark only
+   * (its name for screen readers). Apple Pay and Google Pay go by their brands' own names (logic/pay-method.ts).
+   */
+  payBizum: 'Bizum',
   payCard: 'Targeta',
-  payLater: 'En rebre-ho',
-  /** Under «Com pagues?» while «En rebre-ho» is picked. */
-  payLaterSub: 'Pagues en efectiu o amb targeta quan t’ho donin.',
-  payLaterBusy: 'Ja en tens una per pagar',
-  payLaterOver: (x: string) => `Passa de ${x}: paga-la ara`,
+  payCash: 'Efectiu',
+  payTerminal: 'Datàfon',
+  whenNow: 'Ara, amb el mòbil',
+  whenBrought: 'Quan te la portem',
+  whenCollected: 'Quan la recullis',
+  /** The line in the picked card's panel: where the card is paid, or who has the terminal. */
+  payBankLine: 'A la pàgina segura del banc.',
+  /** The bank's page takes Bizum too when it isn't asked from here. */
+  payBankBothLine: 'Targeta o Bizum, a la pàgina segura del banc.',
+  payStripeLine: 'Apple Pay, Google Pay o targeta, aquí mateix.',
+  payTerminalThere: 'Et portem el datàfon.',
+  payTerminalAtBar: 'Amb targeta, a la barra.',
+  /** Paying now isn't possible under the minimum: the corner chip on «Bizum» and «Targeta». */
+  minimumChip: (x: string) => `Mínim ${x}`,
+  /**
+   * Under it, picked, when the order will be collected before it's prepared (comandes's `payFirst`; checkout.ts
+   * `payFirstNote`): what happens next, after why when it's not every order. As `heldThere` and `heldAtBar`: where the
+   * order says the player is, or at the bar.
+   */
+  firstWeCollect: 'passem a cobrar-te i la preparem.',
+  firstPayAtBar: 'paga-la a la barra i la preparem.',
+  firstBig: (next: string) => `És una comanda gran: ${next}`,
+  firstOwed: (next: string) => `Ja en tens per pagar: ${next}`,
+  firstAlways: (next: string) => `${next.charAt(0).toLocaleUpperCase('ca')}${next.slice(1)}`,
   cardTitle: 'Dades de la targeta',
   stripeNote: 'El pagament el fa Stripe. No guardem la targeta.',
   total: 'Total',
   vatIncluded: 'IVA inclòs',
-  orderPay: (x: string) => `Demana i paga ${x}`,
-  orderLater: (x: string) => `Demana · ${x}`,
+  /**
+   * The one button: what a tap does, and under it how much and how (its words follow «Com pagues?»): «Demanar i pagar» ·
+   * «12,50 € amb Bizum». The amount under the words, so it fits a 320 px phone at 100 € and over too.
+   */
+  orderPay: 'Demanar i pagar',
+  withBizum: 'amb Bizum',
+  withCard: 'amb targeta',
+  /** «Efectiu» and «Datàfon» alike: «12,50 € en rebre-la», a pickup «… en recollir-la». */
+  onDelivery: 'en rebre-la',
+  onPickup: 'en recollir-la',
+  /**
+   * An order left unpaid, «Efectiu» or «Datàfon» picked: the button in its panel sends it to the bar now (its done face
+   * is «Enviada»), to pay when it's brought, or collected.
+   */
+  payLaterDelivery: 'Pagar quan me la portin',
+  payLaterPickup: 'Pagar en recollir-la',
   sending: 'Enviant',
   paying: 'Pagant',
   reconnecting: 'Reconnectant',
@@ -138,10 +176,10 @@ export const O = {
   notOnSale: (name: string) => `${name} ara no es ven: treu-ho per demanar.`,
   paused: 'La barra està plena. Torna-ho a provar d’aquí a uns minuts.',
   resumed: 'Ja pots demanar!',
-  unpaidLimit: 'Ja tens una comanda per pagar. Paga aquesta ara.',
+  unpaidLimit: 'Tens massa comandes per pagar. Paga aquesta ara.',
   // ---- comandes 1c59a49's `amountTooLow` (not in UX.md § 13 yet) ----
-  /** Paying now under Stripe's minimum (`x`: «0,50 €», the refusal's `minimumCents`): «En rebre-ho» is offered. */
-  amountTooLow: (x: string) => `Amb targeta, mínim ${x}. Tria «En rebre-ho».`,
+  /** Paying now under Stripe's minimum (`x`: «0,50 €», the refusal's `minimumCents`): cash or the terminal is offered. */
+  amountTooLow: (x: string) => `Amb el mòbil, mínim ${x}. Tria efectiu o datàfon.`,
   // ---- end of comandes 1c59a49's `amountTooLow` ----
   notOpenYet: 'La barra encara no ha obert.',
   closedNow: 'La barra ha tancat. Gràcies!',
@@ -156,7 +194,7 @@ export const O = {
   cardExpired: 'La targeta ha caducat.',
   cardCvc: 'El CVC no és correcte.',
   payNotDone: 'No s’ha completat el pagament.',
-  retryPay: (x: string) => `Torna-ho a provar · ${x}`,
+  retryPay: (x: string) => `Tornar-ho a provar · ${x}`,
   letItGo: 'Deixa-ho estar',
 
   // ---- 13.7 Orders -----------------------------------------------------------------------------------------------
@@ -174,14 +212,36 @@ export const O = {
   refunded: 'Retornada',
   partRefunded: 'Part retornada',
   stepPlaced: 'Rebuda',
+  /**
+   * An order collected before it's prepared (comandes's `hold`, 4e997f2): its own step after «Rebuda», to come while it's
+   * held, current once paid; then the status says it too, «Pagada» over «La barra ja la prepara.».
+   */
+  stepPaid: 'Pagada',
   stepReady: 'Llesta',
   stepOnTheWay: 'De camí',
   stepDelivered: 'Lliurada',
   stepCollected: 'Recollida',
   statusPaying: 'Pagant…',
-  statusPending: (m: number) => `Pendent de pagar · Caduca d’aquí a ${String(m)} min`,
-  payIt: (x: string) => `Paga · ${x}`,
+  /** The Cistella's note over an order left unpaid (an order's page says it in two lines: `statusPendingOnly`, `rowExpires`). */
+  statusPending: (m: number) => `Falta pagar-la · Caduca d’aquí a ${String(m)} min`,
+  payIt: (x: string) => `Pagar ${x}`,
   statusPlaced: 'La barra ja la prepara.',
+  /**
+   * «Amb què pagaràs?» («Opcional»; comandes 142fbdc; logic/handover-payment.ts): in «Efectiu»'s panel, in the
+   * Cistella and on the order page until it's paid. A tile per note and coin, a tap adds one («×2» on the tile), «−»
+   * takes one back, or «Ho tinc just»; a line says why, then the change.
+   */
+  cashTitle: 'Amb què pagaràs?',
+  cashOptional: 'Opcional',
+  cashExact: 'Ho tinc just',
+  /** A tile's name with its count («20 €, cap. Afegir-ne un»), and its «−». */
+  cashAdd: (x: string, n: number) => `${x}, ${n === 0 ? 'cap' : String(n)}. Afegir-ne un`,
+  cashRemove: (x: string) => `Treure’n un de ${x}`,
+  cashWhy: 'Així et portem el canvi.',
+  /** The live line: «Portes 40 €: et tornem 7,50 €», «Falten 2,50 €», «Just, sense canvi». */
+  cashChange: (brought: string, back: string) => `Portes ${brought}: et tornem ${back}`,
+  cashShort: (x: string) => `Falten ${x}`,
+  cashJust: 'Just, sense canvi',
   statusReadyPickup: (n: number) => `Llesta! Passa a la barra i digues ${theNumber(n)}.`,
   statusReadyDelivery: 'Llesta! Te la portaran.',
   statusTakenTable: (t: string) => `De camí: arriba a la taula ${t}.`,
@@ -286,7 +346,7 @@ export const O = {
   /** `cancelled` by a member or by comandes itself, with no reason to show. */
   statusCancelled: 'Cancel·lada.',
   /** `awaitingPayment` with no expiry known. */
-  statusPendingOnly: 'Pendent de pagar',
+  statusPendingOnly: 'Falta pagar-la',
   /** An order's row in Comandes, its name: «Comanda 23: En marxa. La barra la prepara. Obre-la». */
   orderRowLabel: (title: string, state: string, hint: string | null) => [`${title}: ${sentence(state)}`, ...(hint === null ? [] : [sentence(hint)]), 'Obre-la'].join(' '),
   /** A row's line while the bar makes it (the Order page says «La barra ja la prepara.»). */
@@ -307,19 +367,12 @@ export const O = {
   ordersError: 'No s’han pogut carregar les comandes.',
 
   // ---- P6: paying on Redsys, Bizum first (comandes's words, approved by the user; UX.md § 4.5, § 4.7, § 7.5) ----------
-  /** «Com pagues?»'s card for paying now on a Redsys event, and its sub: Bizum first, or the bank's page. */
-  payNow: 'Paga ara',
-  payNowBizum: 'Bizum o targeta',
-  payNowBank: 'Targeta o Bizum',
-  /** «En rebre-ho»'s sub beside «Paga ara». */
-  payLaterShort: 'Efectiu o targeta',
-  /** The Bizum panel under the cards: its title, the field, the kept number. */
+  /** The Bizum panel under its option: its name (for screen readers), the field, the kept number. */
   bizumTitle: 'Paga amb Bizum',
   bizumPhone: 'El teu mòbil',
   bizumChange: 'Canviar',
   /** «Canviar»'s name for screen readers: what it changes. */
   bizumChangeLabel: 'Canviar el número',
-  bizumHow: 'T’arribarà un avís a l’app del teu banc.',
   bizumKeep: 'El recordarem unes hores en aquest mòbil.',
   bizumKept: 'Recordat unes hores en aquest mòbil.',
   bizumForget: 'Oblida’l',
@@ -330,12 +383,6 @@ export const O = {
   /** Sent again within 20 s of the last request (the user, 17 Dec: «Massa intents» was too strong for a second try). */
   bizumTooSoon: 'Espera uns segons i torna-ho a provar.',
   bizumBadNumber: 'Revisa el número: un mòbil, o amb el prefix si no és d’Espanya.',
-  /** The footer's Bizum button («Pagar 12,50 € amb Bizum»), the card's under it, and where the card is paid. */
-  bizumPay: (x: string) => `Pagar ${x} amb Bizum`,
-  bankCard: 'Pagar amb targeta',
-  bankWhere: 'A la pàgina segura del Banc Sabadell.',
-  /** Under «Demana i paga» on a Redsys event without Bizum from our page. */
-  bankWhereAll: 'Targeta o Bizum, a la pàgina segura del Banc Sabadell.',
   /** Leaving for the bank's page: the busy button, then the veil's title. */
   bankOpening: 'Obrint el banc…',
   bankLeaving: 'Obrint la pàgina del banc…',
@@ -358,6 +405,10 @@ export const O = {
   payFailedTitle: 'No s’ha pogut pagar.',
   bizumLapsed: 'No s’ha acceptat a temps.',
   payStillWaits: 'La comanda encara t’espera.',
+  /** …under the same boxes on an order that's placed already, to pay at the handover. */
+  payPlacedStill: 'Torna-ho a provar, o paga-la després.',
+  /** The bank's page never opened (pay/flow.svelte.ts BANK_OPEN_MS): the veil went by itself. */
+  bankNotOpened: 'No s’ha pogut obrir el banc. Torna-ho a provar.',
   /** Back from the bank's page with `payment=ok`, until comandes says it's paid; after 60 s, the late words and the reference. */
   confirming: 'Confirmant el pagament…',
   lateTitle: 'Encara no ens ha arribat.',

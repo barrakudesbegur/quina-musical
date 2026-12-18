@@ -36,6 +36,8 @@ interface OrderSpec {
   taken?: boolean;
   /** A pickup a member brought at `at` (D497): a delivery `fromPickup`, to B3 or to a typed place. */
   brought?: { at: string; place?: string };
+  /** On hold (comandes ADR 0018): by the event's rule as it was placed, or by a member. */
+  hold?: 'rule' | 'member';
   lines: readonly LineSpec[];
 }
 
@@ -50,8 +52,9 @@ function handoverOf(delivery: boolean, brought: OrderSpec['brought']): Record<st
   return delivery ? { kind: 'delivery', destination: B3 } : { kind: 'pickup', destination: B3 };
 }
 
-function order({ seq, status = 'placed', delivery = false, taken = false, brought, lines }: OrderSpec): Order {
+function order({ seq, status = 'placed', delivery = false, taken = false, brought, hold, lines }: OrderSpec): Order {
   const wire = wireOrder({
+    ...(hold === undefined ? {} : { hold: { at: LATER, ...(hold === 'member' ? { memberId: 'mem_1' } : {}) } }),
     seq,
     status,
     placedAt: PLACED,
@@ -116,7 +119,7 @@ function run(pictures: readonly OrderPicture[], worth: (status: string) => boole
 }
 
 /** A push's words, as the phone shows them, and whether it rings. */
-function said(push: PartPush | null, delivery = false): [string, string, 'ring' | 'quiet'] | null {
+function said(push: PartPush | null, delivery = false, whereTheyAre = delivery): [string, string, 'ring' | 'quiet'] | null {
   if (push === null) return null;
   const message = buildOrderPush(
     {
@@ -125,6 +128,7 @@ function said(push: PartPush | null, delivery = false): [string, string, 'ring' 
       orderId: 'ord_1',
       number: 23,
       handover: delivery ? 'delivery' : 'pickup',
+      whereTheyAre,
       atMs: 0,
       ring: push.ring,
       ...(push.parts ? { parts: push.parts } : {}),
@@ -341,6 +345,8 @@ describe('the webhook’s change (webhooks.md › data.change)', () => {
 
   it('routes: money only is skipped, the last handover and an expiry recorded only, any other change (or none) decided', () => {
     assert.equal(changeRoute(change('order.payment_updated', [])), 'skip');
+    for (const type of ['order.released', 'order.handover_payment_changed', 'order.hold_claimed', 'order.hold_reminded'] as const) assert.equal(changeRoute(change(type, [])), 'skip', type);
+    assert.equal(changeRoute(change('order.held', [])), 'decide');
     assert.equal(changeRoute(change('order.handed_over', ['lin_beer'])), 'record');
     assert.equal(changeRoute(change('order.expired', [])), 'record');
     for (const type of ['order.placed', 'order.ready', 'order.ticket_ready', 'order.ticket_unready', 'order.unready', 'order.taken', 'order.lines_handed_over', 'order.line_removed', 'order.line_given_away', 'order.cancelled', 'unknown'] as const) {
@@ -484,5 +490,37 @@ describe('pushNames', () => {
     assert.equal(pushNames(['Cervesa', 'Bikini', 'Aigua', 'Cafè']), 'Cervesa i 3 més');
     // The cloud's names come counted (countedLineName): pushNames says them as they are.
     assert.equal(pushNames(['2 Estrelles', 'Bikini de pernil']), '2 Estrelles i Bikini de pernil');
+  });
+});
+
+describe('on hold until it’s paid (comandes ADR 0018)', () => {
+  it('a member holds it: rings once, collected where the order says they are, else paid at the bar; let through and held again, again', () => {
+    const pictures = [
+      pictureOfOrder(order({ seq: 1, lines: [beer()] })),
+      pictureOfOrder(order({ seq: 2, hold: 'member', lines: [beer()] })),
+      pictureOfOrder(order({ seq: 3, hold: 'member', lines: [beer()] })),
+      pictureOfOrder(order({ seq: 4, lines: [beer()] })),
+      pictureOfOrder(order({ seq: 5, hold: 'member', lines: [beer()] })),
+    ];
+    const { pushes } = run(pictures);
+    const atBar = ['La 23: paga-la a la barra', 'Quan estigui pagada, la preparem.', 'ring'];
+    assert.deepEqual(pushes.map((push) => said(push, false, false)), [null, atBar, null, null, atBar], 'a pickup that doesn’t say where they are');
+    const there = ['La 23: ara passem a cobrar-te', 'Quan estigui pagada, la preparem.', 'ring'];
+    assert.deepEqual(said(pushes[1] ?? null, false, true), there, 'a pickup with its table');
+    assert.deepEqual(said(run([pictureOfOrder(order({ seq: 1, delivery: true, hold: 'member', lines: [beer()] }))]).pushes[0] ?? null, true), there);
+  });
+
+  it('held by the event’s rule as it was placed: no push (the phone said so as it was ordered), and nothing until it’s let through', () => {
+    assert.deepEqual(run([pictureOfOrder(order({ seq: 1, hold: 'rule', lines: [beer({ readyAt: LATER })] }))]).pushes, [null]);
+  });
+
+  it('from the webhook’s summary alone: its change says a member held it; once read, not again', () => {
+    const held: OrderChange = { type: 'order.held', lineIds: [] };
+    const { pushes } = run([
+      pictureOfSummary('order.updated', summary('placed', { held: true, paymentState: 'unpaid', balanceCents: 600 }), 2, held),
+      pictureOfOrder(order({ seq: 3, hold: 'member', lines: [beer()] })),
+    ]);
+    assert.deepEqual(pushes.map((push) => push?.status ?? null), ['held', null]);
+    assert.deepEqual(run([pictureOfSummary('order.placed', summary('placed', { held: true }), 2)]).pushes, [null], 'held as it was placed');
   });
 });

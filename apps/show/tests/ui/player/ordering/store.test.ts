@@ -95,7 +95,7 @@ test("placing to pay at handover: one request with the cart's lines, the shown t
   assert.equal(s.store.cart.length, 0, 'the cart is the order now');
   assert.equal(s.store.order('ord_9')?.number, 24);
   assert.equal(s.store.placing, null);
-  assert.deepEqual(s.store.checkout, { handover: 'pickup', name: 'Laia', payment: 'atHandover' }, 'the next order starts from these');
+  assert.deepEqual(s.store.checkout, { handover: 'pickup', name: 'Laia' }, 'the next order starts from these');
   const customer = s.fake.streams.filter((x) => x.kind === 'customer');
   assert.equal(customer.at(-1)?.token, TOKEN, "the customer's stream opens with the new token");
 });
@@ -449,27 +449,52 @@ test('a table link opened as the app starts waits for the tables on their way: a
   assert.equal(s.fake.named('listTables').length, 1, 'one reading');
 });
 
-test('the way to pay now (D500): kept on the phone, back after a reload, shared by every page', async () => {
-  const s = await started(setup());
-  assert.equal(s.store.payMethod, null, 'none yet: the default');
-  s.store.setPayMethod('card');
-  assert.equal(s.store.payMethod, 'card');
-  assert.equal(JSON.parse(s.storage.getItem(ORDERING_KEY) ?? '{}').payMethod, 'card');
-  const again = setup({}, { storage: s.storage });
-  assert.equal(again.store.payMethod, 'card', 'the next visit starts on it');
-  again.store.setPayMethod('googlePay');
-  assert.equal(setup({}, { storage: s.storage }).store.payMethod, 'googlePay');
+test('«Com pagues?» starts on the way this phone used last (comandes d857012): a look isn’t a use; «Amb què pagaràs?» goes with its order', async () => {
+  const s = await started(setup({ createOrder: ok({ order: order({ id: 'ord_9', status: 'placed', paymentChoice: 'atHandover', customerId: 'cus_1' }), customer: { customerId: 'cus_1', token: TOKEN, customerProof: PROOF } }) }));
+  assert.equal(s.store.payPick, null, 'the phone’s first order: Bizum, else the first');
+  s.store.setPayPick('terminal');
+  assert.equal(s.store.payPick, 'terminal');
+  assert.equal(JSON.parse(s.storage.getItem(ORDERING_KEY) ?? '{}').payChoice, undefined, 'only looking: nothing kept');
+  assert.equal(setup({}, { storage: s.storage }).store.payPick, null);
+  s.store.usedPay('cash');
+  assert.equal(JSON.parse(s.storage.getItem(ORDERING_KEY) ?? '{}').payChoice, 'cash', 'used: kept');
+  assert.equal(setup({}, { storage: s.storage }).store.payPick, 'cash', 'the next visit starts on it');
+  s.store.setPayPick('bizum');
+  s.store.setPayPick(null);
+  assert.equal(s.store.payPick, 'cash', 'back to the way used last');
+  s.store.setCashDraft({ exact: false, counts: { 2000: 1 } });
+  s.store.add(beer, 2);
+  await s.store.placeOrder({ ...pickup, handoverPayment: { method: 'cash', cashCents: 2000 } });
+  const sent = s.fake.named('createOrder')[0]?.params['order'] as { handoverPayment?: unknown } | undefined;
+  assert.deepEqual(sent?.handoverPayment, { method: 'cash', cashCents: 2000 });
+  const placed = s.store.orders[0]?.id ?? '';
+  assert.deepEqual([s.store.payPick, s.store.cashDraft.counts], ['cash', {}], 'the way stays; the next order starts with no notes said');
+  assert.deepEqual(s.store.cashSaid[placed]?.counts, { 2000: 1 }, 'the order’s page shows the tiles as picked');
+});
+
+test('a manager’s change (`event.updated`): the event is read again, so `askCashAmount` and who takes payments change live', async () => {
+  let ask: 'always' | 'never' | undefined;
+  const s = await started(setup({ getEvent: () => ok({ ...EVENT, ...(ask === undefined ? {} : { askCashAmount: ask }) }) }));
+  assert.equal(s.store.event?.askCashAmount, undefined, 'an older comandes: none (read as always)');
+  ask = 'never';
+  const pub = s.fake.streams.find((x) => x.kind === 'public');
+  assert.ok(pub);
+  const reads = s.fake.named('getEvent').length;
+  pub.handlers.onEvent({ type: 'event.updated', seq: 50, at: '2026-12-27T20:03:00.000Z', event: { status: 'open', customerOrdering: { paused: false } } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(s.fake.named('getEvent').length, reads + 1);
+  assert.equal(s.store.event?.askCashAmount, 'never');
 });
 
 test('«Esborrar dades»: the carts, the customer and its cookie copy go', async () => {
   const cookies = new FakeCookies();
   const s = await started(setup({}, { storage: withToken(), cookies }));
   s.store.add(beer);
-  s.store.setPayMethod('card');
+  s.store.usedPay('card');
   s.store.wipe();
   assert.equal(s.store.customer, null);
   assert.equal(s.store.cart.length, 0);
-  assert.equal(s.store.payMethod, null, 'the way to pay goes too (D500)');
+  assert.equal(s.store.payPick, null, 'the way to pay goes too (D500)');
   assert.equal(s.storage.getItem(ORDERING_KEY), null);
   assert.match(cookies.writes.at(-1) ?? '', /^quina_ct=; Max-Age=0/);
 });
@@ -676,4 +701,68 @@ test("a return from the bank's page survives a reload, and goes once the order i
   assert.equal(s.store.bankReturns['ord_7']?.outcome, 'ok', 'the page’s paid moment reads it first');
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(s.store.bankReturns, {});
+});
+
+test('an order left unpaid sent to the bar to pay at the handover: a lost answer is sent again; the cart goes, its return too, and the next order starts so', async () => {
+  const switched = order({ id: 'ord_7', number: 31, version: 5, customerId: 'cus_1', paymentChoice: 'atHandover' });
+  const s = await started(setup({ createOrder: ok({ order: awaitingWith(bankTry('pay_1', 'pending')), customer: NEW_CUSTOMER }), payOrderAtHandover: [offline, ok(switched)] }));
+  s.store.add(beer, 2);
+  await s.store.placeOrder(payNow, { bank: { returnUrl: RETURN } });
+  s.store.bankReturned('ord_7', 'ko');
+  assert.deepEqual(await s.store.payAtHandover('ord_7', { method: 'card' }), { kind: 'placed' });
+  assert.deepEqual(s.fake.named('payOrderAtHandover').map((call) => call.params['orderId']), ['ord_7', 'ord_7']);
+  assert.deepEqual(s.fake.named('payOrderAtHandover').map((call) => call.params['handoverPayment']), [{ method: 'card' }, { method: 'card' }], '«Datàfon»');
+  assert.equal(s.store.order('ord_7')?.number, 31);
+  assert.deepEqual(s.store.cart, [], 'ordered');
+  assert.deepEqual(s.store.bankReturns, {});
+  assert.equal(s.fake.named('createOrder').length, 1);
+});
+
+test('the switch refused or too late: no answer says so, an order gone is read again, the bar closed reads the event', async () => {
+  const expired = order({ id: 'ord_7', status: 'expired', number: undefined, placedAt: undefined, version: 9, customerId: 'cus_1' });
+  const s = await started(setup({ createOrder: ok({ order: awaitingWith(), customer: NEW_CUSTOMER }), getOrder: ok(expired), payOrderAtHandover: [offline, offline, offline, problem('eventNotOpen', { eventStatus: 'closed' }), problem('invalidTransition')] }));
+  s.store.add(beer, 2);
+  await s.store.placeOrder(payNow);
+  assert.deepEqual(await s.store.payAtHandover('ord_7'), { kind: 'refused', failure: { kind: 'notSent' } });
+  const reads = s.fake.named('getEvent').length;
+  assert.deepEqual(await s.store.payAtHandover('ord_7'), { kind: 'refused', failure: { kind: 'closed' } });
+  assert.equal(s.fake.named('getEvent').length, reads + 1);
+  assert.deepEqual(await s.store.payAtHandover('ord_7'), { kind: 'changed' });
+  assert.equal(s.store.order('ord_7')?.status, 'expired');
+  assert.equal(s.store.cart.length, 1, 'never ordered: the cart stays');
+});
+
+test("«Paga-la ara» on an order placed already: a return from the bank's page is kept until it's paid", async () => {
+  const placed = { id: 'ord_8', status: 'placed', customerId: 'cus_1', paymentChoice: 'atHandover' };
+  const money = { itemsCents: 1000, giveAwayCents: 0, dueCents: 1000, paidCents: 1000, balanceCents: 0, refundedCents: 0, pendingCents: 0, vat: [] };
+  const s = await started(setup({ createOrder: ok({ order: order(placed), customer: NEW_CUSTOMER }), getOrder: [ok(order({ ...placed, version: 2 })), ok(order({ ...placed, version: 3, paymentState: 'paid', money }))] }));
+  s.store.add(beer, 2);
+  await s.store.placeOrder(pickup);
+  s.store.bankReturned('ord_8', 'ok');
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  await s.store.refreshOrder('ord_8');
+  await settle();
+  assert.equal(s.store.bankReturns['ord_8']?.outcome, 'ok', 'still being confirmed');
+  await s.store.refreshOrder('ord_8');
+  await settle();
+  assert.deepEqual(s.store.bankReturns, {});
+});
+
+test('«Com pagaràs?»: shown at once, sent, the order as comandes answers; refused, back to what it was', async () => {
+  const placed = { id: 'ord_8', status: 'placed', customerId: 'cus_1', paymentChoice: 'atHandover' };
+  const said = order({ ...placed, version: 2, handoverPayment: { method: 'card' } });
+  const s = await started(setup({ createOrder: ok({ order: order(placed), customer: NEW_CUSTOMER }), setHandoverPayment: [ok(said), problem('eventNotOpen', { eventStatus: 'closed' })], getOrder: ok(said) }));
+  s.store.add(beer, 2);
+  await s.store.placeOrder(pickup);
+  const kept = s.store.order('ord_8');
+  assert.ok(kept);
+  const saying = s.store.setHandoverPayment('ord_8', { method: 'card' });
+  assert.deepEqual(s.store.handoverPaymentOf(kept), { method: 'card' }, 'at once');
+  assert.deepEqual(await saying, { ok: true });
+  assert.deepEqual(s.fake.named('setHandoverPayment')[0]?.params['handoverPayment'], { method: 'card' });
+  assert.deepEqual(s.store.order('ord_8')?.handoverPayment, { method: 'card' });
+  assert.deepEqual(await s.store.setHandoverPayment('ord_8', { method: 'cash', cashCents: 2000 }), { ok: false, refusal: 'failed' });
+  const now = s.store.order('ord_8');
+  assert.ok(now);
+  assert.deepEqual(s.store.handoverPaymentOf(now), { method: 'card' }, 'what it was');
 });

@@ -43,6 +43,7 @@ import {
   type PublicEvent,
   type PublicStreamEvent,
   type SecretKey,
+  type SentHandoverPayment,
   type Tables,
 } from './schemas.ts';
 import type { EventStreamTuning } from './sse.ts';
@@ -139,6 +140,28 @@ export interface ComandesClient {
   cancelOrder(
     params: EventScoped & { readonly orderId: string; readonly customerToken: CustomerToken; readonly version: number },
   ): Promise<Result<Order>>;
+  /**
+   * `POST /events/{eventId}/orders/{orderId}/pay-at-handover` (ADR 0018): an order awaiting its payment is placed
+   * now, to pay when it's handed over, with its number and the stock it held, maybe on hold (`payFirst`); a bank try
+   * still open is cancelled, and if its money comes anyway it counts (what goes beyond is refunded). Safe to repeat: an order placed or paid meanwhile
+   * comes back as it is. Works while ordering is paused. Refused with `invalidTransition` (expired, cancelled),
+   * `eventNotOpen`, `customerBlocked`, `notFound`, `unpaidLimitReached`.
+   */
+  payOrderAtHandover(
+    params: EventScoped & {
+      readonly orderId: string;
+      readonly customerToken: CustomerToken;
+      /** How they mean to pay, if they said so. */
+      readonly handoverPayment?: SentHandoverPayment;
+    },
+  ): Promise<Result<Order>>;
+  /**
+   * `PUT /events/{eventId}/orders/{orderId}/handover-payment` (ADR 0018): how they mean to pay at the handover (`null`
+   * takes it back), while it's open and paid at the handover. Refused with `invalidTransition`, `eventNotOpen`, `notFound`.
+   */
+  setHandoverPayment(
+    params: EventScoped & { readonly orderId: string; readonly customerToken: CustomerToken; readonly handoverPayment: SentHandoverPayment | null },
+  ): Promise<Result<Order>>;
   /** `POST /events/{eventId}/orders/{orderId}/online-payment`: a PaymentIntent for what the order still owes. */
   createOnlinePayment(
     params: EventScoped & {
@@ -201,7 +224,7 @@ export interface ComandesClient {
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 interface Call {
-  readonly method: 'GET' | 'POST' | 'PATCH';
+  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH';
   readonly path: string;
   readonly query?: URLSearchParams;
   readonly bearer?: string;
@@ -381,6 +404,30 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
           path: `${orderPath(params.eventId, params.orderId)}/cancel`,
           bearer: params.customerToken,
           ifMatch: params.version,
+        },
+        OrderSchema,
+        callOptionsOf(params),
+      ),
+
+    payOrderAtHandover: (params) =>
+      call(
+        {
+          method: 'POST',
+          path: `${orderPath(params.eventId, params.orderId)}/pay-at-handover`,
+          bearer: params.customerToken,
+          ...(params.handoverPayment === undefined ? {} : { body: { handoverPayment: params.handoverPayment } }),
+        },
+        OrderSchema,
+        callOptionsOf(params),
+      ),
+
+    setHandoverPayment: (params) =>
+      call(
+        {
+          method: 'PUT',
+          path: `${orderPath(params.eventId, params.orderId)}/handover-payment`,
+          bearer: params.customerToken,
+          body: { handoverPayment: params.handoverPayment },
         },
         OrderSchema,
         callOptionsOf(params),

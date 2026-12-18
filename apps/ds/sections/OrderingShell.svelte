@@ -191,12 +191,10 @@
   <div class="ds-gallery__grid">
     {#snippet b1()}<Button {...ORDER.add} label={O.add('8,00 €')} />{/snippet}
     {@render cell('ORDER.add: «+», «Afegeix · 8,00 €»', b1)}
-    {#snippet b3()}<Button {...ORDER.pay} label={O.orderPay('7,50 €')} />{/snippet}
-    {@render cell('ORDER.pay: «Demana i paga 7,50 €»', b3)}
+    {#snippet b3()}<Button {...ORDER.pay} label={O.orderPay} sub={`7,50 € ${O.withBizum}`} />{/snippet}
+    {@render cell('ORDER.pay: «Demanar i pagar», how much and how under it («7,50 € amb Bizum», «7,50 € després»)', b3)}
     {#snippet b4()}<Button {...ORDER.pay} label={O.paying} busy />{/snippet}
     {@render cell('ORDER.pay, busy: «Pagant»', b4)}
-    {#snippet b5()}<Button {...ORDER.orderLater} label={O.orderLater('2,50 €')} />{/snippet}
-    {@render cell('ORDER.orderLater: «Demana · 2,50 €», «Pagues en rebre-ho»', b5)}
     {#snippet b6()}<Button {...ORDER.reorder} />{/snippet}
     {@render cell('ORDER.reorder: «Repeteix»', b6)}
     {#snippet b7()}<Button {...ORDER.reorderAgain} />{/snippet}

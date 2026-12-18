@@ -19,6 +19,10 @@
 //   few), so it can't close the order's notification; and since WebKit ignores `tag`, a «ja ho tens tot» would add one
 //   more notification on an iPhone while the player holds the tray. The whole order's handover never pushed either.
 // - Cancelled → rings once.
+// - Put on hold by a member (comandes ADR 0018, 18 Dec: `order.held`, after it was placed) → rings once «La 23: ara passem
+//   a cobrar-te» (a pickup: «paga-la a la barra»), «Quan estigui pagada, la preparem.»; never why. One the event's rule
+//   held as it was placed (no member on its hold) says so on the phone's page as it's ordered: no push. Held again after
+//   it was let through, it rings again.
 // - A pickup a member brings instead (D497, comandes ADR 0014: `order.handover_changed`) → rings once «La 23: te la
 //   portem» («A la taula B3.», «No t'hem vist: a la taula B3.» when something had waited ready a minute: comandes's
 //   `broughtAfterWaiting`). What the member took as they switched it (`POST …/bring` with `take`, the same time) is said
@@ -97,6 +101,10 @@ export interface OrderPicture {
   brought: BroughtPicture | null;
   /** When the latest part still to come was taken (the summary's `takenAt`, or the lines'), else null. */
   takenAt: string | null;
+  /** On hold: nobody prepares it until it's paid (the order's `hold`, the summary's `held`). */
+  held: boolean;
+  /** A member held it (the order's `hold.memberId`; with the summary alone, its change `order.held`). */
+  memberHold: boolean;
 }
 
 /** What the cloud told an order's phones, kept with the order (push-store.ts). */
@@ -109,7 +117,8 @@ export interface PushMemory {
   last: string | null;
   /**
    * What the pushes announced and still holds: `r:<lineId>` ready, `t:<lineId>` on its way, `r:*` the whole order
-   * ready, `t:*` the whole on its way, `t:part` a part on its way (unnamed, from a summary), `b:*` brought (D497).
+   * ready, `t:*` the whole on its way, `t:part` a part on its way (unnamed, from a summary), `b:*` brought (D497), `h:*`
+   * on hold by a member (comandes ADR 0018).
    */
   announced: readonly string[];
 }
@@ -156,6 +165,8 @@ export function pictureOfSummary(type: OrderWebhookType, order: OrderSummary, se
     // The summary has no lines' times: «No t'hem vist» can't be told, so it never blames the player.
     brought: broughtOf(order.handover, false),
     takenAt: order.takenAt ?? null,
+    held: order.held === true,
+    memberHold: order.held === true && change?.type === 'order.held',
   };
 }
 
@@ -198,7 +209,8 @@ export function pictureOfOrder(order: Order): OrderPicture {
   const onItsWay = lines.filter((line) => line.stage === 'onItsWay');
   const takenAt = onItsWay.reduce<string | null>((latest, line) => (line.takenAt !== null && (latest === null || line.takenAt > latest) ? line.takenAt : latest), null);
   const brought = broughtOf(order.handover, broughtAfterWaiting(order));
-  return { seq: order.seq, status: order.status, handover, number: order.number ?? null, taken: onItsWay.length > 0, lines, change: null, brought, takenAt };
+  const held = order.hold !== undefined;
+  return { seq: order.seq, status: order.status, handover, number: order.number ?? null, taken: onItsWay.length > 0, lines, change: null, brought, takenAt, held, memberHold: held && order.hold?.memberId !== undefined };
 }
 
 /** When a line became ready (null: ready, the time not known), or undefined while it's being made (line-progress.ts). */
@@ -235,7 +247,7 @@ function names(lines: readonly PartLine[]): string[] {
 }
 const tokens = (prefix: 'r' | 't', lines: readonly PartLine[]): string[] => lines.map((line) => `${prefix}:${line.id}`);
 const idTokens = (prefix: 'r' | 't', ids: readonly string[]): string[] => ids.map((id) => `${prefix}:${id}`);
-/** A line's token (`r:<lineId>`, `t:<lineId>`), not the whole order's (`r:*`, `t:*`, `b:*`) nor the unnamed part's (`t:part`). */
+/** A line's token (`r:<lineId>`, `t:<lineId>`), not the whole order's (`r:*`, `t:*`, `b:*`, `h:*`) nor the unnamed part's (`t:part`). */
 const isLineToken = (token: string): boolean => !token.endsWith(':*') && token !== 't:part';
 const tokenLine = (token: string): string => token.slice(2);
 
@@ -246,6 +258,8 @@ const GONE_CHANGES: ReadonlySet<OrderChange['type']> = new Set(['order.ticket_un
 function noticeOf(p: OrderPicture): Notice | null {
   if (p.status === 'cancelled') return { status: 'cancelled', announces: [] };
   if (p.status !== 'placed' && p.status !== 'ready') return null;
+  // On hold by a member: what the phone was told is cut short; nothing else is news until it's paid or let through.
+  if (p.held) return p.memberHold && p.status === 'placed' ? { status: 'held', announces: ['h:*'] } : null;
   // A brought pickup says so until a member takes something after the switch (`b:*`, once): what was taken with the
   // switch, or got ready since (the member brings it), is in its words already.
   if (p.brought !== null && !(p.takenAt !== null && p.takenAt > p.brought.at)) return { status: 'brought', brought: p.brought.words, announces: ['b:*'] };
@@ -295,6 +309,7 @@ function stillTrue(p: OrderPicture, announced: readonly string[]): string[] {
     if (token === 't:*') return p.lines === null ? p.status === 'ready' && p.handover === 'delivery' && p.taken : allOnItsWay(p.lines);
     if (token === 't:part') return p.handover === 'delivery' && p.taken;
     if (token === 'b:*') return p.brought !== null;
+    if (token === 'h:*') return p.held;
     return null;
   };
   return announced.filter((token) => {
@@ -331,7 +346,8 @@ function madeNotReady(p: OrderPicture, announced: readonly string[]): boolean {
   }
   const making = new Set(p.lines.filter((line) => line.stage === 'making').map((line) => line.id));
   return announced.some((token) => {
-    if (token === 't:part') return false;
+    // An unnamed part, and a hold (nothing of it was ever said to be ready), are no «ready» to take back.
+    if (token === 't:part' || token === 'h:*') return false;
     return token.endsWith(':*') ? making.size > 0 && p.status === 'placed' : making.has(token.slice(2));
   });
 }

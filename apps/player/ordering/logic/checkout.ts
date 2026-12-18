@@ -3,10 +3,9 @@
 // what a refusal from comandes shows, what Stripe's answer means, a cart line's problem and its one-tap fix, and the
 // order this cart already placed and still has to pay (paying it again, never placing a second one).
 import {
-  canPayAtHandover,
   countedLineName,
-  openUnpaidBalances,
   showsVariants,
+  startsOnHold,
   type HandoverInput,
   type MenuEntry,
   type Order,
@@ -20,7 +19,7 @@ import { sameLine, type CartLine, type CartLineView } from './cart.ts';
 import { euro } from './money.ts';
 import type { CheckoutChoices } from './persist.ts';
 import type { OrderRefusal } from './place.ts';
-import type { PayMethod, WalletKind } from './pay-method.ts';
+import { CARD_MINIMUM_CENTS, type PayMethod, type WalletKind } from './pay-method.ts';
 import type { Destination } from './table.ts';
 
 export type HandoverChoice = CheckoutChoices['handover'];
@@ -40,65 +39,49 @@ export function handoverInput(choice: HandoverChoice, destination: Destination |
   return choice === 'pickup' ? { kind: 'pickup', destination } : { kind: 'delivery', destination };
 }
 
-/** Why «En rebre-ho» can't be picked now: an unpaid order is already open, or the total is over the limit. */
-export type LaterBlock = { readonly kind: 'openUnpaid' } | { readonly kind: 'over'; readonly maxCents: number };
-
-/** Stripe's smallest card payment in EUR, as comandes refuses below it (`amountTooLow`, comandes 1c59a49). */
-export const CARD_MINIMUM_CENTS = 50;
-
 /** «Com pagues?»: the options shown, and why one can't be picked now. */
 export interface PayOptions {
   /** Paying now: someone takes payments (Stripe: Apple Pay, Google Pay, «Targeta»; Redsys: Bizum and the bank's page). */
   readonly now: boolean;
   /** Paying now is disabled: the total is under the card minimum («Amb targeta, mínim 0,50 €»). */
   readonly nowMinimumCents: number | null;
-  /** «En rebre-ho»: the event allows unpaid orders. */
+  /** «Efectiu» and «Datàfon»: the event takes orders to pay at the handover (any order: its ceiling is comandes's to say). */
   readonly later: boolean;
-  readonly laterBlock: LaterBlock | null;
 }
 
 /** What comandes said that this phone's own lists may not know yet. */
 export interface PayRefusals {
-  /** `unpaidLimitReached`. */
-  readonly laterRefused: boolean;
   /** `amountTooLow`'s minimum. */
   readonly minimumCents: number | null;
 }
 
-export const NO_REFUSALS: PayRefusals = Object.freeze({ laterRefused: false, minimumCents: null });
+export const NO_REFUSALS: PayRefusals = Object.freeze({ minimumCents: null });
 
-/** The payment options for an order of `totalCents` (`way`: who takes «Paga ara», logic/bank-pay.ts). */
-export function payOptions(event: PublicEvent | null, orders: readonly Order[], totalCents: number, refusals: PayRefusals = NO_REFUSALS, way: PayWay = payWay(event, false)): PayOptions {
+/** The payment options for an order of `totalCents` (`way`: who takes paying now, logic/bank-pay.ts). */
+export function payOptions(event: PublicEvent | null, totalCents: number, refusals: PayRefusals = NO_REFUSALS, way: PayWay = payWay(event, false)): PayOptions {
   const now = way.kind !== 'none';
   const minimum = Math.max(CARD_MINIMUM_CENTS, refusals.minimumCents ?? 0);
   const nowMinimumCents = now && totalCents > 0 && totalCents < minimum ? minimum : null;
-  const limits = event?.unpaidOrderLimits;
-  if (limits === undefined || limits.maxOpenOrders === 0) return { now, nowMinimumCents, later: false, laterBlock: null };
-  const balances = openUnpaidBalances(orders);
-  if (refusals.laterRefused || balances.length >= limits.maxOpenOrders) return { now, nowMinimumCents, later: true, laterBlock: { kind: 'openUnpaid' } };
-  if (!canPayAtHandover(limits, balances, totalCents)) return { now, nowMinimumCents, later: true, laterBlock: { kind: 'over', maxCents: limits.maxTotalCents } };
-  return { now, nowMinimumCents, later: true, laterBlock: null };
+  return { now, nowMinimumCents, later: (event?.unpaidOrderLimits.maxOpenOrders ?? 0) > 0 };
 }
 
-/** The reason under a disabled «En rebre-ho». */
-export function laterBlockText(block: LaterBlock): string {
-  switch (block.kind) {
-    case 'openUnpaid':
-      return O.payLaterBusy;
-    case 'over':
-      return O.payLaterOver(euro(block.maxCents));
-    default:
-      return block satisfies never;
-  }
-}
-
-/** The way to pay shown chosen: the player's last choice while it's allowed, else the other; null: neither is. */
-export function shownPayment(choice: PaymentChoice, options: PayOptions): PaymentChoice | null {
-  const laterOk = options.later && options.laterBlock === null;
-  const nowOk = options.now && options.nowMinimumCents === null;
-  if (choice === 'atHandover' && laterOk) return 'atHandover';
-  if (nowOk) return 'payNow';
-  return laterOk ? 'atHandover' : null;
+/**
+ * Said under the cards, «Efectiu» or «Datàfon» picked, before ordering when the order will be collected before it's prepared (comandes's
+ * `payFirst`, packages/comandes `startsOnHold`: with what this phone's other orders still owe), or null. Never for only
+ * bingo cards: comandes holds no order with nothing to prepare. `collectedThere`: the order says where the player is
+ * (packages/comandes `collectedWhereTheyAre`; a new one always does). «És una comanda gran: …» when it's big by itself,
+ * «Ja en tens per pagar: …» when it's what's owed already, and only what happens next on a night every one waits.
+ */
+export function payFirstNote(
+  event: Pick<PublicEvent, 'payFirst'> | null,
+  order: { readonly totalCents: number; readonly openUnpaidBalances: readonly number[]; readonly onlyCards: boolean },
+  collectedThere: boolean,
+): string | null {
+  const policy = event?.payFirst;
+  if (order.onlyCards || !startsOnHold(policy, order)) return null;
+  const next = collectedThere ? O.firstWeCollect : O.firstPayAtBar;
+  if (policy?.mode === 'always') return O.firstAlways(next);
+  return startsOnHold(policy, { totalCents: order.totalCents, openUnpaidBalances: [] }) ? O.firstBig(next) : O.firstOwed(next);
 }
 
 // ---- paying ------------------------------------------------------------------------------------------------------
@@ -115,6 +98,12 @@ export type PayFailure =
   | { readonly kind: 'stripe'; readonly message: string }
   /** No answer from comandes for the payment («Torna-ho a provar»). */
   | { readonly kind: 'notSent' }
+  /** The bank's page never opened: the veil went by itself. */
+  | { readonly kind: 'bankNotOpened' }
+  /** Switching to pay at the handover (logic/pay-later.ts): the bar is closed, this phone can't order, too many unpaid. */
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'blocked' }
+  | { readonly kind: 'unpaidLimit' }
   | { readonly kind: 'failed' };
 
 export function failureText(failure: PayFailure): string {
@@ -133,6 +122,14 @@ export function failureText(failure: PayFailure): string {
       return failure.message;
     case 'notSent':
       return O.notSent;
+    case 'bankNotOpened':
+      return O.bankNotOpened;
+    case 'closed':
+      return O.closed;
+    case 'blocked':
+      return O.blocked;
+    case 'unpaidLimit':
+      return O.unpaidLimit;
     case 'failed':
       return O.failed;
     default:
@@ -276,7 +273,7 @@ export type Missing = 'place' | 'line';
 export type PayAction =
   /**
    * Can't order now: why, or what to do first («Digues on ets», «Sense connexió»), and the action with its amount as
-   * `sub` («Demana i paga 7,50 €»). Still tappable (`aria-disabled`, never `disabled`: 4 Dec, the user: "when i click
+   * `sub` («7,50 € amb targeta»). Still tappable (`aria-disabled`, never `disabled`: 4 Dec, the user: "when i click
    * paga, if there's a mistake it should scroll to the wrong inputs"): a tap shakes it, and with `missing` it shows
    * what's wrong above (scrolls to it, focuses it, rings it).
    */
@@ -286,8 +283,11 @@ export type PayAction =
   | { readonly kind: 'go'; readonly label: string; readonly sub: string | null }
   /** Stripe.js didn't load: «Torna-ho a provar · 7,50 €» loads it again. */
   | { readonly kind: 'reload'; readonly label: string }
-  /** Waiting: Stripe loading or the wallets answering (`label` with the amount), or the order on its way («Pagant»). */
-  | { readonly kind: 'busy'; readonly label: string }
+  /**
+   * Waiting: Stripe loading or the wallets answering (its words and their amount, `sub`), or the order on its way
+   * («Pagant»).
+   */
+  | { readonly kind: 'busy'; readonly label: string; readonly sub?: string | null }
   | { readonly kind: 'done'; readonly label: string };
 
 export interface ActionInput {
@@ -301,26 +301,42 @@ export interface ActionInput {
   readonly orderable: boolean;
   /** A card line can't be ordered now («Treu el cartró per demanar»). */
   readonly cardIssue: boolean;
+  /** Paying now or at the handover (for an order left unpaid, `atHandover` sends it to the bar now); null: neither can. */
   readonly payment: PaymentChoice | null;
   /** The handover can be sent: somewhere saved, for «Te la portem» and «A la barra» alike (D499). */
   readonly handoverReady: boolean;
   /** Seconds the button still waits after `rateLimited`. */
   readonly waitS: number;
+  /** Who takes a payment now (logic/bank-pay.ts `payWay`). */
+  readonly way: PayWay;
+  /** Stripe.js, where Stripe takes it. */
   readonly stripe: StripeState;
   /** How the player pays now (logic/pay-method.ts `shownMethod`); null while the wallets haven't answered. */
   readonly method: PayMethod | null;
   /** What the button names: the cart's total, or what the placed order owes. */
   readonly totalCents: number;
+  /** The Cistella orders («Demanar i pagar»); an order's page pays what's placed («Pagar»). */
+  readonly page: 'cart' | 'order';
+  /** Paid when it's handed over: «en rebre-la» (a delivery) or «en recollir-la» (a pickup). */
+  readonly handover: 'delivery' | 'pickup';
+  /**
+   * Bizum again on an order's page: `retry` after a failed or lapsed request («Tornar-ho a provar»), `resend` while one
+   * waits («Tornar a enviar»); null: the first time.
+   */
+  readonly again?: 'retry' | 'resend' | null;
 }
 
 /** What can keep the order button from ordering, whatever takes the payment. */
 type BlockInput = Pick<ActionInput, 'online' | 'block' | 'menuReady' | 'cardIssue' | 'orderable' | 'payment' | 'handoverReady' | 'waitS'>;
 
-/** Why the button can't order now (`label`, what a tap would do, as its sub), or null. An order placed (`unpaid`) has its choices made. */
+/**
+ * Why the button can't order now (`label`, what a tap would do, as its sub), or null. An order placed (`unpaid`) has its
+ * choices made, and a paused bar still takes its payment, or takes it to pay at the handover.
+ */
 function blockOf(input: BlockInput, unpaid: boolean, label: string | null): PayAction | null {
   const blocked = (why: string, missing: Missing | null = null): PayAction => ({ kind: 'blocked', label: why, sub: label, missing });
   if (!input.online) return blocked(O.noConnection);
-  if (input.block !== null) return blocked(O.cantOrderNow);
+  if (input.block !== null && !(unpaid && input.block.kind === 'orderingPaused')) return blocked(O.cantOrderNow);
   if (!unpaid) {
     if (!input.menuReady) return blocked(O.menuLoading);
     if (input.cardIssue) return blocked(O.removeCard, 'line');
@@ -332,16 +348,53 @@ function blockOf(input: BlockInput, unpaid: boolean, label: string | null): PayA
   return null;
 }
 
+/** The button's words: what a tap does, with the amount (on its first line, or its second), and how. */
+interface Words {
+  readonly label: string;
+  readonly sub: string | null;
+  /** Its second line when it can't be tapped now: the words with the amount (it always says it). */
+  readonly blocked: string;
+}
+
+const words = (label: string, sub: string | null, amountInLabel: boolean): Words => ({
+  label,
+  sub,
+  blocked: amountInLabel ? [label, sub].filter((part) => part !== null).join(' ') : (sub ?? label),
+});
+
+/**
+ * One button whose words follow «Com pagues?»'s choice (18 Dec, as comandes's customer app): the Cistella's «Demanar i
+ * pagar» with how much and how under it («12,50 € amb Bizum», «12,50 € en rebre-la», a pickup «… en recollir-la», for
+ * «Efectiu» and «Datàfon» alike; the amount there, so the words fit a 320 px phone); an order's page «Pagar 12,50 €»
+ * with how under it («amb targeta»), or for one left unpaid sent to the bar «Pagar quan me la portin» («Pagar en
+ * recollir-la»); after a failure «Tornar-ho a provar»
+ * («12,50 € amb targeta»), and «Tornar a enviar» while a Bizum request waits.
+ */
+function buttonWords(input: ActionInput, amount: string, failed: boolean): Words {
+  if (input.payment === 'atHandover') {
+    // The amount under it, as on every face of the button (the user, 4 Dec: "make sure it always shows the amount").
+    if (input.page === 'order') return words(input.handover === 'pickup' ? O.payLaterPickup : O.payLaterDelivery, amount, false);
+    return words(O.orderPay, `${amount} ${input.handover === 'pickup' ? O.onPickup : O.onDelivery}`, false);
+  }
+  const { method, way } = input;
+  const how = method === 'bizum' ? O.withBizum : method === 'card' && !(way.kind === 'bank' && !way.bizum) ? O.withCard : null;
+  const howMuch = [amount, how].filter((part) => part !== null).join(' ');
+  if (method === 'bizum' && input.again === 'resend') return words(O.bizumResend, howMuch, false);
+  if (failed || (method === 'bizum' && input.again === 'retry')) return words(O.bizumRetry, howMuch, false);
+  return input.page === 'order' ? words(O.payIt(amount), how, true) : words(O.orderPay, howMuch, false);
+}
+
 /** What the pay area's action is now (§ 4.5's states, § 3.4's prevention, § 3.9). */
 export function payAction(input: ActionInput): PayAction {
-  const { phase } = input;
+  const { phase, way } = input;
   const amount = euro(input.totalCents);
   switch (phase.kind) {
     case 'done':
       return { kind: 'done', label: phase.paid ? O.paid : O.sent };
     case 'working':
       if (input.placing === 'reconnecting') return { kind: 'busy', label: O.reconnecting };
-      return { kind: 'busy', label: phase.via === 'later' ? O.sending : O.paying };
+      if (phase.via === 'later' || (phase.via === 'bizum' && phase.step !== 'leaving')) return { kind: 'busy', label: O.sending };
+      return { kind: 'busy', label: phase.via === 'bizum' || phase.via === 'bank' ? O.bankOpening : O.paying };
     case 'idle':
     case 'unpaid':
       break;
@@ -349,17 +402,17 @@ export function payAction(input: ActionInput): PayAction {
       return phase satisfies never;
   }
   const unpaid = phase.kind === 'unpaid';
-  const later = !unpaid && input.payment === 'atHandover';
-  /** What a tap would do, with its amount: the label whether or not it can be tapped now. */
-  const label = unpaid ? (phase.failure === null ? O.payIt(amount) : O.retryPay(amount)) : later ? O.orderLater(amount) : O.orderPay(amount);
-  const blocked = blockOf(input, unpaid, label);
+  const said = buttonWords(input, amount, unpaid && phase.failure !== null);
+  const blocked = blockOf(input, unpaid, said.blocked);
   if (blocked !== null) return blocked;
-  if (later) return { kind: 'go', label, sub: O.orderLaterSub };
+  const go: PayAction = { kind: 'go', label: said.label, sub: said.sub };
+  if (input.payment === 'atHandover' || way.kind === 'bank') return go;
+  if (way.kind === 'none') return { kind: 'blocked', label: O.cantOrderNow, sub: said.blocked, missing: null };
   switch (input.stripe) {
     case 'off':
-      return { kind: 'blocked', label: O.cantOrderNow, sub: label, missing: null };
+      return { kind: 'blocked', label: O.cantOrderNow, sub: said.blocked, missing: null };
     case 'loading':
-      return { kind: 'busy', label };
+      return { kind: 'busy', label: said.label, sub: said.sub };
     case 'failed':
       return { kind: 'reload', label: O.retryPay(amount) };
     case 'ready':
@@ -368,75 +421,13 @@ export function payAction(input: ActionInput): PayAction {
       return input.stripe satisfies never;
   }
   // Until the wallets have answered (a fraction of a second, Stripe preloaded), the button waits as it does for Stripe.
-  if (input.method === null) return { kind: 'busy', label };
-  return input.method === 'card' ? { kind: 'go', label, sub: null } : { kind: 'wallet', wallet: input.method, amount };
+  const { method } = input;
+  if (method === null) return { kind: 'busy', label: said.label, sub: said.sub };
+  return method === 'applePay' || method === 'googlePay' ? { kind: 'wallet', wallet: method, amount } : go;
 }
 
-/** The pay area on a Redsys event (P6; UX.md § 4.5, § 7.5): its buttons, and where the card is paid under them. */
-export interface BankActions {
-  /**
-   * The primary button: «Pagar 12,50 € amb Bizum» (Bizum first), else «Demana i paga 12,50 €» («Paga · 12,50 €» for an
-   * order placed and unpaid) to the bank's page, with the lock; «Demana · 12,50 €» while «En rebre-ho» is picked.
-   */
-  readonly primary: PayAction;
-  /** Under Bizum's: «Pagar amb targeta» (outlined, as tall), to the bank's page; null otherwise. */
-  readonly card: PayAction | null;
-  /** The small line under the buttons: where the card is paid, or what the bank's page takes; null with «En rebre-ho». */
-  readonly line: string | null;
-}
-
-export interface BankActionInput extends BlockInput {
-  readonly phase: PayPhase;
-  readonly placing: 'sending' | 'reconnecting' | null;
-  /** Bizum from this page first (`redsys.bizumRequest`). */
-  readonly bizum: boolean;
-  /**
-   * Bizum again, its amount under the words: `retry` after a failed or lapsed request («Tornar-ho a provar»), `resend`
-   * while one waits («Tornar a enviar»); null: the first time.
-   */
-  readonly again: 'retry' | 'resend' | null;
-  readonly totalCents: number;
-}
-
-/** The Redsys pay area now: the same blocks as `payAction` on both buttons (aria-disabled, the shake, what's missing). */
-export function bankActions(input: BankActionInput): BankActions {
-  const { phase, bizum } = input;
-  const amount = euro(input.totalCents);
-  const unpaid = phase.kind === 'unpaid';
-  const later = !unpaid && input.payment === 'atHandover';
-  const line = later ? null : bizum ? O.bankWhere : O.bankWhereAll;
-  const primaryLabel = bizum ? (input.again === 'retry' ? O.bizumRetry : input.again === 'resend' ? O.bizumResend : O.bizumPay(amount)) : unpaid ? O.payIt(amount) : O.orderPay(amount);
-  const primarySub = bizum && input.again !== null ? O.bizumPay(amount) : null;
-  const card = (action: PayAction): PayAction | null => (bizum && !later ? action : null);
-  const cardGo: PayAction = { kind: 'go', label: O.bankCard, sub: null };
-  switch (phase.kind) {
-    case 'done':
-      return { primary: { kind: 'done', label: phase.paid ? O.paid : O.sent }, card: card(cardGo), line };
-    case 'working': {
-      if (input.placing === 'reconnecting') return { primary: { kind: 'busy', label: O.reconnecting }, card: card(cardGo), line };
-      if (phase.via === 'later') return { primary: { kind: 'busy', label: O.sending }, card: null, line: null };
-      const opening: PayAction = { kind: 'busy', label: phase.via === 'bizum' && phase.step !== 'leaving' ? O.sending : O.bankOpening };
-      // Bizum's button sends; the card's (or the one button, without Bizum) opens the bank's page.
-      if (!bizum) return { primary: opening, card: null, line };
-      return phase.via === 'bizum' ? { primary: opening, card: cardGo, line } : { primary: { kind: 'go', label: primaryLabel, sub: primarySub }, card: opening, line };
-    }
-    case 'idle':
-    case 'unpaid':
-      break;
-    default:
-      return phase satisfies never;
-  }
-  if (later) {
-    const label = O.orderLater(amount);
-    return { primary: blockOf(input, false, label) ?? { kind: 'go', label, sub: O.orderLaterSub }, card: null, line: null };
-  }
-  const blocked = blockOf(input, unpaid, primaryLabel);
-  if (blocked !== null) {
-    // Both buttons refuse the same way; the card's keeps its own words.
-    return { primary: blocked, card: card({ kind: 'blocked', label: O.bankCard, sub: null, missing: blocked.kind === 'blocked' ? blocked.missing : null }), line };
-  }
-  return { primary: { kind: 'go', label: primaryLabel, sub: primarySub }, card: card(cardGo), line };
-}
+/** The lock on the button: the bank's page or Bizum takes the payment. */
+export const bankLock = (way: PayWay, payment: PaymentChoice | null): boolean => way.kind === 'bank' && payment === 'payNow';
 
 /**
  * Whether the card form needs the player's eyes after a tap on the order button (4 Dec, the user: "when i click paga,
@@ -455,6 +446,10 @@ export function cardNeedsFix(outcome: { readonly kind: 'validation' } | PayFailu
       return true;
     case 'notDone':
     case 'notSent':
+    case 'bankNotOpened':
+    case 'closed':
+    case 'blocked':
+    case 'unpaidLimit':
     case 'failed':
       return false;
     default:
@@ -474,9 +469,9 @@ export interface NoticeView {
 /** What a refusal changes on the Cistella (§ 3.4's table). */
 export interface RefusalView {
   readonly notice: NoticeView | null;
-  /** «En rebre-ho» is disabled («Ja en tens una per pagar») and paying now chosen: `unpaidLimitReached`. */
-  readonly laterRefused: boolean;
-  /** Paying now is disabled under this amount and «En rebre-ho» chosen: `amountTooLow`. */
+  /** Paying now is chosen: `unpaidLimitReached`, comandes's ceiling on what a customer may leave to pay. */
+  readonly payNow: boolean;
+  /** Paying now is disabled under this amount and «Efectiu» chosen: `amountTooLow`. */
   readonly minimumCents: number | null;
   /** Seconds the button waits, counting down (`rateLimited`). */
   readonly waitS: number;
@@ -497,7 +492,7 @@ const leftText = (name: string, remaining: number): string => (remaining > 0 ? O
 const error = (text: string): NoticeView => ({ text, look: 'error' });
 const refusal = (notice: NoticeView | null, extra: Partial<Omit<RefusalView, 'notice'>> = {}): RefusalView => ({
   notice,
-  laterRefused: false,
+  payNow: false,
   minimumCents: null,
   waitS: 0,
   shake: true,
@@ -524,7 +519,7 @@ export function refusalView(refused: OrderRefusal, names: Names): RefusalView {
     case 'eventNotOpen':
       return refusal({ text: closedText(refused.when), look: 'closed' });
     case 'unpaidLimitReached':
-      return refusal(error(O.unpaidLimit), { laterRefused: true });
+      return refusal(error(O.unpaidLimit), { payNow: true });
     case 'amountTooLow':
       return refusal(error(O.amountTooLow(euro(refused.minimumCents))), { minimumCents: refused.minimumCents });
     case 'rateLimited':
@@ -838,7 +833,7 @@ export function unpaidOrderFor(cart: readonly CartLine[], orders: readonly Order
 
 /**
  * The order of this phone still waiting for its payment (paying now, newest first), if any: what a `rateLimited`
- * refusal points to (comandes lets a customer keep only a couple waiting), «Paga · 2,50 €» on its own page.
+ * refusal points to (comandes lets a customer keep only a couple waiting), «Pagar 2,50 €» on its own page.
  */
 export function waitingOrder(orders: readonly Order[]): Order | null {
   return orders.find((order) => order.status === 'awaitingPayment' && order.paymentChoice === 'payNow') ?? null;
