@@ -37,6 +37,12 @@
   margin-bottom: 0.5rem;
 }
 
+/* A list holding a named card (D622: its name and «#123» on two lines): every tile in it takes the two-line header, so
+   the maps (and the resting headers) stay level (card-tile.css --tile-two-lines). */
+:is(.tiles, .stand__list, .cards__resting-tiles, .break__tiles):has(.card-tile__label[data-numbered]) {
+  --tile-two-lines: 1;
+}
+
 /* The header's mark chip takes the tile's size (the app's .swatch is the full card's). */
 .card-tile__header > .swatch {
   width: var(--tile-mark-size);
@@ -176,9 +182,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  /* three to a row; two where three would leave a named card's header no room for its name beside its «#123» (a 320 px
-     phone; D622) */
-  grid-template-columns: repeat(auto-fill, minmax(max(6rem, (100% - 2 * 0.625rem) / 3), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.625rem;
 }
 

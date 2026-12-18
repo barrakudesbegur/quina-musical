@@ -6,8 +6,8 @@
   it; a cell can carry CardCell's running dashes (the song playing now). The phone only.
 
   Props say what it draws: `identity` (1–10: --card-color-N), `label` (the header's words: a name, or «#57»), `number`
-  (a named card's «#123» after its name, D622: smaller, in the display face's regular cut, never cut: the name's
-  ellipsis gives way first), `cells`
+  (a named card's «#123», D622: on a second line under its name, smaller, in the display face's regular cut; the list
+  sets `--tile-two-lines` so every tile in it takes that height), `cells`
   (the map, row by row: `marked`, `ring`), `columns` (4), the count badge (`count`, its accessible `countLabel`,
   `countColor` paper or orange; at 0 the rosette alone, as a sticker), `stamp` (a big word that takes the map's place
   in the same footprint, «LÍNIA!», «QUINA!»: gold with rays, as the Celebration's), `stripes` (the header pans R3's
@@ -40,7 +40,7 @@
   interface Props extends Omit<HTMLAttributes<HTMLElement>, 'class' | 'children'> {
     identity: number;
     label: string;
-    /** A named card's number after its name («#123»): smaller, and never cut (the name gives way). */
+    /** A named card's number («#123»): on a second line under its name, smaller. */
     number?: string | null;
     cells?: readonly TileCell[];
     columns?: number;
@@ -110,7 +110,6 @@
       {#if stripes}<span class="ds-pattern" data-pattern="stripes" aria-hidden="true"></span>{/if}
       {@render mark?.()}
       {#if number}
-        <!-- No whitespace between the two: the gap is the CSS's, and a space would show before the number. -->
         <span class="card-tile__label" data-numbered><span class="card-tile__name">{label}</span><span class="card-tile__number">{number}</span></span>
       {:else}
         <span class="card-tile__label">{label}</span>

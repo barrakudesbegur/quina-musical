@@ -350,15 +350,13 @@
   margin-top: var(--space-2);
 }
 
-/* the cards' headers alone, three to a row (two on a 320 px phone), as Cartrons' resting cards (tiles.css) */
+/* the cards' headers alone, three to a row, as Cartrons' resting cards (tiles.css) */
 .break__tiles {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  /* three to a row; two where three would leave a named card's header no room for its name beside its «#123» (a 320 px
-     phone; D622) */
-  grid-template-columns: repeat(auto-fill, minmax(max(6rem, (100% - 2 * 0.625rem) / 3), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.625rem;
 }
 

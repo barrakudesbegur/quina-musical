@@ -35,7 +35,7 @@
   <h2 id="tiles">Collapsed cards (D7 · CardTile, D8 · Scribble; D289)</h2>
   <p class="ds-prose">
     With 2+ cards playing a round, the phone's Cartrons shows each as a tile, two to a row (one card: the full card). A tile is its
-    card's header (mark, a name and its «#123» smaller after it, or «#57» alone, the count; D622: the name's ellipsis gives way, never the number) over its 4 × 3 map, edge to edge with the same margin all round; a tap opens the
+    card's header (mark, a name with its «#123» smaller on a second line, or «#57» alone, the count; D622) over its 4 × 3 map, edge to edge with the same margin all round; a tap opens the
     whole card over the dimmed home. Marks on a tile carry <code>data-bob</code> (the beat's bob is another helper's).
   </p>
 
