@@ -176,17 +176,15 @@
   margin: 0;
   padding: 0;
   display: grid;
-  /* three to a row; two where three would leave a named card's header no room for its name beside its «#123» (a 320 px
-     phone; D622) */
-  grid-template-columns: repeat(auto-fill, minmax(max(6rem, (100% - 2 * 0.625rem) / 3), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.625rem;
 }
 
 /* ---- `tile-open`'s morph (the user, 4 Dec, B12): the tile's parts become the card's ------------------------------ */
 /* One view transition (device/card-morph.ts), opening and closing alike: the frame, the header, the mark, the label,
-   a named card's number (D622), the count and each song slot travel and resize from their place in one to their place
-   in the other on a gentle spring (3 % past, settled by two thirds), the old look crossfading into the new inside each;
-   the dimmed home crossfades with the page. Each pair's snapshots fill their box as it changes
+   the count and each song slot travel and resize from their place in one to their place in the other on a gentle
+   spring (3 % past, settled by two thirds), the old look crossfading into the new inside each; the dimmed home and the
+   card's number (no part in the tile) crossfade with the page. Each pair's snapshots fill their box as it changes
    shape (a square map cell grows into a cover with its title). Only with motion (the script starts none otherwise). */
 :root {
   --dur-card-morph: 380ms;
@@ -206,12 +204,9 @@
 
 /* The words, the mark and the count keep their own shape and scale as a whole. The label is the tile's whole row
    (its words at its start) and the card's number only its words: each snapshot takes the box's height at its own
-   aspect, from the start edge, so the words lie on each other and grow (stretched to the box, they read as two). A
-   named card's «#123» (D622) does the same. */
+   aspect, from the start edge, so the words lie on each other and grow (stretched to the box, they read as two). */
 :root[data-transition='card-morph']::view-transition-old(card-label),
-:root[data-transition='card-morph']::view-transition-new(card-label),
-:root[data-transition='card-morph']::view-transition-old(card-number),
-:root[data-transition='card-morph']::view-transition-new(card-number) {
+:root[data-transition='card-morph']::view-transition-new(card-label) {
   width: auto;
   height: 100%;
 }

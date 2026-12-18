@@ -73,7 +73,7 @@
               <CardTile
                 compact
                 identity={view.saved.color}
-                {...S.tileLabel(view.saved)}
+                label={S.tileLabel(view.saved)}
                 glow={app.highlightCard === view.saved.id ? 'gold' : null}
                 role="group"
                 aria-label={S.tileName(view.saved)}

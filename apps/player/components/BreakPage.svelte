@@ -92,7 +92,7 @@
   <ul class="break__tiles">
     {#each cards as card (card.id)}
       <li>
-        <CardTile compact identity={card.color} {...S.tileLabel(card)} role="group" aria-label={S.tileName(card)}>
+        <CardTile compact identity={card.color} label={card.name ?? S.cardNumber(card.id)} role="group" aria-label={card.name ? `${card.name}, ${S.cardNumber(card.id)}` : S.cardNumber(card.id)}>
           {#snippet mark()}<Swatch color={card.color} />{/snippet}
         </CardTile>
       </li>

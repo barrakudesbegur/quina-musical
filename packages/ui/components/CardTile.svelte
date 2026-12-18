@@ -5,9 +5,7 @@
   the same margin on every side: an empty cell, or a marked one in a pale of the card's colour with the card's mark on
   it; a cell can carry CardCell's running dashes (the song playing now). The phone only.
 
-  Props say what it draws: `identity` (1–10: --card-color-N), `label` (the header's words: a name, or «#57»), `number`
-  (a named card's «#123» after its name, D622: smaller, in the display face's regular cut, never cut: the name's
-  ellipsis gives way first), `cells`
+  Props say what it draws: `identity` (1–10: --card-color-N), `label` (the header's words: a name, or «#57»), `cells`
   (the map, row by row: `marked`, `ring`), `columns` (4), the count badge (`count`, its accessible `countLabel`,
   `countColor` paper or orange; at 0 the rosette alone, as a sticker), `stamp` (a big word that takes the map's place
   in the same footprint, «LÍNIA!», «QUINA!»: gold with rays, as the Celebration's), `stripes` (the header pans R3's
@@ -40,8 +38,6 @@
   interface Props extends Omit<HTMLAttributes<HTMLElement>, 'class' | 'children'> {
     identity: number;
     label: string;
-    /** A named card's number after its name («#123»): smaller, and never cut (the name gives way). */
-    number?: string | null;
     cells?: readonly TileCell[];
     columns?: number;
     count?: number | null;
@@ -65,7 +61,6 @@
   let {
     identity,
     label,
-    number = null,
     cells = [],
     columns = 4,
     count = null,
@@ -109,12 +104,7 @@
     <span class="card-tile__header">
       {#if stripes}<span class="ds-pattern" data-pattern="stripes" aria-hidden="true"></span>{/if}
       {@render mark?.()}
-      {#if number}
-        <!-- No whitespace between the two: the gap is the CSS's, and a space would show before the number. -->
-        <span class="card-tile__label" data-numbered><span class="card-tile__name">{label}</span><span class="card-tile__number">{number}</span></span>
-      {:else}
-        <span class="card-tile__label">{label}</span>
-      {/if}
+      <span class="card-tile__label">{label}</span>
       {#if count !== null && !compact}
         <span
           class="card-tile__count"
