@@ -322,6 +322,31 @@
       "open": "sheet:addProjector"
     },
     {
+      "image": "p-cancons-off",
+      "fixture": "p-cancons-off",
+      "pane": "cancons"
+    },
+    {
+      "image": "p-cancons-starting",
+      "fixture": "p-cancons-starting",
+      "pane": "cancons"
+    },
+    {
+      "image": "p-cancons-running",
+      "fixture": "p-cancons-running",
+      "pane": "cancons"
+    },
+    {
+      "image": "p-cancons-failed",
+      "fixture": "p-cancons-failed",
+      "pane": "cancons"
+    },
+    {
+      "image": "p-cancons-port-taken",
+      "fixture": "p-cancons-port-taken",
+      "pane": "cancons"
+    },
+    {
       "image": "p-configuracio-stopped",
       "fixture": "s02-ready",
       "pane": "configuracio",

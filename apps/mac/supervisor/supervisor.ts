@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_CHECKLIST, APP_PROTOCOL_VERSION, activityCommandFields, gameStand, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
+import { APP_CHECKLIST, APP_PROTOCOL_VERSION, activityCommandFields, gameStand, screenClientId, type AppCloudKey, type AppCommand, type AppHooksPage, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
 import { fetchCloudGame } from '../../cloud/laptop/link.ts';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
@@ -22,6 +22,7 @@ import { SHOW_SILENT_MS, SHOW_TERM_GRACE_MS, SHOW_WATCH_TICK_MS, SOUND_ANSWER_MS
 import { NOTHING_TO_CONTINUE_EXIT, type ShowUp } from '../../show/night/ipc.ts';
 import { ActivityLog, type ActivityFields } from '../../show/night/activity-log.ts';
 import { RelayClient } from './relay-client.ts';
+import { HOOKS_START_MS, defaultCheckout, hasHooksWorktree, hooksDir, hooksUrl, lastLogLine, probeHooks, startHooks, stopHooks } from './hooks-server.ts';
 import { appendPreset, readPresets } from './presets.ts';
 import { lagFromCalibration, liveScreens, relayScreens, screenDelayMs } from './screens.ts';
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
@@ -35,7 +36,7 @@ import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
   APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, readCloudStats, readCurrentGame, stepToRun, toUpload,
-  type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
+  type HooksFacts, type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
 /** The app's commands carry no person's name (screens' and presets' names are kept in the activity log). */
@@ -78,6 +79,8 @@ export const linkRestartDelayMs = (failures: number): number => LINK_RESTART_MS 
 export const SETUP_EVERY_MS = 60_000;
 /** Stopped with no app connected for this long, the supervisor exits (plan §1.4; Swift respawns it within ~1 s). */
 export const IDLE_EXIT_MS = 60_000;
+/** «Cançons»: how often the supervisor asks whether the hooks server answers (D623), with the show stopped. */
+export const HOOKS_POLL_MS = 10_000;
 const VIEW_DEBOUNCE_MS = 100;
 
 export interface SupervisorOptions {
@@ -98,6 +101,8 @@ export interface SupervisorOptions {
   hid?: () => Promise<HidBackend>;
   /** Waits a test shortens; the night's are the constants named in SupervisorWaits. */
   waits?: Partial<SupervisorWaits>;
+  /** Opens a page in the default browser («Cançons», D623): `open <url>` unless a test watches instead. */
+  openUrl?: (url: string) => void;
 }
 
 export interface SupervisorWaits {
@@ -119,6 +124,8 @@ export interface SupervisorWaits {
   stallRestartMs: number;
   /** A start that continues waits this long at most for the cloud's Game (CLOUD_GAME_MS). */
   cloudGameMs: number;
+  /** The hooks server's start waits this long at most for its pages (hooks-server.ts HOOKS_START_MS). */
+  hooksStartMs: number;
   /** E1's restart worked once it has run this long with its audio clock advancing then (RESTART_STABLE_MS). */
   showStableMs: number;
 }
@@ -272,6 +279,9 @@ export class Supervisor {
   private cloudStatsAtMs = 0;
   /** The activity log (tools/activity/README.md, `src: 'mac'`): `<home>/activity/`, uploaded by the link. */
   private readonly activity: ActivityLog;
+  private readonly openUrl: (url: string) => void;
+  /** «Cançons» (D623): the pages to open once the hooks server being started answers. */
+  private hooksPending = new Set<AppHooksPage>();
 
   constructor(o: SupervisorOptions) {
     this.home = o.home;
@@ -283,8 +293,10 @@ export class Supervisor {
     this.waits = {
       linkSilentMs: LINK_SILENT_MS, linkStableMs: RESTART_STABLE_MS, cloudStatsMs: CLOUD_STATS_EVERY_MS,
       showSilentMs: SHOW_SILENT_MS, showTermGraceMs: SHOW_TERM_GRACE_MS, soundAnswerMs: SOUND_ANSWER_MS,
-      stallSoundMs: STALL_SOUND_MS, stallRestartMs: STALL_RESTART_MS, showStableMs: RESTART_STABLE_MS, cloudGameMs: CLOUD_GAME_MS, ...o.waits,
+      stallSoundMs: STALL_SOUND_MS, stallRestartMs: STALL_RESTART_MS, showStableMs: RESTART_STABLE_MS, cloudGameMs: CLOUD_GAME_MS,
+      hooksStartMs: HOOKS_START_MS, ...o.waits,
     };
+    this.openUrl = o.openUrl ?? ((url) => spawn('/usr/bin/open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref());
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
     const settings = this.loadSettings();
@@ -317,6 +329,7 @@ export class Supervisor {
       manualResume: null,
       takeOver: null,
       windows: [],
+      hooks: null,
     };
     this.activity = new ActivityLog({ home: this.home, src: 'mac', log: this.log });
     this.wii = new SupervisorRemote({ backend: o.hid ?? nodeHid, log: this.log, onChange: () => this.changed(), activity: (row) => this.record(row) });
@@ -351,6 +364,9 @@ export class Supervisor {
     });
     // The clock in the view («fa 3 min»): once a minute is enough.
     this.every(30_000, () => this.changed());
+    // «Cançons»: whether the hooks server answers, only while the show is stopped (the pane shows only then).
+    this.every(HOOKS_POLL_MS, () => void this.pollHooks());
+    void this.pollHooks();
     // The cloud's poll arms its own next one (pollCloud).
     void this.pollCloud();
     void this.pollLan();
@@ -774,6 +790,8 @@ export class Supervisor {
         if (this.world.life.kind !== 'running') return refuse(T.ack.notNow);
         this.openWindows(['screens']);
         return done;
+      case 'hooks':
+        return this.hooksCommand(c);
       case 'checklist':
         // «Preparació» (F1): any time but while the show stops (the stop unticks them all).
         if (!APP_CHECKLIST.includes(c.item) || typeof c.done !== 'boolean') return refuse(T.ack.badValue);
@@ -783,6 +801,132 @@ export class Supervisor {
       default:
         return this.unknown(c);
     }
+  }
+
+  // ---- «Cançons»: the hooks server (D623) -----------------------------------------------------------------------
+
+  /** Where the hooks server lives on this laptop: the checkout's hooks worktree, its port, its log. */
+  private hooksPlaces(): { dir: string; port: number; log: string } {
+    const h = this.world.settings.hooks;
+    return { dir: hooksDir(h.checkout ?? defaultCheckout()), port: h.port, log: path.join(this.home, 'logs', 'hooks-server.log') };
+  }
+
+  /** The hooks server's facts as of now: null without the worktree; what answers on its port, with the show stopped. */
+  private async pollHooks(): Promise<void> {
+    const life = this.world.life.kind;
+    if (life !== 'stopped' && life !== 'startFailed') return;
+    const p = this.hooksPlaces();
+    const shown = (file: string) => file.split(os.homedir()).join('~');
+    const before = this.world.hooks;
+    if (!hasHooksWorktree(p.dir)) {
+      if (before) {
+        this.world.hooks = null;
+        this.changed();
+      }
+      return;
+    }
+    const answer = await probeHooks(p.port);
+    const now = this.world.hooks;
+    const next: HooksFacts = { dir: shown(p.dir), port: p.port, log: shown(p.log), answer, busy: now?.busy ?? null, failure: now?.failure ?? null };
+    if (JSON.stringify(next) !== JSON.stringify(now)) {
+      this.world.hooks = next;
+      this.changed();
+    }
+  }
+
+  private setHooks(change: Partial<HooksFacts>): void {
+    if (!this.world.hooks) return;
+    this.world.hooks = { ...this.world.hooks, ...change };
+    this.changed();
+  }
+
+  private hooksCommand(c: Extract<AppCommand, { cmd: 'hooks' }>): Result | Promise<Result> {
+    const life = this.world.life.kind;
+    const h = this.world.hooks;
+    if (!h || (life !== 'stopped' && life !== 'startFailed')) return refuse(T.ack.notNow);
+    if (c.op === 'stop') {
+      if (h.busy) return refuse(T.ack.notNow);
+      void this.stopHooksServer();
+      return done;
+    }
+    if (c.page !== 'audition' && c.page !== 'transitions') return refuse(T.ack.badValue);
+    if (h.busy === 'stopping') return refuse(T.ack.notNow);
+    if (h.busy === 'starting') {
+      this.hooksPending.add(c.page);
+      return done;
+    }
+    return this.openHooksPage(c.page);
+  }
+
+  /** Opens the page, first starting the server when nothing answers on its port. */
+  private async openHooksPage(page: AppHooksPage): Promise<Result> {
+    const p = this.hooksPlaces();
+    const answer = await probeHooks(p.port);
+    this.setHooks({ answer });
+    if (answer === 'up') {
+      this.openUrl(hooksUrl(p.port, page));
+      return done;
+    }
+    if (answer === 'other') return refuse(T.ack.hooksPortTaken(p.port));
+    if (this.world.hooks?.busy === 'starting') {
+      // Another click started it while this one asked the port.
+      this.hooksPending.add(page);
+      return done;
+    }
+    this.hooksPending = new Set([page]);
+    void this.startHooksServer(p);
+    return done;
+  }
+
+  private async startHooksServer(p: { dir: string; port: number; log: string }): Promise<void> {
+    this.setHooks({ busy: 'starting', failure: null });
+    this.log(`hooks server: starting on ${p.port} from ${p.dir}`);
+    let exited: { code: number | null } | null = null;
+    let started: ReturnType<typeof startHooks>;
+    try {
+      started = startHooks({ dir: p.dir, port: p.port, repertoire: this.world.nightRepertoire, log: p.log });
+    } catch (error) {
+      this.setHooks({ busy: null, failure: { kind: 'exited', code: null, line: error instanceof Error ? error.message : String(error) } });
+      return;
+    }
+    started.child.once('exit', (code) => (exited = { code }));
+    started.child.once('error', () => (exited ??= { code: null }));
+    const until = Date.now() + this.waits.hooksStartMs;
+    let answer: 'up' | 'other' | 'off' = 'off';
+    while (!exited && Date.now() < until && !this.closed) {
+      await sleep(300);
+      answer = await probeHooks(p.port, 1000);
+      if (answer === 'up') break;
+    }
+    const pages = [...this.hooksPending];
+    this.hooksPending.clear();
+    if (answer === 'up') {
+      this.log(`hooks server: up on ${p.port} (pid ${started.child.pid})`);
+      this.setHooks({ busy: null, answer: 'up' });
+      for (const page of pages) this.openUrl(hooksUrl(p.port, page));
+      return;
+    }
+    const failure: HooksFacts['failure'] = exited
+      ? { kind: 'exited', code: (exited as { code: number | null }).code, line: rowLine(lastLogLine(p.log, started.logFrom)) }
+      : { kind: 'slow', seconds: Math.round(this.waits.hooksStartMs / 1000) };
+    if (!exited && started.child.pid) {
+      // Too slow: it goes, so no half-started server is left behind (its own session: the group with it).
+      try {
+        process.kill(-started.child.pid, 'SIGTERM');
+      } catch {
+        // Gone already.
+      }
+    }
+    this.log(`hooks server: didn't come up (${JSON.stringify(failure)})`);
+    this.setHooks({ busy: null, answer: await probeHooks(p.port), failure });
+  }
+
+  private async stopHooksServer(): Promise<void> {
+    const { port } = this.hooksPlaces();
+    this.setHooks({ busy: 'stopping', failure: null });
+    const r = await stopHooks(port);
+    this.log(`hooks server: stop on ${port}: ${r}`);
+    this.setHooks({ busy: null, answer: await probeHooks(port), failure: r === 'stuck' ? { kind: 'notStopped' } : r === 'notRelay' ? { kind: 'notRelay' } : null });
   }
 
   /** A command, setting or op this supervisor doesn't know (the socket's types say which it does): refused, logged. */

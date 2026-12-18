@@ -176,6 +176,8 @@ final class Controller {
     // A sheet whose content the view no longer has closes (the start sheet once nothing asks which Game).
     if case .start = store.sheet, view.sheets.start == nil { store.sheet = nil }
     if case .calibrate(let n) = store.sheet, !view.pantalles.screens.contains(where: { $0.n == n }) { store.sheet = nil }
+    // A pane the sidebar no longer lists («Cançons» once the show starts, D623) gives way to Estat.
+    if !view.sidebar.contains(where: { $0.pane == store.pane }) { store.pane = .estat }
     webWindows?.update(view.windows)
     updater?.viewChanged()
     if let toggle = view.settings.toggles.first(where: { $0.id == "openAtLogin" }) { loginItem?.apply(toggle.value) }

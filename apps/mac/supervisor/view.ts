@@ -6,7 +6,7 @@ import {
   type AppComandament, type AppComprovacions, type AppEstat, type AppLevel, type AppLight, type AppLightId, type AppMenuEntry, type AppPane,
   type AppPantalles, type AppPicker, type AppScreenRow, type AppSettings, type AppSo, type AppStartSheet, type AppStateName, type AppStep,
   type AppStepGroup, type AppView, type AppAdreces, type AppCalibrateSheet, type AppAudioDevice, APP_PANES, type AppSetupStepId,
-  APP_CHECKLIST, goesOn, type GameStand,
+  APP_CHECKLIST, goesOn, type GameStand, type AppCancons, type AppHooksPage,
 } from '@quina/protocol';
 import { ENGINE } from '../../show/engine/src/config.ts';
 import { T, gb, percent, roundName, songsCounted, ago } from './strings.ts';
@@ -16,6 +16,7 @@ import {
   toUpload, type CheckFact, type CloudWrites, type OutputEntry, type ShowGame, type StepRun, type World,
 } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
+import { hooksUrl } from './hooks-server.ts';
 
 /** How long E1's «Represa» stays after the show came back. */
 export const RESUMED_BANNER_MS = 5 * 60_000;
@@ -1037,6 +1038,46 @@ function settings(w: World, s: AppStateName): AppSettings {
   };
 }
 
+const HOOKS_PAGE_IDS: readonly AppHooksPage[] = ['audition', 'transitions'];
+
+/** «Cançons» (D623): only on a laptop with the hooks worktree, and only with the show stopped (it's for preparing the
+ * quina, never on the night). */
+function cancons(w: World, s: AppStateName): AppCancons | null {
+  const h = w.hooks;
+  if (!h || !STOPPED.includes(s)) return null;
+  const t = T.cancons;
+  const f = h.failure;
+  const status: AppCancons['server']['status'] = h.busy === 'starting' ? { text: t.starting, level: 'busy' }
+    : h.busy === 'stopping' ? { text: t.stopping, level: 'busy' }
+    : f?.kind === 'notStopped' && h.answer === 'up' ? { text: t.notStopped, level: 'warn' }
+    : h.answer === 'up' ? { text: t.up(h.port), level: 'ok' }
+    : h.answer === 'other' ? { text: t.other(h.port), level: 'warn' }
+    : f && (f.kind === 'exited' || f.kind === 'slow') ? { text: t.failed, level: 'fail' }
+    : { text: t.off, level: 'off' };
+  const detail = h.busy ? null
+    : f?.kind === 'exited' ? t.exited(f.code, f.line)
+    : f?.kind === 'slow' ? t.slow(f.seconds)
+    : f?.kind === 'notRelay' && h.answer === 'other' ? t.notRelay
+    : null;
+  return {
+    pages: {
+      rows: HOOKS_PAGE_IDS.map((id) => ({
+        id, title: t.pages[id].title, url: hooksUrl(h.port, id),
+        note: t.pages[id].note, symbol: t.pages[id].symbol,
+        open: button(T.common.open, cmd({ cmd: 'hooks', op: 'open', page: id }), { enabled: h.busy !== 'stopping' && h.answer !== 'other' }),
+      })),
+      footer: t.footer,
+    },
+    server: {
+      title: t.server,
+      status,
+      detail,
+      stop: button(t.stop, cmd({ cmd: 'hooks', op: 'stop' }), { enabled: h.answer === 'up' && !h.busy }),
+      footer: t.serverFooter(h.dir, h.log),
+    },
+  };
+}
+
 /** Configuració › Núvol › Vinculació. */
 function pairing(w: World): string {
   const k = w.setup.cloudKey;
@@ -1056,8 +1097,8 @@ function icon(w: World, s: AppStateName, lights: AppLight[], line: string): AppV
   return { badge, title: w.testMode ? T.menu.proves : null, accessibilityLabel: T.menu.accessibility(line) };
 }
 
-function sidebar(s: AppStateName, lights: AppLight[]): AppView['sidebar'] {
-  return APP_PANES.map((pane) => {
+function sidebar(s: AppStateName, lights: AppLight[], withCancons: boolean): AppView['sidebar'] {
+  return APP_PANES.filter((pane) => pane !== 'cancons' || withCancons).map((pane) => {
     let mark: 'warn' | 'fail' | null = null;
     if (pane === 'estat' && SETUP.includes(s)) mark = 'warn';
     else if (RUNNING.includes(s)) {
@@ -1078,6 +1119,7 @@ export function view(w: World): AppView {
   const line = stateLine(w, s);
   const cal = w.calibration;
   const calScreen = cal ? w.settings.screens.find((x) => x.n === cal.screen) : undefined;
+  const songs = cancons(w, s);
   return {
     state: s,
     code: APP_STATE_CODES[s],
@@ -1087,13 +1129,14 @@ export function view(w: World): AppView {
     testMode: w.testMode,
     icon: icon(w, s, lights, line),
     toolbar: { primary: toolbar(w, s) },
-    sidebar: sidebar(s, lights),
+    sidebar: sidebar(s, lights, songs !== null),
     estat: estat(w, s, banners, lights),
     pantalles: pantalles(w, s),
     adreces: adreces(w, s),
     comandament: comandament(w),
     so: so(w, s),
     comprovacions: comprovacions(w, s),
+    cancons: songs,
     menu: menu(w, s, shorts),
     menuBar: { show: T.menuBar.show, edit: { ...T.menuBar.edit }, window: { ...T.menuBar.window } },
     settings: settings(w, s),

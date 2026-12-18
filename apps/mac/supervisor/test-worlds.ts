@@ -4,7 +4,7 @@
 // by the Swift app can be laid beside its mockup image.
 import type { AppAudioDevice, AppDisplay, GameStand } from '@quina/protocol';
 import { defaultSettings, type Settings } from './settings.ts';
-import { START_STEPS, STOP_STEPS, type CheckFact, type LastGame, type ShowGame, type SetupFacts, type StepRun, type World } from './world.ts';
+import { START_STEPS, STOP_STEPS, type CheckFact, type HooksFacts, type LastGame, type ShowGame, type SetupFacts, type StepRun, type World } from './world.ts';
 
 /** 27 Dec 2026, 21:00 in Begur (20:00 UTC). */
 export const NOW = Date.UTC(2026, 11, 27, 20, 0, 0);
@@ -143,8 +143,21 @@ export function ready(): World {
     manualResume: null,
     takeOver: null,
     windows: [],
+    // The night laptop's look: no hooks worktree, no «Cançons» (the p-cancons-* fixtures have one).
+    hooks: null,
   };
 }
+
+/** «Cançons» (D623) on the developer's laptop: the hooks worktree there, its server not running. */
+const hooksFacts = (o: Partial<HooksFacts> = {}): HooksFacts => ({
+  dir: '~/Projects/barrakudes/quina-musical/.claude/worktrees/hooks/apps/show',
+  port: 5180,
+  log: '~/Library/Application Support/Quina/logs/hooks-server.log',
+  answer: 'off',
+  busy: null,
+  failure: null,
+  ...o,
+});
 
 /** Running at the doors (S5), with everything fine. */
 export function running(game: ShowGame | null, sinceMs = NOW - 25 * MIN): World {
@@ -295,6 +308,14 @@ export const WORLDS: Record<string, () => World> = {
     w.cloud.answer!.current = { gameId: 'g-2026-12-27-r2x9', seq: 361, atMs: NOW - 3 * MIN, scene: 'play', round: { number: 6, kind: 'normal' }, intro: null, songsCounted: 23 };
   }),
   'sh-calibrate': () => err(doors(), (w) => { w.calibration = { screen: 1, filmDistanceM: 12, running: true, totalMs: -13 }; }),
+  'p-cancons-off': () => ({ ...ready(), hooks: hooksFacts() }),
+  'p-cancons-starting': () => ({ ...ready(), hooks: hooksFacts({ busy: 'starting' }) }),
+  'p-cancons-running': () => ({ ...ready(), hooks: hooksFacts({ answer: 'up' }) }),
+  'p-cancons-failed': () => ({
+    ...ready(),
+    hooks: hooksFacts({ failure: { kind: 'exited', code: 1, line: "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'vite' imported from ~/Projects/barrakudes/quina-musical/.claude/worktrees/hooks/apps/show/relay/server.ts" } }),
+  }),
+  'p-cancons-port-taken': () => ({ ...ready(), hooks: hooksFacts({ answer: 'other' }) }),
   'm05-running-warn': () => err(round(), (w) => { w.remote!.battery = 0.15; w.cloud.answer!.ms = 2300; }),
   'm06-running-fail': () => err(round(), (w) => { w.show.game!.audioStalled = true; w.remote!.battery = 0.15; }),
 };
@@ -339,6 +360,7 @@ export const MOCKUPS: { image: string; fixture: string; pane?: string; open?: st
   { image: 'sh-qr-projector-online', fixture: 's05-doors', pane: 'pantalles', open: 'sheet:pantalles.screens[1].addresses[1].qr' },
   { image: 'sh-calibrate', fixture: 'sh-calibrate', pane: 'pantalles', open: 'sheet:calibrate:1' },
   { image: 'sh-add-projector', fixture: 's05-doors', pane: 'pantalles', open: 'sheet:addProjector' },
+  ...['off', 'starting', 'running', 'failed', 'port-taken'].map((s) => ({ image: `p-cancons-${s}`, fixture: `p-cancons-${s}`, pane: 'cancons' })),
   { image: 'p-configuracio-stopped', fixture: 's02-ready', pane: 'configuracio', open: 'updates:upToDate' },
   // «Actualitzacions» while the show runs: a version found before it started, its buttons dimmed, and why.
   { image: 'p-configuracio-running', fixture: 's05-doors', pane: 'configuracio', open: 'updates:available' },

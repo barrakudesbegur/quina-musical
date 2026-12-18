@@ -32,11 +32,11 @@ export const T = {
   appName: 'Quina Musical',
   panes: {
     estat: 'Estat', pantalles: 'Pantalles', adreces: 'Adreces', comandament: 'Comandament', so: 'So', comprovacions: 'Comprovacions',
-    configuracio: 'Configuració',
+    cancons: 'Cançons', configuracio: 'Configuració',
   } satisfies Record<AppPane, string>,
   paneSymbols: {
     estat: 'gauge.with.dots.needle.67percent', pantalles: 'display.2', adreces: 'link', comandament: 'av.remote', so: 'speaker.wave.2', comprovacions: 'checklist',
-    configuracio: 'gearshape',
+    cancons: 'music.note.list', configuracio: 'gearshape',
   } satisfies Record<AppPane, string>,
   /** Adreces and Pantalles: what an address opens and where it's opened, as SF Symbols before its title (the user,
    * 5 Dec: "an icon … console/admin and device/online/local for each option"). The Console is the sound desk's faders. */
@@ -659,6 +659,29 @@ export const T = {
     none: '—',
   },
 
+  /** «Cançons» (D623): the hooks server's pages, for preparing the quina (the user, 18 Dec: "only for preparing the
+   * quina, not for during the quina"). Not «Preparació»: that is Comprovacions' checklist for the night. */
+  cancons: {
+    pages: {
+      audition: { title: 'Revisa els hooks', note: "Escolta el hook de cada cançó i aprova'l o tria'n un altre.", symbol: 'waveform' },
+      transitions: { title: 'Prova les transicions', note: 'Escolta dues cançons seguides amb la transició que triïs.', symbol: 'arrow.triangle.swap' },
+    },
+    footer: "Per preparar la quina, no per a la nit. «Obre» engega el servidor dels hooks si no està en marxa i obre la pàgina al navegador quan respon.",
+    server: 'Servidor dels hooks',
+    up: (port: number) => `En marxa · localhost:${port}`,
+    off: 'Aturat',
+    starting: 'Engegant…',
+    stopping: 'Aturant…',
+    failed: "No s'ha pogut engegar",
+    notStopped: "No s'ha pogut aturar",
+    other: (port: number) => `El port ${port} l'ocupa un altre programa`,
+    exited: (code: number | null, line: string | null) => `S'ha aturat en engegar${code === null ? '' : ` (codi ${code})`}${line ? `: ${line}` : '.'}`,
+    slow: (seconds: number) => `No ha respost en ${seconds} s: mireu el registre.`,
+    notRelay: "Al port hi ha un altre programa: l'app no l'atura.",
+    stop: 'Atura el servidor',
+    serverFooter: (dir: string, log: string) => `Des de ${dir}. Registre: ${log}. Continua en marxa si sortiu de l'app.`,
+  },
+
   // ---- windows --------------------------------------------------------------------------------------------------
   windows: {
     screen: (name: string) => name,
@@ -681,5 +704,6 @@ export const T = {
     outputFailed: "El show no ha pogut canviar de sortida: mireu el registre del show.",
     screenNotConnected: 'Aquesta pantalla no està connectada.',
     unknown: 'Ordre desconeguda.',
+    hooksPortTaken: (port: number) => `El port ${port} l'ocupa un altre programa.`,
   },
 } as const;

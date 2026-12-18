@@ -72,3 +72,10 @@ test("«Preparació»'s ticks (F1): kept in the file in the list's order, each o
   assert.deepEqual(parseSettings({ checklist: ['reach', 'bogus', 3, 'charger', 'reach'] }, '2026').checklist, ['charger', 'reach']);
   assert.deepEqual(parseSettings({ checklist: 'hotspot' }, '2026').checklist, []);
 });
+
+test('«Cançons» (D623): the checkout and the hooks server\'s port only from the file; an absolute path, a valid port', () => {
+  assert.deepEqual(defaultSettings('2026').hooks, { checkout: null, port: 5180 });
+  assert.deepEqual(parseSettings({ hooks: { checkout: '/Users/x/quina/', port: 5190 } }, '2026').hooks, { checkout: '/Users/x/quina/', port: 5190 });
+  assert.deepEqual(parseSettings({ hooks: { checkout: 'quina', port: 80 } }, '2026').hooks, { checkout: null, port: 5180 });
+  assert.deepEqual(parseSettings({ hooks: 'x' }, '2026').hooks, { checkout: null, port: 5180 });
+});

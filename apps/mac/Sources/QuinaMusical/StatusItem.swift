@@ -1,16 +1,19 @@
-// The menu-bar extra (D350, D369 (4)): one template image (a note with a badge per level) that macOS colours like
-// every other menu-bar icon (nothing here sets an appearance: the user saw a forced black icon once), «Proves» beside
-// it in test mode, and an NSMenu rebuilt from `view.menu` on every view (and when Sparkle finds a new version).
+// The menu-bar extra (D350, D369 (4)): one template image (the disco ball with a badge per level) that macOS colours
+// like every other menu-bar icon (nothing here sets an appearance: the user saw a forced black icon once), «Proves»
+// beside it in test mode, and an NSMenu rebuilt from `view.menu` on every view (and when Sparkle finds a new version).
 import AppKit
 
-/// The icon: the `music.note` symbol and its badge in one template image (D369 (4)): none (stopped), ▶ (running, all
-/// OK), ⋯ (starting or stopping), ⚠ (AVÍS), ⊗ (FALLA, or not set up).
+/// The icon (D623: the player app's monochrome badge, the disco ball, in place of the `music.note` symbol) and its
+/// badge in one template image (D369 (4)): none (stopped), ▶ (running, all OK), ⋯ (starting or stopping), ⚠ (AVÍS),
+/// ⊗ (FALLA, or not set up). Drawn from paths at whatever scale the bar has, so it stays crisp.
 func menuBarIcon(_ badge: AppView.Icon.Badge) -> NSImage {
   let size = NSSize(width: 22, height: 18)
   let img = NSImage(size: size, flipped: false) { r in
-    guard let base = NSImage(systemSymbolName: "music.note", accessibilityDescription: nil)?
-      .withSymbolConfiguration(.init(pointSize: 15, weight: .medium)) else { return false }
-    base.draw(in: NSRect(x: 1, y: 1, width: base.size.width, height: base.size.height))
+    guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+    // As tall as the bar's icons (about 18 pt), the hanger included; at the leading edge, as the note was.
+    let box = DiscoBall.artBox
+    let height = r.height
+    drawDiscoBall(in: CGRect(x: 0.5, y: 0, width: height * box.width / box.height, height: height), ctx)
     let name: String? = switch badge {
     case .none: nil
     case .busy: "ellipsis.circle.fill"
@@ -20,7 +23,7 @@ func menuBarIcon(_ badge: AppView.Icon.Badge) -> NSImage {
     }
     if let name, let b = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9, weight: .bold)) {
       let br = NSRect(x: r.width - b.size.width - 0.5, y: 0.5, width: b.size.width, height: b.size.height)
-      // A cut-out ring around the badge so it reads apart from the note.
+      // A cut-out ring around the badge so it reads apart from the ball.
       NSGraphicsContext.current?.compositingOperation = .destinationOut
       NSBezierPath(ovalIn: br.insetBy(dx: -1.5, dy: -1.5)).fill()
       NSGraphicsContext.current?.compositingOperation = .sourceOver
@@ -30,6 +33,54 @@ func menuBarIcon(_ badge: AppView.Icon.Badge) -> NSImage {
   }
   img.isTemplate = true
   return img
+}
+
+extension DiscoBall {
+  /// The art's bounds in badge.svg's viewBox (the shapes that show, with their strokes), cut to the viewBox: the
+  /// hanger runs up to its top edge.
+  static let artBox: CGRect = {
+    var box = CGRect.null
+    for l in layers where l.shows {
+      var b = l.fill ? l.path.boundingBoxOfPath : .null
+      if l.lineWidth > 0 {
+        b = b.union(l.path.copy(strokingWithWidth: l.lineWidth, lineCap: l.round ? .round : .butt, lineJoin: .miter, miterLimit: 4).boundingBoxOfPath)
+      }
+      box = box.union(b.applying(transform))
+    }
+    return box.intersection(CGRect(x: 0, y: 0, width: side, height: side))
+  }()
+}
+
+/// The disco ball filling `rect` (its art box's shape), in black on transparent as a template image wants it: badge.svg's
+/// mask replayed, each white shape painted and each black one cut out (destination-out) inside one transparency layer.
+func drawDiscoBall(in rect: CGRect, _ ctx: CGContext) {
+  let box = DiscoBall.artBox
+  ctx.saveGState()
+  ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+  // badge.svg's units run down; the image's run up.
+  let scale = rect.height / box.height
+  ctx.translateBy(x: rect.minX, y: rect.maxY)
+  ctx.scaleBy(x: scale, y: -scale)
+  ctx.translateBy(x: -box.minX, y: -box.minY)
+  ctx.clip(to: CGRect(x: 0, y: 0, width: DiscoBall.side, height: DiscoBall.side))
+  ctx.concatenate(DiscoBall.transform)
+  ctx.setFillColor(.black)
+  ctx.setStrokeColor(.black)
+  for l in DiscoBall.layers {
+    ctx.setBlendMode(l.shows ? .normal : .destinationOut)
+    if l.fill {
+      ctx.addPath(l.path)
+      ctx.fillPath()
+    }
+    if l.lineWidth > 0 {
+      ctx.setLineWidth(l.lineWidth)
+      ctx.setLineCap(l.round ? .round : .butt)
+      ctx.addPath(l.path)
+      ctx.strokePath()
+    }
+  }
+  ctx.endTransparencyLayer()
+  ctx.restoreGState()
 }
 
 /// A menu item that remembers which AppAction it performs.

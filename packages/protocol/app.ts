@@ -190,7 +190,17 @@ export type AppCommand =
   | { cmd: 'openConsoleWindow' }
   | { cmd: 'openLocalScreens' }
   /** A «Preparació» check ticked (`done`) or unticked (AppChecklistItem). */
-  | { cmd: 'checklist'; item: AppChecklistId; done: boolean };
+  | { cmd: 'checklist'; item: AppChecklistId; done: boolean }
+  | AppHooksCommand;
+
+/** «Cançons» (D623): the hooks server's pages, for preparing the quina, never on the night. `open` starts the server
+ * first when nothing answers on its port, then opens the page in the default browser once it answers. */
+export type AppHooksCommand =
+  | { cmd: 'hooks'; op: 'open'; page: AppHooksPage }
+  | { cmd: 'hooks'; op: 'stop' };
+
+/** The hooks server's pages: the hooks' review (apps/show/audition.html) and the transition playground. */
+export type AppHooksPage = 'audition' | 'transitions';
 
 export type AppCommandName = AppCommand['cmd'];
 
@@ -250,10 +260,10 @@ export const APP_STATE_CODES: Record<AppStateName, AppStateCode> = {
 /** A status level: the spec's OK, AVÍS, FALLA and «aturat», plus a step in progress and one not started. */
 export type AppLevel = 'ok' | 'warn' | 'fail' | 'off' | 'busy' | 'pending';
 
-/** The window's panes (D369's sidebar): the show's six, then the app's own «Configuració» (with Sparkle's updates in
- * it), which Swift sets apart from them. */
-export type AppPane = 'estat' | 'pantalles' | 'adreces' | 'comandament' | 'so' | 'comprovacions' | 'configuracio';
-export const APP_PANES = ['estat', 'pantalles', 'adreces', 'comandament', 'so', 'comprovacions', 'configuracio'] as const satisfies readonly AppPane[];
+/** The window's panes (D369's sidebar): the show's six, «Cançons» (D623: the hooks server's pages, only on a laptop
+ * with the hooks worktree and with the show stopped), then the app's own «Configuració» (with Sparkle's updates in it). */
+export type AppPane = 'estat' | 'pantalles' | 'adreces' | 'comandament' | 'so' | 'comprovacions' | 'cancons' | 'configuracio';
+export const APP_PANES = ['estat', 'pantalles', 'adreces', 'comandament', 'so', 'comprovacions', 'cancons', 'configuracio'] as const satisfies readonly AppPane[];
 
 /** A sheet Swift opens over the main window. Its content is in the view (`AppView.sheets`, or the screen's row). */
 export type AppSheetRef =
@@ -625,6 +635,33 @@ export interface AppToggle {
   enabled: boolean;
 }
 
+/** One page of the hooks server in «Cançons», as Adreces lists an address: its «Obre» sends `hooks` `open`. */
+export interface AppHooksPageRow {
+  id: AppHooksPage;
+  title: string;
+  /** The page's address in full. */
+  url: string;
+  note: string;
+  /** An SF Symbol before the title. */
+  symbol: string;
+  open: AppButton;
+}
+
+/** The «Cançons» pane (D623): the hooks server's two pages, then the server (running or not, and its stop). */
+export interface AppCancons {
+  pages: { rows: AppHooksPageRow[]; footer: string };
+  server: {
+    title: string;
+    status: { text: string; level: AppLevel };
+    /** Why a start or a stop failed, or null. */
+    detail: string | null;
+    /** «Atura el servidor»: enabled while it answers and nothing is under way. */
+    stop: AppButton;
+    /** Where it runs from and its log. */
+    footer: string;
+  };
+}
+
 /** The «Configuració» pane, below Swift's «Actualitzacions» section (AppUpdates). */
 export interface AppSettings {
   repertoire: AppPicker;
@@ -765,6 +802,9 @@ export interface AppView {
   comandament: AppComandament;
   so: AppSo;
   comprovacions: AppComprovacions;
+  /** «Cançons» (D623), or null when its row isn't in the sidebar (no hooks worktree on this laptop, or the show not
+   * stopped). */
+  cancons: AppCancons | null;
   /** The menu-bar menu, top to bottom (D350). */
   menu: AppMenuEntry[];
   menuBar: AppMenuBar;

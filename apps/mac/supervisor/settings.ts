@@ -1,6 +1,6 @@
 // Each laptop's own settings (plan §1.4), in `<home>/settings.json`: the screens and their delays, the output device,
-// «Sense tauleta», opening the screens at the start, opening the app at login, the relay's port, and «Preparació»'s ticks
-// (F1) until the show stops. The test mode is not kept: it's off at every launch (D356). A missing or unreadable file
+// «Sense tauleta», opening the screens at the start, opening the app at login, the relay's port, «Preparació»'s ticks
+// (F1) until the show stops, and where «Cançons» finds the hooks worktree (D623). The test mode is not kept: it's off at every launch (D356). A missing or unreadable file
 // gives the defaults; every value read is checked.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,10 +38,15 @@ export interface Settings {
   /** «Preparació»'s checks ticked by hand (F1), in APP_CHECKLIST's order: kept across launches and the show's restarts,
    * all unticked when the show stops, so the next night starts with them to do. */
   checklist: AppChecklistId[];
+  /** «Cançons» (D623): the checkout whose `.claude/worktrees/hooks` holds the hooks server, or null for the developer's
+   * usual place (hooks-server.ts defaultCheckout), and the server's port. Only in the file: no control sets them. */
+  hooks: { checkout: string | null; port: number };
 }
 
 export const DEFAULT_PORT = 5174;
 export const DEFAULT_DISTANCE_M = 12;
+/** The hooks server's port: the one the developer reviews the hooks on (docs/HANDOFF.md, the worktree `hooks`). */
+export const DEFAULT_HOOKS_PORT = 5180;
 
 export function defaultSettings(repertoire: string): Settings {
   return {
@@ -54,6 +59,7 @@ export function defaultSettings(repertoire: string): Settings {
     openAtLogin: true,
     port: DEFAULT_PORT,
     checklist: [],
+    hooks: { checkout: null, port: DEFAULT_HOOKS_PORT },
   };
 }
 
@@ -83,6 +89,7 @@ export function parseSettings(json: unknown, repertoire: string): Settings {
   const screens = Array.isArray(s.screens) ? s.screens.map(readScreen).filter((x): x is ScreenSetting => x !== null) : [];
   const unique = screens.filter((x, i) => screens.findIndex((y) => y.n === x.n) === i);
   const o = s.output as Record<string, unknown> | null | undefined;
+  const h = s.hooks as Record<string, unknown> | null | undefined;
   return {
     v: 1,
     repertoire: typeof s.repertoire === 'string' && /^[\w.-]+$/.test(s.repertoire) ? s.repertoire : d.repertoire,
@@ -95,6 +102,10 @@ export function parseSettings(json: unknown, repertoire: string): Settings {
     openAtLogin: typeof s.openAtLogin === 'boolean' ? s.openAtLogin : d.openAtLogin,
     port: isInt(s.port, 1024, 65535) ? s.port : d.port,
     checklist: Array.isArray(s.checklist) ? APP_CHECKLIST.filter((id) => (s.checklist as unknown[]).includes(id)) : d.checklist,
+    hooks: {
+      checkout: typeof h?.checkout === 'string' && path.isAbsolute(h.checkout) ? path.normalize(h.checkout) : d.hooks.checkout,
+      port: isInt(h?.port, 1024, 65535) ? h.port : d.hooks.port,
+    },
   };
 }
 

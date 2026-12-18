@@ -143,6 +143,40 @@ func indexEntries() throws -> [IndexEntry] {
     }
     #expect(try load("s02t-ready-test-mode").icon.title == "Proves")
   }
+
+  /// D623: the player's badge, the disco ball (DiscoBall.swift from badge.svg), as tall as the bar's icons with its
+  /// hanger, at the leading edge; a level's badge at the trailing edge, over a ring cut out of the ball.
+  @Test @MainActor func iconIsTheDiscoBall() throws {
+    let box = DiscoBall.artBox
+    #expect(abs(box.width / box.height - 0.866) < 0.02, "\(box)")
+    #expect(box.minY == 0, "the hanger runs up to the top edge")
+    /// Opaque pixels at 2×: left of 17 pt (the ball), right of 18 pt (only a badge), and the gaps across one row of the
+    /// ball's lower half.
+    func ink(_ badge: AppView.Icon.Badge) throws -> (ball: Int, beyond: Int, gaps: Int) {
+      let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 44, pixelsHigh: 36, bitsPerSample: 8, samplesPerPixel: 4,
+                                              hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+      rep.size = NSSize(width: 22, height: 18)
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+      menuBarIcon(badge).draw(in: NSRect(x: 0, y: 0, width: 22, height: 18))
+      NSGraphicsContext.restoreGraphicsState()
+      var ball = 0, beyond = 0
+      for y in 0..<36 { for x in 0..<44 where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 { if x < 34 { ball += 1 } else if x >= 36 { beyond += 1 } } }
+      // Across the ball's middle, the grid cuts it: ink and gaps alternate.
+      var gaps = 0, was = false
+      for x in 0..<34 {
+        let on = (rep.colorAt(x: x, y: 22)?.alphaComponent ?? 0) > 0.5
+        if was && !on { gaps += 1 }
+        was = on
+      }
+      return (ball, beyond, gaps)
+    }
+    let plain = try ink(.none)
+    #expect(plain.ball > 300 && plain.beyond == 0, "\(plain)")
+    #expect(plain.gaps >= 2, "the grid's lines cut the ball: \(plain)")
+    let fail = try ink(.fail)
+    #expect(fail.beyond > 20, "\(fail)")
+  }
 }
 
 @Suite struct Commands {

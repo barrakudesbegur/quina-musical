@@ -196,7 +196,7 @@ enum AppOutbound: Decodable {
 enum AppLevel: String, Codable, Sendable { case ok, warn, fail, off, busy, pending }
 
 enum AppPane: String, Codable, CaseIterable, Identifiable, Sendable {
-  case estat, pantalles, adreces, comandament, so, comprovacions, configuracio
+  case estat, pantalles, adreces, comandament, so, comprovacions, cancons, configuracio
   var id: String { rawValue }
 }
 
@@ -638,6 +638,32 @@ struct AppMenuBar: Codable, Equatable {
   var window: Window
 }
 
+/// «Cançons» (D623): the hooks server's pages, for preparing the quina, and the server itself.
+struct AppCancons: Codable, Equatable {
+  struct PageRow: Codable, Equatable, Identifiable {
+    var id: String
+    var title: String
+    var url: String
+    var note: String
+    var symbol: String
+    var open: AppButton
+  }
+  struct Pages: Codable, Equatable {
+    var rows: [PageRow]
+    var footer: String
+  }
+  struct Server: Codable, Equatable {
+    struct Status: Codable, Equatable { var text: String; var level: AppLevel }
+    var title: String
+    var status: Status
+    var detail: String?
+    var stop: AppButton
+    var footer: String
+  }
+  var pages: Pages
+  var server: Server
+}
+
 /// When Sparkle may check and install (D379): only while the show is stopped (Updates.swift's gate).
 struct AppUpdates: Codable, Equatable {
   var allowed: Bool
@@ -705,6 +731,8 @@ struct AppView: Codable, Equatable {
   var comandament: AppComandament
   var so: AppSo
   var comprovacions: AppComprovacions
+  /// «Cançons», or nil when the sidebar doesn't list it (D623).
+  var cancons: AppCancons?
   var menu: [AppMenuEntry]
   var menuBar: AppMenuBar
   var settings: AppSettings

@@ -253,6 +253,8 @@ struct MainContent: View {
           case .comandament: ComandamentPane(v: v, store: store)
           case .so: SoPane(v: v, store: store)
           case .comprovacions: ComprovacionsPane(v: v, store: store)
+          case .cancons:
+            if let c = v.cancons { CanconsPane(c: c, store: store) } else { EstatPane(v: v, store: store) }
           case .configuracio: ConfiguracioPane(v: v, store: store)
           }
         } else {
@@ -564,6 +566,50 @@ struct AdrecesPane: View {
       ForEach(Array(v.adreces.sections.enumerated()), id: \.offset) { _, section in
         FormSection(header: section.title, footer: section.footer) {
           ForEach(section.rows) { r in AddressRowView(row: r, store: store, common: v.common) }
+        }
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+// MARK: Cançons
+
+/// «Cançons» (D623): the hooks server's two pages, each as Adreces lists an address (its symbol, title, address, note
+/// and «Obre»), then the server: running or not, why a start failed, and its stop.
+struct CanconsPane: View {
+  let c: AppCancons
+  let store: AppStore
+  var body: some View {
+    Form {
+      Section {
+        ForEach(c.pages.rows) { r in
+          HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+              Image(systemName: r.symbol).foregroundStyle(.tint).imageScale(.large).frame(width: 26).accessibilityHidden(true)
+              VStack(alignment: .leading, spacing: 2) {
+                Text(r.title)
+                Text(r.url).font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                Text(r.note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+              }
+            }
+            Spacer(minLength: 8)
+            ViewButton(button: r.open, store: store)
+          }
+        }
+      } footer: {
+        Text(c.pages.footer).foregroundStyle(.secondary)
+      }
+      FormSection(header: c.server.title, footer: c.server.footer) {
+        HStack(alignment: .center, spacing: 10) {
+          VStack(alignment: .leading, spacing: 3) {
+            StatusLabel(text: c.server.status.text, level: c.server.status.level)
+            if let d = c.server.detail {
+              Text(d).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
+          }
+          Spacer(minLength: 8)
+          ViewButton(button: c.server.stop, store: store)
         }
       }
     }

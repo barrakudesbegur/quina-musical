@@ -223,6 +223,32 @@ export interface PreflightFacts {
   scope: 'stopped' | 'running';
 }
 
+/** Why the hooks server's last start or stop failed (D623). */
+export type HooksFailure =
+  /** It ended before it answered: its exit code and the log's last line. */
+  | { kind: 'exited'; code: number | null; line: string | null }
+  /** It didn't answer within HOOKS_START_MS. */
+  | { kind: 'slow'; seconds: number }
+  /** Still answering after the stop. */
+  | { kind: 'notStopped' }
+  /** Something that isn't a relay listens on the port. */
+  | { kind: 'notRelay' };
+
+/** «Cançons» (D623): the hooks server, on a laptop with the hooks worktree. */
+export interface HooksFacts {
+  /** The worktree's apps/show, where the server starts, as shown: the home folder as `~`. */
+  dir: string;
+  port: number;
+  /** The server's log, in the app's home, as shown (`~`). */
+  log: string;
+  /** What answers on the port: the hooks pages, something else, or nothing. */
+  answer: 'up' | 'other' | 'off';
+  /** The app's own start or stop under way. */
+  busy: 'starting' | 'stopping' | null;
+  /** The last start or stop that failed, until the next one. */
+  failure: HooksFailure | null;
+}
+
 export interface World {
   nowMs: number;
   settings: Settings;
@@ -265,6 +291,8 @@ export interface World {
   /** The take-over question at the start (E12), or null. */
   takeOver: { game: 'continue' | 'new' } | null;
   windows: AppWindow[];
+  /** The hooks server (D623), or null on a laptop without the hooks worktree. */
+  hooks: HooksFacts | null;
 }
 
 /** A projector preset (D349): its own lag only; a splitter or wireless kit is part of the entry. */
