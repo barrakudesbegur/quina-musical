@@ -69,7 +69,24 @@
 
 .ara__empty {
   display: grid;
-  min-height: var(--ara-room-shown, 0px);
+}
+
+/* The shared «Afegir cartrons» (the welcome before the night, D627: the user, 18 Dec, "the scroll in the welcome screen
+   is still present … tiny"): its room is the layout's, never a measure: the column, the home and the swipe's last row
+   fill the box's free space down to the column's end, and the empty state takes that row, centred. A measured room
+   rounded a fraction past it scrolled the box by a pixel. Taller than the room (a small phone), it simply flows. */
+.player__main:has(> .ara[data-shared]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.ara[data-shared] {
+  flex: 1;
+  grid-template-rows: auto 1fr;
+}
+
+.ara[data-shared] > .ara__swipe {
+  grid-template-rows: auto 1fr;
 }
 
 /* The empty Historial on a phone too short for its words above the corners (AraHome teachRoom): they stay for screen

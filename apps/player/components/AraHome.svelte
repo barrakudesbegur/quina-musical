@@ -172,13 +172,16 @@
     const sc = box();
     const scTop = sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top;
     const under = root?.parentElement ? parseFloat(getComputedStyle(root.parentElement).paddingBottom) || 0 : 0;
-    const bottom = sc.clientHeight - (parseFloat(getComputedStyle(sc).paddingBottom) || 0) - under;
+    // The box's own height unrounded (clientHeight is a whole pixel, up to half a pixel over on a phone's fractional
+    // pixel ratios), and every room floored: a room a fraction over its space let the box scroll by 1 px (D627).
+    const height = sc === document.scrollingElement ? sc.clientHeight : sc.getBoundingClientRect().height;
+    const bottom = height - (parseFloat(getComputedStyle(sc).paddingBottom) || 0) - under;
     const at = track.getBoundingClientRect().top - scTop + sc.scrollTop;
     const drumRoom = drum ? Math.max(0, fullHeight - stripPx()) : 0;
     const tops: Record<AraView, number> =
       shown === 'historial' ? { historial: at, cartrons: at - drumRoom } : { historial: at + drumRoom, cartrons: at };
     const notes = teachRoom(bottom - tops.historial);
-    const next = { historial: Math.max(0, Math.round(bottom - notes - tops.historial)), cartrons: Math.max(0, Math.round(bottom - tops.cartrons)) };
+    const next = { historial: Math.max(0, Math.floor(bottom - notes - tops.historial)), cartrons: Math.max(0, Math.floor(bottom - tops.cartrons)) };
     if (next.historial !== room.historial || next.cartrons !== room.cartrons) room = next;
   }
 
@@ -561,6 +564,7 @@
   bind:this={root}
   data-view={shown}
   data-drum={drum || undefined}
+  data-shared={shared || undefined}
   data-swiping={frame ? 'true' : undefined}
   data-stuck={(!scrollTimelines && stuck) || undefined}
   data-anim="home-swipe"
@@ -572,7 +576,6 @@
   style:--ara-check-room="{checkRoom}px"
   style:--ara-room-historial="{room.historial}px"
   style:--ara-room-cartrons="{room.cartrons}px"
-  style:--ara-room-shown="{room[shown]}px"
   style:--ara-teach-art="{teachArt}px"
   data-teach-words={teachWords ? undefined : 'hidden'}
   style:--reel-collapse-range={drum && fullHeight ? `${Math.max(0, fullHeight - stripPx())}px` : undefined}

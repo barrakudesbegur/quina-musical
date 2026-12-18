@@ -4,7 +4,7 @@
 // the list scrolls freely), then to Cartrons and back by a tap on the switch and by a swipe.
 // And the home with nothing to scroll doesn't scroll (the user, 18 Dec, D627: "when quina hasnt started theres a small
 // scroll"): before the night and at the first round's Intro with no cards, and Cartrons with none in a round, at the
-// iPhone 13/15 Pro Max's and a common Android's sizes, the home's box has no overflow (an empty state filled the room
+// iPhone 13/15/15 Pro Max's and common Androids' sizes and pixel ratios, the home's box has no overflow (an empty state filled the room
 // down to the box's content end and .player__main's bottom padding ran 32 px past it). The iPhone SE's 375 × 667 and
 // 320 px phones are left out: there the welcome, the switch and «Afegir cartrons» are taller than the screen.
 import fs from 'node:fs';
@@ -78,13 +78,17 @@ for (const [width, height] of [
   }
 }
 
-for (const [width, height] of [
-  [390, 844],
-  [430, 932],
-  [412, 915],
+// The phones' own pixel ratios, fractional ones included (a measured room rounded half a pixel over still scrolled the
+// box by 1 px there: the user, 18 Dec, "tiny, almost gone but still there").
+for (const [width, height, ratio] of [
+  [390, 844, 3],
+  [393, 852, 3],
+  [430, 932, 3],
+  [412, 915, 2.625],
+  [384, 854, 2.8125],
 ] as const) {
-  test(`${width} × ${height}: the home with no cards doesn't scroll before the night, at the first Intro, nor on an empty Cartrons`, async ({ browser }) => {
-    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  test(`${width} × ${height} @${ratio}: the home with no cards doesn't scroll before the night, at the first Intro, nor on an empty Cartrons`, async ({ browser }) => {
+    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height }, deviceScaleFactor: ratio, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     for (const demo of ['before', 'introFirst&cards=none', 'play&cards=none&view=cartrons']) {
       await page.goto(`${relay.url}/player/?demo=${demo}`);
