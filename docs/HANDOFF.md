@@ -22,7 +22,15 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (18 Dec, 6:35 pm on the Mac): the session ends; one step left for the next session
+## Now (18 Dec, 8:25 pm on the Mac): Mac app 0.1.32 and cloud f5cb98bf are live; «Com pagues?» waits for the user's pick
+
+- **Live:** cloud `f5cb98bf` from 9c4e058d; Mac app 0.1.32 (appcast → mac-v0.1.32). This laptop and the user's sister's spare must update («Cerca actualitzacions…»); THEN upload the plan with `"repertoire": "2026"` (data/editions/2026.plan.json has it; `npm run edition -- upload … --repertoire 2026` preview, then `--yes`): older apps refuse a plan with the key.
+- **Built today after 6:35 pm:** D630 the standalone «Cançons» (pages served by the app, saves append-only in the cloud + the Mac's journal; agents: `npm run edition -- review pull`); D631 no lost work (plan history by bursts, hourly R2 backups, Admin «Historial», .bak for Mac settings); D633/D634 the Mac app / Admin / console split (Q14 b, Q15–Q21 as recommended; the resume code stays per round); countdowns in days and months; D565's auto-reload checked live (a held page reloaded the second the deploy finished).
+- **Held, not merged:** the «Com pagues?» redesign. comandes's structure is built in worktree `pay-redesign` (e29524d6, 67d39ce8, eb1e1466) but the user said it doesn't match our style; three looks in our style are in worktree `pay-design` (a6536282, 5b26b328; new packages/ui components OptionTabs, Tray, ListRow, CardFace, MoneyToken, TotalLine). Page: https://claude.ai/artifact/G7AaBZ6LE7ByW8FXzidY16. **Q22 open: A boxed, B no box (recommended), C console tabs.** After the pick: apply it to pay-redesign's flow, gate, deploy (cloud only).
+- **Open questions:** Q22; U304 (hook categories); U305 (prizes: Begu.u, Styl/Sals de Mar/Salut 360, S&S).
+- **The hooks worktree** keeps its dev server on 5180 for development; the user now reviews from the Mac app's «Cançons» (0 of 135 approved).
+
+## Before (18 Dec, 6:35 pm on the Mac): the session ends; one step left for the next session
 
 - **Live:** cloud `0970c6e0` from 87612ad0 (main 9d14aee9 minus its version bump; gate 9/9 on 9d14aee9). Rollback: `npx wrangler rollback 42cd4e58-2bd2-4143-9c1d-431cb928ca25`.
 - **The one step left:** the Mac app 0.1.30 (the tablet's press sound on touch down) was tagged `mac-v0.1.30` at 9d14aee9 at 6:32 pm; GitHub's macOS runners were slow today (one run had to be re-run: «not acquired by Runner»). Check `gh run list --workflow "Mac release" --limit 1`; when it succeeded, deploy the cloud from 9d14aee9 (`QUINA_REPERTOIRE=2026 npm run deploy` in apps/cloud from an exact install, e.g. worktree int-0128), `npm run verify-live`, curl `/mac/appcast.xml` (→ mac-v0.1.30), and a deploy-plan row (also this evening's 0970c6e0: D627's last pixel, the press sound, D622 undone). Then the user updates the laptop with «Cerca actualitzacions…».
