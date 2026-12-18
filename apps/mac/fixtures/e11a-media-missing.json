@@ -25,6 +25,18 @@
             "sheet": "start"
           }
         }
+      },
+      "options": {
+        "title": "Engegar amb opcions…",
+        "enabled": true,
+        "style": "plain",
+        "symbol": null,
+        "action": {
+          "do": "sheet",
+          "sheet": {
+            "sheet": "start"
+          }
+        }
       }
     },
     "sidebar": [
@@ -1715,6 +1727,18 @@
       {
         "kind": "item",
         "title": "Engegar el show",
+        "enabled": true,
+        "key": null,
+        "action": {
+          "do": "sheet",
+          "sheet": {
+            "sheet": "start"
+          }
+        }
+      },
+      {
+        "kind": "item",
+        "title": "Engegar amb opcions…",
         "enabled": true,
         "key": null,
         "action": {

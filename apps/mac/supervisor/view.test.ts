@@ -252,8 +252,16 @@ describe('S1–S11 (spec §3)', () => {
     const v = V('s11-ready-after-game');
     assert.equal(v.code, 'S11');
     assert.equal(v.estat.header.title, 'Preparat');
-    assert.equal(v.estat.game!.footer, 'En engegar, trieu «Continua la partida», «Partida nova» o una partida del núvol.');
-    assert.deepEqual(v.toolbar.primary.action, { do: 'sheet', sheet: { sheet: 'start' } });
+    // The same Game here and in the cloud: «Engegar» continues at once (D634); the sheet is «Engegar amb opcions…».
+    assert.equal(v.estat.game!.footer, '«Engegar el show» continua la partida. Per triar-ne una altra: «Engegar amb opcions…».');
+    assert.deepEqual(v.toolbar.primary.action, { do: 'cmd', cmd: { cmd: 'start', game: 'continue', takeOver: false } });
+    assert.deepEqual(v.toolbar.options, { title: 'Engegar amb opcions…', enabled: true, style: 'plain', symbol: null, action: { do: 'sheet', sheet: { sheet: 'start' } } });
+    assert.deepEqual(menuItem(v, 'Engegar amb opcions…')!.action, { do: 'sheet', sheet: { sheet: 'start' } });
+    // A real choice opens the sheet: the cloud on another Game, or no Game on this laptop (S2's).
+    const differs = V('sh-start-cloud-differs');
+    assert.deepEqual(differs.toolbar.primary.action, { do: 'sheet', sheet: { sheet: 'start' } });
+    assert.equal(differs.estat.game!.footer, 'En engegar, trieu «Continua la partida», «Partida nova» o una partida del núvol.');
+    assert.equal(V('s06-round').toolbar.options, null, 'running: no start');
     const sheet = v.sheets.start!;
     assert.deepEqual(sheet.options.map((o) => [o.title, o.detail]), [
       ['Continua la partida', 'Descans després de la Quina 3 · 41 cançons comptades · fa 20 min'],
@@ -262,10 +270,10 @@ describe('S1–S11 (spec §3)', () => {
     ]);
     assert.deepEqual(sheet.code, { label: 'Codi de recuperació', placeholder: 'Q3N-4K7XM2P-17-S41' });
     assert.equal(sheet.selected, 'continue');
-    const differs = V('sh-start-cloud-differs').sheets.start!;
-    assert.equal(differs.selected, 'continue');
-    assert.equal(differs.options[0]!.detail, "Quina 6 · En joc · 23 cançons comptades · fa 3 min\nContinua l'última partida jugada, d'aquest portàtil o del núvol.");
-    assert.equal(differs.warning, "El núvol té una altra partida que aquest portàtil. Si substituïu l'altre portàtil: «Continua la partida». Per començar la nit: «Partida nova».");
+    const differsSheet = V('sh-start-cloud-differs').sheets.start!;
+    assert.equal(differsSheet.selected, 'continue');
+    assert.equal(differsSheet.options[0]!.detail, "Quina 6 · En joc · 23 cançons comptades · fa 3 min\nContinua l'última partida jugada, d'aquest portàtil o del núvol.");
+    assert.equal(differsSheet.warning, "El núvol té una altra partida que aquest portàtil. Si substituïu l'altre portàtil: «Continua la partida». Per començar la nit: «Partida nova».");
   });
 
   test("the start sheet takes over the cloud's other Games (D633, Q15: Admin's manual resume, moved); never the one «Continua» resumes", () => {
@@ -534,7 +542,7 @@ describe('E1–E13 (spec §3)', () => {
 describe('the menu-bar menu (spec §1.2, D350)', () => {
   test('its items in order, stopped and running', () => {
     const titles = (v: AppView) => v.menu.map((m) => (m.kind === 'separator' ? '—' : m.title));
-    assert.deepEqual(titles(V('s02-ready')), ['Preparat', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Engegar el show', 'Configuració…', 'Cerca actualitzacions…', '—', 'Sortir de Quina Musical']);
+    assert.deepEqual(titles(V('s02-ready')), ['Preparat', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Engegar el show', 'Engegar amb opcions…', 'Configuració…', 'Cerca actualitzacions…', '—', 'Sortir de Quina Musical']);
     assert.deepEqual(titles(V('s06-round')), ['En joc · Quina 3 · 14 cançons comptades', 'Tot correcte', '—', 'Obre Quina Musical', 'Obre la consola en aquest portàtil', 'Obre les pantalles locals', 'Comprova-ho tot', '—', 'Aturar el show…', 'Configuració…', 'Cerca actualitzacions…', '—', 'Sortir de Quina Musical…']);
     assert.equal(menuItem(V('s02-ready'), 'Obre la consola en aquest portàtil')!.enabled, false);
     assert.equal(menuItem(V('s02-ready'), 'Obre Quina Musical')!.key, '0');

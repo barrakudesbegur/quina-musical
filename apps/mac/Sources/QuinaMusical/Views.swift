@@ -92,6 +92,12 @@ struct ToolbarButton: View {
     Button(role: button.style == .destructive ? .destructive : nil) { store.perform(button.action) } label: { ButtonLabel(button: button) }
       .buttonStyle(ToolbarButtonStyle(style: button.style))
       .disabled(!button.enabled)
+      // «Engegar amb opcions…» (D634): the start sheet on demand, from the button's menu (a secondary click).
+      .contextMenu {
+        if let o = store.view?.toolbar.options {
+          Button(o.title) { store.perform(o.action) }.disabled(!o.enabled)
+        }
+      }
   }
 }
 

@@ -20,6 +20,20 @@
         "style": "prominent",
         "symbol": "play.fill",
         "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "start",
+            "game": "continue",
+            "takeOver": false
+          }
+        }
+      },
+      "options": {
+        "title": "Engegar amb opcions…",
+        "enabled": true,
+        "style": "plain",
+        "symbol": null,
+        "action": {
           "do": "sheet",
           "sheet": {
             "sheet": "start"
@@ -163,7 +177,7 @@
             "value": "La mateixa"
           }
         ],
-        "footer": "En engegar, trieu «Continua la partida», «Partida nova» o una partida del núvol."
+        "footer": "«Engegar el show» continua la partida. Per triar-ne una altra: «Engegar amb opcions…»."
       }
     },
     "pantalles": {
@@ -1695,6 +1709,20 @@
       {
         "kind": "item",
         "title": "Engegar el show",
+        "enabled": true,
+        "key": null,
+        "action": {
+          "do": "cmd",
+          "cmd": {
+            "cmd": "start",
+            "game": "continue",
+            "takeOver": false
+          }
+        }
+      },
+      {
+        "kind": "item",
+        "title": "Engegar amb opcions…",
         "enabled": true,
         "key": null,
         "action": {

@@ -25,7 +25,8 @@
             "cmd": "cancelStart"
           }
         }
-      }
+      },
+      "options": null
     },
     "sidebar": [
       {
@@ -1678,6 +1679,18 @@
       {
         "kind": "item",
         "title": "Engegar el show",
+        "enabled": false,
+        "key": null,
+        "action": {
+          "do": "sheet",
+          "sheet": {
+            "sheet": "start"
+          }
+        }
+      },
+      {
+        "kind": "item",
+        "title": "Engegar amb opcions…",
         "enabled": false,
         "key": null,
         "action": {

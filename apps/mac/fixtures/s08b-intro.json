@@ -34,7 +34,8 @@
             "critical": true
           }
         }
-      }
+      },
+      "options": null
     },
     "sidebar": [
       {

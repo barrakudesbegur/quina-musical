@@ -805,7 +805,9 @@ export interface AppView {
   /** The menu-bar icon: a template image with a badge per level (D369 (4)), «Proves» beside it in test mode. */
   icon: { badge: 'none' | 'busy' | 'ok' | 'warn' | 'fail'; title: string | null; accessibilityLabel: string };
   /** The toolbar's one start/stop button, trailing. */
-  toolbar: { primary: AppButton };
+  /** `options`: the primary button's menu (a secondary click), «Engegar amb opcions…» while a start is possible
+   * (D634: the start sheet any time, when «Engegar» starts at once), else null. */
+  toolbar: { primary: AppButton; options: AppButton | null };
   sidebar: { pane: AppPane; title: string; symbol: string; mark: 'warn' | 'fail' | null }[];
   estat: AppEstat;
   pantalles: AppPantalles;

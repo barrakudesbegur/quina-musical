@@ -587,9 +587,22 @@ function stepGroups(w: World, s: AppStateName): AppStepGroup[] {
 
 // ---- the panes -------------------------------------------------------------------------------------------------------------
 
-/** «Engegar»: always the start sheet (D634: its resume code is there even with no Game anywhere). */
-function startAction(): AppAction {
-  return { do: 'sheet', sheet: { sheet: 'start' } };
+/**
+ * Whether «Engegar» opens the start sheet (D634): only with a real choice to make, the cloud on another Game than this
+ * laptop's, or no Game on this laptop (a cloud Game to take, or, with no cloud, a resume code). Otherwise it continues
+ * at once; «Engegar amb opcions…» (the toolbar button's menu, the app's menu) opens the sheet any time.
+ */
+export function startNeedsChoice(w: World): boolean {
+  const current = w.cloud.answer?.ok ? w.cloud.answer.current : null;
+  const own = w.ownGame ?? w.lastGame;
+  return !own || Boolean(current && current.gameId !== localGameId(w));
+}
+
+const START_SHEET: AppAction = { do: 'sheet', sheet: { sheet: 'start' } };
+
+/** «Engegar»: the start sheet when there's a choice to make, else «Continua la partida» at once. */
+function startAction(w: World): AppAction {
+  return startNeedsChoice(w) ? START_SHEET : cmd({ cmd: 'start', game: 'continue', takeOver: false });
 }
 
 function stopAlert(s: AppStateName): AppAlert {
@@ -605,8 +618,8 @@ function quitAlert(s: AppStateName): AppAlert {
 }
 
 function toolbar(w: World, s: AppStateName): AppButton {
-  if (SETUP.includes(s)) return button(T.start, startAction(), { enabled: false, symbol: 'play.fill' });
-  if (s === 'ready' || s === 'readyAfterGame') return button(T.start, startAction(), { style: 'prominent', symbol: 'play.fill' });
+  if (SETUP.includes(s)) return button(T.start, startAction(w), { enabled: false, symbol: 'play.fill' });
+  if (s === 'ready' || s === 'readyAfterGame') return button(T.start, startAction(w), { style: 'prominent', symbol: 'play.fill' });
   if (s === 'starting') return button(T.common.cancel, cmd({ cmd: 'cancelStart' }));
   if (s === 'startFailed') return button(T.retry, cmd({ cmd: 'retryStart' }), { style: 'prominent', symbol: 'arrow.clockwise' });
   return button(T.stopEllipsis, cmd({ cmd: 'stop', force: false }, stopAlert(s)), { enabled: RUNNING.includes(s), symbol: 'stop.fill' });
@@ -684,7 +697,7 @@ function gameSection(w: World, s: AppStateName): NonNullable<AppEstat['game']> {
       { label: T.game.local, value: local },
       { label: T.game.cloud, value: cloudGame(w) },
     ],
-    footer: s === 'readyAfterGame' ? T.game.footerAsk : null,
+    footer: s === 'readyAfterGame' ? (startNeedsChoice(w) ? T.game.footerAsk : T.game.footerDirect) : null,
   };
 }
 
@@ -1041,7 +1054,8 @@ function menu(w: World, s: AppStateName, shorts: { level: AppLevel; text: string
     { kind: 'separator' },
     running || stopping
       ? { kind: 'item', title: T.menu.stop, enabled: running, key: null, action: cmd({ cmd: 'stop', force: false }, stopAlert(s)) }
-      : { kind: 'item', title: T.menu.start, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: startAction() },
+      : { kind: 'item', title: T.menu.start, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: startAction(w) },
+    ...(running || stopping ? [] : [{ kind: 'item' as const, title: T.menu.startWithOptions, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: START_SHEET }]),
     { kind: 'item', title: T.menu.settings, enabled: true, key: ',', action: { do: 'pane', pane: 'configuracio' } },
     { kind: 'item', title: T.menu.checkForUpdates, enabled: updatesAllowed(s), key: null, action: { do: 'checkForUpdates' } },
     { kind: 'separator' },
@@ -1160,7 +1174,7 @@ export function view(w: World): AppView {
     subtitleLevel: (s === 'ready' || s === 'readyAfterGame') && !banners.some((b) => b.level === 'fail') ? 'ok' : null,
     testMode: w.testMode,
     icon: icon(w, s, lights, line),
-    toolbar: { primary: toolbar(w, s) },
+    toolbar: { primary: toolbar(w, s), options: s === 'ready' || s === 'readyAfterGame' ? button(T.menu.startWithOptions, START_SHEET) : null },
     sidebar: sidebar(s, lights, songs !== null),
     estat: estat(w, s, banners, lights),
     pantalles: pantalles(w, s),

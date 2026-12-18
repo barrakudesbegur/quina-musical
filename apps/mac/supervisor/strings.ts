@@ -385,6 +385,8 @@ export const T = {
     cloudUnknown: 'No se sap: sense núvol',
     endLine: (rounds: number | null) => (rounds ? `Final de la nit · ${rounds} quines jugades` : 'Final de la nit'),
     footerAsk: 'En engegar, trieu «Continua la partida», «Partida nova» o una partida del núvol.',
+    /** D634: «Engegar» continues at once; the sheet is a menu away. */
+    footerDirect: '«Engegar el show» continua la partida. Per triar-ne una altra: «Engegar amb opcions…».',
     /** D633: the repertoire is the plan's; none, or one this app lacks. */
     repertoireNone: 'Cap: el pla de la nit no en diu cap',
     repertoireUnknown: (repertoire: string) => `${repertoire}: aquesta app no el té`,
@@ -624,6 +626,8 @@ export const T = {
     openScreens: 'Obre les pantalles locals',
     runChecks: 'Comprova-ho tot',
     start: 'Engegar el show',
+    /** D634: the start sheet on demand, when «Engegar» starts at once. */
+    startWithOptions: 'Engegar amb opcions…',
     stop: 'Aturar el show…',
     settings: 'Configuració…',
     checkForUpdates: 'Cerca actualitzacions…',
