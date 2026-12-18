@@ -313,6 +313,10 @@ test("a plan saved on the laptop with no cloud goes up when the cloud is back, a
     relay.emit({ v, type: 'relay.plan', plan: null, savedAtMs: null }); // the relay saw the file change
     await until('the cloud to answer the older save', () => !fs.existsSync(local));
     assert.equal((await cloudPlan())?.title, 'Desada al portàtil');
+    // Never deleted (D631): moved aside, whole, as local-plan.dropped-<time>.json.
+    const aside = fs.readdirSync(link.journal.dir).filter((f) => /^local-plan\.dropped-[\dTZ-]+\.json$/.test(f));
+    assert.equal(aside.length, 1);
+    assert.equal((JSON.parse(fs.readFileSync(path.join(link.journal.dir, aside[0]!), 'utf8')) as { plan: { title: string } }).plan.title, 'Antiga');
   } finally {
     link.stop();
     await relay.close();

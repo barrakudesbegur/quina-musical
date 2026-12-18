@@ -56,6 +56,8 @@ export class PlanSession {
   private base: PlanVersion = null;
   /** The version of `external`. */
   private externalBase: PlanVersion = null;
+  /** The old version the next save brings back («Recupera», D631): sent with it, then cleared. */
+  private restoreFrom: number | null = null;
 
   constructor(store: AdminPlanStore, fallback: GamePlan | null) {
     this.store = store;
@@ -154,6 +156,19 @@ export class PlanSession {
     this.draft = structuredClone(plan);
   }
 
+  /**
+   * «Recupera» (D631): an old version from the history becomes the draft and is saved like any edit, as a new version
+   * based on the current one, so the cloud keeps the plan it replaces and the restore can be undone. False when it is
+   * the plan there now (nothing to save).
+   */
+  restore(plan: GamePlan, savedAtMs: number): boolean {
+    const checked = checkPlanDraft(plan);
+    if (checked.ok && json(checked.plan) === this.savedJson) return false;
+    this.restoreFrom = savedAtMs;
+    this.draft = structuredClone(plan);
+    return true;
+  }
+
   /** Apply a pure edit to the whole plan (reorder rounds, add a sponsor…). */
   update(edit: (plan: GamePlan) => GamePlan): void {
     this.draft = edit($state.snapshot(this.draft));
@@ -199,7 +214,9 @@ export class PlanSession {
       return;
     }
     this.savingJson = planJson;
-    const outcome = this.store.save(plan, this.base);
+    const restoredFrom = this.restoreFrom;
+    this.restoreFrom = null;
+    const outcome = this.store.save(plan, this.base, restoredFrom);
     if (outcome instanceof Promise) {
       // The cloud: the status stays 'pending' until it answers.
       void outcome.then((result) => this.finishSave(plan, planJson, result));

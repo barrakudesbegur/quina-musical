@@ -7,7 +7,8 @@ import { CLOUD } from './config.ts';
 import { MAC_REDIRECT_CACHE_CONTROL, macReleaseUrl } from './domain/mac-release.ts';
 import { readActivityQuery } from './domain/activity.ts';
 import { findRoute, jxlUploadKey, mediaId, planHistoryVersion, SYNC_METHODS, syncTarget, wantsJxl, type SyncTarget } from './domain/routes.ts';
-import { PLAN_BASE_HEADER, parsePlanBase } from './domain/plan-versions.ts';
+import { PLAN_BASE_HEADER, PLAN_RESTORE_HEADER, parsePlanBase } from './domain/plan-versions.ts';
+import { writeBackup } from './domain/backups.ts';
 import {
   BLOB_PAGE,
   blobKey,
@@ -74,6 +75,15 @@ export default {
     await pruneOrdering(env, controller.scheduledTime);
     const songs = await new SongLinkStore(env.ORDERING_DB).prune(controller.scheduledTime);
     if (songs > 0) console.log(`song push prune: ${String(songs)} links deleted`);
+    // The hourly backup (D631): the one copy of the GameRoom outside its Durable Object, in R2 (domain/backups.ts).
+    if (env.MEDIA) {
+      try {
+        const done = await writeBackup(env.MEDIA, env.EDITION, await roomOf(env).backup(), controller.scheduledTime);
+        console.log(`backup: ${done.key} (${String(done.bytes)} bytes), ${String(done.deleted)} old deleted`);
+      } catch (error) {
+        console.error(`backup failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
   },
   // ── end of ordering pushes ──
 } satisfies ExportedHandler<WorkerEnv>;
@@ -122,7 +132,8 @@ const routes = {
         } catch {
           return json({ ok: false, errors: ['plan: not JSON'] }, {}, 400);
         }
-        const saved = await room.setPlan(parsed, base, identity);
+        // Admin's «Recupera» (D631) says which version it brings back: the plan it replaces is kept, whatever its age.
+        const saved = await room.setPlan(parsed, base, identity, parsePlanBase(request.headers.get(PLAN_RESTORE_HEADER)) ?? null);
         return json(saved, {}, saved.ok ? 200 : saved.stale ? 409 : 400);
       }
       case 'planHistory': {

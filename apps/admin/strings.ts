@@ -472,6 +472,27 @@ export const S = {
     noticeFailed: 'No ha arribat al núvol. Torna-ho a provar.',
   },
 
+  history: {
+    title: 'Historial',
+    help: "Les versions anteriors del pla, de la més nova a la més antiga. «Recupera» en desa una com a versió nova: la d'ara es queda a l'historial.",
+    loading: "Carregant l'historial…",
+    failed: "No s'ha pogut carregar l'historial.",
+    retry: 'Torna-ho a provar',
+    empty: 'Encara no hi ha cap versió anterior.',
+    when: 'Desada',
+    who: 'Qui',
+    what: 'Contingut',
+    laptop: 'portàtil',
+    unknown: '—',
+    counts: (rounds: number | null, prizes: number | null) => [rounds === null ? null : plural(rounds, 'quina', 'quines'), prizes === null ? null : plural(prizes, 'premi', 'premis')].filter(Boolean).join(', ') || '—',
+    restore: 'Recupera',
+    confirm: 'Segur? Recupera',
+    restoreLabel: (when: string) => `Recupera la versió de ${when}`,
+    restored: (when: string) => `Recuperada la versió de ${when}: es desa com a versió nova.`,
+    same: 'Aquesta versió és igual que el pla actual.',
+    restoreFailed: (detail: string) => `No s'ha pogut recuperar: ${detail}`,
+  },
+
   tools: {
     auditionTitle: 'Audició dels ganxos',
     auditionHelp: 'La pàgina per escoltar i ajustar on aterra cada cançó.',

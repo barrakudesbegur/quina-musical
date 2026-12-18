@@ -4,6 +4,8 @@
 //   PUT  /api/plan   (the whole GamePlan; header `x-quina-plan-base`: the `savedAtMs` it was loaded at, or `none`)
 //                    → 200 { ok: true, plan, savedAtMs } | 400 { ok: false, errors: string[] }
 //                    | 409 { ok: false, stale: true, savedAtMs, errors } (the plan changed since: reload)
+//                    (header `x-quina-plan-restore`: the savedAtMs of the old version a «Recupera» saves again, cloud only)
+//   GET  /api/plan/history → { history: PlanHistoryItem[] } (cloud only, newest first); /api/plan/history/<savedAtMs> → { savedAtMs, plan }
 //   POST /api/media  (a PNG or JPEG body, ≤ 300 KB; WebP is refused) → 201 { ok: true, path: '/media/<key>.png|.jpg', key }
 //   PUT  /api/media/<key>.jxl  (its JPEG XL, ≤ 300 KB) → 201 { ok: true, path: '/media/<key>.jxl', key }
 // CloudPlanStore keeps the PlanStore interface the screens already use (a synchronous `load()` from a
@@ -25,6 +27,9 @@ export type PlanVersion = number | null;
 /** The header a save names its base version in (`none`: saved where there was no plan). Read by apps/cloud's
  * worker and the relay (apps/show/relay/plan.ts), which spell it the same. */
 export const PLAN_BASE_HEADER = 'x-quina-plan-base';
+
+/** The header a restore names the version it brings back in (the cloud then always keeps the plan it replaces, D631). */
+export const PLAN_RESTORE_HEADER = 'x-quina-plan-restore';
 
 export const planBaseValue = (base: PlanVersion): string => (base === null ? 'none' : String(base));
 
@@ -111,11 +116,11 @@ export class CloudPlanStore implements PlanStore {
    * Save the whole plan, based on version `base` (what the page loaded, or last saved). The cloud validates it with
    * the same checkGamePlan; its errors come back with paths. A changed plan there refuses it (`stale`).
    */
-  async put(plan: GamePlan, base: PlanVersion): Promise<PutResult> {
+  async put(plan: GamePlan, base: PlanVersion, restoredFrom: number | null = null): Promise<PutResult> {
     try {
       const res = await this.fetchImpl(`${this.base}/api/plan`, {
         method: 'PUT',
-        headers: { 'content-type': 'application/json', [PLAN_BASE_HEADER]: planBaseValue(base) },
+        headers: { 'content-type': 'application/json', [PLAN_BASE_HEADER]: planBaseValue(base), ...(restoredFrom === null ? {} : { [PLAN_RESTORE_HEADER]: String(restoredFrom) }) },
         body: JSON.stringify(plan),
       });
       const body: unknown = await res.json().catch(() => null);
@@ -151,6 +156,59 @@ export class CloudPlanStore implements PlanStore {
 function version(raw: unknown): PlanVersion | undefined {
   if (raw === null) return null;
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined;
+}
+
+/** One plan a save replaced, as the cloud lists it (apps/cloud plan-versions.ts PlanHistoryItem). */
+export interface PlanHistoryItem {
+  savedAtMs: number;
+  replacedAtMs: number;
+  /** Who saved it (an organizer's email, `laptop`, `link`, `dev`), or null when not known. */
+  by: string | null;
+  title: string | null;
+  rounds: number | null;
+  prizes: number | null;
+  sponsors: number | null;
+}
+
+const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** The cloud's plan history, newest first. Malformed entries are skipped; failures are values, never thrown. */
+export async function planHistory(fetchImpl: FetchLike, base = ''): Promise<{ ok: true; history: PlanHistoryItem[] } | { ok: false; status: number }> {
+  try {
+    const res = await fetchImpl(`${base}/api/plan/history`);
+    if (!res.ok) return { ok: false, status: res.status };
+    const body: unknown = await res.json().catch(() => null);
+    const raw = isRec(body) && Array.isArray(body.history) ? body.history : [];
+    const history: PlanHistoryItem[] = [];
+    for (const h of raw) {
+      if (!isRec(h) || typeof h.savedAtMs !== 'number' || typeof h.replacedAtMs !== 'number') continue;
+      history.push({
+        savedAtMs: h.savedAtMs,
+        replacedAtMs: h.replacedAtMs,
+        by: typeof h.by === 'string' ? h.by : null,
+        title: typeof h.title === 'string' ? h.title : null,
+        rounds: count(h.rounds),
+        prizes: count(h.prizes),
+        sponsors: count(h.sponsors),
+      });
+    }
+    return { ok: true, history: history.sort((a, b) => b.savedAtMs - a.savedAtMs) };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+/** One replaced plan, whole and checked, or why not. */
+export async function planFromHistory(fetchImpl: FetchLike, savedAtMs: number, base = ''): Promise<{ ok: true; plan: GamePlan } | { ok: false; detail: string }> {
+  try {
+    const res = await fetchImpl(`${base}/api/plan/history/${savedAtMs}`);
+    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
+    const body: unknown = await res.json().catch(() => null);
+    const plan = isRec(body) ? checkedPlan(body.plan) : undefined;
+    return plan ? { ok: true, plan } : { ok: false, detail: 'not a plan that passes the check' };
+  } catch (e) {
+    return { ok: false, detail: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** The media key in a `/media/<key>.<ext>` path, or null. */

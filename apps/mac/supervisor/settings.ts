@@ -1,10 +1,11 @@
 // Each laptop's own settings (plan §1.4), in `<home>/settings.json`: the screens and their delays, the output device,
 // «Sense tauleta», opening the screens at the start, opening the app at login, the relay's port, «Preparació»'s ticks
-// (F1) until the show stops, and where «Cançons» finds the hooks worktree (D623). The test mode is not kept: it's off at every launch (D356). A missing or unreadable file
-// gives the defaults; every value read is checked.
-import fs from 'node:fs';
+// (F1) until the show stops, and where «Cançons» finds the hooks worktree (D623). The test mode is not kept: it's off at every launch (D356). A missing file
+// gives the defaults; an unreadable one is moved aside and settings.json.bak (the file before the last save) loads instead
+// (kept-file.ts, D631); every value read is checked.
 import path from 'node:path';
 import { APP_CHECKLIST, type AppAudioTransport, type AppChecklistId } from '@quina/protocol';
+import { readKept, writeKept, type Log } from './kept-file.ts';
 
 export interface ScreenSetting {
   /** Its number, also in its address (`/projector/?screen=N`); never reused while the screen exists. */
@@ -111,20 +112,16 @@ export function parseSettings(json: unknown, repertoire: string): Settings {
 
 export const settingsFile = (home: string): string => path.join(home, 'settings.json');
 
-export function loadSettings(home: string, repertoire: string): Settings {
-  try {
-    return parseSettings(JSON.parse(fs.readFileSync(settingsFile(home), 'utf8')), repertoire);
-  } catch {
-    return defaultSettings(repertoire);
-  }
+const isObject = (json: unknown): boolean => Boolean(json) && typeof json === 'object' && !Array.isArray(json);
+
+export function loadSettings(home: string, repertoire: string, log?: Log): Settings {
+  const json = readKept(settingsFile(home), isObject, log);
+  return json === undefined ? defaultSettings(repertoire) : parseSettings(json, repertoire);
 }
 
-/** Written atomically (a temp file, then a rename), private to this user. */
-export function saveSettings(home: string, settings: Settings): void {
-  const file = settingsFile(home);
-  const temp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
-  fs.renameSync(temp, file);
+/** Written atomically (a temp file, then a rename), private to this user; the file before it kept as settings.json.bak. */
+export function saveSettings(home: string, settings: Settings, log?: Log): void {
+  writeKept(settingsFile(home), `${JSON.stringify(settings, null, 2)}\n`, isObject, { mode: 0o600, ...(log ? { log } : {}) });
 }
 
 // ---- the Screens list's changes (D349) -------------------------------------------------------------------------

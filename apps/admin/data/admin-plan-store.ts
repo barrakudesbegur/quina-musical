@@ -7,7 +7,7 @@
 //   refuses (private mode), or anything else, so the page can keep the draft and say why.
 import type { GamePlan } from '../../../packages/ui/plan.ts';
 import { LocalPlanStore, type PlanStore } from '../../../packages/ui/data/plan-store.ts';
-import { CloudPlanStore, listMedia, uploadMedia, uploadMediaJxl, type FetchLike, type MediaList, type MediaResult, type PlanLoad, type PlanVersion } from '../../../packages/ui/data/cloud-plan.ts';
+import { CloudPlanStore, listMedia, planFromHistory, planHistory, uploadMedia, uploadMediaJxl, type FetchLike, type MediaList, type MediaResult, type PlanHistoryItem, type PlanLoad, type PlanVersion } from '../../../packages/ui/data/cloud-plan.ts';
 import { isLocalHost } from '../../../packages/ui/client/endpoints.ts';
 import { relayTokenForPage } from '../../../packages/ui/client/pairing.ts';
 import { isInlineLogo, planForStorage, planFromStorage } from '../logic/plan-check.ts';
@@ -188,7 +188,7 @@ export class AdminPlanStore {
   }
 
   /** Cloud: upload inline (data URL) logos as media (PNG, then its JPEG XL), then save the whole plan. Never throws. */
-  private async saveToCloud(plan: GamePlan, base: PlanVersion): Promise<SaveResult> {
+  private async saveToCloud(plan: GamePlan, base: PlanVersion, restoredFrom: number | null): Promise<SaveResult> {
     const cloud = this.cloud;
     const fetchImpl = this.fetchImpl;
     if (!cloud || !fetchImpl) return { ok: false, reason: 'error', detail: 'no cloud' };
@@ -207,9 +207,21 @@ export class AdminPlanStore {
       sponsors.push({ ...s, logo: up.path });
     }
     const toSave = { ...plan, sponsors };
-    const put = await cloud.put(toSave, base);
+    const put = await cloud.put(toSave, base, restoredFrom);
     if (!put.ok) return putFailure(put);
     return { ok: true, saved: put.plan, savedAtMs: put.savedAtMs };
+  }
+
+  /** The plans saves replaced, newest first (Admin's «Historial», D631); only in the cloud. */
+  async history(): Promise<{ ok: true; history: PlanHistoryItem[] } | { ok: false; status: number }> {
+    if (this.kind !== 'cloud' || !this.fetchImpl) return { ok: false, status: 0 };
+    return planHistory(this.fetchImpl);
+  }
+
+  /** One of them, whole, to restore. */
+  async historyPlan(savedAtMs: number): Promise<{ ok: true; plan: GamePlan } | { ok: false; detail: string }> {
+    if (this.kind !== 'cloud' || !this.fetchImpl) return { ok: false, detail: 'no cloud' };
+    return planFromHistory(this.fetchImpl, savedAtMs);
   }
 
   /** The cloud's media library, for the logo picker; only in the cloud (the relay has no library). */
@@ -262,8 +274,9 @@ export class AdminPlanStore {
 
   /** Store a valid plan. Local: logos go first (they are the big part, so a full storage shows up there).
    * Cloud and relay: asynchronous, and refused when their plan is no longer version `base`. */
-  save(plan: GamePlan, base: PlanVersion): SaveResult | Promise<SaveResult> {
-    if (this.kind === 'cloud') return this.saveToCloud(plan, base);
+  /** `restoredFrom`: the old version this save brings back («Recupera»; the cloud keeps the plan it replaces). */
+  save(plan: GamePlan, base: PlanVersion, restoredFrom: number | null = null): SaveResult | Promise<SaveResult> {
+    if (this.kind === 'cloud') return this.saveToCloud(plan, base, restoredFrom);
     if (this.kind === 'relay') return this.saveToRelay(plan, base);
     const { plan: stored, logos } = planForStorage(plan);
     let logoFailure: SaveResult | null = null;

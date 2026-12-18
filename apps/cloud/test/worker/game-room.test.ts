@@ -1,6 +1,6 @@
 // The GameRoom end to end in workerd: the laptop uploads its journal, phones follow the public feed, the snapshot
 // survives the GameRoom restarting, and the export replays to the same record.
-import { createExecutionContext, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
+import { createExecutionContext, createScheduledController, env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { BREAK_GUIDE_SEC, parseResumeToken, projectorMessage, publicPlan, replayJournal, type GamePlan, type IncomingEvent, type JournalEntry } from '@quina/protocol';
 import type { CloudMessage } from '../../src/link-protocol.ts';
@@ -616,34 +616,84 @@ describe('the Game plan and its media (Admin)', () => {
     expect((await put(PLAN)).status).toBe(200);
   });
 
-  it('every save keeps the plan it replaced, the newest 20, with time and size; one comes back whole to restore it', async () => {
+  /** Make the plan and the history's rows `ms` older: as if its editor had stopped that long ago (D631's bursts). */
+  const age = (ms: number) =>
+    runInDurableObject(roomOf(env), (room: GameRoom, state) => {
+      const live = room as unknown as { room: { planSavedAtMs?: number | null } };
+      live.room = { ...live.room, planSavedAtMs: (live.room.planSavedAtMs ?? 0) - ms };
+      state.storage.sql.exec('UPDATE plan_history SET replaced_at_ms = replaced_at_ms - ?', ms);
+    });
+  type Item = { savedAtMs: number; replacedAtMs: number; by: string | null; bytes: number; title: string | null; rounds: number | null; prizes: number | null; sponsors: number | null };
+  const history = async () => (await getJson<{ history: Item[] }>('/api/plan/history')).history;
+  const MIN = 60_000;
+  /** Earlier tests' saves share this storage: start the history afresh. */
+  const clearHistory = () => runInDurableObject(roomOf(env), (_room: GameRoom, state) => void state.storage.sql.exec('DELETE FROM plan_history'));
+
+  it('a save keeps the plan it replaced, one row per editing burst, with time, who and size; one comes back whole; a restore is kept too', async () => {
     expect((await put({ ...PLAN, title: 'Abans' })).status).toBe(200);
+    await clearHistory();
+    await age(6 * MIN);
     const before = await savedAt();
     expect((await put({ ...PLAN, title: 'Buit' })).status).toBe(200); // the bad save
-    const { history } = await getJson<{ history: { savedAtMs: number; replacedAtMs: number; bytes: number; title: string | null; rounds: number | null; sponsors: number | null }[] }>('/api/plan/history');
-    expect(history[0]).toMatchObject({ savedAtMs: before, title: 'Abans', rounds: PLAN.rounds.length, sponsors: PLAN.sponsors.length });
-    expect(history[0]?.bytes).toBe(new TextEncoder().encode(JSON.stringify({ ...PLAN, title: 'Abans' })).byteLength);
-    expect(history[0]?.replacedAtMs).toBeGreaterThanOrEqual(before ?? Infinity);
+    const prizes = PLAN.rounds.reduce((n, r) => n + r.line.length + r.bingo.length, 0);
+    const [first] = await history();
+    expect(first).toMatchObject({ savedAtMs: before, by: 'dev', title: 'Abans', rounds: PLAN.rounds.length, prizes, sponsors: PLAN.sponsors.length });
+    expect(first?.bytes).toBe(new TextEncoder().encode(JSON.stringify({ ...PLAN, title: 'Abans' })).byteLength);
+    expect(first?.replacedAtMs).toBeGreaterThanOrEqual(before ?? Infinity);
     // Shaped like the edition tool's backups: { savedAtMs, plan }, so `edition upload <file>` restores it.
     expect(await getJson(`/api/plan/history/${before}`)).toEqual({ savedAtMs: before, plan: { ...PLAN, title: 'Abans' } });
     expect((await SELF.fetch(`${BASE}/api/plan/history/12345`)).status).toBe(404);
 
-    // The laptop's newer plan (link.plan) replaces it too, and is kept the same way.
+    // The laptop's newer plan (link.plan) replaces it too, and is kept although it is a minute old: another saver.
     const { client: link } = await laptop(null);
     const buit = await savedAt();
     link.send({ v, type: 'link.plan', plan: { ...PLAN, title: 'Del portàtil' }, savedAtMs: now(), sentAtMs: now() });
     expect(await link.next()).toMatchObject({ type: 'cloud.plan', plan: { title: 'Del portàtil' } });
-    expect((await getJson<{ history: { savedAtMs: number; title: string }[] }>('/api/plan/history')).history[0]).toMatchObject({ savedAtMs: buit, title: 'Buit' });
+    expect((await history())[0]).toMatchObject({ savedAtMs: buit, title: 'Buit', by: 'dev' });
 
+    // An editing burst (Admin saves 600 ms after each edit): 25 saves keep one row, the plan the burst started from.
+    const rows = (await history()).length;
     for (let i = 0; i < 25; i++) expect((await put({ ...PLAN, title: `Versió ${i}` })).status).toBe(200);
-    const kept = (await getJson<{ history: { savedAtMs: number; title: string }[] }>('/api/plan/history')).history;
-    expect(kept).toHaveLength(20);
-    expect(kept[0]?.title).toBe('Versió 23');
+    expect(await history()).toHaveLength(rows + 1);
+    expect((await history())[0]).toMatchObject({ title: 'Del portàtil', by: 'link' });
+    // Still editing 5 minutes later: a row again, so a long burst can't lose more than 5 minutes.
+    await age(5 * MIN);
+    expect((await put({ ...PLAN, title: 'Després' })).status).toBe(200);
+    expect(await history()).toHaveLength(rows + 2);
+    expect((await history()).map((h) => h.title)).toContain('Versió 24');
+
+    // «Recupera»: the old version saved again on the current one, and the plan it replaces kept, however young.
+    const current = await savedAt();
+    const restore = await SELF.fetch(`${BASE}/api/plan`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'x-quina-plan-base': String(current), 'x-quina-plan-restore': String(before) },
+      body: JSON.stringify({ ...PLAN, title: 'Abans' }),
+    });
+    expect(restore.status).toBe(200);
+    expect((await getJson<{ plan: { title: string } }>('/api/plan')).plan.title).toBe('Abans');
+    expect((await history())[0]).toMatchObject({ savedAtMs: current, title: 'Després' });
+    const kept = await history();
     expect(kept.map((h) => h.savedAtMs)).toEqual([...kept.map((h) => h.savedAtMs)].sort((a, b) => b - a));
     await evictDurableObject(roomOf(env), { webSockets: 'close' }); // kept across a restart
-    expect((await getJson<{ history: unknown[] }>('/api/plan/history')).history).toHaveLength(20);
+    expect(await history()).toHaveLength(kept.length);
     expect((await SELF.fetch('https://quina.example/api/plan/history')).status).toBe(403); // organizers only
     expect((await put(PLAN)).status).toBe(200);
+  });
+
+  it('the hourly backup writes the GameRoom to R2 (backups/<edition>/<yyyy-mm-dd-hh>.json)', async () => {
+    expect((await put({ ...PLAN, title: 'Abans' })).status).toBe(200);
+    await clearHistory();
+    await age(6 * MIN);
+    expect((await put(PLAN)).status).toBe(200);
+    const at = Date.UTC(2026, 11, 18, 9, 17);
+    await worker.scheduled(createScheduledController({ scheduledTime: at, cron: '17 * * * *' }), env);
+    const object = await (env as unknown as { MEDIA: R2Bucket }).MEDIA.get(`backups/${env.EDITION}/2026-12-18-09.json`);
+    const body = (await object?.json()) as { edition: string; plan: { title: string }; planHistory: { body: string }[]; export: EditionExport; ordering: unknown[] };
+    expect(body.edition).toBe(env.EDITION);
+    expect(body.plan.title).toBe(PLAN.title);
+    expect(JSON.parse(body.planHistory[0]?.body ?? 'null')).toMatchObject({ title: 'Abans' });
+    expect(body.export.edition).toBe(env.EDITION);
+    expect(Array.isArray(body.ordering)).toBe(true);
   });
 
   it('logos: a PNG or JPEG by content hash, its JPEG XL beside it, public and immutable; never WebP or SVG', async () => {

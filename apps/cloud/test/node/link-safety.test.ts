@@ -97,7 +97,7 @@ function newLink(relayUrl: string, cloudUrl: string, dataDir: string, lines: str
   });
 }
 
-test("a local plan the cloud answered, whose file can't be removed, goes up once per connection, not on every round trip", { skip: asRoot }, async () => {
+test("a local plan the cloud answered, whose file can't be moved aside, goes up once per connection, not on every round trip", { skip: asRoot }, async () => {
   const dataDir = tempDir('quina-link-plan-');
   fs.writeFileSync(path.join(dataDir, LOCAL_PLAN_FILE), JSON.stringify({ savedAtMs: 1_000, plan: { ...PLAN, title: 'Desat al portàtil' } }));
   const relay = await fakeRelay();
@@ -109,7 +109,7 @@ test("a local plan the cloud answered, whose file can't be removed, goes up once
   try {
     link.start();
     await until('the local plan offered', () => cloud.of('link.plan').length === 1);
-    await until("the cloud's answer settled", () => lines.some((l) => l.includes(`could not remove ${path.join(dataDir, LOCAL_PLAN_FILE)}`)));
+    await until("the cloud's answer settled", () => lines.some((l) => l.includes(`could not move ${path.join(dataDir, LOCAL_PLAN_FILE)} aside`)));
     await wait(300);
     assert.equal(cloud.of('link.plan').length, 1, 'offered once on this connection, however many cloud.plans follow');
     cloud.send({ type: 'cloud.plan', plan: PLAN, savedAtMs: 2_000 });

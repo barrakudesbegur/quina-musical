@@ -53,7 +53,8 @@ import {
 } from '@quina/protocol';
 import type { AccessEnv } from './access.ts';
 import type { EditionExport, GameSummary, MediaItem, MediaSave, PhonesNow, PlanHistoryItem, PlanSave, ResumeResult, RoomStats, SettingSave } from './api.ts';
-import { historyItem, type PlanVersion } from './domain/plan-versions.ts';
+import type { RoomBackup } from './domain/backups.ts';
+import { historyItem, keepsReplaced, planSaver, thinnedHistory, type PlanVersion } from './domain/plan-versions.ts';
 import { CLOUD } from './config.ts';
 import { nextClockOffset, toCloudMs } from './domain/clock.ts';
 import { flaggedDecisions } from './domain/flags.ts';
@@ -141,8 +142,10 @@ const SCHEMA_STEPS: readonly SchemaStep[] = [
   { table: 'media_jxl', sql: 'CREATE TABLE IF NOT EXISTS media_jxl (id TEXT PRIMARY KEY, bytes BLOB NOT NULL, at_ms REAL NOT NULL) WITHOUT ROWID' },
   // Today's usage against the free plan's limits (domain/usage.ts): one row a day, saved now and then.
   { table: 'usage', sql: 'CREATE TABLE IF NOT EXISTS usage (day TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID' },
-  // The plans saves replaced (setPlan), by their version: at most CLOUD.planHistory rows of at most maxPlanBytes.
+  // The plans saves replaced (setPlan), by their version, thinned by CLOUD.planHistory; rows of at most maxPlanBytes.
   { table: 'plan_history', sql: 'CREATE TABLE IF NOT EXISTS plan_history (saved_at_ms REAL PRIMARY KEY, replaced_at_ms REAL NOT NULL, body TEXT NOT NULL) WITHOUT ROWID' },
+  // Added with Admin's «Historial» (D631): who saved it (plan-versions.ts planSaver), null before.
+  { table: 'plan_history', column: 'saved_by', sql: 'ALTER TABLE plan_history ADD COLUMN saved_by TEXT' },
   // The projector pages' latest drum snapshot and screens (keepForProjectors): two rows, `drum` and `screens`.
   { table: 'projector', sql: 'CREATE TABLE IF NOT EXISTS projector (key TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID' },
   // Ordering through comandes (ordering/room.ts): each Game's link (`link:<gameId>`) and the card entries' sync (`sync`).
@@ -206,6 +209,8 @@ interface RoomSnapshot {
   plan?: GamePlan | null;
   /** When `plan` was saved (cloud clock); absent in snapshots from before it was kept. */
   planSavedAtMs?: number | null;
+  /** Who saved `plan` (plan-versions.ts planSaver); absent before D631. */
+  planSavedBy?: string | null;
   /** When the volumes last folded into the plan were journalled (cloud clock): an older Game's upload can't undo them. */
   volumesAtMs?: number | null;
 }
@@ -1078,6 +1083,26 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { edition: this.env.EDITION, exportedAtMs: Date.now(), currentGameId: this.room.game?.gameId ?? null, games, publicState: this.room.feed.state };
   }
 
+  /**
+   * The hourly backup's body (D631, domain/backups.ts): the edition's export, the plan, the plan history and the
+   * ordering rows, all as stored, so a restore needs nothing else from this Durable Object.
+   */
+  backup(): RoomBackup {
+    return {
+      export: this.exportEdition(),
+      plan: this.room.plan ?? null,
+      planSavedAtMs: this.planSavedAtMs(),
+      planSavedBy: this.room.planSavedBy ?? null,
+      planHistory: this.rows('SELECT saved_at_ms, replaced_at_ms, saved_by, body FROM plan_history ORDER BY saved_at_ms DESC').map((r) => ({
+        savedAtMs: Number(r.saved_at_ms),
+        replacedAtMs: Number(r.replaced_at_ms),
+        savedBy: typeof r.saved_by === 'string' ? r.saved_by : null,
+        body: String(r.body),
+      })),
+      ordering: this.rows('SELECT key, body FROM ordering ORDER BY key').map((r) => ({ key: String(r.key), body: String(r.body) })),
+    };
+  }
+
   // ---- the Game plan and its media (Admin) -------------------------------------------------------------
   /** The edition's Game plan. It is all public (prizes, sponsors, schedule), so it lives in the public state. */
   getPlan(): GamePlan | null {
@@ -1096,16 +1121,16 @@ export class GameRoom extends DurableObject<RoomEnv> {
    * it. Checked with the protocol's checkGamePlan, for this edition only. Everyone gets it; the plan it replaces
    * goes to the history.
    */
-  setPlan(json: unknown, base: PlanVersion, identity: string | null = null): PlanSave {
+  setPlan(json: unknown, base: PlanVersion, identity: string | null = null, restoredFrom: number | null = null): PlanSave {
     this.counted();
-    const saved = this.savePlan(json, base);
+    const saved = this.savePlan(json, base, identity === null ? null : planSaver(identity), restoredFrom !== null);
     const by = identity === null ? null : actorOf(identity);
-    if (saved.ok) this.adminRow('plan.saved', by, { ok: true, title: saved.plan.title, savedAtMs: saved.savedAtMs });
+    if (saved.ok) this.adminRow('plan.saved', by, { ok: true, title: saved.plan.title, savedAtMs: saved.savedAtMs, ...(restoredFrom !== null ? { restoredFrom } : {}) });
     else this.adminRow('plan.saved', by, { ok: false, stale: saved.stale === true, errors: saved.errors.length });
     return saved;
   }
 
-  private savePlan(json: unknown, base: PlanVersion): PlanSave {
+  private savePlan(json: unknown, base: PlanVersion, by: string | null, restore: boolean): PlanSave {
     const own = this.planSavedAtMs();
     if (base !== own) {
       return { ok: false, stale: true, savedAtMs: own, errors: [`plan: changed since this save's version (${base ?? 'none'}); it is ${own ?? 'none'} now: load it again`] };
@@ -1116,14 +1141,16 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const plan = keepingVolumes(check.plan, this.room.plan ?? null);
     // Never older than the plan it replaces, so a laptop's copy saved a moment ago can't win over it.
     const savedAtMs = Math.max(Date.now(), (own ?? 0) + 1);
-    this.adoptPlan(plan, savedAtMs, { keepReplaced: true });
+    this.adoptPlan(plan, savedAtMs, { keepReplaced: true, by, restore });
     return { ok: true, plan, savedAtMs };
   }
 
   /** The plans saves replaced, newest first. */
   planHistory(): PlanHistoryItem[] {
     this.counted();
-    return this.rows('SELECT saved_at_ms, replaced_at_ms, body FROM plan_history ORDER BY saved_at_ms DESC').map((r) => historyItem(Number(r.saved_at_ms), Number(r.replaced_at_ms), String(r.body)));
+    return this.rows('SELECT saved_at_ms, replaced_at_ms, body, saved_by FROM plan_history ORDER BY saved_at_ms DESC').map((r) =>
+      historyItem(Number(r.saved_at_ms), Number(r.replaced_at_ms), String(r.body), typeof r.saved_by === 'string' ? r.saved_by : null),
+    );
   }
 
   /** One replaced plan, as it was saved, or null. */
@@ -1134,15 +1161,21 @@ export class GameRoom extends DurableObject<RoomEnv> {
   }
 
   /**
-   * Before a save (Admin's, the edition tool's, the laptop's link.plan) replaces the plan: keep it, and only the
-   * newest CLOUD.planHistory. In the save's transaction (adoptPlan). The volumes folding in (foldedVolumes) aren't saves
-   * and keep nothing.
+   * Before a save (Admin's, the edition tool's, the laptop's link.plan) replaces the plan: keep it, unless it is the
+   * same person's editing burst (keepsReplaced), and thin the rest by age (thinnedHistory, D631). In the save's
+   * transaction (adoptPlan). The volumes folding in (foldedVolumes) aren't saves and keep nothing.
    */
-  private keepReplacedPlan(): void {
+  private keepReplacedPlan(by: string | null, restore: boolean): void {
     const plan = this.room.plan;
     if (!plan) return;
-    this.rows('INSERT INTO plan_history (saved_at_ms, replaced_at_ms, body) VALUES (?, ?, ?) ON CONFLICT (saved_at_ms) DO NOTHING', this.planSavedAtMs() ?? 0, Date.now(), JSON.stringify(plan));
-    this.rows('DELETE FROM plan_history WHERE saved_at_ms NOT IN (SELECT saved_at_ms FROM plan_history ORDER BY saved_at_ms DESC LIMIT ?)', CLOUD.planHistory);
+    const now = Date.now();
+    const savedAtMs = this.planSavedAtMs() ?? 0;
+    const rows = this.rows('SELECT saved_at_ms, replaced_at_ms FROM plan_history').map((r) => ({ savedAtMs: Number(r.saved_at_ms), replacedAtMs: Number(r.replaced_at_ms) }));
+    const newestRowAtMs = rows.length ? Math.max(...rows.map((r) => r.replacedAtMs)) : null;
+    if (!keepsReplaced(CLOUD.planHistory, { nowMs: now, replacedSavedAtMs: savedAtMs, replacedBy: this.room.planSavedBy ?? null, by, newestRowAtMs, restore })) return;
+    this.rows('INSERT INTO plan_history (saved_at_ms, replaced_at_ms, body, saved_by) VALUES (?, ?, ?, ?) ON CONFLICT (saved_at_ms) DO NOTHING', savedAtMs, now, JSON.stringify(plan), this.room.planSavedBy ?? null);
+    const keep = thinnedHistory(CLOUD.planHistory, [...rows, { savedAtMs, replacedAtMs: now }], now);
+    for (const row of rows) if (!keep.has(row.savedAtMs)) this.rows('DELETE FROM plan_history WHERE saved_at_ms = ?', row.savedAtMs);
   }
 
   /**
@@ -1183,13 +1216,13 @@ export class GameRoom extends DurableObject<RoomEnv> {
    * (cloud.plan) and the consoles and projector pages (relay.plan) get it. Nothing changes in memory unless it is saved.
    * An edit to a locked round's prizes or the cheat sheet changes nothing public, and is saved all the same.
    */
-  private adoptPlan(plan: GamePlan, savedAtMs: number, { keepReplaced }: { keepReplaced: boolean }): void {
+  private adoptPlan(plan: GamePlan, savedAtMs: number, { keepReplaced, by, restore = false }: { keepReplaced: boolean; by: string | null; restore?: boolean }): void {
     const publicNow = this.publicPlanFor(plan, this.room.game);
     const change: PublicChange | null = JSON.stringify(publicNow) !== JSON.stringify(this.room.feed.state.plan) ? { kind: 'plan', plan: publicNow } : null;
     const feed = change ? { seq: this.room.feed.seq + 1, state: applyPublic(this.room.feed.state, [change]) } : this.room.feed;
-    const next: RoomSnapshot = { ...this.room, plan, planSavedAtMs: savedAtMs, feed };
+    const next: RoomSnapshot = { ...this.room, plan, planSavedAtMs: savedAtMs, planSavedBy: by, feed };
     this.ctx.storage.transactionSync(() => {
-      if (keepReplaced) this.keepReplacedPlan();
+      if (keepReplaced) this.keepReplacedPlan(by, restore);
       this.saveSnapshot(next);
     });
     this.room = next;
@@ -1233,7 +1266,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const own = this.planSavedAtMs();
     const same = JSON.stringify(plan) === JSON.stringify(this.room.plan ?? null);
     if (!same && (own === null || savedAtMs > own)) {
-      this.adoptPlan(plan, savedAtMs, { keepReplaced: true });
+      this.adoptPlan(plan, savedAtMs, { keepReplaced: true, by: 'link' });
       this.adminRow('plan.saved', 'link', { ok: true, title: plan.title, savedAtMs });
       return;
     }

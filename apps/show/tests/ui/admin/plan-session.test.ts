@@ -24,6 +24,7 @@ const REAL: GamePlan = { ...SAMPLE_PLAN, title: 'Quina Quina 3' };
 interface Request {
   method: string;
   base: string | undefined;
+  restore?: string | undefined;
   body: GamePlan | null;
 }
 
@@ -37,7 +38,7 @@ function fakeServer(opts: { plan: GamePlan | null; savedAtMs: number | null; get
   const fetchImpl: FetchLike = async (_url, init) => {
     const method = init?.method ?? 'GET';
     const base = init?.headers?.['x-quina-plan-base'];
-    log.push({ method, base, body: init?.body ? (JSON.parse(String(init.body)) as GamePlan) : null });
+    log.push({ method, base, restore: init?.headers?.['x-quina-plan-restore'], body: init?.body ? (JSON.parse(String(init.body)) as GamePlan) : null });
     if (method === 'GET') {
       const answer = { plan: state.plan, savedAtMs: state.savedAtMs };
       await sleep(opts.getDelayMs);
@@ -197,6 +198,28 @@ test("another device's plan while editing: kept apart; keeping mine saves over i
     await sleep(AUTOSAVE_MS + 200);
     assert.deepEqual(server.puts().map((r) => [r.base, r.body?.title]), [['8000', 'Meu']]);
     assert.equal(s.stale, false);
+  } finally {
+    stop();
+  }
+});
+
+test('«Recupera» (D631): the old version saved as a new one, based on the current version and naming the one it restores; only that save', async () => {
+  const server = fakeServer({ plan: REAL, savedAtMs: 5000, getDelayMs: 0 });
+  const { s, stop } = session(server);
+  try {
+    await sleep(50);
+    assert.equal(s.phase.kind, 'ready');
+    const old: GamePlan = { ...REAL, title: 'Abans' };
+    assert.equal(s.restore(old, 4000), true);
+    await sleep(AUTOSAVE_MS + 200);
+    assert.deepEqual(server.puts().map((r) => [r.base, r.restore, r.body?.title]), [['5000', '4000', 'Abans']]);
+    assert.equal(s.current?.title, 'Abans');
+    s.draft.title = 'Després';
+    await sleep(AUTOSAVE_MS + 200);
+    assert.deepEqual(server.puts().map((r) => [r.base, r.restore]), [['5000', '4000'], ['6000', undefined]], 'the next edit is an ordinary save');
+    assert.equal(s.restore({ ...REAL, title: 'Després' }, 3000), false, 'the plan there now: nothing to restore');
+    await sleep(AUTOSAVE_MS + 200);
+    assert.equal(server.puts().length, 2);
   } finally {
     stop();
   }

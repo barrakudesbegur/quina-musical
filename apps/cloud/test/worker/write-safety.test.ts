@@ -288,6 +288,12 @@ describe('a plan save is all or nothing (review 2 #7)', () => {
 
     // Any snapshot save after the plan's (the old code's second commit, for what phones see) fails: nothing is lost.
     await failNextSnapshotSave(1);
+    // An editing burst keeps one row (D631): this save comes long after the last one, so it keeps the plan it replaces.
+    await runInDurableObject(roomOf(env), (room: GameRoom, state) => {
+      const live = room as unknown as { room: { planSavedAtMs?: number | null } };
+      live.room = { ...live.room, planSavedAtMs: (live.room.planSavedAtMs ?? 0) - 600_000 };
+      state.storage.sql.exec('UPDATE plan_history SET replaced_at_ms = replaced_at_ms - 600000');
+    });
     expect((await putPlan({ ...PLAN, title: 'Desat tot junt' })).status).toBe(200);
     expect(await historyCount()).toBe(history + 1);
     const saved = await savedSnapshot();

@@ -18,8 +18,17 @@ export const CLOUD = Object.freeze({
   maxNoticeLength: PUBLIC_FEED.maxNoticeLength,
   /** The largest Game plan Admin may save (bytes of JSON). Logos are files, never inside it. */
   maxPlanBytes: 256 * 1024,
-  /** How many replaced plans the GameRoom keeps (newest first, at most maxPlanBytes each), to restore a bad save. */
-  planHistory: 20,
+  /**
+   * The replaced plans the GameRoom keeps, to restore a bad save (D631, domain/plan-versions.ts keepsReplaced and
+   * thinnedHistory): one row per editing burst (Admin autosaves 600 ms after each edit), the newest 20, then the oldest
+   * of each hour for 14 days, then the oldest of each day for 60 days. At most ~420 rows of at most maxPlanBytes.
+   */
+  planHistory: Object.freeze({ burstMs: 5 * 60_000, newest: 20, hourlyMs: 14 * 86_400_000, dailyMs: 60 * 86_400_000 }),
+  /**
+   * The hourly backup (D631, domain/backups.ts): the edition's export, plan, plan history and ordering rows, as
+   * JSON in the MEDIA bucket at backups/<edition>/<yyyy-mm-dd-hh>.json (UTC), deleted after this long.
+   */
+  backupKeepMs: 30 * 86_400_000,
   /**
    * Media Admin uploads (sponsor logos, prize pictures), kept in the GameRoom. Each is a pair, keyed by the
    * fallback's content hash: the PNG or JPEG at /media/<key>.png|.jpg and its JPEG XL at /media/<key>.jxl (the

@@ -38,6 +38,9 @@ import { shouldForward } from '../src/domain/consoles.ts';
 import { FLOOD_CLOSE, reconnectDelayMs } from '@quina/protocol';
 import { CLOSE, isCloudMessage, readScreensMessage, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkMessage, type LinkPlan } from '../src/link-protocol.ts';
 import { CLOUD_PLAN_FILE, LOCAL_PLAN_FILE, readStoredPlan, type StoredPlan } from '../../show/relay/plan.ts';
+
+/** Where a laptop's plan save the cloud didn't take goes (D631): local-plan.dropped-2026-12-18T17-50-30-123Z.json. */
+export const droppedPlanFile = (nowMs: number): string => LOCAL_PLAN_FILE.replace(/\.json$/, `.dropped-${new Date(nowMs).toISOString().replace(/[:.]/g, '-')}.json`);
 import { fetchPlanMedia } from './plan-media.ts';
 import { JournalCopy } from './journal-copy.ts';
 import { Uploader, type UploaderState } from './uploader.ts';
@@ -631,8 +634,9 @@ export class CloudLink {
 
   /**
    * After the cloud answered a local plan sent up: it kept it (the same plan comes back) or kept a newer one of
-   * its own. Either way the cloud's copy now stands for that save, so the local file goes and the laptop's
-   * screens follow the cloud's. A newer local save made meanwhile stays, and goes up next.
+   * its own. Either way the cloud's copy now stands for that save and the laptop's screens follow it. Kept: the local
+   * file goes. Not kept: it is moved aside as local-plan.dropped-<time>.json (D631), never deleted, so an offline
+   * evening's edits can still be brought back by hand. A newer local save made meanwhile stays, and goes up next.
    */
   private settleLocalPlan(): void {
     if (this.offeredPlanAtMs === null) return;
@@ -642,11 +646,21 @@ export class CloudLink {
     const local = readStoredPlan(file);
     if (!local || local.savedAtMs !== offered) return;
     const kept = JSON.stringify(local.plan) === JSON.stringify(this.cloudPlan?.plan ?? null);
-    this.log(kept ? "cloud: took the Game plan saved on this laptop" : "cloud: kept its newer Game plan; this laptop's save is dropped");
+    if (kept) {
+      this.log('cloud: took the Game plan saved on this laptop');
+      try {
+        fs.rmSync(file, { force: true });
+      } catch (error) {
+        this.log(`could not remove ${file}: ${String(error)}`);
+      }
+      return;
+    }
+    const aside = path.join(this.options.dataDir, droppedPlanFile(this.options.now()));
     try {
-      fs.rmSync(file, { force: true });
+      fs.renameSync(file, aside);
+      this.log(`cloud: kept its newer Game plan; this laptop's save "${local.plan?.title ?? ''}" is kept aside as ${aside}`);
     } catch (error) {
-      this.log(`could not remove ${file}: ${String(error)}`);
+      this.log(`cloud: kept its newer Game plan; could not move ${file} aside: ${String(error)}`);
     }
   }
 

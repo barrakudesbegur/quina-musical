@@ -25,6 +25,7 @@
   import RulesEditor from './components/RulesEditor.svelte';
   import JsonImport from './components/JsonImport.svelte';
   import JsonExport from './components/JsonExport.svelte';
+  import PlanHistory from './components/PlanHistory.svelte';
   import GameControls from './components/GameControls.svelte';
   import ManualResume from './components/ManualResume.svelte';
   import WinnersList from './components/WinnersList.svelte';
@@ -121,6 +122,7 @@
     {:else if route === 'json'}
       <JsonImport {session} />
       <JsonExport {session} />
+      {#if session.store.kind === 'cloud'}<PlanHistory {session} />{/if}
     {:else if route === 'nit'}
       <GameControls {show} {commands} plan={session.current} />
       <WinnersList {show} {commands} plan={session.current} {catalog} />
