@@ -244,11 +244,12 @@ export const NIGHT = Object.freeze({
   priorRounds: 1,
   /**
    * A landing gap over the slot the engine aimed it at, on average, with nobody touching anything: the phrase alignment
-   * lands near the slot, rather later than sooner. Measured on whole simulated nights (tests/night.test.ts): 1.01–1.045,
-   * the most when Auto steers the songs to their fastest (a shorter slot, the same phrases). The forecast learns tonight's
-   * ratio against this one.
+   * lands near the slot, rather later than sooner. Measured on whole simulated nights (tests/night.test.ts) with D643's
+   * hook choice (alternate hooks land more often, their phrases elsewhere): 1.021–1.044 on nights Auto barely steers
+   * (four seeds, mean 1.031), 1.055–1.075 on nights 30 minutes late, steered to ×0.8 (a shorter slot, the same phrases).
+   * The plain nights' value: on a steered night the forecast learns the rest as the steer's smaller effect (slotFactor).
    */
-  alignRatio: 1.02,
+  alignRatio: 1.03,
   /** A gap's ratio counts between these; beyond the top, the rest of it is a stop (a long Aguanta, Parlem or Pausa). */
   ratioLimits: [0.25, 3] as const,
   /** A per-round time counts up to this many times its allowance (a one-off beyond it is no pattern: a 10-minute Check
