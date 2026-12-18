@@ -84,12 +84,34 @@ export const STAGE = Object.freeze({
     bingo: Object.freeze({ titleTop: 300, plateTop: 610, lightAt: 422 }),
   }),
   /**
-   * A Quina's Celebration's sticker collage, the prize's sponsors (D312, D317; packages/ui sticker-collage.ts): spread over the
+   * A Quina's Celebration's sticker collage, all its round's sponsors (D312, D317, 18 Dec 2026; packages/ui sticker-collage.ts): spread over the
    * whole screen (F9) below the garland (`top`, px: its lowest bulbs and their halos) and `inset` in from the other
    * edges, round the title's words and its plate (each grown by `margin` for their ink outline and drop). More than fit
    * at the floor turn pages every `pageMs`.
    */
   celebrationCollage: Object.freeze({ top: 124, inset: 24, margin: 16, pageMs: 6000 }),
+  /**
+   * A round's intro's sticker collage, the round's sponsors (the user, 18 Dec 2026; packages/ui/plan.ts roundSponsors):
+   * the Celebration's stickers and spread (sticker-collage.ts, COLLAGE_LOOKS.projector: the same floor, gap and tilts)
+   * over the whole screen round the round's name, which sits in the screen's middle while they show (stage.css
+   * `data-sponsors`). The name is the hero, and it is 120 px type, not the Celebration's 272 px shout, so the stickers
+   * aim smaller: `fill` of the free space, and at most `ceiling` (a lone sponsor 360 × 225, not 480 × 300); never under
+   * the floor (240 × 150, read from the back of the tent). No garland hangs at an intro (D612), so `top` is the same
+   * inset as the other edges; `margin` grows the name, the nino and the turning card for their outlines and drops. More
+   * than fit at the floor turn pages every `pageMs`.
+   * `few`: up to `upTo` sponsors don't spread over the screen (one alone in a corner reads as a mistake): the name rises
+   * by half of `band` and they sit in a band that tall under it, `widthEach` px wide for each, centred: one under the
+   * name, two side by side; there they aim for `fill` of the band, so they reach the ceiling.
+   */
+  introCollage: Object.freeze({
+    top: 24,
+    inset: 24,
+    margin: 16,
+    pageMs: 6000,
+    fill: 0.18,
+    ceiling: Object.freeze({ unit: 225, side: 440 }),
+    few: Object.freeze({ upTo: 2, band: 330, widthEach: 520, fill: 0.5 }),
+  }),
   /**
    * `celebrate-end` (F9; the round after a Check too, U258): how long the next screen's entrance from the edges runs,
    * all its pieces in place (the drum

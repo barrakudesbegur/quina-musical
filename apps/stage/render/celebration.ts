@@ -6,8 +6,9 @@
 // (D331). The scene itself moves on to play (Line) or the Interval (Bingo, last standing) when the engine's scene
 // changes (`celebrate-end`). The Heat garland comes along across the top in the `win` pattern: the party colours, a
 // burst of light running along the string, flames when very hot (#84, D-t; ANIMATIONS.md `celebrate` ⑦). On a Quina's,
-// the sponsors who gave the prize, with the money-only ones spread to the round (D312, D317), slap on as their stickers spread over
-// the screen round the title and its plate (packages/ui sticker-collage-dom.ts; `celebrate` ⑥): each prepared file as it
+// all the round's sponsors, as at its intro (the user, 18 Dec 2026: "on quina we should show all of the sponsors for that
+// round": who gives its Quina's and its Line's prizes, then the money-only ones spread to it; D312, D317; packages/ui/plan.ts
+// roundSponsors), slap on as their stickers spread over the screen round the title and its plate (packages/ui sticker-collage-dom.ts; `celebrate` ⑥): each prepared file as it
 // is, all at one zoom (D328, D336), measured from the scene once it is laid out. A Line's shows no sponsors (the user,
 // 17 Dec 2026: they take part only in the Quines), and its title and plate sit lower, in the middle of the free sky.
 import { STAGE } from '../config.ts';
@@ -17,7 +18,7 @@ import { runPaperConfetti } from '../../../packages/ui/motion/paper-confetti.ts'
 import { paperCount } from '../model/layout.ts';
 import { STAGE_TEXT } from '../strings.ts';
 import type { CelebrationView } from '../view.ts';
-import { h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
+import { fontsFor, h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
 import { Garland } from './garland.ts';
 import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
 import '../../../packages/ui/components/sticker.css';
@@ -42,8 +43,8 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
   private readonly shoutText: HTMLElement;
   /** The round's name under the shout: «QUINA 3», «QUINA DEL DESGRACIAT». */
   private readonly roundPlate: HTMLElement;
-  /** The prize's sponsors as stickers (D312); hidden when there are none (a Line's, always). */
-  private readonly collage = new StickerCollageDom('projector', STAGE_TEXT.prizeSponsors, 'celebration__collage');
+  /** The round's sponsors as stickers (celebrationSponsors); hidden when there are none (a Line's, always). */
+  private readonly collage = new StickerCollageDom('projector', STAGE_TEXT.roundSponsors, 'celebration__collage');
   private key: string | null = null;
   /** The Celebration on screen, and the box width its stickers were spread over (they spread again on another). */
   private body: CelebrationView | null = null;
@@ -120,7 +121,7 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     this.showSponsors(this.body);
   }
 
-  /** The prize's sponsors' stickers (view.ts gives a Line's none), once the fonts are in (so it measures the title as
+  /** The round's sponsors' stickers (view.ts gives a Line's none), once the fonts are in (so it measures the title as
    * drawn). */
   private showSponsors(body: CelebrationView): void {
     const key = body.key;
@@ -128,8 +129,7 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     this.collage.clear();
     setHidden(this.collage.root, !body.sponsors.length);
     if (!body.sponsors.length) return;
-    const fonts = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.then(() => undefined) : Promise.resolve();
-    void fonts.then(() => {
+    void fontsFor(this.shoutText).then(() => {
       if (this.key !== key) return;
       void this.collage.show(
         body.sponsors.map((s) => ({ name: s.label, logo: s.logo })),

@@ -2,7 +2,7 @@
 // problem with its path, never throws; and the screens' bundle helpers (headline prizes first).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bundleSummary, celebrationSponsors, checkGamePlan, moneySponsors, moneySponsorsByRound, prizeRuns, publicPlan, roundAt, roundPagerTitle, roundPlan, roundShortTitle, roundTitle, splitBundle, sponsorOf } from '../../../../packages/ui/plan.ts';
+import { bundleSummary, celebrationSponsors, roundSponsors, checkGamePlan, moneySponsors, moneySponsorsByRound, prizeRuns, publicPlan, roundAt, roundPagerTitle, roundPlan, roundShortTitle, roundTitle, splitBundle, sponsorOf } from '../../../../packages/ui/plan.ts';
 import { SAMPLE_PLAN } from '../../../../packages/ui/fixtures/plan.ts';
 
 const prize = (title: string, headline: boolean, sponsorId: string | null = null) => ({ title, detail: null, sponsorId, image: null, headline });
@@ -205,11 +205,46 @@ test('the money-only sponsors are those no prize names, spread evenly through th
   assert.equal(moneySponsorsByRound({ ...SPONSOR_PLAN, rounds: [] }).size, 0);
 });
 
-test("a Quina's Celebration shows its prize's sponsors once each, in bundle order, then its round's money-only sponsors (D312)", () => {
-  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 1, 'bingo').map((s) => s.id), ['b', 'a', 'm1', 'm2', 'm3']);
-  // the Desgraciat's last card standing wins the round's `bingo`; a prize with no sponsor adds none
-  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 2, 'standing').map((s) => s.id), ['m4', 'm5']);
-  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 9, 'bingo'), []);
+test("a round's sponsors: the Quina's givers, then the Line's not already named, then its money-only sponsors, each once (18 Dec 2026)", () => {
+  // Round 1: the Line's `a` also gives to the Quina, so it shows once, where the Quina names it.
+  assert.deepEqual(roundSponsors(SPONSOR_PLAN, 1).map((s) => s.id), ['b', 'a', 'm1', 'm2', 'm3']);
+  // Round 2: the Quina's prize has no sponsor; the Line's `c` still shows, before the money.
+  assert.deepEqual(roundSponsors(SPONSOR_PLAN, 2).map((s) => s.id), ['c', 'm4', 'm5']);
+  assert.deepEqual(roundSponsors(SPONSOR_PLAN, 9), [], 'a round the plan lacks');
+  assert.deepEqual(roundSponsors(null, 1), [], 'no plan');
+});
+
+test("a round's sponsors: a prize naming a sponsor the list lacks adds none; a round with none shows none", () => {
+  const plan = {
+    sponsors: [{ id: 'a', name: 'A', logo: null }],
+    rounds: [
+      { number: 1, kind: 'normal' as const, cardType: 'normal', line: [prize('Vi', true, 'gone')], bingo: [prize('Pernil', true, 'a'), prize('Tassa', false, 'gone')] },
+      { number: 2, kind: 'normal' as const, cardType: 'normal', line: [prize('Vi', true)], bingo: [prize('Pernil', true)] },
+    ],
+  };
+  assert.deepEqual(roundSponsors(plan, 1).map((s) => s.id), ['a']);
+  // `a` gives in round 1, so it is no money sponsor, and nobody else is in the list.
+  assert.deepEqual(roundSponsors(plan, 2), []);
+});
+
+test("the Desgraciat round's sponsors: its one bundle's givers and its money-only sponsors", () => {
+  const plan = {
+    sponsors: ['x', 'y', 'm1', 'm2'].map((id) => ({ id, name: id.toUpperCase(), logo: null })),
+    rounds: [
+      { number: 1, kind: 'normal' as const, cardType: 'normal', line: [prize('Vi', true)], bingo: [prize('Pernil', true, 'x')] },
+      { number: 2, kind: 'desgraciat' as const, cardType: 'especial', line: [], bingo: [prize('Lot', true, 'y'), prize('Val', false, 'x'), prize('Cistella', false, 'y')] },
+    ],
+  };
+  assert.deepEqual(roundSponsors(plan, 2).map((s) => s.id), ['y', 'x', 'm2']);
+  assert.deepEqual(celebrationSponsors(plan, 2, 'standing').map((s) => s.id), ['y', 'x', 'm2']);
+});
+
+test("a Quina's Celebration shows all its round's sponsors, as its intro did: the Line's givers too (18 Dec 2026)", () => {
+  for (const round of [1, 2, 9]) {
+    assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, round, 'bingo'), roundSponsors(SPONSOR_PLAN, round), `round ${round}`);
+    assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, round, 'standing'), roundSponsors(SPONSOR_PLAN, round), `round ${round}, standing`);
+  }
+  assert.deepEqual(celebrationSponsors(SPONSOR_PLAN, 2, 'bingo').map((s) => s.id), ['c', 'm4', 'm5'], "round 2's Line giver, though its Quina has none");
   assert.deepEqual(celebrationSponsors(null, 1, 'bingo'), []);
 });
 

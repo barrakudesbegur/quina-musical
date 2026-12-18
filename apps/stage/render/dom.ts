@@ -44,6 +44,18 @@ export function setVar(el: HTMLElement, name: string, value: string): void {
 }
 
 /**
+ * Once `el`'s own font has loaded (with its text) and every font then loading: measure after this, never in a
+ * fallback face. `document.fonts.ready` alone can settle before the scene's display font has even started loading (its
+ * text was only just laid out), so a measure taken then reads the fallback's width.
+ */
+export function fontsFor(el: HTMLElement): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
+  const font = getComputedStyle(el).font;
+  const own = font ? document.fonts.load(font, el.textContent || undefined).catch(() => []) : Promise.resolve([]);
+  return own.then(() => document.fonts.ready).then(() => undefined);
+}
+
+/**
  * (Re)start an animation hook: `data-anim` names it, and `is-entering` holds the element in its "from"
  * state for one frame, so the basic theme's CSS transition runs (a richer theme can key keyframes on the
  * same attribute). Calling it again restarts it.

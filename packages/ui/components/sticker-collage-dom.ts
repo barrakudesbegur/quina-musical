@@ -5,7 +5,7 @@
 // every page at the first page's zoom or less; the scene turns them (`turn`).
 import { logoStickers, stickerHull, type LogoSticker } from './logo-sticker.ts';
 import { keepFitted } from './fit-text.ts';
-import { COLLAGE_LOOKS, stickerCollagePages, type Box, type Collage, type CollageObstacle, type CollageSticker } from './sticker-collage.ts';
+import { COLLAGE_LOOKS, stickerCollagePages, type Box, type Collage, type CollageLook, type CollageObstacle, type CollageSticker } from './sticker-collage.ts';
 import type { SponsorLogo } from './sponsor-types.ts';
 import './sticker-collage.css';
 
@@ -13,6 +13,9 @@ import './sticker-collage.css';
 export interface CollagePlace {
   region: Box;
   obstacles: readonly CollageObstacle[];
+  /** The look's sizes as this scene wants them, over the look's own (the projector's intro: smaller stickers round a
+   * smaller name than a Celebration's shout). */
+  sizes?: Partial<Pick<CollageLook, 'fill' | 'ceiling'>>;
 }
 
 /** A name sticker's shape: the projector's tile, 240 × 150. */
@@ -58,7 +61,7 @@ export class StickerCollageDom {
       const s = stickers[i];
       return s ? { id: String(i), width: s.width, height: s.height, hull: stickerHull(s) } : { id: String(i), aspect: NAME_ASPECT };
     });
-    this.pages = stickerCollagePages(items, { ...COLLAGE_LOOKS[this.look], region: where.region, obstacles: where.obstacles, seed });
+    this.pages = stickerCollagePages(items, { ...COLLAGE_LOOKS[this.look], ...where.sizes, region: where.region, obstacles: where.obstacles, seed });
     this.page = 0;
     this.draw();
   }

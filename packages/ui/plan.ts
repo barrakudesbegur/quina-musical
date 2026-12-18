@@ -179,17 +179,29 @@ export function moneySponsorsByRound(plan: Pick<GamePlan, 'rounds' | 'sponsors'>
 }
 
 /**
- * The sponsors a Celebration shows as stickers (D312, D317): those whose gifts make up the Quina's prize (the
- * Desgraciat's last card standing wins its `bingo`), each once in bundle order, then the money-only sponsors spread to
- * that round. **None for a Line**, whatever its prize in the plan says: the sponsors take part only in the Quines (the
- * user, 17 Dec 2026: "they only participate in the quinas, not the lineas"). None for a round the plan doesn't have.
+ * A round's sponsors, as the projector shows them at its intro and at its Quina's Celebration (the user, 18 Dec 2026:
+ * "on the projector during the round intros we should show the sponsors of those rounds. and on quina we should show
+ * all of the sponsors for that round"): everyone who gives one of its prizes, the Quina's givers first in bundle order
+ * (the Desgraciat round's one bundle, its `bingo`), then the Line's not already named, then the money-only sponsors
+ * spread to that round (D317, moneySponsorsByRound). Each once; a prize with no sponsor, or naming one the plan's list
+ * lacks, adds none. None for a round the plan doesn't have, or without a plan.
  */
-export function celebrationSponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'> | null, roundNumber: number, kind: WinKind): Sponsor[] {
-  if (kind === 'line') return [];
+export function roundSponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'> | null, roundNumber: number): Sponsor[] {
   const round = plan?.rounds.find((r) => r.number === roundNumber);
   if (!plan || !round) return [];
   const byId = new Map(plan.sponsors.map((s) => [s.id, s]));
-  const ids = [...new Set(prizeBundleOf(round, kind).flatMap((p) => (p.sponsorId ? [p.sponsorId] : [])))];
-  const givers = ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  const ids = new Set([...round.bingo, ...round.line].flatMap((p) => (p.sponsorId ? [p.sponsorId] : [])));
+  const givers = [...ids].flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  // The money-only sponsors are, by their definition, named by no prize: never one of the givers.
   return [...givers, ...(moneySponsorsByRound(plan).get(roundNumber) ?? [])];
+}
+
+/**
+ * The sponsors a Celebration shows as stickers: a Quina's (a Bingo, the Desgraciat's last card standing) shows all its
+ * round's (roundSponsors: the Line's and the Quina's givers and the money-only ones, as its intro did; the user, 18 Dec
+ * 2026, amending D312's "only the prize's"). **None for a Line**, whatever its prize in the plan says: the sponsors take
+ * part only in the Quines (the user, 17 Dec 2026: "they only participate in the quinas, not the lineas").
+ */
+export function celebrationSponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'> | null, roundNumber: number, kind: WinKind): Sponsor[] {
+  return kind === 'line' ? [] : roundSponsors(plan, roundNumber);
 }

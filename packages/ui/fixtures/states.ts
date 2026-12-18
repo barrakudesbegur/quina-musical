@@ -719,6 +719,13 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       state: withFlow(s, { ...outOfPlay(s, 3, planned(4)), scene: 'roundStart', status: 'idle', current: null, next: null, queue: { position: -1, length: 77 }, landings: [], autoAtMs: null, intro: { round: 4, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now - 20000, afterBreak: true }, prizes: revealedUpTo(4) }),
     };
   },
+  /** The Break, then 2.5 s in the presenters start Quina 4's intro: its name rises in and its round's sponsors slap on
+   *  round it as their stickers (`scene-enter`, the round's intro; the user, 18 Dec 2026). */
+  intervalToIntro: (now) => {
+    const breakState = FIXTURES.interval(now).state as FullState;
+    const intro = withFlow(FIXTURES.roundStart(now).state as FullState, { intro: { round: 4, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now + 2500, afterBreak: true } });
+    return { state: breakState, events: [{ afterMs: 2500, event: later(intro, 2, now + 2500) }] };
+  },
   /** Quina 6's Intro (plan round 8): the first normal round on the card's other side, so everyone turns the card over. */
   turnCard: (now) => {
     const s = baseState(now);

@@ -942,6 +942,22 @@
   padding: var(--stage-pad);
 }
 
+/* A round's sponsors (the user, 18 Dec 2026): while their stickers show round it (render/round-start.ts), the intro
+   takes the whole screen and the name sits in its middle, the hero, as a Quina's Celebration's title does; the stickers
+   spread over the rest. From the Shuffle's grid on they are gone and the name sits under the band again. */
+.scene--roundStart[data-sponsors] .round-start__intro {
+  grid-row: 1 / -1;
+}
+
+/* `scene-enter` (the round's intro): the stickers slap on one at a time once the name has risen (`--dur-slow`), as a
+   Celebration's do after its slam (sticker-collage.css; reduced motion: all fade in together then). */
+.round-start__collage {
+  --collage-start: var(--dur-slow);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .round-start__head {
   display: flex;
   flex-wrap: wrap;
@@ -1001,6 +1017,13 @@
   justify-content: center;
   gap: var(--space-4) var(--space-6);
   padding-block: 0;
+}
+
+/* One or two sponsors sit in a band under the name (`STAGE.introCollage.few`): the name rises by half the band, so the
+   two read as one group in the screen's middle. After the turning card's rule, so it
+   has the band at its foot too. */
+.scene--roundStart[data-sponsors='few'] .round-start__intro {
+  padding-block-end: calc(var(--stage-pad) + var(--intro-few-band, 0px));
 }
 
 .scene--roundStart[data-turn] .round-start__head {

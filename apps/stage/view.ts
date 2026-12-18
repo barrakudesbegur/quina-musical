@@ -9,7 +9,7 @@
 // ever comes out.
 import { DEFAULT_SIDE, roundCardType, roundOnScreen, type BeatInfo, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
 import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
-import { celebrationSponsors, roundPlan, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
+import { celebrationSponsors, roundPlan, roundSponsors, roundTitle, type GamePlan, type Sponsor } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { cardTypeLabel, knownCardTypes } from '../../packages/ui/data/card-types.ts';
 import { cardTurn, type CardTurn } from '../../packages/ui/data/card-turn.ts';
@@ -57,11 +57,15 @@ export interface BeforeView {
   link: LinkView;
 }
 
-/** A round's intro: its name, never its prizes (D311: no prizes on the projector for now; the presenters read them
- * from the console and phones have Premis). */
+/** A round's intro: its name and its sponsors, never its prizes (D311: no prizes on the projector for now; the
+ * presenters read them from the console and phones have Premis). */
 export interface RoundStartView {
   scene: 'roundStart';
   round: RoundView | null;
+  /** The round's sponsors as stickers round its name (the user, 18 Dec 2026; packages/ui/plan.ts roundSponsors): who
+   * gives its Quina's and its Line's prizes, then the money-only sponsors spread to it. RoundStartScene shows them until
+   * the Shuffle's grid comes up. Empty without a plan or with none. */
+  sponsors: SponsorView[];
   /** The round everyone turns their card over for (Quina 6, from the plan: card-turn.ts), from its Intro until its Shuffle
    * starts (RoundStartScene hides it then), or null. */
   turn: CardTurn | null;
@@ -90,8 +94,9 @@ export interface CheckSceneView {
 export type CelebrationLook = 'line' | 'bingo';
 
 /** No winning card numbers and no prize (D311, for now): the shout and the round's name on its gold plate (U175
- * item 7), and on a Quina's the stickers of the sponsors who gave its prize, with the money-only sponsors spread to
- * its round (D312, D317; packages/ui/plan.ts celebrationSponsors). A Line's has none (the user, 17 Dec 2026). */
+ * item 7), and on a Quina's the stickers of all its round's sponsors, as at its intro: who gives its Quina's and its
+ * Line's prizes, then the money-only sponsors spread to it (D312, D317, the user 18 Dec 2026; packages/ui/plan.ts
+ * celebrationSponsors). A Line's has none (the user, 17 Dec 2026). */
 export interface CelebrationView {
   scene: 'celebration';
   key: string;
@@ -173,7 +178,8 @@ export function celebrationLook(kind: WinKind): CelebrationLook {
 }
 
 
-const sponsorsOf = (plan: GamePlan | null): SponsorView[] => (plan?.sponsors ?? []).map((s) => ({ label: s.name, logo: s.logo }));
+const sponsorView = (s: Sponsor): SponsorView => ({ label: s.name, logo: s.logo });
+const sponsorsOf = (plan: GamePlan | null): SponsorView[] => (plan?.sponsors ?? []).map(sponsorView);
 
 /** Titles from the snapshot's landed songs first, then the catalog. */
 function songLookup(state: ShowState | null, catalog: Catalog | null): SongLookup {
@@ -258,6 +264,7 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       return {
         scene,
         round: round && roundView(round, plan),
+        sponsors: round ? roundSponsors(plan, round.number).map(sponsorView) : [],
         turn: intro || s ? cardTurn(plan?.rounds ?? [], number, knownCardTypes(catalog?.cardTypes)) : null,
         shuffle: s ? { ...shuffleTimeline(s.startAtMs, s.endAtMs, STAGE.shuffle.split), key: `${s.round}@${s.startAtMs}` } : null,
         tiles: s ? [...s.songIds].sort((a, b) => a - b) : [],
@@ -270,7 +277,7 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       const c = flow.celebration;
       if (!c) return play();
       const round = roundView(roundOf(c.round, plan, state, c.kind === 'standing' ? 'desgraciat' : null) ?? { number: c.round, kind: 'normal' }, plan);
-      const sponsors = celebrationSponsors(plan, c.round, c.kind).map((s) => ({ label: s.name, logo: s.logo }));
+      const sponsors = celebrationSponsors(plan, c.round, c.kind).map(sponsorView);
       return { scene, key: `${c.round}:${c.kind}@${c.sinceMs}`, kind: celebrationLook(c.kind), round, sponsors };
     }
     case 'interval': {

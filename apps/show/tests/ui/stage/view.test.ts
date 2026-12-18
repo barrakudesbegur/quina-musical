@@ -6,7 +6,7 @@ import { defaultCardType, type CardPrices } from '@quina/protocol';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
 import { FIXTURES, FIXTURE_NAMES } from '../../../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { celebrationSponsors, moneySponsors, type GamePlan } from '../../../../../packages/ui/plan.ts';
+import { celebrationSponsors, moneySponsors, roundSponsors, type GamePlan } from '../../../../../packages/ui/plan.ts';
 import { parseCards, type Catalog } from '../../../../../packages/ui/data/catalog.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import { stageView, type StageView } from '../../../../stage/view.ts';
@@ -496,18 +496,43 @@ test('celebration: the shout kind and the round, never the winning card numbers 
   assert.ok(!/\b(57|301)\b/.test(JSON.stringify(view)), 'no winning card number');
 });
 
-test("a Quina's Celebration's stickers: the sponsors who gave its prize, each once, then the money-only ones spread to its round (D312, D317)", () => {
+test("a Quina's Celebration's stickers: all its round's sponsors, each once: the Quina's givers, the Line's, then the money-only ones (18 Dec 2026)", () => {
   for (const name of ['celebrationBingo', 'celebrationStanding', 'finaleCelebration']) {
     const state = FIXTURES[name](NOW).state;
     const view = stageView(state, flowOf(state), SAMPLE_PLAN, CATALOG);
     if (view.body.scene !== 'celebration') return assert.fail(`${name}: not celebration`);
     const round = SAMPLE_PLAN.rounds.find((r) => r.number === view.body.round.number)!;
-    const givers = [...new Set(round.bingo.flatMap((p) => (p.sponsorId ? [p.sponsorId] : [])))].map((id) => SAMPLE_PLAN.sponsors.find((s) => s.id === id)!.name);
+    const givers = [...new Set([...round.bingo, ...round.line].flatMap((p) => (p.sponsorId ? [p.sponsorId] : [])))].map((id) => SAMPLE_PLAN.sponsors.find((s) => s.id === id)!.name);
     const labels = view.body.sponsors.map((s) => s.label);
-    assert.deepEqual(labels.slice(0, givers.length), givers, `${name}: the prize's sponsors first, in bundle order`);
+    assert.deepEqual(labels.slice(0, givers.length), givers, `${name}: the prizes' sponsors first, the Quina's then the Line's`);
     assert.equal(new Set(labels).size, labels.length, `${name}: each sponsor once`);
     for (const extra of labels.slice(givers.length)) assert.ok(moneySponsors(SAMPLE_PLAN).some((s) => s.name === extra), `${name}: ${extra} gave only money`);
   }
+});
+
+test("a round's intro shows its round's sponsors, the very stickers its Quina's Celebration shows (18 Dec 2026)", () => {
+  const cases: [string, Partial<FlowState>, number][] = [
+    ['roundStart', {}, 4],
+    ['roundStart', { intro: { round: 7, kind: 'special', sinceMs: NOW } }, 7],
+    ['desgraciatIntro', {}, 5],
+    ['turnCard', {}, 8],
+    ['shuffle', {}, 4],
+  ];
+  for (const [fixture, patch, number] of cases) {
+    const made = { ...FIXTURES[fixture](NOW).state, ...patch } as FlowState;
+    const state = 'intro' in patch ? older(made) : made;
+    const view = stageView(state, flowOf(state), SAMPLE_PLAN, CATALOG);
+    if (view.body.scene !== 'roundStart') return assert.fail(`${fixture}: not roundStart`);
+    assert.equal(view.body.round?.number, number, fixture);
+    const expected = roundSponsors(SAMPLE_PLAN, number).map((s) => ({ label: s.name, logo: s.logo }));
+    assert.ok(expected.length > 0, `${fixture}: the sample plan gives round ${number} sponsors`);
+    assert.deepEqual(view.body.sponsors, expected, fixture);
+    assert.deepEqual(view.body.sponsors, celebrationSponsors(SAMPLE_PLAN, number, 'bingo').map((s) => ({ label: s.name, logo: s.logo })), `${fixture}: as its Quina's Celebration`);
+    assert.deepEqual(prizesIn(view), [], `${fixture}: still no prize (D311)`);
+  }
+  const bare = FIXTURES.roundStart(NOW).state;
+  const none = stageView(bare, flowOf(bare), null, null).body;
+  assert.ok(none.scene === 'roundStart' && none.sponsors.length === 0, 'no plan, no stickers');
 });
 
 test("a Line's Celebration never shows a sponsor, in any fixture, whatever its prize (the user, 17 Dec 2026)", () => {

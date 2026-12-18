@@ -35,6 +35,7 @@
   import { RING_STATES } from '../console/logic/now-ring.ts';
   import { PLAYER_TOASTS } from '../player/actions.ts';
   import { PLAYER_CONFIG } from '../player/config.ts';
+  import { STAGE } from '../stage/config.ts';
   import CardMark from '../player/components/CardMark.svelte';
   import { SponsorStrip } from '../stage/render/parts.ts';
   import { imagePixels, stickerDataUrl } from '../../packages/ui/components/sticker-canvas.ts';
@@ -98,6 +99,22 @@
     const obstacles = [boxObstacle(grown(title), -5), boxObstacle(grown(plate), 2)].map((o) => ({ points: o.points.map((q) => ({ x: q.x - 24, y: q.y - 124 })) }));
     return { ...shape, title, plate, obstacles };
   });
+  /**
+   * A round's intro on the projector (the user, 18 Dec 2026; apps/stage render/round-start.ts): «Quina 4» in the screen's
+   * middle (the stage's 120 px name) and the round's sponsors round it at the intro's sizes (`STAGE.introCollage`), in a
+   * box 24 px in from every edge (no garland at an intro); one or two in a band under the name, which rises by half of it.
+   */
+  const INTRO_NAME = { width: 420, height: 120 };
+  function introShape(width: number, count: number) {
+    const { inset, margin: m, fill, ceiling, few } = STAGE.introCollage;
+    const isFew = count <= few.upTo;
+    const middle = isFew ? (1080 - few.band) / 2 : 540;
+    const name = { x: (width - INTRO_NAME.width) / 2, y: middle - INTRO_NAME.height / 2, ...INTRO_NAME };
+    const obstacles = [boxObstacle({ x: name.x - m - inset, y: name.y - m - inset, width: name.width + 2 * m, height: name.height + 2 * m })];
+    const bandWidth = Math.min(width - 2 * inset, count * few.widthEach);
+    const area = isFew ? { x: (width - 2 * inset - bandWidth) / 2, y: name.y + name.height + m - inset, width: bandWidth, height: few.band } : null;
+    return { name, obstacles, area, sizes: { fill: isFew ? few.fill : fill, ceiling } };
+  }
   let collageCount = $state(5);
   let collageSeed = $state(1);
   let collageRun = $state(0);
@@ -524,7 +541,7 @@
   {/if}
   <h3>Sticker collage</h3>
   <p class="ds-prose">
-    A Quina’s Celebration’s sponsors (D285, D287, D312; a Line’s shows none, the user, 17 Dec 2026: they take part only in the Quines): those who gave its prize, with the money-only sponsors spread to its round (D317), as their prepared
+    A round’s sponsors, on the projector at its intro and its Quina’s Celebration (the user, 18 Dec 2026; a Line’s Celebration shows none, 17 Dec: they take part only in the Quines): who gives its Quina’s and its Line’s prizes, then the money-only sponsors spread to its round (D317), each once (<code>roundSponsors</code>), as their prepared
     sticker files shown as they are (D328: no die-cut in the browser; the hull from each file’s alpha), spread out by <code>sticker-collage.ts</code>
     round what the box holds, by their real shapes (F9, 29 Nov: never packed together): every sticker at one zoom, its natural size × the zoom, so their
     sizes stay in proportion (D336: no bigger headline sponsor, no random size variety), the one at which they cover about
@@ -535,7 +552,7 @@
     ({projector ? 'from 900 ms, 110 ms apart' : 'from 200 ms, 80 ms apart'}); reduced motion: they fade in together. A sponsor with no logo gets its name.
   </p>
   <div class="ds-s__collage-bar">
-    {#each [1, 3, 5, 6, 10] as n (n)}
+    {#each [1, 2, 3, 5, 6, 10] as n (n)}
       <Button size="xs" color="navy" label={String(n)} pressed={collageCount === n} sound="small" onclick={() => (collageCount = n)} />
     {/each}
     <Button size="xs" color="purple" label="Another Celebration" sound="small" onclick={() => collageSeed++} />
@@ -555,7 +572,19 @@
               <Plate color="gold" size="l" label="Quina 3" />
             </div>
             <div class="ds-s__collage-box">
-              {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="projector" obstacles={shape.obstacles} label="Patrocinadors del premi" />{/if}
+              {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="3:bingo@{collageSeed}" look="projector" obstacles={shape.obstacles} label="Patrocinadors de la quina" />{/if}
+            </div>
+          </div>
+        </div>
+      {/each}
+      {#each CELEBRATION_SHAPES as shape (shape.label)}
+        {@const intro = introShape(shape.width, collageCount)}
+        <h3>A round’s intro, {shape.label}</h3>
+        <div class="ds-s__collage-stage" style="width: {shape.width * 0.45}px; height: 486px; overflow: hidden">
+          <div class="ds-s__collage-scene" style="width: {shape.width}px; height: 1080px; transform: scale(0.45); transform-origin: 0 0">
+            <p class="ds-s__intro-name" style:left="{intro.name.x}px" style:top="{intro.name.y}px" style:width="{intro.name.width}px" style:height="{intro.name.height}px">Quina 4</p>
+            <div class="ds-s__collage-box ds-s__collage-box--intro">
+              {#if collageStickers}<StickerCollage sponsors={collageStickers.slice(0, collageCount)} seed="intro:4@{collageSeed}" look="projector" obstacles={intro.obstacles} area={intro.area} sizes={intro.sizes} label="Patrocinadors de la quina" />{/if}
             </div>
           </div>
         </div>
@@ -568,7 +597,8 @@
   {/key}
   <p class="ds-gallery__note">
     The stand-in stickers are made here from drawn logos; the boards (Projector-Celebracio-Stickers) show real ones. On the projector’s Quina’s Celebrations
-    since D312; the phones have no Celebration screen (D315, D334), so the phone look is the collage’s alone.
+    since D312, and its round intros since 18 Dec 2026: there the stickers aim smaller beside the 120 px name (18 % of the free space, at most 360 × 225, never
+    under the floor), slap on from 480 ms as the name has risen, and one or two sit in a band under the name; the phones have no Celebration screen (D315, D334), so the phone look is the collage’s alone.
   </p>
 </section>
 
@@ -788,6 +818,25 @@
     display: grid;
   }
 
+  .ds-s__collage-box--intro {
+    inset: 24px;
+  }
+  .ds-s__collage-box--intro :global(.sticker-collage) {
+    --collage-start: var(--dur-slow);
+  }
+  .ds-s__intro-name {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--stage-text-xl);
+    font-weight: var(--font-weight-strong);
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--color-accent);
+  }
   .ds-s__collage-phone {
     display: grid;
     width: 342px;

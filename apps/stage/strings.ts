@@ -79,8 +79,9 @@ export const STAGE_TEXT = {
   /** The Break's timeline of the night, its accessible name (D308). */
   nightTimeline: 'La nit',
   sponsorsTitle: 'Amb el suport de',
-  /** A Quina's Celebration's sticker collage, its accessible name: the sponsors of its prize (D312; a Line's has none). */
-  prizeSponsors: 'Patrocinadors del premi',
+  /** A round's sticker collage, its accessible name: its sponsors, at its intro and its Quina's Celebration (the user,
+   * 18 Dec 2026; a Line's Celebration has none). */
+  roundSponsors: 'Patrocinadors de la quina',
   /** The sponsors' sticker strip before the Game and the Break's wall, its accessible name. */
   sponsorsLabel: 'Patrocinadors',
   minutesUnit: 'min',

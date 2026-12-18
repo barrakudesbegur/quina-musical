@@ -6,10 +6,12 @@
   alpha (logo-sticker.ts); a sponsor with no logo gets its name on a white sticker of the set's average size. The box
   is the space it may fill: it measures itself and packs again when its size changes. With `grow` it may grow downward
   to that height when even the floor needs more room; without it, only the first page shows. The projector builds the
-  same markup in sticker-collage-dom.ts. Entry: sticker-collage.css.
+  same markup in sticker-collage-dom.ts. Entry: sticker-collage.css. `area` narrows where they go inside the box and
+  `sizes` overrides the look's fill and ceiling, as the projector's round intro does (apps/stage render/round-start.ts:
+  smaller stickers round a 120 px name, one or two in a band under it).
 -->
 <script lang="ts">
-  import { COLLAGE_LOOKS, stickerCollage, type Collage, type CollageObstacle } from './sticker-collage.ts';
+  import { COLLAGE_LOOKS, stickerCollage, type Box, type Collage, type CollageLook, type CollageObstacle } from './sticker-collage.ts';
   import { logoStickers, stickerHull, type LogoSticker } from './logo-sticker.ts';
   import { keepFitted } from './fit-text.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
@@ -21,6 +23,8 @@
     look = 'phone',
     obstacles = [],
     grow = null,
+    area = null,
+    sizes = {},
     label,
   }: {
     sponsors: readonly SponsorLogo[];
@@ -31,6 +35,10 @@
     obstacles?: readonly CollageObstacle[];
     /** The tallest the box may grow to (px) when the floor needs it. */
     grow?: number | null;
+    /** Where in the box they may go (px); null: the whole box. */
+    area?: Box | null;
+    /** The look's fill and ceiling, overridden. */
+    sizes?: Partial<Pick<CollageLook, 'fill' | 'ceiling'>>;
     /** The group's accessible name («Patrocinadors del premi»). */
     label: string;
   } = $props();
@@ -64,7 +72,8 @@
     });
     return stickerCollage(items, {
       ...COLLAGE_LOOKS[look],
-      region: { x: 0, y: 0, width, height: base },
+      ...sizes,
+      region: area ?? { x: 0, y: 0, width, height: base },
       obstacles,
       seed,
       ...(grow ? { grow } : {}),
