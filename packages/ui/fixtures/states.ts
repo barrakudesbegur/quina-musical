@@ -1018,9 +1018,11 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const toBreak = withFlow(celebrating, { ...outOfPlay(celebrating, 3, planned(4)), scene: 'interval', celebration: null, current: null, next: null, interval: { ...breakState.interval!, sinceMs: now + 4000 }, intervalMusic: breakState.intervalMusic });
     return { state: celebrating, events: [{ afterMs: 4000, event: later(toBreak, 2, now + 4000) }] };
   },
+  /** The night's last Quina's Celebration: «Acabar la nit» in Següent's place (D364), «Tempesta» in the top row (D642). */
+  celebrationLast: (now) => ({ state: withFlow(FIXTURES.celebrationBingo(now).state as FullState, { lastRound: true }) }),
   /** The night's last Quina's Celebration, ended 4 s in with «Acabar la nit» (D364): the end comes in (`celebrate-end`). */
   celebrationLastEnd: (now) => {
-    const celebrating = withFlow(FIXTURES.celebrationBingo(now).state as FullState, { lastRound: true });
+    const celebrating = FIXTURES.celebrationLast(now).state as FullState;
     const end = withFlow(celebrating, { ...outOfPlay(celebrating, 3, null), scene: 'after', status: 'idle', celebration: null, current: null, next: null });
     return { state: celebrating, events: [{ afterMs: 4000, event: later(end, 2, now + 4000) }] };
   },

@@ -17,7 +17,8 @@
   as the break's slim line (D304); at a round's start, once it's introduced, «Barreja» takes Següent's place as A's default
   until the Shuffle is drawn (the user's F2, 29 Nov), and after a Bingo «Passa al descans» does (F22); in the last
   round's Celebration of its Quina «Acabar la nit» takes Següent's place, a long press, and A does nothing there (D364); in
-  the night's last round «Tempesta» joins the top row, between Enrere (which doesn't move) and a narrower Comprovar.
+  the night's last round «Tempesta» joins the top row, between Enrere (which doesn't move) and a narrower Comprovar, in
+  play and in its Celebration (D155, D642).
   The throw songs' taps are logic/throw-songs.ts. Parlem and Aguanta are one pair (logic/hold-modes.ts): a tap on the active one releases
   it, a tap on the other switches (`hold { on, duck }`). Each has a second level on a strip along its
   bottom, reached by holding it (HoldModeButton, on the generic TwoLevelButton): Parlem → Pausa (`pause`), Aguanta → Suspens (`suspense`,

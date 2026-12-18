@@ -40,12 +40,15 @@ test('before the night (D304): «Començar la nit» is the big button, «Llança
   assert.deepEqual(clusterLayout('before', false), { shape: 'doors', back: false, line: 'throw', top: null, big: 'nightStart' });
 });
 
-test("«Tempesta» joins the top row in the night's last round, in play and in its Check; never in a Celebration (U138)", () => {
+test("«Tempesta» joins the top row in the night's last round: in play, in its Check (D155) and in its Celebrations (D642)", () => {
   assert.deepEqual(clusterLayout('play', true), { shape: 'play', back: true, line: null, top: 'storm', big: 'next' });
   assert.deepEqual(clusterLayout('check', true), { shape: 'play', back: true, line: null, top: 'storm', big: 'next' });
+  assert.deepEqual(clusterLayout('celebration', true, 'bingo'), { shape: 'play', back: true, line: null, top: 'storm', big: 'nightEnd' });
+  assert.deepEqual(clusterLayout('celebration', true, 'line'), { shape: 'play', back: true, line: null, top: 'storm', big: 'next' });
   assert.deepEqual(clusterLayout('play', false), { shape: 'play', back: true, line: null, top: null, big: 'next' });
   assert.deepEqual(clusterLayout('check', false), { shape: 'play', back: true, line: null, top: null, big: 'next' });
-  for (const scene of ['roundStart', 'celebration'] as const) assert.deepEqual(clusterLayout(scene, true), { shape: 'play', back: true, line: null, top: null, big: 'next' }, scene);
+  for (const kind of ['line', 'bingo', 'standing'] as const) assert.equal(clusterLayout('celebration', false, kind).top, null, `an earlier round's ${kind}`);
+  assert.deepEqual(clusterLayout('roundStart', true), { shape: 'play', back: true, line: null, top: null, big: 'next' });
 });
 
 test("a round introduced: «Barreja» in Següent's place (the user's F2), then Següent once the Shuffle is drawn", () => {
@@ -70,17 +73,18 @@ test("a Bingo's Celebration (or the last card standing's): «Passa al descans» 
 });
 
 test("the last round's Celebration of its Quina: «Acabar la nit» in Següent's place (D364); a Line's keeps Següent", () => {
-  assert.deepEqual(clusterLayout('celebration', true, 'bingo'), { shape: 'play', back: true, line: null, top: null, big: 'nightEnd' });
-  assert.deepEqual(clusterLayout('celebration', true, 'standing'), { shape: 'play', back: true, line: null, top: null, big: 'nightEnd' });
+  assert.deepEqual(clusterLayout('celebration', true, 'bingo'), { shape: 'play', back: true, line: null, top: 'storm', big: 'nightEnd' });
+  assert.deepEqual(clusterLayout('celebration', true, 'standing'), { shape: 'play', back: true, line: null, top: 'storm', big: 'nightEnd' });
   assert.equal(clusterLayout('celebration', true, 'line').big, 'next', 'back to the round');
   assert.equal(clusterLayout('celebration', false, 'line').big, 'next');
   // Only the Celebration: the last round's other scenes keep their big button.
   for (const scene of SHOW_SCENES) if (scene !== 'celebration') assert.notEqual(clusterLayout(scene, true, 'bingo').big, 'nightEnd', scene);
-  // The last round's Bingo Celebration, from the fixtures: the engine takes «Acabar la nit» there.
-  const state = { ...FIXTURES.celebrationBingo(NOW).state, lastRound: true };
+  // The last round's Bingo Celebration, from the fixtures: the engine takes «Acabar la nit» there, and the storm (D642).
+  const state = FIXTURES.celebrationLast(NOW).state;
   const flow = flowOf(state);
   assert.equal(clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null).big, 'nightEnd');
   assert.equal(canSend('endGame', { state, flow, online: true }), true);
+  assert.equal(canSend('storm', { state, flow, online: true }), true);
 });
 
 test('every button shown is one the scene rules allow, and Enrere and Comprovar only go where neither can ever act; nothing disabled at a break or an intro', () => {
@@ -94,6 +98,7 @@ test('every button shown is one the scene rules allow, and Enrere and Comprovar 
     celebration: 'celebration',
     celebrationBingo: 'celebration',
     celebrationStanding: 'celebration',
+    celebrationLast: 'celebration',
     roundStart: 'roundStart',
     shuffle: 'roundStart',
   } as const;

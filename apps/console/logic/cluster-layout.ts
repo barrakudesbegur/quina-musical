@@ -3,8 +3,8 @@
 //     Shuffle looks like the play screen after it): «Enrere» and «Comprovar» on top, Parlem and Aguanta, Següent at the
 //     bottom. After a Bingo (or the last card standing) «Passa al descans» takes Següent's place (F22), except after the
 //     night's last round (below). In the night's last round «Tempesta» (the corn-seed storm, D155) joins the top row,
-//     between «Enrere» and «Comprovar» on the play screen and between «Enrere» and «Revisió manual» in its Check
-//     (CheckPanel). Not in the last round's Celebration (U138: today's behaviour);
+//     between «Enrere» and «Comprovar» on the play screen and in its Celebration (D642), and between «Enrere» and
+//     «Revisió manual» in its Check (CheckPanel);
 //   - a round's intro, once it's introduced and before its Shuffle (F56, F59): «Enrere» (held, back to the Break; only
 //     when the intro came out of one, the only time the engine takes it there) and, where «Comprovar» was, Pausa held
 //     (no Parlem there); the Efectes pads where Parlem and Aguanta were; «Barreja» as the big button (F2: the main
@@ -35,7 +35,7 @@ export interface ClusterLayout {
   back: boolean;
   /** The throw song on top: the doors' slim line, or the Break's beside Parlem; null elsewhere. */
   line: ThrowSong | null;
-  /** «Tempesta» in the top row, between «Enrere» and «Comprovar» (the night's last round), or null. */
+  /** «Tempesta» in the top row, between «Enrere» and «Comprovar» (the night's last round: D155, D642), or null. */
   top: ThrowSong | null;
   /** The big bottom place: Següent, «Barreja» (a round introduced, F2), «Passa al descans» (a Bingo's Celebration,
    *  F22), «Introducció» (a break), «Començar la nit» (the doors), «Acabar la nit» (the last round's Celebration,
@@ -67,7 +67,7 @@ export function clusterLayout(scene: ShowScene, lastRound: boolean, celebration:
     case 'check':
       return { shape: 'play', back: true, line: null, top: lastRound ? 'storm' : null, big: 'next' };
     case 'celebration':
-      return { shape: 'play', back: true, line: null, top: null, big: celebration === null || celebration === 'line' ? 'next' : lastRound ? 'nightEnd' : 'interval' };
+      return { shape: 'play', back: true, line: null, top: lastRound ? 'storm' : null, big: celebration === null || celebration === 'line' ? 'next' : lastRound ? 'nightEnd' : 'interval' };
     case 'roundStart':
       return introduced ? { shape: 'intro', back: afterBreak, line: null, top: null, big: 'shuffle' } : { shape: 'play', back: true, line: null, top: null, big: 'next' };
   }

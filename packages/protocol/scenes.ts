@@ -32,7 +32,7 @@ export interface SceneContext {
    */
   intervalMusic?: boolean;
   /** The night's last round is the one in play (the state's `lastRound`): the corn-seed storm's button shows in it
-   * (D155). Optional: without it the storm is only allowed after the Game. */
+   * (D155, D642). Optional: without it the storm is only allowed after the Game. */
   lastRound?: boolean;
 }
 
@@ -124,8 +124,9 @@ const RULES = {
   // The Desgraciat's finale, in its round (D167); the engine refuses it in another kind of round.
   finale: ['play'],
   finaleCue: ['play'],
-  // The night's last round, its normal screen and its Check, and after it, on the end screen (D155).
-  storm: (c) => c.scene === 'after' || (c.lastRound === true && (c.scene === 'play' || c.scene === 'check')),
+  // The night's last round, its normal screen, its Check (D155) and its Celebration (D642: the storm usually starts right
+  // after the last Bingo), and after it, on the end screen.
+  storm: (c) => c.scene === 'after' || (c.lastRound === true && (c.scene === 'play' || c.scene === 'check' || c.scene === 'celebration')),
   // The rehearsal test tools (TEST_COMMANDS), never on the night: from any moment, Pausa included.
   testReset: 'any',
   testJump: 'any',

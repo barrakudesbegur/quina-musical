@@ -96,7 +96,9 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic']],
     ['celebration (Bingo)', { scene: 'celebration', celebrating: 'bingo' }, ['hold', 'confirmLine', 'roundIntro', 'claim', 'celebrationMusic', 'interval']],
     // After the night's last round comes only the end of the night (whats-left 1.2): no Interval, no next round's intro.
-    ['celebration (Bingo), the last round', { scene: 'celebration', celebrating: 'bingo', lastRound: true }, ['hold', 'confirmLine', 'claim', 'celebrationMusic']],
+    // The corn-seed storm in the last round's Celebrations too (D642): right after its last Bingo, as usual.
+    ['celebration (Bingo), the last round', { scene: 'celebration', celebrating: 'bingo', lastRound: true }, ['hold', 'confirmLine', 'claim', 'celebrationMusic', 'storm']],
+    ['celebration (Line), the last round', { scene: 'celebration', celebrating: 'line', lastRound: true }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic', 'storm']],
     // Parlem ducks the Break's music (F32).
     ['interval', { scene: 'interval' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'intervalSet', 'intervalEnd', 'throw']],
     // Parlem ducks the end's music too (Q13).
@@ -1457,6 +1459,43 @@ test('the corn-seed storm in the night\'s last round (D155): the round holds fir
   e.show.setPlan(planOf(2));
   landSongs(e, 1);
   assert.equal(e.show.snapshot().lastRound, false);
+  assert.deepEqual(rejected(e.send('storm')), ['wrongScene']);
+});
+
+test("the corn-seed storm in the last round's Celebration (D642): from its drop over the Celebration's music, which plays on under it; «Acabar la nit» ends it", () => {
+  const h = flow();
+  h.show.setPlan(planOf(1));
+  landSongs(h, 14);
+  h.send('claim', { cardId: card.id, kind: 'bingo' });
+  h.pressCue();
+  assert.deepEqual([h.show.scene, h.show.celebration?.kind, h.show.snapshot().lastRound], ['celebration', 'bingo', true]);
+  const celebration = h.show.celebration;
+  const status = h.show.status;
+  const out = h.send('storm');
+  assert.deepEqual(rejected(out), []);
+  const storm = find(out, 'throwSong');
+  assert.deepEqual([storm?.action, storm?.offsetSec, storm?.fadeSec], ['play', THROW.songs.storm.hookSec, THROW.songs.storm.riseSec], 'from the drop, as on the end screen');
+  // Nothing else: the Celebration and its music stay; the runtime's throw duck takes that music down under the storm.
+  assert.deepEqual(out.filter((e) => e.type !== 'emit' && e.type !== 'throwSong').map((e) => e.type), []);
+  assert.deepEqual([h.show.celebration, h.show.status], [celebration, status]);
+  assert.equal(h.show.snapshot().throwSong?.song, 'storm');
+  h.advance(30);
+  assert.equal(h.show.scene, 'celebration', 'it plays on: the last round\'s Celebration lasts until the night is ended');
+  // The same taps as anywhere.
+  assert.equal(find(h.send('storm'), 'throwSong')?.action, 'stop');
+  assert.equal(find(h.send('storm'), 'throwSong')?.action, 'play');
+  // «Acabar la nit» changes the scene, which ends a throw song (D138, as a Check ends one started in play).
+  const end = h.send('endGame');
+  assert.equal(h.show.scene, 'after');
+  assert.equal(find(end, 'throwSong')?.action, 'end');
+  assert.equal(h.show.snapshot().throwSong, null);
+  // Not in an earlier round's Celebration.
+  const e = flow(5);
+  e.show.setPlan(planOf(2));
+  landSongs(e, 14);
+  e.send('claim', { cardId: card.id, kind: 'bingo' });
+  e.pressCue();
+  assert.deepEqual([e.show.scene, e.show.snapshot().lastRound], ['celebration', false]);
   assert.deepEqual(rejected(e.send('storm')), ['wrongScene']);
 });
 

@@ -94,14 +94,16 @@ test("Enrere in a Check only while revealing (D127, D134): not once its cue is o
   for (const name of ['checkCuePass', 'checkCueFail', 'checkCelebrateNext']) assert.equal(controlsModel(fixture(name)).back.enabled, false, name);
 });
 
-test("the night's last round reaches the scene rules: the corn-seed storm in its play and its Check (D155)", () => {
+test("the night's last round reaches the scene rules: the corn-seed storm in its play, its Check (D155) and its Celebration (D642)", () => {
   const last = FIXTURES.lastRound(NOW).state;
   assert.equal(sceneContext(flowOf(last), last).lastRound, true);
   assert.equal(sceneContext(flowOf(FIXTURES.play(NOW).state), FIXTURES.play(NOW).state).lastRound, false);
   assert.equal(canSend('storm', fixture('lastRound')), true);
   assert.equal(canSend('storm', fixture('checkLastRound')), true);
+  assert.equal(canSend('storm', fixture('celebrationLast')), true);
   assert.equal(canSend('storm', fixture('play')), false);
   assert.equal(canSend('storm', fixture('check')), false);
+  assert.equal(canSend('storm', fixture('celebrationBingo')), false, "an earlier round's Celebration");
   assert.equal(canSend('storm', fixture('after')), true);
   assert.equal(canSend('throw', fixture('interval')), true);
   assert.equal(canSend('throw', fixture('before')), true);
