@@ -17,13 +17,23 @@
 //   play, so no row is ever squeezed: it is the one that makes the walk end when the cloud expects the night to
 //   (`gameEndMs`, the engine's own Schedule at its real Pace and Drift, rounded to 5 minutes), within ROUND_RANGE.
 //   The engine counts the night from the coming round's Shuffle, so the opening still to come is added to its end.
-//   Without `gameEndMs` (an older cloud, no laptop yet), the plan's `roundMinutes`. «Fi» is always the walk's end, so
-//   the rows and «Fi» tell one story even when the cloud's end is out of range.
+//   Without `gameEndMs` (an older cloud, no laptop yet), the plan's `roundMinutes`. Once the night began, «Fi» is the
+//   walk's end, so the rows and «Fi» tell one story even when the cloud's end is out of range.
 // The doors' row keeps the plan's time (the show doesn't record when the doors open): "~" while it's still to come, none
 // once it's past or the opening began ("the times that are in the past should not have «~»", the user, 18 Dec 2026).
+//
+// **The engine's timetable** (`state.schedule`, the user, 18 Dec 2026: the forecast learns tonight's times and Auto
+// steers towards the plan's end), when the cloud sends one, replaces the walk for the rows to come: each round not
+// started yet at its start there, a Descans its minutes before the round after it, to the minute and never before now.
+// An older cloud or engine sends none, and the walk above stays.
+// **«Fi»**: before the night begins (nobody pressed «Començar la nit» yet), the plan's «Final previst» (Admin's,
+// `plannedEndMs`) rounded UP to the quarter hour, or the forecast's end so rounded if it's later ("even if we actually
+// plan to end at 9:55pm we should show the users a consistent 10pm. at least before the show starts, then we may show
+// the exact time even if before 10pm", the user, 18 Dec 2026). Once it began, the forecast's end to the minute (or
+// the walk's).
 // Pure: the cloud's clock comes in as `nowMs`.
 import type { PublicPlan } from '../../../packages/ui/plan.ts';
-import { breakMinutes } from '../../../packages/ui/plan.ts';
+import { breakMinutes, plannedEndMs } from '../../../packages/ui/plan.ts';
 import type { PublicState, RoundKind } from '../feed/public.ts';
 import { prizeRounds } from './view.ts';
 
@@ -71,6 +81,12 @@ export const ROUND_RANGE = [8, 40] as const;
 const LEFT_MS = 2 * 60_000;
 
 const MIN = 60_000;
+
+/** «Fi» before the night: rounded up to this (9:52 pm → 10:00 pm). */
+export const END_ROUNDING_MS = 15 * MIN;
+
+/** A forecast time as Horari shows it: to the minute. */
+const toMinute = (ms: number): number => Math.round(ms / MIN) * MIN;
 
 /** A round as the walk sees it. */
 interface Walked {
@@ -136,6 +152,11 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
   const openingLeftMs = firstShuffle !== null && engineFrom !== null ? firstShuffle - engineFrom : 0;
   const cloudEndMs = after || state?.gameEndMs == null ? null : state.gameEndMs + openingLeftMs;
   const walked = walk(paceOf(walk, lastEnd, cloudEndMs, (schedule?.roundMinutes ?? 0) * MIN));
+  // The engine's timetable for the rounds to come, to the minute and never before now (none after the night).
+  const forecast = after ? null : (state?.schedule ?? null);
+  const forecastStart = new Map((forecast?.rounds ?? []).map((r) => [r.number, Math.max(toMinute(r.startMs), nowMs)] as const));
+  // Nothing has begun: no round played, «Benvinguda» not on.
+  const begun = openingState !== 'next' || played.size > 0 || (state != null && state.scene !== 'before');
 
   const rows: TimelineRow[] = [];
   const doorsAtMs = schedule?.doorsAtMs;
@@ -143,17 +164,20 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
     const done = openingState !== 'next' || played.size > 0;
     rows.push({ kind: 'doors', state: done ? 'done' : 'next', atMs: doorsAtMs, predicted: !done && nowMs < doorsAtMs });
   }
-  // A real time once it began (none from an older cloud).
-  rows.push({ kind: 'opening', state: openingState, atMs: openingReal ?? openingDue, predicted: openingReal === null && openingDue !== null });
+  // A real time once it began (none from an older cloud); still to come, never after Quina 1's forecast start.
+  const firstForecast = forecastStart.get(first);
+  const openingAt = openingDue !== null && firstForecast !== undefined ? Math.min(openingDue, firstForecast) : openingDue;
+  rows.push({ kind: 'opening', state: openingState, atMs: openingReal ?? openingAt, predicted: openingReal === null && openingAt !== null });
   rounds.forEach((round, i) => {
     const w = walked[i];
+    const startMs = w.started ? w.startMs : (forecastStart.get(round.number) ?? w.startMs);
     rows.push({
       kind: 'round',
       number: round.number,
       roundKind: round.kind,
       state: round.state === 'done' || round.state === 'current' ? round.state : 'next',
-      atMs: w.startMs,
-      predicted: !w.started && w.startMs !== null,
+      atMs: startMs,
+      predicted: !w.started && startMs !== null,
     });
     const order = throws.findIndex((t) => t.afterRound === round.number) + 1;
     if (!order || !schedule) return;
@@ -162,20 +186,31 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
     const on = !over && state?.scene === 'interval' && state.interval?.nextRound === next;
     const throwState: TimelineState = over || (after && played.get(round.number)?.ended === true) ? 'done' : on ? 'current' : 'next';
     const known = throwState === 'next' || w.breakReal;
+    const minutes = breakMinutes(schedule, round.number);
+    // To come, with a forecast for the round after it: its minutes before that round (the Descans isn't steered).
+    const nextForecast = next === undefined || w.breakReal ? undefined : forecastStart.get(next);
+    const breakMs = nextForecast !== undefined ? Math.max(nextForecast - minutes * MIN, nowMs) : w.breakMs;
     rows.push({
       kind: 'throw',
       order,
       count: throws.length,
-      minutes: breakMinutes(schedule, round.number),
+      minutes,
       afterRound: round.number,
       state: throwState,
-      atMs: known ? w.breakMs : null,
-      predicted: !w.breakReal && w.breakMs !== null,
+      atMs: known ? breakMs : null,
+      predicted: known && !w.breakReal && breakMs !== null,
     });
   });
-  const endMs = after ? null : (lastEnd(walked) ?? state?.gameEndMs ?? null);
+  const liveEndMs = after ? null : forecast ? Math.max(toMinute(forecast.endMs), nowMs) : (lastEnd(walked) ?? state?.gameEndMs ?? null);
+  const planEndMs = plan ? plannedEndMs(plan) : null;
+  const endMs = liveEndMs === null || begun || planEndMs === null ? liveEndMs : upToQuarter(Math.max(planEndMs, liveEndMs));
   if (endMs !== null) rows.push({ kind: 'end', state: 'next', atMs: endMs, predicted: true });
   return rows;
+}
+
+/** Up to the next quarter hour (a time on one stays): on epoch ms, as Begur's zone is whole hours off UTC. */
+function upToQuarter(ms: number): number {
+  return Math.ceil(ms / END_ROUNDING_MS) * END_ROUNDING_MS;
 }
 
 /**

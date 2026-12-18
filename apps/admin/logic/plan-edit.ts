@@ -4,7 +4,7 @@
 // blank prizes and plans, a round's card type and side, the schedule's local date-time, the doors' time and the
 // planned Throws. Pure: each returns new values and never mutates its input.
 import type { PlannedThrow } from '@quina/protocol';
-import { PLAN_VERSION, breakMinutes, quinaNumber, type CheatSheet, type GamePlan, type Prize, type PrizeBundle, type RoundPlan, type SchedulePlan } from '../../../packages/ui/plan.ts';
+import { PLAN_VERSION, quinaNumber, type CheatSheet, type GamePlan, type Prize, type PrizeBundle, type RoundPlan, type SchedulePlan } from '../../../packages/ui/plan.ts';
 import { cardTypeSides, defaultCardType, roundCardType, roundSide, type RoundKind } from '@quina/protocol';
 import { typeSideLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
 import { fromNightWallTime, nightWallTime } from '../../../packages/rules/time.ts';
@@ -289,16 +289,8 @@ export function doorsAfterStart(schedule: Pick<SchedulePlan, 'doorsAtMs' | 'star
   return schedule.doorsAtMs != null && schedule.startAtMs !== null && schedule.doorsAtMs > schedule.startAtMs;
 }
 
-/** When the last round should end: start + rounds × round length + the breaks between them: an Interval each, or a
- * planned Throw's break in its place (its minutes are the whole break, the throw inside it; a Throw after the last
- * round wouldn't count, and the plan doesn't allow one). */
-export function plannedEndMs(plan: Pick<GamePlan, 'rounds' | 'schedule'>): number | null {
-  const { startAtMs, roundMinutes } = plan.schedule;
-  if (startAtMs === null || !plan.rounds.length) return null;
-  const n = plan.rounds.length;
-  const breaks = plan.rounds.slice(0, -1).reduce((sum, r) => sum + breakMinutes(plan.schedule, r.number), 0);
-  return startAtMs + (n * roundMinutes + breaks) * 60_000;
-}
+/** Admin's «Final previst» (packages/ui/plan.ts, shared with Horari's «Fi»). */
+export { plannedEndMs } from '../../../packages/ui/plan.ts';
 
 // ---- planned Throws (D136; D192: the break after that round lasts its minutes, the throw inside it) -------------
 /** The default length of a planned Throw's break, in minutes: the organizers' «Descans + llançament (10 min)» (D192). */
