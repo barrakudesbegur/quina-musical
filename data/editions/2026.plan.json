@@ -1500,7 +1500,7 @@
   "schedule": {
     "doorsAtMs": 1798387200000,
     "startAtMs": 1798390800000,
-    "roundMinutes": 25,
+    "roundMinutes": 16,
     "intervalMinutes": 3,
     "throws": [
       {
