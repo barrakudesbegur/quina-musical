@@ -21,7 +21,7 @@
   import { ICONS } from '../console/actions.ts';
   import ConnChip from '../console/components/ConnChip.svelte';
   import ConsoleIcon from '../console/components/Icon.svelte';
-  import { HEADER_CHIPS, driftChip, type HeaderChip, type LinkState } from '../console/logic/status.ts';
+  import { HEADER_CHIPS, nightDriftChip, type HeaderChip, type LinkState } from '../console/logic/status.ts';
   import { S } from '../console/strings.ts';
 
   let { phone }: { phone: boolean } = $props();
@@ -37,11 +37,16 @@
 
   /** The console header's time panel (Q17) at its widths: the Drift chip beside the ends where the panel has room for
    *  it (the landscape layouts), under them where it hasn't (the tablet upright: 231 px), and none out of play. */
-  const TIMES: { caption: string; width: string; driftSec: number | null }[] = [
-    { caption: 'the tablet’s landscape panel (482 px): the chip at the panel’s right end', width: '30rem', driftSec: 120 },
-    { caption: 'the tablet upright (231 px, under 22rem): the chip under the ends, inside the panel, a step smaller (Q17)', width: '14.5rem', driftSec: 120 },
-    { caption: 'upright, early: the cyan chip', width: '14.5rem', driftSec: -60 },
-    { caption: 'out of play (the doors, a Break, an intro): no chip', width: '14.5rem', driftSec: null },
+  /** The night's Drift chip (logic/status.ts nightDriftChip): `driftSec` against the target, Auto's steer (null: a Pace
+   *  by hand); no night, no chip. */
+  const STEER = { paceFactor: 0.94, breakSec: 145 };
+  const TIMES: { caption: string; width: string; driftSec: number | null; steer?: { paceFactor: number; breakSec: number | null } | null }[] = [
+    { caption: 'the tablet’s landscape panel (482 px): the night 6 min late, gold, at the panel’s right end', width: '30rem', driftSec: 360 },
+    { caption: 'the tablet upright (231 px, under 22rem): the chip under the ends, inside the panel, a step smaller (Q17)', width: '14.5rem', driftSec: 360 },
+    { caption: 'within ±2 min: «a l’hora», plain', width: '30rem', driftSec: 90 },
+    { caption: 'early: the cyan chip', width: '30rem', driftSec: -180 },
+    { caption: 'more than 10 min late with Auto out of room (a Pace by hand, or both its levers at their limits): red', width: '30rem', driftSec: 720, steer: null },
+    { caption: 'no target (no planned start): no chip', width: '14.5rem', driftSec: null },
   ];
 
   // Live examples: a press changes them, as in the apps.
@@ -351,14 +356,14 @@
 
     <h3>Console · the header’s time panel (Q17)</h3>
     <p class="ds-prose">
-      The clock, the round’s and the night’s expected ends, and the Drift chip while a round is in play. The panel is a
+      The clock, the round’s and the night’s expected ends, and the night’s Drift chip in every scene with a target (19 Dec: gold late, cyan early, plain «a l’hora» within ±2 min, red only beyond Auto’s reach). The panel is a
       size container (<code>header-time</code>): its times shrink with it, and under 22rem, where the clock, the ends and
       «+12 min» don’t fit one row, the chip goes under the ends instead of sliding out of the panel. Under 48rem (a phone,
       the panels stacked) the panel keeps its row.
     </p>
     <div class="ds-gallery__grid ds-times">
       {#each TIMES as specimen (specimen.caption)}
-        {@const drift = specimen.driftSec === null ? null : driftChip({ roundDriftSec: specimen.driftSec }, true)}
+        {@const drift = specimen.driftSec === null ? null : nightDriftChip({ gameDriftSec: specimen.driftSec, night: { targetEndMs: 0, steeredEndMs: 0, steer: specimen.steer === undefined ? STEER : specimen.steer, public: { rounds: [], endMs: 0 } } })}
         {#snippet body()}
           <div class="header__panel header__panel--time ds-time" style:inline-size={specimen.width}>
             <p class="header__clock"><time>11:23<span class="header__period"> pm</span></time></p>

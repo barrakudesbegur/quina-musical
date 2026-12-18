@@ -19,7 +19,7 @@ export const SHOW_KEYS: readonly ShowKey[] = [
   { keys: 'Espai', action: 'Parlem / Reprèn' },
   { keys: 'S', action: 'Suspens' },
   { keys: 'Esc', action: 'Pànic: silenci total' },
-  { keys: '+ / −', action: 'Ritme ±1 s' },
+  { keys: '+ / −', action: 'Ritme: un pas més lent / més ràpid' },
   { keys: 'A', action: 'Avança sol sí / no' },
   { keys: '0–4', action: 'Fase: automàtica, inicial, mitjana, avançada, final' },
   { keys: '[ / ]', action: 'Desfasament de la pantalla ±5 ms' },

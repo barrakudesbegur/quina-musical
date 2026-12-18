@@ -11,7 +11,7 @@ import { WebSocketTransport } from '../net/websocket.ts';
 import type { KeyValueStorage } from '../journal-store.ts';
 import { mountStage } from '../../../../stage/stage.ts';
 import type { ShowState } from '@quina/protocol';
-import { isPhaseName } from '@quina/protocol';
+import { isPhaseName, paceStepSec } from '@quina/protocol';
 import { PACE } from '../config.ts';
 import { el as $, targetOf } from '../dom.ts';
 import { createEngine } from '../runtime/engine.ts';
@@ -345,8 +345,11 @@ document.addEventListener('keydown', (e) => {
     send('hold');
   } else if (key === 's') send('suspense');
   else if (key === 'Escape') send('panic');
-  else if (key === '+' || key === '=') send('setPace', { delta: PACE.fineStepSec });
-  else if (key === '-') send('setPace', { delta: -PACE.fineStepSec });
+  else if (key === '+' || key === '=' || key === '-') {
+    // A step on the console's slider (its stops and sub-steps, @quina/protocol paceStepSec): + slower, − faster.
+    const to = paceStepSec(machineOf().game.pace, key === '-' ? 'faster' : 'slower');
+    if (to !== null) send('setPace', { pace: to });
+  }
   else if (/^[0-4]$/.test(key)) send('setGame', { phaseOverride: ([null, 'early', 'mid', 'late', 'final'] as const)[Number(key)] });
   else if (key === 'a') send('setGame', { autoAdvance: !machineOf().game.autoAdvance });
   else if (key === 'd') {

@@ -32,7 +32,7 @@
   import { LIVE_UPDATE, reloadNow } from '../../packages/ui/client/live-update.ts';
   import { watchSiteUpdates } from '../../packages/ui/client/update-watch.ts';
   import { consoleHolds } from './logic/update-holds.ts';
-  import { PACE_FINE_STEP_SEC, roundOnScreen } from '@quina/protocol';
+  import { roundOnScreen } from '@quina/protocol';
   import { setConsole, setConsoleSounds, setWii } from './context.ts';
   import { provideDs } from '../../packages/ui/components/providers.ts';
   import DsWii from './components/DsWii.svelte';
@@ -43,6 +43,7 @@
   import { ConsoleModel } from './model.svelte.ts';
   import { WiiController } from './wii/controller.svelte.ts';
   import { keyCommand } from './logic/keys.ts';
+  import { autoPace, paceStep } from './logic/pace-panel.ts';
   import { sendDefault } from './logic/default-action.ts';
   import { nowPanels } from './logic/now-line.ts';
   import { hasTabs } from './logic/scene.ts';
@@ -131,8 +132,11 @@
     if (command === 'default') {
       if (model.defaultSettled()) sendDefault(model.act, model.keyDefaultAction);
     }
-    // + and −: «Ritme»'s + and − (Q35), in any scene, the panel on screen or not.
-    else if (model.can('setPace')) model.act('setPace', { delta: command === 'paceSlower' ? PACE_FINE_STEP_SEC : -PACE_FINE_STEP_SEC });
+    // + and −: «Ritme»'s ‹ and › (Q35; the slider's next stop or sub-step), in any scene, the panel on screen or not.
+    else if (model.can('setPace') && snap) {
+      const to = paceStep(snap.pace, autoPace(snap.pace, snap.schedule, snap.round.kind), command === 'paceSlower' ? -1 : 1);
+      if (to !== null) model.act('setPace', { pace: to });
+    }
   }
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);

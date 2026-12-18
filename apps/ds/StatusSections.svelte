@@ -317,8 +317,8 @@
       the line the colour’s text shade): the drawers’ order banner (5 Dec).
     </p>
     <div class="ds-gallery__grid ds-gallery__grid--wide">
-      {#snippet n1()}<Notice {...NOTICES.recovery} text="Anem avançats: cada cançó dura 1 s més." />{/snippet}
-      {@render cell('note · orange · subtle: the pace’s recovery', n1)}
+      {#snippet n1()}<Notice {...NOTICES.breakSteered} text="Descans de 2:25: anem tard." />{/snippet}
+      {@render cell('note · navy · subtle: a Break’s countdown Auto chose (19 Dec)', n1)}
       {#snippet n2()}<Notice {...NOTICES.warning} text="El cartró no passa: Falta «All I Want for Christmas Is You»." />{/snippet}
       {@render cell('box · orange · subtle: the review’s warning (words in the colour’s text shade)', n2)}
       {#snippet n3()}<Notice {...NOTICES.refused} live="off" text="Aquest cartró no existeix" />{/snippet}

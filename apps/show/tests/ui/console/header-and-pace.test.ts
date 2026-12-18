@@ -1,15 +1,16 @@
-// The header's Heat bar with its Phase zones, its chips and Drift; the Pace panel's recommended preset and the
-// Schedule recovery notice; Parlem and Aguanta.
+// The header's Heat bar with its Phase zones, its chips and the night's Drift; the Pace slider (its steps, Auto's exact
+// Pace and recommendation, the ring rule: the approved console of 19 Dec 2026); Parlem and Aguanta.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PACE_PRESETS_SEC, roundInPlay, type PaceInfo, type ShowState } from '@quina/protocol';
+import { PACE_PRESETS_SEC, PACE_STEPS_SEC, paceStepSec, type NightSchedule, type PaceInfo, type ShowState } from '@quina/protocol';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
-import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { DEFAULT_PACE_SEC, HEAT_BANDS } from '../../../../console/logic/engine-rules.ts';
+import { knots, nearestStep, nearestStop, placeOf, ringedStop, stepFrom, RING_REACH_PX } from '../../../../../packages/ui/components/stop-slider.ts';
+import { NIGHT, PACE } from '../../../engine/src/config.ts';
+import { HEAT_BANDS } from '../../../../console/logic/engine-rules.ts';
 import { activeHoldMode, holdPress } from '../../../../console/logic/hold-modes.ts';
-import { recommendedPreset, recoveryNotice } from '../../../../console/logic/pace-panel.ts';
+import { PACE_RAIL_STEPS_SEC, PACE_STOPS_SEC, autoPace, handleSec, paceStep } from '../../../../console/logic/pace-panel.ts';
 import { phaseZones, zoneColumns, zoneMarks } from '../../../../console/logic/phase-zones.ts';
-import { cloudView, driftChip, driftTone, headerChips, linksOf, phonesCount } from '../../../../console/logic/status.ts';
+import { AUTO_LIMITS, autoOutOfRoom, cloudView, headerChips, linksOf, nightDriftChip, phonesCount } from '../../../../console/logic/status.ts';
 import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
@@ -38,25 +39,94 @@ test('bands that don’t climb with the Phase give no zones (the bar then names 
   assert.ok(phaseZones({ ...ok, late: [0.6, 0.8] }), 'a gap between bands is fine');
 });
 
-test('the recommended preset is the engine’s default Pace, the same in every round (a repeat’s slot, D174)', () => {
-  assert.equal(recommendedPreset(DEFAULT_PACE_SEC, PACE_PRESETS_SEC), 14);
-  assert.equal(recommendedPreset(DEFAULT_PACE_SEC, [11, 18]), null, 'not a preset: no badge');
+const pace = (over: Partial<PaceInfo>): PaceInfo => ({ sec: 14, firstPlaySec: 22, defaultSec: 14, auto: true, nudge: 1, slotSec: 14, spinSec: 7, ...over });
+const night = (steer: NightSchedule['steer'], wouldSteer: NightSchedule['wouldSteer'] = null): NightSchedule => ({ targetEndMs: 0, steeredEndMs: 0, steer, wouldSteer, public: { rounds: [], endMs: 0 } });
+
+test('the Pace stops are 11 · 14 · 17 · 21 · 30 s, the sub-steps 15 · 19 · 25 s; the rail runs slow → fast', () => {
+  assert.deepEqual([...PACE_PRESETS_SEC], [11, 14, 17, 21, 30]);
+  assert.deepEqual(PACE_STEPS_SEC, [11, 14, 15, 17, 19, 21, 25, 30]);
+  assert.deepEqual(PACE_STOPS_SEC, [30, 21, 17, 14, 11]);
+  assert.deepEqual(PACE_RAIL_STEPS_SEC, [30, 25, 21, 19, 17, 15, 14, 11]);
 });
 
-const pace = (over: Partial<PaceInfo>): PaceInfo => ({ sec: 14, firstPlaySec: 22, auto: true, nudge: 1, slotSec: 14, spinSec: 7, ...over });
+test('the rail: the stops evenly spaced, the sub-steps halfway, any value in proportion, beyond the ends held on it', () => {
+  const ks = knots(PACE_STOPS_SEC, PACE_RAIL_STEPS_SEC);
+  assert.deepEqual(ks.map((k) => [k.value, Math.round(k.place * 100) / 100]), [[30, 0.1], [25, 0.2], [21, 0.3], [19, 0.4], [17, 0.5], [15, 0.6], [14, 0.7], [11, 0.9]]);
+  assert.ok(Math.abs(placeOf(13.2, ks) - 0.7533) < 0.001, "Auto's 13,2 s, a quarter of the way from the rabbit to the rocket");
+  assert.equal(placeOf(60, ks), 0);
+  assert.equal(placeOf(8, ks), 1);
+  assert.ok(placeOf(16, ks) > 0.5 && placeOf(16, ks) < 0.6, 'an off-step 16 s between 17 and 15');
+});
 
-test('the recovery notice: how much shorter or longer each song is, from the nudge', () => {
-  // Running late: nudge 0.93 squeezes a 14 s slot to 13.02 s, about 1 s less per song.
-  assert.deepEqual(recoveryNotice(pace({ nudge: 0.93, slotSec: 13.02 })), { direction: 'faster', seconds: 1 });
-  // Ahead: nudge 1.2 stretches 14 s to 16.8 s.
-  assert.deepEqual(recoveryNotice(pace({ nudge: 1.2, slotSec: 16.8 })), { direction: 'slower', seconds: 3 });
-  // Under half a second still says so, in words.
-  assert.deepEqual(recoveryNotice(pace({ nudge: 0.98, slotSec: 13.72 })), { direction: 'faster', seconds: 0 });
-  assert.equal(recoveryNotice(pace({})), null, 'no nudge');
-  assert.equal(recoveryNotice(pace({ nudge: 0.9, slotSec: 12.6, auto: false })), null, 'a Pace picked by hand is never bent (Q35)');
-  assert.equal(recoveryNotice(pace({ nudge: 0.93, slotSec: 13.02 }), false), null, 'before the night: no round to recover');
-  assert.equal(S.pace.recovery({ direction: 'faster', seconds: 1 }), "Recuperant l'horari: cada cançó dura 1 s menys.");
-  assert.equal(S.pace.recovery({ direction: 'slower', seconds: 0 }), 'Anem avançats: cada cançó dura una mica més.');
+test('a tap or a drag settles on the nearest stop or sub-step; a tie goes to the slower (left) one', () => {
+  const ks = knots(PACE_STOPS_SEC, PACE_RAIL_STEPS_SEC);
+  assert.equal(nearestStep(0, ks), 30);
+  assert.equal(nearestStep(0.42, ks), 19);
+  assert.equal(nearestStep(0.8, ks), 14, 'halfway between the rabbit and the rocket: the rabbit');
+  assert.equal(nearestStep(0.81, ks), 11);
+  assert.equal(nearestStep(1, ks), 11);
+  // The handle's icon: the nearest stop, a tie to the slower (19 s shows the turtle).
+  assert.equal(nearestStop(19, PACE_STOPS_SEC, ks), 21);
+  assert.equal(nearestStop(13.2, PACE_STOPS_SEC, ks), 14);
+  assert.equal(nearestStop(25, PACE_STOPS_SEC, ks), 30);
+});
+
+test('‹ and › (and the laptop’s + and −) step to the next stop or sub-step; none past 30 or 11 s', () => {
+  const ks = knots(PACE_STOPS_SEC, PACE_RAIL_STEPS_SEC);
+  assert.equal(stepFrom(17, -1, ks), 19);
+  assert.equal(stepFrom(17, 1, ks), 15);
+  assert.equal(stepFrom(14, 1, ks), 11);
+  assert.equal(stepFrom(30, -1, ks), null);
+  assert.equal(stepFrom(11, 1, ks), null);
+  assert.equal(stepFrom(13.2, -1, ks), 14, "from Auto's 13,2 s, ‹ goes to the rabbit");
+  assert.equal(stepFrom(13.2, 1, ks), 11);
+  assert.equal(stepFrom(16, -1, ks), 17, 'from an off-step 16 s');
+  assert.equal(stepFrom(16, 1, ks), 15);
+  // The protocol's own (the laptop's keys, the show page's) agrees with the rail.
+  for (const v of [11, 12, 13.2, 14, 15, 16, 17, 18, 19, 20, 21, 25, 29, 30]) {
+    assert.equal(paceStepSec(v, 'slower'), stepFrom(v, -1, ks), `${v} slower`);
+    assert.equal(paceStepSec(v, 'faster'), stepFrom(v, 1, ks), `${v} faster`);
+  }
+  assert.equal(paceStep(pace({ auto: true }), autoPace(pace({ auto: true }), { night: night({ paceFactor: 0.94, breakSec: 145 }) }, 'normal'), -1), 14);
+});
+
+test("Auto's exact Pace and its recommendation, on or off: the recommended Pace × the night's steer (or what it would do)", () => {
+  const late = autoPace(pace({}), { night: night({ paceFactor: 0.94, breakSec: 145 }) }, 'normal');
+  assert.ok(Math.abs(late.sec - 13.16) < 0.001);
+  assert.deepEqual(late.bend, { kind: 'faster', pct: 6 });
+  assert.equal(handleSec(pace({}), late), late.sec, 'Auto on: the handle at its exact Pace, no snapping');
+  const early = autoPace(pace({}), { night: night({ paceFactor: 1.05, breakSec: 240 }) }, 'normal');
+  assert.deepEqual([Math.round(early.sec * 10) / 10, early.bend], [14.7, { kind: 'slower', pct: 5 }]);
+  // By hand: what Auto would do, the handle at the Pace picked.
+  const hand = pace({ sec: 17, auto: false });
+  const would = autoPace(hand, { night: night(null, { paceFactor: 0.94, breakSec: 145 }) }, 'normal');
+  assert.deepEqual(would.bend, { kind: 'faster', pct: 6 });
+  assert.equal(handleSec(hand, would), 17);
+  assert.equal(autoPace(hand, { night: night(null) }, 'normal').bend, null, 'an older engine: nothing to recommend');
+  // Never the Especial or the Desgraciat: their own Pace, the lock.
+  assert.deepEqual(autoPace(pace({ sec: 17, defaultSec: 17 }), { night: night({ paceFactor: 0.9, breakSec: null }) }, 'special'), { sec: 17, bend: { kind: 'own' } });
+  assert.deepEqual(autoPace(pace({}), { night: night({ paceFactor: 0.9, breakSec: null }) }, 'desgraciat').bend, { kind: 'own' });
+  // Without the night's target, the round's own nudge (Auto only).
+  assert.deepEqual(autoPace(pace({ nudge: 0.95 }), { night: null }, 'normal').bend, { kind: 'faster', pct: 5 });
+  assert.equal(autoPace(pace({ nudge: 0.95, auto: false }), { night: null }, 'normal').bend, null);
+  assert.equal(autoPace(pace({}), { night: night({ paceFactor: 1, breakSec: 180 }) }, 'normal').bend, null, 'no steer: no chip');
+});
+
+test('the ring: on the stop whose ring the mark visibly touches (21 px + 8 px on the rail as drawn), none between', () => {
+  const ks = knots(PACE_STOPS_SEC, PACE_RAIL_STEPS_SEC);
+  assert.equal(RING_REACH_PX, 29);
+  // The tablet lying down: a 340 px rail (options-13's table).
+  assert.equal(ringedStop(13.2, PACE_STOPS_SEC, ks, 340), 14, "Auto's usual 13,2 s rings the rabbit");
+  assert.equal(ringedStop(14.7, PACE_STOPS_SEC, ks, 340), 14);
+  assert.equal(ringedStop(15.1, PACE_STOPS_SEC, ks, 340), null, 'between the rabbit and the walker');
+  assert.equal(ringedStop(17, PACE_STOPS_SEC, ks, 340), 17, "the Especial's 17 s");
+  assert.equal(ringedStop(26, PACE_STOPS_SEC, ks, 340), 30);
+  assert.equal(ringedStop(12.2, PACE_STOPS_SEC, ks, 340), 11);
+  assert.equal(ringedStop(null, PACE_STOPS_SEC, ks, 340), null);
+  assert.equal(ringedStop(13.2, PACE_STOPS_SEC, ks, 0), null, 'not laid out yet');
+  // Upright the rail is wider (536 px): the same 13,2 s sits 28.6 px from the rabbit, still ringed; 12,9 s isn't.
+  assert.equal(ringedStop(13.2, PACE_STOPS_SEC, ks, 536), 14);
+  assert.equal(ringedStop(12.9, PACE_STOPS_SEC, ks, 536), null);
 });
 
 test('header chips: LAN is up only when the laptop’s relay and its show page both answer', () => {
@@ -82,28 +152,36 @@ test('Núvol and Mòbils follow the real link (verify #5): the relay\'s word on 
   assert.equal(S.links.states.unknown, 'encara no disponible');
 });
 
-test('the Drift chip’s tone agrees with its words', () => {
-  assert.equal(driftTone(120), 'late');
-  assert.equal(driftTone(-180), 'early');
-  assert.equal(driftTone(10), 'onTime', "under 30 s reads as «a l'hora»");
-  assert.equal(driftTone(null), 'onTime');
-  assert.equal(driftTone(Number.NaN), 'onTime');
+test("the night's Drift chip: «a l'hora» within ±2 min, gold late, cyan early; none without a target", () => {
+  const chip = (sec: number | null, steer: NightSchedule['steer'] = { paceFactor: 0.94, breakSec: 145 }) => nightDriftChip({ gameDriftSec: sec, night: night(steer) });
+  assert.deepEqual(chip(90), { text: "a l'hora", tone: 'onTime' });
+  assert.deepEqual(chip(-119), { text: "a l'hora", tone: 'onTime' });
+  assert.deepEqual(chip(360), { text: '+6 min', tone: 'late' });
+  assert.deepEqual(chip(-180), { text: '−3 min', tone: 'early' });
+  assert.equal(nightDriftChip({ gameDriftSec: 360, night: null }), null, 'no planned start: no target');
+  assert.equal(nightDriftChip({ gameDriftSec: null, night: undefined }), null, 'an older engine');
 });
 
-test('one Drift for the header and the menu: the engine’s measured one, only while a round is in play (F73)', () => {
-  // The verify of 29 Nov: the header said «−13 min» while the menu, reading the never-measured gameDriftSec (null),
-  // said «a l'hora». Both read driftChip now.
-  const schedule = { roundEndMs: 0, gameEndMs: 0, roundDriftSec: -780, gameDriftSec: null };
-  assert.deepEqual(driftChip(schedule, true), { text: '−13 min', tone: 'early' });
-  assert.deepEqual(driftChip({ ...schedule, roundDriftSec: 300 }, true), { text: '+5 min', tone: 'late' });
-  assert.equal(driftChip({ ...schedule, roundDriftSec: 300 }, false), null, 'no round to be late in');
-  // On the fixtures, from an engine that says so and from one that doesn't (worked out from the scene).
-  for (const name of ['before', 'roundStart', 'interval', 'intervalDesgraciat', 'afterMusic', 'play', 'shuffle', 'celebration', 'celebrationBingo', 'check']) {
+test('red only more than 10 min late with Auto out of room: a Pace by hand, or both its levers at their limits', () => {
+  const chip = (sec: number, steer: NightSchedule['steer']) => nightDriftChip({ gameDriftSec: sec, night: night(steer) })?.tone;
+  assert.equal(chip(720, null), 'outOfReach', 'by hand');
+  assert.equal(chip(720, { paceFactor: 0.8, breakSec: 60 }), 'outOfReach', 'Auto at both limits');
+  assert.equal(chip(720, { paceFactor: 0.8, breakSec: null }), 'outOfReach', 'no normal Break left');
+  assert.equal(chip(720, { paceFactor: 0.8, breakSec: 90 }), 'late', 'the Break can still shrink');
+  assert.equal(chip(720, { paceFactor: 0.85, breakSec: 60 }), 'late', 'the songs can still speed up');
+  assert.equal(chip(600, null), 'late', 'exactly 10 min: not yet');
+  assert.equal(autoOutOfRoom({ paceFactor: 0.8, breakSec: 60 }), true);
+  // The console's mirror of the engine's limits.
+  assert.deepEqual([AUTO_LIMITS.paceFactor, AUTO_LIMITS.breakSec], [PACE.nudgeLimits[0], NIGHT.breakLimitsSec[0]]);
+});
+
+test('one Drift for the header and the menu: the night’s, in every scene with a target (the Break included)', () => {
+  for (const name of ['nightLate', 'nightHand', 'nightEspecial', 'nightBreak', 'nightCheck']) {
     const s = FIXTURES[name](NOW).state;
-    const { outOfPlay: _sent, ...older } = s;
-    const shown = ['play', 'shuffle', 'celebration', 'celebrationBingo', 'check'].includes(name);
-    for (const state of [s, older]) assert.equal(driftChip(state.schedule, roundInPlay(state, SAMPLE_PLAN)) !== null, shown, name);
+    assert.ok(nightDriftChip(s.schedule) !== null, name);
   }
+  assert.equal(nightDriftChip(FIXTURES.nightOutOfReach(NOW).state.schedule)?.tone, 'outOfReach');
+  for (const name of ['before', 'play', 'interval']) assert.equal(nightDriftChip(FIXTURES[name](NOW).state.schedule), null, `${name}: no night in the fixture`);
 });
 
 type HoldState = Pick<ShowState, 'status' | 'hold'>;

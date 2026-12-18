@@ -380,7 +380,7 @@
   color: var(--color-text-muted);
 }
 
-/* The Drift chip: big, red when late */
+/* The night's Drift chip: big */
 .header__drift {
   margin-left: auto;
   padding: 0.3rem 0.875rem;
@@ -394,14 +394,21 @@
   white-space: nowrap;
 }
 
+/* The night's Drift (logic/status.ts nightDriftChip): information, not a warning: gold late, cyan early, plain on time;
+   red only beyond Auto's reach */
 .header__drift[data-tone='late'] {
-  background: var(--color-red);
-  color: #ffffff;
+  background: var(--color-gold);
+  color: var(--color-ink);
 }
 
 .header__drift[data-tone='early'] {
   background: var(--color-cyan);
   color: var(--color-on-calm);
+}
+
+.header__drift[data-tone='outOfReach'] {
+  background: var(--color-red);
+  color: #ffffff;
 }
 
 /* Q17: a time panel with no room for the chip beside the ends (the clock, the ends and «+12 min» take about 22rem: the
@@ -920,131 +927,68 @@
   }
 }
 
-/* ---- pace --------------------------------------------------------------------------------------------- */
+/* ---- pace (PacePanel: the DS StopSlider with «Auto» as its lead; the approved console of 19 Dec 2026) ---------- */
+/* No frame round the row. It sits close to the next-song card above and the tabs below: the band is 66 px for the 52 px
+   buttons, so 7 px of it shows above them; the bottom margin counts the buttons' 4 px drop, which hangs out of their box
+   (about 12 px seen from the card to the buttons, 14 px from the buttons' drop to the tabs). */
 .pace {
-  gap: 10px;
-}
-
-/* The label and the picker on the left; auto-advance («Avança sol») in a narrow column on the right */
-.pace__body {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-3);
-}
-
-.pace__main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.pace__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pace__title .icon {
-  width: 1rem;
-  height: 1rem;
-}
-
-/* A new song's slot (D174), at the title row's end: plain words, the value in the text colour */
-.pace__first {
-  margin-left: auto;
-  font-family: var(--font-body);
-  font-size: 0.8125rem;
-  font-weight: 800;
-  letter-spacing: 0;
-  line-height: 1;
-  text-transform: none;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.pace__first b {
-  font-weight: 900;
-  color: var(--color-text);
-}
-
-/* The current Pace, named only when it isn't a preset (else the pressed preset says it) */
-.pace__value {
-  margin-left: var(--space-1);
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.pace__toggles {
-  display: flex;
   flex: none;
-  flex-direction: column;
-  gap: 6px;
+  margin-block: -7px -1px;
 }
 
-.pace__toggle {
-  flex: 1;
-  --mini-height: 0;
-  --mini-pad: 8px;
-  --mini-label: 0.8125rem;
-  --mini-icon: 1.25rem;
-}
-
-/* The one toggle, «Avança sol», the panel's height: its icon over its words, so the column stays narrow and the row keeps
-   room for «Auto» and the five presets' names at the tablet's 1180 px (Q35) */
-.pace__toggle > .mini-button__piece {
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* The presets' names scale with the row (a container), so «Molt ràpid» and the nameless «30 s» fit beside «Auto», − and
-   + at the tablet's 1180 px (they were cut there) and on narrower screens, never above their size */
-.pace__row {
-  display: flex;
-  gap: 4px;
-  container-type: inline-size;
-}
-
-.pace__step {
-  flex: none;
-  --mini-height: 52px;
-  --mini-width: 40px;
-}
-
-/* «Auto», the picker's first option (Q35): a preset's height, its one word; a little more room before − sets it apart
-   from the speeds */
+/* «Auto»: the row's height, its word over its recommendation */
 .pace__auto {
   flex: none;
-  margin-inline-end: 4px;
   --mini-height: 52px;
-  --mini-pad: 8px;
-  --mini-label: clamp(0.75rem, 2.8cqi, var(--text-sm));
+  --mini-pad: 6px;
+  --mini-label: 1rem;
+  min-width: 76px;
+  line-height: 1.05;
 }
 
-/* A preset: its name, with its seconds small and faded underneath (MiniButton's sub); the recommended one dashed
-   (R11), whatever is selected */
-.pace__preset {
-  flex: 1 1 auto;
-  --mini-height: 52px;
-  --mini-pad: 2px;
-  --mini-label: clamp(0.75rem, 2.8cqi, var(--text-sm));
-  line-height: 1.05;
+.pace__auto .mini-button__words {
+  gap: 1px;
+}
+
+/* Auto's recommendation under its word: «↑ 6%» gold (late), «↓ 5%» cyan (early) on the navy (6.8:1, 5.7:1), the lock in
+   the Especial and the Desgraciat */
+.pace__bend {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
-/* A preset without a name ("30 s") needs only its seconds' width */
-.pace__preset:not([data-named]) {
-  flex: none;
-  --mini-pad: 8px;
+.pace__bend .icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
-/* The Schedule recovery notice (orange) */
-/* The recovery note is the generic Notice (packages/ui/components/notice.css; actions.ts › NOTICES.recovery). */
+.pace__bend[data-tone='late'] {
+  color: var(--color-gold);
+}
+
+.pace__bend[data-tone='early'] {
+  color: var(--color-cyan);
+}
+
+/* Auto off (white): the recommendation keeps its colour as a small chip with ink words (11.4:1, 9.6:1); gold or cyan
+   words on white would be 1.5–1.8:1 */
+.pace:not([data-auto]) .pace__bend {
+  padding: 0 5px 0 3px;
+  border-radius: var(--radius-pill);
+  line-height: 1.25;
+}
+
+.pace:not([data-auto]) .pace__bend:is([data-tone='late'], [data-tone='early']) {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+.pace:not([data-auto]) .pace__bend[data-tone='early'] {
+  background: var(--color-cyan);
+}
 
 /* ---- tabs (the Tabs component; hook tab-switch) ------------------------------------------------------- */
 .helpers {
@@ -2563,35 +2507,6 @@
     --button-pad-inline: var(--space-1);
   }
 
-  .pace__body {
-    gap: var(--space-2);
-  }
-
-  .pace__row {
-    gap: 3px;
-  }
-
-  .pace__step {
-    --mini-width: 31px;
-  }
-
-  .pace__auto {
-    margin-inline-end: 2px;
-    --mini-pad: 5px;
-  }
-
-  .pace__preset {
-    --mini-pad: 1px;
-  }
-
-  .pace__preset:not([data-named]) {
-    --mini-pad: 4px;
-  }
-
-  .pace__preset .mini-button__label {
-    letter-spacing: -0.02em;
-    white-space: normal;
-  }
 }
 
 @media (orientation: landscape) and (min-width: 48rem) and (max-width: 68rem) {
@@ -4326,14 +4241,19 @@ kbd {
   padding: 2px 10px;
   border: var(--line-width) solid var(--color-line);
   border-radius: var(--radius-pill);
-  background: var(--color-ok);
-  color: var(--color-on-ok);
+  background: var(--color-chip);
+  color: var(--color-text);
   font-size: var(--text-xs);
   font-weight: var(--font-weight-strong);
   white-space: nowrap;
 }
 
 .menu-end__drift[data-tone='late'] {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+.menu-end__drift[data-tone='outOfReach'] {
   background: var(--color-red);
   color: #ffffff;
 }
@@ -4597,53 +4517,14 @@ kbd {
     font-size: var(--text-md);
   }
 
-    /* Pace on a phone: five presets don't fit one line at 390 px («Molt ràpid» was cut, − and + squeezed to 1 px), so
-       they sit on a six-column grid under «Auto» (the whole first row), three a row, − and + closing the last row, then
-       auto-advance */
-  .pace__body {
-    flex-direction: column;
-  }
-
-  .pace__row {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    row-gap: 8px; /* the 4 px gap plus the buttons' 4 px drop, which hangs into it */
-  }
-
-  .pace__preset,
-  .pace__preset:not([data-named]) {
-    grid-column: span 2;
-    padding-inline: 2px;
-    font-size: 0.75rem;
-  }
-
-  .pace__step {
-    order: 1;
-    --mini-width: 0;
-    min-height: var(--tap-min);
+    /* Pace on a phone: «Auto» on a row of its own over ‹ rail › */
+  .pace .stop-slider {
+    flex-wrap: wrap;
   }
 
   .pace__auto {
-    grid-column: 1 / -1;
-    margin-inline-end: 0;
+    flex-basis: 100%;
     min-height: var(--tap-min);
-  }
-
-  .pace__name {
-    white-space: normal;
-  }
-
-  .pace__toggles {
-    flex-direction: row;
-  }
-
-  .pace__toggle {
-    min-height: var(--tap-min);
-  }
-
-  /* A full-width row of its own on a phone: icon beside the words again */
-  .pace__toggle > .mini-button__piece {
-    flex-direction: row;
   }
 
   /* Only the current Phase is named under a short bar; the marks still show the zones. */

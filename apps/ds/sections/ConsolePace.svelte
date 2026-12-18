@@ -1,5 +1,5 @@
 <!--
-  The console's «Ritme» panel and the menu's «Recuperar el show» box (3 Dec, Q35 and Q36), the app's own components on
+  B23 · StopSlider on its own, and the console's «Ritme» row and the menu's «Recuperar el show» box (3 Dec, Q35 and Q36), the app's own components on
   a ConsoleModel stand-in (ConsoleStub.svelte) with the demo fixtures' states (packages/ui/fixtures/states.ts), as
   ConsoleNow draws its compositions. Nothing is sent from the gallery. Captions in English with GLOSSARY.md's terms; the
   panels' words are Catalan. Console only.
@@ -13,6 +13,8 @@
   import PacePanel from '../../console/components/PacePanel.svelte';
   import ResumePanel from '../../console/components/ResumePanel.svelte';
   import ConsoleStub from './ConsoleStub.svelte';
+  import StopSlider from '../../../packages/ui/components/StopSlider.svelte';
+  import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
 
   const now = Date.now();
 
@@ -27,11 +29,24 @@
   const pace = (over: Partial<PaceInfo>): Partial<FullState> => ({ pace: { ...play.pace, ...over } });
 
   const PACE = [
-    { caption: '«Auto» (pressed green): the show plays the recommended Pace, raised green on «Ràpid» (it may change by itself), and bends it to recover the Schedule (the orange notice)', model: stub('play') },
-    { caption: 'a Pace picked by hand (here in the Break, then kept by the next round’s Shuffle): pressed gold, «Auto» at rest; it stays until changed, never bent', model: stub('play', pace({ sec: 22, firstPlaySec: 34.57, auto: false, nudge: 1, slotSec: 22 })) },
-    { caption: 'a Pace by hand between the presets (− / +): no preset lit, its seconds named beside the label', model: stub('play', pace({ sec: 16, firstPlaySec: 25.14, auto: false, nudge: 1, slotSec: 16 })) },
-    { caption: '«Auto» with nothing to recover: no notice', model: stub('play', pace({ nudge: 1, slotSec: 14 })) },
-    { caption: 'in a Break, at the left column’s foot under the next round’s prizes (and so at its intro): the Pace that round starts with; no recovery notice out of play, nothing runs to recover', model: stub('interval') },
+    { caption: '«Auto» on (navy), the night 6 min late: «↑ 6%» in gold; the handle at Auto’s exact Pace, 13,2 s (no snapping), the rabbit’s icon, the mark in its dent; no ring with Auto on', model: stub('nightLate') },
+    { caption: '«Auto» on, 3 min early: «↓ 5%» in cyan, the handle at 14,7 s', model: stub('nightEarly') },
+    { caption: 'by hand on the walker (17 s): a white «Auto» still shows what it would do, a gold chip; the mark on the rabbit (13,2 s), so the rabbit is ringed', model: stub('nightHand') },
+    { caption: 'by hand on the rabbit: its ring under the handle, the mark just beside the dent', model: stub('nightHandRabbit') },
+    { caption: 'by hand on a sub-step (19 s, not drawn): the handle between the turtle and the walker, showing the turtle (a tie goes to the slower stop)', model: stub('nightHandSub') },
+    { caption: 'the Especial in Auto: the lock (never steered), the handle on the walker, its own 17 s', model: stub('nightEspecial') },
+    { caption: 'the Especial by hand on the turtle: the walker ringed under the mark', model: stub('nightEspecialHand') },
+    { caption: 'without the night’s target (no planned start): Auto reads the round’s own nudge, «↑ 5%»', model: stub('play') },
+    { caption: 'a Pace by hand off every step (an older laptop’s 16 s): the handle between the walker and the rabbit; ‹ › go to the next step either way', model: stub('play', pace({ sec: 16, firstPlaySec: 25.14, auto: false, nudge: 1, slotSec: 16 })) },
+  ];
+
+  // The generic StopSlider: four drawn stops, a sub-step between each two, the mark and its ring.
+  let demo = $state(4);
+  const DEMO_STOPS = [
+    { value: 1, icon: 'snail' as const, label: 'Lent' },
+    { value: 3, icon: 'person-walking' as const, label: 'Normal' },
+    { value: 5, icon: 'rabbit' as const, label: 'Ràpid' },
+    { value: 7, icon: 'rocket' as const, label: 'Molt ràpid' },
   ];
 
   const token = { round: 4, kind: 'normal' as const, cardType: 'normal', shuffleSeed: 123456789, shuffleAttempts: 0, position: 17, lastSongId: 41, lineConfirmedFrom: null };
@@ -49,14 +64,39 @@
   </figure>
 {/snippet}
 
-<section class="ds-gallery__section" aria-labelledby="cmp-pace">
-  <h2 id="cmp-pace">Console · «Ritme» and «Recuperar el show» (3 Dec)</h2>
+<section class="ds-gallery__section" aria-labelledby="cmp-stop-slider">
+  <h2 id="cmp-stop-slider">B23 · StopSlider (19 Dec)</h2>
   <p class="ds-prose">
-    «Ritme» (Q35): «Auto» is the picker’s first option, the show’s own Pace. Any preset, or − / + (also the laptop’s + and −
-    keys), picks the Pace by hand, and it stays across rounds and Breaks until the presenters pick another or «Auto»;
-    «Bloquejar» is gone. It shows in play, at the doors, in a Break and at a round’s intro. The Pace in
-    use has two looks: pressed gold when picked by hand, raised green (as «Auto» is) when Auto plays it. Auto-advance is
-    «Avança sol», on the right with HOME. The resume box (Q36) has a code only while a round is in play.
+    A value picked on a rail of drawn stops: <code>[lead] [‹] rail [›]</code>, no frame. The stops are evenly spaced and
+    the steps between them (not drawn) divide each gap, so the rail isn’t linear in value. A tap or a drag settles on the
+    nearest step (a tie goes left) and is sent when the finger lifts; ‹ › and the arrow keys step. The handle, a white
+    square the row’s buttons’ height with a V dent, sits at any value; the navy mark sits behind it, and with
+    <code>ring</code> the stop it touches is ringed. Each pick ticks (the keypad’s <code>digit</code>); the handle and
+    the mark glide when the value moves by itself (ANIMATIONS.md › <code>stop-glide</code>). Icons: Lucide (ISC License,
+    © Lucide Icons and Contributors).
+  </p>
+  <div class="ds-gallery__grid ds-pace__grid">
+    {#snippet free()}
+      <div class="ds-pace__panel">
+        <StopSlider stops={DEMO_STOPS} steps={[1, 2, 3, 4, 5, 6, 7]} value={demo} mark={5.4} ring label="Velocitat" valueText={(v) => String(v)} lessLabel={() => 'Més lent'} moreLabel={() => 'Més ràpid'} onchange={(v) => (demo = v)}>
+          {#snippet lead()}<MiniButton label="Auto" color="white" pressedColor="navy" onclick={() => (demo = 5.4)} />{/snippet}
+        </StopSlider>
+      </div>
+    {/snippet}
+    {@render cell('live: four stops, a sub-step between each two, the mark at 5,4 with its ring; tap, drag, ‹ › or the arrows', free)}
+  </div>
+</section>
+
+<section class="ds-gallery__section" aria-labelledby="cmp-pace">
+  <h2 id="cmp-pace">Console · «Ritme» and «Recuperar el show» (3 Dec; the slider 19 Dec)</h2>
+  <p class="ds-prose">
+    «Ritme» (Q35; the user’s approved console of 19 Dec): <code>[Auto] [‹] rail [›]</code>, the StopSlider. The stops,
+    slow on the left: snail 30 s, turtle 21, walker 17, rabbit 14, rocket 11; the sub-steps 25, 19 and 15 between them.
+    A tap, a drag, ‹ › (or the laptop’s + and −) picks the Pace by hand, and it stays across rounds and Breaks until the
+    presenters pick another or «Auto». «Auto» is navy when on, white when off, and always shows its recommendation (the
+    night’s steering: «↑ 6%» late, «↓ 5%» early; the lock in the Especial and the Desgraciat). The mark is Auto’s exact
+    Pace; the ring shows only by hand. Auto-advance («Avança sol») is the switch on Següent’s corner. The resume box
+    (Q36) has a code only while a round is in play.
   </p>
 
   <h3>«Ritme» (PacePanel)</h3>

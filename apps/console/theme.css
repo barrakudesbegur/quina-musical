@@ -10,7 +10,7 @@
  * - small ink notes on the action buttons (the palette's contrast slot, packages/ui/ds/palette.css): red (#ff5a60) 5.9,
  *   cyan 9.6, purple 6.2, gold 11.4, orange 7.3, green 5.7, pink 5.9; navy's notes are snow, 10.0; the big labels
  *   are white with a thick ink outline, so they read on every colour;
- * - the recovery notice: ink on #ffe3c2 14.6;
+ * - the orange notice: ink on #ffe3c2 14.6;
  * - focus ring on bg: light (night) 13.6, dark (gold) 9.9.
  *
  * Console-local tokens (not shared in ui/tokens.css) are the animation lengths from ui/ANIMATIONS.md ›
@@ -29,7 +29,7 @@
   --color-on-danger: var(--color-ink);
   --color-warning: var(--color-gold);
   --color-on-warning: var(--color-ink);
-  /* The recovery notice (orange), the same in both themes */
+  /* The orange notice, the same in both themes */
   --color-notice: #ffe3c2;
   --color-notice-line: var(--color-orange-edge);
   --color-on-notice: var(--color-ink);

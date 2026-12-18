@@ -4,7 +4,7 @@
     [ Enrere ][ Comprovar                       ]
     [ 🔔━● Parlem        ][ Aguanta             ]
     [   mantén ‖ Pausa   ][   mantén ◉ Suspens  ]
-    [ Següent (full width, the biggest)         ]
+    [ ⟳━● Següent (full width, the biggest)     ]
   Enrere, a long press, is narrow (a third of its row) with a small "mantén" under its name; Comprovar
   takes the rest. Parlem carries its chime switch in its top-left corner, and reads «Anunci» with the bell while it's on
   (HoldModeButton; the user, 5 Dec 2026, which took the separate «Anunci» button of earlier that day away). Where the buttons are changes with the scene (logic/cluster-layout.ts; the Consola-Llancament-Tempesta
@@ -37,6 +37,10 @@
   (the user's F75: two sizes; `data-finale`: the top row widens, Enrere stays small at its top), and opens the
   finalists' pad; once the finale is on it is «+ Finalista». With one finalist left, Següent's place
   is «Celebrem!» (the cue, the default action) until the presenters give it. A stays «Següent» otherwise (D187).
+  «Avança sol» (auto-advance; the approved console of 19 Dec 2026): a switch on Següent's top-left corner, built as
+  Parlem's chime switch (the DS Switch, small, the loop arrows as on the song ring; Button's `corner`, beside the
+  button, never in it, its own 44 px target), only while the big place is Següent (in play, a Hold or Pausa, a Line's
+  Celebration, the final Phase, the Desgraciat); none elsewhere. The Wii's HOME still toggles it.
 -->
 <script lang="ts">
   import { CONSOLE } from '../config.ts';
@@ -53,6 +57,7 @@
   import FinaleButton from './FinaleButton.svelte';
   import ThrowButton from './ThrowButton.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
+  import Switch from '../../../packages/ui/components/Switch.svelte';
 
   let { onclaim }: { onclaim: () => void } = $props();
 
@@ -78,6 +83,20 @@
   /** The last landing's fallen finalists are on screen: Enrere brings the whole landing back (D183). */
   const backBrings = $derived(snap && finale ? finaleTabView(finale, snap, null, false).fallenShown : false);
 </script>
+
+{#snippet advanceSwitch()}
+  <Switch
+    size="s"
+    layout="track"
+    icon="cycle"
+    label={S.pace.advance}
+    note={S.pace.advanceNote}
+    checked={snap?.game.autoAdvance === true}
+    disabled={!model.can('setGame')}
+    data-testid="advance-switch"
+    onchange={(on) => model.act('setGame', { autoAdvance: on })}
+  />
+{/snippet}
 
 <section class="thumb-cluster" aria-label={S.cluster.label} data-live={c.live} data-layout={shape} data-back={layout.back || undefined} data-top={layout.top ?? undefined} data-finale={slot?.kind === 'start' ? slot.size : undefined}>
   <span hidden data-testid="hold" data-mode={active ?? 'none'}></span>
@@ -152,7 +171,7 @@
       />
     {:else if layout.big === 'next'}
       <!-- Q33: greyed while another console has its claim pad or finalists' pad open, which says where. -->
-      <Button {...asDefault(ACTIONS.next, nextIsDefault)} note={model.padOpenBy === null ? null : S.cluster.padOpenElsewhere(model.padOpenBy)} disabled={!c.next.enabled} onclick={() => model.pressBig(() => model.act('next'))} />
+      <Button {...asDefault(ACTIONS.next, nextIsDefault)} corner={snap ? advanceSwitch : null} note={model.padOpenBy === null ? null : S.cluster.padOpenElsewhere(model.padOpenBy)} disabled={!c.next.enabled} onclick={() => model.pressBig(() => model.act('next'))} />
     {:else if layout.big === 'shuffle'}
       <Button {...asDefault(ACTIONS.shuffle, shuffleIsDefault)} data-testid="shuffle" disabled={!model.can('newRound')} onclick={() => model.pressBig(() => model.act('newRound'))} />
     {:else if layout.big === 'interval'}

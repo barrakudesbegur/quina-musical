@@ -6,10 +6,15 @@
   a tap per step is the press; the field sends when its value is committed), and the projector's and the phones'
   countdowns follow it; logic/break-end.ts has the rules. The rounds always start by hand: the time is only a guide.
   The next round's prizes are their own panel under it (RoundPrizes, F50, F53); its name is the header's (F67).
+  A countdown «Auto» chose, steering the night (`interval.steered`, while its end is still Auto's), says so on a line
+  under the row, its exact length: «Descans de 2:25: anem tard.» (shorter than planned), «… anem d'hora.» (longer); it
+  goes once the presenters move the end (the approved console of 19 Dec 2026).
 -->
 <script lang="ts">
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import Ring from '../../../packages/ui/components/Ring.svelte';
+  import Notice from '../../../packages/ui/components/Notice.svelte';
+  import { NOTICES } from '../actions.ts';
   import { getConsole } from '../context.ts';
   import { BREAK_END_STEPS, breakEndAt, breakRing, readTimeField, shiftBreakEnd, timeFieldValue } from '../logic/break-end.ts';
   import { S } from '../strings.ts';
@@ -69,6 +74,9 @@
       label={S.interval.ringLabel(ring.minutes)}
       size={64}
     />
+    {#if interval.steered}
+      <Notice {...NOTICES.breakSteered} class="break-time__steered" text={S.interval.steered(interval.steered.sec, interval.steered.sec < interval.steered.plannedSec)} />
+    {/if}
   </section>
 {/if}
 
@@ -159,6 +167,11 @@
 
   .break-time__input:focus-visible {
     outline: none;
+  }
+
+  /* Auto's countdown, on its own line under the row */
+  :global(.break-time__steered) {
+    flex: 1 1 100%;
   }
 
   /* Smaller than the projector's: its value sized to the ring (the unit stays 0.6 of it, in its own case, D114) */

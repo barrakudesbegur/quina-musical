@@ -24,13 +24,13 @@
 -->
 <script lang="ts">
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
-  import { PHASE_NAMES, roundInPlay, roundOnScreen, type PhaseName } from '@quina/protocol';
+  import { PHASE_NAMES, roundOnScreen, type PhaseName } from '@quina/protocol';
   import { untrack } from 'svelte';
   import { formatClock } from '../../../packages/rules/time.ts';
   import { CONSOLE, type Theme } from '../config.ts';
   import { getConsole, getWii } from '../context.ts';
   import { normalizeLabel } from '../logic/device.ts';
-  import { LINK_NAMES, driftChip, linksOf } from '../logic/status.ts';
+  import { LINK_NAMES, nightDriftChip, linksOf } from '../logic/status.ts';
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import LanQr from './LanQr.svelte';
@@ -64,8 +64,8 @@
   let planBOpen = $state(false);
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
-  /** The header's Drift chip, the same one (logic/status.ts driftChip). */
-  const drift = $derived(snap ? driftChip(snap.schedule, roundInPlay(snap, model.plan)) : null);
+  /** The header's night Drift chip, the same one (logic/status.ts nightDriftChip). */
+  const drift = $derived(snap ? nightDriftChip(snap.schedule) : null);
   const links = $derived(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus, model.cloud));
   const THEMES: readonly Theme[] = ['light', 'dark'];
   // The round the header names (F73: in a Break the round after; none at the doors or after the night).

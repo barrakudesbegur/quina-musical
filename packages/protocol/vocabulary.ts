@@ -163,6 +163,12 @@ export const PACE_LIMITS_SEC = [8, 60] as const;
 export const PACE_PRESETS_SEC = [11, 14, 17, 21, 30] as const;
 /** The console slider's sub-steps, between the stops and not drawn: ‹ ›, a tap or a drag settle on these too. */
 export const PACE_SUBSTEPS_SEC = [15, 19, 25] as const;
+/** Every Pace a pick by hand settles on, fastest first: the stops and the sub-steps. */
+export const PACE_STEPS_SEC: readonly number[] = [...PACE_PRESETS_SEC, ...PACE_SUBSTEPS_SEC].sort((a, b) => a - b);
+/** The next step from `sec`, slower (more seconds: the console's ‹, the laptop's +) or faster; null at that end. */
+export function paceStepSec(sec: number, direction: 'slower' | 'faster'): number | null {
+  return direction === 'slower' ? (PACE_STEPS_SEC.find((s) => s > sec + 0.05) ?? null) : (PACE_STEPS_SEC.findLast((s) => s < sec - 0.05) ?? null);
+}
 /** The remotes' −/+ step. */
 export const PACE_FINE_STEP_SEC = 1;
 /**

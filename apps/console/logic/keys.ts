@@ -2,8 +2,8 @@
 // alone). One key does what the Wii remote's A does, the default action (the highlighted control), so a plain
 // keyboard or a USB presenter clicker, which sends PageDown/PageUp or the arrows, can run the night:
 // - → or PageDown: the default action (never another console's open pad, which only the remote's A presses, Q34);
-// - + and −: the Pace a second slower or faster, a Pace picked by hand («Ritme»'s + and −, Q35), as the cheat sheet's
-//   «Tecles del portàtil» say (the show page had them; the Mac app's show has no page of its own to type on);
+// - + and −: the Pace one step slower or faster on «Ritme»'s slider (its ‹ and ›: the next stop or sub-step), a Pace
+//   picked by hand (Q35), as the cheat sheet's «Tecles del portàtil» say (the Mac app's show has no page to type on);
 // - nothing else. Back, Parlem and the rest stay on screen, because they need a long press or a choice.
 // A key typed into a field, a key with a modifier (Shift only for + and −: + is shifted on many layouts), an auto-repeat,
 // or any key while a dialog is open does nothing,
@@ -27,7 +27,7 @@ export interface KeyInput {
 }
 
 const DEFAULT_KEYS = new Set(['ArrowRight', 'PageDown']);
-/** «Ritme»'s + (a second slower) and − (a second faster): = is + unshifted on a US layout. */
+/** «Ritme»'s + (a step slower) and − (a step faster): = is + unshifted on a US layout. */
 const PACE_KEYS: Readonly<Record<string, KeyCommand>> = { '+': 'paceSlower', '=': 'paceSlower', '-': 'paceFaster', '−': 'paceFaster' };
 const TYPING_TAGS = new Set(['input', 'textarea', 'select']);
 

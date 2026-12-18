@@ -132,8 +132,8 @@ export const TOASTS = {
 export interface MiniPreset {
   readonly label?: string;
   readonly icon?: IconName;
-  readonly color?: 'grey' | 'gold' | 'green' | 'orange';
-  readonly pressedColor?: 'gold' | 'green';
+  readonly color?: 'grey' | 'white' | 'gold' | 'green' | 'orange';
+  readonly pressedColor?: 'gold' | 'green' | 'navy';
   readonly size?: 'xs' | 's' | 'm' | 'l';
   readonly sound?: ButtonPreset['sound'];
   readonly wii?: WiiKeySpec;
@@ -142,13 +142,9 @@ export interface MiniPreset {
 /** The console's small buttons (MiniButton, components-v2.md § 11.3: the Pace, auto-advance, future…). */
 export const MINI = {
   // ---- Ritme (PacePanel)
-  /** «Auto», the picker's first option (Q35): green while it plays the Pace, as is the preset it plays; a preset picked by
-   *  hand is gold. */
-  paceAuto: { label: S.pace.auto, pressedColor: 'green' },
-  /** «Avança sol» (auto-advance): green while on, with HOME on its corner. */
-  advance: { icon: 'cycle', label: S.pace.advance, pressedColor: 'green', wii: { keys: ['home'], size: 'sm' } },
-  paceMinus: { icon: 'minus' },
-  pacePlus: { icon: 'plus' },
+  /** «Auto», before the Pace slider (Q35; the approved console of 19 Dec 2026): navy with white words while it plays the
+   *  Pace, white when a Pace is picked by hand (no green). */
+  paceAuto: { label: S.pace.auto, color: 'white', pressedColor: 'navy' },
   // ---- Futur
   futureShow: { color: 'gold', icon: 'eye', label: S.future.show },
   // ---- the menu and its dialogs
@@ -230,12 +226,13 @@ export function asDefault<P extends ConsolePreset>(preset: P, isDefault: boolean
   return { ...preset, wii: WII.a };
 }
 
-/** The notes (E4, Notice): the pace's recovery note and the review's warning on orange's tint; the pads' private strip
+/** The notes (E4, Notice): a Break's countdown Auto chose on navy's tint (the Break's own line, 19 Dec 2026), the
+ *  review's warning on orange's tint; the pads' private strip
  *  in green when a card is fine, red when it's refused (the error red #E8363D with white words, as every ✗: notice.css,
  *  U175 item 4); a sound test step whose automatic sound is off, on orange's tint with the muted speaker (its panel
  *  announces the step, so the note itself is quiet). */
 export const NOTICES = {
-  recovery: { layout: 'note', color: 'orange', fill: 'subtle', icon: 'stopwatch' },
+  breakSteered: { layout: 'note', color: 'navy', fill: 'subtle', icon: 'stopwatch' },
   autoSoundOff: { layout: 'note', color: 'orange', fill: 'subtle', icon: 'speaker-mute', live: 'off' },
   warning: { layout: 'box', color: 'orange', fill: 'subtle', icon: 'warning', live: 'off' },
   refused: { layout: 'note', color: 'red', fill: 'solid', icon: 'close', live: 'assertive' },

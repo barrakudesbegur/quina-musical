@@ -138,8 +138,8 @@ export function baseState(now: number): FullState {
     heat: 0.71,
     cards: { inPlay: '1-210, 400-440', inPlayCount: 251, validCount: 210, phaseSource: 'cards', climbingTo: 'line' },
     possibleWinners: { line: [], bingo: [] },
-    // Running 2 min late (roundDriftSec 120), so the engine squeezes the slots to catch up (driftNudge < 1), as the
-    // agreed Consola-Joc board's «Recuperant l'horari: cada cançó dura 1 s menys».
+    // Running 2 min late (roundDriftSec 120), so the engine squeezes the slots to catch up (driftNudge < 1); without
+    // the night's target (no `schedule.night`), the console's «Auto» reads the round's own nudge: «↑ 5%».
     pace: { sec: 14, firstPlaySec: 22, auto: true, nudge: 0.95, slotSec: 13.3, spinSec: 7 },
     schedule: { roundEndMs: now + 27 * 60000, gameEndMs: now + 140 * 60000, roundDriftSec: 120, gameDriftSec: 300 },
     autoAtMs: now + 9000,
@@ -751,6 +751,52 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     };
   },
   play: (now) => ({ state: baseState(now) }),
+  // ---- The night's Schedule on the console (the approved round 13, 19 Dec 2026: temp/schedule-forecast-2026-12-18/
+  // console/options-13.html). Shot with the clock at 8:31 pm on 27 Dec (the Break at 8:47 pm), so the target end reads
+  // 9:52 pm. Auto at its exact Pace (14 s × 0.94 = 13,2 s), by hand on a stop and a sub-step, the Especial, «Avança
+  // sol» off, a Check and a Break Auto shortened to 2:25.
+  /** Auto on, the night 6 min late: «Auto ↑ 6%», the handle on the rabbit at 13,2 s, the mark in its dent. */
+  nightLate: (now) => ({ state: nightState(now, 81, 6, { paceFactor: 0.94, breakSec: 145 }) }),
+  /** Auto on, 3 min early: «↓ 5%», the handle at 14,7 s. */
+  nightEarly: (now) => ({ state: nightState(now, 81, -3, { paceFactor: 1.05, breakSec: 240 }) }),
+  /** By hand on the walker (17 s), 2 min late: a white «Auto» with its gold «↑ 6%», the rabbit ringed under the mark. */
+  nightHand: (now) => ({ state: nightHandState(nightState(now, 81, 2, { paceFactor: 0.94, breakSec: 145 }), 17) }),
+  /** By hand on the rabbit (14 s): the ring under the handle, the mark just beside the dent. */
+  nightHandRabbit: (now) => ({ state: nightHandState(nightState(now, 81, 7, { paceFactor: 0.94, breakSec: 145 }), 14) }),
+  /** By hand on a sub-step (19 s): the handle between the turtle and the walker, showing the turtle. */
+  nightHandSub: (now) => ({ state: nightHandState(nightState(now, 81, 3, { paceFactor: 0.94, breakSec: 145 }), 19) }),
+  /** The Especial in Auto: the lock, the handle on the walker (its own 17 s), the mark in its dent. */
+  nightEspecial: (now) => ({ state: nightEspecialState(now) }),
+  /** The Especial by hand on the turtle (21 s): the walker ringed under the mark. */
+  nightEspecialHand: (now) => ({ state: nightHandState(nightEspecialState(now), 21) }),
+  /** «Avança sol» off: the switch on Següent's corner. */
+  nightNoAdvance: (now) => {
+    const s = nightState(now, 81, 6, { paceFactor: 0.94, breakSec: 145 });
+    return { state: { ...s, game: { ...s.game, autoAdvance: false }, autoAtMs: null, comingSpin: null } };
+  },
+  /** A Check: «Destapa» in the big place, no switch. */
+  nightCheck: (now) => ({
+    state: pacedCheck(nightState(now, 81, 6, { paceFactor: 0.94, breakSec: 145 }), [{ ...CARD_57, atMs: now - 9000, revealed: 2, lastAtMs: now - 800 }], FIXTURE_LANDED),
+  }),
+  /** A Break Auto shortened to 2:25 (the night 5 min late): «Descans de 2:25: anem tard.» */
+  nightBreak: (now) => {
+    const s = nightState(now, 65, 5, { paceFactor: 0.9, breakSec: 145 });
+    return {
+      state: withFlow(s, {
+        ...outOfPlay(s, 6, planned(7)),
+        scene: 'interval',
+        status: 'playing',
+        autoAtMs: null,
+        current: null,
+        next: null,
+        schedule: { ...s.schedule, roundEndMs: now + 18 * 60000 },
+        interval: { sinceMs: now - 40000, nextRound: 7, guideEndMs: now + 105000, steered: { sec: 145, plannedSec: 180 } },
+        intervalMusic: { set: 'breaks', track: { title: 'Last Christmas', artist: 'Wham!', index: 3, count: 24, cover: '/intervalcovers/breaks/last-christmas-wham.jpg', sinceMs: now - 25000, previous: true } },
+      }),
+    };
+  },
+  /** The night 12 min late with Auto at both limits (songs ×0.8, the next Break at a minute): the red chip. */
+  nightOutOfReach: (now) => ({ state: nightState(now, 81, 12, { paceFactor: 0.8, breakSec: 60 }) }),
   // The garland at each Heat level (ANIMATIONS.md "The garland's lights"): the engine's Heat, and a sample that has
   // already arrived, so the projector shows it at once.
   playCold: (now) => withHeat(baseState(now), 0.1, now),
@@ -1199,3 +1245,47 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
 };
 
 export const FIXTURE_NAMES = Object.keys(FIXTURES);
+
+/** A round in play (the plan's 6th, Quina 5) with the night's Schedule (protocol events.ts NightSchedule): the target
+ *  `targetInMin` away, the forecast `driftMin` later, Auto's steer. */
+function nightState(now: number, targetInMin: number, driftMin: number, steer: { paceFactor: number; breakSec: number | null }): FullState {
+  const s = baseState(now);
+  const targetEndMs = now + targetInMin * 60000;
+  const steeredEndMs = targetEndMs + driftMin * 60000;
+  return {
+    ...s,
+    round: { ...s.round, number: 6 },
+    pace: { sec: 14, firstPlaySec: 22, defaultSec: 14, auto: true, nudge: steer.paceFactor, slotSec: 14 * steer.paceFactor, spinSec: 7 },
+    schedule: {
+      roundEndMs: now + 13 * 60000,
+      gameEndMs: steeredEndMs,
+      roundDriftSec: 120,
+      gameDriftSec: driftMin * 60,
+      night: { targetEndMs, steeredEndMs, steer, wouldSteer: null, public: { rounds: [], endMs: steeredEndMs } },
+    },
+  };
+}
+
+/** The same with a Pace picked by hand: Auto's steer becomes what it would do (`wouldSteer`). */
+function nightHandState(s: FullState, sec: number): FullState {
+  const night = s.schedule.night!;
+  return {
+    ...s,
+    game: { ...s.game, pace: sec, paceLocked: true },
+    pace: { ...s.pace, sec, firstPlaySec: Math.round(((sec * 22) / 14) * 100) / 100, auto: false, nudge: 1, slotSec: sec },
+    schedule: { ...s.schedule, night: { ...night, steer: null, wouldSteer: night.steer } },
+  };
+}
+
+/** The Especial (Quina Especial, its own 17 s in Auto), the night 4 min late. */
+function nightEspecialState(now: number): FullState {
+  const s = nightState(now, 44, 4, { paceFactor: 0.9, breakSec: null });
+  return {
+    ...s,
+    round: { ...s.round, number: 7, kind: 'special', cardType: 'especial' },
+    cards: { ...s.cards, validCount: 41 },
+    pace: { sec: 17, firstPlaySec: 26.71, defaultSec: 17, auto: true, nudge: 1, slotSec: 17, spinSec: 7 },
+    heat: 0.45,
+    phase: 'mid',
+  };
+}

@@ -10,7 +10,7 @@ import { roundShortTitle, roundTitle } from '../../packages/ui/plan.ts';
 import { SHOW_KEYS } from '../../packages/ui/night-sheet.ts';
 import type { AnyCommandName, CelebrationMusic, ClaimStatus, WinKind } from '../../packages/ui/flow.ts';
 import type { HeaderChip, LinkName, LinkState } from './logic/status.ts';
-import type { RecoveryNotice } from './logic/pace-panel.ts';
+import type { AutoBend } from './logic/pace-panel.ts';
 import type { ChartGap } from './logic/future.ts';
 import type { VolumeGroup } from './logic/volumes.ts';
 import type { FinalePadMode, FinaleRefusal, FinaleSize, FinaleTabView, FinaleVerdict } from './logic/finale.ts';
@@ -48,7 +48,8 @@ export const S = {
     clock: 'Hora',
     roundEnd: 'Final previst de la quina',
     gameEnd: 'Final previst de la nit',
-    drift: 'Horari',
+    /** The night's Drift chip beside the moon: how far the night's forecast end is from the plan's «Final previst». */
+    drift: 'Horari de la nit',
     menu: 'Menú: més opcions',
     demo: (name: string) => `Demo: ${name}`,
     noRound: CA.gameTitle,
@@ -183,31 +184,28 @@ export const S = {
 
   pace: {
     title: 'Ritme',
-    value: (s: number) => `${s} s`,
-    presets: 'Ritmes predefinits',
-    minusLabel: (step: number) => `Ritme ${step} s més ràpid`,
-    plusLabel: (step: number) => `Ritme ${step} s més lent`,
-    /** «Auto», the picker's first option (Q35): the show's own Pace, the recommended one, which it bends to recover the
-     *  Schedule. A preset picked by hand stays until changed. */
+    /** A Pace in seconds, one decimal where it has one («13,2 s», Auto's exact Pace; «14 s»). */
+    value: (s: number) => `${(Math.round(s * 10) / 10).toLocaleString('ca')} s`,
+    /** The slider's value, spoken: «13,2 s, Auto» while Auto plays it. */
+    valueText: (s: number, auto: boolean) => `${(Math.round(s * 10) / 10).toLocaleString('ca')} s${auto ? ', Auto' : ''}`,
+    /** ‹ and › on the slider: the next step that way (slower on the left). */
+    slowerLabel: (to: number | null) => (to === null ? 'Més lent' : `Més lent: ${to} s`),
+    fasterLabel: (to: number | null) => (to === null ? 'Més ràpid' : `Més ràpid: ${to} s`),
+    /** «Auto», before the slider (Q35): the show's own Pace, the recommended one, which it steers towards the night's
+     *  target. A Pace picked on the slider stays until changed. */
     auto: 'Auto',
-    autoNote: "El ritme el porta el show: el recomanat, i l'ajusta sol per recuperar l'horari",
-    autoLabel: (on: boolean, s: number) => `Auto${on ? `, ara ${s} s` : ''}`,
-    /** The auto-advance toggle in the panel's right column (HOME on the remote): «Avança sol», as the ring's badge. */
+    autoNote: "El ritme el porta el show: el recomanat, i l'ajusta sol per acabar la nit a l'hora",
+    /** Its name, with its recommendation: «Auto, activat: cançons un 6% més curtes». */
+    autoLabel: (on: boolean, bend: AutoBend | null) =>
+      [`Auto${on ? ', activat' : ''}`, bend === null ? null : bend.kind === 'own' ? 'aquesta quina va al seu ritme' : `cançons un ${bend.pct}% més ${bend.kind === 'faster' ? 'curtes' : 'llargues'}`]
+        .filter(Boolean)
+        .join(': '),
+    /** «Avança sol» (auto-advance): the switch on Següent's corner (HOME on the remote), as the ring's badge. */
     advance: 'Avança sol',
     advanceNote: 'Avanç automàtic: la cançó següent arriba sola, al ritme',
-    /** Each preset's name, keyed by its seconds; a preset without one shows only its seconds. */
-    names: { 11: 'Molt ràpid', 14: 'Ràpid', 18: 'Normal', 22: 'Tranquil' } as Readonly<Partial<Record<number, string>>>,
-    recommended: 'Recomanat',
-    /** At the end of the title row: a song's first play in the Game gets the Pace × 22/14 (D174; pace.firstPlaySec). */
-    firstPlay: 'Cançons noves:',
-    firstPlayNote: 'Una cançó que encara no ha sonat aquesta nit dura més: el ritme × 22/14',
-    /** A preset button's accessible name ("Ràpid, 14 s, recomanat"; ", triat per l'Auto" while Auto plays it). */
-    presetLabel: (name: string | null, s: number, recommended: boolean, byAuto = false) =>
-      [name, `${s} s`, recommended ? 'recomanat' : null, byAuto ? "triat per l'Auto" : null].filter(Boolean).join(', '),
-    recovery: ({ direction, seconds: s }: RecoveryNotice) =>
-      direction === 'faster'
-        ? `Recuperant l'horari: cada cançó dura ${s > 0 ? `${s} s` : 'una mica'} menys.`
-        : `Anem avançats: cada cançó dura ${s > 0 ? `${s} s` : 'una mica'} més.`,
+    /** The slider's stops by their seconds, slow to fast (snail, turtle, walker, rabbit, rocket). */
+    names: { 30: 'Molt lent', 21: 'Tranquil', 17: 'Normal', 14: 'Ràpid', 11: 'Molt ràpid' } as Readonly<Partial<Record<number, string>>>,
+    stopLabel: (name: string | undefined, s: number) => (name ? `${name}, ${s} s` : `${s} s`),
   },
 
   /** The Futur tab (D170): hidden until «Mirar el futur»; then the first wins and the songs to come. */
@@ -608,6 +606,9 @@ export const S = {
      *  second smaller (the user's F47: "Introducció següent quina"). */
     start: 'Introducció',
     startSub: 'següent quina',
+    /** A countdown «Auto» chose, steering the night (`interval.steered`, while it's still Auto's): its exact length, and
+     *  why («Descans de 2:25: anem tard.»: shorter than planned; «… anem d'hora.»: longer). */
+    steered: (sec: number, late: boolean) => `Descans de ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}: ${late ? 'anem tard' : "anem d'hora"}.`,
   },
 
   /** «Ara sona» with the playlist of the breaks, Pausa or the end (IntervalMusic; D196: the left column's top). */

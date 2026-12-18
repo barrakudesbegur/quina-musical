@@ -1,6 +1,6 @@
 // What the always-visible header shows: the connections, the console-wide alert, the round on screen, the
-// Heat and the Drift. Pure: everything comes in as arguments.
-import { roundInPlay, roundOnScreen, type LinkCloud, type OutOfPlayFields, type PlannedRounds, type RelayClients, type RoundRef, type ScheduleInfo, type ShowStatus } from '@quina/protocol';
+// Heat and the night's Drift. Pure: everything comes in as arguments.
+import { roundInPlay, roundOnScreen, type LinkCloud, type OutOfPlayFields, type PlannedRounds, type RelayClients, type NightSchedule, type RoundRef, type ScheduleInfo, type ShowStatus } from '@quina/protocol';
 import { formatDrift } from '../../../packages/rules/time.ts';
 import type { WiiStatus } from '../wii/session.ts';
 
@@ -84,31 +84,46 @@ export function headerChips(links: Links): Record<HeaderChip, LinkState> {
   return { cloud: links.cloud, lan, feed: links.feed, wii: links.wii };
 }
 
-/** How the Drift chip looks: on time, running late, or ahead. */
-export type DriftTone = 'onTime' | 'late' | 'early';
+/** How the night's Drift chip looks: on time (plain), late (gold), early (cyan), or late beyond Auto's reach (red). */
+export type DriftTone = 'onTime' | 'late' | 'early' | 'outOfReach';
 
-/** "On time" is whatever the shared `formatDrift` calls on time, so the chip's colour and its words agree. */
-export function driftTone(sec: number | null | undefined): DriftTone {
-  if (sec === null || sec === undefined || !Number.isFinite(sec) || formatDrift(sec) === formatDrift(0)) return 'onTime';
-  return sec > 0 ? 'late' : 'early';
-}
-
-/** The Drift chip: its words and tone. */
+/** The night's Drift chip: its words and tone. */
 export interface DriftChip {
   text: string;
   tone: DriftTone;
 }
 
+/** Within this of the target, either way, the night is «a l'hora» (the 19 Dec console). */
+export const NIGHT_ON_TIME_SEC = 120;
+/** Red only past this late, and only when Auto has no room left. */
+export const NIGHT_OUT_OF_REACH_SEC = 600;
 /**
- * The one Drift the console shows, in the header and in the menu's «Final previst de la nit», so the two always agree.
- * It is the engine's `roundDriftSec`, the only Drift it measures (against the round's target end, which it fixes at
- * the round's start; the night's expected end carries it on): its `gameDriftSec` has no target to measure against and
- * is always null, which read as «a l'hora» in the menu while the header said «−13 min». None while no round is in
- * play (F73: the doors, a Break, a round's intro, after the night; D365): there is no round to be late in.
+ * Auto's levers at their limits (the engine's PACE.nudgeLimits[0] and NIGHT.breakLimitsSec[0], checked equal by
+ * tests/ui/console/header-and-pace.test.ts): the songs at ×0.8, the next normal Break at a minute.
  */
-export function driftChip(schedule: Pick<ScheduleInfo, 'roundDriftSec'>, inPlay: boolean): DriftChip | null {
-  if (!inPlay) return null;
-  return { text: formatDrift(schedule.roundDriftSec), tone: driftTone(schedule.roundDriftSec) };
+export const AUTO_LIMITS = Object.freeze({ paceFactor: 0.8, breakSec: 60 });
+
+/** Auto has no room left to catch up: a Pace picked by hand, or both its levers at their limits (or no Break left). */
+export function autoOutOfRoom(steer: NightSchedule['steer']): boolean {
+  if (steer === null) return true;
+  return steer.paceFactor <= AUTO_LIMITS.paceFactor + 0.005 && (steer.breakSec === null || steer.breakSec <= AUTO_LIMITS.breakSec);
+}
+
+/**
+ * The one Drift the console shows, in the header beside the moon's end and in the menu's «Final previst de la nit»: the
+ * night's (`gameDriftSec`, the steered end against the plan's «Final previst»), in every scene with a target, the Break
+ * included (the user's approved console, 19 Dec 2026, option A; it replaced the round's Drift chip). Within ±2 min
+ * «a l'hora», plain; late gold («+6 min»), early cyan («−3 min»); red only more than 10 min late with Auto out of room
+ * (autoOutOfRoom). None without a target.
+ */
+export function nightDriftChip(schedule: Pick<ScheduleInfo, 'gameDriftSec' | 'night'>): DriftChip | null {
+  const sec = schedule.gameDriftSec;
+  const night = schedule.night;
+  if (!night || sec === null || !Number.isFinite(sec)) return null;
+  if (Math.abs(sec) < NIGHT_ON_TIME_SEC) return { text: formatDrift(0), tone: 'onTime' };
+  const text = `${sec > 0 ? '+' : '−'}${Math.round(Math.abs(sec) / 60)} min`;
+  if (sec < 0) return { text, tone: 'early' };
+  return { text, tone: sec > NIGHT_OUT_OF_REACH_SEC && autoOutOfRoom(night.steer) ? 'outOfReach' : 'late' };
 }
 
 /** The one alert the console shows above everything, most serious first. */
