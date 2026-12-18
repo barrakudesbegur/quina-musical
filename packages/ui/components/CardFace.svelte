@@ -34,8 +34,8 @@
   {:else if brand === 'amex' && mark}
     <!-- American Express's mark is its blue box with the letters cut out: the face takes its blue and the letters show
          white through a white square behind the box, so no paper shows round it (the user, 18 Dec: "american express
-         has white bars around"). -->
-    <svg class="card-face__mark" viewBox="0 0 23.786 24" focusable="false"><rect width="23.786" height="24" fill="#fff" /><path d={mark.path} fill={mark.hex} /></svg>
+         has white bars around"). The square is inset 0.4 so the blue hides its edges: one reaching the box's edges anti-aliases into a faint light seam down each side (comandes, 67fe448, seen at DPR 2.625). -->
+    <svg class="card-face__mark" viewBox="0 0 23.786 24" focusable="false"><rect x="0.4" y="0.4" width="22.986" height="23.2" fill="#fff" /><path d={mark.path} fill={mark.hex} /></svg>
   {:else if mark}
     <svg class="card-face__mark" viewBox="0 0 24 24" focusable="false"><path d={mark.path} fill={mark.hex} /></svg>
   {:else}
