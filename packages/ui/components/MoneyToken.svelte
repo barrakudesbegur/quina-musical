@@ -1,12 +1,12 @@
 <!--
-  B21 · MoneyToken (design proposal, «Com pagues?» round 3, 18 Dec): a banknote or a coin drawn in the game's
+  B21 · MoneyToken (D635, «Com pagues?», the user's pick C, 18 Dec): a banknote or a coin drawn in the game's
   illustration look (flat fills, the ink outline, a sticker's hard drop), tapped to say what cash you'll bring. It
   replaces comandes's ECB-coloured notes and gold and silver coins (D632), whose colours it takes only as a reference:
   the palette's own fills, so they sit with everything else on the sheet.
   Props say what it draws: `shape` (note | coin), `color` (the fill: grey, red, cyan, orange, green, gold, silver),
   `rim` (a coin's outer ring in another metal: gold | silver | null), `value` and `unit` (the big figure and the small
-  unit on its right, notes and coins alike: «20» «€», «2» «€», «50» «c»), `count`, and the words for screen readers `label` («20 €»),
-  `removeLabel`; `onadd`, `onremove`.
+  unit on its right, notes and coins alike: «20» «€», «2» «€», «50» «c»), `count`, and the words for screen readers `label` (the
+  add button's whole name, the count in it: «20 €, 2. Afegir-ne un»), `removeLabel`; `onadd`, `onremove`.
   How a count shows, without moving anything round it: one more copy of the token peeks out behind it for each one
   added (up to two), a «×N» paper badge on its top-end corner (the × in the body face, the figure in Londrina's regular cut), and a «−» on its top-start corner; the badge and the «−»
   hang over the top corners only (room for them is the row's top padding), never into a neighbour's, so nothing shifts when they appear.
@@ -47,7 +47,7 @@
     data-color={color}
     data-rim={rim ?? undefined}
     data-touch="chipAdd"
-    aria-label={count > 0 ? `${label}, ${count}` : label}
+    aria-label={label}
     onclick={() => onadd?.()}
   >
     <span class="money-token__piece ds-piece">

@@ -2,9 +2,10 @@
   // The Cistella (agent G; UX.md § 4.5, § 3.1–§ 3.6, § 3.9, § 7, § 8; the user's 4 Dec review): the cart and the
   // checkout on one page.
   // - The lines (CartLine): the name and the generic name under it, the total, ✎ and the stepper, each line's problem
-  //   with its fix. Under them one line, «Total» with «IVA inclòs, 0,23 €» small beside it and the amount on the right,
-  //   then the small print (no right of withdrawal; «Ven: name · NIF · address · phone») and «Política de privadesa» and
-  //   «Qui ven», which open the legal texts in their own drawer at that document (D632, comandes c10bae0).
+  //   with its fix. Under them one line (TotalLine, D635), «Total» with «IVA inclòs, 0,23 €» small beside it and the
+  //   amount on the right. The small print (no right of withdrawal; «Ven: name · NIF · address · phone») and «Política
+  //   de privadesa» and «Qui ven», which open the legal texts in their own drawer at that document (D632, comandes
+  //   c10bae0), come last, after «Com pagues?», right before the button (the user, 18 Dec).
   // - «Com t'ho donem?»: two cards side by side, each with its sticker («Te la portem»: a tray carried; «A la barra»:
   //   taken from the counter), as a kiosk's eat-in / take-away ("2 options side to side, each with a … medium svg").
   // - «On et trobem?» (D499, every order says where the player is; 4 Dec: "where are you sitting or where can we find
@@ -12,8 +13,8 @@
   //   place, «Tria on ets ›» with nowhere saved; it opens the table map. With nowhere saved the order button says
   //   «Digues on ets», and a tap on it scrolls to the line, focuses it and rings it red for 1 s.
   // - «Com et cridem? · opcional»: its label reads as the sections' titles.
-  // - «Com pagues?» (18 Dec, comandes's final design; PayChoices; D632, comandes c10bae0): one card, the ways to pay as
-  //   a row of tabs and what the picked one needs under them; the way used last picked, else Bizum. The top tabs pay now
+  // - «Com pagues?» (18 Dec, comandes's final design; PayChoices; D632, comandes c10bae0; D635, the user's pick C): the
+  //   ways to pay as folder tabs joined to an outlined box with what the picked one needs; the way used last picked, else Bizum. The top tabs pay now
   //   (on Redsys «Bizum», its number's field under the cards, BizumPanel, and «Targeta», the bank's page; on Stripe the
   //   wallet that works on this phone and «Targeta», the card form under the cards), the bottom row when it's handed
   //   over («Efectiu», with «Amb què pagaràs?» under it, CashPicker; «Datàfon»). One short line for the card picked, and
@@ -33,8 +34,8 @@
   import Button from '../../../../packages/ui/components/Button.svelte';
   import ChoiceCards from '../../../../packages/ui/components/ChoiceCards.svelte';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
-  import RollingNumber from '../../../../packages/ui/components/RollingNumber.svelte';
   import SectionTitle from '../../../../packages/ui/components/SectionTitle.svelte';
+  import TotalLine from '../../../../packages/ui/components/TotalLine.svelte';
   import TextField from '../../../../packages/ui/components/TextField.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
@@ -609,19 +610,7 @@
     </section>
 
     <div class="cart-screen__summary" data-testid="cart-summary">
-      <p class="cart-screen__total">
-        <span class="cart-screen__total-label">{O.total} <span class="cart-screen__vat">{vatCents > 0 ? O.vatIncludedAmount(euro(vatCents)) : O.vatIncluded}</span></span>
-        <span class="cart-screen__total-amount"><RollingNumber value={euro(totalCents)} size="m" /></span>
-      </p>
-      {#if smallPrint.length > 0}
-        <p class="cart-screen__small" data-testid="cart-small-print">
-          {#each smallPrint as part, i (i)}<span>{part}</span>{/each}
-        </p>
-      {/if}
-      <p class="cart-screen__links">
-        <TextLink label={O.privacyLink} aria-haspopup="dialog" onclick={() => { openLegalAt('privacy'); }} data-testid="cart-privacy" />
-        <TextLink label={O.whoSells} aria-haspopup="dialog" onclick={() => { openLegalAt('sale'); }} data-testid="sale-info" />
-      </p>
+      <TotalLine label={O.total} note={vatCents > 0 ? O.vatIncludedAmount(euro(vatCents)) : O.vatIncluded} amount={euro(totalCents)} />
     </div>
 
     <section class="cart-screen__section" aria-labelledby="{uid}-handover" inert={working || unpaid !== null}>
@@ -696,6 +685,20 @@
         </div>
       {/if}
     </section>
+
+    <!-- The small print, last before the button (the user, 18 Dec: "the «no hi ha dret a des...» could be moved to the
+         bottom. the total can stay on top"). -->
+    <div class="cart-screen__fine">
+      {#if smallPrint.length > 0}
+        <p class="cart-screen__small" data-testid="cart-small-print">
+          {#each smallPrint as part, i (i)}<span>{part}</span>{/each}
+        </p>
+      {/if}
+      <p class="cart-screen__links">
+        <TextLink label={O.privacyLink} aria-haspopup="dialog" onclick={() => { openLegalAt('privacy'); }} data-testid="cart-privacy" />
+        <TextLink label={O.whoSells} aria-haspopup="dialog" onclick={() => { openLegalAt('sale'); }} data-testid="sale-info" />
+      </p>
+    </div>
   {/if}
 </div>
 
@@ -725,37 +728,17 @@
       gap: var(--space-2);
     }
 
-    /* Under the lines (D632, comandes c10bae0; the user: the old block had poor hierarchy and took room): one line,
-       «Total» with «IVA inclòs, 0,23 €» small beside it and the amount large on the right; then the small print, 13 px
-       in the muted colour (no right of withdrawal, who sells), and its two links. No box. */
+    /* Under the lines (D632, comandes c10bae0; D635, B's total: no box): TotalLine, a dashed tear rule over «Total»
+       with «IVA inclòs, 0,23 €» small beside it and the amount large on the right. */
     .cart-screen__summary {
       display: grid;
+    }
+
+    /* The small print, last before the button: 13 px in the muted colour (no right of withdrawal, who sells), and its
+       two links. No box. */
+    .cart-screen__fine {
+      display: grid;
       gap: var(--space-1);
-      padding-inline: var(--space-3);
-    }
-
-    .cart-screen__total {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--space-3);
-      margin: 0;
-    }
-
-    .cart-screen__total-label {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0 var(--space-2);
-      font-family: var(--font-body);
-      font-size: 1.125rem;
-      font-weight: 900;
-    }
-
-    .cart-screen__vat {
-      color: var(--color-text-muted);
-      font-size: 0.8125rem;
-      font-weight: 700;
     }
 
     .cart-screen__small {

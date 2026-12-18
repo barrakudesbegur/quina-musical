@@ -107,7 +107,7 @@ test('Bizum accepted: the order waits for the bank’s app counting down, then t
   await expect(primary(page)).toContainText('Demanar i pagar');
   await expect(primary(page)).toContainText(/5,00.€ amb Bizum/u);
   await expect(wayInput(page, 'bizum'), 'Bizum always picked first').toBeChecked();
-  await expect(page.getByTestId('pay-choices').getByRole('radio')).toHaveText(['Bizum', 'Targeta', 'Efectiu', 'Datàfon']);
+  await expect(page.getByTestId('pay-choices').locator('.option-tabs__label')).toHaveText(['Bizum', 'Targeta', 'Efectiu', 'Datàfon']);
   await expect(page.getByTestId('pay-line'), 'Bizum’s field says it').toHaveCount(0);
   await phone(page).fill('700000000');
   await phone(page).blur();
@@ -465,19 +465,19 @@ test('«Efectiu» with «Amb què pagaràs?»: the tiles add up before ordering,
   const picker = page.getByTestId('cash-picker');
   await expect(picker).toContainText('Amb què pagaràs?');
   await expect(page.getByTestId('cash-line'), 'nothing picked first').toHaveText('Així et portem el canvi.');
-  const tile = (piece: number) => picker.locator(`[data-piece="${String(piece)}"] .cash-picker__piece`);
+  const tile = (piece: number) => picker.locator(`[data-piece="${String(piece)}"] .money-token__add`);
   await tile(200).click();
   await expect(page.getByTestId('cash-line')).toHaveText('Falten 3,00 €');
   await tile(1000).click();
   await expect(page.getByTestId('cash-line')).toHaveText('Portes 12 €: et tornem 7,00 €');
-  await picker.locator('[data-piece="200"] .cash-picker__less').click();
+  await picker.locator('[data-piece="200"] .money-token__remove').click();
   await expect(page.getByTestId('cash-line')).toHaveText('Portes 10 €: et tornem 5,00 €');
   await primary(page).click();
   await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash', cashCents: 1000 });
   // The order's page: the same notes and coins, as picked; a change saves after a short pause.
   const onPage = page.getByTestId('order-pay').getByTestId('cash-picker');
   await expect(onPage.locator('[data-piece="1000"]')).toHaveAttribute('data-count', '1');
-  await onPage.locator('[data-piece="2000"] .cash-picker__piece').click();
+  await onPage.locator('[data-piece="2000"] .money-token__add').click();
   await expect(page.getByTestId('order-pay').getByTestId('cash-line')).toHaveText('Portes 30 €: et tornem 25,00 €');
   await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash', cashCents: 3000 });
   await page.getByTestId('order-pay').getByTestId('cash-exact').click();

@@ -1,20 +1,17 @@
 <!--
-  B18 · OptionTabs (design proposal, «Com pagues?» round 3, 18 Dec): pick one of a few ways, each an icon over a short
-  name, when the pick opens what it needs under it (the way to pay and its details). It replaces ChoiceCards' row and
-  SegmentedControl there: those are pushable pieces with a 3D edge, and the user's rule is that the 3D edge is for
-  actions only; a choice reads as choosing, not as a row of buttons.
+  B18 · OptionTabs (D635, «Com pagues?»: the user's pick C, 18 Dec): pick one of a few ways, each an icon over a short
+  name, when the pick opens what it needs in the box under it. The console's folder tabs (B3) stacked for a phone: the
+  chosen tab raised and joined to the ink-outlined Tray under it (put a `<Tray line="ink">` right after it), the others
+  sunk behind, evenly spaced. It replaces ChoiceCards' row and SegmentedControl there: those are pushable pieces with a
+  3D edge, and the user's rule is that the 3D edge is for actions only; a choice reads as choosing.
   A radiogroup of native radios (one Tab stop, the arrows move and pick, as the platform does), each drawn as a tab.
-  Props say what it draws:
-  - `look`: `pill` (the chosen one on a flat gold pill, ink words, inside a Tray), `underline` (no box: the chosen one's
-    icon and name gold over a gold bar on a hairline, on the sheet itself), `folder` (the console's folder tabs, B3,
-    stacked for a phone: the chosen tab raised and joined to the Tray under it, line='ink');
-  - `split`: the index where a second group starts (now | later), drawn as a short hairline (pill, underline) or a
-    wider gap (folder);
-  - `options` (`id`, `label`, `icon` or a `picture` snippet for a brand's mark), `value` (bindable), `label` (the
-    group's name), `name` (the radios' name).
-  Motion `option-slide`: the pill or the bar slides from the old pick to the new one (a FLIP of `translate` only,
-  260 ms on --ease-bounce); reduced motion: it moves at once. The press: the face travels 1 px down (motion allowed),
-  the delegate's `tab` sound and the phone's haptic tick (data-touch="tab").
+  Props: `options` (`id`, `label`, `icon` or a `picture` snippet, `disabled`, `describedby`), `value`, `label` or
+  `labelledby` (the group's name), `name` (the radios'), `onchange`. Each radio carries `data-option="<id>"`.
+  Motion (ANIMATIONS.md › Design resources `option-rise`): the newly chosen tab rises into place (its face 6 px up,
+  260 ms on --ease-bounce; never on the first draw); reduced motion: at once. The press: the face travels 1 px down
+  (motion allowed), the delegate's `tab` sound and the phone's haptic tick (data-touch="tab" on the radio). A disabled
+  option's radio is `disabled`: faded, the arrows skip it.
+  Narrow (large text): under 16 em the icons go and the names stay, so no name is cut.
 -->
 <script lang="ts" module>
   import type { Snippet } from 'svelte';
@@ -26,81 +23,68 @@
     readonly icon?: IconName;
     /** A drawing of its own in place of the icon (a brand's mark), in the label's colour. */
     readonly picture?: Snippet;
+    /** It can't be picked now: faded; the arrows skip it. */
+    readonly disabled?: boolean;
+    /** An element's id that describes it (its group's name for screen readers: «Ara, amb el mòbil»). */
+    readonly describedby?: string;
   }
 </script>
 
 <script lang="ts" generics="T extends string">
-  import { untrack } from 'svelte';
   import Icon from '../icons/Icon.svelte';
-  import { motionAllowed, motionToken } from '../motion/allowed.ts';
   import './option-tabs.css';
 
   interface Props {
     options: readonly OptionTab<T>[];
     value: T;
-    label: string;
+    /** The group's name, unless `labelledby` names a visible heading. */
+    label?: string;
+    labelledby?: string;
     name?: string;
-    look?: 'pill' | 'underline' | 'folder';
-    split?: number | null;
     onchange?: (id: T) => void;
     class?: string;
+    'data-testid'?: string;
   }
 
-  let { options, value = $bindable(), label, name, look = 'pill', split = null, onchange, class: className = '' }: Props = $props();
+  let { options, value = $bindable(), label, labelledby, name, onchange, class: className = '', 'data-testid': testid }: Props = $props();
 
   const uid = $props.id();
   const group = $derived(name ?? `option-tabs-${uid}`);
-  /** The folder look keeps its tabs evenly spaced (the user, 18 Dec: "no need to add extra space between the tab groups"). */
-  const hasSplit = $derived(look !== 'folder' && split !== null && split > 0 && split < options.length);
-  /** The grid's column of option i (1-based), after the split's own column. */
-  const columnOf = (i: number): number => i + 1 + (hasSplit && split !== null && i >= split ? 1 : 0);
-  const columns = $derived(
-    options
-      .map((_, i) => (hasSplit && i === split ? 'var(--option-tabs-split) minmax(0, 1fr)' : 'minmax(0, 1fr)'))
-      .join(' '),
-  );
-  const chosen = $derived(Math.max(0, options.findIndex((o) => o.id === value)));
-
-  // option-slide: where the thumb was before the change, then a FLIP from there.
-  let thumb: HTMLSpanElement | undefined = $state();
-  let before: number | null = null;
-  $effect.pre(() => {
-    void value;
-    const el = untrack(() => thumb);
-    before = el && motionAllowed(el) ? el.getBoundingClientRect().left : null;
-  });
-  $effect(() => {
-    void value;
-    const el = untrack(() => thumb);
-    const from = before;
-    before = null;
-    if (!el || from === null) return;
-    const dx = from - el.getBoundingClientRect().left;
-    if (Math.abs(dx) < 1) return;
-    el.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], {
-      duration: 260,
-      easing: motionToken(el, '--ease-bounce', 'ease-out'),
-    });
-  });
+  /** Set after the first pick here: only then does the chosen tab rise (`option-rise`), never on the first draw. */
+  let moved = $state(false);
 
   function choose(id: T): void {
     if (id === value) return;
+    moved = true;
     value = id;
     onchange?.(id);
   }
 </script>
 
-<div class="option-tabs {className}" role="radiogroup" aria-label={label} data-look={look} style:grid-template-columns={columns}>
-  {#if look !== 'folder'}
-    <span bind:this={thumb} class="option-tabs__thumb" aria-hidden="true" style:grid-column={columnOf(chosen)}></span>
-  {/if}
-  {#if hasSplit && split !== null}
-    <span class="option-tabs__split" aria-hidden="true" style:grid-column={split + 1}></span>
-  {/if}
-  {#each options as option, i (option.id)}
+<div
+  class="option-tabs {className}"
+  role="radiogroup"
+  aria-label={labelledby ? undefined : label}
+  aria-labelledby={labelledby}
+  data-moved={moved || undefined}
+  data-testid={testid}
+  style:--option-tabs-count={options.length}
+>
+  {#each options as option (option.id)}
     {@const on = option.id === value}
-    <label class="option-tabs__option" data-chosen={on || undefined} data-touch="tab" style:grid-column={columnOf(i)}>
-      <input class="option-tabs__input" type="radio" name={group} value={option.id} checked={on} onchange={() => choose(option.id)} />
+    <label class="option-tabs__option" data-chosen={on || undefined} data-disabled={option.disabled || undefined}>
+      <input
+        class="option-tabs__input"
+        type="radio"
+        name={group}
+        value={option.id}
+        checked={on}
+        disabled={option.disabled}
+        aria-describedby={option.describedby}
+        data-option={option.id}
+        data-touch="tab"
+        onchange={() => choose(option.id)}
+      />
       <span class="option-tabs__face">
         <span class="option-tabs__icon" aria-hidden="true">
           {#if option.picture}{@render option.picture()}{:else if option.icon}<Icon name={option.icon} />{/if}

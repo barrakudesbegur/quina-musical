@@ -3,7 +3,8 @@
   // pagues?»'s tabs while «Bizum» is picked: the player's mobile,
   // for Bizum's request to their bank's app. The field «El teu mòbil», «600 00 00 00» as its example while empty (D632,
   // comandes c10bae0: an example, not a label or a hint that must stay), or the number kept on this phone on its own
-  // row with «Canviar» and a bin («Oblida el número»). No line about keeping it: it's what they typed, kept until the
+  // quiet row (ListRow, D635: the phone in a round well, the number over «El teu mòbil») with «Canviar» and a bin
+  // («Oblida el número»). No line about keeping it: it's what they typed, kept until the
   // event ends (12 h at most) to pay again (logic/bank-pay.ts PHONE_KEEP_MS). Bizum's answer is said in place, under
   // the field. The panel only holds
   // the number (pay/bizum-form.svelte.ts): the buttons are the pay area's; the keyboard's «Envia» is the primary's tap.
@@ -13,6 +14,7 @@
   import TextField from '../../../../packages/ui/components/TextField.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import IconButton from '../../../../packages/ui/components/IconButton.svelte';
+  import ListRow from '../../../../packages/ui/components/ListRow.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
   import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
   import type { BizumForm } from '../pay/bizum-form.svelte.ts';
@@ -67,12 +69,13 @@
       data-testid="bizum-phone"
     />
   {:else}
-    <div class="bizum-panel__kept" data-testid="bizum-kept">
-      <span class="bizum-panel__phone-icon" aria-hidden="true"><Icon name="phone" /></span>
-      <span class="bizum-panel__number">{form.keptShown}</span>
-      <TextLink class="bizum-panel__change" label={O.bizumChange} aria-label={O.bizumChangeLabel} onclick={() => { form.change(); }} />
-      <IconButton icon="trash" label={O.bizumForgetLabel} variant="bare" class="bizum-panel__forget" onclick={() => { form.forget(); }} data-testid="bizum-forget" />
-    </div>
+    <ListRow title={form.keptShown ?? ''} sub={O.bizumPhone} data-testid="bizum-kept">
+      {#snippet leading()}<span class="bizum-panel__phone-icon"><Icon name="phone" /></span>{/snippet}
+      {#snippet trailing()}
+        <TextLink class="bizum-panel__change" label={O.bizumChange} aria-label={O.bizumChangeLabel} onclick={() => { form.change(); }} />
+        <IconButton icon="trash" label={O.bizumForgetLabel} variant="bare" class="bizum-panel__forget" onclick={() => { form.forget(); }} data-testid="bizum-forget" />
+      {/snippet}
+    </ListRow>
   {/if}
   {#if form.message !== null}
     <div transition:messageIn>
@@ -90,33 +93,26 @@
       margin: 0;
     }
 
-    /* The kept number: plain words (it isn't a button), as tall as the field; only «Canviar» is. */
-    .bizum-panel__kept {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      min-block-size: var(--tap-min);
-    }
-
+    /* The kept number's phone, in a round well (not a button: info). */
     .bizum-panel__phone-icon {
-      display: inline-flex;
+      display: grid;
+      place-items: center;
+      inline-size: 2.5rem;
+      block-size: 2.5rem;
+      border-radius: 50%;
+      background: var(--color-surface-sunk);
       color: var(--color-gold);
-      font-size: 1.375rem;
+      font-size: 1rem;
     }
 
-    .bizum-panel__number {
-      flex: 1;
-      font-size: 1.375rem;
-      font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+    .bizum-panel__phone-icon :global(.icon) {
+      inline-size: 1.375rem;
+      block-size: 1.375rem;
     }
 
-    /* «Canviar», then the bin, whose 48 px target ends at the panel's edge. */
-    .bizum-panel__kept :global(.bizum-panel__forget) {
-      flex: none;
+    /* the bin's 48 px target ends at the panel's edge */
+    :global(.bizum-panel__forget) {
       margin-inline-end: calc(-1 * var(--space-2));
-      color: var(--color-text-muted);
     }
 
     @media (prefers-reduced-motion: no-preference) {

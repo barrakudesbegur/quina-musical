@@ -624,15 +624,15 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   Picture cards, two to a row (`PayChoices`, the DS's ChoiceCards), a name each, no sub-line, in two labelled groups,
   and one button whose words follow the pick. Every card is offered on every order: comandes's unpaid limits are only
   a ceiling now.
-  - **One card** (D632, comandes c10bae0; the user, 18 Dec: "first pick the payment method, and then the ui changes
-    to that specific payment needs. but the other options are made smaller in case he wants to switch", then "could
-    look like a button group, tabs… so we win some space back and they look related"). The ways as a row of tabs on
-    top (icon 22 px over the name at 13 px), «Ara, amb el mòbil» and «Quan te la portem» split by a 1 px hairline
-    (their names for screen readers only); the picked tab on a soft gold highlight with its icon and name in gold, the
-    others muted; two rows of two with large text. Under a hairline, on the same card, what the picked way needs (no
-    tint, border or notch: "it looks like a warning with so much yellow"). The highlight slides to a new tab
-    (`pay-step`). The Cistella is always on it; the big picture cards in their two groups show only on an order's page
-    that never said how it would be paid.
+  - **Folder tabs** (D632, comandes c10bae0, for what is shown; D635, the user's pick C of our round 3 for how it
+    looks: "i want C for everything except the «7 · The total and the small print»"). The ways as the console's folder
+    tabs stacked for a phone (`OptionTabs`: icon over the name at 13 px, evenly spaced, no extra gap between the
+    groups; «Ara, amb el mòbil» and «Quan te la portem» for screen readers only), the picked tab raised, in the box's
+    navy, and joined to the ink-outlined box under it (`Tray line="ink"`) that holds what the picked way needs; the
+    others sunk behind, muted. No 3D edge on the tabs: a choice isn't an action (the user's rule). A new tab rises
+    into place (`pay-step`, `option-rise`). With large text the icons go and the names stay. The Cistella is always
+    on it; the big picture cards in their two groups show only on an order's page that never said how it would be
+    paid.
   - **«Ara, amb el mòbil»:** «Bizum» (its symbol in the tabs' colour, «Bizum» under it like the others, D632) and
     «Targeta» (the bank's page). Without Bizum from this page, or on Stripe, one «Targeta».
   - **«Quan te la portem»** («Quan la recullis» for a pickup that doesn't say where they are): «Efectiu» (two notes)
@@ -645,27 +645,34 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
     method"), else the first. Kept on the phone (D500's key), «Esborrar dades»
     forgets it.
   - **What each way needs**, under the tabs:
-    - Bizum: «El teu mòbil», «600 00 00 00» as its example (`BizumPanel`), or the kept number on its own row with
-      «Canviar» and a bin («Oblida el número»); kept until the event's `endsAt` when that's sooner than 12 h, else
+    - Bizum: «El teu mòbil», «600 00 00 00» as its example (`BizumPanel`), or the kept number on its own quiet row
+      (`ListRow`: the phone in a round well, the number over «El teu mòbil») with «Canviar» and a bin («Oblida el
+      número»); kept until the event's `endsAt` when that's sooner than 12 h, else
       12 h, with no line about it (what they typed, kept to pay again: Article 29 Working Party, Opinion 04/2012),
       and kept while they look at another way;
     - «Targeta»: «A la pàgina segura del banc.» (without Bizum from this page: «Targeta o Bizum, a la pàgina segura
       del banc.»; on Stripe: «Apple Pay, Google Pay o targeta, aquí mateix.», with the wallets that work on this phone
       and the card form as chips, the card form under the cards);
     - «Targeta» while the bank keeps cards (`redsys.savedCards`, comandes 18 Dec, `KeptCardPanel`): with a card kept,
-      no line: two radio rows, a hairline between them (D632, comandes c10bae0): the card (a little light card face
-      with the brand's own mark, «···1234» with «Caduca 12/29» under it, a bin «Oblida la targeta: Visa acabada en
-      1234»), and «Una altra targeta» (a dashed card outline, «A la pàgina segura del banc»). With the card the button
+      no line: two radio rows (`ListRow`, a hairline between them; D632, comandes c10bae0): the card (`CardFace`, a
+      paper card sticker with the brand's own mark; American Express's face its own blue, so no paper shows round
+      its box; «···1234» with «Caduca 12/29» under it, a bin «Oblida la targeta: Visa acabada en 1234»), and «Una
+      altra targeta» (a dashed card outline, «A la pàgina segura del banc»). With the card the button
       shows only «Demanar i pagar» · «12,50 €» (on an order's page «Pagar 12,50 €»), and a screen reader hears «amb la
       targeta acabada en 1234» after it; with the other, «… 12,50 € amb targeta». None kept:
-      the line, then one line «Recorda-la per a la propera», a checkbox never ticked to start with (consent is the only
+      the line, then the Switch «Recorda-la per a la propera», never on to start with (consent is the only
       lawful ground to keep a card: EDPB Recommendations 02/2021, CJEU Planet49, Visa's and Mastercard's
       stored-credential rules), sent only while none is kept. Never under Bizum;
     - «Datàfon»: «Et portem el datàfon.» (a pickup at the bar: «Amb targeta, a la barra.»);
-    - «Efectiu»: «Amb què pagaràs?» with an «Opcional» pill (`CashPicker`), the drawing the button (D632): the notes
-      5, 10, 20, 50 € in the ECB's colours symmetric, a lighter bar down each side and the value centred in white; the coins 0,50, 1,
-      2 € as 52 px gold and silver circles, the value as the coin says it («2» over «€», «50» over «cent»); then «Ho tinc just». A tap adds one, a «×2» badge at its top right; a small
-      «−» at its top left takes one back (a 44 px target). One line under them: «Així et portem el canvi.» before any tap, then «Portes 40 €: et
+    - «Efectiu»: «Amb què pagaràs? · opcional» (`CashPicker`), the notes and coins as `MoneyToken`s in our
+      illustration look (D635; the ECB's colours only as a reference): the notes 5, 10, 20, 50 € in the palette's grey,
+      red, cyan and orange with the ink outline and an inner frame in the fill's own shade; the coins 0,50, 1, 2 € as
+      52 px discs, gold, and silver and gold as each coin is; the figure large with its unit small on its right («20 €»,
+      «2 €», «50 c»; the user: "make the number bigger, and the euro symbol can be on the right small like in the
+      bills"). «Ho tinc just» is a toggle button at the coins' end (comandes's BillsPicker; on: gold with the panning
+      stripes). A tap adds one: a copy peeks out behind it, a paper «×2» badge at its top right; a small «−» at its top
+      left takes one back (a 40 px target); nothing round it moves. One line under them, no icon (the user: "the icon
+      is a blob without meaning"): «Així et portem el canvi.» before any tap, then «Portes 40 €: et
       tornem 7,50 €», «Just, sense canvi» or «Falten 2,50 €» (orange). Only the total goes (`handoverPayment: {
       method: 'cash', cashCents }`; «Ho tinc just» sends what's owed, nothing tapped `{ method: 'cash' }`); «Datàfon»
       sends `{ method: 'card' }`. The order is placed `atHandover` either way.
@@ -1548,7 +1555,7 @@ Stripe.js isn't loaded while the bank takes the payments.
 
 ## 8. The legal lines before paying
 
-**18 Dec (D632, comandes c10bae0; the user: the old block had poor hierarchy and took room):** under the Cistella's lines, no box: one line, «Total» with «IVA inclòs, 0,23 €» small beside it (comandes's own per-rate split) and the amount large on the right; then 13 px in the muted colour the no-withdrawal notice (`notices.noWithdrawal`) and «Ven: name · NIF … · address · phone» (`event.seller`); then «Política de privadesa» and «Qui ven», each opening the legal drawer at that document. An order's «Paga» keeps «Qui ven i condicions». **4 Dec:** they moved behind «Qui ven i condicions» (a drawer over the bar drawer, comandes's `GET …/legal`, c84b762: who sells and the terms, then privacy, as comandes's blocks; only what comandes returns shows). The text below describes the footer they replaced.
+**18 Dec (D632, comandes c10bae0; the user: the old block had poor hierarchy and took room; D635: B's total, and the small print moved to the bottom, the user: "the «no hi ha dret a des...» could be moved to the bottom. the total can stay on top"):** under the Cistella's lines, no box (`TotalLine`): a dashed tear rule, then one line, «Total» with «IVA inclòs, 0,23 €» small beside it (comandes's own per-rate split) and the amount large on the right. The small print comes last, after «Com pagues?», right before the button: 13 px in the muted colour the no-withdrawal notice (`notices.noWithdrawal`) and «Ven: name · NIF … · address · phone» (`event.seller`); then «Política de privadesa» and «Qui ven», each opening the legal drawer at that document. An order's «Paga» keeps «Qui ven i condicions». **4 Dec:** they moved behind «Qui ven i condicions» (a drawer over the bar drawer, comandes's `GET …/legal`, c84b762: who sells and the terms, then privacy, as comandes's blocks; only what comandes returns shows). The text below describes the footer they replaced.
 
 Required by comandes's screens.md (› Customer app › Before paying). They sit in the Cistella's footer, right above the
 pay area, so they're on screen at the moment of paying, in the body's small type (13 px, `--color-text-muted` on the

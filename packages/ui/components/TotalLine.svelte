@@ -1,5 +1,5 @@
 <!--
-  B22 · TotalLine (design proposal, «Com pagues?» round 3, 18 Dec): what an order costs, as a receipt's last line: a
+  B22 · TotalLine (D635, «Com pagues?», the user's pick C, 18 Dec): what an order costs, as a receipt's last line: a
   dashed tear rule over it, the word and a quiet note on the start side, the amount on the end side, and the small
   print under it (`children`). Information, never a button: no frame, no edge.
   Props say what it draws: `label` («Total»), `note` (quieter, beside the label: «IVA inclòs, 0,23 €»), `amount`

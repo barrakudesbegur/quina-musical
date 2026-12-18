@@ -1,5 +1,5 @@
 <!--
-  C5 · Tray (design proposal, «Com pagues?» round 3, 18 Dec): a quiet box that groups what belongs together on a sheet,
+  C6 · Tray (D635, «Com pagues?», the user's pick C, 18 Dec): a quiet box that groups what belongs together on a sheet,
   where Panel's ink outline, hard shadow and shine made one more framed piece among many (the user, 18 Dec: "our
   visual language has flaws and maybe would clutter too much the ui"). It is never tappable, so it never looks like a
   piece: a flat fill one step lighter than the sheet, no 3D edge, no drop.

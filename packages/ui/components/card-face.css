@@ -43,6 +43,16 @@
   height: calc(var(--card-face-mark) * 0.66);
 }
 
+/* American Express: the face is its blue, the box as tall as the face, so the mark fills it. */
+.card-face[data-brand='amex'] {
+  background: var(--card-face-brand);
+}
+
+.card-face[data-brand='amex'] .card-face__mark {
+  width: auto;
+  height: 100%;
+}
+
 /* No mark: the plain card, its chip. */
 .card-face__chip {
   justify-self: start;

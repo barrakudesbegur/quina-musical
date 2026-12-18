@@ -209,7 +209,7 @@ const payOptionsShown = (page: Page) =>
     .getByTestId('pay-choices')
     .locator('.pay-choices__ways')
     .getByRole('radio')
-    .evaluateAll((radios) => radios.map((radio) => radio.getAttribute('aria-label') ?? radio.textContent.trim()));
+    .evaluateAll((radios) => radios.map((radio) => radio.getAttribute('aria-label') ?? radio.closest('label')?.textContent.trim() ?? ''));
 /** Tap an option of «Com pagues?» (its card: the radio itself lies invisible under it). */
 async function pick(page: Page, label: string): Promise<void> {
   if (WALLET_NAMES.includes(label)) await methodCard(page, 'Targeta').click();
