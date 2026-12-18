@@ -7,7 +7,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { OfflineAudioContext } from 'node-web-audio-api';
 import { FlacFile, framesIn, parseHeader, windowFile, type RangeFetch } from '../engine/src/audio/flac-window.ts';
 import { CHUNK_SEC, StreamedSong } from '../engine/src/audio/streamed-song.ts';
 import { loadRepertoire } from '../relay/repertoire.ts';
@@ -33,8 +32,12 @@ function rangeOf(bytes: Uint8Array): RangeFetch & { read: number; calls: number 
   return fetchRange;
 }
 
-const ctx = new OfflineAudioContext(2, 48000, 48000) as unknown as BaseAudioContext;
-const decode = (bytes: Uint8Array): Promise<AudioBuffer> => ctx.decodeAudioData(bytes.slice().buffer);
+// node-web-audio-api is loaded only by the tests that decode, which need the prepared songs: CI's Linux runner has
+// neither (its native library needs libpipewire), and the frame tests below run everywhere.
+let ctx: Promise<BaseAudioContext> | null = null;
+const audio = (): Promise<BaseAudioContext> =>
+  (ctx ??= import('node-web-audio-api').then(({ OfflineAudioContext }) => new OfflineAudioContext(2, 48000, 48000) as unknown as BaseAudioContext));
+const decode = async (bytes: Uint8Array): Promise<AudioBuffer> => (await audio()).decodeAudioData(bytes.slice().buffer);
 let wholeSong: Promise<AudioBuffer> | null = null;
 const whole = (bytes: Uint8Array) => (wholeSong ??= decode(bytes));
 
@@ -72,7 +75,7 @@ test('a streamed song fills only what is asked for, and its spans meet without a
   const bytes = new Uint8Array(fs.readFileSync(SONG ?? ''));
   const all = await whole(bytes);
   const filled: [number, number][] = [];
-  const song = await StreamedSong.open(ctx, '/audio/12.flac', (_b, from, to) => filled.push([from, to]), rangeOf(bytes));
+  const song = await StreamedSong.open(await audio(), '/audio/12.flac', (_b, from, to) => filled.push([from, to]), rangeOf(bytes));
   assert.equal(song.buffer.length, all.length);
   assert.equal(song.share, 0);
   // Two spans that meet at a chunk's edge, asked for one after the other and together.
