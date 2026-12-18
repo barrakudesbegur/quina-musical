@@ -503,6 +503,8 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
   // The step that failed last: why, on its row; its button runs it again.
   const failed = !running && !f.done && w.setupFailure?.step === id;
   if (failed) detail = d.failed(w.setupFailure!.message);
+  // A refresh that couldn't reach the cloud: the plan here stands, and its row says so (D633 follow-up).
+  else if (id === 'plan' && !running && f.done && w.setupFailure?.step === 'plan') detail = d.planKept(detail, w.setupFailure.message);
   const state: AppStep['state'] = running ? 'running' : f.done ? 'done' : failed ? 'failed' : id === 'cloudKey' ? 'needsYou' : 'pending';
   const progress = running && p?.progress ? p.progress.doneBytes / Math.max(1, p.progress.totalBytes) : null;
   return { id, name: T.setupSteps[id], detail, state, progress, progressLabel: progress === null ? null : T.progressLabel, button: btn };

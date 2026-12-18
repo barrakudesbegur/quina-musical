@@ -113,6 +113,8 @@ export interface SupervisorOptions {
   waits?: Partial<SupervisorWaits>;
   /** Opens a page in the default browser («Cançons», D623): `open <url>` unless a test watches instead. */
   openUrl?: (url: string) => void;
+  /** Where MacWiiPair is looked for and installed: /Applications unless a test gives a scratch folder. */
+  applications?: string;
 }
 
 export interface SupervisorWaits {
@@ -293,6 +295,7 @@ export class Supervisor {
   /** The activity log (tools/activity/README.md, `src: 'mac'`): `<home>/activity/`, uploaded by the link. */
   private readonly activity: ActivityLog;
   private readonly openUrl: (url: string) => void;
+  private readonly applications: string;
   /** «Cançons» (D630): the review's saves (the data folder's files, the local journal, the cloud), its server while
    * it runs, and its start under way. */
   private readonly review: ReviewStore;
@@ -311,6 +314,7 @@ export class Supervisor {
       showSilentMs: SHOW_SILENT_MS, showTermGraceMs: SHOW_TERM_GRACE_MS, soundAnswerMs: SOUND_ANSWER_MS,
       stallSoundMs: STALL_SOUND_MS, stallRestartMs: STALL_RESTART_MS, showStableMs: RESTART_STABLE_MS, cloudGameMs: CLOUD_GAME_MS, ...o.waits,
     };
+    this.applications = o.applications ?? '/Applications';
     this.openUrl = o.openUrl ?? ((url) => spawn('/usr/bin/open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref());
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
@@ -481,29 +485,39 @@ export class Supervisor {
       roots: repertoire ? repertoireRoots(repertoire) : [],
       analysisIndex: repertoire ? path.join(repertoire.dataDir, 'analysis', 'index.json') : '',
       cacheDir: repertoire?.cacheDir ?? '',
-      applications: '/Applications',
+      applications: this.applications,
       bluetooth: systemBluetooth,
       playable: (index) => playableSongs(index).map((s) => s.id),
     };
   }
 
+  /** The steps the app runs that are still missing, in order; the media and the plan only once the cloud key is in. */
+  private missingSteps(): AppSetupStepId[] {
+    return APP_STEPS.filter((id) => RUNNABLE_STEPS.includes(id) && stepToRun(this.world.setup, id) && (!NEEDS_CLOUD_KEY.includes(id) || this.world.setup.cloudKey.done));
+  }
+
   /**
    * «Prepara aquest portàtil» (D362), or one step's own button (D353): the steps one after the other, each ticked as the
    * facts say it's done; a failure stops the queue and says why on its row; «Atura la preparació» stops it where it is.
+   * `refreshPlan` (D633 follow-up, 18 Dec: a laptop kept a morning's plan that named no repertoire, and neither «Prepara
+   * aquest portàtil» nor «Torna a comprovar» fetched the new one): the plan first, even when it counts as done; a cloud
+   * that can't be reached keeps the copy here (its row says so) without failing. Then `thenMissing`: every step still
+   * missing as the fresh plan has it (a media step that needed its repertoire runs in the same go); `only`: nothing else.
    */
-  private async prepare(queue: AppSetupStepId[]): Promise<void> {
+  private async prepare(queue: AppSetupStepId[], refreshPlan?: 'thenMissing' | 'only'): Promise<void> {
     this.world.setupFailure = null;
-    for (let i = 0; i < queue.length; i += 1) {
-      const step = queue[i]!;
+    let steps = refreshPlan ? ['plan' as const, ...queue.filter((id) => id !== 'plan')] : queue;
+    for (let i = 0; i < steps.length; i += 1) {
+      const step = steps[i]!;
       // The media follow the plan's repertoire (D633): with none to fetch, the step's row says why.
       if (step === 'media' && this.world.setup.media.problem) break;
-      this.world.preparing = { step, queue: queue.slice(i + 1), progress: null };
+      this.world.preparing = { step, queue: steps.slice(i + 1), progress: null };
       this.changed();
       const run = runStep(step, {
         repo: this.repo,
         node: process.execPath,
         repertoire: this.repertoire() ?? '',
-        applications: '/Applications',
+        applications: this.applications,
         downloads: path.join(this.home, 'downloads'),
         macWiiPair: MACWIIPAIR,
         openApp: (app) => spawn('open', [app], { stdio: 'ignore', detached: true }).unref(),
@@ -519,10 +533,16 @@ export class Supervisor {
       this.setupRun = null;
       await this.recheck(false);
       if (stopped) break;
-      if (reason !== null || stepToRun(this.world.setup, step)) {
+      const refresh = refreshPlan !== undefined && i === 0;
+      if (refresh && reason !== null && this.world.setup.plan.done) {
+        // The copy here stands; the plan's row says it couldn't be refreshed (view.ts).
+        this.log(`the plan: kept this laptop's copy (${reason})`);
+        this.world.setupFailure = { step, message: reason };
+      } else if (reason !== null || stepToRun(this.world.setup, step)) {
         this.world.setupFailure = { step, message: reason ?? T.setupDetail.notDone };
         break;
       }
+      if (refresh) steps = refreshPlan === 'only' ? [step] : [step, ...this.missingSteps().filter((id) => id !== 'plan')];
     }
     this.world.preparing = null;
     await this.recheck();
@@ -724,11 +744,13 @@ export class Supervisor {
     const stopped = this.world.life.kind === 'stopped' || this.world.life.kind === 'startFailed';
     switch (c.cmd) {
       case 'prepare': {
-        // Every step the app runs that is still missing, in order; the media and the plan only once the cloud key is in.
+        // Every step the app runs that is still missing, in order; with the cloud key in, the plan first, always (it
+        // names the repertoire, D633: a plan that counts as done may be this morning's).
         if (this.world.life.kind !== 'stopped' || this.world.preparing) return refuse(T.ack.notNow);
-        const queue = APP_STEPS.filter((id) => RUNNABLE_STEPS.includes(id) && stepToRun(this.world.setup, id) && (!NEEDS_CLOUD_KEY.includes(id) || this.world.setup.cloudKey.done));
-        if (!queue.length) return refuse(T.ack.nothingToPrepare);
-        void this.prepare(queue);
+        const queue = this.missingSteps();
+        const refresh = this.world.setup.cloudKey.done;
+        if (!queue.length && !refresh) return refuse(T.ack.nothingToPrepare);
+        void this.prepare(queue, refresh ? 'thenMissing' : undefined);
         return done;
       }
       case 'prepareStep':
@@ -742,7 +764,9 @@ export class Supervisor {
         this.setupRun.run.stop();
         return done;
       case 'recheck':
-        await this.recheck();
+        // «Torna a comprovar»: with the cloud key in and the show stopped, the plan again first (D633 follow-up).
+        if (this.world.life.kind === 'stopped' && !this.world.preparing && this.world.setup.cloudKey.done) void this.prepare([], 'only');
+        else await this.recheck();
         return done;
       case 'start': {
         if (s !== 'ready' && s !== 'readyAfterGame') return refuse(isSetUp(this.world.setup) ? T.ack.notNow : T.ack.notSetUp);

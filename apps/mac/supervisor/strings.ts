@@ -141,6 +141,8 @@ export const T = {
     planImagesMissing: (title: string, rounds: number, n: number) => `${title} · ${rounds} quines · falten ${n} ${n === 1 ? 'logo o imatge' : 'logos o imatges'}.`,
     planJxlMissing: (title: string, rounds: number, n: number) => `${title} · ${rounds} quines · ${n} sense la versió JPEG XL.`,
     planMissing: 'Falta.',
+    /** The plan couldn't be refreshed (D633 follow-up): the copy here stands. */
+    planKept: (detail: string, line: string) => `${detail} No s'ha pogut actualitzar (${line}): es fa servir la còpia d'aquest portàtil.`,
     remoteDone: 'Aparellat.',
     failed: (line: string) => `No s'ha pogut fer: ${line}`,
     notDone: "S'ha acabat però encara falta: torneu-ho a provar.",
