@@ -596,7 +596,6 @@ struct AppSettings: Codable, Equatable {
   struct TestMode: Codable, Equatable { var toggle: AppToggle; var footer: String }
   /// `button`: «Vincula amb el núvol», «Desvincula aquest portàtil…», or nil (a developer's `.env.link`).
   struct Cloud: Codable, Equatable { var title: String; var rows: [AppValueRow]; var button: AppButton? }
-  var repertoire: AppPicker
   var toggles: [AppToggle]
   var footer: String
   var testMode: TestMode

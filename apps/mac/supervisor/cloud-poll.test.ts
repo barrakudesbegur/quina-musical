@@ -17,7 +17,7 @@ import { ShowProcess } from './children/show.ts';
 import type { AppClient, AppServerHandlers } from './server.ts';
 import type { SupervisorWaits } from './supervisor.ts';
 import { FakeHid } from './wii/fake-hid.ts';
-import { readCloudStats } from './world.ts';
+import { readCloudStats, readCloudGames } from './world.ts';
 
 // The link's status.json, which the supervisor reads (and the last test writes): repertoire.ts takes QUINA_LINK_DIR
 // when it loads, so the supervisor is imported after it is set.
@@ -126,6 +126,14 @@ test("/api/stats as the app reads it: the usage, another laptop's link, and the 
   assert.equal(readCloudStats({ writes: { tripped: 'yes' } }).writes, null);
 });
 
+test("/api/games for the start sheet (D633): malformed rows skipped, a malformed answer is none", () => {
+  assert.deepEqual(readCloudGames({ games: [{ gameId: 'g-a', seq: 3, lastAtMs: 9, rounds: 2, current: true }, { gameId: 7 }, { gameId: 'g-b', seq: 1, lastAtMs: 5 }] }), [
+    { gameId: 'g-a', seq: 3, lastAtMs: 9, rounds: 2, current: true },
+    { gameId: 'g-b', seq: 1, lastAtMs: 5, rounds: 0, current: false },
+  ]);
+  assert.equal(readCloudGames('nope'), null);
+});
+
 test('stopped: no /api/stats; a GameRoom that is down is asked less and less often; the window opening asks at once', { timeout: 60_000 }, async () => {
   const cloud = await fakeCloud();
   const s = scratchWithCloud(cloud.port);
@@ -155,14 +163,15 @@ test('stopped: no /api/stats; a GameRoom that is down is asked less and less oft
     cloud.status.ping = 200;
     send({ type: 'ui', windowOpen: false });
     send({ type: 'ui', windowOpen: true });
-    assert.ok(await until(() => cloud.seen.length === 6, 3000), `asked when the window opened: ${cloud.seen.join(' ')}`);
-    assert.deepEqual(cloud.seen.slice(4), ['/api/health', '/api/ping']);
+    assert.ok(await until(() => cloud.seen.length === 7, 3000), `asked when the window opened: ${cloud.seen.join(' ')}`);
+    // Answered and stopped: the cloud's Games too, once, for the start sheet (D633).
+    assert.deepEqual(cloud.seen.slice(4), ['/api/health', '/api/ping', '/api/games']);
     assert.ok(await until(() => lines.includes('the cloud answers again'), 1000));
     // Answering, the window opening again asks nothing more (the poll keeps its CLOUD_EVERY_MS).
     send({ type: 'ui', windowOpen: false });
     send({ type: 'ui', windowOpen: true });
     await sleep(500);
-    assert.equal(cloud.seen.length, 6);
+    assert.equal(cloud.seen.length, 7);
   } finally {
     await sup?.shutdown('replaced');
     await cloud.close();

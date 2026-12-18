@@ -10,8 +10,8 @@ import { addScreen, changeScreen, defaultSettings, loadSettings, parseSettings, 
 const home = () => fs.mkdtempSync(path.join(os.tmpdir(), 'quina-settings-'));
 
 test('no file: the defaults (one local screen at 12 m, port 5174, the local screens open at the start)', () => {
-  const s = loadSettings(home(), '2026');
-  assert.deepEqual(s, defaultSettings('2026'));
+  const s = loadSettings(home());
+  assert.deepEqual(s, defaultSettings());
   assert.equal(s.port, 5174);
   assert.deepEqual(s.screens, [{ n: 1, name: 'Projector 1', where: 'local', displayId: null, preset: null, lagMs: 0, distanceM: 12 }]);
   assert.equal(s.openScreensAtStart, true);
@@ -21,10 +21,10 @@ test('no file: the defaults (one local screen at 12 m, port 5174, the local scre
 
 test('saved and read back, private to this user; the test mode is never kept (D356)', () => {
   const h = home();
-  const s = { ...defaultSettings('2026'), laptopOnly: true, port: 5331, testMode: true } as ReturnType<typeof defaultSettings>;
+  const s = { ...defaultSettings(), laptopOnly: true, port: 5331, testMode: true } as ReturnType<typeof defaultSettings>;
   saveSettings(h, s);
   assert.equal(fs.statSync(settingsFile(h)).mode & 0o777, 0o600);
-  const back = loadSettings(h, '2026');
+  const back = loadSettings(h);
   assert.equal(back.laptopOnly, true);
   assert.equal(back.port, 5331);
   assert.ok(!('testMode' in back));
@@ -34,17 +34,17 @@ test('saved and read back, private to this user; the test mode is never kept (D3
 test('a damaged or odd file: each bad value takes its default', () => {
   const h = home();
   fs.writeFileSync(settingsFile(h), '{ not json');
-  assert.deepEqual(loadSettings(h, '2026'), defaultSettings('2026'));
-  const s = parseSettings({ port: 80, laptopOnly: 'yes', repertoire: '../x', screens: [{ n: 1, name: '' }, { n: 2, name: 'B', distanceM: -3 }, { n: 2, name: 'dup' }], output: { uid: 7 } }, '2026');
+  assert.deepEqual(loadSettings(h), defaultSettings());
+  const s = parseSettings({ port: 80, laptopOnly: 'yes', repertoire: '../x', screens: [{ n: 1, name: '' }, { n: 2, name: 'B', distanceM: -3 }, { n: 2, name: 'dup' }], output: { uid: 7 } });
   assert.equal(s.port, 5174);
   assert.equal(s.laptopOnly, false);
-  assert.equal(s.repertoire, '2026');
+  assert.ok(!('repertoire' in s), "a file from before D633 names a repertoire: dropped, the plan names it");
   assert.deepEqual(s.screens.map((x) => [x.n, x.name, x.distanceM, x.where]), [[2, 'B', 12, 'local']]);
   assert.equal(s.output, null);
 });
 
 test('the Screens list: add numbers on, never the last one removed, changes checked', () => {
-  let s = defaultSettings('2026');
+  let s = defaultSettings();
   s = addScreen(s);
   assert.deepEqual(s.screens.map((x) => [x.n, x.name, x.where]), [[1, 'Projector 1', 'local'], [2, 'Projector 2', 'online']]);
   s = removeScreen(s, 1)!;
@@ -58,7 +58,7 @@ test('the Screens list: add numbers on, never the last one removed, changes chec
 });
 
 test("«Preparació»'s ticks (F1): kept in the file in the list's order, each once; unknown ones dropped", () => {
-  let s = defaultSettings('2026');
+  let s = defaultSettings();
   s = tickChecklist(s, 'tabletClicks', true);
   s = tickChecklist(s, 'hotspot', true);
   s = tickChecklist(s, 'hotspot', true);
@@ -68,7 +68,7 @@ test("«Preparació»'s ticks (F1): kept in the file in the list's order, each o
   assert.deepEqual(s.checklist, ['hotspot']);
   const h = home();
   saveSettings(h, s);
-  assert.deepEqual(loadSettings(h, '2026').checklist, ['hotspot'], 'across launches');
-  assert.deepEqual(parseSettings({ checklist: ['reach', 'bogus', 3, 'charger', 'reach'] }, '2026').checklist, ['charger', 'reach']);
-  assert.deepEqual(parseSettings({ checklist: 'hotspot' }, '2026').checklist, []);
+  assert.deepEqual(loadSettings(h).checklist, ['hotspot'], 'across launches');
+  assert.deepEqual(parseSettings({ checklist: ['reach', 'bogus', 3, 'charger', 'reach'] }).checklist, ['charger', 'reach']);
+  assert.deepEqual(parseSettings({ checklist: 'hotspot' }).checklist, []);
 });

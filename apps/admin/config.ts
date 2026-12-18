@@ -21,8 +21,6 @@ export const MANAGE_CONFIG = Object.freeze({
   /** The card types next to it (apps/cards' card-types.json): name, colour, price. Admin shows them and each
    * round picks one. */
   cardTypesUrl: '/cards/card-types.json',
-  /** The hook audition page (the relay maps /show/* to engine/*). */
-  auditionUrl: '/show/audition.html',
   /** The Mac app's dmg (D379): the release workflow (.github/workflows/mac-release.yml) puts each version's on its
    * release `mac-vX.Y.Z`, and the cloud's /mac/QuinaMusical.dmg redirects to the newest (apps/cloud/src/domain/
    * mac-release.ts), so this URL never changes; every version is on the releases page. */

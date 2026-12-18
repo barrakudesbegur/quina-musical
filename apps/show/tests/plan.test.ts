@@ -233,6 +233,17 @@ test('the plan\'s volumes (D139): known sliders, percents 0–100, never on phon
   }
 });
 
+test('the plan names its repertoire (D633): optional, a repertoire\'s name, kept as it is; absent when not given', () => {
+  const none = checkGamePlan(good());
+  assert.equal(none.ok && 'repertoire' in none.plan, false);
+  const named = checkGamePlan({ ...good(), repertoire: ' 2026 ' });
+  assert.equal(named.ok && named.plan.repertoire, '2026');
+  for (const bad of ['', '2026/../x', 'Dos Mil', 7]) {
+    const r = checkGamePlan({ ...good(), repertoire: bad });
+    assert.ok(!r.ok && /plan\.repertoire/.test(r.errors.join('\n')), String(bad));
+  }
+});
+
 test("a plan's volumes saved before 5 Dec 2026: «Veus» (`voices`) is read as «Campaneta» (`chime`), unless the plan has both", () => {
   const old = good();
   (old as Record<string, unknown>).volumes = { master: 75, voices: 120 };

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { mediaDirHas, planMediaGaps, planMediaPaths } from '../../../cloud/laptop/plan-media.ts';
 import { CLOUD_PLAN_FILE, LOCAL_PLAN_FILE, newestPlan, readStoredPlan } from '../../../show/relay/plan.ts';
-import type { SetupFacts } from '../world.ts';
+import type { RepertoireProblem, SetupFacts } from '../world.ts';
 
 const run = promisify(execFile);
 
@@ -23,7 +23,9 @@ export interface SetupPlaces {
   cloudKey: SetupFacts['cloudKey'];
   /** The cloud link's folder (data/link, or QUINA_LINK_DIR): the media manifest, the Game plan. */
   linkDir: string;
-  repertoire: string;
+  /** The night's repertoire: the downloaded plan's, when this app has it (repertoireOf, D633); else null and why. */
+  repertoire: string | null;
+  repertoireProblem: RepertoireProblem | null;
   /** The repertoire's playback folders by sync root (apps/cloud/laptop/repertoire-roots.ts). */
   roots: readonly { root: string; dir: string; exclude?: (rel: string) => boolean }[];
   /** The repertoire's analysis index and decoded-audio folder, for the songs without audio (E11). */
@@ -46,10 +48,12 @@ const readJson = (file: string): unknown => {
 };
 
 /** The media against the manifest (this laptop's copy of the cloud's, written by every pull and push), by size. */
-export function mediaFacts(p: Pick<SetupPlaces, 'linkDir' | 'repertoire' | 'roots'>): Omit<SetupFacts['media'], 'step' | 'songsWithoutAudio'> {
+export function mediaFacts(p: Pick<SetupPlaces, 'linkDir' | 'repertoire' | 'repertoireProblem' | 'roots'>): Omit<SetupFacts['media'], 'step' | 'songsWithoutAudio'> {
+  const none = { repertoire: p.repertoire, problem: p.repertoireProblem, done: false, files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false };
+  if (p.repertoire === null || p.repertoireProblem !== null) return none;
   const manifest = readJson(path.join(p.linkDir, `media-manifest-${p.repertoire}.json`)) as { files?: Record<string, { size: number }> } | null;
   const files = manifest?.files ? Object.entries(manifest.files) : [];
-  if (!files.length) return { done: false, files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false };
+  if (!files.length) return none;
   const roots = new Map(p.roots.map((r) => [r.root, r]));
   let missing = 0;
   let bytes = 0;
@@ -73,7 +77,30 @@ export function mediaFacts(p: Pick<SetupPlaces, 'linkDir' | 'repertoire' | 'root
       missingBytes += size;
     }
   }
-  return { done: missing === 0, files: files.length, missing, bytes, missingBytes, hasReference: true };
+  return { repertoire: p.repertoire, problem: null, done: missing === 0, files: files.length, missing, bytes, missingBytes, hasReference: true };
+}
+
+type StoredPlanFile = { savedAtMs?: number; plan?: { title?: string; rounds?: unknown[]; edition?: string; repertoire?: unknown } | null };
+
+/** The newest of the cloud's copy of the plan and the laptop's own, as stored (relay/plan.ts), or null. */
+function storedPlan(linkDir: string): StoredPlanFile['plan'] {
+  return [CLOUD_PLAN_FILE, LOCAL_PLAN_FILE]
+    .map((f) => readJson(path.join(linkDir, f)) as StoredPlanFile | null)
+    .filter((s): s is StoredPlanFile => Boolean(s?.plan && typeof s.savedAtMs === 'number'))
+    .sort((a, b) => (b.savedAtMs ?? 0) - (a.savedAtMs ?? 0))[0]?.plan ?? null;
+}
+
+/**
+ * The night's repertoire (D633, Q17: the plan names it and the app follows): the one the downloaded plan names, when
+ * `available` (this app's data/repertoires) has it. Else null, and why: no plan yet, a plan naming none, or a repertoire
+ * this app lacks.
+ */
+export function repertoireOf(linkDir: string, available: readonly string[]): { repertoire: string | null; problem: RepertoireProblem | null } {
+  const plan = storedPlan(linkDir);
+  if (!plan || typeof plan.title !== 'string' || !Array.isArray(plan.rounds)) return { repertoire: null, problem: 'noPlan' };
+  const name = typeof plan.repertoire === 'string' && plan.repertoire ? plan.repertoire : null;
+  if (!name) return { repertoire: null, problem: 'noRepertoire' };
+  return { repertoire: name, problem: available.includes(name) ? null : 'unknownRepertoire' };
 }
 
 /** The Game plan the relay would serve: the newest of the cloud's copy and the laptop's own (relay/plan.ts), and its
@@ -83,13 +110,12 @@ export function planFacts(linkDir: string): Omit<SetupFacts['plan'], 'step'> {
   const paths = served ? planMediaPaths(served) : [];
   const gaps = planMediaGaps(paths, mediaDirHas(linkDir));
   const images = { images: paths.length, imagesMissing: gaps.missing.length, jxlMissing: gaps.jxl.length };
-  const stored = [CLOUD_PLAN_FILE, LOCAL_PLAN_FILE]
-    .map((f) => readJson(path.join(linkDir, f)) as { savedAtMs?: number; plan?: { title?: string; rounds?: unknown[]; edition?: string } | null } | null)
-    .filter((s): s is NonNullable<typeof s> => Boolean(s?.plan && typeof s.savedAtMs === 'number'))
-    .sort((a, b) => (b.savedAtMs ?? 0) - (a.savedAtMs ?? 0))[0];
-  const plan = stored?.plan;
-  if (!plan || typeof plan.title !== 'string' || !Array.isArray(plan.rounds)) return { done: false, title: null, rounds: null, edition: null, ...images };
-  return { done: true, title: plan.title, rounds: plan.rounds.length, edition: typeof plan.edition === 'string' ? plan.edition : null, ...images };
+  const plan = storedPlan(linkDir);
+  if (!plan || typeof plan.title !== 'string' || !Array.isArray(plan.rounds)) return { done: false, title: null, rounds: null, edition: null, repertoire: null, ...images };
+  return {
+    done: true, title: plan.title, rounds: plan.rounds.length, edition: typeof plan.edition === 'string' ? plan.edition : null,
+    repertoire: typeof plan.repertoire === 'string' && plan.repertoire ? plan.repertoire : null, ...images,
+  };
 }
 
 /** A Wii remote among the Mac's paired Bluetooth devices (RVL-CNT-01 or -TR, paired with MacWiiPair). */
@@ -114,7 +140,7 @@ export async function detectSetup(p: SetupPlaces): Promise<SetupFacts> {
   const freeBytes = disk.bavail * disk.bsize;
   let songsWithoutAudio = 0;
   try {
-    songsWithoutAudio = p.playable(readJson(p.analysisIndex)).filter((id) => !fs.existsSync(path.join(p.cacheDir, String(id), 'mix.flac'))).length;
+    if (p.repertoire !== null && p.repertoireProblem === null) songsWithoutAudio = p.playable(readJson(p.analysisIndex)).filter((id) => !fs.existsSync(path.join(p.cacheDir, String(id), 'mix.flac'))).length;
   } catch {
     // no analysis index: the media step says the files are missing
   }

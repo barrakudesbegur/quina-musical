@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { APP_SETUP_STEPS } from '@quina/protocol';
 import type { SetupFacts } from '../world.ts';
-import { detectSetup, mediaFacts, planFacts, remotePaired, type SetupPlaces } from './steps.ts';
+import { detectSetup, mediaFacts, planFacts, remotePaired, repertoireOf, type SetupPlaces } from './steps.ts';
 
 const scratch = () => fs.mkdtempSync(path.join(os.tmpdir(), 'quina-steps-'));
 const write = (file: string, content: unknown) => {
@@ -25,8 +25,8 @@ test('the media against the manifest, by size; excluded files never count', () =
   const dir = scratch();
   const cache = path.join(dir, 'cache');
   const roots = [{ root: 'cache', dir: cache, exclude: (rel: string) => rel === 'relay-token' }];
-  const p = { linkDir: dir, repertoire: '2026', roots };
-  assert.deepEqual(mediaFacts(p), { done: false, files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false });
+  const p = { linkDir: dir, repertoire: '2026', repertoireProblem: null, roots };
+  assert.deepEqual(mediaFacts(p), { repertoire: '2026', problem: null, done: false, files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false });
   write(path.join(dir, 'media-manifest-2026.json'), { files: { 'cache/1/mix.flac': { size: 5, sha256: 'x' }, 'cache/2/mix.flac': { size: 3, sha256: 'y' }, 'cache/relay-token': { size: 9, sha256: 'z' }, 'covers/1.jpg': { size: 2, sha256: 'w' } } });
   write(path.join(cache, '1', 'mix.flac'), '12345');
   write(path.join(cache, '2', 'mix.flac'), '12');
@@ -42,10 +42,10 @@ const NO_IMAGES = { images: 0, imagesMissing: 0, jxlMissing: 0 };
 
 test('the Game plan: the newest of the cloud\'s copy and the laptop\'s own', () => {
   const dir = scratch();
-  assert.deepEqual(planFacts(dir), { done: false, title: null, rounds: null, edition: null, ...NO_IMAGES });
-  write(path.join(dir, 'cloud-plan.json'), { savedAtMs: 2, plan: { title: 'Quina Musical 2026', edition: '26', rounds: [1, 2, 3, 4, 5, 6] } });
+  assert.deepEqual(planFacts(dir), { done: false, title: null, rounds: null, edition: null, repertoire: null, ...NO_IMAGES });
+  write(path.join(dir, 'cloud-plan.json'), { savedAtMs: 2, plan: { title: 'Quina Musical 2026', edition: '26', repertoire: '2026', rounds: [1, 2, 3, 4, 5, 6] } });
   write(path.join(dir, 'local-plan.json'), { savedAtMs: 1, plan: { title: 'Older', rounds: [1] } });
-  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26', ...NO_IMAGES });
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26', repertoire: '2026', ...NO_IMAGES });
 });
 
 test("the Game plan's images in the link's copy, as the preflight reads them; a missing one never undoes the step", () => {
@@ -61,16 +61,29 @@ test("the Game plan's images in the link's copy, as the preflight reads them; a 
     cheatSheet: { claimRules: [], specialRoundRules: [] },
   };
   write(path.join(dir, 'cloud-plan.json'), { savedAtMs: 2, plan });
-  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', images: 2, imagesMissing: 2, jxlMissing: 2 });
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', repertoire: null, images: 2, imagesMissing: 2, jxlMissing: 2 });
   write(path.join(dir, 'media', `${a}.png`), 'png');
   write(path.join(dir, 'media', `${b}.jpg`), 'jpg');
   write(path.join(dir, 'media', `${a}.jxl`), 'jxl');
-  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', images: 2, imagesMissing: 0, jxlMissing: 1 });
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', repertoire: null, images: 2, imagesMissing: 0, jxlMissing: 1 });
   write(path.join(dir, 'media', `${b}.no-jxl`), '');
-  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', images: 2, imagesMissing: 0, jxlMissing: 0 });
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', repertoire: null, images: 2, imagesMissing: 0, jxlMissing: 0 });
   // The laptop's own newer plan is the one served: its images count.
   write(path.join(dir, 'local-plan.json'), { savedAtMs: 3, plan: { ...plan, sponsors: [{ id: 'forn', name: 'Forn', logo: `/media/${'c'.repeat(32)}.png` }] } });
-  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', images: 2, imagesMissing: 1, jxlMissing: 1 });
+  assert.deepEqual(planFacts(dir), { done: true, title: 'Quina Musical 2026', rounds: 1, edition: '26', repertoire: null, images: 2, imagesMissing: 1, jxlMissing: 1 });
+});
+
+test("the night's repertoire is the downloaded plan's (D633): none before the plan, none named, or one this app lacks", () => {
+  const dir = scratch();
+  assert.deepEqual(repertoireOf(dir, ['2026']), { repertoire: null, problem: 'noPlan' });
+  write(path.join(dir, 'cloud-plan.json'), { savedAtMs: 1, plan: { title: 'Q', rounds: [1] } });
+  assert.deepEqual(repertoireOf(dir, ['2026']), { repertoire: null, problem: 'noRepertoire' });
+  write(path.join(dir, 'cloud-plan.json'), { savedAtMs: 1, plan: { title: 'Q', rounds: [1], repertoire: '2027' } });
+  assert.deepEqual(repertoireOf(dir, ['2026']), { repertoire: '2027', problem: 'unknownRepertoire' });
+  write(path.join(dir, 'local-plan.json'), { savedAtMs: 2, plan: { title: 'Q', rounds: [1], repertoire: '2026' } });
+  assert.deepEqual(repertoireOf(dir, ['2026']), { repertoire: '2026', problem: null }, 'the newest plan names it');
+  const none = mediaFacts({ linkDir: dir, repertoire: null, repertoireProblem: 'noRepertoire', roots: [] });
+  assert.deepEqual([none.done, none.problem], [false, 'noRepertoire'], 'no media to check: never done');
 });
 
 test('the Wii remote: paired when the Mac lists one, connected or not', () => {
@@ -90,7 +103,7 @@ test('detectSetup: every step, in a scratch repo', async () => {
   const apps = path.join(repo, 'Applications');
   fs.mkdirSync(path.join(apps, 'MacWiiPair.app'), { recursive: true });
   const places: SetupPlaces = {
-    root: repo, cloudKey: LINKED, linkDir: link, repertoire: '2026', roots: [{ root: 'cache', dir: path.join(repo, 'cache') }],
+    root: repo, cloudKey: LINKED, linkDir: link, repertoire: '2026', repertoireProblem: null, roots: [{ root: 'cache', dir: path.join(repo, 'cache') }],
     analysisIndex: path.join(repo, 'index.json'), cacheDir: path.join(repo, 'cache'), applications: apps,
     bluetooth: async () => null, playable: () => [1, 2],
   };
@@ -107,7 +120,7 @@ test("detectSetup: the disk step measures the data root's volume (QUINA_ROOT), w
   const root = scratch();
   const free = fs.statfsSync(root);
   const s = await detectSetup({
-    root, cloudKey: LINKED, linkDir: path.join(root, 'data', 'link'), repertoire: '2026', roots: [],
+    root, cloudKey: LINKED, linkDir: path.join(root, 'data', 'link'), repertoire: '2026', repertoireProblem: null, roots: [],
     analysisIndex: path.join(root, 'none.json'), cacheDir: path.join(root, 'cache'), applications: path.join(root, 'Applications'),
     bluetooth: async () => null, playable: () => [],
   });

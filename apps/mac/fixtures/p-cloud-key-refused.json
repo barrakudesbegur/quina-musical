@@ -121,18 +121,18 @@
               "button": null
             },
             {
-              "id": "media",
-              "name": "Fitxers del repertori",
-              "detail": "7,2 GB · coincideixen amb el manifest.",
+              "id": "plan",
+              "name": "Pla de la nit",
+              "detail": "Quina Musical 2026 · 6 quines.",
               "state": "done",
               "progress": null,
               "progressLabel": null,
               "button": null
             },
             {
-              "id": "plan",
-              "name": "Pla de la nit",
-              "detail": "Quina Musical 2026 · 6 quines.",
+              "id": "media",
+              "name": "Fitxers del repertori",
+              "detail": "Repertori 2026 · 7,2 GB · coincideixen amb el manifest.",
               "state": "done",
               "progress": null,
               "progressLabel": null,
@@ -1207,9 +1207,9 @@
           "rows": [
             {
               "id": "adminLaptop",
-              "title": "Admin en aquest portàtil",
+              "title": "Admin sense internet",
               "url": "http://localhost:5174/admin/#nit",
-              "note": null,
+              "note": "La còpia d'aquest portàtil, per si cau internet. Els canvis arriben al núvol quan torna.",
               "pageSymbol": "gearshape",
               "placeSymbol": "laptopcomputer",
               "open": {
@@ -1242,7 +1242,7 @@
                   "sheet": {
                     "sheet": "qr",
                     "qr": {
-                      "title": "Admin en aquest portàtil",
+                      "title": "Admin sense internet",
                       "url": "http://localhost:5174/admin/#nit",
                       "note": null
                     }
@@ -1683,45 +1683,6 @@
       }
     },
     "settings": {
-      "repertoire": {
-        "label": "Repertori",
-        "selected": "2026",
-        "enabled": true,
-        "sections": [
-          {
-            "title": null,
-            "options": [
-              {
-                "id": "2026",
-                "title": "2026",
-                "enabled": true,
-                "action": {
-                  "do": "cmd",
-                  "cmd": {
-                    "cmd": "setSetting",
-                    "key": "repertoire",
-                    "value": "2026"
-                  }
-                }
-              },
-              {
-                "id": "default",
-                "title": "default",
-                "enabled": true,
-                "action": {
-                  "do": "cmd",
-                  "cmd": {
-                    "cmd": "setSetting",
-                    "key": "repertoire",
-                    "value": "default"
-                  }
-                }
-              }
-            ]
-          }
-        ],
-        "extra": []
-      },
       "toggles": [
         {
           "id": "laptopOnly",

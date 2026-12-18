@@ -1,4 +1,5 @@
-<!-- The night: the edition's name on every screen and its year tag (in the cards' QR links), when the prizes are
+<!-- The night: the edition's name on every screen and its year tag (in the cards' QR links), the repertoire the Mac app
+     plays (D633: the plan names it; empty is none), when the prizes are
      revealed to phones, and the card types: read-only, from the printed cards (apps/cards' card-types.json). -->
 <script lang="ts">
   import { PRIZE_REVEALS } from '../../../packages/ui/plan.ts';
@@ -8,10 +9,17 @@
   import { S } from '../strings.ts';
 
   let { session, printed = null }: { session: PlanSession; printed?: readonly PrintedCardType[] | null } = $props();
-  const errors = $derived(['plan.title', 'plan.edition', 'plan.prizeReveal', 'plan.cardTypes'].flatMap((path) => errorsAt(session.errors, path)));
+  const errors = $derived(['plan.title', 'plan.edition', 'plan.repertoire', 'plan.prizeReveal', 'plan.cardTypes'].flatMap((path) => errorsAt(session.errors, path)));
   /** card-types.json's types (else the plan's old copy), each with the rounds that pick it. */
   const types = $derived(knownCardTypes(printed));
   const plays = $derived(roundsByCardType(session.draft.rounds));
+
+  /** An emptied field names no repertoire: the key goes, as the plan check wants it (D633). */
+  function setRepertoire(value: string): void {
+    const name = value.trim();
+    if (name) session.draft.repertoire = name;
+    else delete session.draft.repertoire;
+  }
 </script>
 
 <section class="panel surface plan-meta" aria-labelledby="plan-meta-title">
@@ -28,6 +36,12 @@
       <span class="field__help">{S.plan.editionHelp}</span>
     </label>
   </div>
+
+  <label class="field">
+    <span class="field__label">{S.plan.repertoire}</span>
+    <input type="text" value={session.draft.repertoire ?? ''} oninput={(e) => setRepertoire(e.currentTarget.value)} maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*" autocomplete="off" spellcheck="false" />
+    <span class="field__help">{S.plan.repertoireHelp}</span>
+  </label>
 
   <label class="field">
     <span class="field__label">{S.plan.prizeReveal}</span>

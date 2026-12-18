@@ -43,6 +43,9 @@ export const S = {
     demo: (name: string) => `Demo «${name}»: les ordres no fan res`,
   },
 
+  /** Q14 (b): Admin served by the laptop is the night's Plan B, for when the internet fails (D633). */
+  laptopCopy: "Admin del portàtil: per quan no hi ha internet. Els canvis es desen al portàtil i arriben al núvol quan torna internet.",
+
   save: {
     saved: (time: string) => `Desat a les ${time}`,
     /** A plan loaded from where it's kept, not changed since. */
@@ -85,6 +88,9 @@ export const S = {
     nameHelp: 'Surt a totes les pantalles: per exemple, «Quina Quina 3».',
     edition: 'Edició (any, dues xifres)',
     editionHelp: 'Va als QR dels cartrons (/26/123) i separa les dades de cada any.',
+    /** D633, Q17: the plan names its repertoire; the Mac app follows it. */
+    repertoire: 'Repertori',
+    repertoireHelp: "Les cançons de la nit, per exemple «2026». L'app del Mac baixa i fa servir aquest.",
     prizeReveal: 'Premis',
     /** In PRIZE_REVEALS's order. `allSecret` is «Manual» (the user, 5 Dec: "same way we have tots secrets, we should
      * also have all public as an option, or manual"): the presenters reveal each round from the console. */
@@ -387,14 +393,8 @@ export const S = {
       transition: 'Canviant de cançó',
       hold: 'En espera',
     } satisfies Record<ShowStatus, string>,
-    gameTitle: 'Començar i acabar',
-    start: 'Començar la Quina Musical',
-    startHelp: 'Presenta la primera quina al projector, amb els premis. La barreja es fa des de la consola.',
-    startOnlyBefore: 'Només es pot fer abans de començar.',
-    end: 'Acabar la Quina Musical',
-    endHelp: 'Passa a la pantalla final, amb els agraïments. Si ha estat un error, es desfà presentant la quina següent.',
-    endWord: 'ACABAR',
-    endConfirm: (word: string) => `Escriu ${word} per confirmar`,
+    /** D633: who starts the rounds (Q16) and who picks and ends the Game (Q15). */
+    whoRuns: "Les quines es comencen a la consola. La partida es tria i s'acaba a l'app del Mac.",
     resumeTitle: 'Recuperar el show (pla B)',
     resumeHelp: "Si el portàtil s'ha reiniciat o se n'ha posat un altre, continua la quina on era amb el codi de recuperació. La tauleta el guarda sola, i també es pot apuntar en paper.",
     resumeField: 'Codi de recuperació',
@@ -411,21 +411,16 @@ export const S = {
     resumeCancel: 'Tanca',
     resumeAsk: 'El portàtil reconstruirà la quina i es quedarà en espera. Segur?',
     resumeNotNow: 'Només es pot fer abans de començar, en un descans o al final.',
-    cloudTitle: 'Partides al núvol',
-    cloudHelp: "El núvol guarda cada partida. Si el portàtil s'ha canviat amb internet, tria la partida i el portàtil la recupera sencera quan es connecta.",
+    cloudTitle: 'Partida que es juga',
+    cloudHelp: "La partida actual del núvol. Per agafar-ne una altra en un portàtil: a l'app del Mac, «Engegar el show».",
     cloudLoading: 'Carregant les partides…',
     cloudError: "No s'han pogut carregar les partides del núvol.",
-    cloudNone: 'Encara no hi ha cap partida al núvol.',
+    cloudNone: 'Encara no es juga cap partida.',
     cloudGame: (rounds: number, last: string) => `${rounds} quines · última activitat ${last}`,
-    cloudCurrent: 'Actual',
-    cloudUse: 'Fes-la servir al portàtil',
-    cloudDone: 'Fet: el portàtil la recupera ara.',
-    cloudWaiting: "Fet: el portàtil la recuperarà quan es torni a connectar.",
-    cloudFailed: (status: number) => `No s'ha pogut (error ${status}).`,
     seedReveal: 'Mostra el codi de recuperació',
-    /** The current Game with no round in play (Q36): no code; a replacement laptop takes the night back from the cloud,
-     *  with this list's «Fes-la servir al portàtil» or the Mac app's start sheet (its «Continua la partida»). */
-    seedNone: "Ara no hi ha codi: només n'hi ha mentre es juga una quina. Un portàtil nou recupera la nit del núvol: «Fes-la servir al portàtil», o a l'app, «Engegar el show» › «Continua la partida».",
+    /** The current Game with no round in play (Q36): no code; a replacement laptop takes the night back from the cloud
+     *  with the Mac app's start sheet (D633). */
+    seedNone: "Ara no hi ha codi: només n'hi ha mentre es juga una quina. Un portàtil nou recupera la nit del núvol: a l'app, «Engegar el show» › «Continua la partida».",
     seedHide: 'Amaga el codi',
     seedNote: 'El codi conté la llavor de la barreja: amb ella i els cartrons es pot saber tot l\'ordre. No el mostreu mai a la pantalla gran.',
     winnersTitle: 'Guanyadors',
@@ -494,9 +489,6 @@ export const S = {
   },
 
   tools: {
-    auditionTitle: 'Audició dels ganxos',
-    auditionHelp: 'La pàgina per escoltar i ajustar on aterra cada cançó.',
-    auditionLink: "Obrir l'audició",
     macAppTitle: "L'app del Mac",
     macAppHelp: "L'app que fa anar la nit al portàtil. Obre el fitxer descarregat i arrossega l'app a Aplicacions.",
     macAppDownload: "Descarrega l'app per a Mac",

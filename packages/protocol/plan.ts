@@ -127,6 +127,11 @@ export interface GamePlan {
    * A slider saved under its old key (RENAMED_VOLUME_KEYS: `voices`, before 5 Dec 2026) is read as its new one.
    */
   volumes?: Partial<Record<VolumeKey, number>>;
+  /**
+   * The repertoire the night plays (data/repertoires/<name>.json, for example "2026", D633): the Mac app takes it from the
+   * plan it downloaded and fetches that repertoire's media. Absent: the plan names none, and the app says so.
+   */
+  repertoire?: string;
   cheatSheet: CheatSheet;
 }
 
@@ -135,6 +140,8 @@ export type PlanCheck = { ok: true; plan: GamePlan } | { ok: false; errors: stri
 const LIMITS = { rounds: 20, sponsors: 200, text: 200, detail: 1000, id: 64, rules: 30, bundle: 40 } as const;
 const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const EDITION_RE = /^[0-9]{2}$/;
+/** A repertoire's name, as data/repertoires/<name>.json and the cloud's review routes spell it. */
+export const REPERTOIRE_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -208,7 +215,7 @@ export function checkGamePlan(json: unknown, { write = false }: PlanCheckOptions
   const v2 = json.v === 2;
   keys(json, 'plan', v1
     ? ['v', 'edition', 'title', 'rounds', 'sponsors', 'schedule', 'cheatSheet']
-    : ['v', 'edition', 'title', 'prizeReveal', 'rounds', 'sponsors', ...(v2 ? ['cardTypes'] : []), 'schedule', 'volumes', 'cheatSheet']);
+    : ['v', 'edition', 'title', 'prizeReveal', 'rounds', 'sponsors', ...(v2 ? ['cardTypes'] : []), 'schedule', 'volumes', 'repertoire', 'cheatSheet']);
   if (json.v !== PLAN_VERSION && !v1 && !v2) err('plan.v', `must be ${PLAN_VERSION}`);
   const prizeReveal: PrizeReveal = !v1 && isPrizeReveal(json.prizeReveal) ? json.prizeReveal : 'perRound';
   if (!v1 && !isPrizeReveal(json.prizeReveal)) err('plan.prizeReveal', 'must be "perRound", "allPublic" or "allSecret"');
@@ -358,8 +365,15 @@ export function checkGamePlan(json: unknown, { write = false }: PlanCheckOptions
     }
   }
 
+  let repertoire: string | undefined;
+  if (json.repertoire !== undefined) {
+    const name = str(json, 'repertoire', 'plan', { max: 40 });
+    if (name !== null && !REPERTOIRE_RE.test(name)) err('plan.repertoire', 'must be a repertoire\'s name, for example "2026"');
+    else if (name) repertoire = name;
+  }
+
   if (errors.length) return { ok: false, errors };
-  return { ok: true, plan: { v: PLAN_VERSION, edition: edition ?? '', title: title ?? '', prizeReveal, rounds, sponsors, schedule, ...(volumes ? { volumes } : {}), cheatSheet } };
+  return { ok: true, plan: { v: PLAN_VERSION, edition: edition ?? '', title: title ?? '', prizeReveal, rounds, sponsors, schedule, ...(volumes ? { volumes } : {}), ...(repertoire ? { repertoire } : {}), cheatSheet } };
 }
 
 /** A bundle's headline prizes (the first ones), or its first prize when none is marked. */

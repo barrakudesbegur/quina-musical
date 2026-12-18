@@ -135,7 +135,6 @@ export type AppChecklistId = (typeof APP_CHECKLIST)[number];
 
 /** A setting changed in the Configuració pane. `repertoire` and `testMode` only while the show is stopped. */
 export type AppSettingChange =
-  | { key: 'repertoire'; value: string }
   | { key: 'laptopOnly'; value: boolean }
   | { key: 'openScreensAtStart'; value: boolean }
   | { key: 'openAtLogin'; value: boolean }
@@ -161,13 +160,22 @@ export type AppCalibrateCommand =
   | { cmd: 'calibrate'; op: 'save' }
   | { cmd: 'calibrate'; op: 'cancel' };
 
+/**
+ * The Game a start plays (D633, Q15: the start sheet is the one place that picks it): «Continua la partida», «Partida
+ * nova», or one of the cloud's Games taken over (`cloud:<gameId>`: the cloud makes it current, and the show resumes it).
+ */
+export type AppStartGame = 'continue' | 'new' | `cloud:${string}`;
+
+/** The cloud's Game a start takes over, or null. */
+export const cloudGameOf = (game: AppStartGame): string | null => (game.startsWith('cloud:') ? game.slice('cloud:'.length) || null : null);
+
 /** The closed set of commands (plan §1.5). */
 export type AppCommand =
   | { cmd: 'prepare' }
   | { cmd: 'prepareStep'; step: AppSetupStepId }
   | { cmd: 'stopPreparing' }
   | { cmd: 'recheck' }
-  | { cmd: 'start'; game: 'continue' | 'new'; takeOver: boolean }
+  | { cmd: 'start'; game: AppStartGame; takeOver: boolean }
   | { cmd: 'cancelStart' }
   | { cmd: 'retryStart' }
   /** `force`: stop without waiting for the uploads (S10's «Atura igualment»). */
@@ -179,6 +187,8 @@ export type AppCommand =
   | { cmd: 'restartLink' }
   | { cmd: 'restartSound' }
   | { cmd: 'retakeOver' }
+  /** «Acaba la partida…» (D633, Q15: the Mac app ends the Game): the show's `endGame`, as a console sends it. */
+  | { cmd: 'endGame' }
   | { cmd: 'runChecks' }
   | ({ cmd: 'setSetting' } & AppSettingChange)
   | { cmd: 'setOutput'; uid: string }
@@ -660,7 +670,6 @@ export interface AppCancons {
 
 /** The «Configuració» pane, below Swift's «Actualitzacions» section (AppUpdates). */
 export interface AppSettings {
-  repertoire: AppPicker;
   toggles: AppToggle[];
   footer: string;
   testMode: { toggle: AppToggle; footer: string };
@@ -673,8 +682,8 @@ export interface AppStartSheet {
   title: string;
   /** Swift's label for the radio group (hidden). */
   label: string;
-  options: { game: 'continue' | 'new'; title: string; detail: string }[];
-  selected: 'continue' | 'new';
+  options: { game: AppStartGame; title: string; detail: string }[];
+  selected: AppStartGame;
   /** The cloud's Game isn't this laptop's, or null. */
   warning: string | null;
   cancel: string;

@@ -1,6 +1,6 @@
-// The cloud's Games, for plan B (the Platform session's Worker, same origin, organizers only):
+// The cloud's Games, for plan B (the Platform session's Worker, same origin, organizers only): Admin shows which one
+// plays (D633: the Mac app's start sheet picks and takes over a Game, with POST /api/resume).
 //   GET  /api/games   → { games: [{ gameId, seq, firstAtMs, lastAtMs, rounds, current, resumePoint }] }, newest first
-//   POST /api/resume  { gameId } → { ok, gameId, seq, laptopOnline } | 404
 // `resumePoint` is set for the current Game only, while its round is in play (none between rounds, Q36). It holds the Shuffle's seed, so it is SECRET: the seed, the
 // Pool and the cards in play give the whole Queue. Never show it on a shared screen.
 import type { ResumePoint, RoundKind } from '@quina/protocol';
@@ -17,7 +17,6 @@ export interface CloudGame {
 }
 
 export type GamesResult = { ok: true; games: CloudGame[] } | { ok: false; status: number };
-export type ResumeResult = { ok: true; laptopOnline: boolean } | { ok: false; status: number };
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null;
@@ -60,17 +59,6 @@ export async function fetchGames(fetchImpl: FetchLike): Promise<GamesResult> {
     const res = await fetchImpl('/api/games');
     if (!res.ok) return { ok: false, status: res.status };
     return { ok: true, games: parseGames(await res.json()) };
-  } catch {
-    return { ok: false, status: 0 };
-  }
-}
-
-export async function resumeGame(fetchImpl: FetchLike, gameId: string): Promise<ResumeResult> {
-  try {
-    const res = await fetchImpl('/api/resume', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ gameId }) });
-    if (!res.ok) return { ok: false, status: res.status };
-    const body: unknown = await res.json().catch(() => null);
-    return { ok: true, laptopOnline: isRec(body) && body.laptopOnline === true };
   } catch {
     return { ok: false, status: 0 };
   }

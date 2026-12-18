@@ -121,21 +121,21 @@
               "button": null
             },
             {
+              "id": "plan",
+              "name": "Pla de la nit",
+              "detail": "Quina Musical 2026 · 6 quines.",
+              "state": "done",
+              "progress": null,
+              "progressLabel": null,
+              "button": null
+            },
+            {
               "id": "media",
               "name": "Fitxers del repertori",
               "detail": "3,1 de 7,2 GB · queden uns 6 min",
               "state": "running",
               "progress": 0.4305555555555556,
               "progressLabel": "Progrés de la baixada",
-              "button": null
-            },
-            {
-              "id": "plan",
-              "name": "Pla de la nit",
-              "detail": "Després dels fitxers.",
-              "state": "pending",
-              "progress": null,
-              "progressLabel": null,
               "button": null
             }
           ]
@@ -1193,9 +1193,9 @@
           "rows": [
             {
               "id": "adminLaptop",
-              "title": "Admin en aquest portàtil",
+              "title": "Admin sense internet",
               "url": "http://localhost:5174/admin/#nit",
-              "note": null,
+              "note": "La còpia d'aquest portàtil, per si cau internet. Els canvis arriben al núvol quan torna.",
               "pageSymbol": "gearshape",
               "placeSymbol": "laptopcomputer",
               "open": {
@@ -1228,7 +1228,7 @@
                   "sheet": {
                     "sheet": "qr",
                     "qr": {
-                      "title": "Admin en aquest portàtil",
+                      "title": "Admin sense internet",
                       "url": "http://localhost:5174/admin/#nit",
                       "note": null
                     }
@@ -1542,7 +1542,7 @@
       },
       {
         "kind": "item",
-        "title": "Falten 2 passos: «Prepara aquest portàtil»",
+        "title": "Falta 1 pas: «Prepara aquest portàtil»",
         "enabled": true,
         "key": null,
         "action": {
@@ -1669,45 +1669,6 @@
       }
     },
     "settings": {
-      "repertoire": {
-        "label": "Repertori",
-        "selected": "2026",
-        "enabled": true,
-        "sections": [
-          {
-            "title": null,
-            "options": [
-              {
-                "id": "2026",
-                "title": "2026",
-                "enabled": true,
-                "action": {
-                  "do": "cmd",
-                  "cmd": {
-                    "cmd": "setSetting",
-                    "key": "repertoire",
-                    "value": "2026"
-                  }
-                }
-              },
-              {
-                "id": "default",
-                "title": "default",
-                "enabled": true,
-                "action": {
-                  "do": "cmd",
-                  "cmd": {
-                    "cmd": "setSetting",
-                    "key": "repertoire",
-                    "value": "default"
-                  }
-                }
-              }
-            ]
-          }
-        ],
-        "extra": []
-      },
       "toggles": [
         {
           "id": "laptopOnly",

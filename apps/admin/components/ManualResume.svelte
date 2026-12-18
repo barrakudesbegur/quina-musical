@@ -1,8 +1,8 @@
 <!-- Plan B (ADR 0003): resume the show on this laptop or a replacement one.
      - Anywhere: type the resume code (the tablet keeps the latest; presenters may have it on paper). Preview the
        last counted song, confirm, and send `resumeAt`. The engine checks the song and refuses a wrong code.
-     - Served from the cloud: also pick one of the cloud's Games, and the laptop takes it over when it connects. The
-       current Game's code shows only while a round is in play (Q36: none between rounds). -->
+     - Served from the cloud: which Game plays, read only (D633, Q15: the Mac app's start sheet picks and takes over a
+       Game). Its code shows only while a round is in play (Q36: none between rounds). -->
 <script lang="ts">
   import { formatResumeToken, sceneAllows } from '@quina/protocol';
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
@@ -11,7 +11,7 @@
   import type { GamePlan } from '../../../packages/ui/plan.ts';
   import { formatClock } from '../../../packages/rules/time.ts';
   import { readResume, resumeCommand, resumeSummary } from '../../../packages/rules/resume.ts';
-  import { fetchGames, resumeGame, type CloudGame } from '../data/cloud-games.ts';
+  import { fetchGames, type CloudGame } from '../data/cloud-games.ts';
   import type { CommandTracker } from '../state/commands.svelte.ts';
   import { S } from '../strings.ts';
   import CommandStatus from './CommandStatus.svelte';
@@ -40,23 +40,18 @@
     asking = false;
   }
 
-  // ---- the cloud's Games (only when Admin is served from the cloud) ----
+  // ---- the Game that plays, as the cloud has it (only when Admin is served from the cloud) ----
   const fetchImpl: FetchLike = (input, init) => fetch(input, { ...init, credentials: 'same-origin' });
   let games = $state.raw<CloudGame[] | null>(null);
   let gamesError = $state(false);
-  let revealed = $state<string | null>(null);
-  let outcome = $state<{ gameId: string; text: string } | null>(null);
+  let revealed = $state(false);
+  const playing = $derived(games?.find((g) => g.current) ?? null);
 
   async function loadGames(): Promise<void> {
     gamesError = false;
     const r = await fetchGames(fetchImpl);
     if (r.ok) games = r.games;
     else gamesError = true;
-  }
-
-  async function useGame(gameId: string): Promise<void> {
-    const r = await resumeGame(fetchImpl, gameId);
-    outcome = { gameId, text: r.ok ? (r.laptopOnline ? S.night.cloudDone : S.night.cloudWaiting) : S.night.cloudFailed(r.status) };
   }
 
   $effect(() => {
@@ -98,28 +93,22 @@
       <p class="notice notice--warn">{S.night.cloudError}</p>
     {:else if games === null}
       <p class="panel__help">{S.night.cloudLoading}</p>
-    {:else if games.length === 0}
+    {:else if !playing}
       <p class="panel__help">{S.night.cloudNone}</p>
     {:else}
-      <ul class="manual-resume__games">
-        {#each games as game (game.gameId)}
-          <li class="manual-resume__game" data-state={game.current ? 'current' : 'past'}>
-            <span class="manual-resume__game-id">{game.gameId}{#if game.current}&nbsp;· {S.night.cloudCurrent}{/if}</span>
-            <span class="panel__help">{S.night.cloudGame(game.rounds, formatClock(game.lastAtMs))}</span>
-            {#if game.resumePoint}
-              <button type="button" onclick={() => (revealed = revealed === game.gameId ? null : game.gameId)}>{revealed === game.gameId ? S.night.seedHide : S.night.seedReveal}</button>
-              {#if revealed === game.gameId}
-                <output class="manual-resume__code">{formatResumeToken(game.resumePoint)}</output>
-                <p class="panel__help">{S.night.seedNote}</p>
-              {/if}
-            {:else if game.current}
-              <p class="panel__help">{S.night.seedNone}</p>
-            {/if}
-            <button type="button" data-color="gold" onclick={() => useGame(game.gameId)}>{S.night.cloudUse}</button>
-            {#if outcome?.gameId === game.gameId}<p role="status">{outcome.text}</p>{/if}
-          </li>
-        {/each}
-      </ul>
+      <div class="manual-resume__game">
+        <span class="manual-resume__game-id">{playing.gameId}</span>
+        <span class="panel__help">{S.night.cloudGame(playing.rounds, formatClock(playing.lastAtMs))}</span>
+        {#if playing.resumePoint}
+          <button type="button" onclick={() => (revealed = !revealed)}>{revealed ? S.night.seedHide : S.night.seedReveal}</button>
+          {#if revealed}
+            <output class="manual-resume__code">{formatResumeToken(playing.resumePoint)}</output>
+            <p class="panel__help">{S.night.seedNote}</p>
+          {/if}
+        {:else}
+          <p class="panel__help">{S.night.seedNone}</p>
+        {/if}
+      </div>
     {/if}
   {/if}
 </section>
@@ -146,22 +135,12 @@
     align-items: center;
     gap: var(--space-2);
   }
-  .manual-resume__games {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: var(--space-3);
-  }
   .manual-resume__game {
     display: grid;
     gap: var(--space-2);
     padding: var(--space-3);
     border: var(--line-width) solid var(--color-line);
     border-radius: var(--radius-md);
-  }
-  .manual-resume__game[data-state='current'] {
-    border-color: var(--color-accent);
   }
   .manual-resume__game-id {
     font-weight: var(--font-weight-strong);

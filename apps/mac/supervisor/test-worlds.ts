@@ -25,7 +25,7 @@ export const DISPLAYS: AppDisplay[] = [
 
 export function settings(): Settings {
   return {
-    ...defaultSettings('2026'),
+    ...defaultSettings(),
     screens: [
       { n: 1, name: 'Projector 1', where: 'local', displayId: 2, preset: 'epson-eb-w49', lagMs: 0, distanceM: 12 },
       { n: 2, name: "Pantalla de l'escenari", where: 'online', displayId: null, preset: null, lagMs: 120, distanceM: 18 },
@@ -42,8 +42,8 @@ export function setupDone(): SetupFacts {
     disk: { step: 'disk', done: true, freeBytes: 84e9, needBytes: 10e9 },
     macWiiPair: { step: 'macWiiPair', done: true },
     cloudKey: { step: 'cloudKey', done: true, source: 'key', cloudHost: 'quina.barrakudesbegur.org', by: BY, problem: null },
-    media: { step: 'media', done: true, files: 1612, missing: 0, bytes: 7.2e9, missingBytes: 0, hasReference: true, songsWithoutAudio: 0 },
-    plan: { step: 'plan', done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26', images: 56, imagesMissing: 0, jxlMissing: 0 },
+    media: { step: 'media', done: true, repertoire: '2026', problem: null, files: 1612, missing: 0, bytes: 7.2e9, missingBytes: 0, hasReference: true, songsWithoutAudio: 0 },
+    plan: { step: 'plan', done: true, title: 'Quina Musical 2026', rounds: 6, edition: '26', repertoire: '2026', images: 56, imagesMissing: 0, jxlMissing: 0 },
     remotePairing: { step: 'remotePairing', done: true },
   };
 }
@@ -112,8 +112,6 @@ export function ready(): World {
     settings: settings(),
     port: 5174,
     testMode: false,
-    nightRepertoire: '2026',
-    repertoires: ['2026', 'default'],
     presets: [
       { id: 'epson-eb-w49', name: 'Epson EB-W49 · divisor HDMI', lagMs: 48, includes: 'Divisor HDMI 1×2, cable de 15 m' },
       { id: 'benq-mw560', name: 'BenQ MW560 · HDMI sense fil', lagMs: 95, includes: 'Kit HDMI sense fil de 5 GHz' },
@@ -129,6 +127,7 @@ export function ready(): World {
       origin: 'https://quina.barrakudesbegur.org',
       answer: { ok: true, refused: false, edition: '26', ms: 180, usage: { share: 0.12, level: 'pass' }, linkOnline: false, writes: { tripped: false, trippedAtMs: null, top: null }, current: null },
       downSinceMs: null,
+      games: [],
     },
     remote: null,
     remoteRefused: false,
@@ -191,8 +190,8 @@ const notSetUpSetup = (): SetupFacts => ({
   ...setupDone(),
   macWiiPair: { step: 'macWiiPair', done: false },
   cloudKey: NOT_LINKED,
-  media: { step: 'media', done: false, files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false, songsWithoutAudio: 0 },
-  plan: { step: 'plan', done: false, title: null, rounds: null, edition: null, images: 0, imagesMissing: 0, jxlMissing: 0 },
+  media: { step: 'media', done: false, repertoire: null, problem: 'noPlan', files: 0, missing: 0, bytes: 0, missingBytes: 0, hasReference: false, songsWithoutAudio: 0 },
+  plan: { step: 'plan', done: false, title: null, rounds: null, edition: null, repertoire: null, images: 0, imagesMissing: 0, jxlMissing: 0 },
   remotePairing: { step: 'remotePairing', done: false },
 });
 
@@ -207,17 +206,29 @@ const doors = () => running(doorsGame);
 
 /** Every mockup state, by the mockup image's name (without -light/-dark). */
 export const WORLDS: Record<string, () => World> = {
-  's01a-not-set-up': () => ({ ...ready(), setup: notSetUpSetup(), cloud: { origin: null, answer: null, downSinceMs: null }, preflight: { checks: null, atMs: null, running: false, scope: 'stopped' } }),
+  's01a-not-set-up': () => ({ ...ready(), setup: notSetUpSetup(), cloud: { origin: null, answer: null, downSinceMs: null, games: null }, preflight: { checks: null, atMs: null, running: false, scope: 'stopped' } }),
   's01b-preparing': () => ({
     ...ready(),
-    setup: { ...notSetUpSetup(), macWiiPair: { step: 'macWiiPair', done: true }, cloudKey: setupDone().cloudKey },
-    preparing: { step: 'media', queue: ['plan'], progress: { doneBytes: 3.1e9, totalBytes: 7.2e9, etaS: 360 } },
+    // The plan came first (it names the repertoire, D633); now the media.
+    setup: { ...notSetUpSetup(), macWiiPair: { step: 'macWiiPair', done: true }, cloudKey: setupDone().cloudKey, plan: setupDone().plan, media: { ...notSetUpSetup().media, repertoire: '2026', problem: null } },
+    preparing: { step: 'media', queue: [], progress: { doneBytes: 3.1e9, totalBytes: 7.2e9, etaS: 360 } },
     preflight: { checks: null, atMs: null, running: false, scope: 'stopped' },
   }),
   's01c-needs-hand': () => ({
     ...ready(),
     setup: { ...setupDone(), cloudKey: NOT_LINKED },
-    cloud: { origin: null, answer: null, downSinceMs: null },
+    cloud: { origin: null, answer: null, downSinceMs: null, games: null },
+    preflight: { checks: null, atMs: null, running: false, scope: 'stopped' },
+  }),
+  // D633: the plan names the repertoire. A plan that names none, and one naming a repertoire this app lacks.
+  's01d-plan-no-repertoire': () => ({
+    ...ready(),
+    setup: { ...setupDone(), plan: { ...setupDone().plan, repertoire: null }, media: { ...notSetUpSetup().media, problem: 'noRepertoire' } },
+    preflight: { checks: null, atMs: null, running: false, scope: 'stopped' },
+  }),
+  's01e-repertoire-unknown': () => ({
+    ...ready(),
+    setup: { ...setupDone(), plan: { ...setupDone().plan, repertoire: '2027' }, media: { ...notSetUpSetup().media, repertoire: '2027', problem: 'unknownRepertoire' } },
     preflight: { checks: null, atMs: null, running: false, scope: 'stopped' },
   }),
   's02-ready': ready,
@@ -231,6 +242,11 @@ export const WORLDS: Record<string, () => World> = {
   's04b-nothing-to-continue': () => ({
     ...ready(),
     life: { kind: 'startFailed', sinceMs: NOW - 12_000, steps: steps(START_STEPS, ['done', 'failed']), failed: 'show', why: { kind: 'nothingToContinue' } },
+  }),
+  // The start sheet took over one of the cloud's Games (D633) and the cloud refused it.
+  's04c-cloud-game-refused': () => ({
+    ...ready(),
+    life: { kind: 'startFailed', sinceMs: NOW - 3000, steps: steps(START_STEPS, ['done', 'failed']), failed: 'show', why: { kind: 'cloudGame', gameId: 'g-2026-12-20-assaig', status: 404 } },
   }),
   // At the doors with «Preparació» four-sixths done (F1): the resume code comes at the Shuffle, the sound check still to do.
   's05-doors': () => err(doors(), (w) => { w.settings.checklist = ['hotspot', 'charger', 'autolock', 'reach']; }),
@@ -306,6 +322,15 @@ export const WORLDS: Record<string, () => World> = {
     w.lastGame = lastGameAt(roundGame({ round: { number: 1, kind: 'normal' }, songsCounted: 4 }), NOW - 7 * 60 * MIN);
     w.cloud.answer!.current = { gameId: 'g-2026-12-27-r2x9', seq: 361, atMs: NOW - 3 * MIN, scene: 'play', round: { number: 6, kind: 'normal' }, intro: null, songsCounted: 23 };
   }),
+  // D633, Q15: the start sheet also takes over the cloud's other Games (Admin's manual resume, moved): the night's
+  // Game continues, and two rehearsals are there to take over.
+  'sh-start-cloud-games': () => err(WORLDS['sh-start-cloud-differs']!(), (w) => {
+    w.cloud.games = [
+      { gameId: 'g-2026-12-27-r2x9', seq: 361, lastAtMs: NOW - 3 * MIN, rounds: 6, current: true },
+      { gameId: 'g-2026-12-22-assaig', seq: 402, lastAtMs: NOW - 5 * 24 * 60 * MIN, rounds: 3, current: false },
+      { gameId: 'g-2026-12-20-proves', seq: 88, lastAtMs: NOW - 7 * 24 * 60 * MIN, rounds: 1, current: false },
+    ];
+  }),
   'sh-calibrate': () => err(doors(), (w) => { w.calibration = { screen: 1, filmDistanceM: 12, running: true, totalMs: -13 }; }),
   'p-cancons-new': () => ({ ...ready(), review: reviewFacts() }),
   'p-cancons-saved': () => ({ ...ready(), review: reviewFacts({ saves: { sent: 42, refused: 0, pending: 0, lastSentAtMs: NOW - 3 * MIN } }) }),
@@ -341,6 +366,8 @@ export const MOCKUPS: { image: string; fixture: string; pane?: string; open?: st
   { image: 'p-comprovacions-stopped', fixture: 's02-ready', pane: 'comprovacions' },
   { image: 'sh-start-continue-or-new', fixture: 's11-ready-after-game', open: 'sheet:start' },
   { image: 'sh-start-cloud-differs', fixture: 'sh-start-cloud-differs', open: 'sheet:start' },
+  { image: 'sh-start-cloud-games', fixture: 'sh-start-cloud-games', open: 'sheet:start' },
+  { image: 'al-end-game', fixture: 's06-round', open: 'alert:estat.header.buttons[0]' },
   { image: 'al-takeover-at-start', fixture: 'e12-take-over-at-start', open: 'prompt' },
   { image: 'al-retake-e06', fixture: 'e06-other-laptop-took-over', open: 'alert:estat.banners[0].action' },
   { image: 'al-stop', fixture: 's05-doors', open: 'alert:toolbar.primary' },

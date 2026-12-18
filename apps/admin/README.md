@@ -6,15 +6,15 @@ Open it at `/admin/` on the relay (`npm run dev` in `apps/show`). Any `?demo=<fi
 
 ## Views
 
-One view per URL hash:
+One view per URL hash. Who owns what (D633, the user's rule of 18 Dec): the Mac app owns the laptop and the night's show; Admin owns the shared data in the cloud, from any device. So Admin no longer starts the night (the console starts the rounds, Q16), nor picks or ends the Game (the Mac app's start sheet picks a Game, continues one or takes one over from the cloud, and its «Acaba la partida…» ends it, Q15); it shows which Game plays. Served by the laptop (`/admin/` on the relay), Admin is the night's Plan B for when the internet fails (Q14 b): a plain note at the top says it is the laptop's copy and that saves reach the cloud when the internet is back.
 
 | Hash | View | What it does |
 |---|---|---|
-| `#preparacio` | Setup | The edition's name and year, when prizes are revealed, the printed card types (read-only, from card-types.json), cards in play (sent with `setCardsInPlay`), rounds with their card type, card side and prize bundles (add, remove, move, "Destacat"), sponsors and logos, the schedule, and the cheat-sheet rules |
+| `#preparacio` | Setup | The edition's name and year, the repertoire the Mac app plays (`repertoire`, D633), when prizes are revealed, the printed card types (read-only, from card-types.json), cards in play (sent with `setCardsInPlay`), rounds with their card type, card side and prize bundles (add, remove, move, "Destacat"), sponsors and logos, the schedule, and the cheat-sheet rules |
 | `#json` | Import and export | Bulk import of a whole plan (paste or file) with every error and a diff, then "Substituir". Export as a download or a copy |
-| `#nit` | On the night | Show status, start (`roundIntro`) and end (`endGame`) the Game, the Winners' names and notes (`winnerInfo`), Plan B resume, the player-app settings (sent to the phones from the cloud's Admin, D227), plus a stub for cards open on phones |
+| `#nit` | On the night | Show status, the Winners' names and notes (`winnerInfo`), Plan B resume by code, which Game plays (served from the cloud, read only), the player-app settings (sent to the phones from the cloud's Admin, D227), plus a stub for cards open on phones |
 | `#comandes` | Ordering (D401, D403, D404) | The current Game's link to comandes (which comandes: «Proves» or «Producció», a new link starting at «Producció» (D502), plus «Local» with its URL where the cloud takes the local mock; the client key, event, the two card entries, on/off), checked as the cloud checks it; the saved link's environment and whether each of its secrets is set; the comandes event's name; where the Game stands for card sales and each card entry's price and availability now (D403); each entry's last sync and the next retry; «Sincronitza ara». Served from the cloud only (the link lives there); the status is read again every 15 s while the page is visible. `ordering/` |
-| `#eines` | Tools | The hook audition page, a full JSON export (the plan plus the night's data), and Shuffle seeds (stub) |
+| `#eines` | Tools | The Mac app's download, a full JSON export (the plan plus the night's data), and Shuffle seeds (stub) |
 | `#xuleta` | Cheat sheet | Printable on one A4 page ("Imprimir") |
 
 ## Layout

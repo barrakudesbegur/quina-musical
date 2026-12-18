@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_CHECKLIST, APP_PROTOCOL_VERSION, activityCommandFields, gameStand, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppView, type AppWindow } from '@quina/protocol';
+import { APP_CHECKLIST, APP_PROTOCOL_VERSION, PROTOCOL_VERSION, activityCommandFields, cloudGameOf, gameStand, newReqId, screenClientId, type AppCloudKey, type AppCommand, type AppInbound, type AppSetupStepId, type AppStartGame, type AppView, type AppWindow } from '@quina/protocol';
 import { fetchCloudGame } from '../../cloud/laptop/link.ts';
 import { runPreflight } from '../../cloud/laptop/preflight/gather.ts';
 import { CA } from '../../cloud/laptop/preflight/words.ts';
@@ -30,13 +30,13 @@ import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
 import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, tickChecklist, type Settings } from './settings.ts';
 import { CLOUD_ORIGIN, accessHeaders, cloudKeyFact, cloudVars, credentials, envLinkFile, keyAnswer, pingKey, readCloudKey, signInUrl, type Credentials, type KeyAnswer } from './cloud-key.ts';
 import { MACWIIPAIR, NEEDS_CLOUD_KEY, RUNNABLE_STEPS, runStep, type RunningStep } from './setup/run.ts';
-import { detectSetup, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
+import { detectSetup, repertoireOf, systemBluetooth, type SetupPlaces } from './setup/steps.ts';
 import { T } from './strings.ts';
 import { LINK_SILENT_MS, audioClock, failures, kindWord, levelFromDb, stateName, view } from './view.ts';
 import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
-  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputs, readCloudStats, readCurrentGame, stepToRun, toUpload,
+  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, nightRepertoire, outputs, readCloudGames, readCloudStats, readCurrentGame, stepToRun, toUpload,
   type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
@@ -65,6 +65,11 @@ export const CLOUD_BACKOFF_MAX_MS = 2 * 60_000;
  * answers: the lights that show it are only lit then, and E12's check at the start asks for it itself. Each answer is a
  * GameRoom request. */
 export const CLOUD_STATS_EVERY_MS = 60_000;
+/** The cloud's Games (/api/games, a scan of the edition's journal) are read again while stopped when its current Game
+ * changes, else at most this often: they are only the start sheet's take-over choices (D633). */
+export const CLOUD_GAMES_EVERY_MS = 10 * 60_000;
+/** The reqId of «Acaba la partida…»: the consoles name its sender by the part before the dash (as the remote's). */
+const END_GAME_REQ_PREFIX = 'App';
 /** The wait before the next cloud poll after `failures` failed ones in a row. */
 export const cloudPollDelayMs = (failures: number): number => Math.min(CLOUD_EVERY_MS * 2 ** failures, CLOUD_BACKOFF_MAX_MS);
 /** E2: a link that exits, or that E2's silence stopped, is started again after this; after each run in a row that ended
@@ -232,7 +237,11 @@ export class Supervisor {
   /** The Wii remote and the media keys (M7, wii/remote.ts): read for the supervisor's whole life. */
   private readonly wii: SupervisorRemote;
   /** Each start gets a token; a cancel or a new start makes the old one's steps stop where they are. */
-  private run = { id: 0, game: 'continue' as 'continue' | 'new' };
+  private run = { id: 0, game: 'continue' as AppStartGame };
+  /** The repertoire the show last said it serves: a crashed show's restart keeps it (D633), whatever the plan says now. */
+  private servedRepertoire: string | null = null;
+  /** When the cloud's Games were last read, and its current Game then (askCloudGames). */
+  private gamesAsked: { current: string | null; atMs: number } = { current: null, atMs: 0 };
   /** Restarts in a row that didn't work (E1's cap, E1b): one that never came up, or one that ended (a crash, a hang)
    * before it had run showStableMs with its audio clock advancing then. */
   private showFailures = 0;
@@ -307,8 +316,6 @@ export class Supervisor {
       settings,
       port: o.port ?? settings.port,
       testMode: false,
-      nightRepertoire: NIGHT_REPERTOIRE,
-      repertoires: availableRepertoires(),
       presets: readPresets(this.repo, this.root),
       setup: null as unknown as SetupFacts,
       signInUrl: signInUrl(o.cloud ?? CLOUD_ORIGIN),
@@ -317,7 +324,7 @@ export class Supervisor {
       life: { kind: 'stopped' },
       show: { child: 'off', restarts: 0, resumedAtMs: null, repertoire: null, clients: null, game: null, token: null, health: null },
       link: { child: 'off', status: null },
-      cloud: { origin: null, answer: null, downSinceMs: null },
+      cloud: { origin: null, answer: null, downSinceMs: null, games: null },
       remote: null,
       remoteRefused: false,
       sound: { devices: null, engine: null, level: null, none: false },
@@ -336,7 +343,7 @@ export class Supervisor {
     this.activity = new ActivityLog({ home: this.home, src: 'mac', log: this.log });
     this.wii = new SupervisorRemote({ backend: o.hid ?? nodeHid, log: this.log, onChange: () => this.changed(), activity: (row) => this.record(row) });
     const build = appBuild(this.repo);
-    this.record({ kind: 'app.started', ...build, node: process.version, os: os.release(), arch: process.arch, repertoire: settings.repertoire });
+    this.record({ kind: 'app.started', ...build, node: process.version, os: os.release(), arch: process.arch, repertoire: repertoireOf(LINK, availableRepertoires()).repertoire });
     const night = loadRepertoire(NIGHT_REPERTOIRE);
     this.review = new ReviewStore({
       repertoire: night,
@@ -422,7 +429,7 @@ export class Supervisor {
   }
 
   private loadSettings(): Settings {
-    return loadSettings(this.home, NIGHT_REPERTOIRE);
+    return loadSettings(this.home);
   }
 
   /** The settings in use from now on, and kept in the home; when they can't be written there (a full disk) they still
@@ -451,16 +458,24 @@ export class Supervisor {
     return path.join(this.home, 'last-game.json');
   }
 
+  /** The night's repertoire: the downloaded plan's, when this app has it (D633); null until then. */
+  private repertoire(): string | null {
+    return this.world.setup ? nightRepertoire(this.world.setup) : null;
+  }
+
   private places(): SetupPlaces {
-    const repertoire = loadRepertoire(this.world.settings.repertoire);
+    // The plan names the repertoire (D633, Q17); the app follows it, and says why when it can't.
+    const named = repertoireOf(LINK, availableRepertoires());
+    const repertoire = named.problem === null && named.repertoire ? loadRepertoire(named.repertoire) : null;
     return {
       root: this.root,
       cloudKey: cloudKeyFact(this.creds, this.keyAnswer),
       linkDir: LINK,
-      repertoire: repertoire.name,
-      roots: repertoireRoots(repertoire),
-      analysisIndex: path.join(repertoire.dataDir, 'analysis', 'index.json'),
-      cacheDir: repertoire.cacheDir,
+      repertoire: named.repertoire,
+      repertoireProblem: named.problem,
+      roots: repertoire ? repertoireRoots(repertoire) : [],
+      analysisIndex: repertoire ? path.join(repertoire.dataDir, 'analysis', 'index.json') : '',
+      cacheDir: repertoire?.cacheDir ?? '',
       applications: '/Applications',
       bluetooth: systemBluetooth,
       playable: (index) => playableSongs(index).map((s) => s.id),
@@ -475,12 +490,14 @@ export class Supervisor {
     this.world.setupFailure = null;
     for (let i = 0; i < queue.length; i += 1) {
       const step = queue[i]!;
+      // The media follow the plan's repertoire (D633): with none to fetch, the step's row says why.
+      if (step === 'media' && this.world.setup.media.problem) break;
       this.world.preparing = { step, queue: queue.slice(i + 1), progress: null };
       this.changed();
       const run = runStep(step, {
         repo: this.repo,
         node: process.execPath,
-        repertoire: this.world.settings.repertoire,
+        repertoire: this.repertoire() ?? '',
         applications: '/Applications',
         downloads: path.join(this.home, 'downloads'),
         macWiiPair: MACWIIPAIR,
@@ -523,7 +540,9 @@ export class Supervisor {
     this.world.ownGame = null;
     const resume = readJson(path.join(LINK, 'resume.json')) as { gameId?: unknown; atMs?: unknown } | null;
     this.world.manualResume = typeof resume?.gameId === 'string' && typeof resume.atMs === 'number' ? { gameId: resume.gameId, atMs: resume.atMs } : null;
-    const { name } = loadRepertoire(this.world.settings.repertoire);
+    const repertoire = this.repertoire();
+    if (!repertoire) return;
+    const { name } = loadRepertoire(repertoire);
     const dir = path.join(this.home, 'engine', name);
     if (!fs.existsSync(dir)) return;
     const own = new LocalJournal(new FileStore(dir), journalPrefix(name)).resume(Date.now(), Infinity);
@@ -536,7 +555,8 @@ export class Supervisor {
     this.creds = credentials(this.cloudKey, envLinkFile(this.repo, this.root));
     const origin = this.creds.source ? this.creds.origin : null;
     if (origin !== this.world.cloud.origin) {
-      this.world.cloud = { origin, answer: null, downSinceMs: null };
+      this.world.cloud = { origin, answer: null, downSinceMs: null, games: null };
+      this.gamesAsked = { current: null, atMs: 0 };
       this.cloudFailures = 0;
     }
     this.envHeaders = accessHeaders(this.creds);
@@ -767,6 +787,14 @@ export class Supervisor {
         if (this.world.life.kind !== 'running' || !this.world.cloud.origin) return refuse(T.ack.notNow);
         await this.restartLink();
         return done;
+      case 'endGame': {
+        // «Acaba la partida…» (D633, Q15): the show's endGame, as a console sends it, on the supervisor's relay socket.
+        if (this.world.life.kind !== 'running' || this.world.show.game?.scene === 'after') return refuse(T.ack.notNow);
+        const sent = this.relay?.send({ v: PROTOCOL_VERSION, type: 'cmd', cmd: 'endGame', reqId: newReqId(END_GAME_REQ_PREFIX) }) ?? false;
+        if (!sent) return refuse(T.ack.notNow);
+        this.record({ kind: 'game.ended', by: 'mac' });
+        return done;
+      }
       case 'retakeOver':
         if (this.world.life.kind !== 'running') return refuse(T.ack.notNow);
         await this.restartLink();
@@ -885,12 +913,6 @@ export class Supervisor {
 
   private setSetting(c: Extract<AppCommand, { cmd: 'setSetting' }>, stopped: boolean): Result {
     switch (c.key) {
-      case 'repertoire':
-        if (!stopped) return refuse(T.ack.onlyStopped);
-        if (!this.world.repertoires.includes(c.value)) return refuse(T.ack.badValue);
-        this.saveSettings({ ...this.world.settings, repertoire: c.value });
-        void this.recheck();
-        return done;
       case 'testMode':
         if (!stopped) return refuse(T.ack.onlyStopped);
         this.world.testMode = c.value === true;
@@ -1176,6 +1198,19 @@ export class Supervisor {
     };
     this.world.cloud.downSinceMs = health.ok ? null : this.world.cloud.downSinceMs ?? Date.now();
     this.changed();
+    if (ping?.ok && this.world.life.kind === 'stopped') await this.askCloudGames(origin);
+  }
+
+  /** The cloud's Games for the start sheet (D633), while stopped: when its current Game changed, or the list is old. */
+  private async askCloudGames(origin: string): Promise<void> {
+    const current = this.world.cloud.answer?.current?.gameId ?? null;
+    // Asked once per current Game and CLOUD_GAMES_EVERY_MS, answered or not (an older cloud has no list for the key).
+    if (this.gamesAsked.atMs > 0 && this.gamesAsked.current === current && Date.now() - this.gamesAsked.atMs < CLOUD_GAMES_EVERY_MS) return;
+    this.gamesAsked = { current, atMs: Date.now() };
+    const r = await getJson(`${origin}/api/games`, this.envHeaders);
+    if (this.world.cloud.origin !== origin || !r.ok) return;
+    this.world.cloud.games = readCloudGames(r.body);
+    this.changed();
   }
 
   private async pollLan(): Promise<void> {
@@ -1228,9 +1263,16 @@ export class Supervisor {
     this.world.preflight = { ...this.world.preflight, running: true };
     this.changed();
     const t0 = Date.now();
+    // The running show's repertoire, else the plan's (D633); none: the setup's media row says why, nothing to check.
+    const repertoire = this.world.show.repertoire ?? this.repertoire();
+    if (!repertoire) {
+      this.world.preflight = { ...this.world.preflight, running: false };
+      this.changed();
+      return;
+    }
     try {
       const checks = await runPreflight({
-        repertoire: this.world.settings.repertoire,
+        repertoire,
         relay: `http://127.0.0.1:${this.port()}`,
         cloud: this.world.cloud.origin,
         headers: this.envHeaders,
@@ -1301,7 +1343,7 @@ export class Supervisor {
   }
 
   /** S3: the six steps (spec §2.1), each ticked as it's done. */
-  private async startShow(game: 'continue' | 'new', takeOver: boolean): Promise<void> {
+  private async startShow(game: AppStartGame, takeOver: boolean): Promise<void> {
     // E12: another laptop's link already on the cloud → ask before taking over (/api/stats' link.online).
     if (!takeOver && this.world.cloud.origin) {
       await this.pollCloud({ stats: true });
@@ -1334,7 +1376,14 @@ export class Supervisor {
     this.setStep('keepAwake', 'done');
 
     this.setStep('show', 'running');
-    const continueGame = game === 'continue' && await this.copyCloudGame();
+    // A Game of the cloud's taken over (D633): the cloud makes it current first, so the copy below is that Game.
+    const taken = cloudGameOf(game);
+    if (taken) {
+      const refused = await this.takeCloudGame(taken);
+      if (!live()) return void this.stopProcesses();
+      if (refused) return this.failStart('show', refused);
+    }
+    const continueGame = game !== 'new' && await this.copyCloudGame();
     if (!live()) return void this.stopProcesses();
     const up = await this.startShowChild(continueGame);
     // Cancelled while the show started: it goes too.
@@ -1388,6 +1437,40 @@ export class Supervisor {
   }
 
   /**
+   * The start sheet's take-over of one of the cloud's Games (D633, Q15: Admin's manual resume moved here): `/api/resume`
+   * makes it the cloud's current Game, then `resume.json` says so as the link writes it for a take-over, newer than
+   * anything this laptop journalled, so the show resumes that Game up to the cloud's last entry (journal-store.ts
+   * chooseResume's first choice), whatever this laptop played. Null when done, else why the start stops.
+   */
+  private async takeCloudGame(gameId: string): Promise<StartFailure | null> {
+    const origin = this.world.cloud.origin;
+    if (!origin || !this.creds.source) return { kind: 'cloudGame', gameId, status: 0 };
+    let status = 0;
+    let seq: number | null = null;
+    try {
+      const res = await fetch(`${origin}/api/resume`, {
+        method: 'POST', headers: { ...this.envHeaders, 'content-type': 'application/json' }, body: JSON.stringify({ gameId }), redirect: 'manual', signal: AbortSignal.timeout(10_000),
+      });
+      status = res.status;
+      const body = (await res.json().catch(() => null)) as { ok?: unknown; seq?: unknown } | null;
+      if (res.ok && body?.ok === true && typeof body.seq === 'number') seq = body.seq;
+    } catch {
+      status = 0;
+    }
+    if (seq === null) {
+      this.log(`the cloud didn't let this laptop take Game ${gameId} over (${status || 'no answer'})`);
+      return { kind: 'cloudGame', gameId, status };
+    }
+    fs.mkdirSync(LINK, { recursive: true });
+    fs.writeFileSync(path.join(LINK, 'resume.json'), `${JSON.stringify({ gameId, seq, by: 'the Mac app', atMs: Date.now() })}\n`);
+    const answer = this.world.cloud.answer;
+    if (answer) this.world.cloud.answer = { ...answer, current: { gameId, seq } };
+    this.log(`took Game ${gameId} over from the cloud, at entry ${seq}`);
+    this.record({ kind: 'game.takenOver', gameId, seq });
+    return null;
+  }
+
+  /**
    * «Continua la partida»: the cloud's current Game into the link's folder before the show boots, since the engine picks
    * its Game there once, as it boots. True when the cloud said it has one, copied or not: then the show resumes the later
    * of it and this laptop's, or doesn't start. False with no cloud, or no Game in it: the show starts as ever.
@@ -1424,11 +1507,14 @@ export class Supervisor {
     const output = chosenOutput(this.world);
     // A running show's new process (E1's restart, a test mode's new Game) continues it: «En marxa fa …» keeps its start.
     const life = this.world.life;
+    // A running show's new process keeps its repertoire; a start takes the plan's (D633).
+    const repertoire = (life.kind === 'running' ? this.world.show.repertoire ?? this.servedRepertoire : null) ?? this.repertoire();
+    if (!repertoire) return { kind: 'showExited', code: null, line: T.setupDetail.mediaNoRepertoire };
     const show = ShowProcess.start({
       repo: this.repo,
       home: this.home,
       args: {
-        port, repertoire: this.world.settings.repertoire, test: this.world.testMode, fresh, continueGame, sink: this.sinkArg(), deviceLatencyMs: output.device?.streamLatencyMs ?? 0,
+        port, repertoire, test: this.world.testMode, fresh, continueGame, sink: this.sinkArg(), deviceLatencyMs: output.device?.streamLatencyMs ?? 0,
         ...(life.kind === 'running' ? { startedAtMs: life.sinceMs } : {}),
       },
     });
@@ -1458,6 +1544,7 @@ export class Supervisor {
     this.world.port = ready.port;
     this.freshPending = ready.freshPending;
     this.world.show = { ...this.world.show, child: 'up', repertoire: ready.repertoire, token: ready.token };
+    this.servedRepertoire = ready.repertoire;
     this.relay?.stop();
     this.relay = new RelayClient(`ws://127.0.0.1:${ready.port}/ws`, () => this.onRelay(), (line) => this.log(line));
     this.wii.use(this.relay);

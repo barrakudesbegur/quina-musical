@@ -1,7 +1,7 @@
 // The World: every fact the supervisor knows, as plain data. view.ts derives the whole AppView from it (a pure
 // function), so each state of the app is a World, and the fixtures are Worlds (fixtures/worlds.ts). The supervisor's
 // runtime (supervisor.ts) only gathers facts into the World and runs commands; it never builds a word for the screen.
-import type { AppAudioDevice, AppAudioTransport, AppDisplay, AppSetupStepId, AppWindow, GameStand, RemoteStatus, RoundKind, ShowScene, ShowStatus } from '@quina/protocol';
+import type { AppAudioDevice, AppAudioTransport, AppDisplay, AppSetupStepId, AppStartGame, AppWindow, GameStand, RemoteStatus, RoundKind, ShowScene, ShowStatus } from '@quina/protocol';
 import type { Settings } from './settings.ts';
 
 /** A preflight row, as apps/cloud/laptop/preflight/checks.ts gives it. */
@@ -20,13 +20,18 @@ export type SetupFact =
    * it), or a developer's `.env.link` (`file`); none: `missing`, or an `incomplete` `.env.link`. */
   | { step: 'cloudKey'; done: boolean; source: 'key' | 'file' | null; cloudHost: string | null; by: string | null; problem: 'missing' | 'incomplete' | 'refused' | null }
   /** Against the media manifest by size (the preflight hashes them); `songsWithoutAudio`: playable songs whose
-   * decoded audio isn't there (E11, even with every listed file present). */
-  | { step: 'media'; done: boolean; files: number; missing: number; bytes: number; missingBytes: number; hasReference: boolean; songsWithoutAudio: number }
+   * decoded audio isn't there (E11, even with every listed file present). The repertoire is the downloaded plan's
+   * (D633); `problem`: there is no plan yet, it names none, or this app lacks that repertoire (never done then). */
+  | { step: 'media'; done: boolean; repertoire: string | null; problem: RepertoireProblem | null; files: number; missing: number; bytes: number; missingBytes: number; hasReference: boolean; songsWithoutAudio: number }
   /** The plan, and its images in the link's copy (plan-media.ts planMediaGaps): `images` the plan names, `imagesMissing`
    * of them not here, `jxlMissing` without their JPEG XL here nor known to be absent from the cloud. Only the plan
    * decides `done`: a missing logo never keeps the show from starting. */
-  | { step: 'plan'; done: boolean; title: string | null; rounds: number | null; edition: string | null; images: number; imagesMissing: number; jxlMissing: number }
+  | { step: 'plan'; done: boolean; title: string | null; rounds: number | null; edition: string | null; repertoire: string | null; images: number; imagesMissing: number; jxlMissing: number }
   | { step: 'remotePairing'; done: boolean };
+
+/** Why the media can't be checked or fetched (D633): no plan downloaded yet, a plan that names no repertoire, or one
+ * this app's copy of data/repertoires doesn't have (an older app). */
+export type RepertoireProblem = 'noPlan' | 'noRepertoire' | 'unknownRepertoire';
 
 export type SetupFacts = { [K in AppSetupStepId]: Extract<SetupFact, { step: K }> };
 
@@ -52,6 +57,8 @@ export type StartFailure =
   /** «Continua la partida» with a Game in the cloud, and nothing to resume (night/ipc.ts NOTHING_TO_CONTINUE_EXIT). */
   | { kind: 'nothingToContinue' }
   | { kind: 'noOutput'; name: string | null }
+  /** The start sheet's take-over (D633): /api/resume refused that Game (`status`), or the cloud didn't answer (0). */
+  | { kind: 'cloudGame'; gameId: string; status: number }
   | { kind: 'caffeinate'; message: string };
 
 export type Life =
@@ -147,6 +154,27 @@ export interface CloudFacts {
   };
   /** Since when it hasn't answered, or null. */
   downSinceMs: number | null;
+  /** The cloud's Games (`/api/games`, newest first), read while the show is stopped for the start sheet's take-over
+   * choices (D633), or null before the first answer. */
+  games: CloudGameRow[] | null;
+}
+
+/** One of the cloud's Games, as `/api/games` lists it. */
+export interface CloudGameRow {
+  gameId: string;
+  seq: number;
+  lastAtMs: number;
+  /** The rounds it started. */
+  rounds: number;
+  current: boolean;
+}
+
+/** `/api/games`' list; malformed rows are skipped, a malformed answer is none. */
+export function readCloudGames(body: unknown): CloudGameRow[] | null {
+  if (!isObject(body) || !Array.isArray(body.games)) return null;
+  return body.games.flatMap((g): CloudGameRow[] => (isObject(g) && typeof g.gameId === 'string' && g.gameId && isCount(g.seq) && isCount(g.lastAtMs)
+    ? [{ gameId: g.gameId, seq: g.seq, lastAtMs: g.lastAtMs, rounds: isCount(g.rounds) ? g.rounds : 0, current: g.current === true }]
+    : []));
 }
 
 /** The write breaker: tripped when something in the cloud wrote far past a night's busiest minute (a loop), so the
@@ -244,10 +272,6 @@ export interface World {
   port: number;
   /** Test mode for this launch (off at every launch, D356). */
   testMode: boolean;
-  /** The night's repertoire name (NIGHT_REPERTOIRE), to name another one only when it differs. */
-  nightRepertoire: string;
-  /** The repertoires data/repertoires has. */
-  repertoires: string[];
   presets: ProjectorPreset[];
   setup: SetupFacts;
   /** Where «Vincula amb el núvol» signs in (cloud-key.ts signInUrl): at CLOUD_ORIGIN, or a verify run's --cloud. */
@@ -274,10 +298,10 @@ export interface World {
   lastGame: LastGame | null;
   /** This laptop's own Game as the engine's journal has it (what it would resume by itself), read while stopped. */
   ownGame: GameStand | null;
-  /** Admin's manual resume as the link left it (data/link/resume.json), or null. */
+  /** A taken-over Game as the link or the start sheet left it (data/link/resume.json), or null. */
   manualResume: { gameId: string; atMs: number } | null;
   /** The take-over question at the start (E12), or null. */
-  takeOver: { game: 'continue' | 'new' } | null;
+  takeOver: { game: AppStartGame } | null;
   windows: AppWindow[];
   /** «Cançons»: the review pages and their saves (D630). */
   review: ReviewFacts;
@@ -357,8 +381,13 @@ export function chosenOutput(w: Pick<World, 'settings' | 'sound'>): { device: Ou
 
 /** The required setup steps (the remote's are optional: the Console does everything the remote does). */
 export const REQUIRED_STEPS: readonly AppSetupStepId[] = ['disk', 'cloudKey', 'media', 'plan'];
-/** The steps the app does itself, in «Prepara aquest portàtil»'s order; the media and the plan need the cloud key first. */
-export const APP_STEPS: readonly AppSetupStepId[] = ['disk', 'macWiiPair', 'media', 'plan'];
+/** The steps the app does itself, in «Prepara aquest portàtil»'s order; the plan and the media need the cloud key first,
+ * and the media the plan (it names the repertoire, D633). */
+export const APP_STEPS: readonly AppSetupStepId[] = ['disk', 'macWiiPair', 'plan', 'media'];
+
+/** The night's repertoire (D633): the one the downloaded plan names, when this app has it; else null (the media step
+ * says why). */
+export const nightRepertoire = (setup: SetupFacts): string | null => (setup.media.problem === null ? setup.media.repertoire : null);
 /** The steps by hand (D362). */
 export const HAND_STEPS: readonly AppSetupStepId[] = ['cloudKey', 'remotePairing'];
 

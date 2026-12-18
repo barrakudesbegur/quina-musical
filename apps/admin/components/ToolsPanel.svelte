@@ -1,4 +1,4 @@
-<!-- Tools: the hook audition page, the Mac app's download (D379), the full JSON export (plan + the night's data,
+<!-- Tools: the Mac app's download (D379; the hooks' review lives in its «Cançons», D633), the full JSON export (plan + the night's data,
      PRIVATE), and the Shuffle seeds (a stub until Admin can read the Game journal). -->
 <script lang="ts">
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
@@ -18,12 +18,6 @@
     downloadText(exportFileName(plan.edition, 'complet', now), toJson(data));
   }
 </script>
-
-<section class="panel surface tools-audition" aria-labelledby="audition-title">
-  <h2 class="panel__title" id="audition-title">{S.tools.auditionTitle}</h2>
-  <p class="panel__help">{S.tools.auditionHelp}</p>
-  <p><a href={MANAGE_CONFIG.auditionUrl} target="_blank" rel="noopener">{S.tools.auditionLink}</a></p>
-</section>
 
 <section class="panel surface tools-mac-app" aria-labelledby="mac-app-title">
   <h2 class="panel__title" id="mac-app-title">{S.tools.macAppTitle}</h2>

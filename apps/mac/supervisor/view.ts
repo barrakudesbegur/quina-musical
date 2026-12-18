@@ -12,7 +12,7 @@ import { ENGINE } from '../../show/engine/src/config.ts';
 import { T, gb, percent, roundName, songsCounted, ago } from './strings.ts';
 import { lagFromCalibration, screenDelayMs, screenLag, soundMs } from './screens.ts';
 import {
-  APP_STEPS, HAND_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, outputKind, outputs, stepToRun,
+  APP_STEPS, HAND_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, nightRepertoire, outputKind, outputs, stepToRun,
   toUpload, type CheckFact, type CloudWrites, type OutputEntry, type ShowGame, type StepRun, type World,
 } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
@@ -210,10 +210,12 @@ function showLight(w: World): LightRead {
       banners: [{ id: 'e1b', level: 'fail', title: T.banner.e1b, detail: T.banner.e1bDetail, action: button(T.banner.e1bAction, cmd({ cmd: 'restartShow' }), { style: 'prominent' }) }],
     };
   }
-  if (s.repertoire !== w.settings.repertoire) {
+  // The plan named another repertoire since the show started (D633: the plan names it).
+  const wanted = nightRepertoire(w.setup);
+  if (wanted !== null && s.repertoire !== wanted) {
     return {
       level: 'fail', message: T.light.showWrong(s.repertoire), short: T.menuShort.showWrong(s.repertoire),
-      banners: [{ id: 'e11b', level: 'fail', title: T.banner.e11wrong(s.repertoire, w.settings.repertoire), detail: T.banner.e11wrongDetail, action: null }],
+      banners: [{ id: 'e11b', level: 'fail', title: T.banner.e11wrong(s.repertoire, wanted), detail: T.banner.e11wrongDetail, action: null }],
     };
   }
   const read: LightRead = s.health?.memoryOver
@@ -455,9 +457,13 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
     case 'media':
       if (running && p?.progress) {
         detail = d.mediaProgress(gb(p.progress.doneBytes), gb(p.progress.totalBytes), p.progress.etaS === null ? null : p.progress.etaS * 1000);
-      } else if (f.done) detail = d.mediaDone(gb(f.bytes));
+      } else if (f.problem === 'noPlan') detail = d.mediaNoPlan;
+      else if (f.problem === 'noRepertoire') detail = d.mediaNoRepertoire;
+      else if (f.problem === 'unknownRepertoire') detail = d.mediaUnknownRepertoire(f.repertoire ?? '?');
+      else if (f.done) detail = d.mediaDone(f.repertoire ?? '?', gb(f.bytes));
       else detail = f.hasReference && f.missing < f.files ? d.mediaSome(f.missing, gb(f.missingBytes)) : d.mediaMissing;
-      if (!f.done) btn = step(T.setupButtons.media, cloudKey);
+      // The media follow the plan's repertoire (D633): no button until the plan names one this app has.
+      if (!f.done && !f.problem) btn = step(T.setupButtons.media, cloudKey);
       break;
     case 'plan':
       detail = !f.done || !f.title ? d.planMissing
@@ -472,7 +478,7 @@ function setupStep(w: World, id: AppSetupStepId): AppStep {
       break;
   }
   if (queued) {
-    detail = (id === 'plan' && p?.queue.includes('media')) || (id === 'plan' && p?.step === 'media') ? d.afterMedia : detail;
+    detail = id === 'media' && (p?.step === 'plan' || p?.queue.includes('plan')) ? d.afterPlan : detail;
     if (!HAND_STEPS.includes(id)) btn = null;
   }
   if (running) btn = null;
@@ -497,6 +503,7 @@ function startStepDetail(w: World, id: (typeof START_STEPS)[number], run: StepRu
       case 'nothingToContinue': return T.startFailure.nothingToContinue;
       case 'noOutput': return T.startFailure.noOutput(why.name);
       case 'caffeinate': return T.startFailure.caffeinate;
+      case 'cloudGame': return T.startFailure.cloudGame(why.status);
     }
   }
   if (run === 'pending') return '';
@@ -613,12 +620,15 @@ function estat(w: World, s: AppStateName, banners: AppBanner[], lights: AppLight
       : why.kind === 'showSlow' ? T.startFailure.showSlowNote
       : why.kind === 'noOutput' ? T.startFailure.noOutputNote
       : why.kind === 'nothingToContinue' ? T.startFailure.nothingToContinueNote
+      : why.kind === 'cloudGame' ? T.startFailure.cloudGameNote
       : why.message;
   }
   const buttons: AppButton[] = s === 'notSetUp' ? [button(T.prepare, cmd({ cmd: 'prepare' }), { style: 'prominent' }), button(T.recheck, cmd({ cmd: 'recheck' }))]
     : s === 'preparing' ? [button(T.stopPreparing, cmd({ cmd: 'stopPreparing' }))]
     : s === 'needsHand' ? [button(T.recheck, cmd({ cmd: 'recheck' }))]
     : s === 'startFailed' ? [button(T.common.cancel, cmd({ cmd: 'cancelStart' }))]
+    // D633, Q15: the Mac app ends the Game (Admin's «Acabar» moved here); none once the night has ended.
+    : running && s !== 'end' ? [button(T.endGameEllipsis, cmd({ cmd: 'endGame' }, alert(T.alerts.endGame, T.alerts.endGameMessage, T.alerts.endGameConfirm, { destructive: true, critical: true })))]
     : s === 'stoppingStuck' ? [button(T.stopAnywayEllipsis, cmd({ cmd: 'stop', force: true }, alert(T.alerts.stopAnyway, T.alerts.stopAnywayMessage(w.life.kind === 'stopping' ? w.life.uploads?.left ?? 0 : 0), T.alerts.stopAnywayConfirm)))]
     : [];
   const since = running && w.life.kind === 'running' ? T.since(w.nowMs - w.life.sinceMs) : null;
@@ -650,13 +660,20 @@ function gameSection(w: World, s: AppStateName): NonNullable<AppEstat['game']> {
   return {
     title: T.game.title,
     rows: [
-      { label: T.game.repertoire, value: w.settings.repertoire },
+      { label: T.game.repertoire, value: repertoireLine(w) },
       { label: T.game.plan, value: plan.done && plan.title ? T.game.planLine(plan.title, plan.rounds ?? 0, edition) : T.game.noPlan },
       { label: T.game.local, value: local },
       { label: T.game.cloud, value: cloudGame(w) },
     ],
     footer: s === 'readyAfterGame' ? T.game.footerAsk : null,
   };
+}
+
+/** The night's repertoire, as the plan names it (D633), or why there is none. */
+function repertoireLine(w: World): string {
+  const m = w.setup.media;
+  if (m.problem === 'unknownRepertoire') return T.game.repertoireUnknown(m.repertoire ?? '?');
+  return m.repertoire ?? (m.problem === 'noRepertoire' ? T.game.repertoireNone : T.game.noPlan);
 }
 
 const localGameId = (w: World): string | null => w.link.status?.gameId ?? (w.life.kind === 'stopped' ? w.ownGame?.gameId : null) ?? w.lastGame?.gameId ?? null;
@@ -686,6 +703,9 @@ function continued(w: World): GameStand | null {
 const describeStand = (g: GameStand, w: World): string =>
   describeGame({ ...g, round: g.round ?? { number: 0, kind: 'normal' }, status: 'idle', paused: false, held: false, audioStalled: false, roundsInPlan: w.setup.plan.rounds });
 
+/** The cloud's other Games the start sheet offers to take over (D633), newest first. */
+const CLOUD_GAMES_IN_SHEET = 4;
+
 function startSheet(w: World): AppStartSheet | null {
   const current = w.cloud.answer?.ok ? w.cloud.answer.current : null;
   if (!w.lastGame && !current) return null;
@@ -695,12 +715,19 @@ function startSheet(w: World): AppStartSheet | null {
   const old = game !== null && w.nowMs - game.atMs > ENGINE.resumeWithinMs;
   const place = game ? T.startSheet.stands(describeStand(game, w), w.nowMs - game.atMs) : null;
   const how = differs ? T.startSheet.continueLatest : !w.ownGame && !w.lastGame ? T.startSheet.cloudOnly : null;
+  // D633, Q15: the one place that picks the Game also takes over another of the cloud's (Admin's manual resume, moved):
+  // every cloud Game but the one «Continua la partida» already resumes.
+  const others = (w.cloud.answer?.ok ? w.cloud.games ?? [] : [])
+    .filter((g) => g.gameId !== game?.gameId)
+    .slice(0, CLOUD_GAMES_IN_SHEET)
+    .map((g) => ({ game: `cloud:${g.gameId}` as const, title: T.startSheet.cloudGame(w.nowMs - g.lastAtMs), detail: T.startSheet.cloudGameDetail(g.rounds, g.gameId) }));
   return {
     title: T.startSheet.title,
     label: T.startSheet.label,
     options: [
       { game: 'continue', title: T.startSheet.continue, detail: [place, how].filter(Boolean).join('\n') || (w.lastGame ? describeGame(w.lastGame) : T.startSheet.cloudOnly) },
       { game: 'new', title: T.startSheet.fresh, detail: T.startSheet.freshDetail },
+      ...others,
     ],
     selected: old ? 'new' : 'continue',
     warning: differs ? T.startSheet.cloudDiffers : null,
@@ -747,7 +774,7 @@ function adreces(w: World, s: AppStateName): AppAdreces {
       {
         title: T.addresses.admin, footer: T.addresses.footer,
         rows: [
-          address('adminLaptop', T.addresses.adminLaptop, `${localBase(w)}/admin/#nit`, ['admin', 'laptop'], { enabled: running, open: { do: 'url', url: `${localBase(w)}/admin/#nit` } }),
+          address('adminLaptop', T.addresses.adminLaptop, `${localBase(w)}/admin/#nit`, ['admin', 'laptop'], { note: T.addresses.adminLaptopNote, enabled: running, open: { do: 'url', url: `${localBase(w)}/admin/#nit` } }),
           address('adminOnline', T.addresses.adminOnline, online('/admin/'), ['admin', 'online'], { enabled: Boolean(origin), open: { do: 'url', url: online('/admin/') } }),
         ],
       },
@@ -1011,11 +1038,6 @@ function settings(w: World, s: AppStateName): AppSettings {
   const h = host(w.cloud.origin);
   const k = w.setup.cloudKey;
   return {
-    repertoire: {
-      label: t.repertoire, selected: w.settings.repertoire, enabled: stopped,
-      sections: [{ title: null, options: w.repertoires.map((r) => ({ id: r, title: r, enabled: true, action: cmd({ cmd: 'setSetting', key: 'repertoire', value: r }) })) }],
-      extra: [],
-    },
     toggles: [
       { id: 'laptopOnly', title: t.laptopOnly, value: w.settings.laptopOnly, enabled: true },
       { id: 'openScreensAtStart', title: t.openScreens, value: w.settings.openScreensAtStart, enabled: true },

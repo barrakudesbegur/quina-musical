@@ -22,6 +22,12 @@ export function duration(ms: number): string {
 /** «ara», «fa 3 min», «fa 1 h 12 min». */
 export const ago = (ms: number): string => (ms < 60_000 ? 'ara' : `fa ${duration(ms)}`);
 
+/** As ago, in days past a day: «fa 5 dies» (a rehearsal in the start sheet, D633). */
+const agoDays = (ms: number): string => {
+  const days = Math.floor(ms / 86_400_000);
+  return days < 1 ? ago(ms) : days === 1 ? 'fa 1 dia' : `fa ${days} dies`;
+};
+
 export const roundName = (n: number, kind: RoundKind): string => (kind === 'desgraciat' ? 'Quina del Desgraciat' : `Quina ${n}`);
 /** A restarted show (E1) comes back where its journal was: in a round in Pausa (D366), else in that scene. */
 const inRound = (says: string) => ({ roundStart: says, play: says, check: says, celebration: says });
@@ -65,6 +71,8 @@ export const T = {
   recheck: 'Torna a comprovar',
   stopPreparing: 'Atura la preparació',
   stopAnywayEllipsis: 'Atura igualment…',
+  /** D633, Q15: the Mac app ends the Game (it was Admin's «Acabar la Quina Musical»). */
+  endGameEllipsis: 'Acaba la partida…',
   testModeLine: 'Mode proves: la consola diu «Proves». Mai la nit.',
   testModeSuffix: ' · Mode proves',
   since: (ms: number) => `En marxa fa ${duration(ms)}`,
@@ -119,12 +127,16 @@ export const T = {
     cloudKeyMissing: "Inicia la sessió amb el compte de Barrakudes, el mateix que l'Admin. Només cal un cop per portàtil.",
     cloudKeyIncomplete: "El fitxer .env.link no és complet. Inicia la sessió amb el compte de Barrakudes, el mateix que l'Admin. Només cal un cop per portàtil.",
     cloudKeyRefused: "El núvol ja no accepta la clau d'aquest portàtil. Torna a iniciar la sessió.",
-    mediaDone: (size: string) => `${size} GB · coincideixen amb el manifest.`,
+    mediaDone: (repertoire: string, size: string) => `Repertori ${repertoire} · ${size} GB · coincideixen amb el manifest.`,
+    /** D633: the plan names the repertoire; the media wait for it. */
+    mediaNoPlan: 'Després del pla de la nit: diu quin repertori cal.',
+    mediaNoRepertoire: "El pla de la nit no diu quin repertori fa servir. Poseu-lo a l'Admin (Preparació › Repertori).",
+    mediaUnknownRepertoire: (repertoire: string) => `Aquesta versió de l'app no té el repertori ${repertoire}. Actualitzeu l'app.`,
     mediaMissing: 'Uns 7 GB. Si es talla, continua on era.',
     mediaSome: (n: number, size: string) => `Falten ${n} fitxers (${size} GB). Si es talla, continua on era.`,
     mediaProgress: (done: string, total: string, etaMs: number | null) =>
       `${done} de ${total} GB${etaMs === null ? '' : etaMs < 60_000 ? " · queda menys d'1 min" : ` · queden uns ${duration(etaMs)}`}`,
-    afterMedia: 'Després dels fitxers.',
+    afterPlan: 'Després del pla de la nit.',
     planDone: (title: string, rounds: number) => `${title} · ${rounds} quines.`,
     planImagesMissing: (title: string, rounds: number, n: number) => `${title} · ${rounds} quines · falten ${n} ${n === 1 ? 'logo o imatge' : 'logos o imatges'}.`,
     planJxlMissing: (title: string, rounds: number, n: number) => `${title} · ${rounds} quines · ${n} sense la versió JPEG XL.`,
@@ -173,6 +185,9 @@ export const T = {
     noOutputNote: 'Connecteu-la o trieu-ne una altra a So, i torneu-ho a provar.',
     nothingToContinue: "No s'ha pogut recuperar la partida del núvol.",
     nothingToContinueNote: "No s'ha pogut recuperar la partida del núvol. Torna-ho a provar, o «Cancel·la» i «Partida nova» per començar de zero.",
+    /** The start sheet's take-over of a cloud's Game (D633): /api/resume refused it, or didn't answer. */
+    cloudGame: (status: number) => (status ? `El núvol no ha deixat agafar la partida (error ${status}).` : 'El núvol no ha respost.'),
+    cloudGameNote: "No s'ha pogut agafar la partida del núvol. Torneu-ho a provar amb internet, o «Cancel·la» i trieu-ne una altra.",
     caffeinate: "No s'ha pogut mantenir el portàtil despert.",
   },
   stopSteps: { uploads: '', show: 'Show', screens: 'Pantalles locals', keepAwake: 'Portàtil despert' } satisfies Record<StopStepId, string>,
@@ -339,7 +354,7 @@ export const T = {
     imagesJxl: (n: number) => `${n} ${n === 1 ? 'logo o imatge' : 'logos o imatges'} sense la versió JPEG XL.`,
     imagesJxlDetail: 'El projector mostra el PNG, que és la mateixa imatge.',
     e11wrong: (served: string, wanted: string) => `El show serveix el repertori ${served}, no el ${wanted}.`,
-    e11wrongDetail: 'Atureu el show, trieu el repertori a Configuració i torneu a engegar.',
+    e11wrongDetail: "El pla de la nit ha canviat de repertori. Atureu el show i torneu a engegar.",
     e13: 'Cap consola connectada.',
     e13Detail: 'Obriu la consola a la tauleta: Adreces › Consola a la tauleta › QR.',
     e13laptop: 'Cap consola connectada, i és sense tauleta.',
@@ -362,7 +377,10 @@ export const T = {
     cloudOther: (seq: number) => `Una altra: ${seq} entrades`,
     cloudUnknown: 'No se sap: sense núvol',
     endLine: (rounds: number | null) => (rounds ? `Final de la nit · ${rounds} quines jugades` : 'Final de la nit'),
-    footerAsk: 'En engegar, trieu «Continua la partida» o «Partida nova».',
+    footerAsk: 'En engegar, trieu «Continua la partida», «Partida nova» o una partida del núvol.',
+    /** D633: the repertoire is the plan's; none, or one this app lacks. */
+    repertoireNone: 'Cap: el pla de la nit no en diu cap',
+    repertoireUnknown: (repertoire: string) => `${repertoire}: aquesta app no el té`,
   },
 
   // ---- sheets and alerts -----------------------------------------------------------------------------------------
@@ -378,6 +396,9 @@ export const T = {
     continueLatest: "Continua l'última partida jugada, d'aquest portàtil o del núvol.",
     /** The Game «Continua la partida» resumes, and when it was last played. */
     stands: (place: string, agoMs: number) => `${place} · ${ago(agoMs)}`,
+    /** One of the cloud's other Games, taken over (D633, Q15: Admin's «Fes-la servir al portàtil» moved here). */
+    cloudGame: (agoMs: number) => `Partida del núvol · ${agoDays(agoMs)}`,
+    cloudGameDetail: (rounds: number, gameId: string) => `${rounds === 1 ? '1 quina' : `${rounds} quines`} · ${gameId}. Aquest portàtil la continua on la va deixar el núvol.`,
     confirm: 'Engegar',
   },
   stopMessage: "La música s'atura i les pantalles es queden sense show. La partida es desa: en tornar a engegar, continua a l'última cançó comptada.",
@@ -394,6 +415,10 @@ export const T = {
     takeOver: 'Un altre portàtil porta la partida',
     takeOverMessage: "El seu enllaç està connectat al núvol. Si agafeu el relleu, aquest portàtil porta la partida i l'altre deixa de pujar res.",
     takeOverConfirm: 'Agafa el relleu',
+    /** «Acaba la partida…» (D633, Q15): the Mac app ends the Game. */
+    endGame: 'Acabar la partida?',
+    endGameMessage: 'Les pantalles passen al final de la nit, amb els agraïments. Si ha estat un error, es desfà presentant la quina següent des de la consola.',
+    endGameConfirm: 'Acaba la partida',
     retake: 'Tornar a agafar el relleu?',
     retakeMessage: "Aquest portàtil tornarà a portar la partida i l'altre deixarà de pujar res.",
     outputChange: "Canviar la sortida enmig d'una quina?",
@@ -475,7 +500,9 @@ export const T = {
     tablet: 'Consola a la tauleta',
     laptop: 'Consola en aquest portàtil',
     online: 'Consola en línia',
-    adminLaptop: 'Admin en aquest portàtil',
+    /** Q14 (b): the laptop's Admin is the night's Plan B, for when the internet fails. */
+    adminLaptop: 'Admin sense internet',
+    adminLaptopNote: "La còpia d'aquest portàtil, per si cau internet. Els canvis arriben al núvol quan torna.",
     adminOnline: 'Admin en línia',
     noNetwork: 'Sense xarxa',
     noNetworkNote: "Sense xarxa: connecteu el portàtil al punt d'accés del mòbil (amb només l'USB, la tauleta no hi pot entrar).",
@@ -636,12 +663,11 @@ export const T = {
 
   // ---- Configuració (§2.9) ---------------------------------------------------------------------------------------
   settings: {
-    repertoire: 'Repertori',
     laptopOnly: 'Sense tauleta: la consola en aquest portàtil',
     openScreens: 'Obre les pantalles locals en engegar',
     openAtLogin: "Obre l'app en iniciar la sessió",
     footerStopped: "Sense tauleta, l'engegada també obre la consola en aquest portàtil i les comprovacions no la demanen.",
-    footerRunning: 'El repertori i el mode proves només es canvien amb el show aturat.',
+    footerRunning: 'El mode proves només es canvia amb el show aturat.',
     testMode: 'Mode proves',
     testModeFooter: "Per assajar a casa: la consola diu «Proves». Només amb el show aturat; es desactiva cada cop que s'obre l'app. Mai la nit.",
     cloud: 'Núvol',

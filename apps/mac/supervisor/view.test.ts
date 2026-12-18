@@ -32,7 +32,7 @@ describe('S1–S11 (spec §3)', () => {
     const [auto, hand] = v.estat.steps;
     assert.equal(auto!.title, "Ho fa l'app");
     // The app carries its engine, packages and pages (D381): only what this laptop still needs.
-    assert.deepEqual(auto!.steps.map((s) => s.name), ['Espai al disc', 'MacWiiPair', 'Fitxers del repertori', 'Pla de la nit']);
+    assert.deepEqual(auto!.steps.map((s) => s.name), ['Espai al disc', 'MacWiiPair', 'Pla de la nit', 'Fitxers del repertori'], 'the plan first: it names the repertoire (D633)');
     assert.equal(hand!.title, 'A mà');
     assert.deepEqual(hand!.steps.map((s) => [s.name, s.state, s.button?.title]), [
       ['Vinculació amb el núvol', 'needsYou', 'Vincula amb el núvol'],
@@ -42,8 +42,9 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(hand!.steps[0]!.detail, "Inicia la sessió amb el compte de Barrakudes, el mateix que l'Admin. Només cal un cop per portàtil.");
     assert.deepEqual(hand!.steps[0]!.button!.action, { do: 'signIn', url: 'https://quina.barrakudesbegur.org/api/laptop/key', failed: "No s'ha pogut vincular amb el núvol. Torna-ho a provar." });
     assert.equal(v.estat.signInAgain, null);
-    // The media and the plan need the link's token first.
-    assert.equal(auto!.steps.find((s) => s.id === 'media')!.button!.enabled, false);
+    // The plan and the media need the link's token first; the media the plan too (it names the repertoire, D633).
+    assert.equal(auto!.steps.find((s) => s.id === 'plan')!.button!.enabled, false);
+    assert.equal(auto!.steps.find((s) => s.id === 'media')!.button, null);
     assert.equal(menuItem(v, 'Falten 4 passos: «Prepara aquest portàtil»')?.enabled, true);
     assert.equal(menuItem(v, 'Engegar el show')?.enabled, false);
     assert.equal(menuItem(v, 'Comprova-ho tot')?.enabled, false);
@@ -58,7 +59,10 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(media.state, 'running');
     assert.equal(media.detail, '3,1 de 7,2 GB · queden uns 6 min');
     assert.ok(media.progress !== null && Math.abs(media.progress - 3.1 / 7.2) < 1e-9);
-    assert.equal(v.estat.steps[0]!.steps.find((s) => s.id === 'plan')!.detail, 'Després dels fitxers.');
+    assert.equal(v.estat.steps[0]!.steps.find((s) => s.id === 'plan')!.detail, 'Quina Musical 2026 · 6 quines.');
+    const queuedWorld = WORLDS['s01b-preparing']!();
+    queuedWorld.preparing = { step: 'plan', queue: ['media'], progress: null };
+    assert.equal(view(queuedWorld).estat.steps[0]!.steps.find((s) => s.id === 'media')!.detail, 'Després del pla de la nit.');
     assert.deepEqual(v.estat.header.buttons.map((b) => b.title), ['Atura la preparació']);
     assert.equal(v.icon.badge, 'busy');
   });
@@ -247,7 +251,7 @@ describe('S1–S11 (spec §3)', () => {
     const v = V('s11-ready-after-game');
     assert.equal(v.code, 'S11');
     assert.equal(v.estat.header.title, 'Preparat');
-    assert.equal(v.estat.game!.footer, 'En engegar, trieu «Continua la partida» o «Partida nova».');
+    assert.equal(v.estat.game!.footer, 'En engegar, trieu «Continua la partida», «Partida nova» o una partida del núvol.');
     assert.deepEqual(v.toolbar.primary.action, { do: 'sheet', sheet: { sheet: 'start' } });
     const sheet = v.sheets.start!;
     assert.deepEqual(sheet.options.map((o) => [o.title, o.detail]), [
@@ -259,6 +263,40 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(differs.selected, 'continue');
     assert.equal(differs.options[0]!.detail, "Quina 6 · En joc · 23 cançons comptades · fa 3 min\nContinua l'última partida jugada, d'aquest portàtil o del núvol.");
     assert.equal(differs.warning, "El núvol té una altra partida que aquest portàtil. Si substituïu l'altre portàtil: «Continua la partida». Per començar la nit: «Partida nova».");
+  });
+
+  test("the start sheet takes over the cloud's other Games (D633, Q15: Admin's manual resume, moved); never the one «Continua» resumes", () => {
+    const sheet = V('sh-start-cloud-games').sheets.start!;
+    assert.deepEqual(sheet.options.map((o) => [o.game, o.title]), [
+      ['continue', 'Continua la partida'],
+      ['new', 'Partida nova'],
+      ['cloud:g-2026-12-22-assaig', 'Partida del núvol · fa 5 dies'],
+      ['cloud:g-2026-12-20-proves', 'Partida del núvol · fa 7 dies'],
+    ]);
+    assert.equal(sheet.options[3]!.detail, "1 quina · g-2026-12-20-proves. Aquest portàtil la continua on la va deixar el núvol.");
+    assert.equal(sheet.selected, 'continue');
+    // This laptop's own Game is the one «Continua» resumes: the cloud's night Game is offered to take over.
+    const own = WORLDS['sh-start-cloud-games']!();
+    own.ownGame!.atMs = own.nowMs - 60_000;
+    assert.deepEqual(view(own).sheets.start!.options.slice(2).map((o) => o.game), ['cloud:g-2026-12-27-r2x9', 'cloud:g-2026-12-22-assaig', 'cloud:g-2026-12-20-proves']);
+    // No cloud answer: none.
+    const offline = WORLDS['sh-start-cloud-games']!();
+    offline.cloud.answer!.ok = false;
+    assert.deepEqual(view(offline).sheets.start!.options.map((o) => o.game), ['continue', 'new']);
+    // The cloud refused the take-over: the start stops and says so.
+    const refused = V('s04c-cloud-game-refused');
+    assert.equal(refused.estat.steps[0]!.steps.find((x) => x.id === 'show')!.detail, 'El núvol no ha deixat agafar la partida (error 404).');
+    assert.equal(refused.estat.header.note, "No s'ha pogut agafar la partida del núvol. Torneu-ho a provar amb internet, o «Cancel·la» i trieu-ne una altra.");
+  });
+
+  test('«Acaba la partida…» (D633, Q15): the Mac app ends the Game, with a critical alert; not once the night has ended', () => {
+    const b = V('s06-round').estat.header.buttons;
+    assert.deepEqual(b.map((x) => x.title), ['Acaba la partida…']);
+    assert.deepEqual(b[0]!.action.do === 'cmd' && b[0]!.action.cmd, { cmd: 'endGame' });
+    const confirm = confirmOf(b[0]!.action)!;
+    assert.deepEqual([confirm.title, confirm.confirm, confirm.destructive, confirm.critical], ['Acabar la partida?', 'Acaba la partida', true, true]);
+    for (const name of ['s05-doors', 's08-break', 's07a-pause']) assert.deepEqual(V(name).estat.header.buttons.map((x) => x.title), ['Acaba la partida…'], name);
+    for (const name of ['s09-end', 's02-ready', 's11-ready-after-game']) assert.ok(!V(name).estat.header.buttons.some((x) => x.title === 'Acaba la partida…'), name);
   });
 
   test('the start sheet names the Game the engine will resume (chooseResume), and only when it can tell', () => {
@@ -608,6 +646,9 @@ describe('the panes', () => {
       ['adminLaptop', 'gearshape', 'laptopcomputer'],
       ['adminOnline', 'gearshape', 'globe'],
     ]);
+    // Q14 (b): the laptop's Admin is the night's Plan B without internet, and says so.
+    const admin = v.adreces.sections[1]!.rows[0]!;
+    assert.deepEqual([admin.title, admin.note], ['Admin sense internet', "La còpia d'aquest portàtil, per si cau internet. Els canvis arriben al núvol quan torna."]);
     assert.deepEqual(screen(v, 1).addresses.map((r) => [r.id, r.pageSymbol, r.placeSymbol]), [
       ['screen-1-local', 'display', 'laptopcomputer'],
       ['screen-1-online', 'display', 'globe'],
@@ -662,12 +703,11 @@ describe('the panes', () => {
     assert.equal(V('p-cancons-port-taken').cancons!.pages.footer, "No s'han pogut obrir: el port 5178 l'ocupa un altre programa.");
   });
 
-  test('Configuració: the repertoire and the test mode only while stopped', () => {
-    assert.equal(V('s02-ready').settings.repertoire.enabled, true);
+  test('Configuració: the test mode only while stopped; no repertoire (D633: the plan names it)', () => {
+    assert.ok(!('repertoire' in V('s02-ready').settings));
     assert.equal(V('s02-ready').settings.testMode.toggle.enabled, true);
-    assert.equal(V('s05-doors').settings.repertoire.enabled, false);
     assert.equal(V('s05-doors').settings.testMode.toggle.enabled, false);
-    assert.equal(V('s05-doors').settings.footer, 'El repertori i el mode proves només es canvien amb el show aturat.');
+    assert.equal(V('s05-doors').settings.footer, 'El mode proves només es canvia amb el show aturat.');
     assert.deepEqual(V('s02-ready').settings.cloud.rows.map((r) => r.value), ['quina.barrakudesbegur.org', 'Vinculat per organitzacio@barrakudesbegur.org']);
   });
 
@@ -800,6 +840,23 @@ describe('the show process wired (M8a)', () => {
     assert.deepEqual([light(v, 'show').level, light(v, 'show').message], ['warn', 'Memòria alta']);
   });
 
+  test("the repertoire is the plan's (D633, Q17): the media wait for the plan, and say so when it names none or one this app lacks", () => {
+    const media = (v: AppView) => v.estat.steps[0]!.steps.find((x) => x.id === 'media')!;
+    assert.deepEqual([media(V('s01a-not-set-up')).detail, media(V('s01a-not-set-up')).button], ['Després del pla de la nit: diu quin repertori cal.', null]);
+    const none = V('s01d-plan-no-repertoire');
+    assert.equal(none.code, 'S1');
+    assert.deepEqual([media(none).detail, media(none).button], ["El pla de la nit no diu quin repertori fa servir. Poseu-lo a l'Admin (Preparació › Repertori).", null]);
+    const unknown = V('s01e-repertoire-unknown');
+    assert.deepEqual([media(unknown).detail, media(unknown).button], ["Aquesta versió de l'app no té el repertori 2027. Actualitzeu l'app.", null]);
+    assert.equal(media(V('s01c-needs-hand')).detail, 'Repertori 2026 · 7,2 GB · coincideixen amb el manifest.');
+    // Estat's Game section names it too.
+    const row = (v: AppView) => v.estat.game?.rows.find((r) => r.label === 'Repertori')?.value;
+    assert.equal(row(V('s02-ready')), '2026');
+    // A plan changed to another repertoire while the show plays: E11b.
+    const changed = W('s06-round', (w) => { w.setup.media.repertoire = 'default'; });
+    assert.equal(changed.estat.banners.find((b) => b.id === 'e11b')?.title, 'El show serveix el repertori 2026, no el default.');
+  });
+
   test('Pantalles: a delay changed during a Spin waits for the next one', () => {
     const v = W('s06-round', (w) => { w.screens = w.screens.map((s) => (s.n === 2 ? { ...s, pendingDelay: true } : s)); });
     assert.equal(screen(v, 2).total.pending, "S'aplica al proper gir");
@@ -807,7 +864,7 @@ describe('the show process wired (M8a)', () => {
   });
 
   test('S1: a step running, then failed, says so on its row; the media bar says what is left', () => {
-    const running = W('s01b-preparing', (w) => { w.preparing = { step: 'media', queue: ['plan'], progress: { doneBytes: 3.1e9, totalBytes: 7.2e9, etaS: 360 } }; w.setup.media.done = true; });
+    const running = W('s01b-preparing', (w) => { w.preparing = { step: 'media', queue: [], progress: { doneBytes: 3.1e9, totalBytes: 7.2e9, etaS: 360 } }; w.setup.media.done = true; });
     const media = running.estat.steps[0]!.steps.find((x) => x.id === 'media')!;
     assert.deepEqual([media.state, media.detail, media.progress?.toFixed(2)], ['running', '3,1 de 7,2 GB · queden uns 6 min', '0.43']);
     const failed = W('s01a-not-set-up', (w) => { w.setupFailure = { step: 'macWiiPair', message: 'MacWiiPair: HTTP 503' }; });

@@ -2,7 +2,7 @@
 // «Sense tauleta», opening the screens at the start, opening the app at login, the relay's port, and «Preparació»'s ticks
 // (F1) until the show stops. The test mode is not kept: it's off at every launch (D356). A missing file
 // gives the defaults; an unreadable one is moved aside and settings.json.bak (the file before the last save) loads instead
-// (kept-file.ts, D631); every value read is checked.
+// (kept-file.ts, D631); every value read is checked. The repertoire is no setting: the plan names it (D633).
 import path from 'node:path';
 import { APP_CHECKLIST, type AppAudioTransport, type AppChecklistId } from '@quina/protocol';
 import { readKept, writeKept, type Log } from './kept-file.ts';
@@ -24,7 +24,6 @@ export interface ScreenSetting {
 
 export interface Settings {
   v: 1;
-  repertoire: string;
   screens: ScreenSetting[];
   /** The output device chosen in So, or null: the system's default. The name is what finds it (CoreAudio and the show
    * process both list it by name); `uid` is the show process's id for it when last seen (its `--sink`); the name and
@@ -44,10 +43,9 @@ export interface Settings {
 export const DEFAULT_PORT = 5174;
 export const DEFAULT_DISTANCE_M = 12;
 
-export function defaultSettings(repertoire: string): Settings {
+export function defaultSettings(): Settings {
   return {
     v: 1,
-    repertoire,
     screens: [{ n: 1, name: 'Projector 1', where: 'local', displayId: null, preset: null, lagMs: 0, distanceM: DEFAULT_DISTANCE_M }],
     output: null,
     laptopOnly: false,
@@ -76,9 +74,10 @@ function readScreen(value: unknown): ScreenSetting | null {
   };
 }
 
-/** The settings file read and checked: whatever is missing or wrong takes its default. */
-export function parseSettings(json: unknown, repertoire: string): Settings {
-  const d = defaultSettings(repertoire);
+/** The settings file read and checked: whatever is missing or wrong takes its default. The repertoire a file from
+ * before D633 names is dropped: the plan names it now. */
+export function parseSettings(json: unknown): Settings {
+  const d = defaultSettings();
   if (!json || typeof json !== 'object') return d;
   const s = json as Record<string, unknown>;
   const screens = Array.isArray(s.screens) ? s.screens.map(readScreen).filter((x): x is ScreenSetting => x !== null) : [];
@@ -86,7 +85,6 @@ export function parseSettings(json: unknown, repertoire: string): Settings {
   const o = s.output as Record<string, unknown> | null | undefined;
   return {
     v: 1,
-    repertoire: typeof s.repertoire === 'string' && /^[\w.-]+$/.test(s.repertoire) ? s.repertoire : d.repertoire,
     screens: unique.length ? unique : d.screens,
     output: o && typeof o.uid === 'string' && typeof o.name === 'string'
       ? { uid: o.uid, name: o.name, transport: TRANSPORTS.includes(o.transport as AppAudioTransport) ? (o.transport as AppAudioTransport) : 'unknown' }
@@ -103,9 +101,9 @@ export const settingsFile = (home: string): string => path.join(home, 'settings.
 
 const isObject = (json: unknown): boolean => Boolean(json) && typeof json === 'object' && !Array.isArray(json);
 
-export function loadSettings(home: string, repertoire: string, log?: Log): Settings {
+export function loadSettings(home: string, log?: Log): Settings {
   const json = readKept(settingsFile(home), isObject, log);
-  return json === undefined ? defaultSettings(repertoire) : parseSettings(json, repertoire);
+  return json === undefined ? defaultSettings() : parseSettings(json);
 }
 
 /** Written atomically (a temp file, then a rename), private to this user; the file before it kept as settings.json.bak. */

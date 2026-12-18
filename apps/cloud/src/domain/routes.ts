@@ -52,10 +52,16 @@ export const ROUTES: Readonly<Record<string, Route>> = Object.freeze({
    */
   '/api/media': { name: 'upload', websocket: false, access: ANYONE_SIGNED_IN, methods: ['GET', 'POST'] },
   /** The whole edition as JSON: every Game's journal and record (admins). */
-  /** The edition's Games (rehearsals, the night), newest first: Admin's resume picker. */
-  '/api/games': { name: 'games', websocket: false, access: PEOPLE, methods: GET },
-  /** Admin's manual resume: `{ gameId }` becomes current and its journal goes to the laptop. */
-  '/api/resume': { name: 'resume', websocket: false, access: PEOPLE, methods: ['POST'] },
+  /**
+   * The edition's Games (rehearsals, the night), newest first: the Mac app's start sheet lists them (D633), Admin shows
+   * which one plays. The laptop's token too.
+   */
+  '/api/games': { name: 'games', websocket: false, access: ANYONE_SIGNED_IN, methods: GET },
+  /**
+   * Taking a Game over: `{ gameId }` becomes current and its journal goes to the laptop. The Mac app's start sheet sends
+   * it with the laptop's token, before its show starts (D633: one place picks the Game); an organizer may too.
+   */
+  '/api/resume': { name: 'resume', websocket: false, access: ANYONE_SIGNED_IN, methods: ['POST'] },
   /** Phones following the feed now, and the card numbers they follow (anonymous): Admin's "cards opened on phones". */
   '/api/phones': { name: 'phones', websocket: false, access: PEOPLE, methods: GET },
   /** Admin's banner to every phone: `{ notice: string | null }`, sent (PUT) or read back as phones have it (GET). */

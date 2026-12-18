@@ -69,14 +69,14 @@ test("a broken file that can't be moved aside is never saved over", { skip: proc
 
 test('settings.json: a damaged file loads the last good one, not the defaults', () => {
   const h = scratch();
-  const first = { ...defaultSettings('2026'), port: 5991 };
+  const first = { ...defaultSettings(), port: 5991 };
   saveSettings(h, first);
   saveSettings(h, { ...first, port: 5992 });
   fs.writeFileSync(settingsFile(h), '{ "v": 1, "port": 59');
   const lines: string[] = [];
-  assert.equal(loadSettings(h, '2026', quiet(lines)).port, 5991);
+  assert.equal(loadSettings(h, quiet(lines)).port, 5991);
   assert.ok(fs.readdirSync(h).some((f) => /^settings\.broken-.+\.json$/.test(f)));
-  assert.deepEqual(loadSettings(scratch(), '2026', () => {}), defaultSettings('2026'), 'no file and no .bak: the defaults');
+  assert.deepEqual(loadSettings(scratch(), () => {}), defaultSettings(), 'no file and no .bak: the defaults');
 });
 
 test("the laptop's projector presets: a damaged file loads its .bak, and a new preset is added to that, not to an empty list", () => {

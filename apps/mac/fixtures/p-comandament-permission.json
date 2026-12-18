@@ -88,7 +88,28 @@
         "testModeLine": null,
         "note": "Per començar la nit: «Començar la nit» a la consola.",
         "since": "En marxa fa 25 min",
-        "buttons": []
+        "buttons": [
+          {
+            "title": "Acaba la partida…",
+            "enabled": true,
+            "style": "plain",
+            "symbol": null,
+            "action": {
+              "do": "cmd",
+              "cmd": {
+                "cmd": "endGame"
+              },
+              "confirm": {
+                "title": "Acabar la partida?",
+                "message": "Les pantalles passen al final de la nit, amb els agraïments. Si ha estat un error, es desfà presentant la quina següent des de la consola.",
+                "confirm": "Acaba la partida",
+                "cancel": "Cancel·la",
+                "destructive": true,
+                "critical": true
+              }
+            }
+          }
+        ]
       },
       "banners": [],
       "steps": [],
@@ -1187,9 +1208,9 @@
           "rows": [
             {
               "id": "adminLaptop",
-              "title": "Admin en aquest portàtil",
+              "title": "Admin sense internet",
               "url": "http://localhost:5174/admin/#nit",
-              "note": null,
+              "note": "La còpia d'aquest portàtil, per si cau internet. Els canvis arriben al núvol quan torna.",
               "pageSymbol": "gearshape",
               "placeSymbol": "laptopcomputer",
               "open": {
@@ -1222,7 +1243,7 @@
                   "sheet": {
                     "sheet": "qr",
                     "qr": {
-                      "title": "Admin en aquest portàtil",
+                      "title": "Admin sense internet",
                       "url": "http://localhost:5174/admin/#nit",
                       "note": null
                     }
@@ -1892,45 +1913,6 @@
       }
     },
     "settings": {
-      "repertoire": {
-        "label": "Repertori",
-        "selected": "2026",
-        "enabled": false,
-        "sections": [
-          {
-            "title": null,
-            "options": [
-              {
-                "id": "2026",
-                "title": "2026",
-                "enabled": true,
-                "action": {
-                  "do": "cmd",
-                  "cmd": {
-                    "cmd": "setSetting",
-                    "key": "repertoire",
-                    "value": "2026"
-                  }
-                }
-              },
-              {
-                "id": "default",
-                "title": "default",
-                "enabled": true,
-                "action": {
-                  "do": "cmd",
-                  "cmd": {
-                    "cmd": "setSetting",
-                    "key": "repertoire",
-                    "value": "default"
-                  }
-                }
-              }
-            ]
-          }
-        ],
-        "extra": []
-      },
       "toggles": [
         {
           "id": "laptopOnly",
@@ -1951,7 +1933,7 @@
           "enabled": true
         }
       ],
-      "footer": "El repertori i el mode proves només es canvien amb el show aturat.",
+      "footer": "El mode proves només es canvia amb el show aturat.",
       "testMode": {
         "toggle": {
           "id": "testMode",

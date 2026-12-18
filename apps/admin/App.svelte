@@ -26,7 +26,7 @@
   import JsonImport from './components/JsonImport.svelte';
   import JsonExport from './components/JsonExport.svelte';
   import PlanHistory from './components/PlanHistory.svelte';
-  import GameControls from './components/GameControls.svelte';
+  import GameStatus from './components/GameStatus.svelte';
   import ManualResume from './components/ManualResume.svelte';
   import WinnersList from './components/WinnersList.svelte';
   import PhoneCards from './components/PhoneCards.svelte';
@@ -77,6 +77,11 @@
     </ul>
   </nav>
 
+  <!-- Q14 (b): served by the laptop, Admin is the night's Plan B without internet (D633). -->
+  {#if session.store.kind === 'relay'}
+    <p class="manage__laptop notice no-print" role="note">{S.laptopCopy}</p>
+  {/if}
+
   {#if session.external}
     <div class="manage__conflict notice notice--warn no-print" role="alert">
       <p>{S.save.conflict}</p>
@@ -124,7 +129,7 @@
       <JsonExport {session} />
       {#if session.store.kind === 'cloud'}<PlanHistory {session} />{/if}
     {:else if route === 'nit'}
-      <GameControls {show} {commands} plan={session.current} />
+      <GameStatus {show} plan={session.current} />
       <WinnersList {show} {commands} plan={session.current} {catalog} />
       <ManualResume {show} {commands} {catalog} plan={session.current} cloud={session.store.kind === 'cloud'} />
       <PhoneCards />
@@ -145,6 +150,9 @@
     margin: var(--space-3) var(--space-4) 0;
     display: grid;
     gap: var(--space-2);
+  }
+  .manage__laptop {
+    margin: var(--space-3) var(--space-4) 0;
   }
   .manage__loading {
     display: grid;

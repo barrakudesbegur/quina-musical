@@ -11,7 +11,6 @@ struct ConfiguracioPane: View {
     Form {
       UpdatesSection(updates: v.updates, cancel: v.common.cancel, store: store)
       Section {
-        ViewPicker(picker: s.repertoire, store: store)
         ForEach(s.toggles) { t in SettingToggle(toggle: t, store: store) }
       } footer: {
         Text(s.footer).foregroundStyle(.secondary)

@@ -86,7 +86,7 @@ test("«Preparació»'s ticks (F1): saved as they're ticked, refused while the s
     assert.equal(life(), 'running', 'reattached to the show');
     assert.deepEqual(await sup.command({ cmd: 'checklist', item: 'reach', done: true }), { ok: true, message: null });
     assert.deepEqual(await sup.command({ cmd: 'checklist', item: 'hotspot', done: true }), { ok: true, message: null });
-    assert.deepEqual(loadSettings(s.home, '2026').checklist, ['hotspot', 'reach'], 'in settings.json at once');
+    assert.deepEqual(loadSettings(s.home).checklist, ['hotspot', 'reach'], 'in settings.json at once');
     const bogus = { cmd: 'checklist', item: 'bogus', done: true } as unknown as Parameters<Supervisor['command']>[0];
     assert.equal((await sup.command(bogus)).ok, false);
     assert.deepEqual(await sup.command({ cmd: 'stop', force: true }), { ok: true, message: null });
@@ -94,10 +94,10 @@ test("«Preparació»'s ticks (F1): saved as they're ticked, refused while the s
     assert.equal((await sup.command({ cmd: 'checklist', item: 'charger', done: true })).ok, false, 'not while it stops');
     for (let t = 0; t < 100 && life() !== 'stopped'; t += 1) await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(life(), 'stopped');
-    assert.deepEqual(loadSettings(s.home, '2026').checklist, [], 'the next night starts with them to do');
+    assert.deepEqual(loadSettings(s.home).checklist, [], 'the next night starts with them to do');
     // Ticked while stopped: kept for the next start.
     assert.deepEqual(await sup.command({ cmd: 'checklist', item: 'charger', done: true }), { ok: true, message: null });
-    assert.deepEqual(loadSettings(s.home, '2026').checklist, ['charger']);
+    assert.deepEqual(loadSettings(s.home).checklist, ['charger']);
   } finally {
     await sup.shutdown('replaced');
     const pid = runningShowPid(s.home);

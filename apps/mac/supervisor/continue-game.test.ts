@@ -33,12 +33,27 @@ const NIGHT = [
 ];
 
 /** The fake cloud, on the Game NIGHT unless `current` says not; `answers: false`: its /ws/show opens and says nothing. */
-async function fakeCloud(o: { current?: boolean; answers?: boolean } = {}) {
+async function fakeCloud(o: { current?: boolean; answers?: boolean; resume?: number } = {}) {
   const hellos: unknown[] = [];
-  const current = o.current === false ? null : { gameId: 'g-night', seq: 2 };
+  /** The take-overs asked (POST /api/resume): the Game, and the laptop's token as it was sent. */
+  const resumes: { gameId: unknown; clientId: unknown }[] = [];
+  let current = o.current === false ? null : { gameId: 'g-night', seq: 2 };
   const server = http.createServer((req, res) => {
-    const json = (body: unknown) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    const json = (body: unknown, status = 200) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     const { pathname } = new URL(req.url ?? '/', 'http://x');
+    if (pathname === '/api/resume' && req.method === 'POST') {
+      let body = '';
+      req.on('data', (c: Buffer) => (body += String(c)));
+      req.on('end', () => {
+        const gameId = (JSON.parse(body) as { gameId?: unknown }).gameId;
+        resumes.push({ gameId, clientId: req.headers['cf-access-client-id'] });
+        // As the GameRoom: the Game becomes current (here, the night's journal stands for it).
+        if (o.resume) return json({ ok: false, error: 'no such Game' }, o.resume);
+        current = { gameId: 'g-night', seq: 2 };
+        json({ ok: true, gameId, seq: 2, laptopOnline: false });
+      });
+      return;
+    }
     if (pathname === '/api/health') return json({ ok: true, edition: '26' });
     if (pathname === '/api/ping') return json({ nowMs: Date.now(), edition: '26', current });
     if (pathname === '/api/stats') return json({ today: { shares: {}, level: 'pass' }, link: { online: false } });
@@ -55,7 +70,7 @@ async function fakeCloud(o: { current?: boolean; answers?: boolean } = {}) {
   }));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
-    port: (server.address() as AddressInfo).port, hellos,
+    port: (server.address() as AddressInfo).port, hellos, resumes,
     close: async () => {
       for (const ws of sockets.clients) ws.terminate();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -66,11 +81,13 @@ async function fakeCloud(o: { current?: boolean; answers?: boolean } = {}) {
 /** Starts the show on a laptop whose link folder is empty; what the show found as it started, and how long it took. */
 async function start(cloudPort: number, command: Extract<AppCommand, { cmd: 'start' }>, relayPort: number, waits: object = {}, before?: (s: { home: string; repo: string }) => void) {
   for (const f of fs.readdirSync(LINK_DIR)) fs.rmSync(path.join(LINK_DIR, f), { recursive: true });
+  // The downloaded plan names the night's repertoire (D633).
+  fs.writeFileSync(path.join(LINK_DIR, 'cloud-plan.json'), JSON.stringify({ savedAtMs: 1, plan: { title: 'Q', rounds: [1], repertoire: '2026' } }));
   const s = scratch();
   const found = path.join(s.base, 'found.json');
   fs.writeFileSync(path.join(s.repo, 'apps/show/night/main.ts'), `import seeFs from 'node:fs';
 const seen = (f) => { try { return seeFs.readFileSync(${JSON.stringify(LINK_DIR)} + '/' + f, 'utf8'); } catch { return null; } };
-seeFs.writeFileSync(${JSON.stringify(found)}, JSON.stringify({ args: process.argv.slice(2), current: seen('current'), journal: seen('journal/g-night.jsonl') }));
+seeFs.writeFileSync(${JSON.stringify(found)}, JSON.stringify({ args: process.argv.slice(2), current: seen('current'), journal: seen('journal/g-night.jsonl'), resume: seen('resume.json') }));
 ${FAKE_SHOW}`);
   fs.mkdirSync(path.join(s.repo, 'apps/cloud/laptop'), { recursive: true });
   fs.writeFileSync(path.join(s.repo, 'apps/cloud/laptop/main.ts'), 'setInterval(() => {}, 1000);\n');
@@ -89,7 +106,7 @@ ${FAKE_SHOW}`);
     assert.ok(await until(() => fs.existsSync(found), 20_000), `the show starts\n${lines.join('\n')}`);
     const ms = Date.now() - t0;
     await until(() => world.life.kind === 'startFailed', before ? 5000 : 100);
-    return { ms, lines, ownGame, life: world.life, ...(JSON.parse(fs.readFileSync(found, 'utf8')) as { args: string[]; current: string | null; journal: string | null }) };
+    return { ms, lines, ownGame, life: world.life, ...(JSON.parse(fs.readFileSync(found, 'utf8')) as { args: string[]; current: string | null; journal: string | null; resume: string | null }) };
   } finally {
     // As «Cancel·la»: the start goes no further (it would start the link after this).
     await sup.command({ cmd: 'cancelStart' });
@@ -162,6 +179,49 @@ test('no internet, no Game in the cloud, and «Partida nova»: the show starts a
     assert.deepEqual(cloud.hellos, []);
   } finally {
     await empty.close();
+    await cloud.close();
+  }
+});
+
+test("the start sheet's take-over of a cloud's Game (D633): the cloud makes it current, resume.json names it, the show continues it", { timeout: 60_000 }, async () => {
+  const cloud = await fakeCloud({ current: false });
+  try {
+    const r = await start(cloud.port, { cmd: 'start', game: 'cloud:g-night', takeOver: false }, 5977);
+    assert.deepEqual(cloud.resumes, [{ gameId: 'g-night', clientId: 'test.access' }], "asked once, with the laptop's token");
+    const resume = JSON.parse(r.resume ?? 'null') as { gameId: string; seq: number; atMs: number } | null;
+    assert.deepEqual([resume?.gameId, resume?.seq], ['g-night', 2]);
+    assert.ok(resume && Date.now() - resume.atMs < 60_000, "newer than anything this laptop journalled: chooseResume's first choice");
+    assert.equal(r.current, 'g-night');
+    assert.ok(r.args.includes('--continue') && !r.args.includes('--fresh'), r.args.join(' '));
+  } finally {
+    await cloud.close();
+  }
+});
+
+test('a take-over the cloud refuses stops the start before the show, and says so', { timeout: 60_000 }, async () => {
+  const cloud = await fakeCloud({ resume: 404 });
+  const LINK_FILE = path.join(LINK_DIR, 'resume.json');
+  try {
+    for (const f of fs.readdirSync(LINK_DIR)) fs.rmSync(path.join(LINK_DIR, f), { recursive: true });
+    fs.writeFileSync(path.join(LINK_DIR, 'cloud-plan.json'), JSON.stringify({ savedAtMs: 1, plan: { title: 'Q', rounds: [1], repertoire: '2026' } }));
+    const s = scratch();
+    fs.mkdirSync(path.join(s.repo, 'apps/cloud'), { recursive: true });
+    fs.writeFileSync(path.join(s.repo, 'apps/cloud/.env.link'), `QUINA_CLOUD_URL=ws://127.0.0.1:${cloud.port}/ws/show\nCF_ACCESS_CLIENT_ID=test.access\nCF_ACCESS_CLIENT_SECRET=test-secret\n`);
+    const sup = new Supervisor({ home: s.home, repo: s.repo, root: path.join(s.base, 'root'), port: 5978, log: () => {}, onExit: () => {}, hid: async () => new FakeHid() });
+    try {
+      await sup.start(async () => ({ clients: () => [], broadcast: () => {}, close: async () => {} }));
+      const { world } = sup as unknown as { world: World };
+      await (sup as unknown as { startShow(game: string, takeOver: boolean): Promise<void> }).startShow('cloud:g-gone', false);
+      assert.ok(world.life.kind === 'startFailed', world.life.kind);
+      assert.deepEqual([world.life.failed, world.life.why], ['show', { kind: 'cloudGame', gameId: 'g-gone', status: 404 }]);
+      assert.equal(fs.existsSync(LINK_FILE), false, 'no resume.json: nothing to resume from');
+      assert.equal(world.show.child, 'off', 'the show never started');
+    } finally {
+      await sup.command({ cmd: 'cancelStart' });
+      await sup.shutdown('quit');
+      s.done();
+    }
+  } finally {
     await cloud.close();
   }
 });
