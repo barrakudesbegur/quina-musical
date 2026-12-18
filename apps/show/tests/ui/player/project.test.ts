@@ -432,3 +432,41 @@ test('DevRelayFeed over a relay socket: the engine\'s states reach the player as
   assert.ok(scenes.includes('before'));
   feed.stop();
 });
+
+test("Horari's timetable as the cloud sends it: only its public part, its rows at once, a moved forecast at most every 30 s", () => {
+  const MIN = 60_000;
+  const withNight = (night: unknown, interval: unknown = null) => {
+    const s = secretState();
+    return { ...s, interval, schedule: { ...s.schedule, night } } as unknown as ShowState;
+  };
+  const night = (starts: [number, number][], endMs: number) => ({
+    targetEndMs: SECRET.roundEnd,
+    steeredEndMs: SECRET.completeSince,
+    steer: { paceFactor: 0.85, breakSec: 120 },
+    public: { rounds: starts.map(([number, startMs]) => ({ number, startMs, hint: SECRET.hook })), endMs },
+  });
+  // An older engine (the fixtures'): no timetable at all, and the key stays out.
+  assert.equal('schedule' in projected(), false);
+  const p = new PublicProjector();
+  p.ingest(withNight(night([[5, NOW + 10 * MIN], [6, NOW + 30 * MIN]], NOW + 100 * MIN)), NOW);
+  const first = p.project(ctx);
+  assert.deepEqual(first.schedule, { rounds: [{ number: 5, startMs: NOW + 10 * MIN }, { number: 6, startMs: NOW + 30 * MIN }], endMs: NOW + 100 * MIN });
+  const { values } = walk(first);
+  for (const v of SECRET_VALUES) assert.ok(!values.has(v), `leaked ${String(v)}`);
+  assert.equal(JSON.stringify(first).includes('steer'), false, "never Auto's steer");
+  // Two minutes later in the forecast, 10 s after: held back; 30 s after: it goes.
+  const moved = withNight(night([[5, NOW + 12 * MIN], [6, NOW + 32 * MIN]], NOW + 102 * MIN));
+  p.ingest(moved, NOW + 10_000);
+  assert.equal(p.project(ctx).schedule?.endMs, NOW + 100 * MIN);
+  p.ingest(moved, NOW + 30_000);
+  assert.equal(p.project(ctx).schedule?.endMs, NOW + 102 * MIN);
+  // Round 5 started: at once.
+  p.ingest(withNight(night([[6, NOW + 32 * MIN + 5000]], NOW + 102 * MIN)), NOW + 31_000);
+  assert.deepEqual(p.project(ctx).schedule?.rounds, [{ number: 6, startMs: NOW + 32 * MIN + 5000 }]);
+  // A Break beginning: at once, even a few seconds' change.
+  p.ingest(withNight(night([[6, NOW + 32 * MIN + 9000]], NOW + 102 * MIN), { sinceMs: NOW, nextRound: 6, guideEndMs: NOW + 3 * MIN }), NOW + 32_000);
+  assert.equal(p.project(ctx).schedule?.rounds[0].startMs, NOW + 32 * MIN + 9000);
+  // The night over: none.
+  p.ingest(withNight(null), NOW + 33_000);
+  assert.equal(p.project(ctx).schedule, null);
+});

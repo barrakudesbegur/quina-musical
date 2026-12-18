@@ -40,6 +40,10 @@ test('a hello, an upload, a ping and the forwarded events pass', () => {
     // The Break's start (Q38): the phones' ring empties from it; an older engine's state (above) has none.
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: { sinceMs: 3, nextRound: 4, guideEndMs: 9 }, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9 }, transition: null, suspense: null, outOfPlay: null, round: { number: 3, ended: true } } },
+    // Horari's timetable (NightSchedule): an older engine's state (above) has no `night`; null without a planned start.
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9, night: null }, transition: null, suspense: null } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9, night: { targetEndMs: 9, steeredEndMs: 9, steer: null, public: { rounds: [{ number: 5, startMs: 3 }], endMs: 9 } } }, transition: null, suspense: null } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9, night: { targetEndMs: 9, steeredEndMs: 9, steer: { paceFactor: 0.9, breakSec: 120 }, public: { rounds: [], endMs: 9 } } }, transition: null, suspense: null } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.clients', clients: [] } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'claim.opened', claim: {} } },
     // The cloud's projector pages' (M6): the drum's snapshot, a calibration click, the supervisor's screens and «Identifica».
@@ -82,6 +86,11 @@ test('anything malformed, an unknown event type, or the journal as an event, is 
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: 5, interval: null, schedule: { gameEndMs: 9 } } },
     // A Break's start that isn't a time.
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: { sinceMs: '3', nextRound: 4, guideEndMs: 9 }, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
+    // A night's timetable without its public part, a round without a start, an end that isn't a time.
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9, night: { targetEndMs: 9 } }, transition: null, suspense: null } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9, night: { public: { rounds: [{ number: 5 }], endMs: 9 } } }, transition: null, suspense: null } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9, night: { public: { rounds: [], endMs: '9' } } }, transition: null, suspense: null } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 9, night: { public: { rounds: {}, endMs: 9 } } }, transition: null, suspense: null } },
     // Pausa says whether phones show it (D135).
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'state', pause: { sinceMs: 3 }, interval: null, schedule: { gameEndMs: 9 }, transition: null, suspense: null } },
     // The timed Check is gone (step 2).

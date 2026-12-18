@@ -6,16 +6,23 @@
 // public samples, `heat.sample`), `roundEndMs`, a Check's steps before its verdict, a claim's details, or winners' names.
 // A Spin does carry its landing song from its start (`targetId`, D277 for U206): phones reveal it only at `landAtMs`.
 // Of the Game's settings, only `announceWins` (the phones' LÍNIA!/QUINA!); of the engine's state, besides the pause,
-// Interval and Game end, only the beat of the song heard (`beat`, never the incoming song's before its Spin's
+// Interval, Game end and Horari's timetable (`schedule.night.public`: never Auto's steer or the target), only the beat of the song heard (`beat`, never the incoming song's before its Spin's
 // transition.scheduled).
 // Times arrive on the laptop's clock and leave on the cloud's (`toCloudMs`).
 import type { GamePlan, GameRecord, JournalEntry, JournalSettings, ShowEvent, ShowState } from '@quina/protocol';
-import { BREAK_GUIDE_SEC, DEFAULT_SIDE, breakSecAfter, defaultCardType, roundGameEnd, type PublicBeat, type PublicChange, type PublicInterval, type PublicRound, type PublicSpin, type PublicState } from '@quina/protocol';
+import { BREAK_GUIDE_SEC, DEFAULT_SIDE, PUBLIC_FEED, breakSecAfter, defaultCardType, roundGameEnd, scheduleToSend, type PublicBeat, type PublicChange, type PublicInterval, type PublicRound, type PublicSchedule, type PublicSpin, type PublicState } from '@quina/protocol';
 import { CLOUD } from '../config.ts';
 
 export interface ProjectionContext {
   /** A laptop-clock epoch ms on the cloud's clock. */
   toCloudMs(laptopMs: number): number;
+  /**
+   * For Horari's timetable (`schedule`, scheduleToSend): the cloud's clock now and when phones last got a `schedule`
+   * change (null: not since the GameRoom woke). Without them (a Game rebuilt from its journal, which has no timetable),
+   * a moved forecast isn't held back.
+   */
+  nowMs?: number;
+  scheduleSentAtMs?: number | null;
 }
 
 /**
@@ -209,7 +216,7 @@ export function projectEvent(state: PublicState, event: ShowEvent, ctx: Projecti
 }
 
 /**
- * From the engine's full state, only the pause, the Interval, the Game's end, rounded, and the beat; and the Spin
+ * From the engine's full state, only the pause, the Interval, the Game's end, rounded, Horari's timetable, and the beat; and the Spin
  * stops when the engine has nothing in flight (Panic and a new round end a Spin without `transition.cancelled`).
  * Their times are compared within CLOUD.timeResendMs (`sameTime`), so the clock offset's steps don't re-send them.
  */
@@ -234,8 +241,30 @@ function projectState(state: PublicState, show: ShowState, ctx: ProjectionContex
   }
   const gameEndMs = roundGameEnd(ctx.toCloudMs(show.schedule.gameEndMs));
   if (gameEndMs !== state.gameEndMs) changes.push({ kind: 'gameEnd', gameEndMs });
+  // A Break beginning or ending, or the presenters moving its end (F31), sends Horari's new timetable with it.
+  const breakMoved =
+    (interval?.nextRound ?? null) !== (state.interval?.nextRound ?? null) ||
+    (interval !== null && state.interval != null && Math.abs(interval.guideEndMs - state.interval.guideEndMs) >= PUBLIC_FEED.scheduleMoveMs);
+  changes.push(...scheduleChange(state, show, ctx, breakMoved));
   changes.push(...beatChange(state, show, ctx));
   return changes;
+}
+
+/**
+ * Horari's timetable (the engine's `schedule.night.public`: its forecast with Auto's steer, the user, 18 Dec 2026) on the cloud's
+ * clock, when scheduleToSend says phones need it: its rows' changes at once, a moved forecast at most every
+ * PUBLIC_FEED.scheduleEveryMs. Each change is a stored snapshot row and a message to every phone. An older engine
+ * (no `night`) sends nothing: phones keep walking their own forecast.
+ */
+function scheduleChange(state: PublicState, show: ShowState, ctx: ProjectionContext, urgent: boolean): PublicChange[] {
+  const night = show.schedule.night;
+  if (night === undefined) return [];
+  const schedule: PublicSchedule | null = night && {
+    rounds: night.public.rounds.map((r) => ({ number: r.number, startMs: ctx.toCloudMs(r.startMs) })),
+    endMs: ctx.toCloudMs(night.public.endMs),
+  };
+  const send = scheduleToSend(schedule, state.schedule, { nowMs: ctx.nowMs ?? 0, sentAtMs: ctx.nowMs === undefined ? null : (ctx.scheduleSentAtMs ?? null), urgent });
+  return send ? [{ kind: 'schedule', schedule }] : [];
 }
 
 /**

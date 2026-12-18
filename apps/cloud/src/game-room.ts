@@ -339,6 +339,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
   private lastProjectorState: string | null = null;
   /** When a projector page last made the GameRoom ask the show for its state (CLOUD.projectorStateAskMs). */
   private projectorAskedAtMs = Number.NEGATIVE_INFINITY;
+  /** When phones last got Horari's timetable (a `schedule` change), cloud clock; memory only (null after hibernation). */
+  private scheduleSentAtMs: number | null = null;
 
   /** Today's usage against the free plan's daily limits (domain/usage.ts), saved now and then. */
   private readonly usage: UsageCounter;
@@ -583,7 +585,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     else if (show.clientId === null) return ws.close(CLOSE.badHello, 'say link.hello first');
     ws.serializeAttachment(show);
 
-    const ctx: ProjectionContext = { toCloudMs: (ms) => toCloudMs(ms, show.offsetMs) };
+    const ctx: ProjectionContext = { toCloudMs: (ms) => toCloudMs(ms, show.offsetMs), nowMs: now, scheduleSentAtMs: this.scheduleSentAtMs };
     switch (link.type) {
       case 'link.hello':
         this.onHello(ws, link);
@@ -824,7 +826,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
       this.logEvery('event projectors', `a ${event.type} didn't reach the projector pages: ${errorText(error)}`);
     }
     try {
-      this.publish(projectEvent(this.room.feed.state, event, ctx));
+      const changes = projectEvent(this.room.feed.state, event, ctx);
+      this.publish(changes);
+      if (ctx.nowMs !== undefined && changes.some((c) => c.kind === 'schedule')) this.scheduleSentAtMs = ctx.nowMs;
     } catch (error) {
       this.logEvery('event publish', `a ${event.type}'s change to the public feed wasn't saved (phones didn't get it): ${errorText(error)}`);
     }

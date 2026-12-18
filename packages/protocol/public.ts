@@ -48,6 +48,13 @@ export const PUBLIC_FEED = Object.freeze({
   resumeJitterMs: 2_000,
   /** `gameEndMs` is rounded to this, so it never gives the Phase away. */
   gameEndRoundingMs: 5 * 60_000,
+  /**
+   * Horari's timetable (`schedule`, scheduleToSend): its rows' changes go at once, and otherwise a new forecast only once
+   * a time moved `scheduleMoveMs` or more from the one phones have, at most every `scheduleEveryMs` ("prevent quick
+   * flickers, but dont delay the info much", the user, 18 Dec 2026). Horari shows it to the minute.
+   */
+  scheduleMoveMs: 60_000,
+  scheduleEveryMs: 30_000,
 });
 
 /** Where the show is: the protocol's `ShowScene`. */
@@ -468,6 +475,26 @@ export function parseCardsParam(text: string | null): number[] | null {
     cards.push(card);
   }
   return [...new Set(cards)].sort((a, b) => a - b);
+}
+
+/**
+ * Whether phones get Horari's timetable `made` (the engine's NightSchedule.public, on the feed's clock) in place of the
+ * one they have (`sent`; absent counts as none):
+ * - at once when its rows change: a round started (it leaves the list), the night ended or began to be forecast (null
+ *   either way), or `urgent` (a Break began, ended or was moved: the caller's moment) with any time different;
+ * - otherwise when any time (a round's start, the end) moved PUBLIC_FEED.scheduleMoveMs or more from the one phones
+ *   have, at most every PUBLIC_FEED.scheduleEveryMs since the last one sent (`sentAtMs`, null: never). The comparison is
+ *   with what phones have, so a slow drift goes once it adds up, and the clock offset's steps never send it.
+ */
+export function scheduleToSend(made: PublicSchedule | null, sent: PublicSchedule | null | undefined, at: { nowMs: number; sentAtMs: number | null; urgent: boolean }): boolean {
+  const had = sent ?? null;
+  if (made === null || had === null) return made !== had;
+  const rows = (s: PublicSchedule) => s.rounds.map((r) => r.number).join(',');
+  if (rows(made) !== rows(had)) return true;
+  const moves = [made.endMs - had.endMs, ...made.rounds.map((r, i) => r.startMs - (had.rounds[i]?.startMs ?? r.startMs))].map(Math.abs);
+  if (at.urgent) return moves.some((m) => m > 0);
+  if (!moves.some((m) => m >= PUBLIC_FEED.scheduleMoveMs)) return false;
+  return at.sentAtMs === null || at.nowMs - at.sentAtMs >= PUBLIC_FEED.scheduleEveryMs;
 }
 
 /** Round a time to `gameEndRoundingMs`. */

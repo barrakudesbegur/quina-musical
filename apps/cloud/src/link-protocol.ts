@@ -337,6 +337,13 @@ export function checkLinkMessage(value: unknown): LinkCheck {
 
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
 
+/** A night's public timetable as the projection reads it: at most a plan's rounds, each a number and a start. */
+function isNightPublic(night: unknown): boolean {
+  if (!isRecord(night) || !isRecord(night.public)) return false;
+  const { rounds, endMs } = night.public;
+  return isTime(endMs) && Array.isArray(rounds) && rounds.length <= 100 && rounds.every((r) => isRecord(r) && isCount(r.number) && isTime(r.startMs));
+}
+
 /**
  * A forwarded event: a known event type that isn't the journal, and for the types the public projection reads
  * (src/domain/projection.ts), the fields it reads. Consoles render the rest as the relay would hand it to them.
@@ -354,6 +361,10 @@ function forwardedEventError(event: unknown): string | null {
         return 'state.interval must be null or {nextRound, guideEndMs} with an optional sinceMs';
       }
       if (!isRecord(schedule) || !isTime(schedule.gameEndMs)) return 'state.schedule.gameEndMs must be a number';
+      // Horari's timetable (NightSchedule.public), the only part of the night phones get: an older engine has no `night`.
+      if (!(schedule.night === undefined || schedule.night === null || isNightPublic(schedule.night))) {
+        return 'state.schedule.night must be null or have public {rounds: [{number, startMs}], endMs}';
+      }
       if (!(event.transition === null || isRecord(event.transition)) || !(event.suspense === null || isRecord(event.suspense))) return 'state.transition and state.suspense must be null or objects';
       return null;
     }

@@ -20,11 +20,13 @@
 // fake-out (`fakeOut`, F61) from the same event, only when it fakes out, as the cloud's.
 // The beat of the song heard now (`state.beat`, Sound engine's BeatInfo; `mark-bob`), its three numbers built one by
 // one, as the cloud projects `PublicState.beat`; null when the engine sends none (an older engine has no field).
+// Horari's timetable (`schedule`) from the engine's `schedule.night.public` only (never Auto's steer or the target),
+// throttled as the cloud's (protocol scheduleToSend).
 // tests/ui/player/project.test.ts feeds it a fixture full of private values and checks none come out.
 import { DEFAULT_SIDE, PROTOCOL_VERSION, defaultCardType, isRoundKind, type FakeOutSide, type IncomingEvent, type RoundKind, type ShowState } from '@quina/protocol';
 import { flowOf, type FlowFields } from '../../../packages/ui/flow.ts';
 import { publicPlan, revealedRounds, type GamePlan } from '../../../packages/ui/plan.ts';
-import { roundGameEnd, type PublicBeat, type PublicCheck, type PublicHeat, type PublicLanding, type PublicLink, type PublicRound, type PublicShuffle, type PublicSnapshot, type PublicSpin, type PublicState, type PublicWinner } from './public.ts';
+import { PUBLIC_FEED, roundGameEnd, scheduleToSend, type PublicBeat, type PublicSchedule, type PublicCheck, type PublicHeat, type PublicLanding, type PublicLink, type PublicRound, type PublicShuffle, type PublicSnapshot, type PublicSpin, type PublicState, type PublicWinner } from './public.ts';
 
 /** What the projection needs besides the engine's events. */
 export interface ProjectionContext {
@@ -92,6 +94,9 @@ export class PublicProjector {
   private heat: PublicHeat | null = null;
   /** Each round's intro and following Break start, by round, as first seen (or seeded). */
   private readonly moments = new Map<number, RoundMoments>();
+  /** Horari's timetable as last "sent" (absent: an older engine's, never any), and when, as the cloud throttles it. */
+  private schedule: PublicSchedule | null | undefined = undefined;
+  private scheduleSentAtMs: number | null = null;
 
   /** Feed one engine event, at the show clock's `nowMs`. Unknown events are ignored. */
   ingest(event: IncomingEvent, nowMs: number): void {
@@ -188,6 +193,7 @@ export class PublicProjector {
       winners,
       interval: flow.interval ? { nextRound: flow.interval.nextRound, sinceMs: flow.interval.sinceMs, guideEndMs: flow.interval.guideEndMs } : null,
       gameEndMs: s && s.schedule.gameEndMs > 0 ? roundGameEnd(s.schedule.gameEndMs) : null,
+      ...(this.schedule !== undefined ? { schedule: this.schedule } : {}),
       plan: ctx.plan ? publicPlan(ctx.plan, revealedRounds(ctx.plan, s?.prizes?.revealed ?? [])) : null,
       notice: ctx.notice,
       soundsDefault: ctx.soundsDefault,
@@ -205,6 +211,7 @@ export class PublicProjector {
   private ingestState(s: ShowState, nowMs: number): void {
     // A new round starts calm, as on the projector (apps/stage heatSamplesForRound) and the cloud.
     if (this.state && this.state.round.number !== s.round.number) this.heat = null;
+    this.ingestSchedule(s, nowMs);
     this.state = s;
     // When an intro and a Break began stay with their rounds (the first time seen counts).
     const intro = (s as MaybeIntro).intro;
@@ -237,6 +244,26 @@ export class PublicProjector {
     }
     if (s.transition) this.noteSpin(s.transition.id, nowMs, false);
     if (s.suspense) this.noteSpin(s.suspense.id, nowMs, false);
+  }
+
+  /**
+   * Horari's timetable from the engine's `schedule.night.public`, built field by field and kept as the cloud sends it
+   * (scheduleToSend): its rows' changes and a Break beginning, ending or moved at once, a moved forecast at most every
+   * PUBLIC_FEED.scheduleEveryMs. An older engine (no `night`) leaves it absent: the phone walks its own forecast.
+   */
+  private ingestSchedule(s: ShowState, nowMs: number): void {
+    const night = s.schedule.night;
+    if (night === undefined) return;
+    const made: PublicSchedule | null = night && {
+      rounds: night.public.rounds.map((r) => ({ number: r.number, startMs: r.startMs })),
+      endMs: night.public.endMs,
+    };
+    const was = this.state ? flowOf(this.state).interval : null;
+    const now = flowOf(s).interval;
+    const urgent = (was?.nextRound ?? null) !== (now?.nextRound ?? null) || (was != null && now != null && Math.abs(was.guideEndMs - now.guideEndMs) >= PUBLIC_FEED.scheduleMoveMs);
+    if (!scheduleToSend(made, this.schedule, { nowMs, sentAtMs: this.scheduleSentAtMs, urgent })) return;
+    this.schedule = made;
+    this.scheduleSentAtMs = nowMs;
   }
 
   private currentLog(): RoundLog | undefined {

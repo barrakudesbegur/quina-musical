@@ -728,3 +728,79 @@ test("a Game in a Break, rebuilt from its journal (L11, F73): the round after an
   assert.equal(breakOfRecord(replayJournal(thrown.startRound().entries), plan.plan, ctx), null);
   assert.equal(breakOfRecord(emptyRecord('g-new'), plan.plan, ctx), null);
 });
+
+test("Horari's timetable: its rows at once, a moved forecast only from scheduleMoveMs and at most every scheduleEveryMs, nothing from an older engine", () => {
+  const MIN = 60_000;
+  const night = (rounds: [number, number][], endMs: number, interval: unknown = null) =>
+    ({
+      v: PROTOCOL_VERSION,
+      type: 'state',
+      pause: null,
+      interval,
+      schedule: { gameEndMs: 0, night: { targetEndMs: 1, steeredEndMs: 2, steer: { paceFactor: 0.9, breakSec: 60 }, public: { rounds: rounds.map(([number, startMs]) => ({ number, startMs })), endMs } } },
+      transition: null,
+      suspense: null,
+      beat: null,
+    }) as unknown as ShowState;
+  const at = (nowMs: number, scheduleSentAtMs: number | null): ProjectionContext => ({ ...ctx, nowMs, scheduleSentAtMs });
+  const start = applyPublic(emptyPublicState('26'), [{ kind: 'gameEnd', gameEndMs: 0 }]);
+  const schedules = (changes: PublicChange[]) => changes.filter((c) => c.kind === 'schedule');
+
+  // An older engine: no `night`, nothing new for phones (they keep walking their own forecast).
+  const older = { v: PROTOCOL_VERSION, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 0 }, transition: null, suspense: null, beat: null } as unknown as ShowState;
+  assert.deepEqual(schedules(projectEvent(start, older, at(0, null))), []);
+  assert.equal(applyPublic(start, projectEvent(start, older, at(0, null))).schedule, undefined);
+
+  // The first timetable goes at once, on the cloud's clock, without Auto's steer or the target.
+  const first = projectEvent(start, night([[5, 10 * MIN], [6, 30 * MIN]], 100 * MIN), at(0, null));
+  assert.deepEqual(schedules(first), [{ kind: 'schedule', schedule: { rounds: [{ number: 5, startMs: 10 * MIN + OFFSET }, { number: 6, startMs: 30 * MIN + OFFSET }], endMs: 100 * MIN + OFFSET } }]);
+  assert.deepEqual(forbiddenKeys(first), []);
+  assert.equal(JSON.stringify(first).includes('steer'), false);
+  const sent = applyPublic(start, first);
+
+  // Under a minute's move: nothing, however long since.
+  assert.deepEqual(schedules(projectEvent(sent, night([[5, 10 * MIN + 59_000], [6, 30 * MIN]], 100 * MIN - 59_000), at(10 * MIN, 0))), []);
+  // A minute or more, but within scheduleEveryMs of the last one sent: held back; from then on, it goes.
+  const moved = night([[5, 11 * MIN], [6, 31 * MIN]], 101 * MIN);
+  assert.deepEqual(schedules(projectEvent(sent, moved, at(PUBLIC_FEED.scheduleEveryMs - 1, 0))), []);
+  assert.equal(schedules(projectEvent(sent, moved, at(PUBLIC_FEED.scheduleEveryMs, 0))).length, 1);
+  // A round started (it leaves the list): at once, even right after the last one.
+  const started = projectEvent(sent, night([[6, 30 * MIN + 1000]], 100 * MIN), at(1000, 0));
+  assert.deepEqual(schedules(started), [{ kind: 'schedule', schedule: { rounds: [{ number: 6, startMs: 30 * MIN + 1000 + OFFSET }], endMs: 100 * MIN + OFFSET } }]);
+  // A Break beginning: at once with any change, even a small one.
+  const breakOn = projectEvent(sent, night([[5, 10 * MIN + 5000], [6, 30 * MIN]], 100 * MIN, { sinceMs: 0, nextRound: 5, guideEndMs: 10 * MIN }), at(1000, 0));
+  assert.equal(schedules(breakOn).length, 1);
+  assert.deepEqual(schedules(projectEvent(sent, night([[5, 10 * MIN], [6, 30 * MIN]], 100 * MIN, { sinceMs: 0, nextRound: 5, guideEndMs: 10 * MIN }), at(1000, 0))), [], 'nothing changed: nothing');
+  // The night over (no timetable): null, at once.
+  const over = { ...older, schedule: { gameEndMs: 0, night: null } } as unknown as ShowState;
+  assert.deepEqual(schedules(projectEvent(sent, over, at(1000, 0))), [{ kind: 'schedule', schedule: null }]);
+  assert.deepEqual(schedules(projectEvent(start, over, at(1000, 0))), [], 'none before, none now');
+  // The clock offset's steps never send it.
+  assert.deepEqual(schedules(projectEvent(sent, night([[5, 10 * MIN], [6, 30 * MIN]], 100 * MIN), { ...at(10 * MIN, 0), toCloudMs: (t) => t + OFFSET - 7 })), []);
+});
+
+test("a realistic night's timetable changes: a forecast re-steered every state, rows at each round, within the write budget", () => {
+  // 12 rounds over about 4 h, a state every LINK.stateEveryMs. The engine's forecast wanders ±3 min around its end each
+  // round (a Check, a long intro), its per-second jitter under a few seconds. Count the schedule changes phones get.
+  const MIN = 60_000;
+  const startMs = Date.UTC(2026, 11, 27, 17, 0);
+  let state = applyPublic(emptyPublicState('26'), [{ kind: 'gameEnd', gameEndMs: 0 }]);
+  let sentAtMs: number | null = null;
+  let count = 0;
+  const stepMs = 1000; // one state a second is plenty to count changes (LINK.stateEveryMs is the most)
+  for (let t = 0; t < 4 * 60 * MIN; t += stepMs) {
+    const nowMs = startMs + t;
+    const round = Math.min(12, 1 + Math.floor(t / (20 * MIN)));
+    const wander = Math.round(3 * MIN * Math.sin(t / (7 * MIN)) + 4000 * Math.sin(t / 1700));
+    const rounds = Array.from({ length: 12 - round }, (_, i) => ({ number: round + 1 + i, startMs: startMs + (round + i) * 20 * MIN + wander }));
+    const show = { v: PROTOCOL_VERSION, type: 'state', pause: null, interval: null, schedule: { gameEndMs: 0, night: { targetEndMs: 0, steeredEndMs: 0, steer: null, public: { rounds, endMs: startMs + 232 * MIN + wander } } }, transition: null, suspense: null, beat: null } as unknown as ShowState;
+    const changes = projectEvent(state, show, { toCloudMs: (ms) => ms, nowMs, scheduleSentAtMs: sentAtMs }).filter((c) => c.kind === 'schedule');
+    if (changes.length) {
+      count += 1;
+      sentAtMs = nowMs;
+      state = applyPublic(state, changes);
+    }
+  }
+  assert.ok(count >= 12, `every round's start at least (${count})`);
+  assert.ok(count <= 200, `a few hundred at most: ${count} stored rows and broadcasts in 4 h`);
+});
