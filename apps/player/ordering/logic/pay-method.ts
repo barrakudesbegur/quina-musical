@@ -2,7 +2,8 @@
 // 142fbdc): «Ara, amb el mòbil» (on Redsys «Bizum» and «Targeta», the bank's page; on Stripe one «Targeta», the wallets
 // that work on this phone and the card form in its panel) and «Quan te la portem» («Efectiu», «Datàfon»). The way last
 // used on this phone is picked first where it's still offered (the user, 18 Dec: "last method used has preference to be
-// preselected, of course"; D500), else Bizum, else the first.
+// preselected, of course"; D500). In the Cistella a phone that never paid has none picked (D632, comandes db291d9: «Com
+// pagues?» in two steps, the big cards first); an order's page falls back to Bizum, else the first.
 import { O } from '../strings.ts';
 import type { PayWay } from './bank-pay.ts';
 import type { StripeState } from './checkout.ts';
@@ -123,6 +124,15 @@ export function shownChoice(pick: PayChoice | null, rules: ChoiceRules): PayChoi
   const wanted = lost ? (rules.way.kind === 'stripe' ? defaultChoice(rules) : 'card') : pick;
   if (wanted !== null && offeredChoices(rules).includes(wanted) && (isLater(wanted) || !rules.nowBlocked)) return wanted;
   return defaultChoice(rules);
+}
+
+/**
+ * The Cistella's way shown picked (D632, comandes db291d9: «Com pagues?» in two steps): none while this phone has never
+ * picked or used one (`pick` null: the first step, the big cards, «Tria com pagues»), else `shownChoice`'s, so a later
+ * order opens on the second step with the way used last (or, when that one isn't offered here, the default).
+ */
+export function cartChoice(pick: PayChoice | null, rules: ChoiceRules): PayChoice | null {
+  return pick === null ? null : shownChoice(pick, rules);
 }
 
 /** A kept value that is a way to pay (the phone remembers the last one used, D500). */

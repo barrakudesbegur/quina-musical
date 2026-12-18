@@ -326,6 +326,11 @@ export const O = {
   // ---- Agent G's additions (the Cistella and paying; UX.md § 4.5, § 3.4, § 7) -----------------------------------
   /** The order button while the phone has nowhere saved (D499: «Te la portem» and «A la barra» alike). */
   placeNeeded: 'Digues on ets',
+  /**
+   * The order button before a way to pay is picked (a phone's first order: «Com pagues?»'s first step, D632; comandes
+   * db291d9's words), muted; a tap takes them to the cards.
+   */
+  pickPay: 'Tria com pagues',
   /** The order button after `rateLimited`, counting down. */
   waitSeconds: (s: number) => `Espera ${String(s)} s`,
   /** The order button's done face for an order paid at handover (`pay-button`: «Pagada» or «Enviada»). */
@@ -427,6 +432,10 @@ export const O = {
   withKept: (card: string) => `amb ${card}`,
   /** The bank's page instead of the card kept, this time. comandes's words. */
   keptOther: 'Una altra targeta',
+  /** Back from «Una altra targeta» to the card kept (comandes db291d9's words, D632). */
+  keptUse: 'Usa la targeta guardada',
+  /** Under the card kept's name: who keeps it (comandes db291d9's words, D632). */
+  keptByBank: 'La guarda el banc',
   /** Drops the card kept (`DELETE …/saved-card`). comandes's words. */
   keptForget: 'Oblida-la',
   /** Said to screen readers once it's forgotten (as «Número oblidat»). */

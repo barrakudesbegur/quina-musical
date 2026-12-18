@@ -624,27 +624,39 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
   Picture cards, two to a row (`PayChoices`, the DS's ChoiceCards), a name each, no sub-line, in two labelled groups,
   and one button whose words follow the pick. Every card is offered on every order: comandes's unpaid limits are only
   a ceiling now.
-  - **«Ara, amb el mòbil»:** «Bizum» (its mark only; named «Bizum» for screen readers) and «Targeta» (the bank's
-    page). Without Bizum from this page, or on Stripe, one «Targeta» card.
+  - **Two steps** (D632, comandes db291d9; the user, 18 Dec: "first pick the payment method, and then the ui changes
+    to that specific payment needs. but the other options are made smaller in case he wants to switch"). First the big
+    cards in their groups; once one is picked they shrink to one row of small cards (icon 24 px over the name at 13 px,
+    the two pairs side by side a little further apart, the group labels for screen readers only; two rows of two with
+    large text), still one tap to switch, and one plain panel under them holds what the picked one needs (the card
+    surface with a soft shadow: no tint, border or notch; "it looks like a warning with so much yellow"). On a phone's
+    first order nothing is picked: the button reads «Tria com pagues» (muted, `aria-disabled`, the amount under it); a
+    tap gives the warning buzz, says «Tria com pagues» and moves the focus to the first card. A later order opens on
+    the second step with the way used last, so a card kept is one line over the small cards (`pay-step`).
+  - **«Ara, amb el mòbil»:** «Bizum» (its symbol in the card's ink, «Bizum» under it like the others, D632) and
+    «Targeta» (the bank's page). Without Bizum from this page, or on Stripe, one «Targeta» card.
   - **«Quan te la portem»** («Quan la recullis» for a pickup that doesn't say where they are): «Efectiu» (a banknote)
     and «Datàfon» (a card terminal).
   - **Picked first:** the way this phone used last, where it's still offered (comandes d857012; the user, 18 Dec:
     "last method used has preference to be preselected, of course"): the card picked in the Cistella as it orders,
     «Efectiu» or «Datàfon» said on an order's page, or a payment started there (Bizum sent, the bank's page opened,
     Stripe's form). Looking at a card without paying doesn't count. The card online is the same «Targeta» on either
-    provider. On the phone's first order: Bizum, else the first card. Kept on the phone (D500's key), «Esborrar dades»
+    provider. On the phone's first order in the Cistella: none (the first step, D632); on an order's page: Bizum, else
+    the first card. Kept on the phone (D500's key), «Esborrar dades»
     forgets it.
-  - **The picked card's panel** opens right under its group, in the card's gold, a notch pointing up at the card:
+  - **The panel** under the small cards (plain, D632):
     - Bizum: «El teu mòbil» (`BizumPanel`; remembered a few hours, and kept while they look at another card);
     - «Targeta»: «A la pàgina segura del banc.» (without Bizum from this page: «Targeta o Bizum, a la pàgina segura
       del banc.»; on Stripe: «Apple Pay, Google Pay o targeta, aquí mateix.», with the wallets that work on this phone
       and the card form as chips, the card form under the cards);
     - «Targeta» while the bank keeps cards (`redsys.savedCards`, comandes 18 Dec, `KeptCardPanel`): with a card kept,
-      no line: the card where Bizum shows its kept number («Visa ···1234»), «Una altra targeta» at the row's end, and
-      «Oblida-la» under it; the button «Demanar i pagar» · «12,50 € amb ···1234» (on an order's page «Pagar 12,50 €» ·
-      «amb ···1234»; without the digits «amb la Visa», «amb la targeta desada»). Without one (or «Una altra targeta»):
-      the line, then «Recorda-la per a la propera», a checkbox never ticked to start with, and with a card kept «Paga
-      amb la targeta ···1234» to go back. Never under Bizum;
+      no line: one line with a card badge, «Visa ···1234» with «La guarda el banc» under it and «Oblida-la» at its end,
+      and «Una altra targeta» under the line (D632, comandes db291d9); the button «Demanar i pagar» · «12,50 € amb
+      ···1234» (on an order's page «Pagar 12,50 €» · «amb ···1234»; without the digits «amb la Visa», «amb la targeta
+      desada»). «Una altra targeta»: the line, and the same link reads «Usa la targeta guardada» to go back. None kept:
+      the line, then one line «Recorda-la per a la propera», a checkbox never ticked to start with (consent is the only
+      lawful ground to keep a card: EDPB Recommendations 02/2021, CJEU Planet49, Visa's and Mastercard's
+      stored-credential rules), sent only while none is kept. Never under Bizum;
     - «Datàfon»: «Et portem el datàfon.» (a pickup at the bar: «Amb targeta, a la barra.»);
     - «Efectiu»: «Amb què pagaràs?» with an «Opcional» pill (`CashPicker`): note tiles 5, 10, 20, 50 €, then coin
       tiles 0,50, 1, 2 € and «Ho tinc just». A tap adds one, «×2» inside the tile; a small «−» on its corner takes one

@@ -1,13 +1,14 @@
 <script lang="ts">
   // The card the bank keeps (Redsys pay-by-reference, comandes 18 Dec; UX.md § 4.5, § 7.5), in «Targeta»'s panel of «Com
   // pagues?» while the event keeps cards (`redsys.savedCards`), the Cistella's and an order's page's alike. As Bizum's
-  // panel draws a kept number:
-  // - a card kept: its brand and last digits where Bizum shows the number, «Una altra targeta» at the row's end (where
-  //   Bizum has «Canviar»), and «Oblida-la» under it (where Bizum has «Oblida'l»); the button pays with it, «12,50 € amb
-  //   ···1234»;
-  // - none, or «Una altra targeta» picked (or the card refused): «A la pàgina segura del banc.» (PayChoices' line), then
-  //   «Recorda-la per a la propera», a checkbox never ticked to start with, sent as `saveCard`; with a card kept, «Paga
-  //   amb la targeta ···1234» goes back to it.
+  // panel draws a kept number, in comandes's lighter look (D632, comandes db291d9):
+  // - a card kept: one line, a card badge, «Visa ···1234» with «La guarda el banc» under it, and «Oblida-la» at its end;
+  //   under the line «Una altra targeta» (the bank's page this time); the button pays with it, «12,50 € amb ···1234»;
+  // - «Una altra targeta» picked (or the card refused): «A la pàgina segura del banc.» (PayChoices' line) and the same
+  //   link, now «Usa la targeta guardada» (one control for both ways, so the focus stays on it);
+  // - none kept: «A la pàgina segura del banc.», then one line, «Recorda-la per a la propera», a checkbox never ticked to
+  //   start with, for this payment only, sent as `saveCard` (consent is the only lawful ground to keep a card: EDPB
+  //   Recommendations 02/2021, CJEU Planet49, Visa's and Mastercard's stored-credential rules).
   // Its motion: `kept-card-in` (the row drops in as Bizum's panel does, 260 ms; a fade with reduced motion). The button is
   // the pay area's.
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
@@ -54,24 +55,36 @@
 
 <div class="kept-card" inert={busy} data-testid="kept-card">
   <p class="visually-hidden" role="status">{announce}</p>
-  {#if card !== null && usesKept}
-    <div class="kept-card__row" data-testid="kept-card-row">
-      <span class="kept-card__icon" aria-hidden="true"><Icon name="card-pay" /></span>
-      <!-- Read as «Paga amb la targeta ···1234»: the digits alone say little to a screen reader. -->
-      <span class="kept-card__name" aria-hidden="true">{shown}</span>
-      <span class="visually-hidden">{O.keptPay(keptCardName(card))}</span>
-      <TextLink class="kept-card__other" label={O.keptOther} onclick={() => { other(true); }} data-testid="kept-card-other" />
-    </div>
+  {#if card !== null}
+    {#if usesKept}
+      <div class="kept-card__row" data-testid="kept-card-row">
+        <span class="kept-card__badge" aria-hidden="true"><Icon name="card-pay" /></span>
+        <span class="kept-card__stack">
+          <!-- Read as «Paga amb la targeta ···1234»: the digits alone say little to a screen reader. -->
+          <span class="kept-card__name" aria-hidden="true">{shown}</span>
+          <span class="visually-hidden">{O.keptPay(keptCardName(card))}</span>
+          <span class="kept-card__sub">{O.keptByBank}</span>
+        </span>
+        <TextLink
+          class="kept-card__forget"
+          label={O.keptForget}
+          onclick={() => {
+            haptic('pick');
+            announce = O.keptForgotten;
+            void store.forgetSavedCard();
+          }}
+          data-testid="kept-card-forget"
+        />
+      </div>
+    {/if}
     <p class="kept-card__notes">
       <TextLink
-        class="kept-card__forget"
-        label={O.keptForget}
+        class="kept-card__switch"
+        label={usesKept ? O.keptOther : O.keptUse}
         onclick={() => {
-          haptic('pick');
-          announce = O.keptForgotten;
-          void store.forgetSavedCard();
+          other(usesKept);
         }}
-        data-testid="kept-card-forget"
+        data-testid={usesKept ? 'kept-card-other' : 'kept-card-back'}
       />
     </p>
   {:else}
@@ -89,11 +102,6 @@
       />
       <span>{O.keptSave}</span>
     </label>
-    {#if card !== null}
-      <p class="kept-card__notes">
-        <TextLink class="kept-card__back" label={O.keptPay(keptCardName(card))} onclick={() => { other(false); }} data-testid="kept-card-back" />
-      </p>
-    {/if}
   {/if}
 </div>
 
@@ -105,33 +113,54 @@
       gap: var(--space-1);
     }
 
-    /* The card kept: plain words (it isn't a button), as tall as a field, as Bizum's kept number; only the links are. */
+    /* The card kept: one flat line on the panel (the panel is its card), plain words (it isn't a button); only the
+       links are. */
     .kept-card__row {
       display: flex;
       align-items: center;
-      gap: var(--space-2);
-      min-block-size: var(--tap-min);
+      gap: var(--space-3);
+      min-block-size: 3.25rem;
     }
 
-    .kept-card__icon {
-      display: inline-flex;
+    /* A card badge: the card drawing in gold on a round, as Bizum's kept number has its phone. */
+    .kept-card__badge {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      inline-size: 2.5rem;
+      block-size: 2.5rem;
+      border-radius: 50%;
+      background: color-mix(in oklab, var(--color-gold) 16%, transparent);
       color: var(--color-gold);
-      font-size: 1.375rem;
+      font-size: 1.25rem;
+    }
+
+    .kept-card__stack {
+      display: grid;
+      flex: 1;
+      gap: 0.125rem;
+      min-inline-size: 0;
     }
 
     .kept-card__name {
-      flex: 1;
-      min-inline-size: 0;
-      font-size: 1.375rem;
+      font-size: 1.125rem;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
+      line-height: 1.2;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    /* Their words end at the panel's edge, or start at it (TextLink's own inset pulled back). */
-    .kept-card__row :global(.kept-card__other) {
+    .kept-card__sub {
+      color: var(--color-text-muted);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    /* «Oblida-la» ends at the panel's edge (TextLink's own inset pulled back). */
+    .kept-card__row :global(.kept-card__forget) {
       flex: none;
       margin-inline-end: calc(-1 * var(--space-3));
     }

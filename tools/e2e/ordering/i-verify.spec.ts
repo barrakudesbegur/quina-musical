@@ -338,6 +338,9 @@ for (const { name, viewport, motion } of RUNS) {
       await cartBar(page).tap();
       await expect(sheetTitle(page)).toHaveText('Cistella');
       await expect(page.getByTestId('cart-screen')).toContainText('A la taula B3');
+      // A first order: «Com pagues?» starts with nothing picked (D632); «Targeta» brings the card form.
+      await expect(orderButton(page)).toContainText('Tria com pagues');
+      await page.getByTestId('pay-choices').locator('[data-option="card"]').tap();
       await page.getByTestId('card-form').locator('input[name="number"]').fill('4242424242424242');
       await expect(orderButton(page)).toHaveText(/Demanar i pagar\s*21,00/u);
       await page.waitForTimeout(400);

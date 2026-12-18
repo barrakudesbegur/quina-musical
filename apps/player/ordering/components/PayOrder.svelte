@@ -226,8 +226,8 @@
     }
     haptic('pick');
     if (method !== 'bizum') {
-      // The card kept pays from here; else the bank's page, keeping the card when the player ticked it.
-      const next = keptCard !== null ? await flow.payWithKeptCard() : await flow.payOnBank(keeps && store.saveCardTicked);
+      // The card kept pays from here; else the bank's page, keeping the card when the player ticked the box (offered only while none is kept, D632).
+      const next = keptCard !== null ? await flow.payWithKeptCard() : await flow.payOnBank(keeps && store.savedCard === null && store.saveCardTicked);
       if (next?.kind === 'providerChanged') haptic('warning');
       return;
     }

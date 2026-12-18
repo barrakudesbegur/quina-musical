@@ -31,6 +31,10 @@ const circle = (cx: number, cy: number, r: number): string => `M${cx - r} ${cy}a
 const roundRect = (x: number, y: number, w: number, h: number, r: number): string =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
 
+/** Bizum's isotype on its own 38.1 × 50 grid (comandes apps/customer/src/components/payment/BizumMark.svelte `SYMBOL`). */
+const BIZUM_SYMBOL =
+  'M9.2,17.9c1.8,1.3,4.4,0.9,5.7-0.9l4.8-6.6C21,8.6,20.6,6,18.8,4.7c-1.8-1.3-4.4-0.9-5.7,0.9 l-4.8,6.6C7,14,7.4,16.5,9.2,17.9z M31,8.6c-1.8-1.3-4.4-0.9-5.7,0.9L6.1,35.8c-1.3,1.8-0.9,4.4,0.9,5.7c1.8,1.3,4.4,0.9,5.7-0.9 l19.1-26.3C33.2,12.5,32.8,9.9,31,8.6z M7.4,6.5c1.3-1.8,0.9-4.4-0.9-5.7C4.7-0.5,2.1-0.2,0.8,1.7C-0.5,3.5-0.2,6,1.7,7.4 C3.5,8.7,6,8.3,7.4,6.5z M36.4,42.6c-1.8-1.3-4.4-0.9-5.7,0.9c-1.3,1.8-0.9,4.4,0.9,5.7c1.8,1.3,4.4,0.9,5.7-0.9 C38.6,46.5,38.2,44,36.4,42.6z M28.9,32.2c-1.8-1.3-4.4-0.9-5.7,0.9l-4.8,6.6c-1.3,1.8-0.9,4.4,0.9,5.7c1.8,1.3,4.4,0.9,5.7-0.9 l4.8-6.6C31.1,36.1,30.7,33.5,28.9,32.2z';
+
 /** The finish flag's waving cloth and its 5 × 4 squares (every other one inked). */
 const FLAG_CLOTH = 'M3 5c3-1.6 6-1.6 9 0s6 1.6 9 0v14.4c-3 1.6-6 1.6-9 0s-6-1.6-9 0z';
 const FLAG_CHECKS = Array.from({ length: 20 }, (_, i) => [i % 5, Math.floor(i / 5)] as const)
@@ -211,21 +215,22 @@ export const LINE_ICONS = {
    */
   receipt: ['M5.5 3h13v17.5l-2.17-1.5-2.17 1.5-2.16-1.5-2.17 1.5-2.17-1.5-2.16 1.5z', 'M9 7.5h6', 'M9 11h6', 'M9 14.5h3.5'],
   /**
-   * A card terminal (a datàfon) held upright: its screen, two rows of keys, and the contactless waves beside it («Com
-   * pagues?»'s «Datàfon»: the card on the terminal when it's handed over; 18 Dec).
+   * A card terminal (a datàfon) held upright: its body, its screen and one row of keys («Com pagues?»'s «Datàfon»: the
+   * card on the terminal when it's handed over). comandes's drawing (db291d9; D632, the user, 18 Dec: the one before,
+   * with two rows of keys and the contactless waves, was "cramed up"), with room between its parts.
    */
   'pay-terminal': [
-    roundRect(3.5, 2.5, 11.5, 19, 2),
-    roundRect(6, 5, 6.5, 4.5, 1),
-    fill(circle(7, 13.5, 0.7)),
-    fill(circle(9.25, 13.5, 0.7)),
-    fill(circle(11.5, 13.5, 0.7)),
-    fill(circle(7, 16.75, 0.7)),
-    fill(circle(9.25, 16.75, 0.7)),
-    fill(circle(11.5, 16.75, 0.7)),
-    'M17.5 9.5a3.5 3.5 0 0 1 0 5',
-    'M20 7.25a6.75 6.75 0 0 1 0 9.5',
+    'M7.2 2h9.6A3.2 3.2 0 0 1 20 5.2v13.6a3.2 3.2 0 0 1-3.2 3.2H7.2A3.2 3.2 0 0 1 4 18.8V5.2A3.2 3.2 0 0 1 7.2 2z',
+    'M9.1 5.9h5.8a1.2 1.2 0 0 1 1.2 1.2v3.3a1.2 1.2 0 0 1-1.2 1.2H9.1a1.2 1.2 0 0 1-1.2-1.2V7.1a1.2 1.2 0 0 1 1.2-1.2z',
+    'M8 16.8h.01M12 16.8h.01M16 16.8h.01',
   ],
+  /**
+   * Bizum's symbol, its lightning-bolt isotype (five shapes), solid in the text's colour, as Bizum's brand shows it in
+   * one ink (D632, the user, 18 Dec: the teal wordmark "looks too diferent from the other button styles"; Bizum Rules
+   * 3.3.1: small sizes show the symbol alone). Its own 38.1 × 50 drawing, 22 units tall and centred in the grid; the
+   * card writes «Bizum» under it. From comandes's BizumMark.svelte (db291d9).
+   */
+  'bizum-symbol': [{ d: BIZUM_SYMBOL, part: 'solid', transform: 'translate(3.62 1) scale(0.44)' }],
   /**
    * A banknote with a coin in front of it, the note cut where the coin passes («Com pagues?»'s «Efectiu»; 4 Dec, the
    * user: the raised hand "looks like stop hand gesture").

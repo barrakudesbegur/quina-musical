@@ -11,12 +11,14 @@
   //   place, «Tria on ets ›» with nowhere saved; it opens the table map. With nowhere saved the order button says
   //   «Digues on ets», and a tap on it scrolls to the line, focuses it and rings it red for 1 s.
   // - «Com et cridem? · opcional»: its label reads as the sections' titles.
-  // - «Com pagues?» (18 Dec, comandes's final design; PayChoices): picture cards, a name each; the top row pays now
+  // - «Com pagues?» (18 Dec, comandes's final design; PayChoices; two steps since D632, comandes db291d9): on a phone's
+  //   first order nothing is picked, the big cards show and the button reads «Tria com pagues» (muted; a tap takes them
+  //   to the cards); once one is picked (or on a later order, the way used last) the cards are one small row and what
+  //   the picked one needs is on a plain panel under them. Picture cards, a name each; the top row pays now
   //   (on Redsys «Bizum», its number's field under the cards, BizumPanel, and «Targeta», the bank's page; on Stripe the
   //   wallet that works on this phone and «Targeta», the card form under the cards), the bottom row when it's handed
   //   over («Efectiu», with «Amb què pagaràs?» under it, CashPicker; «Datàfon»). One short line for the card picked, and
-  //   the line that says it'll be collected before it's prepared (comandes's `payFirst`). Bizum is always picked first
-  //   where it's offered. If the bank can't take it, Stripe's ways are back with a note (BankFallback). An order placed
+  //   the line that says it'll be collected before it's prepared (comandes's `payFirst`). If the bank can't take it, Stripe's ways are back with a note (BankFallback). An order placed
   //   from this cart and left unpaid keeps every card (17 Dec, the user: "i couldnt mark edit the order to pay later or
   //   change payment method"): «Efectiu» or «Datàfon» sends it to the bar now.
   // - The footer (PayArea): only the action, always with the amount, over the sheet's fade.
@@ -82,7 +84,7 @@
   } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
   import { asksCash, handoverPaymentOf, NO_CASH, type CashCount } from '../logic/handover-payment.ts';
-  import { isLater, offeredMethods, shownChoice, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
+  import { cartChoice, isLater, offeredMethods, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderRefusal } from '../logic/place.ts';
   import type { PlaceInput } from '../model.svelte.ts';
   import { BizumForm } from '../pay/bizum-form.svelte.ts';
@@ -325,6 +327,9 @@
   const RING_MS = 1000;
   let destinationLine: HTMLButtonElement | undefined = $state();
   let linesBox: HTMLElement | undefined = $state();
+  let payBox: HTMLElement | undefined = $state();
+  /** «Tria com pagues» said to screen readers as its tap takes them to the cards (D632). */
+  let pickAsked = $state('');
   /** What wears the red ring now: the destination line, or a cart line (its id). */
   let ringed = $state.raw<{ readonly kind: 'place' } | { readonly kind: 'line'; readonly lineId: string } | null>(null);
   let ringTimer: ReturnType<typeof setTimeout> | null = null;
@@ -337,6 +342,14 @@
   }
 
   function showMissing(missing: Missing): void {
+    if (missing === 'pay') {
+      // No way to pay picked yet (D632, comandes db291d9): said, and the first card takes the focus. No ring.
+      const first = payBox?.querySelector<HTMLElement>('.choice-cards__card:not([aria-disabled="true"])');
+      if (first) bringIn(first, first);
+      pickAsked = '';
+      requestAnimationFrame(() => (pickAsked = O.pickPay));
+      return;
+    }
     switch (missing) {
       case 'place':
         if (destinationLine !== undefined) bringIn(destinationLine, destinationLine);
@@ -379,8 +392,11 @@
   const comesToThem = $derived(unpaidOrder === null ? handover === 'delivery' || store.destination !== null : collectedWhereTheyAre(unpaidOrder.handover));
   /** What «Com pagues?» offers: under the minimum (the cart's, not an order's placed already) its now cards are off. */
   const rules = $derived<ChoiceRules>({ way, wallets: flow.wallets, nowBlocked: !onOrder && options.nowMinimumCents !== null, later: options.later });
-  /** «Com pagues?»'s card: the player's pick while it can be picked, else Bizum, or the first (null: still asking). */
-  const picked = $derived(shownChoice(store.payPick, rules));
+  /**
+   * «Com pagues?»'s card: the player's pick (or the way this phone used last) while it can be picked, else the default;
+   * null: none picked yet (a phone's first order, the first step: «Tria com pagues»), or the wallets still answering.
+   */
+  const picked = $derived(cartChoice(store.payPick, rules));
   /** Paying now or at the handover (for the order placed from the cart, `atHandover` sends it to the bar now). */
   const choice = $derived<PaymentChoice | null>(picked === null ? null : isLater(picked) ? 'atHandover' : 'payNow');
   const payNow = $derived(choice === 'payNow');
@@ -397,6 +413,7 @@
       orderable: view.orderable,
       cardIssue: view.cardIssue,
       payment: choice,
+      unpicked: store.payPick === null,
       handoverReady: handoverInput(store.checkout.handover, store.destination) !== null,
       waitS,
       way,
@@ -458,8 +475,8 @@
     }
     haptic('pick');
     if (method !== 'bizum') {
-      // The card kept pays from here; else the bank's page, keeping the card when the player ticked it.
-      const next = keptCard !== null ? await flow.payWithKeptCard() : await flow.payOnBank(keeps && store.saveCardTicked);
+      // The card kept pays from here; else the bank's page, keeping the card when the player ticked the box (offered only while none is kept, D632).
+      const next = keptCard !== null ? await flow.payWithKeptCard() : await flow.payOnBank(keeps && store.savedCard === null && store.saveCardTicked);
       if (next?.kind === 'providerChanged') haptic('warning');
       return;
     }
@@ -644,7 +661,8 @@
 
     <section class="cart-screen__section" aria-labelledby="{uid}-pay">
       <SectionTitle id="{uid}-pay" label={O.payTitle} />
-      <div class="cart-screen__pay" inert={working}>
+      <p class="visually-hidden" role="status">{pickAsked}</p>
+      <div class="cart-screen__pay" inert={working} bind:this={payBox}>
         {#if store.bankFallback && way.kind === 'stripe'}<BankFallback />{/if}
         <PayChoices
           {rules}

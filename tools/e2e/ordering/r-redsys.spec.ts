@@ -37,6 +37,11 @@ interface Seed {
   readonly table?: string | null;
   /** The event pays with Stripe instead (no `redsys`). */
   readonly stripe?: boolean;
+  /**
+   * The phone's first order: no way used before, so «Com pagues?» starts on its first step (D632). Otherwise it has
+   * paid with Bizum before, so the Cistella opens on Bizum (or the card where Bizum isn't asked from here).
+   */
+  readonly first?: boolean;
 }
 
 /** A phone with beers in the cart on a Redsys event's Cistella; the review link's hints gone from its address, as a player's. */
@@ -51,7 +56,7 @@ async function openCistella(page: Page, seed: Seed): Promise<void> {
   const variant = beer?.variants[0];
   if (beer === undefined || variant === undefined) throw new Error("no Birra on the mock's menu");
   const cart = [{ id: 'line-0', menuEntryId: beer.id, variantId: variant.id, optionIds: [], quantity: seed.beers ?? 2, note: null, seenUnitCents: variant.priceCents }];
-  const ordering = { v: 1, checkout: { handover: 'delivery', name: '', payment: 'payNow' }, events: { [info.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } } };
+  const ordering = { v: 1, checkout: { handover: 'delivery', name: '', payment: 'payNow' }, payChoice: seed.first === true ? null : 'bizum', events: { [info.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } } };
   const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: seed.table === undefined ? 'k7m2q' : seed.table, place: null };
   await page.addInitScript(
     ({ ordering, player }) => {
@@ -98,6 +103,26 @@ async function expectPaid(page: Page): Promise<void> {
   expect((await onlyOrder()).status).toBe('placed');
 }
 
+test('a first order: nothing picked, «Tria com pagues» takes them to the cards; a card picked, the small row and its plain panel (D632)', async ({ page }) => {
+  await openCistella(page, { bizum: true, first: true });
+  await expect(page.getByTestId('pay-choices')).toHaveAttribute('data-step', 'one');
+  await expect(page.getByTestId('pay-panel')).toHaveCount(0);
+  await expect(primary(page)).toContainText('Tria com pagues');
+  await expect(primary(page)).toHaveAttribute('aria-disabled', 'true');
+  await primary(page).click({ force: true });
+  await expect(way(page, 'bizum'), 'the tap takes them to the first card').toBeFocused();
+  await expect(page.getByTestId('order-page')).toHaveCount(0);
+  await way(page, 'card').click();
+  await expect(page.getByTestId('pay-choices')).toHaveAttribute('data-step', 'two');
+  await expect(page.getByTestId('pay-panel')).toHaveAttribute('data-card', 'card');
+  await expect(page.getByTestId('pay-line')).toHaveText('A la pàgina segura del banc.');
+  await expect(primary(page)).toContainText(/5,00.€ amb targeta/u);
+  // Another small card: at once, still one tap.
+  await way(page, 'bizum').click();
+  await expect(page.getByTestId('bizum-panel')).toBeVisible();
+  await expect(primary(page)).toContainText(/5,00.€ amb Bizum/u);
+});
+
 test('Bizum accepted: the order waits for the bank’s app counting down, then the paid moment; the number is kept for the next round', async ({ page }) => {
   const stripe: string[] = [];
   page.on('request', (request) => {
@@ -106,7 +131,7 @@ test('Bizum accepted: the order waits for the bank’s app counting down, then t
   await openCistella(page, { bizum: true });
   await expect(primary(page)).toContainText('Demanar i pagar');
   await expect(primary(page)).toContainText(/5,00.€ amb Bizum/u);
-  await expect(wayInput(page, 'bizum'), 'Bizum always picked first').toBeChecked();
+  await expect(wayInput(page, 'bizum'), 'the way this phone used last').toBeChecked();
   await expect(page.getByTestId('pay-choices').getByRole('radio')).toHaveText(['Bizum', 'Targeta', 'Efectiu', 'Datàfon']);
   await expect(page.getByTestId('pay-line'), 'Bizum’s field says it').toHaveCount(0);
   await phone(page).fill('700000000');

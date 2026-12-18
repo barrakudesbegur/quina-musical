@@ -19,6 +19,7 @@ import {
   offeredChoices,
   offeredMethods,
   shownChoice,
+  cartChoice,
   whenLabel,
   walletsSettled,
   type ChoiceRules,
@@ -78,6 +79,12 @@ test('picked first: the way this phone used last while it’s offered (comandes 
   assert.equal(shownChoice('googlePay', rules(STRIPE, av('yes', 'no'))), 'applePay', 'a wallet that doesn’t work here: the default');
   assert.equal(shownChoice('card', rules(STRIPE, WALLETS_UNKNOWN)), 'card', 'the card never waits for the wallets');
   assert.equal(shownChoice('applePay', rules(BIZUM)), 'card', 'the card online is the same «Targeta» on either provider');
+  // D632: the Cistella on a phone's first order has none picked (the first step); a pick or a way used goes as above.
+  assert.equal(cartChoice(null, rules(BIZUM)), null, 'a first order: nothing picked');
+  assert.equal(cartChoice(null, rules(STRIPE, av('yes', 'no'))), null);
+  assert.equal(cartChoice('terminal', rules(BIZUM)), 'terminal', 'a later order: the way used last');
+  assert.equal(cartChoice('bizum', rules(BANK)), 'card', 'not offered here: the default, still the second step');
+  assert.equal(cartChoice('card', rules(BIZUM, WALLETS_UNKNOWN, { nowBlocked: true })), 'cash', 'under the minimum');
   assert.equal(defaultChoice(rules(STRIPE, av('yes', 'no'))), 'applePay');
   assert.equal(defaultChoice(rules(STRIPE, av('no', 'no'))), 'card');
   assert.equal(defaultChoice(rules(STRIPE, WALLETS_UNKNOWN)), null, 'nothing yet');

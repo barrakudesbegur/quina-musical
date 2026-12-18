@@ -267,7 +267,7 @@ export function payTroubleText(stripe: StripeState, failure: PayFailure | null):
  * What a tap on the blocked order button shows on the Cistella: the place («On et trobem?», nowhere saved), or the
  * first line that can't be ordered as it is (its reason and its one-tap fix).
  */
-export type Missing = 'place' | 'line';
+export type Missing = 'place' | 'line' | 'pay';
 
 /**
  * The order button, or what takes its place. It always says the amount (4 Dec, the user: "make sure it always shows
@@ -307,6 +307,11 @@ export interface ActionInput {
   readonly cardIssue: boolean;
   /** Paying now or at the handover (for an order left unpaid, `atHandover` sends it to the bar now); null: neither can. */
   readonly payment: PaymentChoice | null;
+  /**
+   * No way to pay picked yet (the Cistella on a phone's first order, «Com pagues?»'s first step; D632): the button reads
+   * «Tria com pagues», muted, and a tap takes them to the cards (`missing: 'pay'`).
+   */
+  readonly unpicked?: boolean;
   /** The handover can be sent: somewhere saved, for «Te la portem» and «A la barra» alike (D499). */
   readonly handoverReady: boolean;
   /** Seconds the button still waits after `rateLimited`. */
@@ -336,7 +341,7 @@ export interface ActionInput {
 }
 
 /** What can keep the order button from ordering, whatever takes the payment. */
-type BlockInput = Pick<ActionInput, 'online' | 'block' | 'menuReady' | 'cardIssue' | 'orderable' | 'payment' | 'handoverReady' | 'waitS'>;
+type BlockInput = Pick<ActionInput, 'online' | 'block' | 'menuReady' | 'cardIssue' | 'orderable' | 'payment' | 'unpicked' | 'handoverReady' | 'waitS'>;
 
 /**
  * Why the button can't order now (`label`, what a tap would do, as its sub), or null. An order placed (`unpaid`) has its
@@ -350,8 +355,10 @@ function blockOf(input: BlockInput, unpaid: boolean, label: string | null): PayA
     if (!input.menuReady) return blocked(O.menuLoading);
     if (input.cardIssue) return blocked(O.removeCard, 'line');
     if (!input.orderable) return blocked(O.fixCart, 'line');
-    if (input.payment === null) return blocked(O.cantOrderNow);
+    const unpicked = input.unpicked === true;
+    if (input.payment === null && !unpicked) return blocked(O.cantOrderNow);
     if (!input.handoverReady) return blocked(O.placeNeeded, 'place');
+    if (unpicked) return blocked(O.pickPay, 'pay');
   }
   if (input.waitS > 0) return blocked(O.waitSeconds(input.waitS));
   return null;
