@@ -22,7 +22,14 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (18 Dec, 8:25 pm on the Mac): Mac app 0.1.32 and cloud f5cb98bf are live; «Com pagues?» waits for the user's pick
+## Now (18 Dec, 9:15 pm on the Mac): everything of 18 Dec is live; open: U304, U305
+
+- **Live:** cloud `5e797b3c` from 4ba22513; Mac app 0.1.33 (appcast → mac-v0.1.33); the plan names `"repertoire": "2026"` (uploaded 8:36 pm; undo file …20261218T183651Z in data/link/backups). This laptop: «Cerca actualitzacions…» to 0.1.33 (0.1.32 needed a manual `prepareStep plan`, fixed in 0.1.33). The sister's spare laptop: install from Admin › Eines.
+- **«Com pagues?» (D635) is live** in our look: the console-like folder tabs joined to the box (C), the total under the lines and the small print last (B, and the user's move). comandes has its own look, same flow (67fe448: the Amex inset and the small print last there too).
+- **How deploys work now:** `npm run build -w @quina/show` at the sha, then deploy, then read the change on the live page or in the live build files (memory feedback-deploy-builds-first). Open pages reload by themselves within seconds of a deploy (checked twice today).
+- **Open:** U304 (hook categories), U305 (prizes: Begu.u, Styl/Sals de Mar/Salut 360, S&S). The hooks pass (0 of 135) is the user's, from the Mac app's «Cançons». The user's list for next sessions: hooks, transitions, intro/fanfare songs, Bizum and card on Redsys.
+
+## Before (18 Dec, 8:25 pm on the Mac): Mac app 0.1.32 and cloud f5cb98bf are live; «Com pagues?» waits for the user's pick
 
 - **Live:** cloud `34bd62d2` from 9c4e058d (rebuilt: `f5cb98bf` had served the previous build's player, without the countdown; `npm run deploy` doesn't build, memory feedback-deploy-builds-first); Mac app 0.1.32 (appcast → mac-v0.1.32). This laptop and the user's sister's spare must update («Cerca actualitzacions…»); THEN upload the plan with `"repertoire": "2026"` (data/editions/2026.plan.json has it; `npm run edition -- upload … --repertoire 2026` preview, then `--yes`): older apps refuse a plan with the key.
 - **Built today after 6:35 pm:** D630 the standalone «Cançons» (pages served by the app, saves append-only in the cloud + the Mac's journal; agents: `npm run edition -- review pull`); D631 no lost work (plan history by bursts, hourly R2 backups, Admin «Historial», .bak for Mac settings); D633/D634 the Mac app / Admin / console split (Q14 b, Q15–Q21 as recommended; the resume code stays per round); countdowns in days and months; D565's auto-reload checked live (a held page reloaded the second the deploy finished).
