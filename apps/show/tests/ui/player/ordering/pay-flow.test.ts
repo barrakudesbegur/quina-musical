@@ -84,6 +84,8 @@ Object.assign(globalThis, {
   addEventListener: () => {},
   removeEventListener: () => {},
   requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
+  // 3-D Secure's browser data, for a payment with the card the bank keeps.
+  screen: { colorDepth: 24, width: 390, height: 844 },
 });
 
 const { OrderingStore } = await import('../../../../../player/ordering/model.svelte.ts');
@@ -505,4 +507,121 @@ test('the bank’s page never opens: the veil goes by itself and says it, never 
   context.mock.timers.tick(1);
   assert.equal(flow.leaving, null);
   assert.deepEqual([flow.failure, s.store.busy], [{ kind: 'bankNotOpened' }, false]);
+});
+
+// ---- the card the bank keeps (Redsys pay-by-reference, comandes 18 Dec) ------------------------------------------------
+const KEPT_EVENT = { ...EVENT, stripe: STRIPE, redsys: { livemode: false, bizumRequest: true, savedCards: true } };
+const KEPT = { brand: 'visa', last4: '1234', expiry: '2028-08' };
+const keptAnswers = (pay: unknown, extra: Parameters<typeof fakeClient>[0] = {}) => ({
+  getEvent: ok(KEPT_EVENT),
+  createOrder: placedForBank,
+  getSavedCard: ok({ card: KEPT }),
+  getOrder: ok(awaitingWith(bankTry('pay_3', 'pending'))),
+  createSavedCardPayment: pay,
+  ...extra,
+});
+/** A customer with a card kept: the token from an earlier visit, so the event's read brings the card. */
+async function keptCart(answers: Parameters<typeof fakeClient>[0]) {
+  const storage = new MemoryStore();
+  const first = setup(answers, storage);
+  await first.store.refresh();
+  first.store.add(beer, 2);
+  const placed = await first.store.placeOrder({ handover: { kind: 'pickup' }, paymentChoice: 'payNow', customerName: null }, { bank: { returnUrl: 'https://quina.barrakudesbegur.org/26/' } });
+  assert.ok(placed.ok);
+  await first.store.loadSavedCard();
+  first.fake.calls.length = 0;
+  return { ...first, flow: first.make() };
+}
+
+test('the card kept: the order placed for Redsys, its redirect not followed, then paid with the card from this browser; «Pagada ✓»', async () => {
+  const s = await keptCart(keptAnswers(ok({ outcome: 'paid', paymentId: 'pay_3', amountCents: 500, currency: 'eur' })));
+  assert.deepEqual(s.store.savedCard, KEPT);
+  const next = await s.flow.payWithKeptCard();
+  assert.deepEqual(next, { kind: 'paid' });
+  assert.equal(s.fake.named('createOrder').length, 1, 'the cart’s order placed');
+  const [paid] = s.fake.named('createSavedCardPayment');
+  assert.equal(paid?.params['orderId'], 'ord_7');
+  assert.deepEqual(paid?.params['browser'], { language: navigator.language, colorDepth: 24, screenWidth: 390, screenHeight: 844, timeZoneOffset: new Date().getTimezoneOffset(), javaEnabled: false });
+  assert.equal(paid?.params['returnUrl'], 'https://quina.barrakudesbegur.org/26/');
+  assert.deepEqual(s.left, [], 'nothing followed to the bank');
+  assert.deepEqual(s.flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
+  assert.equal(s.store.paidHere.has('ord_7'), true);
+  await sleep(DONE_HOLD_MS + 50);
+  assert.deepEqual(s.cues, ['paid']);
+});
+
+test('the card kept, the bank wants 3-D Secure: its page behind the veil; pending: «Enviada», then the order waits as confirming, never charged twice', async () => {
+  const confirm = await keptCart(keptAnswers(ok({ outcome: 'confirm', redirect: bankPage('https://bank.test/3ds') })));
+  await confirm.flow.payWithKeptCard();
+  assert.deepEqual(confirm.flow.leaving, { bizum: false, orderId: 'ord_7', amountCents: 500 });
+  await sleep(5);
+  assert.deepEqual(confirm.left, ['https://bank.test/3ds']);
+  confirm.flow.wake();
+
+  const pending = await keptCart(keptAnswers(ok({ outcome: 'pending', paymentId: 'pay_3', amountCents: 500, currency: 'eur' })));
+  assert.deepEqual(await pending.flow.payWithKeptCard(), { kind: 'pending' });
+  assert.deepEqual(pending.flow.phase, { kind: 'done', orderId: 'ord_7', paid: false });
+  assert.equal(pending.store.bankReturns['ord_7']?.outcome, 'ok', 'the order page says «Confirmant el pagament…»');
+  const order = pending.store.order('ord_7');
+  assert.ok(order !== null);
+  assert.deepEqual(pending.store.bankViewOf(order, Date.now()), { kind: 'confirming' });
+  await sleep(DONE_HOLD_MS + 50);
+  assert.deepEqual(pending.done, [{ orderId: 'ord_7', paid: false }]);
+  assert.equal(pending.fake.named('createSavedCardPayment').length, 1);
+});
+
+test('the card kept refused: the order waits with why, the button shakes, «Targeta» is the bank’s page now; forgotten: the card goes', async () => {
+  const s = await keptCart(keptAnswers(ok({ outcome: 'refused', forgotten: false }), { createPaymentRedirect: ok(bankPage('https://bank.test/2')) }));
+  assert.deepEqual(await s.flow.payWithKeptCard(), { kind: 'refused', forgotten: false });
+  assert.deepEqual(s.flow.phase, { kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: { kind: 'keptRefused' } });
+  assert.equal(s.flow.refusals, 1);
+  assert.deepEqual([s.store.savedCard, s.store.otherCard], [KEPT, true]);
+  // The bank's page pays that same order.
+  await s.flow.payOnBank();
+  await sleep(5);
+  assert.deepEqual(s.left, ['https://bank.test/2']);
+  assert.equal(s.fake.named('createOrder').length, 1);
+
+  const gone = await keptCart(keptAnswers(ok({ outcome: 'refused', forgotten: true })));
+  await gone.flow.payWithKeptCard();
+  assert.equal(gone.store.savedCard, null);
+});
+
+test('no card kept any more, or cards off: hidden, nothing shakes; no answer: the order waits with why', async () => {
+  const none = await keptCart(keptAnswers(problem('notFound', {}, 404)));
+  assert.deepEqual(await none.flow.payWithKeptCard(), { kind: 'noCard', off: false });
+  assert.equal(none.store.savedCard, null);
+  assert.deepEqual([none.flow.phase, none.flow.refusals], [{ kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: null }, 0]);
+
+  // Cards switched off meanwhile: the event is read again, and says so.
+  const offEvent = { ...KEPT_EVENT, redsys: { ...KEPT_EVENT.redsys, savedCards: false } };
+  const off = await keptCart(keptAnswers(problem('featureDisabled', { feature: 'savedCards' }, 503), { getEvent: [ok(KEPT_EVENT), ok(offEvent)] }));
+  assert.deepEqual(await off.flow.payWithKeptCard(), { kind: 'noCard', off: true });
+  await sleep(5);
+  assert.equal(off.store.savedCard, null);
+  assert.equal(off.store.event?.redsys?.savedCards, false);
+
+  const lost = await keptCart(keptAnswers(offline));
+  assert.deepEqual(await lost.flow.payWithKeptCard(), { kind: 'notSent' });
+  assert.deepEqual(lost.flow.failure, { kind: 'notSent' });
+  const keys = new Set(lost.fake.named('createSavedCardPayment').map((call) => call.params['idempotencyKey']));
+  assert.equal(keys.size, 1, 'one payment, one key, across the retries');
+});
+
+test('«Recorda-la per a la propera»: saveCard with the order placed for the bank’s page, and with another try on it; never for Bizum', async () => {
+  const s = await cart({ getEvent: ok(KEPT_EVENT), createOrder: placedForBank, createPaymentRedirect: ok(bankPage('https://bank.test/2')), requestBizumPayment: bizumSent });
+  await s.flow.payOnBank(true);
+  assert.equal((s.fake.named('createOrder')[0]?.params['order'] as { saveCard?: boolean }).saveCard, true);
+  await sleep(5);
+  s.flow.wake();
+  await s.flow.payOnBank(true);
+  assert.equal(s.fake.named('createPaymentRedirect')[0]?.params['saveCard'], true);
+  s.flow.wake();
+  await s.flow.payOnBank();
+  assert.equal(s.fake.named('createPaymentRedirect')[1]?.params['saveCard'], undefined, 'unticked: not sent');
+
+  const b = await cart({ getEvent: ok(KEPT_EVENT), createOrder: placedForBank, requestBizumPayment: bizumSent });
+  await b.flow.payWithBizum('+34700000000');
+  assert.equal((b.fake.named('createOrder')[0]?.params['order'] as { saveCard?: boolean }).saveCard, undefined);
+  await sleep(DONE_HOLD_MS + 50);
 });

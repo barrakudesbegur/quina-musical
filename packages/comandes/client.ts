@@ -3,7 +3,7 @@
  * their operationId), each returning a typed Result (result.ts) and parsing every answer with schemas.ts. Works with
  * any WHATWG fetch: browsers, Workers, Node.
  */
-import type * as z from 'zod/mini';
+import * as z from 'zod/mini';
 import { err, ok, type ComandesError, type Result } from './result.ts';
 import {
   BizumRequestSchema,
@@ -21,8 +21,11 @@ import {
   ProblemBodySchema,
   PublicEventSchema,
   PublicStreamEventSchema,
+  SavedCardAnswerSchema,
+  SavedCardPaymentSchema,
   TablesSchema,
   type BizumRequest,
+  type BrowserInfo,
   type ClientKey,
   type CustomerIdentity,
   type CustomerStreamEvent,
@@ -42,6 +45,8 @@ import {
   type PaymentState,
   type PublicEvent,
   type PublicStreamEvent,
+  type SavedCardAnswer,
+  type SavedCardPayment,
   type SecretKey,
   type SentHandoverPayment,
   type Tables,
@@ -182,8 +187,34 @@ export interface ComandesClient {
       readonly idempotencyKey: string;
       /** Where the bank's page sends the customer back (`payment=ok|ko` and `orderId` added to its query). */
       readonly returnUrl?: string;
+      /** Redsys keeps the card used on this try (the customer ticked «Recorda-la per a la propera»). Sent only when true. */
+      readonly saveCard?: boolean;
     },
   ): Promise<Result<PaymentRedirect>>;
+  /**
+   * `GET /events/{eventId}/customers/me/saved-card`: the card Redsys keeps for this customer at this event, or `null`
+   * (while `PublicEvent.redsys.savedCards`). Read it again once a payment that asked to keep the card turns paid.
+   */
+  getSavedCard(params: EventScoped & { readonly customerToken: CustomerToken }): Promise<Result<SavedCardAnswer>>;
+  /** `DELETE /events/{eventId}/customers/me/saved-card` (204, always): «Oblida-la». */
+  deleteSavedCard(params: EventScoped & { readonly customerToken: CustomerToken }): Promise<Result<null>>;
+  /**
+   * `POST /events/{eventId}/orders/{orderId}/saved-card-payment`: pays what the order owes with the card kept, from the
+   * customer's own browser (`browser`, for 3-D Secure). `paid`, `confirm` (the bank's page), `pending` (wait for it on
+   * the stream; never charge again) or `refused` (`forgotten`: the card was dropped). Refused with `notFound` (no card
+   * kept), `featureDisabled`, `paymentProviderChanged`, `invalidTransition`, `amountTooLow`, `eventNotOpen`,
+   * `validation` and the idempotency problems. `idempotencyKey`: one per payment the customer means to make.
+   */
+  createSavedCardPayment(
+    params: EventScoped & {
+      readonly orderId: string;
+      readonly customerToken: CustomerToken;
+      readonly idempotencyKey: string;
+      readonly browser: BrowserInfo;
+      /** Where the bank's page sends the customer back when the answer is `confirm`. */
+      readonly returnUrl?: string;
+    },
+  ): Promise<Result<SavedCardPayment>>;
   /**
    * `POST /events/{eventId}/orders/{orderId}/bizum-request`: Bizum from quina's own page (Redsys's «request to pay»,
    * while `PublicEvent.redsys.bizumRequest`). `sent`, `redirect` (Redsys's page on Bizum) or `notBizum`. Refused with
@@ -223,8 +254,11 @@ export interface ComandesClient {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+/** A 204's answer. */
+const NoContentSchema: z.ZodMiniType<null> = z.null();
+
 interface Call {
-  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH';
+  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   readonly path: string;
   readonly query?: URLSearchParams;
   readonly bearer?: string;
@@ -317,6 +351,11 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
       return err({ kind: 'network', reason: timeout.aborted ? 'timeout' : 'offline' });
     }
 
+    // No content (`DELETE …/saved-card`'s 204): the schema reads `null`.
+    if (status === 204) {
+      const parsed = schema.safeParse(null);
+      return parsed.success ? ok(parsed.data) : err({ kind: 'badResponse', status, message: 'No content where an answer was due' });
+    }
     const json = parseJson(text);
     if (status >= 200 && status < 300) {
       if (!json.ok) return err({ kind: 'badResponse', status, message: 'The answer is not JSON' });
@@ -452,9 +491,39 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
           path: `${orderPath(params.eventId, params.orderId)}/payment-redirect`,
           bearer: params.customerToken,
           idempotencyKey: params.idempotencyKey,
-          body: params.returnUrl === undefined ? {} : { returnUrl: params.returnUrl },
+          body: {
+            ...(params.returnUrl === undefined ? {} : { returnUrl: params.returnUrl }),
+            ...(params.saveCard === true ? { saveCard: true } : {}),
+          },
         },
         PaymentRedirectSchema,
+        callOptionsOf(params),
+      ),
+
+    getSavedCard: (params) =>
+      call(
+        { method: 'GET', path: `${eventPath(params.eventId)}/customers/me/saved-card`, bearer: params.customerToken },
+        SavedCardAnswerSchema,
+        callOptionsOf(params),
+      ),
+
+    deleteSavedCard: (params) =>
+      call(
+        { method: 'DELETE', path: `${eventPath(params.eventId)}/customers/me/saved-card`, bearer: params.customerToken },
+        NoContentSchema,
+        callOptionsOf(params),
+      ),
+
+    createSavedCardPayment: (params) =>
+      call(
+        {
+          method: 'POST',
+          path: `${orderPath(params.eventId, params.orderId)}/saved-card-payment`,
+          bearer: params.customerToken,
+          idempotencyKey: params.idempotencyKey,
+          body: { browser: params.browser, ...(params.returnUrl === undefined ? {} : { returnUrl: params.returnUrl }) },
+        },
+        SavedCardPaymentSchema,
         callOptionsOf(params),
       ),
 

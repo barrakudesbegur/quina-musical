@@ -418,6 +418,23 @@ export const O = {
   bankFallback: 'El banc no respon ara. Paga aquí mateix.',
   // ---- end of P6 ------------------------------------------------------------------------------------------------
 
+  // ---- The card the bank keeps (Redsys pay-by-reference, comandes 18 Dec; UX.md § 4.5, § 7.5) ---------------------
+  /** Under «Targeta» on the bank's page, unticked to start with: sent as `saveCard`. comandes's words. */
+  keptSave: 'Recorda-la per a la propera',
+  /** The card kept: «Paga amb la targeta ···1234» (logic/bank-pay.ts `keptCardName`). comandes's words. */
+  keptPay: (card: string) => `Paga amb ${card}`,
+  /** The order button's «amb …» with the card kept: «12,50 € amb ···1234». */
+  withKept: (card: string) => `amb ${card}`,
+  /** The bank's page instead of the card kept, this time. comandes's words. */
+  keptOther: 'Una altra targeta',
+  /** Drops the card kept (`DELETE …/saved-card`). comandes's words. */
+  keptForget: 'Oblida-la',
+  /** Said to screen readers once it's forgotten (as «Número oblidat»). */
+  keptForgotten: 'Targeta oblidada',
+  /** The bank refused the card kept: the button is the bank's page now. */
+  keptRefused: 'El banc no ha acceptat la targeta desada. Paga a la pàgina del banc.',
+  // ---- end of the card kept ------------------------------------------------------------------------------------------
+
   // ---- Agent W's additions (comandes d31d68b: quick picks) ---------------------------------------------------------
   /** The product page's quick picks' heading («Gintònic», «Roncola»): comandes's own word for them. */
   quickPicks: 'Suggeriments',

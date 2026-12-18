@@ -32,7 +32,7 @@ before(async () => {
     designDir: null,
     payments: 'fake',
     expireAfterMs: 60_000,
-    provider: { kind: 'redsys', bizumRequest: true },
+    provider: { kind: 'redsys', bizumRequest: true, savedCards: false },
     bank: TIMING,
   });
   client = createComandesClient({ baseUrl: `${mock.origin}/v1`, clientKey: MOCK_CLIENT_KEY, stream: { initialRetryMs: 10 } });
@@ -149,12 +149,12 @@ test('the provider: Redsys with Bizum, without, Stripe alone, none; a switch is 
   const events: PublicStreamEvent[] = [];
   streams.add(client.streamEvent({ eventId, handlers: { onEvent: (event) => events.push(event) } }));
   let event = valueOf(await client.getEvent({ eventId }));
-  assert.deepEqual(event.redsys, { livemode: false, bizumRequest: true });
+  assert.deepEqual(event.redsys, { livemode: false, bizumRequest: true, savedCards: false });
   assert.ok(event.stripe !== undefined, 'Stripe stays beside Redsys: the fallback');
   await sleep(100);
   await control('payment-provider', { provider: 'redsys' });
   event = valueOf(await client.getEvent({ eventId }));
-  assert.deepEqual(event.redsys, { livemode: false, bizumRequest: false });
+  assert.deepEqual(event.redsys, { livemode: false, bizumRequest: false, savedCards: false });
   await control('payment-provider', { provider: 'stripe' });
   event = valueOf(await client.getEvent({ eventId }));
   assert.equal(event.redsys, undefined);
@@ -168,7 +168,7 @@ test('the provider: Redsys with Bizum, without, Stripe alone, none; a switch is 
   assert.equal(events.filter((streamed) => streamed.type === 'event.updated').length, 3);
   // A reset goes back to the provider the mock started with.
   await control('reset');
-  assert.deepEqual(valueOf(await client.getEvent({ eventId })).redsys, { livemode: false, bizumRequest: true });
+  assert.deepEqual(valueOf(await client.getEvent({ eventId })).redsys, { livemode: false, bizumRequest: true, savedCards: false });
 });
 
 test('an order on Redsys: the redirect to the fake bank page, «Paga» pays it and returns with payment=ok and orderId', async () => {

@@ -21,10 +21,12 @@ import {
   ASK_CASH_AMOUNT,
   PayAtHandoverInputSchema,
   PaymentRedirectInputSchema,
+  SavedCardPaymentInputSchema,
+  SavedCardSchema,
   TABLE_ID_PATTERN,
 } from '../../packages/comandes/index.ts';
 import { customerProof } from '../../packages/comandes/customer-proof.ts';
-import { bankPageHtml, bankTiming, returnedHtml, type BankTiming, type ProviderSetting } from './bank.ts';
+import { bankPageHtml, bankTiming, returnedHtml, SAVED_CARD_OUTCOMES, type BankTiming, type ProviderSetting, type SavedCardOutcome } from './bank.ts';
 import { CONTROL_ACTIONS, createMockEvent, problem, type EventChange, type MockEvent, type Payments, type Problem } from './event.ts';
 import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED, seedLegal, type MockStripePublic } from './seed.ts';
 import {
@@ -68,6 +70,8 @@ export interface MockOptions {
   readonly payFirst?: NonNullable<EventChange['payFirst']>;
   /** The fake bank's and Bizum's timings (bank.ts); comandes's by default. */
   readonly bank?: Partial<BankTiming>;
+  /** What a payment with the card kept answers at the start and after a reset (bank.ts). Default: `paid`. */
+  readonly savedCardOutcome?: SavedCardOutcome;
 }
 
 export interface MockServer {
@@ -174,9 +178,13 @@ const TableIdSchema = z.string().check(z.regex(TABLE_ID_PATTERN));
  */
 const ProviderControlSchema = z.union([
   z.object({ provider: z.literal('stripe') }),
-  z.object({ provider: z.literal('redsys'), bizumRequest: z.exactOptional(z.boolean()) }),
+  z.object({ provider: z.literal('redsys'), bizumRequest: z.exactOptional(z.boolean()), savedCards: z.exactOptional(z.boolean()) }),
   z.object({ provider: z.literal('none') }),
 ]);
+/** The switch for what a payment with the card kept answers. */
+const SavedCardOutcomeControlSchema = z.object({ outcome: z.enum(SAVED_CARD_OUTCOMES) });
+/** A card kept for a customer straight away (null drops it). */
+const KeepCardControlSchema = z.object({ card: z.nullable(SavedCardSchema) });
 /** A button on the fake bank page (a form post). */
 const BANK_ACTIONS = ['ok', 'ko', 'later'] as const;
 /**
@@ -252,6 +260,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       provider: options.provider ?? { kind: 'stripe' },
       ...(options.payFirst === undefined ? {} : { payFirst: options.payFirst }),
       ...(options.askCashAmount === undefined ? {} : { askCashAmount: options.askCashAmount }),
+      ...(options.savedCardOutcome === undefined ? {} : { savedCardOutcome: options.savedCardOutcome }),
       bank: timing,
       onLog: (entry) => {
         hub.publish(entry);
@@ -328,6 +337,20 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
     if (route === 'GET /customers/me') {
       const customer = customerOf(request);
       return isAnswer(customer) ? customer : answer(200, await identity(customer));
+    }
+
+    if (route === 'GET /customers/me/saved-card') {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      const kept = event.savedCard(customer.id);
+      return kept.ok ? answer(200, { card: kept.value }) : fromProblem(kept.problem);
+    }
+
+    if (route === 'DELETE /customers/me/saved-card') {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      event.forgetSavedCard(customer.id);
+      return answer(204, null);
     }
 
     if (route === 'POST /orders') {
@@ -435,8 +458,19 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       return idempotent(request, `redirect|${customer.id}|${orderId}`, text, true, () => {
         const body = PaymentRedirectInputSchema.safeParse(json.value ?? {});
         if (!body.success) return Promise.resolve(invalid(issuesOf(body.error, ['body'])));
-        const made = event.paymentRedirect(orderId, customer.id, body.data.returnUrl);
+        const made = event.paymentRedirect(orderId, customer.id, body.data.returnUrl, body.data.saveCard === true);
         return Promise.resolve(made.ok ? answer(200, made.value) : fromProblem(made.problem));
+      });
+    }
+
+    if (orderId !== undefined && method === 'POST' && rest[2] === 'saved-card-payment' && rest.length === 3) {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      return idempotent(request, `saved-card|${customer.id}|${orderId}`, text, true, () => {
+        const body = SavedCardPaymentInputSchema.safeParse(json.value);
+        if (!body.success) return Promise.resolve(invalid(issuesOf(body.error, ['body'])));
+        const paid = event.savedCardPayment(orderId, customer.id, body.data.returnUrl);
+        return Promise.resolve(paid.ok ? answer(200, paid.value) : fromProblem(paid.problem));
       });
     }
 
@@ -512,8 +546,22 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       const change = ProviderControlSchema.safeParse(body);
       if (!change.success) return invalid(issuesOf(change.error, ['body']));
       const setting: ProviderSetting =
-        change.data.provider === 'redsys' ? { kind: 'redsys', bizumRequest: change.data.bizumRequest ?? false } : { kind: change.data.provider };
+        change.data.provider === 'redsys'
+          ? { kind: 'redsys', bizumRequest: change.data.bizumRequest ?? false, savedCards: change.data.savedCards ?? false }
+          : { kind: change.data.provider };
       return answer(200, event.setProvider(setting));
+    }
+    if (method === 'POST' && parts[0] === 'saved-card-outcome' && parts.length === 1) {
+      // What the next payments with the card kept answer (bank.ts SAVED_CARD_OUTCOMES).
+      const change = SavedCardOutcomeControlSchema.safeParse(body);
+      return change.success ? answer(200, { outcome: event.setSavedCardOutcome(change.data.outcome) }) : invalid(issuesOf(change.error, ['body']));
+    }
+    if (method === 'POST' && parts[0] === 'customers' && parts[1] !== undefined && parts[2] === 'saved-card' && parts.length === 3) {
+      // A card kept for a customer (by id) straight away, or dropped: `{ card: {…} | null }`.
+      const change = KeepCardControlSchema.safeParse(body);
+      if (!change.success) return invalid(issuesOf(change.error, ['body']));
+      const kept = event.keepCard(parts[1], change.data.card);
+      return kept.ok ? answer(200, { card: kept.value }) : fromProblem(kept.problem);
     }
     if (method === 'POST' && parts[0] === 'event' && parts.length === 1) {
       const change = EventControlSchema.safeParse(body);
@@ -636,7 +684,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       response
         .writeHead(204, {
           ...cors,
-          'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
           'Access-Control-Allow-Headers': 'Authorization, Comandes-Client, Content-Type, Idempotency-Key, If-Match, Last-Event-ID',
           'Access-Control-Max-Age': '86400',
         })
@@ -657,7 +705,8 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
           'Cache-Control': 'no-store',
           ...(typeof retryAfter === 'number' ? { 'Retry-After': String(retryAfter) } : {}),
         })
-        .end(JSON.stringify(result.body));
+        // A 204 (`DELETE …/saved-card`) has no body.
+        .end(result.status === 204 ? undefined : JSON.stringify(result.body));
     };
     const handle = async (): Promise<Answer | null> => {
       if (parts[0] === 'v1') {

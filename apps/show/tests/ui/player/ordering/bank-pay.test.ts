@@ -15,7 +15,13 @@ import {
   bankView,
   bizumMessage,
   bizumNext,
+  browserInfo,
   clockText,
+  keepsCards,
+  keptCardName,
+  keptCardShort,
+  keptNext,
+  keptRefusal,
   freshPhone,
   latestBankTry,
   minutesToSay,
@@ -165,4 +171,53 @@ test('an order placed and left to pay («Paga-la ara»): its own tries say where
   assert.deepEqual(bankView(asked, null, null, T0 + 6 * 60_000), { kind: 'waiting', deadlineMs: T0 + 6 * 60_000 + BIZUM_REQUEST_TTL_MS });
   assert.deepEqual(bankView(placed(bankTry('pay_2', 'pending', { createdAt: later(6) })), { outcome: 'ok', atMs: T0 + 7 * 60_000 }, null, T0 + 7 * 60_000), { kind: 'confirming' });
   assert.equal(bankView(order({ id: 'ord_7', status: 'handedOver', payments: [bankTry('pay_2', 'failed')] }), null, null, T0), null, 'over: nothing to say');
+});
+
+// ---- the card the bank keeps (Redsys pay-by-reference, comandes 18 Dec) ------------------------------------------------
+test('cards kept only on a Redsys event with savedCards, never after a fall back to Stripe', () => {
+  assert.equal(keepsCards({ redsys: { ...REDSYS, savedCards: true } }, false), true);
+  assert.equal(keepsCards({ redsys: { ...REDSYS, savedCards: true } }, true), false);
+  assert.equal(keepsCards({ redsys: { ...REDSYS, savedCards: false } }, false), false);
+  assert.equal(keepsCards({ ...EVENT, stripe: STRIPE }, false), false);
+  assert.equal(keepsCards(null, false), false);
+});
+
+test('the card’s words: its last digits, else its brand, else «la targeta desada»', () => {
+  assert.equal(keptCardShort({ brand: 'visa', last4: '1234' }), '···1234');
+  assert.equal(keptCardName({ brand: 'visa', last4: '1234' }), 'la targeta ···1234');
+  assert.equal(O.keptPay(keptCardName({ last4: '1234' })), 'Paga amb la targeta ···1234');
+  assert.equal(keptCardShort({ brand: 'visa' }), 'la Visa');
+  assert.equal(keptCardName({ brand: 'mastercard', last4: '12' }), 'la Mastercard', 'not four digits: the brand');
+  assert.equal(keptCardShort({ brand: 'unknown' }), 'la targeta desada');
+  assert.equal(keptCardName({}), 'la targeta desada');
+});
+
+test('3-D Secure’s browser data, from the player’s own browser', () => {
+  assert.deepEqual(browserInfo({ language: 'ca-ES' }, { colorDepth: 30, width: 390, height: 844 }, { getTimezoneOffset: () => -60 }), {
+    language: 'ca-ES',
+    colorDepth: 30,
+    screenWidth: 390,
+    screenHeight: 844,
+    timeZoneOffset: -60,
+    javaEnabled: false,
+  });
+  const odd = browserInfo({ language: '' }, { colorDepth: 0, width: 0, height: 812.5 }, { getTimezoneOffset: () => 0 });
+  assert.deepEqual([odd.language, odd.colorDepth, odd.screenWidth, odd.screenHeight], ['ca', 24, 390, 844], 'never a value comandes would refuse');
+});
+
+test('a payment with the card kept: paid, the bank’s page, pending, refused; one it doesn’t know waits; its refusals', () => {
+  const redirect = { provider: 'redsys' as const, paymentId: 'pay_1', url: 'https://bank.test/3ds', amountCents: 500, currency: 'eur' as const, expiresAt: AT };
+  assert.deepEqual(keptNext({ outcome: 'paid', paymentId: 'pay_1', amountCents: 500, currency: 'eur' }), { kind: 'paid' });
+  assert.deepEqual(keptNext({ outcome: 'confirm', redirect }), { kind: 'leave', url: 'https://bank.test/3ds' });
+  assert.deepEqual(keptNext({ outcome: 'pending', paymentId: 'pay_1', amountCents: 500, currency: 'eur' }), { kind: 'pending' });
+  assert.deepEqual(keptNext({ outcome: 'refused', forgotten: true }), { kind: 'refused', forgotten: true });
+  assert.deepEqual(keptNext({ outcome: 'unknown' }), { kind: 'pending' });
+  const refusal = (code: string, extra: Record<string, unknown> = {}): ComandesError => problem(code, extra).error as ComandesError;
+  assert.deepEqual(keptRefusal(refusal('notFound')), { kind: 'noCard', off: false });
+  assert.deepEqual(keptRefusal(refusal('featureDisabled', { feature: 'savedCards' })), { kind: 'noCard', off: true });
+  assert.deepEqual(keptRefusal(refusal('paymentProviderChanged', { provider: 'stripe', reason: 'switched' })), { kind: 'providerChanged', reason: 'switched' });
+  assert.deepEqual(keptRefusal(refusal('invalidTransition')), { kind: 'changed' });
+  for (const code of ['amountTooLow', 'eventNotOpen', 'validation', 'idempotencyKeyReused', 'rateLimited']) assert.deepEqual(keptRefusal(refusal(code, { retryAfterSeconds: 5 })), { kind: 'failed' }, code);
+  assert.deepEqual(keptRefusal({ kind: 'network', reason: 'offline' }), { kind: 'notSent' });
+  assert.deepEqual(keptRefusal({ kind: 'badResponse', status: 200, message: 'x' }), { kind: 'failed' });
 });

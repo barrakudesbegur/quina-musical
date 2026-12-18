@@ -45,12 +45,13 @@
   import CardForm from '../components/CardForm.svelte';
   import CartLine from '../components/CartLine.svelte';
   import CashPicker from '../components/CashPicker.svelte';
+  import KeptCardPanel from '../components/KeptCardPanel.svelte';
   import PayArea from '../components/PayArea.svelte';
   import PayChoices from '../components/PayChoices.svelte';
   import PayTrouble from '../components/PayTrouble.svelte';
   import SaleInfoLink from '../components/SaleInfoLink.svelte';
   import { haptic, tick } from '../haptics.ts';
-  import { payWay, paysNow } from '../logic/bank-pay.ts';
+  import { keepsCards, keptCardShort, payWay, paysNow } from '../logic/bank-pay.ts';
   import { lineMax, type CartView } from '../logic/cart.ts';
   import {
     blockNotice,
@@ -116,6 +117,10 @@
   /** Who takes paying now now: Stripe on this page, the bank (P6), or nobody. A manager can switch it live. */
   const way = $derived(payWay(store.event, store.bankFallback));
   const options = $derived(payOptions(store.event, store.cartView.totalCents, payRefusals, way));
+  /** The bank keeps cards (Redsys pay-by-reference): «Recorda-la per a la propera», and paying with the card kept. */
+  const keeps = $derived(way.kind === 'bank' && keepsCards(store.event, store.bankFallback));
+  /** «Targeta» pays with the card kept (none kept, or «Una altra targeta»: the bank's page). */
+  const keptCard = $derived(keeps && store.savedCard !== null && !store.otherCard ? store.savedCard : null);
 
   function placeInput(): PlaceInput | null {
     const handoverNow = handoverInput(store.checkout.handover, store.destination);
@@ -400,6 +405,7 @@
       totalCents,
       page: 'cart',
       handover: payHandover,
+      kept: keptCard === null ? null : keptCardShort(keptCard),
     }),
   );
   const showCard = $derived(way.kind === 'stripe' && payNow && method === 'card');
@@ -452,7 +458,9 @@
     }
     haptic('pick');
     if (method !== 'bizum') {
-      if ((await flow.payOnBank())?.kind === 'providerChanged') haptic('warning');
+      // The card kept pays from here; else the bank's page, keeping the card when the player ticked it.
+      const next = keptCard !== null ? await flow.payWithKeptCard() : await flow.payOnBank(keeps && store.saveCardTicked);
+      if (next?.kind === 'providerChanged') haptic('warning');
       return;
     }
     const phone = form.phoneToSend();
@@ -648,9 +656,11 @@
           labelledby="{uid}-pay"
           onpick={pickChoice}
           focusCard={form.toCard}
+          keptCard={keptCard !== null}
         >
           {#snippet panel(at: PayCard)}
             {#if at === 'bizum'}<BizumPanel {form} busy={working} onsubmit={() => void order()} />{/if}
+            {#if at === 'card' && keeps}<KeptCardPanel {store} busy={working} />{/if}
             {#if at === 'cash' && askCash}<CashPicker amountCents={totalCents} count={store.cashDraft} onchange={(count: CashCount) => { store.setCashDraft(count); }} />{/if}
           {/snippet}
         </PayChoices>

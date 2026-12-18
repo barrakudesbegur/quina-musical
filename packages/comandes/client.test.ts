@@ -400,13 +400,13 @@ const REDIRECT = {
   expiresAt: AT,
 };
 
-test('an event on Redsys reads bizumRequest, absent as false; one on PAYCOMET reads its livemode', async () => {
+test('an event on Redsys reads bizumRequest and savedCards, absent as false; one on PAYCOMET reads its livemode', async () => {
   const read = async (extra: Record<string, unknown>) => {
     const { client } = clientAnswering(() => json(200, { ...publicEvent, ...extra }));
     return valueOf(await client.getEvent({ eventId: 'evt_1' }));
   };
-  assert.deepEqual((await read({ redsys: { livemode: false, bizumRequest: true } })).redsys, { livemode: false, bizumRequest: true });
-  assert.deepEqual((await read({ redsys: { livemode: true } })).redsys, { livemode: true, bizumRequest: false });
+  assert.deepEqual((await read({ redsys: { livemode: false, bizumRequest: true, savedCards: true } })).redsys, { livemode: false, bizumRequest: true, savedCards: true });
+  assert.deepEqual((await read({ redsys: { livemode: true } })).redsys, { livemode: true, bizumRequest: false, savedCards: false });
   assert.deepEqual((await read({ paycomet: { livemode: false } })).paycomet, { livemode: false });
   const stripeOnly = await read({});
   assert.equal(stripeOnly.redsys, undefined);
@@ -483,6 +483,82 @@ test('requestBizumPayment posts the phone and reads sent, redirect, notBizum, an
   assert.ok(later.outcome === 'redirect' && later.reason === 'unknown');
   assert.deepEqual(await ask(), { outcome: 'notBizum' });
   assert.deepEqual(await ask(), { outcome: 'unknown' });
+});
+
+test('createPaymentRedirect sends saveCard only when the customer ticked it', async () => {
+  const { client, sent } = clientAnswering(() => json(200, REDIRECT));
+  const ask = (saveCard?: boolean) =>
+    client.createPaymentRedirect({
+      eventId: 'evt_1',
+      orderId: 'ord_1',
+      customerToken: TOKEN,
+      idempotencyKey: `key-000000000002${String(sent.length)}`,
+      returnUrl: 'http://localhost:5173/26/',
+      ...(saveCard === undefined ? {} : { saveCard }),
+    });
+  await ask(true);
+  await ask(false);
+  await ask();
+  assert.deepEqual(nth(sent, 0).body, { returnUrl: 'http://localhost:5173/26/', saveCard: true });
+  assert.deepEqual(nth(sent, 1).body, { returnUrl: 'http://localhost:5173/26/' });
+  assert.deepEqual(nth(sent, 2).body, { returnUrl: 'http://localhost:5173/26/' });
+});
+
+test('the card kept: read with the token (a card, its fallbacks, none), forgotten with a 204', async () => {
+  const answers: Response[] = [
+    json(200, { card: { brand: 'visa', last4: '1234', expiry: '2028-08' } }),
+    json(200, { card: { brand: 'discover', expiry: '2028-08' } }),
+    json(200, { card: null }),
+    new Response(null, { status: 204 }),
+  ];
+  const { client, sent } = clientAnswering(() => nth(answers, sent.length - 1));
+  const read = () => client.getSavedCard({ eventId: 'evt_1', customerToken: TOKEN });
+  assert.deepEqual(valueOf(await read()), { card: { brand: 'visa', last4: '1234', expiry: '2028-08' } });
+  assert.equal(nth(sent, 0).method, 'GET');
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt_1/customers/me/saved-card');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), `Bearer ${TOKEN}`);
+  assert.deepEqual(valueOf(await read()), { card: { brand: 'unknown', expiry: '2028-08' } }, 'a brand it doesn’t know');
+  assert.deepEqual(valueOf(await read()), { card: null });
+  assert.equal(valueOf(await client.deleteSavedCard({ eventId: 'evt_1', customerToken: TOKEN })), null);
+  assert.equal(nth(sent, 3).method, 'DELETE');
+  assert.equal(nth(sent, 3).url.pathname, '/v1/events/evt_1/customers/me/saved-card');
+  assert.equal(nth(sent, 3).body, undefined);
+});
+
+test('createSavedCardPayment posts the browser and the return URL, and reads paid, confirm, pending, refused, unknown and notFound', async () => {
+  const browser = { language: 'ca-ES', colorDepth: 24, screenWidth: 390, screenHeight: 844, timeZoneOffset: -60, javaEnabled: false };
+  const answers: Response[] = [
+    json(200, { outcome: 'paid', paymentId: 'pay_5', amountCents: 1250, currency: 'eur' }),
+    json(200, { outcome: 'confirm', redirect: REDIRECT }),
+    json(200, { outcome: 'pending', paymentId: 'pay_6', amountCents: 1250, currency: 'eur' }),
+    json(200, { outcome: 'refused', forgotten: true }),
+    json(200, { outcome: 'queued' }),
+    json(404, { type: 'https://comandes.barrakudesbegur.org/problems/not-found', title: 'Not found', status: 404, code: 'notFound' }, 'application/problem+json'),
+  ];
+  const { client, sent } = clientAnswering(() => nth(answers, sent.length - 1));
+  const pay = (returnUrl?: string) =>
+    client.createSavedCardPayment({
+      eventId: 'evt_1',
+      orderId: 'ord_1',
+      customerToken: TOKEN,
+      idempotencyKey: `key-000000000003${String(sent.length)}`,
+      browser,
+      ...(returnUrl === undefined ? {} : { returnUrl }),
+    });
+  assert.deepEqual(valueOf(await pay('http://localhost:5173/26/')), { outcome: 'paid', paymentId: 'pay_5', amountCents: 1250, currency: 'eur' });
+  assert.equal(nth(sent, 0).method, 'POST');
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt_1/orders/ord_1/saved-card-payment');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), `Bearer ${TOKEN}`);
+  assert.equal(nth(sent, 0).headers.get('Idempotency-Key'), '"key-0000000000030"');
+  assert.deepEqual(nth(sent, 0).body, { browser, returnUrl: 'http://localhost:5173/26/' });
+  const confirm = valueOf(await pay());
+  assert.deepEqual(nth(sent, 1).body, { browser });
+  assert.ok(confirm.outcome === 'confirm' && confirm.redirect.url === REDIRECT.url);
+  assert.equal(valueOf(await pay()).outcome, 'pending');
+  assert.deepEqual(valueOf(await pay()), { outcome: 'refused', forgotten: true });
+  assert.deepEqual(valueOf(await pay()), { outcome: 'unknown' });
+  const missing = errorOf(await pay());
+  assert.ok(missing.kind === 'problem' && missing.problem.code === 'notFound');
 });
 
 test('a bank payment reads its provider, references and bizumRequest; a refund through Redsys reads its route', async () => {

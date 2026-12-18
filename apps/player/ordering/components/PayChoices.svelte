@@ -36,9 +36,11 @@
     panel?: Snippet<[PayCard]> | undefined;
     /** Bumped when «Targeta» should take the focus (Bizum refused more tries: «Paga amb targeta»). */
     focusCard?: number;
+    /** «Targeta» pays with the card the bank keeps (KeptCardPanel says it): no line about the bank's page. */
+    keptCard?: boolean;
   }
 
-  let { rules, settled, picked, comesToThem, minimum, firstNote, labelledby, onpick, panel, focusCard = 0 }: Props = $props();
+  let { rules, settled, picked, comesToThem, minimum, firstNote, labelledby, onpick, panel, focusCard = 0, keptCard = false }: Props = $props();
   const uid = $props.id();
 
   const BIZUM = { src: new URL('../assets/bizum-mark.svg', import.meta.url).href, width: 168.2, height: 50 };
@@ -65,7 +67,7 @@
   };
   /** On Stripe, «Targeta»'s panel picks between the wallets that work here and the card form. */
   const stripeMethods = $derived(way.kind === 'stripe' ? offeredMethods(way, rules.wallets) : []);
-  const line = $derived(pickedCard === null ? null : choiceLine(pickedCard, way, comesToThem));
+  const line = $derived(pickedCard === null || (pickedCard === 'card' && keptCard) ? null : choiceLine(pickedCard, way, comesToThem));
 
   // The cards wait for the wallets only while they could show, and never longer than the flow waits for an element.
   let waitedOut = $state(false);

@@ -167,6 +167,20 @@ test('the one button: its words follow «Com pagues?» (18 Dec), and why it can�
   assert.equal(bankLock(STRIPE_WAY, 'payNow'), false);
 });
 
+test('the card the bank keeps: «… amb ···1234» on both pages, «Pagant» while it’s charged, the bank’s words while its 3-D Secure opens; never for Bizum', () => {
+  const kept = { ...READY, way: BIZUM_WAY, method: 'card' as const, stripe: 'off' as const, kept: '···1234' };
+  assert.deepEqual(payAction(kept), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb ···1234` });
+  assert.deepEqual(payAction({ ...kept, page: 'order' }), { kind: 'go', label: `Pagar ${EURO}`, sub: 'amb ···1234' });
+  assert.deepEqual(payAction({ ...kept, way: BANK_WAY, kept: 'la targeta desada' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb la targeta desada` });
+  assert.deepEqual(payAction({ ...kept, method: 'bizum' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb Bizum` });
+  assert.deepEqual(payAction({ ...kept, phase: { kind: 'working', via: 'kept', step: 'paying' } }), { kind: 'busy', label: O.paying });
+  assert.deepEqual(payAction({ ...kept, phase: { kind: 'working', via: 'kept', step: 'leaving' } }), { kind: 'busy', label: O.bankOpening });
+  const refused = payAction({ ...kept, kept: null, phase: { kind: 'unpaid', orderId: 'ord_1', amountCents: 1250, failure: { kind: 'keptRefused' } } });
+  assert.equal(refused.kind === 'go' ? refused.label : null, O.bizumRetry, 'refused: «Tornar-ho a provar» on the bank’s page');
+  assert.equal(failureText({ kind: 'keptRefused' }), O.keptRefused);
+  assert.equal(cardNeedsFix({ kind: 'keptRefused' }), false, 'no field to fix: the bank’s page');
+});
+
 /** What the button shows: our button's label and its second line, or the amount beside the wallet's own button. */
 function shown(action: PayAction): string {
   switch (action.kind) {

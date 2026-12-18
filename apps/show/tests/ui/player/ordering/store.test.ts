@@ -766,3 +766,54 @@ test('«Com pagaràs?»: shown at once, sent, the order as comandes answers; ref
   assert.ok(now);
   assert.deepEqual(s.store.handoverPaymentOf(now), { method: 'card' }, 'what it was');
 });
+
+// ---- the card the bank keeps (Redsys pay-by-reference, comandes 18 Dec) ------------------------------------------------
+test('the card kept: read with the event once there’s a token, «Recorda-la» sent with the order, read again once it turns paid, «Oblida-la», «Esborrar dades»', async () => {
+  const KEPT_EVENT = { ...EVENT, redsys: { livemode: false, bizumRequest: true, savedCards: true } };
+  const KEPT = { brand: 'visa', last4: '1234', expiry: '2028-08' };
+  const paid = order({
+    id: 'ord_7',
+    status: 'placed',
+    paymentChoice: 'payNow',
+    customerId: 'cus_1',
+    version: 2,
+    payments: [bankTry('pay_1', 'succeeded')],
+    paymentState: 'paid',
+    money: { itemsCents: 1000, giveAwayCents: 0, dueCents: 1000, paidCents: 1000, balanceCents: 0, refundedCents: 0, pendingCents: 0, vat: [] },
+  });
+  const s = await started(
+    setup({
+      getEvent: ok(KEPT_EVENT),
+      createOrder: ok({ order: awaitingWith(bankTry('pay_1', 'pending')), customer: NEW_CUSTOMER }),
+      getSavedCard: [ok({ card: null }), ok({ card: KEPT }), offline],
+      getOrder: ok(paid),
+      deleteSavedCard: [offline, ok(null)],
+    }),
+  );
+  assert.equal(s.fake.named('getSavedCard').length, 0, 'no token yet: nothing to read');
+  assert.deepEqual([s.store.savedCard, s.store.saveCardTicked, s.store.otherCard], [null, false, false], 'never ticked to start with');
+  s.store.add(beer, 2);
+  await s.store.placeOrder(payNow, { bank: { returnUrl: RETURN, saveCard: true } });
+  assert.equal((s.fake.named('createOrder')[0]?.params['order'] as { saveCard?: boolean }).saveCard, true);
+  await s.store.loadEvent();
+  assert.equal(s.store.savedCard, null, 'not kept until it’s paid');
+  await s.store.refreshOrder('ord_7');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(s.store.savedCard, KEPT, 'paid on Redsys: read again');
+  await s.store.loadSavedCard();
+  assert.deepEqual(s.store.savedCard, KEPT, 'a lost connection keeps what was read');
+  s.store.setOtherCard(true);
+  s.store.setSaveCard(true);
+  await s.store.forgetSavedCard();
+  assert.deepEqual([s.store.savedCard, s.store.otherCard], [null, false]);
+  assert.equal(s.fake.named('deleteSavedCard').length, 2, 'a lost connection sent again');
+  s.store.wipe();
+  assert.equal(s.store.saveCardTicked, false);
+});
+
+test('the card kept on an event that doesn’t keep cards: never read', async () => {
+  const s = await started(setup({ getEvent: ok({ ...EVENT, redsys: { livemode: false, bizumRequest: true, savedCards: false } }), getSavedCard: ok({ card: { expiry: '2028-08' } }) }));
+  await s.store.loadSavedCard();
+  assert.equal(s.store.savedCard, null);
+  assert.equal(s.fake.named('getSavedCard').length, 0);
+});

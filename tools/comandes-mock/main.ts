@@ -2,13 +2,14 @@
 //   node tools/comandes-mock/main.ts --port 8710 [--webhook-url <url> --webhook-secret <whsec_…>]
 //     [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
 //     [--expire-after-sec <n>] [--design-dir <comandes/design>]
-//     [--payment-provider stripe|redsys|redsys-bizum|none] [--bizum-answer-sec <n>] [--bizum-ttl-sec <n>]
+//     [--payment-provider stripe|redsys|redsys-bizum|none] [--saved-cards] [--saved-card-outcome paid|confirm|pending|refused|forgotten]
+//     [--bizum-answer-sec <n>] [--bizum-ttl-sec <n>]
 //     [--bizum-lapse-sec <n>] [--pay-later-sec <n>] [--pay-first never|always|<cents>] [--ask-cash-amount always|afterOrdering|never]
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { signWebhook } from '../../packages/comandes/webhooks.ts';
-import { isProviderFlag, PROVIDER_FLAGS, type BankTiming } from './bank.ts';
+import { isProviderFlag, isSavedCardOutcome, PROVIDER_FLAGS, SAVED_CARD_OUTCOMES, type BankTiming, type ProviderSetting } from './bank.ts';
 import { defaultDesignDir } from './design.ts';
 import type { EventChange } from './event.ts';
 import { MOCK_CLIENT_KEY, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SEED } from './seed.ts';
@@ -31,6 +32,8 @@ const { values } = parseArgs({
     'expire-after-sec': { type: 'string', default: '900' },
     'design-dir': { type: 'string' },
     'payment-provider': { type: 'string', default: 'stripe' },
+    'saved-cards': { type: 'boolean', default: false },
+    'saved-card-outcome': { type: 'string' },
     'pay-first': { type: 'string' },
     'ask-cash-amount': { type: 'string' },
     'bizum-answer-sec': { type: 'string' },
@@ -46,6 +49,12 @@ const expireAfterSec = Number(values['expire-after-sec']);
 if (!Number.isFinite(expireAfterSec) || expireAfterSec <= 0) fail('--expire-after-sec: seconds, more than 0');
 const providerFlag = values['payment-provider'];
 if (!isProviderFlag(providerFlag)) fail(`--payment-provider: one of ${Object.keys(PROVIDER_FLAGS).join(', ')}`);
+const providerSet: ProviderSetting = PROVIDER_FLAGS[providerFlag];
+if (values['saved-cards'] && providerSet.kind !== 'redsys') fail('--saved-cards goes with --payment-provider redsys or redsys-bizum');
+/** Redsys keeps cards for later payments (`PublicEvent.redsys.savedCards`). */
+const provider: ProviderSetting = providerSet.kind === 'redsys' && values['saved-cards'] ? { ...providerSet, savedCards: true } : providerSet;
+const savedCardOutcome = values['saved-card-outcome'];
+if (savedCardOutcome !== undefined && !isSavedCardOutcome(savedCardOutcome)) fail(`--saved-card-outcome: one of ${SAVED_CARD_OUTCOMES.join(', ')}`);
 /** `--pay-first`: never, always, or the cents a customer may owe before an order to pay at the handover is held (default 5000, comandes's). */
 function payFirstOf(text: string): NonNullable<EventChange['payFirst']> {
   if (text === 'never' || text === 'always') return { mode: text, aboveCents: 5000 };
@@ -107,7 +116,8 @@ const mock = await startMock({
   designDir: hasDesign ? designDir : null,
   payments: stripe ?? 'fake',
   expireAfterMs: expireAfterSec * 1000,
-  provider: PROVIDER_FLAGS[providerFlag],
+  provider,
+  ...(savedCardOutcome === undefined ? {} : { savedCardOutcome }),
   ...(payFirst === undefined ? {} : { payFirst }),
   ...(askCash === undefined ? {} : { askCashAmount: askCash }),
   bank: timing,
@@ -121,6 +131,9 @@ console.log(`  secret key ${MOCK_SECRET_KEY} (may change the card entries)`);
 console.log(`  proof key  ${MOCK_PROOF_KEY} (signs the customer proofs)`);
 console.log(`  cards      normal ${SEED.cards.normal.entryId} · special ${SEED.cards.special.entryId}`);
 console.log(`  provider   ${providerFlag} (switch: POST /_mock/payment-provider; Bizum by the last digit: 1 rejected, 2 unanswered, 3 no requests to pay, 4 Bizum's own confirmation, 9 no Bizum, else approved)`);
+if (provider.kind === 'redsys' && provider.savedCards) {
+  console.log(`  saved cards on: a card try with saveCard keeps ···1234 once paid; a payment with it answers ${savedCardOutcome ?? 'paid'} (switch: POST /_mock/saved-card-outcome; keep one: POST /_mock/customers/<id>/saved-card)`);
+}
 if (webhookUrl !== undefined) console.log(`  webhooks → ${webhookUrl}`);
 
 const stop = (): void => {

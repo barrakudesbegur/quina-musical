@@ -233,6 +233,18 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
   'updateMenuEntry.body.allowNotes: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.stockLinks: not read': 'members only: no secret key’s scope allows it',
 };
+/**
+ * Ahead of the pinned contract: comandes's «keep the card» (Redsys pay-by-reference, 18 Dec; its final shape, not in
+ * their contract until after their staging). When comandes's diff is synced, these show up as stale: drop them, add the
+ * three operations to RESPONSES and BODIES, and check their operationIds against AHEAD_METHODS.
+ */
+const AHEAD_OF_CONTRACT: Readonly<Record<string, string>> = {
+  'getEvent.redsys.savedCards: not in the contract': 'RedsysPublic.savedCards, the switch',
+  'createOrder.body.saveCard: not in the contract': 'OrderCreateInput.saveCard',
+  'createPaymentRedirect.body.saveCard: not in the contract': 'PaymentRedirectInput.saveCard',
+};
+/** The client's calls for it, by the operationIds quina expects: `GET`/`DELETE …/customers/me/saved-card`, `POST …/saved-card-payment`. */
+const AHEAD_METHODS: readonly string[] = ['createSavedCardPayment', 'deleteSavedCard', 'getSavedCard'];
 /** The members-only `history` of an order, wherever an order is. */
 const MEMBERS_ONLY = '.history: not read';
 /**
@@ -253,6 +265,7 @@ const OLDER_COMANDES = [
 const HOLD_NOT_READ = ['.hold.collector: not read', '.hold.remindedAt: not read'];
 const isDifference = (issue: string): boolean =>
   Object.hasOwn(DIFFERENCES, issue) ||
+  Object.hasOwn(AHEAD_OF_CONTRACT, issue) ||
   issue.endsWith(MEMBERS_ONLY) ||
   HOLD_NOT_READ.some((suffix) => issue.endsWith(suffix)) ||
   OLDER_COMANDES.some((suffix) => issue.endsWith(suffix));
@@ -324,11 +337,12 @@ const called = (operation: Operation): boolean => !Object.hasOwn(NOT_CALLED, ope
 
 test('the client has one method per quina operation of the contract, by operationId, but for NOT_CALLED', () => {
   const client = createComandesClient({ baseUrl: 'https://comandes.test/v1', clientKey: 'cpk_test', fetch: () => Promise.reject(new Error('unused')) });
+  const ids = new Set(operations().map((operation) => operation.operationId));
   assert.deepEqual(
-    Object.keys(client).toSorted(),
+    Object.keys(client).filter((method) => !AHEAD_METHODS.includes(method)).toSorted(),
     operations().filter(called).map((operation) => operation.operationId).toSorted(),
   );
-  const ids = new Set(operations().map((operation) => operation.operationId));
+  assert.deepEqual(AHEAD_METHODS.filter((method) => ids.has(method)), [], 'AHEAD_METHODS the contract has now: mirror them');
   assert.deepEqual(
     Object.keys(NOT_CALLED).filter((operationId) => !ids.has(operationId)),
     [],
@@ -358,6 +372,8 @@ test('every answer, request body, stream event, webhook and problem matches the 
   assert.deepEqual(unexpected, []);
   const stale = Object.keys(DIFFERENCES).filter((difference) => !issues.includes(difference));
   assert.deepEqual(stale, [], 'DIFFERENCES the contract no longer has');
+  const caughtUp = Object.keys(AHEAD_OF_CONTRACT).filter((ahead) => !issues.includes(ahead));
+  assert.deepEqual(caughtUp, [], 'AHEAD_OF_CONTRACT the contract has now: mirror it');
 });
 
 test('every problem code has the contract’s HTTP status', () => {

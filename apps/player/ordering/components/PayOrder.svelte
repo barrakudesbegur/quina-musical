@@ -22,7 +22,7 @@
   import { collectedWhereTheyAre, formatBizumPhone, openUnpaidBalances, type Order, type PaymentChoice, type SentHandoverPayment } from '../../../../packages/comandes/index.ts';
   import { bankLock, payAction, payFirstNote, payOptions, payTroubleText } from '../logic/checkout.ts';
   import { asksCash, cashFrom, cashPayment, handoverPaymentOf, NO_CASH, type CashCount } from '../logic/handover-payment.ts';
-  import { payWay, type BankView } from '../logic/bank-pay.ts';
+  import { keepsCards, keptCardShort, payWay, type BankView } from '../logic/bank-pay.ts';
   import { isLater, shownChoice, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { BizumForm } from '../pay/bizum-form.svelte.ts';
@@ -34,6 +34,7 @@
   import BizumWait from './BizumWait.svelte';
   import CardForm from './CardForm.svelte';
   import CashPicker from './CashPicker.svelte';
+  import KeptCardPanel from './KeptCardPanel.svelte';
   import PayArea from './PayArea.svelte';
   import PayChoices from './PayChoices.svelte';
   import PayTrouble from './PayTrouble.svelte';
@@ -59,6 +60,10 @@
 
   /** Who takes the payment now (a manager can switch it live): Stripe on this page, the bank, or nobody. */
   const way = $derived(payWay(store.event, store.bankFallback));
+  /** The bank keeps cards (Redsys pay-by-reference): «Recorda-la per a la propera», and paying with the card kept. */
+  const keeps = $derived(way.kind === 'bank' && keepsCards(store.event, store.bankFallback));
+  /** «Targeta» pays with the card kept (none kept, or «Una altra targeta»: the bank's page). */
+  const keptCard = $derived(keeps && store.savedCard !== null && !store.otherCard ? store.savedCard : null);
 
   const flow = new PayFlow({
     store: untrack(() => store),
@@ -198,6 +203,7 @@
       page: 'order',
       handover,
       again: waiting !== null ? 'resend' : view === null ? null : 'retry',
+      kept: keptCard === null ? null : keptCardShort(keptCard),
     }),
   );
   const showCard = $derived(way.kind === 'stripe' && payment === 'payNow' && method === 'card');
@@ -220,7 +226,9 @@
     }
     haptic('pick');
     if (method !== 'bizum') {
-      if ((await flow.payOnBank())?.kind === 'providerChanged') haptic('warning');
+      // The card kept pays from here; else the bank's page, keeping the card when the player ticked it.
+      const next = keptCard !== null ? await flow.payWithKeptCard() : await flow.payOnBank(keeps && store.saveCardTicked);
+      if (next?.kind === 'providerChanged') haptic('warning');
       return;
     }
     const phone = form.phoneToSend();
@@ -260,6 +268,7 @@
 
 {#snippet panel(at: PayCard)}
   {#if at === 'bizum'}{@render bizum()}{/if}
+  {#if at === 'card' && keeps}<KeptCardPanel {store} busy={flow.phase.kind === 'working'} />{/if}
   {#if at === 'cash' && askCash}<CashPicker {amountCents} count={awaiting ? store.cashDraft : cashCount} onchange={counted} />{/if}
   <!-- The button: paying now; on an order left unpaid, sending it to the bar. On one placed, the handover cards save as tapped. -->
   {#if awaiting || !isLater(at)}{@render area()}{/if}
@@ -280,6 +289,7 @@
       onpick={pick}
       {panel}
       focusCard={form.toCard}
+      keptCard={keptCard !== null}
     />
     <!-- Nothing picked yet (the wallets still answering, whose elements live in the pay area): the area waits here. -->
     {#if picked === null && awaiting}{@render area()}{/if}

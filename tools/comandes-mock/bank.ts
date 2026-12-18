@@ -1,24 +1,27 @@
 // The mock's Redsys (Banc Sabadell): which provider the event pays with, the fake's Bizum answers by the number's last
 // digit (comandes's own fake, apps/api/.dev.vars.example), the timings (comandes's by default, short for the e2e), where
-// the bank sends the customer back, and the fake bank page itself («Banc Sabadell (fals)»). Pure: event.ts keeps the
-// tries, server.ts serves the page.
+// the bank sends the customer back, the fake bank page itself («Banc Sabadell (fals)»), and the cards it keeps for later
+// payments (pay-by-reference, comandes 18 Dec: what a payment with the card kept answers, set by a switch). Pure: event.ts
+// keeps the tries and the cards, server.ts serves the page.
 import { BIZUM_REQUEST_TTL_MS } from '../../packages/comandes/bizum.ts';
+import type { SavedCard } from '../../packages/comandes/schemas.ts';
 
 /**
  * Who takes «Pagar ara» on the event: Stripe (as before Redsys), Redsys (its page; with `bizumRequest`, Bizum from the
- * app's own page too, comandes's default where Redsys is set up), or nobody (no online payment: paying at handover
- * only). Stripe stays in the public event beside Redsys, as comandes's fallback after `paymentProviderChanged`.
+ * app's own page too, comandes's default where Redsys is set up; with `savedCards`, cards kept for later payments), or
+ * nobody (no online payment: paying at handover only). Stripe stays in the public event beside Redsys, as comandes's
+ * fallback after `paymentProviderChanged`.
  */
 export type ProviderSetting =
   | { readonly kind: 'stripe' }
-  | { readonly kind: 'redsys'; readonly bizumRequest: boolean }
+  | { readonly kind: 'redsys'; readonly bizumRequest: boolean; readonly savedCards: boolean }
   | { readonly kind: 'none' };
 
-/** The command line's names for the settings (`--payment-provider`). */
+/** The command line's names for the settings (`--payment-provider`; `--saved-cards` turns `savedCards` on). */
 export const PROVIDER_FLAGS = {
   stripe: { kind: 'stripe' },
-  redsys: { kind: 'redsys', bizumRequest: false },
-  'redsys-bizum': { kind: 'redsys', bizumRequest: true },
+  redsys: { kind: 'redsys', bizumRequest: false, savedCards: false },
+  'redsys-bizum': { kind: 'redsys', bizumRequest: true, savedCards: false },
   none: { kind: 'none' },
 } as const satisfies Readonly<Record<string, ProviderSetting>>;
 export type ProviderFlag = keyof typeof PROVIDER_FLAGS;
@@ -77,6 +80,21 @@ export function bizumFakeOutcome(e164: string): BizumFakeOutcome {
   }
 }
 
+/**
+ * What a payment with the card kept answers (`POST …/saved-card-payment`), as the switch says (`--saved-card-outcome`,
+ * `POST /_mock/saved-card-outcome`): `paid` at once; `confirm`, the bank's page for 3-D Secure (the fake page); `pending`,
+ * paid `bizumAnswerMs` later; `refused`; `forgotten`, refused and the card dropped. Without a card kept: `notFound`.
+ */
+export const SAVED_CARD_OUTCOMES = ['paid', 'confirm', 'pending', 'refused', 'forgotten'] as const;
+export type SavedCardOutcome = (typeof SAVED_CARD_OUTCOMES)[number];
+
+export function isSavedCardOutcome(value: string): value is SavedCardOutcome {
+  return SAVED_CARD_OUTCOMES.some((outcome) => outcome === value);
+}
+
+/** The card the fake bank keeps when a try asked to (`saveCard`) and was paid: Redsys's test Visa, «···1234». */
+export const MOCK_SAVED_CARD: SavedCard = { brand: 'visa', last4: '1234', expiry: '2049-12' };
+
 /** The limits on Bizum requests the mock keeps (comandes's `BIZUM_LIMITS`, the per-order ones only). */
 export const BIZUM_ORDER_LIMITS = {
   perOrder: 3,
@@ -120,6 +138,10 @@ export interface BankPageView {
   readonly bizumPhone?: string;
   /** `open`: it can be paid; otherwise what became of it. */
   readonly state: 'open' | 'paid' | 'confirming' | 'failed' | 'expired';
+  /** The card used here is kept for later payments (`saveCard`): said on the page. */
+  readonly saveCard?: boolean;
+  /** The bank's 3-D Secure for a payment with the card kept (`confirm`). */
+  readonly confirmKept?: boolean;
   readonly payLaterSeconds: number;
 }
 
@@ -167,6 +189,8 @@ export function bankPageHtml(view: BankPageView): string {
 <p>${escape(view.description)}</p>
 <p class="amount">${euros(view.amountCents)}</p>
 ${view.bizumPhone === undefined ? '' : `<p>Bizum al ${escape(view.bizumPhone)}</p>`}
+${view.confirmKept === true ? '<p>Confirma el pagament amb la targeta desada (3-D Secure).</p>' : ''}
+${view.saveCard === true ? '<p class="note">El banc recordarà aquesta targeta per a la propera.</p>' : ''}
 ${body}
 </body>
 </html>

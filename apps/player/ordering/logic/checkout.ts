@@ -100,6 +100,8 @@ export type PayFailure =
   | { readonly kind: 'notSent' }
   /** The bank's page never opened: the veil went by itself. */
   | { readonly kind: 'bankNotOpened' }
+  /** The bank refused the card kept (pay-by-reference): pay on the bank's page. */
+  | { readonly kind: 'keptRefused' }
   /** Switching to pay at the handover (logic/pay-later.ts): the bar is closed, this phone can't order, too many unpaid. */
   | { readonly kind: 'closed' }
   | { readonly kind: 'blocked' }
@@ -124,6 +126,8 @@ export function failureText(failure: PayFailure): string {
       return O.notSent;
     case 'bankNotOpened':
       return O.bankNotOpened;
+    case 'keptRefused':
+      return O.keptRefused;
     case 'closed':
       return O.closed;
     case 'blocked':
@@ -212,7 +216,7 @@ export function confirmOutcome(result: ConfirmResultLike): ConfirmOutcome {
  * How the player is paying: a wallet's sheet, the card form, at the handover (no payment now), or on Redsys (P6):
  * Bizum from this page (`bizum`) or the bank's page (`bank`).
  */
-export type Via = 'wallet' | 'card' | 'later' | 'bizum' | 'bank';
+export type Via = 'wallet' | 'card' | 'later' | 'bizum' | 'bank' | 'kept';
 
 /** The pay area's moment. */
 export type PayPhase =
@@ -324,6 +328,11 @@ export interface ActionInput {
    * waits («Tornar a enviar»); null: the first time.
    */
   readonly again?: 'retry' | 'resend' | null;
+  /**
+   * «Targeta» pays with the card the bank keeps: its short name for «amb …» («···1234», «la Visa», «la targeta
+   * desada»; logic/bank-pay.ts `keptCardShort`); null: the bank's page.
+   */
+  readonly kept?: string | null;
 }
 
 /** What can keep the order button from ordering, whatever takes the payment. */
@@ -377,7 +386,8 @@ function buttonWords(input: ActionInput, amount: string, failed: boolean): Words
     return words(O.orderPay, `${amount} ${input.handover === 'pickup' ? O.onPickup : O.onDelivery}`, false);
   }
   const { method, way } = input;
-  const how = method === 'bizum' ? O.withBizum : method === 'card' && !(way.kind === 'bank' && !way.bizum) ? O.withCard : null;
+  const kept = method === 'card' && way.kind === 'bank' ? (input.kept ?? null) : null;
+  const how = method === 'bizum' ? O.withBizum : kept !== null ? O.withKept(kept) : method === 'card' && !(way.kind === 'bank' && !way.bizum) ? O.withCard : null;
   const howMuch = [amount, how].filter((part) => part !== null).join(' ');
   if (method === 'bizum' && input.again === 'resend') return words(O.bizumResend, howMuch, false);
   if (failed || (method === 'bizum' && input.again === 'retry')) return words(O.bizumRetry, howMuch, false);
@@ -394,6 +404,8 @@ export function payAction(input: ActionInput): PayAction {
     case 'working':
       if (input.placing === 'reconnecting') return { kind: 'busy', label: O.reconnecting };
       if (phase.via === 'later' || (phase.via === 'bizum' && phase.step !== 'leaving')) return { kind: 'busy', label: O.sending };
+      // The card kept: «Pagant» while it's charged here; the bank's 3-D Secure opens as the bank's page does.
+      if (phase.via === 'kept') return { kind: 'busy', label: phase.step === 'leaving' ? O.bankOpening : O.paying };
       return { kind: 'busy', label: phase.via === 'bizum' || phase.via === 'bank' ? O.bankOpening : O.paying };
     case 'idle':
     case 'unpaid':
@@ -447,6 +459,7 @@ export function cardNeedsFix(outcome: { readonly kind: 'validation' } | PayFailu
     case 'notDone':
     case 'notSent':
     case 'bankNotOpened':
+    case 'keptRefused':
     case 'closed':
     case 'blocked':
     case 'unpaidLimit':

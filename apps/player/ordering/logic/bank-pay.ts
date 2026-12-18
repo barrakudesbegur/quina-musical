@@ -2,8 +2,19 @@
 // paying now takes at an event (Stripe on this page as before, the bank's page, or Bizum from this page first), where the
 // bank's page sends the player back, what Bizum's answer means, where an order's payment stands after a Bizum request
 // or a return from the bank's page (waiting in the bank's app, not accepted in time, failed, being confirmed, late), the
-// countdown's words, and whether the live order pill says «Pagant». The store and the screens do the I/O.
-import { BIZUM_REQUEST_TTL_MS, type BizumRequest, type ComandesError, type Order, type PublicEvent } from '../../../../packages/comandes/index.ts';
+// countdown's words, whether the live order pill says «Pagant», and the card Redsys keeps for later payments
+// (pay-by-reference, comandes 18 Dec: whether it's offered, its words, the browser data for 3-D Secure, what a payment
+// with it answered). The store and the screens do the I/O.
+import {
+  BIZUM_REQUEST_TTL_MS,
+  type BizumRequest,
+  type BrowserInfo,
+  type ComandesError,
+  type Order,
+  type PublicEvent,
+  type SavedCard,
+  type SavedCardPayment,
+} from '../../../../packages/comandes/index.ts';
 import { O } from '../strings.ts';
 import { owesPlaced } from './orders.ts';
 
@@ -271,4 +282,108 @@ export interface KeptPhone {
 export function freshPhone(kept: KeptPhone | null, nowMs: number): string | null {
   if (kept === null || nowMs < kept.atMs || nowMs - kept.atMs > PHONE_KEEP_MS) return null;
   return kept.phone;
+}
+
+// ---- the card kept at the bank (pay-by-reference) --------------------------------------------------------------------
+
+/**
+ * Whether «Recorda-la per a la propera» and paying with the card kept are offered now: the event pays on Redsys with
+ * `savedCards` on (production stays off until the bank enables it), and this phone didn't fall back to Stripe.
+ */
+export function keepsCards(event: Pick<PublicEvent, 'redsys'> | null, fellBack: boolean): boolean {
+  return !fellBack && event?.redsys?.savedCards === true;
+}
+
+const BRAND_NAMES: Readonly<Record<string, string>> = {
+  visa: 'Visa',
+  mastercard: 'Mastercard',
+  amex: 'American Express',
+  diners: 'Diners Club',
+  jcb: 'JCB',
+  unionpay: 'UnionPay',
+};
+
+/** The card's last four digits when comandes sent four digits, else null. */
+function lastFour(card: Pick<SavedCard, 'last4'>): string | null {
+  return card.last4 !== undefined && /^\d{4}$/u.test(card.last4) ? card.last4 : null;
+}
+
+/**
+ * The card kept, short, for the button's «amb …» («12,50 € amb ···1234»): its last digits, else its brand («la Visa»),
+ * else «la targeta desada» (comandes's words).
+ */
+export function keptCardShort(card: Pick<SavedCard, 'brand' | 'last4'>): string {
+  const last = lastFour(card);
+  if (last !== null) return `···${last}`;
+  const brand = card.brand === undefined ? undefined : BRAND_NAMES[card.brand];
+  return brand === undefined ? 'la targeta desada' : `la ${brand}`;
+}
+
+/** The card kept, whole, for «Paga amb …»: «la targeta ···1234», else «la Visa», else «la targeta desada». */
+export function keptCardName(card: Pick<SavedCard, 'brand' | 'last4'>): string {
+  const last = lastFour(card);
+  return last === null ? keptCardShort(card) : `la targeta ···${last}`;
+}
+
+/** What 3-D Secure asks of the player's own browser (comandes's `BrowserInfo`), read where the player pays. */
+export function browserInfo(
+  nav: Pick<Navigator, 'language'>,
+  shown: Pick<Screen, 'colorDepth' | 'width' | 'height'>,
+  now: Pick<Date, 'getTimezoneOffset'> = new Date(),
+): BrowserInfo {
+  const whole = (value: number, fallback: number): number => (Number.isInteger(value) && value >= 1 ? value : fallback);
+  return {
+    language: nav.language === '' ? 'ca' : nav.language.slice(0, 35),
+    colorDepth: whole(shown.colorDepth, 24),
+    screenWidth: whole(shown.width, 390),
+    screenHeight: whole(shown.height, 844),
+    timeZoneOffset: now.getTimezoneOffset(),
+    javaEnabled: false,
+  };
+}
+
+/**
+ * What the phone does after paying with the card kept:
+ * - `paid`: it went through;
+ * - `leave`: the bank's 3-D Secure, at `url` in this tab (it comes back with `payment=ok|ko`);
+ * - `pending`: the bank hasn't said: the order's page waits for it («Confirmant el pagament…»), never charging again;
+ * - `refused`: the bank refused it (`forgotten`: the card was dropped too): offer the bank's page;
+ * - `noCard`: no card kept any more (`notFound`), or cards aren't kept now (`featureDisabled`): hide it, the bank's page;
+ * - `providerChanged`, `changed`, `notSent`, `failed`: as for the bank's page (`BankNext`).
+ */
+export type KeptNext =
+  | { readonly kind: 'paid' }
+  | { readonly kind: 'leave'; readonly url: string }
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'refused'; readonly forgotten: boolean }
+  | { readonly kind: 'noCard'; readonly off: boolean }
+  | { readonly kind: 'providerChanged'; readonly reason: 'switched' | 'unavailable' }
+  | { readonly kind: 'changed' }
+  | { readonly kind: 'notSent' }
+  | { readonly kind: 'failed' };
+
+/** comandes's answer to a payment with the card kept. An outcome this client doesn't know waits like `pending`: the order's page shows what's true. */
+export function keptNext(answer: SavedCardPayment): KeptNext {
+  switch (answer.outcome) {
+    case 'paid':
+      return { kind: 'paid' };
+    case 'confirm':
+      return { kind: 'leave', url: answer.redirect.url };
+    case 'pending':
+    case 'unknown':
+      return { kind: 'pending' };
+    case 'refused':
+      return { kind: 'refused', forgotten: answer.forgotten };
+    default:
+      return answer satisfies never;
+  }
+}
+
+/** A payment with the card kept refused by comandes: no card (`notFound`, `featureDisabled`), else as the bank's page's refusals. */
+export function keptRefusal(error: ComandesError): KeptNext {
+  if (error.kind === 'problem' && (error.problem.code === 'notFound' || error.problem.code === 'featureDisabled')) {
+    return { kind: 'noCard', off: error.problem.code === 'featureDisabled' };
+  }
+  const next = bankRefusal(error);
+  return next.kind === 'providerChanged' || next.kind === 'changed' || next.kind === 'notSent' ? next : { kind: 'failed' };
 }

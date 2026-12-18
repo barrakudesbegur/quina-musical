@@ -145,6 +145,10 @@ export const PAYMENT_PROVIDERS = ['stripe', 'paycomet', 'redsys'] as const;
 /** What a Bizum request to pay sends the customer to a bank's page for (`BizumRequest` `redirect`). */
 export const BIZUM_REDIRECT_REASONS = ['noRequestToPay', 'backup', 'unavailable'] as const;
 export const BIZUM_REQUEST_OUTCOMES = ['sent', 'redirect', 'notBizum'] as const;
+/** A card kept at Redsys's (`SavedCard.brand`, pay-by-reference): the brands Redsys names. */
+export const CARD_BRANDS = ['visa', 'mastercard', 'amex', 'diners', 'jcb', 'unionpay'] as const;
+/** What became of a payment with the card kept (`SavedCardPayment`). */
+export const SAVED_CARD_PAYMENT_OUTCOMES = ['paid', 'confirm', 'pending', 'refused'] as const;
 /** `paymentProviderChanged`: pay with this one instead (always `stripe` today). */
 export const PROVIDER_CHANGED_PROVIDERS = ['stripe', 'paycomet'] as const;
 /** `switched`: a manager changed the event's provider (read the event again); `unavailable`: the bank's page can't start now. */
@@ -283,6 +287,12 @@ export const RedsysPublicSchema = z.object({
    * absent reads as `false` (Bizum only on Redsys's page).
    */
   bizumRequest: z._default(z.boolean(), false),
+  /**
+   * Whether customers can keep their card at Redsys's for later payments (pay-by-reference, comandes 18 Dec): offer
+   * «Recorda-la per a la propera» (`saveCard`) and paying with the card kept (`createSavedCardPayment`) only then. Not in
+   * the pinned contract yet; absent reads as `false` (production stays off until the bank enables it).
+   */
+  savedCards: z._default(z.boolean(), false),
 });
 export type RedsysPublic = z.infer<typeof RedsysPublicSchema>;
 
@@ -1095,6 +1105,11 @@ export const OrderCreateInputSchema = z.object({
   paymentProvider: z.exactOptional(z.enum(PAYMENT_PROVIDERS)),
   /** With `paycomet` or `redsys`: where the customer comes back to. */
   returnUrl: z.exactOptional(ReturnUrlSchema),
+  /**
+   * With `payNow` on `redsys`, only when the customer ticked «Recorda-la per a la propera» (never pre-ticked) while
+   * `RedsysPublic.savedCards`: Redsys keeps the card used on its page for later payments. Never for Bizum.
+   */
+  saveCard: z.exactOptional(z.boolean()),
   /** With `atHandover`: how they mean to pay, if they say so. */
   handoverPayment: z.exactOptional(SentHandoverPaymentSchema),
 });
@@ -1103,8 +1118,70 @@ export const OrderCreateInputSchema = z.object({
 export const PaymentRedirectInputSchema = z.object({
   /** Where the bank's page sends the customer back. Left out, they land in comandes's own customer app: always send it. */
   returnUrl: z.exactOptional(ReturnUrlSchema),
+  /** On Redsys, as `OrderCreateInput.saveCard`: the card used on this try is kept for later payments. */
+  saveCard: z.exactOptional(z.boolean()),
 });
 export type PaymentRedirectInput = z.infer<typeof PaymentRedirectInputSchema>;
+
+/**
+ * The card Redsys keeps for this customer at this event (`GET …/customers/me/saved-card`): comandes keeps only Redsys's
+ * reference. `brand` and `last4` may be missing (then «la Visa», «la targeta desada»); `expiry` is `YYYY-MM`.
+ */
+export const SavedCardSchema = z.object({
+  brand: z.exactOptional(openEnum(CARD_BRANDS)),
+  /** Read as sent (lenient): the player shows it only as four digits. */
+  last4: z.exactOptional(Text),
+  /** `YYYY-MM`, read as sent. */
+  expiry: Text,
+});
+export type SavedCard = z.infer<typeof SavedCardSchema>;
+
+/** `GET …/customers/me/saved-card`: the card kept, or `null`. */
+export const SavedCardAnswerSchema = z.object({ card: z.nullable(SavedCardSchema) });
+export type SavedCardAnswer = z.infer<typeof SavedCardAnswerSchema>;
+
+/**
+ * The customer's browser, for the bank's 3-D Secure (EMV 3DS browser data), read in the player's own browser:
+ * `navigator.language`, `screen.colorDepth`, `screen.width`, `screen.height`, `new Date().getTimezoneOffset()`.
+ */
+export const BrowserInfoSchema = z.object({
+  language: z.string().check(z.minLength(1), z.maxLength(35)),
+  colorDepth: z.int().check(z.gte(1)),
+  screenWidth: z.int().check(z.gte(1)),
+  screenHeight: z.int().check(z.gte(1)),
+  timeZoneOffset: z.int(),
+  javaEnabled: z.exactOptional(z.boolean()),
+});
+export type BrowserInfo = z.infer<typeof BrowserInfoSchema>;
+
+/** `POST …/orders/{orderId}/saved-card-payment`'s body. */
+export const SavedCardPaymentInputSchema = z.object({
+  browser: BrowserInfoSchema,
+  /** Where the bank's page sends the customer back when the answer is `confirm`. */
+  returnUrl: z.exactOptional(ReturnUrlSchema),
+});
+export type SavedCardPaymentInput = z.infer<typeof SavedCardPaymentInputSchema>;
+
+/**
+ * What became of a payment with the card kept (`POST …/saved-card-payment`), by `outcome`:
+ * - `paid`: it went through;
+ * - `confirm`: the bank wants its 3-D Secure: send the customer to `redirect.url` as for any try on the bank's page
+ *   (back to `returnUrl` with `payment=ok|ko&orderId=…`);
+ * - `pending`: the bank hasn't said yet: wait for the order to turn paid on the customer's stream, never charge again;
+ * - `refused`: the bank refused it: offer the bank's page (`createPaymentRedirect`); `forgotten`: the card was dropped too.
+ * - `unknown`: an outcome this client doesn't know.
+ */
+export const SavedCardPaymentSchema = z.union([
+  z.object({ outcome: z.literal('paid'), paymentId: Id, amountCents: PositiveCents, currency: z.literal('eur') }),
+  z.object({ outcome: z.literal('confirm'), redirect: PaymentRedirectSchema }),
+  z.object({ outcome: z.literal('pending'), paymentId: Id, amountCents: PositiveCents, currency: z.literal('eur') }),
+  z.object({ outcome: z.literal('refused'), forgotten: z.boolean() }),
+  z.pipe(
+    z.object({ outcome: z.string().check(z.refine(isUnknown(SAVED_CARD_PAYMENT_OUTCOMES))) }),
+    z.transform((): { readonly outcome: 'unknown' } => ({ outcome: 'unknown' })),
+  ),
+]);
+export type SavedCardPayment = z.infer<typeof SavedCardPaymentSchema>;
 
 /** `POST …/orders/{orderId}/bizum-request`'s body. */
 export const BizumRequestInputSchema = z.object({

@@ -13,6 +13,10 @@
 //   this page (`sent`: the order's page waits; `redirect`: Redsys's page on Bizum). The browser's Back, restoring the
 //   page from its cache (`pageshow` persisted), wakes it up with the order kept unpaid; so does the page coming back to
 //   the front with the veil still up (the bank opened over an installed app), or the bank's page not opening at all.
+//   With the card Redsys keeps (pay-by-reference, comandes 18 Dec): the order placed for Redsys as for Bizum (its redirect
+//   not followed), then paid with the card kept from this browser: paid at once, the bank's 3-D Secure (the veil, as the
+//   bank's page), pending (the order's page waits), or refused (the bank's page offered); «Recorda-la per a la propera»
+//   sends `saveCard` with the order or the try on the bank's page.
 // A payment that fails leaves the order placed and awaiting its payment: every next attempt (another card, the wallet
 // again, «Torna-ho a provar») pays that same order through `createOnlinePayment`, never a second one. While anything is
 // on its way the store is busy (`setCheckoutBusy`), so the app never reloads into an update mid-payment.
@@ -27,7 +31,7 @@ import type {
 import { untrack } from 'svelte';
 import type { PublicEvent, SentHandoverPayment } from '../../../../packages/comandes/index.ts';
 import { haptic } from '../haptics.ts';
-import { bankReturnUrl, payWay, type BankNext } from '../logic/bank-pay.ts';
+import { bankReturnUrl, browserInfo, payWay, type BankNext, type KeptNext } from '../logic/bank-pay.ts';
 import { afterConfirm, cardNeedsFix, confirmOutcome, returnUrl, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState } from '../logic/checkout.ts';
 import { WALLET_KINDS, WALLETS_UNKNOWN, availabilityFrom, availabilityFromReady, offeredMethods, type WalletAvailability, type WalletKind } from '../logic/pay-method.ts';
 import type { OrderRefusal } from '../logic/place.ts';
@@ -458,17 +462,17 @@ export class PayFlow {
    * order placed for Redsys (or, placed already, another try on it), then the bank's page in this tab. Returns what
    * happened when the page stays (Stripe instead, the order changed, no answer), else null.
    */
-  async payOnBank(): Promise<BankNext | null> {
+  async payOnBank(saveCard = false): Promise<BankNext | null> {
     if (!this.idle()) return null;
     const before = this.phase;
     this.begin({ kind: 'working', via: 'bank', step: 'sending' });
-    const order = await this.bankOrder(before);
+    const order = await this.bankOrder(before, saveCard);
     if (order === null) return null;
     if (order.redirect !== null) {
       this.leave(order.redirect, false, order);
       return null;
     }
-    const tried = await this.options.store.bankRedirect(order.orderId, this.returnUrl());
+    const tried = await this.options.store.bankRedirect(order.orderId, this.returnUrl(), saveCard);
     if (tried.ok) {
       this.leave(tried.url, false, order);
       return null;
@@ -496,15 +500,58 @@ export class PayFlow {
     return next;
   }
 
+  /**
+   * «Pagar 12,50 €» · «amb ···1234» (or «Demanar i pagar» · «12,50 € amb ···1234»): the order placed for Redsys (its
+   * redirect not followed) or the one placed already, then paid with the card kept, from this browser. Paid: «Pagada ✓»;
+   * the bank's 3-D Secure: its page behind the veil; pending: ✓ «Enviada», then the order's page waits for the bank;
+   * refused: the order waits with why, and «Targeta» is the bank's page now. Returns the answer, or null when nothing
+   * was sent (a refusal the Cistella shows).
+   */
+  async payWithKeptCard(): Promise<KeptNext | null> {
+    if (!this.idle()) return null;
+    const before = this.phase;
+    this.begin({ kind: 'working', via: 'kept', step: 'sending' });
+    const order = await this.bankOrder(before);
+    if (order === null) return null;
+    this.phase = { kind: 'working', via: 'kept', step: 'paying' };
+    const next = await this.options.store.payKeptCard(order.orderId, browserInfo(navigator, screen), this.returnUrl());
+    const unpaid = { kind: 'unpaid', orderId: order.orderId, amountCents: order.amountCents } as const;
+    switch (next.kind) {
+      case 'paid':
+      case 'pending':
+        this.finish({ kind: 'done', orderId: order.orderId, paid: next.kind === 'paid' });
+        break;
+      case 'leave':
+        this.leave(next.url, false, order);
+        break;
+      case 'refused':
+        this.failed({ ...unpaid, failure: { kind: 'keptRefused' } });
+        break;
+      case 'notSent':
+      case 'failed':
+        this.failed({ ...unpaid, failure: { kind: next.kind } });
+        break;
+      case 'noCard':
+      case 'providerChanged':
+      case 'changed':
+        // The card gone (the button is the bank's page now), Stripe instead, or the order read again: nothing failed.
+        this.settle({ ...unpaid, failure: null });
+        break;
+      default:
+        next satisfies never;
+    }
+    return next;
+  }
+
   /** The order to pay on Redsys: the one placed and unpaid, or placed now (its redirect with it); null when refused. */
-  private async bankOrder(before: PayPhase): Promise<{ readonly orderId: string; readonly amountCents: number; readonly redirect: string | null } | null> {
+  private async bankOrder(before: PayPhase, saveCard = false): Promise<{ readonly orderId: string; readonly amountCents: number; readonly redirect: string | null } | null> {
     if (before.kind === 'unpaid') return { orderId: before.orderId, amountCents: before.amountCents, redirect: null };
     const input = this.options.place?.() ?? null;
     if (input === null) {
       this.settle(before);
       return null;
     }
-    const placed = await this.options.store.placeOrder({ ...input, paymentChoice: 'payNow' }, { bank: { returnUrl: this.returnUrl() } });
+    const placed = await this.options.store.placeOrder({ ...input, paymentChoice: 'payNow' }, { bank: { returnUrl: this.returnUrl(), ...(saveCard ? { saveCard: true } : {}) } });
     if (!placed.ok) {
       this.refused(placed.refusal);
       return null;

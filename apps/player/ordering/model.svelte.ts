@@ -39,6 +39,7 @@ import {
   type PaymentRedirect,
   type PricingProblem,
   type PublicEvent,
+  type SavedCard,
   type SentHandoverPayment,
   type LegalTexts,
   type StreamStatus,
@@ -47,7 +48,23 @@ import {
 import type { OrderingOn } from '../../../packages/protocol/ordering-config.ts';
 import type { PayChoice } from './logic/pay-method.ts';
 import { NO_CASH, type CashCount } from './logic/handover-payment.ts';
-import { bankRefusal, bankView, bizumNext, freshPhone, paysNow, type BankNext, type BankReturn, type BankView, type BizumSent, type KeptPhone } from './logic/bank-pay.ts';
+import {
+  bankRefusal,
+  bankView,
+  bizumNext,
+  freshPhone,
+  keepsCards,
+  keptNext,
+  keptRefusal,
+  paysNow,
+  type BankNext,
+  type BankReturn,
+  type BankView,
+  type BizumSent,
+  type KeptNext,
+  type KeptPhone,
+} from './logic/bank-pay.ts';
+import type { BrowserInfo } from '../../../packages/comandes/index.ts';
 import { cleanPlace, type CookieJarLike, type StorageLike } from '../logic/storage.ts';
 import {
   acknowledgePrices,
@@ -152,8 +169,11 @@ export interface PlaceInput {
 export interface PlaceOptions {
   /** How long a lost connection is retried with the same key (UX.md § 3.9: 60 s; a wallet's sheet may want less). */
   readonly retryWindowMs?: number;
-  /** Paying now on Redsys (P6): the order goes to `paymentProvider: 'redsys'`, and the bank's page sends the player back here. */
-  readonly bank?: { readonly returnUrl: string };
+  /**
+   * Paying now on Redsys (P6): the order goes to `paymentProvider: 'redsys'`, and the bank's page sends the player back
+   * here. `saveCard`: the player ticked «Recorda-la per a la propera» (sent only then).
+   */
+  readonly bank?: { readonly returnUrl: string; readonly saveCard?: boolean };
 }
 
 export type PlaceResult =
@@ -267,6 +287,16 @@ export class OrderingStore {
   bankReturns = $state.raw<Readonly<Record<string, BankReturn>>>({});
   /** The answer to the last Bizum request this phone sent, by order: its try and deadline («Tens 3:58»). */
   bizumSent = $state.raw<Readonly<Record<string, BizumSent>>>({});
+  /**
+   * The card Redsys keeps for this customer at this event (pay-by-reference, comandes 18 Dec), while the event keeps
+   * cards (`redsys.savedCards`); null: none, or not read. Read with the event, and again when an order turns paid on
+   * Redsys (the payment may have asked to keep the card).
+   */
+  savedCard = $state.raw<SavedCard | null>(null);
+  /** «Una altra targeta» on this visit (or the card kept was refused): «Targeta» is the bank's page, not the card kept. */
+  otherCard = $state(false);
+  /** «Recorda-la per a la propera», ticked on this visit (never ticked to start with). */
+  saveCardTicked = $state(false);
   /**
    * What the player has seen on their Order page («ready», «onItsWay», each with its moment: logic/orders.ts noticeKey):
    * the ready pill stops showing it until a newer part is ready or it's taken again.
@@ -451,6 +481,7 @@ export class OrderingStore {
     if (read.ok) {
       this.event = read.value;
       this.eventStatus = 'ready';
+      void this.loadSavedCard();
     } else if (this.event === null) {
       this.eventStatus = 'error';
     }
@@ -865,6 +896,7 @@ export class OrderingStore {
       ...(input.paymentChoice === 'atHandover' && input.handoverPayment !== undefined ? { handoverPayment: input.handoverPayment } : {}),
       expectedTotalCents: view.totalCents,
       ...(options.bank === undefined || input.paymentChoice !== 'payNow' ? {} : { paymentProvider: 'redsys' as const, returnUrl: options.bank.returnUrl }),
+      ...(options.bank?.saveCard === true && input.paymentChoice === 'payNow' ? { saveCard: true } : {}),
     };
     const fingerprint = JSON.stringify(order);
     const attempt = attemptFor(this.eventData().attempt, fingerprint, this.newId);
@@ -1004,12 +1036,23 @@ export class OrderingStore {
    * no answer). One key per try (comandes reuses a pending try for the same amount and `returnUrl`); a lost connection
    * is sent again with it. Never throws.
    */
-  async bankRedirect(orderId: string, returnUrl: string): Promise<{ readonly ok: true; readonly url: string } | { readonly ok: false; readonly next: BankNext }> {
+  async bankRedirect(
+    orderId: string,
+    returnUrl: string,
+    saveCard = false,
+  ): Promise<{ readonly ok: true; readonly url: string } | { readonly ok: false; readonly next: BankNext }> {
     const token = this.customer?.token;
     if (token === undefined) return { ok: false, next: { kind: 'failed' } };
     const idempotencyKey = this.newId();
     for (let tries = 0; tries < 3; tries += 1) {
-      const sent = await this.client.createPaymentRedirect({ eventId: this.eventId, orderId, customerToken: token, idempotencyKey, returnUrl });
+      const sent = await this.client.createPaymentRedirect({
+        eventId: this.eventId,
+        orderId,
+        customerToken: token,
+        idempotencyKey,
+        returnUrl,
+        ...(saveCard ? { saveCard: true } : {}),
+      });
       if (sent.ok) {
         this.forgetReturn(orderId);
         return { ok: true, url: sent.value.url };
@@ -1045,6 +1088,87 @@ export class OrderingStore {
         return next;
       }
       if (sent.error.kind !== 'network') return this.bankRefused(orderId, bankRefusal(sent.error));
+      await this.sleep(1000 * (tries + 1));
+    }
+    return { kind: 'notSent' };
+  }
+
+  // ---- the card kept at the bank (pay-by-reference, comandes 18 Dec; UX.md § 4.5, § 7.5) ---------------------------
+  /**
+   * The card kept for this customer, read again (`GET …/customers/me/saved-card`) while the event keeps cards: none
+   * without a token or with the feature off; a lost connection keeps what was read. Never throws.
+   */
+  async loadSavedCard(): Promise<void> {
+    const token = this.customer?.token;
+    if (token === undefined || !keepsCards(this.event, false)) {
+      this.savedCard = null;
+      return;
+    }
+    const read = await this.client.getSavedCard({ eventId: this.eventId, customerToken: token });
+    if (read.ok) this.savedCard = read.value.card;
+    else if (read.error.kind !== 'network') this.savedCard = null;
+  }
+
+  /** «Oblida-la»: gone at once; comandes forgets it (`DELETE …/saved-card`, 204 always; a lost connection sent again). */
+  async forgetSavedCard(): Promise<void> {
+    const token = this.customer?.token;
+    this.savedCard = null;
+    this.otherCard = false;
+    if (token === undefined) return;
+    for (let tries = 0; tries < 3; tries += 1) {
+      const sent = await this.client.deleteSavedCard({ eventId: this.eventId, customerToken: token });
+      if (sent.ok || sent.error.kind !== 'network') return;
+      await this.sleep(1000 * (tries + 1));
+    }
+  }
+
+  /** «Una altra targeta» (true), or back to the card kept (false). */
+  setOtherCard(other: boolean): void {
+    this.otherCard = other;
+  }
+
+  /** «Recorda-la per a la propera». */
+  setSaveCard(ticked: boolean): void {
+    this.saveCardTicked = ticked;
+  }
+
+  /**
+   * Pays what an order awaiting its payment owes with the card kept (`POST …/saved-card-payment`, from the player's own
+   * browser, `browser` for 3-D Secure): `paid`; `leave` for the bank's 3-D Secure; `pending` waits on the order's page as
+   * a return with `payment=ok` does («Confirmant el pagament…», never charged again); `refused` offers the bank's page
+   * (the card dropped when comandes forgot it); `noCard` hides it. One key per payment, kept across a lost connection.
+   * Never throws.
+   */
+  async payKeptCard(orderId: string, browser: BrowserInfo, returnUrl: string): Promise<KeptNext> {
+    const token = this.customer?.token;
+    if (token === undefined) return { kind: 'failed' };
+    const idempotencyKey = this.newId();
+    for (let tries = 0; tries < 3; tries += 1) {
+      const sent = await this.client.createSavedCardPayment({ eventId: this.eventId, orderId, customerToken: token, idempotencyKey, browser, returnUrl });
+      if (sent.ok) {
+        const next = keptNext(sent.value);
+        if (next.kind === 'pending') {
+          this.bankReturned(orderId, 'ok');
+          await this.refreshOrder(orderId);
+        } else if (next.kind === 'leave') {
+          this.forgetReturn(orderId);
+        } else if (next.kind === 'refused') {
+          if (next.forgotten) this.savedCard = null;
+          this.otherCard = true;
+          await this.refreshOrder(orderId);
+        }
+        return next;
+      }
+      if (sent.error.kind !== 'network') {
+        const next = keptRefusal(sent.error);
+        if (next.kind === 'noCard') {
+          this.savedCard = null;
+          if (next.off) void this.loadEvent();
+          return next;
+        }
+        if (next.kind === 'providerChanged' || next.kind === 'changed') this.bankRefused(orderId, next);
+        return next;
+      }
       await this.sleep(1000 * (tries + 1));
     }
     return { kind: 'notSent' };
@@ -1172,6 +1296,9 @@ export class OrderingStore {
     this.orders = [];
     this.bizumSent = {};
     this.bankFallback = false;
+    this.savedCard = null;
+    this.otherCard = false;
+    this.saveCardTicked = false;
     this.publicSeq = null;
     this.customerSeq = null;
     if (this.started && this.visible) this.openPublic();
@@ -1276,6 +1403,10 @@ export class OrderingStore {
     // page plays the paid moment first). One placed and left to pay may have been paid on the bank's page since: kept.
     const stillPaying = order.status === 'awaitingPayment' || (owesPlaced(order) && previous?.status !== 'awaitingPayment');
     if (!stillPaying && this.bankReturns[order.id] !== undefined) this.forgetReturnSoon(order.id);
+    // Paid on Redsys: the payment may have asked to keep the card (`saveCard`), so the card kept is read again.
+    if (previous !== null && previous.money.balanceCents > 0 && order.money.balanceCents === 0 && paidOnRedsys(order) && keepsCards(this.event, false)) {
+      void this.loadSavedCard();
+    }
     this.listeners.emit({ order, previous });
   }
 
@@ -1402,4 +1533,9 @@ function addReason(problem: PricingProblem): Exclude<CartChange, { ok: true }>['
 /** A seq as a stream's `lastEventId`. */
 function numberText(seq: number | null): string | null {
   return seq === null ? null : String(seq);
+}
+
+/** The order has a payment Redsys took on the phone. */
+function paidOnRedsys(order: Pick<Order, 'payments'>): boolean {
+  return order.payments.some((payment) => payment.method === 'customerPhone' && payment.provider === 'redsys' && payment.status === 'succeeded');
 }

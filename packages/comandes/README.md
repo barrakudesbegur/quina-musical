@@ -63,6 +63,16 @@ another try; `requestBizumPayment` sends a Bizum request to pay (`BizumRequest`:
 `bizumRequest?`; a refund's route can be `paycomet` or `redsys`; the `paymentProviderChanged` problem (409, `provider`,
 `reason`) says to pay with Stripe instead. A request that names no provider still pays with Stripe, as before.
 
+**The card the bank keeps, ahead of the contract** (comandes's Redsys pay-by-reference, 18 Dec, final shape; its
+openapi diff comes after their staging): `RedsysPublic.savedCards` (absent: `false`), `saveCard?` on
+`OrderCreateInput` and `PaymentRedirectInput`, and three calls: `getSavedCard` (`GET …/customers/me/saved-card` →
+`{ card: SavedCard | null }`, `SavedCard { brand?, last4?, expiry }`, `brand` an open enum), `deleteSavedCard`
+(`DELETE`, 204: the client reads `null`) and `createSavedCardPayment` (`POST …/orders/{orderId}/saved-card-payment`
+`{ browser: BrowserInfo, returnUrl? }` → `SavedCardPayment`: `paid`, `confirm` with a `PaymentRedirect`, `pending`,
+`refused` with `forgotten`, an outcome it doesn't know as `unknown`). contract.test.ts lists them in
+`AHEAD_OF_CONTRACT` and `AHEAD_METHODS` (the operationIds quina expects); once the diff is synced they read as stale:
+drop them, put the three in `RESPONSES` and `BODIES`, and rename the calls if comandes's operationIds differ.
+
 **Read as optional, required in the contract** (comandes 6aebd48, 3 Dec): a menu line's `lineName` and `otherPicks`,
 and an order webhook's `data.change`. A comandes still on an older build (production, until it's deployed) leaves them
 out, and a phone or cloud already on this client must keep working with it: `orderLineName` then names the line by its
