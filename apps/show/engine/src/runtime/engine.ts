@@ -268,12 +268,14 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     // Resume: Admin's manual resume from the cloud, else this laptop's own journal, else the cloud copy's current
     // Game (a new laptop). `fresh` starts a new Game; old journals are never deleted.
     let restore: ShowOptions['restore'] = null;
+    let restoreJournal: ShowOptions['restoreJournal'] = null;
     let resumedFrom: Resumed['from'] | null = null;
     if (options.journal && !options.fresh) {
       const choice = await chooseResume({ local: core.journal, cloud: cloudCopy, nowMs: host.nowMs(), maxAgeMs: ENGINE.resumeWithinMs, continueLatest: options.continueGame });
       for (const warning of choice.warnings) host.log.warn(warning);
       if (choice.source !== 'none') {
         restore = choice.record;
+        restoreJournal = choice.entries;
         resumedFrom = choice.source;
       } else if (options.continueGame) throw new NothingToContinue();
     }
@@ -309,6 +311,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
       fixedQueue: options.queue,
       settings,
       restore,
+      restoreJournal,
     });
     core.show = created;
     core.run(created.flush());

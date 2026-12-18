@@ -1,0 +1,304 @@
+// The night aimed at one end (the user, 18 Dec 2026, Q1 (a), Q2 (a); engine/src/plan/night.ts): the target is the plan's
+// «Final previst»; the forecast learns tonight's times from the journal (a restarted show learns the same); «Auto» steers
+// the normal rounds' early and mid songs and the normal Breaks towards the target, never the Desgraciat, the Especial
+// or a Throw's Break, and never with a Pace picked by hand; the phones' timetable never reads the Queue; whole nights.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { plannedEndMs, replayJournal, type JournalEntry, type JournalSettings, type NightLearned, type RoundKind } from '@quina/protocol';
+import { NIGHT, PACE, SCHEDULE } from '../engine/src/config.ts';
+import { NightLearner, nextSteer, nightWalk, priorLearned, steerBreakSec, steerFactor, steerStepPerSong, steerToTarget, type NightRound } from '../engine/src/plan/night.ts';
+import { gapsOf, slotSec } from '../engine/src/plan/pace.ts';
+import { dataTest } from './support/data.ts';
+import { allCards, setup } from './support/harness.ts';
+import { KINDS_2026, nightPlan2026, runNight, type NightRun } from './support/night-run.ts';
+
+const MIN = 60_000;
+const START = 1_800_000_000_000;
+
+test("the night's target is the plan's «Final previst»: 12 rounds of 16 minutes, ten 3-minute Breaks and the 10-minute Descans", () => {
+  const plan = nightPlan2026(START);
+  assert.equal(plannedEndMs(plan), START + (12 * 16 + 10 * 3 + 10) * MIN, '6 pm + 3 h 52 min: 9:52 pm');
+  assert.equal(plannedEndMs({ ...plan, schedule: { ...plan.schedule, startAtMs: null } }), null);
+});
+
+dataTest('the Show aims at it: night.targetEndMs, the Drift against it; no night without a planned start', () => {
+  const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  const start = h.env.nowMs() + 30 * MIN;
+  h.show.setPlan(nightPlan2026(start));
+  h.send('unlock');
+  const s = h.show.snapshot().schedule;
+  assert.equal(s.night?.targetEndMs, start + 232 * MIN);
+  assert.ok(Math.abs(s.gameDriftSec! - (s.night!.steeredEndMs - s.night!.targetEndMs) / 1000) <= 1, 'the Drift: the steered end against the target');
+  assert.equal(s.night?.public.rounds[0]?.startMs, start, "round 1 starts at the plan's start");
+  assert.deepEqual(s.night?.public.rounds.map((r) => r.number), KINDS_2026.map((_, i) => i + 1));
+  h.show.setPlan({ ...nightPlan2026(start), schedule: { ...nightPlan2026(start).schedule, startAtMs: null } });
+  assert.equal(h.show.snapshot().schedule.night, null);
+});
+
+// ---- the learner, on journals written by hand
+const SETTINGS = { pace: 14, paceLocked: false, autoAdvance: true, phaseOverride: null } as unknown as JournalSettings;
+interface RoundScript {
+  kind?: RoundKind;
+  songs?: number;
+  /** The real gap over the aimed slot (1: as aimed). */
+  ratio?: number;
+  lineAt?: number;
+  lineStopSec?: number;
+  checkSec?: number;
+  celebrationSec?: number;
+  introSec?: number;
+  /** The Break after it, in s (its planned countdown is 180). */
+  breakSec?: number;
+  /** A stop of this many s before this landing (a Pausa). */
+  stopAt?: [number, number];
+}
+
+/** A night's journal: each round's intro, its landings 14 s × `ratio` apart (aimed at 14 s), its Line, Check and
+ * Celebration, then its Break. */
+function journalOf(rounds: RoundScript[], t0 = START): JournalEntry[] {
+  const out: JournalEntry[] = [];
+  let seq = 0;
+  let t = t0;
+  let songId = 1;
+  const add = (body: Record<string, unknown>, atMs: number) => out.push({ gameId: 'g', seq: ++seq, atMs, ...body } as JournalEntry);
+  for (const [i, r] of rounds.entries()) {
+    const n = i + 1;
+    const kind = r.kind ?? 'normal';
+    add({ kind: 'scene.changed', scene: 'roundStart', round: n, roundKind: kind }, t);
+    add({ kind: 'round.started', round: n, roundKind: kind, queue: [], phaseSeed: 0, startedAtMs: t, targetEndMs: t, settings: SETTINGS, shuffleSeed: 0, shuffleAttempts: 0 }, t + 1000);
+    t += 1000 * (r.introSec ?? 45);
+    const songs = r.songs ?? 46;
+    for (let p = 0; p < songs; p++) {
+      if (p > 0) t += 14_000 * (r.ratio ?? NIGHT.alignRatio);
+      if (r.stopAt?.[0] === p) t += 1000 * r.stopAt[1];
+      add({ kind: 'song.landed', round: n, position: p, songId: songId++, ...(p > 0 ? { slotSec: 14 } : {}) }, t);
+      if (p === (r.lineAt ?? 14) && kind !== 'desgraciat') {
+        add({ kind: 'claim.opened', round: n, claimId: `l${n}`, cardId: 1, winKind: 'line', position: p }, t + 1000);
+        add({ kind: 'claim.decided', round: n, claimId: `l${n}`, verdict: 'valid', winningSongId: 1, position: p }, t + 30_000);
+        add({ kind: 'line.confirmed', round: n, fromPosition: p }, t + 30_000);
+        t += 1000 * (r.lineStopSec ?? SCHEDULE.lineCheckSec);
+      }
+    }
+    add({ kind: 'claim.opened', round: n, claimId: `b${n}`, cardId: 1, winKind: kind === 'desgraciat' ? 'standing' : 'bingo', position: songs - 1 }, t + 1000);
+    t += 1000 * (r.checkSec ?? 90);
+    add({ kind: 'claim.decided', round: n, claimId: `b${n}`, verdict: 'valid', winningSongId: 1, position: songs - 1 }, t);
+    t += 1000 * (r.celebrationSec ?? 60);
+    if (i === rounds.length - 1) {
+      add({ kind: 'scene.changed', scene: 'after', round: n, roundKind: kind }, t);
+      break;
+    }
+    add({ kind: 'scene.changed', scene: 'interval', round: n, roundKind: kind }, t);
+    t += 1000 * (r.breakSec ?? 180);
+  }
+  return out;
+}
+
+const BREAKS = { plannedSec: () => 180, isThrow: () => false };
+function learn(rounds: RoundScript[]): NightLearned {
+  const learner = new NightLearner();
+  for (const e of journalOf(rounds)) learner.observe(e);
+  return learner.learned(BREAKS);
+}
+
+test('nothing learned yet: the allowances (config.ts SCHEDULE); a night as allowed keeps them', () => {
+  assert.deepEqual(new NightLearner().learned(BREAKS), priorLearned());
+  const asAllowed = learn(Array.from({ length: 4 }, () => ({ lineStopSec: SCHEDULE.lineCheckSec, introSec: SCHEDULE.introSec, checkSec: 90, celebrationSec: 60 })));
+  const prior = priorLearned();
+  assert.ok(Math.abs(asAllowed.slotFactor - 1) < 1e-9);
+  for (const key of ['lineStopSec', 'checkSec', 'celebrationSec', 'introSec', 'breakOverSec', 'stopsSec'] as const) assert.ok(Math.abs(asAllowed[key] - prior[key]) < 1e-6, `${key}: ${asAllowed[key]}`);
+  assert.deepEqual([asAllowed.songs, asAllowed.rounds], [4 * 44, 4], "each round's gaps but the Line's; its Check");
+});
+
+test('a long Check moves the later rounds a little; a pattern of them a lot', () => {
+  const normal = { checkSec: 90 };
+  const long = { checkSec: 240 };
+  const prior = priorLearned().checkSec;
+  const oneOff = learn([long, normal, normal]).checkSec - prior;
+  const pattern = learn([long, long, long]).checkSec - prior;
+  assert.ok(oneOff > 0 && oneOff < 25, `a one-off, two rounds ago: +${oneOff.toFixed(0)} s a round`);
+  assert.ok(pattern > 80, `three in a row: +${pattern.toFixed(0)} s a round`);
+  assert.ok(learn([long]).checkSec - prior < pattern, 'one at once moves it less than a pattern');
+  // A Check far beyond its allowance counts as at most NIGHT.roundTimeMaxFactor times it.
+  assert.equal(learn([{ checkSec: 3600 }]).checkSec, (prior + NIGHT.roundTimeMaxFactor * prior) / 2);
+});
+
+test("the landing gaps against the aimed slots: early taps and Holds move the Pace's factor; a Pausa is a stop, not a pattern", () => {
+  const taps = learn([{ ratio: 0.75 }, { ratio: 0.75 }]);
+  assert.ok(taps.slotFactor < 0.85, `early taps: ×${taps.slotFactor.toFixed(3)}`);
+  const holds = learn([{ ratio: 1.4 }, { ratio: 1.4 }]);
+  assert.ok(holds.slotFactor > 1.25, `holds: ×${holds.slotFactor.toFixed(3)}`);
+  const pausa = learn([{ stopAt: [20, 600] }, {}]);
+  assert.ok(Math.abs(pausa.slotFactor - 1) < 0.02, `a 10-minute Pausa leaves the Pace's factor: ×${pausa.slotFactor.toFixed(3)}`);
+  assert.ok(pausa.stopsSec > 50 && pausa.stopsSec < NIGHT.stopsMaxSec, `and is a stop, a round ago: ${pausa.stopsSec.toFixed(0)} s a round`);
+});
+
+test('intros (not the welcome), Celebrations and Breaks against their countdowns', () => {
+  const l = learn([{ introSec: 600 }, { introSec: 120, celebrationSec: 150, breakSec: 300 }, { introSec: 120, celebrationSec: 150, breakSec: 300 }, { introSec: 120 }]);
+  assert.ok(l.introSec > 90 && l.introSec < 120, `the intros after the welcome: ${l.introSec.toFixed(0)} s`);
+  assert.equal(l.introSec, learn([{ introSec: 30 }, { introSec: 120 }, { introSec: 120 }, { introSec: 120 }]).introSec, "the 10-minute welcome isn't one");
+  assert.ok(l.celebrationSec > 75, `Celebrations: ${l.celebrationSec.toFixed(0)} s`);
+  assert.ok(l.breakOverSec > 60, `Breaks 2 minutes over their 3: +${l.breakOverSec.toFixed(0)} s`);
+  // A Throw's Break never teaches the normal ones.
+  const learner = new NightLearner();
+  for (const e of journalOf([{ breakSec: 900 }, {}])) learner.observe(e);
+  assert.equal(learner.learned({ plannedSec: () => 600, isThrow: (n) => n === 1 }).breakOverSec, 0);
+});
+
+// ---- the steer
+/** A walk's normal rounds to come (46 songs at 14 s, cards in play), as the night's forecast counts them. */
+function roundsToCome(kinds: RoundKind[], steerable = true): NightRound[] {
+  return kinds.map((kind, i) => {
+    const pace = kind === 'special' ? PACE.specialSec : PACE.defaultSec;
+    return { number: i + 1, kind, songs: 46, landed: 0, firstPlays: 0, pace, gaps: gapsOf(kind, { pace, auto: false, cards: 200 }), steerable: steerable && kind === 'normal', lineDone: kind === 'desgraciat' };
+  });
+}
+const walkArgs = (kinds: RoundKind[], steerable = true) => {
+  const rounds = roundsToCome(kinds, steerable);
+  return { nowMs: START, now: { at: 'before' as const, startMs: START }, rounds, breaks: rounds.map((_, i) => (i < rounds.length - 1 ? { plannedSec: 180, throw: false } : null)), learned: priorLearned() };
+};
+
+test('late: faster normal songs and shorter Breaks; early: the opposite; within their limits', () => {
+  const args = walkArgs(KINDS_2026);
+  const unsteered = nightWalk(args);
+  const late = steerToTarget(unsteered, unsteered.endMs - 10 * MIN);
+  const early = steerToTarget(unsteered, unsteered.endMs + 10 * MIN);
+  assert.ok(late > 0 && late < 1 && early < 0 && early > -1, `late ${late.toFixed(2)}, early ${early.toFixed(2)}`);
+  assert.ok(steerFactor(late) < 1 && steerBreakSec(late, 180) < 180, 'late: faster, shorter');
+  assert.ok(steerFactor(early) > 1 && steerBreakSec(early, 180) > 180, 'early: slower, longer');
+  // The steered walk ends at the target.
+  assert.ok(Math.abs(nightWalk({ ...args, steer: late }).endMs - (unsteered.endMs - 10 * MIN)) < 1000);
+  // Far off: as far as the levers go, never beyond.
+  assert.equal(steerToTarget(unsteered, unsteered.endMs - 120 * MIN), 1);
+  assert.deepEqual([steerFactor(1), steerBreakSec(1, 180), steerFactor(-1), steerBreakSec(-1, 180)], [PACE.nudgeLimits[0], 60, PACE.nudgeLimits[1], 300]);
+});
+
+test('the deadband keeps the steer; beyond it, it moves one landing step at a time', () => {
+  const args = walkArgs(KINDS_2026);
+  const unsteered = nightWalk(args);
+  const within = nextSteer({ current: 0, unsteered, steered: unsteered, targetEndMs: unsteered.endMs - (NIGHT.deadbandSec - 10) * 1000, maxStep: Infinity });
+  assert.equal(within, 0, 'within the deadband: as it is');
+  const step = steerStepPerSong();
+  const moved = nextSteer({ current: 0, unsteered, steered: unsteered, targetEndMs: unsteered.endMs - 20 * MIN, maxStep: step });
+  assert.ok(Math.abs(moved - step) < 1e-12);
+  assert.ok(Math.abs(1 - steerFactor(moved) - NIGHT.steerStepPerSong) < 1e-12, 'about 3% of the Pace a landing');
+  assert.ok(nextSteer({ current: 0, unsteered, steered: unsteered, targetEndMs: unsteered.endMs - 20 * MIN, maxStep: Infinity }) > step, 'out of play, straight to it');
+});
+
+test('never the Desgraciat, the Especial or a Throw: their songs and minutes are no lever', () => {
+  const special = walkArgs(['desgraciat', 'special']);
+  const w = nightWalk(special);
+  assert.deepEqual([w.steerSongSec, w.breakDownSec + w.breakUpSec > 0], [0, true], 'only the Break between them');
+  const thrown = nightWalk({ ...special, breaks: [{ plannedSec: 600, throw: true }, null] });
+  assert.equal(steerToTarget(thrown, thrown.endMs - 10 * MIN), 0, 'nothing left to steer');
+  // The Phases late and final never take the steer (pace.ts slotSec).
+  assert.equal(slotSec({ pace: 14, phase: 'late', nudge: 0.8 }), slotSec({ pace: 14, phase: 'late' }));
+  assert.equal(slotSec({ pace: 14, phase: 'early', nudge: 0.8 }), 14 * 0.8);
+});
+
+// ---- the Show
+dataTest("the Especial's own Pace in «Auto» (PACE.specialSec); a Pace picked by hand stays; by hand, no steer", () => {
+  const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  h.show.setPlan(nightPlan2026(h.env.nowMs()));
+  h.send('unlock');
+  h.send('roundIntro', { number: 12, kind: 'special' });
+  assert.equal(h.show.snapshot().pace.defaultSec, PACE.specialSec, 'the console names it');
+  h.send('newRound', { number: 12, kind: 'special' });
+  assert.equal(h.show.game.pace, PACE.specialSec);
+  h.send('setPace', { auto: true });
+  assert.equal(h.show.game.pace, PACE.specialSec);
+  const byHand = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false, settings: { pace: 12, paceLocked: true } });
+  byHand.show.setPlan(nightPlan2026(byHand.env.nowMs() - 60 * MIN)); // an hour late
+  byHand.send('unlock');
+  byHand.send('roundIntro', { number: 1, kind: 'normal' });
+  byHand.send('newRound', { number: 1, kind: 'normal' });
+  assert.equal(byHand.show.game.pace, 12);
+  const night = byHand.show.snapshot().schedule.night!;
+  assert.deepEqual([night.steer, byHand.show.nudge], [null, 1], 'a Pace picked by hand never changes by itself (Q35)');
+  assert.ok(night.steeredEndMs > night.targetEndMs + 30 * MIN, 'and the night ends late');
+});
+
+dataTest("the phones' timetable never reads the Queue: the same cards with another Queue, the same times", () => {
+  const h = setup({ seed: 5, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  h.show.setPlan(nightPlan2026(h.env.nowMs()));
+  h.send('unlock');
+  h.send('roundIntro', { number: 1, kind: 'normal' });
+  h.send('newRound', { number: 1, kind: 'normal' });
+  h.advance(10);
+  h.send('next');
+  h.until(() => h.show.position === 4 && h.show.status === 'playing', 300);
+  const before = h.show.snapshot().schedule;
+  const args = h.show.nightArgs(true);
+  // Another Queue from the next song on: another first Bingo, other first plays.
+  const rest = h.show.queue.slice(5);
+  h.show.queue = [...h.show.queue.slice(0, 5), ...rest.reverse()];
+  h.show.rebuildPhase({ songsMove: 'none' });
+  const after = h.show.snapshot().schedule;
+  assert.notEqual(after.roundEndMs, before.roundEndMs, "the console's flag counts the Queue");
+  assert.deepEqual(after.night?.public, before.night?.public, 'the phones never do');
+  assert.deepEqual(h.show.nightArgs(true), args, "nor Auto's steer, which steers from the same walk");
+});
+
+dataTest('a restarted show learns the same from its journal', () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  const plan = nightPlan2026(h.env.nowMs());
+  h.show.setPlan(plan);
+  const run = runNight(h, plan, { checkSec: (n) => (n === 2 ? 200 : 85), breakSec: (_, c) => c + 90 }, { stopAfter: 3 });
+  assert.equal(h.show.scene, 'interval');
+  const fresh = new NightLearner();
+  for (const e of run.journal) fresh.observe(e);
+  const learned = h.show.learned();
+  assert.ok(learned.rounds === 3 && learned.songs > 100, JSON.stringify(learned));
+  assert.deepEqual(fresh.learned({ plannedSec: () => 180, isThrow: (n) => n === 6 }), learned);
+  const nowMs = h.env.nowMs();
+  const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(run.journal), restoreJournal: run.journal, startSec: 0.5, epochMs: nowMs - 500 });
+  r.show.setPlan(plan);
+  assert.deepEqual(r.show.learned(), learned);
+  assert.deepEqual(r.show.snapshot().schedule.night?.learned, h.show.snapshot().schedule.night?.learned);
+});
+
+// ---- whole nights on the harness (about 10 s each)
+const fmt = (ms: number, startMs: number) => `${((ms - startMs) / MIN).toFixed(1)} min`;
+function summary(run: NightRun, startMs: number) {
+  return run.rounds.map((r) => `${r.number} ${r.kind} ${fmt(r.firstMs, startMs)}–${fmt(r.winMs, startMs)} gap ${r.meanGapSec.toFixed(1)} s ×${Math.min(...r.nudges).toFixed(2)}–${Math.max(...r.nudges).toFixed(2)}`).join('\n');
+}
+
+dataTest('a night from 6 pm with long Checks, a long intro and Breaks run over ends within 5 minutes of its target', () => {
+  const h = setup({ seed: 11, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  const start = h.env.nowMs() + MIN;
+  const plan = nightPlan2026(start);
+  h.show.setPlan(plan);
+  const run = runNight(h, plan, {
+    doorsSec: 60,
+    checkSec: (n) => ([2, 5, 8].includes(n) ? 200 : 85),
+    introSec: (n) => (n === 7 ? 150 : 20),
+    breakSec: (n, countdown) => ([3, 9].includes(n) ? countdown + 120 : countdown),
+  });
+  const target = plannedEndMs(plan)!;
+  assert.ok(Math.abs(run.endMs - target) <= 5 * MIN, `ended ${((run.endMs - target) / MIN).toFixed(1)} min from the target\n${summary(run, start)}`);
+  // The forecast: every sample's end within 10 minutes of the real one, and within 5 in the last hour.
+  for (const s of run.samples) {
+    const off = Math.abs(s.night.steeredEndMs - run.endMs);
+    assert.ok(off <= (run.endMs - s.atMs < 60 * MIN ? 5 : 10) * MIN, `at ${fmt(s.atMs, start)}: ${(off / MIN).toFixed(1)} min off`);
+  }
+  for (const r of run.rounds.filter((r) => r.kind !== 'normal')) assert.ok(r.nudges.every((n) => n === 1), `${r.kind}: never steered`);
+  assert.equal(run.breaks.find((b) => b.afterRound === 6)?.countdownSec, 600, "the Throw's Descans keeps its 10 minutes");
+});
+
+dataTest('a night 30 minutes late ends late, the normal rounds and Breaks as short as allowed, the Especial and the Desgraciat never rushed', () => {
+  const h = setup({ seed: 11, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  const start = h.env.nowMs() + MIN;
+  const plan = nightPlan2026(start);
+  h.show.setPlan(plan);
+  const run = runNight(h, plan, { doorsSec: 31 * 60, checkSec: () => 120, celebrationSec: () => 70 });
+  const target = plannedEndMs(plan)!;
+  assert.ok(run.endMs > target + 2 * MIN, `ended ${((run.endMs - target) / MIN).toFixed(1)} min after the target\n${summary(run, start)}`);
+  const normal = run.rounds.filter((r) => r.kind === 'normal');
+  assert.ok(normal.slice(0, 5).every((r) => Math.min(...r.nudges) <= PACE.nudgeLimits[0] + 0.01), `the first normal rounds as fast as allowed\n${summary(run, start)}`);
+  assert.ok(run.breaks.filter((b) => b.afterRound !== 6).every((b) => b.byAuto && b.countdownSec < 75), JSON.stringify(run.breaks));
+  assert.ok(run.breaks.filter((b) => b.countdownSec === NIGHT.breakLimitsSec[0]).length >= 8, 'most at the shortest');
+  const special = run.rounds.find((r) => r.kind === 'special')!;
+  const desgraciat = run.rounds.find((r) => r.kind === 'desgraciat')!;
+  assert.ok(special.nudges.every((n) => n === 1) && desgraciat.nudges.every((n) => n === 1), 'never steered');
+  const fastest = Math.min(...normal.map((r) => r.meanGapSec));
+  assert.ok(special.meanGapSec > 1.15 * fastest, `the Especial's songs ${special.meanGapSec.toFixed(1)} s against ${fastest.toFixed(1)} s`);
+});

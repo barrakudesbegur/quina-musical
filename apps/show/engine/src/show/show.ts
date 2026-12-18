@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   LandedHook,
@@ -80,8 +80,10 @@ import type {
   CheckMusicInfo,
   VolumeKey,
   Volumes,
+  NightLearned,
+  NightSchedule,
 } from '@quina/protocol';
-import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
+import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
@@ -91,7 +93,8 @@ import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/pla
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { tempoMatch } from '../plan/tempo.ts';
-import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
+import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, autoPaceSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
+import { NightLearner, nightWalk, nextSteer, steerBreakSec, steerFactor, steerStepPerSong, type NightArgs, type NightBreak, type NightNow, type NightRound, type NightWalk } from '../plan/night.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
@@ -796,6 +799,8 @@ export interface ShowOptions {
    * song only with Next.
    */
   restore?: GameRecord | null;
+  /** The journal `restore` was replayed from: the night's forecast learns tonight's times from it again (plan/night.ts). */
+  restoreJournal?: readonly JournalEntry[] | null;
 }
 
 /** An event as the machine builds it, before `makeEvent` stamps the version. */
@@ -960,6 +965,17 @@ export class Show {
   history: (HistoryEntry & PlanMemory)[] = [];
   landings: Landing[] = [];
   nudge = 1;
+  /** Tonight's times, learned from the journal (plan/night.ts): the night's forecast. */
+  readonly night = new NightLearner();
+  /** Counts setPlan calls: the learned values' cache follows the plan's Breaks. */
+  planVersion = 0;
+  /** «Auto»'s steer towards the night's target (plan/night.ts: 0 none, 1 as fast as its levers go, −1 as slow). Not
+   * journaled: a resumed show works it out again, from 0, as the forecast stands. */
+  steer = 0;
+  /** The slot the engine aimed the next landing at (pace.ts slotSec), journaled with it (`song.landed`'s slotSec). */
+  aimedSlotSec: number | null = null;
+  /** The Break whose countdown Auto chose (the round it follows), for the activity log's `schedule.steered`. */
+  steeredBreak: { round: number; sec: number; plannedSec: number } | null = null;
   seq = 0;
   transitionCount = 0;
   /** Climbs ('line', 'bingo') whose "final lap" stinger already played this round. */
@@ -1118,8 +1134,9 @@ export class Show {
   volumesMovedAt: number | null = null;
   out: Effect[] = [];
 
-  constructor({ env, songs, cards = [], cardTypes = [], cardsInPlay = '', fixedQueue = null, settings = {}, gameId, restore = null }: ShowOptions) {
+  constructor({ env, songs, cards = [], cardTypes = [], cardsInPlay = '', fixedQueue = null, settings = {}, gameId, restore = null, restoreJournal = null }: ShowOptions) {
     this.env = env;
+    if (restore) for (const entry of restoreJournal ?? []) this.night.observe(entry);
     this.allCards = cards;
     this.cardTypes = cardTypes;
     this.gameId = restore?.gameId || gameId || newGameId(env);
@@ -1616,8 +1633,10 @@ export class Show {
     this.interval = null;
     this.intro = null;
     this.shuffle = null;
-    // «Auto» plays every round at the default; a Pace picked by hand stays, whenever it was picked (Q35).
-    if (!this.game.paceLocked && !keepPace) this.game.pace = PACE.defaultSec;
+    // «Auto» plays every round at its own Pace (the default; the Especial's longer songs, PACE.specialSec); a Pace picked
+    // by hand stays, whenever it was picked (Q35).
+    if (!this.game.paceLocked && !keepPace) this.game.pace = autoPaceSec(kind);
+    this.aimedSlotSec = null;
     const nowMs = this.env.nowMs();
     // The round's target end comes from the Pace it starts with, its first plays and its cards in play (its slots' gaps);
     // Drift is measured against it.
@@ -1628,6 +1647,9 @@ export class Show {
     this.expectedSongs = null;
     this.targetShiftSec = 0;
     this.rebuildPhase({ songsMove: 'target' });
+    // With the night's target, the round's own target is the night's forecast of its end (its intro, learned times, steer).
+    const nightEnd = this.nightRoundEndAtStart();
+    if (nightEnd != null) this.round.targetEndMs = Math.round(nightEnd);
     this.journal({
       kind: 'round.started',
       round: number,
@@ -1724,7 +1746,8 @@ export class Show {
     this.expectedSongs = null;
     this.targetShiftSec = 0;
     this.rebuildPhase({ songsMove: 'target' });
-    this.updateNudge();
+    this.aimedSlotSec = null;
+    this.updateNudge({ free: true });
     this.journal({
       kind: 'round.resumed', round: number, roundKind: kind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), queue: [...this.queue], phaseSeed: this.phaseModel.seed,
       startedAtMs: this.round.startedAtMs, targetEndMs: this.round.targetEndMs, settings: this.journalSettings(),
@@ -1875,8 +1898,10 @@ export class Show {
     this.expectedSongs = null;
     this.targetShiftSec = 0;
     this.rebuildPhase({ songsMove: 'none' });
-    this.updateNudge();
+    this.aimedSlotSec = null;
     this.restoreFlow(record);
+    // A restarted page: Auto's steer is worked out again as the forecast stands (it isn't journaled).
+    this.updateNudge({ free: true });
     // The drum keeps the cards not yet played, with the last landing under the pointer.
     this.out.push(this.drumResetEffect(this.position));
     this.prefetch();
@@ -2227,6 +2252,7 @@ export class Show {
   /** Append an entry to the Game journal: the runtime keeps it, remotes may keep a copy. */
   journal(body: JournalEntryBody, atMs = this.env.nowMs()) {
     const entry: JournalEntry = { ...body, gameId: this.gameId, seq: ++this.journalSeq, atMs };
+    this.night.observe(entry);
     if ('settings' in body && body.settings?.volumes) this.journaledVolumes = { ...VOLUME_DEFAULTS, ...body.settings.volumes };
     if ('settings' in body) this.settingsInJournal = true;
     if (body.kind === 'round.started' || body.kind === 'round.resumed') this.roundInJournal = true;
@@ -2758,12 +2784,15 @@ export class Show {
     this.history.push({ ...summarize(plan), songId: t.songId, phase: plan.phase });
     const atMs = this.env.toEpochMs(t.T);
     this.landings.push({ songId: t.songId, position: t.targetPos, T: t.T, atMs, undone: false, hookId: plan.hook.id, before: t.before ?? null });
-    this.journal({ kind: 'song.landed', round: this.round.number, position: t.targetPos, songId: t.songId, hookId: plan.hook.id }, atMs);
+    // The slot this landing was aimed at (from the one before): the night's forecast compares the real gap with it.
+    const aimed = t.targetPos > 0 && this.aimedSlotSec != null ? round2(this.aimedSlotSec) : null;
+    this.journal({ kind: 'song.landed', round: this.round.number, position: t.targetPos, songId: t.songId, hookId: plan.hook.id, ...(aimed != null ? { slotSec: aimed } : {}) }, atMs);
     this.out.push({ type: 'landed', planId: t.id, plan });
     const completes = this.phaseStep(t.targetPos)?.completes ?? 0;
     this.emit({ type: 'transition.landed', id: t.id, songId: t.songId, position: t.targetPos, atMs: this.env.toEpochMs(t.T) });
     this.scheduleHeatSample(t.T, t.targetPos);
-    this.updateNudge();
+    this.updateNudge({ landing: true });
+    this.aimedSlotSec = slotSec({ pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, minStretch: completes > 0 ? PACE.completionStretch : 1 });
     if (t.afterLanding === 'back') this.undo();
     else if (t.afterLanding === 'hold' || t.afterLanding === 'claim') this.enterHold(t.afterLanding);
     // A Suspense pressed in the Spin's last moment (D177): B is held, so the new song goes into Aguanta.
@@ -3236,7 +3265,7 @@ export class Show {
   setPace({ pace, delta, auto }: CommandFields['setPace']) {
     const byHand = this.game.paceLocked;
     if (auto === true) {
-      this.game.pace = PACE.defaultSec;
+      this.game.pace = this.autoPace();
       this.game.paceLocked = false;
     } else {
       let value = pace ?? this.game.pace;
@@ -3417,6 +3446,8 @@ export class Show {
     if (this.pause) this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
     this.sceneSinceMs = sinceMs ?? atMs;
     this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), ...(sinceMs != null ? { sinceMs } : {}) }, atMs);
+    // The night's steer follows the scene (out of play it moves freely; in play only at landings).
+    if (this.nightTargetMs() != null) this.updateNudge();
     this.emit({ type: 'scene.changed', scene, previous, atMs });
   }
 
@@ -4379,8 +4410,17 @@ export class Show {
     this.celebration = null;
     this.sceneTalk = false;
     this.breakEndMs = null;
+    // «Auto» steers the night (plan/night.ts): a normal Break's countdown is its steer's; the presenters can still move it
+    // (F31, D398). Journaled as its end, so a resumed Break keeps it.
+    const steered = this.steeredBreakSec();
     this.interval = this.intervalFrom(this.env.nowMs());
     this.setScene('interval');
+    if (steered != null) {
+      this.breakEndMs = this.interval.sinceMs + 1000 * steered;
+      this.interval = this.intervalFrom(this.interval.sinceMs);
+      this.journal({ kind: 'interval.end', round: this.round.number, endMs: this.breakEndMs, by: 'auto' });
+      this.steeredBreak = { round: this.round.number, sec: steered, plannedSec: breakSecAfter(this.plan, this.round.number, FLOW.intervalGuideSec) };
+    }
     this.playIntervalMusic('breaks');
   }
 
@@ -4420,6 +4460,7 @@ export class Show {
    */
   setPlan(plan: GamePlan | null): Effect[] {
     this.plan = plan;
+    this.planVersion++;
     // A Game that set no volume yet starts from the edition's (D139), never one mid-Game.
     if (plan?.volumes && !this.volumesSet) {
       this.volumes = { ...VOLUME_DEFAULTS, ...plan.volumes };
@@ -5203,9 +5244,10 @@ export class Show {
    * first plays are the Game's (D174), not a pool's. Once won, and out of play (F73), the round's songs are those it
    * played (they join the Game's at the next Shuffle), and none before the night's first.
    */
-  poolsLeft(): Record<string, { songs: number; unplayed: number }> {
+  poolsLeft({ landedOnly = false }: { landedOnly?: boolean } = {}): Record<string, { songs: number; unplayed: number }> {
     const played = this.outOfPlay() || this.roundEnded();
-    const end = played ? (this.roundInJournal ? this.position + 1 : 0) : this.roundSongsNow();
+    // `landedOnly` (the phones' timetable, never the Queue): the round in play's songs landed so far, not its expected ones.
+    const end = played || landedOnly ? (this.roundInJournal ? this.position + 1 : 0) : this.roundSongsNow();
     const thisRound = new Set(this.queue.slice(0, end));
     const out: Record<string, { songs: number; unplayed: number }> = {};
     for (const id of this.catalog.keys()) {
@@ -5224,7 +5266,10 @@ export class Show {
    * Pace; once won (its Celebration, a late Tie's Check), the round's end is its win and the Drift stays as it was then.
    * Out of play (F73) there is no round to be late in: no Drift, and the round after counts from when it can start.
    */
-  schedule(): ScheduleEstimate {
+  schedule(): ScheduleEstimate & { night?: NightSchedule | null } {
+    // With the plan's start, the night aimed at its «Final previst» (plan/night.ts); without one, as before.
+    const night = this.nightSchedule();
+    if (night) return { ...night.estimate, night: night.night };
     const nowMs = this.env.nowMs();
     if (this.outOfPlay()) return this.scheduleOutOfPlay(nowMs);
     if (this.roundEnded()) return this.scheduleWon(nowMs);
@@ -5290,7 +5335,8 @@ export class Show {
       round: { number: next.number, kind: next.kind, targetEndMs: null, songs: null, firstPlays: null, pool: this.roundPool(next.cardType, next.side) ?? DEFAULT_POOL, cards: this.validCountOf(next.cardType, next.side) },
       game: {},
       position: -1,
-      pace: this.game.pace,
+      // «Auto» starts it at its own Pace (the Especial's longer songs); a Pace picked by hand stays.
+      pace: this.game.paceLocked ? this.game.pace : autoPaceSec(next.kind),
       phase: this.game.phaseOverride ?? 'early',
       auto: !this.game.paceLocked,
       pools: this.poolsLeft(),
@@ -5311,9 +5357,191 @@ export class Show {
     return { roundEndMs: wonMs, gameEndMs, roundDriftSec, gameDriftSec: null };
   }
 
-  updateNudge() {
+  /**
+   * The Pace's nudge for the coming slots. With the night's target, «Auto»'s steer (plan/night.ts) on a normal round's
+   * songs (slotSec applies it in the early and mid Phases only), never the Desgraciat's or the Especial's: the steer moves
+   * by at most one landing's step while a round plays (`landing`), freely out of play or after a restart (`free`).
+   * Without a target, the round's own Drift as before.
+   */
+  updateNudge({ landing = false, free = false, inPlay }: { landing?: boolean; free?: boolean; inPlay?: boolean } = {}) {
+    const targetEndMs = this.nightTargetMs();
+    if (targetEndMs != null) {
+      const playing = inPlay ?? (!this.outOfPlay() && !this.roundEnded());
+      if (!this.steering()) {
+        this.steer = 0;
+        this.nudge = 1;
+        return;
+      }
+      const maxStep = free || !playing ? Infinity : landing ? steerStepPerSong() : 0;
+      if (maxStep > 0) this.steer = this.nextSteer(targetEndMs, maxStep, inPlay ?? false);
+      this.nudge = playing && this.round.kind === 'normal' ? steerFactor(this.steer) : 1;
+      return;
+    }
     const { roundDriftSec } = this.schedule();
     this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), auto: !this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft(), cards: this.roundCards() });
+  }
+
+  // ------------------------------------------------------------------------ the night (plan/night.ts, the user's 18 Dec)
+  /** The night's target: the plan's «Final previst» (protocol plannedEndMs); null without a planned start. */
+  nightTargetMs(): number | null {
+    return this.plan ? plannedEndMs(this.plan) : null;
+  }
+
+  /** «Auto» steers the night: a target, and no Pace picked by hand (Q35: one picked by hand never changes by itself). */
+  steering(): boolean {
+    return !this.game.paceLocked && this.nightTargetMs() != null;
+  }
+
+  /** A Throw is planned in the Break after round `n` (its minutes are fixed: never steered). */
+  throwAfter(n: number): boolean {
+    return (this.plan?.schedule.throws ?? []).some((t) => t.afterRound === n);
+  }
+
+  /** What tonight has taught the forecast so far (plan/night.ts), from the journal; cached until the next entry. */
+  learned(): NightLearned {
+    const plan = { plannedSec: (n: number) => breakSecAfter(this.plan, n, FLOW.intervalGuideSec), isThrow: (n: number) => this.throwAfter(n) };
+    return this.night.learned(plan, SCHEDULE, NIGHT, String(this.planVersion));
+  }
+
+  /** «Auto»'s Pace for the round in play, or out of play the round after (autoPaceSec: the Especial's own). */
+  autoPace(): number {
+    const next = this.outOfPlay() ? this.outOfPlayInfo()?.next : null;
+    return autoPaceSec(next ? next.kind : this.round.kind);
+  }
+
+  /**
+   * Where the night is and what is left of it, for the walk (plan/night.ts). `isPublic` (the phones' Horari and Auto's
+   * steer): never the Queue, so the round in play counts its songs from its cards in play, given the songs landed (at
+   * least two more), and its first plays from its pool. `inPlay`: the round just shuffled, before its journal entry.
+   */
+  nightArgs(isPublic: boolean, { inPlay = false }: { inPlay?: boolean } = {}): Pick<NightArgs, 'nowMs' | 'now' | 'rounds' | 'breaks'> {
+    const nowMs = this.env.nowMs();
+    const plan = this.plan;
+    const auto = !this.game.paceLocked;
+    const pools = this.poolsLeft({ landedOnly: isPublic });
+    const unplayed = new Map(Object.entries(pools).map(([id, p]) => [id, p.unplayed]));
+    /** `songs` of pool `id` still to come: its expected first plays (its unplayed share), used up for the rounds after. */
+    const useUp = (songs: number, id: string): number => {
+      const p = pools[id];
+      const left = unplayed.get(id) ?? 0;
+      const n = p && p.songs > 0 ? (Math.min(songs, p.songs) * left) / p.songs : 0;
+      unplayed.set(id, left - n);
+      return n;
+    };
+    const toCome = (r: RoundRef): NightRound => {
+      const cards = this.validCountOf(r.cardType, r.side);
+      const songs = roundSongs(r.kind, SCHEDULE, null, cards);
+      const pace = auto ? autoPaceSec(r.kind) : this.game.pace;
+      const firstPlays = (useUp(songs, this.roundPool(r.cardType, r.side) ?? DEFAULT_POOL) * (songs - 1)) / songs;
+      return { number: r.number, kind: r.kind, songs, landed: 0, firstPlays, pace, gaps: gapsOf(r.kind, { pace, auto: false, cards }), steerable: auto && r.kind === 'normal', lineDone: r.kind === 'desgraciat' };
+    };
+    const after = (n: number) => (plan?.rounds ?? []).filter((r) => r.number > n).flatMap((r) => comingRound(plan, r.number) ?? []);
+    const withBreaks = (rounds: NightRound[]) => ({
+      rounds,
+      breaks: rounds.map((r, i): NightBreak | null => (i < rounds.length - 1 ? { plannedSec: breakSecAfter(plan, r.number, FLOW.intervalGuideSec), throw: this.throwAfter(r.number) } : null)),
+    });
+    if (!inPlay && this.scene === 'after') return { nowMs, now: { at: 'after', endMs: this.sceneSinceMs }, rounds: [], breaks: [] };
+    if (!inPlay && this.outOfPlay()) {
+      const next = this.outOfPlayInfo()?.next ?? null;
+      if (!next) return { nowMs, now: { at: 'after', endMs: nowMs }, rounds: [], breaks: [] };
+      const now: NightNow = this.intro
+        ? { at: 'intro', introStartMs: this.intro.sinceMs }
+        : this.scene === 'interval' ? { at: 'break', guideEndMs: this.interval?.guideEndMs ?? nowMs, throw: this.throwAfter(this.round.number) }
+        : { at: 'before', startMs: plan?.schedule.startAtMs ?? nowMs };
+      return { nowMs, now, ...withBreaks([next, ...after(next.number)].map(toCome)) };
+    }
+    // The round in play (its Celebration included): its songs and first plays from its Queue, or for the phones without it.
+    const r = this.round;
+    const landed = this.position + 1;
+    const cards = this.roundCards();
+    const songs = isPublic ? Math.max(roundSongs(r.kind, SCHEDULE, null, cards), landed + 2) : Math.max(this.roundSongsNow(), landed);
+    const gapsLeft = Math.max(0, songs - Math.max(1, landed));
+    const firstPlays = isPublic ? (useUp(songs - landed, r.pool) * gapsLeft) / Math.max(1, songs - landed) : this.firstPlaysIn(Math.max(0, this.position), songs - 1);
+    const pace = this.game.pace;
+    const current: NightRound = {
+      number: r.number, kind: r.kind, songs, landed, firstPlays, pace, gaps: gapsOf(r.kind, { pace, auto: false, cards }),
+      steerable: auto && r.kind === 'normal', lineDone: r.kind === 'desgraciat' || r.lineConfirmed,
+    };
+    const last = this.landings.findLast((l) => !l.undone && l.position === this.position);
+    let now: NightNow;
+    const win = !inPlay && this.roundEnded() ? this.roundWin() : null;
+    if (win) now = { at: 'won', winMs: win.atMs };
+    else if (!last) now = { at: 'intro', introStartMs: this.night.introStartMs(r.number) ?? r.startedAtMs };
+    else {
+      const lineAtMs = this.night.lineConfirmedMs(r.number);
+      const lineInGap = r.kind !== 'desgraciat' && (r.lineConfirmed ? lineAtMs != null && lineAtMs > last.atMs : this.claims.some((c) => c.kind === 'line' && !settled(c)));
+      now = { at: 'play', lastLandingMs: last.atMs, lineInGap };
+    }
+    return { nowMs, now, ...withBreaks([current, ...after(r.number).map(toCome)]) };
+  }
+
+  /** «Auto»'s steer from where it is, moved by at most `maxStep` (plan/night.ts nextSteer), from the phones' walk. */
+  nextSteer(targetEndMs: number, maxStep: number, inPlay = false): number {
+    const args = { ...this.nightArgs(true, { inPlay }), learned: this.learned() };
+    const unsteered = nightWalk({ ...args, steer: 0 });
+    const steered = this.steer === 0 ? unsteered : nightWalk({ ...args, steer: this.steer });
+    return nextSteer({ current: this.steer, unsteered, steered, targetEndMs, maxStep });
+  }
+
+  /** The round in play's win (its Bingo, or the last card standing), once it has one. */
+  roundWin(): WinnerInfo | null {
+    return this.winners.find((w) => w.round === this.round.number && (w.kind === 'bingo' || w.kind === 'standing') && w.atMs >= this.round.startedAtMs) ?? null;
+  }
+
+  /** The round just shuffled: the night's forecast of its end, as its target (null without the night's target). */
+  nightRoundEndAtStart(): number | null {
+    if (this.nightTargetMs() == null) return null;
+    this.updateNudge({ free: true, inPlay: true });
+    return nightWalk({ ...this.nightArgs(false, { inPlay: true }), learned: this.learned(), steer: this.steering() ? this.steer : 0 }).roundEndMs;
+  }
+
+  /**
+   * The Schedule aimed at the night's target (null without one): the console's flag and moon from the forecast with
+   * the Queue (and the steer as it stands), and the night's (NightSchedule): the target, the steered end, the steer, and
+   * the phones' timetable without the Queue.
+   */
+  nightSchedule(): { estimate: ScheduleEstimate; night: NightSchedule; walk: NightWalk } | null {
+    const targetEndMs = this.nightTargetMs();
+    if (targetEndMs == null) return null;
+    const learned = this.learned();
+    // Out of play (and once won) the steer follows the forecast freely (it is chosen again as a Break or a round
+    // starts): the night shows it as it stands now.
+    const u = !this.steering() ? 0 : this.outOfPlay() || this.roundEnded() ? this.nextSteer(targetEndMs, Infinity) : this.steer;
+    const mine = nightWalk({ ...this.nightArgs(false), learned, steer: u });
+    const pub = nightWalk({ ...this.nightArgs(true), learned, steer: u });
+    let roundEndMs = mine.roundEndMs;
+    let roundDriftSec = 0;
+    if (!this.outOfPlay()) {
+      const target = this.round.targetEndMs + 1000 * this.targetShiftSec;
+      const win = this.roundEnded() ? this.roundWin() : null;
+      // Once won, the flag and the Drift stay at its win.
+      if (win) roundEndMs = win.atMs;
+      roundDriftSec = (roundEndMs - target) / 1000;
+    }
+    const r3 = (x: number) => Math.round(x * 1000) / 1000;
+    const night: NightSchedule = {
+      targetEndMs,
+      steeredEndMs: Math.round(mine.endMs),
+      steer: this.steering() ? { paceFactor: r3(steerFactor(u)), breakSec: pub.nextBreakSec == null ? null : Math.round(pub.nextBreakSec) } : null,
+      public: { rounds: pub.starts.map((s) => ({ number: s.number, startMs: Math.round(s.startMs) })), endMs: Math.round(pub.endMs) },
+      learned: {
+        slotFactor: r3(learned.slotFactor), lineStopSec: Math.round(learned.lineStopSec), checkSec: Math.round(learned.checkSec), celebrationSec: Math.round(learned.celebrationSec),
+        introSec: Math.round(learned.introSec), breakOverSec: Math.round(learned.breakOverSec), stopsSec: Math.round(learned.stopsSec), songs: learned.songs, rounds: learned.rounds,
+      },
+    };
+    return { estimate: { roundEndMs, gameEndMs: mine.endMs, roundDriftSec, gameDriftSec: (mine.endMs - targetEndMs) / 1000 }, night, walk: mine };
+  }
+
+  /**
+   * A normal Break's countdown as «Auto» steers it (1–5 min, NIGHT.breakLimitsSec), chosen as the Break starts; null when
+   * Auto doesn't steer, for a Throw's Break (its minutes are fixed), or when it is the planned one.
+   */
+  steeredBreakSec(): number | null {
+    if (!this.steering() || this.isLastRound() || this.throwAfter(this.round.number)) return null;
+    this.updateNudge({ free: true });
+    const planned = breakSecAfter(this.plan, this.round.number, FLOW.intervalGuideSec);
+    const sec = Math.round(steerBreakSec(this.steer, planned));
+    return sec === planned ? null : sec;
   }
 
   /** `decodeAt`: a landing's, whose new decodes wait until it is past (ENGINE.decodeAfterLandingSec). Nothing once the
@@ -5449,8 +5677,8 @@ export class Show {
       future: out ? null : this.future(),
       standing: out ? null : this.standing(),
       prizes: { revealed: this.prizesRevealed.map((r) => ({ ...r })) },
-      pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: PACE.defaultSec, auto: !this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
-      schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec) },
+      pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: this.autoPace(), auto: !this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
+      schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec), night: schedule.night ?? null },
       autoAtMs: toMs(this.timers.autoAt),
       comingSpin: this.comingSpin
         ? { pressAtMs: toMs(this.comingSpin.pressAt), lands: this.comingSpin.lands.map((l) => ({ fromMs: this.env.toEpochMs(l.from), landAtMs: this.env.toEpochMs(l.T) })) }

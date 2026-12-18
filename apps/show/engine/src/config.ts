@@ -152,6 +152,10 @@ export const PACE = Object.freeze({
    * first play in the Game gets 22/14 of the Pace (@quina/protocol firstPlaySec, D174, D175). Shared with the console,
    * which recommends it. */
   defaultSec: PACE_DEFAULT_SEC.repeat,
+  /** «Auto»'s Pace in the Especial, the last round: the biggest prize, more show, its songs play longer (the user, 18 Dec
+   * 2026: "in especial round we do more show and songs should play longer … it would be a pitty if we rushed through
+   * it"). 2025's Especial ran 16.9 s a song against 11–13 s in the rounds before it. A proposal for the user to confirm. */
+  specialSec: 17,
   presets: PACE_PRESETS_SEC,
   limits: PACE_LIMITS_SEC,
   fineStepSec: PACE_FINE_STEP_SEC,
@@ -212,7 +216,52 @@ export const SCHEDULE = Object.freeze({
   /** With the songs × the round's Pace, these match 2025's twelve rounds within about 2 minutes each (tests/schedule.test.ts). */
   lineCheckSec: 100, // last year 70–134 s
   bingoCheckSec: 150, // check plus finish, last year 85–220 s
+  /** The night's forecast (plan/night.ts) splits bingoCheckSec: this much of it is the Celebration, from the win to the
+   * Break (FLOW.celebration.toIntervalSec starts the Break by itself after a minute), the rest the Check. */
+  celebrationSec: 60,
+  /** The night's forecast: from a round's intro to its first landing (the presenters' introduction, the Shuffle, the first
+   * Spin). Not the night's first, the welcome: its round starts at the plan's start. */
+  introSec: 60,
   intervalSec: BREAK_GUIDE_SEC, // about 2.5 min (the cloud rebuilds a Break's countdown with it too)
+});
+
+/**
+ * The night aimed at one end (the user, 18 Dec 2026, Q1 (a), Q2 (a); plan/night.ts). The forecast starts from the
+ * allowances above (SCHEDULE) and learns tonight's real times from the journal, the latest weighing most; with the plan's
+ * start (its «Final previst» the target), «Auto» steers the rest of the night towards it.
+ */
+export const NIGHT = Object.freeze({
+  /** Landing gaps: a gap's weight halves every this many later landings (about one round)… */
+  halfLifeSongs: 46,
+  /** …and the allowances count as this many landings (about half a round). These barely matter (the 2025 backtest). */
+  priorSongs: 25,
+  /** Per-round times (a Line's stop, the Check, the Celebration, an intro, a Break, stops): a value's weight halves each
+   * later round, and the allowance counts as one round. A one-off moves the forecast a little, a pattern a lot. */
+  halfLifeRounds: 1,
+  priorRounds: 1,
+  /**
+   * A landing gap over the slot the engine aimed it at, on average, with nobody touching anything: the phrase alignment
+   * lands near the slot, rather later than sooner. Measured on the engine (tests/night.test.ts): the forecast learns
+   * tonight's ratio against this one.
+   */
+  alignRatio: 1.01,
+  /** A gap's ratio counts between these; beyond the top, the rest of it is a stop (a long Aguanta, Parlem or Pausa). */
+  ratioLimits: [0.25, 3] as const,
+  /** A per-round time counts up to this many times its allowance (a one-off beyond it is no pattern). */
+  roundTimeMaxFactor: 3,
+  /** A round's stops count up to this much. */
+  stopsMaxSec: 300,
+  /** «Auto» leaves the steering as it is while the steered end is within this of the target. */
+  deadbandSec: 120,
+  /** The Pace's factor changes by at most this much a landing (never noticeable). */
+  steerStepPerSong: 0.03,
+  /** A normal Break's countdown, steered: between these, in s (Q1 (a): 1–5 min instead of the planned 3). */
+  breakLimitsSec: [60, 300] as const,
+  /** The share of a normal round's songs in its early and mid Phases, the only ones the steer may stretch or squeeze
+   * (PACE.timing's nudge). */
+  steerableShare: 0.675,
+  /** The activity log's `schedule.sampled`, besides each landing, scene change and Break: at most this often. */
+  sampleEverySec: 60,
 });
 
 /** How much longer the engine lands a round's slots than their nominal length (pace.ts gapsOf), for one kind of round. */

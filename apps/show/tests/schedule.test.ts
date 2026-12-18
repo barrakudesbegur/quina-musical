@@ -134,36 +134,44 @@ function doorsPlan(startAtMs: number | null): GamePlan {
   return checked.plan;
 }
 
-function doorsPair(offsetMs: number) {
-  const a = setup({ seed: 3, settings: { autoAdvance: false }, shuffled: false });
-  const b = setup({ seed: 3, settings: { autoAdvance: false }, shuffled: false });
+/** Two shows at the doors whose plans start `offsetMs` and `otherMs` from now (a Pace by hand: no steer, so the two
+ * targets don't steer them apart; the night's steer: tests/night.test.ts). */
+function doorsPair(offsetMs: number, otherMs: number) {
+  const settings = { autoAdvance: false, pace: 14, paceLocked: true };
+  const a = setup({ seed: 3, settings, shuffled: false });
+  const b = setup({ seed: 3, settings, shuffled: false });
   const startAtMs = a.env.nowMs() + offsetMs;
   a.show.setPlan(doorsPlan(startAtMs));
-  b.show.setPlan(doorsPlan(null));
+  b.show.setPlan(doorsPlan(b.env.nowMs() + otherMs));
   for (const h of [a, b]) h.send('unlock');
   return { a, b, startAtMs };
 }
+const ends = (h: Harness) => {
+  const s = h.show.snapshot().schedule;
+  return { roundEndMs: s.roundEndMs, gameEndMs: s.gameEndMs, roundDriftSec: s.roundDriftSec };
+};
 
-dataTest("at the doors, the flag and moon count from the plan's start when it's ahead", () => {
-  const { a, b, startAtMs } = doorsPair(30 * 60_000);
+dataTest("at the doors, the flag and moon count from the plan's start when it's ahead (the night: its target, the plan's «Final previst»)", () => {
+  const { a, b, startAtMs } = doorsPair(30 * 60_000, 60 * 60_000);
   assert.equal(a.show.scene, 'before');
   const doors = a.show.snapshot().schedule;
-  const fromNow = b.show.snapshot().schedule;
-  const roundSec = (fromNow.roundEndMs - b.env.nowMs()) / 1000;
-  assert.ok(roundSec > 0);
-  assert.ok(doors.roundEndMs >= startAtMs + 1000 * roundSec - 1, 'the round ends no earlier than the start plus its length');
-  assert.equal(doors.roundEndMs - fromNow.roundEndMs, 30 * 60_000, 'not now plus it');
-  assert.equal(doors.gameEndMs - fromNow.gameEndMs, 30 * 60_000);
-  assert.equal(doors.roundDriftSec, fromNow.roundDriftSec, 'the Drift stays');
+  assert.ok(doors.roundEndMs > startAtMs, 'round 1 ends after the start, not now plus its length');
+  assert.equal(doors.night?.public.rounds[0]?.startMs, startAtMs, 'round 1 starts at the start');
+  const later = ends(b);
+  assert.equal(later.roundEndMs - doors.roundEndMs, 30 * 60_000, 'half an hour later, half an hour later');
+  assert.equal(later.gameEndMs - doors.gameEndMs, 30 * 60_000);
+  assert.equal(later.roundDriftSec, doors.roundDriftSec, 'the Drift stays');
+  assert.equal(b.show.snapshot().schedule.gameDriftSec, doors.gameDriftSec, 'and so does the night\'s, against its own target');
 });
 
 dataTest("at the doors past the plan's start, the flag and moon count from now", () => {
-  const { a, b } = doorsPair(-10 * 60_000);
-  assert.deepEqual(a.show.snapshot().schedule, b.show.snapshot().schedule);
+  const { a, b } = doorsPair(-10 * 60_000, -20 * 60_000);
+  assert.deepEqual(ends(a), ends(b));
+  assert.deepEqual(a.show.snapshot().schedule.night?.public, b.show.snapshot().schedule.night?.public);
 });
 
 dataTest("once round 1 has started, the plan's start no longer moves the flag and moon", () => {
-  const { a, b } = doorsPair(30 * 60_000);
+  const { a, b } = doorsPair(30 * 60_000, 60 * 60_000);
   for (const h of [a, b]) {
     h.send('roundIntro');
     h.send('newRound');
@@ -172,7 +180,8 @@ dataTest("once round 1 has started, the plan's start no longer moves the flag an
     h.until(() => h.show.status === 'playing');
   }
   assert.equal(a.show.scene, 'play');
-  assert.deepEqual(a.show.schedule(), b.show.schedule());
+  assert.deepEqual(ends(a), ends(b));
+  assert.deepEqual(a.show.snapshot().schedule.night?.public, b.show.snapshot().schedule.night?.public);
 });
 
 // ---- out of play (F73): no round is in play between rounds, so the flag and moon count from when the next one can start.
@@ -295,10 +304,10 @@ dataTest('out of play there is no Drift: the doors, an intro, a Break, after the
 });
 
 dataTest("the doors' flag counts round 1's first plays as the later rounds' do (Q40): every song new, a first play's longer slot each", () => {
+  // No planned start: the Schedule as before the night's target (with one: tests/night.test.ts).
   const plan = nightPlan(['normal', 'normal', 'desgraciat', 'normal'], [{ afterRound: 2, minutes: 10 }]);
   const h = setup({ seed: 3, settings: { autoAdvance: false }, shuffled: false });
-  const startAtMs = h.env.nowMs() + 30 * MIN;
-  h.show.setPlan({ ...plan, schedule: { ...plan.schedule, startAtMs } });
+  h.show.setPlan(plan);
   h.send('unlock');
   // Round 1 from the planned start with no Queue yet: its first plays expected from its pool, then the later rounds.
   const args = {
@@ -306,8 +315,7 @@ dataTest("the doors' flag counts round 1's first plays as the later rounds' do (
     later: { kinds: ['normal', 'desgraciat', 'normal'] as RoundKind[], pools: ['1', '1', '1'], cards: [0, 0, 0], intervalSec: 180, throwsSec: 7 * 60 },
   };
   const est = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: null, pool: '1', cards: 0 } });
-  const wait = startAtMs - h.env.nowMs();
-  assert.deepEqual(h.show.snapshot().schedule, { roundEndMs: est.roundEndMs + wait, gameEndMs: est.gameEndMs + wait, roundDriftSec: 0, gameDriftSec: null });
+  assert.deepEqual(h.show.snapshot().schedule, { roundEndMs: est.roundEndMs, gameEndMs: est.gameEndMs, roundDriftSec: 0, gameDriftSec: null, night: null });
   // Before the night nothing has played: each of round 1's songs is a first play, 22 s instead of 14 at the default Pace
   // (each as the engine lands it).
   const asBefore = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1', cards: 0 } });

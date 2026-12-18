@@ -15,6 +15,8 @@ export const SPIN_LIMITS = PACE.spinLimits;
 export const PACE_PRESETS = PACE.presets;
 export const PACE_LIMITS = PACE.limits;
 export const SCHEDULE_DEFAULTS = SCHEDULE;
+/** «Auto»'s Pace for a round of this kind: the default, and the Especial's own (its songs play longer, PACE.specialSec). */
+export const autoPaceSec = (kind: RoundKind): number => (kind === 'special' ? PACE.specialSec : PACE.defaultSec);
 /** A first play's slot over a repeat's (22/14, D175). */
 export const FIRST_PLAY_FACTOR = firstPlaySec(1);
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -253,7 +255,7 @@ export interface ScheduleArgs extends PaceArgs {
   game: { targetEndMs?: number | null };
   position: number;
   lineConfirmed?: boolean;
-  /** «Auto» (Q35): later rounds start at the default (PACE.defaultSec). False: a Pace picked by hand, which they keep. */
+  /** «Auto» (Q35): later rounds start at its Pace (autoPaceSec: the default, the Especial's own). False: a Pace picked by hand, which they keep. */
   auto?: boolean;
   /** From the Game plan (the night's rounds, whats-left 1.2); without one, only the round in play counts. */
   later?: LaterRounds | null;
@@ -283,14 +285,13 @@ export function scheduleEstimate({ nowMs, round, game, position, pace, lineConfi
   };
   const firstPlays = round.firstPlays === null ? expectFirstPlays(roundSongs(round.kind ?? 'normal', cfg, round.songs ?? null, round.cards), round.pool) : (round.firstPlays ?? 0);
   const roundEndMs = nowMs + 1000 * roundRemainingSec({ position, pace, auto, lineConfirmed, kind: round.kind, songs: round.songs, firstPlays, cards: round.cards, cfg, nudge });
-  // Each later round at the Pace it starts with: «Auto»'s default, else the Pace picked by hand, which stays (Q35).
+  // Each later round at the Pace it starts with: «Auto»'s (the Especial's own), else the Pace picked by hand, which stays (Q35).
   const kinds = plan?.kinds ?? [];
-  const laterPace = auto ? PACE.defaultSec : pace;
   const later = kinds.reduce(
     (sec, kind, i) => {
       const cards = plan?.cards[i] ?? round.cards;
       const firstPlays = expectFirstPlays(roundSongs(kind, cfg, null, cards), plan?.pools?.[i] ?? round.pool);
-      return sec + (plan?.intervalSec ?? 0) + roundLengthSec({ pace: laterPace, auto, kind, firstPlays, cards, cfg });
+      return sec + (plan?.intervalSec ?? 0) + roundLengthSec({ pace: auto ? autoPaceSec(kind) : pace, auto, kind, firstPlays, cards, cfg });
     },
     plan ? plan.throwsSec : 0,
   );

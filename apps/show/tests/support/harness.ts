@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_SIDE, defaultCardType, makeCommand } from '@quina/protocol';
-import type { CardTypeSides, CommandArgs, CommandName, GameRecord, GameSettings, RoundKind } from '@quina/protocol';
+import type { CardTypeSides, CommandArgs, CommandName, GameRecord, GameSettings, JournalEntry, RoundKind } from '@quina/protocol';
 import { Show } from '../../engine/src/show/show.ts';
 import type { Effect, Env, SongInfo } from '../../engine/src/show/show.ts';
 import { seededRandom } from '../../engine/src/rng.ts';
@@ -41,6 +41,8 @@ export interface SetupOptions {
   fixedQueue?: number[] | null;
   /** Resume this Game (a restarted show page). */
   restore?: GameRecord | null;
+  /** The journal `restore` came from: the night's forecast learns from it again (plan/night.ts). */
+  restoreJournal?: JournalEntry[] | null;
   /** Start the fake audio clock here (a restarted page's clock starts again near 0). */
   startSec?: number;
   /** Epoch ms at audio-clock 0. */
@@ -80,7 +82,7 @@ export function shuffleRound1(show: Show, { keepPace = false } = {}): void {
   show.startPlaying();
 }
 
-export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [], cardTypes = [], songs: catalog = songs, cardsInPlay = '', fixedQueue = null, restore = null, startSec = 10, epochMs = 1_700_000_000_000, env: extra = {}, shuffled = true }: SetupOptions = {}) {
+export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [], cardTypes = [], songs: catalog = songs, cardsInPlay = '', fixedQueue = null, restore = null, restoreJournal = null, startSec = 10, epochMs = 1_700_000_000_000, env: extra = {}, shuffled = true }: SetupOptions = {}) {
   const clock = { t: startSec };
   const env: Env = {
     now: () => clock.t,
@@ -91,7 +93,7 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
     random: seededRandom(seed),
     ...extra,
   };
-  const show = new Show({ env, songs: catalog, settings, cards, cardTypes, cardsInPlay, fixedQueue, restore });
+  const show = new Show({ env, songs: catalog, settings, cards, cardTypes, cardsInPlay, fixedQueue, restore, restoreJournal });
   if (shuffled && !restore) shuffleRound1(show, { keepPace: settings.pace != null });
   const log: Effect[] = [...show.flush()];
   // Any message, as a remote might send it.
