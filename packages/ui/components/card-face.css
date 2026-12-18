@@ -1,0 +1,64 @@
+/*
+ * B20 · CardFace (CardFace.svelte): a small paper card with the ink outline (the stickers' line), a hard 2 px drop
+ * like a sticker lying on the sheet, and the brand's mark; dashed: the outline of a card still to come.
+ * Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.card-face) {
+  --card-face-w: 3rem;
+  --card-face-h: 2rem;
+  --card-face-radius: 6px;
+  --card-face-line: 2px;
+  --card-face-mark: 1.75rem;
+}
+
+:where(.card-face[data-size='s']) {
+  --card-face-w: 2.5rem;
+  --card-face-h: 1.75rem;
+  --card-face-mark: 1.5rem;
+}
+
+.card-face {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--card-face-w);
+  height: var(--card-face-h);
+  overflow: hidden;
+  border: var(--card-face-line) solid var(--color-line);
+  border-radius: var(--card-face-radius);
+  background: var(--color-paper);
+  box-shadow: 0 2px 0 var(--color-shadow);
+}
+
+.card-face__mark {
+  width: var(--card-face-mark);
+  height: var(--card-face-mark);
+}
+
+/* Mastercard's circles sit on a wider grid */
+.card-face[data-brand='mastercard'] .card-face__mark {
+  height: calc(var(--card-face-mark) * 0.66);
+}
+
+/* No mark: the plain card, its chip. */
+.card-face__chip {
+  justify-self: start;
+  width: 28%;
+  height: 34%;
+  margin-left: 14%;
+  border-radius: 2px;
+  background: var(--color-gold);
+  box-shadow: inset 0 0 0 1.5px var(--color-gold-edge);
+}
+
+.card-face[data-variant='dashed'] {
+  border: var(--card-face-line) dashed var(--color-periwinkle);
+  background: none;
+  box-shadow: none;
+  color: var(--color-periwinkle);
+  font-size: 1.125rem;
+}
+}

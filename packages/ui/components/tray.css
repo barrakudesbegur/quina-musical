@@ -1,0 +1,52 @@
+/*
+ * C5 · Tray (Tray.svelte): a quiet grouping box (no ink outline, no 3D edge, no drop): what groups, not what acts.
+ * Equal insets on every side (R7's rule for content too); the head's hairline runs the tray's full width.
+ * Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.tray) {
+  --tray-bg: var(--color-navy);
+  --tray-radius: var(--radius-lg);
+  --tray-pad: var(--space-4);
+  --tray-gap: var(--space-3);
+  --tray-line-w: 1px;
+  --tray-line: color-mix(in oklab, var(--color-divider) 70%, transparent);
+  --tray-rule: var(--color-divider);
+}
+
+:where(.tray[data-padding='s']) {
+  --tray-pad: var(--space-3);
+}
+
+:where(.tray[data-line='ink']) {
+  --tray-line-w: var(--line-width);
+  --tray-line: var(--color-line);
+}
+
+:where(.tray[data-line='none']) {
+  --tray-line-w: 0px;
+}
+
+.tray {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--tray-line-w) solid var(--tray-line);
+  border-radius: var(--tray-radius);
+  background: var(--tray-bg);
+}
+
+.tray__head {
+  padding: calc(var(--tray-pad) / 2);
+  border-bottom: 1px solid var(--tray-rule);
+}
+
+.tray__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tray-gap);
+  min-width: 0;
+  padding: var(--tray-pad);
+}
+}

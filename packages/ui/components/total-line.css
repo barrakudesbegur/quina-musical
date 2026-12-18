@@ -1,0 +1,74 @@
+/*
+ * B22 · TotalLine (TotalLine.svelte): a receipt's last line. The amount is the only display type (big, so Londrina
+ * reads); the note and the small print are the body face at text-xs, a thinner weight. Every size is a custom
+ * property in :where().
+ */
+
+@layer components {
+:where(.total-line) {
+  --total-line-rule: var(--color-divider);
+  --total-line-label: var(--text-lg);
+  --total-line-amount: var(--text-xl);
+  --total-line-fine: var(--text-xs);
+  --total-line-muted: var(--color-text-muted);
+}
+
+.total-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-3);
+}
+
+.total-line[data-rule='dashed'] {
+  border-top: 2px dashed var(--total-line-rule);
+}
+
+.total-line__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  margin: 0;
+}
+
+.total-line__label {
+  font-size: var(--total-line-label);
+  font-weight: var(--font-weight-strong);
+  line-height: 1.1;
+}
+
+.total-line__note {
+  color: var(--total-line-muted);
+  font-size: var(--total-line-fine);
+  font-weight: var(--font-weight-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.total-line__amount {
+  margin-left: auto;
+  font-family: var(--font-display);
+  text-transform: none; /* a figure (D96: Londrina's capitals rule, a number with its unit) */
+  font-size: var(--total-line-amount);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: var(--title-tracking);
+  white-space: nowrap;
+}
+
+.total-line__fine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--total-line-muted);
+  font-size: var(--total-line-fine);
+  font-weight: var(--font-weight-body);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.total-line__fine :where(p) {
+  margin: 0;
+}
+}

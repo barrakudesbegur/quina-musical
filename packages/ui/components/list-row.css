@@ -1,0 +1,157 @@
+/*
+ * B19 · ListRow (ListRow.svelte): a quiet row, no frame; a hairline between rows. The radio mark is drawn in the game's
+ * look (an ink-outlined gold disc with an ink dot when chosen; a soft ring when not), never the browser's.
+ * Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.list-row) {
+  --list-row-min: 3.5rem;
+  --list-row-gap: var(--space-3);
+  --list-row-pad: var(--space-2);
+  --list-row-rule: var(--color-divider);
+  --list-row-mark: 1.5rem;
+  --list-row-title: var(--text-md);
+  --list-row-sub: var(--text-xs);
+  --list-row-sub-color: var(--color-text-muted);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--list-row-min);
+}
+
+.list-row + .list-row {
+  border-top: 1px solid var(--list-row-rule);
+}
+
+.list-row__main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--list-row-gap);
+  min-width: 0;
+  padding-block: var(--list-row-pad);
+  border-radius: var(--radius-sm);
+}
+
+label.list-row__main {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The native radio covers the row: the hit area, the focus, the arrows between rows. */
+.list-row__input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+
+.list-row__main:has(.list-row__input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---- the radio mark ------------------------------------------------------------------------------------------- */
+.list-row__mark {
+  position: relative;
+  flex: none;
+  width: var(--list-row-mark);
+  height: var(--list-row-mark);
+  border: 2.5px solid var(--color-periwinkle);
+  border-radius: 50%;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.list-row__mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40%;
+  height: 40%;
+  border-radius: 50%;
+  background: var(--color-ink);
+  scale: 0;
+}
+
+.list-row[data-checked] .list-row__mark {
+  border-color: var(--color-line);
+  background: var(--color-gold);
+}
+
+.list-row[data-checked] .list-row__mark::after {
+  scale: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .list-row__mark::after {
+    transition: scale 160ms var(--ease-bounce);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .list-row__words,
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .list-row__leading {
+    transition: translate var(--dur-press-up) var(--ease-bounce);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) label.list-row__main:active :is(.list-row__words, .list-row__leading) {
+    translate: 0 1px;
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--ease-out);
+  }
+}
+
+/* ---- the words ------------------------------------------------------------------------------------------------- */
+.list-row__leading {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.list-row__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.list-row__title {
+  font-size: var(--list-row-title);
+  font-weight: var(--font-weight-strong);
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-row__sub {
+  color: var(--list-row-sub-color);
+  font-size: var(--list-row-sub);
+  font-weight: var(--font-weight-body);
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.list-row__trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+}

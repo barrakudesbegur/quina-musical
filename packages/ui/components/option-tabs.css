@@ -1,0 +1,210 @@
+/*
+ * B18 · OptionTabs (OptionTabs.svelte): a radiogroup drawn as tabs, an icon over a short name. Three looks, one
+ * structure: every option, the split and the thumb sit in row 1 of one grid, each in its own column, so the thumb is
+ * under the chosen option whatever the widths, and nothing moves when the pick changes (the thumb has its own cell).
+ * No 3D edge on any look: a choice isn't an action. Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.option-tabs) {
+  --option-tabs-split: var(--space-4);
+  --option-tabs-icon: 1.5rem;
+  --option-tabs-font: var(--text-xs);
+  --option-tabs-pad: var(--space-2) var(--space-1);
+  --option-tabs-radius: var(--radius-md);
+  --option-tabs-idle: var(--color-text-muted);
+  --option-tabs-on: var(--color-ink);
+  --option-tabs-thumb: var(--color-gold);
+  --option-tabs-rule: var(--color-divider);
+}
+
+:where(.option-tabs[data-look='underline']) {
+  --option-tabs-on: var(--color-gold);
+  --option-tabs-pad: var(--space-2) var(--space-1) var(--space-3);
+}
+
+:where(.option-tabs[data-look='folder']) {
+  --option-tabs-split: var(--space-2);
+  --option-tabs-on: var(--color-snow);
+  --option-tabs-line: var(--line-width);
+  --option-tabs-rise: 6px;
+  --option-tabs-folder-bg: var(--color-navy);
+  --option-tabs-sunk: var(--color-surface-sunk);
+  /* the console's rule (F40): the first tab stands where the panel's top line runs straight */
+  --option-tabs-inset: calc(var(--radius-lg) - var(--line-width));
+}
+
+.option-tabs {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.option-tabs__option,
+.option-tabs__thumb,
+.option-tabs__split {
+  grid-row: 1;
+}
+
+/* ---- an option ----------------------------------------------------------------------------------------------- */
+.option-tabs__option {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-width: 0;
+  border-radius: var(--option-tabs-radius);
+  color: var(--option-tabs-idle);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.option-tabs__option[data-chosen] {
+  color: var(--option-tabs-on);
+}
+
+/* The native radio covers the option: it is the hit area, the focus and the arrows; never drawn. */
+.option-tabs__input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+
+.option-tabs__option:has(.option-tabs__input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.option-tabs__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: var(--option-tabs-pad);
+}
+
+.option-tabs__icon {
+  display: grid;
+  place-items: center;
+  width: var(--option-tabs-icon);
+  height: var(--option-tabs-icon);
+  /* the line icons' ink is 0.155 em: the label's size, not the icon's box, keeps it the family's weight */
+  font-size: 1rem;
+}
+
+.option-tabs__icon > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.option-tabs__label {
+  max-width: 100%;
+  font-family: var(--font-body);
+  font-size: var(--option-tabs-font);
+  font-weight: var(--font-weight-strong);
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* The press: the face travels 1 px down and springs back (motion allowed). */
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .option-tabs__face {
+    transition: translate var(--dur-press-up) var(--ease-bounce);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .option-tabs__option:active .option-tabs__face {
+    translate: 0 1px;
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--ease-out);
+  }
+}
+
+/* ---- the split: now | later ----------------------------------------------------------------------------------- */
+.option-tabs__split {
+  align-self: center;
+  justify-self: center;
+  width: 1px;
+  height: 60%;
+  background: var(--option-tabs-rule);
+}
+
+.option-tabs[data-look='folder'] .option-tabs__split {
+  display: none;
+}
+
+/* ---- pill: the chosen one on a flat gold pill ------------------------------------------------------------------ */
+.option-tabs__thumb {
+  border-radius: var(--option-tabs-radius);
+  background: var(--option-tabs-thumb);
+  pointer-events: none;
+}
+
+/* ---- underline: no box; a gold bar on a hairline ---------------------------------------------------------------- */
+.option-tabs[data-look='underline'] {
+  border-bottom: 1px solid var(--option-tabs-rule);
+}
+
+.option-tabs[data-look='underline'] .option-tabs__thumb {
+  align-self: end;
+  justify-self: center;
+  width: calc(100% - var(--space-4));
+  height: 4px;
+  margin-bottom: -2.5px;
+  border-radius: var(--radius-pill);
+}
+
+.option-tabs[data-look='underline'] .option-tabs__split {
+  align-self: start;
+  margin-top: var(--space-2);
+  height: calc(100% - var(--space-5));
+}
+
+/* ---- folder: the console's tabs, stacked, the chosen one joined to the Tray under it --------------------------- */
+.option-tabs[data-look='folder'] {
+  column-gap: 4px;
+  align-items: stretch;
+  padding-inline: var(--option-tabs-inset);
+  /* the chosen tab covers the tray's top line under it */
+  margin-bottom: calc(-1 * var(--option-tabs-line));
+}
+
+.option-tabs[data-look='folder'] .option-tabs__option {
+  margin-top: var(--option-tabs-rise);
+  border: var(--option-tabs-line) solid var(--color-line);
+  border-bottom: 0;
+  border-radius: var(--option-tabs-radius) var(--option-tabs-radius) 0 0;
+  background: var(--option-tabs-sunk);
+}
+
+.option-tabs[data-look='folder'] .option-tabs__option[data-chosen] {
+  z-index: 3;
+  margin-top: 0;
+  padding-bottom: var(--option-tabs-line);
+  background: var(--option-tabs-folder-bg);
+}
+
+/* the idle tabs stand on the tray's line: their own bottom is the tray's top line */
+.option-tabs[data-look='folder'] .option-tabs__option:not([data-chosen]) {
+  margin-bottom: var(--option-tabs-line);
+}
+
+.option-tabs[data-look='folder'] .option-tabs__face {
+  --option-tabs-pad: var(--space-2) var(--space-1);
+}
+}

@@ -1,0 +1,249 @@
+/*
+ * B21 · MoneyToken (MoneyToken.svelte): a note or a coin in the illustration look. It rides the press resource (R4:
+ * .ds-pushable > .ds-piece) with no 3D edge (--ds-edge: 0px): a hard drop it sinks onto. The note: a rounded
+ * rectangle with an inner frame line in its fill's own dark shade (R2's rule for any shade); the coin: a disc, a
+ * bimetal coin's centre in the other metal. Every size is a custom property in :where().
+ */
+
+@layer components {
+:where(.money-token) {
+  --ds-radius: 8px;
+  --ds-border: 2.5px;
+  --ds-drop: 3px;
+  --ds-edge: 0px;
+  --ds-shine: 3px;
+  --money-w: 100%;
+  --money-h: 2.75rem;
+  --money-value: 1.5rem;
+  --money-unit: 0.75rem;
+  --money-copy-step: 4px;
+}
+
+:where(.money-token[data-shape='coin']) {
+  --ds-radius: 50%;
+  --money-w: 3.25rem;
+  --money-h: 3.25rem;
+  --money-value: 1.375rem;
+  --money-unit: 0.6875rem;
+  --money-copy-step: -3px;
+}
+
+/* The metals, from the palette's own tokens (silver: the mist and its periwinkle shade). */
+:where(.money-token [data-color='silver']) {
+  --palette-solid: var(--color-mist);
+  --palette-edge: var(--color-periwinkle-edge);
+}
+
+:where(.money-token [data-rim='gold']) {
+  --money-rim: var(--color-gold);
+  --money-rim-edge: var(--color-gold-edge);
+}
+
+:where(.money-token [data-rim='silver']) {
+  --money-rim: var(--color-mist);
+  --money-rim-edge: var(--color-periwinkle-edge);
+}
+
+.money-token {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+
+.money-token__add {
+  width: var(--money-w);
+  max-width: 100%;
+}
+
+.money-token__piece {
+  display: grid;
+  place-items: center;
+  height: var(--money-h);
+  overflow: hidden;
+  color: var(--color-ink);
+}
+
+/* A bimetal coin: the ring is the piece's fill, the centre the other metal. */
+.money-token__add[data-rim] > .money-token__piece {
+  background: var(--money-rim);
+}
+
+.money-token__core {
+  position: absolute;
+  inset: 18%;
+  z-index: -1;
+  border: 1.5px solid var(--palette-edge);
+  border-radius: 50%;
+  background: var(--palette-solid);
+}
+
+/* The note's inner frame, in its fill's own shade. */
+.money-token__frame {
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  border: 1.5px solid var(--palette-edge);
+  border-radius: 4px;
+}
+
+
+.money-token__words {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  line-height: 1;
+}
+
+.money-token[data-shape='coin'] .money-token__words {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.money-token__value {
+  font-family: var(--font-display);
+  text-transform: none; /* a figure (D96: Londrina's capitals rule, a number with its unit) */
+  font-size: var(--money-value);
+  font-weight: 900;
+  letter-spacing: var(--title-tracking);
+}
+
+/* the unit is small text: the body face (never Londrina small) */
+.money-token__unit {
+  font-family: var(--font-body);
+  font-size: var(--money-unit);
+  font-weight: var(--font-weight-strong);
+}
+
+/* ---- the copies behind: one per extra note, up to two --------------------------------------------------------- */
+.money-token__copy {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: -1;
+  width: var(--money-w);
+  max-width: 100%;
+  height: var(--money-h);
+  border: var(--ds-border) solid var(--color-line);
+  border-radius: var(--ds-radius);
+  background: var(--money-rim, var(--palette-solid));
+  box-shadow: 0 var(--ds-drop) 0 var(--color-shadow);
+  translate: calc(-50% + var(--i) * var(--money-copy-step) * -1) calc(var(--i) * -4px);
+  rotate: calc(var(--i) * -4deg);
+}
+
+.money-token[data-shape='coin'] .money-token__copy {
+  rotate: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .money-token__copy {
+    animation: money-add 220ms var(--ease-bounce) backwards;
+  }
+}
+
+@keyframes money-add {
+  from {
+    translate: -50% 0;
+    rotate: 0deg;
+  }
+}
+
+/* ---- the count and the «−» on the corners ------------------------------------------------------------------- */
+.money-token__count {
+  position: absolute;
+  top: -0.75rem;
+  right: -0.125rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 1.625rem;
+  height: 1.625rem;
+  padding-inline: 0.3rem;
+  box-sizing: border-box;
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper);
+  box-shadow: 0 2px 0 var(--color-shadow);
+  color: var(--color-ink);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.money-token__times {
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-strong);
+}
+
+/* a small figure: Londrina's regular cut (its 900 closes up small) */
+.money-token__n {
+  font-family: var(--font-display);
+  text-transform: none; /* a figure (D96: Londrina's capitals rule, a number with its unit) */
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-display-small);
+}
+
+.money-token[data-shape='coin'] .money-token__count {
+  right: -0.625rem;
+}
+
+.money-token__remove {
+  position: absolute;
+  top: -1.125rem;
+  left: -0.625rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.money-token[data-shape='coin'] .money-token__remove {
+  left: -1rem;
+}
+
+.money-token__remove:focus-visible {
+  outline: none;
+}
+
+.money-token__remove:focus-visible .money-token__remove-disc {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.money-token__remove-disc {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-paper);
+  box-shadow: 0 2px 0 var(--color-shadow);
+  font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .money-token__remove-disc {
+    transition: translate var(--dur-press-up) var(--ease-bounce), box-shadow var(--dur-press-up) var(--ease-bounce);
+  }
+
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .money-token__remove:active .money-token__remove-disc {
+    translate: 0 2px;
+    box-shadow: 0 0 0 var(--color-shadow);
+    transition-duration: var(--dur-press);
+  }
+}
+}
