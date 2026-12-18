@@ -104,6 +104,13 @@ export interface SongLandedEntry extends EntryBase {
   /** The hook it landed on (D643: a song heard again lands on the one it landed on longest ago); absent in an older
    * journal. */
   hookId?: string;
+  /**
+   * The slot the engine aimed this landing at, in s from the landing before (pace.ts slotSec: the Pace, a first play's
+   * 22/14, its Phase's stretch, a probable completion's, Auto's steer): the night's forecast learns how the real gaps
+   * compare (plan/night.ts). Absent for a round's first landing and in an older journal; the cloud keeps it as any extra
+   * field.
+   */
+  slotSec?: number;
 }
 
 /** Back undid the landing at `position`: the song no longer counts and is next again. */
@@ -251,6 +258,9 @@ export interface IntervalEndEntry extends EntryBase {
   /** The round the break follows. */
   round: number;
   endMs: number;
+  /** `auto`: «Auto» chose it as the Break started, steering the night (the engine's plan/night.ts); absent: the
+   * presenters set it. The cloud keeps it as any extra field. */
+  by?: 'auto';
 }
 
 /**

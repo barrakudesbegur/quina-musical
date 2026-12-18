@@ -278,6 +278,32 @@ export interface NightSchedule {
    * the songs already landed), so it never hints at how close the Quina is.
    */
   public: { rounds: { number: number; startMs: number }[]; endMs: number };
+  /** What the forecast has learned tonight (NightLearned). Absent from an older engine. */
+  learned?: NightLearned;
+}
+
+/**
+ * What the night's forecast has learned so far (the engine's plan/night.ts), each one the config's allowance moved
+ * towards tonight's real times, the latest weighing most. Derived from the journal, so a resumed show learns the same.
+ */
+export interface NightLearned {
+  /** The coming slots over the model's (1: as modelled): tonight's landing gaps against the slots the engine aimed at. */
+  slotFactor: number;
+  /** A Line's stop beyond its slot (its Check and Celebration), in s. */
+  lineStopSec: number;
+  /** From a round's last landing to its win (the Bingo's Check, the last card standing's), in s. */
+  checkSec: number;
+  /** From a round's win to the next scene (its Break, or the end), in s. */
+  celebrationSec: number;
+  /** From a round's intro to its first landing (the Shuffle and the first Spin included; not the night's first), in s. */
+  introSec: number;
+  /** How much longer than its countdown a normal Break runs, in s (negative: shorter). */
+  breakOverSec: number;
+  /** A round's long stops: gaps beyond a few slots (a long Aguanta, Parlem or Pausa), a Back, a refused Claim, in s. */
+  stopsSec: number;
+  /** How much it rests on: tonight's landing gaps and rounds seen. */
+  songs: number;
+  rounds: number;
 }
 
 export interface TransitionInfo {

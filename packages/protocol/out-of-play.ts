@@ -10,7 +10,7 @@
 // name (`roundOnScreen`) and whether one is in play (`roundInPlay`). `state.round` answers neither: it is the last
 // round started.
 import { DEFAULT_SIDE, defaultCardType, type RoundKind } from './vocabulary.ts';
-import { roundCardType, roundSide, type GamePlan } from './plan.ts';
+import { roundCardType, roundSide, type GamePlan, type RoundPlan, type SchedulePlan } from './plan.ts';
 import type { ShowState } from './events.ts';
 
 /** What the helpers read of a plan: its rounds (the Game plan's, or the public one's). */
@@ -57,6 +57,18 @@ export function breakSecAfter(plan: Pick<GamePlan, 'schedule'> | null | undefine
   if (!plan) return fallbackSec;
   const planned = plan.schedule.throws?.find((b) => b.afterRound === n);
   return 60 * (planned ? planned.minutes : plan.schedule.intervalMinutes);
+}
+
+/**
+ * When the night's last round should end (Admin's «Final previst», the night's target): the plan's start + its rounds ×
+ * roundMinutes + the Breaks between them (each one's breakSecAfter: a planned Throw's minutes in place of the Interval;
+ * a Throw after the last round wouldn't count, and the plan doesn't allow one). Null without a planned start or rounds.
+ */
+export function plannedEndMs(plan: { rounds: readonly Pick<RoundPlan, 'number'>[]; schedule: SchedulePlan }): number | null {
+  const { startAtMs, roundMinutes } = plan.schedule;
+  if (startAtMs == null || !plan.rounds.length) return null;
+  const breaksSec = plan.rounds.slice(0, -1).reduce((sum, r) => sum + breakSecAfter(plan, r.number, 0), 0);
+  return startAtMs + plan.rounds.length * roundMinutes * 60_000 + breaksSec * 1000;
 }
 
 /**

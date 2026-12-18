@@ -17,7 +17,7 @@ import {
 } from '@quina/protocol';
 import { CA } from './i18n/ca.ts';
 
-export { PLAN_VERSION, PRIZE_REVEALS, checkGamePlan, headlinePrizes, publicPlan, revealedRounds, sponsorOf, roundPlan, roundCardType, roundSide, sideWarnings } from '@quina/protocol';
+export { PLAN_VERSION, PRIZE_REVEALS, checkGamePlan, plannedEndMs, headlinePrizes, publicPlan, revealedRounds, sponsorOf, roundPlan, roundCardType, roundSide, sideWarnings } from '@quina/protocol';
 export type {
   GamePlan,
   Sponsor,
@@ -40,20 +40,6 @@ export type {
  */
 export function breakMinutes(schedule: Pick<SchedulePlan, 'intervalMinutes' | 'throws'>, afterRound: number): number {
   return schedule.throws?.find((t) => t.afterRound === afterRound)?.minutes ?? schedule.intervalMinutes;
-}
-
-/**
- * When the last round should end, Admin's «Final previst»: start + rounds × round length + the breaks between them: an
- * Interval each, or a planned Throw's break in its place (its minutes are the whole break, the throw inside it; a Throw
- * after the last round wouldn't count, and the plan doesn't allow one). Null without a planned start. A GamePlan or a
- * PublicPlan (Horari's «Fi» before the night).
- */
-export function plannedEndMs(plan: { rounds: readonly Pick<RoundPlan, 'number'>[]; schedule: SchedulePlan }): number | null {
-  const { startAtMs, roundMinutes } = plan.schedule;
-  if (startAtMs === null || !plan.rounds.length) return null;
-  const n = plan.rounds.length;
-  const breaks = plan.rounds.slice(0, -1).reduce((sum, r) => sum + breakMinutes(plan.schedule, r.number), 0);
-  return startAtMs + (n * roundMinutes + breaks) * 60_000;
 }
 
 /**

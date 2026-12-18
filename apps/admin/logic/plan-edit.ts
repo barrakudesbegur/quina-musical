@@ -289,8 +289,9 @@ export function doorsAfterStart(schedule: Pick<SchedulePlan, 'doorsAtMs' | 'star
   return schedule.doorsAtMs != null && schedule.startAtMs !== null && schedule.doorsAtMs > schedule.startAtMs;
 }
 
-/** Admin's «Final previst» (packages/ui/plan.ts, shared with Horari's «Fi»). */
-export { plannedEndMs } from '../../../packages/ui/plan.ts';
+/** When the last round should end (Admin's «Final previst»): @quina/protocol's plannedEndMs, the night's target the
+ * engine's Schedule steers to and Horari's «Fi» before the night, so all three count it the same way. */
+export { plannedEndMs } from '@quina/protocol';
 
 // ---- planned Throws (D136; D192: the break after that round lasts its minutes, the throw inside it) -------------
 /** The default length of a planned Throw's break, in minutes: the organizers' «Descans + llançament (10 min)» (D192). */
