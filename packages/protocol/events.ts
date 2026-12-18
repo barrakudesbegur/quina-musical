@@ -273,6 +273,12 @@ export interface NightSchedule {
    */
   steer: { paceFactor: number; breakSec: number | null } | null;
   /**
+   * What «Auto» would do while a Pace is picked by hand (`steer` is null then), worked out as if it were on, so the
+   * console can still show its recommendation (the 19 Dec console: «Auto ↑ 6%» on a white «Auto»): the same shape as
+   * `steer`, aimed straight at the target. Null in Auto (`steer` says it). Absent from an older engine.
+   */
+  wouldSteer?: { paceFactor: number; breakSec: number | null } | null;
+  /**
    * PUBLIC-SAFE, for the phones' Horari: when each round not started yet should start, and when the night should end,
    * with the steering. Worked out without the Queue (the round in play counts its expected songs from its cards, given
    * the songs already landed), so it never hints at how close the Quina is.
@@ -511,6 +517,12 @@ export interface IntervalInfo {
   nextRound: number;
   /** Only a countdown guide: rounds always start by hand. */
   guideEndMs: number;
+  /**
+   * The countdown «Auto» chose for this Break as it started, steering the night (`sec`, against the plan's `plannedSec`),
+   * while its end is still Auto's: absent once the presenters move it, or when Auto didn't steer it. Absent from an
+   * older engine.
+   */
+  steered?: { sec: number; plannedSec: number };
 }
 
 /** A track of the Interval playlist (tools/prep/interval.py: title and artist from the playlist). */

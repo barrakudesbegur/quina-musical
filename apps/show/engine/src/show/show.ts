@@ -812,7 +812,7 @@ const SET_GAME_FIELDS = Object.keys(COMMANDS.setGame) as SetGameField[]; // Obje
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 /** The Break an intro came out of, as the journal's record has it (F56). */
-const introBreakOf = ({ sinceMs, endMs }: { sinceMs: number; endMs: number | null }): IntroBreak => ({ sinceMs, ...(endMs != null ? { endMs } : {}) });
+const introBreakOf = ({ sinceMs, endMs, endByAuto }: { sinceMs: number; endMs: number | null; endByAuto?: boolean }): IntroBreak => ({ sinceMs, ...(endMs != null ? { endMs, ...(endByAuto ? { endByAuto: true as const } : {}) } : {}) });
 /** A throw song's track, as its buttons show it (ThrowTrackInfo). */
 const throwTrackInfo = (song: ThrowSong): ThrowTrackInfo => {
   const t = THROW.songs[song];
@@ -1052,7 +1052,7 @@ export class Show {
   shuffle: { round: number; startAt: number; endAt: number } | null = null;
   /** The round being introduced, and the Break it came out of (F56): Enrere at the intro goes back to it as it was, its
    * start, the end the presenters set (F31) and its music set (D228). */
-  intro: (Omit<IntroInfo, 'afterBreak'> & { cardType: string; side: number; fromBreak: { sinceMs: number; endMs: number | null; set: MusicSet } | null }) | null = null;
+  intro: (Omit<IntroInfo, 'afterBreak'> & { cardType: string; side: number; fromBreak: { sinceMs: number; endMs: number | null; endByAuto?: boolean; set: MusicSet } | null }) | null = null;
   /** This round's Claims, oldest first. */
   claims: ClaimInfo[] = [];
   /** Claims made in the whole Game (claim ids count on from it). */
@@ -1103,6 +1103,8 @@ export class Show {
   /** When this Break ends, as the presenters set it (F31, `intervalEnd`); null: the plan's guide. Each Break starts
    * without it. */
   breakEndMs: number | null = null;
+  /** That end is «Auto»'s, chosen as the Break started (steering the night), not the presenters' (`interval.steered`). */
+  breakEndAuto = false;
   /** The Interval playlist's track playing (the runtime reports it on each handover), while its music plays. */
   intervalNow: IntervalTrackInfo | null = null;
   winners: WinnerInfo[] = [];
@@ -1931,7 +1933,7 @@ export class Show {
     this.intro = record.intro
       ? {
         round: record.intro.round, kind: record.intro.kind, cardType: record.intro.cardType ?? defaultCardType(record.intro.kind), side: record.intro.side ?? DEFAULT_SIDE, sinceMs: record.sceneSinceMs,
-        fromBreak: fromBreak ? { sinceMs: fromBreak.sinceMs, endMs: fromBreak.endMs ?? null, set: 'breaks' } : null,
+        fromBreak: fromBreak ? { sinceMs: fromBreak.sinceMs, endMs: fromBreak.endMs ?? null, endByAuto: fromBreak.endByAuto === true, set: 'breaks' } : null,
       }
       : null;
     const inPlay = new Set(this.cardsInPlay);
@@ -1968,6 +1970,7 @@ export class Show {
     }
     if (this.scene === 'interval') {
       this.breakEndMs = record.intervalEndMs ?? null;
+      this.breakEndAuto = record.intervalEndByAuto === true && this.breakEndMs != null;
       this.interval = this.intervalFrom(this.sceneSinceMs);
     }
     // A finale already celebrated (or past it) had its cue.
@@ -1995,7 +1998,7 @@ export class Show {
       scene: this.scene,
       sceneSinceMs: this.sceneSinceMs,
       intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, ...(this.intro.fromBreak ? { fromBreak: introBreakOf(this.intro.fromBreak) } : {}) } : null,
-      ...(this.scene === 'interval' && this.breakEndMs != null ? { intervalEndMs: this.breakEndMs } : {}),
+      ...(this.scene === 'interval' && this.breakEndMs != null ? { intervalEndMs: this.breakEndMs, ...(this.breakEndAuto ? { intervalEndByAuto: true as const } : {}) } : {}),
       claims: this.claims.map((c): RecordedClaim => ({
         claimId: c.claimId, round: c.round, cardId: c.cardId, kind: c.kind, position: c.position, atMs: c.atMs,
         verdict: c.status === 'valid' || c.status === 'invalid' || c.status === 'discarded' ? c.status : null,
@@ -3117,9 +3120,10 @@ export class Show {
     this.intro = null;
     this.sceneTalk = false;
     this.breakEndMs = from.endMs;
+    this.breakEndAuto = from.endMs != null && from.endByAuto === true;
     this.interval = this.intervalFrom(from.sinceMs);
     this.setScene('interval', this.round.number, this.round.kind, this.round.cardType, this.round.side, { sinceMs: from.sinceMs });
-    if (from.endMs != null) this.journal({ kind: 'interval.end', round: this.round.number, endMs: from.endMs });
+    if (from.endMs != null) this.journal({ kind: 'interval.end', round: this.round.number, endMs: from.endMs, ...(this.breakEndAuto ? { by: 'auto' as const } : {}) });
     this.playIntervalMusic(from.set);
   }
 
@@ -4416,6 +4420,7 @@ export class Show {
     this.celebration = null;
     this.sceneTalk = false;
     this.breakEndMs = null;
+    this.breakEndAuto = false;
     // «Auto» steers the night (plan/night.ts): a normal Break's countdown is its steer's; the presenters can still move it
     // (F31, D398). Journaled as its end, so a resumed Break keeps it.
     const steered = this.steeredBreakSec();
@@ -4423,6 +4428,7 @@ export class Show {
     this.setScene('interval');
     if (steered != null) {
       this.breakEndMs = this.interval.sinceMs + 1000 * steered;
+      this.breakEndAuto = true;
       this.interval = this.intervalFrom(this.interval.sinceMs);
       this.journal({ kind: 'interval.end', round: this.round.number, endMs: this.breakEndMs, by: 'auto' });
       this.steeredBreak = { round: this.round.number, sec: steered, plannedSec: breakSecAfter(this.plan, this.round.number, FLOW.intervalGuideSec) };
@@ -4433,7 +4439,11 @@ export class Show {
   /** The Interval after this round: its countdown guide is the plan's Interval plus any Throw planned after it, unless the
    * presenters set when it ends (F31). */
   intervalFrom(sinceMs: number): IntervalInfo {
-    return { sinceMs, nextRound: this.round.number + 1, guideEndMs: this.breakEndMs ?? sinceMs + 1000 * breakSecAfter(this.plan, this.round.number, FLOW.intervalGuideSec) };
+    const plannedSec = breakSecAfter(this.plan, this.round.number, FLOW.intervalGuideSec);
+    const guideEndMs = this.breakEndMs ?? sinceMs + 1000 * plannedSec;
+    // Auto's countdown says so while it is still Auto's (the console's «Descans de 2:25: anem tard.»).
+    const steered = this.breakEndAuto && this.breakEndMs != null ? { sec: Math.round((this.breakEndMs - sinceMs) / 1000), plannedSec } : null;
+    return { sinceMs, nextRound: this.round.number + 1, guideEndMs, ...(steered ? { steered } : {}) };
   }
 
   /**
@@ -4450,6 +4460,7 @@ export class Show {
     }
     if (end === i.guideEndMs) return;
     this.breakEndMs = end;
+    this.breakEndAuto = false;
     this.interval = this.intervalFrom(i.sinceMs);
     this.journal({ kind: 'interval.end', round: this.round.number, endMs: end });
   }
@@ -4543,7 +4554,7 @@ export class Show {
     this.celebration = null;
     // Out of a Break, the intro remembers it (F56): Enrere goes back to it as it was. (The journal's replay reads the same
     // from the scene it leaves.)
-    const fromBreak = this.scene === 'interval' ? { sinceMs: this.sceneSinceMs, endMs: this.breakEndMs, set: this.bedSet } : null;
+    const fromBreak = this.scene === 'interval' ? { sinceMs: this.sceneSinceMs, endMs: this.breakEndMs, endByAuto: this.breakEndAuto, set: this.bedSet } : null;
     this.interval = null;
     this.intro = { round: number, kind, cardType, side, sinceMs: this.env.nowMs(), fromBreak };
     this.setScene('roundStart', number, kind, cardType, side, { again });
@@ -5427,11 +5438,12 @@ export class Show {
    * Where the night is and what is left of it, for the walk (plan/night.ts). `isPublic` (the phones' Horari and Auto's
    * steer): never the Queue, so the round in play counts its songs from its cards in play, given the songs landed (at
    * least two more), and its first plays from its pool. `inPlay`: the round just shuffled, before its journal entry.
+   * `asAuto`: as if «Auto» were on (what it would do while a Pace is picked by hand: its own Pace, the rounds steerable).
    */
-  nightArgs(isPublic: boolean, { inPlay = false }: { inPlay?: boolean } = {}): Pick<NightArgs, 'nowMs' | 'now' | 'rounds' | 'breaks'> {
+  nightArgs(isPublic: boolean, { inPlay = false, asAuto = false }: { inPlay?: boolean; asAuto?: boolean } = {}): Pick<NightArgs, 'nowMs' | 'now' | 'rounds' | 'breaks'> {
     const nowMs = this.env.nowMs();
     const plan = this.plan;
-    const auto = !this.game.paceLocked;
+    const auto = asAuto || !this.game.paceLocked;
     const pools = this.poolsLeft({ landedOnly: isPublic });
     const unplayed = new Map(Object.entries(pools).map(([id, p]) => [id, p.unplayed]));
     /** `songs` of pool `id` still to come: its expected first plays (its unplayed share), used up for the rounds after. */
@@ -5471,7 +5483,7 @@ export class Show {
     const songs = isPublic ? Math.max(roundSongs(r.kind, SCHEDULE, null, cards), landed + 2) : Math.max(this.roundSongsNow(), landed);
     const gapsLeft = Math.max(0, songs - Math.max(1, landed));
     const firstPlays = isPublic ? (useUp(songs - landed, r.pool) * gapsLeft) / Math.max(1, songs - landed) : this.firstPlaysIn(Math.max(0, this.position), songs - 1);
-    const pace = this.game.pace;
+    const pace = asAuto ? autoPaceSec(r.kind) : this.game.pace;
     const current: NightRound = {
       number: r.number, kind: r.kind, songs, landed, firstPlays, pace, gaps: gapsOf(r.kind, { pace, auto: false, cards }),
       steerable: auto && r.kind === 'normal', lineDone: r.kind === 'desgraciat' || r.lineConfirmed,
@@ -5495,6 +5507,18 @@ export class Show {
     const unsteered = nightWalk({ ...args, steer: 0 });
     const steered = this.steer === 0 ? unsteered : nightWalk({ ...args, steer: this.steer });
     return nextSteer({ current: this.steer, unsteered, steered, targetEndMs, maxStep });
+  }
+
+  /**
+   * What «Auto» would do while a Pace is picked by hand (NightSchedule.wouldSteer): the steer that ends the night at the
+   * target as if it were on (its own Pace, the normal rounds steerable), and the next normal Break's countdown with it.
+   */
+  wouldSteer(targetEndMs: number, learned: NightLearned): { paceFactor: number; breakSec: number | null } {
+    const args = { ...this.nightArgs(true, { asAuto: true }), learned };
+    const unsteered = nightWalk({ ...args, steer: 0 });
+    const u = steerToTarget(unsteered, targetEndMs);
+    const walk = u === 0 ? unsteered : nightWalk({ ...args, steer: u });
+    return { paceFactor: Math.round(steerFactor(u) * 1000) / 1000, breakSec: walk.nextBreakSec == null ? null : Math.round(walk.nextBreakSec) };
   }
 
   /** The steer that ends the night at the target, from the phones' walk (no deadband, no step). */
@@ -5556,6 +5580,7 @@ export class Show {
       targetEndMs,
       steeredEndMs: Math.round(mine.endMs),
       steer: this.steering() ? { paceFactor: r3(steerFactor(u)), breakSec: pub.nextBreakSec == null ? null : Math.round(pub.nextBreakSec) } : null,
+      wouldSteer: this.steering() ? null : this.wouldSteer(targetEndMs, learned),
       public: { rounds: pub.starts.map((s) => ({ number: s.number, startMs: Math.round(s.startMs) })), endMs: Math.round(pub.endMs) },
       learned: {
         slotFactor: r3(learned.slotFactor), lineStopSec: Math.round(learned.lineStopSec), checkSec: Math.round(learned.checkSec), celebrationSec: Math.round(learned.celebrationSec),

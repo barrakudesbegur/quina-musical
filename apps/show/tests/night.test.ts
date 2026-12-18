@@ -266,6 +266,42 @@ dataTest("the Especial's own Pace in «Auto» (PACE.specialSec); a Pace picked b
   const night = byHand.show.snapshot().schedule.night!;
   assert.deepEqual([night.steer, byHand.show.nudge], [null, 1], 'a Pace picked by hand never changes by itself (Q35)');
   assert.ok(night.steeredEndMs > night.targetEndMs + 30 * MIN, 'and the night ends late');
+  // What Auto would do all the same (the console's white «Auto ↑ 20%»): as fast as it goes, the next Break at a minute.
+  assert.deepEqual(night.wouldSteer, { paceFactor: PACE.nudgeLimits[0], breakSec: NIGHT.breakLimitsSec[0] });
+  byHand.send('setPace', { auto: true });
+  const auto = byHand.show.snapshot().schedule.night!;
+  assert.equal(auto.wouldSteer, null, 'in Auto, `steer` says it');
+  assert.ok(auto.steer !== null);
+});
+
+dataTest("what Auto would do by hand is what it does once switched on: the same steer", () => {
+  const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false, settings: { pace: 21, paceLocked: true } });
+  h.show.setPlan(nightPlan2026(h.env.nowMs() - 20 * MIN)); // the doors 20 minutes late
+  h.send('unlock');
+  const would = h.show.snapshot().schedule.night!.wouldSteer!;
+  assert.ok(would.paceFactor < 1, `×${would.paceFactor}`);
+  h.send('setPace', { auto: true });
+  assert.deepEqual(h.show.snapshot().schedule.night!.steer, would, 'at the doors Auto goes straight to it');
+});
+
+dataTest("a Break Auto steered says so while its end is Auto's (interval.steered), across a restart and Enrere; moved by hand, no more", () => {
+  const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  const plan = nightPlan2026(h.env.nowMs());
+  h.show.setPlan(plan);
+  const run = runNight(h, plan, { doorsSec: 20 * 60 }, { stopAfter: 1 }); // 20 minutes late: a shorter Break
+  assert.equal(h.show.scene, 'interval');
+  const i = h.show.snapshot().interval!;
+  assert.ok(i.steered && i.steered.sec < i.steered.plannedSec && i.steered.plannedSec === 180, JSON.stringify(i));
+  assert.equal(i.guideEndMs - i.sinceMs, 1000 * i.steered!.sec);
+  const journal = [...run.journal];
+  const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(journal), restoreJournal: journal, startSec: 0.5, epochMs: h.env.nowMs() - 500 });
+  r.show.setPlan(plan);
+  assert.deepEqual(r.show.snapshot().interval?.steered, i.steered, 'a restart keeps it');
+  h.send('roundIntro', { number: 2, kind: 'normal' });
+  h.send('back');
+  assert.deepEqual(h.show.snapshot().interval?.steered, i.steered, 'Enrere at the intro brings it back');
+  h.send('intervalEnd', { endMs: i.guideEndMs + MIN });
+  assert.equal(h.show.snapshot().interval?.steered, undefined, 'the presenters moved it');
 });
 
 dataTest("the phones' timetable never reads the Queue: the same cards with another Queue, the same times", () => {

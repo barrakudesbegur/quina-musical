@@ -156,8 +156,13 @@ export const RECIPE_IDS = [
 
 /** Pace: seconds from one Landing to the next. */
 export const PACE_LIMITS_SEC = [8, 60] as const;
-/** Pace buttons on the remotes. Last year's medians were about 22 s in the first round and 14 s after. */
-export const PACE_PRESETS_SEC = [11, 14, 18, 22, 30] as const;
+/**
+ * The Pace's stops: the console's slider draws them (snail 30, turtle 21, walker 17, rabbit 14, rocket 11: the user's pick,
+ * 19 Dec 2026), the other remotes' buttons. Last year's medians were about 22 s in the first round and 14 s after.
+ */
+export const PACE_PRESETS_SEC = [11, 14, 17, 21, 30] as const;
+/** The console slider's sub-steps, between the stops and not drawn: ‹ ›, a tap or a drag settle on these too. */
+export const PACE_SUBSTEPS_SEC = [15, 19, 25] as const;
 /** The remotes' −/+ step. */
 export const PACE_FINE_STEP_SEC = 1;
 /**

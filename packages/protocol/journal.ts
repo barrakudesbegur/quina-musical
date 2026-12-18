@@ -362,6 +362,8 @@ export interface RecordedClaim {
 export interface IntroBreak {
   sinceMs: number;
   endMs?: number;
+  /** Its end was «Auto»'s (`interval.end` `by: 'auto'`), not the presenters'. */
+  endByAuto?: true;
 }
 
 /** Everything needed to resume the Game: the result of replaying its journal. */
@@ -383,6 +385,8 @@ export interface GameRecord {
   intro: { round: number; kind: RoundKind; cardType?: string; side?: number; fromBreak?: IntroBreak } | null;
   /** In `interval`, the break's end as the presenters set it (`interval.end`); absent otherwise (the plan's guide). */
   intervalEndMs?: number;
+  /** In `interval`, that end is «Auto»'s (its `interval.end` was `by: 'auto'`); absent when the presenters set it. */
+  intervalEndByAuto?: true;
   /** The round in progress's Claims, oldest first. */
   claims: RecordedClaim[];
   /**
@@ -637,6 +641,8 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     case 'interval.end':
       if (record.scene !== 'interval') throw new JournalError(`entry ${entry.seq}: a break's end outside a break`);
       record.intervalEndMs = entry.endMs;
+      if (entry.by === 'auto') record.intervalEndByAuto = true;
+      else delete record.intervalEndByAuto;
       return;
     case 'finale.set': {
       const round = currentRound(record, entry);
@@ -652,12 +658,13 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     case 'scene.changed': {
       // An intro out of a Break remembers it (F56): Enrere there goes back to it, as it was.
       const fromBreak: IntroBreak | null = entry.scene === 'roundStart' && record.scene === 'interval'
-        ? { sinceMs: record.sceneSinceMs, ...(record.intervalEndMs != null ? { endMs: record.intervalEndMs } : {}) }
+        ? { sinceMs: record.sceneSinceMs, ...(record.intervalEndMs != null ? { endMs: record.intervalEndMs, ...(record.intervalEndByAuto ? { endByAuto: true as const } : {}) } : {}) }
         : null;
       record.scene = entry.scene;
       record.sceneSinceMs = entry.sinceMs ?? entry.atMs;
       // A break's end set by the presenters is that break's only (back in it, its `interval.end` follows again).
       delete record.intervalEndMs;
+      delete record.intervalEndByAuto;
       // Leaving the Check ends its batch; entering it keeps the Claim journaled just before, which began it.
       if (entry.scene !== 'check') {
         record.checkClaimIds = [];
