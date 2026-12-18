@@ -192,7 +192,9 @@ The page watches its audio clock (D284): if the context is running but its clock
 
 | Key | Action |
 |---|---|
-| Enter | approve: this is the song's best hook, and the next song plays |
+| Enter | approve: this is the song's best hook, and the next song plays (an alternate or reserve one too: its mark goes, and the old best goes) |
+| M | mark the candidate heard, where it lands now (nudges and pickup included), as an alternate hook: a song's first two marks are alternate hooks, later ones reserve hooks (D643). The song stays. M on a marked one unmarks it; X turns it down and unmarks it. M on the best hook makes it an alternate and the first free candidate stands in as the best, provisionally |
+| ⇧M | a marked candidate from alternate to reserve hook, or back; a reserve made an alternate beside two others makes the higher-numbered of them a reserve hook (a song keeps two) |
 | X | reject: the next candidate plays |
 | N | later: leave the song for the Later list |
 | Z or ⌘Z | undo the last decision, and back to its song |
@@ -221,7 +223,7 @@ The page watches its audio clock (D284): if the context is running but its clock
 | The list's highlight | another song opens | slides from row to row (anchor positioning), 200 ms; the list scrolls smoothly to it | jumps; the list scrolls at once |
 | The candidates | another one is heard | border and colours fade, 150 ms | the same (colour only) |
 
-Each decision is written to the song's overrides file at once (`POST /api/override/<id>?derive=0`), then the relay derives the song again behind it (`POST /api/derive/<id>`, about 3 s), and the page says so if the derived hook lands elsewhere than approved. An approval is the candidate's `autoHooks` entry tagged `best`, without `provisional`, and any other `best` goes: one best hook per song. A song never goes without a hook: when the one playing is rejected, the next candidate stands in, provisionally. The snippets, keys, stems and Signatures of a moved hook still need the prep: «After the approvals», below.
+Each decision is written to the song's overrides file at once (`POST /api/override/<id>?derive=0`), then the relay derives the song again behind it (`POST /api/derive/<id>`, about 3 s), and the page says so if the derived hook lands elsewhere than approved. An approval is the candidate's `autoHooks` entry tagged `best`, without `provisional`, and any other `best` goes: one best hook per song. A mark is its entry tagged `main` (an alternate hook) or `secondary` (a reserve hook; engine/src/plan/hook-tags.ts), and doesn't count as the song's approval. Every hook's pickup is `hookPickupBeats` under the id analyze.py gives it («<song>-<tag>-<n>», counted per tag after the hand tags, in time order: review.ts `autoHookIds`), so a mark, an unmark or a move rewrites the others' keys. A beat's nudge moves the song's bars (`downbeatShiftBeats`) and its other hooks with them, for a mark as for an approval, and the page moves its own bars at once (`onBars`: the Mac app's review server never derives). A song never goes without a hook: when the one playing is rejected, the next candidate stands in, provisionally. The snippets, keys, stems and Signatures of a moved hook still need the prep: «After the approvals», below.
 
 ### After the approvals
 

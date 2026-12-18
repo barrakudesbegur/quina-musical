@@ -344,8 +344,23 @@
 
   &[data-state='rejected'] {
     color: var(--color-text-muted);
-    text-decoration: line-through;
+
+    .candidate__time {
+      text-decoration: line-through;
+    }
   }
+}
+
+/* The time, and under it the candidate's state (Best, Alternate, Reserve, Rejected): the row stays one line wide. */
+.candidate__words {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding-block: var(--space-1);
+}
+
+.candidate__state {
+  font-size: var(--text-xs);
 }
 
 .candidate__number {
@@ -363,10 +378,6 @@
   [aria-pressed='true'] > & {
     background: var(--color-accent);
   }
-}
-
-.candidate__state {
-  font-size: var(--text-xs);
 }
 
 .review__groups {

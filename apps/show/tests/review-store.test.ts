@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { reviewHookWrite, reviewNoteWrite, reviewStateOf } from '../../cloud/src/domain/review.ts';
 import { ReviewStore, type ReviewCloud } from '../relay/review.ts';
+import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../engine/src/plan/hook-tags.ts';
 
 const ORIGIN = 'http://cloud.test';
 
@@ -60,6 +61,12 @@ function store(root: string, fetchImpl: typeof fetch, withCloud: () => ReviewClo
   });
 }
 
+/** A best hook, an alternate and a reserve one (D643), with a pickup. */
+const MARKED = {
+  autoHooks: { c1: { tag: BEST_TAG, downbeatSec: 12.5 }, c2: { tag: ALTERNATE_TAG, downbeatSec: 42.5 }, c3: { tag: RESERVE_TAG, downbeatSec: 72.5 } },
+  hookPickupBeats: { '4-main-0': 1 },
+};
+
 test('offline saves wait in the journal, show as pending, and go when the cloud is back', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-review-'));
   try {
@@ -67,13 +74,13 @@ test('offline saves wait in the journal, show as pending, and go when the cloud 
     const s = store(root, fetchImpl);
     cloud.down = true;
     await s.saveOverride(4, { reviewLater: true });
-    await s.saveOverride(4, { autoHooks: { c1: { tag: 'best', downbeatSec: 12.5 } } });
+    await s.saveOverride(4, MARKED);
     const added = await s.addNote(noteInput);
     assert.equal(added.ok, true);
     assert.equal(s.pending(), 3, '«Pendent de desar»: three saves');
     assert.ok(fs.existsSync(path.join(root, 'overrides/4.json')), 'the file is written first');
     assert.equal(s.readJournal().length, 3, 'and the journal');
-    assert.deepEqual(await s.overrides(), { 4: { autoHooks: { c1: { tag: 'best', downbeatSec: 12.5 } } } }, 'offline, read from the files and the journal');
+    assert.deepEqual(await s.overrides(), { 4: MARKED }, 'offline, read from the files and the journal, its marks too');
 
     cloud.down = false;
     await s.flush();

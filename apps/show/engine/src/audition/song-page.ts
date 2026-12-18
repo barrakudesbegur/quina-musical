@@ -7,6 +7,7 @@ import { metronomeClick, bell } from '../audio/synth/clicks.ts';
 import { analysisProblems, checkSignaturesMeta, type Analysis, type SignatureMeta } from '../analysis.ts';
 import { el as $, targetOf } from '../dom.ts';
 import { checkOverride, isAutoHooksMeta, isSaveReply, withoutEmpty, type AutoHooksMeta, type Override } from './override.ts';
+import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
 import { computePeaks, drawWave, sizeCanvas, type Peaks } from './pictures.ts';
 import { indexRows, type AuditionAnalysis, type AuditionHook, type IndexRow } from './song-data.ts';
 
@@ -370,10 +371,14 @@ function suggestionCell(hookId: string, i: number): string {
 }
 
 // ---------- Automatic hooks ----------
+/** The hook tags in the glossary's words (D643). */
+const TAG_WORDS: Record<string, string> = { [BEST_TAG]: 'best', [ALTERNATE_TAG]: 'alternate', [RESERVE_TAG]: 'reserve' };
+const tagWords = (tag: string) => TAG_WORDS[tag] ?? tag;
+
 /** A candidate's decision as the page stands: approved (its tag), rejected, or undecided. */
 function autoStatus(id: string): string | null {
   const approved = override.autoHooks?.[id];
-  if (approved) return approved.provisional ? `${approved.tag} (provisional)` : approved.tag;
+  if (approved) return approved.provisional ? `${tagWords(approved.tag)} (provisional)` : tagWords(approved.tag);
   return override.autoHooksRejected?.includes(id) ? 'rejected' : null;
 }
 
@@ -395,10 +400,11 @@ function renderAutoHooks() {
         at.toFixed(3),
         c.score.toFixed(2),
         `${c.evidence.chorus.toFixed(2)} · ${c.evidence.jump.toFixed(2)} · ${c.evidence.vocal.toFixed(0)}`,
-        status ?? `— (suggested ${c.suggestedTag})`,
+        status ?? `— (suggested ${tagWords(c.suggestedTag)})`,
         `<button class="small" data-auto="play" data-id="${c.id}" title="Play from 4 bars before it">−4 bars</button>
-         <button class="small" data-auto="best" data-id="${c.id}">Best</button>
-         <button class="small" data-auto="main" data-id="${c.id}">Main</button>
+         <button class="small" data-auto="${BEST_TAG}" data-id="${c.id}">Best</button>
+         <button class="small" data-auto="${ALTERNATE_TAG}" data-id="${c.id}">Alternate</button>
+         <button class="small" data-auto="${RESERVE_TAG}" data-id="${c.id}">Reserve</button>
          <button class="small" data-auto="reject" data-id="${c.id}">Reject</button>
          <button class="small" data-auto="undo" data-id="${c.id}">Undo</button>
          <button class="small" data-auto="earlier" data-id="${c.id}" ${approved ? '' : 'disabled'} title="Land one bar earlier">◀ bar</button>
@@ -422,9 +428,9 @@ function autoHookAction(act: string | undefined, id: string | undefined) {
     play(Math.max(0, a.downbeats[Math.max(0, d - 4)] ?? at - 8));
     return;
   }
-  if (act === 'best' || act === 'main') {
+  if (act === BEST_TAG || act === ALTERNATE_TAG || act === RESERVE_TAG) {
     // A best picked by hand replaces the provisional one (D227), so a song never keeps both.
-    if (act === 'best') for (const [id, d] of Object.entries(approved)) if (d.provisional && id !== c.id) delete approved[id];
+    if (act === BEST_TAG) for (const [id, d] of Object.entries(approved)) if (d.provisional && id !== c.id) delete approved[id];
     approved[c.id] = { tag: act, downbeatSec: approved[c.id]?.downbeatSec ?? c.downbeatSec };
     rejected.delete(c.id);
     override.reviewLater = null; // decided

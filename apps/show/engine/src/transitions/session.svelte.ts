@@ -1,5 +1,6 @@
 // The transition playground's session: the pair and each one's hook, the type, the Phase and the Pace, and the try that
 // plays. Any change plays at once, as the pair is ready; App.svelte draws it, lab.ts makes the sound.
+import { BEST_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
 import type { PhaseName } from '@quina/protocol';
 import { isPhaseName } from '@quina/protocol';
 import { fetchJson, isRecord } from '../audio/loader.ts';
@@ -65,7 +66,7 @@ export function hookChoices(a: AuditionAnalysis, override: Override, candidates:
   };
   for (const h of a.hooks) {
     if (!h.valid) continue;
-    add({ beat: nearest(a.beats, h.downbeatSec), pickupBeats: h.pickupBeats ?? 0 }, h.provisional ? 'plays now, not approved' : h.tag === 'best' ? 'approved' : 'a second hook');
+    add({ beat: nearest(a.beats, h.downbeatSec), pickupBeats: h.pickupBeats ?? 0 }, h.provisional ? 'plays now, not approved' : h.tag === BEST_TAG ? 'approved' : h.tag === RESERVE_TAG ? 'a reserve hook' : 'an alternate hook');
   }
   if (asked) add(asked, from);
   for (const [i, c] of candidates.entries()) {

@@ -13,7 +13,8 @@
   import KeyButton from './KeyButton.svelte';
   import { Glide, reducedMotion } from './glide.ts';
   import { closeSpan, colorsOf, peaksOf, drawBars, drawSong, type Colors } from './pictures.ts';
-  import { barSecAt, candidateState, dragSec, gridShiftSec, landingSec, matches, offsetBeats, offsetWords, type Filter, type Snap, type SongStatus } from './review.ts';
+  import { ALTERNATES, barSecAt, candidateState, dragSec, gridShiftSec, landingSec, matches, offsetBeats, offsetWords, type CandidateState, type Filter, type Snap, type SongStatus } from './review.ts';
+  import { ALTERNATE_TAG } from '../plan/hook-tags.ts';
   import { ReviewSession } from './review-session.svelte.ts';
 
   const s = new ReviewSession();
@@ -23,11 +24,19 @@
     todo: { label: 'Not reviewed', color: 'grey' },
     out: { label: 'Out of the show', color: 'grey' },
   };
+  /** Each kept candidate's state (GLOSSARY: Best hook, Alternate hook, Reserve hook), as a chip on it; a rejected one is struck through. */
+  const KEPT: Record<Exclude<CandidateState, 'rejected' | null>, { label: string; color: 'green' | 'cyan' | 'purple'; variant: 'solid' | 'subtle' }> = {
+    best: { label: 'Best', color: 'green', variant: 'solid' },
+    alternate: { label: 'Alternate', color: 'cyan', variant: 'solid' },
+    reserve: { label: 'Reserve', color: 'purple', variant: 'subtle' },
+  };
 
   const ACTIONS: readonly KeyAction[] = [
     { key: 'enter', run: s.approve },
     { key: 'x', run: s.reject },
     { key: 'n', run: s.later },
+    { key: 'm', run: s.mark },
+    { key: 'm', shift: true, run: s.switchMark },
     { key: 'z', run: s.undo },
     { key: ' ', run: s.toggle },
     { key: 'r', run: s.replay },
@@ -55,7 +64,7 @@
   const peaks = $derived(s.song ? peaksOf(s.song.buffer) : null);
   const status = $derived(s.song ? (s.statuses.get(s.song.row.id) ?? 'todo') : null);
   const listed = $derived(s.rows.filter((r) => matches(s.filter, s.statuses.get(r.id) ?? 'todo') || r.id === s.song?.row.id));
-  const landsAt = $derived(s.song ? landingSec(s.song.analysis, s.landing) : 0);
+  const landsAt = $derived(s.analysis ? landingSec(s.analysis, s.landing) : 0);
   const filters = $derived([
     { id: 'todo' as const, label: `To review ${s.progress.todo}` },
     { id: 'later' as const, label: `Later ${s.progress.later}` },
@@ -70,8 +79,13 @@
     window.open(tryUrl, 'transitions');
   };
 
+  /** What «M» and ⇧M do to the candidate heard now. */
+  const heard = $derived(s.current ? candidateState(s.override, s.current.id) : null);
+  const alternates = $derived(Object.values(s.override.autoHooks ?? {}).filter((d) => d.tag === ALTERNATE_TAG).length);
+  const markLabel = $derived(heard === 'alternate' || heard === 'reserve' ? 'Unmark' : alternates < ALTERNATES ? 'Mark alternate' : 'Mark reserve');
+
   /** The hook's distance from the candidate's own place, in words («+1 beat»). */
-  const offsetText = $derived(s.song ? offsetWords(s.offset, s.song.analysis.tempo.beatsPerBar) : '');
+  const offsetText = $derived(s.analysis ? offsetWords(s.offset, s.analysis.tempo.beatsPerBar) : '');
 
   const time = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   const beats = (n: number) => (n === 0 ? 'none' : `${n} ${n === 1 ? 'beat' : 'beats'}`);
@@ -100,10 +114,10 @@
 
   /** Point the glides at what the page holds now. */
   function follow(now: number): void {
-    const { song } = s;
-    if (!song) return;
+    const { song, analysis } = s;
+    if (!song || !analysis) return;
     const target = live ? live.sec : landsAt;
-    const grid = live ? gridGlide.target : gridShiftSec(song.analysis, s.landing);
+    const grid = live ? gridGlide.target : gridShiftSec(analysis, s.landing);
     if (drawnSong !== song.row.id) {
       const before = s.rows.findIndex((r) => r.id === drawnSong);
       const side = before < 0 ? 0 : s.rows.findIndex((r) => r.id === song.row.id) < before ? -1 : 1;
@@ -117,7 +131,7 @@
     if (live) hookGlide.jump(target); // the wave follows the hand; the bars stay as they are
     else if (target !== hookGlide.target || grid !== gridGlide.target) {
       const distance = Math.abs(target - hookGlide.value(now));
-      const bar = barSecAt(song.analysis, s.landing);
+      const bar = barSecAt(analysis, s.landing);
       if (reducedMotion() || distance > 12 * bar) {
         if (distance > 0.01) arrive(close, Math.sign(target - hookGlide.value(now)));
         hookGlide.jump(target);
@@ -135,23 +149,23 @@
   }
 
   function frame(now: number): void {
-    const { song } = s;
-    if (song && peaks && whole && close) {
+    const { song, analysis } = s;
+    if (song && analysis && peaks && whole && close) {
       colors ??= colorsOf(whole);
       follow(now);
       const position = live?.moved ? live.sec : s.position(); // while dragged, what is heard is under the hook line
       const hookSec = hookGlide.value(now);
-      const barSec = barSecAt(song.analysis, s.landing);
+      const barSec = barSecAt(analysis, s.landing);
       shown = closeSpan(hookSec, barSec, position, song.buffer.duration);
-      const picture = { analysis: song.analysis, peaks, candidates: song.candidates, current: s.candidate, landing: s.landing, position, hookSec };
+      const picture = { analysis, peaks, candidates: song.candidates, current: s.candidate, landing: s.landing, position, hookSec };
       drawSong(whole, { ...picture, hookSec: markerGlide.value(now) }, colors);
       const ghost = live?.moved ? s.snapped(live.sec, live.snap) : null;
-      const bpb = song.analysis.tempo.beatsPerBar;
+      const bpb = analysis.tempo.beatsPerBar;
       drawBars(close, picture, {
         ...shown,
-        gridDelta: gridGlide.value(now) - gridShiftSec(song.analysis, s.landing),
+        gridDelta: gridGlide.value(now) - gridShiftSec(analysis, s.landing),
         hookLabel: offsetText ? `Hook ${offsetText}` : 'Hook',
-        ghost: ghost && { sec: landingSec(song.analysis, ghost), label: offsetWords(s.offset + offsetBeats(s.landing, ghost), bpb) || 'Its place' },
+        ghost: ghost && { sec: landingSec(analysis, ghost), label: offsetWords(s.offset + offsetBeats(s.landing, ghost), bpb) || 'Its place' },
       }, (s.landing.pickupBeats * barSec) / bpb, colors);
     }
     handle = requestAnimationFrame(frame);
@@ -385,8 +399,11 @@
             {@const state = candidateState(s.override, c.id)}
             <button type="button" class="candidate" data-state={state ?? undefined} aria-pressed={i === s.candidate} onclick={() => s.choose(i)} data-testid="candidate">
               <span class="candidate__number">{i + 1}</span>
-              <span>{time(c.downbeatSec)}</span>
-              {#if state}<span class="candidate__state">{state}</span>{/if}
+              <span class="candidate__words">
+                <span class="candidate__time">{time(c.downbeatSec)}</span>
+                {#if state === 'rejected'}<span class="candidate__state" data-testid="candidate-state">Rejected</span>
+                {:else if state}<Chip label={KEPT[state].label} color={KEPT[state].color} variant={KEPT[state].variant} size="s" data-testid="candidate-state" />{/if}
+              </span>
             </button>
           {:else}
             <p>No automatic hooks were found for this song: place it on “All of this song’s settings”.</p>
@@ -402,6 +419,13 @@
         </section>
 
         <div class="review__groups">
+          <section class="group">
+            <h3 class="group__title">Alternate and reserve hooks</h3>
+            <div class="group__keys">
+              <KeyButton label={markLabel} keys="M" shortcut="M" color="cyan" icon="flag" disabled={!song.candidates.length} title="Another strong moment the song can land on when it comes back, kept where it lands now: a song’s first two marks are alternate hooks, later ones reserve hooks. M on a marked one unmarks it" onclick={s.mark} data-testid="mark" />
+              <KeyButton label={heard === 'reserve' ? 'Make alternate' : 'Make reserve'} keys="⇧ M" shortcut="Shift+M" icon="cycle" disabled={heard !== 'alternate' && heard !== 'reserve'} title={`Alternate ↔ reserve. A song keeps ${ALTERNATES} alternate hooks: a reserve made an alternate beside two makes the higher-numbered of them a reserve hook`} onclick={s.switchMark} data-testid="switch-mark" />
+            </div>
+          </section>
           <section class="group">
             <h3 class="group__title">Listen</h3>
             <div class="group__keys">

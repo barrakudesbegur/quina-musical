@@ -99,6 +99,21 @@ def test_approved_candidates_become_hooks_after_the_hand_tags():
     assert hooks[1]["auto"] == "7-auto-0" and hooks[1]["downbeatSec"] == 62.0
 
 
+def test_alternate_and_reserve_hooks_keep_their_pickups_under_the_ids_the_review_counts():
+    """The review (apps/show/engine/src/audition/review.ts autoHookIds) keeps an automatic hook's pickup under the id it
+    gets here: per tag, after the song's hand tags, in time order (D643: `main` an alternate hook, `secondary` a reserve)."""
+    song = {"id": 7, "timestamps": [{"tag": "main", "time": 10.0}]}
+    override = {"autoHooks": {"7-auto-3": {"tag": "secondary", "downbeatSec": 100.0}, "7-auto-2": {"tag": "main", "downbeatSec": 80.0},
+                              "7-auto-0": {"tag": "best", "downbeatSec": 40.0}, "7-auto-1": {"tag": "main", "downbeatSec": 60.0}},
+                "hookPickupBeats": {"7-best-0": 1.0, "7-main-2": 0.5, "7-secondary-0": 1.5}}
+    merged = hooks_step.with_auto_hooks(song, override)
+    downbeats = np.arange(0, 120, 2.0)
+    hooks = hooks_step.snap_hooks(merged, downbeats, downbeats, np.arange(len(downbeats)), 120.0, override, 2.0, 4)
+    assert [(h["id"], h.get("auto"), h["downbeatSec"], h["pickupBeats"], h["valid"]) for h in hooks] == [
+        ("7-main-0", None, 10.0, 0.0, True), ("7-best-0", "7-auto-0", 40.0, 1.0, True), ("7-main-1", "7-auto-1", 60.0, 0.0, True),
+        ("7-main-2", "7-auto-2", 80.0, 0.5, True), ("7-secondary-0", "7-auto-3", 100.0, 1.5, True)]
+
+
 def test_an_approved_hook_lands_on_its_own_downbeat_whatever_its_rounding():
     """The page saves the analysis's downbeats, rounded to 4 decimals: on a downbeat at 62.00004 s, 62.0 is that bar, with no
     pickup (it read as a half-beat pickup on 37 of 2026's 135 songs), also after a short bar (song 51 landed a bar early)."""

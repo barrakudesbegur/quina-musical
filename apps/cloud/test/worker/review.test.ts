@@ -16,7 +16,11 @@ async function post(path: string, body: unknown): Promise<{ status: number; body
 const state = async (rep = REP): Promise<ReviewState> => (await SELF.fetch(`${BASE}/api/review/${rep}`)).json();
 const history = async (song: number, rep = REP): Promise<ReviewHookRow[]> => ((await (await SELF.fetch(`${BASE}/api/review/${rep}/hooks/${song}`)).json()) as { history: ReviewHookRow[] }).history;
 
-const approved = { autoHooks: { c1: { tag: 'best', downbeatSec: 31.5 } } };
+// A best hook, an alternate and a reserve one (D643; apps/show/engine/src/plan/hook-tags.ts: `main`, `secondary`), a pickup.
+const approved = {
+  autoHooks: { c1: { tag: 'best', downbeatSec: 31.5 }, c2: { tag: 'main', downbeatSec: 61.5 }, c3: { tag: 'secondary', downbeatSec: 91.5 } },
+  hookPickupBeats: { '7-main-0': 1 },
+};
 const later = { reviewLater: true };
 
 const note = {

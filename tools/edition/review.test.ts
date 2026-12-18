@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { ReviewHookRow, ReviewState } from '@quina/protocol';
 import { applyReview, commitFiles } from './review.ts';
+import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../../apps/show/engine/src/plan/hook-tags.ts';
 
 const row = (songId: number, override: Record<string, unknown>): ReviewHookRow => ({
   id: `row-${songId}-00000`, songId, atMs: 1, savedAtMs: 2, override, restoredFrom: null, by: 'dev', device: 'd-0000000', version: 'v',
@@ -35,7 +36,7 @@ test('pull writes the decisions and the new notes, then commits only those files
     const fresh = { at: '2026-12-18T00:00:00.000Z', comment: 'new' };
     const state: ReviewState = {
       repertoire: '2026', rows: 5, lastSavedAtMs: 2,
-      hooks: { 3: row(3, {}), 4: row(4, { note: 'same' }), 7: row(7, { autoHooks: { c1: { tag: 'best', downbeatSec: 1 } } }) },
+      hooks: { 3: row(3, {}), 4: row(4, { note: 'same' }), 7: row(7, { autoHooks: { c1: { tag: BEST_TAG, downbeatSec: 1 }, c2: { tag: ALTERNATE_TAG, downbeatSec: 31 }, c3: { tag: RESERVE_TAG, downbeatSec: 61 } }, hookPickupBeats: { '7-main-0': 1 } }) },
       notes: [old, fresh].map((note, i) => ({ id: `note-${i}-0000`, savedAtMs: 1, note, by: 'dev', device: 'd-0000000', version: 'v' })),
     };
     const r = applyReview(state, { repertoire: '2026', overridesDir, notesFile });
