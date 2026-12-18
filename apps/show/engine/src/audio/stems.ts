@@ -7,6 +7,7 @@ import { checkStemsMeta, stemWindowFor } from '../analysis.ts';
 import type { Analysis, Hook, StemsMeta } from '../analysis.ts';
 import { STEMS } from '../config.ts';
 import { readFrames } from '../frames.ts';
+import { FlacFile } from './flac-window.ts';
 import { LANE_PARTS } from '../plan/events.ts';
 import type { LanePart, StemName } from '../plan/events.ts';
 import type { LaneCoverage } from '../plan/planner.ts';
@@ -68,6 +69,11 @@ export class StemStore {
   lanes: Map<number, SongLanes>;
   /** Stems metadata per song, fetched once. */
   metas: Map<number, Promise<StemsMeta | null>>;
+  /**
+   * Decode only the frames over each slice instead of the stored window's whole file (the pages' tools: the playground
+   * waited about half a second for each song's stems). The samples are the same; the show decodes the files whole.
+   */
+  windowed = false;
 
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
@@ -125,19 +131,38 @@ export class StemStore {
     const first = Math.max(0, Math.round((fromSec - window.startSec) * sr));
     const last = Math.round((toSec - window.startSec) * sr);
     const buffers: StemBuffers = {};
-    for (const part of parts) {
-      if (!meta.stems.includes(part)) continue;
+    // The parts side by side: each is its own file and its own decode (the playground waited for them one by one).
+    await Promise.all(parts.filter((part) => meta.stems.includes(part)).map(async (part) => {
       const key = `${part}.${window.startSample}`;
+      const url = `/stems/${songId}/${key}.flac`;
+      if (this.windowed) {
+        // Only the frames over the slice (audio/flac-window.ts): the same samples, a fraction of the file to decode.
+        const piece = await this.windowOf(url, first, last, sr).catch((error: unknown) => {
+          console.warn('stem window', url, error, '— decoding the file whole');
+          return null;
+        });
+        if (piece) return void (buffers[part] = piece);
+      }
       let full = decoded.get(key);
       if (!full) {
-        const file = await fetch(`/stems/${songId}/${key}.flac`);
-        if (!file.ok) continue;
+        const file = await fetch(url);
+        if (!file.ok) return;
         full = await this.ctx.decodeAudioData(await file.arrayBuffer());
         decoded.set(key, full);
       }
       buffers[part] = slice(this.ctx, full, first, last);
-    }
+    }));
     return { buffers, startSec: (window.startSample + first) / sr, scale: 1 / meta.stemGain };
+  }
+
+  /** Frames [first, last) of a stem file, decoded from its frames over them alone; null when the file isn't at `rate`. */
+  private async windowOf(url: string, first: number, last: number, rate: number): Promise<AudioBuffer | null> {
+    const file = new FlacFile(url);
+    const info = await file.info();
+    if (info.sampleRate !== rate || rate !== this.ctx.sampleRate) return null;
+    const window = await file.window(first, last);
+    const decoded = await this.ctx.decodeAudioData(window.file.buffer as ArrayBuffer);
+    return slice(this.ctx, decoded, first - window.startSample, last - window.startSample);
   }
 
   // What the planner may use: hook id → { parts }, only once decoded.

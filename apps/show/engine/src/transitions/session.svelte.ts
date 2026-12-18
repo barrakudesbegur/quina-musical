@@ -12,7 +12,7 @@ import { TransitionLab, drumCards, type Playing, type Side, type Take } from './
 import type { LeadIn } from './trial.ts';
 import { noteInput, type NoteSong, type Replay, type TransitionNote, type Verdict } from './notes.ts';
 import { RECIPES } from '../plan/recipes.ts';
-import { TYPE_IDS, chances, isTypeId, planWords, whyFellBack, type PairFacts, type TypeId } from './types.ts';
+import { TYPE_IDS, chances, isTypeId, needsOf, planWords, whyFellBack, type PairFacts, type TypeId } from './types.ts';
 
 const STORE = 'transitions';
 export const PACES = [11, 14, 18, 22] as const;
@@ -46,6 +46,8 @@ export interface Played {
   take: Take;
   /** Why the asked type didn't play; null when it did, or the show chose. */
   fellBack: string | null;
+  /** B was still being stretched to A's tempo: this try left the Blends out (V again once it's ready). */
+  blendLater: boolean;
   /** The two songs and their hooks as they played, for a note on it. */
   pair: { a: NoteSong; b: NoteSong };
 }
@@ -99,6 +101,13 @@ export class PlaygroundSession {
   readonly chances = $derived(this.facts ? chances(PHASES[this.phase], this.facts.caps) : null);
   private overrides: Readonly<Record<string, Override>> = {};
   private history: readonly PlanSummary[] = [];
+  /**
+   * The next A and the next B, got ready while a try plays (decoded, their stems, pre-verbs, lanes and the Blends
+   * the next tries would need), so A, B, P and N play at once (the user, 18 Dec: "when i click another pair it takes
+   * 6s to play again"). Two songs at most besides the pair: memory stays bounded.
+   */
+  private ahead: { a: IndexRow | null; b: IndexRow | null } = { a: null, b: null };
+  private aheadDecks = new Map<number, Promise<Deck>>();
   /** The newest thing asked for: an older one gives up as it gets ready. */
   private turn = 0;
 
@@ -181,10 +190,18 @@ export class PlaygroundSession {
     this.changing = { a: a.id !== this.a?.row.id, b: b.id !== this.b?.row.id };
     void this.lab.stop();
     this.playing = false;
-    this.lab.keep([a.id, b.id]);
+    // What was got ready ahead stays, but for the songs this pair takes.
+    if (this.ahead.a && [a.id, b.id].includes(this.ahead.a.id)) this.ahead.a = null;
+    if (this.ahead.b && [a.id, b.id].includes(this.ahead.b.id)) this.ahead.b = null;
+    this.lab.keep(this.keptIds([a.id, b.id]));
     const now = [this.a, this.b];
     const from = draw ? 'from a note' : 'from the review';
-    const deck = (row: IndexRow, landing: Landing | null) => (landing ? null : now.find((d) => d?.row.id === row.id)) ?? this.load(row, landing, from);
+    const deck = (row: IndexRow, landing: Landing | null) => {
+      if (landing) return this.load(row, landing, from);
+      const ready = now.find((d) => d?.row.id === row.id) ?? this.aheadDecks.get(row.id);
+      this.aheadDecks.delete(row.id);
+      return ready ?? this.load(row);
+    };
     try {
       const [da, db] = await Promise.all([deck(a, aLanding), deck(b, bLanding)]);
       if (turn !== this.turn) return;
@@ -213,22 +230,74 @@ export class PlaygroundSession {
   swap = (): void => {
     if (this.a && this.b) void this.pair(this.b.row, this.a.row);
   };
+  /** The next A or B got ready ahead, else any other song. */
+  private next(side: 'a' | 'b', not: readonly (number | undefined)[]): IndexRow {
+    const ready = this.ahead[side];
+    return ready && !not.includes(ready.id) ? ready : this.random(not);
+  }
   randomB = (): void => {
-    if (this.a) void this.pair(this.a.row, this.random([this.a.row.id, this.b?.row.id]));
+    if (this.a) void this.pair(this.a.row, this.next('b', [this.a.row.id, this.b?.row.id]));
   };
   randomA = (): void => {
-    if (this.b) void this.pair(this.random([this.a?.row.id, this.b.row.id]), this.b.row);
+    if (this.b) void this.pair(this.next('a', [this.a?.row.id, this.b.row.id]), this.b.row);
   };
   /** Both new: neither of the two playing now. */
   randomPair = (): void => {
     if (this.rows.length < 4) return;
-    const a = this.random([this.a?.row.id, this.b?.row.id]);
-    void this.pair(a, this.random([a.id, this.a?.row.id, this.b?.row.id]));
+    const a = this.next('a', [this.a?.row.id, this.b?.row.id]);
+    void this.pair(a, this.next('b', [a.id, this.a?.row.id, this.b?.row.id]));
   };
   /** On as in a round: B becomes the song playing, and another comes. */
   goOn = (): void => {
-    if (this.a && this.b) void this.pair(this.b.row, this.random([this.a.row.id, this.b.row.id]));
+    if (this.a && this.b) void this.pair(this.b.row, this.next('b', [this.a.row.id, this.b.row.id]));
   };
+
+  /** The songs the lab keeps: the pair, and what is got ready ahead. */
+  private keptIds(pair: readonly number[]): number[] {
+    return [...pair, ...[this.ahead.a?.id, this.ahead.b?.id].filter((id): id is number => id != null && !pair.includes(id))];
+  }
+
+  /**
+   * Get the next A and B ready while this try plays, one song after the other, and the Blends the next tries would
+   * need: A → (next A, B), B → (A, next B), P → (next A, next B), N → (B, next B), S → (B, A). Never awaited: a key
+   * pressed meanwhile plays what is ready and waits for the rest as before.
+   */
+  private async readyAhead(): Promise<void> {
+    const { a, b } = this;
+    if (!a || !b || this.rows.length < 4) return;
+    const taken = [a.row.id, b.row.id];
+    const keep = (row: IndexRow | null, other: IndexRow | null) => (row && !taken.includes(row.id) && row.id !== other?.id ? row : null);
+    this.ahead.a = keep(this.ahead.a, null) ?? this.random([...taken, this.ahead.b?.id]);
+    this.ahead.b = keep(this.ahead.b, this.ahead.a) ?? this.random([...taken, this.ahead.a.id]);
+    const ids = this.keptIds(taken);
+    this.lab.keep(ids);
+    for (const id of [...this.aheadDecks.keys()]) if (!ids.includes(id)) this.aheadDecks.delete(id);
+    const still = (row: IndexRow) => this.ahead.a?.id === row.id || this.ahead.b?.id === row.id;
+    const sides: Partial<Record<'a' | 'b', Side>> = {};
+    try {
+      for (const k of ['a', 'b'] as const) {
+        const row = this.ahead[k];
+        if (!row) continue;
+        let deck = this.aheadDecks.get(row.id);
+        if (!deck) {
+          deck = this.load(row);
+          deck.catch(() => this.aheadDecks.delete(row.id));
+          this.aheadDecks.set(row.id, deck);
+        }
+        const side = this.side(await deck);
+        if (!still(row)) return;
+        await this.lab.warm(side);
+        sides[k] = side;
+      }
+      if (!this.a || !this.b || this.a.row.id !== taken[0] || this.b.row.id !== taken[1]) return;
+      const [nowA, nowB] = [this.side(this.a), this.side(this.b)];
+      const { a: nextA, b: nextB } = sides;
+      const pairs = [nextA && [nextA, nowB], nextB && [nowA, nextB], nextA && nextB && [nextA, nextB], nextB && [nowB, nextB], [nowB, nowA]];
+      for (const pair of pairs) if (pair) await this.lab.blend(pair[0], pair[1]);
+    } catch (error) {
+      console.warn('getting the next songs ready', error); // a key pressed later loads them itself
+    }
+  }
 
   chooseHook(side: 'a' | 'b', choice: number): void {
     const deck = this[side];
@@ -298,8 +367,13 @@ export class PlaygroundSession {
     try {
       const sides = { a: this.side(a), b: this.side(b) };
       this.playing = false;
-      await this.lab.stop();
-      await this.lab.prepare(sides.a, sides.b);
+      // B stretched to A's tempo takes seconds: waited for only when the type asked for is a Blend; else the try plays
+      // at once without the Blends, and says so.
+      const blendLater = this.lab.blendPending(sides.a, sides.b);
+      const waitForBlend = this.asked !== 'show' && needsOf(this.asked).blend;
+      if (blendLater && waitForBlend) this.working = 'Stretching B to A’s tempo for the Blend…';
+      // The last try fades out while this one gets ready.
+      await Promise.all([this.lab.stop(), this.lab.prepare(sides.a, sides.b, { waitForBlend })]);
       if (turn !== this.turn) return;
       this.facts = this.lab.facts(sides.a, sides.b, this);
       const last = again === true ? this.played?.take : again || undefined;
@@ -311,10 +385,12 @@ export class PlaygroundSession {
       if (!this.awake && this.lab.ctx.state !== 'running') return void (this.working = null);
       const playing = await this.lab.play(sides.a, sides.b, take, drumCards(this.rows.map(({ id, title, artist }) => ({ id, title, artist, cover: `/covers/${id}.jpg` })), sides.a.id, sides.b.id), () => turn === this.turn);
       if (!playing) return;
-      this.played = { playing, take, fellBack: whyFellBack(this.asked === 'show' ? null : this.asked, playing.plan, this.facts), pair };
+      const preparing = blendLater && !waitForBlend && this.lab.blendPending(sides.a, sides.b);
+      this.played = { playing, take, fellBack: whyFellBack(this.asked === 'show' ? null : this.asked, playing.plan, this.facts), pair, blendLater: preparing };
       if (!again) this.history = [...this.history, summarize(playing.plan)].slice(-REMEMBERED);
       this.playing = true;
       this.working = null;
+      void this.readyAhead();
     } catch (error) {
       if (turn !== this.turn) return;
       this.working = null;

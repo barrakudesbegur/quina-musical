@@ -16,14 +16,23 @@ export interface Peaks {
 }
 
 export function computePeaks(buffer: AudioBuffer): Peaks {
+  const peaks = noPeaks(buffer);
+  binPeaks(peaks, buffer, 0, peaks.mins.length);
+  return peaks;
+}
+
+/** A song's peaks before any of it is in: silence. */
+function noPeaks(buffer: AudioBuffer): Peaks {
+  const count = Math.ceil(buffer.length / Math.round(buffer.sampleRate / PEAKS_PER_SEC));
+  return { mins: new Float32Array(count), maxs: new Float32Array(count), rms: new Float32Array(count), loudest: 1e-6 };
+}
+
+/** The peaks of bins [first, last) from the buffer as it is now. */
+function binPeaks(peaks: Peaks, buffer: AudioBuffer, first: number, last: number): void {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
   const bin = Math.round(buffer.sampleRate / PEAKS_PER_SEC);
-  const count = Math.ceil(buffer.length / bin);
-  const mins = new Float32Array(count);
-  const maxs = new Float32Array(count);
-  const rms = new Float32Array(count);
-  let loudest = 1e-6;
-  for (let i = 0; i < count; i++) {
+  const { mins, maxs, rms } = peaks;
+  for (let i = first; i < last; i++) {
     let lo = 1;
     let hi = -1;
     let sum = 0;
@@ -39,9 +48,33 @@ export function computePeaks(buffer: AudioBuffer): Peaks {
     mins[i] = lo;
     maxs[i] = hi;
     rms[i] = Math.sqrt(sum / (bin / 2));
-    if (rms[i] > loudest) loudest = rms[i];
+    if (rms[i] > peaks.loudest) peaks.loudest = rms[i];
   }
-  return { mins, maxs, rms, loudest };
+}
+
+/** Each buffer's peaks, worked out once: a streamed song's are brought up to date as its spans come in. */
+const PEAKS = new WeakMap<AudioBuffer, Peaks>();
+export function peaksOf(buffer: AudioBuffer): Peaks {
+  let peaks = PEAKS.get(buffer);
+  if (!peaks) {
+    peaks = computePeaks(buffer);
+    PEAKS.set(buffer, peaks);
+  }
+  return peaks;
+}
+
+/**
+ * A span of a streamed song came in (song samples, SongLoader `onFill`): its peaks there. A streamed song's peaks are
+ * only ever worked out span by span, as it comes in, never all at once.
+ */
+export function refreshPeaks(buffer: AudioBuffer, from: number, to: number): void {
+  let peaks = PEAKS.get(buffer);
+  if (!peaks) {
+    peaks = noPeaks(buffer);
+    PEAKS.set(buffer, peaks);
+  }
+  const bin = Math.round(buffer.sampleRate / PEAKS_PER_SEC);
+  binPeaks(peaks, buffer, Math.floor(from / bin), Math.min(peaks.mins.length, Math.ceil(to / bin)));
 }
 
 export interface Surface {

@@ -9,7 +9,7 @@
   import SegmentedControl from '../../../../../packages/ui/components/SegmentedControl.svelte';
   import { actionFor, releaseFocus, type KeyAction } from '../audition/keys.ts';
   import KeyButton from '../audition/KeyButton.svelte';
-  import { colorsOf, computePeaks, type Colors } from '../audition/pictures.ts';
+  import { colorsOf, peaksOf, refreshPeaks, type Colors } from '../audition/pictures.ts';
   import { drawTry } from './picture.ts';
   import { VERDICT_WORDS, MAX_COMMENT, replayOf, type TransitionNote, type Verdict } from './notes.ts';
   import { PACES, PlaygroundSession, type Asked, type Pace, type Played } from './session.svelte.ts';
@@ -40,8 +40,10 @@
     ...PHASE_NAMES.map((phase, i) => ({ key: String(i + 1), run: () => s.setPhase(phase) })),
   ];
 
-  const aPeaks = $derived(s.a ? computePeaks(s.a.buffer) : null);
-  const bPeaks = $derived(s.b ? computePeaks(s.b.buffer) : null);
+  // A streamed song's peaks come in with its spans (refreshPeaks), so the picture never waits for the whole song.
+  s.lab.onFill = refreshPeaks;
+  const aPeaks = $derived(s.a ? peaksOf(s.a.buffer) : null);
+  const bPeaks = $derived(s.b ? peaksOf(s.b.buffer) : null);
   const words = $derived(s.played ? planWords(s.played.playing.plan) : []);
   const chosen = $derived(TYPES.find((t) => t.id === s.asked));
   const chance = (share: number) => (share === 0 ? `never in ${PHASE_WORDS[s.phase]}` : share < 0.01 ? 'under 1%' : `${Math.round(share * 100)}%`);
@@ -259,6 +261,7 @@
           <section class="result" aria-live="polite" data-testid="result">
             <h2 class="review__title" data-testid="recipe">{s.played.playing.plan.recipeName}</h2>
             {#if s.played.fellBack}<p class="result__why" data-testid="why">{s.played.fellBack}</p>{:else if s.played.take.asked == null}<p>The show’s pick.</p>{/if}
+            {#if s.played.blendLater}<p class="result__why" data-testid="blend-later">B is still being stretched to A’s tempo, so this try left the Blends out. Another take (V) in a few seconds can draw them.</p>{/if}
           </section>
         {/key}
       {:else if chosen}

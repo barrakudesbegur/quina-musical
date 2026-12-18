@@ -12,7 +12,7 @@
   import { actionFor, releaseFocus, type KeyAction } from './keys.ts';
   import KeyButton from './KeyButton.svelte';
   import { Glide, reducedMotion } from './glide.ts';
-  import { closeSpan, colorsOf, computePeaks, drawBars, drawSong, type Colors } from './pictures.ts';
+  import { closeSpan, colorsOf, peaksOf, drawBars, drawSong, type Colors } from './pictures.ts';
   import { barSecAt, candidateState, dragSec, gridShiftSec, landingSec, matches, offsetBeats, offsetWords, type Filter, type Snap, type SongStatus } from './review.ts';
   import { ReviewSession } from './review-session.svelte.ts';
 
@@ -51,7 +51,8 @@
   let whole: HTMLCanvasElement | undefined = $state();
   let close: HTMLCanvasElement | undefined = $state();
   let colors: Colors | null = null;
-  const peaks = $derived(s.song ? computePeaks(s.song.buffer) : null);
+  // A streamed song's peaks come in with its seconds (pictures.ts refreshPeaks): the whole song's picture fills in behind.
+  const peaks = $derived(s.song ? peaksOf(s.song.buffer) : null);
   const status = $derived(s.song ? (s.statuses.get(s.song.row.id) ?? 'todo') : null);
   const listed = $derived(s.rows.filter((r) => matches(s.filter, s.statuses.get(r.id) ?? 'todo') || r.id === s.song?.row.id));
   const landsAt = $derived(s.song ? landingSec(s.song.analysis, s.landing) : 0);

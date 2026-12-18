@@ -11,10 +11,13 @@ import {
 } from './review.ts';
 import { indexRows, type AuditionAnalysis, type IndexRow } from './song-data.ts';
 import { SongPlayer } from './song-player.ts';
+import { refreshPeaks } from './pictures.ts';
 
 const STORE = 'audition.review';
 /** A key this soon after a song opens was meant for the one before it. */
 const OPEN_GUARD_MS = 400;
+/** What a cue waits for: this many seconds from where it plays (the rest streams in behind, much faster than it plays). */
+const CUE_SEC = 20;
 
 /** The song open on the page. */
 export interface OpenSong {
@@ -90,7 +93,15 @@ export class ReviewSession {
   readonly offset: number = $derived(this.home ? offsetBeats(this.home, this.landing) : 0);
 
   private readonly player = new SongPlayer();
-  private readonly loader = new SongLoader(this.player.ctx);
+  /**
+   * The songs stream (audio/streamed-song.ts): a song plays as soon as the seconds round its hook are in, and the rest
+   * (the whole song's picture) fills in behind (the user, 18 Dec: "picking songs in hooks or transitions should be quick").
+   */
+  private readonly loader = new SongLoader(this.player.ctx, { stream: { onFill: refreshPeaks } });
+  /** Each song's candidates (data/hooks), fetched once: the next song's ahead of time. */
+  private readonly hooks = new Map<number, Promise<unknown>>();
+  /** The newest cue: an older one still waiting for its seconds gives up. */
+  private cueTurn = 0;
   /** Each song's saves, one after the other; the newest decides whether the song is derived (`versions`). */
   private readonly saves = new Map<number, Promise<void>>();
   private readonly versions = new Map<number, number>();
@@ -143,7 +154,7 @@ export class ReviewSession {
     this.keepDecoded(id);
     try {
       await this.saves.get(id); // its last decision still deriving: then its bars are the ones it has now
-      const [{ buffer, analysis }, hooks] = await Promise.all([this.loader.ensure(id), fetchJson(`/data/hooks/${id}.json`).catch(() => null)]);
+      const [{ buffer, analysis }, hooks] = await Promise.all([this.loader.ensure(id), this.hooksOf(id)]);
       if (this.opening !== id) return; // another song was asked for meanwhile
       const candidates = isAutoHooksMeta(hooks) ? hooks.candidates : [];
       this.song = { row, analysis, buffer, candidates };
@@ -152,6 +163,7 @@ export class ReviewSession {
       history.replaceState(null, '', `?song=${id}`);
       this.store();
       this.choose(firstCandidate(this.override, candidates));
+      this.loader.fillRest(id, this.song ? runUpFrom(this.song.analysis, this.landing) : 0);
       this.prepareNext();
     } catch (error) {
       if (this.opening !== id) return;
@@ -165,15 +177,34 @@ export class ReviewSession {
     return nextSong(this.rows.map((r) => r.id), this.statuses, this.filter, from ?? null, step);
   }
 
-  /** The next song decodes while this one plays, so Enter goes on at once. */
+  private hooksOf(id: number): Promise<unknown> {
+    let hooks = this.hooks.get(id);
+    if (!hooks) {
+      hooks = fetchJson(`/data/hooks/${id}.json`).catch(() => null);
+      this.hooks.set(id, hooks);
+    }
+    return hooks;
+  }
+
+  /** The next song's seconds round its first candidate stream in while this one plays, so Enter goes on at once. */
   private prepareNext(): void {
     const next = this.neighbour(1);
     this.keepDecoded(this.song?.row.id ?? null, next);
-    if (next != null) this.loader.ensure(next).catch(() => {}); // opening it says why
+    if (next == null) return;
+    void (async () => {
+      const [{ analysis }, hooks] = await Promise.all([this.loader.ensure(next), this.hooksOf(next)]);
+      const candidates = isAutoHooksMeta(hooks) ? hooks.candidates : [];
+      const override = this.overrides.get(next) ?? {};
+      const c = candidates[firstCandidate(override, candidates)];
+      if (!c) return;
+      const from = runUpFrom(analysis as AuditionAnalysis, landingOf(analysis as AuditionAnalysis, override, c));
+      await this.loader.span(next, from - 1, from + CUE_SEC);
+    })().catch(() => {}); // opening it says why
   }
 
   private keepDecoded(...ids: (number | null)[]): void {
     this.loader.retain(ids);
+    for (const id of [...this.hooks.keys()]) if (!ids.includes(id)) this.hooks.delete(id);
   }
 
   step(step: 1 | -1): void {
@@ -236,6 +267,25 @@ export class ReviewSession {
 
   // ------------------------------------------------------------------------------------------ the sound
   private cue(from: number, fromSilence = false): void {
+    const { song } = this;
+    if (!song) return;
+    const turn = ++this.cueTurn;
+    const id = song.row.id;
+    const span: [number, number] = [Math.max(0, from - 1), from + CUE_SEC];
+    if (this.loader.has(id, ...span)) return this.cueNow(from, fromSilence);
+    // Its seconds are still streaming in: they come in a fraction of a second, then it plays.
+    this.player.stop();
+    this.playing = true;
+    this.loader.span(id, ...span).then(() => {
+      if (turn === this.cueTurn && this.song?.row.id === id) this.cueNow(from, fromSilence);
+    }, (error: unknown) => {
+      if (turn !== this.cueTurn) return;
+      this.playing = false;
+      this.error = `${song.row.title}: ${errorText(error)}`;
+    });
+  }
+
+  private cueNow(from: number, fromSilence: boolean): void {
     const { song, landing } = this;
     if (!song) return;
     const { analysis, buffer } = song;
@@ -263,10 +313,13 @@ export class ReviewSession {
 
   /** A grain of the song at `sec` while its wave is dragged; `rate` follows the hand. */
   scrub = (sec: number, rate: number): void => {
-    if (this.song) this.player.grain(this.song.buffer, sec, this.song.analysis.loudness?.gainToTargetDb ?? 0, rate);
+    if (!this.song) return;
+    if (!this.loader.has(this.song.row.id, sec, sec + 1)) void this.loader.span(this.song.row.id, sec - 2, sec + 2).catch(() => {});
+    this.player.grain(this.song.buffer, sec, this.song.analysis.loudness?.gainToTargetDb ?? 0, rate);
   };
 
   halt(): void {
+    this.cueTurn++;
     this.player.stop();
     this.playing = false;
   }
