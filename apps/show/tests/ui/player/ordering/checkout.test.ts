@@ -136,7 +136,7 @@ const READY: ActionInput = {
 const EURO = euro(750);
 const ORDER_PAY = 'Demanar i pagar';
 /** Disabled: why (its label), and the action with its amount under it (`sub`). */
-const blockedAs = (action: string, why: string, missing: 'place' | 'line' | 'pay' | null = null): PayAction => ({ kind: 'blocked', label: why, sub: action, missing });
+const blockedAs = (action: string, why: string, missing: 'place' | 'line' | null = null): PayAction => ({ kind: 'blocked', label: why, sub: action, missing });
 
 test('the one button: its words follow «Com pagues?» (18 Dec), and why it can’t be tapped (prevention before the tap)', () => {
   assert.deepEqual(payAction(READY), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb targeta` });
@@ -160,13 +160,6 @@ test('the one button: its words follow «Com pagues?» (18 Dec), and why it can�
   assert.deepEqual(payAction({ ...READY, handoverReady: false, payment: 'atHandover' }), blockedAs(`${EURO} en rebre-la`, 'Digues on ets', 'place'));
   assert.deepEqual(payAction({ ...READY, payment: 'atHandover', handover: 'pickup' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} en recollir-la` }, 'a pickup');
   assert.deepEqual(payAction({ ...READY, payment: null }), blockedAs(`${EURO} amb targeta`, 'Ara no es pot demanar'));
-  // D632: a phone's first order, nothing picked: «Tria com pagues» with the amount, muted; a tap takes them to the cards.
-  const unpicked: ActionInput = { ...READY, payment: null, method: null, unpicked: true };
-  assert.deepEqual(payAction(unpicked), blockedAs(EURO, 'Tria com pagues', 'pay'), 'nothing picked yet: the cards first');
-  assert.deepEqual(payAction({ ...unpicked, way: BIZUM_WAY, stripe: 'off' }), blockedAs(EURO, 'Tria com pagues', 'pay'), 'on the bank too');
-  assert.deepEqual(payAction({ ...unpicked, handoverReady: false }), blockedAs(EURO, 'Digues on ets', 'place'), 'the place is said first');
-  assert.deepEqual(payAction({ ...unpicked, orderable: false }), blockedAs(EURO, 'Ajusta la cistella', 'line'), 'a line to fix first');
-  assert.deepEqual(payAction({ ...unpicked, online: false }), blockedAs(EURO, 'Sense connexió'));
   assert.deepEqual(payAction({ ...READY, waitS: 5 }), blockedAs(`${EURO} amb targeta`, 'Espera 5 s'), 'rateLimited counts down');
   assert.deepEqual(payAction({ ...READY, stripe: 'off' }), blockedAs(`${EURO} amb targeta`, 'Ara no es pot demanar'));
   assert.equal(bankLock(BIZUM_WAY, 'payNow'), true);
@@ -174,11 +167,12 @@ test('the one button: its words follow «Com pagues?» (18 Dec), and why it can�
   assert.equal(bankLock(STRIPE_WAY, 'payNow'), false);
 });
 
-test('the card the bank keeps: «… amb ···1234» on both pages, «Pagant» while it’s charged, the bank’s words while its 3-D Secure opens; never for Bizum', () => {
-  const kept = { ...READY, way: BIZUM_WAY, method: 'card' as const, stripe: 'off' as const, kept: '···1234' };
-  assert.deepEqual(payAction(kept), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb ···1234` });
-  assert.deepEqual(payAction({ ...kept, page: 'order' }), { kind: 'go', label: `Pagar ${EURO}`, sub: 'amb ···1234' });
-  assert.deepEqual(payAction({ ...kept, way: BANK_WAY, kept: 'la targeta desada' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb la targeta desada` });
+test('the card the bank keeps: only the amount shows, the card is heard after it (D632), on both pages; «Pagant» while it’s charged, the bank’s words while its 3-D Secure opens; never for Bizum', () => {
+  const kept = { ...READY, way: BIZUM_WAY, method: 'card' as const, stripe: 'off' as const, kept: 'la targeta acabada en 1234' };
+  assert.deepEqual(payAction(kept), { kind: 'go', label: ORDER_PAY, sub: EURO, spoken: `${ORDER_PAY} ${EURO} amb la targeta acabada en 1234` });
+  assert.deepEqual(payAction({ ...kept, page: 'order' }), { kind: 'go', label: `Pagar ${EURO}`, sub: null, spoken: `Pagar ${EURO} amb la targeta acabada en 1234` });
+  assert.deepEqual(payAction({ ...kept, way: BANK_WAY, kept: 'la targeta desada' }), { kind: 'go', label: ORDER_PAY, sub: EURO, spoken: `${ORDER_PAY} ${EURO} amb la targeta desada` });
+  assert.deepEqual(payAction({ ...kept, kept: null }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb targeta` }, '«Una altra targeta»');
   assert.deepEqual(payAction({ ...kept, method: 'bizum' }), { kind: 'go', label: ORDER_PAY, sub: `${EURO} amb Bizum` });
   assert.deepEqual(payAction({ ...kept, phase: { kind: 'working', via: 'kept', step: 'paying' } }), { kind: 'busy', label: O.paying });
   assert.deepEqual(payAction({ ...kept, phase: { kind: 'working', via: 'kept', step: 'leaving' } }), { kind: 'busy', label: O.bankOpening });

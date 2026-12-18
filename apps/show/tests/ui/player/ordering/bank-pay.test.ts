@@ -18,8 +18,11 @@ import {
   browserInfo,
   clockText,
   keepsCards,
-  keptCardName,
+  keptCardExpiry,
   keptCardShort,
+  keptCardSpoken,
+  keptCardTitle,
+  phoneKeptUntil,
   keptNext,
   keptRefusal,
   freshPhone,
@@ -147,6 +150,16 @@ test('the number is kept 12 h, for every event; the returns half an hour; bad da
   assert.equal(freshPhone(kept, T0 + PHONE_KEEP_MS + 1), null);
   assert.equal(freshPhone(kept, T0 - 1), null, 'a clock set back');
   assert.equal(freshPhone(null, T0), null);
+  // D632: until the event ends when that's sooner than 12 h.
+  const ends = new Date(T0 + 3 * 3_600_000).toISOString();
+  assert.equal(phoneKeptUntil(T0, ends), T0 + 3 * 3_600_000);
+  assert.equal(phoneKeptUntil(T0, new Date(T0 + 20 * 3_600_000).toISOString()), T0 + PHONE_KEEP_MS, 'later than 12 h: 12 h');
+  assert.equal(phoneKeptUntil(T0, new Date(T0 - 1000).toISOString()), T0 + PHONE_KEEP_MS, 'ended already: 12 h');
+  assert.equal(phoneKeptUntil(T0, undefined), T0 + PHONE_KEEP_MS);
+  const untilEnd = { phone: '+34600000001', atMs: T0, untilMs: T0 + 3 * 3_600_000 };
+  assert.equal(freshPhone(untilEnd, T0 + 3 * 3_600_000), '+34600000001');
+  assert.equal(freshPhone(untilEnd, T0 + 3 * 3_600_000 + 1), null, 'the event is over');
+  assert.deepEqual(readOrderingData(JSON.stringify(withBizumPhone(emptyOrderingData(), untilEnd))).bizumPhone, untilEnd);
   let data = withBizumPhone(emptyOrderingData(), kept);
   data = withEventData(data, 'evt_1', { bankReturns: withBankReturn({}, 'ord_1', { outcome: 'ok', atMs: T0 }, T0) }, 1);
   const back = readOrderingData(JSON.stringify(data));
@@ -184,12 +197,18 @@ test('cards kept only on a Redsys event with savedCards, never after a fall back
 
 test('the card’s words: its last digits, else its brand, else «la targeta desada»', () => {
   assert.equal(keptCardShort({ brand: 'visa', last4: '1234' }), '···1234');
-  assert.equal(keptCardName({ brand: 'visa', last4: '1234' }), 'la targeta ···1234');
-  assert.equal(O.keptPay(keptCardName({ last4: '1234' })), 'Paga amb la targeta ···1234');
   assert.equal(keptCardShort({ brand: 'visa' }), 'la Visa');
-  assert.equal(keptCardName({ brand: 'mastercard', last4: '12' }), 'la Mastercard', 'not four digits: the brand');
   assert.equal(keptCardShort({ brand: 'unknown' }), 'la targeta desada');
-  assert.equal(keptCardName({}), 'la targeta desada');
+  // D632: heard after the button, which shows only the amount; the row's words; its expiry.
+  assert.equal(O.withKept(keptCardSpoken({ brand: 'visa', last4: '4242' })), 'amb la targeta acabada en 4242');
+  assert.equal(keptCardSpoken({ brand: 'mastercard', last4: '12' }), 'la Mastercard', 'not four digits: the brand');
+  assert.equal(keptCardSpoken({}), 'la targeta desada');
+  assert.deepEqual(keptCardTitle({ brand: 'visa', last4: '4242' }), { shown: '···4242', spoken: 'Visa acabada en 4242' });
+  assert.equal(O.keptForgetLabel(keptCardTitle({ brand: 'visa', last4: '4242' }).spoken), 'Oblida la targeta: Visa acabada en 4242');
+  assert.deepEqual(keptCardTitle({ brand: 'amex' }), { shown: 'American Express', spoken: 'American Express' });
+  assert.deepEqual(keptCardTitle({ last4: '1234' }), { shown: '···1234', spoken: 'Targeta acabada en 1234' });
+  assert.equal(keptCardExpiry('2029-12'), '12/29');
+  assert.equal(keptCardExpiry('soon'), null);
 });
 
 test('3-D Secure’s browser data, from the player’s own browser', () => {

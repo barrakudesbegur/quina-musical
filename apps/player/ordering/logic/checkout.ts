@@ -267,7 +267,7 @@ export function payTroubleText(stripe: StripeState, failure: PayFailure | null):
  * What a tap on the blocked order button shows on the Cistella: the place («On et trobem?», nowhere saved), or the
  * first line that can't be ordered as it is (its reason and its one-tap fix).
  */
-export type Missing = 'place' | 'line' | 'pay';
+export type Missing = 'place' | 'line';
 
 /**
  * The order button, or what takes its place. It always says the amount (4 Dec, the user: "make sure it always shows
@@ -284,7 +284,8 @@ export type PayAction =
   | { readonly kind: 'blocked'; readonly label: string; readonly sub: string | null; readonly missing: Missing | null }
   /** The picked wallet's own button is the action (Stripe's Express Checkout Element), with the amount beside it. */
   | { readonly kind: 'wallet'; readonly wallet: WalletKind; readonly amount: string }
-  | { readonly kind: 'go'; readonly label: string; readonly sub: string | null }
+  /** `spoken`: the whole name when screen readers hear more than it shows (the card kept: «… amb la targeta acabada en 1234»). */
+  | { readonly kind: 'go'; readonly label: string; readonly sub: string | null; readonly spoken?: string }
   /** Stripe.js didn't load: «Torna-ho a provar · 7,50 €» loads it again. */
   | { readonly kind: 'reload'; readonly label: string }
   /**
@@ -307,11 +308,6 @@ export interface ActionInput {
   readonly cardIssue: boolean;
   /** Paying now or at the handover (for an order left unpaid, `atHandover` sends it to the bar now); null: neither can. */
   readonly payment: PaymentChoice | null;
-  /**
-   * No way to pay picked yet (the Cistella on a phone's first order, «Com pagues?»'s first step; D632): the button reads
-   * «Tria com pagues», muted, and a tap takes them to the cards (`missing: 'pay'`).
-   */
-  readonly unpicked?: boolean;
   /** The handover can be sent: somewhere saved, for «Te la portem» and «A la barra» alike (D499). */
   readonly handoverReady: boolean;
   /** Seconds the button still waits after `rateLimited`. */
@@ -334,14 +330,15 @@ export interface ActionInput {
    */
   readonly again?: 'retry' | 'resend' | null;
   /**
-   * «Targeta» pays with the card the bank keeps: its short name for «amb …» («···1234», «la Visa», «la targeta
-   * desada»; logic/bank-pay.ts `keptCardShort`); null: the bank's page.
+   * «Targeta» pays with the card the bank keeps: its name as spoken («la targeta acabada en 1234», «la Visa», «la
+   * targeta desada»; logic/bank-pay.ts `keptCardSpoken`): the button shows only the amount (D632, comandes c10bae0), a
+   * screen reader hears «amb …» after it; null: the bank's page.
    */
   readonly kept?: string | null;
 }
 
 /** What can keep the order button from ordering, whatever takes the payment. */
-type BlockInput = Pick<ActionInput, 'online' | 'block' | 'menuReady' | 'cardIssue' | 'orderable' | 'payment' | 'unpicked' | 'handoverReady' | 'waitS'>;
+type BlockInput = Pick<ActionInput, 'online' | 'block' | 'menuReady' | 'cardIssue' | 'orderable' | 'payment' | 'handoverReady' | 'waitS'>;
 
 /**
  * Why the button can't order now (`label`, what a tap would do, as its sub), or null. An order placed (`unpaid`) has its
@@ -355,10 +352,8 @@ function blockOf(input: BlockInput, unpaid: boolean, label: string | null): PayA
     if (!input.menuReady) return blocked(O.menuLoading);
     if (input.cardIssue) return blocked(O.removeCard, 'line');
     if (!input.orderable) return blocked(O.fixCart, 'line');
-    const unpicked = input.unpicked === true;
-    if (input.payment === null && !unpicked) return blocked(O.cantOrderNow);
+    if (input.payment === null) return blocked(O.cantOrderNow);
     if (!input.handoverReady) return blocked(O.placeNeeded, 'place');
-    if (unpicked) return blocked(O.pickPay, 'pay');
   }
   if (input.waitS > 0) return blocked(O.waitSeconds(input.waitS));
   return null;
@@ -370,12 +365,15 @@ interface Words {
   readonly sub: string | null;
   /** Its second line when it can't be tapped now: the words with the amount (it always says it). */
   readonly blocked: string;
+  /** What a screen reader hears past what it shows (the card kept's «amb …»), or nothing more. */
+  readonly spoken?: string;
 }
 
-const words = (label: string, sub: string | null, amountInLabel: boolean): Words => ({
+const words = (label: string, sub: string | null, amountInLabel: boolean, heard: string | null = null): Words => ({
   label,
   sub,
   blocked: amountInLabel ? [label, sub].filter((part) => part !== null).join(' ') : (sub ?? label),
+  ...(heard === null ? {} : { spoken: [label, sub, heard].filter((part) => part !== null).join(' ') }),
 });
 
 /**
@@ -394,11 +392,13 @@ function buttonWords(input: ActionInput, amount: string, failed: boolean): Words
   }
   const { method, way } = input;
   const kept = method === 'card' && way.kind === 'bank' ? (input.kept ?? null) : null;
-  const how = method === 'bizum' ? O.withBizum : kept !== null ? O.withKept(kept) : method === 'card' && !(way.kind === 'bank' && !way.bizum) ? O.withCard : null;
+  // The card kept: only the amount shows, the card is heard after it (D632).
+  const heard = kept === null ? null : O.withKept(kept);
+  const how = method === 'bizum' ? O.withBizum : kept !== null ? null : method === 'card' && !(way.kind === 'bank' && !way.bizum) ? O.withCard : null;
   const howMuch = [amount, how].filter((part) => part !== null).join(' ');
   if (method === 'bizum' && input.again === 'resend') return words(O.bizumResend, howMuch, false);
-  if (failed || (method === 'bizum' && input.again === 'retry')) return words(O.bizumRetry, howMuch, false);
-  return input.page === 'order' ? words(O.payIt(amount), how, true) : words(O.orderPay, howMuch, false);
+  if (failed || (method === 'bizum' && input.again === 'retry')) return words(O.bizumRetry, howMuch, false, heard);
+  return input.page === 'order' ? words(O.payIt(amount), how, true, heard) : words(O.orderPay, howMuch, false, heard);
 }
 
 /** What the pay area's action is now (§ 4.5's states, § 3.4's prevention, § 3.9). */
@@ -424,7 +424,7 @@ export function payAction(input: ActionInput): PayAction {
   const said = buttonWords(input, amount, unpaid && phase.failure !== null);
   const blocked = blockOf(input, unpaid, said.blocked);
   if (blocked !== null) return blocked;
-  const go: PayAction = { kind: 'go', label: said.label, sub: said.sub };
+  const go: PayAction = { kind: 'go', label: said.label, sub: said.sub, ...(said.spoken === undefined ? {} : { spoken: said.spoken }) };
   if (input.payment === 'atHandover' || way.kind === 'bank') return go;
   if (way.kind === 'none') return { kind: 'blocked', label: O.cantOrderNow, sub: said.blocked, missing: null };
   switch (input.stripe) {

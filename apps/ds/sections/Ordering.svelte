@@ -253,7 +253,7 @@
           <RadioCard logo={APPLE_PAY_MARK} label="Apple Pay" checked={pay === 'applePay'} onchange={() => (pay = 'applePay')} />
           <RadioCard logo={GOOGLE_PAY_MARK} label="Google Pay" checked={pay === 'googlePay'} onchange={() => (pay = 'googlePay')} />
           <RadioCard icon="card-pay" label="Targeta" checked={pay === 'card'} onchange={() => (pay = 'card')} />
-          <RadioCard icon="banknote-coin" label="Efectiu" checked={pay === 'later'} onchange={() => (pay = 'later')} />
+          <RadioCard icon="banknotes" label="Efectiu" checked={pay === 'later'} onchange={() => (pay = 'later')} />
         </RadioCardGroup>
       </div>
     {/snippet}
@@ -272,7 +272,7 @@
     {#snippet r4()}
       <RadioCardGroup label="Com pagues? (no wallet)">
         <RadioCard icon="card-pay" label="Targeta" note="Mínim 0,50 €" disabled checked={false} onchange={() => {}} />
-        <RadioCard icon="banknote-coin" label="Efectiu" checked onchange={() => {}} />
+        <RadioCard icon="banknotes" label="Efectiu" checked onchange={() => {}} />
       </RadioCardGroup>
     {/snippet}
     {@render cell('disabled with its note: the reason replaces the sub line (under 0,50 €, «Targeta» can’t pay; no wallet then)', r4)}

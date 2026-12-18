@@ -159,10 +159,10 @@
     {@render cell('«no one under eighteen» (packages/ui/icons/sign-18.svg, comandes’s drawing as it is): a light disc, a red ring, «18», the stroke from upper left to lower right; s 20 px, m 28 px; named «Només per a majors d’edat»', t3)}
     {#snippet t4()}
       <ul class="ds-ordering__icons">
-        {#each ['banknote-coin', 'pay-terminal', 'info-circle', 'pencil', 'tray-hand', 'pint-hand'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
+        {#each ['banknotes', 'pay-terminal', 'info-circle', 'pencil', 'tray-hand', 'pint-hand'] as const as icon (icon)}<li><Icon name={icon} /><code>{icon}</code></li>{/each}
       </ul>
     {/snippet}
-    {@render cell('line: banknote-coin («Efectiu»: the note cut where the coin passes), pay-terminal («Datàfon»: a card terminal, its keys and the contactless waves), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎), tray-hand and pint-hand (the handover cards’ drawings, small here)', t4)}
+    {@render cell('line: banknotes («Efectiu»: two notes, one over the other), pay-terminal («Datàfon»: a card terminal, its screen and a row of keys), info-circle («Qui ven i condicions»), pencil (a Cistella line’s ✎), tray-hand and pint-hand (the handover cards’ drawings, small here)', t4)}
   </div>
 
   <h3>Paying on Redsys and with Bizum (P6): «Com pagues?», the panel, the buttons, the wait, the veil</h3>

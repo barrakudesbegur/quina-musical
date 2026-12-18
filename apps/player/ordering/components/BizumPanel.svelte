@@ -1,15 +1,18 @@
 <script lang="ts">
   // Bizum's number (P6; UX.md § 4.5, § 4.7; ANIMATIONS.md › Ordering `bizum-panel-in`, `bizum-message`), under «Com
-  // pagues?»'s cards while «Bizum» is picked: the player's mobile,
-  // for Bizum's request to their bank's app. The field «El teu mòbil» (no placeholder: the label and the keypad say it;
-  // whole, it reads `600 00 00 01`), or the number kept on this phone with «Canviar», and that the number is kept a few
-  // hours («Oblida'l»). Bizum's answer is said in place, under the field. The panel only holds
+  // pagues?»'s tabs while «Bizum» is picked: the player's mobile,
+  // for Bizum's request to their bank's app. The field «El teu mòbil», «600 00 00 00» as its example while empty (D632,
+  // comandes c10bae0: an example, not a label or a hint that must stay), or the number kept on this phone on its own
+  // row with «Canviar» and a bin («Oblida el número»). No line about keeping it: it's what they typed, kept until the
+  // event ends (12 h at most) to pay again (logic/bank-pay.ts PHONE_KEEP_MS). Bizum's answer is said in place, under
+  // the field. The panel only holds
   // the number (pay/bizum-form.svelte.ts): the buttons are the pay area's; the keyboard's «Envia» is the primary's tap.
   import { slide, type TransitionConfig } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import Notice from '../../../../packages/ui/components/Notice.svelte';
   import TextField from '../../../../packages/ui/components/TextField.svelte';
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
+  import IconButton from '../../../../packages/ui/components/IconButton.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
   import { motionAllowed } from '../../../../packages/ui/motion/allowed.ts';
   import type { BizumForm } from '../pay/bizum-form.svelte.ts';
@@ -25,7 +28,7 @@
 
   let { form, busy, onsubmit }: Props = $props();
   const uid = $props.id();
-  const describedby = $derived([form.message === null ? null : `${uid}-message`, `${uid}-keep`].filter((id) => id !== null).join(' '));
+  const describedby = $derived(form.message === null ? undefined : `${uid}-message`);
 
   /** `bizum-message`: it opens under the field (180 ms); reduced, it fades. */
   function messageIn(node: Element): TransitionConfig {
@@ -53,6 +56,7 @@
       autocomplete="tel"
       enterkeyhint="send"
       maxlength={20}
+      placeholder={O.bizumExample}
       prefixIcon="phone"
       invalid={form.invalid}
       aria-describedby={describedby}
@@ -67,6 +71,7 @@
       <span class="bizum-panel__phone-icon" aria-hidden="true"><Icon name="phone" /></span>
       <span class="bizum-panel__number">{form.keptShown}</span>
       <TextLink class="bizum-panel__change" label={O.bizumChange} aria-label={O.bizumChangeLabel} onclick={() => { form.change(); }} />
+      <IconButton icon="trash" label={O.bizumForgetLabel} variant="bare" class="bizum-panel__forget" onclick={() => { form.forget(); }} data-testid="bizum-forget" />
     </div>
   {/if}
   {#if form.message !== null}
@@ -74,13 +79,6 @@
       <Notice id="{uid}-message" layout="box" color={form.waits ? 'orange' : 'red'} icon={form.waits ? 'clock' : 'warning'} live="assertive" text={form.message} data-testid="bizum-message" />
     </div>
   {/if}
-  <div class="bizum-panel__notes">
-    {#if form.kept === null}
-      <p id="{uid}-keep">{O.bizumKeep}</p>
-    {:else}
-      <p id="{uid}-keep">{O.bizumKept} <TextLink class="bizum-panel__forget" label={O.bizumForget} onclick={() => { form.forget(); }} /></p>
-    {/if}
-  </div>
 </form>
 
 <style>
@@ -114,32 +112,11 @@
       white-space: nowrap;
     }
 
-    /* Its words end at the panel's edge (TextLink's own inset pulled back). */
-    .bizum-panel__kept :global(.bizum-panel__change) {
-      margin-inline-end: calc(-1 * var(--space-3));
-    }
-
-    .bizum-panel__notes {
-      display: grid;
-      gap: var(--space-1);
+    /* «Canviar», then the bin, whose 48 px target ends at the panel's edge. */
+    .bizum-panel__kept :global(.bizum-panel__forget) {
+      flex: none;
+      margin-inline-end: calc(-1 * var(--space-2));
       color: var(--color-text-muted);
-      font-size: var(--text-sm);
-      font-weight: 700;
-      line-height: 1.35;
-    }
-
-    .bizum-panel__notes p {
-      margin: 0;
-      text-wrap: pretty;
-    }
-
-    /* Inline with its sentence; its 48 px hit area reaches over the lines' gaps, so the text keeps its rhythm. */
-    .bizum-panel__notes :global(.bizum-panel__forget) {
-      margin-block: calc((1.35em - var(--tap-min)) / 2);
-      margin-inline-start: calc(-1 * var(--space-2));
-      padding-inline: var(--space-2);
-      font-size: inherit;
-      vertical-align: baseline;
     }
 
     @media (prefers-reduced-motion: no-preference) {

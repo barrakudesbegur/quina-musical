@@ -20,7 +20,7 @@
   import TextLink from '../../../../packages/ui/components/TextLink.svelte';
   import { touchPress } from '../../../../packages/ui/sounds/touch.ts';
   import { ORDER } from '../actions.ts';
-  import { haptic, tick } from '../haptics.ts';
+  import { tick } from '../haptics.ts';
   import type { Missing, PayAction } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
   import BankLeaving from './BankLeaving.svelte';
@@ -102,9 +102,7 @@
   });
 
   function refuseTap(event: MouseEvent, missing: Missing | null): void {
-    // «Tria com pagues» (D632, comandes db291d9): nothing is wrong yet, so no shake or thud, the softer warning buzz.
-    if (missing === 'pay') haptic('warning');
-    else if (event.currentTarget instanceof Element) refuse(event.currentTarget);
+    if (event.currentTarget instanceof Element) refuse(event.currentTarget);
     if (missing !== null) onmissing?.(missing);
   }
 
@@ -130,6 +128,7 @@
         label={action.kind === 'wallet' ? O.orderPay : action.label}
         sub={action.kind === 'go' || action.kind === 'blocked' || action.kind === 'busy' ? (action.sub ?? null) : null}
         icon={action.kind === 'done' ? 'check' : lock ? 'lock' : null}
+        aria-label={action.kind === 'go' ? action.spoken : undefined}
         aria-disabled={action.kind === 'blocked' || undefined}
         busy={action.kind === 'busy'}
         ring={ring ? 'red' : null}

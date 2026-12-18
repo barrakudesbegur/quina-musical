@@ -57,6 +57,7 @@ import {
   keptNext,
   keptRefusal,
   paysNow,
+  phoneKeptUntil,
   type BankNext,
   type BankReturn,
   type BankView,
@@ -239,6 +240,8 @@ export class OrderingStore {
   /** The legal texts (comandes's `GET …/legal`): read when the Cistella's info drawer first opens; null until then. */
   legal = $state.raw<LegalTexts | null>(null);
   legalStatus = $state<LoadStatus>('idle');
+  /** Where the legal drawer opens (the Cistella's «Política de privadesa» or «Qui ven», D632); null: at the top. */
+  legalAt = $state<'privacy' | 'sale' | null>(null);
   /** The venue map's version comandes last said (the public snapshot, `venue_map.updated`); null until it does. */
   venueMapVersion = $state<number | null>(null);
   /** This phone's orders at the event, newest first. */
@@ -1197,9 +1200,10 @@ export class OrderingStore {
     return freshPhone(this.keptPhone, nowMs);
   }
 
-  /** Kept 12 h from now, once Bizum has seen it (`sent` or `redirect`), for every event on this phone. */
+  /** Kept until the event ends, 12 h at most (D632), once Bizum has seen it (`sent` or `redirect`), for every event on this phone. */
   rememberPhone(phone: string): void {
-    this.keptPhone = { phone, atMs: this.now() };
+    const atMs = this.now();
+    this.keptPhone = { phone, atMs, untilMs: phoneKeptUntil(atMs, this.event?.endsAt) };
     this.data = withBizumPhone(this.data, this.keptPhone);
     this.save();
   }

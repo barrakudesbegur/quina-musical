@@ -1,22 +1,24 @@
 <script lang="ts">
-  // The card the bank keeps (Redsys pay-by-reference, comandes 18 Dec; UX.md § 4.5, § 7.5), in «Targeta»'s panel of «Com
-  // pagues?» while the event keeps cards (`redsys.savedCards`), the Cistella's and an order's page's alike. As Bizum's
-  // panel draws a kept number, in comandes's lighter look (D632, comandes db291d9):
-  // - a card kept: one line, a card badge, «Visa ···1234» with «La guarda el banc» under it, and «Oblida-la» at its end;
-  //   under the line «Una altra targeta» (the bank's page this time); the button pays with it, «12,50 € amb ···1234»;
-  // - «Una altra targeta» picked (or the card refused): «A la pàgina segura del banc.» (PayChoices' line) and the same
-  //   link, now «Usa la targeta guardada» (one control for both ways, so the focus stays on it);
-  // - none kept: «A la pàgina segura del banc.», then one line, «Recorda-la per a la propera», a checkbox never ticked to
-  //   start with, for this payment only, sent as `saveCard` (consent is the only lawful ground to keep a card: EDPB
-  //   Recommendations 02/2021, CJEU Planet49, Visa's and Mastercard's stored-credential rules).
-  // Its motion: `kept-card-in` (the row drops in as Bizum's panel does, 260 ms; a fade with reduced motion). The button is
-  // the pay area's.
-  import TextLink from '../../../../packages/ui/components/TextLink.svelte';
+  // The card the bank keeps (Redsys pay-by-reference, comandes 18 Dec; UX.md § 4.5, § 7.5), under «Targeta»'s tab in
+  // «Com pagues?» while the event keeps cards (`redsys.savedCards`), the Cistella's and an order's page's alike. In
+  // comandes's c10bae0 look (D632; the user, 18 Dec: the line and a lone link "looked unfinished"):
+  // - a card kept: two rows to choose from (radios), a hairline between them: the card (its little face with the
+  //   brand's mark, CardArt; «···1234» with «Caduca 12/29» under it; a bin at the end that forgets it), or «Una altra
+  //   targeta» (a dashed card outline, «A la pàgina segura del banc»). With the card, the button shows only «Demanar i
+  //   pagar 12,50 €» (a screen reader hears «amb la targeta acabada en 1234» after it); with the other, «… amb targeta»;
+  // - none kept: «A la pàgina segura del banc.» (PayChoices' line), then one line, «Recorda-la per a la propera», a
+  //   checkbox never ticked to start with, for this payment only, sent as `saveCard` (consent is the only lawful ground
+  //   to keep a card: EDPB Recommendations 02/2021, CJEU Planet49, Visa's and Mastercard's stored-credential rules).
+  // Its motion: `kept-card-in` (it drops in as Bizum's panel does, 260 ms; a fade with reduced motion). The button is the
+  // pay area's.
+  import { tick as afterUpdate } from 'svelte';
+  import IconButton from '../../../../packages/ui/components/IconButton.svelte';
   import Icon from '../../../../packages/ui/icons/Icon.svelte';
   import { haptic } from '../haptics.ts';
-  import { keptCardName, keptCardShort } from '../logic/bank-pay.ts';
+  import { keptCardExpiry, keptCardTitle } from '../logic/bank-pay.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { O } from '../strings.ts';
+  import CardArt from './CardArt.svelte';
 
   interface Props {
     store: OrderingStore;
@@ -28,71 +30,61 @@
   const uid = $props.id();
 
   const card = $derived(store.savedCard);
-  /** The button pays with the card kept. */
+  /** The button pays with the card kept (else the bank's page). */
   const usesKept = $derived(card !== null && !store.otherCard);
-  const BRANDS: Readonly<Record<string, string>> = {
-    visa: 'Visa',
-    mastercard: 'Mastercard',
-    amex: 'Amex',
-    diners: 'Diners',
-    jcb: 'JCB',
-    unionpay: 'UnionPay',
-  };
-  /** What the row shows: «Visa ···1234», else what the button says («···1234», «la Visa», «la targeta desada»). */
-  const shown = $derived.by(() => {
-    if (card === null) return '';
-    const short = keptCardShort(card);
-    const brand = card.brand === undefined ? undefined : BRANDS[card.brand];
-    return short.startsWith('···') && brand !== undefined ? `${brand} ${short}` : short;
-  });
+  const title = $derived(card === null ? null : keptCardTitle(card));
+  const expiry = $derived(card === null ? null : keptCardExpiry(card.expiry));
   let announce = $state('');
+  let checkbox: HTMLInputElement | undefined = $state();
 
-  function other(on: boolean): void {
+  function use(kept: boolean): void {
     haptic('pick');
-    store.setOtherCard(on);
+    store.setOtherCard(!kept);
+  }
+
+  function forget(): void {
+    haptic('pick');
+    announce = O.keptForgotten;
+    void store.forgetSavedCard();
+    // The rows go with the bin: the focus goes to the box that offers to keep the next one.
+    void afterUpdate().then(() => checkbox?.focus());
   }
 </script>
 
 <div class="kept-card" inert={busy} data-testid="kept-card">
   <p class="visually-hidden" role="status">{announce}</p>
-  {#if card !== null}
-    {#if usesKept}
-      <div class="kept-card__row" data-testid="kept-card-row">
-        <span class="kept-card__badge" aria-hidden="true"><Icon name="card-pay" /></span>
-        <span class="kept-card__stack">
-          <!-- Read as «Paga amb la targeta ···1234»: the digits alone say little to a screen reader. -->
-          <span class="kept-card__name" aria-hidden="true">{shown}</span>
-          <span class="visually-hidden">{O.keptPay(keptCardName(card))}</span>
-          <span class="kept-card__sub">{O.keptByBank}</span>
-        </span>
-        <TextLink
-          class="kept-card__forget"
-          label={O.keptForget}
-          onclick={() => {
-            haptic('pick');
-            announce = O.keptForgotten;
-            void store.forgetSavedCard();
-          }}
-          data-testid="kept-card-forget"
-        />
+  {#if card !== null && title !== null}
+    <fieldset class="kept-card__rows">
+      <legend class="visually-hidden">{O.keptWhich}</legend>
+      <div class="kept-card__row" data-on={usesKept || undefined} data-testid="kept-card-row">
+        <label class="kept-card__option">
+          <input class="kept-card__radio" type="radio" name="{uid}-card" checked={usesKept} onchange={() => { use(true); }} data-testid="kept-card-use" />
+          <span class="kept-card__dot" aria-hidden="true"></span>
+          <CardArt brand={card.brand} />
+          <span class="kept-card__stack">
+            <span class="kept-card__name"><span aria-hidden="true">{title.shown}</span><span class="visually-hidden">{title.spoken}</span></span>
+            {#if expiry !== null}<span class="kept-card__sub">{O.keptExpires(expiry)}</span>{/if}
+          </span>
+        </label>
+        <IconButton icon="trash" label={O.keptForgetLabel(title.spoken)} variant="bare" class="kept-card__forget" onclick={forget} data-testid="kept-card-forget" />
       </div>
-    {/if}
-    <p class="kept-card__notes">
-      <TextLink
-        class="kept-card__switch"
-        label={usesKept ? O.keptOther : O.keptUse}
-        onclick={() => {
-          other(usesKept);
-        }}
-        data-testid={usesKept ? 'kept-card-other' : 'kept-card-back'}
-      />
-    </p>
+      <label class="kept-card__row kept-card__option" data-on={!usesKept || undefined}>
+        <input class="kept-card__radio" type="radio" name="{uid}-card" checked={!usesKept} onchange={() => { use(false); }} data-testid="kept-card-other" />
+        <span class="kept-card__dot" aria-hidden="true"></span>
+        <span class="kept-card__blank" aria-hidden="true"><Icon name="card-pay" alone /></span>
+        <span class="kept-card__stack">
+          <span class="kept-card__name">{O.keptOther}</span>
+          <span class="kept-card__sub">{O.keptOtherWhere}</span>
+        </span>
+      </label>
+    </fieldset>
   {:else}
     <label class="kept-card__save" for="{uid}-save">
       <input
         id="{uid}-save"
         class="kept-card__box"
         type="checkbox"
+        bind:this={checkbox}
         checked={store.saveCardTicked}
         onchange={(event) => {
           haptic('pick');
@@ -113,71 +105,110 @@
       gap: var(--space-1);
     }
 
-    /* The card kept: one flat line on the panel (the panel is its card), plain words (it isn't a button); only the
-       links are. */
+    /* The two rows: a hairline between them, the picked one's dot filled gold. */
+    .kept-card__rows {
+      display: grid;
+      margin: calc(-1 * var(--space-1)) 0;
+      padding: 0;
+      border: 0;
+      min-inline-size: 0;
+    }
+
     .kept-card__row {
       display: flex;
       align-items: center;
-      gap: var(--space-3);
-      min-block-size: 3.25rem;
+      min-block-size: 3.75rem;
     }
 
-    /* A card badge: the card drawing in gold on a round, as Bizum's kept number has its phone. */
-    .kept-card__badge {
-      display: inline-grid;
+    .kept-card__row + .kept-card__row {
+      border-block-start: 1px solid var(--color-divider);
+    }
+
+    .kept-card__option {
+      position: relative;
+      display: flex;
+      flex: 1;
+      align-items: center;
+      gap: var(--space-3);
+      min-inline-size: 0;
+      min-block-size: 3.75rem;
+      cursor: pointer;
+    }
+
+    /* The native radio, invisible over the whole row: keyboards and screen readers use it. */
+    .kept-card__radio {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .kept-card__dot {
+      flex: none;
+      inline-size: 1.375rem;
+      block-size: 1.375rem;
+      box-sizing: border-box;
+      border: 2px solid var(--color-text-muted);
+      border-radius: 50%;
+    }
+
+    [data-on] > .kept-card__dot,
+    [data-on] .kept-card__option > .kept-card__dot {
+      border-width: 7px;
+      border-color: var(--color-gold);
+    }
+
+    .kept-card__option:has(.kept-card__radio:focus-visible) .kept-card__dot {
+      outline: 3px solid var(--color-focus);
+      outline-offset: 3px;
+    }
+
+    /* Another card: a card's dashed outline where the kept one has its face. */
+    .kept-card__blank {
+      display: grid;
       flex: none;
       place-items: center;
-      inline-size: 2.5rem;
-      block-size: 2.5rem;
-      border-radius: 50%;
-      background: color-mix(in oklab, var(--color-gold) 16%, transparent);
-      color: var(--color-gold);
-      font-size: 1.25rem;
+      inline-size: 46px;
+      block-size: 30px;
+      box-sizing: border-box;
+      border: 1.5px dashed var(--color-text-muted);
+      border-radius: 5px;
+      color: var(--color-text-muted);
+    }
+
+    .kept-card__blank :global(svg) {
+      inline-size: 1.125rem;
+      block-size: 1.125rem;
     }
 
     .kept-card__stack {
       display: grid;
       flex: 1;
-      gap: 0.125rem;
+      gap: 1px;
       min-inline-size: 0;
     }
 
     .kept-card__name {
-      font-size: 1.125rem;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
       line-height: 1.2;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .kept-card__sub {
       color: var(--color-text-muted);
-      font-size: var(--text-sm);
+      font-size: 0.8125rem;
       font-weight: 700;
       line-height: 1.2;
     }
 
-    /* «Oblida-la» ends at the panel's edge (TextLink's own inset pulled back). */
+    /* The bin: its 48 px target ends at the panel's edge. */
     .kept-card__row :global(.kept-card__forget) {
       flex: none;
-      margin-inline-end: calc(-1 * var(--space-3));
-    }
-
-    .kept-card__notes {
-      margin: 0;
-      font-size: var(--text-sm);
-      font-weight: 700;
-      line-height: 1.35;
-    }
-
-    /* Its 48 px hit area reaches over the lines' gaps (as Bizum's «Oblida'l»), so the panel keeps its rhythm. */
-    .kept-card__notes :global(.text-link) {
-      margin-block: calc((1.35em - var(--tap-min)) / 2);
-      margin-inline-start: calc(-1 * var(--space-3));
-      font-size: inherit;
-      vertical-align: baseline;
+      margin-inline-end: calc(-1 * var(--space-2));
+      color: var(--color-text-muted);
     }
 
     /* «Recorda-la per a la propera»: a native checkbox in the panel's gold, the whole line its 48 px target. */

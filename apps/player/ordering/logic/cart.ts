@@ -453,3 +453,16 @@ export function isCartLine(value: unknown): value is CartLine {
     (seenPriceLabel === undefined || seenPriceLabel === null || (typeof seenPriceLabel === 'string' && seenPriceLabel.length <= LIMITS.priceLabel))
   );
 }
+
+/**
+ * The VAT in the orderable lines (prices include it), for «IVA inclòs, 0,23 €» (D632, comandes c10bae0): per rate on
+ * that rate's total, the base rounded to the cent half away from zero, as comandes's own breakdown (`splitVat`), so it
+ * matches the order's `money.vat`.
+ */
+export function vatIncludedCents(lines: readonly Pick<CartLineView, 'entry' | 'totalCents'>[]): number {
+  const byRate = new Map<number, number>();
+  for (const view of lines) if (view.entry !== null && view.totalCents > 0) byRate.set(view.entry.vatRate, (byRate.get(view.entry.vatRate) ?? 0) + view.totalCents);
+  let vat = 0;
+  for (const [rate, gross] of byRate) vat += gross - Math.round((gross * 10_000) / (10_000 + Math.round(rate * 100)));
+  return vat;
+}

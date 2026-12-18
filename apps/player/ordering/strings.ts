@@ -121,6 +121,14 @@ export const O = {
   stripeNote: 'El pagament el fa Stripe. No guardem la targeta.',
   total: 'Total',
   vatIncluded: 'IVA inclòs',
+  /** Beside «Total» (D632, comandes c10bae0): «IVA inclòs, 0,23 €». */
+  vatIncludedAmount: (x: string) => `IVA inclòs, ${x}`,
+  /** The small print under the total: who sells, as Redsys asks a merchant's site to show while paying. */
+  seller: (parts: readonly string[]) => `Ven: ${parts.join(' · ')}`,
+  sellerTaxId: (id: string) => `NIF ${id}`,
+  /** The small print's links: the legal drawer at the privacy policy, or at who sells. */
+  privacyLink: 'Política de privadesa',
+  whoSells: 'Qui ven',
   /**
    * The one button: what a tap does, and under it how much and how (its words follow «Com pagues?»): «Demanar i pagar» ·
    * «12,50 € amb Bizum». The amount under the words, so it fits a 320 px phone at 100 € and over too.
@@ -326,11 +334,6 @@ export const O = {
   // ---- Agent G's additions (the Cistella and paying; UX.md § 4.5, § 3.4, § 7) -----------------------------------
   /** The order button while the phone has nowhere saved (D499: «Te la portem» and «A la barra» alike). */
   placeNeeded: 'Digues on ets',
-  /**
-   * The order button before a way to pay is picked (a phone's first order: «Com pagues?»'s first step, D632; comandes
-   * db291d9's words), muted; a tap takes them to the cards.
-   */
-  pickPay: 'Tria com pagues',
   /** The order button after `rateLimited`, counting down. */
   waitSeconds: (s: number) => `Espera ${String(s)} s`,
   /** The order button's done face for an order paid at handover (`pay-button`: «Pagada» or «Enviada»). */
@@ -378,10 +381,11 @@ export const O = {
   bizumChange: 'Canviar',
   /** «Canviar»'s name for screen readers: what it changes. */
   bizumChangeLabel: 'Canviar el número',
-  bizumKeep: 'El recordarem unes hores en aquest mòbil.',
-  bizumKept: 'Recordat unes hores en aquest mòbil.',
-  bizumForget: 'Oblida’l',
-  /** Said (the live region) once «Oblida'l» dropped the number. */
+  /** The field's example, shown while it's empty (D632, comandes c10bae0; the label stays above it). */
+  bizumExample: '600 00 00 00',
+  /** The bin on the kept number's row (D632, comandes c10bae0's words). */
+  bizumForgetLabel: 'Oblida el número',
+  /** Said (the live region) once the bin dropped the number. */
   bizumForgotten: 'Número oblidat',
   bizumNone: 'Aquest número no té Bizum. Revisa’l o paga amb targeta.',
   bizumTooMany: 'Massa intents. Paga amb targeta.',
@@ -426,18 +430,17 @@ export const O = {
   // ---- The card the bank keeps (Redsys pay-by-reference, comandes 18 Dec; UX.md § 4.5, § 7.5) ---------------------
   /** Under «Targeta» on the bank's page, unticked to start with: sent as `saveCard`. comandes's words. */
   keptSave: 'Recorda-la per a la propera',
-  /** The card kept: «Paga amb la targeta ···1234» (logic/bank-pay.ts `keptCardName`). comandes's words. */
-  keptPay: (card: string) => `Paga amb ${card}`,
-  /** The order button's «amb …» with the card kept: «12,50 € amb ···1234». */
+  /** What a screen reader hears after the order button with the card kept: «… amb la targeta acabada en 1234». */
   withKept: (card: string) => `amb ${card}`,
-  /** The bank's page instead of the card kept, this time. comandes's words. */
+  /** The two rows' name for screen readers (D632, comandes c10bae0's words). */
+  keptWhich: 'Quina targeta?',
+  /** Under the card kept's digits: «Caduca 12/29». */
+  keptExpires: (expiry: string) => `Caduca ${expiry}`,
+  /** The second row: the bank's page instead of the card kept, this time. comandes's words. */
   keptOther: 'Una altra targeta',
-  /** Back from «Una altra targeta» to the card kept (comandes db291d9's words, D632). */
-  keptUse: 'Usa la targeta guardada',
-  /** Under the card kept's name: who keeps it (comandes db291d9's words, D632). */
-  keptByBank: 'La guarda el banc',
-  /** Drops the card kept (`DELETE …/saved-card`). comandes's words. */
-  keptForget: 'Oblida-la',
+  keptOtherWhere: 'A la pàgina segura del banc',
+  /** The bin on the card kept's row (`DELETE …/saved-card`): «Oblida la targeta: Visa acabada en 1234». */
+  keptForgetLabel: (card: string) => `Oblida la targeta: ${card}`,
   /** Said to screen readers once it's forgotten (as «Número oblidat»). */
   keptForgotten: 'Targeta oblidada',
   /** The bank refused the card kept: the button is the bank's page now. */

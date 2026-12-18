@@ -131,8 +131,9 @@ function readReturns(value: unknown): Record<string, BankReturn> {
 
 function readPhone(value: unknown): KeptPhone | null {
   if (!isRecord(value)) return null;
-  const { phone, atMs } = value;
-  return typeof phone === 'string' && /^\+[1-9]\d{6,14}$/u.test(phone) && typeof atMs === 'number' && Number.isFinite(atMs) ? { phone, atMs } : null;
+  const { phone, atMs, untilMs } = value;
+  if (typeof phone !== 'string' || !/^\+[1-9]\d{6,14}$/u.test(phone) || typeof atMs !== 'number' || !Number.isFinite(atMs)) return null;
+  return typeof untilMs === 'number' && Number.isFinite(untilMs) ? { phone, atMs, untilMs } : { phone, atMs };
 }
 
 function readEvent(value: unknown): EventData | null {

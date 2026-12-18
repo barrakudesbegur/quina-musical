@@ -14,6 +14,7 @@ import {
   reconcileCart,
   replaceLine,
   setLineQuantity,
+  vatIncludedCents,
   type CartLine,
 } from '../../../../../player/ordering/logic/cart.ts';
 import { MENU, cartro, cervesa, combinat, entryOf, menuOf, pizza, refresc } from './fixtures.ts';
@@ -231,4 +232,12 @@ test('kept lines read back only when they are lines; notes are cleaned; fingerpr
   assert.equal(cleanNote('x'.repeat(200))?.length, 140);
   assert.notEqual(cartFingerprint([line]), cartFingerprint([{ ...line, quantity: 3 }]));
   assert.equal(cartFingerprint([line]), cartFingerprint([{ ...line, id: 'other', seenUnitCents: 1 }]), 'the order lines, not the phone\'s ids');
+});
+
+test('«IVA inclòs, 0,23 €» (D632): per rate on that rate\'s total, as comandes\'s splitVat; lines that can\'t be ordered add nothing', () => {
+  const at = (vatRate: number, totalCents: number) => ({ entry: { ...cervesa, vatRate }, totalCents });
+  assert.equal(vatIncludedCents([at(10, 250)]), 23, '2,50 € at 10 %: base 2,27');
+  assert.equal(vatIncludedCents([at(10, 250), at(10, 250)]), 45, 'one rate: worked out on its total (5,00 €: base 4,55)');
+  assert.equal(vatIncludedCents([at(10, 1000), at(21, 1210)]), 91 + 210);
+  assert.equal(vatIncludedCents([{ entry: null, totalCents: 250 }, at(10, 0)]), 0);
 });

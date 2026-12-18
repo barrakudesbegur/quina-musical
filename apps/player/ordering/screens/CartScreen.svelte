@@ -2,8 +2,9 @@
   // The Cistella (agent G; UX.md § 4.5, § 3.1–§ 3.6, § 3.9, § 7, § 8; the user's 4 Dec review): the cart and the
   // checkout on one page.
   // - The lines (CartLine): the name and the generic name under it, the total, ✎ and the stepper, each line's problem
-  //   with its fix. Under them the total, «IVA inclòs» quieter, and «Qui ven i condicions», which opens the legal texts
-  //   in their own drawer ("we can simply put a info link button that moves that info to a separate drawer").
+  //   with its fix. Under them one line, «Total» with «IVA inclòs, 0,23 €» small beside it and the amount on the right,
+  //   then the small print (no right of withdrawal; «Ven: name · NIF · address · phone») and «Política de privadesa» and
+  //   «Qui ven», which open the legal texts in their own drawer at that document (D632, comandes c10bae0).
   // - «Com t'ho donem?»: two cards side by side, each with its sticker («Te la portem»: a tray carried; «A la barra»:
   //   taken from the counter), as a kiosk's eat-in / take-away ("2 options side to side, each with a … medium svg").
   // - «On et trobem?» (D499, every order says where the player is; 4 Dec: "where are you sitting or where can we find
@@ -11,10 +12,8 @@
   //   place, «Tria on ets ›» with nowhere saved; it opens the table map. With nowhere saved the order button says
   //   «Digues on ets», and a tap on it scrolls to the line, focuses it and rings it red for 1 s.
   // - «Com et cridem? · opcional»: its label reads as the sections' titles.
-  // - «Com pagues?» (18 Dec, comandes's final design; PayChoices; two steps since D632, comandes db291d9): on a phone's
-  //   first order nothing is picked, the big cards show and the button reads «Tria com pagues» (muted; a tap takes them
-  //   to the cards); once one is picked (or on a later order, the way used last) the cards are one small row and what
-  //   the picked one needs is on a plain panel under them. Picture cards, a name each; the top row pays now
+  // - «Com pagues?» (18 Dec, comandes's final design; PayChoices; D632, comandes c10bae0): one card, the ways to pay as
+  //   a row of tabs and what the picked one needs under them; the way used last picked, else Bizum. The top tabs pay now
   //   (on Redsys «Bizum», its number's field under the cards, BizumPanel, and «Targeta», the bank's page; on Stripe the
   //   wallet that works on this phone and «Targeta», the card form under the cards), the bottom row when it's handed
   //   over («Efectiu», with «Amb què pagaràs?» under it, CashPicker; «Datàfon»). One short line for the card picked, and
@@ -51,10 +50,9 @@
   import PayArea from '../components/PayArea.svelte';
   import PayChoices from '../components/PayChoices.svelte';
   import PayTrouble from '../components/PayTrouble.svelte';
-  import SaleInfoLink from '../components/SaleInfoLink.svelte';
   import { haptic, tick } from '../haptics.ts';
-  import { keepsCards, keptCardShort, payWay, paysNow } from '../logic/bank-pay.ts';
-  import { lineMax, type CartView } from '../logic/cart.ts';
+  import { keepsCards, keptCardSpoken, payWay, paysNow } from '../logic/bank-pay.ts';
+  import { lineMax, vatIncludedCents, type CartView } from '../logic/cart.ts';
   import {
     blockNotice,
     cleanText,
@@ -84,7 +82,7 @@
   } from '../logic/checkout.ts';
   import { euro } from '../logic/money.ts';
   import { asksCash, handoverPaymentOf, NO_CASH, type CashCount } from '../logic/handover-payment.ts';
-  import { cartChoice, isLater, offeredMethods, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
+  import { isLater, offeredMethods, shownChoice, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderRefusal } from '../logic/place.ts';
   import type { PlaceInput } from '../model.svelte.ts';
   import { BizumForm } from '../pay/bizum-form.svelte.ts';
@@ -327,9 +325,6 @@
   const RING_MS = 1000;
   let destinationLine: HTMLButtonElement | undefined = $state();
   let linesBox: HTMLElement | undefined = $state();
-  let payBox: HTMLElement | undefined = $state();
-  /** «Tria com pagues» said to screen readers as its tap takes them to the cards (D632). */
-  let pickAsked = $state('');
   /** What wears the red ring now: the destination line, or a cart line (its id). */
   let ringed = $state.raw<{ readonly kind: 'place' } | { readonly kind: 'line'; readonly lineId: string } | null>(null);
   let ringTimer: ReturnType<typeof setTimeout> | null = null;
@@ -342,14 +337,6 @@
   }
 
   function showMissing(missing: Missing): void {
-    if (missing === 'pay') {
-      // No way to pay picked yet (D632, comandes db291d9): said, and the first card takes the focus. No ring.
-      const first = payBox?.querySelector<HTMLElement>('.choice-cards__card:not([aria-disabled="true"])');
-      if (first) bringIn(first, first);
-      pickAsked = '';
-      requestAnimationFrame(() => (pickAsked = O.pickPay));
-      return;
-    }
     switch (missing) {
       case 'place':
         if (destinationLine !== undefined) bringIn(destinationLine, destinationLine);
@@ -393,10 +380,10 @@
   /** What «Com pagues?» offers: under the minimum (the cart's, not an order's placed already) its now cards are off. */
   const rules = $derived<ChoiceRules>({ way, wallets: flow.wallets, nowBlocked: !onOrder && options.nowMinimumCents !== null, later: options.later });
   /**
-   * «Com pagues?»'s card: the player's pick (or the way this phone used last) while it can be picked, else the default;
-   * null: none picked yet (a phone's first order, the first step: «Tria com pagues»), or the wallets still answering.
+   * «Com pagues?»'s way: the player's pick (or the way this phone used last) while it can be picked, else Bizum, our
+   * preferred way, else the first (null: the wallets still answering). So the Cistella is always on the tabs (D632).
    */
-  const picked = $derived(cartChoice(store.payPick, rules));
+  const picked = $derived(shownChoice(store.payPick, rules));
   /** Paying now or at the handover (for the order placed from the cart, `atHandover` sends it to the bar now). */
   const choice = $derived<PaymentChoice | null>(picked === null ? null : isLater(picked) ? 'atHandover' : 'payNow');
   const payNow = $derived(choice === 'payNow');
@@ -413,7 +400,6 @@
       orderable: view.orderable,
       cardIssue: view.cardIssue,
       payment: choice,
-      unpicked: store.payPick === null,
       handoverReady: handoverInput(store.checkout.handover, store.destination) !== null,
       waitS,
       way,
@@ -422,7 +408,7 @@
       totalCents,
       page: 'cart',
       handover: payHandover,
-      kept: keptCard === null ? null : keptCardShort(keptCard),
+      kept: keptCard === null ? null : keptCardSpoken(keptCard),
     }),
   );
   const showCard = $derived(way.kind === 'stripe' && payNow && method === 'card');
@@ -508,6 +494,24 @@
       default:
         change satisfies never;
     }
+  }
+
+  // ---- the total and the small print (D632, comandes c10bae0) -----------------------------------------------------
+  /** The VAT in what's paid: the order left unpaid's (comandes's breakdown), else the cart's lines'. */
+  const vatCents = $derived(unpaidOrder === null ? vatIncludedCents(view.lines) : unpaidOrder.money.vat.reduce((sum, row) => sum + row.vatCents, 0));
+  /** Under the total, 13 px: that there's no right of withdrawal, then who sells (name · NIF · address · phone). */
+  const smallPrint = $derived.by((): string[] => {
+    const event = store.event;
+    if (event === null) return [];
+    const seller = event.seller;
+    const sells = seller === undefined ? [] : [O.seller([seller.name, O.sellerTaxId(seller.taxId), seller.address, ...(seller.phone === undefined ? [] : [seller.phone])])];
+    return [event.notices.noWithdrawal, ...sells];
+  });
+
+  /** «Política de privadesa» or «Qui ven»: the legal drawer, at that document. */
+  function openLegalAt(at: 'privacy' | 'sale'): void {
+    store.legalAt = at;
+    nav.openLegal();
   }
 
   // ---- the footer --------------------------------------------------------------------------------------------------
@@ -606,15 +610,18 @@
 
     <div class="cart-screen__summary" data-testid="cart-summary">
       <p class="cart-screen__total">
-        <span class="cart-screen__total-label">{O.total}</span>
+        <span class="cart-screen__total-label">{O.total} <span class="cart-screen__vat">{vatCents > 0 ? O.vatIncludedAmount(euro(vatCents)) : O.vatIncluded}</span></span>
         <span class="cart-screen__total-amount"><RollingNumber value={euro(totalCents)} size="m" /></span>
       </p>
-      <p class="cart-screen__vat">{O.vatIncluded}</p>
-      <SaleInfoLink
-        onopen={() => {
-          nav.openLegal();
-        }}
-      />
+      {#if smallPrint.length > 0}
+        <p class="cart-screen__small" data-testid="cart-small-print">
+          {#each smallPrint as part, i (i)}<span>{part}</span>{/each}
+        </p>
+      {/if}
+      <p class="cart-screen__links">
+        <TextLink label={O.privacyLink} aria-haspopup="dialog" onclick={() => { openLegalAt('privacy'); }} data-testid="cart-privacy" />
+        <TextLink label={O.whoSells} aria-haspopup="dialog" onclick={() => { openLegalAt('sale'); }} data-testid="sale-info" />
+      </p>
     </div>
 
     <section class="cart-screen__section" aria-labelledby="{uid}-handover" inert={working || unpaid !== null}>
@@ -661,8 +668,7 @@
 
     <section class="cart-screen__section" aria-labelledby="{uid}-pay">
       <SectionTitle id="{uid}-pay" label={O.payTitle} />
-      <p class="visually-hidden" role="status">{pickAsked}</p>
-      <div class="cart-screen__pay" inert={working} bind:this={payBox}>
+      <div class="cart-screen__pay" inert={working}>
         {#if store.bankFallback && way.kind === 'stripe'}<BankFallback />{/if}
         <PayChoices
           {rules}
@@ -674,7 +680,7 @@
           labelledby="{uid}-pay"
           onpick={pickChoice}
           focusCard={form.toCard}
-          keptCard={keptCard !== null}
+          keptCard={keeps && store.savedCard !== null}
         >
           {#snippet panel(at: PayCard)}
             {#if at === 'bizum'}<BizumPanel {form} busy={working} onsubmit={() => void order()} />{/if}
@@ -719,11 +725,12 @@
       gap: var(--space-2);
     }
 
-    /* Under the lines: the total (the sections' weight), «IVA inclòs» quieter under it (4 Dec, the user: "iva inclos, i
-       preffer it has lower visual hyerarchy than the title total"), and «Qui ven i condicions». */
+    /* Under the lines (D632, comandes c10bae0; the user: the old block had poor hierarchy and took room): one line,
+       «Total» with «IVA inclòs, 0,23 €» small beside it and the amount large on the right; then the small print, 13 px
+       in the muted colour (no right of withdrawal, who sells), and its two links. No box. */
     .cart-screen__summary {
       display: grid;
-      gap: 2px;
+      gap: var(--space-1);
       padding-inline: var(--space-3);
     }
 
@@ -736,21 +743,42 @@
     }
 
     .cart-screen__total-label {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--space-2);
       font-family: var(--font-body);
       font-size: 1.125rem;
       font-weight: 900;
     }
 
     .cart-screen__vat {
-      margin: 0;
       color: var(--color-text-muted);
-      font-size: var(--text-sm);
+      font-size: 0.8125rem;
       font-weight: 700;
     }
 
-    .cart-screen__summary :global(.sale-info) {
-      justify-self: start;
-      margin-inline-start: calc(-1 * var(--space-3));
+    .cart-screen__small {
+      display: grid;
+      gap: 2px;
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    /* The links: 13 px, their 48 px targets reaching into the gaps (TextLink's own inset pulled back at the start). */
+    .cart-screen__links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-2);
+      margin: calc(-1 * var(--space-2)) 0 0 calc(-1 * var(--space-3));
+    }
+
+    .cart-screen__links :global(.text-link) {
+      font-size: 0.8125rem;
     }
 
     .cart-screen__empty {

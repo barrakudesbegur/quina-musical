@@ -232,10 +232,14 @@ export const LINE_ICONS = {
    */
   'bizum-symbol': [{ d: BIZUM_SYMBOL, part: 'solid', transform: 'translate(3.62 1) scale(0.44)' }],
   /**
-   * A banknote with a coin in front of it, the note cut where the coin passes («Com pagues?»'s «Efectiu»; 4 Dec, the
-   * user: the raised hand "looks like stop hand gesture").
+   * Two banknotes, one over the other, the front one with its round mark («Com pagues?»'s «Efectiu»). comandes's drawing
+   * (c10bae0; D632), with room between its parts; it replaced the note cut by a coin.
    */
-  'banknote-coin': [behind(roundRect(2.5, 5, 15.5, 10, 2)), behind(circle(10.25, 10, 2.2)), circle(17, 15.5, 4.5), 'M17 13.3v4.4'],
+  banknotes: [
+    'M6 4h13.5A2.5 2.5 0 0 1 22 6.5V15',
+    'M4.5 8h11A2.5 2.5 0 0 1 18 10.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 2 17.5v-7A2.5 2.5 0 0 1 4.5 8z',
+    'M10 16a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  ],
   /**
    * A tray carried on an open hand («Te la portem»; the user picked round 3's R3-S1, 4 Dec, "but make the serve hand
    * less long"): two speed lines; a pint (three bumps of foam over a glass narrowing to its foot, the beer solid inside a

@@ -22,7 +22,7 @@
   import { collectedWhereTheyAre, formatBizumPhone, openUnpaidBalances, type Order, type PaymentChoice, type SentHandoverPayment } from '../../../../packages/comandes/index.ts';
   import { bankLock, payAction, payFirstNote, payOptions, payTroubleText } from '../logic/checkout.ts';
   import { asksCash, cashFrom, cashPayment, handoverPaymentOf, NO_CASH, type CashCount } from '../logic/handover-payment.ts';
-  import { keepsCards, keptCardShort, payWay, type BankView } from '../logic/bank-pay.ts';
+  import { keepsCards, keptCardSpoken, payWay, type BankView } from '../logic/bank-pay.ts';
   import { isLater, shownChoice, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { BizumForm } from '../pay/bizum-form.svelte.ts';
@@ -203,7 +203,7 @@
       page: 'order',
       handover,
       again: waiting !== null ? 'resend' : view === null ? null : 'retry',
-      kept: keptCard === null ? null : keptCardShort(keptCard),
+      kept: keptCard === null ? null : keptCardSpoken(keptCard),
     }),
   );
   const showCard = $derived(way.kind === 'stripe' && payment === 'payNow' && method === 'card');
@@ -289,7 +289,7 @@
       onpick={pick}
       {panel}
       focusCard={form.toCard}
-      keptCard={keptCard !== null}
+      keptCard={keeps && store.savedCard !== null}
     />
     <!-- Nothing picked yet (the wallets still answering, whose elements live in the pay area): the area waits here. -->
     {#if picked === null && awaiting}{@render area()}{/if}

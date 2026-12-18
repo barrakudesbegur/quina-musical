@@ -28,6 +28,20 @@
   });
 
   const documents = $derived(store.legal?.documents ?? []);
+
+  // Opened from the Cistella's «Política de privadesa» or «Qui ven» (D632): that document at the top, once it's here.
+  let body: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    const at = store.legalAt;
+    if (at === null || documents.length === 0 || body === undefined) return;
+    const section = body.querySelector<HTMLElement>(`[data-document="${at}"]`);
+    // The drawer may still be sliding in: scroll its own scroller by the gap between the two, which the slide moves
+    // alike (scrollIntoView would aim at where the section is mid-slide).
+    let scroller: HTMLElement | null = body.parentElement;
+    while (scroller !== null && !/auto|scroll/u.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (section !== null && scroller !== null) scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    store.legalAt = null;
+  });
   /** A link that leaves the app (https or http): a new tab; mailto and tel open the phone's apps in place. */
   const outside = (href: string): boolean => /^https?:/u.test(href);
 </script>
@@ -45,7 +59,7 @@
 {/snippet}
 
 <Drawer name="legal" title={O.legalTitle} {onclose}>
-  <div class="legal" data-testid="legal">
+  <div class="legal" data-testid="legal" bind:this={body}>
     {#if store.legal === null}
       {#if store.legalStatus === 'error'}
         <div class="legal__error">

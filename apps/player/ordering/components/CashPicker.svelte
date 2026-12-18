@@ -1,8 +1,12 @@
 <script lang="ts">
   // «Amb què pagaràs?» («Opcional»; 18 Dec, comandes 142fbdc, both apps; UX.md § 4.5, § 4.7;
-  // logic/handover-payment.ts): in «Efectiu»'s panel, in the Cistella and on a cash order's page until it's paid. One
-  // tile per note (5, 10, 20, 50 €, long) and per coin (0,50, 1, 2 €, round), then «Ho tinc just»: a tap adds one, «×2»
-  // inside the tile; a small «−» on its corner takes one back (a 44 px target). One line under them: why it's asked
+  // logic/handover-payment.ts): in «Efectiu»'s panel, in the Cistella and on a cash order's page until it's paid. The
+  // drawing is the button, with no tile round it (D632, comandes c10bae0; the user, 18 Dec): the notes (5, 10, 20, 50 €)
+  // as 2:1 rounded rectangles in the ECB's colours (grey, red, blue, orange) with a light frame inside, a round window
+  // on the right and the value in white; the coins (0,50, 1, 2 €) as 48 px circles, gold and silver as each euro coin
+  // is, the value in dark ink. Plain shapes, never a picture of a real note (Decision ECB/2013/10). Then «Ho tinc
+  // just». A tap adds one: «×2» on a badge at its top right, a small «−» at its top left takes one back (a 44 px
+  // target), and the drawing wears the gold ring. One line under them: why it's asked
   // («Així et portem el canvi.»), then the change: «Portes 40 €: et tornem 7,50 €», «Just, sense canvi», «Falten 2,50 €»
   // (in the warning colour). Nothing is picked first; empty is fine. Only the total goes (`cashCents`); the order page
   // saves it 700 ms after the last tap (`onchange` gives every change at once, the caller decides when to send):
@@ -45,20 +49,23 @@
 {#snippet tile(piece: CashPiece)}
   {@const n = count.exact ? 0 : (count.counts[piece] ?? 0)}
   {@const amount = cashAmount(piece)}
-  <div class="cash-picker__slot" data-kind={isNote(piece) ? 'note' : 'coin'} data-piece={piece}>
+  {@const note = isNote(piece)}
+  <div class="cash-picker__slot" data-kind={note ? 'note' : 'coin'} data-piece={piece} data-count={n > 0 ? n : undefined}>
     <button
       type="button"
-      class="cash-picker__tile ds-pushable"
+      class="cash-picker__piece"
       aria-label={O.cashAdd(amount, n)}
       data-touch="tab"
-      data-count={n > 0 ? n : undefined}
       onclick={() => {
         add(piece);
       }}
     >
-      <span class="cash-picker__face ds-piece">{amount}{#if n > 0}<span class="cash-picker__count" aria-hidden="true">×{n}</span>{/if}</span>
+      <span class="cash-picker__art" aria-hidden="true">
+        {#if note}<span class="cash-picker__value">{String(piece / 100)}</span><span class="cash-picker__euro">€</span>{:else}{amount}{/if}
+      </span>
     </button>
     {#if n > 0}
+      <span class="cash-picker__count" aria-hidden="true">×{n}</span>
       <button
         type="button"
         class="cash-picker__less"
@@ -104,13 +111,13 @@
     .cash-picker__tiles {
       display: grid;
       gap: var(--space-3);
-      padding-top: var(--space-2);
+      padding-top: var(--space-3);
     }
 
-    /* The notes in one row of four, the coins round beside «Ho tinc just». */
+    /* The notes in one row of four, the coins beside «Ho tinc just». */
     .cash-picker__row {
       display: grid;
-      gap: var(--space-2);
+      gap: var(--space-3);
       align-items: center;
     }
 
@@ -118,18 +125,147 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
+    /* Room for the coins' badges, which sit over their top edge. */
     .cash-picker__row--coins {
       grid-template-columns: repeat(3, auto) minmax(0, 1fr);
+      margin-block-start: var(--space-1);
     }
 
     .cash-picker__slot {
       position: relative;
       display: grid;
+      justify-items: center;
     }
 
-    .cash-picker__tile,
+    /* The drawing is the button: no tile round it. */
+    .cash-picker__piece {
+      display: grid;
+      place-items: center;
+      inline-size: 100%;
+      min-block-size: 44px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .cash-picker__piece:focus-visible {
+      outline: none;
+    }
+
+    .cash-picker__piece:focus-visible .cash-picker__art {
+      outline: 3px solid var(--color-focus);
+      outline-offset: 3px;
+    }
+
+    .cash-picker__art {
+      position: relative;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      box-shadow: 0 2px 0 rgb(10 14 38 / 0.45);
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    /* Some of it said: the gold ring. */
+    .cash-picker__slot[data-count] .cash-picker__art {
+      outline: 2.5px solid var(--color-gold);
+      outline-offset: 2px;
+    }
+
+    /* A note: its colour, a frame inside its edge, a round window on the right, its value in white. */
+    .cash-picker__slot[data-kind='note'] .cash-picker__art {
+      gap: 1px;
+      inline-size: 100%;
+      max-inline-size: 5.5rem;
+      aspect-ratio: 2 / 1;
+      box-sizing: border-box;
+      padding-inline-start: 9px;
+      border-radius: 6px;
+      background: var(--note);
+      color: #fff;
+    }
+
+    .cash-picker__slot[data-kind='note'] .cash-picker__art::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border: 1.5px solid rgb(255 255 255 / 0.35);
+      border-radius: 4px;
+    }
+
+    .cash-picker__slot[data-kind='note'] .cash-picker__art::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-end: 9%;
+      inline-size: 30%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: rgb(255 255 255 / 0.24);
+      translate: 0 -50%;
+    }
+
+    .cash-picker__value {
+      position: relative;
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .cash-picker__euro {
+      position: relative;
+      font-size: 0.8125rem;
+    }
+
+    /* The ECB's colours, the same whatever the theme. */
+    [data-piece='500'] {
+      --note: #6e7681;
+    }
+
+    [data-piece='1000'] {
+      --note: #c8424f;
+    }
+
+    [data-piece='2000'] {
+      --note: #2e66b8;
+    }
+
+    [data-piece='5000'] {
+      --note: #d2691a;
+    }
+
+    /* A coin: round, gold and silver as each euro coin is, its value in dark ink. */
+    .cash-picker__slot[data-kind='coin'] .cash-picker__art {
+      justify-content: center;
+      inline-size: 48px;
+      block-size: 48px;
+      border-radius: 50%;
+      box-shadow:
+        0 2px 0 rgb(10 14 38 / 0.45),
+        inset 0 -2px 0 rgb(59 45 11 / 0.18);
+      color: #3b2d0b;
+      font-size: 0.75rem;
+    }
+
+    [data-piece='200'] .cash-picker__art {
+      background: radial-gradient(circle, #e0b64a 0 55%, #c9ccd3 57% 100%);
+    }
+
+    [data-piece='100'] .cash-picker__art {
+      background: radial-gradient(circle, #c9ccd3 0 55%, #e0b64a 57% 100%);
+    }
+
+    [data-piece='50'] .cash-picker__art {
+      background: radial-gradient(circle, #e0b64a 0 78%, color-mix(in srgb, #e0b64a 80%, #3b2d0b) 80% 84%, #e0b64a 86% 100%);
+    }
+
+    /* «Ho tinc just»: a chip-sized piece, gold when said. */
     .cash-picker__exact {
       display: grid;
+      justify-self: end;
       padding: 0;
       border: 0;
       background: none;
@@ -142,66 +278,36 @@
       display: grid;
       place-items: center;
       min-height: 3rem;
-      padding-inline: var(--space-1);
+      padding-inline: var(--space-3);
       --ds-edge-color: var(--color-navy-edge);
-      background: var(--color-navy);
+      background: var(--color-panel-raised);
       color: var(--color-snow);
       font-family: var(--font-body);
-      font-size: 1rem;
+      font-size: 0.875rem;
       font-weight: 900;
       white-space: nowrap;
       transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
     }
 
-    /* A coin: a round tile, as a coin. */
-    .cash-picker__slot[data-kind='coin'] {
-      --ds-radius: 50%;
-    }
-
-    .cash-picker__slot[data-kind='coin'] .cash-picker__face {
-      inline-size: 3.25rem;
-      block-size: 3.25rem;
-      padding: 0;
-      font-size: 0.875rem;
-    }
-
-    /* Some of it said: the DS's "chosen" gold, as a picked card. */
-    .cash-picker__tile[data-count] > .cash-picker__face,
     .cash-picker__exact[aria-pressed='true'] > .cash-picker__face {
       --ds-edge-color: var(--color-gold-edge);
       background: var(--color-gold);
       color: var(--color-ink);
     }
 
-    .cash-picker__exact {
-      justify-self: end;
-    }
-
-    .cash-picker__exact > .cash-picker__face {
-      padding-inline: var(--space-3);
-      font-size: 0.875rem;
-    }
-
-    /* «×2» inside the tile, beside its value. */
+    /* «×2»: a gold badge at the piece's top right. */
     .cash-picker__count {
-      margin-inline-start: 0.25em;
-      font-size: 0.8125em;
+      position: absolute;
+      inset-block-start: -0.5rem;
+      inset-inline-end: -0.25rem;
+      padding: 0.125rem 0.4375rem;
+      border-radius: 999px;
+      background: var(--color-gold);
+      color: var(--color-ink);
+      font-size: 0.75rem;
       font-weight: 900;
-    }
-
-    .cash-picker__face:has(.cash-picker__count) {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .cash-picker__slot[data-kind='coin'] .cash-picker__face:has(.cash-picker__count) {
-      flex-direction: column;
-      line-height: 1.05;
-    }
-
-    .cash-picker__slot[data-kind='coin'] .cash-picker__count {
-      margin: 0;
+      line-height: 1.2;
+      pointer-events: none;
     }
 
     .cash-picker__title {
@@ -223,11 +329,11 @@
       font-weight: 800;
     }
 
-    /* «−»: a small round button on the tile's lower corner, still a 44 px target round it. */
+    /* «−»: a small round button at the piece's top left, still a 44 px target round it. */
     .cash-picker__less {
       position: absolute;
-      inset-block-end: -0.625rem;
-      inset-inline-start: -0.5rem;
+      inset-block-start: -0.625rem;
+      inset-inline-start: -0.25rem;
       display: grid;
       place-items: center;
       inline-size: 1.5rem;

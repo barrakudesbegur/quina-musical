@@ -266,9 +266,10 @@ export function minutesToSay(seconds: number): number | null {
 // ---- the number kept on the phone ------------------------------------------------------------------------------------
 
 /**
- * How long the phone keeps the Bizum number once Bizum has seen it (`sent` or `redirect`): the night, so the next round
- * is one tap. Said next to the field, with «Oblida'l» (comandes's rule: a preference kept a few hours, never sent
- * anywhere but to pay).
+ * The longest the phone keeps the Bizum number once Bizum has seen it (`sent` or `redirect`): the night, so the next
+ * round is one tap. It's what the player typed, kept to pay again, so it needs no consent or notice for a few hours
+ * (comandes c10bae0, D632: Article 29 Working Party, Opinion 04/2012; the privacy notice says it); a bin on the kept
+ * number's row forgets it, and it's never sent anywhere but to pay.
  */
 export const PHONE_KEEP_MS = 12 * 60 * 60_000;
 
@@ -276,12 +277,25 @@ export interface KeptPhone {
   /** E.164 (packages/comandes `bizumPhone`). */
   readonly phone: string;
   readonly atMs: number;
+  /** Kept until then (`phoneKeptUntil`); absent on a number kept before D632: `atMs` + 12 h. */
+  readonly untilMs?: number;
 }
 
-/** The number kept, while it's fresh (12 h; a clock set back counts as stale). */
+/**
+ * Until when a number kept now is kept (comandes c10bae0 `rememberUntil`): the event's end (`endsAt`) when that comes
+ * sooner than 12 h, else 12 h on.
+ */
+export function phoneKeptUntil(nowMs: number, endsAt: string | undefined): number {
+  const cap = nowMs + PHONE_KEEP_MS;
+  const end = endsAt === undefined ? Number.NaN : Date.parse(endsAt);
+  return Number.isFinite(end) && end > nowMs && end < cap ? end : cap;
+}
+
+/** The number kept, while it's fresh (until its `untilMs`, 12 h at most; a clock set back counts as stale). */
 export function freshPhone(kept: KeptPhone | null, nowMs: number): string | null {
-  if (kept === null || nowMs < kept.atMs || nowMs - kept.atMs > PHONE_KEEP_MS) return null;
-  return kept.phone;
+  if (kept === null || nowMs < kept.atMs) return null;
+  const until = Math.min(kept.untilMs ?? Number.POSITIVE_INFINITY, kept.atMs + PHONE_KEEP_MS);
+  return nowMs > until ? null : kept.phone;
 }
 
 // ---- the card kept at the bank (pay-by-reference) --------------------------------------------------------------------
@@ -309,6 +323,29 @@ function lastFour(card: Pick<SavedCard, 'last4'>): string | null {
 }
 
 /**
+ * The card kept as a screen reader hears it, and after the order button's words (D632, comandes c10bae0: the button
+ * shows only «Demanar i pagar 2,50 €»): «la targeta acabada en 1234», else «la Visa», else «la targeta desada».
+ */
+export function keptCardSpoken(card: Pick<SavedCard, 'brand' | 'last4'>): string {
+  const last = lastFour(card);
+  return last === null ? keptCardShort(card) : `la targeta acabada en ${last}`;
+}
+
+/** The kept card's row (D632): «···1234» beside its brand's picture, else the brand, else «Targeta desada»; spoken «Visa acabada en 1234». */
+export function keptCardTitle(card: Pick<SavedCard, 'brand' | 'last4'>): { readonly shown: string; readonly spoken: string } {
+  const last = lastFour(card);
+  const brand = card.brand === undefined ? undefined : BRAND_NAMES[card.brand];
+  const named = brand ?? 'Targeta desada';
+  return last === null ? { shown: named, spoken: named } : { shown: `···${last}`, spoken: `${brand ?? 'Targeta'} acabada en ${last}` };
+}
+
+/** Its last month as the card shows it: `2029-12` is «12/29» (null when comandes sent something else). */
+export function keptCardExpiry(expiry: string): string | null {
+  const match = /^(\d{4})-(\d{2})$/u.exec(expiry);
+  return match === null ? null : `${match[2] ?? ''}/${(match[1] ?? '').slice(-2)}`;
+}
+
+/**
  * The card kept, short, for the button's «amb …» («12,50 € amb ···1234»): its last digits, else its brand («la Visa»),
  * else «la targeta desada» (comandes's words).
  */
@@ -317,12 +354,6 @@ export function keptCardShort(card: Pick<SavedCard, 'brand' | 'last4'>): string 
   if (last !== null) return `···${last}`;
   const brand = card.brand === undefined ? undefined : BRAND_NAMES[card.brand];
   return brand === undefined ? 'la targeta desada' : `la ${brand}`;
-}
-
-/** The card kept, whole, for «Paga amb …»: «la targeta ···1234», else «la Visa», else «la targeta desada». */
-export function keptCardName(card: Pick<SavedCard, 'brand' | 'last4'>): string {
-  const last = lastFour(card);
-  return last === null ? keptCardShort(card) : `la targeta ···${last}`;
 }
 
 /** What 3-D Secure asks of the player's own browser (comandes's `BrowserInfo`), read where the player pays. */

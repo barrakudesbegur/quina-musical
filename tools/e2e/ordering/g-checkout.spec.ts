@@ -95,12 +95,9 @@ async function openCistella(page: Page, seed: Seed): Promise<void> {
     if (variant === undefined) throw new Error(`${wanted.name} has no variant`);
     return { id: `line-${String(i)}`, menuEntryId: entry.id, variantId: variant.id, optionIds: [], quantity: wanted.quantity, note: null, seenUnitCents: variant.priceCents };
   });
-  // A phone that has paid with Apple Pay before (D632: a first order starts on «Com pagues?»'s first step, r-redsys's
-  // test): the Cistella opens on its first wallet that works here, else «Targeta».
   const ordering = {
     v: 1,
     checkout: { handover: seed.handover ?? 'delivery', name: seed.name ?? '' },
-    payChoice: 'applePay',
     events: { [mockInfo.eventId]: { customer: null, cart, attempt: null, awaiting: null, usedAtMs: 1 } },
   };
   const player = { v: 1, edition: '26', cards: [], sounds: null, araView: null, tilesTaught: null, gameId: null, table: seed.table === undefined ? 'k7m2q' : seed.table, place: null };
@@ -202,7 +199,7 @@ const WALLET_NAMES = ['Apple Pay', 'Google Pay'];
 const methodCard = (page: Page, label: string) =>
   WALLET_NAMES.includes(label)
     ? page.getByTestId('pay-panel').locator('.choice-chips').getByRole('radio', { name: label, exact: true })
-    : page.getByTestId('pay-choices').locator('.choice-cards').getByRole('radio', { name: label, exact: true });
+    : page.getByTestId('pay-choices').locator('.pay-choices__ways').getByRole('radio', { name: label, exact: true });
 /** On Stripe, «Targeta»'s panel: the card form's chip beside the wallets'. */
 const cardChip = (page: Page) => page.getByTestId('pay-panel').locator('.choice-chips').getByRole('radio', { name: 'Targeta', exact: true });
 /** «Com pagues?»'s cards as their names (a brand's mark's card is named by its label; the others by their words). */
@@ -210,7 +207,7 @@ const payOptionsShown = (page: Page) =>
   page
     .getByTestId('cart-screen')
     .getByTestId('pay-choices')
-    .locator('.choice-cards')
+    .locator('.pay-choices__ways')
     .getByRole('radio')
     .evaluateAll((radios) => radios.map((radio) => radio.getAttribute('aria-label') ?? radio.textContent.trim()));
 /** Tap an option of «Com pagues?» (its card: the radio itself lies invisible under it). */
