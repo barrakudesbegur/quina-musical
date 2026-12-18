@@ -86,13 +86,17 @@ test('rows to come: "~" from the latest real moment, at the plan\'s pace, never 
 test('the night starting late: the opening is due now, Quina 1 after it, and every row after it moves', () => {
   const rows = timelineOf(DOORS, state(BEFORE), T + 12 * MIN);
   assert.deepEqual(times(rows).slice(0, 4), [
-    ['doors', T - 30 * MIN, true],
+    ['doors', T - 30 * MIN, false],
     ['opening', T + 12 * MIN, true],
     ['round:1', T + (12 + OPENING_MINUTES) * MIN, true],
     ['throw:1', T + (12 + OPENING_MINUTES + 20) * MIN, true],
   ]);
   assert.deepEqual(times(timelineOf(DOORS, state(BEFORE), T - 40 * MIN)).slice(1, 3), [['opening', T, true], ['round:1', T + OPENING_MINUTES * MIN, true]], 'on time: the plan\'s start, then the opening\'s minutes');
   assert.equal(timelineOf(PLAIN, state(BEFORE), T).find((r) => r.kind === 'opening')?.atMs, null, 'no planned start: no time');
+  // The user, 18 Dec: "the times that are in the past should not have «~»": the doors' time once it's past.
+  const doors = (nowMs: number) => timelineOf(DOORS, state(BEFORE), nowMs).find((r) => r.kind === 'doors');
+  assert.equal(doors(T - 31 * MIN)?.predicted, true, 'the doors still to come: "~"');
+  assert.equal(doors(T - 30 * MIN)?.predicted, false, 'the doors now or past: no "~", even before the opening');
 });
 
 test('the opening going on («Començar la nit»): its real time and «Ara»; Quina 1 comes after it', () => {

@@ -19,7 +19,8 @@
 //   The engine counts the night from the coming round's Shuffle, so the opening still to come is added to its end.
 //   Without `gameEndMs` (an older cloud, no laptop yet), the plan's `roundMinutes`. «Fi» is always the walk's end, so
 //   the rows and «Fi» tell one story even when the cloud's end is out of range.
-// The doors' row keeps the plan's time (the show doesn't record when the doors open): "~" until the opening began.
+// The doors' row keeps the plan's time (the show doesn't record when the doors open): "~" while it's still to come, none
+// once it's past or the opening began ("the times that are in the past should not have «~»", the user, 18 Dec 2026).
 // Pure: the cloud's clock comes in as `nowMs`.
 import type { PublicPlan } from '../../../packages/ui/plan.ts';
 import { breakMinutes } from '../../../packages/ui/plan.ts';
@@ -140,7 +141,7 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
   const doorsAtMs = schedule?.doorsAtMs;
   if (doorsAtMs != null) {
     const done = openingState !== 'next' || played.size > 0;
-    rows.push({ kind: 'doors', state: done ? 'done' : 'next', atMs: doorsAtMs, predicted: !done });
+    rows.push({ kind: 'doors', state: done ? 'done' : 'next', atMs: doorsAtMs, predicted: !done && nowMs < doorsAtMs });
   }
   // A real time once it began (none from an older cloud).
   rows.push({ kind: 'opening', state: openingState, atMs: openingReal ?? openingDue, predicted: openingReal === null && openingDue !== null });
