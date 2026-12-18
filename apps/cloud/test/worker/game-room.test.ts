@@ -268,8 +268,10 @@ describe('the laptop and the phones', () => {
     await upload(client, 'g-songs', game.entries.slice(0, firstLanding + 1));
     const stub = roomOf(env);
     const queued = () => runInDurableObject(stub, (_room: GameRoom, state) => state.storage.sql.exec('SELECT seq, cursor FROM song_push_queue').toArray());
-    // No phone has turned them on here: the drain finds nobody and the landing leaves the queue.
-    for (let i = 0; i < 50 && (await queued()).length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+    // No phone has turned them on here: the drain finds nobody and the landing leaves the queue. The upload's drain is
+    // under way or done by its ack; drain() during one waits for it (song-pushes.ts), so this awaits it whatever the
+    // machine's speed (a 1 s poll here could end first on a busy one).
+    await runInDurableObject(stub, (room: GameRoom) => (room as unknown as { songPushes: { drain(): Promise<void> } }).songPushes.drain());
     expect(await queued()).toEqual([]);
     // A landing left in the queue (the room restarted mid-drain) is pushed by the next alarm's drain.
     await runInDurableObject(stub, (_room: GameRoom, state) => {

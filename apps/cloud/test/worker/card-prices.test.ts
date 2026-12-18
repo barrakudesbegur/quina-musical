@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readCardPrices, type CardPrices } from '@quina/protocol';
 import type { Menu, MenuEntry } from '../../../../packages/comandes/index.ts';
 import { IDS, MENU, ORDERING_LINK } from '../support/night-plan.ts';
+import { SharedReads } from '../../src/ordering/shared-read.ts';
 import { BASE } from './clients.ts';
 
 const URL_ = `${BASE}/card-prices.json`;
@@ -18,8 +19,15 @@ const setRow = (json: unknown) =>
     .run();
 const dropCache = () => caches.default.delete(new Request(URL_));
 
-/** comandes's menu as the fake answers it, and how many times it was asked; `status` other than 200 fails it. */
-const comandes = { menu: MENU as Menu, status: 200, asked: 0, takesMs: 0 };
+/**
+ * comandes's menu as the fake answers it, and how many times it was asked; `status` other than 200 fails it. With
+ * `holdUntil` n, comandes answers only once n asks have reached the shared read (shared-read.ts), the first reading and
+ * the rest waiting for it: a room asking at once, however slowly the machine lets their requests in. (A fixed delay
+ * instead let a late ask on a busy machine find the read over and read again, the gate of 18 Dec 2026.)
+ */
+const comandes = { menu: MENU as Menu, status: 200, asked: 0, holdUntil: 0 };
+/** The asks that have reached the shared read, and the release of a held answer once they are `holdUntil`. */
+const atRead = { count: 0, allIn: Promise.resolve(), release: (): void => undefined };
 
 /** The menu with one entry changed. */
 const withEntry = (id: string, change: (e: MenuEntry) => MenuEntry): Menu => ({ ...MENU, entries: MENU.entries.map((e) => (e.id === id ? change(e) : e)) });
@@ -28,7 +36,19 @@ beforeEach(() => {
   comandes.menu = MENU;
   comandes.status = 200;
   comandes.asked = 0;
-  comandes.takesMs = 0;
+  comandes.holdUntil = 0;
+  atRead.count = 0;
+  atRead.allIn = new Promise((resolve) => {
+    atRead.release = resolve;
+  });
+  // The Worker runs in this isolate (SELF), so its SharedReads are this module's: count each ask as it joins or starts
+  // the read (get registers it before its first await), and release the held answer when the room is all in.
+  const get = SharedReads.prototype.get;
+  vi.spyOn(SharedReads.prototype, 'get').mockImplementation(function (this: SharedReads, ...args: Parameters<SharedReads['get']>) {
+    const answer = get.apply(this, args);
+    if (++atRead.count === comandes.holdUntil) atRead.release();
+    return answer;
+  });
   const realFetch = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -37,7 +57,7 @@ beforeEach(() => {
     comandes.asked++;
     expect(url.pathname).toBe(`/v1/events/${IDS.assaig}/menu`);
     expect(request.headers.get('comandes-client')).toBe(IDS.clientKey);
-    if (comandes.takesMs > 0) await new Promise((resolve) => setTimeout(resolve, comandes.takesMs));
+    if (comandes.holdUntil > 0) await atRead.allIn;
     return comandes.status === 200 ? Response.json(comandes.menu) : Response.json({ type: 'about:blank', title: 'down', status: comandes.status }, { status: comandes.status });
   });
 });
@@ -103,7 +123,7 @@ describe('GET /card-prices.json, from comandes', () => {
 
   it('a room asking at once, with nothing at the edge: comandes is asked once and everyone gets its price', async () => {
     await setRow(ON);
-    comandes.takesMs = 100;
+    comandes.holdUntil = 60;
     const room = await Promise.all(Array.from({ length: 60 }, () => prices()));
     expect(room.every((r) => r.status === 200 && r.body?.linked === true && r.body.prices.normal === 1500)).toBe(true);
     expect(comandes.asked).toBe(1);
@@ -111,7 +131,7 @@ describe('GET /card-prices.json, from comandes', () => {
 
   it('a room asking at once while comandes is down: no price for anyone, nothing kept, and the next ask reads again', async () => {
     await setRow(ON);
-    comandes.takesMs = 100;
+    comandes.holdUntil = 20;
     comandes.status = 503;
     const room = await Promise.all(Array.from({ length: 20 }, () => prices()));
     expect(room.every((r) => r.status === 502 && r.headers.get('cache-control') === 'no-store')).toBe(true);
