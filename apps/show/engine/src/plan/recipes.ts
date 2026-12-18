@@ -228,6 +228,16 @@ export const EXITS = {
 export type LandingArgs = Pick<BuildArgs, 'T' | 'pickupAt' | 'gapStart' | 'bStart' | 'teaseFrom' | 'tease' | 'teaseStems' | 'gB' | 'phase' | 'landing'>;
 
 /**
+ * B's own mix taking over from its stretched layer (R8, D10, D16): silent from its start, up over
+ * LAYERING.handoverSec into the pickup. A hook whose pickup is the file's first moment leaves no room for the declick,
+ * so B starts on the pickup itself: it is silenced where the handover starts, never after it (it was left silent).
+ */
+function handoverB(bStart: number, pickupAt: number): PlanEvent[] {
+  const from = pickupAt - LAYERING.handoverSec;
+  return [set('B.gain', Math.min(bStart, from), SILENT), ramp('B.gain', from, pickupAt, SILENT, 1, 'lin')];
+}
+
+/**
  * The Tease and B's entry, then the impact. A stem Tease plays from `teaseFrom` (B's own clock, apart from its
  * main source), a low-passed one plays B itself from `bStart`. B opens on its pickup (a 4 ms declick), or with
  * D14's tape landing it powers up from `bStart` (inside the gap): −12 dB and low-passed at 800 Hz while its rate
@@ -773,8 +783,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
       events.push(synth('riser', { t0: Math.max(blend.at, T - 2 * barA), t1: gapStart, fromHz: 800, toHz: 9000, fromDb: loud - 24, toDb: loud, tone: riserTone(x) }));
       events.push(...swellLayer(landing, gapStart - Math.min(barA, 2 * beatA), gapStart, loud - 1));
       // B's own mix takes over from the stretched layer on the pickup, then the impact.
-      events.push(set('B.gain', bStart, SILENT));
-      events.push(ramp('B.gain', pickupAt - LAYERING.handoverSec, pickupAt, SILENT, 1, 'lin'));
+      events.push(...handoverB(bStart, pickupAt));
       events.push(...impactLayer({ T, phase, landing }));
       return { events, aStopAt: out.aStopAt, variant: { kind, bars: blend.bars, bass: Boolean(parts.bass) } };
     },
@@ -994,8 +1003,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
       const loud = riserLoud(phase, { early: -12, mid: -10, late: -8, final: -6 });
       events.push(synth('riser', { t0: Math.max(L, T - 2 * barA), t1: gapStart, fromHz: 800, toHz: 9000, fromDb: loud - 24, toDb: loud, tone: riserTone(x) }));
       events.push(...swellLayer(landing, gapStart - Math.min(barA, 2 * beatA), gapStart, loud - 1));
-      events.push(set('B.gain', bStart, SILENT));
-      events.push(ramp('B.gain', pickupAt - LAYERING.handoverSec, pickupAt, SILENT, 1, 'lin'));
+      events.push(...handoverB(bStart, pickupAt));
       events.push(...impactLayer({ T, phase, landing }));
       return { events, aStopAt, variant: { kind, bars: n, juggle, bass } };
     },
@@ -1195,8 +1203,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
       events.push(synth('riser', { t0: Math.max(L, T - 2 * barA), t1: gapStart, fromHz: 800, toHz: 9000, fromDb: loud - 24, toDb: loud, tone: riserTone(x) }));
       events.push(...swellLayer(landing, gapStart - Math.min(barA, 2 * beatA), gapStart, loud - 1));
       // B's own mix takes over from its stretched voice on the pickup, then the impact.
-      events.push(set('B.gain', bStart, SILENT));
-      events.push(ramp('B.gain', pickupAt - LAYERING.handoverSec, pickupAt, SILENT, 1, 'lin'));
+      events.push(...handoverB(bStart, pickupAt));
       events.push(...impactLayer({ T, phase, landing }));
       return { events, aStopAt: exit.aStopAt, variant: { kind, bars: i - swapAt.index } };
     },

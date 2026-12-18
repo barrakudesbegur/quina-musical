@@ -686,11 +686,12 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   let usesBSignature = Boolean(built.usesBSignature);
 
   // A one-beat chop or scratch of B's first syllable in an S1 gap of at least a beat, after a move that leaves its
-  // gap silent (not with the tape start or the pre-verb, which live in the gap too).
+  // gap silent (not with the tape start or the pre-verb, which live in the gap too). A forced Ghost Tease (D9) keeps B's
+  // voice for itself: no chop or scratch is drawn then, so a lucky draw can't crowd it out.
   let gapUsed = false;
   if (tl && recipe.shape === 'S1' && recipe.gapHost && caps.chop && landing.style !== 'tape' && landing.style !== 'preverb' &&
     gapBeats >= MOVES.gapLayer.minGapBeats - 1e-9) {
-    const kind = force?.gapLayer ?? (rng() < MOVES.gapLayer.chance[phase.name] ? weightedPick(MOVES.gapLayer.kinds, rng) : null);
+    const kind = force?.gapLayer ?? (force?.ghost ? null : rng() < MOVES.gapLayer.chance[phase.name] ? weightedPick(MOVES.gapLayer.kinds, rng) : null);
     const chop = caps.chop;
     const layer = kind === 'chop'
       ? gapChopSlices({ source: chop, pickupAt, gB, phase: phase.name, signatureDb: phase.signatureDb, rng })
