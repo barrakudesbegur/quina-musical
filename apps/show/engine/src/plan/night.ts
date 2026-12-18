@@ -257,7 +257,7 @@ export class NightLearner {
       if (r.winMs != null) stops.push(Math.min(night.stopsMaxSec, roundStops));
       if (r.breakStartMs != null && r.breakEndMs != null && !plan.isThrow(r.number)) {
         const countdown = (r.breakGuideEndMs ?? r.breakStartMs + 1000 * plan.plannedSec(r.number)) - r.breakStartMs;
-        breaks.push(clamp((r.breakEndMs - r.breakStartMs - countdown) / 1000, -countdown / 1000, 600));
+        breaks.push(clamp((r.breakEndMs - r.breakStartMs - countdown) / 1000, Math.max(-countdown / 1000, -night.breakOverMaxSec), night.breakOverMaxSec));
       }
     }
     const m = (sumWR + night.priorSongs * night.alignRatio) / (sumW + night.priorSongs);
@@ -328,6 +328,8 @@ export interface NightArgs {
   /** breaks[i]: the Break after rounds[i] (none after the last). In a Break, the current one is `now`'s, not here. */
   breaks: readonly (NightBreak | null)[];
   learned: NightLearned;
+  /** The night's first intro, the welcome (its own allowance, never learned): SCHEDULE.welcomeSec. */
+  welcomeSec?: number;
   /** The steer: 0 none, up to 1 as fast as the levers go, down to −1 as slow. */
   steer?: number;
   night?: NightConfig;
@@ -362,7 +364,9 @@ export function steerBreakSec(u: number, plannedSec: number, night: NightConfig 
 }
 
 /** The night from now, round by round, with the learned times and the steer `u`. */
-export function nightWalk({ nowMs, now, rounds, breaks, learned: L, steer: u = 0, night = NIGHT }: NightArgs): NightWalk {
+export function nightWalk({ nowMs, now, rounds, breaks, learned: L, welcomeSec = SCHEDULE.welcomeSec, steer: u = 0, night = NIGHT }: NightArgs): NightWalk {
+  /** A round's intro: the welcome for the night's first (round 1), else the learned one. */
+  const introOf = (r: NightRound) => (r.number === 1 ? welcomeSec : L.introSec);
   const f = steerFactor(u);
   let steerSongSec = 0;
   let breakDownSec = 0;
@@ -421,7 +425,7 @@ export function nightWalk({ nowMs, now, rounds, breaks, learned: L, steer: u = 0
       if (now.at !== 'intro') starts.push({ number: r0.number, startMs: introMs });
       const { total, firstGap } = rest(r0);
       // Its first landing: an intro's length after its start, and never sooner than a Spin from now.
-      const firstMs = Math.max(introMs + 1000 * L.introSec, nowMs + 1000 * firstGap);
+      const firstMs = Math.max(introMs + 1000 * introOf(r0), nowMs + 1000 * firstGap);
       roundEndMs = firstMs + 1000 * total;
       t = roundEndMs + 1000 * L.celebrationSec;
     }
@@ -431,7 +435,7 @@ export function nightWalk({ nowMs, now, rounds, breaks, learned: L, steer: u = 0
     if (b) t += 1000 * breakSec(b);
     const r = rounds[i]!;
     starts.push({ number: r.number, startMs: t });
-    t += 1000 * (L.introSec + rest(r).total + L.celebrationSec);
+    t += 1000 * (introOf(r) + rest(r).total + L.celebrationSec);
   }
   return { endMs: t, roundEndMs, starts, steerSongSec, breakDownSec, breakUpSec, nextBreakSec };
 }

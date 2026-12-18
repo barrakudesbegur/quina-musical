@@ -23,7 +23,7 @@ export function nightPlan2026(startAtMs: number, kinds: RoundKind[] = KINDS_2026
 
 /** What the presenters take, in s, by round (1-based) and kind; the defaults are about the config's allowances. */
 export interface NightScript {
-  /** From the round's intro to its Shuffle (the night's first: the welcome). */
+  /** From the round's intro to its Shuffle (the night's first, the welcome: 5 minutes by default, SCHEDULE.welcomeSec). */
   introSec?: (round: number, kind: RoundKind) => number;
   lineCheckSec?: (round: number) => number;
   lineCelebrationSec?: (round: number) => number;
@@ -102,7 +102,7 @@ export function runNight(h: Harness, plan: GamePlan, script: NightScript = {}, {
     const number = i + 1;
     const introMs = h.env.nowMs();
     h.send('roundIntro', { number, kind });
-    wait(script.introSec?.(number, kind) ?? 20);
+    wait(script.introSec?.(number, kind) ?? (number === 1 ? 300 : 20));
     h.send('newRound', { number, kind });
     run(() => h.show.scene === 'play', FLOW.shuffleSec + 5);
     h.send('next');

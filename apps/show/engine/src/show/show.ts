@@ -94,7 +94,7 @@ import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, 
 import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { tempoMatch } from '../plan/tempo.ts';
 import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, autoPaceSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
-import { NightLearner, nightWalk, nextSteer, steerBreakSec, steerFactor, steerStepPerSong, type NightArgs, type NightBreak, type NightNow, type NightRound, type NightWalk } from '../plan/night.ts';
+import { NightLearner, nightWalk, nextSteer, steerToTarget, steerBreakSec, steerFactor, steerStepPerSong, type NightArgs, type NightBreak, type NightNow, type NightRound, type NightWalk } from '../plan/night.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
@@ -976,6 +976,11 @@ export class Show {
   aimedSlotSec: number | null = null;
   /** The Break whose countdown Auto chose (the round it follows), for the activity log's `schedule.steered`. */
   steeredBreak: { round: number; sec: number; plannedSec: number } | null = null;
+  /** No steer has been worked out with a target yet (a new page, or a restarted one: the steer isn't journaled). */
+  steerFresh = true;
+  /** The phones' timetable in the last state sent, and when to check it again (audio clock): Show.publicMoved. */
+  publicSent: NightSchedule['public'] | null = null;
+  publicCheckAt = 0;
   seq = 0;
   transitionCount = 0;
   /** Climbs ('line', 'bingo') whose "final lap" stinger already played this round. */
@@ -1477,8 +1482,9 @@ export class Show {
   /** Called every few tens of milliseconds by the runtime. */
   tick(): Effect[] {
     this.tickAt(this.env.now());
-    // The beat also moves on its own (the outgoing song's exit starting, a drift): sent when nothing else sent it.
-    if (this.refreshBeat()) this.emitState();
+    // The beat also moves on its own (the outgoing song's exit starting, a drift): sent when nothing else sent it. So does
+    // the phones' timetable, through a long Break or Check.
+    if (this.refreshBeat() || this.publicMoved(this.env.now())) this.emitState();
     return this.flush();
   }
 
@@ -5372,11 +5378,19 @@ export class Show {
         this.nudge = 1;
         return;
       }
-      const maxStep = free || !playing ? Infinity : landing ? steerStepPerSong() : 0;
-      if (maxStep > 0) this.steer = this.nextSteer(targetEndMs, maxStep, inPlay ?? false);
+      // The first steer with a target (at boot, or after a restart, whose plan comes after the journal's replay) goes
+      // straight to where the forecast puts it: it was not journaled, and must not climb back one landing at a time.
+      if (this.steerFresh) {
+        this.steerFresh = false;
+        this.steer = this.steerGoal(targetEndMs, inPlay ?? false);
+      } else {
+        const maxStep = free || !playing ? Infinity : landing ? steerStepPerSong() : 0;
+        if (maxStep > 0) this.steer = this.nextSteer(targetEndMs, maxStep, inPlay ?? false);
+      }
       this.nudge = playing && this.round.kind === 'normal' ? steerFactor(this.steer) : 1;
       return;
     }
+    this.steerFresh = true;
     const { roundDriftSec } = this.schedule();
     this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), auto: !this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft(), cards: this.roundCards() });
   }
@@ -5481,6 +5495,25 @@ export class Show {
     const unsteered = nightWalk({ ...args, steer: 0 });
     const steered = this.steer === 0 ? unsteered : nightWalk({ ...args, steer: this.steer });
     return nextSteer({ current: this.steer, unsteered, steered, targetEndMs, maxStep });
+  }
+
+  /** The steer that ends the night at the target, from the phones' walk (no deadband, no step). */
+  steerGoal(targetEndMs: number, inPlay = false): number {
+    return steerToTarget(nightWalk({ ...this.nightArgs(true, { inPlay }), learned: this.learned(), steer: 0 }), targetEndMs);
+  }
+
+  /**
+   * The phones' timetable moved since the last state the show sent (a long Break or Check, where few states go out):
+   * checked every NIGHT.publicCheckSec, true when a time in it moved NIGHT.publicMoveSec or more. Nothing otherwise.
+   */
+  publicMoved(now: number): boolean {
+    if (now < this.publicCheckAt) return false;
+    this.publicCheckAt = now + NIGHT.publicCheckSec;
+    const sent = this.publicSent;
+    const pub = this.nightSchedule()?.night.public ?? null;
+    if (!pub || !sent) return pub !== sent;
+    const far = (a: number, b: number) => Math.abs(a - b) >= 1000 * NIGHT.publicMoveSec;
+    return far(pub.endMs, sent.endMs) || pub.rounds.length !== sent.rounds.length || pub.rounds.some((r, i) => r.number !== sent.rounds[i]!.number || far(r.startMs, sent.rounds[i]!.startMs));
   }
 
   /** The round in play's win (its Bingo, or the last card standing), once it has one. */
@@ -5781,7 +5814,9 @@ export class Show {
 
   emitState() {
     this.refreshBeat();
-    this.emit(this.snapshot());
+    const state = this.snapshot();
+    this.publicSent = state.schedule.night?.public ?? null;
+    this.emit(state);
   }
 
   reject(reqId: string | null, cmd: string | null, reason: RejectReason, detail?: string) {

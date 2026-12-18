@@ -222,6 +222,9 @@ export const SCHEDULE = Object.freeze({
   /** The night's forecast: from a round's intro to its first landing (the presenters' introduction, the Shuffle, the first
    * Spin). Not the night's first, the welcome: its round starts at the plan's start. */
   introSec: 60,
+  /** The night's first intro, the welcome: 2025's took 5.3 min from the Game's start to the first song (the phones'
+   * walk counts OPENING_MINUTES = 5 too). Its own allowance, never learned, and never teaching the later intros. */
+  welcomeSec: 300,
   intervalSec: BREAK_GUIDE_SEC, // about 2.5 min (the cloud rebuilds a Break's countdown with it too)
 });
 
@@ -248,10 +251,13 @@ export const NIGHT = Object.freeze({
   alignRatio: 1.02,
   /** A gap's ratio counts between these; beyond the top, the rest of it is a stop (a long Aguanta, Parlem or Pausa). */
   ratioLimits: [0.25, 3] as const,
-  /** A per-round time counts up to this many times its allowance (a one-off beyond it is no pattern). */
-  roundTimeMaxFactor: 3,
-  /** A round's stops count up to this much. */
-  stopsMaxSec: 300,
+  /** A per-round time counts up to this many times its allowance (a one-off beyond it is no pattern: a 10-minute Check
+   * moves the later rounds' by 45 s at most, and less once a normal one follows). */
+  roundTimeMaxFactor: 2,
+  /** A round's stops count up to this much (a 10-minute Pausa is a one-off: the rounds after it allow 30 s for it). */
+  stopsMaxSec: 60,
+  /** A Break's overrun (or underrun) counts up to this much: one Break 15 minutes over moves the later ones by 90 s. */
+  breakOverMaxSec: 180,
   /** «Auto» leaves the steering as it is while the steered end is within this of the target. */
   deadbandSec: 120,
   /** The Pace's factor changes by at most this much a landing (never noticeable). */
@@ -263,6 +269,10 @@ export const NIGHT = Object.freeze({
   steerableShare: 0.675,
   /** The activity log's `schedule.sampled`, besides each landing, scene change and Break: at most this often. */
   sampleEverySec: 60,
+  /** Out of the states the show sends anyway, the phones' timetable is checked this often (s), and a state is sent when it
+   * moved this much (s) from the one last sent: a long Break or Check reaches the phones while it goes on. */
+  publicCheckSec: 30,
+  publicMoveSec: 30,
 });
 
 /** How much longer the engine lands a round's slots than their nominal length (pace.ts gapsOf), for one kind of round. */
