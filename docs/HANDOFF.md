@@ -22,13 +22,12 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (18 Dec, 10:50 pm on the Mac): the night's Schedule is live in Mac app 0.1.35; the console's redesign is mockups
+## Now (19 Dec, 12:40 am on the Mac): the night's Schedule and the console's design are live in Mac app 0.1.36
 
-- **Live:** cloud `bf3ab74a` from 7ccc7836, Mac app 0.1.35 (mac-v0.1.35; the appcast redirects to it). Rollback: `npx wrangler rollback d37ae17b` (0.1.34's cloud). The laptop needs «Cerca actualitzacions…» to 0.1.35.
-- **D636–D641, D646 built** (the «Durada de cada quina» session): rounds planned at 16 min (target 9:52 pm); a forecast that learns tonight's times; Auto steers the whole night with the Pace and the normal Breaks; never the Desgraciat or the Especial (its 17 s Pace still to confirm with the user); the phones' Horari from the show's timetable, «Fi» ~10:00 pm before the night; the activity log's snapshots and queries. Research, the 2025 replay and the verify notes: temp/schedule-forecast-2026-12-18/. Page: https://claude.ai/artifact/TPrGbkXKaGDqDCjkWZKc1e.
-- **D645, the console (mockups only, being adjusted with the user):** the night chip, Auto's % in its button, «Avança sol» on Següent, the Pace slider (Lucide icons). Page: https://claude.ai/artifact/6S9pyaf6YamwRAv7XM215w. Prototype uncommitted in .claude/worktrees/night-console. Open: the stops, a tick on a stop, the go to build.
-- **Not done:** the Horari board (Mobil-B-J2 frame ③) was re-shot locally (temp/schedule-forecast-2026-12-18/board/) but not put on the canvas: diff it against the published canvas first.
-
+- **Live:** cloud `46a59c32` from ad10d6dc, Mac app 0.1.36 (mac-v0.1.36; the appcast redirects to it). Rollback: `npx wrangler rollback bf3ab74a-2d4d-4c4a-bca8-ab1f43d91f1c` (0.1.35's cloud). **The laptop needs «Cerca actualitzacions…» to 0.1.36.**
+- **D636–D641, D645, D646 built and live** (the «Durada de cada quina» session): rounds planned at 16 min (target 9:52 pm); a forecast that learns tonight's times; Auto steers the whole night with the Pace and the normal Breaks; never the Desgraciat or the Especial; the phones' Horari from the show's timetable, «Fi» ~10:00 pm before the night; the activity log's snapshots and queries; the console's night chip, «Avança sol» on Següent, the Pace slider (stops 11·14·17·21·30 s, Lucide icons, the tick). Research, the 2025 replay and the verify notes: temp/schedule-forecast-2026-12-18/. Pages: https://claude.ai/artifact/TPrGbkXKaGDqDCjkWZKc1e (the forecast), https://claude.ai/artifact/6S9pyaf6YamwRAv7XM215w (the console's final design).
+- **Open with the user:** the Especial's 17 s Auto Pace (D639, proposed, never confirmed).
+- **Owed (D236):** the canvas boards for these changes: the phone's Horari (Mobil-B-J2 frame ③, re-shot locally in temp/schedule-forecast-2026-12-18/board/, to diff against the published canvas first) and the console's header, Ritme row, Següent switch and Break panel (the approved shots are in temp/schedule-forecast-2026-12-18/console/build-shots/). Not checked by ear or finger: the slider's tick, a real drag on the iPad, the new row in the dark theme.
 ## Now (18 Dec, ~11:30 pm on the Mac): the session ends; D642–D644 live in Mac app 0.1.34
 
 - **Live:** cloud `d37ae17b` from 68b178bb; Mac app 0.1.34 (appcast → mac-v0.1.34). Rollback: `npx wrangler rollback 87ef41b5-7c88-4177-ad1e-3127bca59a5e`. This laptop: «Cerca actualitzacions…» to 0.1.34 before the hooks pass.
