@@ -6,6 +6,7 @@
  *
  *   --tile-pad        the map's margin, the same on all four sides    --tile-gap        between the map's cells
  *   --tile-label-size the header's words                               --tile-mark-size  the header's mark
+ *   --tile-number-size a named card's «#123» after its name (smaller than the words)
  *   --tile-cell-line  a cell's outline   --tile-cell-radius its corner --tile-ring-w / -gap the playing cell's dashes
  *   --tile-header-min the header's height
  *   --tile-figure     what a `body` draws in the card's colour (--tile-figure-color), greyed while sunk
@@ -28,6 +29,7 @@
   --tile-pad: 0.625rem;
   --tile-gap: 5px;
   --tile-label-size: 1.3125rem;
+  --tile-number-size: 0.8em; /* of the words' size, so it follows them (the phone's card-sort animates the words' size) */
   --tile-mark-size: 1.875rem;
   --tile-cell-line: 2.5px;
   --tile-cell-radius: 7px;
@@ -63,8 +65,24 @@
 }
 
 .card-tile {
+  /* a size container: a narrow tile tunes its header (below) */
+  container: card-tile / inline-size;
   width: 100%;
   text-align: start;
+}
+
+/* A narrow tile (two to a row on a phone up to 360 px): the header takes the three-to-a-row sizes, so a card's «#123»
+   stays whole beside its mark and count (D622; before, a bare «#412» lost its last figure there). */
+@container card-tile (inline-size < 10.5rem) {
+  .card-tile:not([data-small], [data-compact]) > .card-tile__piece {
+    --tile-label-size: 1.125rem;
+    --tile-mark-size: 1.375rem;
+  }
+
+  .card-tile:not([data-compact]) .card-tile__header {
+    gap: 0.25rem;
+    padding-inline: 0.375rem 0.3125rem;
+  }
 }
 
 .card-tile[data-compact] {
@@ -181,6 +199,41 @@
   -webkit-text-stroke: var(--title-stroke-sm) var(--color-line);
   paint-order: stroke fill;
   text-shadow: var(--title-drop-sm);
+}
+
+/* A named card (D622, the user, 18 Dec: the name and «#123» on every mini card): the name, then its number, which never
+   gives way: the name alone shrinks, to an ellipsis (single-line overflow's "keep the end visible"). The number reads
+   as the label's second part: smaller, in Londrina's regular cut under the same outline (tokens.css
+   --font-weight-display-small, the small figures' weight), on the name's baseline. */
+.card-tile__label[data-numbered] {
+  container: tile-words / inline-size;
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  text-overflow: clip;
+}
+
+/* Too narrow for a letter and the ellipsis beside a three-figure number: the number alone (the tile's accessible name
+   still says the name), never a sliver of a letter. */
+@container tile-words (inline-size < 3.2em) {
+  .card-tile__name {
+    display: none;
+  }
+}
+
+.card-tile__name {
+  min-width: 0;
+  /* room inside its own clip for the outline and the drop, as the words' */
+  padding: 0.125rem 0.125rem 0.1875rem;
+  margin: -0.125rem 0 -0.1875rem -0.125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-tile__number {
+  flex: none;
+  font-size: var(--tile-number-size);
+  font-weight: var(--font-weight-display-small);
 }
 
 /* The count (#72), as PlayerCard's: figures in a paper pill; orange with white figures while the card holds the song

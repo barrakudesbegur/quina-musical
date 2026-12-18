@@ -1,7 +1,7 @@
 <script lang="ts">
   // The Desgraciat round's small view (the user's pick of 18 Dec, option A, "with multiple nino assets, like we do on
   // the projector finale"; ANIMATIONS.md › The Desgraciat round › Player app): with 2+ cards playing the round, each is a
-  // tile with the other rounds' header (CardTile: the mark, the name or «#123», S.tileLabel) and, in the map's place,
+  // tile with the other rounds' header (CardTile: the mark, the name and «#123» or «#123» alone, S.tileLabel) and, in the map's place,
   // the card's own nino (StandNino: one of the finale's poses by the card's place, in the card's colour), hands in the
   // air and bobbing to the beat while it stands. A line on top counts the phone's cards still standing (role=status:
   // said once per landing). Two lists (logic/stand-order.ts): the standing ones in the player's order, then under
@@ -239,7 +239,7 @@
   >
     <CardTile
       identity={v.saved.color}
-      label={S.tileLabel(v.saved)}
+      {...S.tileLabel(v.saved)}
       small={seated}
       sunk={fall !== null}
       glow={app.highlightCard === id ? 'gold' : seated ? null : 'green'}

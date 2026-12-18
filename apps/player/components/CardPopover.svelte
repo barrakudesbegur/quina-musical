@@ -119,7 +119,7 @@
 <dialog
   class="card-pop"
   bind:this={dialog}
-  aria-label={view ? S.tileLabel(view.saved) : undefined}
+  aria-label={view ? S.tileName(view.saved) : undefined}
   {...{ closedby: 'any' }}
   data-anim="tile-open"
   oncancel={(e) => {

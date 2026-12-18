@@ -10,15 +10,16 @@ export interface MorphSide {
 
 const one = (root: Element, selector: string): HTMLElement | undefined => root.querySelector<HTMLElement>(selector) ?? undefined;
 
-/** A tile's parts (CardTile: its piece, header, swatch, label, count, map cells). */
+/** A tile's parts (CardTile: its piece, header, swatch, words (a named card's name), number, count, map cells). */
 export function tileSide(tile: HTMLElement): MorphSide {
   return {
     parts: {
       frame: one(tile, '.card-tile__piece'),
       header: one(tile, '.card-tile__header'),
       mark: one(tile, '.card-tile__header > .swatch'),
-      label: one(tile, '.card-tile__label'),
+      label: one(tile, '.card-tile__name') ?? one(tile, '.card-tile__label'),
       count: one(tile, '.card-tile__count'),
+      number: one(tile, '.card-tile__number'),
     },
     cells: [...tile.querySelectorAll<HTMLElement>('.card-tile__cell')],
   };
@@ -34,6 +35,7 @@ export function cardSide(card: HTMLElement): MorphSide {
       mark: one(card, '.player-card__header > .swatch'),
       label: one(card, labelTarget(named) === 'name' ? '.player-card__name' : '.player-card__number'),
       count: one(card, '.player-card__count'),
+      number: named ? one(card, '.player-card__number') : undefined,
     },
     cells: [...card.querySelectorAll<HTMLElement>('.card-grid__cell')],
   };

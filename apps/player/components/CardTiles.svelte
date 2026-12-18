@@ -160,12 +160,11 @@
   <ul class="tiles__list">
     {#each tiles as tile, i (tile.view.saved.id)}
       {@const v = tile.view}
-      {@const label = S.tileLabel(v.saved)}
       {@const count = v.remaining !== null ? S.remaining(v.remaining) : null}
       <li class="cards__item" data-card-id={v.saved.id} data-highlight={app.highlightCard === v.saved.id ? 'true' : undefined}>
         <CardTile
           identity={v.saved.color}
-          {label}
+          {...S.tileLabel(v.saved)}
           cells={tile.cells}
           count={v.remaining}
           countLabel={count ?? undefined}

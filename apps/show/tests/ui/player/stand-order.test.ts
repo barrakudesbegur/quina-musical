@@ -91,9 +91,9 @@ test('each card’s nino: the finale’s poses by its place, the same all round,
   assert.equal(standPose(8), standPose(0), 'the ninth card starts the poses again');
 });
 
-test('a mini card’s words, the same in every round: its name, else «#123»', () => {
-  assert.equal(S.tileLabel({ id: 123, name: null }), '#123');
-  assert.equal(S.tileLabel({ id: 123, name: 'Àvia' }), 'Àvia');
+test('a mini card’s words, the same in every round: its name and «#123», else «#123» alone (D622)', () => {
+  assert.deepEqual(S.tileLabel({ id: 123, name: null }), { label: '#123', number: null });
+  assert.deepEqual(S.tileLabel({ id: 123, name: 'Àvia' }), { label: 'Àvia', number: '#123' });
   assert.equal(S.tileName({ id: 123, name: 'Àvia' }), 'Àvia, #123');
 });
 

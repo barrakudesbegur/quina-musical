@@ -31,9 +31,12 @@ export const S = {
   card,
   /** A card's number next to its name: "#123" (the user's decision on names on screen). */
   cardNumber: (id: number) => `#${id}`,
-  /** A mini card's header words, the same in every round (the tiles, the Desgraciat's tiles, the resting headers): its
-   * name, else «#123». One place, so a change reaches them all. */
-  tileLabel: (card: { id: number; name: string | null }) => card.name ?? `#${card.id}`,
+  /** A mini card's header words, the same in every round (the tiles, the Desgraciat's tiles, the resting headers, the
+   * Break's): a named card's name and its «#123» after it (the user, 18 Dec, D622: CardTile draws the number smaller and
+   * never cuts it, the name's ellipsis gives way), else «#123» alone. One place, so a change reaches them all; CardTile
+   * takes it as its props (`{...S.tileLabel(card)}`). */
+  tileLabel: (card: { id: number; name: string | null }): { label: string; number: string | null } =>
+    card.name ? { label: card.name, number: `#${card.id}` } : { label: `#${card.id}`, number: null },
   /** A mini card for a screen reader: «Àvia, #123», or «#123». */
   tileName: (card: { id: number; name: string | null }) => (card.name ? `${card.name}, #${card.id}` : `#${card.id}`),
 
