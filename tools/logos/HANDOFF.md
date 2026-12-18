@@ -69,10 +69,11 @@ copy too). What changed, and what was done:
    - Perruqueria Canina Clàudia Caballero (`perruqueria-canina-claudia-caballero`) is the dog groomer once called Pet
      Love (`pet-love`), renamed on 18 Dec (D629). Its logo came in the user's `temp/more logos Originals/` (copied as
      `candidates/perruqueria-canina-claudia-caballero/`, the vector PDF rendered). Since 18 Dec it keeps its own
-     colours, the green box and the pink letters (the owner: they're the brand), no longer recoloured (D321); its one
-     wide line is made less wide by `temp/logos-2026-edited/perruqueria-canina-claudia-caballero.py` (the paw above the
-     two lines, the parts moved, nothing redrawn), kept whole as a box like Estanc Begur's square. The paw at the left
-     of three lines is the alternative, `candidates/…/compact-columns.png`. Its new sticker isn't uploaded yet.
+     colours, the green box and the pink letters (the owner: they're the brand), no longer recoloured (D321); the
+     wide logo is made a little less wide (3.9:1) by `temp/logos-2026-edited/perruqueria-canina-claudia-caballero.py`:
+     the logo's own two lines and the paw at their right (the user, 18 Dec), the parts moved closer, nothing redrawn,
+     the photo smudge left out; kept whole as a box like Estanc Begur's square, its corners rounded (the user). Its new
+     sticker isn't uploaded yet.
    - 1701 and LocadeAmor got theirs from their Instagram posts, which the user picked (2 Dec): 1701's black numerals
      without the post's grey flowers, and only «LOCA DE AMOR», in black (the user's ask), from a 332 px post, so a
      bigger file from the shop would sharpen it. Their files are in `temp/logos-2026/candidates/<id>/`.
