@@ -14,6 +14,6 @@ export const CONSOLE_TOUCH: TouchWiring = {
     { selector: '.big-button, .action', cls: 'big' },
     { selector: 'button, [role="button"]', cls: 'small' },
   ],
-  // The lists people scroll: a control in them sounds at its click.
+  // The lists people scroll: a control in them plays its release at the click (its press at pointerdown, as anywhere).
   scrollers: '.tabs__panel, .menu-sheet__body',
 };

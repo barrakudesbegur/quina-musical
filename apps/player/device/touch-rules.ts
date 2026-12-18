@@ -21,8 +21,8 @@ export const PLAYER_TOUCH: TouchWiring = {
     { selector: '.ara__add-button', cls: 'floating' },
     { selector: 'button, [role="button"]', cls: 'small' },
   ],
-  // The lists people scroll: a control in them sounds at its click, so a scroll that starts on it stays silent. The
-  // home's switch too: a swipe can start on it (home-swipe), so a tap sounds at its click.
+  // The lists people scroll: a control in them plays its press at pointerdown like any other and its release at the
+  // click, so a scroll that starts on it plays no release. The home's switch too: a swipe can start on it (home-swipe).
   scrollers: '.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos, .drawer--any-passat, .cards, .song-list, .view-switch, .sponsor-loop',
   // An icon another card has is a label over a disabled radio: the label itself isn't disabled.
   unusable: ':disabled, [aria-disabled="true"], [data-disabled]',

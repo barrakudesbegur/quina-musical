@@ -1,9 +1,13 @@
 // One listener per page gives every control its touch sound (D206-D208; temp/design-canvas/ds/ui-sounds.md § 4),
 // so components only say what they are (a class, or `data-touch`), never when to sound:
-// - outside a scroller, the press plays on `pointerdown`, under the finger, and the release on the next `pointerup`
-//   anywhere on the window (the package's own pattern: no lost release when the finger slides off); a cancelled
-//   press (the browser took it for a scroll) plays no release;
-// - inside a scroller (a list in a drawer), both play at the `click`, so a scroll that starts on a button is silent;
+// - the press plays on `pointerdown` (mouse and touch), under the finger, everywhere, as on Josh Comeau's buttons (the
+//   user, 18 Dec: "the mouse down does not have a sound, only the mouse up (same for touch)"); nothing is awaited
+//   before it starts;
+// - outside a scroller the release plays on the next `pointerup` anywhere on the window (the package's own pattern:
+//   no lost release when the finger slides off); a cancelled press (the browser took it for a scroll) plays none;
+// - inside a scroller (a list in a drawer) the release waits for the `click`, so a scroll that starts on a button
+//   plays only its press tick, never a release; a refused tap there waits for the click too (no thud or shake on a
+//   scroll);
 // - Enter or Space (a click with no pointer) play both, so a keyboard user hears what a finger hears;
 // - a control that opens a dialog (`aria-haspopup="dialog"`, or `data-touch-release="none"`) plays no release: the
 //   drawer's own sound takes its place;
@@ -28,7 +32,7 @@ export interface TouchRule {
 
 export interface TouchWiring {
   rules: readonly TouchRule[];
-  /** Containers that scroll: controls inside them sound at the click. */
+  /** Containers that scroll: controls inside them play their release at the click (a scroll plays none). */
   scrollers: string;
   /** What "can't be used now" looks like. */
   unusable?: string;
@@ -134,11 +138,14 @@ export function wireTouchSounds(doc: Document, wiring: TouchWiring): () => void 
     pressed = null;
     if (!e.isPrimary || e.button !== 0) return;
     const found = find(e.target, wiring, selector);
-    if (!found || found.el.closest(wiring.scrollers)) return;
-    if (refused(found)) return;
+    if (!found) return;
+    const inScroller = found.el.closest(wiring.scrollers) !== null;
+    if (inScroller ? found.el.matches(unusable) : refused(found)) return;
     pressed = found.el;
     touchPress(found.cls);
     feel();
+    // In a scroller the release waits for the click; a scroll cancels the press (onPointerCancel), no click follows.
+    if (inScroller) return;
     const release = playsRelease(found.el);
     const up = () => {
       stop();
@@ -156,16 +163,25 @@ export function wireTouchSounds(doc: Document, wiring: TouchWiring): () => void 
     const found = find(e.target, wiring, selector);
     if (!found) return;
     const inScroller = found.el.closest(wiring.scrollers) !== null;
-    // A pointer's click outside a scroller already sounded at its press.
+    // A pointer's click outside a scroller already sounded at its press and release.
     if (!inScroller && (e.detail !== 0 || pressed === found.el)) return;
     if (lastTap?.el === found.el && e.timeStamp - lastTap.atMs < SAME_TAP_MS) return;
     lastTap = { el: found.el, atMs: e.timeStamp };
+    // In a scroller, the pointer's press already sounded: the click plays only the release.
+    if (pressed === found.el) {
+      pressed = null;
+      if (playsRelease(found.el)) touchRelease(found.cls);
+      return;
+    }
     if (refused(found)) return;
     touchTap(found.cls, playsRelease(found.el));
     if (e.detail !== 0) feel();
   }
 
   const onKeyDown = () => {
+    pressed = null;
+  };
+  const onPointerCancel = () => {
     pressed = null;
   };
 
@@ -177,6 +193,7 @@ export function wireTouchSounds(doc: Document, wiring: TouchWiring): () => void 
   }
 
   doc.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+  doc.addEventListener('pointercancel', onPointerCancel, { capture: true, passive: true });
   doc.addEventListener('click', onClick, { capture: true });
   doc.addEventListener('keydown', onKeyDown, { capture: true, passive: true });
   if (wiring.typing) doc.addEventListener('beforeinput', onBeforeInput, { capture: true, passive: true });
@@ -184,6 +201,7 @@ export function wireTouchSounds(doc: Document, wiring: TouchWiring): () => void 
     doc.removeEventListener('beforeinput', onBeforeInput, { capture: true });
     doc.removeEventListener('keydown', onKeyDown, { capture: true });
     doc.removeEventListener('pointerdown', onPointerDown, { capture: true });
+    doc.removeEventListener('pointercancel', onPointerCancel, { capture: true });
     doc.removeEventListener('click', onClick, { capture: true });
   };
 }
