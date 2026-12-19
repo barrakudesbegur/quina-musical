@@ -2,7 +2,7 @@
 // docs/research/reports/node-engine.md, ported): the engine's graph, decks, stores, planner, scheduler, Check player
 // and drum solver on real songs of the 2026 repertoire, wired as runtime/transitions.ts and the Check's effects do,
 // minus the screens. A Blend (12 → 11, D10 forced, mid), a Spin with its ticks (26 → 50, early, 24 cards) and a Check
-// (a ✓, a ✗ whose tape breaks, a ✓). The Blend's bars are rendered by the show process's own renderer (WebAssembly
+// (a ✓, a ✗ without a hook, a ✓). The Blend's bars are rendered by the show process's own renderer (WebAssembly
 // Rubber Band on its worker pool). Math.random is seeded per scene.
 import { AudioGraph } from '../../engine/src/audio/graph.ts';
 import { Deck } from '../../engine/src/audio/deck.ts';
@@ -182,7 +182,7 @@ export interface CheckScene {
   endAt: number;
 }
 
-/** A Check's steps: a ✓, a ✗ (its tape breaks after FLOW.check.missBreakAfterSec), a ✓, then the duck off. */
+/** A Check's steps: a ✓, a ✗ (its buzzer is outside the hook lane), a ✓, then the duck off. */
 export const CHECK_STEPS: readonly TimedStep[] = [
   { songId: 12, landed: true, at: 0.6, durationSec: 2.5, sound: 'snippet' },
   { songId: 26, landed: false, at: 4.0, durationSec: 2.5, sound: 'miss' },
@@ -199,6 +199,7 @@ export async function checkScene({ seed = 303, steps = CHECK_STEPS, endAt = 12.5
     const snippets = new SnippetStore(ctx);
     await snippets.loadIndex();
     for (const st of steps) {
+      if (st.sound !== 'snippet') continue;
       await loader.ensure(st.songId);
       await snippets.get(st.songId);
     }
@@ -208,7 +209,8 @@ export async function checkScene({ seed = 303, steps = CHECK_STEPS, endAt = 12.5
       at: st.at - lead,
       run: async () => {
         if (i === 0) player.duck(true);
-        player.reveal('claim-1', st, steps[i + 1]?.songId ?? null);
+        const next = steps[i + 1];
+        player.reveal('claim-1', st, next?.sound === 'snippet' ? next.songId : null);
         // What the reveal awaited (a decoded song already there) settles before the render goes on.
         for (let k = 0; k < 6; k++) await Promise.resolve();
       },

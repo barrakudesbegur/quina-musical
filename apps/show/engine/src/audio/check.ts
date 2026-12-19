@@ -1,18 +1,17 @@
 // A Check's sound, paced by the presenters (D107; show.ts CheckRevealEffect, CheckDuckEffect): each revealed song plays
 // from its best hook's pickup until the next reveal, a step back or the Check's end; at its end it starts again, a
-// Repeat as a song left playing has anywhere else (Q7, plan/repeat.ts). A ✓ (landed) plays as it is; a ✗ (not landed)
-// the same, at the same level, until FLOW.check.missBreakAfterSec in, when its tape breaks (audio/fx/broken-tape.ts) and
-// stays broken, its Repeat included. In a standing Check, where not landing is the point, a song
-// that hasn't landed is a short knock instead. Each sounds at the time the machine set for its press, and a press cuts
-// the sound before it. Everything else (the songs, Hold music, the Celebration's music) is ducked far down from the
-// first reveal until the cue, or a step back to none.
+// Repeat as a song left playing has anywhere else (Q7, plan/repeat.ts). A planned suspense step starts with heartbeats
+// alone. A second reveal resolves it, either on time or at the presenter's press. A miss cuts the previous sound and
+// leaves the buzzer to the show's normal effect lane. A standing Check's correct reveal is a knock instead of music.
+// Everything else (the songs, Hold music, the Celebration's music) is ducked from the first reveal until the cue.
 //
 // A reveal starts at once on the song's snippet (tools/prep/snippets.py cuts 3 s from that pickup, /snippets/<id>.flac,
 // its loudness trim and pickup in data/snippets/index.json), while the full song is fetched and decoded on the side (its
 // own small window, so the round's decoded songs stay where they are). As soon as the song is decoded the snippet hands
 // over to it, sample-aligned at the same level, so the switch can't be heard. Until then, or when the song can't be
 // loaded, the snippet itself loops back to its start, so a reveal is never silent.
-import { brokenTape, type BrokenTape, type BrokenTapeOptions } from './fx/broken-tape.ts';
+import { CHECK_HEARTBEAT } from '@quina/protocol';
+import { kick } from './synth/fx.ts';
 import { stillKnock } from './synth/still.ts';
 import { atFrame, entryOffset, equalPowerCurves, handoverAt, passAt, pickupLoop, repeatLoop, resumePass, snippetStartSec, songSecAt, type CheckLoop, type VoiceClock } from '../plan/checksong.ts';
 import { REPEAT } from '../config.ts';
@@ -108,8 +107,6 @@ export interface CheckTuning {
   duckDb: number;
   duckFadeSec: number;
   snippetDb: number;
-  missBreakAfterSec: number;
-  brokenTape: Omit<BrokenTapeOptions, 'breakAt'>;
   stillDb: number;
   cutFadeSec: number;
   endFadeSec: number;
@@ -132,15 +129,11 @@ interface Voice extends VoiceClock {
   fullAt: number;
 }
 
-/** A ✓ or ✗ reveal's song: what it can play, and the pass sounding. */
+/** A correct reveal's song: what it can play, and the pass sounding. */
 interface SongSound {
   songId: number;
   at: number;
   out: GainNode;
-  /** Where its passes play into: `out`, or a ✗'s broken tape before it. */
-  input: AudioNode;
-  /** A ✗'s broken tape, and when it breaks (audio clock). */
-  tape: { fx: BrokenTape; breakAt: number } | null;
   level: number;
   pick: SnippetPick | null;
   snippet: { buffer: AudioBuffer; loop: CheckLoop } | null;
@@ -153,12 +146,10 @@ interface SongSound {
   sources: Set<AudioBufferSourceNode>;
 }
 
-/** A ✓ or ✗ reveal's song as Pausa saved it (D128): what it can play, and the pass and buffer second it was at (null: it
+/** A correct reveal's song as Pausa saved it (D128): what it can play, and the pass and buffer second it was at (null: it
  * had not started yet). */
 interface SuspendedSong {
   songId: number;
-  /** A ✗: how long until its tape breaks (≤ 0: broken already); null for a ✓. */
-  breakInSec: number | null;
   level: number;
   pick: SnippetPick | null;
   originSec: number | null;
@@ -167,7 +158,7 @@ interface SuspendedSong {
   at: { kind: Voice['kind']; offsetSec: number } | null;
 }
 
-/** What a ✓ or ✗ reveal is playing now, for the debug view and the audio checks. */
+/** What a correct reveal is playing now, for the debug view and the audio checks. */
 export interface CheckPlaying {
   songId: number;
   kind: 'snippet' | 'song';
@@ -186,6 +177,7 @@ export class CheckPlayer {
   /** The reveal sounding now: its own gain, so the next press can cut it. */
   private out: GainNode | null = null;
   private sound: SongSound | null = null;
+  private beating = false;
   /** The reveal's song Pausa saved, until Pausa ends (resume), or the Check does (cancel). */
   private suspended: SuspendedSong | null = null;
   /** Where each decoded song's sound starts and dies (its Repeat's seam), measured once. */
@@ -210,30 +202,60 @@ export class CheckPlayer {
     if (!on) this.stopSounds(this.graph.ctx.currentTime, this.tuning.endFadeSec);
   }
 
-  /**
-   * One revealed song at `step.at`: its song (from the snippet on; a ✗'s breaks after FLOW.check.missBreakAfterSec), or
-   * a standing Check's knock. The sound before it stops. `nextSongId`: the next step's song, decoded meanwhile so its
-   * reveal goes straight to it.
-   */
+  /** Suspense and its verdict are separate effects on the same lane. Never schedule a hook in advance of the
+   * verdict: the presenters can resolve early, pause, or discard the card during the heartbeat. */
   reveal(claimId: string, step: TimedStep, nextSongId: number | null = null): void {
+    const { ctx } = this.graph;
     const previous = this.sound?.songId;
     this.suspended = null;
-    this.stopSounds(Math.max(this.graph.ctx.currentTime, (step.transitionAt ?? step.at) - 0.02), this.tuning.cutFadeSec);
-    const { ctx } = this.graph;
+    this.stopSounds(Math.max(ctx.currentTime, (step.transitionAt ?? step.at) - 0.02), this.tuning.cutFadeSec);
+    this.claimId = claimId;
+    if (step.sound === 'miss' && !step.suspense) return;
+
     const out = ctx.createGain();
     out.connect(this.graph.checkBus);
     this.out = out;
-    this.claimId = claimId;
-    void this.snippets.loadIndex();
-    if (step.sound === 'still') stillKnock(ctx, out, { t0: step.at, levelDb: this.tuning.stillDb });
-    else {
-      // The one before stays decoded for a step back; the next is decoded once this one is.
+    if (step.sound === 'snippet') {
+      // Keep the previous hook for a step back, the current one and the next.
       this.songs.retain([previous, step.songId, nextSongId].filter((id) => id != null));
-      this.playSong(out, step, nextSongId, step.sound === 'miss' ? step.at + this.tuning.missBreakAfterSec : null);
+    }
+    if (step.suspense) {
+      this.beating = true;
+      this.heartbeat(out, step.transitionAt ?? step.at, step.at);
+      if (step.sound === 'snippet') {
+        void this.snippets.loadIndex();
+        void this.snippets.get(step.songId);
+        void this.songs.ensure(step.songId).catch(() => undefined);
+      }
+    } else if (step.sound === 'still') {
+      stillKnock(ctx, out, { t0: step.at, levelDb: this.tuning.stillDb });
+    } else {
+      this.playSong(out, step, nextSongId);
     }
   }
 
-  /** What the ✓ or ✗ reveal plays now, or null. */
+  /** The existing low heartbeat kick, in accelerating pairs. Skip elapsed taps on resume instead of piling them
+   * up. The timebase is shared with the projector, including its short breath before the verdict. */
+  private heartbeat(out: GainNode, start: number, end: number): void {
+    const { ctx } = this.graph;
+    if (end <= Math.max(start, ctx.currentTime)) return;
+    // Keep a brief gap before the correct/buzzer sample, even if the show tick resolving the step is late.
+    const pulse = ctx.createGain();
+    pulse.connect(out);
+    pulse.gain.setValueAtTime(1, Math.max(start, end - 0.12));
+    pulse.gain.linearRampToValueAtTime(0, Math.max(start, end - 0.07));
+    const thump = (at: number, level: number) => {
+      if (at >= ctx.currentTime && at < end) kick(ctx, pulse, at, { level });
+    };
+    for (const fraction of CHECK_HEARTBEAT.first) {
+      const at = start + fraction * (end - start);
+      const level = 0.2 + 0.16 * fraction;
+      thump(at, level);
+      thump(at + CHECK_HEARTBEAT.secondSec, level * 0.62);
+    }
+  }
+
+  /** What the correct reveal plays now, or null. */
   playing(): CheckPlaying | null {
     const voice = this.sound?.voice;
     if (!this.sound || !voice) return null;
@@ -250,16 +272,9 @@ export class CheckPlayer {
     if (current && this.graph.ctx.currentTime >= current.outAt - this.tuning.loopAheadSec) this.nextPass(sound, current);
   }
 
-  /** A ✗'s broken tape in front of `out`, breaking at `breakAt`; none for a ✓ (null). */
-  private tape(out: GainNode, breakAt: number | null): Pick<SongSound, 'input' | 'tape'> {
-    if (breakAt == null) return { input: out, tape: null };
-    const fx = brokenTape(this.graph.ctx, out, { ...this.tuning.brokenTape, breakAt });
-    return { input: fx.input, tape: { fx, breakAt } };
-  }
-
-  private playSong(out: GainNode, step: TimedStep, nextSongId: number | null, breakAt: number | null): void {
+  private playSong(out: GainNode, step: TimedStep, nextSongId: number | null): void {
     const { songId, at } = step;
-    const sound: SongSound = { songId, at, out, ...this.tape(out, breakAt), level: 0, pick: null, snippet: null, song: null, voice: null, prev: null, originSec: null, sources: new Set() };
+    const sound: SongSound = { songId, at, out, level: 0, pick: null, snippet: null, song: null, voice: null, prev: null, originSec: null, sources: new Set() };
     this.sound = sound;
     const decoded = this.attach(sound);
     if (nextSongId != null && nextSongId !== songId) {
@@ -383,7 +398,7 @@ export class CheckPlayer {
     source.buffer = material.buffer;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    source.connect(gain).connect(sound.input);
+    source.connect(gain).connect(sound.out);
     source.start(at, offsetSec);
     sound.sources.add(source);
     source.onended = () => {
@@ -402,6 +417,9 @@ export class CheckPlayer {
     this.out = null;
     this.sound = null;
     if (!out) return;
+    // A long song fade on Pause or Cancel could let another scheduled thump through.
+    if (this.beating) fadeSec = Math.min(fadeSec, 0.012);
+    this.beating = false;
     out.gain.cancelScheduledValues(at);
     out.gain.setValueAtTime(out.gain.value, at);
     out.gain.linearRampToValueAtTime(0, at + fadeSec);
@@ -410,12 +428,11 @@ export class CheckPlayer {
         s.stop(at + fadeSec + 0.02);
       } catch {}
     }
-    sound?.tape?.fx.stop(at + fadeSec + 0.02);
     setTimeout(() => out.disconnect(), (Math.max(0, at - this.graph.ctx.currentTime) + fadeSec) * 1000 + 400);
   }
 
   /**
-   * Pausa (D128): the reveal's song fades out from `at` and is saved where it is (its pass, its loop, a ✗'s break), to
+   * Pausa (D128): the reveal's song fades out from `at` and is saved where it is (its pass and loop), to
    * resume with the rest of the playback; a knock fades out with it. Preserve the deck's attenuation while it
    * fades and resumes. Pausa's own set bypasses both gains.
    */
@@ -426,8 +443,7 @@ export class CheckPlayer {
     if (sound) {
       const playing = sound.voice ? passAt(sound.voice, sound.prev, t) : null;
       const { songId, level, pick, originSec, snippet, song } = sound;
-      const breakInSec = sound.tape ? sound.tape.breakAt - t : null;
-      this.suspended = { songId, breakInSec, level, pick, originSec, snippet, song, at: playing && { kind: playing.pass.kind, offsetSec: playing.offsetSec } };
+      this.suspended = { songId, level, pick, originSec, snippet, song, at: playing && { kind: playing.pass.kind, offsetSec: playing.offsetSec } };
     }
     this.graph.glide(this.graph.checkDuck.hold.gain, 0, this.tuning.duckFadeSec);
     this.stopSounds(t, fadeSec);
@@ -445,9 +461,7 @@ export class CheckPlayer {
     this.out = out;
     const start = atFrame(Math.max(at, ctx.currentTime + 0.01), ctx.sampleRate);
     const { songId, level, pick, originSec, snippet, song } = saved;
-    // A ✗ broken already comes back broken; one not broken yet breaks as much later as it had left.
-    const breakAt = saved.breakInSec == null ? null : saved.breakInSec <= 0 ? -Infinity : start + saved.breakInSec;
-    const sound: SongSound = { songId, at: start, out, ...this.tape(out, breakAt), level, pick, snippet, song, voice: null, prev: null, originSec, sources: new Set() };
+    const sound: SongSound = { songId, at: start, out, level, pick, snippet, song, voice: null, prev: null, originSec, sources: new Set() };
     this.sound = sound;
     let was = saved.at;
     // The song decoded meanwhile (during Pausa): a snippet comes back as the song, at the same song second.
