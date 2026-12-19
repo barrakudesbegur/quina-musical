@@ -220,7 +220,10 @@ async function checkPhone(card: Card | null, run: Run): Promise<void> {
           const message: unknown = JSON.parse(String(frame.payload));
           const state = typeof message === 'object' && message !== null && Reflect.get(message, 'type') === 'public.state' ? Reflect.get(message, 'state') : null;
           const value = typeof state === 'object' && state !== null ? Reflect.get(state, 'scene') : null;
-          const round: unknown = typeof state === 'object' && state !== null ? Reflect.get(state, 'round') : null;
+          // PublicState carries the night's rounds. The last is current, including
+          // when normal cards have turned over and side 1 is no longer visible.
+          const rounds: unknown = typeof state === 'object' && state !== null ? Reflect.get(state, 'rounds') : null;
+          const round: unknown = Array.isArray(rounds) ? rounds.at(-1) : null;
           const of = (key: string): unknown => (typeof round === 'object' && round !== null ? Reflect.get(round, key) : null);
           const [type, side] = [of('cardType'), of('side')];
           if (typeof value === 'string') live = { scene: value, cardType: typeof type === 'string' ? type : null, side: typeof side === 'number' ? side : null };

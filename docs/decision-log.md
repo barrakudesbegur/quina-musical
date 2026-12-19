@@ -3678,3 +3678,9 @@ The projector keeps every scene in its own stacking context. Sticker order contr
 In Chrome 159 a JPEG XL source assigned inside a detached template kept its image and every ancestor alive after removal. Reopening the same card repeatedly retained one whole dialog each time. The shared Cover and LogoTile components now create the picture after mount, with both candidates together so the browser still selects the format. Plain JPEGs and the retry after an image failure work as before.
 
 The phone regression test serves the local demo under an isolated hostname with a JPEG XL sample, because localhost exercises only JPEG. It reopens a card and checks that old dialogs are collectable. Keep this check alongside the long-list scroll and motion tests.
+
+### D659 · A buzzer on a wrong reveal and room for the fanfare · 2026-12-19 · Active
+
+Use the red buzzer from the pad for a wrong reveal and Correcte for a right one. Preload both, route reveals through the Check volume, and keep the verdict separate. In Desgraciat the losing reveal is a song that has played.
+
+The music falls by 6 dB over 75 ms for a win or failure fanfare, returning over 450 ms after its decoded end. The adjustment is relative to the music, Parlem and their current settings. Muted fanfares leave the music alone. Overlapping cues share one dip through the last end time.

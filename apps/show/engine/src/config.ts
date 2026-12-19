@@ -1061,8 +1061,8 @@ export const ENGINE = Object.freeze({
    * size on top (loader.ts), and peaks of 2.5 GB while decodes and Blend renders leave garbage for V8's next collection.
    */
   rssBudgetMB: 3000,
-  /** Samples the plans play (impacts, D6's comedy bar), loaded at start. */
-  fxSamples: ['boom', 'orchestra-hit', 'horn', ...MOVES.fake.comedy] as const,
+  /** Load the reveal sounds with the transition effects so the first press stays on time. */
+  fxSamples: ['correct', 'buzzer', 'boom', 'orchestra-hit', 'horn', ...MOVES.fake.comedy] as const,
   /** One-shot fanfares (data/media/stingers). */
   stingers: STINGER_NAMES,
   /** Played once per climb (towards the Line, then the Bingo) as the first Spin at or above
