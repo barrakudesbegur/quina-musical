@@ -2086,24 +2086,9 @@
   font-size: var(--text-sm);
 }
 
-.sound-pad-tab {
-  display: grid;
-  flex: 1;
-  inline-size: 100%;
-  min-block-size: 0;
-  padding-block-end: 3px;
-}
-
-.sound-pad-tab .sound-pad {
+.sound-pad[data-group='effects'] {
   --sound-pad-cell: 2.125rem;
   --sound-pad-art: 1.75rem;
-  grid-auto-rows: 1fr;
-}
-
-.helpers .tabs__content:has(> .sound-pad-tab),
-.helpers .tabs__panel:has(.sound-pad-tab) {
-  padding: 0;
-  block-size: 100%;
 }
 
 .wii-sounds {
@@ -2282,7 +2267,6 @@
 
 .thumb-cluster__slot--fx {
   grid-area: fx;
-  padding: 0;
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -2525,10 +2509,6 @@
 /* A short screen (an iPad mini, 1024 × 768, or any tablet with the browser's toolbar): the effects' last row was cut,
    and the Check's Parlem had its note under the strip */
 @media (orientation: landscape) and (min-width: 48rem) and (max-height: 51rem) {
-  .thumb-cluster__slot--fx {
-    padding-block: var(--space-1);
-  }
-
   .thumb-cluster__slot--fx .sound-pad {
     --sound-pad-cell: 2.375rem;
     --sound-pad-art: 1.625rem;
@@ -3876,14 +3856,16 @@
 
 .celebration-panel__winners {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .celebration-panel .winner-form.compact {
+  border: none;
+  border-radius: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  padding: var(--space-2);
+  padding: 0;
   min-inline-size: 0;
 }
 
@@ -3893,8 +3875,6 @@
 
 .celebration-panel__winners:not(.multiple) .winner-form.compact {
   grid-template-columns: minmax(0, 1fr);
-  border: none;
-  padding: 0;
 }
 
 @container (inline-size >= 26rem) {

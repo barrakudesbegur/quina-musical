@@ -84,7 +84,7 @@ import type {
   NightSchedule,
 } from '@quina/protocol';
 import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
-import { validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
+import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { suspenseStep, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
@@ -850,7 +850,7 @@ export interface TestJumpTarget {
   side: number;
   pool: string;
   /** In play: its fresh Shuffle and the Queue index of the last counted song (−1: none yet). Null: the intro. */
-  play: { drawn: TieFreeShuffle; position: number } | null;
+  play: { drawn: TieFreeShuffle; position: number; lineFrom: number | null } | null;
 }
 /** What still goes through while a test jump settles: what only reads, a console letting go of a button, and the test
  * tools themselves (another jump replaces it). */
@@ -1475,7 +1475,7 @@ export class Show {
         this.out.push({ type: 'reloadFresh' });
         return this.flush();
       case 'testJump':
-        this.testJump(reqId, c.round, c.songs ?? null);
+        this.testJump(reqId, c.round, c.songs ?? null, c.check, c.cardId);
         break;
       default:
         // checkCommand only lets known commands through, and the compiler checks every one is handled here.
@@ -4698,7 +4698,7 @@ export class Show {
    * Panic, and the jump lands once the runtime has let go of it (TEST_JUMP.settleSec, `landJump`): until then every other
    * command is `busy`. A refused jump stops nothing. Another jump meanwhile replaces it.
    */
-  testJump(reqId: string, number: number, songs: number | null) {
+  testJump(reqId: string, number: number, songs: number | null, check?: 'line' | 'bingo', cardId?: number) {
     const planned = roundPlan(this.plan, number);
     const kind = planned?.kind ?? 'normal';
     const cardType = planned?.cardType || defaultCardType(kind);
@@ -4706,12 +4706,21 @@ export class Show {
     const pool = this.roundPool(cardType, side);
     if (pool == null) return this.reject(reqId, 'testJump', 'invalid', `card type ${cardType} has no side ${side}`);
     let play: TestJumpTarget['play'] = null;
-    if (songs != null) {
+    if (songs != null || check) {
       // A fresh Shuffle, as a round's start draws it (its seed from env.random; a fixed test Queue stays fixed).
       const drawn = this.drawQueue(cardType, kind, side, pool);
-      if (songs > drawn.queue.length) return this.reject(reqId, 'testJump', 'invalid', `round ${number}'s Queue has ${drawn.queue.length} songs, fewer than ${songs}`);
+      let lineFrom: number | null = null;
+      if (check) {
+        const printed = this.allCards.find((c) => c.id === cardId && c.type === cardType);
+        const card = printed && cardFace(printed, side);
+        if (!card || kind === 'desgraciat') return this.reject(reqId, 'testJump', 'invalid', 'no matching card for this check');
+        const positions = queuePositions(drawn.queue);
+        songs = completionIndex(card, positions, check) + 1;
+        if (check === 'bingo') lineFrom = completionIndex(card, positions, 'line');
+      }
+      if (songs == null || songs > drawn.queue.length) return this.reject(reqId, 'testJump', 'invalid', `round ${number}'s Queue has ${drawn.queue.length} songs, fewer than ${songs}`);
       if (drawn.tied) this.out.push({ type: 'log', level: 'warn', message: `round ${number}: every Shuffle up to ${FLOW.shuffleMaxAttempts} had a Tie; kept the last` });
-      play = { drawn, position: songs - 1 };
+      play = { drawn, position: songs - 1, lineFrom };
     }
     // Panic: nothing lands, and everything stops (the chime, a held effect, Pausa, a throw song, a Check's sounds).
     this.panic();
@@ -4725,7 +4734,7 @@ export class Show {
     this.jump = null;
     this.clearFlow({ intro: j.play == null });
     if (j.play) {
-      this.resumeRound({ number: j.number, kind: j.kind, cardType: j.cardType, side: j.side, pool: j.pool, drawn: j.play.drawn, position: j.play.position, lineFrom: null });
+      this.resumeRound({ number: j.number, kind: j.kind, cardType: j.cardType, side: j.side, pool: j.pool, drawn: j.play.drawn, position: j.play.position, lineFrom: j.play.lineFrom });
     } else {
       this.out.push(this.drumResetEffect(this.position)); // the drum at rest, as a round's end leaves it
       this.roundIntro(j.number, j.kind, j.cardType, j.side, { again: true });

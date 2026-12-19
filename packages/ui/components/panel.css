@@ -66,6 +66,12 @@
   box-shadow: var(--panel-shadow);
 }
 
+/* An edge-to-edge child shares this frame, including its inner corner curve. */
+.panel:has(> [data-fill-panel]:only-child) {
+  --frame-inner-radius: calc(var(--panel-radius) - var(--panel-border));
+  padding: 0;
+}
+
 .panel__head {
   display: flex;
   flex-wrap: wrap;

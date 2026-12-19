@@ -12,11 +12,13 @@
   import LongPressButton from '../../../packages/ui/components/LongPressButton.svelte';
   import Slider from '../../../packages/ui/components/Slider.svelte';
   import { getConsole } from '../context.ts';
+  import { roundCards } from '../logic/future.ts';
   import { testJumpArgs, testRounds, testSongsMax } from '../logic/tests-mode.ts';
   import { S } from '../strings.ts';
   import { ACTIONS, MINI } from '../actions.ts';
   import Icon from './Icon.svelte';
 
+  let { onjump }: { onjump: () => void } = $props();
   const model = getConsole();
   const uid = $props.id();
 
@@ -27,6 +29,16 @@
   let songs = $state(0);
   const k = $derived(Math.min(songs, max));
   const allowed = $derived(model.can('testReset'));
+  const rehearsalCard = $derived.by(() => {
+    const planned = model.plan?.rounds.find((r) => r.number === round?.number);
+    if (!planned || planned.kind === 'desgraciat' || !model.catalog) return null;
+    const cards = roundCards(model.catalog.cards, planned.cardType, planned.side ?? 1);
+    return (cards.find((c) => model.inPlay.ids?.has(c.id)) ?? cards[0])?.id ?? null;
+  });
+
+  function prepare(check: 'line' | 'bingo') {
+    if (round && rehearsalCard && model.act('testJump', { round: round.number, cardId: rehearsalCard, check })) onjump();
+  }
 </script>
 
 <section class="menu-group tests" aria-labelledby="{uid}-title" data-testid="tests-panel">
@@ -41,6 +53,15 @@
       <MiniButton size="s" label={S.roundShort(r, model.plan)} pressed={r.number === round?.number} onclick={() => (picked = r.number)} />
     {/each}
   </div>
+
+  {#if rehearsalCard}
+    <span class="menu-group__field">Assaja amb el cartró #{rehearsalCard}</span>
+    <div class="choice-group">
+      <MiniButton size="s" label="Assaja línia" disabled={!allowed} onclick={() => prepare('line')} />
+      <MiniButton size="s" label="Assaja quina" disabled={!allowed} onclick={() => prepare('bingo')} />
+    </div>
+    <p class="note">Es farà una barreja nova. Prem «Comprovar cartró» i escriu {rehearsalCard}.</p>
+  {/if}
 
   <MiniButton {...MINI.testIntro} disabled={!allowed || !round} data-testid="tests-intro" onclick={() => round && model.act('testJump', testJumpArgs(round.number, null))} />
   <p class="note">{S.tests.introNote}</p>

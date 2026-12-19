@@ -6,7 +6,7 @@
   import { getConsole } from '../context.ts';
   import { FX } from '../actions.ts';
   import { S, soundText } from '../strings.ts';
-  import { dpadOf } from '../wii/guide.ts';
+  import { dpadOf } from '../wii/dpad.ts';
   import SoundIcon from './SoundIcon.svelte';
   import SoundPad from '../../../packages/ui/components/SoundPad.svelte';
 
@@ -41,6 +41,4 @@
 
 {#snippet art(id: string)}<SoundIcon name={id as SoundName} />{/snippet}
 
-<div class="sound-pad-tab" data-group="effects">
-  <SoundPad {...FX.effects} items={effects} {art} {playing} disabled={!enabled} onplay={play} aria-label={S.sounds.effects} />
-</div>
+<SoundPad {...FX.effects} fillPanel data-group="effects" items={effects} {art} {playing} disabled={!enabled} onplay={play} aria-label={S.sounds.effects} />

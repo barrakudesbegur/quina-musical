@@ -17,7 +17,8 @@
   import { getConsole, getWii } from '../context.ts';
   import { S, CA, soundText } from '../strings.ts';
   import { SFX_NAMES, type SfxName } from '@quina/protocol';
-  import { consoleWiiLegend, DPAD, FX_FIELD, dpadSounds } from '../wii/guide.ts';
+  import { consoleWiiLegend } from '../wii/guide.ts';
+  import { DPAD, FX_FIELD, dpadSounds } from '../wii/dpad.ts';
   import Switch from '../../../packages/ui/components/Switch.svelte';
 
   let { open = $bindable(false) }: { open: boolean } = $props();

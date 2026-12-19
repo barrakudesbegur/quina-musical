@@ -21,6 +21,8 @@
     items: readonly SoundPadItem[];
     art: Snippet<[string]>;
     color?: 'snow' | 'gold';
+    /** Share a containing Panel or Tabs frame and fill its available space. */
+    fillPanel?: boolean;
     columns?: number;
     playing?: Readonly<Record<string, number>>;
     disabled?: boolean;
@@ -29,19 +31,29 @@
     class?: string;
   };
 
-  let { items, art, color = 'snow', columns = 4, playing = {}, disabled = false, sound = null, onplay, class: className = '', ...rest }: Props = $props();
+  let { items, art, color = 'snow', columns = 4, fillPanel = false, playing = {}, disabled = false, sound = null, onplay, class: className = '', ...rest }: Props = $props();
 
   const { wii: Wii } = useDs();
   /** Blank cells that fill the last row. */
   const fillers = $derived((columns - (items.length % columns)) % columns);
+  // The actual outer cells (including blanks) match the frame, so their inset shadows follow its curve.
+  function corners(i: number) {
+    if (!fillPanel) return undefined;
+    const end = items.length + fillers;
+    return [
+      i === 0 && 'tl', i === columns - 1 && 'tr',
+      i === end - columns && 'bl', i === end - 1 && 'br',
+    ].filter(Boolean).join(' ') || undefined;
+  }
 </script>
 
-<div {...rest} class="sound-pad {className}" role="group" data-color={color} style="--sound-pad-columns: {columns}">
-  {#each items as item (item.id)}
+<div {...rest} class="sound-pad {className}" data-fill-panel={fillPanel || undefined} role="group" data-color={color} style="--sound-pad-columns: {columns}">
+  {#each items as item, i (item.id)}
     <button
       type="button"
       class="sound-pad__cell"
       data-sound={item.id}
+      data-corners={corners(i)}
       data-playing={item.id in playing || undefined}
       data-anim="pad-press{item.id in playing ? ' pad-playing' : ''}"
       data-touch={sound ?? 'none'}
@@ -57,5 +69,5 @@
       {#if item.wii && Wii}<span class="sound-pad__wii" aria-hidden="true"><Wii spec={item.wii} /></span>{/if}
     </button>
   {/each}
-  {#each { length: fillers } as _, i (i)}<span class="sound-pad__cell sound-pad__cell--blank" aria-hidden="true"></span>{/each}
+  {#each { length: fillers } as _, i (i)}<span class="sound-pad__cell sound-pad__cell--blank" data-corners={corners(items.length + i)} aria-hidden="true"></span>{/each}
 </div>

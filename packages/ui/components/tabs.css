@@ -195,6 +195,11 @@
   box-shadow: var(--shadow-drop);
 }
 
+.tabs__panel:has(> .tabs__content > [data-fill-panel]:only-child) {
+  --frame-inner-radius: var(--tabs-inset);
+  padding: 0;
+}
+
 .tabs__panel[hidden] {
   display: none;
 }

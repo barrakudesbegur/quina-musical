@@ -560,6 +560,7 @@ export const S = {
     cards: (ids: readonly number[]) => (ids.length === 1 ? CA.card(ids[0]) : `Cartrons ${ids.map((id) => `#${id}`).join(', ')}`),
     winningSong: (title: string) => `Cançó guanyadora: ${title}`,
     music: 'Música de celebració',
+    short: { winningSong: 'Guanyadora', lastReveal: 'Última destapada', victory: 'Victòria' },
     choices: { winningSong: 'Cançó guanyadora', lastReveal: 'Última destapada', victory: 'Victòria', holdMusic: 'Música de fons' } satisfies Record<CelebrationMusic, string>,
     suggested: 'suggerida',
     musicForLater: 'Si el cartró és bo, la celebració començarà amb aquesta música.',

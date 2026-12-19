@@ -248,7 +248,7 @@
         </div>
       </section>
 
-      {#if open && model.testMode}<TestsPanel />{/if}
+      {#if open && model.testMode}<TestsPanel onjump={() => (open = false)} />{/if}
     </div>
 
     <section class="menu-group menu-ui-sounds" aria-label={S.menu.uiSounds}>

@@ -9,7 +9,7 @@
 // media keys go through the same resolver (D356): ⏭ is A's default action, ⏯ a tap of − (Parlem, or out of Pausa).
 import type { CommandVia, RemoteStatus, ShowState, TwoLevelButton } from '@quina/protocol';
 import { flowOf } from '../../../packages/ui/flow.ts';
-import { dpadSounds } from './guide.ts';
+import { dpadSounds } from './dpad.ts';
 import { WII } from '../config.ts';
 import { canToggleAuto, checkBackCommand, talkMode } from '../logic/check.ts';
 import { sendDefault, type Act, type DefaultAction } from '../logic/default-action.ts';

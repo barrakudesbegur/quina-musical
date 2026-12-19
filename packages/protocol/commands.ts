@@ -368,7 +368,13 @@ export const COMMANDS = Object.freeze({
    * Shuffle with its first `songs` songs counted, as `resumeAt` at position `songs − 1` does (0: none yet), in Hold music
    * until Next; more songs than its Queue has is `invalid`.
    */
-  testJump: { round: { type: 'integer', min: 1, max: 20 }, songs: { type: 'integer', optional: true, min: 0, max: 999 } },
+  testJump: {
+    round: { type: 'integer', min: 1, max: 20 },
+    songs: { type: 'integer', optional: true, min: 0, max: 999 },
+    /** Rehearse a real claim on the landing that completes this card, in place of a fixed song count. */
+    check: { type: 'string', optional: true, oneOf: ['line', 'bingo'] },
+    cardId: { type: 'integer', optional: true, min: 1, max: 9999 },
+  },
 } as const satisfies Record<string, Record<string, FieldSpec>>);
 
 type Specs = typeof COMMANDS;
@@ -491,6 +497,8 @@ export function stampCommandFrom(message: Record<string, unknown>, clientId: str
 
 /** Rules across a command's fields, which the per-field specs can't say. */
 const REFINE: Partial<Record<CommandName, (message: Record<string, unknown>) => string | null>> = {
+  testJump: (m) => (m.check === undefined) !== (m.cardId === undefined) || (m.check !== undefined && m.songs !== undefined)
+    ? 'testJump needs both check and cardId instead of songs' : null,
   claim: (m) => ((m.cardId === undefined) === (m.cardIds === undefined) ? 'claim needs exactly one of cardId and cardIds' : null),
   setPace: (m) => (m.auto === true && (m.pace !== undefined || m.delta !== undefined) ? 'setPace: auto takes no pace or delta' : null),
   // Each slider's own highest percent (D157).

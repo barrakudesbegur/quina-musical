@@ -51,7 +51,7 @@
   const track = $derived(music?.track ?? null);
   const win = $derived(model.show.flow.pause ? null : model.show.flow.celebration);
   const songId = $derived(!win || win.music === 'victory' ? null : win.music === 'lastReveal' ? win.lastRevealId ?? win.winningSongId : win.winningSongId);
-  const winTitle = $derived(songTitleOf(songId, model.show.state, model.catalog) ?? win?.track?.title ?? S.celebration.music);
+  const winTitle = $derived(songTitleOf(songId, model.show.state, model.catalog) ?? win?.track?.title ?? (win ? S.celebration.choices[win.music] : S.celebration.music));
   const winArtist = $derived(songId != null
     ? model.catalog?.songs.get(songId)?.artist ?? model.show.state?.landings.find((l) => l.songId === songId)?.artist
     : win?.track?.artist);
@@ -160,10 +160,6 @@
     --music-cover: calc(2 * var(--music-control) + var(--music-gap) + var(--music-drop));
   }
 
-  .interval-music[data-set='celebration'] {
-    --music-cover: max(7.5rem, calc(3 * var(--tap-dense, 44px)));
-  }
-
   .interval-music__layout {
     display: grid;
     flex: 1 1 auto;
@@ -256,13 +252,9 @@
     overflow-wrap: normal;
   }
 
-  .interval-music[data-set='celebration'] .interval-music__line {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow-wrap: anywhere;
+  .interval-music[data-set='celebration'] .interval-music__song {
+    max-block-size: var(--music-cover);
+    overflow: hidden;
   }
 
   @container (inline-size < 34rem) {

@@ -449,3 +449,22 @@ test('testReset: the runtime reloads the page on a new Game; nothing else happen
   h.send('testJump', { round: 2 });
   assert.deepEqual(h.send('testReset').map((e) => e.type), ['reloadFresh']);
 });
+
+test('a rehearsal shortcut prepares the real claim pad for a completed row or card', () => {
+  const h = night({ doors: true });
+  for (const check of ['line', 'bingo'] as const) {
+    const fields = { round: 1, check, cardId: 1 };
+    assert.ok(checkCommand(makeCommand('testJump', fields)).ok);
+    assert.ok(!checkCommand(makeCommand('testJump', { ...fields, songs: 4 })).ok);
+    assert.deepEqual(rejections(h.send('testJump', fields)), []);
+    h.advance(TEST_JUMP.settleSec + 0.1);
+    assert.equal(h.show.scene, 'play');
+    assert.equal(h.show.round.lineConfirmed, check === 'bingo');
+    assert.deepEqual(rejections(h.send('claim', { cardId: fields.cardId })), []);
+    assert.equal(h.show.check?.info.kind, check);
+    assert.equal(h.show.check?.info.outcome, 'complete');
+    assert.equal(h.show.check?.info.revealed.length, 0);
+    assert.equal(h.show.checkParlem, true);
+    assert.equal(h.show.claims.at(-1)?.completeSince, h.show.position);
+  }
+});

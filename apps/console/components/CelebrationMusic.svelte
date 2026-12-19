@@ -7,16 +7,18 @@
   const model = getConsole();
   const field = $derived(kind === 'line' ? 'lineMusic' : 'bingoMusic');
   const selected = $derived(current ?? model.show.state?.game[field] ?? (kind === 'line' ? 'winningSong' : 'victory'));
+  const label = $derived(S.celebration.music + ' · ' + S.check.kind[kind]);
+  const options = $derived(CELEBRATION_CHOICES.filter((choice) => kind !== 'standing' || choice !== 'lastReveal')
+    .map((id) => ({ id, label: S.celebration.short[id] })));
+  const pick = (choice: typeof CELEBRATION_CHOICES[number]) => model.act('setGame', { [field]: choice });
 </script>
 
-<div class="win-music" class:win-music--menu={menu} role="group" aria-label={S.celebration.music + ' · ' + S.check.kind[kind]}>
-  {#each CELEBRATION_CHOICES as choice (choice)}
-    {#if kind !== 'standing' || choice !== 'lastReveal'}
-      <button type="button" aria-pressed={choice === selected} disabled={!model.can('setGame')}
-        onclick={() => model.act('setGame', { [field]: choice })}>
-        {S.celebration.choices[choice]}
-      </button>
-    {/if}
+<div class="win-music" data-menu={menu || undefined} role="group" aria-label={label}>
+  {#each options as option (option.id)}
+    <button type="button" aria-pressed={option.id === selected} disabled={!model.can('setGame')}
+      title={S.celebration.choices[option.id]} onclick={() => pick(option.id)}>
+      {option.label}
+    </button>
   {/each}
 </div>
 
@@ -24,7 +26,7 @@
   @layer app {
   .win-music {
     display: grid;
-    grid-auto-rows: 1fr;
+    grid-auto-rows: minmax(0, 1fr);
     block-size: 100%;
     border: var(--line-width) solid var(--color-ink);
     border-radius: var(--radius-md);
@@ -33,7 +35,7 @@
     gap: 1px;
     overflow: clip;
   }
-  .win-music--menu { block-size: auto; grid-auto-rows: minmax(2.5rem, auto); }
+  .win-music[data-menu] { block-size: 6rem; }
   button {
     min-block-size: 0;
     border-radius: 0;
@@ -41,9 +43,9 @@
     color: var(--color-ink);
     border: 0;
     font: inherit;
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
     font-weight: var(--font-weight-strong);
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-2);
     cursor: pointer;
     touch-action: manipulation;
   }
