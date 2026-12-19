@@ -120,9 +120,6 @@ export const S = {
     /** Spoken: what holding the button does. */
     holdForLong: CA.controls.holdFor,
     /** The second level is on: a tap leaves it. */
-    pauseOn: 'en pausa · toca per tornar',
-    /** Spoken, on Parlem's lock during Pausa: Parlem stays on until Pausa ends (D128). */
-    talkLocked: 'Parlem queda posat mentre dura la pausa',
     suspenseOpen: 'deixa anar per aterrar',
     suspenseTap: 'toca per aterrar',
     /** D234: the button held on another console (`twoLevelHeld`), locked here until it's let go: its note, and the
@@ -430,9 +427,7 @@ export const S = {
   },
 
   pause: {
-    title: 'Pausa',
-    since: (clock: string) => `des de fa ${clock}`,
-    note: 'El projector i els mòbils mostren «Tornem de seguida». Sona la música de la pausa, baixa com amb Parlem.',
+    elapsed: (clock: string) => `Pausa des de fa ${clock}`,
     end: 'Acaba la pausa',
     start: 'Pausa',
     /** At a round's intro, where «Comprovar cartró» is (F59): Pausa on its own button, held to start. */

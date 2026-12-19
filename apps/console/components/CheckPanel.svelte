@@ -14,7 +14,7 @@
     padlock, «la manté <console>»), as Parlem and Aguanta do. Its strip also shows the remote's A held, which reveals
     in a row while it's held. The cue has no second level. In the night's last round «Tempesta» (the corn-seed storm,
     D155) sits in the top row between «Enrere» and «Revisió manual», far from the big button. During Pausa the board
-    has no pause panel: Parlem shows it (locked on, «PAUSA» on its strip) and carries A, which ends it.
+    shows «Acaba la pausa» in place of Parlem.
   On a phone the right column pins at the bottom, under the scrolling card, as the play screen's cluster (R2-Q21).
   Hooks for the end-to-end tests: data-testid="check-board" with data-stage, data-revealed and data-cue.
 -->
@@ -80,8 +80,6 @@
   const visible = $derived(preview || !!check?.cue || !!check?.reviewing || (phase?.stage === 'cue' && !resolving));
   const next = $derived(check && !resolving ? nextReveal(check, claim, visible) : null);
   const isDefault = $derived(model.defaultAction?.control === 'check');
-  /** Pausa's end is the default action: Parlem carries A (no pause panel on this board). */
-  const pauseIsDefault = $derived(model.defaultAction?.control === 'endPause');
   const talk = $derived(talkMode(snap));
   const storm = $derived(clusterLayout(flow.scene, snap?.lastRound === true).top);
   const song = (songId: number) => ({ title: songTitleOf(songId, snap, model.catalog) ?? `Cançó ${songId}`, artist: model.catalog?.songs.get(songId)?.artist ?? '' });
@@ -177,7 +175,7 @@
       {#if storm}<div class="check-board__storm"><ThrowButton song={storm} variant="top" /></div>{/if}
       <Button {...ACTIONS.checkReview} class="check-board__review" disabled={!review || !model.can('checkReview')} onclick={() => review && model.act('checkReview', review)} />
       <div class="check-board__talk">
-        <HoldModeButton mode="talk" active={talk} enabled={model.controls.hold.enabled} isDefault={pauseIsDefault} />
+        <HoldModeButton mode="talk" active={talk} enabled={model.controls.hold.enabled} />
       </div>
       <Button {...ACTIONS.addCandidate} class="check-board__add" disabled={!model.can('claim')} onclick={onclaim} />
 

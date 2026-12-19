@@ -40,6 +40,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
+  import ElapsedPill from './ElapsedPill.svelte';
   import Icon from '../icons/Icon.svelte';
   import { CA } from '../i18n/ca.ts';
   import { holdSounds } from '../sounds/touch.ts';
@@ -224,7 +225,7 @@
         {#if shownIcon}
           <span class="button__icon" aria-hidden="true">
             {#if rolling}<RollingIcon name={shownIcon} outline />{:else}<Icon name={shownIcon} outline />{/if}
-            {#if elapsed}<span class="two-level__elapsed">{elapsed.text}</span>{/if}
+            {#if elapsed}<ElapsedPill text={elapsed.text} beside />{/if}
           </span>
         {/if}
         <span class="button__words">

@@ -66,7 +66,6 @@
   import ClaimPad from './components/ClaimPad.svelte';
   import FinalePad from './components/FinalePad.svelte';
   import PacePanel from './components/PacePanel.svelte';
-  import PausePanel from './components/PausePanel.svelte';
   import RoundPrizes from './components/RoundPrizes.svelte';
   import ThumbCluster from './components/ThumbCluster.svelte';
   import Toasts from './components/Toasts.svelte';
@@ -216,13 +215,11 @@
     </main>
   {:else if board === 'check'}
     <main class="console__board">
-      <!-- No pause panel here (D368): Parlem shows Pausa, locked on, and carries A, which ends it. -->
       <CheckPanel onclaim={openPad} />
     </main>
   {:else}
     <main class="console__main" data-scene={flow.scene}>
       {#if panels?.music || flow.celebration}<IntervalMusic />{:else if panels?.song}<NowPlaying />{/if}
-      <PausePanel />
       {#if !snap}
         <p class="console__waiting">{S.alerts.waiting}</p>
       {:else if flow.scene === 'before'}

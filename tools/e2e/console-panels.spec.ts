@@ -140,3 +140,38 @@ test('presenters see the plan and both screens wait for the same heartbeat befor
     await relay.stop();
   }
 });
+
+test('Pausa has one timed resume button in every console layout', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    const start = Date.UTC(2026, 11, 19, 18);
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(start + 1000);
+    for (const viewport of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      for (const scene of ['openingIntroPaused', 'pause', 'checkStartedPaused', 'checkReviewPaused', 'beforePaused', 'intervalPaused', 'celebrationPaused', 'afterPaused']) {
+        await page.goto(relay.url + '/console/?demo=' + scene);
+        await page.clock.runFor(250);
+        await page.evaluate(() => document.fonts.ready);
+        const resume = page.getByRole('button', { name: 'Acaba la pausa' });
+        await expect(resume, scene).toBeVisible();
+        await expect(resume).toBeEnabled();
+        await expect(page.locator('.pause-panel, [data-testid="chime-switch"], [data-testid="check-talk-auto"]')).toHaveCount(0);
+        const elapsed = resume.locator('.elapsed-pill');
+        const time = await elapsed.innerText();
+        await expect(resume).toHaveAccessibleDescription('Pausa des de fa ' + time);
+        await page.clock.runFor(1100);
+        await expect(elapsed).not.toHaveText(time);
+        expect(await resume.evaluate((button) => {
+          const outer = button.getBoundingClientRect();
+          return ['.button__label', '.elapsed-pill'].every((selector) => {
+            const rect = button.querySelector(selector)!.getBoundingClientRect();
+            return rect.left >= outer.left && rect.right <= outer.right && rect.top >= outer.top && rect.bottom <= outer.bottom;
+          });
+        }), scene).toBe(true);
+      }
+    }
+  } finally {
+    await relay.stop();
+  }
+});

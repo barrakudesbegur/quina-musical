@@ -2667,26 +2667,6 @@
   }
 }
 
-/* ---- pause ---------------------------------------------------------------------------------------------- */
-.pause-panel__since {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  white-space: nowrap;
-}
-
-@media (max-width: 30rem) {
-  .pause-panel__charge {
-    display: none;
-  }
-}
-
-.pause-panel {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
 /* ---- the Check board (boards Consola-Comprovacio-Ritme, -Casos, -Revisio, -Desgraciat) ------------------- */
 /* The card on the left (with «Cartrons cantats» over it), the controls on the right where the game screen's cluster
    is and in its places (D368), in three rows: Enrere · Revisió manual (2fr/3fr, short); Parlem · + Candidat (medium);
@@ -4932,7 +4912,7 @@ kbd {
 /* ---- the Wii remote: the default action, the badges, the Comandament dialog ----------------------------- */
 
 /* The default action's control (logic/default-action.ts), when it is a panel's button that A presses instead of the
-   big one (PausePanel, StandingPanel), carries the orange ring (ANIMATIONS.md › default-move): the shared R1 resource
+   big one (StandingPanel), carries the orange ring (ANIMATIONS.md › default-move): the shared R1 resource
    (packages/ui/ds/resources.css), data-ring on those plain buttons, which have no hard shadow below and the controls'
    smaller corners. The big buttons never wear it (F35: asDefault() gives them only the A key). */
 .action[data-ring] {
@@ -5040,11 +5020,6 @@ kbd {
   }
 }
 
-
-.pause-panel .action > .wii-badge {
-  top: -9px;
-  right: -9px;
-}
 
 /* The connection state of the remote (menu row, dialog head) */
 .wii-status {

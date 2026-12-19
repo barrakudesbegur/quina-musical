@@ -80,7 +80,7 @@ export type ModeCommand =
 /**
  * The command for an action on a mode button (null: none):
  * - Parlem: a tap toggles Parlem, or leaves Pausa when it's on; a hold enters Pausa; letting go of it does
- *   nothing more (Pausa stays until a tap, or the pause panel's button);
+ *   nothing more (Pausa stays until a tap);
  * - Aguanta: a tap toggles Aguanta, or releases an open Suspens; a hold opens Suspens and letting go lands.
  */
 export function modeCommand(mode: HoldMode, action: TwoLevelAction, active: HoldMode | null, level2: SecondLevel): ModeCommand | null {

@@ -226,40 +226,6 @@
   position: relative;
 }
 
-.two-level__elapsed {
-  position: absolute;
-  top: 50%;
-  right: calc(100% + var(--space-2));
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  translate: 0 -50%;
-  padding: 0 8px;
-  border: var(--line-width) solid var(--color-line);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: 1.0625rem;
-  font-weight: var(--font-weight-strong);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  white-space: nowrap;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-  pointer-events: none;
-}
-
-/* A phone's narrow pair: the pill a little tighter, so «12:34» still fits beside the icon */
-@container two-level (inline-size < 12rem) {
-  .two-level__elapsed {
-    right: calc(100% + var(--space-1));
-    padding-inline: 6px;
-  }
-}
-
 /* ---- swing (5 Dec 2026, button-swing: the console's «Anunci» while its chime rings): the icon swings from its top
    centre, as a hand bell rings: once over --button-swing-ms (the `swing` prop's), hard for its first third, then dying
    away; still under reduced motion (the note says the chime rings) ----------------------------------------------- */

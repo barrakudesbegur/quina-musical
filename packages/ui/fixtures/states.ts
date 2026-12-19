@@ -1144,6 +1144,12 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     // `endGame` by mistake is undone by its intro, still allowed here).
     return { state: withFlow(s, { ...outOfPlay(s, 3, null), scene: 'after', status: 'idle', autoAtMs: null, current: null, next: null }) };
   },
+  checkStartedPaused: (now) => ({ state: withFlow(FIXTURES.checkStarted(now).state as FullState, { pause: { sinceMs: now - 85000, overlay: true } }) }),
+  checkReviewPaused: (now) => ({ state: withFlow(FIXTURES.checkReview(now).state as FullState, { pause: { sinceMs: now - 85000, overlay: true } }) }),
+  beforePaused: (now) => ({ state: withFlow(FIXTURES.before(now).state as FullState, { pause: { sinceMs: now - 85000, overlay: true } }) }),
+  intervalPaused: (now) => ({ state: withFlow(FIXTURES.interval(now).state as FullState, { pause: { sinceMs: now - 85000, overlay: true } }) }),
+  celebrationPaused: (now) => ({ state: withFlow(FIXTURES.celebration(now).state as FullState, { pause: { sinceMs: now - 85000, overlay: true } }) }),
+  afterPaused: (now) => ({ state: withFlow(FIXTURES.after(now).state as FullState, { pause: { sinceMs: now - 85000, overlay: true } }) }),
   pause: (now) => {
     const s = baseState(now);
     return { state: withFlow(s, { status: 'hold', autoAtMs: null, pause: { sinceMs: now - 30000, overlay: true }, hold: { sinceMs: now - 30000, reason: 'music', holdMusic: true } }) };

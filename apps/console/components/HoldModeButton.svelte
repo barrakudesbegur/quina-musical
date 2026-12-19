@@ -6,9 +6,7 @@
   Suspens pulses with its auto-release countdown (hook suspense-hold).
   With a Wii remote connected: Parlem −+ (a tap) and Pausa −+ held; Aguanta B held, Suspens B + A held at the strip's
   right end (D144, D147), after the shake «×3 / » while the shake is switched on (D148, D-j), until a Suspens is open.
-  During Pausa Parlem shows on and locked (D128): a padlock and the panning zigzag, never the stripes (#23, 2b853e91);
-  a tap ends Pausa. On the Check's board (D368), which has no pause panel, Pausa's end is the default action here: A
-  (`isDefault`) in place of its − + corner keys; no orange ring, as on every big button (F35).
+  During Pausa a single timed resume control replaces Parlem, including its switches.
   While its Hold is on in play, how long it has been on («2:19») shows in its top-left corner, placed absolutely (no
   layout shift); a tap on it again ends the Hold, as «Reprèn» did (the user's F39: the «En espera» panel went). Only in
   play: a Check's, a Celebration's or the Break's own Parlem has no start time in the state.
@@ -38,7 +36,8 @@
   import { LOCK_BUTTON } from '../logic/two-level-lock.ts';
   import type { TwoLevelAction } from '../../../packages/ui/components/hold/two-level.ts';
   import { S } from '../strings.ts';
-  import { ACTIONS, WII, asDefault } from '../actions.ts';
+  import ResumeButton from './ResumeButton.svelte';
+  import { ACTIONS, WII } from '../actions.ts';
   import TwoLevelButton from '../../../packages/ui/components/TwoLevelButton.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
 
@@ -47,11 +46,9 @@
     /** The Hold in progress, if any (its mode shows pressed). */
     active: HoldMode | null;
     enabled: boolean;
-    /** The default action is this button's (Pausa's end on the Check's board): the A key. */
-    isDefault?: boolean;
   }
 
-  let { mode, active, enabled, isDefault = false }: Props = $props();
+  let { mode, active, enabled }: Props = $props();
 
   const model = getConsole();
   const wii = getWii();
@@ -61,7 +58,7 @@
   /** Parlem's chime switch («Anunci»): Parlem's only. */
   const checkTalk = $derived(mode === 'talk' && (model.show.flow.scene === 'check' || !!model.pad) && (model.show.flow.check?.kind ?? model.claimKind) !== 'standing');
   const announce = $derived(mode === 'talk' && !checkTalk ? announceView({ state: model.show.state, canSet: model.can('setAnnounce'), locked: lock !== null }) : null);
-  const preset = $derived(asDefault(mode === 'stay' ? ACTIONS.stay : announce?.on ? ACTIONS.announce : ACTIONS.hold, isDefault));
+  const preset = $derived(mode === 'stay' ? ACTIONS.stay : announce?.on ? ACTIONS.announce : ACTIONS.hold);
 
   const level2 = $derived(
     secondLevel(mode, {
@@ -71,8 +68,6 @@
       canSuspense: model.controls.suspense.enabled,
     }),
   );
-  /** Parlem during Pausa: on, and it can't be turned off until Pausa ends (D128). */
-  const locked = $derived(mode === 'talk' && level2.on);
   const button = $derived(LOCK_BUTTON[mode]);
   // Usable when either level is: the first one (hold), or leaving the second (a tap while it's on).
   const usable = $derived(enabled || level2.on || level2.canEnter);
@@ -90,7 +85,6 @@
     if (lockedBy !== null) return S.cluster.heldElsewhere(lockedBy);
     // Q33: no Suspens while another console's pad is open; Aguanta says why, as the greyed «Següent» does.
     if (mode === 'stay' && model.padOpenBy !== null && model.show.flow.scene === 'play' && !level2.on) return S.cluster.padOpenElsewhere(model.padOpenBy);
-    if (mode === 'talk' && level2.on) return S.cluster.pauseOn;
     if (mode === 'stay' && level2.on) return escalated ? S.cluster.suspenseOpen : S.cluster.suspenseTap;
     return active === mode ? S.cluster.activeNote : preset.note;
   });
@@ -130,30 +124,34 @@
   />
 {/snippet}
 
-<TwoLevelButton
-  {...preset}
-  iconPlacement="top"
-  {note}
-  level2={{ ...preset.level2, wii: stripWii }}
-  lead={S.cluster.holdFor}
-  active={level2.on ? 2 : active === mode ? 1 : null}
-  canEscalate={level2.canEnter}
-  disabled={!usable || lockedBy !== null}
-  holdMs={CONSOLE.escalateHoldMs}
-  badge={lock ? { icon: 'lock', label: lock.why === 'held' ? S.cluster.heldElsewhereLong(lock.by) : S.cluster.padHeldLong(lock.by) } : locked ? { icon: 'lock', label: S.cluster.talkLocked } : null}
-  {elapsed}
-  timer={countdown ? S.cluster.suspenseAutoRelease(countdown.secondsLeft) : null}
-  pulse={mode === 'stay' && level2.on ? (countdown ? 1 - countdown.remaining : 0) : null}
-  corner={checkTalk ? talkSwitch : announce ? chimeSwitch : null}
-  cornerRow={mode === 'stay'}
-  rolling
-  swing={announce?.on && announce.ringing ? announce.swingMs : null}
-  data-mode={mode}
-  data-announce={announce?.on || undefined}
-  data-ringing={announce?.ringing || undefined}
-  ontap={() => act('tap')}
-  onescalate={() => act('escalate')}
-  onrelease={() => act('release')}
-  onpress={() => model.twoLevelPress(button, 'touch')}
-  onletgo={() => model.twoLevelRelease(button, 'touch')}
-/>
+{#if mode === 'talk' && level2.on}
+  <ResumeButton />
+{:else}
+  <TwoLevelButton
+    {...preset}
+    iconPlacement="top"
+    {note}
+    level2={{ ...preset.level2, wii: stripWii }}
+    lead={S.cluster.holdFor}
+    active={level2.on ? 2 : active === mode ? 1 : null}
+    canEscalate={level2.canEnter}
+    disabled={!usable || lockedBy !== null}
+    holdMs={CONSOLE.escalateHoldMs}
+    badge={lock ? { icon: 'lock', label: lock.why === 'held' ? S.cluster.heldElsewhereLong(lock.by) : S.cluster.padHeldLong(lock.by) } : null}
+    {elapsed}
+    timer={countdown ? S.cluster.suspenseAutoRelease(countdown.secondsLeft) : null}
+    pulse={mode === 'stay' && level2.on ? (countdown ? 1 - countdown.remaining : 0) : null}
+    corner={checkTalk ? talkSwitch : announce ? chimeSwitch : null}
+    cornerRow={mode === 'stay'}
+    rolling
+    swing={announce?.on && announce.ringing ? announce.swingMs : null}
+    data-mode={mode}
+    data-announce={announce?.on || undefined}
+    data-ringing={announce?.ringing || undefined}
+    ontap={() => act('tap')}
+    onescalate={() => act('escalate')}
+    onrelease={() => act('release')}
+    onpress={() => model.twoLevelPress(button, 'touch')}
+    onletgo={() => model.twoLevelRelease(button, 'touch')}
+  />
+{/if}

@@ -56,6 +56,7 @@
   import EffectsPanel from './EffectsPanel.svelte';
   import FinaleButton from './FinaleButton.svelte';
   import ThrowButton from './ThrowButton.svelte';
+  import ResumeButton from './ResumeButton.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
 
@@ -126,7 +127,7 @@
     <!-- A round's intro (F59): Pausa held where «Comprovar» is; while it's on, a tap ends it (as Parlem's tap does). -->
     <div class="thumb-cluster__slot thumb-cluster__slot--claim thumb-cluster__slot--pause">
       {#if paused}
-        <Button {...ACTIONS.pauseEnd} pressed data-testid="intro-pause" disabled={!model.can('pause')} onclick={() => model.act('pause', { on: false })} />
+        <ResumeButton testId="intro-pause" />
       {:else}
         <LongPressButton {...ACTIONS.pause} data-testid="intro-pause" disabled={!model.can('pause')} onconfirm={() => model.act('pause', { on: true })} />
       {/if}

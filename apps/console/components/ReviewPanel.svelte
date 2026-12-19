@@ -69,7 +69,7 @@
 
   <div class="review-panel__talk">
     <!-- The Check's Parlem (D363): a tap ducks what plays; holding it is Pausa, as on the game screen (D135). -->
-    <HoldModeButton mode="talk" active={talkMode(snap)} enabled={model.controls.hold.enabled} isDefault={model.defaultAction?.control === 'endPause'} />
+    <HoldModeButton mode="talk" active={talkMode(snap)} enabled={model.controls.hold.enabled} />
   </div>
 
   <Button {...ACTIONS.reviewContinue} class="review-panel__continue" note={S.review.continueNote(next ? title(next.songId) : null)} disabled={!canEnd} onclick={() => decide('continue')} />

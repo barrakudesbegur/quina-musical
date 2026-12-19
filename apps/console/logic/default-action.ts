@@ -8,7 +8,7 @@
 //     pressed there (`padPress`) once it can send. No control on this screen is the default then (none wears A), and
 //     the → key and the clicker send nothing (ConsoleModel.keyDefaultAction): only the remote's A presses another
 //     console's pad;
-//   - the technical pause (Pausa): end it (the pause panel's button);
+//   - the technical pause (Pausa): end it (the resume button);
 //   - a Check (D107): the big button. «Destapa» reveals the next song (`checkNext` with the step it expects, so a
 //     press that comes twice reveals once), then the cue («Celebrem!», «Vàlid · següent» or «Fallada»), or the shared
 //     Celebration's press (`celebrationNext`); while «Seguides» reveals in a row, a press stops it. Nothing under

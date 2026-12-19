@@ -252,6 +252,22 @@ test('one whole show, every screen following', async ({ browser }) => {
   soft(aimed.length, 'the phone saw the landings').toBeGreaterThan(0);
   soft(aimed.filter((a) => a.targetId !== a.songId), "each song landed on its Spin's targetId").toEqual([]);
 
+  // The held control is replaced under the finger. Lifting it cannot also press the new button.
+  const talkButton = consolePage.locator('.thumb-cluster button[data-mode="talk"]');
+  await talkButton.hover();
+  await consolePage.mouse.down();
+  const resume = consolePage.getByRole('button', { name: 'Acaba la pausa' });
+  try {
+    await expect(resume).toBeVisible();
+  } finally {
+    await consolePage.mouse.up();
+  }
+  await remote.until('paused after letting go', (s) => !!s.pause);
+  await expect(resume.locator('.elapsed-pill')).toBeVisible();
+  await resume.click();
+  await remote.until('resumed', (s) => !s.pause && !s.twoLevelHeld);
+  await expect(talkButton).toBeVisible();
+
   // ---- Parlem (the song ducks), then Aguanta (it stays up) -------------------------------------------------
   await remote.command('hold', { on: true });
   await remote.until('Parlem', (s) => s.status === 'hold' && s.hold?.ducked !== false);
