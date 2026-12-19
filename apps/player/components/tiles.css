@@ -12,6 +12,11 @@
   gap: 0.75rem;
 }
 
+.tiles__symbols {
+  position: absolute;
+  pointer-events: none;
+}
+
 .tiles__list {
   display: contents;
   list-style: none;

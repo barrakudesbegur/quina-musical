@@ -126,13 +126,34 @@ test('Descans uses the round heading and leaves room for sponsors with no cards'
 test('many cards keep their marks on scroll and fold back into the tapped tile', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   const cards = Array.from({ length: 30 }, (_, i) => i + 1);
-  await page.goto(relay.url + '/player/?demo=play&view=cartrons&cards=' + cards.join(','));
+  await page.goto(relay.url + '/player/?demo=play&bpm=120&view=cartrons&cards=' + cards.join(','));
   const tiles = page.locator('.tiles .card-tile');
   await expect(tiles).toHaveCount(cards.length);
   const scroller = page.locator('.player__scroll');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('.tiles .card-tile__cell[data-marked]').first()).toBeAttached();
   const height = await scroller.evaluate(el => el.scrollHeight);
+  // Check in the same frame as the jump. Waiting for the observer to refill the
+  // grid would miss the blank rows seen when flicking to the bottom.
+  await expect.poll(() => page.evaluate(() => document.getAnimations().some(a =>
+    a instanceof CSSAnimation && a.animationName === 'player-mark-bob' &&
+    (a.effect as KeyframeEffect).target?.matches('.card-tile__bob')))).toBe(true);
+  const stayedOnBeat = await scroller.evaluate(async el => {
+    const animation = document.getAnimations().find(a =>
+      a instanceof CSSAnimation && a.animationName === 'player-mark-bob' &&
+      (a.effect as KeyframeEffect).target?.matches('.card-tile__bob'));
+    el.scrollTop = 34;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return animation?.playState === 'running';
+  });
+  expect(stayedOnBeat).toBe(true);
+  expect(await scroller.evaluate(el => {
+    for (const position of [el.scrollHeight, el.scrollHeight / 2, 0]) {
+      el.scrollTop = position;
+      if (el.querySelector('.tiles [data-marked]:not(:has(.card-tile__mark svg use))')) return false;
+    }
+    return true;
+  })).toBe(true);
   for (const tile of [tiles.last(), tiles.first()]) {
     await tile.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect.poll(() => tile.locator('[data-marked]:not(:has(.card-tile__mark))').count()).toBe(0);

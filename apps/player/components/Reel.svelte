@@ -99,14 +99,17 @@
   });
 
   // Before the cards are here the last song's own cover is under the window, among the backs.
-  const tiles = $derived(frame.ring.length ? frame.ring : Array.from({ length: BACKS }, (_, i) => (i === 0 && latest ? latest.songId : -1 - i)));
+  const backs = $derived(Array.from({ length: BACKS }, (_, i) => (i === 0 && latest ? latest.songId : -1 - i)));
+  // The ring moves every frame. Its individual covers only need the list and selection when they change.
+  const tiles = $derived(frame.ring.length ? frame.ring : backs);
+  const selectedId = $derived(frame.selectedId);
   /** The Spin's song (public from its start, D277): its cover loads while the drum turns, so it is there as it lands. */
   const nextSong = $derived(spin?.targetId ?? null);
   // The words wait for the drum (`landing`): the latest landing's once it rests on its tile, until then the last ones.
   let shownWords: PublicLanding | null = null;
   // The cover and caption land together. Never offer the previous song’s card action while confirmation is in flight.
-  const scheduled = $derived(frame.selectedId !== null && frame.selectedId === spin?.targetId && frame.selectedId !== latest?.songId);
-  const titled = $derived(scheduled ? { songId: frame.selectedId! } : (shownWords = wordsLanding(frame, latest, shownWords)));
+  const scheduled = $derived(selectedId !== null && selectedId === spin?.targetId && selectedId !== latest?.songId);
+  const titled = $derived(scheduled ? { songId: selectedId! } : (shownWords = wordsLanding(frame, latest, shownWords)));
   const selectable = $derived(scheduled ? undefined : onpick);
   const stale = $derived(wordsStale(frame.phase));
   const song = $derived(titled ? catalog?.songs.get(titled.songId) : undefined);
@@ -209,7 +212,7 @@
     <div class="drum" data-blur={frame.blurPx > 0 ? frame.blurPx : undefined} style:filter={frame.blurPx > 0 ? `url(#${uid}-blur)` : undefined}>
       <div
         class="drum__ring"
-        class:has-selection={frame.selectedId !== null}
+        class:has-selection={selectedId !== null}
         data-anim="reel-spin"
         data-turning={moving && !reduced ? 'true' : undefined}
         data-tugging={tugging || undefined}
@@ -222,9 +225,9 @@
              between two covers (17 Dec, the rehearsal's iPhones; player.css). -->
         <div class="drum__tiles">
           {#each tiles as tileSong, i (tileSong)}
-            <span class="drum__tile" style:--drum-n={tiles.length} style:--drum-i={i} data-song-id={tileSong >= 0 ? tileSong : undefined} data-selected={tileSong === frame.selectedId || undefined}>
+            <span class="drum__tile" style:--drum-n={tiles.length} style:--drum-i={i} data-song-id={tileSong >= 0 ? tileSong : undefined} data-selected={tileSong === selectedId || undefined}>
               {#if tileSong >= 0}
-                <Cover songId={tileSong} class="cover--lg" fallback="empty" eager={tileSong === nextSong || tileSong === frame.selectedId} />
+                <Cover songId={tileSong} class="cover--lg" fallback="empty" eager={tileSong === nextSong || tileSong === selectedId} />
               {:else}
                 <span class="reel__back reel__back--{i % 3}"></span>
               {/if}

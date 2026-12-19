@@ -46,6 +46,44 @@ test('the ring: the songs still to come plus the last landing; a Spin starts on 
   assert.deepEqual(spinStart(ORDER, []), { ring: ORDER, fromIndex: 0 });
 });
 
+test('clock ticks reuse the resting frame and a spin changes tile lists only when the old tile departs', () => {
+  const drum = new PhoneDrum();
+  const landings = ORDER.slice(0, 56).map((id, i) => landing(i, id, T - 60_000 + i * 1000));
+  const input = { order: ORDER, landings, reduced: false };
+  const rest = drum.frame({ ...input, spin: null, nowMs: T - 500 });
+  assert.equal(drum.frame({ ...input, spin: null, nowMs: T - 250 }), rest);
+  const spin = { startAtMs: T, landAtMs: T + 7000, spinSeed: 17, targetId: ORDER[67]! };
+  const start = drum.frame({ ...input, spin, nowMs: T });
+  assert.equal(start.ring, rest.ring);
+  let current = start.ring;
+  let changes = 0;
+  for (let ms = T + 16; ms < spin.landAtMs; ms += 16) {
+    const frame = drum.frame({ ...input, spin, nowMs: ms });
+    if (frame.ring !== current) changes++;
+    current = frame.ring;
+    assert.equal(frame.selectedId, null);
+  }
+  assert.equal(changes, 1);
+  assert.deepEqual(current, ORDER.slice(56));
+  const result = drum.frame({ ...input, spin, nowMs: spin.landAtMs });
+  assert.equal(result.ring, current);
+  assert.equal(result.selectedId, spin.targetId);
+});
+
+test('same-length changes of order and landing history invalidate the drum layout', () => {
+  const drum = new PhoneDrum();
+  const input = { order: ORDER, landings: [landing(0, ORDER[0]!, T), landing(1, ORDER[1]!, T + 1000)], spin: null, nowMs: T + 5000, reduced: true };
+  const initial = drum.frame(input);
+  assert.deepEqual(initial.ring, ORDER.slice(1));
+  const order = [...ORDER].reverse();
+  const next = drum.frame({ ...input, order });
+  assert.deepEqual(next.ring, [...initial.ring].reverse());
+  const landings = [landing(0, ORDER[2]!, T), landing(1, ORDER[4]!, T + 1000)];
+  const changed = drum.frame({ ...input, order, landings });
+  assert.deepEqual(changed.ring, order.filter((id) => id !== ORDER[2]));
+  assert.equal(under(changed), ORDER[4]);
+});
+
 test("the projector's motion blur: 0.2 of the px per frame from 6 px a frame, at the phone's 120 px tile", () => {
   assert.equal(motionBlurPx(2.9), 0, 'under 6 px a frame: sharp');
   assert.equal(motionBlurPx(3), 1);

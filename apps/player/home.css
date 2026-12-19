@@ -247,7 +247,7 @@
    strips, the stuck strip, the Check's ribbon and the home's gap. Off on Cartrons (the strip always shows there) and
    while a swipe runs (the box holds still meanwhile, and the end of the swipe sets the coming view's saved scroll, a
    rest it had). Not motion: the browser's own scroll, whatever the motion preference. */
-.player__scroll:has(> .player__main > .ara[data-drum][data-view='historial']:not([data-swiping])) {
+.player__scroll[data-history-snap] {
   scroll-snap-type: y mandatory;
 
   /* The top: the header's start less the box's top padding (its own −0.5rem margin puts that a little above the
@@ -340,6 +340,15 @@
   min-width: 0;
 }
 
+/* Keep each section's outer child margins in its measured height, even inside the waiting panel's clip. */
+.ara__view > :is(.cards, .history):not([data-empty]) {
+  display: flow-root;
+}
+
+.ara[data-swiping] .ara__track {
+  will-change: translate;
+}
+
 .ara__view[data-view='historial'] {
   grid-column: 1 / 2;
 }
@@ -352,11 +361,6 @@
 .ara__view:not([data-active]) {
   position: absolute;
   inset: 0 0 auto;
-  visibility: hidden;
-}
-
-.ara[data-swiping] .ara__view {
-  visibility: visible;
 }
 
 /* Each view scrolls only its own content (the user's phone test, 28 Nov: a long Historial left a lot of empty scroll
@@ -368,6 +372,7 @@
    end of the swipe sets the coming view's own scroll). */
 .ara:not([data-swiping]) .ara__view:not([data-active]) {
   inset: 0;
+  opacity: 0;
   overflow-y: clip;
 }
 
@@ -387,9 +392,9 @@ html:active-view-transition-type(home-crossfade)::view-transition-new(root) {
 
 @media (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    /* Keep scroll timelines only while Historial is visible. A long round otherwise
-       adds a timeline per song even on Cartrons and while opening a card. */
-    :where(.player[data-motion='full']) :where(.ara__view[data-active], .ara[data-swiping] .ara__view) .song-list[data-anim='history-edge'] > .song-list__item {
+    /* The bottom-edge fade follows vertical scrolling only. During a horizontal drag and its settle
+       the list moves as a single layer, without updating a view timeline for every song. */
+    :where(.player[data-motion='full']) :where(.ara:not([data-swiping]) .ara__view[data-active]) .song-list[data-anim='history-edge'] > .song-list__item {
       animation: history-edge linear both;
       animation-timeline: view();
       animation-range: cover 0% cover 7.5rem;

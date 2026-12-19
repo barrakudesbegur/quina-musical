@@ -11,7 +11,7 @@
   import { pulseGrid } from '../logic/beat.ts';
   import { songTitle } from '../../../packages/ui/data/catalog.ts';
   import type { PlayerApp } from '../model.svelte.ts';
-  import { historyOf, markedIdentities } from '../logic/view.ts';
+  import { roundHistory } from '../logic/view.ts';
   import { S } from '../strings.ts';
   import SongMarks from './SongMarks.svelte';
   import SongTile from '../../../packages/ui/components/SongTile.svelte';
@@ -20,8 +20,7 @@
   import HistoryEmpty from './HistoryEmpty.svelte';
 
   let { app, beatStyle = null }: { app: PlayerApp; beatStyle?: { period: string; delay: string } | null } = $props();
-  const history = $derived(historyOf(app.state));
-  const marks = $derived(markedIdentities(app.views));
+  const history = $derived(roundHistory(app.round));
   /** No song yet: with no cards «Afegir cartrons», shared with Cartrons and drawn by the home (AraHome); with cards, what
    *  Historial will hold (HistoryEmpty, B3). logic/empty-cards.ts. */
   const empty = $derived(homeEmpty('historial', app.data.cards.length, history?.landings.length ?? 0));
@@ -67,7 +66,7 @@
     <p class="history__round-title">{S.roundName({ number: history.round, kind: history.kind }, app.plan)} · {S.songCount(history.landings.length)}</p>
     <ol bind:this={list} class="song-list" reversed data-anim="history-edge">
       {#each history.landings as l, i (l.position)}
-        {@const identities = marks.get(l.songId) ?? []}
+        {@const identities = app.marksBySong.get(l.songId) ?? []}
         <!-- The song playing now has no style of its own (the user, 26 Nov): it's simply the first row. -->
         <SongTile
           as="li"

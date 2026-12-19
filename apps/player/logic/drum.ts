@@ -83,14 +83,22 @@ export function ringOf(order: readonly number[], landings: readonly PublicLandin
   return order.filter((id) => !landed.has(id) || id === keep);
 }
 
+/** Both rings belong to a single public snapshot. The last landing stays visible until it turns out of view. */
+function drumLayout(order: readonly number[], landings: readonly PublicLanding[]) {
+  const last = lastLanding(landings);
+  const cards = ringOf(order, landings, last?.songId ?? null);
+  const index = last ? cards.indexOf(last.songId) : 0;
+  const ring = last ? cards.filter((id) => id !== last.songId) : cards;
+  const fromIndex = ring.length ? mod(index, ring.length) : 0;
+  return { order, landings, landingCount: landings.length, last, before: { cards, index }, ring, fromIndex };
+}
+type DrumLayout = ReturnType<typeof drumLayout>;
+
 /** Where a Spin starts: the ring without the last landing, and the tile the drum then rests on (the projector's
  * `removeCard`: the drum stays where it was, which is now the next tile). */
 export function spinStart(order: readonly number[], landings: readonly PublicLanding[]): { ring: number[]; fromIndex: number } {
-  const last = lastLanding(landings);
-  const ring = ringOf(order, landings, null);
-  if (!last || !ring.length) return { ring, fromIndex: 0 };
-  const before = ringOf(order, landings, last.songId);
-  return { ring, fromIndex: mod(before.indexOf(last.songId), ring.length) };
+  const { ring, fromIndex } = drumLayout(order, landings);
+  return { ring, fromIndex };
 }
 
 /** What the projector solves a Spin from (main.ts › startTransition). */
@@ -245,6 +253,7 @@ export type SpinSolver = (inputs: SpinInputs) => Solution | null;
 export class PhoneDrum {
   private motion: Motion | null = null;
   private last: DrumFrame | null = null;
+  private layout: DrumLayout | null = null;
   /** The Spin (its start and tile count) whose last landing has turned out of view (`shown`). */
   private departed: string | null = null;
   private readonly solve: SpinSolver;
@@ -254,9 +263,14 @@ export class PhoneDrum {
   }
 
   frame(input: DrumInput): DrumFrame {
-    const frame = this.compute(input);
+    // The feed replaces its arrays; the projector sync harness also appends landings in place.
+    // Keep the same tile arrays between updates so Reel doesn't reconcile them every frame.
+    if (this.layout?.order !== input.order || this.layout.landings !== input.landings || this.layout.landingCount !== input.landings.length) {
+      this.layout = drumLayout(input.order, input.landings);
+    }
+    const frame = this.compute(input, this.layout);
     this.last = frame;
-    return this.shown(frame, input);
+    return this.shown(frame, input.spin, this.layout);
   }
 
   /**
@@ -264,14 +278,12 @@ export class PhoneDrum {
    * the drum has turned it out of view (`drum-depart`, the projector's `departedView`): the ring as it was before the Spin
    * and the position along it. The motion's own frame (`last`) keeps today's ring, for what follows.
    */
-  private shown(frame: DrumFrame, { order, landings, spin }: DrumInput): DrumFrame {
-    const last = lastLanding(landings);
+  private shown(frame: DrumFrame, spin: PublicSpin | null, { last, before, fromIndex }: DrumLayout): DrumFrame {
     // Only a Spin's (or a Suspense's) own turn from its start: not once its landing is public, not a released Suspense's brake.
     if (frame.phase === 'landed' || !spin || !last || last.atMs >= spin.startAtMs || this.motion?.kind === 'brake' || this.motion?.kind === 'glide') return frame;
     const key = `${spin.startAtMs}:${frame.ring.length}`;
     if (this.departed === key) return frame;
-    const before = ringOf(order, landings, last.songId);
-    const view = departedView({ cards: before, index: before.indexOf(last.songId) }, spinStart(order, landings).fromIndex, frame.position, DRUM.departReach);
+    const view = departedView(before, fromIndex, frame.position, DRUM.departReach);
     if (!view) {
       this.departed = key;
       return frame;
@@ -279,12 +291,14 @@ export class PhoneDrum {
     return { ...frame, ring: view.cards, position: view.position };
   }
 
-  private compute({ order, landings, spin, nowMs, reduced }: DrumInput): DrumFrame {
-    const last = lastLanding(landings);
+  private compute({ spin, nowMs, reduced }: DrumInput, layout: DrumLayout): DrumFrame {
+    const { last, before } = layout;
     const spinning = spin !== null && !(last && last.atMs >= spin.startAtMs);
-    if (spinning) return this.spinFrame(order, landings, spin, nowMs, reduced);
-    const ring = ringOf(order, landings, last?.songId ?? null);
-    const target = last ? Math.max(0, ring.indexOf(last.songId)) : 0;
+    if (spinning) return this.spinFrame(layout, spin, nowMs, reduced);
+    const ring = before.cards;
+    // At rest a clock tick alone changes nothing. A scheduled target may still be awaiting confirmation.
+    if (this.last?.ring === ring && (this.last.phase === 'idle' || this.last.phase === 'landed') && this.last.selectedId === (last?.songId ?? null)) return this.last;
+    const target = Math.max(0, before.index);
     const key = `${last?.position ?? -1}:${last?.songId ?? ''}:${ring.length}`;
     const rest = (): DrumFrame => {
       this.motion = null;
@@ -318,8 +332,7 @@ export class PhoneDrum {
     return { ring, position: positionAt(m.solution, t), velocity, phase: 'gliding', selectedId: null, blurPx: motionBlurPx(velocity) };
   }
 
-  private spinFrame(order: readonly number[], landings: readonly PublicLanding[], spin: PublicSpin, nowMs: number, reduced: boolean): DrumFrame {
-    const { ring, fromIndex } = spinStart(order, landings);
+  private spinFrame({ ring, fromIndex }: DrumLayout, spin: PublicSpin, nowMs: number, reduced: boolean): DrumFrame {
     // The target was published with this spin. Draw the landing at its deadline, even when the solver is still
     // loading or motion is reduced. History, cards and winners still come exclusively from confirmed landings.
     if (spin.landAtMs !== null && nowMs >= spin.landAtMs && spin.targetId !== undefined) {

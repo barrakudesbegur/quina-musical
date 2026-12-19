@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watchTileBeat } from '../device/bob.ts';
   // The collapsed cards (§8 Y2, option A; D289, the user's go of 28 Nov; boards Mobil-Plegats-*): with 2+ cards playing
   // the round, Cartrons shows each as a tile (the design system's CardTile) two to a row, in the player's order. A tile
   // is its card's header (mark, name or number, the count) over its 4 × 3 map: marked songs carry the card's mark, the
@@ -13,13 +14,12 @@
   // (`tile-scribble`): in the empty last cell (odd), under the tiles when there is room (even), else above the first
   // row pointing at the second tile (logic/collapsed.ts).
   import { untrack } from 'svelte';
-  import { SvelteMap } from 'svelte/reactivity';
-  import { nearby } from '../device/nearby.ts';
+  import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
   import { motionAllowed } from '../../../packages/ui/motion/allowed.ts';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
   import Scribble from '../../../packages/ui/components/Scribble.svelte';
   import { PLAYER_CONFIG } from '../config.ts';
-  import { inStep } from '../device/in-step.ts';
+  import { CARD_MARKS } from '../logic/marks-identity.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { bigCardOf, peekTarget, quinaUnclaimed, scribbleSlot, teachStep, type ScribbleSlot } from '../logic/collapsed.ts';
   import { kernelTilt, type CardView } from '../logic/view.ts';
@@ -44,18 +44,12 @@
     songs: number[];
   }
 
-  // Paint the first few rows immediately. The observer then follows this tile,
-  // even when a card is added, removed or reordered.
-  const visible = new SvelteMap<number, boolean>();
-  function watchTile(node: HTMLElement, id: number) {
-    const watch = nearby(node, (near) => visible.set(id, near));
-    return {
-      destroy() {
-        watch?.destroy();
-        visible.delete(id);
-      },
-    };
-  }
+  // Static copies of the ten shapes keep every marked cell painted, including after a jump to
+  // the last row. Visibility controls only the motion. One private sprite per mounted grid.
+  const uid = $props.id();
+  // Stagger the new matches, not all the cards before them. A late card used to wait over two
+  // seconds on a busy phone. Keep even a large batch within two stagger intervals.
+  const delays = $derived(new Map([...app.freshMarks].map((key, i) => [key, Math.min(i, 2) * PLAYER_CONFIG.markStaggerMs])));
   const tiles = $derived(
     app.playingViews.map((view): Tile => {
       const songs = view.card?.lines.flat() ?? [];
@@ -144,27 +138,27 @@
 
   const scribbleColor = $derived(app.yourSong ? 'ink' : 'gold');
 
-  // The playing song's dashes run in step on every tile that has it (`cell-playing`).
-  $effect(() => {
-    void tiles;
-    if (!grid || playing === null) return;
-    const el = grid;
-    const raf = requestAnimationFrame(() => inStep(el));
-    return () => cancelAnimationFrame(raf);
-  });
+  // Pin just the ring that started, without scanning every animation after a feed update.
+  function syncRing(event: AnimationEvent): void {
+    pinToTimelineZero(event, 'card-tile-run');
+  }
 </script>
 
-<div class="tiles" bind:this={grid} data-scribble={scribbling ? slot : undefined}>
+<div class="tiles" bind:this={grid} data-scribble={scribbling ? slot : undefined} onanimationstart={syncRing}>
+  <svg class="tiles__symbols" aria-hidden="true" focusable="false" width="0" height="0">
+    {#each CARD_MARKS as name, i (name)}
+      <symbol id="{uid}-mark-{i + 1}"><CardMark identity={i + 1} decorative /></symbol>
+    {/each}
+  </svg>
   {#if scribbling && slot === 'above'}
     <div class="tiles__note" data-slot="above"><Scribble words={S.tileHint} point="down" color={scribbleColor} data-anim="tile-scribble" /></div>
   {/if}
   <ul class="tiles__list">
-    {#each tiles as tile, i (tile.view.saved.id)}
+    {#each tiles as tile (tile.view.saved.id)}
       {@const v = tile.view}
       {@const label = S.tileLabel(v.saved)}
       {@const count = v.remaining !== null ? S.remaining(v.remaining) : null}
-      {@const detailed = visible.get(v.saved.id) ?? i < 10}
-      <li use:watchTile={v.saved.id} class="cards__item" data-card-id={v.saved.id} data-highlight={app.highlightCard === v.saved.id ? 'true' : undefined}>
+      <li use:watchTileBeat class="cards__item" data-card-id={v.saved.id} data-highlight={app.highlightCard === v.saved.id ? 'true' : undefined}>
         <CardTile
           identity={v.saved.color}
           {label}
@@ -184,16 +178,17 @@
         >
           {#snippet mark()}<Swatch color={v.saved.color} />{/snippet}
           {#snippet cellMark(c: number)}
-            {#if detailed}
-              {@const songId = tile.songs[c]}
-              <!-- The tilt on the kernel's box, the beat's bob (`mark-bob`, its `rotate`) on the HTML box inside it, as CardGrid. -->
-              <span
-                class="card-tile__mark"
-                data-anim={app.freshMarks.has(`${v.saved.id}:${songId}`) ? 'mark-in' : undefined}
-                style:--tilt="{kernelTilt(v.saved.id, songId)}deg"
-                style:--stagger="{i * PLAYER_CONFIG.markStaggerMs}ms"
-              ><span class="card-tile__bob" data-bob><CardMark identity={v.saved.color} decorative /></span></span>
-            {/if}
+            {@const songId = tile.songs[c]}
+            {@const stagger = delays.get(`${v.saved.id}:${songId}`)}
+            <!-- Keep the kernel's fixed tilt separate from the beat on the inner box. -->
+            <span
+              class="card-tile__mark"
+              data-anim={stagger !== undefined ? 'mark-in' : undefined}
+              style:--tilt="{kernelTilt(v.saved.id, songId)}deg"
+              style:--stagger={stagger !== undefined ? `${stagger}ms` : undefined}
+            ><span class="card-tile__bob" data-bob>
+              <svg aria-hidden="true" focusable="false"><use href="#{uid}-mark-{v.saved.color}" /></svg>
+            </span></span>
           {/snippet}
         </CardTile>
       </li>

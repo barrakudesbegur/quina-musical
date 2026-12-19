@@ -187,7 +187,10 @@ export interface HistoryRound {
  * the song playing now included (the user's decision).
  */
 export function historyOf(state: PublicState | null): HistoryRound | null {
-  const r = currentRound(state);
+  return roundHistory(currentRound(state));
+}
+
+export function roundHistory(r: PublicRound | null): HistoryRound | null {
   if (!r) return null;
   const landings = [...r.landings].sort((a, b) => b.position - a.position);
   return { round: r.number, kind: r.kind, landings, nowPosition: !r.ended && landings.length ? landings[0].position : null };

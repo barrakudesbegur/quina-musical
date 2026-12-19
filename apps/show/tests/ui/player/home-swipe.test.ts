@@ -16,6 +16,7 @@ import {
   settledScroll,
   swipeAxis,
   swipeFrame,
+  swipeOffsets,
   type HomeGeometry,
 } from '../../../../player/logic/home-swipe.ts';
 
@@ -247,6 +248,24 @@ test('a scene without the drum (before the night, the break): the top is the sam
   const end = swipeFrame(plan, 1);
   assert.equal(plan.now.head + end.head, -g.headHeight - 8, 'the header scrolls away (and waits just above the screen)');
   assert.equal(plan.now.switchY + swipeFrame(plan, 0.5).switchY, g.homeTop + 300 + 16 - 100, 'halfway, the switch is halfway between its two places');
+});
+
+test('a shared track carries both lists, with a second translation only for independent scroll positions', () => {
+  for (const from of ['historial', 'cartrons'] as const) {
+    for (const geometry of [phone(), phone({ drum: false, fullHeight: 244, stripHeight: 104 }), phone({ scroll: 830, savedScroll: 50 }), phone({ scroll: 45, savedScroll: 603 })]) {
+      const plan = planSwipe(from, geometry);
+      for (const pos of [-0.03, 0, 0.3, 0.5, 0.9, 1, 1.03]) {
+        const f = swipeFrame(plan, pos);
+        const offset = swipeOffsets(f, 375);
+        const [x, y] = offset.track.split(' ').map(parseFloat);
+        const extra = offset.incoming ? parseFloat(offset.incoming.split(' ')[1]) : 0;
+        assert.equal(x, -pos * 375 || 0);
+        assert.equal(y, f.leavingY || 0);
+        assert.ok(Math.abs(y + extra - f.comingY) < 0.001);
+        if (!geometry.scroll && !geometry.savedScroll) assert.equal(offset.incoming, '', 'no write on the second panel at the top');
+      }
+    }
+  }
 });
 
 test('the indicator and the floating «+ Cartró» follow the track, never past the ends', () => {

@@ -8,6 +8,7 @@
 //   mark a still drawer hides gets `data-bob-under` and stops until the drawer starts to move away (logic/drawer-hides.ts:
 //   each frame drawn for the drawer restyled every bob behind it). Either way the bob starts again when the mark shows,
 //   and its own `animationstart` pins it in phase with the beat.
+import { nearTile } from './nearby.ts';
 import { BOB } from '../logic/beat.ts';
 import { hidden, hidingBoxes, type ScreenBox } from '../logic/drawer-hides.ts';
 import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
@@ -15,6 +16,13 @@ import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
 /** A bob's animation has started: pin it, whenever its element came. Every other animation is left alone. */
 export function pinBob(event: AnimationEvent): void {
   pinToTimelineZero(event, BOB.animation);
+}
+
+/** Observe each tile once, independent of how many marked songs it contains.
+ * Keep its artwork mounted so a fast flick can paint any row immediately. */
+export function watchTileBeat(node: HTMLElement): { destroy(): void } | void {
+  node.setAttribute('data-tile-away', '');
+  return nearTile(node, (near) => node.toggleAttribute('data-tile-away', !near));
 }
 
 /** How far outside the screen a mark keeps bobbing, so one scrolled in is already moving. */
@@ -51,7 +59,7 @@ export class BobWatcher {
     if (event.animationName !== BOB.animation) return;
     pinBob(event);
     if (!(event.target instanceof Element)) return;
-    this.io?.observe(event.target);
+    if (!event.target.classList.contains('card-tile__bob')) this.io?.observe(event.target);
     // a mark that came under a still drawer (a landing marked it meanwhile)
     if (this.hiding.length && hidden(event.target.getBoundingClientRect(), this.hiding)) event.target.setAttribute('data-bob-under', '');
   };

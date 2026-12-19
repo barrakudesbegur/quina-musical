@@ -99,7 +99,7 @@
    is still present … tiny"): its room is the layout's, never a measure: the column, the home and the swipe's last row
    fill the box's free space down to the column's end, and the empty state takes that row, centred. A measured room
    rounded a fraction past it scrolled the box by a pixel. Taller than the room (a small phone), it simply flows. */
-.player__main:has(> .ara[data-shared]) {
+.player__main[data-home-shared] {
   display: flex;
   flex-direction: column;
 }

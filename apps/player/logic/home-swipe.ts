@@ -291,6 +291,15 @@ export function swipeFrame(plan: SwipePlan, pos: number): SwipeFrame {
   };
 }
 
+/** Move both panels together. Only a restored scroll that keeps one view still needs a second transform. */
+export function swipeOffsets(frame: SwipeFrame, stride: number) {
+  const relative = frame.comingY - frame.leavingY;
+  return {
+    track: `${-frame.pos * stride}px ${frame.leavingY}px`,
+    incoming: Math.abs(relative) < 0.001 ? '' : `0 ${relative}px`,
+  };
+}
+
 // ---- the card holding the playing song (`card-hint`) --------------------------------------------------------------
 
 export type HintSide = 'up' | 'down';

@@ -37,7 +37,6 @@
   import StatusStrip from './components/StatusStrip.svelte';
   import Toast from './components/Toast.svelte';
   import YourSong from './components/YourSong.svelte';
-  import { markedIdentities } from './logic/view.ts';
   import { keepScreenOn } from './device/screen.ts';
   import { S } from './strings.ts';
 
@@ -108,7 +107,7 @@
   <!-- The landed song is on one of the player's cards: gold behind everything until the next Spin (`your-song`). -->
   {#if app.yourSong}
     {#key app.yourSong.key}
-      <YourSong song={app.yourSong} nowMs={app.cloudNow} reduced={app.reducedMotion} layer={app.drawers.length} marks={markedIdentities(app.views).get(app.yourSong.songId) ?? []} />
+      <YourSong song={app.yourSong} nowMs={app.cloudNow} reduced={app.reducedMotion} layer={app.drawers.length} marks={app.marksBySong.get(app.yourSong.songId) ?? []} />
     {/key}
   {/if}
   <!-- Test hook: the latest landing, whatever drawer is open. -->
@@ -120,7 +119,7 @@
        are (home.css). On «your song» the home's ground is the gold (data-ground="gold"): the cards' glows take their
        gold-ground colours (tokens.css › the identity rules). -->
   <div class="player__fade" data-ground={app.yourSong ? 'gold' : undefined}>
-  <div class="player__scroll">
+  <div class="player__scroll" data-endless={app.home && app.scene === 'after' && !app.reducedMotion || undefined}>
   <AppHeader {app} />
   <div class="player__alerts">
     <StatusStrip {app} />

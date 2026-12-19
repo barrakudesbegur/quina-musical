@@ -47,8 +47,14 @@
   // The drum (§8 Y1, D237): the projector's tiles in the projector's order, the round's songs (those printed on its card
   // type's side) in drumOrder from its public drumSeed (logic/drum.ts).
   const round = $derived(app.round);
-  const songs = $derived(round ? roundSongs(app.catalog, round.cardType ?? defaultCardType(round.kind), round.side ?? DEFAULT_SIDE) : []);
-  const order = $derived(round ? roundOrder(songs, round.drumSeed, round.number) : []);
+  // Each landing replaces the round snapshot. Only a change of printed side or card type
+  // needs another pass over the catalogue, and only the seed or round can reshuffle that set.
+  const cardType = $derived(round ? round.cardType ?? defaultCardType(round.kind) : null);
+  const side = $derived(round?.side ?? DEFAULT_SIDE);
+  const drumSeed = $derived(round?.drumSeed);
+  const number = $derived(round?.number);
+  const songs = $derived(cardType === null ? [] : roundSongs(app.catalog, cardType, side));
+  const order = $derived(number === undefined ? [] : roundOrder(songs, drumSeed, number));
 </script>
 
 <section

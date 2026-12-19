@@ -56,7 +56,7 @@ import { heardBeat, pulseGrid, songBeat } from './logic/beat.ts';
 import { BeatPulse } from './device/pulse.svelte.ts';
 import { CardPricesFeed, pricesAskAt } from '../../packages/ui/data/card-prices.ts';
 import type { CardPrices } from '@quina/protocol';
-import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markKeys, plannedStarts, roundKindOf, viewPlan } from './logic/view.ts';
+import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markedIdentities, markKeys, plannedStarts, roundKindOf, viewPlan } from './logic/view.ts';
 import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
@@ -217,7 +217,11 @@ export class PlayerApp {
   beat = $derived(songBeat(this.state, this.latest, this.demoBpm));
   /** Every beat-driven animation's pulse, following `beat` through every change (device/pulse.svelte.ts). */
   readonly pulse = new BeatPulse();
-  views = $derived(cardViews(this.data.cards, this.catalog, this.round));
+  // Switching tabs saves a new preferences object but keeps the same cards.
+  // Stop that update here instead of rebuilding every grid and marker.
+  private savedCards = $derived(this.data.cards);
+  views = $derived(cardViews(this.savedCards, this.catalog, this.round));
+  marksBySong = $derived(markedIdentities(this.views));
   /** The printed card types' names and colours, from card-types.json (knownCardTypes). */
   cardTypes = $derived(knownCardTypes(this.catalog?.cardTypes));
   playingViews = $derived(this.views.filter((v) => v.valid));

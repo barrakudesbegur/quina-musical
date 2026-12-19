@@ -1252,7 +1252,7 @@
   margin: 0;
 }
 
-.player__main:has(> .end[data-endless]) {
+.player__scroll[data-endless] > .player__main {
   display: flex;
   flex-direction: column;
 
@@ -1267,14 +1267,14 @@
   }
 }
 
-.player__scroll:has(> .player__main > .end[data-endless]) > .app-header,
+.player__scroll[data-endless] > .app-header,
 .end[data-endless] > .end__title {
   position: relative;
   z-index: 1;
   pointer-events: none;
 }
 
-.player__scroll:has(> .player__main > .end[data-endless]) > .app-header > :where(button) {
+.player__scroll[data-endless] > .app-header > :where(button) {
   pointer-events: auto;
 }
 
@@ -3137,7 +3137,8 @@
   }
 }
 
-.player .ara[data-scrolling] :is(.tiles__list, .song-marks:not(.reel__marks)) [data-bob] {
+/** A gesture never pauses the beat. Only suppress tiles outside the scroll buffer. */
+.player [data-tile-away] .card-tile__bob[data-bob] {
   animation: none;
 }
 

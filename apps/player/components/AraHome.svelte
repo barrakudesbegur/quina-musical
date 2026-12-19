@@ -41,6 +41,7 @@
     settleMs,
     swipeAxis,
     swipeFrame,
+    swipeOffsets,
     viewPos,
     type Sample,
     type SwipeFrame,
@@ -48,7 +49,6 @@
   } from '../logic/home-swipe.ts';
   import { ARA_VIEWS, type AraView } from '../logic/tabs.ts';
   import { homeEmpty } from '../logic/empty-cards.ts';
-  import { historyOf } from '../logic/view.ts';
   import { bobOn, pulseStyle, songMarksBob } from '../logic/beat.ts';
   import { BobWatcher } from '../device/bob.ts';
   import CardsList from './CardsList.svelte';
@@ -69,7 +69,8 @@
   /** The view laid out now; the model's choice catches up at the end of a swipe (and pulls this along when it changes). */
   let shown = $state<AraView>(untrack(() => app.araView));
   /** A swipe's current frame, while one runs. */
-  let frame = $state<SwipeFrame | null>(null);
+  let frame = $state.raw<SwipeFrame | null>(null);
+  const following = $derived(frame !== null);
   /** The drum's measures for the collapse: where it reaches the top, its full height, the strip's. */
   let stickAt = $state(0);
   let fullHeight = $state(0);
@@ -90,7 +91,7 @@
   const drum = $derived(!app.paused && !['before', 'roundStart', 'interval', 'after'].includes(app.scene));
   const reduced = $derived(app.reducedMotion);
   /** No cards and nothing sounded: one «Afegir cartrons» for both views, under the switch, still while they slide (B1). */
-  const shared = $derived(homeEmpty('historial', app.data.cards.length, historyOf(app.state)?.landings.length ?? 0) === 'shared');
+  const shared = $derived(homeEmpty('historial', app.data.cards.length, app.round?.landings.length ?? 0) === 'shared');
   /** The free space of each view under the switch at the top of its scroll, down to the room of the corners: an empty state is
    *  centred in it, in the view shown and in the one a swipe brings in alike (empty-cards.css). */
   let room = $state<Record<AraView, number>>({ historial: 0, cartrons: 0 });
@@ -137,7 +138,8 @@
 
   // ---- measures: the collapse's scroll range, kept up to date as the page above or the drum's words change size -----
   function measure(): void {
-    if (!root) return;
+    // The track's animated translation is temporary. Read its natural position again after settling.
+    if (!root || following) return;
     const a = alertsEl();
     const heat = playerEl()?.querySelector<HTMLElement>(':scope > .heat');
     // A sticky child sticks inside the box's padding, so the CSS offset is the strips' height alone.
@@ -190,7 +192,7 @@
    */
   function teachRoom(free: number): number {
     const rem = remPx();
-    const teaching = app.state !== null && homeEmpty('historial', app.data.cards.length, historyOf(app.state)?.landings.length ?? 0) === 'teach';
+    const teaching = app.state !== null && homeEmpty('historial', app.data.cards.length, app.round?.landings.length ?? 0) === 'teach';
     if (!teaching) {
       homeUi.notes = false;
       return 0;
@@ -223,17 +225,7 @@
     const player = playerEl();
     const watched = [root, top?.firstElementChild, alertsEl(), ...headEls(), player?.querySelector('.player__main')].filter(Boolean) as Element[];
     const sc = box();
-    // Avoid starting dozens of bob animations as rows fly through the viewport.
-    // Once settled, animationstart pins them back to the current beat, even on
-    // browsers without scrollend. Leave the sticky strip and open card alone.
-    let scrollRest: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => {
-      if (!scrollRest) root?.setAttribute('data-scrolling', '');
-      clearTimeout(scrollRest);
-      scrollRest = setTimeout(() => {
-        scrollRest = undefined;
-        root?.removeAttribute('data-scrolling');
-      }, 120);
       if (!scrollTimelines) stuck = sc.scrollTop > stickAt;
       scheduleHint();
     };
@@ -246,7 +238,9 @@
       ro.disconnect();
       removeEventListener('resize', measure);
       sc.removeEventListener('scroll', onScroll);
-      clearTimeout(scrollRest);
+      cancelAnimationFrame(moveRaf);
+      stopSlide();
+      glide?.cancel();
       cancelAnimationFrame(hintRaf);
       homeUi.hint = null;
       homeUi.pick = null;
@@ -320,7 +314,7 @@
   });
   $effect(() => {
     homeUi.addShare = addShare;
-    homeUi.following = frame !== null;
+    homeUi.following = following;
   });
   // Historial teaches what it will hold (B3): its corner notes float over the corners (HomeFloats, CornerNotes) when
   // there is room for them, and its room ends above them (teachRoom).
@@ -332,7 +326,7 @@
   $effect(() => {
     homeUi.pick = holders.length ? pickCard : null;
     void shown;
-    void frame;
+    void following;
     void app.playingViews;
     untrack(() => scheduleHint());
   });
@@ -361,9 +355,14 @@
 
   // ---- a swipe's plan and frames -----------------------------------------------------------------------------------
   let plan: SwipePlan | null = null;
-  let stride = $state(0);
+  let stride = 0;
+  let headerRows: HTMLElement[] = [];
+  let incoming: HTMLElement | undefined;
   let settle = 0;
-  let settling: { to: AraView; sound: boolean } | null = null;
+  let trackSlide: Animation | null = null;
+  let incomingSlide: Animation | null = null;
+  let moveRaf = 0;
+  let pendingPos = 0;
 
   function makePlan(): SwipePlan | null {
     if (!root || !top || !switchBox || !track) return null;
@@ -371,7 +370,9 @@
     const views = [...track.children] as HTMLElement[];
     const leaving = views.find((v) => v.dataset.view === shown);
     const coming = views.find((v) => v.dataset.view !== shown);
+    incoming = coming;
     const head = headEls();
+    headerRows = head;
     const headTop = head[0]?.getBoundingClientRect().top ?? 0;
     const headBottom = head.at(-1)?.getBoundingClientRect().bottom ?? headTop;
     const switchRect = switchBox.getBoundingClientRect();
@@ -397,32 +398,32 @@
         : { fullHeight: full, stripHeight: full - delta }),
       gap,
       switchHeight: switchRect.height,
-      leavingHeight: leaving ? contentHeight(leaving) : 0,
-      comingHeight: coming ? contentHeight(coming) : 0,
+      leavingHeight: leaving?.offsetHeight ?? 0,
+      // The hidden panel is clipped to the active one. Its inner section still has its own natural height.
+      comingHeight: (coming?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0,
     });
   }
 
-  /** A view's own height, as it is when shown. The waiting view's box is stretched to the shown view's height and
-   *  clipped (home.css), so its offsetHeight says nothing of its content: for this one read it lays out as a swipe draws
-   *  it (its height its own, its children's margins inside it, as in the shown view). */
-  function contentHeight(view: HTMLElement): number {
-    if (view.dataset.active !== undefined) return view.offsetHeight;
-    view.style.bottom = 'auto';
-    const height = view.offsetHeight;
-    view.style.bottom = '';
-    return height;
-  }
-
+  // Keep the frame outside the panel template. Updating its translate there also rewrites inert
+  // on the hidden panel every frame and invalidates style for every song, card and mark in it.
   function show(p: number): void {
-    if (!plan) return;
+    if (!plan || !track) return;
     frame = swipeFrame(plan, p);
-    for (const el of headEls()) el.style.translate = `0 ${frame.head}px`;
+    for (const el of headerRows) el.style.translate = frame.head ? `0 ${frame.head}px` : '';
+    if (trackSlide) return;
+    const offsets = swipeOffsets(frame, stride);
+    track.style.translate = offsets.track;
+    if (incoming && incoming.style.translate !== offsets.incoming) incoming.style.translate = offsets.incoming;
   }
 
   function clearFrame(): void {
     frame = null;
     plan = null;
-    for (const el of headEls()) el.style.translate = '';
+    for (const el of headerRows) el.style.translate = '';
+    if (track) track.style.translate = '';
+    if (incoming) incoming.style.translate = '';
+    incoming = undefined;
+    headerRows = [];
   }
 
   /** The swipe is over on `to`: lay that view out and set the page's scroll to its own, in this same frame. */
@@ -440,22 +441,40 @@
     afterChange();
   }
 
-  /** Slide from `fromPos` to `to`'s place, eased, then commit (or just let go, when `to` is the view shown). */
-  function slide(fromPos: number, to: AraView, ms: number, sound: boolean): void {
+  function stopSlide(): void {
     cancelAnimationFrame(settle);
-    settling = { to, sound };
+    trackSlide?.cancel();
+    incomingSlide?.cancel();
+    trackSlide = incomingSlide = null;
+  }
+
+  /** The compositor carries the long lists during the settle. Only the small shared controls follow its clock
+   * in script, so a busy frame cannot hold a whole column of songs still. */
+  function slide(fromPos: number, to: AraView, ms: number, sound: boolean): void {
+    if (!plan || !track) return;
+    stopSlide();
+    show(fromPos);
     const toPos = viewPos(to);
-    const t0 = performance.now();
-    const step = (now: number) => {
-      const k = easeOut(Math.min(1, (now - t0) / ms));
-      show(fromPos + (toPos - fromPos) * k);
+    const start = swipeOffsets(swipeFrame(plan, fromPos), stride);
+    const end = swipeOffsets(swipeFrame(plan, toPos), stride);
+    const timing = { duration: ms, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'both' } as const;
+    trackSlide = track.animate({ translate: [start.track, end.track] }, timing);
+    if (incoming && start.incoming !== end.incoming) {
+      incomingSlide = incoming.animate({ translate: [start.incoming || '0 0', end.incoming || '0 0'] }, timing);
+    }
+    const step = () => {
+      if (!trackSlide) return;
+      const k = trackSlide.playState === 'finished' ? 1 : easeOut(Math.min(1, Number(trackSlide.currentTime) / ms));
       if (k < 1) {
+        show(fromPos + (toPos - fromPos) * k);
         settle = requestAnimationFrame(step);
         return;
       }
-      settling = null;
-      if (to === shown) clearFrame();
-      else commit(to, sound);
+      stopSlide();
+      if (to === shown) {
+        clearFrame();
+        afterChange();
+      } else commit(to, sound);
     };
     settle = requestAnimationFrame(step);
   }
@@ -519,18 +538,34 @@
   function go(to: AraView): void {
     if (to === shown || drag?.axis === 'x') return;
     if (reduced) return crossfade(to);
-    if (settling) return;
+    if (trackSlide) return;
     if (!drum && !app.paused && track && box().scrollTop === 0 && saved[to] === 0) return glidingTap(to);
     plan = makePlan();
     if (!plan) return void commit(to, false);
     slide(viewPos(shown), to, SWIPE.tapMs, false);
   }
 
+  // The scroll surface owns snap. A relational selector on it used to invalidate the entire
+  // card and history trees every time the swipe wrote a style to the home.
+  $effect(() => {
+    if (!root) return;
+    const scroller = box();
+    scroller.toggleAttribute('data-history-snap', drum && shown === 'historial' && !following && !glide);
+    return () => scroller.removeAttribute('data-history-snap');
+  });
+
+  $effect(() => {
+    const main = root?.parentElement;
+    if (!main) return;
+    main.toggleAttribute('data-home-shared', shared);
+    return () => main.removeAttribute('data-home-shared');
+  });
+
   // The model's choice changed by itself (a card just added shows Cartrons): follow it, animated.
   $effect(() => {
     const want = app.araView;
     untrack(() => {
-      if (want !== shown && !drag && !settling) go(want);
+      if (want !== shown && !drag && !trackSlide) go(want);
     });
   });
 
@@ -559,9 +594,8 @@
         // A pointer the browser no longer tracks: the swipe still follows its moves.
       }
       drag.x = e.clientX;
-      if (settling) {
-        cancelAnimationFrame(settle);
-        settling = null;
+      if (trackSlide) {
+        stopSlide();
         drag.startPos = frame?.pos ?? viewPos(shown);
       } else {
         drag.startPos = viewPos(shown);
@@ -570,7 +604,17 @@
     }
     drag.samples.push({ t: e.timeStamp, x: e.clientX });
     if (drag.samples.length > 12) drag.samples.shift();
-    if (!reduced && plan) show(dragPos(drag.startPos, e.clientX - drag.x, stride || innerWidth));
+    if (!reduced && plan) {
+      // Pointer events can arrive faster than the display. Keep the samples for release velocity,
+      // but paint just the last position in each frame.
+      pendingPos = dragPos(drag.startPos, e.clientX - drag.x, stride || innerWidth);
+      if (!moveRaf) {
+        moveRaf = requestAnimationFrame(() => {
+          moveRaf = 0;
+          show(pendingPos);
+        });
+      }
+    }
   }
 
   function up(e: PointerEvent): void {
@@ -586,7 +630,9 @@
       return;
     }
     if (!plan) return;
-    const at = frame?.pos ?? viewPos(shown);
+    cancelAnimationFrame(moveRaf);
+    moveRaf = 0;
+    const at = pendingPos;
     const to = releaseTarget(shown, at, velocity);
     const distance = Math.abs(viewPos(to) - at) * stride;
     slide(at, to, settleMs(distance, velocity), to !== shown);
@@ -596,7 +642,10 @@
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
+    cancelAnimationFrame(moveRaf);
+    moveRaf = 0;
     if (d.axis === 'x' && frame) slide(frame.pos, shown, SWIPE.settleMinMs, false);
+    else if (d.axis === 'x') clearFrame();
   }
 </script>
 
@@ -606,7 +655,7 @@
   data-view={shown}
   data-drum={drum || undefined}
   data-shared={shared || undefined}
-  data-swiping={frame || glide ? 'true' : undefined}
+  data-swiping={following || glide ? 'true' : undefined}
   data-stuck={(!scrollTimelines && stuck) || undefined}
   data-anim="home-swipe"
   onanimationstart={bobWatch.onanimationstart}
@@ -645,10 +694,10 @@
     <div class="ara__switch" bind:this={switchBox} style:translate={frame && frame.switchY ? `0 ${frame.switchY}px` : undefined}>
       <ViewSwitch value={shown} progress={drum || frame ? pos : null} onselect={go} />
     </div>
-    <div class="ara__track" bind:this={track} style:translate={frame ? `${-frame.pos * stride}px 0` : undefined}>
+    <div class="ara__track" bind:this={track}>
       {#each ARA_VIEWS as view (view)}
         {@const active = view === shown}
-        {@const moving = bobbing && (active || frame !== null || glide !== null)}
+        {@const moving = bobbing && (active || following || glide !== null)}
         <div
           class="ara__view"
           role="tabpanel"
@@ -657,9 +706,8 @@
           data-active={active || undefined}
           inert={!active}
           data-beat={view === 'cartrons' && moving ? '' : undefined}
-          style:--beat-period={view === 'cartrons' && moving ? bobCss?.period : undefined}
-          style:--beat-delay={view === 'cartrons' && moving ? bobCss?.delay : undefined}
-          style:translate={frame ? `0 ${active ? frame.leavingY : frame.comingY}px` : undefined}
+          style:--beat-period={view === 'cartrons' ? bobCss?.period : undefined}
+          style:--beat-delay={view === 'cartrons' ? bobCss?.delay : undefined}
         >
           {#if view === 'cartrons'}
             <CardsList {app} {active}>

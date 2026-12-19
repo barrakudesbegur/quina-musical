@@ -15,7 +15,6 @@
   import { S } from '../strings.ts';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
   import { homeEmpty } from '../logic/empty-cards.ts';
-  import { historyOf } from '../logic/view.ts';
   import EmptyCards from './EmptyCards.svelte';
   import CardPanel from './CardPanel.svelte';
   import CardTiles from './CardTiles.svelte';
@@ -29,7 +28,7 @@
   // The song playing now (#74): the latest landing, while the round plays (not during a Check or a pause).
   const playingSong = $derived(app.scene === 'play' && !app.paused ? (app.latest?.songId ?? null) : null);
   /** No cards: «Afegir cartrons» here, or, before anything has sounded, once for both views (AraHome draws it). */
-  const empty = $derived(homeEmpty('cartrons', app.data.cards.length, historyOf(app.state)?.landings.length ?? 0));
+  const empty = $derived(homeEmpty('cartrons', app.data.cards.length, app.round?.landings.length ?? 0));
   $effect(() => {
     if (app.highlightCard === null || !active) return;
     const raf = requestAnimationFrame(() => section?.querySelector('[data-highlight]')?.scrollIntoView({ block: 'center' }));
