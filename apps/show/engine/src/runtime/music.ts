@@ -40,11 +40,15 @@ function washOut(core: EngineCore, deck: Deck | null, fadeSec: number, shape: 'd
   if (!deck) return;
   const { graph } = core;
   const now = core.ctx.currentTime;
-  const duck = graph.holdDuck.gain.value;
+  // Both gains are downstream of the deck's reverb send. Carry them onto the outgoing fader before
+  // releasing either bus so the dry music and the wash cannot bring the pre-Check song back up.
+  const duck = graph.holdDuck.gain.value * graph.checkDuck.music.gain.value;
   deck.cancelAutomation(now);
   deck.fader.gain.setValueAtTime(Math.max(0.0002, deck.fader.gain.value * duck), now);
-  graph.holdDuck.gain.cancelScheduledValues(now);
-  graph.holdDuck.gain.setValueAtTime(1, now);
+  for (const node of [graph.holdDuck, graph.checkDuck.music]) {
+    node.gain.cancelScheduledValues(now);
+    node.gain.setValueAtTime(1, now);
+  }
   deck.reverbSend.gain.setValueAtTime(deck.reverbSend.gain.value, now);
   deck.reverbSend.gain.linearRampToValueAtTime(0.7, now + fadeSec * 0.4);
   deck.lpf.frequency.setValueAtTime(deck.lpf.frequency.value, now);

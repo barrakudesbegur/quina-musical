@@ -202,8 +202,11 @@ export class CheckPlayer {
   /** The music under the Check goes far down (from the first reveal), or comes back up: then the revealed song gives
    * way (a step back to none, the Check's end). Over `fadeSec` (a track with its own fanfare starting on the cue comes
    * up at once, F77). */
-  duck(on: boolean, fadeSec = this.tuning.duckFadeSec): void {
-    for (const node of [this.graph.checkDuck.music, this.graph.checkDuck.hold]) this.graph.glide(node.gain, on ? this.tuning.duckDb : 0, fadeSec);
+  duck(on: boolean, fadeSec = this.tuning.duckFadeSec, keepRoundDown = false): void {
+    // At a verdict the new track comes through hold, but the outgoing deck may still run for several seconds.
+    // Keep it down until washOut transfers this attenuation to its own fader.
+    this.graph.glide(this.graph.checkDuck.music.gain, on || keepRoundDown ? this.tuning.duckDb : 0, fadeSec);
+    this.graph.glide(this.graph.checkDuck.hold.gain, on ? this.tuning.duckDb : 0, fadeSec);
     if (!on) this.stopSounds(this.graph.ctx.currentTime, this.tuning.endFadeSec);
   }
 
@@ -413,8 +416,8 @@ export class CheckPlayer {
 
   /**
    * Pausa (D128): the reveal's song fades out from `at` and is saved where it is (its pass, its loop, a ✗'s break), to
-   * resume with the rest of the playback; a knock fades out with it. The music under the Check comes back up meanwhile
-   * (it is all saved and silent too, and Pausa's set is not under the duck), as before.
+   * resume with the rest of the playback; a knock fades out with it. Preserve the deck's attenuation while it
+   * fades and resumes. Pausa's own set bypasses both gains.
    */
   suspend({ at = this.graph.ctx.currentTime, fadeSec }: { at?: number; fadeSec: number }): void {
     const t = Math.max(at, this.graph.ctx.currentTime);
@@ -426,7 +429,7 @@ export class CheckPlayer {
       const breakInSec = sound.tape ? sound.tape.breakAt - t : null;
       this.suspended = { songId, breakInSec, level, pick, originSec, snippet, song, at: playing && { kind: playing.pass.kind, offsetSec: playing.offsetSec } };
     }
-    for (const node of [this.graph.checkDuck.music, this.graph.checkDuck.hold]) this.graph.glide(node.gain, 0, this.tuning.duckFadeSec);
+    this.graph.glide(this.graph.checkDuck.hold.gain, 0, this.tuning.duckFadeSec);
     this.stopSounds(t, fadeSec);
   }
 
@@ -473,9 +476,9 @@ export class CheckPlayer {
 
   /** Stop the Check's sounds and bring everything else back up; the Check's own decoded songs are let go, and so is a
    * song Pausa saved (the Check ended during Pausa: a discard, Panic). */
-  cancel(): void {
+  cancel(keepRoundDown = false): void {
     this.suspended = null;
-    this.duck(false);
+    this.duck(false, this.tuning.duckFadeSec, keepRoundDown);
     this.songs.retain([]);
     this.claimId = null;
   }

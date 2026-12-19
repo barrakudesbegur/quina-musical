@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FLOW } from '../../engine/src/config.ts';
-import { NODE_GRAPH, SKIP_WITHOUT_NIGHT, SR } from '../support/node-audio.ts';
+import { NODE_GRAPH, SKIP_WITHOUT_NIGHT, SR, rmsOf } from '../support/node-audio.ts';
 import { renderWithSuspends } from '../support/offline.ts';
 import { renderEngine, type EngineRun } from '../support/engine-offline.ts';
 import { landings, sequence, type ScriptStep } from '../support/engine-script.ts';
@@ -91,3 +91,52 @@ test('F9: «Celebrem!» starts only the fanfare at once, on the Node host', { sk
   assert.equal(sounds.length, 1, 'just the fanfare, once');
   assert.ok(started && started.at - cue >= FLOW.check.passPlaqueSec - 0.05, 'the Celebration follows the plaque');
 });
+
+// Isolate the deck playing before the Check from the chosen celebration or fail track. The revealed
+// song, the fanfare and reverb use their own paths, so none of them can mask a brief return of the deck.
+for (const success of [true, false]) {
+  test(`the old deck stays down through the ${success ? 'win' : 'fail'} fanfare`, { skip: SKIP_WITHOUT_NIGHT, timeout: 240_000 }, async () => {
+    const queue = success ? [4, 12, 64, 29] : [29];
+    const { result } = await renderWithSuspends(() => {
+      let next = 0;
+      let claimed = false;
+      let last = -Infinity;
+      return renderEngine({ seconds: success ? 86 : 42, queue, phase: 'late', seed: 9, channels: 2, script(run, now) {
+        const { ctx, core, show } = run;
+        if (!next) {
+          ctx.destination.channelInterpretation = 'discrete';
+          core.graph.output.disconnect();
+          const merger = ctx.createChannelMerger(2);
+          core.graph.checkDuck.music.connect(merger, 0, 0);
+          core.graph.checkDuck.hold.connect(merger, 0, 1);
+          merger.connect(ctx.destination);
+          run.send('setGame', { lineMusic: 'lastReveal' });
+        }
+        if (next < queue.length && (!next || now >= (landings(run)[next - 1]?.T ?? Infinity) + 6)) {
+          if (next) run.send('overrideNextRecipe', { recipe: 'R1' });
+          run.send('next');
+          next++;
+        }
+        if (!claimed && now >= (landings(run)[queue.length - 1]?.T ?? Infinity) + 3) {
+          claimed = true;
+          run.send('claim', { cardId: 6, kind: 'line' });
+        }
+        const check = show.check;
+        if (check && !check.info.cue && now >= last + 1) {
+          last = now;
+          run.send('checkNext', { claimId: check.info.claimId, step: check.info.revealed.length });
+        }
+      } });
+    });
+    const { channels: [deck, replacement], run } = result;
+    const cue = run.effects.find(({ effect }) => effect.type === 'emit' && effect.message.type === 'check.cue')?.at;
+    assert.ok(cue);
+    const level = (channel: Float32Array, from: number, to: number) => rmsOf([channel], Math.round((cue + from) * SR), Math.round((cue + to) * SR));
+    if (success) assert.ok(run.effects.some(({ effect }) => effect.type === 'celebrationMusic' && effect.songId === 64), 'last reveal stays distinct from the round song (29)');
+    const old = level(deck, -0.5, 0);
+    const peak = Math.max(...Array.from({ length: 40 }, (_, i) => level(deck, i / 10, (i + 1) / 10)));
+    assert.ok(old > 0, 'the round deck was playing quietly');
+    assert.ok(peak < old * 3, `old deck RMS rose from ${old} to ${peak}`);
+    assert.ok(level(replacement, 6, 9) > old, 'the selected music took over');
+  });
+}

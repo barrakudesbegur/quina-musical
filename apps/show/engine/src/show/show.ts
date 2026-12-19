@@ -443,6 +443,8 @@ export interface CheckRevealEffect {
 /** The music under a Check (the song or Hold music) goes far down (`FLOW.check.duckDb`) or comes back up. */
 export interface CheckDuckEffect {
   type: 'checkDuck';
+  /** Release the incoming track only. The previous round deck is still sounding under the Check. */
+  keepRoundDown?: boolean;
   on: boolean;
   /** Over this long; absent: FLOW.check.duckFadeSec. A track with its own fanfare starts on the cue at its level (F77). */
   fadeSec?: number;
@@ -457,6 +459,8 @@ export interface JournalRequestEffect {
 export interface CancelCheckEffect {
   type: 'cancelCheck';
   claimId: string;
+  /** A verdict is replacing the old song. A discard or Back instead restores it. */
+  keepRoundDown?: boolean;
 }
 /**
  * The Celebration's music from `at`: whatever plays (a ducked song, Hold music) gives way. 'winningSong' plays the
@@ -3656,7 +3660,7 @@ export class Show {
    * back under review.
    */
   showCheck(claim: ClaimInfo) {
-    this.stopCheck();
+    this.stopCheck(this.check?.info.cue != null);
     const result = this.evaluate(claim);
     const reviewing = claim.status === 'reviewing';
     if (!reviewing) claim.status = 'checking';
@@ -3696,13 +3700,13 @@ export class Show {
   }
 
   /** Take the Check off screen: its sounds stop and the music comes back up; one still revealing goes back to the queue. */
-  stopCheck() {
+  stopCheck(keepRoundDown = false) {
     const run = this.check;
     if (!run) return;
     this.check = null;
     // Under review, its marks wait for it to come back on screen (D121).
     if (run.info.reviewing && run.info.revealed.length) this.reviewMarks.set(run.info.claimId, { revealed: run.info.revealed.map((m) => ({ ...m })), autoOff: run.autoOff });
-    this.out.push({ type: 'cancelCheck', claimId: run.info.claimId });
+    this.out.push({ type: 'cancelCheck', claimId: run.info.claimId, keepRoundDown: keepRoundDown && this.current != null });
     const claim = this.claims.find((c) => c.claimId === run.info.claimId);
     if (claim?.status === 'checking') claim.status = 'queued';
     if (claim) claim.cueNext = false;
@@ -3904,7 +3908,7 @@ export class Show {
     }
     if (run.passAt != null && now >= run.passAt && !this.pause) {
       run.passAt = null;
-      this.out.push({ type: 'cancelCheck', claimId: run.info.claimId });
+      this.out.push({ type: 'cancelCheck', claimId: run.info.claimId, keepRoundDown: this.current != null });
       // Its fanfare sounded on the cue (F9), or its victory track started there (F77): run.opening.
       this.finishBatch(true);
       return true;
@@ -3939,7 +3943,7 @@ export class Show {
     // The last card's pass shows its plaque first, its song playing on until the Celebration; a win by hand from a
     // Review goes straight to the fanfare (D121). Otherwise the revealed song fades out under the cue.
     const plaque = pass && !more && !manual;
-    if (!plaque) this.out.push({ type: 'cancelCheck', claimId: claim.claimId });
+    if (!plaque) this.out.push({ type: 'cancelCheck', claimId: claim.claimId, keepRoundDown: this.current != null });
     this.emit({ type: 'check.cue', claimId: claim.claimId, cue: run.info.cue, ...(manual ? { manual: true } : {}), atMs });
     // The fail song that follows this cue (the last card's, with nothing valid in a batch outside a Celebration), picked
     // now to decide the fanfare (F77): one with its own takes the Failure fanfare's place, unless «Fanfàrria de fallada»
@@ -3974,7 +3978,7 @@ export class Show {
     if (ownFanfare) {
       // Its fail song comes in on the cue, at its level, as the fanfare would have (F77): the music under the Check comes
       // back up as fast, the round's song washes out under it from now (D366's wash), a fail song before goes at once.
-      this.out.push({ type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
+      this.out.push({ type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec, keepRoundDown: this.current != null });
       this.failMusic(this.env.now(), { outSec: FLOW.ownFanfareSec, inSec: FLOW.ownFanfareSec, pick: run.failPick });
       run.failSongPicked = true;
     } else if (!this.pause && !this.current && this.holdMusic && this.bed == null && !this.batch?.celebration) {
@@ -4081,7 +4085,7 @@ export class Show {
     claim.status = 'discarded';
     claim.cueNext = false;
     this.journal({ kind: 'claim.discarded', round: claim.round, claimId: claim.claimId });
-    if (this.check?.info.claimId === claim.claimId) this.stopCheck();
+    if (this.check?.info.claimId === claim.claimId) this.stopCheck(this.batchWinners().length > 0);
     if (this.claims.some((c) => c.status === 'queued' || c.status === 'reviewing')) {
       this.autoCheck = true;
       return;
@@ -4345,7 +4349,7 @@ export class Show {
     const at = this.env.now() + FLOW.celebration.fanfareLeadSec;
     const pick = music === 'victory' && this.bed !== 'victory' ? this.holdPick('celebration') : null;
     if (pick?.fanfare === false && this.game.autoSounds.winFanfare) {
-      this.out.push({ type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
+      this.out.push({ type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec, keepRoundDown: this.current != null });
       this.startCelebrationMusic('victory', at, { pick, fadeSec: FLOW.ownFanfareSec });
       return { started: 'victory', pick };
     }
@@ -5057,6 +5061,10 @@ export class Show {
     this.replayDue = false;
     const last = this.position >= 0 ? this.queue[this.position] : null;
     if (replay && !this.current && !this.holdMusic && this.bed == null && last != null && this.replayFromHook(last, at)) {
+      // A restarted batch can already have a verdict. Restore its quiet deck even when the only press left is Celebrem.
+      if (this.batch && this.claims.some((c) => this.batch?.claimIds.includes(c.claimId) && (c.status === 'valid' || c.status === 'invalid'))) {
+        this.out.push({ type: 'checkDuck', on: false, keepRoundDown: true });
+      }
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: HOLD.duckSec, at: Math.max(now, at - HOLD.duckSec) });
     }
   }
@@ -5892,7 +5900,7 @@ export class Show {
       return this.bed === 'winningSong' || this.bed === 'victory' ? this.env.celebrationBeat?.(this.bed, now) ?? null : null;
     }
     const run = this.check;
-    if (run && run.info.revealed.length && run.info.cue == null) return null; // the music is under checkDuck
+    if (this.celebrationNext || (run && (run.info.revealed.length || run.info.cue))) return null; // the round deck is under checkDuck
     const cur = this.current;
     /** The outgoing song still plays as it did: its exit move (which bends its time) hasn't started. */
     const aPlays = (songId: number | null | undefined, exitStart: number | null | undefined) => cur != null && cur.songId === songId && exitStart != null && now < exitStart;

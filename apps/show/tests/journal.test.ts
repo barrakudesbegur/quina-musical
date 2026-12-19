@@ -484,6 +484,7 @@ test("a restart after the last card's pass (its plaque) comes back to the waitin
     assert.ok(h.show.check?.passAt != null, 'on its plaque');
   });
   assert.deepEqual(restored, { celebrationNext: { claimId: 'cl-1', step: 0 }, note: 'checked' }, 'its Celebration waits from the restart on');
+  assert.ok(r.log.some((e) => e.type === 'checkDuck' && e.keepRoundDown), 'the restored deck stays down before Celebrem');
   const board = consoleOf(r);
   assert.deepEqual([r.show.scene, r.show.check, board.stage, board.winners, board.note], ['check', null, 'celebrateNext', [card.id], 'checked']);
   assert.deepEqual(board.press, { cmd: 'checkNext', args: { claimId: 'cl-1', step: 0 } }, 'the big button sends it');
@@ -502,6 +503,7 @@ test('a restart with the shared Celebration waiting (an earlier card passed, the
     assert.ok(h.show.celebrationNext);
   });
   assert.deepEqual(restored.celebrationNext, { claimId: 'cl-2', step: 0 });
+  assert.ok(r.log.some((e) => e.type === 'checkDuck' && e.keepRoundDown), 'no return of the old deck between the last failure and the shared celebration');
   const board = consoleOf(r);
   assert.deepEqual([board.stage, board.winners, board.press], ['celebrateNext', [card.id], { cmd: 'checkNext', args: { claimId: 'cl-2', step: 0 } }], 'the winner, not the failed card');
   r.send('checkNext', { claimId: 'cl-2', step: 0 });

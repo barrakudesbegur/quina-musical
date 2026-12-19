@@ -633,8 +633,8 @@ test('F77: a fail song with its own fanfare is picked on the cue and comes in th
   assert.equal(h.show.check?.info.cue, 'fail');
   assert.deepEqual(asked, ['error'], 'picked on the cue, to decide the fanfare');
   assert.deepEqual(sfxNames(cue), ['buzzer'], 'no Failure fanfare');
-  // The music under the Check comes back up at once, and the round's song washes out into it from the cue (D366's wash).
-  assert.deepEqual(all(cue, 'checkDuck').at(-1), { type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
+  // The new fail track comes up at once while the old round deck stays down.
+  assert.deepEqual(all(cue, 'checkDuck').at(-1), { type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec, keepRoundDown: true });
   const wash = find(cue, 'songToHoldMusic');
   assert.ok(wash, "the round's song washes out into it");
   assert.deepEqual([wash.track, wash.inSec, wash.fadeSec, wash.mood], [OWN_FAIL.track, FLOW.ownFanfareSec, 3, 'error']);
@@ -791,9 +791,9 @@ test('F77: a Line\'s Celebration on a victory track with its own fanfare: the tr
   assert.deepEqual([h.show.scene, h.show.check?.info.cue], ['check', 'pass'], 'its plaque first');
   assert.deepEqual(asked, ['celebration'], 'picked on the cue');
   assert.deepEqual(sfxNames(cue), ['correct', 'correct', 'correct'], 'no Clear fanfare, no impact');
-  // The music under the Check comes back up at once (the revealed song gives way), and the track starts on the beat
+  // Only the incoming track comes back up (the revealed song gives way), and it starts on the beat
   // the fanfare would have, at its level.
-  assert.deepEqual(all(cue, 'checkDuck').at(-1), { type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
+  assert.deepEqual(all(cue, 'checkDuck').at(-1), { type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec, keepRoundDown: true });
   const music = find(cue, 'celebrationMusic');
   assert.ok(music);
   assert.deepEqual([music.choice, music.track, music.fadeSec, music.levelDb], ['victory', OWN_VICTORY.track, FLOW.ownFanfareSec, FLOW.celebration.victoryDb]);
@@ -1082,9 +1082,10 @@ test('the last card fails after an earlier one passed: the shared Celebration wa
   const h = flow();
   landSongs(h, 4);
   h.send('claim', { cardIds: [card.id, loser.id] });
-  h.pressCue('cl-1');
-  h.advance(FLOW.check.nextCardSec + 0.1);
+  assert.ok(find(h.pressCue('cl-1'), 'cancelCheck')?.keepRoundDown);
+  assert.ok(find(h.advance(FLOW.check.nextCardSec + 0.1), 'cancelCheck')?.keepRoundDown, 'the next card does not reopen the round deck');
   const fail = h.pressCue('cl-2');
+  assert.ok(find(fail, 'cancelCheck')?.keepRoundDown, 'the last failure leaves the deck down for the shared win');
   assert.deepEqual(emitted(fail, 'check.cue').map((e) => e.cue), ['fail']);
   assert.equal(h.show.scene, 'check');
   const cn = h.show.celebrationNext;
@@ -1770,7 +1771,7 @@ test('the music under a Check goes far down from its first reveal until the cue'
   for (let k = 1; k < 4; k++) assert.ok(!find(h.send('checkNext', { claimId: 'cl-1', step: k }), 'checkDuck'), 'once');
   const cue = h.send('checkNext', { claimId: 'cl-1', step: 4 });
   assert.ok(!find(cue, 'cancelCheck'), 'the last card\'s plaque: its song plays on under it');
-  assert.ok(find(h.throughPlaque(), 'cancelCheck'), 'the Celebration brings it back up');
+  assert.ok(find(h.throughPlaque(), 'cancelCheck'), 'the Celebration releases the incoming music');
 });
 
 test("the Celebration's Winning song (Q7): from the hook it landed on (else its best), on to its end, then a Repeat on its seam", () => {
