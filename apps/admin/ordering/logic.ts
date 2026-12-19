@@ -4,8 +4,8 @@
 // sales, each card entry's price, availability and last sync, and the problems. Pure, tested in
 // apps/show/tests/ui/admin/ordering.test.ts.
 import { CARD_ENTRY_TYPES, type CardEntryType, type GamePlan } from '@quina/protocol';
-import { OrderingLinkSchema, type OrderingLink, type OrderingProblem, type OrderingStatus } from '../../cloud/src/ordering/api.ts';
-import { COMANDES_API_BASES, apiBaseProblem, environmentOf } from '../../cloud/src/ordering/link.ts';
+import { OrderingLinkSchema, type Choices, type OrderingLink, type OrderingProblem, type OrderingStatus } from '../../cloud/src/ordering/api.ts';
+import { COMANDES_API_BASES, COMANDES_CLIENT_KEYS, apiBaseProblem, environmentOf } from '../../cloud/src/ordering/link.ts';
 import { SECRET_KINDS, SECRET_NAMES, type ComandesEnvironment } from '../../cloud/src/ordering/secrets.ts';
 import type { SaleMoment, SaleWindow } from '../../cloud/src/ordering/sale-windows.ts';
 import { formatClock } from '../../../packages/rules/time.ts';
@@ -70,7 +70,9 @@ export function apiBaseOf(form: LinkForm): string {
 
 /** PUT /api/ordering/link's body. */
 export function bodyOf(form: LinkForm): Record<string, unknown> {
-  return { enabled: form.enabled, apiBase: apiBaseOf(form), clientKey: form.clientKey, eventId: form.eventId, cardEntries: { normal: form.normal, especial: form.especial } };
+  // comandes's environments have quina's client key built in (link.ts); only «Local» types the mock's.
+  const clientKey = form.target === 'local' ? form.clientKey : COMANDES_CLIENT_KEYS[form.target];
+  return { enabled: form.enabled, apiBase: apiBaseOf(form), clientKey, eventId: form.eventId, cardEntries: { normal: form.normal, especial: form.especial } };
 }
 
 /**
@@ -217,6 +219,48 @@ export function environmentView(status: OrderingStatus): EnvironmentView | null 
 
 /** Which comandes event the link names, as comandes says (to tell «Assaig» from the Quina's), or null without a link. */
 export function eventText(status: OrderingStatus): { text: string; ok: boolean } | null {
-  if (!status.event) return null;
-  return status.event.ok ? { text: C.event.ok(status.event.name), ok: true } : { text: C.event.failed(status.event.error), ok: false };
+  const event = status.event;
+  if (!event) return null;
+  if (!event.ok) return { text: C.event.failed(event.error), ok: false };
+  if (event.status !== 'open') return { text: event.status === 'draft' ? C.event.draft(event.name) : C.event.closed(event.name), ok: false };
+  return event.paused ? { text: C.event.paused(event.name), ok: false } : { text: C.event.ok(event.name), ok: true };
+}
+
+export interface EventOption {
+  id: string;
+  label: string;
+}
+
+/** An event as the picker names it: «Quina Musical · 27 de des. 2026 · Esborrany». */
+export function eventOptions(choices: Choices | null): EventOption[] {
+  if (choices?.events.ok !== true) return [];
+  const day = new Intl.DateTimeFormat('ca', { day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' });
+  const year = new Intl.DateTimeFormat('ca', { year: 'numeric', timeZone: 'Europe/Madrid' });
+  const date = (iso: string): string => `${day.format(new Date(iso))} ${year.format(new Date(iso))}`;
+  return choices.events.events.map((e) => ({
+    id: e.id,
+    label: [e.name, e.startsAt === null ? null : date(e.startsAt), C.picker.statuses[e.status] ?? e.status].filter((part) => part !== null).join(' · '),
+  }));
+}
+
+export interface EntryOption {
+  id: string;
+  label: string;
+  category: string;
+  illustration: string | null;
+}
+
+/** The menu entries a card can be, «Cartró normal · 15 €», in menu order. */
+export function entryOptions(choices: Choices | null): EntryOption[] {
+  if (choices?.menu?.ok !== true) return [];
+  return choices.menu.entries.map((e) => ({ id: e.id, label: e.priceCents === null ? e.name : `${e.name} · ${euros(e.priceCents)}`, category: e.category, illustration: e.illustration }));
+}
+
+const CARD_NAMES: Record<CardEntryType, RegExp> = { normal: /cartr[oó]\s+normal/iu, especial: /cartr[oó]\s+especial/iu };
+
+/** Each card's entry: the chosen one while it's on the menu, else the one named «Cartró normal» / «Cartró especial», else none. */
+export function cardEntriesFor(options: readonly EntryOption[], current: Record<CardEntryType, string>): Record<CardEntryType, string> {
+  const pick = (type: CardEntryType): string =>
+    options.some((o) => o.id === current[type]) ? current[type] : (options.find((o) => CARD_NAMES[type].test(o.label))?.id ?? '');
+  return { normal: pick('normal'), especial: pick('especial') };
 }

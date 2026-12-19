@@ -9,7 +9,7 @@ interface AccessRule {
   services: boolean;
 }
 
-export type OrderingRouteName = 'orderingConfig' | 'cardPrices' | 'orderingLink' | 'orderingSync' | 'orderingStatus';
+export type OrderingRouteName = 'orderingConfig' | 'cardPrices' | 'orderingLink' | 'orderingSync' | 'orderingStatus' | 'orderingChoices';
 
 /** A route as domain/routes.ts's Route, with an ordering name. */
 interface OrderingRoute {
@@ -32,6 +32,8 @@ export const ORDERING_ROUTES: Readonly<Record<string, OrderingRoute>> = Object.f
   '/api/ordering/link': { name: 'orderingLink', websocket: false, access: PEOPLE, methods: ['GET', 'PUT'] },
   /** Admin's «Sincronitza ara»: both card entries sent again. */
   '/api/ordering/sync': { name: 'orderingSync', websocket: false, access: PEOPLE, methods: ['POST'] },
+  /** Admin's pickers: a comandes environment's events by name, and an event's menu entries for the cards. */
+  '/api/ordering/choices': { name: 'orderingChoices', websocket: false, access: PEOPLE, methods: ['GET'] },
   /** Admin's panel: the link, the windows now, the last PATCH results. */
   '/api/ordering/status': { name: 'orderingStatus', websocket: false, access: ANYONE_SIGNED_IN, methods: ['GET'] },
 });

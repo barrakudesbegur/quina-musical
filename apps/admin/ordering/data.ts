@@ -3,8 +3,10 @@
 //   GET  /api/ordering/status → OrderingStatus (the link, the windows now, the last PATCHes)
 //   PUT  /api/ordering/link   OrderingLink → LinkSave (400: { ok: false, issues })
 //   POST /api/ordering/sync   → OrderingStatus («Sincronitza ara»)
+//   GET  /api/ordering/choices → Choices (the pickers: an environment's events, an event's menu)
 // Never throws: a failure is `{ ok: false, status }`, 0 when the cloud didn't answer (or answered something else).
-import { LinkSaveSchema, OrderingStatusSchema, type OrderingLink, type OrderingStatus } from '../../cloud/src/ordering/api.ts';
+import { ChoicesSchema, LinkSaveSchema, OrderingStatusSchema, type Choices, type OrderingLink, type OrderingStatus } from '../../cloud/src/ordering/api.ts';
+import type { ComandesEnvironment } from '../../cloud/src/ordering/secrets.ts';
 
 /** The fetch these calls need (the page's, with its Access cookie). */
 export type OrderingFetch = (input: string, init: { method: string; headers?: Record<string, string>; body?: string }) => Promise<Response>;
@@ -51,4 +53,10 @@ export async function saveLink(fetchImpl: OrderingFetch, body: Record<string, un
   const parsed = LinkSaveSchema.safeParse(json);
   if (!parsed.success) return { ok: false, status: response.ok ? 0 : response.status, issues: [] };
   return parsed.data.ok ? { ok: true, link: parsed.data.link } : { ok: false, status: response.status, issues: parsed.data.issues };
+}
+
+/** The pickers' choices: the environment's events and, for an event, its menu entries. */
+export function fetchChoices(fetchImpl: OrderingFetch, environment: ComandesEnvironment, eventId: string | null): Promise<Answer<Choices>> {
+  const query = new URLSearchParams({ environment, ...(eventId !== null && eventId !== '' ? { eventId } : {}) });
+  return call(fetchImpl, `/api/ordering/choices?${query.toString()}`, { method: 'GET' }, ChoicesSchema);
 }

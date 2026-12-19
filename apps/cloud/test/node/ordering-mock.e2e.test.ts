@@ -167,7 +167,7 @@ describe('the cloud against the local comandes', () => {
 
       // The doors: both on sale at their first price (card-types.json's, which the synced() above saw pushed; the seed's is 15 € too); Admin reads the mock's event name.
       const doors = await synced();
-      assert.deepEqual(doors.event, { ok: true, name: 'Quina Musical 2026 (mock)' });
+      assert.deepEqual(doors.event, { ok: true, name: 'Quina Musical 2026 (mock)', status: 'open', paused: false });
       assert.deepEqual(doors.problems, []);
       assert.deepEqual(await cardEntries(), { normal: '1500 available', especial: '500 available' });
 

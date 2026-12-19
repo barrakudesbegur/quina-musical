@@ -6,6 +6,9 @@ import type { ApiTarget, LinkField } from './logic.ts';
 /** comandes's environments, as the choice and the status line name them. */
 const ENVIRONMENT_NAMES = { production: 'Producció', staging: 'Proves' } as const satisfies Record<ComandesEnvironment, string>;
 
+/** comandes's event statuses by name (an unknown one shows as comandes spells it). */
+const EVENT_STATUSES: Readonly<Partial<Record<string, string>>> = { draft: 'Esborrany', open: 'Obert', closed: 'Tancat' };
+
 export const C = {
   title: 'Comandes',
   notCloud: 'Només des de l’Admin del núvol.',
@@ -66,8 +69,22 @@ export const C = {
   /** The phones' /ordering.json is behind the link (D1 refused the GameRoom's copy; it retries every 30 s). */
   mirrorBehind: 'Els mòbils encara no ho veuen: reintentant',
 
+  /** The pickers of comandes's environments: events and card entries by name. */
+  picker: {
+    event: 'Esdeveniment',
+    choose: 'Tria’n un',
+    loading: 'Carregant de comandes…',
+    failed: (error: string) => `comandes no ha respost: ${error}`,
+    none: 'No n’hi ha cap',
+    retry: 'Torna-ho a carregar',
+    statuses: EVENT_STATUSES,
+  },
+
   event: {
-    ok: (name: string) => `Esdeveniment a comandes: ${name}`,
+    ok: (name: string) => `${name}: obert a comandes, els mòbils poden demanar.`,
+    draft: (name: string) => `${name} és un esborrany a comandes: els mòbils veuen «La barra encara no ha obert». Obre’l a comandes.`,
+    closed: (name: string) => `${name} està tancat a comandes: els mòbils no hi poden demanar.`,
+    paused: (name: string) => `${name} és obert, però les comandes de clients estan pausades a comandes.`,
     failed: (error: string) => `No s’ha pogut comprovar l’esdeveniment: ${error}`,
   },
 

@@ -6,6 +6,7 @@
 //   PUT  /api/ordering/link    OrderingLink → LinkSave (400 with every issue)
 //   POST /api/ordering/sync    → OrderingStatus, after sending both card entries again («Sincronitza ara»)
 //   GET  /api/ordering/status  → OrderingStatus: the link, the windows as computed now, and the last PATCH results
+//   GET  /api/ordering/choices?environment=production|staging[&eventId=evt_…] → Choices: its events, that event's menu
 //   GET  /ordering.json        → protocol OrderingConfig, public (phones)
 import * as z from 'zod';
 import { CARD_ENTRY_TYPES, ROUND_KINDS } from '@quina/protocol';
@@ -55,7 +56,36 @@ export const OrderingProblemSchema = z.discriminatedUnion('code', [
 ]);
 export type OrderingProblem = z.output<typeof OrderingProblemSchema>;
 
-export const EventCheckSchema = z.discriminatedUnion('ok', [z.object({ ok: z.literal(true), name: z.string() }), z.object({ ok: z.literal(false), error: z.string() })]);
+/** The link's event as comandes says: its name, `status` (draft, open, closed: only open takes orders) and whether customers are paused. */
+export const EventCheckSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), name: z.string(), status: z.string(), paused: z.boolean() }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
+
+const failed = z.object({ ok: z.literal(false), error: z.string() });
+
+/** GET /api/ordering/choices: what Admin offers by name instead of ids. */
+export const ChoicesSchema = z.object({
+  /** The environment's events, newest first (comandes's `GET /events/summaries`, with its secret key). */
+  events: z.discriminatedUnion('ok', [
+    z.object({
+      ok: z.literal(true),
+      events: z.array(z.object({ id: z.string(), name: z.string(), status: z.string(), startsAt: z.string().nullable(), paused: z.boolean() })),
+    }),
+    failed,
+  ]),
+  /** The asked event's menu entries players see, in menu order (null: no event asked). */
+  menu: z
+    .discriminatedUnion('ok', [
+      z.object({
+        ok: z.literal(true),
+        entries: z.array(z.object({ id: z.string(), name: z.string(), category: z.string(), illustration: z.string().nullable(), priceCents: z.number().int().nullable() })),
+      }),
+      failed,
+    ])
+    .nullable(),
+});
+export type Choices = z.output<typeof ChoicesSchema>;
 
 /**
  * The link's comandes environment, as its apiBase's host names it (link.ts environmentOf), and whether the Worker has

@@ -662,7 +662,7 @@ describe('what Admin reads (GET /api/ordering/status)', () => {
     await room.ordering.saveLink(LINK);
     await room.settle();
     const status = await room.ordering.status();
-    assert.deepEqual(status.event, { ok: true, name: 'Assaig' });
+    assert.deepEqual(status.event, { ok: true, name: 'Assaig', status: 'open', paused: false });
     assert.deepEqual(status.windows?.moment, { kind: 'between', comingRound: 1 });
     assert.deepEqual(status.windows?.windows.map((w) => [w.cardType, w.priceCents, w.availability.kind]), [['normal', 1500, 'available'], ['especial', 500, 'available']]);
     assert.deepEqual(status.problems, []);

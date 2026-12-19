@@ -2,14 +2,15 @@
 // who may call each): the phones' public /ordering.json, cached at the edge and read from D1 (public-config-store.ts),
 // never the GameRoom; and Admin's API (api.ts), answered by the edition's GameRoom (room.ts).
 import { CARD_PRICES_MAX_AGE_S, CARD_PRICES_PATH, ORDERING_CONFIG_MAX_AGE_S, ORDERING_CONFIG_PATH, type CardPrices } from '@quina/protocol';
-import type { LinkAnswer, LinkSave, OrderingStatus } from './api.ts';
+import type { Choices, LinkAnswer, LinkSave, OrderingStatus } from './api.ts';
 import { readCappedBody } from './body.ts';
-import { cardEntryPrices } from './comandes.ts';
+import { cardEntryPrices, entryChoices, eventChoices, isSecretKey } from './comandes.ts';
 import { ORDERING } from './config.ts';
-import { devHostsOf } from './link.ts';
+import { COMANDES_API_BASES, COMANDES_CLIENT_KEYS, devHostsOf } from './link.ts';
 import { PublicConfigStore } from './public-config-store.ts';
 import { servedConfig, type PublicOrderingConfig } from './public-config.ts';
 import type { OrderingRouteName } from './route-table.ts';
+import { COMANDES_ENVIRONMENTS, comandesSecret, type ComandesSecretsEnv } from './secrets.ts';
 import { SharedReads, type SharedAnswer } from './shared-read.ts';
 
 /** What these handlers call on the edition's GameRoom (its stub, game-room.ts › ordering through comandes). */
@@ -21,7 +22,7 @@ export interface OrderingRoomRpc {
 }
 
 /** What /ordering.json reads of the Worker's environment (wrangler.jsonc). */
-export interface OrderingConfigEnv {
+export interface OrderingConfigEnv extends ComandesSecretsEnv {
   /** D1 `quina-ordering`, whose `ordering_config` row the GameRoom keeps (public-config-store.ts). */
   ORDERING_DB: D1Database;
   /** The VAPID public key phones subscribe with; empty or absent, /ordering.json says `push: null`. */
@@ -60,6 +61,8 @@ export async function orderingRoute(name: OrderingRouteName, request: Request, e
       return json(await room.syncOrdering());
     case 'orderingStatus':
       return json(await room.orderingStatus());
+    case 'orderingChoices':
+      return orderingChoices(request, env);
     default:
       return name satisfies never;
   }
@@ -165,4 +168,27 @@ async function readJson(request: Request): Promise<{ ok: true; value: unknown } 
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+const EVENT_ID = /^evt_[0-9a-z]{26}$/u;
+
+/**
+ * GET /api/ordering/choices?environment=…[&eventId=…]: the environment's events (with its secret key) and, for an
+ * event, its menu entries players see (with quina's client key there), so Admin picks both by name. 400 for an unknown
+ * environment or a malformed event id; comandes failing is a 200 that says so, per part.
+ */
+async function orderingChoices(request: Request, env: OrderingConfigEnv): Promise<Response> {
+  const query = new URL(request.url).searchParams;
+  const environment = COMANDES_ENVIRONMENTS.find((e) => e === query.get('environment'));
+  const eventId = query.get('eventId');
+  if (environment === undefined || (eventId !== null && !EVENT_ID.test(eventId))) return json({ ok: false, issues: ['environment: production or staging; eventId: evt_…'] }, 400);
+  const apiBase = COMANDES_API_BASES[environment];
+  const clientKey = COMANDES_CLIENT_KEYS[environment];
+  const secretKey = comandesSecret(env, environment, 'secretKey');
+  const [events, menu] = await Promise.all([
+    secretKey !== null && isSecretKey(secretKey) ? eventChoices(fetch, apiBase, secretKey, devHostsOf(env)) : Promise.resolve({ ok: false as const, error: 'no secret key' }),
+    eventId === null ? Promise.resolve(null) : entryChoices(fetch, apiBase, eventId, { clientKey }),
+  ]);
+  const answer: Choices = { events, menu };
+  return json(answer);
 }

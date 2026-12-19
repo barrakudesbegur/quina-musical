@@ -200,7 +200,7 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     expect(lastBody(IDS.normal)).toEqual(body(IDS.normalVariant, 1350, null, 'Des de la Quina 2'));
     expect(now.windows?.moment).toEqual({ kind: 'between', comingRound: 2 });
     expect(now.entries.map((e) => [e.cardType, e.last?.ok])).toEqual([['normal', true], ['especial', true]]);
-    expect(now.event).toEqual({ ok: true, name: 'Assaig' });
+    expect(now.event).toEqual({ ok: true, name: 'Assaig', status: 'open', paused: false });
     expect(now.problems).toEqual([]);
     client.ws.close();
   });

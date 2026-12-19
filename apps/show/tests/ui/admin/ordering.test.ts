@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GamePlan } from '@quina/protocol';
 import type { OrderingStatus } from '../../../../cloud/src/ordering/api.ts';
-import { apiBaseOf, apiTargets, bodyOf, entryViews, environmentView, euros, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
-import { COMANDES_API_BASES } from '../../../../cloud/src/ordering/link.ts';
+import { apiBaseOf, apiTargets, bodyOf, cardEntriesFor, entryOptions, entryViews, eventOptions, environmentView, euros, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts } from '../../../../admin/ordering/logic.ts';
+import { COMANDES_API_BASES, COMANDES_CLIENT_KEYS } from '../../../../cloud/src/ordering/link.ts';
 import { fetchStatus, saveLink, syncNow, type OrderingFetch } from '../../../../admin/ordering/data.ts';
 import { C } from '../../../../admin/ordering/strings.ts';
 import { routeFromHash } from '../../../../admin/logic/route.ts';
@@ -17,7 +17,7 @@ import type { PrintedCardType } from '../../../../../packages/ui/data/card-types
 const LINK = {
   enabled: true,
   apiBase: 'https://comandes.barrakudesbegur.org/v1',
-  clientKey: 'cpk_qnacnt000000000000000000000000tt',
+  clientKey: COMANDES_CLIENT_KEYS.production,
   eventId: 'evt_01kd8assag0000000000000000',
   cardEntries: { normal: 'ent_01kd8n0rma1000000000000000', especial: 'ent_01kd8espec1a10000000000000' },
 };
@@ -49,7 +49,7 @@ function statusDuringQuina3(overrides: Partial<OrderingStatus> = {}): OrderingSt
     gameId: 'g-2026-12-27-night',
     link: LINK,
     environment: { name: 'production', secrets: { secretKey: true, webhookSecret: true, proofKey: true } },
-    event: { ok: true, name: 'Quina Musical 2026' },
+    event: { ok: true, name: 'Quina Musical 2026', status: 'open', paused: false },
     windows: {
       moment: { kind: 'playing', round: 3, roundKind: 'normal', cardType: 'normal' },
       windows: [
@@ -108,9 +108,11 @@ test('the choices: «Proves» and «Producció», and «Local» only on a cloud 
 
 test('the fields the cloud would refuse, by its own check', () => {
   assert.deepEqual([...fieldIssues(formOf(LINK), false)], []);
-  assert.deepEqual([...fieldIssues(formOf(null), false)].sort(), ['clientKey', 'especial', 'eventId', 'normal']);
+  // comandes's environments bring their own client key: a new form misses only the event and its two entries.
+  assert.deepEqual([...fieldIssues(formOf(null), false)].sort(), ['especial', 'eventId', 'normal']);
   const wrong = { ...formOf(LINK), clientKey: 'csk_live_oops', especial: 'ent_x' };
-  assert.deepEqual([...fieldIssues(wrong, false)].sort(), ['clientKey', 'especial']);
+  assert.deepEqual([...fieldIssues(wrong, false)].sort(), ['especial']);
+  assert.deepEqual([...fieldIssues({ ...wrong, target: 'local', localApiBase: 'http://localhost:8710/v1' }, true)].sort(), ['clientKey', 'especial'], '«Local» types it');
   // The environments' URLs always pass: the secret key goes only to comandes's two hosts.
   for (const target of ['staging', 'production'] as const) assert.deepEqual([...fieldIssues({ ...formOf(LINK), target }, false)], [], target);
   // «Local»: only on a cloud that takes it (its status's devHosts: wrangler dev, the tests), and only on this machine.
@@ -199,7 +201,12 @@ test('the problems and the event, as sentences', () => {
     'card-types.json no té preu del Cartró especial: se n’envia només la disponibilitat.',
   ]);
   assert.deepEqual(problemTexts([{ code: 'noSecretKey', environment: 'production' }], TYPES), ['Falta el secret COMANDES_SECRET_KEY al núvol: no s’envia res.']);
-  assert.deepEqual(eventText(statusDuringQuina3()), { text: 'Esdeveniment a comandes: Quina Musical 2026', ok: true });
+  assert.deepEqual(eventText(statusDuringQuina3()), { text: 'Quina Musical 2026: obert a comandes, els mòbils poden demanar.', ok: true });
+  // What the phones get when it isn't open, or is paused: the 19 Dec draft that looked like ordering was off.
+  const event = (status: string, paused = false) => eventText(statusDuringQuina3({ event: { ok: true, name: 'Quina Musical', status, paused } }));
+  assert.deepEqual(event('draft'), { text: 'Quina Musical és un esborrany a comandes: els mòbils veuen «La barra encara no ha obert». Obre’l a comandes.', ok: false });
+  assert.deepEqual(event('closed'), { text: 'Quina Musical està tancat a comandes: els mòbils no hi poden demanar.', ok: false });
+  assert.deepEqual(event('open', true), { text: 'Quina Musical és obert, però les comandes de clients estan pausades a comandes.', ok: false });
   assert.deepEqual(eventText(statusDuringQuina3({ event: { ok: false, error: 'HTTP 404' } })), { text: 'No s’ha pogut comprovar l’esdeveniment: HTTP 404', ok: false });
   assert.equal(eventText(statusDuringQuina3({ event: null })), null);
 });
@@ -246,4 +253,31 @@ test('the calls: the status read and checked with the cloud’s schema, the save
   const down: OrderingFetch = () => Promise.reject(new TypeError('offline'));
   assert.deepEqual(await syncNow(down), { ok: false, status: 0 });
   assert.deepEqual(await saveLink(down, {}), { ok: false, status: 0, issues: [] });
+});
+
+test('the pickers: events by name, date and status; card entries with price and illustration; the client key built in', () => {
+  const choices = {
+    events: { ok: true as const, events: [{ id: 'evt_a', name: 'Quina Musical', status: 'draft', startsAt: '2026-12-27T17:00:00.000Z', paused: false }, { id: 'evt_b', name: 'Assaig', status: 'closed', startsAt: null, paused: false }] },
+    menu: {
+      ok: true as const,
+      entries: [
+        { id: 'ent_n', name: 'Cartró normal', category: 'Cartrons', illustration: 'https://comandes.example/n.png', priceCents: 1500 },
+        { id: 'ent_e', name: 'Cartró especial', category: 'Cartrons', illustration: null, priceCents: 2050 },
+        { id: 'ent_x', name: 'Aigua', category: 'Begudes', illustration: null, priceCents: null },
+      ],
+    },
+  };
+  assert.deepEqual(eventOptions(choices), [{ id: 'evt_a', label: 'Quina Musical · 27 de des. 2026 · Esborrany' }, { id: 'evt_b', label: 'Assaig · Tancat' }]);
+  assert.deepEqual(eventOptions({ events: { ok: false, error: 'HTTP 403' }, menu: null }), []);
+  const entries = entryOptions(choices);
+  assert.deepEqual(entries.map((e) => e.label), ['Cartró normal · 15 €', 'Cartró especial · 20,50 €', 'Aigua']);
+  assert.equal(entries[0]?.illustration, 'https://comandes.example/n.png');
+  // A new event: the entries named for each card; a chosen entry still on the menu stays.
+  assert.deepEqual(cardEntriesFor(entries, { normal: '', especial: 'ent_old' }), { normal: 'ent_n', especial: 'ent_e' });
+  assert.deepEqual(cardEntriesFor(entries, { normal: 'ent_x', especial: 'ent_e' }), { normal: 'ent_x', especial: 'ent_e' });
+  assert.deepEqual(cardEntriesFor([], { normal: 'ent_n', especial: 'ent_e' }), { normal: '', especial: '' });
+  // Each environment sends its own client key; «Local» the typed one.
+  const form = formOf(LINK);
+  assert.equal(bodyOf({ ...form, target: 'staging' })['clientKey'], COMANDES_CLIENT_KEYS.staging);
+  assert.equal(bodyOf({ ...form, target: 'local', localApiBase: 'http://localhost:8710/v1', clientKey: 'cpk_mock' })['clientKey'], 'cpk_mock');
 });

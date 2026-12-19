@@ -1,6 +1,8 @@
 <!-- «Comandes» (D401, D403, D404): the current Game's link to comandes (which comandes: «Proves» or «Producció», a
      SegmentedControl whose choice saves that environment's URL from link.ts, plus «Local» and its URL only where the
-     cloud takes the local mock; its client key, event and two card entries, and the on/off switch), what the cloud computes now for each card entry (its price and availability, D403),
+     cloud takes the local mock; its event and two card entries picked by name from comandes, each card with its
+     illustration (the client key is the environment's own, link.ts COMANDES_CLIENT_KEYS; «Local» types them all), and the
+     on/off switch), what the cloud computes now for each card entry (its price and availability, D403),
      its last sync to comandes, and «Sincronitza ara». The saved link's comandes environment («Proves» or «Producció», by
      its apiBase's host) shows with whether the cloud has each of that environment's three secrets. Only Admin served from the cloud has it: the link lives in the
      cloud's GameRoom. The status is read again every ORDERING_POLL_MS while the page is visible; while D1 refuses the
@@ -19,16 +21,17 @@
 </script>
 
 <script lang="ts">
-  import type { GamePlan } from '@quina/protocol';
+  import { CARD_ENTRY_TYPES, type GamePlan } from '@quina/protocol';
   import Button from '../../../packages/ui/components/Button.svelte';
   import Notice from '../../../packages/ui/components/Notice.svelte';
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
   import type { PrintedCardType } from '../../../packages/ui/data/card-types.ts';
-  import type { OrderingStatus } from '../../cloud/src/ordering/api.ts';
-  import { fetchStatus, saveLink, syncNow, type OrderingFetch } from './data.ts';
-  import { LINK_FIELDS, ORDERING_POLL_MS, apiBaseOf, apiTargets, bodyOf, entryViews, environmentView, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts, type ApiTarget, type LinkField, type LinkForm } from './logic.ts';
+  import type { Choices, OrderingStatus } from '../../cloud/src/ordering/api.ts';
+  import type { ComandesEnvironment } from '../../cloud/src/ordering/secrets.ts';
+  import { fetchChoices, fetchStatus, saveLink, syncNow, type OrderingFetch } from './data.ts';
+  import { LINK_FIELDS, ORDERING_POLL_MS, apiBaseOf, apiTargets, bodyOf, cardEntriesFor, entryOptions, entryViews, environmentView, eventOptions, eventText, fieldIssues, formOf, formSaved, momentText, problemTexts, type ApiTarget, type LinkField, type LinkForm } from './logic.ts';
   import { C } from './strings.ts';
 
   let { cloud, plan, types }: { cloud: boolean; plan: GamePlan | null; types: readonly PrintedCardType[] } = $props();
@@ -50,7 +53,14 @@
   const issues = $derived(fieldIssues(form, devHosts));
   const targets = $derived(apiTargets(devHosts).map((id) => ({ id, label: C.link.targets[id] })));
   /** The text fields, the event's then its card entries: «Local»'s URL only when it's chosen. */
-  const fieldGroups = $derived([LINK_FIELDS.slice(0, 3).filter((f) => f !== 'localApiBase' || form.target === 'local'), LINK_FIELDS.slice(3)]);
+  const fieldGroups = $derived(form.target === 'local' ? [LINK_FIELDS.slice(0, 3), LINK_FIELDS.slice(3)] : []);
+  /** comandes's environments: the event and card entries are picked by name from what comandes has (D404). */
+  let choices = $state.raw<Choices | null>(null);
+  let choicesKey = '';
+  const events = $derived(eventOptions(choices));
+  const entryChoices = $derived(entryOptions(choices));
+  const categories = $derived([...new Set(entryChoices.map((o) => o.category))].map((name) => ({ name, entries: entryChoices.filter((o) => o.category === name) })));
+  const loaded = $derived(status !== null);
   const shownInvalid = (field: LinkField): boolean => issues.has(field) && (blurred[field] || submitted);
   const saved = $derived(status ? formSaved(form, status.link) : false);
   const entries = $derived(status ? entryViews(status, plan, types) : []);
@@ -82,6 +92,27 @@
       clearInterval(timer);
       document.removeEventListener('visibilitychange', tick);
     };
+  });
+
+  async function loadChoices(target: ComandesEnvironment, eventId: string): Promise<void> {
+    const key = `${target}|${eventId}`;
+    choicesKey = key;
+    const answer = await fetchChoices(fetchImpl, target, /^evt_[0-9a-z]{26}$/u.test(eventId) ? eventId : null);
+    if (choicesKey !== key) return;
+    choices = answer.ok ? answer.value : { events: { ok: false, error: C.loadFailed(answer.status) }, menu: null };
+    if (!answer.ok || answer.value.menu?.ok !== true) return;
+    // A new event's card entries: those named «Cartró normal» and «Cartró especial» unless the chosen ones are on its menu.
+    const picked = cardEntriesFor(entryOptions(answer.value), { normal: form.normal, especial: form.especial });
+    if (picked.normal !== form.normal || picked.especial !== form.especial) {
+      form.normal = picked.normal;
+      form.especial = picked.especial;
+      changed();
+    }
+  }
+
+  $effect(() => {
+    if (!cloud || !loaded || form.target === 'local') return;
+    void loadChoices(form.target, form.eventId);
   });
 
   function changed(): void {
@@ -161,12 +192,66 @@
             sound={null}
             data-testid="comandes-target"
             onchange={(id: ApiTarget) => {
+              // Another environment has other events: its saved link's, else none chosen yet.
+              const kept = formOf(status?.link ?? null);
+              const same = kept.target === id;
               form.target = id;
+              form.eventId = same ? kept.eventId : '';
+              form.normal = same ? kept.normal : '';
+              form.especial = same ? kept.especial : '';
+              choices = null;
               changed();
             }}
           />
           {#if form.target !== 'local'}<code class="comandes__url">{apiBaseOf(form)}</code>{/if}
         </div>
+        {#if form.target !== 'local'}
+          {#if !choices}
+            <Notice {...LOOKS.working} progress="dots" text={C.picker.loading} />
+          {:else}
+            {#if !choices.events.ok}
+              <Notice {...LOOKS.warn} text={C.picker.failed(choices.events.error)} />
+              <div class="panel__actions"><Button color="grey" sound={null} label={C.picker.retry} onclick={() => void loadChoices(form.target === 'local' ? 'production' : form.target, form.eventId)} /></div>
+            {/if}
+            <label class="comandes__pick">
+              <span class="comandes__label">{C.picker.event}</span>
+              <select class="comandes__select" bind:value={form.eventId} onchange={changed} aria-invalid={shownInvalid('eventId') || undefined} data-testid="comandes-event">
+                <option value="" disabled>{events.length === 0 ? C.picker.none : C.picker.choose}</option>
+                {#if form.eventId !== '' && !events.some((e) => e.id === form.eventId)}<option value={form.eventId}>{form.eventId}</option>{/if}
+                {#each events as option (option.id)}<option value={option.id}>{option.label}</option>{/each}
+              </select>
+            </label>
+            {#if choices.menu && !choices.menu.ok}
+              <Notice {...LOOKS.warn} text={C.picker.failed(choices.menu.error)} />
+            {/if}
+            {#if form.eventId !== ''}
+              <div class="comandes__cards">
+                {#each CARD_ENTRY_TYPES as type (type)}
+                  {@const chosen = entryChoices.find((o) => o.id === form[type])}
+                  <label class="comandes__pick">
+                    <span class="comandes__label">{C.link.fields[type]}</span>
+                    <span class="comandes__card">
+                      {#if chosen?.illustration}
+                        <img class="comandes__illustration" src={chosen.illustration} alt="" width="64" height="64" />
+                      {:else}
+                        <span class="comandes__illustration" aria-hidden="true"></span>
+                      {/if}
+                      <select class="comandes__select" bind:value={form[type]} onchange={changed} aria-invalid={shownInvalid(type) || undefined} data-testid={`comandes-${type}`}>
+                        <option value="" disabled>{entryChoices.length === 0 ? C.picker.none : C.picker.choose}</option>
+                        {#if form[type] !== '' && !chosen}<option value={form[type]}>{form[type]}</option>{/if}
+                        {#each categories as group (group.name)}
+                          <optgroup label={group.name}>
+                            {#each group.entries as option (option.id)}<option value={option.id}>{option.label}</option>{/each}
+                          </optgroup>
+                        {/each}
+                      </select>
+                    </span>
+                  </label>
+                {/each}
+              </div>
+            {/if}
+          {/if}
+        {/if}
         {#each fieldGroups as group, g (g)}
           <div class="comandes__fields">
             {#each group as field (field)}
@@ -289,6 +374,42 @@
     font-size: 0.9375rem;
     font-weight: 900;
     line-height: 1.25;
+  }
+  /* comandes's environments: the event, then each card's entry with its illustration beside it. */
+  .comandes__pick {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .comandes__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-3);
+  }
+  .comandes__card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .comandes__illustration {
+    inline-size: 4rem;
+    block-size: 4rem;
+    border-radius: var(--radius-md);
+    background: var(--color-paper);
+    object-fit: contain;
+  }
+  .comandes__select {
+    min-block-size: 2.75rem;
+    inline-size: 100%;
+    padding-inline: var(--space-3);
+    border: var(--line-width) solid currentColor;
+    border-radius: var(--radius-md);
+    background: var(--color-paper);
+    color: var(--color-text-on-paper, var(--color-ink));
+    font: inherit;
+  }
+  .comandes__select[aria-invalid='true'] {
+    border-color: var(--color-red, currentColor);
   }
   .comandes__url {
     font-size: var(--text-xs);

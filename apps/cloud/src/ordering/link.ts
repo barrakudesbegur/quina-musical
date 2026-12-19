@@ -33,6 +33,14 @@ export const COMANDES_API_BASES = {
   production: `https://${COMANDES_HOSTS.production}/v1`,
   staging: `https://${COMANDES_HOSTS.staging}/v1`,
 } as const satisfies Record<ComandesEnvironment, string>;
+/**
+ * quina's publishable client key (`cpk_…`) in each comandes environment, from comandes's handoffs: public (every phone
+ * sends it), one per environment for every event, so Admin never asks for it.
+ */
+export const COMANDES_CLIENT_KEYS = {
+  production: 'cpk_3k5hzg3ezbt9y0a9zwax23cjrgr7nkpz',
+  staging: 'cpk_yhr7m60fvg1d033pv0amrcbrkaneq2ck',
+} as const satisfies Record<ComandesEnvironment, string>;
 const ENVIRONMENT_OF_HOST: ReadonlyMap<string, ComandesEnvironment> = new Map(COMANDES_ENVIRONMENTS.map((environment) => [COMANDES_HOSTS[environment], environment]));
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1']);
 

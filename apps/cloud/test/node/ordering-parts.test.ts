@@ -206,7 +206,7 @@ describe('the requests to comandes', () => {
   });
 
   it('the event’s name, for Admin’s check', async () => {
-    assert.deepEqual(await eventName(answering(() => Response.json({ ...ASSAIG_EVENT, later: true })), target.apiBase, 'evt_1', keys), { ok: true, name: 'Assaig' });
+    assert.deepEqual(await eventName(answering(() => Response.json({ ...ASSAIG_EVENT, later: true })), target.apiBase, 'evt_1', keys), { ok: true, name: 'Assaig', status: 'open', paused: false });
     assert.deepEqual(await eventName(answering(() => new Response(null, { status: 404 })), target.apiBase, 'evt_1', keys), { ok: false, error: 'HTTP 404' });
     assert.deepEqual(await eventName(answering(() => Response.json({ id: 'evt_1', name: 'Assaig' })), target.apiBase, 'evt_1', keys), { ok: false, error: 'comandes answered with something that isn’t an event' });
   });

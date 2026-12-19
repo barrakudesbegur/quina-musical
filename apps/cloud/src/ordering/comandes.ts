@@ -10,6 +10,7 @@
 // body only, so each call goes through a fetch that also notes the answer's status and `Retry-After`, and what was
 // thrown when nothing came back.
 import { createComandesClient, type ClientKey, type ComandesClient, type ComandesError, type MenuEntryPatch, type Order, type Problem, type SecretKey } from '../../../../packages/comandes/index.ts';
+import * as z from 'zod';
 import type { CardEntries, CardEntryType } from '@quina/protocol';
 import { ORDERING } from './config.ts';
 import { apiBaseProblem } from './link.ts';
@@ -109,14 +110,86 @@ export async function cardEntryPrices(
   return { ok: true, prices: { normal: priceOf(link.cardEntries.normal), especial: priceOf(link.cardEntries.especial) } };
 }
 
-export type EventCheck = { ok: true; name: string } | { ok: false; error: string };
+export type EventCheck = { ok: true; name: string; status: string; paused: boolean } | { ok: false; error: string };
 
 /** The comandes event's name (`GET {apiBase}/events/{eventId}`, public with the client key), for Admin's check. */
 export async function eventName(fetchFn: FetchFn, apiBase: string, eventId: string, keys: Keys): Promise<EventCheck> {
   const { client, seen } = clientFor(fetchFn, apiBase, keys.clientKey);
   const event = await client.getEvent({ eventId });
-  if (event.ok) return { ok: true, name: event.value.name };
+  if (event.ok) return { ok: true, name: event.value.name, status: event.value.status, paused: event.value.customerOrdering.paused };
   return { ok: false, error: failure(event.error, seen, 'an event').error };
+}
+
+/** An event Admin offers (comandes's `GET /events/summaries`). `startsAt`: ISO, or null when it has no date. */
+export interface EventChoice {
+  id: string;
+  name: string;
+  status: string;
+  startsAt: string | null;
+  paused: boolean;
+}
+
+const EventSummariesSchema = z.object({
+  events: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      status: z.string(),
+      startsAt: z.string().optional(),
+      customerOrdering: z.object({ paused: z.boolean() }),
+    }),
+  ),
+});
+
+/**
+ * Every event of a comandes environment, newest first: `GET {apiBase}/events/summaries` with the secret key, never
+ * redirected and never to an API base the link's check refuses. Admin's event choice.
+ */
+export async function eventChoices(fetchFn: FetchFn, apiBase: string, secretKey: SecretKey, devHosts: boolean): Promise<{ ok: true; events: EventChoice[] } | { ok: false; error: string }> {
+  const refused = apiBaseProblem(apiBase, devHosts);
+  if (refused !== null) return { ok: false, error: clip(`not sent: ${apiBase}: ${refused}`) };
+  let response: Response;
+  try {
+    response = await fetchFn(`${apiBase}/events/summaries`, {
+      headers: { authorization: `Bearer ${secretKey}`, accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(ORDERING.requestTimeoutMs),
+    });
+  } catch (error) {
+    return { ok: false, error: clip(`no answer: ${error instanceof Error ? error.message : String(error)}`) };
+  }
+  if (!response.ok) return { ok: false, error: `HTTP ${String(response.status)}` };
+  const parsed = EventSummariesSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) return { ok: false, error: 'not a list of events' };
+  return {
+    ok: true,
+    events: parsed.data.events.map((e) => ({ id: e.id, name: e.name, status: e.status, startsAt: e.startsAt ?? null, paused: e.customerOrdering.paused })),
+  };
+}
+
+/** A menu entry Admin offers for a card: its category, illustration (a URL) and first variant's price. */
+export interface EntryChoice {
+  id: string;
+  name: string;
+  category: string;
+  illustration: string | null;
+  priceCents: number | null;
+}
+
+/** The entries players see on an event's menu (`GET {apiBase}/events/{eventId}/menu`, with the client key), in menu order. */
+export async function entryChoices(fetchFn: FetchFn, apiBase: string, eventId: string, keys: Keys): Promise<{ ok: true; entries: EntryChoice[] } | { ok: false; error: string }> {
+  const { client, seen } = clientFor(fetchFn, apiBase, keys.clientKey);
+  const menu = await client.getMenu({ eventId, redirect: 'manual' });
+  if (!menu.ok) return { ok: false, error: failure(menu.error, seen, 'a menu').error };
+  const categories = new Map(menu.value.categories.map((c) => [c.id, c]));
+  const order = (categoryId: string): number => categories.get(categoryId)?.sortOrder ?? Number.MAX_SAFE_INTEGER;
+  return {
+    ok: true,
+    entries: menu.value.entries
+      .slice()
+      .sort((a, b) => (order(a.categoryId) === order(b.categoryId) ? a.sortOrder - b.sortOrder : order(a.categoryId) - order(b.categoryId)))
+      .map((e) => ({ id: e.id, name: e.name, category: categories.get(e.categoryId)?.name ?? '', illustration: e.illustration?.url ?? null, priceCents: e.variants[0]?.priceCents ?? null })),
+  };
 }
 
 export type OrderRead = { ok: true; order: Order } | { ok: false; error: string };
