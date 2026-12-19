@@ -256,11 +256,11 @@
     overflow-wrap: normal;
   }
 
-  /* A throw song's chip starts the artist's line (F48), in the line's height: the panel keeps its height */
   .interval-music[data-set='celebration'] .interval-music__line {
     white-space: normal;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow-wrap: anywhere;
   }
@@ -269,6 +269,7 @@
     .interval-music[data-set='celebration'] .now-playing__name { font-size: var(--text-lg); }
   }
 
+  /* A throw song's chip starts the artist's line (F48), in the line's height: the panel keeps its height */
   .interval-music__line > :global(.throw-chip) {
     margin-inline-end: 0.4em;
     vertical-align: middle;
