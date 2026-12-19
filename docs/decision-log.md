@@ -3684,3 +3684,11 @@ The phone regression test serves the local demo under an isolated hostname with 
 Use the red buzzer from the pad for a wrong reveal and Correcte for a right one. Preload both, route reveals through the Check volume, and keep the verdict separate. In Desgraciat the losing reveal is a song that has played.
 
 The music falls by 6 dB over 75 ms for a win or failure fanfare, returning over 450 ms after its decoded end. The adjustment is relative to the music, Parlem and their current settings. Muted fanfares leave the music alone. Overlapping cues share one dip through the last end time.
+
+### D660 · Let presenters see the suspense plan · 2026-12-19 · Active
+
+Use a 1.55-second buildup with three paired heartbeats before either outcome. Choose one position for a line and up to three for a full card, favouring less-played songs away from the latest draws. Always include a wrong reveal. The tablet marks the planned positions. The projector receives only the timing of the current reveal. The phone receives no reveal plan.
+
+Pressing A during the heartbeat resolves that song immediately. A separate press advances or gives the verdict. The correct sound and hook confirm a regular hit. A miss ends on the red buzzer without playing the song or broken-tape effect. A failed check that returns to the round keeps the short failure fanfare, followed by Directed by Robert B. Weide. The longer Mario Kart track remains in the media library outside the active selection.
+
+An outgoing round song stays quiet during a verdict. Its gain carries over to its fade and reverb so neither swells as the check ends. Discarding a card can still restore the round song.
