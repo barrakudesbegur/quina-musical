@@ -127,6 +127,8 @@ def analyze_song(repertoire: repertoires.Repertoire, song: dict, mp3: Path | Non
 
     beats = np.asarray(raw["beatsRaw"], dtype=float)
     downbeats_raw = np.asarray(raw["downbeatsRaw"], dtype=float)
+    if edits := override.get("beatEdits"):
+        beats, downbeats_raw = beats_step.edit_peaks(beats, downbeats_raw, edits)
     db_idx = beats_step.downbeat_indices(beats, downbeats_raw)
     beats, refined_count = beats_step.refine_beats(beats)
     sp = (spotify.get(str(song_id)) or {}).get("features") or {}

@@ -13,3 +13,15 @@ def test_measured_grid_includes_pickups_and_keeps_the_anchor():
     assert pickup[0] == 0.25 and pickup[bars[0]] == 1.25
     with pytest.raises(ValueError):
         fixed_grid(60, 0, 4, 4)
+
+
+def test_local_edits_preserve_live_tempo_and_reject_stale_timestamps():
+    from steps.beats import edit_peaks
+    raw = np.array([0, .51, .59, 1.5, 2.01])
+    beats, bars = edit_peaks(raw, raw[[0, 2, 4]], {"omitSec": [.59], "insertSec": [1.01]})
+    assert np.allclose(beats, [0, .51, 1.01, 1.5, 2.01])
+    assert np.allclose(bars, [0, 2.01])
+    with pytest.raises(ValueError):
+        edit_peaks(beats, bars, {"omitSec": [.59]})
+    with pytest.raises(ValueError):
+        edit_peaks(beats, bars, {"insertSec": [1.5]})

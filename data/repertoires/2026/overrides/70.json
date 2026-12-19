@@ -5,5 +5,13 @@
       "downbeatSec": 27.18,
       "provisional": true
     }
+  },
+  "beatEdits": {
+    "insertSec": [
+      30.27,
+      30.83,
+      31.39,
+      31.95
+    ]
   }
 }

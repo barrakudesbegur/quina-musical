@@ -170,3 +170,22 @@ def fixed_grid(duration: float, bpm: float, downbeat_sec: float, beats_per_bar: 
                              int(np.ceil((duration - downbeat_sec) / period)))
     times = downbeat_sec + beat_numbers * period
     return np.maximum(times, 0), np.flatnonzero(beat_numbers % beats_per_bar == 0)
+
+
+def edit_peaks(beats: np.ndarray, downbeats: np.ndarray, edits: dict):
+    """Repair individual model detections before smoothing and tempo folding.
+
+    Times refer to the unmodified analysis. Reject stale edits on a new recording or model.
+    A removed beat also stops being a bar marker. Existing bar markers keep their times.
+    """
+    for time in edits.get("omitSec", []):
+        matches = np.abs(beats - time) < .005
+        if matches.sum() != 1:
+            raise ValueError(f"expected a single raw beat at {time}s")
+        beats = beats[~matches]
+        downbeats = downbeats[np.abs(downbeats - time) >= .005]
+    for time in edits.get("insertSec", []):
+        if not len(beats) or not beats[0] < time < beats[-1] or np.min(np.abs(beats - time)) < .05:
+            raise ValueError(f"invalid inserted beat at {time}s")
+        beats = np.insert(beats, np.searchsorted(beats, time), time)
+    return beats, downbeats

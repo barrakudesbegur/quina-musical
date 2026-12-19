@@ -1,9 +1,12 @@
 {
+  "fixedGrid": {
+    "bpm": 158,
+    "downbeatSec": 231.5422
+  },
   "autoHooks": {
     "27-auto-0": {
       "tag": "best",
-      "downbeatSec": 231.5422,
-      "provisional": true
+      "downbeatSec": 231.5422
     }
   }
 }

@@ -5,5 +5,10 @@
       "downbeatSec": 33.1289,
       "provisional": true
     }
+  },
+  "beatEdits": {
+    "omitSec": [
+      57.36
+    ]
   }
 }

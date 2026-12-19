@@ -3646,3 +3646,11 @@ By the user, 19 Dec. Amends D127 and the spoken check flow.
 ### D652 · Phone notification preferences · 2026-12-19 · Active
 Song notifications list the matching cards above the song. Card nicknames stay on the device. Opening the player clears only its song notifications. Comandes can be enabled in settings before the first order. The browser asks for permission on the tap, and the cloud receives the subscription for orders only after the device has a customer proof.
 By the user, 19 Dec.
+
+### D653 · Share sponsor visibility across visits · 2026-12-19 · Active
+
+Descans uses the round heading slot. PlayerSponsors gives each sponsor a random position on each visit and keeps that order across plan refreshes. Descans, locked Premis and the end screen share the interactive logo loop. Reduced motion and Data Saver keep the shuffled list without movement. A touch on any sponsor sticker waits for a confirmed tap before making a sound. Named prizes stay in the organizers’ order.
+
+### D654 · Verify timing against the recording · 2026-12-19 · Active
+
+Run `tools/prep/.venv/bin/python tools/prep/audit_beats.py --repertoire 2026` after preparing the drums. Inspect the first 30 seconds from each hook for uneven spacing, local tempo disagreement and a repeated offset from the drum attacks. Compare the mix and more than one passage. Syncopation and free-time intros can flag good grids. For a steady recording with a verified anchor, use `fixedGrid`. For isolated false or missing detections in a changing tempo, `beatEdits.omitSec` and `beatEdits.insertSec` edit the raw peaks before smoothing and tempo folding. Derive the analysis again and refresh snippets and stems, including the per-bar levels used for transitions.
