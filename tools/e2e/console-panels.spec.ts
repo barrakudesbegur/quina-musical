@@ -159,6 +159,12 @@ test('Pausa has one timed resume button in every console layout', async ({ page 
         const resume = page.getByRole('button', { name: 'Acaba la pausa' });
         await expect(resume, scene).toBeVisible();
         await expect(resume).toBeEnabled();
+        await expect(resume).toHaveAttribute('data-icon-placement', 'top');
+        const zigzag = resume.locator('.ds-pattern[data-pattern="zigzag"]');
+        await expect(zigzag).toBeVisible();
+        expect(await zigzag.evaluate(el => el.getAnimations({ subtree: true }).some(a =>
+          a instanceof CSSAnimation && a.animationName === 'ds-pattern-pan' && a.playState === 'running'))).toBe(true);
+        await expect(resume.locator('.two-level__strip')).toHaveCount(0);
         await expect(page.locator('.pause-panel, [data-testid="chime-switch"], [data-testid="check-talk-auto"]')).toHaveCount(0);
         const elapsed = resume.locator('.elapsed-pill');
         const time = await elapsed.innerText();
@@ -167,7 +173,9 @@ test('Pausa has one timed resume button in every console layout', async ({ page 
         await expect(elapsed).not.toHaveText(time);
         expect(await resume.evaluate((button) => {
           const outer = button.getBoundingClientRect();
-          return ['.button__label', '.elapsed-pill'].every((selector) => {
+          const icon = button.querySelector('.button__icon')!.getBoundingClientRect();
+          const label = button.querySelector('.button__label')!.getBoundingClientRect();
+          return icon.bottom <= label.top + 1 && ['.button__icon', '.button__label', '.elapsed-pill'].every((selector) => {
             const rect = button.querySelector(selector)!.getBoundingClientRect();
             return rect.left >= outer.left && rect.right <= outer.right && rect.top >= outer.top && rect.bottom <= outer.bottom;
           });

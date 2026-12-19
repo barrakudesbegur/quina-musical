@@ -43,5 +43,11 @@
     padding-inline: 6px;
   }
 }
+@container two-level (inline-size < 10.5rem) {
+  .elapsed-pill.beside {
+    padding-inline: 4px;
+    font-size: 0.875rem;
+  }
+}
 }
 </style>

@@ -85,6 +85,8 @@
     children?: Snippet;
     /** A control of its own on the body's top-left corner, beside the <button> (never inside it). */
     corner?: Snippet | null;
+    /** Hide the corner and reclaim its space without remounting a held button. */
+    showCorner?: boolean;
     /** Keeps the corner control's row clear at its top, with no control there (a button beside one that has it). */
     cornerRow?: boolean;
     /** A new icon and label roll in (`rolling-swap`). */
@@ -129,6 +131,7 @@
     busy = false,
     children,
     corner = null,
+    showCorner = true,
     cornerRow = false,
     rolling = false,
     swing = null,
@@ -185,7 +188,8 @@
     [note ? `${uid}-note` : null, elapsed ? `${uid}-elapsed` : null, howText ? `${uid}-how` : null, rest['aria-describedby'] ?? null].filter(Boolean).join(' ') || undefined,
   );
   /** A corner row (a control there, or the row kept clear): the corner isn't the padlock's, so it takes the icon's place. */
-  const cornered = $derived(corner !== null || cornerRow);
+  const hasCorner = $derived(corner !== null && showCorner);
+  const cornered = $derived(hasCorner || cornerRow);
   const shownIcon = $derived(cornered && badge ? badge.icon : icon);
 </script>
 
@@ -200,8 +204,9 @@
   data-size={size}
   data-icon-placement={iconPlacement}
   data-ring={ring ?? undefined}
-  data-corner={corner ? '' : undefined}
-  data-corner-row={!corner && cornerRow ? '' : undefined}
+  data-elapsed={elapsed ? '' : undefined}
+  data-corner={hasCorner ? '' : undefined}
+  data-corner-row={!hasCorner && cornerRow ? '' : undefined}
   data-swing={swing === null ? undefined : ''}
   data-touch="none"
   data-state={hold.state.phase}
@@ -219,7 +224,7 @@
 >
   <span class="button__piece ds-piece">
     {#if bodyPattern}<span class="ds-pattern" data-pattern={bodyPattern} aria-hidden="true"></span>{/if}
-    {#if !level2}<span class="two-level__fill two-level__fill--body" aria-hidden="true"></span>{/if}
+    {#if !level2 && canEscalate}<span class="two-level__fill two-level__fill--body" aria-hidden="true"></span>{/if}
     <span class="button__body">
       <span class="button__head">
         {#if shownIcon}
@@ -236,7 +241,7 @@
       </span>
       {#if note}<span class="button__note" id="{uid}-note">{note}</span>{/if}
       {@render children?.()}
-      {#if !level2}<span class="two-level__percent" aria-hidden="true">{CA.controls.percent(Math.round(hold.progress * 100))}</span>{/if}
+      {#if !level2 && canEscalate}<span class="two-level__percent" aria-hidden="true">{CA.controls.percent(Math.round(hold.progress * 100))}</span>{/if}
     </span>
     {#if level2}
       <span class="two-level__strip" data-on={level2On || undefined}>
@@ -263,7 +268,7 @@
 {#if corner}
   <span class="two-level-host" data-color={color}>
     {@render face()}
-    <span class="two-level__corner">{@render corner()}</span>
+    {#if showCorner}<span class="two-level__corner">{@render corner()}</span>{/if}
   </span>
 {:else}
   {@render face()}

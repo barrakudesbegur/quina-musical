@@ -252,13 +252,15 @@ test('one whole show, every screen following', async ({ browser }) => {
   soft(aimed.length, 'the phone saw the landings').toBeGreaterThan(0);
   soft(aimed.filter((a) => a.targetId !== a.songId), "each song landed on its Spin's targetId").toEqual([]);
 
-  // The held control is replaced under the finger. Lifting it cannot also press the new button.
+  // Parlem changes in place while held. Lifting the finger cannot also trigger resume.
   const talkButton = consolePage.locator('.thumb-cluster button[data-mode="talk"]');
+  const heldButton = await talkButton.elementHandle();
   await talkButton.hover();
   await consolePage.mouse.down();
   const resume = consolePage.getByRole('button', { name: 'Acaba la pausa' });
   try {
     await expect(resume).toBeVisible();
+    expect(await resume.evaluate((button, held) => button === held, heldButton)).toBe(true);
   } finally {
     await consolePage.mouse.up();
   }

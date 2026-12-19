@@ -41,7 +41,7 @@ export const PALETTE_COLORS = [
 ] as const satisfies readonly PaletteColor[];
 
 /** The on pattern (R3): drawn while the control is on, panning; never while it's off, disabled or locked. */
-export type Pattern = 'none' | 'stripes' | 'dots';
+export type Pattern = 'none' | 'stripes' | 'dots' | 'zigzag';
 
 /** The ring round the whole control (R1): the default action's orange (only where A picks one control among several,
  *  never on a big button that is the main action by its place, F35), gold (recommended, the celebrate cue), the fail

@@ -61,7 +61,7 @@ export const ACTIONS = {
   // A round's intro (F59): Pausa held, where «Comprovar» is (no Parlem there, whose second level it is); while it's on, a
   // tap there ends it, as Parlem's does.
   pause: { color: colorOf('pause'), icon: 'pause', label: S.pause.start, note: S.pause.holdNote, wii: WII.pause },
-  pauseEnd: { color: colorOf('pause'), icon: 'play', label: S.pause.end, wii: WII.hold },
+  pauseEnd: { color: colorOf('pause'), pattern: 'zigzag', icon: 'play', label: S.pause.end, wii: WII.hold },
   // Following Següent's place and look, as A's default: «Barreja» once a round is introduced (the user's F2, 29 Nov; no
   // note, Q29: the presenters know to announce the prizes first), «Passa al descans» after a Bingo or the last card
   // standing (F22).

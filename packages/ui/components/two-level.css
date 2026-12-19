@@ -316,9 +316,9 @@
   min-height: 0;
 }
 
-/* A button that keeps the row is a container, so an app can ask how wide it is (the console's phone layout puts the
+/* A button with a timer or a reserved corner is a container, so it can size the pill to the available space (the console's phone layout puts the
    icon beside the words only where the time still has room beside the icon). */
-:where(.two-level:is([data-corner], [data-corner-row])) {
+:where(.two-level:is([data-corner], [data-corner-row], [data-elapsed])) {
   container: two-level / inline-size;
 }
 

@@ -2289,7 +2289,7 @@
   --two-level-strip-icon: 1.25rem;
 }
 
-.thumb-cluster[data-layout='break'] .thumb-cluster__slot--talk .two-level[data-icon-placement='top'] .button__head {
+.thumb-cluster[data-layout='break'] .thumb-cluster__slot--talk .two-level[data-strip][data-icon-placement='top'] .button__head {
   flex-direction: row;
   gap: var(--button-head-gap);
 }
@@ -2611,7 +2611,7 @@
   }
 
   @container two-level (inline-size >= 16rem) {
-    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__body {
+    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-strip][data-icon-placement='top'] .button__body {
       display: grid;
       grid-template-columns: auto auto;
       align-items: center;
@@ -2619,15 +2619,15 @@
       row-gap: 0;
     }
 
-    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__head {
+    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-strip][data-icon-placement='top'] .button__head {
       display: contents;
     }
 
-    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] .button__icon {
+    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-strip][data-icon-placement='top'] .button__icon {
       grid-row: 1 / span 2;
     }
 
-    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-icon-placement='top'] :is(.button__words, .button__note) {
+    :is(.thumb-cluster, .check-board__talk, .claim-pad__talk) .two-level[data-strip][data-icon-placement='top'] :is(.button__words, .button__note) {
       grid-column: 2;
       justify-self: start;
       align-items: flex-start;
