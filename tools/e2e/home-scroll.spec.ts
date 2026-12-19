@@ -145,3 +145,37 @@ test('many cards keep their marks on scroll and fold back into the tapped tile',
   expect(await page.evaluate(() => document.getAnimations().some(a => a instanceof CSSAnimation && a.animationName === 'history-edge'))).toBe(false);
   await page.close();
 });
+
+test('closing a card releases its dialog even with production JPEG XL sources', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 720 }, serviceWorkers: 'block' });
+  // An isolated hostname enables production cover selection. The laptop URL alone
+  // only exercises JPEGs. All traffic stays on this test's local relay.
+  await page.route('https://quina.test/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('.jxl')) {
+      await route.fulfill({ contentType: 'image/jxl', body: Buffer.from('/woAELASCAAQACwASxiLFcJJQU5/+gM=', 'base64') });
+      return;
+    }
+    await route.fulfill({ response: await route.fetch({ url: relay.url + url.pathname + url.search }) });
+  });
+  await page.goto('https://quina.test/player/?demo=play&view=cartrons&cards=1,2,3,4,5,6');
+  const tile = page.locator('.tiles .card-tile').first();
+  const dialog = page.locator('.card-pop[open]');
+  const refs = await page.evaluateHandle(() => new Array<WeakRef<Element>>());
+  for (let i = 0; i < 4; i++) {
+    await tile.click();
+    await expect(dialog.locator('source[type="image/jxl"]')).toHaveCount(12);
+    await expect.poll(() => dialog.locator('img.cover__img').evaluateAll(imgs =>
+      imgs.filter(img => img instanceof HTMLImageElement && img.naturalWidth > 0).length)).toBe(12);
+    await page.evaluate(list => { list.push(new WeakRef(document.querySelector('.card-pop[open]')!)); }, refs);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.card-pop')).toHaveCount(0);
+  }
+  // Focus, the last input event or a finishing animation can keep the latest
+  // dialog around briefly. Older dialogs should be collectable.
+  await expect.poll(async () => {
+    await page.requestGC();
+    return refs.evaluate(list => list.filter(ref => ref.deref()).length);
+  }).toBeLessThanOrEqual(1);
+  await page.close();
+});

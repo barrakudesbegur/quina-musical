@@ -3672,3 +3672,9 @@ At the doors, the top button opens **Guió de la nit** on the welcome section. I
 The first introduction can return to the opening screen with **Enrere** until the first shuffle. The engine tells the console when that path is available. Returning clears the introduction clock, including on replay, and preserves sold cards, the music queue and prizes already announced. As with later introductions, leave **Pausa** first.
 
 The projector keeps every scene in its own stacking context. Sticker order controls the collage inside the scene while the pause screen covers the entire scene.
+
+### D658 · Release closed cards and sponsor lists · 2026-12-19 · Active
+
+In Chrome 159 a JPEG XL source assigned inside a detached template kept its image and every ancestor alive after removal. Reopening the same card repeatedly retained one whole dialog each time. The shared Cover and LogoTile components now create the picture after mount, with both candidates together so the browser still selects the format. Plain JPEGs and the retry after an image failure work as before.
+
+The phone regression test serves the local demo under an isolated hostname with a JPEG XL sample, because localhost exercises only JPEG. It reopens a card and checks that old dialogs are collectable. Keep this check alongside the long-list scroll and motion tests.

@@ -5,6 +5,7 @@
   larger) with the small-button sound; otherwise a still tile. Its size comes from the density and its context.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { imageSources } from '../data/media.ts';
   import type { SponsorLogo } from './sponsor-types.ts';
   import './sponsors.css';
@@ -24,17 +25,21 @@
     imgStyle?: string;
     element?: HTMLElement;
   } = $props();
+  // Like Cover, create JXL sources in the mounted document. Detached templates
+  // can cause Chromium to keep tracking a whole list of removed logos.
+  let mounted = $state(false);
+  onMount(() => { mounted = true; });
   const sources = $derived(sponsor.logo ? imageSources(sponsor.logo) : null);
 </script>
 
 {#snippet face()}
-  {#if sources}
+  {#if !sources}
+    <span class="logo-tile__name" style={imgStyle}>{sponsor.name}</span>
+  {:else if !sources.jxl || mounted}
     <picture class="logo-tile__picture">
       {#if sources.jxl}<source type="image/jxl" srcset={sources.jxl} />{/if}
       <img class="logo-tile__img" src={sources.src} alt={onclick ? '' : sponsor.name} decoding="async" draggable="false" style={imgStyle} />
     </picture>
-  {:else}
-    <span class="logo-tile__name" style={imgStyle}>{sponsor.name}</span>
   {/if}
 {/snippet}
 

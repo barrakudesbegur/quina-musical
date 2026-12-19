@@ -12,6 +12,7 @@
   (`provideDs({ covers })`, R2-Q28: never WebP). Native attributes and `class` pass through to the root.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { COVER_RETRY_MS, coverFiles, coverPx, type CoverFallback, type CoverSize } from './cover.ts';
   import { useDs } from './providers.ts';
@@ -32,6 +33,11 @@
   let { songId, src = null, size = null, alt = '', fallback = 'note', blurred = false, morph = null, eager = false, class: className = '', ...rest }: Props = $props();
 
   const { covers } = useDs();
+  // A <source> assigned in an inert template can leave Chromium tracking its image
+  // after removal, retaining an entire closed card. Mount the JXL picture in the
+  // live document, with both candidates together so we don't fetch the JPEG first.
+  let mounted = $state(false);
+  onMount(() => { mounted = true; });
   const files = $derived(src !== null ? coverFiles({ src }, covers) : songId === null ? null : coverFiles(songId, covers));
   const px = $derived(coverPx(size));
   /** The file that failed, how many times, and whether it waits for its next try; a new song starts afresh. */
@@ -67,7 +73,7 @@
   aria-label={alt && !missing ? alt : undefined}
   aria-hidden={alt ? undefined : 'true'}
 >
-  {#if files && !missing}
+  {#if files && !missing && (!files.jxl || mounted)}
     {#key files.jpg}
       <picture class="cover__picture">
         {#if files.jxl && !failure}<source type="image/jxl" srcset={files.jxl} />{/if}
