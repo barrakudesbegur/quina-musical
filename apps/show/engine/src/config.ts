@@ -1190,6 +1190,10 @@ export const PAD_OPEN = Object.freeze({ timeoutSec: 45 });
  * above 100% (the throws at +6 dB) stays clean. The tech turns the sound system up by as much, once, at the sound check.
  */
 export const MIX = Object.freeze({
+  /** Room for the Clear and Failure stingers, relative to the music's own fades, sliders and Parlem. */
+  fanfareDuckDb: -6,
+  fanfareAttackSec: 0.075,
+  fanfareReleaseSec: 0.45,
   headroomDb: -6,
   /** Nothing leaves the show above this (the ceiling after the limiter, graph.ts ceilingCurve). */
   ceilingDb: -1,

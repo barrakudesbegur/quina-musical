@@ -3783,6 +3783,8 @@ export class Show {
     const delay = success ? (k === run.suspenseIndex ? FLOW.check.tensionSec : FLOW.check.flashSec) : 0;
     const at = start + delay;
     if (success) run.pendingCorrectAt = at;
+    // The red button belongs to the wrong reveal, never to its later failure cue. In the standing round a hit loses.
+    if (claim.kind === 'standing' ? song.landed : !song.landed) this.out.push({ type: 'sfx', name: 'buzzer', volume: 'check', at });
     // From the first reveal the music goes far down under the sounds (U85: as before, for now).
     if (k === 0) this.out.push({ type: 'checkDuck', on: true });
     const next = run.until != null && k < run.until ? run.songs[k + 1] : undefined;

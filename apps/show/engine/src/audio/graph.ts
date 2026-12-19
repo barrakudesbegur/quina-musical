@@ -120,6 +120,11 @@ export class AudioGraph {
   vol: Record<VolumeNode, GainNode>;
   /** The scene's music (songs, sets, the doors', Hold music, the Celebration's) fades under a throw song (D138, D151). */
   throwDuck: GainNode;
+  /** A separate stage for the music under a win or fail fanfare, including the Check hook across the plaque. */
+  private readonly fanfareDuck: GainNode;
+  private readonly fanfares = new Map<AudioBufferSourceNode, { out: AudioNode; end: number }>();
+  private readonly silentFanfares = new Set<AudioNode>();
+  private duckUntil = 0;
   /** The internal trim in front of the limiter (D157: room for sliders above 100%). */
   headroom: GainNode;
   fxBus: GainNode;
@@ -150,7 +155,8 @@ export class AudioGraph {
     this.output = this.ceiling;
     this.master.connect(this.vol.master).connect(this.headroom).connect(this.limiter).connect(ceilingIn).connect(this.ceiling).connect(ctx.destination);
     this.throwDuck = ctx.createGain();
-    this.throwDuck.connect(this.master);
+    this.fanfareDuck = ctx.createGain();
+    this.throwDuck.connect(this.fanfareDuck).connect(this.master);
     this.processingLatencySec = processingLatencySec;
 
     // Music bus with a high-pass the builds sweep up (off instantly at the landing), and the Hold duck
@@ -177,7 +183,7 @@ export class AudioGraph {
     this.holdBus.connect(this.bedDuck).connect(this.checkDuck.hold);
     for (const n of ['holdMusic', 'fail', 'win', 'intros'] as const) this.vol[n].connect(this.holdBus);
     this.checkBus = ctx.createGain();
-    this.checkBus.connect(this.vol.check).connect(this.master);
+    this.checkBus.connect(this.vol.check).connect(this.fanfareDuck);
     for (const n of ['djFx', 'padFx', 'winFx', 'failFx', 'finalLap', 'ticks', 'chime', 'pausa', 'throws'] as const) this.vol[n].connect(this.master);
     // The doors' music is a throw's scene music too (a throw at the doors, D138): never under the Hold or a Check.
     this.vol.doors.connect(this.throwDuck);
@@ -287,6 +293,10 @@ export class AudioGraph {
       const slider = Math.max(0, volumes[key] / 100) ** 2;
       for (const node of SLIDER_NODES[key]) {
         const gain = muted.has(node) ? 0 : slider;
+        if (node === 'winFx' || node === 'failFx') {
+          if (gain === 0) this.silentFanfares.add(this.vol[node]);
+          else this.silentFanfares.delete(this.vol[node]);
+        }
         const p = this.vol[node].gain;
         const now = this.ctx.currentTime;
         p.cancelScheduledValues(now);
@@ -294,6 +304,32 @@ export class AudioGraph {
         p.linearRampToValueAtTime(gain, now + seconds);
       }
     }
+    this.mixFanfares();
+  }
+
+  /** One dip even for overlapping cues. Schedule the release on the audio clock using the decoded duration,
+   * independent of scene changes, slow UI ticks, a song change or the presenter skipping the plaque. */
+  private mixFanfares(): void {
+    const now = this.ctx.currentTime;
+    let end = 0;
+    for (const voice of this.fanfares.values()) {
+      if (!this.silentFanfares.has(voice.out) && voice.end > now) end = Math.max(end, voice.end);
+    }
+    if (end === this.duckUntil) return;
+    const gain = this.fanfareDuck.gain;
+    if (end > now) {
+      this.glide(gain, MIX.fanfareDuckDb, Math.min(MIX.fanfareAttackSec, end - now));
+      gain.setValueAtTime(10 ** (MIX.fanfareDuckDb / 20), end);
+      gain.linearRampToValueAtTime(1, end + MIX.fanfareReleaseSec);
+    } else if (this.duckUntil > now) this.glide(gain, 0, MIX.fanfareReleaseSec);
+    this.duckUntil = end;
+  }
+
+  /** A Panic must not bring a stinger back when the master reopens. */
+  stopFanfares(fadeSec: number): void {
+    for (const source of this.fanfares.keys()) source.stop(this.ctx.currentTime + fadeSec);
+    this.fanfares.clear();
+    this.mixFanfares();
   }
 
   param(target: GraphParam): AudioParam | null {
@@ -350,7 +386,13 @@ export class AudioGraph {
     const gain = this.ctx.createGain();
     gain.gain.value = sample.normGain * 10 ** (gainDb / 20);
     source.connect(gain).connect(out);
-    source.start(Math.max(when, this.ctx.currentTime));
+    const start = Math.max(when, this.ctx.currentTime);
+    source.start(start);
+    if (out === this.vol.winFx || out === this.vol.failFx) {
+      this.fanfares.set(source, { out, end: start + sample.buffer.duration });
+      source.onended = () => this.fanfares.delete(source);
+      this.mixFanfares();
+    }
     return source;
   }
 }

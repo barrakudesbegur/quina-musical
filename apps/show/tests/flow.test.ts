@@ -420,8 +420,11 @@ test('an invalid Claim: its reveals stop at the first ✗, its cue is the fail m
   if (reveals.length > 1) assert.equal(reveals.at(-2)?.nextSongId, reveals.at(-1)?.step.songId, "the ✗'s song is decoded meanwhile too");
   assert.ok(find(out, 'cancelCheck'), 'the cue fades the broken song out under the fanfare');
   assert.deepEqual(emitted(out, 'check.cue').map((e) => e.cue), ['fail']);
-  assert.deepEqual(sfxNames(out), [FLOW.failureFanfare]);
-  assert.equal(all(out, 'sfx')[0]?.volume, 'failFx');
+  assert.deepEqual(sfxNames(out), ['buzzer', FLOW.failureFanfare]);
+  const [buzzer, failure] = all(out, 'sfx');
+  assert.equal(buzzer.volume, 'check');
+  assert.equal(buzzer.at, reveals.at(-1)?.step.at, 'the red button sounds on the ✗, not the following cue');
+  assert.equal(failure.volume, 'failFx');
   assert.equal(h.show.scene, 'check', 'its ✗ shows for a moment, as between two cards');
   assert.equal(h.show.check?.info.cue, 'fail');
   const back = h.advance(FLOW.check.nextCardSec + 0.1);
@@ -484,7 +487,7 @@ test('F72: the fail song comes in as the fail fanfare ends; the song under the C
   landSongs(h, 3);
   h.send('claim', { cardId: loser.id });
   const cue = h.pressCue(h.show.claims[0].claimId);
-  assert.deepEqual(sfxNames(cue), [FLOW.failureFanfare]);
+  assert.deepEqual(sfxNames(cue), ['buzzer', FLOW.failureFanfare]);
   const cueAt = h.clock.t;
   const back = h.advance(FLOW.check.nextCardSec + 0.1);
   assert.equal(h.show.hold?.reason, 'checkFailed', 'the round is back in its Hold as before, its ✗ on screen for nextCardSec');
@@ -510,7 +513,7 @@ function failClaim(h: Harness, loserCard: Card): { cue: Effect[]; cueAt: number 
   const claim = h.show.claims.at(-1);
   assert.ok(claim);
   const cue = h.pressCue(claim.claimId);
-  assert.deepEqual(sfxNames(cue), [FLOW.failureFanfare]);
+  assert.deepEqual(sfxNames(cue), ['buzzer', FLOW.failureFanfare]);
   return { cue, cueAt: h.clock.t };
 }
 
@@ -629,7 +632,7 @@ test('F77: a fail song with its own fanfare is picked on the cue and comes in th
   const cueAt = h.clock.t;
   assert.equal(h.show.check?.info.cue, 'fail');
   assert.deepEqual(asked, ['error'], 'picked on the cue, to decide the fanfare');
-  assert.deepEqual(sfxNames(cue), [], 'no Failure fanfare');
+  assert.deepEqual(sfxNames(cue), ['buzzer'], 'no Failure fanfare');
   // The music under the Check comes back up at once, and the round's song washes out into it from the cue (D366's wash).
   assert.deepEqual(all(cue, 'checkDuck').at(-1), { type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
   const wash = find(cue, 'songToHoldMusic');
@@ -739,7 +742,7 @@ test('F77: the cue picks every fail song: one that plays after the fanfare comes
   h.send('claim', { cardId: losers[1].id });
   const cue = pressToCue(h, lastClaimId(h));
   const cueAt = h.clock.t;
-  assert.deepEqual(sfxNames(cue), []);
+  assert.deepEqual(sfxNames(cue), ['buzzer']);
   const pick = failStart(cue);
   assert.ok(pick?.type === 'holdMusic', 'a fail song before plays: Hold music crosses it');
   assert.deepEqual([pick.track, pick.fadeSec, pick.outSec, pick.switch], [OWN_FAIL.track, FLOW.ownFanfareSec, FLOW.ownFanfareSec, true]);
@@ -761,7 +764,7 @@ test('F77: a fail cue that leads to no fail song (another card next) plays the F
   assert.equal(h.show.claims.length, 2, 'one claim of two cards: two Checks in a row');
   const cue = pressToCue(h, h.show.check?.info.claimId ?? '');
   assert.equal(h.show.check?.info.cue, 'fail');
-  assert.deepEqual(sfxNames(cue), [FLOW.failureFanfare], 'another card is checked next: no fail song yet');
+  assert.deepEqual(sfxNames(cue), ['buzzer', FLOW.failureFanfare], 'another card is checked next: no fail song yet');
   assert.deepEqual(asked, []);
 });
 
