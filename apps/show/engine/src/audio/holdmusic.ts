@@ -158,6 +158,10 @@ export interface HoldMusicStart {
   skipIntro?: boolean;
 }
 
+// The other prepared tracks stay in the library. On the night, failure music
+// always uses this one, even across consecutive failed claims.
+export const CHECK_FAIL_TRACK = 'directed-by-robert-b-weide';
+
 export class HoldMusic {
   graph: AudioGraph;
   ctx: BaseAudioContext;
@@ -176,7 +180,10 @@ export class HoldMusic {
    *  loop's repeat), and again as Pausa brings it back. */
   onTrack: ((mood: HoldMusicMood, label: HoldTrackLabel) => void) | null = null;
 
-  constructor(graph: AudioGraph, random: () => number = secureRandom) {
+  private readonly failureTrack: string | null;
+
+  constructor(graph: AudioGraph, random: () => number = secureRandom, failureTrack: string | null = null) {
+    this.failureTrack = failureTrack;
     this.graph = graph;
     this.ctx = graph.ctx;
     this.tracks = []; // the user's tracks
@@ -214,6 +221,7 @@ export class HoldMusic {
         const { category } = meta;
         // The throw song (D138) isn't a loop: audio/throw.ts plays it. Only the three moods play here (D366).
         if (category !== 'error' && category !== 'celebration' && category !== 'intro') continue;
+        if (category === 'error' && this.failureTrack !== null && name !== this.failureTrack) continue;
         // The composer's loop body (analysis `preferred`) plays first; bar loops are fallbacks.
         const ordered = [...loops].sort((a, b) => Number(Boolean(b.preferred)) - Number(Boolean(a.preferred)));
         const text = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : null);

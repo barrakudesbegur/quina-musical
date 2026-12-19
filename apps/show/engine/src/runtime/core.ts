@@ -4,7 +4,7 @@
 import { SongLoader } from '../audio/loader.ts';
 import { AudioGraph } from '../audio/graph.ts';
 import type { Deck } from '../audio/deck.ts';
-import { HoldMusic, type SuspendedHold } from '../audio/holdmusic.ts';
+import { CHECK_FAIL_TRACK, HoldMusic, type SuspendedHold } from '../audio/holdmusic.ts';
 import { IntervalPlayer, type SuspendedInterval } from '../audio/interval.ts';
 import { ThrowPlayer } from '../audio/throw.ts';
 import { ChimePlayer } from '../audio/chime.ts';
@@ -157,7 +157,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
   // Built in the show page's order. The players' callbacks reach the machine through `core`, only once it exists.
   let core: EngineCore;
   const loader = new SongLoader(ctx);
-  const holdMusic = new HoldMusic(graph);
+  const holdMusic = new HoldMusic(graph, undefined, CHECK_FAIL_TRACK);
   holdMusic.onTrack = (mood, label) => core.show && core.run(core.show.holdTrack(mood, label));
   // The mixer channel and «back» history belong to the scene. The playlist supplies the shared shuffle.
   const setPlayer = (set: MusicSet, out: AudioNode = graph.vol[set]) => {

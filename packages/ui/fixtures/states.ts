@@ -4,6 +4,7 @@
 // Song ids and titles are last year's pool (test material only).
 import {
   AUTO_SOUNDS_DEFAULT,
+  CHECK_SUSPENSE_MS,
   announceDefault,
   PROTOCOL_VERSION,
   STANDING_LIST_MAX,
@@ -286,6 +287,8 @@ interface PacedSpec {
   cardId: number;
   kind: WinKind;
   atMs: number;
+  /** Zero-based presenter hints. An active heartbeat delays the verdict. */
+  suspenseIndices?: number[];
   /** How many of its songs are revealed (on screen), else it isn't on screen. */
   revealed?: number;
   /** When the last revealed song's sound started; the earlier ones a press apart before it. */
@@ -310,7 +313,7 @@ function pacedClaim(spec: PacedSpec, round: number, landed: ReadonlySet<number>,
   const revealed: CheckStep[] = [];
   let at = spec.lastAtMs ?? spec.atMs;
   for (let i = shown.length - 1; i >= 0; i--) {
-    const durationMs = revealMs(shown[i], spec.kind);
+    const durationMs = spec.suspenseIndices?.includes(i) ? CHECK_SUSPENSE_MS : revealMs(shown[i], spec.kind);
     revealed.unshift({ songId: shown[i].songId, landed: shown[i].landed, atMs: at, durationMs });
     if (i > 0) at -= PACED.pressGapMs + revealMs(shown[i - 1], spec.kind);
   }
@@ -346,6 +349,7 @@ function pacedClaim(spec: PacedSpec, round: number, landed: ReadonlySet<number>,
         side: 1,
         startAtMs,
         total: found.songs.length,
+        ...(spec.suspenseIndices && { suspenseIndices: spec.suspenseIndices }),
         revealed,
         auto: spec.auto ?? false,
         cue,
@@ -669,8 +673,8 @@ const DESGRACIAT_FIXTURES: Record<string, (now: number) => DemoScript> = {
 };
 
 /** The Quina 3 Check fixtures' Claims (Lines). */
-const CARD_57 = { claimId: 'cl-5', cardId: 57, kind: 'line' } as const;
-const CARD_123 = { claimId: 'cl-7', cardId: 123, kind: 'line' } as const;
+const CARD_57 = { suspenseIndices: [3] as number[], claimId: 'cl-5', cardId: 57, kind: 'line' } as const;
+const CARD_123 = { suspenseIndices: [1] as number[], claimId: 'cl-7', cardId: 123, kind: 'line' } as const;
 const CARD_204 = { claimId: 'cl-6', cardId: 204, kind: 'line' } as const;
 
 /** Every demo fixture by name. */
@@ -945,6 +949,10 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   // once «Tots Som Súpers» lands (lineState); #204 fails at its first song; #508 is a special card.
   /** #57's Check has just come on screen: nothing revealed; the first press reveals «All Night». */
   checkStarted: (now) => ({ state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 3000, revealed: 0, startAtMs: now - 1500 }], FIXTURE_LANDED) }),
+  /** A full-card check, with two planned holds. */
+  checkPlannedBingo: (now) => ({
+    state: pacedCheck(baseState(now), [{ ...CARD_57, kind: 'bingo', suspenseIndices: [0, 7], atMs: now - 3000, revealed: 0, startAtMs: now - 1500 }], FIXTURE_LANDED),
+  }),
   /** #57 halfway: «All Night» revealed, «Aserejé»'s snippet playing; #204 (not registered as sold) waits its turn. */
   check: (now) => ({
     state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 9000, revealed: 2, lastAtMs: now - 800 }, { ...CARD_204, atMs: now - 6000, warnings: ['notSold'] }], FIXTURE_LANDED),
@@ -955,8 +963,15 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   checkValid: (now) => ({
     state: pacedCheck(lineState(now), [{ ...CARD_123, atMs: now - 20000, revealed: 4, lastAtMs: now - 3000 }], FIXTURE_LANDED_LINE),
   }),
+  /** The same buildup precedes the last answer, right or wrong. */
+  checkHeartbeat: (now) => ({
+    state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 250 }], FIXTURE_LANDED),
+  }),
+  checkHeartbeatPass: (now) => ({
+    state: pacedCheck(lineState(now), [{ ...CARD_123, suspenseIndices: [3], atMs: now - 16000, revealed: 4, lastAtMs: now - 250 }], FIXTURE_LANDED_LINE),
+  }),
   /** #57 at its cue: «Elefants», the 4th, didn't sound, so the next press is «Fallada» (the fail moment). */
-  checkFailed: (now) => ({ state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 1500 }], FIXTURE_LANDED) }),
+  checkFailed: (now) => ({ state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 2100 }], FIXTURE_LANDED) }),
   /** #57 under review («Revisió manual») after 3 reveals; «Elefants» is next. Whatever was playing goes on. */
   checkReview: (now) => ({
     state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 20000, revealed: 3, lastAtMs: now - 8000, reviewing: true }], FIXTURE_LANDED),

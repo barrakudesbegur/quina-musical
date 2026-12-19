@@ -90,6 +90,14 @@ test('nothing private reaches a projector page: not the next song, the Phase, pr
   }
 });
 
+test('the console alone sees the planned suspense positions', () => {
+  const full = FIXTURES.checkStarted(NOW).state;
+  const redacted = projectorState(full);
+  assert.deepEqual(full.check?.suspenseIndices, [3]);
+  assert.ok(redacted.check && !('suspenseIndices' in redacted.check));
+  assert.equal(JSON.stringify(redacted).includes('suspenseIndices'), false);
+});
+
 test('a projector page hears only the events it draws: the coming songs, claims and health never', () => {
   const { state } = FIXTURES.play!(NOW);
   assert.deepEqual(projectorEvent(state), projectorState(state));

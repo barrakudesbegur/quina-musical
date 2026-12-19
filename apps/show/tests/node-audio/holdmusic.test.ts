@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AudioGraph } from '../../engine/src/audio/graph.ts';
-import { HoldMusic, type HoldMusicMood, type HoldTrack } from '../../engine/src/audio/holdmusic.ts';
+import { CHECK_FAIL_TRACK, HoldMusic, type HoldMusicMood, type HoldTrack } from '../../engine/src/audio/holdmusic.ts';
 import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS } from '@quina/protocol';
 import { FLOW, HOLD } from '../../engine/src/config.ts';
 import type { EngineCore } from '../../engine/src/runtime/core.ts';
@@ -469,4 +469,33 @@ test("Q10: a track marked `repeat` plays whole, a Repeat: cut once its ending ge
     for (let i = at(seam) - 9600; i < at(seam) + 480; i++) step = Math.max(step, Math.abs(out[0][i + 1] - out[0][i]));
     assert.ok(step <= toneStep * 1.01, `a step of ${step.toFixed(4)} at the seam (${toneStep.toFixed(4)} in the tone)`);
   }
+});
+
+test('the event keeps Weide as the only failed-check song without changing the victory pool', async () => {
+  const ctx = new OfflineAudioContext(2, SR, SR);
+  const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0, CHECK_FAIL_TRACK);
+  const names = ['mkwii-grand-prix-low-place', 'directed-by-robert-b-weide', 'victory'];
+  const loop = { startSample: 0, endSample: SR, kind: 'body', preferred: true, afterIntro: true };
+  const fetched = globalThis.fetch;
+  const warn = console.warn;
+  try {
+    globalThis.fetch = (async (url: string) => {
+      if (url === '/data/hold/index.json') return Response.json({ files: names.map(name => ({ name })) });
+      if (url.endsWith('.json')) return Response.json({ sampleRate: SR, category: url.endsWith('/victory.json') ? 'celebration' : 'error', loops: [loop] });
+      return new Response(null, { status: 404 });
+    }) as typeof fetch;
+    console.warn = () => {}; // No audio files in this simulated library.
+    await hold.prepare();
+    await Promise.allSettled(hold.tracks.map(t => t.loading));
+  } finally {
+    globalThis.fetch = fetched;
+    console.warn = warn;
+  }
+  const fail = hold.pick('error');
+  assert.equal(fail?.name, 'directed-by-robert-b-weide');
+  assert.ok(fail);
+  hold.last.set('error', fail);
+  assert.equal(hold.pick('error'), fail);
+  assert.equal(hold.pick('error', new Set([fail])), null, 'a failed load cannot substitute Mario Kart');
+  assert.equal(hold.pick('celebration')?.name, 'victory');
 });

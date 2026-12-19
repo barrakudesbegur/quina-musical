@@ -106,3 +106,37 @@ test('the first intro offers Back and the projector pause covers even the highes
     await relay.stop();
   }
 });
+
+test('presenters see the plan and both screens wait for the same heartbeat before revealing an answer', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const start = Date.UTC(2026, 11, 19, 18);
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(start + 1000);
+    for (const screen of ['console', 'projector']) {
+      const tablet = screen === 'console';
+      const go = async (demo: string) => {
+        await page.goto(relay.url + '/' + screen + '/?demo=' + demo);
+        await page.clock.runFor(250);
+      };
+      await go('checkPlannedBingo');
+      await expect(page.locator('[data-suspense="planned"]')).toHaveCount(tablet ? 2 : 0);
+      if (tablet) await expect(page.locator('.check-card__suspense')).toBeVisible();
+      for (const [demo, mark] of [['checkHeartbeat', 'bad'], ['checkHeartbeatPass', 'ok']]) {
+        await go(demo);
+        const active = page.locator('[data-suspense="active"]');
+        await expect(active).toHaveCount(1);
+        await expect(active).not.toHaveAttribute('data-mark', /ok|bad/);
+        const cell = await active.elementHandle();
+        if (tablet) await expect(page.locator('[data-anim="check-pace"]').first()).toContainText(/Resol ara/i);
+        await page.clock.runFor(1300);
+        await expect(active).toHaveCount(0);
+        expect(await cell?.getAttribute('data-mark')).toBe(mark);
+        if (tablet) await expect(page.locator('[data-anim="check-pace"]').first()).toContainText(mark === 'ok' ? /Celebrem/i : /Fallada/i);
+      }
+    }
+  } finally {
+    await relay.stop();
+  }
+});

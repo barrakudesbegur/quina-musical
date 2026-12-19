@@ -47,6 +47,9 @@ export function projectorState(s: ShowState): ShowState {
     outcome: s.check.cue ? s.check.outcome : 'incomplete',
     otherRows: [],
   };
+  // A planned pause is a presenter cue. Only the reveal already in progress
+  // carries timing to the stage, never the positions of future heartbeats.
+  if (check) delete check.suspenseIndices;
   return {
     v: s.v,
     type: 'state',
