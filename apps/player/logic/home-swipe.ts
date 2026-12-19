@@ -215,8 +215,9 @@ export function boxWithRibbon(fullHeight: number, stripHeight: number, room: num
   return { fullHeight: fullHeight + room, stripHeight: stripHeight + room };
 }
 
-/** The box's height in a view (the strip's on Cartrons when the drum shows; other scenes look alike in both). */
-const boxHeight = (view: AraView, g: HomeGeometry) => (g.drum && view === 'cartrons' ? g.stripHeight : g.fullHeight);
+/** A pause has a compact layout on Cartrons too, but never sticks or snaps like the drum.
+ * Other scenes supply the same height for both views. */
+const boxHeight = (view: AraView, g: HomeGeometry) => (view === 'cartrons' ? g.stripHeight : g.fullHeight);
 
 /** Everything a swipe from `from` needs, computed once at its start. */
 export function planSwipe(from: AraView, g: HomeGeometry): SwipePlan {

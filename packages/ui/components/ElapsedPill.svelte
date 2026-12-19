@@ -6,6 +6,7 @@
 <span class="elapsed-pill" class:beside aria-hidden="true">{text}</span>
 
 <style>
+@layer components {
 .elapsed-pill {
   display: inline-flex;
   align-items: center;
@@ -41,5 +42,6 @@
     right: calc(100% + var(--space-1));
     padding-inline: 6px;
   }
+}
 }
 </style>

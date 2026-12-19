@@ -2,9 +2,10 @@
 // pulse's grid by tempo and bar, put on the document timeline from the downbeat on the cloud's clock, and when it bobs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOB, bobOn, heardBeat, landingAccent, pulseGrid, pulseStyle, songBeat, type BobClock } from '../../../../player/logic/beat.ts';
+import { BOB, bobOn, heardBeat, landingAccent, pulseGrid, pulseStyle, songBeat, songMarksBob, type BobClock } from '../../../../player/logic/beat.ts';
 import { beatsPerSide } from '../../../../../packages/rules/beat-glide.ts';
-import type { PublicState } from '../../../../player/feed/public.ts';
+import { yourSongOf } from '../../../../player/logic/your-song.ts';
+import type { PublicBeat, PublicState } from '../../../../player/feed/public.ts';
 
 const state = (beat: unknown) => ({ scene: 'play', beat }) as unknown as PublicState;
 const LANDING = { position: 3, songId: 7, atMs: 1_000_000 };
@@ -72,6 +73,22 @@ test('what the pulse hears: nothing known before the live feed or while it is do
   assert.equal(heardBeat({ feedOnline: true, state: null, beat: null }), null, 'no state yet');
   const lost = { ...live, link: { online: false, sinceMs: 0 } } as PublicState;
   assert.deepEqual(heardBeat({ feedOnline: true, state: lost, beat }), { beat: null, known: false }, "the cloud's last beat may be stale");
+});
+
+test('song marks on Historial and the compact reel need a current match and a live beat', () => {
+  const beat = { bpm: 120, beatsPerBar: 4, downbeatAtMs: LANDING.atMs };
+  const live = { ...state(beat), link: { online: true, sinceMs: 0 } };
+  const match = {
+    scene: 'play', paused: false, offline: false, round: { number: 1, kind: 'normal' },
+    songs: new Set([LANDING.songId, 17]), latest: LANDING, spin: null, nowMs: LANDING.atMs + 500,
+  } as const;
+  const input = { state: live, feedOnline: true, beat, yourSong: yourSongOf(match) };
+  assert.ok(songMarksBob(input));
+  assert.equal(songMarksBob({ ...input, yourSong: yourSongOf({ ...match, songs: new Set([17]) }) }), false, 'earlier matches alone');
+  assert.equal(songMarksBob({ ...input, yourSong: yourSongOf({ ...match, spin: { startAtMs: match.nowMs, landAtMs: null } }) }), false);
+  assert.equal(songMarksBob({ ...input, beat: null }), false, 'no song heard');
+  assert.equal(songMarksBob({ ...input, feedOnline: false }), false);
+  assert.equal(songMarksBob({ ...input, state: { ...live, link: { online: false, sinceMs: 0 } } }), false);
 });
 
 test('corner accents run for four seconds from the landing, including on a late connection', () => {

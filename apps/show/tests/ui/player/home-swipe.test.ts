@@ -223,6 +223,22 @@ test('a restored Historial never rests inside the collapse (`drum-settle`): the 
   assert.equal(planSwipe('historial', phone({ savedScroll: 100 })).toScroll, 100, 'Cartrons never snaps');
 });
 
+test('the pause moves the switch and both views with its measured header, in either direction', () => {
+  const g = phone({ drum: false, fullHeight: 244, stripHeight: 104 });
+  for (const from of ['historial', 'cartrons'] as const) {
+    const plan = planSwipe(from, g);
+    const change = from === 'historial' ? -140 : 140;
+    const middle = swipeFrame(plan, 0.5);
+    assert.deepEqual([middle.switchY, middle.leavingY, middle.comingY], [change / 2, change / 2, change / 2]);
+    const end = swipeFrame(plan, from === 'historial' ? 1 : 0);
+    assert.deepEqual([end.switchY, end.comingY, end.collapse], [change, change, 0]);
+    assert.equal(plan.now.switchY + end.switchY, laidOut(plan.to, g, 0).switchY, 'no jump on commit');
+  }
+  const back = planSwipe('cartrons', { ...g, savedScroll: 150 });
+  assert.equal(back.toScroll, 150, 'a paused Historial scroll never snaps');
+  assert.equal(back.box[1], g.homeTop - 150, 'the pause scrolls above the viewport');
+});
+
 test('a scene without the drum (before the night, the break): the top is the same on both, only the scroll differs', () => {
   const g = phone({ drum: false, fullHeight: 300, stripHeight: 300, savedScroll: 200 });
   const plan = planSwipe('historial', g);

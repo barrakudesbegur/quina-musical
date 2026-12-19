@@ -49,7 +49,7 @@
   import { ARA_VIEWS, type AraView } from '../logic/tabs.ts';
   import { homeEmpty } from '../logic/empty-cards.ts';
   import { historyOf } from '../logic/view.ts';
-  import { bobOn, pulseStyle } from '../logic/beat.ts';
+  import { bobOn, pulseStyle, songMarksBob } from '../logic/beat.ts';
   import { BobWatcher } from '../device/bob.ts';
   import CardsList from './CardsList.svelte';
   import CheckStrip from './CheckStrip.svelte';
@@ -73,6 +73,7 @@
   /** The drum's measures for the collapse: where it reaches the top, its full height, the strip's. */
   let stickAt = $state(0);
   let fullHeight = $state(0);
+  let pauseDelta = $state(0);
   /** Where the drum sticks: under the garland and the status strips. */
   let stickyTop = $state(0);
   /** The scroll box's top padding (the garland's room). */
@@ -109,6 +110,9 @@
   // `mark-bob`: the swing as CSS, from the phone's pulse (it changes only when the pulse is retimed).
   const bobbing = $derived(app.pulse.bob !== null && bobOn({ scene: app.scene, paused: app.paused, offline: app.offline }));
   const bobCss = $derived(app.pulse.bob ? pulseStyle(app.pulse.bob) : null);
+  const songBeatStyle = $derived(
+    songMarksBob({ yourSong: app.yourSong, feedOnline: app.connection.online, state: app.state, beat: app.beat }) ? bobCss : null,
+  );
   const bobWatch = new BobWatcher();
   $effect(() => () => bobWatch.stop());
   // A mark a still drawer hides stops bobbing (device/bob.ts): the drawers sit in the player, round the home.
@@ -169,9 +173,9 @@
     const height = sc === document.scrollingElement ? sc.clientHeight : sc.getBoundingClientRect().height;
     const bottom = height - (parseFloat(getComputedStyle(sc).paddingBottom) || 0) - under;
     const at = track.getBoundingClientRect().top - scTop + sc.scrollTop;
-    const drumRoom = drum ? Math.max(0, fullHeight - stripPx()) : 0;
+    const topDelta = drum ? Math.max(0, fullHeight - stripPx()) : app.paused ? pauseDelta : 0;
     const tops: Record<AraView, number> =
-      shown === 'historial' ? { historial: at, cartrons: at - drumRoom } : { historial: at + drumRoom, cartrons: at };
+      shown === 'historial' ? { historial: at, cartrons: at - topDelta } : { historial: at + topDelta, cartrons: at };
     const notes = teachRoom(bottom - tops.historial);
     const next = { historial: Math.max(0, Math.floor(bottom - notes - tops.historial)), cartrons: Math.max(0, Math.floor(bottom - tops.cartrons)) };
     if (next.historial !== room.historial || next.cartrons !== room.cartrons) room = next;
@@ -336,6 +340,7 @@
   $effect(() => {
     void drum;
     void app.paused;
+    void pauseDelta;
     const el = top?.firstElementChild;
     if (!el) return;
     const ro = new ResizeObserver(() => measure());
@@ -370,7 +375,11 @@
     const headTop = head[0]?.getBoundingClientRect().top ?? 0;
     const headBottom = head.at(-1)?.getBoundingClientRect().bottom ?? headTop;
     const switchRect = switchBox.getBoundingClientRect();
+    const homeTop = root.getBoundingClientRect().top;
     const gap = parseFloat(getComputedStyle(root).rowGap) || 0;
+    // A non-sticky top includes the in-flow check ribbon. Restore its full height from either tab.
+    const delta = app.paused ? pauseDelta : 0;
+    const full = switchRect.top - homeTop - gap + (shown === 'cartrons' ? delta : 0);
     stride = track.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || '0');
     const sc = box();
     return planSwipe(shown, {
@@ -381,11 +390,11 @@
       alerts: stickyTop,
       headTop,
       headHeight: headBottom - headTop,
-      homeTop: root.getBoundingClientRect().top,
+      homeTop,
       drum,
       ...(drum
         ? boxWithRibbon(fullHeight, stripPx(), checkRoom)
-        : { fullHeight: switchRect.top - root.getBoundingClientRect().top - gap, stripHeight: switchRect.top - root.getBoundingClientRect().top - gap }),
+        : { fullHeight: full, stripHeight: full - delta }),
       gap,
       switchHeight: switchRect.height,
       leavingHeight: leaving ? contentHeight(leaving) : 0,
@@ -622,9 +631,9 @@
       style:--reel-collapse={frame && drum ? frame.collapse : undefined}
     >
       {#if app.paused}
-        <PauseNotice compact={shown === 'cartrons'} />
+        <PauseNotice compact={shown === 'cartrons'} progress={frame?.cartrons} bind:delta={pauseDelta} />
       {:else if app.state}
-        <NowPanel {app} beatStyle={bobbing ? bobCss : null} stopped={app.offline} marks={holders.map((h) => h.identity)} onpick={holders.length ? pickCard : undefined} />
+        <NowPanel {app} beatStyle={songBeatStyle} stopped={app.offline} marks={holders.map((h) => h.identity)} onpick={holders.length ? pickCard : undefined} />
       {/if}
       <!-- With no state (opened offline, `homeShown`), nothing in the drum's place: no scene, no round to show. -->
       <!-- The Check, under the drum (never over it): it rides with the collapse and sticks under the strip (`check`). -->
@@ -659,7 +668,7 @@
               {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
             </CardsList>
           {:else}
-            <HistoryList {app} beatStyle={moving ? bobCss : null} />
+            <HistoryList {app} beatStyle={moving ? songBeatStyle : null} />
           {/if}
         </div>
       {/each}

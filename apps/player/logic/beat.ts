@@ -5,6 +5,7 @@
 // puts it on the document timeline for the pulse (device/pulse.svelte.ts follows it, gliding at every change). Pure: the
 // browser's side (pinning each bob, bobbing only what shows) is device/bob.ts.
 import type { PublicBeat, PublicLanding, PublicState } from '../feed/public.ts';
+import type { YourSong } from './your-song.ts';
 import { BEAT_PULSE, sidePulseGrid, type PulseCss, type PulseGrid } from '../../../packages/rules/beat-glide.ts';
 
 export type { PublicBeat };
@@ -64,6 +65,12 @@ export function pulseGrid(beat: PublicBeat | null, clock: BobClock): PulseGrid |
   return sidePulseGrid({ bpm: beat.bpm, beatsPerBar: beat.beatsPerBar, downbeatMs });
 }
 
+interface BeatInput {
+  feedOnline: boolean;
+  state: PublicState | null;
+  beat: PublicBeat | null;
+}
+
 /**
  * What the pulse hears from the feed (device/pulse.svelte.ts). Null: what plays isn't known (no live feed yet, a state
  * saved by this tab painted at boot, the feed down): the pulse keeps its course and takes the next beat heard at once.
@@ -71,10 +78,16 @@ export function pulseGrid(beat: PublicBeat | null, clock: BobClock): PulseGrid |
  * and not `known`, so the beat heard once the link is back is taken at once too (the user, 4 Dec: a page opened
  * mid-song took seconds to reach its tempo). Otherwise the song's beat, or none.
  */
-export function heardBeat(input: { feedOnline: boolean; state: PublicState | null; beat: PublicBeat | null }): { beat: PublicBeat | null; known: boolean } | null {
+export function heardBeat(input: BeatInput): { beat: PublicBeat | null; known: boolean } | null {
   if (!input.feedOnline || !input.state) return null;
   if (input.state.link.online === false) return { beat: null, known: false };
   return { beat: input.beat, known: true };
+}
+
+/** Historial and the compact reel swing only during a live match on a playing card.
+ * The cards themselves keep their ordinary idle pulse. */
+export function songMarksBob(input: BeatInput & { yourSong: YourSong | null }): boolean {
+  return input.yourSong !== null && heardBeat(input)?.beat != null;
 }
 
 /** The CSS custom properties for a loop. */
