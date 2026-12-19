@@ -103,7 +103,9 @@ test.beforeAll(async () => {
   song = Number(first?.sides?.[0]?.lines?.[0]?.[0]?.id);
   const coversA = path.join(REPO, 'data/media/covers');
   const coversB = path.join(tmp, 'covers-b');
-  fs.cpSync(coversA, coversB, { recursive: true, preserveTimestamps: true });
+  // A worktree may link the prepared covers. Copy the files themselves so
+  // changing B can never follow a link back into the original repertoire.
+  fs.cpSync(coversA, coversB, { recursive: true, dereference: true, preserveTimestamps: true });
   const other = fs.readdirSync(coversA).find((f) => f.endsWith('.jpg') && Number(f.split('.')[0]) !== song);
   if (!other || !Number.isInteger(song)) throw new Error('drill: no cover to change');
   fs.copyFileSync(path.join(coversA, other), path.join(coversB, `${String(song)}.jpg`));
