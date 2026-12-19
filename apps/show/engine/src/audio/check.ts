@@ -215,7 +215,7 @@ export class CheckPlayer {
   reveal(claimId: string, step: TimedStep, nextSongId: number | null = null): void {
     const previous = this.sound?.songId;
     this.suspended = null;
-    this.stopSounds(Math.max(this.graph.ctx.currentTime, step.at - 0.02), this.tuning.cutFadeSec);
+    this.stopSounds(Math.max(this.graph.ctx.currentTime, (step.transitionAt ?? step.at) - 0.02), this.tuning.cutFadeSec);
     const { ctx } = this.graph;
     const out = ctx.createGain();
     out.connect(this.graph.checkBus);

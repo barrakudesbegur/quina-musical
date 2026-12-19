@@ -2,7 +2,7 @@
   The Check board, over the whole body under the header (boards Consola-Comprovacio-Ritme, -Casos, -Desgraciat; the
   Review is ReviewPanel, -Revisio). The presenters pace it (D107):
   - left: «Ara sona» in one line (NowLine: the music from before the Check, far down; D196, D199), «Cartrons cantats»
-    with 2 cards or more, then the claimed card, marked in private from the start (CheckCard);
+    with 2 cards or more, then the claimed card, with an optional private preview (CheckCard);
   - right, where the game screen's cluster is and in its places (D368, the D363 boards), in three rows: «Enrere» (one
     mark off, D127/D134; 1 or 2 pressed once) and «Revisió manual» (the tablet's only); Parlem in Parlem's place (its
     hold is Pausa, as on the play screen; it shows through the whole Check) and «+ Candidat» (the claim pad) in
@@ -58,7 +58,7 @@
   const flow = $derived(model.show.flow);
   const check = $derived(flow.check);
   const claim = $derived(claimOf(flow, check));
-  const state = $derived(checkState(flow));
+  const phase = $derived(checkState(flow));
   const press = $derived(checkPress(flow));
   const back = $derived(checkBackCommand(check));
   const review = $derived(checkReviewCommand(check));
@@ -69,7 +69,13 @@
     const at = claims.items.findIndex((c) => c.current);
     return claims.items.length >= 2 && at >= 0 ? { n: at + 1, total: claims.items.length } : null;
   });
-  const next = $derived(check ? nextReveal(check, claim) : null);
+  let previewKey = $state<string | null>(null);
+  const cardKey = $derived(check ? `${check.claimId}@${check.startAtMs}` : null);
+  const preview = $derived(cardKey !== null && cardKey === previewKey);
+  const last = $derived(check?.revealed.at(-1));
+  const resolving = $derived(!!last && !!check && !check.cue && last.atMs >= check.startAtMs && model.show.now < last.atMs + last.durationMs);
+  const visible = $derived(preview || !!check?.cue || !!check?.reviewing || (phase?.stage === 'cue' && !resolving));
+  const next = $derived(check && !resolving ? nextReveal(check, claim, visible) : null);
   const isDefault = $derived(model.defaultAction?.control === 'check');
   /** Pausa's end is the default action: Parlem carries A (no pause panel on this board). */
   const pauseIsDefault = $derived(model.defaultAction?.control === 'endPause');
@@ -92,7 +98,7 @@
   });
 
   /** «Destapa» while revealing, «Destapant…» while «Seguides» is on (the two-level big button), else the cue's. */
-  const form = $derived(bigButton(state, check));
+  const form = $derived(bigButton(phase, check));
   const autoOn = $derived(form?.form === 'seguides');
   /** D234: «Destapa» held on another console, by name, while it's locked here. */
   const revealHeldBy = $derived.by(() => {
@@ -102,15 +108,16 @@
   /** The cue's big button (no second level), from the Check's stage. */
   const cue = $derived.by(() => {
     const B = S.check.big;
-    switch (state?.stage) {
+    switch (phase?.stage) {
       case 'cue':
-        if (!state.pass) return ACTIONS.checkFail;
-        return state.more ? ACTIONS.checkValid : ACTIONS.checkCelebrate;
+        if (!visible) return { color: ACTIONS.checkReveal.color, label: 'Comprovant…', icon: 'music' as const };
+        if (!phase.pass) return ACTIONS.checkFail;
+        return phase.more ? ACTIONS.checkValid : ACTIONS.checkCelebrate;
       case 'celebrateNext':
         return { ...ACTIONS.checkCelebrate, note: B.celebrateFor(winners) };
       case 'cued':
-        return state.pass
-          ? { ...ACTIONS.checkValid, label: B.cuedPass, note: state.more ? B.cuedNote : B.cuedLastNote }
+        return phase.pass
+          ? { ...ACTIONS.checkValid, label: B.cuedPass, note: phase.more ? B.cuedNote : B.cuedLastNote }
           : { ...ACTIONS.checkFail, label: B.cuedFail, note: B.cuedNote };
       default:
         return null;
@@ -144,7 +151,7 @@
 <div
   class="check-board"
   data-testid="check-board"
-  data-stage={state?.stage ?? 'none'}
+  data-stage={phase?.stage ?? 'none'}
   data-revealed={check?.revealed.length ?? 0}
   data-cue={check?.cue ?? undefined}
   data-card-id={check?.cardId ?? undefined}
@@ -153,16 +160,16 @@
     <NowLine />
     {#if showClaims}<ClaimsStrip items={claims.items} {startable} />{/if}
     {#if check}
-      <CheckCard {check} {claim} {of} />
+      <CheckCard {check} {claim} {of} {visible} {preview} onpreview={(on) => (previewKey = on ? cardKey : null)} />
     {:else}
       <section class="panel check-card check-card--none"><p class="note">{noneNote}</p></section>
     {/if}
   </div>
 
-  {#if check && state?.stage === 'review'}
+  {#if check && phase?.stage === 'review'}
     <ReviewPanel {check} {claim} />
   {:else}
-    <div class="check-board__right" data-stage={state?.stage ?? 'none'} data-top={storm ?? undefined}>
+    <div class="check-board__right" data-stage={phase?.stage ?? 'none'} data-top={storm ?? undefined}>
       <Button {...ACTIONS.checkBack} class="check-board__back" disabled={!back || !model.can('checkBack')} onclick={() => back && model.act('checkBack', back)} />
       {#if storm}<div class="check-board__storm"><ThrowButton song={storm} variant="top" /></div>{/if}
       <Button {...ACTIONS.checkReview} class="check-board__review" disabled={!review || !model.can('checkReview')} onclick={() => review && model.act('checkReview', review)} />
@@ -183,7 +190,7 @@
           canEscalate={form.form === 'reveal' && form.latch && model.can('checkAuto')}
           holdMs={CONSOLE.escalateHoldMs}
           data-anim="check-pace"
-          data-stage={state?.stage}
+          data-stage={phase?.stage}
           disabled={!press || !model.can(press.cmd) || revealHeldBy !== null}
           badge={revealHeldBy !== null ? { icon: 'lock', label: S.cluster.heldElsewhereLong(revealHeldBy) } : null}
           ontap={go}

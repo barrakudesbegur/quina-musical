@@ -44,7 +44,7 @@
       mark={rec.sec}
       ring={!auto}
       label={S.pace.title}
-      valueText={(sec) => S.pace.valueText(sec, auto)}
+      valueText={(sec, adjusting) => S.pace.valueText(sec, auto && !adjusting)}
       lessLabel={S.pace.slowerLabel}
       moreLabel={S.pace.fasterLabel}
       disabled={!paceOk}

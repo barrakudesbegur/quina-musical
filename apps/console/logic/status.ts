@@ -121,7 +121,7 @@ export function nightDriftChip(schedule: Pick<ScheduleInfo, 'gameDriftSec' | 'ni
   const night = schedule.night;
   if (!night || sec === null || !Number.isFinite(sec)) return null;
   if (Math.abs(sec) < NIGHT_ON_TIME_SEC) return { text: formatDrift(0), tone: 'onTime' };
-  const text = `${sec > 0 ? '+' : '−'}${Math.round(Math.abs(sec) / 60)} min`;
+  const text = formatDrift(sec);
   if (sec < 0) return { text, tone: 'early' };
   return { text, tone: sec > NIGHT_OUT_OF_REACH_SEC && autoOutOfRoom(night.steer) ? 'outOfReach' : 'late' };
 }

@@ -45,7 +45,7 @@
     /** The slider's accessible name. */
     label: string;
     /** The value in words (`aria-valuetext`). */
-    valueText: (value: number) => string;
+    valueText: (value: number, adjusting: boolean) => string;
     /** ‹ and ›'s names, given the step they go to (null at that end). */
     lessLabel: (to: number | null) => string;
     moreLabel: (to: number | null) => string;
@@ -78,7 +78,7 @@
   const place = $derived(placeOf(shown, ks));
   const less = $derived(stepFrom(shown, -1, ks));
   const more = $derived(stepFrom(shown, 1, ks));
-  const ringed = $derived(ring ? ringedStop(mark, stopValues, ks, railWidth) : null);
+  const ringed = $derived(ring || dragging !== null || held !== null ? ringedStop(mark, stopValues, ks, railWidth) : null);
   const handleStop = $derived(stops.find((s) => s.value === nearestStop(shown, stopValues, ks)) ?? null);
   const min = $derived(Math.min(...values));
   const max = $derived(Math.max(...values));
@@ -169,7 +169,7 @@
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={Math.round(shown * 10) / 10}
-        aria-valuetext={valueText(shown)}
+        aria-valuetext={valueText(shown, dragging !== null || held !== null)}
         aria-disabled={disabled || undefined}
         onkeydown={key}
       >

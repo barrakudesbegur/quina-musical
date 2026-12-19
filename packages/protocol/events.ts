@@ -4,6 +4,7 @@
 import {
   PROTOCOL_VERSION,
   type AutoSounds,
+  type SfxName,
   type SoundTestKind,
   type CelebrationMusic,
   type CheckOutcome,
@@ -125,6 +126,13 @@ export interface GameSettings {
    * switch. The engine only keeps it. Default true. Optional in the type only: an older journal lacks it.
    */
   remoteShake?: boolean;
+  checkTalkAuto?: boolean;
+  lineMusic?: Exclude<CelebrationMusic, 'holdMusic'>;
+  bingoMusic?: Exclude<CelebrationMusic, 'holdMusic'>;
+  fxUp?: SfxName;
+  fxRight?: SfxName;
+  fxDown?: SfxName;
+  fxLeft?: SfxName;
   /**
    * PUBLIC (phones): a card that completes a Line or the Quina shows a big «LÍNIA!» or «QUINA!» over its map on the
    * phones, until the next song lands. The presenters can switch it off; the engine only keeps and journals it.
@@ -486,6 +494,8 @@ export interface CelebrationInfo {
   /** Several when claims share the prize. */
   cardIds: number[];
   winningSongId: number | null;
+  /** Song at the end of the last successful card's reveal order. */
+  lastRevealId?: number | null;
   sinceMs: number;
   /** Default: Line → 'winningSong', Bingo and standing → 'victory'. */
   music: CelebrationMusic;
@@ -720,6 +730,7 @@ export interface ShowState {
   schedule: ScheduleInfo;
   /** When auto-advance will press Next, or null. */
   autoAtMs: number | null;
+  autoFromMs?: number | null;
   /**
    * The coming Spin (F17), as the engine has already planned it, the plan the press then plays: while a press would
    * start a Spin from the song playing in a round. Null otherwise; absent from an older engine. See ComingSpinInfo.

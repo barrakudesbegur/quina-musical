@@ -9,6 +9,7 @@
 // media keys go through the same resolver (D356): ⏭ is A's default action, ⏯ a tap of − (Parlem, or out of Pausa).
 import type { CommandVia, RemoteStatus, ShowState, TwoLevelButton } from '@quina/protocol';
 import { flowOf } from '../../../packages/ui/flow.ts';
+import { dpadSounds } from './guide.ts';
 import { WII } from '../config.ts';
 import { canToggleAuto, checkBackCommand, talkMode } from '../logic/check.ts';
 import { sendDefault, type Act, type DefaultAction } from '../logic/default-action.ts';
@@ -35,6 +36,7 @@ export function wiiContext(state: ShowState | null, settings: { shake: boolean; 
   const suspense = controlsModel(input).suspense;
   return {
     holdMode: talkMode(state),
+    dpad: dpadSounds(state?.game),
     autoAdvance: state?.game.autoAdvance ?? true,
     paused,
     check: check ? { back: checkBackCommand(check), auto: canToggleAuto(check) } : null,

@@ -102,3 +102,16 @@ test('the auto badge: auto-advance on or off, the same in the final Phase (D387)
   assert.equal(autoModeOn({ ...s, game: { ...s.game, autoAdvance: false } }), false);
   assert.equal(autoModeOn({ ...s, phase: 'final' }), true, 'the final Phase keeps it on');
 });
+
+test('Pausa freezes the ring and shifts both ends by the whole interruption', () => {
+  const s = baseState(NOW);
+  s.autoFromMs = NOW - 5_000;
+  s.autoAtMs = NOW + 5_000;
+  s.pause = { sinceMs: NOW, overlay: true };
+  const frozen = autoAdvanceCountdown(s, NOW + 120_000);
+  assert.equal(frozen?.remaining, 0.5);
+  s.pause = null;
+  s.autoFromMs += 120_000;
+  s.autoAtMs += 120_000;
+  assert.deepEqual(autoAdvanceCountdown(s, NOW + 120_000), frozen);
+});

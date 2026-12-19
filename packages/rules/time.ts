@@ -182,7 +182,9 @@ export function formatClock(ms: number | null | undefined): string {
 export function formatDrift(sec: number | null | undefined): string {
   if (sec === null || sec === undefined || !Number.isFinite(sec) || Math.abs(sec) < 30) return "a l'hora";
   const min = Math.round(Math.abs(sec) / 60);
-  return `${sec > 0 ? '+' : '−'}${min} min`;
+  const sign = sec > 0 ? '+' : '−';
+  if (min < 60) return `${sign}${min} min`;
+  return `${sign}${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
 }
 
 /** An end time rounded to 5 minutes (what phones may see). */

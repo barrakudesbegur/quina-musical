@@ -63,7 +63,7 @@ export const ACTIONS = {
   // note, Q29: the presenters know to announce the prizes first), «Passa al descans» after a Bingo or the last card
   // standing (F22).
   shuffle: { color: colorOf('next'), size: 'l', icon: 'shuffle', label: S.roundStart.shuffle },
-  toInterval: { color: colorOf('next'), size: 'l', icon: 'cup', label: S.celebration.toInterval, note: S.celebration.toIntervalNote },
+  toInterval: { color: colorOf('next'), size: 'l', icon: 'cup', label: S.celebration.toInterval },
   // A break's big button (D195): «Introducció» with «següent quina» as its subtitle (F47; no note, nor on the intro's
   // «Barreja»: Q29).
   roundIntro: { color: colorOf('next'), size: 'l', icon: 'play', label: S.interval.start, sub: S.interval.startSub },

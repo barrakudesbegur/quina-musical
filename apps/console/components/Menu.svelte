@@ -47,6 +47,7 @@
   import PhonesNotice from './PhonesNotice.svelte';
   import SoundTest from './SoundTest.svelte';
   import { autoSoundsNow } from '../logic/auto-sounds.ts';
+  import CelebrationMusic from './CelebrationMusic.svelte';
   import { announceWinsArgs, announceWinsNow } from '../logic/announce-wins.ts';
   import { getConsoleSounds } from '../context.ts';
   import { touchPress, touchRelease } from '../../../packages/ui/sounds/touch.ts';
@@ -191,9 +192,17 @@
       {#if open}<PhonesNotice now={model.notice} sent={model.noticeSent} status={model.noticeStatus} onsend={(text) => model.sendNotice(text)} />{/if}
 
       {#if snap}
+        <section class="menu-group" aria-labelledby="{uid}-music">
+          <h3 class="menu-group__title" id="{uid}-music"><Icon name="music" />{S.celebration.music}</h3>
+          {#each ['line', 'bingo'] as kind (kind)}
+            <span class="menu-group__field">{kind === 'line' ? 'Línia' : 'Quina'}</span>
+            <CelebrationMusic kind={kind === 'line' ? 'line' : 'bingo'} menu />
+          {/each}
+        </section>
         <section class="menu-group" aria-labelledby="{uid}-game">
           <h3 class="menu-group__title" id="{uid}-game"><Icon name="gauge" />{S.menu.game}</h3>
           <Switch label={S.menu.pause} note={S.menu.pauseNote} checked={flow.pause !== null} disabled={!model.can('pause')} onchange={(on) => model.act('pause', { on })} />
+          <Switch label="Parlem automàtic" note="Abaixar la música al cap de 2,5 s entre cançons de la comprovació." checked={snap.game.checkTalkAuto !== false} disabled={!model.can('setGame')} onchange={(checkTalkAuto) => model.act('setGame', { checkTalkAuto })} />
           <Switch label={S.menu.announceWins} note={S.menu.announceWinsNote} checked={announceWinsNow(snap.game)} disabled={!model.can('setGame')} data-testid="announce-wins" onchange={(on) => model.act('setGame', announceWinsArgs(on))} />
           <Switch label={S.menu.safetyNet} note={S.menu.safetyNetNote} checked={snap.game.safetyNet !== false} disabled={!model.can('setGame')} data-testid="safety-net" onchange={(safetyNet) => model.act('setGame', { safetyNet })} />
           <span class="menu-group__field" id="{uid}-phase">{S.menu.phase}</span>

@@ -34,7 +34,7 @@
 
 <div class="heat" data-state={off ? 'off' : percent === null ? 'none' : 'on'} data-phase={phase ?? 'none'} data-fixed={(fixed && !off) || undefined}>
   <div class="heat__track" style:--heat={(percent ?? 0) / 100}>
-    <div class="heat__bar" role="meter" aria-label={S.header.heat} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0} aria-valuetext={text} aria-disabled={off || undefined}>
+    <div class="heat__bar" role="meter" aria-label={S.header.heat} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0} aria-valuetext={text}>
       <span class="heat__fill"></span>
       {#each zones ? zoneMarks(zones) : [] as at (at)}
         <span class="heat__mark" style:left="{at * 100}%"></span>

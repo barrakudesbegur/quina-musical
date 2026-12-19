@@ -157,6 +157,7 @@ test("the night's Drift chip: «a l'hora» within ±2 min, gold late, cyan early
   assert.deepEqual(chip(90), { text: "a l'hora", tone: 'onTime' });
   assert.deepEqual(chip(-119), { text: "a l'hora", tone: 'onTime' });
   assert.deepEqual(chip(360), { text: '+6 min', tone: 'late' });
+  assert.deepEqual(chip(-12528 * 60), { text: '−208 h 48 min', tone: 'early' });
   assert.deepEqual(chip(-180), { text: '−3 min', tone: 'early' });
   assert.equal(nightDriftChip({ gameDriftSec: 360, night: null }), null, 'no planned start: no target');
   assert.equal(nightDriftChip({ gameDriftSec: null, night: undefined }), null, 'an older engine');

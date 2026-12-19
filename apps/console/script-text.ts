@@ -41,14 +41,14 @@ export const SCRIPT = {
 
 // ---- what to say, shared by the dialog and the left column ------------------------------------------------------------
 const EXPLAIN = 'Expliqueu a la sala';
-const COLLECT = 'Els premis es recullen en marxar, ensenyant el cartró.';
+const COLLECT = 'Normalment donem el premi de línia al moment. Els altres premis es recullen en marxar, ensenyant el cartró.';
 const BAR = "Recordeu què hi ha a la barra, i que poden demanar amb l'app: els ho portem a la taula.";
 const SAY_SONGS = 'Digueu en veu alta el nom de cada cançó que surt.';
 const THROW = 'Animeu la sala fins que la cançó peta. Llavors, llenceu!';
 /** The tablet is on about five hours: every Break is the moment to plug it in (the user, 17 Dec 2026). */
 export const CHARGE = 'Poseu la tauleta a carregar.';
 const SURPRISE = 'És una sorpresa: no ho digueu abans.';
-const GOODBYE = ['Digueu com es recullen els premis: en marxar, ensenyant el cartró.', 'Agraïu els patrocinadors i acomiadeu-vos.'];
+const GOODBYE = ['Recordeu que cal ensenyar el cartró en marxar per recollir els premis pendents.', 'Agraïu els patrocinadors i acomiadeu-vos.'];
 
 /** The doors' announcements: what each says, from the voice-overs' scripts (data/editions/2026.voices.md, D560), as key
  *  points. The phones mark a Line or a Quina (Admin's and the menu's switch), so the last one only says to shout it. */
@@ -161,7 +161,7 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
             `${b(cluster.next)}: gira i surt la primera cançó.`,
             'Digueu en veu alta el nom de cada cançó quan sona.',
             `Després van soles. Amb ${b(cluster.next)} les avanceu, i amb ${b(cluster.stay)} no avancen.`,
-            `Després de la línia: ${b(cluster.next)} i la quina continua.`,
+            `Doneu el vi, el fuet i les neules quan guanyin la línia. Premeu ${b(cluster.next)} per continuar.`,
             `Després de la quina: ${b(celebration.toInterval)}.`,
           ],
         },
@@ -181,12 +181,12 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
           title: 'Han cridat',
           kind: 'steps',
           lines: [
-            `${b(cluster.claim)} de seguida: ja no surt cap cançó més.`,
-            'Escriviu el número del cartró.',
+            `Premeu ${b(cluster.claim)} de seguida. S’activa ${b(cluster.talk)}.`,
+            'Demaneu el número del cartró i escriviu-lo. Feu arribar el micròfon a qui ha cantat.',
             'Pregunteu en veu alta: “Algú més?”. Si n\'hi ha, ↵ i l\'altre número.',
             `${b(numpad.submit([]))}: el cartró surt al projector.`,
-            `${b(check.big.reveal)}: una cançó a cada toc. Mantingut, ${b(check.big.strip)}.`,
-            `És bo: ${b(check.big.celebrate)}. No ho és: ${b(check.big.fail)}.`,
+            `Que digui cada títol en veu alta. Després de cada títol, premeu A o ${b(check.big.reveal)} una vegada.`,
+            `Si és bo, crideu el resultat i premeu A per celebrar-ho. Si falla, premeu ${b(check.big.fail)}.`,
             `${b(cluster.next)} i la quina continua. Si era la quina, ${b(celebration.toInterval)}.`,
           ],
         },

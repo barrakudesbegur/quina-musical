@@ -200,6 +200,7 @@ export class ConsoleModel {
   private padSent: { reqId: string; claim: CommandFields['claim'] } | null = null;
   /** What the claim pad did about the round's Hold (F8: no song lands while it's open; logic/claim-pad.ts). Not reactive. */
   private padHold: PadHold = NO_PAD_HOLD;
+  private padTalk: 'release' | 'stay' | null = null;
   /** What this console last told the engine about its open pad (Q33, logic/pad-open.ts). Not reactive. */
   private padOpenSent: PadOpenMemory = NO_PAD_OPEN;
   /** The remote's presses of this console's pad seen so far (Q34). Not reactive. */
@@ -455,7 +456,18 @@ export class ConsoleModel {
   openPad(): void {
     this.pad = openPad();
     this.padHold = NO_PAD_HOLD;
-    this.keepPadHold(this.show.state);
+    this.padTalk = null;
+    const state = this.show.state;
+    if (state && !state.pause && this.claimKind !== 'standing' && this.controls.hold.enabled) {
+      const wasStay = state.scene === 'play' && state.hold?.ducked === false;
+      const playing = state.status === 'playing' || state.status === 'transition';
+      if (this.show.send('hold', { on: true, duck: true, silent: true }) !== null) {
+        this.padTalk = wasStay ? 'stay' : playing ? 'release' : null;
+        if (playing) this.padHold = { held: true, asked: true };
+        return;
+      }
+    }
+    this.keepPadHold(state);
   }
 
   /** «Torna a la quina»: the pad closes, and the round plays on as it did before it opened (F8). */
@@ -471,6 +483,7 @@ export class ConsoleModel {
    */
   private keepPadHold(state: ShowState | null): void {
     if (!state) return;
+    if (state.scene !== 'play') this.padTalk = null;
     const step = padHoldAfter(state, this.padHold, this.pad !== null || this.finalePad !== null);
     if (step.ask && this.show.send('hold', PAD_HOLD) === null) return;
     this.padHold = step.memory;
@@ -498,7 +511,12 @@ export class ConsoleModel {
 
   /** The pad's Aguanta goes (the pad closed without a claim, its claim was refused, or the finalists were sent). */
   private releasePadHold(): void {
-    const release = padReleaseCommand(this.show.state, this.padHold);
+    const state = this.show.state;
+    const restore = this.padTalk;
+    this.padTalk = null;
+    const release = restore && state?.scene === 'play' && !state.pause && (state.hold?.ducked || this.padHold.asked)
+      ? restore === 'stay' ? PAD_HOLD : { on: false }
+      : padReleaseCommand(state, this.padHold);
     if (release) this.show.send('hold', release);
     this.padHold = NO_PAD_HOLD;
   }

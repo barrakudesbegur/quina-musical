@@ -118,8 +118,10 @@ test('standing claims: the last card passes all 12, a fallen one stops on the so
   assert.equal(state.celebration?.music, 'victory');
   assert.deepEqual(state.winners.map((w) => [w.kind, w.cardId]), [['standing', course.lastCardId]]);
   assert.equal(state.round.lineConfirmed, false);
-  h.advance(FLOW.celebration.toIntervalSec + 1);
-  assert.equal(h.show.scene, 'interval', 'it flows into the Interval like a Bingo');
+  h.advance(60 + 1);
+  assert.equal(h.show.scene, 'celebration');
+  h.send('interval');
+  assert.equal(h.show.scene, 'interval');
 
   // The journal replays to the show, and a restarted page climbs to the last card standing again.
   const record = replayJournal(journalOf(h.log));

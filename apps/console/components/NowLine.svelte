@@ -12,6 +12,7 @@
   import Ring from '../../../packages/ui/components/Ring.svelte';
   import { CONSOLE } from '../config.ts';
   import { getConsole } from '../context.ts';
+  import { songTitleOf } from '../logic/show-data.ts';
   import { lineStatus, nowLine } from '../logic/now-line.ts';
   import { nowRing } from '../logic/now-ring.ts';
   import { ACTIONS } from '../actions.ts';
@@ -23,7 +24,22 @@
   const model = getConsole();
   const snap = $derived(model.show.state);
   const ring = $derived(snap ? nowRing({ state: snap, flow: model.show.flow, nowMs: model.show.now, lastSec: CONSOLE.ringLastSec }) : null);
-  const view = $derived(snap ? nowLine(snap, model.show.flow.scene, !ring?.holdMusic ? null : ring.state === 'checkFailed' ? 'error' : 'hold') : null);
+  const view = $derived.by(() => {
+    if (!snap) return null;
+    const check = model.show.flow.check;
+    const step = check?.revealed.at(-1);
+    // Keep an unopened hook private until the projector resolves it too.
+    if (check && step && step.atMs >= check.startAtMs && !check.reviewing && !check.cue && check.kind !== 'standing'
+      && !snap.pause && !snap.throwSong?.playing && model.show.now >= step.atMs + step.durationMs && step.landed) {
+      const songId = step.songId;
+      const title = songTitleOf(songId, snap, model.catalog);
+      if (title) return {
+        sound: { kind: 'song' as const, songId, title, artist: model.catalog?.songs.get(songId)?.artist ?? '' },
+        low: snap.checkParlem === true,
+      };
+    }
+    return nowLine(snap, model.show.flow.scene, !ring?.holdMusic ? null : ring.state === 'checkFailed' ? 'error' : 'hold', model.catalog);
+  });
   const sound = $derived(view?.sound ?? null);
   const status = $derived(view && ring ? lineStatus(view, ring.state) : null);
   const seconds = $derived(ring && status !== 'low' ? ringSeconds(ring) : null);

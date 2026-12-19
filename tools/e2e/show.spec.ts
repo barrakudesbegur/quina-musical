@@ -145,6 +145,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   const context = await newContext(browser);
   const show = await context.newPage();
   const consolePage = await context.newPage();
+  await consolePage.setViewportSize({ width: 1180, height: 820 });
   const player = await (await newContext(browser)).newPage(); // its own storage, like a phone
   const phonePage = await (await newContext(browser)).newPage(); // a phone on the cloud, as the player app runs there
   const errors: string[] = [];
@@ -293,9 +294,16 @@ test('one whole show, every screen following', async ({ browser }) => {
   // One card claimed: the console shows its board (the claimed-cards strip only from two cards on, D110).
   await soft(consolePage.getByTestId('check-board')).toHaveAttribute('data-card-id', String(CARDS[0]));
   await soft(show.getByTestId('check'), 'the projector, nothing revealed yet').toHaveAttribute('data-revealed', '0');
+  const board = consolePage.getByTestId('check-board');
+  const grid = board.locator('.check-grid');
+  await soft(board.getByTestId('check-result')).toHaveCount(0);
+  await soft(board.locator('[data-mark]')).toHaveCount(0);
+  await soft.poll(() => grid.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await board.locator('.check-card__show').click();
+  await soft(board.getByTestId('check-result')).toBeVisible();
   const lineId = checking.check?.claimId as string;
   // The Check's own Parlem (D363, D368): on through the Check, shown pressed on the console's board; «Destapa» ends it.
-  await remote.command('hold', { on: true, duck: true });
+  expect(checking.checkParlem).toBe(true);
   await remote.until("the Check's Parlem", (s) => s.checkParlem === true && s.scene === 'check');
   await soft(consolePage.getByTestId('check-board').locator('.check-board__talk button[data-mode="talk"]'), 'Parlem pressed in the Check').toHaveAttribute('aria-pressed', 'true');
   // The first reveal from the console's «Destapa», as a presenter taps it: the button keeps the focus until the Check
@@ -304,6 +312,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   await settled(consolePage);
   await consolePage.getByTestId('check-board').locator('.check-board__go').click();
   await remote.until('«Destapa» ended Parlem', (s) => s.checkParlem === false && (s.check?.revealed.length ?? 0) === 1);
+  await remote.until('Parlem returns for the second song', (s) => s.checkParlem === true && s.check?.revealed.length === 1);
   const lineDone = await remote.checkByPresses(lineId);
   expect(lineDone.claims.find((c) => c.claimId === lineId)?.status, 'the Line passed its Check').toBe('valid');
   // The last card's «Línia correcta!» stays on screen before its Celebration (whats-left 3.4, 4c0de6a9:
@@ -315,6 +324,8 @@ test('one whole show, every screen following', async ({ browser }) => {
   await soft.poll(() => journaled().flatMap((e) => (e.kind === 'claim.revealed' && e.claimId === lineId ? [e.revealed] : [])).at(-1), { message: "the Line's reveals journaled (claim.revealed)" }).toBe(checking.check?.total);
   await expectScenes(screens, 'celebration');
   await soft(show.getByTestId('celebration')).toHaveAttribute('data-kind', 'line');
+  await soft(consolePage.locator('.win-music:visible button')).toHaveCount(3);
+  await soft(consolePage.locator('.interval-music__song')).not.toContainText('No sona cap cançó');
   state = await land(state.current?.songId ?? null);
   await expectScenes(screens, 'play');
 
@@ -327,6 +338,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   // the presses between.
   await remote.command('claim', { cardIds: [CARDS[1], CARDS[0]], kind: 'bingo' });
   const bingo = await remote.until('the Bingo on screen', (s) => s.scene === 'check' && s.check?.kind === 'bingo' && s.check.cardId === CARDS[1]);
+  await soft(board.getByTestId('check-result')).toHaveCount(0);
   await remote.command('checkAuto', { on: true });
   const [passId, failId] = [CARDS[1], CARDS[0]].map((card) => bingo.claims.find((c) => c.cardId === card && c.status !== 'discarded' && c.status !== 'valid')?.claimId as string);
   expect((await remote.checkByPresses(passId as string)).claims.find((c) => c.claimId === passId)?.status, 'the full card passes').toBe('valid');

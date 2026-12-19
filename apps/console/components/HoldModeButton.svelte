@@ -59,7 +59,8 @@
   const lock = $derived(model.holdLock(mode));
   const lockedBy = $derived(lock?.by ?? null);
   /** Parlem's chime switch («Anunci»): Parlem's only. */
-  const announce = $derived(mode === 'talk' ? announceView({ state: model.show.state, canSet: model.can('setAnnounce'), locked: lock !== null }) : null);
+  const checkTalk = $derived(mode === 'talk' && (model.show.flow.scene === 'check' || !!model.pad) && (model.show.flow.check?.kind ?? model.claimKind) !== 'standing');
+  const announce = $derived(mode === 'talk' && !checkTalk ? announceView({ state: model.show.state, canSet: model.can('setAnnounce'), locked: lock !== null }) : null);
   const preset = $derived(asDefault(mode === 'stay' ? ACTIONS.stay : announce?.on ? ACTIONS.announce : ACTIONS.hold, isDefault));
 
   const level2 = $derived(
@@ -109,6 +110,12 @@
   }
 </script>
 
+{#snippet talkSwitch()}
+  <Switch size="s" layout="track" icon="cycle" label="Auto" note="Torna a Parlem entre cançons"
+    checked={model.show.state?.game.checkTalkAuto !== false} disabled={!model.can('setGame')}
+    data-testid="check-talk-auto" onchange={(checkTalkAuto) => model.act('setGame', { checkTalkAuto })} />
+{/snippet}
+
 {#snippet chimeSwitch()}
   <Switch
     size="s"
@@ -137,7 +144,7 @@
   {elapsed}
   timer={countdown ? S.cluster.suspenseAutoRelease(countdown.secondsLeft) : null}
   pulse={mode === 'stay' && level2.on ? (countdown ? 1 - countdown.remaining : 0) : null}
-  corner={announce ? chimeSwitch : null}
+  corner={checkTalk ? talkSwitch : announce ? chimeSwitch : null}
   cornerRow={mode === 'stay'}
   rolling
   swing={announce?.on && announce.ringing ? announce.swingMs : null}

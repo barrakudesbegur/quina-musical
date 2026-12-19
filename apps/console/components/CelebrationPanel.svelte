@@ -5,9 +5,8 @@
 -->
 <script lang="ts">
   import { getConsole } from '../context.ts';
-  import { celebrationWinners, songTitleOf } from '../logic/show-data.ts';
-  import { CA, S } from '../strings.ts';
-  import CelebrationMusic from './CelebrationMusic.svelte';
+  import { celebrationWinners } from '../logic/show-data.ts';
+  import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import SayNow from './SayNow.svelte';
   import WinnerForm from './WinnerForm.svelte';
@@ -17,29 +16,20 @@
   const flow = $derived(model.show.flow);
   const celebration = $derived(flow.celebration);
   const winners = $derived(celebrationWinners(flow.winners, celebration));
-  const song = $derived(celebration ? songTitleOf(celebration.winningSongId, snap, model.catalog) : null);
 </script>
 
 {#if celebration}
   <section class="panel celebration-panel" data-kind={celebration.kind} aria-labelledby="celebration-title">
-    <h2 class="panel__title celebration-panel__shout" id="celebration-title"><Icon name="star" /> {S.celebration.title[celebration.kind]}</h2>
-    <p class="celebration-panel__cards">{S.celebration.cards(celebration.cardIds)}</p>
-    {#if song}<p class="celebration-panel__song">{S.celebration.winningSong(song)}</p>{/if}
-
-    <CelebrationMusic kind={celebration.kind} current={celebration.music} />
-
-    {#if winners.length}
-      <section class="celebration-panel__winners">
-        <h3 class="panel__subtitle">{S.celebration.winnersTitle}</h3>
-        {#each winners as w (w.claimId)}
-          <WinnerForm winner={w} title={CA.card(w.cardId)} />
-        {/each}
-      </section>
-    {/if}
-
-    {#if celebration.kind === 'line'}
-      <p class="note">{S.celebration.continueLine}</p>
-    {/if}
+    <header class="celebration-panel__head">
+      <h2 class="panel__title celebration-panel__shout" id="celebration-title"><Icon name="star" />{S.check.kind[celebration.kind]}</h2>
+      {#each celebration.cardIds as id (id)}<span class="winner-id">#{id}</span>{/each}
+      <span class="winner-private" title={S.winnerForm.privacy}><Icon name="lock" /> Privat</span>
+    </header>
+    <div class="celebration-panel__winners" class:multiple={winners.length > 1}>
+      {#each winners as w (w.claimId)}
+        <WinnerForm winner={w} compact title={winners.length > 1 ? `#${w.cardId}` : null} />
+      {/each}
+    </div>
   </section>
 {/if}
 

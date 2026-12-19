@@ -3,7 +3,7 @@
   chips (what it claims; the side checked as printed, D163, D266: «Normal 1–5», «Especial», left out when it repeats
   the claim's «Desgraciat», U217 (b)), the warnings,
   then the card's 12 songs as the design system's CardCells (CardGrid's looks table, D2). Each song the Check plays
-  carries its mark from the start (D108), centred (#75), dashed while only the presenters know it and full once the
+  gets its mark on resolution or on preview, centred (#75), dashed while only the presenters know it and full once the
   room has seen it (hook check-step); a song still to reveal is greyed with a dashed ring and counts down («Següent»,
   «+2», #78); the playing one's ring runs round it with a play disc (#74, #76); the songs after the reveals stop say
   «no es destaparà». A Line's other rows fade. A card of another type has no songs to reveal: its
@@ -21,12 +21,14 @@
   import { VERDICT_LOOKS } from '../actions.ts';
   import CardCell from '../../../packages/ui/components/CardCell.svelte';
   import { cellLook, type CellState } from '../../../packages/ui/components/card-looks.ts';
+  import Switch from '../../../packages/ui/components/Switch.svelte';
+  import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
 
   /** `of`: this card's place among the claimed ones ("1 de 2"), when there are several. */
-  let { check, claim, of = null }: { check: CheckInfo; claim: ClaimInfo | null; of?: { n: number; total: number } | null } = $props();
+  let { check, claim, visible, preview, onpreview, of = null }: { visible: boolean; preview: boolean; onpreview: (on: boolean) => void; check: CheckInfo; claim: ClaimInfo | null; of?: { n: number; total: number } | null } = $props();
 
   const model = getConsole();
   const snap = $derived(model.show.state);
@@ -35,7 +37,7 @@
   const roundType = $derived(typeChip(snap?.round.cardType, types, model.plan));
   /** The side's chip, unless it repeats the kind's («Desgraciat» twice: U217 (b)). */
   const side = $derived(sideChip(type, S.check.kind[check.kind]));
-  const cells = $derived(checkCells(check, claim, model.show.now));
+  const cells = $derived(checkCells(check, claim, model.show.now, visible));
   let grid = $state<HTMLOListElement>();
   /** The song to reveal next, else the one playing: kept in view when the songs scroll (at once, no glide). */
   const inView = $derived.by(() => {
@@ -65,7 +67,7 @@
     }
   });
   const notSold = $derived(claim?.warnings.includes('notSold') ?? false);
-  const completeSince = $derived(claim?.completeSince != null ? claim.completeSince + 1 : null);
+  const completeSince = $derived(visible && claim?.completeSince != null ? Math.max(0, (snap?.queue.position ?? claim.position) - claim.completeSince) : null);
   /** Each Check draws its cells afresh (D121): a review back on screen with its marks shows them at once, with no 150 ms
    * check-step transition from the previous card's cells. */
   const drawn = $derived(`${check.claimId}@${check.startAtMs}`);
@@ -76,6 +78,7 @@
     if (cell.skipped) return 'skipped';
     if (cell.playing) return 'playing';
     if (cell.revealed) return cell.mark === 'bad' ? 'missed' : 'landed';
+    if (!cell.mark) return 'pending';
     return cell.mark === 'bad' ? 'upcomingFail' : 'upcomingOk';
   }
   const failedSong = $derived(!pass && (verdict.kind === 'missing' || verdict.kind === 'fallen') ? verdict.songId : null);
@@ -87,6 +90,9 @@
     <Chip class="card-type-chip" color="ink" variant="solid" label={S.check.kind[check.kind]} />
     {#if side}<Chip class="card-type-chip" color="snow" icon={side.special ? 'star' : null} label={side.label} />{/if}
     {#if of}<span class="check-card__of">{S.check.ofCards(of.n, of.total)}</span>{/if}
+    {#if !check.cue && !check.reviewing && (!visible || preview)}
+      <Switch class="check-card__peek" size="s" layout="track" icon="eye" label="Veure resultat" checked={preview} onchange={onpreview} />
+    {/if}
   </header>
 
   {#if notSold || completeSince !== null}
@@ -122,7 +128,9 @@
     </div>
   {/if}
 
-  <span class="check-card__spacer"></span>
+  {#if !visible}
+    <MiniButton class="check-card__show" icon="eye" label="Veure resultat" onclick={() => onpreview(true)} />
+  {:else}
   <div class="check-verdict" data-pass={pass} data-color={VERDICT_LOOKS[pass ? 'pass' : 'fail'].color} data-testid="check-result" data-outcome={check.outcome} aria-label={text}>
     {#if pass}
       <p class="check-verdict__line"><Icon name="check" /><span>{text}</span></p>
@@ -138,4 +146,5 @@
       {/if}
     {/if}
   </div>
+  {/if}
 </section>

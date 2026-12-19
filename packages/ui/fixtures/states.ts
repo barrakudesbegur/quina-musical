@@ -1010,6 +1010,10 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
         round: { ...s.round, lineConfirmed: true, ended: true },
         future: null,
         celebration: { kind: 'bingo', round: 3, cardIds: [57, 301], winningSongId: 7, sinceMs: now - 1500, music: 'victory', parlem: false },
+        winners: [...s.winners, ...[57, 301].map((cardId) => ({
+          round: 3, kind: 'bingo' as const, cardId, claimId: 'bingo-' + cardId, winningSongId: 7,
+          position: s.queue.position, atMs: now - 1500, name: null, notes: null,
+        }))],
       }),
     };
   },

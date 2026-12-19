@@ -262,11 +262,12 @@ test('in a Check and a Celebration, with the switch on: their own Parlem and the
   h.send('claim', { cardId: 1, kind: 'line' });
   const claimId = h.show.claims.at(-1)?.claimId ?? '';
   assert.equal(h.show.scene, 'check');
+  parlemOff(h);
   const inCheck = parlemOn(h);
   assert.equal(h.show.snapshot().checkParlem, true, "the Check's own Parlem (D368)");
   assert.equal(find(inCheck, 'checkTalk')?.db, h.show.parlemDb());
-  assertRings(h, inCheck, 'the Check');
-  assertFades(h, parlemOff(h), 'the Check');
+  assert.equal(h.show.snapshot().chime, null, 'the Check never chimes');
+  parlemOff(h);
   assert.equal(h.show.snapshot().checkParlem, false);
   h.send('checkReview', { claimId });
   h.send('reviewEnd', { claimId, outcome: 'win' });

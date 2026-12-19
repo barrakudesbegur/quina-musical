@@ -58,9 +58,9 @@ export function autoModeOn(state: Pick<ShowState, 'game'>): boolean {
 export function autoAdvanceCountdown(state: ShowState, nowMs: number): Countdown | null {
   const end = state.autoAtMs;
   if (end === null) return null;
-  const landed = lastLandingAtMs(state);
+  const landed = state.autoFromMs ?? lastLandingAtMs(state);
   const start = landed !== null && landed < end ? landed : end - state.pace.slotSec * 1000;
-  return countdownBetween(start, end, nowMs);
+  return countdownBetween(start, end, state.pause?.sinceMs ?? nowMs);
 }
 
 /** The incoming song's landing, while a transition runs. The span is the planned Spin. */

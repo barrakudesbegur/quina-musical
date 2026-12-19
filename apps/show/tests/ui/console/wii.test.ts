@@ -74,6 +74,9 @@ test('A is the default action; − and + toggle Parlem; HOME toggles auto with d
   const off = m.press('home', 0, idle);
   assert.deepEqual(off, [{ command: { cmd: 'setGame', args: { autoAdvance: false } }, rumble: 'autoOff' }]);
   assert.equal(m.press('home', 0, { ...idle, autoAdvance: false })[0].rumble, 'autoOn');
+  const remapped = new WiiMapper(WII);
+  const dpad = { ...WII.dpad, up: WII.dpad.left };
+  assert.deepEqual(cmds(remapped.press('up', 0, { ...idle, dpad })), [{ cmd: 'sfx', args: { name: WII.dpad.left } }]);
   assert.deepEqual(cmds(m.press('up', 0, idle)), [{ cmd: 'sfx', args: { name: WII.dpad.up } }]);
   assert.equal(m.press('left', 0, idle)[0].rumble, 'tap', 'every action rumbles');
 });

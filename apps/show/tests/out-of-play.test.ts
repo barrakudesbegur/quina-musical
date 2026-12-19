@@ -339,7 +339,7 @@ dataTest("no work on a finished Queue: from a Bingo's Celebration to the next Sh
 dataTest("a late Claim pressed just before a Bingo's Celebration flows into the Break keeps the Game out of the Break until its Check is done", () => {
   const h = doors();
   toBingo(h);
-  h.advance(FLOW.celebration.toIntervalSec - 0.1);
+  h.advance(60 - 0.1);
   assert.equal(h.show.scene, 'celebration');
   assert.deepEqual(rejected(h.send('claim', { cardId: card!.id + 1, kind: 'bingo' })), []);
   h.advance(1);
@@ -347,7 +347,9 @@ dataTest("a late Claim pressed just before a Bingo's Celebration flows into the 
   h.checkAll();
   h.until(() => h.show.scene !== 'check', 30);
   assert.equal(h.show.scene, 'celebration', 'its fail over, the Celebration comes back');
-  h.until(() => h.show.scene === 'interval', FLOW.celebration.toIntervalSec + 5);
+  h.advance(60 + 5);
+  assert.equal(h.show.scene, 'celebration');
+  h.send('interval');
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
 });
 

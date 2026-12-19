@@ -99,6 +99,9 @@ test("a Celebration names its own music once its song has gone: the Winning song
   const sound = { kind: 'song', songId: winning.songId, title: winning.title, artist: winning.artist };
   assert.deepEqual(nowLine(gone, 'celebration', null).sound, sound, 'never «No sona cap cançó» while it loops');
   assert.deepEqual(celebrationBed(gone), sound);
+  const old = { ...gone, landings: [] };
+  const songs = new Map([[winning.songId, { id: winning.songId, title: winning.title, artist: winning.artist }]]);
+  assert.deepEqual(celebrationBed(old, { songs, cards: new Map(), cardTypes: null }), sound);
   const bingo = FIXTURES.celebrationBingo(NOW).state;
   assert.deepEqual(nowLine({ ...bingo, current: null }, 'celebration', null).sound, { kind: 'music', music: 'victory' });
   // While the song before it is still current, that song; a Winning song no landing names, nothing.

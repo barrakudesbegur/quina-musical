@@ -217,7 +217,7 @@ export const SCHEDULE = Object.freeze({
   lineCheckSec: 100, // last year 70–134 s
   bingoCheckSec: 150, // check plus finish, last year 85–220 s
   /** The night's forecast (plan/night.ts) splits bingoCheckSec: this much of it is the Celebration, from the win to the
-   * Break (FLOW.celebration.toIntervalSec starts the Break by itself after a minute), the rest the Check. */
+   * Break (estimate one minute for the presenters to move on), the rest the Check. */
   celebrationSec: 60,
   /** The night's forecast: from a round's intro to its first landing (the presenters' introduction, the Shuffle, the first
    * Spin). Not the night's first, the welcome: its round starts at the plan's start. */
@@ -889,6 +889,8 @@ export const FLOW = Object.freeze({
   check: Object.freeze({
     /** A press's reveal sounds this far ahead, so the sound and every screen meet (ADR 0002). */
     revealLeadSec: 0.08,
+    flashSec: 0.08,
+    tensionSec: 0.88,
     /** A ✓ reveal's pace (an automatic reveal comes this long, plus `gapSec`, after it; the screens' "playing" mark).
      * Its sound runs on: the landed song from its hook's pickup until the next reveal, a step back or the cue. */
     stepSec: 2.5,
@@ -964,8 +966,6 @@ export const FLOW = Object.freeze({
     /** 'winningSong': the Winning song from the hook it landed on (its pickup), on to its end, then a Repeat (Q7). */
     winningSongDb: -4,
     victoryDb: -6,
-    /** After a Bingo's Celebration, the Interval starts by itself so the show never stalls. */
-    toIntervalSec: 60,
   }),
   /** The Failure fanfare on an invalid Claim. */
   failureFanfare: 'mkwii-mission-failure' as StingerName,
@@ -1146,7 +1146,7 @@ export const THROW = Object.freeze({
   leadSec: 0.05,
   /** A tap stops it with a short fade; the scene's music, faded out under it as it rose (its song's `riseSec`), comes
    * back over `breakFadeInSec`. */
-  fadeSec: 0.15,
+  fadeSec: 2,
   breakFadeInSec: 3,
   /** Ended by a scene change. */
   endFadeSec: 2,

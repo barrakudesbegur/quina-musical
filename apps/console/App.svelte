@@ -217,8 +217,7 @@
     </main>
   {:else}
     <main class="console__main" data-scene={flow.scene}>
-      {#if panels?.music}<IntervalMusic />{/if}
-      {#if panels?.song}<NowPlaying />{/if}
+      {#if panels?.music || flow.celebration}<IntervalMusic />{:else if panels?.song}<NowPlaying />{/if}
       <PausePanel />
       {#if !snap}
         <p class="console__waiting">{S.alerts.waiting}</p>
@@ -234,8 +233,8 @@
         <NextSong />
         <PacePanel />
       {:else if flow.scene === 'celebration'}
+        {#if flow.celebration?.kind === 'line'}<NextSong />{/if}
         <CelebrationPanel />
-        <NextSong />
       {:else if flow.scene === 'interval'}
         <!-- The Break: its time and the prizes of the round after it (F50, F53; F73: the round the header names). -->
         {@const after = roundOnScreen(snap, model.plan)}

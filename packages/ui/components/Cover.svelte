@@ -38,7 +38,12 @@
   let failed = $state.raw<{ jpg: string; times: number; waiting: boolean } | null>(null);
   const failure = $derived(files !== null && failed?.jpg === files.jpg ? failed : null);
   const missing = $derived(files === null || failure?.waiting === true);
-  const onerror = (jpg: string): void => {
+  const onerror = (event: Event & { currentTarget: Element }): void => {
+    // A slow request can fail after this tile was replaced. Only retry the
+    // file on the original, still-mounted image.
+    const image = event.currentTarget;
+    const jpg = image.getAttribute('src');
+    if (!image.isConnected || !jpg) return;
     failed = { jpg, times: failed?.jpg === jpg ? failed.times + 1 : 1, waiting: true };
   };
   $effect(() => {
@@ -66,7 +71,7 @@
     {#key files.jpg}
       <picture class="cover__picture">
         {#if files.jxl && !failure}<source type="image/jxl" srcset={files.jxl} />{/if}
-        <img class="cover__img" src={files.jpg} alt="" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async" draggable="false" onerror={() => onerror(files.jpg)} />
+        <img class="cover__img" src={files.jpg} alt="" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async" draggable="false" {onerror} />
       </picture>
     {/key}
   {/if}

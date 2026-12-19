@@ -1009,9 +1009,15 @@
 
 /* ---- the helpers' tabs: Estat, Cerca, Futur (the Consola-Pestanyes-Noves board) ------------------------------- */
 /* The tab area takes the column's room left over, so the long lists scroll inside their tab, not the column. */
-@media (orientation: landscape) and (min-width: 48rem) {
+@media (min-width: 48rem) {
   .helpers {
     flex: 1 1 0;
+  }
+}
+
+@media (min-width: 48rem) {
+  .console__main:has(> .celebration-panel) .helpers {
+    min-block-size: 8rem;
   }
 }
 
@@ -2080,32 +2086,46 @@
   font-size: var(--text-sm);
 }
 
-/* The «Efectes» tab (EffectsPanel): the fanfares' grid in a narrow column, the effects' grid beside it (SoundPad,
-   packages/ui: one board each, D-l). U224 (28 Nov, Frontend's call): the pads are sized down (41 px rows, 28 px art)
-   so the four rows fit the tab at 1194 × 834 with no scroll, in the same grid and columns. */
 .sound-pad-tab {
   display: grid;
-  grid-template-columns: minmax(6.5rem, 0.3fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 14px;
-}
-
-@media (max-width: 30rem) {
-  .sound-pad-tab {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  flex: 1;
+  inline-size: 100%;
+  min-block-size: 0;
+  padding-block-end: 3px;
 }
 
 .sound-pad-tab .sound-pad {
-  --sound-pad-cell: 2.5625rem;
+  --sound-pad-cell: 2.125rem;
   --sound-pad-art: 1.75rem;
+  grid-auto-rows: 1fr;
 }
 
-.sound-pad-tab__group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+.helpers .tabs__content:has(> .sound-pad-tab),
+.helpers .tabs__panel:has(.sound-pad-tab) {
+  padding: 0;
+  block-size: 100%;
+}
+
+.wii-sounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-2);
+}
+
+.wii-sounds label {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: var(--font-weight-strong);
+}
+
+.wii-sounds select {
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  border: var(--line-width) solid var(--color-ink);
+  border-radius: var(--radius-md);
+  background: var(--color-snow);
+  color: var(--color-ink);
+  font: inherit;
 }
 
 /* The sound icons (SoundIcon.svelte): each shape's tone, named as the palette (D210), comes from a token */
@@ -2260,24 +2280,12 @@
   grid-area: line;
 }
 
-/* The Efectes pads in the cluster (F55, F59): the «Efectes» tab's grids on a panel, centred, their cells a step bigger
-   than the tab's */
 .thumb-cluster__slot--fx {
   grid-area: fx;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-3);
+  padding: 0;
+  min-block-size: 0;
   overflow: auto;
-}
-
-.thumb-cluster__slot--fx .sound-pad-tab {
-  flex: 0 1 auto;
-  width: min(100%, 34rem);
-}
-
-.thumb-cluster__slot--fx .sound-pad {
-  --sound-pad-cell: 3rem;
-  --sound-pad-art: 2rem;
+  overscroll-behavior: contain;
 }
 
 /* The break's top row (F55): Parlem and «Llançament» as short as each other, the icon beside the words */
@@ -2310,15 +2318,6 @@
     --two-level-strip: 1.75rem;
     --two-level-strip-size: 0.75rem;
     --two-level-strip-icon: 1rem;
-  }
-
-  .thumb-cluster__slot--fx {
-    padding: var(--space-2);
-  }
-
-  .thumb-cluster__slot--fx .sound-pad-tab {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-2);
   }
 
   .thumb-cluster__slot--fx .sound-pad {
@@ -3331,10 +3330,52 @@
   aspect-ratio: 1;
 }
 
-/* With the claims strip above it, the card's covers are a little smaller, so its verdict stays on the screen
-   (1194 × 834: it was cut by about 30 px) */
-.check-board__left:has(> .claims-strip) .check-cell .card-cell__art {
-  width: min(100%, 4.5rem);
+.check-card__peek { margin-inline-start: auto; }
+.check-card__show { align-self: center; }
+
+@media (min-width: 48rem) {
+  .check-board .check-card:not(.finale-pad__card) {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
+  .check-board .check-card > .check-grid {
+    flex: 1 1 0;
+    container-type: size;
+    grid-template-rows: repeat(3, minmax(min-content, 1fr));
+    align-items: center;
+    row-gap: var(--space-2);
+    overscroll-behavior: contain;
+  }
+  .check-board .check-cell .card-cell__art {
+    width: min(96%, clamp(2.5rem, calc(100cqb / 3 - 3.2rem), 6.5rem));
+  }
+}
+
+@media (min-width: 48rem) {
+  .check-board .check-card {
+    gap: var(--space-2);
+  }
+
+  .check-board .check-card__title {
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+  }
+
+  .check-board .claims-strip {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .check-board .claim-status {
+    padding-inline: var(--space-2);
+  }
+
+  .check-board .claim-status__card {
+    font-size: var(--text-lg);
+  }
+
+  .check-board .check-verdict[data-pass='true'] {
+    min-block-size: 3rem;
+  }
 }
 
 /* «SEGÜENT» and «+2» sit a quarter below the cover's edge, not half: half reached 3 px into the title under it */
@@ -3397,9 +3438,7 @@
   stroke: var(--color-ink);
 }
 
-.check-card__spacer {
-  flex: 1;
-}
+
 
 /* «Cartrons cantats»: a chip per card, the one on screen ringed in orange */
 .claims-strip {
@@ -3784,19 +3823,97 @@
 .celebration-panel__shout {
   font-family: var(--font-display);
   text-transform: uppercase;
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   color: var(--color-title);
 }
 
-.celebration-panel__cards {
-  font-size: var(--text-xl);
+.console__main > .after-panel,
+.console__main > .celebration-panel,
+.console__main > .celebration-goodbye {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.console__main > .after-panel { flex: 1 1 0; }
+.after-panel > * { flex: none; }
+
+.console__main > .celebration-panel {
+  flex: 0 1 auto;
+  container-type: inline-size;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* A phone scrolls the column. Never squeeze the fields to a strip. */
+@media (width < 48rem) {
+  .console__main > .celebration-panel {
+    flex: none;
+    max-block-size: max(16rem, 55dvh);
+  }
+}
+
+.celebration-panel__head, .winner-private {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.winner-private {
+  font-size: var(--text-xs);
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+}
+
+.winner-id {
+  padding: var(--space-1) var(--space-2);
   font-weight: var(--font-weight-strong);
+  border: var(--line-width) solid currentColor;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
 }
 
 .celebration-panel__winners {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.celebration-panel .winner-form.compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  padding: var(--space-2);
+  min-inline-size: 0;
+}
+
+.celebration-panel .winner-form.compact > :is(.text-field[data-multiline], .winner-form__status) { grid-column: 1 / -1; }
+.celebration-panel .winner-form.compact > .winner-id { align-self: end; margin-block-end: var(--space-1); }
+.celebration-panel .winner-form.compact > .winner-form__status:empty { display: none; }
+
+.celebration-panel__winners:not(.multiple) .winner-form.compact {
+  grid-template-columns: minmax(0, 1fr);
+  border: none;
+  padding: 0;
+}
+
+@container (inline-size >= 26rem) {
+  .celebration-panel__winners.multiple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .celebration-panel__winners:not(.multiple) .winner-form.compact {
+    grid-template-columns: 2fr 3fr;
+    align-items: start;
+  }
+  .celebration-panel__winners:not(.multiple) .winner-form.compact > .text-field[data-multiline] { grid-column: 2; }
+}
+
+.celebration-panel textarea.text-field__input {
+  block-size: 2lh;
+}
+
+.winner-form textarea.text-field__input {
+  resize: vertical;
+  min-block-size: 2lh;
+  max-block-size: 6lh;
 }
 
 .winner-form {
@@ -3904,7 +4021,7 @@
 /* The prizes to announce (RoundPrizes, F53, F57): in a break under the Break's time (IntervalPanel, its own styles), it
    takes the rest of the column, as at a round's intro (no tabs in either: F58, Q25), its tickets scrolling inside it
    instead of the column scrolling (1194 × 834) */
-@media (orientation: landscape) and (min-width: 48rem) {
+@media (min-width: 48rem) {
   /* It shrinks no further than 6rem of its list (the tickets' tops, clear of list-fade's 2.5rem) and its padding and
      border (the Panel's: --space-3 a side, --panel-border): under Pausa's panel it was a bare 32 px strip at
      1180 × 820 (30 Nov). Past that the column scrolls on, as it does anyway when Pausa's panel is in it. */
@@ -3925,11 +4042,7 @@
     flex: 1 1 auto;
   }
 
-  /* Nor has the end (the user, 17 Dec 2026): the goodbye and the winners take the rest of the column, and past it, with
-     a whole night's winners, the column scrolls */
-  .console__main > .after-panel {
-    flex: 1 0 auto;
-  }
+
 
   .before-panel > :not(.read-out) {
     flex: none;

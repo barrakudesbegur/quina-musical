@@ -159,7 +159,7 @@ test("a standing Check's songs: ✓ when the song hasn't sounded, ✗ for the on
   assert.deepEqual(checkVerdict(fallen, claimOf(flow, fallen)), { kind: 'fallen', position: 7, songId: 41 });
   assert.equal(S.check.verdict.fallen(7, 'Limbo'), 'Ha caigut a la 7a: «Limbo»');
   assert.equal(S.check.verdict.complete('standing', null), "Dempeus: no n'ha sonat cap");
-  assert.equal(S.check.warnings.completeSince(22, 'standing'), "L'únic dempeus des de la cançó 22");
+  assert.equal(S.check.warnings.completeSince(22, 'standing'), "L'únic dempeus fa 22 cançons");
   assert.deepEqual(checkState(flow), { stage: 'cue', pass: false, more: false }, 'at its cue: «Fallada»');
   const valid = state('checkStandingValid');
   const vflow = flowOf(valid);

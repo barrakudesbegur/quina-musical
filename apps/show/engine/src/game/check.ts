@@ -75,10 +75,21 @@ export interface CheckTiming {
 export type StepSound = 'snippet' | 'miss' | 'still';
 
 export interface TimedStep extends CheckSong {
+  /** Fade the previous hook as the reveal starts, before any suspense build. */
+  transitionAt?: number;
   at: number;
   /** How long the reveal lasts (a ✓'s song sounds on until it is cut). */
   durationSec: number;
   sound: StepSound;
+}
+
+/** One false alarm, never a false X. Prefer songs outside the last five landings,
+ * then fewest plays tonight, then longest ago. A short Line may have only recent songs. */
+export function suspenseStep(result: CheckResult, queue: readonly number[], counts: ReadonlyMap<number, number>): number | null {
+  const candidates = result.steps.slice(0, (result.revealUntil ?? -1) + 1)
+    .map((song, index) => ({ index, landed: song.landed, plays: counts.get(song.songId) ?? 1, ago: queue.length - 1 - queue.lastIndexOf(song.songId) }))
+    .filter((song) => song.landed);
+  return candidates.sort((a, b) => Number(a.ago < 5) - Number(b.ago < 5) || a.plays - b.plays || b.ago - a.ago)[0]?.index ?? null;
 }
 
 export function computeCheck({ allCards, cardId, kind, cardType, side = 1, cardsInPlay, queue, position }: CheckInput): CheckResult {

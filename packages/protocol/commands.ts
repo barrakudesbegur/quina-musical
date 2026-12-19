@@ -8,6 +8,8 @@ import {
   PACE_LIMITS_SEC,
   SOUND_NAMES,
   CELEBRATION_MUSIC,
+  CELEBRATION_CHOICES,
+  SFX_NAMES,
   AUTO_SOUNDS,
   BREAK_SETS,
   SOUND_TEST_KINDS,
@@ -69,7 +71,7 @@ export const COMMANDS = Object.freeze({
    * 2026: "i should be able to toggle off at any point, even before the chime finihes"); Aguanta's switches the Hold and
    * lets it ring on.
    */
-  hold: { on: { type: 'boolean', optional: true }, duck: { type: 'boolean', optional: true } },
+  hold: { silent: { type: 'boolean', optional: true }, on: { type: 'boolean', optional: true }, duck: { type: 'boolean', optional: true } },
   /**
    * Parlem's chime switch, «Anunci» (the user, 5 Dec 2026: "while not in a round, every time we click parlem, we want the
    * chime ... In case they dont want the chime, can you add a small switch ... that enables/disables the chime"): on,
@@ -105,6 +107,13 @@ export const COMMANDS = Object.freeze({
     phaseOverride: { type: 'phase', optional: true, nullable: true },
     /** The remote's shake gesture on or off (D148), the same on every console. The engine only keeps it. */
     remoteShake: { type: 'boolean', optional: true },
+    checkTalkAuto: { type: 'boolean', optional: true },
+    lineMusic: { type: 'string', oneOf: CELEBRATION_CHOICES, optional: true },
+    bingoMusic: { type: 'string', oneOf: CELEBRATION_CHOICES, optional: true },
+    fxUp: { type: 'string', oneOf: SFX_NAMES, optional: true },
+    fxRight: { type: 'string', oneOf: SFX_NAMES, optional: true },
+    fxDown: { type: 'string', oneOf: SFX_NAMES, optional: true },
+    fxLeft: { type: 'string', oneOf: SFX_NAMES, optional: true },
     /** The phones' «LÍNIA!»/«QUINA!» over a card that completes one (GameSettings.announceWins, default true). The engine
      * only keeps and journals it. */
     announceWins: { type: 'boolean', optional: true },

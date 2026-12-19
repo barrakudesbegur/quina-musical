@@ -85,7 +85,7 @@ import type {
 } from '@quina/protocol';
 import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
-import { computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
+import { suspenseStep, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
@@ -659,6 +659,7 @@ export type Effect =
   | SuspenseBarEffect
   | SuspenseHoverEffect
   | CheckRevealEffect
+  | { type: 'checkAccent'; voice: 'rise' | 'double' | 'suspense'; at: number }
   | CheckDuckEffect
   | CheckTalkEffect
   | CancelCheckEffect
@@ -686,6 +687,9 @@ export type EffectOf<T extends EffectType> = Extract<Effect, { type: T }>;
 
 /** The Check on screen (D107): the presenters pace its reveals, and auto reveals in a row. Audio-clock times. */
 export interface CheckRun {
+  suspenseIndex: number | null;
+  pendingAccent: { at: number; voice: 'rise' | 'double' } | null;
+  talkAt: number | null;
   info: CheckInfo;
   /** The songs it may reveal, in order. */
   songs: CheckSong[];
@@ -961,6 +965,8 @@ export class Show {
   /** The rounds whose prizes were revealed, and how (the journal's `prizes.revealed`). */
   prizesRevealed: { round: number; by: 'presenters' | 'intro' }[] = [];
   timers: Timers = { autoAt: null };
+  /** Start of the current countdown, independent of the historical landing time. */
+  autoFrom: number | null = null;
   /** This round's landings as the planner remembers them (its rotation memory); the state shows their HistoryEntry part. */
   history: (HistoryEntry & PlanMemory)[] = [];
   landings: Landing[] = [];
@@ -1373,7 +1379,7 @@ export class Show {
           return this.flush();
         }
         // In a Check it is kept for the Celebration that may follow.
-        if (this.celebration) this.celebrationMusic(c.choice);
+        if (this.celebration) this.setGame(this.celebration.kind === 'line' ? { lineMusic: c.choice } : { bingoMusic: c.choice });
         else this.celebrationChoice = c.choice;
         break;
       case 'interval':
@@ -1966,7 +1972,7 @@ export class Show {
     if (this.scene === 'celebration') {
       // Its music isn't journaled: a Line's comes back as its Winning song, a Bingo's as the victory track.
       const kind = roundWin(this.claims.filter((c) => c.status === 'valid').map((c) => c.kind));
-      this.celebration = this.celebrationOf(kind, this.sceneSinceMs, kind === 'line' ? 'winningSong' : 'victory');
+      this.celebration = this.celebrationOf(kind, this.sceneSinceMs, this.preferredMusic(kind));
     }
     if (this.scene === 'interval') {
       this.breakEndMs = record.intervalEndMs ?? null;
@@ -1985,7 +1991,7 @@ export class Show {
     const kinds = this.claims.filter((c) => c.status === 'valid' && !checkClaimIds.includes(c.claimId)).map((c) => c.kind);
     if (!kinds.length) return null;
     const kind = roundWin(kinds);
-    return this.celebrationOf(kind, this.sceneSinceMs, kind === 'line' ? 'winningSong' : 'victory');
+    return this.celebrationOf(kind, this.sceneSinceMs, this.preferredMusic(kind));
   }
 
   /** The Game as this show holds it, in the shape `replayJournal` produces from its journal. */
@@ -2814,6 +2820,7 @@ export class Show {
 
   /** `completes`: cards this landing probably completes. */
   scheduleAuto(landedAt: number, completes = 0) {
+    this.autoFrom = landedAt;
     this.timers.autoAt = this.autoAdvanceAllowed() ? this.autoPressAfter(landedAt, completes, landedAt) : null;
   }
 
@@ -2870,7 +2877,7 @@ export class Show {
     const was = this.parlemOn();
     this.holdCommand(c.reqId, c.on, c.duck, c.from);
     const now = this.parlemOn();
-    if (this.announce && !was && now && !this.chime) this.ringChime();
+    if (!c.silent && this.scene !== 'check' && this.announce && !was && now && !this.chime) this.ringChime();
     else if (was && !now && button === 'hold') this.stopChime(CHIME.fadeSec);
   }
 
@@ -2969,6 +2976,7 @@ export class Show {
   /** After a Hold is released with the song still playing: let it breathe, then land on one of its phrases. */
   pressAfterRelease(now: number): number {
     const timing = { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge };
+    this.autoFrom = now;
     const press = pressAfterHold({ now, ...timing });
     const { slot, dTarget } = spinWindow(timing);
     return this.phrasePress(press + LOOKAHEAD_SEC + dTarget, slot, now + PACE.minAfterHoldSec) ?? press;
@@ -3197,7 +3205,7 @@ export class Show {
     const celebration = this.bed === 'winningSong' || this.bed === 'victory';
     return {
       bed: this.bed, bedSet: this.bedSet, holdMusic: this.holdMusic,
-      ...(celebration ? { winningSongId: this.celebration?.winningSongId ?? this.lastWinningSongId, hookId: this.winningHook } : {}),
+      ...(celebration ? { winningSongId: this.celebrationSongId(this.celebration) ?? this.lastWinningSongId, hookId: this.winningHook } : {}),
       ...(this.bed === 'victory' ? { victoryTrack: this.victoryTrackName } : {}),
     };
   }
@@ -3306,7 +3314,15 @@ export class Show {
   setGame(fields: CommandFields['setGame']) {
     for (const key of SET_GAME_FIELDS) assignDefined(this.game, fields, key);
     this.journal({ kind: 'settings.changed', settings: this.journalSettings() });
-    this.rescheduleAuto();
+    if (fields.autoAdvance != null || fields.phaseOverride !== undefined) this.rescheduleAuto();
+    const run = this.check;
+    if (fields.checkTalkAuto != null && run && run.info.kind !== 'standing' && !run.info.reviewing && !run.info.cue) {
+      run.talkAt = fields.checkTalkAuto && !this.checkAutoOn && run.until != null && run.info.revealed.length <= run.until
+        ? run.soundEndAt : null;
+    }
+    const c = this.celebration;
+    const music = c?.kind === 'line' ? fields.lineMusic : fields.bingoMusic;
+    if (c && music && c.music !== music) this.celebrationMusic(this.preferredMusic(c.kind));
   }
 
   rescheduleAuto() {
@@ -3317,7 +3333,7 @@ export class Show {
       return;
     }
     const completes = this.phaseStep(last.position)?.completes ?? 0;
-    this.timers.autoAt = this.autoPressAfter(last.T, completes, this.env.now() + 1);
+    this.timers.autoAt = this.autoPressAfter(this.autoFrom ?? last.T, completes, this.env.now() + 1);
   }
 
   panic() {
@@ -3498,13 +3514,7 @@ export class Show {
     }
     if (this.tickCheck(now)) changed = true;
     if (this.maybeAutoCheck()) changed = true;
-    // A Bingo's (or the last card standing's) Celebration flows into the Interval by itself, so the show never stalls;
-    // the night's last round has no Interval after it: its Celebration plays on until the presenters end the night.
-    const c = this.celebration;
-    if (this.scene === 'celebration' && c != null && c.kind !== 'line' && !this.pause && !this.isLastRound() && this.env.nowMs() >= c.sinceMs + FLOW.celebration.toIntervalSec * 1000) {
-      this.startInterval();
-      changed = true;
-    }
+    // The presenter ends a celebration, even when it runs long.
     if (changed) this.emitState();
   }
 
@@ -3613,11 +3623,15 @@ export class Show {
   }
 
   /** What the card shows from the counted landings now (game/check.ts); the Claim's PRIVATE view follows it. */
-  evaluate(claim: ClaimInfo): CheckResult {
-    const result = computeCheck({
+  cardResult(claim: ClaimInfo): CheckResult {
+    return computeCheck({
       allCards: this.allCards, cardId: claim.cardId, kind: claim.kind, cardType: this.round.cardType, side: this.round.side,
       cardsInPlay: new Set(this.cardsInPlay), queue: this.queue, position: this.position,
     });
+  }
+
+  evaluate(claim: ClaimInfo): CheckResult {
+    const result = this.cardResult(claim);
     claim.outcome = result.outcome;
     claim.completeSince = result.completeSince;
     // A decision by hand keeps its warning (notPassing, wouldPass).
@@ -3655,8 +3669,10 @@ export class Show {
     // Its next press: another reveal, or the cue once the reveals are over (as `reveal` leaves it).
     if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
     this.journalReveals(claim, info.revealed.length);
-    this.check = { info, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
+    const suspenseIndex = claim.kind === 'standing' ? null : suspenseStep(result, this.queue.slice(0, this.position + 1), this.night.playCounts());
+    this.check = { info, suspenseIndex, talkAt: null, pendingAccent: null, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
     this.waitForPress(this.check);
+    if (claim.kind !== 'standing') this.setCheckParlem(true);
     // The music is far down once something is revealed, as it was before the Check left the screen.
     if (still && info.revealed.length) this.out.push({ type: 'checkDuck', on: true });
     this.emit({ type: 'check.started', check: this.checkInfo()! });
@@ -3708,6 +3724,8 @@ export class Show {
    * and a tap reveals, never a «Destapant…» that reveals nothing until Parlem turns it off (verify #2).
    */
   waitForPress(run: CheckRun) {
+    run.talkAt = null;
+    run.pendingAccent = null;
     run.awaitPress = true;
     run.autoAt = null;
     this.checkAutoOn = false;
@@ -3749,19 +3767,29 @@ export class Show {
     if (!song) return;
     // «Destapa» ends the Check's Parlem (D368): the revealed song plays out.
     this.setCheckParlem(false);
-    const at = this.env.now() + FLOW.check.revealLeadSec;
+    const now = this.env.now();
+    this.resolveAccent(run, now);
+    const start = now + FLOW.check.revealLeadSec;
     const { sound, durationSec } = stepSound(song, claim.kind, FLOW.check);
+    const success = claim.kind !== 'standing' && song.landed;
+    const delay = success ? (k === run.suspenseIndex ? FLOW.check.tensionSec : FLOW.check.flashSec) : 0;
+    const at = start + delay;
+    if (success) {
+      if (k === run.suspenseIndex) this.out.push({ type: 'checkAccent', voice: 'suspense', at: start });
+      run.pendingAccent = { at, voice: (k + claim.cardId) % 2 ? 'rise' : 'double' };
+    }
     // From the first reveal the music goes far down under the sounds (U85: as before, for now).
     if (k === 0) this.out.push({ type: 'checkDuck', on: true });
     const next = run.until != null && k < run.until ? run.songs[k + 1] : undefined;
     const nextSongId = next && stepSound(next, claim.kind, FLOW.check).sound !== 'still' ? next.songId : null;
-    this.out.push({ type: 'checkReveal', claimId: claim.claimId, step: { ...song, at, durationSec, sound }, nextSongId });
-    const step: CheckStep = { songId: song.songId, landed: song.landed, atMs: this.env.toEpochMs(at), durationMs: Math.round(durationSec * 1000) };
+    this.out.push({ type: 'checkReveal', claimId: claim.claimId, step: { ...song, at, transitionAt: start, durationSec, sound }, nextSongId });
+    const step: CheckStep = { songId: song.songId, landed: song.landed, atMs: this.env.toEpochMs(start), durationMs: Math.round((delay || durationSec) * 1000) };
     run.info.revealed.push(step);
     this.journalReveals(claim, run.info.revealed.length);
     run.awaitPress = false;
     run.soundEndAt = at + durationSec;
     claim.cueNext = run.until == null || k >= run.until;
+    run.talkAt = success && !claim.cueNext && !this.checkAutoOn && this.game.checkTalkAuto !== false ? run.soundEndAt : null;
     run.autoAt = this.autoRevealing(run) ? run.soundEndAt + FLOW.check.gapSec : null;
     this.emit({ type: 'check.revealed', claimId: claim.claimId, index: k, step: { ...step } });
   }
@@ -3778,6 +3806,8 @@ export class Show {
     if (!revealed.length || step !== revealed.length - 1) return;
     const claim = this.claims.find((c) => c.claimId === claimId);
     if (!claim) return;
+    run.talkAt = null;
+    run.pendingAccent = null;
     revealed.pop();
     this.journalReveals(claim, revealed.length);
     run.autoOff = true;
@@ -3802,6 +3832,7 @@ export class Show {
   /** `checkAuto` (D117): reveal in a row while on. Turning it on reveals at once a Check waiting for its first press. */
   setCheckAuto(on: boolean) {
     this.checkAutoOn = on;
+    if (on && this.check) this.check.talkAt = null;
     // «Seguides» reveals: it ends the Check's Parlem, as «Destapa» does (and Parlem turns it off, checkHold).
     if (on) this.setCheckParlem(false);
     const run = this.check;
@@ -3820,9 +3851,23 @@ export class Show {
   }
 
   /** The automatic reveals and the next card's turn, as the clock passes them. */
+  /** The check bus may be cut by the next song. Give its positive stamp an
+   * independent envelope, exactly once, including a press during the build. */
+  resolveAccent(run: CheckRun, now: number) {
+    if (!run.pendingAccent) return;
+    this.out.push({ type: 'checkAccent', voice: run.pendingAccent.voice, at: Math.min(now, run.pendingAccent.at) });
+    run.pendingAccent = null;
+  }
+
   tickCheck(now: number): boolean {
     const run = this.check;
     if (!run) return false;
+    if (run.pendingAccent && now >= run.pendingAccent.at - 0.035) this.resolveAccent(run, run.pendingAccent.at);
+    if (run.talkAt != null && now >= run.talkAt) {
+      run.talkAt = null;
+      this.setCheckParlem(true);
+      return true;
+    }
     if (run.autoAt != null && now >= run.autoAt) {
       run.autoAt = null;
       if (!this.autoRevealing(run)) return false;
@@ -3866,6 +3911,8 @@ export class Show {
    */
   cue(run: CheckRun, claim: ClaimInfo, pass: boolean, manual = false) {
     const atMs = this.env.nowMs();
+    this.resolveAccent(run, this.env.now());
+    run.talkAt = null;
     // The cue ends the Check's Parlem (D368): «Celebrem!» or «Fallada» once they've finished talking.
     this.setCheckParlem(false);
     run.autoAt = null;
@@ -3933,6 +3980,7 @@ export class Show {
    */
   checkHold(reqId: string | null, on: boolean | undefined, duck: boolean | undefined) {
     if (duck === false && on !== false) return this.reject(reqId, 'hold', 'invalid', 'no Aguanta in a Check: nothing lands there');
+    if (this.check) this.check.talkAt = null;
     if (on ?? !this.checkParlem) {
       if (this.checkParlem) return;
       this.setCheckParlem(true);
@@ -3978,6 +4026,7 @@ export class Show {
     this.journal({ kind: 'claim.reviewing', round: claim.round, claimId: claim.claimId }, atMs);
     if (run) {
       run.info.reviewing = true;
+      run.talkAt = null;
       run.autoAt = null;
     }
     this.celebrationNext = null;
@@ -4227,7 +4276,7 @@ export class Show {
   celebrate(kind: WinKind, previous: CelebrationInfo | null, opened: CelebrationOpening | null = null) {
     if (kind === 'line' && !this.round.lineConfirmed) this.confirmLine();
     const same = previous?.kind === kind;
-    const music: CelebrationMusic = previous && same ? previous.music : this.celebrationChoice ?? defaultCelebrationMusic(kind);
+    const music: CelebrationMusic = previous && same ? previous.music : this.celebrationChoice ?? this.preferredMusic(kind);
     this.celebrationChoice = null;
     const celebration = this.celebrationOf(kind, this.env.nowMs(), music);
     if (!same) this.winningHook = this.hookOf(celebration.winningSongId);
@@ -4246,7 +4295,7 @@ export class Show {
   batchCelebrationMusic(): CelebrationMusic | null {
     const kind = roundWin(this.batchWinners().map((c) => c.kind));
     if (this.batch?.celebration?.kind === kind) return null;
-    return this.celebrationChoice ?? defaultCelebrationMusic(kind);
+    return this.celebrationChoice ?? this.preferredMusic(kind);
   }
 
   /**
@@ -4349,16 +4398,27 @@ export class Show {
   celebrationMusicPlaying(): CelebrationMusicPlaying | null {
     if (this.celebration || this.current || this.pause) return null;
     if (this.bed === 'victory') return { music: 'victory', winningSongId: null, track: this.victoryTrack && { ...this.victoryTrack } };
-    if (this.bed === 'winningSong') return { music: 'winningSong', winningSongId: this.batch?.celebration?.winningSongId ?? this.lastWinningSongId, track: null };
+    if (this.bed === 'winningSong') return { music: 'winningSong', winningSongId: this.celebrationSongId(this.batch?.celebration) ?? this.lastWinningSongId, track: null };
     return null;
   }
 
   /** The round's Celebration of `kind`: every valid Claim of that kind shares it; the earliest Winning song leads. */
+  preferredMusic(kind: WinKind): CelebrationMusic {
+    if (kind === 'standing' && this.game.bingoMusic === 'lastReveal') return 'victory';
+    return (kind === 'line' ? this.game.lineMusic : this.game.bingoMusic) ?? defaultCelebrationMusic(kind);
+  }
+
+  celebrationSongId(c: CelebrationInfo | null | undefined): number | null {
+    return c?.music === 'lastReveal' ? c.lastRevealId ?? c.winningSongId : c?.winningSongId ?? null;
+  }
+
   celebrationOf(kind: WinKind, sinceMs: number, music: CelebrationMusic): CelebrationInfo {
     const ids = new Set(this.claims.filter((c) => c.status === 'valid' && c.kind === kind).map((c) => c.claimId));
     const won = this.winners.filter((w) => ids.has(w.claimId));
     const first = won.filter((w) => w.winningSongId != null).sort((a, b) => a.position - b.position)[0];
-    return { kind, round: this.round.number, cardIds: [...new Set(won.map((w) => w.cardId))], winningSongId: first?.winningSongId ?? null, sinceMs, music, parlem: false };
+    const last = this.claims.findLast((claim) => claim.claimId === won.at(-1)?.claimId);
+    const lastRevealId = last && kind !== 'standing' ? this.cardResult(last).steps.slice(0, this.journaledReveals.get(last.claimId) ?? 0).at(-1)?.songId : null;
+    return { kind, ...(lastRevealId != null ? { lastRevealId } : {}), round: this.round.number, cardIds: [...new Set(won.map((w) => w.cardId))], winningSongId: first?.winningSongId ?? null, sinceMs, music, parlem: false };
   }
 
   /** The hook a song landed on this round (its Celebration loops it), if known. */
@@ -4382,7 +4442,7 @@ export class Show {
 
   /** Whether `choice` is what plays as the scene's music now. */
   celebrationMusicOn(choice: CelebrationMusic): boolean {
-    return choice !== 'holdMusic' && this.bed === choice;
+    return choice !== 'holdMusic' && this.bed === (choice === 'lastReveal' ? 'winningSong' : choice);
   }
 
   /**
@@ -4394,10 +4454,13 @@ export class Show {
    */
   startCelebrationMusic(choice: CelebrationMusic, at: number, { pick, fadeSec = FLOW.celebration.musicFadeSec, again = false }: { pick?: HoldMusicPick | null; fadeSec?: number; again?: boolean } = {}) {
     const c = FLOW.celebration;
+    const songId = this.celebrationSongId(this.celebration);
+    if (choice === 'lastReveal') choice = songId == null ? 'victory' : 'winningSong';
+    if (choice === 'winningSong') this.winningHook = this.celebration?.music === 'lastReveal' ? null : this.hookOf(songId);
     const levelDb = choice === 'winningSong' ? c.winningSongDb : choice === 'victory' ? c.victoryDb : HOLD.holdMusicLevelDb;
     const track = choice === 'victory' ? (pick === undefined ? this.holdPick('celebration') : pick) : null;
     this.out.push({
-      type: 'celebrationMusic', choice, songId: this.celebration?.winningSongId ?? null, hookId: this.winningHook, at, fadeSec, levelDb,
+      type: 'celebrationMusic', choice, songId, hookId: this.winningHook, at, fadeSec, levelDb,
       ...(track ? { track: track.track } : {}), ...(again && choice === 'victory' ? { skipIntro: true as const } : {}),
     });
     this.victoryTrack = null; // until the runtime says which track it started (holdTrack)
@@ -4410,7 +4473,7 @@ export class Show {
   /** From a Line's Celebration back to the round (its music gives way to the next Spin's build). */
   leaveCelebration() {
     // Its music plays on into the next Spin, which remembers it (musicNow): its Winning song with it.
-    this.lastWinningSongId = this.celebration?.winningSongId ?? null;
+    this.lastWinningSongId = this.celebrationSongId(this.celebration);
     this.celebration = null;
     this.setScene('play');
   }
@@ -4977,7 +5040,7 @@ export class Show {
 
   /**
    * Move every audio-clock time of what Pausa froze on by `d` seconds: the playing song's timeline and its loop, the
-   * Hold's timers, the Celebration's way to the Interval. The Interval's countdown is only a guide and runs on (U110).
+   * Hold's timers and the Celebration's start. The Interval's countdown is only a guide and runs on (U110).
    */
   shiftClock(d: number, { song = true }: { song?: boolean } = {}) {
     const cur = this.current;
@@ -4988,6 +5051,7 @@ export class Show {
     if (this.loop) this.loop.nextAt += d;
     if (this.hold) this.hold.since += d;
     if (this.timers.autoAt != null) this.timers.autoAt += d;
+    if (this.autoFrom != null) this.autoFrom += d;
     if (this.heatSample) this.heatSample.at += d;
     if (this.celebration) this.celebration.sinceMs += d * 1000;
   }
@@ -5384,11 +5448,8 @@ export class Show {
     const targetEndMs = this.nightTargetMs();
     if (targetEndMs != null) {
       const playing = inPlay ?? (!this.outOfPlay() && !this.roundEnded());
-      if (!this.steering()) {
-        this.steer = 0;
-        this.nudge = 1;
-        return;
-      }
+      // Keep tracking Auto while the presenters are in manual. The mark previews the
+      // very same rate-limited correction that tapping Auto will actually apply.
       // The first steer with a target (at boot, or after a restart, whose plan comes after the journal's replay) goes
       // straight to where the forecast puts it: it was not journaled, and must not climb back one landing at a time.
       if (this.steerFresh) {
@@ -5398,7 +5459,7 @@ export class Show {
         const maxStep = free || !playing ? Infinity : landing ? steerStepPerSong() : 0;
         if (maxStep > 0) this.steer = this.nextSteer(targetEndMs, maxStep, inPlay ?? false);
       }
-      this.nudge = playing && this.round.kind === 'normal' ? steerFactor(this.steer) : 1;
+      this.nudge = this.steering() && playing && this.round.kind === 'normal' ? steerFactor(this.steer) : 1;
       return;
     }
     this.steerFresh = true;
@@ -5503,7 +5564,7 @@ export class Show {
 
   /** «Auto»'s steer from where it is, moved by at most `maxStep` (plan/night.ts nextSteer), from the phones' walk. */
   nextSteer(targetEndMs: number, maxStep: number, inPlay = false): number {
-    const args = { ...this.nightArgs(true, { inPlay }), learned: this.learned() };
+    const args = { ...this.nightArgs(true, { inPlay, asAuto: true }), learned: this.learned() };
     const unsteered = nightWalk({ ...args, steer: 0 });
     const steered = this.steer === 0 ? unsteered : nightWalk({ ...args, steer: this.steer });
     return nextSteer({ current: this.steer, unsteered, steered, targetEndMs, maxStep });
@@ -5516,14 +5577,14 @@ export class Show {
   wouldSteer(targetEndMs: number, learned: NightLearned): { paceFactor: number; breakSec: number | null } {
     const args = { ...this.nightArgs(true, { asAuto: true }), learned };
     const unsteered = nightWalk({ ...args, steer: 0 });
-    const u = steerToTarget(unsteered, targetEndMs);
+    const u = this.outOfPlay() || this.roundEnded() ? this.nextSteer(targetEndMs, Infinity) : this.steer;
     const walk = u === 0 ? unsteered : nightWalk({ ...args, steer: u });
     return { paceFactor: Math.round(steerFactor(u) * 1000) / 1000, breakSec: walk.nextBreakSec == null ? null : Math.round(walk.nextBreakSec) };
   }
 
   /** The steer that ends the night at the target, from the phones' walk (no deadband, no step). */
   steerGoal(targetEndMs: number, inPlay = false): number {
-    return steerToTarget(nightWalk({ ...this.nightArgs(true, { inPlay }), learned: this.learned(), steer: 0 }), targetEndMs);
+    return steerToTarget(nightWalk({ ...this.nightArgs(true, { inPlay, asAuto: true }), learned: this.learned(), steer: 0 }), targetEndMs);
   }
 
   /**
@@ -5738,6 +5799,7 @@ export class Show {
       pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: this.autoPace(), auto: !this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
       schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec), night: schedule.night ?? null },
       autoAtMs: toMs(this.timers.autoAt),
+      autoFromMs: this.timers.autoAt == null ? null : toMs(this.autoFrom),
       comingSpin: this.comingSpin
         ? { pressAtMs: toMs(this.comingSpin.pressAt), lands: this.comingSpin.lands.map((l) => ({ fromMs: this.env.toEpochMs(l.from), landAtMs: this.env.toEpochMs(l.T) })) }
         : null,

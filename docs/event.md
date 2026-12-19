@@ -200,7 +200,8 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
   - they take the card number.
 - **The Check is public** (**new in 2026**).
   - The card appears on the screen, and its songs are checked one by one as landed or not.
-  - **The presenters pace it** (new in 2026): each press reveals the next song in the card's order, holding the remote's button reveals them in a row, and they see the result privately first. A pass needs no confirmation; the fanfare waits for their cue, so it never lands over their voices.
+  - **The player reads the songs aloud** in the order highlighted on the projector. The presenters press A after each title. A correct song gets a short sound and its best hook. One of the less familiar songs builds suspense before its mark appears.
+  - Parlem starts when the number pad opens. It can return automatically between songs. The last song stays up until the presenters press A to celebrate. Presenters see the result with the room unless they choose «Veure resultat» for that card.
   - A Line check shows the line; a Bingo check shows all 12 songs.
   - Until 2025, one presenter read the songs out while the other pretended to check, and the tech really checked the number on the laptop. Some people felt it wasn't fair.
 - **A card is invalid** when its number doesn't exist, or when it's the wrong type for the round.
@@ -219,7 +220,7 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
 - **Going back:** if a claim comes after more songs have played, the presenters can undo those songs so they don't count. Players simply lift the corn seeds off.
 - **Several claims at once:** each card is checked before the round moves on. A presenter asks "Algú més?" while taking the number.
 - **A failed check** gets a funny "fail" moment, with video-game music while the presenters sort it out. Then the round goes on.
-- **A passed check** gets a Celebration with festive music. The winner is noted: their name, or a numbered slip we hand them. They collect the prize later.
+- **A passed check** gets a Celebration with festive music. The presenters record the card number and, optionally, the winner’s name. Normally they hand over the Line prize straight away (a bottle of wine, fuet and neules). Winners collect larger prizes later by showing the card.
 
 ## The special rounds
 

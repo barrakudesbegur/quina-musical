@@ -450,3 +450,24 @@ dataTest('a night 30 minutes late ends late, the normal rounds and Breaks as sho
   const fastest = Math.min(...normal.map((r) => r.meanGapSec));
   assert.ok(special.meanGapSec > 1.15 * fastest, `the Especial's songs ${special.meanGapSec.toFixed(1)} s against ${fastest.toFixed(1)} s`);
 });
+
+dataTest('early rehearsal keeps the same Auto marker through a drag, another landing and Auto', () => {
+  const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300', shuffled: false, settings: { autoAdvance: false } });
+  h.show.setPlan(nightPlan2026(h.env.nowMs() + 8 * 24 * 60 * MIN));
+  h.send('unlock');
+  h.send('roundIntro', { number: 1, kind: 'normal' });
+  h.send('newRound', { number: 1, kind: 'normal' });
+  h.until(() => !h.show.shuffle);
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  const read = () => h.show.snapshot().schedule.night!;
+  const before = read().steer;
+  assert.ok(before);
+  h.send('setPace', { pace: 21 });
+  assert.deepEqual(read().wouldSteer, before);
+  h.send('next');
+  h.until(() => h.show.position === 1 && h.show.status === 'playing');
+  const mark = read().wouldSteer;
+  h.send('setPace', { auto: true });
+  assert.deepEqual(read().steer, mark);
+});

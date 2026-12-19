@@ -461,7 +461,7 @@ export const S = {
     },
     warnings: {
       notSold: 'No registrat com a venut',
-      completeSince: (n: number, kind: WinKind) => (kind === 'standing' ? `L'únic dempeus des de la cançó ${n}` : `Complet des de la cançó ${n}`),
+      completeSince: (n: number, kind: WinKind) => `${kind === 'standing' ? "L'únic dempeus" : 'Complet'} ${n === 0 ? 'amb l’última cançó' : n === 1 ? 'fa una cançó' : `fa ${n} cançons`}`,
     },
     /** The verdict under the card, on a fail: a big ✗ and the word, beside the song that failed it. */
     failed: 'Fallada',
@@ -560,13 +560,12 @@ export const S = {
     cards: (ids: readonly number[]) => (ids.length === 1 ? CA.card(ids[0]) : `Cartrons ${ids.map((id) => `#${id}`).join(', ')}`),
     winningSong: (title: string) => `Cançó guanyadora: ${title}`,
     music: 'Música de celebració',
-    choices: { winningSong: 'Cançó guanyadora', victory: 'Victòria', holdMusic: 'Música de fons' } satisfies Record<CelebrationMusic, string>,
+    choices: { winningSong: 'Cançó guanyadora', lastReveal: 'Última destapada', victory: 'Victòria', holdMusic: 'Música de fons' } satisfies Record<CelebrationMusic, string>,
     suggested: 'suggerida',
     musicForLater: 'Si el cartró és bo, la celebració començarà amb aquesta música.',
     continueLine: 'Prem «Següent» per continuar la quina.',
-    /** The cluster's big button after a Bingo or the last card standing (F22), A's default, and its note. */
+    /** The cluster's big button after a Bingo or the last card standing (F22), A's default. */
     toInterval: 'Passa al descans',
-    toIntervalNote: "també hi passa sola al cap d'una estona",
     winnersTitle: 'Guanyadors',
   },
 

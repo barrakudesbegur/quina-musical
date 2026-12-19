@@ -58,6 +58,7 @@ export interface WiiMappingConfig {
 
 /** What the mapping needs to know about the show to toggle things. */
 export interface WiiContext {
+  dpad?: WiiMappingConfig['dpad'];
   /** The mode Parlem's and Aguanta's buttons show pressed (in a Check, its own Parlem: logic/check.ts talkMode). */
   holdMode: HoldMode | null;
   autoAdvance: boolean;
@@ -188,7 +189,7 @@ export class WiiMapper {
       case 'home':
         return out({ cmd: 'setGame', args: { autoAdvance: !ctx.autoAdvance } }, ctx.autoAdvance ? 'autoOff' : 'autoOn');
       default:
-        return out({ cmd: 'sfx', args: { name: this.cfg.dpad[button] } });
+        return out({ cmd: 'sfx', args: { name: (ctx.dpad ?? this.cfg.dpad)[button] } });
     }
   }
 

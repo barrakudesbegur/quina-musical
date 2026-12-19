@@ -19,6 +19,7 @@
 // At its right, an indicator (the questions page's Q3, the user's (b)): the play status, as the big panel's ring shows
 // it, small and with no text (`lineStatus`). Pure.
 import type { HoldTrackInfo, ShowScene, ShowState, ThrowSong } from '@quina/protocol';
+import type { Catalog } from '../../../packages/ui/data/catalog.ts';
 import type { RingState } from './now-ring.ts';
 
 /** The music the ring says plays instead of the song (NowPlaying's `music`). */
@@ -39,8 +40,8 @@ export interface NowLineView {
   low: boolean;
 }
 
-export function nowLine(state: ShowState, scene: ShowScene, instead: InsteadMusic | null): NowLineView {
-  return { sound: nowSound(state, instead), low: scene === 'check' && !state.pause && (state.check?.music?.low ?? true) };
+export function nowLine(state: ShowState, scene: ShowScene, instead: InsteadMusic | null, catalog?: Catalog | null): NowLineView {
+  return { sound: nowSound(state, instead, catalog), low: scene === 'check' && !state.pause && (state.check?.music?.low ?? true) };
 }
 
 /**
@@ -57,7 +58,7 @@ export function lineStatus(view: NowLineView, ring: RingState): LineStatus | nul
   return ring === 'waiting' ? null : ring;
 }
 
-function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
+function nowSound(state: ShowState, instead: InsteadMusic | null, catalog?: Catalog | null): NowSound {
   const thrown = state.throwSong;
   if (thrown?.playing) return { kind: 'throw', song: thrown.song, title: thrown.title, artist: thrown.artist, cover: thrown.cover };
   const track = state.intervalMusic?.track;
@@ -66,7 +67,7 @@ function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
   if (withCheck) return holdTrackSound(withCheck.mood === 'celebration' ? 'victory' : 'error', withCheck.track);
   if (instead) return holdTrackSound(instead, holdMusicNamed(state, instead));
   if (state.current) return { kind: 'song', songId: state.current.songId, title: state.current.title, artist: state.current.artist };
-  return celebrationBed(state) ?? { kind: 'none' };
+  return celebrationBed(state, catalog) ?? { kind: 'none' };
 }
 
 /**
@@ -78,12 +79,14 @@ function nowSound(state: ShowState, instead: InsteadMusic | null): NowSound {
  * Winning song the landings don't name. (A Celebration's «Ara sona» said «No sona cap cançó» while its Winning song
  * played on, on both hosts: the console read `current` alone.)
  */
-export function celebrationBed(state: ShowState): Extract<NowSound, { kind: 'song' } | { kind: 'music' } | { kind: 'playlist' }> | null {
+export function celebrationBed(state: ShowState, catalog?: Catalog | null): Extract<NowSound, { kind: 'song' } | { kind: 'music' } | { kind: 'playlist' }> | null {
   const c = state.celebration ?? state.celebrationMusicPlaying;
   if (!c || state.current) return null;
   if (c.music === 'victory') return holdTrackSound('victory', c.track);
-  const won = c.music === 'winningSong' ? state.landings.find((l) => l.songId === c.winningSongId && !l.undone) : null;
-  return won ? { kind: 'song', songId: won.songId, title: won.title, artist: won.artist } : null;
+  const id = c.music === 'lastReveal' ? c.lastRevealId ?? c.winningSongId : c.winningSongId;
+  const won = state.landings.find((l) => l.songId === id && !l.undone);
+  const song = won ?? (id != null ? catalog?.songs.get(id) : null);
+  return song && id != null ? { kind: 'song', songId: id, title: song.title, artist: song.artist } : null;
 }
 
 /**

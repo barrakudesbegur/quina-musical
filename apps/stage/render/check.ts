@@ -254,7 +254,9 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
       // A step past the revealed ones (not revealed yet, or taken off by a step back) waits again.
       const state: StepState = reveal.steps[i] ?? 'pending';
       const replay = reveal.replaying === i;
-      const key = `${state}:${reveal.result ?? ''}:${replay}`;
+      const next = check.kind !== 'standing' && i === check.steps.length && !check.reviewing && !reveal.result
+        && reveal.playing === null && reveal.steps.every((step) => step === 'landed');
+      const key = `${state}:${reveal.result ?? ''}:${replay}:${next}`;
       if (this.shown[i] !== key) {
         this.shown[i] = key;
         const mark = stepMark(state);
@@ -262,7 +264,7 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
         nodes.shownMark = mark;
         setData(nodes.root, 'state', state);
         setData(nodes.root, 'mark', mark);
-        nodes.parts.set(nodes.root, stepLook(state, mark, replay));
+        nodes.parts.set(nodes.root, next ? cellLook('pending', { ahead: 1, nextTag: 'Següent' }) : stepLook(state, mark, replay));
         nodes.root.setAttribute('aria-label', `${nodes.cell.title ?? ''} ${state === 'landed' ? STAGE_TEXT.markLabel.landed : state === 'missed' ? STAGE_TEXT.markLabel.missed : ''}`.trim());
       }
       setData(nodes.root, 'replay', replay ? 'true' : null);

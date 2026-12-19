@@ -105,6 +105,15 @@ export class NightLearner {
     return first != null ? this.rounds.get(first)?.introStartMs ?? null : this.pendingIntro?.atMs ?? null;
   }
 
+  /** Count actual landings, including repeats across rounds, excluding undos. */
+  playCounts(): Map<number, number> {
+    const counts = new Map<number, number>();
+    for (const round of this.rounds.values()) {
+      for (const { songId } of round.landings) counts.set(songId, (counts.get(songId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
   observe(entry: JournalEntry): void {
     this.version++;
     switch (entry.kind) {

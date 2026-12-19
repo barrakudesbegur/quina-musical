@@ -1,36 +1,53 @@
-<!--
-  The Celebration's music: a suggested default the presenters can change without blocking anything. During
-  the Check the pick is kept for the Celebration that may follow (`state.celebrationChoice`; a failed Check
-  drops it); during the Celebration it switches the music live.
--->
 <script lang="ts">
-  import type { CelebrationMusic, WinKind } from '../../../packages/ui/flow.ts';
+  import { CELEBRATION_CHOICES, type CelebrationMusic, type WinKind } from '@quina/protocol';
   import { getConsole } from '../context.ts';
   import { S } from '../strings.ts';
-  import Icon from './Icon.svelte';
-  import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
 
-  /** `current`: the engine's choice (the Celebration's music, or the Check's kept pick), else null (the suggestion shows). */
-  let { kind, current }: { kind: WinKind; current: CelebrationMusic | null } = $props();
-
+  let { kind, current, menu = false }: { kind: WinKind; current?: CelebrationMusic; menu?: boolean } = $props();
   const model = getConsole();
-  const uid = $props.id();
-  // D366: no «Música de fons» any more (it was the chiptune; the engine refuses it).
-  const CHOICES: readonly CelebrationMusic[] = ['winningSong', 'victory'];
-  const suggested = $derived<CelebrationMusic>(kind === 'line' ? 'winningSong' : 'victory');
-  const selected = $derived(current ?? suggested);
-  const enabled = $derived(model.can('celebrationMusic'));
+  const field = $derived(kind === 'line' ? 'lineMusic' : 'bingoMusic');
+  const selected = $derived(current ?? model.show.state?.game[field] ?? (kind === 'line' ? 'winningSong' : 'victory'));
 </script>
 
-<section class="celebration-music" aria-labelledby="{uid}-title">
-  <h3 class="panel__subtitle" id="{uid}-title"><Icon name="music" /> {S.celebration.music}</h3>
-  <SegmentedControl
-    labelledby="{uid}-title"
-    weights={[1.5, 1]}
-    options={CHOICES.map((choice) => ({ id: choice, label: S.celebration.choices[choice], note: choice === suggested ? S.celebration.suggested : null }))}
-    value={selected}
-    disabled={!enabled}
-    onchange={(choice) => model.act('celebrationMusic', { choice })}
-  />
-  {#if model.show.flow.scene === 'check'}<p class="note">{S.celebration.musicForLater}</p>{/if}
-</section>
+<div class="win-music" class:win-music--menu={menu} role="group" aria-label={S.celebration.music + ' · ' + S.check.kind[kind]}>
+  {#each CELEBRATION_CHOICES as choice (choice)}
+    {#if kind !== 'standing' || choice !== 'lastReveal'}
+      <button type="button" aria-pressed={choice === selected} disabled={!model.can('setGame')}
+        onclick={() => model.act('setGame', { [field]: choice })}>
+        {S.celebration.choices[choice]}
+      </button>
+    {/if}
+  {/each}
+</div>
+
+<style>
+  @layer app {
+  .win-music {
+    display: grid;
+    grid-auto-rows: 1fr;
+    block-size: 100%;
+    border: var(--line-width) solid var(--color-ink);
+    border-radius: var(--radius-md);
+    background: var(--color-ink);
+    box-shadow: 0 3px var(--color-ink);
+    gap: 1px;
+    overflow: clip;
+  }
+  .win-music--menu { block-size: auto; grid-auto-rows: minmax(2.5rem, auto); }
+  button {
+    min-block-size: 0;
+    border-radius: 0;
+    background: var(--color-snow);
+    color: var(--color-ink);
+    border: 0;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-strong);
+    padding: 0 var(--space-3);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button[aria-pressed='true'] { background: var(--color-gold); }
+  button:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+  }
+</style>

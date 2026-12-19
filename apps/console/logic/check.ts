@@ -62,12 +62,14 @@ function checkedSongs(check: CheckInfo, claim: ClaimInfo | null): { songId: numb
 }
 
 /** The claimed card's 12 songs (none for a card of the wrong type), each with what the tablet shows on it at `nowMs`. */
-export function checkCells(check: CheckInfo, claim: ClaimInfo | null, nowMs: number): CheckCell[] {
+export function checkCells(check: CheckInfo, claim: ClaimInfo | null, nowMs: number, preview = true): CheckCell[] {
   const card = claim?.markedCard ?? [];
   const order = new Map(checkedSongs(check, claim).map((s, i) => [s.index, i]));
   const revealed = check.revealed.length;
-  const until = claim?.revealUntil ?? null;
-  const stillRevealing = check.cue === null && (until === null || revealed <= until);
+  const until = preview ? claim?.revealUntil ?? null : null;
+  const last = check.revealed.at(-1);
+  const resolving = !preview && last && last.atMs >= check.startAtMs && nowMs < last.atMs + last.durationMs;
+  const stillRevealing = !resolving && check.cue === null && (until === null || revealed <= until);
   return card.map((s, index) => {
     const at = order.get(index) ?? null;
     const step = at === null ? undefined : check.revealed[at];
@@ -83,7 +85,7 @@ export function checkCells(check: CheckInfo, claim: ClaimInfo | null, nowMs: num
       row: Math.floor(index / COLS),
       col: index % COLS,
       inCheck: at !== null,
-      mark: at === null ? null : stepMark(check.kind, s.landed),
+      mark: at === null || (!heard && !preview) ? null : stepMark(check.kind, s.landed),
       revealed: heard,
       playing: step !== undefined && !heard,
       next: at !== null && at === revealed && stillRevealing,
@@ -259,10 +261,10 @@ export interface NextReveal {
   of: number;
 }
 
-export function nextReveal(check: CheckInfo, claim: ClaimInfo | null): NextReveal | null {
+export function nextReveal(check: CheckInfo, claim: ClaimInfo | null, preview = true): NextReveal | null {
   const songs = checkedSongs(check, claim);
   const at = check.revealed.length;
-  const of = claim?.revealUntil === null || claim?.revealUntil === undefined ? songs.length : claim.revealUntil + 1;
+  const of = !preview || claim?.revealUntil === null || claim?.revealUntil === undefined ? songs.length : claim.revealUntil + 1;
   const song = songs[at];
   if (!song || at >= of) return null;
   return { songId: song.songId, at: at + 1, of };

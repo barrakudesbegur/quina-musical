@@ -14,15 +14,26 @@
   import { untrack } from 'svelte';
   import Dialog from '../../../packages/ui/components/Dialog.svelte';
   import WiiGuide from '../../../packages/ui/wii/WiiGuide.svelte';
-  import { getWii } from '../context.ts';
-  import { S, CA } from '../strings.ts';
-  import { consoleWiiLegend } from '../wii/guide.ts';
+  import { getConsole, getWii } from '../context.ts';
+  import { S, CA, soundText } from '../strings.ts';
+  import { SFX_NAMES, type SfxName } from '@quina/protocol';
+  import { consoleWiiLegend, DPAD, FX_FIELD, dpadSounds } from '../wii/guide.ts';
   import Switch from '../../../packages/ui/components/Switch.svelte';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
   const wii = getWii();
-  const items = consoleWiiLegend();
+  const model = getConsole();
+  const game = $derived(model.show.state?.game);
+  const items = $derived(consoleWiiLegend(game));
+  const sounds = $derived(dpadSounds(game));
+  const directions = { up: '↑ Amunt', right: '→ Dreta', down: '↓ Avall', left: '← Esquerra' };
+
+  function assign(direction: typeof DPAD[number], value: SfxName) {
+    // Swap if needed so a direction never loses its shortcut or shares a badge.
+    const other = DPAD.find((key) => sounds[key] === value);
+    model.act('setGame', { [FX_FIELD[direction]]: value, ...(other ? { [FX_FIELD[other]]: sounds[direction] } : {}) });
+  }
 
   // A remote just connected: show what each button does.
   $effect(() => {
@@ -52,6 +63,15 @@
     <p class="note" class:note--warning={wii.drops >= WII.dropWarnAt} data-testid="wii-drops">{S.wii.drops(wii.drops)}{#if wii.drops >= WII.dropWarnAt}. {S.wii.dropsWarn}{/if}</p>
   {/if}
 
+  <div class="wii-sounds">
+    {#each DPAD as direction (direction)}
+      <label>{directions[direction]}
+        <select disabled={!model.can('setGame')} value={sounds[direction]} onchange={(event) => assign(direction, event.currentTarget.value as SfxName)}>
+          {#each SFX_NAMES as name (name)}<option value={name}>{soundText(name)}</option>{/each}
+        </select>
+      </label>
+    {/each}
+  </div>
   <div class="wii-dialog__guide">
     <WiiGuide {items} footer={CA.wii.footer} sideLabel={CA.wii.side}>
       {#snippet extra(item)}

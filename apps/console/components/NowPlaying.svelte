@@ -39,7 +39,7 @@
   /** A Celebration's own music once its song has gone, in its Celebration or still playing after it (a cancelled Spin
    *  brings it back, D367): the Winning song (named as the song), or the victory track (by its name and cover once
    *  the engine says which; until then «Música de celebració»). */
-  const bed = $derived(snap && !music ? celebrationBed(snap) : null);
+  const bed = $derived(snap && !music ? celebrationBed(snap, model.catalog) : null);
   const song = $derived(snap?.current ?? (bed?.kind === 'song' || bed?.kind === 'playlist' ? bed : null));
 </script>
 

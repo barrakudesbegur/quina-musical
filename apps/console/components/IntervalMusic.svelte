@@ -29,6 +29,8 @@
   plays: the busy dots take an icon's room.
 -->
 <script lang="ts">
+  import CelebrationMusic from './CelebrationMusic.svelte';
+  import { songTitleOf } from '../logic/show-data.ts';
   import { fade } from 'svelte/transition';
   import { CONSOLE } from '../config.ts';
   import { getConsole } from '../context.ts';
@@ -47,6 +49,12 @@
   const uid = $props.id();
   const music = $derived(model.show.state?.intervalMusic ?? null);
   const track = $derived(music?.track ?? null);
+  const win = $derived(model.show.flow.pause ? null : model.show.flow.celebration);
+  const songId = $derived(!win || win.music === 'victory' ? null : win.music === 'lastReveal' ? win.lastRevealId ?? win.winningSongId : win.winningSongId);
+  const winTitle = $derived(songTitleOf(songId, model.show.state, model.catalog) ?? win?.track?.title ?? S.celebration.music);
+  const winArtist = $derived(songId != null
+    ? model.catalog?.songs.get(songId)?.artist ?? model.show.state?.landings.find((l) => l.songId === songId)?.artist
+    : win?.track?.artist);
   const thrown = $derived(model.show.state?.throwSong ?? null);
   const playingThrow = $derived(thrown?.playing ? thrown : null);
   /** The Descans' picker: in a break, while one of its two sets plays. */
@@ -55,6 +63,7 @@
   const cover = $derived(
     playingThrow
       ? { key: `throw:${playingThrow.song}`, src: playingThrow.cover }
+      : win ? { key: `win:${songId ?? winTitle}`, src: win.track?.cover ?? null }
       : { key: track ? `track:${track.sinceMs}` : 'none', src: track?.cover ?? null },
   );
 
@@ -70,13 +79,15 @@
   }
 </script>
 
-{#if music}
-  <section class="panel now-playing interval-music" aria-labelledby="{uid}-title" data-set={music.set} data-throw={thrown ? (thrown.playing ? 'playing' : 'stopped') : undefined}>
+{#if music || win}
+  <section class="panel now-playing interval-music" aria-labelledby="{uid}-title" data-song-id={songId ?? undefined} data-set={win ? 'celebration' : music?.set} data-testid={win ? 'now-playing' : undefined} data-throw={thrown ? (thrown.playing ? 'playing' : 'stopped') : undefined}>
     <div class="interval-music__layout">
       <span class="interval-music__covers" data-anim="music-cover-swap">
         {#key cover.key}
           <span class="interval-music__cover" in:fade={{ duration: CONSOLE.coverSwapMs }} out:fade={{ duration: CONSOLE.coverSwapMs }}>
-            {#if cover.src}
+            {#if !playingThrow && songId !== null}
+              <Cover {songId} size="md" />
+            {:else if cover.src}
               <Cover songId={null} src={cover.src} size="md" />
             {:else}
               <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name="music" alone /></span>
@@ -89,6 +100,9 @@
         {#if playingThrow}
           <p class="now-playing__name interval-music__line">{playingThrow.title}</p>
           <p class="now-playing__artist interval-music__line"><ThrowChip song={playingThrow.song} />{playingThrow.artist ?? ''}</p>
+        {:else if win}
+          <p class="now-playing__name interval-music__line">{winTitle}</p>
+          {#if winArtist}<p class="now-playing__artist interval-music__line">{winArtist}</p>{/if}
         {:else if track}
           <p class="now-playing__name interval-music__line">{track.title}</p>
           {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
@@ -97,6 +111,9 @@
         {/if}
       </div>
       <div class="interval-music__side" data-picker={pickable || undefined}>
+        {#if win}
+          <CelebrationMusic kind={win.kind} current={win.music} />
+        {:else if music}
         {#if pickable && isBreakSet(music.set)}
           <SegmentedControl
             size="xs"
@@ -124,6 +141,7 @@
             onclick={() => step('skip')}
           />
         </div>
+        {/if}
       </div>
     </div>
   </section>
@@ -140,6 +158,10 @@
     --music-gap: var(--space-2);
     --music-drop: 3px;
     --music-cover: calc(2 * var(--music-control) + var(--music-gap) + var(--music-drop));
+  }
+
+  .interval-music[data-set='celebration'] {
+    --music-cover: max(7.5rem, calc(3 * var(--tap-dense, 44px)));
   }
 
   .interval-music__layout {
@@ -209,7 +231,7 @@
 
   /* A song with less than about 12rem beside the cover (99 px) and the column (178 px) (a phone): it takes a row of its
      own under them, and the column the rest of the panel's width beside the cover */
-  @container (inline-size < 32rem) {
+  @container (inline-size < 26rem) {
     .interval-music__layout {
       grid-template-areas: 'cover side' 'song song';
       grid-template-columns: auto minmax(0, 1fr);
@@ -235,6 +257,18 @@
   }
 
   /* A throw song's chip starts the artist's line (F48), in the line's height: the panel keeps its height */
+  .interval-music[data-set='celebration'] .interval-music__line {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+  }
+
+  @container (inline-size < 34rem) {
+    .interval-music[data-set='celebration'] .now-playing__name { font-size: var(--text-lg); }
+  }
+
   .interval-music__line > :global(.throw-chip) {
     margin-inline-end: 0.4em;
     vertical-align: middle;
