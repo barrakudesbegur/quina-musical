@@ -2,7 +2,7 @@
 // completed, warnings, and what each reveal sounds like.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeCheck, stepSound, type CheckInput } from '../engine/src/game/check.ts';
+import { computeCheck, stepSound, suspenseSteps, type CheckInput } from '../engine/src/game/check.ts';
 import { FLOW } from '../engine/src/config.ts';
 import type { Card } from '../engine/src/game/cards.ts';
 
@@ -91,12 +91,32 @@ test('a Bingo plays all 12 songs row by row; complete since its last song', () =
   assert.deepEqual(short.steps.filter((s) => !s.landed).map((s) => s.songId), [1]);
 });
 
-test('each revealed song sounds by itself: ✓ its song, ✗ its song breaking, a standing ✓ the knock', () => {
+test('each revealed song sounds by itself: ✓ its song, ✗ the buzzer, a standing ✓ the knock', () => {
   const t = FLOW.check;
   assert.deepEqual(stepSound({ songId: 1, landed: true }, 'line', t), { sound: 'snippet', durationSec: t.stepSec });
   assert.deepEqual(stepSound({ songId: 1, landed: false }, 'bingo', t), { sound: 'miss', durationSec: t.missSec });
   assert.deepEqual(stepSound({ songId: 1, landed: false }, 'standing', t), { sound: 'still', durationSec: t.stillSec });
-  assert.deepEqual(stepSound({ songId: 1, landed: true }, 'standing', t), { sound: 'snippet', durationSec: t.stepSec }, 'the proof that sank it');
+  assert.deepEqual(stepSound({ songId: 1, landed: true }, 'standing', t), { sound: 'miss', durationSec: t.missSec }, 'the proof that sank it');
   assert.equal(t.stepSec, 2.5, 'the agreed default: 2.5 s per ✓');
-  assert.ok(t.missSec >= t.missBreakAfterSec && t.missSec <= t.missBreakAfterSec + t.brokenTape.onsetSec, "a ✗'s mark stamps as its tape breaks");
+  assert.ok(t.missSec > 0);
+});
+
+test('heartbeat plans cover every possible miss, cap the whole card at three and keep the Line short', () => {
+  const songIds = Array.from({ length: 12 }, (_, i) => i + 1);
+  const counts = new Map(songIds.map((id) => [id, 1]));
+  for (const kind of ['line', 'bingo', 'standing'] as const) {
+    for (let miss = 0; miss <= 12; miss++) {
+      const songs = kind === 'line' ? songIds.slice(0, 4) : songIds;
+      const markedCard = songs.map((songId, i) => ({ songId, landed: kind === 'standing' ? i === miss : i !== miss }));
+      const end = Math.min(miss, songs.length - 1);
+      const result = { ...check(1, songIds, 12, { kind }), markedCard, steps: kind === 'standing' ? markedCard.slice(0, end + 1) : markedCard, revealUntil: end };
+      const planned = suspenseSteps(result, kind, songIds, counts);
+      assert.equal(planned.length, new Set(planned).size);
+      assert.ok(planned.length >= 1 && planned.length <= (kind === 'line' ? 1 : 3));
+      assert.ok(planned.every((i) => i >= 0 && i < songs.length));
+      if (miss < songs.length) assert.ok(planned.includes(miss), `${kind} miss at ${miss}`);
+      if (kind !== 'line' && miss === 0) assert.ok(planned.some((i) => i > 0), 'the plan alone does not announce a first-song miss');
+      assert.deepEqual(planned, suspenseSteps(result, kind, songIds, counts), 'replay uses the same suspense positions');
+    }
+  }
 });

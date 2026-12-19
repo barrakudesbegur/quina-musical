@@ -45,7 +45,7 @@ test('F9: «Celebrem!» starts only the fanfare at once, on the Node host', { sk
   const next = (what: string, ready: ScriptStep['ready']): ScriptStep => ({ what, ready, act: (run) => (run.send('overrideNextRecipe', { recipe: 'R1' }), run.send('next')) });
   const press: ScriptStep = {
     what: 'a press of the Check',
-    ready: (run, now) => run.show.check != null && run.show.check.info.cue == null && now >= lastPress + 1,
+    ready: (run, now) => run.show.check != null && run.show.check.info.cue == null && now >= lastPress + 1 && !run.show.check.buildup,
     act: (run, now) => {
       const check = run.show.check;
       if (!check) return;
@@ -122,7 +122,7 @@ for (const success of [true, false]) {
           run.send('claim', { cardId: 6, kind: 'line' });
         }
         const check = show.check;
-        if (check && !check.info.cue && now >= last + 1) {
+        if (check && !check.info.cue && now >= last + 1 && !check.buildup) {
           last = now;
           run.send('checkNext', { claimId: check.info.claimId, step: check.info.revealed.length });
         }
@@ -133,6 +133,15 @@ for (const success of [true, false]) {
     assert.ok(cue);
     const level = (channel: Float32Array, from: number, to: number) => rmsOf([channel], Math.round((cue + from) * SR), Math.round((cue + to) * SR));
     if (success) assert.ok(run.effects.some(({ effect }) => effect.type === 'celebrationMusic' && effect.songId === 64), 'last reveal stays distinct from the round song (29)');
+    if (!success) {
+      const fx = run.effects.filter(({ effect }) => effect.type === 'sfx' && effect.volume === 'failFx');
+      assert.deepEqual(fx.map(({ effect }) => effect.type === 'sfx' && effect.name), [FLOW.failureFanfare]);
+      const bed = run.effects.find(({ effect }) => effect.type === 'songToHoldMusic')?.effect;
+      assert.ok(bed?.type === 'songToHoldMusic');
+      assert.equal(bed.track, 'directed-by-robert-b-weide');
+      const length = run.core.graph.samples.get(FLOW.failureFanfare)!.buffer.duration;
+      assert.ok(Math.abs(bed.at - (fx[0].at + length)) < 0.03, 'the fail music starts at the end of the decoded fanfare');
+    }
     const old = level(deck, -0.5, 0);
     const peak = Math.max(...Array.from({ length: 40 }, (_, i) => level(deck, i / 10, (i + 1) / 10)));
     assert.ok(old > 0, 'the round deck was playing quietly');

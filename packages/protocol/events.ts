@@ -408,6 +408,8 @@ export interface CheckStep {
  * public says ahead of the cue whether the card passes: `outcome` is PRIVATE until `cue` is set.
  */
 export interface CheckInfo {
+  /** Console only. Zero-based reveal indices at which a heartbeat precedes the result. */
+  suspenseIndices?: number[];
   claimId: string;
   cardId: number;
   kind: WinKind;

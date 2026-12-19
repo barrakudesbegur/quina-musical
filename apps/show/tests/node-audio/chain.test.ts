@@ -41,7 +41,7 @@ function pressThroughCheck(what: string): ScriptStep[] {
   let last = -Infinity;
   const press: ScriptStep = {
     what: `${what}: press`,
-    ready: (run, now) => run.show.scene !== 'check' || (run.show.check != null && run.show.check.info.cue == null && now >= last + 1),
+    ready: (run, now) => run.show.scene !== 'check' || (run.show.check != null && run.show.check.info.cue == null && now >= last + 1 && !run.show.check.buildup),
     act: (run, now) => {
       const check = run.show.check;
       if (run.show.scene !== 'check' || !check) return;
@@ -155,8 +155,8 @@ const SCENARIOS: Scenario[] = [
     seconds: 70,
     steps: (probes) => [
       ...intoBesos(probes),
-      // Card 6's second line is Besos, 32, 37 and 59: it fails.
-      send('a Claim', afterLanding(2, 3), 'claim', { cardId: 6, kind: 'line' }),
+      // Card 4 has Besos, 27, 41 and 48: it fails.
+      send('a Claim', afterLanding(2, 3), 'claim', { cardId: 4, kind: 'line' }),
       ...pressThroughCheck('the failed Check'),
       nextWith('Reprèn', afterLanding(2, 22), 'R1'),
       probeAt(probes, 'the song after the Check', afterLanding(3, 4)),
@@ -165,16 +165,16 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: 'a Celebration',
-    // Card 6's second line: 32, 37, 59, then Besos completes it.
-    queue: [32, 37, 59, BESOS, 12, 50],
+    // Card 4: 27, 41, 48, then Besos completes it.
+    queue: [27, 41, 48, BESOS, 12, 50],
     phase: 'late',
-    seconds: 95,
+    seconds: 120,
     steps: (probes) => [
       send('the first song', at(0.3), 'next'),
       nextWith('the second', afterLanding(1, 6), 'R1'),
       nextWith('the third', afterLanding(2, 6), 'R1'),
       nextWith('R7 into Besos, the Line', afterLanding(3, 6), 'R7'),
-      send('the Claim', afterLanding(4, 3), 'claim', { cardId: 6, kind: 'line' }),
+      send('the Claim', afterLanding(4, 3), 'claim', { cardId: 4, kind: 'line' }),
       ...pressThroughCheck('the Line\'s Check'),
       nextWith('on after the Celebration', afterLanding(4, 30), 'R1'),
       probeAt(probes, 'the song after the Celebration', afterLanding(5, 4)),

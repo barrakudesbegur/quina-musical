@@ -63,18 +63,18 @@ export interface CheckResult {
 export interface CheckTiming {
   /** A ✓'s reveal: it paces the automatic reveal; its song plays on until the next reveal, a step back or the cue. */
   stepSec: number;
-  /** A ✗'s reveal: long enough to hear its tape break before an automatic cue; its song plays on like a ✓'s. */
+  /** How long the buzzer and wrong mark stand before an automatic cue. */
   missSec: number;
   /** A standing Check's ✓ (a song that hasn't landed): a short knock. */
   stillSec: number;
 }
 
-/** What a step sounds like: a landed song from its hook ('snippet': its snippet starts it, the full song plays on), a
- * Line's or Bingo's missing song the same way, its tape breaking after a couple of seconds ('miss'), or the standing
- * Check's knock (a song that hasn't landed: good for that claim). */
+// A hit in a standing Check is a miss. Misses have no song, only the separately timed buzzer.
 export type StepSound = 'snippet' | 'miss' | 'still';
 
 export interface TimedStep extends CheckSong {
+  /** Buildup only, from transitionAt until at. Resolution has its own effect, cancellable before it sounds. */
+  suspense?: true;
   /** Fade the previous hook as the reveal starts, before any suspense build. */
   transitionAt?: number;
   at: number;
@@ -83,13 +83,29 @@ export interface TimedStep extends CheckSong {
   sound: StepSound;
 }
 
-/** One false alarm, never a false X. Prefer songs outside the last five landings,
- * then fewest plays tonight, then longest ago. A short Line may have only recent songs. */
-export function suspenseStep(result: CheckResult, queue: readonly number[], counts: ReadonlyMap<number, number>): number | null {
-  const candidates = result.steps.slice(0, (result.revealUntil ?? -1) + 1)
-    .map((song, index) => ({ index, landed: song.landed, plays: counts.get(song.songId) ?? 1, ago: queue.length - 1 - queue.lastIndexOf(song.songId) }))
-    .filter((song) => song.landed);
-  return candidates.sort((a, b) => Number(a.ago < 5) - Number(b.ago < 5) || a.plays - b.plays || b.ago - a.ago)[0]?.index ?? null;
+/** Always build to a real miss, with the same heartbeat on some successes. A line gets one;
+ * longer checks can fit more. Space them apart and prefer rare songs outside the last five landings.
+ * Stable choices preserve the plan on Back, Review and a journal restart, without touching the game's RNG. */
+export function suspenseSteps(result: CheckResult, kind: WinKind, queue: readonly number[], counts: ReadonlyMap<number, number>): number[] {
+  const end = result.revealUntil;
+  if (end == null) return [];
+  const miss = kind === 'standing' ? result.steps[end].landed : !result.steps[end].landed;
+  const chosen = miss ? [end] : [];
+  // Plan the whole grid, even beyond a miss. Clipping the plan to the last reachable slot could give
+  // away an early failure. The presenter sees only a schedule. The Check still stops at the miss.
+  const grid = kind === 'standing' ? result.markedCard : result.steps;
+  const candidates = grid.map(({ songId }, index) => ({
+    index, songId, plays: counts.get(songId) ?? 0, ago: queue.length - 1 - queue.lastIndexOf(songId),
+  }));
+  // Two or three on a long card, varying with the card rather than the result.
+  const target = kind === 'line' ? 1 : 2 + grid.reduce((n, s) => n + s.songId, 0) % 2;
+  candidates.sort((a, b) => Number(a.ago < 5) - Number(b.ago < 5) || a.plays - b.plays || b.ago - a.ago || a.songId - b.songId);
+  for (const { index, ago } of candidates) {
+    if (chosen.length >= target) break;
+    if (chosen.length && (ago < 5 || chosen.some((i) => Math.abs(i - index) < 3))) continue;
+    chosen.push(index);
+  }
+  return chosen.sort((a, b) => a - b);
 }
 
 export function computeCheck({ allCards, cardId, kind, cardType, side = 1, cardsInPlay, queue, position }: CheckInput): CheckResult {
@@ -153,6 +169,6 @@ export function computeCheck({ allCards, cardId, kind, cardType, side = 1, cards
  * sank the card); a Line's or Bingo's missing one too, its tape breaking; a standing Check's song that hasn't landed a
  * knock. */
 export function stepSound(song: CheckSong, kind: WinKind, timing: CheckTiming): { sound: StepSound; durationSec: number } {
-  const sound: StepSound = song.landed ? 'snippet' : kind === 'standing' ? 'still' : 'miss';
+  const sound: StepSound = kind === 'standing' ? (song.landed ? 'miss' : 'still') : song.landed ? 'snippet' : 'miss';
   return { sound, durationSec: sound === 'snippet' ? timing.stepSec : sound === 'still' ? timing.stillSec : timing.missSec };
 }

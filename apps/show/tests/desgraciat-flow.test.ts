@@ -97,12 +97,16 @@ test('standing claims: the last card passes all 12, a fallen one stops on the so
   assert.equal(first.kind, 'standing');
   assert.equal(first.outcome, 'fallen');
   assert.equal(first.row, null);
-  // Its reveals: a knock for each song still not heard, then the one that sank it, its snippet as the proof.
+  assert.equal(first.total, 12, 'a fallen card gives no early hint about where the ✗ lies');
+  // Its reveals: a knock for each song still not heard, then the same buildup and buzzer as a Line miss.
   const out = h.pressCue(h.show.claims[0].claimId);
-  const reveals = out.flatMap((e) => (e.type === 'checkReveal' ? [e.step] : []));
-  assert.equal(reveals.length, first.total);
+  const reveals = out.flatMap((e) => (e.type === 'checkReveal' && !e.step.suspense ? [e.step] : []));
+  assert.equal(reveals.length, h.show.claims[0].revealUntil! + 1);
+  assert.ok(first.suspenseIndices?.includes(reveals.length - 1));
+  assert.ok(out.some((e) => e.type === 'checkReveal' && e.step.suspense && e.step.sound === 'miss'));
+  assert.equal(out.filter((e) => e.type === 'sfx' && e.name === 'buzzer').length, 1);
   assert.equal(reveals.at(-1)?.landed, true);
-  assert.deepEqual(reveals.map((s) => s.sound), [...reveals.slice(0, -1).map(() => 'still'), 'snippet']);
+  assert.deepEqual(reveals.map((s) => s.sound), [...reveals.slice(0, -1).map(() => 'still'), 'miss']);
   assert.ok(reveals.slice(0, -1).every((s) => !s.landed && s.durationSec === FLOW.check.stillSec), 'a quick knock for each song still not heard');
   assert.equal(h.show.claims[0].status, 'invalid', 'its cue: the fail moment');
 

@@ -2,7 +2,7 @@
 // here instead of keeping their own constants; tests may pass overrides where a function takes `config`.
 // (Recipe-internal shapes, such as riser frequencies, still live next to each recipe in plan/recipes.ts.)
 // The numbers the remotes share (Pace limits and presets, sound names) come from @quina/protocol.
-import { BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
+import { CHECK_SUSPENSE_MS, BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
 import type { PhaseName, StingerName, ThrowSong } from '@quina/protocol';
 
 export type { PhaseName } from '@quina/protocol';
@@ -890,21 +890,13 @@ export const FLOW = Object.freeze({
     /** A press's reveal sounds this far ahead, so the sound and every screen meet (ADR 0002). */
     revealLeadSec: 0.08,
     flashSec: 0.08,
-    tensionSec: 0.88,
+    tensionSec: CHECK_SUSPENSE_MS / 1000,
     /** A ✓ reveal's pace (an automatic reveal comes this long, plus `gapSec`, after it; the screens' "playing" mark).
      * Its sound runs on: the landed song from its hook's pickup until the next reveal, a step back or the cue. */
     stepSec: 2.5,
-    /** A ✗ reveal's pace, as a ✓'s: the screens stamp its mark as its tape breaks (`missBreakAfterSec`), and under auto
-     * the cue comes this long plus `gapSec` after it. Its song runs on, broken, until the cue, a step back or the end. */
-    missSec: 2.5,
-    /** A ✗ plays its song like a ✓, at the same level; this long after the reveal the tape breaks (`brokenTape`). */
-    missBreakAfterSec: 2,
-    /** The ✗'s broken tape (audio/fx/broken-tape.ts): at its onset (`onsetSec`) the tape groans down `groanSemitones`
-     * and back to speed (a growing delay: the speed overall never changes), then stays worn out: a slow wow
-     * (±`wowDepthSec` of delay at `wowHz`, about ±12 cents) and a little flutter, muffled (low-passed; the high-pass
-     * only below the bass, which carries the level), a little saturated, then trimmed by `makeupDb` (the saturation's
-     * small-signal gain less the low-pass's loss) so it plays as loud as a ✓: on 12 test songs −0.8 to +1.0 dB, and
-     * 8 dB less bright on average. Sad, not harsh: it must bear 10–30 s of looping. */
+    /** How long auto leaves the red mark and buzzer before the failure cue. */
+    missSec: 1.2,
+    /** Broken tape is only used in the technician's sound test. */
     brokenTape: Object.freeze({
       onsetSec: 0.6,
       groanSemitones: 2,

@@ -11,7 +11,7 @@ import type { Effect, EffectOf, EffectType, Env, FanfareMood, HoldMusicPick } fr
 import { bestHook } from '../engine/src/plan/hooks.ts';
 import type { Hook } from '../engine/src/analysis.ts';
 import { repeatSeam } from '../engine/src/plan/repeat.ts';
-import { suspenseStep } from '../engine/src/game/check.ts';
+import { suspenseSteps } from '../engine/src/game/check.ts';
 import { winningMusic } from '../engine/src/audio/celebration.ts';
 import { FakeAudioBuffer, fakeDecodingContext } from './support/fake-audio.ts';
 import { setup, songs, allCards, analyses, type Harness } from './support/harness.ts';
@@ -193,9 +193,9 @@ test('suspense favours a rare earlier song and never hints at a miss', () => {
   const counts = new Map(QUEUE.map((id) => [id, 4]));
   counts.set(QUEUE[2], 2);
   counts.set(QUEUE[13], 1);
-  assert.equal(suspenseStep(result, QUEUE.slice(0, 14), counts), 2);
+  assert.ok(suspenseSteps(result, 'bingo', QUEUE.slice(0, 14), counts).includes(2));
   const miss = { ...result, steps: [{ songId: QUEUE[0], landed: false }], revealUntil: 0 };
-  assert.equal(suspenseStep(miss, QUEUE.slice(0, 14), counts), null);
+  assert.deepEqual(suspenseSteps(miss, 'bingo', QUEUE.slice(0, 14), counts), [0]);
 });
 
 test('the game journal restores both music choices, automatic Parlem and the remote assignment', () => {
@@ -216,8 +216,8 @@ test('spoken checks return to Parlem between hooks and use Correcte once per rev
   const reveal = (step: number) => h.send('checkNext', { claimId: 'cl-1', step });
   const first = reveal(0);
   assert.equal(h.show.checkParlem, false);
-  assert.deepEqual(sfxNames(first), [], 'suspense is visual only');
-  const played = h.advance(4);
+  assert.deepEqual(sfxNames(first), [], 'a heartbeat gives no result before it resolves');
+  const played = h.advance(4.5);
   assert.equal(h.show.checkParlem, true);
   assert.deepEqual(sfxNames(played), ['correct']);
   assert.equal(find(played, 'sfx')?.at, find(first, 'checkReveal')?.step.at);
@@ -259,7 +259,7 @@ test('celebration can use the last song spoken even when another landing complet
   h.send('setGame', { lineMusic: 'lastReveal', bingoMusic: 'victory' });
   landSongs(h, 4);
   h.send('claim', { cardId: card.id });
-  for (let step = 0; step <= 4; step++) h.send('checkNext', { claimId: 'cl-1', step });
+  pressToCue(h, 'cl-1');
   h.throughPlaque();
   const c = h.show.celebration;
   assert.equal(c?.winningSongId, rows[0][0]);
@@ -308,6 +308,7 @@ test('a whole round: Line claimed, revealed press by press, cued and celebrated;
   assert.equal(revealed.step.atMs + revealed.step.durationMs, h.env.toEpochMs(reveal.step.at), 'the projector and the audio share the time');
   // Two consoles and the Wii pressing at once reveal once.
   assert.deepEqual(h.send('checkNext', { claimId: 'cl-1', step: 0 }).filter((e) => e.type === 'checkReveal' || e.type === 'reject'), []);
+  h.advance(2); // let the heartbeat resolve
   for (let k = 1; k < 4; k++) h.send('checkNext', { claimId: 'cl-1', step: k });
   assert.equal(h.show.check?.info.revealed.length, 4);
   assert.equal(h.show.claims[0].cueNext, true, 'every song revealed: the next press is the cue');
@@ -415,10 +416,11 @@ test('an invalid Claim: its reveals stop at the first ✗, its cue is the fail m
   const out = h.pressCue(claim.claimId);
   assert.equal(emitted(out, 'check.revealed').length, until + 1, 'no reveal after the first ✗');
   const reveals = all(out, 'checkReveal');
-  assert.equal(reveals.at(-1)?.step.sound, 'miss', 'the ✗: its song, its tape breaking');
+  assert.equal(reveals.at(-1)?.step.sound, 'miss', 'the ✗: only the buzzer after a heartbeat');
   assert.equal(reveals.at(-1)?.step.durationSec, FLOW.check.missSec);
-  if (reveals.length > 1) assert.equal(reveals.at(-2)?.nextSongId, reveals.at(-1)?.step.songId, "the ✗'s song is decoded meanwhile too");
-  assert.ok(find(out, 'cancelCheck'), 'the cue fades the broken song out under the fanfare');
+  assert.equal(reveals.at(-2)?.step.suspense, true);
+  assert.equal(reveals.at(-2)?.nextSongId, null, 'no prefetch for an incorrect song');
+  assert.ok(find(out, 'cancelCheck'), 'the cue cleans up the reveal before the fanfare');
   assert.deepEqual(emitted(out, 'check.cue').map((e) => e.cue), ['fail']);
   assert.deepEqual(sfxNames(out), ['buzzer', FLOW.failureFanfare]);
   const [buzzer, failure] = all(out, 'sfx');
@@ -1217,7 +1219,10 @@ test('Enrere inside a Check (D127, D134): one step back a press, the previous so
   const h = flow();
   landSongs(h, 4);
   h.send('claim', { cardId: card.id });
-  for (let k = 0; k < 3; k++) h.send('checkNext', { claimId: 'cl-1', step: k });
+  for (let k = 0; k < 3; k++) {
+    h.send('checkNext', { claimId: 'cl-1', step: k });
+    h.advance(2);
+  }
   h.send('checkAuto', { on: true });
   assert.equal(h.show.snapshot().check?.auto, true);
   const back = h.send('checkBack', { claimId: 'cl-1', step: 2 });
@@ -1280,6 +1285,7 @@ test('«Seguides» never stalls: a Check that waits for a press has it off, so �
   h.send('pause', { on: false });
   assert.deepEqual([h.show.snapshot().check?.auto, h.show.snapshot().checkParlem], [false, true]);
   const revealed = h.show.check!.info.revealed.length;
+  h.advance(2); // the resumed heartbeat resolves, auto stays off
   assert.equal(press().cmd, 'checkNext');
   h.send(press().cmd, press().args);
   assert.equal(h.show.check?.info.revealed.length, revealed + 1, 'the tap revealed');
@@ -1449,7 +1455,7 @@ test('Pausa saves what plays and resumes it where it was, under Parlem (D128, D1
   assert.deepEqual(rejected(c.send('checkNext', { claimId: 'cl-1', step: 1 })), ['wrongScene']);
   const resumed = c.send('pause', { on: false });
   assert.equal(find(resumed, 'resumePlayback')?.discard, false, 'it resumes with the rest');
-  assert.ok(!find(resumed, 'checkReveal'), 'nothing is revealed again');
+  assert.ok(find(resumed, 'checkReveal')?.step.suspense, 'the interrupted heartbeat resumes without stamping or playing a song');
   assert.deepEqual(find(resumed, 'checkDuck'), { type: 'checkDuck', on: true }, 'the music under the Check goes back down');
   assert.equal(c.show.check?.info.revealed.length, 1);
   // Panic during a Check's Pausa: the Check ends and nothing saved comes back.
@@ -1768,6 +1774,7 @@ test('the music under a Check goes far down from its first reveal until the cue'
   assert.deepEqual(find(h.send('checkNext', { claimId: 'cl-1', step: 0 }), 'checkDuck'), { type: 'checkDuck', on: true });
   const reveal = find(h.log, 'checkReveal');
   assert.ok(reveal && Math.abs(reveal.step.at - (h.clock.t + FLOW.check.revealLeadSec + h.show.check!.info.revealed[0].durationMs / 1000)) < 1e-9, 'just ahead of the press');
+  h.advance(2);
   for (let k = 1; k < 4; k++) assert.ok(!find(h.send('checkNext', { claimId: 'cl-1', step: k }), 'checkDuck'), 'once');
   const cue = h.send('checkNext', { claimId: 'cl-1', step: 4 });
   assert.ok(!find(cue, 'cancelCheck'), 'the last card\'s plaque: its song plays on under it');
@@ -2033,4 +2040,54 @@ test("A Spin out of a Line's Celebration on the victory track, cancelled by Parl
   assert.deepEqual(ws.celebrationMusicPlaying, { music: 'winningSong', winningSongId: winning, track: null });
   const sound = nowLine(ws, 'play', null).sound;
   assert.equal(sound.kind === 'song' ? sound.songId : null, winning);
+});
+
+test('the first heartbeat hides an early miss as long as a hit, then stamps once and waits for a separate cue', () => {
+  for (const good of [true, false]) {
+    const h = flow();
+    landSongs(h, good ? 4 : 3);
+    h.send('claim', { cardId: good ? card.id : loser.id });
+    const first = h.send('checkNext', { claimId: 'cl-1', step: 0 });
+    const heartbeat = find(first, 'checkReveal')!;
+    assert.equal(heartbeat.step.suspense, true);
+    assert.deepEqual(sfxNames(first), []);
+    assert.equal(h.show.check?.info.revealed[0].durationMs, 1550);
+    assert.equal(h.show.claims[0].cueNext, false);
+    assert.deepEqual(sfxNames(h.advance(1.5)), []);
+    assert.equal(h.show.claims[0].cueNext, false);
+    assert.equal(replayJournal(journalOf(h.log)).claims.at(-1)?.revealed ?? 0, 0, 'unresolved marks are never restored as results');
+    const resolve = h.advance(0.2);
+    assert.deepEqual(sfxNames(resolve), [good ? 'correct' : 'buzzer']);
+    assert.equal(find(resolve, 'sfx')?.at, heartbeat.step.at);
+    assert.equal(find(resolve, 'checkReveal')?.step.sound, good ? 'snippet' : 'miss');
+    assert.equal(h.show.claims[0].cueNext, !good);
+    assert.equal(h.show.check?.info.cue, null);
+    assert.deepEqual(sfxNames(h.advance(4)), []);
+    assert.equal(h.show.checkParlem, good, 'only a non-final hook schedules Parlem');
+    assert.equal(replayJournal(journalOf(h.log)).claims.at(-1)?.revealed, 1);
+  }
+});
+
+test('skip, Back and pause cancel stale heartbeat outcomes and keep the presenter in control', () => {
+  const h = flow();
+  landSongs(h, 3);
+  h.send('claim', { cardId: loser.id });
+  const a = (step: number) => h.send('checkNext', { claimId: 'cl-1', step });
+  a(0);
+  h.send('checkBack', { claimId: 'cl-1', step: 0 });
+  assert.deepEqual(sfxNames(h.advance(3)), [], 'Back cancels the unresolved miss');
+  a(0);
+  h.advance(0.4);
+  h.send('pause', { on: true });
+  assert.deepEqual(sfxNames(h.advance(3)), []);
+  const resumed = h.send('pause', { on: false });
+  assert.equal(find(resumed, 'checkReveal')?.step.suspense, true);
+  assert.deepEqual(sfxNames(a(0)), [], 'a duplicate command for the previous step is ignored');
+  const skipped = a(1);
+  assert.deepEqual(sfxNames(skipped), ['buzzer']);
+  assert.equal(h.show.check?.info.revealed[0].durationMs, 0);
+  assert.equal(h.show.claims[0].cueNext, true);
+  assert.equal(h.show.check?.info.cue, null);
+  assert.deepEqual(sfxNames(h.advance(3)), []);
+  assert.deepEqual(sfxNames(a(1)), [FLOW.failureFanfare]);
 });

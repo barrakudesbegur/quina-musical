@@ -85,7 +85,7 @@ import type {
 } from '@quina/protocol';
 import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
-import { suspenseStep, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
+import { suspenseSteps, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
@@ -430,10 +430,8 @@ export interface PrepareBlendEffect {
   beatsPerBar: number;
   tight: boolean;
 }
-/** One revealed song of a Check at `step.at`: the song from its hook's pickup (its snippet, then the full song), playing
- * on until the next reveal, a step back or the Check's end, a ✗'s breaking after FLOW.check.missBreakAfterSec; or a
- * standing Check's knock. A sound still playing from the reveal before stops. `nextSongId`: the next reveal's song when
- * it plays one (not a knock), decoded meanwhile (else null). */
+/** A heartbeat buildup or the resolved reveal. Only a correct non-standing step plays a hook.
+ * A new effect cancels the last sound. Only prefetch the next song when it will actually play. */
 export interface CheckRevealEffect {
   type: 'checkReveal';
   claimId: string;
@@ -529,7 +527,7 @@ export interface IntroMusicEffect {
   fadeSec: number;
   levelDb: number;
 }
-/** The Check's own Parlem (D363, D368): its sounds (the revealed song, a ✗'s broken loop, the knocks) duck to `db`, or
+/** The Check's own Parlem (D363, D368): its sounds (the revealed song or heartbeat, the knocks) duck to `db`, or
  * come back (0). */
 export interface CheckTalkEffect {
   type: 'checkTalk';
@@ -691,7 +689,7 @@ export type EffectOf<T extends EffectType> = Extract<Effect, { type: T }>;
 
 /** The Check on screen (D107): the presenters pace its reveals, and auto reveals in a row. Audio-clock times. */
 export interface CheckRun {
-  suspenseIndex: number | null;
+  buildup: TimedStep | null;
   pendingCorrectAt: number | null;
   talkAt: number | null;
   info: CheckInfo;
@@ -3669,7 +3667,8 @@ export class Show {
       claimId: claim.claimId, cardId: claim.cardId, kind: claim.kind, outcome: result.outcome, row: result.row, otherRows: result.otherRows,
       // The printed card's type: the projector shows it as the Check's first step (and a wrongType fails on it).
       cardType: this.allCards.find((c) => c.id === claim.cardId)?.type ?? null, side: this.round.side,
-      startAtMs: this.env.nowMs(), total: result.steps.length, revealed: [], auto: false, cue: null, reviewing,
+      startAtMs: this.env.nowMs(), total: claim.kind === 'standing' ? result.markedCard.length : result.steps.length, revealed: [], auto: false, cue: null, reviewing,
+      suspenseIndices: suspenseSteps(result, claim.kind, this.queue.slice(0, this.position + 1), this.night.playCounts()),
     };
     // A Claim under review comes back from where it was (D121), and so does a Check a reloaded page left mid-way (1.6):
     // its earlier reveals as marks, no song replayed, the next reveal waiting for a press. Only while the card still
@@ -3681,8 +3680,7 @@ export class Show {
     // Its next press: another reveal, or the cue once the reveals are over (as `reveal` leaves it).
     if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
     this.journalReveals(claim, info.revealed.length);
-    const suspenseIndex = claim.kind === 'standing' ? null : suspenseStep(result, this.queue.slice(0, this.position + 1), this.night.playCounts());
-    this.check = { info, suspenseIndex, talkAt: null, pendingCorrectAt: null, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
+    this.check = { info, buildup: null, talkAt: null, pendingCorrectAt: null, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
     this.waitForPress(this.check);
     if (claim.kind !== 'standing') this.setCheckParlem(true);
     // The music is far down once something is revealed, as it was before the Check left the screen.
@@ -3767,12 +3765,12 @@ export class Show {
     if (step !== run.info.revealed.length) return;
     const claim = this.claims.find((c) => c.claimId === claimId);
     if (!claim) return;
+    if (run.buildup) return this.resolveBuildup(run, this.env.now());
     if (claim.cueNext) this.cue(run, claim, this.passes(claim));
     else this.reveal(run, claim);
   }
 
-  /** Reveal the Check's next song (the song from its hook on, a ✗'s breaking, or the knock), just ahead so sound and
-   * screens meet. */
+  /** Reveal the next song, setting the visual and audio clocks together. A heartbeat starts without its outcome. */
   reveal(run: CheckRun, claim: ClaimInfo) {
     const k = run.info.revealed.length;
     const song = run.songs[k];
@@ -3783,26 +3781,51 @@ export class Show {
     this.resolveCorrect(run, now);
     const start = now + FLOW.check.revealLeadSec;
     const { sound, durationSec } = stepSound(song, claim.kind, FLOW.check);
-    const success = claim.kind !== 'standing' && song.landed;
-    const delay = success ? (k === run.suspenseIndex ? FLOW.check.tensionSec : FLOW.check.flashSec) : 0;
+    const suspense = run.info.suspenseIndices?.includes(k);
+    const delay = suspense ? FLOW.check.tensionSec : FLOW.check.flashSec;
     const at = start + delay;
-    if (success) run.pendingCorrectAt = at;
-    // The red button belongs to the wrong reveal, never to its later failure cue. In the standing round a hit loses.
-    if (claim.kind === 'standing' ? song.landed : !song.landed) this.out.push({ type: 'sfx', name: 'buzzer', volume: 'check', at });
-    // From the first reveal the music goes far down under the sounds (U85: as before, for now).
+    const timed: TimedStep = { ...song, at, transitionAt: start, durationSec, sound, ...(suspense ? { suspense: true } : {}) };
+    if (suspense) run.buildup = timed;
+    else if (sound === 'snippet') run.pendingCorrectAt = at;
     if (k === 0) this.out.push({ type: 'checkDuck', on: true });
-    const next = run.until != null && k < run.until ? run.songs[k + 1] : undefined;
-    const nextSongId = next && stepSound(next, claim.kind, FLOW.check).sound !== 'still' ? next.songId : null;
-    this.out.push({ type: 'checkReveal', claimId: claim.claimId, step: { ...song, at, transitionAt: start, durationSec, sound }, nextSongId });
-    const step: CheckStep = { songId: song.songId, landed: song.landed, atMs: this.env.toEpochMs(start), durationMs: Math.round((delay || durationSec) * 1000) };
+    const step: CheckStep = { songId: song.songId, landed: song.landed, atMs: this.env.toEpochMs(start), durationMs: Math.round(delay * 1000) };
     run.info.revealed.push(step);
-    this.journalReveals(claim, run.info.revealed.length);
+    this.playCheckStep(run, timed);
+    // An interrupted heartbeat isn't a mark. A restart can ask for this song again without giving away the answer.
+    if (!suspense) this.journalReveals(claim, k + 1);
     run.awaitPress = false;
     run.soundEndAt = at + durationSec;
-    claim.cueNext = run.until == null || k >= run.until;
-    run.talkAt = success && !claim.cueNext && !this.checkAutoOn && this.game.checkTalkAuto !== false ? run.soundEndAt : null;
+    const last = run.until == null || k >= run.until;
+    claim.cueNext = !suspense && last;
+    run.talkAt = sound === 'snippet' && !last && !this.checkAutoOn && this.game.checkTalkAuto !== false ? run.soundEndAt : null;
     run.autoAt = this.autoRevealing(run) ? run.soundEndAt + FLOW.check.gapSec : null;
     this.emit({ type: 'check.revealed', claimId: claim.claimId, index: k, step: { ...step } });
+  }
+
+  playCheckStep(run: CheckRun, step: TimedStep) {
+    const index = run.info.revealed.length;
+    const next = run.until != null && index <= run.until ? run.songs[index] : undefined;
+    const nextSongId = next && stepSound(next, run.info.kind, FLOW.check).sound === 'snippet' ? next.songId : null;
+    this.out.push({ type: 'checkReveal', claimId: run.info.claimId, step, nextSongId });
+  }
+
+  /** Natural resolution and a second A do exactly the same thing. This press never also cues or advances. */
+  resolveBuildup(run: CheckRun, now: number) {
+    const pending = run.buildup;
+    if (!pending) return;
+    run.buildup = null;
+    const { songId, landed, durationSec, sound } = pending;
+    const at = Math.min(now, pending.at);
+    const k = run.info.revealed.length;
+    const claim = this.claims.find((c) => c.claimId === run.info.claimId)!;
+    if (at < pending.at) run.info.revealed[k - 1] = { songId, landed, atMs: this.env.toEpochMs(at), durationMs: 0 };
+    this.playCheckStep(run, { songId, landed, durationSec, sound, at });
+    if (sound !== 'still') this.out.push({ type: 'sfx', name: sound === 'miss' ? 'buzzer' : 'correct', volume: 'check', at });
+    this.journalReveals(claim, k);
+    claim.cueNext = !run.info.reviewing && (run.until == null || k > run.until);
+    run.soundEndAt = at + durationSec;
+    if (run.talkAt != null) run.talkAt = run.soundEndAt;
+    if (run.autoAt != null) run.autoAt = run.soundEndAt + FLOW.check.gapSec;
   }
 
   /**
@@ -3825,6 +3848,7 @@ export class Show {
     }
     run.talkAt = null;
     run.pendingCorrectAt = null;
+    run.buildup = null;
     revealed.pop();
     this.journalReveals(claim, revealed.length);
     run.autoOff = true;
@@ -3840,9 +3864,7 @@ export class Show {
     }
     const at = now + FLOW.check.revealLeadSec;
     const { sound, durationSec } = stepSound(prev, claim.kind, FLOW.check);
-    const next = run.songs[step];
-    const nextSongId = next && stepSound(next, claim.kind, FLOW.check).sound !== 'still' ? next.songId : null;
-    this.out.push({ type: 'checkReveal', claimId, step: { ...prev, at, durationSec, sound }, nextSongId });
+    this.playCheckStep(run, { ...prev, at, durationSec, sound });
     run.soundEndAt = at + durationSec;
   }
 
@@ -3879,6 +3901,10 @@ export class Show {
   tickCheck(now: number): boolean {
     const run = this.check;
     if (!run) return false;
+    if (run.buildup && !this.pause && now >= run.buildup.at) {
+      this.resolveBuildup(run, now);
+      return true;
+    }
     if (run.pendingCorrectAt !== null && now >= run.pendingCorrectAt - 0.035) this.resolveCorrect(run, run.pendingCorrectAt);
     if (run.talkAt != null && now >= run.talkAt) {
       run.talkAt = null;
@@ -3982,8 +4008,8 @@ export class Show {
       this.failMusic(this.env.now(), { outSec: FLOW.ownFanfareSec, inSec: FLOW.ownFanfareSec, pick: run.failPick });
       run.failSongPicked = true;
     } else if (!this.pause && !this.current && this.holdMusic && this.bed == null && !this.batch?.celebration) {
-      // A fail song from a fail before plays under the Check (no song, no bed): it goes under the fanfare now, as the
-      // revealed song does, and a newly picked one comes in at the fanfare's end, so nothing but the fanfare plays
+      // A fail song from a fail before plays under the Check (no song, no bed): it goes under the fanfare now, as a
+      // revealed song would, and a newly picked one comes in at the fanfare's end, so nothing but the fanfare plays
       // between them (F72: «a random one should play after the fanfare»). Never in Pausa: the Hold, after it, picks then.
       this.failMusic(Math.max(this.env.now(), run.fanfareEndAt ?? 0), { outSec: FLOW.check.endFadeSec, pick: run.failPick });
       run.failSongPicked = true;
@@ -3992,7 +4018,7 @@ export class Show {
 
   /**
    * The Check's own Parlem (D363, D368): a tap toggles it (`hold {on, duck}`, as on the play screen). It ducks the
-   * Check's sounds (the revealed song, a ✗'s broken loop) and turns «Seguides» off (D368: it stops reveals in a row). It
+   * Check's sounds (the revealed song or heartbeat) and turns «Seguides» off (D368: it stops reveals in a row). It
    * never lands a song and never leaves the Check's Hold: the round's music under the Check stays as it is. Aguanta has
    * nothing to hold in a Check (nothing lands there anyway).
    */
@@ -4038,6 +4064,8 @@ export class Show {
     if (claim.status === 'reviewing') return;
     const run = this.check?.info.claimId === claim.claimId ? this.check : null;
     if (run?.info.cue != null) return this.reject(reqId, 'checkReview', 'invalid', `claim ${claim.claimId} already had its cue`);
+    // A Review interrupts any unsettled heartbeat. Continue will ask for the same song again.
+    if (run?.buildup) this.checkBack(claim.claimId, run.info.revealed.length - 1);
     const atMs = this.env.nowMs();
     claim.status = 'reviewing';
     claim.cueNext = false;
@@ -5050,6 +5078,15 @@ export class Show {
       else if (this.status === 'hold' && this.hold && !this.hold.ducked) this.holdMode(true);
     }
     if (run && run.info.revealed.length && run.info.cue == null) this.out.push({ type: 'checkDuck', on: true });
+    if (run?.buildup) {
+      const d = at - pause.since;
+      const start = run.buildup.transitionAt! + d;
+      run.buildup = { ...run.buildup, transitionAt: start, at: run.buildup.at + d };
+      const mark = run.info.revealed.at(-1)!;
+      run.info.revealed[run.info.revealed.length - 1] = { ...mark, atMs: this.env.toEpochMs(start) };
+      run.soundEndAt = run.buildup.at + run.buildup.durationSec;
+      this.playCheckStep(run, run.buildup);
+    }
     if (this.scene === 'check') {
       // In a Check, its own Parlem comes back on over what resumes (D128, D368), until «Destapa» or the cue.
       this.setCheckParlem(true);
