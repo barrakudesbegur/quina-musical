@@ -74,7 +74,7 @@ export const PLAYER_CONFIG = Object.freeze({
    *  phone) that would freeze the blocks halfway. */
   breakStickersAfterMs: 600,
   scribbleUnderPx: 96,
-  /** The page after the night (`logo-drift`): its endless list of stickers drifts by itself this fast, about one line
+  /** The sponsor lists (`logo-drift`): its endless list of stickers drifts by itself this fast, about one line
    *  every three seconds (the projector's credits roll at 40 px/s on a screen seen from far away); as a finger lifts, or
    *  a fling dies down, it gets there in `easeInMs`, and a finger stops it in `easeOutMs`. */
   endLogos: Object.freeze({ pxPerSec: 24, easeInMs: 1000, easeOutMs: 150 }),

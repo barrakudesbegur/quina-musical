@@ -55,6 +55,8 @@ export const S = {
    *  its two buttons, the camera first. The buttons' names for screen readers add «del cartró» to the words shown. */
   emptyTitle: 'Afegir cartrons',
   emptyScan: 'Escanejar el QR',
+  emptyScanShort: 'Escanejar',
+  emptyWriteShort: 'Número',
   emptyWrite: 'Escriure el número',
   emptyWriteLabel: 'Escriure el número del cartró',
   /** The hint to the card holding the song, off screen (card-hint): its name is spoken, never drawn. */

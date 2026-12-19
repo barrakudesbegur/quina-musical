@@ -143,7 +143,7 @@
     {#if app.home}
       <!-- In a Break, its page instead of the drum and Historial | Cartrons (Q38): no tabs in a Break. -->
       {#if app.breakPage}
-        <BreakPage page={app.breakPage} nowMs={app.cloudNow} sponsors={app.plan?.sponsors ?? []} onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })}>
+        <BreakPage page={app.breakPage} reduced={app.reducedMotion} covered={app.drawers.length > 0} nowMs={app.cloudNow} sponsors={app.plan?.sponsors ?? []} onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })}>
           {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
         </BreakPage>
       {:else if app.scene === 'after'}

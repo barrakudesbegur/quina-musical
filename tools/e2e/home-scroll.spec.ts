@@ -106,3 +106,19 @@ for (const [width, height, ratio] of [
     await context.close();
   });
 }
+
+test('Descans uses the round heading and leaves room for sponsors with no cards', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await page.goto(relay.url + '/player/?demo=breakNoCards');
+  await expect(page.locator('.app-header__round')).toHaveText('Descans');
+  await expect(page.locator('.break__nino')).toHaveCount(0);
+  const sponsors = page.locator('.break__sponsors .sponsor-loop');
+  await expect(sponsors).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await sponsors.evaluate(el => innerHeight - el.getBoundingClientRect().top)).toBeGreaterThan(150);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.locator('.break__sponsors .sponsor-list')).toBeVisible();
+  await expect(sponsors).toHaveCount(0);
+  await page.close();
+});

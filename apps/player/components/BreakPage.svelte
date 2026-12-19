@@ -1,7 +1,6 @@
 <script lang="ts">
   // The phone in a Break (Q38, 3 Dec, the user's (b): "a full screen, well designed, page about the break"), in place of
-  // the drum and Historial | Cartrons, which it hides (no tabs in a Break). Top to bottom: «Descans» with the Break's
-  // nino; the countdown card (the projector's and the console's Break ring, framed and cyan, its arc emptying from the
+  // the drum and Historial | Cartrons, which it hides (no tabs in a Break). Top to bottom: «Descans» in AppHeader; the countdown card (the projector's and the console's Break ring, framed and cyan, its arc emptying from the
   // Break's start to its end, with the minutes left, «Ara» once the time is up; «Següent», the coming round's name, and when it should start, the Break's end that the
   // presenters move); the coming round's card and its price, as the projector's Break (D61); the phone's cards for that
   // round, folded (how many play; opened: which play and which don't); then the sponsors' stickers, every one in the
@@ -18,13 +17,11 @@
   import CardTurn from '../../../packages/ui/components/CardTurn.svelte';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
   import MiniCard from '../../../packages/ui/components/MiniCard.svelte';
-  import Nino from '../../../packages/ui/components/Nino.svelte';
   import PriceTag from '../../../packages/ui/components/PriceTag.svelte';
   import Ring from '../../../packages/ui/components/Ring.svelte';
-  import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
+  import PlayerSponsors from './PlayerSponsors.svelte';
   import type { SponsorLogo } from '../../../packages/ui/components/sponsor-types.ts';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
-  import { ninoFor } from '../../../packages/ui/concepts.ts';
   import { formatClock } from '../../../packages/rules/time.ts';
   import { PLAYER_CONFIG } from '../config.ts';
   import { breakMinutesLeft, breakRingLeft, type BreakPage } from '../logic/break.ts';
@@ -43,6 +40,8 @@
     page,
     nowMs,
     sponsors,
+    reduced = false,
+    covered = false,
     open = false,
     onscan,
     onwrite,
@@ -52,6 +51,8 @@
     /** The cloud's clock (PlayerApp.cloudNow): the ring and the words follow it. */
     nowMs: number;
     sponsors: readonly SponsorLogo[];
+    reduced?: boolean;
+    covered?: boolean;
     /** The cards' disclosure starts open (the design system's page; the app opens it closed). */
     open?: boolean;
     /** The empty state's two pills (no cards): the pad with the camera over it, and the pad. */
@@ -101,12 +102,9 @@
 {/snippet}
 
 <div class="break" bind:this={root} data-anim="break-page" data-testid="break-page">
-  <div class="break__head" style:--i="0">
-    <h2 class="break__title">{page.intro ? page.round.name : S.interval}</h2>
-    <Nino class="break__nino" pose={ninoFor('break', page.round.number)} tilt={5} motion="none" />
-  </div>
-
-  {#if !page.intro}
+  {#if page.intro}
+    <h2 class="break__title" style:--i="0">{page.round.name}</h2>
+  {:else}
     <section class="break__clock" style:--i="1" aria-labelledby="{uid}-next">
       {#if minutes !== undefined}
         <div class="break__ring" data-now={minutes === null || undefined} data-anim="break-minute">
@@ -173,14 +171,14 @@
     </details>
     {#if end}<div class="break__end" style:--i="4">{@render end()}</div>{/if}
   {:else}
-    <div class="break__empty" style:--i="3"><EmptyCards {onscan} {onwrite} /></div>
+    <div class="break__empty" style:--i="3"><EmptyCards compact {onscan} {onwrite} /></div>
   {/if}
 
   {#if sponsors.length && stickers}
     <!-- After the entry (`breakStickersAfterMs`): it fades in on its own, its stickers as their files are read. -->
     <section class="break__sponsors" aria-labelledby="{uid}-sponsors">
       <h3 id="{uid}-sponsors">{S.thanksSponsors}</h3>
-      <SponsorList {sponsors} label={S.thanksSponsors} layout="grid" />
+      <PlayerSponsors {sponsors} label={S.thanksSponsors} {reduced} {covered} />
     </section>
   {/if}
 </div>

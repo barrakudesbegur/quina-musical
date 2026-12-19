@@ -514,10 +514,8 @@
   color: var(--color-text);
 }
 
-/* Before the Game, in a Break and as a round starts, the home screen's big heading already says it (in a Break, the
-   Break page's «Següent» card names the coming round: Q38): the header keeps its title for screen readers only. */
+/* The countdown and the presenters' note take the title's place before play and during an Intro. */
 .player[data-scene='before'] .app-header__title,
-.player[data-scene='interval'] .app-header__title,
 .player[data-scene='roundStart'] .app-header__title {
   position: absolute;
   width: 1px;

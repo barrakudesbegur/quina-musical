@@ -1,5 +1,5 @@
 /*
- * The phone's Break page (BreakPage; Q38, 3 Dec): «Descans» with its nino, the countdown card (the framed cyan Ring,
+ * The phone's Break page (BreakPage; Q38, 3 Dec): «Descans» in the header, the countdown card (the framed cyan Ring,
  * «Següent», the round's name, when it should start), the coming round's card and its price, the phone's cards folded
  * in a disclosure, the sponsors' stickers. The game look's pieces: Londrina only for the big words, the night panel
  * (inked, its top shine, the piece's drop), the gold price tag. Motion (ANIMATIONS.md): `break-page` (the blocks rise in,
@@ -49,27 +49,12 @@
   transition-delay: 0ms;
 }
 
-/* ---- «Descans» and the Break's nino (one per round, NINO_FOR) -------------------------------------------------- */
-.break__head {
-  position: relative;
-  min-height: var(--player-sticker-sm);
-  display: grid;
-  align-items: center;
-}
-
-.break__head > .break__title {
+/* During an Intro the header carries the presenters' note and the page names the round. */
+.break__title {
   margin: 0;
-  padding-right: calc(var(--player-sticker-sm) + var(--space-2));
   font-size: var(--player-text-hero);
   color: var(--color-text-soft);
   text-wrap: balance;
-}
-
-.break__head > .break__nino {
-  --nino-size: calc(var(--player-sticker-sm) * 1.15);
-  position: absolute;
-  top: calc(var(--space-3) * -1);
-  right: 0;
 }
 
 /* ---- the countdown card: the ring at its left, the coming round at its right ---------------------------------- */
@@ -92,7 +77,7 @@
    arc's cyan under it); a 360 px phone keeps it whole beside the round's name. */
 .break__clock > .break__ring {
   display: grid;
-  width: clamp(6.5rem, 30vw, 7.75rem);
+  width: clamp(5.5rem, min(30vw, 14dvh), 7.75rem);
   aspect-ratio: 1;
   margin: 0;
   --ring-value-size: 3.25rem;
@@ -390,11 +375,7 @@
   display: none;
 }
 
-.break__empty > .empty-cards {
-  padding-block: var(--space-4);
-}
-
-.break__sponsors > .sponsor-list {
+.break__sponsors > :is(.sponsor-list, .player-sponsors) {
   margin-top: var(--space-3);
 }
 }

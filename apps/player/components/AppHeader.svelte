@@ -3,7 +3,7 @@
   // Desgraciat"), and Ajustos (D87): the player's cards, sounds, last year's card and "Esborrar dades" live in its drawer.
   // The special rounds show their short names, «Desgraciat» and «Especial», as in Premis's pager (the user, 5 Dec:
   // "there we can use the short name"); the full one stays the heading's text for screen readers, hidden to the eye.
-  // Where the home's own big heading already names the moment (before the Game, a round's start, a Break) the title is
+  // Where the home's own big heading already names the moment (before the Game, a round's start) the title is
   // for screen readers only, and the round name's place says something useful instead (the user, 4 Dec): before the
   // Game the countdown to the plan's start (B5), and during a round's Intro that the presenters are speaking (B11).
   import type { PlayerApp } from '../model.svelte.ts';
@@ -18,7 +18,9 @@
 
 <header class="app-header">
   <h1 class="app-header__title">
-    {#if app.scene === 'before' || app.scene === 'after' || app.focusRound === null}
+    {#if app.scene === 'interval'}
+      <span class="app-header__round">{S.interval}</span>
+    {:else if app.scene === 'before' || app.scene === 'after' || app.focusRound === null}
       {app.plan?.title || S.appTitle}
     {:else}
       {@const round = { number: app.focusRound, kind: app.focusKind }}

@@ -11,7 +11,7 @@
   import { tick } from 'svelte';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
-  import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
+  import PlayerSponsors from './PlayerSponsors.svelte';
   import StickerIcon from '../../../packages/ui/icons/StickerIcon.svelte';
   import { roundPagerTitle } from '../../../packages/ui/plan.ts';
   import { PLAYER_ICONS } from '../actions.ts';
@@ -102,7 +102,7 @@
     {#if page.lockedUntil && sponsors.length}
       <div class="prizes__sponsors" data-anim="prizes-step" data-from={from ?? undefined} bind:this={sponsorsBox}>
         <h3 class="prizes__sponsors-title">{S.prizesSponsors}</h3>
-        <SponsorList {sponsors} label={S.prizesSponsors} />
+        <PlayerSponsors {sponsors} label={S.prizesSponsors} reduced={app.reducedMotion} covered={app.drawers.at(-1)?.kind !== 'info'} />
       </div>
     {/if}
   {/if}

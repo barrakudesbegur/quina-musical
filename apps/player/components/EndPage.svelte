@@ -8,10 +8,8 @@
   // where they are; with reduced motion, the plain list, and the whole page scrolls. Motion: the page fades in as the
   // Break's page does (`break-page`).
   import { onMount } from 'svelte';
-  import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
-  import SponsorLoop from '../../../packages/ui/components/SponsorLoop.svelte';
+  import PlayerSponsors from './PlayerSponsors.svelte';
   import type { SponsorLogo } from '../../../packages/ui/components/sponsor-types.ts';
-  import { PLAYER_CONFIG } from '../config.ts';
   import { homeUi } from '../logic/home-ui.svelte.ts';
   import { S } from '../strings.ts';
 
@@ -59,9 +57,7 @@
 
 <section class="end" data-endless={!reduced || undefined} bind:this={root} aria-labelledby="{uid}-title" data-testid="end-page" style:--end-title-end="{titleEnd}px">
   <h2 class="end__title" id="{uid}-title" bind:this={title}>{S.thanksSponsors}</h2>
-  {#if sponsors.length && reduced}
-    <SponsorList {sponsors} label={S.thanksSponsors} layout="grid" />
-  {:else if sponsors.length && titleEnd > 0}
-    <SponsorLoop {sponsors} label={S.thanksSponsors} drift={PLAYER_CONFIG.endLogos} still={covered} />
+  {#if sponsors.length && (reduced || titleEnd > 0)}
+    <PlayerSponsors {sponsors} label={S.thanksSponsors} {reduced} {covered} fullscreen />
   {/if}
 </section>

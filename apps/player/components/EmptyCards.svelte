@@ -10,13 +10,13 @@
   import { S } from '../strings.ts';
   import './empty-cards.css';
 
-  let { onscan, onwrite }: { onscan: () => void; onwrite: () => void } = $props();
+  let { onscan, onwrite, compact = false }: { compact?: boolean; onscan: () => void; onwrite: () => void } = $props();
 </script>
 
-<div class="empty-cards">
+<div class="empty-cards" data-compact={compact || undefined}>
   <h3 class="empty-cards__title">{S.emptyTitle}</h3>
   <div class="empty-cards__actions">
-    <Button {...PLAYER.emptyScan} class="empty-cards__scan" aria-label={S.qrButton} aria-haspopup="dialog" onclick={onscan} />
-    <Button {...PLAYER.emptyWrite} class="empty-cards__write" aria-label={S.emptyWriteLabel} aria-haspopup="dialog" onclick={onwrite} />
+    <Button {...PLAYER.emptyScan} size={compact ? 's' : PLAYER.emptyScan.size} label={compact ? S.emptyScanShort : PLAYER.emptyScan.label} class="empty-cards__scan" aria-label={S.qrButton} aria-haspopup="dialog" onclick={onscan} />
+    <Button {...PLAYER.emptyWrite} label={compact ? S.emptyWriteShort : PLAYER.emptyWrite.label} class="empty-cards__write" aria-label={S.emptyWriteLabel} aria-haspopup="dialog" onclick={onwrite} />
   </div>
 </div>

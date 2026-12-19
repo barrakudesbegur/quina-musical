@@ -37,6 +37,30 @@
   max-width: 100%;
 }
 
+/* Keep both actions in reach alongside the countdown and sponsors during a Break. */
+.empty-cards[data-compact] {
+  gap: var(--space-3);
+  padding-block: 0;
+}
+
+.empty-cards[data-compact] > .empty-cards__title {
+  font-size: var(--player-text-title);
+}
+
+.empty-cards[data-compact] > .empty-cards__actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.empty-cards[data-compact] .button {
+  --button-label-size: clamp(1.125rem, 5.5cqi, 1.375rem);
+  --button-pad-inline: var(--space-2);
+  --button-icon-size: 1.375rem;
+  --button-head-gap: var(--space-1);
+}
+
 /* ---- centred in the view's free space: under the drum (or its strip) and the switch, above the corners --------- */
 /* The view's own free space, which the home measures for each view at the top of its scroll (AraHome `--ara-room-*`):
    the same in the view shown and in the one a swipe brings in, so an empty state never jumps as a swipe ends (B1).

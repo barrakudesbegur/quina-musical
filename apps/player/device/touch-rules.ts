@@ -23,7 +23,7 @@ export const PLAYER_TOUCH: TouchWiring = {
   ],
   // The body scrolls or drags, the sheet's fixed back, close and footer controls don't. On the home screen
   // a gesture on a card or history row can scroll vertically or swipe between views.
-  scrollers: ':is(.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos, .drawer--any-passat) > .sheet__body, .cards, .tiles, .song-list, .view-switch, .sponsor-loop',
+  scrollers: ':is(.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos, .drawer--any-passat) > .sheet__body, .cards, .tiles, .song-list, .view-switch, .sponsor-loop, .sponsor-sticker',
   deferTouchPress: true,
   // An icon another card has is a label over a disabled radio: the label itself isn't disabled.
   unusable: ':disabled, [aria-disabled="true"], [data-disabled]',

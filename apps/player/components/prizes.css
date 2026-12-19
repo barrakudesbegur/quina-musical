@@ -258,8 +258,9 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 7.5rem;
-  height: 7.5rem;
+  --gift-size: clamp(4rem, 11dvh, 7.5rem);
+  width: var(--gift-size);
+  height: var(--gift-size);
   /* the sticker's ink line, as thick as the title's stroke beside it */
   font-size: 1.625rem;
 }
@@ -278,7 +279,7 @@
   color: var(--color-white);
   font-family: var(--font-display);
   text-transform: uppercase;
-  font-size: 2.75rem;
+  font-size: calc(var(--gift-size) * 0.37);
   font-weight: var(--font-weight-strong);
   line-height: 1;
   -webkit-text-stroke: var(--title-stroke) var(--color-line);
