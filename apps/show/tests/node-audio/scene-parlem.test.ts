@@ -30,7 +30,7 @@ test("a doors track that ends under Parlem hands over to the next one, which pla
     const flight = inFlight(ctx);
     const graph = new AudioGraph(ctx, NODE_GRAPH);
     graph.setVolumes(VOLUME_DEFAULTS, undefined, 0);
-    const doors = new IntervalPlayer(graph, { source: { set: 'breaks', folder: 'breaks', ordered: false }, out: graph.vol.doors });
+    const doors = new IntervalPlayer(graph, { set: 'breaks', out: graph.vol.doors });
     await doors.prepare();
     // The order of a player that has no Game yet (seed 0): its first track, so the next is another in the same cycle.
     const first = doors.tracks[trackAt(doors.tracks.length, 0, 0)];

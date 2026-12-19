@@ -11,6 +11,7 @@
 //     (low-pass up), while the outgoing music thins (high-pass up). With tempos apart, only its pickup plays
 //     before the one, and its low-pass keeps opening for two of its bars after it, under the echo.
 // Nothing is ever silent: the outgoing music plays dry until the one, and the incoming track is up by then.
+import type { MusicSet } from '@quina/protocol';
 import { INTERVAL } from '../config.ts';
 import { mixSeed, mod, seededRandom } from '../rng.ts';
 import type { IntervalTrack } from './tracks.ts';
@@ -18,6 +19,14 @@ import type { IntervalTrack } from './tracks.ts';
 type IntervalConfig = typeof INTERVAL;
 
 // ---------------------------------------------------------------------------------------------- the order
+/**
+ * The playlist names both the prepared folder and the game's journal cursor. Closing has a separate mixer
+ * channel and local back history, but continues the same shuffle that started at doors.
+ */
+export function musicPlaylist(set: MusicSet): 'breaks' | 'pausa' {
+  return set === 'end' ? 'breaks' : set;
+}
+
 /** A 32-bit seed from a Game id (FNV-1a), so a Game always gets the same order, also after a reload. */
 export function gameSeed(gameId: string): number {
   let h = 0x811c9dc5;

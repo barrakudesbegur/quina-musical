@@ -1,7 +1,7 @@
 // A music set on the audio graph (D129): the breaks' between rounds and the end's after the Game, on their sliders
 // into graph.intervalBus (under the music, so the Hold duck, a Check and a build's high-pass treat it like the
 // songs), and Pausa's on its own slider. Each set is a folder of tools/prep/interval.py's output. It plays the
-// Game's shuffled order (interval/plan.ts), or the playlist's order for the end, and carries out every handover the
+// Game's shuffled order (interval/plan.ts) and carries out every handover the
 // plan describes:
 //   - from the music playing when it starts (the victory track, Hold music, the Winning song: a Handoff),
 //     which echoes out on its own downbeat while the first track comes in on that downbeat, so the end of a round
@@ -20,6 +20,7 @@ import { INTERVAL } from '../config.ts';
 import { checkIntervalTrack, intervalCoverUrl, intervalSlugs, type IntervalTrack } from '../interval/tracks.ts';
 import {
   gameSeed,
+  musicPlaylist,
   naturalHandoverSec,
   planHandover,
   trackAt,
@@ -96,13 +97,6 @@ interface Pending {
 
 const dbToGain = (db: number) => 10 ** (db / 20);
 
-/** Which set a player plays: its folder under data/interval/ (and /intervalaudio/), and whether in the playlist's order. */
-export interface IntervalSet {
-  set: MusicSet;
-  folder: string;
-  ordered: boolean;
-}
-
 /** The track Pausa took off (D128): it comes back from `posSec`, in the run it played in (what «back» goes to). */
 export interface SuspendedInterval {
   track: IntervalTrack;
@@ -143,13 +137,13 @@ export class IntervalPlayer {
   private styleTurn = 0;
   private readonly dying: { voice: Voice; at: number }[] = [];
 
-  readonly source: IntervalSet;
+  private readonly folder: string;
 
   /** `out`: the set's slider (graph.vol.breaks, .end, .pausa, or the doors'). */
-  constructor(graph: AudioGraph, { source, out }: { source: IntervalSet; out: AudioNode }) {
+  constructor(graph: AudioGraph, { set, out }: { set: MusicSet; out: AudioNode }) {
     this.graph = graph;
     this.ctx = graph.ctx;
-    this.source = source;
+    this.folder = musicPlaylist(set);
     this.level = this.ctx.createGain();
     this.level.gain.value = dbToGain(INTERVAL.volumeDb);
     this.level.connect(out);
@@ -158,7 +152,7 @@ export class IntervalPlayer {
   /** Read the set's index.json and every track's JSON (tools/prep/interval.py); a track that fails its check is left out. */
   prepare(): Promise<void> {
     this.ready ??= (async () => {
-      const folder = encodeURIComponent(this.source.folder);
+      const folder = encodeURIComponent(this.folder);
       try {
         const index: unknown = await (await fetch(`/data/interval/${folder}/index.json`, { cache: 'no-store' })).json();
         for (const slug of intervalSlugs(index)) {
@@ -368,11 +362,8 @@ export class IntervalPlayer {
     return true;
   }
 
-  /** The track at a place in the order. The end's set plays the playlist's order, so the first song after the close is
-   *  the planned one (D129); the others the Game's shuffled order. */
   private trackOf(cursor: number): IntervalTrack {
-    const count = this.tracks.length;
-    return this.tracks[this.source.ordered ? cursor % count : trackAt(count, this.seed, cursor)];
+    return this.tracks[trackAt(this.tracks.length, this.seed, cursor)];
   }
 
   /** The next track of the order that can play (a track whose audio failed to load is passed over). */
@@ -477,7 +468,7 @@ export class IntervalPlayer {
     if (!track || !this.onTrack) return;
     const count = this.tracks.length;
     const previous = this.previousCursor(voice.cursor) !== null;
-    this.onTrack({ title: track.title, artist: track.artist, index: (voice.cursor % count) + 1, count, cover: intervalCoverUrl(this.source.folder, track), previous, place: voice.cursor }, at);
+    this.onTrack({ title: track.title, artist: track.artist, index: (voice.cursor % count) + 1, count, cover: intervalCoverUrl(this.folder, track), previous, place: voice.cursor }, at);
   }
 
   // ---------------------------------------------------------------------------------------------- voices
@@ -580,7 +571,7 @@ export class IntervalPlayer {
     let promise = this.buffers.get(track.slug);
     if (!promise) {
       promise = (async () => {
-        const response = await fetch(`/intervalaudio/${encodeURIComponent(this.source.folder)}/${encodeURIComponent(track.slug)}.flac`);
+        const response = await fetch(`/intervalaudio/${encodeURIComponent(this.folder)}/${encodeURIComponent(track.slug)}.flac`);
         if (!response.ok) throw new Error(`interval audio ${track.slug}: HTTP ${response.status}`);
         const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
         this.decoded.set(track.slug, buffer);

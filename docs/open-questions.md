@@ -19,8 +19,7 @@ A projector screen opened from the cloud on another computer: its address (the s
 - (a) No login: it shows only what the big screen shows, never the Queue (the setup session's and the orchestrator's recommendation).
 - (b) Behind the organizers' login, like the Console.
 
-### U97, U99 · Music for each moment (D129)
-- **U97 · The doors and the end:** (a) for now the pop playlist for the doors, the breaks and the end, until each gets its own (the end in that playlist's order); (b) give the playlists now.
+### U99 · Music for each moment (D129)
 - **U99 · The intro music's span:** (a) from the round's intro until its first song lands, over the Shuffle; (b) only the intro. Rounds without a choice use (a) Parasail Minigame, or (b) the Pausa music.
 
 ### U136 · The corn-seed storm during the last round's play

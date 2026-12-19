@@ -64,7 +64,7 @@ or C), the chime's level (keep +12 dB or go to +9), Descans's cut songs, and com
   (`CHIME.fadeSec`). The chime is +12 dB at load (audio/chime-level.ts, a 2 ms look-ahead limiter whose peak puts
   «Campaneta» 150% at the −1 dBFS ceiling). Its hits were 7.5 dB under a full song and are now 2.1 dB over it. Nobody
   has heard it yet (pick 2). The renders are in the scratchpad's a-measure/.
-- **B, Descans:** the doors and every Break share one shuffled order for the night. It is journaled as `music.track`
+- **B, Descans:** doors, every Break and closing share one shuffled order for the night. It is journaled as `music.track`
   `{set, place}` (`GameRecord.musicNext`), so a restart or a replacement laptop goes on from it; Pausa works the same.
   The old cursor in local storage is gone. Cause: the doors played the Descans set from the same seed on their own
   counter, so every Break replayed them. In a simulation of the 2026 plan: 20 distinct songs a night (19 twice) before,

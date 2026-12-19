@@ -573,9 +573,22 @@ test("7 Dec 2026: one order of each set for the night: the doors and every Break
   const record = replayJournal(journalOf(h.log));
   assert.deepEqual([record.musicNext, h.show.record().musicNext], [{ breaks: 4, pausa: 1 }, { breaks: 4, pausa: 1 }]);
   const again = setup({ shuffled: false, seed: 4, settings: { autoAdvance: false }, restore: record });
-  assert.deepEqual([again.show.musicPlace('breaks'), again.show.musicPlace('pausa'), again.show.musicPlace('end')], [4, 1, 0]);
+  assert.deepEqual([again.show.musicPlace('breaks'), again.show.musicPlace('pausa'), again.show.musicPlace('end')], [4, 1, 4]);
   // Its click (the page's unlock) puts the Break's music back: on from the furthest Descans track.
   assert.equal(find(again.send('unlock'), 'intervalMusic')?.place, 4);
+
+  const close = find(again.send('endGame'), 'intervalMusic');
+  assert.deepEqual([close?.set, close?.place], ['end', 4], 'the closing slider takes the next shuffled track');
+  again.log.push(...again.show.intervalTrack(track(4, false), again.clock.t, 'end'));
+  again.log.push(...again.show.intervalTrack(track(5, true), again.clock.t, 'end'));
+  again.send('intervalBack');
+  again.log.push(...again.show.intervalTrack(track(4, false), again.clock.t, 'end'));
+  assert.equal(again.show.snapshot().intervalMusic?.set, 'end');
+  const saved = replayJournal([...journalOf(h.log), ...journalOf(again.log)]);
+  assert.deepEqual(saved.musicNext, { breaks: 6, pausa: 1 }, 'closing shares progress, even after going back');
+  const resumed = setup({ shuffled: false, seed: 4, restore: saved });
+  const next = find(resumed.send('unlock'), 'intervalMusic');
+  assert.deepEqual([next?.set, next?.place, resumed.show.musicPlace('breaks')], ['end', 6, 6]);
 });
 
 test("D228: a break playing Pausa's set names its track (the console's «Ara sona» and «Salta la cançó»); Pausa over it and out of it keeps naming what plays", () => {

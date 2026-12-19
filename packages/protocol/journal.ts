@@ -267,7 +267,8 @@ export interface IntervalEndEntry extends EntryBase {
  * A music set's track came in further along its order than any before it in this Game: `place` is its place in the
  * Game's order of that set (the engine's interval/plan.ts `trackAt`, from the Game's seed), so a resumed Game, on this
  * laptop or another, goes on with the tracks not played yet (the user, 7 Dec 2026: "the same song doesnt play again
- * until all other played, among all breaks"). The doors' music is the breaks' set (D366), so it counts there.
+ * until all other played, among all breaks"). Doors, breaks and closing all advance `breaks`. Older journals used `end` for a
+ * separate ordered playlist.
  */
 export interface MusicTrackEntry extends EntryBase {
   kind: 'music.track';

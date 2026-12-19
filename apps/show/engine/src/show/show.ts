@@ -95,6 +95,7 @@ import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { tempoMatch } from '../plan/tempo.ts';
 import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, autoPaceSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
 import { NightLearner, nightWalk, nextSteer, steerToTarget, steerBreakSec, steerFactor, steerStepPerSong, type NightArgs, type NightBreak, type NightNow, type NightRound, type NightWalk } from '../plan/night.ts';
+import { musicPlaylist } from '../interval/plan.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
@@ -1030,8 +1031,8 @@ export class Show {
   scene: ShowScene = 'before';
   /** The journal time of the last scene change (0: none yet). */
   sceneSinceMs = 0;
-  /** Each music set's order, as far as it has got this Game (the journal's `music.track`, GameRecord.musicNext). The doors'
-   * music counts as the breaks' set (D366): one order for the doors and every Break. */
+  /** Each music set's order, as far as it has got this Game (the journal's `music.track`, GameRecord.musicNext). Doors, breaks
+   * and closing use one cursor. Older journals' separate ordered closing entries do not advance the shuffle. */
   musicNext: Partial<Record<MusicSet, number>> = {};
   /** Pausa, and when it started (audio clock). */
   pause: { sinceMs: number; since: number } | null = null;
@@ -4596,8 +4597,9 @@ export class Show {
     // Further along the set's order than any track before it (not one «back» went to): the order goes on after it, in
     // every later run and after a restart. A sound test's tracks never get here.
     if (track.place >= this.musicPlace(set)) {
-      this.musicNext[set] = track.place + 1;
-      this.journal({ kind: 'music.track', set, place: track.place });
+      const playlist = musicPlaylist(set);
+      this.musicNext[playlist] = track.place + 1;
+      this.journal({ kind: 'music.track', set: playlist, place: track.place });
     }
     this.emitState();
     return this.flush();
@@ -4605,7 +4607,7 @@ export class Show {
 
   /** Where a music set's next run starts in the Game's order: one past the furthest track of it that came in this Game. */
   musicPlace(set: MusicSet): number {
-    return this.musicNext[set] ?? 0;
+    return this.musicNext[musicPlaylist(set)] ?? 0;
   }
 
   /**

@@ -3628,3 +3628,7 @@ By the user, 19 Dec. Amends D628. See data/editions/2026.plan.json and apps/play
 ### D648 · A scroll on the phone is silent · 2026-12-19 · Active
 In scrolling lists on the phone, wait for a confirmed touch or pen click before the sound and vibration. This covers the menu, Horari and card tiles, including a finger that rests before it scrolls. A mouse press or a finger on a fixed button still sounds immediately. When the product page opens, the page transition supplies the release.
 By the user, 19 Dec. See packages/ui/ANIMATIONS.md and apps/player/device/touch-rules.ts.
+
+### D649 · Keep the shuffle going at closing · 2026-12-19 · Active
+Doors, every Descans and closing share the shuffled pop playlist throughout one Game. A track advances the journal cursor when it starts playing. Closing continues after the furthest track heard, even after a restart. Its volume control and back button remain local to closing. Pausa keeps its own playlist. Older journal entries for the separate ordered closing playlist do not advance the shuffle.
+By the user, 19 Dec. Resolves U97 and amends D129 and D593. See requirements/show-and-music.md.

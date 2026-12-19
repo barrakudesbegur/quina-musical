@@ -50,7 +50,7 @@ test("a run's tracks: «back» steps back through them to its first, whose repor
   const ctx = new FakeAudioContext(SR);
   // The player reads only its context from the graph, and connects its level to `out`.
   const graph = { ctx } as unknown as AudioGraph;
-  const player = new IntervalPlayer(graph, { source: { set: 'breaks', folder: 'breaks', ordered: false }, out: ctx.createGain() as unknown as AudioNode });
+  const player = new IntervalPlayer(graph, { set: 'breaks', out: ctx.createGain() as unknown as AudioNode });
   const reports: IntervalTrackNow[] = [];
   // The machine's part: where the order goes on from in another run (one past the furthest track that came in).
   let next = 0;
@@ -120,10 +120,10 @@ test("a run's tracks: «back» steps back through them to its first, whose repor
 });
 
 /** A breaks' player on the fake context, the engine's loop, and the machine's part: the place another run starts at. */
-function playerRig(ctx: FakeAudioContext) {
+function playerRig(ctx: FakeAudioContext, set: 'breaks' | 'end' = 'breaks') {
   // The player reads only its context from the graph, and connects its level to `out`.
   const graph = { ctx } as unknown as AudioGraph;
-  const player = new IntervalPlayer(graph, { source: { set: 'breaks', folder: 'breaks', ordered: false }, out: ctx.createGain() as unknown as AudioNode });
+  const player = new IntervalPlayer(graph, { set, out: ctx.createGain() as unknown as AudioNode });
   const reports: IntervalTrackNow[] = [];
   const rig = { player, reports, next: 0 };
   player.onTrack = (track) => {
@@ -148,7 +148,7 @@ async function reportOf(ctx: FakeAudioContext, player: IntervalPlayer, reports: 
   return r;
 }
 
-test("7 Dec 2026: one order over the doors and every Break: no track plays again until every other has, the next pass never opens with the one that just ended, and a restarted engine goes on from the journaled place", async (t) => {
+test("7 Dec 2026: one order over the doors, every Break and closing: no track plays again until every other has, the next pass never opens with the one that just ended, and a restarted engine goes on from the journaled place", async (t) => {
   // The user: "the descans shuffle should be kept during intervals, so the same song doesnt play again until all other
   // played, among all breaks."
   const { restore } = serveSet();
@@ -173,7 +173,7 @@ test("7 Dec 2026: one order over the doors and every Break: no track plays again
   await run(breaks, 2000, 1);
   await run(breaks, 3000, 2);
   // The engine restarts: a fresh player, at the place the journal kept (GameRecord.musicNext).
-  const restarted = playerRig(ctx);
+  const restarted = playerRig(ctx, 'end');
   restarted.next = breaks.next;
   await run(restarted, 4000, 4);
 
