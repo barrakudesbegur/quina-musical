@@ -96,6 +96,7 @@ export const ACTIONS = {
   // and the label «Destapant», its three dots stepping after it (`busy`; checkRevealing).
   checkReveal: { color: colorOf('checkReveal'), pattern: 'stripes', icon: 'eye', label: S.check.big.reveal, note: S.check.big.revealNote, level2: { label: S.check.big.strip, icon: 'fast-forward', wii: WII.revealAuto } },
   checkRevealing: { color: colorOf('checkReveal'), pattern: 'stripes', icon: 'fast-forward', label: S.check.big.revealing, level2: { label: S.check.big.strip, icon: 'fast-forward', wii: WII.revealAuto } },
+  checkResolve: { color: colorOf('checkReveal'), icon: 'pulse', label: S.check.suspenseNow, note: S.check.suspenseNote },
   checkValid: { color: colorOf('claim'), icon: 'check', label: S.check.big.validNext, note: S.check.big.validNextNote },
   checkCelebrate: { color: colorOf('celebration'), icon: 'star', label: S.check.big.celebrate, note: S.check.big.celebrateNote, ring: 'gold' },
   checkFail: { color: colorOf('checkFail'), icon: 'close', label: S.check.big.fail, note: S.check.big.failNote, ring: 'red' },

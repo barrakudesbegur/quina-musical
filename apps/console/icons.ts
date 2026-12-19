@@ -17,6 +17,7 @@ export const CONSOLE_ICONS = {
   stay: 'hand',
   /** Suspens: a drum with its sticks. */
   suspense: 'drum',
+  heartbeat: 'pulse',
   back: 'undo',
   /** Comprovar: the verification rosette. */
   claim: 'rosette',

@@ -2,6 +2,7 @@
 // big button's press (the step it expects), «Enrere», «Revisió manual», «Seguides», and the Review's confirmations.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CHECK_SUSPENSE_MS } from '@quina/protocol';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
@@ -59,6 +60,31 @@ test("the card in private: every song's mark from the start, full once revealed,
   assert.ok(cells204.every((c) => !c.next), 'after the cue nothing is next');
   assert.ok(cells204.every((c) => c.ahead === null), 'after the cue nothing is upcoming');
   assert.deepEqual(checkCells(onScreen('checkWrongType').check, onScreen('checkWrongType').claim, NOW), [], 'a card of another type: no songs');
+});
+
+test('planned heartbeats follow the claimed row and disclose no result, including during an early miss', () => {
+  const { check, claim } = onScreen('checkStarted');
+  assert.ok(claim);
+  const hidden = checkCells({ ...check, suspenseIndices: [1, 3] }, claim, NOW, false);
+  assert.deepEqual(hidden.flatMap((c) => c.suspense === 'planned' ? [c.songId] : []), [62, 20]);
+  assert.ok(hidden.every((c) => c.mark === null && !c.skipped));
+  for (const kind of ['line', 'standing'] as const) {
+    const landed = kind === 'standing';
+    const at = landed ? 0 : 8;
+    const first = { songId: claim.markedCard[at].songId, landed, atMs: NOW, durationMs: CHECK_SUSPENSE_MS };
+    const markedCard = claim.markedCard.map((s, i) => i === at ? { ...s, landed } : s);
+    const c = { ...check, kind, suspenseIndices: [0, 3], revealed: [first] };
+    const row = (time: number, durationMs = CHECK_SUSPENSE_MS) =>
+      checkCells({ ...c, revealed: [{ ...first, durationMs }] }, { ...claim, markedCard, revealUntil: 0 }, time, false).filter((cell) => cell.inCheck);
+    const blind = row(NOW + CHECK_SUSPENSE_MS - 1);
+    assert.deepEqual(blind.slice(0, 4).map((cell) => cell.suspense), ['active', null, null, 'planned']);
+    assert.ok(blind.every((cell) => cell.mark === null && !cell.skipped && !cell.next));
+    for (const done of [row(NOW + CHECK_SUSPENSE_MS), row(NOW, 0)]) {
+      assert.equal(done[0].mark, 'bad');
+      assert.ok(done.every((cell) => !cell.suspense && !cell.next));
+      assert.ok(done.slice(1).every((cell) => cell.skipped));
+    }
+  }
 });
 
 test("D121: a review back on screen after another card's Check: its earlier reveals full marks, none «playing»", () => {

@@ -117,6 +117,11 @@ export type ReviewOutcome = (typeof REVIEW_OUTCOMES)[number];
  */
 export type CheckOutcome = 'complete' | 'incomplete' | 'fellLast' | 'fallen' | 'unknownCard' | 'wrongType';
 export const CHECK_OUTCOMES = ['complete', 'incomplete', 'fellLast', 'fallen', 'unknownCard', 'wrongType'] as const satisfies readonly CheckOutcome[];
+/** The same build-up precedes either mark. Each heartbeat starts this fraction of the way through it,
+ * with a softer second thump a short fixed time later. Shared by the audio and both card displays. */
+export const CHECK_SUSPENSE_MS = 1550;
+export const CHECK_HEARTBEAT = Object.freeze({ first: [0, 0.4, 0.73] as const, secondSec: 0.15 });
+
 /** Whether a card with this Check result may be accepted: `complete`, or `fellLast` for a 'standing' claim. */
 export const isPassingOutcome = (outcome: CheckOutcome | null | undefined, kind: WinKind): boolean =>
   outcome === 'complete' || (outcome === 'fellLast' && kind === 'standing');

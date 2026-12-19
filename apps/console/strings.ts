@@ -466,10 +466,15 @@ export const S = {
     /** The verdict under the card, on a fail: a big ✗ and the word, beside the song that failed it. */
     failed: 'Fallada',
     nextTag: 'Següent',
+    suspense: 'Suspens',
+    suspenseNow: 'Resol ara',
+    suspenseNote: 'Salta el suspens',
     skipped: 'no es destaparà',
     /** A cell's spoken state. */
-    cellLabel: (title: string, mark: 'ok' | 'bad' | null, revealed: boolean, kind: WinKind) =>
-      mark === null ? title : `${title}: ${(mark === 'ok') === (kind !== 'standing') ? CA.landed.toLowerCase() : CA.notLanded.toLowerCase()}${revealed ? ', destapada' : ''}`,
+    cellLabel: (title: string, mark: 'ok' | 'bad' | null, revealed: boolean, kind: WinKind, suspense: 'planned' | 'active' | null = null) => {
+      const song = mark === null ? title : `${title}: ${(mark === 'ok') === (kind !== 'standing') ? CA.landed.toLowerCase() : CA.notLanded.toLowerCase()}${revealed ? ', destapada' : ''}`;
+      return suspense ? `${song}, ${suspense === 'planned' ? 'amb suspens' : 'suspens en curs'}` : song;
+    },
     back: 'Enrere',
     backNote: 'treu una marca',
     discardNote: 'Descarta el cartró',

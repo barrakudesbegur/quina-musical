@@ -12,6 +12,8 @@
   inside the card when they don't fit (console.css › list-fade), the song to reveal next kept in view.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { pulseCheckBadge } from '../../../packages/ui/motion/check-heartbeat.ts';
   import { knownCardTypes } from '../../../packages/ui/data/card-types.ts';
   import type { CheckInfo, ClaimInfo } from '../../../packages/ui/flow.ts';
   import { getConsole } from '../context.ts';
@@ -28,7 +30,7 @@
   import Icon from './Icon.svelte';
 
   /** `of`: this card's place among the claimed ones ("1 de 2"), when there are several. */
-  let { check, claim, visible, preview, onpreview, of = null }: { visible: boolean; preview: boolean; onpreview: (on: boolean) => void; check: CheckInfo; claim: ClaimInfo | null; of?: { n: number; total: number } | null } = $props();
+  let { check, claim, nowMs, visible, preview, onpreview, of = null }: { nowMs: number; visible: boolean; preview: boolean; onpreview: (on: boolean) => void; check: CheckInfo; claim: ClaimInfo | null; of?: { n: number; total: number } | null } = $props();
 
   const model = getConsole();
   const snap = $derived(model.show.state);
@@ -37,8 +39,16 @@
   const roundType = $derived(typeChip(snap?.round.cardType, types, model.plan));
   /** The side's chip, unless it repeats the kind's («Desgraciat» twice: U217 (b)). */
   const side = $derived(sideChip(type, S.check.kind[check.kind]));
-  const cells = $derived(checkCells(check, claim, model.show.now, visible));
+  const cells = $derived(checkCells(check, claim, nowMs, visible));
   let grid = $state<HTMLOListElement>();
+  const showLegend = $derived(cells.some((cell) => cell.suspense !== null));
+  const pulseAt = $derived(!snap?.pause && cells.some((cell) => cell.suspense === 'active') ? check.revealed.at(-1)?.atMs : undefined);
+  // Only attach on a new pulse. The animation then follows the audio without a per-frame Svelte update.
+  $effect(() => {
+    if (!grid || pulseAt === undefined) return;
+    const badge = grid.querySelector<HTMLElement>('[data-suspense="active"] .card-cell__badge');
+    if (badge) return pulseCheckBadge(badge, untrack(() => nowMs) - pulseAt);
+  });
   /** The song to reveal next, else the one playing: kept in view when the songs scroll (at once, no glide). */
   const inView = $derived.by(() => {
     const next = cells.findIndex((cell) => cell.next);
@@ -89,6 +99,9 @@
     <h2 class="check-card__title">{S.check.card(check.cardId)}</h2>
     <Chip class="card-type-chip" color="ink" variant="solid" label={S.check.kind[check.kind]} />
     {#if side}<Chip class="card-type-chip" color="snow" icon={side.special ? 'star' : null} label={side.label} />{/if}
+    {#if showLegend}
+      <span class="check-card__suspense"><span class="check-pulse"><Icon name="heartbeat" alone /></span>{S.check.suspense}</span>
+    {/if}
     {#if of}<span class="check-card__of">{S.check.ofCards(of.n, of.total)}</span>{/if}
     {#if !check.cue && !check.reviewing && (!visible || preview)}
       <Switch class="check-card__peek" size="s" layout="track" icon="eye" label="Veure resultat" checked={preview} onchange={onpreview} />
@@ -110,8 +123,9 @@
           class="check-cell"
           songId={cell.songId}
           title={songTitle}
-          label={S.check.cellLabel(title(cell.songId), cell.mark, cell.revealed, check.kind)}
-          {...cellLook(cellState(cell), { ahead: cell.ahead, nextTag: S.check.nextTag })}
+          label={S.check.cellLabel(title(cell.songId), cell.mark, cell.revealed, check.kind, cell.suspense)}
+          {...cellLook(cellState(cell), { ahead: cell.ahead, nextTag: S.check.nextTag, suspense: cell.suspense === 'active' })}
+          data-suspense={cell.suspense ?? undefined}
           data-in={cell.inCheck || undefined}
           data-mark={cell.mark ?? undefined}
           data-revealed={cell.revealed || undefined}
@@ -119,7 +133,11 @@
           data-next={cell.next || undefined}
           data-skipped={cell.skipped || undefined}
           data-anim="check-step"
-        />
+        >
+          {#if cell.suspense === 'planned'}
+            <span class="check-pulse" aria-hidden="true"><Icon name="heartbeat" alone /></span>
+          {/if}
+        </CardCell>
       {/each}
     </ol>
   {:else if verdict.kind === 'wrongType' && type}

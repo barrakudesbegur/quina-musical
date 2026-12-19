@@ -19,6 +19,7 @@
   Hooks for the end-to-end tests: data-testid="check-board" with data-stage, data-revealed and data-cue.
 -->
 <script lang="ts">
+  import { CHECK_SUSPENSE_MS } from '@quina/protocol';
   import { getConsole } from '../context.ts';
   import {
     batchWinners,
@@ -73,7 +74,9 @@
   const cardKey = $derived(check ? `${check.claimId}@${check.startAtMs}` : null);
   const preview = $derived(cardKey !== null && cardKey === previewKey);
   const last = $derived(check?.revealed.at(-1));
-  const resolving = $derived(!!last && !!check && !check.cue && last.atMs >= check.startAtMs && model.show.now < last.atMs + last.durationMs);
+  const nowMs = $derived(snap?.pause?.sinceMs ?? model.show.now);
+  const resolving = $derived(!!last && !!check && !check.cue && last.atMs >= check.startAtMs && nowMs < last.atMs + last.durationMs);
+  const heartbeat = $derived(resolving && last?.durationMs === CHECK_SUSPENSE_MS);
   const visible = $derived(preview || !!check?.cue || !!check?.reviewing || (phase?.stage === 'cue' && !resolving));
   const next = $derived(check && !resolving ? nextReveal(check, claim, visible) : null);
   const isDefault = $derived(model.defaultAction?.control === 'check');
@@ -160,7 +163,7 @@
     <NowLine />
     {#if showClaims}<ClaimsStrip items={claims.items} {startable} />{/if}
     {#if check}
-      <CheckCard {check} {claim} {of} {visible} {preview} onpreview={(on) => (previewKey = on ? cardKey : null)} />
+      <CheckCard {check} {claim} {of} {nowMs} {visible} {preview} onpreview={(on) => (previewKey = on ? cardKey : null)} />
     {:else}
       <section class="panel check-card check-card--none"><p class="note">{noneNote}</p></section>
     {/if}
@@ -178,7 +181,9 @@
       </div>
       <Button {...ACTIONS.addCandidate} class="check-board__add" disabled={!model.can('claim')} onclick={onclaim} />
 
-      {#if form?.form === 'reveal' || form?.form === 'seguides'}
+      {#if heartbeat && !autoOn}
+        <Button {...asDefault(ACTIONS.checkResolve, isDefault)} class="check-board__go" data-anim="check-pace" disabled={!press || !model.can(press.cmd)} onclick={go} />
+      {:else if form?.form === 'reveal' || form?.form === 'seguides'}
         {@const look = asDefault(autoOn ? ACTIONS.checkRevealing : ACTIONS.checkReveal, isDefault)}
         <TwoLevelButton
           {...look}

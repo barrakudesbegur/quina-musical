@@ -3255,6 +3255,49 @@
   aspect-ratio: 1;
 }
 
+@media (orientation: landscape) and (max-width: 70rem) {
+  .check-board .check-card__head {
+    gap: var(--space-1);
+  }
+  .check-board :is(.check-card__suspense, .check-card__of) {
+    font-size: var(--text-xs);
+  }
+}
+
+.check-card__suspense {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-strong);
+}
+
+.check-pulse {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  aspect-ratio: 1;
+  border: 2px solid var(--color-ink);
+  border-radius: 50%;
+  color: var(--color-ink);
+  background: var(--color-gold);
+}
+
+.check-pulse .icon {
+  width: 76%;
+  height: 76%;
+}
+
+/* Leave both the centre mark and the bottom «Següent» tag clear. */
+.check-cell .check-pulse {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: clamp(1.25rem, 27%, 1.875rem);
+  translate: 12% -12%;
+}
+
 .check-card__peek { margin-inline-start: auto; }
 .check-card__show { align-self: center; }
 
@@ -3310,6 +3353,26 @@
 
   .check-board .check-verdict[data-pass='true'] {
     min-block-size: 3rem;
+  }
+}
+
+/* A short, wide grid (typically a smaller tablet held upright) can use the space beside the covers
+   for titles. Keep the countdown clear of the title and reserve its overhang below the art. */
+@media (min-width: 48rem) {
+  @container (min-width: 39rem) and (min-aspect-ratio: 2 / 1) {
+    .check-board .check-cell {
+      flex-direction: row;
+      text-align: start;
+      gap: var(--space-3);
+      padding-inline: var(--space-1);
+    }
+    .check-board .check-cell .card-cell__art {
+      flex: none;
+      width: min(45%, max(2.25rem, calc((100cqb - 2 * var(--space-2)) / 3 - var(--space-3))));
+    }
+    .check-board .check-cell .card-cell__title {
+      block-size: auto;
+    }
   }
 }
 

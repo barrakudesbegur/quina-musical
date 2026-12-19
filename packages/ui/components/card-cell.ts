@@ -14,8 +14,8 @@ export type CellCover = 'plain' | 'played' | 'upcoming' | 'faded' | 'grey';
 export type CellRingColor = 'green' | 'red' | 'orange' | 'grey';
 /** `running`: dashed and moving round (ANIMATIONS.md › cell-playing); still under reduced motion. */
 export type CellRingStyle = 'solid' | 'dashed' | 'running';
-/** The centred badge's drawing (#75, #76): a disc with a check, a cross or a play icon. */
-export type CellBadge = 'check' | 'close' | 'play';
+/** The centred badge's drawing (#75, #76). */
+export type CellBadge = 'check' | 'close' | 'play' | 'pulse';
 export type CellBadgeColor = 'green' | 'red' | 'orange';
 /** `solid`: the room has seen it; `dashed`: only the presenters know it yet (D108). */
 export type CellBadgeStyle = 'solid' | 'dashed';
@@ -159,7 +159,7 @@ export class CellParts {
     const badge = look.badge ? `${look.badge}:${look.badgeColor ?? ''}:${look.badgeStyle ?? 'solid'}` : null;
     if (badge !== this.shownBadge) {
       this.shownBadge = badge;
-      const outline = this.outlineMarks && look.badge !== 'play';
+      const outline = this.outlineMarks && (look.badge === 'check' || look.badge === 'close');
       this.badge.replaceChildren(...(look.badge ? [iconElement(look.badge, { outline })] : []));
       this.badge.dataset.color = look.badgeColor ?? 'green';
       this.badge.dataset.style = look.badgeStyle ?? 'solid';

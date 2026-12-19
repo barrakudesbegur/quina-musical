@@ -52,6 +52,8 @@ const PLAYING_ON_CARD: CellLook = { cover: 'plain', ring: 'orange', ringStyle: '
 const NEXT: CellLook = { ring: 'orange', ringStyle: 'solid', glow: true, tagColor: 'orange' };
 
 export interface CellExtras {
+  /** The neutral heartbeat before a Check's mark, on the projector and the console. */
+  suspense?: boolean;
   /** The phone: this cell's song is the one playing now (the latest landing). */
   playing?: boolean;
   /** The console: presses until its reveal (1 = next); null when not upcoming. */
@@ -63,6 +65,7 @@ export interface CellExtras {
 /** A cell's look from its state, plus the phone's playing song and the console's count to the reveal (#78). */
 export function cellLook(state: CellState, extras: CellExtras = {}): CellLook {
   const base: CellLook = CELL_LOOKS[state];
+  if (state === 'playing' && extras.suspense) return { ...base, badge: 'pulse', glow: true };
   if (extras.playing && (state === 'marked' || state === 'crossed')) return { ...base, ...PLAYING_ON_CARD };
   const ahead = extras.ahead ?? null;
   if ((state === 'upcomingOk' || state === 'upcomingFail' || state === 'pending') && ahead !== null) {

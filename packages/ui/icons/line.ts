@@ -49,6 +49,7 @@ export const LINE_ICONS = {
   'skip-back': [fill('M19 5L9 12l10 7z'), 'M5 5v14'],
   play: ['M7 4.5l12 7.5-12 7.5z'],
   pause: ['M8 5v14', 'M16 5v14'],
+  pulse: ['M2 12h5l3-9 4.5 18 3-9H22'],
   /** Two play heads: reveal in a row (Seguides). */
   'fast-forward': ['M4 6l7 6-7 6z', 'M13 6l7 6-7 6z'],
   /** Back one step: a hooked arrow (Enrere). */

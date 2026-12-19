@@ -3,7 +3,7 @@
 // the reveals stop (`revealUntil`), the verdict and the warnings. The room sees a song only when a press reveals it,
 // and the result only on the cue. Each press says which step it expects (`checkNext { claimId, step }`), so two
 // presses at once reveal once. Everything here is derived from the engine's snapshot. Pure.
-import { DEFAULT_SIDE, defaultCardType, isPassingOutcome, type CommandFields, type ShowState } from '@quina/protocol';
+import { CHECK_SUSPENSE_MS, DEFAULT_SIDE, defaultCardType, isPassingOutcome, type CommandFields, type ShowState } from '@quina/protocol';
 import { cardTypeLabel, typeSideLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
 import type { CheckInfo, ClaimInfo, FlowFields, WinKind } from '../../../packages/ui/flow.ts';
 import { roundCardType, type GamePlan } from '../../../packages/ui/plan.ts';
@@ -38,6 +38,8 @@ export interface CheckCell {
   /** Revealed, its song playing now (for `durationMs` or until the next reveal, though the song plays on, D314; F25):
    * highlighted (ANIMATIONS.md › check-step, console). */
   playing: boolean;
+  /** A planned heartbeat is never a verdict. The plan is private, but the live pulse is shared. */
+  suspense: 'planned' | 'active' | null;
   /** The next press reveals it («Següent»). */
   next: boolean;
   /** How many presses until it's revealed (1 = the next one, «Següent»; 2, 3… after it), while the Check still
@@ -66,9 +68,11 @@ export function checkCells(check: CheckInfo, claim: ClaimInfo | null, nowMs: num
   const card = claim?.markedCard ?? [];
   const order = new Map(checkedSongs(check, claim).map((s, i) => [s.index, i]));
   const revealed = check.revealed.length;
-  const until = preview ? claim?.revealUntil ?? null : null;
   const last = check.revealed.at(-1);
-  const resolving = !preview && last && last.atMs >= check.startAtMs && nowMs < last.atMs + last.durationMs;
+  const resolving = !preview && check.cue === null && last && last.atMs >= check.startAtMs && nowMs < last.atMs + last.durationMs;
+  // Until the miss resolves, later songs retain their planned badges to avoid giving away where the Check ends.
+  const failed = last && !resolving && stepMark(check.kind, last.landed) === 'bad';
+  const until = preview ? claim?.revealUntil ?? null : failed ? revealed - 1 : null;
   const stillRevealing = !resolving && check.cue === null && (until === null || revealed <= until);
   return card.map((s, index) => {
     const at = order.get(index) ?? null;
@@ -80,6 +84,8 @@ export function checkCells(check: CheckInfo, claim: ClaimInfo | null, nowMs: num
     const next = at === null ? undefined : check.revealed[at + 1];
     const ends = step === undefined ? Infinity : Math.min(step.atMs + step.durationMs, next ? next.atMs : Infinity);
     const heard = step !== undefined && (check.cue !== null || nowMs >= ends || step.atMs < check.startAtMs);
+    const planned = at !== null && check.suspenseIndices?.includes(at) && (until === null || at <= until);
+    const heartbeat = !check.cue && !check.reviewing && !heard && step?.durationMs === CHECK_SUSPENSE_MS;
     return {
       songId: s.songId,
       row: Math.floor(index / COLS),
@@ -88,6 +94,7 @@ export function checkCells(check: CheckInfo, claim: ClaimInfo | null, nowMs: num
       mark: at === null || (!heard && !preview) ? null : stepMark(check.kind, s.landed),
       revealed: heard,
       playing: step !== undefined && !heard,
+      suspense: heartbeat ? 'active' : !check.cue && !step && planned ? 'planned' : null,
       next: at !== null && at === revealed && stillRevealing,
       ahead: at !== null && at >= revealed && stillRevealing && (until === null || at <= until) ? at - revealed + 1 : null,
       skipped: at !== null && until !== null && at > until,

@@ -11,6 +11,8 @@
 // Everything is read from the timestamps (`checkReveal`, `typeReveal`) and the pure rules in model/check.ts.
 // Hooks on the Check's root (`data-testid="check"`): `data-revealed` (how many songs are revealed), `data-cue`
 // (`pass` or `fail` once the cue has played), `data-reviewing` (under review), `data-discarded`.
+import { CHECK_SUSPENSE_MS } from '@quina/protocol';
+import { pulseCheckBadge } from '../../../packages/ui/motion/check-heartbeat.ts';
 import { STAGE } from '../config.ts';
 import {
   checkReveal,
@@ -47,13 +49,14 @@ interface CellNodes {
   shownMark: string | null;
   /** The mark a step back just took off, for its lift-off. */
   liftedMark: string | null;
+  stopPulse?: () => void;
 }
 
 /** A step's look from CardGrid's looks table (D2): its mark as the room sees it (✓ green, ✗ red and grey, centred:
  * #75), the playing song's running ring and play disc (#74, #76); a song replaying after a step back keeps its mark
  * under the running ring. */
-function stepLook(state: StepState, mark: 'ok' | 'bad' | null, replay: boolean): CellLook {
-  const look: CellLook = state === 'playing' ? cellLook('playing') : mark ? cellLook(mark === 'ok' ? 'landed' : 'missed') : cellLook('pending');
+function stepLook(state: StepState, mark: 'ok' | 'bad' | null, replay: boolean, suspense = false): CellLook {
+  const look: CellLook = state === 'playing' ? cellLook('playing', { suspense }) : mark ? cellLook(mark === 'ok' ? 'landed' : 'missed') : cellLook('pending');
   return replay ? { ...look, ring: 'orange', ringStyle: 'running' } : look;
 }
 
@@ -256,7 +259,10 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
       const replay = reveal.replaying === i;
       const next = check.kind !== 'standing' && i === check.steps.length && !check.reviewing && !reveal.result
         && reveal.playing === null && reveal.steps.every((step) => step === 'landed');
-      const key = `${state}:${reveal.result ?? ''}:${replay}:${next}`;
+      // A projector learns only about the heartbeat already playing, never the presenter's plan.
+      const step = check.steps[i];
+      const pulseAt = state === 'playing' && step.durationMs === CHECK_SUSPENSE_MS ? step.atMs : null;
+      const key = `${state}:${reveal.result ?? ''}:${replay}:${next}:${pulseAt ?? ''}`;
       if (this.shown[i] !== key) {
         this.shown[i] = key;
         const mark = stepMark(state);
@@ -264,7 +270,10 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
         nodes.shownMark = mark;
         setData(nodes.root, 'state', state);
         setData(nodes.root, 'mark', mark);
-        nodes.parts.set(nodes.root, next ? cellLook('pending', { ahead: 1, nextTag: 'Següent' }) : stepLook(state, mark, replay));
+        setData(nodes.root, 'suspense', pulseAt === null ? null : 'active');
+        nodes.parts.set(nodes.root, next ? cellLook('pending', { ahead: 1, nextTag: 'Següent' }) : stepLook(state, mark, replay, pulseAt !== null));
+        nodes.stopPulse?.();
+        nodes.stopPulse = pulseAt === null ? undefined : pulseCheckBadge(nodes.parts.badge, nowMs - pulseAt);
         nodes.root.setAttribute('aria-label', `${nodes.cell.title ?? ''} ${state === 'landed' ? STAGE_TEXT.markLabel.landed : state === 'missed' ? STAGE_TEXT.markLabel.missed : ''}`.trim());
       }
       setData(nodes.root, 'replay', replay ? 'true' : null);

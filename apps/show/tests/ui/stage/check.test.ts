@@ -2,7 +2,7 @@
 // timestamps, the result only from the cue, a review, a step back, and the failed result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { CheckInfo, ClaimInfo, ClaimStatus } from '@quina/protocol';
+import { CHECK_SUSPENSE_MS, type CheckInfo, type ClaimInfo, type ClaimStatus } from '@quina/protocol';
 import {
   CARD_ROWS,
   cardTypeBadge,
@@ -69,6 +69,21 @@ test('a revealed song plays from its time, and its mark stamps when the snippet 
   assert.equal(checkReveal(revealOf(steps, 'incomplete'), 12500).result, 'incomplete');
   assert.deepEqual(checkReveal(revealOf(steps, 'incomplete'), 10000).steps, ['landed', 'landed', 'landed', 'missed'], 'at the cue every mark shows');
   assert.deepEqual(checkReveal(revealOf([]), 0), { steps: [], playing: null, replaying: null, result: null });
+});
+
+test('a heartbeat hides both marks up to the shared deadline or an early resolve', () => {
+  for (const landed of [true, false]) {
+    const step = { ...steps[0], landed, durationMs: CHECK_SUSPENSE_MS };
+    const end = step.atMs + step.durationMs;
+    for (const markAt of ['start', 'end'] as const) {
+      const current = revealOf([step]);
+      assert.deepEqual(checkReveal(current, end - 1, markAt), { steps: ['playing'], playing: 0, replaying: null, result: null });
+      const expected = landed ? 'landed' : 'missed';
+      assert.deepEqual(checkReveal(current, end, markAt).steps, [expected]);
+      const skipped = revealOf([{ ...step, durationMs: 0 }]);
+      assert.deepEqual(checkReveal(skipped, step.atMs, markAt).steps, [expected]);
+    }
+  }
 });
 
 test('marking at the start is a setting', () => {

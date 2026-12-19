@@ -153,6 +153,11 @@
   pointer-events: none;
 }
 
+.card-cell__badge[data-icon='pulse'] {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
 .card-cell__badge[hidden] {
   display: none;
 }
