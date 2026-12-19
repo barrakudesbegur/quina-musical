@@ -15,9 +15,9 @@ test('a break (F55): Parlem beside «Llançament» on top, the Efectes pads, «I
   assert.deepEqual([showsTalk(layout), showsStay(layout), showsClaim(layout), showsEffects(layout)], [true, false, false, true]);
 });
 
-test("a round's intro (F56, F59): Enrere only after a Break, Pausa held, the Efectes pads, «Barreja»; no Parlem, Aguanta or Comprovar", () => {
+test("a round's intro (F56, F59): Enrere with a return destination, Pausa held, the Efectes pads, «Barreja»; no Parlem, Aguanta or Comprovar", () => {
   assert.deepEqual(clusterLayout('roundStart', false, null, true, true), { shape: 'intro', back: true, line: null, top: null, big: 'shuffle' });
-  assert.deepEqual(clusterLayout('roundStart', false, null, true, false), { shape: 'intro', back: false, line: null, top: null, big: 'shuffle' }, "round 1's, from the doors: no Enrere");
+  assert.deepEqual(clusterLayout('roundStart', false, null, true, false), { shape: 'intro', back: false, line: null, top: null, big: 'shuffle' }, "a test jump with no previous scene");
   const layout = clusterLayout('roundStart', false, null, true, true);
   assert.deepEqual([showsTalk(layout), showsStay(layout), showsClaim(layout), showsEffects(layout)], [false, false, false, true]);
   // From the fixtures: the intro out of a Break, where the engine takes Enrere back to it (F56).
@@ -36,8 +36,8 @@ test('the end: «Tempesta» alone in the big place, no Throw (D194), no Enrere o
   assert.deepEqual(clusterLayout('after', true), { shape: 'end', back: false, line: null, top: null, big: 'storm' });
 });
 
-test('before the night (D304): «Començar la nit» is the big button, «Llançament» the slim line on top, no Enrere or Comprovar', () => {
-  assert.deepEqual(clusterLayout('before', false), { shape: 'doors', back: false, line: 'throw', top: null, big: 'nightStart' });
+test('before the night (D304): «Començar la nit» is the big button, «Guió de la nit» on top, no Enrere or Comprovar', () => {
+  assert.deepEqual(clusterLayout('before', false), { shape: 'doors', back: false, line: 'script', top: null, big: 'nightStart' });
 });
 
 test("«Tempesta» joins the top row in the night's last round: in play, in its Check (D155) and in its Celebrations (D642)", () => {
@@ -109,7 +109,9 @@ test('every button shown is one the scene rules allow, and Enrere and Comprovar 
     const layout = clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null, flow.intro !== null, flow.intro?.afterBreak === true);
     const shown = shownThrowSongs(layout);
     for (const song of shown) assert.equal(canSend(song, { state, flow, online: true }), true, `${name}: ${song}`);
-    for (const song of ['throw', 'storm'] as const) if (!shown.includes(song)) assert.equal(canSend(song, { state, flow, online: true }), false, `${name}: no ${song}`);
+    // Older consoles can still send a throw before the start. Only offer it at a break.
+    assert.equal(shown.includes('throw'), scene === 'interval', name);
+    if (!shown.includes('storm')) assert.equal(canSend('storm', { state, flow, online: true }), false, `${name}: no storm`);
     if (!layout.back) assert.equal(canSend('back', { state, flow, online: true }), false, `${name}: Enrere can't act`);
     else if (layout.shape === 'intro') assert.equal(canSend('back', { state, flow, online: true }), true, `${name}: Enrere back to the Break`);
     if (!showsClaim(layout)) assert.equal(canSend('claim', { state, flow, online: true }), false, `${name}: Comprovar can't act`);

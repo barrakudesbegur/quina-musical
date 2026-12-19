@@ -5,14 +5,14 @@
 //     night's last round (below). In the night's last round «Tempesta» (the corn-seed storm, D155) joins the top row,
 //     between «Enrere» and «Comprovar» on the play screen and in its Celebration (D642), and between «Enrere» and
 //     «Revisió manual» in its Check (CheckPanel);
-//   - a round's intro, once it's introduced and before its Shuffle (F56, F59): «Enrere» (held, back to the Break; only
-//     when the intro came out of one, the only time the engine takes it there) and, where «Comprovar» was, Pausa held
+//   - a round's intro, once it's introduced and before its Shuffle (F56, F59): «Enrere» (held, back to the doors or
+//     the previous break) and, where «Comprovar» was, Pausa held
 //     (no Parlem there); the Efectes pads where Parlem and Aguanta were; «Barreja» as the big button (F2: the main
-//     action, A's default). Nothing disabled shows: no Comprovar, no Aguanta, no Enrere at round 1's intro;
+//     action, A's default). Nothing disabled shows: no Comprovar, no Aguanta, no Enrere after a test jump;
 //   - a break (D195, F55): Parlem and «Llançament» side by side along the top, as short as each other; the Efectes pads
 //     where Parlem and Aguanta were (no Aguanta: the Break refuses it, D399); «Introducció» is the big button. «Enrere» and
 //     «Comprovar» can't act there (the engine takes no claim and no Enrere in a break);
-//   - the doors (D304): «Llançament» a slim line along the top, Parlem and Aguanta, «Començar la nit» the big button, a
+//   - the doors (D304): «Guió de la nit» a slim line along the top, Parlem and Aguanta, «Començar la nit» the big button, a
 //     tap only (the Wii's A does nothing there: logic/default-action.ts); «Enrere» and «Comprovar» can't act before the
 //     night (nothing has played);
 //   - the end (D194, D199): «Tempesta» alone in the big place, under Parlem and Aguanta; no «Enrere» or «Comprovar»;
@@ -25,16 +25,16 @@ import type { ShowScene, ThrowSong, WinKind } from '@quina/protocol';
  *  - play: [Enrere][Comprovar] / [Parlem][Aguanta] / big;
  *  - intro: [Enrere][Pausa held] / Efectes / big (F59);
  *  - break: [Parlem][«Llançament»], short / Efectes / big (F55);
- *  - doors: «Llançament»'s slim line / [Parlem][Aguanta] / big;
+ *  - doors: «Guió de la nit» / [Parlem][Aguanta] / big;
  *  - end: [Parlem][Aguanta] / big. */
 export type ClusterShape = 'play' | 'intro' | 'break' | 'doors' | 'end';
 
 export interface ClusterLayout {
   shape: ClusterShape;
-  /** «Enrere» at the top left: in play, and at an intro out of a Break (F56). */
+  /** «Enrere» at the top left: in play, and at an intro with a return destination. */
   back: boolean;
-  /** The throw song on top: the doors' slim line, or the Break's beside Parlem; null elsewhere. */
-  line: ThrowSong | null;
+  /** The opening script or the break’s song beside Parlem. */
+  line: 'script' | 'throw' | null;
   /** «Tempesta» in the top row, between «Enrere» and «Comprovar» (the night's last round: D155, D642), or null. */
   top: ThrowSong | null;
   /** The big bottom place: Següent, «Barreja» (a round introduced, F2), «Passa al descans» (a Bingo's Celebration,
@@ -53,12 +53,12 @@ export const showsStay = (layout: ClusterLayout): boolean => layout.shape === 'p
 export const showsEffects = (layout: ClusterLayout): boolean => layout.shape === 'break' || layout.shape === 'intro';
 
 /** `celebration`: the Celebration's kind, in that scene (`flow.celebration.kind`); `introduced`: in a round's start, the
- *  round is introduced and not shuffled yet (`flow.intro`, the scene rules' SceneContext.introduced); `afterBreak`: that
- *  intro came out of a Break (`flow.intro.afterBreak`, SceneContext.introAfterBreak). */
-export function clusterLayout(scene: ShowScene, lastRound: boolean, celebration: WinKind | null = null, introduced = false, afterBreak = false): ClusterLayout {
+ *  round is introduced and not shuffled yet (`flow.intro`, the scene rules' SceneContext.introduced); `canReturn`: the
+ *  intro can go back to the opening or the previous break. */
+export function clusterLayout(scene: ShowScene, lastRound: boolean, celebration: WinKind | null = null, introduced = false, canReturn = false): ClusterLayout {
   switch (scene) {
     case 'before':
-      return { shape: 'doors', back: false, line: 'throw', top: null, big: 'nightStart' };
+      return { shape: 'doors', back: false, line: 'script', top: null, big: 'nightStart' };
     case 'interval':
       return { shape: 'break', back: false, line: 'throw', top: null, big: 'roundIntro' };
     case 'after':
@@ -69,7 +69,7 @@ export function clusterLayout(scene: ShowScene, lastRound: boolean, celebration:
     case 'celebration':
       return { shape: 'play', back: true, line: null, top: lastRound ? 'storm' : null, big: celebration === null || celebration === 'line' ? 'next' : lastRound ? 'nightEnd' : 'interval' };
     case 'roundStart':
-      return introduced ? { shape: 'intro', back: afterBreak, line: null, top: null, big: 'shuffle' } : { shape: 'play', back: true, line: null, top: null, big: 'next' };
+      return introduced ? { shape: 'intro', back: canReturn, line: null, top: null, big: 'shuffle' } : { shape: 'play', back: true, line: null, top: null, big: 'next' };
   }
 }
 

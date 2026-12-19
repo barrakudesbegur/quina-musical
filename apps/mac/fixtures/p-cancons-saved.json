@@ -26,18 +26,7 @@
           }
         }
       },
-      "options": {
-        "title": "Engegar amb opcions…",
-        "enabled": true,
-        "style": "plain",
-        "symbol": null,
-        "action": {
-          "do": "sheet",
-          "sheet": {
-            "sheet": "start"
-          }
-        }
-      }
+      "options": null
     },
     "sidebar": [
       {

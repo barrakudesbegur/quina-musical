@@ -148,6 +148,10 @@
   let menuSpotCards = $state(false);
   let wiiOpen = $state(false);
   let scriptOpen = $state(false);
+  function openScript(): void {
+    menuOpen = false;
+    scriptOpen = true;
+  }
   const openCards = () => ((menuSpotCards = true), (menuOpen = true));
 
   // A rejection of one of this console's commands becomes a toast (untracked: toasting writes state).
@@ -254,10 +258,10 @@
       {/if}
     </main>
 
-    <ThumbCluster onclaim={openPad} />
+    <ThumbCluster onclaim={openPad} onscript={openScript} />
   {/if}
 
-  <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} onwii={() => ((menuOpen = false), (wiiOpen = true))} onscript={() => ((menuOpen = false), (scriptOpen = true))} />
+  <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} onwii={() => ((menuOpen = false), (wiiOpen = true))} onscript={openScript} />
   <WiiDialog bind:open={wiiOpen} />
   <NightScript bind:open={scriptOpen} />
   <Toasts />

@@ -29,10 +29,10 @@
         }
       },
       "options": {
-        "title": "Engegar amb opcions…",
+        "title": "Opcions…",
         "enabled": true,
         "style": "plain",
-        "symbol": null,
+        "symbol": "chevron.down",
         "action": {
           "do": "sheet",
           "sheet": {
@@ -177,7 +177,7 @@
             "value": "La mateixa"
           }
         ],
-        "footer": "«Engegar el show» continua la partida. Per triar-ne una altra: «Engegar amb opcions…»."
+        "footer": "«Engegar el show» continua la partida. Per començar una partida nova o recuperar-ne una altra, tria «Opcions…»."
       }
     },
     "pantalles": {

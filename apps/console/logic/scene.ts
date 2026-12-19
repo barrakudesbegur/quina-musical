@@ -14,6 +14,7 @@ export function sceneContext(flow: FlowFields, state: ShowState | null = null): 
     introduced: flow.scene === 'roundStart' && flow.intro !== null,
     // That intro came out of a Break: Enrere goes back to it (F56).
     introAfterBreak: flow.intro?.afterBreak === true,
+    introAfterDoors: flow.intro?.afterDoors === true,
     paused: flow.pause !== null,
     // The Interval playlist is playing: exactly the engine's own test for `intervalSkip`.
     ...(state && 'intervalMusic' in state ? { intervalMusic: state.intervalMusic != null } : {}),

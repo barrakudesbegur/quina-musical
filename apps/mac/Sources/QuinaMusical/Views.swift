@@ -81,7 +81,7 @@ struct ButtonLabel: View {
   }
 }
 
-/// The toolbar's one start/stop button (D369 (2)) in the app's own style. On macOS 26 every toolbar item sits on a
+/// A toolbar action (D369 (2)) in the app's own style. On macOS 26 every toolbar item sits on a
 /// shared glass background: the standard button that was inside it drew its own, smaller pill when pressed, a button
 /// inside a button, with almost no room either side of its words (the user, 5 Dec). The item's shared background is
 /// off (MainToolbar) and this button is the item's only shape.
@@ -92,12 +92,6 @@ struct ToolbarButton: View {
     Button(role: button.style == .destructive ? .destructive : nil) { store.perform(button.action) } label: { ButtonLabel(button: button) }
       .buttonStyle(ToolbarButtonStyle(style: button.style))
       .disabled(!button.enabled)
-      // «Engegar amb opcions…» (D634): the start sheet on demand, from the button's menu (a secondary click).
-      .contextMenu {
-        if let o = store.view?.toolbar.options {
-          Button(o.title) { store.perform(o.action) }.disabled(!o.enabled)
-        }
-      }
   }
 }
 
@@ -300,18 +294,29 @@ struct SidebarRow: View {
   }
 }
 
-/// The toolbar: the start/stop button, trailing, on no shared glass of its own (ToolbarButton).
+/// Keep both actions in one toolbar item. macOS owns secondary clicks on the
+/// toolbar, so opening the game chooser must be a visible primary click.
 struct MainToolbar: ToolbarContent {
   let store: AppStore
   var body: some ToolbarContent {
-    if let b = store.view?.toolbar.primary {
+    if let toolbar = store.view?.toolbar {
       if #available(macOS 26, *) {
-        ToolbarItem(placement: .primaryAction) { ToolbarButton(button: b, store: store) }
+        ToolbarItem(placement: .primaryAction) { actions(toolbar) }
           .sharedBackgroundVisibility(.hidden)
       } else {
-        ToolbarItem(placement: .primaryAction) { ToolbarButton(button: b, store: store) }
+        ToolbarItem(placement: .primaryAction) { actions(toolbar) }
       }
     }
+  }
+
+  private func actions(_ toolbar: AppView.Toolbar) -> some View {
+    HStack(spacing: 6) {
+      ToolbarButton(button: toolbar.primary, store: store)
+      if let options = toolbar.options {
+        ToolbarButton(button: options, store: store)
+      }
+    }
+    .fixedSize()
   }
 }
 

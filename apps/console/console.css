@@ -1933,7 +1933,8 @@
 /* The doors' announcements: the time, then what to say; the next one on a gold wash, the past ones faded */
 .announce {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1946,8 +1947,10 @@
 
 .announce__item {
   display: grid;
-  grid-template-columns: 5.25em minmax(0, 1fr);
-  gap: 0 var(--space-2);
+  grid-column: 1 / -1;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: subgrid;
+  column-gap: var(--space-3);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-md);
 }
@@ -2204,7 +2207,7 @@
   grid-area: top;
 }
 
-/* The doors (D304): no Enrere or Comprovar; «Llançament» is a slim line along the top and «Començar la nit» the big
+/* The doors (D304): no Enrere or Comprovar; «Guió de la nit» is a slim line along the top and «Començar la nit» the big
    button */
 .thumb-cluster[data-layout='doors'] {
   grid-template-areas:
@@ -2223,7 +2226,7 @@
 }
 
 /* The user, 5 Dec 2026: "the anunci and llancament buttons can be made taller, and the introuduccio a bit smaller". The
-   doors' «Llançament» line and «Començar la nit» (the same big place as «Introducció») follow, so the two scenes match;
+   doors' «Guió de la nit» line and «Començar la nit» (the same big place as «Introducció») follow, so the two scenes match;
    the Efectes pads keep their size */
 @media (orientation: landscape) and (min-width: 48rem) {
   .thumb-cluster[data-layout='break'] {
@@ -2525,41 +2528,6 @@
   }
 }
 
-/* A break's slim line along the top (D195): the name and its note on the left, and a thinner strip under them (F46: no
-   time bar) */
-.throw-button[data-layout='line'] {
-  --button-min-height: 0;
-  --button-pad-block: var(--space-1);
-  --button-label-size: var(--text-2xl);
-  --button-icon-size: 2.25rem;
-  --button-head-gap: var(--space-2);
-  --two-level-strip: 32px;
-  --two-level-strip-size: var(--text-sm);
-  --two-level-strip-icon: 1.25rem;
-}
-
-.throw-button[data-layout='line'] .button__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'name'
-    'note';
-  align-items: center;
-  justify-items: start;
-  column-gap: var(--space-4);
-  row-gap: 0;
-  width: 100%;
-}
-
-.throw-button[data-layout='line'] .button__head {
-  grid-area: name;
-}
-
-.throw-button[data-layout='line'] .button__note {
-  grid-area: note;
-  padding-left: calc(2.25rem + var(--space-2));
-}
-
 /* The top row (the last round): compact, the icon over the name, no strip; the fill sweeps the whole button */
 .throw-button[data-layout='top'] {
   --button-min-height: calc(var(--tap-big) + var(--space-2));
@@ -2678,29 +2646,6 @@
     --button-label-size: var(--text-xl);
     --button-icon-size: 2rem;
     --button-head-gap: var(--space-2);
-  }
-
-  /* The doors and a break (D304, D195), as on the tablet: «Llançament» a slim line along the top, smaller than the big
-     «Començar la nit» / «Introducció» under the thumbs (its 2xl label and full strip made it the biggest block) */
-  .throw-button[data-layout='line'] {
-    --button-label-size: var(--text-lg);
-    --button-icon-size: 1.5rem;
-    --button-note-size: 0.75rem;
-    --two-level-strip: 1.75rem;
-    --two-level-strip-size: 0.8125rem;
-    --two-level-strip-icon: 1rem;
-  }
-
-  /* One row: the name, its note beside it */
-  .throw-button[data-layout='line'] .button__body {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: 'name note';
-    column-gap: var(--space-3);
-  }
-
-  .throw-button[data-layout='line'] .button__note {
-    padding-left: 0;
-    text-align: start;
   }
 
   .thumb-cluster__slot--next .thumb-cluster__intro {

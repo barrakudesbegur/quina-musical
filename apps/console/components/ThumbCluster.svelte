@@ -11,10 +11,10 @@
   board): in a break (D195, the user's F55, 30 Nov) Parlem and «Llançament» side by side along the top, short, the
   Efectes pads where Parlem and Aguanta were, and «Introducció» / «següent quina» (F47) as the big button (A's default),
   with no Enrere, Comprovar or Aguanta (none can act there); at a round's intro before its Shuffle (F59) Enrere (held:
-  back to the Break, F56; only after one) and Pausa held where Comprovar was (while it's on, a tap there ends it), the
+  back to the opening screen or the Break) and Pausa held where Comprovar was (while it's on, a tap there ends it), the
   Efectes pads, and «Barreja» (below): nothing disabled, no Parlem; on the end screen «Tempesta» alone takes the big place under
-  Parlem and Aguanta (D194, D199); before the night «Començar la nit» is the big button, a tap only, with «Llançament»
-  as the break's slim line (D304); at a round's start, once it's introduced, «Barreja» takes Següent's place as A's default
+  Parlem and Aguanta (D194, D199); before the night «Començar la nit» is the big button, a tap only, with «Guió de la nit»
+  in the top row (D304); at a round's start, once it's introduced, «Barreja» takes Següent's place as A's default
   until the Shuffle is drawn (the user's F2, 29 Nov), and after a Bingo «Passa al descans» does (F22); in the last
   round's Celebration of its Quina «Acabar la nit» takes Següent's place, a long press, and A does nothing there (D364); in
   the night's last round «Tempesta» joins the top row, between Enrere (which doesn't move) and a narrower Comprovar, in
@@ -59,14 +59,14 @@
   import HoldModeButton from './HoldModeButton.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
 
-  let { onclaim }: { onclaim: () => void } = $props();
+  let { onclaim, onscript }: { onclaim: () => void; onscript: () => void } = $props();
 
   const model = getConsole();
   const c = $derived(model.controls);
   const active = $derived(activeHoldMode(model.show.state));
   const nextIsDefault = $derived(model.defaultAction?.control === 'next');
   const flow = $derived(model.show.flow);
-  const layout = $derived(clusterLayout(flow.scene, model.show.state?.lastRound === true, flow.celebration?.kind ?? null, flow.intro !== null, flow.intro?.afterBreak === true));
+  const layout = $derived(clusterLayout(flow.scene, model.show.state?.lastRound === true, flow.celebration?.kind ?? null, flow.intro !== null, flow.intro?.afterBreak === true || flow.intro?.afterDoors === true));
   const shuffleIsDefault = $derived(model.defaultAction?.control === 'shuffle');
   const intervalIsDefault = $derived(model.defaultAction?.control === 'interval');
   /** The layout's name for console.css (logic/cluster-layout.ts ClusterShape); play's is the default grid. */
@@ -102,8 +102,11 @@
   <span hidden data-testid="hold" data-mode={active ?? 'none'}></span>
   {#if layout.line}
     <div class="thumb-cluster__slot thumb-cluster__slot--line">
-      <!-- The doors: a slim line along the top; a break: beside Parlem, as short as it (F55). -->
-      <ThrowButton song={layout.line} variant={layout.shape === 'break' ? 'half' : 'line'} />
+      {#if layout.line === 'script'}
+        <Button {...ACTIONS.scriptOpen} data-testid="opening-script" aria-haspopup="dialog" onclick={onscript} />
+      {:else}
+        <ThrowButton song={layout.line} variant="half" />
+      {/if}
     </div>
   {/if}
 

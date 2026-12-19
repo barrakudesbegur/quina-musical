@@ -253,13 +253,15 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(v.code, 'S11');
     assert.equal(v.estat.header.title, 'Preparat');
     // The same Game here and in the cloud: «Engegar» continues at once (D634); the sheet is «Engegar amb opcions…».
-    assert.equal(v.estat.game!.footer, '«Engegar el show» continua la partida. Per triar-ne una altra: «Engegar amb opcions…».');
+    assert.equal(v.estat.game!.footer, '«Engegar el show» continua la partida. Per començar una partida nova o recuperar-ne una altra, tria «Opcions…».');
     assert.deepEqual(v.toolbar.primary.action, { do: 'cmd', cmd: { cmd: 'start', game: 'continue', takeOver: false } });
-    assert.deepEqual(v.toolbar.options, { title: 'Engegar amb opcions…', enabled: true, style: 'plain', symbol: null, action: { do: 'sheet', sheet: { sheet: 'start' } } });
+    assert.deepEqual(v.toolbar.options, { title: 'Opcions…', enabled: true, style: 'plain', symbol: 'chevron.down', action: { do: 'sheet', sheet: { sheet: 'start' } } });
     assert.deepEqual(menuItem(v, 'Engegar amb opcions…')!.action, { do: 'sheet', sheet: { sheet: 'start' } });
     // A real choice opens the sheet: the cloud on another Game, or no Game on this laptop (S2's).
     const differs = V('sh-start-cloud-differs');
     assert.deepEqual(differs.toolbar.primary.action, { do: 'sheet', sheet: { sheet: 'start' } });
+    assert.equal(differs.toolbar.options, null, 'the main button already opens the chooser');
+    assert.equal(V('s02-ready').toolbar.options, null, 'no duplicate action on first launch');
     assert.equal(differs.estat.game!.footer, 'En engegar, trieu «Continua la partida», «Partida nova» o una partida del núvol.');
     assert.equal(V('s06-round').toolbar.options, null, 'running: no start');
     const sheet = v.sheets.start!;

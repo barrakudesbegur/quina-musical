@@ -693,7 +693,7 @@ struct AppView: Codable, Equatable {
     var title: String?
     var accessibilityLabel: String
   }
-  /// `options`: the primary button's menu (a secondary click), «Engegar amb opcions…» (D634), or nil.
+  /// `options`: the visible game chooser beside a one-click start, or nil.
   struct Toolbar: Codable, Equatable { var primary: AppButton; var options: AppButton? }
   struct SidebarItem: Codable, Equatable, Identifiable {
     var pane: AppPane

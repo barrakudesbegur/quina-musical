@@ -914,13 +914,26 @@ test("F56: Enrere at a round's intro out of a Break goes back to that Break as i
   assert.deepEqual(rejected(h.send('back')), ['nothingToUndo']);
 });
 
-test('F56: an intro out of no Break has no Enrere (round 1\'s, at the doors)', () => {
+test('before the first Shuffle, Back returns to the doors with the same game and music set, including after a restart', () => {
   const h = setup({ seed: 4, settings: { autoAdvance: false }, shuffled: false });
   h.send('unlock');
   h.send('roundIntro');
-  assert.deepEqual([h.show.scene, h.show.snapshot().intro?.afterBreak], ['roundStart', false]);
-  assert.equal(sceneAllows('back', h.show.sceneContext()), false);
-  assert.deepEqual(rejected(h.send('back')), ['wrongScene']);
-  // A rule without the state's field refuses it too.
+  assert.equal(h.show.snapshot().intro?.afterDoors, true);
+  const record = replayJournal(journalOf(h.log));
+  const resumed = setup({ seed: 4, restore: record, startSec: 0.5 });
+  resumed.send('unlock');
+  for (const run of [h, resumed]) {
+    assert.equal(sceneAllows('back', run.show.sceneContext()), true);
+    const back = run.send('back');
+    assert.deepEqual(rejected(back), []);
+    assert.equal(run.show.scene, 'before');
+    assert.equal(run.show.snapshot().intro, null);
+    assert.equal(find(back, 'intervalMusic')?.doors, true);
+    assert.equal(run.show.record().cardsInPlay, record.cardsInPlay);
+    assert.equal(run.show.record().round, null);
+    assert.deepEqual(rejected(run.send('roundIntro')), []);
+    assert.deepEqual(rejected(run.send('newRound')), []);
+    assert.deepEqual(rejected(run.send('back')), ['wrongScene']);
+  }
   assert.equal(sceneAllows('back', { scene: 'roundStart', introduced: true, celebrating: null, paused: false }), false);
 });

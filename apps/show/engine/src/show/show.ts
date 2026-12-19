@@ -3102,8 +3102,14 @@ export class Show {
 
   // -------------------------------------------------------------------------------------- Back
   back(reqId: string | null) {
-    // At a round's intro out of a Break (the scene rules allow no other intro), back to that Break (F56).
-    if (this.scene === 'roundStart') return this.backToBreak(reqId);
+    if (this.scene === 'roundStart') {
+      if (!this.introAfterDoors()) return this.backToBreak(reqId);
+      // No Queue has been drawn. Keep the game, its sold cards, the shared music
+      // cursor and any prizes already revealed to the phones.
+      this.intro = null;
+      this.setScene('before');
+      return this.startDoorsMusic();
+    }
     // In a Check, Enrere acts only while revealing (D127, D134): after a cue its result is on screen and the Check moves
     // on by itself (the next card, the round's Hold) or on its Celebration's press; undoing a landing then strands it.
     if (this.scene === 'check' && (this.check?.info.cue != null || this.celebrationNext)) return this.reject(reqId, 'back', 'invalid', 'the Check had its cue');
@@ -3442,7 +3448,7 @@ export class Show {
   // ---------------------------------------------------------------------------------- show flow
   sceneContext(): SceneContext {
     return {
-      scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.introAfterBreak(), paused: this.pause != null,
+      scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.introAfterBreak(), introAfterDoors: this.introAfterDoors(), paused: this.pause != null,
       intervalMusic: this.pause != null || this.bed === 'interval',
       lastRound: this.isLastRound(),
     };
@@ -5743,6 +5749,11 @@ export class Show {
     return this.comingValid.count;
   }
 
+  /** Recoverable from the journal too. A later test jump to Quina 1 never resets a running game. */
+  introAfterDoors(): boolean {
+    return this.intro?.round === 1 && !this.roundInJournal && !this.intro.fromBreak;
+  }
+
   /**
    * Enrere at this intro goes back to the Break it came out of (F56): only when that Break leads to it, the round after
    * the one it followed. A test jump from a Break to another round's intro (L13) has nothing to go back to.
@@ -5829,7 +5840,7 @@ export class Show {
       scene: this.scene,
       pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay() } : null,
       shuffle: this.shuffle ? { round: this.shuffle.round, startAtMs: this.env.toEpochMs(this.shuffle.startAt), endAtMs: this.env.toEpochMs(this.shuffle.endAt), songIds: [...this.queue].sort((a, b) => a - b) } : null,
-      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.introAfterBreak() } : null,
+      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.introAfterBreak(), ...(this.introAfterDoors() ? { afterDoors: true } : {}) } : null,
       claims: this.claims.map(copyClaim),
       check: this.checkInfo(),
       celebrationNext: this.celebrationNext ? { ...this.celebrationNext } : null,

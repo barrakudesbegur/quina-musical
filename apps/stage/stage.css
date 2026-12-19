@@ -435,8 +435,7 @@
   transition: none;
 }
 
-/* `pause`: "Tornem de seguida" over everything: above every scene's own layers (the highest, the Check's head, is 4)
-   and across the whole screen. */
+/* Pause covers each scene as a whole, including its sponsor stickers. */
 .stage__pause {
   position: absolute;
   z-index: 5;
@@ -475,6 +474,8 @@
 
 /* ---------------------------------------------------------------------------------------- scenes */
 .scene {
+  /* Sticker order is local to the scene. A large collage must stay below Pausa. */
+  isolation: isolate;
   position: absolute;
   inset: 0;
   transition: opacity var(--dur-slow) var(--ease-out);

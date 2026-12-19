@@ -63,3 +63,46 @@ test('tablet console keeps the music panel height and draws a single frame aroun
     await relay.stop();
   }
 });
+
+test('the opening console opens the welcome script and Llançament stays at the break', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    for (const viewport of [{ width: 1024, height: 768 }, { width: 820, height: 1180 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto(relay.url + '/console/?demo=before');
+      const script = page.getByTestId('opening-script');
+      await expect(script).toContainText('Guió de la nit');
+      await expect(page.getByTestId('throw-button')).toHaveCount(0);
+      await script.click();
+      await expect(page.getByTestId('script-welcome')).toBeVisible();
+      await page.locator('.script-dialog__close').click();
+      await expect(page.getByTestId('script-welcome')).toBeHidden();
+      await expect(script).toBeVisible();
+      await page.goto(relay.url + '/console/?demo=interval');
+      await expect(page.getByTestId('throw-button')).toBeVisible();
+      await expect(script).toHaveCount(0);
+    }
+  } finally {
+    await relay.stop();
+  }
+});
+
+test('the first intro offers Back and the projector pause covers even the highest stickers', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    await page.goto(relay.url + '/console/?demo=openingIntro');
+    await expect(page.getByRole('button', { name: /Enrere/ }).first()).toBeEnabled();
+    await page.goto(relay.url + '/projector/?demo=openingIntroPaused');
+    await expect(page.locator('.stage__pause')).toBeVisible();
+    // The projector is normally non-interactive. Allow hit-testing the layers here.
+    await page.addStyleTag({ content: '.stage__pause, .round-start__collage > * { pointer-events: auto !important }' });
+    const logos = page.locator('.scene--roundStart .round-start__collage > *');
+    await expect(logos.first()).toBeVisible();
+    await expect.poll(() => logos.evaluateAll(items => items.every(item => {
+      const { x, y, width, height } = item.getBoundingClientRect();
+      return !!document.elementFromPoint(x + width / 2, y + height / 2)?.closest('.stage__pause');
+    }))).toBe(true);
+  } finally {
+    await relay.stop();
+  }
+});

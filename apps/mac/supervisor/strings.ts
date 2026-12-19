@@ -65,6 +65,7 @@ export const T = {
 
   // ---- the toolbar and the header -----------------------------------------------------------------------------
   start: 'Engegar el show',
+  startOptions: 'Opcions…',
   stopEllipsis: 'Aturar el show…',
   retry: 'Torna-ho a provar',
   prepare: 'Prepara aquest portàtil',
@@ -387,8 +388,8 @@ export const T = {
     cloudUnknown: 'No se sap: sense núvol',
     endLine: (rounds: number | null) => (rounds ? `Final de la nit · ${rounds} quines jugades` : 'Final de la nit'),
     footerAsk: 'En engegar, trieu «Continua la partida», «Partida nova» o una partida del núvol.',
-    /** D634: «Engegar» continues at once; the sheet is a menu away. */
-    footerDirect: '«Engegar el show» continua la partida. Per triar-ne una altra: «Engegar amb opcions…».',
+    /** D634: «Engegar» continues at once; the neighbouring button opens the chooser. */
+    footerDirect: '«Engegar el show» continua la partida. Per començar una partida nova o recuperar-ne una altra, tria «Opcions…».',
     /** D633: the repertoire is the plan's; none, or one this app lacks. */
     repertoireNone: 'Cap: el pla de la nit no en diu cap',
     repertoireUnknown: (repertoire: string) => `${repertoire}: aquesta app no el té`,

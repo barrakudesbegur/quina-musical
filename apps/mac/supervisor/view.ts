@@ -592,7 +592,7 @@ function stepGroups(w: World, s: AppStateName): AppStepGroup[] {
 /**
  * Whether «Engegar» opens the start sheet (D634): only with a real choice to make, the cloud on another Game than this
  * laptop's, or no Game on this laptop (a cloud Game to take, or, with no cloud, a resume code). Otherwise it continues
- * at once; «Engegar amb opcions…» (the toolbar button's menu, the app's menu) opens the sheet any time.
+ * at once; «Opcions…» (toolbar) or «Engegar amb opcions…» (menu bar) opens the sheet any time.
  */
 export function startNeedsChoice(w: World): boolean {
   const current = w.cloud.answer?.ok ? w.cloud.answer.current : null;
@@ -1182,7 +1182,7 @@ export function view(w: World): AppView {
     subtitleLevel: (s === 'ready' || s === 'readyAfterGame') && !banners.some((b) => b.level === 'fail') ? 'ok' : null,
     testMode: w.testMode,
     icon: icon(w, s, lights, line),
-    toolbar: { primary: toolbar(w, s), options: s === 'ready' || s === 'readyAfterGame' ? button(T.menu.startWithOptions, START_SHEET) : null },
+    toolbar: { primary: toolbar(w, s), options: (s === 'ready' || s === 'readyAfterGame') && !startNeedsChoice(w) ? button(T.startOptions, START_SHEET, { symbol: 'chevron.down' }) : null },
     sidebar: sidebar(s, lights, songs !== null),
     estat: estat(w, s, banners, lights),
     pantalles: pantalles(w, s),

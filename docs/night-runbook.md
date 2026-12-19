@@ -43,7 +43,8 @@ At home, with good internet, on the show laptop and on the spare:
 3. **Start a test show.**
    - **Configuració** (the window's last pane, or ⌘,) → switch on **Mode proves**. The console then has a «Proves» section, to jump to any round.
    - So → **Sortida**: choose the mixing desk's output, not the laptop's speakers.
-   - Press **Engegar el show** → **Partida nova** → **Engegar**.
+   - With the show stopped, click **Opcions…** beside **Engegar el show**. If only the start button appears, it opens the choices itself. Choose **Partida nova** → **Engegar**. The disco-ball icon in the Mac menu bar also offers **Engegar amb opcions…**.
+   - Before starting, the console’s **Guió de la nit** button opens the welcome script. **Llançament** is available during breaks.
    - Anyone who opens the player app now follows this test. For a private rehearsal, keep the laptop off the internet and use the local console.
    - **Rehearse a winning card** in a fresh test game. In the local console open ☰ → **Proves**, choose **Quina 1** and note the card number beside **Assaja línia** or **Assaja quina**. Each shortcut replaces the current round with a fresh shuffle and pauses on the song that completes the card. With no sold cards, the unsold warning is expected.
    - Tap **Comprovar cartró** directly from Pausa. Parlem comes on. Enter the number and tap **Comprovar el #…**. Have someone read the highlighted song, then tap **A** or **Destapa** once. Repeat for four songs or twelve. The switch on Parlem controls whether it returns after each song. **Veure resultat** previews only this card.
@@ -104,14 +105,14 @@ At home, with good internet, on the show laptop and on the spare:
 Before the doors open (17:00):
 
 1. **Configuració** (the window's last pane, or ⌘,) → **Mode proves off**. Estat mustn't say «Mode proves».
-2. **Engegar el show** → choose **Partida nova** → **Engegar**. The app may offer «Continua la partida» already chosen: that would go on with the morning's test.
+2. Click the disco-ball icon in the Mac menu bar → **Engegar amb opcions…** → **Partida nova** → **Engegar**. A plain click on **Engegar el show** can resume the morning’s test, even if it ended.
 3. Comprovacions: no FALLA. Go through **Preparació**, the list you tick by hand. (Stopping the show unticks it, so tick it now.)
 4. The projector shows the doors' screen, the tablet says «Abans de començar», and the music plays.
 5. At 17:00, a manager **resumes the customers' orders** in comandes. Check on a phone that «Barra» takes an order.
 6. Admin en línia → **Comandes** once more: «Quina Musical», and the normal card at **15 €**. A new Game copies the last one's link.
 7. From now on, no tests on this laptop.
 
-At the start (18:00): the console's big button, **Començar la nit**. The Wii remote's A does nothing before that. Then **Barreja**, once the presenters have introduced the round, then **Següent**.
+At the start (18:00): the console's big button, **Començar la nit**. The Wii remote's A does nothing before that. Then **Barreja**, once the presenters have introduced the round, then **Següent**. To return to the opening screen before the first **Barreja**, end **Pausa** if needed and hold **Enrere**.
 
 ## During the night
 
@@ -143,7 +144,7 @@ Read the app's banner first: it usually says what to do, and the app repairs mos
 | **The tablet's console won't connect.** | Drive from the laptop or the Wii remote ([Without the tablet](#without-the-tablet)). Meanwhile, check that the tablet is on the laptop's hotspot and scan the QR again. If it still fails, use «Consola en línia» on the tablet's own data, or phone B's hotspot for both. |
 | **«El show s'ha aturat. Tornant a engegar…»** | Wait about 15 s: the app starts it again. The round comes back in **Pausa**, at the last song that counted: end the Pausa on the console. If it says «El show no s'ha pogut tornar a engegar.», press **Torna a engegar**. |
 | **The app closes, but the music goes on.** | Open the app again. It finds the show as it was. |
-| **The laptop crashes or restarts.** | Open the app (it may not open by itself) → **Engegar el show** → **Continua la partida** → **Engegar**. The round comes back in Pausa at the last song that counted: end the Pausa on the console, then «Següent». |
+| **The laptop crashes or restarts.** | Open the app and click **Engegar el show**. If it asks, choose **Continua la partida** → **Engegar**. The round comes back in Pausa at the last song that counted: end the Pausa on the console, then «Següent». |
 | **The laptop is dead.** | [Swap to the spare laptop](#swap-to-the-spare-laptop). |
 | **The Shuffle never ends, or the drum freezes.** «L'àudio s'ha encallat: el show no avança.» | Nothing at first: the app restarts the sound after 15 s, then the show if it must. **Torna a engegar el so** does it at once. The round may come back in Pausa: end it on the console. If it happens again, close the laptop's other apps, and at the next Break restart the Mac and press «Engegar el show» → «Continua la partida». |
 | **No sound, or «La sortida de so ha desaparegut».** | Plug the cable back in, or choose another output in So. |
@@ -162,15 +163,14 @@ Never done for real yet: try it in the morning (step 13).
 1. If the old laptop still works, unplug it. Plug the sound and the projector into the spare, and join phone A's hotspot.
 2. Open the app → So → **Sortida**: the mixing desk. Then **Engegar el show**. If it offers a choice, **Continua la partida**. If it says «Un altre portàtil porta la partida», **Agafa el relleu**.
 3. Look at Estat. If it names the night's round (or its Break), end the Pausa on the console and go on.
-4. If it says **«Abans de començar»**, the spare began an empty Game. Bring the night's one:
-   - Adreces → **Admin en línia** → **Obre** → **La nit** → «Recuperar el show (pla B)» → «Partides al núvol». Find the night's Game, the one with the rounds you've played, and press **Fes-la servir al portàtil**;
-   - then, right away: **Aturar el show…** → **Atura el show**, and **Engegar el show** → **Continua la partida** → **Engegar**.
+4. If the spare started an empty game, stop the show. Click the disco-ball icon in the Mac menu bar → **Engegar amb opcions…**. Identify the correct game by its last round and time, select it from the cloud games or **Continua la partida** if already listed there, then press **Engegar**.
 5. On the tablet, scan the spare's QR. Press a button on the Wii remote if it's paired with the spare.
 
-**Without internet** (or if the above fails), with the round's resume code on paper:
-1. **Engegar el show** → **Partida nova**.
-2. Enter the cards sold, exactly as they were before that round's «Barreja»: ☰ → «Cartrons venuts».
-3. ☰ → «Recuperar el show» → type the code in «Codi per recuperar» → hold **Recuperar el show**. The round comes back as it was when the code was written down: press «Següent» through the songs that had already landed.
+**Without internet** (or if the above fails), use the round's resume code on paper.
+
+1. With the show stopped, click the disco-ball icon → **Engegar amb opcions…** → **Recupera amb el codi**. Enter the code and press **Engegar**.
+2. If Estat says the cards are missing, enter the exact cards sold before that round’s «Barreja» on the console under ☰ → **Cartrons venuts**. Then click **Torna a provar el codi** in Estat on the Mac.
+3. Check the recovered round and song count in Estat. Press **Següent** through any songs that landed after the code was written down.
 
 The code only exists while a round is being played. In a Break without internet, a new laptop can only start from Quina 1.
 

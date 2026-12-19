@@ -44,7 +44,10 @@ function colorOf(id: 'back' | 'next' | 'claim' | 'checkReveal' | 'review' | 'cel
   return CONCEPTS[id].color;
 }
 
+const SCRIPT_OPEN = { icon: 'book-open', label: S.menu.script } as const;
+
 export const ACTIONS = {
+  scriptOpen: { ...SCRIPT_OPEN, color: 'purple' },
   // ---- the cluster (ThumbCluster) ----
   back: { color: colorOf('back'), icon: 'undo', label: S.cluster.back, note: S.cluster.backHint, wii: WII.back },
   claim: { color: colorOf('claim'), icon: 'rosette', label: S.cluster.claim },
@@ -152,7 +155,7 @@ export const MINI = {
   wiiOpen: { label: S.wii.open },
   wiiClose: { icon: 'close', label: S.wii.close },
   /** «Guió de la nit»: the presenters' running script. */
-  scriptOpen: { icon: 'mic', label: S.menu.script },
+  scriptOpen: SCRIPT_OPEN,
   winnerEdit: { size: 'xs', label: S.winnerForm.edit },
   /** «Cartrons venuts» (D234): adds the typed cards to the cards in play. */
   cardsAdd: { icon: 'plus', label: S.cardsAdd.add },

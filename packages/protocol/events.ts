@@ -664,6 +664,8 @@ export interface IntroInfo {
   /** It came out of a Break: Enrere (`back`) goes back to that Break as it was, its music set and its end (F56; the
    * scene rules' `introAfterBreak`). Optional in the type only: the engine always sends it; absent means false. */
   afterBreak?: boolean;
+  /** Enrere can return to the opening screen before the first Shuffle. */
+  afterDoors?: boolean;
 }
 
 /** The whole show as the engine sees it. Sent after every change and in answer to `getState`. */

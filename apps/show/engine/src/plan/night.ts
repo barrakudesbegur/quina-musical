@@ -185,6 +185,8 @@ export class NightLearner {
             if (prev.breakStartMs != null) prev.breakEndMs = entry.atMs;
           }
           this.pendingIntro = { round: entry.round, atMs: entry.atMs };
+        } else if (entry.scene === 'before') {
+          this.pendingIntro = null;
         } else if (entry.scene === 'interval') {
           const r = this.rounds.get(entry.round);
           if (r) {

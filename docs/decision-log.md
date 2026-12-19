@@ -3660,3 +3660,15 @@ Run `tools/prep/.venv/bin/python tools/prep/audit_beats.py --repertoire 2026` af
 CardPopover animates the live card, its header pieces and one shared map with native transforms. This replaces the full-screen capture and each slot’s separate transition. Near-viewport observers limit decorative SVG work while preserving labels, buttons, layout and marked cell state throughout the list. Hidden history has no scroll timelines. A small backing on the sticky drum replaces the moving full-list mask. Taps between the pre-song tabs slide only the track.
 
 SongMarks shares the arrangement between the strip and Historial, stacking a pair in the strip. Marks follow the beat, resting in scrolling rows until the scroll settles. The two hottest public bulb levels add four seconds of movement to corner icons and a single wave down the visible history on each new arrival. Keep labels still, preserve the reader’s place and respect reduced motion.
+
+### D656 · Make both start paths visible · 2026-12-19 · Active
+
+When a normal click resumes a recent game, the Mac toolbar offers **Opcions…** beside **Engegar el show**. It opens the existing chooser, also reachable from the menu bar. If the main button already opens that sheet there is only one button. A secondary click can open the system toolbar menu.
+
+At the doors, the top button opens **Guió de la nit** on the welcome section. It shares the menu’s dialog. **Llançament** stays in the break controls.
+
+### D657 · Return to the doors before the first shuffle · 2026-12-19 · Active
+
+The first introduction can return to the opening screen with **Enrere** until the first shuffle. The engine tells the console when that path is available. Returning clears the introduction clock, including on replay, and preserves sold cards, the music queue and prizes already announced. As with later introductions, leave **Pausa** first.
+
+The projector keeps every scene in its own stacking context. Sticker order controls the collage inside the scene while the pause screen covers the entire scene.

@@ -712,6 +712,16 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = FIXTURES.before(now).state as FullState;
     return { state: { ...s, status: 'playing', intervalMusic: { set: 'breaks', track: { title: 'All I Want for Christmas Is You', artist: 'Mariah Carey', index: 1, count: 24, cover: '/intervalcovers/breaks/all-i-want-for-christmas-is-you-mariah-carey.jpg', sinceMs: now - 50000, previous: false } } } };
   },
+  openingIntro: (now) => ({
+    state: withFlow(FIXTURES.before(now).state as FullState, {
+      scene: 'roundStart',
+      intro: { round: 1, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now - 20000, afterDoors: true },
+      prizes: revealedUpTo(1),
+    }),
+  }),
+  openingIntroPaused: (now) => ({
+    state: withFlow(FIXTURES.openingIntro(now).state as FullState, { pause: { sinceMs: now - 2000, overlay: true } }),
+  }),
   roundStart: (now) => {
     const s = baseState(now);
     return {

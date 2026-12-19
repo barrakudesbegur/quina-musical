@@ -67,6 +67,7 @@ export const LINE_ICONS = {
   swap: ['M4 8h15', 'M16 5l3 3-3 3', 'M20 16H5', 'M8 13l-3 3 3 3'],
 
   // ---- the presenters' moves
+  'book-open': ['M12 6Q8 3 2 4.5V19Q8 17.5 12 20Q16 17.5 22 19V4.5Q16 3 12 6Z', 'M12 6V20'],
   mic: ['M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z', 'M5 11a7 7 0 0 0 14 0', 'M12 18v3'],
   /** A raised hand: three fingers 4 units wide, so they stay open at the family's stroke and in the outline look. */
   hand: [
