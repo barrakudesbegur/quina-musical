@@ -2,8 +2,8 @@
   // The Ara drum (board Mobil-B-J2): the projector's drum on the phone (D237; §8 Y1, the user's second production
   // test: "make sure the drum uses the same effects as the projector"). The same tiles in the same order (`order`, the
   // round's drumOrder; logic/drum.ts), on a ring with the projector's geometry, turned by the projector's solver with the
-  // Spin's public seed, blurred sideways by its speed as the projector's is; it never rests before the landing is
-  // public, then glides to the landed tile and selects it (the others fade, it comes forward) (ANIMATIONS.md `reel-spin`,
+  // Spin's public seed, blurred sideways by its speed as the projector's is; a published target is selected at its
+  // scheduled time (the others fade, it comes forward) (ANIMATIONS.md `reel-spin`,
   // `landing`). Silent (§8 Y4). Reduced motion: the ring jumps, never turns. It has two looks, full and the compact
   // strip, and morphs between them by `--reel-collapse` (0 → 1, `drum-collapse`): a parent drives it (the home scrolls
   // it and swipes it); `compact` pins it to the strip (`data-size="strip"`). `stopped` holds it still while the phone is
@@ -74,13 +74,19 @@
   $effect(() => {
     if (stopped && untrack(() => frame.ring.length > 0)) return;
     const now = Math.max(nowMs, Date.now() + clockOffsetMs);
-    untrack(() => step(now));
+    step(now);
   });
   const moving = $derived(frame.phase === 'spinning' || frame.phase === 'waiting' || frame.phase === 'gliding');
-  // While it moves, a frame each animation frame (transform and the blur's width only). With reduced motion the ring
-  // never turns, so there is nothing to draw between the clock's ticks.
+  // With reduced motion the ring stays still, but the result still needs to appear on the scheduled frame.
   $effect(() => {
-    if (!moving || stopped || reduced) return;
+    if (!moving || stopped) return;
+    if (reduced) {
+      if (spin?.landAtMs == null || spin.targetId === undefined) return;
+      const wait = spin.landAtMs - (Date.now() + clockOffsetMs);
+      if (wait <= 0) return;
+      const timer = setTimeout(() => step(Date.now() + clockOffsetMs), Math.ceil(wait));
+      return () => clearTimeout(timer);
+    }
     let raf = 0;
     const loop = () => {
       step(Date.now() + clockOffsetMs);
@@ -96,7 +102,10 @@
   const nextSong = $derived(spin?.targetId ?? null);
   // The words wait for the drum (`landing`): the latest landing's once it rests on its tile, until then the last ones.
   let shownWords: PublicLanding | null = null;
-  const titled = $derived((shownWords = wordsLanding(frame, latest, shownWords)));
+  // The cover and caption land together. Never offer the previous song’s card action while confirmation is in flight.
+  const scheduled = $derived(frame.selectedId !== null && frame.selectedId === spin?.targetId && frame.selectedId !== latest?.songId);
+  const titled = $derived(scheduled ? { songId: frame.selectedId! } : (shownWords = wordsLanding(frame, latest, shownWords)));
+  const selectable = $derived(scheduled ? undefined : onpick);
   const stale = $derived(wordsStale(frame.phase));
   const song = $derived(titled ? catalog?.songs.get(titled.songId) : undefined);
 
@@ -170,8 +179,8 @@
   data-phase={frame.phase}
   data-size={compact ? 'strip' : 'full'}
   data-stale={stale ? 'true' : undefined}
-  data-pick={onpick ? 'true' : undefined}
-  onclick={onpick ? pick : undefined}
+  data-pick={selectable ? 'true' : undefined}
+  onclick={selectable ? pick : undefined}
   onpointerdown={() => (tugged = false)}
 >
   <!-- The projector's motion blur (wheel/drum.ts): sideways only, its width from the drum's speed. -->
@@ -227,12 +236,12 @@
   <!-- The words in both looks (`drum-collapse`): the big ones under the ring, and the strip's beside it (a copy screen
        readers skip). Which one shows, and the morph between them, follow `--reel-collapse` (player.css). -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div class="reel__words" data-look="full" role={onpick ? 'button' : undefined} tabindex={onpick ? 0 : undefined} onkeydown={onpick ? pickKey : undefined}>
+  <div class="reel__words" data-look="full" role={selectable ? 'button' : undefined} tabindex={selectable ? 0 : undefined} onkeydown={selectable ? pickKey : undefined}>
     {@render words(true)}
   </div>
   <div class="reel__words" data-look="strip" aria-hidden="true">
     {@render words(false)}
-    {#if marks.length}
+    {#if !scheduled && marks.length}
       <span class="reel__marks">{#each marks as identity, i (i)}<span class="reel__mark"><CardMark {identity} decorative /></span>{/each}</span>
     {/if}
   </div>
@@ -240,7 +249,7 @@
 
 {#snippet words(spoken: boolean)}
   {#if titled}
-    {#key titled.position}
+    {#key titled.songId}
       <p class="reel__caption" data-anim="landing">
         {#if spoken}<span class="reel__label">{stale ? S.reelSpinning : S.nowPlaying}</span>{/if}
         <strong class="reel__title">{songTitle(catalog, titled.songId)}</strong>

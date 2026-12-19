@@ -105,7 +105,7 @@ test('a Spin is solved once; while its solution is on its way (off the main thre
   assert.deepEqual(asked, [31, 31, 31, 31, 31, 31, 31, 31, 31], 'asked on each frame until it came, then never again');
 });
 
-test('with its public targetId (D277) a Spin is the projector\'s onto that tile: no stand-in, no creep, no glide; it rests there as the landing goes public', () => {
+test('with its public targetId (D277) a Spin is the projector\'s onto that tile: no stand-in, no creep, no glide; it rests there at the deadline before the confirmation arrives', () => {
   const drum = new PhoneDrum();
   const before = [landing(0, ORDER[0]!, T - 20_000)];
   const { ring, fromIndex } = spinStart(ORDER, before);
@@ -123,7 +123,13 @@ test('with its public targetId (D277) a Spin is the projector\'s onto that tile:
   assert.ok(Math.abs(f.position - (fromIndex + exact.traveled)) < 0.05);
   assert.equal(f.blurPx, 0, 'no veil: it is the projector\'s own curve');
   const late = drum.frame({ order: ORDER, landings: before, spin, nowMs: T + 7080, reduced: false });
-  assert.equal(late.phase, 'spinning', 'between landAtMs and the public landing it holds, unselected');
+  assert.deepEqual([late.phase, late.selectedId, under(late)], ['landed', target, target]);
+  for (const reduced of [true, false]) {
+    const waiting = new PhoneDrum(() => null);
+    const input = { order: ORDER, landings: before, spin, reduced };
+    assert.equal(waiting.frame({ ...input, nowMs: T + 6999 }).selectedId, null);
+    assert.equal(waiting.frame({ ...input, nowMs: T + 7000 }).selectedId, target, 'no extra network wait, even without a solver');
+  }
   const after = [...before, landing(1, target, T + 7000)];
   const g = drum.frame({ order: ORDER, landings: after, spin: null, nowMs: T + 7120, reduced: false });
   assert.deepEqual([g.phase, g.selectedId, under(g), g.velocity], ['landed', target, target, 0], 'resting at once, no glide');

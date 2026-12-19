@@ -208,7 +208,7 @@ test('the game journal restores both music choices, automatic Parlem and the rem
   assert.equal(restored.show.game.fxUp, SFX_NAMES[1]);
 });
 
-test('spoken checks return to Parlem between hooks and stamp each success once, even on a quick Celebrate', () => {
+test('spoken checks return to Parlem between hooks and use Correcte once per reveal, with a clean fanfare on a fast Celebrate', () => {
   const h = flow();
   landSongs(h, 4);
   h.send('claim', { cardId: card.id });
@@ -216,10 +216,11 @@ test('spoken checks return to Parlem between hooks and stamp each success once, 
   const reveal = (step: number) => h.send('checkNext', { claimId: 'cl-1', step });
   const first = reveal(0);
   assert.equal(h.show.checkParlem, false);
-  assert.equal(find(first, 'checkAccent')?.voice, 'suspense');
+  assert.deepEqual(sfxNames(first), [], 'suspense is visual only');
   const played = h.advance(4);
   assert.equal(h.show.checkParlem, true);
-  assert.equal(find(played, 'checkAccent')?.at, find(first, 'checkReveal')?.step.at);
+  assert.deepEqual(sfxNames(played), ['correct']);
+  assert.equal(find(played, 'sfx')?.at, find(first, 'checkReveal')?.step.at);
   h.send('setGame', { checkTalkAuto: false });
   reveal(1);
   h.advance(4);
@@ -229,12 +230,27 @@ test('spoken checks return to Parlem between hooks and stamp each success once, 
   reveal(3);
   assert.equal(h.show.check?.talkAt, null);
   const finish = reveal(4);
-  assert.ok(find(finish, 'checkAccent'));
+  assert.deepEqual(sfxNames(finish), [FLOW.celebration.fanfare]);
   h.advance(4);
-  const voices = all(h.log, 'checkAccent').map((fx) => fx.voice);
-  assert.equal(voices.filter((v) => v === 'suspense').length, 1);
-  assert.equal(voices.length, 5);
-  assert.ok(voices.includes('rise') && voices.includes('double'));
+  assert.equal(sfxNames(h.log).filter((n) => n === 'correct').length, 3);
+});
+
+test('Enrere at the start silently discards only this claim, and a duplicate undo cannot discard', () => {
+  const h = flow();
+  landSongs(h, 4);
+  h.send('claim', { cardId: card.id });
+  const back = (step: number) => h.send('checkBack', { claimId: 'cl-1', step });
+  h.send('checkNext', { claimId: 'cl-1', step: 0 });
+  back(-1);
+  assert.equal(h.show.check?.info.revealed.length, 1);
+  back(0);
+  back(0);
+  assert.equal(h.show.claims[0].status, 'checking');
+  const end = back(-1);
+  assert.deepEqual(sfxNames(end), []);
+  assert.equal(h.show.claims[0].status, 'discarded');
+  assert.equal(h.show.scene, 'play');
+  assert.equal(h.show.winners.length, 0);
 });
 
 test('celebration can use the last song spoken even when another landing completed the row', () => {
@@ -304,9 +320,9 @@ test('a whole round: Line claimed, revealed press by press, cued and celebrated;
   assert.deepEqual(emitted(decided, 'claim.decided').map((e) => [e.claimId, e.verdict]), [['cl-1', 'valid']]);
   assert.deepEqual(h.show.winners.map((w) => [w.claimId, w.kind, w.cardId, w.winningSongId, w.position, w.name]), [['cl-1', 'line', card.id, winningSong, 3, null]]);
   // The last card's plaque «Línia correcta!» first, as between two cards (whats-left 3.4), its song on; the cue is the
-  // presenters' «Celebrem!», so the Celebration's fanfare and impact sound on it, at once (F9).
+  // presenters' «Celebrem!», so the Celebration's fanfare sound on it, at once (F9).
   assert.deepEqual([h.show.scene, h.show.check?.info.cue], ['check', 'pass']);
-  assert.deepEqual([sfxNames(decided), find(decided, 'cancelCheck')], [[FLOW.celebration.fanfare, FLOW.celebration.impact], undefined]);
+  assert.deepEqual([sfxNames(decided), find(decided, 'cancelCheck')], [[FLOW.celebration.fanfare], undefined]);
   h.advance(FLOW.check.passPlaqueSec - 0.1);
   assert.equal(h.show.scene, 'check');
   decided.push(...h.advance(0.2));
@@ -316,7 +332,7 @@ test('a whole round: Line claimed, revealed press by press, cued and celebrated;
   assert.equal(h.show.check, null);
   const [celebration] = emitted(decided, 'celebration.started');
   assert.deepEqual({ ...celebration.celebration, sinceMs: 0 }, { kind: 'line', round: 1, cardIds: [card.id], winningSongId: winningSong, lastRevealId: rows[0][3], sinceMs: 0, music: 'winningSong', parlem: false });
-  assert.deepEqual(sfxNames(decided), [FLOW.celebration.fanfare, FLOW.celebration.impact], 'the Celebration does not sound them again');
+  assert.deepEqual(sfxNames(decided), [FLOW.celebration.fanfare], 'the Celebration does not sound them again');
   assert.ok(all(decided, 'sfx').every((e) => e.volume === 'winFx'), 'on the win\'s slider');
   const music = find(decided, 'celebrationMusic');
   assert.ok(music);
@@ -771,7 +787,7 @@ test('F77: a Line\'s Celebration on a victory track with its own fanfare: the tr
   const cueAt = h.clock.t;
   assert.deepEqual([h.show.scene, h.show.check?.info.cue], ['check', 'pass'], 'its plaque first');
   assert.deepEqual(asked, ['celebration'], 'picked on the cue');
-  assert.deepEqual(sfxNames(cue), [], 'no Clear fanfare, no impact');
+  assert.deepEqual(sfxNames(cue), ['correct', 'correct', 'correct'], 'no Clear fanfare, no impact');
   // The music under the Check comes back up at once (the revealed song gives way), and the track starts on the beat
   // the fanfare would have, at its level.
   assert.deepEqual(all(cue, 'checkDuck').at(-1), { type: 'checkDuck', on: false, fadeSec: FLOW.ownFanfareSec });
@@ -804,7 +820,7 @@ test('F77: a victory track that plays after the fanfare is the one the cue picke
   h.send('claim', { cardId: card.id });
   h.send('celebrationMusic', { choice: 'victory' });
   const cue = pressToCue(h, 'cl-1');
-  assert.deepEqual(sfxNames(cue), [FLOW.celebration.fanfare, FLOW.celebration.impact]);
+  assert.deepEqual(sfxNames(cue), ['correct', 'correct', 'correct', FLOW.celebration.fanfare]);
   assert.equal(find(cue, 'celebrationMusic'), undefined);
   assert.equal(h.show.snapshot().check?.music, undefined, 'its plaque: the revealed song plays on, the round\'s song far down');
   const plaqueEnd = h.clock.t + FLOW.check.passPlaqueSec;
@@ -820,7 +836,7 @@ test('F77: a victory track that plays after the fanfare is the one the cue picke
   off.send('claim', { cardId: card.id });
   off.send('celebrationMusic', { choice: 'victory' });
   const offCue = pressToCue(off, 'cl-1');
-  assert.deepEqual(sfxNames(offCue), [FLOW.celebration.fanfare, FLOW.celebration.impact], 'muted by the graph');
+  assert.deepEqual(sfxNames(offCue), ['correct', 'correct', 'correct', FLOW.celebration.fanfare], 'muted by the graph');
   assert.equal(find(offCue, 'celebrationMusic'), undefined);
   const offMusic = find(off.throughPlaque(), 'celebrationMusic');
   assert.ok(offMusic && offMusic.track === OWN_VICTORY.track && offMusic.fadeSec === FLOW.celebration.musicFadeSec);
@@ -843,10 +859,10 @@ test('F77: a Celebration that starts without a plaque opens with its victory tra
   assert.ok(near(music[0].at, h.clock.t + FLOW.celebration.fanfareLeadSec));
   assert.deepEqual(asked, ['celebration']);
   // A Bingo's Celebration over it, on the victory track too: the track plays on (no own fanfare heard), so the Clear
-  // fanfare and impact.
+  // fanfare.
   h.show.celebrate('bingo', h.show.celebration);
   const over = h.show.flush();
-  assert.deepEqual(sfxNames(over), [FLOW.celebration.fanfare, FLOW.celebration.impact]);
+  assert.deepEqual(sfxNames(over), [FLOW.celebration.fanfare]);
   assert.equal(find(over, 'celebrationMusic')?.choice, 'victory');
 });
 
@@ -1078,7 +1094,7 @@ test('the last card fails after an earlier one passed: the shared Celebration wa
   assert.equal(h.show.scene, 'check', 'only its own press');
   const go = h.send('checkNext', cn);
   assert.equal(h.show.scene, 'celebration');
-  assert.deepEqual(sfxNames(go), [FLOW.celebration.fanfare, FLOW.celebration.impact]);
+  assert.deepEqual(sfxNames(go), [FLOW.celebration.fanfare]);
   assert.deepEqual(h.show.celebration?.cardIds, [card.id]);
 });
 

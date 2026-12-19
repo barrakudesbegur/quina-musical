@@ -168,7 +168,7 @@ test('Parlem shows on the claim pad and through the whole Check, in Parlem\'s pl
 
 test('«Enrere» takes the last revealed mark off, only while revealing; «Revisió manual» before the cue', () => {
   assert.deepEqual(checkBackCommand(onScreen('check').check), { claimId: 'cl-5', step: 1 });
-  assert.equal(checkBackCommand(onScreen('checkStarted').check), null, 'nothing revealed');
+  assert.deepEqual(checkBackCommand(onScreen('checkStarted').check), { claimId: 'cl-5', step: -1 }, 'explicit discard before the first reveal');
   assert.equal(checkBackCommand(onScreen('checkReview').check), null, 'not under review (D134)');
   assert.equal(checkBackCommand(onScreen('checkCuePass').check), null, 'not after the cue');
   assert.deepEqual(checkBackCommand(onScreen('checkFailed').check), { claimId: 'cl-5', step: 3 }, 'at the cue, before it plays');

@@ -20,7 +20,7 @@ import { STAGE_TEXT } from '../strings.ts';
 import type { CelebrationView } from '../view.ts';
 import { fontsFor, h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
 import { Garland } from './garland.ts';
-import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
+import type { BulbPulseCss } from '../../../packages/rules/beat-glide.ts';
 import '../../../packages/ui/components/sticker.css';
 import '../../../packages/ui/components/particles.css';
 import { StickerCollageDom } from '../../../packages/ui/components/sticker-collage-dom.ts';
@@ -54,7 +54,7 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
 
   constructor(env: SceneEnv) {
     this.env = env;
-    this.garland = new Garland(STAGE.garland, env.random);
+    this.garland = new Garland(STAGE.garland);
     this.paper = h('canvas', { class: 'celebration__paper', attrs: { 'aria-hidden': 'true' } });
     this.shoutText = h('span', 'shout__text');
     this.shout = h('h1', 'shout', this.shoutText);
@@ -167,12 +167,12 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
 
   /** The Heat's look in the `win` pattern (the controller paints it with the Heat, `garlandLook(…, 'win')`). */
   /** The garland's `bulb-beat` loop (render/garland.ts `pulse`). */
-  paintPulse(css: PulseCss | null): void {
+  paintPulse(css: BulbPulseCss | null): void {
     this.garland.pulse(css);
   }
 
-  paintHeat(look: GarlandLook): void {
-    this.garland.paint(look);
+  paintHeat(look: GarlandLook, nowMs: number): void {
+    this.garland.paint(look, nowMs);
   }
 
   onAnim(detail: AnimDetail): void {

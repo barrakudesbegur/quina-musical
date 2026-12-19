@@ -277,10 +277,10 @@ export const COMMANDS = Object.freeze({
    * "Enrere" inside a Check (D127, D134): a single press steps back one revealed song. `step` is the index of the last
    * revealed song, the mark it removes (any other value is ignored, silently, as with `checkNext`). The previous
    * song's snippet replays (at none, the music from before the Check comes back up), and that Check's automatic
-   * reveal turns off, for that Check only. Only while revealing: not under review, not after the cue. It never
-   * closes the Check.
+   * reveal turns off, for that Check only. Only while revealing: not under review, not after the cue. Step -1 explicitly discards a card with no marks,
+   * so a delayed duplicate undo of mark zero can never discard it.
    */
-  checkBack: { claimId: { type: 'string', maxLength: 40 }, step: { type: 'integer', min: 0, max: 20 } },
+  checkBack: { claimId: { type: 'string', maxLength: 40 }, step: { type: 'integer', min: -1, max: 20 } },
   /** Reveal in a row while on (the Wii's A held, or the tablet's toggle), through the cue (its fanfare or fail
    * moment) and no further (D117). It never makes a card's first reveal once the card entered by itself (after an
    * earlier card's cue): that one waits for a press. With it off, each press reveals one song, then the cue. */

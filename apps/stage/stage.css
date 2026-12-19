@@ -1390,11 +1390,11 @@
   }
 
   .garland[data-pattern='wave'] .garland__lamp {
-    animation: stage-garland-wave var(--period) var(--stage-ease-in-out) calc(var(--period) * (var(--i) / var(--n) - 1)) infinite;
+    animation: stage-garland-wave var(--sweep-period, var(--period)) ease-in-out calc(var(--sweep-delay, 0ms) + var(--sweep-period, var(--period)) * ((var(--i) / var(--n) * 3 - 1.5) - 3) / 3) infinite;
   }
 
   .garland[data-pattern='chase'] .garland__lamp {
-    animation: stage-garland-chase var(--period) linear calc(var(--period) * (var(--step) - 3) / 3) infinite;
+    animation: stage-garland-chase var(--sweep-period, var(--period)) linear calc(var(--sweep-delay, 0ms) + var(--sweep-period, var(--period)) * (var(--step) - 3) / 3) infinite;
   }
 
   .garland[data-pattern='fire'] .garland__lamp {
@@ -1406,11 +1406,11 @@
   }
 
   .garland[data-pattern='party'] .garland__group {
-    animation: stage-garland-party var(--period) linear calc(var(--period) * (var(--step) - 3) / 3) infinite;
+    animation: stage-garland-party var(--sweep-period, var(--period)) linear calc(var(--sweep-delay, 0ms) + var(--sweep-period, var(--period)) * (var(--step) - 3) / 3) infinite;
   }
 
   .garland[data-pattern='win'] .garland__lamp {
-    animation: stage-garland-win var(--period) ease-out calc(var(--period) * (var(--i) / var(--n) - 1)) infinite;
+    animation: stage-garland-win var(--sweep-period, var(--period)) ease-out calc(var(--sweep-delay, 0ms) + var(--sweep-period, var(--period)) * (var(--step) - 3) / 3) infinite;
   }
 }
 

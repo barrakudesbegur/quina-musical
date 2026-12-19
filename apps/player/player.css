@@ -3147,6 +3147,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Move the sticker and label together. The touch target, order count and badge stay put. */
+  .corners[data-sway] { --bob-angle: 4deg; }
+  .corners[data-sway='fire'] { --bob-angle: 6deg; }
+  :where(.player[data-motion='full']) .corners[data-sway] .corner-button__in,
   :where(.player[data-motion='full']) [data-beat] [data-bob]:not([data-bob-out], [data-bob-under]) {
     animation: player-mark-bob var(--beat-period) var(--ease-bob) var(--beat-delay, 0ms) infinite;
   }
@@ -3325,12 +3329,12 @@
 
   /* Warm: a swell of light rolls left to right. */
   :where(.player[data-motion='full']) .heat[data-pattern='wave'] .heat__lamp {
-    animation: player-garland-wave var(--period) ease-in-out calc(var(--period) * (var(--i) / var(--n) - 1)) infinite;
+    animation: player-garland-wave var(--sweep-period, var(--period)) ease-in-out calc(var(--sweep-delay, 0ms) + var(--sweep-period, var(--period)) * ((var(--i) / var(--n) * 3 - 1.5) - 3) / 3) infinite;
   }
 
   /* Hot: the three-step chase, running left to right. */
   :where(.player[data-motion='full']) .heat[data-pattern='chase'] .heat__lamp {
-    animation: player-garland-chase var(--period) linear calc(var(--period) * (var(--step) - 3) / 3) infinite;
+    animation: player-garland-chase var(--sweep-period, var(--period)) linear calc(var(--sweep-delay, 0ms) + var(--sweep-period, var(--period)) * (var(--step) - 3) / 3) infinite;
   }
 
   /* Very hot: each lamp flickers at its own speed, and the flames dance. */
@@ -3353,12 +3357,12 @@
 
   /* Your song: the party colours blink in three groups, two lit at a time (3 animated elements, D-t's budget). */
   :where(.player[data-motion='full']) .heat[data-pattern='party'] .heat__group {
-    animation: player-garland-party var(--period) linear calc(var(--period) * (var(--step) - 3) / 3) infinite;
+    animation: player-garland-party var(--sweep-period, var(--period)) linear calc(var(--sweep-delay, 0ms) + var(--sweep-period, var(--period)) * (var(--step) - 3) / 3) infinite;
   }
 
-  /* A win: every lamp low, and a burst of light running along the string. */
+  /* A win: the rainbow flares in three groups, one per beat. */
   :where(.player[data-motion='full']) .heat[data-pattern='win'] .heat__lamp {
-    animation: player-garland-win var(--period) ease-out calc(var(--period) * (var(--i) / var(--n) - 1)) infinite;
+    animation: player-garland-win var(--sweep-period, var(--period)) ease-out calc(var(--sweep-delay, 0ms) + var(--sweep-period, var(--period)) * (var(--step) - 3) / 3) infinite;
   }
 }
 
@@ -3481,7 +3485,7 @@
   }
 }
 
-/* Lit at once when the burst reaches it, then back down to 50 %. */
+/* Each rainbow group brightens on its beat, settling before the next. */
 @keyframes player-garland-win {
   0% {
     opacity: 1;

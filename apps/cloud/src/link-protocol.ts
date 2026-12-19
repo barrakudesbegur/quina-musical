@@ -66,6 +66,8 @@ export interface LinkHello {
   type: 'link.hello';
   /** Identifies this link process (log lines, the console's connection list). */
   clientId: string;
+  /** Can echo the room’s clock probes. Old links use passive timing. */
+  clockSync?: boolean;
   /** The Game the laptop's journal is for, or null before its first entry. */
   gameId: string | null;
   /** The last `seq` in the laptop's journal for that Game (0 if none). */
@@ -105,6 +107,7 @@ export interface LinkEvent {
 export interface LinkPing {
   v: ProtocolVersion;
   type: 'link.ping';
+  echoMs?: number;
   sentAtMs: number;
 }
 
@@ -312,6 +315,7 @@ export function checkLinkMessage(value: unknown): LinkCheck {
       return error ? { ok: false, error } : { ok: true, message: value as unknown as LinkEvent };
     }
     case 'link.ping':
+      if (value.echoMs !== undefined && !isTime(value.echoMs)) return { ok: false, error: 'invalid clock echo' };
       return { ok: true, message: value as unknown as LinkPing };
     case 'link.fetch':
       if (!isGameId(value.gameId)) return { ok: false, error: 'gameId must be a short string' };

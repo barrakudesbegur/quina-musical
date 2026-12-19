@@ -20,14 +20,16 @@
   import Icon from './Icon.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
   import TableRow from '../ordering/components/TableRow.svelte';
-  import { pushFor } from '../ordering/push.svelte.ts';
+  import { OrderPush, pushFor } from '../ordering/push.svelte.ts';
   import NoticesSettings from './NoticesSettings.svelte';
   import { fade } from 'svelte/transition';
   import './install.css';
 
   let { app }: { app: PlayerApp } = $props();
-  /** The bar's «Avisa'm» (the Order page's own instance), while this Game orders from the bar. */
-  const orders = $derived(app.ordering.store ? pushFor(app.ordering.store) : null);
+  /** Before a bar event is available, only the opt-in is saved. No fictitious customer is registered. */
+  const orders = $derived(app.ordering.store ? pushFor(app.ordering.store) : app.songs.publicKey
+    ? new OrderPush({ eventId: '', key: app.songs.publicKey, customer: () => null, refreshProof: async () => null })
+    : null);
   $effect(() => {
     void orders?.start();
   });

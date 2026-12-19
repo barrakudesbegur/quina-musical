@@ -10,6 +10,7 @@
   import { provideDs } from '../../packages/ui/components/providers.ts';
   import { playerCovers } from './device/covers.ts';
   import type { PlayerApp } from './model.svelte.ts';
+  import { bobOn } from './logic/beat.ts';
   import { depthOf, drawerOrigin } from './logic/drawers.ts';
   import { homeUi } from './logic/home-ui.svelte.ts';
   import AppHeader from './components/AppHeader.svelte';
@@ -112,7 +113,7 @@
   {/if}
   <!-- Test hook: the latest landing, whatever drawer is open. -->
   <span hidden data-testid="now" data-song-id={app.latest?.songId ?? ''}></span>
-  <Heat value={app.heat} calm={app.heatCalm} off={app.offline} party={app.yourSong !== null} win={app.scene === 'celebration'} pulse={app.pulse.bulb} />
+  <Heat clockOffsetMs={app.cloudNow - app.localNow} value={app.heat} calm={app.heatCalm} off={app.offline} party={app.yourSong !== null} win={app.scene === 'celebration'} pulse={app.pulse.bulb} />
   <!-- The home scrolls in its own box under the garland, masked at the top and bottom so the content fades to
        see-through there (the night, the gold or the beams show behind, never a painted gradient: §8 Y1, Y2): the box
        carries the top fade, and the layer around it the bottom one, anchored to the screen's bottom edge as the corners
@@ -158,7 +159,7 @@
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->
   {#if app.home}<HomeFloats {app} />{/if}
 
-  <CornerButtons oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} />
+  <CornerButtons heat={app.heat ?? 0} pulse={app.beat && bobOn({ scene: app.scene, paused: app.paused, offline: app.offline }) ? app.pulse.bob : null} oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} />
   <!-- The live order pill between the corners, on the home: a drawer covers it (UX.md § 5.2). -->
   {@render orderPill()}
   <!-- The pill's alerts, one sentence each (polite; never moves focus): in the markup from the start. -->

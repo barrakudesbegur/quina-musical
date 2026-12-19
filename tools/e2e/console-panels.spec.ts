@@ -20,6 +20,12 @@ test('tablet console keeps the music panel height and draws a single frame aroun
           if (scene === 'interval') breakHeight = height;
           else {
             expect(height).toBe(breakHeight);
+            const status = page.locator('.celebration-panel__head [role="status"]');
+            await expect(status).toHaveCount(1);
+            const field = page.locator('.winner-form input').first();
+            const top = await field.evaluate((el) => el.getBoundingClientRect().top);
+            await field.fill('Maria');
+            expect(await field.evaluate((el) => el.getBoundingClientRect().top)).toBe(top);
             const buttons = page.locator('.interval-music .win-music button');
             await expect(buttons).toHaveCount(3);
             expect(await buttons.evaluateAll((els) => els.every((el) =>
@@ -30,12 +36,26 @@ test('tablet console keeps the music panel height and draws a single frame aroun
           const pad = page.locator('.sound-pad:visible').first();
           await expect(pad).toHaveCSS('border-top-width', '0px');
           await expect(pad).toHaveCSS('box-shadow', 'none');
+          if (scene === 'play') {
+            expect(await pad.evaluate((el) => getComputedStyle(el.closest('.tabs')!, '::after').content)).toBe('none');
+          }
           expect(await pad.evaluate((el) => {
             const frame = getComputedStyle(el.closest('.panel, .tabs__panel')!);
             const radius = parseFloat(frame.borderTopLeftRadius) - parseFloat(frame.borderTopWidth);
             return radius > 0 && parseFloat(getComputedStyle(el.firstElementChild!).borderTopLeftRadius) === radius
               && parseFloat(getComputedStyle(el.lastElementChild!).borderBottomRightRadius) === radius;
           })).toBe(true);
+        }
+      }
+      for (const scene of ['checkStarted', 'checkTwo']) {
+        await page.goto(relay.url + '/console/?demo=' + scene);
+        const grid = page.locator('.check-grid');
+        await grid.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        expect(await grid.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+        if (scene === 'checkStarted') {
+          await expect(page.locator('.check-board__back')).toBeEnabled();
+          await expect(page.locator('.check-board__back')).toContainText('Descarta el cartró');
         }
       }
     }

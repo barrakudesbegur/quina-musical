@@ -1,7 +1,4 @@
-// The laptop's clock against the cloud's. Every link message carries its `sentAtMs`; the cloud keeps the smallest
-// (receivedAt − sentAt) seen on the connection. That is the clock offset plus the shortest one-way delay, so
-// it errs by tens of ms at most, which is plenty for a phone's reel to follow the projector's Spin.
-
+// Fallback until the first round trip and for older laptops. Incoming messages alone include one-way delay.
 /** The new offset estimate (cloud − laptop, ms) after one more message. */
 export function nextClockOffset(previous: number | null, receivedAtMs: number, sentAtMs: number): number {
   const sample = receivedAtMs - sentAtMs;

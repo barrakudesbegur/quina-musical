@@ -52,9 +52,9 @@ export const BEAT_PULSE = Object.freeze({
   toleranceMs: 4,
   periodShare: 0.002,
   /** A side of a swing (a bob's side, a bulb's pulse) never comes faster than this a minute: above it a side takes two
-   * beats (or a bar in 3/4; `beatsPerSide`). Many songs are analysed at their fast pulse (~171 bpm): a head follows the
-   * half time there. */
-  maxSidesPerMinute: 140,
+   * beats (or a bar in 3/4; `beatsPerSide`). Keep 158–171 bpm dance tracks on every beat while
+   * staying below three pulses per second. */
+  maxSidesPerMinute: 178,
 });
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -111,10 +111,22 @@ export interface PulseCss {
 }
 
 export function pulseCss(state: PulseState, t: number, cycles = 1): PulseCss {
-  const periodMs = cycles / Math.max(state.rate, 1e-9);
+  // The animation starts at document time zero. Reducing the delay with a different period from the one
+  // written to CSS multiplies the rounding error by every beat since the tab opened (hours on the projector).
+  const periodMs = Math.round((cycles * 1000) / Math.max(state.rate, 1e-9)) / 1000;
   const d = mod(t - mod(state.phase / cycles, 1) * periodMs, periodMs);
-  const delayMs = d === 0 ? 0 : d - periodMs;
-  return { periodMs: Math.round(periodMs * 10) / 10, delayMs: Math.round(delayMs * 10) / 10 };
+  const delayMs = Math.round((d - periodMs) * 1000) / 1000;
+  return { periodMs, delayMs: delayMs <= -periodMs || delayMs === 0 ? 0 : delayMs };
+}
+
+/** Both garlands reach peak brightness at the 10% keyframe. Put that peak on the beat itself. */
+export interface BulbPulseCss extends PulseCss {
+  /** A three-group chase advances by one group on every beat. */
+  sweep: PulseCss;
+}
+
+export function bulbPulseCss(state: PulseState, t: number): BulbPulseCss {
+  return { ...pulseCss({ ...state, phase: state.phase + 0.1 }, t), sweep: pulseCss(state, t, 3) };
 }
 
 /**
@@ -137,7 +149,8 @@ export class PulseFollower {
   }
 
   /** The grid heard now (or null), at `nowMs`. @returns whether the pulse changed course. */
-  hear(grid: PulseGrid | null, nowMs: number): boolean {
+  hear(grid: PulseGrid | null, nowMs: number, idleAnchorMs?: number): boolean {
+    const target = grid ?? { periodMs: this.idleMs, anchorMs: idleAnchorMs ?? nowMs };
     if (!this.known) {
       this.known = true;
       if (grid !== null && (this.goal === null || !sameGrid(this.goal, grid))) {
@@ -146,10 +159,9 @@ export class PulseFollower {
         return true;
       }
     }
-    if (grid === null && this.goal === null) return false;
+    if (grid === null && this.goal === null && (idleAnchorMs === undefined || sameGrid(this.current.target, target))) return false;
     if (grid !== null && this.goal !== null && sameGrid(this.goal, grid)) return false;
     const from = this.at(nowMs);
-    const target = grid ?? { periodMs: this.idleMs, anchorMs: nowMs };
     const ahead = grid !== null && grid.anchorMs > nowMs;
     const span = ahead ? grid.anchorMs - nowMs : grid !== null && this.goal !== null ? BEAT_PULSE.regridMs : BEAT_PULSE.idleGlideMs;
     const t1 = nowMs + Math.min(BEAT_PULSE.maxGlideMs, Math.max(BEAT_PULSE.minGlideMs, span));

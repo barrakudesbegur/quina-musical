@@ -3326,8 +3326,18 @@
     row-gap: var(--space-2);
     overscroll-behavior: contain;
   }
+  /* Reserve the two title lines, tag clearance and the actual inter-row gaps.
+     The grid's content box already excludes its padding. No cap on a larger tablet. */
+  .check-board .check-cell {
+    gap: var(--space-2);
+    font-size: var(--text-xs);
+    line-height: 1.15;
+  }
   .check-board .check-cell .card-cell__art {
-    width: min(96%, clamp(2.5rem, calc(100cqb / 3 - 3.2rem), 6.5rem));
+    width: min(calc(100% - var(--cell-ring-w) * 2), max(2.25rem, calc((100cqb - 2 * var(--space-2)) / 3 - 2lh - var(--space-2) - 1px)));
+  }
+  .check-board .check-cell .card-cell__title {
+    block-size: 2lh;
   }
 }
 
@@ -3869,9 +3879,17 @@
   min-inline-size: 0;
 }
 
-.celebration-panel .winner-form.compact > :is(.text-field[data-multiline], .winner-form__status) { grid-column: 1 / -1; }
+.celebration-panel .winner-form.compact > .text-field[data-multiline] { grid-column: 1 / -1; }
 .celebration-panel .winner-form.compact > .winner-id { align-self: end; margin-block-end: var(--space-1); }
-.celebration-panel .winner-form.compact > .winner-form__status:empty { display: none; }
+/* A fixed slot keeps the heading and the fields still during auto-save, including offline. */
+.celebration-panel__head > .winner-form__status {
+  flex: none;
+  inline-size: 5rem;
+  margin-inline-start: auto;
+  text-align: end;
+  white-space: nowrap;
+}
+.celebration-panel__head .winner-private { margin-inline-start: 0; }
 
 .celebration-panel__winners:not(.multiple) .winner-form.compact {
   grid-template-columns: minmax(0, 1fr);

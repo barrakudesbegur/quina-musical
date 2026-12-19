@@ -164,6 +164,10 @@ def analyze_song(repertoire: repertoires.Repertoire, song: dict, mp3: Path | Non
             auto_notes.append("auto_phase_from_tags")
             phase_fit = beats_step.tag_phase_fit(beats, db_idx, tag_times, bpb)
     db_idx, bpb = beats_step.apply_downbeat_overrides(beats, db_idx, {k: v for k, v in override.items() if k != "beatsPerBar"}, bpb)
+    if fixed := override.get("fixedGrid"):
+        beats, db_idx = beats_step.fixed_grid(duration, fixed["bpm"], fixed["downbeatSec"], bpb)
+        reg_stats, phase_fit, refined_count = {}, None, len(beats)
+        auto_notes.append("measured_grid")
     downbeats = beats[db_idx] if len(db_idx) else np.asarray([])
 
     tempo = tempo_step.tempo_summary(beats, downbeats, bpb)

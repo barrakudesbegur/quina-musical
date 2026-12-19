@@ -16,8 +16,9 @@
   import { PLAYER_CONFIG } from '../config.ts';
   import { garlandBulbs, garlandLayout, garlandLights, garlandTones, type GarlandBulb, type GarlandMood } from '../../../packages/ui/motion/garland.ts';
   import { HEAT_CALM } from '../../../packages/rules/heat.ts';
+  import { GarlandClock } from '../../../packages/ui/motion/garland-clock.ts';
   import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
-  import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
+  import type { BulbPulseCss } from '../../../packages/rules/beat-glide.ts';
   import { pulseStyle } from '../logic/beat.ts';
   import { S } from '../strings.ts';
 
@@ -28,11 +29,15 @@
     party = false,
     win = false,
     pulse = null,
-  }: { value: number | null; calm?: boolean; off?: boolean; party?: boolean; win?: boolean; pulse?: PulseCss | null } = $props();
+    clockOffsetMs = 0,
+  }: { value: number | null; calm?: boolean; off?: boolean; party?: boolean; win?: boolean; pulse?: BulbPulseCss | null; clockOffsetMs?: number } = $props();
   const pulseCss = $derived(pulse && !off ? pulseStyle(pulse) : null);
   const shape = PLAYER_CONFIG.garland;
   const layout = garlandLayout(shape);
-  const bulbs = garlandBulbs(shape.bulbs, shape.flameEvery, Math.random);
+  const bulbs = garlandBulbs(shape.bulbs, shape.flameEvery);
+  const patterns = new GarlandClock();
+  let wire: HTMLDivElement;
+  $effect(() => patterns.update(wire, Date.now() + clockOffsetMs));
   /** The `party` pattern blinks these groups (3 animated elements); the other patterns move each lamp. */
   const GROUPS = [0, 1, 2] as const;
   // With no Heat yet, the projector's calm glow; the tones are the projector's mapping (garlandTones), so a phone's bulbs
@@ -51,6 +56,7 @@
 </script>
 
 <div
+  bind:this={wire}
   class="heat"
   data-testid="heat"
   data-heat={value === null ? '' : value.toFixed(3)}
@@ -64,7 +70,10 @@
   style:--heat-hot={tones.hot}
   style:--period="{lights.periodMs}ms"
   style:--n={bulbs.length}
-  onanimationstart={(e) => pinToTimelineZero(e, 'player-garland-beat')}
+  onanimationstart={(e) => {
+    pinToTimelineZero(e, 'player-garland-beat');
+    patterns.started(e);
+  }}
   role={idle ? undefined : 'img'}
   aria-label={idle ? undefined : `${S.heatTitle}: ${S.heatLevel[lights.level]}`}
   aria-hidden={idle ? 'true' : undefined}
@@ -93,6 +102,8 @@
         data-beat={pulseCss ? '' : undefined}
         style:--pulse-period={pulseCss?.period}
         style:--pulse-delay={pulseCss?.delay}
+        style:--sweep-period={pulse && !off ? pulse.sweep.periodMs + 'ms' : undefined}
+        style:--sweep-delay={pulse && !off ? pulse.sweep.delayMs + 'ms' : undefined}
       >
         {#each bulbs as bulb (bulb.index)}
           {#if bulb.step === group}

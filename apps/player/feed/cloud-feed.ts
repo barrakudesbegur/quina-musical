@@ -1,7 +1,6 @@
-// CloudFeed: the cloud's public WebSocket, `wss://<host>/feed?cards=<ids>`. The phone sends no hello, no heartbeat
-// and no polling (the free tier's budget): only a `phone.qrOpened` when it opened a printed QR (`report`, @quina/protocol
-// phone.ts), held until the next connection's snapshot and sent on it once. It gets a snapshot on every connection, then
-// deltas; a seq gap reconnects for a fresh snapshot. Reconnects use full-jitter backoff (1 s doubling to 30 s, up
+// The public feed. During a live show, occasional clock probes on this socket correct for network travel time.
+// They follow incoming state, with no background polling. QR reports wait for the connection's snapshot.
+// A seq gap reconnects for a fresh snapshot. Reconnects use full-jitter backoff (1 s doubling to 30 s, up
 // to 3 min after 10 failures in a row, so a cloud that stays down isn't flooded); a connection that ends within a
 // minute of its snapshot is one more failure, so a room that accepts and drops isn't flooded either, and one the cloud
 // cut for flooding (FLOOD_CLOSE) waits the 30 s ceiling. Coming back to the foreground reconnects after 0–2 s of
@@ -9,7 +8,8 @@
 //
 // UNTESTED AGAINST THE REAL CLOUD until it is deployed; tests/ui/player/cloud-feed.test.ts drives it with a
 // fake socket, and `npx wrangler dev` in cloud/ serves the real endpoint locally (ws://localhost:8787/feed).
-import { PHONE_MESSAGES, type PhoneMessage, type PhoneReport } from '@quina/protocol';
+import { clockEstimate, feedClock, finishProbe, startProbe, type FeedClock } from '../../../packages/rules/feed-clock.ts';
+import { PROTOCOL_VERSION, readClockPong, PHONE_MESSAGES, type PhoneMessage, type PhoneReport } from '@quina/protocol';
 import { PLAYER_CONFIG } from '../config.ts';
 import { Backoff, resumeDelayMs } from './backoff.ts';
 import { ConnectionTracker, type FeedUpdate, type PlayerFeed } from './feed.ts';
@@ -82,6 +82,7 @@ export class CloudFeed implements PlayerFeed {
   private readonly random: () => number;
   private readonly backoff: Backoff;
   private readonly follower = new FeedFollower();
+  private sync: FeedClock = feedClock();
   private readonly connection: ConnectionTracker;
   private readonly listeners = new Set<(update: FeedUpdate) => void>();
   private socket: SocketLike | null = null;
@@ -132,7 +133,9 @@ export class CloudFeed implements PlayerFeed {
   }
 
   now(): number {
-    return this.follower.now(this.clockNow());
+    const now = this.clockNow();
+    const offset = clockEstimate(this.sync, now);
+    return offset === null ? this.follower.now(now) : now + offset;
   }
 
   setCards(ids: readonly number[]): void {
@@ -174,6 +177,7 @@ export class CloudFeed implements PlayerFeed {
     this.drop();
     const socket = this.createSocket(this.url);
     this.socket = socket;
+    this.sync = feedClock();
     socket.onmessage = (event) => {
       if (socket === this.socket) this.receive(String(event.data));
     };
@@ -188,7 +192,19 @@ export class CloudFeed implements PlayerFeed {
   }
 
   private receive(text: string): void {
-    const result = this.follower.receiveText(text, this.clockNow());
+    const now = this.clockNow();
+    let message: unknown;
+    try {
+      message = JSON.parse(text);
+    } catch {
+      return;
+    }
+    const pong = readClockPong(message);
+    if (pong) {
+      if (pong.id === pong.sentMs && finishProbe(this.sync, pong.sentMs, pong.relayMs, now)) this.emit();
+      return;
+    }
+    const result = this.follower.receive(message, now);
     if (result === 'resync') {
       // A missed message (or a delta before any snapshot): reconnect for a fresh snapshot, with jitter in
       // case the whole room saw the same gap.
@@ -200,6 +216,14 @@ export class CloudFeed implements PlayerFeed {
     this.backoff.up(this.clockNow());
     this.connection.set(true);
     this.flush();
+    const sentMs = this.clockNow();
+    if (this.follower.state?.link.online && this.socket?.readyState === OPEN && !this.visibility?.hidden && startProbe(this.sync, sentMs)) {
+      try {
+        this.socket.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'clock.ping', id: sentMs, sentMs }));
+      } catch {
+        // A socket closing here retains the one-way estimate until reconnect.
+      }
+    }
     this.emit();
     const build = this.follower.build;
     if (build !== null) this.onBuild(build);

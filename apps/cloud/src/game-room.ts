@@ -59,6 +59,7 @@ import type { EditionExport, GameSummary, MediaItem, MediaSave, PhonesNow, PlanH
 import type { RoomBackup } from './domain/backups.ts';
 import { historyItem, keepsReplaced, planSaver, thinnedHistory, type PlanVersion } from './domain/plan-versions.ts';
 import { CLOUD } from './config.ts';
+import { clockEstimate, feedClock, finishProbe, startProbe, type FeedClock } from '../../../packages/rules/feed-clock.ts';
 import { nextClockOffset, toCloudMs } from './domain/clock.ts';
 import { flaggedDecisions } from './domain/flags.ts';
 import { journalledVolumes, keepingVolumes, withVolumes } from './domain/volumes.ts';
@@ -254,6 +255,7 @@ interface ShowAttachment {
   clientId: string | null;
   connectedAtMs: number;
   lastSeenMs: number;
+  clock?: FeedClock;
   /** Cloud − laptop clock, ms (domain/clock.ts). */
   offsetMs: number | null;
   /** Who is on the laptop's relay, as it last said (kept here so it survives hibernation). */
@@ -583,12 +585,23 @@ export class GameRoom extends DurableObject<RoomEnv> {
     const firstHello = link.type === 'link.hello' && attachment.clientId === null;
     if (link.type === 'link.hello') show.clientId = link.clientId;
     else if (show.clientId === null) return ws.close(CLOSE.badHello, 'say link.hello first');
+    if (firstHello && link.clockSync === true) show.clock = feedClock();
+    let probe = false;
+    if (show.clock) {
+      if (link.type === 'link.ping' && link.echoMs !== undefined) finishProbe(show.clock, link.echoMs, link.sentAtMs, now);
+      const laptopMinusCloud = clockEstimate(show.clock, now);
+      if (laptopMinusCloud !== null) show.offsetMs = -laptopMinusCloud;
+      probe = startProbe(show.clock, now);
+    }
     ws.serializeAttachment(show);
+    const askClock = () => this.send(ws, JSON.stringify({ v: PROTOCOL_VERSION, type: 'clock.ping', id: now, sentMs: now }));
+    if (probe && link.type !== 'link.hello') askClock();
 
     const ctx: ProjectionContext = { toCloudMs: (ms) => toCloudMs(ms, show.offsetMs), nowMs: now, scheduleSentAtMs: this.scheduleSentAtMs };
     switch (link.type) {
       case 'link.hello':
         this.onHello(ws, link);
+        if (probe) askClock();
         if (firstHello) this.cloudRow({ kind: 'link.online', clientId: link.clientId, helloGameId: link.gameId, lastSeq: link.lastSeq, offsetMs: show.offsetMs });
         return;
       case 'link.journal':
@@ -884,16 +897,15 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
   /**
    * A projector page's clock against the show's (its round trips, D277): the cloud's clock turned into the laptop's with
-   * the link's offset (domain/clock.ts), since every time a projector hears is on the laptop's clock. That offset holds the
-   * link's shortest one-way delay, so this clock runs that much behind the laptop's (a few tens of ms at most, steady):
-   * the screen's delay, calibrated with its flash, takes it in. No answer while the link is away: there is no show clock.
+   * the link's offset (domain/clock.ts), since every time a projector hears is on the laptop's clock. The room measures that offset
+   * by round trips where supported. No answer while the link is away: there is no show clock.
    */
   private clockPong(ws: WebSocket, message: Record<string, unknown>): void {
     const ping = readClockPing(message);
     const show = this.sockets('show')[0];
     const offsetMs = show ? (show.deserializeAttachment() as ShowAttachment).offsetMs : null;
     if (!ping || offsetMs === null) return;
-    const pong: ClockPong = { v: PROTOCOL_VERSION, type: 'clock.pong', id: ping.id, sentMs: ping.sentMs, relayMs: Date.now() - offsetMs };
+    const pong: ClockPong = { v: PROTOCOL_VERSION, type: 'clock.pong', id: ping.id, sentMs: ping.sentMs, relayMs: Math.round(Date.now() - offsetMs) };
     this.send(ws, JSON.stringify(pong));
   }
 
@@ -1620,12 +1632,26 @@ export class GameRoom extends DurableObject<RoomEnv> {
   }
 
   /**
-   * A phone's message (protocol phone.ts): a `phone.qrOpened` becomes one row (U303); anything else is ignored, only
+   * A phone's message (protocol phone.ts): a clock ping gets only the current time. A QR report becomes one row (U303). Other input is
    * counted. At most PHONE_MESSAGES.qrOpenedPerConnection a connection (its attachment counts them, through hibernation),
    * so a client in a loop adds no more; the rows go through the write guard's `activity` kind like the cloud's others
-   * (none while tripped, at most its rows a minute in all, none past the day's warning share). The phone gets no answer.
+   * (none while tripped, at most its rows a minute in all, none past the day's warning share). QR reports get no answer.
    */
   private onPhoneMessage(ws: WebSocket, attachment: PhoneAttachment, message: string | ArrayBuffer, now: number): void {
+    // A public clock reply names only the cloud time. It neither discloses a laptop clock nor advances the feed.
+    if (typeof message === 'string' && message.length <= PHONE_MESSAGES.maxBytes && message.includes('clock.ping')) {
+      let ping;
+      try {
+        ping = readClockPing(JSON.parse(message));
+      } catch {
+        return;
+      }
+      if (ping) {
+        const pong: ClockPong = { v: PROTOCOL_VERSION, type: 'clock.pong', id: ping.id, sentMs: ping.sentMs, relayMs: now };
+        this.send(ws, JSON.stringify(pong));
+        return;
+      }
+    }
     const read = readPhoneMessage(message);
     if (!read.ok) return;
     if (attachment.qrOpened >= PHONE_MESSAGES.qrOpenedPerConnection) {

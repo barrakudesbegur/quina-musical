@@ -472,6 +472,7 @@ export const S = {
       mark === null ? title : `${title}: ${(mark === 'ok') === (kind !== 'standing') ? CA.landed.toLowerCase() : CA.notLanded.toLowerCase()}${revealed ? ', destapada' : ''}`,
     back: 'Enrere',
     backNote: 'treu una marca',
+    discardNote: 'Descarta el cartró',
     review: 'Revisió manual',
     reviewNote: 'sense resultat',
     /** A card claimed too (D110): the claim pad. */

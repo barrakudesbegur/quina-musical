@@ -1,6 +1,7 @@
 // The garland shared by the phones and the projector (packages/ui/motion/garland.ts; ANIMATIONS.md "The garland's
 // lights", D-t): its shape, which pattern plays for a Heat and a mood, and each bulb's part in it.
 import { test } from 'node:test';
+import { patternStart } from '../../../../packages/ui/motion/garland-clock.ts';
 import assert from 'node:assert/strict';
 import {
   GARLAND_FLASHES_PER_CYCLE,
@@ -129,4 +130,11 @@ test('a string numbered from another bulb keeps every bulb\'s part: the projecto
     [true, false, true, false, true, false],
   );
   assert.equal(winged[16].party, PARTY_COLORS[5], 'the bulb before the first takes the last party colour');
+});
+
+test('a fresh phone and an old projector share the same lamps and alternate pattern phase', () => {
+  assert.deepEqual(garlandBulbs(24, 4), garlandBulbs(24, 4));
+  const elapsed = (age: number) => age - patternStart(age, 1_795_500_001_234, 765);
+  assert.equal(elapsed(6 * 3600_000 + 143), elapsed(8));
+  assert.equal(elapsed(8) % 1530, 1_795_500_001_234 % 1530);
 });

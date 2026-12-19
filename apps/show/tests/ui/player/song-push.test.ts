@@ -186,16 +186,16 @@ const push = (cardIds: number[]) => JSON.parse(JSON.stringify(buildSongPush({ so
 
 test("the worker's words: the song's name; the card's name first, else its number; the cover beside them, the app's badge", () => {
   const named = notificationOf(push([123]), [{ id: 123, name: 'Àvia' }]);
-  assert.equal(named?.title, 'Waka Waka');
+  assert.equal(named?.options.body, 'Waka Waka');
   assert.doesNotMatch(`${named?.title ?? ''} ${named?.options.body ?? ''}`, /[«»"“”]/u, 'no quotes (the user, 5 Dec)');
-  assert.equal(named?.options.body, 'Àvia la té');
+  assert.equal(named?.title, 'Àvia la té');
   assert.equal(named?.options.icon, `${ORIGIN}/covers/64.jpg`);
   assert.equal(named?.options.badge, '/icons/player-badge-96.png');
   assert.equal(named?.options.tag, 'quina-song');
   assert.equal(named?.options.renotify, true);
   assert.equal(named?.options.data.navigate, `${ORIGIN}/26/123`);
-  assert.equal(notificationOf(push([123]))?.options.body, '#123 la té', 'no name: its number');
-  assert.equal(notificationOf(push([123]), [{ id: 57, name: 'Àvia' }])?.options.body, '#123 la té', "another card's name");
+  assert.equal(notificationOf(push([123]))?.title, '#123 la té', 'no name: its number');
+  assert.equal(notificationOf(push([123]), [{ id: 57, name: 'Àvia' }])?.title, '#123 la té', "another card's name");
 });
 
 test("several cards: the named ones first, then the numbers, each in the phone's order", () => {
@@ -204,23 +204,23 @@ test("several cards: the named ones first, then the numbers, each in the phone's
     { id: 9, name: 'Iaio' },
   ];
   assert.deepEqual(songLabels([12, 45, 123, 9], names), ['Àvia', 'Iaio', '#12', '#123']);
-  assert.equal(notificationOf(push([12, 45, 123, 9]), names)?.options.body, 'Àvia, Iaio, #12 i #123 la tenen');
-  assert.equal(notificationOf(push([12, 45]), names)?.options.body, 'Àvia i #12 la tenen');
-  assert.equal(notificationOf(push([12, 123]))?.options.body, '#12 i #123 la tenen');
+  assert.equal(notificationOf(push([12, 45, 123, 9]), names)?.title, 'Àvia, Iaio, #12 i #123 la tenen');
+  assert.equal(notificationOf(push([12, 45]), names)?.title, 'Àvia i #12 la tenen');
+  assert.equal(notificationOf(push([12, 123]))?.title, '#12 i #123 la tenen');
 });
 
 test('a long name (the 20 characters a name may have) shows whole, first: the phone ellipsizes the line, never the worker', () => {
   const long = 'Tieta Remei de Ca la';
   assert.equal(long.length, 20);
-  assert.equal(notificationOf(push([123, 57]), [{ id: 57, name: long }])?.options.body, `${long} i #123 la tenen`);
+  assert.equal(notificationOf(push([123, 57]), [{ id: 57, name: long }])?.title, `${long} i #123 la tenen`);
 });
 
 test("Safari 26.2+: the notification it proposes (event.notification), with the names written in; anything else isn't ours", () => {
   const message = buildSongPush({ songId: 64, title: 'Waka Waka', cardIds: [123, 57], atMs: 7 }, ORIGIN, '26');
   const proposed = { title: message.notification.title, body: message.notification.body, icon: message.notification.icon, data: JSON.parse(JSON.stringify(message.notification.data)) as unknown };
   const shown = songProposal(proposed, [{ id: 57, name: 'Àvia' }], ORIGIN, 1000);
-  assert.equal(shown?.title, 'Waka Waka');
-  assert.equal(shown?.options.body, 'Àvia i #123 la tenen');
+  assert.equal(shown?.options.body, 'Waka Waka');
+  assert.equal(shown?.title, 'Àvia i #123 la tenen');
   assert.equal(shown?.options.icon, `${ORIGIN}/covers/64.jpg`);
   assert.equal(shown?.options.data.navigate, `${ORIGIN}/26/123`);
   assert.equal(songProposal({ ...proposed, data: { v: 1, kind: 'order' } }, [], ORIGIN, 0), null);

@@ -19,7 +19,7 @@ import { STAGE_TEXT } from '../strings.ts';
 import type { PlayView, StageView } from '../view.ts';
 import { h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
 import { Garland } from './garland.ts';
-import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
+import type { BulbPulseCss } from '../../../packages/rules/beat-glide.ts';
 import { FinaleStage } from './finale.ts';
 import { FitLine } from './text-fit.ts';
 import { RoundTitle, SongTile } from './parts.ts';
@@ -118,7 +118,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
 
   constructor(env: SceneEnv) {
     this.env = env;
-    this.garland = new Garland(STAGE.garland, env.random);
+    this.garland = new Garland(STAGE.garland);
     this.round.root.dataset.color = 'gold';
     this.title = h('p', 'play__title');
     this.artist = h('p', 'play__artist');
@@ -477,12 +477,12 @@ export class PlayScene implements SceneRenderer<PlayView> {
   }
 
   /** The garland's `bulb-beat` loop (render/garland.ts `pulse`). */
-  paintPulse(css: PulseCss | null): void {
+  paintPulse(css: BulbPulseCss | null): void {
     this.garland.pulse(css);
   }
 
-  paintHeat(look: GarlandLook): void {
-    this.garland.paint(look);
+  paintHeat(look: GarlandLook, nowMs: number): void {
+    this.garland.paint(look, nowMs);
   }
 
   onAnim(detail: AnimDetail): void {

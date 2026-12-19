@@ -159,3 +159,14 @@ def tag_phase_fit(beats: np.ndarray, db_idx: np.ndarray, tag_times: list[float],
             dist.append(min(position, bpb - position))
         means.append(round(float(np.mean(dist)), 3) if dist else 99.0)
     return {"meanDistBeats": means, "bestShift": int(np.argmin(means)), "tags": len(tag_times)}
+
+
+def fixed_grid(duration: float, bpm: float, downbeat_sec: float, beats_per_bar: int):
+    """Build a steady song's grid from a measured bar start. Keep pickups before the first full bar."""
+    if not 0 < bpm <= 400 or not 0 <= downbeat_sec < duration or not 2 <= beats_per_bar <= 12:
+        raise ValueError("invalid measured beat grid")
+    period = 60.0 / bpm
+    beat_numbers = np.arange(-int(np.floor(downbeat_sec / period + 1e-8)),
+                             int(np.ceil((duration - downbeat_sec) / period)))
+    times = downbeat_sec + beat_numbers * period
+    return np.maximum(times, 0), np.flatnonzero(beat_numbers % beats_per_bar == 0)

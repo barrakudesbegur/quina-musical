@@ -267,7 +267,7 @@ export class PhoneDrum {
   private shown(frame: DrumFrame, { order, landings, spin }: DrumInput): DrumFrame {
     const last = lastLanding(landings);
     // Only a Spin's (or a Suspense's) own turn from its start: not once its landing is public, not a released Suspense's brake.
-    if (!spin || !last || last.atMs >= spin.startAtMs || this.motion?.kind === 'brake' || this.motion?.kind === 'glide') return frame;
+    if (frame.phase === 'landed' || !spin || !last || last.atMs >= spin.startAtMs || this.motion?.kind === 'brake' || this.motion?.kind === 'glide') return frame;
     const key = `${spin.startAtMs}:${frame.ring.length}`;
     if (this.departed === key) return frame;
     const before = ringOf(order, landings, last.songId);
@@ -320,6 +320,16 @@ export class PhoneDrum {
 
   private spinFrame(order: readonly number[], landings: readonly PublicLanding[], spin: PublicSpin, nowMs: number, reduced: boolean): DrumFrame {
     const { ring, fromIndex } = spinStart(order, landings);
+    // The target was published with this spin. Draw the landing at its deadline, even when the solver is still
+    // loading or motion is reduced. History, cards and winners still come exclusively from confirmed landings.
+    if (spin.landAtMs !== null && nowMs >= spin.landAtMs && spin.targetId !== undefined) {
+      const index = ring.indexOf(spin.targetId);
+      if (index >= 0) {
+        this.motion = null;
+        const position = nearestTurn(index, this.last?.position ?? index, ring.length);
+        return { ring, position, velocity: 0, phase: 'landed', selectedId: spin.targetId, blurPx: 0 };
+      }
+    }
     const still: DrumFrame = { ring, position: fromIndex, velocity: 0, phase: 'spinning', selectedId: null, blurPx: DRUM.veilPx };
     if (!ring.length || reduced) {
       this.motion = null;

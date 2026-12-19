@@ -8,15 +8,17 @@
 import { garlandBulbs, garlandLayout, type GarlandShape } from '../../../packages/ui/motion/garland.ts';
 import { garlandWings, type GarlandLook } from '../model/garland.ts';
 import { h, setData, setVar } from './dom.ts';
+import { GarlandClock } from '../../../packages/ui/motion/garland-clock.ts';
 import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
-import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
+import type { BulbPulseCss } from '../../../packages/rules/beat-glide.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
 export class Garland {
   readonly root: HTMLDivElement;
+  private readonly patterns = new GarlandClock();
 
-  constructor(box: GarlandShape & { height: number; flameEvery: number; wingSwags: number }, random: () => number) {
+  constructor(box: GarlandShape & { height: number; flameEvery: number; wingSwags: number }, random?: () => number) {
     // The box's garland and its wings past each side (D276): stage.css shows the wings only on a screen wider than 4:3.
     const { shape, wing, first } = garlandWings(box, box.wingSwags);
     const layout = garlandLayout(shape);
@@ -70,18 +72,24 @@ export class Garland {
     // The boards' swags centred on the screen, whatever its width (F7), and the wings past them.
     this.root.style.setProperty('--garland-box-w', `${box.width}px`);
     this.root.style.setProperty('--garland-wing', `${wing}px`);
-    this.root.addEventListener('animationstart', (event) => pinToTimelineZero(event, 'stage-garland-beat'));
+    this.root.addEventListener('animationstart', (event) => {
+      pinToTimelineZero(event, 'stage-garland-beat');
+      this.patterns.started(event);
+    });
   }
 
   /** `bulb-beat`'s loop now (null: none). Written only when it changes: once a song, ten times a second while it glides. */
-  pulse(css: PulseCss | null): void {
+  pulse(css: BulbPulseCss | null): void {
     setData(this.root, 'beat', css ? '' : null);
     if (!css) return;
     setVar(this.root, '--pulse-period', `${css.periodMs}ms`);
+    setVar(this.root, '--sweep-period', `${css.sweep.periodMs}ms`);
+    setVar(this.root, '--sweep-delay', `${css.sweep.delayMs}ms`);
     setVar(this.root, '--pulse-delay', `${css.delayMs}ms`);
   }
 
-  paint(look: GarlandLook): void {
+  paint(look: GarlandLook, nowMs = Date.now()): void {
+    this.patterns.update(this.root, nowMs);
     setVar(this.root, '--heat-warm', String(look.warm));
     setVar(this.root, '--heat-hot', String(look.hot));
     setVar(this.root, '--heat-glow', String(look.glow));

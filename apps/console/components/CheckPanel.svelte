@@ -170,7 +170,7 @@
     <ReviewPanel {check} {claim} />
   {:else}
     <div class="check-board__right" data-stage={phase?.stage ?? 'none'} data-top={storm ?? undefined}>
-      <Button {...ACTIONS.checkBack} class="check-board__back" disabled={!back || !model.can('checkBack')} onclick={() => back && model.act('checkBack', back)} />
+      <Button {...ACTIONS.checkBack} note={back?.step === -1 ? S.check.discardNote : S.check.backNote} class="check-board__back" disabled={!back || !model.can('checkBack')} onclick={() => back && model.act('checkBack', back)} />
       {#if storm}<div class="check-board__storm"><ThrowButton song={storm} variant="top" /></div>{/if}
       <Button {...ACTIONS.checkReview} class="check-board__review" disabled={!review || !model.can('checkReview')} onclick={() => review && model.act('checkReview', review)} />
       <div class="check-board__talk">

@@ -225,9 +225,9 @@ export function bigButton(state: CheckState | null, check: CheckInfo | null): Bi
   }
 }
 
-/** «Enrere» inside a Check (D127, D134): the last revealed mark comes off. Only while revealing. */
+/** «Enrere» inside a Check (D127, D134): undo one mark, or discard the untouched card. */
 export function checkBackCommand(check: CheckInfo | null): CommandFields['checkBack'] | null {
-  if (!check || check.reviewing || check.cue !== null || check.revealed.length === 0) return null;
+  if (!check || check.reviewing || check.cue !== null) return null;
   return { claimId: check.claimId, step: check.revealed.length - 1 };
 }
 

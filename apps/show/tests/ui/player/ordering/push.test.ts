@@ -195,14 +195,27 @@ test('with notifications allowed, an order’s page turns it on by itself, unles
   assert.deepEqual([c.on, notYet.state.sent.length], [false, 0], 'never asks by itself');
 });
 
-test('no customer proof (or no customer yet): nothing is followed, and the switch can’t follow', async () => {
+test('pre-order opt-in persists, links once after the first order, and honours an early opt-out', async () => {
   const { port, state } = fakeBrowser({ permission: 'granted' });
-  const push = make(port, null);
+  let choice: boolean | null = null;
+  const before = { ...port, choice: () => choice, saveChoice: (on: boolean) => { choice = on; } };
+  const push = make(before, null);
   await push.start();
   assert.equal(push.canFollow(), false);
   await push.set(true);
   await push.auto();
-  assert.deepEqual([push.on, state.sent.length, state.subscribed], [false, 0, false]);
+  assert.deepEqual([push.on, state.sent.length, state.subscribed], [true, 0, true]);
+  const reload = make(before, null);
+  await reload.start();
+  assert.equal(reload.on, true);
+  await reload.set(false);
+  await make(before).auto();
+  assert.equal(state.sent.length, 0);
+  await reload.set(true);
+  const first = make(before);
+  await first.auto();
+  await first.auto();
+  assert.deepEqual(state.sent.map((s) => s.method), ['POST']);
 });
 
 test('the cloud refuses the kept proof (403): comandes is asked for it again, and the follow is sent once more with the new one', async () => {

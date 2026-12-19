@@ -32,11 +32,11 @@ test('one side per beat; a fast pulse takes two beats a side (a bar in 3/4), nev
   assert.equal(side(120, 4), 1);
   assert.equal(side(136.19, 4), 1, 'a 136 bpm dance song: still every beat');
   assert.equal(side(140, 4), 1);
-  assert.equal(side(141, 4), 2);
-  assert.equal(side(171, 4), 2, 'the fast pulse many songs are analysed at: half time');
-  assert.equal(side(171, 3), 3, 'a 3/4 bar: one side per bar, never a half bar (off the beat)');
-  assert.equal(side(171, 2), 2);
-  assert.equal(side(300, 4), 4, 'very fast: a bar a side');
+  assert.equal(side(158, 4), 1);
+  assert.equal(side(171, 4), 1, 'Shin Chan pulses on every beat');
+  assert.equal(side(184, 3), 3, 'a 3/4 bar: one side per bar, never a half bar (off the beat)');
+  assert.equal(side(184, 2), 2);
+  assert.equal(side(380, 4), 4, 'very fast: a bar a side');
   assert.equal(side(60, 4), 1, 'slow songs: still one side per beat');
 });
 
@@ -46,7 +46,7 @@ const clock = (localNowMs: number): BobClock => ({ offsetMs: 250, localNowMs, ti
 test("the pulse's grid: a side per cycle, from the downbeat put on the document timeline", () => {
   // The downbeat at cloud 1 999 750 = local 1 999 500 = timeline 9 500 (half a second ago).
   assert.deepEqual(pulseGrid({ bpm: 120, beatsPerBar: 4, downbeatAtMs: 1_999_750 }, clock(2_000_000)), { periodMs: 500, anchorMs: 9500 });
-  assert.deepEqual(pulseGrid({ bpm: 171, beatsPerBar: 4, downbeatAtMs: 1_999_750 }, clock(2_000_000))?.periodMs, (2 * 60_000) / 171, 'a fast pulse: two beats a side');
+  assert.deepEqual(pulseGrid({ bpm: 171, beatsPerBar: 4, downbeatAtMs: 1_999_750 }, clock(2_000_000))?.periodMs, 60_000 / 171, 'dance tracks keep their full beat');
   // A cloud 50 ms further ahead: the downbeat 50 ms earlier on the phone.
   assert.equal(pulseGrid({ bpm: 120, beatsPerBar: 4, downbeatAtMs: 1_999_750 }, { ...clock(2_000_000), offsetMs: 300 })?.anchorMs, 9450);
   // A Spin's landing ahead stays ahead: the pulse glides to it (packages/rules/beat-glide.ts).

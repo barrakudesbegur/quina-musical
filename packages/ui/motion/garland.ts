@@ -171,14 +171,15 @@ const wrap = (v: number, n: number) => ((v % n) + n) % n;
  * another bulb: the projector's wings past a 4:3 box start below 0 (`first: -17`), so the box's own bulbs keep their
  * index, step, colour and flame, and the order runs on unbroken into the wings.
  */
-export function garlandBulbs(count: number, flameEvery: number, random: () => number, first = 0): GarlandBulb[] {
+export function garlandBulbs(count: number, flameEvery: number, random: (() => number) | undefined = undefined, first = 0): GarlandBulb[] {
   const every = Math.max(1, Math.round(flameEvery));
   return Array.from({ length: Math.max(0, Math.round(count)) }, (_, i) => {
     const index = first + i;
     return {
       index,
       step: wrap(index, 3) as 0 | 1 | 2,
-      seed: Math.round(Math.min(1, Math.max(0, random())) * 1000) / 1000,
+      // A bulb keeps its phase when a phone joins mid-song or a projector adds side wings.
+      seed: Math.round(Math.min(1, Math.max(0, random ? random() : wrap(index * 0.61803398875, 1))) * 1000) / 1000,
       party: PARTY_COLORS[wrap(index, PARTY_COLORS.length)],
       flame: wrap(index, every) === 1 % every,
     };

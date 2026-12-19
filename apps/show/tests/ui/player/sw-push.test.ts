@@ -149,8 +149,8 @@ test("push: a song's, with its cover and the player's names for its cards (Chrom
   windows = [fakeWindow(`${ORIGIN}/26/`, false)];
   await dispatch('push', pushOf(JSON.parse(JSON.stringify(song))));
   assert.equal(shown.length, 1);
-  assert.equal(shown[0]?.title, 'Waka Waka');
-  assert.equal(shown[0]?.options['body'], 'Àvia i #123 la tenen');
+  assert.equal(shown[0]?.options['body'], 'Waka Waka');
+  assert.equal(shown[0]?.title, 'Àvia i #123 la tenen');
   assert.equal(shown[0]?.options['icon'], `${ORIGIN}/covers/64.jpg`);
   assert.equal(shown[0]?.options['badge'], '/icons/player-badge-96.png');
   assert.equal(shown[0]?.options['tag'], 'quina-song');
@@ -161,13 +161,13 @@ test("push: a song's, with its cover and the player's names for its cards (Chrom
   const proposed = { title: song.notification.title, body: song.notification.body, icon: song.notification.icon, tag: song.notification.tag, data: JSON.parse(JSON.stringify(song.notification.data)) as unknown };
   await dispatch('push', { data: null, notification: proposed });
   assert.equal(shown.length, 1);
-  assert.equal(shown[0]?.options['body'], 'Iaio i #57 la tenen');
+  assert.equal(shown[0]?.title, 'Iaio i #57 la tenen');
   assert.equal(shown[0]?.options['icon'], `${ORIGIN}/covers/64.jpg`);
 
   // No follow kept (or one from before the names): the numbers. A page on screen: nothing (Safari then shows its own).
   reset();
   await dispatch('push', pushOf(song));
-  assert.equal(shown[0]?.options['body'], '#123 i #57 la tenen');
+  assert.equal(shown[0]?.title, '#123 i #57 la tenen');
   reset();
   windows = [fakeWindow(`${ORIGIN}/26/`, true)];
   await dispatch('push', { data: null, notification: proposed });

@@ -364,7 +364,7 @@ test('F77: the pick the machine asks for while a fail song plays counts that one
 
 test('F77: the sound test plays the win\'s and the fail\'s fanfares only over a track without its own', async () => {
   for (const [kind, own, expected] of [
-    ['win', false, [FLOW.celebration.fanfare, FLOW.celebration.impact]],
+    ['win', false, [FLOW.celebration.fanfare]],
     ['win', true, []],
     ['fail', false, [FLOW.failureFanfare]],
     ['fail', true, []],

@@ -317,7 +317,7 @@ export const S = {
   noticesOrders: 'Comandes',
   noticesOrdersNote: 'Una notificació quan la teva comanda sigui llesta',
   /** The orders' switch before this phone has ordered (it follows a customer comandes knows). */
-  noticesOrdersLater: 'Es pot activar quan hagis fet una comanda',
+  noticesOrdersLater: 'T’avisarem quan tinguis una comanda llesta',
   noticesOn: 'T’avisarem',
   noticesFailed: 'No s’ha pogut activar.',
   /** An iPhone's Safari tab (C14: Web Push is for Home Screen apps there): the switches wait, with the way to install. */

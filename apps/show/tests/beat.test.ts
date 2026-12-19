@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { dataTest } from './support/data.ts';
 import type { BeatInfo, EventOf, ShowEvent, ShowEventType } from '@quina/protocol';
 import { BEAT, HOLD } from '../engine/src/config.ts';
-import { NO_BEAT, beatInfo, deckBeat, localBpm, nextBeat, phaseOffMs, playsSame, sameGrid, type BeatPublication, type BeatSource } from '../engine/src/plan/beat.ts';
+import { NO_BEAT, loopBeat, beatInfo, deckBeat, localBpm, nextBeat, phaseOffMs, playsSame, sameGrid, type BeatPublication, type BeatSource } from '../engine/src/plan/beat.ts';
 import type { Analysis } from '../engine/src/analysis.ts';
 import type { Effect } from '../engine/src/show/show.ts';
 import { setup, analyses, allCards, songs, type Harness } from './support/harness.ts';
@@ -372,4 +372,16 @@ dataTest('over a whole round of Spins, Holds and Suspense, a landing\'s beat nev
   h.advance(120);
   assert.ok(emitted(h.log, 'transition.landed').length >= 5);
   assert.ok(assertBeatNeverAhead(h.log) >= 5);
+});
+
+nodeTest('celebration follows the actual loop after its start, including a resumed voice', () => {
+  const voice = { startAt: 10, offsetSec: 0.4, grid: { beatSec: 0.4, beatsPerBar: 4, downbeatAfter: () => 11.2 } };
+  assert.equal(loopBeat(voice, 9.99, 'winningSong'), null);
+  assert.equal(loopBeat({ ...voice, grid: null }, 11, 'victory'), null);
+  for (const kind of ['winningSong', 'victory'] as const) {
+    const result = loopBeat(voice, 10.3, kind);
+    assert.ok(result && Math.abs(result.grid.downbeatAt - 9.6) < 0.001);
+    assert.equal(result.grid.bpm, 150);
+    assert.equal(result.source.offset, 0.4);
+  }
 });

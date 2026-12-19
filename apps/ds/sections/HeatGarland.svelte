@@ -23,7 +23,7 @@
   import { STAGE_ROOT_CLASS } from '../stage-garland.ts';
   import { BeatPulseDriver } from '../../../packages/ui/motion/beat-pulse.ts';
   import { HEAT_CALM, HEAT_COOL_MS, heatAt } from '../../../packages/rules/heat.ts';
-  import { pulseCss, sidePulseGrid, type PulseCss } from '../../../packages/rules/beat-glide.ts';
+  import { bulbPulseCss, sidePulseGrid, type BulbPulseCss } from '../../../packages/rules/beat-glide.ts';
 
   let { density }: { density: 'console' | 'phone' | 'projector' } = $props();
   const mode = untrack(() => density);
@@ -60,19 +60,19 @@
   const BEAT_EVERY_MS = 7000;
   const BEAT_AHEAD_MS = 4000;
   const BEAT_CAPTION = `on the beat (bulb-beat): ${BEATS.map((b) => (b === null ? 'no beat, the idle pulse' : `${b} bpm`)).join(', then ')}, a change every ${BEAT_EVERY_MS / 1000} s, gliding to each (to a landing ${BEAT_AHEAD_MS / 1000} s ahead)`;
-  let beat = $state.raw<PulseCss | null>(null);
+  let beat = $state.raw<BulbPulseCss | null>(null);
   /** The projector's garlands on the beat. */
   const onBeat = new Set<Garland>();
   $effect(() => {
     const driver = new BeatPulseDriver((state, t) => {
-      const css = pulseCss(state, t);
+      const css = bulbPulseCss(state, t);
       beat = css;
       for (const g of onBeat) g.pulse(css);
     });
     let i = 0;
     const next = () => {
       const bpm = BEATS[i++ % BEATS.length];
-      driver.hear(bpm === null ? null : sidePulseGrid({ bpm, beatsPerBar: 4, downbeatMs: performance.now() + BEAT_AHEAD_MS }));
+      driver.hear(bpm === null ? null : sidePulseGrid({ bpm, beatsPerBar: 4, downbeatMs: performance.now() + BEAT_AHEAD_MS }), Date.now());
     };
     next();
     const timer = setInterval(next, BEAT_EVERY_MS);

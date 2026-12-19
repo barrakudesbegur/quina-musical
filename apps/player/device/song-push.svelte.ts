@@ -56,7 +56,11 @@ export class SongPush {
   private readonly port: SongPushPort;
   private readonly edition: string;
   private manager: PushManagerLike | null = null;
-  private key: string | null = null;
+  private key = $state<string | null>(null);
+  /** Both notifications use the same browser subscription, even before ordering opens. */
+  get publicKey(): string | null {
+    return this.key;
+  }
   private follow: SongFollow | null = null;
   private started: Promise<void> | null = null;
 

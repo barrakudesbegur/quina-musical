@@ -5,7 +5,7 @@
 // change (a transition, a new grid, the idle pulse) the driver writes them again every `stepMs` until the glide has
 // settled: each write keeps the loop where it is and gives it the speed of the moment, so the speed changes in small
 // steps and the place never jumps. The first beat heard after a page's load or a link lost is taken at once (`forget`).
-import { PulseFollower, type PulseGrid, type PulseState } from '../../rules/beat-glide.ts';
+import { gridPhase, PulseFollower, type PulseGrid, type PulseState } from '../../rules/beat-glide.ts';
 
 /** How often the loop is retimed while a glide runs, ms: about ten speeds a second, smooth to the eye. */
 export const PULSE_STEP_MS = 100;
@@ -28,8 +28,10 @@ export class BeatPulseDriver {
   }
 
   /** The grid heard now, on the document timeline (null: no beat, the idle pulse). */
-  hear(grid: PulseGrid | null): void {
-    if (!this.follower.hear(grid, this.now())) return;
+  hear(grid: PulseGrid | null, clockMs: number): void {
+    const t = this.now();
+    // In silence, keep both screens on the same gentle pulse irrespective of their mount times.
+    if (!this.follower.hear(grid, t, t - clockMs)) return;
     this.step();
   }
 
@@ -46,7 +48,11 @@ export class BeatPulseDriver {
   private step(): void {
     this.stop();
     const t = this.now();
-    this.onStep(this.follower.at(t), t);
+    const state = this.follower.at(t);
+    // A glide can add whole beats. At rest use the actual grid index so a late joiner lights the same group.
+    const grid = this.follower.heard;
+    if (grid && t >= this.follower.settlesAt) state.phase = gridPhase(grid, t);
+    this.onStep(state, t);
     const left = this.follower.settlesAt - t;
     if (left > 0) this.timer = setTimeout(() => this.step(), Math.min(PULSE_STEP_MS, left + 1));
   }

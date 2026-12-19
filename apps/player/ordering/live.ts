@@ -27,7 +27,11 @@ export function createOrderingStore(options: Omit<OrderingStoreOptions, 'client'
 export function followPush(store: OrderingStore): void {
   const push = pushFor(store);
   void push.start();
-  store.onOrderChange(({ order, previous }) => void push.orderChanged(order, previous));
+  store.onOrderChange(({ order, previous }) => {
+    void push.orderChanged(order, previous);
+    // The first order supplies the customer proof required for the cloud subscription.
+    if (push.on && push.canFollow()) void push.auto();
+  });
 }
 
 /** The config's key as comandes's type has it (`cpk_…`), or null. */

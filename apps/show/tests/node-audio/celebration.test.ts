@@ -1,6 +1,6 @@
-// F9 on the Node host: the presenters' «Celebrem!» (the cue of a Line's Check) and the Celebration's fanfare and impact
+// F9 on the Node host: the presenters' «Celebrem!» (the cue of a Line's Check) and the Celebration's fanfare
 // start together. The whole engine renders offline (support/engine-offline.ts): a Line completes, its Check is pressed
-// through, and the time from the cue's press to the first sample of the win's slider (the fanfare and impact play
+// through, and the time from the cue's press to the first sample of the win's slider (the fanfare play
 // through it, nothing else does then) is measured, plus the limiter's look-ahead that delays everything heard. They
 // came FLOW.check.passPlaqueSec later, with the Celebration, after the last card's plaque.
 import test from 'node:test';
@@ -11,13 +11,13 @@ import { renderWithSuspends } from '../support/offline.ts';
 import { renderEngine, type EngineRun } from '../support/engine-offline.ts';
 import { landings, sequence, type ScriptStep } from '../support/engine-script.ts';
 
-/** Card 6's second line on the temporary cards: these four songs, the last landing completes it. */
-const LINE = [32, 37, 59, 10];
+/** Card 6's second line on the 2026 cards: these four songs, the last landing completes it. */
+const LINE = [4, 12, 29, 64];
 /** The fanfare's first sample counts once the win's slider passes this. */
 const ONSET = 10 ** (-60 / 20);
 
 /**
- * The render's two channels: the mix (mono) and, alone, the win's slider (the Celebration's fanfare and impact), each as
+ * The render's two channels: the mix (mono) and, alone, the win's slider (the Celebration's fanfare), each as
  * it leaves the graph's nodes (the win's before the master's limiter, which delays the mix by its look-ahead).
  */
 function tapTheWin(run: EngineRun): void {
@@ -38,7 +38,7 @@ function tapTheWin(run: EngineRun): void {
   merger.connect(ctx.destination);
 }
 
-test('F9: «Celebrem!» starts the fanfare and the impact at once, on the Node host', { skip: SKIP_WITHOUT_NIGHT, timeout: 240_000 }, async () => {
+test('F9: «Celebrem!» starts only the fanfare at once, on the Node host', { skip: SKIP_WITHOUT_NIGHT, timeout: 240_000 }, async () => {
   let cueAt: number | null = null;
   let lastPress = -Infinity;
   const afterLanding = (n: number, sec: number) => (run: EngineRun, now: number) => landings(run)[n - 1] != null && now >= landings(run)[n - 1].T + sec;
@@ -67,7 +67,7 @@ test('F9: «Celebrem!» starts the fanfare and the impact at once, on the Node h
   const { result } = await renderWithSuspends(() => {
     cueAt = null;
     lastPress = -Infinity;
-    return renderEngine({ seconds: 62, queue: LINE, phase: 'late', seed: 9, channels: 2, script: steps.script });
+    return renderEngine({ seconds: 82, queue: LINE, phase: 'late', seed: 9, channels: 2, script: steps.script });
   });
   const { channels, run } = result;
   assert.equal(steps.waitingOn(), null, `the script stopped at «${steps.waitingOn()}»`);
@@ -84,10 +84,10 @@ test('F9: «Celebrem!» starts the fanfare and the impact at once, on the Node h
   }
   assert.ok(onset >= 0, 'the fanfare sounded');
   const heardSec = onset / SR + NODE_GRAPH.processingLatencySec - cue;
-  const sounds = run.effects.filter(({ effect }) => effect.type === 'sfx' && (effect.name === FLOW.celebration.fanfare || effect.name === FLOW.celebration.impact));
+  const sounds = run.effects.filter(({ effect }) => effect.type === 'sfx' && (effect.name === FLOW.celebration.fanfare || effect.name === 'orchestra-hit'));
   const started = run.effects.find(({ effect }) => effect.type === 'emit' && effect.message.type === 'celebration.started');
-  console.log(`«Celebrem!» at ${cue.toFixed(3)} s: the fanfare heard ${(heardSec * 1000).toFixed(0)} ms later; the Celebration ${started ? `${((started.at - cue) * 1000).toFixed(0)} ms later` : 'never'}; fanfare and impact effects at ${sounds.map((s) => `+${((s.at - cue) * 1000).toFixed(0)} ms`).join(', ')}`);
+  console.log(`«Celebrem!» at ${cue.toFixed(3)} s: the fanfare heard ${(heardSec * 1000).toFixed(0)} ms later; the Celebration ${started ? `${((started.at - cue) * 1000).toFixed(0)} ms later` : 'never'}; fanfare effects at ${sounds.map((s) => `+${((s.at - cue) * 1000).toFixed(0)} ms`).join(', ')}`);
   assert.ok(heardSec >= 0 && heardSec < 0.1, `the fanfare is heard ${(heardSec * 1000).toFixed(0)} ms after «Celebrem!»`);
-  assert.equal(sounds.length, 2, 'the fanfare and the impact, once each');
+  assert.equal(sounds.length, 1, 'just the fanfare, once');
   assert.ok(started && started.at - cue >= FLOW.check.passPlaqueSec - 0.05, 'the Celebration follows the plaque');
 });

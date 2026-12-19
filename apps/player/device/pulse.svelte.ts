@@ -4,14 +4,14 @@
 // idle pulse with no beat (the user, 4 Dec 2026). The model hears the beat (`hear`) on every feed update and clock tick;
 // the home and the garland read the loops' CSS, which changes once per change of grid, and about ten times a second
 // only while a glide runs.
-import { pulseCss, type PulseCss, type PulseGrid } from '../../../packages/rules/beat-glide.ts';
+import { bulbPulseCss, pulseCss, type BulbPulseCss, type PulseCss, type PulseGrid } from '../../../packages/rules/beat-glide.ts';
 import { BeatPulseDriver } from '../../../packages/ui/motion/beat-pulse.ts';
 
 export class BeatPulse {
   /** `mark-bob`'s loop: a left-right swing, two sides. */
   bob = $state.raw<PulseCss | null>(null);
   /** `bulb-beat`'s loop: one pulse a side. */
-  bulb = $state.raw<PulseCss | null>(null);
+  bulb = $state.raw<BulbPulseCss | null>(null);
   private readonly driver: BeatPulseDriver | null;
 
   constructor() {
@@ -20,13 +20,13 @@ export class BeatPulse {
         ? null
         : new BeatPulseDriver((state, t) => {
             this.bob = pulseCss(state, t, 2);
-            this.bulb = pulseCss(state, t, 1);
+            this.bulb = bulbPulseCss(state, t);
           });
   }
 
   /** The grid heard now on the document timeline (logic/beat.ts pulseGrid), or null: no beat. */
-  hear(grid: PulseGrid | null): void {
-    this.driver?.hear(grid);
+  hear(grid: PulseGrid | null, clockMs: number): void {
+    this.driver?.hear(grid, clockMs);
   }
 
   /** What plays isn't known (logic/beat.ts heardBeat): the next beat heard is taken at once, not glided to. */

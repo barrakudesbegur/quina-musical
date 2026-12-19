@@ -122,7 +122,7 @@
   const bobDriver = typeof performance === 'undefined' ? null : new BeatPulseDriver((state, t) => (bobLoop = pulseCss(state, t, 2)));
   const loadedAt = typeof performance === 'undefined' ? 0 : performance.now();
   $effect(() => {
-    bobDriver?.hear(sidePulseGrid({ bpm: bobBpm, beatsPerBar: bobBar, downbeatMs: loadedAt }));
+    bobDriver?.hear(sidePulseGrid({ bpm: bobBpm, beatsPerBar: bobBar, downbeatMs: loadedAt }), Date.now());
   });
   $effect(() => () => bobDriver?.stop());
   const bobCss = $derived(bobLoop ? pulseStyle(bobLoop) : null);
@@ -278,7 +278,7 @@
     <h4>mark-bob: the marks bob like a head on the beat</h4>
     <p class="ds-gallery__note">
       Each mark turns −8° ↔ +8° round a pivot near its bottom, one side per beat, easing out (fast from the beat, slow at the
-      end); a fast pulse takes two beats a side (a bar in 3/4), never more than 140 sides a minute. The random tilt stays: it
+      end); a fast pulse takes two beats a side (a bar in 3/4), never more than 178 sides a minute. The random tilt stays: it
       is the kernel box's <code>transform</code>, the bob the <code>rotate</code> of an HTML box round the mark (an SVG element's
       animation runs on the main thread). On the phone only inside the home while a song's beat is
       public, in play; still with reduced motion. A new tempo or bar glides to it, as a change of song does (beat-glide). Now:

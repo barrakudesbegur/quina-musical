@@ -20,6 +20,7 @@
 // is on screen, which says it itself; in the background the push is how the player hears it.
 import type { Order } from '../../../packages/comandes/index.ts';
 import { orderPushTag } from '../../../packages/protocol/order-push.ts';
+import { closeNotifications } from '../device/notifications.ts';
 import { servedAtRoot } from '../device/updates.ts';
 import { installPlatform } from '../logic/install.ts';
 import {
@@ -64,6 +65,9 @@ export interface PushPort {
   pushManager(): Promise<PushManagerLike | null>;
   permission(): NotificationPermission;
   readFollows(): Promise<PushFollow[]>;
+  /** A preference without a customer yet. The browser asks only during the player's tap. */
+  choice?(): boolean | null;
+  saveChoice?(on: boolean): void;
   writeFollows(follows: readonly PushFollow[]): Promise<void>;
   /** The cloud's `/push/subscriptions`: taken, refused for the customer's proof (403), or anything else. */
   send(method: 'POST' | 'DELETE', body: Readonly<Record<string, unknown>>): Promise<SendOutcome>;
@@ -125,6 +129,7 @@ export class OrderPush {
   private readonly port: PushPort;
   private manager: PushManagerLike | null = null;
   private follows: PushFollow[] = [];
+  private preference: boolean | null = null;
   private started: Promise<void> | null = null;
 
   constructor(options: OrderPushOptions) {
@@ -143,8 +148,10 @@ export class OrderPush {
     this.follows = await this.port.readFollows().catch(() => []);
     this.readOffer();
     const follow = followOf(this.follows, this.options.eventId);
-    this.on = this.offer === 'switch' && follow?.on === true && this.port.permission() === 'granted';
-    if (this.on) await this.renew();
+    this.preference = this.port.choice?.() ?? null;
+    this.on = this.offer === 'switch' && (follow?.on ?? this.preference) === true && this.port.permission() === 'granted';
+    if (this.on && follow) await this.renew();
+    else if (this.on && this.canFollow()) await this.turnOn(true);
   }
 
   private readOffer(): void {
@@ -181,8 +188,9 @@ export class OrderPush {
   /** An order's page with notifications already allowed: on by itself, unless the player turned it off here. */
   async auto(): Promise<void> {
     await this.start();
-    if (this.on || this.busy || this.offer !== 'switch' || this.port.permission() !== 'granted') return;
-    if (followOf(this.follows, this.options.eventId)?.on === false) return;
+    if (this.busy || !this.canFollow() || this.offer !== 'switch' || this.port.permission() !== 'granted') return;
+    const kept = followOf(this.follows, this.options.eventId);
+    if (kept?.on === false || (this.on && kept?.on) || this.preference === false) return;
     await this.turnOn(true);
   }
 
@@ -190,7 +198,7 @@ export class OrderPush {
     const manager = this.manager;
     const key = this.options.key;
     const customer = this.options.customer();
-    if (manager === null || key === null || customer === null) return;
+    if (manager === null || key === null || (quiet && !customer)) return;
     // The subscribe starts first, inside the tap (iOS); with a subscription already there it just gives it back.
     const subscribing = manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
     this.on = true;
@@ -198,9 +206,17 @@ export class OrderPush {
     this.failed = false;
     try {
       const subscription = readSubscription((await subscribing).toJSON());
-      const follow = subscription === null ? null : await this.link({ eventId: this.options.eventId, ...customer, on: true, key }, subscription);
-      if (follow === null) throw new Error('not followed');
-      await this.keep(follow);
+      if (subscription === null) throw new Error('no subscription');
+      const current = customer ?? this.options.customer();
+      if (current) {
+        const follow = await this.link({ eventId: this.options.eventId, ...current, on: true, key }, subscription);
+        if (follow === null) throw new Error('not followed');
+        await this.keep(follow);
+      }
+      if (!quiet) {
+        this.preference = true;
+        this.port.saveChoice?.(true);
+      }
     } catch {
       this.on = false;
       this.readOffer();
@@ -212,6 +228,8 @@ export class OrderPush {
   }
 
   private async turnOff(): Promise<void> {
+    this.preference = false;
+    this.port.saveChoice?.(false);
     const follow = followOf(this.follows, this.options.eventId);
     this.on = false;
     this.failed = false;
@@ -307,6 +325,21 @@ function browserPort(): PushPort {
       return (await nav.serviceWorker.ready).pushManager;
     },
     permission: () => Notification.permission,
+    choice: () => {
+      try {
+        const value = localStorage.getItem('quina.orderNotifications');
+        return value === null ? null : value === 'on';
+      } catch {
+        return null;
+      }
+    },
+    saveChoice: (on) => {
+      try {
+        localStorage.setItem('quina.orderNotifications', on ? 'on' : 'off');
+      } catch {
+        // Private browsing may allow the choice only for this visit.
+      }
+    },
     readFollows: async () => {
       if (!hasCaches) return [];
       const kept = await (await caches.open(PUSH_CACHE)).match(FOLLOWS_KEY);
@@ -325,15 +358,7 @@ function browserPort(): PushPort {
       }
     },
     visible: () => typeof document !== 'undefined' && document.visibilityState === 'visible',
-    // The registration as it is now (never waiting for one to become ready), and only the player's worker at the root.
-    closeNotifications: async (tag) => {
-      if (nav === null || !('serviceWorker' in nav) || !isSecureContext || !servedAtRoot(location.pathname)) return 0;
-      const registration = await nav.serviceWorker.getRegistration();
-      if (registration === undefined || typeof registration.getNotifications !== 'function') return 0;
-      const shown = await registration.getNotifications({ tag });
-      for (const notification of shown) notification.close();
-      return shown.length;
-    },
+    closeNotifications,
     songsOn: async () => {
       if (!hasCaches) return false;
       const kept = await (await caches.open(PUSH_CACHE)).match(SONG_FOLLOW_KEY);

@@ -128,7 +128,7 @@ export interface HoldMusicPick {
   fanfare: boolean;
 }
 /**
- * A Celebration's opening (celebrationOpening), on «Celebrem!» (F9) or as it starts: the Clear fanfare and impact, or a
+ * A Celebration's opening (celebrationOpening), on «Celebrem!» (F9) or as it starts: the Clear fanfare, or a
  * victory track with its own fanfare started in their place (`started`, F77). `pick`: the victory track it picked, which
  * the Celebration's music then plays.
  */
@@ -417,7 +417,7 @@ export interface SfxEffect {
   name: SoundName;
   at?: number;
   /** Its slider (D139): the presenters' pad, the win's or the fail's fanfares, the final-lap stinger. */
-  volume: 'padFx' | 'winFx' | 'failFx' | 'finalLap';
+  volume: 'padFx' | 'check' | 'winFx' | 'failFx' | 'finalLap';
 }
 /** Render B's bars before `hookId` stretched to A's tempo, for a Blend (runtime BlendStore). */
 export interface PrepareBlendEffect {
@@ -660,7 +660,6 @@ export type Effect =
   | SuspenseBarEffect
   | SuspenseHoverEffect
   | CheckRevealEffect
-  | { type: 'checkAccent'; voice: 'rise' | 'double' | 'suspense'; at: number }
   | CheckDuckEffect
   | CheckTalkEffect
   | CancelCheckEffect
@@ -689,7 +688,7 @@ export type EffectOf<T extends EffectType> = Extract<Effect, { type: T }>;
 /** The Check on screen (D107): the presenters pace its reveals, and auto reveals in a row. Audio-clock times. */
 export interface CheckRun {
   suspenseIndex: number | null;
-  pendingAccent: { at: number; voice: 'rise' | 'double' } | null;
+  pendingCorrectAt: number | null;
   talkAt: number | null;
   info: CheckInfo;
   /** The songs it may reveal, in order. */
@@ -752,6 +751,8 @@ export interface Env {
   soundSec?: (name: SoundName) => number | null;
   /** The Hold music track the runtime would start now for `mood` (audio/holdmusic.ts pick), and whether it plays after
    * the app's fanfare (F77); null or absent: none known, so the fanfare plays and the runtime picks. */
+  /** A celebration voice that has really started, including any loop or resumed position. */
+  celebrationBeat?: (kind: 'winningSong' | 'victory', now: number) => { grid: BeatGrid; source: BeatSource } | null;
   holdPick?: (mood: FanfareMood) => HoldMusicPick | null;
 }
 
@@ -3671,7 +3672,7 @@ export class Show {
     if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
     this.journalReveals(claim, info.revealed.length);
     const suspenseIndex = claim.kind === 'standing' ? null : suspenseStep(result, this.queue.slice(0, this.position + 1), this.night.playCounts());
-    this.check = { info, suspenseIndex, talkAt: null, pendingAccent: null, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
+    this.check = { info, suspenseIndex, talkAt: null, pendingCorrectAt: null, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
     this.waitForPress(this.check);
     if (claim.kind !== 'standing') this.setCheckParlem(true);
     // The music is far down once something is revealed, as it was before the Check left the screen.
@@ -3726,7 +3727,7 @@ export class Show {
    */
   waitForPress(run: CheckRun) {
     run.talkAt = null;
-    run.pendingAccent = null;
+    run.pendingCorrectAt = null;
     run.awaitPress = true;
     run.autoAt = null;
     this.checkAutoOn = false;
@@ -3769,16 +3770,13 @@ export class Show {
     // «Destapa» ends the Check's Parlem (D368): the revealed song plays out.
     this.setCheckParlem(false);
     const now = this.env.now();
-    this.resolveAccent(run, now);
+    this.resolveCorrect(run, now);
     const start = now + FLOW.check.revealLeadSec;
     const { sound, durationSec } = stepSound(song, claim.kind, FLOW.check);
     const success = claim.kind !== 'standing' && song.landed;
     const delay = success ? (k === run.suspenseIndex ? FLOW.check.tensionSec : FLOW.check.flashSec) : 0;
     const at = start + delay;
-    if (success) {
-      if (k === run.suspenseIndex) this.out.push({ type: 'checkAccent', voice: 'suspense', at: start });
-      run.pendingAccent = { at, voice: (k + claim.cardId) % 2 ? 'rise' : 'double' };
-    }
+    if (success) run.pendingCorrectAt = at;
     // From the first reveal the music goes far down under the sounds (U85: as before, for now).
     if (k === 0) this.out.push({ type: 'checkDuck', on: true });
     const next = run.until != null && k < run.until ? run.songs[k + 1] : undefined;
@@ -3804,11 +3802,17 @@ export class Show {
     const run = this.check;
     if (!run || run.info.claimId !== claimId || run.info.reviewing || run.info.cue != null) return;
     const revealed = run.info.revealed;
-    if (!revealed.length || step !== revealed.length - 1) return;
+    if (step !== revealed.length - 1) return;
     const claim = this.claims.find((c) => c.claimId === claimId);
-    if (!claim) return;
+    if (!claim || claim.status !== 'checking') return;
+    if (step === -1) {
+      // The same journal and queue behaviour as a manual review followed by discard, in one command.
+      this.checkReview(null, claim);
+      this.discard(claim);
+      return;
+    }
     run.talkAt = null;
-    run.pendingAccent = null;
+    run.pendingCorrectAt = null;
     revealed.pop();
     this.journalReveals(claim, revealed.length);
     run.autoOff = true;
@@ -3854,16 +3858,16 @@ export class Show {
   /** The automatic reveals and the next card's turn, as the clock passes them. */
   /** The check bus may be cut by the next song. Give its positive stamp an
    * independent envelope, exactly once, including a press during the build. */
-  resolveAccent(run: CheckRun, now: number) {
-    if (!run.pendingAccent) return;
-    this.out.push({ type: 'checkAccent', voice: run.pendingAccent.voice, at: Math.min(now, run.pendingAccent.at) });
-    run.pendingAccent = null;
+  resolveCorrect(run: CheckRun, now: number) {
+    if (run.pendingCorrectAt === null) return;
+    this.out.push({ type: 'sfx', name: 'correct', volume: 'check', at: Math.min(now, run.pendingCorrectAt) });
+    run.pendingCorrectAt = null;
   }
 
   tickCheck(now: number): boolean {
     const run = this.check;
     if (!run) return false;
-    if (run.pendingAccent && now >= run.pendingAccent.at - 0.035) this.resolveAccent(run, run.pendingAccent.at);
+    if (run.pendingCorrectAt !== null && now >= run.pendingCorrectAt - 0.035) this.resolveCorrect(run, run.pendingCorrectAt);
     if (run.talkAt != null && now >= run.talkAt) {
       run.talkAt = null;
       this.setCheckParlem(true);
@@ -3905,14 +3909,15 @@ export class Show {
    * isn't the batch's last card shows its plaque with no fanfare; a fail plays the fail moment. Then the next card's
    * Check comes on screen by itself after a moment, or (none left) the batch ends: the last card's pass shows its plaque
    * too, its song playing on under it, and its Celebration follows a moment later (whats-left 3.4). That cue is the
-   * presenters' «Celebrem!»: the Celebration's fanfare and impact sound on it, at once (F9: they came with the
+   * presenters' «Celebrem!»: the Celebration's fanfare sound on it, at once (F9: they came with the
    * Celebration, FLOW.check.passPlaqueSec after the press), and the Celebration then starts without them. A victory
    * track with its own fanfare starts there in their place, its song giving way (F77). The last card's fail picks its
    * fail song on the cue: one with its own fanfare comes in then, in the Failure fanfare's place (F77).
    */
   cue(run: CheckRun, claim: ClaimInfo, pass: boolean, manual = false) {
     const atMs = this.env.nowMs();
-    this.resolveAccent(run, this.env.now());
+    // A fast Celebrem goes straight to the fanfare, without layering a pending reveal on top.
+    run.pendingCorrectAt = null;
     run.talkAt = null;
     // The cue ends the Check's Parlem (D368): «Celebrem!» or «Fallada» once they've finished talking.
     this.setCheckParlem(false);
@@ -4321,7 +4326,7 @@ export class Show {
   }
 
   /**
-   * The Celebration's opening, now: the Clear fanfare and impact (on the win's slider); or, when the music it starts
+   * The Celebration's opening, now: the Clear fanfare (on the win's slider); or, when the music it starts
    * (`music`; null: it keeps the music playing) is a victory track with its own fanfare at its start (F77), picked now,
    * that track at once in their place, on their beat, with «Fanfàrria de victòria» on (D237: off, no fanfare plays, so
    * nothing takes its place). The track's own fanfare is the fanfare and its hit: the impact goes with the app's. The
@@ -4337,7 +4342,6 @@ export class Show {
       return { started: 'victory', pick };
     }
     this.out.push({ type: 'sfx', name: FLOW.celebration.fanfare, at, volume: 'winFx' });
-    this.out.push({ type: 'sfx', name: FLOW.celebration.impact, at, volume: 'winFx' });
     return { started: null, pick };
   }
 
@@ -5870,7 +5874,10 @@ export class Show {
    * starts), else null: the incoming song's beat waits for the release's Spin.
    */
   beatCandidate(now: number): { grid: BeatGrid; source: BeatSource } | null {
-    if (this.pause || this.holdMusic || this.bed) return null;
+    if (this.pause || this.holdMusic) return null;
+    if (this.bed && !this.transition && !this.suspense) {
+      return this.bed === 'winningSong' || this.bed === 'victory' ? this.env.celebrationBeat?.(this.bed, now) ?? null : null;
+    }
     const run = this.check;
     if (run && run.info.revealed.length && run.info.cue == null) return null; // the music is under checkDuck
     const cur = this.current;

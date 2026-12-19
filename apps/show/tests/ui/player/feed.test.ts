@@ -3,6 +3,7 @@
 // coming back to the foreground, the printed QR's report).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { feedClock, clockEstimate, startProbe, finishProbe } from '../../../../../packages/rules/feed-clock.ts';
 import { Backoff, resumeDelayMs } from '../../../../player/feed/backoff.ts';
 import { CloudFeed, cloudFeedUrl, defaultFeedBase, type SocketLike, type Timers, type VisibilitySource } from '../../../../player/feed/cloud-feed.ts';
 import { checkPhoneMessage, PHONE_MESSAGES, type PhoneReport } from '@quina/protocol';
@@ -437,4 +438,41 @@ test("CloudFeed holds at most PHONE_MESSAGES.qrOpenedPerConnection reports, and 
     assert.ok(checkPhoneMessage(sent).ok, 'the cloud takes it');
     assert.doesNotMatch(text, /\b(12|57)\b/, "never the phone's cards");
   }
+});
+
+test('a live phone subtracts travel time even if a later delta is delayed, with no change of feed sequence', () => {
+  const { feed, sockets, advance, updates } = setup();
+  feed.start();
+  const ws = sockets[0];
+  ws.open();
+  const msg = snapshot(1, 1_000_470);
+  ws.deliver({ ...msg, state: { ...msg.state, link: { online: true, sinceMs: 1 } } });
+  assert.equal(feed.now(), 1_000_470);
+  const ping = JSON.parse(ws.sent[0]);
+  assert.equal(ping.type, 'clock.ping');
+  advance(60);
+  ws.deliver({ ...ping, type: 'clock.pong', relayMs: 1_000_530 });
+  assert.equal(feed.now(), 1_000_560);
+  ws.deliver({ ...ping, type: 'clock.pong', relayMs: 2_000_000 });
+  advance(100);
+  ws.deliver(delta(2, [{ kind: 'scene', scene: 'play' }], 1_000_561));
+  assert.equal(feed.now(), 1_000_660);
+  assert.equal(updates.at(-1)?.state?.scene, 'play');
+  assert.equal(ws.sent.length, 1);
+});
+
+test('clock probes stay sparse on older servers and reject sleeping sockets and duplicate replies', () => {
+  const clock = feedClock();
+  assert.ok(startProbe(clock, 1000));
+  assert.ok(!startProbe(clock, 5000));
+  assert.ok(startProbe(clock, 91_000));
+  assert.ok(!finishProbe(clock, 1000, 7100, 91_002));
+  assert.ok(finishProbe(clock, 91_000, 90_510, 91_020));
+  assert.ok(!finishProbe(clock, 91_000, 90_510, 91_021));
+  assert.ok(startProbe(clock, 92_000));
+  assert.ok(finishProbe(clock, 92_000, 91_610, 92_120));
+  assert.equal(clockEstimate(clock, 92_120), -500);
+  assert.ok(startProbe(clock, 93_000));
+  assert.ok(!finishProbe(clock, 93_000, 92_501, 98_000));
+  assert.equal(clockEstimate(clock, 500_000), null);
 });

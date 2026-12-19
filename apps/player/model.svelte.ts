@@ -17,6 +17,8 @@ import { buzzFor, feedbackFor, type FeedbackSnapshot } from './logic/feedback.ts
 import { nearKeys } from './logic/remaining.ts';
 import { heatShown, nextHeatSamples, type PhoneHeat } from './logic/heat.ts';
 import { heatInScene } from '../../packages/rules/heat.ts';
+import { SONG_PUSH_TAG } from '../../packages/protocol/song-push.ts';
+import { closeNotifications } from './device/notifications.ts';
 import { SongPush } from './device/song-push.svelte.ts';
 import { popDrawer, pushDrawer, readInfoTab, saveInfoTab, type Drawer, type InfoTab } from './logic/drawers.ts';
 import { nextRibbon, type Ribbon } from './logic/ribbon.ts';
@@ -422,7 +424,12 @@ export class PlayerApp {
       const onStorage = (e: StorageEvent) => {
         if (this.storage.isOurKey(e.key)) this.data = this.storage.load(this.data.edition).data;
       };
+      const clearSongs = () => {
+        if (!document.hidden) void closeNotifications(SONG_PUSH_TAG);
+      };
+      clearSongs();
       const onVisibility = () => {
+        clearSongs();
         this.hidden = document.hidden;
         if (!this.hidden) {
           this.localNow = Date.now();
@@ -434,10 +441,12 @@ export class PlayerApp {
         }
       };
       const onFirstTap = () => this.sounds.unlock();
+      window.addEventListener('focus', clearSongs);
       window.addEventListener('storage', onStorage);
       document.addEventListener('visibilitychange', onVisibility);
       window.addEventListener('pointerdown', onFirstTap, { passive: true });
       this.stops.push(() => {
+        window.removeEventListener('focus', clearSongs);
         window.removeEventListener('storage', onStorage);
         document.removeEventListener('visibilitychange', onVisibility);
         window.removeEventListener('pointerdown', onFirstTap);
@@ -923,7 +932,9 @@ export class PlayerApp {
       this.pulse.forget();
       return;
     }
-    this.pulse.hear(pulseGrid(heard.beat, { offsetMs: this.cloudNow - this.localNow, localNowMs: Date.now(), timelineNowMs: performance.now() }));
+    const localNowMs = Date.now();
+    const offsetMs = this.cloudNow - this.localNow;
+    this.pulse.hear(pulseGrid(heard.beat, { offsetMs, localNowMs, timelineNowMs: performance.now() }), localNowMs + offsetMs);
     if (!heard.known) this.pulse.forget();
   }
 

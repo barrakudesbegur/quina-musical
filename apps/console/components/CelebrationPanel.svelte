@@ -9,6 +9,7 @@
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import SayNow from './SayNow.svelte';
+  import WinnerSaveStatus from './WinnerSaveStatus.svelte';
   import WinnerForm from './WinnerForm.svelte';
 
   const model = getConsole();
@@ -23,6 +24,7 @@
     <header class="celebration-panel__head">
       <h2 class="panel__title celebration-panel__shout" id="celebration-title"><Icon name="star" />{S.check.kind[celebration.kind]}</h2>
       {#each celebration.cardIds as id (id)}<span class="winner-id">#{id}</span>{/each}
+      <WinnerSaveStatus {winners} compact />
       <span class="winner-private" title={S.winnerForm.privacy}><Icon name="lock" /> Privat</span>
     </header>
     <div class="celebration-panel__winners" class:multiple={winners.length > 1}>

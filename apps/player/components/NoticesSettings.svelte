@@ -50,9 +50,9 @@
           <Switch
             icon="bell"
             label={S.noticesOrders}
-            note={ready ? note(shownOrders, S.noticesOrdersNote) : S.noticesOrdersLater}
+            note={!ready && shownOrders.on ? S.noticesOrdersLater : note(shownOrders, S.noticesOrdersNote)}
             checked={shownOrders.on && gate === null}
-            disabled={gate !== null || !ready || shownOrders.busy}
+            disabled={gate !== null || shownOrders.busy}
             class="menu__switch"
             data-anim="switch-toggle"
             data-testid="notices-orders"

@@ -88,7 +88,9 @@ phone is that customer, since customer ids aren't secret; the token never goes t
 the cloud refuses the proof (403), it calls `refreshCustomerProof()` and sends the follow once more with the new one.
 A notification's `/26/?order=<id>` opens that order (App: the router's `order` route). Once «Avisa'm» is on (`settled`),
 the Order page lets its row go (4 Dec) and **Ajustos › Notificacions** holds the switch: the same `pushFor(store)`, `start()`,
-then `offer`, `on`, `busy`, `failed` and `set(on)` from the switch's tap (push.svelte.ts's header).
+then `offer`, `on`, `busy`, `failed` and `set(on)` from the switch's tap. Before the bar opens or a customer
+exists, the switch saves the player's choice and gets browser permission. Only a proven customer can be
+linked to the event with the first order. See D652.
 
 ## The bar drawer's screens (agents F, G and H fill them)
 

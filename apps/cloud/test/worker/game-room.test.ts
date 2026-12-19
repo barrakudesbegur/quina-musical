@@ -26,6 +26,24 @@ async function pastMs(ms: number): Promise<void> {
 }
 
 describe('the laptop and the phones', () => {
+  it('measures both network hops independently without sending the laptop clock to phones', async () => {
+    const p = await connect('/feed');
+    expect(await p.next()).toMatchObject({ type: 'public.state' });
+    p.send({ v, type: 'clock.ping', sentMs: 123, id: 123 });
+    expect(await p.next()).toMatchObject({ v, type: 'clock.pong', id: 123, sentMs: 123, relayMs: expect.any(Number) });
+    const mac = await connect('/ws/show');
+    mac.send({ v, type: 'link.hello', clientId: 'clock', gameId: null, lastSeq: 0, clockSync: true, sentAtMs: now() + 4000 });
+    expect(await mac.next()).toMatchObject({ type: 'cloud.welcome' });
+    const replies = await mac.until(isType('clock.ping'), 'a time sample');
+    const ping = replies.at(-1) as { sentMs: number };
+    mac.send({ v, type: 'link.ping', echoMs: ping.sentMs, sentAtMs: now() + 4000 });
+    p.send({ v, type: 'clock.ping', id: 456, sentMs: 456 });
+    const phoneReplies = await p.until(isType('clock.pong'), 'cloud time');
+    expect((phoneReplies.at(-1) as { relayMs: number }).relayMs).toBeLessThanOrEqual(now());
+    mac.ws.close();
+    p.ws.close();
+  });
+
   it('a phone gets the snapshot at once, then each landing as it is uploaded', async () => {
     const p = await phone();
     expect((await p.view()).state.edition).toBe('26');

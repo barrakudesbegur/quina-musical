@@ -226,8 +226,8 @@ test("the last card's pass shows its plaque («Línia correcta!», D383) before 
   for (let k = 0; k < 4; k++) h.send('checkNext', { claimId: 'cl-1', step: k });
   const cue = h.send('checkNext', { claimId: 'cl-1', step: 4 });
   assert.deepEqual([h.show.scene, h.show.check?.info.cue, h.show.snapshot().check?.cue], ['check', 'pass', 'pass'], 'its plaque on screen');
-  const fanfare = (out: readonly Effect[]) => out.filter((e) => e.type === 'sfx' && (e.name === FLOW.celebration.fanfare || e.name === FLOW.celebration.impact));
-  assert.equal(fanfare(cue).length, 2, '«Celebrem!» sounds the fanfare and the impact at once');
+  const fanfare = (out: readonly Effect[]) => out.filter((e) => e.type === 'sfx' && (e.name === FLOW.celebration.fanfare || e.name === 'orchestra-hit'));
+  assert.equal(fanfare(cue).length, 1, '«Celebrem!» sounds only the fanfare at once');
   const later = h.advance(FLOW.check.passPlaqueSec + 0.05);
   assert.equal(h.show.scene, 'celebration');
   assert.deepEqual(fanfare(later), [], 'the Celebration does not sound them again');
@@ -244,6 +244,6 @@ test("the last card's pass shows its plaque («Línia correcta!», D383) before 
   g.pressCue('cl-2');
   assert.ok(g.show.celebrationNext);
   // Its plaque was cut short by the other card's Check: the press that starts the Celebration sounds the fanfare again.
-  assert.equal(fanfare(g.send('checkNext', g.show.celebrationNext)).length, 2);
+  assert.equal(fanfare(g.send('checkNext', g.show.celebrationNext)).length, 1);
   assert.deepEqual([g.show.scene, g.show.celebration?.cardIds], ['celebration', [card.id]]);
 });

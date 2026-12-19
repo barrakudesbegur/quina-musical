@@ -213,6 +213,12 @@
   pointer-events: none;
 }
 
+/* With flush content the panel's own outline closes the selected tab.
+   Leave it intact instead of opening the usual bridge onto a grid cell. */
+.tabs:has(> .tabs__panel:not([hidden]) > .tabs__content > [data-fill-panel]:only-child)::after {
+  content: none;
+}
+
 /* The selected tab is the anchor of the extra control and of the bridge. */
 @supports (anchor-name: --a) {
   .tabs__tab[aria-selected='true'] {

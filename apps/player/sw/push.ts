@@ -222,12 +222,13 @@ export function notificationOf(message: unknown, names: readonly CardName[] = []
   const song = readSongPush(message);
   if (song === null) return null;
   const n = song.notification;
-  return songNotification({ title: n.title, icon: n.icon, navigate: n.navigate, timestamp: n.timestamp, data: n.data }, names);
+  return songNotification({ title: songName(n, n.data), icon: n.icon, navigate: n.navigate, timestamp: n.timestamp, data: n.data }, names);
 }
 
 /** What Safari's `event.notification` holds of a mutable declarative message (WebKit's Notification). */
 export interface ProposedNotification {
   readonly title: string;
+  readonly body?: string;
   readonly icon: string;
   readonly data: unknown;
 }
@@ -240,14 +241,19 @@ export interface ProposedNotification {
 export function songProposal(proposed: ProposedNotification, names: readonly CardName[], origin: string, nowMs: number): NotificationToShow | null {
   const data = readSongPushData(proposed.data);
   if (data === null || proposed.title === '') return null;
-  return songNotification({ title: proposed.title, icon: proposed.icon, navigate: tapUrl(data, origin), timestamp: nowMs, data }, names);
+  return songNotification({ title: songName(proposed, data), icon: proposed.icon, navigate: tapUrl(data, origin), timestamp: nowMs, data }, names);
+}
+
+/** A notification queued by an older server still carries the song on its first line. */
+function songName(n: { title: string; body?: string }, data: SongPushData): string {
+  return n.body && n.title === SONG_PUSH_STRINGS.body(data.cardIds.map(cardNumber)) ? n.body : n.title;
 }
 
 function songNotification(n: { title: string; icon: string; navigate: string; timestamp: number; data: SongPushData }, names: readonly CardName[]): NotificationToShow {
   return {
-    title: n.title,
+    title: SONG_PUSH_STRINGS.body(songLabels(n.data.cardIds, names)),
     options: {
-      body: SONG_PUSH_STRINGS.body(songLabels(n.data.cardIds, names)),
+      body: n.title,
       tag: SONG_PUSH_TAG,
       renotify: true,
       lang: 'ca',

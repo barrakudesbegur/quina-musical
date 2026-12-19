@@ -126,8 +126,8 @@ export function buildSongPush(input: SongPushInput, origin: string, edition: str
     web_push: 8030,
     mutable: true,
     notification: {
-      title: input.title,
-      body: SONG_PUSH_STRINGS.body(cardIds.map(cardNumber)),
+      title: SONG_PUSH_STRINGS.body(cardIds.map(cardNumber)),
+      body: input.title,
       icon: new URL(songCoverPath(input.songId), origin).href,
       navigate: new URL(url, origin).href,
       lang: 'ca',

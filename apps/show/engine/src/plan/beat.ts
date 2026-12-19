@@ -2,6 +2,7 @@
 // downbeat, so a phone can bob the card marks with a pure CSS loop. Pure functions over a song's analysis and its deck
 // clock (like plan/repeat.ts), and the rule that keeps the published value as it is unless the grid changed materially:
 // every change goes out to every phone. The show picks which deck the room hears (show.ts beatCandidate).
+import type { OutgoingMusic } from '../interval/plan.ts';
 import type { BeatInfo } from '@quina/protocol';
 import { BEAT } from '../config.ts';
 import type { Analysis } from '../analysis.ts';
@@ -134,4 +135,19 @@ export function nextBeat(prev: BeatPublication, candidate: { info: BeatInfo; sou
   if (published.downbeatAtMs > nowMs) return prev;
   if (phaseOffMs(published, candidate.info.downbeatAtMs) <= config.driftMs) return prev;
   return nowMs - prev.sentAtMs >= config.minReanchorSec * 1000 ? sent : prev;
+}
+
+/** A celebration uses the loop player's actual grid, even after a restart or Pausa. Move the next bar
+ * back into the current bar so followers do not mistake it for a future Spin landing. */
+export function loopBeat(voice: { grid: OutgoingMusic | null; startAt: number; offsetSec: number }, now: number, kind: 'victory' | 'winningSong'): { grid: BeatGrid; source: BeatSource } | null {
+  const { grid, startAt, offsetSec } = voice;
+  if (!grid?.beatSec || grid.beatSec <= 0 || now < startAt) return null;
+  const next = grid.downbeatAfter(now);
+  if (next === null) return null;
+  const bar = grid.beatSec * grid.beatsPerBar;
+  const downbeatAt = next - Math.ceil((next - now) / bar) * bar;
+  return {
+    grid: { bpm: 60 / grid.beatSec, beatsPerBar: grid.beatsPerBar, downbeatAt },
+    source: { songId: kind === 'victory' ? -2 : -1, startCtx: startAt, offset: offsetSec, rate: 1 },
+  };
 }

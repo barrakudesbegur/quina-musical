@@ -1,4 +1,4 @@
-// What a phone sends the cloud on the public feed (public.ts), and the only thing it sends: one `phone.qrOpened` when it
+// The activity report a phone sends on the public feed (independent of clock probes): one `phone.qrOpened` when it
 // opens one of the venue's printed QRs (`/26/t/<code>`, the edition's QR map, D601). The cloud keeps each as one row of
 // the activity log (activity.ts, tools/activity/README.md), so the analysis after the night can tell which printed QR
 // brought players in (U303; the user, 10 Dec 2026: "U303 yes").

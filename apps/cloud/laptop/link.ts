@@ -32,7 +32,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readNoticeSet, readOnlineScreens, type JournalEntry, type OnlineScreen, type PhonesNotice } from '@quina/protocol';
+import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readClockPing, readNoticeSet, readOnlineScreens, type JournalEntry, type OnlineScreen, type PhonesNotice } from '@quina/protocol';
 import { LINK } from '../src/config.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
 import { FLOOD_CLOSE, reconnectDelayMs } from '@quina/protocol';
@@ -406,6 +406,11 @@ export class CloudLink {
       } catch {
         return;
       }
+      const ping = readClockPing(message);
+      if (ping && ws === this.cloud) {
+        this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.ping', echoMs: ping.sentMs, sentAtMs: this.options.now() });
+        return;
+      }
       if (isCloudMessage(message)) this.guarded(`cloud ${message.type}`, () => this.onCloudMessage(message));
     });
     ws.on('unexpected-response', (_request, response) => {
@@ -710,7 +715,7 @@ export class CloudLink {
 
   private sendHello(): void {
     const gameId = this.copying ? null : this.journal.currentGameId;
-    this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.hello', clientId: this.options.clientId, gameId, lastSeq: gameId ? this.journal.contiguous(gameId) : 0, sentAtMs: this.options.now() });
+    this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.hello', clockSync: true, clientId: this.options.clientId, gameId, lastSeq: gameId ? this.journal.contiguous(gameId) : 0, sentAtMs: this.options.now() });
   }
 
   private pump(): void {

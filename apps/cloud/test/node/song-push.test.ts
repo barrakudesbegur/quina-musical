@@ -55,8 +55,8 @@ test("the round's type and side from the public state (an older cloud's round: i
 
 test('the message: the song\'s name, then the card numbers; the cover; mutable; a tap opens the first card; the service worker reads it back', () => {
   const message = buildSongPush({ songId: 64, title: 'Waka Waka', cardIds: [123, 57], atMs: 5 }, 'https://quina.barrakudesbegur.org', '26');
-  assert.equal(message.notification.title, 'Waka Waka', "the song's name alone, no quotes (the user, 5 Dec)");
-  assert.equal(message.notification.body, '#123 i #57 la tenen');
+  assert.equal(message.notification.body, 'Waka Waka', "the song's name alone, no quotes (the user, 5 Dec)");
+  assert.equal(message.notification.title, '#123 i #57 la tenen');
   assert.equal(SONG_PUSH_STRINGS.body(['#9']), '#9 la té');
   assert.equal(SONG_PUSH_STRINGS.body(['Àvia', '#2', '#3']), 'Àvia, #2 i #3 la tenen');
   assert.equal(message.notification.icon, 'https://quina.barrakudesbegur.org/covers/64.jpg', 'the small JPEG, absolute, on the player\'s origin');
@@ -131,7 +131,7 @@ test('a landing: every phone holding the song, once; a gone subscription removed
   const { songs } = room([], queue, {
     store: { live: async () => [link('a', [123]), link('b', [57]), link('c', [412])], remove: async (subId) => (removed.push(subId), true) },
     send: async (l, message) => {
-      pushed.push({ subId: l.subId, title: readSongPush(JSON.parse(message))?.notification.title });
+      pushed.push({ subId: l.subId, title: readSongPush(JSON.parse(message))?.notification.body });
       return outcomes[l.subId] ?? { outcome: 'sent', status: 201 };
     },
   });

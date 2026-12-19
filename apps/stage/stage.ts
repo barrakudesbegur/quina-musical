@@ -45,7 +45,7 @@ import { PlayScene } from './render/play.ts';
 import { RoundStartScene } from './render/round-start.ts';
 import { CardPricesFeed } from '../../packages/ui/data/card-prices.ts';
 import { BeatPulseDriver } from '../../packages/ui/motion/beat-pulse.ts';
-import { pulseCss, sidePulseGrid } from '../../packages/rules/beat-glide.ts';
+import { bulbPulseCss, sidePulseGrid } from '../../packages/rules/beat-glide.ts';
 
 /**
  * Where the stage's events come from: the show page's Bus; a ShowClient (a demo fixture); or the projector page's
@@ -201,7 +201,7 @@ class Stage {
     setVar(root, '--finale-band-end-ref', `${STAGE.finale.band.top + STAGE.finale.band.height}px`);
 
     this.pulse = new BeatPulseDriver((state, t) => {
-      const css = pulseCss(state, t);
+      const css = bulbPulseCss(state, t);
       this.scenes.play.paintPulse(css);
       this.scenes.celebration.paintPulse(css);
     });
@@ -325,8 +325,9 @@ class Stage {
       return;
     }
     const beat = this.view.beat;
-    const downbeatMs = beat ? beat.downbeatAtMs - this.source.now() + performance.now() : 0;
-    this.pulse.hear(beat ? sidePulseGrid({ bpm: beat.bpm, beatsPerBar: beat.beatsPerBar, downbeatMs }) : null);
+    const now = this.source.now();
+    const downbeatMs = beat ? beat.downbeatAtMs - now + performance.now() : 0;
+    this.pulse.hear(beat ? sidePulseGrid({ bpm: beat.bpm, beatsPerBar: beat.beatsPerBar, downbeatMs }) : null, now);
   }
 
   /** Recompute the view and draw it, then run one step right away (no frame shows a half-entered scene). */
@@ -463,8 +464,8 @@ class Stage {
       this.lastHeatPaint = now;
       const heat = heatDisplay(this.heatSamples, now, this.reducedMotion);
       // Only the scene on screen: a hidden scene's garland neither shows nor runs.
-      if (this.active === 'celebration') this.scenes.celebration.paintHeat(garlandLook(heat, 'win'));
-      else this.scenes.play.paintHeat(garlandLook(heat));
+      if (this.active === 'celebration') this.scenes.celebration.paintHeat(garlandLook(heat, 'win'), now);
+      else this.scenes.play.paintHeat(garlandLook(heat), now);
     }
 
     const next = momentsOf(this.view, {

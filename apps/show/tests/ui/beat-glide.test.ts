@@ -5,7 +5,7 @@
 // gives stands where the phase says.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEAT_PULSE, PulseFollower, beatGrid, beatsPerSide, glide, glideAt, gridPhase, pulseCss, sameGrid, type PulseGrid } from '../../../../packages/rules/beat-glide.ts';
+import { BEAT_PULSE, PulseFollower, bulbPulseCss, beatGrid, beatsPerSide, glide, glideAt, gridPhase, pulseCss, sameGrid, type PulseGrid } from '../../../../packages/rules/beat-glide.ts';
 
 const frac = (x: number) => x - Math.floor(x);
 /** The distance between two phases on the circle (in cycles). */
@@ -92,7 +92,7 @@ test('the follower: the incoming grid ahead is reached on its landing; no beat e
 });
 
 test('the CSS loop at a state: period one cycle at its speed, the delay putting the loop at its place', () => {
-  for (const [phase, rate, t] of [[3.25, 1 / 800, 12_345], [0, 1 / 1000, 0], [7.999, 1 / 1500, 99_999.5]] as const) {
+  for (const [phase, rate, t] of [[3.25, 1 / 800, 12_345], [0, 1 / 1000, 0], [0.25, 127 / 60_000, 6 * 3600_000], [7.999, 1 / 1500, 99_999.5]] as const) {
     const { periodMs, delayMs } = pulseCss({ phase, rate }, t);
     assert.ok(delayMs <= 0 && delayMs > -periodMs, `delay ${delayMs} in (−period, 0]`);
     assert.ok(Math.abs(periodMs - 1 / rate) < 0.06);
@@ -145,4 +145,15 @@ test("the first grid: a page opened mid-song, or a link back, is on the song's g
   f.forget();
   assert.equal(f.hear(null, 40_000), true);
   assert.equal(f.settlesAt, 40_000 + BEAT_PULSE.idleGlideMs);
+});
+
+test('the halo peaks on the beat, and idle halos settle to the same phase on different screens', () => {
+  const phaseAt = (t: number) => {
+    const { delayMs, periodMs } = bulbPulseCss({ phase: 8, rate: 127 / 60_000 }, t);
+    assert.ok(apart((t - delayMs) / periodMs, 0.1) < 0.00001);
+    const f = new PulseFollower(1200, t);
+    f.hear(null, t, t - 1_798_765_432_100);
+    return f.at(t + 3000).phase;
+  };
+  assert.ok(apart(phaseAt(98), phaseAt(6 * 3600_000)) < 0.00001);
 });

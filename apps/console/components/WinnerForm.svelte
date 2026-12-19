@@ -11,6 +11,7 @@
   import type { WinnerInfo } from '@quina/protocol';
   import { getConsole } from '../context.ts';
   import { S } from '../strings.ts';
+  import WinnerSaveStatus from './WinnerSaveStatus.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
 
   interface Props {
@@ -26,7 +27,6 @@
   const uid = $props.id();
   const draft = $derived(model.winnerDraft(winner));
   const status = $derived(model.winnerSaveStatus(winner));
-  const STATUS_TEXT = { empty: '', saving: S.winnerForm.saving, saved: S.winnerForm.saved, offline: S.winnerForm.offline } as const;
   const saveNow = () => model.saveWinner(winner.claimId);
 
   function onsubmit(e: SubmitEvent): void {
@@ -39,6 +39,6 @@
   {#if title}<h4 class="winner-form__title" class:winner-id={compact} id="{uid}-title">{title}</h4>{/if}
   <TextField label={S.winnerForm.name} maxlength={80} autocomplete="off" enterkeyhint="done" value={draft.name.text} oninput={(e) => model.typeWinner(winner, 'name', e.currentTarget.value)} onblur={saveNow} />
   <TextField label={S.winnerForm.notes} rows={2} maxlength={500} value={draft.notes.text} oninput={(e) => model.typeWinner(winner, 'notes', e.currentTarget.value)} onblur={saveNow} />
-  <p class="winner-form__status" role="status" data-status={status}>{STATUS_TEXT[status]}</p>
+  {#if !compact}<WinnerSaveStatus winners={[winner]} />{/if}
   {#if !compact}<p class="winner-form__privacy">{S.winnerForm.privacy}</p>{/if}
 </form>

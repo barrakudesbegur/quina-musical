@@ -102,8 +102,14 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
         const drawn = projector.shown(positionAt(projectorSpin, t), DRUM.departReach);
         if (drawn.leaving) departed = true;
         assert.deepEqual(g.ring, drawn.cards.map((card) => card.id), `spin ${spinNo}: the projector's tiles at ${t.toFixed(2)} s`);
+        if (ms >= scheduled.landAtMs) {
+          assert.equal(g.selectedId, scheduled.drum.targetId);
+          assert.equal(g.phase, 'landed');
+          assert.equal(g.position, Math.round(drawn.position), 'rests at the centre as soon as the scheduled landing is due');
+          continue;
+        }
         assert.ok(Math.abs(g.position - drawn.position) < 1e-3, `spin ${spinNo}: the projector's position at ${t.toFixed(2)} s (${g.position} vs ${drawn.position})`);
-        assert.equal(g.selectedId, null, 'nothing selected before the landing is public');
+        assert.equal(g.selectedId, null, 'nothing selected before the scheduled landing');
         assert.equal(g.phase, 'spinning');
       }
       assert.equal(departed, start.drum.removeId != null, `spin ${spinNo}: the last landing leaves from its place, as the projector draws it`);
@@ -129,7 +135,7 @@ dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, 
         const f = drum.frame({ order, landings, spin: noTarget, nowMs: ms, reduced: false });
         if (leaving && f.ring.length === tiles().length) leaving = false;
         assert.deepEqual(f.ring, leaving ? withLast : tiles(), "the projector's songs, and the last landing while it leaves");
-        assert.equal(f.selectedId, null, 'nothing selected before the landing is public');
+        assert.equal(f.selectedId, null, 'nothing selected before the scheduled landing');
         assert.ok(f.phase === 'spinning' || f.phase === 'waiting');
         assert.ok(ms < spin.startAtMs + 1000 || Math.abs(f.velocity) >= DRUM.creepFloor - 1e-9, 'never at rest once under way');
         assert.ok(f.blurPx >= DRUM.veilPx);

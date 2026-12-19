@@ -2,7 +2,6 @@
 // comes right after it (runtime/drum.ts). What only a page shows (the flash of a rejected command, the status line,
 // the pause overlay, a fresh reload) is the host's: it hears every effect after this (Engine.onEffect).
 import { makeEvent, AUTO_SOUNDS_DEFAULT, MUSIC_SETS } from '@quina/protocol';
-import { checkAccent } from '../audio/synth/check-accent.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import type { Effect } from '../show/show.ts';
 import { HOLD, THROW } from '../config.ts';
@@ -78,8 +77,6 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'prepareBlend':
       core.blends.retain([effect.aSongId]);
       return void core.blends.prepare(effect);
-    case 'checkAccent':
-      return checkAccent(ctx, graph.vol.check, effect.voice, Math.max(now, effect.at));
     case 'checkReveal':
       return checkPlayer.reveal(effect.claimId, effect.step, effect.nextSongId);
     case 'checkDuck':

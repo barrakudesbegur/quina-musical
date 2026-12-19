@@ -27,6 +27,7 @@ import {
 } from '@quina/protocol';
 import { apply } from './effects.ts';
 import { drumEffect, drumSnapshot } from './drum.ts';
+import { loopBeat } from '../plan/beat.ts';
 import { songBounds } from './music.ts';
 import { audioWatchdog, silenceWatchdog } from './watchdogs.ts';
 import { calibrationAllowed, startCalibration, type Calibration } from './calibrate.ts';
@@ -285,6 +286,10 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         nowMs: host.nowMs,
         toEpochMs: (t) => host.clock.ctxToEpochMs(t),
         analysis: (id) => loader.get(id)?.analysis ?? null,
+        celebrationBeat: (kind, now) => {
+          const voice = kind === 'winningSong' ? core.winningLoop.voice : core.holdMusic.voice;
+          return voice ? loopBeat(voice, now, kind) : null;
+        },
         isDecoded: (id) => loader.isReady(id),
         stems: (id) => stems.summary(id),
         signatures: (id) => signatures.summary(id),

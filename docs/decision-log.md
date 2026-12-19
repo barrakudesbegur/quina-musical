@@ -3632,3 +3632,17 @@ By the user, 19 Dec. See packages/ui/ANIMATIONS.md and apps/player/device/touch-
 ### D649 · Keep the shuffle going at closing · 2026-12-19 · Active
 Doors, every Descans and closing share the shuffled pop playlist throughout one Game. A track advances the journal cursor when it starts playing. Closing continues after the furthest track heard, even after a restart. Its volume control and back button remain local to closing. Pausa keeps its own playlist. Older journal entries for the separate ordered closing playlist do not advance the shuffle.
 By the user, 19 Dec. Resolves U97 and amends D129 and D593. See requirements/show-and-music.md.
+
+### D650 · Time the phone and projector against the show · 2026-12-19 · Active
+A live phone measures its round trip to the cloud. The room independently measures its round trip to the Mac. Both use the shortest recent trip, with the previous one-way estimate on older connections. The phone draws a published target and caption on the scheduled landing, even if its confirmation is still on the way. Only confirmed landings change history, marks and prizes.
+
+The two screens pin halo peaks, moving lights and victory colours to the music, including the actual loop playing in a Celebration when it has a grid. The upper limit is 178 pulses per minute so Flying Free and Shin Chan Dance run on every beat. Info and Barra sway during play at the two hottest public Heat levels. The Phase stays private. Besos has a measured 105 bpm grid anchored at 30.05 s in the 2026 mix.
+By the user, 19 Dec. See packages/ui/ANIMATIONS.md and the 2026 song 10 override.
+
+### D651 · Undo, discard and hear the original Correcte · 2026-12-19 · Active
+With no marks left, Enrere silently discards the current card through the manual-review path. It carries the claim ID and a distinct step so a delayed undo cannot discard a card. Remaining claims and earlier winners keep their order. A successful reveal uses the existing Correcte sample, including when a presenter advances early. An immediate Celebrem cancels a pending reveal sound and starts only the fanfare. The existing exception for music with its own fanfare still applies.
+By the user, 19 Dec. Amends D127 and the spoken check flow.
+
+### D652 · Phone notification preferences · 2026-12-19 · Active
+Song notifications list the matching cards above the song. Card nicknames stay on the device. Opening the player clears only its song notifications. Comandes can be enabled in settings before the first order. The browser asks for permission on the tap, and the cloud receives the subscription for orders only after the device has a customer proof.
+By the user, 19 Dec.

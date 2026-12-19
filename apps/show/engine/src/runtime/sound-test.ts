@@ -82,13 +82,12 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
       const track = holdMusic.voice?.mood === mood ? holdMusic.voice.track : holdMusic.pick(mood);
       void holdMusic.switchTo({ at: ctx.currentTime + 0.05, levelDb: kind === 'intros' ? INTRO.levelDb : HOLD.holdMusicLevelDb, fadeSec: fade, mood, ...(track ? { track: track.name } : {}) });
       stops.push(() => holdMusic.stop({ fadeSec: fade }));
-      // Their sliders also move the fanfares (winFx, failFx): the Celebration's fanfare and impact, a failed Check's;
+      // Their sliders also move the fanfares (winFx, failFx): the Celebration's fanfare, a failed Check's;
       // none over a track with its own fanfare at its start, as on the night (F77).
       if (track?.fanfare === false) return;
       if (kind === 'win')
         every(12, (t) => {
           void playSfx(core, FLOW.celebration.fanfare, t, graph.vol.winFx);
-          void playSfx(core, FLOW.celebration.impact, t, graph.vol.winFx);
         });
       else if (kind === 'fail') every(12, (t) => void playSfx(core, FLOW.failureFanfare, t, graph.vol.failFx));
       return;
