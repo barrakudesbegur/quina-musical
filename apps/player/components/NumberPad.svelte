@@ -18,8 +18,7 @@
   // card's mark, and asks whether to add another: «+ Un altre» brings a fresh form (`pad-again`); «Fet», or closing it
   // any other way, closes the drawers and shows the new card on the home. The icon picked travels from the form into
   // the success's big disc (`pad-saved`'s morph, the user, 4 Dec: "the selected icon should move and scale from the
-  // form to the big check"): a view transition with two shared elements, the picked swatch → the disc and its mark →
-  // the big mark.
+  // form to the big check"): the disc and its mark grow together from the swatch's position.
   import { PLAYER_CONFIG } from '../config.ts';
   import { leaveNeedsConfirm, padRules, padValue } from '../logic/pad.ts';
   import { padCatalog } from '../../../packages/ui/components/number-pad.ts';
@@ -85,7 +84,7 @@
   /** The leave question is open; `proceed` closes the drawer the way the player asked ("‹" or ✕). */
   let leaving = $state<{ proceed: () => void } | null>(null);
   /** The card just saved: the drawer confirms it and asks for another (`pad-saved`); `morph` when its disc came in
-   *  from the picked swatch (a view transition) rather than popping in. */
+   *  from the picked swatch rather than popping in. */
   let saved = $state<{ id: number; identity: number; name: string; morph: boolean } | null>(null);
   /** Its two buttons take taps only once they're in, so a double tap on «Desar» never lands on them. */
   let armed = $state(false);
@@ -93,8 +92,7 @@
   let round = $state(0);
   let drawer: Drawer | undefined = $state();
   let stage: HTMLDivElement | undefined = $state();
-  /** The footer: «Desar», then «+ Un altre» and «Fet» (`then`), a pair of their own in `pad-saved`'s morph. */
-  let foot: HTMLDivElement | undefined = $state();
+  let disc: HTMLSpanElement | undefined = $state();
 
   const catalog = $derived(printed ? padCatalog(printed.keys()) : null);
   const rules = $derived(padRules(value, cards.map((c) => c.id), catalog, scanned));
@@ -135,34 +133,21 @@
   }
 
   function save(): void {
-    if (!rules.canSave) return;
+    if (saved || !rules.canSave) return;
     const id = Number(value);
-    const chip = stage && motionAllowed(stage) && 'startViewTransition' in document ? stage.querySelector<HTMLElement>('.icon-picker__chip[data-ring]') : null;
-    if (!chip) return void commit(id, false);
-    // `pad-saved`'s morph: the picked swatch and its mark are the old pair, the success's disc and big mark the new one.
-    const mark = chip.querySelector<HTMLElement>('.icon-picker__mark');
-    const named = (els: (HTMLElement | null | undefined)[], on: boolean) =>
-      els.forEach((el, i) => el?.style.setProperty('view-transition-name', on ? (i === 0 ? 'pad-disc' : 'pad-mark') : ''));
-    // The footer's buttons are a third pair, out of the page's crossfade: «Desar» fades out and only then «+ Un altre»
-    // and «Fet» fade in (pad.css), so the three labels never show on top of each other (the 4 Dec verify).
-    const buttons = (on: boolean, el: HTMLElement | null | undefined) => el?.style.setProperty('view-transition-name', on ? 'pad-footer' : '');
-    const desar = foot?.querySelector<HTMLElement>('.number-pad__save');
-    named([chip, mark], true);
-    buttons(true, desar);
-    const root = document.documentElement;
-    root.dataset.transition = 'pad-saved';
-    const transition = document.startViewTransition(() => {
-      named([chip, mark], false);
-      buttons(false, desar);
-      flushSync(() => commit(id, true));
-      named([stage?.querySelector<HTMLElement>('.pad-saved__disc'), stage?.querySelector<HTMLElement>('.pad-saved__mark')], true);
-      buttons(true, then);
-    });
-    void transition.finished.finally(() => {
-      named([stage?.querySelector<HTMLElement>('.pad-saved__disc'), stage?.querySelector<HTMLElement>('.pad-saved__mark')], false);
-      buttons(false, then);
-      if (root.dataset.transition === 'pad-saved') delete root.dataset.transition;
-    });
+    const chip = stage && motionAllowed(stage) ? stage.querySelector<HTMLElement>('.icon-picker__chip[data-ring]') : null;
+    const from = chip?.getBoundingClientRect();
+    if (!from?.width) return void commit(id, false);
+
+    // Keep the entire animation in the live dialog. WebKit can lose named view-transition
+    // snapshots from a modal until the page transition ends, leaving the disc and actions blank.
+    flushSync(() => commit(id, true));
+    if (!disc) return;
+    const to = disc.getBoundingClientRect();
+    if (!to.width) return;
+    const x = from.left + from.width / 2 - to.left - to.width / 2;
+    const y = from.top + from.height / 2 - to.top - to.height / 2;
+    disc.style.setProperty('--pad-source', `translate(${x}px, ${y}px) scale(${from.width / to.width})`);
   }
 
   /** Saved: the drawer confirms and asks (pad-saved); an error (the phone is full) stays on the form. */
@@ -258,7 +243,7 @@
       {/key}
       {#if saved}
         <div class="pad-saved" role="status" data-anim="pad-saved" data-morph={saved.morph || undefined} data-identity={saved.identity} out:leaveLeft>
-          <span class="pad-saved__disc" aria-hidden="true">
+          <span class="pad-saved__disc" aria-hidden="true" bind:this={disc}>
             <span class="pad-saved__mark"><CardMark identity={saved.identity} decorative /></span>
             <span class="pad-saved__tick"><Icon name="check" alone /></span>
           </span>
@@ -280,14 +265,13 @@
         </div>
       {/if}
     </div>
-    <div class="number-pad__footer" bind:this={foot}>
+    <div class="number-pad__footer">
+      <Button {...PLAYER.save} class="number-pad__save" inert={saved !== null} disabled={!saved && !rules.canSave} onclick={save} />
       {#if saved}
-        <div class="number-pad__then" data-anim="pad-saved" data-morph={saved.morph || undefined} inert={!armed} bind:this={then}>
+        <div class="number-pad__then" data-anim="pad-saved" inert={!armed} bind:this={then}>
           {#if !full}<Button {...PLAYER.addAnother} class="number-pad__again" onclick={again} />{/if}
           <Button {...PLAYER.padDone} class="number-pad__done" onclick={done} />
         </div>
-      {:else}
-        <Button {...PLAYER.save} class="number-pad__save" disabled={!rules.canSave} onclick={save} />
       {/if}
     </div>
   </div>

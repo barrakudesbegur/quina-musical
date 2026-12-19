@@ -48,22 +48,16 @@
   height: var(--tile-mark-size);
 }
 
-/* A mark on a tile's map: tilted as the full card's kernel (its own tilt per song, on `transform`), dropping in as it
-   lands (`mark-in`). Inside it, the beat's bob (`mark-bob`) turns an HTML box the size of the mark (its pivot near the
-   drawing's bottom), as CardGrid's `.card-grid__bob`. */
+/* Keep all moving marks above the static grid, in the same stacking order as their rings. Each mark
+   carries its own shadow so the browser can move the finished artwork as one layer. */
 .card-tile__mark {
+  z-index: 1;
+}
+
+/* The HTML box swings on the beat. Its artwork tilts and drops independently on the landing. */
+.card-tile__mark > svg {
+  transform-origin: center;
   transform: rotate(var(--tilt, 0deg));
-}
-
-.card-tile__bob {
-  position: absolute;
-  inset: 0;
-  display: grid;
-}
-
-.card-tile__bob > svg {
-  width: 100%;
-  height: 100%;
 }
 
 /* Under «LÍNIA!» or «QUINA!» the map is hidden: its marks don't bob (no animation nobody sees). */
@@ -72,7 +66,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) .card-tile__mark[data-anim='mark-in'] {
+  :where(.player[data-motion='full']) .card-tile__mark[data-anim='mark-in'] > svg {
     animation: player-kernel-drop var(--dur-mark-in) var(--ease-out) var(--stagger, 0ms) both;
   }
 }

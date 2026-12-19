@@ -11,6 +11,7 @@
   import { tick } from 'svelte';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
+  import TitleRule from '../../../packages/ui/components/TitleRule.svelte';
   import PlayerSponsors from './PlayerSponsors.svelte';
   import StickerIcon from '../../../packages/ui/icons/StickerIcon.svelte';
   import { roundPagerTitle } from '../../../packages/ui/plan.ts';
@@ -34,6 +35,7 @@
   const next = $derived(shown === null ? null : stepRound(rounds, shown, 1));
   const nameOf = (n: number | null): string | null => (n === null ? null : roundNameOf(n, app.state, app.plan));
   const sponsors = $derived((app.plan?.sponsors ?? []).map((s) => ({ name: s.name, logo: s.logo })));
+  const looping = $derived(!!page?.lockedUntil && sponsors.length > 0 && !app.reducedMotion);
   /** The side the last step came from (prizes-step); none when the page changes by itself or on opening. */
   let from: 'left' | 'right' | null = $state(null);
   let root: HTMLElement | undefined = $state();
@@ -59,7 +61,7 @@
   }
 </script>
 
-<section class="prizes" bind:this={root}>
+<section class="prizes" bind:this={root} data-loop={looping || undefined}>
   {#if !page}
     <p class="prizes__empty">{S.noPlan}</p>
   {:else}
@@ -101,8 +103,11 @@
          stickers out again was most of a step's work), turning with the page. -->
     {#if page.lockedUntil && sponsors.length}
       <div class="prizes__sponsors" data-anim="prizes-step" data-from={from ?? undefined} bind:this={sponsorsBox}>
-        <h3 class="prizes__sponsors-title">{S.prizesSponsors}</h3>
-        <PlayerSponsors {sponsors} label={S.prizesSponsors} reduced={app.reducedMotion} covered={app.drawers.at(-1)?.kind !== 'info'} />
+        <TitleRule class="prizes__sponsors-title" label={S.prizesSponsors} />
+        <!-- The looping wall scrolls natively in both directions. A downward flick here must never drag the drawer. -->
+        <div class="prizes__wall" data-own-gesture={looping || undefined}>
+          <PlayerSponsors {sponsors} label={S.prizesSponsors} reduced={app.reducedMotion} covered={app.drawers.at(-1)?.kind !== 'info'} fullscreen />
+        </div>
       </div>
     {/if}
   {/if}

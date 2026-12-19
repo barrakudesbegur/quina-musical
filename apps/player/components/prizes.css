@@ -9,9 +9,11 @@
 @layer app {
 /* The selector is sticky (under Info's sticky tabs, whose height TabPanels gives as --tab-panels-tabs): a control
    focused under it (a sponsor's tile) scrolls into view below both, never behind: the tabs (74 px) and the selector,
-   which now covers the gap under them too (about 84 px), with room to spare. */
+   which covers the gap under them too (64 px), with room to spare. */
 .drawer--info .sheet__body {
-  scroll-padding-top: 10.5rem;
+  scroll-padding-top: 9.5rem;
+  /* The drawer already has a definite height. Measure its body after the header, safe area and any banner. */
+  container: prize-space / size;
 }
 
 .prizes {
@@ -34,7 +36,7 @@
   /* across the drawer's full width, in its own colour, so the page slides under it */
   margin-block-start: calc(-1 * var(--space-4));
   margin-inline: calc(-1 * var(--space-4));
-  padding: calc(var(--space-4) + var(--space-1)) var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   background: var(--sheet-bg);
 }
 
@@ -249,16 +251,19 @@
 /* ---- a locked round: «Premis sorpresa», then the night's sponsors, big (the user: larger, and it scrolls) ------- */
 .prizes__surprise {
   display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  text-align: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  width: min(100%, 24rem);
+  justify-self: center;
 }
 
 .prizes__gift {
   position: relative;
   display: grid;
   place-items: center;
-  --gift-size: clamp(4rem, 11dvh, 7.5rem);
+  grid-row: 1 / span 2;
+  --gift-size: clamp(3.5rem, 12cqh, 5rem);
   width: var(--gift-size);
   height: var(--gift-size);
   /* the sticker's ink line, as thick as the title's stroke beside it */
@@ -288,6 +293,7 @@
 }
 
 :where(.player) .prizes__surprise-title {
+  align-self: end;
   margin: 0;
   color: var(--color-white);
   font-family: var(--font-display);
@@ -303,29 +309,69 @@
 }
 
 .prizes__surprise-note {
+  align-self: start;
   max-width: 19rem;
   margin: 0;
   color: var(--color-text-soft);
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 800;
-  line-height: 1.35;
-  text-wrap: balance;
+  line-height: 1.25;
+  text-wrap: pretty;
 }
 
 .prizes__surprise .prize-bundle {
+  grid-column: 1 / -1;
   justify-items: center;
 }
 
-/* Under the page (PrizesView keeps it from a locked round to the next), spaced as if it were part of it. */
+/* The secret page uses the room below the tabs. Only the sponsor wall needs a scroll here.
+   Reduced motion and longer prize bundles flow naturally in the sheet's own scroll view. */
+.prizes[data-loop] {
+  min-block-size: calc(100cqh - var(--tab-panels-tabs, 0px) - var(--space-4));
+  grid-template-rows: auto auto 1fr;
+}
+
 .prizes__sponsors {
   display: grid;
-  gap: var(--space-5);
-  margin-block-start: calc(var(--space-5) - var(--space-4));
+  grid-template-rows: auto 1fr;
+  gap: var(--space-3);
 }
 
 .prizes__sponsors-title {
-  margin: var(--space-2) 0 calc(-1 * var(--space-2));
-  text-align: center;
+  --title-rule-font: 0.8125rem;
+  --title-rule-pad: 2px 10px;
+}
+
+.prizes[data-loop] .prizes__wall {
+  position: relative;
+  min-block-size: 6rem;
+}
+
+.prizes__wall:has(.sponsor-loop__runway[data-endless]) {
+  mask-image: linear-gradient(transparent, black 0.75rem, black calc(100% - 0.75rem), transparent);
+}
+
+@container prize-space (max-width: 19rem) {
+  .prizes__sponsors-title {
+    --title-rule-font: 0.75rem;
+    --title-rule-pad: 2px 6px;
+    --title-rule-gap: var(--space-1);
+  }
+}
+
+@container prize-space (max-height: 29rem) {
+  .prizes:has(.prizes__surprise) {
+    gap: var(--space-2);
+  }
+  .prizes__sponsors {
+    gap: var(--space-1);
+  }
+  .prizes__surprise-title {
+    font-size: 1.5rem;
+  }
+  .prizes__surprise-note {
+    font-size: 0.9375rem;
+  }
 }
 
 /* ---- prizes-step: the page turns towards the arrow pressed ------------------------------------------------------- */

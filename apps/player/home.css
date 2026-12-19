@@ -277,36 +277,11 @@
   inset: calc(-1 * var(--home-fade-top)) calc(-1 * var(--player-gutter)) calc(-1 * var(--ara-check-room, 0px) - 1.75rem);
   background: var(--color-bg);
   mask-image: linear-gradient(to top, transparent, black 1.5rem);
-  opacity: 0;
+  opacity: var(--ara-backing, 0);
 }
 
 .player__fade[data-ground='gold'] .ara[data-drum] > .ara__top::before {
   background: var(--player-your-song-gold) center top / 100vw 100lvh no-repeat;
-}
-
-@keyframes strip-backdrop {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@supports (animation-timeline: scroll()) {
-  .ara[data-drum] > .ara__top::before {
-    animation: strip-backdrop linear both;
-    animation-timeline: scroll(nearest block);
-    animation-range: var(--ara-stick, 0px) calc(var(--ara-stick, 0px) + var(--space-4));
-  }
-}
-
-.ara[data-drum][data-stuck] > .ara__top::before {
-  opacity: 1;
-}
-
-/* Let the same backing fade with the swipe instead of jumping to the next scroll position
-   on release. End it behind the strip, since the two lists now supply the soft edge below it. */
-.ara[data-drum][data-swipe-fade] > .ara__top::before {
-  animation: none;
-  opacity: var(--ara-backing);
-  bottom: calc(-1 * var(--ara-check-room, 0px) - 0.25rem);
 }
 
 :root[data-home-mask='under'] .ara[data-drum] > .ara__top::before {
@@ -314,10 +289,13 @@
 }
 
 /* The vertical scroller stays at its old position until release. While crossing a sticky edge,
-   use the switch's current overlap and each list's own saved overlap. The mask on a long list
-   never moves within it. Only the short switch changes its fade while the drum grows or shrinks. */
-.ara[data-swipe-fade] .ara__switch,
+   clip hidden rows at the moving switch. Only the short switch needs a changing mask.
+   The strip above retains its gradient across release, even on the first frame at the new scroll. */
 .ara__view[data-fade] {
+  clip-path: inset(var(--ara-fade) calc(-1 * var(--player-gutter)) -2rem);
+}
+
+.ara[data-swipe-fade] .ara__switch {
   mask-image: linear-gradient(to bottom, transparent calc(var(--ara-fade) + 0.25rem), black calc(var(--ara-fade) + 1.75rem));
 }
 

@@ -39,6 +39,7 @@
     releaseTarget,
     releaseVelocity,
     settleMs,
+    stripBacking,
     swipeAxis,
     swipeFrame,
     swipeOffsets,
@@ -83,6 +84,14 @@
    *  top, from this flag (home.css), as reduced motion does elsewhere. */
   const scrollTimelines = typeof CSS !== 'undefined' && CSS.supports('animation-timeline: scroll()');
   let stuck = $state(false);
+  let fadeRange = 1;
+  let backing = $state(0);
+  // One backing throughout the gesture. A new scroll timeline can paint its first (transparent)
+  // frame before it sees the destination scroll. Seed the destination in the same flush as the tab.
+  function syncBacking(scroll: number): void {
+    backing = stripBacking(scroll, stickAt, fadeRange);
+    if (!scrollTimelines) stuck = scroll > stickAt;
+  }
   /** The Check's ribbon under the drum (`check`): the room it takes under the drum's box (its height and margins). */
   let checkEl: HTMLElement | undefined = $state();
   let checkRoom = $state(0);
@@ -146,7 +155,8 @@
     boxPad = parseFloat(getComputedStyle(box()).paddingTop) || 0;
     stickyTop = Math.max(boxPad, heat?.getBoundingClientRect().bottom ?? 0) + (a && getComputedStyle(a).display !== 'none' ? a.offsetHeight : 0);
     stickAt = root.getBoundingClientRect().top + box().scrollTop - stickyTop;
-    if (!scrollTimelines) stuck = box().scrollTop > stickAt;
+    fadeRange = parseFloat(getComputedStyle(root).rowGap) || 1;
+    syncBacking(box().scrollTop);
     // The Check's ribbon hangs under the drum's box and the content makes room for it (home.css); with no drum it is
     // in the page's flow, under the top's content.
     if (drum && checkEl) {
@@ -226,8 +236,9 @@
     const watched = [root, top?.firstElementChild, alertsEl(), ...headEls(), player?.querySelector('.player__main')].filter(Boolean) as Element[];
     const sc = box();
     const onScroll = () => {
-      if (!scrollTimelines) stuck = sc.scrollTop > stickAt;
-      scheduleHint();
+      if (following) return;
+      syncBacking(sc.scrollTop);
+      if (app.toast || (shown === 'cartrons' && holders.length)) scheduleHint();
     };
     sc.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver(() => measure());
@@ -253,6 +264,7 @@
   let hintRaf = 0;
   /** A pick from Historial waits for Cartrons to come in. */
   let pendingPick = false;
+  let holderNodes: HTMLElement[] | null = null;
   const holderEl = (id: number) => track?.querySelector<HTMLElement>(`.ara__view[data-view='cartrons'] .cards__item[data-card-id='${id}']`) ?? null;
 
   /** Scroll so the first card holding the song is in the middle (`drum-pick`). */
@@ -302,9 +314,20 @@
     const bottom = scRect.bottom - parseFloat(getComputedStyle(sc).paddingBottom || '0');
     const from = stickyTop + (drum ? stuckPx() : 0);
     homeUi.hintTop = from;
-    const rects = holders.map((h) => holderEl(h.id)?.getBoundingClientRect()).filter((r): r is DOMRect => !!r);
-    const side = hintSide(rects, from, bottom);
+    // Reuse the mounted tiles between card/round changes. Stop measuring as soon as one
+    // match is on screen, which is the common case when following many cards.
+    holderNodes ??= holders.map(h => holderEl(h.id)).filter((el): el is HTMLElement => el !== null);
+    let side: ReturnType<typeof hintSide> = null;
+    for (const [i, node] of holderNodes.entries()) {
+      const direction = hintSide([node.getBoundingClientRect()], from, bottom);
+      if (!direction) {
+        side = null;
+        break;
+      }
+      if (i === 0) side = direction;
+    }
     const first = holders[0];
+    if (side && first && homeUi.hint?.side === side && homeUi.hint.cardId === first.id && homeUi.hint.identity === first.identity) return;
     homeUi.hint = side && first ? { side, identity: first.identity, cardId: first.id } : null;
   }
 
@@ -328,6 +351,7 @@
     void shown;
     void following;
     void app.playingViews;
+    holderNodes = null;
     untrack(() => scheduleHint());
   });
   // The top's content is swapped by the pause and the scenes: watch the new one too.
@@ -377,7 +401,7 @@
     const headBottom = head.at(-1)?.getBoundingClientRect().bottom ?? headTop;
     const switchRect = switchBox.getBoundingClientRect();
     const homeTop = root.getBoundingClientRect().top;
-    const gap = parseFloat(getComputedStyle(root).rowGap) || 0;
+    const gap = fadeRange;
     // A non-sticky top includes the in-flow check ribbon. Restore its full height from either tab.
     const delta = app.paused ? pauseDelta : 0;
     const full = switchRect.top - homeTop - gap + (shown === 'cartrons' ? delta : 0);
@@ -432,6 +456,7 @@
     const sc = box();
     saved[shown] = sc.scrollTop;
     flushSync(() => {
+      syncBacking(toScroll);
       shown = to;
       clearFrame();
     });
@@ -455,8 +480,10 @@
     stopSlide();
     show(fromPos);
     const toPos = viewPos(to);
-    const start = swipeOffsets(swipeFrame(plan, fromPos), stride);
-    const end = swipeOffsets(swipeFrame(plan, toPos), stride);
+    const first = swipeFrame(plan, fromPos);
+    const last = swipeFrame(plan, toPos);
+    const start = swipeOffsets(first, stride);
+    const end = swipeOffsets(last, stride);
     const timing = { duration: ms, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'both' } as const;
     trackSlide = track.animate({ translate: [start.track, end.track] }, timing);
     if (incoming && start.incoming !== end.incoming) {
@@ -485,6 +512,7 @@
     saved[shown] = sc.scrollTop;
     const update = () => {
       flushSync(() => {
+        syncBacking(saved[to]);
         shown = to;
         clearFrame();
       });
@@ -678,7 +706,7 @@
       data-anim="pause"
       bind:this={top}
       style:translate={frame && frame.box ? `0 ${frame.box}px` : undefined}
-      style:--ara-backing={frame?.backing ?? undefined}
+      style:--ara-backing={frame?.backing ?? backing}
       style:--reel-collapse={frame && drum ? frame.collapse : undefined}
     >
       {#if app.paused}
@@ -692,12 +720,16 @@
     </div>
   {/key}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="ara__swipe" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel}>
+  <div
+    class="ara__swipe"
+    style:translate={frame?.groupY ? `0 ${frame.groupY}px` : undefined}
+    onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel}
+  >
     <div
       class="ara__switch"
       bind:this={switchBox}
       style:--ara-fade={frame?.switchFade != null ? `${frame.switchFade}px` : undefined}
-      style:translate={frame && frame.switchY ? `0 ${frame.switchY}px` : undefined}
+      style:translate={frame && !frame.groupY && frame.switchY ? `0 ${frame.switchY}px` : undefined}
     >
       <ViewSwitch value={shown} progress={drum || frame ? pos : null} onselect={go} />
     </div>
@@ -734,7 +766,7 @@
     {#if shared}
       <!-- B1: the same «Afegir cartrons» both views would show, once, outside the sliding track: it stays put as they
            slide (with the drum on Historial it rides half the travel of the switch, so it stays centred in the room). -->
-      <div class="ara__empty" style:translate={frame && frame.switchY ? `0 ${frame.switchY / 2}px` : undefined}>
+      <div class="ara__empty" style:translate={frame && frame.switchY ? `0 ${frame.switchY / 2 - frame.groupY}px` : undefined}>
         <EmptyCards onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })} />
       </div>
     {/if}

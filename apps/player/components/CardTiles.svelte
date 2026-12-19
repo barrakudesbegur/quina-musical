@@ -180,15 +180,16 @@
           {#snippet cellMark(c: number)}
             {@const songId = tile.songs[c]}
             {@const stagger = delays.get(`${v.saved.id}:${songId}`)}
-            <!-- Keep the kernel's fixed tilt separate from the beat on the inner box. -->
+            <!-- The beat turns the mark and its shadow together. The SVG owns its tilt and one-off landing. -->
             <span
-              class="card-tile__mark"
+              class="card-tile__mark card-tile__bob"
+              data-bob
               data-anim={stagger !== undefined ? 'mark-in' : undefined}
               style:--tilt="{kernelTilt(v.saved.id, songId)}deg"
               style:--stagger={stagger !== undefined ? `${stagger}ms` : undefined}
-            ><span class="card-tile__bob" data-bob>
+            >
               <svg aria-hidden="true" focusable="false"><use href="#{uid}-mark-{v.saved.color}" /></svg>
-            </span></span>
+            </span>
           {/snippet}
         </CardTile>
       </li>

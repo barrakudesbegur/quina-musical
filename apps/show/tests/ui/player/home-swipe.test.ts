@@ -190,6 +190,8 @@ test('a scrolled panel fades at the moving switch in either direction, including
         const pos = deep === 'historial' ? 1 - fraction : fraction;
         const a = swipeFrame(enter, pos);
         const b = swipeFrame(exit, pos);
+        assert.equal(a.groupY, a.switchY);
+        assert.equal(b.groupY, b.switchY);
         const bottom = enter.now.switchY + a.switchY + g.switchHeight;
         assert.ok(Math.abs(incomingTop + a.comingY + edge - bottom) < 0.001);
         assert.ok(Math.abs(leaving + b.leavingY + edge - bottom) < 0.001);
@@ -297,8 +299,8 @@ test('a shared track carries both lists, with a second translation only for inde
         const [x, y] = offset.track.split(' ').map(parseFloat);
         const extra = offset.incoming ? parseFloat(offset.incoming.split(' ')[1]) : 0;
         assert.equal(x, -pos * 375 || 0);
-        assert.equal(y, f.leavingY || 0);
-        assert.ok(Math.abs(y + extra - f.comingY) < 0.001);
+        assert.ok(Math.abs(y + f.groupY - f.leavingY) < 0.001);
+        assert.ok(Math.abs(y + f.groupY + extra - f.comingY) < 0.001);
         if (!geometry.scroll && !geometry.savedScroll) assert.equal(offset.incoming, '', 'no write on the second panel at the top');
       }
     }

@@ -194,7 +194,25 @@
   text-wrap: pretty;
 }
 
-/* «+ Un altre» and «Fet» side by side where «Desar» was, the same square-ish pieces as «Desar». */
+/* Both action sets share a single place throughout the switch. The outgoing button is inert immediately. */
+.number-pad__footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.number-pad__footer > * {
+  grid-area: 1 / 1;
+}
+
+.number-pad[data-step='saved'] .number-pad__save {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-pad-footer-out) var(--ease-out),
+    visibility 0s var(--dur-pad-footer-out);
+}
+
+/* «+ Un altre» and «Fet» sit side by side where «Desar» was. */
 .number-pad__then {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -239,8 +257,8 @@
   animation: pad-fade-in var(--dur-pad-saved-buttons, 160ms) var(--ease-out) both;
 }
 
-/* With the morph, «Desar» fades out first (the footer's own pair, below) and the buttons fade in after it. */
-.number-pad__then[data-anim='pad-saved'][data-morph] {
+/* Wait until «Desar» has faded away so the labels never overlap. */
+.number-pad__then[data-anim='pad-saved'] {
   animation-delay: var(--dur-pad-footer-out);
 }
 
@@ -277,10 +295,13 @@
     animation: pad-again-in 240ms var(--ease-out) both;
   }
 
-  /* The morph (the user, 4 Dec): the disc and its mark arrive from the picked swatch (the view transition below), so
-     they don't pop as well; the ✓ stamps once they have landed. */
+  /* The selected chip becomes the disc. Hide its old copy while the form fades. */
+  :where(.player[data-motion='full']) .number-pad[data-step='saved'] .icon-picker__chip[data-ring] {
+    visibility: hidden;
+  }
+
   :where(.player[data-motion='full']) .pad-saved[data-anim='pad-saved'][data-morph] .pad-saved__disc {
-    animation: none;
+    animation: pad-grow var(--dur-pad-morph) var(--ease-bounce) both;
   }
 
   :where(.player[data-motion='full']) .pad-saved[data-anim='pad-saved'][data-morph] .pad-saved__tick {
@@ -288,57 +309,22 @@
   }
 }
 
-/* `pad-saved`'s morph (NumberPad.svelte save()): the picked swatch grows into the disc and its mark into the big mark,
-   each travelling and scaling on the bounce spring; the rest of the drawer crossfades from the form to the success.
-   Only with motion (the script starts no transition otherwise). */
-:root {
+.number-pad {
   --dur-pad-morph: 420ms;
   --dur-pad-footer-out: 80ms;
 }
 
-:root[data-transition='pad-saved']::view-transition-group(pad-disc),
-:root[data-transition='pad-saved']::view-transition-group(pad-mark) {
-  animation-duration: var(--dur-pad-morph);
-  animation-timing-function: var(--ease-bounce);
-}
-
-/* Both are round: the snapshots fill their group as it grows, no stretching. */
-:root[data-transition='pad-saved']::view-transition-old(pad-disc),
-:root[data-transition='pad-saved']::view-transition-new(pad-disc),
-:root[data-transition='pad-saved']::view-transition-old(pad-mark),
-:root[data-transition='pad-saved']::view-transition-new(pad-mark) {
-  height: 100%;
-  animation-duration: 200ms;
-}
-
-:root[data-transition='pad-saved']::view-transition-old(root),
-:root[data-transition='pad-saved']::view-transition-new(root) {
-  animation-duration: 160ms;
-}
-
-/* The footer's buttons, out of the root's crossfade (it showed «UN ALTRE», «DESAR» and «FET» on top of each other,
-   4 Dec): «Desar» and the pair after it fill the same box, so no move; «Desar» fades out in 80 ms, and the pair shows
-   live, its own fade starting as «Desar» has gone (.number-pad__then[data-morph]). Never both at once. */
-:root[data-transition='pad-saved']::view-transition-group(pad-footer) {
-  animation: none;
-}
-
-:root[data-transition='pad-saved']::view-transition-old(pad-footer) {
-  animation: pad-fade-out var(--dur-pad-footer-out) var(--ease-out) both;
-}
-
-:root[data-transition='pad-saved']::view-transition-new(pad-footer) {
-  animation: none;
+@keyframes pad-grow {
+  from {
+    transform: var(--pad-source, none);
+  }
+  to {
+    transform: none;
+  }
 }
 
 @keyframes pad-fade-in {
   from {
-    opacity: 0;
-  }
-}
-
-@keyframes pad-fade-out {
-  to {
     opacity: 0;
   }
 }

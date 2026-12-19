@@ -221,6 +221,9 @@ export function boxWithRibbon(fullHeight: number, stripHeight: number, room: num
  * Other scenes supply the same height for both views. */
 const boxHeight = (view: AraView, g: HomeGeometry) => (view === 'cartrons' ? g.stripHeight : g.fullHeight);
 
+/** How far the sticky panel has covered the first gap of scroll. */
+export const stripBacking = (scroll: number, stickAt: number, gap: number) => clamp01((scroll - stickAt) / Math.max(1, gap));
+
 /** Everything a swipe from `from` needs, computed once at its start. */
 export function planSwipe(from: AraView, g: HomeGeometry): SwipePlan {
   const to = otherView(from);
@@ -248,7 +251,7 @@ export function planSwipe(from: AraView, g: HomeGeometry): SwipePlan {
   if (end < hideSwitch) panels[to] = cover(end);
   // Match the strip's one-gap fade-in on vertical scroll. When the strip is clear,
   // pull the whole feather above the switch so its border is fully visible.
-  const backing = (scroll: number) => clamp01((scroll - stick.stickAt) / Math.max(1, g.gap));
+  const backing = (scroll: number) => stripBacking(scroll, stick.stickAt, g.gap);
   const overlap = (y: number, scroll: number) => Math.max(-g.gap, g.alerts + g.stripHeight - y) - g.gap * (1 - backing(scroll));
   // If both switches are already hidden, the ordinary sticky gradient stays exactly in place.
   const fade = g.drum && Math.max(start, end) > hideSwitch && Math.max(g.scroll, toScroll) > stick.stickAt;
@@ -288,6 +291,7 @@ export interface SwipeFrame {
   head: number;
   box: number;
   switchY: number;
+  groupY: number;
   leavingY: number;
   comingY: number;
 }
@@ -300,6 +304,7 @@ export function swipeFrame(plan: SwipePlan, pos: number): SwipeFrame {
   // The switch's travel so far, and what it has left.
   const moved = lerp(plan.switchY[0], plan.switchY[1], towards) - plan.switchY[0];
   const left = plan.switchY[1] - plan.switchY[0] - moved;
+  const switchY = plan.switchY[0] + moved - plan.now.switchY;
   return {
     pos,
     indicator: clamp01(pos),
@@ -307,7 +312,10 @@ export function swipeFrame(plan: SwipePlan, pos: number): SwipeFrame {
     collapse: lerp(plan.fromCollapse, plan.toCollapse, towards),
     head: lerp(plan.head[0], plan.head[1], towards) - plan.now.head,
     box: lerp(plan.box[0], plan.box[1], towards) - plan.now.box,
-    switchY: lerp(plan.switchY[0], plan.switchY[1], towards) - plan.now.switchY,
+    switchY,
+    // Move the entire row of tabs and both lists vertically as one unit. Their horizontal
+    // animation can then run ahead of a busy frame without ever covering the tabs.
+    groupY: plan.ride[0] && plan.ride[1] ? switchY : 0,
     switchFade: plan.fade ? lerp(plan.fade.switchY[0], plan.fade.switchY[1], towards) : null,
     backing: plan.fade ? lerp(plan.fade.backing[0], plan.fade.backing[1], towards) : null,
     leavingY: plan.ride[0] ? moved : 0,
@@ -318,8 +326,9 @@ export function swipeFrame(plan: SwipePlan, pos: number): SwipeFrame {
 /** Move both panels together. Only a restored scroll that keeps one view still needs a second transform. */
 export function swipeOffsets(frame: SwipeFrame, stride: number) {
   const relative = frame.comingY - frame.leavingY;
+  const y = frame.leavingY - frame.groupY;
   return {
-    track: `${-frame.pos * stride}px ${frame.leavingY}px`,
+    track: `${-frame.pos * stride}px ${Math.abs(y) < 0.001 ? 0 : y}px`,
     incoming: Math.abs(relative) < 0.001 ? '' : `0 ${relative}px`,
   };
 }

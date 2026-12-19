@@ -123,6 +123,41 @@ test('Descans uses the round heading and leaves room for sponsors with no cards'
   await page.close();
 });
 
+test('a tap back to scrolled cards keeps the strip covered through the last animation frame', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  const cards = Array.from({ length: 30 }, (_, i) => i + 1);
+  await page.goto(relay.url + '/player/?demo=play&view=cartrons&cards=' + cards.join(','));
+  await expect(page.locator('.tiles .card-tile')).toHaveCount(cards.length);
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('.player__scroll').evaluate(el => { el.scrollTop = 750; });
+  await expect.poll(() => scrollOf(page)).toBe(750);
+  await tap(page, 'historial');
+  await expect.poll(() => viewOf(page)).toBe('historial');
+  const frames = await page.evaluate(async () => {
+    const home = document.querySelector('.ara')!;
+    const strip = home.querySelector('.ara__top')!;
+    const tabs = home.querySelector('.ara__switch')!;
+    const list = home.querySelector('.ara__view[data-view="cartrons"]')!;
+    const samples = [];
+    let settled = 0;
+    document.getElementById('ara-view-cartrons')!.click();
+    for (let i = 0; i < 100 && settled < 4; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const edge = parseFloat(getComputedStyle(list).getPropertyValue('--ara-fade'));
+      const gap = list.getBoundingClientRect().top + edge - tabs.getBoundingClientRect().bottom;
+      if (home.getAttribute('data-view') === 'cartrons') settled++;
+      samples.push({ opacity: Number(getComputedStyle(strip, '::before').opacity), gap: Number.isFinite(gap) ? gap : null, settled });
+    }
+    return samples;
+  });
+  const dragging = frames.filter(f => f.gap !== null);
+  expect(dragging.length).toBeGreaterThan(0);
+  expect(dragging.every(f => Math.abs(f.gap!) < 1)).toBe(true);
+  expect(frames.filter(f => f.settled).map(f => f.opacity)).toEqual([1, 1, 1, 1]);
+  expect(await scrollOf(page)).toBe(750);
+  await page.close();
+});
+
 test('many cards keep their marks on scroll and fold back into the tapped tile', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   const cards = Array.from({ length: 30 }, (_, i) => i + 1);

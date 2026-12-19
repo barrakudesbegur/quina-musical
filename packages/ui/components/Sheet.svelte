@@ -261,19 +261,26 @@
     end();
   }
 
-  // The content (a touch): pulling down while it's scrolled to its top drags the sheet; anything else is its own
-  // scroll. The two hand over within one gesture: a scroll back up that reaches the top and goes on pulling becomes the
-  // drag, and the sheet pushed back up past its rest scrolls the content again (by hand: the browser won't resume a
-  // scroll whose moves were taken). Non-passive, so the drag can keep the browser from scrolling.
+  // The body scrolls natively, including a reversal after pulling the sheet. Its overscroll-behavior
+  // keeps the page still at the top, so we can follow a downward pull without cancelling touchmove.
   $effect(() => {
     const el = body;
-    if (!el) return;
-    let touch: { x: number; y: number; lastY: number; mode: 'drag' | 'scroll' | 'by-hand' | null } | null = null;
+    if (!el || !open || !canDrag) return;
+    let touch: { x: number; y: number; lastY: number; mode: 'drag' | 'scroll' | null } | null = null;
+    const cancelPull = (): void => {
+      if (touch?.mode === 'drag') {
+        drag = null;
+        dragging = false;
+        springBack();
+      }
+      touch = null;
+    };
     const down = (e: TouchEvent): void => {
+      if (e.touches.length !== 1) return cancelPull();
       const t = e.touches[0];
       // A control with a drag of its own (a list's grip, card-reorder) keeps the whole gesture (§8 Y3).
       const own = e.target instanceof Element && e.target.closest('[data-own-gesture]') !== null;
-      touch = canDrag && !own && e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, lastY: t.clientY, mode: null } : null;
+      touch = !own && t ? { x: t.clientX, y: t.clientY, lastY: t.clientY, mode: null } : null;
     };
     const moveTouch = (e: TouchEvent): void => {
       const t = e.touches[0];
@@ -285,43 +292,35 @@
         touch.mode = contentGesture(y - touch.y, t.clientX - touch.x, el.scrollTop);
         if (touch.mode === null) return;
         if (touch.mode === 'drag') begin(y, e.timeStamp);
-      } else if (touch.mode !== 'drag' && handsOver(el.scrollTop, step)) {
+      } else if (touch.mode === 'scroll' && step > 0 && handsOver(el.scrollTop, step)) {
         touch.mode = 'drag';
         begin(y, e.timeStamp);
       }
       if (touch.mode === 'scroll') return;
-      if (e.cancelable) e.preventDefault();
-      if (touch.mode === 'by-hand') {
-        // A move the browser lets us take is scrolled by hand; one it won't (its own scroll is running) scrolls itself.
-        if (e.cancelable) el.scrollTop -= step;
-        return;
-      }
       if (drag && y < drag.y0 && el.scrollHeight > el.clientHeight) {
-        // Pushed back past its rest: the content scrolls again from here.
+        // Pushed back past its rest: let the browser carry on scrolling the content.
         drag = null;
         dragging = false;
         offset = 0;
-        touch.mode = 'by-hand';
+        touch.mode = 'scroll';
         return;
       }
       move(y, e.timeStamp, false);
-      // The browser's own scroll is running (it took the gesture first): the content stays at its top while the sheet
-      // moves, so the two never move at once.
-      if (!e.cancelable) el.scrollTop = 0;
     };
     const up = (): void => {
       if (touch?.mode === 'drag') end();
       touch = null;
     };
     el.addEventListener('touchstart', down, { passive: true });
-    el.addEventListener('touchmove', moveTouch, { passive: false });
-    el.addEventListener('touchend', up);
-    el.addEventListener('touchcancel', up);
+    el.addEventListener('touchmove', moveTouch, { passive: true });
+    el.addEventListener('touchend', up, { passive: true });
+    el.addEventListener('touchcancel', cancelPull, { passive: true });
     return () => {
       el.removeEventListener('touchstart', down);
       el.removeEventListener('touchmove', moveTouch);
       el.removeEventListener('touchend', up);
-      el.removeEventListener('touchcancel', up);
+      el.removeEventListener('touchcancel', cancelPull);
+      cancelPull();
     };
   });
 
@@ -386,7 +385,8 @@
     {/if}
   </div>
   {#if banner}<div class="sheet__banner" data-anim="ready-pill" out:tuckUp>{@render banner()}</div>{/if}
-  <div class="sheet__body" bind:this={body}>
+  <!-- During a pull, reversing the finger returns the sheet to rest before native scrolling resumes. -->
+  <div class="sheet__body" bind:this={body} style:overflow-y={dragging ? 'hidden' : undefined}>
     {@render children()}
   </div>
   {#if footer}<div class="sheet__footer">{@render footer()}</div>{/if}
