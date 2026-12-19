@@ -15,6 +15,7 @@ import {
   type Sponsor,
   type WinKind,
 } from '@quina/protocol';
+import { editionThanks } from './edition-thanks.ts';
 import { CA } from './i18n/ca.ts';
 
 export { PLAN_VERSION, PRIZE_REVEALS, checkGamePlan, plannedEndMs, headlinePrizes, publicPlan, revealedRounds, sponsorOf, roundPlan, roundCardType, roundSide, sideWarnings } from '@quina/protocol';
@@ -159,16 +160,38 @@ export function moneySponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'>): Spon
   return plan.sponsors.filter((s) => !named.has(s.id));
 }
 
+type SponsorPlan = Pick<GamePlan, 'rounds' | 'sponsors'> & Partial<Pick<GamePlan, 'edition'>>;
+
 /**
- * The money-only sponsors spread evenly through the rounds in plan order (D317, the orchestrator's default): the
+ * The edition's agreed acknowledgements, when available. Otherwise the money-only sponsors spread evenly through the rounds in plan order (D317, the orchestrator's default): the
  * rounds in play order, each taking the next run of the list, the first rounds one more when they don't divide evenly.
  * Round number → its sponsors.
  */
-export function moneySponsorsByRound(plan: Pick<GamePlan, 'rounds' | 'sponsors'>): Map<number, Sponsor[]> {
+export function moneySponsorsByRound(plan: SponsorPlan): Map<number, Sponsor[]> {
   const money = moneySponsors(plan);
   const rounds = [...plan.rounds].sort((a, b) => a.number - b.number);
   const out = new Map<number, Sponsor[]>(rounds.map((r) => [r.number, []]));
   if (!rounds.length) return out;
+  const assignments = plan.edition && editionThanks[plan.edition];
+  if (assignments) {
+    // Honour each explicit thank-you once, then fill the least represented rounds.
+    // Ignore stale references if an organizer removes a sponsor or assigns them a prize.
+    const remaining = new Map(money.map((s) => [s.id, s]));
+    for (const [number, group] of out) {
+      for (const id of assignments[number] ?? []) {
+        const sponsor = remaining.get(id);
+        if (sponsor) group.push(sponsor);
+        remaining.delete(id);
+      }
+    }
+    if (remaining.size !== money.length) {
+      const groups = [...out.values()];
+      for (const sponsor of remaining.values()) {
+        groups.reduce((a, b) => a.length <= b.length ? a : b).push(sponsor);
+      }
+      return out;
+    }
+  }
   let at = 0;
   rounds.forEach((r, i) => {
     const size = Math.ceil((money.length - at) / (rounds.length - i));
@@ -186,7 +209,7 @@ export function moneySponsorsByRound(plan: Pick<GamePlan, 'rounds' | 'sponsors'>
  * spread to that round (D317, moneySponsorsByRound). Each once; a prize with no sponsor, or naming one the plan's list
  * lacks, adds none. None for a round the plan doesn't have, or without a plan.
  */
-export function roundSponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'> | null, roundNumber: number): Sponsor[] {
+export function roundSponsors(plan: SponsorPlan | null, roundNumber: number): Sponsor[] {
   const round = plan?.rounds.find((r) => r.number === roundNumber);
   if (!plan || !round) return [];
   const byId = new Map(plan.sponsors.map((s) => [s.id, s]));
@@ -202,6 +225,6 @@ export function roundSponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'> | null
  * 2026, amending D312's "only the prize's"). **None for a Line**, whatever its prize in the plan says: the sponsors take
  * part only in the Quines (the user, 17 Dec 2026: "they only participate in the quinas, not the lineas").
  */
-export function celebrationSponsors(plan: Pick<GamePlan, 'rounds' | 'sponsors'> | null, roundNumber: number, kind: WinKind): Sponsor[] {
+export function celebrationSponsors(plan: SponsorPlan | null, roundNumber: number, kind: WinKind): Sponsor[] {
   return kind === 'line' ? [] : roundSponsors(plan, roundNumber);
 }

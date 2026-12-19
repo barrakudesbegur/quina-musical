@@ -7,7 +7,7 @@ import { checkGamePlan, type GamePlan } from '@quina/protocol';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
-import { moneySponsors } from '../../../../../packages/ui/plan.ts';
+import { moneySponsors, roundSponsors } from '../../../../../packages/ui/plan.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { SCRIPT_PARTS, announcements, lineParts, nightFacts, partNow, sayMoment, thanksFor, thanksIn, turnTo } from '../../../../console/logic/night-script.ts';
 import { ANNOUNCE, SCRIPT, sayNow, scriptBlocks, turnCard } from '../../../../console/script-text.ts';
@@ -67,6 +67,22 @@ test('it opens on the moment the show is in', () => {
     ['before', 'play', 'check', 'interval', 'desgraciat', 'after'].map((name) => [name, at(name)]),
     [['before', 'welcome'], ['play', 'round'], ['check', 'claim'], ['interval', 'break'], ['desgraciat', 'desgraciat'], ['after', 'end']],
   );
+});
+
+test('2026 baskets use the agreed thanks in the script and projector, with Desgraciat sixth', () => {
+  const plan = night();
+  const expected = [
+    'croack villas-begur', 'brava-social-media cales-begur', 'ivan-gastronomic ricard-cuadrado',
+    'garatge-mediterra', 'ajuntament-begur', 'pintures-vicens-costa eva-oller', 'do2 finestres-reylo',
+    'installacions-poch construccions-bolivar', 'domus la-bionda la-palma', 'fusteria-pascual recutrans',
+    'la-havana casa-begur', 'p-martin-llamas carles-ponsati',
+  ];
+  for (const [i, ids] of expected.entries()) {
+    const group = ids.split(' ');
+    assert.deepEqual(thanksIn(plan, i + 1), group.map((id) => plan.sponsors.find((s) => s.id === id)?.name));
+    assert.deepEqual(roundSponsors(plan, i + 1).slice(-group.length).map((s) => s.id), group);
+  }
+  assert.equal(roundSponsors(plan, 6)[0]?.id, 'begur-green');
 });
 
 test('every money-only sponsor is thanked once across the night, each in its round', () => {
