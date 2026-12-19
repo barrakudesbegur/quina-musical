@@ -3620,3 +3620,11 @@ By: the user, 18–19 Dec, in the «Durada de cada quina» session. Amends: D471
 ### D646 · Auto lands on exact values; a steered Break can start at any second · 2026-12-18 · Active; built (the engine already did), live: Mac app 0.1.35
 The user: "auto doesnt have to move to snap points, it can land in precise values. same for the break time it can start at a non hole number". Auto's Pace is the exact steered value (e.g. 14 × 0.94 = 13.2 s) and a Break's steered countdown any whole second (e.g. 2:25), shown as such.
 By: the user, 18 Dec, in the «Durada de cada quina» session. Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift.
+
+### D647 · Show what the winner receives · 2026-12-19 · Active
+A voucher's face value or a discount belongs in the prize title, including La Bugada's «Val de 10 €». Monetary donations to the club stay private. Use digits for quantities and name the prize directly when it is a meal, service or product. The public menu for Carbó is «Menú per a 2». Keep the 19 December basket assignments. Admin can separate a prize's contents with spaced middle dots. The phone renders them as a list under the prize, so each «Lot de Nadal» retains its own contents and one logo.
+By the user, 19 Dec. Amends D628. See data/editions/2026.plan.json and apps/player/components/PrizeBundle.svelte.
+
+### D648 · A scroll on the phone is silent · 2026-12-19 · Active
+In scrolling lists on the phone, wait for a confirmed touch or pen click before the sound and vibration. This covers the menu, Horari and card tiles, including a finger that rests before it scrolls. A mouse press or a finger on a fixed button still sounds immediately. When the product page opens, the page transition supplies the release.
+By the user, 19 Dec. See packages/ui/ANIMATIONS.md and apps/player/device/touch-rules.ts.

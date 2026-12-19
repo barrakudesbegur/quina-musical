@@ -138,6 +138,7 @@
     aria-label={O.openProduct(title.label)}
     aria-describedby="{uid}-meta"
     data-touch="small"
+    data-touch-release="none"
     onclick={open}
   >
     <StickerImage src={stickerSrc(entry.illustration)} size="s" tilt={stickerTilt(entry.id)} bind:element={sticker} class="product-row__sticker" />

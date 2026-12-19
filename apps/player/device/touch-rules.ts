@@ -21,9 +21,10 @@ export const PLAYER_TOUCH: TouchWiring = {
     { selector: '.ara__add-button', cls: 'floating' },
     { selector: 'button, [role="button"]', cls: 'small' },
   ],
-  // The lists people scroll: a control in them plays its press at pointerdown like any other and its release at the
-  // click, so a scroll that starts on it plays no release. The home's switch too: a swipe can start on it (home-swipe).
-  scrollers: '.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos, .drawer--any-passat, .cards, .song-list, .view-switch, .sponsor-loop',
+  // The body scrolls or drags, the sheet's fixed back, close and footer controls don't. On the home screen
+  // a gesture on a card or history row can scroll vertically or swipe between views.
+  scrollers: ':is(.drawer--info, .drawer--bar, .drawer--taula, .drawer--ajustos, .drawer--any-passat) > .sheet__body, .cards, .tiles, .song-list, .view-switch, .sponsor-loop',
+  deferTouchPress: true,
   // An icon another card has is a label over a disabled radio: the label itself isn't disabled.
   unusable: ':disabled, [aria-disabled="true"], [data-disabled]',
   // A short vibration with each press (R4), where the phone can.

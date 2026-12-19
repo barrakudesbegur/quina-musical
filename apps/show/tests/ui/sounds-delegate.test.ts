@@ -1,7 +1,4 @@
-// The touch delegate's timing (packages/ui/sounds/delegate.ts; ANIMATIONS.md › press): as on Josh Comeau's buttons,
-// the press sounds at pointerdown, mouse and touch, in the scrolling lists too (the user, 18 Dec: "the mouse down does
-// not have a sound, only the mouse up (same for touch)"); the release at pointerup, or in a list at the click; a
-// scroll (a cancelled press) plays no release; Enter and Space play both. A tiny fake DOM stands in for the page.
+// Mouse presses and fixed controls sound immediately. Phones can defer both sounds in scrolling lists.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { wireTouchSounds, type TouchWiring } from '../../../../packages/ui/sounds/delegate.ts';
@@ -130,6 +127,49 @@ test('Enter or Space (a click with no pointer) plays both, in a list too', async
     doc.fire('keydown', {});
     click(button, 0);
     await new Promise((r) => setTimeout(r, TAP_GAP_MS + 20));
+    assert.deepEqual(played, ['small:press', 'small:release']);
+  }
+});
+
+test('scrolling by touch or pen is silent even when the finger rests on a list item', async () => {
+  unwire();
+  unwire = wireTouchSounds(doc as unknown as Document, { ...WIRING, deferTouchPress: true });
+  const button = new FakeElement(['button'], new FakeElement(['.list']));
+  for (const pointerType of ['touch', 'pen']) {
+    doc.fire('pointerdown', { target: button, pointerType, isPrimary: true, button: 0 });
+    await new Promise((r) => setTimeout(r, TAP_GAP_MS + 20));
+    cancel(button);
+    up(button);
+    assert.deepEqual(played, []);
+  }
+});
+
+test('a confirmed list tap plays exactly one pair, a dialog opener gets only the press', async () => {
+  unwire();
+  unwire = wireTouchSounds(doc as unknown as Document, { ...WIRING, deferTouchPress: true });
+  for (const dialog of [false, true]) {
+    const button = new FakeElement(['button'], new FakeElement(['.list']), dialog ? { 'aria-haspopup': 'dialog' } : {});
+    played = [];
+    doc.fire('pointerdown', { target: button, pointerType: 'touch', isPrimary: true, button: 0 });
+    up(button);
+    assert.deepEqual(played, []);
+    click(button);
+    assert.deepEqual(played, ['small:press']);
+    await new Promise((r) => setTimeout(r, TAP_GAP_MS + 20));
+    assert.deepEqual(played, dialog ? ['small:press'] : ['small:press', 'small:release']);
+  }
+});
+
+test('a mouse in a list and a finger on a fixed button still sound on the way down', () => {
+  unwire();
+  unwire = wireTouchSounds(doc as unknown as Document, { ...WIRING, deferTouchPress: true });
+  for (const pointerType of ['mouse', 'touch']) {
+    played = [];
+    const button = new FakeElement(['button'], pointerType === 'mouse' ? new FakeElement(['.list']) : null);
+    doc.fire('pointerdown', { target: button, pointerType, isPrimary: true, button: 0 });
+    assert.deepEqual(played, ['small:press']);
+    up(button);
+    click(button);
     assert.deepEqual(played, ['small:press', 'small:release']);
   }
 });

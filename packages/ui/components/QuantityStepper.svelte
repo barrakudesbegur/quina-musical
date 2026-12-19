@@ -104,6 +104,7 @@
     class="quantity-stepper__button quantity-stepper__more ds-pushable"
     data-color={color}
     aria-label={moreLabel}
+    data-touch-release={moreKind === 'open' ? 'none' : undefined}
     aria-disabled={look.moreUsable ? undefined : 'true'}
     data-touch={sound ?? 'none'}
     onclick={(e) => {

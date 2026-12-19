@@ -1,13 +1,9 @@
 // One listener per page gives every control its touch sound (D206-D208; temp/design-canvas/ds/ui-sounds.md § 4),
 // so components only say what they are (a class, or `data-touch`), never when to sound:
-// - the press plays on `pointerdown` (mouse and touch), under the finger, everywhere, as on Josh Comeau's buttons (the
-//   user, 18 Dec: "the mouse down does not have a sound, only the mouse up (same for touch)"); nothing is awaited
-//   before it starts;
-// - outside a scroller the release plays on the next `pointerup` anywhere on the window (the package's own pattern:
-//   no lost release when the finger slides off); a cancelled press (the browser took it for a scroll) plays none;
-// - inside a scroller (a list in a drawer) the release waits for the `click`, so a scroll that starts on a button
-//   plays only its press tick, never a release; a refused tap there waits for the click too (no thud or shake on a
-//   scroll);
+// - a press normally sounds on pointerdown, with its release on pointerup anywhere in the window;
+// - in a scroller, the release waits for a click. On phones the entire touch/pen tap (including vibration)
+//   waits there too: only the browser knows whether a finger landed to tap or to start a scroll;
+// - a refused tap in a scroller always waits for the click (no thud or shake on a scroll);
 // - Enter or Space (a click with no pointer) play both, so a keyboard user hears what a finger hears;
 // - a control that opens a dialog (`aria-haspopup="dialog"`, or `data-touch-release="none"`) plays no release: the
 //   drawer's own sound takes its place;
@@ -34,6 +30,8 @@ export interface TouchWiring {
   rules: readonly TouchRule[];
   /** Containers that scroll: controls inside them play their release at the click (a scroll plays none). */
   scrollers: string;
+  /** In scrollers, wait for a confirmed tap before sounding or vibrating on touch and pen input. */
+  deferTouchPress?: boolean;
   /** What "can't be used now" looks like. */
   unusable?: string;
   /** A short vibration with each press (phones only). */
@@ -140,6 +138,7 @@ export function wireTouchSounds(doc: Document, wiring: TouchWiring): () => void 
     const found = find(e.target, wiring, selector);
     if (!found) return;
     const inScroller = found.el.closest(wiring.scrollers) !== null;
+    if (inScroller && wiring.deferTouchPress && (e.pointerType === 'touch' || e.pointerType === 'pen')) return;
     if (inScroller ? found.el.matches(unusable) : refused(found)) return;
     pressed = found.el;
     touchPress(found.cls);
@@ -167,7 +166,7 @@ export function wireTouchSounds(doc: Document, wiring: TouchWiring): () => void 
     if (!inScroller && (e.detail !== 0 || pressed === found.el)) return;
     if (lastTap?.el === found.el && e.timeStamp - lastTap.atMs < SAME_TAP_MS) return;
     lastTap = { el: found.el, atMs: e.timeStamp };
-    // In a scroller, the pointer's press already sounded: the click plays only the release.
+    // Only an immediate press has already sounded. A deferred tap takes the keyboard path below.
     if (pressed === found.el) {
       pressed = null;
       if (playsRelease(found.el)) touchRelease(found.cls);
