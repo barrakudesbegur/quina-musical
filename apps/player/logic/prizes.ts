@@ -5,6 +5,13 @@
 // Pure, tested in node.
 import type { PrizeRound } from './view.ts';
 
+/** An itemised prize stays one prize. The spaced dot is readable in plain-text views and Admin's single-line
+ * detail field. Never guess at comma-separated prose or split a Catalan interpunct (e.g. «capil·lar»). */
+export function prizeContents(detail: string | null): string[] {
+  const items = detail?.split(' · ').map((part) => part.trim()).filter(Boolean) ?? [];
+  return items.length > 1 ? items : [];
+}
+
 /**
  * The round the drawer opens on: the one Horari asked for, else the round in focus (the intro's, the Interval's next,
  * the current one), else the first planned round; null without any round. A number the plan doesn't list falls back

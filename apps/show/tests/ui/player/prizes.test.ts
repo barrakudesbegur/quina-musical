@@ -4,12 +4,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyPublicState, type PublicState } from '../../../../player/feed/public.ts';
 import { DemoFeed } from '../../../../player/feed/demo-feed.ts';
-import { prizesStartRound, stepRound } from '../../../../player/logic/prizes.ts';
+import { prizeContents, prizesStartRound, stepRound } from '../../../../player/logic/prizes.ts';
 import { prizeBadge } from '../../../../../packages/ui/components/sticker-zoom.ts';
 import { CLUB_SPONSOR_ID, planOf, prizeRounds, viewPlan } from '../../../../player/logic/view.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { publicPlan } from '../../../../../packages/ui/plan.ts';
 import { S } from '../../../../player/strings.ts';
+
+test('itemised prize details keep their order and quantities, prose stays intact', () => {
+  assert.deepEqual(prizeContents('Torró · 2 ampolles de vi · Samarreta de Barrakudes'), ['Torró', '2 ampolles de vi', 'Samarreta de Barrakudes']);
+  for (const text of [null, '', 'Tractament capil·lar', 'Joc, tassa i moneder', 'Val de 10 € · ']) assert.deepEqual(prizeContents(text), []);
+});
 
 const playing = (patch: Partial<PublicState> = {}): PublicState => ({
   ...emptyPublicState('26'),
@@ -58,7 +63,7 @@ test('Barrakudes gives a prize no sponsor gave, or one the plan credits to the c
   const wine = rounds[2].lines[0].items[0];
   assert.deepEqual([wine?.title, wine?.club, wine?.logo, wine?.sponsor], ['Ampolla de vi, fuet i neules', true, null, null], 'no sponsor: the club');
   const lot = rounds[2].lines[1].items.find((p) => p.title === 'Lot de Nadal');
-  assert.deepEqual([lot?.club, lot?.sponsor, lot?.detail], [true, null, 'Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes']);
+  assert.deepEqual([lot?.club, lot?.sponsor, lot?.detail], [true, null, 'Torrons · Neules · Cava · Xocolata · Fuet · Samarreta de Barrakudes']);
   const credited = { ...plan, rounds: plan.rounds.map((r) => (r.number === 3 && r.bingo ? { ...r, bingo: r.bingo.map((p, i) => (i === 1 ? { ...p, sponsorId: CLUB_SPONSOR_ID } : p)) } : r)) };
   const gift = prizeRounds(credited, playing())[2].lines[1].items[1];
   assert.deepEqual([gift?.club, gift?.sponsor], [true, 'Barrakudes'], `the plan's «${CLUB_SPONSOR_ID}» sponsor is the club`);

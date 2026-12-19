@@ -67,7 +67,7 @@ const gifts = (count: number, from: number): Prize[] =>
   });
 
 /** What the club buys for every hamper, as one prize (the real plan's): the small things and its own T-shirt. */
-const LOT_DE_NADAL = (): Prize => item('Lot de Nadal', null, 'Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes');
+const LOT_DE_NADAL = (): Prize => item('Lot de Nadal', null, 'Torrons · Neules · Cava · Xocolata · Fuet · Samarreta de Barrakudes');
 
 /** Each Quina's headline prizes, by round number. */
 const HEADLINES: Readonly<Record<number, Prize[]>> = {

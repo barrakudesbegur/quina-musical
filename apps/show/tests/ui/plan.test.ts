@@ -49,7 +49,7 @@ test('the sample plan is a valid version 3 plan with bundles', () => {
 
 /** The club's small things in every sample hamper, as one prize (as the real plan's; the user, 5 Dec 2026: "our prizes
  * should be in 1 item when they are small things (medium/big get separated)"). */
-const LOT = { title: 'Lot de Nadal', detail: 'Torrons, neules, cava, xocolata, fuet i una samarreta de Barrakudes' };
+const LOT = { title: 'Lot de Nadal', detail: 'Torrons · Neules · Cava · Xocolata · Fuet · Samarreta de Barrakudes' };
 
 test("the sample plan has real-sized bundles: a hamper of 6–8 prizes per Quina with the club's small things as one, a small Line, placeholder sponsors only", () => {
   const sponsorName = (id: string | null) => SAMPLE_PLAN.sponsors.find((s) => s.id === id)?.name;

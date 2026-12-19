@@ -16,6 +16,7 @@
   import { PHONE_STICKERS, phoneStickerSize, prizeBadge } from '../../../packages/ui/components/sticker-zoom.ts';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
   import { PRIZE_COLOR } from '../../../packages/ui/recipes/prizes.ts';
+  import { prizeContents } from '../logic/prizes.ts';
   import type { SavedCard } from '../logic/storage.ts';
   import type { PrizeItem, PrizeLine } from '../logic/view.ts';
   import { S } from '../strings.ts';
@@ -87,13 +88,21 @@
     {#if line.items.length}
       <ul class="prize-bundle__rows" style:--prize-badge-slot="{PHONE_STICKERS.rowMaxWidth}px">
         {#each line.items as prize, i (i)}
-          <li class="prize-bundle__item prize-bundle__row">
-            {@render badge(prize)}
-            <p class="prize-bundle__text">
-              <span class="prize-bundle__title">{prize.title}</span>
-              {#if prize.detail}<span class="prize-bundle__detail">{prize.detail}</span>{/if}
-              <span class="prize-bundle__sponsor">{prize.club ? S.prizesByClub : prize.sponsor}</span>
-            </p>
+          {@const contents = prizeContents(prize.detail)}
+          <li class="prize-bundle__row">
+            <div class="prize-bundle__item">
+              {@render badge(prize)}
+              <p class="prize-bundle__text">
+                <span class="prize-bundle__title">{prize.title}</span>
+                {#if prize.detail && !contents.length}<span class="prize-bundle__detail">{prize.detail}</span>{/if}
+                <span class="prize-bundle__sponsor">{prize.club ? S.prizesByClub : prize.sponsor}</span>
+              </p>
+            </div>
+            {#if contents.length}
+              <ul class="prize-bundle__contents" aria-label={prize.title}>
+                {#each contents as item, j (j)}<li>{item}</li>{/each}
+              </ul>
+            {/if}
           </li>
         {/each}
       </ul>

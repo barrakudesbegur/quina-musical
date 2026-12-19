@@ -190,6 +190,30 @@
   text-wrap: pretty;
 }
 
+/* Let a hamper use the full row below its giver. With larger text the list falls back to one column. */
+.prize-bundle__contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-navy);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.prize-bundle__contents > li {
+  margin-inline-start: 1.1em;
+  list-style: disc;
+}
+
+.prize-bundle__contents > li::marker {
+  color: var(--color-highlight);
+}
+
 /* The prizes: quiet rows on the night, a rule between them (J2: no box round every row). */
 .prize-bundle__rows {
   display: grid;
