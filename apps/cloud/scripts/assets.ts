@@ -29,9 +29,10 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadRepertoire, NIGHT_REPERTOIRE, REPERTOIRE_ENV } from '../../show/relay/repertoire.ts';
+import { CACHE as MUSIC_CACHE, loadRepertoire, NIGHT_REPERTOIRE, REPERTOIRE_ENV } from '../../show/relay/repertoire.ts';
 import { SITE_VERSION_PATH, type SitePage, type SiteVersion } from '@quina/protocol';
 import { ASSET_LIMITS, CarryError, carryLive, countFiles, LIVE_ORIGIN, LIVE_ORIGIN_ENV } from './carry-live.ts';
+import { copyMusicCovers } from './music-covers.ts';
 import { BUILD_FILES } from './live-assets.ts';
 import { coverKey, HASHED_COVERS, pageId, STAMPED_PAGES, stampHtml, withCoverIndex } from './stamp.ts';
 
@@ -162,6 +163,9 @@ if (!quick) {
     const ofType = (ext: string) => fs.readdirSync(path.join(OUT, 'covers')).filter((f) => f.endsWith(ext)).reduce((sum, f) => sum + fs.statSync(path.join(OUT, 'covers', f)).size, 0);
     lines.push(`${covers.length} covers (repertoire ${repertoire.name}, ${encoded} encoded now) → dist/covers/<id>.jxl (${kb(ofType('.jxl'))}) and .jpg (${kb(ofType('.jpg'))}), from ${kb(sizeOf(repertoire.coversDir))}, and the same under their content's hash in dist${HASHED_COVERS}`);
   }
+
+  const musicCovers = copyMusicCovers(MUSIC_CACHE, OUT);
+  lines.push(`${musicCovers} music covers → dist/holdcovers/ and dist/intervalcovers/`);
 
   // ---- the deploy's stamps (scripts/stamp.ts): the player's covers index, each page's build, /version.json ----------
   const deployedAtMs = Date.now();

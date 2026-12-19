@@ -53,6 +53,10 @@
   Cache-Control: no-cache
 /covers/*.jpg
   Cache-Control: no-cache
+/intervalcovers/*
+  Cache-Control: no-cache
+/holdcovers/*
+  Cache-Control: no-cache
 
 # The printed cards and their types (cards.json, card-types.json): a fix keeps the name, so revalidated every time.
 /cards/*

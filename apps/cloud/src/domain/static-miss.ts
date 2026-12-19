@@ -10,7 +10,7 @@
 // falls back to its copy) and no cache ever keeps HTML under a file's name.
 
 /** The Worker's own paths (wrangler.jsonc `run_worker_first`) and the static folders: never the player's page. */
-export const NEVER_THE_PAGE = ['/assets/', '/cards/', '/covers/', '/icons/', '/media/', '/api/', '/ws/', '/mac/', '/hooks/', '/push/', '/feed/', '/.well-known/'] as const;
+export const NEVER_THE_PAGE = ['/assets/', '/cards/', '/covers/', '/intervalcovers/', '/holdcovers/', '/icons/', '/media/', '/api/', '/ws/', '/mac/', '/hooks/', '/push/', '/feed/', '/.well-known/'] as const;
 
 /** `Sec-Fetch-Dest` values of a subresource: a file, never a page. ('document', 'iframe' and fetch()'s 'empty' are not.) */
 const FILE_DESTINATIONS = new Set(['script', 'style', 'image', 'font', 'audio', 'video', 'track', 'worker', 'sharedworker', 'serviceworker', 'manifest', 'object', 'embed', 'audioworklet', 'paintworklet', 'xslt', 'json']);
