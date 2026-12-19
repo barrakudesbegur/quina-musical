@@ -3805,7 +3805,7 @@ export class Show {
   playCheckStep(run: CheckRun, step: TimedStep) {
     const index = run.info.revealed.length;
     const next = run.until != null && index <= run.until ? run.songs[index] : undefined;
-    const nextSongId = next && stepSound(next, run.info.kind, FLOW.check).sound === 'snippet' ? next.songId : null;
+    const nextSongId = next && stepSound(next, run.info.kind, FLOW.check).sound !== 'still' ? next.songId : null;
     this.out.push({ type: 'checkReveal', claimId: run.info.claimId, step, nextSongId });
   }
 

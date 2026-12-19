@@ -461,7 +461,6 @@ export const S = {
     /** The verdict under the card, on a fail: a big ✗ and the word, beside the song that failed it. */
     failed: 'Fallada',
     nextTag: 'Següent',
-    suspense: 'Suspens',
     suspenseNow: 'Resol ara',
     suspenseNote: 'Salta el suspens',
     skipped: 'no es destaparà',

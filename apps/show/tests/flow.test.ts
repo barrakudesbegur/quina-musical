@@ -416,10 +416,10 @@ test('an invalid Claim: its reveals stop at the first ✗, its cue is the fail m
   const out = h.pressCue(claim.claimId);
   assert.equal(emitted(out, 'check.revealed').length, until + 1, 'no reveal after the first ✗');
   const reveals = all(out, 'checkReveal');
-  assert.equal(reveals.at(-1)?.step.sound, 'miss', 'the ✗: only the buzzer after a heartbeat');
+  assert.equal(reveals.at(-1)?.step.sound, 'miss', 'the ✗: its song and buzzer after a heartbeat');
   assert.equal(reveals.at(-1)?.step.durationSec, FLOW.check.missSec);
   assert.equal(reveals.at(-2)?.step.suspense, true);
-  assert.equal(reveals.at(-2)?.nextSongId, null, 'no prefetch for an incorrect song');
+  assert.equal(reveals.at(-2)?.nextSongId, null, 'no prefetch beyond the last reveal');
   assert.ok(find(out, 'cancelCheck'), 'the cue cleans up the reveal before the fanfare');
   assert.deepEqual(emitted(out, 'check.cue').map((e) => e.cue), ['fail']);
   assert.deepEqual(sfxNames(out), ['buzzer', FLOW.failureFanfare]);

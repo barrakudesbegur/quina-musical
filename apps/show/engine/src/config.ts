@@ -894,9 +894,16 @@ export const FLOW = Object.freeze({
     /** A ✓ reveal's pace (an automatic reveal comes this long, plus `gapSec`, after it; the screens' "playing" mark).
      * Its sound runs on: the landed song from its hook's pickup until the next reveal, a step back or the cue. */
     stepSec: 2.5,
-    /** How long auto leaves the red mark and buzzer before the failure cue. */
-    missSec: 1.2,
-    /** Broken tape is only used in the technician's sound test. */
+    /** Auto leaves time for the song to bend after the buzzer. Manual play loops until the next press. */
+    missSec: 2.5,
+    /** A ✗ plays its song like a ✓, at the same level; this long after the reveal the tape breaks (`brokenTape`). */
+    missBreakAfterSec: 2,
+    /** The ✗'s broken tape (audio/fx/broken-tape.ts): at its onset (`onsetSec`) the tape groans down `groanSemitones`
+     * and back to speed (a growing delay: the speed overall never changes), then stays worn out: a slow wow
+     * (±`wowDepthSec` of delay at `wowHz`, about ±12 cents) and a little flutter, muffled (low-passed; the high-pass
+     * only below the bass, which carries the level), a little saturated, then trimmed by `makeupDb` (the saturation's
+     * small-signal gain less the low-pass's loss) so it plays as loud as a ✓: on 12 test songs −0.8 to +1.0 dB, and
+     * 8 dB less bright on average. Sad, not harsh: it must bear 10–30 s of looping. */
     brokenTape: Object.freeze({
       onsetSec: 0.6,
       groanSemitones: 2,

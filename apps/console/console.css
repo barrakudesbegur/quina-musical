@@ -3239,17 +3239,9 @@
   .check-board .check-card__head {
     gap: var(--space-1);
   }
-  .check-board :is(.check-card__suspense, .check-card__of) {
+  .check-board .check-card__of {
     font-size: var(--text-xs);
   }
-}
-
-.check-card__suspense {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-strong);
 }
 
 .check-pulse {

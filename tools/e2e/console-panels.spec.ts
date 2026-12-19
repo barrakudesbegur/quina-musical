@@ -122,7 +122,10 @@ test('presenters see the plan and both screens wait for the same heartbeat befor
       };
       await go('checkPlannedBingo');
       await expect(page.locator('[data-suspense="planned"]')).toHaveCount(tablet ? 2 : 0);
-      if (tablet) await expect(page.locator('.check-card__suspense')).toBeVisible();
+      if (tablet) {
+        await expect(page.locator('.check-card__head')).not.toContainText('Suspens');
+        await expect(page.locator('[data-suspense="planned"] .check-pulse')).toHaveCount(2);
+      }
       for (const [demo, mark] of [['checkHeartbeat', 'bad'], ['checkHeartbeatPass', 'ok']]) {
         await go(demo);
         const active = page.locator('[data-suspense="active"]');

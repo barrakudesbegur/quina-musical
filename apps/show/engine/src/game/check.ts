@@ -63,13 +63,13 @@ export interface CheckResult {
 export interface CheckTiming {
   /** A ✓'s reveal: it paces the automatic reveal; its song plays on until the next reveal, a step back or the cue. */
   stepSec: number;
-  /** How long the buzzer and wrong mark stand before an automatic cue. */
+  /** Leave time for a missing song’s tape to break before an automatic cue. */
   missSec: number;
   /** A standing Check's ✓ (a song that hasn't landed): a short knock. */
   stillSec: number;
 }
 
-// A hit in a standing Check is a miss. Misses have no song, only the separately timed buzzer.
+// A miss plays its hook and the separately timed buzzer. Only unlanded misses get the tape effect.
 export type StepSound = 'snippet' | 'miss' | 'still';
 
 export interface TimedStep extends CheckSong {

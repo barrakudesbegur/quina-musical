@@ -110,7 +110,7 @@ const SCENARIOS: Scenario[] = [
     name: 'Back after it',
     queue: [26, BESOS, 12, 50],
     phase: 'late',
-    seconds: 60,
+    seconds: 75,
     steps: (probes) => [
       ...intoBesos(probes),
       send('Back after the landing', afterLanding(2, 3), 'back'),

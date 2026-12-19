@@ -41,7 +41,6 @@
   const side = $derived(sideChip(type, S.check.kind[check.kind]));
   const cells = $derived(checkCells(check, claim, nowMs, visible));
   let grid = $state<HTMLOListElement>();
-  const showLegend = $derived(cells.some((cell) => cell.suspense !== null));
   const pulseAt = $derived(!snap?.pause && cells.some((cell) => cell.suspense === 'active') ? check.revealed.at(-1)?.atMs : undefined);
   // Only attach on a new pulse. The animation then follows the audio without a per-frame Svelte update.
   $effect(() => {
@@ -99,9 +98,6 @@
     <h2 class="check-card__title">{S.check.card(check.cardId)}</h2>
     <Chip class="card-type-chip" color="ink" variant="solid" label={S.check.kind[check.kind]} />
     {#if side}<Chip class="card-type-chip" color="snow" icon={side.special ? 'star' : null} label={side.label} />{/if}
-    {#if showLegend}
-      <span class="check-card__suspense"><span class="check-pulse"><Icon name="heartbeat" alone /></span>{S.check.suspense}</span>
-    {/if}
     {#if of}<span class="check-card__of">{S.check.ofCards(of.n, of.total)}</span>{/if}
     {#if !check.cue && !check.reviewing && (!visible || preview)}
       <Switch class="check-card__peek" size="s" layout="track" icon="eye" label="Veure resultat" checked={preview} onchange={onpreview} />

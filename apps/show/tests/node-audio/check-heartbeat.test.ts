@@ -13,43 +13,55 @@ const span = CHECK_SUSPENSE_MS / 1000;
 const end = start + span;
 const miss = { songId: 26, landed: false, sound: 'miss', at: end, durationSec: 2.5 } as const;
 
-async function render(stop?: 'pause' | 'cancel' | 'resolve' | 'resume') {
+async function render(stop?: 'pause' | 'cancel' | 'resolve' | 'resume', success = false) {
   const { result } = await renderWithSuspends(async () => {
     const ctx = new OfflineAudioContext(2, 3 * SR, SR);
     const graph = new AudioGraph(ctx, NODE_GRAPH);
     const snippets = new SnippetStore(ctx);
+    // Isolate the heartbeat bus with silent material. The scene tests exercise real music and its filter.
+    snippets.loadIndex = async () => {};
+    snippets.buffers.set(miss.songId, Promise.resolve(ctx.createBuffer(1, 3 * SR, SR)));
+    const step = success ? { ...miss, sound: 'snippet' as const, landed: true } : miss;
     const player = new CheckPlayer(graph, snippets, {
       get: () => null,
-      ensure: () => assert.fail('a miss must never load its hook'),
+      ensure: () => new Promise<never>(() => {}),
       retain: () => {},
     }, FLOW.check);
-    player.reveal('claim', { ...miss, transitionAt: start, suspense: true });
+    player.reveal('claim', { ...step, transitionAt: start, suspense: true });
     const cut = stop === 'resume' ? start + 0.3 : stop ? start + 0.12 : end;
     const rendered = await renderSuspended(ctx, [{
       at: cut,
-      run: () => {
+      run: async () => {
+        assert.equal(player.playing(), null, 'neither hook plays before the verdict');
         if (stop === 'pause' || stop === 'resume') player.suspend({ fadeSec: 0.5 });
         else if (stop === 'cancel') player.cancel();
-        else player.reveal('claim', { ...miss, at: cut });
+        else {
+          player.reveal('claim', { ...step, at: cut });
+          await new Promise<void>((done) => setImmediate(done));
+        }
       },
     }, {
       at: cut + 0.6,
       run: () => {
         if (stop !== 'resume') return;
         player.resume({ at: cut + 0.6, fadeSec: 0.5 });
-        player.reveal('claim', { ...miss, transitionAt: start + 0.6, at: end + 0.6, suspense: true });
+        player.reveal('claim', { ...step, transitionAt: start + 0.6, at: end + 0.6, suspense: true });
       },
     }]);
-    assert.equal(player.playing(), null);
-    assert.equal(snippets.buffers.size, 0);
+    assert.equal(player.playing()?.songId ?? null, !stop || stop === 'resolve' ? step.songId : null);
     return channelsOf(rendered);
   });
   const rms = (from: number, until: number) => rmsOf(result, Math.round((from + NODE_GRAPH.processingLatencySec) * SR), Math.round((until + NODE_GRAPH.processingLatencySec) * SR));
-  return { rms, peak: peakOf(result).peakDb };
+  return { channels: result, rms, peak: peakOf(result).peakDb };
 }
 
 test('the heartbeat builds in three pairs on projector time and leaves silence for the buzzer', async () => {
-  const { rms, peak } = await render();
+  const { channels, rms, peak } = await render();
+  const correct = await render(undefined, true);
+  const frames = Math.floor((end + NODE_GRAPH.processingLatencySec) * SR);
+  for (const [i, channel] of channels.entries()) {
+    assert.ok(channel.subarray(0, frames).every((v, t) => v === correct.channels[i][t]), 'identical buildup for both verdicts');
+  }
   assert.ok(peak < -6 && peak > -25, `heartbeat peak ${peak} dBFS`);
   assert.ok(rms(0, start - 0.001) < 1e-5);
   let previous = 0;
@@ -64,7 +76,7 @@ test('the heartbeat builds in three pairs on projector time and leaves silence f
 });
 
 for (const action of ['pause', 'cancel', 'resolve'] as const) {
-  test(`${action} during suspense cuts all later thumps and never starts a missed hook`, async () => {
+  test(`${action} during suspense cuts all later thumps and starts the hook only on resolution`, async () => {
     const { rms } = await render(action);
     assert.ok(rms(start, start + 0.06) > 0.01);
     assert.ok(rms(start + 0.14, 2.9) < 1e-5);
