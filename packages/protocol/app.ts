@@ -119,7 +119,31 @@ export interface AppCloudKeyMessage {
   key: AppCloudKey | null;
 }
 
-export type AppInbound = AppHello | AppUi | AppDisplays | AppAudioDevices | AppWindowEvent | AppMediaKey | AppCloudKeyMessage | AppCmd;
+/** Mac-only Spotify setup. Secrets never belong to AppView, the activity log or the relay. */
+export interface SpotifySetup {
+  connected: boolean;
+  busy: boolean;
+  problem: string;
+  devices: { id: string; name: string }[];
+  selected: string;
+  route: SpotifyRouteStatus | null;
+  receiverChecked?: boolean;
+}
+export interface SpotifyRouteStatus {
+  invitation?: string;
+  revision: string;
+  output: string;
+  device: string;
+  local: boolean;
+  canPrepare?: boolean;
+  canTest: boolean;
+  testing: boolean;
+  preparing: boolean;
+  problem: string;
+}
+export type SpotifySetupAction = 'checkReceiver' | 'invite' | 'restore' | 'login' | 'prepare' | 'disconnect' | 'test' | 'stop' | 'cancel';
+export type SpotifySetupMessage = { type: 'spotify'; action: SpotifySetupAction; invitation?: string; secret?: string; device?: string; revision?: string };
+export type AppInbound = SpotifySetupMessage | AppHello | AppUi | AppDisplays | AppAudioDevices | AppWindowEvent | AppMediaKey | AppCloudKeyMessage | AppCmd;
 
 /** The setup steps «Prepara aquest portàtil» runs, in its order, and the two by hand (D362). The app carries its own
  * engine, packages and pages (D381), so those are never steps. `cloudKey`: «Vincula amb el núvol» (D382; a developer's
@@ -249,7 +273,7 @@ export interface AppBye {
   reason: 'quit' | 'idle' | 'replaced';
 }
 
-export type AppOutbound = AppViewMessage | AppAck | AppNotify | AppBye;
+export type AppOutbound = { type: 'spotify'; setup: SpotifySetup; secret?: string } | AppViewMessage | AppAck | AppNotify | AppBye;
 
 // ---- the view ----------------------------------------------------------------------------------------------------
 
@@ -836,7 +860,7 @@ export interface AppView {
 
 // ---- reading lines ------------------------------------------------------------------------------------------------
 
-const INBOUND_TYPES: readonly AppInbound['type'][] = ['hello', 'ui', 'displays', 'audioDevices', 'windowEvent', 'mediaKey', 'cloudKey', 'cmd'];
+const INBOUND_TYPES: readonly AppInbound['type'][] = ['spotify', 'hello', 'ui', 'displays', 'audioDevices', 'windowEvent', 'mediaKey', 'cloudKey', 'cmd'];
 
 /** One line from Swift as a message, or null when it isn't one (the supervisor ignores it and logs it). */
 export function readAppInbound(line: string): AppInbound | null {
@@ -850,6 +874,11 @@ export function readAppInbound(line: string): AppInbound | null {
   const m = value as { type?: unknown; id?: unknown; cmd?: unknown };
   if (typeof m.type !== 'string' || !(INBOUND_TYPES as readonly string[]).includes(m.type)) return null;
   if (m.type === 'cmd' && (typeof m.id !== 'string' || !m.cmd || typeof m.cmd !== 'object' || typeof (m.cmd as { cmd?: unknown }).cmd !== 'string')) return null;
+  if (m.type === 'spotify') {
+    const s = value as SpotifySetupMessage;
+    if (!['checkReceiver','invite','restore','login','prepare','disconnect','test','stop','cancel'].includes(s.action) ||
+        [s.secret, s.device, s.revision, s.invitation].some(v => v !== undefined && typeof v !== 'string')) return null;
+  }
   if (m.type === 'cloudKey') {
     const key = (value as { key?: unknown }).key;
     if (key !== null && !(key && typeof key === 'object' && (['id', 'secret', 'cloud', 'by'] as const).every((k) => typeof (key as Record<string, unknown>)[k] === 'string'))) return null;

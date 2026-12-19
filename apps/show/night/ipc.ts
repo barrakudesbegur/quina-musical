@@ -8,11 +8,14 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import type { EngineHealth } from '@quina/protocol';
+import type { EngineHealth, SpotifyRouteStatus } from '@quina/protocol';
 import type { OutputDevice } from '../engine/src/hosts/node/audio.ts';
 
 /** Supervisor → show. */
 export type ShowDown =
+  | { type: 'spotify'; id?: string; command:
+      { action: 'session'; secret: string } |
+      { action: 'invite' | 'prepare' | 'test' | 'stop' | 'disconnect'; revision: string; device?: string; invitation?: string } }
   /** «Calibra» (D349): the PA clicks for that projector screen (`screen-N`), or, with null, the clicks stop. */
   | { type: 'calibrate'; id?: string; screenId: string | null }
   /** The output device: an id from `devices`, 'default' (the system's) or 'none'; with that device's own latency
@@ -25,6 +28,7 @@ export type ShowDown =
 
 /** Show → supervisor. */
 export type ShowUp =
+  | { type: 'spotify'; status: SpotifyRouteStatus }
   /**
    * The engine runs: its pid, port, the laptop's LAN addresses (best first; empty without --lan), the relay token, the
    * repertoire it serves, whether it runs in test mode (--test), when the show started (`--started-at-ms` when this process
@@ -69,7 +73,7 @@ export function audioStallOf(state: Record<string, unknown>): number | null {
 export const continuedFrom = (startedAtMs: number, nowMs: number): number =>
   Number.isSafeInteger(startedAtMs) && startedAtMs > 0 && startedAtMs <= nowMs ? startedAtMs : nowMs;
 
-const DOWN_TYPES = new Set(['calibrate', 'setOutput', 'restartAudio', 'shutdown']);
+const DOWN_TYPES = new Set(['spotify', 'calibrate', 'setOutput', 'restartAudio', 'shutdown']);
 
 /** A message from the supervisor, checked as far as its type and fields go; null otherwise. */
 export function readDown(message: unknown): ShowDown | null {
@@ -77,12 +81,19 @@ export function readDown(message: unknown): ShowDown | null {
   const m = message as Record<string, unknown>;
   if (typeof m.type !== 'string' || !DOWN_TYPES.has(m.type)) return null;
   if (m.id !== undefined && typeof m.id !== 'string') return null;
+  if (m.type === 'spotify') {
+    const c = (message as Extract<ShowDown, {type: 'spotify'}>).command;
+    if (!c || (c.action === 'session' ? typeof c.secret !== 'string' || !c.secret :
+        !['invite','prepare','test','stop','disconnect'].includes(c.action) || typeof c.revision !== 'string' ||
+        (c.action === 'invite' && typeof c.invitation !== 'string') ||
+        (c.action === 'prepare' && typeof c.device !== 'string'))) return null;
+  }
   if (m.type === 'setOutput' && (typeof m.sink !== 'string' || (m.deviceLatencyMs !== undefined && !(typeof m.deviceLatencyMs === 'number' && m.deviceLatencyMs >= 0 && m.deviceLatencyMs < 1000)))) return null;
   if (m.type === 'calibrate' && m.screenId !== null && !(typeof m.screenId === 'string' && /^screen-\d{1,2}$/.test(m.screenId))) return null;
   return m as ShowDown;
 }
 
-const UP_TYPES = new Set(['ready', 'gameStarted', 'health', 'devices', 'level', 'testReset', 'error', 'ack', 'heartbeat', 'audioStall']);
+const UP_TYPES = new Set(['spotify', 'ready', 'gameStarted', 'health', 'devices', 'level', 'testReset', 'error', 'ack', 'heartbeat', 'audioStall']);
 
 /** A message from the show, as far as its type goes; null otherwise. */
 export function readUp(message: unknown): ShowUp | null {

@@ -55,6 +55,7 @@ import { runPython } from './python.ts';
 const LAN_RECHECK_MS = 10_000;
 
 export interface RelayOptions {
+  spotify?: (req: http.IncomingMessage, res: http.ServerResponse) => void;
   port: number;
   /** The address it listens on (127.0.0.1, or 0.0.0.0 with `lan`). */
   host: string;
@@ -342,6 +343,15 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     if (url.pathname === '/' || url.pathname === '/show') return res.writeHead(302, { location: '/show/' }).end();
     if (url.pathname === '/admin') return res.writeHead(302, { location: '/admin/' }).end();
     // The Game plan: any paired screen may read it, and Admin may save one with no cloud (plan B).
+    if (url.pathname === '/api/spotify' && opts.spotify) {
+      const here = isThisMachine(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '');
+      if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json' ||
+          req.headers.origin !== 'http://' + req.headers.host || (!here && !hasToken(req.headers.authorization))) {
+        res.writeHead(403).end();
+        return;
+      }
+      return opts.spotify(req, res);
+    }
     if (url.pathname === '/api/plan') return handlePlanApi(req, res);
     if (url.pathname === '/cloud/plan.json' && (req.method === 'GET' || req.method === 'HEAD')) {
       const { plan } = PLAN.current();

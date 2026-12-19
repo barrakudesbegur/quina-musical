@@ -427,6 +427,18 @@ struct EstatPane: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
           }
+          if let spotify = store.spotify, spotify.connected {
+            Button { store.pane = .so } label: {
+              LabeledContent {
+                HStack(spacing: 8) {
+                  Text(spotify.label).foregroundStyle(.secondary)
+                  Image(systemName: "chevron.forward").font(.callout.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+              } label: {
+                Label { Text("Spotify") } icon: { LevelSymbol(level: spotify.level, label: spotify.label) }
+              }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+          }
         }
       }
 
@@ -721,6 +733,7 @@ struct SoPane: View {
       } header: { Text(s.title) } footer: {
         Text(s.footer).foregroundStyle(.secondary)
       }
+      if let spotify = store.spotify { SpotifySection(setup: spotify, store: store) }
     }
     .formStyle(.grouped)
   }

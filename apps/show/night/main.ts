@@ -24,6 +24,7 @@
 // leaves it playing, and a new one reattaches. It stops only on the supervisor's `shutdown`, SIGTERM or SIGINT. It says
 // `heartbeat` every second: a show that says nothing for 8 s is hung, and the supervisor kills and restarts it (E1); so
 // is one that says its audio clock is stalled (`audioStall`) for 15 s and still is 10 s after «Torna a engegar el so».
+import { SpotifyController } from './spotify/controller.ts';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -114,9 +115,16 @@ engineActivity?.write({
   // A restart of a show already running (the supervisor's E1, a test mode's new Game): when that show started.
   continuesFromMs: cli.value('--started-at-ms', '') ? startedAtMs : null,
 });
+const routeBinary = path.resolve(path.dirname(process.execPath), '../Resources/app/connect-route');
+const hasSpotifyRoute = fs.existsSync(routeBinary) && !flag('--mute');
+let spotify: SpotifyController | undefined;
 let relay: Awaited<ReturnType<typeof startRelay>>;
 try {
-  relay = await startRelay({ ...options, activity: relayActivity });
+  relay = await startRelay({ ...options, activity: relayActivity,
+    spotify: hasSpotifyRoute ? (req, res) => {
+      if (!spotify) res.writeHead(503).end();
+      else void spotify.serve(req, res);
+    } : undefined });
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
   throw error;
@@ -186,6 +194,29 @@ const engine = createEngine(
   },
 );
 const { core } = engine;
+if (hasSpotifyRoute) {
+  const controller = spotify = new SpotifyController(core, routeBinary, () => {
+    const current = output.status().playing;
+    if (current.kind === 'none') return null;
+    if (current.kind === 'default') return '';
+    return output.listed().find(d => d.id === current.id)?.label ?? null;
+  });
+  const protect = (run: () => void) => {
+    try { run(); }
+    catch (error) {
+      console.warn('Spotify disabled', error);
+      controller.local('S’ha desactivat Spotify.', 0);
+    }
+  };
+  engine.onEffect(e => protect(() => controller.effect(e)));
+  let lastStatus = '';
+  setInterval(() => protect(() => {
+    controller.tick();
+    const status = controller.status();
+    const key = JSON.stringify(status);
+    if (key !== lastStatus) { up({ type: 'spotify', status }); lastStatus = key; }
+  }), 120).unref();
+}
 
 // The output: a device change moves the clock's mapping, so the drum is sent again with the new times (D277).
 clock.onRemapped = () => core.drumChanged();
@@ -297,6 +328,7 @@ sendDevices();
 // ---- the supervisor's messages, and the way out ------------------------------------------------------------
 let stopping = false;
 async function shutdown(code = 0): Promise<void> {
+  spotify?.shutdown();
   if (stopping) return;
   stopping = true;
   clearInterval(levelTimer);
@@ -319,6 +351,14 @@ async function shutdown(code = 0): Promise<void> {
 async function onDown(message: ShowDown): Promise<void> {
   const ack = (ok: boolean, text?: string) => message.id && up({ type: 'ack', id: message.id, ok, ...(text ? { message: text } : {}) });
   switch (message.type) {
+    case 'spotify':
+      if (!spotify) return void ack(false, 'Spotify no està disponible.');
+      try {
+        spotify.configure(message.command);
+        up({ type: 'spotify', status: spotify.status() });
+        ack(true);
+      } catch (error) { ack(false, error instanceof Error ? error.message : 'Revisa Spotify.'); }
+      return;
     case 'setOutput':
       try {
         // The new device's own latency first, so the clock's next estimate after the switch carries it.
@@ -349,7 +389,7 @@ async function onDown(message: ShowDown): Promise<void> {
   }
 }
 
-started = { hello: () => [ready(), devicesMessage(), ...(audioStalledSinceMs !== null ? [{ type: 'audioStall', sinceMs: audioStalledSinceMs } as const] : [])], onDown };
+started = { hello: () => [ready(), devicesMessage(), ...(spotify ? [{ type: 'spotify', status: spotify.status() } as const] : []), ...(audioStalledSinceMs !== null ? [{ type: 'audioStall', sinceMs: audioStalledSinceMs } as const] : [])], onDown };
 process.on('SIGTERM', () => void shutdown(0));
 process.on('SIGINT', () => void shutdown(0));
 process.on('uncaughtException', (error) => {

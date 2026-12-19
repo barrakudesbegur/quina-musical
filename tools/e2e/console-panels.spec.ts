@@ -186,3 +186,67 @@ test('Pausa has one timed resume button in every console layout', async ({ page 
     await relay.stop();
   }
 });
+
+test('Spotify slides retained requests both ways and fades the playing artist in place', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    let current = 0;
+    const songs = ['A', 'B', 'C', 'D'].map(id => ({ id, title: 'Track ' + id, artist: 'Artist ' + id, album: '', cover: null }));
+    await page.route('**/api/spotify', r => r.fulfill({ json: {
+      connected: true, ready: true, eligible: true, phase: 'live', revision: 'one',
+      track: songs[current], queue: songs.slice(current + 1), background: true, volume: 75,
+    } }));
+    await page.goto(relay.url + '/console/?demo=interval');
+    await page.locator('.sp-preview').waitFor();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        const animation = animate.apply(this, args);
+        if (this.closest('[data-anim="spotify-queue"]')) {
+          animation.pause();
+          animation.currentTime = 0;
+        }
+        return animation;
+      };
+    });
+    for (const dialog of [false, true]) {
+      if (dialog) {
+        await page.locator('.sp-preview').click();
+        await page.locator('.sp-list').waitFor();
+        await page.locator('.sp-list').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+      }
+      const root = page.locator(dialog ? '.sp-queue' : '.interval-music__layout');
+      const currentTitle = root.locator(dialog ? '.sp-now .list-row__title' : '.sp-heading strong');
+      const rows = root.locator(dialog ? '.sp-list .cover' : '.sp-preview .cover');
+      const artist = root.locator(dialog ? '.sp-now .list-row__sub' : '.sp-heading [data-sp-part=artist]');
+      const at = (ms: number) => root.evaluate((el, t) => {
+        for (const animation of el.getAnimations({ subtree: true })) animation.currentTime = t;
+      }, ms);
+      for (const next of [1, 0]) {
+        const y = (index: number) => rows.nth(index).evaluate(el => el.getBoundingClientRect().y);
+        const before = await y(next);
+        current = next;
+        await expect(currentTitle.first()).toHaveText(songs[next].title);
+        await at(0);
+        const target = 1 - next;
+        expect(await y(target)).toBeCloseTo(before, 0);
+        await at(105);
+        const outgoing = await artist.evaluateAll(els => els.map(el => Number(getComputedStyle(el).opacity)));
+        expect(outgoing.some(o => o > 0 && o < 1)).toBe(true);
+        await at(200);
+        const middle = await y(target);
+        await at(320);
+        const incoming = await artist.first().evaluate(el => ({ opacity: getComputedStyle(el).opacity, transform: getComputedStyle(el).transform }));
+        expect(Number(incoming.opacity)).toBeGreaterThan(0);
+        expect(Number(incoming.opacity)).toBeLessThan(1);
+        expect(incoming.transform).toBe('none');
+        await at(550);
+        const end = await y(target);
+        expect(middle).toBeGreaterThan(Math.min(before, end) + 1);
+        expect(middle).toBeLessThan(Math.max(before, end) - 1);
+        await root.evaluate(el => el.getAnimations({ subtree: true }).forEach(a => a.cancel()));
+      }
+    }
+  } finally { await relay.stop(); }
+});

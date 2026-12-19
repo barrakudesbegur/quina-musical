@@ -11,6 +11,7 @@
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import VolumeSlider from './VolumeSlider.svelte';
+  import SpotifyVolume from './SpotifyVolume.svelte';
 
   const model = getConsole();
   const uid = $props.id();
@@ -31,5 +32,11 @@
         {/each}
       </div>
     {/each}
+    {#if model.spotify.view?.connected}
+      <div class="menu-volumes__group" data-group="spotify">
+        <SpotifyVolume />
+        <SpotifyVolume level="backgroundVolume" />
+      </div>
+    {/if}
   </div>
 </section>

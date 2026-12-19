@@ -126,7 +126,9 @@ export interface StandingFall {
   atMs: number;
 }
 
+import { SpotifyConsole } from './spotify.svelte.ts';
 export class ConsoleModel {
+  readonly spotify = new SpotifyConsole();
   /** When this page started (the pairing check waits a moment after it). */
   private readonly startedAt = Date.now();
   /** This device's label, set in the menu. It starts this console's clientId and reqIds, so it names who pressed what. */

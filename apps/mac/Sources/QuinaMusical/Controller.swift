@@ -30,6 +30,8 @@ final class Controller {
   /// Commands sent and not yet acknowledged, by id.
   private var pending: [String: AppCommand] = [:]
   private var quitting = false
+  private var spotifyStartup = SpotifyStartup()
+
   /// The supervisor's question last asked (asked once, even while its answer travels).
   private var askedPrompt: String?
   /// The menus as last built: `view.menu` with the updates' state.
@@ -101,6 +103,12 @@ final class Controller {
   }
 
   private func wireStore() {
+    store.spotifyAction = { [weak self] action, device in
+      guard let self, SpotifyKeychain.enabled else { return }
+      if action == "unlock" { self.restoreSpotify(interactive: true); return }
+      self.client?.send(.spotify(action: action, secret: nil, device: action == "prepare" ? device : nil,
+                                 revision: self.store.spotify?.route?.revision, invitation: action == "invite" ? device : nil))
+    }
     store.perform = { [weak self] in self?.perform($0) }
     store.send = { [weak self] in self?.send($0) }
   }
@@ -111,11 +119,22 @@ final class Controller {
     client?.send(.hello(app: appVersion(), windowOpen: main.isOpen))
     // The cloud key lives in the Keychain; the supervisor keeps it in memory only, so it hears it on every connection.
     client?.send(.cloudKey(CloudKeychain.load()))
+    if SpotifyKeychain.enabled { restoreSpotify(interactive: false) }
     sendDisplays(force: true)
     sendAudioDevices(force: true)
   }
 
+  private func restoreSpotify(interactive: Bool) {
+    let access = SpotifyKeychain.load(interactive: interactive)
+    store.spotifyNeedsPermission = access == .needsPermission
+    let secret: String?
+    if case .available(let token) = access { secret = token } else { secret = nil }
+    // Even without a saved token, the supervisor must register the Mac client.
+    client?.send(.spotify(action: "restore", secret: secret, device: nil, revision: nil))
+  }
+
   private func disconnected() {
+    store.spotify = nil
     pending.removeAll()
     // Gone without its goodbye (the client respawns it): no install this time.
     if let done = updateQuit {
@@ -141,6 +160,22 @@ final class Controller {
 
   private func received(_ message: AppOutbound) {
     switch message {
+    case .spotify(let setup, let secret):
+      guard SpotifyKeychain.enabled else { return }
+      if let secret {
+        store.spotifyWarning = SpotifyKeychain.store(secret) ? nil :
+          (secret.isEmpty ? "No s’ha pogut esborrar la sessió del Clauer." : "El Clauer no ha desat la sessió. Torna a connectar Spotify el pròxim cop.")
+      }
+      if setup.connected || secret == "" { store.spotifyNeedsPermission = false }
+      if let link = store.spotify?.route?.invitation, link != setup.route?.invitation {
+        if case .qr(let qr) = store.sheet, qr.url == link { store.sheet = nil }
+        store.confirmRemoveInvitation = false
+        store.inviteWarning = false
+      }
+      store.spotify = setup
+      if let device = spotifyStartup.candidate(setup, automatic: store.spotifyAutomatic && !quitting) {
+        store.spotifyAction("prepare", device)
+      }
     case .view(_, let view): apply(view)
     case .ack(let id, let ok, let text):
       let cmd = pending.removeValue(forKey: id)

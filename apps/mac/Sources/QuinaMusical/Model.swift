@@ -145,10 +145,11 @@ enum AppInbound: Encodable {
   case windowEvent(windowId: String, event: String)
   case mediaKey(String)
   /// The Keychain's cloud key (D382), or nil when there is none: after every hello, a sign-in, «Desvincula…».
+  case spotify(action: String, secret: String?, device: String?, revision: String?, invitation: String? = nil)
   case cloudKey(AppCloudKey?)
   case cmd(id: String, cmd: AppCommand)
 
-  private enum K: String, CodingKey { case type, v, app, windowOpen, displays, devices, windowId, event, key, id, cmd }
+  private enum K: String, CodingKey { case type, v, app, windowOpen, displays, devices, windowId, event, key, id, cmd, action, secret, device, revision, invitation }
   func encode(to encoder: Encoder) throws {
     var c = encoder.container(keyedBy: K.self)
     switch self {
@@ -160,6 +161,13 @@ enum AppInbound: Encodable {
     case .audioDevices(let d): try c.encode("audioDevices", forKey: .type); try c.encode(d, forKey: .devices)
     case .windowEvent(let w, let e): try c.encode("windowEvent", forKey: .type); try c.encode(w, forKey: .windowId); try c.encode(e, forKey: .event)
     case .mediaKey(let k): try c.encode("mediaKey", forKey: .type); try c.encode(k, forKey: .key)
+    case .spotify(let action, let secret, let device, let revision, let invitation):
+      try c.encode("spotify", forKey: .type)
+      try c.encode(action, forKey: .action)
+      try c.encodeIfPresent(secret, forKey: .secret)
+      try c.encodeIfPresent(device, forKey: .device)
+      try c.encodeIfPresent(revision, forKey: .revision)
+      try c.encodeIfPresent(invitation, forKey: .invitation)
     case .cloudKey(let k):
       try c.encode("cloudKey", forKey: .type)
       // `key: null` must be on the wire (the supervisor reads a missing key as a bad line).
@@ -171,6 +179,7 @@ enum AppInbound: Encodable {
 
 /// Supervisor → Swift, one line each.
 enum AppOutbound: Decodable {
+  case spotify(SpotifySetup, secret: String?)
   case view(seq: Int, view: AppView)
   case ack(id: String, ok: Bool, message: String?)
   case notify(id: String, title: String, body: String, pane: AppPane)
@@ -178,11 +187,12 @@ enum AppOutbound: Decodable {
   /// A type this version doesn't know (a newer supervisor): ignored.
   case unknown(String)
 
-  private enum K: String, CodingKey { case type, seq, view, id, ok, message, title, body, pane, reason }
+  private enum K: String, CodingKey { case type, seq, view, id, ok, message, title, body, pane, reason, setup, secret }
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: K.self)
     let type = try c.decode(String.self, forKey: .type)
     switch type {
+    case "spotify": self = .spotify(try c.decode(SpotifySetup.self, forKey: .setup), secret: try c.decodeIfPresent(String.self, forKey: .secret))
     case "view": self = .view(seq: try c.decode(Int.self, forKey: .seq), view: try c.decode(AppView.self, forKey: .view))
     case "ack": self = .ack(id: try c.decode(String.self, forKey: .id), ok: try c.decode(Bool.self, forKey: .ok), message: try c.decodeIfPresent(String.self, forKey: .message))
     case "notify":
@@ -751,6 +761,7 @@ struct AppView: Codable, Equatable {
 
 /// One fixture file (apps/mac/fixtures/<name>.json).
 struct AppFixture: Decodable {
+  var spotify: SpotifySetup?
   var v: Int
   var name: String
   var view: AppView

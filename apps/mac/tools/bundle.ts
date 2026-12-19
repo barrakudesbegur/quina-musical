@@ -129,6 +129,7 @@ export function infoPlist(o: { variant: Variant; version: string; commit: string
     CFBundleIdentifier: o.variant.bundleId,
     CFBundleName: APP_NAME,
     CFBundleDisplayName: APP_NAME,
+    NSAudioCaptureUsageDescription: 'Per enviar només el so de Spotify a la sortida de Quina i silenciar-lo durant les rondes.',
     CFBundleExecutable: EXECUTABLE,
     CFBundlePackageType: 'APPL',
     CFBundleIconFile: ICON_FILE,

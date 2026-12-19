@@ -27,6 +27,7 @@ import { hasReviewMedia, reviewPort, reviewUrl, startReviewServer, type ReviewSe
 import { ReviewStore } from '../../show/relay/review.ts';
 import { appendPreset, readPresets } from './presets.ts';
 import { lagFromCalibration, liveScreens, relayScreens, screenDelayMs } from './screens.ts';
+import { SpotifyHost } from './spotify.ts';
 import type { AppClient, AppServer, AppServerHandlers } from './server.ts';
 import { addScreen, changeScreen, loadSettings, removeScreen, saveSettings, tickChecklist, type Settings } from './settings.ts';
 import { CLOUD_ORIGIN, accessHeaders, cloudKeyFact, cloudVars, credentials, envLinkFile, keyAnswer, pingKey, readCloudKey, signInUrl, type Credentials, type KeyAnswer } from './cloud-key.ts';
@@ -302,9 +303,12 @@ export class Supervisor {
   private reviewServer: ReviewServer | null = null;
   private reviewStarting: Promise<ReviewServer | null> | null = null;
 
+  private readonly spotify?: SpotifyHost;
+
   constructor(o: SupervisorOptions) {
     this.home = o.home;
     this.repo = o.repo ?? REPO;
+    const connect = fs.existsSync(path.join(this.repo, 'connect-route'));
     this.root = o.root ?? ROOT;
     this.portOverride = o.port;
     this.log = o.log ?? ((line) => console.log(`[supervisor] ${line}`));
@@ -316,6 +320,7 @@ export class Supervisor {
     };
     this.applications = o.applications ?? '/Applications';
     this.openUrl = o.openUrl ?? ((url) => spawn('/usr/bin/open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref());
+    if (connect) this.spotify = new SpotifyHost(this.openUrl);
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
     const settings = this.loadSettings();
@@ -425,6 +430,7 @@ export class Supervisor {
     this.relay = null;
     this.show?.detach();
     this.show = null;
+    this.spotify?.attach();
     await Promise.all([this.link?.stop(), this.awake?.stop()]);
     await this.wii.stop();
     await this.closeReviewServer();
@@ -691,6 +697,9 @@ export class Supervisor {
       case 'windowEvent':
         if (m.event === 'closed') this.world.windows = this.world.windows.filter((w) => w.id !== m.windowId);
         this.changed();
+        return;
+      case 'spotify':
+        void this.spotify?.handle(client, m);
         return;
       case 'cloudKey':
         void this.takeCloudKey(m.key);
@@ -1611,6 +1620,7 @@ export class Supervisor {
       const exited = show.exited;
       if (!exited) await show.stop(2000);
       this.show = null;
+      this.spotify?.attach();
       if (exited && show.exitCode === NOTHING_TO_CONTINUE_EXIT) return { kind: 'nothingToContinue' };
       return exited ? { kind: 'showExited', code: null, line: show.lastLine() } : { kind: 'showSlow', seconds: Math.round(SHOW_READY_TIMEOUT_MS / 1000) };
     }
@@ -1620,6 +1630,7 @@ export class Supervisor {
 
   /** A show process that runs (just started, or found at the supervisor's start): its facts, its relay, its exit (E1). */
   private adoptShow(show: ShowProcess, ready: ShowReady): void {
+    this.spotify?.attach(show);
     this.world.port = ready.port;
     this.freshPending = ready.freshPending;
     this.world.show = { ...this.world.show, child: 'up', repertoire: ready.repertoire, token: ready.token };
@@ -1698,6 +1709,7 @@ export class Supervisor {
     if (!ready) {
       this.log(`the show process (pid ${show.pid}) runs but doesn't answer: killing it and starting it again`);
       this.show = null;
+      this.spotify?.attach();
       show.kill();
       this.world.testMode = false;
       this.setLife({ kind: 'running', sinceMs: Date.now() }, { why: 'reattachHung' });
@@ -1725,6 +1737,9 @@ export class Supervisor {
   private onShowMessage(show: ShowProcess, m: ShowUp): void {
     if (this.show !== show) return;
     switch (m.type) {
+      case 'spotify':
+        this.spotify?.status(m.status);
+        return;
       case 'gameStarted':
         this.freshPending = false;
         this.log(`the show started Game ${m.gameId}`);
@@ -1782,6 +1797,7 @@ export class Supervisor {
     this.log('testReset: restarting the show with a new Game');
     const old = this.show;
     this.show = null;
+    this.spotify?.attach();
     this.relay?.stop();
     this.relay = null;
     this.world.show = { ...this.world.show, child: 'starting', clients: null, game: null, health: null, resumedAtMs: null };
@@ -1837,6 +1853,7 @@ export class Supervisor {
     if (this.closed || this.show !== show) return;
     const wasHung = this.watched?.show === show && this.watched.hung;
     this.show = null;
+    this.spotify?.attach();
     this.watched = null;
     this.relay?.stop();
     this.relay = null;
@@ -1869,6 +1886,7 @@ export class Supervisor {
     this.changed();
     const old = this.show;
     this.show = null;
+    this.spotify?.attach();
     await old?.stop();
     const up = await this.startShowChild();
     const attempt = this.world.show.restarts;
@@ -2010,6 +2028,7 @@ export class Supervisor {
     this.stableTimer = null;
     const show = this.show;
     this.show = null;
+    this.spotify?.attach();
     this.relay?.stop();
     this.relay = null;
     await show?.stop();
@@ -2043,6 +2062,7 @@ export class Supervisor {
     const show = this.show;
     const link = this.link;
     this.show = null;
+    this.spotify?.attach();
     this.link = null;
     this.relay?.stop();
     this.relay = null;

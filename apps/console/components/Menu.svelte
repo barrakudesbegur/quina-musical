@@ -23,6 +23,7 @@
   (CardsAdd's `spot`, ANIMATIONS.md › cards-spot); it goes back to false as the menu closes.
 -->
 <script lang="ts">
+  import SpotifyMenu from './SpotifyMenu.svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import { PHASE_NAMES, roundOnScreen, type PhaseName } from '@quina/protocol';
   import { untrack } from 'svelte';
@@ -139,6 +140,7 @@
         </dl>
       </section>
 
+      {#if open && model.spotify.view?.connected}<SpotifyMenu />{/if}
       <section class="menu-group menu-wii" data-state={wii.status} aria-labelledby="{uid}-wii">
         <h3 class="menu-group__title" id="{uid}-wii"><Icon name="remote" />{S.wii.title}</h3>
         <p class="menu-wii__row">

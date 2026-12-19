@@ -70,6 +70,7 @@
   import ThumbCluster from './components/ThumbCluster.svelte';
   import Toasts from './components/Toasts.svelte';
   import WiiDialog from './components/WiiDialog.svelte';
+  import SpotifyQueue from './components/SpotifyQueue.svelte';
   import NightScript from './components/NightScript.svelte';
 
   const model = setConsole(new ConsoleModel());
@@ -88,6 +89,7 @@
       registerTouchSounds(null);
     };
   });
+  onMount(() => model.spotify.start(model.show.client.token));
   onMount(() => wii.start());
   onMount(() => keepScreenOn());
   // How each command was given (a tap or a key) rides in its reqId, for the activity log; the remote says 'wii' itself.
@@ -143,6 +145,11 @@
   const board = $derived(model.pad ? 'pad' : model.finalePad ? 'finalePad' : snap !== null && flow.scene === 'check' ? 'check' : 'play');
   const openPad = () => model.openPad();
   let menuOpen = $state(false);
+  const spotifyProblem = $derived(model.spotify.error || model.spotify.view?.problem);
+  $effect(() => {
+    const problem = spotifyProblem;
+    if (problem) untrack(() => { if (!menuOpen) model.toast('error', problem); });
+  });
   /** The menu opened by the no-cards banner, for «Cartrons venuts» (D335). */
   let menuSpotCards = $state(false);
   let wiiOpen = $state(false);
@@ -261,5 +268,6 @@
   <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} onwii={() => ((menuOpen = false), (wiiOpen = true))} onscript={openScript} />
   <WiiDialog bind:open={wiiOpen} />
   <NightScript bind:open={scriptOpen} />
+  {#if model.spotify.view}<SpotifyQueue />{/if}
   <Toasts />
 </div>

@@ -53,6 +53,16 @@ final class AppStore {
   /// The supervisor's latest view, or nil before the first one.
   var view: AppView?
   var ownMessage: OwnMessage?
+  var spotify: SpotifySetup?
+  var spotifyWarning: String?
+  var spotifyNeedsPermission = false
+  var inviteWarning = false
+  var confirmRemoveInvitation = false
+  var spotifyAutomatic = !UserDefaults.standard.bool(forKey: SpotifyStartup.manualOnly) {
+    didSet { UserDefaults.standard.set(!spotifyAutomatic, forKey: SpotifyStartup.manualOnly) }
+  }
+  var confirmSpotifyDisconnect = false
+  var spotifyAction: (String, String?) -> Void = { _, _ in }
 
   // What Swift owns.
   var pane: AppPane = .estat

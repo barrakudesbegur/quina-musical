@@ -229,6 +229,8 @@
   --dur-page: 340ms; /* a page slides inside a drawer (bar-push, bar-pop) */
   --dur-fly: 520ms; /* an item flies into the cart bar (add-fly, reorder) */
   --dur-roll: 260ms; /* a digit rolls (RollingNumber, total-tick) */
+  --ease-spotify-queue: cubic-bezier(.36, .05, .24, 1);
+  --dur-spotify-queue: 540ms; /* a request moves between the queue and Ara sona */
   --dur-crossfade: 160ms; /* one picture fades out as the next fades in (sticker-swap) */
   /* The design resources' motion (ANIMATIONS.md › Design resources): press, pattern-pan, ring-in */
   --dur-press: 80ms; /* the piece goes down */

@@ -72,6 +72,9 @@ async function main(): Promise<void> {
   fs.copyFileSync(path.join(MAC, 'Resources', ICON_FILE), path.join(resources, ICON_FILE));
   sparkleFramework(path.join(bin, 'Sparkle.framework'), path.join(staging, SPARKLE_FRAMEWORK));
   await appCode(path.join(resources, 'app'));
+  execFileSync('clang', ['-arch', 'arm64', '-mmacosx-version-min=' + MIN_MACOS, '-fobjc-arc', '-O2',
+    '-framework', 'Foundation', '-framework', 'CoreAudio', path.join(MAC, 'tools/spotify-route.m'),
+    '-o', path.join(resources, 'app/connect-route')], { stdio: 'inherit' });
 
   const pkg = JSON.parse(fs.readFileSync(path.join(MAC, 'package.json'), 'utf8')) as { version: string };
   const sha = run('git', ['rev-parse', '--short=8', 'HEAD'], REPO);

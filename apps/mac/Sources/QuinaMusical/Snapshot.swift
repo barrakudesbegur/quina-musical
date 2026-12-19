@@ -72,6 +72,7 @@ final class Snapshotter {
       for s in w.sheets { w.endSheet(s) }
       w.orderOut(nil)
     }
+    controller.store.spotify = fixture.spotify
     controller.show(fixture: fixture.view)
     if let pane = job.pane { controller.store.pane = pane }
     let size = Self.windowSize(fixture: fixture.name, pane: job.pane ?? .estat)
@@ -146,6 +147,7 @@ final class Snapshotter {
 
   static func open(_ open: String, in c: Controller, view v: AppView) throws {
     if open.isEmpty { return }
+    if open == "spotify-keychain" { c.store.spotifyNeedsPermission = true; return }
     if open.hasPrefix("updates:") {
       guard updateState(String(open.dropFirst(8)), in: c.store.updates) else { throw OpenError.unknown(open) }
       return
@@ -157,6 +159,10 @@ final class Snapshotter {
       let rows = v.adreces.sections.flatMap(\.rows) + v.pantalles.screens.flatMap(\.addresses)
       guard let row = rows.first(where: { $0.id == id }), case .copy(let text) = row.copy.action else { throw OpenError.notFound(open) }
       c.store.copiedText = text
+      return
+    }
+    if open == "sheet:spotifyJam", let link = c.store.spotify?.route?.invitation {
+      c.perform(.sheet(.qr(SpotifySection.jamQR(link))))
       return
     }
     if open == "sheet:start" { c.perform(.sheet(.start)); return }
