@@ -154,7 +154,8 @@ test('out of play (F73): each fixture says whether a round is in play, and out o
       }
       outOfPlay++;
       assert.deepEqual([s.heat, s.future, s.standing, s.finale, s.possibleWinners], [null, null, null, null, { line: [], bingo: [] }], name);
-      assert.equal(out.previous, s.scene === 'before' ? null : s.round.number, `${name}: the round before is the state's`);
+      // The doors and the first introduction both precede the first draw.
+      assert.equal(out.previous, s.scene === 'before' || s.intro?.round === 1 ? null : s.round.number, `${name}: the round before is the state's`);
       if (s.interval) assert.equal(out.next?.number, s.interval.nextRound, `${name}: the Break's round after`);
       if (s.intro) assert.equal(out.next?.number, s.intro.round, `${name}: the intro's round`);
     }
