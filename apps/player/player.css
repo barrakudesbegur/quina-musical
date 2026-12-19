@@ -1106,18 +1106,17 @@
   font-size: var(--text-sm);
 }
 
-.song-list__marks {
+.song-marks {
   position: relative;
   display: block;
   flex: none;
-  height: 50px;
 }
 
-.song-list__mark {
+.song-marks__icon {
   position: absolute;
   display: block;
-  width: 28px;
-  height: 28px;
+  width: var(--mark-size);
+  height: var(--mark-size);
   filter: drop-shadow(0 2px 0 rgb(23 19 43 / 0.45));
 }
 
@@ -2434,7 +2433,10 @@
   --reel-c: clamp(0, var(--reel-collapse), 1);
   --reel-strip-height: 5.125rem; /* 82 px */
   --reel-strip-scale: 0.5167; /* the strip's 62 px tile over the full 120 */
-  --reel-strip-x: 4.25rem; /* the ring's middle in the strip: the border, 8 px, then half the 112 px window */
+  /* Keep the middle cover at full size. Narrow just the flanks to leave room
+     for the song and its markers on smaller phones. */
+  --reel-strip-x: clamp(3.125rem, 25vw - 2rem, 4.25rem);
+  --reel-strip-half: calc(var(--reel-strip-x) - 0.75rem);
   --reel-strip-y: 2.5625rem;
   --reel-ring-y: 5.1875rem; /* the full ring's middle: the reel's 8 px top, then half the drum's 150 */
   /* How far the big words rise with the content while the drum collapses (the home sets the measured one). */
@@ -2469,10 +2471,10 @@
   scale: calc(1 - var(--reel-c) * (1 - var(--reel-strip-scale)));
 }
 
-/* The side tiles narrow to the strip's 112 px window (the window itself sits outside this clip, glow and all). */
+/* The side tiles narrow to the strip's window (the window itself sits outside this clip, glow and all). */
 .reel .drum {
   --reel-c: inherit;
-  clip-path: inset(0 calc(var(--reel-c) * (50% - 3.5rem / var(--reel-strip-scale))));
+  clip-path: inset(0 calc(var(--reel-c) * (50% - var(--reel-strip-half) / var(--reel-strip-scale))));
 }
 
 /* The ring and the tiles' box only pass the value on to the tiles. */
@@ -2480,9 +2482,9 @@
   --reel-c: inherit;
 }
 
-/* The side fade's mask narrows from the drum's width to the strip's 112 px window. */
+/* The side fade's mask narrows from the drum's width to the strip's window. */
 .reel .drum {
-  mask-size: calc(100% - var(--reel-c) * (100% - 7rem / var(--reel-strip-scale))) 100%;
+  mask-size: calc(100% - var(--reel-c) * (100% - 2 * var(--reel-strip-half) / var(--reel-strip-scale))) 100%;
 }
 
 /* While it turns, the previous song's words stay, faded (reel-spin, §8 Y2): an opacity fade, with motion or not. The
@@ -2535,7 +2537,7 @@
 .reel__words[data-look='strip'] {
   --reel-in: clamp(0, (var(--reel-c) - 0.55) / 0.4, 1);
   position: absolute;
-  inset: 0 1rem auto 8.5rem;
+  inset: 0 0.625rem auto calc(2 * var(--reel-strip-x));
   height: var(--reel-strip-height);
   display: flex;
   align-items: center;
@@ -2551,24 +2553,6 @@
   flex: 1;
   gap: 1px;
   min-width: 0;
-}
-
-/* The marks of the phone's cards holding the song, at the strip's right end (§8 Y2): overlapping a little when many. */
-.reel__marks {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-
-.reel__mark {
-  display: block;
-  width: 1.75rem;
-  height: 1.75rem;
-  filter: drop-shadow(0 2px 0 rgb(23 19 43 / 0.45));
-}
-
-.reel__mark + .reel__mark {
-  margin-left: -0.5rem;
 }
 
 .reel__words[data-look='strip'] > .reel__waiting {
@@ -3109,8 +3093,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.player[data-motion='full']) .reel__caption[data-anim='landing'],
-  :where(.player[data-motion='full']) .song-list__item[data-anim='landing'] {
+  :where(.player[data-motion='full']) .reel__caption[data-anim='landing'] {
     animation: player-rise-in var(--dur-player-landing) var(--ease-out) both;
   }
 }
@@ -3145,13 +3128,17 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Move the sticker and label together. The touch target, order count and badge stay put. */
+  /* Only the icon swings. The label, touch target and badge stay put. */
   .corners[data-sway] { --bob-angle: 4deg; }
   .corners[data-sway='fire'] { --bob-angle: 6deg; }
-  :where(.player[data-motion='full']) .corners[data-sway] .corner-button__in,
+  :where(.player[data-motion='full']) .corners[data-sway] .corner-button__sticker,
   :where(.player[data-motion='full']) [data-beat] [data-bob]:not([data-bob-out], [data-bob-under]) {
     animation: player-mark-bob var(--beat-period) var(--ease-bob) var(--beat-delay, 0ms) infinite;
   }
+}
+
+.player .ara[data-scrolling] :is(.tiles__list, .song-marks:not(.reel__marks)) [data-bob] {
+  animation: none;
 }
 
 /* The Desgraciat round. A ✗ stamps on its cell (`mark-in`, and step ① of `card-fall`): scale 2 → 1 at −12°. */

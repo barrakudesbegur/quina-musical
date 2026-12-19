@@ -19,7 +19,6 @@
   import Cover from '../../../packages/ui/components/Cover.svelte';
   import { songTitle } from '../../../packages/ui/data/catalog.ts';
   import { PLAYER_CONFIG } from '../config.ts';
-  import { cardSide, morph, tileSide } from '../device/card-morph.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { standUpPlace } from '../logic/desgraciat.ts';
   import { placement, sortBudget, standCount, standOrder, standPose, type SortMove } from '../logic/stand-order.ts';
@@ -206,16 +205,7 @@
   const tileEl = (id: number) => root?.querySelector<HTMLElement>(`.stand__item[data-card-id='${id}'] .card-tile`) ?? null;
   const morphs = $derived(!app.reducedMotion);
   function open(id: number): void {
-    const tile = tileEl(id);
-    if (!tile || !morphs || !motionAllowed(tile)) return void (opened = id);
-    void morph(
-      tileSide(tile),
-      () => flushSync(() => (opened = id)),
-      () => {
-        const card = document.querySelector<HTMLElement>('.card-pop__card');
-        return card ? cardSide(card) : null;
-      },
-    );
+    opened = id;
   }
 </script>
 
@@ -279,6 +269,6 @@
 
 {#if opened !== null}
   {#key opened}
-    <CardPopover {app} cardId={opened} origin={tileEl(opened)} {morphs} onclosed={() => (opened = null)} />
+    <CardPopover {app} cardId={opened} origin={tileEl(opened)} morphs={morphs && root !== undefined && motionAllowed(root)} onclosed={() => (opened = null)} />
   {/key}
 {/if}

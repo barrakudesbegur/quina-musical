@@ -2,7 +2,7 @@
 // pulse's grid by tempo and bar, put on the document timeline from the downbeat on the cloud's clock, and when it bobs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOB, bobOn, heardBeat, pulseGrid, pulseStyle, songBeat, type BobClock } from '../../../../player/logic/beat.ts';
+import { BOB, bobOn, heardBeat, landingAccent, pulseGrid, pulseStyle, songBeat, type BobClock } from '../../../../player/logic/beat.ts';
 import { beatsPerSide } from '../../../../../packages/rules/beat-glide.ts';
 import type { PublicState } from '../../../../player/feed/public.ts';
 
@@ -72,4 +72,12 @@ test('what the pulse hears: nothing known before the live feed or while it is do
   assert.equal(heardBeat({ feedOnline: true, state: null, beat: null }), null, 'no state yet');
   const lost = { ...live, link: { online: false, sinceMs: 0 } } as PublicState;
   assert.deepEqual(heardBeat({ feedOnline: true, state: lost, beat }), { beat: null, known: false }, "the cloud's last beat may be stale");
+});
+
+test('corner accents run for four seconds from the landing, including on a late connection', () => {
+  assert.equal(landingAccent(null, LANDING.atMs), false);
+  assert.equal(landingAccent(LANDING, LANDING.atMs - 1), false);
+  assert.equal(landingAccent(LANDING, LANDING.atMs), true);
+  assert.equal(landingAccent(LANDING, LANDING.atMs + 3999), true);
+  assert.equal(landingAccent(LANDING, LANDING.atMs + 4000), false);
 });

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { PublicLanding, PublicSpin } from '../../../../player/feed/public.ts';
 import { DRUM, PhoneDrum, creepStart, glideSec, lastLanding, motionBlurPx, ringOf, roundOrder, spinSolution, spinStart, standInMotion, wordsLanding, wordsStale, type DrumFrame } from '../../../../player/logic/drum.ts';
-import { markerLayout } from '../../../../player/logic/markers.ts';
+import { markerLayout, songMarkers } from '../../../../player/logic/markers.ts';
 
 const SONGS = Array.from({ length: 70 }, (_, i) => i + 1);
 const ORDER = roundOrder(SONGS, 123_456, 3);
@@ -293,4 +293,19 @@ test("each tile carries the ring's tile count itself: Safari doesn't pass a chan
   const read = (path: string) => readFileSync(new URL(`../../../../player/${path}`, import.meta.url), 'utf8');
   assert.match(read('components/Reel.svelte'), /class="drum__tile" style:--drum-n=\{tiles\.length\}/);
   assert.doesNotMatch(read('player.css'), /--drum-n:\s*inherit/);
+});
+
+test('the compact reel stacks a pair and shares every larger layout with history', () => {
+  assert.deepEqual(songMarkers(2, true).spots, [{ left: 0, top: 0 }, { left: 0, top: 22 }]);
+  assert.deepEqual(songMarkers(2, false).spots, markerLayout(2).spots);
+  for (let count = 3; count <= 30; count++) {
+    const layout = songMarkers(count, true);
+    assert.deepEqual(layout, songMarkers(count, false));
+    assert.equal(layout.spots.length, count);
+    assert.ok(layout.width <= 120);
+    for (const { left, top } of layout.spots) {
+      assert.ok(left >= 0 && left + layout.size <= layout.width + 1e-6);
+      assert.ok(top >= 0 && top + layout.size <= layout.height);
+    }
+  }
 });

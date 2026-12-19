@@ -24,7 +24,7 @@
   import { tugAxis, tugTurn, type DrumGeometry } from '../logic/drum-tug.ts';
   import { S } from '../strings.ts';
   import Cover from '../../../packages/ui/components/Cover.svelte';
-  import CardMark from './CardMark.svelte';
+  import SongMarks from './SongMarks.svelte';
 
   let {
     spin,
@@ -37,6 +37,7 @@
     reduced,
     compact = false,
     stopped = false,
+    beatStyle = null,
     marks = [],
     onpick,
   }: {
@@ -56,6 +57,7 @@
     stopped?: boolean;
     /** The phone's cards holding the song, drawn in the strip. */
     marks?: readonly number[];
+    beatStyle?: { period: string; delay: string } | null;
     /** A tap on the drum: go to the card holding the song. */
     onpick?: () => void;
   } = $props();
@@ -242,7 +244,7 @@
   <div class="reel__words" data-look="strip" aria-hidden="true">
     {@render words(false)}
     {#if !scheduled && marks.length}
-      <span class="reel__marks">{#each marks as identity, i (i)}<span class="reel__mark"><CardMark {identity} decorative /></span>{/each}</span>
+      <SongMarks identities={marks} strip {beatStyle} />
     {/if}
   </div>
 </div>

@@ -4,15 +4,15 @@
   // light-dismiss-a-dialog, platform-controls-dismiss-dialog): the top layer, the page inert, the focus kept inside and
   // given back to the tile; a tap outside (`closedby="any"`, Safari: lightDismiss), Esc and the phone's Back close it.
   // It stays open while songs land, so a player watching a card never loses it (the card updates in place).
-  // Motion (ANIMATIONS.md `tile-open`, `tile-peek`): the tile's parts morph into the card's as it opens (CardTiles
-  // starts that view transition) and back into the tile's as it closes (here: device/card-morph.ts); `peek` opens it by
+  // Motion (ANIMATIONS.md `tile-open`, `tile-peek`): the card grows from the tile on its own layers
+  // and folds back into the tile as it closes (here: device/card-morph.ts); `peek` opens it by
   // itself with a closing countdown (a ring that empties over the hold, and «Es tanca»), which a touch on the card
   // stops. Reduced motion: a fade, and never a peek.
-  import { flushSync, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { lightDismiss } from '../../../packages/ui/components/top-layer.ts';
   import { touchRelease } from '../../../packages/ui/sounds/touch.ts';
   import { PLAYER_CONFIG } from '../config.ts';
-  import { cardSide, morph, tileSide } from '../device/card-morph.ts';
+  import { morphCard } from '../device/card-morph.ts';
   import { inStep } from '../device/in-step.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { standUpPlace } from '../logic/desgraciat.ts';
@@ -44,6 +44,7 @@
   /** The peek's countdown runs (until a touch on the card, or the end). */
   let counting = $state(false);
   let closing = false;
+  let opening: Animation[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const index = $derived(app.playingViews.findIndex((v) => v.saved.id === cardId));
@@ -57,7 +58,8 @@
     // The focus rests on the card (its close button is the first stop for a keyboard or a screen reader).
     card?.focus({ preventScroll: true });
     touchRelease('drawerOpen');
-    if (!morphs) card?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
+    if (morphs && card && origin?.isConnected) opening = morphCard(card, origin, false);
+    else card?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
     if (peek) {
       counting = true;
       timer = setTimeout(() => void close(true), PLAYER_CONFIG.tileOpenMs + PLAYER_CONFIG.peekHoldMs);
@@ -68,6 +70,7 @@
     requestAnimationFrame(() => inStep(el));
     return () => {
       clearTimeout(timer);
+      for (const animation of opening) animation.cancel();
       undoDismiss();
     };
   });
@@ -83,13 +86,18 @@
       dialog?.close();
       onclosed(byItself);
     };
-    if (morphs && card) {
-      // The tile, read now: the props are gone once `finish` has unmounted this.
-      const tile = origin;
-      await morph(cardSide(card), () => flushSync(finish), () => (tile?.isConnected ? tileSide(tile) : null));
+    dialog.dataset.state = 'closing';
+    if (morphs && card && origin?.isConnected) {
+      // A quick second tap reverses the opening from its current frame.
+      if (opening.some((animation) => animation.playState === 'running')) {
+        for (const animation of opening) animation.reverse();
+      } else {
+        opening = morphCard(card, origin, true);
+      }
+      await Promise.all(opening.map((animation) => animation.finished.catch(() => undefined)));
+      finish();
       return;
     }
-    dialog.dataset.state = 'closing';
     await card?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' }).finished.catch(() => undefined);
     finish();
   }

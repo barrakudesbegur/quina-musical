@@ -122,3 +122,26 @@ test('Descans uses the round heading and leaves room for sponsors with no cards'
   await expect(sponsors).toHaveCount(0);
   await page.close();
 });
+
+test('many cards keep their marks on scroll and fold back into the tapped tile', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  const cards = Array.from({ length: 30 }, (_, i) => i + 1);
+  await page.goto(relay.url + '/player/?demo=play&view=cartrons&cards=' + cards.join(','));
+  const tiles = page.locator('.tiles .card-tile');
+  await expect(tiles).toHaveCount(cards.length);
+  const scroller = page.locator('.player__scroll');
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('.tiles .card-tile__cell[data-marked]').first()).toBeAttached();
+  const height = await scroller.evaluate(el => el.scrollHeight);
+  for (const tile of [tiles.last(), tiles.first()]) {
+    await tile.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(() => tile.locator('[data-marked]:not(:has(.card-tile__mark))').count()).toBe(0);
+    await tile.tap();
+    await expect(page.locator('.card-pop[open]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.card-pop')).toHaveCount(0);
+    expect(await scroller.evaluate(el => el.scrollHeight)).toBe(height);
+  }
+  expect(await page.evaluate(() => document.getAnimations().some(a => a instanceof CSSAnimation && a.animationName === 'history-edge'))).toBe(false);
+  await page.close();
+});

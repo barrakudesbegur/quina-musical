@@ -1,68 +1,42 @@
-// `tile-open`'s morph, the DOM side (logic/card-morph.ts says what pairs): finds a tile's and an opened card's shared
-// parts and runs the change between them as one view transition, each pair named on its side only while that side is
-// the one on screen (a name must be unique in each snapshot), the names gone once it ends.
-import { MORPH_PARTS, cellName, labelTarget, morphNames, partName, type MorphPart } from '../logic/card-morph.ts';
+// Animate the live card, without a document snapshot. The map and the grid have the
+// same columns and reading order, so one transform moves all 12 slots in lockstep.
+import { fitCard, type Box } from '../logic/card-morph.ts';
+import { PLAYER_CONFIG } from '../config.ts';
 
-export interface MorphSide {
-  parts: Partial<Record<MorphPart, HTMLElement>>;
-  cells: HTMLElement[];
-}
+const SPRING = 'linear(0, 0.18 6%, 0.5 15%, 0.78 25%, 0.94 36%, 1.02 47%, 1.03 55%, 1.01 68%, 1)';
 
-const one = (root: Element, selector: string): HTMLElement | undefined => root.querySelector<HTMLElement>(selector) ?? undefined;
-
-/** A tile's parts (CardTile: its piece, header, swatch, label, count, map cells). */
-export function tileSide(tile: HTMLElement): MorphSide {
-  return {
-    parts: {
-      frame: one(tile, '.card-tile__piece'),
-      header: one(tile, '.card-tile__header'),
-      mark: one(tile, '.card-tile__header > .swatch'),
-      label: one(tile, '.card-tile__label'),
-      count: one(tile, '.card-tile__count'),
-    },
-    cells: [...tile.querySelectorAll<HTMLElement>('.card-tile__cell')],
+export function morphCard(card: HTMLElement, tile: HTMLElement, closing: boolean): Animation[] {
+  const piece = tile.querySelector('.card-tile__piece') ?? tile;
+  const animations: Animation[] = [];
+  const moves: { element: HTMLElement; transform: string }[] = [];
+  const pair = (element: HTMLElement, target: Element, parent?: { from: Box; to: Box }) => {
+    const bounds = { from: element.getBoundingClientRect(), to: target.getBoundingClientRect() };
+    const fit = fitCard(bounds.from, bounds.to, parent);
+    if (!fit) return;
+    moves.push({ element, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.sx}, ${fit.sy})` });
+    return bounds;
   };
-}
-
-/** An opened card's parts (PlayerCard and its CardGrid). */
-export function cardSide(card: HTMLElement): MorphSide {
-  const named = card.querySelector('.player-card__name') !== null;
-  return {
-    parts: {
-      frame: one(card, '.player-card'),
-      header: one(card, '.player-card__header'),
-      mark: one(card, '.player-card__header > .swatch'),
-      label: one(card, labelTarget(named) === 'name' ? '.player-card__name' : '.player-card__number'),
-      count: one(card, '.player-card__count'),
-    },
-    cells: [...card.querySelectorAll<HTMLElement>('.card-grid__cell')],
+  const frame = pair(card, piece);
+  if (!frame) return [];
+  const part = (selector: string, other: string, parent: { from: Box; to: Box }) => {
+    const element = card.querySelector<HTMLElement>(selector);
+    const target = piece.querySelector(other);
+    return element && target ? pair(element, target, parent) : undefined;
   };
-}
-
-/** Names a side's parts (or takes the names away), pairing `cells` slots with the other side's. */
-function name(side: MorphSide, cells: number, on: boolean): void {
-  for (const part of MORPH_PARTS) side.parts[part]?.style.setProperty('view-transition-name', on ? partName(part) : '');
-  side.cells.forEach((cell, i) => cell.style.setProperty('view-transition-name', on && i < cells ? cellName(i) : ''));
-}
-
-/**
- * Runs `update` (which swaps one side for the other in the DOM) as a morph from `from` to the side `to` finds once it
- * has run. Resolves once the transition has finished (or at once, with no view transitions).
- */
-export async function morph(from: MorphSide, update: () => void, to: () => MorphSide | null): Promise<void> {
-  const root = document.documentElement;
-  const now: { side: MorphSide | null; cells: number } = { side: null, cells: 0 };
-  name(from, from.cells.length, true);
-  root.dataset.transition = 'card-morph';
-  const transition = document.startViewTransition(() => {
-    name(from, from.cells.length, false);
-    update();
-    now.side = to();
-    if (!now.side) return;
-    now.cells = morphNames(from.cells.length, now.side.cells.length).length - MORPH_PARTS.length;
-    name(now.side, now.cells, true);
-  });
-  await transition.finished.catch(() => undefined);
-  if (now.side) name(now.side, now.cells, false);
-  if (root.dataset.transition === 'card-morph') delete root.dataset.transition;
+  const header = part('.player-card__header', '.card-tile__header', frame);
+  if (header) {
+    part('.player-card__header > .swatch', '.card-tile__header > .swatch', header);
+    part(card.querySelector('.player-card__name') ? '.player-card__name' : '.player-card__number', '.card-tile__label', header);
+    part('.player-card__count', '.card-tile__count', header);
+  }
+  part('.card-grid', '.card-tile__map', frame);
+  // All reads above, then all writes. The spring overshoots only on opening.
+  const easing = !closing && CSS.supports('animation-timing-function', SPRING) ? SPRING : 'cubic-bezier(.2,.8,.2,1)';
+  for (const { element, transform } of moves) {
+    const frames = [{ transform, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }];
+    animations.push(element.animate(closing ? frames.reverse() : frames, {
+      duration: closing ? 240 : PLAYER_CONFIG.tileOpenMs, easing, fill: closing ? 'forwards' : 'none',
+    }));
+  }
+  return animations;
 }

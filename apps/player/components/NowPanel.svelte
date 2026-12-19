@@ -26,6 +26,7 @@
     app,
     compact = false,
     stopped = false,
+    beatStyle = null,
     marks = [],
     onpick,
   }: {
@@ -34,6 +35,7 @@
     stopped?: boolean;
     /** The phone's cards holding the song playing now (their identities), for the drum's strip (§8 Y2). */
     marks?: readonly number[];
+    beatStyle?: { period: string; delay: string } | null;
     /** A tap on the drum goes to the first of those cards (`drum-pick`). */
     onpick?: () => void;
   } = $props();
@@ -78,6 +80,7 @@
       reduced={app.reducedMotion}
       {compact}
       {stopped}
+      {beatStyle}
       {marks}
       {onpick}
     />

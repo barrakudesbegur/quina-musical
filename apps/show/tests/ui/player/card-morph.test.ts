@@ -1,24 +1,22 @@
-// `tile-open`'s morph (the user, 4 Dec, B12): a tile and its opened card share their frame, header, mark, label, count
-// and song slots, each named once on each side (logic/card-morph.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MORPH_PARTS, cellName, labelTarget, morphNames, partName } from '../../../../player/logic/card-morph.ts';
+import { fitCard } from '../../../../player/logic/card-morph.ts';
 
-test('the five parts, then one name per song slot both sides have', () => {
-  const names = morphNames(12, 12);
-  assert.deepEqual(names.slice(0, 5), ['card-frame', 'card-header', 'card-mark', 'card-label', 'card-count']);
-  assert.equal(names.length, 5 + 12);
-  assert.equal(names[5], cellName(0));
-  assert.equal(names.at(-1), cellName(11));
-  assert.equal(new Set(names).size, names.length, 'every name once: a duplicate cancels the whole transition');
+const from = { left: 10, top: 60, width: 360, height: 480 };
+const to = { left: 194, top: 320, width: 180, height: 180 };
+
+test('an expanded card travels to its source tile using the two actual aspect ratios', () => {
+  assert.deepEqual(fitCard(from, to), { x: 184, y: 260, sx: .5, sy: .375 });
 });
 
-test('a card with no grid yet (its data still loading) morphs its frame and header only', () => {
-  assert.deepEqual(morphNames(12, 0), MORPH_PARTS.map(partName));
-  assert.equal(morphNames(15, 12).length, 5 + 12);
+test('the header and map only need the residual movement inside their transformed parent', () => {
+  const grid = { left: 30, top: 140, width: 320, height: 384 };
+  const map = { left: 204, top: 350, width: 160, height: 144 };
+  assert.deepEqual(fitCard(grid, map, { from, to }), { x: 0, y: 0, sx: 1, sy: 1 });
+  assert.deepEqual(fitCard(grid, { ...map, left: 211, height: 108 }, { from, to }), { x: 14, y: 0, sx: 1, sy: .75 });
 });
 
-test("the tile's label becomes the card's name when it has one, else its number", () => {
-  assert.equal(labelTarget(true), 'name');
-  assert.equal(labelTarget(false), 'number');
+test('a missing grid or a tile removed during a round change never produces an invalid transform', () => {
+  assert.equal(fitCard(from, { ...to, width: 0 }), null);
+  assert.equal(fitCard(from, to, { from: { ...from, height: 0 }, to }), null);
 });

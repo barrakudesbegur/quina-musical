@@ -89,3 +89,8 @@ export function pulseStyle(css: PulseCss): { period: string; delay: string } {
 export function bobOn(input: { scene: string; paused: boolean; offline: boolean }): boolean {
   return input.scene === 'play' && !input.paused && !input.offline;
 }
+
+/** A short accent on a new landing. A refresh or a reconnection cannot restart an old one. */
+export function landingAccent(landing: PublicLanding | null, nowMs: number): boolean {
+  return landing !== null && nowMs >= landing.atMs && nowMs - landing.atMs < 4000;
+}

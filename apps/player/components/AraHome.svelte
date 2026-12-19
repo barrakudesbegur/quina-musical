@@ -20,10 +20,8 @@
   //   (`data-beat`, `--beat-period`, `--beat-delay`) from the phone's pulse (`app.pulse`, device/pulse.svelte.ts):
   //   written once per song, and about ten times a second only while it glides to the next song's beat (a transition)
   //   or to the idle pulse (no beat); each bob's start time is pinned as it starts, so marks that come later swing in
-  //   step, and only the marks on screen bob (device/bob.ts). The swing is set on the Cartrons view, where every mark
-  //   is, never on the whole home: a custom property is inherited, so each write restyles everything under it, and on
-  //   the home that was the drum's every tile and cover and Historial too (about 600 elements ten times a second
-  //   through a Spin's glide: at 4× CPU the drum dropped to 13–25 frames a second, the user's 7 Dec test).
+  //   step, and only the marks on screen bob (device/bob.ts). Scope the swing to the Cartrons view and each cluster
+  //   of song marks. Setting the variables above the reel would restyle every cover on every pulse adjustment.
   // It scrolls in the shell's `.player__scroll` box (App.svelte), not the page.
   import { flushSync, onMount, untrack } from 'svelte';
   import { touchRelease } from '../../../packages/ui/sounds/touch.ts';
@@ -79,8 +77,6 @@
   let stickyTop = $state(0);
   /** The scroll box's top padding (the garland's room). */
   let boxPad = $state(0);
-  /** Where the content fades out under the stuck strip (`strip-fade`), in the swipe's coordinates at scroll 0. */
-  let fadeAt = $state(0);
   /** Safari before 26 has no scroll-driven animations: there `drum-collapse` switches at once as the drum reaches the
    *  top, from this flag (home.css), as reduced motion does elsewhere. */
   const scrollTimelines = typeof CSS !== 'undefined' && CSS.supports('animation-timeline: scroll()');
@@ -151,10 +147,6 @@
       const cs = getComputedStyle(checkEl);
       checkRoom = checkEl.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
     } else checkRoom = 0;
-    // `strip-fade`: the stuck strip's bottom edge, in the swipe's own coordinates at the box's scroll 0 (home.css adds
-    // the scroll itself, from a scroll-driven value, so the fade stays still on the screen as the content scrolls).
-    const swipe = root.querySelector<HTMLElement>(':scope > .ara__swipe');
-    if (swipe) fadeAt = stickyTop + stuckPx() - (swipe.getBoundingClientRect().top + box().scrollTop);
     const was = fullHeight;
     fullHeight = (top?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
     if (was && fullHeight !== was) smoothHeight(fullHeight - was);
@@ -227,7 +219,17 @@
     const player = playerEl();
     const watched = [root, top?.firstElementChild, alertsEl(), ...headEls(), player?.querySelector('.player__main')].filter(Boolean) as Element[];
     const sc = box();
+    // Avoid starting dozens of bob animations as rows fly through the viewport.
+    // Once settled, animationstart pins them back to the current beat, even on
+    // browsers without scrollend. Leave the sticky strip and open card alone.
+    let scrollRest: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => {
+      if (!scrollRest) root?.setAttribute('data-scrolling', '');
+      clearTimeout(scrollRest);
+      scrollRest = setTimeout(() => {
+        scrollRest = undefined;
+        root?.removeAttribute('data-scrolling');
+      }, 120);
       if (!scrollTimelines) stuck = sc.scrollTop > stickAt;
       scheduleHint();
     };
@@ -240,6 +242,7 @@
       ro.disconnect();
       removeEventListener('resize', measure);
       sc.removeEventListener('scroll', onScroll);
+      clearTimeout(scrollRest);
       cancelAnimationFrame(hintRaf);
       homeUi.hint = null;
       homeUi.pick = null;
@@ -471,7 +474,7 @@
   /** A view has just changed: a pick waiting for Cartrons scrolls now; the hint looks again. */
   function afterChange(): void {
     requestAnimationFrame(() => {
-      // The views sit lower or higher by the drum's room on Historial (`strip-fade`'s line is measured from them).
+      // The two views can leave different amounts of room above the corners.
       measure();
       if (pendingPick && shown === 'cartrons') scrollToHolder();
       pendingPick = false;
@@ -479,11 +482,36 @@
     });
   }
 
+  // The welcome and Intro have no drum to collapse. At the top, both panels share one
+  // vertical position. Slide the track alone on the compositor and let the switch use
+  // its own thumb animation. With no saved cards the shared actions never move.
+  let glide = $state<Animation | null>(null);
+  function glidingTap(to: AraView): void {
+    if (!track) return;
+    if (!shared) {
+      const width = track.getBoundingClientRect().width + (parseFloat(getComputedStyle(track).columnGap) || 0);
+      const from = glide ? parseFloat(getComputedStyle(track).translate) || 0 : -viewPos(shown) * width;
+      glide?.cancel();
+      const animation = track.animate([{ translate: `${from}px 0` }, { translate: `${-viewPos(to) * width}px 0` }], {
+        duration: 280, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)',
+      });
+      glide = animation;
+      animation.onfinish = () => {
+        if (glide === animation) glide = null;
+      };
+    }
+    saved[shown] = 0;
+    shown = to;
+    app.selectAraView(to);
+    afterChange();
+  }
+
   /** The switch (a tap, ← →) or the app itself: go to `to`. */
   function go(to: AraView): void {
     if (to === shown || drag?.axis === 'x') return;
     if (reduced) return crossfade(to);
     if (settling) return;
+    if (!drum && !app.paused && track && box().scrollTop === 0 && saved[to] === 0) return glidingTap(to);
     plan = makePlan();
     if (!plan) return void commit(to, false);
     slide(viewPos(shown), to, SWIPE.tapMs, false);
@@ -511,6 +539,10 @@
       drag.axis = swipeAxis(e.clientX - drag.x, e.clientY - drag.y);
       if (drag.axis === 'y') return void (drag = null);
       if (drag.axis === null) return;
+      if (glide) {
+        glide.cancel();
+        glide = null;
+      }
       // A swipe: it starts from here (no jump by the slop), and catches a settle still running.
       try {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -565,14 +597,13 @@
   data-view={shown}
   data-drum={drum || undefined}
   data-shared={shared || undefined}
-  data-swiping={frame ? 'true' : undefined}
+  data-swiping={frame || glide ? 'true' : undefined}
   data-stuck={(!scrollTimelines && stuck) || undefined}
   data-anim="home-swipe"
   onanimationstart={bobWatch.onanimationstart}
   style:--ara-stick="{stickAt}px"
   style:--ara-full="{fullHeight}px"
   style:--ara-sticky-top="{stickyTop - boxPad}px"
-  style:--ara-fade-at="{fadeAt}px"
   style:--ara-check-room="{checkRoom}px"
   style:--ara-room-historial="{room.historial}px"
   style:--ara-room-cartrons="{room.cartrons}px"
@@ -593,7 +624,7 @@
       {#if app.paused}
         <PauseNotice compact={shown === 'cartrons'} />
       {:else if app.state}
-        <NowPanel {app} stopped={app.offline} marks={holders.map((h) => h.identity)} onpick={holders.length ? pickCard : undefined} />
+        <NowPanel {app} beatStyle={bobbing ? bobCss : null} stopped={app.offline} marks={holders.map((h) => h.identity)} onpick={holders.length ? pickCard : undefined} />
       {/if}
       <!-- With no state (opened offline, `homeShown`), nothing in the drum's place: no scene, no round to show. -->
       <!-- The Check, under the drum (never over it): it rides with the collapse and sticks under the strip (`check`). -->
@@ -603,11 +634,12 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="ara__swipe" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel}>
     <div class="ara__switch" bind:this={switchBox} style:translate={frame && frame.switchY ? `0 ${frame.switchY}px` : undefined}>
-      <ViewSwitch value={shown} progress={pos} onselect={go} />
+      <ViewSwitch value={shown} progress={drum || frame ? pos : null} onselect={go} />
     </div>
     <div class="ara__track" bind:this={track} style:translate={frame ? `${-frame.pos * stride}px 0` : undefined}>
       {#each ARA_VIEWS as view (view)}
         {@const active = view === shown}
+        {@const moving = bobbing && (active || frame !== null || glide !== null)}
         <div
           class="ara__view"
           role="tabpanel"
@@ -615,9 +647,9 @@
           data-view={view}
           data-active={active || undefined}
           inert={!active}
-          data-beat={view === 'cartrons' && bobbing ? '' : undefined}
-          style:--beat-period={view === 'cartrons' ? bobCss?.period : undefined}
-          style:--beat-delay={view === 'cartrons' ? bobCss?.delay : undefined}
+          data-beat={view === 'cartrons' && moving ? '' : undefined}
+          style:--beat-period={view === 'cartrons' && moving ? bobCss?.period : undefined}
+          style:--beat-delay={view === 'cartrons' && moving ? bobCss?.delay : undefined}
           style:translate={frame ? `0 ${active ? frame.leavingY : frame.comingY}px` : undefined}
         >
           {#if view === 'cartrons'}
@@ -627,7 +659,7 @@
               {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
             </CardsList>
           {:else}
-            <HistoryList {app} />
+            <HistoryList {app} beatStyle={moving ? bobCss : null} />
           {/if}
         </div>
       {/each}

@@ -3654,3 +3654,9 @@ Descans uses the round heading slot. PlayerSponsors gives each sponsor a random 
 ### D654 · Verify timing against the recording · 2026-12-19 · Active
 
 Run `tools/prep/.venv/bin/python tools/prep/audit_beats.py --repertoire 2026` after preparing the drums. Inspect the first 30 seconds from each hook for uneven spacing, local tempo disagreement and a repeated offset from the drum attacks. Compare the mix and more than one passage. Syncopation and free-time intros can flag good grids. For a steady recording with a verified anchor, use `fixedGrid`. For isolated false or missing detections in a changing tempo, `beatEdits.omitSec` and `beatEdits.insertSec` edit the raw peaks before smoothing and tempo folding. Derive the analysis again and refresh snippets and stems, including the per-bar levels used for transitions.
+
+### D655 · Keep the player responsive through a long round · 2026-12-19 · Active
+
+CardPopover animates the live card, its header pieces and one shared map with native transforms. This replaces the full-screen capture and each slot’s separate transition. Near-viewport observers limit decorative SVG work while preserving labels, buttons, layout and marked cell state throughout the list. Hidden history has no scroll timelines. A small backing on the sticky drum replaces the moving full-list mask. Taps between the pre-song tabs slide only the track.
+
+SongMarks shares the arrangement between the strip and Historial, stacking a pair in the strip. Marks follow the beat, resting in scrolling rows until the scroll settles. The two hottest public bulb levels add four seconds of movement to corner icons and a single wave down the visible history on each new arrival. Keep labels still, preserve the reader’s place and respect reduced motion.

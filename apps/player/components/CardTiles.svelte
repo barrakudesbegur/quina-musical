@@ -12,9 +12,10 @@
   // first) opens by itself once (`tile-peek`), then a scribble says «Toca per veure'l!» until a tile is tapped
   // (`tile-scribble`): in the empty last cell (odd), under the tiles when there is room (even), else above the first
   // row pointing at the second tile (logic/collapsed.ts).
-  import { flushSync, untrack } from 'svelte';
+  import { untrack } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
+  import { nearby } from '../device/nearby.ts';
   import { motionAllowed } from '../../../packages/ui/motion/allowed.ts';
-  import { cardSide, morph, tileSide } from '../device/card-morph.ts';
   import CardTile from '../../../packages/ui/components/CardTile.svelte';
   import Scribble from '../../../packages/ui/components/Scribble.svelte';
   import { PLAYER_CONFIG } from '../config.ts';
@@ -43,6 +44,18 @@
     songs: number[];
   }
 
+  // Paint the first few rows immediately. The observer then follows this tile,
+  // even when a card is added, removed or reordered.
+  const visible = new SvelteMap<number, boolean>();
+  function watchTile(node: HTMLElement, id: number) {
+    const watch = nearby(node, (near) => visible.set(id, near));
+    return {
+      destroy() {
+        watch?.destroy();
+        visible.delete(id);
+      },
+    };
+  }
   const tiles = $derived(
     app.playingViews.map((view): Tile => {
       const songs = view.card?.lines.flat() ?? [];
@@ -71,19 +84,7 @@
 
   /** Opens a card: the tile's parts morph into it (`tile-open`). */
   function open(next: { id: number; peek: boolean }): void {
-    const tile = tileEl(next.id);
-    if (!tile || !grid || !morphs || !motionAllowed(grid)) {
-      opened = next;
-      return;
-    }
-    void morph(
-      tileSide(tile),
-      () => flushSync(() => (opened = next)),
-      () => {
-        const card = document.querySelector<HTMLElement>('.card-pop__card');
-        return card ? cardSide(card) : null;
-      },
-    );
+    opened = next;
   }
 
   function openTile(id: number): void {
@@ -162,7 +163,8 @@
       {@const v = tile.view}
       {@const label = S.tileLabel(v.saved)}
       {@const count = v.remaining !== null ? S.remaining(v.remaining) : null}
-      <li class="cards__item" data-card-id={v.saved.id} data-highlight={app.highlightCard === v.saved.id ? 'true' : undefined}>
+      {@const detailed = visible.get(v.saved.id) ?? i < 10}
+      <li use:watchTile={v.saved.id} class="cards__item" data-card-id={v.saved.id} data-highlight={app.highlightCard === v.saved.id ? 'true' : undefined}>
         <CardTile
           identity={v.saved.color}
           {label}
@@ -182,14 +184,16 @@
         >
           {#snippet mark()}<Swatch color={v.saved.color} />{/snippet}
           {#snippet cellMark(c: number)}
-            {@const songId = tile.songs[c]}
-            <!-- The tilt on the kernel's box, the beat's bob (`mark-bob`, its `rotate`) on the HTML box inside it, as CardGrid. -->
-            <span
-              class="card-tile__mark"
-              data-anim={app.freshMarks.has(`${v.saved.id}:${songId}`) ? 'mark-in' : undefined}
-              style:--tilt="{kernelTilt(v.saved.id, songId)}deg"
-              style:--stagger="{i * PLAYER_CONFIG.markStaggerMs}ms"
-            ><span class="card-tile__bob" data-bob><CardMark identity={v.saved.color} decorative /></span></span>
+            {#if detailed}
+              {@const songId = tile.songs[c]}
+              <!-- The tilt on the kernel's box, the beat's bob (`mark-bob`, its `rotate`) on the HTML box inside it, as CardGrid. -->
+              <span
+                class="card-tile__mark"
+                data-anim={app.freshMarks.has(`${v.saved.id}:${songId}`) ? 'mark-in' : undefined}
+                style:--tilt="{kernelTilt(v.saved.id, songId)}deg"
+                style:--stagger="{i * PLAYER_CONFIG.markStaggerMs}ms"
+              ><span class="card-tile__bob" data-bob><CardMark identity={v.saved.color} decorative /></span></span>
+            {/if}
           {/snippet}
         </CardTile>
       </li>
