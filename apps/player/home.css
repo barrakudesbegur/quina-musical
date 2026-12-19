@@ -293,7 +293,7 @@
   .ara[data-drum] > .ara__top::before {
     animation: strip-backdrop linear both;
     animation-timeline: scroll(nearest block);
-    animation-range: var(--ara-stick, 0px) calc(var(--ara-stick, 0px) + 1rem);
+    animation-range: var(--ara-stick, 0px) calc(var(--ara-stick, 0px) + var(--space-4));
   }
 }
 
@@ -301,8 +301,24 @@
   opacity: 1;
 }
 
+/* Let the same backing fade with the swipe instead of jumping to the next scroll position
+   on release. End it behind the strip, since the two lists now supply the soft edge below it. */
+.ara[data-drum][data-swipe-fade] > .ara__top::before {
+  animation: none;
+  opacity: var(--ara-backing);
+  bottom: calc(-1 * var(--ara-check-room, 0px) - 0.25rem);
+}
+
 :root[data-home-mask='under'] .ara[data-drum] > .ara__top::before {
   content: none;
+}
+
+/* The vertical scroller stays at its old position until release. While crossing a sticky edge,
+   use the switch's current overlap and each list's own saved overlap. The mask on a long list
+   never moves within it. Only the short switch changes its fade while the drum grows or shrinks. */
+.ara[data-swipe-fade] .ara__switch,
+.ara__view[data-fade] {
+  mask-image: linear-gradient(to bottom, transparent calc(var(--ara-fade) + 0.25rem), black calc(var(--ara-fade) + 1.75rem));
 }
 
 /* ---- the switch and the views (home-swipe) ---------------------------------------------------------------------- */

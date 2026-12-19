@@ -354,7 +354,7 @@
   });
 
   // ---- a swipe's plan and frames -----------------------------------------------------------------------------------
-  let plan: SwipePlan | null = null;
+  let plan = $state.raw<SwipePlan | null>(null);
   let stride = 0;
   let headerRows: HTMLElement[] = [];
   let incoming: HTMLElement | undefined;
@@ -656,6 +656,7 @@
   data-drum={drum || undefined}
   data-shared={shared || undefined}
   data-swiping={following || glide ? 'true' : undefined}
+  data-swipe-fade={following && plan?.fade ? true : undefined}
   data-stuck={(!scrollTimelines && stuck) || undefined}
   data-anim="home-swipe"
   onanimationstart={bobWatch.onanimationstart}
@@ -677,6 +678,7 @@
       data-anim="pause"
       bind:this={top}
       style:translate={frame && frame.box ? `0 ${frame.box}px` : undefined}
+      style:--ara-backing={frame?.backing ?? undefined}
       style:--reel-collapse={frame && drum ? frame.collapse : undefined}
     >
       {#if app.paused}
@@ -691,12 +693,18 @@
   {/key}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="ara__swipe" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel}>
-    <div class="ara__switch" bind:this={switchBox} style:translate={frame && frame.switchY ? `0 ${frame.switchY}px` : undefined}>
+    <div
+      class="ara__switch"
+      bind:this={switchBox}
+      style:--ara-fade={frame?.switchFade != null ? `${frame.switchFade}px` : undefined}
+      style:translate={frame && frame.switchY ? `0 ${frame.switchY}px` : undefined}
+    >
       <ViewSwitch value={shown} progress={drum || frame ? pos : null} onselect={go} />
     </div>
     <div class="ara__track" bind:this={track}>
       {#each ARA_VIEWS as view (view)}
         {@const active = view === shown}
+        {@const fade = following ? plan?.fade?.panels[view] : null}
         {@const moving = bobbing && (active || following || glide !== null)}
         <div
           class="ara__view"
@@ -704,6 +712,8 @@
           aria-labelledby="ara-view-{view}"
           data-view={view}
           data-active={active || undefined}
+          data-fade={fade != null || undefined}
+          style:--ara-fade={fade != null ? `${fade}px` : undefined}
           inert={!active}
           data-beat={view === 'cartrons' && moving ? '' : undefined}
           style:--beat-period={view === 'cartrons' ? bobCss?.period : undefined}

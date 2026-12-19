@@ -172,6 +172,43 @@ test('back to the top of Historial from deep in Cartrons: the header and the ful
   assert.equal(leavingTop(g, g.stripHeight) + plan.comingY, target.view, 'Historial back at its top');
 });
 
+test('a scrolled panel fades at the moving switch in either direction, including a reversal and a check ribbon', () => {
+  for (const room of [0, 52]) {
+    const g = phone({ alerts: 62, ...boxWithRibbon(232, 82, room) });
+    for (const deep of ['historial', 'cartrons'] as const) {
+      const other = deep === 'historial' ? 'cartrons' : 'historial';
+      const depth = 750;
+      const enter = planSwipe(other, { ...g, savedScroll: depth });
+      const exit = planSwipe(deep, { ...g, homeTop: g.homeTop - depth, headTop: -depth, scroll: depth });
+      const edge = enter.fade?.panels[deep];
+      assert.ok(edge != null && edge > 0);
+      assert.equal(exit.fade?.panels[deep], edge);
+      assert.equal(enter.fade?.panels[other], null);
+      const incomingTop = leavingTop(g, other === 'historial' ? g.fullHeight : g.stripHeight);
+      const leaving = leavingTop(g, deep === 'historial' ? g.fullHeight : g.stripHeight) - depth;
+      for (const fraction of [0, 0.25, 0.5, 0.9, 0.25, 0, 1]) {
+        const pos = deep === 'historial' ? 1 - fraction : fraction;
+        const a = swipeFrame(enter, pos);
+        const b = swipeFrame(exit, pos);
+        const bottom = enter.now.switchY + a.switchY + g.switchHeight;
+        assert.ok(Math.abs(incomingTop + a.comingY + edge - bottom) < 0.001);
+        assert.ok(Math.abs(leaving + b.leavingY + edge - bottom) < 0.001);
+        assert.ok(Math.abs((a.backing ?? -1) - fraction) < 0.001);
+        assert.ok(Math.abs((a.switchFade ?? 0) - (b.switchFade ?? 0)) < 0.001);
+      }
+    }
+  }
+});
+
+test('the swipe leaves the normal fade alone at the top, with both lists deep or without a sticky drum', () => {
+  for (const g of [phone(), phone({ scroll: 700, savedScroll: 420 }), phone({ drum: false, savedScroll: 680 })]) {
+    assert.equal(planSwipe('historial', g).fade, null);
+  }
+  const partial = planSwipe('historial', phone({ savedScroll: 130 }));
+  assert.deepEqual(partial.fade?.backing, [0, 0.5]);
+  assert.equal(partial.fade?.panels.cartrons, null, 'the switch is still visible above the cards');
+});
+
 test("a Check's ribbon under the drum (`check`): the collapse keeps its range, the switch lands under the ribbon", () => {
   const room = 52; // a 36 px ribbon and its two 8 px margins
   assert.deepEqual(boxWithRibbon(232, 82, 0), { fullHeight: 232, stripHeight: 82 }, 'no ribbon: the drum alone');

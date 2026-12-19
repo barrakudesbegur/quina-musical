@@ -195,8 +195,10 @@ export interface SwipePlan {
   toCollapse: number;
   /** The coming view's vertical offset once in place (from the leaving view's top). */
   comingY: number;
-  /** The switch shows at the start (the leaving view rides with it) and at the end (the coming one rides with it). */
-  switchShown: [boolean, boolean];
+  /** With a sticky drum, a scrolled list slides with the switch. Its hidden rows stay behind a fixed
+   *  fade in the list's own coordinates. Only the small switch changes how much of itself is covered. */
+  fade: { panels: Record<AraView, number | null>; switchY: [number, number]; backing: [number, number] } | null;
+  ride: [boolean, boolean];
   /** Each shared part's place in each view (viewport y; parts gone above the screen are clamped just above it). */
   head: [number, number];
   box: [number, number];
@@ -235,7 +237,21 @@ export function planSwipe(from: AraView, g: HomeGeometry): SwipePlan {
   const headAt = (scroll: number) => Math.max(headDoc - scroll, -g.headHeight - 8);
   const boxAt = (scroll: number) => (g.drum ? Math.max(g.alerts, homeDoc - scroll) : Math.max(homeDoc - scroll, -g.fullHeight - 8));
   const hideSwitch = g.drum ? g.alerts + g.stripHeight - g.switchHeight : -g.switchHeight - 8;
-  const switchAt = (r: number, scroll: number) => Math.max(homeDoc + r - scroll, hideSwitch);
+  const start = homeDoc + rFrom - g.scroll;
+  const end = homeDoc + rTo - toScroll;
+  const switchY: [number, number] = [Math.max(start, hideSwitch), Math.max(end, hideSwitch)];
+  // The list begins one gap below the switch. Its fade starts at the bottom of the
+  // clamped switch, even when the real first row has scrolled far out of sight.
+  const cover = (y: number) => hideSwitch - y - g.gap;
+  const panels: Record<AraView, number | null> = { historial: null, cartrons: null };
+  if (start < hideSwitch) panels[from] = cover(start);
+  if (end < hideSwitch) panels[to] = cover(end);
+  // Match the strip's one-gap fade-in on vertical scroll. When the strip is clear,
+  // pull the whole feather above the switch so its border is fully visible.
+  const backing = (scroll: number) => clamp01((scroll - stick.stickAt) / Math.max(1, g.gap));
+  const overlap = (y: number, scroll: number) => Math.max(-g.gap, g.alerts + g.stripHeight - y) - g.gap * (1 - backing(scroll));
+  // If both switches are already hidden, the ordinary sticky gradient stays exactly in place.
+  const fade = g.drum && Math.max(start, end) > hideSwitch && Math.max(g.scroll, toScroll) > stick.stickAt;
   return {
     from,
     to,
@@ -245,8 +261,13 @@ export function planSwipe(from: AraView, g: HomeGeometry): SwipePlan {
     comingY: rTo - toScroll - (rFrom - g.scroll),
     head: [headAt(g.scroll), headAt(toScroll)],
     box: [boxAt(g.scroll), boxAt(toScroll)],
-    switchY: [switchAt(rFrom, g.scroll), switchAt(rTo, toScroll)],
-    switchShown: [homeDoc + rFrom - g.scroll >= hideSwitch, homeDoc + rTo - toScroll >= hideSwitch],
+    switchY,
+    fade: fade ? {
+      panels,
+      switchY: [overlap(switchY[0], g.scroll), overlap(switchY[1], toScroll)],
+      backing: [backing(g.scroll), backing(toScroll)],
+    } : null,
+    ride: [g.drum || start >= hideSwitch, g.drum || end >= hideSwitch],
     now: { head: headDoc - g.scroll, box: g.drum ? Math.max(g.alerts, homeDoc - g.scroll) : homeDoc - g.scroll, switchY: homeDoc + rFrom - g.scroll },
   };
 }
@@ -260,9 +281,10 @@ export interface SwipeFrame {
   cartrons: number;
   /** The drum's collapse. */
   collapse: number;
-  /** Vertical translates (px) of the shared parts and of the two views. A view rides with the switch while the switch
-   *  shows (the drum growing pushes them down, collapsing pulls them up), so the switch never runs over a view's top;
-   *  a view whose switch has scrolled away keeps still. */
+  /** Fade origin relative to the switch's top, in px. */
+  switchFade: number | null;
+  backing: number | null;
+  /** Vertical translates in px. Both lists follow the shared switch under a sticky drum. */
   head: number;
   box: number;
   switchY: number;
@@ -286,8 +308,10 @@ export function swipeFrame(plan: SwipePlan, pos: number): SwipeFrame {
     head: lerp(plan.head[0], plan.head[1], towards) - plan.now.head,
     box: lerp(plan.box[0], plan.box[1], towards) - plan.now.box,
     switchY: lerp(plan.switchY[0], plan.switchY[1], towards) - plan.now.switchY,
-    leavingY: plan.switchShown[0] ? moved : 0,
-    comingY: plan.comingY - (plan.switchShown[1] ? left : 0),
+    switchFade: plan.fade ? lerp(plan.fade.switchY[0], plan.fade.switchY[1], towards) : null,
+    backing: plan.fade ? lerp(plan.fade.backing[0], plan.fade.backing[1], towards) : null,
+    leavingY: plan.ride[0] ? moved : 0,
+    comingY: plan.comingY - (plan.ride[1] ? left : 0),
   };
 }
 
