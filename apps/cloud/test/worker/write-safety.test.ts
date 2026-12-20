@@ -314,7 +314,9 @@ describe('a plan save is all or nothing (review 2 #7)', () => {
     await failNextSnapshotSave(1);
     game.reveal(2, 'intro');
     expect((await upload(link, 'g-reveal-once', game.entries.slice(-1))).ackSeq).toBe(game.entries.length);
+    expect((await savedSnapshot()).feed.state.plan?.rounds[0]?.revealed).toBe(true);
     expect((await savedSnapshot()).feed.state.plan?.rounds[1]?.revealed).toBe(true);
+    expect((await p.view()).state.plan?.rounds[0]?.revealed).toBe(true);
     expect((await p.view()).state.plan?.rounds[1]?.revealed).toBe(true);
     await runInDurableObject(roomOf(env), (room: GameRoom) => void delete (room as unknown as Partial<Insides>).saveSnapshot);
   });

@@ -12,7 +12,7 @@ import { ENGINE } from '../../show/engine/src/config.ts';
 import { T, gb, percent, roundName, songsCounted, ago } from './strings.ts';
 import { lagFromCalibration, screenDelayMs, screenLag, soundMs } from './screens.ts';
 import {
-  APP_STEPS, HAND_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, nightRepertoire, outputKind, outputs, stepToRun,
+  APP_STEPS, HAND_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, REQUIRED_STEPS, START_STEPS, STOP_STEPS, chosenOutput, consoleCounts, isSetUp, nightRepertoire, outputKind, outputs, stepToRun,
   toUpload, type CheckFact, type CloudWrites, type OutputEntry, type ShowGame, type StepRun, type World,
 } from './world.ts';
 import type { ScreenSetting } from './settings.ts';
@@ -351,9 +351,7 @@ function screensLight(w: World): LightRead {
 }
 
 function consolesLight(w: World): LightRead {
-  const clients = w.show.clients ?? [];
-  const local = clients.filter((c) => c.role === 'tablet' || c.role === 'admin').length;
-  const online = clients.filter((c) => c.role === 'console').length;
+  const { local, online } = consoleCounts(w.show);
   if (local + online > 0) return ok(T.light.consoles(local, online));
   const laptop = w.settings.laptopOnly;
   return {

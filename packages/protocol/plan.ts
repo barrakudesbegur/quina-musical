@@ -389,17 +389,23 @@ export interface PrizesRevealed {
 }
 
 /**
- * The rounds whose prizes phones may see. `perRound`: every round the journal says was revealed (as introduced or by
- * the presenters), round 1 included: its prizes stay hidden at the doors until its intro («Començar la nit»; the user,
- * 7 Dec 2026: "the first round prizes should not show until the presenters start the introduction"). `allPublic`:
+ * In perRound mode the latest introduction includes the preceding rounds, even after a jump.
+ * Before the first intro nothing is public automatically. A presenter can reveal an individual
+ * prize round ahead of time without exposing the intervening rounds. `allPublic`:
  * every planned round, from the start. `allSecret`: only the rounds the presenters revealed.
  */
 export function revealedRounds(plan: Pick<GamePlan, 'prizeReveal'> & { rounds: readonly { number: number }[] }, revealed: readonly PrizesRevealed[]): number[] {
   const rounds = new Set<number>();
   switch (plan.prizeReveal) {
-    case 'perRound':
-      for (const r of revealed) rounds.add(r.round);
+    case 'perRound': {
+      let through = 0;
+      for (const r of revealed) {
+        if (r.by === 'intro') through = Math.max(through, r.round);
+        else rounds.add(r.round);
+      }
+      for (const r of plan.rounds) if (r.number <= through) rounds.add(r.number);
       break;
+    }
     case 'allPublic':
       for (const r of plan.rounds) rounds.add(r.number);
       break;

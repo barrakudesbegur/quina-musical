@@ -46,14 +46,16 @@ test("the online projector screens: the link's link.cloud as the relay passes it
     client.start();
     await until('connected', () => sockets.length === 1);
     assert.deepEqual(client.facts.onlineScreens, []);
-    sockets[0]!.send(JSON.stringify(linkCloudMessage({ online: true, phones: 3, screens: [{ screen: 2 }] })));
+    sockets[0]!.send(JSON.stringify(linkCloudMessage({ online: true, phones: 3, tablets: 1, screens: [{ screen: 2 }] })));
     await until('Projector 2 online', () => client.facts.onlineScreens.length === 1);
     assert.deepEqual(client.facts.onlineScreens, [2]);
+    assert.equal(client.facts.onlineConsoles, 1);
     assert.ok(changes > 0, 'the view is told');
     sockets[0]!.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'link.cloud', online: 'yes', screens: [{ screen: 3 }] }));
     sockets[0]!.send(JSON.stringify(linkCloudMessage({ online: false, phones: null, screens: [{ screen: 2 }] })));
     await until('offline: none', () => client.facts.onlineScreens.length === 0);
-    sockets[0]!.send(JSON.stringify(linkCloudMessage({ online: true, phones: 3, screens: [{ screen: 2 }] })));
+    assert.equal(client.facts.onlineConsoles, undefined);
+    sockets[0]!.send(JSON.stringify(linkCloudMessage({ online: true, phones: 3, tablets: 1, screens: [{ screen: 2 }] })));
     await until('again', () => client.facts.onlineScreens.length === 1);
     sockets[0]!.close();
     await until('the relay socket gone: none', () => client.facts.onlineScreens.length === 0);

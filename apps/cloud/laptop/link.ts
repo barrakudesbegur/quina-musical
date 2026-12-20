@@ -121,6 +121,7 @@ export class CloudLink {
   /** The latest of what a projector page or console needs on arrival, sent again on each cloud connection (resendLatest). */
   private latest: { clients: ForwardableEvent | null; drum: ForwardableEvent | null; screens: ForwardableEvent | null } = { clients: null, drum: null, screens: null };
   private consoles = 0;
+  private tablets?: number;
   /** The cloud's last list of its consoles' ids, as given to the relay; sent again whenever the relay socket reconnects. */
   private consoleIds: string[] = [];
   private commands = 0;
@@ -444,6 +445,7 @@ export class CloudLink {
     this.uploader.disconnected();
     this.activity?.disconnected();
     // Those consoles are gone until the cloud says otherwise (its next cloud.consoles, after the welcome).
+    this.tablets = undefined;
     if (this.consoleIds.length > 0) this.keepConsoleIds([]);
     this.cloudPlan = null;
     this.offeredPlanAtMs = null;
@@ -537,6 +539,8 @@ export class CloudLink {
       case 'cloud.consoles': {
         const before = this.consoles;
         this.consoles = message.count;
+        this.tablets = message.tablets;
+        this.sendLinkCloud();
         if (before === 0 && message.count > 0 && this.latestState) this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.event', event: this.latestState, sentAtMs: now } as LinkEvent);
         if (before !== message.count) this.log(`cloud: ${message.count} console(s) through the cloud`);
         if (Array.isArray(message.ids)) this.keepConsoleIds(message.ids);
@@ -567,7 +571,7 @@ export class CloudLink {
    * `link.cloud`): on a change, or `again`. */
   private sendLinkCloud(again = false): void {
     if (this.relay?.readyState !== WebSocket.OPEN) return;
-    const text = JSON.stringify(linkCloudMessage({ online: this.cloudState === 'online', phones: this.phones, screens: this.screens, ...(this.notice ? { notice: this.notice } : {}) }));
+    const text = JSON.stringify(linkCloudMessage({ online: this.cloudState === 'online', phones: this.phones, tablets: this.tablets, screens: this.screens, ...(this.notice ? { notice: this.notice } : {}) }));
     if (!again && text === this.sentLinkCloud) return;
     this.sentLinkCloud = text;
     this.relay.send(text);

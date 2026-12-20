@@ -6,7 +6,7 @@
 import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import {
-  TEST_COMMANDS, checkCommand, checkGamePlan, isTestCommand, makeCommand, replayJournal, sceneAllows,
+  TEST_COMMANDS, checkCommand, checkGamePlan, isTestCommand, makeCommand, publicPlan, replayJournal, revealedRounds, sceneAllows,
   type CardTypeSides, type GamePlan, type JournalEntry, type ShowScene,
 } from '@quina/protocol';
 import { TEST_JUMP } from '../engine/src/config.ts';
@@ -203,7 +203,7 @@ for (const [name, reach, there, doors] of MOMENTS) {
     assert.equal(find(landed, 'holdMusic'), undefined);
     assert.equal(s.chime, null, 'no chime');
     if (fromCelebration) assert.ok(all(landed, 'bedDuck').some((e) => e.db === 0), "Parlem's duck of the Celebration's music lets go");
-    assert.deepEqual(written.map((e) => e.kind), ['round.resumed'], 'only what resumeAt writes');
+    assert.deepEqual(written.map((e) => e.kind), ['round.resumed', 'prizes.revealed'], 'resumeAt includes the skipped intro reveal');
     assertClean(h, name);
     // Next lands the sixth song.
     const sixth = s.queue[5];
@@ -290,6 +290,21 @@ test("the rehearsal of 17 Dec: a jump into a round, Next, and the claim pad open
     h.until(() => h.show.scene !== 'check', 10);
     assert.deepEqual([h.show.scene, h.show.hold?.reason], ['play', 'checkFailed']);
     assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
+  }
+});
+
+test('jumping to an intro or straight into play exposes all prizes so far, including after replay', () => {
+  for (const songs of [undefined, 0, 5]) {
+    const h = night({ doors: true, plan: true });
+    jump(h, { round: 4, ...(songs === undefined ? {} : { songs }) }, 'prizes');
+    const seen = h.show.snapshot().prizes!.revealed;
+    assert.deepEqual(replayJournal(journalOf(h.log)).prizesRevealed, seen);
+    const plan = publicPlan(SAMPLE_PLAN, revealedRounds(SAMPLE_PLAN, seen));
+    assert.deepEqual(plan.rounds.filter(r => r.revealed).map(r => r.number), [1, 2, 3, 4]);
+    assert.ok(plan.rounds.slice(4).every(r => !r.line && !r.bingo));
+    assert.deepEqual(revealedRounds({ ...SAMPLE_PLAN, prizeReveal: 'allSecret' }, seen), []);
+    jump(h, { round: 2 }, 'back');
+    assert.deepEqual(revealedRounds(SAMPLE_PLAN, h.show.snapshot().prizes!.revealed), [1, 2, 3, 4]);
   }
 });
 

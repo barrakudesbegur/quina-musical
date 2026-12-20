@@ -1397,6 +1397,8 @@ export interface OnlineScreen {
 
 export interface LinkCloud {
   online: boolean;
+  /** Online presenter consoles, excluding Admin. Unknown on older links. */
+  tablets?: number;
   phones: number | null;
   /** The online projector screens, each once, by number; none while offline. */
   screens: OnlineScreen[];
@@ -1411,6 +1413,7 @@ export interface LinkCloudMessage extends LinkCloud {
 
 export const linkCloudMessage = (s: LinkCloud): LinkCloudMessage => ({
   v: PROTOCOL_VERSION, type: LINK_CLOUD_TYPE, online: s.online, phones: s.online ? s.phones : null, screens: s.online ? s.screens : [],
+  ...(s.online && s.tablets !== undefined ? { tablets: s.tablets } : {}),
   ...(s.online && s.notice ? { notice: { text: s.notice.text } } : {}),
 });
 
@@ -1440,7 +1443,9 @@ export function readLinkCloud(message: unknown): LinkCloud | null {
   if (m.v !== PROTOCOL_VERSION || m.type !== LINK_CLOUD_TYPE || typeof m.online !== 'boolean') return null;
   const phones = Number.isInteger(m.phones) && (m.phones as number) >= 0 && (m.phones as number) <= LINK_CLOUD_PHONES_MAX ? (m.phones as number) : null;
   const notice = m.online ? readPhonesNotice(m.notice) : undefined;
-  return { online: m.online, phones: m.online ? phones : null, screens: m.online ? readOnlineScreens(m.screens) : [], ...(notice ? { notice } : {}) };
+  const tablets = typeof m.tablets === 'number' && Number.isSafeInteger(m.tablets) && m.tablets >= 0 ? m.tablets : undefined;
+  return { online: m.online, phones: m.online ? phones : null, screens: m.online ? readOnlineScreens(m.screens) : [],
+    ...(m.online && tablets !== undefined ? { tablets } : {}), ...(notice ? { notice } : {}) };
 }
 
 /** What the relay's consoles hear of the cloud (`link.cloud`), from what each cloud link on it last said (null: nothing

@@ -206,6 +206,8 @@ export interface CloudCommand {
 export interface CloudConsoles {
   v: ProtocolVersion;
   type: 'cloud.consoles';
+  /** Presenter consoles only. The total also includes Admin. */
+  tablets?: number;
   /** Consoles that said hello. */
   count: number;
   /**

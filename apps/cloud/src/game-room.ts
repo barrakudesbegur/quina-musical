@@ -1028,8 +1028,12 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
   /** The consoles through the cloud, for the link: from the live sockets' attachments, so it survives hibernation. */
   private consolesMessage(closing: WebSocket | null): Omit<CloudConsoles, 'v' | 'nowMs'> {
-    const consoles = this.consoles(closing);
-    return { type: 'cloud.consoles', count: consoles.length, ids: cloudConsoleIds(consoles.map((ws) => (ws.deserializeAttachment() as ConsoleAttachment).clientId)) };
+    const consoles = this.consoles(closing).map(ws => ws.deserializeAttachment() as ConsoleAttachment);
+    return {
+      type: 'cloud.consoles', count: consoles.length,
+      tablets: consoles.filter(c => c.consoleRole === 'tablet').length,
+      ids: cloudConsoleIds(consoles.map(c => c.clientId)),
+    };
   }
 
   /** The merged client list (the laptop's relay plus the cloud's consoles) to every console. */

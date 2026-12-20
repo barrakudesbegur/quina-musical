@@ -315,6 +315,13 @@ test('rounds not revealed yet show locked, with no prize, but keep their winners
   assert.ok(all[7].lines[1].headline.length > 0, "the last round's prizes, before it's introduced");
 });
 
+test('the phone shows every bundle through the jumped-to round, with future prizes still absent', () => {
+  const reveals = revealedRounds(SAMPLE_PLAN, [{ round: 4, by: 'intro' }]);
+  const rounds = prizeRounds(publicPlan(SAMPLE_PLAN, reveals), playing());
+  assert.deepEqual(rounds.filter(r => !r.lockedUntil).map(r => r.number), [1, 2, 3, 4]);
+  for (const r of rounds) assert.equal(r.lines.some(l => l.items.length > 0), r.number <= 4);
+});
+
 test('at the doors round 1 is locked too, until its intro (the user, 7 Dec 2026); the lock says when, naming the round', () => {
   const doors = { ...playing(), scene: 'before' as const };
   const atDoors = prizeRounds(publicPlan(SAMPLE_PLAN, revealedRounds(SAMPLE_PLAN, [])), doors);

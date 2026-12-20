@@ -208,7 +208,9 @@ test("round prize bundles from the plan, in the organizers' order with none high
 
 test('whether phones may see a round\'s prizes: the plan\'s reveal setting over the engine\'s reveals', () => {
   const state = { prizes: { revealed: [{ round: 3, by: 'intro' as const }, { round: 5, by: 'presenters' as const }] } };
-  assert.equal(prizeRevealOf(SAMPLE_PLAN, state, 1), 'secret', 'perRound: round 1 too waits for its intro (the user, 7 Dec 2026)');
+  assert.equal(prizeRevealOf(SAMPLE_PLAN, { prizes: { revealed: [] } }, 1), 'secret');
+  assert.equal(prizeRevealOf(SAMPLE_PLAN, state, 1), 'revealed');
+  assert.equal(prizeRevealOf(SAMPLE_PLAN, state, 2), 'revealed');
   assert.equal(prizeRevealOf(SAMPLE_PLAN, { prizes: { revealed: [{ round: 1, by: 'intro' }] } }, 1), 'revealed');
   assert.equal(prizeRevealOf(SAMPLE_PLAN, state, 3), 'revealed');
   assert.equal(prizeRevealOf(SAMPLE_PLAN, state, 4), 'secret');

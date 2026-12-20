@@ -38,7 +38,7 @@ import { LINK_SILENT_MS, audioClock, failures, kindWord, levelFromDb, stateName,
 import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
-  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, nightRepertoire, outputs, readCloudGames, readCloudStats, readCurrentGame, stepToRun, toUpload,
+  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, consoleCounts, isSetUp, nightRepertoire, outputs, readCloudGames, readCloudStats, readCurrentGame, stepToRun, toUpload,
   type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
@@ -254,6 +254,7 @@ export class Supervisor {
   private showFailures = 0;
   /** Pending while the last restart hasn't worked yet (armStable); null once it has (or with no restart). */
   private stableTimer: NodeJS.Timeout | null = null;
+  private consoleTimer?: NodeJS.Timeout;
   /** The running show's watchdogs (show-watch.ts), from its adoption: its silence and its audio clock's stall; `hung`
    * once it is being stopped for either. */
   private watched: { show: ShowProcess; watch: ShowWatch; stall: StallWatch; hung: boolean } | null = null;
@@ -422,6 +423,7 @@ export class Supervisor {
    */
   async shutdown(reason: 'quit' | 'idle' | 'replaced'): Promise<void> {
     this.closed = true;
+    clearTimeout(this.consoleTimer);
     this.record({ kind: 'app.stopped', reason, life: this.world.life.kind });
     this.server?.broadcast({ type: 'bye', reason });
     // A setup step runs in its own process group: it goes with the supervisor (it resumes from its button).
@@ -1165,6 +1167,7 @@ export class Supervisor {
         });
       }
     }
+    if (which.includes('console')) clearTimeout(this.consoleTimer);
     if (which.includes('console')) add.push({ id: 'console', kind: 'console', title: T.windows.console, url: `http://localhost:${port}/console/`, displayId: null, fullScreen: false });
     this.world.windows = [...this.world.windows.filter((w) => !add.some((a) => a.id === w.id)), ...add];
     this.changed();
@@ -1440,6 +1443,9 @@ export class Supervisor {
     // Cancelled while the show started: it goes too.
     if (!live()) return void this.stopProcesses();
     if (up !== 'up') return this.failStart('show', up);
+    // A LAN console can take up to 5 s to reconnect. Count the rest of
+    // startup towards that interval, without delaying audio or preflight.
+    const consoleCheckAt = Date.now() + 5500;
     this.setStep('show', 'done');
 
     // The output the show opened: the chosen device listed (or the system's), else the start stops here (E7's words).
@@ -1485,6 +1491,7 @@ export class Supervisor {
     this.awake = null;
     // «En marxa fa …» counts from the show's own start, as a supervisor that reattaches to it reads it (D374).
     this.setLife({ kind: 'running', sinceMs: this.show?.ready?.startedAtMs ?? Date.now() }, { why: 'started' });
+    if (!open.includes('console')) this.ensureStartupConsole(consoleCheckAt);
     if (game === 'code' && this.run.code) void this.applyResumeCode(this.run.code);
   }
 
@@ -1574,6 +1581,21 @@ export class Supervisor {
     });
     if (!copied) this.log(`the cloud's Game ${answer.current.gameId} isn't copied: the show continues with what this laptop has`);
     return true;
+  }
+
+  /** Once per successful start. Never reopen a closed console during a show. */
+  private ensureStartupConsole(checkAt: number): void {
+    const show = this.show;
+    const needed = () => {
+      const { local, online } = consoleCounts(this.world.show);
+      return !this.closed && this.show === show && this.world.life.kind === 'running' &&
+        !this.world.windows.some(w => w.kind === 'console') && !local && !online;
+    };
+    if (!needed()) return;
+    clearTimeout(this.consoleTimer);
+    this.consoleTimer = setTimeout(() => {
+      if (needed()) this.openWindows(['console']);
+    }, Math.max(0, checkAt - Date.now())).unref();
   }
 
   /** The windows a start opens: the local screens (a setting), and the Console on this laptop «Sense tauleta». */
@@ -1800,7 +1822,7 @@ export class Supervisor {
     this.spotify?.attach();
     this.relay?.stop();
     this.relay = null;
-    this.world.show = { ...this.world.show, child: 'starting', clients: null, game: null, health: null, resumedAtMs: null };
+    this.world.show = { ...this.world.show, child: 'starting', clients: null, onlineConsoles: undefined, game: null, health: null, resumedAtMs: null };
     this.world.lastGame = null;
     fs.rmSync(this.lastGameFile(), { force: true });
     this.freshPending = true;
@@ -1818,7 +1840,7 @@ export class Supervisor {
   private onRelay(): void {
     const f = this.relay?.facts;
     if (!f) return;
-    this.world.show = { ...this.world.show, clients: f.clients, game: f.game ?? this.world.show.game };
+    this.world.show = { ...this.world.show, clients: f.clients, onlineConsoles: f.onlineConsoles, game: f.game ?? this.world.show.game };
     this.world.remote = f.remote;
     if (f.game) this.keepLastGame();
     // A Spin over: the delays changed during it apply from now (the pages took them at this motion's end).
@@ -1868,7 +1890,7 @@ export class Supervisor {
       this.showFailures += 1;
       this.log(`the show's restart ended before it had run ${this.waits.showStableMs / 1000} s with its audio clock advancing (${this.showFailures})`);
     }
-    this.world.show = { ...this.world.show, clients: null, repertoire: null, resumedAtMs: null, health: null };
+    this.world.show = { ...this.world.show, clients: null, onlineConsoles: undefined, repertoire: null, resumedAtMs: null, health: null };
     if (this.world.calibration) this.world.calibration = { ...this.world.calibration, running: false };
     this.record({ kind: 'show.crashed', why: wasHung ? 'hung' : 'exited', lastLine: rowLine(show.lastLine()), failures: this.showFailures, restarting: this.showFailures < 2 });
     if (this.showFailures >= 2) {
@@ -2059,6 +2081,7 @@ export class Supervisor {
 
   /** Everything a start started, gone (a cancel, a quit while starting). */
   private async stopProcesses(): Promise<void> {
+    clearTimeout(this.consoleTimer);
     const show = this.show;
     const link = this.link;
     this.show = null;

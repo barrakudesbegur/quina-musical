@@ -9,6 +9,7 @@ export interface RelayFacts {
   clients: { role: string; clientId: string }[] | null;
   /** The projector screens on the cloud's /ws/projector (D300), by number, as the link last said; none while it's offline. */
   onlineScreens: number[];
+  onlineConsoles?: number;
   game: ShowGame | null;
   remote: RemoteStatus | null;
 }
@@ -129,7 +130,7 @@ export class RelayClient {
       else if (m.type === 'link.cloud') {
         const cloud = readLinkCloud(m);
         if (!cloud) return;
-        this.facts = { ...this.facts, onlineScreens: cloud.screens.map((s) => s.screen) };
+        this.facts = { ...this.facts, onlineScreens: cloud.screens.map((s) => s.screen), onlineConsoles: cloud.tablets };
       } else {
         const remote = readRemoteStatus(m);
         if (!remote) return;

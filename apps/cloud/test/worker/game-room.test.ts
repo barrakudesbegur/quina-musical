@@ -379,7 +379,7 @@ describe('consoles through the cloud', () => {
     const a = await consoleClient('Tauleta-3f2a');
     expect(await consolesAfter()).toMatchObject({ count: 1, ids: ['cloud:Tauleta-3f2a'] });
     const b = await consoleClient('Mobil_admin-x1y2', 'admin');
-    expect(await consolesAfter()).toMatchObject({ count: 2, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
+    expect(await consolesAfter()).toMatchObject({ count: 2, tablets: 1, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
     const odd = await consoleClient('Tauleta 3'); // not a plain id: listed by count, never by id, and stamps nothing
     const twin = await consoleClient('Tauleta-3f2a'); // the same console twice (two tabs): one id
     expect(await consolesAfter(2)).toMatchObject({ count: 4, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
@@ -398,7 +398,7 @@ describe('consoles through the cloud', () => {
     // Hibernation: the list comes from the sockets' attachments, so a link reconnecting after it still hears it.
     await evictDurableObject(roomOf(env)); // memory gone, hibernated WebSockets kept
     const again = await laptop(null);
-    expect(again.greeting[0]).toMatchObject({ type: 'cloud.consoles', count: 4, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
+    expect(again.greeting[0]).toMatchObject({ type: 'cloud.consoles', count: 4, tablets: 3, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
     const order = (list: unknown) => (list as { ids: string[] }).ids;
     await hangUp(b);
     const afterClose = (await again.client.until(isType('cloud.consoles'), 'cloud.consoles after a close')).at(-1);

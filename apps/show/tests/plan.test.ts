@@ -130,7 +130,8 @@ test('phones see a locked round\'s skeleton only, never its prizes nor how many;
   assert.ok(!JSON.stringify(pub.rounds[1]).includes('Pernil'));
   assert.equal(pub.title, 'Quina Quina 3');
   // Announced (roundIntro) or revealed by the presenters.
-  assert.deepEqual(revealedRounds(r.plan, [{ round: 2, by: 'intro' }]), [2]);
+  assert.deepEqual(revealedRounds(r.plan, [{ round: 2, by: 'intro' }]), [1, 2]);
+  assert.deepEqual(revealedRounds(r.plan, [{ round: 2, by: 'presenters' }]), [2]);
   assert.deepEqual(revealedRounds(r.plan, [{ round: 1, by: 'intro' }, { round: 2, by: 'presenters' }]), [1, 2]);
   // All secret: only what the presenters reveal, and round 1 is no exception.
   const secret = { ...r.plan, prizeReveal: 'allSecret' as const };

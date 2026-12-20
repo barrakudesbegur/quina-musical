@@ -1771,6 +1771,9 @@ export class Show {
       startedAtMs: this.round.startedAtMs, targetEndMs: this.round.targetEndMs, settings: this.journalSettings(),
       shuffleSeed: this.shuffleSeed, shuffleAttempts: this.shuffleAttempts, drumSeed: this.drumSeed, position, lineConfirmedFrom: lineFrom,
     }, nowMs);
+    // A jump directly into play or a manual recovery bypasses roundIntro.
+    // Reuse its reveal so a replay and the cloud see the same progress.
+    this.revealPrizes(number, 'intro');
     // The journal entry puts the Game in `play` from now (also from `play`: a test jump); the projector hears of a change.
     const previous = this.scene;
     this.scene = 'play';

@@ -113,6 +113,7 @@ export interface ShowFacts {
   repertoire: string | null;
   /** Who is on the relay (`relay.clients`, the supervisor itself left out), or null when unknown. */
   clients: { role: string; clientId: string }[] | null;
+  onlineConsoles?: number;
   game: ShowGame | null;
   /** The relay's pairing token (the tablet's Console address carries it). */
   token: string | null;
@@ -410,3 +411,12 @@ export const isSetUp = (setup: SetupFacts): boolean => REQUIRED_STEPS.every((s) 
 /** A step «Prepara aquest portàtil» still has to run: not done, or (the plan) with images still to fetch. */
 export const stepToRun = (setup: SetupFacts, id: AppSetupStepId): boolean =>
   !setup[id].done || (id === 'plan' && setup.plan.imagesMissing + setup.plan.jxlMissing > 0);
+
+// Local Admin and the supervisor also use the relay. Neither can replace a
+// presenter console. Older links only supply the combined remote count.
+export function consoleCounts(show: Pick<ShowFacts, 'clients' | 'onlineConsoles'>) {
+  const clients = show.clients ?? [];
+  const local = clients.filter(c => c.role === 'tablet').length;
+  const online = show.onlineConsoles ?? clients.filter(c => c.role === 'console').length;
+  return { local, online };
+}
