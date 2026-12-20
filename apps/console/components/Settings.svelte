@@ -44,7 +44,7 @@
   const status = $derived(player.view);
   const attention = getAttention();
   const local = $derived(status?.phase === 'local' && !player.switching);
-  const step = $derived(snap?.soundTest?.kind);
+  const step = $derived(model.online ? snap?.soundTest?.kind : undefined);
 
   const auto = $derived(autoSoundsNow(snap?.game));
   const links = $derived(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus, model.cloud));
@@ -118,6 +118,7 @@
 
 {#snippet ledger()}
   <CardsAdd
+    issue={attention.sold}
     inPlay={snap?.cards.inPlay ?? ''}
     count={snap?.cards.inPlayCount ?? 0}
     rules={{ known: model.padRules.known, max: CONSOLE.cardMax }}
@@ -412,7 +413,8 @@
 <div class="desk" data-mode={layout} data-current={phone ? current : undefined}>
   {@render alert()}
   {#if step && body}
-    <SoundCheck bind:this={check} {body} {step} {auto} />
+    <SoundCheck bind:this={check} {body} {step} {auto} enabled={model.can('soundTest')}
+      onkind={(kind) => model.act('soundTest', { kind })} />
   {/if}
   {#if phone}
     <nav data-anim="section" class="phone-jumps" aria-label="Seccions dels ajustos" bind:this={nav}>
@@ -424,15 +426,16 @@
     </nav>
   {/if}
   <div class="content workarea" bind:this={body} onscroll={mark} tabindex="-1" role="region" aria-label="Controls">
+    {@render rehearsal()}
     {#if phone}
       <div class="stacked">
-        {@render rehearsal()}{@render ledger()}{@render game()}{@render notice()}
+        {@render ledger()}{@render game()}{@render notice()}
         {@render soundcheck()}{@render music()}{@render sounds()}
         {@render interventions()}
         {@render remote()}{@render device()}{@render equipment()}
       </div>
     {:else}
-      {@render rehearsal()}{@render soundcheck()}
+      {@render soundcheck()}
       <div class="rack" data-cols={cols}>
         <div class="stacked playbank">
           {@render ledger()}{@render game()}{@render interventions()}

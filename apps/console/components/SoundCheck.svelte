@@ -1,20 +1,23 @@
 <!-- A persistent transport, not a dismissible menu. It never steals focus from a level control.
      Off screen, the transport docks at the edge facing the active channel. -->
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, onMount } from 'svelte';
   import { prefersReducedMotion } from 'svelte/motion';
   import type { AutoSounds, SoundTestKind } from '@quina/protocol';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
-  import { getConsole } from '../context.ts';
   import { soundTestPlace, soundTestAutoOff } from '../logic/sound-test.ts';
   import { S } from '../strings.ts';
 
-  let { body, step, auto }: { body: HTMLElement; step: SoundTestKind; auto: AutoSounds } = $props();
-  const model = getConsole();
+  let { body, step, auto, enabled, onkind }: {
+    body: HTMLElement;
+    step: SoundTestKind;
+    auto: Readonly<AutoSounds>;
+    enabled: boolean;
+    onkind: (step: SoundTestKind | null) => void;
+  } = $props();
   const place = $derived(soundTestPlace(step));
   const muted = $derived(soundTestAutoOff(step, auto));
-  const enabled = $derived(model.can('soundTest'));
   let frame: HTMLDivElement, marker: HTMLDivElement, panel: HTMLDivElement;
   let docked = $state(false);
   let row: HTMLElement | null = null;
@@ -39,9 +42,15 @@
     const h = panel.offsetHeight, w = panel.offsetWidth;
     const top = rect.top - view.top, bottom = rect.bottom - view.top;
     const x = Math.max(6, Math.min(view.width - w - 6, rect.left - view.left + (rect.width - w) / 2));
-    const above = bottom + h + 18 > view.height && top >= h + 18;
+    const focus = document.activeElement;
+    const active = focus && body.contains(focus) && focus.matches(':focus-visible') ? focus.getBoundingClientRect() : null;
+    const coversFocus = active && active.left < view.left + x + w && active.right > view.left + x &&
+      active.bottom > rect.bottom + 8 && active.top < rect.bottom + h + 16;
+    const above = (coversFocus || bottom + h + 18 > view.height) && top >= h + 18;
     const outside = top < -1 || bottom > view.height + 1;
-    const y = outside ? (top < 0 ? 6 : view.height - h - 8) : above ? top - h - 14 : bottom + 12;
+    let y = outside ? (top < 0 ? 6 : view.height - h - 8) : above ? top - h - 14 : bottom + 12;
+    if (active && outside && active.bottom > view.top + y && active.top < view.top + y + h)
+      y = active.top < view.top + view.height / 2 ? view.height - h - 8 : 6;
     docked = outside;
     frame.style.top = body.offsetTop + 'px';
     marker.style.width = rect.width + 16 + 'px';
@@ -57,13 +66,24 @@
   export function reveal() {
     if (!row) return;
     const r = row.getBoundingClientRect(), view = body.getBoundingClientRect();
-    if (r.top < view.top + 6 || r.bottom > view.bottom - 6)
-      row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: prefersReducedMotion.current ? 'instant' : 'smooth' });
+    if (r.top < view.top + 6 || r.bottom > view.bottom - 6 || view.height < 210)
+      row.scrollIntoView({ block: view.height < 210 ? 'start' : 'center', inline: 'nearest', behavior: prefersReducedMotion.current ? 'instant' : 'smooth' });
   }
+  onMount(() => {
+    if (document.activeElement === document.body || !document.activeElement)
+      panel.querySelector<HTMLButtonElement>('.step-index')?.focus({ preventScroll: true });
+    body.addEventListener('focusin', follow);
+    return () => body.removeEventListener('focusin', follow);
+  });
+
   $effect(() => {
     const name = step, scroller = body;
     let active = true;
-    const watch = new ResizeObserver(follow);
+    let first = true;
+    const watch = new ResizeObserver(() => {
+      if (!first) follow();
+      first = false;
+    });
     // The rack is rearranged across tablet breakpoints. Observe the actual row in its new column.
     const tree = new MutationObserver(() => {
       if (row?.isConnected) return;
@@ -77,20 +97,12 @@
       if (!row) return;
       position(true);
       reveal();
-      let first = true;
-      const resize = new ResizeObserver(() => {
-        if (!first) follow();
-        first = false;
-      });
-      observed = resize;
-      for (const el of [scroller, row, panel, ...scroller.querySelectorAll('.block')]) resize.observe(el);
+      for (const el of [scroller, row, panel, ...scroller.querySelectorAll('.block')]) watch.observe(el);
       tree.observe(scroller, { childList: true, subtree: true });
       scroller.addEventListener('scroll', follow, { passive: true });
     });
-    let observed: ResizeObserver | undefined;
     return () => {
       active = false;
-      observed?.disconnect();
       watch.disconnect();
       tree.disconnect();
       scroller.removeEventListener('scroll', follow);
@@ -99,7 +111,7 @@
   });
 
   function select(kind: SoundTestKind | null) {
-    if (kind) model.act('soundTest', { kind });
+    if (kind) onkind(kind);
   }
 </script>
 
@@ -114,7 +126,7 @@
       </button>
       <IconButton icon="chevron-left" size="s" color="snow" label="Anterior" disabled={!enabled || !place?.prev} onclick={() => select(place?.prev ?? null)} />
       <IconButton icon="chevron-right" size="s" color="gold" label="Següent" disabled={!enabled || !place?.next} onclick={() => select(place?.next ?? null)} />
-      <MiniButton color="red" size="s" label="Atura" icon="stop" disabled={!enabled} onclick={() => model.act('soundTest', { kind: null })} />
+      <MiniButton color="red" size="s" label="Atura" icon="stop" disabled={!enabled} onclick={() => onkind(null)} />
     </div>
     {#if docked || muted}<span class="transport-note">{S.volumes.keys[step].label}{muted ? ' · Automàtic apagat' : ''}</span>{/if}
   </div>

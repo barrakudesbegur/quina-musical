@@ -100,6 +100,20 @@
     style="--progress: {hold.progress}"
     aria-describedby="{uid}-how"
     {...hold.handlers}
+    onpointerdown={(e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      if (e.pointerType === 'mouse' && e.currentTarget === document.activeElement) e.preventDefault();
+      hold.handlers.onpointerdown(e);
+    }}
+    onpointermove={(e) => {
+      if (!e.isPrimary || hold.state.phase !== 'pressing') return;
+      const r = e.currentTarget.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+        hold.handlers.onpointercancel();
+    }}
+    onlostpointercapture={() => {
+      if (hold.state.phase === 'pressing') hold.handlers.onpointercancel();
+    }}
     {@attach hold.attach}
   >
     {#if tag}<span class="long-press__tag">{tag}</span>{/if}

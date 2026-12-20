@@ -98,8 +98,8 @@
        <IconButton icon="book-open" label="Guió de la nit" tooltip color="snow" class="open-script" data-testid="script-open" aria-haspopup="dialog" onclick={onscript}/>
        <IconButton icon="trophy" label="Guanyadors" tooltip color="snow" class="open-prizes" aria-haspopup="dialog" onclick={onprize}/>
        <div class="settings-shortcut">
-       <IconButton aria-describedby={attention.count || snap?.soundTest ? 'pending-settings' : undefined} icon="cog" label={menuOpen?'Tanca els ajustos':'Ajustos'} tooltip color="navy" aria-haspopup="dialog" class="header__menu" aria-expanded={menuOpen} aria-controls="show-settings" onclick={onmenu}/>
-       {#if snap?.soundTest}
+       <IconButton aria-describedby={attention.count || (model.online && snap?.soundTest) ? 'pending-settings' : undefined} icon="cog" label={menuOpen?'Tanca els ajustos':'Ajustos'} tooltip color="navy" aria-haspopup="dialog" class="header__menu" aria-expanded={menuOpen} aria-controls="show-settings" onclick={onmenu}/>
+       {#if model.online && snap?.soundTest}
          <span class="settings-count" id="pending-settings"><Icon name="sound" /><span class="visually-hidden">Prova de so en curs</span></span>
        {:else if attention.count}
          <span id="pending-settings" class="settings-count">

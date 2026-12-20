@@ -21,6 +21,11 @@
   touch-action: none;
 }
 
+/* A scroll that starts on a settings row must cancel the hold. */
+.long-press__button[data-layout='row'] {
+  touch-action: pan-y;
+}
+
 /* The fill and the percentage sit on the piece, not the words' box; the fill paints under the words. */
 .long-press__button > .button__piece {
   isolation: isolate;

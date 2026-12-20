@@ -14,10 +14,11 @@
 
   import SectionTitle from './SectionTitle.svelte';
   import Reminder from './Reminder.svelte';
-  import { getAttention } from '../attention.svelte.ts';
+  import type { Reminder as ReminderState } from '../attention.svelte.ts';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import { parseCardRanges, formatCardRanges } from '@quina/protocol';
   interface Props {
+    issue?: ReminderState;
     special?: (id: number) => boolean;
     code?: string | null;
     saved?: boolean;
@@ -40,6 +41,7 @@
   }
 
   let {
+    issue,
     special = () => false,
     code,
     saved,
@@ -58,7 +60,6 @@
     const ids = parseCardRanges(inPlay);
     return [ids.filter((id) => !special(id)), ids.filter((id) => special(id))];
   });
-  const attention = getAttention();
 
   /** The typing is over (the field left, or a button pressed): only then a problem shows, in red (modern-web-guidance
    *  validate-input-after-interaction: «400-» is on its way to a range, not a mistake). */
@@ -153,7 +154,7 @@
         label={count + ' en joc'}
       />{/key}
   </div>
-  <Reminder issue={attention.sold} title={count === 0 ? 'Cap cartró en joc' : 'Cap cartró vàlid per a aquesta ronda'} />
+  {#if issue}<Reminder {issue} title={count === 0 ? 'Cap cartró en joc' : 'Cap cartró vàlid per a aquesta ronda'} />{/if}
   <div class="ranges">
     {#each list as group, i}<span>{i ? 'Especials' : 'Normals'} <b>{group.length ? formatCardRanges(group) : '—'}</b></span>{/each}
   </div>

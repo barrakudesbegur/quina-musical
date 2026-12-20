@@ -126,7 +126,7 @@
   .desk .audition > span {color:var(--sub);font-size:14px;text-wrap:pretty;}
   .desk .audition .mini-button {margin-inline-start:auto;flex:none;}
   .desk .audition + .rack .stacked > .block:first-child {padding-top:var(--space)}
-  .desk .stacked > .audition, .console .desk .stacked > .rehearsal {
+  .desk .stacked > .audition {
     margin-inline:calc(-1 * var(--pad));
   }
   .desk .stacked > .audition {border-top: var(--fine);}
@@ -234,6 +234,11 @@
     .rehearsal-actions .picked-round {grid-row:1;grid-column:1/-1;}
     .rehearsal-seek {grid-row:2}
     .rehearsal-head .rounds {grid-template-columns:repeat(6, minmax(0,1fr))}
+  }
+  @media (max-height:520px) {
+    .desk:has(.check-frame) :is(.phone-jumps, .attention-strip) {display:none}
+    .desk:has(.check-frame) .workarea {scroll-padding-block:10px;}
+    .transport {padding:4px 6px 6px}
   }
   @media (max-width:699px) {
     .desk .audition > span {display:none;}

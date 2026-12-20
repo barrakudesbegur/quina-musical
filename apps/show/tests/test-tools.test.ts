@@ -486,7 +486,12 @@ test('a rehearsal shortcut prepares the real claim pad for a completed row or ca
 
 test('a rehearsal slider predicts the actual phases, including when two consoles use the same request ID', () => {
   for (const round of [1, 5, 7]) {
-    const h = night({ doors: true, plan: true });
+    const cards = allCards.slice(0, 40).map((card, i) => ({
+      id: i + 1, type: i < 20 ? 'normal' : 'especial', sides: [1, 2].map(side => ({ side, lines: card.lines })),
+    }));
+    const h = setup({ seed: 7, cards, cardTypes: TYPES, songs: TWO_POOLS, cardsInPlay: '1-40', shuffled: false });
+    h.send('unlock');
+    h.show.setPlan(PLAN);
     const preview = (from: string) => {
       const out = h.dispatch({ ...makeCommand('testPreview', { round }), reqId: 'same', from });
       const reply = find(out, 'emit')?.message;

@@ -28,10 +28,6 @@
   .desk .fader:not(.tall) {
     container-type: inline-size;
   }
-  .desk .fader.playing {
-    background: color-mix(in srgb, var(--gold) 25%, var(--paper));
-    border-radius: 8px;
-  }
   .desk .fader .slider {
     --slider-step: 32px;
     --slider-gap: 6px;
@@ -285,8 +281,6 @@
       grid-template-columns: 1fr auto;
     }
   }
-  @media (prefers-reduced-motion: no-preference) {
-  }
   .desk {
     --row: 44px;
     --pad: clamp(13px, 1.3vw, 22px);
@@ -345,15 +339,6 @@
 
   .desk .block:has(.slider) {
     padding-bottom: calc(var(--space) - 6px);
-  }
-  .desk .test {
-    padding: 12px 18px;
-    background: var(--light);
-  }
-  .desk .flow {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
   }
   .desk :is(p, label, summary, b, small, span) {
     overflow-wrap: anywhere;
@@ -648,12 +633,6 @@
     color: var(--ink);
     --long-press-ink: var(--ink);
   }
-  .desk .test .hrow {
-    flex-wrap: wrap;
-  }
-  .desk .test .fader {
-    flex: 1;
-  }
   .desk .alert,
   .desk .toastmsg {
     font-weight: 900;
@@ -684,12 +663,6 @@
     color: white;
     z-index: 4;
     pointer-events: none;
-  }
-  @container (max-width:520px) {
-    .desk .test .fader {
-      order: -1;
-      flex: 0 0 100%;
-    }
   }
   @container (max-width:310px) {
     .desk .ledger :is(.qty, .textkey, .key),
@@ -895,8 +868,6 @@
     .desk .inline-toggle.switch {
       min-height: 33px;
     }
-  }
-  @media (max-width: 699px) {
   }
   .console .refbook {
     --dialog-pad: 0;
@@ -1261,17 +1232,6 @@
     .desk .phone-jumps {
       padding-top: 0;
     }
-    .desk .stacked .test {
-      padding: var(--space) 0;
-      background: transparent;
-      border-bottom: 0;
-    }
-    .desk .test:not(.testing) .tool {
-      flex: 1 0 auto;
-    }
-    .desk .test:not(.testing) .hrow {
-      row-gap: 12px;
-    }
 
     .desk .phone-jumps button {
       min-height: 44px;
@@ -1311,20 +1271,6 @@
   }
   .desk .equip .helpkey {
     margin-top: 7px;
-  }
-  .desk .test.testing h2 {
-    font-size: 20px;
-  }
-  .desk .test-progress {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 2px 6px;
-  }
-  .desk .test-progress button {
-    min-height: 40px;
-    padding-inline: 8px;
   }
 }
 @layer app {
@@ -1522,61 +1468,6 @@
   .desk .rack .network:first-child {
     padding-top: 0;
   }
-  .desk .flow {
-    padding: 12px 18px;
-    background: color-mix(in srgb, var(--gold) 9%, var(--paper));
-  }
-  .desk .flow > label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .desk .flow > label select {
-    max-width: 100%;
-  }
-  .desk .flow > .hrow > .tool {
-    flex: 1;
-    justify-content: center;
-  }
-  .desk .flow > .tool {
-    justify-content: center;
-  }
-  @media (min-width: 945px) {
-    .desk .flow {
-      display: grid;
-      grid-template-columns: 1.1fr 1.4fr 1.2fr 1.4fr 1.2fr;
-      align-items: center;
-      gap: 10px 16px;
-    }
-    .desk .flow h2 {
-      grid-area: 1/1;
-    }
-    .desk .flow > label {
-      grid-area: 1/2;
-    }
-    .desk .flow > .hrow {
-      grid-area: 2/2;
-    }
-    .desk .flow > p {
-      grid-area: 2/1;
-      margin: 0;
-    }
-    .desk .flow > .tool:first-of-type {
-      grid-area: 1/3;
-    }
-    .desk .flow > .slider {
-      grid-area: 1/4/3/5;
-    }
-    .desk .flow > .long-press {
-      grid-area: 1/5/3/6;
-    }
-    .desk .flow > .tool:last-of-type {
-      grid-area: 2/3;
-    }
-    .desk .flow > b {
-      grid-column: 1/-1;
-    }
-  }
   @media (min-width: 945px) and (max-width: 1239px) {
     .desk .rack .utilities > .block,
     .desk .rack .network .device {
@@ -1614,11 +1505,6 @@
     .desk .phone-jumps button > .icon {
       height: 19px;
       width: 19px;
-    }
-    .desk .flow {
-      padding-inline: 0;
-      background: none;
-      border: 0;
     }
     .desk .stacked {
       padding-bottom: max(22px, calc(100dvh - 775px), env(safe-area-inset-bottom));
@@ -1768,10 +1654,6 @@
   .desk .rack[data-cols='3'] .remote {
     padding-bottom: 22px;
   }
-  .desk .test + .rack .stacked > .block:first-child,
-  .desk .flow + .rack .stacked > .block:first-child {
-    padding-top: var(--space);
-  }
 
   .console .desk[data-current] .stacked .block h2,
   .console .desk[data-current] .equip .connections {
@@ -1780,62 +1662,8 @@
   .desk .rack .levelbank .remote {
     margin-top: 0;
   }
-  .desk .flow .long-press__button {
-    --button-min-height: 55px;
-  }
-  .console .desk .test .fader {
-    padding-inline: 6px;
-  }
 }
 @layer app {
-  .desk .flow .round-choice {
-    position: relative;
-  }
-  .desk .flow .slider {
-    min-width: 0;
-  }
-  .desk .flow .round-choice select::picker(select) {
-    max-height: min(65dvh, 480px);
-  }
-  .desk .flow .round-choice select option {
-    min-height: 40px;
-  }
-  @media (min-width: 700px) and (max-width: 944px) {
-    .desk .flow {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      align-items: center;
-      gap: 8px 14px;
-    }
-    .desk .flow h2 {
-      grid-area: 1/1;
-    }
-    .desk .flow > label {
-      grid-area: 1/2;
-    }
-    .desk .flow > .hrow {
-      grid-area: 2/2;
-    }
-    .desk .flow > p {
-      grid-area: 2/1;
-      margin: 0;
-    }
-    .desk .flow > .tool:first-of-type {
-      grid-area: 3/1;
-    }
-    .desk .flow > .slider {
-      grid-area: 1/3/3/4;
-    }
-    .desk .flow > .long-press {
-      grid-area: 3/3;
-    }
-    .desk .flow > .tool:last-of-type {
-      grid-area: 3/2;
-    }
-    .desk .flow > b {
-      grid-column: 1/-1;
-    }
-  }
 }
 @layer app {
   .console .remote-feedback {
@@ -2008,8 +1836,7 @@
   }
   .desk .text-field__clear .icon,
   .choice-trigger > button > .icon,
-  .select-face > .icon:last-child,
-  .round-choice > .icon {
+  .select-face > .icon:last-child {
     rotate: 90deg;
   }
   .desk .theme-options {
@@ -2026,25 +1853,6 @@
     --mini-icon: 16px;
     --mini-gap: 4px;
     --mini-label: 13.5px;
-  }
-  .desk .flow .mini-button {
-    --mini-height: 42px;
-  }
-  .desk .flow .round-choice {
-    position: relative;
-  }
-  .desk .flow .round-choice .icon {
-    pointer-events: none;
-    position: absolute;
-    right: 10px;
-    color: var(--ink);
-    height: 17px;
-    width: 17px;
-  }
-  .desk .flow .round-choice select {
-    min-width: 0;
-    flex: 1;
-    padding-right: 27px;
   }
   .desk .game .choices {
     gap: 10px;
@@ -2063,8 +1871,7 @@
     width: 18px;
     height: 18px;
   }
-  .desk .choice-trigger,
-  .desk .round-choice select {
+  .desk .choice-trigger {
     appearance: none;
     box-sizing: border-box;
     width: 100%;
@@ -2121,19 +1928,18 @@
     flex: 1;
   }
   @supports (appearance: base-select) and selector(::picker(select)) {
-    .desk :is(.music-choice, .round-choice) select,
-    .desk :is(.music-choice, .round-choice) select::picker(select) {
+    .desk .music-choice select, .desk .music-choice select::picker(select) {
       appearance: base-select;
     }
-    .desk :is(.music-choice, .round-choice) select::picker-icon {
+    .desk .music-choice select::picker-icon {
       display: none;
     }
-    .desk :is(.music-choice, .round-choice) option::checkmark {
+    .desk .music-choice option::checkmark {
       order: 1;
       margin-left: auto;
       font-size: 18px;
     }
-    .desk :is(.music-choice, .round-choice) select::picker(select) {
+    .desk .music-choice select::picker(select) {
       min-width: 220px;
       background: var(--paper);
       color: var(--fg);
@@ -2168,8 +1974,7 @@
   .console .choice-pop.name-picker {
     width: min(324px, 100dvw - 20px);
   }
-  .desk :is(.music-choice, .round-choice) option,
-  .console .choice-pop button {
+  .desk .music-choice option, .console .choice-pop button {
     display: flex;
     gap: 8px;
     align-items: center;
@@ -2193,12 +1998,11 @@
   .console .choice-pop button > :last-child:not(:first-child) {
     margin-left: auto;
   }
-  .console .choice-pop button:is(:hover, :focus-visible),
-  .desk :is(.music-choice, .round-choice) option:is(:hover, :focus-visible) {
+  .console .choice-pop button:is(:hover, :focus-visible), .desk .music-choice option:is(:hover, :focus-visible) {
     background: var(--color-chip);
   }
   .console .choice-pop button[aria-pressed='true'],
-  .desk :is(.music-choice, .round-choice) option:checked {
+  .desk .music-choice option:checked {
     box-shadow: inset 0 -3px 0 var(--color-gold-edge);
     background: var(--gold);
     color: var(--ink);
@@ -3207,7 +3011,7 @@
   .console[data-theme='dark'] .refbook .dialog__title > .icon {
     color: var(--section-light, var(--gold));
   }
-  .desk .block:is([data-tone='0'], .test) {
+  .desk .block[data-tone='0'] {
     --section-ink: #ac4100;
     --section-light: #ffa956;
   }
@@ -3281,8 +3085,7 @@
     }
   }
 
-  .console .desk .music-choice .choice-trigger,
-  .console .desk .round-choice select {
+  .console .desk .music-choice .choice-trigger {
     border: 0;
     box-shadow: none;
     translate: none;
@@ -3290,9 +3093,6 @@
     padding-inline: 11px;
     background: var(--color-chip);
     min-height: var(--key-size);
-  }
-  .console .desk .round-choice select {
-    padding-inline-end: 30px;
   }
   .console .desk .game .choices {
     gap: 7px;
@@ -3553,11 +3353,6 @@
       11px 0 var(--tint);
     pointer-events: none;
     z-index: -1;
-  }
-  .console .desk .test .fader[data-ch='master']::before {
-    box-shadow:
-      -4px 0 var(--tint),
-      4px 0 var(--tint);
   }
   .console .slider__step {
     touch-action: none;
@@ -3858,20 +3653,16 @@
       .open-names,
       .choice-trigger > button,
       .choice-pop button,
-      .fx-pop .sound-pad__cell,
-      .round-choice select,
-      .round-choice select > button
+      .fx-pop .sound-pad__cell
     ),
-  .console
+      .console
     :is(
       .fxkey,
       .choice-trigger,
       .open-names,
       .choice-trigger > button,
       .choice-pop button,
-      .fx-pop .sound-pad__cell,
-      .round-choice select,
-      .round-choice select > button
+      .fx-pop .sound-pad__cell
     ):active:not(:disabled) {
     /* Prevent CSS minification from composing identity transforms into a containing block. */
     transform: var(--picker-transform, none);
@@ -3996,19 +3787,19 @@
     }
   }
   @supports (appearance: base-select) and selector(::picker(select)) {
-    .console .desk :is(.music-choice, .round-choice) select::picker(select) {
+    .console .desk .music-choice select::picker(select) {
       opacity: 0;
       transform-origin: 50% calc(9px + var(--picked, 0.5) * (100% - 18px));
       transform: var(--choice-from);
       transition: var(--choice-out);
     }
-    .console .desk :is(.music-choice, .round-choice) select:open::picker(select) {
+    .console .desk .music-choice select:open::picker(select) {
       opacity: 1;
       transform: none;
       transition: var(--choice-in);
     }
     @starting-style {
-      .console .desk :is(.music-choice, .round-choice) select:open::picker(select) {
+      .console .desk .music-choice select:open::picker(select) {
         opacity: 0;
         transform: var(--choice-from);
       }
@@ -4016,8 +3807,7 @@
   }
   .console .desk .choice-trigger:is(:open) > button > .icon,
   .console .desk .select-face:has(+ :popover-open) > .icon:last-child,
-  .console .desk .device-name:has(:popover-open) .open-names .icon,
-  .console .round-choice:has(select:is(:open)) > .icon {
+  .console .desk .device-name:has(:popover-open) .open-names .icon {
     rotate: 270deg;
   }
   .console .desk .choice-trigger:is(:open, :active),
@@ -4064,8 +3854,7 @@
   @media (prefers-reduced-motion: no-preference) {
     .console .desk .choice-trigger > button > .icon,
     .console .desk .select-face > .icon:last-child,
-    .console .desk .open-names .icon,
-    .console .round-choice > .icon {
+    .console .desk .open-names .icon {
       transition: rotate var(--dur-picker) var(--ease-out);
     }
     .console .desk :is(.helpkey, .slider__step),
@@ -4106,7 +3895,6 @@
     .console [data-anim='notice'],
     .console .sent,
     .console .desk .alert,
-    .console .desk .test-progress,
     .console .desk .ledger .cards-hint:not(:empty) {
       animation: review-appear var(--dur-notice) var(--ease-out);
     }

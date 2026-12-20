@@ -117,14 +117,12 @@
     {@render cell('disabled (offline): all on, the default', a2)}
   </div>
 
-  <h3>D229 · «Prova de so» (the menu, above the volume sliders)</h3>
+  <h3>D229 · «Prova de so»</h3>
   <div class="ds-gallery__grid ds-console-menu__full">
-    {#snippet t1()}<SoundTest {kind} enabled {volumes} volumesEnabled onkind={(k) => (kind = k)} onvolume={(key, percent) => (volumes = { ...volumes, [key]: percent })} />{/snippet}
-    {@render cell(kind ? 'playing: «Sona ara · N de 16», what plays, ‹ Anterior · its slider · Següent ›, Atura (the speaker breathes)' : 'idle: «Comença la prova»', t1)}
+    {#snippet t1()}<SoundTest {kind} enabled {volumes} volumesEnabled autoSounds={sounds} onkind={(k) => (kind = k)} onvolume={(key, percent) => (volumes = { ...volumes, [key]: percent })} />{/snippet}
+    {@render cell('Tap a channel name or use the arrows. The highlight follows the active slider. The gallery is silent.', t1)}
     {#snippet t2()}<SoundTest kind={null} enabled={false} {volumes} volumesEnabled={false} onkind={() => {}} onvolume={() => {}} />{/snippet}
-    {@render cell('unavailable: only before the first round, with nothing playing', t2)}
-    {#snippet t3()}<SoundTest kind="ticks" enabled {volumes} volumesEnabled autoSounds={sounds} onkind={() => {}} onvolume={() => {}} />{/snippet}
-    {@render cell('the last kind, «Bombo»: «Següent» disabled (the test doesn’t wrap). Its automatic sound, «Tics del bombo», is off above: the test plays it anyway, and the step says «apagat a Sons automàtics» (an orange note, NOTICES.autoSoundOff)', t3)}
+    {@render cell('No connection to the show', t2)}
   </div>
 
   <h3>D234 · «Cartrons venuts» (the menu, under «La nit»; `addCardsInPlay`, the engine merges; «Treu»: `removeCardsInPlay`)</h3>
@@ -160,23 +158,23 @@
     again hides the note.
   </p>
   <div class="ds-gallery__grid ds-console-menu__settings">
-    {#snippet n1()}<div class="desk"><PhonesNotice now={noticeNow} sent={noticeSent} status={liveStatus} onsend={cloudNotice} /></div>{/snippet}
+    {#snippet n1()}<div class="desk"><PhonesNotice canPublish now={noticeNow} sent={noticeSent} status={liveStatus} onsend={cloudNotice} /></div>{/snippet}
     {@render cell('live: type and «Publica», then «Treu»: the cloud answers 600 ms later', n1)}
-    {#snippet n2()}<div class="desk"><PhonesNotice now={{ text: null }} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
+    {#snippet n2()}<div class="desk"><PhonesNotice canPublish now={{ text: null }} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
     {@render cell('none up: an empty field, «Publica» off until something is typed, «Treu» off', n2)}
-    {#snippet n3()}<div class="desk"><PhonesNotice now={UP} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
+    {#snippet n3()}<div class="desk"><PhonesNotice canPublish now={UP} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
     {@render cell('one up: shown as the phones have it; the field starts from it («Publica» on once it’s changed)', n3)}
-    {#snippet n4()}<div class="desk"><PhonesNotice now={{ text: null }} sent={at(false, UP.text)} status="sending" onsend={() => false} /></div>{/snippet}
+    {#snippet n4()}<div class="desk"><PhonesNotice canPublish now={{ text: null }} sent={at(false, UP.text)} status="sending" onsend={() => false} /></div>{/snippet}
     {@render cell('sending: both buttons off, «S’està publicant…» (only shown, not read)', n4)}
-    {#snippet n5()}<div class="desk"><PhonesNotice now={UP} sent={at(true, UP.text)} status="done" onsend={() => false} /></div>{/snippet}
+    {#snippet n5()}<div class="desk"><PhonesNotice canPublish now={UP} sent={at(true, UP.text)} status="done" onsend={() => false} /></div>{/snippet}
     {@render cell('published: the cloud’s answer brought it back (a green note)', n5)}
-    {#snippet n6()}<div class="desk"><PhonesNotice now={{ text: null }} sent={at(true, null)} status="done" onsend={() => false} /></div>{/snippet}
+    {#snippet n6()}<div class="desk"><PhonesNotice canPublish now={{ text: null }} sent={at(true, null)} status="done" onsend={() => false} /></div>{/snippet}
     {@render cell('taken away («Treu»): a green note (in use, the field keeps the text it had, ready to publish again)', n6)}
-    {#snippet n7()}<div class="desk"><PhonesNotice now={{ text: null }} sent={at(false, UP.text)} status="failed" onsend={() => false} /></div>{/snippet}
+    {#snippet n7()}<div class="desk"><PhonesNotice canPublish now={{ text: null }} sent={at(false, UP.text)} status="failed" onsend={() => false} /></div>{/snippet}
     {@render cell('failed: no answer in time (a lost message, the cloud or the laptop’s link gone): a red note, try again', n7)}
     {#snippet n8()}<div class="desk"><PhonesNotice now={null} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
     {@render cell('unknown: the cloud doesn’t answer (on the laptop’s network: its link offline): an orange note, both buttons off', n8)}
-    {#snippet n9()}<div class="desk"><PhonesNotice now={LONG} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
+    {#snippet n9()}<div class="desk"><PhonesNotice canPublish now={LONG} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
     {@render cell('the longest: 200 characters, the cloud’s limit (the field takes no more)', n9)}
   </div>
 
