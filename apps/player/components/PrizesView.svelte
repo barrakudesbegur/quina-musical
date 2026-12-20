@@ -100,7 +100,7 @@
           {#if page.financialSponsors.length}
             <div class="prizes__sponsors">
               <TitleRule class="prizes__sponsors-title" label={S.prizesSupport} />
-              <SponsorList sponsors={page.financialSponsors} label={S.prizesSupport} />
+              <SponsorList layout="named" sponsors={page.financialSponsors} label={S.prizesSupport} />
             </div>
           {/if}
         {/if}

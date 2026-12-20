@@ -7,6 +7,11 @@ test('Premis aligns the final hamper item and thanks the same sponsors as the in
   const relay = await startRelay();
   try {
     await page.setViewportSize({ width: 390, height: 844 });
+    // The test relay has no uploaded stickers. Exercise the logo and caption together.
+    await page.route('**/media/*', (route) => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300"><rect width="600" height="300" fill="white"/></svg>',
+    }));
     await page.goto(relay.url + '/player/?demo=scheduleLive&open=premis');
     await expect(page.locator('.prize-bundle__title').last()).toHaveText('Lot de Nadal');
     const contents = page.locator('.prize-bundle__contents');
@@ -29,6 +34,7 @@ test('Premis aligns the final hamper item and thanks the same sponsors as the in
     const sponsors = page.locator('.prizes__page .sponsor-list');
     await expect(sponsors.getByRole('button', { name: /Ivan Gastronomic/ })).toHaveCount(1);
     await expect(sponsors.getByRole('button', { name: /Ricard Cuadrado/ })).toHaveCount(1);
+    await expect(sponsors.locator('.sponsor-list__name')).toHaveText(['Ivan Gastronomic', 'Ricard Cuadrado Construccions i Reformes']);
 
     const plan = fs.readFileSync(path.join(REPO, 'data/editions/2026.plan.json'), 'utf8');
     await page.addInitScript((json) => localStorage.setItem('quina.plan.v1', json), plan);

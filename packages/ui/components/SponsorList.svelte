@@ -28,8 +28,8 @@
   }: {
     sponsors: readonly SponsorLogo[];
     label?: string;
-    /** grid: a centred wrapping flow, the page scrolls; row: one row that scrolls sideways, snapping, the next peeking. */
-    layout?: 'grid' | 'row';
+    /** A wrapping flow, a horizontal strip, or a grid of logos with their names underneath. */
+    layout?: 'grid' | 'row' | 'named';
   } = $props();
 
   const files = new SponsorFiles(() => sponsors);
@@ -60,6 +60,10 @@
   {#each sponsors.slice(0, files.ready) as sponsor, i (`${sponsor.name}|${sponsor.logo}`)}
     <li data-held={i >= visible || undefined}>
       <SponsorSticker {sponsor} sticker={files.sticker(i)} size={files.size(i)} label={CA.sponsors.show(sponsor.name)} onclick={() => dialog?.show(sponsor, i)} imgStyle={dialog?.tileStyle(i)} />
+      {#if layout === 'named' && files.sticker(i)}
+        <!-- The button already names the sponsor. A missing logo uses the name plate instead. -->
+        <span class="sponsor-list__name" aria-hidden="true">{sponsor.name}</span>
+      {/if}
     </li>
   {/each}
 </ul>

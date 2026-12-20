@@ -157,6 +157,35 @@
   max-width: 100%;
 }
 
+/* Give neighbouring logos a shared baseline for their captions, including multi-line names. */
+.sponsor-list[data-layout='named'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  align-items: stretch;
+}
+
+.sponsor-list[data-layout='named'] > li {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+  justify-items: center;
+  row-gap: var(--space-2);
+}
+
+.sponsor-list[data-layout='named'] .sponsor-sticker {
+  align-self: center;
+  max-width: 100%;
+}
+
+.sponsor-list__name {
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
 /* logo-reveal (sponsor-reveal.ts): the last line laid out waits unseen, in its place, until it is full */
 .sponsor-list > li[data-held] {
   visibility: hidden;
