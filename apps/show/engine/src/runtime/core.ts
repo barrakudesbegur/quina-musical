@@ -108,7 +108,7 @@ export interface EngineCore {
   spinCut: { bars: EffectOf<'suspenseBar'>[]; incoming: Deck | null } | null;
   paused: Paused | null;
   /** The sound test playing (D229): its stop. */
-  soundTestStop: (() => void) | null;
+  soundCheck: { stop: () => void; parlem?: AudioParam } | null;
   /** The sliders and the automatic sounds the engine last sent (`volumes`), for the sound test's lifted mutes. */
   lastVolumes: Readonly<Volumes>;
   lastAutoSounds: Readonly<AutoSounds>;
@@ -216,7 +216,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
     show: null,
     spinCut: null,
     paused: null,
-    soundTestStop: null,
+    soundCheck: null,
     lastVolumes: VOLUME_DEFAULTS,
     lastAutoSounds: AUTO_SOUNDS_DEFAULT,
     relayTestMode: false,

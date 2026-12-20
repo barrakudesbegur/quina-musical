@@ -161,7 +161,7 @@
     font-size: var(--text-lg);
     font-weight: var(--font-weight-strong);
     font-variant-numeric: tabular-nums;
-    color-scheme: inherit;
+    color-scheme: var(--paper-scheme);
     accent-color: var(--color-orange);
   }
 

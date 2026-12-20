@@ -54,6 +54,7 @@
   import BeforePanel from './components/BeforePanel.svelte';
   import CelebrationPanel from './components/CelebrationPanel.svelte';
   import CheckPanel from './components/CheckPanel.svelte';
+  import { createAttention, setAttention } from './attention.svelte.ts';
   import Header from './components/Header.svelte';
   import HelperTabs from './components/HelperTabs.svelte';
   import Icon from './components/Icon.svelte';
@@ -79,6 +80,7 @@
   // The generic components (packages/ui/components) draw the console's Wii keys.
   provideDs({ wii: DsWii });
   const wii = setWii(new WiiController(model));
+  const attention = setAttention(createAttention());
   // The tablet's touch sounds (U182): this device's taps only, never on the show laptop.
   const sounds = setConsoleSounds(new ConsoleSounds(() => model.uiSounds));
   onMount(() => {
@@ -152,6 +154,7 @@
   }
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
+  const alert = $derived(model.alert === 'noCards' && attention.sold.muted ? null : model.alert);
   const panels = $derived(snap ? nowPanels(snap, flow.scene) : null);
   const board = $derived(model.pad ? 'pad' : model.finalePad ? 'finalePad' : snap !== null && flow.scene === 'check' ? 'check' : 'play');
   const openPad = () => model.openPad();
@@ -212,22 +215,22 @@
   data-status={snap?.status ?? 'none'}
   data-online={model.online}
   data-paused={flow.pause !== null || undefined}
-  data-alert={model.alert ?? undefined}
+  data-alert={alert ?? undefined}
   data-wii={wii.badges || undefined}
   data-settling={model.defaultSettling}
 >
   <div class="console__top">
     <Header {menuOpen} onscript={openScript} onprize={() => (winnersOpen = true)} onmenu={() => (menuOpen = true)} />
-    {#if model.alert === 'noCards'}
+    {#if alert === 'noCards'}
       <!-- D335: the whole banner is the button; the fix inside it is drawn, not a control of its own. -->
       <button type="button" class="alert-banner alert-banner--action" data-state="noCards" aria-haspopup="dialog" onclick={openCards}>
         <span class="alert-banner__text">{S.alerts.noCards}</span>
         <span class="alert-banner__fix">{S.alerts.noCardsFix}<Icon name="chevron" /></span>
       </button>
-    {:else if model.alert}
+    {:else if alert}
       <!-- D366: a song that didn't load is named (PRIVATE: the consoles only). -->
-      {@const failed = model.alert === 'loadFailed' ? snap?.musicAlert?.song?.title : null}
-      <p class="alert-banner" role="alert" data-state={model.alert}>{S.alerts[model.alert]}{failed ? `: «${failed}»` : ''}</p>
+      {@const failed = alert === 'loadFailed' ? snap?.musicAlert?.song?.title : null}
+      <p class="alert-banner" role="alert" data-state={alert}>{S.alerts[alert]}{failed ? `: «${failed}»` : ''}</p>
     {/if}
   </div>
 

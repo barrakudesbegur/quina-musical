@@ -135,6 +135,18 @@
   color: var(--palette-fg-paper, var(--palette-edge));
 }
 
+/* The same semantic pair is used by inline warnings beside fields and by a
+   warning in its own notice. Solid action colours and printed cards stay independent. */
+.ds-notice[data-fill='subtle'][data-color='orange'] {
+  --palette-edge: var(--color-notice-line);
+  --palette-subtle: var(--color-notice);
+  --palette-fg-paper: var(--color-on-notice);
+  color: var(--color-on-notice);
+}
+.ds-notice[data-fill='subtle'][data-color='orange'] .ds-notice__words .ds-notice__text {
+  color: var(--color-on-notice);
+}
+
 /* scene: the figure over a Londrina title, centred, no box */
 .ds-notice[data-layout='scene'] {
   flex-direction: column;

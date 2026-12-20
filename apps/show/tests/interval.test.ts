@@ -667,6 +667,21 @@ test("D237: each automatic sound on or off; the runtime mutes its node; journale
   assert.deepEqual(autoSoundsOf({ finalLapStinger: false }), { ...AUTO_SOUNDS_DEFAULT, finalLap: false });
 });
 
+test('the sound check isolates its channel, yields to Pausa and never restarts music after Panic', () => {
+  const h = setup({ shuffled: false, seed: 4 });
+  h.send('unlock');
+  h.send('soundTest', { kind: 'songs' });
+  assert.deepEqual(rejected(h.send('hold')), ['wrongScene']);
+  assert.deepEqual(rejected(h.send('padHold', { effect: 'drumroll', on: true })), ['wrongScene']);
+  const pause = h.send('pause', { on: true });
+  assert.equal(find(pause, 'soundTest')?.kind, null);
+  assert.equal(h.show.soundTest, null);
+  assert.equal(find(h.send('pause', { on: false }), 'intervalMusic')?.doors, true);
+  h.send('soundTest', { kind: 'ticks' });
+  h.send('panic');
+  assert.equal(find(h.send('soundTest', { kind: null }), 'intervalMusic'), undefined);
+});
+
 test('D229: the sound test plays one kind at a time before the Game, stops on null, a scene change or Panic, and refuses while music plays', () => {
   const h = setup({ shuffled: false, seed: 4 });
   h.send('unlock');
@@ -675,9 +690,14 @@ test('D229: the sound test plays one kind at a time before the Game, stops on nu
   assert.equal(effect?.kind, 'songs');
   assert.ok(effect && effect.songIds.length > 0, 'songs whose snippets stand in');
   assert.equal(h.show.snapshot().soundTest?.kind, 'songs');
+  assert.deepEqual(h.show.silenceHeard(), [], 'the gap between samples is deliberate');
+  assert.equal(h.show.snapshot().musicAlert, null);
+  assert.equal(h.show.doorsMusic(), false);
   assert.equal(find(h.send('soundTest', { kind: 'songs' }), 'soundTest'), undefined, 'already playing it');
   assert.equal(find(h.send('soundTest', { kind: 'breaks' }), 'soundTest')?.kind, 'breaks', 'the next kind');
-  assert.equal(find(h.send('soundTest', { kind: null }), 'soundTest')?.kind, null);
+  const stopped = h.send('soundTest', { kind: null });
+  assert.equal(find(stopped, 'soundTest')?.kind, null);
+  assert.equal(find(stopped, 'intervalMusic')?.doors, true, 'the entrance returns on stop');
   assert.equal(h.show.snapshot().soundTest, null);
   assert.deepEqual(rejected(h.dispatch({ v: 1, type: 'cmd', cmd: 'soundTest', reqId: 'r', kind: 'master' })), ['invalid'], 'no sound of its own');
   h.send('soundTest', { kind: 'win' });

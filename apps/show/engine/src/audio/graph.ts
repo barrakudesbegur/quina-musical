@@ -326,10 +326,11 @@ export class AudioGraph {
   }
 
   /** A Panic must not bring a stinger back when the master reopens. */
-  stopFanfares(fadeSec: number): void {
+  stopFanfares(fadeSec: number, releaseSec?: number): void {
     for (const source of this.fanfares.keys()) source.stop(this.ctx.currentTime + fadeSec);
     this.fanfares.clear();
     this.mixFanfares();
+    if (releaseSec != null) this.glide(this.fanfareDuck.gain, 0, releaseSec);
   }
 
   param(target: GraphParam): AudioParam | null {

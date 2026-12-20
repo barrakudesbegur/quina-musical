@@ -146,6 +146,8 @@ export function loopPosition(offsetSec: number, elapsed: number, loopStartSec: n
 }
 
 export interface HoldMusicStart {
+  /** A test may have moved on during a decode. */
+  signal?: AbortSignal;
   at?: number;
   levelDb?: number;
   fadeSec?: number;
@@ -333,12 +335,13 @@ export class HoldMusic {
   async switchTo(options: HoldMusicStart): Promise<void> {
     const { mood } = options;
     if (this.starting) await this.starting.catch(() => {});
+    if (options.signal?.aborted) return;
     if (this.voice?.mood === mood) return this.setLevel(options.levelDb ?? HOLD.holdMusicLevelDb, Math.max(0.3, options.fadeSec ?? 0.6));
     if (this.voice) this.stop({ at: options.at, fadeSec: options.fadeSec ?? 1.2 });
     return this.start(options);
   }
 
-  async startNow({ at = this.ctx.currentTime, levelDb = HOLD.holdMusicLevelDb, fadeSec = 1.5, mood, track: named, skipIntro = false }: HoldMusicStart): Promise<void> {
+  async startNow({ signal, at = this.ctx.currentTime, levelDb = HOLD.holdMusicLevelDb, fadeSec = 1.5, mood, track: named, skipIntro = false }: HoldMusicStart): Promise<void> {
     if (!this.tracks.length) await this.prepare();
     const asked = mood;
     const wanted = named == null ? undefined : this.tracks.find((t) => t.name === named && t.mood === mood);
@@ -357,6 +360,7 @@ export class HoldMusic {
         failed.add(picked);
       }
     }
+    if (signal?.aborted) return;
     if (this.voice) return this.setLevel(levelDb, 0.5); // started meanwhile
     // Always the preferred loop when there is one (the composer's, or the whole track's Repeat); otherwise the bar loops take turns.
     const index = track.preferred ? 0 : track.next % track.loops.length;

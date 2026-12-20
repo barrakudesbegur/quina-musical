@@ -182,8 +182,14 @@ function decodeSongs(core: EngineCore, ids: readonly number[]): void {
   }
 }
 
-export async function playSfx(core: EngineCore, name: SoundName, at = core.ctx.currentTime + 0.01, out: AudioNode = core.graph.vol.padFx): Promise<void> {
+export async function playSfx(core: EngineCore, name: SoundName, at = core.ctx.currentTime + 0.01, out: AudioNode = core.graph.vol.padFx, signal?: AbortSignal): Promise<void> {
   const { graph, ctx } = core;
   if (!graph.samples.has(name)) await graph.loadSamples([name], isStingerName(name) ? '/stingers/' : '/fx/');
-  graph.playSample(name, Math.max(at, ctx.currentTime + 0.01), -4, out);
+  if (signal?.aborted) return;
+  const source = graph.playSample(name, Math.max(at, ctx.currentTime + 0.01), -4, out);
+  if (source && signal) {
+    const stop = () => source.stop(ctx.currentTime + 0.025);
+    signal.addEventListener('abort', stop, { once: true });
+    source.addEventListener('ended', () => signal.removeEventListener('abort', stop), { once: true });
+  }
 }

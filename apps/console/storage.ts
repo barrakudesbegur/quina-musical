@@ -2,25 +2,26 @@
 // writes, never throw. Only per-device conveniences live here (label, theme, touch sounds…); the show's state
 // always comes from the engine.
 
-function storage(): Storage | null {
+function storage(session: boolean): Storage | null {
   try {
+    if (session) return typeof sessionStorage === 'undefined' ? null : sessionStorage;
     return typeof localStorage === 'undefined' ? null : localStorage;
   } catch {
     return null;
   }
 }
 
-export function readStored(key: string): string | null {
+export function readStored(key: string, session = false): string | null {
   try {
-    return storage()?.getItem(key) ?? null;
+    return storage(session)?.getItem(key) ?? null;
   } catch {
     return null;
   }
 }
 
-export function writeStored(key: string, value: string | null): void {
+export function writeStored(key: string, value: string | null, session = false): void {
   try {
-    const s = storage();
+    const s = storage(session);
     if (!s) return;
     if (value === null) s.removeItem(key);
     else s.setItem(key, value);

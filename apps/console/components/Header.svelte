@@ -17,6 +17,7 @@
   - the presenters’ three shortcuts.
 -->
 <script lang="ts">
+  import { getAttention } from '../attention.svelte.ts';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import { clockParts, formatClock } from '../../../packages/rules/time.ts';
   import { getConsole } from '../context.ts';
@@ -33,6 +34,7 @@
 
   const ZONES = phaseZones(HEAT_BANDS);
   const model = getConsole();
+  const attention = getAttention();
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
   const inPlay = $derived(snap !== null && roundInPlay(snap, model.plan));
@@ -95,6 +97,13 @@
       <div class="showtools" role="group" aria-label="Eines de la nit">
        <IconButton icon="book-open" label="Guió de la nit" tooltip color="snow" class="open-script" data-testid="script-open" aria-haspopup="dialog" onclick={onscript}/>
        <IconButton icon="trophy" label="Guanyadors" tooltip color="snow" class="open-prizes" aria-haspopup="dialog" onclick={onprize}/>
-       <IconButton icon="cog" label={menuOpen?'Tanca els ajustos':'Ajustos'} tooltip color="navy" aria-haspopup="dialog" class="header__menu" aria-expanded={menuOpen} aria-controls="show-settings" onclick={onmenu}/>
+       <div class="settings-shortcut">
+       <IconButton aria-describedby={attention.count ? 'pending-settings' : undefined} icon="cog" label={menuOpen?'Tanca els ajustos':'Ajustos'} tooltip color="navy" aria-haspopup="dialog" class="header__menu" aria-expanded={menuOpen} aria-controls="show-settings" onclick={onmenu}/>
+       {#if attention.count}
+         <span id="pending-settings" class="settings-count">
+           {#key attention.count}<b>{attention.count}</b>{/key}<span class="visually-hidden">{attention.count === 1 ? ' avís pendent' : ' avisos pendents'}</span>
+         </span>
+       {/if}
+       </div>
       </div>
     </header>

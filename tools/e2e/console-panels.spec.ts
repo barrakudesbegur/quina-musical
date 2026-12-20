@@ -320,3 +320,36 @@ test('the Desgraciat winner gets a Quina and phone picker dismissal leaves setti
     await relay.stop();
   }
 });
+
+test('console warnings, navigation and neutral button edges follow the active theme', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(relay.url + '/console/?demo=interval&theme=dark');
+    const face = (selector: string) => page.locator(selector + ' .icon-button__piece').evaluate(el => [
+      getComputedStyle(el).backgroundColor, getComputedStyle(el).color, getComputedStyle(el, '::before').boxShadow,
+    ]);
+    const reference = await face('.open-script');
+    expect(await face('[data-testid=interval-back]')).toEqual(reference);
+    expect(await face('[data-testid=interval-skip]')).toEqual(reference);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.header__menu').click();
+    await expect(page.locator('#spotify')).toContainText('Quina Musical');
+    await expect(page.locator('#spotify h2 svg')).toBeVisible();
+    const jump = page.locator('.attention-strip button').filter({ hasText: 'Wii' });
+    await jump.click();
+    await expect(page.locator('.phone-jumps [aria-current]')).toHaveText('Equip');
+    await expect(page.locator('#equipment[data-located]')).toBeVisible();
+    const top = await page.locator('#equipment').evaluate(el => el.getBoundingClientRect().top - el.closest('.workarea')!.getBoundingClientRect().top);
+    expect(top).toBeGreaterThanOrEqual(10);
+    await page.locator('#equipment .reminder-head button').click();
+    await expect(jump).toHaveCount(0);
+    await page.reload();
+    await page.locator('.header__menu').click();
+    await expect(page.locator('#equipment .reminder-head button')).toHaveText('Mostra');
+    await page.locator('#equipment .reminder-head button').click();
+    await expect(jump).toBeVisible();
+  } finally {
+    await relay.stop();
+  }
+});

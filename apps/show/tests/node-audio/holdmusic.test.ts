@@ -379,7 +379,7 @@ test('F77: the sound test plays the win\'s and the fail\'s fanfares only over a 
       played.push(name);
       return null;
     };
-    const core = { ctx, graph, holdMusic: hold, rt: { tasks: [] }, soundTestStop: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT } as unknown as EngineCore;
+    const core = { ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, soundCheck: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT } as unknown as EngineCore;
     soundTest(core, { type: 'soundTest', kind, songIds: [], parlemDb: 0 });
     await hold.starting;
     await new Promise((r) => setTimeout(r, 0));
@@ -498,4 +498,40 @@ test('the event keeps Weide as the only failed-check song without changing the v
   assert.equal(hold.pick('error'), fail);
   assert.equal(hold.pick('error', new Set([fail])), null, 'a failed load cannot substitute Mario Kart');
   assert.equal(hold.pick('celebration')?.name, 'victory');
+});
+
+test('a short win or a test throw cannot turn down the next sound check', async () => {
+  for (const first of ['win', 'throws'] as const) {
+    const { result: out } = await renderWithSuspends(async () => {
+      const ctx = new OfflineAudioContext(2, SR * 3, SR);
+      const graph = new AudioGraph(ctx, NODE_GRAPH);
+      const hold = new HoldMusic(graph, () => 0);
+      hold.tracks = [track('victory', 'celebration', sine(ctx, 660))];
+      graph.samples.set(FLOW.celebration.fanfare, { buffer: sine(ctx, 330), normGain: 0.1 });
+      const clip = sine(ctx, 440);
+      const core = {
+        ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, soundCheck: null,
+        lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT,
+        testSnippets: { gains: new Map([[1, -24]]), async loadIndex() {}, async get() { return clip; } },
+        throwPlayer: {
+          play() { graph.glide(graph.throwDuck.gain, -80, 0.03); },
+          stop() { graph.glide(graph.throwDuck.gain, 0, 3); },
+        },
+      } as unknown as EngineCore;
+      const select = async (kind: 'songs' | 'win' | 'throws' | null) => {
+        soundTest(core, { type: 'soundTest', kind, songIds: [1], parlemDb: 0 });
+        await hold.starting;
+        await Promise.resolve();
+      };
+      await select('songs');
+      return channelsOf(await renderSuspended(ctx, [
+        { at: 1.15, run: () => select(first) },
+        { at: 1.45, run: () => select('songs') },
+        { at: 2, run: () => select(null) },
+      ]));
+    });
+    const level = (s: number) => db(rmsOf(out, Math.round(s * SR), Math.round((s + 0.12) * SR)));
+    assert.ok(Math.abs(level(0.35) - level(1.8)) < 0.25, first + ' released before the next sample');
+    assert.ok(level(0.35) > -60 && level(2.2) < -85, 'stop cuts the current sample');
+  }
 });

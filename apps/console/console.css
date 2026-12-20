@@ -56,6 +56,15 @@
   color: var(--color-text-muted);
 }
 
+/* On a short handset keep at least one full panel reachable. Only when the
+   action cluster cannot fit below it does the board itself need to scroll. */
+@media (width < 48rem) {
+  .console[data-board='play'] {
+    grid-template-rows: auto minmax(8rem, 1fr) auto;
+    overflow-y: auto;
+  }
+}
+
 /* Landscape (the tablet): the scene's column on the left, the action cluster on the right. */
 @media (orientation: landscape) and (min-width: 48rem) {
   .console {
@@ -1980,10 +1989,10 @@
 /* "No venut": an orange pill */
 .candidate-list__warn {
   padding: 0 6px;
-  border: var(--line-width-thin) solid var(--color-orange-edge);
+  border: var(--line-width-thin) solid var(--color-notice-line);
   border-radius: var(--radius-pill);
   background: var(--color-notice);
-  color: #7a3a00;
+  color: var(--color-on-notice);
   font-size: 0.6875rem;
   font-weight: var(--font-weight-strong);
   white-space: nowrap;

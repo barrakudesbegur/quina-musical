@@ -8,6 +8,36 @@
 @import './ds/palette.css';
 
 @layer tokens {
+/* Paired roles, including the raised edge. Keep decorative paper and ink independent
+   from the theme of the controls on top of them. */
+:where(:root, [data-theme="light"]) {
+  --color-notice: #ffe3c2;
+  --color-notice-line: #b25400;
+  --color-on-notice: #542700;
+  --control-snow: #fffcf5;
+  --control-snow-ink: #201c37;
+  --control-snow-edge: #ccc7c1;
+  --control-grey: var(--color-chip);
+  --control-grey-ink: var(--color-text);
+  --control-grey-edge: #c9c1b2;
+  --control-navy: #29254a;
+  --control-navy-ink: #fff4d6;
+  --control-navy-edge: #191532;
+}
+:where([data-theme="dark"]) {
+  --color-notice: #493348;
+  --color-notice-line: #f7a553;
+  --color-on-notice: #ffdbab;
+  --control-snow: #404d88;
+  --control-snow-ink: #fff8df;
+  --control-snow-edge: #24305c;
+  --control-grey: var(--control-snow);
+  --control-grey-ink: var(--control-snow-ink);
+  --control-grey-edge: var(--control-snow-edge);
+  --control-navy: #171633;
+  --control-navy-ink: #ffd664;
+  --control-navy-edge: #100f24;
+}
 :root {
   /* Palette, named by colour (D210: a `color` prop, its token and the word people say are one word). Each colour a
      component's `color` prop can name has its fixed slots: the fill, the 3D edge (the fill's own dark shade, R2),
@@ -75,6 +105,7 @@
   --color-bg: var(--color-night);
   --color-bg-deep: var(--color-night-deep);
   --color-surface: var(--color-panel);
+  --paper-scheme: light; /* Native controls drawn on the printed field need dark glyphs. */
   --color-paper: var(--color-snow);
   --color-text: var(--color-snow);
   --color-text-muted: var(--color-muted);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
   import {
@@ -13,6 +13,8 @@
   import { S } from '../strings.ts';
 
   import SectionTitle from './SectionTitle.svelte';
+  import Reminder from './Reminder.svelte';
+  import { getAttention } from '../attention.svelte.ts';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import { parseCardRanges, formatCardRanges } from '@quina/protocol';
   interface Props {
@@ -35,8 +37,6 @@
     onadd: (ranges: string) => boolean;
     /** Send the typed cards (as ranges) to take out; false when the command couldn't leave this device. */
     onremove: (ranges: string) => boolean;
-    /** Brought into view and highlighted (the no-cards banner opened the menu for it); false again once it closes. */
-    spot?: boolean;
   }
 
   let {
@@ -52,39 +52,13 @@
     value = $bindable(''),
     onadd,
     onremove,
-    spot = false,
   }: Props = $props();
   const uid = $props.id();
   const list = $derived.by(() => {
     const ids = parseCardRanges(inPlay);
     return [ids.filter((id) => !special(id)), ids.filter((id) => special(id))];
   });
-  let section = $state<HTMLElement | null>(null);
-  /** The ring is on: after the scroll that `spot` asked for (cards-spot). */
-  let spotted = $state(false);
-  /** The latest scroll asked for: an older one finishing late doesn't ring (modern-web-guidance scroll-completion-effects). */
-  let spotRun = 0;
-
-  $effect(() => {
-    if (!spot) {
-      spotted = false;
-      return;
-    }
-    untrack(() => void bringIntoView(++spotRun));
-  });
-
-  async function bringIntoView(run: number): Promise<void> {
-    // The menu's dialog opens in the same update: wait for it to be shown and laid out.
-    await tick();
-    await new Promise(requestAnimationFrame);
-    if (run !== spotRun || !section) return;
-    const smooth = matchMedia('(prefers-reduced-motion: no-preference)').matches;
-    // A promise where scroll methods return one (Chrome); elsewhere the ring starts as the scroll does.
-    await section.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'instant' });
-    if (run !== spotRun || !spot) return;
-    section.focus({ preventScroll: true });
-    spotted = true;
-  }
+  const attention = getAttention();
 
   /** The typing is over (the field left, or a button pressed): only then a problem shows, in red (modern-web-guidance
    *  validate-input-after-interaction: «400-» is on its way to a range, not a mistake). */
@@ -170,7 +144,7 @@
   }
 </script>
 
-<form class="block ledger" id="sold" data-anchor tabindex="-1" onsubmit={submit} bind:this={section} class:spotted data-testid="cards-add">
+<form class="block ledger" id="sold" data-anchor tabindex="-1" onsubmit={submit} data-testid="cards-add">
   <div class="hrow">
     <SectionTitle icon="ticket">Cartrons venuts</SectionTitle>{#key count}<Chip
         class="qty"
@@ -179,6 +153,7 @@
         label={count + ' en joc'}
       />{/key}
   </div>
+  <Reminder issue={attention.sold} title={count === 0 ? 'Cap cartró en joc' : 'Cap cartró vàlid per a aquesta ronda'} />
   <div class="ranges">
     {#each list as group, i}<span>{i ? 'Especials' : 'Normals'} <b>{group.length ? formatCardRanges(group) : '—'}</b></span>{/each}
   </div>

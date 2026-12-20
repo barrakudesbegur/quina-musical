@@ -145,7 +145,8 @@ export function apply(core: EngineCore, effect: Effect): void {
       core.lastVolumes = effect.volumes;
       core.lastAutoSounds = effect.autoSounds;
       // During a sound test the switched-off sounds stay audible: the test plays its kind whatever its switch says.
-      return graph.setVolumes(effect.volumes, core.soundTestStop ? AUTO_SOUNDS_DEFAULT : effect.autoSounds);
+      if (core.soundCheck?.parlem) graph.glide(core.soundCheck.parlem, machine(core).parlemDb(), 0.04);
+      return graph.setVolumes(effect.volumes, core.soundCheck ? AUTO_SOUNDS_DEFAULT : effect.autoSounds);
     case 'bedDuck':
       return graph.glide(graph.bedDuck.gain, effect.db, effect.seconds);
     case 'pausePlayback':

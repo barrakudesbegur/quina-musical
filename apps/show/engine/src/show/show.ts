@@ -1286,7 +1286,7 @@ export class Show {
         }
         this.setSoundTest(c.kind ?? null);
         // The test stopped at the doors: their music comes back (D366). Panic or a scene change stop it silently.
-        if (!c.kind && this.scene === 'before' && !this.bed && !this.current) this.startDoorsMusic();
+        if (!c.kind && !this.silenceAsked && this.scene === 'before' && !this.bed && !this.current) this.startDoorsMusic();
         break;
       case 'setVolume':
         this.setVolume(c.key, c.percent);
@@ -1723,6 +1723,7 @@ export class Show {
       return refuse(`la cançó ${c.lastSongId} no és la ${c.position + 1}a d'aquesta barreja: reviseu el codi`);
     }
     if (lineFrom != null && lineFrom > c.position + 1) return refuse(`la línia no es pot haver confirmat a la cançó ${lineFrom + 1}: encara no ha sonat`);
+    this.setSoundTest(null);
     this.resumeRound({ number: c.round, kind: c.kind, cardType, side, pool, drawn, position: c.position, lineFrom });
   }
 
@@ -2168,7 +2169,12 @@ export class Show {
     if ((this.soundTest?.kind ?? null) === kind) return;
     const songIds = kind ? [...this.catalog.keys()].slice(0, 8) : [];
     // At the doors the test takes over from the doors' music (the runtime stops it), which comes back after it (D366).
-    if (kind && this.doorsMusic()) this.bed = null;
+    if (kind && !this.soundTest) {
+      this.stopChime();
+      this.endThrow(0.04);
+      this.releasePad({ land: false });
+      if (this.doorsMusic()) this.bed = null;
+    }
     this.out.push({ type: 'soundTest', kind, songIds, parlemDb: this.parlemDb() });
     this.soundTest = kind ? { kind, sinceMs: this.env.nowMs() } : null;
   }
@@ -2222,7 +2228,8 @@ export class Show {
   silenceHeard(): Effect[] {
     if (this.status === 'locked' || this.pause || this.transition || this.suspense || this.pending) return this.flush();
     // After Panic: silence asked for, until something plays again (Parlem on it keeps it, D366).
-    if (this.silenceAsked) return this.flush();
+    // A sound check deliberately leaves gaps between samples. Never restart the entrance playlist behind it.
+    if (this.silenceAsked || this.soundTest) return this.flush();
     this.silence('silence');
     this.emitState();
     return this.flush();
@@ -3454,6 +3461,7 @@ export class Show {
   sceneContext(): SceneContext {
     return {
       scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.introAfterBreak(), introAfterDoors: this.introAfterDoors(), paused: this.pause != null,
+      ...(this.soundTest ? { soundTest: true } : {}),
       intervalMusic: this.pause != null || this.bed === 'interval',
       lastRound: this.isLastRound(),
     };
@@ -4985,6 +4993,7 @@ export class Show {
     if (!on) return this.endPause();
     // Within 0.15 s of a landing a Spin can no longer be cancelled: press again.
     if (this.transition && this.transition.T - this.env.now() < HOLD.cancelMinSec) return this.reject(reqId, 'pause', 'busy');
+    this.setSoundTest(null); // stop before Pausa captures playback, including manual recovery
     this.pausing = true; // a cancel below must not start a Pausa of its own (autoPausa)
     if (this.transition) this.cancel(this.transition, 'hold');
     if (this.suspense) this.cancelSuspense(this.suspense, 'hold');
@@ -5094,6 +5103,8 @@ export class Show {
       // In a Check, its own Parlem comes back on over what resumes (D128, D368), until «Destapa» or the cue.
       this.setCheckParlem(true);
     }
+    // A check at the doors interrupted the entrance music before Pausa saved playback.
+    if (this.scene === 'before' && !this.bed && !this.current && !this.silenceAsked) this.startDoorsMusic();
     // Nothing was saved to resume: after a page restarted mid-Check (D371), a claim in such a Pausa, or with the finale
     // decided. The last landed song comes back, under the Hold (ducked), with no alert: the silence was expected.
     // A Check with nothing left (checkOver) ends at once instead, into the music its end starts (maybeAutoCheck).

@@ -11,6 +11,7 @@
   --field-height: 48px;
   --field-border: var(--line-width);
   --field-radius: var(--radius-md);
+  color-scheme: var(--paper-scheme);
   --field-fill: var(--color-paper);
   --field-ink: var(--color-text-on-paper, var(--color-ink));
   --field-font: 1.0625rem;

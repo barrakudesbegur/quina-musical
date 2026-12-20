@@ -26,6 +26,7 @@ export interface SceneContext {
   introAfterBreak?: boolean;
   introAfterDoors?: boolean;
   paused: boolean;
+  soundTest?: boolean;
   /**
    * A music set is playing (the state's `intervalMusic` is not null: the breaks', Pausa's or the end's). Optional:
    * without it the rules assume one plays in `interval` and `after`, the scenes that start one, and during Pausa.
@@ -149,6 +150,8 @@ export const announceDefault = (scene: ShowScene): boolean => !isRoundScene(scen
 
 /** Whether `cmd` may run now. */
 export function sceneAllows(cmd: CommandName, ctx: SceneContext): boolean {
+  // The technician needs one isolated source, including remote commands from a different console.
+  if (ctx.soundTest && (cmd === 'hold' || cmd === 'sfx' || cmd === 'padHold' || cmd === 'throw')) return false;
   const rule = SCENE_RULES[cmd];
   if (rule === 'any') return true;
   if (ctx.paused && !PAUSED_OK.includes(cmd) && !(ctx.scene === 'play' && PAUSED_PLAY_OK.includes(cmd))) return false;

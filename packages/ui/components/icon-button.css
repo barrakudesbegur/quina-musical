@@ -107,10 +107,26 @@
   color: var(--color-text);
 }
 
-/* grey is the soft chip (the console's), as MiniButton's rest */
-.icon-button[data-color='grey'] > .icon-button__piece {
-  background: var(--color-chip);
-  color: var(--color-text);
+/* The paired control palette includes the edge drawn by ds-piece::before.
+   Floating buttons sit on printed cards and retain their paper ground. */
+:where([data-theme]) .icon-button:not([data-floating])[data-color='grey'] {
+  --palette-solid: var(--control-grey);
+  --palette-contrast: var(--control-grey-ink);
+  --palette-edge: var(--control-grey-edge);
+}
+:where([data-theme]) .icon-button:not([data-floating])[data-color='snow'] {
+  --palette-solid: var(--control-snow);
+  --palette-contrast: var(--control-snow-ink);
+  --palette-edge: var(--control-snow-edge);
+}
+:where([data-theme]) .icon-button:not([data-floating])[data-color='navy'] {
+  --palette-solid: var(--control-navy);
+  --palette-contrast: var(--control-navy-ink);
+  --palette-edge: var(--control-navy-edge);
+}
+:where(.icon-button[data-color='grey']) {
+  --palette-solid: var(--color-chip);
+  --palette-contrast: var(--color-text);
 }
 
 .icon-button[data-floating] > .icon-button__piece {

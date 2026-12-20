@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAttention } from '../attention.svelte.ts';
+  import Reminder from './Reminder.svelte';
   import SectionTitle from './SectionTitle.svelte';
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
@@ -39,6 +41,7 @@
     player = model.spotify;
   const snap = $derived(model.show.state);
   const status = $derived(player.view);
+  const attention = getAttention();
   const local = $derived(status?.phase === 'local' && !player.switching);
   const step = $derived(snap?.soundTest?.kind);
   const place = $derived(step ? soundTestPlace(step) : null);
@@ -76,43 +79,36 @@
   ] as const;
   function mark() {
     if (!phone || !body || !nav) return;
-    const y = nav.getBoundingClientRect().bottom + 15;
+    const inset = parseFloat(getComputedStyle(body).scrollPaddingTop) || 0;
+    const y = body.getBoundingClientRect().top + inset + 2;
     const nodes = Array.from(body.querySelectorAll<HTMLElement>('[data-anchor]'));
     current =
       (body.scrollTop + body.clientHeight >= body.scrollHeight - 2
         ? nodes.at(-1)
-        : nodes.filter((x) => x.getBoundingClientRect().top <= y).at(-1)
+        : nodes.filter((x) => x.getBoundingClientRect().top <= y + (parseFloat(getComputedStyle(x).scrollMarginTop) || 0)).at(-1)
       )?.id || 'sold';
   }
-  function find(id: string) {
-    const node = body?.querySelector<HTMLElement>(
-      id === 'entered' ? 'input[name="cards"]' : '#' + (id === 'sold' && model.testMode ? 'preparation' : id),
-    );
+  let navigation = 0;
+  let highlighted: HTMLElement | null = null;
+  async function find(id: string) {
+    const target = id === 'entered' ? 'sold' : id === 'sold' && model.testMode ? 'preparation' : id;
+    const node = body?.querySelector<HTMLElement>('#' + target);
     if (!node || !body) return;
-    node.focus({ preventScroll: true });
-    const offset = node.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+    const turn = ++navigation;
+    highlighted?.removeAttribute('data-located');
     const motion = matchMedia('(prefers-reduced-motion:no-preference)').matches;
-    body.scrollTo({ top: Math.max(0, offset - 6), behavior: 'instant' });
+    await node.scrollIntoView({ block: 'start', inline: 'nearest', behavior: motion ? 'smooth' : 'instant' });
+    if (navigation !== turn || !node.isConnected) return;
+    const focus = id === 'entered' ? node.querySelector<HTMLInputElement>('input[name="cards"]') : node;
+    focus?.focus({ preventScroll: true });
     if (phone) mark();
-    if (jumps.some((a) => a[0] === id)) {
-      current = id;
-      const title = node.querySelector('h2');
-      if (motion && title) {
-        title.getAnimations().forEach((x) => x.cancel());
-        title.animate(
-          [
-            { opacity: 0.55, transform: 'translateX(-5px)' },
-            { opacity: 1, transform: 'none' },
-          ],
-          { duration: 240, easing: 'ease-out' },
-        );
-      }
-    }
+    highlighted = node.closest<HTMLElement>('.block') ?? node;
+    highlighted.setAttribute('data-located', '');
   }
   onMount(() => {
     const watch = new ResizeObserver(mark);
     if (body) watch.observe(body);
-    if (spotCards) tick().then(() => find('entered'));
+    if (spotCards) void tick().then(() => find('entered'));
     return () => watch.disconnect();
   });
 </script>
@@ -130,7 +126,6 @@
     outcome={model.cardsAddOutcome}
     onadd={(r) => model.addCards(r)}
     onremove={(r) => model.removeCards(r)}
-    spot={spotCards}
   />
 {/snippet}
 {#snippet notice()}
@@ -264,11 +259,10 @@
 {/snippet}
 
 {#snippet spotify()}
-  {#if status?.connected}
-    <section class="block spotify" data-tone="1">
+  <section class="block spotify" data-tone="1" id="spotify" tabindex="-1">
       <div class="hrow">
-        <SectionTitle icon="music">Spotify</SectionTitle>
-        {#if status.ready && status.eligible}<MiniButton
+        <SectionTitle icon="spotify">Spotify</SectionTitle>
+        {#if status?.connected && status.ready && status.eligible && !status.testing && !step}<MiniButton
             class="tool primary"
             size="xs"
             color="gold"
@@ -276,9 +270,23 @@
             label={player.switching ? 'Cancel·la' : local ? 'Fes sonar Spotify' : 'Torna al so local'}
           />{/if}
       </div>
+      {#if !status?.connected}
+        <p class="spotify-setup">
+          {#if model.cloud.viaCloud}
+            Al Mac, ves a <b>Quina Musical → So → Spotify</b>. Per controlar la música, obre la consola local del Mac.
+          {:else if !status}
+            Obre la consola des de <b>Quina Musical</b> al Mac. A <b>So → Spotify</b> hi pots connectar el compte.
+          {:else}
+            Al Mac, ves a <b>Quina Musical → So</b> i tria <b>Connecta Spotify…</b>
+          {/if}
+        </p>
+      {:else}
       {#if player.error || status.problem || !status.ready}<p>
-          {player.error || status.problem || 'Prepara el so al Mac a «Quina Musical → So».'}
-        </p>{/if}
+          {player.error || status.problem || 'Al Mac, ves a Quina Musical → So → Spotify i tria «Activa el receptor».'}
+        </p>
+      {:else if status.testing}<p>Prova de Spotify en curs al Mac.</p>
+      {:else if step}<p>Atura la prova de so per fer sonar Spotify.</p>
+      {:else if !status.eligible}<p>Disponible a l’entrada, als descansos, en pausa i al comiat.</p>{/if}
       <div class="fader" data-ch="volume"><SpotifyVolume /></div>
       <div class="fader" data-ch="backgroundVolume"><SpotifyVolume level="backgroundVolume" /></div>
       {@render toggle(
@@ -288,8 +296,8 @@
         'Sona la llista de pausa fins que reprenguis Spotify.',
         !model.online,
       )}
+      {/if}
     </section>
-  {/if}
 {/snippet}
 {#snippet device()}
   <section class="block device">
@@ -356,14 +364,18 @@
   {#if model.testMode}<TestsPanel onjump={close} />{/if}
 {/snippet}
 {#snippet alert()}
-  {#if !model.online || snap?.status === 'locked' || links.cloud === 'down' || links.wii === 'down' || wiiLow || snap?.cards.inPlayCount === 0}
-    <div role="status" class="alert">
-      {#if !model.online}Sense portàtil · Ordres desactivades {#if code}<button onclick={() => find('code')}>Codi desat</button>{/if}
-      {:else if snap?.status === 'locked'}Show blocat · Desbloca el so al Mac
-      {:else if !snap?.cards.inPlayCount}Cap cartró en joc <button onclick={() => find('entered')}>Afegeix cartrons</button>
-      {:else if links.cloud === 'down'}Sense núvol · El so local continua <button onclick={() => find('connections')}>Connexions</button>
-      {:else}Wii · {wiiLow ? S.wii.battery(wii.batteryLevel ?? 0) : 'Desconnectada'}
-        <button onclick={() => find('equipment')}>Comandament</button>
+  {#if attention.network.pending || attention.controller.pending}
+    <div role="status" class="attention-strip">
+      {#if attention.network.pending}
+        <button onclick={() => find('connections')}>
+          <Icon name="wifi" />{!model.online ? 'Sense portàtil' : snap?.status === 'locked' ? 'So blocat' : 'Sense núvol'}<Icon name="chevron-right" />
+        </button>
+        {#if !model.online && code}<button onclick={() => find('code')}>Codi desat<Icon name="chevron-right" /></button>{/if}
+      {/if}
+      {#if attention.controller.pending}
+        <button onclick={() => find('equipment')}>
+          <Icon name="wii-remote" />{wiiLow ? 'Wii · Poca bateria' : wii.anyConnected ? 'Wii · Talls' : 'Wii desconnectada'}<Icon name="chevron-right" />
+        </button>
       {/if}
     </div>
   {/if}
@@ -371,6 +383,7 @@
 {#snippet equipment()}
   <section class="block equip" id="connections" tabindex="-1">
     <SectionTitle icon="wifi">Connexions</SectionTitle>
+    <Reminder issue={attention.network} title={!model.online ? 'Sense portàtil · Ordres desactivades' : snap?.status === 'locked' ? 'Desbloca el so al Mac' : 'Sense núvol · El so local continua'} />
     <div class="connections">
       {#each connections as key, i}
         {@const ok = links[key] === 'up'}
@@ -386,7 +399,13 @@
 {#snippet remote()}
   <section class="block remote" id="equipment" data-anchor tabindex="-1">
     <div class="hrow"><SectionTitle icon="wii-remote">Comandament</SectionTitle><small>{S.wii.status[wii.linkStatus]}</small></div>
-    <RemoteStatus />
+    {#if attention.controller.reason}
+      <Reminder issue={attention.controller} title={wiiLow ? 'Bateria baixa' : wii.anyConnected ? 'Connexió inestable' : 'Comandament desconnectat'}>
+        <RemoteStatus />
+      </Reminder>
+    {:else}
+      <RemoteStatus />
+    {/if}
     {@render toggle(
       'Sacseja amb B per fer Suspens',
       wii.shake,

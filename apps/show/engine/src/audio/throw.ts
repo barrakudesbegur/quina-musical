@@ -43,6 +43,7 @@ export class ThrowPlayer {
   /** The scene's music is down under a throw song: from its start until a stop, its end, or a stop while Pausa holds it
    * (`suspend` leaves it down), whichever comes first. */
   private ducked = false;
+  private request = 0;
 
   constructor(graph: AudioGraph) {
     this.graph = graph;
@@ -72,7 +73,9 @@ export class ThrowPlayer {
   /** Play `track` from `offsetSec` at `at`, rising to full volume over `riseSec`; the scene's music fades out under it
    * over the same time. */
   async play(at: number, offsetSec: number, track: ThrowTrackRef, riseSec: number): Promise<void> {
+    const request = ++this.request;
     const buffer = await this.load(track.name);
+    if (request !== this.request) return;
     const { ctx } = this.graph;
     if (!buffer) return;
     this.stopVoice(ctx.currentTime, 0.05);
@@ -112,6 +115,7 @@ export class ThrowPlayer {
 
   /** Stop it (a tap, the scene's end, Panic): the scene's music fades back, also when Pausa had already taken it out. */
   stop(at: number = this.graph.ctx.currentTime, fadeSec: number = THROW.fadeSec): void {
+    this.request++;
     this.stopVoice(at, fadeSec);
     if (this.ducked) this.breakBack(at);
   }

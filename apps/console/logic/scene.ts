@@ -16,6 +16,7 @@ export function sceneContext(flow: FlowFields, state: ShowState | null = null): 
     introAfterBreak: flow.intro?.afterBreak === true,
     introAfterDoors: flow.intro?.afterDoors === true,
     paused: flow.pause !== null,
+    ...(state?.soundTest ? { soundTest: true } : {}),
     // The Interval playlist is playing: exactly the engine's own test for `intervalSkip`.
     ...(state && 'intervalMusic' in state ? { intervalMusic: state.intervalMusic != null } : {}),
     // The night's last round is in play: the corn-seed storm's button shows (D155).

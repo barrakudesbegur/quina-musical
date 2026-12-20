@@ -15,81 +15,110 @@ import { addTask, machine, type EngineCore } from './core.ts';
 
 export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void {
   const { ctx, graph, holdMusic, sets, throwPlayer, chimePlayer, testSnippets } = core;
-  const wasTesting = core.soundTestStop != null;
-  core.soundTestStop?.();
-  core.soundTestStop = null;
+  const wasTesting = core.soundCheck != null;
+  core.soundCheck?.stop();
+  core.soundCheck = null;
   const kind = effect.kind;
   if (kind) graph.setVolumes(core.lastVolumes, AUTO_SOUNDS_DEFAULT);
   else if (wasTesting) graph.setVolumes(core.lastVolumes, core.lastAutoSounds);
   if (!kind) return;
-  const fade = 0.4;
-  let alive = true;
-  const stops: (() => void)[] = [() => (alive = false)];
-  core.soundTestStop = () => stops.forEach((stop) => stop());
+  // The entrance playlist has its own player. Clearing the machine's bed alone leaves it audible.
+  const fade = 0.035;
+  if (!wasTesting) {
+    core.doorsPlayer.stop({ fadeSec: fade });
+    graph.glide(graph.throwDuck.gain, 0, fade);
+  }
+  const session = new AbortController();
+  const { signal } = session;
+  const stops: (() => void)[] = [];
+  core.soundCheck = { stop() {
+    session.abort();
+    for (const stop of stops) stop();
+  } };
+  // Give scheduled synth hits and decoded snippets a common exit, without muting the next step's bus.
+  const route = (out: AudioNode) => {
+    const gate = ctx.createGain();
+    gate.connect(out);
+    stops.push(() => graph.glide(gate.gain, -100, 0.02));
+    return gate;
+  };
   /** `play(t)` now and every `sec` after, until stopped. */
   const every = (sec: number, play: (t: number, k: number) => void) => {
     const tick = (t: number, k: number) => {
-      if (!alive) return;
+      if (signal.aborted) return;
       play(t, k);
       addTask(core, t + sec - 0.2, () => tick(t + sec, k + 1));
     };
     tick(ctx.currentTime + 0.1, 0);
   };
-  const snippets = (out: AudioNode, gainDb = 0, broken?: (k: number) => boolean) => {
-    void testSnippets.loadIndex();
+  const snippets = (bus: AudioNode, broken?: (k: number) => boolean) => {
+    const out = route(bus);
+    if (kind === 'songsParlem' && core.soundCheck) {
+      out.gain.value = 10 ** (effect.parlemDb / 20);
+      core.soundCheck.parlem = out.gain;
+    }
+    const index = testSnippets.loadIndex();
     every(3.5, (t, k) => {
       const id = effect.songIds[k % Math.max(1, effect.songIds.length)];
       if (id == null) return;
-      void testSnippets.get(id).then((buffer) => {
-        if (!buffer || !alive) return;
+      void Promise.all([testSnippets.get(id), index]).then(([buffer]) => {
+        if (!buffer || signal.aborted || ctx.currentTime > t + 0.4) return;
         const source = ctx.createBufferSource();
         const level = ctx.createGain();
-        level.gain.value = 10 ** (((testSnippets.gains.get(id) ?? 0) + gainDb) / 20);
+        const trim = (testSnippets.gains.get(id) ?? 0) + (kind === 'check' ? FLOW.check.snippetDb : 0);
+        level.gain.value = 10 ** (trim / 20);
         source.buffer = buffer;
         const start = Math.max(t, ctx.currentTime + 0.02);
         const tape = broken?.(k) ? brokenTape(ctx, out, { ...FLOW.check.brokenTape, breakAt: -Infinity }) : null;
         source.connect(level).connect(tape?.input ?? out);
         source.start(start);
+        const stop = () => source.stop(ctx.currentTime + fade);
+        signal.addEventListener('abort', stop, { once: true });
+        source.addEventListener('ended', () => signal.removeEventListener('abort', stop), { once: true });
         tape?.stop(start + buffer.duration + 0.1);
       });
     });
   };
   switch (kind) {
     case 'songs':
-      return snippets(graph.musicBus);
     case 'songsParlem':
-      return snippets(graph.musicBus, effect.parlemDb);
+      return snippets(graph.musicBus);
     case 'check':
-      return snippets(graph.vol.check, 0, (k) => k % 2 === 1);
-    case 'djFx':
+      return snippets(graph.vol.check, (k) => k % 2 === 1);
+    case 'djFx': {
+      const synth = route(graph.synthBus);
       return every(4, (t) => {
-        SYNTHS.riser(ctx, graph.synthBus, { t0: t, t1: t + 2, fromHz: 700, toHz: 9500, fromDb: -36, toDb: -12 });
-        SYNTHS.impact(ctx, graph.synthBus, { at: t + 2, level: 1 });
+        SYNTHS.riser(ctx, synth, { t0: t, t1: t + 2, fromHz: 700, toHz: 9500, fromDb: -36, toDb: -12 });
+        SYNTHS.impact(ctx, synth, { at: t + 2, level: 1 });
       });
+    }
     case 'padFx':
-      return every(3, (t, k) => void playSfx(core, SFX_NAMES[k % SFX_NAMES.length], t, graph.vol.padFx));
+      return every(3, (t, k) => void playSfx(core, SFX_NAMES[k % SFX_NAMES.length], t, graph.vol.padFx, signal));
     case 'finalLap':
-      return every(6, (t) => void playSfx(core, 'mkwii-final-lap', t, graph.vol.finalLap));
-    case 'ticks':
+      return every(6, (t) => void playSfx(core, 'mkwii-final-lap', t, graph.vol.finalLap, signal));
+    case 'ticks': {
+      const drum = route(graph.drumBus);
       return every(2, (t) => {
-        for (let i = 0; i < 12; i++) drumTick(ctx, graph.drumBus, t + i * 0.09, 11);
+        for (let i = 0; i < 12; i++) drumTick(ctx, drum, t + i * 0.09, 11);
       });
+    }
     case 'win':
     case 'fail':
     case 'intros': {
       const mood = kind === 'win' ? 'celebration' : kind === 'fail' ? 'error' : 'intro';
       // The track it plays: the one of the mood playing on, else a pick (named, as the machine names its picks, F77).
       const track = holdMusic.voice?.mood === mood ? holdMusic.voice.track : holdMusic.pick(mood);
-      void holdMusic.switchTo({ at: ctx.currentTime + 0.05, levelDb: kind === 'intros' ? INTRO.levelDb : HOLD.holdMusicLevelDb, fadeSec: fade, mood, ...(track ? { track: track.name } : {}) });
+      void holdMusic.switchTo({ signal, at: ctx.currentTime + 0.05, levelDb: kind === 'intros' ? INTRO.levelDb : HOLD.holdMusicLevelDb, fadeSec: fade, mood, ...(track ? { track: track.name } : {}) });
       stops.push(() => holdMusic.stop({ fadeSec: fade }));
       // Their sliders also move the fanfares (winFx, failFx): the Celebration's fanfare, a failed Check's;
       // none over a track with its own fanfare at its start, as on the night (F77).
       if (track?.fanfare === false) return;
+      if (kind !== 'intros') stops.push(() => graph.stopFanfares(fade, fade));
       if (kind === 'win')
         every(12, (t) => {
-          void playSfx(core, FLOW.celebration.fanfare, t, graph.vol.winFx);
+          void playSfx(core, FLOW.celebration.fanfare, t, graph.vol.winFx, signal);
         });
-      else if (kind === 'fail') every(12, (t) => void playSfx(core, FLOW.failureFanfare, t, graph.vol.failFx));
+      else if (kind === 'fail') every(12, (t) => void playSfx(core, FLOW.failureFanfare, t, graph.vol.failFx, signal));
       return;
     }
     case 'breaks':
@@ -102,7 +131,11 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     case 'throws': {
       const { name, trimDb, hookSec, riseSec } = THROW.songs.throw;
       void throwPlayer.play(ctx.currentTime + 0.1, hookSec, { name, trimDb }, riseSec);
-      stops.push(() => throwPlayer.stop(ctx.currentTime, fade));
+      stops.push(() => {
+        throwPlayer.stop(ctx.currentTime, fade);
+        // A normal throw hands back over several seconds. The next test must start at its real level.
+        graph.glide(graph.throwDuck.gain, 0, fade);
+      });
       return;
     }
     case 'chime':

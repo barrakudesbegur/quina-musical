@@ -98,6 +98,7 @@ export const LINE_ICONS = {
   'speaker-loud': ['M4 9h4l5-4v14l-5-4H4z', 'M17 9a4 4 0 0 1 0 6', 'M19.5 6.5a7.5 7.5 0 0 1 0 11'],
   'speaker-mute': ['M4 9h4l5-4v14l-5-4H4z', 'M16.5 9.5l5 5', 'M21.5 9.5l-5 5'],
   /** Two beamed notes: music playing (the Ara tab, a throw song's time strip). */
+  spotify: ['M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0', 'M5.8 9.1c4-1.3 8.6-.9 12.5 1.2', 'M6.7 12.4c3.5-1 7.3-.7 10.4 1.1', 'M7.6 15.6c2.8-.8 5.7-.5 8.2.9'],
   music: ['M9 18V5l11-2v13', 'M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', 'M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'],
 
   // ---- the plain UI set
