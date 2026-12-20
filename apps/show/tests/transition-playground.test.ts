@@ -116,7 +116,7 @@ test('a candidate nobody approved plays as it would be derived: its bars, its pi
   // The hook it has is that hook, with what the prep measured.
   const own = a.hooks.find((h) => h.valid && (h.pickupBeats ?? 0) === 0);
   if (own) {
-    const same = withLanding(a, landingOf(a, {}, { id: 'x', bar: 0, downbeatSec: own.downbeatSec, score: 1, evidence: { chorus: 0, jump: 0, vocal: 0 }, suggestedTag: 'best' }));
+    const same = withLanding(a, landingOf(a, {}, { id: 'x', downbeatSec: own.downbeatSec, suggestedTag: 'best' }));
     assert.deepEqual([same.analysis, same.hook], [a, own]);
   }
   const b = { id: a.songId, analysis: tried.analysis, hook: tried.hook };
@@ -124,6 +124,10 @@ test('a candidate nobody approved plays as it would be derived: its bars, its pi
   const hook = first?.hooks.find((h) => h.valid && h.downbeatSec < first.source.durationSec - 60);
   assert.ok(first && hook);
   const out = { id: first.songId, analysis: first, hook };
+  const overlap = (auditionVoice: boolean) => tryRequest(out, { ...b, auditionVoice, hook: { ...b.hook, voiceSec: 1 } },
+    { asked: 'R1', phase: 'mid', pace: 14, seed: 3, history: [] }, { startCtx: 0, offset: hook.downbeatSec }, 8, NOTHING);
+  assert.equal(overlap(false).force, undefined, 'a prepared cue does not force the voice');
+  assert.equal(overlap(true).force?.ghostVoice, true);
   const request = tryRequest(out, b, { asked: 'R1', phase: 'mid', pace: 14, seed: 3, history: [] }, { startCtx: 0, offset: hook.downbeatSec }, 8, NOTHING);
   const plan = planTransition(request);
   assert.ok(!('error' in plan));
@@ -177,6 +181,16 @@ test('a note holds all it takes to play its try again, through the file and back
   });
   assert.deepEqual(noteErrors(input()), []);
   assert.deepEqual(Object.keys(line).slice(0, 5), ['at', 'repertoire', 'code', 'verdict', 'comment'], 'each line reads the same, its when and verdict first');
+});
+
+test('a cued overlap replays through both versions of the Mac note store', () => {
+  const note = input();
+  note.b.hook.voiceSec = 58.345;
+  note.b.hook.is = 'from the review, voice at 58.345 s';
+  const saved = noteLine(note, { at: '2026-12-18T12:00:00.000Z', repertoire: '2026', code: null });
+  assert.equal(saved.b.hook.voiceSec, 58.345);
+  delete saved.b.hook.voiceSec;
+  assert.equal(replayOf(saved).bHook.voiceSec, 58.345);
 });
 
 test('the relay appends a note as one line, and refuses a bad one', async () => {

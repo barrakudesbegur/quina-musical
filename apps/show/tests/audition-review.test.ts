@@ -4,13 +4,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   approve, autoHookIds, barLines, barShift, candidateState, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, mark,
-  matches, moveByBars, moveByBeats, moveTo, nearest, nextSong, offsetBeats, offsetWords, onBars, progressOf, reject, runUpFrom, startSong, statusOf, switchMark,
+  matches, moveByBars, moveByBeats, moveTo, nearest, nextSong, offsetBeats, offsetWords, onBars, progressOf, reject, runUpFrom, startSong, statusOf, switchMark, voiceFits,
   type Landing, type SongStatus,
 } from '../engine/src/audition/review.ts';
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../engine/src/plan/hook-tags.ts';
 import { isOverride, withoutEmpty, type HookCandidate, type Override } from '../engine/src/audition/override.ts';
 import { actionFor, type KeyAction } from '../engine/src/audition/keys.ts';
 import { closeSpan } from '../engine/src/audition/pictures.ts';
+import { reviewCandidates } from '../engine/src/audition/suggestions.ts';
+import { ghostLayer } from '../engine/src/plan/layers.ts';
 import type { AuditionAnalysis, AuditionHook, IndexRow } from '../engine/src/audition/song-data.ts';
 
 /** 120 bpm in 4/4: a beat every half second, the first downbeat on beat `first`; `bars` with 4 beats each. */
@@ -278,4 +280,57 @@ test('the preview keeps a longer pickup, clamped to the start', () => {
   const a = analysis();
   assert.equal(runUpFrom(a, {beat: 40, pickupBeats: 2}), 18.9);
   assert.equal(runUpFrom(a, {beat: 0, pickupBeats: 0}), 0);
+});
+
+test('a measured grid follows a beat correction and leaves the original grid intact on undo', () => {
+  const a = analysis();
+  const o = { ...PROVISIONAL, fixedGrid: { bpm: 120, downbeatSec: 20 } };
+  const reviewed = approve(a, o, CANDIDATES[0], { beat: 41, pickupBeats: 0 });
+  assert.deepEqual(reviewed.fixedGrid, { bpm: 120, downbeatSec: 20.5 });
+  assert.equal(onBars(a, reviewed).downbeats[10], 20.5);
+  assert.equal(onBars(a, o).downbeats[10], 20);
+});
+
+test('recording-specific suggestions open before a provisional pick but never replace a human decision', () => {
+  const a = analysis({ bars: 100 });
+  a.source.sha256 = 'c2664e1d500b1f7640ad5bdf68f4ab46297877d16d797ef455ff731e80a3cf19';
+  const list = reviewCandidates(a, CANDIDATES);
+  assert.equal(list[0].label, 'AI pick');
+  assert.equal(landingOf(a, PROVISIONAL, list[0]).pickupBeats, 1);
+  assert.equal(firstCandidate(PROVISIONAL, list), 0);
+  assert.equal(statusOf(row(), PROVISIONAL), 'todo');
+  assert.equal(firstCandidate({ ...PROVISIONAL, autoHooksRejected: [list[0].id] }, list), 1);
+  const reserve = list.find((c) => c.suggestedTag === RESERVE_TAG)!;
+  const kept = mark(a, PROVISIONAL, list, reserve, landingOf(a, {}, reserve))!;
+  assert.equal(kept.tag, RESERVE_TAG);
+  assert.equal(statusOf(row(), kept.override), 'todo');
+  const chosen = approve(a, kept.override, CANDIDATES[1], landingOf(a, {}, CANDIDATES[1]));
+  assert.equal(firstCandidate(chosen, list), list.indexOf(CANDIDATES[1]));
+  assert.equal(statusOf(row(), chosen), 'approved');
+  assert.equal(reviewCandidates(analysis(), CANDIDATES), CANDIDATES);
+});
+
+test('a vocal entrance is independent of the pickup, never after it or on a stale landing', () => {
+  const a = analysis();
+  const landing = { beat: 40, pickupBeats: 2 };
+  assert.ok(voiceFits(a, landing, 18.5));
+  assert.ok(!voiceFits(a, landing, 19.1));
+  assert.ok(!voiceFits(a, moveByBars(a, landing, -1), 18.5));
+  assert.ok(!voiceFits(a, landing, 1));
+  const hookCues = { '7-auto-0': { voiceSec: 18.5, note: 'voice' } };
+  assert.deepEqual(approve(a, { ...PROVISIONAL, hookCues }, CANDIDATES[0], landing).hookCues, hookCues);
+  assert.ok(!isOverride({ hookCues: { x: { voiceSec: 'bad' } } }));
+});
+
+test('a cued ghost starts on the vocal, never late, and observes key compatibility in the show', () => {
+  const args = { T: 10, pickupAt: 9, gapStart: 8.5, gB: { beat: 0.5, bar: 2, bpb: 4 }, bar: 2, minStart: 5, phase: 'mid' as const, rng: () => 0.5, keysMatch: true, cueAt: 6.25 };
+  const ghost = ghostLayer(args);
+  const lane = ghost?.events.find((e) => e.kind === 'stemLane');
+  assert.equal(lane?.at, 6.25);
+  assert.equal(lane?.until, 8.5);
+  assert.equal(ghost?.voice, true);
+  assert.equal(ghostLayer({ ...args, keysMatch: false })?.voice, false);
+  assert.equal(ghostLayer({ ...args, voice: false })?.voice, false);
+  assert.equal(ghostLayer({ ...args, cueAt: 4.9 }), null);
+  assert.equal(ghostLayer({ ...args, cueAt: 8.6 }), null);
 });

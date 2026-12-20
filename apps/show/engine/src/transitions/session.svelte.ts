@@ -4,8 +4,9 @@ import { BEST_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
 import type { PhaseName } from '@quina/protocol';
 import { isPhaseName } from '@quina/protocol';
 import { fetchJson, isRecord } from '../audio/loader.ts';
-import { checkOverride, isAutoHooksMeta, type HookCandidate, type Override } from '../audition/override.ts';
+import { checkOverride, isAutoHooksMeta, type ReviewCandidate, type Override } from '../audition/override.ts';
 import { candidateState, landingOf, landingSec, nearest, statusOf, withLanding, type Landing, type SongStatus } from '../audition/review.ts';
+import { reviewCandidates } from '../audition/suggestions.ts';
 import { indexRows, type AuditionAnalysis, type IndexRow } from '../audition/song-data.ts';
 import { PHASES } from '../config.ts';
 import { summarize, type PlanSummary } from '../plan/planner.ts';
@@ -58,20 +59,20 @@ const randomSeed = (): number => Math.floor(Math.random() * 2 ** 32);
 const anyOf = <T>(list: readonly T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
 
 /** The hooks to try: the candidates, with the hook the song has now first, whatever made it. */
-export function hookChoices(a: AuditionAnalysis, override: Override, candidates: readonly HookCandidate[], asked: Landing | null, from = 'from the review'): HookChoice[] {
+export function hookChoices(a: AuditionAnalysis, override: Override, candidates: readonly ReviewCandidate[], asked: Landing | null, from = 'from the review'): HookChoice[] {
   const out: HookChoice[] = [];
   const add = (landing: Landing, words: string) => {
     const sec = landingSec(a, landing);
     if (!out.some((c) => c.landing.beat === landing.beat && c.landing.pickupBeats === landing.pickupBeats)) out.push({ key: `${landing.beat}:${landing.pickupBeats}`, sec, landing, words });
   };
+  if (asked) add(asked, asked.voiceSec == null ? from : `${from}, voice at ${asked.voiceSec.toFixed(3)} s`);
   for (const h of a.hooks) {
     if (!h.valid) continue;
     add({ beat: nearest(a.beats, h.downbeatSec), pickupBeats: h.pickupBeats ?? 0 }, h.tag === BEST_TAG ? 'prepared best' : h.tag === RESERVE_TAG ? 'a reserve hook' : 'an alternate hook');
   }
-  if (asked) add(asked, from);
   for (const [i, c] of candidates.entries()) {
     const rejected = candidateState(override, c.id) === 'rejected';
-    add(landingOf(a, override, c), rejected ? `candidate ${i + 1}, rejected` : `candidate ${i + 1}`);
+    add(landingOf(a, override, c), rejected ? `candidate ${i + 1}, rejected` : c.label ?? `candidate ${i + 1}`);
   }
   return out;
 }
@@ -132,7 +133,10 @@ export class PlaygroundSession {
     const type = params.get('type');
     if (isTypeId(type)) this.asked = type;
     const beat = params.has('beat') ? Number(params.get('beat')) : NaN;
-    await this.pair(a, b, Number.isInteger(beat) && beat >= 0 ? { beat, pickupBeats: Number(params.get('pickup')) || 0 } : null);
+    const voice = params.has('voice') ? Number(params.get('voice')) : NaN;
+    const overlay = Number.isFinite(voice) && voice >= 0 ? { voiceSec: voice } : {};
+    if (overlay.voiceSec != null) this.phase = 'late';
+    await this.pair(a, b, Number.isInteger(beat) && beat >= 0 ? { beat, pickupBeats: Number(params.get('pickup')) || 0, ...overlay } : null);
   }
 
   private restore(): void {
@@ -157,7 +161,11 @@ export class PlaygroundSession {
       // Not kept.
     }
     const { a, b } = this;
-    if (a && b) history.replaceState(null, '', `?a=${a.row.id}&b=${b.row.id}${this.asked === 'show' ? '' : `&type=${this.asked}`}`);
+    if (a && b) {
+      const landing = b.choices[b.choice]?.landing;
+      const cue = landing?.voiceSec == null ? '' : `&beat=${landing.beat}&pickup=${landing.pickupBeats}&voice=${landing.voiceSec}`;
+      history.replaceState(null, '', `?a=${a.row.id}&b=${b.row.id}${this.asked === 'show' ? '' : `&type=${this.asked}`}${cue}`);
+    }
   }
 
   wake(): void {
@@ -177,7 +185,7 @@ export class PlaygroundSession {
     const override = this.overrides[String(row.id)] ?? {};
     const [song, prepared, hooks] = await Promise.all([this.lab.decode(row.id), fetchJson(`/analysis/${row.id}.json`), fetchJson(`/data/hooks/${row.id}.json`).catch(() => null)]);
     const analysis = prepared as AuditionAnalysis; // the loader checked the same file
-    const choices = hookChoices(analysis, override, isAutoHooksMeta(hooks) ? hooks.candidates : [], asked, askedWords);
+    const choices = hookChoices(analysis, override, reviewCandidates(analysis, isAutoHooksMeta(hooks) ? hooks.candidates : []), asked, askedWords);
     const from = asked ? choices.findIndex((c) => c.landing.beat === asked.beat && c.landing.pickupBeats === asked.pickupBeats) : 0;
     return { row, status: statusOf(row, override), analysis, buffer: song.buffer, choices, choice: Math.max(0, from) };
   }
@@ -357,8 +365,10 @@ export class PlaygroundSession {
 
   // ------------------------------------------------------------------------------------------ the sound
   private side(deck: Deck): Side {
-    const { analysis, hook } = withLanding(deck.analysis, deck.choices[deck.choice].landing);
-    return { id: deck.row.id, analysis, hook };
+    const { landing } = deck.choices[deck.choice];
+    const { analysis, hook } = withLanding(deck.analysis, landing);
+    if (landing.voiceSec == null) return { id: deck.row.id, analysis, hook };
+    return { id: deck.row.id, analysis, hook: { ...hook, voiceSec: landing.voiceSec }, auditionVoice: true };
   }
 
   /** Play the pair as asked: a new draw, the last one again exactly (`again`), or a given one (a note's). */
@@ -390,6 +400,9 @@ export class PlaygroundSession {
       const playing = await this.lab.play(sides.a, sides.b, take, drumCards(this.rows.map(({ id, title, artist }) => ({ id, title, artist, cover: `/covers/${id}.jpg` })), sides.a.id, sides.b.id), () => turn === this.turn);
       if (!playing) return;
       const preparing = blendLater && !waitForBlend && this.lab.blendPending(sides.a, sides.b);
+      if (sides.b.auditionVoice && this.asked === 'R1' && !playing.plan.layers.includes('ghostVoice')) {
+        this.error = 'No overlap on this try. The vocal stem or enough time before the pickup was unavailable.';
+      }
       this.played = { playing, take, fellBack: whyFellBack(this.asked === 'show' ? null : this.asked, playing.plan, this.facts), pair, blendLater: preparing };
       if (!again) this.history = [...this.history, summarize(playing.plan)].slice(-REMEMBERED);
       this.playing = true;
@@ -481,5 +494,5 @@ export type Draw = Pick<Take, 'seed' | 'history'>;
 /** A side of the pair as it plays, for a note. */
 function noteSong(deck: Deck): NoteSong {
   const { sec, landing, words } = deck.choices[deck.choice];
-  return { id: deck.row.id, title: deck.row.title, artist: deck.row.artist, hook: { sec, beat: landing.beat, pickupBeats: landing.pickupBeats, is: words } };
+  return { id: deck.row.id, title: deck.row.title, artist: deck.row.artist, hook: { sec, ...landing, is: words } };
 }

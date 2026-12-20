@@ -13,7 +13,7 @@
   import KeyButton from './KeyButton.svelte';
   import { closeSpan, colorsOf, peaksOf, drawBars, drawSong } from './pictures.ts';
   import { ALTERNATES, barSecAt, candidateState, landingSec, matches, offsetWords, type CandidateState, type Filter, type SongStatus } from './review.ts';
-  import { ALTERNATE_TAG } from '../plan/hook-tags.ts';
+  import { ALTERNATE_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
   import { ReviewSession } from './review-session.svelte.ts';
 
   const s = new ReviewSession();
@@ -56,6 +56,7 @@
     { key: 'backspace', run: s.resetNudge },
     { key: ',', run: () => s.nudgePickup(-1) },
     { key: '.', run: () => s.nudgePickup(1) },
+    { key: 'v', run: s.markVoice },
     { key: 't', run: () => tryIt() },
   ];
 
@@ -66,8 +67,17 @@
   const status = $derived(s.song ? (s.statuses.get(s.song.row.id) ?? 'todo') : null);
   const listed = $derived(s.rows.filter((r) => matches(s.filter, s.statuses.get(r.id) ?? 'todo') || r.id === s.song?.row.id));
   const landsAt = $derived(s.analysis ? landingSec(s.analysis, s.landing) : 0);
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  let noteDraft = $state<string | null>(null);
+  function saveNote(): void {
+    clearTimeout(noteTimer);
+    if (noteDraft != null) s.updateCue({ note: noteDraft });
+    noteDraft = null;
+  }
+
+  const voice = $derived(s.cueInfo.voiceSec);
   const filters = $derived([
-    { id: 'todo' as const, label: `To review ${s.progress.todo}` },
+    { id: 'todo' as const, label: `Review ${s.progress.todo}` },
     { id: 'later' as const, label: `Later ${s.progress.later}` },
     { id: 'all' as const, label: `All ${s.rows.length}` },
   ]);
@@ -75,15 +85,15 @@
   /** The transition playground with this song landing on this hook, as it is now. */
   const tryUrl = $derived(s.song ? `transitions.html?b=${s.song.row.id}&beat=${s.landing.beat}&pickup=${s.landing.pickupBeats}` : 'transitions.html');
   /** In its own tab, so a hook being moved here stays as it is. */
-  const tryIt = () => {
+  const tryIt = (overlap = false) => {
     s.halt();
-    window.open(tryUrl, 'transitions');
+    window.open(overlap ? `${tryUrl}&voice=${voice}&type=R1` : tryUrl, 'transitions');
   };
 
   /** What «M» and ⇧M do to the candidate heard now. */
   const heard = $derived(s.current ? candidateState(s.override, s.current.id) : null);
   const alternates = $derived(Object.values(s.override.autoHooks ?? {}).filter((d) => d.tag === ALTERNATE_TAG).length);
-  const markLabel = $derived(heard === 'alternate' || heard === 'reserve' ? 'Unmark' : alternates < ALTERNATES ? 'Mark alternate' : 'Mark reserve');
+  const markLabel = $derived(heard === 'alternate' || heard === 'reserve' ? 'Unmark' : s.current?.suggestedTag !== RESERVE_TAG && alternates < ALTERNATES ? 'Mark alternate' : 'Mark reserve');
 
   /** The hook's distance from the candidate's own place, in words («+1 beat»). */
   const offsetText = $derived(s.analysis ? offsetWords(s.offset, s.analysis.tempo.beatsPerBar) : '');
@@ -97,9 +107,11 @@
   let revision = $state(0);
   let width = $state(0);
   const anchor = $derived(s.home ?? s.landing);
+  const anchorSec = $derived(s.analysis ? landingSec(s.analysis, anchor) : 0);
+  const anchorBar = $derived(s.analysis ? barSecAt(s.analysis, anchor) : 1);
   const page = $derived.by(() => {
     if (!s.song || !s.analysis) return { from: 0, to: 1 };
-    return closeSpan(landingSec(s.analysis, anchor), barSecAt(s.analysis, anchor), position, s.song.buffer.duration);
+    return closeSpan(anchorSec, anchorBar, position, s.song.buffer.duration);
   });
   const from = $derived(page.from);
   const to = $derived(page.to);
@@ -114,7 +126,7 @@
     const colors = colorsOf(whole);
     const picture = { analysis: s.analysis, peaks, candidates: s.song.candidates, current: s.candidate, landing: anchor, hookSec: landsAt };
     drawSong(whole, picture, colors);
-    drawBars(close, picture, { from, to, cue: null }, s.landing.pickupBeats * barSecAt(s.analysis, s.landing) / s.analysis.tempo.beatsPerBar, colors);
+    drawBars(close, picture, { from, to, cue: voice }, s.landing.pickupBeats * barSecAt(s.analysis, s.landing) / s.analysis.tempo.beatsPerBar, colors);
   });
 
   // Scrubbing never writes a hook. Freeze the scale from pointerdown to pointerup.
@@ -191,7 +203,7 @@
 <svelte:window
   {onkeydown}
   onclick={releaseFocus}
-  onbeforeunload={(event) => s.saving > 0 && event.preventDefault()}
+  onbeforeunload={(event) => (noteDraft != null || s.saving > 0 || s.problems.some((p) => p.retry)) && event.preventDefault()}
 />
 
 <div class="tool" data-density="console">
@@ -201,7 +213,7 @@
       <progress class="tool__meter" max={Math.max(1, s.progress.total)} value={s.progress.approved} aria-label="Songs approved"></progress>
       <span data-testid="progress"><strong>{s.progress.approved} of {s.progress.total}</strong> confirmed by you{s.progress.later ? ` · ${s.progress.later} for later` : ''}</span>
     </div>
-    <span class="tool__saving" data-testid="saving">{s.problems.length ? 'Check save errors' : s.saving > 0 ? 'Saving…' : s.pending > 0 ? `Pendent de desar (${s.pending})` : 'All saved'}</span>
+    <span class="tool__saving" data-testid="saving">{s.problems.length ? 'Check save errors' : noteDraft != null || s.saving > 0 ? 'Saving…' : s.pending > 0 ? `Pendent de desar (${s.pending})` : 'All saved'}</span>
     <label class="volume">Volume <input type="range" min="0" max="1" step="0.05" value={s.volume} oninput={(e) => s.setVolume(Number(e.currentTarget.value))} /></label>
     <nav class="tool__links" aria-label="Tools">
       <a href={tryUrl} target="transitions" onclick={() => s.halt()}>Transitions</a>
@@ -234,11 +246,12 @@
       {#if s.song}
         {@const song = s.song}
         <section class="review__song">
-          <Cover songId={song.row.id} size={84} />
+          <Cover songId={song.row.id} size={64} />
           <div class="review__names">
             <h2 class="review__title" data-testid="title">{song.row.title}</h2>
             <p class="review__artist">{song.row.artist}</p>
           </div>
+          {#if s.current?.label}<Chip label={s.current.label} color="cyan" />{/if}
           {#if status}<Chip label={STATUS[status].label} color={STATUS[status].color} variant="solid" data-testid="status" />{/if}
         </section>
 
@@ -254,6 +267,7 @@
           <div class="pictures__words">
             <span data-testid="cursor">Cursor <strong>{clock(position)}</strong></span>
             <span data-testid="lands">Hook <strong>{clock(landsAt)}</strong> {#if offsetText}<strong class="pictures__offset" data-testid="offset">{offsetText}</strong>{/if}</span>
+            {#if s.landing.pickupBeats}<span>Pickup <strong>{beats(s.landing.pickupBeats)}</strong></span>{/if}
             <span>Click or drag to seek. H sets the hook on the nearest bar.</span>
           </div>
           <div class="group__keys">
@@ -266,14 +280,47 @@
           </div>
         </section>
 
+        <section class="group" aria-label="Transition cue">
+          <div class="group__keys">
+            <KeyButton label="Voice starts here" keys="V" shortcut="V" onclick={s.markVoice} data-testid="voice" />
+            {#if voice != null}
+              <KeyButton label={`Play from ${clock(voice)}`} icon="play" onclick={() => s.seek(voice, true)} data-testid="voice-play" />
+              <KeyButton label="Try overlap" disabled={s.invalidVoice} onclick={() => tryIt(true)} data-testid="overlap" />
+              <KeyButton label="Clear voice" onclick={() => s.updateCue({ voiceSec: null })} />
+            {/if}
+            <textarea class="cue-note" rows="2" disabled={!s.current || s.opening != null} aria-label="Transition note" placeholder="Transition note for this hook…" maxlength="500"
+              value={noteDraft ?? s.cueInfo.note}
+              oninput={(e) => {
+                noteDraft = e.currentTarget.value;
+                clearTimeout(noteTimer);
+                noteTimer = setTimeout(saveNote, 500);
+              }}
+              onblur={saveNote}
+              onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.stopPropagation(); e.currentTarget.blur(); } }}></textarea>
+          </div>
+        </section>
+
+        {#if s.invalidVoice}
+          <p class="tool__alert" role="alert">Move or clear the voice cue. It must start at least 0.1 s before the pickup and within 12 s of the hook.</p>
+        {/if}
+
+        <section class="review__row review__row--decide" aria-label="Decide">
+          <KeyButton label="Confirm & next" keys="Enter" shortcut="Enter" color="green" size="s" icon="check" disabled={!song.candidates.length || s.invalidVoice} title="This is the hook: save it and play the next song" onclick={s.approve} data-testid="approve" />
+          <KeyButton label="Reject" keys="X" shortcut="X" color="red" size="s" icon="close" disabled={!song.candidates.length} title="Not this one: hear the next candidate" onclick={s.reject} data-testid="reject" />
+          <KeyButton label="Later" keys="N" shortcut="N" color="gold" size="s" icon="clock" title="Come back to this song later" onclick={s.later} data-testid="later" />
+          <KeyButton label="Undo" keys="Z" shortcut="Z" size="s" icon="undo" disabled={!s.decisions.length} title={s.decisions.length ? `Undo: ${s.decisions.at(-1)?.what}` : undefined} onclick={s.undo} data-testid="undo" />
+        </section>
+
+        <p class="tool__message" role="status" data-testid="message">{s.message}</p>
         <section class="review__row" aria-label="Candidates">
-          <KeyButton label="Previous" keys="←" shortcut="ArrowLeft" onclick={() => s.stepCandidate(-1)} />
+          <KeyButton label="Prev" keys="←" shortcut="ArrowLeft" onclick={() => s.stepCandidate(-1)} />
           {#each song.candidates as c, i (c.id)}
             {@const state = candidateState(s.override, c.id)}
             <button type="button" class="candidate" data-state={state ?? undefined} aria-pressed={i === s.candidate} onclick={() => s.choose(i)} data-testid="candidate">
               <span class="candidate__number">{i + 1}</span>
               <span class="candidate__words">
-                <span class="candidate__time">{time(c.downbeatSec)}</span>
+                <span class="candidate__time">{time(i === s.candidate ? landsAt : s.override.autoHooks?.[c.id]?.downbeatSec ?? c.downbeatSec)}</span>
+                {#if c.label}<span class="candidate__state">{c.label}</span>{/if}
                 {#if state === 'rejected'}<span class="candidate__state" data-testid="candidate-state">Rejected</span>
                 {:else if state}<Chip label={KEPT[state].label} color={KEPT[state].color} variant={KEPT[state].variant} size="s" data-testid="candidate-state" />{/if}
               </span>
@@ -284,19 +331,12 @@
           <KeyButton label="Next" keys="→" shortcut="ArrowRight" onclick={() => s.stepCandidate(1)} />
         </section>
 
-        <section class="review__row review__row--decide" aria-label="Decide">
-          <KeyButton label="Confirm & next" keys="Enter" shortcut="Enter" color="green" size="s" icon="check" disabled={!song.candidates.length} title="This is the hook: save it and play the next song" onclick={s.approve} data-testid="approve" />
-          <KeyButton label="Reject" keys="X" shortcut="X" color="red" size="s" icon="close" disabled={!song.candidates.length} title="Not this one: hear the next candidate" onclick={s.reject} data-testid="reject" />
-          <KeyButton label="Later" keys="N" shortcut="N" color="gold" size="s" icon="clock" title="Come back to this song later" onclick={s.later} data-testid="later" />
-          <KeyButton label="Undo" keys="Z" shortcut="Z" size="s" icon="undo" disabled={!s.decisions.length} title={s.decisions.length ? `Undo: ${s.decisions.at(-1)?.what}` : undefined} onclick={s.undo} data-testid="undo" />
-        </section>
-
         <div class="review__groups">
           <section class="group">
             <h3 class="group__title">Alternate and reserve hooks</h3>
             <div class="group__keys">
-              <KeyButton label={markLabel} keys="M" shortcut="M" color="cyan" icon="flag" disabled={!song.candidates.length} title="Another strong moment the song can land on when it comes back, kept where it lands now: a song’s first two marks are alternate hooks, later ones reserve hooks. M on a marked one unmarks it" onclick={s.mark} data-testid="mark" />
-              <KeyButton label={heard === 'reserve' ? 'Make alternate' : 'Make reserve'} keys="⇧ M" shortcut="Shift+M" icon="cycle" disabled={heard !== 'alternate' && heard !== 'reserve'} title={`Alternate ↔ reserve. A song keeps ${ALTERNATES} alternate hooks: a reserve made an alternate beside two makes the higher-numbered of them a reserve hook`} onclick={s.switchMark} data-testid="switch-mark" />
+              <KeyButton label={markLabel} keys="M" shortcut="M" color="cyan" icon="flag" disabled={!song.candidates.length || s.invalidVoice} title="Another strong moment the song can land on when it comes back, kept where it lands now: up to two alternates, then reserves. A suggested reserve stays a reserve. M on a marked one unmarks it" onclick={s.mark} data-testid="mark" />
+              <KeyButton label={heard === 'reserve' ? 'Make alternate' : 'Make reserve'} keys="⇧ M" shortcut="Shift+M" icon="cycle" disabled={s.invalidVoice || (heard !== 'alternate' && heard !== 'reserve')} title={`Alternate ↔ reserve. A song keeps ${ALTERNATES} alternate hooks: a reserve made an alternate beside two makes the higher-numbered of them a reserve hook`} onclick={s.switchMark} data-testid="switch-mark" />
             </div>
           </section>
           <section class="group">
@@ -304,7 +344,7 @@
             <div class="group__keys">
               <KeyButton label="From silence" keys="L" shortcut="L" title="A count, then the song starts on its hook, as when no song plays before it" onclick={s.landFromSilence} />
               <KeyButton label="Count and bell" keys="C" shortcut="C" icon="bell" pressed={s.marks} color={s.marks ? 'cyan' : 'navy'} title="A count on the bar before the hook and a bell on it" onclick={() => s.setMarks(!s.marks)} />
-              <KeyButton label="In a transition" keys="T" shortcut="T" icon="swap" title="Hear this hook land after another song, as in the show" onclick={tryIt} data-testid="try" />
+              <KeyButton label="In a transition" keys="T" shortcut="T" icon="swap" title="Hear this hook land after another song, as in the show" onclick={() => tryIt()} data-testid="try" />
             </div>
           </section>
           <section class="group">
@@ -336,7 +376,6 @@
         <p>Loading…</p>
       {/if}
 
-      <p class="tool__message" role="status" data-testid="message">{s.message}</p>
       {#each s.problems as problem (problem.songId)}
         <p class="tool__alert" role="alert">
           <strong>{problem.title}</strong>: {problem.text}

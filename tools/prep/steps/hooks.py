@@ -115,7 +115,13 @@ def snap_hooks(song: dict, beats: np.ndarray, downbeats: np.ndarray, db_idx: np.
         if downbeat >= duration - 1.0:
             valid = False
             issues.append("downbeat_past_end")
+        # A vocal cue is optional and follows the candidate through tag changes.
+        cue = (override.get("hookCues") or {}).get(stamp.get("auto")) or {}
+        voice = cue.get("voiceSec")
+        use_voice = (not stamp.get("provisional") and isinstance(voice, (int, float))
+                     and max(0, downbeat - 12) <= voice < downbeat - pickup_sec)
         hooks.append({
+            **({"voiceSec": voice} if use_voice else {}),
             "id": hook_id,
             "tag": tag,
             **({"auto": stamp["auto"]} if stamp.get("auto") else {}),

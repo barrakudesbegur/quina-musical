@@ -63,13 +63,13 @@
 
 .tool__columns {
   display: grid;
-  grid-template-columns: 21rem minmax(0, 1fr);
+  grid-template-columns: clamp(16rem, 23vw, 21rem) minmax(0, 1fr);
   gap: var(--space-5);
   padding-block-end: var(--space-4);
 }
 
 .tool__message {
-  min-block-size: 1.5em;
+  min-block-size: 1.25em;
   color: var(--color-text-soft);
 }
 
@@ -322,6 +322,18 @@
   strong {
     color: var(--color-text);
   }
+}
+
+.cue-note {
+  flex: 1 1 14rem;
+  resize: vertical;
+  min-inline-size: 0;
+  padding: var(--space-2);
+  background: var(--color-bg-deep);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font: inherit;
 }
 
 .candidate {

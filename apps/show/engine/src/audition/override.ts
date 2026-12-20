@@ -15,7 +15,15 @@ export interface AutoHookDecision {
   confirmedByUser?: boolean;
 }
 
+export interface HookCue {
+  note: string;
+  /** Absolute vocal onset. Null explicitly clears a suggestion. */
+  voiceSec: number | null;
+}
+
 export interface Override {
+  hookCues?: Record<string, HookCue>;
+  fixedGrid?: { bpm: number; downbeatSec: number };
   note?: string | null;
   downbeatShiftBeats?: number | null;
   tempoFactor?: number | null;
@@ -39,13 +47,18 @@ export interface Override {
 }
 
 /** One automatic candidate (data/hooks/<id>.json), best first. */
-export interface HookCandidate {
+export interface ReviewCandidate {
   id: string;
-  bar: number;
   downbeatSec: number;
+  suggestedTag: string;
+  label?: string;
+  ai?: { pickupBeats: number; note: string; voiceSec?: number };
+}
+
+export interface HookCandidate extends ReviewCandidate {
+  bar: number;
   score: number;
   evidence: { chorus: number; jump: number; vocal: number };
-  suggestedTag: string;
 }
 
 /** data/hooks/<id>.json (tools/prep/hooks_auto.py). */

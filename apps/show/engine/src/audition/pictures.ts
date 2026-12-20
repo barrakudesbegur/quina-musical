@@ -1,7 +1,7 @@
 // The audition pages' canvases: a song's waveform peaks, a canvas sized to its box, and the quick review's two pictures
 // (the whole song with its candidates; the bars around the landing, counted in fours from the hook).
 import { barLines, type Landing } from './review.ts';
-import type { HookCandidate } from './override.ts';
+import type { ReviewCandidate } from './override.ts';
 import type { AuditionAnalysis } from './song-data.ts';
 
 const PEAKS_PER_SEC = 400;
@@ -184,7 +184,7 @@ export function tag({ g, ratio, width }: Surface, text: string, x: number, y: nu
 export interface SongPicture {
   analysis: AuditionAnalysis;
   peaks: Peaks;
-  candidates: readonly HookCandidate[];
+  candidates: readonly ReviewCandidate[];
   /** The candidate being heard, and where it lands now. */
   current: number;
   landing: Landing;

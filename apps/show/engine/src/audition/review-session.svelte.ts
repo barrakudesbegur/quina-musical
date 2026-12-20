@@ -4,14 +4,15 @@
 // stays on the page until it is looked at.
 import { analysisProblems } from '../analysis.ts';
 import { SongLoader, fetchJson, isRecord } from '../audio/loader.ts';
-import { checkOverride, isAutoHooksMeta, isSaveReply, type HookCandidate, type Override, type SaveReply } from './override.ts';
+import { checkOverride, isAutoHooksMeta, isSaveReply, type HookCue, type ReviewCandidate, type Override, type SaveReply } from './override.ts';
 import {
   approve, barSecAt, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, mark, moveByBars, moveByBeats, moveTo, nextSong, offsetBeats,
-  onBars, progressOf, reject, runUpFrom, sameLanding, nearest, startSong, statusOf, switchMark, type Filter, type Landing, type MarkResult, type SongStatus,
+  onBars, progressOf, reject, runUpFrom, sameLanding, nearest, voiceFits, startSong, statusOf, switchMark, type Filter, type Landing, type MarkResult, type SongStatus,
 } from './review.ts';
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
 import { indexRows, type AuditionAnalysis, type IndexRow } from './song-data.ts';
 import { SongPlayer } from './song-player.ts';
+import { reviewCandidates } from './suggestions.ts';
 import { refreshPeaks } from './pictures.ts';
 
 const STORE = 'audition.review';
@@ -25,7 +26,7 @@ export interface OpenSong {
   row: IndexRow;
   analysis: AuditionAnalysis;
   buffer: AudioBuffer;
-  candidates: readonly HookCandidate[];
+  candidates: readonly ReviewCandidate[];
 }
 
 /** A decision that can be undone: the song's file before it. */
@@ -90,12 +91,41 @@ export class ReviewSession {
   readonly override: Override = $derived((this.song && this.overrides.get(this.song.row.id)) ?? {});
   /** The open song on the bars its file has now (review.ts onBars): what the pictures draw and the decisions keep. */
   readonly analysis: AuditionAnalysis | null = $derived(this.song ? onBars(this.song.analysis, this.override) : null);
-  readonly current: HookCandidate | null = $derived(this.song?.candidates[this.candidate] ?? null);
+  readonly current: ReviewCandidate | null = $derived(this.song?.candidates[this.candidate] ?? null);
   /** Where the candidate was before any nudge. */
   readonly home: Landing | null = $derived(this.analysis && this.current ? landingOf(this.analysis, this.override, this.current) : null);
   readonly nudged: boolean = $derived(this.home != null && !sameLanding(this.home, this.landing));
   /** How many beats the hook is from the candidate's own place (the readout «+1 beat»). */
   readonly offset: number = $derived(this.home ? offsetBeats(this.home, this.landing) : 0);
+
+  readonly cueInfo: HookCue = $derived((this.current && this.override.hookCues?.[this.current.id]) ?? {
+    note: this.current?.ai?.note ?? '', voiceSec: this.current?.ai?.voiceSec ?? null,
+  });
+
+  readonly invalidVoice = $derived(this.analysis != null && this.cueInfo.voiceSec != null && !voiceFits(this.analysis, this.landing, this.cueInfo.voiceSec));
+
+  private withCue(o: Override, cue: HookCue): Override {
+    if (!this.current) return o;
+    return { ...o, hookCues: { ...o.hookCues, [this.current.id]: cue } };
+  }
+
+  updateCue(patch: Partial<HookCue>): void {
+    if (!this.song || this.opening != null || !this.current) return;
+    const cue = { ...this.cueInfo, ...patch };
+    if (cue.note === this.cueInfo.note && cue.voiceSec === this.cueInfo.voiceSec) return;
+    this.decide(this.song.row, 'Updated transition cue', this.withCue(this.override, cue));
+  }
+
+  markVoice = (): void => {
+    if (!this.analysis) return;
+    const sec = Math.round(this.position() * 1000) / 1000;
+    if (!voiceFits(this.analysis, this.landing, sec)) {
+      this.message = 'Place the cursor at least 0.1 s before the pickup, within 12 s of the hook.';
+      return;
+    }
+    this.updateCue({ voiceSec: sec });
+    this.seek(sec, true);
+  };
 
   private readonly player = new SongPlayer();
   /**
@@ -162,7 +192,7 @@ export class ReviewSession {
       await this.saves.get(id); // its last decision still deriving: then its bars are the ones it has now
       const [{ buffer, analysis }, hooks] = await Promise.all([this.loader.ensure(id), this.hooksOf(id)]);
       if (this.opening !== id) return; // another song was asked for meanwhile
-      const candidates = isAutoHooksMeta(hooks) ? hooks.candidates : [];
+      const candidates = reviewCandidates(analysis, isAutoHooksMeta(hooks) ? hooks.candidates : []);
       this.song = { row, analysis, buffer, candidates };
       this.opening = null;
       this.openedAt = performance.now();
@@ -199,7 +229,7 @@ export class ReviewSession {
     if (next == null) return;
     void (async () => {
       const [{ analysis }, hooks] = await Promise.all([this.loader.ensure(next), this.hooksOf(next)]);
-      const candidates = isAutoHooksMeta(hooks) ? hooks.candidates : [];
+      const candidates = reviewCandidates(analysis, isAutoHooksMeta(hooks) ? hooks.candidates : []);
       const override = this.overrides.get(next) ?? {};
       const c = candidates[firstCandidate(override, candidates)];
       if (!c) return;
@@ -357,9 +387,10 @@ export class ReviewSession {
   approve = (): void => {
     const { analysis, current, landing } = this;
     const song = this.deciding();
-    if (!song || !analysis || !current) return;
-    const wanted = { sec: landingSec(analysis, landing), pickupBeats: landing.pickupBeats };
-    this.decide(song.row, 'Approved', approve(analysis, this.override, current, landing), (derived) => landingProblem(derived, current.id, BEST_TAG, wanted));
+    if (!song || !analysis || !current || this.invalidVoice) return;
+    const wanted = { sec: landingSec(analysis, landing), pickupBeats: landing.pickupBeats, voiceSec: this.cueInfo.voiceSec };
+    const reviewed = current.ai ? this.withCue(this.override, this.cueInfo) : this.override;
+    this.decide(song.row, 'Confirmed', approve(analysis, reviewed, current, landing), (derived) => landingProblem(derived, current.id, BEST_TAG, wanted));
     this.goOn();
   };
 
@@ -372,14 +403,15 @@ export class ReviewSession {
   private marking(how: 'mark' | 'switch'): void {
     const { analysis, current, landing } = this;
     const song = this.deciding();
-    if (!song || !analysis || !current) return;
+    if (!song || !analysis || !current || this.invalidVoice) return;
     const who = `Candidate ${this.candidate + 1}`;
-    const result = (how === 'mark' ? mark : switchMark)(analysis, this.override, song.candidates, current, landing);
+    const reviewed = current.ai ? this.withCue(this.override, this.cueInfo) : this.override;
+    const result = (how === 'mark' ? mark : switchMark)(analysis, reviewed, song.candidates, current, landing);
     if (!result) {
       this.message = how === 'switch' ? `${who} isn’t marked: M marks it first.` : `${who} is the best hook, and every other candidate is marked or rejected: make another one the best (Enter) first.`;
       return;
     }
-    const wanted = { sec: landingSec(analysis, landing), pickupBeats: landing.pickupBeats };
+    const wanted = { sec: landingSec(analysis, landing), pickupBeats: landing.pickupBeats, voiceSec: this.cueInfo.voiceSec };
     const { tag } = result;
     const name = (id: string) => `candidate ${song.candidates.findIndex((c) => c.id === id) + 1}`;
     this.decide(song.row, markWords(result, how, who, name, this.override), result.override, tag ? (derived) => landingProblem(derived, current.id, tag, wanted) : undefined);

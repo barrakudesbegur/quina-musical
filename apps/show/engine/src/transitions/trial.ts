@@ -15,6 +15,7 @@ export interface PairSong {
   id: number;
   analysis: Analysis;
   hook: Hook;
+  auditionVoice?: boolean;
 }
 
 /** What is asked of the planner: the same draw (`seed`) with the same of the rest plans the same transition. */
@@ -48,6 +49,8 @@ export function tryRequest(a: PairSong, b: PairSong, { asked, phase, pace, seed,
     history,
     rng: seededRandom(seed),
     recipeOverride: asked,
+    // The review's explicit overlap audition. Normal show draws stay probabilistic.
+    ...(asked === 'R1' && b.auditionVoice && b.hook.voiceSec != null ? { force: { ghost: true, ghostVoice: true } } : {}),
     kind: 'next',
     id: 'try',
   };

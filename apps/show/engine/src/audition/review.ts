@@ -4,7 +4,7 @@
 // a mark is one tagged as an alternate or a reserve hook (D643).
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
 import type { AuditionAnalysis, AuditionHook, IndexRow } from './song-data.ts';
-import { withoutEmpty, type AutoHookDecision, type HookCandidate, type Override } from './override.ts';
+import { withoutEmpty, type AutoHookDecision, type ReviewCandidate, type Override } from './override.ts';
 
 // ---------------------------------------------------------------------------------------------- the songs
 /** `todo`: its hook is nobody's choice yet (the bulk-approved one plays meanwhile); `out`: excluded from the show. */
@@ -59,6 +59,8 @@ export function startSong(ids: readonly number[], statuses: ReadonlyMap<number, 
 // ---------------------------------------------------------------------------------------------- the landing
 /** Where a candidate lands: a beat of the song (an index of its analysis's beats) and the pickup heard before it. */
 export interface Landing {
+  /** Optional vocal overlay requested in a playground try. */
+  voiceSec?: number;
   beat: number;
   pickupBeats: number;
 }
@@ -94,7 +96,9 @@ const phaseOf = (a: AuditionAnalysis, o: { downbeatShiftBeats?: number | null } 
  * for the song's next decisions too, and undo moves them back.
  */
 export function onBars(a: AuditionAnalysis, override: Override): AuditionAnalysis {
-  const delta = phaseOf(a, override) - phaseOf(a, a.override);
+  const delta = override.fixedGrid
+    ? barShift(a, nearest(a.beats, override.fixedGrid.downbeatSec))
+    : phaseOf(a, override) - phaseOf(a, a.override);
   if (!delta) return a;
   const downbeatBeatIndex = downbeatBeats(a).map((d) => d + delta).filter((d) => d >= 0 && d < a.beats.length);
   return { ...a, downbeatBeatIndex, downbeats: downbeatBeatIndex.map((d) => a.beats[d]), override: { ...a.override, downbeatShiftBeats: override.downbeatShiftBeats ?? null } };
@@ -120,9 +124,9 @@ export function barShift(a: AuditionAnalysis, beat: number): number {
  * Where a candidate lands as the song's file stands: where it was approved, else its own place, on the downbeat nearest
  * to it (the bars may have moved since the detection, with another candidate's approval or on the song page).
  */
-export function landingOf(a: AuditionAnalysis, override: Override, candidate: HookCandidate): Landing {
+export function landingOf(a: AuditionAnalysis, override: Override, candidate: ReviewCandidate): Landing {
   const placed = override.autoHooks?.[candidate.id];
-  if (!placed || placed.provisional) return { beat: downbeatBeats(a)[nearest(a.downbeats, candidate.downbeatSec)], pickupBeats: 0 };
+  if (!placed || placed.provisional) return { beat: downbeatBeats(a)[nearest(a.downbeats, candidate.downbeatSec)], pickupBeats: candidate.ai?.pickupBeats ?? 0 };
   const hookId = autoHookIds(a, override.autoHooks).get(candidate.id) ?? '';
   return { beat: nearest(a.beats, placed.downbeatSec), pickupBeats: override.hookPickupBeats?.[hookId] ?? 0 };
 }
@@ -162,11 +166,25 @@ export const changePickup = (landing: Landing, steps: number): Landing => ({
 
 export const sameLanding = (x: Landing, y: Landing): boolean => x.beat === y.beat && x.pickupBeats === y.pickupBeats;
 
-/** The bar's length at the landing, from the bars before it (as hooks.py's barSecLocal, over 4 bars). */
+/** Match hooks.py's median of the previous eight bars, including a moved beat grid. */
+function localBar(downbeats: readonly number[], bar: number, fallback: number): number {
+  const before = downbeats.slice(Math.max(0, bar - 8), bar + 1);
+  const lengths = before.slice(1).map((d, i) => d - before[i]).sort((x, y) => x - y);
+  if (lengths.length < 2) return bar + 1 < downbeats.length ? downbeats[bar + 1] - downbeats[bar] : fallback;
+  const mid = lengths.length >> 1;
+  return lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2;
+}
+
 export function barSecAt(a: AuditionAnalysis, landing: Landing): number {
-  const { bar } = barOf(a, landing.beat);
-  const from = Math.max(0, bar - 4);
-  return bar > from ? (a.downbeats[bar] - a.downbeats[from]) / (bar - from) : a.tempo.barSecMedian;
+  const shift = barShift(a, landing.beat);
+  const downs = shift ? downbeatBeats(a).map((d) => a.beats[d + shift]).filter((d) => d != null) : a.downbeats;
+  return localBar(downs, nearest(downs, landingSec(a, landing)), a.tempo.barSecMedian);
+}
+
+export function voiceFits(a: AuditionAnalysis, landing: Landing, sec: number): boolean {
+  const at = landingSec(a, landing);
+  const pickup = landing.pickupBeats * barSecAt(a, landing) / a.tempo.beatsPerBar;
+  return sec >= Math.max(0, at - 12) && sec <= at - pickup - 0.1;
 }
 
 /** A short lead-in for quick comparisons, keeping the whole pickup. */
@@ -233,9 +251,12 @@ function withHooks(a: AuditionAnalysis, override: Override, autoHooks: Record<st
   return { ...override, autoHooks, hookPickupBeats: Object.fromEntries([...others, ...placed]) };
 }
 
-/** The candidate to hear first: the approved one (the bulk approval's is the top one), else the best not turned down. */
-export function firstCandidate(override: Override, candidates: readonly HookCandidate[]): number {
+/** A saved choice wins. Otherwise offer the listening pass or previous best ahead of the provisional detector pick. */
+export function firstCandidate(override: Override, candidates: readonly ReviewCandidate[]): number {
   const approved = candidates.findIndex((c) => override.autoHooks?.[c.id]?.tag === BEST_TAG);
+  if (approved >= 0 && !override.autoHooks?.[candidates[approved].id]?.provisional) return approved;
+  const suggested = candidates.findIndex((c) => c.label && c.suggestedTag === BEST_TAG && !override.autoHooksRejected?.includes(c.id) && !override.autoHooks?.[c.id]);
+  if (suggested >= 0) return suggested;
   if (approved >= 0) return approved;
   return Math.max(0, candidates.findIndex((c) => !override.autoHooksRejected?.includes(c.id)));
 }
@@ -262,7 +283,10 @@ const round4 = (x: number): number => Math.round(x * 1e4) / 1e4;
  */
 function place(a: AuditionAnalysis, override: Override, id: string, landing: Landing, tag: string): Override {
   const shift = barShift(a, landing.beat);
-  const bars = shift === 0 ? {} : shiftedBars(a, shift);
+  // A measured grid takes precedence over downbeatShiftBeats in analyze.py.
+  const bars = shift === 0 ? {} : override.fixedGrid
+    ? { fixedGrid: { ...override.fixedGrid, downbeatSec: round4(landingSec(a, landing)) } }
+    : shiftedBars(a, shift);
   const others = Object.entries(override.autoHooks ?? {}).filter(([other, d]) => other !== id && !(tag === BEST_TAG && isBest(d)))
     .map(([other, d]): [string, AutoHookDecision] => [other, { ...d, ...(shift && d.confirmedByUser ? { confirmedByUser: false } : {}), downbeatSec: round4(a.beats[clampIndex(nearest(a.beats, d.downbeatSec) + shift, a.beats)]) }]);
   const autoHooks = { ...Object.fromEntries(others), [id]: { tag, downbeatSec: round4(landingSec(a, landing)), ...(tag === BEST_TAG ? { confirmedByUser: true } : {}) } };
@@ -275,7 +299,7 @@ function place(a: AuditionAnalysis, override: Override, id: string, landing: Lan
 }
 
 /** Approve a candidate where it lands now, as the song's best hook: a mark it had goes, and so does the old best. */
-export const approve = (a: AuditionAnalysis, override: Override, candidate: HookCandidate, landing: Landing): Override =>
+export const approve = (a: AuditionAnalysis, override: Override, candidate: ReviewCandidate, landing: Landing): Override =>
   place(a, override, candidate.id, landing, BEST_TAG);
 
 /** The song's bars moved by `shift` beats more than the analysis has them now. */
@@ -289,11 +313,11 @@ function shiftedBars(a: AuditionAnalysis, shift: number): Pick<Override, 'downbe
 }
 
 /** The first candidate neither kept nor turned down: the one that stands in for a best taken away. */
-const freeCandidate = (override: Override, candidates: readonly HookCandidate[]): HookCandidate | null =>
+const freeCandidate = (override: Override, candidates: readonly ReviewCandidate[]): ReviewCandidate | null =>
   candidates.find((c) => !override.autoHooks?.[c.id] && !override.autoHooksRejected?.includes(c.id)) ?? null;
 
 /** The song's best hook, provisionally, on the candidate's own downbeat (as hooks_auto.py --provisional picks it). */
-const standIn = (a: AuditionAnalysis, c: HookCandidate): AutoHookDecision =>
+const standIn = (a: AuditionAnalysis, c: ReviewCandidate): AutoHookDecision =>
   ({ tag: BEST_TAG, downbeatSec: round4(a.downbeats[nearest(a.downbeats, c.downbeatSec)]), provisional: true });
 
 /** What «M» or ⇧M did, for the page to say. */
@@ -313,14 +337,14 @@ export interface MarkResult {
  * the first free candidate standing in as it, provisionally (as a rejection does).
  * @returns null when the candidate is the best and every other one is kept or turned down
  */
-export function mark(a: AuditionAnalysis, override: Override, candidates: readonly HookCandidate[], candidate: HookCandidate, landing: Landing): MarkResult | null {
+export function mark(a: AuditionAnalysis, override: Override, candidates: readonly ReviewCandidate[], candidate: ReviewCandidate, landing: Landing): MarkResult | null {
   const placed = override.autoHooks ?? {};
   if (isMark(placed[candidate.id])) {
     const rest = Object.fromEntries(Object.entries(placed).filter(([id]) => id !== candidate.id));
     return { override: withoutEmpty(withHooks(a, override, rest)), tag: null, demoted: null, standIn: null };
   }
   const alternates = Object.values(placed).filter((d) => d.tag === ALTERNATE_TAG).length;
-  const tag = alternates < ALTERNATES ? ALTERNATE_TAG : RESERVE_TAG;
+  const tag = candidate.suggestedTag !== RESERVE_TAG && alternates < ALTERNATES ? ALTERNATE_TAG : RESERVE_TAG;
   const marked = place(a, override, candidate.id, landing, tag);
   const wasBest = placed[candidate.id] != null && isBest(placed[candidate.id]);
   if (!wasBest) return { override: marked, tag, demoted: null, standIn: null };
@@ -335,7 +359,7 @@ export function mark(a: AuditionAnalysis, override: Override, candidates: readon
  * reserve made an alternate beside two others makes the higher-numbered of them a reserve hook.
  * @returns null when the candidate isn't marked
  */
-export function switchMark(a: AuditionAnalysis, override: Override, candidates: readonly HookCandidate[], candidate: HookCandidate, landing: Landing): MarkResult | null {
+export function switchMark(a: AuditionAnalysis, override: Override, candidates: readonly ReviewCandidate[], candidate: ReviewCandidate, landing: Landing): MarkResult | null {
   const was = override.autoHooks?.[candidate.id];
   if (!isMark(was)) return null;
   if (was.tag === ALTERNATE_TAG) return { override: place(a, override, candidate.id, landing, RESERVE_TAG), tag: RESERVE_TAG, demoted: null, standIn: null };
@@ -359,7 +383,7 @@ export function switchMark(a: AuditionAnalysis, override: Override, candidates: 
  * chosen by hand.
  * @returns the new file, and the next candidate to hear (null when all are turned down)
  */
-export function reject(a: AuditionAnalysis, override: Override, candidates: readonly HookCandidate[], id: string): { override: Override; next: number | null } {
+export function reject(a: AuditionAnalysis, override: Override, candidates: readonly ReviewCandidate[], id: string): { override: Override; next: number | null } {
   const rejected = [...new Set([...(override.autoHooksRejected ?? []), id])];
   const left = candidates.findIndex((c) => !rejected.includes(c.id));
   const at = candidates.findIndex((c) => c.id === id);
@@ -378,19 +402,18 @@ export function reject(a: AuditionAnalysis, override: Override, candidates: read
 export const later = (override: Override): Override => withoutEmpty({ ...override, reviewLater: true });
 
 /** What's wrong with how a saved approval or mark was derived: it must land where the page said, with its pickup. */
-export function landingProblem(derived: AuditionAnalysis, candidateId: string, tag: string, wanted: { sec: number; pickupBeats: number }): string | null {
+export function landingProblem(derived: AuditionAnalysis, candidateId: string, tag: string, wanted: { sec: number; pickupBeats: number; voiceSec?: number | null }): string | null {
   const hook = derived.hooks.find((h) => h.auto === candidateId && h.tag === tag);
   if (!hook) return 'the saved hook is not in the song’s hooks';
   if (!hook.valid) return `the hook can’t be played there (${(hook.issues ?? []).join(', ') || 'not valid'})`;
   const off = hook.downbeatSec - wanted.sec;
   if (Math.abs(off) > 0.02) return `it lands ${Math.abs(off).toFixed(2)} s ${off < 0 ? 'earlier' : 'later'} than approved`;
+  if (wanted.voiceSec != null && hook.voiceSec !== wanted.voiceSec) return 'the vocal cue was lost';
   if ((hook.pickupBeats ?? 0) !== wanted.pickupBeats) return `its pickup is ${hook.pickupBeats ?? 0} beats, not ${wanted.pickupBeats}`;
   return null;
 }
 
 // ---------------------------------------------------------------------------------------------- trying a hook
-/** hooks.py's LOCAL_BARS: the bars before a hook whose median is its local bar. */
-const LOCAL_BARS = 8;
 
 /**
  * The song as it would be derived with this landing as its best hook (hooks.py snap_hooks), so a hook can be tried in a
@@ -405,10 +428,7 @@ export function withLanding(a: AuditionAnalysis, landing: Landing): { analysis: 
   const downbeatBeatIndex = downbeatBeats(a).map((d) => d + shift).filter((d) => d >= 0 && d < a.beats.length);
   const downbeats = downbeatBeatIndex.map((d) => a.beats[d]);
   const bar = nearest(downbeats, sec);
-  const before = downbeats.slice(Math.max(0, bar - LOCAL_BARS), bar + 1);
-  const lengths = before.slice(1).map((d, i) => d - before[i]).sort((x, y) => x - y);
-  const mid = lengths.length >> 1;
-  const barSecLocal = lengths.length < 2 ? a.tempo.barSecMedian : lengths.length % 2 ? lengths[mid] : (lengths[mid - 1] + lengths[mid]) / 2;
+  const barSecLocal = localBar(downbeats, bar, a.tempo.barSecMedian);
   const hook: AuditionHook = {
     id: `${a.songId}-try-${landing.beat * 10 + landing.pickupBeats * 2}`, tag: BEST_TAG, valid: true, downbeatSec: sec, downbeatIndex: bar, beatIndex: landing.beat,
     pickupBeats: landing.pickupBeats, pickupSec: Math.min(sec, (landing.pickupBeats * barSecLocal) / a.tempo.beatsPerBar), barSecLocal,

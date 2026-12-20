@@ -23,6 +23,7 @@ export interface NoteSong {
     /** Where it lands, by the song's analysis (analysis.beats index), and the pickup before it in beats. */
     beat: number;
     pickupBeats: number;
+    voiceSec?: number;
     /** Which hook it was: «approved», «candidate 2», «plays now, not approved»… */
     is: string;
   };
@@ -98,11 +99,18 @@ export function noteInput(x: {
   };
 }
 
+// Older Mac review servers retain the printed hook description but omit new structured fields.
+function replayLanding({ beat, pickupBeats, voiceSec, is }: NoteSong['hook']): Landing {
+  const saved = is.match(/, voice at (\d+(?:\.\d+)?) s$/);
+  const voice = voiceSec ?? (saved ? Number(saved[1]) : null);
+  return { beat, pickupBeats, ...(voice == null ? {} : { voiceSec: voice }) };
+}
+
 export const replayOf = (n: NoteInput): Replay => ({
   a: n.a.id,
   b: n.b.id,
-  aHook: { beat: n.a.hook.beat, pickupBeats: n.a.hook.pickupBeats },
-  bHook: { beat: n.b.hook.beat, pickupBeats: n.b.hook.pickupBeats },
+  aHook: replayLanding(n.a.hook),
+  bHook: replayLanding(n.b.hook),
   asked: n.askedType,
   phase: n.phase,
   pace: n.paceSec,
