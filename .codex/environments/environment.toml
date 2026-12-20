@@ -1,0 +1,15 @@
+version = 1
+name = "Quina Musical"
+
+[setup]
+script = "npm run setup:worktree"
+
+[[actions]]
+name = "Preview"
+icon = "run"
+command = "npm run preview"
+
+[[actions]]
+name = "Pending changes"
+icon = "tool"
+command = "npm run changes"

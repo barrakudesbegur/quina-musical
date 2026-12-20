@@ -30,7 +30,9 @@
     "sync-main": "node tools/git/sync-main.ts",
     "edition": "node tools/edition/main.ts",
     "activity": "node tools/activity/main.ts",
-    "logos": "tools/logos/.venv/bin/python -I tools/logos/prepare.py"
+    "logos": "tools/logos/.venv/bin/python -I tools/logos/prepare.py",
+    "setup:worktree": "sh tools/git/worktree.sh",
+    "preview": "node apps/show/tools/preview.ts"
   },
   "engines": {
     "node": ">=23.6"
