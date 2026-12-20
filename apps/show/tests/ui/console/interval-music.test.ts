@@ -29,7 +29,9 @@ test('⏮ and ⏭ are icon-only, with their Catalan names spoken and as the tool
 });
 
 test('⏮ is disabled unless the state says a track played before; it is allowed wherever ⏭ is; the picker is xs', () => {
-  assert.match(music, /disabled=\{!model\.can\('intervalBack'\) \|\| track\?\.previous !== true \|\| playingThrow !== null\}/);
+  assert.ok(music.includes("disabled={unknown || !model.can('intervalBack') || track?.previous !== true || playingThrow !== null}"));
+  assert.ok(music.includes("disabled={unknown || !model.can('intervalSkip') || !track || playingThrow !== null}"));
+  assert.ok(music.includes("disabled={unknown || !model.can('intervalSet')}"));
   for (const scene of ['interval', 'after', 'before', 'play'] as const) {
     for (const intervalMusic of [true, false]) {
       const ctx = { scene, celebrating: null, introduced: false, paused: false, intervalMusic };
