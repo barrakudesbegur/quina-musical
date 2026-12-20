@@ -154,7 +154,7 @@
         label={count + ' en joc'}
       />{/key}
   </div>
-  {#if issue}<Reminder {issue} title={count === 0 ? 'Cap cartró en joc' : 'Cap cartró vàlid per a aquesta ronda'} />{/if}
+  {#if issue}<Reminder {issue} />{/if}
   <div class="ranges">
     {#each list as group, i}<span>{i ? 'Especials' : 'Normals'} <b>{group.length ? formatCardRanges(group) : '—'}</b></span>{/each}
   </div>

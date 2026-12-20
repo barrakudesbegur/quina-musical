@@ -8,6 +8,7 @@ import './theme.css';
 import './console.css';
 import './menu.css';
 import './rehearsal.css';
+import './warnings.css';
 // Lightning CSS cannot yet parse @container anchored(). Preserve these rules for supporting browsers.
 import fxAnchors from './fx-anchor.css?raw';
 if (CSS.supports('container-type:anchored')) {

@@ -337,13 +337,21 @@ test('console warnings, navigation and neutral button edges follow the active th
     await expect(page.locator('#spotify')).toContainText('Quina Musical');
     await expect(page.locator('#spotify h2 svg')).toBeVisible();
     const jump = page.locator('.attention-strip button').filter({ hasText: 'Wii' });
+    await expect(jump).toHaveAttribute('data-level', 'warning');
+    await expect(page.locator('.settings-count .icon')).toBeAttached();
+    await expect(page.locator('#pending-settings')).toContainText('Wii desconnectada');
     await jump.click();
     await expect(page.locator('.phone-jumps [aria-current]')).toHaveText('Equip');
     await expect(page.locator('#equipment[data-located]')).toBeVisible();
     const top = await page.locator('#equipment').evaluate(el => el.getBoundingClientRect().top - el.closest('.workarea')!.getBoundingClientRect().top);
     expect(top).toBeGreaterThanOrEqual(10);
-    await page.locator('#equipment .reminder-head button').click();
+    const acknowledge = page.locator('#equipment').getByRole('button', { name: /^Entès/ });
+    const pos = await acknowledge.boundingBox();
+    await acknowledge.click();
     await expect(jump).toHaveCount(0);
+    await expect(page.locator('#pending-settings')).not.toContainText('Wii desconnectada');
+    if (pos) expect(await page.evaluate(({ x, y, width, height }) =>
+      !!document.elementFromPoint(x + width / 2, y + height / 2)?.closest('[role=switch]'), pos)).toBe(false);
     await page.reload();
     await page.locator('.header__menu').click();
     await expect(page.locator('#equipment .reminder-head button')).toHaveText('Mostra');

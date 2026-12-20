@@ -2,6 +2,7 @@ import { createContext } from 'svelte';
 import { readStored, writeStored } from './storage.ts';
 import { WII } from './config.ts';
 import { getConsole, getWii } from './context.ts';
+import { consoleWarnings, type WarningTarget } from './logic/warnings.ts';
 import { linksOf } from './logic/status.ts';
 
 // Acknowledgements belong to this presenter, across drawer openings. They expire
@@ -18,7 +19,9 @@ export function createAttention() {
     : wii.linkStatus === 'lost' ? 'lost' : 'missing');
   const connection = $derived(!console.online ? 'offline' : state?.status === 'locked' ? 'locked' : links.cloud === 'down' ? 'cloud' : '');
 
-  function reminder(key: string, value: () => string) {
+  const issues = $derived(consoleWarnings(cards, remote, connection, console.testMode));
+
+  function reminder(key: string, value: () => string, target: WarningTarget) {
     // A site update reloads the same tab. Do not lose acknowledgements before the
     // first snapshot, or carry them into a new tab or across devices.
     const storage = 'quina.console.' + (console.show.demo ? 'demo.' : '') + 'ack.' + key;
@@ -33,6 +36,8 @@ export function createAttention() {
     });
     return {
       get reason() { return value(); },
+      get urgent() { return issues.find(item => item.target === target)?.level === 'urgent'; },
+      get title() { return issues.find(item => item.target === target)?.detail ?? ''; },
       get muted() { return !!value() && dismissed === value(); },
       get pending() { return !!value() && dismissed !== value(); },
       toggle() {
@@ -41,13 +46,22 @@ export function createAttention() {
       },
     };
   }
-  const sold = reminder('cards', () => cards);
-  const controller = reminder('wii', () => remote);
-  const network = reminder('network', () => connection);
+  const sold = reminder('cards', () => cards, 'entered');
+  const controller = reminder('wii', () => remote, 'equipment');
+  const network = reminder('network', () => connection, 'connections');
+  const pending = $derived(issues.filter(issue => {
+    if (issue.target === 'entered') return sold.pending;
+    if (issue.target === 'connections') return network.pending;
+    return controller.pending;
+  }));
   return {
     sold, controller, network,
-    get count() {
-      return [sold, controller, network].filter(r => r.pending).length;
+    get pending() { return pending; },
+    get count() { return pending.length; },
+    get urgent() { return pending.some(issue => issue.level === 'urgent'); },
+    get summary() { return pending.map(issue => issue.label).join('. '); },
+    get active() {
+      return pending.find(issue => issue.duringPlay && issue.level === 'urgent') ?? pending.find(issue => issue.duringPlay);
     },
   };
 }

@@ -4010,85 +4010,6 @@
 }
 
 @layer app {
-  .settings-shortcut {
-    position: relative;
-    display: flex;
-  }
-  .settings-count {
-    position: absolute;
-    pointer-events: none;
-    inset: -4px -4px auto auto;
-    z-index: 1;
-    background: var(--color-gold);
-    color: var(--color-ink);
-    border: 2px solid currentColor;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    width: clamp(20px, 2.4vw, 26px);
-    aspect-ratio: 1;
-    font: 900 clamp(12px, 1.5vw, 16px)/1 var(--font-body);
-  }
-  .attention-strip {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0 12px;
-    padding-inline: 8px;
-    background: var(--color-notice);
-    color: var(--color-on-notice);
-  }
-  .attention-strip button, .reminder-head button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-height: 42px;
-    padding: 3px 6px;
-    border: 0;
-    border-radius: 8px;
-    font: 900 14px/1.1 var(--font-body);
-    color: inherit;
-    background: transparent;
-    touch-action: manipulation;
-  }
-  .attention-strip .icon, .reminder .icon {
-    width: 18px;
-    height: 18px;
-    flex: none;
-  }
-  .attention-strip button:active, .reminder-head button:active {
-    background: color-mix(in srgb, currentColor 12%, transparent);
-  }
-  .reminder {
-    border-radius: 11px;
-    color: var(--color-on-notice);
-    background: var(--color-notice);
-    font-size: 14px;
-    line-height: 1.2;
-    margin-block: 4px 8px;
-    padding: 0 6px 0 10px;
-  }
-  .reminder.muted {
-    color: var(--sub);
-    background: var(--light);
-  }
-  .reminder-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .reminder-head button {
-    flex: none;
-    margin-inline-start: auto;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .console .reminder .remote-feedback {
-    padding: 0 4px 10px 0;
-    background: transparent;
-    margin: 0;
-  }
   .desk .spotify p {
     color: var(--sub);
     font-size: 14px;
@@ -4120,12 +4041,10 @@
     100% { opacity: 0; }
   }
   @media (prefers-reduced-motion:no-preference) {
-    .settings-count b { animation: count-in 180ms ease-out; }
     .desk .block[data-located]::before {
       transform-origin: left center;
       animation: mark-destination 2.3s both, locate-section 240ms var(--ease-out) both;
     }
     @keyframes locate-section { from { transform: scaleX(.055); } }
-    @keyframes count-in { from { transform: translateY(3px); } }
   }
 }

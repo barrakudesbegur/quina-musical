@@ -97,15 +97,20 @@
       <div class="showtools" role="group" aria-label="Eines de la nit">
        <IconButton icon="book-open" label="Guió de la nit" tooltip color="snow" class="open-script" data-testid="script-open" aria-haspopup="dialog" onclick={onscript}/>
        <IconButton icon="trophy" label="Guanyadors" tooltip color="snow" class="open-prizes" aria-haspopup="dialog" onclick={onprize}/>
-       <div class="settings-shortcut">
-       <IconButton aria-describedby={attention.count || (model.online && snap?.soundTest) ? 'pending-settings' : undefined} icon="cog" label={menuOpen?'Tanca els ajustos':'Ajustos'} tooltip color="navy" aria-haspopup="dialog" class="header__menu" aria-expanded={menuOpen} aria-controls="show-settings" onclick={onmenu}/>
-       {#if model.online && snap?.soundTest}
-         <span class="settings-count" id="pending-settings"><Icon name="sound" /><span class="visually-hidden">Prova de so en curs</span></span>
-       {:else if attention.count}
-         <span id="pending-settings" class="settings-count">
-           {#key attention.count}<b>{attention.count}</b>{/key}<span class="visually-hidden">{attention.count === 1 ? ' avís pendent' : ' avisos pendents'}</span>
+       <div class="settings-shortcut" data-attention={attention.count ? (attention.urgent ? 'urgent' : 'warning') : undefined}>
+         <IconButton aria-describedby="pending-settings" icon="cog" label={menuOpen ? 'Tanca els ajustos' : 'Ajustos'} tooltip color="navy" aria-haspopup="dialog" class="header__menu" aria-expanded={menuOpen} aria-controls="show-settings" onclick={onmenu}/>
+         <span id="pending-settings" class="visually-hidden" role="status" aria-atomic="true">
+           {model.online && snap?.soundTest ? 'Prova de so en curs. ' : ''}{attention.summary}
          </span>
-       {/if}
+         {#if attention.count}
+           <span class="settings-count" aria-hidden="true">
+             <Icon name="alert" />
+             {#key attention.count}<b>{attention.count}</b>{/key}
+           </span>
+         {/if}
+         {#if model.online && snap?.soundTest}
+           <span class="settings-audio" aria-hidden="true"><Icon name="sound" /></span>
+         {/if}
        </div>
       </div>
     </header>

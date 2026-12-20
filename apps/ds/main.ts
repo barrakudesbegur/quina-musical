@@ -25,6 +25,7 @@ else if (density === 'projector') {
   await import('../console/console.css');
   await import('../console/menu.css');
   await import('../console/rehearsal.css');
+  await import('../console/warnings.css');
 }
 
 const target = document.getElementById('app');

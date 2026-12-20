@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { WarningTarget } from '../logic/warnings.ts';
   import { getAttention } from '../attention.svelte.ts';
   import Reminder from './Reminder.svelte';
   import SectionTitle from './SectionTitle.svelte';
@@ -20,7 +21,7 @@
   import { AUTO_SOUND_ORDER, autoSoundsNow } from '../logic/auto-sounds.ts';
 
   import { getConsole, getConsoleSounds, getWii } from '../context.ts';
-  import { CONSOLE, WII } from '../config.ts';
+  import { CONSOLE } from '../config.ts';
   import { linksOf, phonesCount } from '../logic/status.ts';
   import type { VolumeKey } from '@quina/protocol';
   import type { IconName } from '../../../packages/ui/components/types.ts';
@@ -35,7 +36,7 @@
   import DeviceName from './DeviceName.svelte';
   import MusicChoice from './MusicChoice.svelte';
 
-  let { spotCards, close, reference = $bindable('') }: { spotCards: boolean; close: () => void; reference: string } = $props();
+  let { destination, close, reference = $bindable('') }: { destination: WarningTarget | null; close: () => void; reference: string } = $props();
   const model = getConsole(),
     touchSounds = getConsoleSounds(),
     wii = getWii(),
@@ -51,7 +52,6 @@
   const phones = $derived(phonesCount(model.show.connected, model.cloud));
   const connections = ['relay', 'show', 'cloud', 'feed'] as const;
   const code = $derived(snap?.resume?.text ?? model.savedResume);
-  const wiiLow = $derived(wii.batteryLevel !== null && wii.batteryLevel < WII.batteryLow);
   const phone = $derived((screenWidth.current ?? 1024) < 700);
   const layout = $derived(phone ? 'P' : 'A');
   const phoneTest = $derived(phone && (step || model.can('soundTest')));
@@ -92,7 +92,7 @@
   }
   let navigation = 0;
   let highlighted: HTMLElement | null = null;
-  async function find(id: string) {
+  async function find(id: string, opening = false) {
     const target = id === 'entered' ? 'sold' : id === 'sold' && model.testMode ? 'preparation' : id;
     const node = body?.querySelector<HTMLElement>('#' + target);
     if (!node || !body) return;
@@ -100,10 +100,20 @@
     const turn = ++navigation;
     highlighted?.removeAttribute('data-located');
     const motion = matchMedia('(prefers-reduced-motion:no-preference)').matches;
-    await node.scrollIntoView({ block: 'start', inline: 'nearest', behavior: motion ? 'smooth' : 'instant' });
-    if (navigation !== turn || !node.isConnected) return;
-    const focus = id === 'entered' ? node.querySelector<HTMLInputElement>('input[name="cards"]') : node;
-    focus?.focus({ preventScroll: true });
+    // Focus first, so Tab during motion follows the destination and never gets pulled back.
+    const input = id === 'entered' ? node.querySelector<HTMLInputElement>('input[name="cards"]:enabled') : null;
+    const focus = input ?? node;
+    focus.focus({ preventScroll: true });
+    if (opening) {
+      // The drawer is already sliding in. Position its own scrollport before the reveal.
+      const offset = node.getBoundingClientRect().top - body.getBoundingClientRect().top;
+      const inset = parseFloat(getComputedStyle(body).scrollPaddingTop) || 0;
+      const margin = parseFloat(getComputedStyle(node).scrollMarginTop) || 0;
+      body.scrollTop += offset - inset - margin;
+    } else {
+      await node.scrollIntoView({ block: 'start', inline: 'nearest', behavior: motion ? 'smooth' : 'instant' });
+    }
+    if (navigation !== turn || !node.isConnected || document.activeElement !== focus) return;
     if (phone) mark();
     highlighted = node.closest<HTMLElement>('.block') ?? node;
     highlighted.setAttribute('data-located', '');
@@ -111,7 +121,8 @@
   onMount(() => {
     const watch = new ResizeObserver(mark);
     if (body) watch.observe(body);
-    if (spotCards) void tick().then(() => find('entered'));
+    const start = destination;
+    if (start) void tick().then(() => find(start, true));
     return () => watch.disconnect();
   });
 </script>
@@ -340,26 +351,26 @@
   {#if model.testMode}<TestsPanel onjump={close} oncards={() => find('entered')} />{/if}
 {/snippet}
 {#snippet alert()}
-  {#if attention.network.pending || attention.controller.pending}
-    <div role="status" class="attention-strip">
-      {#if attention.network.pending}
-        <button onclick={() => find('connections')}>
-          <Icon name="wifi" />{!model.online ? 'Sense portàtil' : snap?.status === 'locked' ? 'So blocat' : 'Sense núvol'}<Icon name="chevron-right" />
+  {#if attention.count}
+    <nav class="attention-strip" aria-label="Avisos pendents" data-count={attention.count}>
+      <strong class="attention-label"><Icon name="warning" />{attention.count === 1 ? 'Avís' : 'Avisos'}</strong>
+      {#each attention.pending as item (item.target)}
+        <button type="button" data-level={item.level} aria-description={item.detail} onclick={() => find(item.target)}>
+          <Icon name={item.icon} />
+          <span class="full">{item.label}</span><span class="brief">{item.short}</span>
+          <Icon name="chevron-right" />
         </button>
-        {#if !model.online && code}<button onclick={() => find('code')}>Codi desat<Icon name="chevron-right" /></button>{/if}
+      {/each}
+      {#if attention.network.pending && !model.online && code}
+        <button type="button" class="recovery-jump" onclick={() => find('code')}><span class="full">Codi desat</span><span class="brief">Codi</span><Icon name="chevron-right" /></button>
       {/if}
-      {#if attention.controller.pending}
-        <button onclick={() => find('equipment')}>
-          <Icon name="wii-remote" />{wiiLow ? 'Wii · Poca bateria' : wii.anyConnected ? 'Wii · Talls' : 'Wii desconnectada'}<Icon name="chevron-right" />
-        </button>
-      {/if}
-    </div>
+    </nav>
   {/if}
 {/snippet}
 {#snippet equipment()}
   <section class="block equip" id="connections" tabindex="-1">
     <SectionTitle icon="wifi">Connexions</SectionTitle>
-    <Reminder issue={attention.network} title={!model.online ? 'Sense portàtil · Controls del joc desactivats' : snap?.status === 'locked' ? 'Desbloca el so al Mac' : 'Sense núvol · El so local continua'} />
+    <Reminder issue={attention.network} />
     <div class="connections">
       {#each connections as key, i}
         {@const ok = links[key] === 'up'}
@@ -376,7 +387,7 @@
   <section class="block remote" id="equipment" data-anchor tabindex="-1">
     <div class="hrow"><SectionTitle icon="wii-remote">Comandament</SectionTitle><small>{S.wii.status[wii.linkStatus]}</small></div>
     {#if attention.controller.reason}
-      <Reminder issue={attention.controller} title={wiiLow ? 'Bateria baixa' : wii.anyConnected ? 'Connexió inestable' : 'Comandament desconnectat'}>
+      <Reminder issue={attention.controller}>
         <RemoteStatus />
       </Reminder>
     {:else}
@@ -411,6 +422,7 @@
   {@render automatic()}
 {/snippet}
 <div class="desk" data-mode={layout} data-current={phone ? current : undefined}>
+  <span class="visually-hidden" role="status" aria-atomic="true">{attention.summary}</span>
   {@render alert()}
   {#if step && body}
     <SoundCheck bind:this={check} {body} {step} {auto} enabled={model.can('soundTest')}

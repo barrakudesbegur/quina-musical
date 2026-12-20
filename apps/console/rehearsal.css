@@ -143,7 +143,6 @@
     text-underline-offset:4px;
   }
   .desk .fader[data-playing] button.slider__label {text-decoration:none}
-  .console .settings-count .icon {width:15px;height:15px}
   .check-frame {
     position:absolute;
     inset:0;

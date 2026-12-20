@@ -55,6 +55,7 @@
   import CelebrationPanel from './components/CelebrationPanel.svelte';
   import CheckPanel from './components/CheckPanel.svelte';
   import { createAttention, setAttention } from './attention.svelte.ts';
+  import type { WarningTarget } from './logic/warnings.ts';
   import Header from './components/Header.svelte';
   import HelperTabs from './components/HelperTabs.svelte';
   import Icon from './components/Icon.svelte';
@@ -164,8 +165,9 @@
     const problem = spotifyProblem;
     if (problem) untrack(() => { if (!menuOpen) model.toast('error', problem); });
   });
-  /** The menu opened by the no-cards banner, for «Cartrons venuts» (D335). */
-  let menuSpotCards = $state(false);
+  let destination = $state<WarningTarget | null>(null);
+  const warning = $derived(alert === 'noCards' ? attention.pending.find(item => item.target === 'entered') :
+    !alert && model.online ? attention.active : null);
   let reference = $state('');
   let winnersOpen = $state(false);
   const darkSystem = new MediaQuery('prefers-color-scheme: dark');
@@ -180,7 +182,10 @@
   function openScript(): void {
     scriptOpen = true;
   }
-  const openCards = () => ((menuSpotCards = true), (menuOpen = true));
+  function openWarning(target: WarningTarget) {
+    destination = target;
+    menuOpen = true;
+  }
 
   // A rejection of one of this console's commands becomes a toast (untracked: toasting writes state).
   $effect(() => {
@@ -221,16 +226,21 @@
 >
   <div class="console__top">
     <Header {menuOpen} onscript={openScript} onprize={() => (winnersOpen = true)} onmenu={() => (menuOpen = true)} />
-    {#if alert === 'noCards'}
-      <!-- D335: the whole banner is the button; the fix inside it is drawn, not a control of its own. -->
-      <button type="button" class="alert-banner alert-banner--action" data-state="noCards" aria-haspopup="dialog" onclick={openCards}>
-        <span class="alert-banner__text">{S.alerts.noCards}</span>
-        <span class="alert-banner__fix">{S.alerts.noCardsFix}<Icon name="chevron" /></span>
+    {#if warning}
+      {@const item = warning}
+      <button type="button" class="alert-banner alert-banner--action" data-state={alert ?? item.target}
+        data-level={item.level} aria-haspopup="dialog" onclick={() => openWarning(item.target)}>
+        <Icon name="alert" />
+        <span class="alert-banner__text">{alert === 'noCards' ? S.alerts.noCards : item.detail}</span>
+        <span class="alert-banner__fix">{item.action}<Icon name="chevron" /></span>
       </button>
     {:else if alert}
       <!-- D366: a song that didn't load is named (PRIVATE: the consoles only). -->
       {@const failed = alert === 'loadFailed' ? snap?.musicAlert?.song?.title : null}
-      <p class="alert-banner" role="alert" data-state={alert}>{S.alerts[alert]}{failed ? `: «${failed}»` : ''}</p>
+      <p class="alert-banner" role={alert === 'waiting' ? 'status' : 'alert'} data-state={alert}>
+        {#if alert !== 'waiting'}<Icon name="alert" />{/if}
+        <span>{S.alerts[alert]}{failed ? ` · «${failed}»` : ''}</span>
+      </p>
     {/if}
   </div>
 
@@ -287,7 +297,7 @@
     <ThumbCluster onclaim={openPad} onscript={openScript} />
   {/if}
 
-  <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} bind:reference />
+  <Menu bind:open={menuOpen} bind:destination bind:reference />
   <Winners bind:open={winnersOpen} />
   {#if reference}<Reference bind:which={reference} />{/if}
   <NightScript bind:open={scriptOpen} />

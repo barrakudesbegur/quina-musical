@@ -60,7 +60,7 @@
    action cluster cannot fit below it does the board itself need to scroll. */
 @media (width < 48rem) {
   .console[data-board='play'] {
-    grid-template-rows: auto minmax(8rem, 1fr) auto;
+    grid-template-rows: auto minmax(8rem, 1fr) max-content;
     overflow-y: auto;
   }
 }
@@ -648,55 +648,6 @@
   50% {
     opacity: 0.35;
   }
-}
-
-/* The console-wide alert under the header */
-.alert-banner {
-  padding: var(--space-2) var(--space-3);
-  border: var(--line-width) solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-red-bright);
-  color: var(--color-on-danger);
-  font-weight: var(--font-weight-strong);
-}
-
-.alert-banner[data-state='waiting'] {
-  background: var(--color-cyan);
-  color: var(--color-on-calm);
-}
-
-/* D335: no valid cards in play for the round. The whole banner is one button (it opens the menu at «Cartrons venuts»);
-   the fix at its end is drawn as a small white chip, part of the button, not a control of its own. It presses as a
-   button does (base.css: 2 px down). */
-.alert-banner--action {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  width: 100%;
-  min-height: var(--tap-min);
-  text-align: start;
-}
-
-.alert-banner__fix {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.3em;
-  padding: 0.3em 0.5em 0.3em 0.85em;
-  border: var(--line-width) solid var(--color-line);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.alert-banner__fix > .icon {
-  width: 1em;
-  height: 1em;
 }
 
 /* ---- now playing, next song --------------------------------------------------------------------------- */
