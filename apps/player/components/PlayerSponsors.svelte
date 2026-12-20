@@ -41,8 +41,13 @@
     .player-sponsors {
       position: relative;
       flex-grow: 1;
-      min-block-size: 13rem;
-      mask-image: linear-gradient(transparent, black 1rem, black calc(100% - 1rem), transparent);
+      /* Keep a usable area above the controls even when the page itself has to scroll. */
+      min-block-size: calc(13rem + var(--home-fade-bottom, 0px));
+      mask-image: linear-gradient(transparent, black 1rem);
+    }
+
+    .player-sponsors > :global(.sponsor-loop) {
+      --sponsor-loop-bottom: var(--home-fade-bottom, 0px);
     }
   }
 </style>

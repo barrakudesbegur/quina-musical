@@ -131,7 +131,7 @@ test('Horari aligns its live status with the times, markers and names', async ({
   await page.close();
 });
 
-test('intro and break sponsors fill the space above the corner buttons', async ({ browser }) => {
+test('intro and break sponsors extend through the bottom fade to the screen edge', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 430, height: 932 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   for (const demo of ['roundStart&cards=none', 'roundStart', 'breakNoCards', 'break']) {
     await page.goto(relay.url + '/player/?demo=' + demo);
@@ -139,9 +139,8 @@ test('intro and break sponsors fill the space above the corner buttons', async (
     await expect(sponsors).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expect.poll(() => sponsors.evaluate(loop => {
-      const box = loop.closest('.player__scroll')!;
-      const bottom = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBottom);
-      return Math.abs(bottom - loop.getBoundingClientRect().bottom);
+      // A check against the scroll box's content edge missed a 128px gap below the logos.
+      return Math.abs(innerHeight - loop.getBoundingClientRect().bottom);
     }), { message: demo }).toBeLessThan(1);
     expect(await page.locator('.player__scroll').evaluate(box => box.scrollHeight - box.clientHeight)).toBe(0);
   }

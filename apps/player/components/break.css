@@ -16,8 +16,12 @@
   padding-bottom: var(--space-4);
 }
 
-/* During intros and breaks the inline loop gets the remaining height. The scroll box already
-   reserves room for the corners. On short screens the page can scroll to the loop's minimum. */
+/* The scrolling logos continue behind the corner buttons. Keep the space for the browser
+   bar here and let the loop account for the controls inside the page's bottom fade. */
+.player__scroll:has(> .player__main > .break .player-sponsors) {
+  padding-bottom: calc(100lvh - 100dvh);
+}
+
 .player__main:has(> .break .player-sponsors) {
   display: flex;
   flex-direction: column;
