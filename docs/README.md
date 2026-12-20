@@ -53,6 +53,7 @@ Requirements say what must be true now. They hold no history: why something was 
 - **Screens' motion:** [packages/ui/ANIMATIONS.md](../packages/ui/ANIMATIONS.md). Every animation is specced there before it's built.
 - **Cloud:** [apps/cloud/README.md](../apps/cloud/README.md), and [apps/cloud/docs/deploy-plan.md](../apps/cloud/docs/deploy-plan.md) for every change to the Cloudflare account.
 - **Research:** [research/](research), the background reports. Superseded wherever the decisions differ.
+  - [Console menu study](research/reports/console-menu.md) inventories the live controls and compares three layouts for the presenters and the tech.
 
 ## Keeping it true
 

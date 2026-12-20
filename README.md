@@ -4,7 +4,7 @@ App to use during the musical bingo.
 
 Use it here: <https://quina.barrakudesbegur.org>
 
-New here? Read [How the Quina works](docs/how-the-quina-works.md) first: one night of the Quina, start to finish, as it works now.
+Before working on this project, read [The event](docs/event.md) to understand who runs the night, how the game works and what can go wrong at the venue. Then read [How the Quina works](docs/how-the-quina-works.md) for a walkthrough of the software.
 
 ## Repository layout
 
