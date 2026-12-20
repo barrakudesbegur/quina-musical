@@ -2036,7 +2036,7 @@
           "enabled": true
         }
       ],
-      "footer": "El mode proves només es canvia amb el show aturat.",
+      "footer": "«Sense tauleta» adapta les comprovacions per portar el show des d’aquest portàtil.",
       "testMode": {
         "toggle": {
           "id": "testMode",

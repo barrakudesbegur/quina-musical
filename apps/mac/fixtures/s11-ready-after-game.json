@@ -1812,7 +1812,7 @@
           "enabled": true
         }
       ],
-      "footer": "Amb «Sense tauleta», les comprovacions demanen que la consola estigui oberta en aquest portàtil.",
+      "footer": "«Sense tauleta» adapta les comprovacions per portar el show des d’aquest portàtil.",
       "testMode": {
         "toggle": {
           "id": "testMode",
