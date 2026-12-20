@@ -6,19 +6,19 @@
     padding: 10px var(--pad) 14px;
     container-type: inline-size;
   }
-  .rehearsal-head, .rehearsal-actions, .claim-tests, .picked-round, .desk .audition {
+  .rehearsal-head, .rehearsal-actions, .claim-tests, .picked-round {
     display: flex;
     align-items: center;
     gap: 12px;
   }
   .rehearsal-head { justify-content: space-between; }
-  .desk .rehearsal-head h2, .desk .audition h2 {
+  .desk .rehearsal-head h2 {
     margin: 0;
     flex: none;
     white-space: nowrap;
   }
-  .rehearsal-head .heading-rule, .audition .heading-rule { display: none; }
-  .rehearsal .rounds {
+  .rehearsal-head .heading-rule { display: none; }
+  :is(.rehearsal, .manual-winner) .rounds {
     flex: 1;
     display: grid;
     grid-template-columns: repeat(var(--count), minmax(0, 1fr));
@@ -27,7 +27,7 @@
     border-radius: 15px;
     background: color-mix(in srgb, var(--ink) 9%, transparent);
   }
-  .rehearsal .rounds button {
+  :is(.rehearsal, .manual-winner) .rounds button {
     display:grid;
     place-items:center;
     padding: 0;
@@ -40,14 +40,14 @@
     background: transparent;
     touch-action: manipulation;
   }
-  .rehearsal .rounds button[aria-pressed='true'] {
+  :is(.rehearsal, .manual-winner) .rounds button[aria-pressed='true'] {
     background: var(--color-gold);
     color: var(--ink);
     box-shadow: inset 0 -3px var(--color-gold-edge), 0 0 0 2px var(--ink);
   }
-  .rehearsal .rounds .round-mark {color: inherit;}
-  .rehearsal .rounds .icon { width: 23px; height: 23px; }
-  .rehearsal .rounds button:disabled {opacity: .55;}
+  :is(.rehearsal, .manual-winner) .rounds .round-mark {color: inherit;}
+  :is(.rehearsal, .manual-winner) .rounds .icon { width: 23px; height: 23px; }
+  :is(.rehearsal, .manual-winner) .rounds button:disabled {opacity: .55;}
   .rehearsal-actions {
     margin-top: 9px;
     gap: clamp(8px,1vw,16px);
@@ -118,20 +118,32 @@
   .desk .claim-tests .long-press {flex: 1}
   .desk .rehearsal-actions > .long-press {flex:0 0 auto}
   .desk .rehearsal-actions > .rehearsal-seek + .long-press {min-width:125px}
-  .desk .stacked .audition {
-    margin:6px 0;
-    padding:12px;
-    background:var(--light);
-    border-radius:var(--radius-md);
-    display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
-    gap:4px 8px;
-    --section-ink:#ac4100;
-    --section-light:#ffa956;
+  .desk .bank .long-press__button.audition {
+    --ds-border:0px;
+    --ds-edge:0px;
+    --ds-drop:0px;
+    --ds-radius:10px;
+    --button-min-height:44px;
+    --button-row-label-size:15px;
   }
-  .console .desk .stacked .audition h2 {margin:0;gap:6px;font-size:20px;white-space:normal;}
-  .desk .audition > span {grid-column:1/-1;color:var(--sub);font-size:14px;text-wrap:pretty;}
-  .desk .audition .mini-button {grid-area:1 / 2;--mini-pad:10px;--mini-height:40px;}
+  .desk .bank .audition .button__piece, .desk .bank .audition.running {
+    background:var(--light);
+    color:var(--heading-ink);
+  }
+  .desk .bank .audition .button__label {color:var(--fg);}
+  .desk .bank .audition .button__icon {color:var(--heading-ink);}
+  .desk .bank .audition.running {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    width:100%;
+    border:0;
+    border-radius:10px;
+    font:900 15px var(--font-body);
+    min-height:44px;
+    padding:6px 10px;
+  }
+  .audition.running .icon:last-child {margin-left:auto}
   .desk .fader button.slider__label {
     min-height:38px;
     color:var(--fg);
@@ -219,8 +231,8 @@
       animation: cue-playing 1.8s ease-in-out infinite alternate;
     }
     @keyframes cue-playing {from{opacity:0}to{opacity:1}}
-    .rehearsal .rounds button {transition: background-color .14s, color .14s, transform .14s}
-    .rehearsal .rounds button:active {transform:translateY(2px)}
+    :is(.rehearsal, .manual-winner) .rounds button {transition: background-color .14s, color .14s, transform .14s}
+    :is(.rehearsal, .manual-winner) .rounds button:active {transform:translateY(2px)}
   }
   @container (width < 950px) {
     .rehearsal-head {flex-wrap:wrap;gap:8px}
@@ -241,8 +253,7 @@
     .transport {padding:4px 6px 6px}
   }
   @media (max-width:699px) {
-    .desk .audition {gap:6px}
-    .console .desk :is(.rehearsal-head,.audition) h2 {font-size:20px;gap:6px}
+    .console .desk .rehearsal-head h2 {font-size:20px;gap:6px}
     .desk .rehearsal .long-press__button {--button-pad-inline:7px}
     .desk .rehearsal .button__label {font-size:14px}
   }

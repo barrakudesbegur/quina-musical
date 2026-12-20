@@ -161,6 +161,8 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   'claim.revealed': { round, claimId, revealed: integer(0, 20) },
   'claim.discarded': { round, claimId },
   // An older journal's entries may also carry `slip` (a numbered slip, removed by D388): an extra field, let through.
+  'winner.added': { claimId, round, cardId: integer(1, 99999), winKind, name: nullable(text(80, true)) },
+  'winner.archived': { claimId, remove: boolean },
   'winner.noted': { claimId, deliveredAtMs: optional(nullable((value) => typeof value === 'number' && value >= 0 && value <= 8.64e15 ? null : 'a valid timestamp')), name: nullable(text(80, true)), notes: nullable(text(500, true)) },
   'prizes.revealed': { round, by: oneOf('presenters', 'intro') },
   // The break's end as the presenters set it (F31).

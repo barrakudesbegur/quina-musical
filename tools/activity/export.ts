@@ -138,7 +138,7 @@ const ENGINE_JOURNAL = /^mixer\.(?:[A-Za-z0-9_-]+\.)?journal\./;
 
 /** An entry without a person's name: winner.noted's name and notes (the activity log's own rule). */
 function withoutNames(entry: JournalEntry): JournalEntry {
-  if (entry.kind !== 'winner.noted') return entry;
+  if (entry.kind !== 'winner.noted' && entry.kind !== 'winner.added') return entry;
   const e = { ...entry } as Record<string, unknown>;
   for (const key of ['name', 'notes']) if (typeof e[key] === 'string' && e[key] !== '') e[key] = '(kept out)';
   return e as unknown as JournalEntry;

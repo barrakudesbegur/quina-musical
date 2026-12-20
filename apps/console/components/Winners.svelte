@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { allPrizeRecords, samePrize } from '@quina/protocol';
+  import Hold from '../../../packages/ui/components/LongPressButton.svelte';
+  import ManualWinner from './ManualWinner.svelte';
   import PaperCard from '../../../packages/ui/components/PaperCard.svelte';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
@@ -21,14 +24,20 @@
     rows = $state<HTMLDivElement>();
   import { CA } from '../../../packages/ui/i18n/ca.ts';
   import RoundMark from '../../../packages/ui/components/RoundMark.svelte';
-  const winners = $derived(
-    model.show.flow.winners
+  const snapshot = $derived(model.show.state);
+  const book = $derived(snapshot?.winnerBook);
+  let adding = $state(false), archived = $state(false);
+  const all = $derived(
+    (snapshot ? allPrizeRecords(snapshot) : [])
+      .filter(w => !book?.promoted?.[w.claimId])
       .map((source) => {
         const round = roundAt(plan, source.round, source.kind === 'standing' ? 'desgraciat' : 'normal');
         const draft = model.winnerDraft(source);
         return {
           source,
           uid: source.claimId,
+          removed: book?.removed[source.claimId] ?? null,
+          manual: source.claimId.startsWith('manual-'),
           id: source.cardId,
           number: source.round,
           round: roundTitle(round, plan),
@@ -41,7 +50,10 @@
       })
       .reverse(),
   );
-  type Row = (typeof winners)[number];
+  const winners = $derived(all.filter(w => w.removed === null));
+  const removed = $derived(all.filter(w => w.removed !== null));
+  const shown = $derived(archived ? removed : winners);
+  type Row = (typeof all)[number];
   const kindOf = (w: Row) => w.source.kind;
   const clean = (s: string) =>
     s
@@ -120,13 +132,14 @@
   function hand(w: Row, input: HTMLInputElement) {
     const on = input.checked;
     input.checked = w.givenAt !== null;
-    if (!model.act('winnerInfo', { claimId: w.uid, delivered: on })) return;
+    if (!model.act('winnerInfo', { claimId: w.uid, delivered: on, ...(book ? { targetGame: book.gameId } : {}) })) return;
     chosen = edited = w.uid;
     handoff = { uid: w.uid, on, at: model.show.now };
   }
   $effect.pre(() => {
     if (!handoff) return;
-    const target = winners.find((w) => w.uid === handoff?.uid);
+    const id = book?.promoted?.[handoff.uid] ?? handoff.uid;
+    const target = winners.find((w) => w.uid === id);
     if (!target) {
       handoff = null;
       return;
@@ -137,7 +150,7 @@
     handoff = null;
   });
   const matches = $derived(
-    winners.filter((w) => clean([w.id, w.name, w.round, w.type].join(' ')).includes(clean(query)) || w.uid === edited).sort(order),
+    shown.filter((w) => clean([w.id, w.name, w.round, w.type].join(' ')).includes(clean(query)) || w.uid === edited).sort(order),
   );
   const active = $derived(matches.find((w) => w.uid === chosen) ?? matches[0]);
   let narrow = $state(innerWidth <= 780);
@@ -168,7 +181,7 @@
     model.typeWinner(w.source, field, value);
   }
   $effect(() => {
-    for (const w of winners)
+    for (const w of all)
       for (const field of ['name', 'notes'] as const) {
         const key = w.uid + field;
         if (progress[key] !== 'pending' || w[field].trim() !== (w.source[field] ?? '')) continue;
@@ -186,6 +199,34 @@
     for (const id of timers.values()) clearTimeout(id);
     timers.clear();
   }
+  let correction = $state<{ uid: string; remove: boolean; id: string; at: number } | null>(null);
+  const correctionError = $derived(correction && (model.show.lastRejection?.reqId === correction.id ||
+    model.show.now - correction.at > timeoutMs));
+  const savingCorrection = $derived(!!correction && !correctionError);
+  function changeList(deleted: boolean, uid = '') {
+    archived = deleted;
+    query = edited = '';
+    chosen = uid;
+    rows?.scrollTo(0, 0);
+    if (uid) tick().then(revealClaim);
+  }
+  function changeVisibility(w: Row) {
+    if (!book || savingCorrection || !model.can('winnerArchive')) return;
+    model.saveWinner(w.uid);
+    const remove = w.removed === null;
+    const id = model.act('winnerArchive', { targetGame: book.gameId, claimId: w.uid, version: book.version, remove });
+    if (id) correction = { uid: w.uid, remove, id, at: model.show.now };
+  }
+  $effect.pre(() => {
+    const target = correction && all.find(w => w.uid === correction?.uid);
+    if (correction && target && (target.removed !== null) === correction.remove) {
+      reflow();
+      if (!correction.remove) changeList(false, target.uid);
+      else if (chosen === target.uid) chosen = edited = '';
+      correction = null;
+    }
+    if (archived && !removed.length) changeList(false);
+  });
   function reset() {
     query = '';
     chosen = '';
@@ -195,6 +236,7 @@
     cancelTimers();
     progress = {};
     handoff = null;
+    correction = null;
     rows?.scrollTo(0, 0);
   }
   onDestroy(cancelTimers);
@@ -223,7 +265,8 @@
   </span>
 {/snippet}
 {#snippet ticket(w: Row)}
-  {@const peers = others(w)}
+  {@const peers = archived ? [] : others(w)}
+  {@const collision = archived && winners.some(active => samePrize(active.source, w.source))}
   {@const kind = kindOf(w)}
   {@const planned = plan?.rounds.find((r) => r.number === w.number)}
   {@const gift = planned ? prizeBundleOf(planned, kind) : []}
@@ -236,6 +279,7 @@
           {#if narrow}<MiniButton size="xs" class="done" color="gold" label="Fet" onclick={() => select(w.uid)} />{/if}
         </div>
       {/snippet}
+      {#if w.manual}<small class="manual-tag">Afegit manualment</small>{/if}
       {#if peers.length}
         <div class="joint">
           Premi compartit amb
@@ -255,7 +299,7 @@
           name="given"
           aria-label="Premi lliurat"
           checked={w.givenAt !== null}
-          disabled={!model.can('winnerInfo') || !!(handoff && !failed)}
+          disabled={archived || !model.can('winnerInfo') || !!(handoff && !failed)}
           onchange={(e) => hand(w, e.currentTarget)}
         />
         <Icon name="check" alone />
@@ -264,6 +308,7 @@
         {#if w.givenAt !== null}{@render delivered(w.givenAt)}{/if}
       </label>
       <TextField
+        readonly={archived}
         name="winner"
         label="Nom"
         labelIcon="user"
@@ -279,6 +324,7 @@
         {#snippet labelStatus()}{@render feedback(w, 'name')}{/snippet}
       </TextField>
       <TextField
+        readonly={archived}
         name="notes"
         labelIcon="notebook"
         label="Notes de l’equip"
@@ -290,6 +336,21 @@
       >
         {#snippet labelStatus()}{@render feedback(w, 'notes')}{/snippet}
       </TextField>
+      {#if book}
+        {#if archived}
+          <div class="restore-prize">
+            <span>Eliminat · {new Date(w.removed!).toLocaleString('ca-ES', {dateStyle:'short',timeStyle:'short'})}</span>
+            {#if collision}<span>Aquest premi ja té un registre actiu.</span>
+            {:else}<MiniButton color="gold" size="s" icon="undo" label="Restaura" disabled={!model.can('winnerArchive') || savingCorrection}
+              onclick={() => changeVisibility(w)} />{/if}
+          </div>
+        {:else}
+          <Hold icon="trash" class="archive-prize" layout="row" variant="plain" color="red" label="Elimina del registre"
+            disabled={!model.can('winnerArchive') || savingCorrection || !!(handoff && !failed)}
+            onconfirm={() => changeVisibility(w)} />
+        {/if}
+        {#if correctionError && correction?.uid === w.uid}<p role="status">No s’ha confirmat el canvi. Torna-ho a provar.</p>{/if}
+      {/if}
       {#snippet tail()}
         <h3><Icon name="gift" />{kind === 'line' ? 'Premi de línia' : 'Premis del lot'}</h3>
         <ul class="bundle">
@@ -313,12 +374,13 @@
     onclose={() => {
       open = false;
       reset();
+      archived = adding = false;
     }}
   >
     <header class="winners-head">
       <div class="winners-summary">
-        <h1><Icon name="trophy" alone />Guanyadors</h1>
-        <div class="tallies" aria-live="polite">
+        <h1><Icon name={archived ? 'trash' : 'trophy'} alone />{archived ? 'Eliminats' : 'Guanyadors'}</h1>
+        {#if !archived}<div class="tallies" aria-live="polite">
           <Chip size="s" color="gold" label={outstanding + (outstanding === 1 ? ' pendent' : ' pendents')} />
           <Chip
             size="s"
@@ -326,9 +388,10 @@
             icon="check"
             label={winners.length - outstanding + (winners.length - outstanding === 1 ? ' lliurat' : ' lliurats')}
           />
-        </div>
+        </div>{/if}
       </div>
-      {#if winners.length}
+      <div class="register-tools">
+      {#if shown.length}
         <search class="regtools">
           <TextField
             class="quiet-label"
@@ -353,12 +416,27 @@
           <span aria-live="polite" class="visually-hidden">{matches.length} registres</span>
         </search>
       {/if}
+      {#if removed.length}
+        <MiniButton size="s" color="grey" icon={archived ? 'trophy' : 'trash'}
+          label={archived ? 'Actius' : String(removed.length)}
+          aria-label={archived ? 'Actius · Guanyadors' : removed.length + ' eliminats'}
+          title={archived ? 'Guanyadors actius' : 'Eliminats'} onclick={() => changeList(!archived)} />
+      {/if}
+      {#if book && !archived}
+        <MiniButton size="s" color="gold" icon="plus" label="Afegeix"
+          aria-label="Afegeix un guanyador" disabled={!model.can('winnerAdd') || !plan?.rounds.length}
+          onclick={() => adding = true} />
+      {/if}
+      </div>
     </header>
-    {#if !winners.length}
+    {#if adding}<ManualWinner onclose={() => adding = false} onselect={(id, deleted) => changeList(deleted, id)} />{/if}
+    {#if !shown.length}
       <div class="empty-winners">
         <Icon name="trophy" />
-        <h2>Encara no hi ha guanyadors</h2>
-        <p>Quan es confirmi el primer premi, aquí en podràs anotar el nom.</p>
+        <h2>{removed.length ? 'Cap guanyador actiu' : 'Encara no hi ha guanyadors'}</h2>
+        {#if removed.length}
+          <MiniButton icon="trash" size="s" label="Veure els eliminats" onclick={() => changeList(true)} />
+        {:else}<p>Quan es confirmi el primer premi, aquí en podràs anotar el nom.</p>{/if}
       </div>
     {:else}
       <div class="records" data-private="true" bind:this={holder} class:nomatch={!matches.length}>

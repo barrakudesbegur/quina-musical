@@ -3,6 +3,7 @@
      night (D634: scene `after`) with `winnerInfo`. An edit stays here until the engine's state shows it, so a rejected or
      unsent one is never lost. -->
 <script lang="ts">
+  import { prizeWinners } from '@quina/protocol';
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
   import RoundMark from '../../../packages/ui/components/RoundMark.svelte';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
@@ -15,11 +16,19 @@
 
   let { show, commands, plan, catalog }: { show: ShowStore; commands: CommandTracker; plan: GamePlan | null; catalog: Catalog | null } = $props();
 
-  const rows = $derived(winnerRows(show.flow.winners, plan));
+  const rows = $derived(winnerRows(prizeWinners(show.state), plan));
   /** Corrections only after the night: during the Game the console enters them (D634). */
   const editable = $derived(show.flow.scene === 'after');
   /** Edits being typed, by claimId. */
   let edits = $state<Record<string, WinnerEdit>>({});
+  let editGame = $state<string>();
+  $effect.pre(() => {
+    const id = show.state?.winnerBook?.gameId;
+    if (id !== editGame) {
+      edits = {};
+      editGame = id;
+    }
+  });
 
   /** A Winning song's title: from the cards, else from the round's recent landings, else "Cançó N". */
   function songOf(songId: number | null): string {
@@ -34,7 +43,7 @@
 
   function save(claimId: string) {
     const e = edits[claimId];
-    if (e) commands.send('winnerInfo', claimId, winnerInfoFields(claimId, e));
+    if (e) commands.send('winnerInfo', claimId, { ...winnerInfoFields(claimId, e), ...(editGame ? { targetGame: editGame } : {}) });
   }
 
   // Drop edits the engine now has.

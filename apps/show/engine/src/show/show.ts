@@ -14,6 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
+import { roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
 import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
@@ -1118,6 +1119,7 @@ export class Show {
   /** The Interval playlist's track playing (the runtime reports it on each handover), while its music plays. */
   intervalNow: IntervalTrackInfo | null = null;
   winners: WinnerInfo[] = [];
+  winnerBook?: WinnerBook;
   /** Scene music playing instead of a song or Hold music. */
   bed: Bed | null = null;
   /** With `bed` 'interval': which set plays. */
@@ -1376,6 +1378,38 @@ export class Show {
         if (!claim) break;
         if (claim.status === 'reviewing') this.reject(reqId, c.cmd, 'invalid', `claim ${claim.claimId} is under review: reviewEnd continues it`);
         else this.showCheck(claim);
+        break;
+      }
+      case 'winnerAdd':
+      case 'winnerArchive': {
+        if (c.targetGame !== this.gameId || c.version !== (this.winnerBook?.version ?? 0)) {
+          this.reject(reqId, c.cmd, 'invalid', 'La llista ha canviat. Revisa-la i torna-ho a provar.');
+          break;
+        }
+        const atMs = this.env.nowMs();
+        if (c.cmd === 'winnerArchive') {
+          if (!changePrizeVisibility(this, c.claimId, c.remove, atMs)) {
+            this.reject(reqId, c.cmd, 'invalid', 'Aquest premi ja té un registre actiu o no existeix.');
+            break;
+          }
+          this.journal({ kind: 'winner.archived', claimId: c.claimId, remove: c.remove }, atMs);
+          break;
+        }
+        const planned = roundPlan(this.plan, c.round);
+        const card = this.allCards.find(card => card.id === c.cardId);
+        if (!planned || !winKindsOf(planned.kind).includes(c.kind) || !card || card.type !== roundCardType(planned) ||
+            !cardFace(card, this.plannedSide(c.round, planned.kind, roundCardType(planned)))) {
+          this.reject(reqId, c.cmd, 'invalid', 'Revisa la ronda, el premi i el cartró.');
+          break;
+        }
+        const claimId = 'manual-' + (this.journalSeq + 1);
+        const name = c.name?.trim() || null;
+        if (!addPrizeRecord(this, { claimId, round: c.round, kind: c.kind, cardId: c.cardId,
+          winningSongId: null, position: -1, atMs, name, notes: null })) {
+          this.reject(reqId, c.cmd, 'invalid', 'Aquest premi ja consta a la llista o a Eliminats.');
+          break;
+        }
+        this.journal({ kind: 'winner.added', claimId, round: c.round, cardId: c.cardId, winKind: c.kind, name }, atMs);
         break;
       }
       case 'winnerInfo':
@@ -1950,6 +1984,7 @@ export class Show {
     this.sceneSinceMs = record.sceneSinceMs;
     this.claimCount = record.claimCount;
     this.winners = record.winners.map((w) => ({ ...w }));
+    this.winnerBook = structuredClone(record.winnerBook);
     this.prizesRevealed = (record.prizesRevealed ?? []).map((r) => ({ ...r }));
     // An intro out of a Break remembers it (F56); a restart plays the breaks' set there, as it does in a Break.
     const fromBreak = record.intro?.fromBreak;
@@ -2032,6 +2067,7 @@ export class Show {
       checkFromCelebration: this.scene === 'check' && this.batch?.celebration != null,
       claimCount: this.claimCount,
       winners: this.winners.map((w) => ({ ...w })),
+      ...(this.winnerBook ? { winnerBook: structuredClone(this.winnerBook) } : {}),
       prizesRevealed: this.prizesRevealed.map((r) => ({ ...r })),
       playedBefore: [...this.playedBefore],
       ...(this.hooksBefore.length ? { hooksBefore: this.hooksBefore.map((h) => ({ ...h })) } : {}),
@@ -4067,7 +4103,7 @@ export class Show {
       kind: 'claim.decided', round: claim.round, claimId: claim.claimId, verdict, winningSongId, position,
       ...(claim.outcome ? { outcome: claim.outcome } : {}), ...(manual ? { manual: true as const } : {}),
     }, atMs);
-    if (valid) this.winners.push({ round: claim.round, kind: claim.kind, cardId: claim.cardId, claimId: claim.claimId, winningSongId, position, atMs, name: null, notes: null });
+    if (valid) registerVerdict(this, { round: claim.round, kind: claim.kind, cardId: claim.cardId, claimId: claim.claimId, winningSongId, position, atMs, name: null, notes: null });
     this.emit({ type: 'claim.decided', claimId: claim.claimId, cardId: claim.cardId, verdict, atMs });
   }
 
@@ -5225,8 +5261,11 @@ export class Show {
   }
 
   /** A Winner's name and notes (PRIVATE), set or edited at any time; an empty string clears one. */
-  winnerInfo(reqId: string | null, { claimId, name, notes, delivered }: CommandFields['winnerInfo']) {
-    const winner = this.winners.find((w) => w.claimId === claimId);
+  winnerInfo(reqId: string | null, { targetGame, claimId, name, notes, delivered }: CommandFields['winnerInfo']) {
+    if ((targetGame !== undefined || claimId.startsWith('manual-')) && targetGame !== this.gameId)
+      return this.reject(reqId, 'winnerInfo', 'unknownClaim', 'La partida ha canviat.');
+    claimId = this.winnerBook?.promoted?.[claimId] ?? claimId;
+    const winner = allPrizeRecords(this).find((w) => w.claimId === claimId);
     if (!winner) return this.reject(reqId, 'winnerInfo', 'unknownClaim', `no winner for claim ${claimId}`);
     if (name !== undefined) winner.name = name.trim() || null;
     if (notes !== undefined) winner.notes = notes.trim() || null;
@@ -5947,6 +5986,7 @@ export class Show {
         : null,
       interval: this.interval ? { ...this.interval } : null,
       winners: this.winners.map((w) => ({ ...w })),
+      winnerBook: { gameId: this.gameId, ...(this.winnerBook ? structuredClone(this.winnerBook) : { version: 0, manual: [], removed: {} }) },
       resume: this.resumeToken(),
       ...(this.scene === 'before' || this.scene === 'interval' || this.scene === 'after'
         ? { musicStopped: this.silenceAsked && !this.pause && !this.soundTest && !this.throwSong?.playing } : {}),

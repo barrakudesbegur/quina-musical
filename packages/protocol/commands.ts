@@ -294,7 +294,22 @@ export const COMMANDS = Object.freeze({
    */
   reviewEnd: { claimId: { type: 'string', maxLength: 40 }, outcome: { type: 'string', oneOf: REVIEW_OUTCOMES } },
   /** Set or edit a Winner's name and notes (PRIVATE), at any time. An empty string clears one. */
+  winnerAdd: {
+    targetGame: { type: 'string', maxLength: 100 },
+    version: { type: 'integer', min: 0 },
+    round: { type: 'integer', min: 1, max: 99 },
+    cardId: { type: 'integer', min: 1, max: 99999 },
+    kind: { type: 'string', oneOf: WIN_KINDS },
+    name: { type: 'string', optional: true, allowEmpty: true, maxLength: 80 },
+  },
+  winnerArchive: {
+    targetGame: { type: 'string', maxLength: 100 },
+    version: { type: 'integer', min: 0 },
+    claimId: { type: 'string', maxLength: 40 },
+    remove: { type: 'boolean' },
+  },
   winnerInfo: {
+    targetGame: { type: 'string', maxLength: 100, optional: true },
     delivered: { type: 'boolean', optional: true },
     claimId: { type: 'string', maxLength: 40 },
     name: { type: 'string', optional: true, allowEmpty: true, maxLength: 80 },

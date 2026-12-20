@@ -1,6 +1,7 @@
 <!-- Tools: the Mac app's download (D379; the hooks' review lives in its «Cançons», D633), the full JSON export (plan + the night's data,
      PRIVATE), and the Shuffle seeds (a stub until Admin can read the Game journal). -->
 <script lang="ts">
+  import { prizeWinners } from '@quina/protocol';
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
   import type { PlanSession } from '../state/plan-session.svelte.ts';
   import { exportFileName, fullExport, toJson } from '../logic/exports.ts';
@@ -14,7 +15,7 @@
     const plan = session.current;
     if (!plan) return;
     const now = Date.now();
-    const data = fullExport(plan, show.state?.cards ?? null, show.state ? show.flow.winners : null, now);
+    const data = fullExport(plan, show.state?.cards ?? null, show.state ? prizeWinners(show.state) : null, now);
     downloadText(exportFileName(plan.edition, 'complet', now), toJson(data));
   }
 </script>

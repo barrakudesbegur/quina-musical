@@ -4,6 +4,7 @@
   import type { TestPreview } from '@quina/protocol';
   import LongPressButton from '../../../packages/ui/components/LongPressButton.svelte';
   import Slider from '../../../packages/ui/components/Slider.svelte';
+  import RoundPicker from './RoundPicker.svelte';
   import RoundMark from '../../../packages/ui/components/RoundMark.svelte';
   import { getConsole } from '../context.ts';
   import { roundCards } from '../logic/future.ts';
@@ -84,15 +85,7 @@
 <section class="block rehearsal" id="preparation" tabindex="-1" data-testid="tests-panel">
   <div class="rehearsal-head">
     <SectionTitle icon="restart">Mode proves</SectionTitle>
-    <div class="rounds" role="group" aria-label="Ronda" style:--count={Math.max(rounds.length, 1)}>
-      {#each rounds as r (r.number)}
-        {@const name = S.roundShort(r, model.plan)}
-        <button type="button" disabled={!allowed} aria-pressed={r.number === number} aria-label={name} title={name}
-          onclick={() => { if (r.number !== number) { picked = r.number; songs = 0; } }}>
-          {#if r.kind === 'normal'}{name.replace(/^Quina\s+/i, '')}{:else}<RoundMark kind={r.kind} />{/if}
-        </button>
-      {/each}
-    </div>
+    <RoundPicker {rounds} {number} disabled={!allowed} onpick={(n) => { picked = n; songs = 0; }} />
     <LongPressButton disabled={!model.can('testReset')} data-testid="tests-reset"
       color="red" variant="plain" icon="restart" layout="row" label="Nova partida"
       onconfirm={() => {

@@ -67,6 +67,7 @@ import { EMPTY_TAB_MEMORY, fallenBetween, helperTabAfter, type HelperTab, type T
 import { nextSavedCode } from '../../packages/rules/resume.ts';
 import { cloudView, consoleAlert, isOnline, looksUnpaired } from './logic/status.ts';
 import { isLocalHost } from '../../packages/ui/client/endpoints.ts';
+import { allPrizeRecords } from '@quina/protocol';
 import { noCardsWarning } from './logic/no-cards.ts';
 import { testModeAfter } from './logic/tests-mode.ts';
 import { noticeLanded, noticeStatus, type NoticeSent } from './logic/notice.ts';
@@ -331,6 +332,7 @@ export class ConsoleModel {
 
   /** The next-to-now morph captured at a landing, played once Ara sona shows that song. Not reactive. */
   private morph: Captured | null = null;
+  private winnerGame: string | undefined;
   private readonly sent = new SentLog(CONSOLE.sentLogSize);
   private toastSeq = 0;
 
@@ -367,7 +369,19 @@ export class ConsoleModel {
         this.landingLog = recordLandings(this.landingLog, event);
         this.followStanding(event);
         // The winner forms keep what's typed here; a field nobody typed in follows the engine (F11).
-        const drafts = followWinners(this.winnerDrafts, event.winners);
+        if (this.winnerGame && this.winnerGame !== event.winnerBook?.gameId) {
+          this.winnerDrafts = new Map();
+          this.winnerSentAt.clear();
+          for (const timer of this.winnerSaveTimers.values()) clearTimeout(timer);
+          this.winnerSaveTimers.clear();
+        }
+        this.winnerGame = event.winnerBook?.gameId;
+        const drafts = followWinners(this.winnerDrafts, allPrizeRecords(event).map(w => {
+          // A delayed save still carries the manual ID. Follow its official replacement's echo.
+          const id = event.winnerBook?.promoted?.[w.claimId];
+          const target = id && event.winners.find(row => row.claimId === id);
+          return target ? { ...w, name: target.name, notes: target.notes } : w;
+        }));
         if (drafts !== this.winnerDrafts) this.winnerDrafts = drafts;
         this.resendWinners();
         this.keepPadHold(event);
@@ -760,7 +774,9 @@ export class ConsoleModel {
     this.winnerSaveTimers.delete(claimId);
     const draft = this.winnerDrafts.get(claimId);
     if (!draft || !unsaved(draft) || !this.can('winnerInfo')) return;
-    if (this.act('winnerInfo', saveArgs(claimId, draft)) !== null) this.winnerSentAt.set(claimId, Date.now());
+    const patch = saveArgs(claimId, draft);
+    if (this.winnerGame) patch.targetGame = this.winnerGame;
+    if (this.act('winnerInfo', patch) !== null) this.winnerSentAt.set(claimId, Date.now());
   }
 
   /** What a winner form says where its «Desa» was. */

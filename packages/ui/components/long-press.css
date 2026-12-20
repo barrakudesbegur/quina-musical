@@ -199,7 +199,9 @@
   letter-spacing: 0;
   text-transform: none;
   text-wrap: balance;
-  -webkit-text-stroke: 0;
+  /* WebKit can paint the display type's outline on a row inside a filtered ticket. */
+  -webkit-text-stroke: 0 transparent;
+  paint-order: normal;
   text-shadow: none;
 }
 

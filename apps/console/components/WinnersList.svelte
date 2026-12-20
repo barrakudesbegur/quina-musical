@@ -1,5 +1,6 @@
 <!-- The whole Game's Winners by round, each with its name and notes editable (PRIVATE). -->
 <script lang="ts">
+  import { prizeWinners } from '@quina/protocol';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import { MINI } from '../actions.ts';
   import { getConsole } from '../context.ts';
@@ -9,7 +10,7 @@
   import WinnerForm from './WinnerForm.svelte';
 
   const model = getConsole();
-  const groups = $derived(winnersByRound(model.show.flow.winners));
+  const groups = $derived(winnersByRound(prizeWinners(model.show.state)));
   let editing = $state<string | null>(null);
 </script>
 

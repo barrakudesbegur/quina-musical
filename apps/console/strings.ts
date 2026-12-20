@@ -1072,6 +1072,8 @@ export const S = {
     checkReview: 'Revisió manual',
     reviewEnd: 'Decisió de la revisió',
     winnerInfo: 'Dades del guanyador',
+    winnerAdd: 'Afegeix un guanyador',
+    winnerArchive: 'Actualitza els guanyadors',
     celebrationMusic: 'Música de la celebració',
     interval: 'Descans',
     endGame: 'Acabar la nit',

@@ -208,6 +208,7 @@
     data-anchor={tone === 0 ? '' : undefined}
   >
     <SectionTitle icon={['speaker', 'music', 'trophy', 'pulse'][tone] as IconName}>{name}</SectionTitle>
+    {#if tone === 0}{@render soundcheck()}{/if}
     {#each keys as channel}{@render fader(channel)}{/each}
   </section>
 {/snippet}
@@ -229,16 +230,15 @@
 {/snippet}
 {#snippet soundcheck()}
   {#if model.can('soundTest') || step}
-    <section class="block audition">
-      <SectionTitle icon="speaker-loud">Prova de so</SectionTitle>
-      <span>{step ? 'Toca el nom d’un canal per provar-lo.' : SOUND_TEST_ORDER.length + ' sons · Substitueix la música d’entrada'}</span>
-      {#if step}
-        <MiniButton color="grey" size="xs" icon="speaker" label="Canal actiu" onclick={() => check?.reveal()} />
-      {:else}
-        <MiniButton color="gold" size="xs" icon="play" label="Comença" aria-label="Comença la prova"
-          onclick={() => model.act('soundTest', { kind: SOUND_TEST_ORDER[0] })} />
-      {/if}
-    </section>
+    {#if step}
+      <button class="audition running" type="button" onclick={() => check?.reveal()}>
+        <Icon name="speaker-loud" />Prova de so · Canal actiu<Icon name="chevron-right" />
+      </button>
+    {:else}
+      <Hold layout="row" variant="plain" color="orange" icon="speaker-loud" label="Prova de so"
+        class="audition" data-testid="start-sound-check" disabled={!model.can('soundTest')}
+        onconfirm={() => model.act('soundTest', { kind: SOUND_TEST_ORDER[0] })} />
+    {/if}
   {/if}
 {/snippet}
 
@@ -414,7 +414,6 @@
 {/snippet}
 {#snippet music()}
   {@render bank('So de la partida', main, 0)}
-  {@render soundcheck()}
   {@render bank('Música de la nit', ambient, 1)}
   {@render spotify()}
 {/snippet}

@@ -7,6 +7,7 @@
 // Live playback (decks, effects, the Spin in flight, a Check's snippets) is deliberately not in here: it
 // restarts fresh. PRIVATE as a whole: it holds the Queues and the Winners' names.
 import { DEFAULT_SIDE, defaultCardType, type AutoSounds, type CheckOutcome, type ClimbTarget, type MusicSet, type RoundKind, type ShowScene, type SoundSettings, type WinKind } from './vocabulary.ts';
+import { addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from './winner-register.ts';
 import type { GameSettings, WinnerInfo } from './events.ts';
 
 /**
@@ -294,6 +295,8 @@ export type JournalEntry =
   | ClaimContinuedEntry
   | ClaimRevealedEntry
   | ClaimDiscardedEntry
+  | (EntryBase & { kind: 'winner.added'; claimId: string; round: number; cardId: number; winKind: WinKind; name: string | null })
+  | (EntryBase & { kind: 'winner.archived'; claimId: string; remove: boolean })
   | WinnerNotedEntry
   | PrizesRevealedEntry
   | FinaleSetEntry
@@ -410,6 +413,7 @@ export interface GameRecord {
   claimCount: number;
   /** The whole Game's Winners (`name` and `notes` are PRIVATE). */
   winners: WinnerInfo[];
+  winnerBook?: WinnerBook;
   /** The rounds whose prizes were revealed, and how (plan.ts revealedRounds turns them into what phones see). */
   prizesRevealed: { round: number; by: 'presenters' | 'intro' }[];
   /**
@@ -704,7 +708,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       claim.verdict = entry.verdict;
       delete claim.reviewing;
       if (entry.verdict === 'valid') {
-        record.winners.push({
+        registerVerdict(record, {
           round: entry.round, kind: claim.kind, cardId: claim.cardId, claimId: claim.claimId,
           winningSongId: entry.winningSongId, position: entry.position, atMs: entry.atMs, name: null, notes: null,
         });
@@ -737,8 +741,18 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       if (entry.kind === 'claim.discarded') claim.verdict = 'discarded';
       return;
     }
+    case 'winner.added':
+      if (entry.claimId !== 'manual-' + entry.seq || !addPrizeRecord(record, {
+        claimId: entry.claimId, round: entry.round, cardId: entry.cardId, kind: entry.winKind,
+        position: -1, winningSongId: null, atMs: entry.atMs, name: entry.name, notes: null,
+      })) throw new JournalError('Invalid manual prize at entry ' + entry.seq);
+      return;
+    case 'winner.archived':
+      if (!changePrizeVisibility(record, entry.claimId, entry.remove, entry.atMs))
+        throw new JournalError('Invalid prize correction at entry ' + entry.seq);
+      return;
     case 'winner.noted': {
-      const winner = record.winners.find((w) => w.claimId === entry.claimId);
+      const winner = allPrizeRecords(record).find((w) => w.claimId === entry.claimId);
       if (!winner) throw new JournalError(`entry ${entry.seq}: no winner for claim ${entry.claimId}`);
       winner.name = entry.name;
       winner.notes = entry.notes;

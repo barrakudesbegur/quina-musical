@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AUTO_SOUNDS_DEFAULT, emptyRecord, replayJournal, type JournalEntry } from '@quina/protocol';
+import { emptyPublicState, prizeWinners } from '@quina/protocol';
+import { projectEntry } from '../../src/domain/projection.ts';
 import { ingest } from '../../src/domain/ingest.ts';
 import { canonicalJson, checkJournalEntry } from '../../src/domain/journal-check.ts';
 import { JournalBuilder, LEGACY_SETTINGS } from '../support/journal-builder.ts';
@@ -260,4 +262,27 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
     ['huge', { ...started, padding: 'x'.repeat(70_000) }],
   ];
   for (const [what, value] of bad) assert.equal(checkJournalEntry(value).ok, false, what);
+});
+
+test('prize corrections are replayable private entries and do not announce a win or change a round', () => {
+  const gameId = 'manual-prizes';
+  const client = cloud(gameId);
+  const claimId = 'manual-1';
+  const entries: JournalEntry[] = [
+    { gameId, seq: 1, atMs: 120, kind: 'winner.added', claimId, winKind: 'standing', round: 6, cardId: 500, name: 'Ada' },
+    { gameId, seq: 2, atMs: 125, kind: 'winner.noted', claimId, deliveredAtMs: 125, name: 'Ada', notes: 'Table 7' },
+    { gameId, seq: 3, atMs: 140, kind: 'winner.archived', claimId, remove: true },
+    { gameId, seq: 4, atMs: 150, kind: 'winner.archived', claimId, remove: false },
+  ];
+  for (const entry of entries) {
+    assert.equal(client.upload([entry]).accepted.length, 1);
+    assert.deepEqual(projectEntry(emptyPublicState('26'), entry, client.record, { toCloudMs: t => t }), []);
+    assert.equal(client.record.winners.length, 0);
+    assert.equal(prizeWinners(client.record).length, entry.seq === 3 ? 0 : 1);
+  }
+  assert.equal(prizeWinners(client.record)[0]?.deliveredAtMs, 125);
+  assert.deepEqual(client.record, replayJournal(entries));
+  assert.equal(client.upload(entries).accepted.length, 0);
+  assert.equal(checkJournalEntry({ ...entries[2], remove: 'yes' }).ok, false);
+  assert.equal(checkJournalEntry({ ...entries[0], cardId: -1 }).ok, false);
 });

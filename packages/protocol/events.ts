@@ -767,6 +767,8 @@ export interface ShowState {
   interval: IntervalInfo | null;
   /** The whole Game's Winners (`name` and `notes` are PRIVATE). */
   winners: WinnerInfo[];
+  /** Private prize records. Presence also signals a Mac that supports manual edits. */
+  winnerBook?: import('./winner-register.ts').WinnerBook & { gameId: string };
   /**
    * PRIVATE (tablet only, never a public screen): how to resume this round by hand on another show page
    * (`resumeAt`). Null before the round's Queue exists, or for a fixed test Queue. The seed is a secret:

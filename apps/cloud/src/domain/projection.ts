@@ -151,6 +151,8 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
       // Only announceWins: Pace, auto-advance and the Phase placeholder would hint at the Phase.
       return announceWinsChange(state, entry.settings);
     case 'prizes.revealed': // the GameRoom publishes the plan again, with this round's prizes (it holds the full plan)
+    case 'winner.added':
+    case 'winner.archived':
     case 'winner.noted': // names and notes are private
     case 'cards.set': // the cards in play are the organizers' business
     case 'finale.set': // the Desgraciat's finalists: whether phones see the finale is U150; its wins come as claims

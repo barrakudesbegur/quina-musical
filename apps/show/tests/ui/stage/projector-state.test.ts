@@ -42,6 +42,9 @@ function withSecrets(state: ShowState): ShowState {
     cards: { ...state.cards, inPlay: '1-180, 200-215' },
     history: [{ recipe: 'R7', family: 'build', exit: null, songId: 900001, hookId: 'h-secret', phase: 'final' }],
     claims: state.claims.map((c) => ({ ...c, completeSince: 41, warnings: [SECRET.warning], markedCard: [{ songId: 900006, landed: true }], revealUntil: 4848, cueNext: true })),
+    winnerBook: { gameId: 'private-register', version: 1, removed: {}, manual: [
+      { round: 1, cardId: 7, kind: 'line', atMs: NOW, claimId: 'manual-1', winningSongId: null, position: -1, name: SECRET.name, notes: SECRET.notes },
+    ] },
     winners: [...state.winners, { round: 3, kind: 'line', cardId: 123, claimId: 'cl-x', winningSongId: 69, position: 3, atMs: NOW, name: SECRET.name, notes: SECRET.notes }],
     twoLevelHeld: { button: 'hold', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', sinceMs: NOW },
     sceneParlem: true,

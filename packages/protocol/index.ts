@@ -5,6 +5,7 @@ export * from './vocabulary.ts';
 export * from './commands.ts';
 export * from './events.ts';
 export * from './journal.ts';
+export * from './winner-register.ts';
 export * from './scenes.ts';
 export * from './resume.ts';
 export * from './plan.ts';
