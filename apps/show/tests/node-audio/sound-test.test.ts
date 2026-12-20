@@ -54,6 +54,21 @@ for (const kind of ['songs', 'songsParlem', 'check'] as const) {
   });
 }
 
+test('a quiet pickup longer than the crossfade does not leave a hole or shift the following handover', async () => {
+  const { ctx, core, select, clip } = fixture();
+  const quiet = ctx.createBuffer(1, SR * 3, SR);
+  const samples = new Float32Array(clip.length);
+  clip.copyFromChannel(samples, 0);
+  for (let i = 0; i < SR * 0.46; i++) samples[i] *= 0.02;
+  quiet.copyToChannel(samples, 0);
+  core.testSnippets.get = async id => id === 2 ? quiet : clip;
+  select('songs');
+  const audio = await render(core, ctx);
+  for (let i = SR * 2; i < SR * 6; i += SR / 50) {
+    assert.ok(rmsOf(audio, i, i + SR / 50) > 0.001, 'quiet handover at ' + i / SR);
+  }
+});
+
 test('a late decode repeats the current hook, then plays the queued one and stops cleanly', async () => {
   const { result: audio } = await renderWithSuspends(async () => {
     const { ctx, core, select, clip } = fixture();

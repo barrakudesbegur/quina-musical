@@ -8,10 +8,12 @@ import { brokenTape } from '../audio/fx/broken-tape.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import { DrumMotion } from '../../../../../packages/rules/drum-motion.ts';
 import { randomSeed } from '../rng.ts';
+import { bufferFrames } from '../frames.ts';
+import { firstSoundSec } from '../plan/repeat.ts';
 import { equalPowerCurves } from '../plan/checksong.ts';
 import type { EffectOf } from '../show/show.ts';
 import { AUTO_SOUNDS_DEFAULT, SFX_NAMES } from '@quina/protocol';
-import { ENGINE, FLOW, HOLD, INTERVAL, INTRO, THROW } from '../config.ts';
+import { ENGINE, FLOW, HOLD, INTERVAL, INTRO, REPEAT, THROW } from '../config.ts';
 import { playSfx } from './music.ts';
 import { addTask, type EngineCore } from './core.ts';
 
@@ -63,17 +65,23 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
       core.soundCheck.parlem = out.gain;
     }
 
-    type Clip = { buffer: AudioBuffer; gain: number };
+    type Clip = { buffer: AudioBuffer; gain: number; offset: number };
+    const crossfade = FLOW.check.pickupXfadeSec;
     const index = testSnippets.loadIndex();
     let cursor = 0;
     const load = async (): Promise<Clip | null> => {
       for (let i = 0; i < effect.songIds.length && !signal.aborted; i++) {
         const id = effect.songIds[cursor++ % effect.songIds.length]!;
         const [buffer] = await Promise.all([testSnippets.get(id), index]);
-        // A truncated file must still have room for both ramps before its baked fade.
-        if (!buffer || buffer.duration < FLOW.check.snippetTailSec + 2 * FLOW.check.pickupXfadeSec) continue;
+        if (!buffer) continue;
+        // A quiet pickup can outlast the crossfade. For auditions only, start within
+        // 24 dB of this hook's own RMS, leaving short pickups and the live files intact.
+        const first = firstSoundSec(bufferFrames(buffer), buffer.sampleRate, { startSec: 0, sec: buffer.duration },
+          { windowSec: REPEAT.startWindowSec, dropDb: -24 });
+        const offset = first > crossfade ? first : 0;
+        if (buffer.duration - offset < FLOW.check.snippetTailSec + 2 * crossfade) continue;
         const trim = (testSnippets.gains.get(id) ?? 0) + (kind === 'check' ? FLOW.check.snippetDb : 0);
-        return { buffer, gain: 10 ** (trim / 20) };
+        return { buffer, offset, gain: 10 ** (trim / 20) };
       }
       return null;
     };
@@ -82,19 +90,18 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     const play = (clip: Clip, when: number, k: number) => {
       if (signal.aborted) return;
       const start = Math.max(when, ctx.currentTime + 0.01);
-      const end = start + clip.buffer.duration - FLOW.check.snippetTailSec;
-      const crossfade = FLOW.check.pickupXfadeSec;
+      const end = start + clip.buffer.duration - clip.offset - FLOW.check.snippetTailSec;
       const curves = equalPowerCurves(clip.gain, 64);
       const source = ctx.createBufferSource();
       source.buffer = clip.buffer;
       const level = ctx.createGain();
       level.gain.value = clip.gain;
-      if (k > 0) level.gain.setValueCurveAtTime(curves.in, start, crossfade);
+      level.gain.setValueCurveAtTime(curves.in, start, k > 0 ? crossfade : 0.01);
       level.gain.setValueCurveAtTime(curves.out, end - crossfade, crossfade);
       const tape = kind === 'check' && k % 2 === 1
         ? brokenTape(ctx, out, { ...FLOW.check.brokenTape, breakAt: -Infinity }) : null;
       source.connect(level).connect(tape?.input ?? out);
-      source.start(start);
+      source.start(start, clip.offset);
       const stop = () => source.stop(ctx.currentTime + fade);
       signal.addEventListener('abort', stop, { once: true });
       source.addEventListener('ended', () => signal.removeEventListener('abort', stop), { once: true });
