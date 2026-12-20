@@ -32,7 +32,8 @@
     "activity": "node tools/activity/main.ts",
     "logos": "tools/logos/.venv/bin/python -I tools/logos/prepare.py",
     "setup:worktree": "sh tools/git/worktree.sh",
-    "preview": "node apps/show/tools/preview.ts"
+    "preview": "node apps/show/tools/preview.ts",
+    "changes": "node tools/git/changes.ts"
   },
   "engines": {
     "node": ">=23.6"
