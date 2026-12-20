@@ -154,6 +154,10 @@ final class StatusItemController: NSObject {
       quit.target = self
       menu.addItem(quit)
     }
+    if BundlePaths.isDevelopment {
+      button.title = "DEV" + (button.title.isEmpty ? "" : " " + button.title)
+      if let view { button.setAccessibilityLabel(OwnStrings.forBuild(view.icon.accessibilityLabel)) }
+    }
     item.menu = menu
   }
 
@@ -171,7 +175,10 @@ final class StatusItemController: NSObject {
 
 /// The few words Swift says with no view at all (no supervisor yet): the app's name and the last-resort menu items.
 enum OwnStrings {
-  static let appName = "Quina Musical"
-  static let openApp = "Obre Quina Musical"
-  static let quitApp = "Sortir de Quina Musical"
+  static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Quina Musical"
+  static func forBuild(_ title: String) -> String {
+    BundlePaths.isDevelopment ? title.replacingOccurrences(of: "Quina Musical", with: appName) : title
+  }
+  static let openApp = "Obre \(appName)"
+  static let quitApp = "Sortir de \(appName)"
 }

@@ -10,7 +10,7 @@
 // D386); Sparkle.framework as SwiftPM built it, in Contents/Frameworks without its XPC services (D379); Info.plist, with
 // Sparkle's feed and the public key in Resources/sparkle-public-key.txt; signed inside-out
 // with the hardened runtime (sign.ts: ad hoc unless --identity names a certificate) and checked with codesign --verify;
-// installed as <dest>/Quina Musical.app (default ~/Applications). The person's app opens at the end; the verify variant
+// installed under its variant name (default ~/Applications). The dev app opens at the end; the verify variant
 // (its own bundle id and home) is left for the agent to launch with --home and --port. --release is the release
 // workflow's (D379, .github/workflows/mac-release.yml): an identity named, a clean checkout (QuinaCommit is exactly the
 // sha), the person's variant, and nothing opened; the workflow then runs smoke.ts, notarizes and builds the dmg.
@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { APP_NAME, EXECUTABLE, ICON_FILE, MIN_MACOS, SPARKLE_KEY_FILE, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, readSparkleKey, xcodeOnlySwift } from './bundle.ts';
+import { EXECUTABLE, ICON_FILE, MIN_MACOS, SPARKLE_KEY_FILE, destProblem, infoPlist, packagesInstall, parseArgs, readNodePin, readSparkleKey, xcodeOnlySwift } from './bundle.ts';
 import { APP_ENTITLEMENTS, NODE_ENTITLEMENTS, SPARKLE_FRAMEWORK, SPARKLE_REMOVED, entitlementsPlist, machOFiles, signSteps } from './sign.ts';
 
 const MAC = path.resolve(import.meta.dirname, '..');
@@ -56,8 +56,8 @@ async function main(): Promise<void> {
     execFileSync(install.node, install.args, { cwd: install.cwd, stdio: 'inherit', env: { ...process.env, PATH: install.path } });
   }
 
-  const app = path.join(o.dest, `${APP_NAME}.app`);
-  const staging = path.join(o.dest, `.${APP_NAME}.app.building`);
+  const app = path.join(o.dest, `${o.variant.displayName}.app`);
+  const staging = path.join(o.dest, `.${o.variant.displayName}.app.building`);
   fs.rmSync(staging, { recursive: true, force: true });
   const contents = path.join(staging, 'Contents');
   const resources = path.join(contents, 'Resources');
@@ -69,7 +69,14 @@ async function main(): Promise<void> {
   const sdk = run('xcrun', ['--sdk', 'macosx', '--show-sdk-version']);
   execFileSync('vtool', ['-set-build-version', 'macos', MIN_MACOS, sdk, '-replace', '-output', path.join(contents, 'MacOS', EXECUTABLE), binary], { stdio: 'inherit' });
   fs.copyFileSync(path.join(nodeDir, 'bin', 'node'), path.join(contents, 'MacOS', 'node'));
-  fs.copyFileSync(path.join(MAC, 'Resources', ICON_FILE), path.join(resources, ICON_FILE));
+  if (o.release) {
+    fs.copyFileSync(path.join(MAC, 'Resources', ICON_FILE), path.join(resources, ICON_FILE));
+  } else {
+    const icons = path.join(staging, 'Dev.iconset');
+    run('swift', ['tools/dev-icon.swift', path.join(MAC, 'Resources', ICON_FILE), icons]);
+    run('iconutil', ['-c', 'icns', icons, '-o', path.join(resources, o.variant.icon)]);
+    fs.rmSync(icons, { recursive: true });
+  }
   sparkleFramework(path.join(bin, 'Sparkle.framework'), path.join(staging, SPARKLE_FRAMEWORK));
   await appCode(path.join(resources, 'app'));
   execFileSync('clang', ['-arch', 'arm64', '-mmacosx-version-min=' + MIN_MACOS, '-fobjc-arc', '-O2',
@@ -85,7 +92,7 @@ async function main(): Promise<void> {
   fs.rmSync(app, { recursive: true, force: true });
   fs.renameSync(staging, app);
   say(`${o.variant.name === 'verify' ? 'verify build' : o.release ? 'release build' : 'installed'}: ${app} (${o.variant.bundleId} ${pkg.version}, ${sha}${dirty}, Node ${path.basename(nodeDir)}, ${mb(du(app))} MB)`);
-  if (o.variant.name === 'app' && !o.release) execFileSync('open', [app]);
+  if (o.variant.name === 'dev') execFileSync('open', [app]);
 }
 
 /** Sparkle.framework as SwiftPM built it (its links kept: Versions/Current, the top-level names), without the XPC
