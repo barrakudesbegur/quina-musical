@@ -16,6 +16,22 @@
   padding-bottom: var(--space-4);
 }
 
+/* During intros and breaks the inline loop gets the remaining height. The scroll box already
+   reserves room for the corners. On short screens the page can scroll to the loop's minimum. */
+.player__main:has(> .break .player-sponsors) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+
+  > .break,
+  .break__sponsors {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    padding-bottom: 0;
+  }
+}
+
 /* `break-page`: as the Break starts, each block fades in after the one above it (--i, 60 ms apart). Opening the app in
    a Break paints it as it is (.player[data-booting] stops every transition). */
 .break > * {

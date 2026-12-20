@@ -40,7 +40,8 @@
   @layer app {
     .player-sponsors {
       position: relative;
-      height: clamp(13rem, 36dvh, 24rem);
+      flex-grow: 1;
+      min-block-size: 13rem;
       mask-image: linear-gradient(transparent, black 1rem, black calc(100% - 1rem), transparent);
     }
   }

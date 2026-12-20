@@ -107,6 +107,23 @@ for (const [width, height, ratio] of [
   });
 }
 
+test('intro and break sponsors fill the space above the corner buttons', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 430, height: 932 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  for (const demo of ['roundStart&cards=none', 'roundStart', 'breakNoCards', 'break']) {
+    await page.goto(relay.url + '/player/?demo=' + demo);
+    const sponsors = page.locator('.break__sponsors .sponsor-loop');
+    await expect(sponsors).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => sponsors.evaluate(loop => {
+      const box = loop.closest('.player__scroll')!;
+      const bottom = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBottom);
+      return Math.abs(bottom - loop.getBoundingClientRect().bottom);
+    }), { message: demo }).toBeLessThan(1);
+    expect(await page.locator('.player__scroll').evaluate(box => box.scrollHeight - box.clientHeight)).toBe(0);
+  }
+  await page.close();
+});
+
 test('Descans uses the round heading and leaves room for sponsors with no cards', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   await page.goto(relay.url + '/player/?demo=breakNoCards');
