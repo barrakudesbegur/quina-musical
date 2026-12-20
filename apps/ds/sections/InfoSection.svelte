@@ -1,5 +1,5 @@
 <!--
-  The phone's Info drawer pieces (the user, 4 Dec 2026): its «Horari | Premis» tabs, Horari's «Previsió en directe» (TabPanels over the SegmentedControl,
+  The phone's Info drawer pieces (the user, 4 Dec 2026): its «Horari | Premis» tabs, Horari's «En directe» (TabPanels over the SegmentedControl,
   as InfoDrawer draws them: the clock and the trophy), B16 TitleRule, the title that is also a separator (every colour,
   both sizes, a long label in a narrow column), and the Premis page's bundle (apps/player/components/PrizeBundle.svelte):
   one list in the organizers' order, none highlighted, each prize beside its giver (Barrakudes's own round orange
@@ -43,7 +43,7 @@
   ] as const;
   type InfoTabId = (typeof INFO_TABS)[number]['id'];
   let onSchedule = $state<InfoTabId>('horari');
-  /** «Previsió en directe», live: the forecast "moves" every 5 s here, so the dot rings out again. */
+  /** «En directe», live: the forecast "moves" every 5 s here, so the dot rings out again. */
   let forecastMoves = $state(0);
   $effect(() => {
     const timer = setInterval(() => (forecastMoves += 1), 5000);
@@ -80,10 +80,9 @@
     {@render cell('on Premis', prizes)}
   </div>
   <p class="ds-prose">
-    Over Horari’s rows while some are «~» forecasts (the user, 18 Dec 2026: «discreetly indicate that the schedule
-    prediction updates in real time»): «Previsió en directe», muted Nunito at <code>--text-xs</code> after a 10 px green
-    dot with its edge. Information, not a control: no frame, no press, never announced. The dot rings out once as it
-    shows and each time a «~» time moves (<code>forecast-ping</code>, 1.2 s); with reduced motion it stays still.
+    While some times are estimates, Horari shows «En directe» above the times and «Les hores es van ajustant»
+    above the names. The green dot on the timeline rings once on entry and each time an estimate changes
+    (<code>forecast-ping</code>, 1.2 s). With reduced motion it stays still.
   </p>
   <div class="ds-gallery__grid ds-gallery__grid--info">
     {#snippet live()}

@@ -8,7 +8,7 @@
   // the end ("Fi") closes the list. The doors, the opening, the Descans and the end are quiet: italic, on a dashed dot,
   // each with its icon (a ticket, a mic, a cup, the finish flag); the opening and a Descans going on now are on paper
   // with "Ara", as a round is. Above the list, only what helps now: "not started yet" before the Game, and the
-  // Interval's countdown; and while some rows are «~» forecasts, the quiet «Previsió en directe» with a green dot (the
+  // Interval's countdown; and while some rows are «~» forecasts, the quiet «En directe» with a green dot (the
   // user, 18 Dec 2026: "discreately indicate that the sehcdule prediction updates in real time"): plain text, never a
   // control and never announced; the dot pings once each time the forecast moves (`forecast-ping`).
   import { formatClock } from '../../../packages/rules/time.ts';

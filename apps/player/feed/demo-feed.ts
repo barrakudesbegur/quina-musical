@@ -267,7 +267,7 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   },
   /**
    * Horari before the night with the engine's timetable (the user, 18 Dec 2026): the 2026 plan starting at the next
-   * whole hour, «~» rows from the engine, «Previsió en directe», and «Fi» the plan's «Final previst» rounded up to the
+   * whole hour, «~» rows from the engine, «En directe», and «Fi» the plan's «Final previst» rounded up to the
    * quarter hour (start + 3 h 52 → «~» start + 4 h). Open it with `&open=horari`.
    */
   scheduleBefore: {

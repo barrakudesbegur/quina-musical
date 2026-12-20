@@ -107,6 +107,30 @@ for (const [width, height, ratio] of [
   });
 }
 
+test('Horari aligns its live status with the times, markers and names', async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(relay.url + '/player/?demo=scheduleLive&open=horari');
+    const status = page.locator('.schedule__live');
+    await expect(status.locator('.schedule__live-label')).toHaveText('En directe');
+    await expect(status).toContainText('Les hores es van ajustant');
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => status.evaluate(row => {
+      const bounds = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const centre = (box: DOMRect) => box.x + box.width / 2;
+      const dot = centre(bounds('.schedule__live-dot'));
+      return Math.max(
+        Math.abs(bounds('.schedule__live-label').right - bounds('.schedule__round-time').right),
+        Math.abs(bounds('.schedule__live > :last-child').left - bounds('.schedule__round-name').left),
+        ...Array.from(document.querySelectorAll('.schedule__dot'), el => Math.abs(centre(el.getBoundingClientRect()) - dot)),
+        Math.abs(row.clientHeight - parseFloat(getComputedStyle(row).lineHeight)),
+      );
+    })).toBeLessThan(1);
+  }
+  await page.close();
+});
+
 test('intro and break sponsors fill the space above the corner buttons', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 430, height: 932 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   for (const demo of ['roundStart&cards=none', 'roundStart', 'breakNoCards', 'break']) {
