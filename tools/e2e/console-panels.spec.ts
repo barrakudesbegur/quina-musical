@@ -214,7 +214,9 @@ test('Spotify slides retained requests both ways and fades the playing artist in
       if (dialog) {
         await page.locator('.sp-preview').click();
         await page.locator('.sp-list').waitFor();
-        await page.locator('.sp-list').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+        // The entire dialog scales in. Wait for its transform before measuring row positions.
+        await page.getByRole('dialog', { name: 'Cua de Spotify' }).evaluate(el =>
+          Promise.all(el.getAnimations().map(a => a.finished)));
       }
       const root = page.locator(dialog ? '.sp-queue' : '.interval-music__layout');
       const currentTitle = root.locator(dialog ? '.sp-now .list-row__title' : '.sp-heading strong');
@@ -247,6 +249,42 @@ test('Spotify slides retained requests both ways and fades the playing artist in
         expect(middle).toBeLessThan(Math.max(before, end) - 1);
         await root.evaluate(el => el.getAnimations({ subtree: true }).forEach(a => a.cancel()));
       }
+    }
+  } finally { await relay.stop(); }
+});
+
+test('Cerca keeps all twelve card positions visible in Dempeus and regular rounds', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    for (const scene of ['desgraciat', 'play']) {
+      await page.setViewportSize({ width: 1194, height: 829 });
+      await page.goto(relay.url + '/console/?demo=' + scene);
+      await page.getByRole('tab', { name: 'Cerca' }).click();
+      const tab = page.locator('.search-tab');
+      const modes = tab.locator('.search-tab__modes');
+      await modes.getByText('Cartró').click();
+      const pad = tab.locator('.numpad');
+      for (const digit of '57') await pad.getByRole('button', { name: digit, exact: true }).click();
+      await pad.locator('.numpad__key--enter').click();
+      await expect(tab.locator('.card-peek__cell')).toHaveCount(12);
+      await page.evaluate(() => document.fonts.ready);
+      for (const future of [false, true]) {
+        if (future) await tab.getByRole('switch', { name: 'Mostra el futur' }).click();
+        for (const [width, height] of [[1194, 829], [1024, 768], [1280, 720], [820, 1180]]) {
+          await page.setViewportSize({ width, height });
+          const fits = await tab.evaluate(el => {
+            const rect = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+            const bottom = rect('.search-box--card').bottom;
+            const grid = rect('.card-peek__grid');
+            return el.scrollWidth <= el.clientWidth && Math.abs(rect('.search-tab__modes').bottom - bottom) < 1
+              && rect('.search-tab__future').bottom <= bottom
+              && grid.bottom <= Math.min(rect('.card-peek').bottom, el.getBoundingClientRect().bottom) + 1;
+          });
+          expect(fits, scene + ' ' + width + ' future=' + future).toBe(true);
+        }
+      }
+      await modes.getByText('Cançons').click();
+      await expect(tab.locator('input[type=search]')).toBeVisible();
     }
   } finally { await relay.stop(); }
 });

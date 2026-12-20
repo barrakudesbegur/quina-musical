@@ -1334,9 +1334,17 @@
   --segment-pad: 3px;
 }
 
+/* Leave space for a three-digit number, clear button and future switch.
+   The two modes keep the same hit areas and placement across both searches. */
+@container search-tab (34rem <= width < 38rem) {
+  .search-tab__modes .segmented__icon {
+    display: none;
+  }
+}
+
 /* A narrow tab (the phone): «Cançons / Cartró» shows its icons only, the words still their names, so the search box
    keeps its room beside them */
-@container search-tab (width < 30rem) {
+@container search-tab (width < 34rem) {
   .search-tab__modes .segmented__label {
     position: absolute;
     width: 1px;
@@ -1440,7 +1448,7 @@
    l, 56 px), so «Cançons / Cartró» stays put as the mode changes (F38); its ✕ still the same distance from the top,
    end and bottom (#59). */
 .search-box--card {
-  flex-basis: 7rem;
+  flex-basis: 9rem;
   min-height: 56px;
   padding-inline-end: calc((56px - 2 * var(--line-width) - 34px) / 2);
 }
@@ -1466,6 +1474,12 @@
   50% {
     opacity: 0;
   }
+}
+
+/* When the switch wraps, the mode selector stays aligned with the number. */
+.search-tab[data-mode='card'] .search-tab__modes {
+  align-self: start;
+  margin-top: calc(0.9375rem * 1.25 + var(--space-1));
 }
 
 /* «Mostra el futur»: a Switch (B1) beside the card's number */
@@ -1517,6 +1531,23 @@
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: var(--space-4);
   min-height: 0;
+  align-items: start;
+}
+
+/* On tablets the tab has a fixed amount of space below the playback controls.
+   Size the printed grid to that space. Long verdicts and very short windows
+   can scroll within the result. Phones scroll the entire console column. */
+@media (min-width: 48rem) {
+  .search-tab[data-mode='card'] {
+    overflow: auto;
+  }
+
+  .card-peek {
+    container: card-peek / size;
+    min-height: 84px;
+    flex: 1;
+    overflow: auto;
+  }
 }
 
 .card-peek__side {
@@ -1671,6 +1702,107 @@
 
 .card-peek__cell:not([data-played]) .card-peek__title {
   color: var(--color-text-muted);
+}
+
+@container card-peek (height < 13rem) {
+  .card-peek__grid {
+    /* Three rows, each with a 16px caption and 2px gap, plus two 10px
+       gutters and 10px of room for the markers above the top row. */
+    --art: clamp(24px, (100cqh - 84px) / 3, 40px);
+    row-gap: 10px;
+  }
+
+  .card-peek .cover {
+    width: var(--art);
+    height: var(--art);
+  }
+
+  .card-peek__title {
+    line-height: 16px;
+  }
+
+  .card-peek__side {
+    gap: var(--space-1);
+  }
+}
+
+@container card-peek (height < 10rem) {
+  .card-peek__grid {
+    --art: clamp(20px, (100cqh - 74px) / 3, 30px);
+    row-gap: 8px;
+  }
+
+  .card-peek__title {
+    line-height: 14px;
+  }
+
+  .card-peek__headline {
+    font-size: var(--text-md);
+  }
+
+  .card-peek__line {
+    font-size: var(--text-sm);
+    line-height: 1.2;
+  }
+
+  .card-peek__mark,
+  .card-peek__ahead {
+    top: -7px;
+    right: -9px;
+    min-width: 20px;
+    height: 20px;
+    font-size: var(--text-xs);
+  }
+}
+
+/* Short laptop windows keep all twelve positions by placing each caption
+   alongside the cover. The future offset occupies the cover's place. */
+@container card-peek (height < 134px) {
+  .card-peek__side {
+    gap: 2px;
+  }
+
+  .card-peek__headline,
+  .card-peek__line {
+    font-size: var(--text-sm);
+    line-height: 16px;
+  }
+
+  .card-peek__grid {
+    --art: 22px;
+    row-gap: 6px;
+    padding-top: 5px;
+  }
+
+  .card-peek__cell {
+    flex-direction: row;
+    gap: 5px;
+  }
+
+  .card-peek__art {
+    flex: none;
+  }
+
+  .card-peek__mark {
+    top: -4px;
+    right: -4px;
+    min-width: 16px;
+    height: 16px;
+  }
+
+  .card-peek__mark .icon {
+    width: 10px;
+    height: 10px;
+  }
+
+  .card-peek__art:has(.card-peek__ahead) .cover {
+    display: none;
+  }
+
+  .card-peek__ahead {
+    position: static;
+    padding: 0 3px;
+  }
 }
 
 /* ---- the Futur tab (hook reveal) ------------------------------------------------------------------------ */
