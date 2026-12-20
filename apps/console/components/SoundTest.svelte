@@ -1,4 +1,4 @@
-<!-- Silent design system example using the same sliders and floating transport as Settings. -->
+<!-- Silent design system example using the same sliders and fixed transport as Settings. -->
 <script lang="ts">
   import { AUTO_SOUNDS_DEFAULT, type AutoSounds, type SoundTestKind, type VolumeKey } from '@quina/protocol';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';

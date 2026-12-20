@@ -194,7 +194,7 @@
       key={channel}
       volumes={snap?.game.volumes}
       disabled={!model.can('setVolume')}
-      audition={step && test && model.can('soundTest') ? () => model.act('soundTest', { kind: test }) : undefined}
+      audition={step && test && model.can('soundTest') ? () => check?.audition(test) : undefined}
       onvolume={(key, percent) => model.act('setVolume', { key, percent })}
     />
   </div>

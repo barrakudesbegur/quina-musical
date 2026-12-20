@@ -38,7 +38,7 @@ test('Entrada has its own channel and only Background music gets the extra Parle
 test('the private drum runs a complete spin with changing tick speed', () => {
   const { core, select } = fixture();
   select('ticks');
-  const drum = core.soundCheck?.drum;
+  const drum = core.soundCheck?.drum?.motion;
   assert.ok(drum?.spin);
   const ticks = [];
   for (let t = 0; t < 7; t += 0.025) ticks.push(...drum.ticksDue(t));
@@ -49,13 +49,33 @@ test('the private drum runs a complete spin with changing tick speed', () => {
   assert.equal(core.soundCheck, null);
 });
 
-test('last lap plays alone once and then with music under the entire cue', async () => {
-  const { graph, core, ctx, select } = fixture();
-  graph.samples.set(ENGINE.finalLapStinger, { buffer: ctx.createBuffer(1, SR * 4, SR), normGain: 1 });
-  select('finalLap');
-  core.rt.tasks.shift()!.fn();
-  await new Promise(resolve => setImmediate(resolve));
+test('Stop gates even drum ticks already scheduled in the lookahead window', async () => {
+  const { core, ctx, select } = fixture();
+  select('ticks');
+  const source = ctx.createConstantSource();
+  source.connect(core.soundCheck!.drum!.out);
+  source.start(0.1);
+  select(null);
   const audio = channelsOf(await ctx.startRendering());
-  assert.ok(rmsOf(audio, 0, SR * 5) < 1e-6);
-  for (const sec of [6.2, 8, 9.9]) assert.ok(rmsOf(audio, Math.floor(sec * SR), Math.floor((sec + 0.2) * SR)) > 0.001);
+  assert.ok(rmsOf(audio, SR / 10, SR / 5) < 0.0001);
+});
+
+test('last lap plays alone once and then with music under the entire cue', async () => {
+  const render = async (songs: number) => {
+    const { graph, core, ctx, select } = fixture();
+    core.lastVolumes = { ...VOLUME_DEFAULTS, songs };
+    const buffer = ctx.createBuffer(1, SR * 4, SR);
+    buffer.copyToChannel(Float32Array.from({ length: buffer.length }, (_, i) => 0.1 * Math.sin(i / 6)), 0);
+    graph.samples.set(ENGINE.finalLapStinger, { buffer, normGain: 1 });
+    select('finalLap');
+    core.rt.tasks.shift()!.fn();
+    await new Promise(resolve => setImmediate(resolve));
+    return channelsOf(await ctx.startRendering());
+  };
+  const cue = await render(0);
+  const mix = await render(100);
+  const music = mix.map((channel, c) => channel.map((sample, i) => sample - cue[c]![i]!));
+  assert.ok(rmsOf(cue, SR, 3 * SR) > 0.001 && rmsOf(cue, 7 * SR, 9 * SR) > 0.001);
+  assert.ok(rmsOf(music, 0, SR * 5) < 1e-6);
+  for (const sec of [6.2, 8, 9.9]) assert.ok(rmsOf(music, Math.floor(sec * SR), Math.floor((sec + 0.2) * SR)) > 0.001);
 });

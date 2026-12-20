@@ -681,6 +681,22 @@ test('the sound check isolates its channel, yields to Pausa and never restarts m
   assert.equal(find(h.send('soundTest', { kind: null }), 'intervalMusic'), undefined);
 });
 
+test('sound check rotates the opener, includes Entrada and follows the live Parlem mix', () => {
+  const h = setup({ shuffled: false, seed: 4 });
+  h.send('unlock');
+  let previous: number | undefined;
+  for (const kind of ['songs', 'songsParlem', 'check', 'finalLap', 'songs'] as const) {
+    const test = find(h.send('soundTest', { kind }), 'soundTest');
+    assert.ok(test);
+    assert.deepEqual(new Set(test.songIds), new Set(h.show.catalog.keys()));
+    assert.notEqual(test.songIds[0], previous);
+    previous = test.songIds[0];
+  }
+  assert.equal(find(h.send('soundTest', { kind: 'doors' }), 'soundTest')?.kind, 'doors');
+  h.send('soundTest', { kind: 'pausa' });
+  assert.equal(find(h.send('setVolume', { key: 'songsParlem', percent: 35 }), 'setLevel')?.db, INTERVAL.volumeDb + volumeDb(35));
+});
+
 test('D229: the sound test plays one kind at a time before the Game, stops on null, a scene change or Panic, and refuses while music plays', () => {
   const h = setup({ shuffled: false, seed: 4 });
   h.send('unlock');
@@ -1009,20 +1025,4 @@ test('a sound test returns to Background music and cannot undo Silence all', () 
   h.send('soundTest', { kind: 'songs' });
   assert.equal(find(h.send('soundTest', { kind: null }), 'intervalMusic'), undefined);
   assert.equal(h.show.snapshot().musicStopped, true);
-});
-
-test('sound check rotates the opener, includes Entrada and follows the live Parlem mix', () => {
-  const h = setup({ shuffled: false, seed: 4 });
-  h.send('unlock');
-  let previous: number | undefined;
-  for (const kind of ['songs', 'songsParlem', 'check', 'finalLap', 'songs'] as const) {
-    const test = find(h.send('soundTest', { kind }), 'soundTest');
-    assert.ok(test);
-    assert.deepEqual(new Set(test.songIds), new Set(h.show.catalog.keys()));
-    assert.notEqual(test.songIds[0], previous);
-    previous = test.songIds[0];
-  }
-  assert.equal(find(h.send('soundTest', { kind: 'doors' }), 'soundTest')?.kind, 'doors');
-  h.send('soundTest', { kind: 'pausa' });
-  assert.equal(find(h.send('setVolume', { key: 'songsParlem', percent: 35 }), 'setLevel')?.db, INTERVAL.volumeDb + volumeDb(35));
 });

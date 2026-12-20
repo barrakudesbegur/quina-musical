@@ -109,7 +109,8 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     }
     case 'ticks': {
       // A private spin, polled by the normal audio clock. No landing or public drum update.
-      const drum = core.soundCheck.drum = new DrumMotion({ reducedMotion: false });
+      const drum = new DrumMotion({ reducedMotion: false });
+      core.soundCheck.drum = { motion: drum, out: route(graph.drumBus) };
       const cards = effect.songIds.map(id => ({ id }));
       if (!cards.length) return;
       const durationSec = 6;

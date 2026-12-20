@@ -17,7 +17,7 @@
   } = $props();
   const place = $derived(soundTestPlace(step));
   const muted = $derived(soundTestAutoOff(step, auto));
-  let next: HTMLButtonElement;
+  let next = $state<HTMLButtonElement>();
   let panel: HTMLDivElement;
 
   export function reveal() {
@@ -27,13 +27,21 @@
   }
 
   onMount(() => {
+    const resize = new ResizeObserver(reveal);
+    resize.observe(body);
     const focus = document.activeElement;
-    if (!focus || focus === document.body || !body.contains(focus)) next.focus();
+    if (!focus || focus === document.body || !body.contains(focus)) next?.focus();
+    return () => resize.disconnect();
   });
   $effect(() => {
     // Let the rack render its new active channel before measuring it.
     if (step && body) void tick().then(reveal);
   });
+
+  export function audition(kind: SoundTestKind) {
+    next?.focus();
+    select(kind);
+  }
 
   function select(kind: SoundTestKind | null) {
     if (enabled && kind) onkind(kind);

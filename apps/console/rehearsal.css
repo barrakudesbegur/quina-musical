@@ -203,6 +203,7 @@
     padding:10px 6px;
     min-width:60px;
   }
+  .step-index small {min-block-size:2lh;text-wrap:pretty}
   .step-index small, .check-frame .key-hint {font-size:13px;font-weight:700;color:var(--sub)}
   @media (max-width:820px) {
     .check-frame .key-hint {display:none}
