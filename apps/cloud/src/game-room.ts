@@ -64,6 +64,7 @@ import { clockEstimate, feedClock, finishProbe, startProbe, type FeedClock } fro
 import { nextClockOffset, toCloudMs } from './domain/clock.ts';
 import { flaggedDecisions } from './domain/flags.ts';
 import { journalledVolumes, keepingVolumes, refreshFactoryMix, withVolumes } from './domain/volumes.ts';
+import { readSpotifyControl } from '@quina/protocol';
 import { cloudConsoleIds, isConsoleRole, isLaptopOnlyCommand, mergedClients, onlineScreens, stampCloudCommand, type ConsoleRole } from './domain/consoles.ts';
 import { UsageCounter, usageReport, type DailyUsage, type UsageReport } from './domain/usage.ts';
 import { WRITE_GUARD, WriteGuard, statementOf, type Statement, type WriteGuardState } from './domain/write-guard.ts';
@@ -615,6 +616,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
         return this.onFetch(ws, link);
       case 'link.plan':
         return this.onLinkPlan(ws, link, ctx, now);
+      case 'link.spotify': {
+        if (ws !== this.sockets('show')[0]) return;
+        const text = JSON.stringify({ v: PROTOCOL_VERSION, type: 'spotify.view', view: link.view, ack: link.ack });
+        for (const console of this.consoles()) {
+          if ((console.deserializeAttachment() as ConsoleAttachment).consoleRole === 'tablet') this.send(console, text);
+        }
+        return;
+      }
       case 'link.sounds':
         this.setSoundsDefault(link.soundsDefault, 'link');
         return;
@@ -993,6 +1002,15 @@ export class GameRoom extends DurableObject<RoomEnv> {
       this.send(ws, JSON.stringify(noticeNowMessage(this.room.feed.state.notice, this.room.feed.state.soundsDefault)));
       return this.consolesChanged(null);
     }
+    if (m.type === 'spotify.control') {
+      if (attachment.consoleRole !== 'tablet' || attachment.clientId === null) return;
+      const control = readSpotifyControl(m.control);
+      if (!control) return;
+      const show = this.sockets('show')[0];
+      if (!show) return this.send(ws, JSON.stringify({ v: PROTOCOL_VERSION, type: 'spotify.view', view: null, ack: control.id }));
+      this.reply(show, { type: 'cloud.spotify', control });
+      return;
+    }
     if (m.type !== 'cmd' && m.type !== NOTICE_SET_TYPE && m.type !== 'sounds.set') return;
     if (attachment.clientId === null) return ws.close(CLOSE.badHello, 'say hello first');
     // The phones' «Avís» from the console's menu (protocol notice.ts): as Admin's PUT /api/notice. One the cloud wouldn't
@@ -1041,7 +1059,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
   private consolesMessage(closing: WebSocket | null): Omit<CloudConsoles, 'v' | 'nowMs'> {
     const consoles = this.consoles(closing).map(ws => ws.deserializeAttachment() as ConsoleAttachment);
     return {
-      type: 'cloud.consoles', count: consoles.length,
+      type: 'cloud.consoles', count: consoles.length, spotify: true,
       tablets: consoles.filter(c => c.consoleRole === 'tablet').length,
       ids: cloudConsoleIds(consoles.map(c => c.clientId)),
     };

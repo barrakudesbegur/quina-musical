@@ -35,6 +35,7 @@ export class SpotifyController {
   private phase: Phase = 'local';
   private scope = '';
   private revision: string = randomUUID();
+  private startedFrom: string | null = null;
   private operation = new AbortController();
   private selected = '';
   private testing = false;
@@ -82,6 +83,7 @@ export class SpotifyController {
     this.operation.abort();
     this.operation = new AbortController();
     this.resume = null;
+    this.startedFrom = phase === 'starting' ? this.revision : null;
     this.phase = phase;
     this.invalidateReads();
     this.revision = randomUUID();
@@ -379,6 +381,7 @@ export class SpotifyController {
       this.sync();
       if (snapshot !== this.snapshot) return;
       if (this.phase === 'paused') {
+        if (state?.device?.id !== this.device || state.device.is_restricted) return this.local('El dispositiu de Spotify ha canviat.', 0);
         this.followPause(state);
         if (snapshot !== this.snapshot) return;
       }
@@ -568,13 +571,17 @@ export class SpotifyController {
   async action(cmd: string, value: unknown, revision: string) {
     this.sync();
     if (cmd === 'state') return;
-    if (cmd === 'local') { this.local(); return; }
-    if (revision !== this.revision) throw Error('Ha canviat el show. Torna-ho a provar.');
     if (this.testing) throw Error('Prova de so en curs al Mac.');
+    // Allow cancelling the pending switch before its new revision reaches the tablet.
+    if (revision !== this.revision && !(cmd === 'local' && this.phase === 'starting' && revision === this.startedFrom))
+      throw Error('Ha canviat el show. Torna-ho a provar.');
+    if (cmd === 'local') { this.local(); return; }
     if (cmd === 'queue') {
+      if (this.phase !== 'paused' && this.phase !== 'live') return;
       if (this.phase === 'live' || this.skipPending || this.changingUntil > Date.now()) return;
-      if (!this.queuePending && Date.now()-this.lastQueue > 3000) void this.refreshQueue();
-      if (!this.reading && Date.now()-this.lastRead > 2000) void this.read();
+      // Playback on another device must never be treated as the show's queue.
+      if (!this.reading && Date.now()-this.lastRead > 2000) await this.read();
+      if (this.phase === 'paused' && this.resume && !this.queuePending && Date.now()-this.lastQueue > 3000) void this.refreshQueue();
     } else if (cmd === 'background' && typeof value === 'boolean') {
       this.background = value;
       if (this.phase === 'paused') { this.localBed(true, 0.3); this.fill(value); }
@@ -590,11 +597,14 @@ export class SpotifyController {
   }
 
   view(): SpotifyView {
+    const changing = this.skipPending || this.changingUntil > Date.now();
+    const shared = !this.testing && this.route.ready && this.api.connected && (this.phase === 'live' || this.phase === 'paused');
     return { connected: this.api.connected, testing: this.testing, eligible: !!this.scope, revision: this.revision, phase: this.phase,
       ready: this.api.connected && this.route.ready,
-      problem: this.problem || this.api.problem, queueProblem: this.queueProblem, track: this.track,
-      context: this.context, changing: this.skipPending || this.changingUntil > Date.now(),
-      queue: this.queue, jam: this.jam, volume: this.volume, background: this.background,
+      problem: this.problem || this.api.problem, queueProblem: shared ? this.queueProblem : '', track: shared ? this.track : null,
+      context: shared ? this.context : '', changing,
+      ...(changing ? { direction: this.steppingBack ? 'previous' : 'next' } : {}),
+      queue: shared ? this.queue : [], volume: this.volume, background: this.background,
       backgroundVolume: this.backgroundVolume ?? this.show?.volumes.songsParlem ?? spotifyDefaults.backgroundVolume };
   }
 

@@ -1,7 +1,7 @@
 @layer app {
   /* Warnings use the same signal on the gear, in the action strip and at the affected control. */
   .console {
-    --signal: var(--color-gold);
+    --signal: var(--color-reminder);
     --signal-ink: var(--color-ink);
   }
   .console [data-level='urgent'], .settings-shortcut[data-attention='urgent'] {
@@ -13,8 +13,6 @@
   }
   .settings-shortcut[data-attention] .header__menu .icon-button__piece {
     color: var(--signal);
-    border-color: var(--signal);
-    outline: 2px solid var(--ink);
   }
   .settings-count, .settings-audio {
     position: absolute;
@@ -108,7 +106,7 @@
     text-transform:uppercase;
     margin-right:4px;
   }
-  .attention-label .icon {color:var(--gold);width:23px;height:23px;}
+  .attention-label .icon {color:var(--signal);width:23px;height:23px;}
   .attention-strip button,.reminder-head button {
     justify-content:center;
     min-height:40px;
@@ -151,11 +149,10 @@
   .reminder {
     margin:6px 0 9px;
     border-radius:12px;
-    color:var(--fg);
-    background:color-mix(in srgb,var(--signal) 19%,var(--paper));
+    color:var(--signal-ink);
+    background:var(--signal);
     font:800 14px/1.24 var(--font-body);
-    box-shadow:inset 5px 0 var(--signal);
-    padding:5px 6px 5px 12px;
+    padding:6px 8px;
   }
   .reminder-head {
     font-weight:900;
@@ -171,8 +168,13 @@
     padding:4px;
   }
   .reminder-head button {flex:none;margin-left:auto;font-size:14px;min-width:76px}
+  .reminder:not(.muted) .reminder-head button,
+  .console .reminder .remote-feedback button {
+    background:var(--ink);
+    color:var(--color-snow);
+  }
   .console .reminder .remote-feedback {
-    padding: 2px 4px 5px 0;
+    padding: 4px 5px 5px;
     color:inherit;
     background:none;
     margin:0;

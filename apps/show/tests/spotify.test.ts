@@ -324,10 +324,10 @@ test('only the Mac imports and clears an invitation, with no change in playback'
   await assert.rejects(act('jam','https://spotify.link/example'));
   assert.throws(() => invite('https://open.spotify.com/track/1'));
   invite('https://spotify.link/example');
-  assert.equal(view().jam,'https://spotify.link/example');
-  assert.equal(controller.status().invitation,view().jam);
+  assert.ok(!('jam' in view()));
+  assert.equal(controller.status().invitation,'https://spotify.link/example');
   invite('');
-  assert.equal(view().jam,'');
+  assert.ok(!('jam' in view()));
   assert.equal(controller.status().invitation, undefined);
   assert.equal(route.gain,0);
 });
@@ -613,4 +613,38 @@ test('selecting Spotify over Background music mutes the correct player and uses 
     await act('local');
     assert.equal(quiet.level, -20);
   }
+});
+
+test('an idle or displaced receiver does not publish playback from another account device', async t => {
+  const local = await fixture();
+  await local.act('queue');
+  assert.deepEqual(local.api.commands, []);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const { controller, remote, act, view } = await remoteFixture();
+  await act('pause');
+  remote.device = 'other-device';
+  remote.id = 'private-song';
+  t.mock.timers.tick(4100);
+  await act('queue');
+  assert.equal(view().phase, 'local');
+  assert.equal(view().track, null);
+  assert.deepEqual(view().queue, []);
+  assert.equal(view().context, '');
+  controller.shutdown();
+});
+
+test('Local can cancel its pending Play but cannot interrupt a later Mac test or a different scene', async () => {
+  const { controller, view, act } = await fixture();
+  const start = view().revision;
+  const playing = act('play');
+  await controller.action('local', undefined, start);
+  await playing;
+  assert.equal(view().phase, 'local');
+  await assert.rejects(controller.action('local', undefined, start));
+  const revision = view().revision;
+  controller.configure({ action: 'test', revision });
+  await assert.rejects(controller.action('local', undefined, revision));
+  assert.equal(view().testing, true);
+  assert.equal(view().track, null);
+  controller.shutdown();
 });

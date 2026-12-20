@@ -94,7 +94,7 @@
       registerTouchSounds(null);
     };
   });
-  onMount(() => model.spotify.start(model.show.client.token));
+  onMount(() => model.spotify.start(model.show.client, model.cloud.viaCloud));
   onMount(() => wii.start());
   onMount(() => keepScreenOn());
   // How each command was given (a tap or a key) rides in its reqId, for the activity log; the remote says 'wii' itself.

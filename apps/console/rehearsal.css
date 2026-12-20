@@ -118,19 +118,20 @@
   .desk .claim-tests .long-press {flex: 1}
   .desk .rehearsal-actions > .long-press {flex:0 0 auto}
   .desk .rehearsal-actions > .rehearsal-seek + .long-press {min-width:125px}
-  .desk .audition {
-    padding:10px var(--pad) 13px;
-    border-bottom:var(--fine);
+  .desk .stacked .audition {
+    margin:6px 0;
+    padding:12px;
+    background:var(--light);
+    border-radius:var(--radius-md);
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:4px 8px;
     --section-ink:#ac4100;
     --section-light:#ffa956;
   }
-  .desk .audition > span {color:var(--sub);font-size:14px;text-wrap:pretty;}
-  .desk .audition .mini-button {margin-inline-start:auto;flex:none;}
-  .desk .audition + .rack .stacked > .block:first-child {padding-top:var(--space)}
-  .desk .stacked > .audition {
-    margin-inline:calc(-1 * var(--pad));
-  }
-  .desk .stacked > .audition {border-top: var(--fine);}
+  .console .desk .stacked .audition h2 {margin:0;gap:6px;font-size:20px;white-space:normal;}
+  .desk .audition > span {grid-column:1/-1;color:var(--sub);font-size:14px;text-wrap:pretty;}
+  .desk .audition .mini-button {grid-area:1 / 2;--mini-pad:10px;--mini-height:40px;}
   .desk .fader button.slider__label {
     min-height:38px;
     color:var(--fg);
@@ -159,7 +160,6 @@
   .check-marker {
     border:2px solid #e89900;
     background:rgb(255 191 0 / 8%);
-    box-shadow:inset 4px 0 #f4a907;
   }
   .transport {
     pointer-events:auto;
@@ -241,7 +241,6 @@
     .transport {padding:4px 6px 6px}
   }
   @media (max-width:699px) {
-    .desk .audition > span {display:none;}
     .desk .audition {gap:6px}
     .console .desk :is(.rehearsal-head,.audition) h2 {font-size:20px;gap:6px}
     .desk .rehearsal .long-press__button {--button-pad-inline:7px}

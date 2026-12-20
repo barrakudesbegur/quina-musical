@@ -34,6 +34,7 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readClockPing, readSoundsSet, readNoticeSet, readOnlineScreens, type JournalEntry, type OnlineScreen, type PhonesNotice } from '@quina/protocol';
 import { LINK } from '../src/config.ts';
+import { SpotifyLink } from './spotify.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
 import { FLOOD_CLOSE, reconnectDelayMs } from '@quina/protocol';
 import { CLOSE, isCloudMessage, readScreensMessage, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkMessage, type LinkPlan } from '../src/link-protocol.ts';
@@ -152,6 +153,8 @@ export class CloudLink {
   private lastJournalFrom = 0;
   private lastStatusWriteMs = 0;
   private showConnected = false;
+  private spotifyWanted = false;
+  private readonly spotify: SpotifyLink;
   private running = false;
   /** Phones following the feed, as the cloud last said (null: not known since the cloud came online). */
   private phones: number | null = null;
@@ -192,6 +195,9 @@ export class CloudLink {
       activityEveryMs: LINK.activityEveryMs,
       ...options,
     };
+    this.spotify = new SpotifyLink(options.relayUrl, (view, ack) => {
+      this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.spotify', view, ack, sentAtMs: this.options.now() });
+    });
     this.journal = new JournalCopy(options.dataDir);
     this.uploader = new Uploader(this.journal);
     const home = this.options.home;
@@ -210,6 +216,7 @@ export class CloudLink {
 
   stop(): void {
     this.running = false;
+    this.spotify.listen(false);
     for (const timer of [this.stateTimer, this.retryTimer, this.relayTimer]) if (timer) clearTimeout(timer);
     if (this.tickTimer) clearInterval(this.tickTimer);
     this.relay?.close();
@@ -299,7 +306,14 @@ export class CloudLink {
       this.guarded(`relay ${typeOf(message)}`, () => this.onRelayMessage(message));
     });
     ws.on('close', () => {
-      if (this.relay === ws) this.relay = null;
+      if (this.relay === ws) {
+        this.relay = null;
+        this.showConnected = false;
+        this.spotify.listen(false);
+        // Keep the board readable, but withdraw command availability immediately.
+        this.latest.clients = { v: PROTOCOL_VERSION, type: 'relay.clients', clients: [] };
+        if (this.running) this.forward(this.latest.clients);
+      }
       if (!this.running) return;
       this.relayTimer = setTimeout(() => this.connectRelay(), LINK.relayRetryMs);
     });
@@ -336,6 +350,7 @@ export class CloudLink {
         // The show page (re)connected: it may have journalled while this link wasn't listening.
         const show = message.clients.some((c) => c.role === 'show');
         if (show && !this.showConnected) this.requestJournal(this.nextWanted());
+        if (show !== this.showConnected) this.spotify.listen(show && this.spotifyWanted);
         this.showConnected = show;
         this.latest.clients = message;
         break;
@@ -448,6 +463,8 @@ export class CloudLink {
     this.activity?.disconnected();
     // Those consoles are gone until the cloud says otherwise (its next cloud.consoles, after the welcome).
     this.tablets = undefined;
+    this.spotifyWanted = false;
+    this.spotify.listen(false);
     if (this.consoleIds.length > 0) this.keepConsoleIds([]);
     this.cloudPlan = null;
     this.offeredPlanAtMs = null;
@@ -507,6 +524,9 @@ export class CloudLink {
         this.log(`cloud: refused: ${message.detail}`);
         if (message.seq !== null) this.uploader.stop(`the cloud refused entry ${message.seq}: ${message.detail}`);
         return;
+      case 'cloud.spotify':
+        void this.spotify.control(message.control);
+        return;
       case 'cloud.command':
         // A console's command, checked by the cloud: the relay hands it to the show, which checks it again.
         if (this.relay?.readyState === WebSocket.OPEN) {
@@ -542,6 +562,8 @@ export class CloudLink {
         const before = this.consoles;
         this.consoles = message.count;
         this.tablets = message.tablets;
+        this.spotifyWanted = message.spotify === true && (message.tablets ?? 0) > 0;
+        this.spotify.listen(this.showConnected && this.spotifyWanted);
         this.sendLinkCloud();
         if (before === 0 && message.count > 0 && this.latestState) this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.event', event: this.latestState, sentAtMs: now } as LinkEvent);
         if (before !== message.count) this.log(`cloud: ${message.count} console(s) through the cloud`);
@@ -787,6 +809,7 @@ export class CloudLink {
   /** Every second: resend an unanswered upload, keep the connection known to be alive, and (every 5 s) write
    * `<dataDir>/status.json` for the preflight, which must not connect as a second laptop to find out. */
   private tick(): void {
+    this.spotify.poll();
     this.pump();
     this.pumpActivity();
     const now = this.options.now();

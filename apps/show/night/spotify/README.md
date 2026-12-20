@@ -1,6 +1,6 @@
 # Spotify Connect on macOS
 
-Spotify is optional. The Mac app runs the local show independently of Spotify, Chrome and internet access. Setup lives in So. Only the local console controls whether the Spotify channel is audible. The registered OAuth callback uses loopback port 5189.
+Spotify is optional. The Mac app runs the local show independently of Spotify, Chrome and internet access. Setup lives in So. Local and signed-in online presenter consoles can control playback. The Mac checks the scene, receiver and playback revision before switching audio. Account setup and Jam invitations stay on the Mac. The registered OAuth callback uses loopback port 5189.
 
 ## First use
 

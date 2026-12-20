@@ -54,7 +54,6 @@
   const code = $derived(snap?.resume?.text ?? model.savedResume);
   const phone = $derived((screenWidth.current ?? 1024) < 700);
   const layout = $derived(phone ? 'P' : 'A');
-  const phoneTest = $derived(phone && (step || model.can('soundTest')));
   const cols = $derived((screenWidth.current ?? 1024) >= 1240 ? 4 : (screenWidth.current ?? 1024) >= 945 ? 3 : 2);
   const song = VOLUME_GROUPS[1].keys,
     ambient = VOLUME_GROUPS[2].keys,
@@ -204,9 +203,9 @@
   <section
     class="block bank"
     data-tone={tone}
-    id={tone === 0 && !phoneTest ? 'volumes' : undefined}
+    id={tone === 0 ? 'volumes' : undefined}
     tabindex="-1"
-    data-anchor={tone === 0 && !phoneTest ? '' : undefined}
+    data-anchor={tone === 0 ? '' : undefined}
   >
     <SectionTitle icon={['speaker', 'music', 'trophy', 'pulse'][tone] as IconName}>{name}</SectionTitle>
     {#each keys as channel}{@render fader(channel)}{/each}
@@ -230,14 +229,13 @@
 {/snippet}
 {#snippet soundcheck()}
   {#if model.can('soundTest') || step}
-    <section class="block audition" id={phoneTest ? 'volumes' : undefined}
-      tabindex="-1" data-anchor={phoneTest ? '' : undefined}>
+    <section class="block audition">
       <SectionTitle icon="speaker-loud">Prova de so</SectionTitle>
       <span>{step ? 'Toca el nom d’un canal per provar-lo.' : SOUND_TEST_ORDER.length + ' sons · Substitueix la música d’entrada'}</span>
       {#if step}
         <MiniButton color="grey" size="xs" icon="speaker" label="Canal actiu" onclick={() => check?.reveal()} />
       {:else}
-        <MiniButton color="gold" size="xs" icon="play" label="Comença la prova"
+        <MiniButton color="gold" size="xs" icon="play" label="Comença" aria-label="Comença la prova"
           onclick={() => model.act('soundTest', { kind: SOUND_TEST_ORDER[0] })} />
       {/if}
     </section>
@@ -259,8 +257,10 @@
       </div>
       {#if !status?.connected}
         <p class="spotify-setup">
-          {#if model.cloud.viaCloud}
-            Al Mac, ves a <b>Quina Musical → So → Spotify</b>. Per controlar la música, obre la consola local del Mac.
+          {#if model.cloud.viaCloud && !status}
+            {#if !model.online}Sense connexió amb el Mac.
+            {:else if player.waitingForMac}Consultant Spotify al Mac…
+            {:else}El Mac no envia l’estat de Spotify. Actualitza Quina Musical al Mac o obre la consola local.{/if}
           {:else if !status}
             Obre la consola des de <b>Quina Musical</b> al Mac. A <b>So → Spotify</b> hi pots connectar el compte.
           {:else}
@@ -414,6 +414,7 @@
 {/snippet}
 {#snippet music()}
   {@render bank('So de la partida', main, 0)}
+  {@render soundcheck()}
   {@render bank('Música de la nit', ambient, 1)}
   {@render spotify()}
 {/snippet}
@@ -443,12 +444,11 @@
     {#if phone}
       <div class="stacked">
         {@render ledger()}{@render game()}{@render notice()}
-        {@render soundcheck()}{@render music()}{@render sounds()}
+        {@render music()}{@render sounds()}
         {@render interventions()}
         {@render remote()}{@render device()}{@render equipment()}
       </div>
     {:else}
-      {@render soundcheck()}
       <div class="rack" data-cols={cols}>
         <div class="stacked playbank">
           {@render ledger()}{@render game()}{@render interventions()}

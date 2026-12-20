@@ -64,7 +64,8 @@
   ]);
   // The engine reports a playlist change before the new title arrives. Keep the outgoing
   // artwork and metadata together, but let only the live track enable Previous and Next.
-  const local = $derived(!!music && !selected && !playingThrow && !win);
+  const unknown = $derived(player.sourceUnknown && !!music && !playingThrow && !win && !stopped);
+  const local = $derived(!!music && !unknown && !selected && !playingThrow && !win);
   let outgoing = $state.raw<{ scene: ShowScene; track: IntervalTrackInfo } | null>(null);
   $effect(() => {
     if (!local) outgoing = null;
@@ -75,7 +76,7 @@
       return () => clearTimeout(timeout);
     }
   });
-  const displayed = $derived(track ?? (local && outgoing?.scene === scene ? outgoing.track : null));
+  const displayed = $derived(unknown ? null : track ?? (local && outgoing?.scene === scene ? outgoing.track : null));
 
   /** The picture on show, and what it belongs to: a new one crossfades in (music-cover-swap). */
   const cover = $derived(
@@ -141,6 +142,9 @@
               {/each}
             </button>
           </div>
+        {:else if unknown}
+          <p class="now-playing__name interval-music__line">Spotify</p>
+          <p class="now-playing__artist interval-music__line">Sense resposta del Mac</p>
         {:else if playingThrow}
           <p class="now-playing__name interval-music__line">{playingThrow.title}</p>
           <p class="now-playing__artist interval-music__line"><ThrowChip song={playingThrow.song} />{playingThrow.artist ?? ''}</p>
@@ -170,25 +174,25 @@
           {/if}
           <div class="interval-music__steps">
             {#if selected}
-              <IconButton {...ICONS.intervalBack} disabled={!player.controllable || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('previous')} />
+              <IconButton {...ICONS.intervalBack} busy={player.stepping === 'previous'} disabled={!player.controllable || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('previous')} />
               {#key [scene, sp?.phase, model.show.flow.pause?.sinceMs].join('/')}
                 <MusicButton play={paused} label={paused ? S.intervalMusic.resumeSpotify : S.intervalMusic.stopSpotify}
                   busy={player.switching} disabled={!player.controllable || player.switching || player.pending}
                   onsilence={canSilence ? silence : undefined} ontap={() => player.request(paused ? 'play' : 'pause')} />
               {/key}
-              <IconButton {...ICONS.intervalSkip} busy={sp?.changing} disabled={!player.controllable || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('next')} />
+              <IconButton {...ICONS.intervalSkip} busy={player.stepping === 'next'} disabled={!player.controllable || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('next')} />
             {:else}
               <IconButton
                 {...ICONS.intervalBack}
                 busy={stepping === 'back'}
                 data-testid="interval-back"
-                disabled={!model.can('intervalBack') || track?.previous !== true || playingThrow !== null}
+                disabled={unknown || !model.can('intervalBack') || track?.previous !== true || playingThrow !== null}
                 onclick={() => step('back')}
               />
               {#if controllable && !playingThrow}
                 {#key scene}
                   <MusicButton play={background || stopped} label={localLabel} onsilence={canSilence ? silence : undefined}
-                    disabled={!model.can('intervalSet')}
+                    disabled={unknown || !model.can('intervalSet')}
                     ontap={() => model.act('intervalSet', { set: background || stopped ? 'breaks' : 'pausa' })} />
                 {/key}
               {/if}
@@ -196,7 +200,7 @@
                 {...ICONS.intervalSkip}
                 busy={stepping === 'skip'}
                 data-testid="interval-skip"
-                disabled={!model.can('intervalSkip') || !track || playingThrow !== null}
+                disabled={unknown || !model.can('intervalSkip') || !track || playingThrow !== null}
                 onclick={() => step('skip')}
               />
             {/if}

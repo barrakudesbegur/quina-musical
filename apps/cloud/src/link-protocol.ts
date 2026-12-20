@@ -42,6 +42,7 @@
 // Close codes: 4001 another laptop connected (this one stops reconnecting), 4002 silent for too long,
 // 4400 a malformed hello.
 import {
+  readSpotifyControl, readSpotifyView, spotifyId, type SpotifyControl, type SpotifyView,
   ACTIVITY_BATCH_MAX,
   ACTIVITY_SOURCES,
   PROTOCOL_VERSION,
@@ -153,7 +154,16 @@ export interface LinkSounds {
   sentAtMs: number;
 }
 
-export type LinkMessage = LinkSounds | LinkHello | LinkJournal | LinkEvent | LinkPing | LinkFetch | LinkPlan | LinkNotice | LinkActivity;
+/** Private ephemeral playback update. Never an event on the phone or projector feeds. */
+export interface LinkSpotify {
+  v: ProtocolVersion;
+  type: 'link.spotify';
+  sentAtMs: number;
+  view: SpotifyView | null;
+  ack?: string;
+}
+
+export type LinkMessage = LinkSpotify | LinkSounds | LinkHello | LinkJournal | LinkEvent | LinkPing | LinkFetch | LinkPlan | LinkNotice | LinkActivity;
 
 export interface CloudWelcome {
   v: ProtocolVersion;
@@ -210,7 +220,16 @@ export interface CloudCommand {
   nowMs: number;
 }
 
+export interface CloudSpotify {
+  v: ProtocolVersion;
+  type: 'cloud.spotify';
+  control: SpotifyControl;
+  nowMs: number;
+}
+
 export interface CloudConsoles {
+  /** Only a Worker with a private playback path advertises this. */
+  spotify?: boolean;
   v: ProtocolVersion;
   type: 'cloud.consoles';
   /** Presenter consoles only. The total also includes Admin. */
@@ -288,7 +307,7 @@ export interface CloudActivityAck {
   nowMs: number;
 }
 
-export type CloudMessage = CloudActivityAck | CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume | CloudNotice;
+export type CloudMessage = CloudSpotify | CloudActivityAck | CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume | CloudNotice;
 
 export const CLOSE = Object.freeze({
   /** Another laptop connected and took over: don't reconnect. */
@@ -335,6 +354,13 @@ export function checkLinkMessage(value: unknown): LinkCheck {
       if (!isTime(value.savedAtMs)) return { ok: false, error: 'savedAtMs must be a number' };
       if (!isRecord(value.plan)) return { ok: false, error: 'plan must be a Game plan' };
       return { ok: true, message: value as unknown as LinkPlan };
+    case 'link.spotify': {
+      const view = readSpotifyView(value.view);
+      if ((!view && value.view !== null) || (value.ack !== undefined && !spotifyId(value.ack)))
+        return { ok: false, error: 'invalid playback update' };
+      return { ok: true, message: { v: PROTOCOL_VERSION, type: 'link.spotify', sentAtMs: value.sentAtMs, view,
+        ...(value.ack ? { ack: value.ack } : {}) } };
+    }
     case 'link.sounds':
       if (typeof value.soundsDefault !== 'boolean') return { ok: false, error: 'soundsDefault must be a boolean' };
       return { ok: true, message: value as unknown as LinkSounds };
@@ -430,5 +456,6 @@ export function linkMessage<M extends LinkMessage>(body: Omit<M, 'v' | 'sentAtMs
 /** Accept a message from the cloud on the laptop. It trusts the cloud for the fields. */
 export function isCloudMessage(value: unknown): value is CloudMessage {
   if (!isRecord(value) || value.v !== PROTOCOL_VERSION || typeof value.type !== 'string') return false;
+  if (value.type === 'cloud.spotify') return readSpotifyControl(value.control) !== null;
   return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.journal', 'cloud.resume', 'cloud.notice', 'cloud.activityAck'].includes(value.type);
 }
