@@ -108,7 +108,7 @@ export interface EngineCore {
   spinCut: { bars: EffectOf<'suspenseBar'>[]; incoming: Deck | null } | null;
   paused: Paused | null;
   /** The sound test playing (D229): its stop. */
-  soundCheck: { stop: () => void; parlem?: AudioParam } | null;
+  soundCheck: { stop: () => void; parlem?: AudioParam; drum?: DrumMotion } | null;
   /** The sliders and the automatic sounds the engine last sent (`volumes`), for the sound test's lifted mutes. */
   lastVolumes: Readonly<Volumes>;
   lastAutoSounds: Readonly<AutoSounds>;

@@ -209,7 +209,8 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     const { show, rt } = core;
     if (!show) return;
     const now = ctx.currentTime;
-    for (const t of core.drum.ticksDue(now)) drumTick(ctx, core.graph.drumBus, t.when, t.speed);
+    const drum = core.soundCheck?.drum ?? core.drum;
+    for (const t of drum.ticksDue(now)) drumTick(ctx, core.graph.drumBus, t.when, t.speed);
     core.drumRoll.tick(now);
     for (const player of allSets(core)) player.tick();
     core.checkPlayer.tick();

@@ -100,7 +100,7 @@ import { musicPlaylist } from '../interval/plan.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
-import { mixSeed, secureRandom, seededRandom } from '../rng.ts';
+import { mixSeed, secureRandom, secureShuffle, seededRandom } from '../rng.ts';
 import { fakeOutOf } from '../wheel/solver.ts';
 
 /** A Spin's public drum seed (D237), from its private plan seed through one more mix, so the plan seed stays unsaid. */
@@ -2211,9 +2211,15 @@ export class Show {
   }
 
   /** The sound test (D229): one kind at a time; the runtime plays it at its slider's level. */
+  private lastTestOpener?: number;
   setSoundTest(kind: SoundTestKind | null) {
     if ((this.soundTest?.kind ?? null) === kind) return;
-    const songIds = kind ? [...this.catalog.keys()].slice(0, 8) : [];
+    // Auditions never consume a draw from the Game's shuffle or transition stream.
+    const songIds = kind ? secureShuffle(this.catalog.keys()) : [];
+    if (kind === 'songs' || kind === 'songsParlem' || kind === 'check' || kind === 'finalLap') {
+      if (songIds.length > 1 && songIds[0] === this.lastTestOpener) songIds.push(songIds.shift()!);
+      this.lastTestOpener = songIds[0];
+    }
     // At the doors the test takes over from the doors' music (the runtime stops it), which comes back after it (D366).
     if (kind && !this.soundTest) {
       this.stopChime();
@@ -2308,8 +2314,10 @@ export class Show {
     if (key === 'songsParlem' && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     }
+    if (key === 'songsParlem' && this.soundTest?.kind === 'pausa')
+      this.out.push({ type: 'setLevel', set: 'pausa', db: this.setLevelDb('pausa'), seconds: INTERVAL.volumeGlideSec });
     // The doors', the Break's and the end's music under Parlem follows it too (F32, Q13).
-    if (key === 'songsParlem' && !this.pause && (this.sceneTalking() || (this.bed === 'interval' && this.bedSet === 'pausa'))) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
+    if (key === 'songsParlem' && !this.pause && !this.soundTest && (this.sceneTalking() || (this.bed === 'interval' && this.bedSet === 'pausa'))) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
   }
 
   /** How far Parlem ducks the song: its slider (D139; the default is the tuned −14 dB). */

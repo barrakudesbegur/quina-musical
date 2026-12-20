@@ -6,12 +6,13 @@
 // lifted, and stopping it puts the last ones back.
 import { brokenTape } from '../audio/fx/broken-tape.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
-import { drumTick } from '../audio/synth/clicks.ts';
+import { DrumMotion } from '../../../../../packages/rules/drum-motion.ts';
+import { randomSeed } from '../rng.ts';
 import type { EffectOf } from '../show/show.ts';
 import { AUTO_SOUNDS_DEFAULT, SFX_NAMES } from '@quina/protocol';
-import { FLOW, HOLD, INTERVAL, INTRO, THROW } from '../config.ts';
+import { ENGINE, FLOW, HOLD, INTERVAL, INTRO, THROW } from '../config.ts';
 import { playSfx } from './music.ts';
-import { addTask, machine, type EngineCore } from './core.ts';
+import { addTask, type EngineCore } from './core.ts';
 
 export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void {
   const { ctx, graph, holdMusic, sets, throwPlayer, chimePlayer, testSnippets } = core;
@@ -52,14 +53,14 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     };
     tick(ctx.currentTime + 0.1, 0);
   };
-  const snippets = (bus: AudioNode, broken?: (k: number) => boolean) => {
+  const snippetPlayer = (bus: AudioNode, broken?: (k: number) => boolean) => {
     const out = route(bus);
     if (kind === 'songsParlem' && core.soundCheck) {
       out.gain.value = 10 ** (effect.parlemDb / 20);
       core.soundCheck.parlem = out.gain;
     }
     const index = testSnippets.loadIndex();
-    every(3.5, (t, k) => {
+    return (t: number, k: number) => {
       const id = effect.songIds[k % Math.max(1, effect.songIds.length)];
       if (id == null) return;
       void Promise.all([testSnippets.get(id), index]).then(([buffer]) => {
@@ -78,14 +79,14 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
         source.addEventListener('ended', () => signal.removeEventListener('abort', stop), { once: true });
         tape?.stop(start + buffer.duration + 0.1);
       });
-    });
+    };
   };
   switch (kind) {
     case 'songs':
     case 'songsParlem':
-      return snippets(graph.musicBus);
+      return every(3.5, snippetPlayer(graph.musicBus));
     case 'check':
-      return snippets(graph.vol.check, (k) => k % 2 === 1);
+      return every(3.5, snippetPlayer(graph.vol.check, (k) => k % 2 === 1));
     case 'djFx': {
       const synth = route(graph.synthBus);
       return every(4, (t) => {
@@ -95,12 +96,29 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     }
     case 'padFx':
       return every(3, (t, k) => void playSfx(core, SFX_NAMES[k % SFX_NAMES.length], t, graph.vol.padFx, signal));
-    case 'finalLap':
-      return every(6, (t) => void playSfx(core, 'mkwii-final-lap', t, graph.vol.finalLap, signal));
+    case 'finalLap': {
+      // The first pass is isolated. From the second, two adjacent hooks cover the full cue.
+      const play = snippetPlayer(graph.musicBus);
+      return every(6, (t, k) => {
+        void playSfx(core, ENGINE.finalLapStinger, t, graph.vol.finalLap, signal);
+        if (k > 0) {
+          play(t - 0.1, 2 * k - 2);
+          play(t + 2.9, 2 * k - 1);
+        }
+      });
+    }
     case 'ticks': {
-      const drum = route(graph.drumBus);
-      return every(2, (t) => {
-        for (let i = 0; i < 12; i++) drumTick(ctx, drum, t + i * 0.09, 11);
+      // A private spin, polled by the normal audio clock. No landing or public drum update.
+      const drum = core.soundCheck.drum = new DrumMotion({ reducedMotion: false });
+      const cards = effect.songIds.map(id => ({ id }));
+      if (!cards.length) return;
+      const durationSec = 6;
+      return every(durationSec + 1, (t, k) => {
+        drum.setCards(cards);
+        drum.startSpin({
+          targetId: cards[(k + 1) % cards.length]!.id, startCtx: t, landAt: t + durationSec,
+          durationSec, minLaps: 1, seed: randomSeed(),
+        });
       });
     }
     case 'win':
@@ -122,13 +140,17 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
       else if (kind === 'fail') every(12, (t) => void playSfx(core, FLOW.failureFanfare, t, graph.vol.failFx, signal));
       return;
     }
+    case 'doors':
     case 'breaks':
     case 'pausa':
-    case 'end':
-      // From where the Game's order has got: a test's tracks aren't the night's, so they don't move it on.
-      sets[kind].start({ levelDb: INTERVAL.volumeDb, gameId: machine(core).gameId, place: machine(core).musicPlace(kind) });
-      stops.push(() => sets[kind].stop({ fadeSec: fade }));
+    case 'end': {
+      const player = kind === 'doors' ? core.doorsPlayer : sets[kind];
+      // A private shuffle, independent of the night's shared Break music cursor.
+      const levelDb = INTERVAL.volumeDb + (kind === 'pausa' ? effect.parlemDb : 0);
+      player.start({ levelDb, gameId: String(randomSeed()), place: 0 });
+      stops.push(() => player.stop({ fadeSec: fade }));
       return;
+    }
     case 'throws': {
       const { name, trimDb, hookSec, riseSec } = THROW.songs.throw;
       void throwPlayer.play(ctx.currentTime + 0.1, hookSec, { name, trimDb }, riseSec);

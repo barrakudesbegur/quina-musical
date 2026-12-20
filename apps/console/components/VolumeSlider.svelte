@@ -32,13 +32,10 @@
   const row = $derived(volumeRow(key, volumes, draft));
   const short: Partial<Record<VolumeKey, string>> = {
     songsParlem: 'Parlem',
-    check: 'Comprova',
     doors: 'Entrada',
     intros: 'Presentació',
     breaks: 'Descans',
-    pausa: 'Fons',
     end: 'Comiat',
-    chime: 'Campana',
     throws: 'Llançament',
     finalLap: 'Última volta',
     djFx: 'DJ',
