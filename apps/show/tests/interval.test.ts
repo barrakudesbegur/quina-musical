@@ -705,7 +705,7 @@ test('D229: the sound test plays one kind at a time before the Game, stops on nu
   assert.equal(effect?.kind, 'songs');
   assert.ok(effect && effect.songIds.length > 0, 'songs whose snippets stand in');
   assert.equal(h.show.snapshot().soundTest?.kind, 'songs');
-  assert.deepEqual(h.show.silenceHeard(), [], 'the gap between samples is deliberate');
+  assert.deepEqual(h.show.silenceHeard(), [], 'the watchdog must not start another playlist during an audition');
   assert.equal(h.show.snapshot().musicAlert, null);
   assert.equal(h.show.doorsMusic(), false);
   assert.equal(find(h.send('soundTest', { kind: 'songs' }), 'soundTest'), undefined, 'already playing it');

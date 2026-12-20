@@ -8,6 +8,7 @@ import { brokenTape } from '../audio/fx/broken-tape.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import { DrumMotion } from '../../../../../packages/rules/drum-motion.ts';
 import { randomSeed } from '../rng.ts';
+import { equalPowerCurves } from '../plan/checksong.ts';
 import type { EffectOf } from '../show/show.ts';
 import { AUTO_SOUNDS_DEFAULT, SFX_NAMES } from '@quina/protocol';
 import { ENGINE, FLOW, HOLD, INTERVAL, INTRO, THROW } from '../config.ts';
@@ -53,40 +54,76 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     };
     tick(ctx.currentTime + 0.1, 0);
   };
-  const snippetPlayer = (bus: AudioNode, broken?: (k: number) => boolean) => {
+  // The Check's snippet crossfade skips the fade already baked into each file.
+  // Decode one song ahead and schedule on the audio clock, independent of the UI.
+  const snippets = (bus: AudioNode, at = ctx.currentTime + 0.02) => {
     const out = route(bus);
     if (kind === 'songsParlem' && core.soundCheck) {
       out.gain.value = 10 ** (effect.parlemDb / 20);
       core.soundCheck.parlem = out.gain;
     }
+
+    type Clip = { buffer: AudioBuffer; gain: number };
     const index = testSnippets.loadIndex();
-    return (t: number, k: number) => {
-      const id = effect.songIds[k % Math.max(1, effect.songIds.length)];
-      if (id == null) return;
-      void Promise.all([testSnippets.get(id), index]).then(([buffer]) => {
-        if (!buffer || signal.aborted || ctx.currentTime > t + 0.4) return;
-        const source = ctx.createBufferSource();
-        const level = ctx.createGain();
+    let cursor = 0;
+    const load = async (): Promise<Clip | null> => {
+      for (let i = 0; i < effect.songIds.length && !signal.aborted; i++) {
+        const id = effect.songIds[cursor++ % effect.songIds.length]!;
+        const [buffer] = await Promise.all([testSnippets.get(id), index]);
+        // A truncated file must still have room for both ramps before its baked fade.
+        if (!buffer || buffer.duration < FLOW.check.snippetTailSec + 2 * FLOW.check.pickupXfadeSec) continue;
         const trim = (testSnippets.gains.get(id) ?? 0) + (kind === 'check' ? FLOW.check.snippetDb : 0);
-        level.gain.value = 10 ** (trim / 20);
-        source.buffer = buffer;
-        const start = Math.max(t, ctx.currentTime + 0.02);
-        const tape = broken?.(k) ? brokenTape(ctx, out, { ...FLOW.check.brokenTape, breakAt: -Infinity }) : null;
-        source.connect(level).connect(tape?.input ?? out);
-        source.start(start);
-        const stop = () => source.stop(ctx.currentTime + fade);
-        signal.addEventListener('abort', stop, { once: true });
-        source.addEventListener('ended', () => signal.removeEventListener('abort', stop), { once: true });
-        tape?.stop(start + buffer.duration + 0.1);
+        return { buffer, gain: 10 ** (trim / 20) };
+      }
+      return null;
+    };
+
+    let next: Clip | null = null;
+    const play = (clip: Clip, when: number, k: number) => {
+      if (signal.aborted) return;
+      const start = Math.max(when, ctx.currentTime + 0.01);
+      const end = start + clip.buffer.duration - FLOW.check.snippetTailSec;
+      const crossfade = FLOW.check.pickupXfadeSec;
+      const curves = equalPowerCurves(clip.gain, 64);
+      const source = ctx.createBufferSource();
+      source.buffer = clip.buffer;
+      const level = ctx.createGain();
+      level.gain.value = clip.gain;
+      if (k > 0) level.gain.setValueCurveAtTime(curves.in, start, crossfade);
+      level.gain.setValueCurveAtTime(curves.out, end - crossfade, crossfade);
+      const tape = kind === 'check' && k % 2 === 1
+        ? brokenTape(ctx, out, { ...FLOW.check.brokenTape, breakAt: -Infinity }) : null;
+      source.connect(level).connect(tape?.input ?? out);
+      source.start(start);
+      const stop = () => source.stop(ctx.currentTime + fade);
+      signal.addEventListener('abort', stop, { once: true });
+      source.addEventListener('ended', () => signal.removeEventListener('abort', stop), { once: true });
+      tape?.stop(end + 0.1);
+
+      // If decoding is still pending, repeat this hook once more without losing the queued song.
+      addTask(core, Math.max(start, end - FLOW.check.loopAheadSec), () => {
+        if (signal.aborted) return;
+        const incoming = next ?? clip;
+        if (next) prefetch();
+        play(incoming, end - crossfade, k + 1);
       });
     };
+    function prefetch() {
+      next = null;
+      void load().then(clip => { next = clip; });
+    }
+    void load().then(first => {
+      if (!first || signal.aborted) return;
+      play(first, at, 0);
+      prefetch();
+    });
   };
   switch (kind) {
     case 'songs':
     case 'songsParlem':
-      return every(3.5, snippetPlayer(graph.musicBus));
+      return snippets(graph.musicBus);
     case 'check':
-      return every(3.5, snippetPlayer(graph.vol.check, (k) => k % 2 === 1));
+      return snippets(graph.vol.check);
     case 'djFx': {
       const synth = route(graph.synthBus);
       return every(4, (t) => {
@@ -97,15 +134,10 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     case 'padFx':
       return every(3, (t, k) => void playSfx(core, SFX_NAMES[k % SFX_NAMES.length], t, graph.vol.padFx, signal));
     case 'finalLap': {
-      // The first pass is isolated. From the second, two adjacent hooks cover the full cue.
-      const play = snippetPlayer(graph.musicBus);
-      return every(6, (t, k) => {
-        void playSfx(core, ENGINE.finalLapStinger, t, graph.vol.finalLap, signal);
-        if (k > 0) {
-          play(t - 0.1, 2 * k - 2);
-          play(t + 2.9, 2 * k - 1);
-        }
-      });
+      // The first pass is isolated. Start the continuous music just before the second cue.
+      const period = 6;
+      snippets(graph.musicBus, ctx.currentTime + period);
+      return every(period, t => void playSfx(core, ENGINE.finalLapStinger, t, graph.vol.finalLap, signal));
     }
     case 'ticks': {
       // A private spin, polled by the normal audio clock. No landing or public drum update.
