@@ -6,7 +6,7 @@ Choose the Quina local environment for Codex worktrees. Other clients can use th
 
 `npm run preview` builds locally and prints loopback URLs. Try `/console/?demo=interval` or `/console/?demo=openingIntro`. Stop and restart after edits. Reuse an available `PORT` to preserve the browser origin. Local cloud testing uses Wrangler dev with separate ports and local storage. Use the Comandes mock for ordering. For native features use [the verify build](../../docs/requirements/operations.md) with its own destination, home and port. Test real audio separately. A demo cannot validate hardware or cloud behaviour.
 
-Draft saves need no full gate. Run relevant tests as you work. For a release, prepare the Python environment per [prep](../prep/README.md) and the prepared media for e2e. Run `npm run gate` on the integrated revision and the relevant specialist checks, including ordering e2e for ordering changes. Request independent review of shared interactions and data risks before shipping.
+Draft saves need no full gate. Run relevant tests as you work. For a release worktree on the Mac, use `npm run setup:worktree -- --gate` to include the [Python environments](../../apps/show/README.md). Check the prepared media for e2e. Run `npm run gate` on the integrated revision and the relevant specialist checks, including ordering e2e for ordering changes. Request independent review of shared interactions and data risks before shipping.
 
 ## Batch procedure
 
@@ -17,7 +17,7 @@ Draft saves need no full gate. Run relevant tests as you work. For a release, pr
 5. The batch keeps `rollout-pending` after merging. Record per-destination results as they happen, including tag, signed assets, previous and current Worker version and live verification when applicable. For partial failure, query actual state before resuming. Never infer deployment from a merge. Keep the deploy-plan record for Worker deployments by pushing a documentation-only PR referencing the verified batch. Include it in the next batch or integrate separately once the rollout is marked verified. For a repository-only batch verify main and settings without a product deploy.
 6. Only after every intended destination is verified run `npm run changes -- verified NUMBER FULL_MERGE_SHA "Public evidence"`. Account for every open PR and outstanding issue. Finish the reservation. Remove only your own clean worktrees after confirming the remote state.
 
-The shared GitHub identity cannot provide independent human sign-off. The approval status is a record of the user's decision tied to the PR number and SHA. A label alone is insufficient. GitHub enforces the PR and CI rules. The release conversation enforces scope, review and publication. Ruleset changes require admin access. Require merge commits, strict **Quina integration** from GitHub Actions, zero mandatory GitHub reviews, no bypass, no deletion or force push on main.
+The shared GitHub identity cannot provide independent human sign-off. The approval status is a record of the user's decision tied to the PR number and SHA. A label alone is insufficient. GitHub enforces the PR and CI rules. The release conversation enforces scope, review and publication. The [main ruleset](../../.github/main-rules.json) is managed through the GitHub rulesets API. Changes require admin access. Require merge commits, strict **Quina integration** from GitHub Actions, zero mandatory GitHub reviews, no bypass, no deletion or force push on main.
 
 ## Release coordination
 

@@ -1,4 +1,4 @@
-// Every check a push needs, at once where they can run together, then a summary (the user, 4 Dec 2026: "i think it
+// Every check a release needs, at once where they can run together, then a summary (the user, 4 Dec 2026: "i think it
 // is too much time what we have to wait every time we want to push a change"):
 //
 //   npm run gate                    everything: the root tests, the Mac app's, the pipeline's (pytest) and the e2e
@@ -151,7 +151,9 @@ function runStep(step: Step, repo: string, logDir: string, timeoutMs: number): P
   // Its own process group: a timeout or Ctrl-C ends everything it started (npm's children, the test runners' children).
   const child = spawn(step.command, step.args, {
     cwd: path.join(repo, step.cwd ?? '.'),
-    env: { ...process.env, ...step.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+    // pytest's retention policy clears its temp tree. Never share that tree across concurrent gates.
+    env: { ...process.env, ...step.env, ...(step.name === 'pytest' ? { PYTEST_DEBUG_TEMPROOT: logDir } : {}),
+      FORCE_COLOR: '0', NO_COLOR: '1' },
     stdio: ['ignore', fd, fd],
     detached: true,
   });
