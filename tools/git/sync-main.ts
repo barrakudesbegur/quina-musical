@@ -16,7 +16,7 @@
 //      and names the files;
 //   4. moves main with `git update-ref`, only if nobody committed in the meantime;
 //   5. writes only those files, and their index entries. Nothing else in the working tree is touched.
-// It never pushes: run the tests on the committed state, then `git push origin main`.
+// It never pushes. Move any unpublished changes to their own PRs.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -279,7 +279,7 @@ export function syncMain({ cwd, fetch = true, dryRun = false }: SyncOptions): Sy
 /** What a push would publish: other sessions' commits are in the shared main too, so the tests must cover them all. */
 function printOutgoing(publishes: readonly Outgoing[]): void {
   if (publishes.length === 0) return;
-  console.log(`A push of main publishes these ${publishes.length} commit(s), other sessions' included. Test them all (npm test on this exact state) before pushing:`);
+  console.log(`These ${publishes.length} unpublished commit(s) may belong to other sessions. Preserve them on separate branches for review:`);
   for (const c of publishes) console.log(`  ${c.sha.slice(0, 7)}  ${c.subject}`);
 }
 

@@ -86,7 +86,7 @@ test('the appcast (D379): on the versioned release, the apps’ feed through the
   assert.match(workflow, /echo "NOTES=Quina Musical \$version per a Mac \(\$\{GITHUB_SHA::8\}\)\. Obre QuinaMusical\.dmg i arrossega l'app a Aplicacions\."/);
   assert.match(workflow, /echo "UPDATE_NOTES=Quina Musical \$version per a Mac \(\$\{GITHUB_SHA::8\}\)\."\n/);
   assert.match(workflow, /printf '%s\\n' "\$UPDATE_NOTES" > "\$WORK\/appcast\/QuinaMusical\.txt"/);
-  assert.equal((workflow.match(/--notes "\$NOTES"/g) ?? []).length, 1);
+  assert.equal((workflow.match(/--title "🤖 Quina Musical \$VERSION \(Mac\)" --notes "🤖 \$NOTES"/g) ?? []).length, 1);
   // generate_appcast is the pinned Sparkle's own (SwiftPM's artifact of Package.swift's exact version).
   assert.match(fs.readFileSync(path.join(MAC, 'Package.swift'), 'utf8'), new RegExp(`exact: "${SPARKLE_VERSION.replace(/\./g, '\\.')}"`));
 });

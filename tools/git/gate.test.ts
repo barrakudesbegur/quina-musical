@@ -93,3 +93,12 @@ test("each tool's result line; a failure's excerpt is node --test's list of fail
   assert.equal(failureExcerpt('a\nb\n✖ failing tests:\n\ntest at x.test.ts:1:1\n✖ it (1ms)\n'), '✖ failing tests:\n\ntest at x.test.ts:1:1\n✖ it (1ms)');
   assert.equal(failureExcerpt(Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n'), 3), 'line 47\nline 48\nline 49');
 });
+
+test('parallel pipeline gates have distinct roots for temporary song data', async () => {
+  const cases = [scratch(), scratch()];
+  await Promise.all(cases.map(async dirs => {
+    const [result] = await gate({ ...dirs, steps: [node('pytest', 'console.log(process.env.PYTEST_DEBUG_TEMPROOT)')], say: () => {} });
+    assert(result?.ok);
+    assert.equal(fs.readFileSync(result.log, 'utf8').trim().split('\n').at(-1), dirs.logDir);
+  }));
+});
