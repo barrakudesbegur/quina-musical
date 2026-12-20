@@ -327,8 +327,8 @@ export const COMMANDS = Object.freeze({
    * `intervalSkip`. Only when the state's `intervalMusic.track.previous` is true, else `invalid`. */
   intervalBack: {},
   /** Switch between Background music (pausa) and the regular playlist (breaks) at the doors, in a Break or at the end.
-   * The scene keeps its own mixer channel. Selecting the regular playlist also restarts music after Silence all. */
-  intervalSet: { set: { type: 'string', oneOf: BREAK_SETS } },
+   * During a show Pause the selection affects its player only. Silence leaves saved playback intact. */
+  intervalSet: { set: { type: 'string', oneOf: [...BREAK_SETS, 'silent'] as const } },
   /** In a break, when it ends (the user's F31): its guide countdown's end (`interval.guideEndMs`), epoch ms, which the
    * consoles move by minutes or set to a clock time. After the break's start and within INTERVAL_END_MAX_SEC of it, else
    * `invalid`. Journaled (`interval.end`); a later Plan change keeps it. Rounds still start by hand. */

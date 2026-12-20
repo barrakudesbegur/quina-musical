@@ -95,17 +95,21 @@ export class SpotifyController {
   private get throwing() { return !!this.show?.throwSong?.playing && !this.show.pause; }
   private scene() {
     const s = this.show;
-    if (!s || s.soundTest || s.silenceAsked) return '';
-    if (s.pause) return 'pause/' + s.pause.sinceMs;
+    if (!s || s.soundTest) return '';
+    // Silence underneath a show Pause belongs to the saved scene.
+    if (s.pause) return 'pause/' + s.pause.sinceMs + '/' + s.pause.music;
+    if (s.silenceAsked) return '';
     return s.bed === 'interval' && ['before','after','interval'].includes(s.scene)
       ? [s.scene, s.sceneSinceMs, s.bedSet].join('/') : '';
   }
   private localLevel() {
     const s = this.show!;
+    if (s.pause?.music === 'breaks') return INTERVAL.volumeDb;
     return s.pause ? INTERVAL.volumeDb + s.parlemDb() : s.setLevelDb();
   }
   private localPlayer() {
     const s = this.show!;
+    if (s.pause?.music === 'breaks') return this.core.pauseBreaks;
     return s.pause || s.bedSet === 'pausa' ? this.core.sets.pausa : s.scene === 'before' ? this.core.doorsPlayer : this.core.sets[s.bedSet];
   }
   private localBed(muted: boolean, sec: number) {
@@ -120,7 +124,7 @@ export class SpotifyController {
     // Pausa and master channels still apply downstream in the show graph.
     // Keep the show's exact Parlem level until the operator moves this slider.
     const levelDb = INTERVAL.volumeDb + (this.backgroundVolume === undefined ? s.parlemDb() : volumeDb(this.backgroundVolume));
-    if (this.localPlayer() === this.core.sets.pausa) {
+    if (this.localPlayer() === this.core.sets.pausa && this.core.sets.pausa.playing !== false) {
       this.bed = this.core.sets.pausa;
       this.bed.setVolume(levelDb, fadeSec);
       return;
@@ -138,7 +142,7 @@ export class SpotifyController {
     const s = this.show!;
     // A local Background music selection only changes what comes back when leaving Spotify.
     const channel = s.pause ? 'pausa' : s.scene === 'before' ? 'doors' : s.scene === 'after' ? 'end' : 'breaks';
-    const levelDb = s.pause ? this.localLevel() : s.setLevelDb('breaks');
+    const levelDb = s.pause ? INTERVAL.volumeDb + s.parlemDb() : s.setLevelDb('breaks');
     const db = MIX.headroomDb + levelDb + volumeDb(s.volumes[channel]) + volumeDb(s.volumes.master);
     const level = Math.min(this.testing ? 0.15 : 1, this.volume / 100 * 10 ** (db / 20));
     if (level !== this.lastLevel) this.route.level(level, ms);
@@ -228,6 +232,7 @@ export class SpotifyController {
   // Invoked synchronously by the show's effects, never awaiting Apple or Spotify.
   effect(e: Effect) {
     if (e.type === 'stopAll' || e.type === 'reloadFresh') { this.local('', 0); return; }
+    if (e.type === 'pausaMusic' && !e.on && this.show?.pause?.music === 'silent' && this.scope === this.scene()) this.local('', 300);
     this.sync();
     if ((e.type === 'setLevel' || e.type === 'intervalMusic') && this.bed) {
       if (this.phase === 'paused' && this.background && this.bed === this.core.sets.pausa) this.fill(true);

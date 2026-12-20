@@ -979,7 +979,9 @@ test('Background music keeps the show running at the doors, during a Break and a
     assert.equal(find(h.show.silenceHeard(), 'intervalMusic')?.set, 'pausa');
     assert.equal(find(h.send('setVolume', { key: 'songsParlem', percent: 40 }), 'setLevel')?.db, INTERVAL.volumeDb + volumeDb(40));
     h.send('pause', { on: true });
-    assert.deepEqual(rejected(h.send('intervalSet', { set: 'breaks' })), ['wrongScene']);
+    h.send('intervalSet', { set: 'breaks' });
+    assert.equal(h.show.snapshot().intervalMusic?.set, 'breaks');
+    assert.ok(h.show.pause);
     h.send('pause', { on: false });
     assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
     const regular = find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic');
@@ -1008,5 +1010,34 @@ test('a sound test returns to Background music and cannot undo Silence all', () 
   h.send('panic');
   h.send('soundTest', { kind: 'songs' });
   assert.equal(find(h.send('soundTest', { kind: null }), 'intervalMusic'), undefined);
+  assert.equal(h.show.snapshot().musicStopped, true);
+});
+
+test('Pause music changes and silence keep the saved scene, even after Panic', () => {
+  const h = setup({ shuffled: false, seed: 4 });
+  h.send('unlock');
+  assert.deepEqual(rejected(h.send('intervalSet', { set: 'silent' })), ['wrongScene']);
+  h.send('panic');
+  h.send('pause', { on: true });
+  const since = h.show.snapshot().pause?.sinceMs;
+  assert.equal(h.show.snapshot().musicStopped, false);
+  assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
+  const start = h.send('intervalSet', { set: 'breaks' });
+  assert.equal(start.find(e => e.type === 'pausaMusic' && e.on && e.set === 'breaks')?.type, 'pausaMusic');
+  assert.equal(find(h.send('intervalSkip'), 'intervalSkip')?.set, 'breaks');
+  const track = { title: 'Local', artist: 'Band', index: 2, count: 6, cover: null, previous: true, place: 1 };
+  h.show.intervalTrack(track, h.clock.t, 'breaks');
+  assert.equal(find(h.send('intervalBack'), 'intervalBack')?.set, 'breaks');
+  const stop = h.send('intervalSet', { set: 'silent' });
+  assert.equal(find(stop, 'resumePlayback'), undefined);
+  assert.equal(find(stop, 'stopAll'), undefined);
+  h.show.intervalTrack(track, h.clock.t, 'breaks');
+  assert.equal(h.show.snapshot().intervalMusic, null);
+  assert.equal(h.show.snapshot().musicStopped, true);
+  assert.deepEqual(rejected(h.send('intervalSkip')), ['wrongScene']);
+  h.send('intervalSet', { set: 'pausa' });
+  assert.equal(h.show.snapshot().pause?.sinceMs, since);
+  assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
+  h.send('pause', { on: false });
   assert.equal(h.show.snapshot().musicStopped, true);
 });

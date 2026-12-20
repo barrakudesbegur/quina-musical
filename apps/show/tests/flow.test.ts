@@ -109,11 +109,11 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped, and go back a track.
     // In a round in play the pads' claim and finalists go through too: a pad's Aguanta brings Pausa back in a resumed
     // round's first Spin. In a Check or a Celebration the presenters end Pausa first.
-    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'claim', 'finale']],
-    ['paused in a Celebration', { scene: 'celebration', celebrating: 'line', paused: true }, ['next', 'intervalSkip', 'intervalBack']],
-    ['paused at a round\'s start', { scene: 'roundStart', paused: true }, ['next', 'intervalSkip', 'intervalBack']],
-    ['paused in the Break', { scene: 'interval', paused: true }, ['intervalSkip', 'intervalBack']],
-    ['paused in a Check', { scene: 'check', paused: true }, ['intervalSkip', 'intervalBack']],
+    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet', 'claim', 'finale']],
+    ['paused in a Celebration', { scene: 'celebration', celebrating: 'line', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet']],
+    ['paused at a round\'s start', { scene: 'roundStart', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet']],
+    ['paused in the Break', { scene: 'interval', paused: true }, ['intervalSkip', 'intervalBack', 'intervalSet']],
+    ['paused in a Check', { scene: 'check', paused: true }, ['intervalSkip', 'intervalBack', 'intervalSet']],
   ];
   for (const [name, partial, extra] of cases) {
     const ctx: SceneContext = { celebrating: null, introduced: false, paused: false, ...partial };
@@ -1414,7 +1414,7 @@ test('Pausa saves what plays and resumes it where it was, under Parlem (D128, D1
   assert.equal(music?.on && music.levelDb, INTERVAL.volumeDb + volumeDb(VOLUME_DEFAULTS.songsParlem), 'low, as if in Parlem (D128)');
   assert.ok(!find(on, 'holdMusic') && !find(on, 'songToHoldMusic') && !find(on, 'intervalMusic'));
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: null });
-  assert.deepEqual(h.show.snapshot().pause, { sinceMs: h.show.pause?.sinceMs, overlay: true });
+  assert.deepEqual(h.show.snapshot().pause, { sinceMs: h.show.pause?.sinceMs, overlay: true, music: 'pausa' });
   const song = h.show.current;
   assert.ok(song);
   const posAt = (t: number) => song.offset + (t - song.startCtx) * song.rate;

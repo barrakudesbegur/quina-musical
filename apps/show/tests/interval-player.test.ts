@@ -241,3 +241,27 @@ test('an empty playlist lets the silence watchdog see that loading has ended', a
   await settle();
   assert.equal(player.playing, false);
 });
+
+test('the interrupted track resumes, then skips tracks heard during the show Pause', async (t) => {
+  const { restore } = serveSet();
+  t.after(restore);
+  for (const shared of [false, true]) {
+    const ctx = new FakeAudioContext(SR);
+    const { player, reports } = playerRig(ctx);
+    const start = { gameId: 'music', place: 0, run: 1 };
+    player.start(start);
+    await reportOf(ctx, player, reports, 1);
+    ctx.currentTime += 12;
+    if (shared) {
+      player.interrupt({ at: ctx.currentTime, fadeSec: 0.3 });
+      player.start({ ...start, place: 3 });
+    } else {
+      const saved = player.suspend({ fadeSec: 0.3 });
+      assert.ok(saved);
+      player.resume(saved, { place: 3 });
+    }
+    assert.equal((await reportOf(ctx, player, reports, 2)).place, 0);
+    player.skip();
+    assert.equal((await reportOf(ctx, player, reports, 3)).place, 3);
+  }
+});
