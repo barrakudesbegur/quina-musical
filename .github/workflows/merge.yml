@@ -17,9 +17,9 @@ permissions:
 
 jobs:
   merge:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
       - name: Wait for protection and merge only the authorised commit
         env:
@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
           path="repos/$GITHUB_REPOSITORY/pulls/$PR"
-          for _ in {1..90}; do
+          for _ in {1..220}; do
             pr=$(gh api "$path")
             jq -e --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
               .state == "open" and .draft == false and .base.ref == "main" and
@@ -45,7 +45,7 @@ jobs:
                 exit 0 ;;
               behind|dirty|draft) echo "Update and review the branch first."; exit 1 ;;
             esac
-            sleep 5
+            sleep 10
           done
           echo "Still blocked. Check required jobs and unresolved conversations."
           exit 1

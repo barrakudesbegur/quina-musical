@@ -169,7 +169,7 @@ jobs:
         run: npm run test:pipeline -w @quina/show
 
   result:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Full release checks' || 'Quina integration' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Full release checks' || github.event.pull_request.draft && 'Draft' || 'Quina integration' }}
     needs: [scope, apps, mac, pipeline]
     if: always() && (github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest

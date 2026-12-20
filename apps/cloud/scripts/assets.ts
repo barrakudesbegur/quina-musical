@@ -212,3 +212,7 @@ if (count.biggest && count.biggest.bytes > ASSET_LIMITS.fileBytes) {
 }
 console.log(`static assets: ${lines.join('; ')}. dist/ is ${kb(sizeOf(OUT))}, ${count.files} files (the limit is ${ASSET_LIMITS.files}).`);
 for (const warning of warnings) console.warn(`  warning: ${warning}`);
+
+if (deploying && process.env.QUINA_STRICT_DEPLOY === '1' && warnings.length) {
+  throw new Error('Resolve asset warnings before publishing to production.');
+}

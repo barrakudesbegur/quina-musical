@@ -33,6 +33,7 @@
     "logos": "tools/logos/.venv/bin/python -I tools/logos/prepare.py",
     "setup:worktree": "sh tools/git/worktree.sh",
     "preview": "node apps/show/tools/preview.ts",
+    "production": "node tools/git/production.ts",
     "changes": "node tools/git/changes.ts"
   },
   "engines": {

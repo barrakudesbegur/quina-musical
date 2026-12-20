@@ -1,4 +1,5 @@
 // GitHub owns the queue. No durable state in the agent's chat or worktree.
+import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
@@ -64,6 +65,8 @@ export function linkedWorktrees(porcelain: string, open: PR[]): string[] {
 
 function queue() {
   const open = list();
+  const pending = git('rev-parse', '--git-common-dir') + '/quina-production/plan.json';
+  if (fs.existsSync(pending)) console.log('Production verification pending', JSON.parse(fs.readFileSync(pending, 'utf8')).head);
   for (const p of open) {
     const state = label(p, 'blocked') ? 'blocked' : p.isDraft ? 'draft' : 'ready for review';
     console.log(state, p.url, p.title, p.headRefOid);
@@ -74,6 +77,10 @@ function queue() {
     '--always', 'origin/main');
   // First adoption starts at the last verified rollout, before production markers existed.
   const baseline = production.startsWith('production-') ? production : 'a387282dfa30701bdaf2c614abcf85701250af55';
+  if (baseline === production) {
+    assert.equal(git('ls-remote', 'origin', 'refs/tags/' + production + '^{}').split('\t')[0],
+      git('rev-parse', production + '^{}'), 'Local production marker differs from origin. Verify the rollout.');
+  }
   git('merge-base', '--is-ancestor', baseline, 'origin/main');
   console.log('Merged since verified production', baseline,
     git('log', '--first-parent', '--format=%n%h %s', baseline + '..origin/main') || '(none)');
