@@ -208,6 +208,8 @@ func indexEntries() throws -> [IndexEntry] {
     func json(_ m: AppInbound) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(m)) }
     let hello = try json(.hello(app: "1.0 (abc)", windowOpen: true))
     #expect(hello == .object(["type": .string("hello"), "v": .number(1), "app": .string("1.0 (abc)"), "windowOpen": .bool(true)]))
+    let reconnect = try json(.hello(app: "1.0", windowOpen: false, consoleOpen: false))
+    #expect(reconnect == .object(["type": .string("hello"), "v": .number(1), "app": .string("1.0"), "windowOpen": .bool(false), "consoleOpen": .bool(false)]))
     let cmd = try json(.cmd(id: "7", cmd: .start(game: "new")))
     #expect(cmd == .object(["type": .string("cmd"), "id": .string("7"), "cmd": .object(["cmd": .string("start"), "game": .string("new"), "takeOver": .bool(false)])]))
     #expect(try json(.mediaKey("next")) == .object(["type": .string("mediaKey"), "key": .string("next")]))

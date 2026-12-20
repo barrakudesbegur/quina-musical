@@ -678,6 +678,11 @@ export class Supervisor {
         this.idleTimer = null;
         this.log(`app connected: ${m.app || '?'}`);
         this.record({ kind: 'app.connected', app: m.app || null, windowOpen: m.windowOpen });
+        // A replacement supervisor only knows the startup settings until the app reconnects.
+        if (this.world.life.kind === 'running' && typeof m.consoleOpen === 'boolean') {
+          if (m.consoleOpen) this.openWindows(['console']);
+          else this.world.windows = this.world.windows.filter((w) => w.id !== 'console');
+        }
         // The view as it is now (the last one sent may be a debounce behind).
         client.send({ type: 'view', v: APP_PROTOCOL_VERSION, seq: this.seq, view: this.current() });
         if (m.windowOpen) this.cloudSoon();

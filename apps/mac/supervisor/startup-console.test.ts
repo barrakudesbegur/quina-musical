@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { APP_PROTOCOL_VERSION } from '@quina/protocol';
+import type { AppServerHandlers } from './server.ts';
 import { scratch } from './children/fake-show.ts';
 import { Supervisor } from './supervisor.ts';
 import { running, setupDone } from './test-worlds.ts';
@@ -9,7 +11,7 @@ for (const enabled of [true, false]) {
   test(`show startup with automatic console opening ${enabled ? 'on' : 'off'}`, async t => {
     const files = scratch();
     const supervisor = new Supervisor({ home: files.home, repo: files.repo, root: files.base, port: 5968, log: () => {} });
-    const control = supervisor as unknown as {
+    const control = supervisor as unknown as AppServerHandlers & {
       world: World;
       startShow(game: 'new', takeOver: boolean): Promise<void>;
       startShowChild(): Promise<'up'>;
@@ -38,6 +40,15 @@ for (const enabled of [true, false]) {
       await control.startShow('new', false);
       assert.equal(world.life.kind, 'running');
       assert.deepEqual(windows(), enabled ? [consoleUrl] : []);
+      // A replacement supervisor starts with these defaults. Swift reports
+      // the actual window before receiving its first view, including a manual close.
+      const hello = { type: 'hello', v: APP_PROTOCOL_VERSION, app: 'test', windowOpen: true } as const;
+      const client = { ...hello, id: 1, ready: true, send: () => {} };
+      control.onMessage(client, { ...hello, consoleOpen: !enabled });
+      assert.deepEqual(windows(), enabled ? [] : [consoleUrl]);
+      control.onMessage(client, hello);
+      assert.deepEqual(windows(), enabled ? [] : [consoleUrl], 'a fresh connection leaves the current state intact');
+
       await supervisor.command({ cmd: 'openConsoleWindow' });
       const first = world.windows[0];
       await supervisor.command({ cmd: 'openConsoleWindow' });

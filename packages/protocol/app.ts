@@ -25,6 +25,8 @@ export interface AppHello {
   /** The app's version, for the log (for example "1.0 (b23564c7)"). */
   app: string;
   windowOpen: boolean;
+  /** Only when reconnecting mid-show. A fresh app has no window state to restore. */
+  consoleOpen?: boolean;
 }
 
 /** The main window opened or closed (notifications only go out while it's closed, D354). */
