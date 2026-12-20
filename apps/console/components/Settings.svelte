@@ -355,9 +355,10 @@
     <nav class="attention-strip" aria-label="Avisos pendents" data-count={attention.count}>
       <strong class="attention-label"><Icon name="warning" />{attention.count === 1 ? 'Avís' : 'Avisos'}</strong>
       {#each attention.pending as item (item.target)}
-        <button type="button" data-level={item.level} aria-description={item.detail} onclick={() => find(item.target)}>
+        <button type="button" data-level={item.level} aria-describedby={'warning-' + item.target} onclick={() => find(item.target)}>
           <Icon name={item.icon} />
           <span class="full">{item.label}</span><span class="brief">{item.short}</span>
+          <span hidden id={'warning-' + item.target}>{item.detail}</span>
           <Icon name="chevron-right" />
         </button>
       {/each}
