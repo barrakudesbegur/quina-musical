@@ -3908,7 +3908,8 @@
       .round-choice select,
       .round-choice select > button
     ):active:not(:disabled) {
-    transform: none;
+    /* Prevent CSS minification from composing identity transforms into a containing block. */
+    transform: var(--picker-transform, none);
     translate: none;
     scale: none;
     transition: none;
