@@ -1,5 +1,5 @@
 // Each laptop's own settings (plan §1.4), in `<home>/settings.json`: the screens and their delays, the output device,
-// «Sense tauleta», opening the screens at the start, opening the app at login, the relay's port, and «Preparació»'s ticks
+// «Sense tauleta», opening the console and screens at the start, opening the app at login, the relay's port, and «Preparació»'s ticks
 // (F1) until the show stops. The test mode is not kept: it's off at every launch (D356). A missing file
 // gives the defaults; an unreadable one is moved aside and settings.json.bak (the file before the last save) loads instead
 // (kept-file.ts, D631); every value read is checked. The repertoire is no setting: the plan names it (D633).
@@ -29,8 +29,9 @@ export interface Settings {
    * process both list it by name); `uid` is the show process's id for it when last seen (its `--sink`); the name and
    * kind say what went missing (E7). */
   output: { uid: string; name: string; transport: AppAudioTransport } | null;
-  /** «Sense tauleta»: the start also opens this laptop's Console, and the preflight runs --laptop-only. */
+  /** «Sense tauleta»: the preflight runs --laptop-only. */
   laptopOnly: boolean;
+  openConsoleAtStart: boolean;
   openScreensAtStart: boolean;
   openAtLogin: boolean;
   /** The relay's port (5174; another one so a verify run never collides). */
@@ -49,6 +50,7 @@ export function defaultSettings(): Settings {
     screens: [{ n: 1, name: 'Projector 1', where: 'local', displayId: null, preset: null, lagMs: 0, distanceM: DEFAULT_DISTANCE_M }],
     output: null,
     laptopOnly: false,
+    openConsoleAtStart: true,
     openScreensAtStart: true,
     openAtLogin: true,
     port: DEFAULT_PORT,
@@ -90,6 +92,7 @@ export function parseSettings(json: unknown): Settings {
       ? { uid: o.uid, name: o.name, transport: TRANSPORTS.includes(o.transport as AppAudioTransport) ? (o.transport as AppAudioTransport) : 'unknown' }
       : null,
     laptopOnly: typeof s.laptopOnly === 'boolean' ? s.laptopOnly : d.laptopOnly,
+    openConsoleAtStart: typeof s.openConsoleAtStart === 'boolean' ? s.openConsoleAtStart : d.openConsoleAtStart,
     openScreensAtStart: typeof s.openScreensAtStart === 'boolean' ? s.openScreensAtStart : d.openScreensAtStart,
     openAtLogin: typeof s.openAtLogin === 'boolean' ? s.openAtLogin : d.openAtLogin,
     port: isInt(s.port, 1024, 65535) ? s.port : d.port,

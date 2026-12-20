@@ -138,7 +138,7 @@ struct AppAudioDevice: Codable, Equatable {
 
 /// Swift → supervisor, one line each.
 enum AppInbound: Encodable {
-  case hello(app: String, windowOpen: Bool)
+  case hello(app: String, windowOpen: Bool, consoleOpen: Bool? = nil)
   case ui(windowOpen: Bool)
   case displays([AppDisplay])
   case audioDevices([AppAudioDevice])
@@ -149,13 +149,14 @@ enum AppInbound: Encodable {
   case cloudKey(AppCloudKey?)
   case cmd(id: String, cmd: AppCommand)
 
-  private enum K: String, CodingKey { case type, v, app, windowOpen, displays, devices, windowId, event, key, id, cmd, action, secret, device, revision, invitation }
+  private enum K: String, CodingKey { case type, v, app, windowOpen, consoleOpen, displays, devices, windowId, event, key, id, cmd, action, secret, device, revision, invitation }
   func encode(to encoder: Encoder) throws {
     var c = encoder.container(keyedBy: K.self)
     switch self {
-    case .hello(let app, let open):
+    case .hello(let app, let open, let consoleOpen):
       try c.encode("hello", forKey: .type); try c.encode(appProtocolVersion, forKey: .v)
       try c.encode(app, forKey: .app); try c.encode(open, forKey: .windowOpen)
+      try c.encodeIfPresent(consoleOpen, forKey: .consoleOpen)
     case .ui(let open): try c.encode("ui", forKey: .type); try c.encode(open, forKey: .windowOpen)
     case .displays(let d): try c.encode("displays", forKey: .type); try c.encode(d, forKey: .displays)
     case .audioDevices(let d): try c.encode("audioDevices", forKey: .type); try c.encode(d, forKey: .devices)

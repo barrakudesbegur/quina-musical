@@ -116,7 +116,9 @@ final class Controller {
   // MARK: The supervisor's messages
 
   private func connected() {
-    client?.send(.hello(app: appVersion(), windowOpen: main.isOpen))
+    // On reconnect the live window takes precedence over startup preferences.
+    let consoleOpen = store.view?.running == true ? webWindows?.windows["console"] != nil : nil
+    client?.send(.hello(app: appVersion(), windowOpen: main.isOpen, consoleOpen: consoleOpen))
     // The cloud key lives in the Keychain; the supervisor keeps it in memory only, so it hears it on every connection.
     client?.send(.cloudKey(CloudKeychain.load()))
     if SpotifyKeychain.enabled { restoreSpotify(interactive: false) }

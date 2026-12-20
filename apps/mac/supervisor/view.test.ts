@@ -738,7 +738,14 @@ describe('the panes', () => {
     assert.ok(!('repertoire' in V('s02-ready').settings));
     assert.equal(V('s02-ready').settings.testMode.toggle.enabled, true);
     assert.equal(V('s05-doors').settings.testMode.toggle.enabled, false);
-    assert.equal(V('s05-doors').settings.footer, 'El mode proves només es canvia amb el show aturat.');
+    assert.match(V('s05-doors').settings.testMode.footer, /Només amb el show aturat/);
+    for (const name of ['s02-ready', 's05-doors']) {
+      const settings = V(name).settings;
+      assert.match(settings.footer, /«Sense tauleta» adapta les comprovacions/);
+      assert.deepEqual(settings.toggles.find(t => t.id === 'openConsoleAtStart'), {
+        id: 'openConsoleAtStart', title: 'Obre la consola quan s’engega el show', value: true, enabled: true,
+      });
+    }
     assert.deepEqual(V('s02-ready').settings.cloud.rows.map((r) => r.value), ['quina.barrakudesbegur.org', 'Vinculat per organitzacio@barrakudesbegur.org']);
   });
 
