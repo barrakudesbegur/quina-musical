@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { REPO, startRelay } from './support/relay.ts';
 
-test('Premis ends with a full-width hamper item and thanks the same sponsors as the introduction', async ({ page }) => {
+test('Premis aligns the final hamper item and thanks the same sponsors as the introduction', async ({ page }) => {
   const relay = await startRelay();
   try {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -12,11 +12,20 @@ test('Premis ends with a full-width hamper item and thanks the same sponsors as 
     const contents = page.locator('.prize-bundle__contents');
     await expect(contents.locator('li').last()).toHaveText('Samarreta de Barrakudes');
     await page.evaluate(() => document.fonts.ready);
-    expect(await contents.evaluate((list) => {
-      const first = list.firstElementChild!;
-      const last = list.lastElementChild!;
-      return last.clientWidth > first.clientWidth && last.clientHeight <= Math.ceil(parseFloat(getComputedStyle(last).lineHeight));
-    })).toBe(true);
+    for (const [width, columns] of [[320, 1], [390, 2], [768, 3]] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => contents.evaluate((list, count) => {
+        const cells = Array.from(list.children, (el) => el.getBoundingClientRect());
+        const last = cells.at(-1)!;
+        const line = parseFloat(getComputedStyle(list).lineHeight);
+        return {
+          columns: cells.filter((cell) => cell.top === cells[0].top).length,
+          aligned: Math.abs(last.left - cells[(cells.length - 1) % count].left) < 1,
+          fillsRow: Math.abs(last.right - cells[count - 1].right) < 1,
+          singleLine: last.height <= Math.ceil(line),
+        };
+      }, columns)).toEqual({ columns, aligned: true, fillsRow: true, singleLine: true });
+    }
     const sponsors = page.locator('.prizes__page .sponsor-list');
     await expect(sponsors.getByRole('button', { name: /Ivan Gastronomic/ })).toHaveCount(1);
     await expect(sponsors.getByRole('button', { name: /Ricard Cuadrado/ })).toHaveCount(1);

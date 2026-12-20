@@ -192,10 +192,11 @@
   text-wrap: pretty;
 }
 
-/* Equal columns on full rows. Let a lone final item use the whole row. */
+/* Keep each bullet on its column, even on a partially filled last row. */
 .prize-bundle__contents {
-  display: flex;
-  flex-wrap: wrap;
+  container: hamper / inline-size;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr));
   gap: var(--space-1) var(--space-3);
   margin: var(--space-2) 0 0;
   padding: var(--space-3);
@@ -208,10 +209,27 @@
 }
 
 .prize-bundle__contents > li {
-  flex: 1 1 8.4em; /* 9.5em including the bullet */
   min-width: 0;
   margin-inline-start: 1.1em;
   list-style: disc;
+}
+
+/* The sheet fits up to three 9.5em columns with 0.75rem gaps. Only the last item
+   spans the unused tracks, starting where it would in a full row. */
+@container hamper (inline-size < calc(28.5em + 1.5rem)) {
+  .prize-bundle__contents > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container hamper (inline-size >= calc(28.5em + 1.5rem)) {
+  .prize-bundle__contents > li:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+  }
+
+  .prize-bundle__contents > li:last-child:nth-child(3n + 2) {
+    grid-column: 2 / -1;
+  }
 }
 
 .prize-bundle__contents > li::marker {
