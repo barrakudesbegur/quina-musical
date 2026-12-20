@@ -24,13 +24,13 @@
   const problem = $derived(awaiting && model.show.lastRejection?.reqId === awaiting.id
     ? 'No s’ha pogut afegir. Revisa la llista i torna-ho a provar.'
     : awaiting && model.show.now - awaiting.since > 5000 ? 'Sense resposta del Mac. Revisa la llista.' : '');
-  const busy = $derived(!!awaiting && !problem && !conflict);
   const canAdd = $derived(model.can('winnerAdd') && !!game && game === snapshot?.winnerBook?.gameId && !!round);
   const valid = $derived(round && model.catalog ? roundCards(model.catalog.cards, roundCardType(round), roundSide(round)) : null);
   const existing = $derived(snapshot && round && card ? allPrizeRecords(snapshot).filter(w =>
     !snapshot?.winnerBook?.promoted?.[w.claimId] && samePrize(w, { round: round.number, cardId: Number(card), kind })) : []);
   const duplicate = $derived(existing.find(w => snapshot?.winnerBook?.removed[w.claimId] == null) ?? existing[0]);
   const conflict = $derived(!!duplicate && (!duplicate.claimId.startsWith('manual-') || duplicate.name !== (name.trim() || null)));
+  const busy = $derived(!!awaiting && !problem && !conflict);
   const deleted = $derived(duplicate && snapshot?.winnerBook?.removed[duplicate.claimId] != null);
   const invalid = $derived(!/^[0-9]{1,5}$/.test(card) || Number(card) < 1 || (valid && !valid.some(c => c.id === Number(card))));
   let input: HTMLInputElement | HTMLTextAreaElement | undefined;
