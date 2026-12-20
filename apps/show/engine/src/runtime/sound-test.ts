@@ -26,6 +26,7 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
   const fade = 0.035;
   if (!wasTesting) {
     core.doorsPlayer.stop({ fadeSec: fade });
+    sets.pausa.stop({ fadeSec: fade });
     graph.glide(graph.throwDuck.gain, 0, fade);
   }
   const session = new AbortController();

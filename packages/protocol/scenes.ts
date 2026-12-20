@@ -110,7 +110,7 @@ const RULES = {
   intervalSkip: (c) => c.intervalMusic ?? (c.paused || INTERVAL_MUSIC.includes(c.scene)),
   // Its mirror (5 Dec 2026), where the skip goes; the engine also wants a track before the one playing.
   intervalBack: (c) => c.intervalMusic ?? (c.paused || INTERVAL_MUSIC.includes(c.scene)),
-  intervalSet: ['interval'],
+  intervalSet: ['before', 'interval', 'after'],
   intervalEnd: ['interval'],
   soundTest: ['before'],
   // Between rounds (D138): at the doors, in a break; not on the end screen (D194), where the storm is.

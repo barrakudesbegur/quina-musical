@@ -1389,8 +1389,9 @@ export class Show {
         this.startInterval();
         break;
       case 'intervalSet':
-        // D228: the break's set, picked by the presenters; the scene rules keep it to a break.
-        this.playIntervalMusic(c.set);
+        // Music only. A stale press must not interrupt a sound test or start a second playlist under a throw.
+        if (this.soundTest || this.throwSong?.playing) this.reject(reqId, c.cmd, 'busy');
+        else this.playIntervalMusic(c.set === 'breaks' && this.scene === 'after' ? 'end' : c.set);
         break;
       case 'intervalEnd':
         this.setBreakEnd(reqId, c.endMs);
@@ -2182,10 +2183,7 @@ export class Show {
   /** The doors play the break playlist (D366), on the doors' slider, from the unlock until the night starts; ducked while
    * Parlem is on there (Q13). */
   startDoorsMusic() {
-    this.out.push({ type: 'intervalMusic', set: 'breaks', at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, place: this.musicPlace('breaks'), doors: true });
-    this.bed = 'interval';
-    this.bedSet = 'breaks';
-    this.holdMusic = false;
+    this.startPlaylist('breaks');
   }
 
   doorsMusic(): boolean {
@@ -2238,17 +2236,13 @@ export class Show {
   /** The doors', the intro's, the Descans' or the end's music again (its player had stopped). */
   sceneMusicAgain() {
     const now = this.env.now();
-    if (this.scene === 'before') return this.startDoorsMusic();
     if (this.scene === 'roundStart') {
       this.out.push({ type: 'introMusic', at: now, fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
       this.bed = 'intro';
       return;
     }
-    // The Descans (its set, D228's pick kept) and the end.
-    const set: MusicSet = this.scene === 'after' ? 'end' : this.bedSet;
-    this.out.push({ type: 'intervalMusic', set, at: now, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, place: this.musicPlace(set) });
-    this.bed = 'interval';
-    this.bedSet = set;
+    // Recover the playlist that was actually selected, including Background music.
+    this.startPlaylist(this.bed === 'interval' ? this.bedSet : this.scene === 'after' ? 'end' : 'breaks');
   }
 
   /** One automatic sound on or off (D237): applied at once, journaled with the settings. */
@@ -2270,7 +2264,7 @@ export class Show {
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     }
     // The doors', the Break's and the end's music under Parlem follows it too (F32, Q13).
-    if (key === 'songsParlem' && this.sceneTalking()) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
+    if (key === 'songsParlem' && !this.pause && (this.sceneTalking() || (this.bed === 'interval' && this.bedSet === 'pausa'))) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
   }
 
   /** How far Parlem ducks the song: its slider (D139; the default is the tuned −14 dB). */
@@ -3243,7 +3237,7 @@ export class Show {
       this.bed = 'intro';
       this.holdMusic = false;
     } else if (before.bed === 'interval') {
-      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, place: this.musicPlace(before.bedSet) });
+      this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(before.bedSet), run: this.sceneSinceMs, place: this.musicPlace(before.bedSet) });
       this.bed = 'interval';
       this.bedSet = before.bedSet;
       this.holdMusic = false;
@@ -4421,9 +4415,9 @@ export class Show {
     return (this.scene === 'before' || this.scene === 'interval' || this.scene === 'after') && this.sceneTalk;
   }
 
-  /** The level a music set plays at: the set's own, ducked by Parlem's slider while Parlem is on over it (F32, Q13). */
-  setLevelDb(): number {
-    return INTERVAL.volumeDb + (this.sceneTalking() ? this.parlemDb() : 0);
+  /** Background music uses the same quiet level as a show Pause. Parlem never ducks it twice. */
+  setLevelDb(set = this.bedSet): number {
+    return INTERVAL.volumeDb + (set === 'pausa' || this.sceneTalking() ? this.parlemDb() : 0);
   }
 
   /**
@@ -4615,9 +4609,17 @@ export class Show {
    * track, hands over to it on its own downbeat, so the end of a round flows into the Interval.
    */
   playIntervalMusic(set: MusicSet) {
-    this.flowHold('music');
+    if (this.scene !== 'before') this.flowHold('music');
     if (this.bed === 'interval' && this.bedSet === set) return;
-    this.out.push({ type: 'intervalMusic', set, at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(), run: this.sceneSinceMs, place: this.musicPlace(set) });
+    this.startPlaylist(set);
+  }
+
+  startPlaylist(set: MusicSet) {
+    this.silenceAsked = false;
+    this.out.push({
+      type: 'intervalMusic', set, at: this.env.now(), fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(set),
+      run: this.sceneSinceMs, place: this.musicPlace(set), ...(this.scene === 'before' && set === 'breaks' ? { doors: true } : {}),
+    });
     this.current = null;
     this.holdMusic = false;
     this.bed = 'interval';
@@ -5071,8 +5073,7 @@ export class Show {
       if (this.throwSong) this.endThrow(0);
       return;
     }
-    // A break playing Pausa's set (D228) was never paused: Pausa's music was already it, and it plays on, back up from
-    // Pausa's low level (D128) to the break's as the rest comes back (under Parlem if it's on there, F32).
+    // A show Pause over Background music leaves the same quiet track playing. Respect any mixer edits.
     if (this.bed === 'interval' && this.bedSet === 'pausa') {
       this.out.push({ type: 'setLevel', set: 'pausa', db: this.setLevelDb(), seconds: PAUSA.fadeInSec });
     } else {
@@ -5913,6 +5914,8 @@ export class Show {
       interval: this.interval ? { ...this.interval } : null,
       winners: this.winners.map((w) => ({ ...w })),
       resume: this.resumeToken(),
+      ...(this.scene === 'before' || this.scene === 'interval' || this.scene === 'after'
+        ? { musicStopped: this.silenceAsked && !this.pause && !this.soundTest && !this.throwSong?.playing } : {}),
       intervalMusic: this.pause
         ? { set: 'pausa', track: this.pausaNow ? { ...this.pausaNow } : null }
         : this.bed === 'interval' ? { set: this.bedSet, track: this.intervalNow ? { ...this.intervalNow } : null } : null,

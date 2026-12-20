@@ -22,6 +22,9 @@ export const CONSOLE = Object.freeze({
   /** Holding Parlem or Aguanta this long reaches its second level, Pausa or Suspens (logic/two-level.ts;
    *  ANIMATIONS.md › escalate-hold). Long enough that a firm tap never escalates, short enough to feel direct. */
   escalateHoldMs: 800,
+  /** A player tap switches music. Once the warning appears, release cancels until the hold completes. */
+  silenceHintMs: 380,
+  silenceHoldMs: 1500,
   /**
    * One press is one step (logic/default-action.ts DefaultSettle): after the default action changes to another step, a
    * press of it (the big button, → and the clicker, the remote's A, the Mac's ⏭) is ignored for this long. A press already

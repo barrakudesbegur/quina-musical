@@ -3,9 +3,7 @@
 // from packages/ui/concepts.ts; this file adds what only the console shows (its notes, its icon set's drawings, the
 // remote's keys). Labels come from strings.ts, never typed here. Pure data and pure helpers, tested in
 // apps/show/tests/ui/ds/registry.test.ts.
-import { BREAK_SETS, type BreakSet } from '@quina/protocol';
 import { CONCEPTS } from '../../packages/ui/concepts.ts';
-import type { SegmentOption } from '../../packages/ui/components/control-types.ts';
 import type { ButtonColor, ButtonPreset, IconName, NoticePreset, ToastPreset, WiiKeySpec } from '../../packages/ui/components/types.ts';
 import type { LineIconName } from '../../packages/ui/icons/line.ts';
 import type { ToastTone } from './logic/toasts.ts';
@@ -174,10 +172,6 @@ export const MINI = {
   soundTestNext: { icon: 'chevron-right', label: S.soundTest.next },
   soundTestStop: { icon: 'speaker-mute', label: S.soundTest.stop },
 } as const satisfies Record<string, MiniPreset>;
-
-/** The Descans' music picker (D228, SegmentedControl B2, in IntervalMusic): the breaks' set or Pausa's, words only
- *  (Pausa's ‖ would read as the Pausa itself). */
-export const BREAK_SET_OPTIONS: readonly SegmentOption<BreakSet>[] = BREAK_SETS.map((id) => ({ id, label: S.intervalMusic.picks[id] }));
 
 /** The «Efectes» tab's two grids (SoundPad, A9; D-l): the fanfares gold in one column, the effects snow in four. */
 export const FX = {

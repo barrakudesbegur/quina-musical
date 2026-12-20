@@ -1,7 +1,7 @@
 // The machine's effects, carried out on the engine's audio objects (runtime/core.ts). The drum's part of an effect
 // comes right after it (runtime/drum.ts). What only a page shows (the flash of a rejected command, the status line,
 // the pause overlay, a fresh reload) is the host's: it hears every effect after this (Engine.onEffect).
-import { makeEvent, AUTO_SOUNDS_DEFAULT, MUSIC_SETS } from '@quina/protocol';
+import { makeEvent, AUTO_SOUNDS_DEFAULT } from '@quina/protocol';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import type { Effect } from '../show/show.ts';
 import { HOLD, THROW } from '../config.ts';
@@ -9,7 +9,7 @@ import { cancelTransition, landed, replaySong, startSuspense, startTransition, s
 import { celebrationMusic, dropCurrentSong, playSfx, prefetch, songToHoldMusic, stopAll } from './music.ts';
 import { pausePlayback, resumePlayback } from './pause.ts';
 import { soundTest } from './sound-test.ts';
-import { addTask, machine, playerOf, stopSets, type EngineCore } from './core.ts';
+import { addTask, allSets, machine, playerOf, stopSets, type EngineCore } from './core.ts';
 
 export function apply(core: EngineCore, effect: Effect): void {
   const { ctx, graph, rt, holdMusic, winningLoop, sets, doorsPlayer, throwPlayer, chimePlayer, drumRoll, checkPlayer, host } = core;
@@ -94,10 +94,14 @@ export function apply(core: EngineCore, effect: Effect): void {
       winningLoop.stop({ at: effect.at, fadeSec: effect.fadeSec });
       holdMusic.stop({ at: effect.at, fadeSec: effect.fadeSec });
       void holdMusic.starting?.then(() => holdMusic.stop({ fadeSec: effect.fadeSec })); // one still loading gives way too
-      // Another set (the breaks' as the end's begins, or Pausa's as a break switches back, D228) fades out under it.
-      for (const set of MUSIC_SETS) if (set !== effect.set || effect.doors) sets[set].stop({ at: effect.at, fadeSec: effect.fadeSec });
-      if (!effect.doors) doorsPlayer.stop({ at: effect.at, fadeSec: effect.fadeSec });
-      return (effect.doors ? doorsPlayer : sets[effect.set]).start({ levelDb: effect.levelDb, gameId: machine(core).gameId, from, run: effect.run, place: effect.place });
+      // Background music temporarily takes the regular player's place. A scene change stops the old players.
+      const target = effect.doors ? doorsPlayer : sets[effect.set];
+      for (const player of allSets(core)) {
+        if (player === target) continue;
+        if (effect.set === 'pausa') player.interrupt(effect);
+        else player.stop(effect);
+      }
+      return target.start({ levelDb: effect.levelDb, gameId: machine(core).gameId, from, run: effect.run, place: effect.place });
     }
     case 'intervalSkip':
       if (!playerOf(core, effect.set).skip()) host.log.info(`${effect.set}: nothing to skip yet`);

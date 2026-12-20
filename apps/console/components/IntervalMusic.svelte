@@ -1,32 +1,7 @@
 <!--
-  The playlist of the breaks, Pausa or the end while it plays (its «Ara sona» names the region, undrawn: F16) (state.intervalMusic): in the Interval,
-  while a round is introduced and shuffled, after the Game, and in play until the first Spin. It opens the left column
-  (D196), drawn like NowPlaying (the Consola-Llancament-Tempesta board): the track's cover (F23; the music tile when it
-  has none), its title and its artist, each on one line, cut with an ellipsis (the user's F49, 30 Nov: no line saying
-  which music and which track any more), and the set's ⏮ and ⏭ (the engine hands over on the next downbeat).
-  The volumes are in the menu (VolumeSliders, D139).
-  While a throw song plays over it («Llançament» or «Tempesta», D138, D151), the panel names that song, with its chip
-  starting the artist's line (in that line's height, so the panel doesn't grow) and its cover (F48: Flying Free's,
-  `throwSong.cover`); when it ends or a tap stops it, the track underneath shows again. ⏮ and ⏭ have nothing to step
-  through then: hidden, their place kept.
-  In a break (the Interval scene), a picker of which set plays (D228, `intervalSet`): «Descans | Pausa», the
-  SegmentedControl (B2, BREAK_SET_OPTIONS) showing the engine's `intervalMusic.set`; each break starts on the breaks' own.
-  ⏮ «Cançó anterior» and ⏭ «Cançó següent» (5 Dec 2026, the user: "add a prev song button? it would have no lavel, just
-  the icon, and it disables when there's no prev song. it does a transition, as clicking next does. I want the next
-  button to also be just an icon"): IconButtons (`intervalBack`, `intervalSkip`); ⏮ is disabled while the state says no
-  track came before (`track.previous`: the first of the set's run). The pressed one shows IconButton's busy look (held
-  down, its three dots in its icon's place) from the press until the new track takes over (its `sinceMs` changes), or
-  CONSOLE.intervalSkipBusyMs at most; presses of either meanwhile do nothing. The cover crossfades when the track (or the
-  throw song) changes. Motion: ANIMATIONS.md › break-set-pick, music-skip, music-cover-swap.
-  Layout (5 Dec 2026, the user: "move the song pool selector to the right of the panel, make the selector smaller ...
-  and put the prev & next buttons under the selector using same width. cover song height should be the same as
-  [selector + next] button height so the panel looks well aligned"): the cover, the song, and a column on the right:
-  the picker (size xs: its whole track the console's floor), and under it ⏮ ⏭ side by side, together exactly its width.
-  The cover is as tall as that column (the picker, the gap, a button and its hard shadow), so the panel's top and bottom
-  edges line up. At the doors and on the end screen there's no picker: the column keeps the buttons on its bottom row,
-  at the cover's foot. Where the song would get less than 12rem beside them (a phone), it goes to a row of its own
-  under the cover and the column, which then takes the rest of the panel's width. Nothing in the panel moves while it
-  plays: the busy dots take an icon's room.
+  The console's playlist panel. The scene's music, quieter Background music and deliberate silence share one
+  transport. A show Pause owns its own resume action. When Spotify is available, only the source needs a picker.
+  A throw temporarily covers the playing track and hides the transport. Keep the artwork and controls stationary.
 -->
 <script lang="ts">
   import CelebrationMusic from './CelebrationMusic.svelte';
@@ -36,13 +11,13 @@
   import { motionMs } from '../logic/spotify-queue.ts';
   import { CONSOLE } from '../config.ts';
   import { getConsole } from '../context.ts';
-  import { BREAK_SET_OPTIONS, ICONS } from '../actions.ts';
-  import { isBreakSet } from '../logic/scene.ts';
+  import { ICONS } from '../actions.ts';
+  import MusicButton from './MusicButton.svelte';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import { S } from '../strings.ts';
   import Cover from './Cover.svelte';
-  import Icon from './Icon.svelte';
+  import Icon from '../../../packages/ui/icons/Icon.svelte';
   import ThrowChip from './ThrowChip.svelte';
 
   type Step = 'back' | 'skip';
@@ -52,6 +27,17 @@
   const player = model.spotify;
   const sp = $derived(player.view);
   const music = $derived(model.show.state?.intervalMusic ?? null);
+  function silence() {
+    if (model.can('panic')) model.act('panic');
+  }
+  const stopped = $derived(model.show.state?.musicStopped === true);
+  const scene = $derived(model.show.flow.scene);
+  const background = $derived(music?.set === 'pausa');
+  // A show Pause already has a resume control. Older Macs only accept intervalSet in a Break.
+  const controllable = $derived(!model.show.flow.pause && (scene === 'interval' ||
+    ((scene === 'before' || scene === 'after') && model.show.state?.musicStopped !== undefined)));
+  const localLabel = $derived(stopped ? S.intervalMusic.start : !background ? S.intervalMusic.background :
+    scene === 'before' ? S.intervalMusic.entrance : scene === 'after' ? S.intervalMusic.closing : S.intervalMusic.resume);
   const track = $derived(music?.track ?? null);
   const win = $derived(model.show.flow.pause ? null : model.show.flow.celebration);
   const songId = $derived(!win || win.music === 'victory' ? null : win.music === 'lastReveal' ? win.lastRevealId ?? win.winningSongId : win.winningSongId);
@@ -69,18 +55,9 @@
   queueMotion(() => selected ? layout : undefined, () => [rows.playing?.key, ...preview.map(row => row.key)]);
   const paused = $derived(sp?.phase === 'paused');
   const choices = $derived([
-    ...(model.show.flow.pause ? [{ id: 'pausa', label: 'Pausa' }]
-      : model.show.flow.scene === 'interval' ? BREAK_SET_OPTIONS : [{ id: 'breaks', label: 'Descans' }]),
+    { id: 'local', label: 'Local' },
     { id: 'spotify', label: 'Spotify', disabled: !!playingThrow },
   ]);
-  async function pick(id: string) {
-    if (id === 'spotify') return player.request('play');
-    if (sp && (sp.phase !== 'local' || player.switching)) await player.request('local');
-    if (!model.show.flow.pause && model.show.flow.scene === 'interval' && id !== music?.set && (id === 'breaks' || id === 'pausa'))
-      model.act('intervalSet', { set: id });
-  }
-  /** The Descans' picker: in a break, while one of its two sets plays. */
-  const pickable = $derived(model.show.flow.scene === 'interval' && music !== null && isBreakSet(music.set));
   /** The picture on show, and what it belongs to: a new one crossfades in (music-cover-swap). */
   const cover = $derived(
     playingThrow
@@ -101,8 +78,8 @@
   }
 </script>
 
-{#if music || win}
-  <section class="panel now-playing interval-music" aria-labelledby="{uid}-title" data-song-id={songId ?? undefined} data-set={win ? 'celebration' : music?.set} data-testid={win ? 'now-playing' : undefined} data-throw={thrown ? (thrown.playing ? 'playing' : 'stopped') : undefined}>
+{#if music || win || stopped}
+  <section class="panel now-playing interval-music" aria-labelledby="{uid}-title" data-song-id={songId ?? undefined} data-set={win ? 'celebration' : stopped ? 'silent' : music?.set} data-testid={win ? 'now-playing' : undefined} data-throw={thrown ? (playingThrow ? 'playing' : 'stopped') : undefined}>
     <div class="interval-music__layout" bind:this={layout} data-anim={selected ? 'spotify-queue' : undefined}>
       {#if selected}
         <span class="interval-music__covers" data-sp-key={rows.playing?.key} data-sp-now>
@@ -117,7 +94,7 @@
               {:else if cover.src}
                 <Cover songId={null} src={cover.src} size="md" />
               {:else}
-                <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name="music" alone /></span>
+                <span class="cover cover--md cover--missing interval-music__tile" aria-hidden="true"><Icon name={stopped ? 'speaker-mute' : 'music'} alone /></span>
               {/if}
             </span>
           {/key}
@@ -129,7 +106,7 @@
           <div class="sp-current">
             <div class="sp-heading" data-sp-key={rows.playing?.key} data-sp-now>
               <strong class="interval-music__line" data-sp-part="title">{sp.testing ? 'Prova de Spotify' : player.switching ? 'Preparant Spotify…' : sp.track?.title ?? 'Spotify'}</strong>
-              <span class="interval-music__line" data-sp-part="artist">{player.switching ? 'Esperant el so de Spotify' : paused ? (sp.background && sp.backgroundVolume > 0 ? 'En pausa · Música de fons' : 'Spotify en pausa') : sp.track?.artist}</span>
+              <span class="interval-music__line" data-sp-part="artist">{player.switching ? 'Esperant el so de Spotify' : paused ? (sp.background && sp.backgroundVolume > 0 ? S.intervalMusic.backgroundPlaying : S.intervalMusic.spotifyStopped) : sp.track?.artist}</span>
             </div>
             <button type="button" aria-label="Veure la cua de Spotify" class="sp-preview" onclick={() => player.queueOpen = true}>
               {#each preview as row, i (row.key)}
@@ -151,57 +128,64 @@
         {:else if win}
           <p class="now-playing__name interval-music__line">{winTitle}</p>
           {#if winArtist}<p class="now-playing__artist interval-music__line">{winArtist}</p>{/if}
-        {:else if track}
-          <p class="now-playing__name interval-music__line">{track.title}</p>
-          {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
+        {:else if stopped}
+          <p class="now-playing__name interval-music__line">{S.intervalMusic.silent}</p>
         {:else}
-          <p class="interval-music__waiting">{S.intervalMusic.waiting}</p>
+          {#if background}
+            <span class="music-status interval-music__line">{S.intervalMusic.backgroundPlaying}</span>
+          {/if}
+          {#if track}
+            <p class="now-playing__name interval-music__line">{track.title}</p>
+            {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
+          {:else}
+            <p class="interval-music__waiting">{S.intervalMusic.waiting}</p>
+          {/if}
         {/if}
       </div>
-      <div class="interval-music__side" data-picker={pickable || available || undefined}>
+      <div class="interval-music__side" data-picker={available || undefined}>
         {#if win}
           <CelebrationMusic kind={win.kind} current={win.music} />
-        {:else if music}
-        {#if available}
-          <SegmentedControl size="xs" label="Música" options={choices}
-            value={player.switching || sp?.phase !== 'local' ? 'spotify' : music.set === 'end' ? 'breaks' : music.set}
-            onchange={pick} />
-        {:else if pickable && isBreakSet(music.set)}
-          <SegmentedControl
-            size="xs"
-            label={S.intervalMusic.pick}
-            options={BREAK_SET_OPTIONS}
-            value={music.set}
-            disabled={!model.can('intervalSet')}
-            data-testid="break-set"
-            onchange={(set) => model.act('intervalSet', { set })}
-          />
-        {/if}
-        {#if selected}
-          <div class="interval-music__steps sp-steps">
-            <IconButton {...ICONS.intervalBack} disabled={sp?.testing || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('previous')} />
-            <IconButton {...ICONS.intervalSkip} icon={paused ? 'play' : 'pause'} label={paused ? 'Reprèn Spotify' : 'Pausa Spotify'}
-              busy={player.switching} disabled={sp?.testing || player.switching || player.pending} onclick={() => player.request(paused ? 'play' : 'pause')} />
-            <IconButton {...ICONS.intervalSkip} busy={sp?.changing} disabled={sp?.testing || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('next')} />
-          </div>
         {:else}
-        <div class="interval-music__steps">
-          <IconButton
-            {...ICONS.intervalBack}
-            busy={stepping === 'back'}
-            data-testid="interval-back"
-            disabled={!model.can('intervalBack') || track?.previous !== true || playingThrow !== null}
-            onclick={() => step('back')}
-          />
-          <IconButton
-            {...ICONS.intervalSkip}
-            busy={stepping === 'skip'}
-            data-testid="interval-skip"
-            disabled={!model.can('intervalSkip') || !track || playingThrow !== null}
-            onclick={() => step('skip')}
-          />
-        </div>
-        {/if}
+          {#if available}
+            <SegmentedControl size="xs" label="Font de música" options={choices}
+              value={player.switching || sp?.phase !== 'local' ? 'spotify' : 'local'}
+              onchange={(id) => player.request(id === 'spotify' ? 'play' : 'local')} />
+          {:else if controllable && !stopped && !playingThrow}
+            <span class="music-hint"><Icon name="speaker-mute" />{S.intervalMusic.hint}</span>
+          {/if}
+          <div class="interval-music__steps">
+            {#if selected}
+              <IconButton {...ICONS.intervalBack} disabled={sp?.testing || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('previous')} />
+              {#key [scene, sp?.phase, model.show.flow.pause?.sinceMs].join('/')}
+                <MusicButton play={paused} label={paused ? S.intervalMusic.resumeSpotify : S.intervalMusic.stopSpotify}
+                  busy={player.switching} disabled={!!sp?.testing || player.switching || player.pending}
+                  onsilence={!model.show.flow.pause && model.can('panic') ? silence : undefined} ontap={() => player.request(paused ? 'play' : 'pause')} />
+              {/key}
+              <IconButton {...ICONS.intervalSkip} busy={sp?.changing} disabled={sp?.testing || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('next')} />
+            {:else}
+              <IconButton
+                {...ICONS.intervalBack}
+                busy={stepping === 'back'}
+                data-testid="interval-back"
+                disabled={!model.can('intervalBack') || track?.previous !== true || playingThrow !== null}
+                onclick={() => step('back')}
+              />
+              {#if controllable && !playingThrow}
+                {#key scene}
+                  <MusicButton play={background || stopped} label={localLabel} onsilence={!stopped && model.can('panic') ? silence : undefined}
+                    disabled={!model.can('intervalSet')}
+                    ontap={() => model.act('intervalSet', { set: background || stopped ? 'breaks' : 'pausa' })} />
+                {/key}
+              {/if}
+              <IconButton
+                {...ICONS.intervalSkip}
+                busy={stepping === 'skip'}
+                data-testid="interval-skip"
+                disabled={!model.can('intervalSkip') || !track || playingThrow !== null}
+                onclick={() => step('skip')}
+              />
+            {/if}
+          </div>
         {/if}
       </div>
     </div>
@@ -226,7 +210,18 @@
   .sp-preview > span { display: flex; min-width: 0; align-items: center; gap: 6px; }
   .sp-preview :global(.cover) { width: 20px; height: 20px; border-width: 1px; border-radius: 3px; }
   .sp-preview:hover { color: var(--color-title); }
-  .interval-music .sp-steps { grid-template-columns: repeat(3, minmax(44px, 1fr)); }
+  .music-hint, .music-status {
+    font-size: var(--text-sm);
+    font-weight: 800;
+    color: var(--color-title);
+  }
+  .music-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: var(--music-control);
+  }
   @container (inline-size < 26rem) {
     .sp-current { grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 8px; }
     .sp-preview .sp-row { grid-area: 1 / 1; flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -279,6 +274,7 @@
   /* The column: the picker on top, ⏮ ⏭ on the bottom row whether a picker is there or not, the column as tall as the
      cover with the buttons' shadow under them */
   .interval-music__side {
+    position: relative;
     display: flex;
     grid-area: side;
     flex-direction: column;
@@ -290,15 +286,10 @@
     box-sizing: border-box;
   }
 
-  /* ⏮ ⏭ in two equal halves of the column's width (IconButton's `stretch`), their shadow the panel's drop. With no picker
-     (the doors, the end) the column is as wide as the Break's picker (178 px, «Descans | Pausa» at xs), so they keep their
-     size from scene to scene. */
+  /* The same width for local music, Spotify and silence. */
   .interval-music__steps {
     display: flex;
     gap: var(--music-gap);
-  }
-
-  .interval-music__side:not([data-picker]) > .interval-music__steps {
     min-inline-size: 11.125rem;
   }
 
@@ -325,7 +316,7 @@
       --segment-pad-inline: var(--space-1);
     }
 
-    .interval-music__side:not([data-picker]) > .interval-music__steps {
+    .interval-music__steps {
       min-inline-size: 0;
     }
   }

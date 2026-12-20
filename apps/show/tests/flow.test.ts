@@ -79,7 +79,7 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
     // No Queue before the night's first Shuffle (R1-Q1): nothing that plays a song; the night starts with its intro (D304).
     // Parlem ducks the doors' music (Q13).
-    ['before', { scene: 'before' }, ['hold', 'roundIntro', 'resumeAt', 'throw', 'soundTest']],
+    ['before', { scene: 'before' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSet', 'throw', 'soundTest']],
     // A round's intro plays its intro track, not a set (D129).
     ['roundStart, introduced', { scene: 'roundStart', introduced: true }, ['newRound']],
     // Enrere at an intro out of a Break goes back to it (F56).
@@ -103,7 +103,7 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     // Parlem ducks the Break's music (F32).
     ['interval', { scene: 'interval' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'intervalSet', 'intervalEnd', 'throw']],
     // Parlem ducks the end's music too (Q13).
-    ['after', { scene: 'after' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'storm']],
+    ['after', { scene: 'after' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'intervalSet', 'storm']],
     ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'intervalSkip', 'intervalBack']],
     ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'intervalSkip', 'intervalBack']],
     // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped, and go back a track.

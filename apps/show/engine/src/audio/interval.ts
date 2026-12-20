@@ -128,6 +128,8 @@ export class IntervalPlayer {
   private run: number | null = null;
   private firstCursor: number | null = null;
   private active = false;
+  /** The local track interrupted by Background music. A regular stop (including Panic) forgets it. */
+  private interrupted: SuspendedInterval | null = null;
   /** Bumped by stop(): an asynchronous start that finds it changed gives up. */
   private generation = 0;
   private current: Voice | null = null;
@@ -196,6 +198,11 @@ export class IntervalPlayer {
       if (from) this.releaseBed(from, INTERVAL.fadeInSec);
       return;
     }
+    const saved = this.interrupted;
+    this.interrupted = null;
+    if (saved && !from && run !== null && saved.run === run && gameId === this.gameId) {
+      return this.resume(saved, { levelDb, fadeSec: INTERVAL.fadeInSec });
+    }
     this.active = true;
     this.skipWanted = false;
     this.backWanted = false;
@@ -248,6 +255,7 @@ export class IntervalPlayer {
    * whose handover was planned but hasn't come in by then never played: the order goes on from it.
    */
   stop({ at = this.ctx.currentTime, fadeSec = 1.2 }: { at?: number; fadeSec?: number } = {}): void {
+    this.interrupted = null;
     if (!this.active) return;
     this.active = false;
     this.generation++;
@@ -262,6 +270,11 @@ export class IntervalPlayer {
     for (const voice of new Set(voices)) this.fadeOut(voice, t, fadeSec);
     // Until the next Interval only its first track stays decoded, so it starts at once.
     this.keepDecoded();
+  }
+
+  /** A second request (for example from the watchdog) preserves the original interruption. */
+  interrupt(options: { at: number; fadeSec: number }): void {
+    if (this.active) this.interrupted = this.suspend(options);
   }
 
   /**

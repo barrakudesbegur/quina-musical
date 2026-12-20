@@ -203,3 +203,26 @@ test("7 Dec 2026: a track whose handover was planned but never came in before th
   assert.equal(again.place, first.place + 1, 'the track that never came in');
   assert.equal(again.previous, true, 'the same run: what it played stays');
 });
+
+test('Background music saves a track and its offset only until a stop or another run', async (t) => {
+  const { restore } = serveSet();
+  t.after(restore);
+  for (const action of ['resume', 'stop', 'new run']) {
+    const ctx = new FakeAudioContext(SR);
+    const { player, reports } = playerRig(ctx);
+    const start = { gameId: 'music', place: 0, run: 1 };
+    player.start(start);
+    const one = await reportOf(ctx, player, reports, 1);
+    ctx.currentTime += 12;
+    player.interrupt({ at: ctx.currentTime, fadeSec: 0.3 });
+    ctx.currentTime += 30;
+    player.interrupt({ at: ctx.currentTime, fadeSec: 0.3 });
+    if (action === 'stop') player.stop();
+    player.start({ ...start, place: 1, run: action === 'new run' ? 2 : 1 });
+    const next = await reportOf(ctx, player, reports, 2);
+    assert.equal(next.title === one.title, action === 'resume');
+    const saved = player.suspend();
+    assert.ok(saved);
+    assert.equal(saved.posSec >= 12 && saved.posSec < 13, action === 'resume');
+  }
+});

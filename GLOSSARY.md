@@ -113,8 +113,15 @@ _Avoid_: Part, playlist
 _Avoid_: Song list, catalogue
 
 **Repertoire**:
-All of an edition's prepared songs and music together: every song once, which the pools pick from, and the music sets (Hold, Pausa, the breaks) too (D178, D268). The tools prepare, sync and deploy a repertoire as one; a round still plays one pool.
+All of an edition's prepared songs and music together: every song once, which the pools pick from, and the music sets (Hold music, Background music, Break music) too (D178, D268). The tools prepare, sync and deploy a repertoire as one; a round still plays one pool.
 _Avoid_: Library (that's the logo library), bundle (that's a round's prizes), catalogue
+
+**Break music**:
+The playlist heard between rounds. The same playlist plays at the doors and at the end of the Game, each with its own volume.
+
+**Background music**:
+The quieter playlist ("Música de fons") that can take over from Break music or Spotify. The small player control switches the music while the presenters keep running the show. Play returns to the interrupted source. A Pause also uses this playlist. Its name in the prepared repertoire is `pausa`.
+_Avoid_: Pause, Hold music
 
 **Queue**:
 The order in which a round's songs will play. Decided once at the shuffle and never changed afterwards.
@@ -256,8 +263,12 @@ A state in which no new song lands by itself (the auto-advance stops) and the cu
 _Avoid_: Freeze, loop mode
 
 **Pause**:
-A break the presenters can start at any time: no song lands, the Pausa music plays instead of what was playing, and the projector and phones show a pause screen. When it ends, what was playing resumes. It's the second level of Hold (labelled "Pausa"): the sudden change of mood makes it clear the flow has stopped for a while, and soft music, not silence, shows it's on purpose.
-_Avoid_: Break, interval (for this)
+A pause in the show, started by holding the large Hold button ("Pausa"). It saves playback, prevents new landings and plays Background music. During play, a Check or a Celebration, the projector and phones show "Tornem de seguida". The Break countdown keeps running. Ending the Pause resumes what was playing.
+_Avoid_: Break, Background music (for the show action)
+
+**Silence all**:
+The emergency stop for all show audio ("Silenci absolut"). It clears saved playback. Starting music again takes a separate action.
+_Avoid_: Pause, mute (which suggests the music keeps playing)
 
 **Hold music**:
 The tracks that play in place of a round's song: a fail song after a failed Check, a victory track, a round's intro track. The game tracks play their Game loop; a track marked `{"repeat": true}` (the fail song «Directed by Robert B. Weide»; the Windows song is gone, D564) Repeats whole (D458). Nothing takes over a Hold or a Stay by itself, and there is no waiting tune (D318, D366).
