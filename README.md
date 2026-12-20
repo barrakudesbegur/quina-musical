@@ -6,6 +6,8 @@ Use it here: <https://quina.barrakudesbegur.org>
 
 Before working on this project, read [The event](docs/event.md) to understand who runs the night, how the game works and what can go wrong at the venue. Then read [How the Quina works](docs/how-the-quina-works.md) for a walkthrough of the software.
 
+Keep UI changes visually consistent with the game, including prototypes, drawers and popups. Compare them with the surrounding screen and the [shared design system](packages/ui/README.md). Reuse or extend its components, colors and typography, then check every affected placement in both themes and at the device sizes used during the show.
+
 ## Repository layout
 
 This year's app (2026) and last year's (2025) live side by side:
