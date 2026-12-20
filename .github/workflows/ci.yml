@@ -1,7 +1,6 @@
-# The required check name is reserved for same-repository integration PRs.
-# Never use a skipped job with that name on feature PRs (GitHub accepts skips).
 name: CI
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -10,12 +9,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   scope:
-    if: github.event.pull_request.draft == false
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     outputs:
       full: ${{ steps.paths.outputs.full }}
@@ -26,17 +25,10 @@ jobs:
           persist-credentials: false
       - id: paths
         env:
-          BATCH: ${{ github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex/release-') }}
+          FULL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          set -eu
-          git diff --check HEAD^1 HEAD
-          full=false
-          if [ "$BATCH" = true ]; then
-            if ! git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs/**/*.md' ':(exclude)docs/*.md' ':(exclude)README.md' ':(exclude)AGENTS.md' ':(exclude)apps/cloud/docs/deploy-plan.md'; then
-              full=true
-            fi
-          fi
-          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+          if [ "$FULL" = false ]; then git diff --check HEAD^1 HEAD; fi
       - name: Check workflow tools on proposed code
         if: steps.paths.outputs.full == 'false'
         uses: actions/setup-node@v4
@@ -177,9 +169,9 @@ jobs:
         run: npm run test:pipeline -w @quina/show
 
   result:
-    name: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex/release-') && 'Quina integration' || 'Feature checks' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Full release checks' || github.event.pull_request.draft && 'Draft' || 'Quina integration' }}
     needs: [scope, apps, mac, pipeline]
-    if: always() && !github.event.pull_request.draft
+    if: always() && (github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected check to succeed

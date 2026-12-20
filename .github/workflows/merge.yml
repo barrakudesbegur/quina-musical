@@ -1,0 +1,51 @@
+name: Merge reviewed revision
+run-name: '🤖 Merge #${{ inputs.pr }} at ${{ inputs.head }}'
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+      head:
+        description: Full revision authorised for this PR
+        required: true
+
+# Only run trusted main code. Never check out the PR with this token.
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Wait for protection and merge only the authorised commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          path="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          for _ in {1..220}; do
+            pr=$(gh api "$path")
+            jq -e --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .state == "open" and .draft == false and .base.ref == "main" and
+              .head.repo.full_name == $repo and .head.sha == $sha and
+              .auto_merge == null and all(.labels[]; .name != "blocked")
+            ' <<< "$pr" >/dev/null || { echo "PR changed or blocked. Check the reviewed revision."; exit 1; }
+            case "$(jq -r .mergeable_state <<< "$pr")" in
+              clean|unstable)
+                gh api --method PUT "$path/merge" -f sha="$HEAD_SHA" -f merge_method=merge \
+                  -f commit_title="🤖 Merge #$PR" -f commit_message="🤖 Integrate the reviewed revision $HEAD_SHA." |
+                  jq -e 'select(.merged == true) | .sha'
+                exit 0 ;;
+              behind|dirty|draft) echo "Update and review the branch first."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Still blocked. Check required jobs and unresolved conversations."
+          exit 1
