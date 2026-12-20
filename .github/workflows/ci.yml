@@ -1,24 +1,53 @@
-# Every test suite on each push to main and each pull request. No deploy, no secrets. The Mac app's job builds and
-# smoke-tests it signed ad hoc on a macOS runner (the signed, notarized release is mac-release.yml's).
-# The generated data (data/out, data/cache) and the songs are not in the repo: the suites that need them skip
-# themselves; the rest runs on what is committed (the repertoire manifests, the cards, synthetic songs in pytest).
-# Last year's site has its own workflow (deploy.yml).
+# The required check name is reserved for same-repository integration PRs.
+# Never use a skipped job with that name on feature PRs (GitHub accepts skips).
 name: CI
-
 on:
-  push:
-    branches: [main]
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
+  scope:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.paths.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: paths
+        env:
+          BATCH: ${{ github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex/release-') }}
+        run: |
+          set -eu
+          git diff --check HEAD^1 HEAD
+          full=false
+          if [ "$BATCH" = true ]; then
+            if ! git diff --quiet HEAD^1 HEAD -- . ':(exclude)docs/**/*.md' ':(exclude)docs/*.md' ':(exclude)README.md' ':(exclude)AGENTS.md' ':(exclude)apps/cloud/docs/deploy-plan.md'; then
+              full=true
+            fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+      - name: Check workflow tools on proposed code
+        if: steps.paths.outputs.full == 'false'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - if: steps.paths.outputs.full == 'false'
+        run: node --test "tools/git/*.test.ts"
+
   apps:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     name: Show, screens and cloud
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -64,6 +93,8 @@ jobs:
         run: npm run relay-audit
 
   mac:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     name: Mac app (tests, Swift, an ad hoc build and its smoke test)
     runs-on: macos-26
     timeout-minutes: 30
@@ -99,6 +130,8 @@ jobs:
         run: node apps/mac/tools/smoke.ts --app "$RUNNER_TEMP/app/Quina Musical.app"
 
   pipeline:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     name: Prep pipeline (pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -142,3 +175,21 @@ jobs:
           OMP_NUM_THREADS: "1"
           MKL_NUM_THREADS: "1"
         run: npm run test:pipeline -w @quina/show
+
+  result:
+    name: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex/release-') && 'Quina integration' || 'Feature checks' }}
+    needs: [scope, apps, mac, pipeline]
+    if: always() && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected check to succeed
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          FULL: ${{ needs.scope.outputs.full }}
+          RESULTS: ${{ needs.apps.result }} ${{ needs.mac.result }} ${{ needs.pipeline.result }}
+        run: |
+          test "$SCOPE" = success
+          case "$FULL:$RESULTS" in
+            'true:success success success'|'false:skipped skipped skipped') exit 0 ;;
+            *) exit 1 ;;
+          esac

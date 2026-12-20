@@ -412,7 +412,7 @@ The link's API host picks the environment (D449). D1 `quina-ordering` (EU) has m
   Offer them as one side-by-side screenshot page (memory: design questions as an image page).
 
 ## How to work here
-- **Gates before any push:** `npm run gate` (since 4 Dec: the show's, cloud's, tools', ordering's and Mac app's tests, the lint, pytest and the e2e side by side, about 250 s), plus `npm run test:e2e:ordering` (about 5 min, not in the gate or CI). Rebase on main first, and deploy only from the latest main: `QUINA_REPERTOIRE=2026 npm run deploy` in apps/cloud, from a worktree with a real `npm ci` install and data cloned in. Then run the deploy-plan checks, add the row, and check CI.
+- **Release checks.** Follow [the shared release procedure](../../../AGENTS.md) and include `npm run test:e2e:ordering` for ordering changes.
 - **Never run npm install or ci in a worktree whose node_modules are links.** It wrecked the shared install on 30 Nov.
 - **Test environments:**
   - the local comandes is `npm run comandes:mock` (`--stripe` for real sandbox payments through the logged-in Stripe CLI, whose logins last about 2 h);
