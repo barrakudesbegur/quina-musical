@@ -535,3 +535,27 @@ test('a short win or a test throw cannot turn down the next sound check', async 
     assert.ok(level(0.35) > -60 && level(2.2) < -85, 'stop cuts the current sample');
   }
 });
+
+test('sound check keeps the fail song silent for the full decoded cue, including a cold load', async () => {
+  for (const duration of [0.5, 2]) {
+    const ctx = new OfflineAudioContext(2, SR * 5, SR);
+    const graph = new AudioGraph(ctx, NODE_GRAPH);
+    const hold = new HoldMusic(graph, () => 0);
+    hold.tracks = [track('fail', 'error', sine(ctx, 330))];
+    graph.loadSamples = async () => {
+      await Promise.resolve();
+      graph.samples.set(FLOW.failureFanfare, { buffer: ctx.createBuffer(1, SR * duration, SR), normGain: 1 });
+    };
+    const core = {
+      ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, sets: { pausa: { stop() {} } },
+      soundCheck: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT,
+    } as unknown as EngineCore;
+    soundTest(core, { type: 'soundTest', kind: 'fail', songIds: [], parlemDb: 0 });
+    await new Promise(resolve => setImmediate(resolve));
+    const end = 0.1 + duration;
+    assert.equal(hold.voice?.startAt, end);
+    const audio = channelsOf(await ctx.startRendering());
+    assert.ok(rmsOf(audio, 0, Math.floor(end * SR)) < 1e-6);
+    assert.ok(rmsOf(audio, Math.floor((end + 1) * SR), SR * 4) > 0.001);
+  }
+});
