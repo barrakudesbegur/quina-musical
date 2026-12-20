@@ -70,8 +70,8 @@ export const ANNOUNCE = {
   } satisfies Record<AnnounceMin, string>,
 } as const;
 
-/** At Quina 1's intro, the panel's two views: how to play first, as they say it on stage. */
-export const FIRST_INTRO = { label: 'Què es veu', play: 'Com es juga', prizes: 'Premis' } as const;
+/** At Quina 1's intro, the panel's views: how to play first, as they say it on stage. */
+export const FIRST_INTRO = { label: 'Què es veu', play: 'Com es juga', thanks: 'Gràcies', prizes: 'Premis' } as const;
 
 /** At the doors, the panel's two views. */
 export const DOORS = { label: 'Què es veu', announce: ANNOUNCE.title, prizes: FIRST_INTRO.prizes } as const;

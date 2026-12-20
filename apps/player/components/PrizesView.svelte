@@ -12,6 +12,7 @@
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import TitleRule from '../../../packages/ui/components/TitleRule.svelte';
+  import SponsorList from '../../../packages/ui/components/SponsorList.svelte';
   import PlayerSponsors from './PlayerSponsors.svelte';
   import StickerIcon from '../../../packages/ui/icons/StickerIcon.svelte';
   import { roundPagerTitle } from '../../../packages/ui/plan.ts';
@@ -96,6 +97,12 @@
           {#each page.lines as line (line.kind)}
             <PrizeBundle {line} mine={app.data.cards} />
           {/each}
+          {#if page.financialSponsors.length}
+            <div class="prizes__sponsors">
+              <TitleRule class="prizes__sponsors-title" label={S.prizesSupport} />
+              <SponsorList sponsors={page.financialSponsors} label={S.prizesSupport} />
+            </div>
+          {/if}
         {/if}
       </div>
     {/key}

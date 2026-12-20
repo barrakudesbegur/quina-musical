@@ -1,19 +1,42 @@
+import type { GamePlan, Sponsor } from '@quina/protocol';
+
 // Sponsor acknowledgements by edition and play order. Keep the v3 plan readable by
 // already installed Macs, which reject unknown fields. Prize donors come from the plan.
 // Source: Premis paneres, 19 Dec (second export). Desgraciat is played after Quina 5.
-// La Palma appears in panera 8 without an item. Thank them without promising a prize.
-export const editionThanks: Readonly<Record<string, Readonly<Record<number, readonly string[]>>>> = {
+// Only the numeric contributions in Col·laboradors qualify for the opening financial thanks.
+// These assignments are explicit because a phone can't infer who donated money from partly hidden prizes.
+const cash2026 = {
+  1: ['croack', 'villas-begur'],
+  2: ['brava-social-media', 'cales-begur'],
+  3: ['ivan-gastronomic', 'ricard-cuadrado'],
+  4: ['garatge-mediterra'],
+  6: ['pintures-vicens-costa', 'eva-oller'],
+  7: ['do2', 'finestres-reylo'],
+  8: ['installacions-poch', 'construccions-bolivar'],
+  9: ['domus', 'la-bionda'],
+  10: ['fusteria-pascual', 'recutrans'],
+  11: ['la-havana', 'casa-begur'],
+  12: ['p-martin-llamas', 'carles-ponsati'],
+} as const;
+
+type Assignments = Readonly<Record<string, Readonly<Record<number, readonly string[]>>>>;
+const contributions: Assignments = { '26': cash2026 };
+
+// Keep the existing general thanks for the council and for La Palma (no item specified).
+export const editionThanks: typeof contributions = {
+  ...contributions,
   '26': {
-    1: ['croack', 'villas-begur'],
-    2: ['brava-social-media', 'cales-begur'],
-    3: ['ivan-gastronomic', 'ricard-cuadrado'],
-    4: ['garatge-mediterra'],
-    6: ['pintures-vicens-costa', 'eva-oller'],
-    7: ['do2', 'finestres-reylo'],
-    8: ['installacions-poch', 'construccions-bolivar'],
-    9: ['domus', 'la-bionda', 'la-palma'],
-    10: ['fusteria-pascual', 'recutrans'],
-    11: ['la-havana', 'casa-begur'],
-    12: ['p-martin-llamas', 'carles-ponsati'],
+    ...cash2026,
+    5: ['ajuntament-begur'],
+    9: [...cash2026[9], 'la-palma'],
   },
 };
+
+/** Confirmed financial sponsors in play order, for one basket or the whole opening. */
+export function financialSponsors(plan: Pick<GamePlan, 'edition' | 'sponsors'> | null, round?: number): Sponsor[] {
+  const groups = plan && contributions[plan.edition];
+  if (!plan || !groups) return [];
+  const ids = round === undefined ? Object.values(groups).flat() : groups[round] ?? [];
+  const byId = new Map(plan.sponsors.map((s) => [s.id, s]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}

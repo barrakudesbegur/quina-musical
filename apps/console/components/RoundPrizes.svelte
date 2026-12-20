@@ -14,8 +14,9 @@
   import { roundAt } from '../../../packages/ui/plan.ts';
   import { S } from '../strings.ts';
   import PrizeList from './PrizeList.svelte';
+  import OpeningThanks from './OpeningThanks.svelte';
   import SayNow from './SayNow.svelte';
-  import { thanksIn, turnTo } from '../logic/night-script.ts';
+  import { turnTo } from '../logic/night-script.ts';
   import { FIRST_INTRO, turnCard } from '../script-text.ts';
   import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import Icon from './Icon.svelte';
@@ -27,9 +28,9 @@
   const model = getConsole();
   const uid = $props.id();
   const intro = $derived(model.show.flow.scene === 'roundStart');
-  /** Round 1's intro: how to play, then its prizes, one at a time. */
+  /** Round 1's intro: how to play, financial sponsors, then its prizes. */
   const first = $derived(intro && round === 1);
-  let view = $state<'play' | 'prizes'>('play');
+  let view = $state<'play' | 'thanks' | 'prizes'>('play');
   const turned = $derived(intro ? turnTo(model.nightFacts, model.plan, round) : null);
 </script>
 
@@ -41,14 +42,19 @@
       semantics="tabs"
       idPrefix="{uid}-view"
       label={FIRST_INTRO.label}
-      options={[{ id: 'play', label: FIRST_INTRO.play, icon: 'mic' }, { id: 'prizes', label: FIRST_INTRO.prizes, icon: 'gift' }]}
+      options={model.openingThanks.length
+        ? [{ id: 'play', label: FIRST_INTRO.play }, { id: 'thanks', label: FIRST_INTRO.thanks }, { id: 'prizes', label: FIRST_INTRO.prizes }]
+        : [{ id: 'play', label: FIRST_INTRO.play, icon: 'mic' }, { id: 'prizes', label: FIRST_INTRO.prizes, icon: 'gift' }]}
       value={view}
       onchange={(id) => (view = id)}
     />
   {/if}
-  <div class="read-out" role={first ? 'tabpanel' : undefined} aria-labelledby={first ? `${uid}-view-${view}` : undefined} data-moment={intro ? 'intro' : 'break'}>
-    {#if !intro || (first && view === 'play')}<SayNow />{/if}
-    {#if !first || view === 'prizes'}<PrizeList {round} thanks={intro ? thanksIn(model.plan, round) : []} />{/if}
-    {#if intro && !first}<SayNow />{/if}
-  </div>
+  {#key first ? view : round}
+    <div class="read-out" role={first ? 'tabpanel' : undefined} aria-labelledby={first ? `${uid}-view-${view}` : undefined} data-moment={intro ? 'intro' : 'break'}>
+      {#if !intro || (first && view === 'play')}<SayNow />{/if}
+      {#if first && view === 'thanks'}<OpeningThanks names={model.openingThanks} />{/if}
+      {#if !first || view === 'prizes'}<PrizeList {round} />{/if}
+      {#if intro && !first}<SayNow />{/if}
+    </div>
+  {/key}
 </section>

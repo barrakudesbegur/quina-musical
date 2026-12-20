@@ -192,10 +192,10 @@
   text-wrap: pretty;
 }
 
-/* Let a hamper use the full row below its giver. With larger text the list falls back to one column. */
+/* Equal columns on full rows. Let a lone final item use the whole row. */
 .prize-bundle__contents {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
   margin: var(--space-2) 0 0;
   padding: var(--space-3);
@@ -208,6 +208,8 @@
 }
 
 .prize-bundle__contents > li {
+  flex: 1 1 8.4em; /* 9.5em including the bullet */
+  min-width: 0;
   margin-inline-start: 1.1em;
   list-style: disc;
 }

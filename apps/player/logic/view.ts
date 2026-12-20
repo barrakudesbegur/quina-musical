@@ -1,8 +1,9 @@
 // What the screens show, derived from the public state, the player's cards and the printed catalogue. Pure, so
 // the Svelte components stay thin and the rules are tested in node.
 import { cardFace, type Catalog, type CatalogCard } from '../../../packages/ui/data/catalog.ts';
+import { financialSponsors } from '../../../packages/ui/edition-thanks.ts';
 import { cardTypeLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
-import { breakMinutes, checkGamePlan, publicPlan, roundCardType, roundTitle, splitBundle, type Prize, type PublicPlan, type SchedulePlan } from '../../../packages/ui/plan.ts';
+import { breakMinutes, checkGamePlan, publicPlan, roundCardType, roundTitle, splitBundle, type Prize, type PublicPlan, type SchedulePlan, type Sponsor } from '../../../packages/ui/plan.ts';
 import { cardMarks, cardsForRound, type CardMarks, type PlayerCard } from '../../../packages/rules/marks.ts';
 import { standOf, type CardStand } from './desgraciat.ts';
 import { remainingSongs } from './remaining.ts';
@@ -236,6 +237,7 @@ export interface PrizeRound {
    */
   lockedUntil: PrizeLock | null;
   lines: PrizeLine[];
+  financialSponsors: Sponsor[];
 }
 
 /** Until when a locked round's prizes stay hidden: its intro, or the presenters' reveal (PrizeRound.lockedUntil). */
@@ -270,7 +272,10 @@ export function prizeRounds(plan: PublicPlan | null, state: PublicState | null, 
       };
       const line = (kind: PublicWinKind): PrizeLine => {
         // The Desgraciat round's last card standing wins its `bingo` bundle (ui/plan.ts prizeBundleOf).
-        const bundle = (kind === 'line' ? planned?.line : planned?.bingo) ?? [];
+        // Keep later additions ahead of the Christmas hamper, preserving every other prize's order.
+        const bundle = kind === 'line' ? planned?.line ?? [] : (planned?.bingo ?? []).toSorted(
+          (a, b) => Number(a.title === 'Lot de Nadal') - Number(b.title === 'Lot de Nadal'),
+        );
         const { headline, others } = splitBundle(bundle);
         const cardIds = winners.filter((w) => w.round === number && w.kind === kind).flatMap((w) => w.cardIds);
         return { kind, headline: headline.map(item), others: others.map(item), items: bundle.map(item), won: cardIds.length > 0, ownCardIds: cardIds.filter((id) => ownIds.includes(id)) };
@@ -280,7 +285,7 @@ export function prizeRounds(plan: PublicPlan | null, state: PublicState | null, 
       const kind = played?.kind ?? planned?.kind ?? 'normal';
       // The Desgraciat round has one bundle, the last card standing's (the plan keeps it as its `bingo`), and no Line.
       const lines = kind === 'desgraciat' ? [line('standing')] : [line('line'), line('bingo')];
-      return { number, kind, state: roundState, lockedUntil, lines };
+      return { number, kind, state: roundState, lockedUntil, lines, financialSponsors: planned?.revealed ? financialSponsors(plan, number) : [] };
     });
 }
 

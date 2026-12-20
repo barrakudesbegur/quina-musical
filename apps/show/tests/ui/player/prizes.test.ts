@@ -1,5 +1,7 @@
 // The Premis drawer (D244): which round it opens on, the selector's steps, a bundle's parts (P2), the sponsors' logos
 // on the prizes, and the demo's made-up logos.
+import { readFileSync } from 'node:fs';
+import { financialSponsors } from '../../../../../packages/ui/edition-thanks.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyPublicState, type PublicState } from '../../../../player/feed/public.ts';
@@ -8,7 +10,7 @@ import { prizeContents, prizesStartRound, stepRound } from '../../../../player/l
 import { prizeBadge } from '../../../../../packages/ui/components/sticker-zoom.ts';
 import { CLUB_SPONSOR_ID, planOf, prizeRounds, viewPlan } from '../../../../player/logic/view.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
-import { publicPlan } from '../../../../../packages/ui/plan.ts';
+import { checkGamePlan, publicPlan } from '../../../../../packages/ui/plan.ts';
 import { S } from '../../../../player/strings.ts';
 
 test('itemised prize details keep their order and quantities, prose stays intact', () => {
@@ -96,4 +98,30 @@ test('a feed without dressPlan hands the view planOf\'s plan as it is (the cloud
   const state = playing({ plan: PUBLIC } as Partial<PublicState>);
   assert.deepEqual(viewPlan(state, {}), planOf(state));
   assert.equal(viewPlan(playing(), {}), null);
+});
+
+test('the 2026 opening names exactly the financial sponsors of the revealed baskets', () => {
+  const checked = checkGamePlan(JSON.parse(readFileSync(new URL('../../../../../data/editions/2026.plan.json', import.meta.url), 'utf8')));
+  assert.ok(checked.ok);
+  const plan = checked.plan;
+  const opening = financialSponsors(plan).map((s) => s.id);
+  assert.equal(new Set(opening).size, 21);
+  assert.ok(!opening.includes('la-palma') && !opening.includes('ajuntament-begur'));
+  const all = plan.rounds.flatMap(({ number, bingo }) => {
+    assert.equal(bingo.at(-1)?.title, 'Lot de Nadal');
+    const pages = prizeRounds(planOf(playing({ plan: publicPlan(plan, [number]) })), null);
+    assert.ok(pages.every((p) => p.number === number || !p.financialSponsors.length));
+    return pages.flatMap((p) => p.financialSponsors.map((s) => s.id));
+  });
+  assert.deepEqual(all, opening);
+  assert.deepEqual(financialSponsors(plan, 6).map((s) => s.id), ['pintures-vicens-costa', 'eva-oller']);
+  assert.deepEqual(financialSponsors(plan, 9).map((s) => s.id), ['domus', 'la-bionda']);
+});
+
+test('a later addition stays ahead of the Christmas hamper without mutating the plan', () => {
+  const plan = structuredClone(PUBLIC);
+  const prizes = plan.rounds[2]!.bingo!;
+  prizes.push({ ...prizes[0]!, title: 'Nou premi' });
+  assert.deepEqual(prizeRounds(plan, null)[2]!.lines[1]!.items.slice(-2).map((p) => p.title), ['Nou premi', 'Lot de Nadal']);
+  assert.equal(prizes.at(-1)?.title, 'Nou premi');
 });

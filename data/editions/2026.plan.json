@@ -432,16 +432,16 @@
           "headline": false
         },
         {
-          "title": "Lot de Nadal",
-          "detail": "Xocolata · Panettone · Torró · Neules · 2 ampolles de vi · Cava · Taronges · 1 paquet d’arròs · Tomàquet · Fuet · Samarreta de Barrakudes",
-          "sponsorId": null,
+          "title": "Tractament",
+          "detail": null,
+          "sponsorId": "sals-de-mar",
           "image": null,
           "headline": false
         },
         {
-          "title": "Tractament",
-          "detail": null,
-          "sponsorId": "sals-de-mar",
+          "title": "Lot de Nadal",
+          "detail": "Xocolata · Panettone · Torró · Neules · 2 ampolles de vi · Cava · Taronges · 1 paquet d’arròs · Tomàquet · Fuet · Samarreta de Barrakudes",
+          "sponsorId": null,
           "image": null,
           "headline": false
         }
@@ -511,7 +511,7 @@
           "headline": false
         },
         {
-          "title": "3 vals de copa",
+          "title": "3 copes",
           "detail": null,
           "sponsorId": "la-lluna",
           "image": null,
@@ -692,16 +692,16 @@
           "headline": false
         },
         {
-          "title": "Lot de Nadal",
-          "detail": "Xocolata · Panettone · Torró · Neules · 2 ampolles de vi · Cava · Taronges · 1 paquet d’arròs · Tomàquet · Fuet · Samarreta de Barrakudes",
-          "sponsorId": null,
+          "title": "Sessió capil·lar",
+          "detail": null,
+          "sponsorId": "perruqueria-styl",
           "image": null,
           "headline": false
         },
         {
-          "title": "Sessió capil·lar",
-          "detail": null,
-          "sponsorId": "perruqueria-styl",
+          "title": "Lot de Nadal",
+          "detail": "Xocolata · Panettone · Torró · Neules · 2 ampolles de vi · Cava · Taronges · 1 paquet d’arròs · Tomàquet · Fuet · Samarreta de Barrakudes",
+          "sponsorId": null,
           "image": null,
           "headline": false
         }
@@ -723,7 +723,7 @@
       ],
       "bingo": [
         {
-          "title": "Fregidora d'aire",
+          "title": "Airfryer",
           "detail": null,
           "sponsorId": null,
           "image": null,
@@ -932,7 +932,7 @@
           "headline": false
         },
         {
-          "title": "Botes i 1 complement",
+          "title": "Botes i complement",
           "detail": null,
           "sponsorId": "begu-u",
           "image": null,
@@ -1019,7 +1019,7 @@
           "headline": false
         },
         {
-          "title": "Bossa Pou Nou i 40 € de descompte",
+          "title": "40 € de descompte i Tote bag",
           "detail": null,
           "sponsorId": "abril",
           "image": null,

@@ -6,6 +6,7 @@
 // the console.
 import { noticeSetMessage, outOfPlayOf, roundCardType, roundSide, type CommandFields, type CommandRejected, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
 import { createShow, type ShowStore } from '../../packages/ui/client/show.svelte.ts';
+import { financialSponsors } from '../../packages/ui/edition-thanks.ts';
 import { nightFacts } from './logic/night-script.ts';
 import { loadCatalog, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { padCatalog } from '../../packages/ui/components/number-pad.ts';
@@ -138,6 +139,7 @@ export class ConsoleModel {
   plan = $state.raw<GamePlan | null>(null);
   catalog = $state.raw<Catalog | null>(null);
   /** What the presenters' script takes from the plan, the cards' sides by the names printed on them. */
+  readonly openingThanks = $derived(financialSponsors(this.plan).map((s) => s.name));
   readonly nightFacts = $derived(nightFacts(this.plan, this.catalog?.cardTypes ?? []));
   theme = $state<Theme>(DEFAULT_THEME);
   toasts = $state.raw<readonly Toast[]>([]);

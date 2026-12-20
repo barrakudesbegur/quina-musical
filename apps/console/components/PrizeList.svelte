@@ -9,13 +9,15 @@
 <script lang="ts">
   import { getConsole } from '../context.ts';
   import { roundAt } from '../../../packages/ui/plan.ts';
+  import { thanksIn } from '../logic/night-script.ts';
   import { roundPrizes } from '../logic/show-data.ts';
   import { S } from '../strings.ts';
   import Names from './Names.svelte';
 
-  let { round, thanks = [] }: { round: number; thanks?: readonly string[] } = $props();
+  let { round }: { round: number } = $props();
 
   const model = getConsole();
+  const thanks = $derived(thanksIn(model.plan, round));
   const result = $derived(roundPrizes(model.plan, round));
 </script>
 
@@ -45,7 +47,10 @@
       {/each}
     </table>
     {#if thanks.length}
-      <p class="prize-list__thanks"><strong>{S.prizes.thanks}</strong> <Names names={thanks} /></p>
+      <section class="prize-list__thanks">
+        <h3>{S.prizes.thanks}</h3>
+        <Names names={thanks} />
+      </section>
     {/if}
   </div>
 {/if}

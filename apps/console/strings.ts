@@ -717,7 +717,8 @@ export const S = {
     /** Who gives a prize no sponsor gave: the club (the phones' Premis says it so too). */
     club: 'Barrakudes',
     /** Before the money-only sponsors to thank with a round's prizes. */
-    thanks: 'Agraïu també:',
+    thanks: 'Agraïu també',
+    openingThanks: 'Agraïu el suport econòmic a l’associació',
     none: 'Sense premi',
     noPlan: "Encara no hi ha pla de la nit: deseu-lo des de l'Admin.",
     /** With the round's name (plan.ts roundTitle). */

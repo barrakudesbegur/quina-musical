@@ -19,6 +19,7 @@
   import { partNow, thanksFor, type ScriptPart } from '../logic/night-script.ts';
   import { ANNOUNCE, SCRIPT, scriptBlocks } from '../script-text.ts';
   import Announcements from './Announcements.svelte';
+  import OpeningThanks from './OpeningThanks.svelte';
   import Names from './Names.svelte';
   import ScriptLines from './ScriptLines.svelte';
 
@@ -70,11 +71,12 @@
             {#if thanks && c === (id === 'end' ? 0 : 1)}
               <section class="script__block">
                 <h2 class="script__title">{SCRIPT.thanks(roundTitle(thanks.round, model.plan))}</h2>
-                <p class="script__thanks"><Names names={thanks.names} /></p>
+                <Names names={thanks.names} />
               </section>
             {/if}
           </div>
         {/each}
+        {#if id === 'welcome'}<OpeningThanks names={model.openingThanks} />{/if}
       </div>
     {/snippet}
   </Tabs>

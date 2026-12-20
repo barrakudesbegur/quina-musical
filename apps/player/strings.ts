@@ -258,6 +258,7 @@ export const S = {
     }
   },
   /** Above the night's sponsors on a locked round's page. */
+  prizesSupport: 'Amb el suport econòmic de',
   prizesSponsors: 'Col·laboren aquesta nit',
 
   // Horari (first called "Programa")

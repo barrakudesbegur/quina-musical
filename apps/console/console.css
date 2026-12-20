@@ -2194,7 +2194,10 @@
   text-wrap: pretty;
 }
 
-.prize-list__thanks strong {
+.prize-list__thanks h3 {
+  margin: 0 0 var(--space-1);
+  border-bottom: 5px solid var(--color-title);
+  font-size: inherit;
   color: var(--color-title);
   font-weight: 900;
 }
@@ -5307,15 +5310,30 @@ kbd {
   white-space: nowrap;
 }
 
-.script__thanks {
+.sponsor-names {
+  display: grid;
   margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 800;
+}
+
+.sponsor-names li {
+  padding-block: var(--space-1);
+  border-bottom: var(--line-width-thin) solid var(--color-track);
+  overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 
-/* A name to read out stays whole unless it's wider than its column (Names) */
-.names__one {
-  display: inline-block;
-  max-width: 100%;
+.opening-thanks {
+  grid-column: 1 / -1;
+  font-size: var(--read-size, inherit);
+  line-height: 1.25;
+}
+
+.opening-thanks .sponsor-names {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+  column-gap: var(--space-4);
 }
 
 /* One column, as on a phone: the panel scrolls */
