@@ -136,7 +136,7 @@ export const CELEBRATION_MUSIC = [...CELEBRATION_CHOICES, 'holdMusic'] as const;
 export type CelebrationMusic = (typeof CELEBRATION_MUSIC)[number];
 /** Where the Phase comes from: the cards in play, the presenters' override, or neither (no valid cards in play for the
  * round: the Phase stays early and the Heat is null, D335). */
-export type PhaseSource = 'cards' | 'none' | 'override';
+export type PhaseSource = 'cards' | 'none';
 
 /**
  * Transition vocabulary, as it appears in `transition.scheduled` and the state's `history`. R*: the first
@@ -351,10 +351,10 @@ export function knownVolumes(volumes: Readonly<Record<string, unknown>>): Partia
 }
 
 /** Every slider's starting percent. `songsParlem` is today's Parlem duck (−14 dB) on the curve below; `throws` (the
- * throws and the corn-seed storm, one slider: D159) starts noticeably louder than the songs, +6 dB (D158, by ear). */
+ * throws and the corn-seed storm, one slider: D159) starts noticeably louder than the songs, about +5.85 dB (D158, by ear). */
 export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze({
   master: 100, songs: 100, songsParlem: 45, djFx: 100, padFx: 100, ticks: 100, check: 100, holdMusic: 100, win: 100,
-  fail: 100, finalLap: 100, intros: 100, breaks: 100, pausa: 100, throws: 141, doors: 100, end: 100, chime: 100,
+  fail: 100, finalLap: 100, intros: 100, breaks: 100, pausa: 100, throws: 140, doors: 100, end: 100, chime: 100,
 });
 
 /** A held drum roll lands with a hit when let go after this long, else it fades out (D203; tuned by ear, U13). */
@@ -380,6 +380,6 @@ export const VOLUME_MAX: Readonly<Volumes> = Object.freeze(
 
 /**
  * A slider's percent as decibels against its 100%: an audio taper, gain = (percent / 100)², so 50% is −12 dB,
- * 25% −24 dB, 10% −40 dB, 119% +3 dB, 141% +6 dB, 150% +7 dB; 0% is silence (−Infinity).
+ * 25% −24 dB, 10% −40 dB, 119% +3 dB, 140% +5.85 dB, 150% +7 dB; 0% is silence (−Infinity).
  */
 export const volumeDb = (percent: number): number => (percent <= 0 ? -Infinity : 40 * Math.log10(percent / 100));

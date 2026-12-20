@@ -10,6 +10,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import Icon from '../icons/Icon.svelte';
   import IconButton from './IconButton.svelte';
+  import { fitToast } from './fit-feedback.ts';
   import type { IconName, ToastColor } from './types.ts';
   import './toast.css';
 
@@ -47,7 +48,7 @@
   {:else if icon}
     <span class="toast__lead" aria-hidden="true"><Icon name={icon} alone /></span>
   {/if}
-  <div class="toast__body">
+  <div class="toast__body" {@attach (node) => fitToast(node, text, detail)}>
     <p class="toast__text">{text}</p>
     {#if detail}<p class="toast__detail">{detail}</p>{/if}
   </div>

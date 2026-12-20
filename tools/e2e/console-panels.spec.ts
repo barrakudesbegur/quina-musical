@@ -288,3 +288,35 @@ test('Cerca keeps all twelve card positions visible in Dempeus and regular round
     }
   } finally { await relay.stop(); }
 });
+
+test('the Desgraciat winner gets a Quina and phone picker dismissal leaves settings alone', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(relay.url + '/console/?demo=celebrationStanding');
+    await page.locator('.open-prizes').press('Enter');
+    const drawer = page.locator('#show-winners');
+    await expect(drawer.locator('.sheet-grip')).toBeFocused();
+    const row = drawer.locator('.record').first();
+    await expect(row.locator('.round-mark')).toHaveAttribute('data-kind', 'desgraciat');
+    await expect(row.locator('.prize-kind')).toHaveText('Quina');
+    await expect(drawer.locator('.round-info')).toContainText('Quina del Desgraciat');
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(relay.url + '/console/?demo=afterMusic');
+    await page.locator('.header__menu').click();
+    await page.locator('.phone-jumps button').last().click();
+    const theme = page.locator('.console');
+    const before = await theme.getAttribute('data-theme');
+    await page.locator('.fxkey').first().click();
+    await expect(page.locator('.fx-pop:popover-open')).toBeVisible();
+    const target = await page.locator('.theme-options button').last().boundingBox();
+    if (!target) throw new Error('theme controls missing');
+    await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+    await expect(page.locator('.fx-pop:popover-open')).toHaveCount(0);
+    expect(await theme.getAttribute('data-theme')).toBe(before);
+  } finally {
+    await relay.stop();
+  }
+});

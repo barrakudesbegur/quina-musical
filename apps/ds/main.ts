@@ -23,6 +23,7 @@ else if (density === 'projector') {
 } else {
   await import('../console/theme.css');
   await import('../console/console.css');
+  await import('../console/menu.css');
 }
 
 const target = document.getElementById('app');

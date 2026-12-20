@@ -23,14 +23,12 @@ import {
   REVIEW_OUTCOMES,
   VOLUME_KEYS,
   VOLUME_MAX,
-  isPhaseName,
-  type PhaseName,
   type ProtocolVersion,
   type VolumeKey,
 } from './vocabulary.ts';
 
 /** `integers`: a list of integers, each within `min`–`max`, 1 to `maxItems` long, no repeats. */
-export type FieldType = 'string' | 'number' | 'boolean' | 'phase' | 'integer' | 'integers';
+export type FieldType = 'string' | 'number' | 'boolean' | 'integer' | 'integers';
 export interface FieldSpec {
   readonly type: FieldType;
   readonly optional?: boolean;
@@ -104,7 +102,6 @@ export const COMMANDS = Object.freeze({
   },
   setGame: {
     autoAdvance: { type: 'boolean', optional: true },
-    phaseOverride: { type: 'phase', optional: true, nullable: true },
     /** The remote's shake gesture on or off (D148), the same on every console. The engine only keeps it. */
     remoteShake: { type: 'boolean', optional: true },
     checkTalkAuto: { type: 'boolean', optional: true },
@@ -298,6 +295,7 @@ export const COMMANDS = Object.freeze({
   reviewEnd: { claimId: { type: 'string', maxLength: 40 }, outcome: { type: 'string', oneOf: REVIEW_OUTCOMES } },
   /** Set or edit a Winner's name and notes (PRIVATE), at any time. An empty string clears one. */
   winnerInfo: {
+    delivered: { type: 'boolean', optional: true },
     claimId: { type: 'string', maxLength: 40 },
     name: { type: 'string', optional: true, allowEmpty: true, maxLength: 80 },
     notes: { type: 'string', optional: true, allowEmpty: true, maxLength: 500 },
@@ -400,9 +398,7 @@ type ValueOf<F extends FieldSpec> = F extends { oneOf: readonly (infer O)[] }
     ? boolean
     : F['type'] extends 'number' | 'integer'
       ? number
-      : F['type'] extends 'phase'
-        ? PhaseName
-        : string;
+      : string;
 type FieldValue<F extends FieldSpec> = F extends { nullable: true } ? ValueOf<F> | null : ValueOf<F>;
 type OptionalKeys<S> = { [K in keyof S]: S[K] extends { optional: true } ? K : never }[keyof S];
 type RequiredKeys<S> = Exclude<keyof S, OptionalKeys<S>>;
@@ -517,8 +513,6 @@ function fieldError(key: string, field: FieldSpec, value: unknown): string | nul
       if (field.maxLength != null && value.length > field.maxLength) return `${key} is too long`;
       if (field.pattern && !field.pattern.test(value)) return `${key} has the wrong format`;
       return field.oneOf && !field.oneOf.includes(value) ? `${key} must be one of ${field.oneOf.join(', ')}` : null;
-    case 'phase':
-      return isPhaseName(value) ? null : `${key} must be a phase name`;
     case 'integers': {
       if (!Array.isArray(value) || !value.length) return `${key} must be a non-empty list of integers`;
       if (field.maxItems != null && value.length > field.maxItems) return `${key} has more than ${field.maxItems} items`;

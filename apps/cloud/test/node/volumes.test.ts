@@ -1,8 +1,8 @@
 // The volume sliders a fresh Game starts with (D139): the journal's newest go into the plan; nothing else moves them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { GamePlan } from '@quina/protocol';
-import { journalledVolumes, keepingVolumes, withVolumes } from '../../src/domain/volumes.ts';
+import { VOLUME_DEFAULTS, type GamePlan } from '@quina/protocol';
+import { journalledVolumes, keepingVolumes, refreshFactoryMix, withVolumes } from '../../src/domain/volumes.ts';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import { PLAN } from '../support/plan.ts';
 
@@ -40,4 +40,15 @@ test("a plan saved from Admin or the laptop keeps the cloud's volumes: only the 
   assert.deepEqual(keepingVolumes({ ...PLAN, title: 'Nou' }, current).volumes, { master: 80 }, 'an editor that drops the field loses nothing');
   assert.equal('volumes' in keepingVolumes({ ...PLAN, volumes: { master: 20 } }, PLAN), false, 'none in the cloud: none');
   assert.equal('volumes' in keepingVolumes({ ...PLAN, volumes: { master: 20 } }, null), false, 'no plan yet: none');
+});
+
+test('refresh only the untouched factory mix on the reviewed edition, once', () => {
+  const version = 1797731339349;
+  const original = { ...PLAN, volumes: { ...VOLUME_DEFAULTS, throws: 141 } };
+  const migrated = refreshFactoryMix('26', version, original);
+  assert.deepEqual(migrated, { ...original, volumes: { ...original.volumes, throws: 140 } });
+  assert.equal(refreshFactoryMix('26', version, migrated), null);
+  assert.equal(refreshFactoryMix('26', version + 1, original), null);
+  assert.equal(refreshFactoryMix('27', version, original), null);
+  assert.equal(refreshFactoryMix('26', version, { ...original, volumes: { ...original.volumes, songs: 99 } }), null);
 });

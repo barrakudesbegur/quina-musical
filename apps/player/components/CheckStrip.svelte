@@ -2,7 +2,7 @@
   // The Check's ribbon (ANIMATIONS.md `check`; D315, D316, D334, D340): one generic ribbon, the same on every phone,
   // under the drum and never over it. AraHome places it in the drum's box, so it rides with the drum's collapse and
   // sticks under the strip. Plain words on the left, the card's number on the right: «Comprovant», then «Línia
-  // incorrecta!» (red), «Línia correcta!», «Quina correcta!» or «Tenim desgraciat!» (green); how long each stays is
+  // incorrecta!» (red), «Línia correcta!», «Quina correcta!» or «Quina correcta!» (green); how long each stays is
   // logic/ribbon.ts's. Its face lines up with the boxes above and below it; the tails hang outside them (player.css).
   import type { PlayerApp } from '../model.svelte.ts';
   import { S } from '../strings.ts';

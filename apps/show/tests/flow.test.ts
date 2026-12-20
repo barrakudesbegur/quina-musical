@@ -345,6 +345,15 @@ test('a whole round: Line claimed, revealed press by press, cued and celebrated;
   // A Winner's name and notes (PRIVATE), journaled.
   const noted = h.send('winnerInfo', { claimId: 'cl-1', name: ' Maria ', notes: 'Fila 3' });
   assert.deepEqual(journalOf(noted).map((e) => e.kind === 'winner.noted' && [e.name, e.notes]), [['Maria', 'Fila 3']]);
+  const handoff = h.send('winnerInfo', { claimId: 'cl-1', delivered: true });
+  const marked = h.show.winners[0].deliveredAtMs;
+  assert.equal(marked, h.show.env.nowMs());
+  assert.deepEqual(journalOf(handoff).map((e) => e.kind === 'winner.noted' && e.deliveredAtMs), [marked]);
+  h.send('winnerInfo', { claimId: 'cl-1', delivered: true });
+  assert.equal(h.show.winners[0].deliveredAtMs, marked);
+  h.send('winnerInfo', { claimId: 'cl-1', delivered: false });
+  assert.equal(h.show.winners[0].deliveredAtMs, null);
+  assert.equal(h.show.winners[0].name, 'Maria');
   assert.deepEqual(rejected(h.send('winnerInfo', { claimId: 'cl-9', name: 'x' })), ['unknownClaim']);
 
   // Next: back to the round; the Celebration's music gives way to the build.

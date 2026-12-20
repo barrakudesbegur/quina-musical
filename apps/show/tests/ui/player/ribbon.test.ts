@@ -37,10 +37,10 @@ function walk(steps: [PublicState, number][]): (Ribbon | null)[] {
 }
 const shown = (r: Ribbon | null) => r && [r.result, r.kind, r.cardId];
 
-test('the words: «Comprovant», then «… incorrecta!» or «… correcta!», «Tenim desgraciat!»; the number apart', () => {
+test('the words: «Comprovant», then «… incorrecta!» or «… correcta!», «Quina correcta!»; the number apart', () => {
   assert.equal(S.checking, 'Comprovant');
   assert.deepEqual(S.checkInvalid, { line: 'Línia incorrecta!', bingo: 'Quina incorrecta!', standing: 'Quina incorrecta!' });
-  assert.deepEqual(S.checkValid, { line: 'Línia correcta!', bingo: 'Quina correcta!', standing: 'Tenim desgraciat!' });
+  assert.deepEqual(S.checkValid, { line: 'Línia correcta!', bingo: 'Quina correcta!', standing: 'Quina correcta!' });
   assert.equal(S.cardNumber(332), '#332');
 });
 
@@ -133,7 +133,7 @@ test('a correct Quina: green until the screen changes (the Break, a round\'s int
   }
 });
 
-test("the Desgraciat's end: green «Tenim desgraciat!» until the screen changes, the same on every phone", () => {
+test("the Desgraciat's end: green «Quina correcta!» until the screen changes, the same on every phone", () => {
   const rounds = [round(3, 'desgraciat')];
   const steps = walk([
     [at({ rounds, ...check('valid', 'standing', 57) }), T],

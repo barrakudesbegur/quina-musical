@@ -13,6 +13,7 @@
 <script lang="ts">
   import Icon from '../icons/Icon.svelte';
   import './slider.css';
+  import { repeatStep } from './repeat-step.ts';
 
   interface Props {
     label: string;
@@ -93,7 +94,7 @@
     {#if note}<span class="slider__note" id="{uid}-note">{note}</span>{/if}
     <output class="slider__value" for="{uid}-range">{format(value)}</output>
   </div>
-  <button type="button" class="slider__step" data-step="less" aria-label={lessLabel} data-touch="none" disabled={disabled || value <= min} onclick={() => set(value - nudge, true)}>
+  <button type="button" class="slider__step" data-step="less" data-anim="nudge" {@attach repeatStep(()=>set(value-nudge,true))} aria-label={lessLabel} data-touch="none" disabled={disabled || value <= min} onclick={() => set(value - nudge, true)}>
     <Icon name="minus" alone />
   </button>
   <span class="slider__track">
@@ -118,7 +119,7 @@
       {onkeydown}
     />
   </span>
-  <button type="button" class="slider__step" data-step="more" aria-label={moreLabel} data-touch="none" disabled={disabled || value >= max} onclick={() => set(value + nudge, true)}>
+  <button type="button" class="slider__step" data-step="more" data-anim="nudge" {@attach repeatStep(()=>set(value+nudge,true))} aria-label={moreLabel} data-touch="none" disabled={disabled || value >= max} onclick={() => set(value + nudge, true)}>
     <Icon name="plus" alone />
   </button>
   {#if description}<span class="visually-hidden" id="{uid}-desc">{description}</span>{/if}

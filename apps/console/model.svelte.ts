@@ -4,7 +4,7 @@
 // Futur), the Cerca tab's search, the claim pad, the finalists' pad and the Dempeus tab's finale switches, the winner
 // forms' text, and the toasts. It derives what the components need from the pure logic in logic/, and `act` is the one way commands leave
 // the console.
-import { noticeSetMessage, outOfPlayOf, roundCardType, roundSide, type CommandFields, type CommandRejected, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
+import { soundsSetMessage, noticeSetMessage, outOfPlayOf, roundCardType, roundSide, type CommandFields, type CommandRejected, type ShowState, type TwoLevelButton, type WinnerInfo } from '@quina/protocol';
 import { createShow, type ShowStore } from '../../packages/ui/client/show.svelte.ts';
 import { financialSponsors } from '../../packages/ui/edition-thanks.ts';
 import { nightFacts } from './logic/night-script.ts';
@@ -865,6 +865,10 @@ export class ConsoleModel {
 
   /** «Avís als mòbils»' «Publica» (a text) or «Treu» (null): to the cloud, straight from a console through the cloud,
    *  through the relay and the laptop's link from one on its network. False when it couldn't leave this device. */
+  setPlayerSounds(on:boolean):boolean {
+    return typeof this.notice?.soundsDefault === 'boolean' && this.show.client.bus.sendRemote(soundsSetMessage(on));
+  }
+
   sendNotice(text: string | null): boolean {
     const message = noticeSetMessage(text);
     if (!this.show.client.bus.sendRemote(message)) return false;
@@ -872,9 +876,12 @@ export class ConsoleModel {
     return true;
   }
 
-  /** The header shows the new label at once; commands carry it from the next reload. */
+  /** Refresh presence on the open connection so other consoles see this name in the picker. */
   setLabel(raw: string): void {
-    this.label = normalizeLabel(raw, CONSOLE.labelMaxLength);
+    const label = normalizeLabel(raw, CONSOLE.labelMaxLength);
+    if (label === this.label) return;
+    this.label = label;
+    this.show.client.setConsoleLabel(label);
     writeStored(CONSOLE.storage.label, this.label);
   }
 

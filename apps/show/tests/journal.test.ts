@@ -51,7 +51,7 @@ test('every journal entry keeps the replayed record equal to the show (random co
       () => makeCommand('setPace', { delta: rnd() < 0.5 ? -2 : 2 }),
       () => makeCommand('setPace', { auto: rnd() < 0.5 }),
       () => makeCommand('setGame', { remoteShake: rnd() < 0.5 }),
-      () => makeCommand('setGame', { phaseOverride: rnd() < 0.7 ? null : 'late' }),
+      () => makeCommand('setGame', { safetyNet: rnd() < 0.7 }),
       () => makeCommand('confirmLine'),
       () => makeCommand('setCardsInPlay', { ranges: rnd() < 0.5 ? '1-80' : '1-200, 400-450' }),
       // The show flow: Claims and verdicts by number (claim ids are cl-1, cl-2… in the Game), Winners, scenes.
@@ -759,4 +759,13 @@ test("the phones' LÍNIA!/QUINA! switch (announceWins) is a Game setting: true b
   const journaled = journalOf(o.log).at(-1);
   assert.ok(journaled?.kind === 'settings.changed');
   assert.equal(journaled.settings.announceWins, true, 'journaled from then on');
+});
+
+test('handoff survives journal replay, later note edits and restart', () => {
+  const { record } = gameWithLine(h => {
+    h.send('winnerInfo', { claimId: 'cl-1', delivered: true });
+    h.send('winnerInfo', { claimId: 'cl-1', notes: 'taula 2' });
+  });
+  assert.equal(typeof record.winners[0].deliveredAtMs, 'number');
+  assert.equal(record.winners[0].notes, 'taula 2');
 });

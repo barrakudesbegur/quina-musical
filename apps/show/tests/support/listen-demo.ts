@@ -1,7 +1,6 @@
 // The listening demo (open question U13): one round of the real show on last year's pool, played headless in Chrome
 // on its own relay and recorded from the page's output (`?record=1`, engine/src/demo-recorder.ts), with a
-// timestamped cue list for the user's notes. The round climbs from early to final (the Phase forced step by step, so
-// a 7-minute file covers what a whole round would), with an Aguanta, a forced Count-in, a Suspense and its release,
+// timestamped cue list for the user's notes. The round includes an Aguanta, a forced Count-in, a Suspense and its release,
 // a Line's Check and Celebration, then the Bingo's Check and Celebration into the Interval.
 //
 //   node apps/show/tests/support/listen-demo.ts [--out data/out/listen-demo] [--no-build]
@@ -31,8 +30,6 @@ const OPENERS = [8, 37, 71].filter((id) => !rows.flat().includes(id));
 /** Landing 3 + 4 completes the card's first row (its Line); landing 3 + 12 the whole card (its Bingo). */
 const QUEUE = [...OPENERS, ...rows.flat()];
 
-/** The Phase for each landing (1-based), so the round escalates within the file: early, mid, late, final. */
-const phaseFor = (landing: number) => (landing <= 5 ? 'early' : landing <= 9 ? 'mid' : landing <= 12 ? 'late' : 'final');
 
 /** The show page's `window.demo` under `?record=1` (engine/main.ts). */
 interface DemoWindow {
@@ -62,7 +59,6 @@ async function main(): Promise<void> {
     await remote.until('the show unlocked', (s) => s.status !== 'locked');
     await remote.command('setCardsInPlay', { ranges: '1-200' });
     await remote.command('setPace', { pace: PACE });
-    await remote.command('setGame', { phaseOverride: 'early' });
     await remote.command('setAutoSound', { key: 'finalLap', on: true });
     // The round's intro, its Shuffle under the Interval music, then the recording starts on the first Next.
     await remote.command('roundIntro', { number: 1 });
@@ -76,13 +72,12 @@ async function main(): Promise<void> {
     /** Press Next at the Pace (or now), with the Phase for the coming landing, and wait for it to land. */
     const next = async (extra: Record<string, unknown> = {}) => {
       const target = landed() + 1;
-      await remote.command('setGame', { phaseOverride: phaseFor(target) });
       if (extra.recipe) await remote.command('overrideNextRecipe', { recipe: extra.recipe });
       // A transition already under way (a released Hold may start one) lands first.
       await remote.until('ready for Next', (s: ShowState) => s.status !== 'transition', 60_000);
       if (landed() < target) await remote.command('next');
       await remote.until(`landing ${target}`, (s: ShowState) => s.queue.position + 1 === target && s.status === 'playing', 90_000);
-      log(`landing ${target} (${phaseFor(target)})`);
+      log(`landing ${target}`);
       // Let it play to about the Pace before the next press (the transition itself takes part of it).
       await sleep((PACE - 6) * 1000);
     };
@@ -119,7 +114,6 @@ async function main(): Promise<void> {
     // late: bigger moves, then a Suspense held about 12 s and released (it lands on A's phrase boundary).
     await next();
     await next();
-    await remote.command('setGame', { phaseOverride: phaseFor(landed() + 1) });
     await remote.command('suspense', { on: true });
     await remote.until('Suspense', (s) => s.suspense !== null);
     log('Suspense');
@@ -163,7 +157,7 @@ function cueList({ cues, durationSec }: DemoRecording): string {
       const land = c.kind === 'press' ? cues.find((l) => l.kind === 'landing' && l.atSec >= c.atSec) : null;
       return `- **${fmt(c.atSec)}** ${c.text}${land ? ` (lands at ${fmt(land.atSec)})` : ''}`;
     });
-  return `# Listening demo: cue list\n\nOne round of last year's pool through the real engine, ${fmt(durationSec)}. "Next pressed" is when the drum starts spinning; the song lands at the time in brackets. The Phase is forced from early to final so one file covers a whole round's escalation.\n\n${lines.join('\n')}\n`;
+  return `# Listening demo: cue list\n\nOne round of last year's pool through the real engine, ${fmt(durationSec)}. "Next pressed" is when the drum starts spinning; the song lands at the time in brackets. The phase follows the cards in play.\n\n${lines.join('\n')}\n`;
 }
 
 main().catch((error) => {

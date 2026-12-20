@@ -30,7 +30,7 @@ function engine(continueGame: boolean, cloud: Record<string, string>) {
     log: { info: quiet, warn: quiet, error: quiet },
     nowMs: () => NOW,
   };
-  return { stored, engine: createEngine(host, { fresh: false, continueGame, queue: null, journal: true, auto: true, pace: null, phase: null, cards: '', mute: true, reducedMotion: true }) };
+  return { stored, engine: createEngine(host, { fresh: false, continueGame, queue: null, journal: true, auto: true, pace: null, cards: '', mute: true, reducedMotion: true }) };
 }
 const doors = (atMs: number) => ({ '/cloud/current': 'g-night', '/cloud/journal/g-night.jsonl': `${JSON.stringify({ gameId: 'g-night', seq: 1, atMs, kind: 'cards.set', ranges: '1-40' })}\n` });
 

@@ -123,26 +123,26 @@
   </div>
 
   <h3>D234 · «Cartrons venuts» (the menu, under «La nit»; `addCardsInPlay`, the engine merges; «Treu»: `removeCardsInPlay`)</h3>
-  <div class="ds-gallery__grid">
-    {#snippet c1()}<CardsAdd {inPlay} {count} {rules} {outcome} onadd={engineAdd} onremove={engineRemove} />{/snippet}
+  <div class="ds-gallery__grid ds-console-menu__settings">
+    {#snippet c1()}<div class="desk"><CardsAdd {inPlay} {count} {rules} {outcome} onadd={engineAdd} onremove={engineRemove} /></div>{/snippet}
     {@render cell('live: type «441-450, 205» and «Afegeix», or «205» and «Treu»: the hint previews, then the engine’s answer (cards.lastAdd, cards.lastRemove) empties the field and the green Notice says what changed', c1)}
-    {#snippet c2()}<CardsAdd inPlay="" count={0} {rules} disabled removeDisabled onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c2()}<div class="desk"><CardsAdd inPlay="" count={0} {rules} disabled removeDisabled onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('empty: none in play yet; «Afegeix» and «Treu» disabled (offline, or nothing typed)', c2)}
-    {#snippet c3()}<CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="441-450, 205" onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c3()}<div class="desk"><CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="441-450, 205" onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('preview: what «Afegeix» would add and how many are in play already, then what «Treu» would take out', c3)}
-    {#snippet c7()}<CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="400-402" onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c7()}<div class="desk"><CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="400-402" onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('preview, all in play already: only what «Treu» would take out («Afegeix» pressed now says «Ja són tots en joc», in red)', c7)}
-    {#snippet c4()}<CardsAdd inPlay="1-210, 400-440" count={251} rules={unknownCatalogue} value="450, 4500-4502" outcome={{ kind: 'refused', error: refusalError('4500-4502') }} onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c4()}<div class="desk"><CardsAdd inPlay="1-210, 400-440" count={251} rules={unknownCatalogue} value="450, 4500-4502" outcome={{ kind: 'refused', error: refusalError('4500-4502') }} onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('error: the engine refused the add (invalid: 4500–4502 aren’t printed; here the catalogue isn’t loaded, so it couldn’t say before). The numbers stay; the hint is red until the field is typed in again. With the catalogue, the same red comes before sending, once the field is left or a button pressed, never while typing', c4)}
-    {#snippet c8()}<CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="452" outcome={{ kind: 'refused', error: { kind: 'notIn', ranges: '452', count: 1 } }} onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c8()}<div class="desk"><CardsAdd inPlay="1-210, 400-440" count={251} {rules} value="452" outcome={{ kind: 'refused', error: { kind: 'notIn', ranges: '452', count: 1 } }} onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('error: «Treu» pressed with none of the typed cards in play (several: «Cap d’aquests cartrons no és en joc»); the console says so itself and sends nothing (drawn here through `outcome`, as no prop presses the button)', c8)}
-    {#snippet c5()}<CardsAdd inPlay="1-210, 300-302, 400-440" count={254} {rules} outcome={{ kind: 'added', added: '300-302', addedCount: 3, alreadyIn: '205', alreadyCount: 1 }} onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c5()}<div class="desk"><CardsAdd inPlay="1-210, 300-302, 400-440" count={254} {rules} outcome={{ kind: 'added', added: '300-302', addedCount: 3, alreadyIn: '205', alreadyCount: 1 }} onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('done: three joined, one was in already', c5)}
-    {#snippet c6()}<CardsAdd inPlay="1-210, 400-450" count={261} {rules} outcome={{ kind: 'added', added: '', addedCount: 0, alreadyIn: '441-450', alreadyCount: 10 }} onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c6()}<div class="desk"><CardsAdd inPlay="1-210, 400-450" count={261} {rules} outcome={{ kind: 'added', added: '', addedCount: 0, alreadyIn: '441-450', alreadyCount: 10 }} onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('done, nothing new: another console added them a moment before (the engine merges both)', c6)}
-    {#snippet c9()}<CardsAdd inPlay="1-210, 403-440" count={248} {rules} outcome={{ kind: 'removed', removed: '400-402', removedCount: 3, notIn: '455', notInCount: 1 }} onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c9()}<div class="desk"><CardsAdd inPlay="1-210, 403-440" count={248} {rules} outcome={{ kind: 'removed', removed: '400-402', removedCount: 3, notIn: '455', notInCount: 1 }} onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('taken out: three went, one wasn’t in play (the same green Notice and fade, cards-added)', c9)}
-    {#snippet c10()}<CardsAdd inPlay="1-210, 403-440" count={248} {rules} outcome={{ kind: 'removed', removed: '', removedCount: 0, notIn: '400-402', notInCount: 3 }} onadd={() => false} onremove={() => false} />{/snippet}
+    {#snippet c10()}<div class="desk"><CardsAdd inPlay="1-210, 403-440" count={248} {rules} outcome={{ kind: 'removed', removed: '', removedCount: 0, notIn: '400-402', notInCount: 3 }} onadd={() => false} onremove={() => false} /></div>{/snippet}
     {@render cell('taken out, nothing left to take: another console took them out a moment before', c10)}
   </div>
 
@@ -154,24 +154,24 @@
     dots) until the cloud’s answer brings it back; none within {CONSOLE.notice.answerMs / 1000} s is a red note. Typing
     again hides the note.
   </p>
-  <div class="ds-gallery__grid">
-    {#snippet n1()}<PhonesNotice now={noticeNow} sent={noticeSent} status={liveStatus} onsend={cloudNotice} />{/snippet}
+  <div class="ds-gallery__grid ds-console-menu__settings">
+    {#snippet n1()}<div class="desk"><PhonesNotice now={noticeNow} sent={noticeSent} status={liveStatus} onsend={cloudNotice} /></div>{/snippet}
     {@render cell('live: type and «Publica», then «Treu»: the cloud answers 600 ms later', n1)}
-    {#snippet n2()}<PhonesNotice now={{ text: null }} sent={null} status="idle" onsend={() => false} />{/snippet}
+    {#snippet n2()}<div class="desk"><PhonesNotice now={{ text: null }} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
     {@render cell('none up: an empty field, «Publica» off until something is typed, «Treu» off', n2)}
-    {#snippet n3()}<PhonesNotice now={UP} sent={null} status="idle" onsend={() => false} />{/snippet}
+    {#snippet n3()}<div class="desk"><PhonesNotice now={UP} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
     {@render cell('one up: shown as the phones have it; the field starts from it («Publica» on once it’s changed)', n3)}
-    {#snippet n4()}<PhonesNotice now={{ text: null }} sent={at(false, UP.text)} status="sending" onsend={() => false} />{/snippet}
+    {#snippet n4()}<div class="desk"><PhonesNotice now={{ text: null }} sent={at(false, UP.text)} status="sending" onsend={() => false} /></div>{/snippet}
     {@render cell('sending: both buttons off, «S’està publicant…» (only shown, not read)', n4)}
-    {#snippet n5()}<PhonesNotice now={UP} sent={at(true, UP.text)} status="done" onsend={() => false} />{/snippet}
+    {#snippet n5()}<div class="desk"><PhonesNotice now={UP} sent={at(true, UP.text)} status="done" onsend={() => false} /></div>{/snippet}
     {@render cell('published: the cloud’s answer brought it back (a green note)', n5)}
-    {#snippet n6()}<PhonesNotice now={{ text: null }} sent={at(true, null)} status="done" onsend={() => false} />{/snippet}
+    {#snippet n6()}<div class="desk"><PhonesNotice now={{ text: null }} sent={at(true, null)} status="done" onsend={() => false} /></div>{/snippet}
     {@render cell('taken away («Treu»): a green note (in use, the field keeps the text it had, ready to publish again)', n6)}
-    {#snippet n7()}<PhonesNotice now={{ text: null }} sent={at(false, UP.text)} status="failed" onsend={() => false} />{/snippet}
+    {#snippet n7()}<div class="desk"><PhonesNotice now={{ text: null }} sent={at(false, UP.text)} status="failed" onsend={() => false} /></div>{/snippet}
     {@render cell('failed: no answer in time (a lost message, the cloud or the laptop’s link gone): a red note, try again', n7)}
-    {#snippet n8()}<PhonesNotice now={null} sent={null} status="idle" onsend={() => false} />{/snippet}
+    {#snippet n8()}<div class="desk"><PhonesNotice now={null} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
     {@render cell('unknown: the cloud doesn’t answer (on the laptop’s network: its link offline): an orange note, both buttons off', n8)}
-    {#snippet n9()}<PhonesNotice now={LONG} sent={null} status="idle" onsend={() => false} />{/snippet}
+    {#snippet n9()}<div class="desk"><PhonesNotice now={LONG} sent={null} status="idle" onsend={() => false} /></div>{/snippet}
     {@render cell('the longest: 200 characters, the cloud’s limit (the field takes no more)', n9)}
   </div>
 

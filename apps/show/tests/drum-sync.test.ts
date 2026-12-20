@@ -45,7 +45,8 @@ test("roundSongs: the songs printed on that side of the round's card type", () =
 dataTest("Spin after Spin, the phone's drum is the projector's: the same tiles, start tile, landed tile and trajectory, and nothing before the landing", () => {
   let fakeOuts = 0;
   for (const seed of [3, 11]) {
-    const h = setup({ shuffled: false, seed, settings: { autoAdvance: false, ...(seed === 11 ? { phaseOverride: 'final' as const } : {}) } });
+    const h = setup({ shuffled: false, seed, settings: { autoAdvance: false } });
+    if (seed === 11) h.show.phaseName = () => 'final';
     h.send('unlock');
     h.send('roundIntro');
     h.send('newRound');

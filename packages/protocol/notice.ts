@@ -13,6 +13,8 @@ import { PUBLIC_FEED } from './public.ts';
 
 /** The Avís the phones show now: `text` null when there is none. A console that doesn't know it holds null instead. */
 export interface PhonesNotice {
+  /** Absent with a link that only supports notices. Never infer a value while offline. */
+  soundsDefault?: boolean;
   text: string | null;
 }
 
@@ -28,6 +30,7 @@ export interface NoticeSet {
 
 /** The cloud tells its consoles the Avís it has: on their hello, and after every change or set. */
 export interface NoticeNow {
+  soundsDefault?: boolean;
   v: ProtocolVersion;
   type: typeof NOTICE_NOW_TYPE;
   notice: string | null;
@@ -42,7 +45,22 @@ export function noticeText(raw: string | null): string | null {
 
 export const noticeSetMessage = (notice: string | null): NoticeSet => ({ v: PROTOCOL_VERSION, type: NOTICE_SET_TYPE, notice: noticeText(notice) });
 
-export const noticeNowMessage = (notice: string | null): NoticeNow => ({ v: PROTOCOL_VERSION, type: NOTICE_NOW_TYPE, notice });
+export const noticeNowMessage = (notice: string | null, soundsDefault?: boolean): NoticeNow => ({
+  v: PROTOCOL_VERSION, type: NOTICE_NOW_TYPE, notice, ...soundSetting(soundsDefault),
+});
+
+// A separate command avoids writing an out-of-date notice when another console edits just the sound switch.
+export const soundsSetMessage = (soundsDefault: boolean) => ({ v: PROTOCOL_VERSION, type: 'sounds.set', soundsDefault } as const);
+
+export function readSoundsSet(message: unknown): boolean | null {
+  if (!message || typeof message !== 'object') return null;
+  const m = message as Record<string, unknown>;
+  return m.v === PROTOCOL_VERSION && m.type === 'sounds.set' && typeof m.soundsDefault === 'boolean' ? m.soundsDefault : null;
+}
+
+function soundSetting(value: unknown): { soundsDefault?: boolean } {
+  return typeof value === 'boolean' ? { soundsDefault: value } : {};
+}
 
 /** A notice text (untrusted) as the cloud takes it: null, or a string at most PUBLIC_FEED.maxNoticeLength once trimmed;
  *  undefined for anything else. */
@@ -67,12 +85,12 @@ export function readNoticeNow(message: unknown): PhonesNotice | null {
   const m = message as Record<string, unknown>;
   if (m.v !== PROTOCOL_VERSION || m.type !== NOTICE_NOW_TYPE) return null;
   const text = readText(m.notice);
-  return text === undefined ? null : { text };
+  return text === undefined ? null : { text, ...soundSetting(m.soundsDefault) };
 }
 
 /** A link's or a message's `notice` field (untrusted): `{ text }`, or undefined when it is absent or malformed. */
 export function readPhonesNotice(value: unknown): PhonesNotice | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const text = readText((value as { text?: unknown }).text);
-  return text === undefined ? undefined : { text };
+  return text === undefined ? undefined : { text, ...soundSetting((value as Record<string, unknown>).soundsDefault) };
 }

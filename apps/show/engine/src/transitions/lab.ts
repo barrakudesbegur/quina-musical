@@ -92,7 +92,7 @@ export class TransitionLab {
       blendRenderer: { render: async (request) => (await (renderer ??= webStretchPool().then((pool) => new WasmBlendRenderer(ctx, pool, analysisOf)))).render(request) },
       log: console,
       nowMs: () => Date.now(),
-    }, { fresh: true, queue: null, journal: false, auto: false, pace: null, phase: null, cards: '', mute: false, reducedMotion: true },
+    }, { fresh: true, queue: null, journal: false, auto: false, pace: null, cards: '', mute: false, reducedMotion: true },
     (core, effects) => effects.forEach((effect) => apply(core, effect)), () => {});
     this.samples = Promise.all([this.core.graph.loadSamples(ENGINE.fxSamples), this.core.blends.loadKeys()]);
     // The songs stream (audio/streamed-song.ts): a try waits only for the spans it plays, never for whole files.

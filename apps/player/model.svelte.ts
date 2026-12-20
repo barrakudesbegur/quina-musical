@@ -369,6 +369,7 @@ export class PlayerApp {
     this.bootStore = bootStore;
     this.infoTab = readInfoTab(bootStore);
     this.state = initialState;
+    this.sounds.enabled = this.soundsOn;
     // Where the player is (a table or a typed place) is their data (logic/storage.ts), read and written by ordering
     // through this port.
     const app = this;
@@ -426,7 +427,10 @@ export class PlayerApp {
     this.stops.push(() => this.pill.stop());
     if (typeof window !== 'undefined') {
       const onStorage = (e: StorageEvent) => {
-        if (this.storage.isOurKey(e.key)) this.data = this.storage.load(this.data.edition).data;
+        if (this.storage.isOurKey(e.key)) {
+          this.data = this.storage.load(this.data.edition).data;
+          this.sounds.enabled = this.soundsOn;
+        }
       };
       const clearSongs = () => {
         if (!document.hidden) void closeNotifications(SONG_PUSH_TAG);
@@ -848,6 +852,7 @@ export class PlayerApp {
     this.storage.clear();
     this.ordering.store?.wipe();
     this.data = emptyData(this.data.edition);
+    this.sounds.enabled = this.soundsOn;
     this.storage.save(this.data);
     this.feed.setCards([]);
     this.resetFeedback();
@@ -894,6 +899,7 @@ export class PlayerApp {
       const first = this.state === null && state !== null;
       const from = this.state?.scene ?? null;
       this.state = state;
+      this.sounds.enabled = this.soundsOn;
       if (state) {
         this.noteState(state, from);
         saveBootState(this.bootStore, this.data.edition, state, Date.now());

@@ -4,6 +4,7 @@
 // Song ids and titles are last year's pool (test material only).
 import {
   AUTO_SOUNDS_DEFAULT,
+  VOLUME_DEFAULTS,
   CHECK_SUSPENSE_MS,
   announceDefault,
   PROTOCOL_VERSION,
@@ -131,7 +132,6 @@ export function baseState(now: number): FullState {
       pace: 14,
       paceLocked: false,
       autoAdvance: true,
-      phaseOverride: null,
       nextRecipe: null,
       autoSounds: { ...AUTO_SOUNDS_DEFAULT },
     },
@@ -1273,7 +1273,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   /** Some volume sliders moved at the sound check (D139, D157): the menu shows them against their defaults. */
   volumes: (now) => {
     const s = baseState(now);
-    return { state: withFlow(s, { game: { ...s.game, volumes: { master: 92, songs: 100, songsParlem: 38, djFx: 110, padFx: 100, ticks: 70, check: 100, holdMusic: 100, win: 125, fail: 100, finalLap: 100, intros: 85, breaks: 100, pausa: 60, throws: 141, doors: 100, end: 100 } } }) };
+    return { state: withFlow(s, { game: { ...s.game, volumes: { master: 92, songs: 100, songsParlem: 38, djFx: 110, padFx: 100, ticks: 70, check: 100, holdMusic: 100, win: 125, fail: 100, finalLap: 100, intros: 85, breaks: 100, pausa: 60, throws: VOLUME_DEFAULTS.throws, doors: 100, end: 100 } } }) };
   },
   ...DESGRACIAT_FIXTURES,
   ...FINALE_FIXTURES,

@@ -21,7 +21,7 @@
   const count = $derived(songs ? songs.position + 1 : 0);
 </script>
 
-<section class="played" aria-labelledby="{uid}-title">
+<section class="played" {@attach keepScroll(model.scrolls, scrollKey)} aria-labelledby="{uid}-title">
   <header class="played__head">
     <h3 class="panel__label" id="{uid}-title">{S.played.title(count)}</h3>
     <p class="played__sub">{sub}</p>
@@ -30,7 +30,7 @@
     <p class="note">{S.played.none}</p>
   {:else}
     {#if songs && !songs.complete}<p class="note">{S.played.partial}</p>{/if}
-    <ul class="song-list" {@attach keepScroll(model.scrolls, scrollKey)}>
+    <ul class="song-list">
       {#each played as p (p.songId)}
         {@const info = model.songInfo.get(p.songId)}
         <SongRow songId={p.songId} title={info?.title ?? songTitle(null, p.songId)} artist={info?.artist ?? ''} state={p.now ? 'now' : null}>

@@ -148,7 +148,6 @@ export interface GameSettings {
   /** The sounds the engine plays by itself, each on or off (D237, AUTO_SOUNDS; `setAutoSound`), every key. A journal
    * from before D237 lacks it (JournalSettings; autoSoundsOf reads its old switches). */
   autoSounds: AutoSounds;
-  phaseOverride: PhaseName | null;
   nextRecipe: string | null;
   /**
    * The volume sliders, percent 0–VOLUME_MAX (`setVolume`, vocabulary.ts VOLUME_KEYS and volumeDb). The state always has
@@ -510,6 +509,8 @@ export interface CelebrationInfo {
 
 /** A Claim the presenters decided valid. */
 export interface WinnerInfo {
+  /** Private handoff time on the show clock. Missing on claims from earlier versions. */
+  deliveredAtMs?: number | null;
   round: number;
   kind: WinKind;
   cardId: number;
@@ -1414,7 +1415,7 @@ export interface LinkCloudMessage extends LinkCloud {
 export const linkCloudMessage = (s: LinkCloud): LinkCloudMessage => ({
   v: PROTOCOL_VERSION, type: LINK_CLOUD_TYPE, online: s.online, phones: s.online ? s.phones : null, screens: s.online ? s.screens : [],
   ...(s.online && s.tablets !== undefined ? { tablets: s.tablets } : {}),
-  ...(s.online && s.notice ? { notice: { text: s.notice.text } } : {}),
+  ...(s.online && s.notice ? { notice: { ...s.notice } } : {}),
 });
 
 /** The screen number of a `screen-N` client id, or null. */

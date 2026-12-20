@@ -6,7 +6,7 @@
 // starts as the presenters start it (round 1's intro, its Shuffle); the script runs from the end of the Shuffle on.
 import { makeCommand, type CommandArgs, type CommandName } from '@quina/protocol';
 import { createEngine, type Engine } from '../../engine/src/runtime/engine.ts';
-import type { EngineHost, EngineOptions } from '../../engine/src/runtime/host.ts';
+import type { EngineHost } from '../../engine/src/runtime/host.ts';
 import type { EngineCore } from '../../engine/src/runtime/core.ts';
 import { allSets } from '../../engine/src/runtime/core.ts';
 import type { BlendRenderer } from '../../engine/src/audio/blend.ts';
@@ -43,7 +43,7 @@ export interface EngineRenderOptions {
   /** The machine's randomness (the plans, the Phase), seeded. */
   seed?: number;
   auto?: boolean;
-  phase?: EngineOptions['phase'];
+  phase?: import('@quina/protocol').PhaseName | null;
   /** Rendered channels: 1 (mono, half the memory of a long render) or 2. */
   channels?: number;
   /** Runs at every step from the end of round 1's Shuffle on, before the engine's loop, with the context time; it may
@@ -102,7 +102,7 @@ export async function renderEngine({ seconds, queue, seed = 1, auto = false, pha
       log: { info: line('info'), warn: line('warn'), error: line('error') },
       nowMs: () => EPOCH_MS + ctx.currentTime * 1000,
     };
-    const engine = createEngine(host, { fresh: true, queue, journal: false, auto, pace: null, phase, cards: '', mute: false, reducedMotion: true });
+    const engine = createEngine(host, { fresh: true, queue, journal: false, auto, pace: null, cards: '', mute: false, reducedMotion: true });
     const effects: EngineRun['effects'] = [];
     engine.onEffect((effect) => effects.push({ at: ctx.currentTime, effect }));
     await engine.boot();
@@ -111,6 +111,7 @@ export async function renderEngine({ seconds, queue, seed = 1, auto = false, pha
     if (!show) throw new Error('the engine did not boot');
     // The machine's draws seeded, so a render is the same every time.
     show.env.random = seededRandom(seed);
+    if (phase) show.phaseName = () => phase;
     // What boot loads without waiting (the fanfares and effects, the music sets), loaded before the render starts.
     await Promise.all([core.graph.loadSamples(ENGINE.stingers, '/stingers/'), core.graph.loadSamples(ENGINE.fxSamples), ...allSets(core).map((p) => p.prepare())]);
     await flight.settle();

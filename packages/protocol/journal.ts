@@ -33,6 +33,8 @@ export interface OldSettings {
   holdMusicAfterSec?: number;
   holdMusicOn?: boolean;
   roundsTotal?: number;
+  /** Read and discard the retired manual phase in older recordings. */
+  phaseOverride?: string | null;
   songsUntilWinner?: number;
 }
 
@@ -224,6 +226,7 @@ export interface ClaimDiscardedEntry extends EntryBase {
 /** A Winner's name and notes, as they are now. PRIVATE, like the whole journal. */
 export interface WinnerNotedEntry extends EntryBase {
   kind: 'winner.noted';
+  deliveredAtMs?: number | null;
   claimId: string;
   name: string | null;
   notes: string | null;
@@ -739,6 +742,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       if (!winner) throw new JournalError(`entry ${entry.seq}: no winner for claim ${entry.claimId}`);
       winner.name = entry.name;
       winner.notes = entry.notes;
+      if (entry.deliveredAtMs !== undefined) winner.deliveredAtMs = entry.deliveredAtMs;
       return;
     }
     default:

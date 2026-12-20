@@ -68,7 +68,7 @@ dataTest("the phones' timetable in every scene: the rounds not started yet and t
 });
 
 // ---- the learner, on journals written by hand
-const SETTINGS = { pace: 14, paceLocked: false, autoAdvance: true, phaseOverride: null } as unknown as JournalSettings;
+const SETTINGS = { pace: 14, paceLocked: false, autoAdvance: true } as unknown as JournalSettings;
 interface RoundScript {
   kind?: RoundKind;
   songs?: number;

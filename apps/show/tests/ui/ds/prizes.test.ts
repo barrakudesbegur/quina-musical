@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PRIZE_COLOR, prizeCardText, ticketRibbon } from '../../../../../packages/ui/recipes/prizes.ts';
 
-test('the kind chip: the Line gold, the Bingo orange, the last card standing green', () => {
-  assert.deepEqual(PRIZE_COLOR, { line: 'gold', bingo: 'orange', standing: 'green' });
+test('the kind chip: the Line gold, the Bingo orange, including the Desgraciat winner', () => {
+  assert.deepEqual(PRIZE_COLOR, { line: 'gold', bingo: 'orange', standing: 'orange' });
+  assert.deepEqual(ticketRibbon('standing'), ticketRibbon('bingo'));
   assert.deepEqual(ticketRibbon('bingo'), { label: 'Quina', color: 'orange' });
 });
 

@@ -1,6 +1,6 @@
 <!--
   «Guió de la nit»: the presenters' running script, so they can run the night from the tablet alone (whats-left 7.2).
-  Opened from the menu's «La nit» card, as «Comandament» is from its own: the design system's Dialog (size 'l') with the
+  Opened from the console header using the design system's Dialog (size 'l') with the
   Tabs inside, one tab per moment of the night, each made to fit the tablet with no scrolling (a phone's scrolls). It opens on the moment the
   show is in (logic/night-script.ts partNow). The words are script-text.ts's, which takes every button's name from
   strings.ts; the numbers, the rules and the sponsors to thank are the live plan's, so an edit in Admin shows here at
@@ -8,13 +8,13 @@
 -->
 <script lang="ts">
   import Dialog from '../../../packages/ui/components/Dialog.svelte';
-  import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
+  import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import Tabs from '../../../packages/ui/components/Tabs.svelte';
   import type { TabSpec } from '../../../packages/ui/components/control-types.ts';
   import { roundTitle } from '../../../packages/ui/plan.ts';
   import { roundOnScreen } from '@quina/protocol';
   import { untrack } from 'svelte';
-  import { MINI } from '../actions.ts';
+  import Ribbon from '../../../packages/ui/components/Ribbon.svelte';
   import { getConsole } from '../context.ts';
   import { partNow, thanksFor, type ScriptPart } from '../logic/night-script.ts';
   import { ANNOUNCE, SCRIPT, scriptBlocks } from '../script-text.ts';
@@ -44,9 +44,10 @@
   });
 </script>
 
-<Dialog bind:open class="script-dialog" size="l" role="dialog" title={SCRIPT.title} data-anim="wii-dialog">
+<Dialog dismiss="any" contentSelector=".script .tabs__panel, .script [role=tab], .script-dialog__close" bind:open class="script-dialog" size="l" role="dialog" title={SCRIPT.title} data-anim="wii-dialog">
+  {#snippet heading(id: string)}<Ribbon {id} title={SCRIPT.title} />{/snippet}
   {#snippet trailing()}
-    <MiniButton {...MINI.wiiClose} class="dialog__close script-dialog__close" onclick={() => (open = false)} />
+    <IconButton icon="close" label="Tanca el guió" color="snow" class="dialog__close script-dialog__close" onclick={() => (open = false)} />
   {/snippet}
 
   <Tabs class="script" tabs={TABS} bind:selected={part} label={SCRIPT.tabsLabel}>

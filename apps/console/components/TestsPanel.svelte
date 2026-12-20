@@ -15,16 +15,17 @@
   import { roundCards } from '../logic/future.ts';
   import { testJumpArgs, testRounds, testSongsMax } from '../logic/tests-mode.ts';
   import { S } from '../strings.ts';
-  import { ACTIONS, MINI } from '../actions.ts';
-  import Icon from './Icon.svelte';
+  import SectionTitle from './SectionTitle.svelte';
+  import Icon from '../../../packages/ui/icons/Icon.svelte';
 
   let { onjump }: { onjump: () => void } = $props();
   const model = getConsole();
-  const uid = $props.id();
 
   const rounds = $derived(testRounds(model.plan, model.catalog?.cards ?? null));
   let picked = $state<number | null>(null);
-  const round = $derived(rounds.find((r) => r.number === picked) ?? rounds.find((r) => r.number === model.show.state?.round.number) ?? rounds[0] ?? null);
+  const round = $derived(
+    rounds.find((r) => r.number === picked) ?? rounds.find((r) => r.number === model.show.state?.round.number) ?? rounds[0] ?? null,
+  );
   const max = $derived(testSongsMax(round));
   let songs = $state(0);
   const k = $derived(Math.min(songs, max));
@@ -41,44 +42,71 @@
   }
 </script>
 
-<section class="menu-group tests" aria-labelledby="{uid}-title" data-testid="tests-panel">
-  <h3 class="menu-group__title" id="{uid}-title"><Icon name="tests" />{S.tests.title}</h3>
-  <p class="note">{S.tests.note}</p>
-
-  <LongPressButton {...ACTIONS.testReset} disabled={!allowed} data-testid="tests-reset" onconfirm={() => model.act('testReset', {})} />
-
-  <span class="menu-group__field" id="{uid}-round">{S.tests.round}</span>
-  <div class="choice-group" role="group" aria-labelledby="{uid}-round">
-    {#each rounds as r (r.number)}
-      <MiniButton size="s" label={S.roundShort(r, model.plan)} pressed={r.number === round?.number} onclick={() => (picked = r.number)} />
-    {/each}
-  </div>
-
+<section class="block flow" id="preparation" tabindex="-1" data-testid="tests-panel">
+  <SectionTitle icon="restart">Mode proves</SectionTitle>
+  <label class="round-choice">
+    Ronda<select
+      name="round"
+      disabled={!allowed}
+      value={round?.number}
+      onchange={(e) => {
+        picked = Number(e.currentTarget.value);
+        songs = 0;
+      }}
+    >
+      {#each rounds as r}<option value={r.number}>{S.roundShort(r, model.plan)}</option>{/each}
+    </select><Icon name="chevron-right" />
+  </label>
   {#if rehearsalCard}
-    <span class="menu-group__field">Assaja amb el cartró #{rehearsalCard}</span>
-    <div class="choice-group">
-      <MiniButton size="s" label="Assaja línia" disabled={!allowed} onclick={() => prepare('line')} />
-      <MiniButton size="s" label="Assaja quina" disabled={!allowed} onclick={() => prepare('bingo')} />
+    <p>Es farà una barreja nova. A «Comprovar cartró», escriu <b>#{rehearsalCard}</b>.</p>
+    <div class="hrow">
+      <MiniButton class="tool primary" size="xs" color="gold" disabled={!allowed} onclick={() => prepare('line')} label="Assaja línia" />
+      <MiniButton class="tool primary" size="xs" color="gold" disabled={!allowed} onclick={() => prepare('bingo')} label="Assaja quina" />
     </div>
-    <p class="note">Es farà una barreja nova. Prem «Comprovar cartró» i escriu {rehearsalCard}.</p>
   {/if}
-
-  <MiniButton {...MINI.testIntro} disabled={!allowed || !round} data-testid="tests-intro" onclick={() => round && model.act('testJump', testJumpArgs(round.number, null))} />
-  <p class="note">{S.tests.introNote}</p>
-
+  <MiniButton
+    class="tool"
+    size="xs"
+    color="grey"
+    disabled={!allowed || !round}
+    data-testid="tests-intro"
+    onclick={() => round && model.act('testJump', testJumpArgs(round.number, null))}
+    label="Anar a la presentació"
+  />
   <Slider
-    label={S.tests.songs}
+    disabled={!allowed || !round}
+    data-testid="tests-songs"
+    label="Comptades"
     value={k}
-    min={0}
     {max}
     page={5}
     format={S.tests.songsValue}
     lessLabel={S.tests.songsLess}
     moreLabel={S.tests.songsMore}
-    disabled={!round}
-    oninput={(v) => (songs = v)}
-    data-testid="tests-songs"
+    oninput={(x) => (songs = x)}
   />
-  <MiniButton {...MINI.testPlay} label={S.tests.play(k)} disabled={!allowed || !round} data-testid="tests-play" onclick={() => round && model.act('testJump', testJumpArgs(round.number, k))} />
-  <p class="note">{S.tests.playNote}</p>
+  <MiniButton
+    class="tool"
+    size="xs"
+    color="grey"
+    disabled={!allowed || !round}
+    data-testid="tests-play"
+    onclick={() => round && model.act('testJump', testJumpArgs(round.number, k))}
+    label={S.tests.play(k)}
+  />
+  <LongPressButton
+    disabled={!allowed}
+    data-testid="tests-reset"
+    color="red"
+    icon="restart"
+    layout="row"
+    label="Nova partida"
+    sub="Mantén per reiniciar la prova"
+    onconfirm={() => {
+      if (model.act('testReset', {})) {
+        picked = null;
+        songs = 0;
+      }
+    }}
+  />
 </section>

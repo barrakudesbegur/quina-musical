@@ -2,7 +2,7 @@
 // engine journals them in the Game's settings, and the cloud folds the newest into the plan, so a rehearsal's tuning
 // carries to the next Game (the night's `&fresh=1`) and the edition file can take it back. Only the journal changes
 // them: a plan saved from Admin or the laptop keeps the cloud's, so a stale copy can't undo a slider move. Pure.
-import { VOLUME_KEYS, currentVolumeKeys, type GamePlan, type JournalEntry, type VolumeKey } from '@quina/protocol';
+import { VOLUME_DEFAULTS, VOLUME_KEYS, currentVolumeKeys, type GamePlan, type JournalEntry, type VolumeKey } from '@quina/protocol';
 
 export type PlanVolumes = Partial<Record<VolumeKey, number>>;
 
@@ -42,4 +42,14 @@ function inOrder(volumes: Partial<Record<string, number>>): PlanVolumes {
     if (typeof percent === 'number') out[key] = percent;
   }
   return out;
+}
+
+/** The 2026 plan stored every factory level explicitly, including the former 141% throw.
+ * Compare the exact reviewed revision AND the complete mix. A later slider edit (even
+ * an intentional 141) must win, including after a restart. No active journal is rewritten. */
+export function refreshFactoryMix(edition: string, version: number | null, plan?: GamePlan | null): GamePlan | null {
+  if (edition !== '26' || version !== 1797731339349 || !plan?.volumes) return null;
+  const levels = plan.volumes;
+  if (!VOLUME_KEYS.every(key => levels[key] === (key === 'throws' ? 141 : VOLUME_DEFAULTS[key]))) return null;
+  return withVolumes(plan, { throws: VOLUME_DEFAULTS.throws });
 }

@@ -90,7 +90,7 @@ export class ShowClient {
   private started = false;
 
   /** Starts every reqId this client sends (the device label, or 'r'). */
-  readonly reqPrefix: string;
+  reqPrefix: string;
 
   /**
    * How the page's input being handled now was given (the activity log's via, ridden in the reqId: newReqId), when the
@@ -137,6 +137,14 @@ export class ShowClient {
     this.bus.onOpen = () => void this.send('getState');
     this.bus.connect(this.transport);
     return this;
+  }
+
+  setConsoleLabel(label: string | null): void {
+    if (this.bus.role !== 'tablet') return;
+    const tag = label ? labelForId(label) : null;
+    this.reqPrefix = tag ?? 'r';
+    const suffix = this.bus.clientId.split('-').at(-1) || randomSuffix();
+    this.bus.renameConsole((tag ?? 'tablet') + '-' + suffix);
   }
 
   /** Connected to the relay (or the demo). */

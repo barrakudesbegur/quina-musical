@@ -4,6 +4,7 @@
      unsent one is never lost. -->
 <script lang="ts">
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
+  import RoundMark from '../../../packages/ui/components/RoundMark.svelte';
   import { CA } from '../../../packages/ui/i18n/ca.ts';
   import { songTitle, type Catalog } from '../../../packages/ui/data/catalog.ts';
   import { roundAt, type GamePlan } from '../../../packages/ui/plan.ts';
@@ -73,8 +74,9 @@
             {@const current = edits[winner.claimId] ?? base}
             {@const dirty = editDiffers(winner, current)}
             {@const card = CA.card(winner.cardId)}
+            {@const round = roundAt(plan, winner.round, winner.kind==='standing'?'desgraciat':'normal')}
             <tr class="winners__row" data-kind={winner.kind} class:is-dirty={dirty}>
-              <td>{S.round(roundAt(plan, winner.round), plan)}</td>
+              <td>{#if round.kind === 'normal'}{S.round(round, plan)}{:else}<span title={S.round(round, plan)}><RoundMark kind={round.kind}/><span class="visually-hidden">{S.round(round, plan)}</span></span>{/if}</td>
               <td>{S.night.kind[winner.kind]}</td>
               <td class="winners__card">{S.night.cardCell(winner.cardId)}</td>
               <td>{songOf(winner.winningSongId)}</td>

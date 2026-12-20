@@ -99,7 +99,7 @@ function landNext(h: Harness): void {
 }
 /** A round's `count` songs (all of round 1's), at the Phase given. */
 function playRound(h: Harness, count: number, phase: PhaseName): void {
-  h.send('setGame', { phaseOverride: phase });
+  h.show.phaseName = () => phase;
   for (let k = 0; k < count; k++) landNext(h);
 }
 function nextRound(h: Harness, number: number): void {
@@ -143,7 +143,8 @@ dataTest('a song heard again: an alternate in early and mid, its best in late an
 
 dataTest('out of a Suspense a song lands on its best hook, a Spin turned Suspense included', () => {
   for (const when of ['pressed', 'beforeExit', 'afterExit'] as const) {
-    const h = setup({ seed: 13, fixedQueue: fixedQueue(), settings: { autoAdvance: false, phaseOverride: 'mid' } });
+    const h = setup({ seed: 13, fixedQueue: fixedQueue(), settings: { autoAdvance: false } });
+    h.show.phaseName = () => 'mid';
     h.send('unlock');
     playRound(h, 4, 'mid');
     nextRound(h, 2);

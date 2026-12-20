@@ -24,7 +24,7 @@ test('the menu lists every key of the protocol exactly once (but holdMusic, sile
 
 test('a slider shows the engine value, its default until the Game has one, and the finger while it drags', () => {
   const none = volumeRow('throws', undefined);
-  assert.deepEqual(none, { key: 'throws', percent: VOLUME_DEFAULTS.throws, defaultPercent: 141, max: VOLUME_MAX.throws, atDefault: true, defaultAt: 141 / 150 });
+  assert.deepEqual(none, { key: 'throws', percent: VOLUME_DEFAULTS.throws, defaultPercent: 140, max: VOLUME_MAX.throws, atDefault: true, defaultAt: 140 / 150 });
   const volumes = FIXTURES.volumes(NOW).state.game.volumes;
   assert.equal(volumeRow('master', volumes).percent, 92);
   assert.equal(volumeRow('master', volumes).atDefault, false);

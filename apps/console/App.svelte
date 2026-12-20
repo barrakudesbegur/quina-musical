@@ -69,7 +69,9 @@
   import RoundPrizes from './components/RoundPrizes.svelte';
   import ThumbCluster from './components/ThumbCluster.svelte';
   import Toasts from './components/Toasts.svelte';
-  import WiiDialog from './components/WiiDialog.svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import Reference from './components/Reference.svelte';
+  import Winners from './components/Winners.svelte';
   import SpotifyQueue from './components/SpotifyQueue.svelte';
   import NightScript from './components/NightScript.svelte';
 
@@ -116,6 +118,15 @@
   });
 
   function onKey(e: KeyboardEvent): void {
+    // WebKit can forward the same Escape to the enclosing dialog.
+    if (e.key === 'Escape' && !e.isComposing && 'showPopover' in HTMLElement.prototype) {
+      const flyout = document.querySelector<HTMLElement>('.flyout:popover-open');
+      if (flyout) {
+        e.preventDefault();
+        flyout.hidePopover();
+        return;
+      }
+    }
     const target = e.target instanceof HTMLElement ? e.target : null;
     const command = keyCommand({
       key: e.key,
@@ -152,10 +163,18 @@
   });
   /** The menu opened by the no-cards banner, for «Cartrons venuts» (D335). */
   let menuSpotCards = $state(false);
-  let wiiOpen = $state(false);
+  let reference = $state('');
+  let winnersOpen = $state(false);
+  const darkSystem = new MediaQuery('prefers-color-scheme: dark');
+  const theme = $derived(model.theme === 'auto' ? (darkSystem.current ? 'dark' : 'light') : model.theme);
+  $effect(() => {
+    if (wii.justConnected) {
+      wii.justConnected = false;
+      reference = 'wii';
+    }
+  });
   let scriptOpen = $state(false);
   function openScript(): void {
-    menuOpen = false;
     scriptOpen = true;
   }
   const openCards = () => ((menuSpotCards = true), (menuOpen = true));
@@ -186,8 +205,8 @@
 <div
   class="console"
   data-density="console"
-  data-theme={model.theme}
-  data-ground={model.theme === 'dark' ? 'night' : 'paper'}
+  data-theme={theme}
+  data-ground={theme === 'dark' ? 'night' : 'paper'}
   data-scene={flow.scene}
   data-board={board}
   data-status={snap?.status ?? 'none'}
@@ -198,7 +217,7 @@
   data-settling={model.defaultSettling}
 >
   <div class="console__top">
-    <Header onmenu={() => (menuOpen = true)} />
+    <Header {menuOpen} onscript={openScript} onprize={() => (winnersOpen = true)} onmenu={() => (menuOpen = true)} />
     {#if model.alert === 'noCards'}
       <!-- D335: the whole banner is the button; the fix inside it is drawn, not a control of its own. -->
       <button type="button" class="alert-banner alert-banner--action" data-state="noCards" aria-haspopup="dialog" onclick={openCards}>
@@ -265,8 +284,9 @@
     <ThumbCluster onclaim={openPad} onscript={openScript} />
   {/if}
 
-  <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} onwii={() => ((menuOpen = false), (wiiOpen = true))} onscript={openScript} />
-  <WiiDialog bind:open={wiiOpen} />
+  <Menu bind:open={menuOpen} bind:spotCards={menuSpotCards} bind:reference />
+  <Winners bind:open={winnersOpen} />
+  {#if reference}<Reference bind:which={reference} />{/if}
   <NightScript bind:open={scriptOpen} />
   {#if model.spotify.view}<SpotifyQueue />{/if}
   <Toasts />

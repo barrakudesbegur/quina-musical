@@ -83,3 +83,16 @@ test('a save goes again from a snapshot only when nothing waits for the typing t
   assert.equal(shouldResend(draftOf(winner({ name: 'Maria' })), at), false, 'saved');
   assert.ok(CONSOLE.autosave.textMs < CONSOLE.autosave.retryMs);
 });
+
+test('two consoles editing different fields on the same initial snapshot do not replace one another', () => {
+  const initial = draftOf(winner());
+  const a = saveArgs('cl-1', typed(initial, 'name', 'Maria'));
+  const b = saveArgs('cl-1', typed(initial, 'notes', 'Fila 3'));
+  assert.deepEqual({ ...a, ...b }, { claimId: 'cl-1', name: 'Maria', notes: 'Fila 3' });
+  assert.deepEqual({ ...a, ...b }, { ...b, ...a });
+});
+
+test('a later game reusing the claim id cannot receive an offline edit', () => {
+  const typing = typed(draftOf(winner()), 'name', 'Maria');
+  assert.equal(followWinners(drafts(typing), [winner({ atMs: 2000 })]).size, 0);
+});

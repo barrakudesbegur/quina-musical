@@ -132,7 +132,8 @@ dataTest("the engine draws each Spin's fake-out from its plan seed and Phase, an
   const counts = { early: [0, 0], final: [0, 0] };
   for (const [phase, seeds] of [['early', [3, 5, 7, 9]], ['final', [3, 5, 7, 9]]] as const) {
     for (const seed of seeds) {
-      const h = setup({ shuffled: false, seed, settings: { autoAdvance: false, phaseOverride: phase } });
+      const h = setup({ shuffled: false, seed, settings: { autoAdvance: false } });
+      h.show.phaseName = () => phase;
       h.send('unlock');
       h.send('roundIntro');
       h.send('newRound');

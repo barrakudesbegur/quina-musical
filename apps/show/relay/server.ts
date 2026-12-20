@@ -29,7 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import {
-  CARD_PRICES_PATH, CLOUD_CONSOLES_TYPE, LINK_CLOUD_TYPE, NOTICE_SET_TYPE, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, currentLinkCloud, linkCloudMessage, makeCommand, noticeSetMessage, publicPlan, readCloudConsoles, readNoticeSet, readLinkCloud, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
+  CARD_PRICES_PATH, CLOUD_CONSOLES_TYPE, LINK_CLOUD_TYPE, NOTICE_SET_TYPE, readSoundsSet, soundsSetMessage, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, currentLinkCloud, linkCloudMessage, makeCommand, noticeSetMessage, publicPlan, readCloudConsoles, readNoticeSet, readLinkCloud, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
   type LinkCloud, type RelayClients, type RelayPlan, type RemoteStatus, type RemoteStatusMessage, type Role, type ShowState,
 } from '@quina/protocol';
 import type { Transport, TransportHandlers } from '../engine/src/net/bus.ts';
@@ -520,11 +520,12 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       }
       // The phones' «Avís» from a console's menu (protocol notice.ts): to the cloud link(s), which take it to the cloud. Its
       // answer comes back in the link's `link.cloud`. With no link on the relay it goes nowhere (the menu says why).
-      if (message.type === NOTICE_SET_TYPE) {
+      if (message.type === NOTICE_SET_TYPE || message.type === 'sounds.set') {
         if (!isConsole(self)) return;
         const notice = readNoticeSet(message);
-        if (!notice) return;
-        const text = JSON.stringify(noticeSetMessage(notice.text));
+        const sounds = readSoundsSet(message);
+        if (!notice && sounds === null) return;
+        const text = JSON.stringify(notice ? noticeSetMessage(notice.text) : soundsSetMessage(sounds!));
         for (const [other, info] of clients) if (info.role === 'cloud' && other.open) other.send(text);
         return;
       }

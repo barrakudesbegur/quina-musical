@@ -15,7 +15,7 @@
   import { S } from '../strings.ts';
   import ClockText from './ClockText.svelte';
   import Reel from './Reel.svelte';
-  import RoundMark from './RoundMark.svelte';
+  import RoundMark from '../../../packages/ui/components/RoundMark.svelte';
   import Shuffle from './Shuffle.svelte';
 
   /** The scene's nino for this round (NINO_FOR; the user's canvas comment #86): a different one from round to round. */

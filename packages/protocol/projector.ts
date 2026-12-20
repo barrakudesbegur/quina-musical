@@ -41,6 +41,8 @@ export type ProjectorEventType = (typeof PROJECTOR_EVENT_TYPES)[number];
 
 /** The state as a projector page may have it (see the file's head). */
 export function projectorState(s: ShowState): ShowState {
+  // The relay can still be connected to an older Mac during a rolling update.
+  const { phaseOverride: _legacy, ...game } = s.game as ShowState['game'] & { phaseOverride?: unknown };
   const check = s.check && {
     ...s.check,
     // PRIVATE until the cue: before it, a placeholder; the stage reads it only once the cue is set (model/check.ts verdictOf).
@@ -66,7 +68,7 @@ export function projectorState(s: ShowState): ShowState {
     round: s.round,
     // The round before and the round after (F73): their numbers, kinds, card types and sides are the plan's, public.
     ...(s.outOfPlay !== undefined ? { outOfPlay: s.outOfPlay } : {}),
-    game: { ...s.game, phaseOverride: null, nextRecipe: null },
+    game: { ...game, nextRecipe: null },
     phase: PHASE_PLACEHOLDER,
     heat: null,
     cards: { inPlay: '', inPlayCount: 0, validCount: 0, phaseSource: 'none', climbingTo: s.cards.climbingTo, lastAdd: null, lastRemove: null },
@@ -89,7 +91,7 @@ export function projectorState(s: ShowState): ShowState {
     celebrationNext: s.celebrationNext,
     celebration: s.celebration,
     interval: s.interval,
-    winners: s.winners.map((w) => ({ ...w, name: null, notes: null })),
+    winners: s.winners.map(({ deliveredAtMs: _private, ...w }) => ({ ...w, name: null, notes: null })),
     resume: null,
     intervalMusic: null,
     celebrationChoice: null,

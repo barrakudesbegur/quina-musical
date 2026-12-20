@@ -27,19 +27,21 @@ export const CA = {
   turnCardTo: (heading: string) => `Ara toca «${heading}»`,
   line: 'Línia',
   bingo: 'Quina',
-  /** The Desgraciat round's win: the last card standing. */
+  /** A card's state during play, independent of the prize it can win. */
   standing: 'Dempeus',
+  /** The final card still standing wins the Quina, with the same prize and celebration as Bingo. */
+  prizeKind: { line: 'Línia', bingo: 'Quina', standing: 'Quina' } satisfies Record<WinKind, string>,
   /** The Celebration's title for everyone. The Desgraciat round has none of its own (the user, U6): the projector
    * shows a Quina's, «QUINA!» (D331). */
-  shout: { line: 'LÍNIA!', bingo: 'QUINA!', standing: null } satisfies Record<WinKind, string | null>,
-  prize: { line: 'Premi de línia', bingo: 'Premi de quina', standing: "Premi de l'últim dempeus" } satisfies Record<WinKind, string>,
+  shout: { line: 'LÍNIA!', bingo: 'QUINA!', standing: 'QUINA!' } satisfies Record<WinKind, string>,
+  prize: { line: 'Premi de línia', bingo: 'Premi de quina', standing: 'Premi de quina' } satisfies Record<WinKind, string>,
   sponsoredBy: (name: string) => `Gentilesa de ${name}`,
   /** The sponsors' logos (G4): the phone's list and its dialog. */
   sponsors: { list: 'Patrocinadors', show: (name: string) => `${name}: mostra el logo més gran`, close: 'Tanca' },
   /** Under a bundle's headline prizes: how many smaller ones come with them. */
   morePrizes: (n: number) => (n === 1 ? 'i 1 premi més' : `i ${n} premis més`),
   /** A passing Check names its win, on the phones' ribbon (D315) and the projector's plaque (D383). The Desgraciat's
-   * standing win ends on stage, never in a projector Check (D383); the phones say «Tenim desgraciat!» for it (D316). */
+   * standing win ends on stage, never in a projector Check (D383); the phones say «Quina correcta!» for it (D316). */
   checkValid: { line: 'Línia correcta!', bingo: 'Quina correcta!' } satisfies Record<Exclude<WinKind, 'standing'>, string>,
   checkInvalid: 'Aquest cartró no té premi',
   landed: 'Ha sonat',

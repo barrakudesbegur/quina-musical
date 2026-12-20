@@ -23,7 +23,7 @@ export function resolveLabel(param: string | null, stored: string | null, maxLen
   return { label: normalizeLabel(stored, maxLength), store: false };
 }
 
-export const isTheme = (value: unknown): value is Theme => value === 'light' || value === 'dark';
+export const isTheme = (value: unknown): value is Theme => value === 'auto' || value === 'light' || value === 'dark';
 
 /** A demo URL's `?theme=` (for review and screenshots; never stored), else the stored theme, else the default. */
 export function resolveTheme(stored: string | null, fallback: Theme, demoParam: string | null = null): Theme {

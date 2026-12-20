@@ -263,7 +263,6 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     }
     for (const s of songs) rt.catalog.set(s.id, { id: s.id, title: s.title, artist: s.artist, cover: `/covers/${s.id}.jpg` });
     const settings: NonNullable<ShowOptions['settings']> = {};
-    if (options.phase) settings.phaseOverride = options.phase;
     if (!options.auto) settings.autoAdvance = false;
     if (options.pace != null) settings.pace = options.pace;
     // Resume: Admin's manual resume from the cloud, else this laptop's own journal, else the cloud copy's current

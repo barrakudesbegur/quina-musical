@@ -1,7 +1,7 @@
 // What the engine's core (runtime/engine.ts) needs from where it runs: today the Chrome show page
 // (hosts/browser.ts), and the show process in Node next (M4b, D348). The core touches no browser global; everything
 // that differs between the two comes through here, and today's URL parameters come as EngineOptions.
-import type { EngineOutputHealth, PhaseName } from '@quina/protocol';
+import type { EngineOutputHealth } from '@quina/protocol';
 import type { BlendRenderer } from '../audio/blend.ts';
 import type { ActivitySink } from './activity.ts';
 import type { KeyValueStorage } from '../journal-store.ts';
@@ -70,8 +70,6 @@ export interface EngineOptions {
   auto: boolean;
   /** The pace, seconds (`?pace=`), or null for the Game's own. */
   pace: number | null;
-  /** A fixed Phase (`?phase=`), or null. */
-  phase: PhaseName | null;
   /** A new Game's cards in play (`?cards=`; '' none until «Cartrons venuts»). */
   cards: string;
   /** Everything runs and is scheduled, but nothing reaches the speakers (`?mute=1`, headless tests). */

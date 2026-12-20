@@ -1,0 +1,44 @@
+@layer app {
+  @supports (bottom: anchor(top)) and (position-try-fallbacks: flip-block) and (container-type: anchored) {
+    @media (min-height: 480px) {
+      .console .fxrow {
+        anchor-name: var(--fx-row);
+      }
+      .console .fx-pop {
+        container-type: anchored;
+        position-anchor: var(--fx-row);
+        inset: auto;
+        --group-x: anchor(center);
+        left: var(--left-edge);
+        bottom: calc(anchor(top) + var(--pad-space));
+        margin: 0;
+        position-try-fallbacks: flip-block, --fx-center;
+      }
+      .console .fx-pop .fx-card {
+        --fx-arrow: block;
+        --fx-tip: calc(100% + var(--pad-space));
+        --fx-origin: var(--fx-aim);
+      }
+      @container anchored(fallback: flip-block) {
+        .console .fx-pop .fx-card {
+          --fx-edge: -21px;
+          --fx-tip: calc(0px - var(--pad-space));
+          --fx-triangle: polygon(0 100%, 100% 100%, 50% 0);
+        }
+      }
+      @container anchored(fallback: --fx-center) {
+        .console .fx-pop .fx-card {
+          --fx-arrow: none;
+          --fx-tip: 50%;
+          --fx-origin: 0px;
+        }
+      }
+    }
+  }
+  @supports (position-area: block-start) {
+    @position-try --fx-center {
+      inset: 0;
+      margin: auto;
+    }
+  }
+}

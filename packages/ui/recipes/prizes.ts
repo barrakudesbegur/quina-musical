@@ -7,15 +7,15 @@ import type { PaletteColor } from '../components/types.ts';
 import type { WinKind } from '../flow.ts';
 import { CA } from '../i18n/ca.ts';
 
-/** The kind chip's palette: the concepts' colours (the Line gold, the Bingo orange, the last card standing green). */
-export const PRIZE_COLOR: Readonly<Record<WinKind, PaletteColor>> = {
+/** The kind chip's palette: the concepts' colours (the Line gold, the Quina orange, including the last card standing). */
+export const PRIZE_COLOR = {
   line: CONCEPTS.line.color,
   bingo: CONCEPTS.bingo.color,
-  standing: CONCEPTS.standing.color,
-};
+  standing: CONCEPTS.bingo.color,
+} as const satisfies Record<WinKind, PaletteColor>;
 
-/** A ticket's ribbon: the kind's short name («LÍNIA», «QUINA», «DEMPEUS»; drawn in capitals). */
-export const ticketRibbon = (kind: WinKind): { label: string; color: PaletteColor } => ({ label: CA[kind], color: PRIZE_COLOR[kind] });
+/** A ticket's ribbon: the kind's short name («LÍNIA», «QUINA»; drawn in capitals). */
+export const ticketRibbon = (kind: WinKind): { label: string; color: PaletteColor } => ({ label: CA.prizeKind[kind], color: PRIZE_COLOR[kind] });
 
 /** One prize as the recipes take it: its sponsor's name already resolved. */
 export interface PrizeLine {

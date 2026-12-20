@@ -3,7 +3,7 @@
 // - While the card is checked: «Comprovant», the card's number on the right.
 // - A failed Check: red, «Línia incorrecta!» or «Quina incorrecta!»; it stays until the next Spin starts.
 // - A correct Line: green, «Línia correcta!»; it stays until the next Spin starts.
-// - A correct Quina: green, «Quina correcta!»; the Desgraciat's end: green, «Tenim desgraciat!»; both stay until the
+// - A correct Quina: green, «Quina correcta!»; the Desgraciat's end: green, «Quina correcta!»; both stay until the
 //   screen changes (the Break, or whatever comes after the Celebration).
 // The public Check goes as its scene ends, so the phone keeps the decided ribbon itself (`prev`): a reload while it
 // shows brings it back only in the Celebration (from the round's winners), not in play after it. In a Celebration the

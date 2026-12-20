@@ -163,7 +163,7 @@
         {#snippet b()}
           <div class="header__panel header__panel--round ds-e2__meter">
             <p class="header__round">Quina 3</p>
-            <HeatMeter percent={m.percent} phase={m.phase} zones={ZONES} fixed={false} climbing={m.climbing} />
+            <HeatMeter percent={m.percent} phase={m.phase} zones={ZONES} climbing={m.climbing} />
           </div>
         {/snippet}
         {@render cell(`${m.percent} %: the ${m.phase} zone, climbing to a ${m.climbing === 'line' ? 'Line' : 'Bingo'}`, b)}

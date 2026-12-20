@@ -16,6 +16,7 @@
   import { CA } from '../i18n/ca.ts';
   import { holdSounds } from '../sounds/touch.ts';
   import Button from './Button.svelte';
+  import { fitFeedback } from './fit-feedback.ts';
   import { HoldGesture } from './hold/gesture.svelte.ts';
   import { LONG_PRESS_IDLE, longPress, longPressProgress, parseCssDurationMs, type LongPressState } from './hold/long-press.ts';
   import type { ButtonLook, UiSound } from './types.ts';
@@ -26,7 +27,7 @@
   /** How long the hint stays after a short tap. */
   const HINT_MS = 1500;
 
-  type Props = Pick<ButtonLook, 'color' | 'size' | 'icon' | 'iconPlacement' | 'label' | 'note' | 'wii' | 'ring' | 'disabled'> & {
+  type Props = Pick<ButtonLook, 'color' | 'size' | 'icon' | 'iconPlacement' | 'label' | 'sub' | 'note' | 'wii' | 'ring' | 'disabled'> & {
     variant?: 'solid' | 'soft' | 'plain';
     /** A Button, or the menu's row: the icon at the start, the words beside it in Nunito. */
     layout?: 'button' | 'row';
@@ -106,7 +107,13 @@
     <span class="long-press__percent" aria-hidden="true">{CA.controls.percent(Math.round(hold.progress * 100))}</span>
   </Button>
   <span class="visually-hidden" id="{uid}-how">{hint}</span>
-  <span class="long-press__hint" role="status" data-anim="hold-hint" data-state={hold.state.phase === 'hint' ? 'shown' : 'hidden'}>
+  <span
+    class="long-press__hint"
+    role="status"
+    data-anim="hold-hint"
+    data-state={hold.state.phase === 'hint' ? 'shown' : 'hidden'}
+    {@attach (node) => fitFeedback(node, hold.state.phase === 'hint' ? hint : '', true)}
+  >
     {hold.state.phase === 'hint' ? hint : ''}
   </span>
 </span>

@@ -7,7 +7,6 @@ import { el as $, targetOf } from '../engine/src/dom.ts';
 import {
   makeCommand,
   isEvent,
-  isPhaseName,
   COMMANDS,
   PACE_PRESETS_SEC,
   PACE_FINE_STEP_SEC,
@@ -74,7 +73,7 @@ function render() {
   $('status').textContent = s.suspense ? 'Suspense' : STATUS[s.status] ?? s.status;
   $('suspense').textContent = s.suspense ? '▶ Release' : 'Suspense';
   $('suspense').dataset.active = String(Boolean(s.suspense));
-  $('phase').textContent = `${s.phase}${s.game.phaseOverride ? ' (fixed)' : ''}`;
+  $('phase').textContent = s.phase;
   $('phase').dataset.phase = s.phase;
   $('position').textContent = `round ${s.round.number} · song ${s.queue.position + 1} of ${s.queue.length}`;
   const cur = s.current;
@@ -97,7 +96,6 @@ function render() {
   $('cards-info').textContent = s.cards.inPlayCount ? `${s.cards.inPlayCount} cards · ${s.cards.validCount} valid this round` : 'none entered';
   $('phase-source').textContent = `from ${s.cards.phaseSource}${s.cards.phaseSource === 'cards' ? `, towards the ${s.cards.climbingTo === 'bingo' ? 'Bingo' : 'Line'}` : ''}`;
   renderWinners(s);
-  $('phase-override', HTMLSelectElement).value = s.game.phaseOverride || '';
   $('recipe', HTMLSelectElement).value = s.game.nextRecipe || '';
   $('landings').replaceChildren(
     ...[...s.landings].reverse().map((l) => {
@@ -188,10 +186,6 @@ $('pace-up').addEventListener('click', () => send('setPace', { delta: PACE_FINE_
 $('pace-auto').addEventListener('change', (e) => send('setPace', { auto: targetOf(e, HTMLInputElement).checked }));
 $('auto').addEventListener('change', (e) => send('setGame', { autoAdvance: targetOf(e, HTMLInputElement).checked }));
 $('final-lap').addEventListener('change', (e) => send('setAutoSound', { key: 'finalLap', on: targetOf(e, HTMLInputElement).checked }));
-$('phase-override').addEventListener('change', (e) => {
-  const phase = targetOf(e, HTMLSelectElement).value;
-  send('setGame', { phaseOverride: isPhaseName(phase) ? phase : null });
-});
 $('recipe').addEventListener('change', (e) => send('overrideNextRecipe', { recipe: targetOf(e, HTMLSelectElement).value || null }));
 $('cards-form').addEventListener('submit', (e) => {
   e.preventDefault();

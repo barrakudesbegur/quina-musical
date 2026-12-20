@@ -18,7 +18,7 @@ export const CONSOLE = Object.freeze({
   labelMaxLength: 24,
   /** How long a silent relay connection waits before the console says the device isn't paired. */
   pairingGraceMs: 3000,
-  labelPresets: ['Tauleta', 'Mòbil admin'] as const,
+  labelPresets: ['Tauleta d’escenari', 'Mac del show', 'Mòbil del tècnic', 'Tauleta de suport', 'Mòbil de la barra', 'Portàtil de reserva', 'Tauleta', 'Mòbil admin'] as const,
   /** Holding Parlem or Aguanta this long reaches its second level, Pausa or Suspens (logic/two-level.ts;
    *  ANIMATIONS.md › escalate-hold). Long enough that a firm tap never escalates, short enough to feel direct. */
   escalateHoldMs: 800,
@@ -101,9 +101,9 @@ export const CONSOLE = Object.freeze({
   }),
 });
 
-export type Theme = 'light' | 'dark';
+export type Theme = 'auto' | 'light' | 'dark';
 /** The user's call: light is probably easier to use on the night. */
-export const DEFAULT_THEME: Theme = 'light';
+export const DEFAULT_THEME: Theme = 'auto';
 
 /** Every command the console sends (its toasts name each one; strings.ts labels them all). */
 export const CONSOLE_COMMANDS = [

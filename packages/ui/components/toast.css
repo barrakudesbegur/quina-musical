@@ -89,6 +89,7 @@
   font-weight: 800;
   line-height: 1.25;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
   opacity: 0.85;
 }
 

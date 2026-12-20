@@ -29,7 +29,8 @@ test('the press and the plan are the show machine’s, for the same pair, Pace, 
     for (const pace of [11, 14]) {
       const [a, b] = [songs[(k * 7 + pace) % songs.length].id, songs[(k * 13 + pace + 5) % songs.length].id];
       if (a === b) continue;
-      const h = setup({ seed: k * 10 + pace, fixedQueue: [a, b, ...songs.map((s) => s.id).filter((id) => id !== a && id !== b)], settings: { pace, phaseOverride: phase, paceLocked: true, autoAdvance: true } });
+      const h = setup({ seed: k * 10 + pace, fixedQueue: [a, b, ...songs.map((s) => s.id).filter((id) => id !== a && id !== b)], settings: { pace, paceLocked: true, autoAdvance: true } });
+      h.show.phaseName = () => phase;
       h.send('unlock');
       h.send('next');
       h.until(() => h.show.current?.songId === a && h.show.status === 'playing');

@@ -14,29 +14,25 @@
     10 min late with Auto out of room (logic/status.ts nightDriftChip). Where the panel is too narrow for the chip
     beside the ends (the tablet upright, 820 × 1180), the chip goes under the ends, inside the panel (the questions page's
     Q17, the user's note: "the pill can be placed under the end time"; console.css › header-time);
-  - the links: the connection chips and the menu. This device's label lives in the menu; it still names
-    who pressed what.
+  - the presenters’ three shortcuts.
 -->
 <script lang="ts">
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
-  import { ICONS } from '../actions.ts';
   import { clockParts, formatClock } from '../../../packages/rules/time.ts';
-  import { getConsole, getWii } from '../context.ts';
+  import { getConsole } from '../context.ts';
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
   import { heatMeterLook } from '../logic/no-cards.ts';
   import { phaseZones } from '../logic/phase-zones.ts';
   import { roundInPlay } from '@quina/protocol';
-  import { HEADER_CHIPS, nightDriftChip, headerChips, heatPercent, linksOf, headerRound, phonesCount, playedCount } from '../logic/status.ts';
+  import { nightDriftChip, heatPercent, headerRound, playedCount } from '../logic/status.ts';
   import { S } from '../strings.ts';
-  import ConnChip from './ConnChip.svelte';
   import HeatMeter from './HeatMeter.svelte';
   import Icon from './Icon.svelte';
 
-  let { onmenu }: { onmenu: () => void } = $props();
+  let { onmenu, menuOpen, onscript, onprize }: { onmenu: () => void; menuOpen: boolean; onscript: () => void; onprize: () => void } = $props();
 
   const ZONES = phaseZones(HEAT_BANDS);
   const model = getConsole();
-  const wii = getWii();
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
   const inPlay = $derived(snap !== null && roundInPlay(snap, model.plan));
@@ -48,8 +44,6 @@
   const drift = $derived(snap ? nightDriftChip(snap.schedule) : null);
   const look = $derived(snap ? heatMeterLook(inPlay, snap.cards.validCount) : 'empty');
   const clock = $derived(clockParts(model.show.now));
-  const chips = $derived(headerChips(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus, model.cloud)));
-  const phones = $derived(phonesCount(model.show.connected, model.cloud));
 </script>
 
 <header class="header" data-scene={flow.scene} data-stale={!model.online || undefined}>
@@ -68,7 +62,6 @@
         phase={look === 'empty' ? null : snap.phase}
         off={look === 'off'}
         zones={ZONES}
-        fixed={snap.game.phaseOverride !== null}
         climbing={snap.cards.climbingTo}
       />
     {/if}
@@ -98,14 +91,10 @@
     {/if}
   </div>
 
-  <div class="header__panel header__panel--links">
-    <ul class="header__links" aria-label={S.links.title}>
-      {#each HEADER_CHIPS as id (id)}
-        <!-- The phones on the feed, "Mòbils 312", or "Mòbils —" while not known. -->
-        <ConnChip {id} label={S.links.chips[id]} link={chips[id]} value={id === 'feed' ? phones : undefined} />
-      {/each}
-    </ul>
-    {#if model.show.demo}<span class="header__demo">{S.header.demo(model.show.demo)}</span>{/if}
-    <IconButton {...ICONS.menu} class="header__menu" aria-haspopup="dialog" onclick={onmenu} />
-  </div>
-</header>
+
+      <div class="showtools" role="group" aria-label="Eines de la nit">
+       <IconButton icon="book-open" label="Guió de la nit" tooltip color="snow" class="open-script" data-testid="script-open" aria-haspopup="dialog" onclick={onscript}/>
+       <IconButton icon="trophy" label="Guanyadors" tooltip color="snow" class="open-prizes" aria-haspopup="dialog" onclick={onprize}/>
+       <IconButton icon="cog" label={menuOpen?'Tanca els ajustos':'Ajustos'} tooltip color="navy" aria-haspopup="dialog" class="header__menu" aria-expanded={menuOpen} aria-controls="show-settings" onclick={onmenu}/>
+      </div>
+    </header>

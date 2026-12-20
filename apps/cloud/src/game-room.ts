@@ -27,6 +27,7 @@ import {
   PROTOCOL_VERSION,
   noticeNowMessage,
   readNoticeSet,
+  readSoundsSet,
   checkCommand,
   checkGamePlan,
   isScreenClientId,
@@ -62,7 +63,7 @@ import { CLOUD } from './config.ts';
 import { clockEstimate, feedClock, finishProbe, startProbe, type FeedClock } from '../../../packages/rules/feed-clock.ts';
 import { nextClockOffset, toCloudMs } from './domain/clock.ts';
 import { flaggedDecisions } from './domain/flags.ts';
-import { journalledVolumes, keepingVolumes, withVolumes } from './domain/volumes.ts';
+import { journalledVolumes, keepingVolumes, refreshFactoryMix, withVolumes } from './domain/volumes.ts';
 import { cloudConsoleIds, isConsoleRole, isLaptopOnlyCommand, mergedClients, onlineScreens, stampCloudCommand, type ConsoleRole } from './domain/consoles.ts';
 import { UsageCounter, usageReport, type DailyUsage, type UsageReport } from './domain/usage.ts';
 import { WRITE_GUARD, WriteGuard, statementOf, type Statement, type WriteGuardState } from './domain/write-guard.ts';
@@ -442,6 +443,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
       log: (kind, line) => this.logEvery(kind, line),
     });
     this.served = new ServedBuild((path) => this.env.ASSETS.fetch(new URL(path, 'https://assets.local')), () => Date.now());
+    const updated = refreshFactoryMix(env.EDITION, this.planSavedAtMs(), this.room.plan);
+    if (updated) this.adoptPlan(updated, Date.now(), { keepReplaced: true, by: null });
     // A wake: the phones' /ordering.json goes to D1 if the row is behind (one statement, no row written when it isn't).
     this.ordering.called();
   }
@@ -612,6 +615,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
         return this.onFetch(ws, link);
       case 'link.plan':
         return this.onLinkPlan(ws, link, ctx, now);
+      case 'link.sounds':
+        this.setSoundsDefault(link.soundsDefault, 'link');
+        return;
       case 'link.notice':
         return this.onLinkNotice(ws, link);
       case 'link.activity':
@@ -715,7 +721,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.reply(ws, this.consolesMessage(null));
     this.reply(ws, this.screensMessage(null));
     this.reply(ws, { type: 'cloud.plan', plan: this.room.plan ?? null, savedAtMs: this.planSavedAtMs() });
-    this.reply(ws, { type: 'cloud.notice', notice: this.room.feed.state.notice });
+    this.reply(ws, { type: 'cloud.notice', ...this.playerSettings() });
   }
 
   /** The phones' «Avís» from a console on the laptop's relay: as Admin's PUT; setNotice answers it (cloud.notice). */
@@ -984,13 +990,18 @@ export class GameRoom extends DurableObject<RoomEnv> {
       if (attachment.clientId === null) this.cloudRow({ kind: 'console.connected', label: consoleLabel(clientId), role: m.role });
       if (this.lastState) this.send(ws, this.lastState);
       this.send(ws, JSON.stringify(this.planMessage()));
-      this.send(ws, JSON.stringify(noticeNowMessage(this.room.feed.state.notice)));
+      this.send(ws, JSON.stringify(noticeNowMessage(this.room.feed.state.notice, this.room.feed.state.soundsDefault)));
       return this.consolesChanged(null);
     }
-    if (m.type !== 'cmd' && m.type !== NOTICE_SET_TYPE) return;
+    if (m.type !== 'cmd' && m.type !== NOTICE_SET_TYPE && m.type !== 'sounds.set') return;
     if (attachment.clientId === null) return ws.close(CLOSE.badHello, 'say hello first');
     // The phones' «Avís» from the console's menu (protocol notice.ts): as Admin's PUT /api/notice. One the cloud wouldn't
     // take (too long) is dropped; the console's field never sends one.
+    if (m.type === 'sounds.set') {
+      const sounds = readSoundsSet(parsed);
+      if (sounds !== null) this.setSoundsDefault(sounds, 'console');
+      return;
+    }
     if (m.type === NOTICE_SET_TYPE) {
       const notice = readNoticeSet(parsed);
       if (notice) this.setNotice(notice.text, 'console');
@@ -1488,9 +1499,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
    */
   private tellNotice(): void {
     const notice = this.room.feed.state.notice;
-    const text = JSON.stringify(noticeNowMessage(notice));
+    const text = JSON.stringify(noticeNowMessage(notice, this.room.feed.state.soundsDefault));
     for (const consoleWs of this.consoles()) this.send(consoleWs, text);
-    for (const show of this.sockets('show')) this.reply(show, { type: 'cloud.notice', notice });
+    for (const show of this.sockets('show')) this.reply(show, { type: 'cloud.notice', notice, soundsDefault: this.room.feed.state.soundsDefault });
   }
 
   setSoundsDefault(soundsDefault: unknown, identity: string | null = null): SettingSave {
@@ -1498,7 +1509,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (typeof soundsDefault !== 'boolean') return { ok: false, error: 'soundsDefault must be true or false' };
     const changed = soundsDefault !== this.room.feed.state.soundsDefault;
     if (changed) this.publishSaved([{ kind: 'sounds', soundsDefault }]);
-    this.adminRow('sounds.set', identity === null ? null : actorOf(identity), { ok: true, changed, soundsDefault });
+    this.tellNotice();
+    const by = identity === 'console' || identity === 'link' ? identity : identity === null ? null : actorOf(identity);
+    this.adminRow('sounds.set', by, { ok: true, changed, soundsDefault });
     return { ok: true };
   }
 

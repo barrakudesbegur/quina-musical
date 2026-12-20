@@ -37,6 +37,9 @@
     oncancel?: () => void;
     onclose?: () => void;
     class?: string;
+    heading?: Snippet<[id: string]>;
+    /** For transparent shells with a floating heading. Only a press and release outside this selector dismiss. */
+    contentSelector?: string;
     trailing?: Snippet;
     warning?: Snippet;
     children?: Snippet;
@@ -56,6 +59,8 @@
     onclose,
     class: className = '',
     trailing,
+    heading,
+    contentSelector,
     warning,
     children,
     actions,
@@ -88,6 +93,24 @@
     if (shown.open) shown.close();
   }
 
+  function dismissMargins(node: HTMLDialogElement) {
+    const selector = contentSelector;
+    if (!selector || dismiss !== 'any') return;
+    let pressed = false;
+    const outside = (e: Event) => e.target instanceof Element && !e.target.closest(selector);
+    const down = (e: PointerEvent) => { pressed = e.button === 0 && outside(e); };
+    const click = (e: MouseEvent) => {
+      if (pressed && outside(e)) open = false;
+      pressed = false;
+    };
+    node.addEventListener('pointerdown', down);
+    node.addEventListener('click', click);
+    return () => {
+      node.removeEventListener('pointerdown', down);
+      node.removeEventListener('click', click);
+    };
+  }
+
   function onClosed(): void {
     // A close the browser made by itself (a second Esc) still tells the owner.
     closing = false;
@@ -98,6 +121,7 @@
 
 <dialog
   bind:this={dialog}
+  {@attach dismissMargins}
   {...rest}
   {...{ closedby: dismiss }}
   class="dialog {className}"
@@ -116,7 +140,7 @@
   onclose={onClosed}
 >
   <header class="dialog__head">
-    <h1 class="dialog__title" id="{uid}-title">{#if icon}<Icon name={icon} />{/if}{title}</h1>
+    {#if heading}{@render heading(`${uid}-title`)}{:else}<h1 class="dialog__title" id="{uid}-title">{#if icon}<Icon name={icon} />{/if}{title}</h1>{/if}
     {@render trailing?.()}
   </header>
   {@render warning?.()}

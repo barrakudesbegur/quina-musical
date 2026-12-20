@@ -1,6 +1,6 @@
 // The Desgraciat round on phones: each card's state from the round's kind, its card type and the landings; the
 // falls only at their landing; the sounds (one bloop per landing, none for a ✗ on a seated card); the phone
-// budget; the names, the single prize and the Check's ribbon at its end («Tenim desgraciat!»).
+// budget; the names, the single prize and the Check's ribbon at its end («Quina correcta!»).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PROTOCOL_VERSION, type ShowState } from '@quina/protocol';
@@ -174,14 +174,14 @@ test('Premis: the Desgraciat round has one bundle, the last card standing\'s, an
   assert.equal(desgraciat.lines[0].headline[0]?.title, SAMPLE_PLAN.rounds[2].bingo[0].title, 'its prizes are the plan\'s `bingo` bundle');
   assert.deepEqual([desgraciat.lines[0].won, desgraciat.lines[0].ownCardIds], [true, []], 'won, by nobody named');
   assert.deepEqual(rounds[1].lines.map((l) => l.kind), ['line', 'bingo'], 'other rounds keep both');
-  assert.equal(CA.prize.standing, "Premi de l'últim dempeus");
+  assert.equal(CA.prize.standing, "Premi de quina");
 });
 
-test("the Desgraciat's end: every phone's ribbon reads «Tenim desgraciat!» with the card's number, the winner's too (D316)", () => {
+test("the Desgraciat's end: every phone's ribbon reads «Quina correcta!» with the card's number, the winner's too (D316)", () => {
   const winners = [{ round: 3, kind: 'standing' as const, cardIds: [4242] }];
   const ribbon = nextRibbon(null, state({ scene: 'celebration', winners }), 0);
   assert.deepEqual(ribbon && [ribbon.result, ribbon.kind, ribbon.cardId], ['valid', 'standing', 4242]);
-  assert.equal(S.checkValid.standing, 'Tenim desgraciat!');
+  assert.equal(S.checkValid.standing, 'Quina correcta!');
   assert.ok(!JSON.stringify(CA).toLowerCase().includes('potra'), 'no «Quina potra!» in the shared strings (D331)');
   assert.ok(!JSON.stringify(S).toLowerCase().includes('potra'), "nor in the phone's");
 });

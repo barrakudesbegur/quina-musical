@@ -1166,7 +1166,6 @@ export class Show {
       remoteShake: true,
       announceWins: true,
       safetyNet: true,
-      phaseOverride: null,
       nextRecipe: null,
       ...settings,
       autoSounds: autoSoundsOf(settings),
@@ -2049,7 +2048,8 @@ export class Show {
 
   journalSettings(): JournalSettings {
     const { nextRecipe: _testOnly, volumes: _kept, ...rest } = this.game;
-    const settings = { ...rest, autoSounds: { ...this.game.autoSounds } };
+    // Older cloud validators require the nullable field. It is never consulted on replay.
+    const settings = { ...rest, phaseOverride: null, autoSounds: { ...this.game.autoSounds } };
     // Absent until this Game set them, so a fresh Game still takes the plan's (D139).
     return this.volumesSet ? { ...settings, volumes: { ...this.volumes } } : settings;
   }
@@ -2084,7 +2084,7 @@ export class Show {
    * D335 the Phase's «songs until a winner» guess, and one from before D387 the final Phase's auto-advance switch: ignored.
    */
   takeSettings(settings: JournalSettings) {
-    const { finalLapStinger: _old, voicesOn: _oldVoices, holdMusicOn: _oldSwitch, holdMusicAfterSec: _oldDelay, roundsTotal: _oldCount, songsUntilWinner: _oldGuess, autoAdvanceFinal: _oldFinal, ...rest } = settings;
+    const { finalLapStinger: _old, voicesOn: _oldVoices, holdMusicOn: _oldSwitch, holdMusicAfterSec: _oldDelay, roundsTotal: _oldCount, phaseOverride: _oldPhase, songsUntilWinner: _oldGuess, autoAdvanceFinal: _oldFinal, ...rest } = settings;
     this.game = { ...this.game, ...rest, autoSounds: autoSoundsOf(settings) };
     this.takeVolumes(this.game);
   }
@@ -3327,7 +3327,7 @@ export class Show {
   setGame(fields: CommandFields['setGame']) {
     for (const key of SET_GAME_FIELDS) assignDefined(this.game, fields, key);
     this.journal({ kind: 'settings.changed', settings: this.journalSettings() });
-    if (fields.autoAdvance != null || fields.phaseOverride !== undefined) this.rescheduleAuto();
+    if (fields.autoAdvance != null) this.rescheduleAuto();
     const run = this.check;
     if (fields.checkTalkAuto != null && run && run.info.kind !== 'standing' && !run.info.reviewing && !run.info.cue) {
       run.talkAt = fields.checkTalkAuto && !this.checkAutoOn && run.until != null && run.info.revealed.length <= run.until
@@ -5179,12 +5179,15 @@ export class Show {
   }
 
   /** A Winner's name and notes (PRIVATE), set or edited at any time; an empty string clears one. */
-  winnerInfo(reqId: string | null, { claimId, name, notes }: CommandFields['winnerInfo']) {
+  winnerInfo(reqId: string | null, { claimId, name, notes, delivered }: CommandFields['winnerInfo']) {
     const winner = this.winners.find((w) => w.claimId === claimId);
     if (!winner) return this.reject(reqId, 'winnerInfo', 'unknownClaim', `no winner for claim ${claimId}`);
     if (name !== undefined) winner.name = name.trim() || null;
     if (notes !== undefined) winner.notes = notes.trim() || null;
-    this.journal({ kind: 'winner.noted', claimId, name: winner.name, notes: winner.notes });
+    // A repeat tap or retransmission must not move an existing handoff time.
+    if (delivered !== undefined) winner.deliveredAtMs = delivered ? winner.deliveredAtMs ?? this.env.nowMs() : null;
+    this.journal({ kind: 'winner.noted', claimId, name: winner.name, notes: winner.notes,
+      ...(winner.deliveredAtMs !== undefined ? { deliveredAtMs: winner.deliveredAtMs } : {}) });
   }
 
   // ---------------------------------------------------------------------------------- the phones' Heat
@@ -5249,7 +5252,6 @@ export class Show {
   // The Phase of the coming transition: the presenters' override, else the cards-in-play plan. Without valid cards in
   // play for the round there is no guess (D335): the Phase stays early, and the Heat is null.
   phaseName(): PhaseName {
-    if (this.game.phaseOverride) return this.game.phaseOverride;
     // Out of play (F73) there is no Phase: the ended round's plan runs on past its Bingo, to the end of its Queue.
     if (this.outOfPlay()) return 'early';
     return this.phaseStep(this.position + 1)?.phase ?? 'early';
@@ -5489,7 +5491,7 @@ export class Show {
       position: -1,
       // «Auto» starts it at its own Pace (the Especial's longer songs); a Pace picked by hand stays.
       pace: this.game.paceLocked ? this.game.pace : autoPaceSec(next.kind),
-      phase: this.game.phaseOverride ?? 'early',
+      phase: 'early',
       auto: !this.game.paceLocked,
       pools: this.poolsLeft(),
       later: this.laterRounds(after, next.number),
@@ -5863,7 +5865,7 @@ export class Show {
         inPlay: this.cardsInPlayText,
         inPlayCount: this.cardsInPlay.length,
         validCount: out ? (coming ? this.validCountFor(coming) : 0) : this.phaseModel.valid.length,
-        phaseSource: this.game.phaseOverride ? 'override' : !out && this.phaseModel.plan ? 'cards' : 'none',
+        phaseSource: !out && this.phaseModel.plan ? 'cards' : 'none',
         climbingTo: out ? (coming ? firstClimb(coming.kind) : 'line') : this.phaseModel.kind,
         lastAdd: this.cardsLastAdd ? { ...this.cardsLastAdd } : null,
         lastRemove: this.cardsLastRemove ? { ...this.cardsLastRemove } : null,

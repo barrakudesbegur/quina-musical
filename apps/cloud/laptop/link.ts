@@ -32,7 +32,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readClockPing, readNoticeSet, readOnlineScreens, type JournalEntry, type OnlineScreen, type PhonesNotice } from '@quina/protocol';
+import { cloudConsolesMessage, isEvent, linkCloudMessage, newReqId, PROTOCOL_VERSION, readClockPing, readSoundsSet, readNoticeSet, readOnlineScreens, type JournalEntry, type OnlineScreen, type PhonesNotice } from '@quina/protocol';
 import { LINK } from '../src/config.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
 import { FLOOD_CLOSE, reconnectDelayMs } from '@quina/protocol';
@@ -310,6 +310,8 @@ export class CloudLink {
     // The relay's plan changed (maybe Admin saved one on the laptop): the cloud may need it.
     if (message && typeof message === 'object' && (message as { type?: unknown }).type === 'relay.plan') return this.offerLocalPlan();
     // A console's «Avís» (the relay hands it only to this socket): up to the cloud, which answers with cloud.notice.
+    const sounds = readSoundsSet(message);
+    if (sounds !== null) return this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.sounds', soundsDefault: sounds, sentAtMs: this.options.now() });
     const notice = readNoticeSet(message);
     if (notice) return this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.notice', notice: notice.text, sentAtMs: this.options.now() });
     // The supervisor's screens and «Identifica», for the cloud's projector pages (the online screens).
@@ -531,7 +533,7 @@ export class CloudLink {
         this.screens = readOnlineScreens(message.screens);
         return this.sendLinkCloud();
       case 'cloud.notice':
-        this.notice = { text: typeof message.notice === 'string' ? message.notice : null };
+        this.notice = { text: typeof message.notice === 'string' ? message.notice : null, ...(typeof message.soundsDefault === 'boolean' ? { soundsDefault: message.soundsDefault } : {}) };
         return this.sendLinkCloud();
       case 'cloud.activityAck':
         this.activity?.ack(message, now);

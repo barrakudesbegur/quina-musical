@@ -48,8 +48,8 @@
           {:else if key in ROTATION}
             <!-- A cross with rounded arms; the arm that's pressed is ink. -->
             <svg viewBox="0 0 24 24" focusable="false">
-              <path class="wii-key__cross" d="M9 2.5h6a1.5 1.5 0 0 1 1.5 1.5v5h5A1.5 1.5 0 0 1 23 10.5v3a1.5 1.5 0 0 1-1.5 1.5h-5v5a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 20v-5h-5A1.5 1.5 0 0 1 1 13.5v-3A1.5 1.5 0 0 1 2.5 9h5V4A1.5 1.5 0 0 1 9 2.5z" />
-              <path class="wii-key__fill" d="M9.6 4.4h4.8v5.2L12 12 9.6 9.6z" transform="rotate({ROTATION[key]} 12 12)" />
+              <path class="wii-key__cross" d="M9.8 1.5H14.2Q15.5 1.5 15.5 2.8V8.5H21.2Q22.5 8.5 22.5 9.8V14.2Q22.5 15.5 21.2 15.5H15.5V21.2Q15.5 22.5 14.2 22.5H9.8Q8.5 22.5 8.5 21.2V15.5H2.8Q1.5 15.5 1.5 14.2V9.8Q1.5 8.5 2.8 8.5H8.5V2.8Q8.5 1.5 9.8 1.5Z" />
+              <path class="wii-key__fill" d="M9.8 3H14.2V9L12 11.2L9.8 9Z" transform="rotate({ROTATION[key]} 12 12)" />
             </svg>
           {:else}
             {GLYPH[key]}

@@ -284,11 +284,13 @@ test('Hold during a Spin cancels it too (no new song lands)', () => {
 });
 
 test('final phase: auto-advance stays as the presenters set it (D387); a song left playing with it off loops instead of handing over (D239)', () => {
-  const on = setup({ settings: { phaseOverride: 'final' } });
+  const on = setup();
+  on.show.phaseName = () => 'final';
   startAndLand(on);
   assert.equal(on.show.phaseName(), 'final');
   assert.notEqual(on.show.timers.autoAt, null, 'the final Phase no longer turns auto-advance off by itself');
-  const h = setup({ settings: { phaseOverride: 'final', autoAdvance: false } });
+  const h = setup({ settings: { autoAdvance: false } });
+  h.show.phaseName = () => 'final';
   startAndLand(h);
   assert.equal(h.show.timers.autoAt, null);
   const endAt = h.show.current!.endCtx;
@@ -296,7 +298,8 @@ test('final phase: auto-advance stays as the presenters set it (D387); a song le
   assert.equal(find(out, 'songToHoldMusic'), undefined, JSON.stringify(types(out)));
   assert.deepEqual([h.show.status, h.show.holdMusic, h.show.loop?.purpose], ['playing', false, 'stay']);
   // Auto-advance in final: the slot stretches (late/final timing) and the landing goes on a phrase boundary near it.
-  const k = setup({ seed: 5, settings: { phaseOverride: 'final', pace: 14 } });
+  const k = setup({ seed: 5, settings: { pace: 14 } });
+  k.show.phaseName = () => 'final';
   startAndLand(k);
   // A first play: 22 s, stretched ×1.25.
   const { offset, phrase } = autoLanding(k.show, lastLandedAt(k.log));
@@ -356,9 +359,7 @@ test('D335: without valid cards in play the Phase stays early and the Heat null,
     }
     assert.ok(h.log.every((e) => e.type !== 'startTransition' || e.plan.phase === 'early'), 'every Spin planned early');
     assert.ok(!('songsUntilWinner' in h.show.snapshot().game), 'no guess in the settings');
-    // The presenters' override still wins.
-    h.send('setGame', { phaseOverride: 'late' });
-    assert.deepEqual([h.show.snapshot().phase, h.show.snapshot().cards.phaseSource], ['late', 'override']);
+    assert.ok(!('phaseOverride' in h.show.snapshot().game));
   }
   // setGame no longer takes it.
   assert.ok(!checkCommand({ v: 1, type: 'cmd', cmd: 'setGame', songsUntilWinner: 3 }).ok);
@@ -479,7 +480,6 @@ test('fuzz: random commands at random times never break the invariants (the musi
     () => makeCommand('next'), () => makeCommand('next'), () => makeCommand('next'), () => makeCommand('back'), () => makeCommand('hold'),
     () => makeCommand('hold', { on: false }), () => makeCommand('pause'), () => makeCommand('setPace', { delta: 3 }),
     () => makeCommand('setPace', { delta: -3 }), () => makeCommand('setGame', { autoAdvance: false }), () => makeCommand('setGame', { autoAdvance: true }),
-    () => makeCommand('setGame', { phaseOverride: 'final' }), () => makeCommand('setGame', { phaseOverride: null }),
   ];
   for (let seed = 1; seed <= 12; seed++) {
     const rnd = seededRandom(1000 + seed);
@@ -527,12 +527,13 @@ function landMore(h: Harness, count: number) {
 test('a "final lap" stinger plays once per climb, as the Phase first reaches the configured phase past the minimum; it can be switched off', () => {
   const min = ENGINE.finalLapMinSongs;
   assert.ok(min >= 1);
-  // Phase per transition, set by the presenters' override.
+  // Supply the computed phase sequence for these transitions.
   const run = (phases: PhaseName[], settings: Partial<GameSettings> = {}) => {
-    const h = setup({ seed: 8, settings: { phaseOverride: phases[0], autoAdvance: false, ...settings } });
+    const h = setup({ seed: 8, settings: { autoAdvance: false, ...settings } });
+    h.show.phaseName = () => phases[0];
     startAndLand(h);
     for (let k = 1; k < phases.length; k++) {
-      h.send('setGame', { phaseOverride: phases[k] });
+      h.show.phaseName = () => phases[k];
       landMore(h, 1);
     }
     return stingerSteps(h);
@@ -562,7 +563,7 @@ test('the "final lap" stinger: late from the cards on the first songs waits for 
     if ([0, 1, 2].some((p) => lateAt(t, p)) && lateAt(t, min)) h = t;
   }
   assert.ok(h, 'a seed whose late comes at song 1–3');
-  assert.equal(h.show.game.phaseOverride, null, 'from the cards');
+  assert.equal(h.show.snapshot().cards.phaseSource, 'cards');
   startAndLand(h);
   landMore(h, min);
   const steps = stingerSteps(h);
@@ -573,7 +574,8 @@ test('the "final lap" stinger: late from the cards on the first songs waits for 
 
 test('the "final lap" stinger: the Bingo climb counts its songs from the Line\'s confirmation', () => {
   const min = ENGINE.finalLapMinSongs;
-  const h = setup({ seed: 8, settings: { phaseOverride: 'late', autoAdvance: false } });
+  const h = setup({ seed: 8, settings: { autoAdvance: false } });
+  h.show.phaseName = () => 'late';
   startAndLand(h);
   landMore(h, min + 2);
   assert.deepEqual(stingerSpins(h), [min], 'the Line climb\'s');

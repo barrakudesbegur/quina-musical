@@ -6,6 +6,14 @@ import '../../packages/ui/base.css';
 import '../../packages/ui/components/panel.css';
 import './theme.css';
 import './console.css';
+import './menu.css';
+// Lightning CSS cannot yet parse @container anchored(). Preserve these rules for supporting browsers.
+import fxAnchors from './fx-anchor.css?raw';
+if (CSS.supports('container-type:anchored')) {
+  const anchors = new CSSStyleSheet();
+  anchors.replaceSync(fxAnchors);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, anchors];
+}
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { S } from './strings.ts';

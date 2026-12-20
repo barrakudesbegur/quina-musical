@@ -9,7 +9,6 @@
   // (a prize no sponsor gave; brand.ts, its round orange logo at the prepared scale, so it is as big as a sponsor's round
   // sticker: the user, 5 Dec 2026), else its sponsor's, or the sponsor's name plate while it has no file.
   import { BARRAKUDES_STICKER, BARRAKUDES_STICKER_SCALE } from '../../../packages/ui/brand.ts';
-  import type { ChipColor } from '../../../packages/ui/components/control-types.ts';
   import SponsorSticker from '../../../packages/ui/components/SponsorSticker.svelte';
   import TitleRule from '../../../packages/ui/components/TitleRule.svelte';
   import { logoFile, logoFiles, readSticker, uploadScale, type LogoSticker } from '../../../packages/ui/components/logo-sticker.ts';
@@ -56,11 +55,7 @@
       live = false;
     };
   });
-  /** The kind's colour from the concepts (the Line gold, the Quina orange, the last one standing green). */
-  const color = $derived.by((): ChipColor => {
-    const c = PRIZE_COLOR[line.kind];
-    return c === 'gold' || c === 'orange' || c === 'green' ? c : 'grey';
-  });
+  const color = $derived(PRIZE_COLOR[line.kind]);
 </script>
 
 {#snippet badge(prize: PrizeItem)}
@@ -77,7 +72,7 @@
 {/snippet}
 
 <section class="prize-bundle" data-kind={line.kind} aria-labelledby="{uid}-kind">
-  <TitleRule id="{uid}-kind" label={CA[line.kind]} {color} />
+  <TitleRule id="{uid}-kind" label={CA.prizeKind[line.kind]} {color} />
   {#if line.won && own.length > 0}
     <p class="prize-bundle__won">
       {#each own as card (card.id)}<span class="prize-bundle__mark"><CardMark identity={card.color} decorative /></span>{/each}

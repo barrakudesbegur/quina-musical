@@ -3,6 +3,8 @@
 // phone's «LA TEVA COMANDA» needs --text-lg); a title too long even for that wraps, balanced, at --text-xl, so it stays
 // a title rather than shrinking further. Measured once the fonts are in, and again whenever its box or its text changes.
 
+import { measureNaturalWidth, prepare } from '@chenglou/pretext';
+
 /** The steps, largest first: `data-fit` values sheet.css sizes ('' is the sheet's own size). */
 export const TITLE_STEPS = ['', 'xl', 'lg'] as const;
 export type TitleStep = (typeof TITLE_STEPS)[number];
@@ -14,34 +16,43 @@ export function titleStep(overflows: (step: TitleStep) => boolean): TitleStep {
   return TITLE_STEPS.find((step) => !overflows(step)) ?? WRAP_STEP;
 }
 
+const SIZE = { '': '--sheet-title-size', xl: '--text-xl', lg: '--text-lg' } as const;
+
 /** `{@attach}` for the title: fits it now, when the fonts are in, and on every resize; `text` is read so a new title fits again. */
 export function fitSheetTitle(node: HTMLElement, text: string): () => void {
-  void text;
+  const caps = text.toLocaleUpperCase('ca');
   const fit = (): void => {
-    const step = titleStep((candidate) => {
-      node.dataset['fit'] = candidate;
-      node.style.whiteSpace = 'nowrap';
-      const over = node.scrollWidth > node.clientWidth + 0.5;
-      node.style.whiteSpace = '';
-      return over;
+    const available = node.clientWidth;
+    const style = getComputedStyle(node);
+    if (!available || style.flexGrow === '0') return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const tracking = (parseFloat(style.letterSpacing) || 0) / parseFloat(style.fontSize);
+    if (!document.fonts.check(`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, caps)) return;
+    // The title tokens are in rem. Check the three sizes before changing what the reader sees.
+    node.dataset['fit'] = titleStep((candidate) => {
+      const token = style.getPropertyValue(SIZE[candidate]).trim();
+      const size = parseFloat(token) * (token.endsWith('rem') ? rem : 1);
+      const font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
+      const title = prepare(caps, font, { letterSpacing: tracking * size });
+      return measureNaturalWidth(title) > available + 0.5;
     });
-    node.dataset['fit'] = step;
   };
   fit();
-  let live = true;
-  void document.fonts.ready.then(() => {
-    if (live) fit();
-  });
+  document.fonts.addEventListener('loadingdone', fit);
   let width = node.clientWidth;
+  let frame = 0;
   const observer = new ResizeObserver(() => {
-    // Its width only: a step changes the height, never the width (the title takes the bar's room).
+    // Only the bar's width matters. A size change can reflow the title's height, so write it
+    // outside this observer's delivery cycle.
     if (node.clientWidth === width) return;
     width = node.clientWidth;
-    fit();
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(fit);
   });
   observer.observe(node);
   return () => {
-    live = false;
+    document.fonts.removeEventListener('loadingdone', fit);
+    cancelAnimationFrame(frame);
     observer.disconnect();
   };
 }

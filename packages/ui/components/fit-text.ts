@@ -4,9 +4,9 @@
 // reads at). If even that is too wide, the plate widens to fit the word rather than cut it. Fitted once the plate has
 // a size and the fonts are in, and again whenever the plate's size changes.
 //
-// Every plate that needs it is fitted together, in lockstep: each try sets every plate's font size, then reads them
-// all, so a page of plates costs one layout a try, not one a plate a try (a Premis page with a dozen plates laid the
-// whole page out 340 times, 400 ms a step at 4× CPU throttling: the user's "the page freezes", 4 Dec 2026).
+// Measure each name once in a reference font size. All the trial sizes then use the same glyph widths in memory.
+// Changing the DOM at each trial once caused hundreds of layouts on a single page of prizes.
+import { measureLineStats, prepareWithSegments } from '@chenglou/pretext';
 
 /** A plate's font sizes to try, px. */
 export interface FitRange {
@@ -51,43 +51,42 @@ interface Plate {
   plate: HTMLElement;
   text: HTMLElement;
   min: number;
+  width: number;
+  height: number;
 }
 
-/** Fit every plate's text into it, together: one layout a try (the writes, then the reads). */
+const REFERENCE = 64;
+const LEADING = 1.05;
+
+/** Read every name and plate before writing any size. A larger reference font limits rounding
+ *  error when scaling the width. A whole word has to fit even if Pretext could split it. */
 function fitPlates(plates: readonly Plate[]): void {
-  // Read every box first.
-  const boxes = plates.map(({ plate }) => {
-    const style = getComputedStyle(plate);
-    const width = plate.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const height = plate.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    return { plate, width, height, outer: plate.clientWidth };
+  const todo = plates.map(({ plate, text, min, width, height }) => {
+    const style = getComputedStyle(text);
+    const prepared = prepareWithSegments(text.textContent ?? '', `${style.fontWeight} ${REFERENCE}px ${style.fontFamily}`);
+    const longest = Math.max(...Array.from(prepared.widths));
+    return { plate, text, min, prepared, longest, width, height, outer: plate.offsetWidth };
   });
-  const todo = plates.map((p, i) => ({ ...p, ...boxes[i] })).filter((p) => p.width > 0 && p.height > 0);
-  if (!todo.length) return;
-  for (const { text } of todo) text.style.webkitLineClamp = 'unset';
   const sizes = largestFits(
-    todo.map((p) => ({ min: p.min, max: p.height / 1.05 })),
-    (tries) => {
-      todo.forEach((p, i) => {
-        const size = tries[i];
-        if (size != null) p.text.style.fontSize = `${size}px`;
-      });
-      return todo.map((p, i) => tries[i] != null && p.text.scrollWidth <= p.width + 0.5 && p.text.scrollHeight <= p.height + 0.5);
-    },
+    todo.map((p) => ({ min: p.min, max: p.height / LEADING })),
+    (tries) => todo.map((p, i) => {
+      const size = tries[i];
+      if (size == null) return false;
+      const available = (p.width - 0.5) * REFERENCE / size;
+      if (p.longest > available) return false;
+      const { lineCount } = measureLineStats(p.prepared, available);
+      return lineCount <= 3 && Math.ceil(size * LEADING) * lineCount <= p.height + 0.5;
+    }),
   );
   todo.forEach((p, i) => {
     p.text.style.fontSize = `${sizes[i]}px`;
-  });
-  // At the floor a word may still be wider than the plate: the plate widens to it.
-  const wide = todo.map((p) => p.text.scrollWidth);
-  todo.forEach((p, i) => {
-    if (wide[i] > p.width + 0.5) p.plate.style.minWidth = `${Math.ceil(wide[i] + p.outer - p.width)}px`;
-    p.text.style.webkitLineClamp = '';
+    const word = p.longest * p.min / REFERENCE;
+    if (word > p.width) p.plate.style.minWidth = `${Math.ceil(word + 1 + p.outer - p.width)}px`;
   });
 }
 
 /** The plates kept fitted, with the size each was last fitted at. */
-const kept = new WeakMap<Element, Plate & { width: number; height: number }>();
+const kept = new WeakMap<Element, Plate>();
 let observer: ResizeObserver | null = null;
 
 /** One observer for every plate: a page's plates all come in one callback, and are fitted together. */
@@ -97,12 +96,15 @@ function plateObserver(): ResizeObserver {
     for (const entry of entries) {
       const plate = kept.get(entry.target);
       const box = entry.contentRect;
-      if (!plate || !box.width || (box.width === plate.width && box.height === plate.height)) continue;
+      if (!plate || !box.width || !box.height || (box.width === plate.width && box.height === plate.height)) continue;
       plate.width = box.width;
       plate.height = box.height;
       due.push(plate);
     }
-    if (due.length) void (document.fonts?.ready ?? Promise.resolve()).then(() => fitPlates(due.filter((p) => p.plate.isConnected)));
+    if (due.length) void document.fonts.ready.then(() => {
+      // A plate may need to widen at the smallest font. Keep that write out of resize delivery.
+      requestAnimationFrame(() => fitPlates(due.filter((p) => kept.get(p.plate) === p && p.plate.isConnected)));
+    });
   });
   return observer;
 }

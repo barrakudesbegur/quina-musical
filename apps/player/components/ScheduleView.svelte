@@ -18,7 +18,7 @@
   import { S } from '../strings.ts';
   import Countdown from './Countdown.svelte';
   import Icon, { type IconName } from './Icon.svelte';
-  import RoundMark from './RoundMark.svelte';
+  import RoundMark from '../../../packages/ui/components/RoundMark.svelte';
   import ScheduleLive from './ScheduleLive.svelte';
 
   let { app, onround }: { app: PlayerApp; onround: (round: number) => void } = $props();

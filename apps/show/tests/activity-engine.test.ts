@@ -246,7 +246,7 @@ test("engine.health: a change of its states is a row, and a sample once a minute
   // The health rows only (the forecast's minute sample comes with them: tests/night.test.ts).
   const recorder = new ActivityRecorder({ write: (fields) => void (String(fields.kind).startsWith('health.') && rows.push(fields)) }, { mono: () => mono });
   const show = {
-    gameId: 'g-1', journalSeq: 7, audioStall: null, scene: 'play', status: 'playing', roundInJournal: true, round: { number: 1, kind: 'normal' }, position: 3, game: { pace: 30, paceLocked: true, autoAdvance: true, phaseOverride: null }, hold: null, pause: null, suspense: null, sceneTalk: false, checkParlem: false, musicAlert: null, timers: { autoAt: null }, pending: null,
+    gameId: 'g-1', journalSeq: 7, audioStall: null, scene: 'play', status: 'playing', roundInJournal: true, round: { number: 1, kind: 'normal' }, position: 3, game: { pace: 30, paceLocked: true, autoAdvance: true }, hold: null, pause: null, suspense: null, sceneTalk: false, checkParlem: false, musicAlert: null, timers: { autoAt: null }, pending: null,
     schedule: () => ({ roundEndMs: 0, gameEndMs: 0, roundDriftSec: 0, gameDriftSec: null, night: null }), steering: () => false, steer: 0, nudge: 1, steeredBreak: null, phaseName: () => 'early', nightTargetMs: () => null,
   };
   recorder.begin(show as never, null);

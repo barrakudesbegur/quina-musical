@@ -163,6 +163,7 @@ export default defineConfig({
   server: { hmr: false, fs: { allow: [repo] } },
   build: {
     outDir: path.join(show, 'dist'),
+    license: { fileName: 'assets/licenses.md' },
     emptyOutDir: true,
     target: 'es2023',
     // The gallery's build keeps its CSS as written (galleryCssSources), as the dev server serves it.

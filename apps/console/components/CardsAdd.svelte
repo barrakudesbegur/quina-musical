@@ -1,34 +1,24 @@
-<!--
-  «Cartrons venuts» in the menu (D234, part 1; logic/cards-add.ts): the presenters add the cards sold on the night to
-  the cards in play, a range («400-450») or single numbers («452, 460»), and take out one entered by mistake. One
-  field, two buttons under it: «Afegeix» and «Treu». The TextField (B9) previews in its hint what «Afegeix» would add
-  and what «Treu» would take out (only «Treu»'s when every typed card is in play already); why they can't shows in red
-  once the typing is over, never while a range is half typed: once the field is left, what's wrong for both (a typo, a
-  number that isn't a printed card); once a button is pressed, that button's own too (all in play already for
-  «Afegeix», none in play for «Treu»). «Afegeix» sends the typed cards (`addCardsInPlay { ranges }`), «Treu» too
-  (`removeCardsInPlay { ranges }`); the engine merges them or takes them out, so two consoles at once keep each other's
-  changes. Its answer (`outcome`, the model's: `cards.lastAdd` or `cards.lastRemove` for this console's reqId) empties
-  the field and shows a green Notice (E4, NOTICES.accepted) with what joined and what was in already, or what was
-  taken out and what wasn't in (ANIMATIONS.md › cards-added); a refusal of numbers that aren't printed (`invalid`, the
-  numbers in its detail) leaves the typed numbers and names them in the hint, in red. Either stays until the field is
-  typed in again. Any other refusal is the console's usual toast. No confirmation: a card taken out by mistake goes
-  back with «Afegeix». In the menu's second column, under «La nit». Hooks: data-testid="cards-add",
-  data-testid="cards-remove" («Treu»).
-  `spot` (D335, ANIMATIONS.md › cards-spot): the console's «Cap cartró en joc» banner opened the menu for this card.
-  It scrolls into the middle of the menu, takes the focus (its field is next) and, once the scroll is over, an orange
-  ring that fades; with reduced motion it jumps there and the ring stays still until the menu closes.
--->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
-  import Notice from '../../../packages/ui/components/Notice.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
-  import { MINI, NOTICES } from '../actions.ts';
-  import { cardsToAdd, cardsToRemove, typingError, type CardsAddError, type CardsAddOutcome, type CardsAddRules } from '../logic/cards-add.ts';
+  import {
+    cardsToAdd,
+    cardsToRemove,
+    typingError,
+    type CardsAddError,
+    type CardsAddOutcome,
+    type CardsAddRules,
+  } from '../logic/cards-add.ts';
   import { S } from '../strings.ts';
-  import Icon from './Icon.svelte';
 
+  import SectionTitle from './SectionTitle.svelte';
+  import Chip from '../../../packages/ui/components/Chip.svelte';
+  import { parseCardRanges, formatCardRanges } from '@quina/protocol';
   interface Props {
+    special?: (id: number) => boolean;
+    code?: string | null;
+    saved?: boolean;
     /** The engine's `cards.inPlay` ("1-210, 400-440") and its count. */
     inPlay: string;
     count: number;
@@ -49,8 +39,26 @@
     spot?: boolean;
   }
 
-  let { inPlay, count, rules, disabled = false, removeDisabled = false, outcome = null, value = $bindable(''), onadd, onremove, spot = false }: Props = $props();
+  let {
+    special = () => false,
+    code,
+    saved,
+    inPlay,
+    count,
+    rules,
+    disabled = false,
+    removeDisabled = false,
+    outcome = null,
+    value = $bindable(''),
+    onadd,
+    onremove,
+    spot = false,
+  }: Props = $props();
   const uid = $props.id();
+  const list = $derived.by(() => {
+    const ids = parseCardRanges(inPlay);
+    return [ids.filter((id) => !special(id)), ids.filter((id) => special(id))];
+  });
   let section = $state<HTMLElement | null>(null);
   /** The ring is on: after the scroll that `spot` asked for (cards-spot). */
   let spotted = $state(false);
@@ -162,120 +170,66 @@
   }
 </script>
 
-<section class="menu-group cards-add" aria-labelledby="{uid}-title" data-testid="cards-add" tabindex="-1" data-anim="cards-spot" data-spot={spotted || undefined} bind:this={section}>
-  <h3 class="menu-group__title" id="{uid}-title"><Icon name="cards" />{S.cardsAdd.title}</h3>
-  <p class="cards-add__now">
-    {#if count > 0}
-      <strong>{S.cardsAdd.inPlay(count)}</strong><span class="cards-add__ranges">{inPlay}</span>
-    {:else}
-      {S.cardsAdd.none}
-    {/if}
-  </p>
-  <form class="cards-add__form" onsubmit={submit}>
+<form class="block ledger" id="sold" data-anchor tabindex="-1" onsubmit={submit} bind:this={section} class:spotted data-testid="cards-add">
+  <div class="hrow">
+    <SectionTitle icon="ticket">Cartrons venuts</SectionTitle>{#key count}<Chip
+        class="qty"
+        size="s"
+        color="gold"
+        label={count + ' en joc'}
+      />{/key}
+  </div>
+  <div class="ranges">
+    {#each list as group, i}<span>{i ? 'Especials' : 'Normals'} <b>{group.length ? formatCardRanges(group) : '—'}</b></span>{/each}
+  </div>
+  <div class="hrow">
     <TextField
-      label={S.cardsAdd.field}
-      placeholder={S.cardsAdd.placeholder}
+      class="short-field quiet-label"
+      id={uid + '-entered'}
+      name="cards"
+      label="Números o intervals"
+      placeholder="Ex. 21-30, 42"
       autocomplete="off"
-      spellcheck={false}
-      enterkeyhint="done"
-      {hint}
-      invalid={shownError !== null}
       bind:value
-      oninput={() => ((dismissed = outcome), (committed = false))}
-      onblur={() => ((committed = value.trim() !== ''), (action = null))}
+      aria-describedby={uid + '-hint'}
+      oninput={() => {
+        dismissed = outcome;
+        committed = false;
+        action = null;
+      }}
+      onblur={() => (committed = true)}
+      invalid={!!shownError}
     />
-    <div class="cards-add__buttons">
-      <MiniButton {...MINI.cardsAdd} type="submit" disabled={disabled || toAdd.empty} />
-      <MiniButton {...MINI.cardsRemove} disabled={removeDisabled || toRemove.empty} data-testid="cards-remove" onclick={() => press('remove')} />
+    <MiniButton
+      type="submit"
+      class="sell"
+      size="xs"
+      color="gold"
+      disabled={disabled || !toAdd.ranges}
+      label={'Afegeix' + (toAdd.ranges ? ' ' + toAdd.added.length : '')}
+    />
+    <MiniButton
+      class="take"
+      size="xs"
+      disabled={removeDisabled || !toRemove.ranges}
+      data-testid="cards-remove"
+      onclick={() => press('remove')}
+      label={'Treu' + (toRemove.ranges ? ' ' + toRemove.removed.length : '')}
+    />
+  </div>
+  <div id={uid + '-hint'} class="cards-hint" aria-live="polite">
+    {#if done}{done}
+    {:else if shownError}<b class="bad">{hint}</b>
+    {:else if !toAdd.empty && !typingError(toAdd.error)}
+      {#if toAdd.ranges}Nous <b>{toAdd.addedRanges}</b>
+      {/if}
+      {#if toRemove.ranges}En joc <b>{toRemove.removedRanges}</b>{/if}
+    {/if}
+  </div>
+  {#if code}
+    <div id="code" tabindex="-1" class="hrow code">
+      <span>{saved ? 'Últim codi desat' : 'Codi de recuperació'}</span>
+      <output class="reveal">{code}</output>
     </div>
-  </form>
-  {#if done}<Notice {...NOTICES.accepted} class="cards-add__done" text={done} />{/if}
-</section>
-
-<style>
-  @layer app {
-  .cards-add__now {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px var(--space-2);
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text);
-  }
-
-  .cards-add__ranges {
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--color-text-muted);
-    overflow-wrap: anywhere;
-  }
-
-  /* The field across the card (the column is narrow), «Afegeix» and «Treu» side by side under its hint. */
-  .cards-add__form {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
-  }
-
-  .cards-add__form > :global(.text-field) {
-    align-self: stretch;
-  }
-
-  .cards-add__buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  /* cards-added: the Notice fades in (opacity, so either way). */
-  .cards-add :global(.cards-add__done) {
-    animation: cards-added 200ms var(--ease-out) both;
-  }
-
-  @keyframes cards-added {
-    from {
-      opacity: 0;
-    }
-  }
-
-  /* cards-spot (D335): the default action's orange ring round the card, with a light orange wash, held a moment and
-     faded (opacity only); still with reduced motion. The card takes the focus: after a tap it draws no focus ring
-     (:focus-visible), after a key it does. */
-  .cards-add {
-    position: relative;
-  }
-
-  .cards-add[data-spot]::after {
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--ring-gap) - var(--line-width));
-    border: var(--ring-width) solid var(--default-ring);
-    border-radius: calc(var(--radius-lg) + var(--ring-gap));
-    background: color-mix(in srgb, var(--default-ring) 12%, transparent);
-    pointer-events: none;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .cards-add[data-spot]::after {
-      animation: cards-spot var(--dur-cards-spot) linear both;
-    }
-  }
-
-  @keyframes cards-spot {
-    0% {
-      opacity: 0;
-    }
-
-    8%,
-    55% {
-      opacity: 1;
-    }
-
-    100% {
-      opacity: 0;
-    }
-  }
-  }
-</style>
+  {/if}
+</form>

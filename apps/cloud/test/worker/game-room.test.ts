@@ -850,7 +850,7 @@ describe('the online projector screens (D300, M6)', () => {
   const secretState = (atMs: number) => ({
     v, type: 'state', seq: 7, atMs, status: 'playing', pending: { kind: 'next' }, hold: null, holdMusic: false,
     current: { songId: 5, title: 'Ara sona', artist: 'X' }, beat: null, next: { songId: 900001, title: 'SECRET-NEXT-TITLE', artist: 'X' },
-    queue: { length: 40, position: 3 }, round: { number: 1, kind: 'normal' }, game: { phaseOverride: 'final', nextRecipe: 'SECRET-RECIPE' },
+    queue: { length: 40, position: 3 }, round: { number: 1, kind: 'normal' }, game: { nextRecipe: 'SECRET-RECIPE' },
     phase: 'final', heat: 0.9, cards: { inPlay: '1-180', inPlayCount: 180, validCount: 170, phaseSource: 'cards', climbingTo: 'line', lastAdd: null, lastRemove: null },
     possibleWinners: { line: [{ cardId: 900003, lines: [0], completedBy: 900001 }], bingo: [] }, future: { lineAt: 4242 }, standing: { count: 4545, cardIds: [900005] },
     pace: { preset: 'normal', nudge: 1.3 }, schedule: { roundEndMs: 1, gameEndMs: 2, roundDriftSec: 3, gameDriftSec: 4 }, autoAtMs: 99,
@@ -1299,6 +1299,27 @@ describe("Admin and the phones", () => {
 });
 
 describe("the phones' «Avís» from a console's menu (protocol notice.ts)", () => {
+  it('updates the player sound default both ways without touching the published notice', async () => {
+    await evictDurableObject(roomOf(env), { webSockets: 'close' });
+    const { client: link } = await laptop(null);
+    const p = await phone();
+    const tablet = await connect('/ws/console');
+    tablet.send({ v, type: 'hello', role: 'tablet', clientId: 'Tauleta-sons' });
+    await tablet.until(isType('relay.clients'), 'greeting');
+    await link.until(isType('cloud.consoles'), 'console joins');
+    const { soundsDefault, notice } = (await p.view()).state;
+    tablet.send({ v, type: 'sounds.set', soundsDefault: !soundsDefault });
+    expect(await link.until(isType('cloud.notice'), 'changes')).toContainEqual(expect.objectContaining({ notice, soundsDefault: !soundsDefault }));
+    await tablet.until(isType('notice.now'), 'ack');
+    expect((await p.view()).state.soundsDefault).toBe(!soundsDefault);
+    link.send({ v, type: 'link.sounds', soundsDefault, sentAtMs: now() });
+    expect(await tablet.until(isType('notice.now'), 'restored')).toContainEqual(expect.objectContaining({ notice, soundsDefault }));
+    expect((await p.view()).state.soundsDefault).toBe(soundsDefault);
+    tablet.ws.close();
+    link.ws.close();
+    p.client.ws.close();
+  });
+
   const notices = (messages: unknown[]) => messages.filter(isType('notice.now')) as { notice: string | null }[];
   /** None up to start with (Admin's test before leaves one). */
   const clearNotice = async () => expect((await SELF.fetch(`${BASE}/api/notice`, { method: 'PUT', body: JSON.stringify({ notice: null }) })).status).toBe(200);

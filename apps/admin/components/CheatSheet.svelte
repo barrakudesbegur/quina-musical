@@ -143,7 +143,7 @@
 
 <style>
   @layer app {
-  /* The Quina del Desgraciat's one prize names itself in its cell ("Premi de l'últim dempeus"): it has no Line. */
+  /* The Quina del Desgraciat's one prize names itself in its cell ("Premi de quina"): it has no Line. */
   .cheat-sheet__label {
     display: block;
     font-size: var(--text-xs);

@@ -1935,23 +1935,6 @@
 
 /* The seated card's drop and tilt: PlayerCard's `sunk` (packages/ui/components/player-card.css). */
 
-/* Round marks where rounds are listed: a soft gold star with no outline for the Quina Especial (the user, 25 Nov), a
-   sad face for the Quina del Desgraciat. */
-.round-mark {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-}
-
-.round-mark .icon {
-  width: 1.25em;
-  height: 1.25em;
-}
-
-.round-mark[data-kind='special'] .icon {
-  color: var(--color-accent);
-}
-
 /* The intro of the Desgraciat round: its long name a little smaller, and the hands-up nino (everyone stand up). */
 .now[data-scene='roundStart'] > .now__heading[data-kind='desgraciat'] {
   font-size: var(--text-3xl);

@@ -185,8 +185,14 @@ test('one whole show, every screen following', async ({ browser }) => {
   await soft.poll(() => phone.view?.state.intro?.round, { message: "the phone sees round 1's intro" }).toBe(1);
   // No Queue before the round's public Shuffle (R1-Q1): nothing named as the next song (whats-left 2.5).
   expect(remote.state?.next ?? null, 'no next song before the Shuffle').toBe(null);
-  // The sold cards, before the round's «Barreja» (the runbook): the console's ☰ → «Cartrons venuts».
-  await remote.command('addCardsInPlay', { ranges: '1-300' });
+  // Exercise the real drawer and engine echo before the public shuffle.
+  await consolePage.locator('.header__menu').click();
+  const settings = consolePage.locator('#show-settings');
+  await settings.locator('input[name="cards"]').fill('1-300');
+  await settings.getByRole('button', { name: /Afegeix 300/ }).click();
+  await remote.until('sold through settings', s => s.cards.inPlay === '1-300');
+  await settings.locator('.sheet-grip').click();
+  await expect(settings).toBeHidden();
   // «Treu» (removeCardsInPlay) takes one out, as for a card entered by mistake; «Afegeix» puts it back.
   await remote.command('removeCardsInPlay', { ranges: '300' });
   await remote.until('card 300 taken out', (s) => s.cards.inPlay === '1-299' && s.cards.lastRemove?.removed === '300');
@@ -369,6 +375,16 @@ test('one whole show, every screen following', async ({ browser }) => {
   await remote.until('the Bingo celebrated', (s) => s.scene === 'celebration' && s.celebration?.kind === 'bingo');
   await soft.poll(() => phone.view?.state.winners.at(-1), { message: 'only the card that passed wins' }).toEqual({ round: 1, kind: 'bingo', cardIds: [CARDS[1]] });
   await soft(show.getByTestId('celebration')).toHaveAttribute('data-kind', 'bingo');
+  await consolePage.locator('.open-prizes').click();
+  const register = consolePage.locator('#show-winners');
+  await register.locator('.record').filter({ hasText: 'Quina' }).first().getByRole('button').click();
+  await register.locator('input[name="winner"]').fill('Joana');
+  await register.getByText('Premi lliurat', { exact: true }).click();
+  await remote.until('the show recorded the name and the handoff', s =>
+    s.winners.some(w => w.kind === 'bingo' && w.name === 'Joana' && typeof w.deliveredAtMs === 'number'));
+  await expect(register.locator('.winner-editor time')).toHaveText('ara');
+  await consolePage.keyboard.press('Escape');
+  await expect(register).toBeHidden();
   await remote.command('interval');
   await remote.until('the Interval', (s) => s.scene === 'interval');
   await expectScenes(screens, 'interval');

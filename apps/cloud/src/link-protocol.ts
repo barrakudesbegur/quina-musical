@@ -146,7 +146,14 @@ export interface LinkActivity {
   sentAtMs: number;
 }
 
-export type LinkMessage = LinkHello | LinkJournal | LinkEvent | LinkPing | LinkFetch | LinkPlan | LinkNotice | LinkActivity;
+export interface LinkSounds {
+  v: ProtocolVersion;
+  type: 'link.sounds';
+  soundsDefault: boolean;
+  sentAtMs: number;
+}
+
+export type LinkMessage = LinkSounds | LinkHello | LinkJournal | LinkEvent | LinkPing | LinkFetch | LinkPlan | LinkNotice | LinkActivity;
 
 export interface CloudWelcome {
   v: ProtocolVersion;
@@ -263,6 +270,7 @@ export interface CloudResume {
 export interface CloudNotice {
   v: ProtocolVersion;
   type: 'cloud.notice';
+  soundsDefault?: boolean;
   notice: string | null;
   nowMs: number;
 }
@@ -327,6 +335,9 @@ export function checkLinkMessage(value: unknown): LinkCheck {
       if (!isTime(value.savedAtMs)) return { ok: false, error: 'savedAtMs must be a number' };
       if (!isRecord(value.plan)) return { ok: false, error: 'plan must be a Game plan' };
       return { ok: true, message: value as unknown as LinkPlan };
+    case 'link.sounds':
+      if (typeof value.soundsDefault !== 'boolean') return { ok: false, error: 'soundsDefault must be a boolean' };
+      return { ok: true, message: value as unknown as LinkSounds };
     case 'link.notice':
       // The length is the GameRoom's check (setNotice), as for Admin's PUT, so both refuse with the same words.
       if (!(value.notice === null || typeof value.notice === 'string')) return { ok: false, error: 'notice must be null or a text' };

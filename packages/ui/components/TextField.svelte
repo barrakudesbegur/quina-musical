@@ -27,6 +27,9 @@
 
   type Props = Omit<HTMLInputAttributes, 'value' | 'class' | 'size' | 'children'> & {
     label: string;
+    labelIcon?: IconName;
+    labelStatus?: import('svelte').Snippet;
+    suffix?: import('svelte').Snippet;
     value?: string;
     hint?: string | null;
     invalid?: boolean;
@@ -49,7 +52,7 @@
   };
 
   let {
-    label,
+    label, suffix, labelIcon,labelStatus,
     value = $bindable(''),
     hint = null,
     invalid = false,
@@ -83,7 +86,7 @@
 
 <div class="text-field {className}" data-size={size} data-invalid={invalid || undefined} data-disabled={disabled || undefined} data-multiline={rows ? '' : undefined}>
   <label class="text-field__label" class:section-title={labelLook === 'caps'} for={inputId} data-look={labelLook}
-    >{label}{#if labelNote !== null && labelNote !== ''}<span class="text-field__label-note" class:section-title__note={labelLook === 'caps'}>{` · ${labelNote}`}</span>{/if}</label
+    >{#if labelIcon}<Icon name={labelIcon}/>{/if}{label}{@render labelStatus?.()}{#if labelNote !== null && labelNote !== ''}<span class="text-field__label-note" class:section-title__note={labelLook === 'caps'}>{` · ${labelNote}`}</span>{/if}</label
   >
   <div class="text-field__box">
     {#if check !== null}<span class="text-field__check" data-checked={check || undefined} aria-hidden="true"><Icon name="check" alone /></span>{/if}
@@ -113,7 +116,7 @@
         bind:value
       />
     {/if}
-    {#if clearable && value}
+    {@render suffix?.()}{#if clearable && value}
       <button type="button" class="text-field__clear" aria-label={clearLabel} data-touch="small" onclick={clear}><Icon name="close" alone /></button>
     {/if}
   </div>

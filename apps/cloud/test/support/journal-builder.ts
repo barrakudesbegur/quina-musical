@@ -7,7 +7,6 @@ const COMMON = {
   pace: 14,
   paceLocked: false,
   autoAdvance: true,
-  phaseOverride: null,
 };
 
 /**

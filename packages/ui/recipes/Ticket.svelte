@@ -1,6 +1,6 @@
 <!--
   The prize ticket (C2's `Ticket` recipe; the console's «Premis» tab, the Consola-Pestanyes board): a PaperCard
-  `ticket` with its kind's ribbon («LÍNIA», «QUINA», «DEMPEUS»), the headline prizes big with their sponsor, then
+  `ticket` with its kind's ribbon («LÍNIA», «QUINA»), the headline prizes big with their sponsor, then
   after the perforation the rest of the bundle: a hamper's staples (no sponsor, no detail) as one wrapped run, then
   each sponsor's prize on its own line, wrapping rather than cut, since the presenters read every sponsor out.
 -->

@@ -8,7 +8,7 @@
   let { level = 'volume' }: { level?: SpotifyLevel } = $props();
   const player = getConsole().spotify;
   const control = $derived(player[level]);
-  const label = $derived(level === 'volume' ? 'Volum de Spotify' : 'Fons en pausar Spotify');
+  const label = $derived(level === 'volume' ? 'Spotify' : 'Fons local');
   const initial = $derived(spotifyDefaults[level]);
   onDestroy(() => control.flush());
 </script>

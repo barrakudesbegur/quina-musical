@@ -19,20 +19,18 @@
     /** Null before the night: no round, so no Phase. */
     phase: PhaseName | null;
     zones: readonly PhaseZone[] | null;
-    /** A presenter fixed the Phase from the menu. */
-    fixed: boolean;
     climbing: WinKind;
     /** No valid cards in play for the round: switched off. */
     off?: boolean;
   }
 
-  let { percent, phase, zones, fixed, climbing, off = false }: Props = $props();
+  let { percent, phase, zones, climbing, off = false }: Props = $props();
   const text = $derived(
-    phase === null ? S.header.heatNone : off ? S.header.heatOff : S.header.heatText(percent, S.phase[phase], S.climbing[climbing], fixed),
+    phase === null ? S.header.heatNone : off ? S.header.heatOff : S.header.heatText(percent, S.phase[phase], S.climbing[climbing]),
   );
 </script>
 
-<div class="heat" data-state={off ? 'off' : percent === null ? 'none' : 'on'} data-phase={phase ?? 'none'} data-fixed={(fixed && !off) || undefined}>
+<div class="heat" data-state={off ? 'off' : percent === null ? 'none' : 'on'} data-phase={phase ?? 'none'}>
   <div class="heat__track" style:--heat={(percent ?? 0) / 100}>
     <div class="heat__bar" role="meter" aria-label={S.header.heat} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0} aria-valuetext={text}>
       <span class="heat__fill"></span>
@@ -53,14 +51,14 @@
   {:else if zones}
     <div class="heat__zones" style:grid-template-columns={zoneColumns(zones)} aria-hidden="true">
       {#each zones as zone (zone.phase)}
-        <span class="heat__zone" data-current={zone.phase === phase || undefined} title={zone.phase === phase && fixed ? S.header.phaseFixed : undefined}>
+        <span class="heat__zone" data-current={zone.phase === phase || undefined}>
           {S.phase[zone.phase]}
         </span>
       {/each}
     </div>
   {:else}
     <p class="heat__zones heat__zones--single" aria-hidden="true">
-      <span class="heat__zone" data-current title={fixed ? S.header.phaseFixed : undefined}>{S.phase[phase]}</span>
+      <span class="heat__zone" data-current>{S.phase[phase]}</span>
     </p>
   {/if}
 </div>

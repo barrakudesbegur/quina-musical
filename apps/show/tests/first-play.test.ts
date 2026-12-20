@@ -37,7 +37,8 @@ test('foldPlayed: the round in progress joins as the next one starts, each song 
 dataTest("round 2 knows round 1's songs: repeats at the Pace, first plays longer and on their best hook; the record equals the replay", () => {
   // The same Queue every round (a fixed Queue): round 2 starts with round 1's songs. In mid a song heard again lands on an
   // alternate hook (D643, hooks.test.ts).
-  const h = setup({ seed: 3, fixedQueue: songs.map((s) => s.id), settings: { phaseOverride: 'mid' } });
+  const h = setup({ seed: 3, fixedQueue: songs.map((s) => s.id),  });
+  h.show.phaseName = () => 'mid';
   h.send('unlock');
   h.send('next');
   for (let k = 1; k <= 5; k++) h.until(() => h.show.position === k && h.show.status === 'playing', 80);

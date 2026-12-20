@@ -99,7 +99,7 @@
     {@render cell('Ticket · line: the headline, the perforation, the rest', t1)}
     {#snippet t2()}<Ticket kind="bingo" prizes={BINGO} label="Premi de quina" empty="Sense premi" />{/snippet}
     {@render cell('Ticket · bingo: the headline, then each prize on its own line (the club’s small things are one prize, «Lot de Nadal», 5 Dec)', t2)}
-    {#snippet t3()}<Ticket kind="standing" prizes={LONG} label="Premi de l'últim dempeus" empty="Sense premi" />{/snippet}
+    {#snippet t3()}<Ticket kind="standing" prizes={LONG} label="Premi de quina" empty="Sense premi" />{/snippet}
     {@render cell('Ticket · standing, no rest: no perforation; a long name (R9)', t3)}
     {#snippet t4()}<Ticket kind="line" prizes={[]} label="Premi de línia" empty="Sense premi" />{/snippet}
     {@render cell('Ticket · an empty bundle', t4)}

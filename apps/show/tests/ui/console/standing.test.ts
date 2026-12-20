@@ -197,7 +197,7 @@ test('the round named, its intro and resume sending its kind, its one prize', ()
   const normal = roundPrizes(SAMPLE_PLAN, 4);
   assert.ok(normal.status === 'ok');
   assert.deepEqual(normal.prizes.bundles.map((b) => b.kind), ['line', 'bingo']);
-  assert.equal(S.prizes.group.standing, "L'últim dempeus");
+  assert.equal(S.prizes.group.standing, 'Quina' );
   assert.equal(S.check.kind.standing, 'Desgraciat', "the Check's claim chip: the round's short name (D251)");
   assert.equal(S.cheatSheet.prizes(S.round(roundAt(SAMPLE_PLAN, 5), SAMPLE_PLAN)), 'Premis de la Quina del Desgraciat');
   assert.equal(S.cheatSheet.prizes(S.round(roundAt(SAMPLE_PLAN, 4), SAMPLE_PLAN)), 'Premis de la Quina 4');

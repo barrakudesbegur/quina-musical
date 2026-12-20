@@ -106,10 +106,13 @@
 /* ---- the hint (hold-hint): a paper label above the button after a short tap ------------------------------------- */
 .long-press__hint {
   position: absolute;
-  bottom: calc(100% + var(--space-1));
-  left: 50%;
+  bottom: calc(100% + var(--space-2));
+  left: calc(50% + var(--hint-offset, 0px));
   z-index: var(--z-toast);
-  padding: var(--space-1) var(--space-3);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100dvw - var(--space-4));
+  padding: 0.42em var(--space-3);
   border: var(--line-width-thin, 2px) solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-paper);
@@ -117,11 +120,20 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: var(--font-weight-strong);
-  white-space: nowrap;
+  line-height: 1.28;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  box-shadow: 0 3px 8px rgb(23 19 43 / 0.15);
   pointer-events: none;
   opacity: 0;
   translate: -50% 0;
   transition: opacity var(--dur-hint-out, 300ms) var(--ease-out);
+}
+
+.long-press__hint[data-below] {
+  top: calc(100% + var(--space-2));
+  bottom: auto;
 }
 
 .long-press__hint[data-state='shown'] {

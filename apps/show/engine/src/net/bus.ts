@@ -37,7 +37,8 @@ export interface BusOptions {
 /** `Out`: what this page sends (the show page emits `ShowEvent`s; a remote sends `Command`s). */
 export class Bus<Out> {
   readonly role: Role;
-  readonly clientId: string;
+  private id: string;
+  get clientId(): string { return this.id; }
   readonly token: string | null;
   readonly listeners = new Set<BusListener>();
   /** The errors each listener has thrown, so a screen that fails on every state logs each error once. */
@@ -48,7 +49,7 @@ export class Bus<Out> {
 
   constructor({ role, clientId = `${role}-${Math.random().toString(36).slice(2, 7)}`, token = null }: BusOptions) {
     this.role = role;
-    this.clientId = clientId;
+    this.id = clientId;
     this.token = token;
   }
 
@@ -90,13 +91,24 @@ export class Bus<Out> {
     return this.transport?.send(JSON.stringify(message)) ?? false;
   }
 
+  /** Both relays accept a fresh hello on the same connection. Keep the queue and listeners intact. */
+  renameConsole(id: string): void {
+    if (this.role !== 'tablet' || this.id === id) return;
+    this.id = id;
+    if (this.connected) this.hello();
+  }
+
+  private hello(): void {
+    const message: RelayHello = { v: PROTOCOL_VERSION, type: 'hello', role: this.role, clientId: this.clientId, ...(this.token ? { token: this.token } : {}) };
+    this.transport?.send(JSON.stringify(message));
+  }
+
   /** Connect through `transport` (a page's is net/websocket.ts's WebSocketTransport) and say hello on every connection. */
   connect(transport: Transport): void {
     this.transport = transport;
     transport.connect({
       open: () => {
-        const hello: RelayHello = { v: PROTOCOL_VERSION, type: 'hello', role: this.role, clientId: this.clientId, ...(this.token ? { token: this.token } : {}) };
-        transport.send(JSON.stringify(hello));
+        this.hello();
         this.onOpen?.();
       },
       message: (text) => {

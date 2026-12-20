@@ -31,7 +31,7 @@
   import ClockText from './ClockText.svelte';
   import EmptyCards from './EmptyCards.svelte';
   import Icon from './Icon.svelte';
-  import RoundMark from './RoundMark.svelte';
+  import RoundMark from '../../../packages/ui/components/RoundMark.svelte';
   import Swatch from './Swatch.svelte';
   import '../../../packages/ui/components/mini-card.css';
   import './break.css';

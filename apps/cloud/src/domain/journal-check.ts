@@ -69,7 +69,7 @@ const settings: FieldCheck = (value) => {
     autoAdvanceFinal: optional(boolean),
     // Before D335 (no Phase guess without cards in play): a journal from before still checks.
     songsUntilWinner: optional(integer(0)),
-    phaseOverride: nullable(phase),
+    phaseOverride: optional(nullable(phase)),
     // Before whats-left 1.2 (the night's rounds are the plan's): a journal from before still checks.
     roundsTotal: optional(integer(1, 99)),
     // Before D318 (Parlem's Hold music takeover, removed): a journal from before still checks.
@@ -161,7 +161,7 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   'claim.revealed': { round, claimId, revealed: integer(0, 20) },
   'claim.discarded': { round, claimId },
   // An older journal's entries may also carry `slip` (a numbered slip, removed by D388): an extra field, let through.
-  'winner.noted': { claimId, name: nullable(text(80, true)), notes: nullable(text(500, true)) },
+  'winner.noted': { claimId, deliveredAtMs: optional(nullable((value) => typeof value === 'number' && value >= 0 && value <= 8.64e15 ? null : 'a valid timestamp')), name: nullable(text(80, true)), notes: nullable(text(500, true)) },
   'prizes.revealed': { round, by: oneOf('presenters', 'intro') },
   // The break's end as the presenters set it (F31).
   'interval.end': { round, endMs: finite },

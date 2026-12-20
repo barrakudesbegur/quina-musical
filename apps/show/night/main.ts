@@ -187,7 +187,6 @@ const engine = createEngine(
     journal: queue == null,
     auto: cli.value('--auto', '1') !== '0',
     pace,
-    phase: null,
     cards: '',
     mute: flag('--mute'),
     reducedMotion: false,

@@ -11,7 +11,7 @@ import { WebSocketTransport } from '../net/websocket.ts';
 import type { KeyValueStorage } from '../journal-store.ts';
 import { mountStage } from '../../../../stage/stage.ts';
 import type { ShowState } from '@quina/protocol';
-import { isPhaseName, paceStepSec } from '@quina/protocol';
+import { paceStepSec } from '@quina/protocol';
 import { PACE } from '../config.ts';
 import { el as $, targetOf } from '../dom.ts';
 import { createEngine } from '../runtime/engine.ts';
@@ -70,7 +70,6 @@ const params = new URLSearchParams(location.search);
 // (`?queue=`) or `?journal=0` keeps it in memory only; `?fresh=1` starts a new Game (the old journal stays), once: the
 // URL drops it when that Game's first entry is stored (dropFreshParam).
 const persistJournal = !params.has('queue') && params.get('journal') !== '0';
-const phase = params.get('phase');
 
 let longTasks = 0;
 const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
@@ -94,7 +93,6 @@ const engine = createEngine(
     journal: persistJournal,
     auto: params.get('auto') !== '0',
     pace: params.has('pace') ? Number(params.get('pace')) : null,
-    phase: isPhaseName(phase) ? phase : null,
     cards: params.get('cards') ?? '',
     mute: params.get('mute') === '1',
     reducedMotion,
@@ -235,9 +233,8 @@ const clockTime = (ms: number | null) => (ms ? new Date(ms).toLocaleTimeString([
 const signed = (sec: number) => `${sec > 0 ? '+' : sec < 0 ? '−' : '±'}${Math.abs(Math.round(sec / 60))} min`;
 
 function renderState(state: ShowState): void {
-  $('phase-badge').textContent = `${state.phase}${state.game.phaseOverride ? ' (fixed)' : ''}`;
+  $('phase-badge').textContent = state.phase;
   $('phase-badge').dataset.phase = state.phase;
-  $('phase-select', HTMLSelectElement).value = state.game.phaseOverride || '';
   $('auto-advance', HTMLInputElement).checked = state.game.autoAdvance;
   $('pace', HTMLInputElement).value = String(state.pace.sec);
   $('pace-auto', HTMLInputElement).checked = state.pace.auto;
@@ -280,7 +277,7 @@ function renderHud(audible = clock.audible()): void {
       ? `plan ${p.id} ${p.recipe} ${p.recipeName}${p.exit ? ` (exit ${p.exit})` : ''}${variant ? ` (${variant})` : ''} ${p.phase} D=${p.D.toFixed(2)} s (target ${p.window.dTarget.toFixed(1)}) · bridge ${p.bridgeBars} bars · gap ${p.gapBeats} beat · landing ${p.landing}${p.layers.length ? ` + ${p.layers.join(', ')}` : ''} · tease ${p.teaseBars}${p.teaseStyle ? ` (${p.teaseStyle})` : ''}${p.blend ? ` · blend ${p.blend.bars} bars${p.blend.bass ? ' + bass' : ''} @ ${p.blend.toBpm.toFixed(1)}` : ''}${p.signature ? ` · signature ${p.signature.id} (${p.signature.deck}${p.signature.rate !== 1 ? ` ×${p.signature.rate.toFixed(3)}` : ''})` : ''} · ${p.phraseClass ?? ''}${p.relaxed ? ' (relaxed)' : ''} · hook ${p.hook.id} pickup ${p.hook.pickupSec.toFixed(2)} · lands in ${(p.T - audible).toFixed(2)} s`
       : `last ${last ? `${last.recipe}${last.exit ? `/${last.exit}` : ''} ${last.phase} → #${last.songId} ${last.hookId}` : '—'}`,
     wheel ? `drum ${wheel.method} scale ${wheel.scale.toFixed(3)} laps ${wheel.laps.toFixed(2)} · ${wheel.cards} cards · solved in ${wheel.solveMs.toFixed(1)} ms` : '',
-    `phase ${show.phaseName()} from ${show.game.phaseOverride ? 'override' : show.phaseModel.plan ? `cards (${show.phaseModel.valid.length} valid, towards ${show.phaseModel.kind}, heat ${show.phaseStep(show.position + 1)?.heat?.toFixed(2) ?? '—'})` : 'no cards in play'}`,
+    `phase ${show.phaseName()} from ${show.phaseModel.plan ? `cards (${show.phaseModel.valid.length} valid, towards ${show.phaseModel.kind}, heat ${show.phaseStep(show.position + 1)?.heat?.toFixed(2) ?? '—'})` : 'no cards in play'}`,
     `pace ${show.game.pace} s${show.game.paceLocked ? ' (by hand)' : ' (auto)'} · nudge ×${show.nudge.toFixed(2)} · auto ${show.game.autoAdvance ? 'on' : 'off'}${show.timers.autoAt ? ` in ${(show.timers.autoAt - ctx.currentTime).toFixed(1)} s` : ''}`,
     `audio out ${lat.outputLatencyMs} ms base ${lat.baseLatencyMs} ms · display offset ${clock.displayOffsetMs} ms · decoded ${loader.decodedMB() + checkSongs.decodedMB()} MB`,
   ];
@@ -318,10 +315,6 @@ $('pace').addEventListener('change', (e) => send('setPace', { pace: Number(targe
 $('pace-down').addEventListener('click', () => send('setPace', { delta: -PACE.fineStepSec }));
 $('pace-up').addEventListener('click', () => send('setPace', { delta: PACE.fineStepSec }));
 $('pace-auto').addEventListener('change', (e) => send('setPace', { auto: targetOf(e, HTMLInputElement).checked }));
-$('phase-select').addEventListener('change', (e) => {
-  const phase = targetOf(e, HTMLSelectElement).value;
-  send('setGame', { phaseOverride: isPhaseName(phase) ? phase : null });
-});
 $('auto-advance').addEventListener('change', (e) => send('setGame', { autoAdvance: targetOf(e, HTMLInputElement).checked }));
 for (const preset of PACE.presets) {
   const option = document.createElement('option');
@@ -350,7 +343,6 @@ document.addEventListener('keydown', (e) => {
     const to = paceStepSec(machineOf().game.pace, key === '-' ? 'faster' : 'slower');
     if (to !== null) send('setPace', { pace: to });
   }
-  else if (/^[0-4]$/.test(key)) send('setGame', { phaseOverride: ([null, 'early', 'mid', 'late', 'final'] as const)[Number(key)] });
   else if (key === 'a') send('setGame', { autoAdvance: !machineOf().game.autoAdvance });
   else if (key === 'd') {
     if (stageMounted && params.get('debug') !== '1') return;

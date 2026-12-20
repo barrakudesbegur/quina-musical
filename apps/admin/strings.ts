@@ -161,7 +161,7 @@ export const S = {
 
   rounds: {
     title: 'Quines',
-    help: "Cada quina, normal, especial o del Desgraciat, amb el tipus de cartró i el costat que hi juguen, i els seus premis: de línia i de quina, o a la del Desgraciat només el de l'últim dempeus. Es numeren soles quan les mous.",
+    help: "Cada quina, normal, especial o del Desgraciat, amb el tipus de cartró i el costat que hi juguen, i els seus premis: de línia i de quina, o a la del Desgraciat només el de quina. Es numeren soles quan les mous.",
     liveHelp: 'Durant la nit, les quines jugades i la que està en joc queden fixades. Les següents es poden moure i editar en directe: el show, la pantalla i els mòbils ho veuen en desar.',
     played: 'Jugada',
     inPlay: 'En joc',
@@ -177,9 +177,9 @@ export const S = {
     oneDesgraciat: "Només hi pot haver una Quina del Desgraciat per nit. Canvia'n una a normal.",
     desgraciatHelp: "Tothom dempeus: un cartró s'asseu quan sona qualsevol de les seves cançons, i guanya l'últim que queda dempeus. No té línia.",
     linesMoved: (n: number) =>
-      n === 1 ? "La Quina del Desgraciat no té línia: el seu premi de línia ara és un premi de l'últim dempeus." : `La Quina del Desgraciat no té línia: els seus ${n} premis de línia ara són premis de l'últim dempeus.`,
-    lineInDesgraciat: "La Quina del Desgraciat no té línia: aquests premis no es lliurarien. Passa'ls al premi de l'últim dempeus o treu-los.",
-    moveLine: "Passar-los al premi de l'últim dempeus",
+      n === 1 ? "La Quina del Desgraciat no té línia: el seu premi de línia ara és un premi de quina." : `La Quina del Desgraciat no té línia: els seus ${n} premis de línia ara són premis de quina.`,
+    lineInDesgraciat: "La Quina del Desgraciat no té línia: aquests premis no es lliurarien. Passa'ls al premi de quina o treu-los.",
+    moveLine: "Passar-los al premi de quina",
     cardType: 'Cartrons que hi juguen',
     side: 'Costat del cartró',
     /** A side in the picker, by its name as every screen gives it (typeSideLabel, D266): «Normal 1–5», «Especial», the
@@ -416,7 +416,7 @@ export const S = {
     winnersLive: "Durant la partida, els noms s'entren a la consola. Aquí es poden corregir quan s'acabi la nit.",
     col: { round: 'Quina', kind: 'Premi', card: 'Cartró', song: 'Cançó guanyadora', prize: 'Què guanya', name: 'Nom', notes: 'Notes', action: 'Desar' },
     /** What a Winner won: "Línia", "Quina", or the Desgraciat round's "Últim cartró dempeus" (D186). */
-    kind: { line: CA.line, bingo: CA.bingo, standing: 'Últim cartró dempeus' } satisfies Record<WinKind, string>,
+    kind: CA.prizeKind satisfies Record<WinKind, string>,
     /** The Cartró column's cell: the card's number as the design system writes it, «#57». */
     cardCell: (id: number) => `#${id}`,
     nameLabel: (card: string) => `Nom del guanyador del ${card.toLowerCase()}`,

@@ -17,7 +17,10 @@ export interface FieldDraft {
   readonly engine: string;
 }
 
-export type WinnerDraft = Readonly<Record<WinnerField, FieldDraft>>;
+export type WinnerDraft = Readonly<Record<WinnerField, FieldDraft> & { identity: string }>;
+
+// A reset game can reuse a claim id while this console is disconnected.
+const identity = (w: WinnerInfo) => [w.atMs, w.round, w.cardId, w.kind].join('/');
 
 const engineText = (w: WinnerInfo, field: WinnerField): string => w[field] ?? '';
 
@@ -25,7 +28,7 @@ const engineText = (w: WinnerInfo, field: WinnerField): string => w[field] ?? ''
 export function draftOf(w: WinnerInfo): WinnerDraft {
   const name = engineText(w, 'name');
   const notes = engineText(w, 'notes');
-  return { name: { text: name, engine: name }, notes: { text: notes, engine: notes } };
+  return { identity: identity(w), name: { text: name, engine: name }, notes: { text: notes, engine: notes } };
 }
 
 /** A field typed in here. */
@@ -45,7 +48,7 @@ export function followField(d: FieldDraft, engine: string): FieldDraft {
 export const followWinner = (d: WinnerDraft, w: WinnerInfo): WinnerDraft => {
   const name = followField(d.name, engineText(w, 'name'));
   const notes = followField(d.notes, engineText(w, 'notes'));
-  return name === d.name && notes === d.notes ? d : { name, notes };
+  return name === d.name && notes === d.notes ? d : { ...d, name, notes };
 };
 
 /** What's typed here isn't the engine's yet: a save is due, or on its way. */
@@ -64,7 +67,7 @@ export function followWinners(drafts: ReadonlyMap<string, WinnerDraft>, winners:
   let changed = false;
   for (const [claimId, d] of drafts) {
     const w = winners.find((x) => x.claimId === claimId);
-    const followed = w ? followWinner(d, w) : null;
+    const followed = w && d.identity === identity(w) ? followWinner(d, w) : null;
     if (followed === null || clean(followed)) {
       changed = true;
       continue;
@@ -75,8 +78,15 @@ export function followWinners(drafts: ReadonlyMap<string, WinnerDraft>, winners:
   return changed ? next : drafts;
 }
 
-/** The save: both fields as typed, trimmed (an empty one clears it). */
-export const saveArgs = (claimId: string, d: WinnerDraft): CommandFields['winnerInfo'] => ({ claimId, name: d.name.text.trim(), notes: d.notes.text.trim() });
+/** Patch only edited fields. Another console may be saving the other field from the same snapshot. */
+export function saveArgs(claimId: string, d: WinnerDraft): CommandFields['winnerInfo'] {
+  const patch: CommandFields['winnerInfo'] = { claimId };
+  for (const field of WINNER_FIELDS) {
+    const value = d[field].text.trim();
+    if (value !== d[field].engine) patch[field] = value;
+  }
+  return patch;
+}
 
 /** What the form says where its «Desa» was (F12): nothing to say yet, saving («Desant…»), saved («Desat»), or waiting
  *  for the connection (it's sent once a snapshot comes again). */

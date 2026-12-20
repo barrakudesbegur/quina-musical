@@ -29,16 +29,33 @@
   /** The finger's value while it drags (the engine's echo comes a moment later). */
   let draft = $state<number | null>(null);
   const row = $derived(volumeRow(key, volumes, draft));
+  const short: Partial<Record<VolumeKey, string>> = {
+    songsParlem: 'Parlem',
+    check: 'Comprova',
+    doors: 'Entrada',
+    intros: 'Presentació',
+    breaks: 'Descans',
+    pausa: 'Pausa',
+    end: 'Comiat',
+    chime: 'Campana',
+    throws: 'Llançament',
+    finalLap: 'Última volta',
+    djFx: 'DJ',
+    padFx: 'Manuals',
+  };
   const text = $derived(S.volumes.keys[key]);
 
   /** The drag's `setVolume`s, latest wins (VOLUME_SEND_EVERY_MS). */
   const sender = new LatestEvery<number>((percent) => onvolume(key, percent));
   // A slider that goes mid-drag (the menu closes) still sends its last value.
+  let release: ReturnType<typeof setTimeout>;
+  onDestroy(() => clearTimeout(release));
   onDestroy(() => sender.flush());
 
   function oninput(value: number): void {
     const percent = sliderPercent(key, value);
     if (percent === null) return;
+    clearTimeout(release);
     draft = percent;
     sender.push(percent);
   }
@@ -46,13 +63,14 @@
   /** The finger lifted (or − / +, Page Up / Down): the last value now. */
   function onchange(): void {
     sender.flush();
-    draft = null;
+    // Retain the optimistic position across repeats while the relay echoes the command.
+    release = setTimeout(() => (draft = null), 500);
   }
 </script>
 
 <Slider
   class="volume"
-  label={text.label}
+  label={bare ? (short[key] ?? text.label) : text.label}
   note={bare ? null : text.note}
   value={row.percent}
   max={row.max}

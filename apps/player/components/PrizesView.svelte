@@ -23,7 +23,7 @@
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
   import PrizeBundle from './PrizeBundle.svelte';
-  import RoundMark from './RoundMark.svelte';
+  import RoundMark from '../../../packages/ui/components/RoundMark.svelte';
   import './prizes.css';
 
   let { app, round: asked }: { app: PlayerApp; round?: number | undefined } = $props();

@@ -17,14 +17,15 @@
     ring?: 'gold' | null;
     class?: string;
     children: Snippet;
-    tail?: Snippet;
+    heading?: Snippet; tail?: Snippet;
   };
 
-  let { layout = 'ticket', ribbon = null, ring = null, class: className = '', children, tail, ...rest }: Props = $props();
+  let { layout = 'ticket', ribbon = null, ring = null, class: className = '', children, heading, tail, ...rest }: Props = $props();
 </script>
 
 <article {...rest} class="paper-card {className}" data-layout={layout} data-ring={ring ?? undefined}>
   {#if ribbon}<span class="paper-card__ribbon" data-color={ribbon.color}>{ribbon.label}</span>{/if}
+  {#if heading}<div class="paper-card__heading">{@render heading()}</div>{/if}
   <div class="paper-card__paper">
     <div class="paper-card__part">{@render children()}</div>
     {#if tail}<div class="paper-card__part">{@render tail()}</div>{/if}

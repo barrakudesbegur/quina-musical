@@ -67,7 +67,6 @@ interface Observed {
   holdReason: string | null;
   paused: boolean;
   suspense: boolean;
-  phaseOverride: string | null;
   musicAlert: string | null;
   /** The auto-advance's press (audio clock), or null. */
   autoAt: number | null;
@@ -77,7 +76,7 @@ interface Observed {
   autoAdvance: boolean;
   paceAuto: boolean;
 }
-const STATE_FIELDS = ['scene', 'status', 'held', 'paused', 'suspense', 'phaseOverride', 'musicAlert', 'autoAdvance', 'paceAuto'] as const;
+const STATE_FIELDS = ['scene', 'status', 'held', 'paused', 'suspense', 'musicAlert', 'autoAdvance', 'paceAuto'] as const;
 type StateField = (typeof STATE_FIELDS)[number];
 
 /** Aguanta (the song at full volume, nothing advancing) or Parlem (ducked under the voices), as the consoles name them. */
@@ -94,7 +93,6 @@ function observe(show: Show): Observed {
     holdReason: show.hold?.reason ?? null,
     paused: show.pause != null,
     suspense: show.suspense != null,
-    phaseOverride: show.game.phaseOverride ?? null,
     musicAlert: show.musicAlert?.kind ?? null,
     autoAt: show.timers.autoAt,
     pending: show.pending ? { reqId: show.pending.reqId } : null,

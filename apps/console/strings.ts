@@ -21,7 +21,7 @@ import type { WiiStatus } from './wii/session.ts';
 export { CA };
 
 const seconds = (s: number) => `${s} s`;
-const kindLabel: Record<WinKind, string> = { line: CA.line, bingo: CA.bingo, standing: CA.standing };
+const kindLabel: Record<WinKind, string> = CA.prizeKind;
 /** "A, B i C". */
 const listing = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} i ${items[items.length - 1]}`);
 /** "1a", "2a", "3a": a song's place (cançó is feminine). */
@@ -38,13 +38,12 @@ export const S = {
     label: 'Estat del show',
     heat: 'Escalfor de la quina',
     /** The Heat meter's spoken value. */
-    heatText: (percent: number | null, phase: string, climbing: string, fixed: boolean) =>
-      `${percent === null ? 'sense dades' : `${percent} %`}, fase ${phase.toLowerCase()}${fixed ? ' (fixada des del menú)' : ''}, ${climbing}`,
+    heatText: (percent: number | null, phase: string, climbing: string) =>
+      `${percent === null ? 'sense dades' : `${percent} %`}, fase ${phase.toLowerCase()}, ${climbing}`,
     /** The Heat meter before the night: no round yet. */
     heatNone: 'Encara no ha començat cap quina',
     /** D335: the meter switched off, no valid cards in play for the round (no Phase guess, no Heat). */
     heatOff: 'Sense cartrons en joc',
-    phaseFixed: 'Fase fixada des del menú',
     clock: 'Hora',
     roundEnd: 'Final previst de la quina',
     gameEnd: 'Final previst de la nit',
@@ -556,7 +555,7 @@ export const S = {
 
   celebration: {
     /** The presenters' own label for the win (the screens shout nothing in the Desgraciat round). */
-    title: { line: 'LÍNIA!', bingo: 'QUINA!', standing: 'Últim cartró dempeus' } satisfies Record<WinKind, string>,
+    title: CA.shout satisfies Record<WinKind, string>,
     cards: (ids: readonly number[]) => (ids.length === 1 ? CA.card(ids[0]) : `Cartrons ${ids.map((id) => `#${id}`).join(', ')}`),
     winningSong: (title: string) => `Cançó guanyadora: ${title}`,
     music: 'Música de celebració',
@@ -711,7 +710,7 @@ export const S = {
 
   prizes: {
     /** The prize table's groups, and its columns (spoken: the table shows no head). */
-    group: { line: CA.line, bingo: CA.bingo, standing: "L'últim dempeus" } satisfies Record<WinKind, string>,
+    group: CA.prizeKind satisfies Record<WinKind, string>,
     giver: 'Qui el dona',
     prize: 'Premi',
     /** Who gives a prize no sponsor gave: the club (the phones' Premis says it so too). */
@@ -824,7 +823,7 @@ export const S = {
     labelField: 'Nom del dispositiu',
     labelNote: 'Les ordres porten el nom nou quan es torna a carregar la pàgina. El nom diu qui ha premut cada botó.',
     theme: 'Tema',
-    themes: { light: 'Clar', dark: 'Fosc' } satisfies Record<Theme, string>,
+    themes: { auto: 'Auto', light: 'Clar', dark: 'Fosc' } satisfies Record<Theme, string>,
     /** This tablet's touch sounds (U182), beside the volume sliders. */
     uiSounds: 'Sons de la tauleta',
     uiSoundsNote: 'Clics suaus en tocar els botons, només en aquesta tauleta. La música no canvia.',
@@ -854,7 +853,7 @@ export const S = {
     confirmLine: 'Confirmar la línia sense comprovació',
     confirmLineNote: "Mantén premut · només si no s'ha pogut comprovar",
     danger: 'Pànic i final de la nit',
-    panic: 'Pànic',
+    panic: 'Silenci absolut',
     panicNote: 'Mantén premut: silencia-ho tot al moment',
     wiiNote: "S'aparella al portàtil, no aquí. És opcional: la consola fa tot el que fa el comandament.",
     lan: 'Obre la consola en un altre mòbil',
@@ -1055,7 +1054,7 @@ export const S = {
     setGame: 'Configuració',
     confirmLine: 'Confirmar línia',
     newRound: 'Barrejar',
-    panic: 'Pànic',
+    panic: 'Silenci absolut',
     sfx: 'So',
     roundIntro: 'Començar quina',
     claim: 'Comprovar cartró',
