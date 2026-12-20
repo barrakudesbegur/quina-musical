@@ -134,7 +134,8 @@ function prepare(ids: string[]) {
   assert(branch().startsWith(batch), 'Use a fresh codex/release-* branch.');
   assert(!list('--state', 'merged', '--label', 'rollout-pending').length, 'Reconcile the pending rollout first.');
   git('fetch', 'origin', 'main');
-  assert.equal(sha(), git('rev-parse', 'FETCH_HEAD'), 'Start at the latest origin/main.');
+  const base = git('rev-parse', 'FETCH_HEAD');
+  assert.equal(sha(), base, 'Start at the latest origin/main.');
   const open = list();
   assert(!open.some(p => p.headRefName.startsWith(batch) && !p.isCrossRepository), 'Finish or reconcile the open batch first.');
   const available = open.filter(approved);
@@ -151,19 +152,23 @@ function prepare(ids: string[]) {
     assert.equal(git('rev-parse', 'FETCH_HEAD'), p.headRefOid, 'PR changed during integration.');
     git('merge', '--no-ff', '-m', robot('Integrate #' + p.number), p.headRefOid);
   }
-  checkScope(open, selected.map(p => p.number), new Set(git('rev-list', 'HEAD', '^origin/main').split('\n')));
+  checkScope(open, selected.map(p => p.number), new Set(git('rev-list', 'HEAD', '^' + base).split('\n')));
   push(branch());
   console.log(gh('pr', 'create', '--draft', '--base', 'main', '--head', branch(), '--label', 'rollout-pending',
     '--title', robot('Integrate ' + selected.map(p => '#' + p.number).join(', ')),
     '--body', robot('Release batch. Record checks, intended destinations and verification here.\n\n' + entries)));
 }
-export function versionOnly(before: string, after: string) {
+export function versionOnly(before: string, after: string, lockBefore: string, lockAfter: string) {
   const versions = [before, after].map(text => {
     const { version, ...rest } = JSON.parse(text);
     assert(typeof version === 'string' && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version));
     return { version, rest };
   });
   assert.deepEqual(versions[0]!.rest, versions[1]!.rest);
+  const expected = JSON.parse(lockBefore);
+  assert.equal(expected.packages['apps/mac'].version, versions[0]!.version);
+  expected.packages['apps/mac'].version = versions[1]!.version;
+  assert.deepEqual(JSON.parse(lockAfter), expected);
   assert(versions[0]!.version.localeCompare(versions[1]!.version, 'en', { numeric: true }) < 0);
 }
 function merge(n: number, head: string) {
@@ -191,11 +196,12 @@ function merge(n: number, head: string) {
     if (parents.length === 2 && entries.some(e => e.head === parents[1])) {
       assert.equal(git('merge-tree', '--write-tree', parents[0]!, parents[1]!), git('rev-parse', commit + '^{tree}'));
     } else {
-      assert(parents.length === 1 && git('diff', '--name-only', parents[0]!, commit) === 'apps/mac/package.json',
+      const files = ['apps/mac/package.json', 'package-lock.json'];
+      assert(parents.length === 1 && git('diff', '--name-only', parents[0]!, commit) === files.join('\n'),
         'Unexpected integration commit ' + commit);
-      const file = 'apps/mac/package.json';
-      assert(git('ls-tree', commit, file).startsWith('100644 blob '));
-      versionOnly(git('show', parents[0] + ':' + file), git('show', commit + ':' + file));
+      for (const file of files) assert(git('ls-tree', commit, file).startsWith('100644 blob '));
+      versionOnly(git('show', parents[0] + ':' + files[0]), git('show', commit + ':' + files[0]),
+        git('show', parents[0] + ':' + files[1]), git('show', commit + ':' + files[1]));
     }
   }
   lock();

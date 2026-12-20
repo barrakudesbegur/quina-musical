@@ -35,9 +35,11 @@ test('batch handoff requires distinct PRs and full revisions', () => {
 test('a version cut cannot introduce code or lower the published version', () => {
   const before = '{"version":"0.1.9","name":"@quina/mac"}';
   const after = before.replace('1.9', '1.10');
-  versionOnly(before, after);
-  assert.throws(() => versionOnly(after, before));
-  assert.throws(() => versionOnly(before, after.replace('mac', 'unrelated')));
+  const lock = (pkg: string) => JSON.stringify({ packages: { 'apps/mac': JSON.parse(pkg) } });
+  versionOnly(before, after, lock(before), lock(after));
+  assert.throws(() => versionOnly(after, before, lock(after), lock(before)));
+  assert.throws(() => versionOnly(before, after.replace('mac', 'unrelated'), lock(before), lock(after)));
+  assert.throws(() => versionOnly(before, after, lock(before), lock(before)));
 });
 
 test('a stacked feature cannot silently integrate an unselected PR', () => {
