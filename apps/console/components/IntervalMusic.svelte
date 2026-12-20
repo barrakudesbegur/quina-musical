@@ -163,7 +163,7 @@
           <CelebrationMusic kind={win.kind} current={win.music} />
         {:else if music}
         {#if available}
-          <SegmentedControl size="xs" label="Música" options={choices}
+          <SegmentedControl size="xs" label="Música" options={choices} disabled={!player.controllable}
             value={player.switching || sp?.phase !== 'local' ? 'spotify' : music.set === 'end' ? 'breaks' : music.set}
             onchange={pick} />
         {:else if pickable && isBreakSet(music.set)}
@@ -179,10 +179,10 @@
         {/if}
         {#if selected}
           <div class="interval-music__steps sp-steps">
-            <IconButton {...ICONS.intervalBack} disabled={sp?.testing || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('previous')} />
+            <IconButton {...ICONS.intervalBack} disabled={!player.controllable || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('previous')} />
             <IconButton {...ICONS.intervalSkip} icon={paused ? 'play' : 'pause'} label={paused ? 'Reprèn Spotify' : 'Pausa Spotify'}
-              busy={player.switching} disabled={sp?.testing || player.switching || player.pending} onclick={() => player.request(paused ? 'play' : 'pause')} />
-            <IconButton {...ICONS.intervalSkip} busy={sp?.changing} disabled={sp?.testing || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('next')} />
+              busy={player.switching} disabled={!player.controllable || player.switching || player.pending} onclick={() => player.request(paused ? 'play' : 'pause')} />
+            <IconButton {...ICONS.intervalSkip} busy={sp?.changing} disabled={!player.controllable || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('next')} />
           </div>
         {:else}
         <div class="interval-music__steps">

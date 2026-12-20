@@ -21,7 +21,7 @@
     label?: string | null;
     sub?: string | null;
     icon?: IconName | null;
-    color?: 'grey' | 'white' | 'gold' | 'green' | 'orange';
+    color?: 'grey' | 'white' | 'gold' | 'green' | 'orange' | 'red';
     pressedColor?: 'gold' | 'green' | 'navy';
     size?: 'xs' | 's' | 'm' | 'l';
     variant?: 'solid' | 'dashed';

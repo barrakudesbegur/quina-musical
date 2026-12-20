@@ -1,6 +1,6 @@
 // Consoles through the cloud (milestone C2). A console connected to `/ws/console` sees what it would see on the
 // relay: the show's events, raw, and a `relay.clients` list. Pure: what the laptop forwards, and who is listed.
-import { CLOUD_CONSOLES_MAX, CLOUD_FROM_PREFIX, PROJECTOR_EVENT_TYPES, RELAY_SCREENS_MAX, isCloudConsoleId, screenNumberOf, type Command, type OnlineScreen, type RelayClients, type Role } from '@quina/protocol';
+import { TEST_COMMANDS, CLOUD_CONSOLES_MAX, CLOUD_FROM_PREFIX, PROJECTOR_EVENT_TYPES, RELAY_SCREENS_MAX, isCloudConsoleId, screenNumberOf, type Command, type OnlineScreen, type RelayClients, type Role } from '@quina/protocol';
 import { FORWARDED_EVENT_TYPES } from './projection.ts';
 
 /**
@@ -9,7 +9,7 @@ import { FORWARDED_EVENT_TYPES } from './projection.ts';
  * Remote's status (remote.status) is for the laptop's consoles only; so is the relay's test mode (relay.mode, the
  * console's «Proves»), which only the show laptop and a LAN tablet may see.
  */
-export const NEVER_FORWARDED = ['journal.entry', 'journal.entries', 'engine.health', 'relay.plan', 'remote.status', 'relay.mode'] as const;
+export const NEVER_FORWARDED = ['journal.entry', 'journal.entries', 'engine.health', 'relay.plan', 'remote.status', 'relay.mode', 'test.preview'] as const;
 
 /**
  * The supervisor's messages for the projector screens (D349), which the relay hands the link too: every screen's name and
@@ -22,7 +22,7 @@ export const SCREENS_MESSAGE_TYPES = ['relay.screens', 'relay.identify'] as cons
  * so only the laptop's consoles may send them, and the relay also drops them unless it runs with `--test`. Matched by
  * name, as plain strings.
  */
-export const LAPTOP_ONLY_COMMANDS = ['testReset', 'testJump'] as const;
+export const LAPTOP_ONLY_COMMANDS = TEST_COMMANDS;
 
 /** Is this parsed message a command only the laptop's consoles may send? */
 export function isLaptopOnlyCommand(message: unknown): boolean {

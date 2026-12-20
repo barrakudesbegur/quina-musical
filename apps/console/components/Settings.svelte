@@ -16,7 +16,7 @@
   import { S } from '../strings.ts';
   import { onMount, tick } from 'svelte';
   import { VOLUME_GROUPS } from '../logic/volumes.ts';
-  import { SOUND_TEST_ORDER, soundTestPlace, soundTestAutoOff } from '../logic/sound-test.ts';
+  import { SOUND_TEST_ORDER } from '../logic/sound-test.ts';
   import { AUTO_SOUND_ORDER, autoSoundsNow } from '../logic/auto-sounds.ts';
 
   import { getConsole, getConsoleSounds, getWii } from '../context.ts';
@@ -28,6 +28,7 @@
   import PhonesNotice from './PhonesNotice.svelte';
   import VolumeSlider from './VolumeSlider.svelte';
   import SpotifyVolume from './SpotifyVolume.svelte';
+  import SoundCheck from './SoundCheck.svelte';
   import TestsPanel from './TestsPanel.svelte';
   import RemoteStatus from './RemoteStatus.svelte';
   import FxPicker from './FxPicker.svelte';
@@ -44,7 +45,7 @@
   const attention = getAttention();
   const local = $derived(status?.phase === 'local' && !player.switching);
   const step = $derived(snap?.soundTest?.kind);
-  const place = $derived(step ? soundTestPlace(step) : null);
+
   const auto = $derived(autoSoundsNow(snap?.game));
   const links = $derived(linksOf(model.show.connected, model.show.showOnline, wii.linkStatus, model.cloud));
   const phones = $derived(phonesCount(model.show.connected, model.cloud));
@@ -69,6 +70,7 @@
   };
 
   let body = $state<HTMLDivElement>();
+  let check = $state<SoundCheck>();
   let current = $state('sold'),
     nav = $state<HTMLElement>();
   const jumps = [
@@ -94,6 +96,7 @@
     const target = id === 'entered' ? 'sold' : id === 'sold' && model.testMode ? 'preparation' : id;
     const node = body?.querySelector<HTMLElement>('#' + target);
     if (!node || !body) return;
+    if (id === 'volumes' && step && check) { check.reveal(); return; }
     const turn = ++navigation;
     highlighted?.removeAttribute('data-located');
     const motion = matchMedia('(prefers-reduced-motion:no-preference)').matches;
@@ -131,6 +134,7 @@
 {#snippet notice()}
   <PhonesNotice
     now={model.notice}
+    canPublish={model.canPublish}
     sent={model.noticeSent}
     status={model.noticeStatus}
     onsend={(text) => model.sendNotice(text)}
@@ -166,10 +170,11 @@
     </div>
   </section>
 {/snippet}
-{#snippet fader(channel: VolumeKey, test = false)}
+{#snippet fader(channel: VolumeKey)}
+  {@const test = SOUND_TEST_ORDER.find(k => k === channel)}
   <div
     class="fader"
-    class:playing={step === channel}
+    data-playing={step === channel || undefined}
     data-ch={channel}
     title={[S.volumes.keys[channel].label, S.volumes.keys[channel].note].filter(Boolean).join(' · ')}
   >
@@ -178,7 +183,7 @@
       key={channel}
       volumes={snap?.game.volumes}
       disabled={!model.can('setVolume')}
-      testid={test ? 'sound-test-slider' : undefined}
+      audition={step && test && model.can('soundTest') ? () => model.act('soundTest', { kind: test }) : undefined}
       onvolume={(key, percent) => model.act('setVolume', { key, percent })}
     />
   </div>
@@ -212,47 +217,16 @@
   </section>
 {/snippet}
 {#snippet soundcheck()}
-  {#if model.can('soundTest') || !!step}
-    <section
-      class="block test"
-      class:testing={!!step}
-      id={phoneTest ? 'volumes' : undefined}
-      tabindex="-1"
-      data-anchor={phoneTest ? '' : undefined}
-    >
-      {#if !!step}
-        {#key step}<SectionTitle data-anim="notice" aria-live="polite" icon="speaker-loud">{S.soundTest.plays[step]}</SectionTitle>{/key}
-        {#if soundTestAutoOff(step, auto)}<p>Automàtic apagat</p>{/if}
-        <div class="hrow">
-          <MiniButton
-            class="tool"
-            size="xs"
-            color="grey"
-            disabled={!place?.prev || !model.can('soundTest')}
-            onclick={() => place?.prev && model.act('soundTest', { kind: place.prev })}
-            label="Anterior"
-          />
-          {@render fader(step, true)}<MiniButton
-            class="tool primary"
-            size="xs"
-            color="gold"
-            disabled={!place?.next || !model.can('soundTest')}
-            onclick={() => place?.next && model.act('soundTest', { kind: place.next })}
-            label="Següent"
-          />
-        </div>
+  {#if model.can('soundTest') || step}
+    <section class="block audition" id={phoneTest ? 'volumes' : undefined}
+      tabindex="-1" data-anchor={phoneTest ? '' : undefined}>
+      <SectionTitle icon="speaker-loud">Prova de so</SectionTitle>
+      <span>{step ? 'Toca el nom d’un canal per provar-lo.' : SOUND_TEST_ORDER.length + ' sons · Substitueix la música d’entrada'}</span>
+      {#if step}
+        <MiniButton color="grey" size="xs" icon="speaker" label="Canal actiu" onclick={() => check?.reveal()} />
       {:else}
-        <div class="hrow">
-          <SectionTitle icon="speaker-loud">Prova de so</SectionTitle>
-          <MiniButton
-            class="tool primary"
-            size="xs"
-            color="gold"
-            onclick={() => model.act('soundTest', { kind: SOUND_TEST_ORDER[0] })}
-            label="Comença la prova"
-          />
-        </div>
-        <p>{SOUND_TEST_ORDER.length} sons en bucle. Substitueix la música d’entrada.</p>
+        <MiniButton color="gold" size="xs" icon="play" label="Comença la prova"
+          onclick={() => model.act('soundTest', { kind: SOUND_TEST_ORDER[0] })} />
       {/if}
     </section>
   {/if}
@@ -266,6 +240,7 @@
             class="tool primary"
             size="xs"
             color="gold"
+            disabled={!player.controllable}
             onclick={() => player.request(local ? 'play' : 'local')}
             label={player.switching ? 'Cancel·la' : local ? 'Fes sonar Spotify' : 'Torna al so local'}
           />{/if}
@@ -294,7 +269,7 @@
         status.background,
         (on) => player.request('background', on),
         'Sona la llista de pausa fins que reprenguis Spotify.',
-        !model.online,
+        !player.controllable,
       )}
       {/if}
     </section>
@@ -361,7 +336,7 @@
 {/snippet}
 
 {#snippet rehearsal()}
-  {#if model.testMode}<TestsPanel onjump={close} />{/if}
+  {#if model.testMode}<TestsPanel onjump={close} oncards={() => find('entered')} />{/if}
 {/snippet}
 {#snippet alert()}
   {#if attention.network.pending || attention.controller.pending}
@@ -383,7 +358,7 @@
 {#snippet equipment()}
   <section class="block equip" id="connections" tabindex="-1">
     <SectionTitle icon="wifi">Connexions</SectionTitle>
-    <Reminder issue={attention.network} title={!model.online ? 'Sense portàtil · Ordres desactivades' : snap?.status === 'locked' ? 'Desbloca el so al Mac' : 'Sense núvol · El so local continua'} />
+    <Reminder issue={attention.network} title={!model.online ? 'Sense portàtil · Controls del joc desactivats' : snap?.status === 'locked' ? 'Desbloca el so al Mac' : 'Sense núvol · El so local continua'} />
     <div class="connections">
       {#each connections as key, i}
         {@const ok = links[key] === 'up'}
@@ -436,9 +411,9 @@
 {/snippet}
 <div class="desk" data-mode={layout} data-current={phone ? current : undefined}>
   {@render alert()}
-  {#if step}<div class="alert test-progress">
-      Prova de so · {place?.number}/{SOUND_TEST_ORDER.length} <button onclick={() => model.act('soundTest', { kind: null })}>Atura</button>
-    </div>{/if}
+  {#if step && body}
+    <SoundCheck bind:this={check} {body} {step} {auto} />
+  {/if}
   {#if phone}
     <nav data-anim="section" class="phone-jumps" aria-label="Seccions dels ajustos" bind:this={nav}>
       {#each jumps as [id, title, icon]}

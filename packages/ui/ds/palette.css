@@ -93,7 +93,7 @@
 
 :where([data-color='grey']) {
   --palette-solid: var(--color-grey);
-  --palette-edge: var(--color-grey-edge);
+  --palette-edge: var(--control-grey-edge, var(--color-grey-edge));
   --palette-subtle: var(--color-chip, #f3eee2);
   --palette-fg-paper: var(--color-ink);
   --palette-fg-night: var(--color-ink);

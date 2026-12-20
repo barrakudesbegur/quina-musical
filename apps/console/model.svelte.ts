@@ -129,7 +129,7 @@ export interface StandingFall {
 
 import { SpotifyConsole } from './spotify.svelte.ts';
 export class ConsoleModel {
-  readonly spotify = new SpotifyConsole();
+  readonly spotify = new SpotifyConsole(() => this.can('setGame'));
   /** When this page started (the pairing check waits a moment after it). */
   private readonly startedAt = Date.now();
   /** This device's label, set in the menu. It starts this console's clientId and reqIds, so it names who pressed what. */
@@ -228,14 +228,15 @@ export class ConsoleModel {
 
   /** Commands can reach the engine (relay connected, show page on it). */
   readonly online = $derived(isOnline(this.show.connected, this.show.showOnline));
-  /** The phones' «Avís» as this console knows it (protocol notice.ts), null while it doesn't: not connected, or not
-   *  heard (the laptop's link offline, a cloud from before it). */
-  readonly notice = $derived(this.show.connected ? this.show.notice : null);
+  /** The laptop's cloud link as this console knows it (the Núvol and Mòbils chips; logic/status.ts cloudView). */
+  readonly cloud = $derived(cloudView(!this.show.demo && typeof location !== 'undefined' && !isLocalHost(location.hostname), this.show.linkCloud, this.show.clients));
+  // The cloud can publish a phone message even with no show laptop. On the LAN
+  // the relay must also have a working link. Do not treat cached state as connectivity.
+  readonly canPublish = $derived(this.show.connected && (this.cloud.viaCloud || !!this.cloud.link?.online) && !!this.show.notice);
+  readonly notice = $derived(this.show.notice);
   /** This console's last «Publica» or «Treu» from the menu's «Avís als mòbils» (logic/notice.ts), until the next. */
   noticeSent = $state.raw<NoticeSent | null>(null);
   readonly noticeStatus = $derived(noticeStatus(this.noticeSent, this.show.now, CONSOLE.notice.answerMs));
-  /** The laptop's cloud link as this console knows it (the Núvol and Mòbils chips; logic/status.ts cloudView). */
-  readonly cloud = $derived(cloudView(!this.show.demo && typeof location !== 'undefined' && !isLocalHost(location.hostname), this.show.linkCloud, this.show.clients));
   readonly scene = $derived(sceneContext(this.show.flow, this.show.state));
   readonly controls = $derived(controlsModel({ state: this.show.state, flow: this.show.flow, online: this.online }));
   /** The printed cards' numbers for the keypads (F43: a key that can't lead to one is disabled), once cards.json loads. */
@@ -438,7 +439,8 @@ export class ConsoleModel {
 
   /** Send a command. When it can't leave this device, a toast says so. Returns its reqId, or null. */
   act = <C extends AnyCommandName>(cmd: C, ...args: AnyCommandArgs<C>): string | null => {
-    const reqId = this.show.send(cmd, ...args);
+    // A held control or a debounced edit can outlive the connection that enabled it.
+    const reqId = this.can(cmd) ? this.show.send(cmd, ...args) : null;
     if (reqId === null) this.toast('error', S.toast.notSent(commandText(cmd)));
     else this.sent.remember(reqId);
     // A claim sent from the pad (its «Comprovar», or A) closes it; a refused number brings it back.
@@ -866,10 +868,11 @@ export class ConsoleModel {
   /** «Avís als mòbils»' «Publica» (a text) or «Treu» (null): to the cloud, straight from a console through the cloud,
    *  through the relay and the laptop's link from one on its network. False when it couldn't leave this device. */
   setPlayerSounds(on:boolean):boolean {
-    return typeof this.notice?.soundsDefault === 'boolean' && this.show.client.bus.sendRemote(soundsSetMessage(on));
+    return this.canPublish && typeof this.notice?.soundsDefault === 'boolean' && this.show.client.bus.sendRemote(soundsSetMessage(on));
   }
 
   sendNotice(text: string | null): boolean {
+    if (!this.canPublish) return false;
     const message = noticeSetMessage(text);
     if (!this.show.client.bus.sendRemote(message)) return false;
     this.noticeSent = { text: message.notice, atMs: this.show.client.now(), landed: false };

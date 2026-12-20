@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EVENT_TYPES, PROJECTOR_EVENT_TYPES } from '@quina/protocol';
-import { ALWAYS_FORWARDED, cloudConsoleIds, isLaptopOnlyCommand, mergedClients, onlineScreens, shouldForward, stampCloudCommand } from '../../src/domain/consoles.ts';
+import { ALWAYS_FORWARDED, NEVER_FORWARDED, cloudConsoleIds, isLaptopOnlyCommand, mergedClients, onlineScreens, shouldForward, stampCloudCommand } from '../../src/domain/consoles.ts';
 import type { Command } from '@quina/protocol';
 
 test('the journal and engine health never go out as events; what phones and the projector pages need always does', () => {
-  for (const type of ['journal.entry', 'journal.entries', 'engine.health']) {
+  for (const type of NEVER_FORWARDED) {
     assert.equal(shouldForward(type, 0), false, type);
     assert.equal(shouldForward(type, 3), false, `${type} with consoles`);
   }
@@ -17,7 +17,7 @@ test('the journal and engine health never go out as events; what phones and the 
 });
 
 test('everything else goes out only while a console listens through the cloud', () => {
-  const consoleOnly = EVENT_TYPES.filter((t) => !ALWAYS_FORWARDED.includes(t) && !['journal.entry', 'journal.entries', 'engine.health'].includes(t));
+  const consoleOnly = EVENT_TYPES.filter((t) => !ALWAYS_FORWARDED.includes(t) && !(NEVER_FORWARDED as readonly string[]).includes(t));
   assert.ok(consoleOnly.includes('claim.opened'));
   assert.ok(consoleOnly.includes('command.rejected'));
   for (const type of consoleOnly) {
@@ -71,6 +71,8 @@ test("the Wii Remote's status stays on the laptop: never forwarded, never a link
 });
 
 test('the test tools stay on the laptop: relay.mode is never forwarded, testReset and testJump are laptop-only', () => {
+  assert.equal(shouldForward('test.preview', 3), false);
+  assert.equal(isLaptopOnlyCommand({ cmd: 'testPreview' }), true);
   assert.equal(shouldForward('relay.mode', 0), false);
   assert.equal(shouldForward('relay.mode', 3), false, 'not even with consoles listening through the cloud');
   assert.equal(isLaptopOnlyCommand({ v: 1, type: 'cmd', cmd: 'testReset', reqId: 'r-1' }), true);

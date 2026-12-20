@@ -16,6 +16,7 @@
     onsend,
     game,
     disabled = true,
+    canPublish = false,
     ongame,
     onsounds,
   }: {
@@ -25,6 +26,7 @@
     onsend: (text: string | null) => boolean;
     game?: Pick<GameSettings, 'announceWins'>;
     disabled?: boolean;
+    canPublish?: boolean;
     ongame?: (args: ReturnType<typeof announceWinsArgs>) => void;
     onsounds?: (on: boolean) => boolean;
   } = $props();
@@ -88,7 +90,7 @@
     label="Sons per defecte"
     title="Cada jugador pot triar si vol sentir-los."
     checked={pending ?? now?.soundsDefault ?? false}
-    disabled={pending !== null || typeof now?.soundsDefault !== 'boolean' || !onsounds}
+    disabled={!canPublish || pending !== null || typeof now?.soundsDefault !== 'boolean' || !onsounds}
     onchange={sounds}
   />
   {#if failed}<p role="status">No s’ha pogut confirmar el canvi de so.</p>{/if}
@@ -98,6 +100,7 @@
       label="Avís"
       id={uid + '-av'}
       name="notice"
+      disabled={!canPublish}
       maxlength={PUBLIC_FEED.maxNoticeLength}
       rows={2}
       {value}
@@ -107,7 +110,7 @@
       {#snippet suffix()}<small>{value.length}/{PUBLIC_FEED.maxNoticeLength}</small>{/snippet}
     </TextField>
     <span class="notice-state" aria-live="polite" id={uid + '-notice-state'}>
-      {!now
+      {!canPublish || !now
         ? 'Sense núvol'
         : status === 'sending'
           ? 'Publicant…'
@@ -129,7 +132,7 @@
       class="clear-notice"
       tooltip
       label={restoring ? 'Restaura l’avís publicat' : message ? 'Retira l’avís' : 'Esborra el text'}
-      disabled={!restoring && (message ? !actions.clear : !value)}
+      disabled={!canPublish || (!restoring && (message ? !actions.clear : !value))}
       onclick={noticeAction}
     />
     <MiniButton
@@ -139,7 +142,7 @@
       class="post"
       icon="send"
       label={message ? 'Actualitza' : 'Publica'}
-      disabled={!actions.publish}
+      disabled={!canPublish || !actions.publish}
       onclick={publish}
     />
   </div>

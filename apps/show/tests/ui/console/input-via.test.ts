@@ -108,3 +108,25 @@ test("the Wii remote's presses go out as 'wii' through its host; a host without 
     else assert.ok(vias.every((v) => v === null));
   }
 });
+
+test('a reopened relay needs fresh client and cloud messages before remote controls become available', () => {
+  let handlers!: Parameters<Transport['connect']>[0];
+  const transport = {
+    connected: true,
+    connect(h: typeof handlers) { handlers = h; h.open(); },
+    send() { return true; },
+  };
+  const page = new ShowClient({ role: 'tablet', transport }).start();
+  const members = JSON.stringify({ v: 1, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show' }] });
+  handlers.message(members);
+  assert.ok(page.showOnline);
+  transport.connected = false;
+  handlers.close();
+  transport.connected = true;
+  handlers.open();
+  assert.equal(page.showOnline, false);
+  assert.equal(page.linkCloud, null);
+  assert.equal(page.notice, null);
+  handlers.message(members);
+  assert.ok(page.showOnline);
+});

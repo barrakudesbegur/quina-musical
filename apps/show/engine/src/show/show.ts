@@ -854,11 +854,11 @@ export interface TestJumpTarget {
   side: number;
   pool: string;
   /** In play: its fresh Shuffle and the Queue index of the last counted song (−1: none yet). Null: the intro. */
-  play: { drawn: TieFreeShuffle; position: number; lineFrom: number | null } | null;
+  play: { drawn: TieFreeShuffle; position: number; lineFrom: number | null; phaseSeed?: number } | null;
 }
 /** What still goes through while a test jump settles: what only reads, a console letting go of a button, and the test
  * tools themselves (another jump replaces it). */
-const DURING_JUMP: ReadonlySet<string> = new Set(['getState', 'getJournal', 'getUpcoming', 'twoLevelHold', 'padOpen', 'testReset', 'testJump']);
+const DURING_JUMP: ReadonlySet<string> = new Set(['getState', 'getJournal', 'getUpcoming', 'twoLevelHold', 'padOpen', 'testReset', 'testJump', 'testPreview']);
 
 /** Copy one field when the source sets it. The call compiles only if the source's field fits the target's. */
 /** A Game id from the clock (no random draw, so seeded shows stay as they were), e.g. `g-2026-11-24-mhv2k1x0`. */
@@ -1138,6 +1138,10 @@ export class Show {
   audioStall: { sinceMs: number } | null = null;
   /** A test jump settling (`testJump`): Panic stopped what played, and it lands at its `at`. Never set on the night. */
   jump: TestJumpTarget | null = null;
+  private previews = new Map<string, {
+    number: number; kind: RoundKind; side: number; cardType: string; pool: string;
+    cards: string; drawn: TieFreeShuffle; phaseSeed: number;
+  }>();
   /** When the phones' next Heat sample goes out (`heat.sample`, audio clock): drawn at the last landing, or at a change of
    * the Heat away from one (heatChanged). It sends the Heat as it is then. */
   heatSample: { at: number } | null = null;
@@ -1477,8 +1481,11 @@ export class Show {
         // Rehearsal test runs only (the relay's --test, the page's relay.mode): the runtime reloads the page on a new Game.
         this.out.push({ type: 'reloadFresh' });
         return this.flush();
+      case 'testPreview':
+        this.previewRound(reqId, c.round, c.from ?? '');
+        return this.flush();
       case 'testJump':
-        this.testJump(reqId, c.round, c.songs ?? null, c.check, c.cardId);
+        this.testJump(reqId, c.round, c.songs ?? null, c.check, c.cardId, c.preview, c.from);
         break;
       default:
         // checkCommand only lets known commands through, and the compiler checks every one is handled here.
@@ -1732,8 +1739,8 @@ export class Show {
    * Line confirmed from `lineFrom` (or not): `resumeAt` once its token checks out, and a test jump into play. Journaled as
    * `round.resumed`, which puts the Game in `play` from now; the projector hears of the scene too. Hold music until Next.
    */
-  resumeRound({ number, kind, cardType, side, pool, drawn, position, lineFrom }: {
-    number: number; kind: RoundKind; cardType: string; side: number; pool: string; drawn: TieFreeShuffle; position: number; lineFrom: number | null;
+  resumeRound({ number, kind, cardType, side, pool, drawn, position, lineFrom, phaseSeed }: {
+    number: number; kind: RoundKind; cardType: string; side: number; pool: string; drawn: TieFreeShuffle; position: number; lineFrom: number | null; phaseSeed?: number;
   }) {
     this.resetLive();
     this.foldPlayed(number);
@@ -1760,7 +1767,7 @@ export class Show {
     this.shuffle = null;
     const valid = validCards(this.allCards, this.cardsInPlay, cardType, side);
     this.round = { number, kind, cardType, side, pool, startedAtMs: nowMs, targetEndMs: nowMs + 1000 * this.roundTargetSec(kind, valid.length), lineConfirmed: lineFrom != null };
-    this.phaseModel = { kind: lineFrom != null ? 'bingo' : firstClimb(kind), start: lineFrom ?? 0, seed: Math.floor(this.env.random() * 2 ** 32) >>> 0, valid, plan: null };
+    this.phaseModel = { kind: lineFrom != null ? 'bingo' : firstClimb(kind), start: lineFrom ?? 0, seed: phaseSeed ?? (Math.floor(this.env.random() * 2 ** 32) >>> 0), valid, plan: null };
     this.expectedSongs = null;
     this.targetShiftSec = 0;
     this.rebuildPhase({ songsMove: 'target' });
@@ -3427,9 +3434,7 @@ export class Show {
     // Before the cards change: a round that gains or loses its valid cards changes its slots' gaps too (gapsOf).
     const before = this.roundSlotsSec();
     m.valid = validCards(this.allCards, this.cardsInPlay, this.round.cardType, this.round.side);
-    if (!m.valid.length) m.plan = null;
-    else if (m.kind === 'standing') m.plan = standingPlan({ cards: m.valid, queue: this.queue, startPosition: m.start, seed: m.seed });
-    else m.plan = phasePlan({ cards: m.valid, queue: this.queue, kind: m.kind, startPosition: m.start, seed: m.seed, cardsInPlayCount: m.valid.length });
+    m.plan = this.phasesFor(m, this.queue);
     const end = !m.valid.length || !this.queue.length ? null
       : this.round.kind === 'desgraciat' ? standingCourse(m.valid, this.queue).lastStandingAt
       : firstWinAt(m.valid, this.queue, 'bingo')?.index ?? null;
@@ -4748,6 +4753,30 @@ export class Show {
   }
 
   // ------------------------------------------------------------------ rehearsal test tools (TEST_COMMANDS, never the night)
+  /** Preparing a slider and landing on it must use the same phase rules and the same draw. */
+  private phasesFor({ valid, kind, start, seed }: Omit<PhaseModel, 'plan'>, queue: number[]) {
+    if (!valid.length) return null;
+    const input = { cards: valid, queue, startPosition: start, seed };
+    return kind === 'standing' ? standingPlan(input) : phasePlan({ ...input, kind, cardsInPlayCount: valid.length });
+  }
+
+  private previewRound(reqId: string, number: number, owner: string) {
+    const planned = roundPlan(this.plan, number);
+    const kind = planned?.kind ?? 'normal';
+    const cardType = planned?.cardType || defaultCardType(kind);
+    const side = this.plannedSide(number, kind, cardType);
+    const pool = this.roundPool(cardType, side);
+    if (pool == null) return this.reject(reqId, 'testPreview', 'invalid');
+    const drawn = this.drawQueue(cardType, kind, side, pool);
+    const valid = validCards(this.allCards, this.cardsInPlay, cardType, side);
+    const phaseSeed = Math.floor(this.env.random() * 2 ** 32) >>> 0;
+    const plan = this.phasesFor({ valid, kind: firstClimb(kind), start: 0, seed: phaseSeed }, drawn.queue);
+    // Keep distinct rehearsals from different consoles independent, without retaining an unbounded history.
+    if (this.previews.size >= 64) this.previews.delete(this.previews.keys().next().value!);
+    this.previews.set(owner + ':' + reqId, { number, kind, side, cardType, pool, cards: this.cardsInPlayText, drawn, phaseSeed });
+    this.emit({ type: 'test.preview', reqId, owner, round: number, count: drawn.queue.length, phases: plan?.map(step => step.phase) ?? [] });
+  }
+
   /**
    * `testJump`: round `number`'s intro, or with `songs` that round in play with its first `songs` songs counted, in the
    * same Game (the cards in play, the settings and the volumes stay). The round is the plan's (its kind, card type and
@@ -4755,7 +4784,7 @@ export class Show {
    * Panic, and the jump lands once the runtime has let go of it (TEST_JUMP.settleSec, `landJump`): until then every other
    * command is `busy`. A refused jump stops nothing. Another jump meanwhile replaces it.
    */
-  testJump(reqId: string, number: number, songs: number | null, check?: 'line' | 'bingo', cardId?: number) {
+  testJump(reqId: string, number: number, songs: number | null, check?: 'line' | 'bingo', cardId?: number, preview?: string, owner = '') {
     const planned = roundPlan(this.plan, number);
     const kind = planned?.kind ?? 'normal';
     const cardType = planned?.cardType || defaultCardType(kind);
@@ -4764,8 +4793,11 @@ export class Show {
     if (pool == null) return this.reject(reqId, 'testJump', 'invalid', `card type ${cardType} has no side ${side}`);
     let play: TestJumpTarget['play'] = null;
     if (songs != null || check) {
-      // A fresh Shuffle, as a round's start draws it (its seed from env.random; a fixed test Queue stays fixed).
-      const drawn = this.drawQueue(cardType, kind, side, pool);
+      const prepared = preview ? this.previews.get(owner + ':' + preview) : undefined;
+      if (preview && (!prepared || prepared.cards !== this.cardsInPlayText || prepared.number !== number ||
+          prepared.kind !== kind || prepared.side !== side || prepared.cardType !== cardType || prepared.pool !== pool))
+        return this.reject(reqId, 'testJump', 'invalid', 'preview expired');
+      const drawn = prepared?.drawn ?? this.drawQueue(cardType, kind, side, pool);
       let lineFrom: number | null = null;
       if (check) {
         const printed = this.allCards.find((c) => c.id === cardId && c.type === cardType);
@@ -4773,11 +4805,11 @@ export class Show {
         if (!card || kind === 'desgraciat') return this.reject(reqId, 'testJump', 'invalid', 'no matching card for this check');
         const positions = queuePositions(drawn.queue);
         songs = completionIndex(card, positions, check) + 1;
-        if (check === 'bingo') lineFrom = completionIndex(card, positions, 'line');
+        if (check === 'bingo') lineFrom = completionIndex(card, positions, 'line') + 1;
       }
       if (songs == null || songs > drawn.queue.length) return this.reject(reqId, 'testJump', 'invalid', `round ${number}'s Queue has ${drawn.queue.length} songs, fewer than ${songs}`);
       if (drawn.tied) this.out.push({ type: 'log', level: 'warn', message: `round ${number}: every Shuffle up to ${FLOW.shuffleMaxAttempts} had a Tie; kept the last` });
-      play = { drawn, position: songs - 1, lineFrom };
+      play = { drawn, position: songs - 1, lineFrom, ...(prepared ? { phaseSeed: prepared.phaseSeed } : {}) };
     }
     // Panic: nothing lands, and everything stops (the chime, a held effect, Pausa, a throw song, a Check's sounds).
     this.panic();
@@ -4791,7 +4823,7 @@ export class Show {
     this.jump = null;
     this.clearFlow({ intro: j.play == null });
     if (j.play) {
-      this.resumeRound({ number: j.number, kind: j.kind, cardType: j.cardType, side: j.side, pool: j.pool, drawn: j.play.drawn, position: j.play.position, lineFrom: j.play.lineFrom });
+      this.resumeRound({ number: j.number, kind: j.kind, cardType: j.cardType, side: j.side, pool: j.pool, ...j.play });
     } else {
       this.out.push(this.drumResetEffect(this.position)); // the drum at rest, as a round's end leaves it
       this.roundIntro(j.number, j.kind, j.cardType, j.side, { again: true });

@@ -162,6 +162,7 @@
       class="short-field quiet-label"
       id={uid + '-entered'}
       name="cards"
+      disabled={disabled && removeDisabled}
       label="Números o intervals"
       placeholder="Ex. 21-30, 42"
       autocomplete="off"

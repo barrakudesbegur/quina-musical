@@ -215,6 +215,11 @@
     pointer-events: none;
   }
 
+  .slider__mark {
+    width: 2px;
+    background: var(--color-text-muted);
+  }
+
   .slider__notch-text {
     position: absolute;
     top: 100%;

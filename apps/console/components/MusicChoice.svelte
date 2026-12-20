@@ -30,7 +30,7 @@
       onchange={(e) => pick(e.currentTarget.value as CelebrationMusic)}
       {disabled}
     >
-      <button type="button"><selectedcontent></selectedcontent><Icon name="chevron-right" /></button>
+      <button type="button" {disabled}><selectedcontent></selectedcontent><Icon name="chevron-right" /></button>
       {#each CELEBRATION_CHOICES as key}
         <option value={key}><Icon name={icons[key]} />{S.celebration.short[key]}</option>
       {/each}
@@ -43,6 +43,7 @@
       <div class="choice-list">
         {#each CELEBRATION_CHOICES as key}
           <button
+            {disabled}
             aria-pressed={key === value}
             onclick={() => {
               pick(key);

@@ -36,6 +36,15 @@ class VolumeControl {
 // Only the local Mac relay implements this private endpoint. It never goes
 // through the public show state, the journal, or the cloud console.
 export class SpotifyConsole {
+  private canReachShow: () => boolean;
+  private responding = $state(false);
+  constructor(canReachShow: () => boolean) {
+    this.canReachShow = canReachShow;
+  }
+
+  get controllable() {
+    return this.responding && this.canReachShow() && !!this.view?.connected && !this.view.testing;
+  }
   view = $state.raw<SpotifyView | null>(null);
   rows = $state.raw(queueRows([]));
   queueOpen = $state(false);
@@ -50,6 +59,7 @@ export class SpotifyConsole {
   readonly backgroundVolume = new VolumeControl(value => this.request('backgroundVolume', value));
 
   async request(cmd: string, value?: unknown) {
+    if (cmd !== 'state' && cmd !== 'queue' && !this.controllable) return;
     const level = cmd === 'volume' || cmd === 'backgroundVolume';
     const read = cmd === 'state' || cmd === 'queue' || level;
     if (cmd === 'play' && this.switching) return;
@@ -63,6 +73,7 @@ export class SpotifyConsole {
         headers: { 'Content-Type': 'application/json', ...(this.token ? { Authorization: 'Bearer ' + this.token } : {}) },
         body: JSON.stringify({ cmd, value, revision: this.view?.revision }),
       });
+      if (cmd === 'state') this.responding = response.ok;
       if (!response.ok) {
         if (!read) this.error = 'No es pot contactar amb la consola del Mac.';
         return response.status;
@@ -82,7 +93,10 @@ export class SpotifyConsole {
         this.rows = queueRows(data.queue, data.track, this.rows);
         this.view = data;
       }
-    } catch { if (!read || this.view) this.error = 'No es pot contactar amb el Mac.'; }
+    } catch {
+      if (cmd === 'state') this.responding = false;
+      if (!read || this.view) this.error = 'No es pot contactar amb el Mac.';
+    }
     finally {
       if (this.starting === seq) this.starting = 0;
       if (!read) this.pending = false;

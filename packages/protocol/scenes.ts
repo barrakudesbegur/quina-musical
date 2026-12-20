@@ -130,6 +130,7 @@ const RULES = {
   storm: (c) => c.scene === 'after' || (c.lastRound === true && (c.scene === 'play' || c.scene === 'check' || c.scene === 'celebration')),
   // The rehearsal test tools (TEST_COMMANDS), never on the night: from any moment, Pausa included.
   testReset: 'any',
+  testPreview: 'any',
   testJump: 'any',
 } satisfies Record<CommandName, Rule>;
 

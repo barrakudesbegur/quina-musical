@@ -1090,6 +1090,7 @@ export const S = {
     padPress: 'Botó del teclat obert',
     testReset: 'Nova partida',
     testJump: 'Anar a la ronda',
+    testPreview: 'Prepara les fases',
     setAnnounce: 'Campaneta de Parlem',
   } satisfies Record<ConsoleCommand, string> as Partial<Record<AnyCommandName, string>>,
   commandFallback: 'Ordre',

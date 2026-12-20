@@ -13,7 +13,7 @@
   onDestroy(() => control.flush());
 </script>
 
-<Slider class="volume" {label} value={control.draft ?? player.view?.[level] ?? initial} defaultValue={initial} max={spotifyMax[level]}
+<Slider disabled={!player.controllable} class="volume" {label} value={control.draft ?? player.view?.[level] ?? initial} defaultValue={initial} max={spotifyMax[level]}
   format={S.volumes.value} description={S.volumes.defaultValue(initial)}
   lessLabel={S.volumes.less(label)} moreLabel={S.volumes.more(label)}
   oninput={value => control.set(value)} onchange={() => control.flush()} />

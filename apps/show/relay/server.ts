@@ -434,6 +434,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
 
   /** Whether `client` should receive a show event of this type. */
   const receives = (client: Client, type: unknown): boolean =>
+    type === 'test.preview' ? TEST_MODE && client.role === 'tablet' :
     client.role !== 'unknown' && LISTENERS.includes(client.role) && (!JOURNAL_EVENTS.has(String(type)) || client.role === 'cloud');
 
   // Only /ws upgrades belong to the hub.
@@ -555,6 +556,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       let projectorText: string | null | undefined;
       for (const [other, info] of clients) {
         if (other === peer || !other.open) continue;
+        if (message.type === 'test.preview' && info.clientId !== message.owner) continue;
         if (isCommand ? info.role !== 'show' : !receives(info, message.type)) continue;
         // A projector page hears only what it draws, the state redacted (relay/projector.ts), worked out once per message.
         if (info.role === 'drum' && !isCommand) projectorText ??= projectorTextOf(message, text);

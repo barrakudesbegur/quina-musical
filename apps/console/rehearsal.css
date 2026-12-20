@@ -1,0 +1,245 @@
+@layer app {
+  .console .desk .rehearsal {
+    --section-ink: #99500a;
+    --section-light: var(--color-gold);
+    background: var(--light);
+    padding: 10px var(--pad) 14px;
+    container-type: inline-size;
+  }
+  .rehearsal-head, .rehearsal-actions, .claim-tests, .picked-round, .desk .audition {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .rehearsal-head { justify-content: space-between; }
+  .desk .rehearsal-head h2, .desk .audition h2 {
+    margin: 0;
+    flex: none;
+    white-space: nowrap;
+  }
+  .rehearsal-head .heading-rule, .audition .heading-rule { display: none; }
+  .rehearsal .rounds {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 15px;
+    background: color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+  .rehearsal .rounds button {
+    display:grid;
+    place-items:center;
+    padding: 0;
+    min-height: 42px;
+    border-radius: 11px;
+    border: 0;
+    font: 900 20px/1 var(--font-display);
+    color: var(--fg);
+    background: transparent;
+    touch-action: manipulation;
+  }
+  .rehearsal .rounds button[aria-pressed='true'] {
+    background: var(--color-gold);
+    color: var(--ink);
+    box-shadow: inset 0 -3px var(--color-gold-edge), 0 0 0 2px var(--ink);
+  }
+  .rehearsal .rounds .round-mark {color: inherit;}
+  .rehearsal .rounds .icon { width: 23px; height: 23px; }
+  .rehearsal .rounds button:disabled {opacity: .55;}
+  .rehearsal-actions {
+    margin-top: 9px;
+    gap: clamp(8px,1vw,16px);
+  }
+  .rehearsal-actions .picked-round {
+    font-size: 16px;
+    font-weight: 900;
+    gap: 4px;
+  }
+  .rehearsal-actions .picked-round .round-mark { color: var(--heading-ink); }
+  .rehearsal-seek {flex: 1 1 280px; min-width: 0; position: relative;}
+  .rehearsal-seek .slider {
+    --slider-gap:6px;
+    --slider-step:38px;
+    --slider-thumb:22px;
+    --slider-track:9px;
+    --slider-thumb-line:2px;
+    gap:0 var(--slider-gap);
+  }
+  .rehearsal-seek .slider__head {
+    grid-column:1/-1;
+    justify-content:space-between;
+    padding-inline: 3px;
+  }
+  .rehearsal .slider__track {padding-bottom:0}
+  .rehearsal .slider__value, .rehearsal .slider__label {font-size:14px;}
+  .rehearsal .slider__value { white-space:nowrap; }
+  .rehearsal-seek .phase-help {
+    font:800 13px/1.1 var(--font-body);
+    color:var(--sub);
+    text-decoration:underline;
+    text-underline-offset:3px;
+    padding:6px 3px;
+    border:0;
+    background:none;
+    width:100%;
+  }
+  .desk .rehearsal .long-press__button {
+    --ds-border:2px;
+    --ds-radius:12px;
+    --ds-drop:2px;
+    --ds-edge:3px;
+    --button-pad-inline:10px;
+    --button-pad-block:6px;
+    --button-min-height:45px;
+    --button-icon-size:20px;
+    --button-row-label-size:15px;
+    --hold-fill: color-mix(in srgb, var(--color-orange) 48%, transparent);
+    --hold-fill-done: color-mix(in srgb, var(--color-orange) 68%, transparent);
+  }
+  .desk .rehearsal .button__body {display:flex;justify-content:center;gap:7px;}
+  .desk .rehearsal .button__piece {justify-content:center;text-align:center;}
+  .desk .rehearsal .button__words {text-align:center;}
+  .desk .rehearsal .button__label {font-size:15px;white-space:nowrap;}
+  .desk .rehearsal .button__words {align-items:center;gap:3px}
+  .desk .rehearsal .button[data-color='grey'] {
+    --palette-subtle: var(--paper);
+    --palette-fg: var(--fg);
+  }
+  .desk .rehearsal-head .button__piece {
+    background:var(--paper);
+    color:var(--color-danger-text);
+    border:1px solid color-mix(in srgb,currentColor 30%,transparent);
+  }
+  .desk .rehearsal-head :is(.button__label,.button__icon){color:inherit}
+  .desk .rehearsal .button__sub {color:var(--sub);white-space:nowrap}
+  .desk .claim-tests {flex:none;gap:8px;padding-inline-start:13px;border-left:var(--fine)}
+  .desk .claim-tests .long-press {flex: 1}
+  .desk .rehearsal-actions > .long-press {flex:0 0 auto}
+  .desk .rehearsal-actions > .rehearsal-seek + .long-press {min-width:125px}
+  .desk .audition {
+    padding:10px var(--pad) 13px;
+    border-bottom:var(--fine);
+    --section-ink:#ac4100;
+    --section-light:#ffa956;
+  }
+  .desk .audition > span {color:var(--sub);font-size:14px;text-wrap:pretty;}
+  .desk .audition .mini-button {margin-inline-start:auto;flex:none;}
+  .desk .audition + .rack .stacked > .block:first-child {padding-top:var(--space)}
+  .desk .stacked > .audition, .console .desk .stacked > .rehearsal {
+    margin-inline:calc(-1 * var(--pad));
+  }
+  .desk .stacked > .audition {border-top: var(--fine);}
+  .desk .fader button.slider__label {
+    min-height:38px;
+    color:var(--fg);
+    font-family:var(--font-body);
+    padding:0;
+    border:0;
+    background:transparent;
+    text-align:start;
+    text-decoration:underline dotted color-mix(in srgb,currentColor 50%,transparent);
+    text-underline-offset:4px;
+  }
+  .desk .fader[data-playing] button.slider__label {text-decoration:none}
+  .console .settings-count .icon {width:15px;height:15px}
+  .check-frame {
+    position:absolute;
+    inset:0;
+    z-index:8;
+    pointer-events:none;
+    overflow:clip;
+  }
+  .check-marker, .transport {
+    position:absolute;
+    top:0;
+    left:0;
+    border-radius:13px;
+  }
+  .check-marker {
+    border:2px solid #e89900;
+    background:rgb(255 191 0 / 8%);
+    box-shadow:inset 4px 0 #f4a907;
+  }
+  .transport {
+    pointer-events:auto;
+    width:max-content;
+    max-width:calc(100% - 12px);
+    padding:6px 8px 9px;
+    color:var(--fg);
+    background:var(--paper);
+    border:3px solid var(--ink);
+    border-radius:16px;
+    box-shadow:0 4px var(--ink),0 9px 16px #18143335;
+  }
+  .transport-row {
+    display:flex;
+    align-items:center;
+    gap:7px;
+  }
+  .transport .icon-button, .transport .mini-button {
+    --icon-button-size:42px;
+    --mini-pad:9px;
+    --ds-border:2px;
+    --ds-edge:3px;
+    --ds-drop:2px;
+    --ds-radius:11px;
+  }
+  .transport .step-index {
+    color:var(--ink);
+    background:var(--gold);
+    border-radius:9px;
+    padding:6px 8px;
+    font:900 15px/1 var(--font-body);
+    border:none;
+    min-height:38px;
+    min-width:56px;
+  }
+  .transport-note {display:block;text-align:center;margin-top:8px;font-size:13px}
+  .transport:not([data-side='edge'])::before {
+    content:'';
+    position:absolute;
+    top:-10px;
+    left:calc(50% - 8px);
+    width:15px;
+    height:15px;
+    transform:rotate(45deg);
+    border:solid var(--ink);
+    border-width:3px 0 0 3px;
+    background:var(--paper);
+  }
+  .transport[data-side='above']::before {top:auto;bottom:-10px;transform:rotate(225deg)}
+  @media (prefers-reduced-motion:no-preference) {
+    .check-marker::after {
+      content:'';
+      position:absolute;
+      inset:0;
+      border-radius:10px;
+      background:rgb(255 185 0 / 13%);
+      animation: cue-playing 1.8s ease-in-out infinite alternate;
+    }
+    @keyframes cue-playing {from{opacity:0}to{opacity:1}}
+    .rehearsal .rounds button {transition: background-color .14s, color .14s, transform .14s}
+    .rehearsal .rounds button:active {transform:translateY(2px)}
+  }
+  @container (width < 950px) {
+    .rehearsal-head {flex-wrap:wrap;gap:8px}
+    .rehearsal-head .rounds {order:4;flex:1 0 100%}
+    .rehearsal-actions {display:grid;grid-template-columns: auto auto minmax(240px,1fr) auto;gap:8px;}
+    .desk .claim-tests {grid-column:3/5;padding-left:0;border-left:none}
+  }
+  @container (width < 725px) {
+    .rehearsal-actions {grid-template-columns:1fr 1fr;gap:10px}
+    .rehearsal-seek, .desk .claim-tests {grid-column:1/-1}
+    .rehearsal-actions .picked-round {grid-row:1;grid-column:1/-1;}
+    .rehearsal-seek {grid-row:2}
+    .rehearsal-head .rounds {grid-template-columns:repeat(6, minmax(0,1fr))}
+  }
+  @media (max-width:699px) {
+    .desk .audition > span {display:none;}
+    .desk .audition {gap:6px}
+    .console .desk :is(.rehearsal-head,.audition) h2 {font-size:20px;gap:6px}
+    .desk .rehearsal .long-press__button {--button-pad-inline:7px}
+    .desk .rehearsal .button__label {font-size:14px}
+  }
+}

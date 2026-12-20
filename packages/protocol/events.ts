@@ -1053,6 +1053,20 @@ export interface Upcoming {
 }
 
 /**
+ * A local rehearsal only. The show retains the draw. Each index is a count of
+ * songs already played, and names the phase of the following song.
+ */
+export interface TestPreview {
+  v: ProtocolVersion;
+  type: 'test.preview';
+  owner: string;
+  reqId: string;
+  round: number;
+  count: number;
+  phases: PhaseName[];
+}
+
+/**
  * The phones' public Heat: ease towards `value` (0..1) between `fromMs` and `toMs`. Sent a random 4–15 s after a
  * landing, never at it, so the Heat never marks the landing that changed it; `toMs` is when the next sample is
  * due (the Spin in flight's), else `fromMs` + 15 s. Only with cards in play. Public (a blurred display value).
@@ -1205,6 +1219,7 @@ export type ShowEvent =
   | JournalAppended
   | JournalEntries
   | Upcoming
+  | TestPreview
   | HeatSample
   | SceneChanged
   | ShuffleScheduled
@@ -1234,6 +1249,7 @@ export const EVENT_TYPES = Object.freeze([
   'journal.entry',
   'journal.entries',
   'upcoming',
+  'test.preview',
   'heat.sample',
   'scene.changed',
   'shuffle.scheduled',

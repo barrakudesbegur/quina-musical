@@ -357,6 +357,8 @@ export const COMMANDS = Object.freeze({
    * overlay asks for the click as usual. The old Game's journal stays. Also on a page still waiting for its click.
    */
   testReset: {},
+  /** Prepare a rehearsal shuffle without entering the round. */
+  testPreview: { round: { type: 'integer', min: 1, max: 20 } },
   /**
    * Jump to a moment of the night, in the same Game (the cards in play, the settings and the volumes stay). From any
    * scene, whatever plays first stops silently, as with Panic, and the show flow is cleared (Check, Claims, Celebration,
@@ -367,6 +369,7 @@ export const COMMANDS = Object.freeze({
    * until Next; more songs than its Queue has is `invalid`.
    */
   testJump: {
+    preview: { type: 'string', optional: true, maxLength: 180 },
     round: { type: 'integer', min: 1, max: 20 },
     songs: { type: 'integer', optional: true, min: 0, max: 999 },
     /** Rehearse a real claim on the landing that completes this card, in place of a fixed song count. */
@@ -384,7 +387,7 @@ export const COMMAND_NAMES = Object.keys(COMMANDS) as CommandName[];
  * the cloud link's socket (the cloud's consoles); the show page acts on them only after its relay said
  * `relay.mode { test: true }`. docs/protocol.md › Commands › Test runs.
  */
-export const TEST_COMMANDS = ['testReset', 'testJump'] as const satisfies readonly CommandName[];
+export const TEST_COMMANDS = ['testReset', 'testJump', 'testPreview'] as const satisfies readonly CommandName[];
 export type TestCommandName = (typeof TEST_COMMANDS)[number];
 /** Whether `cmd` (untrusted) names one of the test tools (TEST_COMMANDS). */
 export const isTestCommand = (cmd: unknown): cmd is TestCommandName => (TEST_COMMANDS as readonly unknown[]).includes(cmd);
@@ -493,7 +496,8 @@ export function stampCommandFrom(message: Record<string, unknown>, clientId: str
 
 /** Rules across a command's fields, which the per-field specs can't say. */
 const REFINE: Partial<Record<CommandName, (message: Record<string, unknown>) => string | null>> = {
-  testJump: (m) => (m.check === undefined) !== (m.cardId === undefined) || (m.check !== undefined && m.songs !== undefined)
+  testJump: (m) => m.preview !== undefined && m.songs === undefined ? 'only a song jump uses a preview'
+    : (m.check === undefined) !== (m.cardId === undefined) || (m.check !== undefined && m.songs !== undefined)
     ? 'testJump needs both check and cardId instead of songs' : null,
   claim: (m) => ((m.cardId === undefined) === (m.cardIds === undefined) ? 'claim needs exactly one of cardId and cardIds' : null),
   setPace: (m) => (m.auto === true && (m.pace !== undefined || m.delta !== undefined) ? 'setPace: auto takes no pace or delta' : null),

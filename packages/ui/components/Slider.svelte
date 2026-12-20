@@ -17,6 +17,7 @@
 
   interface Props {
     label: string;
+    labelAction?: { label: string; run: () => void };
     value: number;
     min?: number;
     max?: number;
@@ -27,6 +28,8 @@
     page?: number;
     /** A notch at this value, its text under it; the fill past it turns gold. */
     defaultValue?: number | null;
+    /** Values with a change of state. Draw ticks on the thumb's actual travel. */
+    marks?: readonly number[];
     note?: string | null;
     /** The value as words: the output, the notch and `aria-valuetext`. */
     format?: (value: number) => string;
@@ -44,6 +47,7 @@
 
   let {
     label,
+    labelAction,
     value,
     min = 0,
     max = 100,
@@ -51,6 +55,7 @@
     nudge = 1,
     page = 10,
     defaultValue = null,
+    marks = [],
     note = null,
     format = (v: number) => `${v}%`,
     description = null,
@@ -90,7 +95,11 @@
   style:--slider-default-at={defaultValue === null ? null : at(defaultValue)}
 >
   <div class="slider__head">
-    <label class="slider__label" for="{uid}-range">{label}</label>
+    {#if labelAction}
+      <button class="slider__label" type="button" aria-label={labelAction.label} onclick={labelAction.run}>{label}</button>
+    {:else}
+      <label class="slider__label" for="{uid}-range">{label}</label>
+    {/if}
     {#if note}<span class="slider__note" id="{uid}-note">{note}</span>{/if}
     <output class="slider__value" for="{uid}-range">{format(value)}</output>
   </div>
@@ -98,6 +107,11 @@
     <Icon name="minus" alone />
   </button>
   <span class="slider__track">
+    {#each marks as mark (mark)}
+      {#if mark > min && mark < max}
+        <span aria-hidden="true" class="slider__notch slider__mark" style:--slider-default-at={at(mark)}></span>
+      {/if}
+    {/each}
     <!-- Under the input: its ends show past the track, and the thumb covers it at the default. -->
     {#if defaultValue !== null}
       <span class="slider__notch" aria-hidden="true"><span class="slider__notch-text">{format(defaultValue)}</span></span>
@@ -112,6 +126,7 @@
       {value}
       {disabled}
       data-testid={testid}
+      aria-label={labelAction ? label : undefined}
       aria-valuetext={format(value)}
       aria-describedby={describedBy}
       oninput={(e) => set(Number(e.currentTarget.value), false)}

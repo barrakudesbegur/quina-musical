@@ -10,7 +10,7 @@ import {
   type CardTypeSides, type GamePlan, type JournalEntry, type ShowScene,
 } from '@quina/protocol';
 import { TEST_JUMP } from '../engine/src/config.ts';
-import { cardSongIds } from '../engine/src/game/cards.ts';
+import { cardSongIds, cardFace, completionIndex, queuePositions } from '../engine/src/game/cards.ts';
 import type { Effect, EffectOf, EffectType, SongInfo } from '../engine/src/show/show.ts';
 import { setup, songs, allCards, type Harness } from './support/harness.ts';
 import { SAMPLE_PLAN } from '../../../packages/ui/fixtures/plan.ts';
@@ -138,7 +138,7 @@ function jump(h: Harness, fields: { round: number; songs?: number }, where: stri
 }
 
 test('the test tools are commands of their own, allowed in every scene and during Pausa', () => {
-  assert.deepEqual([...TEST_COMMANDS], ['testReset', 'testJump']);
+  assert.deepEqual([...TEST_COMMANDS], ['testReset', 'testJump', 'testPreview']);
   assert.ok(isTestCommand('testJump') && isTestCommand('testReset') && !isTestCommand('panic') && !isTestCommand(undefined));
   const scenes: ShowScene[] = ['before', 'roundStart', 'play', 'check', 'celebration', 'interval', 'after'];
   for (const scene of scenes) {
@@ -482,4 +482,48 @@ test('a rehearsal shortcut prepares the real claim pad for a completed row or ca
     assert.equal(h.show.checkParlem, true);
     assert.equal(h.show.claims.at(-1)?.completeSince, h.show.position);
   }
+});
+
+test('a rehearsal slider predicts the actual phases, including when two consoles use the same request ID', () => {
+  for (const round of [1, 5, 7]) {
+    const h = night({ doors: true, plan: true });
+    const preview = (from: string) => {
+      const out = h.dispatch({ ...makeCommand('testPreview', { round }), reqId: 'same', from });
+      const reply = find(out, 'emit')?.message;
+      assert.ok(reply?.type === 'test.preview');
+      assert.equal(reply.owner, from);
+      assert.equal(reply.count, reply.phases.length);
+      assert.ok(reply.count > 6);
+      assert.equal(journalOf(out).length, 0);
+      assert.deepEqual(out.filter(starts), []);
+      assert.equal('queue' in reply, false);
+      return reply;
+    };
+    const a = preview('stage');
+    const b = preview('tech');
+    for (const item of [a, b]) {
+      const stop = h.dispatch({ ...makeCommand('testJump', { round, songs: 5, preview: item.reqId }), from: item.owner });
+      assert.deepEqual(rejections(stop), []);
+      h.advance(TEST_JUMP.settleSec + 0.1);
+      assert.deepEqual(h.show.phaseModel.plan?.map(s => s.phase), item.phases);
+      assert.equal(h.show.snapshot().phase, item.phases[5]);
+    }
+    h.show.setCards('');
+    const stale = h.dispatch({ ...makeCommand('testJump', { round, songs: 1, preview: a.reqId }), from: a.owner });
+    assert.equal(find(stale, 'reject')?.reason, 'invalid');
+    assert.equal(find(stale, 'stopAll'), undefined);
+    const empty = find(h.send('testPreview', { round }), 'emit')?.message;
+    assert.ok(empty?.type === 'test.preview');
+    assert.deepEqual(empty.phases, []);
+  }
+});
+
+test('Quina rehearsal starts its second climb after the line, including on replay', () => {
+  const h = night({ doors: true });
+  h.send('testJump', { round: 1, cardId: 1, check: 'bingo' });
+  h.advance(TEST_JUMP.settleSec + 0.1);
+  const card = cardFace(allCards.find(c => c.id === 1)!, 1)!;
+  const from = completionIndex(card, queuePositions(h.show.queue), 'line') + 1;
+  assert.equal(h.show.phaseModel.start, from);
+  assert.equal(replayJournal(journalOf(h.log)).round?.climbFrom, from);
 });

@@ -21,10 +21,11 @@
     /** Without the note under the label (the sound test says what plays instead). */
     bare?: boolean;
     testid?: string;
+    audition?: () => void;
     onvolume: (key: VolumeKey, percent: number) => void;
   }
 
-  let { key, volumes, disabled = false, bare = false, testid, onvolume }: Props = $props();
+  let { key, volumes, disabled = false, bare = false, testid, audition, onvolume }: Props = $props();
 
   /** The finger's value while it drags (the engine's echo comes a moment later). */
   let draft = $state<number | null>(null);
@@ -71,6 +72,7 @@
 <Slider
   class="volume"
   label={bare ? (short[key] ?? text.label) : text.label}
+  labelAction={audition ? { label: 'Prova ' + text.label, run: audition } : undefined}
   note={bare ? null : text.note}
   value={row.percent}
   max={row.max}
