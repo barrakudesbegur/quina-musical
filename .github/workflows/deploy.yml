@@ -1,13 +1,7 @@
 name: Deploy to GitHub Pages
 
 on:
-  # Last year's site: redeploy only when a push to `main` changes it (legacy/2025) or this workflow.
-  push:
-    branches: [main]
-    paths:
-      - "legacy/2025/**"
-      - ".github/workflows/deploy.yml"
-  # Allows you to run this workflow manually from the Actions tab on GitHub.
+  # Historical site only. Merging development work must never publish it.
   workflow_dispatch:
 
 # Allow this job to clone the repo and create a page deployment
