@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eligible, manifest, type PR } from './changes.ts';
+import { checkScope, eligible, manifest, versionOnly, type PR } from './changes.ts';
 
 const head = 'a'.repeat(40);
 const feature: PR = {
@@ -30,4 +30,19 @@ test('batch handoff requires distinct PRs and full revisions', () => {
   assert.throws(() => manifest(item.slice(0, -1)));
   assert.throws(() => manifest(item + '\n' + item));
   assert.throws(() => manifest(''));
+});
+
+test('a version cut cannot introduce code or lower the published version', () => {
+  const before = '{"version":"0.1.9","name":"@quina/mac"}';
+  const after = before.replace('1.9', '1.10');
+  versionOnly(before, after);
+  assert.throws(() => versionOnly(after, before));
+  assert.throws(() => versionOnly(before, after.replace('mac', 'unrelated')));
+});
+
+test('a stacked feature cannot silently integrate an unselected PR', () => {
+  const draft = { ...feature, number: 2, headRefOid: 'b'.repeat(40), isDraft: true };
+  const open = [feature, draft];
+  checkScope(open, [1], new Set([head]));
+  assert.throws(() => checkScope(open, [1], new Set([head, draft.headRefOid])), /unselected PR #2/);
 });

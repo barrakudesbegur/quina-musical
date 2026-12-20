@@ -11,7 +11,7 @@ const api = (suffix: string, ...args: string[]) => gh('api', 'repos/{owner}/{rep
 const sha = () => git('rev-parse', 'HEAD');
 const branch = () => git('branch', '--show-current');
 const batch = 'codex/release-';
-const fields = 'number,title,headRefOid,headRefName,baseRefName,isCrossRepository,isDraft,labels,url,state,author,body,mergeCommit';
+const fields = 'number,title,headRefOid,headRefName,baseRefName,isCrossRepository,isDraft,labels,url,state,body,mergeCommit';
 const context = (n: number) => 'quina/approved-pr-' + n;
 const robot = (message: string) => '🤖 ' + message.replace(/^🤖\s*/, '');
 const exact = (s?: string) => {
@@ -67,7 +67,7 @@ export function eligible(p: PR, approvedSha: string | null) {
 function approved(p: PR) {
   if (!label(p, 'approved')) return false;
   const status = api('commits/' + p.headRefOid + '/status', '--jq',
-    '.statuses[] | select(.context == "' + context(p.number) + '" and .state == "success") | .sha');
+    'select(any(.statuses[]; .context == "' + context(p.number) + '" and .state == "success")) | .sha');
   return eligible(p, status);
 }
 function queue() {
@@ -121,6 +121,13 @@ export function manifest(body: string) {
   assert(entries.length && new Set(entries.map(e => e.n)).size === entries.length, 'Missing or duplicate batch entries.');
   return entries;
 }
+export function checkScope(open: PR[], included: number[], commits: Set<string>) {
+  for (const p of open) {
+    if (!p.isCrossRepository && !p.headRefName.startsWith(batch) && commits.has(p.headRefOid)) {
+      assert(included.includes(p.number), 'Batch contains unselected PR #' + p.number);
+    }
+  }
+}
 function prepare(ids: string[]) {
   lock();
   clean();
@@ -128,7 +135,9 @@ function prepare(ids: string[]) {
   assert(!list('--state', 'merged', '--label', 'rollout-pending').length, 'Reconcile the pending rollout first.');
   git('fetch', 'origin', 'main');
   assert.equal(sha(), git('rev-parse', 'FETCH_HEAD'), 'Start at the latest origin/main.');
-  const available = list().filter(approved);
+  const open = list();
+  assert(!open.some(p => p.headRefName.startsWith(batch) && !p.isCrossRepository), 'Finish or reconcile the open batch first.');
+  const available = open.filter(approved);
   const selected = ids.length ? ids.map(i => {
     const p = available.find(p => p.number === number(i));
     assert(p, 'Unapproved or missing PR #' + i);
@@ -142,14 +151,25 @@ function prepare(ids: string[]) {
     assert.equal(git('rev-parse', 'FETCH_HEAD'), p.headRefOid, 'PR changed during integration.');
     git('merge', '--no-ff', '-m', robot('Integrate #' + p.number), p.headRefOid);
   }
+  checkScope(open, selected.map(p => p.number), new Set(git('rev-list', 'HEAD', '^origin/main').split('\n')));
   push(branch());
   console.log(gh('pr', 'create', '--draft', '--base', 'main', '--head', branch(), '--label', 'rollout-pending',
     '--title', robot('Integrate ' + selected.map(p => '#' + p.number).join(', ')),
     '--body', robot('Release batch. Record checks, intended destinations and verification here.\n\n' + entries)));
 }
+export function versionOnly(before: string, after: string) {
+  const versions = [before, after].map(text => {
+    const { version, ...rest } = JSON.parse(text);
+    assert(typeof version === 'string' && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version));
+    return { version, rest };
+  });
+  assert.deepEqual(versions[0]!.rest, versions[1]!.rest);
+  assert(versions[0]!.version.localeCompare(versions[1]!.version, 'en', { numeric: true }) < 0);
+}
 function merge(n: number, head: string) {
   lock();
   clean();
+  assert(!list('--state', 'merged', '--label', 'rollout-pending').length, 'Reconcile the pending rollout first.');
   const p = view(n);
   current(p, head);
   assert(p.headRefName.startsWith(batch) && !p.isDraft && label(p, 'rollout-pending'));
@@ -164,6 +184,7 @@ function merge(n: number, head: string) {
     assert(approved(member), 'Approval changed for #' + e.n);
     git('merge-base', '--is-ancestor', e.head, head);
   }
+  checkScope(list(), entries.map(e => e.n), new Set(git('rev-list', head, '^' + base).split('\n')));
   const extra = git('rev-list', head, '^' + base, ...entries.map(e => '^' + e.head)).split('\n').filter(Boolean);
   for (const commit of extra) {
     const parents = git('show', '-s', '--format=%P', commit).split(' ');
@@ -172,6 +193,9 @@ function merge(n: number, head: string) {
     } else {
       assert(parents.length === 1 && git('diff', '--name-only', parents[0]!, commit) === 'apps/mac/package.json',
         'Unexpected integration commit ' + commit);
+      const file = 'apps/mac/package.json';
+      assert(git('ls-tree', commit, file).startsWith('100644 blob '));
+      versionOnly(git('show', parents[0] + ':' + file), git('show', commit + ':' + file));
     }
   }
   lock();
