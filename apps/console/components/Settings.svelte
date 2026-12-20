@@ -232,7 +232,7 @@
   {#if model.can('soundTest') || step}
     {#if step}
       <button class="audition running" type="button" onclick={() => check?.reveal()}>
-        <Icon name="speaker-loud" />Prova de so · Canal actiu<Icon name="chevron-right" />
+        <Icon name="speaker-loud" />Prova de so · ← → · Retorn<Icon name="chevron-right" />
       </button>
     {:else}
       <Hold layout="row" variant="plain" color="orange" icon="speaker-loud" label="Prova de so"

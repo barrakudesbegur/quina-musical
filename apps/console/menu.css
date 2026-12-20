@@ -3335,14 +3335,19 @@
     top: 50%;
     translate: -50% -50%;
   }
+  .desk .fader[data-playing] {
+    --tint: color-mix(in srgb, var(--gold) 32%, var(--paper));
+  }
   .console .desk .fader[data-ch='master'] {
     --tint: color-mix(in srgb, var(--color-orange) 13%, var(--paper));
+  }
+  .desk .fader:is([data-ch='master'], [data-playing]) {
     background: none;
     box-shadow: none;
     position: relative;
     isolation: isolate;
   }
-  .console .desk .fader[data-ch='master']::before {
+  .desk .fader:is([data-ch='master'], [data-playing])::before {
     content: '';
     inset: -3px 0;
     position: absolute;
