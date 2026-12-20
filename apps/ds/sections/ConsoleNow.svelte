@@ -44,14 +44,16 @@
 
   /** The Break's panels also read the plan and ask what they may send (nothing is sent from the gallery). `pressable`:
    *  a press is taken as sent, so ⏮ or ⏭ shows its busy look (on the gallery's still clock it stays busy). */
-  const breakStub = (fixture: string, { pressable = false } = {}) => ({ ...stub(fixture), plan: SAMPLE_PLAN, can: () => true, act: () => (pressable ? 'gallery' : null) });
+  const breakStub = (fixture: string, { pressable = false } = {}) => ({ ...stub(fixture), spotify: { view: null, rows: { upcoming: [] } }, plan: SAMPLE_PLAN, can: () => true, act: () => (pressable ? 'gallery' : null) });
   const BREAK = [
-    { caption: 'the Break’s «Ara sona» at about the tablet’s column (1180 × 820), 5 Dec 2026: the cover, the song, and on the right «Descans | Pausa» (SegmentedControl xs) over ⏮ ⏭ (IconButtons, stretched to its width together); the cover as tall as that column, so the panel’s top and bottom edges line up. A track played before this one: ⏮ is on', model: breakStub('interval'), panel: 'music', look: 'tablet' },
-    { caption: 'the Break’s first track: nothing played before it, ⏮ disabled', model: breakStub('intervalFirst'), panel: 'music', look: 'tablet' },
-    { caption: 'long names (R9): the title and the artist one line each, cut with an ellipsis; the picker and ⏮ ⏭ keep their size (no cover in its file: the music tile)', model: breakStub('intervalLong'), panel: 'music', look: 'tablet' },
-    { caption: '«Llançament» playing over it: its cover, and its chip starting the artist’s line, so the panel keeps its height; ⏮ ⏭ hide and keep their place (F48)', model: breakStub('intervalThrow'), panel: 'music', look: 'tablet' },
-    { caption: 'a phone’s width (under 32rem): the song goes under the cover and the column, which takes the rest of the width; the picker’s options closer, so «Descans» fits on a 360 px phone', model: breakStub('intervalLong'), panel: 'music', look: 'phone' },
-    { caption: 'the doors and the end screen: no picker; ⏮ ⏭ on the column’s bottom row, at the cover’s foot, about the Break’s width', model: breakStub('beforeMusic'), panel: 'music', look: 'tablet' },
+    { caption: 'Break music on the tablet with the previous, background and next controls', model: breakStub('interval'), panel: 'music', look: 'tablet' },
+    { caption: 'Background music during a Break. Play resumes the interrupted track.', model: breakStub('intervalPausa'), panel: 'music', look: 'tablet' },
+    { caption: 'Silence all. Play starts the local playlist again.', model: breakStub('intervalSilent'), panel: 'music', look: 'tablet' },
+    { caption: 'The first track in a Break has no previous track', model: breakStub('intervalFirst'), panel: 'music', look: 'tablet' },
+    { caption: 'Long names are cut off while the controls keep their size', model: breakStub('intervalLong'), panel: 'music', look: 'tablet' },
+    { caption: 'The Throw temporarily hides playback controls', model: breakStub('intervalThrow'), panel: 'music', look: 'tablet' },
+    { caption: 'On phones the song moves below the cover and controls', model: breakStub('intervalLong'), panel: 'music', look: 'phone' },
+    { caption: 'The same player at the doors', model: breakStub('beforeMusic'), panel: 'music', look: 'tablet' },
     { caption: 'the Break’s time: −5 −1 [«Acaba a les», a native time field] +1 +5, the minutes left in a small ring (F50, F51)', model: breakStub('interval'), panel: 'time', look: null },
     { caption: 'the next round’s prizes, nothing else (F53); the same panel at its intro (F57). No tabs under it in the Break either (Q25): on the tablet it takes the rest of the column', model: breakStub('interval'), panel: 'prizes', look: null },
     { caption: 'on a wider column (the laptop’s); press ⏭ or ⏮: busy, its three dots in its icon’s place, so nothing changes size or moves (music-skip)', model: breakStub('interval', { pressable: true }), panel: 'music', look: 'wide' },

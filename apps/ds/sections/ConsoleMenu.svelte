@@ -1,16 +1,16 @@
 <!--
   The console's new pieces of 27 Nov (the console helpers: D228, D229, D234, D237), drawn with the real components and
-  presets, so the boards can be redrawn from them: the Descans' music picker, the menu's «Sons automàtics», «Prova de
+  presets, so the boards can be redrawn from them: the Break music control, the menu's «Sons automàtics», «Prova de
   so» (with a step whose automatic sound is off) and «Cartrons venuts» (on `addCardsInPlay` and `removeCardsInPlay`: the
   engine's answers and refusal), «Avís als mòbils» (5 Dec 2026: the phones' «Avís», protocol notice.ts), and a two-level button held on another console (the lock mirror, `twoLevelHeld`), as HoldModeButton draws
   it. Console only. Captions in English with GLOSSARY.md's terms; the words are UI content, so Catalan.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { AUTO_SOUNDS_DEFAULT, formatCardRanges, parseCardRanges, type AutoSounds as AutoSoundValues, type BreakSet, type SoundTestKind, type VolumeKey } from '@quina/protocol';
-  import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
+  import { AUTO_SOUNDS_DEFAULT, formatCardRanges, parseCardRanges, type AutoSounds as AutoSoundValues, type SoundTestKind, type VolumeKey } from '@quina/protocol';
+  import MusicButton from '../../console/components/MusicButton.svelte';
   import TwoLevelButton from '../../../packages/ui/components/TwoLevelButton.svelte';
-  import { ACTIONS, BREAK_SET_OPTIONS } from '../../console/actions.ts';
+  import { ACTIONS } from '../../console/actions.ts';
   import AutoSounds from '../../console/components/AutoSounds.svelte';
   import CardsAdd from '../../console/components/CardsAdd.svelte';
   import PhonesNotice from '../../console/components/PhonesNotice.svelte';
@@ -23,7 +23,7 @@
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
 
   // Live examples: a press changes them, as the engine's echo would.
-  let set = $state<BreakSet>('breaks');
+  let playback = $state<'regular' | 'background' | 'silent'>('regular');
   let sounds = $state<AutoSoundValues>({ ...AUTO_SOUNDS_DEFAULT, drumTicks: false });
   let kind = $state<SoundTestKind | null>('songsParlem');
   let volumes = $state<Partial<Record<VolumeKey, number>>>({});
@@ -92,16 +92,21 @@
 <section class="ds-gallery__section" aria-labelledby="cm">
   <h2 id="cm">Console · the break’s music, automatic sounds, sound test, cards sold (27 Nov)</h2>
   <p class="ds-prose">
-    App pieces made of the families above (SegmentedControl, Switch, Slider, MiniButton, TextField, Notice). Each one
+    App pieces made of the families above (IconButton, Switch, Slider, MiniButton, TextField, Notice). Each one
     shows the engine’s value; a press sends a command, and here it changes the example as the engine’s echo would.
   </p>
 
-  <h3>D228 · The Descans’ music picker (in Ara sona, on its right, over ⏮ ⏭)</h3>
+  <h3>Break music</h3>
   <div class="ds-gallery__grid">
-    {#snippet p1()}<SegmentedControl size="xs" label={S.intervalMusic.pick} options={BREAK_SET_OPTIONS} bind:value={set} />{/snippet}
-    {@render cell(`xs · words only (Pausa’s ‖ would read as the Pausa itself) · now: ${set}`, p1)}
-    {#snippet p2()}<SegmentedControl size="xs" label={S.intervalMusic.pick} options={BREAK_SET_OPTIONS} value="breaks" disabled />{/snippet}
-    {@render cell('disabled (offline)', p2)}
+    {#snippet music()}
+      <div style="width: 11rem; display: flex; position: relative; padding-top: 52px; --music-control: 44px">
+        <MusicButton play={playback !== 'regular'} disabled={false}
+          label={playback === 'regular' ? S.intervalMusic.background : playback === 'silent' ? S.intervalMusic.start : S.intervalMusic.resume}
+          onsilence={playback !== 'silent' ? () => playback = 'silent' : undefined}
+          ontap={() => playback = playback === 'regular' ? 'background' : 'regular'} />
+      </div>
+    {/snippet}
+    {@render cell(`Tap for Background music, hold for Silence all · ${playback}`, music)}
   </div>
 
   <h3>D237 · «Sons automàtics» (the menu, across its columns)</h3>

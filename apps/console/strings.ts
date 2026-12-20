@@ -3,7 +3,7 @@
 // Maps keyed by protocol vocabulary are Partial with a fallback, so a new reason or command from the engine
 // shows something sensible instead of breaking the build; tests/ui/console/strings.test.ts checks that
 // every known value has its own text.
-import type { AutoSound, BreakSet, MusicSet, PhaseName, RejectReason, ShowStatus, SoundName, SoundTestKind, ThrowSong, VolumeKey } from '@quina/protocol';
+import type { AutoSound, MusicSet, PhaseName, RejectReason, ShowStatus, SoundName, SoundTestKind, ThrowSong, VolumeKey } from '@quina/protocol';
 import { CA } from '../../packages/ui/i18n/ca.ts';
 import { formatMinutes } from '../../packages/rules/time.ts';
 import { roundShortTitle, roundTitle } from '../../packages/ui/plan.ts';
@@ -613,15 +613,24 @@ export const S = {
   /** «Ara sona» with the playlist of the breaks, Pausa or the end (IntervalMusic; D196: the left column's top). */
   intervalMusic: {
     title: CA.nowPlaying,
-    sets: { breaks: 'Música del descans', pausa: 'Música de la pausa', end: 'Música del final' } satisfies Record<MusicSet, string>,
+    sets: { breaks: 'Música del descans', pausa: 'Música de fons', end: 'Música del final' } satisfies Record<MusicSet, string>,
     waiting: 'Encara sona la música anterior; la llista entra tot seguit.',
     /** ⏮ and ⏭, icons only (5 Dec 2026): their names, spoken and as the pointer's tooltip. */
     back: 'Cançó anterior',
     skip: 'Cançó següent',
-    /** D228: in a break, which set plays (`intervalSet`); each break starts on the breaks' own. The picker's name
-     *  (spoken), and its two options, short: the line above already says «Música del descans» or «… de la pausa». */
-    pick: 'Música que sona',
-    picks: { breaks: 'Descans', pausa: 'Pausa' } satisfies Record<BreakSet, string>,
+    background: 'Posa música de fons',
+    backgroundPlaying: 'Música de fons',
+    resume: 'Reprèn la música del descans',
+    entrance: 'Reprèn la música d’entrada',
+    closing: 'Reprèn la música del final',
+    start: 'Posa música local',
+    stopSpotify: 'Posa Spotify en pausa',
+    resumeSpotify: 'Reprèn Spotify',
+    spotifyStopped: 'Spotify en pausa',
+    silence: 'Silenci absolut',
+    silent: 'Silenci',
+    hint: 'Mantén per silenciar',
+    hold: 'Mantén premut 1,5 segons per silenciar-ho tot. Llisca fora del botó per cancel·lar.',
   },
 
   /** «Ara sona» in one line, over the pads, Cerca and the Check board (NowLine; D196, D199). No label is drawn (Q3). */
@@ -665,7 +674,7 @@ export const S = {
       doors: { label: "Música d'entrada", note: 'Mentre es venen els cartrons' },
       intros: { label: 'Presentació de cada quina', note: null },
       breaks: { label: 'Música del descans', note: null },
-      pausa: { label: 'Música de la pausa', note: null },
+      pausa: { label: 'Música de fons', note: null },
       holdMusic: { label: "Música d'espera", note: null }, // not shown: no sound since D366 (the key stays for old plans)
       end: { label: 'Música del final', note: null },
       chime: { label: 'Campaneta', note: "La de l'Anunci, sobre la música baixa" },
@@ -915,7 +924,7 @@ export const S = {
       check: 'Trossos de cançó, com a la comprovació',
       intros: 'La música de presentació de cada quina',
       breaks: 'La llista del descans',
-      pausa: 'La llista de la pausa',
+      pausa: 'La llista de música de fons',
       end: 'La llista del final',
       chime: "La campaneta de l'Anunci",
       throws: 'La cançó del llançament',
@@ -1079,7 +1088,7 @@ export const S = {
     finale: 'Finalistes',
     finaleCue: 'Celebrem!',
     getUpcoming: 'Les properes cançons',
-    intervalSet: 'Música del descans',
+    intervalSet: 'Canvia la música',
     intervalEnd: 'Final del descans',
     setAutoSound: 'Sons automàtics',
     soundTest: 'Prova de so',

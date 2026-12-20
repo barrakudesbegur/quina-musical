@@ -31,6 +31,7 @@ function serveSet(): { fetched: Map<string, number>; restore: () => void } {
   const fetched = new Map<string, number>();
   globalThis.fetch = async (input: string | URL | Request) => {
     const url = String(input);
+    if (url === '/data/interval/pausa/index.json') return Response.json({ tracks: [] });
     if (url === '/data/interval/breaks/index.json') return Response.json({ tracks: SLUGS.map((slug) => ({ slug })) });
     const json = /^\/data\/interval\/breaks\/([a-z]+)\.json$/.exec(url);
     if (json?.[1]) return Response.json(trackJson(json[1]));
@@ -106,6 +107,8 @@ test("a run's tracks: «back» steps back through them to its first, whose repor
   const saved = player.suspend({ fadeSec: 0.1 });
   assert.ok(saved);
   player.resume(saved, { fadeSec: 0.1 });
+  assert.equal(reports.length, 8, 'finish emitting the command state first');
+  await settle();
   assert.deepEqual([reports[8].title, reports[8].previous], [two.title, true]);
 
   // The next Break: another run, nothing before its first track.
@@ -202,4 +205,39 @@ test("7 Dec 2026: a track whose handover was planned but never came in before th
   const again = await reportOf(ctx, rig.player, rig.reports, 2);
   assert.equal(again.place, first.place + 1, 'the track that never came in');
   assert.equal(again.previous, true, 'the same run: what it played stays');
+});
+
+test('Background music saves a track and its offset only until a stop or another run', async (t) => {
+  const { restore } = serveSet();
+  t.after(restore);
+  for (const action of ['resume', 'stop', 'new run']) {
+    const ctx = new FakeAudioContext(SR);
+    const { player, reports } = playerRig(ctx);
+    const start = { gameId: 'music', place: 0, run: 1 };
+    player.start(start);
+    const one = await reportOf(ctx, player, reports, 1);
+    ctx.currentTime += 12;
+    player.interrupt({ at: ctx.currentTime, fadeSec: 0.3 });
+    ctx.currentTime += 30;
+    player.interrupt({ at: ctx.currentTime, fadeSec: 0.3 });
+    if (action === 'stop') player.stop();
+    player.start({ ...start, place: 1, run: action === 'new run' ? 2 : 1 });
+    assert.equal(reports.length, 1, 'a synchronous report would be overwritten by the command snapshot');
+    const next = await reportOf(ctx, player, reports, 2);
+    assert.equal(next.title === one.title, action === 'resume');
+    const saved = player.suspend();
+    assert.ok(saved);
+    assert.equal(saved.posSec >= 12 && saved.posSec < 13, action === 'resume');
+  }
+});
+
+test('an empty playlist lets the silence watchdog see that loading has ended', async (t) => {
+  const { restore } = serveSet();
+  t.after(restore);
+  const ctx = new FakeAudioContext(SR);
+  const player = new IntervalPlayer({ ctx } as unknown as AudioGraph, { set: 'pausa', out: ctx.createGain() as unknown as AudioNode });
+  player.start({ gameId: 'missing', place: 0 });
+  assert.equal(player.playing, true);
+  await settle();
+  assert.equal(player.playing, false);
 });

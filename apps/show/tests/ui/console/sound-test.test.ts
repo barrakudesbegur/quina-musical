@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { AUTO_SOUNDS, AUTO_SOUNDS_DEFAULT, SOUND_TEST_KINDS } from '@quina/protocol';
 import { SOUND_TEST_AUTO, SOUND_TEST_ORDER, soundTestAutoOff, soundTestPlace } from '../../../../console/logic/sound-test.ts';
 import { AUTO_SOUND_ORDER, autoSoundsNow } from '../../../../console/logic/auto-sounds.ts';
-import { isBreakSet } from '../../../../console/logic/scene.ts';
 import { S } from '../../../../console/strings.ts';
 
 test('the sound test has every kind once, in the sliders’ order, each with its words', () => {
@@ -48,10 +47,4 @@ test('the automatic sounds: every key a switch with words, read from game.autoSo
   // All on until the engine says.
   assert.deepEqual(autoSoundsNow(undefined), { drumTicks: true, djFx: true, finalLap: true, winFanfare: true, failFanfare: true });
   assert.equal(autoSoundsNow({ autoSounds: { drumTicks: false, djFx: true, finalLap: false, winFanfare: true, failFanfare: true } }).drumTicks, false);
-});
-
-test('the Descans picks between the breaks’ set and Pausa’s, never the end’s', () => {
-  assert.equal(isBreakSet('breaks'), true);
-  assert.equal(isBreakSet('pausa'), true);
-  assert.equal(isBreakSet('end'), false);
 });

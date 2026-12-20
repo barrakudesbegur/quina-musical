@@ -777,6 +777,8 @@ export interface ShowState {
   /** The Interval playlist while it plays, else null (`intervalSkip` is allowed then). Optional in the type only
    * (added later in v1); the engine always sends it. */
   intervalMusic?: IntervalMusicInfo | null;
+  /** A local playlist can be started again after Silence all. Absent outside the doors, Break and end and on older engines. */
+  musicStopped?: boolean;
   /**
    * The music picked during a Check for the Celebration that may follow (`celebrationMusic` in a Check), or
    * null for the default (Line: the winning song; Bingo: the victory track). Optional in the type only.

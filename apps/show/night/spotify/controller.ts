@@ -104,7 +104,7 @@ export class SpotifyController {
   }
   private localPlayer() {
     const s = this.show!;
-    return s.pause ? this.core.sets.pausa : s.scene === 'before' ? this.core.doorsPlayer : this.core.sets[s.bedSet];
+    return s.pause || s.bedSet === 'pausa' ? this.core.sets.pausa : s.scene === 'before' ? this.core.doorsPlayer : this.core.sets[s.bedSet];
   }
   private localBed(muted: boolean, sec: number) {
     if (muted) this.bed = this.localPlayer();
@@ -134,8 +134,10 @@ export class SpotifyController {
   private adjust(ms: number) {
     if (this.phase !== 'live') return;
     const s = this.show!;
-    const channel = s.pause ? 'pausa' : s.scene === 'before' ? 'doors' : s.bedSet;
-    const db = MIX.headroomDb + this.localLevel() + volumeDb(s.volumes[channel]) + volumeDb(s.volumes.master);
+    // A local Background music selection only changes what comes back when leaving Spotify.
+    const channel = s.pause ? 'pausa' : s.scene === 'before' ? 'doors' : s.scene === 'after' ? 'end' : 'breaks';
+    const levelDb = s.pause ? this.localLevel() : s.setLevelDb('breaks');
+    const db = MIX.headroomDb + levelDb + volumeDb(s.volumes[channel]) + volumeDb(s.volumes.master);
     const level = Math.min(this.testing ? 0.15 : 1, this.volume / 100 * 10 ** (db / 20));
     if (level !== this.lastLevel) this.route.level(level, ms);
     this.lastLevel = level;

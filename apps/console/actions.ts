@@ -3,9 +3,7 @@
 // from packages/ui/concepts.ts; this file adds what only the console shows (its notes, its icon set's drawings, the
 // remote's keys). Labels come from strings.ts, never typed here. Pure data and pure helpers, tested in
 // apps/show/tests/ui/ds/registry.test.ts.
-import { BREAK_SETS, type BreakSet } from '@quina/protocol';
 import { CONCEPTS } from '../../packages/ui/concepts.ts';
-import type { SegmentOption } from '../../packages/ui/components/control-types.ts';
 import type { ButtonColor, ButtonPreset, IconName, NoticePreset, ToastPreset, WiiKeySpec } from '../../packages/ui/components/types.ts';
 import type { LineIconName } from '../../packages/ui/icons/line.ts';
 import type { ToastTone } from './logic/toasts.ts';
@@ -175,10 +173,6 @@ export const MINI = {
   soundTestStop: { icon: 'speaker-mute', label: S.soundTest.stop },
 } as const satisfies Record<string, MiniPreset>;
 
-/** The Descans' music picker (D228, SegmentedControl B2, in IntervalMusic): the breaks' set or Pausa's, words only
- *  (Pausa's ‖ would read as the Pausa itself). */
-export const BREAK_SET_OPTIONS: readonly SegmentOption<BreakSet>[] = BREAK_SETS.map((id) => ({ id, label: S.intervalMusic.picks[id] }));
-
 /** The «Efectes» tab's two grids (SoundPad, A9; D-l): the fanfares gold in one column, the effects snow in four. */
 export const FX = {
   stingers: { color: 'gold', columns: 1 },
@@ -205,8 +199,7 @@ export const ICONS = {
   removeChip: { icon: 'close', size: 's', tooltip: true, sound: 'chipRemove' },
   /** The ✕ on a standing finalist while editing: floating over the nino, so a disc (D189). */
   removeFinalist: { icon: 'close', floating: true, tooltip: true, sound: 'chipRemove' },
-  /** «Ara sona»'s ⏮ and ⏭ while a set plays (5 Dec 2026, the user: "no lavel, just the icon"), side by side under the
-   *  Break's music picker and as wide as it together: the grey chip, each busy (its dots) until the new track takes over. */
+  /** Previous and Next flank the music control. The busy dots stay until the new track takes over. */
   intervalBack: { icon: 'skip-back', label: S.intervalMusic.back, color: 'grey', size: 's', stretch: true, tooltip: true },
   intervalSkip: { icon: 'skip', label: S.intervalMusic.skip, color: 'grey', size: 's', stretch: true, tooltip: true },
 } as const satisfies Record<string, IconPreset>;

@@ -15,7 +15,7 @@ import { LINE_ICONS } from '../../../../../packages/ui/icons/line.ts';
 
 const music = fs.readFileSync(path.resolve(import.meta.dirname, '../../../../console/components/IntervalMusic.svelte'), 'utf8');
 
-test('⏮ and ⏭ are icon-only, stretched to the picker’s width together, their Catalan names spoken and as the tooltip', () => {
+test('⏮ and ⏭ are icon-only, with their Catalan names spoken and as the tooltip', () => {
   assert.deepEqual([S.intervalMusic.back, S.intervalMusic.skip], ['Cançó anterior', 'Cançó següent']);
   for (const [id, icon, label] of [['intervalBack', 'skip-back', S.intervalMusic.back], ['intervalSkip', 'skip', S.intervalMusic.skip]] as const) {
     const preset = ICONS[id];
@@ -37,4 +37,12 @@ test('⏮ is disabled unless the state says a track played before; it is allowed
     }
   }
   assert.match(music, /<SegmentedControl\s+size="xs"/);
+});
+
+test('the music control uses Catalan and names Background music separately from the show Pause', () => {
+  assert.equal(S.intervalMusic.background, 'Posa música de fons');
+  assert.equal(S.intervalMusic.backgroundPlaying, S.volumes.keys.pausa.label);
+  assert.equal(S.intervalMusic.silence, S.menu.panic);
+  assert.equal(S.pause.start, 'Pausa');
+  assert.doesNotMatch(music, /BREAK_SET_OPTIONS|data-testid="break-set"/);
 });

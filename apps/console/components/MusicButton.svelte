@@ -1,0 +1,123 @@
+<!-- One transport control for a local playlist or Spotify. The show Pause stays on the large control. -->
+<script lang="ts">
+  import IconButton from '../../../packages/ui/components/IconButton.svelte';
+  import { HoldGesture } from '../../../packages/ui/components/hold/gesture.svelte.ts';
+  import { TWO_LEVEL_IDLE, twoLevel, twoLevelProgress, type TwoLevelState } from '../../../packages/ui/components/hold/two-level.ts';
+  import { CONSOLE } from '../config.ts';
+  import { S } from '../strings.ts';
+  import Icon from '../../../packages/ui/icons/Icon.svelte';
+
+  let { label, play, busy = false, disabled, ontap, onsilence }: {
+    label: string;
+    play: boolean;
+    busy?: boolean;
+    disabled: boolean;
+    ontap: () => void;
+    onsilence?: () => void;
+  } = $props();
+
+  let pressedLabel = '';
+  const description = $props.id();
+  const config = $derived({ holdMs: CONSOLE.silenceHoldMs, canEscalate: !!onsilence });
+  const hold = new HoldGesture<TwoLevelState>({
+    idle: TWO_LEVEL_IDLE,
+    usable: () => !disabled && !busy,
+    pressing: (s) => s.phase !== 'idle',
+    next: (s) => s.phase === 'pressing' && config.canEscalate ? 'frame' : null,
+    progress: (s, at) => twoLevelProgress(s, at, config),
+    step(state, event) {
+      if (event.type === 'down' && state.phase === 'idle') pressedLabel = label;
+      const result = twoLevel(state, event, config);
+      if (result.actions.includes('escalate')) onsilence?.();
+      // Letting go part way through a deliberate hold must never bring the loud track back.
+      if (result.actions.includes('tap') && state.downAtMs !== null && event.atMs - state.downAtMs < CONSOLE.silenceHintMs) ontap();
+      return result.state;
+    },
+  });
+  const confirming = $derived(hold.progress * CONSOLE.silenceHoldMs >= CONSOLE.silenceHintMs);
+  // Other consoles can change the current action while this button is held.
+  $effect(() => {
+    if (hold.state.phase === 'pressing' && label !== pressedLabel) cancel();
+  });
+  function cancel() {
+    if (hold.state.phase !== 'idle') hold.feed({ type: 'cancel', atMs: performance.now() });
+  }
+  function inside(e: PointerEvent) {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+  }
+</script>
+
+<svelte:window onblur={cancel} onkeydown={(e) => { if (e.key === 'Escape') cancel(); }} />
+
+<span class="music-control">
+  <IconButton
+    size="s" stretch color={confirming ? 'red' : play ? 'gold' : 'grey'}
+    icon={confirming ? 'speaker-mute' : play ? 'play' : 'pause'}
+    {label} tooltip {busy} {disabled}
+    aria-describedby={config.canEscalate ? description : undefined}
+    data-testid="music-toggle"
+    {...hold.handlers}
+    onpointerdown={(e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      // WebKit blurs a keyboard-focused button on mousedown. Keep that blur from cancelling this new press.
+      if (e.pointerType === 'mouse' && e.currentTarget === document.activeElement) e.preventDefault();
+      hold.handlers.onpointerdown(e);
+    }}
+    onpointermove={(e) => { if (e.isPrimary && hold.state.phase === 'pressing' && !inside(e)) cancel(); }}
+    onpointerup={(e) => { if (e.isPrimary && e.button === 0) inside(e) ? hold.handlers.onpointerup() : cancel(); }}
+    onlostpointercapture={cancel}
+    {@attach hold.attach}
+  />
+  <span hidden id={description}>{S.intervalMusic.hold}</span>
+  {#if confirming}
+    <span class="silence" data-anim="music-silence">
+      <span><Icon name="speaker-mute" />{S.intervalMusic.silence}</span>
+      <progress aria-label={S.intervalMusic.silence} value={hold.progress} max="1"></progress>
+    </span>
+  {/if}
+</span>
+
+<style>
+  @layer app {
+    .music-control {
+      flex: 1 1 0;
+      display: flex;
+      min-inline-size: 0;
+      touch-action: manipulation;
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+    .silence {
+      pointer-events: none;
+      position: absolute;
+      inset: 0 0 auto;
+      height: var(--music-control);
+      display: grid;
+      gap: 3px;
+      padding: 4px 8px;
+      align-content: center;
+      background: var(--color-night);
+      color: var(--color-snow);
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-strong);
+    }
+    .silence span { display: flex; justify-content: center; align-items: center; gap: var(--space-1); }
+    progress {
+      width: 100%;
+      height: 6px;
+      border: none;
+      border-radius: var(--radius-pill);
+      appearance: none;
+      overflow: hidden;
+      background: var(--color-ink-soft);
+    }
+    progress::-webkit-progress-bar { background: transparent; }
+    progress::-webkit-progress-value { background: var(--color-gold); }
+    progress::-moz-progress-bar { background: var(--color-gold); }
+    @media (forced-colors: active) {
+      progress { appearance: auto; }
+    }
+  }
+</style>

@@ -111,7 +111,7 @@ function holdTrackSound(music: InsteadMusic | 'victory', track: HoldTrackInfo | 
  * screen (the user's F60), NowPlaying included.
  */
 export function nowPanels(state: ShowState, scene: ShowScene): { music: boolean; song: boolean } {
-  const music = state.intervalMusic != null;
+  const music = state.intervalMusic != null || state.musicStopped === true;
   const shuffled = scene === 'roundStart' && state.intro == null;
   return { music, song: scene === 'play' || scene === 'celebration' || shuffled || (scene === 'before' && !music) };
 }

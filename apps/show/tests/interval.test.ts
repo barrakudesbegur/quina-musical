@@ -506,7 +506,7 @@ test('U205: Parlem never hands over to Hold music by itself, it Repeats; Back st
 test("D228: in a break the presenters pick the breaks' set or Pausa's; each break starts on the breaks'; Pausa leaves Pausa's set playing", () => {
   const h = setup({ seed: 4, settings: { autoAdvance: false } });
   h.send('unlock');
-  assert.deepEqual(rejected(h.send('intervalSet', { set: 'pausa' })), ['wrongScene'], 'only in a break');
+  assert.deepEqual(rejected(h.send('intervalSet', { set: 'pausa' })), ['wrongScene'], 'never during a round in play');
   // A break (as after a Bingo's Celebration).
   h.show.startInterval();
   assert.equal(find(h.advance(0.05), 'intervalMusic')?.set, 'breaks');
@@ -515,13 +515,12 @@ test("D228: in a break the presenters pick the breaks' set or Pausa's; each brea
   assert.deepEqual([find(pick, 'intervalMusic')?.set, h.show.snapshot().intervalMusic?.set], ['pausa', 'pausa']);
   assert.equal(find(h.send('intervalSet', { set: 'pausa' }), 'intervalMusic'), undefined, 'already playing it');
   assert.deepEqual(rejected(h.dispatch({ v: 1, type: 'cmd', cmd: 'intervalSet', reqId: 'r', set: 'end' })), ['invalid'], 'not a break set');
-  // Pausa over it: Pausa's music is already playing, low as Pausa has it (D128), so ending Pausa doesn't stop it but
-  // brings it back up to the break's level.
+  // Background music is already quiet. Ending a show Pause keeps it that way.
   const parlem = volumeDb(VOLUME_DEFAULTS.songsParlem);
   assert.equal(find(h.send('pause', { on: true }), 'pausaMusic')?.levelDb, INTERVAL.volumeDb + parlem);
   const resume = h.send('pause', { on: false });
   assert.equal(resume.find((e) => e.type === 'pausaMusic' && !e.on), undefined);
-  assert.deepEqual(find(resume, 'setLevel'), { type: 'setLevel', set: 'pausa', db: INTERVAL.volumeDb, seconds: PAUSA.fadeInSec });
+  assert.deepEqual(find(resume, 'setLevel'), { type: 'setLevel', set: 'pausa', db: INTERVAL.volumeDb + parlem, seconds: PAUSA.fadeInSec });
   assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
   // Under Parlem in the Break (F32) it comes back ducked.
   h.send('hold', { on: true, duck: true });
@@ -850,7 +849,7 @@ test("Parlem at the doors, in the Break and on the end screen holds no track: th
 test("F31: the presenters set when the Break ends: its guide's end moves at once, journaled, kept by a Plan pushed later and by a restart; the next Break starts on the plan's", () => {
   const h = setup({ seed: 4, settings: { autoAdvance: false } });
   h.send('unlock');
-  assert.deepEqual(rejected(h.send('intervalEnd', { endMs: h.env.nowMs() + 60_000 })), ['wrongScene'], 'only in a break');
+  assert.deepEqual(rejected(h.send('intervalEnd', { endMs: h.env.nowMs() + 60_000 })), ['wrongScene'], 'never during a round in play');
   h.show.startInterval();
   h.advance(0.05);
   const before = h.show.snapshot().interval;
@@ -956,4 +955,58 @@ test('before the first Shuffle, Back returns to the doors with the same game and
     assert.deepEqual(rejected(run.send('back')), ['wrongScene']);
   }
   assert.equal(sceneAllows('back', { scene: 'roundStart', introduced: true, celebrating: null, paused: false }), false);
+});
+
+test('Background music keeps the show running at the doors, during a Break and after the Game', () => {
+  for (const scene of ['before', 'interval', 'after'] as const) {
+    const h = setup({ shuffled: false });
+    h.send('unlock');
+    if (scene === 'interval') h.show.startInterval();
+    if (scene === 'after') h.send('endGame');
+    h.advance(0.1);
+    const before = h.show.snapshot();
+    const background = h.send('intervalSet', { set: 'pausa' });
+    const music = find(background, 'intervalMusic');
+    assert.equal(music?.set, 'pausa');
+    assert.equal(music?.doors, undefined);
+    assert.equal(music?.levelDb, INTERVAL.volumeDb + volumeDb(VOLUME_DEFAULTS.songsParlem));
+    assert.equal(find(background, 'pausePlayback'), undefined);
+    assert.equal(find(background, 'pauseOverlay'), undefined);
+    assert.equal(h.show.snapshot().pause, null);
+    assert.equal(h.show.snapshot().status, before.status);
+    assert.deepEqual(h.show.snapshot().interval, before.interval);
+    assert.equal(sceneAllows('roundIntro', h.show.sceneContext()), true);
+    assert.equal(find(h.show.silenceHeard(), 'intervalMusic')?.set, 'pausa');
+    assert.equal(find(h.send('setVolume', { key: 'songsParlem', percent: 40 }), 'setLevel')?.db, INTERVAL.volumeDb + volumeDb(40));
+    h.send('pause', { on: true });
+    assert.deepEqual(rejected(h.send('intervalSet', { set: 'breaks' })), ['wrongScene']);
+    h.send('pause', { on: false });
+    assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
+    const regular = find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic');
+    assert.equal(regular?.set, scene === 'after' ? 'end' : 'breaks');
+    assert.equal(regular?.doors, scene === 'before' ? true : undefined);
+    assert.equal(regular?.levelDb, INTERVAL.volumeDb);
+    assert.ok(find(h.send('panic'), 'stopAll'));
+    assert.equal(h.show.snapshot().musicStopped, true);
+    assert.equal(h.show.snapshot().intervalMusic, null);
+    assert.equal(find(h.show.silenceHeard(), 'intervalMusic'), undefined);
+    assert.equal(find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic')?.set, regular?.set);
+    assert.equal(h.show.snapshot().musicStopped, false);
+    assert.equal(find(h.show.silenceHeard(), 'intervalMusic')?.set, regular?.set);
+  }
+});
+
+test('a sound test returns to Background music and cannot undo Silence all', () => {
+  const h = setup({ shuffled: false });
+  h.send('unlock');
+  h.send('intervalSet', { set: 'pausa' });
+  h.send('soundTest', { kind: 'songs' });
+  assert.equal(find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic'), undefined);
+  const resumed = find(h.send('soundTest', { kind: null }), 'intervalMusic');
+  assert.equal(resumed?.set, 'pausa');
+  assert.equal(resumed?.levelDb, INTERVAL.volumeDb + volumeDb(VOLUME_DEFAULTS.songsParlem));
+  h.send('panic');
+  h.send('soundTest', { kind: 'songs' });
+  assert.equal(find(h.send('soundTest', { kind: null }), 'intervalMusic'), undefined);
+  assert.equal(h.show.snapshot().musicStopped, true);
 });

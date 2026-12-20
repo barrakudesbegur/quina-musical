@@ -268,7 +268,7 @@
         'Música local si Spotify està en pausa',
         status.background,
         (on) => player.request('background', on),
-        'Sona la llista de pausa fins que reprenguis Spotify.',
+        'Sona música de fons fins que reprenguis Spotify.',
         !player.controllable,
       )}
       {/if}

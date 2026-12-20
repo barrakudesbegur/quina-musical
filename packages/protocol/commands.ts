@@ -311,8 +311,8 @@ export const COMMANDS = Object.freeze({
    * Break, the doors, the end; a set picked again in the same Break goes on from its own), with the same transition as
    * `intervalSkip`. Only when the state's `intervalMusic.track.previous` is true, else `invalid`. */
   intervalBack: {},
-  /** In a break (the Interval scene), which set plays (D228): the breaks' pop or Pausa's lofi; the music cross-fades
-   * to it. Each break starts on `breaks` again. Not journaled. */
+  /** Switch between Background music (pausa) and the regular playlist (breaks) at the doors, in a Break or at the end.
+   * The scene keeps its own mixer channel. Selecting the regular playlist also restarts music after Silence all. */
   intervalSet: { set: { type: 'string', oneOf: BREAK_SETS } },
   /** In a break, when it ends (the user's F31): its guide countdown's end (`interval.guideEndMs`), epoch ms, which the
    * consoles move by minutes or set to a clock time. After the break's start and within INTERVAL_END_MAX_SEC of it, else

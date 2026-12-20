@@ -36,7 +36,7 @@
     doors: 'Entrada',
     intros: 'Presentació',
     breaks: 'Descans',
-    pausa: 'Pausa',
+    pausa: 'Fons',
     end: 'Comiat',
     chime: 'Campana',
     throws: 'Llançament',
