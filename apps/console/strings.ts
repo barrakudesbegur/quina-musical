@@ -614,7 +614,7 @@ export const S = {
   intervalMusic: {
     title: CA.nowPlaying,
     sets: { breaks: 'Música del descans', pausa: 'Música de fons', end: 'Música del final' } satisfies Record<MusicSet, string>,
-    waiting: 'Encara sona la música anterior; la llista entra tot seguit.',
+    waiting: 'Carregant…',
     /** ⏮ and ⏭, icons only (5 Dec 2026): their names, spoken and as the pointer's tooltip. */
     back: 'Cançó anterior',
     skip: 'Cançó següent',

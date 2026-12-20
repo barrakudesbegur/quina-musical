@@ -131,18 +131,16 @@
         {:else if win}
           <p class="now-playing__name interval-music__line">{winTitle}</p>
           {#if winArtist}<p class="now-playing__artist interval-music__line">{winArtist}</p>{/if}
-        {:else if stopped}
-          <p class="now-playing__name interval-music__line">{S.intervalMusic.silent}</p>
         {:else}
-          {#if background}
-            <span class="music-status interval-music__line">{S.intervalMusic.backgroundPlaying}</span>
-          {/if}
-          {#if track}
-            <p class="now-playing__name interval-music__line">{track.title}</p>
-            {#if track.artist}<p class="now-playing__artist interval-music__line">{track.artist}</p>{/if}
-          {:else}
-            <p class="interval-music__waiting">{S.intervalMusic.waiting}</p>
-          {/if}
+          <p class="now-playing__name interval-music__line" aria-busy={!stopped && !track}>
+            {#if stopped}{S.intervalMusic.silent}{:else if track}{track.title}{:else}<span class="music-loading">{S.intervalMusic.waiting}</span>{/if}
+          </p>
+          <div class="music-byline">
+            <p class="now-playing__artist interval-music__line">{track?.artist ?? ''}</p>
+            {#if background}
+              <span class="music-status interval-music__line">{S.intervalMusic.backgroundPlaying}</span>
+            {/if}
+          </div>
         {/if}
       </div>
       <div class="interval-music__side">
@@ -272,6 +270,27 @@
   .interval-music__song {
     grid-area: song;
     align-self: center;
+    position: relative;
+  }
+
+  /* Keep the same two lines while a playlist loads, even without artist metadata. */
+  .music-loading {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 800;
+    vertical-align: middle;
+  }
+
+  .music-byline .now-playing__artist {
+    min-block-size: 1lh;
+    min-inline-size: 0;
+  }
+
+  .music-status {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: calc(100% + 2px);
+    line-height: 1;
   }
 
   /* The column: the picker on top, ⏮ ⏭ on the bottom row whether a picker is there or not, the column as tall as the
@@ -314,6 +333,19 @@
       column-gap: var(--space-3);
     }
 
+    /* Below the artwork, share the artist line so the countdown stays in place. */
+    .music-byline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .music-status {
+      position: static;
+      flex: none;
+    }
+
     /* The picker fills the column; on the narrowest phone (360 px) its words keep room only with tighter options */
     .interval-music__side :global(.segmented) {
       --segment-pad-inline: var(--space-1);
@@ -345,13 +377,6 @@
   .interval-music__line > :global(.throw-chip) {
     margin-inline-end: 0.4em;
     vertical-align: middle;
-  }
-
-  .interval-music__waiting {
-    font-size: var(--text-sm);
-    font-weight: 800;
-    color: var(--color-text-muted);
-    text-wrap: pretty;
   }
   }
 </style>

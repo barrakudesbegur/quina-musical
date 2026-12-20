@@ -64,6 +64,31 @@ test('tablet console keeps the music panel height and draws a single frame aroun
   }
 });
 
+test('the Break countdown and controls stay put while background music loads and starts', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    for (const width of [375, 936, 1024]) {
+      await page.setViewportSize({ width, height: 820 });
+      let initial;
+      for (const scene of ['interval', 'intervalLoading', 'intervalPausa', 'intervalSilent']) {
+        await page.goto(relay.url + '/console/?demo=' + scene);
+        await page.getByTestId('music-toggle').waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const layout = await page.evaluate(() => [
+          '.interval-music', '.interval-music__song', '.interval-music__steps', '.break-time',
+        ].map(selector => {
+          const { top, height } = document.querySelector(selector)!.getBoundingClientRect();
+          return [top, height];
+        }));
+        initial ??= layout;
+        expect(layout, scene + ' at ' + width).toEqual(initial);
+      }
+    }
+  } finally {
+    await relay.stop();
+  }
+});
+
 test('the opening console opens the welcome script and Llançament stays at the break', async ({ page }) => {
   const relay = await startRelay();
   try {
