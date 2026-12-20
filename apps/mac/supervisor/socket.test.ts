@@ -60,6 +60,9 @@ test('the socket: view on connect, cmd → ack, a reconnect, the lock', async ()
   assert.ok(after.settings.toggles.find((t) => t.id === 'laptopOnly')!.value);
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'settings.json'), 'utf8')).laptopOnly, true);
 
+  assert.equal(after.settings.toggles.find(t => t.id === 'openConsoleAtStart')?.value, true);
+  assert.equal((await app.cmd({ cmd: 'setSetting', key: 'openConsoleAtStart', value: false })).ok, true);
+
   const refused = await app.cmd({ cmd: 'stop', force: false });
   assert.equal(refused.ok, false);
   assert.equal(typeof refused.message, 'string');
@@ -107,7 +110,10 @@ test('the socket: view on connect, cmd → ack, a reconnect, the lock', async ()
   const next = supervisor();
   await socketUp();
   const app3 = await connectApp(home, { app: 'test' });
-  assert.ok(await app3.untilView(() => true));
+  const restored = await app3.untilView(() => true);
+  assert.equal(restored.settings.toggles.find(t => t.id === 'openConsoleAtStart')?.value, false);
+  assert.equal((await app3.cmd({ cmd: 'setSetting', key: 'openConsoleAtStart', value: true })).ok, true);
+  await app3.untilView(x => x.settings.toggles.some(t => t.id === 'openConsoleAtStart' && t.value));
   assert.equal((await app3.cmd({ cmd: 'quit' })).ok, true);
   assert.equal(await exitOf(next), 0);
   assert.ok(!fs.existsSync(path.join(home, 'supervisor.lock')), 'a quit releases the lock');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkScope, eligible, manifest, versionOnly, type PR } from './changes.ts';
+import { checkScope, eligible, linkedWorktrees, manifest, versionOnly, type PR } from './changes.ts';
 
 const head = 'a'.repeat(40);
 const feature: PR = {
@@ -47,4 +47,18 @@ test('a stacked feature cannot silently integrate an unselected PR', () => {
   const open = [feature, draft];
   checkScope(open, [1], new Set([head]));
   assert.throws(() => checkScope(open, [1], new Set([head, draft.headRefOid])), /unselected PR #2/);
+});
+
+test('worktree inventory distinguishes the primary checkout, open PR heads and local exceptions', () => {
+  const primary = 'worktree /project\0HEAD ' + head + '\0branch refs/heads/main\0\0';
+  const linked = 'worktree /a b\0HEAD ' + head + '\0branch refs/heads/codex/music\0\0';
+  const detached = 'worktree /old\0HEAD ' + head + '\0detached\0locked active preview\0\0';
+  assert.deepEqual(linkedWorktrees(primary, []), []);
+  assert.deepEqual(linkedWorktrees(primary + linked + detached, [feature]), [
+    '"/a b" codex/music aaaaaaaaaa #1 same HEAD',
+    '"/old" detached aaaaaaaaaa locked',
+  ]);
+  assert.match(linkedWorktrees(primary + linked, [{ ...feature, headRefOid: 'b'.repeat(40) }])[0]!, /different HEAD/);
+  assert.match(linkedWorktrees(primary + linked, [{ ...feature, isCrossRepository: true }])[0]!, /no open PR/);
+  assert.match(linkedWorktrees(primary + detached.replace('locked active preview', 'prunable missing'), [])[0]!, /prunable/);
 });

@@ -1,5 +1,5 @@
 // The WKWebView windows `view.windows` asks for (D357, D360, plan §1.6): the laptop's local projector screens and its
-// Console («Sense tauleta»), in the app instead of Chrome. A screen is a borderless window covering its display
+// Console, in the app instead of Chrome. A screen is a borderless window covering its display
 // (NSScreen), above the menu bar, with the cursor hidden; the Console is a normal resizable window. Every web view:
 // never throttled when covered (`inactiveSchedulingPolicy = .none`), inspectable from Safari's Develop menu, reloaded
 // when its web process dies, links that leave the page opened in the default browser. Each window's life goes back to

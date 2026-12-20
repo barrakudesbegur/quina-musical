@@ -70,6 +70,23 @@ function approved(p: PR) {
     'select(any(.statuses[]; .context == "' + context(p.number) + '" and .state == "success")) | .sha');
   return eligible(p, status);
 }
+// A matching PR only accounts for committed history. It says nothing about
+// running previews, ownership, local changes or ignored files.
+export function linkedWorktrees(porcelain: string, open: PR[]): string[] {
+  // Git lists the primary checkout first. -z preserves whitespace in paths.
+  return porcelain.split('\0\0').slice(1).filter(Boolean).map(record => {
+    const fields = record.split('\0');
+    const name = fields.find(f => f.startsWith('branch refs/heads/'))?.slice('branch refs/heads/'.length);
+    const head = fields.find(f => f.startsWith('HEAD '))?.slice(5);
+    const pr = open.find(p => !p.isCrossRepository && p.headRefName === name);
+    const match = pr ? '#' + pr.number + (pr.headRefOid === head ? ' same HEAD' : ' different HEAD')
+      : 'no open PR for branch';
+    const flags = fields.filter(f => /^(locked|prunable)( |$)/.test(f)).map(f => f.split(' ')[0]);
+    return [JSON.stringify(fields[0]!.slice('worktree '.length)), name ?? 'detached', head?.slice(0, 10),
+      name ? match : '', ...flags].filter(Boolean).join(' ');
+  });
+}
+
 function queue() {
   const open = list();
   const pending = list('--state', 'merged', '--label', 'rollout-pending');
@@ -81,6 +98,11 @@ function queue() {
   }
   if (!pending.length && !open.length) console.log('No open PRs or pending rollouts.');
   console.log(gh('issue', 'list', '--state', 'open', '--limit', '100', '--json', 'url,title', '--jq', '.[] | .url + " " + .title'));
+  const linked = linkedWorktrees(git('worktree', 'list', '--porcelain', '-z'), open);
+  if (linked.length) {
+    console.log('Linked worktrees (local only, check ownership and files before cleanup)');
+    for (const line of linked) console.log(line);
+  }
 }
 function save(title: string) {
   const name = branch();
