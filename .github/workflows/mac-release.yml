@@ -170,7 +170,7 @@ jobs:
           set -euo pipefail
           # One call: gh uploads both files before it publishes, and a published release can't take more (immutable).
           gh release create "$GITHUB_REF_NAME" "$WORK/QuinaMusical.dmg" "$WORK/appcast/appcast.xml" --verify-tag --prerelease --latest=false \
-            --title "Quina Musical $VERSION (Mac)" --notes "$NOTES"
+            --title "🤖 Quina Musical $VERSION (Mac)" --notes "🤖 $NOTES"
 
       - name: Delete the temporary keychain
         if: always()
