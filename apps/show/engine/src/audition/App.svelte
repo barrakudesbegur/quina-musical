@@ -1,6 +1,6 @@
 <!--
   The quick review of the hooks (U56, the user, 17 Dec 2026: "how do i check them? last year i had a page i could listen
-  the songs and manage the hooks"). It plays the open song's hook from a few seconds before it; Enter approves it and the
+  the songs and manage the hooks"). It plays the open song's hook from just before it; Enter approves it and the
   next song not reviewed yet plays. Every action is a button with its key on it. The rules are review.ts's, the saves
   review-session.svelte.ts's; one song's other settings are on audition-song.html.
 -->
@@ -11,15 +11,14 @@
   import SegmentedControl from '../../../../../packages/ui/components/SegmentedControl.svelte';
   import { actionFor, releaseFocus, type KeyAction } from './keys.ts';
   import KeyButton from './KeyButton.svelte';
-  import { Glide, reducedMotion } from './glide.ts';
-  import { closeSpan, colorsOf, peaksOf, drawBars, drawSong, type Colors } from './pictures.ts';
-  import { ALTERNATES, barSecAt, candidateState, dragSec, gridShiftSec, landingSec, matches, offsetBeats, offsetWords, type CandidateState, type Filter, type Snap, type SongStatus } from './review.ts';
+  import { closeSpan, colorsOf, peaksOf, drawBars, drawSong } from './pictures.ts';
+  import { ALTERNATES, barSecAt, candidateState, landingSec, matches, offsetWords, type CandidateState, type Filter, type SongStatus } from './review.ts';
   import { ALTERNATE_TAG } from '../plan/hook-tags.ts';
   import { ReviewSession } from './review-session.svelte.ts';
 
   const s = new ReviewSession();
   const STATUS: Record<SongStatus, { label: string; color: 'green' | 'gold' | 'grey' }> = {
-    approved: { label: 'Approved', color: 'green' },
+    approved: { label: 'Confirmed by you', color: 'green' },
     later: { label: 'Later', color: 'gold' },
     todo: { label: 'Not reviewed', color: 'grey' },
     out: { label: 'Out of the show', color: 'grey' },
@@ -50,6 +49,9 @@
     { key: 'arrowright', alt: true, run: () => s.nudgeBeats(1) },
     { key: 'arrowup', run: () => s.step(-1) },
     { key: 'arrowdown', run: () => s.step(1) },
+    { key: '[', run: () => s.seek(s.position() - 0.05, false) },
+    { key: ']', run: () => s.seek(s.position() + 0.05, false) },
+    { key: 'h', alt: true, run: () => s.hookAt(true) },
     { key: 'h', run: () => s.hookAt() },
     { key: 'backspace', run: s.resetNudge },
     { key: ',', run: () => s.nudgePickup(-1) },
@@ -59,7 +61,6 @@
 
   let whole: HTMLCanvasElement | undefined = $state();
   let close: HTMLCanvasElement | undefined = $state();
-  let colors: Colors | null = null;
   // A streamed song's peaks come in with its seconds (pictures.ts refreshPeaks): the whole song's picture fills in behind.
   const peaks = $derived(s.song ? peaksOf(s.song.buffer) : null);
   const status = $derived(s.song ? (s.statuses.get(s.song.row.id) ?? 'todo') : null);
@@ -90,203 +91,81 @@
   const time = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   const beats = (n: number) => (n === 0 ? 'none' : `${n} ${n === 1 ? 'beat' : 'beats'}`);
 
-  // ---------------------------------------------------------------------------------------- the pictures, moving
-  // The hook, the bars and the candidates' marker glide to where a key, a click or a drop put them; a new song (or a
-  // hook too far to slide to) fades in from the side it comes from. README › "The quick review of the hooks" › Animations.
-  const GLIDE_MS = 200;
-  const GLIDE_MAX_MS = 320;
-  const MARKER_MS = 260;
-  /** Where the bars' picture draws the hook (its middle stays on it), the bars' shift, and the whole song's marker. */
-  const hookGlide = new Glide();
-  const gridGlide = new Glide();
-  const markerGlide = new Glide();
-  let drawnSong: number | null = null;
-  /** The span last drawn, so a click or a drag reads the picture as it was seen. */
-  let shown = { from: 0, to: 1 };
-  let songHeader: HTMLElement | undefined = $state();
+  // Only the two cursors move during playback. Page boundaries and the beat grid stay
+  // anchored to the candidate even when its landing or pickup changes.
+  let position = $state(0);
+  let revision = $state(0);
+  let width = $state(0);
+  const anchor = $derived(s.home ?? s.landing);
+  const page = $derived.by(() => {
+    if (!s.song || !s.analysis) return { from: 0, to: 1 };
+    return closeSpan(landingSec(s.analysis, anchor), barSecAt(s.analysis, anchor), position, s.song.buffer.duration);
+  });
+  const from = $derived(page.from);
+  const to = $derived(page.to);
+  const clock = (sec: number) => {
+    const cs = Math.max(0, Math.round(sec * 100));
+    return time(cs / 100) + '.' + String(cs % 100).padStart(2, '0');
+  };
 
-  /** A picture comes in from the side it moves to (`side` −1: from the left), or only fades in with less motion. */
-  function arrive(el: Element | undefined, side: number): void {
-    if (!el) return;
-    const keyframes = reducedMotion() ? [{ opacity: 0.35 }, { opacity: 1 }] : [{ opacity: 0.2, translate: `${side * 28}px 0` }, { opacity: 1, translate: '0 0' }];
-    el.animate(keyframes, { duration: reducedMotion() ? 150 : 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+  $effect(() => {
+    if (!s.song || !s.analysis || !whole || !close || !peaks || !width) return;
+    void revision;
+    const colors = colorsOf(whole);
+    const picture = { analysis: s.analysis, peaks, candidates: s.song.candidates, current: s.candidate, landing: anchor, hookSec: landsAt };
+    drawSong(whole, picture, colors);
+    drawBars(close, picture, { from, to, cue: null }, s.landing.pickupBeats * barSecAt(s.analysis, s.landing) / s.analysis.tempo.beatsPerBar, colors);
+  });
+
+  // Scrubbing never writes a hook. Freeze the scale from pointerdown to pointerup.
+  let drag: { pointer: number; left: number; scale: number; start: number; previous: number; playing: boolean; grain: number } | null = null;
+  function begin(event: PointerEvent & { currentTarget: HTMLCanvasElement }, start: number, end: number): void {
+    if (event.button !== 0 || drag || s.opening != null) return;
+    const el = event.currentTarget;
+    const rect = el.getBoundingClientRect();
+    drag = { pointer: event.pointerId, left: rect.left, scale: (end - start) / rect.width, start, previous: s.position(), playing: s.playing, grain: event.timeStamp };
+    el.setPointerCapture(event.pointerId);
+    seek(event, false);
   }
 
-  /** Point the glides at what the page holds now. */
-  function follow(now: number): void {
-    const { song, analysis } = s;
-    if (!song || !analysis) return;
-    const target = live ? live.sec : landsAt;
-    const grid = live ? gridGlide.target : gridShiftSec(analysis, s.landing);
-    if (drawnSong !== song.row.id) {
-      const before = s.rows.findIndex((r) => r.id === drawnSong);
-      const side = before < 0 ? 0 : s.rows.findIndex((r) => r.id === song.row.id) < before ? -1 : 1;
-      hookGlide.jump(target);
-      gridGlide.jump(grid);
-      markerGlide.jump(landsAt);
-      if (drawnSong != null) [whole, close, songHeader].forEach((el) => arrive(el, side));
-      drawnSong = song.row.id;
-      return;
-    }
-    if (live) hookGlide.jump(target); // the wave follows the hand; the bars stay as they are
-    else if (target !== hookGlide.target || grid !== gridGlide.target) {
-      const distance = Math.abs(target - hookGlide.value(now));
-      const bar = barSecAt(analysis, s.landing);
-      if (reducedMotion() || distance > 12 * bar) {
-        if (distance > 0.01) arrive(close, Math.sign(target - hookGlide.value(now)));
-        hookGlide.jump(target);
-        gridGlide.jump(grid);
-      } else {
-        const ms = Math.min(GLIDE_MAX_MS, GLIDE_MS + (distance / bar) * 15);
-        hookGlide.go(target, now, ms);
-        gridGlide.go(grid, now, ms);
-      }
-    }
-    if (landsAt !== markerGlide.target) {
-      if (reducedMotion()) markerGlide.jump(landsAt);
-      else markerGlide.go(landsAt, now, MARKER_MS);
+  function seek(event: PointerEvent, done: boolean): void {
+    if (!drag || drag.pointer !== event.pointerId || !s.song) return;
+    const at = Math.max(0, Math.min(s.song.buffer.duration - 0.1, drag.start + (event.clientX - drag.left) * drag.scale));
+    s.seek(at, done && drag.playing);
+    if (done) drag = null;
+    else if (event.timeStamp - drag.grain > 60) {
+      s.scrub(at, 1);
+      drag.grain = event.timeStamp;
     }
   }
 
-  function frame(now: number): void {
-    const { song, analysis } = s;
-    if (song && analysis && peaks && whole && close) {
-      colors ??= colorsOf(whole);
-      follow(now);
-      const position = live?.moved ? live.sec : s.position(); // while dragged, what is heard is under the hook line
-      const hookSec = hookGlide.value(now);
-      const barSec = barSecAt(analysis, s.landing);
-      shown = closeSpan(hookSec, barSec, position, song.buffer.duration);
-      const picture = { analysis, peaks, candidates: song.candidates, current: s.candidate, landing: s.landing, position, hookSec };
-      drawSong(whole, { ...picture, hookSec: markerGlide.value(now) }, colors);
-      const ghost = live?.moved ? s.snapped(live.sec, live.snap) : null;
-      const bpb = analysis.tempo.beatsPerBar;
-      drawBars(close, picture, {
-        ...shown,
-        gridDelta: gridGlide.value(now) - gridShiftSec(analysis, s.landing),
-        hookLabel: offsetText ? `Hook ${offsetText}` : 'Hook',
-        ghost: ghost && { sec: landingSec(analysis, ghost), label: offsetWords(s.offset + offsetBeats(s.landing, ghost), bpb) || 'Its place' },
-      }, (s.landing.pickupBeats * barSec) / bpb, colors);
-    }
-    handle = requestAnimationFrame(frame);
-  }
-  let handle = 0;
-
-  // ---------------------------------------------------------------------------------------- dragging the wave
-  // Press and drag the bars' picture (or swipe it sideways with two fingers): the wave follows under the hook line, the
-  // song is heard in short grains where it passes, and on release the hook lands on the nearest bar line (⌥: the nearest
-  // beat) and plays from before it. A click without a drag keeps the click's «hook on the nearest bar».
-  const DRAG_PX = 4;
-  const GRAIN_MS = 45;
-  const WHEEL_IDLE_MS = 250;
-  interface Live {
-    kind: 'pointer' | 'wheel';
-    pointer: number;
-    x0: number;
-    startSec: number;
-    secPerPx: number;
-    sec: number;
-    moved: boolean;
-    snap: Snap;
-    grainAt: number;
-    grainSec: number;
-  }
-  let live: Live | null = null;
-  let dragging = $state(false);
-  /** A drag ends in a click event too: that one is not a click. */
-  let dragged = false;
-  let wheelTimer: ReturnType<typeof setTimeout> | undefined;
-
-  function begin(kind: Live['kind'], pointer: number, x0: number): Live | null {
-    if (!s.song || !s.current || !close) return null;
-    return { kind, pointer, x0, startSec: landsAt, secPerPx: (shown.to - shown.from) / close.clientWidth, sec: landsAt, moved: false, snap: 'bar', grainAt: 0, grainSec: landsAt };
-  }
-
-  /** The wave under the hook line is now at `sec`: draw it there, and let it be heard. */
-  function slide(l: Live, sec: number): void {
-    if (!s.song) return;
-    if (!l.moved) {
-      l.moved = true;
-      dragging = true;
-      s.halt();
-    }
-    l.sec = Math.min(s.song.buffer.duration, Math.max(0, sec));
-    const now = performance.now();
-    if (now - l.grainAt < GRAIN_MS || Math.abs(l.sec - l.grainSec) < 0.004) return;
-    // Vinyl: the grain is as fast as the hand, within reason.
-    const speed = l.grainAt ? Math.abs(l.sec - l.grainSec) / ((now - l.grainAt) / 1000) : 1;
-    s.scrub(l.sec, Math.min(2, Math.max(0.5, speed)));
-    l.grainAt = now;
-    l.grainSec = l.sec;
-  }
-
-  function drop(l: Live): void {
-    live = null;
-    dragging = false;
-    clearTimeout(wheelTimer);
-    if (l.moved) s.dropAt(l.sec, l.snap);
-  }
-
-  /** The wave back where it was, nothing moved (Esc, or the browser took the pointer). */
   function cancel(): void {
-    dragged = live?.moved ?? false;
-    live = null;
-    dragging = false;
-    clearTimeout(wheelTimer);
+    if (drag) s.seek(drag.previous, drag.playing);
+    drag = null;
   }
 
-  function onpointerdown(event: PointerEvent): void {
-    dragged = false;
-    if (event.button !== 0 || live || !close) return;
-    live = begin('pointer', event.pointerId, event.clientX);
-    if (live) close.setPointerCapture(event.pointerId);
-  }
-
-  function onpointermove(event: PointerEvent): void {
-    if (live?.kind !== 'pointer' || event.pointerId !== live.pointer) return;
-    const dx = event.clientX - live.x0;
-    if (!live.moved && Math.abs(dx) < DRAG_PX) return;
-    live.snap = event.altKey ? 'beat' : 'bar';
-    slide(live, dragSec(live.startSec, dx, live.secPerPx, Infinity));
-  }
-
-  function onpointerup(event: PointerEvent): void {
-    if (live?.kind !== 'pointer' || event.pointerId !== live.pointer) return;
-    dragged = live.moved;
-    live.snap = event.altKey ? 'beat' : 'bar';
-    drop(live);
-  }
-
-  /** A two-finger swipe sideways on a trackpad (a wheel's sideways turn): the same as a drag, dropped when it stops. */
-  function onwheel(event: WheelEvent): void {
-    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) || live?.kind === 'pointer') return;
-    event.preventDefault(); // nor Chrome's swipe back a page
-    live ??= begin('wheel', -1, 0);
-    if (!live) return;
-    const l = live;
-    l.snap = event.altKey ? 'beat' : 'bar';
-    slide(l, l.sec + event.deltaX * (event.deltaMode === 1 ? 16 : 1) * l.secPerPx);
-    clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => live === l && drop(l), WHEEL_IDLE_MS);
-  }
-
-  /** The bars' picture listens to sideways swipes itself, so it can keep them from scrolling or going back a page. */
-  function swipes(node: HTMLCanvasElement): { destroy: () => void } {
-    node.addEventListener('wheel', onwheel, { passive: false });
-    return { destroy: () => node.removeEventListener('wheel', onwheel) };
-  }
+  const scrub = {
+    onpointermove: (event: PointerEvent) => seek(event, false),
+    onpointerup: (event: PointerEvent) => seek(event, true),
+    onpointercancel: cancel,
+    onlostpointercapture: cancel,
+  };
 
   onMount(() => {
-    window.name = 'hooks'; // the playground's links come back to this tab
+    window.name = 'hooks';
     s.start().catch((error: unknown) => (s.error = error instanceof Error ? error.message : String(error)));
-    handle = requestAnimationFrame(frame);
+    let handle = 0;
+    function frame(): void {
+      position = Math.max(0, s.position());
+      revision = peaks?.revision ?? 0;
+      handle = requestAnimationFrame(frame);
+    }
+    frame();
     return () => cancelAnimationFrame(handle);
   });
 
   function onkeydown(event: KeyboardEvent): void {
-    if (live) {
-      // While dragging, ⌥ picks the beats and Esc puts the wave back; no other key.
-      live.snap = event.altKey ? 'beat' : 'bar';
+    if (drag) {
       if (event.key === 'Escape') cancel();
       return event.preventDefault();
     }
@@ -302,11 +181,8 @@
     if (!event.repeat || event.key.startsWith('Arrow')) action();
   }
 
-  /** Where across its picture a click fell, 0 to 1. */
-  const share = (event: MouseEvent, canvas: HTMLCanvasElement) => (event.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth;
-
   function scrollToOpen(node: HTMLElement, open: boolean): { update: (open: boolean) => void } {
-    const show = (on: boolean) => on && node.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' });
+    const show = (on: boolean) => on && node.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     show(open);
     return { update: show };
   }
@@ -314,7 +190,6 @@
 
 <svelte:window
   {onkeydown}
-  onkeyup={(event) => live && (live.snap = event.altKey ? 'beat' : 'bar')}
   onclick={releaseFocus}
   onbeforeunload={(event) => s.saving > 0 && event.preventDefault()}
 />
@@ -324,9 +199,9 @@
     <h1 class="tool__title">Hooks</h1>
     <div class="tool__progress">
       <progress class="tool__meter" max={Math.max(1, s.progress.total)} value={s.progress.approved} aria-label="Songs approved"></progress>
-      <span data-testid="progress"><strong>{s.progress.approved} of {s.progress.total}</strong> approved{s.progress.later ? ` · ${s.progress.later} for later` : ''}</span>
+      <span data-testid="progress"><strong>{s.progress.approved} of {s.progress.total}</strong> confirmed by you{s.progress.later ? ` · ${s.progress.later} for later` : ''}</span>
     </div>
-    <span class="tool__saving" data-testid="saving">{s.saving > 0 ? 'Saving…' : s.pending > 0 ? `Pendent de desar (${s.pending})` : 'All saved'}</span>
+    <span class="tool__saving" data-testid="saving">{s.problems.length ? 'Check save errors' : s.saving > 0 ? 'Saving…' : s.pending > 0 ? `Pendent de desar (${s.pending})` : 'All saved'}</span>
     <label class="volume">Volume <input type="range" min="0" max="1" step="0.05" value={s.volume} oninput={(e) => s.setVolume(Number(e.currentTarget.value))} /></label>
     <nav class="tool__links" aria-label="Tools">
       <a href={tryUrl} target="transitions" onclick={() => s.halt()}>Transitions</a>
@@ -358,7 +233,7 @@
       {#if s.error}<p class="tool__alert" role="alert">{s.error}</p>{/if}
       {#if s.song}
         {@const song = s.song}
-        <section class="review__song" bind:this={songHeader}>
+        <section class="review__song">
           <Cover songId={song.row.id} size={84} />
           <div class="review__names">
             <h2 class="review__title" data-testid="title">{song.row.title}</h2>
@@ -367,30 +242,28 @@
           {#if status}<Chip label={STATUS[status].label} color={STATUS[status].color} variant="solid" data-testid="status" />{/if}
         </section>
 
-        <section class="pictures" aria-label="The song and its hook">
-          <canvas bind:this={whole} class="pictures__whole" title="Click: play from there" onclick={(e) => s.playFrom(share(e, e.currentTarget) * song.analysis.source.durationSec)}></canvas>
-          <canvas
-            bind:this={close}
-            use:swipes
-            class="pictures__close"
-            data-dragging={dragging || undefined}
-            title="Drag: move the hook (it lands on a bar; hold ⌥ for a beat). Click: the hook on the nearest bar"
-            {onpointerdown}
-            {onpointermove}
-            {onpointerup}
-            onpointercancel={cancel}
-            onlostpointercapture={() => live?.kind === 'pointer' && cancel()}
-            onclick={(e) => {
-              if (dragged) return void (dragged = false);
-              const { from, to } = shown;
-              s.hookAt(from + share(e, e.currentTarget) * (to - from));
-            }}
-            data-testid="bars"
-          ></canvas>
-          <p class="pictures__words">
-            <span data-testid="lands">The hook is at <strong>{time(landsAt)}</strong>{#if offsetText}, {#key offsetText}<strong class="pictures__offset" data-testid="offset">{offsetText}</strong>{/key} from its place{/if}{s.landing.pickupBeats ? `, its pickup ${beats(s.landing.pickupBeats)} before` : ''}.</span>
-            Drag the bars to move the hook (it lands on a bar; hold ⌥ for a beat), or click one; click the whole song to play from there.
-          </p>
+        <section class="pictures" aria-label="The song and its hook" bind:clientWidth={width}>
+          <div class="timeline">
+            <canvas bind:this={whole} class="pictures__whole" title="Seek in the song" onpointerdown={(e) => begin(e, 0, song.buffer.duration)} {...scrub}></canvas>
+            <span class="cursor" style:left={100 * position / song.buffer.duration + '%'}></span>
+          </div>
+          <div class="timeline">
+            <canvas bind:this={close} class="pictures__close" data-testid="bars" title="Click or drag to seek" onpointerdown={(e) => begin(e, from, to)} {...scrub}></canvas>
+            <span class="cursor" style:left={100 * (position - from) / (to - from) + '%'}></span>
+          </div>
+          <div class="pictures__words">
+            <span data-testid="cursor">Cursor <strong>{clock(position)}</strong></span>
+            <span data-testid="lands">Hook <strong>{clock(landsAt)}</strong> {#if offsetText}<strong class="pictures__offset" data-testid="offset">{offsetText}</strong>{/if}</span>
+            <span>Click or drag to seek. H sets the hook on the nearest bar.</span>
+          </div>
+          <div class="group__keys">
+            <KeyButton label={s.playing ? 'Pause' : 'Play'} keys="Space" shortcut="Space" icon={s.playing ? 'pause' : 'play'} onclick={s.toggle} data-testid="play" />
+            <KeyButton label="Replay hook" keys="R" shortcut="R" icon="restart" onclick={s.replay} />
+            <KeyButton label="−0.05 s" keys="[" shortcut="[" onclick={() => s.seek(s.position() - 0.05, false)} />
+            <KeyButton label="+0.05 s" keys="]" shortcut="]" onclick={() => s.seek(s.position() + 0.05, false)} />
+            <KeyButton label="Set hook here" keys="H" shortcut="H" color="gold" onclick={() => s.hookAt()} data-testid="here" />
+            <KeyButton label="Snap to beat" keys="⌥ H" shortcut="Alt+H" onclick={() => s.hookAt(true)} />
+          </div>
         </section>
 
         <section class="review__row" aria-label="Candidates">
@@ -412,7 +285,7 @@
         </section>
 
         <section class="review__row review__row--decide" aria-label="Decide">
-          <KeyButton label="Approve" keys="Enter" shortcut="Enter" color="green" size="s" icon="check" disabled={!song.candidates.length} title="This is the hook: save it and play the next song" onclick={s.approve} data-testid="approve" />
+          <KeyButton label="Confirm & next" keys="Enter" shortcut="Enter" color="green" size="s" icon="check" disabled={!song.candidates.length} title="This is the hook: save it and play the next song" onclick={s.approve} data-testid="approve" />
           <KeyButton label="Reject" keys="X" shortcut="X" color="red" size="s" icon="close" disabled={!song.candidates.length} title="Not this one: hear the next candidate" onclick={s.reject} data-testid="reject" />
           <KeyButton label="Later" keys="N" shortcut="N" color="gold" size="s" icon="clock" title="Come back to this song later" onclick={s.later} data-testid="later" />
           <KeyButton label="Undo" keys="Z" shortcut="Z" size="s" icon="undo" disabled={!s.decisions.length} title={s.decisions.length ? `Undo: ${s.decisions.at(-1)?.what}` : undefined} onclick={s.undo} data-testid="undo" />
@@ -429,8 +302,6 @@
           <section class="group">
             <h3 class="group__title">Listen</h3>
             <div class="group__keys">
-              <KeyButton label={s.playing ? 'Stop' : 'Play'} keys="Space" shortcut="Space" icon={s.playing ? 'pause' : 'play'} onclick={s.toggle} data-testid="play" />
-              <KeyButton label="Again" keys="R" shortcut="R" icon="restart" onclick={s.replay} />
               <KeyButton label="From silence" keys="L" shortcut="L" title="A count, then the song starts on its hook, as when no song plays before it" onclick={s.landFromSilence} />
               <KeyButton label="Count and bell" keys="C" shortcut="C" icon="bell" pressed={s.marks} color={s.marks ? 'cyan' : 'navy'} title="A count on the bar before the hook and a bell on it" onclick={() => s.setMarks(!s.marks)} />
               <KeyButton label="In a transition" keys="T" shortcut="T" icon="swap" title="Hear this hook land after another song, as in the show" onclick={tryIt} data-testid="try" />
@@ -443,7 +314,6 @@
               <KeyButton label="Bar on" keys="⇧ →" shortcut="Shift+ArrowRight" onclick={() => s.nudgeBars(1)} data-testid="bar-on" />
               <KeyButton label="Beat back" keys="⌥ ←" shortcut="Alt+ArrowLeft" onclick={() => s.nudgeBeats(-1)} data-testid="beat-back" />
               <KeyButton label="Beat on" keys="⌥ →" shortcut="Alt+ArrowRight" onclick={() => s.nudgeBeats(1)} data-testid="beat-on" />
-              <KeyButton label="Here" keys="H" shortcut="H" title="The hook on the bar nearest to what you hear now" onclick={() => s.hookAt()} data-testid="here" />
               <KeyButton label="Back to its place" keys="⌫" shortcut="Backspace" disabled={!s.nudged} onclick={s.resetNudge} />
             </div>
           </section>

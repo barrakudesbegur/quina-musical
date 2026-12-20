@@ -8,6 +8,7 @@ const PEAKS_PER_SEC = 400;
 
 /** The lowest and highest sample of every 1/400 s of a song, and its level there (RMS). */
 export interface Peaks {
+  revision: number;
   mins: Float32Array;
   maxs: Float32Array;
   rms: Float32Array;
@@ -24,11 +25,12 @@ export function computePeaks(buffer: AudioBuffer): Peaks {
 /** A song's peaks before any of it is in: silence. */
 function noPeaks(buffer: AudioBuffer): Peaks {
   const count = Math.ceil(buffer.length / Math.round(buffer.sampleRate / PEAKS_PER_SEC));
-  return { mins: new Float32Array(count), maxs: new Float32Array(count), rms: new Float32Array(count), loudest: 1e-6 };
+  return { revision: 0, mins: new Float32Array(count), maxs: new Float32Array(count), rms: new Float32Array(count), loudest: 1e-6 };
 }
 
 /** The peaks of bins [first, last) from the buffer as it is now. */
 function binPeaks(peaks: Peaks, buffer: AudioBuffer, first: number, last: number): void {
+  peaks.revision++;
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
   const bin = Math.round(buffer.sampleRate / PEAKS_PER_SEC);
   const { mins, maxs, rms } = peaks;
@@ -186,13 +188,11 @@ export interface SongPicture {
   /** The candidate being heard, and where it lands now. */
   current: number;
   landing: Landing;
-  position: number;
-  /** Where the hook is drawn: the landing, or on its way there (glide.ts). */
   hookSec: number;
 }
 
-/** The whole song: its waveform, every candidate by its number, the landing and the playhead. */
-export function drawSong(canvas: HTMLCanvasElement, { analysis, peaks, candidates, current, position, hookSec }: SongPicture, c: Colors): void {
+/** The whole song: its waveform, every candidate by its number, and the landing. */
+export function drawSong(canvas: HTMLCanvasElement, { analysis, peaks, candidates, current, hookSec }: SongPicture, c: Colors): void {
   const s = sizeCanvas(canvas);
   const { g, width, height, ratio } = s;
   const duration = analysis.source.durationSec;
@@ -209,8 +209,6 @@ export function drawSong(canvas: HTMLCanvasElement, { analysis, peaks, candidate
   g.fillStyle = c.hook;
   g.fillRect(at - 1.5 * ratio, 0, 3 * ratio, height);
   if (candidates.length) tag(s, String(current + 1), at, height - 18 * ratio, c.hook, c.onHook, c.font, 'centre');
-  g.fillStyle = c.playhead;
-  g.fillRect(x(position) - ratio, 0, 2 * ratio, height);
 }
 
 const BARS_BEFORE = 4;
@@ -226,30 +224,14 @@ export function closeSpan(landing: number, barSec: number, position: number, dur
   return { from: page, to: page + length };
 }
 
-/** What the bars' picture shows: its span, and the hook and its bars as they are drawn now (moving, or dragged). */
-export interface BarsView {
-  from: number;
-  to: number;
-  /** The song's bar lines are drawn this much later than the landing has them: they slide into place when a beat nudge
-   *  moves them (glide.ts), and stand still while the wave is dragged. */
-  gridDelta: number;
-  /** The hook's words on its tag: «Hook», «Hook +1 beat». */
-  hookLabel: string;
-  /** While the wave is dragged: where it would land if dropped now, and its words. */
-  ghost: { sec: number; label: string } | null;
-}
-
-/**
- * The bars around the landing: the phrases shaded in fours from it, the beats, the waveform, the hook, the playhead.
- * The hook is drawn at `hookSec` (the picture's own, as it glides or is dragged), the wave at its song seconds.
- */
-export function drawBars(canvas: HTMLCanvasElement, { analysis, peaks, landing, position, hookSec }: SongPicture, view: BarsView, pickupSec: number, c: Colors): void {
-  const { from, to, gridDelta } = view;
+/** Static beat grid, redrawn only for a new page, edit, resize or streamed samples. */
+export function drawBars(canvas: HTMLCanvasElement, { analysis, peaks, landing, hookSec }: SongPicture, view: { from: number; to: number; cue: number | null }, pickupSec: number, c: Colors): void {
+  const { from, to } = view;
   const s = sizeCanvas(canvas);
   const { g, width, height, ratio } = s;
   const x = (t: number) => ((t - from) / (to - from)) * width;
   g.clearRect(0, 0, width, height);
-  const bars = barLines(analysis, landing, from - (to - from) - Math.abs(gridDelta), to + (to - from) + Math.abs(gridDelta)).map((b) => ({ ...b, sec: b.sec + gridDelta }));
+  const bars = barLines(analysis, landing, from - (to - from), to + (to - from));
   // Every other phrase of 4 bars is shaded.
   for (const [i, b] of bars.entries()) {
     const next = bars[i + 1]?.sec ?? to;
@@ -267,33 +249,21 @@ export function drawBars(canvas: HTMLCanvasElement, { analysis, peaks, landing, 
   }
   drawLevel(s, peaks, from, to, 2, c.wave);
   for (const b of bars) {
-    if (b.sec < from || b.sec > to || b.fromHook === 0) continue;
+    if (b.sec < from || b.sec > to || b.sec === at) continue;
     g.fillStyle = c.bar;
     g.fillRect(x(b.sec) - (b.phrase ? ratio : ratio / 2), 0, b.phrase ? 2 * ratio : ratio, height);
     if (b.phrase) {
-      tag(s, `${b.fromHook > 0 ? '+' : '−'}${Math.abs(b.fromHook)} bars`, x(b.sec), 0, c.bar, c.text, c.font);
+      tag(s, `${b.sec.toFixed(1)}s`, x(b.sec), 0, c.bar, c.text, c.font);
     }
   }
-  if (view.ghost && view.ghost.sec >= from && view.ghost.sec <= to) {
-    // Where a drop now lands: a dashed line and its words, under the hook's tag.
-    const gx = x(view.ghost.sec);
-    g.strokeStyle = c.hook;
-    g.lineWidth = 2 * ratio;
-    g.setLineDash([5 * ratio, 4 * ratio]);
-    g.beginPath();
-    g.moveTo(gx, 22 * ratio);
-    g.lineTo(gx, height);
-    g.stroke();
-    g.setLineDash([]);
-    // Its words on the side away from the hook line, so neither hides the other.
-    const right = gx < x(hookSec);
-    tag(s, view.ghost.label, gx + (right ? -4 : 4) * ratio, 22 * ratio, c.other, c.onHook, c.font, right ? 'right' : 'left');
+  if (view.cue != null && view.cue >= from && view.cue <= to) {
+    g.fillStyle = c.pickup;
+    g.fillRect(x(view.cue) - ratio, 0, 2 * ratio, height);
+    tag(s, 'Voice', x(view.cue), height - 19 * ratio, c.pickup, c.onHook, c.font, 'right');
   }
   if (at >= from && at <= to) {
     g.fillStyle = c.hook;
     g.fillRect(x(at) - 1.5 * ratio, 0, 3 * ratio, height);
-    tag(s, view.hookLabel, x(at), 0, c.hook, c.onHook, c.font);
+    tag(s, 'Hook', x(at), 0, c.hook, c.onHook, c.font);
   }
-  g.fillStyle = c.playhead;
-  g.fillRect(x(position) - ratio, 0, 2 * ratio, height);
 }

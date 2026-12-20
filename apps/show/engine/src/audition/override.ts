@@ -11,6 +11,8 @@ export interface AutoHookDecision {
   downbeatSec: number;
   /** Bulk-approved by hooks_auto.py --provisional (D227) until the user decides here; any decision on it drops this. */
   provisional?: boolean;
+  /** Only the explicit confirm action in the review. */
+  confirmedByUser?: boolean;
 }
 
 export interface Override {

@@ -62,7 +62,7 @@ export class SongPlayer {
     const { ctx } = this;
     const start = Math.min(Math.max(0, from), Math.max(0, buffer.duration - 0.1));
     // Out of silence the count runs before the song starts; else it runs over the song.
-    const first = fromSilence ? Math.min(start, ...count) : start;
+    const first = fromSilence && marksOn ? Math.min(start, ...count) : start;
     const at = ctx.currentTime + START_AHEAD_SEC + (start - first);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -107,6 +107,11 @@ export class SongPlayer {
     source.start(at, Math.min(Math.max(0, sec), Math.max(0, buffer.duration - 0.2)));
     source.stop(at + SCRUB.grainSec);
     source.onended = () => gain.disconnect();
+    this.stoppedAt = sec;
+  }
+
+  seek(sec: number): void {
+    this.stop();
     this.stoppedAt = sec;
   }
 

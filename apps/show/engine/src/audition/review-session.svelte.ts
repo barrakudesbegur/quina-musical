@@ -7,7 +7,7 @@ import { SongLoader, fetchJson, isRecord } from '../audio/loader.ts';
 import { checkOverride, isAutoHooksMeta, isSaveReply, type HookCandidate, type Override, type SaveReply } from './override.ts';
 import {
   approve, barSecAt, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, mark, moveByBars, moveByBeats, moveTo, nextSong, offsetBeats,
-  onBars, progressOf, reject, runUpFrom, sameLanding, snapTo, startSong, statusOf, switchMark, type Filter, type Landing, type MarkResult, type Snap, type SongStatus,
+  onBars, progressOf, reject, runUpFrom, sameLanding, nearest, startSong, statusOf, switchMark, type Filter, type Landing, type MarkResult, type SongStatus,
 } from './review.ts';
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
 import { indexRows, type AuditionAnalysis, type IndexRow } from './song-data.ts';
@@ -59,7 +59,7 @@ function readStored(): Stored {
     // Nothing kept: the defaults.
   }
   const r = isRecord(x) ? x : {};
-  return { song: typeof r.song === 'number' ? r.song : null, volume: typeof r.volume === 'number' ? r.volume : 0.8, marks: r.marks !== false };
+  return { song: typeof r.song === 'number' ? r.song : null, volume: typeof r.volume === 'number' ? r.volume : 0.8, marks: r.marks === true };
 }
 
 export class ReviewSession {
@@ -92,7 +92,7 @@ export class ReviewSession {
   readonly analysis: AuditionAnalysis | null = $derived(this.song ? onBars(this.song.analysis, this.override) : null);
   readonly current: HookCandidate | null = $derived(this.song?.candidates[this.candidate] ?? null);
   /** Where the candidate was before any nudge. */
-  private readonly home: Landing | null = $derived(this.analysis && this.current ? landingOf(this.analysis, this.override, this.current) : null);
+  readonly home: Landing | null = $derived(this.analysis && this.current ? landingOf(this.analysis, this.override, this.current) : null);
   readonly nudged: boolean = $derived(this.home != null && !sameLanding(this.home, this.landing));
   /** How many beats the hook is from the candidate's own place (the readout «+1 beat»). */
   readonly offset: number = $derived(this.home ? offsetBeats(this.home, this.landing) : 0);
@@ -120,6 +120,7 @@ export class ReviewSession {
     this.volume = this.player.volume = stored.volume;
     this.marks = stored.marks;
     this.player.onEnded = () => (this.playing = false);
+    this.awake = this.player.ctx.state === 'running';
     this.player.ctx.onstatechange = () => (this.awake = this.player.ctx.state === 'running');
     const [index, overrides] = await Promise.all([fetchJson('/analysis/index.json'), fetchJson('/api/overrides')]);
     if (!isRecord(overrides)) throw new Error('overrides: bad reply');
@@ -259,17 +260,11 @@ export class ReviewSession {
   nudgeBars = (n: number): void => this.move((a, l) => moveByBars(a, l, n));
   nudgeBeats = (n: number): void => this.move((a, l) => moveByBeats(a, l, n));
   nudgePickup = (n: number): void => this.move((_, l) => changePickup(l, n));
-  /** The hook on the downbeat nearest to a moment: what is heard now, or where the picture was clicked. */
-  hookAt = (sec = this.player.position()): void => this.move((a, l) => moveTo(a, l, sec));
-  resetNudge = (): void => this.move((_, l) => this.home ?? l);
-  /** Where a landing would be with `sec` under the hook line (the drag's ghost line and readout). */
-  snapped = (sec: number, snap: Snap): Landing | null => (this.analysis ? snapTo(this.analysis, this.landing, sec, snap) : null);
-  /** The wave dropped with `sec` under the hook line: the hook on the bar (or beat) nearest to it, heard from before it. */
-  dropAt = (sec: number, snap: Snap): void => {
-    if (!this.analysis || !this.current) return;
-    this.landing = snapTo(this.analysis, this.landing, sec, snap);
-    this.replay();
+  hookAt = (beat = false): void => {
+    const sec = this.position();
+    this.move((a, l) => beat ? { ...l, beat: nearest(a.beats, sec) } : moveTo(a, l, sec));
   };
+  resetNudge = (): void => this.move((_, l) => this.home ?? l);
 
   // ------------------------------------------------------------------------------------------ the sound
   private cue(from: number, fromSilence = false): void {
@@ -280,7 +275,7 @@ export class ReviewSession {
     const span: [number, number] = [Math.max(0, from - 1), from + CUE_SEC];
     if (this.loader.has(id, ...span)) return this.cueNow(from, fromSilence);
     // Its seconds are still streaming in: they come in a fraction of a second, then it plays.
-    this.player.stop();
+    this.player.seek(from);
     this.playing = true;
     this.loader.span(id, ...span).then(() => {
       if (turn === this.cueTurn && this.song?.row.id === id) this.cueNow(from, fromSilence);
@@ -302,7 +297,7 @@ export class ReviewSession {
     this.playing = true;
   }
 
-  /** From a few seconds before the hook, in the song itself. */
+  /** Replay the landing, independently of the cursor. */
   replay = (): void => {
     if (this.analysis) this.cue(runUpFrom(this.analysis, this.landing));
   };
@@ -315,7 +310,15 @@ export class ReviewSession {
     this.cue(Math.max(0, landingSec(analysis, this.landing) - this.landing.pickupBeats * beat), true);
   };
 
-  playFrom = (sec: number): void => this.cue(sec);
+  seek = (sec: number, play = this.playing): void => {
+    if (!this.song || this.opening != null) return;
+    const at = Math.max(0, Math.min(sec, this.song.buffer.duration - 0.1));
+    if (play) this.cue(at);
+    else {
+      this.halt();
+      this.player.seek(at);
+    }
+  };
 
   /** A grain of the song at `sec` while its wave is dragged; `rate` follows the hand. */
   scrub = (sec: number, rate: number): void => {
@@ -332,7 +335,7 @@ export class ReviewSession {
 
   toggle = (): void => {
     if (this.playing) this.halt();
-    else this.replay();
+    else this.seek(this.position(), true);
   };
 
   setVolume(v: number): void {
@@ -441,6 +444,7 @@ export class ReviewSession {
         const problem = check?.(derived) ?? null;
         if (problem) this.problems = [...this.problems, { songId: row.id, title: row.title, text: `saved, but ${problem}.`, retry: null }];
       } catch (error) {
+        if (this.versions.get(row.id) !== version) return;
         this.problems = [...this.problems, { songId: row.id, title: row.title, text: `not saved (${errorText(error)}).`, retry: () => this.put(row, override, check) }];
       } finally {
         this.saving--;

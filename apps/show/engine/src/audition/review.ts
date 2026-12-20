@@ -15,10 +15,8 @@ const isBest = (d: AutoHookDecision) => d.tag === BEST_TAG;
 export function statusOf(row: Pick<IndexRow, 'hooks' | 'excluded'>, override: Override): SongStatus {
   if (override.exclude ?? row.excluded) return 'out';
   if (override.reviewLater) return 'later';
-  const best = Object.values(override.autoHooks ?? {}).filter(isBest);
-  if (best.length) return best.some((d) => !d.provisional) ? 'approved' : 'todo';
-  // No automatic hook approved: a hand tag (songs.json) is the user's choice.
-  return row.hooks.some((h) => h.tag === BEST_TAG && h.valid && !h.provisional) ? 'approved' : 'todo';
+  const confirmed = Object.values(override.autoHooks ?? {}).some((h) => isBest(h) && !h.provisional && h.confirmedByUser === true);
+  return confirmed ? 'approved' : 'todo';
 }
 
 export type Filter = 'todo' | 'later' | 'all';
@@ -145,29 +143,6 @@ export function moveByBars(a: AuditionAnalysis, landing: Landing, bars: number):
 /** On the downbeat nearest to a moment of the song («hook here»). */
 export const moveTo = (a: AuditionAnalysis, landing: Landing, sec: number): Landing => ({ ...landing, beat: downbeatBeats(a)[nearest(a.downbeats, sec)] });
 
-/** What a drop on the bars' picture snaps to: the bars as they stand with the hook (`bar`), or any beat (`beat`, ⌥). */
-export type Snap = 'bar' | 'beat';
-
-/**
- * Where the hook lands when the wave is dropped with `sec` under the hook line: on the nearest bar line of the picture
- * (the song's bars as the landing has them, so a hook a beat off stays a beat off, as ⇧← ⇧→ keep it), or on the
- * nearest beat (the bars then move with it, as ⌥← ⌥→ move them). The pickup stays.
- */
-export function snapTo(a: AuditionAnalysis, landing: Landing, sec: number, snap: Snap): Landing {
-  if (snap === 'beat') return { ...landing, beat: nearest(a.beats, sec) };
-  const shift = barShift(a, landing.beat);
-  const downs = downbeatBeats(a).map((d) => d + shift).filter((d) => d >= 0 && d < a.beats.length);
-  if (!downs.length) return landing;
-  return { ...landing, beat: downs[nearest(downs.map((d) => a.beats[d]), sec)] };
-}
-
-/**
- * The song second under the hook line while the wave is dragged: the wave follows the pointer, so dragging it to the
- * left brings later music under the line. `secPerPx` is the picture's scale; never off the song.
- */
-export const dragSec = (startSec: number, dxPx: number, secPerPx: number, durationSec: number): number =>
-  Math.min(durationSec, Math.max(0, startSec - dxPx * secPerPx));
-
 /** How far a landing is from another one, in beats of the song (positive: later). */
 export const offsetBeats = (from: Landing, to: Landing): number => to.beat - from.beat;
 
@@ -179,13 +154,6 @@ export function offsetWords(beats: number, beatsPerBar: number): string {
   const rest = n % beatsPerBar;
   const parts = [bars ? `${bars} ${bars === 1 ? 'bar' : 'bars'}` : '', rest ? `${rest} ${rest === 1 ? 'beat' : 'beats'}` : ''].filter(Boolean);
   return `${beats > 0 ? '+' : '−'}${parts.join(' ')}`;
-}
-
-/** How far the song's bars are moved for this landing, in seconds (the bars' picture slides its lines by it). */
-export function gridShiftSec(a: AuditionAnalysis, landing: Landing): number {
-  const shift = barShift(a, landing.beat);
-  const beat = clampIndex(landing.beat, a.beats);
-  return shift === 0 ? 0 : a.beats[beat] - a.beats[clampIndex(beat - shift, a.beats)];
 }
 
 export const changePickup = (landing: Landing, steps: number): Landing => ({
@@ -201,13 +169,11 @@ export function barSecAt(a: AuditionAnalysis, landing: Landing): number {
   return bar > from ? (a.downbeats[bar] - a.downbeats[from]) / (bar - from) : a.tempo.barSecMedian;
 }
 
-/** The song's bars before the landing to hear first: whole bars, at least `minSec`. */
-export function runUpBars(a: AuditionAnalysis, landing: Landing, minSec = 3.5): number {
-  return Math.max(1, Math.ceil(minSec / barSecAt(a, landing) - 0.05));
+/** A short lead-in for quick comparisons, keeping the whole pickup. */
+export function runUpFrom(a: AuditionAnalysis, landing: Landing): number {
+  const pickup = landing.pickupBeats * barSecAt(a, landing) / a.tempo.beatsPerBar;
+  return Math.max(0, landingSec(a, landing) - Math.max(0.6, pickup + 0.1));
 }
-
-/** Where the review starts playing: the run-up's bars before the landing, or the song's start. */
-export const runUpFrom = (a: AuditionAnalysis, landing: Landing): number => Math.max(0, landingSec(a, landing) - runUpBars(a, landing) * barSecAt(a, landing));
 
 /** A bar line of the picture: the hook's bar is 0, and every fourth from it starts a phrase. */
 export interface BarLine {
@@ -280,7 +246,7 @@ export function candidateState(override: Override, id: string): CandidateState {
   const placed = override.autoHooks?.[id];
   if (placed?.tag === ALTERNATE_TAG) return 'alternate';
   if (placed?.tag === RESERVE_TAG) return 'reserve';
-  if (placed && isBest(placed) && !placed.provisional) return 'best';
+  if (placed && isBest(placed) && placed.confirmedByUser === true && !placed.provisional) return 'best';
   return override.autoHooksRejected?.includes(id) ? 'rejected' : null;
 }
 
@@ -298,8 +264,8 @@ function place(a: AuditionAnalysis, override: Override, id: string, landing: Lan
   const shift = barShift(a, landing.beat);
   const bars = shift === 0 ? {} : shiftedBars(a, shift);
   const others = Object.entries(override.autoHooks ?? {}).filter(([other, d]) => other !== id && !(tag === BEST_TAG && isBest(d)))
-    .map(([other, d]): [string, AutoHookDecision] => [other, { ...d, downbeatSec: round4(a.beats[clampIndex(nearest(a.beats, d.downbeatSec) + shift, a.beats)]) }]);
-  const autoHooks = { ...Object.fromEntries(others), [id]: { tag, downbeatSec: round4(landingSec(a, landing)) } };
+    .map(([other, d]): [string, AutoHookDecision] => [other, { ...d, ...(shift && d.confirmedByUser ? { confirmedByUser: false } : {}), downbeatSec: round4(a.beats[clampIndex(nearest(a.beats, d.downbeatSec) + shift, a.beats)]) }]);
+  const autoHooks = { ...Object.fromEntries(others), [id]: { tag, downbeatSec: round4(landingSec(a, landing)), ...(tag === BEST_TAG ? { confirmedByUser: true } : {}) } };
   return withoutEmpty({
     ...withHooks(a, override, autoHooks, { [id]: landing.pickupBeats }),
     ...bars,
