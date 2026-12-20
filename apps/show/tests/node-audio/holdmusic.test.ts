@@ -538,23 +538,34 @@ test('a short win or a test throw cannot turn down the next sound check', async 
 
 test('sound check keeps the fail song silent for the full decoded cue, including a cold load', async () => {
   for (const duration of [0.5, 2]) {
-    const ctx = new OfflineAudioContext(2, SR * 5, SR);
-    const graph = new AudioGraph(ctx, NODE_GRAPH);
-    const hold = new HoldMusic(graph, () => 0);
-    hold.tracks = [track('fail', 'error', sine(ctx, 330))];
-    graph.loadSamples = async () => {
-      await Promise.resolve();
-      graph.samples.set(FLOW.failureFanfare, { buffer: ctx.createBuffer(1, SR * duration, SR), normGain: 1 });
-    };
-    const core = {
-      ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, sets: { pausa: { stop() {} } },
-      soundCheck: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT,
-    } as unknown as EngineCore;
-    soundTest(core, { type: 'soundTest', kind: 'fail', songIds: [], parlemDb: 0 });
-    await new Promise(resolve => setImmediate(resolve));
-    const end = 0.1 + duration;
-    assert.equal(hold.voice?.startAt, end);
-    const audio = channelsOf(await ctx.startRendering());
+    const { result: { audio, end, started } } = await renderWithSuspends(async () => {
+      const ctx = new OfflineAudioContext(2, SR * 5, SR);
+      const graph = new AudioGraph(ctx, NODE_GRAPH);
+      const hold = new HoldMusic(graph, () => 0);
+      hold.tracks = [track('fail', 'error', sine(ctx, 330))];
+      let finishLoad!: () => void;
+      const load = new Promise<void>(resolve => { finishLoad = resolve; });
+      graph.loadSamples = async () => {
+        await load;
+        graph.samples.set(FLOW.failureFanfare, { buffer: ctx.createBuffer(1, SR * duration, SR), normGain: 1 });
+      };
+      const core = {
+        ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, sets: { pausa: { stop() {} } },
+        soundCheck: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT,
+      } as unknown as EngineCore;
+      soundTest(core, { type: 'soundTest', kind: 'fail', songIds: [], parlemDb: 0 });
+      let end = 0;
+      const audio = channelsOf(await renderSuspended(ctx, [{
+        at: 0.35,
+        async run() {
+          end = ctx.currentTime + 0.01 + duration;
+          finishLoad();
+          await new Promise(resolve => setImmediate(resolve));
+        },
+      }]));
+      return { audio, end, started: hold.voice?.startAt };
+    });
+    assert.equal(started, end);
     assert.ok(rmsOf(audio, 0, Math.floor(end * SR)) < 1e-6);
     assert.ok(rmsOf(audio, Math.floor((end + 1) * SR), SR * 4) > 0.001);
   }
