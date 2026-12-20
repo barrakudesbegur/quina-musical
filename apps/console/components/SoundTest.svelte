@@ -43,6 +43,8 @@
   </div>
 </section>
 <style>
-  .example-mixer { height: 24rem; max-width: 32rem; }
-  .example-mixer .workarea { padding-inline: 12px; }
+  @layer app {
+    .example-mixer { height: 24rem; max-width: 32rem; }
+    .example-mixer .workarea { padding-inline: 12px; }
+  }
 </style>

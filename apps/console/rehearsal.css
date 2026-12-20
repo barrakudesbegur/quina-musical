@@ -35,6 +35,7 @@
     border-radius: 11px;
     border: 0;
     font: 900 20px/1 var(--font-display);
+    text-transform: none;
     color: var(--fg);
     background: transparent;
     touch-action: manipulation;
