@@ -995,3 +995,18 @@ test('Background music keeps the show running at the doors, during a Break and a
     assert.equal(find(h.show.silenceHeard(), 'intervalMusic')?.set, regular?.set);
   }
 });
+
+test('a sound test returns to Background music and cannot undo Silence all', () => {
+  const h = setup({ shuffled: false });
+  h.send('unlock');
+  h.send('intervalSet', { set: 'pausa' });
+  h.send('soundTest', { kind: 'songs' });
+  assert.equal(find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic'), undefined);
+  const resumed = find(h.send('soundTest', { kind: null }), 'intervalMusic');
+  assert.equal(resumed?.set, 'pausa');
+  assert.equal(resumed?.levelDb, INTERVAL.volumeDb + volumeDb(VOLUME_DEFAULTS.songsParlem));
+  h.send('panic');
+  h.send('soundTest', { kind: 'songs' });
+  assert.equal(find(h.send('soundTest', { kind: null }), 'intervalMusic'), undefined);
+  assert.equal(h.show.snapshot().musicStopped, true);
+});

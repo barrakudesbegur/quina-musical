@@ -1279,15 +1279,17 @@ export class Show {
       case 'setAutoSound':
         this.setAutoSound(c.key, c.on);
         break;
-      case 'soundTest':
+      case 'soundTest': {
+        const wasTesting = this.soundTest !== null;
         if (c.kind && (this.current || this.transition || this.holdMusic || (this.bed && !this.doorsMusic()))) {
           this.reject(c.reqId, 'soundTest', 'busy');
           return this.flush();
         }
         this.setSoundTest(c.kind ?? null);
         // The test stopped at the doors: their music comes back (D366). Panic or a scene change stop it silently.
-        if (!c.kind && !this.silenceAsked && this.scene === 'before' && !this.bed && !this.current) this.startDoorsMusic();
+        if (wasTesting && !c.kind && !this.silenceAsked && this.scene === 'before' && !this.bed && !this.current) this.startPlaylist(this.bedSet);
         break;
+      }
       case 'setVolume':
         this.setVolume(c.key, c.percent);
         break;
@@ -5105,7 +5107,7 @@ export class Show {
       this.setCheckParlem(true);
     }
     // A check at the doors interrupted the entrance music before Pausa saved playback.
-    if (this.scene === 'before' && !this.bed && !this.current && !this.silenceAsked) this.startDoorsMusic();
+    if (this.scene === 'before' && !this.bed && !this.current && !this.silenceAsked) this.startPlaylist(this.bedSet);
     // Nothing was saved to resume: after a page restarted mid-Check (D371), a claim in such a Pausa, or with the finale
     // decided. The last landed song comes back, under the Hold (ducked), with no alert: the silence was expected.
     // A Check with nothing left (checkOver) ends at once instead, into the music its end starts (maybeAutoCheck).

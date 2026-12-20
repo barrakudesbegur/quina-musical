@@ -30,7 +30,7 @@
       const result = twoLevel(state, event, config);
       if (result.actions.includes('escalate')) onsilence?.();
       // Letting go part way through a deliberate hold must never bring the loud track back.
-      if (result.actions.includes('tap') && (!config.canEscalate || event.atMs - state.downAtMs! < CONSOLE.silenceHintMs)) ontap();
+      if (result.actions.includes('tap') && state.downAtMs !== null && event.atMs - state.downAtMs < CONSOLE.silenceHintMs) ontap();
       return result.state;
     },
   });
@@ -48,9 +48,9 @@
   }
 </script>
 
-<svelte:window onblur={cancel} />
+<svelte:window onblur={cancel} onkeydown={(e) => { if (e.key === 'Escape') cancel(); }} />
 
-<span class="music-control" data-confirming={confirming || undefined}>
+<span class="music-control">
   <IconButton
     size="s" stretch color={confirming ? 'red' : play ? 'gold' : 'grey'}
     icon={confirming ? 'speaker-mute' : play ? 'play' : 'pause'}
@@ -58,7 +58,12 @@
     aria-describedby={config.canEscalate ? description : undefined}
     data-testid="music-toggle"
     {...hold.handlers}
-    onpointerdown={(e) => { if (e.isPrimary) hold.handlers.onpointerdown(e); }}
+    onpointerdown={(e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      // WebKit blurs a keyboard-focused button on mousedown. Keep that blur from cancelling this new press.
+      if (e.pointerType === 'mouse' && e.currentTarget === document.activeElement) e.preventDefault();
+      hold.handlers.onpointerdown(e);
+    }}
     onpointermove={(e) => { if (e.isPrimary && hold.state.phase === 'pressing' && !inside(e)) cancel(); }}
     onpointerup={(e) => { if (e.isPrimary && e.button === 0) inside(e) ? hold.handlers.onpointerup() : cancel(); }}
     onlostpointercapture={cancel}

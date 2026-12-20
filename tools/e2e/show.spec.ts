@@ -390,6 +390,34 @@ test('one whole show, every screen following', async ({ browser }) => {
   await expectScenes(screens, 'interval');
   await soft(show.getByTestId('interval')).toBeVisible();
 
+  // The small music control leaves the show running. The big Pause remains a separate decision.
+  const breakState = await remote.until('first Break track', s => s.intervalMusic?.set === 'breaks' && !!s.intervalMusic.track);
+  const transport = consolePage.getByTestId('music-toggle');
+  await expect(transport).toHaveAccessibleName('Posa música de fons');
+  await transport.click();
+  const quiet = await remote.until('Background music', s => s.intervalMusic?.set === 'pausa' && !!s.intervalMusic.track);
+  expect(quiet.pause).toBeNull();
+  expect(quiet.interval?.guideEndMs).toBe(breakState.interval?.guideEndMs);
+  await expect(consolePage.locator('.thumb-cluster__intro')).toBeEnabled();
+  await expect(transport).toHaveAccessibleName('Reprèn la música del descans');
+  await transport.press('Enter');
+  await remote.until('interrupted track', s => s.intervalMusic?.track?.title === breakState.intervalMusic?.track?.title);
+  await expect(consolePage.getByTestId('interval-skip')).toBeEnabled();
+  await transport.hover();
+  await consolePage.mouse.down();
+  await expect(consolePage.getByRole('progressbar', { name: 'Silenci absolut' })).toBeVisible();
+  await consolePage.mouse.move(2, 2);
+  await consolePage.mouse.up();
+  await expect(transport).toHaveAccessibleName('Posa música de fons');
+  await transport.focus();
+  await consolePage.keyboard.down('Space');
+  await remote.until('intentional silence', s => s.musicStopped === true);
+  await consolePage.keyboard.up('Space');
+  await expect(transport).toHaveAccessibleName('Posa música local');
+  await expect(consolePage.getByTestId('interval-skip')).toBeDisabled();
+  await transport.click();
+  await remote.until('restarted Break music', s => s.intervalMusic?.set === 'breaks' && !!s.intervalMusic.track);
+
   // ---- round 2 -------------------------------------------------------------------------------------------
   // Prize secrecy: until round 2's intro, nothing of its prizes has reached a phone.
   expect(phone.everything(), "round 2's prize before its intro").not.toContain(SECRET_PRIZE);

@@ -315,7 +315,11 @@ export class IntervalPlayer {
     voice.fader.gain.linearRampToValueAtTime(1, when + Math.max(0.05, fadeSec));
     this.current = voice;
     this.cursor = saved.cursor + 1;
-    this.announce(voice, when);
+    // Finish delivering the command's loading snapshot before publishing the resumed track.
+    // A second command (including Panic) may already have stopped this voice.
+    queueMicrotask(() => {
+      if (this.current === voice) this.announce(voice, when);
+    });
     this.keepDecoded();
   }
 
@@ -408,6 +412,8 @@ export class IntervalPlayer {
       }
     }
     // No playable track: the music handed over goes on as it is (the watchdog covers silence).
+    if (generation !== this.generation) return;
+    if (!this.current) this.active = false;
     console.warn('interval: no playable track');
   }
 

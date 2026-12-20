@@ -27,10 +27,13 @@
   const player = model.spotify;
   const sp = $derived(player.view);
   const music = $derived(model.show.state?.intervalMusic ?? null);
-  function silence() {
-    if (model.can('panic')) model.act('panic');
-  }
   const stopped = $derived(model.show.state?.musicStopped === true);
+  // Older Macs cannot restore a playlist from silence. Give the shortcut only to engines that can.
+  const canSilence = $derived(!stopped && !model.show.flow.pause && model.can('panic') &&
+    (model.show.demo || model.show.state?.musicStopped !== undefined));
+  function silence() {
+    if (canSilence) model.act('panic');
+  }
   const scene = $derived(model.show.flow.scene);
   const background = $derived(music?.set === 'pausa');
   // A show Pause already has a resume control. Older Macs only accept intervalSet in a Break.
@@ -142,7 +145,7 @@
           {/if}
         {/if}
       </div>
-      <div class="interval-music__side" data-picker={available || undefined}>
+      <div class="interval-music__side">
         {#if win}
           <CelebrationMusic kind={win.kind} current={win.music} />
         {:else}
@@ -150,7 +153,7 @@
             <SegmentedControl size="xs" label="Font de música" options={choices}
               value={player.switching || sp?.phase !== 'local' ? 'spotify' : 'local'}
               onchange={(id) => player.request(id === 'spotify' ? 'play' : 'local')} />
-          {:else if controllable && !stopped && !playingThrow}
+          {:else if controllable && canSilence && !playingThrow}
             <span class="music-hint"><Icon name="speaker-mute" />{S.intervalMusic.hint}</span>
           {/if}
           <div class="interval-music__steps">
@@ -159,7 +162,7 @@
               {#key [scene, sp?.phase, model.show.flow.pause?.sinceMs].join('/')}
                 <MusicButton play={paused} label={paused ? S.intervalMusic.resumeSpotify : S.intervalMusic.stopSpotify}
                   busy={player.switching} disabled={!!sp?.testing || player.switching || player.pending}
-                  onsilence={!model.show.flow.pause && model.can('panic') ? silence : undefined} ontap={() => player.request(paused ? 'play' : 'pause')} />
+                  onsilence={canSilence ? silence : undefined} ontap={() => player.request(paused ? 'play' : 'pause')} />
               {/key}
               <IconButton {...ICONS.intervalSkip} busy={sp?.changing} disabled={sp?.testing || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('next')} />
             {:else}
@@ -172,7 +175,7 @@
               />
               {#if controllable && !playingThrow}
                 {#key scene}
-                  <MusicButton play={background || stopped} label={localLabel} onsilence={!stopped && model.can('panic') ? silence : undefined}
+                  <MusicButton play={background || stopped} label={localLabel} onsilence={canSilence ? silence : undefined}
                     disabled={!model.can('intervalSet')}
                     ontap={() => model.act('intervalSet', { set: background || stopped ? 'breaks' : 'pausa' })} />
                 {/key}

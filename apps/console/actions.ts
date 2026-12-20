@@ -199,8 +199,7 @@ export const ICONS = {
   removeChip: { icon: 'close', size: 's', tooltip: true, sound: 'chipRemove' },
   /** The ✕ on a standing finalist while editing: floating over the nino, so a disc (D189). */
   removeFinalist: { icon: 'close', floating: true, tooltip: true, sound: 'chipRemove' },
-  /** «Ara sona»'s ⏮ and ⏭ while a set plays (5 Dec 2026, the user: "no lavel, just the icon"), side by side under the
-   *  Break's music picker and as wide as it together: the grey chip, each busy (its dots) until the new track takes over. */
+  /** Previous and Next flank the music control. The busy dots stay until the new track takes over. */
   intervalBack: { icon: 'skip-back', label: S.intervalMusic.back, color: 'grey', size: 's', stretch: true, tooltip: true },
   intervalSkip: { icon: 'skip', label: S.intervalMusic.skip, color: 'grey', size: 's', stretch: true, tooltip: true },
 } as const satisfies Record<string, IconPreset>;

@@ -592,3 +592,25 @@ test('Previous keeps a truncated API acknowledgement stable for just one refresh
   await wait(1);
   assert.deepEqual(view().queue.map(t => t.id), ['B']);
 });
+
+test('selecting Spotify over Background music mutes the correct player and uses the normal scene gain', async () => {
+  for (const scene of ['before', 'interval', 'after']) {
+    const { show, controller, core, act, route } = await fixture();
+    show.scene = scene;
+    show.bedSet = scene === 'after' ? 'end' : 'breaks';
+    controller.sync();
+    await act('play');
+    const regular = route.gain;
+    await act('local');
+    const quiet = { level: 0, setVolume(value: number) { this.level = value; } };
+    core.sets.pausa = quiet as unknown as EngineCore['sets']['pausa'];
+    show.bedSet = 'pausa';
+    show.setLevelDb = (set = show.bedSet) => set === 'pausa' ? -20 : -6;
+    controller.sync();
+    await act('play');
+    assert.equal(route.gain, regular);
+    assert.equal(quiet.level, -100);
+    await act('local');
+    assert.equal(quiet.level, -20);
+  }
+});

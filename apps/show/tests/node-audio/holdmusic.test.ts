@@ -379,7 +379,7 @@ test('F77: the sound test plays the win\'s and the fail\'s fanfares only over a 
       played.push(name);
       return null;
     };
-    const core = { ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, soundCheck: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT } as unknown as EngineCore;
+    const core = { ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, sets: { pausa: { stop() {} } }, soundCheck: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT } as unknown as EngineCore;
     soundTest(core, { type: 'soundTest', kind, songIds: [], parlemDb: 0 });
     await hold.starting;
     await new Promise((r) => setTimeout(r, 0));
@@ -510,7 +510,7 @@ test('a short win or a test throw cannot turn down the next sound check', async 
       graph.samples.set(FLOW.celebration.fanfare, { buffer: sine(ctx, 330), normGain: 0.1 });
       const clip = sine(ctx, 440);
       const core = {
-        ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, soundCheck: null,
+        ctx, graph, holdMusic: hold, rt: { tasks: [] }, doorsPlayer: { stop() {} }, sets: { pausa: { stop() {} } }, soundCheck: null,
         lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT,
         testSnippets: { gains: new Map([[1, -24]]), async loadIndex() {}, async get() { return clip; } },
         throwPlayer: {
