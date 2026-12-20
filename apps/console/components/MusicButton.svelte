@@ -53,6 +53,7 @@
 <span class="music-control">
   <IconButton
     size="s" stretch color={confirming ? 'red' : play ? 'gold' : 'grey'}
+    pattern={play && !confirming ? 'stripes' : 'none'}
     icon={confirming ? 'speaker-mute' : play ? 'play' : 'pause'}
     {label} tooltip {busy} {disabled}
     aria-describedby={config.canEscalate ? description : undefined}

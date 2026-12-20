@@ -56,6 +56,10 @@
   box-sizing: border-box;
 }
 
+.icon-button__piece > .ds-pattern {
+  z-index: -1;
+}
+
 .icon-button__piece > .icon {
   width: var(--icon-button-icon);
   height: var(--icon-button-icon);

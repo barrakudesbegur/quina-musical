@@ -76,7 +76,9 @@ test('the Break countdown and controls stay put while background music loads and
       const { top, height } = document.querySelector(selector)!.getBoundingClientRect();
       return [top, height];
     }));
+    const pattern = page.getByTestId('music-toggle').locator('.ds-pattern[data-pattern="stripes"]');
     for (const width of [375, 936, 1024]) {
+      await page.emulateMedia({ reducedMotion: width === 936 ? 'reduce' : 'no-preference' });
       await page.setViewportSize({ width, height: 820 });
       await page.goto(relay.url + '/console/?demo=intervalLoading');
       await page.clock.runFor(350);
@@ -85,6 +87,7 @@ test('the Break countdown and controls stay put while background music loads and
       const cover = page.locator('.interval-music__covers');
       await expect(song).toContainText('Last Christmas');
       await expect(page.getByText('Mantén per silenciar', { exact: true })).toHaveCount(0);
+      await expect(pattern).toHaveCount(0);
       const initial = await layout();
       const art = await cover.innerHTML();
       await page.clock.runFor(1000);
@@ -97,11 +100,16 @@ test('the Break countdown and controls stay put while background music loads and
       expect(await layout()).toEqual(initial);
       await page.clock.runFor(1000);
       await expect(song).toContainText('Snowman');
+      await expect(pattern).toBeVisible();
+      const animation = () => pattern.evaluate(el => getComputedStyle(el, '::before').animationName);
+      expect(await animation()).toBe(width === 936 ? 'none' : 'ds-pattern-pan');
       await expect(page.getByTestId('interval-skip')).toBeEnabled();
       expect(await layout()).toEqual(initial);
       await page.goto(relay.url + '/console/?demo=intervalSilent');
       await page.clock.runFor(350);
       await expect(song).toContainText('Silenci');
+      await expect(pattern).toBeVisible();
+      expect(await animation()).toBe(width === 936 ? 'none' : 'ds-pattern-pan');
       expect(await layout()).toEqual(initial);
     }
   } finally {

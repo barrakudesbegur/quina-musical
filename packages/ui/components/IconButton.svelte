@@ -16,7 +16,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import Icon from '../icons/Icon.svelte';
-  import type { IconName, UiSound } from './types.ts';
+  import type { IconName, Pattern, UiSound } from './types.ts';
   // `busy` steps Button's three dots (button.css › .button__dots), as TwoLevelButton's do
   import './button.css';
   import './icon-button.css';
@@ -34,6 +34,8 @@
     /** As wide as its slot (framed only), its height the size's. */
     stretch?: boolean;
     pressed?: boolean;
+    /** A framed action can signal an active mode even when its label changes instead of using aria-pressed. */
+    pattern?: Pattern;
     disabled?: boolean;
     /** Working: the pressed look held, three stepping dots in the icon's place. */
     busy?: boolean;
@@ -54,6 +56,7 @@
     size = 'm',
     stretch = false,
     pressed = undefined,
+    pattern = 'none',
     disabled = false,
     busy = false,
     sound = 'small',
@@ -65,6 +68,7 @@
   }: Props = $props();
 
   const framed = $derived(variant === 'framed' || floating);
+  const patterned = $derived(framed && pattern !== 'none' && !busy && !disabled && rest['aria-disabled'] !== true && rest['aria-disabled'] !== 'true');
 </script>
 
 <button
@@ -85,7 +89,13 @@
   aria-busy={busy || undefined}
   {disabled}
 >
-  <span class="icon-button__piece {framed ? 'ds-piece' : ''}"
-    >{#if busy}<span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>{:else}<Icon name={icon} alone />{/if}{#if trailing}<span class="icon-button__trailing" aria-hidden="true">{@render trailing()}</span>{/if}</span
-  >
+  <span class="icon-button__piece {framed ? 'ds-piece' : ''}">
+    {#if patterned}<span class="ds-pattern" data-pattern={pattern} aria-hidden="true"></span>{/if}
+    {#if busy}
+      <span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>
+    {:else}
+      <Icon name={icon} alone />
+    {/if}
+    {#if trailing}<span class="icon-button__trailing" aria-hidden="true">{@render trailing()}</span>{/if}
+  </span>
 </button>
