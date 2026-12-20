@@ -17,6 +17,8 @@
   } = $props();
   const place = $derived(soundTestPlace(step));
   const muted = $derived(soundTestAutoOff(step, auto));
+  const progress = $derived(`${place.number}/${place.count}`);
+  const note = $derived(muted ? ' · Automàtic apagat' : '');
   let next = $state<HTMLButtonElement>();
   let frame: HTMLDivElement, panel: HTMLDivElement;
   let docked = $state(false);
@@ -138,11 +140,11 @@
 <svelte:window onkeydown={navigate} />
 <div class="check-frame" bind:this={frame} data-anim="channel">
   <div class="transport" role="group" aria-label="Prova de so" bind:this={panel}>
-    <span class="visually-hidden" aria-live="polite">{S.soundTest.plays[step]} · {place.number} de {place.count}</span>
+    <span class="visually-hidden" aria-live="polite" aria-atomic="true">{S.soundTest.plays[step]} · {place.number} de {place.count}{note}</span>
     <div class="transport-row">
-      <button type="button" class="step-index" onclick={reveal} aria-label={'Mostra el canal ' + S.volumes.keys[step].label}
+      <button type="button" class="step-index" onclick={reveal} aria-label={progress + ' · Mostra el canal ' + S.volumes.keys[step].label}
         title={S.soundTest.plays[step]}>
-        {place.number}/{place.count}
+        {progress}
       </button>
       <IconButton icon="chevron-left" size="s" color="snow" label="Anterior" aria-keyshortcuts="ArrowLeft"
         disabled={!enabled || !place.prev} onclick={() => select(place.prev)} />
@@ -151,7 +153,7 @@
       <MiniButton color="red" size="s" label="Atura" icon="stop" disabled={!enabled} onclick={() => onkind(null)} />
     </div>
     {#if docked || muted}
-      <span class="transport-note">{S.volumes.keys[step].label}{muted ? ' · Automàtic apagat' : ''}</span>
+      <span class="transport-note">{S.volumes.keys[step].label}{note}</span>
     {/if}
   </div>
 </div>
