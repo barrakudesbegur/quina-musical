@@ -67,22 +67,42 @@ test('tablet console keeps the music panel height and draws a single frame aroun
 test('the Break countdown and controls stay put while background music loads and starts', async ({ page }) => {
   const relay = await startRelay();
   try {
+    const start = Date.now();
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(start + 1000);
+    const layout = () => page.evaluate(() => [
+      '.interval-music', '.interval-music__song', '.interval-music__steps', '.break-time',
+    ].map(selector => {
+      const { top, height } = document.querySelector(selector)!.getBoundingClientRect();
+      return [top, height];
+    }));
     for (const width of [375, 936, 1024]) {
       await page.setViewportSize({ width, height: 820 });
-      let initial;
-      for (const scene of ['interval', 'intervalLoading', 'intervalPausa', 'intervalSilent']) {
-        await page.goto(relay.url + '/console/?demo=' + scene);
-        await page.getByTestId('music-toggle').waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        const layout = await page.evaluate(() => [
-          '.interval-music', '.interval-music__song', '.interval-music__steps', '.break-time',
-        ].map(selector => {
-          const { top, height } = document.querySelector(selector)!.getBoundingClientRect();
-          return [top, height];
-        }));
-        initial ??= layout;
-        expect(layout, scene + ' at ' + width).toEqual(initial);
-      }
+      await page.goto(relay.url + '/console/?demo=intervalLoading');
+      await page.clock.runFor(350);
+      await page.evaluate(() => document.fonts.ready);
+      const song = page.locator('.interval-music__song');
+      const cover = page.locator('.interval-music__covers');
+      await expect(song).toContainText('Last Christmas');
+      await expect(page.getByText('Mantén per silenciar', { exact: true })).toHaveCount(0);
+      const initial = await layout();
+      const art = await cover.innerHTML();
+      await page.clock.runFor(1000);
+      await expect(page.getByTestId('music-toggle')).toHaveAccessibleName('Reprèn la música del descans');
+      await expect(page.getByTestId('interval-skip')).toBeDisabled();
+      await expect(song).toContainText('Last Christmas');
+      await expect(song).toContainText('Wham!');
+      await expect(song).not.toContainText(/Encara sona|Carregant/);
+      expect(await cover.innerHTML()).toEqual(art);
+      expect(await layout()).toEqual(initial);
+      await page.clock.runFor(1000);
+      await expect(song).toContainText('Snowman');
+      await expect(page.getByTestId('interval-skip')).toBeEnabled();
+      expect(await layout()).toEqual(initial);
+      await page.goto(relay.url + '/console/?demo=intervalSilent');
+      await page.clock.runFor(350);
+      await expect(song).toContainText('Silenci');
+      expect(await layout()).toEqual(initial);
     }
   } finally {
     await relay.stop();

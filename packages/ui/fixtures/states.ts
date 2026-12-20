@@ -1212,10 +1212,15 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const back = withFlow(s, { status: 'hold', autoAtMs: null, hold: { sinceMs: now + 5500, reason: 'pause', holdMusic: false, ducked: true } });
     return { state: s, events: [{ afterMs: 1500, event: { ...paused, seq: 2 } }, { afterMs: 5500, event: { ...back, seq: 3 } }] };
   },
-  /** Between selecting a playlist and its first track report. */
+  /** Hold the handover long enough to inspect what presenters see between track reports. */
   intervalLoading: (now) => {
-    const s = FIXTURES.interval(now).state;
-    return { state: { ...s, intervalMusic: { set: 'pausa', track: null } } };
+    const state = FIXTURES.interval(now).state as FullState;
+    const loading = withFlow(state, { intervalMusic: { set: 'pausa', track: null } });
+    const ready = FIXTURES.intervalPausa(now).state as FullState;
+    return { state, events: [
+      { afterMs: 1000, event: later(loading, 2, now + 1000) },
+      { afterMs: 2000, event: later(ready, 3, now + 2000) },
+    ] };
   },
   intervalSilent: (now) => {
     const s = FIXTURES.interval(now).state as FullState;

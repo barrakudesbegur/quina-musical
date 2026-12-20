@@ -4,6 +4,7 @@
   A throw temporarily covers the playing track and hides the transport. Keep the artwork and controls stationary.
 -->
 <script lang="ts">
+  import type { IntervalTrackInfo, ShowScene } from '@quina/protocol';
   import CelebrationMusic from './CelebrationMusic.svelte';
   import { songTitleOf } from '../logic/show-data.ts';
   import { fade } from 'svelte/transition';
@@ -61,12 +62,27 @@
     { id: 'local', label: 'Local' },
     { id: 'spotify', label: 'Spotify', disabled: !!playingThrow },
   ]);
+  // The engine reports a playlist change before the new title arrives. Keep the outgoing
+  // artwork and metadata together, but let only the live track enable Previous and Next.
+  const local = $derived(!!music && !selected && !playingThrow && !win);
+  let outgoing = $state.raw<{ scene: ShowScene; track: IntervalTrackInfo } | null>(null);
+  $effect(() => {
+    if (!local) outgoing = null;
+    else if (track) outgoing = { scene, track };
+    else {
+      // A stalled load must not leave the previous song on screen indefinitely.
+      const timeout = setTimeout(() => outgoing = null, 2000);
+      return () => clearTimeout(timeout);
+    }
+  });
+  const displayed = $derived(track ?? (local && outgoing?.scene === scene ? outgoing.track : null));
+
   /** The picture on show, and what it belongs to: a new one crossfades in (music-cover-swap). */
   const cover = $derived(
     playingThrow
       ? { key: `throw:${playingThrow.song}`, src: playingThrow.cover }
       : win ? { key: `win:${songId ?? winTitle}`, src: win.track?.cover ?? null }
-      : { key: track ? `track:${track.sinceMs}` : 'none', src: track?.cover ?? null },
+      : { key: displayed ? `track:${displayed.sinceMs}` : 'none', src: displayed?.cover ?? null },
   );
 
   /** ⏮ or ⏭ pressed: which, the track it leaves (its start) and when; busy until another takes over. */
@@ -133,10 +149,10 @@
           {#if winArtist}<p class="now-playing__artist interval-music__line">{winArtist}</p>{/if}
         {:else}
           <p class="now-playing__name interval-music__line" aria-busy={!stopped && !track}>
-            {#if stopped}{S.intervalMusic.silent}{:else if track}{track.title}{:else}<span class="music-loading">{S.intervalMusic.waiting}</span>{/if}
+            {stopped ? S.intervalMusic.silent : displayed?.title ?? ''}
           </p>
           <div class="music-byline">
-            <p class="now-playing__artist interval-music__line">{track?.artist ?? ''}</p>
+            <p class="now-playing__artist interval-music__line">{displayed?.artist ?? ''}</p>
             {#if background}
               <span class="music-status interval-music__line">{S.intervalMusic.backgroundPlaying}</span>
             {/if}
@@ -151,8 +167,6 @@
             <SegmentedControl size="xs" label="Font de música" options={choices} disabled={!player.controllable}
               value={player.switching || sp?.phase !== 'local' ? 'spotify' : 'local'}
               onchange={(id) => player.request(id === 'spotify' ? 'play' : 'local')} />
-          {:else if controllable && canSilence && !playingThrow}
-            <span class="music-hint"><Icon name="speaker-mute" />{S.intervalMusic.hint}</span>
           {/if}
           <div class="interval-music__steps">
             {#if selected}
@@ -211,17 +225,10 @@
   .sp-preview > span { display: flex; min-width: 0; align-items: center; gap: 6px; }
   .sp-preview :global(.cover) { width: 20px; height: 20px; border-width: 1px; border-radius: 3px; }
   .sp-preview:hover { color: var(--color-title); }
-  .music-hint, .music-status {
+  .music-status {
     font-size: var(--text-sm);
     font-weight: 800;
     color: var(--color-title);
-  }
-  .music-hint {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-1);
-    min-height: var(--music-control);
   }
   @container (inline-size < 26rem) {
     .sp-current { grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 8px; }
@@ -274,13 +281,7 @@
   }
 
   /* Keep the same two lines while a playlist loads, even without artist metadata. */
-  .music-loading {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    font-weight: 800;
-    vertical-align: middle;
-  }
-
+  .interval-music__song > .now-playing__name,
   .music-byline .now-playing__artist {
     min-block-size: 1lh;
     min-inline-size: 0;

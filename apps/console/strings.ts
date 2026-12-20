@@ -614,7 +614,6 @@ export const S = {
   intervalMusic: {
     title: CA.nowPlaying,
     sets: { breaks: 'Música del descans', pausa: 'Música de fons', end: 'Música del final' } satisfies Record<MusicSet, string>,
-    waiting: 'Carregant…',
     /** ⏮ and ⏭, icons only (5 Dec 2026): their names, spoken and as the pointer's tooltip. */
     back: 'Cançó anterior',
     skip: 'Cançó següent',
@@ -629,7 +628,6 @@ export const S = {
     spotifyStopped: 'Spotify en pausa',
     silence: 'Silenci absolut',
     silent: 'Silenci',
-    hint: 'Mantén per silenciar',
     hold: 'Mantén premut 1,5 segons per silenciar-ho tot. Llisca fora del botó per cancel·lar.',
   },
 
