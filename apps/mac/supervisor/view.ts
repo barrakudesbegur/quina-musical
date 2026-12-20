@@ -1080,6 +1080,7 @@ function settings(w: World, s: AppStateName): AppSettings {
   return {
     toggles: [
       { id: 'laptopOnly', title: t.laptopOnly, value: w.settings.laptopOnly, enabled: true },
+      { id: 'openConsoleAtStart', title: t.openConsole, value: w.settings.openConsoleAtStart, enabled: true },
       { id: 'openScreensAtStart', title: t.openScreens, value: w.settings.openScreensAtStart, enabled: true },
       { id: 'openAtLogin', title: t.openAtLogin, value: w.settings.openAtLogin, enabled: true },
     ],

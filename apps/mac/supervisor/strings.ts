@@ -682,10 +682,11 @@ export const T = {
 
   // ---- Configuració (§2.9) ---------------------------------------------------------------------------------------
   settings: {
-    laptopOnly: 'Sense tauleta: la consola en aquest portàtil',
+    laptopOnly: 'Sense tauleta',
+    openConsole: 'Obre la consola quan s’engega el show',
     openScreens: 'Obre les pantalles locals en engegar',
     openAtLogin: "Obre l'app en iniciar la sessió",
-    footerStopped: "Sense tauleta, l'engegada també obre la consola en aquest portàtil i les comprovacions no la demanen.",
+    footerStopped: 'Amb «Sense tauleta», les comprovacions demanen que la consola estigui oberta en aquest portàtil.',
     footerRunning: 'El mode proves només es canvia amb el show aturat.',
     testMode: 'Mode proves',
     testModeFooter: "Per assajar a casa: la consola diu «Proves». Només amb el show aturat; es desactiva cada cop que s'obre l'app. Mai la nit.",

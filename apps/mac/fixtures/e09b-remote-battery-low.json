@@ -1985,8 +1985,14 @@
       "toggles": [
         {
           "id": "laptopOnly",
-          "title": "Sense tauleta: la consola en aquest portàtil",
+          "title": "Sense tauleta",
           "value": false,
+          "enabled": true
+        },
+        {
+          "id": "openConsoleAtStart",
+          "title": "Obre la consola quan s’engega el show",
+          "value": true,
           "enabled": true
         },
         {

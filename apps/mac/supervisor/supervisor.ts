@@ -38,7 +38,7 @@ import { LINK_SILENT_MS, audioClock, failures, kindWord, levelFromDb, stateName,
 import { nodeHid, type HidBackend } from './wii/hid.ts';
 import { SupervisorRemote } from './wii/remote.ts';
 import {
-  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, consoleCounts, isSetUp, nightRepertoire, outputs, readCloudGames, readCloudStats, readCurrentGame, stepToRun, toUpload,
+  APP_STEPS, OUTPUT_DEVICE, OUTPUT_NONE, START_STEPS, STOP_STEPS, chosenOutput, isSetUp, nightRepertoire, outputs, readCloudGames, readCloudStats, readCurrentGame, stepToRun, toUpload,
   type LastGame, type Life, type SetupFacts, type StartFailure, type StartStepId, type StepRun, type World,
 } from './world.ts';
 
@@ -254,7 +254,6 @@ export class Supervisor {
   private showFailures = 0;
   /** Pending while the last restart hasn't worked yet (armStable); null once it has (or with no restart). */
   private stableTimer: NodeJS.Timeout | null = null;
-  private consoleTimer?: NodeJS.Timeout;
   /** The running show's watchdogs (show-watch.ts), from its adoption: its silence and its audio clock's stall; `hung`
    * once it is being stopped for either. */
   private watched: { show: ShowProcess; watch: ShowWatch; stall: StallWatch; hung: boolean } | null = null;
@@ -423,7 +422,6 @@ export class Supervisor {
    */
   async shutdown(reason: 'quit' | 'idle' | 'replaced'): Promise<void> {
     this.closed = true;
-    clearTimeout(this.consoleTimer);
     this.record({ kind: 'app.stopped', reason, life: this.world.life.kind });
     this.server?.broadcast({ type: 'bye', reason });
     // A setup step runs in its own process group: it goes with the supervisor (it resumes from its button).
@@ -972,6 +970,7 @@ export class Supervisor {
         this.changed();
         return done;
       case 'laptopOnly':
+      case 'openConsoleAtStart':
       case 'openScreensAtStart':
       case 'openAtLogin':
         if (typeof c.value !== 'boolean') return refuse(T.ack.badValue);
@@ -1167,8 +1166,9 @@ export class Supervisor {
         });
       }
     }
-    if (which.includes('console')) clearTimeout(this.consoleTimer);
-    if (which.includes('console')) add.push({ id: 'console', kind: 'console', title: T.windows.console, url: `http://localhost:${port}/console/`, displayId: null, fullScreen: false });
+    if (which.includes('console') && !this.world.windows.some((w) => w.id === 'console')) {
+      add.push({ id: 'console', kind: 'console', title: T.windows.console, url: `http://localhost:${port}/console/`, displayId: null, fullScreen: false });
+    }
     this.world.windows = [...this.world.windows.filter((w) => !add.some((a) => a.id === w.id)), ...add];
     this.changed();
   }
@@ -1443,9 +1443,6 @@ export class Supervisor {
     // Cancelled while the show started: it goes too.
     if (!live()) return void this.stopProcesses();
     if (up !== 'up') return this.failStart('show', up);
-    // A LAN console can take up to 5 s to reconnect. Count the rest of
-    // startup towards that interval, without delaying audio or preflight.
-    const consoleCheckAt = Date.now() + 5500;
     this.setStep('show', 'done');
 
     // The output the show opened: the chosen device listed (or the system's), else the start stops here (E7's words).
@@ -1491,7 +1488,6 @@ export class Supervisor {
     this.awake = null;
     // «En marxa fa …» counts from the show's own start, as a supervisor that reattaches to it reads it (D374).
     this.setLife({ kind: 'running', sinceMs: this.show?.ready?.startedAtMs ?? Date.now() }, { why: 'started' });
-    if (!open.includes('console')) this.ensureStartupConsole(consoleCheckAt);
     if (game === 'code' && this.run.code) void this.applyResumeCode(this.run.code);
   }
 
@@ -1583,26 +1579,11 @@ export class Supervisor {
     return true;
   }
 
-  /** Once per successful start. Never reopen a closed console during a show. */
-  private ensureStartupConsole(checkAt: number): void {
-    const show = this.show;
-    const needed = () => {
-      const { local, online } = consoleCounts(this.world.show);
-      return !this.closed && this.show === show && this.world.life.kind === 'running' &&
-        !this.world.windows.some(w => w.kind === 'console') && !local && !online;
-    };
-    if (!needed()) return;
-    clearTimeout(this.consoleTimer);
-    this.consoleTimer = setTimeout(() => {
-      if (needed()) this.openWindows(['console']);
-    }, Math.max(0, checkAt - Date.now())).unref();
-  }
-
-  /** The windows a start opens: the local screens (a setting), and the Console on this laptop «Sense tauleta». */
+  /** Startup preferences apply only to windows managed by this app. */
   private windowsAtStart(): ('screens' | 'console')[] {
     const open: ('screens' | 'console')[] = [];
     if (this.world.settings.openScreensAtStart) open.push('screens');
-    if (this.world.settings.laptopOnly) open.push('console');
+    if (this.world.settings.openConsoleAtStart) open.push('console');
     return open;
   }
 
@@ -2081,7 +2062,6 @@ export class Supervisor {
 
   /** Everything a start started, gone (a cancel, a quit while starting). */
   private async stopProcesses(): Promise<void> {
-    clearTimeout(this.consoleTimer);
     const show = this.show;
     const link = this.link;
     this.show = null;

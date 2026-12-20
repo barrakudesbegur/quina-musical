@@ -44,6 +44,7 @@ At home, with good internet, on the show laptop and on the spare:
    - **Configuració** (the window's last pane, or ⌘,) → switch on **Mode proves**. The console then has a «Proves» section, to jump to any round.
    - So → **Sortida**: choose the mixing desk's output, not the laptop's speakers.
    - With the show stopped, click **Opcions…** beside **Engegar el show**. If only the start button appears, it opens the choices itself. Choose **Partida nova** → **Engegar**. The disco-ball icon in the Mac menu bar also offers **Engegar amb opcions…**.
+   - The app opens one console window on the laptop by default, even with other consoles connected. To skip it, turn off **Configuració → Obre la consola quan s’engega el show**.
    - Before starting, the console’s **Guió de la nit** button opens the welcome script. **Llançament** is available during breaks.
    - Anyone who opens the player app now follows this test. For a private rehearsal, keep the laptop off the internet and use the local console.
    - Hold **Parlem** or **Anunci** to pause. During an intro, hold **Pausa**. The button changes to **Acaba la pausa** and shows the elapsed time. Tap it to resume.
@@ -128,7 +129,7 @@ At the start (18:00): the console's big button, **Començar la nit**. The Wii re
 
 If the presenters don't want the tablet, or it fails, the tech drives the show from the laptop and the presenters advance with the Wii remote or by hand.
 
-1. Open the console on the laptop: the app's menu → **Obre la consola en aquest portàtil**. To have it open at every start, and the checks not ask for a tablet, switch on **Sense tauleta: la consola en aquest portàtil** in **Configuració** (the window's last pane, or ⌘,).
+1. Switch on **Configuració → Sense tauleta** for the laptop-only checks. If the console is closed, use the app's menu → **Obre la consola en aquest portàtil**.
 2. The projector must be a separate screen. If it copies the laptop's, everyone sees the next song.
 3. The laptop's keys:
    - **⏭** (F9) does what the Wii remote's A does: usually «Següent». **⏯** (F8) is «Parlem», and again to go on. Both work with any window in front.

@@ -160,6 +160,7 @@ export type AppChecklistId = (typeof APP_CHECKLIST)[number];
 /** A setting changed in the Configuració pane. `repertoire` and `testMode` only while the show is stopped. */
 export type AppSettingChange =
   | { key: 'laptopOnly'; value: boolean }
+  | { key: 'openConsoleAtStart'; value: boolean }
   | { key: 'openScreensAtStart'; value: boolean }
   | { key: 'openAtLogin'; value: boolean }
   | { key: 'testMode'; value: boolean };
@@ -665,7 +666,7 @@ export type AppMenuEntry =
 
 /** A switch: flipping it sends `{cmd: 'setSetting', key: id, value: <the new value>}`. */
 export interface AppToggle {
-  id: 'laptopOnly' | 'openScreensAtStart' | 'openAtLogin' | 'testMode';
+  id: AppSettingChange['key'];
   title: string;
   value: boolean;
   enabled: boolean;

@@ -14,9 +14,18 @@ test('no file: the defaults (one local screen at 12 m, port 5174, the local scre
   assert.deepEqual(s, defaultSettings());
   assert.equal(s.port, 5174);
   assert.deepEqual(s.screens, [{ n: 1, name: 'Projector 1', where: 'local', displayId: null, preset: null, lagMs: 0, distanceM: 12 }]);
+  assert.equal(s.openConsoleAtStart, true);
   assert.equal(s.openScreensAtStart, true);
   assert.equal(s.laptopOnly, false);
   assert.deepEqual(s.checklist, [], '«Preparació» starts unticked');
+});
+
+test('existing settings default to opening the console independently of the other windows', () => {
+  for (const laptopOnly of [true, false]) {
+    const old = { laptopOnly, openScreensAtStart: false };
+    assert.equal(parseSettings(old).openConsoleAtStart, true);
+    assert.equal(parseSettings({ ...old, openConsoleAtStart: 'no' }).openConsoleAtStart, true);
+  }
 });
 
 test('saved and read back, private to this user; the test mode is never kept (D356)', () => {

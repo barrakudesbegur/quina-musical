@@ -1695,8 +1695,14 @@
       "toggles": [
         {
           "id": "laptopOnly",
-          "title": "Sense tauleta: la consola en aquest portàtil",
+          "title": "Sense tauleta",
           "value": false,
+          "enabled": true
+        },
+        {
+          "id": "openConsoleAtStart",
+          "title": "Obre la consola quan s’engega el show",
+          "value": true,
           "enabled": true
         },
         {
@@ -1712,7 +1718,7 @@
           "enabled": true
         }
       ],
-      "footer": "Sense tauleta, l'engegada també obre la consola en aquest portàtil i les comprovacions no la demanen.",
+      "footer": "Amb «Sense tauleta», les comprovacions demanen que la consola estigui oberta en aquest portàtil.",
       "testMode": {
         "toggle": {
           "id": "testMode",
