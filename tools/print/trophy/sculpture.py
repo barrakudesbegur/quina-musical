@@ -4,14 +4,15 @@ import itertools
 
 import numpy as np
 from manifold3d import CrossSection, Manifold, Mesh
-from shapely import Polygon, affinity, get_parts, orient_polygons, union_all
+from scipy.interpolate import CubicSpline
+from shapely import LineString, affinity, get_parts, orient_polygons, union_all
 from skimage.measure import marching_cubes
 
 import artwork
 
-BASE = 8.2
+BASE = 10.6
 R = 19.2
-CENTRE = 57.6
+CENTRE = 61.2
 ANGLES = (0, 120, 240)
 
 
@@ -30,71 +31,67 @@ def lathe(profile):
 
 
 def base():
-    blank = lathe(
-        [
-            (0, 0),
-            (25.35, 0),
-            (26, 0.65),
-            (26, 7.2),
-            (25.85, 7.7),
-            (25.35, 8.1),
-            (24.8, BASE),
-            (0, BASE),
-        ]
-    )
-    # SVG +Y points down. Viewed from underneath, +Y points down too.
-    art = artwork.logo()
-    stamp = sum_parts(
-        [
-            solid(art.buffer(-0.185 * j).simplify(0.03), 0.30 + 0.16 * j).translate(
-                (0, 0, -0.1)
-            )
-            for j in range(6)
-        ]
-    )
-
-    # Each phrase is centred under a dancer. Read clockwise around the rim.
-    def engraving(label):
-        phrase = artwork.text(label, 4.9, 1.35 if label == "BEGUR" else 0.78)
-        centre = phrase.bounds[2] / 2
-        phrase = affinity.translate(phrase, -centre, 0)
-        if label == "BEGUR":
-            sparkle = Polygon(
-                [
-                    (0, 2.1),
-                    (0.62, 0.62),
-                    (2.1, 0),
-                    (0.62, -0.62),
-                    (0, -2.1),
-                    (-0.62, -0.62),
-                    (-2.1, 0),
-                    (-0.62, 0.62),
-                ]
-            )
-            phrase = union_all(
-                [
-                    phrase,
-                    affinity.translate(sparkle, -16, 2.45),
-                    affinity.translate(sparkle, 16, 2.45),
-                ]
-            )
-        return solid(phrase.simplify(0.02), 0.94).warp_batch(wrap)
+    # A record on a stepped turntable. The concentric runout grooves stay
+    # outside the feet, so the entire record finishes in the base colour.
+    profile = [
+        (0, 0),
+        (28.4, 0),
+        (29, 0.6),
+        (29, 1.3),
+        (28.7, 1.65),
+        (27.5, 2.1),
+        (27.5, 8.94),
+        (28.05, 9.52),
+        (28.05, 9.92),
+        (27.72, 10.31),
+        (27, BASE),
+    ]
+    for r in (26.46, 25.35):
+        profile.extend(
+            [
+                (r + 0.38, BASE),
+                (r + 0.17, BASE - 0.32),
+                (r - 0.17, BASE - 0.32),
+                (r - 0.38, BASE),
+            ]
+        )
+    blank = lathe(profile + [(0, BASE)])
+    stamp = solid(artwork.logo(), 0.62).translate((0, 0, -0.1))
 
     def wrap(p):
         x, y, h = p.T
-        a = x / 26
-        return np.column_stack(
-            ((25.26 + h) * np.sin(a), -(25.26 + h) * np.cos(a), y + 1.47)
-        )
+        y = np.where(y < 3.51, 3.51 + (y - 3.51) * 0.65, y)
+        a = x / 27.5
+        return np.column_stack(((26.96 + h) * np.sin(a), -(26.96 + h) * np.cos(a), y))
 
     labels = ("QUINA MUSICAL", "BARRAKUDES", "BEGUR")
-    cutter = sum_parts(
-        [
-            engraving(label).rotate((0, 0, a))
-            for label, a in zip(labels, ANGLES, strict=True)
-        ]
-    )
-    return blank - stamp - cutter
+    cuts = []
+    for label, angle in zip(labels, ANGLES, strict=True):
+        phrase = artwork.text(label, 4.55, 1.22)
+        phrase = affinity.scale(phrase, 0.81, 1, origin=(0, 0))
+        centre = phrase.bounds[2] / 2
+        # The Q drops below the baseline. Allow room above the lower lip.
+        baseline = 3.62
+        art = [affinity.translate(phrase, -centre, baseline)]
+        # Vary the equaliser between words, leaving space for the seam.
+        extent = np.pi * 27.5 / 3
+        for sign in (-1, 1):
+            for i, height in enumerate(
+                (1.7, 3.8, 2.7, 4.5, 2.25, 3.1, 1.5, 2.95, 4, 1.7)
+            ):
+                x = extent - 1.08 - 1.81 * i
+                if x < centre + 1.57:
+                    break
+                bar = LineString(
+                    [
+                        (sign * x, 5.55 - height / 2 + 0.5),
+                        (sign * x, 5.55 + height / 2 - 0.5),
+                    ]
+                )
+                art.append(bar.buffer(0.5))
+        flat = union_all(art).simplify(0.012)
+        cuts.append(solid(flat, 0.82).warp_batch(wrap).rotate((0, 0, angle)))
+    return blank - stamp - sum_parts(cuts)
 
 
 def field_mesh(values, origin, step, tolerance, warp=None):
@@ -114,69 +111,119 @@ def blend(a, b, k):
 
 
 def nino():
-    """Soft union of tapered limbs. Local depth d grows towards the viewer."""
-    step = 0.20
-    origin = (-16, -18, 3)
-    x, y, z = [a.astype("f") for a in np.ogrid[-16:16:step, -18:4:step, 3:51:step]]
+    """Swept cubic centrelines in (lateral, outward, height, radius) mm."""
+    step = 0.19
+    origin = (-19, -27, 6)
+    x, y, z = [a.astype("f") for a in np.ogrid[-19:19:step, -27:4:step, 6:55:step]]
     d = -y
 
     def stroke(nodes):
-        result = np.inf
-        for (u, v, w, r), (U, V, W, s) in itertools.pairwise(nodes):
+        # Sample only a narrow band near each section. Keep the joins tangent
+        # through wrists, shoulders and ankles, without a bead at each knot.
+        curve = CubicSpline(np.arange(len(nodes)), nodes, bc_type="natural")
+        samples = curve(np.linspace(0, len(nodes) - 1, 12 * (len(nodes) - 1) + 1))
+        field = np.full((x.size, y.size, z.size), 50, dtype="f")
+        for (u, v, w, r), (U, V, W, s) in itertools.pairwise(samples):
+            margin = max(r, s) + 3.6
+            spans = [
+                slice(
+                    max(0, int((a - margin - start) / step)),
+                    int((a + margin - start) / step) + 1,
+                )
+                for a, start in zip((u, -v, w), origin, strict=True)
+            ]
+            X, Y, Z = x[spans[0]] - u, d[:, spans[1]] - v, z[:, :, spans[2]] - w
             dx, dy, dz = U - u, V - v, W - w
             t = np.clip(
-                ((x - u) * dx + (d - v) * dy + (z - w) * dz)
-                / (dx * dx + dy * dy + dz * dz),
-                0,
-                1,
+                (X * dx + Y * dy + Z * dz) / (dx * dx + dy * dy + dz * dz), 0, 1
             )
-            dist = np.sqrt(
-                (x - u - t * dx) ** 2 + (d - v - t * dy) ** 2 + (z - w - t * dz) ** 2
+            dist = (
+                np.sqrt((X - t * dx) ** 2 + (Y - t * dy) ** 2 + (Z - t * dz) ** 2)
+                - r
+                - t * (s - r)
             )
-            result = blend(result, dist - r - t * (s - r), 0.55)
-        return result
+            target = field[tuple(spans)]
+            np.minimum(target, dist, out=target)
+        return field
 
     body = stroke(
-        [(-0.6, 7, 18, 4.35), (0.5, 6.6, 23, 3.8), (0, 6, 26, 4.4), (0.45, 6, 32, 3.1)]
+        [
+            (-0.35, 14.7, 25.75, 5.25),
+            (0.20, 15.7, 29.2, 4.7),
+            (0.35, 16.05, 31.7, 4.17),
+            (0.20, 16.6, 34.6, 2.92),
+            (0.08, 16.9, 37.4, 3.09),
+        ]
     )
-    for leg in [
-        [(-8.8, 11.8, 8.4, 3.24), (-5.65, 10, 13, 2.85), (-1.7, 7, 18, 3.35)],
-        [(7.7, 11, 8.4, 3.15), (5.5, 10, 14, 2.85), (1.2, 7, 18, 3.4)],
-    ]:
-        body = blend(body, stroke(leg), 2.5)
-    for sign in (-1, 1):
-        arm = stroke(
+    for side in (-1, 1):
+        leg = stroke(
             [
-                (sign * 2.2, 6.5, 25, 3.15),
-                (sign * 7.65, 8.6, 31, 2.45),
-                (sign * 11.25, 8.9, 36.7, 2.34),
-                (sign * 11.56, 9.3, 41, 2.42),
-                (sign * 10.65, 9.4, 45.9, 2.55),
+                (side * 2.35, 14.8, 25.55, 3.86),
+                (side * 5.28, 16.5, 22.7, 3.72),
+                (side * 7.37, 18.65, 19.68, 3.49),
+                (side * 8.45, 17.1, 16.35, 3.15),
+                (side * 9.52, 16.35, 13.3, 3.22),
             ]
         )
-        body = blend(body, arm, 1.9)
+        toe = (
+            np.sqrt(
+                ((x - side * 10.54) * 0.90) ** 2
+                + ((d - 17.4) * 0.83) ** 2
+                + ((z - 10.56) * 1.34) ** 2
+            )
+            - 3.73
+        )
+        body = blend(body, blend(leg, toe, 1.8), 3.4)
+        arm = stroke(
+            [
+                (side * 2.55, 14.95, 28.8, 2.98),
+                (side * 7.92, 13.1, 33.85, 2.68),
+                (side * 10.42, 12.85, 40.6, 2.76),
+                (side * 12.14, 13.05, 46.6, 2.85),
+                (side * 12.83, 13.72, 50.9, 2.8),
+            ]
+        )
+        body = blend(body, arm, 1.95)
 
-    # Broad tilted crown narrowing to the neck, and paired uneven ring eyes.
-    h = (z - 35.85 - 0.105 * x) / 6.45
-    width = 6.62 + 1.1 * np.clip(h, -1, 1)
-    lateral = (x - 0.45 * h) / width
-    head = (np.sqrt(lateral**2 + ((d - 5.45) / 5.75) ** 2 + abs(h) ** 2.75) - 1) * 5.75
-    body = blend(body, head, 2.2)
-    for u, w in [(-2.01, 36.1), (1.98, 36.84)]:
-        radius = np.sqrt((x - u) ** 2 + ((z - w) * 0.94) ** 2)
-        groove = np.sqrt((radius - 1.48) ** 2 + ((d - 10.95) * 0.65) ** 2) - 0.67
-        body = -blend(-body, groove, 0.17)
-    return field_mesh(body, origin, step, 0.032).trim_by_plane((0, 0, 1), BASE - 0.12)
+    # The backs grow together into a three-way arch under the ornament.
+    arch = stroke(
+        [
+            (0, 14.4, 26.8, 3.85),
+            (0, 10.6, 31.7, 3.55),
+            (0, 6.1, 37.5, 3.9),
+            (0, 3.4, 42, 4.8),
+        ]
+    )
+    body = blend(body, arch, 2.7)
+
+    # A wide, soft triangular head with a shallow domed crown and a narrow chin.
+    h = (z - 41.66 - 0.032 * x) / 5.78
+    width = 7.45 + 1.54 * np.clip(h, -1, 1)
+    lateral = (x - 0.31 * h) / width
+    head = (
+        np.sqrt(
+            abs(lateral) ** 2.32 + ((d - 17.1 + 0.55 * h) / 5.84) ** 2 + abs(h) ** 2.55
+        )
+        - 1
+    ) * 6.25
+    body = blend(body, head, 0.89)
+    for u, w in [(-2.17, 41.38), (2.17, 41.68)]:
+        radius = np.sqrt((x - u) ** 2 + ((z - w) * 0.99) ** 2)
+        groove = (
+            np.sqrt((radius - 1.59) ** 2 + ((d - 22.51 + 0.55 * h) * 0.52) ** 2) - 0.70
+        )
+        body = -blend(-body, groove, 0.24)
+    return field_mesh(body, origin, step, 0.013).trim_by_plane((0, 0, 1), BASE - 0.12)
 
 
 def ball():
-    """One continuous tiled surface. Repeat five tile columns per dancer."""
-    n = 450
+    """One continuous tiled surface. Repeat four tile columns per dancer."""
+    n = 504
     lon, lat = np.meshgrid(np.arange(n) * 2 * np.pi / n, np.linspace(-0.79, 1.39, 163))
-    u = lon * 15 / (2 * np.pi)
-    v = lat / 0.385
-    # Reserve three columns by two rows for each mark.
-    col = (u + 2.5) % 5 - 2.5
+    u = lon * 12 / (2 * np.pi)
+    v = lat / 0.489
+    # Reserve two columns by two rows for each mark.
+    col = (u + 2) % 4 - 2
 
     def smooth(t):
         t = np.clip(t, 0, 1)
@@ -185,20 +232,38 @@ def ball():
     def tile(t):
         return smooth((0.5 - np.abs(t - np.round(t)) - 0.046) / 0.082)
 
-    grid = tile(u) * tile(v - 0.5)
-    patch = (abs(col) < 1.5) & (abs(v) < 1)
+    grid = tile(u - 0.5) * tile(v - 0.5)
+    patch = (abs(col) < 1) & (abs(v) < 1)
     # Round off the shoulders of the tiles near the bottom and at the cap.
     radius = R + np.where(
         patch,
         0,
-        0.83 * grid * smooth((lat + 0.91) / 0.52) * smooth((1.37 - lat) / 0.23),
+        0.9 * grid * smooth((lat + 0.91) / 0.52) * smooth((1.37 - lat) / 0.23),
     )
+    # Round the four corners of each raised number field in angular space.
+    qx = abs(col) - 0.78
+    qy = abs(v) - 0.80
+    edge = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(
+        np.maximum(qx, qy), 0
+    )
+    radius += 0.52 * smooth((0.18 - edge) / 0.105)
     # Convex glints lie on top of the mirror tiles, between the numerals.
-    for a, b in [(-1, 1.5), (2, 0.5)]:
-        dx = abs(col - a) * 0.86
-        dz = abs(v - b)
-        distance = (dx**0.58 + dz**0.58) ** (1 / 0.58)
-        glint = 1.89 * smooth((0.94 - distance) / 0.46)
+    for a, b, size, tilt in [
+        (-0.61, 1.39, 0.9, -0.15),
+        (1.52, 0.17, 0.55, 0.21),
+        (4.69, 1.44, 0.78, 0.28),
+        (6.27, -0.26, 0.73, -0.24),
+        (7.51, 1.44, 0.78, 0.05),
+        (9.46, 0.63, 0.94, -0.1),
+    ]:
+        dx = ((u - a + 6) % 12 - 6) * np.cos(b * 0.489)
+        dz = v - b
+        X = dx * np.cos(tilt) + dz * np.sin(tilt)
+        Z = dz * np.cos(tilt) - dx * np.sin(tilt)
+        distance = (np.hypot(X, 0.007) ** 0.57 + np.hypot(Z, 0.007) ** 0.57) ** (
+            1 / 0.57
+        )
+        glint = 1.98 * smooth((0.76 - distance / size) / 0.37)
         radius = np.maximum(radius, R + glint)
     verts = np.stack(
         [
@@ -237,8 +302,8 @@ def ball():
         ]
     )
     rib = Manifold.cylinder(2.85, 0.56, quality=16).translate((4.8, 0, 74.18))
-    # Sloping seat grows out of the three heads, with no free flat ledge.
-    hub = Manifold.cylinder(9.2, 2.0, 13.63, quality=150).translate((0, 0, 35))
+    # The three arches meet below the ball and support its tapered underside.
+    hub = lathe([(0, 41.25), (5.2, 41.25), (13.84, 47.68), (0, 47.68)])
     return (
         globe
         + hub
@@ -264,7 +329,7 @@ def round_mark(name):
     mask = contains_xy(artwork.mark(name), x[:, :, 0], z[:, :, 0])
     distance = step * (distance_transform_edt(~mask) - distance_transform_edt(mask))
     field = np.maximum(
-        np.maximum(h - 1.28, -0.48 - h), distance[:, :, None] + 0.75 * (h - 0.55)
+        np.maximum(h - 1.72, -0.48 - h), distance[:, :, None] + 0.74 * (h - 1.04)
     )
 
     def wrap(p):

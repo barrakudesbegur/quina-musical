@@ -11,6 +11,32 @@ from make import NAMES
 from sculpture import BASE
 
 
+def as_solid(mesh):
+    return Manifold(Mesh(mesh.vertices.astype("f"), mesh.faces.astype("I")))
+
+
+def check_sculpture(out):
+    """The central arch should never conceal a disconnected hand."""
+    parts = out / "Parts"
+    ball = as_solid(trimesh.load_mesh(parts / "Bola.stl"))
+    for i in range(1, 4):
+        figure = as_solid(trimesh.load_mesh(parts / f"Nino-{i}.stl"))
+        contacts = (figure ^ ball).decompose()
+        # The arch lands below the disco tiles, the two hands on the tiles.
+        hands = [p for p in contacts if p.bounding_box()[2] > 48]
+        if len(hands) != 2 or min(p.volume() for p in hands) < 1:
+            raise ValueError(f"Check both arm ends on Nino-{i}")
+    base = as_solid(trimesh.load_mesh(parts / "Base.stl"))
+    # Allow for the sloped outer edge by sampling just the logo region.
+    inside = Manifold.cylinder(0.6, 26, quality=120)
+    stamp = inside - base
+    if (
+        stamp.is_empty()
+        or abs(stamp.slice(0.1).area() - stamp.slice(0.48).area()) > 0.01
+    ):
+        raise ValueError("Check the straight walls of the logo engraving")
+
+
 def check(out, name):
     group = f"Quina-{name}"
     scene = trimesh.load_scene(out / "Edit" / f"{group}.3mf")
@@ -36,7 +62,7 @@ def check(out, name):
 
     # An island is a whole connected region that starts in mid-air. This
     # complements the slicer's overhang checks but cannot predict sagging.
-    model = Manifold(Mesh(obj.vertices.astype("f"), obj.faces.astype("I")))
+    model = as_solid(obj)
     previous = model.slice(0.1)
     for z in np.arange(0.28, obj.bounds[1, 2], 0.16):
         section = model.slice(z)
@@ -48,5 +74,7 @@ def check(out, name):
 
 
 if __name__ == "__main__":
+    output = Path(sys.argv[1])
+    check_sculpture(output)
     for name in NAMES:
-        check(Path(sys.argv[1]), name)
+        check(output, name)

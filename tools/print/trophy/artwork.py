@@ -6,7 +6,6 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import numpy as np
-import shapely
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
 from shapely import LineString, Polygon, affinity, union_all
@@ -48,32 +47,19 @@ def fit(shape, width, height):
 def logo():
     svg = ElementTree.parse(CARDS / "logo-transparent-negre-rotated.svg")
     paths = [filled(p.attrib["d"]) for p in svg.findall("./{*}g/{*}path")]
-    art = fit(union_all(paths), 43, 43).simplify(0.026)
-    # Give tiny islands inside the lettering, eyes and cup a printable connection.
-    art = union_all(
-        [
-            Polygon(
-                p.exterior, [hole for hole in p.interiors if Polygon(hole).area >= 0.15]
-            )
-            for p in shapely.get_parts(art)
-        ]
-    )
-    ties = [
-        shapely.shortest_line(ring, polygon.exterior).buffer(0.36)
-        for polygon in shapely.get_parts(art)
-        for ring in polygon.interiors
-        if Polygon(ring).area < 16
-    ]
-    return art - union_all(ties)
+    return fit(union_all(paths), 48, 48).simplify(0.015)
 
 
 @cache
-def letters():
-    return TTFont(CARDS / "LondrinaSolid/LondrinaSolid-Regular.ttf")
+def letters(weight):
+    return TTFont(
+        ROOT
+        / f"node_modules/@fontsource/nunito/files/nunito-latin-{weight}-normal.woff"
+    )
 
 
-def text(value, height, tracking):
-    font = letters()
+def text(value, height, tracking, weight=800):
+    font = letters(weight)
     glyphs = font.getGlyphSet()
     scale = height / font["OS/2"].sCapHeight
     cursor = 0
@@ -95,7 +81,7 @@ def text(value, height, tracking):
 
 def mark(name):
     if name.isdigit():
-        return fit(text(name, 13, 1.6), 17, 13.5)
+        return fit(text(name, 13, 1.5, 900), 16.3, 14.6)
     registry = (ROOT / "packages/ui/icons/line.ts").read_text()
     key = {"Especial": "star-solid", "Desgraciat": "sad-face"}[name]
     block = registry.split(f"'{key}': [", 1)[1].split("]", 1)[0]
