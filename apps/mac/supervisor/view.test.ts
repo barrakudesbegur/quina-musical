@@ -246,6 +246,13 @@ describe('S1–S11 (spec §3)', () => {
     assert.equal(anyway.title, 'Atura igualment…');
     assert.deepEqual(anyway.action.do === 'cmd' && anyway.action.cmd, { cmd: 'stop', force: true });
     assert.equal(confirmOf(anyway.action)!.message, 'Queden 12 entrades per pujar al núvol. Es pujaran en tornar a engegar el show.');
+    // The menu bar too: a stop asked from there had no way on but the window (21 Dec, no internet).
+    const item = (x: typeof v) => x.menu.find((e) => e.kind === 'item' && (e.title === 'Aturar el show…' || e.title === 'Atura igualment…'));
+    const menuStop = item(v)!;
+    assert.ok(menuStop.kind === 'item' && menuStop.title === 'Aturar el show…' && !menuStop.enabled, 'while uploads progress: nothing to do');
+    const menuAnyway = item(stuck)!;
+    assert.ok(menuAnyway.kind === 'item' && menuAnyway.enabled && menuAnyway.title === 'Atura igualment…');
+    assert.deepEqual(menuAnyway.action, anyway.action);
   });
 
   test('S11: as S2, with this laptop\'s Game and the start sheet', () => {

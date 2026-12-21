@@ -7,6 +7,7 @@
 // on purpose («Torna a agafar el relleu», a new key, «Torna a engegar») starts again after LINK_RESTART_MS, never counted.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -39,7 +40,7 @@ const WRITE_STATUS = `const writeStatus = () => fs.writeFileSync(${JSON.stringif
  * A scratch repo whose cloud link is `body` (after it has appended its start time to `starts`, with `n` its run's number
  * from 1), a running fake show, and a supervisor reattached to it: the link starts with it.
  */
-async function running(body: string, waits: Partial<SupervisorWaits> = {}) {
+async function running(body: string, waits: Partial<SupervisorWaits> = {}, cloudUrl = 'ws://127.0.0.1:1/ws/show') {
   const s = scratch();
   fs.rmSync(STATUS, { force: true });
   const starts = path.join(s.base, 'starts');
@@ -50,8 +51,8 @@ const n = fs.readFileSync(${JSON.stringify(starts)}, 'utf8').trim().split('\\n')
 ${WRITE_STATUS}
 ${body}
 `);
-  // A cloud that never answers (a closed port): the link only needs one to be named.
-  fs.writeFileSync(path.join(s.repo, 'apps/cloud/.env.link'), 'QUINA_CLOUD_URL=ws://127.0.0.1:1/ws/show\nCF_ACCESS_CLIENT_ID=test.access\nCF_ACCESS_CLIENT_SECRET=test-secret\n');
+  // By default a cloud that never answers (a closed port): the link only needs one to be named.
+  fs.writeFileSync(path.join(s.repo, 'apps/cloud/.env.link'), `QUINA_CLOUD_URL=${cloudUrl}\nCF_ACCESS_CLIENT_ID=test.access\nCF_ACCESS_CLIENT_SECRET=test-secret\n`);
   const startTimes = () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n').map(Number) : []);
 
   const lines: string[] = [];
@@ -241,5 +242,50 @@ setInterval(() => {
   } finally {
     await r.done();
     fs.rmSync(ctl, { recursive: true, force: true });
+  }
+});
+
+test('«Aturar el show» with no internet: no wait for uploads that cannot go, the entries wait in the journal (21 Dec)', { timeout: 60_000 }, async () => {
+  // The night laptop on 21 Dec: the show ran with the cloud unreachable, the link at 85 journalled, 0 in the cloud. The
+  // stop waited for those uploads forever, with «Atura igualment…» only in the window: it looked hung until a quit.
+  const r = await running(`const offline = () => fs.writeFileSync(${JSON.stringify(STATUS)}, JSON.stringify({ updatedAtMs: Date.now(), cloud: 'offline', gameId: 'g-test', journalled: 85, ackSeq: 0, pending: 0, uploader: { kind: 'waiting' } }));
+offline();
+setInterval(offline, 200);`);
+  try {
+    const status = () => (r.world() as unknown as { link: { status: { journalled: number } | null } }).link.status;
+    assert.ok(await until(() => status()?.journalled === 85, 5000), 'the link says 85 to upload, offline');
+    const t0 = Date.now();
+    assert.deepEqual(await r.sup.command({ cmd: 'stop', force: false }), { ok: true, message: null });
+    assert.ok(await until(() => r.world().life.kind === 'stopped', 20_000), `stopped: ${r.world().life.kind}`);
+    assert.ok(Date.now() - t0 < 20_000, 'well before the 30 s of «Atura igualment»');
+    assert.ok(r.lines.includes('stopping with 85 entries not in the cloud (no internet: the link offline, the cloud not answering): they wait in the journal for the next start'), r.lines.join('\n'));
+    assert.equal(r.link(), null, 'the link stopped with the show');
+  } finally {
+    await r.done();
+  }
+});
+
+test('«Aturar el show» while the link only reconnects (the cloud answers): it still waits for the uploads', { timeout: 60_000 }, async () => {
+  // The internet is there: the night's last entries go up before the link stops, or they'd wait for the next start.
+  const cloud = http.createServer((_req, res) => res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}'));
+  await new Promise<void>((resolve) => cloud.listen(0, '127.0.0.1', resolve));
+  const port = (cloud.address() as { port: number }).port;
+  const r = await running(`const connecting = () => fs.writeFileSync(${JSON.stringify(STATUS)}, JSON.stringify({ updatedAtMs: Date.now(), cloud: 'connecting', gameId: 'g-test', journalled: 5, ackSeq: 0, pending: 0, uploader: { kind: 'waiting' } }));
+connecting();
+setInterval(connecting, 200);`, {}, `ws://127.0.0.1:${port}/ws/show`);
+  try {
+    const status = () => (r.world() as unknown as { link: { status: { journalled: number } | null } }).link.status;
+    assert.ok(await until(() => status()?.journalled === 5, 5000), 'the link says 5 to upload, connecting');
+    assert.deepEqual(await r.sup.command({ cmd: 'stop', force: false }), { ok: true, message: null });
+    await sleep(4000);
+    assert.equal(r.world().life.kind, 'stopping', 'waiting for the uploads');
+    assert.equal((r.world() as unknown as { cloud: { downSinceMs: number | null } }).cloud.downSinceMs, null, 'the cloud answers');
+    // «Atura igualment»: the person's choice, as before.
+    assert.deepEqual(await r.sup.command({ cmd: 'stop', force: true }), { ok: true, message: null });
+    assert.ok(await until(() => r.world().life.kind === 'stopped', 20_000), `stopped: ${r.world().life.kind}`);
+    assert.ok(r.lines.includes('stopping with 5 entries not in the cloud («Atura igualment»): they wait in the journal for the next start'), r.lines.join('\n'));
+  } finally {
+    await r.done();
+    cloud.close();
   }
 });

@@ -617,6 +617,12 @@ function stopAlert(s: AppStateName): AppAlert {
     : alert(T.alerts.stop, T.stopMessage, T.alerts.stopConfirm);
 }
 
+/** «Atura igualment…»: the stop without the uploads still waiting, in Estat's header and the menu bar. */
+function stopAnywayAction(w: World): AppAction {
+  const left = w.life.kind === 'stopping' ? w.life.uploads?.left ?? 0 : 0;
+  return cmd({ cmd: 'stop', force: true }, alert(T.alerts.stopAnyway, T.alerts.stopAnywayMessage(left), T.alerts.stopAnywayConfirm));
+}
+
 function quitAlert(s: AppStateName): AppAlert {
   return inRound(s)
     ? alert(T.alerts.quitInRound, T.stopMessage, T.alerts.quitConfirm, { destructive: true, critical: true })
@@ -667,7 +673,7 @@ function estat(w: World, s: AppStateName, banners: AppBanner[], lights: AppLight
     : s === 'startFailed' ? [button(T.common.cancel, cmd({ cmd: 'cancelStart' }))]
     // D633, Q15: the Mac app ends the Game (Admin's «Acabar» moved here); none once the night has ended.
     : running && s !== 'end' ? [button(T.endGameEllipsis, cmd({ cmd: 'endGame' }, alert(T.alerts.endGame, T.alerts.endGameMessage, T.alerts.endGameConfirm, { destructive: true, critical: true })))]
-    : s === 'stoppingStuck' ? [button(T.stopAnywayEllipsis, cmd({ cmd: 'stop', force: true }, alert(T.alerts.stopAnyway, T.alerts.stopAnywayMessage(w.life.kind === 'stopping' ? w.life.uploads?.left ?? 0 : 0), T.alerts.stopAnywayConfirm)))]
+    : s === 'stoppingStuck' ? [button(T.stopAnywayEllipsis, stopAnywayAction(w))]
     : [];
   const since = running && w.life.kind === 'running' ? T.since(w.nowMs - w.life.sinceMs) : null;
   const showLights = !SETUP.includes(s) && !['starting', 'startFailed', 'stopping', 'stoppingStuck'].includes(s);
@@ -1058,7 +1064,10 @@ function menu(w: World, s: AppStateName, shorts: { level: AppLevel; text: string
     { kind: 'item', title: T.menu.openScreens, enabled: running, key: null, action: cmd({ cmd: 'openLocalScreens' }) },
     { kind: 'item', title: T.menu.runChecks, enabled: !busy && !SETUP.includes(s) && !w.preflight.running, key: null, action: cmd({ cmd: 'runChecks' }) },
     { kind: 'separator' },
-    running || stopping
+    // Stuck uploads: «Atura igualment…» here too, or a stop asked from the menu bar waited with no way on but the window.
+    s === 'stoppingStuck'
+      ? { kind: 'item', title: T.stopAnywayEllipsis, enabled: true, key: null, action: stopAnywayAction(w) }
+      : running || stopping
       ? { kind: 'item', title: T.menu.stop, enabled: running, key: null, action: cmd({ cmd: 'stop', force: false }, stopAlert(s)) }
       : { kind: 'item', title: T.menu.start, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: startAction(w) },
     ...(running || stopping ? [] : [{ kind: 'item' as const, title: T.menu.startWithOptions, enabled: s === 'ready' || s === 'readyAfterGame', key: null, action: START_SHEET }]),

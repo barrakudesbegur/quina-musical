@@ -2008,7 +2008,22 @@ export class Supervisor {
   /** S10: the link's uploads first (30 s without progress: «Atura igualment»), then the show, the screens, keep-awake. */
   private async stopShow(force: boolean): Promise<void> {
     this.forceStop = force;
-    const pending = () => (this.link ? toUpload(this.world.link.status) : 0);
+    // No internet: the link can't reach the cloud and the cloud doesn't answer this supervisor either. The wait for its
+    // uploads never ended and looked like a hang (21 Dec, the night laptop). The journal keeps those entries and the link
+    // uploads them at the next start, as «Atura igualment» says, so the stop goes on. A link only reconnecting (the
+    // cloud answers) is still waited for: the night's last entries shouldn't wait a year for the next start.
+    let asked = false;
+    const noInternet = () => {
+      if (this.world.link.status?.cloud === 'online') return false;
+      // A fresh answer, not the last poll's (up to CLOUD_BACKOFF_MAX_MS old): getJson gives up after 5 s.
+      if (!asked) {
+        asked = true;
+        void this.pollCloud();
+      }
+      return this.world.cloud.downSinceMs !== null;
+    };
+    const pending = () => (this.link && !noInternet() ? toUpload(this.world.link.status) : 0);
+    this.pollLink();
     const total = pending();
     let life: Extract<Life, { kind: 'stopping' }> = { kind: 'stopping', sinceMs: Date.now(), steps: { ...steps(STOP_STEPS), uploads: 'running' }, uploads: { left: total, total }, stuck: false };
     const set = (next: Partial<typeof life>) => {
@@ -2028,6 +2043,8 @@ export class Supervisor {
       set({ uploads: { left, total: Math.max(total, left) }, stuck: Date.now() - lastProgress > UPLOADS_STUCK_MS });
       await sleep(500);
     }
+    const left = this.link ? toUpload(this.world.link.status) : 0;
+    if (left > 0) this.log(`stopping with ${left} entries not in the cloud (${this.forceStop ? '«Atura igualment»' : `no internet: the link ${this.world.link.status?.cloud ?? 'silent'}, the cloud not answering`}): they wait in the journal for the next start`);
     await this.link?.stop();
     this.link = null;
     this.linkOff();
