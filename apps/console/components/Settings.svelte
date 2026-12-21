@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { unityVolumes } from '@quina/protocol';
   import type { WarningTarget } from '../logic/warnings.ts';
   import { getAttention } from '../attention.svelte.ts';
   import Reminder from './Reminder.svelte';
@@ -45,6 +46,9 @@
   const status = $derived(player.view);
   const attention = getAttention();
   const local = $derived(status?.phase === 'local' && !player.switching);
+  const mixer = $derived(snap?.game.volumes);
+  const legacyMixer = $derived(!!mixer && mixer.scale !== 'unity' && !model.show.demo);
+  const levels = $derived(legacyMixer && mixer ? unityVolumes(mixer) : mixer);
   const step = $derived(model.online ? snap?.soundTest?.kind : undefined);
 
   const auto = $derived(autoSoundsNow(snap?.game));
@@ -187,13 +191,12 @@
     class="fader"
     data-playing={step === channel || undefined}
     data-ch={channel}
-    title={[S.volumes.keys[channel].label, S.volumes.keys[channel].note].filter(Boolean).join(' · ')}
   >
     <VolumeSlider
       bare
       key={channel}
-      volumes={snap?.game.volumes}
-      disabled={!model.can('setVolume')}
+      volumes={levels}
+      disabled={legacyMixer || !model.can('setVolume')}
       audition={step && test && model.can('soundTest') ? () => check?.audition(test) : undefined}
       onvolume={(key, percent) => model.act('setVolume', { key, percent })}
     />
@@ -208,7 +211,10 @@
     data-anchor={tone === 0 ? '' : undefined}
   >
     <SectionTitle icon={['speaker', 'music', 'trophy', 'pulse'][tone] as IconName}>{name}</SectionTitle>
-    {#if tone === 0}{@render soundcheck()}{/if}
+    {#if tone === 0}
+      {@render soundcheck()}
+      {#if legacyMixer}<p>Actualitza el Mac per ajustar els volums en dB.</p>{/if}
+    {/if}
     {#each keys as channel}{@render fader(channel)}{/each}
   </section>
 {/snippet}

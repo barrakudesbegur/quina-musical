@@ -11,12 +11,14 @@
   No UI sound (D139): the sliders and their buttons are silent.
 -->
 <script lang="ts">
+  import SliderHint from './SliderHint.svelte';
   import Icon from '../icons/Icon.svelte';
   import './slider.css';
   import { repeatStep } from './repeat-step.ts';
 
   interface Props {
     label: string;
+    hint?: string | null;
     labelAction?: { label: string; run: () => void };
     value: number;
     min?: number;
@@ -48,6 +50,7 @@
   let {
     label,
     labelAction,
+    hint,
     value,
     min = 0,
     max = 100,
@@ -71,7 +74,7 @@
   const uid = $props.id();
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
   const at = (v: number) => (max > min ? (v - min) / (max - min) : 0);
-  const describedBy = $derived([note ? `${uid}-note` : null, description ? `${uid}-desc` : null].filter(Boolean).join(' ') || undefined);
+  const describedBy = $derived([hint ? `${uid}-hint` : null, note ? `${uid}-note` : null, description ? `${uid}-desc` : null].filter(Boolean).join(' ') || undefined);
 
   function set(v: number, commit: boolean): void {
     const next = clamp(v);
@@ -95,7 +98,9 @@
   style:--slider-default-at={defaultValue === null ? null : at(defaultValue)}
 >
   <div class="slider__head">
-    {#if labelAction}
+    {#if hint}
+      <SliderHint id="{uid}-hint" {hint} {label} action={labelAction} />
+    {:else if labelAction}
       <button class="slider__label" type="button" aria-label={labelAction.label} onclick={labelAction.run}>{label}</button>
     {:else}
       <label class="slider__label" for="{uid}-range">{label}</label>
@@ -126,7 +131,7 @@
       {value}
       {disabled}
       data-testid={testid}
-      aria-label={labelAction ? label : undefined}
+      aria-label={labelAction || hint ? label : undefined}
       aria-valuetext={format(value)}
       aria-describedby={describedBy}
       oninput={(e) => set(Number(e.currentTarget.value), false)}

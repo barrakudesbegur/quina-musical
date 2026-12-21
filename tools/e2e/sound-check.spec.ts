@@ -54,7 +54,7 @@ test('sound check follows the highlighted fader and leaves arrow keys on sliders
     }).toBe(true);
     await next.focus();
     await step('Enter', 'songsParlem');
-    await expect(panel.locator('.step-index')).toHaveAccessibleName('2/16 · Mostra el canal Cançons amb Parlem');
+    await expect(panel.locator('.step-index')).toHaveAccessibleName('2/16 · Mostra el canal Parlem');
     await step('Enter', 'check');
     await step('ArrowRight', 'doors');
     await step('ArrowLeft', 'check');

@@ -156,6 +156,8 @@
     text-underline-offset:4px;
   }
   .desk .fader[data-playing] button.slider__label {text-decoration:none}
+  .desk .fader button.slider__label[aria-expanded] {cursor:help;text-decoration:none}
+  .desk .fader button.slider__label[aria-expanded]:is(:hover,:focus-visible) {text-decoration:underline dotted}
   .check-frame {
     position:absolute;
     inset:0;

@@ -142,8 +142,7 @@
   <div class="transport" role="group" aria-label="Prova de so" bind:this={panel}>
     <span class="visually-hidden" aria-live="polite" aria-atomic="true">{S.soundTest.plays[step]} · {place.number} de {place.count}{note}</span>
     <div class="transport-row">
-      <button type="button" class="step-index" onclick={reveal} aria-label={progress + ' · Mostra el canal ' + S.volumes.keys[step].label}
-        title={S.soundTest.plays[step]}>
+      <button type="button" class="step-index" onclick={reveal} aria-label={progress + ' · Mostra el canal ' + S.volumes.keys[step].label}>
         {progress}
       </button>
       <IconButton icon="chevron-left" size="s" color="snow" label="Anterior" aria-keyshortcuts="ArrowLeft"
