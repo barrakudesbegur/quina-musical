@@ -388,26 +388,35 @@ export const volumePercent = (db: number): number => 100 * 10 ** (db / 40);
 
 export type SavedVolumes = Partial<Volumes> & { scale?: 'unity' };
 
-/** Gains relative to the normalized programme, before the master and any temporary ducks.
- * Previously the playlist players applied −6 dB, Background music also followed Parlem, and
- * the intro and Check had their own fixed cuts. Move those gains onto the faders. */
-export function unityVolumes(saved: SavedVolumes): Volumes {
-  const values = knownVolumes(saved);
-  if (saved.scale === 'unity') return { ...VOLUME_DEFAULTS, ...values };
-  const old = { ...LEGACY_VOLUME_DEFAULTS, ...values };
-  const adjust = (key: VolumeKey, db: number) => old[key] * 10 ** (db / 40);
-  return {
-    ...old,
-    doors: adjust('doors', -6),
-    breaks: adjust('breaks', -6),
-    end: adjust('end', -6),
-    // Old boosts could compound past the mixer's safe maximum.
-    pausa: Math.min(VOLUME_MAX.pausa, adjust('pausa', -6) * old.songsParlem / 100),
-    intros: adjust('intros', -14),
-    check: adjust('check', -2),
-    win: adjust('win', -6),
-    ticks: adjust('ticks', -6),
-  };
+/** Per-channel scaling of pre-unity controls, in the protocol's quadratic travel.
+ * Also used by the console when connected to an older Mac. */
+export function legacyVolumeRatio(key: VolumeKey, parlem = LEGACY_VOLUME_DEFAULTS.songsParlem): number {
+  switch (key) {
+    case 'doors':
+    case 'breaks':
+    case 'end':
+    case 'ticks':
+    case 'win': return 10 ** (-6 / 40);
+    case 'pausa': return 10 ** (-6 / 40) * parlem / 100;
+    case 'intros': return 10 ** (-14 / 40);
+    case 'check': return 10 ** (-2 / 40);
+    default: return 1;
+  }
 }
 
-export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze(unityVolumes({}));
+function fromLegacy(values: Partial<Volumes>): Volumes {
+  const levels = { ...LEGACY_VOLUME_DEFAULTS, ...values };
+  for (const key of VOLUME_KEYS) {
+    // Two old boosts on Background music could compound past the mixer's safe maximum.
+    levels[key] = Math.min(VOLUME_MAX[key], levels[key] * legacyVolumeRatio(key, levels.songsParlem));
+  }
+  return levels;
+}
+
+export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze(fromLegacy({}));
+
+/** Normalize once on read. New edits keep the original gain without reapplying scene trims. */
+export function unityVolumes(saved: SavedVolumes): Volumes {
+  const values = knownVolumes(saved);
+  return saved.scale === 'unity' ? { ...VOLUME_DEFAULTS, ...values } : fromLegacy(values);
+}

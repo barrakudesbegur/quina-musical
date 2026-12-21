@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { unityVolumes } from '@quina/protocol';
+  import { legacyVolumeRatio, unityVolumes } from '@quina/protocol';
   import type { WarningTarget } from '../logic/warnings.ts';
   import { getAttention } from '../attention.svelte.ts';
   import Reminder from './Reminder.svelte';
@@ -159,8 +159,8 @@
     onsounds={(on) => model.setPlayerSounds(on)}
   />
 {/snippet}
-{#snippet toggle(label: string, checked: boolean, onchange: (on: boolean) => void, title: string, disabled: boolean, testid?: string)}
-  <Switch layout="inline" size="s" class="inline-toggle" {label} {disabled} {title} {checked} {onchange} data-testid={testid} />
+{#snippet toggle(label: string, checked: boolean, onchange: (on: boolean) => void, hint: string, disabled: boolean, testid?: string)}
+  <Switch layout="inline" size="s" class="inline-toggle" {label} {disabled} {hint} {checked} {onchange} data-testid={testid} />
 {/snippet}
 {#snippet game()}
   <section class="block game" id="game" tabindex="-1">
@@ -196,7 +196,8 @@
       bare
       key={channel}
       volumes={levels}
-      disabled={legacyMixer || !model.can('setVolume')}
+      ratio={legacyMixer ? legacyVolumeRatio(channel, mixer?.songsParlem) : 1}
+      disabled={!model.can('setVolume')}
       audition={step && test && model.can('soundTest') ? () => check?.audition(test) : undefined}
       onvolume={(key, percent) => model.act('setVolume', { key, percent })}
     />
@@ -213,7 +214,7 @@
     <SectionTitle icon={['speaker', 'music', 'trophy', 'pulse'][tone] as IconName}>{name}</SectionTitle>
     {#if tone === 0}
       {@render soundcheck()}
-      {#if legacyMixer}<p>Actualitza el Mac per ajustar els volums en dB.</p>{/if}
+      {#if legacyMixer}<p>Aquest Mac fa servir l’escala anterior. Alguns canals tenen menys marge.</p>{/if}
     {/if}
     {#each keys as channel}{@render fader(channel)}{/each}
   </section>
@@ -382,7 +383,7 @@
       {#each connections as key, i}
         {@const ok = links[key] === 'up'}
         {@const info = S.links.names[key] + ' · ' + S.links.states[links[key]]}
-        <span class="statusline" class:lost={!ok} title={info}>
+        <span class="statusline" class:lost={!ok}>
           <Icon name={ok ? (i === 3 ? 'tablet' : 'check') : 'close'} />
           <b>{['Mac', 'Show', 'Núvol', phones ?? 'Mòbils'][i]}</b><span class="visually-hidden"> {info}</span>
         </span>

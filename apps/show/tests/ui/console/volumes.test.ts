@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { VOLUME_KEYS, volumeDb } from '@quina/protocol';
+import { VOLUME_KEYS, legacyVolumeRatio, volumeDb, unityVolumes } from '@quina/protocol';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { LatestEvery, MUTE, VOLUME_GROUPS, VOLUME_SEND_EVERY_MS, sliderPercent, volumeRow } from '../../../../console/logic/volumes.ts';
 import { S } from '../../../../console/strings.ts';
@@ -114,4 +114,16 @@ test('every volume slider sends through LatestEvery, flushed on release and when
   assert.match(source, /onDestroy\(\(\) => sender\.flush\(\)\)/);
   assert.match(source, /function onchange\(\): void \{\s*sender\.flush\(\);/);
   assert.doesNotMatch(source, /onvolume\(key, percent\);\s*\}/, 'no step sent straight from oninput');
+});
+
+test('a console talking to an older Mac converts both directions within that channel’s available travel', () => {
+  const saved = { breaks: 100, pausa: 80, songsParlem: 45 };
+  for (const key of ['breaks', 'pausa'] as const) {
+    const ratio = legacyVolumeRatio(key, saved.songsParlem);
+    const row = volumeRow(key, unityVolumes(saved), null, ratio);
+    const command = sliderPercent(key, row.db + 1, ratio)!;
+    assert.equal(volumeRow(key, unityVolumes({ ...saved, [key]: command }), null, ratio).db, row.db + 1);
+    assert.ok(sliderPercent(key, row.max, ratio)! <= 150);
+  }
+  assert.equal(sliderPercent('pausa', -10, 0), null);
 });

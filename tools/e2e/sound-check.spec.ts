@@ -13,6 +13,17 @@ test('sound check follows the highlighted fader and leaves arrow keys on sliders
     await page.locator('.header__menu').click();
     const start = page.getByTestId('start-sound-check');
     await expect(start).toBeEnabled();
+    const background = page.locator('[data-ch=pausa]');
+    await expect(page.locator('.fader[title], .fader [title]')).toHaveCount(0);
+    await expect(page.getByTestId('volume-songs')).toHaveAttribute('aria-valuetext', '0 dB');
+    await expect(page.getByTestId('volume-breaks')).toHaveAttribute('aria-valuetext', '−6 dB');
+    await expect(background.locator('output')).toHaveText('−20 dB');
+    await background.getByRole('button', { name: 'De fons', exact: true }).hover();
+    const hint = page.locator('[role=tooltip]:popover-open');
+    await expect(hint).toContainText('en entrar en pausa');
+    await page.keyboard.press('Escape');
+    await expect(hint).toHaveCount(0);
+    await expect(start).toBeVisible();
     await start.hover();
     await page.mouse.down();
     const next = page.getByRole('button', { name: 'Següent', exact: true });
@@ -68,6 +79,13 @@ test('sound check follows the highlighted fader and leaves arrow keys on sliders
     await page.locator('[data-ch=pausa] button.slider__label').click();
     await expect(active).toHaveAttribute('data-ch', 'pausa');
     await expect(next).toBeFocused();
+    const level = page.getByTestId('volume-pausa');
+    await level.press('Home');
+    await expect(level).toHaveAttribute('aria-valuetext', '−∞ dB');
+    await level.press('End');
+    for (let n = 0; n < 7; n++) await level.press('ArrowLeft');
+    await expect(level).toHaveAttribute('aria-valuetext', '0 dB');
+    await expect(page.getByTestId('volume-songsParlem')).toHaveAttribute('aria-valuetext', '−14 dB');
     await step('Enter', 'end');
     for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport);

@@ -11,7 +11,7 @@
   No UI sound (D139): the sliders and their buttons are silent.
 -->
 <script lang="ts">
-  import SliderHint from './SliderHint.svelte';
+  import ControlHint from './ControlHint.svelte';
   import Icon from '../icons/Icon.svelte';
   import './slider.css';
   import { repeatStep } from './repeat-step.ts';
@@ -72,6 +72,14 @@
   }: Props = $props();
 
   const uid = $props.id();
+  let trigger = $state<HTMLButtonElement>();
+  let hintOpen = $state(false);
+  const hintId = uid + '-hint';
+  function activateLabel() {
+    if (!labelAction) return;
+    if (hintOpen && 'showPopover' in HTMLElement.prototype) document.getElementById(hintId)?.hidePopover();
+    labelAction.run();
+  }
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
   const at = (v: number) => (max > min ? (v - min) / (max - min) : 0);
   const describedBy = $derived([hint ? `${uid}-hint` : null, note ? `${uid}-note` : null, description ? `${uid}-desc` : null].filter(Boolean).join(' ') || undefined);
@@ -98,10 +106,15 @@
   style:--slider-default-at={defaultValue === null ? null : at(defaultValue)}
 >
   <div class="slider__head">
-    {#if hint}
-      <SliderHint id="{uid}-hint" {hint} {label} action={labelAction} />
-    {:else if labelAction}
-      <button class="slider__label" type="button" aria-label={labelAction.label} onclick={labelAction.run}>{label}</button>
+    {#if hint || labelAction}
+      <button type="button" class="slider__label" data-touch="none" bind:this={trigger}
+        aria-label={labelAction?.label} onclick={activateLabel}
+        {...(hint ? { interestfor: hintId } : {})}
+        aria-describedby={hint && labelAction ? hintId : undefined}
+        aria-expanded={hint && !labelAction ? hintOpen : undefined}
+        popovertarget={hint && !labelAction ? hintId : undefined}
+        popovertargetaction={hint && !labelAction ? 'show' : undefined}>{label}</button>
+      {#if hint}<ControlHint id={hintId} {hint} {trigger} onopen={open => hintOpen = open} />{/if}
     {:else}
       <label class="slider__label" for="{uid}-range">{label}</label>
     {/if}

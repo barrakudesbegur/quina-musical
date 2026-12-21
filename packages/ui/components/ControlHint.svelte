@@ -1,24 +1,15 @@
-<!-- During an audition activation plays the channel. Otherwise a tap shows its explanation. -->
+<!-- The owning button retains its own activation. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-
-  let { id, label, hint, action }: {
+  let { id, hint, trigger, onopen }: {
     id: string;
-    label: string;
     hint: string;
-    action?: { label: string; run: () => void };
+    trigger?: HTMLButtonElement;
+    onopen?: (open: boolean) => void;
   } = $props();
 
   let tip: HTMLSpanElement;
-  let trigger: HTMLButtonElement;
-  onMount(() => fallback(trigger));
-  let open = $state(false);
-
-  function activate() {
-    if (!action) return;
-    if (open) tip.hidePopover();
-    action.run();
-  }
+  onMount(() => trigger && fallback(trigger));
 
   // Older WebKit supports native popovers but not interest invokers. Preserve hover, focus,
   // tap and Escape there, and let the pointer travel onto the explanation.
@@ -54,21 +45,17 @@
   }
 </script>
 
-<button type="button" data-touch="none" class="slider__label" aria-label={action?.label}
-  aria-describedby={action ? id : undefined} aria-expanded={action ? undefined : open}
-  {...{ interestfor: id }} popovertarget={action ? undefined : id} popovertargetaction={action ? undefined : 'show'}
-  onclick={activate} bind:this={trigger}>{label}</button>
-<span {id} class="slider-hint" role="tooltip" popover="hint" bind:this={tip}
+<span {id} class="control-hint" role="tooltip" popover="hint" bind:this={tip}
   onbeforetoggle={() => { if (tip.popover === 'manual') tip.popover = 'auto'; }}
-  ontoggle={event => open = event.newState === 'open'}>{hint}</span>
+  ontoggle={event => onopen?.(event.newState === 'open')}>{hint}</span>
 
 <style>
   @layer components {
-    .slider__label {
+    :global(.slider__label[interestfor]), :global(.switch[interestfor]) {
       interest-delay-start: 350ms;
       interest-delay-end: 180ms;
     }
-    .slider-hint {
+    .control-hint {
       width: max-content;
       max-inline-size: min(17rem, 100vw - 24px);
       border: none;
@@ -81,7 +68,7 @@
       text-wrap: pretty;
     }
     @supports (position-area: block-start) {
-      .slider-hint {
+      .control-hint {
         position-area: block-start span-inline-end;
         position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
         inset: auto;
@@ -89,7 +76,7 @@
       }
     }
     @supports not selector(:popover-open) {
-      .slider-hint { display: none; }
+      .control-hint { display: none; }
     }
   }
 </style>

@@ -894,11 +894,11 @@ export const S = {
     title: 'Sons automàtics',
     note: "Els sons que el show fa sol. Apagat, no sona encara que la barra de volum estigui alta. Es desa per a tota la nit.",
     keys: {
-      drumTicks: { label: 'Tics del bombo', note: 'Els clics mentre el bombo gira' },
+      drumTicks: { label: 'Tics del bombo', note: 'Cada pas d’una carta pel marcador fa un tic.' },
       djFx: { label: 'Efectes de DJ', note: 'Pujades, cops i xiulets de les transicions entre cançons' },
-      finalLap: { label: '«Última volta»', note: "La fanfàrria, un cop per quina, quan arriba l'última volta. Des d'Efectes es pot tocar igualment" },
+      finalLap: { label: '«Última volta»', note: "Des d’Efectes la podeu fer sonar encara que estigui desactivada." },
       winFanfare: { label: 'Fanfàrria de victòria', note: 'La fanfàrria i el cop quan es confirma un premi' },
-      failFanfare: { label: 'Fanfàrria de fallada', note: "Quan la comprovació d'un cartró falla" },
+      failFanfare: { label: 'Fanfàrria de fallada', note: "En apagar-la, la cançó d’error entra sense esperar." },
     } satisfies Record<AutoSound, { label: string; note: string }>,
   },
 

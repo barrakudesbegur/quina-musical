@@ -10,6 +10,8 @@
     key: VolumeKey;
     /** The engine's `game.volumes`. */
     volumes: Partial<Record<VolumeKey, number>> | undefined;
+    /** The old Mac's multiplier, only while connected to a pre-unity engine. */
+    ratio?: number;
     disabled?: boolean;
     /** Without the note under the label (the sound test says what plays instead). */
     bare?: boolean;
@@ -18,11 +20,11 @@
     onvolume: (key: VolumeKey, percent: number) => void;
   }
 
-  let { key, volumes, disabled = false, bare = false, testid, audition, onvolume }: Props = $props();
+  let { key, volumes, ratio = 1, disabled = false, bare = false, testid, audition, onvolume }: Props = $props();
 
   /** The finger's value while it drags (the engine's echo comes a moment later). */
   let draft = $state<number | null>(null);
-  const row = $derived(volumeRow(key, volumes, draft));
+  const row = $derived(volumeRow(key, volumes, draft, ratio));
   const short: Partial<Record<VolumeKey, string>> = {
     pausa: 'De fons',
     check: 'Comprova',
@@ -44,7 +46,7 @@
   onDestroy(() => sender.flush());
 
   function oninput(value: number): void {
-    const percent = sliderPercent(key, value);
+    const percent = sliderPercent(key, value, ratio);
     if (percent === null) return;
     clearTimeout(release);
     draft = value;
@@ -73,7 +75,7 @@
   description={S.volumes.defaultValue(row.defaultDb)}
   lessLabel={S.volumes.less(short[key] ?? text.label)}
   moreLabel={S.volumes.more(short[key] ?? text.label)}
-  {disabled}
+  disabled={disabled || ratio === 0}
   data-testid={testid ?? `volume-${key}`}
   {oninput}
   {onchange}
