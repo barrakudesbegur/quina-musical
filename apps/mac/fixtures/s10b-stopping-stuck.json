@@ -1795,19 +1795,19 @@
       },
       {
         "kind": "item",
-        "title": "Aturar el show…",
-        "enabled": false,
+        "title": "Atura igualment…",
+        "enabled": true,
         "key": null,
         "action": {
           "do": "cmd",
           "cmd": {
             "cmd": "stop",
-            "force": false
+            "force": true
           },
           "confirm": {
-            "title": "Aturar el show?",
-            "message": "La música s'atura i les pantalles es queden sense show. La partida es desa: en tornar a engegar, continua a l'última cançó comptada.",
-            "confirm": "Atura el show",
+            "title": "Aturar igualment?",
+            "message": "Queden 12 entrades per pujar al núvol. Es pujaran en tornar a engegar el show.",
+            "confirm": "Atura igualment",
             "cancel": "Cancel·la",
             "destructive": false,
             "critical": false
