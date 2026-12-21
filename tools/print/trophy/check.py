@@ -11,6 +11,7 @@ from lxml import etree
 from manifold3d import Manifold, Mesh
 from shapely import polygons, union_all
 
+import plate
 import support
 from make import NAMES
 from sculpture import ANGLES, BALL_BOTTOM, BASE, CENTRE, R
@@ -171,13 +172,14 @@ def check(out, name):
     starts = 0
     model = as_solid(obj)
     previous = model.slice(0.1)
-    for z in np.arange(0.28, obj.bounds[1, 2], 0.16):
+    step = float(support.SETTINGS["layer_height"])
+    for z in np.arange(0.2 + step / 2, obj.bounds[1, 2], step):
         section = model.slice(z)
         for region in section.decompose():
             if (region ^ previous).is_empty():
                 starts += 1
                 if not (
-                    BALL_BOTTOM <= z < BALL_BOTTOM + 0.16
+                    BALL_BOTTOM <= z < BALL_BOTTOM + step
                     and all(
                         np.linalg.norm(points, axis=1).max() < support.PAINT_RADIUS
                         for points in region.to_polygons()
@@ -190,8 +192,68 @@ def check(out, name):
     print(f"{group} OK")
 
 
+def check_plate(out):
+    """Compare every assembly (including painted facets) with its single print."""
+    with ZipFile(out / plate.BATCH) as batch:
+        settings = json.loads(batch.read(plate.SETTINGS))
+        config = etree.fromstring(batch.read(plate.OBJECTS))
+        if (
+            settings["enable_prime_tower"] != "1"
+            or float(settings["wipe_tower_y"][0]) < 220
+        ):
+            raise ValueError("Check rear tower clearance")
+        objects = config.findall("object")
+        instances = config.findall("plate/model_instance")
+        if len(objects) != 12 or len(instances) != 12:
+            raise ValueError("Expected twelve configured trophies")
+        # Streaming releases each mesh before reading the next one.
+        with batch.open(plate.MODEL) as stream:
+            tags = etree.iterparse(
+                stream, events=("end",), tag=("{*}object", "{*}build")
+            )
+            for i, name in enumerate(NAMES):
+                with ZipFile(out / "Print" / f"Quina-{name}.3mf") as one:
+                    xml = etree.fromstring(one.read(plate.MODEL))
+                    source = etree.fromstring(one.read(plate.OBJECTS)).find("object")
+                ids = [str(i * 3 + j) for j in (1, 2, 3)]
+                for expected, new_id in zip(
+                    xml.findall("{*}resources/{*}object"), ids, strict=True
+                ):
+                    _, actual = next(tags)
+                    expected.set("id", new_id)
+                    if new_id == ids[2]:
+                        for child, ref in zip(
+                            expected.findall(".//{*}component"), ids[:2], strict=True
+                        ):
+                            child.set("objectid", ref)
+                    if etree.tostring(actual) != etree.tostring(expected):
+                        raise ValueError(
+                            f"Geometry or support paint changed in batch for {name}"
+                        )
+                    actual.clear()
+                source.set("id", ids[2])
+                for part, ref in zip(source.findall("part"), ids[:2], strict=True):
+                    part.set("id", ref)
+                if (
+                    etree.tostring(source) != etree.tostring(objects[i])
+                    or instances[i].find("metadata[@key='object_id']").get("value")
+                    != ids[2]
+                ):
+                    raise ValueError(f"Incorrect part settings for {name}")
+            _, build = next(tags)
+            for i, element in zip(range(12), build.findall("{*}item"), strict=True):
+                x, y = plate.placement(i)
+                pose = np.fromstring(element.get("transform"), sep=" ")
+                if element.get("objectid") != str(3 * i + 3) or not np.allclose(
+                    pose, [1, 0, 0, 0, 1, 0, 0, 0, 1, x, y, 0]
+                ):
+                    raise ValueError(f"Incorrect placement at {i}")
+    print("Plate OK")
+
+
 if __name__ == "__main__":
     output = Path(sys.argv[1])
     check_sculpture(output)
     for name in NAMES:
         check(output, name)
+    check_plate(output)

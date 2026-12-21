@@ -444,15 +444,18 @@ def sum_parts(parts):
 
 def round_mark(name):
     """Build the artwork in tangent coordinates, bevel it and wrap onto the globe."""
-    from scipy.ndimage import distance_transform_edt
-    from shapely import contains_xy
+    from shapely import contains_xy, distance, points
 
     step = 0.1
     x, z, h = np.ogrid[-10:10:step, -9:9:step, -1:2.5:step]
-    mask = contains_xy(artwork.mark(name), x[:, :, 0], z[:, :, 0])
-    distance = step * (distance_transform_edt(~mask) - distance_transform_edt(mask))
+    # Sample the original vector outline. Distances to a binary pixel mask
+    # produce visible stair steps along the sloping walls of the relief.
+    shape = artwork.mark(name)
+    u, v = np.broadcast_arrays(x[:, :, 0], z[:, :, 0])
+    signed = distance(shape.boundary, points(u, v))
+    signed[contains_xy(shape, u, v)] *= -1
     field = np.maximum(
-        np.maximum(h - 1.77, -0.48 - h), distance[:, :, None] + 0.74 * (h - 0.64)
+        np.maximum(h - 1.77, -0.48 - h), signed[:, :, None] + 0.74 * (h - 0.64)
     )
 
     def wrap(p):
@@ -467,4 +470,4 @@ def round_mark(name):
             )
         )
 
-    return field_mesh(field, (-10, -9, -1), step, 0.022, wrap)
+    return field_mesh(field, (-10, -9, -1), step, 0.006, wrap)

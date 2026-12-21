@@ -4,6 +4,22 @@ Ten numbered quines, the Desgraciat face and the Especial star. The winner
 returns the trophy at prize collection and shows the winning card. Línia
 prizes are handed out immediately.
 
+## Complete plate
+
+Open **Quina-12-trofeus.3mf** as a project in Creality Print. The four
+columns run left to right with 1–4 at the front, then 5–8, then 9, 10,
+Desgraciat and Especial. The 260 mm square plate has 5 mm gaps between
+columns and 13 mm between rows. The last row ends at Y 211.5 mm. A 60 mm
+prime tower is positioned in the rear strip, starting at X 100, Y 221.
+Keep the saved layout and use by-layer printing. Verify the tower, its
+brim and all support routes in the slicer preview with your actual spools.
+The plate preview shows the objects alone.
+
+The faster profile trades a little surface resolution and wall thickness
+for time. It keeps the logo, two colours, base ironing and tree supports.
+The installed Generic PLA profile slows small layers for cooling. With
+twelve trophies the nozzle can work on other caps while each one cools.
+
 ## Print one first
 
 Open **Print/Quina-5.3mf as a project in Creality Print**. Keep the two
@@ -16,18 +32,18 @@ profiles for the actual spools. There are no machine commands in the file.
 1. Inspect the objects. Base has top-surface ironing and ends at 10.60 mm.
    Trofeu starts there, with ironing off. All seven contact patches belong
    under the dancers. There should be no gold faces across the platter.
-   With a 0.20 mm first layer and 0.16 mm thereafter the base ends on layer
-   66 and the figures start on layer 67. The part assignments provide the
+   At 0.20 mm throughout, the base ends on layer 53 and the figures
+   start on layer 54 at 10.80 mm. The part assignments provide the
    colour change. Do not add a second change manually.
-2. Check Arachne walls, three loops, 7% cubic infill and five top and four
+2. Check Arachne walls, two loops, 7% cubic infill and four top and three
    bottom layers. If printing a batch, print by layer to share the change.
 3. **The ball needs support.** Use manual organic trees restricted to
    the painted area, build plate only. The branches should start outside
    the base and reach through the open spaces to the bottom of the ball
    near Z 40.8 mm. Inspect the preview for extra contacts on the figures,
    lettering or numerals. If the editor drops paint, mark a patch 13 mm
-   across under the ball. The reference uses 56° maximum and 40° preferred
-   branch angle, 1.6 mm diameter, 2° diameter angle, a 0.20 mm top contact
+   across under the ball. The reference uses 52° maximum and 32° preferred
+   branch angle, 1.5 mm diameter, 2° diameter angle, a 0.20 mm top contact
    distance and two interface layers.
 
 For other slicers, use the **single solid Print/Quina-5.stl** and apply
@@ -86,6 +102,7 @@ temp/trophy-env/bin/python tools/print/trophy/make.py temp/trophies
 temp/trophy-env/bin/python tools/print/trophy/check.py temp/trophies
 ```
 
+A complete build also creates the combined plate.
 Append names such as `5 10 Especial Desgraciat` to the build command for
 a subset. The check expects the entire set. It verifies the three hand
 and two foot contacts, stance, forward knee bend, wrist contact, elbow
@@ -94,3 +111,7 @@ fused solid and stored support paint.
 It checks every sampled section for floating islands,
 allowing only the planned start of the globe inside the painted patch.
 Always check the actual slicer toolpaths too.
+
+The full check also compares the twelve assemblies in the shared project
+against their individual files, including all painted triangles, part
+assignments and object settings.

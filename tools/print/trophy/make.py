@@ -6,6 +6,7 @@ from pathlib import Path
 
 import trimesh
 
+import plate
 import sculpture
 import support
 
@@ -83,6 +84,9 @@ def generate(out, names):
         )
         if not check.is_volume or check.body_count != 1:
             raise ValueError(f"Bad solid in {path}")
+
+    if names == NAMES:
+        plate.combine(prints, names)
 
 
 if __name__ == "__main__":
