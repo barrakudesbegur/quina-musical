@@ -53,7 +53,7 @@ function finish(base) {
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
-        float t = (printY - .2) / .16;
+        float t = (printY - .2) / .20;
         float visibility = 1. - smoothstep(.16,.68,fwidth(t));
         vec3 up = normalize(printUp);
         normal = normalize(normal + .21 * layers * visibility * sin(6.2831853*t) * up);
@@ -150,34 +150,61 @@ async function openViewer() {
   let frame = 0,
     last = 0,
     returnAt = 0,
-    spinAt = 0,
+    lastDrag = 0,
+    turn = 1,
+    vx = 0,
+    vy = 0,
     spinning = !reduced.matches;
   function redraw() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
   function draw(now) {
     frame = 0;
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.06);
     last = now;
     const idle = !touches.size && !settings.matches(':popover-open') && !document.hidden;
-    if (idle && returnAt && now >= returnAt) {
-      const t = reduced.matches ? 1 : 1 - Math.exp(-dt * 10);
-      orbit(0, (home - pitch) * t, zoom > 1.05 ? pivot : undefined);
-      if (zoom <= 1.05) offset.multiplyScalar(1 - t);
-      if (Math.abs(home - pitch) < 0.0002 && (zoom > 1.05 || offset.length() < 0.015)) {
-        pitch = home;
-        if (zoom <= 1.05) offset.set(0, 0, 0);
-        returnAt = 0;
+    if (idle) {
+      // Integrate an exponential coast, flowing into the idle speed in the
+      // direction of the throw. Frame rate does not set the drag distance.
+      const target = spinning ? turn * 0.15 : 0;
+      const decay = Math.exp(-3.9 * dt);
+      const dx = target * dt + ((vx - target) * (1 - decay)) / 3.9;
+      vx = target + (vx - target) * decay;
+      if (Math.abs(vx - target) < 0.0008) vx = target;
+      let dy = 0;
+      const returning = returnAt && now >= returnAt;
+      if (returning) {
+        // Critically damped pitch return starts at the release velocity.
+        const error = pitch - home;
+        const c = vy + 8 * error;
+        const t = reduced.matches ? 0 : Math.exp(-8 * dt);
+        dy = (error + c * dt) * t - error;
+        vy = (vy - 8 * c * dt) * t;
+        if (zoom <= 1.05) offset.multiplyScalar(t);
+        if (
+          Math.abs(error + dy) < 0.0003 &&
+          Math.abs(vy) < 0.003 &&
+          (zoom > 1.05 || offset.length() < 0.015 || t === 0 || now - returnAt > 1100)
+        ) {
+          dy = -error;
+          vy = returnAt = 0;
+          if (zoom <= 1.05) offset.set(0, 0, 0);
+        }
+      } else {
+        dy = (vy * (1 - decay)) / 3.9;
+        vy *= decay;
+        if (Math.abs(vy) < 0.001) vy = 0;
       }
+      orbit(dx, dy, returning && zoom > 1.05 ? pivot : undefined);
     }
-    if (idle && spinning && now >= spinAt && !returnAt) yaw += dt * 0.15;
+    limitOffset();
     group.rotation.set(pitch, yaw, 0, 'XYZ');
     group.position.copy(offset);
     key.position.set(-80, 115, 82).add(offset);
     key.target = group;
     shadow.material.opacity = T.MathUtils.smoothstep(pitch, 0, 0.14);
     renderer.render(scene, camera);
-    if (idle && (spinning || returnAt)) redraw();
+    if (idle && (spinning || returnAt || vx || vy)) redraw();
   }
   function updateCamera() {
     const viewHeight = Math.min(height * 0.86, Math.max(height - 182, height * 0.6), width * 1.2);
@@ -195,14 +222,16 @@ async function openViewer() {
     renderer.setSize(width, height, false);
     updateCamera();
   }
-  function delaySpin() {
-    spinAt = performance.now() + 2600;
+  function stopThrow() {
+    vx = vy = 0;
+    last = performance.now();
     redraw();
   }
   function play(value) {
     spinning = value;
     el('spin').setAttribute('aria-pressed', String(value));
-    spinAt = 0;
+    vx = value ? turn * 0.15 : 0;
+    vy = 0;
     redraw();
   }
   function reset() {
@@ -212,7 +241,7 @@ async function openViewer() {
     offset.set(0, 0, 0);
     returnAt = 0;
     updateCamera();
-    delaySpin();
+    stopThrow();
   }
 
   // With an orthographic camera there is no need to move the hit point
@@ -229,23 +258,70 @@ async function openViewer() {
     )[0];
     return first ? group.worldToLocal(first.point) : new T.Vector3();
   }
-  function limitOffset() {
-    const maxX = Math.min(31, width / (2 * scale) + 18);
-    const maxY = Math.min(44, height / (2 * scale) + Math.abs(Math.cos(pitch)) * 36 + 4);
-    offset.x = T.MathUtils.clamp(offset.x, -maxX, maxX);
-    offset.y = T.MathUtils.clamp(offset.y, -maxY, maxY);
+  // Project a sparse sample of the actual surface. When the model fits,
+  // keep it in frame. For close-ups keep a real surface point in view
+  // even when an orbit exposes the empty space between the figures.
+  const sample = [];
+  for (const geo of geometries.slice(0, body.length)) {
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i += 73) sample.push(new T.Vector3().fromBufferAttribute(pos, i));
   }
-  function orbit(dx, dy, anchor = new T.Vector3()) {
-    const old = anchor.clone().applyEuler(new T.Euler(pitch, yaw, 0));
+  function limitOffset() {
+    const halfW = width / (2 * scale),
+      halfH = height / (2 * scale);
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      cp = Math.cos(pitch),
+      sp = Math.sin(pitch);
+    let minX = Infinity,
+      minY = Infinity,
+      maxX = -Infinity,
+      maxY = -Infinity;
+    let best = Infinity,
+      nearX = 0,
+      nearY = 0;
+    for (const v of sample) {
+      const x = c * v.x + s * v.z,
+        y = cp * v.y - sp * (c * v.z - s * v.x);
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+      const ax = x + offset.x,
+        ay = y + offset.y;
+      const dist = (ax / halfW) ** 2 + (ay / halfH) ** 2;
+      if (dist < best) {
+        best = dist;
+        nearX = ax;
+        nearY = ay;
+      }
+    }
+    if (best > 0.36) {
+      const correction = 1 - 0.6 / Math.sqrt(best);
+      offset.x -= nearX * correction;
+      offset.y -= nearY * correction;
+    }
+    function bounded(value, min, max, half, reserve = 0) {
+      // Use spare space for the controls before permitting additional pan.
+      const pad = Math.max(2, Math.min(reserve, half - (max - min) / 2));
+      // When zoomed in, swap the limits so the frame stays inside the
+      // bounds. They meet at the fit threshold, with no sudden pan jump.
+      const a = -half - min + pad,
+        b = half - max - pad;
+      return T.MathUtils.clamp(value, Math.min(a, b), Math.max(a, b));
+    }
+    offset.x = bounded(offset.x, minX, maxX, halfW);
+    offset.y = bounded(offset.y, minY, maxY, halfH, 74 / scale);
+  }
+  function orbit(dx, dy, anchor) {
+    const old = anchor?.clone().applyEuler(new T.Euler(pitch, yaw, 0));
     yaw += dx;
     pitch = T.MathUtils.clamp(pitch + dy, -Math.PI / 2, Math.PI / 2);
-    const next = anchor.clone().applyEuler(new T.Euler(pitch, yaw, 0));
-    offset.x += old.x - next.x;
-    offset.y += old.y - next.y;
-    // A real surface pivot already guarantees that part of the model
-    // stays visible. Clamping it would move the detail during a close-up.
-    if (!anchor.lengthSq()) limitOffset();
-    redraw();
+    if (anchor) {
+      const next = anchor.clone().applyEuler(new T.Euler(pitch, yaw, 0));
+      offset.x += old.x - next.x;
+      offset.y += old.y - next.y;
+    }
   }
   function zoomAt(factor, x = width / 2, y = height / 2) {
     const old = scale;
@@ -271,8 +347,9 @@ async function openViewer() {
       y: e.clientY,
       pan: e.button !== 0 || e.ctrlKey || e.shiftKey || e.metaKey,
     });
-    returnAt = 0;
-    if (touches.size === 1) rotated = false;
+    returnAt = vx = vy = 0;
+    lastDrag = e.timeStamp;
+    rotated = false;
     if (touches.size === 1) pivot = el('pivot').checked ? hit(e.clientX, e.clientY) : new T.Vector3();
     redraw();
   };
@@ -294,17 +371,30 @@ async function openViewer() {
     } else {
       rotated = true;
       const k = 3.6 / Math.min(width, height);
+      const elapsed = Math.max(1 / 120, (e.timeStamp - lastDrag) / 1000);
+      lastDrag = e.timeStamp;
+      if (!reduced.matches) {
+        const weight = 1 - Math.exp(-elapsed * 24);
+        vx = T.MathUtils.lerp(vx, T.MathUtils.clamp((dx * k) / elapsed, -5, 5), weight);
+        vy = T.MathUtils.lerp(vy, T.MathUtils.clamp((dy * k) / elapsed, -4, 4), weight);
+      }
       orbit(dx * k, dy * k, pivot);
+      redraw();
     }
   };
   function release(e) {
     if (!touches.delete(e.pointerId)) return;
     if (touches.size) {
+      lastDrag = e.timeStamp;
       const p = gesture();
       pivot = el('pivot').checked ? hit(p.x, p.y) : new T.Vector3();
     } else {
-      if (rotated && el('upright').checked) returnAt = performance.now() + 160;
-      delaySpin();
+      const stale = e.timeStamp - lastDrag;
+      if (!rotated || stale > 100 || e.type !== 'pointerup' || reduced.matches) vx = vy = 0;
+      if (Math.abs(vx) > 0.12) turn = Math.sign(vx);
+      last = performance.now();
+      if (rotated && el('upright').checked) returnAt = last;
+      redraw();
     }
   }
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = release;
@@ -315,7 +405,7 @@ async function openViewer() {
       e.preventDefault();
       const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1);
       zoomAt(Math.exp(-pixels * (e.ctrlKey ? 0.009 : 0.0016)), e.clientX, e.clientY);
-      delaySpin();
+      stopThrow();
     },
     { passive: false },
   );
@@ -335,17 +425,17 @@ async function openViewer() {
     if (typeof action !== 'function') return;
     e.preventDefault();
     returnAt = 0;
-    delaySpin();
+    stopThrow();
     action();
   };
   el('reset').onclick = reset;
   el('in').onclick = () => {
     zoomAt(1.24);
-    delaySpin();
+    stopThrow();
   };
   el('out').onclick = () => {
     zoomAt(1 / 1.24);
-    delaySpin();
+    stopThrow();
   };
   el('spin').onclick = () => play(!spinning);
   el('upright').onchange = (e) => {

@@ -20,25 +20,31 @@ Stop the process after the review.
 
 ## Interaction
 
-Drag or move one finger to orbit. The surface hit at the start of the drag
-stays at its screen location. Dragging the background rotates around the
-centre. Use a wheel or pinch to zoom at the cursor or the midpoint of the
-gesture. Pan with two fingers, right drag or shift-drag.
+Drag or move one finger to orbit. Release to coast into a slow spin
+in the direction of the throw. The default pivot is the model centre.
+With the surface pivot enabled, the viewer keeps the touched point in
+place until the framing limits take precedence. Dragging the background
+rotates around the centre. Use a wheel or pinch to zoom at the cursor
+or the midpoint of the gesture. Pan with two fingers, right drag or
+shift-drag.
 
 The play button toggles slow rotation. The controls menu switches the
 return to upright, surface pivot and layer shading independently.
 Reset restores the front view. Focus the canvas to use arrows, plus,
 minus, Home or Space. The page fills the viewport even where the browser
-does not offer native fullscreen. Reduced-motion mode starts paused.
+does not offer native fullscreen. Reduced-motion mode starts paused and skips
+release inertia.
 
 ## Verification
 
-Check round navigation including both special marks. Orbit the model
+Check round navigation including both special marks. At 1.15× zoom,
+pan to the side and let the model spin through a full turn. Check for
+jumps as the model crosses the viewport edge. Orbit the model
 from a foot and from the background. At high zoom, drag a detail vertically,
 release and check that the same detail returns. Disable upright return and
 check that the angle holds. Test pinch, pan and portrait-to-landscape resizing.
 
 The build computes creased normals and ambient occlusion for the actual
 parts, then embeds compressed indexed geometry, the font and rendering code.
-The optional layer shader approximates a 0.16 mm print. It does not show
+The optional layer shader approximates a 0.20 mm print. It does not show
 slicer paths, tree supports, real-world seams or filament calibration.
