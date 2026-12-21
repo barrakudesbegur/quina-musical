@@ -6,7 +6,7 @@ Choose the Quina local environment for Codex worktrees. Other clients can use th
 
 `npm run preview` builds locally and prints loopback URLs. Try `/console/?demo=interval` or `/console/?demo=openingIntro`. Stop and restart after edits. Reuse an available `PORT` to preserve the browser origin. Local cloud testing uses Wrangler dev with separate ports and local storage. Use the Comandes mock for ordering. For native features use [the verify build](../../docs/requirements/operations.md) with its own destination, home and port. Test real audio separately. A demo cannot validate hardware or cloud behaviour.
 
-Draft saves need no full gate. Run relevant tests as you work. For a release worktree on the Mac, use `npm run setup:worktree -- --gate` to include the [Python environments](../../apps/show/README.md). Check the prepared media for e2e. Run `npm run gate` on the integrated revision and the relevant specialist checks, including ordering e2e for ordering changes. Request independent review of shared interactions and data risks before shipping.
+Draft saves need no full gate. Run relevant tests as you work. For a release worktree on the Mac, use `npm run setup:worktree -- --gate` to include the [Python environments](../../apps/show/README.md). Check the prepared media for e2e. Run `npm run gate` on the integrated revision and the relevant specialist checks, including ordering e2e for ordering changes. Follow the [project’s risk-based review rule](../../AGENTS.md) for independent review.
 
 ## Finishing a task
 
