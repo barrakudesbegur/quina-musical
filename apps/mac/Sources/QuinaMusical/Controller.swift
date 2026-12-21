@@ -65,10 +65,14 @@ final class Controller {
     web.onEvent = { [weak self] id, event in self?.client?.send(.windowEvent(windowId: id, event: event)) }
     webWindows = web
     loginItem = LoginItem()
-    let updater = Updates(host: self, model: store.updates)
-    self.updater = updater
-    store.performUpdate = { [weak updater] in updater?.perform($0) }
-    store.updates.onFound = { [weak self] in self?.buildMenus() }
+    // A local development bundle should never update itself to a production release.
+    // The verification harness still exercises Sparkle on demand.
+    if !BundlePaths.isLocalBuild {
+      let updater = Updates(host: self, model: store.updates)
+      self.updater = updater
+      store.performUpdate = { [weak updater] in updater?.perform($0) }
+      store.updates.onFound = { [weak self] in self?.buildMenus() }
+    }
     client.onConnect = { [weak self] in self?.connected() }
     client.onDisconnect = { [weak self] in self?.disconnected() }
     client.onMessage = { [weak self] in self?.received($0) }
@@ -391,7 +395,13 @@ final class Controller {
   /// The view's menu with the updates' state: the one both menus are built from.
   var menu: [AppMenuEntry] {
     guard let v = store.view else { return [] }
-    return menuEntries(v.menu, words: v.updates.words, found: store.updates.found)
+    let entries = menuEntries(v.menu, words: v.updates.words, found: store.updates.found)
+    guard BundlePaths.isDevelopment else { return entries }
+    return entries.map { entry in
+      guard case .item(let title, let enabled, let key, let action) = entry else { return entry }
+      let available = enabled && !(BundlePaths.isLocalBuild && action == .checkForUpdates)
+      return .item(title: OwnStrings.forBuild(title), enabled: available, key: key, action: action)
+    }
   }
 
   private func buildMenus() {

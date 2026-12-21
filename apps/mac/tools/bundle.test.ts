@@ -23,14 +23,28 @@ const plistJson = (plist: string): Record<string, unknown> => {
   }
 };
 
-test('the person’s app goes to ~/Applications; verify runs name their own folder and variant', () => {
-  assert.deepEqual(parseArgs([], '/Users/x'), { variant: VARIANTS.app, dest: '/Users/x/Applications', identity: '-', release: false });
+test('the development app goes to ~/Applications; verify runs name their own folder and variant', () => {
+  assert.deepEqual(parseArgs([], '/Users/x'), { variant: VARIANTS.dev, dest: '/Users/x/Applications', identity: '-', release: false });
   const v = parseArgs(['--variant', 'verify', '--dest', '/Users/x/Library/Caches/Quina-verify/app'], '/Users/x');
   assert.equal(v.variant.bundleId, 'org.barrakudesbegur.quina-musical.verify');
   assert.equal(v.variant.home, 'Quina-verify');
   assert.equal(v.dest, '/Users/x/Library/Caches/Quina-verify/app');
   assert.throws(() => parseArgs(['--variant', 'beta'], '/Users/x'), /unknown argument/);
   assert.throws(() => parseArgs(['--open'], '/Users/x'), /unknown argument/);
+});
+
+test('only releases get the production name, icon, identity and data directory', () => {
+  const local = parseArgs(['--variant', 'app', '--identity', 'ABC'], '/Users/x');
+  assert.equal(local.variant, VARIANTS.dev);
+  const variants = [local.variant, VARIANTS.verify, VARIANTS.app];
+  const plists = variants.map(variant => plistJson(infoPlist({ variant, version: '0.1.0', commit: 'abc12345', sparkleKey: KEY })));
+  for (const key of ['CFBundleName', 'CFBundleDisplayName', 'CFBundleIdentifier', 'QuinaHome']) {
+    assert.equal(new Set(plists.map(p => p[key])).size, 3, key);
+  }
+  assert.deepEqual(plists.map(p => p.CFBundleDisplayName), ['Quina Musical Dev', 'Quina Musical Dev Verify', 'Quina Musical']);
+  assert.deepEqual(plists.map(p => p.CFBundleIconFile), ['DevIcon.icns', 'DevIcon.icns', 'AppIcon.icns']);
+  assert.deepEqual(plists.map(p => p.SUEnableAutomaticChecks), [false, false, true]);
+  assert.ok(plists.every(p => p.CFBundleVersion === '0.1.0' && p.CFBundleShortVersionString === '0.1.0'));
 });
 
 test('--release (the release workflow, D379): an identity named, the person’s variant only', () => {
@@ -60,7 +74,7 @@ test('Info.plist: local networking, the Local Network reason, Catalan, the varia
   assert.match(plist, /<key>QuinaVariant<\/key>\n\t<string>verify<\/string>/);
   assert.match(infoPlist({ variant: VARIANTS.app, version: '0.1.0', commit: 'x', sparkleKey: KEY }), /<key>QuinaVariant<\/key>\n\t<string>app<\/string>/);
   assert.match(plist, /<key>CFBundleExecutable<\/key>\n\t<string>QuinaMusical<\/string>/);
-  assert.match(plist, /<key>CFBundleIconFile<\/key>\n\t<string>AppIcon\.icns<\/string>/);
+  assert.match(plist, /<key>CFBundleIconFile<\/key>\n\t<string>DevIcon\.icns<\/string>/);
   // Both versions are package.json's (Sparkle compares CFBundleVersion, R5); the commit has its own key.
   assert.match(plist, /<key>CFBundleShortVersionString<\/key>\n\t<string>0\.1\.0<\/string>/);
   assert.match(plist, /<key>CFBundleVersion<\/key>\n\t<string>0\.1\.0<\/string>/);
@@ -218,7 +232,7 @@ test('the app finds its code and its Node where build.ts puts them, and gives th
   assert.match(build, /path\.join\(contents, 'MacOS', 'node'\)/, 'build.ts: Contents/MacOS/node');
   assert.match(build, /appCode\(path\.join\(resources, 'app'\)\)/, 'build.ts: Contents/Resources/app');
   assert.doesNotMatch(build, /node_modules', 'npm'|'repo'\)/, 'no npm, no repo path file');
-  // The icon (D386) for every build: Contents/Resources/AppIcon.icns, the name Info.plist gives, from apps/mac/Resources.
+  // The release icon (D386): Contents/Resources/AppIcon.icns, the name Info.plist gives, from apps/mac/Resources.
   assert.match(build, /fs\.copyFileSync\(path\.join\(MAC, 'Resources', ICON_FILE\), path\.join\(resources, ICON_FILE\)\)/);
   assert.equal(ICON_FILE, 'AppIcon.icns');
   const icns = fs.readFileSync(path.join(MAC, 'Resources', ICON_FILE));
