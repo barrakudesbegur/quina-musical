@@ -31,9 +31,9 @@ PRESET = {
     "initial_layer_print_height": "0.2",
     "layer_height": "0.2",
     "enable_prime_tower": "1",
-    "prime_tower_width": "50",
-    "wipe_tower_x": ["10"],
-    "wipe_tower_y": ["200"],
+    "prime_tower_width": "42",
+    "wipe_tower_x": ["8"],
+    "wipe_tower_y": ["204"],
     "brim_type": "no_brim",
     "enable_support": "0",
 }
@@ -51,7 +51,7 @@ def code_shape(link):
         Section.square((1, 1)).translate((col - 16.5, 15.5 - row)) for row, col in np.argwhere(bits)
     ]
     symbol = Section.batch_boolean(squares, OpType.Add)
-    return symbol.scale((1.3, 1.3)).offset(-0.08).offset(0.08, quality=8)
+    return symbol.scale((1.25, 1.25)).offset(-0.08).offset(0.08, quality=8)
 
 
 def meta(node, **kwargs):
@@ -94,21 +94,24 @@ def project(path, cubes):
     config = ET.Element("config")
     plate = ET.Element("plate")
     meta(plate, plater_id=1, plater_name="Quina", locked="false")
-    for idx, (name, solids) in enumerate(cubes, 1):
-        parent = str(idx * 3)
-        item = ET.SubElement(config, "object", id=parent)
-        meta(item, name=name, extruder=1)
-        components = ET.Element("components")
+    # Keep the interleaved nets in a single assembly so auto-arranging
+    # their bounding boxes cannot scatter the plate. Each remains a separate shell.
+    parent = "10"
+    title = "Quina " + " ".join(name for name, _ in cubes)
+    item = ET.SubElement(config, "object", id=parent)
+    meta(item, name=title, extruder=1)
+    components = ET.Element("components")
+    for idx, (name, solids) in enumerate(cubes):
         for colour, (solid, desc) in enumerate(zip(solids, ("Cos", "Grafisme"))):
-            ident = str(idx * 3 - 2 + colour)
-            title = f"{name} · {desc}"
-            mesh_object(resources, ident, title, solid, colour)
+            ident = str(idx * 2 + 1 + colour)
+            part_name = f"{name} · {desc}"
+            mesh_object(resources, ident, part_name, solid, colour)
             ET.SubElement(components, "component", objectid=ident)
             part = ET.SubElement(item, "part", id=ident, subtype="normal_part")
-            meta(part, name=title, extruder=colour + 1)
-        ET.SubElement(resources, "object", type="model", id=parent, name=name).append(components)
-        ET.SubElement(build, "item", objectid=parent)
-        meta(ET.SubElement(plate, "model_instance"), object_id=parent, instance_id=0, identify_id=idx)
+            meta(part, name=part_name, extruder=colour + 1)
+    ET.SubElement(resources, "object", type="model", id=parent, name=title).append(components)
+    ET.SubElement(build, "item", objectid=parent)
+    meta(ET.SubElement(plate, "model_instance"), object_id=parent, instance_id=0, identify_id=1)
     config.append(plate)
     with ZipFile(path, "w", compression=ZIP_DEFLATED) as z:
         z.writestr(
@@ -167,10 +170,14 @@ def main():
         parts = marker(i, name, qr)
         for part in parts:
             x, y, z, X, Y, Z = part.bounding_box()
-            assert 0 < x < X < 260 and 0 < y < Y < 260 and z == 0 and Z <= 7.4
+            assert 0 < x < X < 260 and 0 < y < Y < 260 and abs(z) < 1e-6 and Z <= 0.800001
         cubes.append((name, parts))
         print(name, round(sum(p.volume() for p in parts) / 1000, 2), "cm³")
-    path = args.out / ("Quina-" + "-".join(args.labels) + ("-blank" if args.stickers else "") + ".3mf")
+    path = args.out / (
+        "Quina-crease-" + "-".join(args.labels) + ("-blank" if args.stickers else "") + ".3mf"
+    )
+    for (_, (a, _)), (_, (b, _)) in combinations(cubes, 2):
+        assert a.min_gap(b, 6) > 5, "Packed markers need clearance"
     project(path, cubes)
     print(path)
 
