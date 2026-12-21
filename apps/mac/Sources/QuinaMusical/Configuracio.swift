@@ -11,7 +11,9 @@ struct ConfiguracioPane: View {
     Form {
       UpdatesSection(updates: v.updates, cancel: v.common.cancel, store: store)
       Section {
-        ForEach(s.toggles) { t in SettingToggle(toggle: t, store: store) }
+        ForEach(s.toggles) { t in
+          if !BundlePaths.isDevelopment || t.id != "openAtLogin" { SettingToggle(toggle: t, store: store) }
+        }
       } footer: {
         Text(s.footer).foregroundStyle(.secondary)
       }
@@ -54,9 +56,13 @@ struct UpdatesSection: View {
   let store: AppStore
   var body: some View {
     FormSection(header: updates.words.title, footer: updates.allowed ? nil : updates.refused) {
-      LabeledContent(updates.words.version, value: store.updates.installed)
-      UpdateRowView(row: updateRow(phase: store.updates.phase, found: store.updates.found, checkedAt: store.updates.checkedAt, words: updates.words, cancel: cancel),
-                    allowed: updates.allowed, perform: store.performUpdate)
+      LabeledContent(updates.words.version, value: BundlePaths.isDevelopment ? "\(store.updates.installed) · Compilació de desenvolupament (DEV)" : store.updates.installed)
+      if BundlePaths.isLocalBuild {
+        Text("Aquesta compilació local no rep actualitzacions automàtiques.").foregroundStyle(.secondary)
+      } else {
+        UpdateRowView(row: updateRow(phase: store.updates.phase, found: store.updates.found, checkedAt: store.updates.checkedAt, words: updates.words, cancel: cancel),
+                      allowed: updates.allowed, perform: store.performUpdate)
+      }
       if let notes = store.updates.found?.notes {
         VStack(alignment: .leading, spacing: 3) {
           Text(updates.words.notes)

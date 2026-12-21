@@ -261,7 +261,7 @@ struct MainContent: View {
           OwnMessagePane(message: store.ownMessage)
         }
       }
-      .navigationTitle(store.view?.sidebar.first(where: { $0.pane == store.pane })?.title ?? "")
+      .navigationTitle((store.view?.sidebar.first(where: { $0.pane == store.pane })?.title ?? "") + (BundlePaths.isDevelopment ? " · DEV" : ""))
       .navigationSubtitle(subtitle)
       .toolbar { MainToolbar(store: store) }
     }
