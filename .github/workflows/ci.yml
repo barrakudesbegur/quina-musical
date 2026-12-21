@@ -1,5 +1,7 @@
 name: CI
 on:
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -14,21 +16,22 @@ concurrency:
 
 jobs:
   scope:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     outputs:
       full: ${{ steps.paths.outputs.full }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'merge_group' && '0' || '2' }}
           persist-credentials: false
       - id: paths
         env:
+          BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
           FULL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           echo "full=$FULL" >> "$GITHUB_OUTPUT"
-          if [ "$FULL" = false ]; then git diff --check HEAD^1 HEAD; fi
+          if [ "$FULL" = false ]; then git diff --check "$BASE" HEAD; fi
       - name: Check workflow tools on proposed code
         if: steps.paths.outputs.full == 'false'
         uses: actions/setup-node@v4
@@ -171,7 +174,7 @@ jobs:
   result:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Full release checks' || github.event.pull_request.draft && 'Draft' || 'Quina integration' }}
     needs: [scope, apps, mac, pipeline]
-    if: always() && (github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft)
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     steps:
       - name: Require every selected check to succeed

@@ -22,9 +22,14 @@ To resume a saved PR, fetch origin, check for an existing owner, then recreate t
 
 ## Merge
 
-1. Check the requested PR and SHA, its full diff and history, the current base, tests and unresolved work. Only integrate the requested scope. If main advanced, merge the latest origin/main into the feature branch with a 🤖 message, retest and present the new revision. A changed head invalidates the earlier instruction. Never carry a merge request over to new commits.
-2. Run `npm run changes -- merge NUMBER FULL_REVIEWED_SHA` for a ready PR. This queues [a GitHub job](../../.github/workflows/merge.yml) on trusted main. It checks the number, base, head, draft and blocker state and submits the exact SHA to GitHub. It stops on conflicts or a stale branch. Avoid GitHub's general auto-merge option, which can survive a new push by the same writer. Check the workflow result and the PR's merged commit before reporting success. Report failed or stalled requests. Do not retry with a different SHA.
-3. Main stays [protected](../../.github/main-rules.json) with no bypass, merge commits, resolved discussions and strict **Quina integration** from Actions. Ready PRs get fast checks. Full suites run for production. Clean up after integration. A merge never deploys.
+1. Check every explicitly requested PR, full diff, history, reviewed SHA, current base, tests and unresolved work. Wait for the ready PR checks to pass. Leave branches alone when main advances. For a real conflict, resolve it on the feature branch, retest and seek fresh authorization for the new head.
+2. Run `npm run changes -- merge NUMBER FULL_REVIEWED_SHA [NUMBER FULL_REVIEWED_SHA ...]` once in the requested order. The command checks all pairs first and submits each directly to GitHub with `expectedHeadOid`. Never enable general auto-merge or bypass the queue. A submission failure stops later entries. Inspect the [queue](https://github.com/barrakudesbegur/quina-musical/queue/main) and each PR before retrying. Earlier entries can still merge.
+3. Monitor each PR through completion. Verify the merged commit includes the authorized head and landed on main. Report removals, failed checks and stalled entries individually. Remove a queued PR before blocking or revising it. A changed head always requires fresh authorization.
+4. The [main ruleset](../../.github/main-rules.json) requires merge commits, resolved discussions and **Quina integration** from Actions without bypass. GitHub tests up to five cumulative merge candidates concurrently. Each must pass. Single changes can land immediately. Full suites run for production. Clean up after integration. A merge never deploys.
+
+### Queue activation and rollback
+
+Land the CI trigger on main under the existing strict rules first. Check for pending merge jobs and compare the live ruleset with the tracked file before changing settings. Once main supports `merge_group`, update the existing Quina main integration ruleset in one operation with `.github/main-rules.json`. Verify effective main rules, queue availability and the first authorized batch's **Quina integration** checks on GitHub. Do not remove strict checks separately. If the queue fails, drain or remove pending entries, restore the previous strict ruleset in one operation and verify it before reverting tooling via PR.
 
 ## Production
 

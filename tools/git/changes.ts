@@ -10,7 +10,7 @@ const git = (...args: string[]) => run('git', ...args);
 const gh = (...args: string[]) => run('gh', ...args);
 const sha = () => git('rev-parse', 'HEAD');
 const branch = () => git('branch', '--show-current');
-const fields = 'number,title,headRefOid,headRefName,baseRefName,isCrossRepository,isDraft,labels,url,state,autoMergeRequest';
+const fields = 'id,number,title,headRefOid,headRefName,baseRefName,isCrossRepository,isDraft,labels,url,state,autoMergeRequest';
 const robot = (message: string) => '🤖 ' + message.replace(/^🤖\s*/, '');
 const exact = (s?: string) => {
   assert(s && /^[0-9a-f]{40}$/.test(s), 'Supply the full reviewed commit SHA.');
@@ -22,7 +22,7 @@ const number = (s?: string) => {
 };
 
 export interface PR {
-  number: number; title: string; headRefOid: string; headRefName: string; baseRefName: string;
+  id: string; number: number; title: string; headRefOid: string; headRefName: string; baseRefName: string;
   isCrossRepository: boolean; isDraft: boolean; labels: { name: string }[]; url: string; state: string;
   autoMergeRequest: unknown;
 }
@@ -63,12 +63,23 @@ export function linkedWorktrees(porcelain: string, open: PR[]): string[] {
   });
 }
 
+function queuedNumbers(): Set<number> | null {
+  const result = JSON.parse(gh('api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}',
+    '-f', 'query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){' +
+    'mergeQueue(branch:"main"){entries(first:100){pageInfo{hasNextPage} nodes{pullRequest{number}}}}}}'));
+  const queue = result.data.repository.mergeQueue;
+  if (!queue) return null;
+  assert(!queue.entries.pageInfo.hasNextPage, 'Queue truncated. Inspect GitHub before continuing.');
+  return new Set(queue.entries.nodes.map((entry: { pullRequest: PR }) => entry.pullRequest.number));
+}
+
 function queue() {
+  const queued = queuedNumbers();
   const open = list();
   const pending = git('rev-parse', '--git-common-dir') + '/quina-production/plan.json';
   if (fs.existsSync(pending)) console.log('Production verification pending', JSON.parse(fs.readFileSync(pending, 'utf8')).head);
   for (const p of open) {
-    const state = label(p, 'blocked') ? 'blocked' : p.isDraft ? 'draft' : 'ready for review';
+    const state = queued?.has(p.number) ? 'queued' : label(p, 'blocked') ? 'blocked' : p.isDraft ? 'draft' : 'ready for review';
     console.log(state, p.url, p.title, p.headRefOid);
   }
   if (!open.length) console.log('No open PRs.');
@@ -104,6 +115,7 @@ function save(title: string) {
   const p = list('--head', name).find(x => !x.isCrossRepository);
   if (p) {
     current(p, p.headRefOid);
+    assert(!queuedNumbers()?.has(p.number), 'Remove the PR from the merge queue before revising.');
     assert(!p.autoMergeRequest, 'Cancel any outstanding auto-merge first.');
     if (p.headRefOid !== head && !p.isDraft) gh('pr', 'ready', String(p.number), '--undo');
   }
@@ -133,14 +145,39 @@ function ready(n: number, head: string) {
   console.log('Ready for review', p.url, head);
 }
 
-function merge(n: number, head: string) {
-  const p = view(n);
-  reviewable(p, head);
-  assert(!p.isDraft, 'Mark the reviewed revision ready first.');
-  // A native auto-merge request can survive another push from the same writer.
-  // The trusted workflow supplies the expected SHA at the actual merge instead.
-  console.log(gh('workflow', 'run', 'merge.yml', '--ref', 'main', '-f', 'pr=' + n, '-f', 'head=' + head));
-  console.log('Merge requested', p.url, head);
+function enqueue(p: PR) {
+  const result = JSON.parse(gh('api', 'graphql', '-F', 'id=' + p.id, '-F', 'head=' + p.headRefOid,
+    '-f', 'query=mutation($id:ID!,$head:GitObjectID!){enqueuePullRequest(input:{' +
+    'pullRequestId:$id,expectedHeadOid:$head}){mergeQueueEntry{id}}}'));
+  assert(result.data.enqueuePullRequest.mergeQueueEntry?.id, 'Missing queue entry. Inspect GitHub.');
+}
+
+export function merge(args: string[], read = view, submit = enqueue, inventory = queuedNumbers) {
+  assert(args.length && args.length % 2 === 0, 'Supply one or more PR SHA pairs.');
+  const requested = new Map<number, string>();
+  for (let i = 0; i < args.length; i += 2) {
+    const n = number(args[i]);
+    assert(!requested.has(n), 'Duplicate PR #' + n);
+    requested.set(n, exact(args[i + 1]));
+  }
+  const queued = inventory();
+  assert(queued, 'The main merge queue is not active. Check repository rules.');
+  // Validate the entire selection before the first write. GitHub enqueues individually.
+  const prs = Array.from(requested, ([n, head]) => {
+    const p = read(n);
+    assert.equal(p.number, n);
+    reviewable(p, head);
+    assert(!p.isDraft && !queued.has(n), 'PR #' + n + ' is a draft or already queued.');
+    return p;
+  });
+  for (const p of prs) {
+    try {
+      submit(p);
+    } catch (cause) {
+      throw new Error('Stopped at #' + p.number + '. Check GitHub for partial success before retrying.', { cause });
+    }
+    console.log('Queued', p.url, p.headRefOid);
+  }
 }
 
 if (import.meta.main) {
@@ -149,7 +186,7 @@ if (import.meta.main) {
     case undefined: case 'list': queue(); break;
     case 'save': save(args.join(' ')); break;
     case 'ready': ready(number(args[0]), exact(args[1])); break;
-    case 'merge': merge(number(args[0]), exact(args[1])); break;
-    default: throw new Error('Use list, save TITLE, ready PR SHA or merge PR SHA');
+    case 'merge': merge(args); break;
+    default: throw new Error('Use list, save TITLE, ready PR SHA or merge PR SHA [PR SHA ...]');
   }
 }
