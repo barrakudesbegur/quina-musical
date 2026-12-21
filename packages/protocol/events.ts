@@ -24,12 +24,13 @@ import {
   type RoundKind,
   type ShowScene,
   type ShowStatus,
+  type BreakSet,
   type MusicSet,
   type ThrowSong,
   type PadHoldEffect,
   type TwoLevelButton,
   type ConsolePad,
-  type VolumeKey,
+  type SavedVolumes,
   type WinKind,
 } from './vocabulary.ts';
 import { isCloudConsoleId } from './commands.ts';
@@ -154,7 +155,7 @@ export interface GameSettings {
    * every key. In the journal they are absent until a slider or the plan's `volumes` first set them, so a Game that
    * set none starts from the plan's (D139).
    */
-  volumes?: Partial<Record<VolumeKey, number>>;
+  volumes?: SavedVolumes;
 }
 
 export interface CardsInfo {
@@ -572,6 +573,8 @@ export interface IntervalMusicInfo {
  * when Pausa ends.
  */
 export interface PauseInfo {
+  /** Absent on engines without a separate Pause music control. */
+  music?: BreakSet | 'silent';
   sinceMs: number;
   /** "Tornem de seguida" shows on the projector and phones: only during a round, a Check or a Celebration (D135). */
   overlay: boolean;
@@ -779,7 +782,7 @@ export interface ShowState {
   /** The Interval playlist while it plays, else null (`intervalSkip` is allowed then). Optional in the type only
    * (added later in v1); the engine always sends it. */
   intervalMusic?: IntervalMusicInfo | null;
-  /** A local playlist can be started again after Silence all. Absent outside the doors, Break and end and on older engines. */
+  /** A local playlist can be started again after Silence all. Also available on a Pause with its own player. */
   musicStopped?: boolean;
   /**
    * The music picked during a Check for the Celebration that may follow (`celebrationMusic` in a Check), or

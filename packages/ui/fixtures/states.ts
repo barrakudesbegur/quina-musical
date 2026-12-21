@@ -1152,7 +1152,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   afterPaused: (now) => ({ state: withFlow(FIXTURES.after(now).state as FullState, { pause: { sinceMs: now - 85000, overlay: true } }) }),
   pause: (now) => {
     const s = baseState(now);
-    return { state: withFlow(s, { status: 'hold', autoAtMs: null, pause: { sinceMs: now - 30000, overlay: true }, hold: { sinceMs: now - 30000, reason: 'music', holdMusic: true } }) };
+    return { state: withFlow({ ...s, intervalMusic: FIXTURES.intervalPausa(now).state.intervalMusic, musicStopped: false }, { status: 'hold', autoAtMs: null, pause: { sinceMs: now - 30000, overlay: true, music: 'pausa' }, hold: { sinceMs: now - 30000, reason: 'music', holdMusic: true } }) };
   },
   suspense: (now) => {
     const s = baseState(now);

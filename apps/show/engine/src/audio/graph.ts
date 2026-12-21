@@ -43,8 +43,8 @@ export interface ReverbBus {
 }
 
 /** A slider's node: one per key, and a second for the ones that reach two places (win, fail: music and fanfares). */
-export type VolumeNode = VolumeKey | 'winFx' | 'failFx';
-const VOLUME_NODES: readonly VolumeNode[] = [...VOLUME_KEYS, 'winFx', 'failFx'];
+export type VolumeNode = VolumeKey | 'winFx' | 'failFx' | 'pauseBreaks';
+const VOLUME_NODES: readonly VolumeNode[] = [...VOLUME_KEYS, 'winFx', 'failFx', 'pauseBreaks'];
 /** The node each automatic sound plays through (D237): switched off, it's silent whatever its slider says. */
 const AUTO_SOUND_NODES: Readonly<Record<AutoSound, readonly VolumeNode[]>> = Object.freeze({
   drumTicks: ['ticks'], djFx: ['djFx'], finalLap: ['finalLap'], winFanfare: ['winFx'], failFanfare: ['failFx'],
@@ -53,6 +53,7 @@ const AUTO_SOUND_NODES: Readonly<Record<AutoSound, readonly VolumeNode[]>> = Obj
 const SLIDER_NODES: Readonly<Record<VolumeKey, readonly VolumeNode[]>> = Object.freeze({
   ...Object.fromEntries(VOLUME_KEYS.map((k) => [k, [k]])) as Record<VolumeKey, VolumeNode[]>,
   songsParlem: [],
+  breaks: ['breaks', 'pauseBreaks'],
   win: ['win', 'winFx'],
   fail: ['fail', 'failFx'],
 });
@@ -176,6 +177,8 @@ export class AudioGraph {
     this.intervalBus = ctx.createGain();
     this.intervalBus.connect(this.holdDuck);
     this.vol.breaks.connect(this.intervalBus);
+    // Pause music cannot inherit the saved song's Hold, Check or Throw attenuation.
+    this.vol.pauseBreaks.connect(this.master);
     this.vol.end.connect(this.intervalBus);
     // Hold music has its own bus: it is never ducked by the Hold, it is set to its own level.
     this.holdBus = ctx.createGain();
@@ -190,7 +193,7 @@ export class AudioGraph {
 
     this.fxBus = this.bus(-2, this.vol.djFx);
     this.synthBus = this.bus(-3, this.vol.djFx);
-    this.drumBus = this.bus(-6, this.vol.ticks);
+    this.drumBus = this.bus(0, this.vol.ticks);
 
     // Tempo-synced echo shared by all decks (one transition at a time).
     const echo: EchoBus = {
@@ -385,7 +388,9 @@ export class AudioGraph {
     const source = this.ctx.createBufferSource();
     source.buffer = sample.buffer;
     const gain = this.ctx.createGain();
-    gain.gain.value = sample.normGain * 10 ** (gainDb / 20);
+    // The victory bed's former −6 dB cut moved to its fader, shared with the fanfare.
+    const balanceDb = out === this.vol.winFx ? 6 : 0;
+    gain.gain.value = sample.normGain * 10 ** ((gainDb + balanceDb) / 20);
     source.connect(gain).connect(out);
     const start = Math.max(when, this.ctx.currentTime);
     source.start(start);

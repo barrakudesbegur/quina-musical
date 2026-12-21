@@ -80,6 +80,8 @@ export interface EngineCore {
   readonly sets: Record<MusicSet, IntervalPlayer>;
   /** The doors (D366): the break playlist, on the doors' slider («Música d'entrada»). */
   readonly doorsPlayer: IntervalPlayer;
+  /** Separate from the suspended Break and its interrupted track under Background music. */
+  readonly pauseBreaks: IntervalPlayer;
   readonly throwPlayer: ThrowPlayer;
   readonly chimePlayer: ChimePlayer;
   readonly drumRoll: DrumRoll;
@@ -108,7 +110,7 @@ export interface EngineCore {
   spinCut: { bars: EffectOf<'suspenseBar'>[]; incoming: Deck | null } | null;
   paused: Paused | null;
   /** The sound test playing (D229): its stop. */
-  soundCheck: { stop: () => void; parlem?: AudioParam } | null;
+  soundCheck: { stop: () => void; parlem?: AudioParam; drum?: { motion: DrumMotion; out: GainNode } } | null;
   /** The sliders and the automatic sounds the engine last sent (`volumes`), for the sound test's lifted mutes. */
   lastVolumes: Readonly<Volumes>;
   lastAutoSounds: Readonly<AutoSounds>;
@@ -131,8 +133,9 @@ export function addTask(core: EngineCore, at: number, fn: () => void): void {
 }
 
 /** The player a set's music plays on now: the doors' while it plays the doors' break playlist. */
-export const playerOf = (core: EngineCore, set: MusicSet): IntervalPlayer => (set === 'breaks' && core.doorsPlayer.playing ? core.doorsPlayer : core.sets[set]);
-export const allSets = (core: EngineCore): IntervalPlayer[] => [...Object.values(core.sets), core.doorsPlayer];
+export const playerOf = (core: EngineCore, set: MusicSet): IntervalPlayer => set === 'breaks' && core.pauseBreaks.playing
+  ? core.pauseBreaks : set === 'breaks' && core.doorsPlayer.playing ? core.doorsPlayer : core.sets[set];
+export const allSets = (core: EngineCore): IntervalPlayer[] => [...Object.values(core.sets), core.doorsPlayer, core.pauseBreaks];
 /** The sets give way (to a Spin's build, Hold music, the Celebration's music). */
 export function stopSets(core: EngineCore, options: { at?: number; fadeSec?: number }): void {
   for (const player of allSets(core)) player.stop(options);
@@ -147,6 +150,8 @@ export function cardsFor(core: EngineCore, ids: readonly number[]): DrumCard[] {
 export function createCore(host: EngineHost, options: EngineOptions, run: (core: EngineCore, effects: readonly Effect[]) => void, drumChanged: (core: EngineCore) => void): EngineCore {
   const { ctx } = host;
   const graph = new AudioGraph(ctx, { processingLatencySec: host.processingLatencySec });
+  // A fresh show without a plan may never send a volume change.
+  graph.setVolumes(VOLUME_DEFAULTS, AUTO_SOUNDS_DEFAULT, 0);
   // Muted: everything runs and is scheduled as usual, but nothing reaches the speakers (headless smoke tests).
   if (options.mute) {
     const silent = ctx.createGain();
@@ -196,6 +201,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
     holdMusic,
     sets,
     doorsPlayer,
+    pauseBreaks: setPlayer('breaks', graph.vol.pauseBreaks),
     throwPlayer,
     chimePlayer,
     drumRoll,

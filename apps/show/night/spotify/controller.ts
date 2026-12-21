@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ShowDown } from '../ipc.ts';
-import { volumeDb, type SpotifyRouteStatus } from '@quina/protocol';
+import { FADER_MAX_PERCENT, volumeDb, type SpotifyRouteStatus } from '@quina/protocol';
 import { IntervalPlayer } from '../../engine/src/audio/interval.ts';
 import { INTERVAL, MIX } from '../../engine/src/config.ts';
 import type { EngineCore } from '../../engine/src/runtime/core.ts';
@@ -95,18 +95,24 @@ export class SpotifyController {
   private get throwing() { return !!this.show?.throwSong?.playing && !this.show.pause; }
   private scene() {
     const s = this.show;
-    if (!s || s.soundTest || s.silenceAsked) return '';
-    if (s.pause) return 'pause/' + s.pause.sinceMs;
+    if (!s || s.soundTest) return '';
+    // Silence underneath a show Pause belongs to the saved scene.
+    if (s.pause) return 'pause/' + s.pause.sinceMs + '/' + s.pause.music;
+    if (s.silenceAsked) return '';
     return s.bed === 'interval' && ['before','after','interval'].includes(s.scene)
       ? [s.scene, s.sceneSinceMs, s.bedSet].join('/') : '';
   }
   private localLevel() {
     const s = this.show!;
+    if (s.pause?.music === 'breaks') return INTERVAL.volumeDb;
     return s.pause ? INTERVAL.volumeDb + s.parlemDb() : s.setLevelDb();
   }
   private localPlayer() {
     const s = this.show!;
-    return s.pause || s.bedSet === 'pausa' ? this.core.sets.pausa : s.scene === 'before' ? this.core.doorsPlayer : this.core.sets[s.bedSet];
+    if (s.pause?.music === 'silent') return undefined;
+    if (s.pause?.music === 'breaks') return this.core.pauseBreaks;
+    if (s.pause || s.bedSet === 'pausa') return this.core.sets.pausa.playing === false ? undefined : this.core.sets.pausa;
+    return s.scene === 'before' ? this.core.doorsPlayer : this.core.sets[s.bedSet];
   }
   private localBed(muted: boolean, sec: number) {
     if (muted) this.bed = this.localPlayer();
@@ -118,8 +124,8 @@ export class SpotifyController {
     const s = this.show!;
     // Only the music filling a Spotify pause uses this trim. The regular
     // Pausa and master channels still apply downstream in the show graph.
-    // Keep the show's exact Parlem level until the operator moves this slider.
-    const levelDb = INTERVAL.volumeDb + (this.backgroundVolume === undefined ? s.parlemDb() : volumeDb(this.backgroundVolume));
+    // By default use the same Background fader as the rest of the show.
+    const levelDb = volumeDb(this.backgroundVolume ?? 100);
     if (this.localPlayer() === this.core.sets.pausa) {
       this.bed = this.core.sets.pausa;
       this.bed.setVolume(levelDb, fadeSec);
@@ -138,7 +144,7 @@ export class SpotifyController {
     const s = this.show!;
     // A local Background music selection only changes what comes back when leaving Spotify.
     const channel = s.pause ? 'pausa' : s.scene === 'before' ? 'doors' : s.scene === 'after' ? 'end' : 'breaks';
-    const levelDb = s.pause ? this.localLevel() : s.setLevelDb('breaks');
+    const levelDb = s.pause ? INTERVAL.volumeDb + s.parlemDb() : s.setLevelDb('breaks');
     const db = MIX.headroomDb + levelDb + volumeDb(s.volumes[channel]) + volumeDb(s.volumes.master);
     const level = Math.min(this.testing ? 0.15 : 1, this.volume / 100 * 10 ** (db / 20));
     if (level !== this.lastLevel) this.route.level(level, ms);
@@ -228,6 +234,7 @@ export class SpotifyController {
   // Invoked synchronously by the show's effects, never awaiting Apple or Spotify.
   effect(e: Effect) {
     if (e.type === 'stopAll' || e.type === 'reloadFresh') { this.local('', 0); return; }
+    if (e.type === 'pausaMusic' && !e.on && this.show?.pause?.music === 'silent' && this.scope === this.scene()) this.local('', 300);
     this.sync();
     if ((e.type === 'setLevel' || e.type === 'intervalMusic') && this.bed) {
       if (this.phase === 'paused' && this.background && this.bed === this.core.sets.pausa) this.fill(true);
@@ -586,7 +593,7 @@ export class SpotifyController {
       this.background = value;
       if (this.phase === 'paused') { this.localBed(true, 0.3); this.fill(value); }
     } else if ((cmd === 'volume' || cmd === 'backgroundVolume') && typeof value === 'number' && value >= 0 && value <= spotifyMax[cmd]) {
-      this[cmd] = value;
+      this[cmd] = Math.min(value, FADER_MAX_PERCENT);
       if (cmd === 'volume') this.adjust(250);
       else if (this.phase === 'paused' && this.background) this.fill(true, 0.25);
     } else if (cmd === 'play' && (this.phase === 'local' || this.phase === 'paused')) await this.play();
@@ -605,7 +612,7 @@ export class SpotifyController {
       context: shared ? this.context : '', changing,
       ...(changing ? { direction: this.steppingBack ? 'previous' : 'next' } : {}),
       queue: shared ? this.queue : [], volume: this.volume, background: this.background,
-      backgroundVolume: this.backgroundVolume ?? this.show?.volumes.songsParlem ?? spotifyDefaults.backgroundVolume };
+      backgroundVolume: this.backgroundVolume ?? spotifyDefaults.backgroundVolume };
   }
 
   async serve(req: IncomingMessage, res: ServerResponse) {

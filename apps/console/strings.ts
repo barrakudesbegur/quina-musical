@@ -12,7 +12,7 @@ import type { AnyCommandName, CelebrationMusic, ClaimStatus, WinKind } from '../
 import type { HeaderChip, LinkName, LinkState } from './logic/status.ts';
 import type { AutoBend } from './logic/pace-panel.ts';
 import type { ChartGap } from './logic/future.ts';
-import type { VolumeGroup } from './logic/volumes.ts';
+import { MUTE, type VolumeGroup } from './logic/volumes.ts';
 import type { FinalePadMode, FinaleRefusal, FinaleSize, FinaleTabView, FinaleVerdict } from './logic/finale.ts';
 import { STANDING_LIST_MAX } from '@quina/protocol';
 import type { ConsoleCommand, Theme } from './config.ts';
@@ -26,6 +26,8 @@ const kindLabel: Record<WinKind, string> = CA.prizeKind;
 const listing = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} i ${items[items.length - 1]}`);
 /** "1a", "2a", "3a": a song's place (cançó is feminine). */
 const ordinal = (n: number) => `${n}a`;
+
+const decibels = (db: number) => db <= MUTE ? '−∞ dB' : `${db < 0 ? '−' : db > 0 ? '+' : ''}${Math.abs(db)} dB`;
 
 export const S = {
   pageTitle: 'Consola · Quina Musical',
@@ -662,35 +664,34 @@ export const S = {
   /** The volume sliders, in the menu (logic/volumes.ts; D139, D157–D159). */
   volumes: {
     title: 'Volums',
-    note: 'Del 0 al 150%. La marca de cada barra és on comença. Es desen per a tota la nit.',
+    note: '0 dB és el nivell de referència. La marca indica el valor inicial.',
     groups: { general: 'General', songs: 'Cançons', music: 'Música de cada moment', moments: 'Moments forts', effects: 'Efectes' } satisfies Record<VolumeGroup, string>,
     keys: {
-      master: { label: 'General', note: 'Tot el so alhora' },
-      songs: { label: 'Cançons', note: 'Les cançons de la quina' },
-      songsParlem: { label: 'Cançons amb Parlem', note: 'La cançó baixa mentre parleu' },
-      check: { label: 'Comprovació', note: 'Els trossos de cançó i el disc ratllat' },
-      doors: { label: "Música d'entrada", note: 'Mentre es venen els cartrons' },
+      master: { label: 'General', note: 'Ajusta tota la mescla sense canviar els nivells dels canals.' },
+      songs: { label: 'Cançons', note: '0 dB és el nivell de referència. La marca de cada barra indica el volum inicial.' },
+      songsParlem: { label: 'Parlem', note: 'Canvi de volum mentre parleu. A 0 dB es manté el nivell del canal.' },
+      check: { label: 'Comprovació', note: 'Inclou els fragments de cançó, el disc ratllat i els batecs.' },
+      doors: { label: "Música d'entrada", note: 'Comparteix la llista del descans, però té un volum propi.' },
       intros: { label: 'Presentació de cada quina', note: null },
-      breaks: { label: 'Música del descans', note: null },
-      pausa: { label: 'Música de fons', note: null },
-      holdMusic: { label: "Música d'espera", note: null }, // not shown: no sound since D366 (the key stays for old plans)
+      breaks: { label: 'Música del descans', note: 'Ajusta la llista entre quines sense canviar el volum de l’entrada ni del comiat.' },
+      pausa: { label: 'Música de fons', note: 'Sona en entrar en pausa. Parlem no en redueix el volum.' },
+      holdMusic: { label: "Música d'espera", note: null },
       end: { label: 'Música del final', note: null },
-      chime: { label: 'Campaneta', note: "La de l'Anunci, sobre la música baixa" },
-      throws: { label: 'Llançament i tempesta', note: 'Un sol control per als dos; més forts que les cançons' },
-      win: { label: 'Victòria', note: 'La fanfàrria, la música de victòria i la cançó guanyadora' },
-      fail: { label: 'Fallada', note: "La fanfàrria i la música d'error" },
-      finalLap: { label: '«Última volta»', note: 'La fanfàrria' },
-      djFx: { label: 'Efectes de DJ', note: 'Pujades, cops i xiulets de les transicions' },
-      padFx: { label: 'Efectes', note: 'La pestanya Efectes' },
-      ticks: { label: 'Bombo', note: 'Els tics mentre gira' },
+      chime: { label: 'Campaneta', note: 'Sona quan activeu Anunci.' },
+      throws: { label: 'Llançament i tempesta', note: 'També ajusta la tempesta de blat de moro.' },
+      win: { label: 'Victòria', note: 'Ajusta alhora la fanfàrria, la celebració i la cançó guanyadora.' },
+      fail: { label: 'Fallada', note: 'Ajusta la fanfàrria i la cançó que sona després.' },
+      finalLap: { label: 'Última volta', note: 'La prova fa sonar la fanfàrria sola i després sobre les cançons.' },
+      djFx: { label: 'Efectes de DJ', note: 'Pujades, cops i xiulets de les transicions.' },
+      padFx: { label: 'Efectes manuals', note: 'Només els que activeu des de la pestanya Efectes.' },
+      ticks: { label: 'Bombo', note: 'Ajusta els tics de cada gir.' },
     } satisfies Record<VolumeKey, { label: string; note: string | null }>,
-    /** «80%», no space (the user, #62). */
-    value: (percent: number) => `${percent}%`,
-    /** Spoken with each slider, and on its default's mark. */
-    defaultValue: (percent: number) => `Per defecte: ${percent}%`,
-    /** The − and + at a slider's ends: 1% a press (#61). */
-    less: (label: string) => `${label}: baixa 1%`,
-    more: (label: string) => `${label}: puja 1%`,
+    value: decibels,
+    defaultValue: (db: number) => `Per defecte: ${decibels(db)}`,
+    less: (label: string) => `${label}: baixa 1 dB`,
+    more: (label: string) => `${label}: puja 1 dB`,
+    spotify: 'Ajust addicional sobre el canal del moment. A 0 dB es manté el nivell d’entrada.',
+    spotifyBackground: 'Ajust addicional sobre «De fons» només quan Spotify està en pausa.',
   },
 
   roundStart: {
@@ -893,11 +894,11 @@ export const S = {
     title: 'Sons automàtics',
     note: "Els sons que el show fa sol. Apagat, no sona encara que la barra de volum estigui alta. Es desa per a tota la nit.",
     keys: {
-      drumTicks: { label: 'Tics del bombo', note: 'Els clics mentre el bombo gira' },
+      drumTicks: { label: 'Tics del bombo', note: 'Cada pas d’una carta pel marcador fa un tic.' },
       djFx: { label: 'Efectes de DJ', note: 'Pujades, cops i xiulets de les transicions entre cançons' },
-      finalLap: { label: '«Última volta»', note: "La fanfàrria, un cop per quina, quan arriba l'última volta. Des d'Efectes es pot tocar igualment" },
+      finalLap: { label: '«Última volta»', note: "Des d’Efectes la podeu fer sonar encara que estigui desactivada." },
       winFanfare: { label: 'Fanfàrria de victòria', note: 'La fanfàrria i el cop quan es confirma un premi' },
-      failFanfare: { label: 'Fanfàrria de fallada', note: "Quan la comprovació d'un cartró falla" },
+      failFanfare: { label: 'Fanfàrria de fallada', note: "En apagar-la, la cançó d’error entra sense esperar." },
     } satisfies Record<AutoSound, { label: string; note: string }>,
   },
 
@@ -920,18 +921,19 @@ export const S = {
       songs: 'Trossos de cançons, com a la quina',
       songsParlem: 'Trossos de cançons, baixos com amb Parlem',
       check: 'Trossos de cançó, com a la comprovació',
+      doors: "La música d'entrada mentre es venen els cartrons",
       intros: 'La música de presentació de cada quina',
       breaks: 'La llista del descans',
-      pausa: 'La llista de música de fons',
+      pausa: 'La llista que sona en entrar en pausa',
       end: 'La llista del final',
       chime: "La campaneta de l'Anunci",
       throws: 'La cançó del llançament',
       win: 'La música de victòria, amb la fanfàrria',
       fail: 'La música de fallada, amb la fanfàrria',
-      finalLap: "La fanfàrria de l'última volta",
+      finalLap: "La fanfàrria sola i després amb cançons",
       djFx: 'Una pujada i un cop',
       padFx: "Els efectes de la pestanya Efectes, l'un rere l'altre",
-      ticks: 'Una ràfega de tics del bombo',
+      ticks: 'Una volta completa del bombo',
     } satisfies Record<SoundTestKind, string>,
   },
 

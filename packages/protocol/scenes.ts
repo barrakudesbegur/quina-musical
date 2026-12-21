@@ -43,7 +43,7 @@ const PLAY: readonly ShowScene[] = ['play'];
 /** The scenes that start a music set (a round's intro plays its intro track instead, D129). */
 const INTERVAL_MUSIC: readonly ShowScene[] = ['interval', 'after'];
 /** What goes through during Pausa besides the 'any' commands, where its own rule allows it. */
-const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'intervalBack'];
+const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'intervalBack', 'intervalSet'];
 /**
  * What goes through in a Pausa over a round in play too: the two pads' commands. A pad's Aguanta cancels a Spin that
  * builds out of Pausa, which brings Pausa back, so without this nothing could be sent from the pad during a resumed
@@ -112,7 +112,7 @@ const RULES = {
   intervalSkip: (c) => c.intervalMusic ?? (c.paused || INTERVAL_MUSIC.includes(c.scene)),
   // Its mirror (5 Dec 2026), where the skip goes; the engine also wants a track before the one playing.
   intervalBack: (c) => c.intervalMusic ?? (c.paused || INTERVAL_MUSIC.includes(c.scene)),
-  intervalSet: ['before', 'interval', 'after'],
+  intervalSet: (c) => c.paused || c.scene === 'before' || INTERVAL_MUSIC.includes(c.scene),
   intervalEnd: ['interval'],
   soundTest: ['before'],
   // Between rounds (D138): at the doors, in a break; not on the end screen (D194), where the storm is.

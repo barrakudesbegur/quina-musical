@@ -123,7 +123,7 @@
   function onKey(e: KeyboardEvent): void {
     // WebKit can forward the same Escape to the enclosing dialog.
     if (e.key === 'Escape' && !e.isComposing && 'showPopover' in HTMLElement.prototype) {
-      const flyout = document.querySelector<HTMLElement>('.flyout:popover-open');
+      const flyout = document.querySelector<HTMLElement>('.control-hint:popover-open, .flyout:popover-open');
       if (flyout) {
         e.preventDefault();
         flyout.hidePopover();

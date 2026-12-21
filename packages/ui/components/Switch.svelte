@@ -15,6 +15,7 @@
 -->
 <script lang="ts">
   import type { HTMLButtonAttributes } from 'svelte/elements';
+  import ControlHint from './ControlHint.svelte';
   import Icon from '../icons/Icon.svelte';
   import type { SwitchLayout, SwitchSize, SwitchSound } from './control-types.ts';
   import type { IconName } from './types.ts';
@@ -26,6 +27,7 @@
     /** An icon before the label (the finale's «Al revés»: the swap arrows). */
     icon?: IconName | null;
     note?: string | null;
+    hint?: string | null;
     layout?: SwitchLayout;
     size?: SwitchSize;
     disabled?: boolean;
@@ -39,6 +41,7 @@
     label,
     icon = null,
     note = null,
+    hint = null,
     layout = 'row',
     size = 'm',
     disabled = false,
@@ -49,6 +52,7 @@
   }: Props = $props();
 
   const uid = $props.id();
+  let trigger = $state<HTMLButtonElement>();
 </script>
 
 {#snippet track()}
@@ -57,6 +61,8 @@
 
 <button
   {...rest}
+  bind:this={trigger}
+  {...(hint ? { interestfor: uid + '-hint' } : {})}
   type="button"
   role="switch"
   class="switch {className}"
@@ -66,7 +72,7 @@
   data-touch={sound ? (checked ? sound.off : sound.on) : 'none'}
   aria-checked={checked}
   aria-labelledby="{uid}-label"
-  aria-describedby={note ? `${uid}-note` : undefined}
+  aria-describedby={note ? `${uid}-note` : hint ? `${uid}-hint` : undefined}
   {disabled}
   onclick={() => onchange?.(!checked)}
 >
@@ -77,3 +83,4 @@
   </span>
   {@render track()}
 </button>
+{#if hint}<ControlHint id="{uid}-hint" {hint} {trigger} />{/if}

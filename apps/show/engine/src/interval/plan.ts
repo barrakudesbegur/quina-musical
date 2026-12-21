@@ -13,6 +13,7 @@
 // Nothing is ever silent: the outgoing music plays dry until the one, and the incoming track is up by then.
 import type { MusicSet } from '@quina/protocol';
 import { INTERVAL } from '../config.ts';
+import { equalPowerCurves } from '../plan/checksong.ts';
 import { mixSeed, mod, seededRandom } from '../rng.ts';
 import type { IntervalTrack } from './tracks.ts';
 
@@ -174,8 +175,8 @@ export function naturalHandoverSec(track: IntervalTrack, config: IntervalConfig 
 
 // ---------------------------------------------------------------------------------------------- a handover
 export type EntryStyle = 'swell' | 'filter';
-/** 'natural': a track's end; 'skip': the presenters' skip; 'start': the playlist takes over (from a bed or silence). */
-export type HandoverKind = 'natural' | 'skip' | 'start';
+/** Live playlists start, skip or hand over naturally. Auditions use short, unfiltered crossfades. */
+export type HandoverKind = 'natural' | 'skip' | 'start' | 'audition';
 /** in.*: the incoming track's fader (1 = its level), filters; out.*: the outgoing music's; echo.*: the echo-out's. */
 export type AutomationTarget =
   | 'in.gain' | 'in.hpf' | 'in.lpf' | 'out.gain' | 'out.hpf' | 'echo.send' | 'echo.time' | 'echo.feedback' | 'echo.hpf' | 'echo.return';
@@ -225,6 +226,29 @@ export function planHandover(req: HandoverRequest, config: IntervalConfig = INTE
   const automation: Automation[] = [];
   const add = (target: AutomationTarget, at: number, value: number, curve: Automation['curve'] = 'set') => automation.push({ target, at, value, curve });
   const soon = now + 0.05;
+
+  if (kind === 'audition') {
+    // Start a third of the way through the music, on a downbeat where possible.
+    // Avoid the closing fade and leave enough music for the whole excerpt.
+    const { endSec, fadeStartSec } = incoming.edges;
+    const end = fadeStartSec > startSec ? Math.min(fadeStartSec, endSec) : endSec;
+    const target = startSec + (end - startSec) / 3;
+    const latest = end - config.auditionSec - config.auditionFadeSec;
+    const offsetSec = incoming.downbeats.find(d => d >= target && d <= latest) ?? target;
+    const startAt = Math.max(soon, req.at ?? soon);
+    const fade = out ? config.auditionFadeSec : 0.1;
+    const curves = equalPowerCurves(1, 16);
+    for (let i = 0; i < curves.in.length; i++) {
+      const t = startAt + fade * i / (curves.in.length - 1);
+      add('in.gain', t, curves.in[i], i ? 'linear' : 'set');
+      if (out) add('out.gain', t, curves.out[i], i ? 'linear' : 'set');
+    }
+    const at = startAt + fade;
+    return {
+      kind, at, style: 'swell', matched: false, echo: null, automation, releaseAt: at,
+      incoming: { slug: incoming.slug, startAt, offsetSec, anchorSec: offsetSec + fade },
+    };
+  }
 
   // From silence: the track fades in from where its sound starts.
   if (!out) {

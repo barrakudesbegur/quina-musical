@@ -773,3 +773,13 @@ test('D20 count-in: A muffles over its last bar or two while claps (or stomps) c
   assert.ok(count > 200, `${count} count-ins`);
   assert.deepEqual([...kinds].sort(), ['claps', 'stomp']);
 });
+
+test('the drum leaves A at unity until its exit move, in all four phases', () => {
+  const rng = seededRandom(12);
+  for (const phase of PHASE_LIST) {
+    const { plan } = scenario(3, rng, { recipe: 'R1', phase });
+    assert.ok(plan.a);
+    assert.equal(valueAt(plan.events, 'A.gain', plan.spinStart + 0.4, 1), 1, phase.name);
+    assert.ok(valueAt(plan.events, 'A.gain', plan.T, 1) <= SILENT);
+  }
+});

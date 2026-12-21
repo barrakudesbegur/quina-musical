@@ -15,7 +15,7 @@
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
 import { roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
-import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, FADER_MAX_PERCENT, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, unityVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   LandedHook,
@@ -67,6 +67,7 @@ import type {
   SongRef,
   SoundName,
   StandingInfo,
+  BreakSet,
   MusicSet,
   OutOfPlay,
   RoundRef,
@@ -100,7 +101,7 @@ import { musicPlaylist } from '../interval/plan.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
-import { mixSeed, secureRandom, seededRandom } from '../rng.ts';
+import { mixSeed, secureRandom, secureShuffle, seededRandom } from '../rng.ts';
 import { fakeOutOf } from '../wheel/solver.ts';
 
 /** A Spin's public drum seed (D237), from its private plan seed through one more mix, so the plan seed stays unsaid. */
@@ -599,12 +600,13 @@ export interface ResumePlaybackEffect {
 /** The Pausa set on its own player, in or out. */
 export type PausaMusicEffect = {
   type: 'pausaMusic';
+  set: BreakSet;
   at: number;
   fadeSec: number;
   levelDb: number;
 } & (
   /** On: `place` is where it starts in the Game's order of Pausa's set (as IntervalMusicEffect's). */
-  | { on: true; place: number }
+  | { on: true; place: number; run: number }
   | { on: false }
 );
 /** Every volume slider (D139, percent; vocabulary.ts volumeDb), gliding to its new level. */
@@ -1039,7 +1041,7 @@ export class Show {
    * and closing use one cursor. Older journals' separate ordered closing entries do not advance the shuffle. */
   musicNext: Partial<Record<MusicSet, number>> = {};
   /** Pausa, and when it started (audio clock). */
-  pause: { sinceMs: number; since: number } | null = null;
+  pause: { sinceMs: number; since: number; music: BreakSet | 'silent' } | null = null;
   /** The Pausa set's track playing, while Pausa is on. */
   pausaNow: IntervalTrackInfo | null = null;
   /** A throw song (D138, D151): which, where it plays from, since `startedAt` (audio clock) while playing. */
@@ -1152,7 +1154,7 @@ export class Show {
   volumes: Volumes = { ...VOLUME_DEFAULTS };
   volumesSet = false;
   /** The volumes as last journaled (null: none yet): the record shows them, so it always equals the journal's replay. */
-  journaledVolumes: Volumes | null = null;
+  journaledVolumes: JournalSettings['volumes'] | null = null;
   /** A slider moved: journal the volumes once they have been still for `FLOW.volumesJournalSec`. */
   volumesMovedAt: number | null = null;
   out: Effect[] = [];
@@ -1430,7 +1432,9 @@ export class Show {
         break;
       case 'intervalSet':
         // Music only. A stale press must not interrupt a sound test or start a second playlist under a throw.
-        if (this.soundTest || this.throwSong?.playing) this.reject(reqId, c.cmd, 'busy');
+        if (this.pause) this.changePauseMusic(c.set);
+        else if (c.set === 'silent') this.reject(reqId, c.cmd, 'wrongScene');
+        else if (this.soundTest || this.throwSong?.playing) this.reject(reqId, c.cmd, 'busy');
         else this.playIntervalMusic(c.set === 'breaks' && this.scene === 'after' ? 'end' : c.set);
         break;
       case 'intervalEnd':
@@ -1438,13 +1442,13 @@ export class Show {
         break;
       case 'intervalSkip':
         // The scene rules let it through only while a set plays; the runtime picks the downbeat.
-        this.out.push({ type: 'intervalSkip', set: this.pause ? 'pausa' : this.bedSet });
+        this.out.push({ type: 'intervalSkip', set: this.pause && this.pause.music !== 'silent' ? this.pause.music : this.bedSet });
         return this.flush(); // the state changes when the next track takes over (intervalTrack)
       case 'intervalBack': {
         // The same, back: only to a track the set played before this one in its run (the runtime's report says so).
         const playing = this.pause ? this.pausaNow : this.bed === 'interval' ? this.intervalNow : null;
         if (!playing?.previous) this.reject(reqId, 'intervalBack', 'invalid', 'no track played before this one');
-        else this.out.push({ type: 'intervalBack', set: this.pause ? 'pausa' : this.bedSet });
+        else this.out.push({ type: 'intervalBack', set: this.pause && this.pause.music !== 'silent' ? this.pause.music : this.bedSet });
         return this.flush();
       }
       case 'throw':
@@ -1551,8 +1555,8 @@ export class Show {
       this.landJump(this.jump);
     }
     if (this.volumesMovedAt != null && now >= this.volumesMovedAt + FLOW.volumesJournalSec) {
-      this.volumesMovedAt = null;
       this.journal({ kind: 'settings.changed', settings: this.journalSettings() });
+      this.volumesMovedAt = null;
     }
     if (this.twoLevelHeld && now >= this.twoLevelHeld.until) {
       this.twoLevelHeld = null; // a lost release never locks the other consoles (D234)
@@ -2098,7 +2102,11 @@ export class Show {
     // Older cloud validators require the nullable field. It is never consulted on replay.
     const settings = { ...rest, phaseOverride: null, autoSounds: { ...this.game.autoSounds } };
     // Absent until this Game set them, so a fresh Game still takes the plan's (D139).
-    return this.volumesSet ? { ...settings, volumes: { ...this.volumes } } : settings;
+    if (!this.volumesSet) return settings;
+    // Keep an older mix in its original form until the first fader edit.
+    const volumes = this.volumesMovedAt === null && this.journaledVolumes
+      ? this.journaledVolumes : { ...this.volumes, scale: 'unity' as const };
+    return { ...settings, volumes: { ...volumes } };
   }
 
   /** The settings as the journal has them: the volumes as last journaled (a slider still moving isn't yet). */
@@ -2113,9 +2121,9 @@ export class Show {
     delete settings.volumes;
     if (!given) return;
     // A slider saved under its old key (`voices`, before 5 Dec 2026) is today's (`chime`); anything else unknown is left out.
-    this.volumes = { ...VOLUME_DEFAULTS, ...knownVolumes(given) };
+    this.volumes = unityVolumes(given);
     this.volumesSet = true;
-    this.journaledVolumes = { ...this.volumes };
+    this.journaledVolumes = given.scale === 'unity' ? { ...given } : knownVolumes(given);
     this.pushVolumes();
   }
 
@@ -2211,9 +2219,15 @@ export class Show {
   }
 
   /** The sound test (D229): one kind at a time; the runtime plays it at its slider's level. */
+  private lastTestOpener?: number;
   setSoundTest(kind: SoundTestKind | null) {
     if ((this.soundTest?.kind ?? null) === kind) return;
-    const songIds = kind ? [...this.catalog.keys()].slice(0, 8) : [];
+    // Auditions never consume a draw from the Game's shuffle or transition stream.
+    const songIds = kind ? secureShuffle(this.catalog.keys()) : [];
+    if (kind === 'songs' || kind === 'songsParlem' || kind === 'check' || kind === 'finalLap') {
+      if (songIds.length > 1 && songIds[0] === this.lastTestOpener) songIds.push(songIds.shift()!);
+      this.lastTestOpener = songIds[0];
+    }
     // At the doors the test takes over from the doors' music (the runtime stops it), which comes back after it (D366).
     if (kind && !this.soundTest) {
       this.stopChime();
@@ -2299,29 +2313,32 @@ export class Show {
 
   /** One slider (D139): applied at once, journaled once the sliders are still. */
   setVolume(key: VolumeKey, percent: number) {
-    this.volumes[key] = percent;
+    this.volumes[key] = Math.min(percent, FADER_MAX_PERCENT);
     this.volumesSet = true;
     this.volumesMovedAt = this.env.now();
     this.pushVolumes();
+    if (key === 'songsParlem' && this.pause?.music === 'pausa')
+      this.out.push({ type: 'setLevel', set: 'pausa', db: this.setLevelDb('pausa'), seconds: INTERVAL.volumeGlideSec });
     // The song under Parlem follows its slider at once.
-    if (key === 'songsParlem' && this.checkParlem) this.out.push({ type: 'checkTalk', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
-    if (key === 'songsParlem' && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
+    if (key === 'songsParlem' && !this.pause && this.checkParlem) this.out.push({ type: 'checkTalk', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
+    if (key === 'songsParlem' && !this.pause && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     }
     // The doors', the Break's and the end's music under Parlem follows it too (F32, Q13).
-    if (key === 'songsParlem' && !this.pause && (this.sceneTalking() || (this.bed === 'interval' && this.bedSet === 'pausa'))) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
+    if (key === 'songsParlem' && !this.pause && !this.soundTest && this.sceneTalking() && this.bedSet !== 'pausa') this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
   }
 
   /** How far Parlem ducks the song: its slider (D139; the default is the tuned −14 dB). */
   parlemDb(): number {
-    return Math.max(-80, volumeDb(this.volumes.songsParlem));
+    // A Pause has its own channel. Never attenuate it again on behalf of the saved scene.
+    return this.pause ? 0 : volumeDb(this.volumes.songsParlem);
   }
 
   /** Append an entry to the Game journal: the runtime keeps it, remotes may keep a copy. */
   journal(body: JournalEntryBody, atMs = this.env.nowMs()) {
     const entry: JournalEntry = { ...body, gameId: this.gameId, seq: ++this.journalSeq, atMs };
     this.night.observe(entry);
-    if ('settings' in body && body.settings?.volumes) this.journaledVolumes = { ...VOLUME_DEFAULTS, ...body.settings.volumes };
+    if ('settings' in body && body.settings?.volumes) this.journaledVolumes = { ...body.settings.volumes };
     if ('settings' in body) this.settingsInJournal = true;
     if (body.kind === 'round.started' || body.kind === 'round.resumed') this.roundInJournal = true;
     this.out.push({ type: 'journal', entry });
@@ -3499,7 +3516,7 @@ export class Show {
     return {
       scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.introAfterBreak(), introAfterDoors: this.introAfterDoors(), paused: this.pause != null,
       ...(this.soundTest ? { soundTest: true } : {}),
-      intervalMusic: this.pause != null || this.bed === 'interval',
+      intervalMusic: this.pause ? this.pause.music !== 'silent' : this.bed === 'interval',
       lastRound: this.isLastRound(),
     };
   }
@@ -4460,7 +4477,7 @@ export class Show {
 
   /** Background music uses the same quiet level as a show Pause. Parlem never ducks it twice. */
   setLevelDb(set = this.bedSet): number {
-    return INTERVAL.volumeDb + (set === 'pausa' || this.sceneTalking() ? this.parlemDb() : 0);
+    return set !== 'pausa' && this.sceneTalking() ? this.parlemDb() : INTERVAL.volumeDb;
   }
 
   /**
@@ -4636,7 +4653,8 @@ export class Show {
     this.planVersion++;
     // A Game that set no volume yet starts from the edition's (D139), never one mid-Game.
     if (plan?.volumes && !this.volumesSet) {
-      this.volumes = { ...VOLUME_DEFAULTS, ...plan.volumes };
+      this.volumes = unityVolumes(plan.volumes);
+      this.journaledVolumes = { ...plan.volumes };
       this.volumesSet = true;
       this.pushVolumes();
       this.journal({ kind: 'settings.changed', settings: this.journalSettings() });
@@ -4691,7 +4709,10 @@ export class Show {
    */
   intervalTrack(track: Omit<IntervalTrackInfo, 'sinceMs'> & { previous: boolean; place: number }, at = this.env.now(), set: MusicSet = this.bedSet): Effect[] {
     const info = { title: track.title, artist: track.artist, index: track.index, count: track.count, cover: track.cover, sinceMs: Math.round(this.env.toEpochMs(at)), previous: track.previous };
-    if (set === 'pausa' && this.pause) this.pausaNow = info;
+    if (this.pause) {
+      if (set !== this.pause.music) return this.flush();
+      this.pausaNow = info;
+    }
     else if (this.bed === 'interval' && this.bedSet === set) this.intervalNow = info;
     else return this.flush();
     // Further along the set's order than any track before it (not one «back» went to): the order goes on after it, in
@@ -5086,13 +5107,36 @@ export class Show {
       t.offsetSec += Math.max(0, now - t.startedAt);
       t.sinceMs = this.env.nowMs();
     }
-    this.pause = { sinceMs: this.env.nowMs(), since: now };
+    this.pause = { sinceMs: this.env.nowMs(), since: now, music: 'pausa' };
     // A break playing Pausa's set (D228): its track plays on as Pausa's, with no new report to name it.
     this.pausaNow = this.bed === 'interval' && this.bedSet === 'pausa' ? this.intervalNow : null;
     this.out.push({ type: 'pausePlayback', at: now, fadeSec: PAUSA.fadeOutSec });
-    // D128: "the Pausa music plays low, as if in Parlem": the set's level under the Parlem duck (the songsParlem slider).
-    this.out.push({ type: 'pausaMusic', on: true, at: now, fadeSec: PAUSA.musicFadeInSec, levelDb: INTERVAL.volumeDb + this.parlemDb(), place: this.musicPlace('pausa') });
+    this.startPauseMusic('pausa');
     this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
+  }
+
+  private startPauseMusic(set: BreakSet) {
+    // Background music stays at speech level. Break music has its own full-level channel.
+    const levelDb = INTERVAL.volumeDb + (set === 'pausa' ? this.parlemDb() : 0);
+    const shared = this.bed === 'interval' && this.bedSet === 'pausa' && set === 'pausa';
+    this.out.push({
+      type: 'pausaMusic', on: true, set, at: this.env.now(), fadeSec: PAUSA.musicFadeInSec,
+      levelDb, place: this.musicPlace(set), run: shared ? this.sceneSinceMs : this.pause!.sinceMs,
+    });
+  }
+
+  private stopPauseMusic(set: BreakSet, at: number) {
+    this.out.push({ type: 'pausaMusic', on: false, set, at, fadeSec: PAUSA.musicFadeOutSec, levelDb: INTERVAL.volumeDb });
+  }
+
+  private changePauseMusic(music: BreakSet | 'silent') {
+    const pause = this.pause!;
+    if (pause.music === music && music !== 'silent') return;
+    // A second silence can be a request to stop Spotify over an already silent local player.
+    this.stopPauseMusic(pause.music === 'silent' ? 'pausa' : pause.music, this.env.now());
+    pause.music = music;
+    this.pausaNow = null;
+    if (music !== 'silent') this.startPauseMusic(music);
   }
 
   /** "Tornem de seguida" on the projector and phones: only during a round, a Check or a Celebration (D135). */
@@ -5117,7 +5161,9 @@ export class Show {
       return this.next(null);
     }
     // A break playing Pausa's set (D228): the track Pausa reported plays on as the break's.
-    if (this.bed === 'interval' && this.bedSet === 'pausa') this.intervalNow = this.pausaNow;
+    const shared = this.bed === 'interval' && this.bedSet === 'pausa';
+    if (shared && pause.music === 'pausa') this.intervalNow = this.pausaNow;
+    if (!forNext && shared && pause.music !== 'pausa') this.startPauseMusic('pausa');
     this.pause = null;
     this.pausaNow = null;
     const now = this.env.now();
@@ -5139,16 +5185,14 @@ export class Show {
       this.current = null;
       this.loop = null;
       this.holdMusic = false;
-      this.bed = 'pausa';
+      this.bed = pause.music === 'silent' ? null : 'pausa';
       if (this.throwSong) this.endThrow(0);
       return;
     }
     // A show Pause over Background music leaves the same quiet track playing. Respect any mixer edits.
-    if (this.bed === 'interval' && this.bedSet === 'pausa') {
+    if (shared && pause.music === 'pausa') {
       this.out.push({ type: 'setLevel', set: 'pausa', db: this.setLevelDb(), seconds: PAUSA.fadeInSec });
-    } else {
-      this.out.push({ type: 'pausaMusic', on: false, at, fadeSec: PAUSA.musicFadeOutSec, levelDb: INTERVAL.volumeDb });
-    }
+    } else if (pause.music !== 'silent') this.stopPauseMusic(pause.music, at);
     this.out.push({ type: 'resumePlayback', at, fadeSec: PAUSA.fadeInSec, song: cur ? { songId: cur.songId, offset: cur.offset, rate: cur.rate } : null, discard: false, setsLevelDb: this.setLevelDb() });
     const t = this.throwSong;
     if (t?.playing) {
@@ -5212,10 +5256,10 @@ export class Show {
   /** Panic or the end of the Game during Pausa: it ends with nothing saved to resume. */
   dropPause() {
     if (!this.pause) return;
+    if (this.pause.music !== 'silent') this.stopPauseMusic(this.pause.music, this.env.now());
     this.pause = null;
     this.pausaNow = null;
     this.out.push({ type: 'pauseOverlay', on: false });
-    this.out.push({ type: 'pausaMusic', on: false, at: this.env.now(), fadeSec: 0.3, levelDb: INTERVAL.volumeDb });
     this.out.push({ type: 'resumePlayback', at: this.env.now(), fadeSec: 0, song: null, discard: true, setsLevelDb: this.setLevelDb() });
   }
 
@@ -5943,7 +5987,7 @@ export class Show {
       queue: { position: this.position, length: this.queue.length },
       round: { ...this.round, drumSeed: this.drumSeed, ...(this.roundEnded() ? { ended: true as const } : {}) },
       outOfPlay: out,
-      game: { ...this.game, autoSounds: { ...this.game.autoSounds }, volumes: { ...this.volumes } },
+      game: { ...this.game, autoSounds: { ...this.game.autoSounds }, volumes: { ...this.volumes, scale: 'unity' } },
       phase: this.phaseName(),
       heat: this.heatNow(),
       cards: {
@@ -5975,7 +6019,7 @@ export class Show {
       landings: this.landings.slice(-10).map((l) => ({ ...this.songRef(l.songId), position: l.position, atMs: l.atMs, undone: l.undone })),
       history: this.history.slice(-8).map(({ recipe, family, exit, songId, hookId, phase }) => ({ recipe, family, exit, songId, hookId, phase })),
       scene: this.scene,
-      pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay() } : null,
+      pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay(), music: this.pause.music } : null,
       shuffle: this.shuffle ? { round: this.shuffle.round, startAtMs: this.env.toEpochMs(this.shuffle.startAt), endAtMs: this.env.toEpochMs(this.shuffle.endAt), songIds: [...this.queue].sort((a, b) => a - b) } : null,
       intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.introAfterBreak(), ...(this.introAfterDoors() ? { afterDoors: true } : {}) } : null,
       claims: this.claims.map(copyClaim),
@@ -5988,10 +6032,11 @@ export class Show {
       winners: this.winners.map((w) => ({ ...w })),
       winnerBook: { gameId: this.gameId, ...(this.winnerBook ? structuredClone(this.winnerBook) : { version: 0, manual: [], removed: {} }) },
       resume: this.resumeToken(),
-      ...(this.scene === 'before' || this.scene === 'interval' || this.scene === 'after'
-        ? { musicStopped: this.silenceAsked && !this.pause && !this.soundTest && !this.throwSong?.playing } : {}),
+      ...(this.pause ? { musicStopped: this.pause.music === 'silent' }
+        : this.scene === 'before' || this.scene === 'interval' || this.scene === 'after'
+        ? { musicStopped: this.silenceAsked && !this.soundTest && !this.throwSong?.playing } : {}),
       intervalMusic: this.pause
-        ? { set: 'pausa', track: this.pausaNow ? { ...this.pausaNow } : null }
+        ? this.pause.music === 'silent' ? null : { set: this.pause.music, track: this.pausaNow ? { ...this.pausaNow } : null }
         : this.bed === 'interval' ? { set: this.bedSet, track: this.intervalNow ? { ...this.intervalNow } : null } : null,
       celebrationChoice: this.celebrationChoice,
       lastRound: this.isLastRound(),

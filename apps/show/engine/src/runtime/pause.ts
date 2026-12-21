@@ -1,7 +1,7 @@
 // Pausa (D128): the song deck, every bed and a Check's revealed song fade out where they are and wait; effects ring
 // out (U113). When it ends they play on from where they were, fading in (D135), or are dropped.
 import type { EffectOf } from '../show/show.ts';
-import { addTask, type EngineCore, type Paused } from './core.ts';
+import { addTask, machine, type EngineCore, type Paused } from './core.ts';
 
 export function pausePlayback(core: EngineCore, at: number, fadeSec: number): void {
   const { rt, checkPlayer, sets } = core;
@@ -47,9 +47,9 @@ export function resumePlayback(core: EngineCore, { at, fadeSec, song, discard, s
   if (saved.loop) core.winningLoop.resume(saved.loop, { at, fadeSec });
   for (const set of ['breaks', 'end'] as const) {
     const s = saved.sets[set];
-    if (s) sets[set].resume(s, { at, fadeSec, levelDb: setsLevelDb });
+    if (s) sets[set].resume(s, { at, fadeSec, levelDb: setsLevelDb, place: machine(core).musicPlace('breaks') });
   }
   // The doors' music too, at the sets' level (under Parlem when it's on there, Q13).
-  if (saved.doors) core.doorsPlayer.resume(saved.doors, { at, fadeSec, levelDb: setsLevelDb });
+  if (saved.doors) core.doorsPlayer.resume(saved.doors, { at, fadeSec, levelDb: setsLevelDb, place: machine(core).musicPlace('breaks') });
   if (saved.throwAt) void core.throwPlayer.play(at, saved.throwAt.posSec, saved.throwAt.track, fadeSec);
 }

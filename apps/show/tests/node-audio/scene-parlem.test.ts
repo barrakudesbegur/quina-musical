@@ -74,3 +74,17 @@ test("a doors track that ends under Parlem hands over to the next one, which pla
   assert.ok(before > -60 && after > -60, `ducked music on both sides (${before.toFixed(1)}, ${after.toFixed(1)} dBFS)`);
   assert.ok(Math.abs(after - before) < 12, `the next track at the same ducked level (${(after - before).toFixed(1)} dB apart)`);
 });
+
+test('Break music in a Pause keeps its own slider when the saved show is fully ducked', async () => {
+  const ctx = new OfflineAudioContext(1, SR, SR);
+  const graph = new AudioGraph(ctx, NODE_GRAPH);
+  graph.output.disconnect();
+  graph.master.connect(ctx.destination);
+  graph.setVolumes({ ...VOLUME_DEFAULTS, breaks: 50, pausa: 0 }, undefined, 0.01);
+  graph.holdDuck.gain.value = graph.checkDuck.music.gain.value = graph.throwDuck.gain.value = 0;
+  const source = ctx.createConstantSource();
+  source.connect(graph.vol.pauseBreaks);
+  source.start();
+  const audio = channelsOf(await ctx.startRendering());
+  assert.ok(Math.abs(rmsOf(audio, SR / 2, SR) - 0.25) < 0.001);
+});

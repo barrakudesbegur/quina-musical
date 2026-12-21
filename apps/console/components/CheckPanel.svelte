@@ -47,6 +47,7 @@
   import TwoLevelButton from '../../../packages/ui/components/TwoLevelButton.svelte';
   import { ACTIONS, asDefault } from '../actions.ts';
   import HoldModeButton from './HoldModeButton.svelte';
+  import IntervalMusic from './IntervalMusic.svelte';
   import NowLine from './NowLine.svelte';
   import ReviewPanel from './ReviewPanel.svelte';
   import ThrowButton from './ThrowButton.svelte';
@@ -158,7 +159,7 @@
   data-card-id={check?.cardId ?? undefined}
 >
   <div class="check-board__left">
-    <NowLine />
+    {#if snap?.pause?.music !== undefined}<IntervalMusic />{:else}<NowLine />{/if}
     {#if showClaims}<ClaimsStrip items={claims.items} {startable} />{/if}
     {#if check}
       <CheckCard {check} {claim} {of} {nowMs} {visible} {preview} onpreview={(on) => (previewKey = on ? cardKey : null)} />

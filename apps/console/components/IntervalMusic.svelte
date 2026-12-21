@@ -29,18 +29,15 @@
   const sp = $derived(player.view);
   const music = $derived(model.show.state?.intervalMusic ?? null);
   const stopped = $derived(model.show.state?.musicStopped === true);
-  // Older Macs cannot restore a playlist from silence. Give the shortcut only to engines that can.
-  const canSilence = $derived(!stopped && !model.show.flow.pause && model.can('panic') &&
-    (model.show.demo || model.show.state?.musicStopped !== undefined));
-  function silence() {
-    if (canSilence) model.act('panic');
-  }
+  const pause = $derived(model.show.flow.pause);
+  const pausePlayer = $derived(pause?.music !== undefined);
   const scene = $derived(model.show.flow.scene);
   const background = $derived(music?.set === 'pausa');
-  // A show Pause already has a resume control. Older Macs only accept intervalSet in a Break.
-  const controllable = $derived(!model.show.flow.pause && (scene === 'interval' ||
-    ((scene === 'before' || scene === 'after') && model.show.state?.musicStopped !== undefined)));
-  const localLabel = $derived(stopped ? S.intervalMusic.start : !background ? S.intervalMusic.background :
+  // Older Macs only accept intervalSet outside a show Pause.
+  const controllable = $derived(pause ? pausePlayer : scene === 'interval' ||
+    ((scene === 'before' || scene === 'after') && model.show.state?.musicStopped !== undefined));
+  const localLabel = $derived(pausePlayer && (background || stopped) ? 'Posa música del descans' :
+    stopped ? S.intervalMusic.start : !background ? S.intervalMusic.background :
     scene === 'before' ? S.intervalMusic.entrance : scene === 'after' ? S.intervalMusic.closing : S.intervalMusic.resume);
   const track = $derived(music?.track ?? null);
   const win = $derived(model.show.flow.pause ? null : model.show.flow.celebration);
@@ -51,8 +48,15 @@
     : win?.track?.artist);
   const thrown = $derived(model.show.state?.throwSong ?? null);
   const playingThrow = $derived(thrown?.playing && !model.show.flow.pause ? thrown : null);
-  const available = $derived(!!sp?.ready && sp.eligible && !!music && !win);
+  const available = $derived(!!sp?.ready && sp.eligible && (!!music || pausePlayer) && !win);
   const selected = $derived(available && (player.switching || sp?.phase !== 'local') && !playingThrow);
+  const canSilence = $derived(pause ? pausePlayer && (!stopped || selected) && model.can('intervalSet') :
+    !stopped && model.can('panic') && (model.show.demo || model.show.state?.musicStopped !== undefined));
+  function silence() {
+    if (!canSilence) return;
+    if (pause) model.act('intervalSet', { set: 'silent' });
+    else model.act('panic');
+  }
   let layout = $state<HTMLElement>();
   const rows = $derived(player.rows);
   const preview = $derived(rows.upcoming.slice(0, 2));
@@ -64,7 +68,7 @@
   ]);
   // The engine reports a playlist change before the new title arrives. Keep the outgoing
   // artwork and metadata together, but let only the live track enable Previous and Next.
-  const unknown = $derived(player.sourceUnknown && !!music && !playingThrow && !win && !stopped);
+  const unknown = $derived(player.sourceUnknown && (pausePlayer || (!!music && !stopped)) && !playingThrow && !win);
   const local = $derived(!!music && !unknown && !selected && !playingThrow && !win);
   let outgoing = $state.raw<{ scene: ShowScene; track: IntervalTrackInfo } | null>(null);
   $effect(() => {
@@ -157,8 +161,8 @@
           </p>
           <div class="music-byline">
             <p class="now-playing__artist interval-music__line">{displayed?.artist ?? ''}</p>
-            {#if background}
-              <span class="music-status interval-music__line">{S.intervalMusic.backgroundPlaying}</span>
+            {#if background || (pausePlayer && music)}
+              <span class="music-status interval-music__line">{background ? S.intervalMusic.backgroundPlaying : S.intervalMusic.sets.breaks}</span>
             {/if}
           </div>
         {/if}
@@ -176,7 +180,7 @@
             {#if selected}
               <IconButton {...ICONS.intervalBack} busy={player.stepping === 'previous'} disabled={!player.controllable || sp?.changing || sp?.phase !== 'live' || player.pending} onclick={() => player.request('previous')} />
               {#key [scene, sp?.phase, model.show.flow.pause?.sinceMs].join('/')}
-                <MusicButton play={paused} label={paused ? S.intervalMusic.resumeSpotify : S.intervalMusic.stopSpotify}
+                <MusicButton action={pausePlayer ? (paused ? 'Spotify' : 'Atura') : undefined} play={paused} label={paused ? S.intervalMusic.resumeSpotify : pausePlayer ? 'Atura Spotify' : S.intervalMusic.stopSpotify}
                   busy={player.switching} disabled={!player.controllable || player.switching || player.pending}
                   onsilence={canSilence ? silence : undefined} ontap={() => player.request(paused ? 'play' : 'pause')} />
               {/key}
@@ -190,8 +194,8 @@
                 onclick={() => step('back')}
               />
               {#if controllable && !playingThrow}
-                {#key scene}
-                  <MusicButton play={background || stopped} label={localLabel} onsilence={canSilence ? silence : undefined}
+                {#key pause?.sinceMs ?? scene}
+                  <MusicButton action={pausePlayer ? (background || stopped ? 'Descans' : 'De fons') : undefined} play={background || stopped} label={localLabel} onsilence={canSilence ? silence : undefined}
                     disabled={unknown || !model.can('intervalSet')}
                     ontap={() => model.act('intervalSet', { set: background || stopped ? 'breaks' : 'pausa' })} />
                 {/key}
@@ -308,7 +312,7 @@
     justify-content: flex-end;
     gap: var(--music-gap);
     min-width: 0;
-    height: var(--music-cover);
+    height: calc(2 * var(--music-control) + var(--music-gap) + var(--music-drop));
     padding-bottom: var(--music-drop);
     box-sizing: border-box;
   }
@@ -318,6 +322,18 @@
     display: flex;
     gap: var(--music-gap);
     min-inline-size: 11.125rem;
+  }
+
+  .interval-music__steps:has(:global(.music-control .mini-button)) {
+    display: grid;
+    grid-template-columns: minmax(44px, 1fr) 106px minmax(44px, 1fr);
+    min-inline-size: 210px;
+  }
+  @container (inline-size < 22rem) {
+    .interval-music__steps:has(:global(.music-control .mini-button)) {
+      grid-template-columns: minmax(44px, 1fr) 80px minmax(44px, 1fr);
+      min-inline-size: 184px;
+    }
   }
 
   .interval-music__steps :global(.icon-button) {
@@ -332,6 +348,9 @@
   /* A song with less than about 12rem beside the cover (99 px) and the column (178 px) (a phone): it takes a row of its
      own under them, and the column the rest of the panel's width beside the cover */
   @container (inline-size < 26rem) {
+    .interval-music__layout:has(:global(.music-control .mini-button)) {
+      --music-cover: clamp(56px, 100cqi - 196px, 99px);
+    }
     .interval-music__layout {
       grid-template-areas: 'cover side' 'song song';
       grid-template-columns: auto minmax(0, 1fr);

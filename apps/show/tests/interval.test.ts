@@ -5,7 +5,7 @@ import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AUTO_SOUNDS_DEFAULT, INTERVAL_END_MAX_SEC, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
+import { AUTO_SOUNDS_DEFAULT, FADER_MAX_PERCENT, unityVolumes, INTERVAL_END_MAX_SEC, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
 import { FLOW, HOLD, INTERVAL, INTRO, PAUSA } from '../engine/src/config.ts';
 import { checkIntervalTrack, intervalCoverUrl, intervalSlugs, intervalTrackProblems, type IntervalTrack } from '../engine/src/interval/tracks.ts';
 import {
@@ -262,6 +262,26 @@ test('a skip hands over on the playing track’s next downbeat; a start takes ov
   assertSound(silence, now, { fromSilence: true });
 });
 
+test('playlist previews enter on a later downbeat and crossfade with no echo or gap', () => {
+  const song = track('song', 120, { endSec: 120, fadeStartSec: 110 });
+  const out = trackGrid(song, 0, 40);
+  const request = { kind: 'audition', incoming: song, out, now: 9.5, at: 10, style: 'swell' } as const;
+  const h = planHandover(request);
+  assert.ok(h.incoming.offsetSec > 35 && h.incoming.offsetSec < 40);
+  assert.ok(song.downbeats.includes(h.incoming.offsetSec));
+  assert.equal(h.incoming.startAt, 10);
+  assert.equal(h.echo, null);
+  for (let t = h.incoming.startAt; t < h.at; t += 0.005) {
+    const power = valueAt(h.automation, 'in.gain', t, 0) ** 2 + valueAt(h.automation, 'out.gain', t, 1) ** 2;
+    assert.ok(Math.abs(1 - power) < 0.01);
+  }
+  const short = track('short', 100, { endSec: 12, fadeStartSec: 8 });
+  short.downbeats = [];
+  const first = planHandover({ ...request, incoming: short, out: null });
+  assert.ok(first.incoming.offsetSec > 1 && first.incoming.offsetSec < 4);
+  assert.equal(valueAt(first.automation, 'in.gain', first.at, 0), 1);
+});
+
 test('handovers fuzz: random tracks, tempos, styles and moments always land on the one without a gap', () => {
   let seed = 7;
   const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
@@ -364,10 +384,46 @@ test('the show: each moment\'s music (D129), the intro track, the breaks\' and t
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
 });
 
+test('the 6 dB ceiling applies after calibration, without rewriting a saved mix on load', () => {
+  for (const scale of [undefined, 'unity'] as const) {
+    const saved = { ...(scale ? { scale } : {}), songs: 150, breaks: 150, pausa: 150, songsParlem: 150 };
+    const h = setup({ shuffled: false, settings: { volumes: saved } });
+    assert.deepEqual(h.show.journalSettings().volumes, saved);
+    assert.deepEqual(h.show.volumes, unityVolumes(saved));
+    assert.equal(h.show.volumes.songs, FADER_MAX_PERCENT);
+    assert.equal(h.show.volumes.pausa, FADER_MAX_PERCENT);
+    // The old −6 dB Break cut brings its saved 150 below the new ceiling.
+    assert.equal(h.show.volumes.breaks, scale ? FADER_MAX_PERCENT : 150 * 10 ** (-6 / 40));
+  }
+});
+
+test('old settings keep their mix until edited, then replay at unity without a second cut', () => {
+  const old = { master: 34, breaks: 100, pausa: 100, songsParlem: 45 };
+  const h = setup({ shuffled: false, settings: { volumes: old } });
+  h.send('unlock');
+  assert.deepEqual(h.show.journalSettings().volumes, old);
+  assert.ok(Math.abs(volumeDb(h.show.volumes.breaks) + 6) < 1e-8);
+  assert.ok(Math.abs(volumeDb(h.show.volumes.pausa) - volumeDb(45) + 6) < 1e-8);
+  h.send('setVolume', { key: 'pausa', percent: 100 });
+  h.send('setVolume', { key: 'songsParlem', percent: 0 });
+  h.advance(FLOW.volumesJournalSec + 0.1);
+  const settings = h.show.journalSettings();
+  assert.equal(settings.volumes?.scale, 'unity');
+  const saved = replayJournal(journalOf(h.log));
+  assert.deepEqual(saved.settings?.volumes, settings.volumes);
+  const r = setup({ shuffled: false, restore: saved });
+  assert.equal(r.show.volumes.pausa, 100);
+  assert.equal(r.show.volumes.master, 34);
+  assert.equal(r.show.volumes.breaks, h.show.volumes.breaks);
+  r.send('unlock');
+  assert.equal(r.show.parlemDb(), -Infinity);
+  assert.equal(find(r.send('pause', { on: true }), 'pausaMusic')?.levelDb, 0);
+});
+
 test('the volumes (D139): live, every slider in the state, journaled once still; the plan\'s only for a Game that set none', () => {
   const h = setup({ seed: 4, settings: { autoAdvance: false } });
   h.send('unlock');
-  assert.deepEqual(h.show.snapshot().game.volumes, VOLUME_DEFAULTS);
+  assert.deepEqual(h.show.snapshot().game.volumes, { ...VOLUME_DEFAULTS, scale: 'unity' });
   assert.equal(h.show.journalSettings().volumes, undefined, 'absent from the journal until set');
   const volume = h.send('setVolume', { key: 'breaks', percent: 40 });
   assert.deepEqual(find(volume, 'volumes')?.volumes, { ...VOLUME_DEFAULTS, breaks: 40 });
@@ -379,7 +435,9 @@ test('the volumes (D139): live, every slider in the state, journaled once still;
   const entries = journalOf(still).filter((e) => e.kind === 'settings.changed');
   assert.equal(entries.length, 1, 'one entry for the drag');
   assert.ok(entries[0].kind === 'settings.changed' && entries[0].settings.volumes?.breaks === 35);
-  assert.deepEqual(rejected(h.send('setVolume', { key: 'doors', percent: 150 })), [], 'every slider goes to 150% (D157)');
+  assert.deepEqual(rejected(h.send('setVolume', { key: 'doors', percent: 150 })), [], 'older console commands are still accepted');
+  assert.equal(h.show.volumes.doors, FADER_MAX_PERCENT);
+  assert.ok(Math.abs(volumeDb(h.show.volumes.doors) - 6) < 1e-8);
   assert.deepEqual(rejected(h.send('setVolume', { key: 'doors', percent: 151 })), ['invalid']);
   assert.equal(VOLUME_DEFAULTS.throws, 140, 'the chaotic moments start at 140% (D158)');
   assert.ok(Math.abs(volumeDb(VOLUME_DEFAULTS.throws) - 5.85) < 0.01 && Math.abs(volumeDb(150) - 7.04) < 0.05);
@@ -392,12 +450,12 @@ test('the volumes (D139): live, every slider in the state, journaled once still;
   // A fresh Game takes them, once, and journals them; the journal brings them back after a restart.
   const f = setup({ seed: 5 });
   const applied = f.show.setPlan(plan.plan);
-  assert.equal(f.show.volumes.breaks, 90);
+  assert.ok(Math.abs(volumeDb(f.show.volumes.breaks) - volumeDb(90) + 6) < 1e-8);
   assert.ok(applied.some((e) => e.type === 'volumes'));
   assert.ok(journalOf(applied).some((e) => e.kind === 'settings.changed' && e.settings.volumes?.breaks === 90));
   const record = replayJournal(journalOf([...f.log, ...applied]));
   const r = setup({ seed: 6, restore: record });
-  assert.equal(r.show.volumes.breaks, 90);
+  assert.equal(r.show.volumes.breaks, f.show.volumes.breaks);
   assert.equal(r.show.volumesSet, true);
   // Songs in Parlem: the Parlem duck itself, live.
   h.send('roundIntro');
@@ -500,7 +558,7 @@ test('U205: Parlem never hands over to Hold music by itself, it Repeats; Back st
   const resumed = setup({ seed: 6, restore: { ...record, settings } });
   assert.ok(!('holdMusicOn' in resumed.show.game) && !('holdMusicAfterSec' in resumed.show.game));
   assert.ok(!('holdMusicOn' in resumed.show.journalSettings()), 'never written again');
-  assert.deepEqual(resumed.show.snapshot().game.volumes, VOLUME_DEFAULTS);
+  assert.deepEqual(resumed.show.snapshot().game.volumes, { ...VOLUME_DEFAULTS, scale: 'unity' });
 });
 
 test("D228: in a break the presenters pick the breaks' set or Pausa's; each break starts on the breaks'; Pausa leaves Pausa's set playing", () => {
@@ -516,16 +574,15 @@ test("D228: in a break the presenters pick the breaks' set or Pausa's; each brea
   assert.equal(find(h.send('intervalSet', { set: 'pausa' }), 'intervalMusic'), undefined, 'already playing it');
   assert.deepEqual(rejected(h.dispatch({ v: 1, type: 'cmd', cmd: 'intervalSet', reqId: 'r', set: 'end' })), ['invalid'], 'not a break set');
   // Background music is already quiet. Ending a show Pause keeps it that way.
-  const parlem = volumeDb(VOLUME_DEFAULTS.songsParlem);
-  assert.equal(find(h.send('pause', { on: true }), 'pausaMusic')?.levelDb, INTERVAL.volumeDb + parlem);
+  assert.equal(find(h.send('pause', { on: true }), 'pausaMusic')?.levelDb, 0);
   const resume = h.send('pause', { on: false });
   assert.equal(resume.find((e) => e.type === 'pausaMusic' && !e.on), undefined);
-  assert.deepEqual(find(resume, 'setLevel'), { type: 'setLevel', set: 'pausa', db: INTERVAL.volumeDb + parlem, seconds: PAUSA.fadeInSec });
+  assert.deepEqual(find(resume, 'setLevel'), { type: 'setLevel', set: 'pausa', db: 0, seconds: PAUSA.fadeInSec });
   assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
-  // Under Parlem in the Break (F32) it comes back ducked.
+  // Background music has its own fader, even during Parlem.
   h.send('hold', { on: true, duck: true });
   h.send('pause', { on: true });
-  assert.equal(find(h.send('pause', { on: false }), 'setLevel')?.db, INTERVAL.volumeDb + parlem);
+  assert.equal(find(h.send('pause', { on: false }), 'setLevel')?.db, 0);
   h.send('hold', { on: false });
   assert.equal(find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic')?.set, 'breaks');
   // The next break starts on the breaks' set again.
@@ -681,6 +738,22 @@ test('the sound check isolates its channel, yields to Pausa and never restarts m
   assert.equal(find(h.send('soundTest', { kind: null }), 'intervalMusic'), undefined);
 });
 
+test('sound check rotates the opener, includes Entrada and keeps Background independent of Parlem', () => {
+  const h = setup({ shuffled: false, seed: 4 });
+  h.send('unlock');
+  let previous: number | undefined;
+  for (const kind of ['songs', 'songsParlem', 'check', 'finalLap', 'songs'] as const) {
+    const test = find(h.send('soundTest', { kind }), 'soundTest');
+    assert.ok(test);
+    assert.deepEqual(new Set(test.songIds), new Set(h.show.catalog.keys()));
+    assert.notEqual(test.songIds[0], previous);
+    previous = test.songIds[0];
+  }
+  assert.equal(find(h.send('soundTest', { kind: 'doors' }), 'soundTest')?.kind, 'doors');
+  h.send('soundTest', { kind: 'pausa' });
+  assert.equal(find(h.send('setVolume', { key: 'songsParlem', percent: 35 }), 'setLevel'), undefined);
+});
+
 test('D229: the sound test plays one kind at a time before the Game, stops on null, a scene change or Panic, and refuses while music plays', () => {
   const h = setup({ shuffled: false, seed: 4 });
   h.send('unlock');
@@ -689,7 +762,7 @@ test('D229: the sound test plays one kind at a time before the Game, stops on nu
   assert.equal(effect?.kind, 'songs');
   assert.ok(effect && effect.songIds.length > 0, 'songs whose snippets stand in');
   assert.equal(h.show.snapshot().soundTest?.kind, 'songs');
-  assert.deepEqual(h.show.silenceHeard(), [], 'the gap between samples is deliberate');
+  assert.deepEqual(h.show.silenceHeard(), [], 'the watchdog must not start another playlist during an audition');
   assert.equal(h.show.snapshot().musicAlert, null);
   assert.equal(h.show.doorsMusic(), false);
   assert.equal(find(h.send('soundTest', { kind: 'songs' }), 'soundTest'), undefined, 'already playing it');
@@ -726,7 +799,7 @@ test("F32: Parlem in the Break ducks its music on Parlem's slider and brings it 
   // The slider moves it at once; a set picked meanwhile (D228) starts ducked.
   const slider = find(h.send('setVolume', { key: 'songsParlem', percent: 30 }), 'setLevel');
   assert.equal(slider?.db, INTERVAL.volumeDb + volumeDb(30));
-  assert.equal(find(h.send('intervalSet', { set: 'pausa' }), 'intervalMusic')?.levelDb, INTERVAL.volumeDb + volumeDb(30));
+  assert.equal(find(h.send('intervalSet', { set: 'pausa' }), 'intervalMusic')?.levelDb, 0);
   h.send('setVolume', { key: 'songsParlem', percent: VOLUME_DEFAULTS.songsParlem });
   h.send('intervalSet', { set: 'breaks' });
   // No Aguanta in a Break.
@@ -969,7 +1042,7 @@ test('Background music keeps the show running at the doors, during a Break and a
     const music = find(background, 'intervalMusic');
     assert.equal(music?.set, 'pausa');
     assert.equal(music?.doors, undefined);
-    assert.equal(music?.levelDb, INTERVAL.volumeDb + volumeDb(VOLUME_DEFAULTS.songsParlem));
+    assert.equal(music?.levelDb, 0);
     assert.equal(find(background, 'pausePlayback'), undefined);
     assert.equal(find(background, 'pauseOverlay'), undefined);
     assert.equal(h.show.snapshot().pause, null);
@@ -977,9 +1050,11 @@ test('Background music keeps the show running at the doors, during a Break and a
     assert.deepEqual(h.show.snapshot().interval, before.interval);
     assert.equal(sceneAllows('roundIntro', h.show.sceneContext()), true);
     assert.equal(find(h.show.silenceHeard(), 'intervalMusic')?.set, 'pausa');
-    assert.equal(find(h.send('setVolume', { key: 'songsParlem', percent: 40 }), 'setLevel')?.db, INTERVAL.volumeDb + volumeDb(40));
+    assert.equal(find(h.send('setVolume', { key: 'songsParlem', percent: 40 }), 'setLevel'), undefined);
     h.send('pause', { on: true });
-    assert.deepEqual(rejected(h.send('intervalSet', { set: 'breaks' })), ['wrongScene']);
+    h.send('intervalSet', { set: 'breaks' });
+    assert.equal(h.show.snapshot().intervalMusic?.set, 'breaks');
+    assert.ok(h.show.pause);
     h.send('pause', { on: false });
     assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
     const regular = find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic');
@@ -1004,9 +1079,38 @@ test('a sound test returns to Background music and cannot undo Silence all', () 
   assert.equal(find(h.send('intervalSet', { set: 'breaks' }), 'intervalMusic'), undefined);
   const resumed = find(h.send('soundTest', { kind: null }), 'intervalMusic');
   assert.equal(resumed?.set, 'pausa');
-  assert.equal(resumed?.levelDb, INTERVAL.volumeDb + volumeDb(VOLUME_DEFAULTS.songsParlem));
+  assert.equal(resumed?.levelDb, 0);
   h.send('panic');
   h.send('soundTest', { kind: 'songs' });
   assert.equal(find(h.send('soundTest', { kind: null }), 'intervalMusic'), undefined);
+  assert.equal(h.show.snapshot().musicStopped, true);
+});
+
+test('Pause music changes and silence keep the saved scene, even after Panic', () => {
+  const h = setup({ shuffled: false, seed: 4 });
+  h.send('unlock');
+  assert.deepEqual(rejected(h.send('intervalSet', { set: 'silent' })), ['wrongScene']);
+  h.send('panic');
+  h.send('pause', { on: true });
+  const since = h.show.snapshot().pause?.sinceMs;
+  assert.equal(h.show.snapshot().musicStopped, false);
+  assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
+  const start = h.send('intervalSet', { set: 'breaks' });
+  assert.equal(start.find(e => e.type === 'pausaMusic' && e.on && e.set === 'breaks')?.type, 'pausaMusic');
+  assert.equal(find(h.send('intervalSkip'), 'intervalSkip')?.set, 'breaks');
+  const track = { title: 'Local', artist: 'Band', index: 2, count: 6, cover: null, previous: true, place: 1 };
+  h.show.intervalTrack(track, h.clock.t, 'breaks');
+  assert.equal(find(h.send('intervalBack'), 'intervalBack')?.set, 'breaks');
+  const stop = h.send('intervalSet', { set: 'silent' });
+  assert.equal(find(stop, 'resumePlayback'), undefined);
+  assert.equal(find(stop, 'stopAll'), undefined);
+  h.show.intervalTrack(track, h.clock.t, 'breaks');
+  assert.equal(h.show.snapshot().intervalMusic, null);
+  assert.equal(h.show.snapshot().musicStopped, true);
+  assert.deepEqual(rejected(h.send('intervalSkip')), ['wrongScene']);
+  h.send('intervalSet', { set: 'pausa' });
+  assert.equal(h.show.snapshot().pause?.sinceMs, since);
+  assert.equal(h.show.snapshot().intervalMusic?.set, 'pausa');
+  h.send('pause', { on: false });
   assert.equal(h.show.snapshot().musicStopped, true);
 });
