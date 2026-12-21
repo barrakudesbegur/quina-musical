@@ -22,7 +22,8 @@
 
   const ACTIONS: readonly KeyAction[] = [
     { key: ' ', run: s.toggle },
-    { key: 'r', run: () => void s.play(true) },
+    { key: 'r', run: () => s.setLead(s.lead) },
+    { key: 'escape', run: s.halt },
     { key: 'v', run: () => void s.play() },
     { key: 'arrowdown', run: () => s.stepType(1) },
     { key: 'arrowup', run: () => s.stepType(-1) },
@@ -33,10 +34,10 @@
     { key: 'o', run: () => openNote('good') },
     { key: 'm', run: () => openNote('bad') },
     { key: 'n', run: s.goOn },
-    { key: 'arrowleft', run: () => s.stepHook('b', -1) },
-    { key: 'arrowright', run: () => s.stepHook('b', 1) },
-    { key: 'arrowleft', shift: true, run: () => s.stepHook('a', -1) },
-    { key: 'arrowright', shift: true, run: () => s.stepHook('a', 1) },
+    { key: 'arrowleft', run: () => s.seek(s.lab.position() - 1) },
+    { key: 'arrowright', run: () => s.seek(s.lab.position() + 1) },
+    { key: 'arrowleft', shift: true, run: () => s.seek(s.lab.position() - 0.05, false) },
+    { key: 'arrowright', shift: true, run: () => s.seek(s.lab.position() + 0.05, false) },
     ...PHASE_NAMES.map((phase, i) => ({ key: String(i + 1), run: () => s.setPhase(phase) })),
   ];
 
@@ -110,12 +111,14 @@
   // ---------------------------------------------------------------------------------------- the picture
   let canvas: HTMLCanvasElement | undefined = $state();
 
+  let at = $state(0);
   let colors: Colors | null = null;
   let handle = 0;
   function frame(): void {
     if (canvas && s.played && aPeaks && bPeaks) {
       colors ??= colorsOf(canvas);
-      drawTry(canvas, { playing: s.played.playing, a: aPeaks, b: bPeaks, now: s.playing ? s.lab.clock.audible() : Infinity }, colors);
+      at = s.lab.position();
+      drawTry(canvas, { playing: s.played.playing, a: aPeaks, b: bPeaks, now: at }, colors);
     }
     handle = requestAnimationFrame(frame);
   }
@@ -131,13 +134,14 @@
   });
 
   function onkeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && !noting) return s.halt();
     if (['Shift', 'Alt', 'Control', 'Meta', 'Tab'].includes(event.key)) return;
     const typing = event.target instanceof Element && event.target.matches('input, textarea, select');
     if (!s.awake && s.a && s.b && !event.metaKey && !event.ctrlKey && !typing) {
       event.preventDefault();
       return s.wake();
     }
-    const action = event.repeat ? null : actionFor(event, ACTIONS);
+    const action = event.repeat && !event.key.startsWith('Arrow') ? null : actionFor(event, ACTIONS);
     if (!action) return;
     event.preventDefault();
     action();
@@ -188,7 +192,7 @@
 <div class="tool" data-density="console">
   <header class="tool__bar">
     <h1 class="tool__title">Transitions</h1>
-    <span class="tool__saving" role="status" data-testid="working">{s.working ?? (s.playing ? 'Playing' : 'Stopped')}</span>
+    <span class="tool__saving" role="status" data-testid="working">{s.working ?? (s.playing ? 'Playing' : s.paused ? 'Paused' : 'Stopped')}</span>
     {#if s.pending > 0}<span class="tool__saving" data-testid="pending">Pendent de desar ({s.pending})</span>{/if}
     <nav class="tool__links" aria-label="Tools"><a href="audition.html" target="hooks">Review the hooks</a></nav>
   </header>
@@ -207,20 +211,6 @@
 
     <main class="review">
       {#if s.error}<p class="tool__alert" role="alert">{s.error}</p>{/if}
-      <div class="sides">
-        <SongPicker side="a" title="A, the song playing" deck={s.a} changing={s.changing.a} rows={s.rows} keys={['⇧ ←', '⇧ →']} onsong={(id) => s.choose('a', id)} onhook={(i) => s.chooseHook('a', i)} onstep={(n) => s.stepHook('a', n)} />
-        <SongPicker side="b" title="B, the next song" deck={s.b} changing={s.changing.b} rows={s.rows} keys={['←', '→']} onsong={(id) => s.choose('b', id)} onhook={(i) => s.chooseHook('b', i)} onstep={(n) => s.stepHook('b', n)} />
-      </div>
-
-      <section class="review__row" aria-label="The pair">
-        <KeyButton label="Swap A and B" keys="S" shortcut="S" icon="swap" onclick={s.swap} data-testid="swap" />
-        <KeyButton label="Another A" keys="A" shortcut="A" icon="shuffle" title="A new song playing; B stays" onclick={s.randomA} data-testid="random-a" />
-        <KeyButton label="Another B" keys="B" shortcut="B" icon="shuffle" title="A new next song; A stays" onclick={s.randomB} data-testid="random-b" />
-        <KeyButton label="Another pair" keys="P" shortcut="P" icon="shuffle" title="Both new" onclick={s.randomPair} data-testid="random-pair" />
-        <KeyButton label="Go on from B" keys="N" shortcut="N" icon="skip" title="B becomes the song playing, and another song comes" onclick={s.goOn} data-testid="go-on" />
-        {#if pairNotes.length}<span class="pair-notes" data-testid="pair-notes">This pair: {pairNotes.filter((n) => n.verdict === 'good').length} Bé, {pairNotes.filter((n) => n.verdict === 'bad').length} Sona malament</span>{/if}
-      </section>
-
       <section class="settings" aria-label="The moment of the round">
         <div class="group">
           <h3 class="group__title" id="phase-title">Phase <kbd class="key">1</kbd>–<kbd class="key">4</kbd></h3>
@@ -231,17 +221,59 @@
           <SegmentedControl labelledby="pace-title" size="xs" sound={null} value={String(s.pace)} options={PACES.map((p) => ({ id: String(p), label: String(p) }))} onchange={(id: string) => s.setPace(Number(id) as Pace)} data-testid="pace" />
         </div>
         <div class="group">
-          <h3 class="group__title" id="lead-title">Hear A</h3>
-          <SegmentedControl labelledby="lead-title" size="xs" sound={null} value={s.lead} options={[{ id: 'short', label: 'Its last seconds' }, { id: 'whole', label: 'From its hook' }]} onchange={(id: 'short' | 'whole') => s.setLead(id)} />
+          <h3 class="group__title" id="lead-title">Start preview</h3>
+          <SegmentedControl labelledby="lead-title" size="xs" sound={null} value={s.lead === 'whole' ? null : s.lead} options={[{ id: 'short', label: 'At the mix' }, { id: 'drum', label: '1 s before drum' }]} onchange={(id: 'short' | 'drum') => s.setLead(id)} />
         </div>
       </section>
 
       <section class="review__row" aria-label="Listen">
-        <KeyButton label={s.playing ? 'Stop' : 'Play'} keys="Space" shortcut="Space" color="green" size="s" icon={s.playing ? 'pause' : 'play'} busy={s.working != null} onclick={s.toggle} data-testid="play" />
-        <KeyButton label="Same again" keys="R" shortcut="R" size="s" icon="restart" disabled={!s.played} title="Exactly the same transition" onclick={() => void s.play(true)} data-testid="again" />
+        <KeyButton label={s.working ? 'Cancel' : s.playing ? 'Pause' : 'Play'} keys="Space" shortcut="Space" color="green" size="s" icon={s.playing ? 'pause' : 'play'} onclick={s.toggle} data-testid="play" />
+        <KeyButton label="Stop" keys="Esc" disabled={!s.working && !s.playing && !s.paused} onclick={s.halt} data-testid="stop" />
+        <KeyButton label="B only" pressed={s.solo} color={s.solo ? 'cyan' : 'navy'} title="Mute A, drum and extra effects. Keep B’s actual entry." onclick={() => s.setSolo(!s.solo)} data-testid="solo" />
+        <KeyButton label="Same again" keys="R" shortcut="R" size="s" icon="restart" disabled={!s.played} title="Exactly the same transition" onclick={() => s.setLead(s.lead)} data-testid="again" />
         <KeyButton label="Another take" keys="V" shortcut="V" size="s" icon="cycle" title="The same pair and type, drawn again: the engine varies each one" onclick={() => void s.play()} data-testid="take" />
-        <KeyButton label="Drum’s ticks" icon="drum" pressed={s.ticks} color={s.ticks ? 'cyan' : 'navy'} onclick={() => s.setTicks(!s.ticks)} />
+        <KeyButton label="Drum’s ticks" disabled={s.solo} icon="drum" pressed={s.ticks} color={s.ticks ? 'cyan' : 'navy'} onclick={() => s.setTicks(!s.ticks)} />
         <label class="volume">Volume <input type="range" min="0" max="100" step="5" value={s.volume} oninput={(e) => s.setVolume(Number(e.currentTarget.value))} /></label>
+      </section>
+
+      <section class="pictures" aria-label="What played" data-stale={s.working != null || undefined}>
+        <canvas bind:this={canvas} class="pictures__try" title="Click or drag to seek" onpointerdown={e => {
+          if (!s.played || s.working || e.button !== 0) return;
+          const el = e.currentTarget;
+          const bounds = el.getBoundingClientRect();
+          const length = s.played.playing.endsAt;
+          const resume = s.playing;
+          const position = (x: number) => length * (x - bounds.left) / bounds.width;
+          el.setPointerCapture(e.pointerId);
+          s.seek(position(e.clientX), false);
+          el.onpointermove = move => s.seek(position(move.clientX), false);
+          el.onlostpointercapture = () => {
+            el.onpointermove = null;
+            el.onlostpointercapture = null;
+            if (s.paused) s.seek(s.lab.position(), resume);
+          };
+        }}></canvas>
+        {#if s.played}
+          {@const plan = s.played.playing.plan}
+          <div class="review__row">
+            <label class="volume">Cursor <input type="range" min="0" max={s.played.playing.endsAt} value={at} step="0.05" onchange={e => e.currentTarget.blur()} oninput={e => s.seek(+e.currentTarget.value)} /></label>
+            <span>{(at - plan.T).toFixed(2)} s from B’s hook</span>
+            <span>Click or drag to seek · Shift ← → 50 ms</span>
+          </div>
+        {/if}
+      </section>
+      <div class="sides">
+        <SongPicker side="a" title="A, the song playing" deck={s.a} changing={s.changing.a} rows={s.rows} onsong={(id) => s.choose('a', id)} onhook={(i) => s.chooseHook('a', i)} onstep={(n) => s.stepHook('a', n)} />
+        <SongPicker side="b" title="B, the next song" deck={s.b} changing={s.changing.b} rows={s.rows} onsong={(id) => s.choose('b', id)} onhook={(i) => s.chooseHook('b', i)} onstep={(n) => s.stepHook('b', n)} />
+      </div>
+
+      <section class="review__row" aria-label="The pair">
+        <KeyButton label="Swap A and B" keys="S" shortcut="S" icon="swap" onclick={s.swap} data-testid="swap" />
+        <KeyButton label="Another A" keys="A" shortcut="A" icon="shuffle" title="A new song playing; B stays" onclick={s.randomA} data-testid="random-a" />
+        <KeyButton label="Another B" keys="B" shortcut="B" icon="shuffle" title="A new next song; A stays" onclick={s.randomB} data-testid="random-b" />
+        <KeyButton label="Another pair" keys="P" shortcut="P" icon="shuffle" title="Both new" onclick={s.randomPair} data-testid="random-pair" />
+        <KeyButton label="Go on from B" keys="N" shortcut="N" icon="skip" title="B becomes the song playing, and another song comes" onclick={s.goOn} data-testid="go-on" />
+        {#if pairNotes.length}<span class="pair-notes" data-testid="pair-notes">This pair: {pairNotes.filter((n) => n.verdict === 'good').length} Bé, {pairNotes.filter((n) => n.verdict === 'bad').length} Sona malament</span>{/if}
       </section>
 
       <section class="review__row verdict" aria-label="Your verdict on what just played">
@@ -268,14 +300,12 @@
       {:else if chosen}
         <p>{chosen.heard}</p>
       {/if}
-      <section class="pictures" aria-label="What played" data-stale={s.working != null || undefined}>
-        <canvas bind:this={canvas} class="pictures__try"></canvas>
         {#key s.played}
           <dl class="result__facts" data-testid="facts">
             {#each words as { label, value } (label)}<div><dt>{label}</dt><dd>{value}</dd></div>{/each}
           </dl>
         {/key}
-      </section>
+
 
       <section class="notes" aria-labelledby="notes-title">
         <h2 class="group__title" id="notes-title">{s.notes?.length ? `Notes · ${s.notes.length}` : 'Notes'}</h2>

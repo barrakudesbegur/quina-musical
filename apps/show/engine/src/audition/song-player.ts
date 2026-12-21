@@ -1,5 +1,5 @@
 // The quick review's sound: one song playing from its run-up into the hook, with a count on the bar before the landing
-// and a bell on it, or the hook landing out of silence as the engine starts a song (its pickup first). Songs play at the
+// and a bell on it, or the hook landing out of silence directly on the downbeat. Songs play at the
 // show's own loudness (each one's gain to the target), so the volume is set once.
 import { AudioClock } from '../clock.ts';
 import { bell, metronomeClick } from '../audio/synth/clicks.ts';
@@ -15,11 +15,22 @@ export interface Cue {
   from: number;
   /** The landing: a bell on it. */
   landing: number;
-  /** The beats counted before it. */
-  count: readonly number[];
+  beatSec: number;
+  beatsPerBar: number;
   gainDb: number;
-  /** Out of silence: the song starts at `from` only when its moment comes, after the count. */
+  /** Out of silence: the song starts at `landing` only when its moment comes, after the count. */
   fromSilence?: boolean;
+}
+
+/** From silence, count 1–2–3 and let the music alone sound on 4. Ordinary marks follow the song’s meter. */
+export function cueStart({ from, landing, fromSilence, beatSec, beatsPerBar }: Omit<Cue, 'buffer' | 'gainDb'>, marksOn: boolean) {
+  const clicks = fromSilence ? 3 : marksOn ? beatsPerBar : 0;
+  return {
+    offset: fromSilence ? landing : from,
+    delay: START_AHEAD_SEC + (fromSilence ? clicks * beatSec : 0),
+    count: Array.from({ length: clicks }, (_, k) => landing - (clicks - k) * beatSec),
+    bell: !fromSilence && marksOn,
+  };
 }
 
 interface Voice {
@@ -35,6 +46,7 @@ export class SongPlayer {
   private readonly clock = new AudioClock(this.ctx);
   private readonly out = this.ctx.createGain();
   private voice: Voice | null = null;
+  private grainSource: AudioBufferSourceNode | null = null;
   /** Where the song was when it stopped. */
   private stoppedAt = 0;
   onEnded: () => void = () => {};
@@ -51,19 +63,19 @@ export class SongPlayer {
     return this.voice != null;
   }
 
-  /** The song second heard now (before `from` while the count out of silence runs). */
+  /** Hold the cursor at the first audible sample while a start is scheduled. */
   position(): number {
-    return this.voice ? this.voice.from + (this.clock.audible() - this.voice.at) : this.stoppedAt;
+    return this.voice ? this.voice.from + Math.max(0, this.clock.audible() - this.voice.at) : this.stoppedAt;
   }
 
-  play({ buffer, from, landing, count, gainDb, fromSilence = false }: Cue, marksOn: boolean): void {
+  play(cue: Cue, marksOn: boolean): void {
+    const { buffer, landing, gainDb } = cue;
+    const timing = cueStart(cue, marksOn);
     this.stop();
     void this.ctx.resume();
     const { ctx } = this;
-    const start = Math.min(Math.max(0, from), Math.max(0, buffer.duration - 0.1));
-    // Out of silence the count runs before the song starts; else it runs over the song.
-    const first = fromSilence ? Math.min(start, ...count) : start;
-    const at = ctx.currentTime + START_AHEAD_SEC + (start - first);
+    const start = Math.min(Math.max(0, timing.offset), Math.max(0, buffer.duration - 0.1));
+    const at = ctx.currentTime + timing.delay;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const gain = ctx.createGain();
@@ -72,10 +84,10 @@ export class SongPlayer {
     source.start(at, start);
     const marks = ctx.createGain();
     marks.connect(this.out);
-    if (marksOn) {
-      for (const [i, beat] of count.entries()) if (beat >= first - 1e-6) metronomeClick(ctx, marks, at + beat - start, { accent: i === 0, level: COUNT_LEVEL });
-      if (landing >= start) bell(ctx, marks, at + landing - start, { strong: true, level: COUNT_LEVEL });
+    for (const [i, beat] of timing.count.entries()) {
+      if (cue.fromSilence || beat >= start - 1e-6) metronomeClick(ctx, marks, at + beat - start, { accent: i === 0, level: COUNT_LEVEL });
     }
+    if (timing.bell && landing >= start) bell(ctx, marks, at + landing - start, { strong: true, level: COUNT_LEVEL });
     const voice: Voice = { source, at, from: start, marks };
     this.voice = voice;
     source.onended = () => {
@@ -96,6 +108,8 @@ export class SongPlayer {
     const at = ctx.currentTime + 0.005;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    this.grainSource?.stop();
+    this.grainSource = source;
     source.playbackRate.value = rate;
     const gain = ctx.createGain();
     const level = SCRUB.level * 10 ** (gainDb / 20);
@@ -110,7 +124,14 @@ export class SongPlayer {
     this.stoppedAt = sec;
   }
 
+  seek(sec: number): void {
+    this.stop();
+    this.stoppedAt = sec;
+  }
+
   stop(): void {
+    this.grainSource?.stop();
+    this.grainSource = null;
     const { voice } = this;
     if (!voice) return;
     this.stoppedAt = this.position();

@@ -160,3 +160,21 @@ def test_the_provisional_flag_rides_into_the_hook_and_the_index():
     a = {"songId": 7, "title": "T", "artist": "A", "source": {"durationSec": 120.0}, "tempo": {"bpm": 120.0, "beatsPerBar": 4, "barSecMedian": 2.0,
          "isStable": True}, "key": None, "loudness": {"gainToTargetDb": 0.0}, "flags": [], "hooks": hooks}
     assert [h.get("provisional") for h in analyze.index_row(a)["hooks"]] == [True, None]
+
+
+def test_vocal_cue_follows_the_candidate_but_never_turns_into_a_pickup():
+    override = {"autoHooks": {"7-ai-0": {"tag": "best", "downbeatSec": 40.0}},
+                "hookCues": {"7-ai-0": {"voiceSec": 37.75, "note": "voice"}},
+                "hookPickupBeats": {"7-best-0": 1}}
+    grid = np.arange(0, 100, 2.0)
+
+    def derive():
+        song = hooks_step.with_auto_hooks({"id": 7}, override)
+        return hooks_step.snap_hooks(song, grid, grid, np.arange(len(grid)), 100, override, 2.0, 4)[0]
+
+    assert derive()["voiceSec"] == 37.75 and derive()["pickupSec"] == .5
+    override["autoHooks"]["7-ai-0"]["provisional"] = True
+    assert "voiceSec" not in derive()
+    override["autoHooks"]["7-ai-0"]["provisional"] = False
+    override["hookCues"]["7-ai-0"]["voiceSec"] = 39.75
+    assert "voiceSec" not in derive()

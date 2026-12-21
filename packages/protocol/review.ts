@@ -21,6 +21,8 @@ export function isOverrideShape(x: unknown): x is Record<string, unknown> {
     optional(x.signatures, (v) => isObject(v) && Object.values(v).every((d) => typeof d === 'boolean')) &&
     optional(x.signaturesOff, (v) => typeof v === 'boolean') &&
     optional(x.autoHooks, (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && typeof d.tag === 'string' && typeof d.downbeatSec === 'number')) &&
+    optional(x.hookCues, (v) => isObject(v) && Object.values(v).every((c) => isObject(c) && typeof c.note === 'string' &&
+      (c.voiceSec === null || (isNumber(c.voiceSec) && c.voiceSec >= 0)))) &&
     optional(x.autoHooksRejected, isStrings) &&
     optional(x.hookShiftDeclined, isStrings) &&
     optional(x.reviewLater, (v) => typeof v === 'boolean');
@@ -46,7 +48,7 @@ function songErrors(x: unknown, side: string): string[] {
   if (!Number.isInteger(x.id) || (x.id as number) < 1) out.push(`${side}.id`);
   if (!isText(x.title) || !isText(x.artist)) out.push(`${side}.title, ${side}.artist`);
   const h = x.hook;
-  if (!isObject(h) || !isNumber(h.sec) || !isCount(h.beat) || !isNumber(h.pickupBeats) || h.pickupBeats < 0 || !isText(h.is)) out.push(`${side}.hook`);
+  if (!isObject(h) || !isNumber(h.sec) || !isCount(h.beat) || !isNumber(h.pickupBeats) || h.pickupBeats < 0 || (h.voiceSec != null && !isNumber(h.voiceSec)) || !isText(h.is)) out.push(`${side}.hook`);
   return out;
 }
 
@@ -74,9 +76,9 @@ export function noteErrors(x: unknown): string[] {
 /** A note's line: the note the page sent, stamped, its fields in a fixed order so the file reads the same from line to
  * line (engine/src/transitions/notes.ts types it). Call it with a note noteErrors passed. */
 export function stampNote(input: Record<string, unknown>, stamp: { at: string; repertoire: string; code: string | null }): Record<string, unknown> {
-  type Song = { id: unknown; title: unknown; artist: unknown; hook: { sec: unknown; beat: unknown; pickupBeats: unknown; is: unknown } };
+  type Song = { id: unknown; title: unknown; artist: unknown; hook: { sec: unknown; beat: unknown; pickupBeats: unknown; voiceSec?: unknown; is: unknown } };
   const x = input as Record<string, unknown> & { a: Song; b: Song; plan: { label: unknown; value: unknown }[] };
-  const song = (s: Song) => ({ id: s.id, title: s.title, artist: s.artist, hook: { sec: s.hook.sec, beat: s.hook.beat, pickupBeats: s.hook.pickupBeats, is: s.hook.is } });
+  const song = (s: Song) => ({ id: s.id, title: s.title, artist: s.artist, hook: { sec: s.hook.sec, beat: s.hook.beat, pickupBeats: s.hook.pickupBeats, ...(s.hook.voiceSec == null ? {} : { voiceSec: s.hook.voiceSec }), is: s.hook.is } });
   return {
     at: stamp.at, repertoire: stamp.repertoire, code: stamp.code, verdict: x.verdict, comment: String(x.comment).trim(),
     a: song(x.a), b: song(x.b),

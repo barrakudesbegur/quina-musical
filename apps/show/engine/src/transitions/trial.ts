@@ -6,6 +6,8 @@ import type { Analysis, Hook } from '../analysis.ts';
 import { ENGINE, PACE, PHASES } from '../config.ts';
 import { alignedPress, autoPressAt, slotSec, spinWindow } from '../plan/pace.ts';
 import { LOOKAHEAD_SEC, type BlendSource, type IncomingSong, type PlanRequest, type PlanSummary, type SignatureSource } from '../plan/planner.ts';
+import { eventStart } from '../plan/events.ts';
+import type { Plan } from '../plan/planner.ts';
 import type { RecipeId } from '../plan/recipes.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { seededRandom } from '../rng.ts';
@@ -15,6 +17,7 @@ export interface PairSong {
   id: number;
   analysis: Analysis;
   hook: Hook;
+  auditionVoice?: boolean;
 }
 
 /** What is asked of the planner: the same draw (`seed`) with the same of the rest plans the same transition. */
@@ -48,6 +51,8 @@ export function tryRequest(a: PairSong, b: PairSong, { asked, phase, pace, seed,
     history,
     rng: seededRandom(seed),
     recipeOverride: asked,
+    // The review's explicit overlap audition. Normal show draws stay probabilistic.
+    ...(asked === 'R1' && b.auditionVoice && b.hook.voiceSec != null ? { force: { ghost: true, ghostVoice: true } } : {}),
     kind: 'next',
     id: 'try',
   };
@@ -66,12 +71,19 @@ export function pressAfterLanding(analysis: Analysis, hook: Hook, { pace, phase 
   return aligned?.pressAt ?? Math.max(0, autoPressAt({ landedAt: 0, ...timing }));
 }
 
-/** How much of A to hear before the press: a few seconds, or all of it from its landing. */
-export type LeadIn = 'short' | 'whole';
-export const SHORT_LEAD_SEC = 4;
+/** Both starts use the same rendered take. Keep the legacy whole-song bookmark for older notes. */
+export type LeadIn = 'short' | 'drum' | 'whole';
 
-/** The second after A's landing at which a try starts to sound. */
-export const heardFrom = (press: number, lead: LeadIn): number => (lead === 'whole' ? 0 : Math.max(0, press - SHORT_LEAD_SEC));
+export function previewStart(plan: Plan, lead: LeadIn, solo = false): number {
+  if (lead === 'whole') return 0;
+  if (lead === 'drum') return Math.max(0, plan.spinStart - 1);
+  // A starts its exit, B enters (including stems and vocal overlays), or a recipe starts its build.
+  // Ignore the common whoosh and opening gain automation.
+  const entrances = plan.events.filter(e => ('deck' in e && e.deck === 'B') ||
+    (!solo && e.kind === 'synth' && ['claps', 'snareRoll', 'kicks'].includes(e.name)));
+  const move = Math.min(plan.b.startCtx, solo ? plan.T : plan.a?.exitStart ?? plan.exitAt, ...entrances.map(eventStart));
+  return Math.max(0, move - 0.6);
+}
 
 /** B plays on this long after it lands, then the try ends. */
 export const AFTER_LANDING_SEC = 12;

@@ -3,6 +3,7 @@
   "autoHooks": {
     "10-auto-0": {
       "tag": "best",
+      "provisional": true,
       "downbeatSec": 30.05
     }
   }

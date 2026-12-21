@@ -6,6 +6,7 @@
 import { VERDICTS, MAX_COMMENT, noteErrors, parseNoteLines, stampNote, type PhaseName, type Verdict } from '@quina/protocol';
 // The checks are shared with the cloud's store (D630): packages/protocol/review.ts.
 export { VERDICTS, MAX_COMMENT, noteErrors, type Verdict };
+import type { LeadIn } from './trial.ts';
 import type { Landing } from '../audition/review.ts';
 import type { PlanSummary } from '../plan/planner.ts';
 
@@ -23,6 +24,7 @@ export interface NoteSong {
     /** Where it lands, by the song's analysis (analysis.beats index), and the pickup before it in beats. */
     beat: number;
     pickupBeats: number;
+    voiceSec?: number;
     /** Which hook it was: «approved», «candidate 2», «plays now, not approved»… */
     is: string;
   };
@@ -74,7 +76,7 @@ export interface Replay {
   asked: string | null;
   phase: PhaseName;
   pace: number;
-  lead: 'short' | 'whole';
+  lead: LeadIn; solo?: boolean;
   ticks: boolean;
   seed: number;
   history: PlanSummary[];
@@ -86,27 +88,37 @@ export function noteInput(x: {
   comment: string;
   a: NoteSong;
   b: NoteSong;
-  take: { asked: string | null; phase: PhaseName; pace: number; lead: 'short' | 'whole'; ticks: boolean; seed: number; history: readonly PlanSummary[] };
+  take: { asked: string | null; phase: PhaseName; pace: number; lead: LeadIn; solo?: boolean; ticks: boolean; seed: number; history: readonly PlanSummary[] };
   askedName: string | null;
   played: { type: string; name: string; whyNotAsked: string | null; words: readonly { label: string; value: string }[] };
 }): NoteInput {
   const { take, played } = x;
   return {
     verdict: x.verdict, comment: x.comment.trim(), a: x.a, b: x.b, askedType: take.asked, askedName: x.askedName,
-    playedType: played.type, playedName: played.name, whyNotAsked: played.whyNotAsked, plan: played.words.map(({ label, value }) => ({ label, value })),
-    phase: take.phase, paceSec: take.pace, heard: take.lead, ticks: take.ticks, seed: take.seed, history: [...take.history],
+    playedType: played.type, playedName: played.name, whyNotAsked: played.whyNotAsked, plan: [...played.words.map(({ label, value }) => ({ label, value })),
+      ...(take.lead === 'drum' ? [{ label: 'Preview start', value: 'Drum' }] : []),
+      ...(take.solo ? [{ label: 'Preview mix', value: 'B only' }] : [])],
+    phase: take.phase, paceSec: take.pace, heard: take.lead === 'whole' ? 'whole' : 'short', ticks: take.ticks, seed: take.seed, history: [...take.history],
   };
+}
+
+// Older Mac review servers retain the printed hook description but omit new structured fields.
+function replayLanding({ beat, pickupBeats, voiceSec, is }: NoteSong['hook']): Landing {
+  const saved = is.match(/, voice at (\d+(?:\.\d+)?) s$/);
+  const voice = voiceSec ?? (saved ? Number(saved[1]) : null);
+  return { beat, pickupBeats, ...(voice == null ? {} : { voiceSec: voice }) };
 }
 
 export const replayOf = (n: NoteInput): Replay => ({
   a: n.a.id,
   b: n.b.id,
-  aHook: { beat: n.a.hook.beat, pickupBeats: n.a.hook.pickupBeats },
-  bHook: { beat: n.b.hook.beat, pickupBeats: n.b.hook.pickupBeats },
+  aHook: replayLanding(n.a.hook),
+  bHook: replayLanding(n.b.hook),
   asked: n.askedType,
   phase: n.phase,
   pace: n.paceSec,
-  lead: n.heard,
+  lead: n.plan.some(w => w.label === 'Preview start' && w.value === 'Drum') ? 'drum' : n.heard,
+  ...(n.plan.some(w => w.label === 'Preview mix' && w.value === 'B only') ? { solo: true } : {}),
   ticks: n.ticks,
   seed: n.seed,
   history: n.history,

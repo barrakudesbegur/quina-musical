@@ -717,7 +717,10 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
     const bar = recipe.shape === 'S1' && tl && i != null ? tl.barAt(i) : gB.bar;
     const from = recipe.shape === 'S2' ? Math.max(e, tl ? minStart : spinStart + 0.1) : minStart;
     const ghost = wants
-      ? ghostLayer({ T, pickupAt, gapStart, gB, bar, minStart: Math.max(from, stemsFrom), phase: phase.name, rng, keysMatch, voice: force?.ghostVoice ?? null })
+      ? ghostLayer({
+          T, pickupAt, gapStart, gB, bar, minStart: Math.max(from, stemsFrom), phase: phase.name, rng, keysMatch,
+          voice: force?.ghostVoice ?? null, cueAt: hook.voiceSec == null ? undefined : T - (hook.downbeatSec - hook.voiceSec),
+        })
       : null;
     if (ghost) {
       events.push(...ghost.events);
