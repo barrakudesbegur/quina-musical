@@ -1,6 +1,7 @@
 """Generate reusable source parts and one watertight upright STL per Quina."""
 
 import argparse
+import csv
 from pathlib import Path
 
 import trimesh
@@ -27,10 +28,15 @@ def generate(out, names):
         folder.mkdir(parents=True, exist_ok=True)
     foot = sculpture.base()
     poses = ("victory", "cheer", "handstand")
+    lengths = []
     dancers = [
-        sculpture.nino(pose).rotate((0, 0, a))
+        sculpture.nino(pose, lengths).rotate((0, 0, a))
         for pose, a in zip(poses, sculpture.ANGLES, strict=True)
     ]
+    with (out / "Limbs.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["Pose", "Limb", "Side in front view", "Centreline (mm)"])
+        writer.writerows(sorted(lengths))
     globe = sculpture.ball()
     elements = {
         "Base": foot,
@@ -39,6 +45,9 @@ def generate(out, names):
     }
     for key, part in elements.items():
         mesh(part).export(parts / f"{key}.stl")
+    # Trim the upper parts before joining them to the base. Cutting a fused,
+    # simplified solid can leave wafer-thin gold triangles on the black face.
+    upper = sculpture.sum_parts([*dancers, globe])
     body = sculpture.sum_parts(list(elements.values()))
     for name in names:
         symbol = sculpture.round_mark(name)
@@ -54,10 +63,14 @@ def generate(out, names):
                 mesh(part), node_name=key, geom_name=key, parent_node_name=group
             )
         scene.export(editable / f"{group}.3mf")
-        final = mesh((body + marks).simplify(0.004))
+        solid = (body + marks).simplify(0.004)
+        final = mesh(solid)
+        gold = mesh(
+            (upper + marks).simplify(0.004).trim_by_plane((0, 0, 1), sculpture.BASE)
+        )
         path = prints / f"Quina-{name}.stl"
         final.export(path)
-        support.export(final, prints / f"{group}.3mf")
+        support.export(mesh(foot), gold, prints / f"{group}.3mf")
         # Inspect the actual file after float32 export and vertex welding.
         check = trimesh.load_mesh(path)
         print(

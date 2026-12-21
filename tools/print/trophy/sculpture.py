@@ -112,17 +112,26 @@ def blend(a, b, k):
     return np.minimum(a, b) - 0.25 / k * np.maximum(k - np.abs(a - b), 0) ** 2
 
 
-def nino(pose):
+def nino(pose, measurements=None):
     """Swept cubic centrelines in (lateral, outward, height, radius) mm."""
     step = 0.16
     origin = (-19, -30, 3)
     x, y, z = [a.astype("f") for a in np.ogrid[-19:19:step, -30:4:step, 3:55:step]]
     d = -y
 
-    def stroke(nodes):
+    def stroke(nodes, limb, side, toe=None):
         # Sample only a narrow band near each section. Keep the joins tangent
         # through wrists, shoulders and ankles, without a bead at each knot.
         curve = CubicSpline(np.arange(len(nodes)), nodes, bc_type="natural")
+        if measurements is not None:
+            # Measure the swept centreline, including the ankle-to-toe segment.
+            points = curve(np.linspace(0, len(nodes) - 1, 512))[:, :3]
+            if toe is not None:
+                points = np.vstack([points, toe])
+            length = np.linalg.norm(np.diff(points, axis=0), axis=1).sum()
+            measurements.append(
+                (pose, limb, "left" if side < 0 else "right", round(float(length), 2))
+            )
         samples = curve(np.linspace(0, len(nodes) - 1, 12 * (len(nodes) - 1) + 1))
         field = np.full((x.size, y.size, z.size), 50, dtype="f")
         for (u, v, w, r), (U, V, W, s) in itertools.pairwise(samples):
@@ -154,17 +163,17 @@ def nino(pose):
         hip, shoulder, head, lean = 0.82, 0.05, 0, 0.036
         # The front foot points out, the other leg carries the weight.
         legs = [(-6.04, 15.25, 18.45, -10.75, 15.7), (5.65, 15.37, 18.55, 7.32, 15.8)]
-        hands = [(-12.78, 11.34, 47.95), (12.65, 11.4, 47.68)]
+        hands = [(-12.35, 10.51, 46.9), (12.29, 10.54, 46.68)]
     elif pose == "cheer":
         hip, shoulder, head, lean = 2.45, 0.35, -1.7, 0.135
         legs = [(-5.65, 17.4, 18.7, -9.6, 14.95), (7.5, 15.3, 17.5, 7.65, 14.7)]
-        hands = [(11.8, 12.9, 48.25)]
+        hands = [(11.65, 11.96, 47.18)]
     elif pose == "handstand":
         # Knees bend out toward the face, ahead of the hips and the ball.
         # The second value in each tuple is the forward reach in body space.
         hip, shoulder, head, lean = -1.32, 0.25, 0.48, 0.065
         legs = [(-5.65, 22.73, 17.55, -3.46, 16.36), (3.53, 22.37, 17.22, 5.73, 16.18)]
-        hands = [(-12.65, 14.15, 45.15), (13.5, 14.55, 45.24)]
+        hands = [(-11.38, 19.42, 45.15), (11.92, 19.28, 45.24)]
     else:
         raise ValueError(pose)
 
@@ -178,8 +187,8 @@ def nino(pose):
             (27, 5.47, 4.13, 15.45),
             (29.6, 5.88, 4.27, 15.65),
             (31.45, 5.68, 4.06, 15.95),
-            (33.4, 3.95, 3.47, 16.35),
-            (35.32, 3.19, 3.05, 16.8),
+            (33.4, 3.59 if pose == "victory" else 3.95, 3.47, 16.35),
+            (35.32, 2.87 if pose == "victory" else 3.19, 3.05, 16.8),
             (37.75, 3.14, 3.05, 17.3),
         ]
     ).T
@@ -202,9 +211,10 @@ def nino(pose):
     # spline closing at zero width produced flat temples and a pointed top.
     t = (z - 41.04 - lean * (x - head)) / 5.42
     lateral = (x - head) / (7.47 * (1 + 0.16 * np.tanh(t)))
-    outward = (d - 17.62 + 0.14 * t) / 5.38
+    head_depth = 16.95 if pose == "handstand" else 17.62
+    outward = (d - head_depth + 0.14 * t) / 5.38
     cranium = (np.sqrt(abs(lateral) ** 2.12 + outward**2 + abs(t) ** 2.19) - 1) * 5.35
-    body = blend(body, cranium, 1.93)
+    body = blend(body, cranium, 0.86 if pose == "victory" else 1.93)
 
     inverted = pose == "handstand"
     for side, (knee, reach, knee_z, ankle, sole) in zip((-1, 1), legs, strict=True):
@@ -213,7 +223,14 @@ def nino(pose):
                 (hip + side * 2.85, 15.25, 23.96, 3.38),
                 (knee, reach, knee_z, 3.03),
                 (ankle, sole, 12.48, 2.78 if inverted else 2.95),
-            ]
+            ],
+            "leg",
+            side,
+            (
+                ankle + (0.52 if inverted else 0.7) * side,
+                sole + 0.62,
+                10.44 if inverted else 10.86,
+            ),
         )
         if inverted:
             # Turn the soles up and round them into two distinct contacts.
@@ -244,19 +261,39 @@ def nino(pose):
         # intersecting the end with the ball or the top of the record.
         arm = stroke(
             [
-                (shoulder + sign * 3.25, 15.3, 31.12, 3.04),
+                (
+                    shoulder + sign * 3.25,
+                    15.3,
+                    30.98 if pose == "victory" else 31.12,
+                    3.04,
+                ),
                 (shoulder + sign * (8.9 if inverted else 8.12), 14.4, 34.94, 2.83),
-                (tip * 0.895, 14.25 if inverted else 13.45, 39.7, 2.53),
-                (tip, 15.4 if inverted else 13.04, height - 2.4, 2.56),
+                (
+                    tip * (1.075 if inverted else 0.895),
+                    16.97 if inverted else 12.98,
+                    39.7,
+                    2.53,
+                ),
+                (
+                    tip * 1.065 if inverted else tip,
+                    18.33 if inverted else 12.04,
+                    height - 2.4,
+                    2.56,
+                ),
                 (
                     tip + sign * 0.22,
                     out if inverted else out + 0.76,
                     height if inverted else height + 0.24,
                     2.79,
                 ),
-            ]
+            ],
+            "arm",
+            sign,
         )
-        body = blend(body, arm, 2.95)
+        joint = 2.03 if pose == "victory" else 2.95
+        if inverted:
+            joint = 0.1 + 2.85 * np.clip((39 - z) / 4, 0, 1)
+        body = blend(body, arm, joint)
 
     # A shallow crease on the back of the hips, fading at both ends.
     body += 0.78 * np.exp(
@@ -271,11 +308,13 @@ def nino(pose):
         arm = stroke(
             [
                 (shoulder - 3.1, 15.1, 31.9, 2.92),
-                (-8.52, 15.3, 31.75, 2.66),
-                (-13.06, 15.66, 29.12, 2.78),
-                (-10.34, 16.58, 25.82, 2.53),
+                (-8.1, 15.3, 31.58, 2.66),
+                (-11.79, 15.66, 29.04, 2.78),
+                (-9.78, 16.57, 25.9, 2.53),
                 (-4.68, 17.88, 24.62, 2.56),
-            ]
+            ],
+            "arm",
+            -1,
         )
         arm = gaussian_filter(np.clip(arm, -2.5, 2.5), 0.38 / step)
         body = blend(body, arm, 0.12 + 1.85 * np.clip((z - 27) / 3, 0, 1))
@@ -283,11 +322,22 @@ def nino(pose):
     figure = field_mesh(body, origin, step, 0.007)
     # Use the actual face as the floor of a constant-depth engraved ring.
     rings = []
-    for u, w in [(-2.27, 40.86), (2.27, 41.28)]:
-        outer = Manifold.cylinder(9, 2.01, quality=56)
-        inner = Manifold.cylinder(9, 1.03, quality=48)
+    # Slightly unequal, off-axis loops like the paired eyes in nino-beguda.
+    t = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    for sign in (-1, 1):
+        radius = (
+            1 + 0.021 * np.sin(3 * t + 0.95 * sign) + 0.011 * np.cos(4 * t + 0.3 * sign)
+        )
+        x_eye = radius * np.cos(t) * (1 + 0.012 * sign)
+        y_eye = radius * np.sin(t) * (1 - 0.019 * sign) - 0.042 * sign * x_eye
+        outline = np.column_stack([x_eye, y_eye])
+        inner = outline * 1.01 + [0.042 * sign, 0.065]
+        ring = CrossSection([outline * 2.03, inner[::-1]]).extrude(9)
+        u = sign * 2.30
         rings.append(
-            (outer - inner).rotate((-90, 0, 0)).translate((head + u, -25, w + u * lean))
+            ring.rotate((-90, 0, 0)).translate(
+                (head + u, -25, 41.05 + u * lean + 0.245 * sign)
+            )
         )
     figure = figure - (sum_parts(rings) - figure.translate((0, 0.63, 0)))
     if inverted:
@@ -305,6 +355,10 @@ def ball():
     # grid has eighteen columns and a three-by-three opening at each mark.
     columns = lon * 18 / (2 * np.pi)
     rows = lat / 0.329
+    # Periodic distortions keep the seam closed and let the grout lines
+    # lean independently. Fade near the pole and preserve the sparkles.
+    columns += 0.031 * np.sin(3 * lat + 2 * lon) + 0.019 * np.sin(7 * lat - 5 * lon)
+    rows += 0.029 * np.sin(3 * lon + lat) + 0.016 * np.sin(7 * lon - 4 * lat)
     col = (columns + 3) % 6 - 3
 
     def smooth(t):

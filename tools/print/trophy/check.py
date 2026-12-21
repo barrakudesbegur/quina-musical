@@ -1,5 +1,6 @@
 """Reopen the complete set and check the upright cross sections in print order."""
 
+import json
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -8,6 +9,7 @@ import numpy as np
 import trimesh
 from lxml import etree
 from manifold3d import Manifold, Mesh
+from shapely import polygons, union_all
 
 import support
 from make import NAMES
@@ -43,6 +45,15 @@ def check_sculpture(out):
         if len(figure.slice(BASE + 0.05).decompose()) != (3 if i == 3 else 2):
             raise ValueError(f"Check the stance on Nino-{i}")
         local = figure.rotate((0, 0, -ANGLES[i - 1]))
+        if i == 3:
+            contact = local.slice(BASE + 0.05).decompose()
+            left, crown, right = sorted(p.bounds() for p in contact)
+            if (
+                figure.genus() != 0
+                or max((p[1] + p[3]) / 2 for p in (left, right))
+                > (crown[1] + crown[3]) / 2 - 1
+            ):
+                raise ValueError("Check the handstand clearance or palm placement")
         if i == 2:
             # One loop above the hand and a single, supported wrist/hip section.
             if figure.genus() != 1 or len(local.slice(24.6).decompose()) != 1:
@@ -71,17 +82,62 @@ def check_sculpture(out):
         raise ValueError("Check the straight walls of the logo engraving")
 
 
-def check_paint(path, stl):
-    # Read the stored face assignments, including both slicer dialects.
+def check_project(path, stl):
+    # Check the model actually written to the project, including the split.
+    volumes = trimesh.load_scene(path).geometry
+    base, upper = volumes["Base"], volumes["Trofeu"]
+    if not all(m.is_volume and m.body_count == 1 for m in (base, upper)):
+        raise ValueError(f"Check print solids in {path}")
+    if not np.allclose(
+        [base.bounds[1, 2], upper.bounds[0, 2]], BASE, rtol=0, atol=0.0001
+    ):
+        raise ValueError(f"Check colour boundary in {path}")
+    # Four standing feet, two inverted hands and one crown. A sliver from
+    # the platter creates extra islands or upward-facing triangles here.
+    contact = (np.abs(upper.triangles[:, :, 2] - BASE) < 0.0001).all(axis=1)
+    caps = union_all(polygons(upper.triangles[contact, :, :2]))
+    if len(getattr(caps, "geoms", ())) != 7 or np.any(
+        upper.face_normals[contact, 2] > -0.999
+    ):
+        raise ValueError(f"Stray faces at the colour change in {path}")
+    if abs(base.volume + upper.volume - stl.volume) > 1:
+        raise ValueError(f"Volume mismatch in {path}")
     with ZipFile(path) as archive:
         root = etree.fromstring(archive.read("3D/3dmodel.model"))
-    faces = root.findall(".//{*}triangle")
-    if len(faces) != len(stl.faces):
-        raise ValueError(f"Unexpected print mesh in {path}")
-    expected = set(np.flatnonzero(support.underside(stl.triangles_center)))
+        obj = etree.fromstring(archive.read("Metadata/model_settings.config")).find(
+            "object"
+        )
+        settings = json.loads(archive.read("Metadata/project_settings.config"))
+
+    def meta(node):
+        return {tag.get("key"): tag.get("value") for tag in node.findall("metadata")}
+
+    if (
+        not support.SETTINGS.items() <= meta(obj).items()
+        or not support.SETTINGS.items() <= settings.items()
+    ):
+        raise ValueError(f"Check process settings in {path}")
+    if settings["filament_colour"] != [part[1] for part in support.PARTS]:
+        raise ValueError(f"Check filament colours in {path}")
+    if root.find(".//{*}item").get("objectid") != obj.get("id"):
+        raise ValueError(f"Check project placement in {path}")
+    if len(obj.findall("part")) != 2:
+        raise ValueError(f"Expected two print parts in {path}")
+    for i, part in enumerate(obj.findall("part"), 1):
+        if meta(part)["extruder"] != str(i) or meta(part)["ironing_type"] != (
+            "top" if i == 1 else "no ironing"
+        ):
+            raise ValueError(f"Check part assignment in {path}")
+    base_xml, top_xml = root.findall(".//{*}mesh")
+    faces = top_xml.findall(".//{*}triangle")
+    expected = set(np.flatnonzero(support.underside(upper.triangles_center)))
     for attr in (support.TRIANGLE, "paint_supports"):
         painted = {i for i, f in enumerate(faces) if f.get(attr) == "4"}
-        if not painted or painted != expected:
+        if (
+            not painted
+            or painted != expected
+            or any(f.get(attr) for f in base_xml.findall(".//{*}triangle"))
+        ):
             raise ValueError(f"Check the support paint in {path}")
 
 
@@ -108,7 +164,7 @@ def check(out, name):
     ):
         raise ValueError(f"Check the assembled mesh for {group}")
 
-    check_paint(out / "Print" / f"{group}.3mf", obj)
+    check_project(out / "Print" / f"{group}.3mf", obj)
     # Only the bottom of the ball may start above the bed. The slicer must
     # supply a removable tree under this region, even though the final mesh
     # is one solid. No other isolated first layers are expected.

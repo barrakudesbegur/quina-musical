@@ -6,35 +6,47 @@ prizes are handed out immediately.
 
 ## Print one first
 
-Start with **Print/Quina-5.3mf**, upright at 100%, with the engraved logo
-against the bed. The finished trophy is 58 mm across and 83.73 mm tall.
-The 3MF contains a fused solid and a painted support region. Use the
-printer's own profile and set the colour change and support options in
-the slicer. There are no machine commands in these files.
+Open **Print/Quina-5.3mf as a project in Creality Print**. Keep the two
+parts in their original positions within one assembly. The base is 58 mm
+across and the trophy is 83.73 mm tall. The logo faces the bed. The project
+targets the Creality Hi with a 0.4 mm nozzle and two generic PLA slots.
+Map slot 1 to black and slot 2 to yellow gold. Use calibrated material
+profiles for the actual spools. There are no machine commands in the file.
 
-**The ball needs support.** The first section of the sphere appears at
-about 40.8 mm, several millimetres before the first raised foot meets it.
+1. Inspect the objects. Base has top-surface ironing and ends at 10.60 mm.
+   Trofeu starts there, with ironing off. All seven contact patches belong
+   under the dancers. There should be no gold faces across the platter.
+   With a 0.20 mm first layer and 0.16 mm thereafter the base ends on layer
+   66 and the figures start on layer 67. The part assignments provide the
+   colour change. Do not add a second change manually.
+2. Check Arachne walls, three loops, 7% cubic infill and five top and four
+   bottom layers. If printing a batch, print by layer to share the change.
+3. **The ball needs support.** Use manual organic trees restricted to
+   the painted area, build plate only. The branches should start outside
+   the base and reach through the open spaces to the bottom of the ball
+   near Z 40.8 mm. Inspect the preview for extra contacts on the figures,
+   lettering or numerals. If the editor drops paint, mark a patch 13 mm
+   across under the ball. The reference uses 56° maximum and 40° preferred
+   branch angle, 1.6 mm diameter, 2° diameter angle, a 0.20 mm top contact
+   distance and two interface layers.
 
-1. Choose manual tree or organic supports, restricted to painted areas.
-   Allow branches to start on the model. Turn off build-plate-only supports.
-2. Check the preview for a central tree starting on top of the base and
-   reaching the lowest part of the sphere. The reference slice has no
-   branches touching the faces or the numbers. If the slicer ignores the
-   3MF paint, or if using the plain STL, paint a circular patch about
-   13 mm across, centred under the ball. Recheck the slice.
-3. For navy and gold, change filament once after the base finishes at
-   **10.60 mm**. With 0.20 mm for the first layer and 0.16 mm thereafter,
-   layer 66 finishes the base and layer 67 at Z 10.76 mm starts the figures.
-   Check the preview if the profile uses other heights. Print multiple
-   pieces by layer to share the change. All-gold needs no change.
+For other slicers, use the **single solid Print/Quina-5.stl** and apply
+settings manually. PrusaSlicer 2.9.8 can drop the upper volume of the
+Creality project to the bed and report conflicting paths. Do not print a
+misaligned import. Reference slices used the fused shape and the same
+painted patch for geometry and support checks. Those checks do not verify
+Creality's native ironing or purge sequence.
 
-The reference slice uses PrusaSlicer 2.9.8, a 0.4 mm nozzle, three walls,
-five top and four bottom layers, 12% gyroid, organic supports on enforcers
-only, 0.20 mm contact distance and two interface layers. These settings
-are a starting point for the physical test. Check the first-layer islands
-in the straight-cut logo, bridging above it, the legs, the lower tiles and
-the raised marks. The tree may need to come out in pieces through the
-gaps between the dancers. Test removal, balance and handling before a batch.
+Check the first-layer islands in the logo, the bridge over it, the lower
+tiles, support removal and handling before making the whole set.
+
+## Measurements
+
+`Limbs.csv` records the lengths in millimetres along each swept curve,
+from shoulder to rounded hand centre or from hip to ankle plus the segment
+to the foot centre. Side means left or right when facing that pose. These
+are sculpting measurements, including overlap inside the torso. They
+change with the stance and are not exposed surface lengths.
 
 ## Edit the design
 
