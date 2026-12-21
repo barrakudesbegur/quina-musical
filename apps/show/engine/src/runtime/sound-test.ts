@@ -103,23 +103,39 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
         for (let i = 0; i < 12; i++) drumTick(ctx, drum, t + i * 0.09, 11);
       });
     }
+    case 'fail': {
+      // Each repeat is a new failed Check. Let the previous song clear before the cue, then
+      // use the decoded fanfare's end and the same fade as the live handover (F72, F77).
+      const failure = async () => {
+        if (signal.aborted) return;
+        holdMusic.stop({ fadeSec: fade });
+        const track = holdMusic.pick('error');
+        const cue = ctx.currentTime + 0.1;
+        const own = track?.fanfare === false;
+        const end = own ? cue : await playSfx(core, FLOW.failureFanfare, cue, graph.vol.failFx, signal);
+        if (signal.aborted) return;
+        const at = end ?? cue;
+        void holdMusic.switchTo({
+          signal, at, mood: 'error', levelDb: HOLD.holdMusicLevelDb,
+          fadeSec: own ? FLOW.ownFanfareSec : HOLD.handoverInSec,
+          ...(track ? { track: track.name } : {}),
+        });
+        addTask(core, Math.max(cue + 12, at + 7), () => void failure());
+      };
+      stops.push(() => holdMusic.stop({ fadeSec: fade }), () => graph.stopFanfares(fade, fade));
+      return void failure();
+    }
     case 'win':
-    case 'fail':
     case 'intros': {
-      const mood = kind === 'win' ? 'celebration' : kind === 'fail' ? 'error' : 'intro';
+      const mood = kind === 'win' ? 'celebration' : 'intro';
       // The track it plays: the one of the mood playing on, else a pick (named, as the machine names its picks, F77).
       const track = holdMusic.voice?.mood === mood ? holdMusic.voice.track : holdMusic.pick(mood);
       void holdMusic.switchTo({ signal, at: ctx.currentTime + 0.05, levelDb: kind === 'intros' ? INTRO.levelDb : HOLD.holdMusicLevelDb, fadeSec: fade, mood, ...(track ? { track: track.name } : {}) });
       stops.push(() => holdMusic.stop({ fadeSec: fade }));
-      // Their sliders also move the fanfares (winFx, failFx): the Celebration's fanfare, a failed Check's;
-      // none over a track with its own fanfare at its start, as on the night (F77).
-      if (track?.fanfare === false) return;
-      if (kind !== 'intros') stops.push(() => graph.stopFanfares(fade, fade));
-      if (kind === 'win')
-        every(12, (t) => {
-          void playSfx(core, FLOW.celebration.fanfare, t, graph.vol.winFx, signal);
-        });
-      else if (kind === 'fail') every(12, (t) => void playSfx(core, FLOW.failureFanfare, t, graph.vol.failFx, signal));
+      if (kind === 'win' && track?.fanfare !== false) {
+        stops.push(() => graph.stopFanfares(fade, fade));
+        every(12, (t) => void playSfx(core, FLOW.celebration.fanfare, t, graph.vol.winFx, signal));
+      }
       return;
     }
     case 'breaks':
