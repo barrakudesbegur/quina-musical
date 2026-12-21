@@ -671,3 +671,22 @@ test('a Pause owns Spotify eligibility even over silence, and silencing the play
   controller.sync();
   assert.equal(view().eligible, false);
 });
+
+test('a silent show Pause has no local player to trim when Spotify pauses', async () => {
+  const { show, controller, sets, act } = await fixture();
+  const pause = { sinceMs: 42, music: 'silent' };
+  show.pause = pause;
+  const filler = {
+    playing: false,
+    start() { this.playing = true; },
+    stop() { this.playing = false; },
+  };
+  Object.assign(controller, { fallback: filler });
+  controller.sync();
+  await act('play');
+  await act('pause');
+  assert.equal(sets.level, 0);
+  assert.equal(filler.playing, true);
+  await act('local');
+  assert.equal(filler.playing, false);
+});

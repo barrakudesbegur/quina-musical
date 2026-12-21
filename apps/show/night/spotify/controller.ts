@@ -109,8 +109,10 @@ export class SpotifyController {
   }
   private localPlayer() {
     const s = this.show!;
+    if (s.pause?.music === 'silent') return undefined;
     if (s.pause?.music === 'breaks') return this.core.pauseBreaks;
-    return s.pause || s.bedSet === 'pausa' ? this.core.sets.pausa : s.scene === 'before' ? this.core.doorsPlayer : this.core.sets[s.bedSet];
+    if (s.pause || s.bedSet === 'pausa') return this.core.sets.pausa.playing === false ? undefined : this.core.sets.pausa;
+    return s.scene === 'before' ? this.core.doorsPlayer : this.core.sets[s.bedSet];
   }
   private localBed(muted: boolean, sec: number) {
     if (muted) this.bed = this.localPlayer();
@@ -124,7 +126,7 @@ export class SpotifyController {
     // Pausa and master channels still apply downstream in the show graph.
     // Keep the show's exact Parlem level until the operator moves this slider.
     const levelDb = INTERVAL.volumeDb + (this.backgroundVolume === undefined ? s.parlemDb() : volumeDb(this.backgroundVolume));
-    if (this.localPlayer() === this.core.sets.pausa && this.core.sets.pausa.playing !== false) {
+    if (this.localPlayer() === this.core.sets.pausa) {
       this.bed = this.core.sets.pausa;
       this.bed.setVolume(levelDb, fadeSec);
       return;
