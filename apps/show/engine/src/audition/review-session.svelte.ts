@@ -6,10 +6,10 @@ import { analysisProblems } from '../analysis.ts';
 import { SongLoader, fetchJson, isRecord } from '../audio/loader.ts';
 import { checkOverride, isAutoHooksMeta, isSaveReply, type HookCue, type ReviewCandidate, type Override, type SaveReply } from './override.ts';
 import {
-  approve, barSecAt, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, mark, moveByBars, moveByBeats, moveTo, nextSong, offsetBeats,
-  onBars, progressOf, reject, runUpFrom, sameLanding, nearest, voiceFits, startSong, statusOf, switchMark, type Filter, type Landing, type MarkResult, type SongStatus,
+  approve, barSecAt, barShift, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, mark, moveByBars, moveByBeats, moveTo, nextSong, offsetBeats,
+  onBars, progressOf, reject, runUpFrom, sameLanding, nearest, voiceFits, startSong, statusOf, type Filter, type Landing, type ExtraRole, type SongStatus,
 } from './review.ts';
-import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
+import { ALTERNATE_TAG, BEST_TAG } from '../plan/hook-tags.ts';
 import { indexRows, type AuditionAnalysis, type IndexRow } from './song-data.ts';
 import { SongPlayer } from './song-player.ts';
 import { reviewCandidates } from './suggestions.ts';
@@ -82,8 +82,7 @@ export class ReviewSession {
   decisions = $state.raw<readonly Decision[]>([]);
   /** What the last key did, or why it did nothing. */
   message = $state('');
-  /** The browser plays nothing until a key or a click: the first one starts the sound, and does only that. */
-  awake = $state(false);
+
   error = $state<string | null>(null);
 
   readonly statuses: ReadonlyMap<number, SongStatus> = $derived(new Map(this.rows.map((r) => [r.id, statusOf(r, this.overrides.get(r.id) ?? {})])));
@@ -150,15 +149,13 @@ export class ReviewSession {
     this.volume = this.player.volume = stored.volume;
     this.marks = stored.marks;
     this.player.onEnded = () => (this.playing = false);
-    this.awake = this.player.ctx.state === 'running';
-    this.player.ctx.onstatechange = () => (this.awake = this.player.ctx.state === 'running');
     const [index, overrides] = await Promise.all([fetchJson('/analysis/index.json'), fetchJson('/api/overrides')]);
     if (!isRecord(overrides)) throw new Error('overrides: bad reply');
     this.rows = indexRows(index);
     this.overrides = new Map(Object.entries(overrides).map(([id, x]) => [Number(id), checkOverride(x)]));
     const asked = Number(new URLSearchParams(location.search).get('song')) || null;
     const first = startSong(this.rows.map((r) => r.id), this.statuses, { asked, last: stored.song });
-    if (first != null) await this.open(first);
+    if (first != null) await this.open(first, false);
   }
 
   /** The song second heard now, for the pictures. */
@@ -173,15 +170,10 @@ export class ReviewSession {
     }
   }
 
-  /** The first key or click: the sound may start. */
-  wake(): void {
-    this.awake = true;
-    void this.player.ctx.resume();
-    this.replay();
-  }
+  // Keep unsaved placements when comparing candidates of this song.
+  private drafts = new Map<string, Landing>();
 
-  // ------------------------------------------------------------------------------------------ songs
-  async open(id: number): Promise<void> {
+  async open(id: number, play = true): Promise<void> {
     const row = this.rows.find((r) => r.id === id);
     if (!row) return;
     this.halt();
@@ -193,12 +185,13 @@ export class ReviewSession {
       const [{ buffer, analysis }, hooks] = await Promise.all([this.loader.ensure(id), this.hooksOf(id)]);
       if (this.opening !== id) return; // another song was asked for meanwhile
       const candidates = reviewCandidates(analysis, isAutoHooksMeta(hooks) ? hooks.candidates : []);
+      this.drafts.clear();
       this.song = { row, analysis, buffer, candidates };
       this.opening = null;
       this.openedAt = performance.now();
       history.replaceState(null, '', `?song=${id}`);
       this.store();
-      this.choose(firstCandidate(this.override, candidates));
+      this.choose(firstCandidate(this.override, candidates), play);
       this.loader.fillRest(id, this.analysis ? runUpFrom(this.analysis, this.landing) : 0);
       this.prepareNext();
     } catch (error) {
@@ -265,18 +258,18 @@ export class ReviewSession {
   }
 
   // ------------------------------------------------------------------------------------------ the hook
-  choose(i: number): void {
-    const { song, analysis } = this;
-    const c = song?.candidates[i];
-    if (!analysis || !c) return;
-    this.candidate = i;
-    this.landing = landingOf(analysis, this.override, c);
-    this.replay();
+  landingFor(analysis: AuditionAnalysis, c: ReviewCandidate): Landing {
+    return this.drafts.get(c.id) ?? landingOf(analysis, this.override, c);
   }
 
-  stepCandidate(step: 1 | -1): void {
-    const n = this.song?.candidates.length ?? 0;
-    if (n) this.choose((this.candidate + step + n) % n);
+  choose(i: number, play = true): void {
+    const { song, analysis } = this;
+    const c = song?.candidates[i];
+    if (!analysis || !c || this.opening != null) return;
+    this.candidate = i;
+    this.landing = this.landingFor(analysis, c);
+    if (play) this.replay();
+    else this.seek(runUpFrom(analysis, this.landing), false);
   }
 
   private move(to: (a: AuditionAnalysis, landing: Landing) => Landing): void {
@@ -284,7 +277,9 @@ export class ReviewSession {
     const moved = to(this.analysis, this.landing);
     if (sameLanding(moved, this.landing)) return;
     this.landing = moved;
-    this.replay();
+    if (this.nudged) this.drafts.set(this.current.id, moved);
+    else this.drafts.delete(this.current.id);
+    if (this.playing) this.replay();
   }
 
   nudgeBars = (n: number): void => this.move((a, l) => moveByBars(a, l, n));
@@ -300,6 +295,7 @@ export class ReviewSession {
   private cue(from: number, fromSilence = false): void {
     const { song } = this;
     if (!song) return;
+    void this.player.ctx.resume();
     const turn = ++this.cueTurn;
     const id = song.row.id;
     const span: [number, number] = [Math.max(0, from - 1), from + CUE_SEC];
@@ -332,12 +328,9 @@ export class ReviewSession {
     if (this.analysis) this.cue(runUpFrom(this.analysis, this.landing));
   };
 
-  /** As it starts in the show with no song before it: a count, then its pickup and the hook. */
+  /** A clean cut to the downbeat, even when the candidate has a pickup or counting is on. */
   landFromSilence = (): void => {
-    const { analysis } = this;
-    if (!analysis) return;
-    const beat = barSecAt(analysis, this.landing) / analysis.tempo.beatsPerBar;
-    this.cue(Math.max(0, landingSec(analysis, this.landing) - this.landing.pickupBeats * beat), true);
+    if (this.analysis) this.cue(landingSec(this.analysis, this.landing), true);
   };
 
   seek = (sec: number, play = this.playing): void => {
@@ -390,31 +383,30 @@ export class ReviewSession {
     if (!song || !analysis || !current || this.invalidVoice) return;
     const wanted = { sec: landingSec(analysis, landing), pickupBeats: landing.pickupBeats, voiceSec: this.cueInfo.voiceSec };
     const reviewed = current.ai ? this.withCue(this.override, this.cueInfo) : this.override;
+    this.drafts.delete(current.id);
     this.decide(song.row, 'Confirmed', approve(analysis, reviewed, current, landing), (derived) => landingProblem(derived, current.id, BEST_TAG, wanted));
     this.goOn();
   };
 
-  /** «M»: the candidate playing marked as an alternate hook (a reserve hook beyond two), or unmarked; the song stays. */
-  mark = (): void => this.marking('mark');
-
-  /** ⇧M: the marked candidate playing from alternate to reserve hook, or back. */
-  switchMark = (): void => this.marking('switch');
-
-  private marking(how: 'mark' | 'switch'): void {
+  mark(tag: ExtraRole | null): void {
     const { analysis, current, landing } = this;
     const song = this.deciding();
-    if (!song || !analysis || !current || this.invalidVoice) return;
-    const who = `Candidate ${this.candidate + 1}`;
-    const reviewed = current.ai ? this.withCue(this.override, this.cueInfo) : this.override;
-    const result = (how === 'mark' ? mark : switchMark)(analysis, reviewed, song.candidates, current, landing);
+    if (!song || !analysis || !current || (tag && this.invalidVoice)) return;
+    const reviewed = current.ai && tag ? this.withCue(this.override, this.cueInfo) : this.override;
+    const result = mark(analysis, reviewed, song.candidates, current, landing, tag);
     if (!result) {
-      this.message = how === 'switch' ? `${who} isn’t marked: M marks it first.` : `${who} is the best hook, and every other candidate is marked or rejected: make another one the best (Enter) first.`;
+      this.message = 'Choose a different best hook first, or free an alternate slot.';
       return;
     }
     const wanted = { sec: landingSec(analysis, landing), pickupBeats: landing.pickupBeats, voiceSec: this.cueInfo.voiceSec };
-    const { tag } = result;
-    const name = (id: string) => `candidate ${song.candidates.findIndex((c) => c.id === id) + 1}`;
-    this.decide(song.row, markWords(result, how, who, name, this.override), result.override, tag ? (derived) => landingProblem(derived, current.id, tag, wanted) : undefined);
+    const role = tag === ALTERNATE_TAG ? 'Alternate' : 'Reserve';
+    const shifted = tag && barShift(analysis, landing.beat) !== 0;
+    const lostBest = statusOf(song.row, this.override) === 'approved' && statusOf(song.row, result) !== 'approved';
+    this.drafts.delete(current.id);
+    this.decide(song.row, tag ? role + ' saved' : 'Removed extra hook', result, tag ? (derived) => landingProblem(derived, current.id, tag, wanted) : undefined);
+    if (shifted) this.message = role + ' saved. The beat grid and other hooks moved.';
+    if (lostBest) this.message += ' Confirm the best hook again.';
+    if (!tag && this.home) this.landing = this.home;
   }
 
   later = (): void => {
@@ -429,6 +421,7 @@ export class ReviewSession {
     const song = this.deciding();
     if (!song || !analysis || !current) return;
     const { override, next } = reject(analysis, this.override, song.candidates, current.id);
+    this.drafts.delete(current.id);
     this.decide(song.row, `Rejected candidate ${this.candidate + 1}`, override);
     if (next != null) return this.choose(next);
     this.halt();
@@ -510,18 +503,6 @@ export class ReviewSession {
     if (!reply.ok) throw new Error(reply.error ?? reply.log ?? 'the relay refused it');
     return reply;
   }
-}
-
-const MARKS: Record<string, string> = { [ALTERNATE_TAG]: 'an alternate hook', [RESERVE_TAG]: 'a reserve hook' };
-
-/** What a mark did, in words: «Candidate 2 marked as an alternate hook», «Candidate 4 made an alternate hook, candidate 3 a reserve hook». */
-function markWords(r: MarkResult, how: 'mark' | 'switch', who: string, name: (id: string) => string, before: Override): string {
-  if (r.tag == null) return `${who} unmarked`;
-  const words = [`${who} ${how === 'mark' ? 'marked as' : 'made'} ${MARKS[r.tag]}`];
-  if (r.demoted) words.push(`${name(r.demoted)} a reserve hook`);
-  if (r.standIn) words.push(`${name(r.standIn)} is the best hook meanwhile, provisionally`);
-  if ((before.downbeatShiftBeats ?? null) !== (r.override.downbeatShiftBeats ?? null)) words.push('the song’s bars moved with it, and its other hooks');
-  return words.join(', ');
 }
 
 function checkDerived({ analysis }: SaveReply): AuditionAnalysis {

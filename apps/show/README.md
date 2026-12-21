@@ -189,7 +189,7 @@ The page watches its audio clock (D284): if the context is running but its clock
 
 ## The quick review of the hooks
 
-Open `/show/audition.html` to review the songs in order. **Confirm & next** saves this landing as the best hook, sets `confirmedByUser` on that candidate and plays the next unreviewed song. A timing repair, a provisional best, a previous edition's tag and an AI pick all stay in the queue until confirmed. The review remembers the last song and preloads the next one.
+Open `/show/audition.html` to review the songs in order. The editor opens paused. **Best & next** saves this landing as the best hook, sets `confirmedByUser` on that candidate and plays the next unreviewed song. A timing repair, a provisional best, a previous edition's tag and an AI pick all stay in the queue until confirmed. The review remembers the last song and preloads the next one.
 
 The 2026 listening suggestions in `engine/src/audition/suggestions.ts` are keyed by the recording's SHA-256. The first three AI picks include pickups and transition notes. For 31 returning songs, the previous tags were checked against this year's audio and mapped onto its bars. The three roles are best, alternate (`main`) and reserve (`secondary`). The earlier roles are suggestions only. The detector's original candidates retain their ids so existing decisions still work. Editing the waveform position alone never saves a decision.
 
@@ -198,16 +198,18 @@ The 2026 listening suggestions in `engine/src/audition/suggestions.ts` are keyed
 | Click or drag either waveform | Move the cursor, staying paused if paused. Esc cancels a drag. The white cursor moves over the waveform. The yellow hook stays in place. |
 | Space | Pause or resume at the cursor. |
 | R | Replay from 0.6 seconds before the hook, or 0.1 seconds before a longer pickup. |
-| L, C | Hear the pickup and hook from silence, or toggle the count and bell. |
-| [ and ] | Pause and move the cursor by 50 ms. |
+| L | Cut to 350 ms of silence and start on the hook itself, without pickup, count or bell. |
+| C | Toggle count and bell for ordinary playback. |
+| ← → | Seek one second. Shift or the bracket keys step 50 ms and pause. |
+| Scroll sideways or pinch over either wave | Pan or zoom the detailed view without changing playback or the hook. Show hook restores the default view. |
 | H, ⌥H | Put the hook on the nearest bar or beat. |
-| ⇧← ⇧→, ⌥← ⌥→ | Move the hook by a bar or beat. Confirming a beat shift also changes the song's bar phase and its other hooks. A shifted best needs confirmation again. |
+| Bar and Beat buttons | Move the hook by a bar or beat. Confirming a beat shift also changes the song's bar phase and its other hooks. A shifted best needs confirmation again. |
 | , and . | Shorten or lengthen the pickup by half a beat. This is the part of the track that always plays before the hook. |
 | Backspace | Reset the landing and pickup to the candidate's starting point. |
 | V | Save a possible vocal overlap at the cursor. Play it from the orange marker, test it with **Try overlap**, reposition it with V or clear it. |
 | T | Open the current landing in the transition playground. |
-| ← →, ↑ ↓ | Change candidate or song. |
-| M, ⇧M | Mark or unmark a candidate. Marking keeps a suggested reserve as a reserve. Otherwise the first two are alternates and further marks are reserves. Shift switches roles. |
+| 1–9 | Listen to a candidate. Timing edits are remembered while comparing candidates until leaving this song. |
+| Alternate, Reserve, Remove extra | Save that role or remove it. Only two alternates fit. These actions stay on the song. |
 | Enter, X, N, Z | Confirm and advance, reject this candidate, leave the song for later, or undo the last decision. |
 
 The transition note saves after a short pause in typing or when the field loses focus. Enter in that field finishes the note. Notes and optional vocal starts (`hookCues`, keyed by candidate id) stay with the candidate even when its role changes. Confirming or marking an AI pick also saves its proposed note and voice cue unless edited or cleared. A vocal start must be within 12 seconds before the hook and precede the pickup by at least 0.1 seconds.

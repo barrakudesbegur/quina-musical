@@ -270,14 +270,14 @@
 
 .timeline {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   border-radius: var(--radius-md);
-  contain: layout paint;
+  contain: layout style paint;
 }
 
 .timeline canvas {
   cursor: crosshair;
-  touch-action: none;
+  touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -291,37 +291,12 @@
   pointer-events: none;
 }
 
-.pictures__offset {
-  display: inline-block;
-  padding-inline: var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent);
-  font-variant-numeric: tabular-nums;
-
-  .pictures__words & {
-    color: var(--color-ink);
-  }
-
-}
-
 .pictures__whole {
-  block-size: 54px;
+  block-size: 48px;
 }
 
 .pictures__close {
   block-size: 130px;
-}
-
-.pictures__words {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-muted);
-
-  strong {
-    color: var(--color-text);
-  }
 }
 
 .cue-note {
@@ -359,7 +334,7 @@
   &[data-state='rejected'] {
     color: var(--color-text-muted);
 
-    .candidate__time {
+    strong {
       text-decoration: line-through;
     }
   }
@@ -392,12 +367,6 @@
   [aria-pressed='true'] > & {
     background: var(--color-accent);
   }
-}
-
-.review__groups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-6);
 }
 
 .group {
@@ -434,5 +403,157 @@
   display: grid;
   place-items: center;
   background: rgb(15 20 51 / 0.7);
+}
+
+/* Playback controls keep the same hit area in both tools. */
+.key-button[aria-keyshortcuts='Space'] .button__label {
+  min-inline-size: 3.2em;
+}
+
+.hooks {
+  --control: 2.15rem;
+  font-variant-numeric: tabular-nums;
+  .tool__bar { gap: var(--space-3); padding-block: 0.6rem; }
+  .tool__saving { flex: 0 0 10.5rem; font-size: var(--text-xs); }
+  .tool__meter { inline-size: clamp(5rem, 11vw, 11rem); }
+  .tool__columns { grid-template-columns: clamp(14rem, 21vw, 19rem) minmax(0, 1fr); gap: var(--space-4); }
+  .tool__links { gap: var(--space-3); }
+  .review, .choices, .pictures { grid-template-columns: minmax(0, 1fr); min-inline-size: 0; }
+  .review { gap: 0.65rem; }
+  .review__title, .review__artist {
+    white-space: nowrap;
+    overflow: clip;
+    text-overflow: ellipsis;
+  }
+  .review__title { font-size: 1.4rem; }
+  .review__artist { font-size: var(--text-sm); }
+  .review__song { gap: var(--space-3); }
+  .song-nav { margin-inline-start: auto; flex: none; }
+  .pictures { gap: 0.38rem; }
+  .song-list__row { min-height: 0; }
+  .tool__message { font-size: var(--text-xs); }
+}
+
+.window {
+  position: absolute;
+  inset-block: 0;
+  background: rgb(255 255 255 / 0.11);
+  border: 1px solid var(--color-white);
+  pointer-events: none;
+}
+
+.actions, .stepper, .ruler, .caption {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.actions, .caption, .ruler { flex-wrap: wrap; }
+.ruler, .caption {
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.actions button {
+  min-height: var(--control);
+  min-inline-size: var(--control);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  padding: 0.25rem 0.65rem;
+  white-space: nowrap;
+  font: inherit;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  &:enabled:hover { border-color: var(--color-mist); filter: brightness(1.12); }
+  &:active { transform: none; }
+  &[aria-pressed='true'], &.play { background: var(--color-cyan); color: var(--color-ink); }
+  &.confirm { background: var(--color-ok); color: var(--color-white); }
+}
+
+.actions kbd {
+  font: inherit;
+  font-size: var(--text-xs);
+  margin-inline-start: 0.25rem;
+  padding: 0.06rem 0.3rem;
+  border-radius: 0.25rem;
+  background: rgb(0 0 0 / 0.18);
+}
+
+.actions.filters {
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  button { flex: 1 0 auto; padding-inline: 0.15rem; }
+}
+.transport .play { inline-size: 7.8rem; }
+.readout { font-size: 1.15rem; min-inline-size: 4.8rem; text-align: center; }
+.actions strong { min-inline-size: 7rem; }
+.transport .readout, .edit strong { margin-inline-end: 0.4rem; }
+.edit strong, .edit [data-testid='here'], [data-testid='offset'] { color: var(--color-accent); }
+.edit, .cue {
+  padding-block-start: 0.6rem;
+  border-block-start: 1px solid var(--color-divider);
+}
+.stepper { gap: 0.3rem; margin-inline: 0.2rem; }
+.stepper button, .ruler button { --control: 1.85rem; padding-inline: 0.55rem; }
+.choices { display: grid; gap: 0.35rem; }
+.caption { min-block-size: 1.5rem; }
+.caption .actions button { --control: 1.5rem; padding: 0 0.45rem; }
+.caption h3 { font-size: var(--text-sm); color: var(--color-text); }
+.strip {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-block-end: 0.2rem;
+  scrollbar-width: thin;
+}
+.strip .candidate {
+  flex: 1 0 8.3rem;
+  min-block-size: 54px;
+  min-inline-size: 0;
+  padding: 0.2rem 0.45rem;
+  border-width: 2px;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  outline-offset: -4px;
+  text-align: start;
+  &:hover { border-color: var(--color-mist); }
+  &[data-state='best'] .candidate__state { color: var(--color-ok); }
+  &[data-state='alternate'], &[data-state='reserve'] { color: var(--color-cyan); }
+}
+.candidate__number { flex: none; inline-size: 1.25rem; block-size: 1.25rem; font-size: var(--text-xs); }
+.candidate__state { white-space: nowrap; font-size: 0.73rem; }
+.decide button { min-block-size: 2.55rem; flex: 1 0 auto; }
+.cue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.cue .actions { grid-column: 1 / -1; }
+.cue label { color: var(--color-text-muted); }
+.cue-note { padding-block: 0.25rem; }
+@media (width < 1100px) {
+  .hooks { font-size: 0.8rem; }
+  .hooks .tool__saving { flex-basis: 8rem; font-size: 0.75rem; }
+  .hooks .tool__columns { grid-template-columns: 13rem minmax(0, 1fr); }
+  .actions button { padding-inline: 0.4rem; }
+  .edit { gap: 0.3rem; }
+  .edit strong { min-inline-size: 5.5rem; margin-inline-end: 0; }
+  .stepper { margin-inline: 0; }
+  .strip .candidate { flex-basis: 7.5rem; padding-inline: 0.25rem; gap: 0.25rem; }
+  .candidate__state { font-size: 0.68rem; }
+  .ruler .hint { font-size: 0.7rem; }
+}
+@media (width < 940px) {
+  .ruler .hint { display: none; }
+}
+@media (width < 800px) {
+  .hooks .tool__columns { grid-template-columns: minmax(0, 1fr); }
+  .hooks .song-list { position: static; max-block-size: 9rem; }
+  .review__song { flex-wrap: wrap; }
+  .hooks .review__names { flex: 1; }
 }
 }

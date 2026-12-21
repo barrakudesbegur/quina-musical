@@ -4,14 +4,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   approve, autoHookIds, barLines, barShift, candidateState, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, mark,
-  matches, moveByBars, moveByBeats, moveTo, nearest, nextSong, offsetBeats, offsetWords, onBars, progressOf, reject, runUpFrom, startSong, statusOf, switchMark, voiceFits,
+  matches, moveByBars, moveByBeats, moveTo, nearest, nextSong, offsetBeats, offsetWords, onBars, progressOf, reject, runUpFrom, startSong, statusOf, voiceFits,
   type Landing, type SongStatus,
 } from '../engine/src/audition/review.ts';
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../engine/src/plan/hook-tags.ts';
 import { isOverride, withoutEmpty, type HookCandidate, type Override } from '../engine/src/audition/override.ts';
 import { actionFor, type KeyAction } from '../engine/src/audition/keys.ts';
-import { closeSpan } from '../engine/src/audition/pictures.ts';
+import { frameAt, zoomSpan } from '../engine/src/audition/pictures.ts';
 import { reviewCandidates } from '../engine/src/audition/suggestions.ts';
+import { cueStart } from '../engine/src/audition/song-player.ts';
 import { ghostLayer } from '../engine/src/plan/layers.ts';
 import type { AuditionAnalysis, AuditionHook, IndexRow } from '../engine/src/audition/song-data.ts';
 
@@ -150,19 +151,19 @@ test('a save that lands elsewhere than approved is told', () => {
 
 // ---------------------------------------------------------------------------------------------- alternate and reserve hooks (D643)
 const FIVE = [...CANDIDATES, candidate(3, 80), candidate(4, 100)];
-/** «M» on candidate k where it lands now (or `landing`), as the page does; the result's file. */
-function marked(a: AuditionAnalysis, o: Override, k: number, landing?: Landing): Override {
-  const r = mark(a, o, FIVE, FIVE[k], landing ?? landingOf(a, o, FIVE[k]));
+/** A role on candidate k where it lands now (or `landing`), as the page does; the result's file. */
+function marked(a: AuditionAnalysis, o: Override, k: number, landing?: Landing, tag: typeof ALTERNATE_TAG | typeof RESERVE_TAG | null = ALTERNATE_TAG): Override {
+  const r = mark(a, o, FIVE, FIVE[k], landing ?? landingOf(a, o, FIVE[k]), tag);
   assert.ok(r);
-  return r.override;
+  return r;
 }
 
-test('«M» marks a song’s first two alternate hooks, then reserve hooks, where they land; it never counts as the approval', () => {
+test('Save two alternates and two reserves, where they land; it never counts as the approval', () => {
   const a = analysis({ bars: 60 });
   let o = marked(a, PROVISIONAL, 1);
   o = marked(a, o, 3, { beat: moveByBars(a, landingOf(a, o, FIVE[3]), -1).beat, pickupBeats: 1 });
-  o = marked(a, o, 2);
-  o = marked(a, o, 4);
+  o = marked(a, o, 2, undefined, RESERVE_TAG);
+  o = marked(a, o, 4, undefined, RESERVE_TAG);
   assert.deepEqual(o.autoHooks, {
     ...PROVISIONAL.autoHooks,
     '7-auto-1': { tag: ALTERNATE_TAG, downbeatSec: 40 }, '7-auto-3': { tag: ALTERNATE_TAG, downbeatSec: 78 },
@@ -176,12 +177,12 @@ test('«M» marks a song’s first two alternate hooks, then reserve hooks, wher
   assert.ok(isOverride(o));
 });
 
-test('«M» on a marked one unmarks it, X turns it down, Enter makes it the best hook; the pickups follow their hooks', () => {
+test('Remove extra unmarks one, X turns it down, Enter makes it the best hook; the pickups follow their hooks', () => {
   const a = analysis({ bars: 60 });
   let o = marked(a, approve(a, PROVISIONAL, FIVE[0], { beat: 40, pickupBeats: 0.5 }), 1, { beat: 80, pickupBeats: 1 });
   o = marked(a, o, 2, { beat: 120, pickupBeats: 1.5 });
   assert.deepEqual(o.hookPickupBeats, { '7-best-0': 0.5, '7-main-0': 1, '7-main-1': 1.5 });
-  const unmarked = marked(a, o, 1);
+  const unmarked = marked(a, o, 1, undefined, null);
   assert.deepEqual([candidateState(unmarked, FIVE[1].id), unmarked.hookPickupBeats], [null, { '7-best-0': 0.5, '7-main-0': 1.5 }], 'the other alternate is main-0 now, with its pickup');
   const turnedDown = reject(a, o, FIVE, FIVE[2].id).override;
   assert.deepEqual([candidateState(turnedDown, FIVE[2].id), turnedDown.hookPickupBeats], ['rejected', { '7-best-0': 0.5, '7-main-0': 1 }]);
@@ -202,26 +203,25 @@ test('a hand tag of the tag is counted first; a pickup left by a hook that went 
   assert.deepEqual(o.hookPickupBeats, { '7-main-0': 2 }, 'the hand tag keeps its own; a stale one under the new id goes');
 });
 
-test('⇧M moves a mark between alternate and reserve; beside two alternates, the higher-numbered one becomes a reserve', () => {
+test('roles can be chosen directly, updated in place and never demote an existing alternate implicitly', () => {
   const a = analysis({ bars: 60 });
-  let o = marked(a, marked(a, marked(a, PROVISIONAL, 3), 1), 2);
-  const switched = (k: number) => switchMark(a, o, FIVE, FIVE[k], landingOf(a, o, FIVE[k]));
-  assert.equal(switched(0), null, 'not marked');
-  const promoted = switched(2);
-  assert.deepEqual([promoted?.tag, promoted?.demoted], [ALTERNATE_TAG, '7-auto-3']);
-  assert.deepEqual(FIVE.map((c) => candidateState(promoted!.override, c.id)), [null, 'alternate', 'alternate', 'reserve', null]);
-  o = switched(1)!.override;
-  assert.deepEqual(FIVE.map((c) => candidateState(o, c.id)), [null, 'reserve', 'reserve', 'alternate', null]);
-  assert.deepEqual(switched(1)?.demoted, null, 'one alternate left: the reserve joins it');
+  let o = marked(a, PROVISIONAL, 1, undefined, RESERVE_TAG);
+  assert.equal(candidateState(o, FIVE[1].id), 'reserve');
+  o = marked(a, o, 1);
+  o = marked(a, o, 2);
+  assert.equal(mark(a, o, FIVE, FIVE[3], landingOf(a, o, FIVE[3]), ALTERNATE_TAG), null);
+  o = marked(a, o, 1, { beat: 88, pickupBeats: 1 });
+  assert.equal(landingOf(a, o, FIVE[1]).beat, 88);
+  o = marked(a, o, 2, undefined, RESERVE_TAG);
+  assert.deepEqual(FIVE.map((c) => candidateState(o, c.id)), [null, 'alternate', 'reserve', null, null]);
 });
 
-test('«M» on the best hook leaves the next free candidate as the best meanwhile, provisionally; with none free it refuses', () => {
+test('Choosing alternate on the best hook leaves the next free candidate as the best meanwhile, provisionally; with none free it refuses', () => {
   const a = analysis({ bars: 60 });
-  const r = mark(a, PROVISIONAL, FIVE, FIVE[0], landingOf(a, PROVISIONAL, FIVE[0]));
-  assert.deepEqual([r?.tag, r?.standIn], [ALTERNATE_TAG, '7-auto-1']);
-  assert.deepEqual(r?.override.autoHooks, { '7-auto-0': { tag: ALTERNATE_TAG, downbeatSec: 20 }, '7-auto-1': { tag: BEST_TAG, downbeatSec: 40, provisional: true } });
+  const r = mark(a, PROVISIONAL, FIVE, FIVE[0], landingOf(a, PROVISIONAL, FIVE[0]), ALTERNATE_TAG);
+  assert.deepEqual(r?.autoHooks, { '7-auto-0': { tag: ALTERNATE_TAG, downbeatSec: 20 }, '7-auto-1': { tag: BEST_TAG, downbeatSec: 40, provisional: true } });
   const all = { autoHooks: { '7-auto-0': { tag: BEST_TAG, downbeatSec: 20 } }, autoHooksRejected: ['7-auto-1', '7-auto-2'] };
-  assert.equal(mark(a, all, CANDIDATES, CANDIDATES[0], landingOf(a, all, CANDIDATES[0])), null);
+  assert.equal(mark(a, all, CANDIDATES, CANDIDATES[0], landingOf(a, all, CANDIDATES[0]), ALTERNATE_TAG), null);
   // A rejection of the best never takes a marked candidate for its stand-in.
   const withMark = marked(a, PROVISIONAL, 1);
   assert.deepEqual(reject(a, withMark, FIVE, '7-auto-0').override.autoHooks, { '7-auto-1': { tag: ALTERNATE_TAG, downbeatSec: 40 }, '7-auto-2': { tag: BEST_TAG, downbeatSec: 60, provisional: true } });
@@ -247,15 +247,19 @@ test('an override is written without its empty fields, whatever else it holds ke
   assert.ok(!isOverride({ reviewLater: 'yes' }));
 });
 
-test('the close picture stays round the hook, and turns pages elsewhere', () => {
-  assert.deepEqual(closeSpan(100, 2, 95, 300), { from: 92, to: 116 });
-  assert.deepEqual(closeSpan(100, 2, 120, 300), { from: 116, to: 140 });
-  assert.deepEqual(closeSpan(100, 2, 10, 300), { from: -4, to: 20 });
+test('pan and zoom keep a pointer anchor and clamp to the song', () => {
+  const view = frameAt(300, 100, 24);
+  assert.deepEqual(view, { from: 92, to: 116 });
+  assert.deepEqual(zoomSpan(view, 300, 0.5, 0.25), { from: 95, to: 107 });
+  assert.deepEqual(frameAt(300, -10, 24), { from: 0, to: 24 });
+  assert.deepEqual(frameAt(300, 305, 24), { from: 276, to: 300 });
+  assert.deepEqual(zoomSpan(view, 300, 100, 0.25), { from: 0, to: 300 });
+  assert.deepEqual(zoomSpan(view, 300, 0, 0), { from: 92, to: 92.5 });
 });
 
 test('a key runs its action with exactly its modifiers; ⌘Z undoes, and the browser keeps the rest', () => {
   const ran: string[] = [];
-  const actions: KeyAction[] = [{ key: 'arrowleft', run: () => ran.push('candidate') }, { key: 'arrowleft', shift: true, run: () => ran.push('bar') }, { key: 'r', run: () => ran.push('again') }];
+  const actions: KeyAction[] = [{ key: 'arrowleft', run: () => ran.push('seek') }, { key: 'arrowleft', shift: true, run: () => ran.push('bar') }, { key: 'r', run: () => ran.push('again') }];
   const press = (key: string, mods: Partial<KeyboardEvent> = {}) => actionFor({ key, shiftKey: false, altKey: false, metaKey: false, ctrlKey: false, target: null, ...mods } as KeyboardEvent, actions, () => ran.push('undo'))?.();
   press('ArrowLeft');
   press('ArrowLeft', { shiftKey: true });
@@ -263,7 +267,7 @@ test('a key runs its action with exactly its modifiers; ⌘Z undoes, and the bro
   press('R');
   press('r', { metaKey: true });
   press('z', { metaKey: true });
-  assert.deepEqual(ran, ['candidate', 'bar', 'again', 'undo']);
+  assert.deepEqual(ran, ['seek', 'bar', 'again', 'undo']);
 });
 
 test('a beat’s nudge is told in bars and beats, without moving the waveform', () => {
@@ -274,6 +278,14 @@ test('a beat’s nudge is told in bars and beats, without moving the waveform', 
   assert.equal(offsetWords(offsetBeats(home, on), 4), '+1 beat');
   assert.deepEqual([-1, -4, 6, -9, 8, 0].map((n) => offsetWords(n, 4)), ['−1 beat', '−1 bar', '+1 bar 2 beats', '−2 bars 1 beat', '+2 bars', '']);
   assert.deepEqual(barLines(a, on, 19, 23).map((l) => l.sec), [20.5, 22.5], 'the hook’s bar starts on it');
+});
+
+test('L starts on the hook after silence, regardless of lead-in or marks', () => {
+  const cue = { from: 18.9, landing: 20 };
+  for (const marks of [false, true]) {
+    assert.deepEqual(cueStart({ ...cue, fromSilence: true }, marks), { offset: 20, delay: 0.35, marks: false });
+    assert.deepEqual(cueStart(cue, marks), { offset: 18.9, delay: 0.05, marks });
+  }
 });
 
 test('the preview keeps a longer pickup, clamped to the start', () => {
@@ -301,10 +313,10 @@ test('recording-specific suggestions open before a provisional pick but never re
   assert.equal(statusOf(row(), PROVISIONAL), 'todo');
   assert.equal(firstCandidate({ ...PROVISIONAL, autoHooksRejected: [list[0].id] }, list), 1);
   const reserve = list.find((c) => c.suggestedTag === RESERVE_TAG)!;
-  const kept = mark(a, PROVISIONAL, list, reserve, landingOf(a, {}, reserve))!;
-  assert.equal(kept.tag, RESERVE_TAG);
-  assert.equal(statusOf(row(), kept.override), 'todo');
-  const chosen = approve(a, kept.override, CANDIDATES[1], landingOf(a, {}, CANDIDATES[1]));
+  const kept = mark(a, PROVISIONAL, list, reserve, landingOf(a, {}, reserve), RESERVE_TAG)!;
+  assert.equal(candidateState(kept, reserve.id), 'reserve');
+  assert.equal(statusOf(row(), kept), 'todo');
+  const chosen = approve(a, kept, CANDIDATES[1], landingOf(a, {}, CANDIDATES[1]));
   assert.equal(firstCandidate(chosen, list), list.indexOf(CANDIDATES[1]));
   assert.equal(statusOf(row(), chosen), 'approved');
   assert.equal(reviewCandidates(analysis(), CANDIDATES), CANDIDATES);

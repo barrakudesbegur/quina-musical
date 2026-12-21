@@ -211,17 +211,18 @@ export function drawSong(canvas: HTMLCanvasElement, { analysis, peaks, candidate
   if (candidates.length) tag(s, String(current + 1), at, height - 18 * ratio, c.hook, c.onHook, c.font, 'centre');
 }
 
-const BARS_BEFORE = 4;
-const BARS_AFTER = 8;
+export interface Span { from: number; to: number }
 
-/** The span the close picture shows: 4 bars before the landing and 8 after, or round the playhead when it is elsewhere. */
-export function closeSpan(landing: number, barSec: number, position: number, duration: number): { from: number; to: number } {
-  const length = (BARS_BEFORE + BARS_AFTER) * barSec;
-  const from = landing - BARS_BEFORE * barSec;
-  if (position >= from && position <= from + length) return { from, to: from + length };
-  // Elsewhere: whole pages from there, so the picture stands still while it plays.
-  const page = from + Math.floor((Math.min(position, duration) - from) / length) * length;
-  return { from: page, to: page + length };
+/** Keep the time under the pointer stationary through a pinch, except at either end of the song. */
+export function frameAt(duration: number, anchor: number, seconds: number, fraction = 1 / 3): Span {
+  const size = Math.min(duration, Math.max(0.5, seconds));
+  const from = Math.max(0, Math.min(duration - size, anchor - fraction * size));
+  return { from, to: from + size };
+}
+
+export function zoomSpan(view: Span, duration: number, factor: number, fraction: number): Span {
+  const length = view.to - view.from;
+  return frameAt(duration, view.from + fraction * length, length * factor, fraction);
 }
 
 /** Static beat grid, redrawn only for a new page, edit, resize or streamed samples. */
@@ -231,7 +232,7 @@ export function drawBars(canvas: HTMLCanvasElement, { analysis, peaks, landing, 
   const { g, width, height, ratio } = s;
   const x = (t: number) => ((t - from) / (to - from)) * width;
   g.clearRect(0, 0, width, height);
-  const bars = barLines(analysis, landing, from - (to - from), to + (to - from));
+  const bars = barLines(analysis, landing, from - analysis.tempo.barSecMedian * 2, to + analysis.tempo.barSecMedian * 2);
   // Every other phrase of 4 bars is shaded.
   for (const [i, b] of bars.entries()) {
     const next = bars[i + 1]?.sec ?? to;
@@ -247,13 +248,16 @@ export function drawBars(canvas: HTMLCanvasElement, { analysis, peaks, landing, 
     g.fillStyle = c.pickup;
     g.fillRect(x(at - pickupSec), height - 12 * ratio, x(at) - x(at - pickupSec), 12 * ratio);
   }
-  drawLevel(s, peaks, from, to, 2, c.wave);
+  if (to - from <= 4) drawWave(s, peaks, from, to, c.wave);
+  else drawLevel(s, peaks, from, to, 2, c.wave);
+  let lastLabel = -Infinity;
   for (const b of bars) {
     if (b.sec < from || b.sec > to || b.sec === at) continue;
     g.fillStyle = c.bar;
     g.fillRect(x(b.sec) - (b.phrase ? ratio : ratio / 2), 0, b.phrase ? 2 * ratio : ratio, height);
-    if (b.phrase) {
-      tag(s, `${b.sec.toFixed(1)}s`, x(b.sec), 0, c.bar, c.text, c.font);
+    if (b.phrase && x(b.sec) - lastLabel > 75 * ratio && Math.abs(x(b.sec) - x(at)) > 75 * ratio) {
+      lastLabel = x(b.sec);
+      tag(s, `${Math.floor(b.sec / 60)}:${(b.sec % 60).toFixed(1).padStart(4, '0')}`, lastLabel, 0, c.bar, c.text, c.font);
     }
   }
   if (view.cue != null && view.cue >= from && view.cue <= to) {

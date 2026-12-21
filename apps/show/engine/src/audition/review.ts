@@ -320,60 +320,22 @@ const freeCandidate = (override: Override, candidates: readonly ReviewCandidate[
 const standIn = (a: AuditionAnalysis, c: ReviewCandidate): AutoHookDecision =>
   ({ tag: BEST_TAG, downbeatSec: round4(a.downbeats[nearest(a.downbeats, c.downbeatSec)]), provisional: true });
 
-/** What «M» or ⇧M did, for the page to say. */
-export interface MarkResult {
-  override: Override;
-  /** The tag the candidate has now (null: unmarked). */
-  tag: string | null;
-  /** Another alternate that became a reserve hook (⇧M beside two alternates). */
-  demoted: string | null;
-  /** The candidate that is the best hook meanwhile, when the mark took the best away. */
-  standIn: string | null;
-}
+export type ExtraRole = typeof ALTERNATE_TAG | typeof RESERVE_TAG;
 
-/**
- * «M»: a candidate marked where it lands now (kept as an approval is), as an alternate hook while the song has fewer
- * than two, else as a reserve hook; on a marked one, the mark goes. A mark that takes the song's best hook away leaves
- * the first free candidate standing in as it, provisionally (as a rejection does).
- * @returns null when the candidate is the best and every other one is kept or turned down
- */
-export function mark(a: AuditionAnalysis, override: Override, candidates: readonly ReviewCandidate[], candidate: ReviewCandidate, landing: Landing): MarkResult | null {
+/** Save exactly the requested role. Never demote another alternate or confirm a stand-in. */
+export function mark(a: AuditionAnalysis, override: Override, candidates: readonly ReviewCandidate[], candidate: ReviewCandidate, landing: Landing, tag: ExtraRole | null): Override | null {
   const placed = override.autoHooks ?? {};
-  if (isMark(placed[candidate.id])) {
-    const rest = Object.fromEntries(Object.entries(placed).filter(([id]) => id !== candidate.id));
-    return { override: withoutEmpty(withHooks(a, override, rest)), tag: null, demoted: null, standIn: null };
+  if (tag == null) {
+    if (!isMark(placed[candidate.id])) return null;
+    return withoutEmpty(withHooks(a, override, Object.fromEntries(Object.entries(placed).filter(([id]) => id !== candidate.id))));
   }
-  const alternates = Object.values(placed).filter((d) => d.tag === ALTERNATE_TAG).length;
-  const tag = candidate.suggestedTag !== RESERVE_TAG && alternates < ALTERNATES ? ALTERNATE_TAG : RESERVE_TAG;
+  const alternates = Object.entries(placed).filter(([id, d]) => id !== candidate.id && d.tag === ALTERNATE_TAG);
+  if (tag === ALTERNATE_TAG && alternates.length >= ALTERNATES) return null;
   const marked = place(a, override, candidate.id, landing, tag);
-  const wasBest = placed[candidate.id] != null && isBest(placed[candidate.id]);
-  if (!wasBest) return { override: marked, tag, demoted: null, standIn: null };
+  if (!placed[candidate.id] || !isBest(placed[candidate.id])) return marked;
   const free = freeCandidate(marked, candidates);
   if (!free) return null;
-  const withStandIn = withHooks(a, marked, { ...marked.autoHooks, [free.id]: standIn(onBars(a, marked), free) });
-  return { override: withoutEmpty(withStandIn), tag, demoted: null, standIn: free.id };
-}
-
-/**
- * ⇧M: a marked candidate from alternate to reserve hook or back, where it lands now. A song keeps two alternates: a
- * reserve made an alternate beside two others makes the higher-numbered of them a reserve hook.
- * @returns null when the candidate isn't marked
- */
-export function switchMark(a: AuditionAnalysis, override: Override, candidates: readonly ReviewCandidate[], candidate: ReviewCandidate, landing: Landing): MarkResult | null {
-  const was = override.autoHooks?.[candidate.id];
-  if (!isMark(was)) return null;
-  if (was.tag === ALTERNATE_TAG) return { override: place(a, override, candidate.id, landing, RESERVE_TAG), tag: RESERVE_TAG, demoted: null, standIn: null };
-  const marked = place(a, override, candidate.id, landing, ALTERNATE_TAG);
-  const number = (id: string) => {
-    const i = candidates.findIndex((c) => c.id === id);
-    return i < 0 ? candidates.length : i;
-  };
-  const alternates = Object.entries(marked.autoHooks ?? {}).filter(([id, d]) => id !== candidate.id && d.tag === ALTERNATE_TAG).map(([id]) => id);
-  if (alternates.length < ALTERNATES) return { override: marked, tag: ALTERNATE_TAG, demoted: null, standIn: null };
-  const demoted = alternates.reduce((x, y) => (number(y) > number(x) ? y : x));
-  const placed = marked.autoHooks ?? {};
-  const autoHooks = { ...placed, [demoted]: { ...placed[demoted], tag: RESERVE_TAG } };
-  return { override: withoutEmpty(withHooks(a, marked, autoHooks)), tag: ALTERNATE_TAG, demoted, standIn: null };
+  return withoutEmpty(withHooks(a, marked, { ...marked.autoHooks, [free.id]: standIn(onBars(a, marked), free) }));
 }
 
 /**
