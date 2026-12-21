@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Trofeus · Quina Musical</title>
+  <link rel="icon" href="data:,">
+  <style>@font-face{font-family:Nunito;src:url(data:font/woff2;base64,__FONT__);font-weight:900}__CSS__</style>
+</head>
+<body>
+  <main>
+    <canvas id="model" tabindex="0" aria-label="Trofeu en 3D" aria-describedby="hint"></canvas>
+    <div id="status" role="status">Carregant el trofeu…</div>
+    <header>
+      <div class="brand"><img alt="" width="44" height="44" src="data:image/png;base64,__ICON__">
+        <div><h1>Quina Musical</h1><p>Barrakudes · Begur</p></div>
+      </div>
+      <nav aria-label="Visualització">
+        <button id="spin" aria-label="Gir automàtic" aria-pressed="false" title="Gir automàtic">
+          <svg viewBox="0 0 24 24"><path class="play" d="M7 5l12 7-12 7Z"/><path class="pause" d="M8 5v14m8-14v14"/></svg>
+        </button>
+        <button popovertarget="settings" title="Controls" aria-label="Controls">
+          <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+        </button>
+        <button id="fullscreen" title="Pantalla completa" aria-label="Pantalla completa" hidden>
+          <svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+        </button>
+      </nav>
+    </header>
+    <aside popover id="settings">
+      <strong>Controls</strong>
+      <label>Redreça en deixar anar<input id="upright" type="checkbox" checked></label>
+      <label>Gira sobre el punt tocat<input id="pivot" type="checkbox" checked></label>
+      <label>Mostra les capes<input id="layers" type="checkbox" checked></label>
+      <p id="hint">Arrossega per girar. Fes servir la roda o pessiga per apropar. Mou amb dos dits o amb el botó dret.</p>
+      <p class="keys">Fletxes per girar · + i − per apropar o allunyar · Inici per tornar</p>
+    </aside>
+    <footer>
+      <div class="bar" aria-label="Tria una quina" role="group">
+        <button id="prev" aria-label="Quina anterior"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+        <select id="round" aria-label="Quina"></select>
+        <button id="next" aria-label="Quina següent"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <div class="bar" aria-label="Càmera" role="group">
+        <button id="out" aria-label="Allunya"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button id="reset" title="Restableix la vista" aria-label="Restableix la vista"><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4 10a8 8 0 1 1 1 6"/></svg></button>
+        <button id="in" aria-label="Apropa"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      </div>
+    </footer>
+  </main>
+  <script id="assets" type="application/json">__ASSETS__</script>
+  <script>__SCRIPT__</script>
+</body>
+</html>
