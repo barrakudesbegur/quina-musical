@@ -254,7 +254,9 @@ export class CheckPlayer {
     // Keep a brief gap before the correct/buzzer sample, even if the show tick resolving the step is late.
     const pulse = ctx.createGain();
     pulse.connect(out);
-    pulse.gain.setValueAtTime(1, Math.max(start, end - 0.12));
+    // Match the knock's compensation for the song trim now on the Check fader.
+    pulse.gain.setValueAtTime(10 ** (2 / 20), start);
+    pulse.gain.setValueAtTime(10 ** (2 / 20), Math.max(start, end - 0.12));
     pulse.gain.linearRampToValueAtTime(0, Math.max(start, end - 0.07));
     const thump = (at: number, level: number) => {
       if (at >= ctx.currentTime && at < end) kick(ctx, pulse, at, { level });

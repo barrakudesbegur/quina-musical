@@ -122,6 +122,7 @@ The playlist heard between rounds. The same playlist plays at the doors and at t
 **Background music**:
 The quieter playlist ("Música de fons") that can take over from Break music or Spotify. The small player control switches the music while the presenters keep running the show. Play returns to the interrupted source. A Pause also uses this playlist. Its name in the prepared repertoire is `pausa`.
 _Avoid_: Pause, Hold music
+_Compact label_: De fons
 
 **Queue**:
 The order in which a round's songs will play. Decided once at the shuffle and never changed afterwards.

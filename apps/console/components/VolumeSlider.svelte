@@ -1,15 +1,8 @@
-<!--
-  One volume slider (logic/volumes.ts; D139, D157–D159): a sound the engine mixes, 0–150 %, with a mark at its default
-  and its value (the Slider, B10: − and + step 1%, Page Up / Down 10). A drag calls `onvolume` (the parent sends
-  `setVolume`; the engine journals once the sliders are still) for its first step at once, then at most every 100 ms
-  with the latest value (LatestEvery), and with the last one when the finger lifts (− and + at once); while the finger
-  is down the slider shows the finger's value, then the engine's (`volumes`). Used by the menu's volume sliders and the
-  sound test (D229). Hook: data-testid="volume-<key>" (and the sound test's own, `testid`).
--->
+<!-- Fader travel is stored in the protocol. All mixer controls edit gain in dB. -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import type { VolumeKey } from '@quina/protocol';
-  import { LatestEvery, sliderPercent, volumeRow } from '../logic/volumes.ts';
+  import { LatestEvery, FADER_SCALE, MUTE, sliderPercent, volumeRow } from '../logic/volumes.ts';
   import { S } from '../strings.ts';
   import Slider from '../../../packages/ui/components/Slider.svelte';
 
@@ -17,6 +10,8 @@
     key: VolumeKey;
     /** The engine's `game.volumes`. */
     volumes: Partial<Record<VolumeKey, number>> | undefined;
+    /** The old Mac's multiplier, only while connected to a pre-unity engine. */
+    ratio?: number;
     disabled?: boolean;
     /** Without the note under the label (the sound test says what plays instead). */
     bare?: boolean;
@@ -25,22 +20,19 @@
     onvolume: (key: VolumeKey, percent: number) => void;
   }
 
-  let { key, volumes, disabled = false, bare = false, testid, audition, onvolume }: Props = $props();
+  let { key, volumes, ratio = 1, disabled = false, bare = false, testid, audition, onvolume }: Props = $props();
 
   /** The finger's value while it drags (the engine's echo comes a moment later). */
   let draft = $state<number | null>(null);
-  const row = $derived(volumeRow(key, volumes, draft));
+  const row = $derived(volumeRow(key, volumes, draft, ratio));
   const short: Partial<Record<VolumeKey, string>> = {
-    songsParlem: 'Parlem',
+    pausa: 'De fons',
     check: 'Comprova',
     doors: 'Entrada',
     intros: 'Presentació',
     breaks: 'Descans',
-    pausa: 'Fons',
     end: 'Comiat',
-    chime: 'Campana',
     throws: 'Llançament',
-    finalLap: 'Última volta',
     djFx: 'DJ',
     padFx: 'Manuals',
   };
@@ -54,10 +46,10 @@
   onDestroy(() => sender.flush());
 
   function oninput(value: number): void {
-    const percent = sliderPercent(key, value);
+    const percent = sliderPercent(key, value, ratio);
     if (percent === null) return;
     clearTimeout(release);
-    draft = percent;
+    draft = value;
     sender.push(percent);
   }
 
@@ -72,16 +64,18 @@
 <Slider
   class="volume"
   label={bare ? (short[key] ?? text.label) : text.label}
-  labelAction={audition ? { label: 'Prova ' + text.label, run: audition } : undefined}
+  labelAction={audition ? { label: 'Prova ' + (short[key] ?? text.label), run: audition } : undefined}
+  hint={bare ? text.note : null}
   note={bare ? null : text.note}
-  value={row.percent}
+  min={MUTE} scale={FADER_SCALE}
+  value={row.db}
   max={row.max}
-  defaultValue={row.defaultPercent}
+  defaultValue={row.defaultDb}
   format={S.volumes.value}
-  description={S.volumes.defaultValue(row.defaultPercent)}
-  lessLabel={S.volumes.less(text.label)}
-  moreLabel={S.volumes.more(text.label)}
-  {disabled}
+  description={S.volumes.defaultValue(row.defaultDb)}
+  lessLabel={S.volumes.less(short[key] ?? text.label)}
+  moreLabel={S.volumes.more(short[key] ?? text.label)}
+  disabled={disabled || ratio === 0}
   data-testid={testid ?? `volume-${key}`}
   {oninput}
   {onchange}

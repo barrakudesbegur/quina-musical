@@ -156,6 +156,8 @@
     text-underline-offset:4px;
   }
   .desk .fader[data-playing] button.slider__label {text-decoration:none}
+  .desk .fader button.slider__label[aria-expanded] {cursor:help;text-decoration:none}
+  .desk .fader button.slider__label[aria-expanded]:is(:hover,:focus-visible) {text-decoration:underline dotted}
   .check-frame {
     position:absolute;
     inset:0;
@@ -163,17 +165,10 @@
     pointer-events:none;
     overflow:clip;
   }
-  .check-marker, .transport {
+  .transport {
     position:absolute;
     top:0;
     left:0;
-    border-radius:13px;
-  }
-  .check-marker {
-    border:2px solid #e89900;
-    background:rgb(255 191 0 / 8%);
-  }
-  .transport {
     pointer-events:auto;
     width:max-content;
     max-width:calc(100% - 12px);
@@ -222,15 +217,6 @@
   }
   .transport[data-side='above']::before {top:auto;bottom:-10px;transform:rotate(225deg)}
   @media (prefers-reduced-motion:no-preference) {
-    .check-marker::after {
-      content:'';
-      position:absolute;
-      inset:0;
-      border-radius:10px;
-      background:rgb(255 185 0 / 13%);
-      animation: cue-playing 1.8s ease-in-out infinite alternate;
-    }
-    @keyframes cue-playing {from{opacity:0}to{opacity:1}}
     :is(.rehearsal, .manual-winner) .rounds button {transition: background-color .14s, color .14s, transform .14s}
     :is(.rehearsal, .manual-winner) .rounds button:active {transform:translateY(2px)}
   }

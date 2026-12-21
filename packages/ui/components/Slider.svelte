@@ -11,18 +11,22 @@
   No UI sound (D139): the sliders and their buttons are silent.
 -->
 <script lang="ts">
+  import ControlHint from './ControlHint.svelte';
   import Icon from '../icons/Icon.svelte';
   import './slider.css';
   import { repeatStep } from './repeat-step.ts';
 
   interface Props {
     label: string;
+    hint?: string | null;
     labelAction?: { label: string; run: () => void };
     value: number;
     min?: number;
     max?: number;
     /** The native step (the arrows' and a drag's); − and + step by `nudge`. */
     step?: number;
+    /** Optional monotone mapping for thumb travel only. Steps and readouts stay in domain units. */
+    scale?: { position: (value: number) => number; value: (position: number) => number };
     nudge?: number;
     /** Page Up / Page Down. */
     page?: number;
@@ -48,10 +52,12 @@
   let {
     label,
     labelAction,
+    hint,
     value,
     min = 0,
     max = 100,
     step = 1,
+    scale,
     nudge = 1,
     page = 10,
     defaultValue = null,
@@ -69,9 +75,23 @@
   }: Props = $props();
 
   const uid = $props.id();
+  let trigger = $state<HTMLButtonElement>();
+  let hintOpen = $state(false);
+  const hintId = uid + '-hint';
+  function activateLabel() {
+    if (!labelAction) return;
+    if (hintOpen && 'showPopover' in HTMLElement.prototype) document.getElementById(hintId)?.hidePopover();
+    labelAction.run();
+  }
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
-  const at = (v: number) => (max > min ? (v - min) / (max - min) : 0);
-  const describedBy = $derived([note ? `${uid}-note` : null, description ? `${uid}-desc` : null].filter(Boolean).join(' ') || undefined);
+  const position = (v: number) => scale ? scale.position(v) : v;
+  // Keep the browser's exact position until release. Writing the rounded dB position
+  // back during a drag can suppress WebKit's change event and leave a stale draft.
+  let dragging = $state<number | null>(null);
+  const thumb = $derived(dragging ?? position(value));
+  const read = (input: HTMLInputElement) => scale ? scale.value(input.valueAsNumber) : input.valueAsNumber;
+  const at = (pos: number) => max > min ? (pos - position(min)) / (position(max) - position(min)) : 0;
+  const describedBy = $derived([hint ? `${uid}-hint` : null, note ? `${uid}-note` : null, description ? `${uid}-desc` : null].filter(Boolean).join(' ') || undefined);
 
   function set(v: number, commit: boolean): void {
     const next = clamp(v);
@@ -80,10 +100,23 @@
     if (commit) onchange?.(next);
   }
 
+  function finishDrag() {
+    // iOS may send touchend without change. Consume the last input exactly once in either order.
+    if (!scale || dragging === null) return;
+    const final = clamp(scale.value(dragging));
+    dragging = null;
+    onchange?.(final);
+  }
+
   function onkeydown(e: KeyboardEvent): void {
-    if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
+    // A nonlinear range has no constant native step. Keep keyboard adjustments in the displayed units.
+    let delta: number;
+    if (e.key === 'PageUp' || e.key === 'PageDown') delta = e.key === 'PageUp' ? page : -page;
+    else if (scale && (e.key === 'ArrowUp' || e.key === 'ArrowRight')) delta = step;
+    else if (scale && (e.key === 'ArrowDown' || e.key === 'ArrowLeft')) delta = -step;
+    else return;
     e.preventDefault();
-    set(value + (e.key === 'PageUp' ? page : -page), true);
+    set(value + delta, true);
   }
 </script>
 
@@ -91,12 +124,19 @@
   class="slider {className}"
   data-over={defaultValue !== null && value > defaultValue ? '' : undefined}
   data-at-default={defaultValue !== null && value === defaultValue ? '' : undefined}
-  style:--slider-at={at(value)}
-  style:--slider-default-at={defaultValue === null ? null : at(defaultValue)}
+  style:--slider-at={at(thumb)}
+  style:--slider-default-at={defaultValue === null ? null : at(position(defaultValue))}
 >
   <div class="slider__head">
-    {#if labelAction}
-      <button class="slider__label" type="button" aria-label={labelAction.label} onclick={labelAction.run}>{label}</button>
+    {#if hint || labelAction}
+      <button type="button" class="slider__label" data-touch="none" bind:this={trigger}
+        aria-label={labelAction?.label} onclick={activateLabel}
+        {...(hint ? { interestfor: hintId } : {})}
+        aria-describedby={hint && labelAction ? hintId : undefined}
+        aria-expanded={hint && !labelAction ? hintOpen : undefined}
+        popovertarget={hint && !labelAction ? hintId : undefined}
+        popovertargetaction={hint && !labelAction ? 'show' : undefined}>{label}</button>
+      {#if hint}<ControlHint id={hintId} {hint} {trigger} onopen={open => hintOpen = open} />{/if}
     {:else}
       <label class="slider__label" for="{uid}-range">{label}</label>
     {/if}
@@ -109,7 +149,7 @@
   <span class="slider__track">
     {#each marks as mark (mark)}
       {#if mark > min && mark < max}
-        <span aria-hidden="true" class="slider__notch slider__mark" style:--slider-default-at={at(mark)}></span>
+        <span aria-hidden="true" class="slider__notch slider__mark" style:--slider-default-at={at(position(mark))}></span>
       {/if}
     {/each}
     <!-- Under the input: its ends show past the track, and the thumb covers it at the default. -->
@@ -120,17 +160,23 @@
       id="{uid}-range"
       class="slider__input"
       type="range"
-      {min}
-      {max}
-      {step}
-      {value}
+      min={position(min)}
+      max={position(max)}
+      step={scale ? 'any' : step}
+      value={thumb}
       {disabled}
       data-testid={testid}
-      aria-label={labelAction ? label : undefined}
+      aria-label={labelAction || hint ? label : undefined}
       aria-valuetext={format(value)}
       aria-describedby={describedBy}
-      oninput={(e) => set(Number(e.currentTarget.value), false)}
-      onchange={(e) => onchange?.(clamp(Number(e.currentTarget.value)))}
+      oninput={(e) => {
+        if (scale) dragging = e.currentTarget.valueAsNumber;
+        set(read(e.currentTarget), false);
+      }}
+      onchange={(e) => scale ? finishDrag() : onchange?.(clamp(e.currentTarget.valueAsNumber))}
+      ontouchend={finishDrag}
+      ontouchcancel={finishDrag}
+      onblur={finishDrag}
       {onkeydown}
     />
   </span>

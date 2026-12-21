@@ -5,9 +5,9 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { VOLUME_DEFAULTS, VOLUME_KEYS, VOLUME_MAX } from '@quina/protocol';
+import { VOLUME_KEYS, legacyVolumeRatio, volumeDb, unityVolumes } from '@quina/protocol';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
-import { LatestEvery, VOLUME_GROUPS, VOLUME_SEND_EVERY_MS, sliderPercent, volumeRow } from '../../../../console/logic/volumes.ts';
+import { LatestEvery, FADER_SCALE, MUTE, VOLUME_GROUPS, VOLUME_SEND_EVERY_MS, sliderPercent, volumeRow } from '../../../../console/logic/volumes.ts';
 import { S } from '../../../../console/strings.ts';
 
 const NOW = 1_800_000_000_000;
@@ -22,28 +22,51 @@ test('the menu lists every key of the protocol exactly once (but holdMusic, sile
   assert.deepEqual(VOLUME_GROUPS.find((g) => g.keys.includes('throws'))?.keys.filter((k) => k === 'throws'), ['throws'], 'one slider for both chaotic moments (D159)');
 });
 
-test('a slider shows the engine value, its default until the Game has one, and the finger while it drags', () => {
-  const none = volumeRow('throws', undefined);
-  assert.deepEqual(none, { key: 'throws', percent: VOLUME_DEFAULTS.throws, defaultPercent: 140, max: VOLUME_MAX.throws, atDefault: true, defaultAt: 140 / 150 });
+test('one decibel scale for all mixer channels, including their real default cuts', () => {
+  for (const [key, level] of Object.entries({
+    songs: 0, breaks: -6, doors: -6, end: -6, intros: -14, pausa: -20, songsParlem: -14, check: -2, throws: 6, win: -6, ticks: -6,
+  })) {
+    const row = volumeRow(key as typeof VOLUME_KEYS[number], undefined);
+    assert.deepEqual(row, { db: level, defaultDb: level, max: 6 });
+  }
   const volumes = FIXTURES.volumes(NOW).state.game.volumes;
-  assert.equal(volumeRow('master', volumes).percent, 92);
-  assert.equal(volumeRow('master', volumes).atDefault, false);
-  assert.equal(volumeRow('songsParlem', volumes).defaultPercent, 45, "today's Parlem duck");
-  assert.equal(volumeRow('throws', volumes).atDefault, true);
-  assert.equal(volumeRow('master', volumes, 120).percent, 120, 'the draft wins while dragging');
-  assert.equal(volumeRow('master', { master: 400 }).percent, 150, 'a value out of range is drawn at the end of the track');
-  assert.equal(volumeRow('master', { master: Number.NaN }).percent, 100);
-  assert.equal(volumeRow('songs', undefined).defaultAt, 100 / 150, 'the default mark two thirds along');
+  assert.equal(volumeRow('master', volumes).db, -1);
+  assert.equal(volumeRow('master', volumes, -17).db, -17);
+  assert.equal(volumeRow('master', { master: 400 }).db, 6);
+  assert.equal(volumeRow('master', { master: Number.NaN }).db, 0);
 });
 
-test("a slider's value is sent as a whole percent from 0 to its max", () => {
-  assert.equal(sliderPercent('master', '87'), 87);
-  assert.equal(sliderPercent('master', '87.6'), 88);
-  assert.equal(sliderPercent('master', '151'), 150);
-  assert.equal(sliderPercent('master', '-3'), 0);
-  assert.equal(sliderPercent('throws', 141), 141);
-  assert.equal(sliderPercent('master', ''), null);
-  assert.equal(sliderPercent('master', 'abc'), null);
+test('fader travel gives the useful range room and round-trips every dB', () => {
+  const { position, value } = FADER_SCALE;
+  const travel = (db: number) => position(db) / position(6);
+  assert.equal(travel(MUTE), 0);
+  assert.equal(travel(0), 0.75);
+  assert.equal(travel(-6), 0.5625);
+  assert.equal(Math.round(travel(-20) * 100), 29);
+  assert.equal(Math.round(travel(-14) * 100), 38);
+  assert.equal(travel(6), 1);
+  for (let db = MUTE; db <= 6; db++) {
+    assert.ok(Math.abs(value(position(db)) - db) < 1e-8);
+    if (db > MUTE) assert.ok(position(db) > position(db - 1));
+  }
+  assert.ok(Math.abs(volumeDb(sliderPercent('songs', 7)!) - 6) < 1e-8);
+});
+
+test('each 1 dB step round-trips with no percent rounding and the minimum mutes', () => {
+  for (const key of VOLUME_KEYS) {
+    assert.equal(sliderPercent(key, 0), 100);
+    assert.equal(sliderPercent(key, MUTE), 0);
+    assert.equal(volumeRow(key, { [key]: 0 }).db, MUTE);
+    for (let db = MUTE + 1; db <= 6; db++) {
+      const percent = sliderPercent(key, db)!;
+      assert.ok(Math.abs(volumeDb(percent) - db) < 1e-8);
+      assert.equal(volumeRow(key, { [key]: percent }).db, db);
+    }
+  }
+  assert.equal(sliderPercent('throws', NaN), null);
+  assert.equal(S.volumes.value(MUTE), '−∞ dB');
+  assert.equal(S.volumes.value(0), '0 dB');
+  assert.equal(S.volumes.value(6), '+6 dB');
 });
 
 /** A LatestEvery on mocked timers from 0; `sent` is [ms, value] for each send. `tick` lets time pass 1 ms at a time
@@ -107,4 +130,16 @@ test('every volume slider sends through LatestEvery, flushed on release and when
   assert.match(source, /onDestroy\(\(\) => sender\.flush\(\)\)/);
   assert.match(source, /function onchange\(\): void \{\s*sender\.flush\(\);/);
   assert.doesNotMatch(source, /onvolume\(key, percent\);\s*\}/, 'no step sent straight from oninput');
+});
+
+test('a console talking to an older Mac converts both directions within that channel’s available travel', () => {
+  const saved = { breaks: 100, pausa: 80, songsParlem: 45 };
+  for (const key of ['breaks', 'pausa'] as const) {
+    const ratio = legacyVolumeRatio(key, saved.songsParlem);
+    const row = volumeRow(key, unityVolumes(saved), null, ratio);
+    const command = sliderPercent(key, row.db + 1, ratio)!;
+    assert.equal(volumeRow(key, unityVolumes({ ...saved, [key]: command }), null, ratio).db, row.db + 1);
+    assert.ok(sliderPercent(key, row.max, ratio)! <= 150);
+  }
+  assert.equal(sliderPercent('pausa', -10, 0), null);
 });

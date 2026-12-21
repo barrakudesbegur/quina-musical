@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { volumeDb } from '@quina/protocol';
+import { FADER_MAX_PERCENT, volumeDb } from '@quina/protocol';
 import { SpotifyController, jamLink } from '../night/spotify/controller.ts';
 import { SpotifyApi, song } from '../night/spotify/api.ts';
 import { Route } from '../night/spotify/route.ts';
@@ -27,7 +27,7 @@ async function fixture(connect = false) {
   const api = new Player(), route = new TestRoute();
   const show = { scene: 'before', sceneSinceMs: 1, bed: 'interval', bedSet: 'breaks', throwSong: null as {playing: boolean} | null,
     pause: null as {sinceMs: number} | null, volumes: { doors: 100, breaks: 100, master: 100, pausa: 80, end: 100, songsParlem: 45 },
-    setLevelDb: () => -6, parlemDb() { return volumeDb(this.volumes.songsParlem); }, musicPlace: () => 0 };
+    setLevelDb: () => -6, parlemDb() { return this.pause ? 0 : volumeDb(this.volumes.songsParlem); }, musicPlace: () => 0 };
   const sets = { level: 0, setVolume(value: number) { this.level = value; } };
   const core = { show, doorsPlayer: sets, sets: { breaks: sets, pausa: sets, end: sets } } as unknown as EngineCore;
   const receiver = new TestConnect(() => 'fake', route);
@@ -90,7 +90,7 @@ test('pause during a check can use Spotify, resume closes it and rejects retries
   controller.sync();
   await act('play');
   await act('pause');
-  assert.equal(sets.level, -6 + show.parlemDb());
+  assert.equal(sets.level, 0);
   assert.equal(route.gain,0);
   await act('background',false);
   assert.equal(sets.level,-100);
@@ -99,32 +99,34 @@ test('pause during a check can use Spotify, resume closes it and rejects retries
   assert.equal(view().eligible,false);
   assert.equal(route.gain,0);
 });
-test('Spotify pause volume changes only the filler and restores regular Pausa with its existing Parlem level', async () => {
+test('Spotify pause volume controls only the filler and restores the Background fader', async () => {
   const { show, act, controller, sets, route, view } = await fixture();
   show.pause = { sinceMs: 16 };
   controller.sync();
-  assert.equal(view().backgroundVolume, 45);
+  assert.equal(view().backgroundVolume, 100);
   show.volumes.songsParlem = 57;
   const volumes = { ...show.volumes };
   await act('play');
   const playing = route.gain;
-  assert.equal(view().backgroundVolume, 57);
+  assert.equal(view().backgroundVolume, 100);
+  await act('backgroundVolume', 150);
+  assert.equal(view().backgroundVolume, FADER_MAX_PERCENT);
   await act('backgroundVolume', 95);
   assert.equal(route.gain, playing);
   assert.equal(sets.level, -100);
   await act('pause');
-  assert.equal(sets.level, -6 + volumeDb(95));
+  assert.equal(sets.level, volumeDb(95));
   await act('backgroundVolume', 0);
   assert.equal(sets.level, -Infinity);
   await act('background', false);
   await act('backgroundVolume', 100);
   assert.equal(sets.level, -100);
   await act('background', true);
-  assert.equal(sets.level, -6);
+  assert.equal(sets.level, 0);
   assert.equal(view().volume, 75);
   assert.equal(route.gain, 0);
   await act('local');
-  assert.equal(sets.level, -6 + volumeDb(57));
+  assert.equal(sets.level, 0);
   assert.deepEqual(show.volumes, volumes);
   for (const n of [-1, 151, NaN, '90']) await assert.rejects(act('backgroundVolume', n));
   assert.equal(view().backgroundVolume, 100);
@@ -142,9 +144,9 @@ test('a separate Spotify pause playlist glides without restarting or changing De
   Object.assign(controller, { fallback: filler });
   await act('play');
   await act('pause');
-  assert.equal(filler.level, -6 + volumeDb(52));
+  assert.equal(filler.level, 0);
   await act('backgroundVolume', 65);
-  assert.equal(filler.level, -6 + volumeDb(65));
+  assert.equal(filler.level, volumeDb(65));
   assert.equal(filler.starts, 1);
   assert.equal(sets.level, -100);
   await act('local');
