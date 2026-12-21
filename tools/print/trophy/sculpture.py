@@ -4,7 +4,8 @@ import itertools
 
 import numpy as np
 from manifold3d import CrossSection, Manifold, Mesh
-from scipy.interpolate import CubicSpline, PchipInterpolator
+from scipy.interpolate import CubicSpline
+from scipy.ndimage import gaussian_filter
 from shapely import LineString, affinity, get_parts, orient_polygons, union_all
 from skimage.measure import marching_cubes
 
@@ -113,9 +114,9 @@ def blend(a, b, k):
 
 def nino(pose):
     """Swept cubic centrelines in (lateral, outward, height, radius) mm."""
-    step = 0.19
-    origin = (-19, -27, 6)
-    x, y, z = [a.astype("f") for a in np.ogrid[-19:19:step, -27:4:step, 6:55:step]]
+    step = 0.16
+    origin = (-19, -27, 3)
+    x, y, z = [a.astype("f") for a in np.ogrid[-19:19:step, -27:4:step, 3:55:step]]
     d = -y
 
     def stroke(nodes):
@@ -158,92 +159,47 @@ def nino(pose):
         hip, shoulder, head, lean = 2.45, 0.35, -1.7, 0.135
         legs = [(-5.65, 17.4, 18.7, -9.6, 14.95), (7.5, 15.3, 17.5, 7.65, 14.7)]
         hands = [(11.8, 12.9, 48.25)]
-    elif pose == "lunge":
-        hip, shoulder, head, lean = -2.65, -0.55, -0.28, -0.092
-        legs = [(-10.25, 17.95, 19.5, -8.65, 14.75), (5.5, 15.45, 18.6, 11.4, 14.9)]
-        hands = [(-12.45, 12.36, 48.15), (12.57, 11.6, 47.92)]
+    elif pose == "handstand":
+        # Model in body space, then invert. Here ankles end against the ball.
+        hip, shoulder, head, lean = -1.32, 0.25, 0.48, 0.065
+        legs = [(-7.12, 19.22, 17.7, -3.46, 16.36), (1.72, 18.86, 17.05, 5.73, 16.18)]
+        hands = [(-12.65, 14.15, 45.15), (13.5, 14.55, 45.24)]
     else:
         raise ValueError(pose)
 
     # Model the characteristic silhouette directly in horizontal sections.
     # Shared control points maintain the pinched neck and asymmetric crown.
-    levels = [
-        21.36,
-        22.74,
-        24,
-        26.8,
-        29,
-        31.7,
-        33.6,
-        35.6,
-        37.25,
-        39.6,
-        42,
-        44.1,
-        45.65,
-        46.18,
-    ]
-    widths = [
-        2.4,
-        5.55,
-        6.12,
-        5.27,
-        5.79,
-        6.14,
-        4.27,
-        3.05,
-        4.27,
-        7,
-        7.52,
-        6.85,
-        4.1,
-        0.01,
-    ]
-    depths = [
-        2.65,
-        3.95,
-        4.55,
-        4.08,
-        4.25,
-        4.35,
-        3.41,
-        2.95,
-        3.95,
-        5.16,
-        5.27,
-        4.58,
-        2.52,
-        0.01,
-    ]
+    # Body-space cross sections: height, half-width, half-depth, outward
+    # centre. Smooth the waist and the flare into the neck as one profile.
+    levels, widths, depths, centres = np.array(
+        [
+            (21.36, 2.4, 2.65, 15),
+            (22.74, 5.38, 3.92, 15),
+            (24.3, 5.94, 4.52, 15.2),
+            (27, 5.47, 4.13, 15.45),
+            (29.6, 5.88, 4.27, 15.65),
+            (31.45, 5.68, 4.06, 15.95),
+            (33.4, 3.95, 3.47, 16.35),
+            (35.32, 3.19, 3.05, 16.8),
+            (37.18, 4.42, 3.91, 17.28),
+            (39.65, 7.12, 5.10, 17.61),
+            (42, 7.55, 5.3, 17.7),
+            (44.2, 6.39, 4.47, 17.57),
+            (45.65, 3.86, 2.48, 17.35),
+            (46.18, 0.01, 0.01, 17.2),
+        ]
+    ).T
 
     def profile(values, heights):
-        return PchipInterpolator(levels, values)(
+        return CubicSpline(levels, values, bc_type="natural")(
             np.clip(heights, levels[0], levels[-1])
         ).astype("f")
 
     cx = profile(
-        [hip] * 3 + [hip * 0.62, shoulder, shoulder, shoulder, head * 0.7] + [head] * 6,
+        [hip] * 3 + [hip * 0.64, shoulder, shoulder, shoulder, head * 0.7] + [head] * 6,
         z,
     )
-    cy = profile(
-        [
-            15,
-            15,
-            15.2,
-            15.4,
-            15.6,
-            15.7,
-            16.3,
-            16.65,
-            17.25,
-            17.65,
-            17.72,
-            17.6,
-            17.3,
-            17.15,
-        ],
-        z,
-    )
+    cy = profile(centres, z)
     h = z - lean * (x - head) * np.clip((z - 35) / 4, 0, 1)
     width = profile(widths, h)
     depth = profile(depths, h)
@@ -258,70 +214,91 @@ def nino(pose):
     ) * depth
     body = np.maximum(body, np.maximum(h - levels[-1], levels[0] - h))
 
+    inverted = pose == "handstand"
     for side, (knee, reach, knee_z, ankle, sole) in zip((-1, 1), legs, strict=True):
         leg = stroke(
             [
-                (hip + side * 2.85, 15.25, 23.96, 3.36),
-                (knee, reach, knee_z, 3.12),
-                (ankle, sole, 12.58, 2.91),
+                (hip + side * 2.85, 15.25, 23.96, 3.38),
+                (knee, reach, knee_z, 3.03),
+                (ankle, sole, 12.48, 2.78 if inverted else 2.95),
             ]
         )
-        # Softly flattened, turned-out ends, continuous with the shins.
-        toe = (
-            np.sqrt(
-                ((x - ankle - 0.7 * side) * 0.91) ** 2
-                + ((d - sole - 0.62) * 0.85) ** 2
-                + ((z - 10.86) * 1.24) ** 2
+        if inverted:
+            # Turn the soles up and round them into two distinct contacts.
+            toe = (
+                np.sqrt(
+                    ((x - ankle - 0.52 * side) * 1.01) ** 2
+                    + ((d - sole - 0.62) * 0.93) ** 2
+                    + ((z - 10.44) * 0.98) ** 2
+                )
+                - 3.36
             )
-            - 3.36
+        else:
+            toe = (
+                np.sqrt(
+                    ((x - ankle - 0.7 * side) * 0.91) ** 2
+                    + ((d - sole - 0.62) * 0.85) ** 2
+                    + ((z - 10.86) * 1.24) ** 2
+                )
+                - 3.36
+            )
+        body = blend(
+            body, blend(leg, toe, 1.42 if inverted else 2.1), 2.18 if inverted else 3.12
         )
-        body = blend(body, blend(leg, toe, 2.1), 2.74)
 
     for tip, out, height in hands:
         sign = np.sign(tip)
+        # One continuous limb with a soft end. The contact is made by
+        # intersecting the end with the ball or the top of the record.
         arm = stroke(
             [
-                (shoulder + sign * 3.25, 15.3, 31.12, 3.07),
-                (shoulder + sign * 7.98, 14.45, 34.8, 2.81),
-                (tip * 0.907, 13.8, 39.78, 2.51),
-                (tip * 1.04, 13.04, height - 2.48, 2.18),
+                (shoulder + sign * 3.25, 15.3, 31.12, 3.04),
+                (shoulder + sign * (8.9 if inverted else 8.12), 14.4, 34.94, 2.83),
+                (tip * 0.895, 14.25 if inverted else 13.45, 39.7, 2.53),
+                (tip, 15.4 if inverted else 13.04, height - 2.4, 2.56),
+                (
+                    tip + sign * 0.22,
+                    out if inverted else out + 0.76,
+                    height if inverted else height + 0.24,
+                    2.79,
+                ),
             ]
         )
-        # Flatten the palm against the lower hemisphere. Its broad face
-        # follows the globe, and the fingers are one swept, tapered end.
-        u = (x - tip) * sign
-        v = d - out
-        w = z - height
-        radial = 0.70 * u + 0.71 * v
-        across = 0.71 * u - 0.70 * v
-        palm = (
-            np.sqrt(
-                ((radial * 0.77 - w * 0.64) / 2.07) ** 2
-                + abs((w * 0.77 + radial * 0.64) / 3.18) ** 2.64
-                + abs(across / 2.73) ** 2.65
-            )
-            - 1
-        ) * 2.25
-        body = blend(body, blend(arm, palm, 2.18), 2.7)
+        body = blend(body, arm, 2.95)
 
     if pose == "cheer":
-        # The free arm echoes the low bent arm of nino-beguda.
+        # Open elbow and a low wrist resting on the hip.
         arm = stroke(
             [
-                (shoulder - 3.1, 15.1, 31.4, 3.1),
-                (-8.55, 15.4, 29.32, 2.74),
-                (-11.16, 15.68, 27.34, 2.49),
-                (-8.9, 16.15, 26.35, 2.24),
-                (-3.73, 16.32, 25.09, 2.33),
+                (shoulder - 3.1, 15.1, 31.85, 2.69),
+                (-9.0, 15.3, 31.7, 2.16),
+                (-14.27, 15.66, 28.96, 2.21),
+                (-10.93, 16.0, 25.86, 2.06),
+                (-4.12, 16.32, 23.78, 2.3),
             ]
         )
-        body = blend(body, arm, 2.4)
+        body = blend(body, arm, 1.72)
 
-    for u, w in [(-2.2, 40.86), (2.2, 41.28)]:
-        radius = np.hypot(x - head - u, (h - w) * 0.985)
-        groove = np.hypot(radius - 1.6, (d - 22.6) * 0.51) - 0.72
-        body = -blend(-body, groove, 0.22)
-    return field_mesh(body, origin, step, 0.013).trim_by_plane((0, 0, 1), BASE - 0.12)
+    # A shallow crease on the back of the hips, fading at both ends.
+    body += 0.78 * np.exp(
+        -(((x - hip) / 0.8) ** 2)
+        - ((z - 23.62) / 1.88) ** 2
+        - ((d - 11.35) / 2.45) ** 2
+    )
+    body = gaussian_filter(np.clip(body, -2.5, 2.5), 0.47 / step)
+    figure = field_mesh(body, origin, step, 0.012)
+    # Use the actual face as the floor of a constant-depth engraved ring.
+    rings = []
+    for u, w in [(-2.27, 40.86), (2.27, 41.28)]:
+        outer = Manifold.cylinder(9, 2.01, quality=56)
+        inner = Manifold.cylinder(9, 1.03, quality=48)
+        rings.append(
+            (outer - inner).rotate((-90, 0, 0)).translate((head + u, -25, w + u * lean))
+        )
+    figure = figure - (sum_parts(rings) - figure.translate((0, 0.63, 0)))
+    if inverted:
+        figure = figure.mirror((0, 0, 1)).translate((0, 0, 56.12))
+    return figure.trim_by_plane((0, 0, 1), BASE - 0.12)
 
 
 def ball():
@@ -343,12 +320,12 @@ def ball():
     def tile(t):
         return smooth((0.5 - np.abs(t - np.round(t)) - 0.055) / 0.115)
 
-    # Incise only the joints. A number sits on the same sphere as the
-    # surrounding mirrors, with no lip or separate plaque behind it.
+    # Omit the middle three tiles in each of three rows. The number
+    # grows from the groove floor at R, without a raised background.
     grid = tile(columns) * tile(rows)
-    clear = smooth((1.74 - (abs(col) ** 3 + abs(rows) ** 3) ** (1 / 3)) / 0.34)
+    bare = (abs(col) < 1.5) & (abs(rows) < 1.5)
     depth = 0.9 * smooth((lat + 1.04) / 0.94)
-    radius = R + (0.9 - depth * (1 - np.maximum(grid, clear))) * smooth(
+    radius = R + np.where(bare, 0, 0.9 - depth * (1 - grid)) * smooth(
         (lat + 1.23) / 0.33
     ) * smooth((1.37 - lat) / 0.23)
     # Convex glints lie on top of the mirror tiles, between the numerals.
@@ -427,7 +404,7 @@ def round_mark(name):
     mask = contains_xy(artwork.mark(name), x[:, :, 0], z[:, :, 0])
     distance = step * (distance_transform_edt(~mask) - distance_transform_edt(mask))
     field = np.maximum(
-        np.maximum(h - 2.18, -0.48 - h), distance[:, :, None] + 0.74 * (h - 1.49)
+        np.maximum(h - 1.77, -0.48 - h), distance[:, :, None] + 0.74 * (h - 0.64)
     )
 
     def wrap(p):

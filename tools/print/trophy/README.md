@@ -13,7 +13,7 @@ printer's own profile and set the colour change and support options in
 the slicer. There are no machine commands in these files.
 
 **The ball needs support.** The first section of the sphere appears at
-about 40.8 mm, several millimetres before the hands reach it.
+about 40.8 mm, several millimetres before the first raised foot meets it.
 
 1. Choose manual tree or organic supports, restricted to painted areas.
    Allow branches to start on the model. Turn off build-plate-only supports.
@@ -24,7 +24,7 @@ about 40.8 mm, several millimetres before the hands reach it.
    13 mm across, centred under the ball. Recheck the slice.
 3. For navy and gold, change filament once after the base finishes at
    **10.60 mm**. With 0.20 mm for the first layer and 0.16 mm thereafter,
-   layer 66 finishes the base and layer 67 at Z 10.76 mm starts the feet.
+   layer 66 finishes the base and layer 67 at Z 10.76 mm starts the figures.
    Check the preview if the profile uses other heights. Print multiple
    pieces by layer to share the change. All-gold needs no change.
 
@@ -40,15 +40,19 @@ gaps between the dancers. Test removal, balance and handling before a batch.
 
 - `Edit/` contains a separate six-part 3MF assembly for each round.
   Keep the parts aligned when importing. The three ninos have independent
-  poses. One stands with both arms raised, one lifts with a single arm and
-  one lunges sideways. Their five palm contacts hold the finished ball.
+  poses. The first raises both arms. The second lifts with one hand and
+  has an opening between the other arm and the hip. The third balances
+  on both hands and the crown of the head, holding the ball with both
+  feet. Keep the two foot contacts distinct when editing the knees.
 - `Parts/` contains aligned STL sources for editors that rearrange 3MF
   objects. Use Base, all three Nino files, Bola and exactly one Marca.
   The meshes intentionally overlap. Union the parts after editing and
   paint the ball underside again before slicing. No clips or glue are needed.
-- `sculpture.py` controls the body sections, limb paths and palm shapes.
-  The globe has 18 tile columns. Each mark follows the same curvature as
-  the mirrors. The six raised sparkles keep their independent placements.
+- `sculpture.py` controls the body sections, limb paths and eye cuts. The
+  eye rings follow the face at a constant 0.63 mm engraving depth. The
+  globe has 18 tile columns. Each mark rises directly from the 19.2 mm
+  radius at the bottom of the grooves. The six raised sparkles keep
+  their independent placements.
 - `artwork.py` reads the original card logo SVG for the 48 mm underside
   engraving. It is a straight 0.52 mm cut. The rim uses Nunito ExtraBold
   at a nominal depth of 0.54 mm. Equaliser bars separate the phrases.
@@ -68,8 +72,9 @@ temp/trophy-env/bin/python tools/print/trophy/check.py temp/trophies
 ```
 
 Append names such as `5 10 Especial Desgraciat` to the build command for
-a subset. The check expects the entire set. It verifies the five arm
-contacts, straight logo cut, named components, fused solid and stored
-support paint. It checks every sampled section for floating islands,
+a subset. The check expects the entire set. It verifies the three hand
+and two foot contacts, stance, elbow opening, radius behind the marks,
+straight logo cut, named components, fused solid and stored support paint.
+It checks every sampled section for floating islands,
 allowing only the planned start of the globe inside the painted patch.
 Always check the actual slicer toolpaths too.

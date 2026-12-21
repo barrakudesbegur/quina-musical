@@ -11,7 +11,7 @@ from manifold3d import Manifold, Mesh
 
 import support
 from make import NAMES
-from sculpture import BALL_BOTTOM, BASE
+from sculpture import ANGLES, BALL_BOTTOM, BASE, CENTRE, R
 
 
 def as_solid(mesh):
@@ -19,11 +19,31 @@ def as_solid(mesh):
 
 
 def check_sculpture(out):
-    """Verify the five palm contacts independently of the base."""
+    """Verify the three palms and two raised feet independently of the base."""
     parts = out / "Parts"
     ball = as_solid(trimesh.load_mesh(parts / "Bola.stl"))
+    # The entire mark must start at the radius of the recessed grout.
+    for angle in ANGLES:
+        local = ball.rotate((0, 0, -angle))
+        centre = np.array([0, 0, CENTRE])
+        for x in (-6, 0, 6):
+            for z in (-5, 0, 5):
+                hits = local.ray_cast(centre, centre + [x, -22, z])
+                if (
+                    not hits
+                    or abs(np.linalg.norm(hits[0].position - centre) - R) > 0.09
+                ):
+                    raise ValueError(
+                        f"Raised backing behind the mark at {angle} degrees"
+                    )
+
     for i, expected in enumerate((2, 1, 2), start=1):
         figure = as_solid(trimesh.load_mesh(parts / f"Nino-{i}.stl"))
+        # Two feet or the inverted figure's two hands and crown.
+        if len(figure.slice(BASE + 0.05).decompose()) != (3 if i == 3 else 2):
+            raise ValueError(f"Check the stance on Nino-{i}")
+        if i == 2 and figure.genus() != 1:
+            raise ValueError("Check the opening between arm and hip")
         contacts = (figure ^ ball).decompose()
         if len(contacts) != expected or any(
             p.volume() < 1 or p.bounding_box()[2] < 45 for p in contacts

@@ -26,7 +26,7 @@ def generate(out, names):
     for folder in (parts, prints, editable):
         folder.mkdir(parents=True, exist_ok=True)
     foot = sculpture.base()
-    poses = ("victory", "cheer", "lunge")
+    poses = ("victory", "cheer", "handstand")
     dancers = [
         sculpture.nino(pose).rotate((0, 0, a))
         for pose, a in zip(poses, sculpture.ANGLES, strict=True)
