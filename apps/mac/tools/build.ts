@@ -73,7 +73,7 @@ async function main(): Promise<void> {
     fs.copyFileSync(path.join(MAC, 'Resources', ICON_FILE), path.join(resources, ICON_FILE));
   } else {
     const icons = path.join(staging, 'Dev.iconset');
-    run('swift', ['tools/dev-icon.swift', path.join(MAC, 'Resources', ICON_FILE), icons]);
+    run('swift', ['tools/dev-icon.swift', path.join(MAC, 'Resources', 'DevIcon-1024.svg'), icons]);
     run('iconutil', ['-c', 'icns', icons, '-o', path.join(resources, o.variant.icon)]);
     fs.rmSync(icons, { recursive: true });
   }
