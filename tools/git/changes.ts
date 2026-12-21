@@ -146,7 +146,7 @@ function ready(n: number, head: string) {
 }
 
 function enqueue(p: PR) {
-  const result = JSON.parse(gh('api', 'graphql', '-F', 'id=' + p.id, '-F', 'head=' + p.headRefOid,
+  const result = JSON.parse(gh('api', 'graphql', '-f', 'id=' + p.id, '-f', 'head=' + p.headRefOid,
     '-f', 'query=mutation($id:ID!,$head:GitObjectID!){enqueuePullRequest(input:{' +
     'pullRequestId:$id,expectedHeadOid:$head}){mergeQueueEntry{id}}}'));
   assert(result.data.enqueuePullRequest.mergeQueueEntry?.id, 'Missing queue entry. Inspect GitHub.');
@@ -163,16 +163,20 @@ export function merge(args: string[], read = view, submit = enqueue, inventory =
   const queued = inventory();
   assert(queued, 'The main merge queue is not active. Check repository rules.');
   // Validate the entire selection before the first write. GitHub enqueues individually.
-  const prs = Array.from(requested, ([n, head]) => {
+  const eligible = (n: number, head: string) => {
     const p = read(n);
     assert.equal(p.number, n);
     reviewable(p, head);
     assert(!p.isDraft && !queued.has(n), 'PR #' + n + ' is a draft or already queued.');
     return p;
-  });
+  };
+  const prs = Array.from(requested, ([n, head]) => eligible(n, head));
   for (const p of prs) {
     try {
-      submit(p);
+      // Labels can change without moving the head while earlier entries are submitted.
+      const fresh = eligible(p.number, p.headRefOid);
+      assert.equal(fresh.id, p.id);
+      submit(fresh);
     } catch (cause) {
       throw new Error('Stopped at #' + p.number + '. Check GitHub for partial success before retrying.', { cause });
     }

@@ -68,3 +68,12 @@ test('an uncertain submission stops the batch without retries or rollback', () =
   }, empty), /Stopped at #2/);
   assert.deepEqual(attempted, [1, 2]);
 });
+
+test('a later PR blocked during submission is left out even at the same SHA', () => {
+  const submitted: number[] = [];
+  const refresh = (n: number) => ({
+    ...read(n), labels: submitted.length && n === 2 ? [{ name: 'blocked' }] : [],
+  });
+  assert.throws(() => merge(['1', head, '2', second], refresh, p => submitted.push(p.number), empty), /Stopped at #2/);
+  assert.deepEqual(submitted, [1]);
+});
