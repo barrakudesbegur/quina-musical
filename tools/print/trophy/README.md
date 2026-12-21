@@ -40,16 +40,19 @@ gaps between the dancers. Test removal, balance and handling before a batch.
 
 - `Edit/` contains a separate six-part 3MF assembly for each round.
   Keep the parts aligned when importing. The three ninos have independent
-  poses. The first raises both arms. The second lifts with one hand and
-  has an opening between the other arm and the hip. The third balances
-  on both hands and the crown of the head, holding the ball with both
-  feet. Keep the two foot contacts distinct when editing the knees.
+  poses. The first raises both arms. The second lifts with one hand.
+  Its other hand rests against the hip with a crease around the wrist
+  and a small opening inside the elbow. This contact supports the arm
+  during printing. The third balances on both hands and the crown of
+  the head, with the knees bent forward. Keep both raised feet in
+  contact with the ball when editing the pose.
 - `Parts/` contains aligned STL sources for editors that rearrange 3MF
   objects. Use Base, all three Nino files, Bola and exactly one Marca.
   The meshes intentionally overlap. Union the parts after editing and
   paint the ball underside again before slicing. No clips or glue are needed.
-- `sculpture.py` controls the body sections, limb paths and eye cuts. The
-  eye rings follow the face at a constant 0.63 mm engraving depth. The
+- `sculpture.py` controls the body sections and limb paths. One continuous
+  curved surface forms the head from chin to crown. The eye rings
+  follow the face at a constant 0.63 mm engraving depth. The
   globe has 18 tile columns. Each mark rises directly from the 19.2 mm
   radius at the bottom of the grooves. The six raised sparkles keep
   their independent placements.
@@ -73,8 +76,9 @@ temp/trophy-env/bin/python tools/print/trophy/check.py temp/trophies
 
 Append names such as `5 10 Especial Desgraciat` to the build command for
 a subset. The check expects the entire set. It verifies the three hand
-and two foot contacts, stance, elbow opening, radius behind the marks,
-straight logo cut, named components, fused solid and stored support paint.
+and two foot contacts, stance, forward knee bend, wrist contact, elbow
+opening, radius behind the marks, straight logo cut, named components,
+fused solid and stored support paint.
 It checks every sampled section for floating islands,
 allowing only the planned start of the globe inside the painted patch.
 Always check the actual slicer toolpaths too.

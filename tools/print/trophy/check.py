@@ -42,8 +42,19 @@ def check_sculpture(out):
         # Two feet or the inverted figure's two hands and crown.
         if len(figure.slice(BASE + 0.05).decompose()) != (3 if i == 3 else 2):
             raise ValueError(f"Check the stance on Nino-{i}")
-        if i == 2 and figure.genus() != 1:
-            raise ValueError("Check the opening between arm and hip")
+        local = figure.rotate((0, 0, -ANGLES[i - 1]))
+        if i == 2:
+            # One loop above the hand and a single, supported wrist/hip section.
+            if figure.genus() != 1 or len(local.slice(24.6).decompose()) != 1:
+                raise ValueError("Check the opening and hand contact on the hip")
+            sections = sorted(p.bounds() for p in local.slice(28).decompose())
+            if len(sections) != 2 or not 3 < sections[1][0] - sections[0][2] < 5.5:
+                raise ValueError("Check the elbow clearance")
+        if i == 3:
+            # Both knees should project forward of the hips and the ball.
+            knees = local.slice(38.5).decompose()
+            if len(knees) != 2 or any(k.bounds()[1] > -24 for k in knees):
+                raise ValueError("Check the forward knee bend")
         contacts = (figure ^ ball).decompose()
         if len(contacts) != expected or any(
             p.volume() < 1 or p.bounding_box()[2] < 45 for p in contacts

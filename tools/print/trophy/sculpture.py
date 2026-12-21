@@ -115,8 +115,8 @@ def blend(a, b, k):
 def nino(pose):
     """Swept cubic centrelines in (lateral, outward, height, radius) mm."""
     step = 0.16
-    origin = (-19, -27, 3)
-    x, y, z = [a.astype("f") for a in np.ogrid[-19:19:step, -27:4:step, 3:55:step]]
+    origin = (-19, -30, 3)
+    x, y, z = [a.astype("f") for a in np.ogrid[-19:19:step, -30:4:step, 3:55:step]]
     d = -y
 
     def stroke(nodes):
@@ -160,15 +160,14 @@ def nino(pose):
         legs = [(-5.65, 17.4, 18.7, -9.6, 14.95), (7.5, 15.3, 17.5, 7.65, 14.7)]
         hands = [(11.8, 12.9, 48.25)]
     elif pose == "handstand":
-        # Model in body space, then invert. Here ankles end against the ball.
+        # Knees bend out toward the face, ahead of the hips and the ball.
+        # The second value in each tuple is the forward reach in body space.
         hip, shoulder, head, lean = -1.32, 0.25, 0.48, 0.065
-        legs = [(-7.12, 19.22, 17.7, -3.46, 16.36), (1.72, 18.86, 17.05, 5.73, 16.18)]
+        legs = [(-5.65, 22.73, 17.55, -3.46, 16.36), (3.53, 22.37, 17.22, 5.73, 16.18)]
         hands = [(-12.65, 14.15, 45.15), (13.5, 14.55, 45.24)]
     else:
         raise ValueError(pose)
 
-    # Model the characteristic silhouette directly in horizontal sections.
-    # Shared control points maintain the pinched neck and asymmetric crown.
     # Body-space cross sections: height, half-width, half-depth, outward
     # centre. Smooth the waist and the flare into the neck as one profile.
     levels, widths, depths, centres = np.array(
@@ -181,12 +180,7 @@ def nino(pose):
             (31.45, 5.68, 4.06, 15.95),
             (33.4, 3.95, 3.47, 16.35),
             (35.32, 3.19, 3.05, 16.8),
-            (37.18, 4.42, 3.91, 17.28),
-            (39.65, 7.12, 5.10, 17.61),
-            (42, 7.55, 5.3, 17.7),
-            (44.2, 6.39, 4.47, 17.57),
-            (45.65, 3.86, 2.48, 17.35),
-            (46.18, 0.01, 0.01, 17.2),
+            (37.75, 3.14, 3.05, 17.3),
         ]
     ).T
 
@@ -196,23 +190,21 @@ def nino(pose):
         ).astype("f")
 
     cx = profile(
-        [hip] * 3 + [hip * 0.64, shoulder, shoulder, shoulder, head * 0.7] + [head] * 6,
-        z,
+        [hip] * 3 + [hip * 0.64, shoulder, shoulder, shoulder, head * 0.7, head], z
     )
     cy = profile(centres, z)
-    h = z - lean * (x - head) * np.clip((z - 35) / 4, 0, 1)
-    width = profile(widths, h)
-    depth = profile(depths, h)
-    # Elliptical sections with a slight squaring towards the top.
-    power = 2 + 0.35 * np.clip((z - 35) / 5, 0, 1)
-    body = (
-        (
-            (abs((x - cx) / width) ** power + abs((d - cy) / depth) ** power)
-            ** (1 / power)
-        )
-        - 1
-    ) * depth
-    body = np.maximum(body, np.maximum(h - levels[-1], levels[0] - h))
+    width = profile(widths, z)
+    depth = profile(depths, z)
+    body = (np.hypot((x - cx) / width, (d - cy) / depth) - 1) * depth
+    body = np.maximum(body, np.maximum(z - levels[-1], levels[0] - z))
+
+    # One tilted, tapered superellipsoid from chin to crown. A horizontal
+    # spline closing at zero width produced flat temples and a pointed top.
+    t = (z - 41.04 - lean * (x - head)) / 5.42
+    lateral = (x - head) / (7.47 * (1 + 0.16 * np.tanh(t)))
+    outward = (d - 17.62 + 0.14 * t) / 5.38
+    cranium = (np.sqrt(abs(lateral) ** 2.12 + outward**2 + abs(t) ** 2.19) - 1) * 5.35
+    body = blend(body, cranium, 1.93)
 
     inverted = pose == "handstand"
     for side, (knee, reach, knee_z, ankle, sole) in zip((-1, 1), legs, strict=True):
@@ -266,19 +258,6 @@ def nino(pose):
         )
         body = blend(body, arm, 2.95)
 
-    if pose == "cheer":
-        # Open elbow and a low wrist resting on the hip.
-        arm = stroke(
-            [
-                (shoulder - 3.1, 15.1, 31.85, 2.69),
-                (-9.0, 15.3, 31.7, 2.16),
-                (-14.27, 15.66, 28.96, 2.21),
-                (-10.93, 16.0, 25.86, 2.06),
-                (-4.12, 16.32, 23.78, 2.3),
-            ]
-        )
-        body = blend(body, arm, 1.72)
-
     # A shallow crease on the back of the hips, fading at both ends.
     body += 0.78 * np.exp(
         -(((x - hip) / 0.8) ** 2)
@@ -286,7 +265,22 @@ def nino(pose):
         - ((d - 11.35) / 2.45) ** 2
     )
     body = gaussian_filter(np.clip(body, -2.5, 2.5), 0.47 / step)
-    figure = field_mesh(body, origin, step, 0.012)
+    if pose == "cheer":
+        # Soften the shoulder but keep a visible crease where the wrist
+        # rests against the front of the hip. The leg supports it from below.
+        arm = stroke(
+            [
+                (shoulder - 3.1, 15.1, 31.9, 2.92),
+                (-8.52, 15.3, 31.75, 2.66),
+                (-13.06, 15.66, 29.12, 2.78),
+                (-10.34, 16.58, 25.82, 2.53),
+                (-4.68, 17.88, 24.62, 2.56),
+            ]
+        )
+        arm = gaussian_filter(np.clip(arm, -2.5, 2.5), 0.38 / step)
+        body = blend(body, arm, 0.12 + 1.85 * np.clip((z - 27) / 3, 0, 1))
+
+    figure = field_mesh(body, origin, step, 0.007)
     # Use the actual face as the floor of a constant-depth engraved ring.
     rings = []
     for u, w in [(-2.27, 40.86), (2.27, 41.28)]:
