@@ -147,6 +147,8 @@ export function cardsFor(core: EngineCore, ids: readonly number[]): DrumCard[] {
 export function createCore(host: EngineHost, options: EngineOptions, run: (core: EngineCore, effects: readonly Effect[]) => void, drumChanged: (core: EngineCore) => void): EngineCore {
   const { ctx } = host;
   const graph = new AudioGraph(ctx, { processingLatencySec: host.processingLatencySec });
+  // A fresh show without a plan may never send a volume change.
+  graph.setVolumes(VOLUME_DEFAULTS, AUTO_SOUNDS_DEFAULT, 0);
   // Muted: everything runs and is scheduled as usual, but nothing reaches the speakers (headless smoke tests).
   if (options.mute) {
     const silent = ctx.createGain();

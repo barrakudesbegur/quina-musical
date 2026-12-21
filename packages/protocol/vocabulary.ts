@@ -303,9 +303,8 @@ export const THROW_SONGS = ['throw', 'storm'] as const;
 export type ThrowSong = (typeof THROW_SONGS)[number];
 
 /**
- * The volume sliders (D130, D139), each a percent from 0 to its VOLUME_MAX (`setVolume`). 100% is the level the
- * engine is tuned to for that sound, so a fresh Game sounds as before; above 100% is louder, with the room the engine
- * keeps inside (D157: it plays the whole show lower, by its headroom trim, so the limiter stays clean). `songsParlem`
+ * The console edits gain in dB. The protocol keeps the original quadratic fader travel, with 100 at unity
+ * and 150 at about +7 dB. Saved mixes identify the scale so old scene trims can be applied once. `songsParlem`
  * is the song under Parlem as a share of its full level (its default is the Parlem duck). `master` scales everything. `djFx`: the DJ moves' risers, impacts and
  * whooshes; `padFx`: the presenters' effects pad; `check`: the Check's revealed songs (✓, and ✗ through the broken tape); `win`: the Clear
  * fanfare, the victory track and the Winning song (played on, its Repeat); `fail`: the Failure fanfare and the error Hold music;
@@ -350,9 +349,9 @@ export function knownVolumes(volumes: Readonly<Record<string, unknown>>): Partia
   return out;
 }
 
-/** Every slider's starting percent. `songsParlem` is today's Parlem duck (−14 dB) on the curve below; `throws` (the
- * throws and the corn-seed storm, one slider: D159) starts noticeably louder than the songs, about +5.85 dB (D158, by ear). */
-export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze({
+// Unmarked plans and journals used per-channel trims. Keep the old defaults for partial records and
+// the cloud's historical factory-mix check. Never rewrite a journal just to change scales.
+export const LEGACY_VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze({
   master: 100, songs: 100, songsParlem: 45, djFx: 100, padFx: 100, ticks: 100, check: 100, holdMusic: 100, win: 100,
   fail: 100, finalLap: 100, intros: 100, breaks: 100, pausa: 100, throws: 140, doors: 100, end: 100, chime: 100,
 });
@@ -383,3 +382,32 @@ export const VOLUME_MAX: Readonly<Volumes> = Object.freeze(
  * 25% −24 dB, 10% −40 dB, 119% +3 dB, 140% +5.85 dB, 150% +7 dB; 0% is silence (−Infinity).
  */
 export const volumeDb = (percent: number): number => (percent <= 0 ? -Infinity : 40 * Math.log10(percent / 100));
+
+/** Inverse of volumeDb, including a true zero for silence. */
+export const volumePercent = (db: number): number => 100 * 10 ** (db / 40);
+
+export type SavedVolumes = Partial<Volumes> & { scale?: 'unity' };
+
+/** Gains relative to the normalized programme, before the master and any temporary ducks.
+ * Previously the playlist players applied −6 dB, Background music also followed Parlem, and
+ * the intro and Check had their own fixed cuts. Move those gains onto the faders. */
+export function unityVolumes(saved: SavedVolumes): Volumes {
+  const values = knownVolumes(saved);
+  if (saved.scale === 'unity') return { ...VOLUME_DEFAULTS, ...values };
+  const old = { ...LEGACY_VOLUME_DEFAULTS, ...values };
+  const adjust = (key: VolumeKey, db: number) => old[key] * 10 ** (db / 40);
+  return {
+    ...old,
+    doors: adjust('doors', -6),
+    breaks: adjust('breaks', -6),
+    end: adjust('end', -6),
+    // Old boosts could compound past the mixer's safe maximum.
+    pausa: Math.min(VOLUME_MAX.pausa, adjust('pausa', -6) * old.songsParlem / 100),
+    intros: adjust('intros', -14),
+    check: adjust('check', -2),
+    win: adjust('win', -6),
+    ticks: adjust('ticks', -6),
+  };
+}
+
+export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze(unityVolumes({}));

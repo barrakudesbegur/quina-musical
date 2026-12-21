@@ -186,8 +186,7 @@ export function soundTest(core: EngineCore, effect: EffectOf<'soundTest'>): void
     case 'end': {
       const player = kind === 'doors' ? core.doorsPlayer : sets[kind];
       // A private shuffle, independent of the night's shared Break music cursor.
-      const levelDb = INTERVAL.volumeDb + (kind === 'pausa' ? effect.parlemDb : 0);
-      player.start({ levelDb, gameId: String(randomSeed()), place: 0 });
+      player.start({ levelDb: INTERVAL.volumeDb, gameId: String(randomSeed()), place: 0 });
       stops.push(() => player.stop({ fadeSec: fade }));
       return;
     }

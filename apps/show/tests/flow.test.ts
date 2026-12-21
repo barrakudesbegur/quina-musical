@@ -1411,7 +1411,7 @@ test('Pausa saves what plays and resumes it where it was, under Parlem (D128, D1
   assert.deepEqual(emitted(on, 'transition.cancelled').map((e) => e.reason), ['hold'], 'a Spin in flight is cancelled (U105)');
   assert.ok(find(on, 'pausePlayback') && find(on, 'pausaMusic')?.on, 'what plays is saved, the Pausa set plays');
   const music = find(on, 'pausaMusic');
-  assert.equal(music?.on && music.levelDb, INTERVAL.volumeDb + volumeDb(VOLUME_DEFAULTS.songsParlem), 'low, as if in Parlem (D128)');
+  assert.equal(music?.on && music.levelDb, 0, 'Background fader sets the entire level');
   assert.ok(!find(on, 'holdMusic') && !find(on, 'songToHoldMusic') && !find(on, 'intervalMusic'));
   assert.deepEqual(h.show.snapshot().intervalMusic, { set: 'pausa', track: null });
   assert.deepEqual(h.show.snapshot().pause, { sinceMs: h.show.pause?.sinceMs, overlay: true });

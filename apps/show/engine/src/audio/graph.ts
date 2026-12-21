@@ -190,7 +190,7 @@ export class AudioGraph {
 
     this.fxBus = this.bus(-2, this.vol.djFx);
     this.synthBus = this.bus(-3, this.vol.djFx);
-    this.drumBus = this.bus(-6, this.vol.ticks);
+    this.drumBus = this.bus(0, this.vol.ticks);
 
     // Tempo-synced echo shared by all decks (one transition at a time).
     const echo: EchoBus = {
@@ -385,7 +385,9 @@ export class AudioGraph {
     const source = this.ctx.createBufferSource();
     source.buffer = sample.buffer;
     const gain = this.ctx.createGain();
-    gain.gain.value = sample.normGain * 10 ** (gainDb / 20);
+    // The victory bed's former −6 dB cut moved to its fader, shared with the fanfare.
+    const balanceDb = out === this.vol.winFx ? 6 : 0;
+    gain.gain.value = sample.normGain * 10 ** ((gainDb + balanceDb) / 20);
     source.connect(gain).connect(out);
     const start = Math.max(when, this.ctx.currentTime);
     source.start(start);

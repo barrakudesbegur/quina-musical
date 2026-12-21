@@ -97,12 +97,12 @@ test('a late decode repeats the current hook, then plays the queued one and stop
   assert.ok(rmsOf(audio, SR * 7.6, SR * 13) < 1e-5, 'no late hook after Stop');
 });
 
-test('Entrada has its own channel and only Background music gets the extra Parlem trim', () => {
+test('playlist players add no hidden cuts to the mixer gains', () => {
   const { select, starts } = fixture();
   select('doors');
   select('breaks');
   select('pausa');
-  assert.deepEqual(starts, [['doors', INTERVAL.volumeDb], ['breaks', INTERVAL.volumeDb], ['pausa', INTERVAL.volumeDb - 14]]);
+  assert.deepEqual(starts, [['doors', INTERVAL.volumeDb], ['breaks', INTERVAL.volumeDb], ['pausa', 0]]);
 });
 
 test('the private drum runs a complete spin with changing tick speed', () => {
@@ -146,4 +146,24 @@ test('last lap plays alone once and then with music under the entire cue', async
   assert.ok(rmsOf(cue, SR, 3 * SR) > 0.001 && rmsOf(cue, 7 * SR, 9 * SR) > 0.001);
   assert.ok(rmsOf(music, 0, SR * 5) < 1e-6);
   assertContinuous(music, 6.2, 12.8);
+});
+
+test('the same signal at 0 dB matches on songs, entrance, break and background, with no second Parlem cut', async () => {
+  // Use one signal to separate the fader gain from the different tracks' own dynamics.
+  for (const unity of [false, true]) {
+    const { ctx, graph } = fixture();
+    const volumes = unity ? { ...VOLUME_DEFAULTS, doors: 100, breaks: 100, pausa: 100 } : VOLUME_DEFAULTS;
+    graph.setVolumes(volumes, AUTO_SOUNDS_DEFAULT, 0);
+    const paths = [graph.musicBus, graph.vol.doors, graph.vol.breaks, graph.vol.pausa];
+    for (const [i, bus] of paths.entries()) {
+      const tone = ctx.createOscillator();
+      tone.connect(bus);
+      tone.start(i + 0.1);
+      tone.stop(i + 0.9);
+    }
+    const audio = channelsOf(await ctx.startRendering());
+    const levels = paths.map((_, i) => 20 * Math.log10(rmsOf(audio, Math.round((i + 0.3) * SR), Math.round((i + 0.8) * SR))));
+    const expected = unity ? [0, 0, 0, 0] : [0, -6, -6, -19.87];
+    for (const [i, db] of expected.entries()) assert.ok(Math.abs(levels[i] - levels[0] - db) < 0.05, levels.join(', '));
+  }
 });

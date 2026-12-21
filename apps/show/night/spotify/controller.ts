@@ -118,8 +118,8 @@ export class SpotifyController {
     const s = this.show!;
     // Only the music filling a Spotify pause uses this trim. The regular
     // Pausa and master channels still apply downstream in the show graph.
-    // Keep the show's exact Parlem level until the operator moves this slider.
-    const levelDb = INTERVAL.volumeDb + (this.backgroundVolume === undefined ? s.parlemDb() : volumeDb(this.backgroundVolume));
+    // By default use the same Background fader as the rest of the show.
+    const levelDb = volumeDb(this.backgroundVolume ?? 100);
     if (this.localPlayer() === this.core.sets.pausa) {
       this.bed = this.core.sets.pausa;
       this.bed.setVolume(levelDb, fadeSec);
@@ -605,7 +605,7 @@ export class SpotifyController {
       context: shared ? this.context : '', changing,
       ...(changing ? { direction: this.steppingBack ? 'previous' : 'next' } : {}),
       queue: shared ? this.queue : [], volume: this.volume, background: this.background,
-      backgroundVolume: this.backgroundVolume ?? this.show?.volumes.songsParlem ?? spotifyDefaults.backgroundVolume };
+      backgroundVolume: this.backgroundVolume ?? spotifyDefaults.backgroundVolume };
   }
 
   async serve(req: IncomingMessage, res: ServerResponse) {

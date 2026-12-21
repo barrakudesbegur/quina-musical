@@ -15,7 +15,7 @@
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
 import { roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
-import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
+import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, unityVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
   LandedHook,
@@ -1152,7 +1152,7 @@ export class Show {
   volumes: Volumes = { ...VOLUME_DEFAULTS };
   volumesSet = false;
   /** The volumes as last journaled (null: none yet): the record shows them, so it always equals the journal's replay. */
-  journaledVolumes: Volumes | null = null;
+  journaledVolumes: JournalSettings['volumes'] | null = null;
   /** A slider moved: journal the volumes once they have been still for `FLOW.volumesJournalSec`. */
   volumesMovedAt: number | null = null;
   out: Effect[] = [];
@@ -1551,8 +1551,8 @@ export class Show {
       this.landJump(this.jump);
     }
     if (this.volumesMovedAt != null && now >= this.volumesMovedAt + FLOW.volumesJournalSec) {
-      this.volumesMovedAt = null;
       this.journal({ kind: 'settings.changed', settings: this.journalSettings() });
+      this.volumesMovedAt = null;
     }
     if (this.twoLevelHeld && now >= this.twoLevelHeld.until) {
       this.twoLevelHeld = null; // a lost release never locks the other consoles (D234)
@@ -2098,7 +2098,11 @@ export class Show {
     // Older cloud validators require the nullable field. It is never consulted on replay.
     const settings = { ...rest, phaseOverride: null, autoSounds: { ...this.game.autoSounds } };
     // Absent until this Game set them, so a fresh Game still takes the plan's (D139).
-    return this.volumesSet ? { ...settings, volumes: { ...this.volumes } } : settings;
+    if (!this.volumesSet) return settings;
+    // Keep an older mix in its original form until the first fader edit.
+    const volumes = this.volumesMovedAt === null && this.journaledVolumes
+      ? this.journaledVolumes : { ...this.volumes, scale: 'unity' as const };
+    return { ...settings, volumes: { ...volumes } };
   }
 
   /** The settings as the journal has them: the volumes as last journaled (a slider still moving isn't yet). */
@@ -2113,9 +2117,9 @@ export class Show {
     delete settings.volumes;
     if (!given) return;
     // A slider saved under its old key (`voices`, before 5 Dec 2026) is today's (`chime`); anything else unknown is left out.
-    this.volumes = { ...VOLUME_DEFAULTS, ...knownVolumes(given) };
+    this.volumes = unityVolumes(given);
     this.volumesSet = true;
-    this.journaledVolumes = { ...this.volumes };
+    this.journaledVolumes = given.scale === 'unity' ? { ...given } : knownVolumes(given);
     this.pushVolumes();
   }
 
@@ -2310,26 +2314,25 @@ export class Show {
     this.volumesMovedAt = this.env.now();
     this.pushVolumes();
     // The song under Parlem follows its slider at once.
-    if (key === 'songsParlem' && this.checkParlem) this.out.push({ type: 'checkTalk', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
-    if (key === 'songsParlem' && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
+    if (key === 'songsParlem' && !this.pause && this.checkParlem) this.out.push({ type: 'checkTalk', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
+    if (key === 'songsParlem' && !this.pause && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
       this.out.push({ type: 'duck', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     }
-    if (key === 'songsParlem' && this.soundTest?.kind === 'pausa')
-      this.out.push({ type: 'setLevel', set: 'pausa', db: this.setLevelDb('pausa'), seconds: INTERVAL.volumeGlideSec });
     // The doors', the Break's and the end's music under Parlem follows it too (F32, Q13).
-    if (key === 'songsParlem' && !this.pause && !this.soundTest && (this.sceneTalking() || (this.bed === 'interval' && this.bedSet === 'pausa'))) this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
+    if (key === 'songsParlem' && !this.pause && !this.soundTest && this.sceneTalking() && this.bedSet !== 'pausa') this.out.push({ type: 'setLevel', set: this.bedSet, db: this.setLevelDb(), seconds: INTERVAL.volumeGlideSec });
   }
 
   /** How far Parlem ducks the song: its slider (D139; the default is the tuned −14 dB). */
   parlemDb(): number {
-    return Math.max(-80, volumeDb(this.volumes.songsParlem));
+    // A Pause has its own channel. Never attenuate it again on behalf of the saved scene.
+    return this.pause ? 0 : volumeDb(this.volumes.songsParlem);
   }
 
   /** Append an entry to the Game journal: the runtime keeps it, remotes may keep a copy. */
   journal(body: JournalEntryBody, atMs = this.env.nowMs()) {
     const entry: JournalEntry = { ...body, gameId: this.gameId, seq: ++this.journalSeq, atMs };
     this.night.observe(entry);
-    if ('settings' in body && body.settings?.volumes) this.journaledVolumes = { ...VOLUME_DEFAULTS, ...body.settings.volumes };
+    if ('settings' in body && body.settings?.volumes) this.journaledVolumes = { ...body.settings.volumes };
     if ('settings' in body) this.settingsInJournal = true;
     if (body.kind === 'round.started' || body.kind === 'round.resumed') this.roundInJournal = true;
     this.out.push({ type: 'journal', entry });
@@ -4468,7 +4471,7 @@ export class Show {
 
   /** Background music uses the same quiet level as a show Pause. Parlem never ducks it twice. */
   setLevelDb(set = this.bedSet): number {
-    return INTERVAL.volumeDb + (set === 'pausa' || this.sceneTalking() ? this.parlemDb() : 0);
+    return set !== 'pausa' && this.sceneTalking() ? this.parlemDb() : INTERVAL.volumeDb;
   }
 
   /**
@@ -4644,7 +4647,8 @@ export class Show {
     this.planVersion++;
     // A Game that set no volume yet starts from the edition's (D139), never one mid-Game.
     if (plan?.volumes && !this.volumesSet) {
-      this.volumes = { ...VOLUME_DEFAULTS, ...plan.volumes };
+      this.volumes = unityVolumes(plan.volumes);
+      this.journaledVolumes = { ...plan.volumes };
       this.volumesSet = true;
       this.pushVolumes();
       this.journal({ kind: 'settings.changed', settings: this.journalSettings() });
@@ -5951,7 +5955,7 @@ export class Show {
       queue: { position: this.position, length: this.queue.length },
       round: { ...this.round, drumSeed: this.drumSeed, ...(this.roundEnded() ? { ended: true as const } : {}) },
       outOfPlay: out,
-      game: { ...this.game, autoSounds: { ...this.game.autoSounds }, volumes: { ...this.volumes } },
+      game: { ...this.game, autoSounds: { ...this.game.autoSounds }, volumes: { ...this.volumes, scale: 'unity' } },
       phase: this.phaseName(),
       heat: this.heatNow(),
       cards: {
