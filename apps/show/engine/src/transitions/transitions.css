@@ -2,7 +2,7 @@
 @layer app {
 .sides {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   gap: var(--space-4);
 }
 
@@ -346,7 +346,7 @@
 /* `picture-swap`: while the next try gets ready the picture dims, and the new one fades in over it. */
 .pictures .pictures__try {
   block-size: 150px;
-  cursor: default;
+  cursor: crosshair; touch-action: pan-y;
   transition: opacity var(--dur-base) var(--ease-out);
 }
 

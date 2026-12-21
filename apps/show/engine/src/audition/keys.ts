@@ -26,7 +26,8 @@ function taken(event: KeyboardEvent): boolean {
 /** The action of a key press, if any. Cmd and Ctrl stay the browser's (⌘Z undoes: `undo`). */
 export function actionFor(event: KeyboardEvent, actions: readonly KeyAction[], undo?: () => void): (() => void) | null {
   if (taken(event)) return null;
-  const key = event.key.toLowerCase();
+  // Option-H can produce a diacritic on a Mac keyboard.
+  const key = event.altKey && event.code === 'KeyH' ? 'h' : event.key.toLowerCase();
   if (event.metaKey || event.ctrlKey) return undo && key === 'z' && !event.shiftKey ? undo : null;
   return actions.find((a) => a.key === key && Boolean(a.shift) === event.shiftKey && Boolean(a.alt) === event.altKey)?.run ?? null;
 }

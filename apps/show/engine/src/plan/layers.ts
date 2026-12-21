@@ -33,6 +33,8 @@ export interface GhostArgs {
   keysMatch: boolean;
   /** "The ghost becomes a voice": B's dry vocals in its last beat (keys must agree); null draws it. */
   voice?: boolean | null;
+  /** A hand-marked vocal entrance, on the same clock as T. Never cut into it late. */
+  cueAt?: number;
 }
 
 /**
@@ -41,20 +43,25 @@ export interface GhostArgs {
  * keys that do not agree it stays air (higher high-pass, lower send); with keys that agree it sometimes becomes a
  * voice: the same lane plays B's dry vocals past B's (still closed) fader in its last beat. The reverb's return
  * drops at the pickup and is out two beats after the landing.
- * @returns null when less than a beat fits
+ * @returns null if the cue cannot fit (100 ms minimum), or less than a beat fits for the automatic layer
  */
-export function ghostLayer({ T, pickupAt, gapStart, gB, bar, minStart, phase, rng, keysMatch, voice = null }: GhostArgs): { events: PlanEvent[]; voice: boolean } | null {
+export function ghostLayer({ T, pickupAt, gapStart, gB, bar, minStart, phase, rng, keysMatch, voice = null, cueAt }: GhostArgs): { events: PlanEvent[]; voice: boolean } | null {
   const cfg = MOVES.ghost;
-  const start = Math.max(minStart, gapStart - cfg.bars[phase] * bar);
-  if (gapStart - start < gB.beat) return null;
+  if (cueAt != null && (!Number.isFinite(cueAt) || cueAt < minStart || !cfg.bars[phase])) return null;
+  const start = cueAt ?? Math.max(minStart, gapStart - cfg.bars[phase] * bar);
+  if (gapStart - start < (cueAt == null ? gB.beat : 0.1)) return null;
   const send = keysMatch ? cfg.send[phase] : Math.min(cfg.send[phase], cfg.airSend);
   const hpfTo = keysMatch ? pick(cfg.hpfToHz, rng) : cfg.airHpfHz;
   const span = gapStart - start;
   const reverb: LanePoints = [0, 0.25, 0.5, 0.75, 1].map((u) => [start + u * span, send * u ** 3] as const);
-  const sings = keysMatch && (voice ?? rng() < cfg.voiceChance);
-  const dry = dbToGain(cfg.voiceDb);
-  const lastBeat = gapStart - gB.beat;
-  const solo: LanePoints | null = sings ? [[lastBeat, 0], [lastBeat + 0.02, dry], [gapStart - 0.01, dry], [gapStart, 0]] : null;
+  // An explicitly marked voice comes through softly for the phrase. The planner
+  // still decides whether to draw a ghost at all and leaves the gap clear.
+  const sings = cueAt == null
+    ? keysMatch && (voice ?? rng() < cfg.voiceChance)
+    : (voice ?? keysMatch); // only the explicit overlap audition can force the dry cue across keys
+  const dry = dbToGain(cueAt == null ? cfg.voiceDb : cfg.cueDb);
+  const soloStart = cueAt ?? gapStart - gB.beat;
+  const solo: LanePoints | null = sings ? [[soloStart, 0], [soloStart + 0.02, dry], [gapStart - 0.01, dry], [gapStart, 0]] : null;
   return {
     voice: sings,
     events: [
@@ -261,7 +268,7 @@ export interface ScratchArgs {
  * the crossfader shut halfway through each push, forward scratches only sound on the pushes. The last eighth is
  * the release: the record runs forward at full speed and is cut a breath before the pickup, where the whole word
  * comes in with the song.
- * @returns null when less than a beat fits
+ * @returns null if the cue cannot fit (100 ms minimum), or less than a beat fits for the automatic layer
  */
 export function scratchMove({ source, pickupAt, from, beats, gB, phase, signatureDb, rng, style = null }: ScratchArgs): { event: ScratchEvent; style: ScratchStyle; beats: number } | null {
   const cfg = MOVES.scratch;

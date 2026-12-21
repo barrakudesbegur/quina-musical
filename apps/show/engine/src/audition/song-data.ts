@@ -32,7 +32,7 @@ export interface AuditionAnalysis extends Analysis {
     barSecIqrPct?: number;
     estimates?: { spotify?: number | null; librosa?: number | null; beatThisRaw?: number | null };
   };
-  source: Analysis['source'] & { durationDeltaSec?: number | null };
+  source: Analysis['source'] & { sha256?: string; durationDeltaSec?: number | null };
   loudness?: NonNullable<Analysis['loudness']> & { integratedLufs?: number };
   energy?: { barRmsDb?: number[] };
   /** The hand fixes it was derived with. */

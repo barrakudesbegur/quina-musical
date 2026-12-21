@@ -592,6 +592,8 @@ export const MOVES = Object.freeze({
     /** Keys compatible: "the ghost becomes a voice", B's dry vocals at this level in the ghost's last beat. */
     voiceChance: 0.3,
     voiceDb: -18,
+    /** A marked phrase needs to carry over the outgoing track. */
+    cueDb: -12,
   }),
   /** D11 Vocal-chop stutter build: B's first syllable chopped faster and faster on B's grid (S2). */
   chop: Object.freeze({

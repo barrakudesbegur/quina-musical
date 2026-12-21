@@ -13,6 +13,8 @@ export interface Hook {
   downbeatSec: number;
   downbeatIndex: number;
   pickupSec: number;
+  /** Optional start of a vocal overlay in song seconds, before the pickup. */
+  voiceSec?: number;
   barSecLocal?: number;
   gainToTargetDb?: number;
   issues?: string[];
