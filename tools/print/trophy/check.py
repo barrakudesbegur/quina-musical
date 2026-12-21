@@ -2,13 +2,16 @@
 
 import sys
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 import trimesh
+from lxml import etree
 from manifold3d import Manifold, Mesh
 
+import support
 from make import NAMES
-from sculpture import BASE
+from sculpture import BALL_BOTTOM, BASE
 
 
 def as_solid(mesh):
@@ -16,16 +19,16 @@ def as_solid(mesh):
 
 
 def check_sculpture(out):
-    """The central arch should never conceal a disconnected hand."""
+    """Verify the five palm contacts independently of the base."""
     parts = out / "Parts"
     ball = as_solid(trimesh.load_mesh(parts / "Bola.stl"))
-    for i in range(1, 4):
+    for i, expected in enumerate((2, 1, 2), start=1):
         figure = as_solid(trimesh.load_mesh(parts / f"Nino-{i}.stl"))
         contacts = (figure ^ ball).decompose()
-        # The arch lands below the disco tiles, the two hands on the tiles.
-        hands = [p for p in contacts if p.bounding_box()[2] > 48]
-        if len(hands) != 2 or min(p.volume() for p in hands) < 1:
-            raise ValueError(f"Check both arm ends on Nino-{i}")
+        if len(contacts) != expected or any(
+            p.volume() < 1 or p.bounding_box()[2] < 45 for p in contacts
+        ):
+            raise ValueError(f"Check the grip on Nino-{i}")
     base = as_solid(trimesh.load_mesh(parts / "Base.stl"))
     # Allow for the sloped outer edge by sampling just the logo region.
     inside = Manifold.cylinder(0.6, 26, quality=120)
@@ -35,6 +38,20 @@ def check_sculpture(out):
         or abs(stamp.slice(0.1).area() - stamp.slice(0.48).area()) > 0.01
     ):
         raise ValueError("Check the straight walls of the logo engraving")
+
+
+def check_paint(path, stl):
+    # Read the stored face assignments, including both slicer dialects.
+    with ZipFile(path) as archive:
+        root = etree.fromstring(archive.read("3D/3dmodel.model"))
+    faces = root.findall(".//{*}triangle")
+    if len(faces) != len(stl.faces):
+        raise ValueError(f"Unexpected print mesh in {path}")
+    expected = set(np.flatnonzero(support.underside(stl.triangles_center)))
+    for attr in (support.TRIANGLE, "paint_supports"):
+        painted = {i for i, f in enumerate(faces) if f.get(attr) == "4"}
+        if not painted or painted != expected:
+            raise ValueError(f"Check the support paint in {path}")
 
 
 def check(out, name):
@@ -60,16 +77,29 @@ def check(out, name):
     ):
         raise ValueError(f"Check the assembled mesh for {group}")
 
-    # An island is a whole connected region that starts in mid-air. This
-    # complements the slicer's overhang checks but cannot predict sagging.
+    check_paint(out / "Print" / f"{group}.3mf", obj)
+    # Only the bottom of the ball may start above the bed. The slicer must
+    # supply a removable tree under this region, even though the final mesh
+    # is one solid. No other isolated first layers are expected.
+    starts = 0
     model = as_solid(obj)
     previous = model.slice(0.1)
     for z in np.arange(0.28, obj.bounds[1, 2], 0.16):
         section = model.slice(z)
         for region in section.decompose():
             if (region ^ previous).is_empty():
-                raise ValueError(f"{group} has a floating region at {z:.2f} mm")
+                starts += 1
+                if not (
+                    BALL_BOTTOM <= z < BALL_BOTTOM + 0.16
+                    and all(
+                        np.linalg.norm(points, axis=1).max() < support.PAINT_RADIUS
+                        for points in region.to_polygons()
+                    )
+                ):
+                    raise ValueError(f"{group} has a floating region at {z:.2f} mm")
         previous = section
+    if starts != 1:
+        raise ValueError(f"Check the underside of {group}")
     print(f"{group} OK")
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import trimesh
 
 import sculpture
+import support
 
 NAMES = [str(n) for n in range(1, 11)] + ["Desgraciat", "Especial"]
 
@@ -25,8 +26,11 @@ def generate(out, names):
     for folder in (parts, prints, editable):
         folder.mkdir(parents=True, exist_ok=True)
     foot = sculpture.base()
-    figure = sculpture.nino()
-    dancers = [figure.rotate((0, 0, a)) for a in sculpture.ANGLES]
+    poses = ("victory", "cheer", "lunge")
+    dancers = [
+        sculpture.nino(pose).rotate((0, 0, a))
+        for pose, a in zip(poses, sculpture.ANGLES, strict=True)
+    ]
     globe = sculpture.ball()
     elements = {
         "Base": foot,
@@ -53,6 +57,7 @@ def generate(out, names):
         final = mesh((body + marks).simplify(0.004))
         path = prints / f"Quina-{name}.stl"
         final.export(path)
+        support.export(final, prints / f"{group}.3mf")
         # Inspect the actual file after float32 export and vertex welding.
         check = trimesh.load_mesh(path)
         print(
