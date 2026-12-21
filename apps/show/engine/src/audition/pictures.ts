@@ -1,7 +1,6 @@
 // The audition pages' canvases: a song's waveform peaks, a canvas sized to its box, and the quick review's two pictures
-// (the whole song with its candidates; the bars around the landing, counted in fours from the hook).
+// (the whole song with the selected hook; the bars around the landing, counted in fours from the hook).
 import { barLines, type Landing } from './review.ts';
-import type { ReviewCandidate } from './override.ts';
 import type { AuditionAnalysis } from './song-data.ts';
 
 const PEAKS_PER_SEC = 400;
@@ -184,31 +183,21 @@ export function tag({ g, ratio, width }: Surface, text: string, x: number, y: nu
 export interface SongPicture {
   analysis: AuditionAnalysis;
   peaks: Peaks;
-  candidates: readonly ReviewCandidate[];
-  /** The candidate being heard, and where it lands now. */
-  current: number;
   landing: Landing;
   hookSec: number;
 }
 
-/** The whole song: its waveform, every candidate by its number, and the landing. */
-export function drawSong(canvas: HTMLCanvasElement, { analysis, peaks, candidates, current, hookSec }: SongPicture, c: Colors): void {
+/** The whole song: its waveform and the landing. */
+export function drawSong(canvas: HTMLCanvasElement, { analysis, peaks, hookSec }: SongPicture, c: Colors): void {
   const s = sizeCanvas(canvas);
   const { g, width, height, ratio } = s;
   const duration = analysis.source.durationSec;
   const x = (t: number) => (t / duration) * width;
   g.clearRect(0, 0, width, height);
   drawLevel(s, peaks, 0, duration, 2, c.quiet);
-  for (const [i, candidate] of candidates.entries()) {
-    if (i === current) continue;
-    g.fillStyle = c.other;
-    g.fillRect(x(candidate.downbeatSec) - ratio / 2, 0, ratio, height);
-    tag(s, String(i + 1), x(candidate.downbeatSec), height - 18 * ratio, c.other, c.onHook, c.font, 'centre');
-  }
   const at = x(hookSec);
   g.fillStyle = c.hook;
   g.fillRect(at - 1.5 * ratio, 0, 3 * ratio, height);
-  if (candidates.length) tag(s, String(current + 1), at, height - 18 * ratio, c.hook, c.onHook, c.font, 'centre');
 }
 
 export interface Span { from: number; to: number }

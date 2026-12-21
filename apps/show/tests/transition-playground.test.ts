@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { PHASE_NAMES, firstPlaySec } from '@quina/protocol';
 import { NO_CAPS, RECIPES, type Caps } from '../engine/src/plan/recipes.ts';
-import { planTransition, transitionCaps } from '../engine/src/plan/planner.ts';
+import { planTransition, transitionCaps, type Plan } from '../engine/src/plan/planner.ts';
 import { PHASES } from '../engine/src/config.ts';
-import { heardFrom, pressAfterLanding, tryRequest, type Decoded } from '../engine/src/transitions/trial.ts';
+import { previewStart, pressAfterLanding, tryRequest, type Decoded } from '../engine/src/transitions/trial.ts';
 import { RARE_SHARE, TYPES, TYPE_IDS, chances, isTypeId, needsOf, planWords, shareByPhase, typeTags, whyFellBack, whyImpossible, type PairFacts } from '../engine/src/transitions/types.ts';
 import { noteErrors, noteInput, noteLine, parseNotes, replayOf, type NoteInput } from '../engine/src/transitions/notes.ts';
 import { LAYERING, MOVES, VARIETY } from '../engine/src/config.ts';
@@ -59,10 +59,13 @@ test('the press and the plan are the show machine’s, for the same pair, Pace, 
   assert.ok(compared >= 6, `${compared} pairs compared`);
 });
 
-test('a try starts a few seconds before the press, or at A’s landing', () => {
-  assert.equal(heardFrom(9, 'short'), 5);
-  assert.equal(heardFrom(2, 'short'), 0);
-  assert.equal(heardFrom(9, 'whole'), 0);
+test('start on the real mix, earlier vocal layer, or one second before the drum', () => {
+  const plan = { spinStart: 5, T: 14, exitAt: 12, a: { exitStart: 11 }, b: { startCtx: 13 }, events: [] } as unknown as Plan;
+  assert.equal(previewStart(plan, 'short'), 10.4);
+  assert.equal(previewStart(plan, 'short', true), 12.4);
+  assert.equal(previewStart(plan, 'drum'), 4);
+  assert.equal(previewStart(plan, 'whole'), 0);
+  assert.equal(previewStart({ ...plan, events: [{ kind: 'stems', deck: 'B', at: 9, until: 11, parts: {} }] }, 'short'), 8.4);
 });
 
 test('the list is every transition the engine can draw', () => {
@@ -222,4 +225,16 @@ test('the relay appends a note as one line, and refuses a bad one', async () => 
     await relay.stop();
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('drum start and B-only mode survive a note through the existing review store', () => {
+  const request = noteInput({
+    verdict: 'good', comment: '', a: SONG(4, 120), b: SONG(7, 88),
+    take: { asked: 'R1', phase: 'mid', pace: 14, lead: 'drum', solo: true, ticks: true, seed: 1, history: [] },
+    askedName: 'Slam cut', played: { type: 'R1', name: 'Slam cut', whyNotAsked: null, words: [] },
+  });
+  assert.deepEqual(noteErrors(request), []);
+  const saved = noteLine(request, { at: '2026-12-18T12:00:00.000Z', repertoire: '2026', code: null });
+  assert.equal(replayOf(saved).solo, true);
+  assert.equal(replayOf(saved).lead, 'drum');
 });

@@ -11,7 +11,8 @@ import { indexRows, type AuditionAnalysis, type IndexRow } from '../audition/son
 import { PHASES } from '../config.ts';
 import { summarize, type PlanSummary } from '../plan/planner.ts';
 import { TransitionLab, drumCards, type Playing, type Side, type Take } from './lab.ts';
-import type { LeadIn } from './trial.ts';
+import { listening } from '../audition/listening.ts';
+import { previewStart, type LeadIn } from './trial.ts';
 import { noteInput, type NoteSong, type Replay, type TransitionNote, type Verdict } from './notes.ts';
 import { RECIPES } from '../plan/recipes.ts';
 import { TYPE_IDS, chances, isTypeId, needsOf, planWords, whyFellBack, type PairFacts, type TypeId } from './types.ts';
@@ -86,6 +87,36 @@ export class PlaygroundSession {
   pace = $state<Pace>(14);
   lead = $state<LeadIn>('short');
   ticks = $state(true);
+  solo = $state(false);
+  paused = $state(false);
+  private embedded = false;
+  private loadingPair = false;
+  private forceOverlap = false;
+  private claim = () => {};
+
+  constructor(embedded = false) {
+    this.embedded = embedded;
+    if (!embedded) this.claim = listening(this.halt);
+    this.lab.onEnded = () => {
+      this.playing = false;
+      this.paused = false;
+    };
+  }
+
+  /** The hook editor owns song B, its unsaved landing, and the shared volume knob. */
+  preview(rows: readonly IndexRow[], overrides: ReadonlyMap<number, Override>, a: IndexRow, b: IndexRow, landing: Landing, asked: Asked, lead: LeadIn, solo: boolean, overlap: boolean): void {
+    this.awake = true;
+    void this.lab.ctx.resume();
+    this.rows = rows;
+    this.overrides = Object.fromEntries(overrides);
+    this.asked = asked;
+    this.phase = overlap ? 'late' : 'mid';
+    this.forceOverlap = overlap;
+    this.lead = lead;
+    this.solo = solo;
+    this.played = null;
+    void this.pair(a, b, landing);
+  }
   volume = $state(80);
   facts = $state.raw<PairFacts | null>(null);
   played = $state.raw<Played | null>(null);
@@ -118,7 +149,7 @@ export class PlaygroundSession {
 
   async start(): Promise<void> {
     this.restore();
-    this.lab.onEnded = () => (this.playing = false);
+
     this.lab.ctx.onstatechange = () => (this.awake = this.lab.ctx.state === 'running');
     void this.loadNotes();
     const [index, overrides] = await Promise.all([fetchJson('/analysis/index.json'), fetchJson('/api/overrides')]);
@@ -131,6 +162,9 @@ export class PlaygroundSession {
     const b = asked('b') ?? this.random([asked('a')?.id]);
     const a = asked('a') ?? this.random([b.id]);
     const type = params.get('type');
+    const lead = params.get('lead');
+    if (lead === 'short' || lead === 'drum') this.lead = lead;
+    this.solo = params.get('solo') === '1';
     if (isTypeId(type)) this.asked = type;
     const beat = params.has('beat') ? Number(params.get('beat')) : NaN;
     const voice = params.has('voice') ? Number(params.get('voice')) : NaN;
@@ -147,7 +181,7 @@ export class PlaygroundSession {
       this.pace = PACES.find((p) => p === x.pace) ?? this.pace;
       if (typeof x.volume === 'number') this.volume = x.volume;
       if (typeof x.ticks === 'boolean') this.ticks = x.ticks;
-      if (x.lead === 'whole') this.lead = 'whole';
+      if (x.lead === 'drum') this.lead = 'drum';
     } catch {
       // Nothing kept: the defaults.
     }
@@ -155,6 +189,7 @@ export class PlaygroundSession {
   }
 
   private store(): void {
+    if (this.embedded) return;
     try {
       localStorage.setItem(STORE, JSON.stringify({ phase: this.phase, pace: this.pace, volume: this.volume, ticks: this.ticks, lead: this.lead }));
     } catch {
@@ -163,8 +198,9 @@ export class PlaygroundSession {
     const { a, b } = this;
     if (a && b) {
       const landing = b.choices[b.choice]?.landing;
-      const cue = landing?.voiceSec == null ? '' : `&beat=${landing.beat}&pickup=${landing.pickupBeats}&voice=${landing.voiceSec}`;
-      history.replaceState(null, '', `?a=${a.row.id}&b=${b.row.id}${this.asked === 'show' ? '' : `&type=${this.asked}`}${cue}`);
+      const cue = !landing ? '' : `&beat=${landing.beat}&pickup=${landing.pickupBeats}` +
+        (landing.voiceSec == null ? '' : `&voice=${landing.voiceSec}`);
+      history.replaceState(null, '', `?a=${a.row.id}&b=${b.row.id}${this.asked === 'show' ? '' : `&type=${this.asked}`}${cue}&lead=${this.lead}&solo=${Number(this.solo)}`);
     }
   }
 
@@ -199,8 +235,11 @@ export class PlaygroundSession {
     this.error = null;
     this.facts = null;
     this.working = 'Loading the songs…';
+    this.loadingPair = true;
+    this.paused = false;
+    this.played = null;
     this.changing = { a: a.id !== this.a?.row.id, b: b.id !== this.b?.row.id };
-    void this.lab.stop();
+    this.lab.stop();
     this.playing = false;
     // What was got ready ahead stays, but for the songs this pair takes.
     if (this.ahead.a && [a.id, b.id].includes(this.ahead.a.id)) this.ahead.a = null;
@@ -219,11 +258,13 @@ export class PlaygroundSession {
       if (turn !== this.turn) return;
       this.a = da;
       this.b = db;
+      this.loadingPair = false;
       this.changing = { a: false, b: false };
       this.store();
       await this.play(draw ?? false);
     } catch (error) {
       if (turn !== this.turn) return;
+      this.loadingPair = false;
       this.changing = { a: false, b: false };
       this.working = null;
       this.error = errorText(error);
@@ -350,16 +391,27 @@ export class PlaygroundSession {
   setLead(lead: LeadIn): void {
     this.lead = lead;
     this.store();
-    void this.play();
+    if (this.played && !this.working) {
+      this.played = { ...this.played, take: { ...this.played.take, lead } };
+      this.seek(previewStart(this.played.playing.plan, lead, this.solo), true);
+    } else void this.play(true);
   }
 
   setTicks(on: boolean): void {
     this.ticks = on;
     this.store();
+    if (!this.solo) void this.play(true);
+  }
+
+  setSolo(on: boolean): void {
+    this.solo = on;
+    this.store();
+    void this.play(true);
   }
 
   setVolume(v: number): void {
-    this.volume = this.lab.volume = v;
+    this.volume = v;
+    this.lab.volume = v;
     this.store();
   }
 
@@ -368,15 +420,19 @@ export class PlaygroundSession {
     const { landing } = deck.choices[deck.choice];
     const { analysis, hook } = withLanding(deck.analysis, landing);
     if (landing.voiceSec == null) return { id: deck.row.id, analysis, hook };
-    return { id: deck.row.id, analysis, hook: { ...hook, voiceSec: landing.voiceSec }, auditionVoice: true };
+    return { id: deck.row.id, analysis, hook: { ...hook, voiceSec: landing.voiceSec }, auditionVoice: !this.embedded || this.forceOverlap };
   }
 
   /** Play the pair as asked: a new draw, the last one again exactly (`again`), or a given one (a note's). */
   play = async (again: boolean | Draw = false): Promise<void> => {
     const { a, b } = this;
-    if (!a || !b || !a.choices.length || !b.choices.length) return;
+    if (this.loadingPair || !a || !b || !a.choices.length || !b.choices.length) return;
     const turn = ++this.turn;
     this.error = null;
+    this.paused = false;
+    if (this.awake || this.lab.ctx.state === 'running') this.claim();
+    const reuse = again === true ? this.played?.playing.plan : undefined;
+    if (again !== true) this.played = null;
     this.working = 'Getting the two songs ready…';
     try {
       const sides = { a: this.side(a), b: this.side(b) };
@@ -387,17 +443,18 @@ export class PlaygroundSession {
       const waitForBlend = this.asked !== 'show' && needsOf(this.asked).blend;
       if (blendLater && waitForBlend) this.working = 'Stretching B to A’s tempo for the Blend…';
       // The last try fades out while this one gets ready.
-      await Promise.all([this.lab.stop(), this.lab.prepare(sides.a, sides.b, { waitForBlend })]);
+      this.lab.stop();
+      await this.lab.prepare(sides.a, sides.b, { waitForBlend });
       if (turn !== this.turn) return;
       this.facts = this.lab.facts(sides.a, sides.b, this);
       const last = again === true ? this.played?.take : again || undefined;
       const pair = { a: noteSong(a), b: noteSong(b) };
       const take: Take = {
-        asked: this.asked === 'show' ? null : this.asked, phase: this.phase, pace: this.pace, lead: this.lead, ticks: this.ticks,
+        asked: this.asked === 'show' ? null : this.asked, phase: this.phase, pace: this.pace, lead: this.lead, ticks: this.ticks, solo: this.solo,
         seed: last?.seed ?? randomSeed(), history: last?.history ?? (this.asked === 'show' ? this.history : []),
       };
       if (!this.awake && this.lab.ctx.state !== 'running') return void (this.working = null);
-      const playing = await this.lab.play(sides.a, sides.b, take, drumCards(this.rows.map(({ id, title, artist }) => ({ id, title, artist, cover: `/covers/${id}.jpg` })), sides.a.id, sides.b.id), () => turn === this.turn);
+      const playing = await this.lab.play(sides.a, sides.b, take, drumCards(this.rows.map(({ id, title, artist }) => ({ id, title, artist, cover: `/covers/${id}.jpg` })), sides.a.id, sides.b.id), () => turn === this.turn, reuse);
       if (!playing) return;
       const preparing = blendLater && !waitForBlend && this.lab.blendPending(sides.a, sides.b);
       if (sides.b.auditionVoice && this.asked === 'R1' && !playing.plan.layers.includes('ghostVoice')) {
@@ -407,7 +464,7 @@ export class PlaygroundSession {
       if (!again) this.history = [...this.history, summarize(playing.plan)].slice(-REMEMBERED);
       this.playing = true;
       this.working = null;
-      void this.readyAhead();
+      if (!this.embedded) void this.readyAhead();
     } catch (error) {
       if (turn !== this.turn) return;
       this.working = null;
@@ -415,16 +472,37 @@ export class PlaygroundSession {
     }
   };
 
+  discard(): void {
+    this.halt();
+    this.played = null;
+    this.error = null;
+    this.lab.playing = null;
+  }
+
   halt = (): void => {
     this.turn++;
+    this.paused = false;
+    this.changing = { a: false, b: false };
     this.working = null;
     this.playing = false;
-    void this.lab.stop();
+    this.lab.stop();
   };
 
-  toggle = (): void => void (this.playing || this.working ? this.halt() : this.play(this.played != null));
+  seek(sec: number, play = this.playing): void {
+    if (!this.played || this.working) return;
+    if (play) this.claim();
+    this.lab.seek(sec, play);
+    this.paused = !play;
+    this.playing = play;
+  }
 
-  // ------------------------------------------------------------------------------------------ the notes
+  toggle = (): void => {
+    if (this.working) return this.halt();
+    if (this.playing || this.paused) return this.seek(this.lab.position(), !this.playing);
+    if (this.played) return this.setLead(this.lead);
+    void this.play();
+  };
+
   async loadNotes(): Promise<void> {
     try {
       const notes = await fetchJson('/api/transition-notes');
@@ -480,6 +558,7 @@ export class PlaygroundSession {
     this.pace = r.pace as Pace; // a Pace the list has no more still plays as noted
     this.lead = r.lead;
     this.ticks = r.ticks;
+    this.solo = r.solo ?? false;
     if (!this.awake) {
       this.awake = true;
       void this.lab.ctx.resume();

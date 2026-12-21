@@ -340,35 +340,6 @@
   }
 }
 
-/* The time, and under it the candidate's state (Best, Alternate, Reserve, Rejected): the row stays one line wide. */
-.candidate__words {
-  display: grid;
-  justify-items: start;
-  gap: 2px;
-  padding-block: var(--space-1);
-}
-
-.candidate__state {
-  font-size: var(--text-xs);
-}
-
-.candidate__number {
-  display: grid;
-  place-items: center;
-  inline-size: 1.7rem;
-  block-size: 1.7rem;
-  border-radius: 50%;
-  background: var(--color-mist);
-  color: var(--color-ink);
-  font-weight: var(--font-weight-strong);
-
-  transition: background-color 150ms ease-out;
-
-  [aria-pressed='true'] > & {
-    background: var(--color-accent);
-  }
-}
-
 .group {
   display: grid;
   gap: var(--space-2);
@@ -487,9 +458,9 @@
 }
 .transport .play { inline-size: 7.8rem; }
 .readout { font-size: 1.15rem; min-inline-size: 4.8rem; text-align: center; }
-.actions strong { min-inline-size: 7rem; }
-.transport .readout, .edit strong { margin-inline-end: 0.4rem; }
-.edit strong, .edit [data-testid='here'], [data-testid='offset'] { color: var(--color-accent); }
+
+.transport .readout { margin-inline-end: 0.4rem; }
+.edit [data-testid='here'], [data-testid='offset'] { color: var(--color-accent); }
 .edit, .cue {
   padding-block-start: 0.6rem;
   border-block-start: 1px solid var(--color-divider);
@@ -500,34 +471,10 @@
 .caption { min-block-size: 1.5rem; }
 .caption .actions button { --control: 1.5rem; padding: 0 0.45rem; }
 .caption h3 { font-size: var(--text-sm); color: var(--color-text); }
-.strip {
-  display: flex;
-  gap: 0.4rem;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding-block-end: 0.2rem;
-  scrollbar-width: thin;
-}
-.strip .candidate {
-  flex: 1 0 8.3rem;
-  min-block-size: 54px;
-  min-inline-size: 0;
-  padding: 0.2rem 0.45rem;
-  border-width: 2px;
-  font-size: var(--text-sm);
-  line-height: 1.2;
-  outline-offset: -4px;
-  text-align: start;
-  &:hover { border-color: var(--color-mist); }
-  &[data-state='best'] .candidate__state { color: var(--color-ok); }
-  &[data-state='alternate'], &[data-state='reserve'] { color: var(--color-cyan); }
-}
-.candidate__number { flex: none; inline-size: 1.25rem; block-size: 1.25rem; font-size: var(--text-xs); }
-.candidate__state { white-space: nowrap; font-size: 0.73rem; }
 .decide button { min-block-size: 2.55rem; flex: 1 0 auto; }
 .cue {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.45rem;
   align-items: center;
   font-size: var(--text-sm);
@@ -541,10 +488,7 @@
   .hooks .tool__columns { grid-template-columns: 13rem minmax(0, 1fr); }
   .actions button { padding-inline: 0.4rem; }
   .edit { gap: 0.3rem; }
-  .edit strong { min-inline-size: 5.5rem; margin-inline-end: 0; }
   .stepper { margin-inline: 0; }
-  .strip .candidate { flex-basis: 7.5rem; padding-inline: 0.25rem; gap: 0.25rem; }
-  .candidate__state { font-size: 0.68rem; }
   .ruler .hint { font-size: 0.7rem; }
 }
 @media (width < 940px) {
@@ -555,5 +499,102 @@
   .hooks .song-list { position: static; max-block-size: 9rem; }
   .review__song { flex-wrap: wrap; }
   .hooks .review__names { flex: 1; }
+}
+.hooks {
+  select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-bg-deep);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    min-block-size: var(--control);
+    padding-inline: 0.45rem;
+  }
+  input[type='checkbox'] {
+    appearance: none;
+    min-block-size: 0;
+    display: grid;
+    align-content: center;
+    inline-size: 1.8rem;
+    block-size: 1.05rem;
+    border-radius: 1rem;
+    border: 1px solid var(--color-mist);
+    background-color: var(--color-bg-deep);
+    padding-inline: 0.12rem;
+    cursor: pointer;
+    &::before {
+      content: '';
+      inline-size: 0.75rem;
+      block-size: 0.75rem;
+      border-radius: 50%;
+      background: var(--color-mist);
+    }
+    &:checked {
+      background-color: var(--color-cyan);
+      border-color: var(--color-cyan);
+      &::before { justify-self: end; background: var(--color-ink); }
+    }
+    @media (forced-colors: active) { appearance: auto; }
+    margin: 0;
+  }
+  input[type='checkbox']:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+  label:has(input[type='checkbox']), .decide label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    min-block-size: 1.65rem;
+    color: var(--color-text-soft);
+  }
+  .pictures__close { block-size: clamp(95px, 15vh, 154px); }
+  .decide button { flex: 0 0 auto; padding-inline: 1rem; }
+  .decide label { margin-inline-start: auto; }
+  .targets { color: var(--color-text-muted); font-size: var(--text-xs); }
+  .targets button { color: var(--color-text); font-size: var(--text-sm); }
+  .targets [aria-pressed='true'] { background: var(--color-accent); color: var(--color-ink); }
+  .targets [data-testid='voice-play'][aria-pressed='true'] { background: var(--color-orange); }
+  .mix {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0.6rem 0.8rem;
+    background: var(--color-surface-sunk);
+    border-radius: var(--radius-md);
+    .actions { gap: 0.65rem; }
+    .preview { inline-size: 7rem; background: var(--color-cyan); color: var(--color-ink); }
+  }
+  .mix-selects {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(9rem, 0.8fr);
+    gap: 0.65rem;
+    label { display: grid; gap: 0.2rem; }
+  }
+  .mix-selects label, .mix-result, .mix-seek, .extras p {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+  .mix-result { flex: 1 1 10rem; }
+  .mix-seek { display: flex; align-items: center; gap: 0.5rem; }
+  .mix-seek input { flex: 1; accent-color: var(--color-cyan); }
+  .guide {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    summary { cursor: pointer; inline-size: fit-content; }
+    ol { line-height: 1.65; }
+  }
+  .extras {
+    padding-block: 0.3rem;
+    summary { color: var(--color-text-soft); cursor: pointer; }
+    p { margin-block: 0.5rem; }
+  }
+  .cue { border: 0; padding: 0; }
+}
+@media (width < 930px) {
+  .hooks .decide label { margin-inline-start: 0; }
+  .hooks .mix-selects { grid-template-columns: minmax(0, 1fr); }
 }
 }

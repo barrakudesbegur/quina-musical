@@ -11,14 +11,13 @@
     title: string;
     deck: Deck | null;
     rows: readonly IndexRow[];
-    keys: readonly [back: string, on: string];
     /** Its song is changing: the page is loading another. */
     changing?: boolean;
     onsong: (id: number) => void;
     onhook: (choice: number) => void;
     onstep: (step: 1 | -1) => void;
   }
-  let { side, title, deck, rows, keys, changing = false, onsong, onhook, onstep }: Props = $props();
+  let { side, title, deck, rows, changing = false, onsong, onhook, onstep }: Props = $props();
 
   const RESULTS = 8;
   let query = $state('');
@@ -76,8 +75,8 @@
     {/each}
   </div>
   <div class="review__row">
-    <KeyButton label="Hook" keys={keys[0]} onclick={() => onstep(-1)} />
-    <KeyButton label="Hook" keys={keys[1]} onclick={() => onstep(1)} />
+    <KeyButton label="Previous hook" onclick={() => onstep(-1)} />
+    <KeyButton label="Next hook" onclick={() => onstep(1)} />
     <p class="side__words">{#if deck}{capital(deck.choices[deck.choice]?.words ?? '')}. <a href="audition.html?song={deck.row.id}" target="hooks">Review its hook</a>{/if}</p>
   </div>
 </section>

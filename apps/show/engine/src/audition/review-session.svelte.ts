@@ -7,12 +7,16 @@ import { SongLoader, fetchJson, isRecord } from '../audio/loader.ts';
 import { checkOverride, isAutoHooksMeta, isSaveReply, type HookCue, type ReviewCandidate, type Override, type SaveReply } from './override.ts';
 import {
   approve, barSecAt, barShift, changePickup, firstCandidate, landingOf, landingProblem, landingSec, later, mark, moveByBars, moveByBeats, moveTo, nextSong, offsetBeats,
-  onBars, progressOf, reject, runUpFrom, sameLanding, nearest, voiceFits, startSong, statusOf, type Filter, type Landing, type ExtraRole, type SongStatus,
+  onBars, progressOf, reject, runUpFrom, sameLanding, nearest, voiceFits, withLanding, startSong, statusOf, type Filter, type Landing, type ExtraRole, type SongStatus,
 } from './review.ts';
 import { ALTERNATE_TAG, BEST_TAG } from '../plan/hook-tags.ts';
 import { indexRows, type AuditionAnalysis, type IndexRow } from './song-data.ts';
 import { SongPlayer } from './song-player.ts';
 import { reviewCandidates } from './suggestions.ts';
+import { PlaygroundSession, type Asked } from '../transitions/session.svelte.ts';
+import { type LeadIn } from '../transitions/trial.ts';
+import { listening } from './listening.ts';
+import { trimDbFor } from '../plan/planner.ts';
 import { refreshPeaks } from './pictures.ts';
 
 const STORE = 'audition.review';
@@ -48,6 +52,8 @@ interface Stored {
   song: number | null;
   volume: number;
   marks: boolean;
+  snap: boolean;
+  silence: boolean;
 }
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -60,7 +66,7 @@ function readStored(): Stored {
     // Nothing kept: the defaults.
   }
   const r = isRecord(x) ? x : {};
-  return { song: typeof r.song === 'number' ? r.song : null, volume: typeof r.volume === 'number' ? r.volume : 0.8, marks: r.marks === true };
+  return { song: typeof r.song === 'number' ? r.song : null, volume: typeof r.volume === 'number' ? r.volume : 0.8, marks: r.marks === true, snap: r.snap !== false, silence: r.silence === true };
 }
 
 export class ReviewSession {
@@ -74,7 +80,15 @@ export class ReviewSession {
   filter = $state<Filter>('todo');
   playing = $state(false);
   volume = $state(0.8);
-  marks = $state(true);
+  marks = $state(false);
+  snap = $state(true);
+  silence = $state(false);
+  voiceSelected = $state(false);
+  preview = $state.raw<PlaygroundSession | null>(null);
+  readonly mixing = $derived(Boolean(this.preview?.working || this.preview?.playing || this.preview?.paused));
+  readonly active = $derived(this.playing || this.mixing);
+  private claim = listening(() => this.halt());
+  private fresh = true;
   saving = $state(0);
   /** With the cloud's store (D630): saves this server still has to send to the cloud («Pendent de desar»). */
   pending = $state(0);
@@ -112,6 +126,10 @@ export class ReviewSession {
     if (!this.song || this.opening != null || !this.current) return;
     const cue = { ...this.cueInfo, ...patch };
     if (cue.note === this.cueInfo.note && cue.voiceSec === this.cueInfo.voiceSec) return;
+    if (patch.voiceSec !== undefined) {
+      this.preview?.discard();
+      this.voiceSelected = false;
+    }
     this.decide(this.song.row, 'Updated transition cue', this.withCue(this.override, cue));
   }
 
@@ -123,7 +141,7 @@ export class ReviewSession {
       return;
     }
     this.updateCue({ voiceSec: sec });
-    this.seek(sec, true);
+    this.selectPoint(true);
   };
 
   private readonly player = new SongPlayer();
@@ -148,6 +166,8 @@ export class ReviewSession {
     const stored = readStored();
     this.volume = this.player.volume = stored.volume;
     this.marks = stored.marks;
+    this.snap = stored.snap;
+    this.silence = stored.silence;
     this.player.onEnded = () => (this.playing = false);
     const [index, overrides] = await Promise.all([fetchJson('/analysis/index.json'), fetchJson('/api/overrides')]);
     if (!isRecord(overrides)) throw new Error('overrides: bad reply');
@@ -162,7 +182,7 @@ export class ReviewSession {
   position = (): number => this.player.position();
 
   private store(): void {
-    const stored: Stored = { song: this.song?.row.id ?? null, volume: this.volume, marks: this.marks };
+    const stored: Stored = { song: this.song?.row.id ?? null, volume: this.volume, marks: this.marks, snap: this.snap, silence: this.silence };
     try {
       localStorage.setItem(STORE, JSON.stringify(stored));
     } catch {
@@ -266,20 +286,27 @@ export class ReviewSession {
     const { song, analysis } = this;
     const c = song?.candidates[i];
     if (!analysis || !c || this.opening != null) return;
+    this.voiceSelected = false;
+    this.preview?.discard();
     this.candidate = i;
     this.landing = this.landingFor(analysis, c);
-    if (play) this.replay();
-    else this.seek(runUpFrom(analysis, this.landing), false);
+    if (play) this.audition();
+    else {
+      this.seek(this.silence ? landingSec(analysis, this.landing) : runUpFrom(analysis, this.landing), false);
+      this.fresh = true;
+    }
   }
 
   private move(to: (a: AuditionAnalysis, landing: Landing) => Landing): void {
     if (!this.analysis || !this.current) return;
     const moved = to(this.analysis, this.landing);
     if (sameLanding(moved, this.landing)) return;
+    this.preview?.discard();
+    this.voiceSelected = false;
     this.landing = moved;
     if (this.nudged) this.drafts.set(this.current.id, moved);
     else this.drafts.delete(this.current.id);
-    if (this.playing) this.replay();
+    if (this.playing) this.audition();
   }
 
   nudgeBars = (n: number): void => this.move((a, l) => moveByBars(a, l, n));
@@ -291,10 +318,61 @@ export class ReviewSession {
   };
   resetNudge = (): void => this.move((_, l) => this.home ?? l);
 
+  get target(): number {
+    return this.voiceSelected && this.cueInfo.voiceSec != null ? this.cueInfo.voiceSec : this.analysis ? landingSec(this.analysis, this.landing) : 0;
+  }
+
+  selectPoint(voice: boolean): void {
+    if (voice && this.cueInfo.voiceSec == null) {
+      this.message = 'No vocal cue yet. Place the cursor and click Set voice.';
+      return;
+    }
+    this.voiceSelected = voice;
+    if (this.playing && this.silence) return this.landFromSilence();
+    this.seek(this.target, this.playing);
+    this.fresh = !this.playing;
+  }
+
+  mix(a: IndexRow, asked: Asked, lead: LeadIn, solo: boolean, overlap: boolean): void {
+    if (!this.song || this.opening != null) return;
+    this.halt();
+    this.claim();
+    this.preview ??= new PlaygroundSession(true);
+    this.preview.setVolume(this.volume * 100);
+    const voice = this.cueInfo.voiceSec;
+    const landing = voice != null && !this.invalidVoice ? { ...this.landing, voiceSec: voice } : this.landing;
+    this.preview.preview(this.rows, this.overrides, a, this.song.row, landing, overlap ? 'R1' : asked, lead, solo, overlap);
+  }
+
+  seekMix(seconds: number): void {
+    if (!this.preview?.played || this.preview.working) return;
+    this.halt();
+    this.claim();
+    this.preview.seek(seconds, true);
+  }
+
+  setSnap(on: boolean): void {
+    this.snap = on;
+    this.store();
+  }
+
+  setSilence(on: boolean): void {
+    this.silence = on;
+    this.store();
+  }
+
+  private audition(): void {
+    if (this.silence) this.landFromSilence();
+    else this.replay();
+  }
+
   // ------------------------------------------------------------------------------------------ the sound
   private cue(from: number, fromSilence = false): void {
     const { song } = this;
     if (!song) return;
+    this.preview?.halt();
+    this.claim();
+    this.fresh = false;
     void this.player.ctx.resume();
     const turn = ++this.cueTurn;
     const id = song.row.id;
@@ -316,25 +394,27 @@ export class ReviewSession {
     const { song, analysis, landing } = this;
     if (!song || !analysis) return;
     const { buffer } = song;
-    const at = landingSec(analysis, landing);
+    const at = this.target;
     const beat = barSecAt(analysis, landing) / analysis.tempo.beatsPerBar;
     const count = Array.from({ length: analysis.tempo.beatsPerBar }, (_, k) => at - (analysis.tempo.beatsPerBar - k) * beat);
-    this.player.play({ buffer, from, landing: at, count, gainDb: analysis.loudness?.gainToTargetDb ?? 0, fromSilence }, this.marks);
+    const gainDb = trimDbFor(analysis, withLanding(analysis, landing).hook);
+    this.player.play({ buffer, from, landing: at, count, gainDb, fromSilence }, this.marks);
     this.playing = true;
   }
 
   /** Replay the landing, independently of the cursor. */
   replay = (): void => {
-    if (this.analysis) this.cue(runUpFrom(this.analysis, this.landing));
+    if (this.analysis) this.cue(this.voiceSelected ? Math.max(0, this.target - 0.6) : runUpFrom(this.analysis, this.landing));
   };
 
-  /** A clean cut to the downbeat, even when the candidate has a pickup or counting is on. */
+  /** Count into the selected point without any preceding music. */
   landFromSilence = (): void => {
-    if (this.analysis) this.cue(landingSec(this.analysis, this.landing), true);
+    if (this.analysis) this.cue(this.target, true);
   };
 
   seek = (sec: number, play = this.playing): void => {
     if (!this.song || this.opening != null) return;
+    this.fresh = false;
     const at = Math.max(0, Math.min(sec, this.song.buffer.duration - 0.1));
     if (play) this.cue(at);
     else {
@@ -351,18 +431,21 @@ export class ReviewSession {
   };
 
   halt(): void {
+    this.preview?.halt();
     this.cueTurn++;
     this.player.stop();
     this.playing = false;
   }
 
   toggle = (): void => {
-    if (this.playing) this.halt();
+    if (this.active) this.halt();
+    else if (this.fresh && this.silence) this.landFromSilence();
     else this.seek(this.position(), true);
   };
 
   setVolume(v: number): void {
     this.volume = this.player.volume = v;
+    this.preview?.setVolume(v * 100);
     this.store();
   }
 
@@ -406,7 +489,10 @@ export class ReviewSession {
     this.decide(song.row, tag ? role + ' saved' : 'Removed extra hook', result, tag ? (derived) => landingProblem(derived, current.id, tag, wanted) : undefined);
     if (shifted) this.message = role + ' saved. The beat grid and other hooks moved.';
     if (lostBest) this.message += ' Confirm the best hook again.';
-    if (!tag && this.home) this.landing = this.home;
+    if (!tag && this.home) {
+      this.preview?.discard();
+      this.landing = this.home;
+    }
   }
 
   later = (): void => {

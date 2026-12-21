@@ -5,8 +5,11 @@
   import { actionFor, releaseFocus, type KeyAction } from './keys.ts';
   import { navigation } from './navigation.ts';
   import { frameAt, zoomSpan, type Span, colorsOf, peaksOf, drawBars, drawSong } from './pictures.ts';
-  import { ALTERNATES, MAX_PICKUP_BEATS, barSecAt, barShift, candidateState, landingSec, matches, offsetWords, type SongStatus } from './review.ts';
+  import { ALTERNATES, MAX_PICKUP_BEATS, barSecAt, barShift, candidateState, landingSec, matches, nearest, offsetWords, type SongStatus } from './review.ts';
   import { ALTERNATE_TAG, RESERVE_TAG } from '../plan/hook-tags.ts';
+  import { TYPES, isTypeId } from '../transitions/types.ts';
+  import { type Asked } from '../transitions/session.svelte.ts';
+  import { type LeadIn } from '../transitions/trial.ts';
   import { ReviewSession } from './review-session.svelte.ts';
 
   const s = new ReviewSession();
@@ -20,7 +23,6 @@
 
   const ACTIONS: readonly KeyAction[] = [
     { key: 'enter', run: s.approve },
-    { key: 'x', run: s.reject },
     { key: 'n', run: s.later },
     ...Array.from({ length: 9 }, (_, i) => ({ key: String(i + 1), run: () => selectCandidate(i) })),
     { key: 'z', run: s.undo },
@@ -36,20 +38,18 @@
     { key: ']', run: () => skip(0.05) },
     { key: '-', run: () => zoom(2) },
     { key: '=', run: () => zoom(0.5) },
-    { key: 'h', alt: true, run: () => s.hookAt(true) },
-    { key: 'h', run: () => s.hookAt() },
+    { key: 'h', alt: true, run: () => s.hookAt() },
+    { key: 'h', run: () => s.hookAt(true) },
     { key: 'backspace', run: s.resetNudge },
     { key: ',', run: () => s.nudgePickup(-1) },
     { key: '.', run: () => s.nudgePickup(1) },
-    { key: 'v', run: s.markVoice },
+    { key: 'v', run: () => selectPoint(true) },
+    { key: 'escape', run: () => s.halt() },
     { key: 't', run: () => tryIt() },
   ];
 
   let whole: HTMLCanvasElement | undefined = $state();
   let close: HTMLCanvasElement | undefined = $state();
-  let strip: HTMLDivElement | undefined = $state();
-  let stripWidth = $state(0);
-  let stripScroll = $state(0);
   // A streamed song's peaks come in with its seconds (pictures.ts refreshPeaks): the whole song's picture fills in behind.
   const peaks = $derived(s.song ? peaksOf(s.song.buffer) : null);
   const status = $derived(s.song ? (s.statuses.get(s.song.row.id) ?? 'todo') : null);
@@ -70,13 +70,32 @@
     { id: 'all' as const, label: `All ${s.rows.length}` },
   ]);
 
-  /** The transition playground with this song landing on this hook, as it is now. */
-  const tryUrl = $derived(s.song ? `transitions.html?b=${s.song.row.id}&beat=${s.landing.beat}&pickup=${s.landing.pickupBeats}` : 'transitions.html');
-  /** In its own tab, so a hook being moved here stays as it is. */
-  const tryIt = (overlap = false) => {
-    s.halt();
-    window.open(overlap ? `${tryUrl}&voice=${voice}&type=R1` : tryUrl, 'transitions');
-  };
+  let outgoing = $state(0);
+  let recipe = $state<Asked>('show');
+  let lead = $state<LeadIn>('short');
+  let solo = $state(false);
+  let lastA = $state(0);
+  let mixAt = $state(0);
+  const rowsA = $derived(s.rows.filter(r => r.id !== s.song?.row.id && !r.excluded && r.hooks.some(h => h.valid)));
+  const lastType = $derived(s.preview?.played?.playing.plan.recipe ?? null);
+  const tryUrl = $derived(s.song ? `transitions.html?b=${s.song.row.id}&beat=${s.landing.beat}&pickup=${s.landing.pickupBeats}` +
+    (outgoing && outgoing !== s.song.row.id ? `&a=${outgoing}` : '') + (recipe === 'show' ? '' : `&type=${recipe}`) +
+    `&lead=${lead}&solo=${Number(solo)}` : 'transitions.html');
+
+  function tryIt(overlap = false): void {
+    if (!overlap && s.mixing) return s.halt();
+    const pool = rowsA.filter(row => row.id !== lastA);
+    const a = rowsA.find(row => row.id === outgoing) ?? pool[Math.floor(Math.random() * pool.length)] ?? rowsA[0];
+    if (!a) return;
+    lastA = a.id;
+    mixAt = 0;
+    s.mix(a, recipe, lead, solo, overlap);
+  }
+
+  function selectPoint(vocal: boolean): void {
+    s.selectPoint(vocal);
+    reveal(s.target);
+  }
 
   const heard = $derived(s.current ? candidateState(s.override, s.current.id) : null);
   const alternates = $derived(Object.values(s.override.autoHooks ?? {}).filter((d) => d.tag === ALTERNATE_TAG).length);
@@ -119,7 +138,7 @@
   });
 
   function selectCandidate(index: number): void {
-    if (index === s.candidate) return replay(false);
+    if (index === s.candidate) return replay(s.silence);
     s.choose(index);
   }
 
@@ -148,7 +167,7 @@
   }
 
   function replay(clean: boolean): void {
-    reveal(landsAt);
+    reveal(s.target);
     if (clean) s.landFromSilence();
     else s.replay();
   }
@@ -160,8 +179,7 @@
 
   const picture = $derived(s.analysis && s.song && peaks ? {
     analysis: s.analysis, peaks,
-    candidates: s.song.candidates.map((c, i) => ({ ...c, downbeatSec: times[i] })),
-    current: s.candidate, landing: anchor, hookSec: landsAt,
+    landing: anchor, hookSec: landsAt,
   } : null);
 
   $effect(() => {
@@ -190,7 +208,8 @@
 
   function seek(event: PointerEvent, done: boolean): void {
     if (!drag || drag.pointer !== event.pointerId || !s.song) return;
-    const at = Math.max(0, Math.min(s.song.buffer.duration - 0.1, drag.start + (event.clientX - drag.left) * drag.scale));
+    const raw = Math.max(0, Math.min(s.song.buffer.duration - 0.1, drag.start + (event.clientX - drag.left) * drag.scale));
+    const at = s.snap && s.analysis ? s.analysis.beats[nearest(s.analysis.beats, raw)] : raw;
     if (drag.overview) center(at);
     else manual = false;
     s.seek(at, done && drag.playing);
@@ -222,6 +241,7 @@
     let handle = 0;
     function frame(): void {
       position = Math.max(0, s.position());
+      if (s.preview?.playing) mixAt = s.preview.lab.position();
       if (s.playing && !manual && !drag && (position < from || position > to)) center(position);
       revision = peaks?.revision ?? 0;
       handle = requestAnimationFrame(frame);
@@ -231,6 +251,10 @@
   });
 
   function onkeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && s.active) {
+      s.halt();
+      return event.preventDefault();
+    }
     if (event.repeat && event.key === 'Enter' && event.target instanceof HTMLButtonElement) return event.preventDefault();
     if (drag) {
       if (event.key === 'Escape') cancel();
@@ -244,16 +268,9 @@
     if ((!event.repeat || event.key.startsWith('Arrow')) && s.opening == null) action();
   }
 
-  $effect(() => {
-    void width;
-    void s.song;
-    stripWidth = strip?.scrollWidth ?? 0;
-    stripScroll = strip?.scrollLeft ?? 0;
-  });
-
   function scrollToOpen(node: HTMLElement, open: boolean): { update: (open: boolean) => void } {
     const show = (on: boolean) => {
-      const list = node.closest('.strip, .song-list__rows');
+      const list = node.closest('.song-list__rows');
       if (!on || !list) return;
       const item = node.getBoundingClientRect();
       const bounds = list.getBoundingClientRect();
@@ -283,7 +300,6 @@
     <span class="tool__saving" data-testid="saving">{s.problems.length ? 'Check save errors' : noteDraft != null || s.saving > 0 ? 'Saving…' : s.pending > 0 ? `Pendent de desar (${s.pending})` : 'All saved'}</span>
     <label class="volume">Volume <input type="range" min="0" max="1" step="0.05" value={s.volume} oninput={(e) => s.setVolume(Number(e.currentTarget.value))} /></label>
     <nav class="tool__links" aria-label="Tools">
-      <a href={tryUrl} target="transitions" onclick={() => s.halt()}>Transitions</a>
       <a href={s.song ? `audition-song.html?song=${s.song.row.id}` : 'audition-song.html'}>Song settings</a>
     </nav>
   </header>
@@ -330,6 +346,15 @@
           </div>
         </section>
 
+        <details class="guide">
+          <summary>How to review this song</summary>
+          <ol>
+            <li>Listen for the moment everyone will recognise. L counts into the yellow hook. R includes the lead-in.</li>
+            <li>To move it, click the wave and press H. The hook lands on a beat. Pickup adds a few beats before it without moving that landing.</li>
+            <li>Press T to hear another song lead into this one. B only isolates the incoming part. T or Esc stops the preview.</li>
+            <li>Press Enter to confirm and advance. Suggestions, extra hooks, voice cues and notes are optional.</li>
+          </ol>
+        </details>
         <section class="pictures" aria-label="Playback" bind:clientWidth={width}>
           <div class="timeline">
             <canvas bind:this={whole} class="pictures__whole" use:navigation={navigate} title="Seek anywhere in the song" onpointerdown={(e) => begin(e, 0, duration)} {...scrub}></canvas>
@@ -341,8 +366,9 @@
             <span class="cursor" style:left={100 * (position - from) / (to - from) + '%'}></span>
           </div>
           <div class="ruler">
+            <label><input type="checkbox" role="switch" checked={s.snap} onchange={e => s.setSnap(e.currentTarget.checked)} data-testid="snap" /> Snap cursor to beats</label>
             <span data-testid="range">{clock(from)} – {clock(to)}</span>
-            <span class="hint">Scroll sideways to pan · Pinch to zoom</span>
+            <span class="hint">← → 1 s · Shift ← → 50 ms</span>
             <div class="actions">
               <button onclick={() => zoom(2)} aria-label="Zoom out">−</button>
               <button onclick={() => zoom(0.5)} aria-label="Zoom in">+</button>
@@ -350,20 +376,24 @@
             </div>
           </div>
           <div class="actions transport">
-            <button class="play" onclick={s.toggle} aria-keyshortcuts="Space" data-testid="play">{s.playing ? 'Pause' : 'Play'} <kbd>Space</kbd></button>
+            <button class="play" onclick={s.toggle} aria-keyshortcuts="Space" data-testid="play">{s.mixing ? 'Stop' : s.playing ? 'Pause' : 'Play'} <kbd>Space</kbd></button>
             <span class="readout" data-testid="cursor">{clock(position)}</span>
-            <button onclick={() => skip(-0.05)} title="Step back 50 ms (Shift + ←)">−50 ms</button>
-            <button onclick={() => skip(0.05)} title="Step forward 50 ms (Shift + →)">+50 ms</button>
+            <button onclick={() => replay(true)} data-testid="silence" title="Count one bar, then start exactly on the selected marker">From silence <kbd>L</kbd></button>
             <button onclick={() => replay(false)} data-testid="replay">With lead-in <kbd>R</kbd></button>
-            <button onclick={() => replay(true)} data-testid="silence" title="350 ms of silence, then the hook. No pickup or count.">From silence <kbd>L</kbd></button>
-            <button aria-pressed={s.marks} onclick={() => s.setMarks(!s.marks)}>Count <kbd>C</kbd></button>
+            <button aria-pressed={s.marks} onclick={() => s.setMarks(!s.marks)} title="Add ticks and a bell to ordinary playback">Count <kbd>C</kbd></button>
+            <label title="Use the count-in on new songs, new suggestions and hook edits"><input type="checkbox" role="switch" checked={s.silence} onchange={e => s.setSilence(e.currentTarget.checked)} data-testid="always" /> Always start from silence</label>
+          </div>
+          <div class="actions targets">
+            <span>Preview point</span>
+            <button aria-pressed={!s.voiceSelected} onclick={() => selectPoint(false)} data-testid="lands">Hook {clock(landsAt)}</button>
+            <button aria-pressed={s.voiceSelected} onclick={() => selectPoint(true)} disabled={voice == null} data-testid="voice-play">Voice {voice == null ? '—' : clock(voice)} <kbd>V</kbd></button>
+            <span>{s.voiceSelected ? 'L and R preview the voice. Choose Hook to return.' : 'The hook should hit when the drum stops.'}</span>
           </div>
         </section>
 
         <section class="actions edit" aria-label="Hook placement">
-          <strong data-testid="lands">Hook {clock(landsAt)}</strong>
-          <button onclick={() => s.hookAt()} data-testid="here">Set at bar <kbd>H</kbd></button>
-          <button onclick={() => s.hookAt(true)}>Set at beat <kbd>⌥ H</kbd></button>
+          <button onclick={() => s.hookAt(true)} data-testid="here">Set hook here <kbd>H</kbd></button>
+          <button onclick={() => s.hookAt()} title="Use the nearest first beat of a bar">Nearest bar <kbd>⌥ H</kbd></button>
           <div class="stepper">
             <button onclick={() => s.nudgeBeats(-1)} aria-label="Move hook back one beat" data-testid="beat-back">−</button>
             Beat
@@ -382,64 +412,104 @@
           <button onclick={s.resetNudge} disabled={!s.nudged}>Reset</button>
         </section>
 
-        <section class="choices" aria-label="Candidates">
-          <div class="caption">
-            <h3>Listen to a candidate</h3>
-            <span>Click a time or press 1–{Math.min(9, song.candidates.length)} · ← → seek 1 s · Shift ← → step 50 ms</span>
-            {#if stripWidth > width + 1}
-              <div class="actions">
-                <button aria-label="Show earlier candidates" disabled={stripScroll < 1} onclick={() => strip?.scrollBy({ left: -width * 0.8 })}>‹</button>
-                <button aria-label="Show more candidates" disabled={stripScroll + width >= stripWidth - 1} onclick={() => strip?.scrollBy({ left: width * 0.8 })}>›</button>
-              </div>
-            {/if}
-          </div>
-          <div class="strip" bind:this={strip} onscroll={(e) => stripScroll = e.currentTarget.scrollLeft}>
-            {#each song.candidates as c, i (c.id)}
-              {@const state = candidateState(s.override, c.id)}
-              <button class="candidate" data-state={state ?? undefined} aria-pressed={i === s.candidate} onclick={() => selectCandidate(i)} data-testid="candidate" use:scrollToOpen={i === s.candidate}>
-                <span class="candidate__number">{i + 1}</span>
-                <span class="candidate__words">
-                  <strong>{clock(times[i])}</strong>
-                  <span class="candidate__state" data-testid="candidate-state">{state ? KEPT[state] : c.label ?? 'Detected'}</span>
-                </span>
-              </button>
-            {:else}
-              <p>No suggestions. Open Song settings to place a hook.</p>
-            {/each}
-          </div>
-        </section>
-
-        <section class="choices" aria-label="Hook type">
-          <div class="caption">
-            <h3>Save candidate {s.candidate + 1} {#if s.nudged}<span data-testid="offset">· Edited {offsetText}</span>{/if}</h3>
-            <span>{shiftsGrid ? 'Saving shifts the beat grid and other hooks.' : full ? 'Two alternates saved. Remove one to free a slot.' : 'Best confirms the song. Alternates play on repeats. Reserves are backups.'}</span>
-          </div>
+        <section class="choices" aria-label="Review this hook">
           <div class="actions decide">
-            <button class="confirm" onclick={s.approve} disabled={!s.current || s.invalidVoice} data-testid="approve">Best & next <kbd>Enter</kbd></button>
-            <button aria-pressed={heard === 'alternate'} disabled={!s.current || s.invalidVoice || full} onclick={() => s.mark(ALTERNATE_TAG)} data-testid="alternate">Alternate · {alternates}/{ALTERNATES}</button>
-            <button aria-pressed={heard === 'reserve'} disabled={!s.current || s.invalidVoice} onclick={() => s.mark(RESERVE_TAG)} data-testid="reserve">Reserve</button>
-            <button disabled={heard !== 'alternate' && heard !== 'reserve'} onclick={() => s.mark(null)}>Remove extra</button>
-            <button onclick={s.reject} disabled={!s.current} data-testid="reject">Reject <kbd>X</kbd></button>
+            <button class="confirm" onclick={s.approve} disabled={!s.current || s.invalidVoice} data-testid="approve">Confirm best & next <kbd>Enter</kbd></button>
             <button onclick={s.later} data-testid="later">Later <kbd>N</kbd></button>
             <button disabled={!s.decisions.length} onclick={s.undo} data-testid="undo">Undo <kbd>Z</kbd></button>
+            <label>Suggestions
+              <select value={s.candidate} data-testid="suggestions" onchange={e => { selectCandidate(Number(e.currentTarget.value)); e.currentTarget.blur(); }}>
+                {#each song.candidates as c, i (c.id)}
+                  {@const state = candidateState(s.override, c.id)}
+                  <option value={i}>{clock(times[i])} · {state ? KEPT[state] : c.label ?? 'Detected'}</option>
+                {/each}
+              </select>
+            </label>
           </div>
           {#if s.invalidVoice}
-            <p class="tool__alert" role="alert">Move or clear the voice cue. It must start at least 0.1 s before the pickup and within 12 s of the hook.</p>
+            <p class="tool__alert" role="alert">Move or clear the voice cue below. It must start at least 0.1 s before the pickup and within 12 s of the hook.</p>
           {/if}
-          <p class="tool__message" role="status" data-testid="message">{s.message}</p>
+          <div class="caption">
+            <span>Click the wave to seek. H places the hook on the nearest beat.{#if s.nudged}<span data-testid="offset"> · Edited {offsetText}</span>{/if}
+              {#if shiftsGrid} · Saving shifts the grid and other hooks.{/if}</span>
+            <span class="tool__message" role="status" data-testid="message">{s.message}</span>
+          </div>
         </section>
 
-        <section class="cue" aria-label="Transition cue">
-          <div class="actions">
-            <strong>Voice {voice == null ? '—' : clock(voice)}</strong>
-            <button onclick={s.markVoice} data-testid="voice">Set here <kbd>V</kbd></button>
-            <button disabled={voice == null} onclick={() => { if (voice != null) { reveal(voice); s.seek(voice, true); } }} data-testid="voice-play">Play voice</button>
-            <button disabled={voice == null} onclick={() => s.updateCue({ voiceSec: null })}>Clear</button>
-            <button disabled={voice == null || s.invalidVoice} onclick={() => tryIt(true)} data-testid="overlap">Try overlap</button>
-            <button onclick={() => tryIt()} data-testid="try">Transition <kbd>T</kbd></button>
+        <section class="mix" aria-label="Transition preview">
+          <div class="caption">
+            <h3>Hear the transition into this hook</h3>
+            <a href={tryUrl} target="transitions" onclick={() => s.halt()}>Open full playground</a>
           </div>
-          <label for="cue-note">Transition note</label>
-          <textarea id="cue-note" class="cue-note" rows="2" disabled={!s.current || s.opening != null} placeholder="What should happen before this hook?" maxlength="500"
+          <div class="mix-selects">
+            <label>Previous song (A)
+              <select value={outgoing === song.row.id ? 0 : outgoing} data-testid="song-a" onchange={e => { outgoing = Number(e.currentTarget.value); s.preview?.discard(); e.currentTarget.blur(); }}>
+                <option value={0}>Random each time</option>
+                {#each rowsA as row (row.id)}<option value={row.id}>{row.title} · {row.artist}</option>{/each}
+              </select>
+            </label>
+            <label>Transition
+              <select value={recipe} data-testid="recipe" onchange={e => { const val = e.currentTarget.value; recipe = isTypeId(val) ? val : 'show'; s.preview?.discard(); e.currentTarget.blur(); }}>
+                <option value="show">Random each time</option>
+                {#each TYPES as type}<option value={type.id}>{type.name}</option>{/each}
+              </select>
+            </label>
+            <label>Start
+              <select value={lead} data-testid="lead" onchange={e => {
+                lead = e.currentTarget.value === 'drum' ? 'drum' : 'short';
+                if (s.mixing) s.preview?.setLead(lead);
+                e.currentTarget.blur();
+              }}>
+                <option value="short">At the mix</option>
+                <option value="drum">1 s before drum</option>
+              </select>
+            </label>
+          </div>
+          <div class="actions">
+            <button class="preview" onclick={() => tryIt()} data-testid="try">{s.mixing ? 'Stop' : 'Preview'} <kbd>T</kbd></button>
+            <label title="Hear the incoming song's part without the outgoing song, drum or sound effects">
+              <input type="checkbox" role="switch" checked={solo} data-testid="solo" onchange={e => {
+                solo = e.currentTarget.checked;
+                if (s.preview && s.mixing) s.preview.setSolo(solo);
+                else s.preview?.discard();
+              }} /> B only
+            </label>
+            <button disabled={!lastA || lastA === song.row.id} onclick={() => outgoing = lastA}>Keep A</button>
+            <button disabled={!isTypeId(lastType)} onclick={() => { if (isTypeId(lastType)) recipe = lastType; }}>Keep transition</button>
+            {#if s.preview?.working}<span role="status">{s.preview.working}</span>
+            {:else if s.preview?.played && s.preview.b?.row.id === song.row.id}
+              {@const played = s.preview.played}
+              <span class="mix-result" data-testid="mix-result">{played.pair.a.title} → {played.playing.plan.recipeName}</span>
+            {/if}
+          </div>
+          {#if s.preview?.played && s.preview.b?.row.id === song.row.id && !s.preview.working}
+            {@const clip = s.preview.played.playing}
+            <label class="mix-seek">Transition cursor
+              <input type="range" min="0" max={clip.endsAt} step="0.05" value={mixAt} onchange={e => e.currentTarget.blur()} oninput={e => {
+                mixAt = Number(e.currentTarget.value);
+                s.seekMix(mixAt);
+              }} />
+              <span>{(mixAt - clip.plan.T).toFixed(2)} s from hook</span>
+            </label>
+            {#if s.preview.played.fellBack}<p>{s.preview.played.fellBack}</p>{/if}
+          {/if}
+          {#if s.preview?.error}<p role="alert" class="tool__alert">{s.preview.error}</p>{/if}
+        </section>
+
+        <details class="extras" open={s.invalidVoice || undefined}>
+          <summary>Optional voice cue & notes {voice == null ? '' : '· ' + clock(voice)}{s.cueInfo.note ? ' · Has note' : ''}</summary>
+          <section class="cue" aria-label="Transition cue">
+            <p>A voice cue marks a word or sound that can come in over the previous song. It’s optional and leaves the hook in place. V only selects it.</p>
+            <div class="actions">
+              <button onclick={s.markVoice} data-testid="voice">Set voice at cursor</button>
+              <button disabled={voice == null || s.invalidVoice} onclick={() => tryIt(true)} data-testid="overlap">Try vocal over a slam cut</button>
+              <button disabled={voice == null} onclick={() => s.updateCue({ voiceSec: null })}>Clear voice</button>
+              {#if s.current?.ai?.voiceSec != null && voice !== s.current.ai.voiceSec}
+                <button onclick={() => s.updateCue({voiceSec: s.current?.ai?.voiceSec ?? null})}>Restore suggested voice</button>
+              {/if}
+            </div>
+            <label for="cue-note">Note for later review · Saved with this hook, no effect on playback</label>
+            <textarea id="cue-note" class="cue-note" rows="2" disabled={!s.current || s.opening != null} placeholder="What should happen before this hook?" maxlength="500"
             value={noteDraft ?? s.cueInfo.note}
             oninput={(e) => {
               noteDraft = e.currentTarget.value;
@@ -448,7 +518,18 @@
             }}
             onblur={saveNote}
             onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.stopPropagation(); e.currentTarget.blur(); } }}></textarea>
-        </section>
+          </section>
+        </details>
+        <details class="extras">
+          <summary>Extra hooks & rejected suggestions · {alternates}/{ALTERNATES} alternates</summary>
+          <p>Choose another time under Suggestions. Alternates play on repeats. Reserves are backups. Only Confirm best & next approves the song.</p>
+          <div class="actions">
+            <button aria-pressed={heard === 'alternate'} disabled={!s.current || s.invalidVoice || full} onclick={() => s.mark(ALTERNATE_TAG)} data-testid="alternate">Alternate</button>
+            <button aria-pressed={heard === 'reserve'} disabled={!s.current || s.invalidVoice} onclick={() => s.mark(RESERVE_TAG)} data-testid="reserve">Reserve</button>
+            <button disabled={heard !== 'alternate' && heard !== 'reserve'} onclick={() => s.mark(null)}>Remove extra</button>
+            <button onclick={s.reject} disabled={!s.current} data-testid="reject">Reject suggestion</button>
+          </div>
+        </details>
       {:else if s.opening != null || !s.error}
         <p>Loading…</p>
       {/if}

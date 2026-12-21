@@ -15,12 +15,13 @@ import { ENGINE } from '../config.ts';
 import { planTransition, transitionCaps, trimDbFor, type Plan } from '../plan/planner.ts';
 import { tempoMatch } from '../plan/tempo.ts';
 import { deckTimeline } from '../plan/timeline.ts';
-import { addTask, createCore, type DrumCard, type EngineCore } from '../runtime/core.ts';
+import { createCore, type DrumCard, type EngineCore } from '../runtime/core.ts';
 import { drumEffect } from '../runtime/drum.ts';
 import { apply } from '../runtime/effects.ts';
-import { stopAll } from '../runtime/music.ts';
+import { startTransition } from '../runtime/transitions.ts';
+import { AudioGraph } from '../audio/graph.ts';
 import { webStretchPool } from './stretch-pool.ts';
-import { AFTER_LANDING_SEC, heardFrom, pressAfterLanding, tryRequest, type Ask, type Decoded, type LeadIn, type PairSong } from './trial.ts';
+import { AFTER_LANDING_SEC, previewStart, pressAfterLanding, tryRequest, type Ask, type Decoded, type LeadIn, type PairSong } from './trial.ts';
 import type { PairFacts } from './types.ts';
 
 /** A song of the pair: decoded, with the analysis its hook is in (review.ts withLanding). */
@@ -32,30 +33,27 @@ export interface Side extends PairSong {
 /** One try: what was asked (the same seed plays the same transition again), and what to hear of it. */
 export interface Take extends Ask {
   lead: LeadIn;
+  solo: boolean;
   ticks: boolean;
 }
 
 /** A try under way, in context seconds. */
 export interface Playing {
   plan: Plan;
-  /** A starts to sound here, at its song second `aFrom`. */
+  buffer: AudioBuffer;
+  solo: boolean;
+  /** The rendered timeline starts on A’s hook. */
   startedAt: number;
   aFrom: number;
   pressAt: number;
   endsAt: number;
 }
 
-/** A try starts this far ahead: the deck starts before the plan is drawn, so only the call itself must fit in it. */
-const START_AHEAD_SEC = 0.06;
 /**
  * The spans of a song a try plays: as B from its build to after its landing, as A from its landing to the end of the
  * Spin (`afterPressSec` past Next). Nothing else of it is fetched.
  */
 const SPAN = { beforeSec: 20, afterSec: 40, afterPressSec: 16 } as const;
-/** A try cut short by the next one fades this fast (a key press must sound at once; 60 ms is still no click). */
-const STOP_FADE_SEC = 0.06;
-/** stopAll's end after its fade: the decks disposed 30 ms later, then the master back over 50 ms (runtime/music.ts). */
-const STOP_SETTLE_MS = 90;
 /** The drum's cards in a try: a round's second half. Only its ticks are heard. */
 const DRUM_CARDS = 30;
 
@@ -67,8 +65,11 @@ export class TransitionLab {
   onEnded: () => void = () => {};
   /** A span of a song came in (the pictures). */
   onFill: (buffer: AudioBuffer, from: number, to: number) => void = () => {};
-  private ticks = true;
-  private stopping: Promise<void> = Promise.resolve();
+  private out = this.ctx.createGain();
+  private source: AudioBufferSourceNode | null = null;
+  private fade: GainNode | null = null;
+  private started = 0;
+  private offset = 0;
   private samples: Promise<unknown>;
   private readonly decoded: Decoded = {
     stems: (id) => this.core.stems.summary(id),
@@ -98,11 +99,12 @@ export class TransitionLab {
     // The songs stream (audio/streamed-song.ts): a try waits only for the spans it plays, never for whole files.
     this.core.loader.stream = { onFill: (buffer, from, to) => this.onFill(buffer, from, to) };
     this.core.stems.windowed = true;
-    setInterval(() => this.tick(), ENGINE.taskIntervalMs);
+    this.out.connect(ctx.destination);
+    this.volume = 80;
   }
 
   set volume(v: number) {
-    this.core.graph.setVolumes({ ...VOLUME_DEFAULTS, master: v });
+    this.out.gain.setTargetAtTime(v / 100, this.ctx.currentTime, 0.01);
   }
 
   /** The songs to keep decoded (the pair, and the songs got ready ahead); the rest go. */
@@ -200,85 +202,107 @@ export class TransitionLab {
     };
   }
 
-  /**
-   * Play a prepared pair, from a little before the press (or from A's landing) to a while after B lands.
-   * @returns null when `wanted` says another try took its place meanwhile
-   */
-  async play(a: Side, b: Side, take: Take, cards: readonly DrumCard[], wanted: () => boolean): Promise<Playing | null> {
+  /** Render the actual recipe once so a seek includes filter ramps, tails, rate changes and stems. */
+  async play(a: Side, b: Side, take: Take, cards: readonly DrumCard[], wanted: () => boolean, reuse?: Plan): Promise<Playing | null> {
     const { core, ctx } = this;
-    const press = pressAfterLanding(a.analysis, a.hook, take);
-    const from = heardFrom(press, take.lead);
-    // Usually in already (warm): a long press heard from A's landing may reach further.
+    const pressAt = pressAfterLanding(a.analysis, a.hook, take);
+    const aFrom = a.hook.downbeatSec;
     const [song] = await Promise.all([
-      core.loader.span(a.id, a.hook.downbeatSec + from - 1, a.hook.downbeatSec + press + SPAN.afterPressSec),
+      core.loader.span(a.id, aFrom - 1, aFrom + pressAt + SPAN.afterPressSec),
       core.loader.span(b.id, b.hook.downbeatSec - SPAN.beforeSec, b.hook.downbeatSec + AFTER_LANDING_SEC + 2),
+      ctx.resume(),
     ]);
-    await ctx.resume();
-    await this.stop();
     if (!wanted()) return null;
-    const startedAt = ctx.currentTime + START_AHEAD_SEC;
-    const aFrom = a.hook.downbeatSec + from;
-    const pressAt = startedAt + press - from;
-    // A as its landing left it (transitions.ts startTransition and landed).
-    const deck = new Deck(core.graph, { songId: a.id, buffer: song.buffer, analysis: a.analysis, trimDb: trimDbFor(a.analysis, a.hook) });
-    deck.hookId = a.hook.id;
-    deck.signatures = core.signatures.buffersFor(a.id);
-    deck.lanes = core.stems.lanesFor(a.id);
-    deck.start(startedAt, aFrom);
-    if (from > 0) {
-      deck.fader.gain.setValueAtTime(0, startedAt);
-      deck.fader.gain.linearRampToValueAtTime(1, startedAt + 0.25);
+    const clock = { startCtx: 0, offset: aFrom };
+    const plan = reuse ?? planTransition(withInputs(core, tryRequest(a, b, take, clock, pressAt, this.decoded)));
+    if ('error' in plan) throw new Error('B has no hook that can be played');
+    const endsAt = plan.T + AFTER_LANDING_SEC;
+    const offline = new OfflineAudioContext(2, Math.ceil(endsAt * ctx.sampleRate), ctx.sampleRate);
+    const graph = new AudioGraph(offline, { processingLatencySec: 0.006 });
+    graph.samples = core.graph.samples;
+    graph.setVolumes(VOLUME_DEFAULTS, undefined, 0);
+    // Match the direct player's linear control. Avoid applying the live mix's extra headroom
+    // and a second squared master fader to just one of the two listening modes.
+    graph.headroom.gain.value = 1;
+    graph.limiter.threshold.value = -1;
+    let deck: Deck | null = null;
+    if (!take.solo) {
+      deck = new Deck(graph, { songId: a.id, buffer: song.buffer, analysis: a.analysis, trimDb: trimDbFor(a.analysis, a.hook) });
+      deck.hookId = a.hook.id;
+      deck.signatures = core.signatures.buffersFor(a.id);
+      deck.lanes = core.stems.lanesFor(a.id);
+      // frameAligned subtracts a tiny epsilon. Start one sample in, on the same song clock.
+      deck.start(1 / offline.sampleRate, aFrom + 1 / offline.sampleRate);
     }
-    core.rt.current = deck;
-    const clock = { startCtx: deck.startCtx ?? startedAt, offset: deck.offset };
-    const planned = planTransition(withInputs(core, tryRequest(a, b, take, clock, pressAt, this.decoded)));
-    if ('error' in planned) {
-      void this.stop();
-      throw new Error('B has no hook that can be played');
-    }
-    const plan = planned;
-    // The drum: A's card leaves and the Spin lands on B's, its ticks heard.
-    core.drum.spin = null;
-    core.drum.setCards(cards, Math.max(0, cards.findIndex((card) => card.id === a.id)));
-    this.ticks = take.ticks;
     const effect = {
-      type: 'startTransition' as const, plan: { ...plan, seed: take.seed, reqId: null, targetPos: 1 }, fromHoldMusic: false,
+      type: 'startTransition' as const,
+      plan: { ...plan, seed: take.seed, reqId: null, targetPos: 1,
+        events: take.solo ? plan.events.filter(e => e.kind !== 'sfx' && e.kind !== 'synth' && e.kind !== 'decoy') : plan.events },
+      fromHoldMusic: false,
       drum: { removeId: a.id, targetId: b.id, minLaps: 1, seed: take.seed, fakeOut: fakeOutOf({ seed: take.seed, phase: take.phase }) },
     };
-    addTask(core, pressAt, () => {
-      apply(core, effect);
-      drumEffect(core.drum, effect, { audible: () => this.clock.audible(), cards: () => [], seed: () => take.seed });
-    });
-    addTask(core, plan.T, () => apply(core, { type: 'landed', planId: 'try', plan: effect.plan }));
-    const endsAt = plan.T + AFTER_LANDING_SEC;
-    addTask(core, endsAt, () => void this.stop(1.2).then(() => this.onEnded()));
-    this.playing = { plan, startedAt, aFrom, pressAt, endsAt };
+    // The runtime would fade a nearly finished A at the press. The offline clock is still at zero.
+    if (!plan.a) deck?.fadeOut(0.8, pressAt);
+    startTransition({ ...core, graph, rt: { ...core.rt, current: plan.a ? deck : null } }, effect);
+    if (take.ticks && !take.solo) {
+      core.drum.spin = null;
+      core.drum.setCards(cards, Math.max(0, cards.findIndex((card) => card.id === a.id)));
+      drumEffect(core.drum, effect, { audible: () => pressAt, cards: () => [], seed: () => take.seed });
+      for (let t = pressAt; t <= plan.T; t += 0.025) {
+        for (const tick of core.drum.ticksDue(t)) drumTick(offline, graph.drumBus, tick.when, tick.speed);
+      }
+    }
+    const buffer = await offline.startRendering();
+    if (!wanted()) return null;
+    this.playing = { plan, buffer, startedAt: 0, aFrom, pressAt, endsAt, solo: take.solo };
+    this.seek(previewStart(plan, take.lead, take.solo), true);
     return this.playing;
   }
 
-  /** Resolves once the sound is gone and the buses are back, whoever asked first: the next try never starts under it. */
-  stop(fadeSec = STOP_FADE_SEC): Promise<void> {
-    const { core } = this;
-    if (!this.playing && !core.rt.current) return this.stopping;
-    this.playing = null;
-    core.rt.tasks = [];
-    core.drum.spin = null; // no more ticks
-    stopAll(core, fadeSec);
-    // stopAll's own end (the decks disposed, the buses and the master back) comes fadeSec and a little later.
-    this.stopping = new Promise((resolve) => setTimeout(resolve, fadeSec * 1000 + STOP_SETTLE_MS));
-    return this.stopping;
+  position(): number {
+    return this.offset + (this.source ? Math.max(0, this.clock.audible() - this.started) : 0);
   }
 
-  /** The engine's 25 ms loop (runtime/engine.ts tick), without the machine. */
-  private tick(): void {
-    const { core, ctx } = this;
-    if (ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    for (const t of core.drum.ticksDue(now)) if (this.ticks) drumTick(ctx, core.graph.drumBus, t.when, t.speed);
-    const due = core.rt.tasks.filter((task) => task.at <= now);
-    if (!due.length) return;
-    core.rt.tasks = core.rt.tasks.filter((task) => task.at > now);
-    for (const task of due) task.fn();
+  seek(seconds: number, play: boolean): void {
+    const clip = this.playing;
+    if (!clip) return;
+    this.stop();
+    this.offset = Math.max(0, Math.min(clip.endsAt - 0.05, seconds));
+    if (!play) return;
+    const source = this.ctx.createBufferSource();
+    this.source = source;
+    source.buffer = clip.buffer;
+    const fade = this.ctx.createGain();
+    this.fade = fade;
+    source.connect(fade).connect(this.out);
+    this.started = this.ctx.currentTime + 0.01;
+    const end = this.started + clip.endsAt - this.offset;
+    fade.gain.setValueAtTime(0, this.started);
+    fade.gain.linearRampToValueAtTime(1, this.started + 0.005);
+    fade.gain.setValueAtTime(1, Math.max(end - 0.3, this.started + 0.005));
+    fade.gain.linearRampToValueAtTime(0, end);
+    source.onended = () => {
+      if (this.source !== source) return;
+      this.source = null;
+      this.offset = 0;
+      this.onEnded();
+    };
+    source.start(this.started, this.offset);
+  }
+
+  stop(): void {
+    this.offset = this.position();
+    if (this.source && this.fade) {
+      const now = this.ctx.currentTime;
+      const gain = this.fade.gain;
+      const level = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(now < this.started ? 0 : level, now);
+      gain.linearRampToValueAtTime(0, now + 0.005);
+      this.source.stop(now + 0.005);
+    }
+    this.fade = null;
+    this.source = null;
   }
 }
 

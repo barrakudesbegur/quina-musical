@@ -5,7 +5,6 @@ import { AudioClock } from '../clock.ts';
 import { bell, metronomeClick } from '../audio/synth/clicks.ts';
 
 const START_AHEAD_SEC = 0.05;
-const SILENCE_SEC = 0.35;
 const COUNT_LEVEL = 0.35;
 /** The grains heard while the wave is dragged: their length, their fades and their level against the song's. */
 const SCRUB = { grainSec: 0.09, fadeSec: 0.015, level: 0.5 } as const;
@@ -19,14 +18,14 @@ export interface Cue {
   /** The beats counted before it. */
   count: readonly number[];
   gainDb: number;
-  /** Out of silence: the song starts at `landing` only when its moment comes, after a short silent gap. */
+  /** Out of silence: the song starts at `landing` only when its moment comes, after the count. */
   fromSilence?: boolean;
 }
 
-/** A clean audition always skips the pickup and suppresses both count and bell. */
-export function cueStart({ from, landing, fromSilence }: Pick<Cue, 'from' | 'landing' | 'fromSilence'>, marksOn: boolean) {
+/** Count in over silence. The ordinary count and bell option applies to song playback only. */
+export function cueStart({ from, landing, fromSilence, count }: Pick<Cue, 'from' | 'landing' | 'fromSilence' | 'count'>, marksOn: boolean) {
   return fromSilence
-    ? { offset: landing, delay: SILENCE_SEC, marks: false }
+    ? { offset: landing, delay: START_AHEAD_SEC + (landing - (count[0] ?? landing)), marks: true }
     : { offset: from, delay: START_AHEAD_SEC, marks: marksOn };
 }
 
@@ -82,8 +81,8 @@ export class SongPlayer {
     const marks = ctx.createGain();
     marks.connect(this.out);
     if (timing.marks) {
-      for (const [i, beat] of count.entries()) if (beat >= start - 1e-6) metronomeClick(ctx, marks, at + beat - start, { accent: i === 0, level: COUNT_LEVEL });
-      if (landing >= start) bell(ctx, marks, at + landing - start, { strong: true, level: COUNT_LEVEL });
+      for (const [i, beat] of count.entries()) if (cue.fromSilence || beat >= start - 1e-6) metronomeClick(ctx, marks, at + beat - start, { accent: i === 0, level: COUNT_LEVEL });
+      if (!cue.fromSilence && landing >= start) bell(ctx, marks, at + landing - start, { strong: true, level: COUNT_LEVEL });
     }
     const voice: Voice = { source, at, from: start, marks };
     this.voice = voice;
