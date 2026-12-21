@@ -396,9 +396,8 @@ export class ReviewSession {
     const { buffer } = song;
     const at = this.target;
     const beat = barSecAt(analysis, landing) / analysis.tempo.beatsPerBar;
-    const count = Array.from({ length: analysis.tempo.beatsPerBar }, (_, k) => at - (analysis.tempo.beatsPerBar - k) * beat);
     const gainDb = trimDbFor(analysis, withLanding(analysis, landing).hook);
-    this.player.play({ buffer, from, landing: at, count, gainDb, fromSilence }, this.marks);
+    this.player.play({ buffer, from, landing: at, beatSec: beat, beatsPerBar: analysis.tempo.beatsPerBar, gainDb, fromSilence }, this.marks);
     this.playing = true;
   }
 

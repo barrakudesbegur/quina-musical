@@ -354,7 +354,7 @@
         <details class="guide">
           <summary>How to review this song</summary>
           <ol>
-            <li>Listen for the moment everyone will recognise. L counts into the yellow hook. R includes the lead-in.</li>
+            <li>Listen for the moment everyone will recognise. L plays three clicks. The yellow hook comes in on beat four. R includes the lead-in.</li>
             <li>To move it, click the wave and press H. The hook lands on a beat. Pickup adds a few beats before it without moving that landing.</li>
             <li>Press T to hear another song lead into this one. B only isolates the incoming part. T or Esc stops the preview.</li>
             <li>Press Enter to confirm and advance. Suggestions, extra hooks, voice cues and notes are optional.</li>
@@ -383,7 +383,7 @@
           <div class="actions transport">
             <button class="play" onclick={s.toggle} aria-keyshortcuts="Space" data-testid="play">{s.mixing ? 'Stop' : s.playing ? 'Pause' : 'Play'} <kbd>Space</kbd></button>
             <span class="readout" data-testid="cursor">{clock(position)}</span>
-            <button onclick={() => replay(true)} data-testid="silence" title="Count one bar, then start exactly on the selected marker">From silence <kbd>L</kbd></button>
+            <button onclick={() => replay(true)} data-testid="silence" title="Three clicks, then the selected marker on beat four">From silence <kbd>L</kbd></button>
             <button onclick={() => replay(false)} data-testid="replay">With lead-in <kbd>R</kbd></button>
             <button aria-pressed={s.marks} onclick={() => s.setMarks(!s.marks)} title="Add ticks and a bell to ordinary playback">Count <kbd>C</kbd></button>
             <label title="Use the count-in on new songs, new suggestions and hook edits"><input type="checkbox" role="switch" checked={s.silence} onchange={e => s.setSilence(e.currentTarget.checked)} data-testid="always" /> Always start from silence</label>

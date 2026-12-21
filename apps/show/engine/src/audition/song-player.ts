@@ -15,18 +15,22 @@ export interface Cue {
   from: number;
   /** The landing: a bell on it. */
   landing: number;
-  /** The beats counted before it. */
-  count: readonly number[];
+  beatSec: number;
+  beatsPerBar: number;
   gainDb: number;
   /** Out of silence: the song starts at `landing` only when its moment comes, after the count. */
   fromSilence?: boolean;
 }
 
-/** Count in over silence. The ordinary count and bell option applies to song playback only. */
-export function cueStart({ from, landing, fromSilence, count }: Pick<Cue, 'from' | 'landing' | 'fromSilence' | 'count'>, marksOn: boolean) {
-  return fromSilence
-    ? { offset: landing, delay: START_AHEAD_SEC + (landing - (count[0] ?? landing)), marks: true }
-    : { offset: from, delay: START_AHEAD_SEC, marks: marksOn };
+/** From silence, count 1–2–3 and let the music alone sound on 4. Ordinary marks follow the song’s meter. */
+export function cueStart({ from, landing, fromSilence, beatSec, beatsPerBar }: Omit<Cue, 'buffer' | 'gainDb'>, marksOn: boolean) {
+  const clicks = fromSilence ? 3 : marksOn ? beatsPerBar : 0;
+  return {
+    offset: fromSilence ? landing : from,
+    delay: START_AHEAD_SEC + (fromSilence ? clicks * beatSec : 0),
+    count: Array.from({ length: clicks }, (_, k) => landing - (clicks - k) * beatSec),
+    bell: !fromSilence && marksOn,
+  };
 }
 
 interface Voice {
@@ -65,7 +69,7 @@ export class SongPlayer {
   }
 
   play(cue: Cue, marksOn: boolean): void {
-    const { buffer, landing, count, gainDb } = cue;
+    const { buffer, landing, gainDb } = cue;
     const timing = cueStart(cue, marksOn);
     this.stop();
     void this.ctx.resume();
@@ -80,10 +84,10 @@ export class SongPlayer {
     source.start(at, start);
     const marks = ctx.createGain();
     marks.connect(this.out);
-    if (timing.marks) {
-      for (const [i, beat] of count.entries()) if (cue.fromSilence || beat >= start - 1e-6) metronomeClick(ctx, marks, at + beat - start, { accent: i === 0, level: COUNT_LEVEL });
-      if (!cue.fromSilence && landing >= start) bell(ctx, marks, at + landing - start, { strong: true, level: COUNT_LEVEL });
+    for (const [i, beat] of timing.count.entries()) {
+      if (cue.fromSilence || beat >= start - 1e-6) metronomeClick(ctx, marks, at + beat - start, { accent: i === 0, level: COUNT_LEVEL });
     }
+    if (timing.bell && landing >= start) bell(ctx, marks, at + landing - start, { strong: true, level: COUNT_LEVEL });
     const voice: Voice = { source, at, from: start, marks };
     this.voice = voice;
     source.onended = () => {

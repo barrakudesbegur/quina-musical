@@ -280,11 +280,14 @@ test('a beat’s nudge is told in bars and beats, without moving the waveform', 
   assert.deepEqual(barLines(a, on, 19, 23).map((l) => l.sec), [20.5, 22.5], 'the hook’s bar starts on it');
 });
 
-test('L counts a bar over silence with no music before the selected point', () => {
-  const cue = { from: 18.9, landing: 20, count: [18, 18.5, 19, 19.5] };
+test('L plays three clicks and the music alone on four, even with ordinary marks enabled', () => {
+  const cue = { from: 18.9, landing: 20, beatSec: 0.5, beatsPerBar: 4 };
   for (const marks of [false, true]) {
-    assert.deepEqual(cueStart({ ...cue, fromSilence: true }, marks), { offset: 20, delay: 2.05, marks: true });
-    assert.deepEqual(cueStart(cue, marks), { offset: 18.9, delay: 0.05, marks });
+    for (const beatsPerBar of [3, 4, 6]) {
+      assert.deepEqual(cueStart({ ...cue, beatsPerBar, fromSilence: true }, marks),
+        { offset: 20, delay: 1.55, count: [18.5, 19, 19.5], bell: false });
+    }
+    assert.deepEqual(cueStart(cue, marks), { offset: 18.9, delay: 0.05, count: marks ? [18, 18.5, 19, 19.5] : [], bell: marks });
   }
 });
 

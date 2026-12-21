@@ -198,7 +198,7 @@ The 2026 listening suggestions in `engine/src/audition/suggestions.ts` are keyed
 | Click or drag either waveform | Move the cursor, staying paused if paused. Esc cancels a drag. The white cursor moves over the waveform. The yellow hook stays in place. Snap cursor to beats starts on. Turn it off to place a precise voice cue. |
 | Space | Pause or resume at the cursor. |
 | R | Replay from 0.6 seconds before the hook, or 0.1 seconds before a longer pickup. |
-| L | Count a bar over silence, then start exactly on the selected hook or voice. Always start from silence applies this to new songs, suggestions and playing edits. |
+| L | Hear three clicks, then the selected hook or voice on beat four. Always start from silence applies this to new songs, suggestions and playing edits. |
 | C | Toggle count and bell for ordinary playback. |
 | ← → | Seek one second. Shift or the bracket keys step 50 ms and pause. |
 | Scroll sideways or pinch over either wave | Pan or zoom the detailed view without changing playback or the hook. Show hook restores the default view. |
