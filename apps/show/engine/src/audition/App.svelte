@@ -64,6 +64,10 @@
   }
 
   const voice = $derived(s.cueInfo.voiceSec);
+  let voiceOpen = $state(false);
+  $effect(() => {
+    if (s.invalidVoice) voiceOpen = true;
+  });
   const filters = $derived([
     { id: 'todo' as const, label: `Review ${s.progress.todo}` },
     { id: 'later' as const, label: `Later ${s.progress.later}` },
@@ -93,6 +97,7 @@
   }
 
   function selectPoint(vocal: boolean): void {
+    if (vocal && voice == null) voiceOpen = true;
     s.selectPoint(vocal);
     reveal(s.target);
   }
@@ -496,7 +501,7 @@
           {#if s.preview?.error}<p role="alert" class="tool__alert">{s.preview.error}</p>{/if}
         </section>
 
-        <details class="extras" open={s.invalidVoice || undefined}>
+        <details class="extras" bind:open={voiceOpen}>
           <summary>Optional voice cue & notes {voice == null ? '' : '· ' + clock(voice)}{s.cueInfo.note ? ' · Has note' : ''}</summary>
           <section class="cue" aria-label="Transition cue">
             <p>A voice cue marks a word or sound that can come in over the previous song. It’s optional and leaves the hook in place. V only selects it.</p>
