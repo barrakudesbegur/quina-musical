@@ -1,5 +1,6 @@
 <!-- One transport control for a local playlist or Spotify. The show Pause stays on the large control. -->
 <script lang="ts">
+  import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import { HoldGesture } from '../../../packages/ui/components/hold/gesture.svelte.ts';
   import { TWO_LEVEL_IDLE, twoLevel, twoLevelProgress, type TwoLevelState } from '../../../packages/ui/components/hold/two-level.ts';
@@ -7,8 +8,9 @@
   import { S } from '../strings.ts';
   import Icon from '../../../packages/ui/icons/Icon.svelte';
 
-  let { label, play, busy = false, disabled, ontap, onsilence }: {
+  let { label, action, play, busy = false, disabled, ontap, onsilence }: {
     label: string;
+    action?: string;
     play: boolean;
     busy?: boolean;
     disabled: boolean;
@@ -16,7 +18,10 @@
     onsilence?: () => void;
   } = $props();
 
+  // During a show Pause, name the music action instead of showing another play triangle.
+  const Button = $derived(action ? MiniButton : IconButton);
   let pressedLabel = '';
+  const silenceLabel = $derived(action ? 'Silencia la música' : S.intervalMusic.silence);
   const description = $props.id();
   const config = $derived({ holdMs: CONSOLE.silenceHoldMs, canEscalate: !!onsilence });
   const hold = new HoldGesture<TwoLevelState>({
@@ -51,11 +56,13 @@
 <svelte:window onblur={cancel} onkeydown={(e) => { if (e.key === 'Escape') cancel(); }} />
 
 <span class="music-control">
-  <IconButton
-    size="s" stretch color={confirming ? 'red' : play ? 'gold' : 'grey'}
-    pattern={play && !confirming ? 'stripes' : 'none'}
-    icon={confirming ? 'speaker-mute' : play ? 'play' : 'pause'}
-    {label} tooltip {busy} {disabled}
+  <Button
+    size="s" color={confirming ? 'red' : action ? 'grey' : play ? 'gold' : 'grey'}
+    {...action
+      ? { icon: 'music' as const, label: action, 'aria-label': label, title: label, 'aria-busy': busy }
+      : { label, stretch: true, tooltip: true, busy, pattern: play && !confirming ? 'stripes' as const : 'none' as const,
+          icon: confirming ? 'speaker-mute' as const : play ? 'play' as const : 'pause' as const }}
+    disabled={disabled || busy}
     aria-describedby={config.canEscalate ? description : undefined}
     data-testid="music-toggle"
     {...hold.handlers}
@@ -70,11 +77,11 @@
     onlostpointercapture={cancel}
     {@attach hold.attach}
   />
-  <span hidden id={description}>{S.intervalMusic.hold}</span>
+  <span hidden id={description}>{action ? 'Mantén premut 1,5 segons per silenciar la música sense acabar la pausa.' : S.intervalMusic.hold}</span>
   {#if confirming}
     <span class="silence" data-anim="music-silence">
-      <span><Icon name="speaker-mute" />{S.intervalMusic.silence}</span>
-      <progress aria-label={S.intervalMusic.silence} value={hold.progress} max="1"></progress>
+      <span><Icon name="speaker-mute" />{silenceLabel}</span>
+      <progress aria-label={silenceLabel} value={hold.progress} max="1"></progress>
     </span>
   {/if}
 </span>
@@ -88,6 +95,18 @@
       touch-action: manipulation;
       -webkit-touch-callout: none;
       user-select: none;
+    }
+    .music-control :global(.mini-button) {
+      --mini-pad: 4px;
+      --ds-drop: var(--music-drop);
+      width: 100%;
+      min-width: 0;
+      --mini-label: 14px;
+      --mini-gap: 4px;
+      --mini-icon: 16px;
+    }
+    @container (inline-size < 22rem) {
+      .music-control :global(.mini-button .icon) { display:none; }
     }
     .silence {
       pointer-events: none;

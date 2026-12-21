@@ -120,7 +120,7 @@ _Avoid_: Library (that's the logo library), bundle (that's a round's prizes), ca
 The playlist heard between rounds. The same playlist plays at the doors and at the end of the Game, each with its own volume.
 
 **Background music**:
-The quieter playlist ("Música de fons") that can take over from Break music or Spotify. The small player control switches the music while the presenters keep running the show. Play returns to the interrupted source. A Pause also uses this playlist. Its name in the prepared repertoire is `pausa`.
+The quieter playlist ("Música de fons") that can take over from Break music or Spotify. The small player control switches the music while the presenters keep running the show. Play returns to the interrupted source. A Pause starts with this playlist. Its name in the prepared repertoire is `pausa`.
 _Avoid_: Pause, Hold music
 _Compact label_: De fons
 
@@ -264,7 +264,7 @@ A state in which no new song lands by itself (the auto-advance stops) and the cu
 _Avoid_: Freeze, loop mode
 
 **Pause**:
-A pause in the show, started by holding the large Hold button ("Pausa"). It saves playback, prevents new landings and plays Background music. During play, a Check or a Celebration, the projector and phones show "Tornem de seguida". The Break countdown keeps running. Ending the Pause resumes what was playing.
+A pause in the show, started by holding the large Hold button ("Pausa"). It saves playback, prevents new landings and starts Background music. The presenters can choose Break music, Spotify or silence without ending the Pause. During play, a Check or a Celebration, the projector and phones show "Tornem de seguida". The Break countdown keeps running. Ending the Pause resumes what was playing.
 _Avoid_: Break, Background music (for the show action)
 
 **Silence all**:

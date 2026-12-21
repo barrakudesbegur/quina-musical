@@ -209,6 +209,15 @@ test('Pausa has one timed resume button in every console layout', async ({ page 
         await page.goto(relay.url + '/console/?demo=' + scene);
         await page.clock.runFor(250);
         await page.evaluate(() => document.fonts.ready);
+        if (scene === 'pause') {
+          const music = page.getByTestId('music-toggle');
+          await expect(music).toHaveText('Descans');
+          await expect(music).toHaveAccessibleName('Posa música del descans');
+          for (const id of ['interval-back', 'music-toggle', 'interval-skip']) {
+            const button = page.getByTestId(id);
+            expect((await button.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+          }
+        }
         const resume = page.getByRole('button', { name: 'Acaba la pausa' });
         await expect(resume, scene).toBeVisible();
         await expect(resume).toBeEnabled();

@@ -80,6 +80,8 @@ export interface EngineCore {
   readonly sets: Record<MusicSet, IntervalPlayer>;
   /** The doors (D366): the break playlist, on the doors' slider («Música d'entrada»). */
   readonly doorsPlayer: IntervalPlayer;
+  /** Separate from the suspended Break and its interrupted track under Background music. */
+  readonly pauseBreaks: IntervalPlayer;
   readonly throwPlayer: ThrowPlayer;
   readonly chimePlayer: ChimePlayer;
   readonly drumRoll: DrumRoll;
@@ -131,8 +133,9 @@ export function addTask(core: EngineCore, at: number, fn: () => void): void {
 }
 
 /** The player a set's music plays on now: the doors' while it plays the doors' break playlist. */
-export const playerOf = (core: EngineCore, set: MusicSet): IntervalPlayer => (set === 'breaks' && core.doorsPlayer.playing ? core.doorsPlayer : core.sets[set]);
-export const allSets = (core: EngineCore): IntervalPlayer[] => [...Object.values(core.sets), core.doorsPlayer];
+export const playerOf = (core: EngineCore, set: MusicSet): IntervalPlayer => set === 'breaks' && core.pauseBreaks.playing
+  ? core.pauseBreaks : set === 'breaks' && core.doorsPlayer.playing ? core.doorsPlayer : core.sets[set];
+export const allSets = (core: EngineCore): IntervalPlayer[] => [...Object.values(core.sets), core.doorsPlayer, core.pauseBreaks];
 /** The sets give way (to a Spin's build, Hold music, the Celebration's music). */
 export function stopSets(core: EngineCore, options: { at?: number; fadeSec?: number }): void {
   for (const player of allSets(core)) player.stop(options);
@@ -198,6 +201,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
     holdMusic,
     sets,
     doorsPlayer,
+    pauseBreaks: setPlayer('breaks', graph.vol.pauseBreaks),
     throwPlayer,
     chimePlayer,
     drumRoll,

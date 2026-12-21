@@ -157,9 +157,12 @@ export function apply(core: EngineCore, effect: Effect): void {
       return pausePlayback(core, effect.at, effect.fadeSec);
     case 'resumePlayback':
       return resumePlayback(core, effect);
-    case 'pausaMusic':
-      if (effect.on) return sets.pausa.start({ levelDb: effect.levelDb, gameId: machine(core).gameId, place: effect.place });
-      return sets.pausa.stop({ at: effect.at, fadeSec: effect.fadeSec });
+    case 'pausaMusic': {
+      const player = effect.set === 'breaks' ? core.pauseBreaks : sets.pausa;
+      if (effect.on) return player.start({ levelDb: effect.levelDb, gameId: machine(core).gameId, place: effect.place, run: effect.run });
+      if (machine(core).pause) return player.interrupt(effect);
+      return player.stop(effect);
+    }
     case 'pauseOverlay':
       return; // the page's ("Tornem de seguida"; with the stage mounted it shows it itself)
     case 'soundTest':

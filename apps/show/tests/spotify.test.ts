@@ -650,3 +650,45 @@ test('Local can cancel its pending Play but cannot interrupt a later Mac test or
   assert.equal(view().track, null);
   controller.shutdown();
 });
+
+test('a Pause owns Spotify eligibility even over silence, and silencing the player stops Spotify', async () => {
+  const { show, controller, view, act, receiver, route } = await fixture();
+  Object.assign(show, { silenceAsked: true });
+  controller.sync();
+  assert.equal(view().eligible, false);
+  const pause = { sinceMs: 42, music: 'pausa' };
+  show.pause = pause;
+  controller.sync();
+  assert.equal(view().eligible, true);
+  await act('play');
+  assert.equal(view().phase, 'live');
+  pause.music = 'silent';
+  controller.effect({ type: 'pausaMusic', on: false, set: 'pausa', at: 0, fadeSec: 0.3, levelDb: 0 });
+  assert.equal(route.gain, 0);
+  assert.equal(view().phase, 'local');
+  await new Promise(resolve => setTimeout(resolve, 550));
+  assert.ok(receiver.sent.includes('pause'));
+  assert.equal(view().eligible, true);
+  show.pause = null;
+  controller.sync();
+  assert.equal(view().eligible, false);
+});
+
+test('a silent show Pause has no local player to trim when Spotify pauses', async () => {
+  const { show, controller, sets, act } = await fixture();
+  const pause = { sinceMs: 42, music: 'silent' };
+  show.pause = pause;
+  const filler = {
+    playing: false,
+    start() { this.playing = true; },
+    stop() { this.playing = false; },
+  };
+  Object.assign(controller, { fallback: filler });
+  controller.sync();
+  await act('play');
+  await act('pause');
+  assert.equal(sets.level, 0);
+  assert.equal(filler.playing, true);
+  await act('local');
+  assert.equal(filler.playing, false);
+});

@@ -123,7 +123,7 @@ export function showContext(show: Show): ActivityShowContext {
  */
 function fingerprint(show: Show): string {
   return JSON.stringify([
-    show.scene, show.status, show.hold, show.pause?.since ?? null, show.suspense?.id ?? null, show.transition?.id ?? null, show.pending,
+    show.scene, show.status, show.hold, show.pause?.since ?? null, show.pause?.music, show.suspense?.id ?? null, show.transition?.id ?? null, show.pending,
     show.twoLevelHeld && [show.twoLevelHeld.button, show.twoLevelHeld.clientId], show.padOpen && [show.padOpen.pad, show.padOpen.clientId, show.padOpen.ready, show.padOpen.presses],
     show.padHeld && [show.padHeld.effect, show.padHeld.intensity], show.game, show.volumes, show.cardsInPlayText, show.claims.length, show.check?.info ?? null,
     show.checkAutoOn, show.checkParlem, show.sceneTalk, show.announce, show.chime?.id ?? null, show.throwSong && [show.throwSong.song, show.throwSong.playing], show.soundTest?.kind ?? null,
@@ -443,7 +443,7 @@ export class ActivityRecorder {
         what = { sound: 'intro', name: 'intro' };
         break;
       case 'pausaMusic':
-        if (e.on) what = { sound: 'pausa', name: 'pausa' };
+        if (e.on) what = { sound: 'pausa', name: e.set };
         break;
       default:
         break;

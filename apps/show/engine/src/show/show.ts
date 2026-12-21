@@ -67,6 +67,7 @@ import type {
   SongRef,
   SoundName,
   StandingInfo,
+  BreakSet,
   MusicSet,
   OutOfPlay,
   RoundRef,
@@ -599,12 +600,13 @@ export interface ResumePlaybackEffect {
 /** The Pausa set on its own player, in or out. */
 export type PausaMusicEffect = {
   type: 'pausaMusic';
+  set: BreakSet;
   at: number;
   fadeSec: number;
   levelDb: number;
 } & (
   /** On: `place` is where it starts in the Game's order of Pausa's set (as IntervalMusicEffect's). */
-  | { on: true; place: number }
+  | { on: true; place: number; run: number }
   | { on: false }
 );
 /** Every volume slider (D139, percent; vocabulary.ts volumeDb), gliding to its new level. */
@@ -1039,7 +1041,7 @@ export class Show {
    * and closing use one cursor. Older journals' separate ordered closing entries do not advance the shuffle. */
   musicNext: Partial<Record<MusicSet, number>> = {};
   /** Pausa, and when it started (audio clock). */
-  pause: { sinceMs: number; since: number } | null = null;
+  pause: { sinceMs: number; since: number; music: BreakSet | 'silent' } | null = null;
   /** The Pausa set's track playing, while Pausa is on. */
   pausaNow: IntervalTrackInfo | null = null;
   /** A throw song (D138, D151): which, where it plays from, since `startedAt` (audio clock) while playing. */
@@ -1430,7 +1432,9 @@ export class Show {
         break;
       case 'intervalSet':
         // Music only. A stale press must not interrupt a sound test or start a second playlist under a throw.
-        if (this.soundTest || this.throwSong?.playing) this.reject(reqId, c.cmd, 'busy');
+        if (this.pause) this.changePauseMusic(c.set);
+        else if (c.set === 'silent') this.reject(reqId, c.cmd, 'wrongScene');
+        else if (this.soundTest || this.throwSong?.playing) this.reject(reqId, c.cmd, 'busy');
         else this.playIntervalMusic(c.set === 'breaks' && this.scene === 'after' ? 'end' : c.set);
         break;
       case 'intervalEnd':
@@ -1438,13 +1442,13 @@ export class Show {
         break;
       case 'intervalSkip':
         // The scene rules let it through only while a set plays; the runtime picks the downbeat.
-        this.out.push({ type: 'intervalSkip', set: this.pause ? 'pausa' : this.bedSet });
+        this.out.push({ type: 'intervalSkip', set: this.pause && this.pause.music !== 'silent' ? this.pause.music : this.bedSet });
         return this.flush(); // the state changes when the next track takes over (intervalTrack)
       case 'intervalBack': {
         // The same, back: only to a track the set played before this one in its run (the runtime's report says so).
         const playing = this.pause ? this.pausaNow : this.bed === 'interval' ? this.intervalNow : null;
         if (!playing?.previous) this.reject(reqId, 'intervalBack', 'invalid', 'no track played before this one');
-        else this.out.push({ type: 'intervalBack', set: this.pause ? 'pausa' : this.bedSet });
+        else this.out.push({ type: 'intervalBack', set: this.pause && this.pause.music !== 'silent' ? this.pause.music : this.bedSet });
         return this.flush();
       }
       case 'throw':
@@ -2313,6 +2317,8 @@ export class Show {
     this.volumesSet = true;
     this.volumesMovedAt = this.env.now();
     this.pushVolumes();
+    if (key === 'songsParlem' && this.pause?.music === 'pausa')
+      this.out.push({ type: 'setLevel', set: 'pausa', db: this.setLevelDb('pausa'), seconds: INTERVAL.volumeGlideSec });
     // The song under Parlem follows its slider at once.
     if (key === 'songsParlem' && !this.pause && this.checkParlem) this.out.push({ type: 'checkTalk', db: this.parlemDb(), seconds: INTERVAL.volumeGlideSec });
     if (key === 'songsParlem' && !this.pause && this.status === 'hold' && this.hold?.ducked && this.current && !this.holdMusic) {
@@ -3510,7 +3516,7 @@ export class Show {
     return {
       scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.introAfterBreak(), introAfterDoors: this.introAfterDoors(), paused: this.pause != null,
       ...(this.soundTest ? { soundTest: true } : {}),
-      intervalMusic: this.pause != null || this.bed === 'interval',
+      intervalMusic: this.pause ? this.pause.music !== 'silent' : this.bed === 'interval',
       lastRound: this.isLastRound(),
     };
   }
@@ -4703,7 +4709,10 @@ export class Show {
    */
   intervalTrack(track: Omit<IntervalTrackInfo, 'sinceMs'> & { previous: boolean; place: number }, at = this.env.now(), set: MusicSet = this.bedSet): Effect[] {
     const info = { title: track.title, artist: track.artist, index: track.index, count: track.count, cover: track.cover, sinceMs: Math.round(this.env.toEpochMs(at)), previous: track.previous };
-    if (set === 'pausa' && this.pause) this.pausaNow = info;
+    if (this.pause) {
+      if (set !== this.pause.music) return this.flush();
+      this.pausaNow = info;
+    }
     else if (this.bed === 'interval' && this.bedSet === set) this.intervalNow = info;
     else return this.flush();
     // Further along the set's order than any track before it (not one «back» went to): the order goes on after it, in
@@ -5098,13 +5107,36 @@ export class Show {
       t.offsetSec += Math.max(0, now - t.startedAt);
       t.sinceMs = this.env.nowMs();
     }
-    this.pause = { sinceMs: this.env.nowMs(), since: now };
+    this.pause = { sinceMs: this.env.nowMs(), since: now, music: 'pausa' };
     // A break playing Pausa's set (D228): its track plays on as Pausa's, with no new report to name it.
     this.pausaNow = this.bed === 'interval' && this.bedSet === 'pausa' ? this.intervalNow : null;
     this.out.push({ type: 'pausePlayback', at: now, fadeSec: PAUSA.fadeOutSec });
-    // D128: "the Pausa music plays low, as if in Parlem": the set's level under the Parlem duck (the songsParlem slider).
-    this.out.push({ type: 'pausaMusic', on: true, at: now, fadeSec: PAUSA.musicFadeInSec, levelDb: INTERVAL.volumeDb + this.parlemDb(), place: this.musicPlace('pausa') });
+    this.startPauseMusic('pausa');
     this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
+  }
+
+  private startPauseMusic(set: BreakSet) {
+    // Background music stays at speech level. Break music has its own full-level channel.
+    const levelDb = INTERVAL.volumeDb + (set === 'pausa' ? this.parlemDb() : 0);
+    const shared = this.bed === 'interval' && this.bedSet === 'pausa' && set === 'pausa';
+    this.out.push({
+      type: 'pausaMusic', on: true, set, at: this.env.now(), fadeSec: PAUSA.musicFadeInSec,
+      levelDb, place: this.musicPlace(set), run: shared ? this.sceneSinceMs : this.pause!.sinceMs,
+    });
+  }
+
+  private stopPauseMusic(set: BreakSet, at: number) {
+    this.out.push({ type: 'pausaMusic', on: false, set, at, fadeSec: PAUSA.musicFadeOutSec, levelDb: INTERVAL.volumeDb });
+  }
+
+  private changePauseMusic(music: BreakSet | 'silent') {
+    const pause = this.pause!;
+    if (pause.music === music && music !== 'silent') return;
+    // A second silence can be a request to stop Spotify over an already silent local player.
+    this.stopPauseMusic(pause.music === 'silent' ? 'pausa' : pause.music, this.env.now());
+    pause.music = music;
+    this.pausaNow = null;
+    if (music !== 'silent') this.startPauseMusic(music);
   }
 
   /** "Tornem de seguida" on the projector and phones: only during a round, a Check or a Celebration (D135). */
@@ -5129,7 +5161,9 @@ export class Show {
       return this.next(null);
     }
     // A break playing Pausa's set (D228): the track Pausa reported plays on as the break's.
-    if (this.bed === 'interval' && this.bedSet === 'pausa') this.intervalNow = this.pausaNow;
+    const shared = this.bed === 'interval' && this.bedSet === 'pausa';
+    if (shared && pause.music === 'pausa') this.intervalNow = this.pausaNow;
+    if (!forNext && shared && pause.music !== 'pausa') this.startPauseMusic('pausa');
     this.pause = null;
     this.pausaNow = null;
     const now = this.env.now();
@@ -5151,16 +5185,14 @@ export class Show {
       this.current = null;
       this.loop = null;
       this.holdMusic = false;
-      this.bed = 'pausa';
+      this.bed = pause.music === 'silent' ? null : 'pausa';
       if (this.throwSong) this.endThrow(0);
       return;
     }
     // A show Pause over Background music leaves the same quiet track playing. Respect any mixer edits.
-    if (this.bed === 'interval' && this.bedSet === 'pausa') {
+    if (shared && pause.music === 'pausa') {
       this.out.push({ type: 'setLevel', set: 'pausa', db: this.setLevelDb(), seconds: PAUSA.fadeInSec });
-    } else {
-      this.out.push({ type: 'pausaMusic', on: false, at, fadeSec: PAUSA.musicFadeOutSec, levelDb: INTERVAL.volumeDb });
-    }
+    } else if (pause.music !== 'silent') this.stopPauseMusic(pause.music, at);
     this.out.push({ type: 'resumePlayback', at, fadeSec: PAUSA.fadeInSec, song: cur ? { songId: cur.songId, offset: cur.offset, rate: cur.rate } : null, discard: false, setsLevelDb: this.setLevelDb() });
     const t = this.throwSong;
     if (t?.playing) {
@@ -5224,10 +5256,10 @@ export class Show {
   /** Panic or the end of the Game during Pausa: it ends with nothing saved to resume. */
   dropPause() {
     if (!this.pause) return;
+    if (this.pause.music !== 'silent') this.stopPauseMusic(this.pause.music, this.env.now());
     this.pause = null;
     this.pausaNow = null;
     this.out.push({ type: 'pauseOverlay', on: false });
-    this.out.push({ type: 'pausaMusic', on: false, at: this.env.now(), fadeSec: 0.3, levelDb: INTERVAL.volumeDb });
     this.out.push({ type: 'resumePlayback', at: this.env.now(), fadeSec: 0, song: null, discard: true, setsLevelDb: this.setLevelDb() });
   }
 
@@ -5987,7 +6019,7 @@ export class Show {
       landings: this.landings.slice(-10).map((l) => ({ ...this.songRef(l.songId), position: l.position, atMs: l.atMs, undone: l.undone })),
       history: this.history.slice(-8).map(({ recipe, family, exit, songId, hookId, phase }) => ({ recipe, family, exit, songId, hookId, phase })),
       scene: this.scene,
-      pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay() } : null,
+      pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay(), music: this.pause.music } : null,
       shuffle: this.shuffle ? { round: this.shuffle.round, startAtMs: this.env.toEpochMs(this.shuffle.startAt), endAtMs: this.env.toEpochMs(this.shuffle.endAt), songIds: [...this.queue].sort((a, b) => a - b) } : null,
       intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.introAfterBreak(), ...(this.introAfterDoors() ? { afterDoors: true } : {}) } : null,
       claims: this.claims.map(copyClaim),
@@ -6000,10 +6032,11 @@ export class Show {
       winners: this.winners.map((w) => ({ ...w })),
       winnerBook: { gameId: this.gameId, ...(this.winnerBook ? structuredClone(this.winnerBook) : { version: 0, manual: [], removed: {} }) },
       resume: this.resumeToken(),
-      ...(this.scene === 'before' || this.scene === 'interval' || this.scene === 'after'
-        ? { musicStopped: this.silenceAsked && !this.pause && !this.soundTest && !this.throwSong?.playing } : {}),
+      ...(this.pause ? { musicStopped: this.pause.music === 'silent' }
+        : this.scene === 'before' || this.scene === 'interval' || this.scene === 'after'
+        ? { musicStopped: this.silenceAsked && !this.soundTest && !this.throwSong?.playing } : {}),
       intervalMusic: this.pause
-        ? { set: 'pausa', track: this.pausaNow ? { ...this.pausaNow } : null }
+        ? this.pause.music === 'silent' ? null : { set: this.pause.music, track: this.pausaNow ? { ...this.pausaNow } : null }
         : this.bed === 'interval' ? { set: this.bedSet, track: this.intervalNow ? { ...this.intervalNow } : null } : null,
       celebrationChoice: this.celebrationChoice,
       lastRound: this.isLastRound(),

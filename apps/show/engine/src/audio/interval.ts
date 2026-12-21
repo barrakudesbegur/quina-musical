@@ -205,7 +205,7 @@ export class IntervalPlayer {
     const saved = this.interrupted;
     this.interrupted = null;
     if (saved && !from && run !== null && saved.run === run && gameId === this.gameId) {
-      return this.resume(saved, { levelDb, fadeSec: INTERVAL.fadeInSec });
+      return this.resume(saved, { levelDb, fadeSec: INTERVAL.fadeInSec, place });
     }
     this.active = true;
     this.skipWanted = false;
@@ -306,7 +306,7 @@ export class IntervalPlayer {
   }
 
   /** After Pausa: the saved track plays on from where it was, fading in from `at` (D135); handovers go on from it. */
-  resume(saved: SuspendedInterval, { at = this.ctx.currentTime, fadeSec = 1.5, levelDb = INTERVAL.volumeDb }: { at?: number; fadeSec?: number; levelDb?: number } = {}): void {
+  resume(saved: SuspendedInterval, { at = this.ctx.currentTime, fadeSec = 1.5, levelDb = INTERVAL.volumeDb, place = 0 }: { at?: number; fadeSec?: number; levelDb?: number; place?: number } = {}): void {
     if (this.active) this.stop({ fadeSec: 0.3 });
     this.active = true;
     this.skipWanted = false;
@@ -323,7 +323,8 @@ export class IntervalPlayer {
     voice.fader.gain.setValueAtTime(0, when);
     voice.fader.gain.linearRampToValueAtTime(1, when + Math.max(0.05, fadeSec));
     this.current = voice;
-    this.cursor = saved.cursor + 1;
+    // A Pause may have played more of the shared playlist on its own channel.
+    this.cursor = Math.max(saved.cursor + 1, place);
     // Finish delivering the command's loading snapshot before publishing the resumed track.
     // A second command (including Panic) may already have stopped this voice.
     queueMicrotask(() => {
