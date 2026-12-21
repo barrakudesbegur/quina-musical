@@ -12,15 +12,15 @@ import { NODE_GRAPH, SR, channelsOf, rmsOf } from '../support/node-audio.ts';
 function fixture() {
   const ctx = new OfflineAudioContext(2, SR * 13, SR);
   const graph = new AudioGraph(ctx, NODE_GRAPH);
-  const starts: [string, number][] = [];
+  const starts: [string, number, boolean][] = [];
   const player = (set: string) => ({
-    start({ levelDb }: { levelDb: number }) { starts.push([set, levelDb]); },
+    start({ levelDb, audition }: { levelDb: number; audition: boolean }) { starts.push([set, levelDb, audition]); },
     stop() {},
   });
   const clip = ctx.createBuffer(1, SR * 3, SR);
   clip.copyToChannel(Float32Array.from({ length: clip.length }, (_, i) => 0.1 * Math.sin(i / 12)), 0);
   const core = {
-    ctx, graph, rt: { tasks: [] }, doorsPlayer: player('doors'), sets: { pausa: player('pausa'), breaks: player('breaks') },
+    ctx, graph, rt: { tasks: [] }, doorsPlayer: player('doors'), sets: { pausa: player('pausa'), breaks: player('breaks'), end: player('end') },
     soundCheck: null, lastVolumes: VOLUME_DEFAULTS, lastAutoSounds: AUTO_SOUNDS_DEFAULT,
     testSnippets: { gains: new Map(), async loadIndex() {}, async get() { return clip; } },
   } as unknown as EngineCore;
@@ -102,7 +102,8 @@ test('playlist players add no hidden cuts to the mixer gains', () => {
   select('doors');
   select('breaks');
   select('pausa');
-  assert.deepEqual(starts, [['doors', INTERVAL.volumeDb], ['breaks', INTERVAL.volumeDb], ['pausa', 0]]);
+  select('end');
+  assert.deepEqual(starts, ['doors', 'breaks', 'pausa', 'end'].map(set => [set, INTERVAL.volumeDb, true]));
 });
 
 test('the private drum runs a complete spin with changing tick speed', () => {

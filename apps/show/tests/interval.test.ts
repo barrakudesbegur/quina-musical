@@ -262,6 +262,26 @@ test('a skip hands over on the playing track’s next downbeat; a start takes ov
   assertSound(silence, now, { fromSilence: true });
 });
 
+test('playlist previews enter on a later downbeat and crossfade with no echo or gap', () => {
+  const song = track('song', 120, { endSec: 120, fadeStartSec: 110 });
+  const out = trackGrid(song, 0, 40);
+  const request = { kind: 'audition', incoming: song, out, now: 9.5, at: 10, style: 'swell' } as const;
+  const h = planHandover(request);
+  assert.ok(h.incoming.offsetSec > 35 && h.incoming.offsetSec < 40);
+  assert.ok(song.downbeats.includes(h.incoming.offsetSec));
+  assert.equal(h.incoming.startAt, 10);
+  assert.equal(h.echo, null);
+  for (let t = h.incoming.startAt; t < h.at; t += 0.005) {
+    const power = valueAt(h.automation, 'in.gain', t, 0) ** 2 + valueAt(h.automation, 'out.gain', t, 1) ** 2;
+    assert.ok(Math.abs(1 - power) < 0.01);
+  }
+  const short = track('short', 100, { endSec: 12, fadeStartSec: 8 });
+  short.downbeats = [];
+  const first = planHandover({ ...request, incoming: short, out: null });
+  assert.ok(first.incoming.offsetSec > 1 && first.incoming.offsetSec < 4);
+  assert.equal(valueAt(first.automation, 'in.gain', first.at, 0), 1);
+});
+
 test('handovers fuzz: random tracks, tempos, styles and moments always land on the one without a gap', () => {
   let seed = 7;
   const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);

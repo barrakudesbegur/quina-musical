@@ -991,6 +991,9 @@ export const FLOW = Object.freeze({
 export const INTERVAL = Object.freeze({
   /** Normalized tracks start at unity. The mixer fader carries the playlist level. */
   volumeDb: 0,
+  /** Prova de so only: compare settled music at the channel level, without the live DJ effects. */
+  auditionSec: 10,
+  auditionFadeSec: 0.35,
   /** A volume change glides over this long. */
   volumeGlideSec: 0.3,
   /** From silence (nothing playing before it), the first track fades in over this long. */
