@@ -70,6 +70,9 @@ enum BundlePaths {
     return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/\(name)", isDirectory: true)
   }
   static func fixtures(code: URL?) -> URL? { code?.appendingPathComponent("apps/mac/fixtures", isDirectory: true) }
+  static var isLocalBuild: Bool { Bundle.main.object(forInfoDictionaryKey: "QuinaVariant") as? String == "dev" }
+  static var isDevelopment: Bool { isLocalBuild || isVerifyBuild }
+
   /// The verify variant (Info.plist QuinaVariant, tools/bundle.ts): verify runs' own flags and test hooks.
   static var isVerifyBuild: Bool { Bundle.main.object(forInfoDictionaryKey: "QuinaVariant") as? String == "verify" }
 }
