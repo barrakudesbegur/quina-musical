@@ -42,11 +42,11 @@ test('Premis aligns the final hamper item and thanks the same sponsors as the in
     await page.goto(relay.url + '/console/?demo=openingIntro');
     await page.getByRole('tab', { name: 'Gràcies' }).click();
     const names = page.getByTestId('round-prizes').locator('.sponsor-names li');
-    await expect(names).toHaveCount(21);
+    await expect(names).toHaveCount(20);
     await expect(names.filter({ hasText: 'Ivan Gastronomic' })).toHaveCount(1);
     await expect(names.filter({ hasText: 'Ricard Cuadrado' })).toHaveCount(1);
     await page.getByRole('tab', { name: 'Premis' }).click();
-    await expect(names).toHaveText(['Croack', 'VillasBegur']);
+    await expect(names).toHaveText(['VillasBegur']);
   } finally {
     await relay.stop();
   }

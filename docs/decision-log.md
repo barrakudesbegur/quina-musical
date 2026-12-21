@@ -3692,3 +3692,10 @@ Use a 1.55-second buildup with three paired heartbeats before either outcome. Ch
 Pressing A during the heartbeat resolves that song immediately. A separate press advances or gives the verdict. The correct sound and hook confirm a regular hit. Both outcomes have identical heartbeats until resolution. A miss plays the red buzzer with the song. An unplayed song bends after 2 seconds and continues with the original broken-tape filter, including on loop and after Pausa. In Desgraciat the losing song has played and sounds clean. A failed check that returns to the round keeps the short failure fanfare, followed by Directed by Robert B. Weide. The longer Mario Kart track remains in the media library outside the active selection.
 
 An outgoing round song stays quiet during a verdict. Its gain carries over to its fade and reverb so neither swells as the check ends. Discarding a card can still restore the round song.
+
+### D661 · «Val de N €» for every voucher, and Croack's prize · 2026-12-21 · Active
+
+Croack gives a «Val de 100 €». It joins Quina 1, where Croack was already thanked, right after the headline prize. Croack is now a prize donor and leaves the financial thanks.
+
+«15 € de descompte» and «Val de 15 €» mean the same. Every euro discount is titled «Val de N €» (Can Ribas, Nèpoca, La Petite, Abril). Begur Jewellery's «20 % de descompte en tallers» stays, as it is a percentage.
+By the user, 21 Dec. Amends D647. The Quina and the position are the session's reading. See data/editions/2026.plan.json and packages/ui/edition-thanks.ts.

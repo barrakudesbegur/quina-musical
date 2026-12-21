@@ -24,8 +24,8 @@ It writes `temp/print-<year>/logos-colaboradors-A4.pdf`, its 60 dpi previews in 
 
 - **A business that sent us its logo this year:** that file, as they sent it. The other organizers asked for this
   (the user, 10 Dec: "use the original logos as they sent them to us").
-  - `<year>.json`'s `sent` names each business's file in the organizers' Drive folder: for 2026, «Logos 3», the source
-    `drive3`.
+  - `<year>.json`'s `sent` names each business's file in the organizers' Drive folder: for 2026, «Logos 4» of 21 Dec, the source
+    `drive6`.
   - **On a white ground** (white, off-white, light-grey paper, or already transparent): only that ground goes, the
     logos tool's plain way. The edges and the holes in letters go; nothing is cropped, recoloured or erased. So
     off-white paper doesn't print as a faint box.
