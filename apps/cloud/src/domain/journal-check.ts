@@ -39,6 +39,7 @@ const scene: FieldCheck = (value) => (isShowScene(value) ? null : 'a scene name'
 const volumes: FieldCheck = (value) => {
   if (!isRecord(value)) return 'an object of percents';
   for (const [key, percent] of Object.entries(value)) {
+    if (key === 'scale' && percent !== 'unity') return 'a known volume scale';
     if (isVolumeKey(key) && !(typeof percent === 'number' && Number.isFinite(percent) && percent >= 0 && percent <= VOLUME_MAX[key])) return `a percent from 0 to ${VOLUME_MAX[key]} for ${key}`;
   }
   return null;

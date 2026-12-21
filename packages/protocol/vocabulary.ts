@@ -281,11 +281,11 @@ export function autoSoundsOf(settings: SoundSettings): AutoSounds {
 
 /**
  * The sound test's kinds (D229): one per volume slider that has a sound of its own, played in turn at that slider's
- * level so the tech sets the PA on the day. `master` scales them all and `doors` has no test of its own (the doors play
- * the break playlist, D366), so neither is a kind; `holdMusic` has no sound since the chiptune went (D366).
+ * level so the tech sets the PA on the day. `master` scales them all and has no sound of its own;
+ * `doors` plays Break music through the entrance slider (D366); `holdMusic` has no sound since the chiptune went (D366).
  */
 export const SOUND_TEST_KINDS = [
-  'songs', 'songsParlem', 'djFx', 'padFx', 'ticks', 'check', 'win', 'fail', 'finalLap', 'intros', 'breaks',
+  'songs', 'songsParlem', 'djFx', 'padFx', 'ticks', 'check', 'win', 'fail', 'finalLap', 'doors', 'intros', 'breaks',
   'pausa', 'throws', 'end', 'chime',
 ] as const satisfies readonly VolumeKey[];
 export type SoundTestKind = (typeof SOUND_TEST_KINDS)[number];
@@ -303,9 +303,8 @@ export const THROW_SONGS = ['throw', 'storm'] as const;
 export type ThrowSong = (typeof THROW_SONGS)[number];
 
 /**
- * The volume sliders (D130, D139), each a percent from 0 to its VOLUME_MAX (`setVolume`). 100% is the level the
- * engine is tuned to for that sound, so a fresh Game sounds as before; above 100% is louder, with the room the engine
- * keeps inside (D157: it plays the whole show lower, by its headroom trim, so the limiter stays clean). `songsParlem`
+ * The console edits gain in dB. The protocol keeps the original quadratic fader travel, with 100 at unity
+ * and the current mixer limited to +6 dB. Saved mixes identify the scale so old scene trims can be applied once. `songsParlem`
  * is the song under Parlem as a share of its full level (its default is the Parlem duck). `master` scales everything. `djFx`: the DJ moves' risers, impacts and
  * whooshes; `padFx`: the presenters' effects pad; `check`: the Check's revealed songs (✓, and ✗ through the broken tape); `win`: the Clear
  * fanfare, the victory track and the Winning song (played on, its Repeat); `fail`: the Failure fanfare and the error Hold music;
@@ -350,9 +349,9 @@ export function knownVolumes(volumes: Readonly<Record<string, unknown>>): Partia
   return out;
 }
 
-/** Every slider's starting percent. `songsParlem` is today's Parlem duck (−14 dB) on the curve below; `throws` (the
- * throws and the corn-seed storm, one slider: D159) starts noticeably louder than the songs, about +5.85 dB (D158, by ear). */
-export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze({
+// Unmarked plans and journals used per-channel trims. Keep the old defaults for partial records and
+// the cloud's historical factory-mix check. Never rewrite a journal just to change scales.
+export const LEGACY_VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze({
   master: 100, songs: 100, songsParlem: 45, djFx: 100, padFx: 100, ticks: 100, check: 100, holdMusic: 100, win: 100,
   fail: 100, finalLap: 100, intros: 100, breaks: 100, pausa: 100, throws: 140, doors: 100, end: 100, chime: 100,
 });
@@ -373,7 +372,7 @@ export type TwoLevelButton = (typeof TWO_LEVEL_BUTTONS)[number];
 export const CONSOLE_PADS = ['claim', 'finale'] as const;
 export type ConsolePad = (typeof CONSOLE_PADS)[number];
 
-/** Each slider's highest percent (D157: every one to about 150%, +7 dB; the engine's headroom keeps it clean). */
+/** Wire limit for old commands, journals and plans. Playback has a separate, lower ceiling. */
 export const VOLUME_MAX: Readonly<Volumes> = Object.freeze(
   Object.fromEntries(VOLUME_KEYS.map((key) => [key, 150])) as Volumes,
 );
@@ -383,3 +382,46 @@ export const VOLUME_MAX: Readonly<Volumes> = Object.freeze(
  * 25% −24 dB, 10% −40 dB, 119% +3 dB, 140% +5.85 dB, 150% +7 dB; 0% is silence (−Infinity).
  */
 export const volumeDb = (percent: number): number => (percent <= 0 ? -Infinity : 40 * Math.log10(percent / 100));
+
+/** Inverse of volumeDb, including a true zero for silence. */
+export const volumePercent = (db: number): number => 100 * 10 ** (db / 40);
+
+export const FADER_MAX_DB = 6;
+export const FADER_MAX_PERCENT = volumePercent(FADER_MAX_DB);
+
+export type SavedVolumes = Partial<Volumes> & { scale?: 'unity' };
+
+/** Per-channel scaling of pre-unity controls, in the protocol's quadratic travel.
+ * Also used by the console when connected to an older Mac. */
+export function legacyVolumeRatio(key: VolumeKey, parlem = LEGACY_VOLUME_DEFAULTS.songsParlem): number {
+  switch (key) {
+    case 'doors':
+    case 'breaks':
+    case 'end':
+    case 'ticks':
+    case 'win': return 10 ** (-6 / 40);
+    case 'pausa': return 10 ** (-6 / 40) * parlem / 100;
+    case 'intros': return 10 ** (-14 / 40);
+    case 'check': return 10 ** (-2 / 40);
+    default: return 1;
+  }
+}
+
+function applyLevels(levels: Volumes, legacy: boolean): Volumes {
+  // Convert the legacy mix before capping, since its background gain used the original Parlem value.
+  const parlem = levels.songsParlem;
+  for (const key of VOLUME_KEYS) {
+    const ratio = legacy ? legacyVolumeRatio(key, parlem) : 1;
+    levels[key] = Math.min(FADER_MAX_PERCENT, levels[key] * ratio);
+  }
+  return levels;
+}
+
+export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze(applyLevels({ ...LEGACY_VOLUME_DEFAULTS }, true));
+
+/** Normalize once on read. New edits keep the original gain without reapplying scene trims. */
+export function unityVolumes(saved: SavedVolumes): Volumes {
+  const values = knownVolumes(saved);
+  const legacy = saved.scale !== 'unity';
+  return applyLevels({ ...(legacy ? LEGACY_VOLUME_DEFAULTS : VOLUME_DEFAULTS), ...values }, legacy);
+}

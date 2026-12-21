@@ -151,6 +151,74 @@ async function reportOf(ctx: FakeAudioContext, player: IntervalPlayer, reports: 
   return r;
 }
 
+test('sound check rotates excerpts without reporting tracks, then a live playlist starts normally', async t => {
+  const { restore } = serveSet();
+  t.after(restore);
+  const ctx = new FakeAudioContext(SR);
+  const { player, reports } = playerRig(ctx, 'end');
+  const advance = async (seconds: number) => {
+    const until = ctx.currentTime + seconds;
+    while (ctx.currentTime < until) {
+      ctx.currentTime += 0.025;
+      player.tick();
+      await settle();
+    }
+  };
+
+  player.start({ gameId: 'test', place: 0, audition: true });
+  await advance(1);
+  const first = player.title;
+  assert.ok(first);
+  await advance(8);
+  assert.equal(player.title, first, 'more time to listen than a short song hook');
+  await advance(2);
+  assert.ok(player.title && player.title !== first);
+  const second = player.title;
+  await advance(10);
+  assert.ok(player.title && player.title !== second && player.title !== first);
+  assert.equal(reports.length, 0);
+  const excerpt = player.suspend({ fadeSec: 0.03 });
+  assert.ok(excerpt && excerpt.posSec > 20 && excerpt.posSec < 23, 'third song also starts inside the recording');
+
+  player.start({ gameId: 'live', place: 0, run: 1 });
+  await advance(12);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].place, 0);
+  const live = player.suspend({ fadeSec: 0.03 });
+  assert.ok(live && Math.abs(live.posSec - 12) < 0.4, 'normal playback starts at the intro and keeps going');
+});
+
+test('a failed audition download cannot skip the live opener, even if it settles after Stop', async t => {
+  const { restore } = serveSet();
+  t.after(restore);
+  const serve = globalThis.fetch;
+  for (const late of [false, true]) {
+    const ctx = new FakeAudioContext(SR);
+    const { player, reports } = playerRig(ctx);
+    await player.prepare();
+    let fail!: () => void;
+    const pending = new Promise<Response>(resolve => { fail = () => resolve(new Response(null, { status: 503 })); });
+    let requests = 0;
+    globalThis.fetch = async input => {
+      if (String(input).startsWith('/intervalaudio/') && ++requests === 1) return pending;
+      return serve(input);
+    };
+    const start = { gameId: 'same-order', place: 0 };
+    player.start({ ...start, audition: true });
+    await settle();
+    assert.equal(requests, 1);
+    if (!late) {
+      fail();
+      await settle();
+    }
+    player.stop();
+    player.start(start);
+    await settle();
+    if (late) fail();
+    assert.equal((await reportOf(ctx, player, reports, 1)).place, 0);
+  }
+});
+
 test("7 Dec 2026: one order over the doors, every Break and closing: no track plays again until every other has, the next pass never opens with the one that just ended, and a restarted engine goes on from the journaled place", async (t) => {
   // The user: "the descans shuffle should be kept during intervals, so the same song doesnt play again until all other
   // played, among all breaks."

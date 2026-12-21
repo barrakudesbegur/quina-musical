@@ -118,7 +118,9 @@ export class IntervalPlayer {
   private ready: Promise<void> | null = null;
   private readonly buffers = new Map<string, Promise<AudioBuffer>>();
   private readonly decoded = new Map<string, AudioBuffer>();
-  private readonly failed = new Set<string>();
+  private readonly liveFailures = new Set<string>();
+  private audition: { failed: Set<string> } | null = null;
+  private get failed() { return this.audition?.failed ?? this.liveFailures; }
   private gameId = '';
   private seed = 0;
   /** Tracks started in this Game (the next one is trackAt(cursor)). */
@@ -190,9 +192,11 @@ export class IntervalPlayer {
    * its downbeat); without it the first track fades in. `run`: the run it plays in; the same run again goes on from the
    * tracks it played, from the track it left (none: a run of its own). Another run starts at `place` in the Game's order:
    * one past the furthest track of the set that came in this Game, as the machine keeps it. Already playing: only the
-   * level changes.
+   * level changes. An audition plays short excerpts without reporting progress to the Game.
    */
-  start({ levelDb = INTERVAL.volumeDb, gameId = '', from = null, run = null, place }: { levelDb?: number; gameId?: string; from?: Handoff | null; run?: number | null; place: number }): void {
+  start({ levelDb = INTERVAL.volumeDb, gameId = '', from = null, run = null, place, audition = false }: {
+    levelDb?: number; gameId?: string; from?: Handoff | null; run?: number | null; place: number; audition?: boolean;
+  }): void {
     if (this.active) {
       this.setVolume(levelDb);
       if (from) this.releaseBed(from, INTERVAL.fadeInSec);
@@ -213,6 +217,7 @@ export class IntervalPlayer {
       this.cursor = Math.max(0, Math.floor(place));
     }
     this.run = run;
+    this.audition = audition ? { failed: new Set() } : null;
     const now = this.ctx.currentTime;
     this.level.gain.cancelScheduledValues(now);
     this.level.gain.setValueAtTime(dbToGain(levelDb), now);
@@ -268,8 +273,12 @@ export class IntervalPlayer {
     this.current = null;
     this.pending = null;
     for (const voice of new Set(voices)) this.fadeOut(voice, t, fadeSec);
-    // Until the next Interval only its first track stays decoded, so it starts at once.
-    this.keepDecoded();
+    if (this.audition) {
+      // The live order may need the same track. Never reuse an outstanding audition request.
+      this.audition = null;
+      this.buffers.clear();
+      this.decoded.clear();
+    } else this.keepDecoded();
   }
 
   /** A second request (for example from the watchdog) preserves the original interruption. */
@@ -343,7 +352,8 @@ export class IntervalPlayer {
       this.pending = null;
       this.current = p.incoming;
       if (p.outgoing) this.retire(p.outgoing, p.handover.releaseAt);
-      this.announce(p.incoming, p.handover.at);
+      // Auditions never name a track or advance the Game's playlist cursor.
+      if (!this.audition) this.announce(p.incoming, p.handover.at);
       this.keepDecoded();
       return;
     }
@@ -355,6 +365,13 @@ export class IntervalPlayer {
     const buffer = this.decoded.get(next.track.slug);
     if (!buffer) {
       void this.load(next.track).catch(() => {});
+      return;
+    }
+    if (this.audition) {
+      // Continue the current recording if the next one is slow to decode.
+      const remaining = cur.track.edges.endSec - cur.offsetSec;
+      const at = cur.startAt + Math.min(INTERVAL.auditionSec, remaining * 0.75);
+      if (now >= at - INTERVAL.skipLeadSec) this.commit('audition', now, next.track, next.cursor, buffer, cur, at);
       return;
     }
     if (this.skipWanted) {
@@ -407,14 +424,14 @@ export class IntervalPlayer {
       try {
         const buffer = await this.load(next.track);
         if (generation !== this.generation) return;
-        return this.commit('start', this.ctx.currentTime, next.track, next.cursor, buffer, this.current);
+        return this.commit(this.audition ? 'audition' : 'start', this.ctx.currentTime, next.track, next.cursor, buffer, this.current);
       } catch (error) {
         console.warn('interval track', next.track.slug, error);
       }
     }
     // No playable track: the music handed over goes on as it is (the watchdog covers silence).
     if (generation !== this.generation) return;
-    if (!this.current) this.active = false;
+    if (!this.current) this.stop();
     console.warn('interval: no playable track');
   }
 
@@ -443,7 +460,7 @@ export class IntervalPlayer {
 
   // ---------------------------------------------------------------------------------------------- a handover
   private commit(kind: HandoverKind, now: number, track: IntervalTrack, cursor: number, buffer: AudioBuffer, outgoing: Voice | null, at?: number): void {
-    const style: EntryStyle = this.styleTurn++ % 2 ? 'filter' : 'swell';
+    const style: EntryStyle = kind !== 'audition' && this.styleTurn++ % 2 ? 'filter' : 'swell';
     const handover = planHandover({ kind, now, out: outgoing ? outgoing.grid ?? NO_GRID : null, incoming: track, style, at });
     const incoming = this.trackVoice(track, cursor, buffer, handover.incoming.startAt, handover.incoming.offsetSec);
     this.automate(handover.automation, incoming, outgoing);
@@ -590,17 +607,19 @@ export class IntervalPlayer {
   private load(track: IntervalTrack): Promise<AudioBuffer> {
     let promise = this.buffers.get(track.slug);
     if (!promise) {
+      const failed = this.failed;
       promise = (async () => {
         const response = await fetch(`/intervalaudio/${encodeURIComponent(this.folder)}/${encodeURIComponent(track.slug)}.flac`);
         if (!response.ok) throw new Error(`interval audio ${track.slug}: HTTP ${response.status}`);
         const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
-        this.decoded.set(track.slug, buffer);
+        if (this.buffers.get(track.slug) === promise) this.decoded.set(track.slug, buffer);
         return buffer;
       })();
       promise.catch((error: unknown) => {
+        if (this.buffers.get(track.slug) !== promise) return;
         console.warn('interval audio', track.slug, error);
         this.buffers.delete(track.slug);
-        this.failed.add(track.slug);
+        failed.add(track.slug);
       });
       this.buffers.set(track.slug, promise);
     }

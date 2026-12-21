@@ -110,7 +110,7 @@ export interface EngineCore {
   spinCut: { bars: EffectOf<'suspenseBar'>[]; incoming: Deck | null } | null;
   paused: Paused | null;
   /** The sound test playing (D229): its stop. */
-  soundCheck: { stop: () => void; parlem?: AudioParam } | null;
+  soundCheck: { stop: () => void; parlem?: AudioParam; drum?: { motion: DrumMotion; out: GainNode } } | null;
   /** The sliders and the automatic sounds the engine last sent (`volumes`), for the sound test's lifted mutes. */
   lastVolumes: Readonly<Volumes>;
   lastAutoSounds: Readonly<AutoSounds>;
@@ -150,6 +150,8 @@ export function cardsFor(core: EngineCore, ids: readonly number[]): DrumCard[] {
 export function createCore(host: EngineHost, options: EngineOptions, run: (core: EngineCore, effects: readonly Effect[]) => void, drumChanged: (core: EngineCore) => void): EngineCore {
   const { ctx } = host;
   const graph = new AudioGraph(ctx, { processingLatencySec: host.processingLatencySec });
+  // A fresh show without a plan may never send a volume change.
+  graph.setVolumes(VOLUME_DEFAULTS, AUTO_SOUNDS_DEFAULT, 0);
   // Muted: everything runs and is scheduled as usual, but nothing reaches the speakers (headless smoke tests).
   if (options.mute) {
     const silent = ctx.createGain();

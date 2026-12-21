@@ -38,7 +38,7 @@
     --slider-over: var(--tone, var(--color-orange));
     min-height: min(var(--row), max(38px, var(--slider-step) + 4px));
     width: 100%;
-    grid-template-columns: 89px auto minmax(0, 1fr) auto 40px;
+    grid-template-columns: 89px auto minmax(0, 1fr) auto 56px;
     grid-template-rows: auto;
   }
   .desk .fader .slider__head {
@@ -92,7 +92,7 @@
   @container (max-width:313px) {
     .desk .fader .slider {
       --slider-step: 29px;
-      grid-template-columns: 79px auto minmax(0, 1fr) auto 35px;
+      grid-template-columns: 79px auto minmax(0, 1fr) auto 51px;
       --slider-gap: 4px;
       --slider-thumb: 20px;
     }
@@ -131,7 +131,7 @@
     .desk .fader .slider {
       --slider-step: 35px;
       --slider-gap: 8px;
-      grid-template-columns: 100px auto minmax(0, 1fr) auto 44px;
+      grid-template-columns: 100px auto minmax(0, 1fr) auto 60px;
     }
     .desk .fader :is(.slider__label, .slider__value) {
       font-size: 15px;
@@ -3335,14 +3335,19 @@
     top: 50%;
     translate: -50% -50%;
   }
+  .desk .fader[data-playing] {
+    --tint: color-mix(in srgb, var(--gold) 32%, var(--paper));
+  }
   .console .desk .fader[data-ch='master'] {
     --tint: color-mix(in srgb, var(--color-orange) 13%, var(--paper));
+  }
+  .desk .fader:is([data-ch='master'], [data-playing]) {
     background: none;
     box-shadow: none;
     position: relative;
     isolation: isolate;
   }
-  .console .desk .fader[data-ch='master']::before {
+  .desk .fader:is([data-ch='master'], [data-playing])::before {
     content: '';
     inset: -3px 0;
     position: absolute;

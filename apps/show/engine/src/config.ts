@@ -44,7 +44,7 @@ export interface PhaseEffects {
   readonly gapBeats: readonly number[];
   /** How far the snare roll's pitch climbs. */
   readonly snarePitch: number;
-  /** A's level after the spin-start duck. */
+  /** Keep A at unity when the drum starts. Each recipe owns its exit fade. */
   readonly duckDb: number;
   /** Samples layered on the landing impact: [name, gain dB]. */
   readonly impactSamples: ReadonlyArray<readonly [string, number]>;
@@ -81,7 +81,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     signatureDb: -5,
     gapBeats: [0, 0, 0.25, 0.5],
     snarePitch: 3,
-    duckDb: -2,
+    duckDb: 0,
     impactSamples: [['boom', -12]],
     bestHookOnly: false,
     autoAdvance: true,
@@ -102,7 +102,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     signatureDb: -4,
     gapBeats: [0.5, 0.5, 1],
     snarePitch: 5,
-    duckDb: -3,
+    duckDb: 0,
     impactSamples: [['boom', -8]],
     bestHookOnly: false,
     autoAdvance: true,
@@ -121,7 +121,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     signatureDb: -3,
     gapBeats: [1, 1, 0.5, 2],
     snarePitch: 7,
-    duckDb: -4,
+    duckDb: 0,
     impactSamples: [['orchestra-hit', -6], ['boom', -8]],
     bestHookOnly: true,
     autoAdvance: true,
@@ -139,7 +139,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     signatureDb: -2,
     gapBeats: [2, 2, 1],
     snarePitch: 12,
-    duckDb: -4,
+    duckDb: 0,
     impactSamples: [['orchestra-hit', -3], ['boom', -5]],
     bestHookOnly: true,
     autoAdvance: true, // D387: as the presenters set it, as in every Phase
@@ -931,7 +931,7 @@ export const FLOW = Object.freeze({
     duckDb: -32,
     duckFadeSec: 0.4,
     /** A ✓'s song plays at its snippet's loudness-normalised level (data/snippets/index.json `gainDb`) plus this. */
-    snippetDb: -2,
+    snippetDb: 0,
     /** The next reveal or a step back cuts the sound playing this fast. */
     cutFadeSec: 0.06,
     /** The Check's end (its cue, Pausa, Panic, the Check leaving the screen) and a step back to none: the revealed
@@ -952,7 +952,8 @@ export const FLOW = Object.freeze({
     snippetTailSec: 0.2,
     /** A late start (a slow fetch) joins its pass as far in as the reveal is old, unless that leaves less than this. */
     lateMinAheadSec: 0.5,
-    stillDb: -12,
+    // The Check fader now includes the former −2 dB song trim. Keep the synthetic cues balanced.
+    stillDb: -10,
   }),
   celebration: Object.freeze({
     /** The Clear fanfare on the Celebration's start, this far ahead of the audio clock. */
@@ -962,8 +963,9 @@ export const FLOW = Object.freeze({
     musicDelaySec: 1.2,
     musicFadeSec: 1.5,
     /** 'winningSong': the Winning song from the hook it landed on (its pickup), on to its end, then a Repeat (Q7). */
-    winningSongDb: -4,
-    victoryDb: -6,
+    // The winning song remains 2 dB above the victory bed on their shared fader.
+    winningSongDb: 2,
+    victoryDb: 0,
   }),
   /** The Failure fanfare on an invalid Claim. */
   failureFanfare: 'mkwii-mission-failure' as StingerName,
@@ -987,8 +989,11 @@ export const FLOW = Object.freeze({
  * downbeat while the next one swells or opens up into that same downbeat (engine/src/interval/plan.ts).
  */
 export const INTERVAL = Object.freeze({
-  /** A set's level at its slider's 100% (`setVolume` breaks, pausa, end): under the presenters' talk. */
-  volumeDb: -6,
+  /** Normalized tracks start at unity. The mixer fader carries the playlist level. */
+  volumeDb: 0,
+  /** Prova de so only: compare settled music at the channel level, without the live DJ effects. */
+  auditionSec: 10,
+  auditionFadeSec: 0.35,
   /** A volume change glides over this long. */
   volumeGlideSec: 0.3,
   /** From silence (nothing playing before it), the first track fades in over this long. */
@@ -1090,8 +1095,8 @@ export { isStingerName } from '@quina/protocol';
 
 /** A round's intro track (D129): data/media/intro/, decoded and looped by tools/prep/hold.py (category "intro"). */
 export const INTRO = Object.freeze({
-  /** Low, as if in Parlem (the songsParlem default, −14 dB), at its slider's 100% (`intros`). */
-  levelDb: -14,
+  /** The intro fader carries the full level, including its quiet default. */
+  levelDb: 0,
   fadeInSec: 2,
 });
 
@@ -1219,8 +1224,8 @@ export const CHIME = Object.freeze({
   cutSec: 0.03,
   /**
    * Its level (the user, 7 Dec 2026: "the chime is too low, should play way louder"; audio/chime-level.ts): the file
-   * raised by `gainDb` with its strikes held under `peakDb`, so that at «Campaneta»'s highest (VOLUME_MAX, +7 dB) and
-   * through the headroom (MIX.headroomDb) its peaks reach the ceiling (MIX.ceilingDb) and no further. The file goes from
+   * raised by `gainDb` with its strikes held under `peakDb`. Keep its original calibration against the wire
+   * limit (+7 dB), leaving another dB of margin at the new +6 dB fader limit. The file goes from
    * −20.9 to −11.5 LUFS, its peak from −6.0 to −2.0 dBFS. Over Mamma Mia's chorus (tests/node-audio/chime.test.ts) its
    * hits went from 7.5 dB under the full song to 2.1 dB over it, and from 5.4 to 15.0 dB over the ducked song.
    */

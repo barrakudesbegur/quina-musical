@@ -2,9 +2,9 @@
 // engine journals them in the Game's settings, and the cloud folds the newest into the plan, so a rehearsal's tuning
 // carries to the next Game (the night's `&fresh=1`) and the edition file can take it back. Only the journal changes
 // them: a plan saved from Admin or the laptop keeps the cloud's, so a stale copy can't undo a slider move. Pure.
-import { VOLUME_DEFAULTS, VOLUME_KEYS, currentVolumeKeys, type GamePlan, type JournalEntry, type VolumeKey } from '@quina/protocol';
+import { LEGACY_VOLUME_DEFAULTS, unityVolumes, VOLUME_KEYS, currentVolumeKeys, type GamePlan, type JournalEntry, type SavedVolumes } from '@quina/protocol';
 
-export type PlanVolumes = Partial<Record<VolumeKey, number>>;
+export type PlanVolumes = SavedVolumes;
 
 /**
  * The newest volumes among these entries (settings.changed, round.started and round.resumed carry the settings), and
@@ -21,7 +21,15 @@ export function journalledVolumes(entries: readonly JournalEntry[]): { volumes: 
 
 /** The plan with `volumes` folded into its own, or null when that changes nothing. */
 export function withVolumes(plan: GamePlan, volumes: PlanVolumes): GamePlan | null {
-  const merged = inOrder({ ...plan.volumes, ...volumes });
+  // Partial updates from an older show must not mix two scales in one plan.
+  const prior = plan.volumes ?? {};
+  let merged: PlanVolumes;
+  if (!plan.volumes || prior.scale === volumes.scale) merged = inOrder({ ...prior, ...volumes });
+  else {
+    const incoming = unityVolumes({ songsParlem: prior.songsParlem, ...volumes });
+    merged = { scale: 'unity', ...unityVolumes(prior) };
+    for (const key of VOLUME_KEYS) if (volumes[key] !== undefined) merged[key] = incoming[key];
+  }
   if (JSON.stringify(merged) === JSON.stringify(inOrder(plan.volumes ?? {}))) return null;
   return { ...plan, volumes: merged };
 }
@@ -34,9 +42,9 @@ export function keepingVolumes(plan: GamePlan, current: GamePlan | null): GamePl
 
 /** The known keys only, in VOLUME_KEYS order, so the same volumes always serialize the same. A slider saved under its old
  *  key (RENAMED_VOLUME_KEYS: `voices`, before 5 Dec 2026) counts as its new one. */
-function inOrder(volumes: Partial<Record<string, number>>): PlanVolumes {
+function inOrder(volumes: SavedVolumes): PlanVolumes {
   const current = currentVolumeKeys(volumes);
-  const out: PlanVolumes = {};
+  const out: PlanVolumes = volumes.scale === 'unity' ? { scale: 'unity' } : {};
   for (const key of VOLUME_KEYS) {
     const percent = current[key];
     if (typeof percent === 'number') out[key] = percent;
@@ -50,6 +58,6 @@ function inOrder(volumes: Partial<Record<string, number>>): PlanVolumes {
 export function refreshFactoryMix(edition: string, version: number | null, plan?: GamePlan | null): GamePlan | null {
   if (edition !== '26' || version !== 1797731339349 || !plan?.volumes) return null;
   const levels = plan.volumes;
-  if (!VOLUME_KEYS.every(key => levels[key] === (key === 'throws' ? 141 : VOLUME_DEFAULTS[key]))) return null;
-  return withVolumes(plan, { throws: VOLUME_DEFAULTS.throws });
+  if (levels.scale || !VOLUME_KEYS.every(key => levels[key] === (key === 'throws' ? 141 : LEGACY_VOLUME_DEFAULTS[key]))) return null;
+  return withVolumes(plan, { throws: LEGACY_VOLUME_DEFAULTS.throws });
 }

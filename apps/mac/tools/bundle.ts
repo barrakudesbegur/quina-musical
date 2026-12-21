@@ -25,16 +25,19 @@ export const SPARKLE_CHECK_INTERVAL_S = 6 * 60 * 60;
 export const SPARKLE_KEY_FILE = 'sparkle-public-key.txt';
 
 export interface Variant {
-  name: 'app' | 'verify';
+  name: 'app' | 'dev' | 'verify';
+  displayName: string;
+  icon: string;
   bundleId: string;
   /** The supervisor's home under ~/Library/Application Support (Info.plist QuinaHome). */
   home: string;
 }
 
-/** The person's app, and verify runs' own (its own bundle id, notification permission and home). */
+/** Separate identities and data for release, local development and automated verification. */
 export const VARIANTS: Record<Variant['name'], Variant> = {
-  app: { name: 'app', bundleId: 'org.barrakudesbegur.quina-musical', home: 'Quina' },
-  verify: { name: 'verify', bundleId: 'org.barrakudesbegur.quina-musical.verify', home: 'Quina-verify' },
+  app: { name: 'app', displayName: APP_NAME, icon: ICON_FILE, bundleId: 'org.barrakudesbegur.quina-musical', home: 'Quina' },
+  dev: { name: 'dev', displayName: 'Quina Musical Dev', icon: 'DevIcon.icns', bundleId: 'org.barrakudesbegur.quina-musical.dev', home: 'Quina-dev' },
+  verify: { name: 'verify', displayName: 'Quina Musical Dev Verify', icon: 'DevIcon.icns', bundleId: 'org.barrakudesbegur.quina-musical.verify', home: 'Quina-verify' },
 };
 
 export interface BuildOptions {
@@ -47,7 +50,7 @@ export interface BuildOptions {
   release: boolean;
 }
 
-/** `[--variant app|verify] [--dest <dir>] [--identity <name>] [--release]`; the default is the person's app in
+/** `[--variant app|verify] [--dest <dir>] [--identity <name>] [--release]`; a local app build is Dev in
  * ~/Applications, signed ad hoc. */
 export function parseArgs(args: string[], homedir: string): BuildOptions {
   let variant = VARIANTS.app;
@@ -74,6 +77,7 @@ export function parseArgs(args: string[], homedir: string): BuildOptions {
   }
   if (release && identity === null) throw new Error('--release needs --identity (the Developer ID Application certificate, or - for ad hoc)');
   if (release && variant !== VARIANTS.app) throw new Error('--release builds the person’s app only (not --variant verify)');
+  if (!release && variant === VARIANTS.app) variant = VARIANTS.dev;
   return { variant, dest, identity: identity ?? '-', release };
 }
 
@@ -127,12 +131,12 @@ function plistValue(v: PlistValue, indent: string): string {
 export function infoPlist(o: { variant: Variant; version: string; commit: string; sparkleKey: string }): string {
   const dict: Record<string, PlistValue> = {
     CFBundleIdentifier: o.variant.bundleId,
-    CFBundleName: APP_NAME,
-    CFBundleDisplayName: APP_NAME,
+    CFBundleName: o.variant.displayName,
+    CFBundleDisplayName: o.variant.displayName,
     NSAudioCaptureUsageDescription: 'Per enviar només el so de Spotify a la sortida de Quina i silenciar-lo durant les rondes.',
     CFBundleExecutable: EXECUTABLE,
     CFBundlePackageType: 'APPL',
-    CFBundleIconFile: ICON_FILE,
+    CFBundleIconFile: o.variant.icon,
     CFBundleShortVersionString: o.version,
     CFBundleVersion: o.version,
     CFBundleDevelopmentRegion: 'ca',

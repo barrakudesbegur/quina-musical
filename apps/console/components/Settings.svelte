@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { legacyVolumeRatio, unityVolumes } from '@quina/protocol';
   import type { WarningTarget } from '../logic/warnings.ts';
   import { getAttention } from '../attention.svelte.ts';
   import Reminder from './Reminder.svelte';
@@ -45,6 +46,9 @@
   const status = $derived(player.view);
   const attention = getAttention();
   const local = $derived(status?.phase === 'local' && !player.switching);
+  const mixer = $derived(snap?.game.volumes);
+  const legacyMixer = $derived(!!mixer && mixer.scale !== 'unity' && !model.show.demo);
+  const levels = $derived(legacyMixer && mixer ? unityVolumes(mixer) : mixer);
   const step = $derived(model.online ? snap?.soundTest?.kind : undefined);
 
   const auto = $derived(autoSoundsNow(snap?.game));
@@ -155,8 +159,8 @@
     onsounds={(on) => model.setPlayerSounds(on)}
   />
 {/snippet}
-{#snippet toggle(label: string, checked: boolean, onchange: (on: boolean) => void, title: string, disabled: boolean, testid?: string)}
-  <Switch layout="inline" size="s" class="inline-toggle" {label} {disabled} {title} {checked} {onchange} data-testid={testid} />
+{#snippet toggle(label: string, checked: boolean, onchange: (on: boolean) => void, hint: string, disabled: boolean, testid?: string)}
+  <Switch layout="inline" size="s" class="inline-toggle" {label} {disabled} {hint} {checked} {onchange} data-testid={testid} />
 {/snippet}
 {#snippet game()}
   <section class="block game" id="game" tabindex="-1">
@@ -187,14 +191,14 @@
     class="fader"
     data-playing={step === channel || undefined}
     data-ch={channel}
-    title={[S.volumes.keys[channel].label, S.volumes.keys[channel].note].filter(Boolean).join(' · ')}
   >
     <VolumeSlider
       bare
       key={channel}
-      volumes={snap?.game.volumes}
+      volumes={levels}
+      ratio={legacyMixer ? legacyVolumeRatio(channel, mixer?.songsParlem) : 1}
       disabled={!model.can('setVolume')}
-      audition={step && test && model.can('soundTest') ? () => model.act('soundTest', { kind: test }) : undefined}
+      audition={step && test && model.can('soundTest') ? () => check?.audition(test) : undefined}
       onvolume={(key, percent) => model.act('setVolume', { key, percent })}
     />
   </div>
@@ -208,7 +212,10 @@
     data-anchor={tone === 0 ? '' : undefined}
   >
     <SectionTitle icon={['speaker', 'music', 'trophy', 'pulse'][tone] as IconName}>{name}</SectionTitle>
-    {#if tone === 0}{@render soundcheck()}{/if}
+    {#if tone === 0}
+      {@render soundcheck()}
+      {#if legacyMixer}<p>Aquest Mac fa servir l’escala anterior. Alguns canals tenen menys marge.</p>{/if}
+    {/if}
     {#each keys as channel}{@render fader(channel)}{/each}
   </section>
 {/snippet}
@@ -232,7 +239,7 @@
   {#if model.can('soundTest') || step}
     {#if step}
       <button class="audition running" type="button" onclick={() => check?.reveal()}>
-        <Icon name="speaker-loud" />Prova de so · Canal actiu<Icon name="chevron-right" />
+        <Icon name="speaker-loud" />Prova de so · ← → · Retorn<Icon name="chevron-right" />
       </button>
     {:else}
       <Hold layout="row" variant="plain" color="orange" icon="speaker-loud" label="Prova de so"
@@ -376,7 +383,7 @@
       {#each connections as key, i}
         {@const ok = links[key] === 'up'}
         {@const info = S.links.names[key] + ' · ' + S.links.states[links[key]]}
-        <span class="statusline" class:lost={!ok} title={info}>
+        <span class="statusline" class:lost={!ok}>
           <Icon name={ok ? (i === 3 ? 'tablet' : 'check') : 'close'} />
           <b>{['Mac', 'Show', 'Núvol', phones ?? 'Mòbils'][i]}</b><span class="visually-hidden"> {info}</span>
         </span>

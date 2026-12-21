@@ -30,7 +30,7 @@ import {
   type PadHoldEffect,
   type TwoLevelButton,
   type ConsolePad,
-  type VolumeKey,
+  type SavedVolumes,
   type WinKind,
 } from './vocabulary.ts';
 import { isCloudConsoleId } from './commands.ts';
@@ -155,7 +155,7 @@ export interface GameSettings {
    * every key. In the journal they are absent until a slider or the plan's `volumes` first set them, so a Game that
    * set none starts from the plan's (D139).
    */
-  volumes?: Partial<Record<VolumeKey, number>>;
+  volumes?: SavedVolumes;
 }
 
 export interface CardsInfo {

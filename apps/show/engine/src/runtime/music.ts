@@ -182,14 +182,17 @@ function decodeSongs(core: EngineCore, ids: readonly number[]): void {
   }
 }
 
-export async function playSfx(core: EngineCore, name: SoundName, at = core.ctx.currentTime + 0.01, out: AudioNode = core.graph.vol.padFx, signal?: AbortSignal): Promise<void> {
+/** Return the actual scheduled end, including any wait for a cold sample. */
+export async function playSfx(core: EngineCore, name: SoundName, at = core.ctx.currentTime + 0.01, out: AudioNode = core.graph.vol.padFx, signal?: AbortSignal): Promise<number | undefined> {
   const { graph, ctx } = core;
   if (!graph.samples.has(name)) await graph.loadSamples([name], isStingerName(name) ? '/stingers/' : '/fx/');
   if (signal?.aborted) return;
-  const source = graph.playSample(name, Math.max(at, ctx.currentTime + 0.01), -4, out);
+  const start = Math.max(at, ctx.currentTime + 0.01);
+  const source = graph.playSample(name, start, -4, out);
   if (source && signal) {
     const stop = () => source.stop(ctx.currentTime + 0.025);
     signal.addEventListener('abort', stop, { once: true });
     source.addEventListener('ended', () => signal.removeEventListener('abort', stop), { once: true });
   }
+  return source?.buffer ? start + source.buffer.duration : undefined;
 }
