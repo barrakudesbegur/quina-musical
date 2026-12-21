@@ -44,7 +44,7 @@ export interface PhaseEffects {
   readonly gapBeats: readonly number[];
   /** How far the snare roll's pitch climbs. */
   readonly snarePitch: number;
-  /** A's level after the spin-start duck. */
+  /** Keep A at unity when the drum starts. Each recipe owns its exit fade. */
   readonly duckDb: number;
   /** Samples layered on the landing impact: [name, gain dB]. */
   readonly impactSamples: ReadonlyArray<readonly [string, number]>;
@@ -81,7 +81,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     signatureDb: -5,
     gapBeats: [0, 0, 0.25, 0.5],
     snarePitch: 3,
-    duckDb: -2,
+    duckDb: 0,
     impactSamples: [['boom', -12]],
     bestHookOnly: false,
     autoAdvance: true,
@@ -102,7 +102,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     signatureDb: -4,
     gapBeats: [0.5, 0.5, 1],
     snarePitch: 5,
-    duckDb: -3,
+    duckDb: 0,
     impactSamples: [['boom', -8]],
     bestHookOnly: false,
     autoAdvance: true,
@@ -121,7 +121,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     signatureDb: -3,
     gapBeats: [1, 1, 0.5, 2],
     snarePitch: 7,
-    duckDb: -4,
+    duckDb: 0,
     impactSamples: [['orchestra-hit', -6], ['boom', -8]],
     bestHookOnly: true,
     autoAdvance: true,
@@ -139,7 +139,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     signatureDb: -2,
     gapBeats: [2, 2, 1],
     snarePitch: 12,
-    duckDb: -4,
+    duckDb: 0,
     impactSamples: [['orchestra-hit', -3], ['boom', -5]],
     bestHookOnly: true,
     autoAdvance: true, // D387: as the presenters set it, as in every Phase
