@@ -2012,19 +2012,28 @@ export class Supervisor {
     // uploads never ended and looked like a hang (21 Dec, the night laptop). The journal keeps those entries and the link
     // uploads them at the next start, as «Atura igualment» says, so the stop goes on. A link only reconnecting (the
     // cloud answers) is still waited for: the night's last entries shouldn't wait a year for the next start.
-    let asked = false;
+    // Decided on this stop's own /api/health, never the cloud poll's last answer: that one can be up to
+    // CLOUD_BACKOFF_MAX_MS old, from a blip since over, and a poll already on its way can land after a newer one. Asked
+    // while the link isn't online, again CLOUD_EVERY_MS after an answer (the internet can go mid-wait); getJson gives up
+    // after 5 s, and until an answer the stop waits as before.
+    let asking = false;
+    let answer: { ok: boolean; atMs: number } | null = null;
     const noInternet = () => {
       if (this.world.link.status?.cloud === 'online') return false;
-      // A fresh answer, not the last poll's (up to CLOUD_BACKOFF_MAX_MS old): getJson gives up after 5 s.
-      if (!asked) {
-        asked = true;
-        void this.pollCloud();
+      const origin = this.world.cloud.origin;
+      if (!origin) return true;
+      if (!asking && (!answer || Date.now() - answer.atMs >= CLOUD_EVERY_MS)) {
+        asking = true;
+        void getJson(`${origin}/api/health`).then((r) => {
+          answer = { ok: r.ok, atMs: Date.now() };
+          asking = false;
+        });
       }
-      return this.world.cloud.downSinceMs !== null;
+      return answer !== null && !answer.ok;
     };
     const pending = () => (this.link && !noInternet() ? toUpload(this.world.link.status) : 0);
     this.pollLink();
-    const total = pending();
+    const total = this.link ? toUpload(this.world.link.status) : 0;
     let life: Extract<Life, { kind: 'stopping' }> = { kind: 'stopping', sinceMs: Date.now(), steps: { ...steps(STOP_STEPS), uploads: 'running' }, uploads: { left: total, total }, stuck: false };
     const set = (next: Partial<typeof life>) => {
       life = { ...life, ...next };

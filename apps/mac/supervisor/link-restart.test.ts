@@ -265,21 +265,54 @@ setInterval(offline, 200);`);
   }
 });
 
-test('«Aturar el show» while the link only reconnects (the cloud answers): it still waits for the uploads', { timeout: 60_000 }, async () => {
-  // The internet is there: the night's last entries go up before the link stops, or they'd wait for the next start.
-  const cloud = http.createServer((_req, res) => res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}'));
-  await new Promise<void>((resolve) => cloud.listen(0, '127.0.0.1', resolve));
-  const port = (cloud.address() as { port: number }).port;
-  const r = await running(`const connecting = () => fs.writeFileSync(${JSON.stringify(STATUS)}, JSON.stringify({ updatedAtMs: Date.now(), cloud: 'connecting', gameId: 'g-test', journalled: 5, ackSeq: 0, pending: 0, uploader: { kind: 'waiting' } }));
-connecting();
-setInterval(connecting, 200);`, {}, `ws://127.0.0.1:${port}/ws/show`);
+/** A cloud whose /api/health answers 200 while `up`, else 503 (a failed poll, as no internet). */
+async function toggledCloud() {
+  const c = { up: true, url: '', close: () => {} };
+  const server = http.createServer((_req, res) => res.writeHead(c.up ? 200 : 503, { 'content-type': 'application/json' }).end('{"ok":true}'));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  c.url = `ws://127.0.0.1:${(server.address() as { port: number }).port}/ws/show`;
+  c.close = () => void server.close();
+  return c;
+}
+
+/** A link that keeps writing `cloud` with `journalled` entries, none acknowledged. */
+const linkSays = (cloud: string, journalled: number) => `const say = () => fs.writeFileSync(${JSON.stringify(STATUS)}, JSON.stringify({ updatedAtMs: Date.now(), cloud: '${cloud}', gameId: 'g-test', journalled: ${journalled}, ackSeq: 0, pending: 0, uploader: { kind: 'waiting' } }));
+say();
+setInterval(say, 200);`;
+
+const downSince = (r: { world: () => unknown }) => (r.world() as { cloud: { downSinceMs: number | null } }).cloud.downSinceMs;
+
+test('«Aturar el show» when the internet went just now (the last poll still answered): the fresh answer ends the wait', { timeout: 60_000 }, async () => {
+  const cloud = await toggledCloud();
+  const r = await running(linkSays('connecting', 5), {}, cloud.url);
   try {
     const status = () => (r.world() as unknown as { link: { status: { journalled: number } | null } }).link.status;
-    assert.ok(await until(() => status()?.journalled === 5, 5000), 'the link says 5 to upload, connecting');
+    assert.ok(await until(() => status()?.journalled === 5 && (r.world() as unknown as { cloud: { answer: unknown } }).cloud.answer !== null, 5000), 'the cloud answered, the link says 5 to upload');
+    assert.equal(downSince(r), null);
+    cloud.up = false;
+    const t0 = Date.now();
+    assert.deepEqual(await r.sup.command({ cmd: 'stop', force: false }), { ok: true, message: null });
+    assert.ok(await until(() => r.world().life.kind === 'stopped', 20_000), `stopped: ${r.world().life.kind}`);
+    assert.ok(Date.now() - t0 < 20_000);
+    assert.ok(r.lines.includes('stopping with 5 entries not in the cloud (no internet: the link connecting, the cloud not answering): they wait in the journal for the next start'), r.lines.join('\n'));
+  } finally {
+    await r.done();
+    cloud.close();
+  }
+});
+
+test('«Aturar el show» while the link only reconnects and the internet is back (an old poll still says down): it waits for the uploads', { timeout: 60_000 }, async () => {
+  // The night's last entries go up before the link stops, or they'd wait for the next start.
+  const cloud = await toggledCloud();
+  cloud.up = false;
+  const r = await running(linkSays('connecting', 5), {}, cloud.url);
+  try {
+    const status = () => (r.world() as unknown as { link: { status: { journalled: number } | null } }).link.status;
+    assert.ok(await until(() => status()?.journalled === 5 && downSince(r) !== null, 10_000), 'the link says 5 to upload; the start\'s poll found the cloud down (and stays so: the next poll is 20 s later)');
+    cloud.up = true;
     assert.deepEqual(await r.sup.command({ cmd: 'stop', force: false }), { ok: true, message: null });
     await sleep(4000);
-    assert.equal(r.world().life.kind, 'stopping', 'waiting for the uploads');
-    assert.equal((r.world() as unknown as { cloud: { downSinceMs: number | null } }).cloud.downSinceMs, null, 'the cloud answers');
+    assert.equal(r.world().life.kind, 'stopping', 'waiting for the uploads: the stop\'s own answer, not the old poll\'s');
     // «Atura igualment»: the person's choice, as before.
     assert.deepEqual(await r.sup.command({ cmd: 'stop', force: true }), { ok: true, message: null });
     assert.ok(await until(() => r.world().life.kind === 'stopped', 20_000), `stopped: ${r.world().life.kind}`);
