@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { volumeDb } from '@quina/protocol';
+import { FADER_MAX_PERCENT, volumeDb } from '@quina/protocol';
 import { SpotifyController, jamLink } from '../night/spotify/controller.ts';
 import { SpotifyApi, song } from '../night/spotify/api.ts';
 import { Route } from '../night/spotify/route.ts';
@@ -109,6 +109,8 @@ test('Spotify pause volume controls only the filler and restores the Background 
   await act('play');
   const playing = route.gain;
   assert.equal(view().backgroundVolume, 100);
+  await act('backgroundVolume', 150);
+  assert.equal(view().backgroundVolume, FADER_MAX_PERCENT);
   await act('backgroundVolume', 95);
   assert.equal(route.gain, playing);
   assert.equal(sets.level, -100);

@@ -5,7 +5,7 @@ import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AUTO_SOUNDS_DEFAULT, INTERVAL_END_MAX_SEC, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
+import { AUTO_SOUNDS_DEFAULT, FADER_MAX_PERCENT, unityVolumes, INTERVAL_END_MAX_SEC, VOLUME_DEFAULTS, autoSoundsOf, checkCommand, checkGamePlan, replayJournal, sceneAllows, volumeDb, type JournalEntry, type SceneContext } from '@quina/protocol';
 import { FLOW, HOLD, INTERVAL, INTRO, PAUSA } from '../engine/src/config.ts';
 import { checkIntervalTrack, intervalCoverUrl, intervalSlugs, intervalTrackProblems, type IntervalTrack } from '../engine/src/interval/tracks.ts';
 import {
@@ -364,6 +364,19 @@ test('the show: each moment\'s music (D129), the intro track, the breaks\' and t
   assert.deepEqual(replayJournal(journalOf(h.log)), h.show.record());
 });
 
+test('the 6 dB ceiling applies after calibration, without rewriting a saved mix on load', () => {
+  for (const scale of [undefined, 'unity'] as const) {
+    const saved = { ...(scale ? { scale } : {}), songs: 150, breaks: 150, pausa: 150, songsParlem: 150 };
+    const h = setup({ shuffled: false, settings: { volumes: saved } });
+    assert.deepEqual(h.show.journalSettings().volumes, saved);
+    assert.deepEqual(h.show.volumes, unityVolumes(saved));
+    assert.equal(h.show.volumes.songs, FADER_MAX_PERCENT);
+    assert.equal(h.show.volumes.pausa, FADER_MAX_PERCENT);
+    // The old −6 dB Break cut brings its saved 150 below the new ceiling.
+    assert.equal(h.show.volumes.breaks, scale ? FADER_MAX_PERCENT : 150 * 10 ** (-6 / 40));
+  }
+});
+
 test('old settings keep their mix until edited, then replay at unity without a second cut', () => {
   const old = { master: 34, breaks: 100, pausa: 100, songsParlem: 45 };
   const h = setup({ shuffled: false, settings: { volumes: old } });
@@ -402,7 +415,9 @@ test('the volumes (D139): live, every slider in the state, journaled once still;
   const entries = journalOf(still).filter((e) => e.kind === 'settings.changed');
   assert.equal(entries.length, 1, 'one entry for the drag');
   assert.ok(entries[0].kind === 'settings.changed' && entries[0].settings.volumes?.breaks === 35);
-  assert.deepEqual(rejected(h.send('setVolume', { key: 'doors', percent: 150 })), [], 'every slider goes to 150% (D157)');
+  assert.deepEqual(rejected(h.send('setVolume', { key: 'doors', percent: 150 })), [], 'older console commands are still accepted');
+  assert.equal(h.show.volumes.doors, FADER_MAX_PERCENT);
+  assert.ok(Math.abs(volumeDb(h.show.volumes.doors) - 6) < 1e-8);
   assert.deepEqual(rejected(h.send('setVolume', { key: 'doors', percent: 151 })), ['invalid']);
   assert.equal(VOLUME_DEFAULTS.throws, 140, 'the chaotic moments start at 140% (D158)');
   assert.ok(Math.abs(volumeDb(VOLUME_DEFAULTS.throws) - 5.85) < 0.01 && Math.abs(volumeDb(150) - 7.04) < 0.05);

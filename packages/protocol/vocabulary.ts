@@ -304,7 +304,7 @@ export type ThrowSong = (typeof THROW_SONGS)[number];
 
 /**
  * The console edits gain in dB. The protocol keeps the original quadratic fader travel, with 100 at unity
- * and 150 at about +7 dB. Saved mixes identify the scale so old scene trims can be applied once. `songsParlem`
+ * and the current mixer limited to +6 dB. Saved mixes identify the scale so old scene trims can be applied once. `songsParlem`
  * is the song under Parlem as a share of its full level (its default is the Parlem duck). `master` scales everything. `djFx`: the DJ moves' risers, impacts and
  * whooshes; `padFx`: the presenters' effects pad; `check`: the Check's revealed songs (✓, and ✗ through the broken tape); `win`: the Clear
  * fanfare, the victory track and the Winning song (played on, its Repeat); `fail`: the Failure fanfare and the error Hold music;
@@ -372,7 +372,7 @@ export type TwoLevelButton = (typeof TWO_LEVEL_BUTTONS)[number];
 export const CONSOLE_PADS = ['claim', 'finale'] as const;
 export type ConsolePad = (typeof CONSOLE_PADS)[number];
 
-/** Each slider's highest percent (D157: every one to about 150%, +7 dB; the engine's headroom keeps it clean). */
+/** Wire limit for old commands, journals and plans. Playback has a separate, lower ceiling. */
 export const VOLUME_MAX: Readonly<Volumes> = Object.freeze(
   Object.fromEntries(VOLUME_KEYS.map((key) => [key, 150])) as Volumes,
 );
@@ -385,6 +385,9 @@ export const volumeDb = (percent: number): number => (percent <= 0 ? -Infinity :
 
 /** Inverse of volumeDb, including a true zero for silence. */
 export const volumePercent = (db: number): number => 100 * 10 ** (db / 40);
+
+export const FADER_MAX_DB = 6;
+export const FADER_MAX_PERCENT = volumePercent(FADER_MAX_DB);
 
 export type SavedVolumes = Partial<Volumes> & { scale?: 'unity' };
 
@@ -404,19 +407,21 @@ export function legacyVolumeRatio(key: VolumeKey, parlem = LEGACY_VOLUME_DEFAULT
   }
 }
 
-function fromLegacy(values: Partial<Volumes>): Volumes {
-  const levels = { ...LEGACY_VOLUME_DEFAULTS, ...values };
+function applyLevels(levels: Volumes, legacy: boolean): Volumes {
+  // Convert the legacy mix before capping, since its background gain used the original Parlem value.
+  const parlem = levels.songsParlem;
   for (const key of VOLUME_KEYS) {
-    // Two old boosts on Background music could compound past the mixer's safe maximum.
-    levels[key] = Math.min(VOLUME_MAX[key], levels[key] * legacyVolumeRatio(key, levels.songsParlem));
+    const ratio = legacy ? legacyVolumeRatio(key, parlem) : 1;
+    levels[key] = Math.min(FADER_MAX_PERCENT, levels[key] * ratio);
   }
   return levels;
 }
 
-export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze(fromLegacy({}));
+export const VOLUME_DEFAULTS: Readonly<Volumes> = Object.freeze(applyLevels({ ...LEGACY_VOLUME_DEFAULTS }, true));
 
 /** Normalize once on read. New edits keep the original gain without reapplying scene trims. */
 export function unityVolumes(saved: SavedVolumes): Volumes {
   const values = knownVolumes(saved);
-  return saved.scale === 'unity' ? { ...VOLUME_DEFAULTS, ...values } : fromLegacy(values);
+  const legacy = saved.scale !== 'unity';
+  return applyLevels({ ...(legacy ? LEGACY_VOLUME_DEFAULTS : VOLUME_DEFAULTS), ...values }, legacy);
 }

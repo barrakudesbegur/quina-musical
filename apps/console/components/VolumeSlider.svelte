@@ -2,7 +2,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import type { VolumeKey } from '@quina/protocol';
-  import { LatestEvery, MUTE, sliderPercent, volumeRow } from '../logic/volumes.ts';
+  import { LatestEvery, FADER_SCALE, MUTE, sliderPercent, volumeRow } from '../logic/volumes.ts';
   import { S } from '../strings.ts';
   import Slider from '../../../packages/ui/components/Slider.svelte';
 
@@ -67,7 +67,7 @@
   labelAction={audition ? { label: 'Prova ' + (short[key] ?? text.label), run: audition } : undefined}
   hint={bare ? text.note : null}
   note={bare ? null : text.note}
-  min={MUTE}
+  min={MUTE} scale={FADER_SCALE}
   value={row.db}
   max={row.max}
   defaultValue={row.defaultDb}

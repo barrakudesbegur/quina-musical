@@ -1221,8 +1221,8 @@ export const CHIME = Object.freeze({
   cutSec: 0.03,
   /**
    * Its level (the user, 7 Dec 2026: "the chime is too low, should play way louder"; audio/chime-level.ts): the file
-   * raised by `gainDb` with its strikes held under `peakDb`, so that at «Campaneta»'s highest (VOLUME_MAX, +7 dB) and
-   * through the headroom (MIX.headroomDb) its peaks reach the ceiling (MIX.ceilingDb) and no further. The file goes from
+   * raised by `gainDb` with its strikes held under `peakDb`. Keep its original calibration against the wire
+   * limit (+7 dB), leaving another dB of margin at the new +6 dB fader limit. The file goes from
    * −20.9 to −11.5 LUFS, its peak from −6.0 to −2.0 dBFS. Over Mamma Mia's chorus (tests/node-audio/chime.test.ts) its
    * hits went from 7.5 dB under the full song to 2.1 dB over it, and from 5.4 to 15.0 dB over the ducked song.
    */

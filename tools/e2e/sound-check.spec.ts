@@ -18,6 +18,28 @@ test('sound check follows the highlighted fader and leaves arrow keys on sliders
     await expect(page.getByTestId('volume-songs')).toHaveAttribute('aria-valuetext', '0 dB');
     await expect(page.getByTestId('volume-breaks')).toHaveAttribute('aria-valuetext', '−6 dB');
     await expect(background.locator('output')).toHaveText('−20 dB');
+    const song = page.getByTestId('volume-songs');
+    const travel = () => song.evaluate((el: HTMLInputElement) => el.valueAsNumber / Number(el.max));
+    expect(await travel()).toBeCloseTo(0.75);
+    // At the midpoint of the physical track the old range fell all the way to −37 dB.
+    await song.click();
+    await expect(song).toHaveAttribute('aria-valuetext', /^−[89] dB$/);
+    await song.press('End');
+    await song.press('PageDown');
+    await expect(song).toHaveAttribute('aria-valuetext', '−4 dB');
+    await page.getByRole('button', { name: 'Cançons: puja 1 dB', exact: true }).click();
+    await expect(song).toHaveAttribute('aria-valuetext', '−3 dB');
+    // WebKit can deliver a final input and touchend without a change event. The
+    // thumb must still release and follow the next command in the displayed units.
+    await song.evaluate((el: HTMLInputElement) => {
+      el.valueAsNumber = Number(el.max) * 0.56;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('touchend', { bubbles: true }));
+    });
+    await expect(song).toHaveAttribute('aria-valuetext', '−6 dB');
+    for (let i = 0; i < 6; i++) await song.press('ArrowRight');
+    await expect(song).toHaveAttribute('aria-valuetext', '0 dB');
+    expect(await travel()).toBeCloseTo(0.75);
     await background.getByRole('button', { name: 'De fons', exact: true }).hover();
     const hint = page.locator('[role=tooltip]:popover-open');
     await expect(hint).toContainText('en entrar en pausa');
@@ -72,10 +94,10 @@ test('sound check follows the highlighted fader and leaves arrow keys on sliders
     await checkPosition();
     await expect(next).toBeFocused();
     const slider = active.locator('input[type=range]');
-    const value = Number(await slider.inputValue());
+    await expect(slider).toHaveAttribute('aria-valuetext', '−2 dB');
     await slider.focus();
     await step('ArrowRight', 'check');
-    await expect(slider).toHaveValue(String(value + 1));
+    await expect(slider).toHaveAttribute('aria-valuetext', '−1 dB');
     await page.locator('[data-ch=pausa] button.slider__label').click();
     await expect(active).toHaveAttribute('data-ch', 'pausa');
     await expect(next).toBeFocused();
@@ -83,7 +105,8 @@ test('sound check follows the highlighted fader and leaves arrow keys on sliders
     await level.press('Home');
     await expect(level).toHaveAttribute('aria-valuetext', '−∞ dB');
     await level.press('End');
-    for (let n = 0; n < 7; n++) await level.press('ArrowLeft');
+    await expect(level).toHaveAttribute('aria-valuetext', '+6 dB');
+    for (let n = 0; n < 6; n++) await level.press('ArrowLeft');
     await expect(level).toHaveAttribute('aria-valuetext', '0 dB');
     await expect(page.getByTestId('volume-songsParlem')).toHaveAttribute('aria-valuetext', '−14 dB');
     await step('Enter', 'end');

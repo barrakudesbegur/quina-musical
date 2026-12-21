@@ -3,7 +3,7 @@
 // once; it journals them once the sliders have been still for a second. A drag sends at most one `setVolume` every
 // VOLUME_SEND_EVERY_MS, the latest value (LatestEvery), and the last one when the finger lifts. The throws and the
 // corn-seed storm share one slider, `throws` (D159). Pure (LatestEvery takes its timers and clock).
-import { volumeDb, volumePercent, VOLUME_DEFAULTS, VOLUME_MAX, type VolumeKey } from '@quina/protocol';
+import { FADER_MAX_DB, volumeDb, volumePercent, VOLUME_DEFAULTS, VOLUME_MAX, type VolumeKey } from '@quina/protocol';
 
 export type VolumeGroup = 'general' | 'songs' | 'music' | 'moments' | 'effects';
 
@@ -19,11 +19,18 @@ export const VOLUME_GROUPS: readonly { group: VolumeGroup; keys: readonly Volume
 // One step below the lowest finite setting means off. Never serialize −Infinity.
 export const MUTE = -81;
 export const faderDb = (percent: number): number =>
-  percent <= 0 ? MUTE : Math.max(MUTE + 1, Math.round(volumeDb(percent)));
+  percent <= 0 ? MUTE : Math.min(FADER_MAX_DB, Math.max(MUTE + 1, Math.round(volumeDb(percent))));
+
+// Every 6 dB down uses three quarters of the preceding travel. With +6 dB at the
+// right edge, unity is at 75%, −6 at 56% and −20 at 29%. Zero travel is always mute.
+export const FADER_SCALE = {
+  position: (db: number) => db <= MUTE ? 0 : 0.75 ** (-db / 6),
+  value: (position: number) => position <= 0 ? MUTE : Math.max(MUTE, -6 * Math.log(position) / Math.log(0.75)),
+};
 
 export function volumeRow(key: VolumeKey, volumes: Partial<Record<VolumeKey, number>> | undefined, draft: number | null = null, ratio = 1) {
   const max = faderDb(VOLUME_MAX[key] * Math.min(1, ratio));
-  const defaultDb = faderDb(VOLUME_DEFAULTS[key]);
+  const defaultDb = Math.min(max, faderDb(VOLUME_DEFAULTS[key]));
   const stored = volumes?.[key];
   const db = draft ?? (typeof stored === 'number' && Number.isFinite(stored) ? Math.min(faderDb(stored), max) : defaultDb);
   return { db, defaultDb, max };
@@ -31,7 +38,7 @@ export function volumeRow(key: VolumeKey, volumes: Partial<Record<VolumeKey, num
 
 export function sliderPercent(key: VolumeKey, db: number, ratio = 1): number | null {
   if (!Number.isFinite(db) || ratio <= 0) return null;
-  return db <= MUTE ? 0 : Math.min(VOLUME_MAX[key], volumePercent(db) / ratio);
+  return db <= MUTE ? 0 : Math.min(VOLUME_MAX[key], volumePercent(Math.min(db, FADER_MAX_DB)) / ratio);
 }
 
 /**

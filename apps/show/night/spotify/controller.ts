@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ShowDown } from '../ipc.ts';
-import { volumeDb, type SpotifyRouteStatus } from '@quina/protocol';
+import { FADER_MAX_PERCENT, volumeDb, type SpotifyRouteStatus } from '@quina/protocol';
 import { IntervalPlayer } from '../../engine/src/audio/interval.ts';
 import { INTERVAL, MIX } from '../../engine/src/config.ts';
 import type { EngineCore } from '../../engine/src/runtime/core.ts';
@@ -586,7 +586,7 @@ export class SpotifyController {
       this.background = value;
       if (this.phase === 'paused') { this.localBed(true, 0.3); this.fill(value); }
     } else if ((cmd === 'volume' || cmd === 'backgroundVolume') && typeof value === 'number' && value >= 0 && value <= spotifyMax[cmd]) {
-      this[cmd] = value;
+      this[cmd] = Math.min(value, FADER_MAX_PERCENT);
       if (cmd === 'volume') this.adjust(250);
       else if (this.phase === 'paused' && this.background) this.fill(true, 0.25);
     } else if (cmd === 'play' && (this.phase === 'local' || this.phase === 'paused')) await this.play();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MUTE, faderDb } from '../logic/volumes.ts';
+  import { FADER_SCALE, MUTE, faderDb } from '../logic/volumes.ts';
   import { volumePercent } from '@quina/protocol';
   import { onDestroy } from 'svelte';
   import { getConsole } from '../context.ts';
@@ -18,7 +18,7 @@
   onDestroy(() => control.flush());
 </script>
 
-<Slider disabled={!player.controllable} class="volume" {label} min={MUTE}
+<Slider disabled={!player.controllable} class="volume" {label} min={MUTE} scale={FADER_SCALE}
   hint={level === 'volume' ? S.volumes.spotify : S.volumes.spotifyBackground}
   value={db(control.draft ?? player.view?.[level] ?? spotifyDefaults[level])} defaultValue={initial} max={db(spotifyMax[level])}
   format={S.volumes.value} description={S.volumes.defaultValue(initial)}
