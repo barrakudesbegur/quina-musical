@@ -28,6 +28,13 @@
           "headline": true
         },
         {
+          "title": "Val de 100 €",
+          "detail": null,
+          "sponsorId": "croack",
+          "image": null,
+          "headline": false
+        },
+        {
           "title": "Menú per a 2",
           "detail": null,
           "sponsorId": "carbo",
@@ -164,7 +171,7 @@
           "headline": false
         },
         {
-          "title": "15 € de descompte",
+          "title": "Val de 15 €",
           "detail": null,
           "sponsorId": "carnisseria-can-ribas",
           "image": null,
@@ -476,14 +483,14 @@
           "headline": false
         },
         {
-          "title": "25 € de descompte",
+          "title": "Val de 25 €",
           "detail": null,
           "sponsorId": "nepoca",
           "image": null,
           "headline": false
         },
         {
-          "title": "40 € de descompte",
+          "title": "Val de 40 €",
           "detail": null,
           "sponsorId": "la-petite",
           "image": null,
@@ -1019,7 +1026,7 @@
           "headline": false
         },
         {
-          "title": "40 € de descompte i Tote bag",
+          "title": "Val de 40 € i Tote bag",
           "detail": null,
           "sponsorId": "abril",
           "image": null,

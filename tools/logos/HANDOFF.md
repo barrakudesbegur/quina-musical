@@ -63,6 +63,15 @@ copy too). What changed, and what was done:
   Lines hold only «Ampolla de vi, fuet i neules»: the sponsors with no panera in the organizers' document wait for the
   user to say where their prizes go.
 
+## 21 Dec: the organizers' files of 21 Dec
+
+`temp/21 dec info/Logos 4/` (the catalog's source `drive6`), the whole folder. All 94 sponsors have a logo.
+- **Three new files** for the screens: Croack (this year's, replacing last year's), Begur Jewellery (sharper, in place of
+  its Facebook picture, still in dark gold) and Begu.u (bigger). The other files are the ones we already had.
+- Their stickers are in `temp/logos-2026/sticker/`. They're not uploaded: that goes with the next release.
+- The print sheets were rebuilt from the same folder: `tools/print/logos/`. Clara Begur and Turandot are no longer in the
+  organizers' sheet, so they have no page. Domus and CasaBegur are confirmed.
+
 ## Open
 
 1. **1 sponsor has no logo,** so it shows a name plate: Arran de Mar (no logo online, the user checked, 2 Dec).
