@@ -1,4 +1,10 @@
-# Local trophy viewer
+# Quina trophy viewer
+
+[Share the 3D preview](https://quina-musical-trofeus.barrakudes.workers.dev/).
+The standalone Cloudflare Worker `quina-musical-trofeus` serves only
+`index.html` and `trofeus.jpg`. Keep the 1200 × 630 JPEG beside the HTML
+when updating the hosted copy. Social crawlers read the absolute image
+URL from the initial HTML. Keep both generated assets out of Git.
 
 Build one portable HTML file from a complete trophy export. The viewer
 needs only the aligned STL files under Parts. It runs offline in a modern
