@@ -19,7 +19,7 @@ For the organizers, next to the cheat sheet. **The night: Sunday 27 December 202
 - **Tablet**, its charger, a long cable and a **power bank** (USB-C, 20 W or more) with its own cable: it stays on for about 5 hours.
 - **Wii remote** and spare batteries.
 - Extension leads, and tape for the cables on the floor.
-- On paper: this page, the cheat sheet (Admin → **Xuleta** → **Imprimir**), the cards, the price lists, the tables' QR cards. Pens, and paper for the resume codes.
+- On paper: this page, the cheat sheet (printed once [the prize list is definitive](#the-definitive-prize-list)), the cards, the price lists, the tables' QR cards. Pens, and paper for the resume codes.
 
 ## The day before
 
@@ -31,9 +31,27 @@ At home, with good internet, on the show laptop and on the spare:
 4. If the Wii remote is already there, pair it now ([step 9 below](#the-morning-of-the-27th-in-the-venue)), with each laptop. Don't update macOS after that.
 5. Charge everything.
 
+## The 27th at a glance
+
+1. **10:00, everyone meets in the venue (D664).** Set up and test the equipment: [steps 1 to 11 below](#the-morning-of-the-27th-in-the-venue).
+2. **The definitive prize list arrives that day.** Put it in as soon as it's there, before the rehearsal if possible: [the next section](#the-definitive-prize-list).
+3. **The rehearsal, with the presenters** (step 12). Then break things on purpose (step 13) and stop the test (step 14).
+4. **Until the doors:** charge the tablet, phones A and B and the power bank. Leave the cables, the projector and the desk as they were tested, with someone beside them.
+5. **Before 17:00:** [Starting the night](#starting-the-night), with a new Game. **18:00:** the start.
+
+## The definitive prize list
+
+The prizes can change until the night starts. None of this needs a new version of the app.
+
+1. Compare the list with **Admin en línia**, round by round: the prizes, who gives each one, and the «Lot de Nadal». Change what's different and save. Or send the list to the developer, who uploads it.
+2. **La Palma** has no prize yet and is only thanked, in Quina 8. If it gives one, add it to its round. If it doesn't, remove La Palma from the sponsors: it then leaves every screen.
+3. **Croack** has a «Val de 100 €» in Quina 1, and the staff may still change it. Move the prize to its round, or change it there. If Croack gives money instead, remove the prize: the projector and the tablet still thank it in a round. Only the phones' «Amb el suport econòmic de» and the tablet's opening «Gràcies» would miss it, so say its name out loud.
+4. With both laptops online, check that the console's «Premis» shows the new list. Then check one changed round on a phone during the rehearsal.
+5. **Print the cheat sheet after this, not before:** Admin → **Xuleta** → **Imprimir**. It lists every prize. It's a Sunday, so find a printer beforehand. Without one, the presenters read the prizes from the tablet's «Premis».
+
 ## The morning of the 27th, in the venue
 
-**This is the first time most of this equipment works together.** Nothing here was tried at the 17 December rehearsal, which was online: the projector, the PA, the hotspot, the tablet, the Wii remote. Go in order, and leave time to fix things.
+**This is the first time most of this equipment works together.** Nothing here was tried at the 17 December rehearsal, which was online: the projector, the PA, the hotspot, the tablet, the Wii remote. Go in order, and leave time to fix things before the rehearsal.
 
 1. **The network.**
    - Phone A: on its charger, hotspot on, with a password, and its automatic switch-off disabled.
@@ -96,7 +114,7 @@ At home, with good internet, on the show laptop and on the spare:
     - scan a table's QR: «Barra» opens with that table. «No trobem aquesta taula» means the link still names the wrong event (step 10);
     - make one small order, pay for it, and refund it in comandes;
     - then, in comandes, a manager **pauses the customers' orders** with the message «Encara no hem obert», so nobody orders before the doors. Phones show that message. Don't close the event: it can't be opened again as it was.
-12. **Play a little.** Console: enter some cards in ☰ → «Cartrons venuts», **Començar la nit**, **Barreja**, a few songs, «Parlem», a claim and its Check. From the back of the tent, can you read the songs and the Check? Use the tablet, then the Wii remote. If there's time, let the presenters do it.
+12. **The rehearsal, with the presenters.** Console: enter some cards in ☰ → «Cartrons venuts», **Començar la nit**, **Barreja**, a few songs, «Parlem», a claim and its Check. From the back of the tent, can you read the songs and the Check? The presenters do it themselves, with the tablet and then the Wii remote: a round's introduction and its prizes, a Line, a Quina and its Break. Then jump to the Desgraciat and the Especial in ☰ → **Proves**. The orders stay paused (step 11).
 13. **Break it on purpose.**
     - Switch off phone A's mobile data: the show must go on, and the app say «Sense núvol: el show continua.» Switch it back on: Enllaç goes back to «Al dia» by itself.
     - Try the [swap to the spare laptop](#swap-to-the-spare-laptop). Then stop the spare's show and, on the show laptop, press **Torna a agafar el relleu…**.

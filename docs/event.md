@@ -242,7 +242,7 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
   - one headline item: a ham, or an appliance such as a coffee maker, an air fryer, earbuds, a toaster or a griddle, and a TV for the Especial;
   - Christmas staples: chocolate, panettone, turrón, neules, wine, cava, fruit, rice, tomatoes, fuet and a Barrakudes T-shirt;
   - vouchers and products from several sponsors.
-  - 2026's shopping list: 12 baskets; 12–13 of each staple (hot chocolate powder, panettone, Raffaello, turrón, biscuits, neules, cava, white and red wine, pineapple, rice, melindros), 5 hams and about 60 fuets. The appliances for the normal hampers and for the Desgraciat's are still to be decided.
+  - 2026's shopping list: 12 baskets; 12–13 of each staple (hot chocolate powder, panettone, Raffaello, turrón, biscuits, neules, cava, white and red wine, pineapple, rice, melindros), 5 hams and about 60 fuets. The organizers' draft of 21 Dec gives every hamper the same 18 things (D663). The appliances for the normal hampers and for the Desgraciat's are still to be decided.
 - **The Line's prize:** something small. 2024: a bottle of white wine, a fuet, neules and a small sponsor prize. 2026: 20 paper bags, each with a bottle of white wine, and a fuet; no neules (22 Dec), something else may be added.
 - **Sponsors:** local businesses such as restaurants, food shops, pharmacies, shops, estate agents, hotels and services.
   - They give products, vouchers or money. Barrakudes also gives some prizes.
@@ -384,8 +384,8 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
 - **3–4 days before:** assign the prizes to rounds and build the hampers.
 - **Days before:** rehearsals, including the presenters.
 - **On the day:**
-  - **in the morning, the tech tests the equipment in the venue,** before the public comes in (2026: the first time it all works together, since the rehearsal of 17 December was online; the user, 17 December);
-  - pick up the last prizes;
+  - **everyone meets in the venue in the morning** (2026: at 10:00) to prepare everything and rehearse, before the public comes in. In 2026 it's the first time the equipment works together, since the rehearsal of 17 December was online (the user, 17 and 22 December);
+  - pick up the last prizes. In 2026 the definitive prize list is only known that day;
   - set up with everyone;
   - check the sound;
   - stock plenty of food. In 2024 the snacks ran short, and with no dinner on offer people left the DJ set early.

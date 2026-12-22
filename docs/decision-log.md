@@ -3702,7 +3702,21 @@ By the user, 21 Dec. Amends D647. The Quina and the position are the session's r
 
 ### D662 · The Line gives wine and a fuet, and El Taller gives «Producte» · 2026-12-22 · Active
 
-The Line's bag has no neules, so its prize is «Ampolla de vi i fuet» in every Quina, and the presenters' script says the same. Something may take their place once the organizers know. The «Lot de Nadal» keeps its neules.
+The Line's bag has no neules, so its prize is «Ampolla de vi i fuet» in every Quina, and the presenters' script says the same. Something may take their place once the organizers know. The «Lot de Nadal» kept its neules here (D663 removes them).
 
 El Taller's «Pack de productes» is «Producte» in its three Quinas. Begu.u's «Botes i complement» is confirmed. La Palma's prize is still pending, so it stays thanked in Quina 8 with no prize.
 By the user, 22 Dec. See data/editions/2026.plan.json and apps/console/script-text.ts.
+
+### D663 · Every «Lot de Nadal» holds the same 18 things · 2026-12-22 · Active
+
+The organizers' draft of «Premis paneres» (21 Dec) gives all 12 hampers one list: chocolate, panettone, turrón, white wine, red wine, cava, oranges, rice, chickpeas, sweets, «palitos», olives, galets, broth, sardines, tomatoes, a fuet and the Barrakudes T-shirt. The neules, the Raffaello and the pineapple are gone, so the two alternating lists become one.
+
+The sponsors' prizes match the plan. Croack stays a prize donor (D661), though the draft still lists it as money. Begu.u stays «Botes i complement» (D662), though the draft says «Botes + mocador».
+Source: the draft the user gave on 22 Dec. Amends D662. See data/editions/2026.plan.json.
+
+### D664 · Everyone meets at 10 am on the 27th to prepare and rehearse, and the prize list is definitive that day · 2026-12-22 · Active
+
+Amends D605, which planned only equipment tests for that morning. The team meets at 10:00 in the venue, prepares everything and rehearses with the presenters. The night's Game starts fresh afterwards.
+
+The user gets the definitive prizes that same day. Until then Croack keeps its «Val de 100 €» in Quina 1, though the staff may change it, and La Palma stays pending. If La Palma gives no prize in time, it's removed from the sponsors. Both changes are plan data and need no app release. If Croack turns out to give money, only the phones' financial thanks and the tablet's opening thanks need a code change (packages/ui/edition-thanks.ts).
+By the user, 22 Dec. See night-runbook.md › The 27th at a glance and The definitive prize list.
