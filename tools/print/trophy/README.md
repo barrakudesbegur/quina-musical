@@ -4,16 +4,34 @@ Ten numbered quines, the Desgraciat face and the Especial star. The winner
 returns the trophy at prize collection and shows the winning card. Línia
 prizes are handed out immediately.
 
-## Complete plate
+## Choose a print
 
-Open **Quina-12-trofeus.3mf** as a project in Creality Print. The four
-columns run left to right with 1–4 at the front, then 5–8, then 9, 10,
-Desgraciat and Especial. The 260 mm square plate has 5 mm gaps between
-columns and 13 mm between rows. The last row ends at Y 211.5 mm. A 60 mm
-prime tower is positioned in the rear strip, starting at X 100, Y 221.
-Keep the saved layout and use by-layer printing. Verify the tower, its
-brim and all support routes in the slicer preview with your actual spools.
-The plate preview shows the objects alone.
+[Preview all twelve trophies in 3D](https://quina-musical-trofeus.barrakudes.workers.dev/) ·
+[Download the printable projects](https://github.com/barrakudesbegur/quina-musical/releases/tag/trophies-v1.0.0).
+Start with one trophy. For the rest, the three batches of four limit
+how much work is lost if a print fails.
+
+| Project | Contents |
+| --- | --- |
+| `Quina-individuals.zip` | Twelve independent 3MF projects, one per round |
+| `Quina-01-04.3mf` | 1–4 |
+| `Quina-05-08.3mf` | 5–8 |
+| `Quina-09-10-Desgraciat-Especial.3mf` | 9, 10, Desgraciat, Especial |
+| `Quina-12-trofeus.3mf` | All twelve, in four staggered rows of three |
+| `Quina-models.zip` | Editable assemblies, aligned parts, single-solid STLs and limb measurements |
+
+Open the 3MF as a project in Creality Print. Keep the saved layout and
+print by layer. The full plate runs left to right from the front row
+towards the back. The third row leaves room on the left for an 18 mm
+prime tower. Creality Print can move the tower on import. If needed,
+place its lower left corner at X 17.5, Y 151 mm and slice again.
+Each trophy centre is at least 41 mm from the bed edge. The smaller
+batches use a 100 mm centre spacing on both axes.
+
+**Check the sliced paths before printing.** Tree roots can extend beyond
+the bases. Inspect the first layer, tower brim and support routes with
+the actual printer and filament profiles. If there is a boundary warning,
+use a smaller batch. Never send a plate with out-of-bounds paths.
 
 The faster profile trades a little surface resolution and wall thickness
 for time. It keeps the logo, two colours, base ironing and tree supports.
@@ -102,7 +120,7 @@ temp/trophy-env/bin/python tools/print/trophy/make.py temp/trophies
 temp/trophy-env/bin/python tools/print/trophy/check.py temp/trophies
 ```
 
-A complete build also creates the combined plate.
+A complete build also creates the combined plate and three batches of four.
 Append names such as `5 10 Especial Desgraciat` to the build command for
 a subset. The check expects the entire set. It verifies the three hand
 and two foot contacts, stance, forward knee bend, wrist contact, elbow
@@ -112,6 +130,6 @@ It checks every sampled section for floating islands,
 allowing only the planned start of the globe inside the painted patch.
 Always check the actual slicer toolpaths too.
 
-The full check also compares the twelve assemblies in the shared project
+The full check also compares every assembly in all four shared projects
 against their individual files, including all painted triangles, part
 assignments and object settings.

@@ -192,26 +192,43 @@ def check(out, name):
     print(f"{group} OK")
 
 
-def check_plate(out):
+def check_plate(out, filename, names, positions, tower):
     """Compare every assembly (including painted facets) with its single print."""
-    with ZipFile(out / plate.BATCH) as batch:
+    with ZipFile(out / filename) as batch:
         settings = json.loads(batch.read(plate.SETTINGS))
         config = etree.fromstring(batch.read(plate.OBJECTS))
+        # Reserve a nominal square plus the tower brim. Actual tower depth
+        # and tree paths still depend on the slicer and the loaded spools.
+        origin = np.array([float(settings[f"wipe_tower_{axis}"][0]) for axis in "xy"])
+        width = float(settings["prime_tower_width"])
         if (
             settings["enable_prime_tower"] != "1"
-            or float(settings["wipe_tower_y"][0]) < 220
+            or settings["wipe_tower_rotation_angle"] != "0"
+            or width != plate.TOWER_WIDTH
+            or not np.allclose(origin, tower)
+            or np.any(origin < 3)
+            or np.any(origin + width + 3 > 260)
         ):
-            raise ValueError("Check rear tower clearance")
+            raise ValueError("Check prime tower placement")
+        centres = np.array(positions)
+        if np.any(centres < 41) or np.any(centres > 219):
+            raise ValueError("Keep 41 mm from each tree centre to the bed edge")
+        for i, centre in enumerate(centres):
+            if np.any(np.linalg.norm(centres[:i] - centre, axis=1) < 60):
+                raise ValueError("Insufficient clearance between bases")
+            closest = np.clip(centre, origin - 3, origin + width + 3)
+            if np.linalg.norm(closest - centre) < 41:
+                raise ValueError("Insufficient clearance around the prime tower")
         objects = config.findall("object")
         instances = config.findall("plate/model_instance")
-        if len(objects) != 12 or len(instances) != 12:
-            raise ValueError("Expected twelve configured trophies")
+        if len(objects) != len(names) or len(instances) != len(names):
+            raise ValueError(f"Incorrect trophy count in {filename}")
         # Streaming releases each mesh before reading the next one.
         with batch.open(plate.MODEL) as stream:
             tags = etree.iterparse(
                 stream, events=("end",), tag=("{*}object", "{*}build")
             )
-            for i, name in enumerate(NAMES):
+            for i, name in enumerate(names):
                 with ZipFile(out / "Print" / f"Quina-{name}.3mf") as one:
                     xml = etree.fromstring(one.read(plate.MODEL))
                     source = etree.fromstring(one.read(plate.OBJECTS)).find("object")
@@ -241,14 +258,16 @@ def check_plate(out):
                 ):
                     raise ValueError(f"Incorrect part settings for {name}")
             _, build = next(tags)
-            for i, element in zip(range(12), build.findall("{*}item"), strict=True):
-                x, y = plate.placement(i)
+            for i, element in zip(
+                range(len(names)), build.findall("{*}item"), strict=True
+            ):
+                x, y = positions[i]
                 pose = np.fromstring(element.get("transform"), sep=" ")
                 if element.get("objectid") != str(3 * i + 3) or not np.allclose(
                     pose, [1, 0, 0, 0, 1, 0, 0, 0, 1, x, y, 0]
                 ):
                     raise ValueError(f"Incorrect placement at {i}")
-    print("Plate OK")
+    print(f"{filename} OK")
 
 
 if __name__ == "__main__":
@@ -256,4 +275,5 @@ if __name__ == "__main__":
     check_sculpture(output)
     for name in NAMES:
         check(output, name)
-    check_plate(output)
+    for layout in plate.layouts(NAMES):
+        check_plate(output, *layout)

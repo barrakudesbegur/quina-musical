@@ -8,17 +8,40 @@ from lxml import etree
 MODEL = "3D/3dmodel.model"
 OBJECTS = "Metadata/model_settings.config"
 SETTINGS = "Metadata/project_settings.config"
-BATCH = "Quina-12-trofeus.3mf"
+# Centres in mm, from the front left. Leave the left of the third row
+# open for the tower and stagger the bases so tree roots can interleave.
+FULL = (
+    (82.5, 41),
+    (150.5, 41),
+    (219, 41),
+    (41, 101),
+    (118.5, 100),
+    (187, 100),
+    (82.5, 159),
+    (150.5, 161),
+    (219, 161),
+    (43, 215),
+    (118, 219),
+    (186.5, 219),
+)
+FOUR = ((80, 80), (180, 80), (80, 180), (180, 180))
+TOWER_WIDTH = 18
 
 
-def placement(index):
-    # 58 mm bases, 5 mm between columns, 13 mm between rows for tree roots.
-    return 35.5 + 63 * (index % 4), 40.5 + 71 * (index // 4)
+def layouts(names):
+    if len(names) != 12 or len(set(names)) != 12:
+        raise ValueError("The complete plate needs all twelve rounds")
+    yield "Quina-12-trofeus.3mf", names, FULL, (17.5, 151)
+    for start, label in enumerate(("01-04", "05-08", "09-10-Desgraciat-Especial")):
+        yield f"Quina-{label}.3mf", names[start * 4 : start * 4 + 4], FOUR, (18, 121)
 
 
 def combine(prints, names):
-    if len(names) != 12 or len(set(names)) != 12:
-        raise ValueError("The complete plate needs all twelve rounds")
+    for filename, group, positions, tower in layouts(names):
+        write_plate(prints, prints.parent / filename, group, positions, tower)
+
+
+def write_plate(prints, target, names, positions, tower):
     config = etree.Element("config")
     plate = etree.Element("plate")
     for key, value in (
@@ -27,17 +50,16 @@ def combine(prints, names):
         ("locked", "false"),
     ):
         etree.SubElement(plate, "metadata", key=key, value=value)
-    with ZipFile(prints.parent / BATCH, "w", compression=ZIP_DEFLATED) as out:
+    with ZipFile(target, "w", compression=ZIP_DEFLATED) as out:
         with ZipFile(prints / f"Quina-{names[0]}.3mf") as first:
             for path in ("[Content_Types].xml", "_rels/.rels"):
                 out.writestr(path, first.read(path))
             settings = json.loads(first.read(SETTINGS))
-            # Rear strip beyond the last row, with the long axis along X.
             settings.update(
                 enable_prime_tower="1",
-                prime_tower_width="60",
-                wipe_tower_x=["100"],
-                wipe_tower_y=["221"],
+                prime_tower_width=str(TOWER_WIDTH),
+                wipe_tower_x=[str(tower[0])],
+                wipe_tower_y=[str(tower[1])],
                 wipe_tower_rotation_angle="0",
             )
             out.writestr(SETTINGS, json.dumps(settings))
@@ -82,7 +104,7 @@ def combine(prints, names):
                         for resource in (base, top, combined):
                             xml.write(resource)
                         config.append(obj)
-                        x, y = placement(i)
+                        x, y = positions[i]
                         item = root.find("{*}build/{*}item")
                         item.set("objectid", ids[2])
                         item.set("transform", f"1 0 0 0 1 0 0 0 1 {x} {y} 0")
