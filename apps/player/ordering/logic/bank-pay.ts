@@ -302,7 +302,7 @@ export function freshPhone(kept: KeptPhone | null, nowMs: number): string | null
 
 /**
  * Whether «Recorda-la per a la propera» and paying with the card kept are offered now: the event pays on Redsys with
- * `savedCards` on (production stays off until the bank enables it), and this phone didn't fall back to Stripe.
+ * `savedCards` on, and this phone didn't fall back to Stripe. Comandes controls this for both apps.
  */
 export function keepsCards(event: Pick<PublicEvent, 'redsys'> | null, fellBack: boolean): boolean {
   return !fellBack && event?.redsys?.savedCards === true;

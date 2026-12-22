@@ -33,6 +33,7 @@ const PHONE = { approved: '700 000 000', rejected: '600 00 00 01', unanswered: '
 interface Seed {
   /** Bizum from our page (`redsys.bizumRequest`). */
   readonly bizum: boolean;
+  readonly savedCards?: boolean;
   readonly beers?: number;
   readonly table?: string | null;
   /** The event pays with Stripe instead (no `redsys`). */
@@ -42,7 +43,7 @@ interface Seed {
 /** A phone with beers in the cart on a Redsys event's Cistella; the review link's hints gone from its address, as a player's. */
 async function openCistella(page: Page, seed: Seed): Promise<void> {
   await control('reset');
-  await control('payment-provider', seed.stripe === true ? { provider: 'stripe' } : { provider: 'redsys', bizumRequest: seed.bizum });
+  await control('payment-provider', seed.stripe === true ? { provider: 'stripe' } : { provider: 'redsys', bizumRequest: seed.bizum, savedCards: seed.savedCards });
   const info = await json<{ eventId: string; clientKey: string }>(await fetch(`${MOCK}/_mock`));
   const menu = await json<{ entries: { id: string; name: string; variants: { id: string; priceCents: number }[] }[] }>(
     await fetch(`${MOCK}/v1/events/${info.eventId}/menu`, { headers: { 'Comandes-Client': info.clientKey } }),
@@ -217,11 +218,47 @@ test('Bizum answers with Redsys’s page on Bizum: the veil, the page, and back 
   await expectPaid(page);
 });
 
+for (const outcome of ['paid', 'confirm'] as const) {
+  test(`save a card by choice, then pay the next order with it (${outcome})`, async ({ page }) => {
+    await openCistella(page, { bizum: true, savedCards: true });
+    await way(page, 'card').click();
+    const remember = page.getByRole('switch', { name: 'Recorda-la per a la propera' });
+    await expect(remember).not.toBeChecked();
+    await remember.click();
+    await expect(remember).toBeChecked();
+    await primary(page).click();
+    await expect(page.getByText('El banc recordarà aquesta targeta per a la propera.')).toBeVisible();
+    await page.getByRole('button', { name: 'Paga', exact: true }).click();
+    await expectPaid(page);
+
+    // Reopen the menu on the same phone so the player has to read the saved card back from Comandes.
+    expect((await control('saved-card-outcome', { outcome })).ok).toBe(true);
+    await page.goto(`${PLAYER}?${comandesHint()}&open=bar`);
+    await page.getByRole('button', { name: 'Afegir Aigua', exact: true }).click();
+    await page.getByTestId('cart-bar').getByRole('button').click();
+    await way(page, 'card').click();
+    await expect(page.getByTestId('kept-card-use')).toBeChecked();
+    await expect(remember).toHaveCount(0);
+    await expect(primary(page)).toHaveAccessibleName(/amb la targeta acabada en 1234/u);
+    const savedPayment = page.waitForResponse('**/saved-card-payment');
+    await primary(page).click();
+    expect(await (await savedPayment).json()).toMatchObject({ outcome });
+    if (outcome === 'confirm') {
+      await expect(page.getByText('Confirma el pagament amb la targeta desada (3-D Secure).')).toBeVisible();
+      await page.getByRole('button', { name: 'Paga', exact: true }).click();
+    }
+    await expect(page.locator('.order-page__chip')).toContainText('Pagada');
+    await expect(page.locator('.sheet__title').last()).toContainText('Comanda 2');
+    expect((await orders()).map((order) => order.status)).toEqual(['placed', 'placed']);
+  });
+}
+
 test('without Bizum from our page: one button to the bank’s page; cancelled there, the order waits; paid later, it’s confirmed by itself', async ({ page }) => {
   await openCistella(page, { bizum: false });
   await expect(page.getByTestId('bizum-panel')).toHaveCount(0);
   await expect(way(page, 'bizum')).toHaveCount(0);
   await expect(way(page, 'card')).toContainText('Targeta');
+  await expect(page.getByTestId('kept-card')).toHaveCount(0);
   await expect(page.getByTestId('pay-line')).toHaveText('Targeta o Bizum, a la pàgina segura del banc.');
   await primary(page).click();
   await bankButton(page, 'Cancel').click();

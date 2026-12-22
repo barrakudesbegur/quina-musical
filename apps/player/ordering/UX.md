@@ -1532,8 +1532,8 @@ Stripe.js isn't loaded while the bank takes the payments.
 5. **The Order page reads the order again** every 4 s, and at once when the app comes back to the front, while the bank can
    still answer (waiting, not accepted in time, confirming, late): the customer's stream doesn't carry payment tries. Paid, the usual paid
    moment plays (`paid-stamp`, the `paid` cue and buzz, the number's reveal).
-6. **The card the bank keeps** (comandes 18 Dec, Redsys pay-by-reference, while `redsys.savedCards`; production off until
-   the bank enables it): «Recorda-la per a la propera» ticked sends `saveCard: true` with the order or the try on the
+6. **The card the bank keeps** (Redsys pay-by-reference). The player follows the event’s `redsys.savedCards` flag in
+   production and on staging. Only ticking «Recorda-la per a la propera» sends `saveCard: true` with the order or the try on the
    bank's page; the card is read again once an order turns paid on Redsys. Paying with it places the order for Redsys
    (its redirect not followed), then `POST …/saved-card-payment` from this browser: `paid` is «Pagada ✓»; `confirm` is
    the bank's 3-D Secure behind the veil, as the bank's page; `pending` is ✓ «Enviada», then the Order page's
