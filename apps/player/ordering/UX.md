@@ -1532,14 +1532,15 @@ Stripe.js isn't loaded while the bank takes the payments.
 5. **The Order page reads the order again** every 4 s, and at once when the app comes back to the front, while the bank can
    still answer (waiting, not accepted in time, confirming, late): the customer's stream doesn't carry payment tries. Paid, the usual paid
    moment plays (`paid-stamp`, the `paid` cue and buzz, the number's reveal).
-6. **The card the bank keeps** (comandes 18 Dec, Redsys pay-by-reference, while `redsys.savedCards`; production off until
-   the bank enables it): «Recorda-la per a la propera» ticked sends `saveCard: true` with the order or the try on the
+6. **The card the bank keeps** (Redsys pay-by-reference). The player follows the event’s `redsys.savedCards` flag in
+   production and on staging. Only ticking «Recorda-la per a la propera» sends `saveCard: true` with the order or the try on the
    bank's page; the card is read again once an order turns paid on Redsys. Paying with it places the order for Redsys
    (its redirect not followed), then `POST …/saved-card-payment` from this browser: `paid` is «Pagada ✓»; `confirm` is
    the bank's 3-D Secure behind the veil, as the bank's page; `pending` is ✓ «Enviada», then the Order page's
    «Confirmant el pagament…» (never charged again); `refused` keeps the order waiting with «El banc no ha acceptat la
    targeta desada. Paga a la pàgina del banc.», «Targeta» now the bank's page (`forgotten`: the card gone); `notFound`
-   hides the card. «Oblida-la» forgets it at once (`DELETE`).
+   hides the card. «Oblida-la» hides it at once. If Comandes cannot confirm the deletion, the card returns with
+   «Una altra targeta» selected, an error and the option to try again.
 7. **The bank can't take it** (`paymentProviderChanged`): Stripe's ways come back in «Com pagues?» on this page, under an
    orange note, «El banc no respon ara. Paga aquí mateix.», brought into view and focused. An order already placed is paid
    with Stripe (`createOnlinePayment`); one refused as it was placed is placed again with a new key. The next order tries the bank

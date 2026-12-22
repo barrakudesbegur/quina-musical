@@ -16,6 +16,7 @@
   import CardFace from '../../../../packages/ui/components/CardFace.svelte';
   import IconButton from '../../../../packages/ui/components/IconButton.svelte';
   import ListRow from '../../../../packages/ui/components/ListRow.svelte';
+  import Notice from '../../../../packages/ui/components/Notice.svelte';
   import Switch from '../../../../packages/ui/components/Switch.svelte';
   import { haptic } from '../haptics.ts';
   import { keptCardExpiry, keptCardTitle } from '../logic/bank-pay.ts';
@@ -37,6 +38,7 @@
   const title = $derived(card === null ? null : keptCardTitle(card));
   const expiry = $derived(card === null ? null : keptCardExpiry(card.expiry));
   let announce = $state('');
+  let forgetFailed = $state(false);
   let root: HTMLDivElement | undefined = $state();
 
   function use(kept: boolean): void {
@@ -44,12 +46,19 @@
     store.setOtherCard(!kept);
   }
 
-  function forget(): void {
+  async function forget(): Promise<void> {
     haptic('pick');
-    announce = O.keptForgotten;
-    void store.forgetSavedCard();
+    announce = '';
+    forgetFailed = false;
+    const done = store.forgetSavedCard();
     // The rows go with the bin: the focus goes to the switch that offers to keep the next one.
     void afterUpdate().then(() => root?.querySelector<HTMLButtonElement>('[data-testid="kept-card-save"]')?.focus());
+    if (await done) {
+      announce = O.keptForgotten;
+    } else {
+      forgetFailed = true;
+      haptic('warning');
+    }
   }
 </script>
 
@@ -69,7 +78,7 @@
         inputTestid="kept-card-use"
       >
         {#snippet leading()}<CardFace brand={card.brand ?? null} />{/snippet}
-        {#snippet trailing()}<IconButton icon="trash" label={O.keptForgetLabel(title.spoken)} variant="bare" onclick={forget} data-testid="kept-card-forget" />{/snippet}
+        {#snippet trailing()}<IconButton icon="trash" label={O.keptForgetLabel(title.spoken)} variant="bare" onclick={() => void forget()} data-testid="kept-card-forget" />{/snippet}
       </ListRow>
       <ListRow
         mark="radio"
@@ -83,6 +92,9 @@
         {#snippet leading()}<CardFace variant="dashed" />{/snippet}
       </ListRow>
     </div>
+    {#if forgetFailed}
+      <Notice layout="box" color="red" icon="warning" live="assertive" text={O.keptForgetFailed} />
+    {/if}
   {:else}
     <Switch
       label={O.keptSave}

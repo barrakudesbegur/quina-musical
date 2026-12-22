@@ -511,6 +511,24 @@ test('the bank’s page never opens: the veil goes by itself and says it, never 
 
 // ---- the card the bank keeps (Redsys pay-by-reference, comandes 18 Dec) ------------------------------------------------
 const KEPT_EVENT = { ...EVENT, stripe: STRIPE, redsys: { livemode: false, bizumRequest: true, savedCards: true } };
+test('retrying a timed-out placement preserves the opt-in and key until the order is confirmed', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const s = await cart({
+    getEvent: ok(KEPT_EVENT),
+    createOrder: [() => { context.mock.timers.tick(61_000); return offline; }, placedForBank],
+  });
+  s.store.setSaveCard(true);
+  await s.flow.payOnBank(s.store.saveCardTicked);
+  assert.equal(s.store.saveCardTicked, true);
+  await s.flow.payOnBank(s.store.saveCardTicked);
+  const calls = s.fake.named('createOrder');
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0]?.params, calls[1]?.params);
+  assert.equal(s.store.saveCardTicked, false);
+  assert.equal(s.flow.leaving?.orderId, 'ord_7');
+  s.flow.wake();
+});
+
 const KEPT = { brand: 'visa', last4: '1234', expiry: '2028-08' };
 const keptAnswers = (pay: unknown, extra: Parameters<typeof fakeClient>[0] = {}) => ({
   getEvent: ok(KEPT_EVENT),

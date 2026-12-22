@@ -290,7 +290,7 @@ export const RedsysPublicSchema = z.object({
   /**
    * Whether customers can keep their card at Redsys's for later payments (pay-by-reference, comandes 18 Dec): offer
    * «Recorda-la per a la propera» (`saveCard`) and paying with the card kept (`paySavedCard`) only then. Optional in
-   * the contract; absent reads as `false` (production stays off until the bank enables it).
+   * the contract. If absent, the player does not offer saved cards.
    */
   savedCards: z._default(z.boolean(), false),
 });

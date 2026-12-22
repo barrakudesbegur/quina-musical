@@ -296,6 +296,9 @@ export class OrderingStore {
    * Redsys (the payment may have asked to keep the card).
    */
   savedCard = $state.raw<SavedCard | null>(null);
+  /** Ignore reads started before a newer read, deletion, or change of customer. */
+  private cardRevision = 0;
+  private forgettingCard = false;
   /** «Una altra targeta» on this visit (or the card kept was refused): «Targeta» is the bank's page, not the card kept. */
   otherCard = $state(false);
   /** «Recorda-la per a la propera», ticked on this visit (never ticked to start with). */
@@ -1102,26 +1105,43 @@ export class OrderingStore {
    * without a token or with the feature off; a lost connection keeps what was read. Never throws.
    */
   async loadSavedCard(): Promise<void> {
+    if (this.forgettingCard) return;
+    const revision = ++this.cardRevision;
     const token = this.customer?.token;
     if (token === undefined || !keepsCards(this.event, false)) {
       this.savedCard = null;
       return;
     }
     const read = await this.client.getSavedCard({ eventId: this.eventId, customerToken: token });
+    if (revision !== this.cardRevision || token !== this.customer?.token) return;
     if (read.ok) this.savedCard = read.value.card;
     else if (read.error.kind !== 'network') this.savedCard = null;
   }
 
-  /** «Oblida-la»: gone at once; comandes forgets it (`DELETE …/saved-card`, 204 always; a lost connection sent again). */
-  async forgetSavedCard(): Promise<void> {
+  /** Hide the card immediately. If deletion cannot be confirmed, let the player retry without selecting it for payment. */
+  async forgetSavedCard(): Promise<boolean> {
     const token = this.customer?.token;
+    const card = this.savedCard;
+    if (token === undefined || card === null || this.forgettingCard) return false;
+    const revision = ++this.cardRevision;
+    this.forgettingCard = true;
     this.savedCard = null;
     this.otherCard = false;
-    if (token === undefined) return;
-    for (let tries = 0; tries < 3; tries += 1) {
-      const sent = await this.client.forgetSavedCard({ eventId: this.eventId, customerToken: token });
-      if (sent.ok || sent.error.kind !== 'network') return;
-      await this.sleep(1000 * (tries + 1));
+    this.saveCardTicked = false;
+    try {
+      for (let tries = 0; tries < 3; tries += 1) {
+        const sent = await this.client.forgetSavedCard({ eventId: this.eventId, customerToken: token });
+        if (sent.ok) return true;
+        if (sent.error.kind !== 'network' || tries === 2) break;
+        await this.sleep(1000 * (tries + 1));
+      }
+      if (revision === this.cardRevision && token === this.customer?.token) {
+        this.savedCard = card;
+        this.otherCard = true;
+      }
+      return false;
+    } finally {
+      this.forgettingCard = false;
     }
   }
 
@@ -1156,7 +1176,10 @@ export class OrderingStore {
         } else if (next.kind === 'leave') {
           this.forgetReturn(orderId);
         } else if (next.kind === 'refused') {
-          if (next.forgotten) this.savedCard = null;
+          if (next.forgotten) {
+            this.cardRevision++;
+            this.savedCard = null;
+          }
           this.otherCard = true;
           await this.refreshOrder(orderId);
         }
@@ -1165,6 +1188,7 @@ export class OrderingStore {
       if (sent.error.kind !== 'network') {
         const next = keptRefusal(sent.error);
         if (next.kind === 'noCard') {
+          this.cardRevision++;
           this.savedCard = null;
           if (next.off) void this.loadEvent();
           return next;
@@ -1300,6 +1324,7 @@ export class OrderingStore {
     this.orders = [];
     this.bizumSent = {};
     this.bankFallback = false;
+    this.cardRevision++;
     this.savedCard = null;
     this.otherCard = false;
     this.saveCardTicked = false;
@@ -1468,6 +1493,12 @@ export class OrderingStore {
         this.data = withEventData(this.data, this.eventId, { customer }, this.now());
         this.save();
       }
+    }
+    if (this.customer?.token !== customer?.token) {
+      this.cardRevision++;
+      this.savedCard = null;
+      this.otherCard = false;
+      this.saveCardTicked = false;
     }
     this.customer = customer;
     this.cart = kept.cart;

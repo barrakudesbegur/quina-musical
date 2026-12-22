@@ -468,6 +468,8 @@ export class PayFlow {
     this.begin({ kind: 'working', via: 'bank', step: 'sending' });
     const order = await this.bankOrder(before, saveCard);
     if (order === null) return null;
+    // A retry after a lost order response must keep the same body and idempotency key.
+    this.options.store.setSaveCard(false);
     if (order.redirect !== null) {
       this.leave(order.redirect, false, order);
       return null;
