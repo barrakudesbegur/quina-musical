@@ -3699,3 +3699,10 @@ Croack gives a «Val de 100 €». It joins Quina 1, where Croack was already th
 
 «15 € de descompte» and «Val de 15 €» mean the same. Every euro discount is titled «Val de N €» (Can Ribas, Nèpoca, La Petite, Abril). Begur Jewellery's «20 % de descompte en tallers» stays, as it is a percentage.
 By the user, 21 Dec. Amends D647. The Quina and the position are the session's reading. See data/editions/2026.plan.json and packages/ui/edition-thanks.ts.
+
+### D662 · The Line gives wine and a fuet, and El Taller gives «Producte» · 2026-12-22 · Active
+
+The Line's bag has no neules, so its prize is «Ampolla de vi i fuet» in every Quina, and the presenters' script says the same. Something may take their place once the organizers know. The «Lot de Nadal» keeps its neules.
+
+El Taller's «Pack de productes» is «Producte» in its three Quinas. Begu.u's «Botes i complement» is confirmed. La Palma's prize is still pending, so it stays thanked in Quina 8 with no prize.
+By the user, 22 Dec. See data/editions/2026.plan.json and apps/console/script-text.ts.

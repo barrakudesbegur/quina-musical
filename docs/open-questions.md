@@ -9,10 +9,11 @@ The only list of what waits on the user: decisions with the default in force mea
 ## Decisions
 
 ### U305 · The prizes still open (asked 18 Dec)
-- Begu.u (Quina 10): the document says «Botes + mocador», the sheet «1 botes i 1 gorro»: which?
+- Resolved 22 Dec (D662): Begu.u gives «Botes i complement», as shown.
 - Resolved 19 Dec in the updated paneres. Salut 360 Quiropràctic goes in Quina 1, Sals de Mar in Quina 5 and Perruqueria Styl in Quina 7. Begur Green’s possible ham has no confirmed assignment.
 - S&S (Quina 5): «Lot de plats», or the sheet's «plats, bol i drap»?
-- 1701's «Joies» (Quina 7) to be confirmed; La Palma (Quina 8): the user asks them.
+- 1701's «Joies» (Quina 7) to be confirmed; La Palma (Quina 8) still pending on 22 Dec: thanked there with no prize.
+- The Line's prize has no neules (D662). Something may replace them; not known yet.
 
 ### U249 · The online projector's address and login (D300)
 A projector screen opened from the cloud on another computer: its address (the setup session's placeholder `/projector/?screen=N`) and whether it needs a login.
