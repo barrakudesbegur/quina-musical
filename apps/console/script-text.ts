@@ -161,7 +161,7 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
             `${b(cluster.next)}: gira i surt la primera cançó.`,
             'Digueu en veu alta el nom de cada cançó quan sona.',
             `Després van soles. Amb ${b(cluster.next)} les avanceu, i amb ${b(cluster.stay)} no avancen.`,
-            `Doneu el vi, el fuet i les neules quan guanyin la línia. Premeu ${b(cluster.next)} per continuar.`,
+            `Doneu el vi i el fuet quan guanyin la línia. Premeu ${b(cluster.next)} per continuar.`,
             `Després de la quina: ${b(celebration.toInterval)}.`,
           ],
         },

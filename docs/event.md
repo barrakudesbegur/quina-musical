@@ -220,7 +220,7 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
 - **Going back:** if a claim comes after more songs have played, the presenters can undo those songs so they don't count. Players simply lift the corn seeds off.
 - **Several claims at once:** each card is checked before the round moves on. A presenter asks "Algú més?" while taking the number.
 - **A failed check** gets a funny "fail" moment, with video-game music while the presenters sort it out. Then the round goes on.
-- **A passed check** gets a Celebration with festive music. The presenters record the card number and, optionally, the winner’s name. Normally they hand over the Line prize straight away (a bottle of wine, fuet and neules). Winners collect larger prizes later by showing the card.
+- **A passed check** gets a Celebration with festive music. The presenters record the card number and, optionally, the winner’s name. Normally they hand over the Line prize straight away (in 2026, a bottle of wine and a fuet). Winners collect larger prizes later by showing the card.
 
 ## The special rounds
 
@@ -243,7 +243,7 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
   - Christmas staples: chocolate, panettone, turrón, neules, wine, cava, fruit, rice, tomatoes, fuet and a Barrakudes T-shirt;
   - vouchers and products from several sponsors.
   - 2026's shopping list: 12 baskets; 12–13 of each staple (hot chocolate powder, panettone, Raffaello, turrón, biscuits, neules, cava, white and red wine, pineapple, rice, melindros), 5 hams and about 60 fuets. The appliances for the normal hampers and for the Desgraciat's are still to be decided.
-- **The Line's prize:** something small. 2024: a bottle of white wine, a fuet, neules and a small sponsor prize. 2026: 20 paper bags, each with a bottle of white wine.
+- **The Line's prize:** something small. 2024: a bottle of white wine, a fuet, neules and a small sponsor prize. 2026: 20 paper bags, each with a bottle of white wine, and a fuet; no neules (22 Dec), something else may be added.
 - **Sponsors:** local businesses such as restaurants, food shops, pharmacies, shops, estate agents, hotels and services.
   - They give products, vouchers or money. Barrakudes also gives some prizes.
   - 2024: 34 sponsors. 2025: about 55. 2026 (the sheet on 2 December): 97 businesses asked; 76 take part, 7 are waiting to answer, 4 said no and 10 haven't answered; 10 of those taking part give an amount of money rather than a prize. One that hasn't answered gives vouchers, so 77 are thanked; the user added the town council (Ajuntament de Begur) beside them on 2 December, 78 in all.

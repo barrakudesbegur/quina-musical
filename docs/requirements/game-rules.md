@@ -125,7 +125,7 @@ _From event.md › Claims and checks (R2-Q12)._
 _From event.md › Claims and checks, Prizes and sponsors, What must never fail; the 2025 running order._
 
 - A winner is noted by their card's number, which every Claim carries, with an optional name and notes (D388). The console's winner form takes the name and notes and saves them as they're typed (D391).
-- The team normally hands over the Line prize straight away (a bottle of wine, fuet and neules). Winners collect larger prizes later by showing their card. There's no prize ceremony on stage.
+- The team normally hands over the Line prize straight away (in 2026, a bottle of wine and a fuet). Winners collect larger prizes later by showing their card. There's no prize ceremony on stage.
 - **Privacy:** winners' names stay in the cloud's Game data. They're never shown on a screen, never published and never in git.
 - No winning card number is shown on the projector or phones. Only the winner's own phone celebrates a confirmed win.
 
@@ -139,7 +139,7 @@ _From event.md › Prizes and sponsors; the 2025 hamper lists._
   - Christmas staples: chocolate, panettone, turrón, neules, wine, cava, fruit, rice, tomatoes, fuet and a Barrakudes T-shirt;
   - vouchers and products from several sponsors.
 - **A Line's bundle** is small (2024: a bottle of white wine, a fuet, neules and a small sponsor prize).
-- **The club's small things are one prize** (the user, 5 Dec 2026: "our prizes should be in 1 item when they are small things (medium/big get separated)"; D576): «Ampolla de vi, fuet i neules» on a Line, «Lot de Nadal» with its detail in a hamper; medium and big prizes one by one. The plan's data is grouped as the organizers' sheet is.
+- **The club's small things are one prize** (the user, 5 Dec 2026: "our prizes should be in 1 item when they are small things (medium/big get separated)"; D576): «Ampolla de vi i fuet» on a Line, «Lot de Nadal» with its detail in a hamper; medium and big prizes one by one. The plan's data is grouped as the organizers' sheet is.
 - Screens always show the whole bundle, in the organizers' order (most valuable first), never a single prize, none highlighted (D536).
 - Prizes are assigned to rounds about 3–4 days before the night. A sponsor may still bring a prize on the day, so upcoming rounds' bundles can change during the night.
 
