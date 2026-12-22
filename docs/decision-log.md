@@ -3702,7 +3702,14 @@ By the user, 21 Dec. Amends D647. The Quina and the position are the session's r
 
 ### D662 · The Line gives wine and a fuet, and El Taller gives «Producte» · 2026-12-22 · Active
 
-The Line's bag has no neules, so its prize is «Ampolla de vi i fuet» in every Quina, and the presenters' script says the same. Something may take their place once the organizers know. The «Lot de Nadal» keeps its neules.
+The Line's bag has no neules, so its prize is «Ampolla de vi i fuet» in every Quina, and the presenters' script says the same. Something may take their place once the organizers know. The «Lot de Nadal» kept its neules here (D663 removes them).
 
 El Taller's «Pack de productes» is «Producte» in its three Quinas. Begu.u's «Botes i complement» is confirmed. La Palma's prize is still pending, so it stays thanked in Quina 8 with no prize.
 By the user, 22 Dec. See data/editions/2026.plan.json and apps/console/script-text.ts.
+
+### D663 · Every «Lot de Nadal» holds the same 18 things · 2026-12-22 · Active
+
+The organizers' draft of «Premis paneres» (21 Dec) gives all 12 hampers one list: chocolate, panettone, turrón, white wine, red wine, cava, oranges, rice, chickpeas, sweets, crab sticks, olives, galets, broth, sardines, tomatoes, a fuet and the Barrakudes T-shirt. The neules, the Raffaello and the pineapple are gone, so the two alternating lists become one.
+
+The sponsors' prizes match the plan. Croack stays a prize donor (D661), though the draft still lists it as money. Begu.u stays «Botes i complement» (D662), though the draft says «Botes + mocador».
+Source: the draft the user gave on 22 Dec. Amends D662. See data/editions/2026.plan.json.

@@ -242,7 +242,7 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
   - one headline item: a ham, or an appliance such as a coffee maker, an air fryer, earbuds, a toaster or a griddle, and a TV for the Especial;
   - Christmas staples: chocolate, panettone, turrón, neules, wine, cava, fruit, rice, tomatoes, fuet and a Barrakudes T-shirt;
   - vouchers and products from several sponsors.
-  - 2026's shopping list: 12 baskets; 12–13 of each staple (hot chocolate powder, panettone, Raffaello, turrón, biscuits, neules, cava, white and red wine, pineapple, rice, melindros), 5 hams and about 60 fuets. The appliances for the normal hampers and for the Desgraciat's are still to be decided.
+  - 2026's shopping list: 12 baskets; 12–13 of each staple (hot chocolate powder, panettone, Raffaello, turrón, biscuits, neules, cava, white and red wine, pineapple, rice, melindros), 5 hams and about 60 fuets. The organizers' draft of 21 Dec gives every hamper the same 18 things (D663). The appliances for the normal hampers and for the Desgraciat's are still to be decided.
 - **The Line's prize:** something small. 2024: a bottle of white wine, a fuet, neules and a small sponsor prize. 2026: 20 paper bags, each with a bottle of white wine, and a fuet; no neules (22 Dec), something else may be added.
 - **Sponsors:** local businesses such as restaurants, food shops, pharmacies, shops, estate agents, hotels and services.
   - They give products, vouchers or money. Barrakudes also gives some prizes.
