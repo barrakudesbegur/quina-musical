@@ -513,7 +513,7 @@ test('«Efectiu» with «Amb què pagaràs?»: the tiles add up before ordering,
   await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash', cashCents: 1000 });
   // The order's page: the same notes and coins, as picked; a change saves after a short pause.
   const onPage = page.getByTestId('order-pay').getByTestId('cash-picker');
-  await expect(onPage.locator('[data-piece="1000"]')).toHaveAttribute('data-count', '1');
+  await expect(onPage.locator('[data-piece="1000"] .money-token__add')).toHaveAccessibleName(/10\s*€, 1\. Afegir-ne un/u);
   await onPage.locator('[data-piece="2000"] .money-token__add').click();
   await expect(page.getByTestId('order-pay').getByTestId('cash-line')).toHaveText('Portes 30 €: et tornem 25,00 €');
   await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash', cashCents: 3000 });
@@ -526,7 +526,8 @@ test('askCashAmount (comandes 21f4993): `afterOrdering` hides the notes and coin
   await openCistella(page, { bizum: true });
   await control('event', { askCashAmount: 'afterOrdering' });
   await later(page).click();
-  await expect(page.getByTestId('pay-panel')).toBeVisible();
+  await expect(wayInput(page, 'cash')).toBeChecked();
+  await expect(page.getByTestId('pay-panel')).toHaveAttribute('data-card', 'cash');
   await expect(page.getByTestId('cash-picker'), 'not before ordering').toHaveCount(0);
   await primary(page).click();
   await expect.poll(async () => Reflect.get(await placedOrder(), 'handoverPayment')).toEqual({ method: 'cash' });
