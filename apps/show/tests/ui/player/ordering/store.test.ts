@@ -804,11 +804,32 @@ test('the card kept: read with the event once there’s a token, «Recorda-la» 
   assert.deepEqual(s.store.savedCard, KEPT, 'a lost connection keeps what was read');
   s.store.setOtherCard(true);
   s.store.setSaveCard(true);
-  await s.store.forgetSavedCard();
-  assert.deepEqual([s.store.savedCard, s.store.otherCard], [null, false]);
+  assert.equal(await s.store.forgetSavedCard(), true);
+  assert.deepEqual([s.store.savedCard, s.store.otherCard, s.store.saveCardTicked], [null, false, false]);
   assert.equal(s.fake.named('forgetSavedCard').length, 2, 'a lost connection sent again');
   s.store.wipe();
   assert.equal(s.store.saveCardTicked, false);
+});
+
+test('a late read cannot bring back a forgotten card, and a failed delete leaves the card unselected for retry', async () => {
+  const cookies = new FakeCookies();
+  cookies.write(`quina_ct=1~evt_1.${TOKEN}.cus_1; Path=/26/`);
+  const card = { brand: 'visa', last4: '1234', expiry: '2049-12' };
+  const late = Promise.withResolvers<unknown>();
+  const s = setup({
+    getSavedCard: [ok({ card }), () => late.promise],
+    forgetSavedCard: [offline, offline, offline, ok(null)],
+  }, { cookies });
+  s.store.event = { ...EVENT, redsys: { livemode: true, bizumRequest: true, savedCards: true } };
+  await s.store.loadSavedCard();
+  assert.deepEqual(s.store.savedCard, card);
+  assert.equal(await s.store.forgetSavedCard(), false);
+  assert.deepEqual([s.store.savedCard, s.store.otherCard], [card, true]);
+  const read = s.store.loadSavedCard();
+  assert.equal(await s.store.forgetSavedCard(), true);
+  late.resolve(ok({ card }));
+  await read;
+  assert.equal(s.store.savedCard, null);
 });
 
 test('the card kept on an event that doesn’t keep cards: never read', async () => {

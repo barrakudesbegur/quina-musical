@@ -464,6 +464,7 @@ export class PayFlow {
    */
   async payOnBank(saveCard = false): Promise<BankNext | null> {
     if (!this.idle()) return null;
+    this.options.store.setSaveCard(false);
     const before = this.phase;
     this.begin({ kind: 'working', via: 'bank', step: 'sending' });
     const order = await this.bankOrder(before, saveCard);

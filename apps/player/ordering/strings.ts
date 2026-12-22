@@ -443,6 +443,7 @@ export const O = {
   keptForgetLabel: (card: string) => `Oblida la targeta: ${card}`,
   /** Said to screen readers once it's forgotten (as «Número oblidat»). */
   keptForgotten: 'Targeta oblidada',
+  keptForgetFailed: 'No hem pogut confirmar que s’hagi esborrat la targeta. Torna-ho a provar.',
   /** The bank refused the card kept: the button is the bank's page now. */
   keptRefused: 'El banc no ha acceptat la targeta desada. Paga a la pàgina del banc.',
   // ---- end of the card kept ------------------------------------------------------------------------------------------
