@@ -3709,7 +3709,7 @@ By the user, 22 Dec. See data/editions/2026.plan.json and apps/console/script-te
 
 ### D663 · Every «Lot de Nadal» holds the same 18 things · 2026-12-22 · Active
 
-The organizers' draft of «Premis paneres» (21 Dec) gives all 12 hampers one list: chocolate, panettone, turrón, white wine, red wine, cava, oranges, rice, chickpeas, sweets, crab sticks, olives, galets, broth, sardines, tomatoes, a fuet and the Barrakudes T-shirt. The neules, the Raffaello and the pineapple are gone, so the two alternating lists become one.
+The organizers' draft of «Premis paneres» (21 Dec) gives all 12 hampers one list: chocolate, panettone, turrón, white wine, red wine, cava, oranges, rice, chickpeas, sweets, «palitos», olives, galets, broth, sardines, tomatoes, a fuet and the Barrakudes T-shirt. The neules, the Raffaello and the pineapple are gone, so the two alternating lists become one.
 
 The sponsors' prizes match the plan. Croack stays a prize donor (D661), though the draft still lists it as money. Begu.u stays «Botes i complement» (D662), though the draft says «Botes + mocador».
 Source: the draft the user gave on 22 Dec. Amends D662. See data/editions/2026.plan.json.
