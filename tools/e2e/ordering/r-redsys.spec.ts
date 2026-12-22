@@ -257,7 +257,7 @@ test('without Bizum from our page: one button to the bank’s page; cancelled th
   await openCistella(page, { bizum: false });
   await expect(page.getByTestId('bizum-panel')).toHaveCount(0);
   await expect(way(page, 'bizum')).toHaveCount(0);
-  await expect(way(page, 'card')).toContainText('Targeta');
+  await expect(way(page, 'card')).toHaveAccessibleName('Targeta');
   await expect(page.getByTestId('kept-card')).toHaveCount(0);
   await expect(page.getByTestId('pay-line')).toHaveText('Targeta o Bizum, a la pàgina segura del banc.');
   await primary(page).click();
@@ -357,7 +357,7 @@ for (const bizum of [true, false]) {
     await page.goto(`${PLAYER}?${comandesHint()}&order=${id}`);
     await expect(page.getByTestId('order-status')).toContainText('Falta pagar-la');
     await expect(wayInput(page, 'card'), 'the way last used').toBeChecked();
-    await expect(way(page, 'terminal')).toContainText('Datàfon');
+    await expect(way(page, 'terminal')).toHaveAccessibleName('Datàfon');
     await later(page).click();
     await expect(page.getByTestId('cash-picker')).toBeVisible();
     await expect(page.getByTestId('bizum-panel')).toHaveCount(0);
