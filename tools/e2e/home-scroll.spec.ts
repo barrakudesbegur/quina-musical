@@ -142,7 +142,8 @@ test('intro and break sponsors extend through the bottom fade to the screen edge
       // A check against the scroll box's content edge missed a 128px gap below the logos.
       return Math.abs(innerHeight - loop.getBoundingClientRect().bottom);
     }), { message: demo }).toBeLessThan(1);
-    expect(await page.locator('.player__scroll').evaluate(box => box.scrollHeight - box.clientHeight)).toBe(0);
+    // The blocks slide in from a few pixels below, which scrolls for that moment. Check the page once it has settled.
+    await expect.poll(() => page.locator('.player__scroll').evaluate(box => box.scrollHeight - box.clientHeight), { message: demo }).toBe(0);
   }
   await page.close();
 });
