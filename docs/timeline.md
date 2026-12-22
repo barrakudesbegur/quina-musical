@@ -26,7 +26,7 @@ The playlists → the repertoire prepared and checked → the cards made → the
 | From 22 Dec | The user has the Wii remote again (D325). Pairing it with both laptops (U220) can be done at home from then | User |
 | After the rehearsal | The fixes for what it found, and the hooks' work (D607). Deploys go on, each after its checks (D605); every one changes what the printed QR codes open | All sessions |
 | The day before | Pack and charge, update the app, prepare both laptops ([runbook](night-runbook.md#the-day-before)) | Organizers |
-| **Sun 27 Dec, morning** | **The tests in the venue (D605),** all the real equipment together for the first time: the hotspot, the projector and its delay, the PA, the tablet, the Wii remote's pairing and range, real phones, the ordering link, the swap to the spare laptop ([the list](night-runbook.md#the-morning-of-the-27th-in-the-venue)) | User, organizers |
+| **Sun 27 Dec, from 10:00** | **The preparation and the rehearsal in the venue (D664),** and the definitive prize list. The tests of D605: all the real equipment together for the first time: the hotspot, the projector and its delay, the PA, the tablet, the Wii remote's pairing and range, real phones, the ordering link, the swap to the spare laptop ([the list](night-runbook.md#the-morning-of-the-27th-in-the-venue)) | User, organizers |
 | **Sun 27 Dec** | **The night**; cards sold at the start and during it, never a type during a round it plays (D403) | |
 
 ## The user's items

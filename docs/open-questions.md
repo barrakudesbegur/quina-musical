@@ -12,7 +12,8 @@ The only list of what waits on the user: decisions with the default in force mea
 - Resolved 22 Dec (D662): Begu.u gives «Botes i complement», as shown.
 - Resolved 19 Dec in the updated paneres. Salut 360 Quiropràctic goes in Quina 1, Sals de Mar in Quina 5 and Perruqueria Styl in Quina 7. Begur Green’s possible ham has no confirmed assignment.
 - S&S (Quina 5): «Lot de plats», or the sheet's «plats, bol i drap»?
-- 1701's «Joies» (Quina 7) to be confirmed; La Palma (Quina 8) still pending on 22 Dec: thanked there with no prize.
+- 1701's «Joies» (Quina 7) to be confirmed; La Palma (Quina 8) still pending on 22 Dec: thanked there with no prize, and removed if it gives none in time (D664).
+- Croack: «Val de 100 €» in Quina 1 for now (D661). The staff may still change it. The definitive list comes on 27 Dec.
 - The Line's prize has no neules (D662). Something may replace them; not known yet.
 
 ### U249 · The online projector's address and login (D300)
