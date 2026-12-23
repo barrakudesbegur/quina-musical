@@ -810,7 +810,7 @@ export const PaymentSchema = z.union([
     bizumRequest: z.exactOptional(z.boolean()),
     /**
      * `true`: Redsys was asked to charge a card for it (typed or kept) and nobody knows yet (comandes ADR 0021). Every
-     * other phone payment for the order gets `conflict` meanwhile. It's settled in a minute and a half, 5 at most; the
+     * other phone payment for the order gets `conflict` meanwhile. It's settled in a minute and a half, 6 at most; the
      * stream doesn't carry one that fails, so read the order again. Absent: a comandes not yet on it, or settled.
      */
     confirming: z.exactOptional(z.boolean()),

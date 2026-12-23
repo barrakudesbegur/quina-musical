@@ -16,7 +16,7 @@ import {
   type SavedCardPayment,
 } from '../../../../packages/comandes/index.ts';
 import { O } from '../strings.ts';
-import { owesPlaced } from './orders.ts';
+import { beingCharged, owesPlaced } from './orders.ts';
 
 // ---- which way pays ----------------------------------------------------------------------------------------------
 
@@ -168,11 +168,6 @@ export function latestBankTry(order: Pick<Order, 'payments'>): PhonePayment | nu
   return latest !== null && (latest.provider === 'redsys' || latest.provider === 'paycomet') ? latest : null;
 }
 
-/** A card is being charged for the order, or was and nobody knows yet (comandes ADR 0021): no other way to pay meanwhile. */
-export function beingCharged(order: Pick<Order, 'payments'>): boolean {
-  return order.payments.some((payment) => payment.method === 'customerPhone' && payment.status === 'pending' && payment.confirming === true);
-}
-
 /** The bank's reference of the latest try («Ref. …»: a manager finds it in Redsys's admin), or null. */
 export function bankReference(order: Pick<Order, 'payments'>): string | null {
   const latest = latestBankTry(order);
@@ -183,7 +178,15 @@ export function bankReference(order: Pick<Order, 'payments'>): string | null {
 export interface BankReturn {
   readonly outcome: 'ok' | 'ko';
   readonly atMs: number;
+  /** It's about a card comandes is charging itself, not a return from the bank's page. */
+  readonly charge?: true;
 }
+
+/**
+ * How long a card's own record (`charge`) counts by itself: enough to read the order again. From then on the order says how
+ * the charge stands (`beingCharged`), and once it no longer does, the record has nothing left to say.
+ */
+export const CHARGE_RECORD_MS = 10_000;
 
 /** How long «Confirmant el pagament…» waits before it says the payment hasn't arrived. */
 export const CONFIRM_TIMEOUT_MS = 60_000;
@@ -215,7 +218,8 @@ export type BankView =
   | { readonly kind: 'confirming' }
   | { readonly kind: 'late'; readonly ref: string | null };
 
-export function bankView(order: Pick<Order, 'status' | 'payments' | 'placedAt' | 'money'> | null, back: BankReturn | null, sent: BizumSent | null, nowMs: number): BankView | null {
+export function bankView(order: Pick<Order, 'status' | 'payments' | 'placedAt' | 'money'> | null, kept: BankReturn | null, sent: BizumSent | null, nowMs: number): BankView | null {
+  const back = order !== null && kept?.charge === true && nowMs - kept.atMs >= CHARGE_RECORD_MS ? null : kept;
   const confirming = (record: BankReturn): BankView =>
     nowMs - record.atMs >= CONFIRM_TIMEOUT_MS ? { kind: 'late', ref: order === null ? null : bankReference(order) } : { kind: 'confirming' };
   if (order === null) return back === null ? null : back.outcome === 'ko' ? { kind: 'failed' } : confirming(back);

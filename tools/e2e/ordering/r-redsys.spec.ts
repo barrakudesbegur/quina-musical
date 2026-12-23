@@ -313,6 +313,20 @@ test('a charge nobody hears of: confirming, with no other way to pay, even after
   await expectPaid(page);
 });
 
+test('a charge nobody could tell about is let go: the order can be paid again, here and after a reload', async ({ page }) => {
+  await openCistella(page, { bizum: true, cardForm: true });
+  await way(page, 'card').click();
+  await typeCard(page, '4548 8100 0000 0006');
+  await primary(page).click();
+  await expect(page.getByTestId('bank-confirming')).toBeVisible();
+  await expect(page.getByTestId('pay-order')).toBeVisible();
+  await expect(page.getByTestId('bank-late')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('order-page')).toBeVisible();
+  await expect(page.getByTestId('pay-order')).toBeVisible();
+  await expect(page.getByTestId('bank-late')).toHaveCount(0);
+});
+
 test('a typed card to keep: the bank’s check, back paid, and the next order offers it over typing another', async ({ page }) => {
   await openCistella(page, { bizum: true, savedCards: true, cardForm: true });
   await way(page, 'card').click();

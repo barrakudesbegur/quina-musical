@@ -1522,6 +1522,12 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
             succeed(order.id, payment.id);
           });
           return { ok: true, value: { outcome: 'pending', paymentId, amountCents, currency: 'eur' } };
+        case 'letGo':
+          later(options.bank.bizumAnswerMs, () => {
+            const now = orders.get(order.id);
+            if (now !== undefined) saveQuietly({ ...now, payments: now.payments.map((one) => (one.id === paymentId ? settled(one) : one)) }, 'payment.updated');
+          });
+          return { ok: true, value: { outcome: 'pending', paymentId, amountCents, currency: 'eur' } };
         case 'lost':
           later(options.bank.bizumAnswerMs, () => {
             failPayment(order.id, payment.id, 'Redsys no ha arribat a fer el cobrament');

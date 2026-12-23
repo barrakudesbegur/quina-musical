@@ -1558,7 +1558,8 @@ Stripe.js isn't loaded while the bank takes the payments.
    too many refused cards: five in an hour for a player, or forty in ten minutes at the event). That lasts for the visit.
    **While a card is being charged** (typed or kept) and nobody knows what became of it (`Payment.confirming`), the Order
    page says «Confirmant el pagament…», with no other way to pay, after a reload too, and never «Encara no ens ha
-   arribat»: comandes settles it in a minute and a half, 5 at most. Every other way of paying it gets `conflict`, and goes
+   arribat»: comandes settles it in a minute and a half, 6 at most. Let go without a word, the order can be paid again: what the
+   phone kept about the charge (`BankReturn.charge`) has nothing left to say. Every other way of paying it gets `conflict`, and goes
    to that page. The app waits 70 s for a charge's answer; with none, it asks the order.
 8. **The bank can't take it** (`paymentProviderChanged`): Stripe's ways come back in «Com pagues?» on this page, under an
    orange note, «El banc no respon ara. Paga aquí mateix.», brought into view and focused. An order already placed is paid

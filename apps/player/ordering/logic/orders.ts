@@ -22,10 +22,22 @@ export interface Upserted {
   readonly previous: Order | null;
 }
 
+/** A card is being charged for the order, or was and nobody knows yet (comandes ADR 0021): no other way to pay meanwhile. */
+export function beingCharged(order: Pick<Order, 'payments'>): boolean {
+  return order.payments.some((payment) => payment.method === 'customerPhone' && payment.status === 'pending' && payment.confirming === true);
+}
+
+/**
+ * A charge nobody could tell about stops locking its order by the clock, with no change of the order to say so: the same
+ * version, no longer `confirming`.
+ */
+const lockEnded = (previous: Order, incoming: Order): boolean =>
+  incoming.version === previous.version && beingCharged(previous) && !beingCharged(incoming);
+
 /** One order as an event (or an answer) has it: kept only if it's newer than the one the phone has. */
 export function upsertOrder(orders: readonly Order[], incoming: Order): Upserted {
   const previous = orders.find((order) => order.id === incoming.id) ?? null;
-  if (previous !== null && incoming.version <= previous.version) return { orders, changed: false, gap: false, previous };
+  if (previous !== null && incoming.version <= previous.version && !lockEnded(previous, incoming)) return { orders, changed: false, gap: false, previous };
   const gap = previous === null ? incoming.version > 1 : incoming.version > previous.version + 1;
   const rest = orders.filter((order) => order.id !== incoming.id);
   return { orders: sortOrders([...rest, incoming]), changed: true, gap, previous };

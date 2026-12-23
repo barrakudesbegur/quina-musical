@@ -53,7 +53,6 @@ import { NO_CASH, type CashCount } from './logic/handover-payment.ts';
 import {
   bankRefusal,
   bankView,
-  beingCharged,
   bizumNext,
   freshPhone,
   keepsCards,
@@ -89,6 +88,7 @@ import { NONE, createListeners, withMember, withoutMember } from './logic/listen
 import { switchRefused, switchedTo, type HandoverSwitch } from './logic/pay-later.ts';
 import { menuStale, publicResumeSeq, removeEntry, upsertEntry, withCategory, withEventState } from './logic/menu.ts';
 import {
+  beingCharged,
   canCancel,
   cancelBlockedBy,
   customerIdOf,
@@ -1181,7 +1181,7 @@ export class OrderingStore {
     const next: KeptNext = sent === 'stands' ? { kind: 'pending' } : sent.ok ? keptNext(sent.value) : keptRefusal(sent.error);
     switch (next.kind) {
       case 'pending':
-        this.bankReturned(orderId, 'ok');
+        this.chargePending(orderId);
         await this.refreshOrder(orderId);
         break;
       case 'leave':
@@ -1270,7 +1270,7 @@ export class OrderingStore {
   private async typedAnswered(orderId: string, next: TypedNext): Promise<TypedNext> {
     switch (next.kind) {
       case 'pending':
-        this.bankReturned(orderId, 'ok');
+        this.chargePending(orderId);
         await this.refreshOrder(orderId);
         break;
       case 'leave':
@@ -1340,6 +1340,11 @@ export class OrderingStore {
   /** Back from the bank's page (`?payment=ok|ko&orderId=…`): kept with the order, so the cleaned address's reload still knows. */
   bankReturned(orderId: string, outcome: 'ok' | 'ko'): void {
     this.keepReturn(orderId, { outcome, atMs: this.now() });
+  }
+
+  /** A card comandes is charging itself, and nobody knows yet: the order's page waits, for as long as the order says so. */
+  private chargePending(orderId: string): void {
+    this.keepReturn(orderId, { outcome: 'ok', atMs: this.now(), charge: true });
   }
 
   /** The return is done with: the order paid or closed, or a new try started. */
@@ -1528,6 +1533,9 @@ export class OrderingStore {
     if (awaiting?.orderId === order.id && order.status !== 'awaitingPayment') this.settleAwaiting(order.id, isOpen(order) || order.status === 'handedOver');
     // Paid, closed, or switched to pay at the handover: a return from the bank's page has nothing left to say (the Order
     // page plays the paid moment first). One placed and left to pay may have been paid on the bank's page since: kept.
+    const back = this.bankReturns[order.id];
+    // Back from the bank's own check while its card is still being charged: what's kept is about that.
+    if (back?.outcome === 'ok' && back.charge !== true && beingCharged(order)) this.keepReturn(order.id, { ...back, charge: true });
     const stillPaying = order.status === 'awaitingPayment' || (owesPlaced(order) && previous?.status !== 'awaitingPayment');
     if (!stillPaying && this.bankReturns[order.id] !== undefined) this.forgetReturnSoon(order.id);
     // Paid on Redsys: the payment may have asked to keep the card (`saveCard`), so the card kept is read again.

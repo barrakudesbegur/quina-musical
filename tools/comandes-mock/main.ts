@@ -138,7 +138,7 @@ if (provider.kind === 'redsys' && provider.savedCards) {
   console.log(`  saved cards on: a card try with saveCard keeps ···1234 once paid; a payment with it answers ${savedCardOutcome ?? 'paid'} (switch: POST /_mock/saved-card-outcome; keep one: POST /_mock/customers/<id>/saved-card)`);
 }
 if (provider.kind === 'redsys' && provider.cardForm === true) {
-  console.log('  card form on: a card typed on our page is paid, by its last digit: 1 refused, 2 pending then paid, 5 pending then failed, 4 the bank’s check, else paid at once');
+  console.log('  card form on: a card typed on our page is paid, by its last digit: 1 refused, 2 pending then paid, 5 pending then failed, 6 pending then let go, 4 the bank’s check, else paid at once');
 }
 if (webhookUrl !== undefined) console.log(`  webhooks → ${webhookUrl}`);
 

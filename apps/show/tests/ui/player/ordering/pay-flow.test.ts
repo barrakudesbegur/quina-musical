@@ -713,12 +713,21 @@ test('a typed card’s lost answer is asked again with the same key; still charg
 
   // Every answer lost: the order itself says a card is being charged for it.
   const charging = { ...bankTry('pay_3', 'pending'), confirming: true };
-  const waiting = awaitingWith(charging);
-  const silent = await typedCart(offline, { getOrder: ok({ ...waiting, version: waiting.version + 1 }) });
+  const first = awaitingWith(charging);
+  let reading = { ...first, version: first.version + 1 };
+  const silent = await typedCart(offline, { getOrder: () => ok(reading) });
   assert.deepEqual(await silent.flow.payWithTypedCard(box(TYPED)), { kind: 'pending' });
   const order = silent.store.order('ord_7');
   assert.ok(order !== null);
   assert.deepEqual(silent.store.bankViewOf(order, Date.now() + 10 * 60_000), { kind: 'confirming' }, 'never «late» while comandes is still at it');
+  // Let go without a word, by the clock and so in the same version: what the phone keeps about the charge goes with it.
+  reading = { ...awaitingWith(bankTry('pay_3', 'pending')), version: reading.version };
+  await silent.store.refreshOrder('ord_7');
+  const after = silent.store.order('ord_7');
+  assert.ok(after !== null);
+  assert.equal(silent.store.bankReturns['ord_7']?.charge, true);
+  assert.deepEqual(silent.store.bankViewOf(after, Date.now()), { kind: 'confirming' }, 'the charge was a moment ago');
+  assert.equal(silent.store.bankViewOf(after, Date.now() + 10_000), null, 'it can be paid again');
   // It never got there: said, and to be tried again.
   const never = await typedCart(offline);
   assert.deepEqual(await never.flow.payWithTypedCard(box(TYPED)), { kind: 'notSent' });
