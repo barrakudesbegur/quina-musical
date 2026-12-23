@@ -318,6 +318,8 @@ export interface PeelArgs {
   phase: PhaseName;
   rng: () => number;
   order?: PeelOrder | null;
+  /** Where the sentence being sung at a moment ends (plan/lines.ts): the voice is thrown there, not before. */
+  sungTo?: (t: number) => number;
 }
 
 /**
@@ -325,7 +327,7 @@ export interface PeelArgs {
  * one or slid over a beat) until its singer is left (with the drums in the drums-and-voice order), under a
  * little reverb and a high-pass; on its last beat the voice is thrown into the echo, which rings into the gap.
  */
-export function peelMove({ A, i, end, bars, T, pickupAt, beatB, phase, rng, order = null }: PeelArgs): { events: PlanEvent[]; order: PeelOrder; start: number; aStopAt: number } {
+export function peelMove({ A, i, end, bars, T, pickupAt, beatB, phase, rng, order = null, sungTo }: PeelArgs): { events: PlanEvent[]; order: PeelOrder; start: number; aStopAt: number } {
   const cfg = MOVES.peel;
   const barA = A.tl.barAt(i);
   const beatA = A.tl.beatAt(i);
@@ -361,7 +363,7 @@ export function peelMove({ A, i, end, bars, T, pickupAt, beatB, phase, rng, orde
   // after T + 1.5 s: a reset timed before the fade's end would be overridden by it, leaving the reverb silent, F18).
   const ringOut = Math.max(T + 2 * beatB, pickupAt + 0.05);
   events.push(
-    ...vocalThrow({ throwAt, end, beatA, pickupAt, beatB, rng }),
+    ...vocalThrow({ throwAt, end, beatA, pickupAt, beatB, rng, sungTo, level: A.level }),
     ramp('A.gain', end - 0.005, end, A.level, SILENT, 'lin'),
     set('A.reverbSend', end, 0),
     ramp('reverb.return', pickupAt, ringOut, 1, SILENT, 'lin'),
@@ -375,10 +377,21 @@ export function peelMove({ A, i, end, bars, T, pickupAt, beatB, phase, rng, orde
  * mix and feeds the echo alone, so the dry voice stops and its echo carries on into the gap; the echo fades a
  * beat after B's pickup. A itself must be silent by `end`.
  */
-export function vocalThrow({ throwAt, end, beatA, pickupAt, beatB, rng }: {
-  throwAt: number; end: number; beatA: number; pickupAt: number; beatB: number; rng: () => number;
+export function vocalThrow({ throwAt: planned, end, beatA, pickupAt, beatB, rng, sungTo = (t) => t, level = 1 }: {
+  throwAt: number; end: number; beatA: number; pickupAt: number; beatB: number; rng: () => number; sungTo?: (t: number) => number; level?: number;
 }): PlanEvent[] {
   const cfg = MOVES.peel;
+  const throwAt = sungTo(planned);
+  if (throwAt > planned + 0.02) {
+    // The sentence ends a little later: the voice sings on alone and dry to its end, past the deck that leaves, and is
+    // thrown there.
+    const from = planned - 0.01;
+    const edge: LanePoints = [[from, 0], [throwAt - 0.005, 0], [throwAt, 1]];
+    return [
+      ...throwEcho({ pre: throwAt - 0.01, delay: pick(cfg.throwDelayBeats, rng) * beatA, feedback: cfg.throwFeedback, pickupAt: Math.max(pickupAt, throwAt + beatA / 2), beatB }),
+      { kind: 'stemLane', deck: 'A', part: 'vocals', at: from, until: throwAt + beatA / 2, direct: [[from, 0], [planned, -1]], solo: [[from, 0], [planned, level], [throwAt - 0.005, level], [throwAt, 0]], echo: edge },
+    ];
+  }
   const pre = throwAt - 0.01;
   const edge: LanePoints = [[throwAt - 0.005, 0], [throwAt, 1]];
   return [
@@ -455,6 +468,8 @@ export interface BrakerArgs {
   pickupAt: number;
   beatB: number;
   rng: () => number;
+  /** Where the sentence being sung at a moment ends (plan/lines.ts): the voice is thrown there, not before. */
+  sungTo?: (t: number) => number;
 }
 
 /**
@@ -463,7 +478,7 @@ export interface BrakerArgs {
  * so it still cancels the voice inside the braking mix) and a vocals lane past the fader at rate 1. Half a beat
  * before `end` the voice goes into the echo alone (the throw), which rings into the gap.
  */
-export function brakerMove({ A, i, end, pickupAt, beatB, rng }: BrakerArgs): { events: PlanEvent[]; start: number; brakeSec: number; aStopAt: number } {
+export function brakerMove({ A, i, end, pickupAt, beatB, rng, sungTo = (t) => t }: BrakerArgs): { events: PlanEvent[]; start: number; brakeSec: number; aStopAt: number } {
   const cfg = MOVES.braker;
   const barA = A.tl.barAt(i);
   const beatA = A.tl.beatAt(i);
@@ -471,7 +486,7 @@ export function brakerMove({ A, i, end, pickupAt, beatB, rng }: BrakerArgs): { e
   const brakeSec = pick(cfg.brakeBars, rng) * barA;
   const stopAt = start + brakeSec;
   const rate: RateRamp = { t0: start, t1: stopAt, from: A.rate ?? 1, to: cfg.rateTo, curve: 'lin' };
-  const throwAt = end - cfg.throwBeats * beatA;
+  const throwAt = sungTo(end - cfg.throwBeats * beatA);
   const fade = 0.005;
   const aStopAt = end + 0.05;
   const events: PlanEvent[] = [
@@ -484,11 +499,11 @@ export function brakerMove({ A, i, end, pickupAt, beatB, rng }: BrakerArgs): { e
     { kind: 'stemLane', deck: 'A', part: 'vocals', at: start, until: stopAt + 0.01, direct: [[start, 0], [start + fade, -1]], rate },
     // ... and carries on dry past the fader, at A's level, until it is thrown into the echo.
     {
-      kind: 'stemLane', deck: 'A', part: 'vocals', at: start, until: end + 0.02, direct: [[start, 0]],
+      kind: 'stemLane', deck: 'A', part: 'vocals', at: start, until: Math.max(end, throwAt) + 0.02, direct: [[start, 0]],
       solo: [[start, 0], [start + fade, A.level], [throwAt - fade, A.level], [throwAt, 0]],
       echo: [[throwAt - fade, 0], [throwAt, 1]],
     },
-    ...throwEcho({ pre: throwAt - 0.01, delay: pick(cfg.throwDelayBeats, rng) * beatA, feedback: cfg.throwFeedback, pickupAt, beatB }),
+    ...throwEcho({ pre: throwAt - 0.01, delay: pick(cfg.throwDelayBeats, rng) * beatA, feedback: cfg.throwFeedback, pickupAt: Math.max(pickupAt, throwAt + beatA / 2), beatB }),
   ];
   return { events, start, brakeSec, aStopAt };
 }

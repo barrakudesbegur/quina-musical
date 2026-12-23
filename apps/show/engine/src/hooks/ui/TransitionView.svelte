@@ -114,6 +114,7 @@
       </p>
     {/if}
     <span class="pips" role="img" aria-label="{queued.ready} ready" title="{queued.ready} of {QUEUE_SIZE} ready">{#each { length: QUEUE_SIZE }, i}<i class:on={i < queued.ready}></i>{/each}</span>
+    <button class="go" onclick={session.copy} disabled={!take} title="Copy this transition, to paste it in a message"><kbd>C</kbd> {session.copied ? 'Copied' : 'Copy'}</button>
     <button class="go" onclick={session.next}><kbd>T</kbd> Next</button>
     <button class="go" onclick={session.again} disabled={!take} class:fresh={queued.freshReady}><kbd>R</kbd> Again</button>
   </div>

@@ -37,7 +37,7 @@ export interface Side extends PairSong {
 export interface Take {
   plan: Plan;
   summary: PlanSummary;
-  a: { id: number; title: string };
+  a: { id: number; title: string; hookSec: number };
   /** Where B lands, in its own seconds. */
   hookSec: number;
   /** What to play, from `from` to `to`. */
@@ -196,7 +196,7 @@ export class TransitionLab {
     const rendered = await offline.startRendering();
     const sampleSec = (name: string): number => graph.samples.get(name)?.buffer.duration ?? 0.5;
     return {
-      plan, summary: summarize(plan), a: { id: a.id, title: a.title }, hookSec: b.hook.downbeatSec,
+      plan, summary: summarize(plan), a: { id: a.id, title: a.title, hookSec: a.hook.downbeatSec }, hookSec: b.hook.downbeatSec,
       buffer: this.mixOf(rendered, from), from, to, blocks: blocksOf(plan, sampleSec), heard: measure(rendered, from), ticks,
     };
   }

@@ -79,6 +79,10 @@ export function readHooks(songId: number, override: Override): Hooks {
   return new Map([...hooks].sort(([x], [y]) => order(x) - order(y)));
 }
 
+/** Two hooks this close are the same moment: a song's hooks are all different ones. */
+const SAME_HOOK_SEC = 2;
+export const hookAt = (hooks: Hooks, sec: number): PlacedHook | null => [...hooks.values()].find((h) => Math.abs(h.sec - sec) < SAME_HOOK_SEC) ?? null;
+
 const order = (slot: SlotId): number => ({ best: 0, alternate: 100, reserve: 200 })[kindOf(slot)] + (Number(slot.split('-')[1]) || 0);
 
 /** The file with these hooks and nothing left of how it named them before (candidates, pickups, vocal cues, «later»). */
@@ -237,7 +241,11 @@ export interface DraftedHook { slot: SlotId; sec: number; leadInSec: number | nu
 /** The file with these drafts in the slots nobody has filled; a best hook that was only the computer's gives way. */
 export function withDrafts(song: Song, drafts: readonly DraftedHook[]): Override {
   const hooks = hooksOf(song);
-  for (const d of drafts) if (hooks.get(d.slot)?.provisional !== false) hooks.set(d.slot, { ...d, provisional: true, avoid: [] });
+  for (const d of drafts) {
+    if (hooks.get(d.slot)?.provisional === false) continue;
+    hooks.delete(d.slot);
+    if (!hookAt(hooks, d.sec)) hooks.set(d.slot, { ...d, provisional: true, avoid: [] });
+  }
   return save(song, hooks);
 }
 

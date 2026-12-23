@@ -30,6 +30,10 @@ import { seededRandom } from '../engine/src/rng.ts';
 import { apply } from '../engine/src/runtime/effects.ts';
 import { createCore, type EngineCore } from '../engine/src/runtime/core.ts';
 import { startTransition } from '../engine/src/runtime/transitions.ts';
+import { checkOverride } from '../engine/src/hooks/override.ts';
+import { onBars, readHooks, withHook } from '../engine/src/hooks/slots.ts';
+import type { AuditionAnalysis } from '../engine/src/hooks/song-data.ts';
+import { parseCopied } from '../engine/src/transitions/copy.ts';
 import { pressAfterLanding, tryRequest } from '../engine/src/transitions/trial.ts';
 
 const NODE_LIMITER_SEC = 0.008;
@@ -45,9 +49,11 @@ export class OfflineLab {
   readonly core: EngineCore;
   readonly songs = new Map<number, { title: string; artist: string }>();
   private ready: Promise<unknown>;
+  private readonly overridesDir: string;
 
   constructor(repertoireName = '2026') {
     const repertoire = loadRepertoire(repertoireName);
+    this.overridesDir = repertoire.overridesDir;
     const ctx = createShowContext({ kind: 'none' });
     globalThis.fetch = mediaFetch({ routes: mediaRoutes(repertoire), repertoire: repertoire.name });
     const pool = nodeStretchPool();
@@ -66,11 +72,16 @@ export class OfflineLab {
     this.ready = Promise.all([this.core.graph.loadSamples(ENGINE.fxSamples), this.core.blends.loadKeys()]);
   }
 
+  /** The song on the best hook its file has now (the hook editor's, drafts too), before any prep. */
   async song(id: number): Promise<Song> {
-    const { analysis } = await this.core.loader.ensure(id);
-    const hook = bestHook(analysis);
+    const { analysis: prepared } = await this.core.loader.ensure(id);
+    const file = path.join(this.overridesDir, `${id}.json`);
+    const override = checkOverride(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
+    const best = readHooks(id, override).get('best');
+    const own = best && withHook(onBars(prepared as AuditionAnalysis, override), best, best.leadInSec ?? 0);
+    const hook = own?.hook ?? bestHook(prepared);
     if (!hook) throw new Error(`song ${id} has no hook`);
-    return { id, ...this.songs.get(id)!, analysis, hook };
+    return { id, ...this.songs.get(id)!, analysis: own?.analysis ?? prepared, hook: best?.leadInSec == null ? { ...hook, leadInSec: undefined } : hook };
   }
 
   /** Everything the show would have ready for this pair by the time Next is pressed. */
@@ -128,6 +139,23 @@ export function firstChange(plan: Plan): number {
   return Math.min(plan.b.startCtx, plan.a?.exitStart ?? plan.exitAt, ...heard.map(eventStart));
 }
 
+/** 16-bit mono WAV of [from, to) seconds at half the rate: what a listener that judges needs, at a quarter of the disk. */
+export function smallWav(buffer: AudioBuffer, from: number, to: number): Buffer {
+  const sr = buffer.sampleRate / 2;
+  const first = Math.round(from * buffer.sampleRate);
+  const n = Math.floor((Math.min(buffer.length, Math.round(to * buffer.sampleRate)) - first) / 2);
+  const [l, r] = [0, 1].map((c) => {
+    const data = new Float32Array(n * 2);
+    buffer.copyFromChannel(data, c, first);
+    return data;
+  });
+  const out = Buffer.alloc(44 + n * 2);
+  out.write('RIFF', 0); out.writeUInt32LE(36 + n * 2, 4); out.write('WAVEfmt ', 8); out.writeUInt32LE(16, 16); out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(sr, 24); out.writeUInt32LE(sr * 2, 28); out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34); out.write('data', 36); out.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, (l[2 * i] + l[2 * i + 1] + r[2 * i] + r[2 * i + 1]) / 4)) * 32767), 44 + i * 2);
+  return out;
+}
+
 /** 16-bit stereo WAV of [from, to) seconds. */
 export function wav(buffer: AudioBuffer, from: number, to: number): Buffer {
   const sr = buffer.sampleRate;
@@ -154,6 +182,25 @@ function suggestedLeadIn(dataDir: string, { id, analysis, hook }: Song): number 
   return leadIn[beat] ?? 1;
 }
 
+/** A transition pasted from the hook editor (transitions/copy.ts): rendered exactly as it was heard there. */
+async function renderCopied(lab: OfflineLab, out: string, text: string): Promise<void> {
+  const t = parseCopied(text);
+  if (!t) throw new Error('no copied transition in the text');
+  const on = async (id: number, sec: number, leadInSec: number): Promise<Song> => {
+    const song = await lab.song(id);
+    const { analysis, hook } = withHook(song.analysis as AuditionAnalysis, { slot: 'best', sec, leadInSec, provisional: false, avoid: t.into.avoid }, leadInSec);
+    return { ...song, analysis, hook };
+  };
+  const [a, b] = await Promise.all([on(t.from.song, t.from.hookSec, 0), on(t.into.song, t.into.hookSec, t.into.leadInSec)]);
+  const { plan, buffer, from, to } = await lab.render(a, b, { type: t.asked ?? t.type, phase: t.phase, pace: 14, seed: t.seed, history: t.history });
+  const at = (sec: number) => Number((sec - from).toFixed(2));
+  const file = `copied-${plan.recipe}-${a.id}-${b.id}.wav`;
+  fs.writeFileSync(path.join(out, file), wav(buffer, from, to));
+  const row = { file, type: plan.recipe, name: plan.recipeName, phase: t.phase, seed: t.seed, a: `${a.title} · ${a.artist}`, b: `${b.title} · ${b.artist}`, aId: a.id, bId: b.id, lands: at(plan.T), aLeaves: at(plan.a?.exitStart ?? plan.exitAt), aGone: at(plan.a?.stopAt ?? plan.T), exitAt: at(plan.exitAt), aSecAtExit: Number((a.hook.downbeatSec + plan.exitAt).toFixed(2)), playhead: at(plan.T + t.atSec), variant: plan.variant, seconds: at(to) };
+  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify([row], null, 1));
+  console.log(JSON.stringify(row, null, 1));
+}
+
 interface Wanted { file?: string; aId: number; bId: number; type: RecipeId | null; phase: PhaseName; seed: number }
 
 if (import.meta.main) {
@@ -165,10 +212,18 @@ if (import.meta.main) {
     free: { type: 'boolean', default: false },
     // Every incoming hook gets its suggested lead-in, unless it has its own.
     'lead-in': { type: 'boolean', default: false },
+    /** Mono at 24 kHz. */
+    small: { type: 'boolean', default: false },
+    // A transition copied in the hook editor: its text, or a file with it.
+    take: { type: 'string' },
   } });
   if (!out) throw new Error('usage: render-transitions.ts OUT_DIR [--count N] [--seed N] [--type R8,D10] [--phase mid] [--a ID] [--b ID] [--like DIR [--only R8]] [--lead-in]');
   fs.mkdirSync(out, { recursive: true });
   const lab = new OfflineLab();
+  if (values.take) {
+    await renderCopied(lab, out, fs.existsSync(values.take) ? fs.readFileSync(values.take, 'utf8') : values.take);
+    process.exit(0);
+  }
   const { dataDir } = loadRepertoire('2026');
   const ids = [...lab.songs.keys()];
   const rng = seededRandom(Number(values.seed));
@@ -198,12 +253,12 @@ if (import.meta.main) {
       if (!same && type && plan.recipe !== type && tries < 24) { lab.keep([]); continue; }
       history = [...history, summarize(plan)].slice(-4);
       const file = same?.file ?? `${String(n + 1).padStart(2, '0')}-${plan.recipe}-${w.aId}-${w.bId}.wav`;
-      fs.writeFileSync(path.join(out, file), wav(buffer, from, to));
+      fs.writeFileSync(path.join(out, file), (values.small ? smallWav : wav)(buffer, from, to));
       const at = (t: number) => Number((t - from).toFixed(2));
       index.push({
         file, type: plan.recipe, name: plan.recipeName, phase: w.phase, seed: w.seed, a: `${a.title} · ${a.artist}`, b: `${b.title} · ${b.artist}`, aId: w.aId, bId: w.bId,
         lands: at(plan.T), aLeaves: at(plan.a?.exitStart ?? plan.exitAt), aGone: at(plan.a?.stopAt ?? plan.T), bHeard: at(plan.entrance?.from ?? plan.b.startCtx), entrance: plan.entrance?.kind ?? null,
-        leadIn: b.hook.leadInSec ?? null, gapBeats: plan.gapBeats, landing: plan.landing, impact: plan.impact, layers: plan.layers, tease: plan.teaseStyle, bridgeBars: plan.bridgeBars, seconds: at(to),
+        leadIn: b.hook.leadInSec ?? null, gapBeats: plan.gapBeats, landing: plan.landing, impact: plan.impact, layers: plan.layers, tease: plan.teaseStyle, bridgeBars: plan.bridgeBars, cutsLineSec: plan.cutsLineSec ?? null, variant: plan.variant, exit: plan.exit, seconds: at(to),
       });
       console.log(file, `${a.title} → ${b.title}`, type && plan.recipe !== type ? `(asked ${type})` : '');
       lab.keep([]);

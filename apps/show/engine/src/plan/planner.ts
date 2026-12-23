@@ -14,12 +14,14 @@ import { SPIN_LIMITS, spinWindow } from './pace.ts';
 import { carryBeat, grooveBed, plainBeat, planEntrance } from './entrance.ts';
 import type { Entrance } from './entrance.ts';
 import { compatible } from './keys.ts';
+import { cutLine, finishLine, lineCost, voiceGoneAt } from './lines.ts';
+import type { Lines } from './lines.ts';
 import { chooseLanding, impactName, preverbEvent } from './landing.ts';
 import type { ImpactKind } from './landing.ts';
 import { gapChopSlices, ghostLayer, scratchMove } from './layers.ts';
 import { freshNumber, freshWeights, memoryOf, recency } from './variety.ts';
 import { weightedPick } from '../rng.ts';
-import { ENTRANCE, PLANNER, LAYERING, MOVES, SIGNATURES, STEMS, VARIETY, VOCALS } from '../config.ts';
+import { ENTRANCE, LINES, PLANNER, LAYERING, MOVES, SIGNATURES, STEMS, VARIETY, VOCALS } from '../config.ts';
 import type { Analysis, Hook, SignatureKind } from '../analysis.ts';
 import type { PhaseEffects, PhaseName } from '../config.ts';
 import type { KeyInfo } from './keys.ts';
@@ -39,6 +41,8 @@ const DECLICK_SEC = PLANNER.declickSec;
 const AFTER_DUCK = PLANNER.afterDuckSec;
 const PHRASE_COST = PLANNER.phraseCost;
 const DRIFT_COST_PER_SEC = PLANNER.driftCostPerSec;
+/** Most moves fade A over their last beat: its voice is gone half a beat before they end. */
+const DEFAULT_VOICE_LEAD = (tl: Timeline, i: number): number => tl.beatAt(i) / 2;
 /** Moves whose silence is the point: no beat is carried through their gap. */
 const STOPS: ReadonlySet<RecipeFamily> = new Set(['stop', 'powerdown', 'pitch']);
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -57,6 +61,8 @@ export interface OutgoingSong {
   lanes?: LaneCoverage | null;
   /** Its stems' per-bar levels (data/stems `bars`), by downbeat index. */
   stemBars?: StemBars | null;
+  /** Its sung sentences (data/stems `lines`): it finishes the one it's in. */
+  lines?: Lines | null;
   /** Its hooks' keys, by hook id (data/keys). */
   keys?: Readonly<Record<string, KeyInfo>> | null;
 }
@@ -142,7 +148,12 @@ export interface Candidate {
   teaseBars: number;
   relaxed: boolean;
   blend: BlendLayer | null;
+  /** It takes A's voice away in the middle of a sentence nothing can finish. */
+  cuts: boolean;
 }
+
+/** The search stops at this landing: it cuts no sentence of A's, or only plain bars are left to look at. */
+const goodEnough = (found: Candidate | null, phraseOnly: boolean): boolean => found != null && !(found.cuts && phraseOnly);
 
 /** One sweep of the landing search: the Spin lengths it tries, and whether only phrase boundaries count. */
 interface SearchPass {
@@ -226,6 +237,8 @@ export interface Plan {
   layers: readonly LayerName[];
   /** Where the landing sits in A's phrases (of `landIndex`). */
   phraseClass: PhraseClass | null;
+  /** How much of A's sentence is lost, in seconds; null when it ends or is finished over the transition. */
+  cutsLineSec?: number | null;
   /** Vocals across it (VOCALS): B's sudden vocal entry, or A's line answered by B's; null otherwise. */
   vocal?: 'entry' | 'callResponse' | null;
   /** True when no candidate fit the Pace window and SPIN_LIMITS was used. */
@@ -510,6 +523,23 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   const aVocals = A?.stemBars?.vocals;
   const answers = (index: number) => (vocal === 'callResponse' && aVocals && (aVocals[index - 1] ?? -120) >= VOCALS.onDb ? VOCALS.callCost : 0);
 
+  /** A landing whose move ends at `end` takes A's voice away about here, in A's own seconds, and may cut its sentence. */
+  const cutsLine = (r: Recipe, x: ExitName | null, index: number, end: number, T: number): number => {
+    if (!tl || !A?.lines) return 0;
+    const gone = end - (r.voiceLeadSec ?? DEFAULT_VOICE_LEAD)(tl, index, x, phase.name);
+    // A roll repeats the voice itself: nothing can sing on over it.
+    const canFinish = (!STOPS.has(r.family) || r.aLaneParts?.includes('vocals')) && r.family !== 'roll' && x !== 'roll' && lanesCover(gone - LINES.takeOverSec, gone) && Boolean(caps.aLanes?.parts.includes('vocals'));
+    return lineCost(A.lines, tl.posAt(gone), canFinish ? T - LINES.beforeLandingSec - gone : 0);
+  };
+
+  /** Where the sentence A is singing at `t` ends, when its voice alone can get there before B lands; `t` when it can't. */
+  const sungTo = (T: number) => (t: number): number => {
+    const line = tl && cutLine(A?.lines, tl.posAt(t));
+    if (!line || !caps.aLanes?.parts.includes('vocals')) return t;
+    const end = t + line.left / (A?.deck.rate ?? 1);
+    return line.left <= LINES.finishSec && end <= T - LINES.beforeLandingSec && end + LINES.ringSec <= caps.aLanes.to ? end : t;
+  };
+
   /**
    * The best landing for a recipe: S1 lands on one of A's downbeats; S2 bridges on B's grid; S3 blends
    * B's stretched bars under A's last bars and lands on an A downbeat. Recipes playing A's stem lanes land
@@ -542,10 +572,12 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
           }
           if (r.fits && aState && !r.fits(aState, d.index)) continue;
           candidateCount++;
-          const cost = DRIFT_COST_PER_SEC * Math.abs(T - spinStart - win.dTarget) + PHRASE_COST[phraseClass] - answers(d.index);
-          if (!found || cost < (found.cost ?? Infinity)) found = { T, i: d.index, land: d.index, e: gapStart, phraseClass, cost, lead, n: 0, teaseBars: 0, relaxed, blend: blendAt };
+          const line = cutsLine(r, x, d.index, gapStart, T);
+          const cost = DRIFT_COST_PER_SEC * Math.abs(T - spinStart - win.dTarget) + PHRASE_COST[phraseClass] - answers(d.index) + line;
+          if (!found || cost < (found.cost ?? Infinity)) found = { T, i: d.index, land: d.index, e: gapStart, phraseClass, cost, lead, n: 0, teaseBars: 0, relaxed, blend: blendAt, cuts: line >= LINES.cutCost };
         }
-        if (found) break;
+        // One that cuts A's sentence goes on looking at the phrase ends further on, never at plain bars for it.
+        if (goodEnough(found, phraseOnly)) break;
       }
     } else if (r.shape === 'S2') {
       const wantsTease = rng() < teaseChance && !r.noTease;
@@ -572,11 +604,13 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
             const lead = leadFor(r, teaseBars);
             if (T - lead - DECLICK_SEC < spinStart + 0.05) continue;
             candidateCount++;
-            const cost = DRIFT_COST_PER_SEC * Math.abs(D - win.dTarget) + PHRASE_COST[phraseClass] + bridgeCost(n) + (atLanding === 'bar' ? PLANNER.phraseAtExitCost : 0) - answers(d.index);
-            if (!found || cost < (found.cost ?? Infinity)) found = { T, i: d.index, land: d.index + n, e, phraseClass, cost, lead, n, teaseBars, relaxed, blend: null };
+            const line = cutsLine(r, x, d.index, e, T);
+            const cost = DRIFT_COST_PER_SEC * Math.abs(D - win.dTarget) + PHRASE_COST[phraseClass] + bridgeCost(n) + (atLanding === 'bar' ? PLANNER.phraseAtExitCost : 0) - answers(d.index) + line;
+            if (!found || cost < (found.cost ?? Infinity)) found = { T, i: d.index, land: d.index + n, e, phraseClass, cost, lead, n, teaseBars, relaxed, blend: null, cuts: line >= LINES.cutCost };
           }
         }
-        if (found) break;
+        // One that cuts A's sentence goes on looking at the phrase ends further on, never at plain bars for it.
+        if (goodEnough(found, phraseOnly)) break;
       }
     }
     return found;
@@ -602,6 +636,20 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   }
 
   let best = search(recipe, exit);
+  if (best?.cuts && !recipeOverride) {
+    // The drawn type would cut A in the middle of a sentence: others are drawn until one lets it finish.
+    const tried: string[] = [...(hook.avoid ?? []), recipe.id];
+    for (let k = 0; k < LINES.otherTypes; k++) {
+      const r = chooseRecipe({ hasA: true, phase, history, rng, caps, factors, avoid: tried });
+      if (tried.includes(r.id)) break;
+      tried.push(r.id);
+      const x = chooseExit(r, memory, rng);
+      const found = search(r, x);
+      if (!found || found.cuts) continue;
+      [recipe, exit, best] = [r, x, found];
+      break;
+    }
+  }
   if (!best && tl) {
     // Nothing fits this recipe (e.g. A's bars are irregular here): another real move before the bare fade.
     const fallbacks: Recipe[] = [];
@@ -633,13 +681,13 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
     const n = clamp(Math.floor((win.dTarget - 0.4) / gB.bar), 1, 4);
     const e = Math.max(spinStart + 0.1, T - n * gB.bar);
     const teaseBars = wantsTease ? 1 : 0;
-    best = { T, i: null, land: null, e, phraseClass: null, cost: null, lead: leadFor(recipe, teaseBars), n, teaseBars, relaxed: false, blend: null };
+    best = { T, i: null, land: null, e, phraseClass: null, cost: null, lead: leadFor(recipe, teaseBars), n, teaseBars, relaxed: false, blend: null, cuts: false };
   } else if (!best) {
     // A has no usable downbeat in the window (near its end, no grid): fade it under a swell, then land.
     recipe = RECIPES.FADE;
     exit = null;
     const T = spinStart + win.dTarget;
-    best = { T, i: null, land: null, e: T - pickupFor(recipe) - gapBeatsFor(recipe) * gB.beat, phraseClass: null, cost: null, lead: leadFor(recipe, 0), n: 0, teaseBars: 0, relaxed: false, blend: null };
+    best = { T, i: null, land: null, e: T - pickupFor(recipe) - gapBeatsFor(recipe) * gB.beat, phraseClass: null, cost: null, lead: leadFor(recipe, 0), n: 0, teaseBars: 0, relaxed: false, blend: null, cuts: false };
   }
 
   const { T, i, e, n, teaseBars } = best;
@@ -651,6 +699,7 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   const entrance = entranceAt(recipe, T, recipe.shape === 'S2' ? Math.max(e, spinStart + 0.05) : spinStart + 0.05, teasesDrums);
   const gapStart = pickupAt - gapBeats * gB.beat;
   const events: PlanEvent[] = [];
+  let finishesLine = false;
   if (tl) events.push(ramp('A.gain', spinStart, spinStart + 0.4, 1, duckLevel, 'lin'));
   events.push(sfx('whoosh', spinStart, phase.dress.whooshDb));
 
@@ -708,15 +757,28 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
 
   const built = recipe.build({
     A: aState, i, e, T, pickupAt, gapStart, bStart, teaseFrom: powerUp ? T - best.lead : bStart, tease: teaseBars > 0, teaseStems, gB, phase, rng,
-    exit, blend: best.blend, minStart, aLanes: caps.aLanes, chop: caps.chop, riff, landing, memory, entrance,
+    exit, blend: best.blend, minStart, aLanes: caps.aLanes, chop: caps.chop, riff, landing, memory, entrance, sungTo: sungTo(T),
     force: force ? { bridge: force.bridge ?? null, variant: force.variant ?? null } : null,
   });
   const teaseStyle = teaseBars > 0 ? (built.events.some((x) => x.kind === 'stems') ? 'stems' : 'lpf') : null;
   events.push(...dress(built.events, recipe, phase, rng() < phase.dress.riser, force?.riser ?? null));
   if (preverb) events.push(preverb);
+  // A's sentence, finished by its voice alone when the move takes the song a little before its end.
+  let cut: Plan['cutsLineSec'] = null;
+  if (tl && A?.lines && aState) {
+    const gone = voiceGoneAt(events, spinStart + 0.41, built.aStopAt ?? e);
+    const line = cutLine(A.lines, tl.posAt(gone));
+    if (line) {
+      const until = sungTo(T)(gone);
+      const finish = until > gone ? finishLine({ gone, until, level: aState.level, lanes: caps.aLanes, events }) : [];
+      events.push(...finish);
+      cut = finish.length ? null : line.left;
+      if (finish.length) finishesLine = true;
+    }
+  }
   // The room keeps a beat: under a build, B's own drums (its bars before the hook, or the hook's groove looping when those
   // have none); through the gap of a move that ends on A's grid, A's drums alone. The stops keep their silence: it's the gag.
-  const layers: LayerName[] = [...(built.layers ?? [])];
+  const layers: LayerName[] = [...(built.layers ?? []), ...(finishesLine ? ['line' as const] : [])];
   if (recipe.shape === 'S2' && !riff && !teaseStyle && !recipe.noTease) {
     const from = Math.max(e, minStart);
     const bed = B.stems?.[hook.id]?.groove ? grooveBed({ from, T: pickupAt, hookSec: hook.downbeatSec, gB }) : null;
@@ -825,6 +887,7 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
     impact: impactName(landing),
     layers,
     phraseClass: best.phraseClass,
+    cutsLineSec: cut,
     vocal,
     relaxed: Boolean(best.relaxed),
     cost: best.cost,

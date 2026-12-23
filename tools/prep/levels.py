@@ -5,6 +5,8 @@
 Reads the separated parts (tools/prep/stems.py, whole songs with --full; outside a stored window a part is silent, -90)
 and writes <dataDir>/levels/<id>.json: each part's level every HOP_SEC, and the suggested lead-in for a hook at each beat
 (steps/lead_in.py). The Mac app has no Python, so the page reads the suggestions from here.
+It also writes the song's sung sentences into <dataDir>/stems/<id>.json (`lines`), which the engine reads: the ones heard by
+ear (tools/listen/lines.ts, kept in data/repertoires/<name>/lines.json), on the voice's breaths; else the voice's own.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).parent))
 import repertoire as repertoires  # noqa: E402
-from steps import lead_in  # noqa: E402
+from steps import lead_in, lines  # noqa: E402
 from steps.output import write_text_if_changed  # noqa: E402
 
 PARTS = ("vocals", "drums", "bass")
@@ -68,11 +70,23 @@ def document(song_id: int, levels: dict[str, np.ndarray], beats: list[float]) ->
     }
 
 
+def heard_lines(repertoire: repertoires.Repertoire) -> dict[str, list[list[float]]]:
+    path = repertoire.overrides_dir.parent / "lines.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
 def write_song(repertoire_name: str, song_id: int) -> str:
     repertoire = repertoires.load(repertoire_name)
     stems = json.loads((repertoire.data_dir / "stems" / f"{song_id}.json").read_text())
     beats = json.loads((repertoire.data_dir / "analysis" / f"{song_id}.json").read_text())["beats"]
-    doc = document(song_id, song_levels(repertoire, song_id, stems), beats)
+    levels = song_levels(repertoire, song_id, stems)
+    heard = heard_lines(repertoire).get(str(song_id))
+    stems["lines"] = lines.on_breaths(heard, levels["vocals"]) if heard is not None else lines.sung_lines(levels["vocals"])
+    stems_path = repertoire.data_dir / "stems" / f"{song_id}.json"
+    tmp = stems_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(stems, indent=1))
+    os.replace(tmp, stems_path)  # before the levels, whose date says they are newer than what they come from
+    doc = document(song_id, levels, beats)
     write_text_if_changed(repertoire.data_dir / "levels" / f"{song_id}.json", json.dumps(doc, separators=(",", ":")) + "\n")
     return f"{song_id}: {len(beats)} beats, lead-ins {np.percentile(doc['leadIn'], [10, 50, 90]).round(2).tolist()} s"
 

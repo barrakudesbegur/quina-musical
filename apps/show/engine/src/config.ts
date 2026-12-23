@@ -407,6 +407,26 @@ export const STEMS = Object.freeze({
   laneMarginSec: 0.5,
 });
 
+/** The outgoing song finishes its sentence (plan/lines.ts). Costs are in the landing search's units (PLANNER.phraseCost). */
+export const LINES = Object.freeze({
+  /** A sentence with less than this left is over, and one that only just started may go with its first word. */
+  overSec: 0.2,
+  pickupSec: 0.15,
+  /** A's voice alone may finish a sentence this long after its song leaves. */
+  finishSec: 2.4,
+  /** But never over B's landing: it's over this long before. */
+  beforeLandingSec: 0.05,
+  finishCost: 0.4,
+  /** Cut for good: dearer than another phrase's end, not than landing in the middle of a phrase. */
+  cutCost: 2.2,
+  /** How many other types are tried when the drawn one cuts the sentence. */
+  otherTypes: 5,
+  /** The voice is on its own from this long before the move takes it, and its last word rings this long. */
+  takeOverSec: 0.35,
+  ringSec: 0.25,
+  ringSend: 0.35,
+});
+
 /** B's lead-in (plan/entrance.ts): how it rises before its hook, and the beat carried through A's gap. */
 export const ENTRANCE = Object.freeze({
   /** A shorter lead-in is a cut on the hook. */

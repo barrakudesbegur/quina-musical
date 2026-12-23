@@ -12,7 +12,7 @@
   const session = new EditorSession();
   const KEYS: readonly [keys: string, does: string][] = [
     ['Space', 'play'], ['← →', '5 s'], ['⇧← →', 'beat'], ['M', 'mark'], ['1–9', 'hook'], ['⇧1–9', 'move to slot'], ['⌥← →', 'nudge'], ['⌫', 'delete'],
-    ['T', 'transition'], ['R', 'again'], ['X', 'block'], ['↵', 'accept, next song'], ['↑ ↓', 'songs'], ['⌘Z', 'undo'], ['Esc', 'stop'],
+    ['T', 'transition'], ['R', 'again'], ['X', 'block'], ['C', 'copy'], ['↵', 'accept, next song'], ['↑ ↓', 'songs'], ['⌘Z', 'undo'], ['Esc', 'stop'],
   ];
 
   onMount(() => {

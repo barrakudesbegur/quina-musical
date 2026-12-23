@@ -6,6 +6,7 @@ import { fetchJson, isRecord } from '../audio/loader.ts';
 import { trimDbFor } from '../plan/planner.ts';
 import { RECIPES, type RecipeId } from '../plan/recipes.ts';
 import { TransitionLab, type Side, type Take } from '../transitions/lab.ts';
+import { copyText } from '../transitions/copy.ts';
 import { TransitionQueue, type Entry, type Goal } from '../transitions/queue.ts';
 import { NO_STEPS, edited, loadSteps, redone, sameFile, storeSteps, undone, type Steps } from './history.ts';
 import type { Action } from './keys.ts';
@@ -15,7 +16,7 @@ import { fillPeaks } from './peaks.ts';
 import { Player } from './player.ts';
 import { Saver } from './saver.svelte.ts';
 import {
-  accept, addMark, byBeats, marksOf, moveMark, nearest, onBars, place, readHooks, remove, removeMark, setAvoided, setLeadIn, slotsOf, statusOf, swap, withHook,
+  accept, addMark, byBeats, hookAt, marksOf, moveMark, nearest, onBars, place, readHooks, remove, removeMark, setAvoided, setLeadIn, slotsOf, statusOf, swap, withHook,
   type Hooks, type MarkView, type PlacedHook, type SlotId, type Song, type SongStatus,
 } from './slots.ts';
 import { indexRows, type AuditionAnalysis, type IndexRow } from './song-data.ts';
@@ -318,6 +319,11 @@ export class EditorSession {
     if (!song || !slot) return;
     if (this.hooks.has(slot)) return this.selectHook(slot, PLAY_ON_SELECT);
     const mark = this.selection?.kind === 'mark' ? this.marks[this.selection.index] : null;
+    const there = hookAt(this.hooks, mark?.sec ?? this.songPosition());
+    if (there) {
+      this.selectHook(there.slot);
+      return this.say('There is already a hook here.');
+    }
     this.commit(place(song, slot, mark?.sec ?? this.songPosition(), { leadInSec: mark?.leadInSec }));
     this.select({ kind: 'hook', slot });
   }
@@ -457,6 +463,31 @@ export class EditorSession {
     if (song && target) this.commit(setAvoided(song, target.slot, type, blocked));
   }
 
+  /** When the transition on the page was last copied: its button says so. */
+  copied = $state(false);
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The transition on the page as text to paste, with where the playhead is in it. */
+  copy = async (): Promise<void> => {
+    const { take, open } = this;
+    const { heard } = this.queue;
+    if (!take || !open || !heard) return this.say('Press T first: C copies the transition on the page.');
+    const { source, goal } = heard;
+    const text = copyText({
+      quina: 'transition', type: take.plan.recipe, phase: source.phase, seed: source.seed, asked: source.type, history: source.history,
+      from: { song: source.aId, hookSec: take.a.hookSec }, into: { song: goal.songId, hookSec: goal.sec, leadInSec: goal.leadInSec, avoid: goal.avoid },
+      atSec: Math.round((this.takeHead - take.plan.T) * 100) / 100,
+    }, { from: take.a.title, into: open.row.title });
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (error) {
+      return this.say(`Not copied: ${errorText(error)}`);
+    }
+    this.copied = true;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.copied = false), 1500);
+  };
+
   private block(): void {
     if (!this.take) return this.say('Press T first: X blocks the transition you hear.');
     this.setBlocked(this.take.plan.recipe, true);
@@ -542,6 +573,7 @@ export class EditorSession {
       case 'next': return this.next();
       case 'again': return this.again();
       case 'block': return this.block();
+      case 'copy': return void this.copy();
       case 'undo': return this.undo();
       case 'redo': return this.redo();
     }

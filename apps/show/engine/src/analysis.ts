@@ -126,6 +126,8 @@ export interface StemsMeta {
   stemGain: number;
   windows: StemWindow[];
   bars?: Record<string, number[]>;
+  /** The song's sung sentences, [start, end] in seconds (tools/prep/steps/lines.py). */
+  lines?: [number, number][];
 }
 
 /** The fields the engine reads are there and sane (the rest is trusted: stems.py writes the file). */

@@ -12,6 +12,7 @@ import { LANE_PARTS } from '../plan/events.ts';
 import { LANDING_TAGS } from '../plan/hooks.ts';
 import type { LanePart, StemName } from '../plan/events.ts';
 import type { LaneCoverage } from '../plan/planner.ts';
+import type { Lines } from '../plan/lines.ts';
 import type { StemBars } from '../plan/moves.ts';
 
 const PARTS: readonly StemName[] = ['drums', 'bass', 'vocals'];
@@ -38,6 +39,7 @@ interface SongStems {
   promise: Promise<void>;
   hooks: Map<string, HookStems>;
   bars: StemBars | null;
+  lines: Lines | null;
 }
 
 /** The playing song's stem lanes, for the hook it landed on. */
@@ -107,7 +109,7 @@ export class StemStore {
   ensure(songId: number, analysis: Analysis): Promise<void> {
     let entry = this.songs.get(songId);
     if (!entry) {
-      const created: SongStems = { hooks: new Map(), bars: null, promise: Promise.resolve() };
+      const created: SongStems = { hooks: new Map(), bars: null, lines: null, promise: Promise.resolve() };
       created.promise = this.load(songId, analysis, created).catch((error: unknown) => {
         console.warn('stems', songId, error);
       });
@@ -121,6 +123,7 @@ export class StemStore {
     const meta = await this.meta(songId);
     if (!meta) return;
     entry.bars = barsOf(meta);
+    entry.lines = meta.lines ?? null;
     const wanted = analysis.hooks.filter((h) => h.valid && LANDING_TAGS.includes(h.tag));
     const decoded = new Map<string, AudioBuffer>(); // `${stem}.${startSample}` → the whole window, dropped after slicing
     for (const hook of wanted) {
@@ -181,6 +184,11 @@ export class StemStore {
 
   forHook(songId: number, hookId: string): HookStems | null {
     return this.songs.get(songId)?.hooks.get(hookId) ?? null;
+  }
+
+  /** The song's sung sentences, once its metadata is in. */
+  sungLines(songId: number): Lines | null {
+    return this.songs.get(songId)?.lines ?? null;
   }
 
   /** The song's stems per-bar levels (data/stems `bars`), once its metadata is in. */

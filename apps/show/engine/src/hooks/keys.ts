@@ -2,7 +2,7 @@
 // Enter and Space, stays the control's.
 
 export type Action =
-  | { do: 'toggle' | 'stop' | 'mark' | 'delete' | 'accept' | 'next' | 'again' | 'block' | 'undo' | 'redo' }
+  | { do: 'toggle' | 'stop' | 'mark' | 'delete' | 'accept' | 'next' | 'again' | 'block' | 'copy' | 'undo' | 'redo' }
   /** Move the playhead. */
   | { do: 'seek'; sec: number }
   | { do: 'seekBeats'; beats: number }
@@ -43,6 +43,7 @@ function asked(e: KeyPress): Action | null {
     case 't': return { do: 'next' };
     case 'r': return { do: 'again' };
     case 'x': return { do: 'block' };
+    case 'c': return { do: 'copy' };
     case 'backspace':
     case 'delete': return { do: 'delete' };
     case 'enter': return { do: 'accept' };
