@@ -1,10 +1,10 @@
-// What the audition pages read of the prepared songs besides what the engine checks (analysis.ts): the index's rows for
-// the song pickers, and the analysis fields only these pages show (tools/prep/analyze.py writes them).
+// What the hook editor reads of the prepared songs besides what the engine checks (analysis.ts): the index's rows for
+// its song list, and the analysis fields only it uses (tools/prep/analyze.py writes them).
 import type { Analysis, Hook } from '../analysis.ts';
 import { isRecord } from '../audio/loader.ts';
 import { isArray } from './override.ts';
 
-/** A song in data/analysis/index.json, as the pages' song lists show it. */
+/** A song in data/analysis/index.json, as the song list shows it. */
 export interface IndexRow {
   id: number;
   title: string;

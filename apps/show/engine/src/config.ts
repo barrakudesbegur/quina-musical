@@ -73,7 +73,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     // share the draw. Early is light and clean: the Blend and the drum swap when they fit, else a cut on the one
     // (R1, often a filter swap), a short echo (R2) or a quick strip-down (D8); builds, gates and spirals are
     // rare, and the theatrical moves wait for mid.
-    weights: { R8: 1, D10: 0.8, R1: 0.8, R2: 0.7, D8: 0.5, D20: 0.35, D1: 0.2, R6: 0.15, D3: 0.12, R7: 0.12, R4: 0.05, R5: 0.04 },
+    weights: { R8: 1.6, D10: 1.2, R1: 0.8, R2: 0.7, D8: 0.5, D20: 0.25, D1: 0.2, R6: 0.15, D3: 0.12, R7: 0.12, R4: 0.05, R5: 0.04 },
     bridgeBars: [1, 2],
     tease: 0,
     stemTease: 0.8,
@@ -92,8 +92,8 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     // D16 is rare (about 7.5% of pairs qualify), so it is drawn often when it does.
     // Mid keeps the clean moves common and brings in the builds, gates, spirals and chops.
     weights: {
-      R8: 0.8, D16: 1, D10: 0.6, R7: 0.4, R2: 0.35, D8: 0.35, R1: 0.3, D20: 0.25, D1: 0.2, D3: 0.2, D11: 0.15, D2: 0.1, D19: 0.1,
-      D15: 0.12, D7: 0.1, R4: 0.1, R5: 0.1, R6: 0.05,
+      R8: 1.3, D16: 1, D10: 0.9, R7: 0.4, R2: 0.35, D8: 0.35, R1: 0.35, D20: 0.15, D1: 0.2, D3: 0.2, D11: 0.12, D2: 0.05, D19: 0.06,
+      D15: 0.12, D7: 0.08, R4: 0.12, R5: 0.05, R6: 0.05,
     },
     bridgeBars: [2, 3],
     tease: 0.5,
@@ -111,8 +111,8 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
   late: {
     name: 'late',
     weights: {
-      R7: 0.6, D16: 0.9, D10: 0.4, R8: 0.4, D8: 0.3, D11: 0.25, D6: 0.2, D2: 0.2, D19: 0.18, D15: 0.15, D7: 0.15, D3: 0.15, R4: 0.15,
-      R5: 0.15, D1: 0.12,
+      R7: 0.6, D16: 0.9, D10: 0.7, R8: 0.7, D8: 0.3, D11: 0.2, D6: 0.08, D2: 0.1, D19: 0.1, D15: 0.15, D7: 0.1, D3: 0.15, R4: 0.2,
+      R5: 0.08, D1: 0.12,
     },
     bridgeBars: [2, 3, 4],
     tease: 1,
@@ -131,7 +131,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     name: 'final',
     // R10 is no longer the only final move: D2's crawl, D8's long strip-down, the fake drop, the braker, the
     // mashup, the scratch, and the final gate and spiral.
-    weights: { R10: 0.5, D2: 0.4, D16: 0.4, D8: 0.3, D6: 0.3, D15: 0.2, D1: 0.2, D19: 0.15, D3: 0.15 },
+    weights: { R10: 0.4, D2: 0.15, D16: 0.4, D10: 0.3, R8: 0.3, R7: 0.3, D8: 0.3, D6: 0.1, D15: 0.2, D1: 0.2, D19: 0.1, D3: 0.15, R4: 0.15 },
     bridgeBars: [3, 4],
     tease: 1,
     stemTease: 1,
@@ -413,6 +413,8 @@ export const ENTRANCE = Object.freeze({
   minSec: 0.12,
   /** At most this share of the Pace's longest Spin: A needs the rest to leave. */
   mostOfSpin: 0.6,
+  /** After a stop (a brake, a spinback, a tape rush) the song has to come back fast: at most this many of its beats. */
+  afterStopBeats: 2,
   /** B may rise over A's beat while the two drift apart less than this over the lead-in, or it's this short. */
   maxDriftBeats: 0.2,
   shortBeats: 1.5,
@@ -420,7 +422,7 @@ export const ENTRANCE = Object.freeze({
   overlapBeats: 1,
   /** B's level: reached over the first `riseShare` of the lead-in (at most `riseMaxSec`), then climbing to `topLevel`. */
   overLevel: 0.55,
-  handoffLevel: 0.7,
+  handoffLevel: 0.8,
   topLevel: 0.85,
   riseShare: 0.5,
   riseMaxSec: 1.2,
@@ -431,6 +433,8 @@ export const ENTRANCE = Object.freeze({
   carry: Object.freeze({ level: 0.8, minSec: 0.08, minDrumsDb: -34 }),
   /** The hook's groove looping under a build: its level from the first bar to the last. */
   groove: Object.freeze({ from: 0.5, to: 0.85, fadeMs: 4, hpfHz: 90 }),
+  /** With no drums near the hook, a plain kick and clap keep the build's beat. */
+  plain: Object.freeze({ kick: 0.4, clap: 0.28 }),
   /** A hard cut of A leaves this much of its last beat ringing in the reverb over B's first beats. */
   tail: Object.freeze({ send: 0.3, outBeats: 2 }),
 });
@@ -493,9 +497,9 @@ export const SIGNATURES = Object.freeze({
 
 export const LAYERING = Object.freeze({
   /** Pitch-preserving stretch limits: ±15% (it was ±8% until 2026-12-23: 28% of 2026's pairs, now 49%, for the two types
-   * that sound best); bass also layers only within ±4%. */
+   * that sound best); its bass and its voice also layer only within ±8%. */
   maxStretch: 0.15,
-  tightStretch: 0.04,
+  tightStretch: 0.08,
   /** Bars rendered before the hook (and after it), by tools/prep/stretch.py through the relay. */
   renderBars: 8,
   renderAfterBars: 1,
@@ -522,7 +526,9 @@ export const MOVES = Object.freeze({
     bars: { early: [1, 1, 2], mid: [1, 2], late: [2, 2, 1], final: [2] } as ByPhase<readonly number[]>,
     /** The gate's closed level (a partial gate keeps the groove early); null closes it to silence. */
     closedDb: { early: -15, mid: -24, late: null, final: null } as ByPhase<number | null>,
-    modes: { gate: 0.5, pump: 0.3, gatePump: 0.2 },
+    /** Only the pump is drawn: the chop, even partial, was heard as «the music breaking up» in every blind listening
+     * (2026-12-23). A test may still force it. */
+    modes: { gate: 0, pump: 1, gatePump: 0 },
     duty: [0.5, 0.6] as const,
     /** Chance of the 3-3-2 pattern in the 1/16 stage instead of straight steps. */
     tresillo: 0.2,
@@ -579,6 +585,8 @@ export const MOVES = Object.freeze({
     minGapBeats: { early: 0.5, mid: 0.5, late: 1, final: 1 } as ByPhase<number>,
     lateRiserChance: 0.3,
     impactBoost: 0.1,
+    /** The room's claps between the hits. */
+    claps: 0.42,
     /** Never within this many previous transitions (at most one in six). */
     cooldown: 5,
   }),
@@ -737,7 +745,7 @@ export const MOVES = Object.freeze({
   }),
   /** D6 Fake drop: the build peaks, a beat of silence, a bar of something else, a short re-build, the real landing. */
   fake: Object.freeze({
-    kinds: { drums: 0.4, comedy: 0.35, kicks: 0.25 },
+    kinds: { drums: 0.65, comedy: 0.1, kicks: 0.25 },
     comedy: ['spongebob-boowomp', 'duck-quack', 'anime-wow'] as const,
     comedyDb: -8,
     kick: 0.55,
@@ -760,7 +768,7 @@ export const MOVES = Object.freeze({
     /** A runs ahead of its grid: at least this much silence before the pickup. */
     minGapBeats: { early: 0.5, mid: 0.5, late: 0.5, final: 0.5 } as ByPhase<number>,
     /** Late: a D1 gate on top, synced to A's climbing tempo. */
-    gateChance: { early: 0, mid: 0, late: 0.3, final: 0 } as ByPhase<number>,
+    gateChance: { early: 0, mid: 0, late: 0, final: 0 } as ByPhase<number>,
     /** A's voice this far above its median level in those bars: a semitone less (no chipmunks). */
     loudVocalsDb: 3,
     riserDb: { early: -12, mid: -10, late: -8, final: -6 } as ByPhase<number>,

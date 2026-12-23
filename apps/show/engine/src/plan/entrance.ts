@@ -9,7 +9,7 @@
 //  - `handoff`: A is gone after a beat of overlap, and B's lead-in plays on its own grid.
 import { ENTRANCE } from '../config.ts';
 import type { LaneWindow, StemBars } from './moves.ts';
-import { SILENT, ramp, set } from './events.ts';
+import { SILENT, ramp, set, synth } from './events.ts';
 import type { PlanEvent, Slice, SlicesEvent, StemName } from './events.ts';
 import type { HookGrid } from './timeline.ts';
 
@@ -19,7 +19,7 @@ export interface Entrance {
   from: number;
   /** A must be out by here (T for `over`, less its gap). */
   aOutBy: number;
-  /** B's parts held back until the hook, where its stems are decoded. */
+  /** B's parts held back until the hook, where its stems are decoded: its bass always, its drums while another kit plays. */
   hold: readonly StemName[];
 }
 
@@ -34,21 +34,25 @@ export interface EntranceArgs {
   beatB: number;
   /** B's stems decoded round the hook. */
   parts: readonly StemName[] | null;
+  /** Its own drums already play under the build (a stem Tease): the lead-in leaves them to it. */
+  ownDrumsPlay: boolean;
 }
 
 /** How far the two beats drift apart over `sec`, in seconds. */
 const drift = (sec: number, ratio: number): number => Math.abs(1 - ratio) * sec;
 
 /** @returns null when there is no lead-in to play, or no room for one */
-export function planEntrance({ leadInSec, T, floor, tempoRatio, beatA, beatB, parts }: EntranceArgs): Entrance | null {
+export function planEntrance({ leadInSec, T, floor, tempoRatio, beatA, beatB, parts, ownDrumsPlay }: EntranceArgs): Entrance | null {
   const lead = Math.min(leadInSec, T - floor);
   if (lead < ENTRANCE.minSec) return null;
-  const hold = (['drums', 'bass'] as const).filter((p) => parts?.includes(p));
+  const without = (...held: StemName[]) => held.filter((p) => parts?.includes(p));
+  const hold = without('drums', 'bass');
   const from = T - lead;
-  if (tempoRatio == null) return { kind: 'over', from, aOutBy: T, hold };
+  if (tempoRatio == null) return { kind: 'over', from, aOutBy: T, hold: ownDrumsPlay ? hold : without('bass') };
   const together = drift(lead, tempoRatio) <= ENTRANCE.maxDriftBeats * beatB;
   if (together || lead <= ENTRANCE.shortBeats * beatA) return { kind: 'over', from, aOutBy: T, hold };
-  return { kind: 'handoff', from, aOutBy: from + ENTRANCE.overlapBeats * beatA, hold };
+  // Alone, B keeps its beat: a voice over nothing sounds like the music stopped.
+  return { kind: 'handoff', from, aOutBy: from + ENTRANCE.overlapBeats * beatA, hold: without('bass') };
 }
 
 /** B's rise from the lead-in's start to the hook, where everything held back comes in at once. */
@@ -66,8 +70,21 @@ export function enterB({ from, hold, kind }: Entrance, T: number): PlanEvent[] {
   for (const part of hold) {
     events.push({ kind: 'stemLane', deck: 'B', part, at: from, until: T, direct: [[from, -1], [T, -1]] });
   }
-  const hpf = hold.length === 2 ? cfg.hpfHz : cfg.hpfNoStemsHz;
+  const hpf = hold.includes('bass') ? cfg.hpfHz : cfg.hpfNoStemsHz;
   events.push(set('B.hpf', from - 0.002, hpf), ramp('B.hpf', T - 0.006, T, hpf, 20, 'exp'));
+  return events;
+}
+
+/** A plain kick and clap on B's grid, for a build whose song has no drums anywhere near its hook. */
+export function plainBeat({ from, T, gB }: { from: number; T: number; gB: HookGrid }): PlanEvent[] {
+  const cfg = ENTRANCE.plain;
+  const beats = Array.from({ length: Math.floor((T - from) / gB.beat + 1e-6) }, (_, k) => k + 1);
+  const at = (k: number) => T - k * gB.beat;
+  const events: PlanEvent[] = [];
+  const kicks = beats.map(at).reverse();
+  const claps = beats.filter((k) => k % 2 === 1).map(at).reverse();
+  if (kicks.length) events.push(synth('kicks', { times: kicks, level: cfg.kick }));
+  if (claps.length) events.push(synth('claps', { times: claps, level: cfg.clap }));
   return events;
 }
 

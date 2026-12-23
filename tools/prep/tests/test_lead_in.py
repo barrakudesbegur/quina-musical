@@ -32,6 +32,12 @@ def test_a_line_that_starts_on_the_hook_leaves_the_lead_in_to_the_band():
     assert lead_in.suggest(dropping, 20, BEATS) == 2.0, "the last bar before the drop"
 
 
+def test_a_nearly_silent_lead_in_is_kept_short():
+    whisper = levels([(16, 20)], [(0, 20, -60), (20, 60, -10)])
+    whisper["vocals"][int(16 / lead_in.HOP_SEC):int(20 / lead_in.HOP_SEC)] = -38
+    assert lead_in.suggest(whisper, 20, BEATS) == 1.0, "two beats, not the four seconds of the line"
+
+
 def test_singing_with_no_breath_in_reach_says_nothing():
     assert lead_in.suggest(levels([(5, 40)]), 20, BEATS) == lead_in.DEFAULT_SEC
 

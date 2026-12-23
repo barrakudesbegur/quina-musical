@@ -117,8 +117,11 @@ export const EXITS = {
       const offset = A.tl.posAt(lastBeat ? end - beatA : rollStart);
       const plan: [number, number][] = []; // [slice length in beats, count]
       if (bars >= 2) plan.push([1, bpb]);
-      if (triplet) plan.push([1 / 3, 3], [1 / 6, 6], [1 / 12, 12], [1 / 24, 12]);
-      else plan.push([0.5, 2], [0.25, 4], [0.125, 8], [0.0625, 8]);
+      // Never finer than an eighth of a beat: 1/16 slices are no longer heard as a roll but as a buzz on one pitch, the
+      // harshest moment of the whole show in the blind listening of 2026-12-23.
+      // It fills its bar: the half beat it used to leave empty was a hole before the build.
+      if (triplet) plan.push([1 / 3, 3], [1 / 6, 9], [1 / 12, 18]);
+      else plan.push([0.5, 2], [0.25, 4], [0.125, 16]);
       const total = plan.reduce((n, [, count]) => n + count, 0);
       const slices: Slice[] = [];
       let at = rollStart;
@@ -127,12 +130,11 @@ export const EXITS = {
         for (let c = 0; c < count; c++) {
           const dur = len * beatA;
           const u = k / Math.max(1, total - 1);
-          slices.push({ at, offset, dur, gain: 0.8 + 0.2 * u, ...(rateTo !== 1 ? { rate: 1 + (rateTo - 1) * u } : {}) });
+          slices.push({ at, offset, dur, gain: 0.95 - 0.25 * u, ...(rateTo !== 1 ? { rate: 1 + (rateTo - 1) * u } : {}) });
           at += dur;
           k++;
         }
       }
-      // Whatever is left of the last beat stays silent: the gap before the hit.
       return {
         aStopAt: rollStart,
         events: [
@@ -390,7 +392,7 @@ export interface Recipe {
   shape: RecipeShape;
   implemented: boolean;
   family: RecipeFamily;
-  /** How it feels, in a few words: the playground's list says it beside the facts it reads from here (transitions/types.ts). */
+  /** How it feels, in a few words: the hook editor says it beside the name. */
   feel?: string;
   /** Two theatrical recipes never run back to back. */
   theatrical?: boolean;
@@ -457,7 +459,8 @@ export function lanesHave(lanes: LaneWindow | null | undefined, parts: readonly 
   return Boolean(lanes) && parts.every((p) => lanes?.parts.includes(p));
 }
 
-const R7_EXITS: readonly ExitName[] = ['echo', 'roll', 'brake', 'spinback', 'wash', 'gate', 'spiral'];
+// Never a brake or a spinback: a stop right before a build kills the pulse the build needs (they are R5's and R10's gag).
+const R7_EXITS: readonly ExitName[] = ['echo', 'roll', 'wash', 'gate', 'spiral'];
 const ALL_PARTS: readonly LanePart[] = ['drums', 'bass', 'vocals', 'other'];
 const riserLoud = (phase: PhaseEffects, base: Readonly<Record<PhaseName, number>>): number => base[phase.name] ?? -10;
 
@@ -805,8 +808,8 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   // riser, then the hook. Final adds the music bus's high-pass over the last bar.
   D1: {
     id: 'D1',
-    name: 'Trans gate',
-    feel: 'choppy, energetic',
+    name: 'Pump',
+    feel: 'breathing with the beat',
     shape: 'S1',
     implemented: true,
     family: 'gate',
@@ -846,6 +849,11 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     build(x) {
       const { A, i, T, gapStart, pickupAt, phase, rng, minStart } = riding(x);
       const hits = stabsMove({ A, i, T, gapStart, pickupAt, minStart, phase: phase.name, rng });
+      // The band stops, the room claps on: every beat between the hits, up to B.
+      const beat = A.tl.beatAt(i);
+      const claps: number[] = [];
+      for (let t = T - beat; t > hits.stabs[0]; t -= beat) if (t < pickupAt && hits.stabs.every((s) => Math.abs(s - t) > beat / 4)) claps.unshift(t);
+      if (claps.length) hits.events.push(synth('claps', { times: claps, level: MOVES.hits.claps }));
       return { events: [...hits.events, ...landB(x, MOVES.hits.impactBoost)], aStopAt: hits.aStopAt, variant: { kind: 'stops', stabs: hits.stabs.length } };
     },
   },
@@ -1074,7 +1082,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
       const out = s2Exit(x);
       // On B's grid: the fake bar two bars before the hook, a beat of silence before it, the re-build after it.
       const fakeAt = T - 2 * gB.bar;
-      const firstEnd = fakeAt - gB.beat;
+      const firstEnd = fakeAt - gB.beat / 2;
       const rebuildAt = fakeAt + gB.bar;
       if (firstEnd - e < 0.3 || gapStart - rebuildAt < gB.beat / 2) {
         // Never with the planner's minimum bridge; a plain build if it happens.

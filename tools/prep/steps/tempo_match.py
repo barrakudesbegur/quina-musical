@@ -1,4 +1,4 @@
-"""Tempo matching rules for layering: direct stretch up to ±8%, else half or double time.
+"""Tempo matching rules for layering: direct stretch up to ±15%, else half or double time.
 
 The ratio is a speed ratio: target tempo / source tempo (1.04 = play B 4% faster).
 """
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-MAX_STRETCH = 0.08
+MAX_STRETCH = 0.15
 TIGHT_STRETCH = 0.04
 MULTIPLES = (1.0, 0.5, 2.0)
 
@@ -39,7 +39,7 @@ def choose_multiple(source_bpm: float, target_bpm: float, limit: float = MAX_STR
 
 
 def pair_class(a_bpm: float, b_bpm: float) -> str:
-    """How B can be beat-matched to A's tempo: 'tight' (±4%), 'direct' (±8%), 'halfdouble', 'none'."""
+    """How B can be beat-matched to A's tempo: 'tight' (±4%), 'direct' (±15%), 'halfdouble', 'none'."""
     r = a_bpm / b_bpm
     if within(r, TIGHT_STRETCH):
         return "tight"

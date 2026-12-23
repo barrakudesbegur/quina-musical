@@ -1110,7 +1110,7 @@ function settings(w: World, s: AppStateName): AppSettings {
   };
 }
 
-const HOOKS_PAGE_IDS: readonly AppHooksPage[] = ['audition', 'transitions'];
+const HOOKS_PAGE_IDS: readonly AppHooksPage[] = ['audition'];
 
 /** «Cançons» (D623, D630): with the repertoire's media in this data folder, and only with the show stopped (it's for
  * preparing the quina, never on the night). */

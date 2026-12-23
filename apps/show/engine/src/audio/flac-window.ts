@@ -236,3 +236,14 @@ export class FlacFile {
     return { startSample: start.sample, endSample: end.sample, file: windowFile(info, frames) };
   }
 }
+
+/**
+ * The part of a FLAC file over samples [first, last), decoded from its frames over them alone, with the sample its buffer
+ * starts at; null when the file isn't at the context's rate (decoding would resample it, so its samples wouldn't line up).
+ */
+export async function decodeWindow(ctx: Pick<BaseAudioContext, 'decodeAudioData'>, url: string, first: number, last: number, rate = 48000): Promise<{ buffer: AudioBuffer; startSample: number } | null> {
+  const file = new FlacFile(url);
+  if ((await file.info()).sampleRate !== rate) return null;
+  const { file: bytes, startSample } = await file.window(Math.max(0, first), last);
+  return { buffer: await ctx.decodeAudioData(bytes.buffer as ArrayBuffer), startSample };
+}

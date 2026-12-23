@@ -7,7 +7,7 @@ import { checkStemsMeta, stemWindowFor } from '../analysis.ts';
 import type { Analysis, Hook, StemsMeta } from '../analysis.ts';
 import { STEMS } from '../config.ts';
 import { readFrames } from '../frames.ts';
-import { FlacFile } from './flac-window.ts';
+import { decodeWindow } from './flac-window.ts';
 import { LANE_PARTS } from '../plan/events.ts';
 import { LANDING_TAGS } from '../plan/hooks.ts';
 import type { LanePart, StemName } from '../plan/events.ts';
@@ -167,19 +167,16 @@ export class StemStore {
 
   /** Frames [first, last) of a stem file, decoded from its frames over them alone; null when the file isn't at `rate`. */
   private async windowOf(url: string, first: number, last: number, rate: number): Promise<AudioBuffer | null> {
-    const file = new FlacFile(url);
-    const info = await file.info();
-    if (info.sampleRate !== rate || rate !== this.ctx.sampleRate) return null;
-    const window = await file.window(first, last);
-    const decoded = await this.ctx.decodeAudioData(window.file.buffer as ArrayBuffer);
-    return slice(this.ctx, decoded, first - window.startSample, last - window.startSample);
+    if (rate !== this.ctx.sampleRate) return null;
+    const window = await decodeWindow(this.ctx, url, first, last);
+    return window && slice(this.ctx, window.buffer, first - window.startSample, last - window.startSample);
   }
 
-  // What the planner may use: hook id → { parts }, only once decoded.
-  summary(songId: number): Record<string, { parts: StemName[] }> | null {
+  // What the planner may use: hook id → { parts, groove }, only once decoded.
+  summary(songId: number): Record<string, { parts: StemName[]; groove: boolean }> | null {
     const hooks = this.songs.get(songId)?.hooks;
     if (!hooks?.size) return null;
-    return Object.fromEntries([...hooks].map(([id, h]) => [id, { parts: h.parts }]));
+    return Object.fromEntries([...hooks].map(([id, h]) => [id, { parts: h.parts, groove: h.groove }]));
   }
 
   forHook(songId: number, hookId: string): HookStems | null {

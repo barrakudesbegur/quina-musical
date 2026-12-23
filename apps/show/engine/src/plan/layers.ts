@@ -15,7 +15,7 @@ import { throwEcho } from './moves.ts';
 import type { HookGrid } from './timeline.ts';
 
 /** The names of the layers a plan reports. */
-export type LayerName = 'ghost' | 'ghostVoice' | 'riff' | 'gapChop' | 'gapScratch';
+export type LayerName = 'ghost' | 'ghostVoice' | 'riff' | 'gapChop' | 'gapScratch' | 'groove' | 'plainBeat' | 'beat';
 
 export interface GhostArgs {
   /** B's landing, its pickup and the gap before it (A is silent, or the build over, from `gapStart`). */

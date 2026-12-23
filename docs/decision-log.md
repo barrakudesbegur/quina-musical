@@ -3720,3 +3720,24 @@ Amends D605, which planned only equipment tests for that morning. The team meets
 
 The user gets the definitive prizes that same day. Until then Croack keeps its «Val de 100 €» in Quina 1, though the staff may change it, and La Palma stays pending. If La Palma gives no prize in time, it's removed from the sponsors. Both changes are plan data and need no app release. If Croack turns out to give money, only the phones' financial thanks and the tablet's opening thanks need a code change (packages/ui/edition-thanks.ts).
 By the user, 22 Dec. See night-runbook.md › The 27th at a glance and The definitive prize list.
+
+### D665 · One hook editor, for the hooks and the transitions into them · 2026-12-23 · Active
+The user, on the hooks review and the transition playground: "Please remove most of the things we did … I want the same UX [as video editors' keyframes] but for our hooks … This is a complete refactor, every button and feature has to earn staying in." Asked for a grilling session first; agreed over two rounds the same day.
+- **One page** (`/show/audition.html`), styled as a one-off, no design system ("this is an internal tool I only use"). The transition playground, the song page and their notes, verdicts, suggestions and preview controls are gone.
+- **Marks** are quick guides dropped while listening («M»). Last year's hooks of the 31 returning recordings start as marks, with last year's fade-in as their lead-in.
+- **Slots:** the best hook, two alternates, a reserve, and one more once it's taken, always visible, each with its own icon and colour. A digit makes the hook at the playhead or plays from it (a trial the user may reverse); ⇧ and a digit, or a drag, swaps two.
+- **A hook is one object:** where the song lands and its lead-in. Moving one never moves another; it snaps to beats, or not with ⌘. The song's bars follow its best hook.
+- **T** plays the next transition at once, **R** the same one with the change just made, **X** never uses this type into this hook again.
+- **Undo and redo** cover every edit of the song, and survive a reload.
+- **A song is done** when its best hook is the user's: placed, moved, or accepted with Enter.
+By: the user, 23 Dec. Amends: D607, D623, D625, D630 (the pages; the store stays), D643 (the review's keys). Lives in: apps/show/README.md; GLOSSARY.md; apps/show/engine/src/hooks.
+
+### D666 · The next song comes in over its hook's lead-in, and the room never loses the beat · 2026-12-23 · Built; how it sounds waits for the user's ear
+The user: "so far it feels like it is always the same and doesnt sound good in all songs", and "the transitons should also care bout the next song, not only doing the efect on the current playing … the sound plays for too short and cuts abruptly". Measured first: in 92% of 3,975 simulated transitions the next song opened in 20 ms or less, and 75% of hooks had no pickup. In 2025, 73% of the hand-set hooks faded in over a second or more.
+- **The lead-in:** the next song rises over it with its bass (and its drums, while another beat plays) held back for the hook: over the outgoing song when their tempos agree, else on its own after a beat of overlap.
+- **A beat through every gap:** the next song's own drums under a build, the hook's groove looping, or a plain kick and clap; the outgoing song's drums alone through a gap. Hard cuts ring out in the reverb.
+- **Tempo matching** reaches ±15% (it was ±8%): 49% of 2026's pairs instead of 28%. The Blend and the drum swap are drawn more, the stops and gags less. The trans gate only pumps, and a brake never comes before a build.
+- **The voice cue of 21 Dec is removed:** the user never asked for it.
+- **How it was judged:** GPT-6.3 Astra, through the user's Codex sign-in, comparing old and new blind, in random order. On 44 pairs of songs not used for tuning, the new one won 39.
+- **Until the user has heard about ten and likes them,** a hook nobody has touched plays without a lead-in on the night (Q13).
+By: the user, 23 Dec (the aim, the lead-in, Astra as the listener); the engine's rules are Claude's. Lives in: apps/show/engine/src/plan/entrance.ts; tools/prep/steps/lead_in.py; tools/listen.

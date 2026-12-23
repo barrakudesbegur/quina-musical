@@ -24,6 +24,9 @@ BREATH_SEC = 0.25
 ON_HOOK_SEC = 0.12
 # Room before the first syllable, so its consonant isn't cut.
 AIR_SEC = 0.08
+# A lead-in this much quieter than the hook's first bar is a wait, not a rise: two beats of it at most.
+QUIET_DB = 14.0
+QUIET_BEATS = 2
 # The hook drops when its first bar is this much louder than the bar before it.
 DROP_DB = 4.0
 
@@ -58,6 +61,14 @@ def drops(levels: dict[str, np.ndarray], sec: float, bar: float) -> bool:
     return bool(len(before) and len(after) and np.mean(after) - np.mean(before) >= DROP_DB)
 
 
+def quiet_before(levels: dict[str, np.ndarray], sec: float, lead: float, bar: float) -> bool:
+    """The song over the lead-in is far quieter than at the hook."""
+    total = 10 * np.log10(sum(10 ** (level / 10) for level in levels.values()))
+    at = int(round(sec / HOP_SEC))
+    before, after = total[max(0, at - int(lead / HOP_SEC)):at], total[at:at + max(1, int(round(bar / HOP_SEC)))]
+    return bool(len(before) and len(after) and np.mean(after) - np.mean(before) >= QUIET_DB)
+
+
 def suggest(levels: dict[str, np.ndarray], sec: float, beats: list[float], beats_per_bar: int = 4) -> float:
     k = int(np.argmin(np.abs(np.asarray(beats) - sec)))
     beat = float(beats[k] - beats[k - 1]) if k else (float(beats[1] - beats[0]) if len(beats) > 1 else 0.5)
@@ -65,6 +76,8 @@ def suggest(levels: dict[str, np.ndarray], sec: float, beats: list[float], beats
     line = sung_from(levels["vocals"], sec)
     if line is not None and line > ON_HOOK_SEC:
         lead = line + AIR_SEC
+        if quiet_before(levels, sec, lead, bar):
+            lead = min(lead, QUIET_BEATS * beat)
     elif drops(levels, sec, bar):
         lead = bar
     else:

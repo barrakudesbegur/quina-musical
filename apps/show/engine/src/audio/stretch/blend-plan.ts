@@ -11,7 +11,7 @@ export const PAD_BEATS = 0.25;
 /** Extra source cut around the section, and rendered around each sliced bar. */
 export const CONTEXT_SEC = 0.25;
 /** The most a direct stretch may change B's speed (tempo_match.MAX_STRETCH). */
-export const MAX_STRETCH = 0.08;
+export const MAX_STRETCH = 0.15;
 const MULTIPLES = [1, 0.5, 2] as const;
 
 /** A plan that can't be rendered: no such hook, no bar around it, or no tempo multiple within reach. */

@@ -161,6 +161,8 @@ if (import.meta.main) {
     count: { type: 'string', default: '6' }, seed: { type: 'string', default: '1' }, type: { type: 'string' }, phase: { type: 'string' }, a: { type: 'string' }, b: { type: 'string' },
     // The same songs, types and draws as another folder's, to compare two versions of the engine.
     like: { type: 'string' }, only: { type: 'string' },
+    // With --like: the same songs, but each version of the show draws its own transition.
+    free: { type: 'boolean', default: false },
     // Every incoming hook gets its suggested lead-in, unless it has its own.
     'lead-in': { type: 'boolean', default: false },
   } });
@@ -180,7 +182,7 @@ if (import.meta.main) {
   const index: object[] = [];
   let history: PlanSummary[] = [];
   for (const [n, same] of wanted.entries()) {
-    const type = same ? same.type : types[n % types.length];
+    const type = values.free ? null : same ? same.type : types[n % types.length];
     // A type that needs matching songs is asked again with other pairs until it plays.
     for (let tries = 0; tries < 25; tries++) {
       const w: Wanted = same ?? {

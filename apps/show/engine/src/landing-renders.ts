@@ -201,7 +201,7 @@ export async function runCase(c: RenderCase, mode: Mode, graphOptions: GraphOpti
   deckB.fader.gain.value = 0;
   deckB.start(plan.b.startCtx, plan.b.offset, plan.b.rate, plan.b.powerUp ?? null);
   if (mode === 'silence') for (const out of [deckB.fader, deckB.stemOut, deckB.signatureOut]) out.disconnect();
-  if (kit.vocals) deckB.stems = { ...bStems, parts: ['drums', 'bass', 'vocals'] };
+  if (kit.vocals) deckB.stems = { ...bStems, parts: ['drums', 'bass', 'vocals'], groove: false };
   if (blend) {
     const render = (n: number) => buffer(ctx, blend.hookSec + 2 * barA, (d) => (mode === 'landing' ? d.fill(0.01) : noise(n * (mode === 'silence' ? 0 : 1))(d)));
     deckB.blend = { buffers: { drums: render(0.2), bass: render(0.15), vocals: render(0.12) }, scale: 1 };

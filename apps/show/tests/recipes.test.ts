@@ -146,11 +146,15 @@ test('every new technique keeps the landing invariants over random pairs, phases
   assert.ok(!PHASES.early.weights.D6 && !PHASES.early.weights.D7 && !PHASES.mid.weights.D6 && !PHASES.final.weights.D7);
 });
 
-test('D1 trans gate: 2 ms edges on A\'s grid, a closed gate early is partial, the high-pass is up before the fast stages', () => {
+test('D1 pump: only the pump is drawn; a forced gate has 2 ms edges on A\'s grid, partial early, the high-pass up before the fast stages', () => {
+  for (let n = 0; n < 60; n++) {
+    const { plan } = scenario(n, seededRandom(n), { recipe: 'D1' });
+    if (plan.recipe === 'D1') assert.equal(plan.variant?.kind, 'pump', 'the chop sounds like the music breaking up');
+  }
   const rng = seededRandom(11);
   const modes = new Set<string>();
   for (let n = 0; n < 400; n++) {
-    const { plan } = scenario(n, rng, { recipe: 'D1' });
+    const { plan } = scenario(n, rng, { recipe: 'D1', force: { variant: ['gate', 'pump', 'gatePump'][n % 3] } });
     if (plan.recipe !== 'D1') continue;
     const kind = String(plan.variant?.kind);
     modes.add(kind);
@@ -228,7 +232,7 @@ test('D8 stem peel: parts removed one after another inside A\'s stems, then the 
     if (plan.recipe !== 'D8') continue;
     orders.add(String(plan.variant?.kind));
     const lanes = plan.events.filter((e): e is StemLaneEvent => e.kind === 'stemLane');
-    const removed = lanes.filter((e) => !e.echo);
+    const removed = lanes.filter((e) => !e.echo && !e.solo);
     assert.ok(removed.length >= 2 && removed.every((e) => e.direct[e.direct.length - 1][1] === -1), 'removal lanes end at −1');
     const starts = removed.map((e) => e.at);
     assert.ok(new Set(starts).size >= 2, 'one after another');
@@ -385,7 +389,8 @@ test('R7 rotates the gate and the spiral as exits too', () => {
     checkLanding(s);
     if (s.plan.exit) exits.add(s.plan.exit);
   }
-  for (const x of ['echo', 'roll', 'brake', 'spinback', 'wash', 'gate', 'spiral']) assert.ok(exits.has(x), `exit ${x} never drawn`);
+  for (const x of ['echo', 'roll', 'wash', 'gate', 'spiral']) assert.ok(exits.has(x), `exit ${x} never drawn`);
+  for (const x of ['brake', 'spinback']) assert.ok(!exits.has(x), `exit ${x}: a stop before a build leaves it without a pulse`);
 });
 
 test('variants of the older recipes: R1 low-pass dive and stab, R2 freeze and vocal throw, R4 triplets and pitch-up, R5 lengths', () => {
@@ -491,9 +496,9 @@ test('D6 fake drop: a build, a beat of silence on B\'s grid, a fake bar that nev
     // The fake bar's hit, between the two builds.
     const impacts = synthsOf(plan, 'impact').map((e) => ('at' in e.params ? e.params.at : 0));
     assert.ok(impacts.some((t) => Math.abs(t - fakeAt) < 1e-9) && impacts.some((t) => Math.abs(t - plan.T) < 1e-9));
-    // A beat of silence before it: the first build's riser and roll end by then.
+    // Half a beat of silence before it: the first build's riser and roll end by then.
     const firstRoll = synthsOf(plan, 'snareRoll').filter((e) => 't1' in e.params && e.params.t1 <= fakeAt + 1e-9);
-    assert.ok(firstRoll.length && firstRoll.every((e) => 't1' in e.params && e.params.t1 <= fakeAt - plan.hook.beat + 1e-9), 'silence before the fake bar');
+    assert.ok(firstRoll.length && firstRoll.every((e) => 't1' in e.params && e.params.t1 <= fakeAt - plan.hook.beat / 2 + 1e-9), 'silence before the fake bar');
     // The re-build: a roll from the bar after the fake bar to the gap, higher than the Phase's.
     const rebuild = synthsOf(plan, 'snareRoll').find((e) => 't0' in e.params && Math.abs(e.params.t0 - (fakeAt + plan.hook.bar)) < 1e-9);
     assert.ok(rebuild && rebuild.name === 'snareRoll' && Math.abs(rebuild.params.t1 - gapStart) < 1e-9 && rebuild.params.pitchTo === PHASES[plan.phase].snarePitch + 2);
@@ -511,12 +516,12 @@ test('D6 fake drop: a build, a beat of silence on B\'s grid, a fake bar that nev
   for (let k = 0; k < 200; k++) assert.notEqual(chooseRecipe({ hasA: true, phase: PHASES.final, history: recent, rng }).id, 'D6');
 });
 
-test('D7 pitch-up rush: A\'s rate climbs 2–5 semitones (exp) to the gap, its high-pass opens, a gap of at least half a beat; late, a gate rides the rising beats', () => {
+test('D7 pitch-up rush: A\'s rate climbs 2–5 semitones (exp) to the gap, its high-pass opens, a gap of at least half a beat; a forced gate rides the rising beats', () => {
   const rng = seededRandom(41);
   const kinds = new Set<string>();
   let count = 0;
   for (let n = 0; n < 400; n++) {
-    const { plan } = scenario(n, rng, { recipe: 'D7', phase: [PHASES.mid, PHASES.late][n % 2] });
+    const { plan } = scenario(n, rng, { recipe: 'D7', phase: [PHASES.mid, PHASES.late][n % 2], force: { variant: n % 3 ? 'plain' : 'gate' } });
     if (plan.recipe !== 'D7') continue;
     count++;
     const kind = String(plan.variant?.kind);

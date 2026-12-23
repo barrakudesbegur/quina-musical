@@ -13,7 +13,7 @@
 // re-derive the song; with ?derive=0 it only writes the file, and POST /api/derive/<id> re-derives it: the quick review
 // saves at once and derives behind), GET /api/overrides → all of them by song id, GET /api/repertoire → { name },
 // GET/POST /api/transition-notes → the transition playground's verdicts, one JSON line each, appended to
-// data/repertoires/<name>/transition-notes.jsonl (engine/src/transitions/notes.ts), GET /api/review-pending, GET/PUT
+// data/repertoires/<name>/transition-notes.jsonl, GET /api/review-pending, GET/PUT
 // /api/plan, /ws. Every review save also goes to the local journal, and with --review-cloud to the cloud's store
 // (relay/review.ts, D630), which the Mac app's «Cançons» saves to as well.
 // Repertoire media is revalidated (ETag) instead of cached for a day: the same URL means another file in another repertoire.

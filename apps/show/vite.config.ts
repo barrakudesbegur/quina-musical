@@ -23,8 +23,6 @@ const SHOW_PAGES: Record<string, string> = {
   home: 'show/engine/index.html',
   show: 'show/engine/show.html',
   audition: 'show/engine/audition.html',
-  auditionSong: 'show/engine/audition-song.html',
-  transitions: 'show/engine/transitions.html',
   test: 'show/engine/test.html',
   remote: 'show/remote/index.html',
 };

@@ -238,8 +238,8 @@ export type AppCommand =
  * review server when it isn't running, then opens the page in the default browser. */
 export type AppHooksCommand = { cmd: 'hooks'; op: 'open'; page: AppHooksPage };
 
-/** The review pages: the hooks' review (apps/show/audition.html) and the transition playground. */
-export type AppHooksPage = 'audition' | 'transitions';
+/** The hook editor (apps/show/engine/audition.html), where the hooks are placed and their transitions heard: one page. */
+export type AppHooksPage = 'audition';
 
 export type AppCommandName = AppCommand['cmd'];
 

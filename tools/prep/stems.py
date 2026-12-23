@@ -16,7 +16,7 @@ the engine never plays them.
 Idempotent: a song is skipped when its JSON matches mix.flac (size + mtime), the model, the mode,
 the downbeats and the windows, and all its files exist. --force redoes it.
 Disk guards: stop (exit 3) before free space would drop under 10 GB, or the repertoire's stem files
-would pass 4 GB.
+would pass 4 GB (--max-gb: whole songs for the hook editor need about 7; the free space is always kept).
 
 Run: tools/prep/.venv-stems/bin/python tools/prep/stems.py [--repertoire NAME|PATH] [--song N ...] [--force] [--full]
 """
@@ -355,9 +355,9 @@ def process(repertoire: repertoires.Repertoire, song_id: int, sep_factory, args)
         new_bytes = sum(t.stat().st_size for t, _ in written)
         old_bytes = sum(p.stat().st_size for p in stem_dir.glob("*.flac"))
         others = stems_bytes(repertoire) - old_bytes
-        if others + new_bytes > MAX_STEM_BYTES:
+        if others + new_bytes > args.max_gb * 1e9:
             raise DiskStop(f"stems would total {(others + new_bytes) / 1e9:.2f} GB > "
-                           f"{MAX_STEM_BYTES / 1e9:.1f} GB cap")
+                           f"{args.max_gb:.1f} GB cap")
         if free_bytes(repertoire) < MIN_FREE_BYTES:
             raise DiskStop("free space below 10 GB after writing")
     except BaseException:
@@ -460,6 +460,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--song", type=int, action="append", help="song id (repeatable); default all")
     ap.add_argument("--force", action="store_true", help="redo even if up to date")
+    ap.add_argument("--max-gb", type=float, default=MAX_STEM_BYTES / 1e9, help="stop when the repertoire's stem files would pass this")
     ap.add_argument("--full", action="store_true", help="write full-length stems instead of windows")
     ap.add_argument("--model", default="htdemucs", help="htdemucs (default) or htdemucs_ft")
     ap.add_argument("--device", default="auto", help="auto (mps if available), mps or cpu")

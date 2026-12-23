@@ -1,4 +1,4 @@
-// «Cançons» (D623, D630): the hooks' review (/show/audition.html) and the transition playground (/show/transitions.html)
+// «Cançons» (D623, D630): the hook editor (/show/audition.html), where the hooks are placed and their transitions heard
 // served by the app itself, from its own build of the pages (apps/show/dist in its copy of the code) and its own data
 // folder (the songs' audio, stems, analysis and hooks the media pull brought), on this Mac only (127.0.0.1). No
 // checkout, no Vite, no Node outside the app, no Python: a save isn't derived here (the prep derives it after the
@@ -13,7 +13,7 @@ import { insideDir, mediaRoutes, serveFile } from '../../show/relay/media-routes
 import type { Repertoire } from '../../show/relay/repertoire.ts';
 import { handleReviewApi, type ReviewStore } from '../../show/relay/review.ts';
 
-export const REVIEW_PAGES: Record<AppHooksPage, string> = { audition: '/show/audition.html', transitions: '/show/transitions.html' };
+export const REVIEW_PAGES: Record<AppHooksPage, string> = { audition: '/show/audition.html' };
 /** Its port: the relay's plus 4 (5178 for the person's app), so a verify run on another relay port gets its own too. */
 export const reviewPort = (relayPort: number): number => relayPort + 4;
 export const reviewUrl = (port: number, page: AppHooksPage): string => `http://localhost:${port}${REVIEW_PAGES[page]}`;

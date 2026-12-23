@@ -21,7 +21,7 @@ import {
   type ReviewHookWrite, type ReviewNoteWrite, type ReviewSource, type ReviewState, type ReviewWriteResult,
 } from '@quina/protocol';
 
-/** A line of transition-notes.jsonl (engine/src/transitions/notes.ts TransitionNote, kept untyped here so the Mac app's
+/** A line of transition-notes.jsonl (the notes of the page before the hook editor, kept untyped here so the Mac app's
  * code needs nothing of the pages'). */
 type TransitionNote = Record<string, unknown> & { at: string };
 

@@ -11,7 +11,7 @@ import { RECIPES, THEATRICAL, DEFAULT_WEIGHTS, NO_CAPS, familyGroup, ramp, set, 
 import { deckTimeline, hookGrid, dbToGain } from './timeline.ts';
 import { pickHook } from './hooks.ts';
 import { SPIN_LIMITS, spinWindow } from './pace.ts';
-import { carryBeat, grooveBed, planEntrance } from './entrance.ts';
+import { carryBeat, grooveBed, plainBeat, planEntrance } from './entrance.ts';
 import type { Entrance } from './entrance.ts';
 import { compatible } from './keys.ts';
 import { chooseLanding, impactName, preverbEvent } from './landing.ts';
@@ -444,7 +444,7 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   const hook = hookOverride || pickHook(B.analysis, phase, history, { minTailSec: Math.min(12, (win.slot ?? 14) + 2) });
   if (!hook) return { error: 'noHook' };
   const gB = hookGrid(B.analysis, hook);
-  const hookPickup = Math.min(hook.pickupSec || 0, hook.downbeatSec);
+  const hookPickup = clamp(hook.pickupSec || 0, 0, hook.downbeatSec);
 
   // A is usable only if it is still sounding when the spin starts.
   let tl: Timeline | null = null;
@@ -466,8 +466,9 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   // B's rise over its lead-in (plan/entrance.ts): over A's last bars, or on its own once A has left early enough.
   const leadInSec = Math.min(hook.leadInSec ?? 0, hook.downbeatSec, win.dMax * ENTRANCE.mostOfSpin);
   const beatA = tl && A ? A.analysis.tempo.barSecMedian / tl.bpb : 0;
-  const entranceAt = (r: Recipe, T: number, floor: number): Entrance | null => (r.shape === 'S3' || r.ownsEntrance ? null : planEntrance({
-    leadInSec, T, floor, tempoRatio: r.shape === 'S1' && tl && A ? A.analysis.tempo.bpm / B.analysis.tempo.bpm : null, beatA, beatB: gB.beat, parts: teaseStems,
+  const leadInFor = (r: Recipe) => (STOPS.has(r.family) ? Math.min(leadInSec, ENTRANCE.afterStopBeats * gB.beat) : leadInSec);
+  const entranceAt = (r: Recipe, T: number, floor: number, ownDrumsPlay = false): Entrance | null => (r.shape === 'S3' || r.ownsEntrance ? null : planEntrance({
+    leadInSec: leadInFor(r), T, floor, tempoRatio: r.shape === 'S1' && tl && A ? A.analysis.tempo.bpm / B.analysis.tempo.bpm : null, beatA, beatB: gB.beat, parts: teaseStems, ownDrumsPlay,
   }));
   /** How long before B's hook A must be gone and B stands alone: its pickup, or the lead-in it plays on its own grid. */
   const pickupFor = (r: Recipe): number => {
@@ -477,11 +478,13 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   // Silence before the hit, never when the pickup is long (the first syllable must not clip); some recipes
   // want at least a little (D2's crowd gap, D11's breath after the chops). It varies, away from the last gaps.
   const drawnGap = hookPickup > gB.beat ? 0 : freshNumber(vocal === 'entry' ? VOCALS.entryGapBeats : phase.gapBeats, memory.gaps, VARIETY.gap, rng);
-  const gapBeatsFor = (r: Recipe) => (pickupFor(r) > gB.beat || (r.shape === 'S2' && entranceAt(r, 0, -Infinity)) ? 0 : Math.max(drawnGap, r.minGapBeats?.(phase.name) ?? 0));
+  const gapBeatsFor = (r: Recipe) => (pickupFor(r) > gB.beat || (r.shape === 'S2' && entranceAt(r, 0, -Infinity)) ? 0 : roomFor(r, Math.max(drawnGap, r.minGapBeats?.(phase.name) ?? 0)));
+  /** B's lead-in covers the gap: never a silence longer than it, a hole before B is heard. */
+  const roomFor = (r: Recipe, gap: number) => (r.shape === 'S1' && entranceAt(r, 0, -Infinity) ? Math.min(gap, (leadInFor(r) / gB.beat) * 0.75) : gap);
   // A Tease from B's own stems when they cover this hook; otherwise a low-passed one, less often.
   // A low-passed Tease is B itself: never with a lead-in, which is B itself too.
   const teaseChance = teaseStems?.includes('drums') ? phase.stemTease ?? phase.tease ?? 0 : leadInSec >= ENTRANCE.minSec ? 0 : phase.tease ?? 0;
-  const leadFor = (r: Recipe, teaseBars: number) => clamp(Math.max(hookPickup, teaseBars * gB.bar, entranceAt(r, 0, -Infinity) ? leadInSec : 0), 0, hook.downbeatSec);
+  const leadFor = (r: Recipe, teaseBars: number) => clamp(Math.max(hookPickup, teaseBars * gB.bar, entranceAt(r, 0, -Infinity) ? leadInFor(r) : 0), 0, hook.downbeatSec);
   /** A's stem lanes cover [t0, t1]. */
   const lanesCover = (t0: number, t1: number) => Boolean(caps.aLanes && caps.aLanes.from <= t0 + 1e-9 && caps.aLanes.to >= t1 - 1e-9);
 
@@ -641,7 +644,9 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   const gapBeats = gapBeatsFor(recipe);
   const pickup = pickupFor(recipe);
   const pickupAt = T - pickup;
-  const entrance = entranceAt(recipe, T, recipe.shape === 'S2' ? Math.max(e, spinStart + 0.05) : spinStart + 0.05);
+  // A stem Tease plays B's own drums under the build: the lead-in then leaves them to it.
+  const teasesDrums = recipe.shape === 'S2' && teaseBars > 0 && Boolean(teaseStems?.includes('drums'));
+  const entrance = entranceAt(recipe, T, recipe.shape === 'S2' ? Math.max(e, spinStart + 0.05) : spinStart + 0.05, teasesDrums);
   const gapStart = pickupAt - gapBeats * gB.beat;
   const events: PlanEvent[] = [];
   if (tl) events.push(ramp('A.gain', spinStart, spinStart + 0.4, 1, duckLevel, 'lin'));
@@ -709,13 +714,17 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   if (preverb) events.push(preverb);
   // The room keeps a beat: under a build, B's own drums (its bars before the hook, or the hook's groove looping when those
   // have none); through the gap of a move that ends on A's grid, A's drums alone. The stops keep their silence: it's the gag.
-  if (recipe.shape === 'S2' && !riff && !teaseStyle && !recipe.noTease && B.stems?.[hook.id]?.groove) {
-    const bed = grooveBed({ from: Math.max(e, minStart), T: pickupAt, hookSec: hook.downbeatSec, gB });
-    if (bed) events.push(bed);
-  } else if (recipe.shape === 'S1' && aState && i != null && entrance?.kind !== 'handoff' && !STOPS.has(recipe.family)) {
-    events.push(...carryBeat({ from: gapStart, T: pickupAt, level: aState.level, lanes: caps.aLanes, bars: aState.bars, index: i }));
-  }
   const layers: LayerName[] = [...(built.layers ?? [])];
+  if (recipe.shape === 'S2' && !riff && !teaseStyle && !recipe.noTease) {
+    const from = Math.max(e, minStart);
+    const bed = B.stems?.[hook.id]?.groove ? grooveBed({ from, T: pickupAt, hookSec: hook.downbeatSec, gB }) : null;
+    events.push(...(bed ? [bed] : plainBeat({ from, T: pickupAt, gB })));
+    layers.push(bed ? 'groove' : 'plainBeat');
+  } else if (recipe.shape === 'S1' && aState && i != null && entrance?.kind !== 'handoff' && !STOPS.has(recipe.family)) {
+    const beat = carryBeat({ from: gapStart, T: pickupAt, level: aState.level, lanes: caps.aLanes, bars: aState.bars, index: i });
+    events.push(...beat);
+    if (beat.length) layers.push('beat');
+  }
   let usesBSignature = Boolean(built.usesBSignature);
 
   // A one-beat chop or scratch of B's first syllable in an S1 gap of at least a beat, after a move that leaves its

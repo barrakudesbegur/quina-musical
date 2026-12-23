@@ -1,28 +1,35 @@
-// The hand fixes of a song, data/repertoires/<repertoire>/overrides/<id>.json, as the audition pages read and write them
-// (the quick review and the song page), and the automatic hook candidates they decide on (tools/prep/hooks_auto.py).
+// The hand fixes of a song, data/repertoires/<repertoire>/overrides/<id>.json, as the hook editor reads and writes them,
+// and the automatic hook candidates (tools/prep/hooks_auto.py).
 // tools/prep/analyze.py applies a file when the relay re-derives the song after a save. Unknown fields are kept as they
-// are, so a page never loses what another wrote.
+// are, so the editor never loses what another wrote.
 import { isOverrideShape } from '@quina/protocol';
 import { isRecord } from '../audio/loader.ts';
 
-/** An approved automatic hook (analyze.py adds it as a hook): its tag and where it lands. */
+/** A hook of the song: its tag and where it lands (analyze.py adds it to the song's hooks). */
 export interface AutoHookDecision {
   tag: string;
   downbeatSec: number;
-  /** Bulk-approved by hooks_auto.py --provisional (D227) until the user decides here; any decision on it drops this. */
+  /** Bulk-approved by hooks_auto.py --provisional (D227), or standing in for a deleted best one, until the user's own. */
   provisional?: boolean;
-  /** Only the explicit confirm action in the review. */
+  /** The best hook is the user's: placed, moved, swapped in or accepted. */
   confirmedByUser?: boolean;
+  /** Saved by the hook editor: it lands exactly at `downbeatSec`, on any beat or between two (hooks.py). */
+  placed?: boolean;
+  /** How long before it a transition may start bringing the song in; absent: the suggestion. */
+  leadInSec?: number;
+  /** Transition types (recipe ids) the show never uses into it. */
+  avoid?: string[];
 }
 
-export interface HookCue {
-  note: string;
-  /** Absolute vocal onset. Null explicitly clears a suggestion. */
-  voiceSec: number | null;
+/** A guide the user left while listening, in song seconds: the show never reads it. */
+export interface Mark {
+  sec: number;
+  /** Last year's fade-in, for a mark that was a hook then: the hook made from it starts with it. */
+  leadInSec?: number;
 }
 
 export interface Override {
-  hookCues?: Record<string, HookCue>;
+  marks?: Mark[] | null;
   fixedGrid?: { bpm: number; downbeatSec: number };
   note?: string | null;
   downbeatShiftBeats?: number | null;
@@ -37,25 +44,20 @@ export interface Override {
   signaturesOff?: boolean | null;
   /** Approved automatic hooks: candidate id → its tag and where it lands. */
   autoHooks?: Record<string, AutoHookDecision> | null;
-  /** Automatic candidates turned down (kept so the pages show them as rejected). */
+  /** Automatic candidates turned down (before the editor). */
   autoHooksRejected?: string[] | null;
   /** Hand tags whose suggested one-bar shift was turned down. */
   hookShiftDeclined?: string[] | null;
-  /** Marked "come back later" in the quick review (only the pages read it). */
+  /** Marked "come back later" in the review before the editor (nothing reads it now). */
   reviewLater?: boolean | null;
   [field: string]: unknown;
 }
 
 /** One automatic candidate (data/hooks/<id>.json), best first. */
-export interface ReviewCandidate {
+export interface HookCandidate {
   id: string;
   downbeatSec: number;
   suggestedTag: string;
-  label?: string;
-  ai?: { pickupBeats: number; note: string; voiceSec?: number };
-}
-
-export interface HookCandidate extends ReviewCandidate {
   bar: number;
   score: number;
   evidence: { chorus: number; jump: number; vocal: number };
