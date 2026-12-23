@@ -102,6 +102,31 @@ export async function listen(question: string, files: readonly string[], { effor
   return { text, tokens, seconds: (performance.now() - began) / 1000 };
 }
 
+export interface RateWindow { usedPercent: number; windowDurationMins: number; resetsAt?: number | null }
+
+/** The sign-in's quota, as Codex counts it. */
+export async function rateLimits(): Promise<{ primary?: RateWindow | null; secondary?: RateWindow | null }> {
+  const child = spawn(codexPath(), ['app-server'], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const send = (message: object) => child.stdin.write(JSON.stringify(message) + '\n');
+  const timer = setTimeout(() => child.kill(), 20_000);
+  try {
+    send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'listen', title: null, version: '1' }, capabilities: null } });
+    for await (const line of createInterface({ input: child.stdout })) {
+      const m = JSON.parse(line) as Message;
+      if (m.error) throw new Error(m.error.message);
+      if (m.id === 1) {
+        send({ method: 'initialized' });
+        send({ id: 2, method: 'account/rateLimits/read' });
+      }
+      if (m.id === 2) return m.result?.rateLimits ?? {};
+    }
+    throw new Error('codex app-server said nothing about the quota');
+  } finally {
+    clearTimeout(timer);
+    child.kill();
+  }
+}
+
 if (import.meta.main) {
   const { values, positionals: [question, ...files] } = parseArgs({ allowPositionals: true, options: { effort: { type: 'string' }, schema: { type: 'string' } } });
   if (!question || !files.length) throw new Error('usage: node tools/listen/astra.ts [--effort low] [--schema FILE] "question" clip.wav …');

@@ -3733,14 +3733,15 @@ The user, on the hooks review and the transition playground: "Please remove most
 - **Drafts** (the user: "maybe astra can already draft the hooks with all their variants for me"): every song starts with its slots drafted, hollow until accepted: the 31 returning songs from the user's own 2025 hooks, the others from Astra's listening. Enter takes the whole song. A draft that isn't accepted never plays, but for a best hook, so the song always has one.
 By: the user, 23 Dec. Amends: D607, D623, D625, D630 (the pages; the store stays), D643 (the review's keys). Lives in: apps/show/README.md; GLOSSARY.md; apps/show/engine/src/hooks.
 
-### D666 · The next song comes in over its hook's lead-in, and the room never loses the beat · 2026-12-23 · Built; how it sounds waits for the user's ear
+### D666 · The next song comes in over its hook's lead-in, and the room never loses the beat · 2026-12-23 · Active
 The user: "so far it feels like it is always the same and doesnt sound good in all songs", and "the transitons should also care bout the next song, not only doing the efect on the current playing … the sound plays for too short and cuts abruptly". Measured first: in 92% of 3,975 simulated transitions the next song opened in 20 ms or less, and 75% of hooks had no pickup. In 2025, 73% of the hand-set hooks faded in over a second or more.
 - **The lead-in:** the next song rises over it with its bass (and its drums, while another beat plays) held back for the hook: over the outgoing song when their tempos agree, else on its own after a beat of overlap.
 - **A beat through every gap:** the next song's own drums under a build, the hook's groove looping, or a plain kick and clap; the outgoing song's drums alone through a gap. Hard cuts ring out in the reverb.
 - **Tempo matching** reaches ±15% (it was ±8%): 49% of 2026's pairs instead of 28%. The Blend and the drum swap are drawn more, the stops and gags less. The trans gate only pumps, and a brake never comes before a build.
 - **The voice cue of 21 Dec is removed:** the user never asked for it.
 - **How it was judged:** GPT-6.3 Astra, through the user's Codex sign-in, comparing old and new blind, in random order. On 44 pairs of songs not used for tuning, the new one won 39.
-- **Until the user has heard about ten and likes them,** a hook nobody has touched plays without a lead-in on the night (Q13).
+- **Two types left the draw,** by the user's own rule ("we can delete the ones that dont play well such as one that cuts the song and has too much akward silence"): the fake drop (overall 4.6 of 10, "flow" 3.2) and the stop-time hits (5.6 and 4.2). On 12 fresh pairs, blind, what the show draws instead won all 12. The drum swap stays, drawn half as much (6.4; the new song often arrives out of nowhere).
+- **The user has heard them:** "So far i think this is a great improvement. we can release what we made once you finish". The suggested lead-ins on the night are D670.
 By: the user, 23 Dec (the aim, the lead-in, Astra as the listener); the engine's rules are Claude's. Lives in: apps/show/engine/src/plan/entrance.ts; tools/prep/steps/lead_in.py; tools/listen.
 
 ### D667 · The outgoing song finishes its sentence before a transition takes it · 2026-12-23 · Active

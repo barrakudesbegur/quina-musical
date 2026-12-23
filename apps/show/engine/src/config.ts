@@ -75,8 +75,9 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     // rare, and the theatrical moves wait for mid.
     // Out of every draw since 23 December (D666): D6, the fake drop, and D2, the stop-time hits. They leave the
     // longest awkward silences: marked by ear, their "flow" is 3.2 and 4.2 of 10, all types' 7.2. Their code stays: a
-    // weight brings them back.
-    weights: { R8: 1.6, D10: 1.2, R1: 0.8, R2: 0.7, D8: 0.5, D20: 0.25, D1: 0.2, R6: 0.15, D3: 0.12, R7: 0.12, R4: 0.05, R5: 0.04 },
+    // weight brings them back. D10, the drum swap, is drawn half as much: its new song arrives out of nowhere more often
+    // ("intro" 4.5 of 10).
+    weights: { R8: 1.6, D10: 0.6, R1: 0.8, R2: 0.7, D8: 0.5, D20: 0.25, D1: 0.2, R6: 0.15, D3: 0.12, R7: 0.12, R4: 0.05, R5: 0.04 },
     bridgeBars: [1, 2],
     tease: 0,
     stemTease: 0.8,
@@ -95,7 +96,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     // D16 is rare (about 7.5% of pairs qualify), so it is drawn often when it does.
     // Mid keeps the clean moves common and brings in the builds, gates, spirals and chops.
     weights: {
-      R8: 1.3, D16: 1, D10: 0.9, R7: 0.4, R2: 0.35, D8: 0.35, R1: 0.35, D20: 0.15, D1: 0.2, D3: 0.2, D11: 0.12, D19: 0.06,
+      R8: 1.3, D16: 1, D10: 0.5, R7: 0.4, R2: 0.35, D8: 0.35, R1: 0.35, D20: 0.15, D1: 0.2, D3: 0.2, D11: 0.12, D19: 0.06,
       D15: 0.12, D7: 0.08, R4: 0.12, R5: 0.05, R6: 0.05,
     },
     bridgeBars: [2, 3],
@@ -114,7 +115,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
   late: {
     name: 'late',
     weights: {
-      R7: 0.6, D16: 0.9, D10: 0.7, R8: 0.7, D8: 0.3, D11: 0.2, D19: 0.1, D15: 0.15, D7: 0.1, D3: 0.15, R4: 0.2,
+      R7: 0.6, D16: 0.9, D10: 0.4, R8: 0.7, D8: 0.3, D11: 0.2, D19: 0.1, D15: 0.15, D7: 0.1, D3: 0.15, R4: 0.2,
       R5: 0.08, D1: 0.12,
     },
     bridgeBars: [2, 3, 4],
@@ -134,7 +135,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     name: 'final',
     // R10 is no longer the only final move: D8's long strip-down, the braker, the mashup, the scratch, and the final
     // pump and spiral.
-    weights: { R10: 0.4, D16: 0.4, D10: 0.3, R8: 0.3, R7: 0.3, D8: 0.3, D15: 0.2, D1: 0.2, D19: 0.1, D3: 0.15, R4: 0.15 },
+    weights: { R10: 0.4, D16: 0.4, D10: 0.2, R8: 0.3, R7: 0.3, D8: 0.3, D15: 0.2, D1: 0.2, D19: 0.1, D3: 0.15, R4: 0.15 },
     bridgeBars: [3, 4],
     tease: 1,
     stemTease: 1,
