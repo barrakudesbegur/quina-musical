@@ -322,7 +322,7 @@ test('a charge nobody could tell about is let go: the order can be paid again, h
   await expect(page.getByTestId('pay-order')).toBeVisible();
   await expect(page.getByTestId('bank-late')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId('order-page')).toBeVisible();
+  await page.getByRole('button', { name: 'La teva comanda: per pagar. Obre-la.' }).click();
   await expect(page.getByTestId('pay-order')).toBeVisible();
   await expect(page.getByTestId('bank-late')).toHaveCount(0);
 });
