@@ -3748,7 +3748,7 @@ By: the user, 23 Dec (the aim, the lead-in, Astra as the listener); the engine's
 The user, on a transition that cut «'Cos I can—» instead of «'Cos I can't resist it no more»: "this is a general advice".
 - **Every sung sentence's start and end** is heard by ear (Astra, whole songs in overlapping pieces; only times are kept, never words) and set on the voice's own breaths: 7,474 in the 135 songs.
 - **The landing search** prefers a moment where the voice goes between two sentences. When a sentence ends up to 2.4 s after that, the outgoing voice alone finishes it over the transition. When neither fits, up to 5 other types are tried.
-- **Marked by ear,** 92 transitions of the same pairs and draws before and after: "finishes" 6.0 → 6.8 of 10, overall 6.6 → 6.9, bad ones (4 or less) 8 → 5.
+- **Marked by ear,** 92 transitions of the same pairs and draws before and after: "finishes" 6.0 → 6.8 of 10, overall 6.6 → 6.9, bad ones (4 or less) 8 → 5. As the show draws them now, with D666's changes, on 40 fresh transitions: finishes 7.1, no silences 7.5, overall 7.1, 2 bad.
 By: the user, 23 Dec (the rule); how it's built is Claude's. Lives in: apps/show/engine/src/plan/lines.ts; data/repertoires/2026/lines.json; tools/prep/steps/lines.py; tools/listen/lines.ts.
 
 ### D668 · Drafts for every song, with reserves that feel different · 2026-12-23 · Active; the drafts wait for the user
