@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "85-auto-0": {
+    "85-best": {
       "tag": "best",
-      "downbeatSec": 203.5333,
+      "downbeatSec": 148.58,
+      "placed": true,
+      "what": "Full-band second chorus",
+      "provisional": true
+    },
+    "85-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 88.12,
+      "placed": true,
+      "what": "Wordless singalong post-chorus",
+      "provisional": true
+    },
+    "85-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 31.32,
+      "placed": true,
+      "what": "Group vocals and bouncing guitar",
+      "provisional": true
+    },
+    "85-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 205.3733,
+      "placed": true,
+      "what": "Final chorus with overlapping vocals",
+      "provisional": true
+    },
+    "85-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 188.8822,
+      "placed": true,
+      "what": "Suddenly stripped-back, intimate solo vocal before the explosive finale",
+      "provisional": true
+    },
+    "85-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.4,
+      "placed": true,
+      "what": "Bare opening vocal with gentle acoustic strumming and no big drums",
+      "provisional": true
+    },
+    "85-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 102.76,
+      "placed": true,
+      "what": "Abrupt return to a restrained solo voice and clipped acoustic guitar",
       "provisional": true
     }
   }

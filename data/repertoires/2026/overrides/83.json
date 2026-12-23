@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "83-auto-0": {
+    "83-best": {
       "tag": "best",
+      "downbeatSec": 81.3622,
+      "placed": true,
+      "what": "Full dance-beat title chorus",
+      "provisional": true
+    },
+    "83-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 99.6667,
+      "placed": true,
+      "what": "Signature trumpet dance break",
+      "provisional": true
+    },
+    "83-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 33.06,
+      "placed": true,
+      "what": "Catchy question-and-answer pre-chorus",
+      "provisional": true
+    },
+    "83-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 129.1622,
+      "placed": true,
+      "what": "Trumpet-backed singalong bridge",
+      "provisional": true
+    },
+    "83-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 113.9111,
+      "placed": true,
+      "what": "Beat drops out for a soaring trumpet solo over piano and hand percussion",
+      "provisional": true
+    },
+    "83-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.016,
+      "placed": true,
+      "what": "Exposed piano chords and the signature trumpet melody without drums",
+      "provisional": true
+    },
+    "83-reserve-4": {
+      "tag": "secondary",
       "downbeatSec": 16.2822,
+      "placed": true,
+      "what": "Light, syncopated opening vocal over sparse acoustic accompaniment",
       "provisional": true
     }
   }

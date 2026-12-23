@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "59-auto-0": {
+    "59-best": {
       "tag": "best",
+      "downbeatSec": 21.1,
+      "placed": true,
+      "what": "Title chorus with the full beat dropping in",
+      "provisional": true
+    },
+    "59-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 31.3,
+      "placed": true,
+      "what": "Melodic post-chorus singalong",
+      "provisional": true
+    },
+    "59-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 59.5,
+      "placed": true,
+      "what": "Rhythmic call-and-response chant",
+      "provisional": true
+    },
+    "59-reserve-1": {
+      "tag": "secondary",
       "downbeatSec": 40.3,
+      "placed": true,
+      "what": "Punchy first rap verse",
+      "provisional": true
+    },
+    "59-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 174.7,
+      "placed": true,
+      "what": "Filtered, rapid-fire chant over a stripped-down percussion groove",
+      "provisional": true
+    },
+    "59-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 184.3,
+      "placed": true,
+      "what": "Bright, brassy electronic dance riff takes over",
+      "provisional": true
+    },
+    "59-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 1.9,
+      "placed": true,
+      "what": "Bouncy acoustic guitar and hand percussion before the reggaeton beat",
       "provisional": true
     }
   }

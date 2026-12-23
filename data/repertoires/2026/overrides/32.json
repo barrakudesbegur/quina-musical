@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "32-auto-0": {
+    "32-best": {
       "tag": "best",
+      "downbeatSec": 77.62,
+      "placed": true,
+      "what": "Full double chorus with brass and percussion",
+      "provisional": true
+    },
+    "32-alternate-1": {
+      "tag": "main",
       "downbeatSec": 9.8244,
+      "placed": true,
+      "what": "Famous opening dance groove and male refrain",
+      "provisional": true
+    },
+    "32-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 149.0111,
+      "placed": true,
+      "what": "Signature trumpet dance break",
+      "provisional": true
+    },
+    "32-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 134.6178,
+      "placed": true,
+      "what": "Shakira's soaring pre-chorus over the beat",
+      "provisional": true
+    },
+    "32-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 165.8111,
+      "placed": true,
+      "what": "Deep male rap over a sparse percussion groove",
+      "provisional": true
+    },
+    "32-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 115.42,
+      "placed": true,
+      "what": "Spanish group chant with a lively percussion break",
+      "provisional": true
+    },
+    "32-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 38.6178,
+      "placed": true,
+      "what": "Reggae-style male singing with a bouncing rhythm",
       "provisional": true
     }
   }

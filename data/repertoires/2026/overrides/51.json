@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "51-auto-0": {
+    "51-best": {
       "tag": "best",
+      "downbeatSec": 165.5844,
+      "placed": true,
+      "what": "Full-band final Seat Panda chorus",
+      "provisional": true
+    },
+    "51-alternate-1": {
+      "tag": "main",
       "downbeatSec": 53.5844,
+      "placed": true,
+      "what": "First explosive chorus after the break",
+      "provisional": true
+    },
+    "51-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 115.1222,
+      "placed": true,
+      "what": "Three broken guitar strings chorus",
+      "provisional": true
+    },
+    "51-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 32.6711,
+      "placed": true,
+      "what": "Harmonised bus-stop singalong verse",
+      "provisional": true
+    },
+    "51-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 73.2733,
+      "placed": true,
+      "what": "Rapid storytelling over a punchier electric guitar groove",
+      "provisional": true
+    },
+    "51-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.068,
+      "placed": true,
+      "what": "Exposed opening vocal with sparse percussion",
+      "provisional": true
+    },
+    "51-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 134.2,
+      "placed": true,
+      "what": "More reflective verse with a lighter bouncing accompaniment",
       "provisional": true
     }
   }

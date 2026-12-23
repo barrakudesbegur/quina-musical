@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "81-auto-0": {
+    "81-best": {
       "tag": "best",
-      "downbeatSec": 152.6222,
+      "downbeatSec": 153.1222,
+      "placed": true,
+      "what": "Final chorus, full beat kicking back in",
+      "provisional": true
+    },
+    "81-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 120.62,
+      "placed": true,
+      "what": "Big singalong post-chorus",
+      "provisional": true
+    },
+    "81-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 53.62,
+      "placed": true,
+      "what": "Chorus variation leading into the title",
+      "provisional": true
+    },
+    "81-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 21.1,
+      "placed": true,
+      "what": "Driving pre-chorus buildup",
+      "provisional": true
+    },
+    "81-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 136.6267,
+      "placed": true,
+      "what": "Beat drops out for chopped vocals and dramatic string stabs",
+      "provisional": true
+    },
+    "81-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 4.6111,
+      "placed": true,
+      "what": "Light, conversational singing over plucked strings and a minimal beat",
       "provisional": true
     }
   }

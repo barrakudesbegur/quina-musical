@@ -4,10 +4,47 @@
     "downbeatSec": 177.595
   },
   "autoHooks": {
-    "77-auto-0": {
+    "77-best": {
       "tag": "best",
-      "provisional": true,
-      "downbeatSec": 177.595
+      "downbeatSec": 133.2873,
+      "placed": true,
+      "what": "Full-band title refrain",
+      "provisional": true
+    },
+    "77-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 0.3642,
+      "placed": true,
+      "what": "Signature opening verse and bouncing riff",
+      "provisional": true
+    },
+    "77-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 47.4412,
+      "placed": true,
+      "what": "First big melodic refrain",
+      "provisional": true
+    },
+    "77-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 219.595,
+      "placed": true,
+      "what": "Soaring final singalong",
+      "provisional": true
+    },
+    "77-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 116.6719,
+      "placed": true,
+      "what": "Layered voices and an increasingly emphatic rhythmic chant",
+      "provisional": true
+    },
+    "77-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 87.1335,
+      "placed": true,
+      "what": "Rapid conversational singing over a bouncing full-band groove",
+      "provisional": true
     }
   }
 }

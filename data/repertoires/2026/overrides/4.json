@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "4-auto-0": {
+    "4-best": {
       "tag": "best",
+      "downbeatSec": 64.6644,
+      "placed": true,
+      "what": "First explosive title chorus",
+      "provisional": true
+    },
+    "4-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 141.78,
+      "placed": true,
+      "what": "Fuller chorus with prominent backing voices",
+      "provisional": true
+    },
+    "4-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 16.94,
+      "placed": true,
+      "what": "Iconic opening verse over the dance beat",
+      "provisional": true
+    },
+    "4-reserve-1": {
+      "tag": "secondary",
       "downbeatSec": 95.4178,
+      "placed": true,
+      "what": "Instrumental synth-string dance riff",
+      "provisional": true
+    },
+    "4-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 51.36,
+      "placed": true,
+      "what": "Lower, sustained vocal over a restrained synth buildup",
+      "provisional": true
+    },
+    "4-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 170.7,
+      "placed": true,
+      "what": "Dance breakdown with shouted accents and wordless vocal calls",
+      "provisional": true
+    },
+    "4-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 0.388,
+      "placed": true,
+      "what": "Exposed electronic percussion leading into a bright sequenced riff",
       "provisional": true
     }
   }

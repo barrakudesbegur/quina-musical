@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "56-auto-0": {
+    "56-best": {
       "tag": "best",
-      "downbeatSec": 21.6733,
+      "downbeatSec": 47.1711,
+      "placed": true,
+      "what": "Opening of the instantly singable chorus",
+      "provisional": true
+    },
+    "56-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 191.4711,
+      "placed": true,
+      "what": "Title line in the full-band final chorus",
+      "provisional": true
+    },
+    "56-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 36.3067,
+      "placed": true,
+      "what": "Rising melodic lead-in to the chorus",
+      "provisional": true
+    },
+    "56-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 78.6778,
+      "placed": true,
+      "what": "Rhythmic second verse over bouncing acoustic guitars",
+      "provisional": true
+    },
+    "56-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 156.9733,
+      "placed": true,
+      "what": "Bright, intricate acoustic guitar solo over a rolling rhythm",
+      "provisional": true
+    },
+    "56-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 103.28,
+      "placed": true,
+      "what": "Band drops away for a much softer, exposed vocal",
+      "provisional": true
+    },
+    "56-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 0.6577,
+      "placed": true,
+      "what": "Punchy, almost spoken opening with sparse rhythmic backing",
       "provisional": true
     }
   }

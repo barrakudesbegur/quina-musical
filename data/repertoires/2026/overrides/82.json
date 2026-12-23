@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "82-auto-0": {
+    "82-best": {
       "tag": "best",
-      "downbeatSec": 130.5822,
+      "downbeatSec": 161.2156,
+      "placed": true,
+      "what": "Final title refrain with full band",
+      "provisional": true
+    },
+    "82-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 145.9022,
+      "placed": true,
+      "what": "Layered singalong chorus",
+      "provisional": true
+    },
+    "82-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 38.7156,
+      "placed": true,
+      "what": "Familiar full-band verse",
+      "provisional": true
+    },
+    "82-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 99.96,
+      "placed": true,
+      "what": "Melodic electric guitar solo",
+      "provisional": true
+    },
+    "82-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 8.1133,
+      "placed": true,
+      "what": "Exposed, intimate vocal with just acoustic guitar",
+      "provisional": true
+    },
+    "82-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.448,
+      "placed": true,
+      "what": "Bright fingerpicked acoustic guitar introduction",
       "provisional": true
     }
   }

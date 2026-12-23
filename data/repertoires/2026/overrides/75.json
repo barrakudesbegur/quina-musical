@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "75-auto-0": {
+    "75-best": {
       "tag": "best",
-      "downbeatSec": 154.4778,
+      "downbeatSec": 25.4133,
+      "placed": true,
+      "what": "Signature chant with the full dance beat",
+      "provisional": true
+    },
+    "75-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 251.2867,
+      "placed": true,
+      "what": "Explosive final chorus with layered vocals",
+      "provisional": true
+    },
+    "75-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 89.9444,
+      "placed": true,
+      "what": "Big melodic post-chorus singalong",
+      "provisional": true
+    },
+    "75-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 202.88,
+      "placed": true,
+      "what": "Spoken rhythmic dance break",
+      "provisional": true
+    },
+    "75-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 219.5222,
+      "placed": true,
+      "what": "Stripped-back, dramatic bridge that switches into French",
+      "provisional": true
+    },
+    "75-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 1.1986,
+      "placed": true,
+      "what": "Exposed soaring vocal opening before the dance beat",
+      "provisional": true
+    },
+    "75-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 33.4667,
+      "placed": true,
+      "what": "Low, clipped verse vocals over a sparse electronic groove",
       "provisional": true
     }
   }

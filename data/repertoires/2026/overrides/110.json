@@ -1,8 +1,32 @@
 {
   "autoHooks": {
-    "110-auto-0": {
+    "110-best": {
       "tag": "best",
-      "downbeatSec": 183.1978,
+      "downbeatSec": 111.34,
+      "placed": true,
+      "leadInSec": 0.99,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "110-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 185.0356,
+      "placed": true,
+      "what": "Twangy melodic electric guitar solo",
+      "provisional": true
+    },
+    "110-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 4.4867,
+      "placed": true,
+      "what": "Intimate vocal with sparse acoustic strumming",
+      "provisional": true
+    },
+    "110-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 139.9,
+      "placed": true,
+      "what": "More emphatic, plaintive bridge with spacious phrasing",
       "provisional": true
     }
   }

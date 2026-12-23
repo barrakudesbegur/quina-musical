@@ -1,8 +1,38 @@
 {
   "autoHooks": {
-    "116-auto-0": {
+    "116-best": {
       "tag": "best",
-      "downbeatSec": 150.2156,
+      "downbeatSec": 45.22,
+      "placed": true,
+      "what": "Explosive first chorus entrance",
+      "provisional": true
+    },
+    "116-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 60.2133,
+      "placed": true,
+      "what": "Big sustained title refrain",
+      "provisional": true
+    },
+    "116-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 10.2044,
+      "placed": true,
+      "what": "Iconic opening lyric with drums",
+      "provisional": true
+    },
+    "116-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 130.2178,
+      "placed": true,
+      "what": "Dreamier half-time bridge with airy backing harmonies",
+      "provisional": true
+    },
+    "116-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 30.2067,
+      "placed": true,
+      "what": "Quick conversational buildup into an almost unaccompanied vocal refrain",
       "provisional": true
     }
   }

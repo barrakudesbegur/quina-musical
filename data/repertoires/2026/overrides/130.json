@@ -1,8 +1,32 @@
 {
   "autoHooks": {
-    "130-auto-0": {
+    "130-best": {
       "tag": "best",
       "downbeatSec": 24.8889,
+      "placed": true,
+      "leadInSec": 1.01,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "130-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 7.4578,
+      "placed": true,
+      "what": "Stripped-back melodic chorus with sparse piano accompaniment",
+      "provisional": true
+    },
+    "130-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 57.7178,
+      "placed": true,
+      "what": "Rapid-fire playful rap with percussive vocal imitations",
+      "provisional": true
+    },
+    "130-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 137.7156,
+      "placed": true,
+      "what": "Instrumental dance break with bright brass and spoken ad-libs",
       "provisional": true
     }
   }

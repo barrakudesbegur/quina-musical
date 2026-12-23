@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "90-auto-0": {
+    "90-best": {
       "tag": "best",
-      "downbeatSec": 72.9956,
+      "downbeatSec": 125.5511,
+      "placed": true,
+      "what": "Big chorus after instrumental break",
+      "provisional": true
+    },
+    "90-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 63.7111,
+      "placed": true,
+      "what": "Melodic title refrain",
+      "provisional": true
+    },
+    "90-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 78.8289,
+      "placed": true,
+      "what": "High-register chorus response",
+      "provisional": true
+    },
+    "90-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 109.9422,
+      "placed": true,
+      "what": "Brassy dance-break riff",
+      "provisional": true
+    },
+    "90-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 0.428,
+      "placed": true,
+      "what": "Sparse funky electric guitar and hand percussion before the disco beat builds",
+      "provisional": true
+    },
+    "90-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 24.2222,
+      "placed": true,
+      "what": "Quick conversational verse instead of the explosive chorus",
       "provisional": true
     }
   }

@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "5-auto-0": {
+    "5-best": {
       "tag": "best",
-      "downbeatSec": 16.2822,
+      "downbeatSec": 15.3622,
+      "placed": true,
+      "what": "First full dance-beat chorus",
+      "provisional": true
+    },
+    "5-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 89.2844,
+      "placed": true,
+      "what": "Chorus drop after the spoken breakdown",
+      "provisional": true
+    },
+    "5-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 163.1933,
+      "placed": true,
+      "what": "Repeated vocal chant over the dance groove",
+      "provisional": true
+    },
+    "5-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 45.84,
+      "placed": true,
+      "what": "Punchy rhythmic first verse",
+      "provisional": true
+    },
+    "5-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 75.4178,
+      "placed": true,
+      "what": "Spoken monologue over stripped-back Latin percussion and distant vocals",
+      "provisional": true
+    },
+    "5-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 1.5124,
+      "placed": true,
+      "what": "Filtered singing alternating with spoken lines over sparse plucked chords",
       "provisional": true
     }
   }

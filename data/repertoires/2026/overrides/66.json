@@ -1,8 +1,56 @@
 {
   "autoHooks": {
-    "66-auto-0": {
+    "66-best": {
       "tag": "best",
-      "downbeatSec": 107.1689,
+      "downbeatSec": 147.1867,
+      "placed": true,
+      "leadInSec": 2.05,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "66-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 65.2733,
+      "placed": true,
+      "leadInSec": 0.58,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "66-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 118.6,
+      "placed": true,
+      "leadInSec": 0.43,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "66-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 0.492,
+      "placed": true,
+      "leadInSec": 0.49,
+      "what": "Yours in 2025 (reserve)",
+      "provisional": true
+    },
+    "66-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 169.1044,
+      "placed": true,
+      "what": "Exposed, dramatic vocal over atmospheric chords",
+      "provisional": true
+    },
+    "66-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 76.6956,
+      "placed": true,
+      "what": "Heavy instrumental dance drop with pumping distorted synths",
+      "provisional": true
+    },
+    "66-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 16.6756,
+      "placed": true,
+      "what": "Restrained low-register singing over a plucked guitar groove",
       "provisional": true
     }
   }

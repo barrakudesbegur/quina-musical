@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "106-auto-0": {
+    "106-best": {
       "tag": "best",
-      "downbeatSec": 35.2667,
+      "downbeatSec": 46.5556,
+      "placed": true,
+      "what": "Full-band soaring title chorus",
+      "provisional": true
+    },
+    "106-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 108.6733,
+      "placed": true,
+      "what": "Rising singalong pre-chorus",
+      "provisional": true
+    },
+    "106-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 67.7289,
+      "placed": true,
+      "what": "Sustained belted chorus ending",
+      "provisional": true
+    },
+    "106-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 1.3921,
+      "placed": true,
+      "what": "Electric guitar and brass opening riff",
+      "provisional": true
+    },
+    "106-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 151.0422,
+      "placed": true,
+      "what": "Dramatic instrumental bridge with soaring strings and brass",
+      "provisional": true
+    },
+    "106-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 12.6756,
+      "placed": true,
+      "what": "Intimate, restrained vocal as the big instrumental opening falls away",
       "provisional": true
     }
   }

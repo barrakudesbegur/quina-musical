@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "48-auto-0": {
+    "48-best": {
       "tag": "best",
-      "downbeatSec": 31.9644,
+      "downbeatSec": 144.78,
+      "placed": true,
+      "what": "Full-band chorus after the drum fill",
+      "provisional": true
+    },
+    "48-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 9.76,
+      "placed": true,
+      "what": "Famous opening verse and title setup",
+      "provisional": true
+    },
+    "48-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 91.9778,
+      "placed": true,
+      "what": "Bouncy wordless singalong refrain",
+      "provisional": true
+    },
+    "48-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 111.1711,
+      "placed": true,
+      "what": "Rockier rhythmic singalong bridge",
+      "provisional": true
+    },
+    "48-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 132.7733,
+      "placed": true,
+      "what": "Stripped-back reprise with intimate vocals and sparse accompaniment",
+      "provisional": true
+    },
+    "48-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 183.1933,
+      "placed": true,
+      "what": "Playful scat outro with exposed acoustic guitar",
       "provisional": true
     }
   }

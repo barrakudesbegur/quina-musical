@@ -4,10 +4,54 @@
     "downbeatSec": 28.16
   },
   "autoHooks": {
-    "113-auto-0": {
+    "113-best": {
       "tag": "best",
-      "provisional": true,
-      "downbeatSec": 28.16
+      "downbeatSec": 107.8475,
+      "placed": true,
+      "what": "Full chorus after the Electro Latino shout",
+      "provisional": true
+    },
+    "113-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 30.035,
+      "placed": true,
+      "what": "Famous opening verse with the beat",
+      "provisional": true
+    },
+    "113-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 48.785,
+      "placed": true,
+      "what": "Melodic singalong refrain",
+      "provisional": true
+    },
+    "113-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 75.035,
+      "placed": true,
+      "what": "Punchy rhythmic second verse",
+      "provisional": true
+    },
+    "113-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 138.785,
+      "placed": true,
+      "what": "Deep spoken monologue over bright dance synths",
+      "provisional": true
+    },
+    "113-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.035,
+      "placed": true,
+      "what": "Minimal club percussion and rubbery electronic bass",
+      "provisional": true
+    },
+    "113-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 15.035,
+      "placed": true,
+      "what": "Dramatic isolated synth stabs and echoing shout",
+      "provisional": true
     }
   }
 }

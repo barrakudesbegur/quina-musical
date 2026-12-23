@@ -1,8 +1,38 @@
 {
   "autoHooks": {
-    "70-auto-0": {
+    "70-best": {
       "tag": "best",
+      "downbeatSec": 108.2533,
+      "placed": true,
+      "what": "Full duet chorus with the ooh-ooh-ooh response",
+      "provisional": true
+    },
+    "70-alternate-1": {
+      "tag": "main",
       "downbeatSec": 27.18,
+      "placed": true,
+      "what": "Iconic female vocal entrance over the bouncing groove",
+      "provisional": true
+    },
+    "70-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 9.2311,
+      "placed": true,
+      "what": "Famous opening vocal over the bass riff",
+      "provisional": true
+    },
+    "70-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 87.76,
+      "placed": true,
+      "what": "Male and female call-and-response build",
+      "provisional": true
+    },
+    "70-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 69,
+      "placed": true,
+      "what": "Softer female solo over a stripped, rolling bass groove",
       "provisional": true
     }
   },

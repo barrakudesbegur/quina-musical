@@ -7,6 +7,7 @@
 //   npm run edition -- qr [<map file>] [--api https://…/v1] [--event evt_…] [--key cpk_…]
 //   npm run edition -- review pull [--repertoire 2026] [--cloud https://…] [--no-commit]
 //   npm run edition -- review replay <journal.jsonl> [--repertoire 2026] [--cloud https://…]
+//   npm run edition -- review files <journal.jsonl> [--repertoire 2026]
 // <file> is a plan source (data/editions/2026.plan.json, a GamePlan), an edition file (checked whole with the
 // protocol's checkEdition, then its `plan`), or a backup this tool saved (data/link/backups/…, to undo an upload).
 // - build: the plan source, the repertoire's songs with their pools and its printed card types and cards, in one
@@ -29,8 +30,10 @@
 // - review pull (D630): the hooks' review and the transition notes the Mac app and the relay saved to the cloud, into
 //   data/repertoires/<name>/overrides/*.json and transition-notes.jsonl, committed (only those files) unless --no-commit.
 //   review replay: a Mac's local journal (<data>/review/<name>/journal.jsonl) sent to the cloud again (review.ts).
+//   review files: the repo's own files as a new journal, one new row per song, for `replay` to make them the newest.
 // The cloud and the laptop's service token come from apps/cloud/.env.link, as for the link and the media sync.
 // Not yet (U68–U75 are with the user): the cards as uploaded data, a rehearsal reset.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { printedCardTypes, poolSongCounts } from '../../apps/cloud/laptop/preflight/checks.ts';
@@ -41,7 +44,7 @@ import { logoFiles, uploadLogos } from './logos.ts';
 import { checkPlan, venueTimeMs, withStart, type PlanContext } from './plan.ts';
 import { checkQrMap, fetchLiveTables, LIVE } from './qr.ts';
 import { uploadPlan } from './upload.ts';
-import { applyReview, commitFiles, fetchReview, replayJournal } from './review.ts';
+import { applyReview, commitFiles, fetchReview, filesJournal, replayJournal } from './review.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const BACKUPS = path.join(DATA, 'link', 'backups');
@@ -60,7 +63,7 @@ const usage = [
   '       npm run edition -- logos <plan file> --from <list.json> [--dir <folder>] [--factor <0–1>] [--cloud https://…] [--yes]',
   '       npm run edition -- history [<savedAtMs>] [--cloud https://…]',
   '       npm run edition -- qr [<map file>] [--api https://…/v1] [--event evt_…] [--key cpk_…]',
-  '       npm run edition -- review pull|replay [<journal.jsonl>] [--repertoire NAME] [--cloud https://…] [--no-commit]',
+  '       npm run edition -- review pull|replay|files [<journal.jsonl>] [--repertoire NAME] [--cloud https://…] [--no-commit]',
 ].join('\n');
 const fail = (message: string): never => {
   console.error(message);
@@ -200,6 +203,13 @@ async function qr(file: string | undefined): Promise<void> {
 /** The cloud's review into the repo, or a Mac's journal back into the cloud (review.ts). */
 async function review(what: string | undefined, journal: string | undefined): Promise<void> {
   const repertoire = loadRepertoire(flag('--repertoire') ?? '2026');
+  if (what === 'files') {
+    if (!journal || journal.startsWith('--')) return fail(usage);
+    const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    const rows = filesJournal(repertoire.overridesDir, { device: 'repo-files', version: `edition review files ${head}` }, Date.now());
+    fs.writeFileSync(path.resolve(CALLER, journal), rows.map((r) => `${JSON.stringify(r)}\n`).join(''), { flag: 'wx' });
+    return void console.log(`${journal}: ${rows.length} song(s), nothing sent. Next: npm run edition -- review replay ${journal}`);
+  }
   const { cloud, headers } = cloudAccess();
   if (what === 'replay') {
     if (!journal || journal.startsWith('--')) return fail(usage);

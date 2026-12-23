@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "2-auto-0": {
+    "2-best": {
       "tag": "best",
-      "downbeatSec": 117.86,
+      "downbeatSec": 96.9067,
+      "placed": true,
+      "what": "Full-beat male chorus",
+      "provisional": true
+    },
+    "2-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 170.2489,
+      "placed": true,
+      "what": "Female chorus with lively percussion",
+      "provisional": true
+    },
+    "2-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 110.8867,
+      "placed": true,
+      "what": "Recognisable title-line payoff",
+      "provisional": true
+    },
+    "2-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 135.3378,
+      "placed": true,
+      "what": "Female call-and-response dance hook",
+      "provisional": true
+    },
+    "2-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 1.3798,
+      "placed": true,
+      "what": "Exposed male vocal over sparse plucked strings",
+      "provisional": true
+    },
+    "2-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 152.7956,
+      "placed": true,
+      "what": "Fast female rap over a punchier dance groove",
+      "provisional": true
+    },
+    "2-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 40.9867,
+      "placed": true,
+      "what": "Lower, conversational male verse after a dramatic stop",
       "provisional": true
     }
   }

@@ -4,10 +4,51 @@
     "downbeatSec": 181.3711
   },
   "autoHooks": {
-    "132-auto-0": {
+    "132-best": {
       "tag": "best",
-      "provisional": true,
-      "downbeatSec": 181.3711
+      "downbeatSec": 177.8928,
+      "placed": true,
+      "leadInSec": 1.03,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "132-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 7.4581,
+      "placed": true,
+      "leadInSec": 0.56,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "132-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 56.1537,
+      "placed": true,
+      "leadInSec": 2.05,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "132-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 101.3711,
+      "placed": true,
+      "leadInSec": 0.41,
+      "what": "Yours in 2025 (reserve)",
+      "provisional": true
+    },
+    "132-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 223.1102,
+      "placed": true,
+      "what": "Beat disappears into a ghostly choral outro",
+      "provisional": true
+    },
+    "132-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 28.3276,
+      "placed": true,
+      "what": "Sweeping high string melody over the rhythmic strings",
+      "provisional": true
     }
   }
 }

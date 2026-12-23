@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "26-auto-0": {
+    "26-best": {
       "tag": "best",
-      "downbeatSec": 146.8356,
+      "downbeatSec": 147.3422,
+      "placed": true,
+      "what": "Final chorus with full disco groove",
+      "provisional": true
+    },
+    "26-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 122.4311,
+      "placed": true,
+      "what": "Layered rhythmic post-chorus",
+      "provisional": true
+    },
+    "26-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 49.7111,
+      "placed": true,
+      "what": "Second half of the first chorus",
+      "provisional": true
+    },
+    "26-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 68.5356,
+      "placed": true,
+      "what": "Second verse with established bass groove",
+      "provisional": true
+    },
+    "26-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 7.5,
+      "placed": true,
+      "what": "Exposed husky vocal over sparse bass and keys, before the dance beat",
+      "provisional": true
+    },
+    "26-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 24.7889,
+      "placed": true,
+      "what": "Breathy, rising pre-chorus with a restrained rhythmic build",
       "provisional": true
     }
   }

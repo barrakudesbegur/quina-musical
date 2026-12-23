@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "21-auto-0": {
+    "21-best": {
       "tag": "best",
-      "downbeatSec": 129.4556,
+      "downbeatSec": 59.8844,
+      "placed": true,
+      "what": "Full-band chorus entrance",
+      "provisional": true
+    },
+    "21-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 73.7956,
+      "placed": true,
+      "what": "Chorus payoff into the title line",
+      "provisional": true
+    },
+    "21-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 4.2311,
+      "placed": true,
+      "what": "Signature electric guitar riff with drums",
+      "provisional": true
+    },
+    "21-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 45.9733,
+      "placed": true,
+      "what": "Soaring pre-chorus with backing vocals",
+      "provisional": true
+    },
+    "21-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 18.1378,
+      "placed": true,
+      "what": "Light, syncopated guitar groove and intimate solo vocal",
+      "provisional": true
+    },
+    "21-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 178.1533,
+      "placed": true,
+      "what": "Band drops back for a dramatic, drawn-out vocal ending",
       "provisional": true
     }
   }

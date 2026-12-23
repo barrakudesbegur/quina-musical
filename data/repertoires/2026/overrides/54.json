@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "54-auto-0": {
+    "54-best": {
       "tag": "best",
-      "downbeatSec": 205.42,
+      "downbeatSec": 171.0111,
+      "placed": true,
+      "what": "Final chorus bursting out of the guitar solo",
+      "provisional": true
+    },
+    "54-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 70.32,
+      "placed": true,
+      "what": "Soaring second half of the chorus",
+      "provisional": true
+    },
+    "54-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 20.8044,
+      "placed": true,
+      "what": "Full-band entrance with the signature piano and guitar riff",
+      "provisional": true
+    },
+    "54-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 140.8,
+      "placed": true,
+      "what": "Title line leading into the extended sung bridge",
+      "provisional": true
+    },
+    "54-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 153.8067,
+      "placed": true,
+      "what": "Soaring electric guitar solo with expressive bends",
+      "provisional": true
+    },
+    "54-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 30.02,
+      "placed": true,
+      "what": "Exposed vocal over sparse, clipped guitar",
+      "provisional": true
+    },
+    "54-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 87.0978,
+      "placed": true,
+      "what": "Bouncy second verse with punchy drums and guitar",
       "provisional": true
     }
   }

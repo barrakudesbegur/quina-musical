@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "72-auto-0": {
+    "72-best": {
       "tag": "best",
-      "downbeatSec": 141.4356,
+      "downbeatSec": 156.8911,
+      "placed": true,
+      "what": "Full-band final chorus singalong",
+      "provisional": true
+    },
+    "72-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 0.4,
+      "placed": true,
+      "what": "Signature electric guitar riff with drums",
+      "provisional": true
+    },
+    "72-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 64.7356,
+      "placed": true,
+      "what": "Rising melodic pre-chorus",
+      "provisional": true
+    },
+    "72-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 27.6244,
+      "placed": true,
+      "what": "Group title response over the verse groove",
+      "provisional": true
+    },
+    "72-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 43.0867,
+      "placed": true,
+      "what": "Stripped-back vocal and clipped guitar before the band returns",
+      "provisional": true
+    },
+    "72-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 109.2689,
+      "placed": true,
+      "what": "High, nimble electric guitar lead over the groove",
       "provisional": true
     }
   }

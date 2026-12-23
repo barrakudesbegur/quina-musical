@@ -1,8 +1,56 @@
 {
   "autoHooks": {
-    "69-auto-0": {
+    "69-best": {
       "tag": "best",
+      "downbeatSec": 107.14,
+      "placed": true,
+      "leadInSec": 0.74,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "69-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 180.5711,
+      "placed": true,
+      "leadInSec": 1.42,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "69-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 49.8244,
+      "placed": true,
+      "leadInSec": 2.68,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "69-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 151.9156,
+      "placed": true,
+      "leadInSec": 0.26,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "69-reserve-2": {
+      "tag": "secondary",
       "downbeatSec": 8.6289,
+      "placed": true,
+      "what": "Blazing trumpet melody over a driving Latin dance beat",
+      "provisional": true
+    },
+    "69-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 22.96,
+      "placed": true,
+      "what": "Lower, sultry solo vocal with a bouncing bass groove",
+      "provisional": true
+    },
+    "69-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 1.4533,
+      "placed": true,
+      "what": "Exposed vocal chorus before the dance beat kicks in",
       "provisional": true
     }
   }

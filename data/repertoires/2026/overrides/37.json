@@ -1,8 +1,38 @@
 {
   "autoHooks": {
-    "37-auto-0": {
+    "37-best": {
       "tag": "best",
-      "downbeatSec": 7.8067,
+      "downbeatSec": 87.0622,
+      "placed": true,
+      "what": "Full-power chorus with electric guitar",
+      "provisional": true
+    },
+    "37-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 9.9511,
+      "placed": true,
+      "what": "First unmistakable group chorus",
+      "provisional": true
+    },
+    "37-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 43.6933,
+      "placed": true,
+      "what": "Playful dance verse with backing responses",
+      "provisional": true
+    },
+    "37-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 18.5178,
+      "placed": true,
+      "what": "Opening rap verse over the funky beat",
+      "provisional": true
+    },
+    "37-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 0.3,
+      "placed": true,
+      "what": "Prominent electric guitar solo over punchy rock drums",
       "provisional": true
     }
   }

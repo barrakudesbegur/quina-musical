@@ -1,9 +1,47 @@
 {
   "autoHooks": {
-    "1-auto-0": {
+    "1-best": {
       "tag": "best",
-      "downbeatSec": 60.0,
+      "downbeatSec": 62.46,
+      "placed": true,
+      "what": "Full-band ska chorus with shouted echoes",
+      "provisional": true
+    },
+    "1-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 141.0489,
+      "placed": true,
+      "what": "Brass-backed singalong refrain",
+      "provisional": true
+    },
+    "1-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 118.5978,
+      "placed": true,
+      "what": "Big chorus return after the shouted introduction",
+      "provisional": true
+    },
+    "1-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 29.0289,
+      "placed": true,
+      "what": "Different feel, picked by you (0:29)",
+      "provisional": true
+    },
+    "1-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 96.1378,
+      "placed": true,
+      "what": "Different feel, picked by you (1:36)",
+      "provisional": true
+    },
+    "1-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 152.2933,
+      "placed": true,
+      "what": "Different feel, picked by you (2:33)",
       "provisional": true
     }
-  }
+  },
+  "downbeatShiftBeats": -1
 }

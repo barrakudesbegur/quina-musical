@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "97-auto-0": {
+    "97-best": {
       "tag": "best",
-      "downbeatSec": 182.7289,
+      "downbeatSec": 204.0622,
+      "placed": true,
+      "what": "Full-energy title refrain",
+      "provisional": true
+    },
+    "97-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 41.3933,
+      "placed": true,
+      "what": "First big duet chorus",
+      "provisional": true
+    },
+    "97-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 33.3933,
+      "placed": true,
+      "what": "Shakira's instantly recognisable entrance",
+      "provisional": true
+    },
+    "97-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 62.7244,
+      "placed": true,
+      "what": "Bright accordion dance break",
+      "provisional": true
+    },
+    "97-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 127.3933,
+      "placed": true,
+      "what": "Fast, playful male rap with a rolling Caribbean rhythm",
+      "provisional": true
+    },
+    "97-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 12.0556,
+      "placed": true,
+      "what": "Relaxed solo male singing over light acoustic guitar",
+      "provisional": true
+    },
+    "97-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 76.0622,
+      "placed": true,
+      "what": "Soft, exposed female vocal with a laid-back groove",
       "provisional": true
     }
   }

@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "8-auto-0": {
+    "8-best": {
       "tag": "best",
-      "downbeatSec": 7.5467,
+      "downbeatSec": 180.0378,
+      "placed": true,
+      "what": "Final chorus with full beat and layered vocals",
+      "provisional": true
+    },
+    "8-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 60.0378,
+      "placed": true,
+      "what": "First chorus beat drops back in",
+      "provisional": true
+    },
+    "8-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 75.0422,
+      "placed": true,
+      "what": "Bouncing electronic dance break",
+      "provisional": true
+    },
+    "8-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 30.0444,
+      "placed": true,
+      "what": "First pre-chorus lift",
+      "provisional": true
+    },
+    "8-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 150.0467,
+      "placed": true,
+      "what": "Nicki’s punchy rap takes over the dance beat",
+      "provisional": true
+    },
+    "8-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 45.0444,
+      "placed": true,
+      "what": "Beat disappears, exposed soaring vocal over soft chords",
+      "provisional": true
+    },
+    "8-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 15.0444,
+      "placed": true,
+      "what": "Sparse, bouncy bass groove with clipped vocal echoes",
       "provisional": true
     }
   }

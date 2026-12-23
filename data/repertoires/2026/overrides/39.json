@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "39-auto-0": {
+    "39-best": {
       "tag": "best",
       "downbeatSec": 216.3356,
+      "placed": true,
+      "what": "Final belted chorus with backing vocals",
+      "provisional": true
+    },
+    "39-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 87.1,
+      "placed": true,
+      "what": "Driving electric guitar riff after the shout",
+      "provisional": true
+    },
+    "39-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 79.7156,
+      "placed": true,
+      "what": "Wordless dance-pop post-chorus",
+      "provisional": true
+    },
+    "39-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 42.7911,
+      "placed": true,
+      "what": "Melodic pre-chorus with pulsing dance beat",
+      "provisional": true
+    },
+    "39-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 190.4978,
+      "placed": true,
+      "what": "Bare electronic bass pulse building into a dance breakdown",
+      "provisional": true
+    },
+    "39-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 160.9467,
+      "placed": true,
+      "what": "Spaced-out guitar chords and swirling electronic effects",
+      "provisional": true
+    },
+    "39-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 5.8689,
+      "placed": true,
+      "what": "Telephone-filtered vocal over sparse electronic backing",
       "provisional": true
     }
   }

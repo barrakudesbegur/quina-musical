@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "55-auto-0": {
+    "55-best": {
       "tag": "best",
-      "downbeatSec": 181.0578,
+      "downbeatSec": 181.8911,
+      "placed": true,
+      "what": "Explosive final chorus with backing vocals",
+      "provisional": true
+    },
+    "55-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 54.3867,
+      "placed": true,
+      "what": "Call-and-response post-chorus",
+      "provisional": true
+    },
+    "55-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 15.2222,
+      "placed": true,
+      "what": "First verse with the full reggae groove",
+      "provisional": true
+    },
+    "55-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 154.8067,
+      "placed": true,
+      "what": "Playful electric guitar solo over the reggae beat",
+      "provisional": true
+    },
+    "55-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 167.7156,
+      "placed": true,
+      "what": "Almost bare vocal and gentle chords after the solo",
+      "provisional": true
+    },
+    "55-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 1.4735,
+      "placed": true,
+      "what": "Intimate opening vocal with light offbeat guitar",
+      "provisional": true
+    },
+    "55-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 75.2289,
+      "placed": true,
+      "what": "Low, restrained vocal over a pared-down reggae groove",
       "provisional": true
     }
   }

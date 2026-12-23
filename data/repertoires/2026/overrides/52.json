@@ -1,8 +1,32 @@
 {
   "autoHooks": {
-    "52-auto-0": {
+    "52-best": {
       "tag": "best",
-      "downbeatSec": 44.9467,
+      "downbeatSec": 61.5022,
+      "placed": true,
+      "leadInSec": 1.7,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "52-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 215.4289,
+      "placed": true,
+      "what": "Intimate, stripped-down reprise with a soft vocal",
+      "provisional": true
+    },
+    "52-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 0.268,
+      "placed": true,
+      "what": "Bright plucked guitar riff and dry rhythmic clicks",
+      "provisional": true
+    },
+    "52-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 45.7733,
+      "placed": true,
+      "what": "Sweeping sustained vocals over a lilting pre-chorus",
       "provisional": true
     }
   }
