@@ -344,6 +344,9 @@ const AHEAD: Readonly<Record<string, string>> = {
   createCardForm: 'comandes ADR 0021, on its branch card-form-on-our-page (23 Dec 2026)',
   payCardForm: 'comandes ADR 0021, on its branch card-form-on-our-page (23 Dec 2026)',
 };
+/** The same for the fields and problem codes that come with them (a charge nobody knows about yet). */
+const AHEAD_FIELDS = ['<customerPhone>.confirming: not in the contract'];
+const AHEAD_PROBLEMS: readonly string[] = ['amountChanged'];
 const called = (operation: Operation): boolean => !Object.hasOwn(NOT_CALLED, operation.operationId);
 
 test('the client has one method per quina operation of the contract, by operationId, but for NOT_CALLED', () => {
@@ -379,8 +382,10 @@ test('every answer, request body, stream event, webhook and problem matches the 
   compare(componentSchemas['WebhookPayload'], WebhookPayloadSchema, 'WebhookPayload', issues);
   compare(componentSchemas['Problem'], ProblemBodySchema, 'Problem', issues);
 
-  const unexpected = [...new Set(issues)].filter((issue) => !isDifference(issue));
+  const isAhead = (issue: string): boolean => AHEAD_FIELDS.some((suffix) => issue.endsWith(suffix));
+  const unexpected = [...new Set(issues)].filter((issue) => !isDifference(issue) && !isAhead(issue));
   assert.deepEqual(unexpected, []);
+  assert.deepEqual(AHEAD_FIELDS.filter((suffix) => !issues.some((issue) => issue.endsWith(suffix))), [], 'AHEAD_FIELDS the contract has by now');
   const stale = Object.keys(DIFFERENCES).filter((difference) => !issues.includes(difference));
   assert.deepEqual(stale, [], 'DIFFERENCES the contract no longer has');
 });
@@ -396,7 +401,8 @@ test('every problem code has the contract’s HTTP status', () => {
     assert.ok(typeof code === 'string');
     statuses[code] = constValues(properties['status'])?.[0];
   }
-  assert.deepEqual(statuses, PROBLEM_STATUS);
+  assert.deepEqual(statuses, Object.fromEntries(Object.entries(PROBLEM_STATUS).filter(([code]) => !AHEAD_PROBLEMS.includes(code))));
+  assert.deepEqual(AHEAD_PROBLEMS.filter((code) => Object.hasOwn(statuses, code)), [], 'AHEAD_PROBLEMS the contract has by now');
 });
 
 test('the contract’s examples parse', () => {

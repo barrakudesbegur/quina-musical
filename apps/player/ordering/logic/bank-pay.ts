@@ -64,7 +64,8 @@ export function bankReturnUrl(href: string): string {
  * - `notBizum`, `tooSoon` (another request goes in `waitS` seconds), `tooMany` (a real limit: the card), `badNumber`:
  *   said in the Bizum panel, nothing else changes;
  * - `providerChanged`: nothing was created; pay with Stripe on this page (`switched`: read the event again);
- * - `changed`: the order isn't waiting for a payment any more (paid at the bar, expired): read it again;
+ * - `changed`: the order isn't waiting for a payment any more (paid at the bar, expired), or owes another amount: read it again;
+ * - `charging`: a card is being charged for it already, and nobody knows yet: its page waits, never paying again;
  * - `notSent`, `failed`: no answer, or one this phone can't use («Torna-ho a provar»).
  */
 export type BankNext =
@@ -76,6 +77,7 @@ export type BankNext =
   | { readonly kind: 'badNumber' }
   | { readonly kind: 'providerChanged'; readonly reason: 'switched' | 'unavailable' }
   | { readonly kind: 'changed' }
+  | { readonly kind: 'charging' }
   | { readonly kind: 'notSent' }
   | { readonly kind: 'failed' };
 
@@ -120,7 +122,8 @@ export function bankRefusal(error: ComandesError): BankNext {
       if (problem.code === 'rateLimited') return problem.retryAfterSeconds <= RESEND_WAIT_S ? { kind: 'tooSoon', waitS: problem.retryAfterSeconds } : { kind: 'tooMany' };
       if (problem.code === 'validation') return { kind: 'badNumber' };
       if (problem.code === 'paymentProviderChanged') return { kind: 'providerChanged', reason: problem.reason === 'unavailable' ? 'unavailable' : 'switched' };
-      return problem.code === 'invalidTransition' || problem.code === 'notFound' ? { kind: 'changed' } : { kind: 'failed' };
+      if (problem.code === 'conflict') return { kind: 'charging' };
+      return problem.code === 'invalidTransition' || problem.code === 'notFound' || problem.code === 'amountChanged' ? { kind: 'changed' } : { kind: 'failed' };
     }
     default:
       return error satisfies never;
@@ -142,6 +145,7 @@ export function bizumMessage(next: BankNext): string | null {
     case 'leave':
     case 'providerChanged':
     case 'changed':
+    case 'charging':
     case 'notSent':
     case 'failed':
       return null;
@@ -162,6 +166,11 @@ export function latestBankTry(order: Pick<Order, 'payments'>): PhonePayment | nu
     if (latest === null || payment.createdAt >= latest.createdAt) latest = payment;
   }
   return latest !== null && (latest.provider === 'redsys' || latest.provider === 'paycomet') ? latest : null;
+}
+
+/** A card is being charged for the order, or was and nobody knows yet (comandes ADR 0021): no other way to pay meanwhile. */
+export function beingCharged(order: Pick<Order, 'payments'>): boolean {
+  return order.payments.some((payment) => payment.method === 'customerPhone' && payment.status === 'pending' && payment.confirming === true);
 }
 
 /** The bank's reference of the latest try («Ref. …»: a manager finds it in Redsys's admin), or null. */
@@ -195,7 +204,8 @@ export interface BizumSent {
  * - `waiting`: a Bizum request in the player's bank app, until `deadlineMs`;
  * - `lapsed`: no answer within Bizum's 4 minutes (comandes fails it shortly; a late approval still pays);
  * - `failed`: rejected in the app, `payment=ko`, or the bank's try failed;
- * - `confirming`: back from the bank's page with `payment=ok`, until comandes says it's paid;
+ * - `confirming`: back from the bank's page with `payment=ok`, until comandes says it's paid; or a card is being charged
+ *   for it and nobody knows yet (`beingCharged`), however long that takes: comandes settles it;
  * - `late`: still not, 60 s on (`ref`: the bank's reference).
  */
 export type BankView =
@@ -211,6 +221,7 @@ export function bankView(order: Pick<Order, 'status' | 'payments' | 'placedAt' |
   if (order === null) return back === null ? null : back.outcome === 'ko' ? { kind: 'failed' } : confirming(back);
   const placed = owesPlaced(order);
   if (order.status !== 'awaitingPayment' && !placed) return null;
+  if (beingCharged(order)) return { kind: 'confirming' };
   // On an order placed already («Paga-la ara»), only the tries made since: the ones from before it was switched to pay at
   // the handover are done with.
   const tried = latestBankTry(order);
@@ -418,5 +429,7 @@ export function keptRefusal(error: ComandesError): KeptNext {
     return { kind: 'noCard', off: error.problem.code === 'featureDisabled' };
   }
   const next = bankRefusal(error);
+  // A card is being charged for it already: as if this one hadn't been answered.
+  if (next.kind === 'charging') return { kind: 'pending' };
   return next.kind === 'providerChanged' || next.kind === 'changed' || next.kind === 'notSent' ? next : { kind: 'failed' };
 }

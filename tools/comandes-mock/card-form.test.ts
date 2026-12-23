@@ -153,6 +153,21 @@ test('refused, then another card pays; pending is paid by itself; the bank’s c
   await orderWhen(next.order.id, token, (now) => now.status === 'placed');
 });
 
+test('while a charge is unresolved: confirming, and no other way of paying it; one Redsys never got fails by itself', async () => {
+  const { order, token } = await placeOnRedsys();
+  assert.equal(valueOf(await payTyped(order.id, token, '5')).outcome, 'pending');
+  const charging = valueOf(await client.getOrder({ eventId, orderId: order.id, auth: token })).payments.at(-1);
+  assert.ok(charging?.method === 'customerPhone' && charging.confirming === true);
+  const scoped = { eventId, orderId: order.id, customerToken: token };
+  assert.equal(codeOf(await payTyped(order.id, token, '3')), 'conflict');
+  assert.equal(codeOf(await client.createPaymentRedirect({ ...scoped, idempotencyKey: key(), returnUrl: RETURN })), 'conflict');
+  assert.equal(codeOf(await client.requestBizumPayment({ ...scoped, idempotencyKey: key(), phone: '+34700000000' })), 'conflict');
+  const failed = await orderWhen(order.id, token, (now) => now.payments.at(-1)?.status === 'failed');
+  const last = failed.payments.at(-1);
+  assert.ok(last?.method === 'customerPhone' && last.confirming === undefined);
+  assert.equal(valueOf(await payTyped(order.id, token, '3')).outcome, 'paid');
+});
+
 test('keeping the card takes the bank’s check, and it’s kept once paid', async () => {
   const { order, token } = await placeOnRedsys();
   const check = valueOf(await payTyped(order.id, token, '3', { saveCard: true }));

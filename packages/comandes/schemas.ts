@@ -808,6 +808,12 @@ export const PaymentSchema = z.union([
      * customer approves it in their bank's app; Bizum waits `BIZUM_REQUEST_TTL_MS` (4 minutes) from `createdAt`.
      */
     bizumRequest: z.exactOptional(z.boolean()),
+    /**
+     * `true`: Redsys was asked to charge a card for it (typed or kept) and nobody knows yet (comandes ADR 0021). Every
+     * other phone payment for the order gets `conflict` meanwhile. It's settled in a minute and a half, 5 at most; the
+     * stream doesn't carry one that fails, so read the order again. Absent: a comandes not yet on it, or settled.
+     */
+    confirming: z.exactOptional(z.boolean()),
   }),
   z.object({
     ...paymentBase,
@@ -1363,6 +1369,7 @@ export const PROBLEM_STATUS = {
   unknownTable: 422,
   amountTooHigh: 422,
   amountTooLow: 422,
+  amountChanged: 409,
   refundTooHigh: 422,
   paymentFailed: 402,
   paymentProviderUnavailable: 503,
@@ -1484,6 +1491,7 @@ export const ProblemBodySchema = z.union([
   z.extend(ProblemBase, { code: z.literal('unknownTable'), tableId: Text }),
   z.extend(ProblemBase, { code: z.literal('amountTooHigh'), balanceCents: NonNegativeCents }),
   z.extend(ProblemBase, { code: z.literal('amountTooLow'), minimumCents: Cents }),
+  z.extend(ProblemBase, { code: z.literal('amountChanged') }),
   z.extend(ProblemBase, { code: z.literal('refundTooHigh'), refundableCents: NonNegativeCents, paymentId: z.exactOptional(Id) }),
   z.extend(ProblemBase, { code: z.literal('paymentFailed'), declineCode: z.exactOptional(Text) }),
   z.extend(ProblemBase, { code: z.literal('paymentProviderUnavailable'), retryAfterSeconds: z.exactOptional(Positive) }),

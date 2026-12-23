@@ -95,6 +95,7 @@ export function refusalOfProblem(problem: Problem): OrderRefusal {
     case 'pinLocked':
     case 'pinNotSet':
     case 'conflict':
+    case 'amountChanged':
     case 'internal':
     case 'cancelNeedsBar':
     case 'featureDisabled':

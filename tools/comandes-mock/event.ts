@@ -92,6 +92,8 @@ const TITLES: Partial<Record<KnownProblemCode, string>> = {
   unknownTable: 'No such table at this event',
   paymentProviderUnavailable: 'The payment provider can’t be reached right now',
   amountTooLow: 'Below the minimum for card payments',
+  amountChanged: 'What the order owes changed meanwhile',
+  conflict: 'Conflict',
   paymentProviderChanged: 'Pay with the other provider',
   rateLimited: 'Too many requests',
 };
@@ -925,7 +927,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     const keeping = [...bankTries.values()].find((candidate) => candidate.paymentId === paymentId && candidate.saveCard === true);
     if (keeping !== undefined && order.customerId !== undefined) savedCards.set(order.customerId, MOCK_SAVED_CARD);
     const paid = order.payments.map((candidate) =>
-      candidate.id === paymentId ? { ...candidate, status: 'succeeded' as const, succeededAt: iso() } : candidate,
+      candidate.id === paymentId ? { ...settled(candidate), status: 'succeeded' as const, succeededAt: iso() } : candidate,
     );
     if (order.status === 'awaitingPayment') {
       clearExpiry(orderId);
@@ -1025,11 +1027,18 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
   }
 
   /** A pending phone payment fails (refused at the bank or in the bank's app, or lapsed): the order still waits. */
+  /** A payment Redsys has answered for: no longer `confirming`. */
+  function settled(payment: Payment): Payment {
+    if (payment.method !== 'customerPhone') return payment;
+    const { confirming: _confirming, ...rest } = payment;
+    return rest;
+  }
+
   function failPayment(orderId: string, paymentId: string, failureReason: string): void {
     const order = orders.get(orderId);
     const payment = order?.payments.find((candidate) => candidate.id === paymentId);
     if (order === undefined || payment?.status !== 'pending') return;
-    const failed = order.payments.map((candidate) => (candidate.id === paymentId ? { ...candidate, status: 'failed' as const, failureReason } : candidate));
+    const failed = order.payments.map((candidate) => (candidate.id === paymentId ? { ...settled(candidate), status: 'failed' as const, failureReason } : candidate));
     saveQuietly({ ...order, payments: failed }, 'payment.updated');
   }
 
@@ -1050,6 +1059,8 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     const amountCents = order.money.balanceCents;
     if (amountCents === 0) return fail('invalidTransition', { orderId: order.id, orderStatus: order.status, command });
     if (amountCents < STRIPE_MINIMUM_CENTS) return fail('amountTooLow', { minimumCents: STRIPE_MINIMUM_CENTS });
+    // A card is being charged for it, and nobody knows yet (comandes ADR 0021).
+    if (order.payments.some((payment) => payment.method === 'customerPhone' && payment.confirming === true)) return fail('conflict');
     return { ok: true, value: amountCents };
   }
 
@@ -1072,7 +1083,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
   }
 
   /** A pending Redsys payment with a new order number, or its card form's. */
-  function redsysPayment(orderId: string, amountCents: number, bizumRequest: boolean, formOrder?: string): Payment {
+  function redsysPayment(orderId: string, amountCents: number, bizumRequest: boolean, formOrder?: string): Extract<Payment, { method: 'customerPhone' }> {
     if (formOrder === undefined) redsysOrders += 1;
     return {
       id: newId('pay', options.now()),
@@ -1449,7 +1460,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (savedCardOutcome === 'confirm') {
         return { ok: true, value: { outcome: 'confirm', redirect: pageTry(order, amount.value, returnUrl, { confirmKept: true }) } };
       }
-      const payment = redsysPayment(order.id, amount.value, false);
+      const payment = { ...redsysPayment(order.id, amount.value, false), confirming: true };
       saveQuietly({ ...order, payments: [...superseded(order), payment] }, 'payment.created');
       const { id: paymentId, amountCents } = payment;
       switch (savedCardOutcome) {
@@ -1499,7 +1510,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       if (outcome === 'confirm' || (saveCard && outcome === 'paid')) {
         return { ok: true, value: { outcome: 'confirm', redirect: pageTry(order, amount.value, input.returnUrl, { confirmTyped: true, saveCard }) } };
       }
-      const payment = redsysPayment(order.id, amount.value, false, redsysOrder);
+      const payment = { ...redsysPayment(order.id, amount.value, false, redsysOrder), confirming: true };
       saveQuietly({ ...order, payments: [...superseded(order), payment] }, 'payment.created');
       const { id: paymentId, amountCents } = payment;
       switch (outcome) {
@@ -1509,6 +1520,11 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         case 'pending':
           later(options.bank.bizumAnswerMs, () => {
             succeed(order.id, payment.id);
+          });
+          return { ok: true, value: { outcome: 'pending', paymentId, amountCents, currency: 'eur' } };
+        case 'lost':
+          later(options.bank.bizumAnswerMs, () => {
+            failPayment(order.id, payment.id, 'Redsys no ha arribat a fer el cobrament');
           });
           return { ok: true, value: { outcome: 'pending', paymentId, amountCents, currency: 'eur' } };
         case 'refused':

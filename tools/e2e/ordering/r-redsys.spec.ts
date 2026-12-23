@@ -299,6 +299,20 @@ test('a typed card refused: said, the box empty again, and another pays that sam
   await expectPaid(page);
 });
 
+test('a charge nobody hears of: confirming, with no other way to pay, even after a reload; it fails by itself, and another card pays', async ({ page }) => {
+  await openCistella(page, { bizum: true, cardForm: true });
+  await way(page, 'card').click();
+  await typeCard(page, '4548 8100 0000 0005');
+  await primary(page).click();
+  await expect(page.getByTestId('bank-confirming')).toBeVisible();
+  await expect(page.getByTestId('pay-order')).toHaveCount(0);
+  await expect(page.getByTestId('bank-failed')).toBeVisible();
+  await way(page, 'card').click();
+  await typeCard(page);
+  await primary(page).click();
+  await expectPaid(page);
+});
+
 test('a typed card to keep: the bank’s check, back paid, and the next order offers it over typing another', async ({ page }) => {
   await openCistella(page, { bizum: true, savedCards: true, cardForm: true });
   await way(page, 'card').click();

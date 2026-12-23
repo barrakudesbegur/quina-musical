@@ -711,9 +711,47 @@ test('a typed card’s lost answer is asked again with the same key; still charg
   assert.equal(new Set(calls.map((call) => call.params['idempotencyKey'])).size, 1);
   assert.equal(s.store.bankReturns['ord_7']?.outcome, 'ok', 'the order page says «Confirmant el pagament…»');
 
+  // Every answer lost: the order itself says a card is being charged for it.
+  const charging = { ...bankTry('pay_3', 'pending'), confirming: true };
+  const waiting = awaitingWith(charging);
+  const silent = await typedCart(offline, { getOrder: ok({ ...waiting, version: waiting.version + 1 }) });
+  assert.deepEqual(await silent.flow.payWithTypedCard(box(TYPED)), { kind: 'pending' });
+  const order = silent.store.order('ord_7');
+  assert.ok(order !== null);
+  assert.deepEqual(silent.store.bankViewOf(order, Date.now() + 10 * 60_000), { kind: 'confirming' }, 'never «late» while comandes is still at it');
+  // It never got there: said, and to be tried again.
+  const never = await typedCart(offline);
+  assert.deepEqual(await never.flow.payWithTypedCard(box(TYPED)), { kind: 'notSent' });
+
   const other = await typedCart(problem('conflict', {}, 409));
   assert.deepEqual(await other.flow.payWithTypedCard(box(TYPED)), { kind: 'pending' });
   assert.deepEqual(other.flow.phase, { kind: 'done', orderId: 'ord_7', paid: false });
+});
+
+test('while a card is being charged for the order, no other way pays it: its page waits for that one', async () => {
+  const conflict = problem('conflict', {}, 409);
+  const charging = awaitingWith({ ...bankTry('pay_3', 'pending'), confirming: true });
+  const s = await typedCart(typedPaid, { createPaymentRedirect: conflict, requestBizumPayment: conflict, createOnlinePayment: conflict, getOrder: ok(charging) });
+  // The order placed, and left unpaid on the bank's page.
+  await s.flow.payOnBank();
+  s.flow.wake();
+  for (const pay of [() => s.flow.payOnBank(), () => s.flow.payWithBizum('+34700000000')]) {
+    assert.deepEqual(await pay(), { kind: 'charging' });
+    assert.deepEqual(s.flow.phase, { kind: 'done', orderId: 'ord_7', paid: false });
+    await sleep(DONE_HOLD_MS + 50);
+    s.flow.phase = { kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: null };
+  }
+  assert.deepEqual(await s.store.payOrder('ord_7'), { ok: false, refusal: 'charging' });
+  assert.equal(s.fake.named('createOrder').length, 1);
+});
+
+test('what the order owes changed: nothing charged, the order read again, and another form for the card', async () => {
+  const s = await typedCart(problem('amountChanged', {}, 409));
+  const typed = box(TYPED);
+  assert.deepEqual(await s.flow.payWithTypedCard(typed), { kind: 'changed' });
+  assert.deepEqual(typed.asked, ['typed', 'renew:']);
+  assert.equal(s.flow.failure, null);
+  assert.ok(s.fake.named('getOrder').length > 0);
 });
 
 test('cards no longer typed here: the order placed goes on to the bank’s page, and the event is read again', async () => {

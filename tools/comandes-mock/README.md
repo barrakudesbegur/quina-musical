@@ -263,9 +263,11 @@ comandes's card form (ADR 0021): `npm run comandes:mock -- --payment-provider re
 - **The form:** `POST …/card-form` → `CardForm`, whose `frameUrl` is the mock's fake frame (`/bank/card-frame`,
   [card-frame.ts](card-frame.ts)): the real one's fields and `postMessage` words, in the CSS it's sent.
 - **Paying with it:** `POST …/orders/<id>/card-form-payment`, by the card's last digit: `1` `refused`, `2` `pending` (paid
-  `--bizum-answer-sec` later), `4` `confirm` (a fake page try, as the bank's 3-D Secure), else `paid`; with `saveCard`,
+  `--bizum-answer-sec` later), `5` `pending` too (Redsys never got it: it fails then, and no stream says so), `4` `confirm` (a fake page try, as the bank's 3-D Secure), else `paid`; with `saveCard`,
   `confirm` instead of `paid`. A form used already is a `validation`. Any 13 digits or more, 4 for the expiry and 3 for the
   CVV will do.
+- **While it's `pending`** the payment is `confirming`, and every other phone payment for the order gets `conflict`. The
+  card kept does the same.
 
 ## The control API
 

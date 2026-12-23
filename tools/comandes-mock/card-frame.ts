@@ -4,11 +4,11 @@
 // forms, server.ts serves the page.
 
 /** What a payment with a card typed in the frame answers, by its number's last digit. */
-export type TypedCardOutcome = 'paid' | 'refused' | 'pending' | 'confirm';
+export type TypedCardOutcome = 'paid' | 'refused' | 'pending' | 'confirm' | 'lost';
 
 export function typedCardOutcome(operationId: string): TypedCardOutcome {
   const digit = /^mockcard(\d)/u.exec(operationId)?.[1] ?? '';
-  const outcomes: Readonly<Record<string, TypedCardOutcome>> = { '1': 'refused', '2': 'pending', '4': 'confirm' };
+  const outcomes: Readonly<Record<string, TypedCardOutcome>> = { '1': 'refused', '2': 'pending', '4': 'confirm', '5': 'lost' };
   return outcomes[digit] ?? 'paid';
 }
 

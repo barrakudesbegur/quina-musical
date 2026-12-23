@@ -77,8 +77,9 @@ the pin: `AHEAD` in contract.test.ts): `RedsysPublic.cardForm` (optional, absent
 …/card-form` → `CardForm { frameUrl, merchantCode, terminal, order, form }`: what Redsys's card frame needs, for one
 payment; client key only) and `payCardForm` (`POST …/orders/{orderId}/card-form-payment` `{ form, operationId, browser,
 returnUrl?, saveCard? }` → `CardFormPayment`: `paid`, `confirm`, `pending`, `refused`, an outcome it doesn't know as
-`unknown`). The frame's own words are apps/player/ordering/logic/card-frame.ts. Once comandes's main has them, `npm run
-comandes:sync -- --commit <sha>`, and the contract test says which `AHEAD` and `DIFFERENCES` lines go.
+`unknown`). While a charge (typed or kept) is unresolved, the payment is `confirming` and every other phone payment for the order
+gets `conflict`; `amountChanged` says the order owes another amount now. The frame's own words are apps/player/ordering/logic/card-frame.ts. Once comandes's main has them, `npm run
+comandes:sync -- --commit <sha>`, and the contract test says which `AHEAD…` and `DIFFERENCES` lines go.
 
 **Read as optional, required in the contract** (comandes 6aebd48, 3 Dec): a menu line's `lineName` and `otherPicks`,
 and an order webhook's `data.change`. A comandes still on an older build (production, until it's deployed) leaves them

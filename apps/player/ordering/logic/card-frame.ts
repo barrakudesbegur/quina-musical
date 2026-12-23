@@ -164,9 +164,9 @@ export function typedNext(answer: CardFormPayment): TypedNext {
 export function typedRefusal(error: ComandesError): TypedNext {
   if (error.kind === 'problem') {
     if (error.problem.code === 'validation') return { kind: 'again' };
-    if (error.problem.code === 'conflict') return { kind: 'pending' };
     if (error.problem.code === 'featureDisabled') return { kind: 'off' };
   }
   const next = bankRefusal(error);
+  if (next.kind === 'charging') return { kind: 'pending' };
   return next.kind === 'providerChanged' || next.kind === 'changed' || next.kind === 'notSent' ? next : { kind: 'failed' };
 }

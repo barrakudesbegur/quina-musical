@@ -447,7 +447,9 @@ export class PayFlow {
     if (before.kind === 'unpaid') {
       const paid = await store.payOrder(before.orderId);
       if (paid.ok) return { ok: true, orderId: before.orderId, clientSecret: paid.payment.clientSecret, amountCents: paid.payment.amountCents };
-      this.failed({ ...before, failure: { kind: paid.refusal } });
+      // A card is being charged for it already: the order's page waits for that one.
+      if (paid.refusal === 'charging') this.finish({ kind: 'done', orderId: before.orderId, paid: false });
+      else this.failed({ ...before, failure: { kind: paid.refusal } });
       return { ok: false };
     }
     const input = this.options.place?.() ?? null;
@@ -608,7 +610,8 @@ export class PayFlow {
         break;
       case 'providerChanged':
       case 'changed':
-        // Stripe instead, or the order read again: nothing failed.
+        // Stripe instead, or the order read again: nothing failed. The form was used up, though nothing was charged.
+        form.renew();
         this.settle({ ...unpaid, failure: null });
         break;
       default:
@@ -644,6 +647,11 @@ export class PayFlow {
     const unpaid = { kind: 'unpaid', orderId: order.orderId, amountCents: order.amountCents } as const;
     if (next.kind === 'notSent' || next.kind === 'failed') {
       this.failed({ ...unpaid, failure: { kind: next.kind } });
+      return;
+    }
+    // A card is being charged for it already: ✓ «Enviada», then the order's page waits for that one.
+    if (next.kind === 'charging') {
+      this.finish({ kind: 'done', orderId: order.orderId, paid: false });
       return;
     }
     // Said in the Bizum panel (no Bizum on that number, too many tries, a bad number), Stripe instead (the store's fall

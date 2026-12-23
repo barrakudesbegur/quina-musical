@@ -1555,7 +1555,11 @@ Stripe.js isn't loaded while the bank takes the payments.
    `pending` waits on the Order page, never charged again; `refused` is «La targeta no ha passat. Prova'n una altra.» with
    the box empty again. A form used up says «Torna a escriure la targeta.» The bank's page takes the card by itself when the
    frame doesn't load (8 s) or answer (2.5 s), the bank doesn't list this site, or comandes says the form is off (also after
-   five refused cards on an order). That lasts for the visit.
+   too many refused cards: five in an hour for a player, or forty in ten minutes at the event). That lasts for the visit.
+   **While a card is being charged** (typed or kept) and nobody knows what became of it (`Payment.confirming`), the Order
+   page says «Confirmant el pagament…», with no other way to pay, after a reload too, and never «Encara no ens ha
+   arribat»: comandes settles it in a minute and a half, 5 at most. Every other way of paying it gets `conflict`, and goes
+   to that page. The app waits 70 s for a charge's answer; with none, it asks the order.
 8. **The bank can't take it** (`paymentProviderChanged`): Stripe's ways come back in «Com pagues?» on this page, under an
    orange note, «El banc no respon ara. Paga aquí mateix.», brought into view and focused. An order already placed is paid
    with Stripe (`createOnlinePayment`); one refused as it was placed is placed again with a new key. The next order tries the bank
@@ -1566,7 +1570,8 @@ Stripe.js isn't loaded while the bank takes the payments.
 | `rateLimited`, to try again in 20 s or less (another request just after the last) | «Espera uns segons i torna-ho a provar.», until then |
 | `rateLimited`, for longer (3 requests per order, and the limits per number and per customer) | «Massa intents. Paga amb targeta.» |
 | `validation` | «Revisa el número: un mòbil, o amb el prefix si no és d'Espanya.» |
-| `invalidTransition`, `notFound` | Reads the order again (paid at the bar, expired) |
+| `invalidTransition`, `notFound`, `amountChanged` | Reads the order again (paid at the bar, expired, or it owes another amount) |
+| `conflict` | The Order page, «Confirmant el pagament…»: a card is being charged for it already |
 | No answer, or one it can't use | «No s'ha pogut enviar…» as any payment, and the button tries again |
 
 ## 8. The legal lines before paying
