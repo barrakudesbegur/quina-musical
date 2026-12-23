@@ -3742,3 +3742,26 @@ The user: "so far it feels like it is always the same and doesnt sound good in a
 - **How it was judged:** GPT-6.3 Astra, through the user's Codex sign-in, comparing old and new blind, in random order. On 44 pairs of songs not used for tuning, the new one won 39.
 - **Until the user has heard about ten and likes them,** a hook nobody has touched plays without a lead-in on the night (Q13).
 By: the user, 23 Dec (the aim, the lead-in, Astra as the listener); the engine's rules are Claude's. Lives in: apps/show/engine/src/plan/entrance.ts; tools/prep/steps/lead_in.py; tools/listen.
+
+### D667 · The outgoing song finishes its sentence before a transition takes it · 2026-12-23 · Active
+The user, on a transition that cut «'Cos I can—» instead of «'Cos I can't resist it no more»: "this is a general advice".
+- **Every sung sentence's start and end** is heard by ear (Astra, whole songs in overlapping pieces; only times are kept, never words) and set on the voice's own breaths: 7,474 in the 135 songs.
+- **The landing search** prefers a moment where the voice goes between two sentences. When a sentence ends up to 2.4 s after that, the outgoing voice alone finishes it over the transition. When neither fits, up to 5 other types are tried.
+- **Marked by ear,** 92 transitions of the same pairs and draws before and after: "finishes" 6.0 → 6.8 of 10, overall 6.6 → 6.9, bad ones (4 or less) 8 → 5.
+By: the user, 23 Dec (the rule); how it's built is Claude's. Lives in: apps/show/engine/src/plan/lines.ts; data/repertoires/2026/lines.json; tools/prep/steps/lines.py; tools/listen/lines.ts.
+
+### D668 · Drafts for every song, with reserves that feel different · 2026-12-23 · Active; the drafts wait for the user
+Every one of the 135 songs has its hooks drafted: 135 best, 255 alternates and 476 reserves. Astra heard each song whole, heard each moment again up close, and heard it start exactly where it lands; the ones that started late or early were moved. 2025's own hooks come first for the 31 songs that return.
+- **The reserves are the moments with another feel:** a rap, a breakdown, a bridge, a chant, another groove. A song heard for the fourth time sounds like something new.
+- **Nothing changes hands by itself.** They are the computer's (`provisional`) until the user accepts, moves or replaces them. Until then only the drafted best hook plays (D665).
+By: the user, 23 Dec (the drafts and the reserves' different feel); the choice of moments is Astra's. Amends: D665. Lives in: data/repertoires/2026/overrides; tools/listen/hooks.ts, refine.ts, settle.ts; apps/show/tools/draft-hooks.ts.
+
+### D669 · The Desgraciat and the Especial always land on the best hook; reserves have no limit elsewhere · 2026-12-23 · Active
+The user: "one note about the reserves: we can use no limit, exept on the desgraciat an especial that they play best always".
+- **Normal rounds:** D643 as it is. A song's reserves join once each alternate has had a turn, however close to another song's reserve.
+- **The Desgraciat and the Especial:** every song lands on its best hook, in every Phase, a song already heard tonight included.
+By: the user, 23 Dec. Amends: D643. Lives in: requirements/songs-and-cards.md › Hooks; GLOSSARY.md; apps/show/engine/src/config.ts (BEST_HOOK_ROUNDS), show/show.ts (hookFor).
+
+### D670 · On the night, a hook nobody set a lead-in for plays the suggested one · 2026-12-23 · Active; applied by Claude on its own recommendation
+Q13 left the lead-ins of untouched hooks for after the user had heard about ten. The user then heard the editor's transitions ("So far i think this is a great improvement") and asked for the release with no more confirmations, so Claude applied what it had recommended. The night plays what the editor draws dashed: from the hook's sung line, the last bar before a drop, or one second. A lead-in set by hand always wins, zero included.
+By: Claude, 23 Dec. Amends: D666 (Q13). Lives in: tools/prep/steps/lead_in.py (fill), tools/prep/analyze.py.

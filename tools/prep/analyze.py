@@ -35,6 +35,7 @@ import repertoire as repertoires  # noqa: E402
 from steps import beats as beats_step  # noqa: E402
 from steps import energy as energy_step  # noqa: E402
 from steps import hooks as hooks_step  # noqa: E402
+from steps import lead_in as lead_in_step  # noqa: E402
 from steps import loudness as loud_step  # noqa: E402
 from steps import tempo as tempo_step  # noqa: E402
 from steps.output import write_json_stable, write_text_if_changed  # noqa: E402
@@ -186,6 +187,7 @@ def analyze_song(repertoire: repertoires.Repertoire, song: dict, mp3: Path | Non
         tempo["bpmOverride"] = override["bpm"]
 
     hooks = hooks_step.snap_hooks(song, beats, downbeats, db_idx, duration, override, tempo["barSecMedian"], bpb)
+    lead_in_step.fill(hooks, repertoire.data_dir / "levels" / f"{song_id}.json", [float(b) for b in beats], bpb)
     for hook in hooks:
         if "downbeatSec" not in hook:
             continue

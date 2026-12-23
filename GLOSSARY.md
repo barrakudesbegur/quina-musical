@@ -139,7 +139,7 @@ A moment in a song where its most recognizable part starts on a downbeat, such a
 _Avoid_: Timestamp, start point, punt d'inici, cue
 
 **Best hook**:
-A song's strongest hook: where it lands the first time it plays in the night, and whenever a win may be near (the late and final Phases).
+A song's strongest hook: where it lands the first time it plays in the night, whenever a win may be near (the late and final Phases), and always in the Desgraciat and the Especial.
 _Avoid_: Main hook, top hook
 
 **Alternate hook**:

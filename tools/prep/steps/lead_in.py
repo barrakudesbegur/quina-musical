@@ -10,6 +10,9 @@ It is a suggestion: the page shows it as one, and a hook with a lead-in set by h
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 
 HOP_SEC = 0.05
@@ -83,3 +86,20 @@ def suggest(levels: dict[str, np.ndarray], sec: float, beats: list[float], beats
     else:
         lead = DEFAULT_SEC
     return round(float(min(lead, MAX_SEC, sec)), 2)
+
+
+def fill(hooks: list[dict], levels_file: Path, beats: list[float], beats_per_bar: int = 4) -> None:
+    """Every hook nobody set a lead-in for gets the suggested one, the one the hook editor shows dashed: the levels file's
+    at the hook's nearest beat (tools/prep/levels.py). A file made on other beats is asked again from its levels. Without
+    the file, or the beats, a hook keeps none and plays without a lead-in."""
+    due = [hook for hook in hooks if hook.get("downbeatSec") is not None and hook.get("leadInSec") is None]
+    if not due or not len(beats) or not levels_file.exists():
+        return
+    doc = json.loads(levels_file.read_text())
+    ready = doc["leadIn"] if len(doc["leadIn"]) == len(beats) else None
+    levels = None if ready else {part: np.asarray(level, dtype=float) for part, level in doc["parts"].items()}
+    for hook in due:
+        sec = hook["downbeatSec"]
+        beat = int(np.argmin(np.abs(np.asarray(beats) - sec)))
+        lead = ready[beat] if ready else suggest(levels, float(beats[beat]), beats, beats_per_bar)
+        hook["leadInSec"] = round(min(sec, lead), 4)

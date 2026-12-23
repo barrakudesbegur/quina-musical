@@ -1,5 +1,5 @@
-// Which hook a song lands on (D643): its best hook on its first play of the night, in the late and final Phases and out of
-// a Suspense; otherwise (early and mid) whichever of its best and alternate hooks it landed on longest ago tonight, its
+// Which hook a song lands on (D643): its best hook on its first play of the night, in the late and final Phases, out of a
+// Suspense and all through the Desgraciat and the Especial (D669); otherwise (early and mid) whichever of its best and alternate hooks it landed on longest ago tonight, its
 // reserve hooks joining once each alternate has had a turn. "Tonight" is the Game's counted landings over all its rounds:
 // one undone with «Enrere» doesn't count, and a restarted show knows them from the journal.
 import test from 'node:test';
@@ -9,7 +9,7 @@ import { setup, songs, analyses, forceNewRound, type Harness } from './support/h
 import { bestHook, pickHook, usableHooks, type HookLanding } from '../engine/src/plan/hooks.ts';
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../engine/src/plan/hook-tags.ts';
 import { FLOW, PHASES } from '../engine/src/config.ts';
-import { foldHooks, replayJournal, type JournalEntry, type PhaseName } from '@quina/protocol';
+import { foldHooks, replayJournal, type JournalEntry, type PhaseName, type RoundKind } from '@quina/protocol';
 import type { Analysis, Hook } from '../engine/src/analysis.ts';
 
 const SONG = 7;
@@ -102,8 +102,8 @@ function playRound(h: Harness, count: number, phase: PhaseName): void {
   h.show.phaseName = () => phase;
   for (let k = 0; k < count; k++) landNext(h);
 }
-function nextRound(h: Harness, number: number): void {
-  forceNewRound(h, { number });
+function nextRound(h: Harness, number: number, kind?: RoundKind): void {
+  forceNewRound(h, { number, kind });
   h.advance(FLOW.shuffleSec + 0.1);
 }
 const lastHook = (h: Harness) => h.show.landings.at(-1)?.hookId;
@@ -165,6 +165,37 @@ dataTest('out of a Suspense a song lands on its best hook, a Spin turned Suspens
     h.send('suspense', { on: false });
     h.until(() => h.show.status === 'playing' && h.show.landings.at(-1)?.songId === songId);
     assert.equal(tagOf(songId, lastHook(h)), BEST_TAG, `${when}: it lands on its best hook`);
+  }
+});
+
+dataTest('the Desgraciat and the Especial land every song on its best hook, always; a normal round after them takes turns again (D669)', () => {
+  for (const kind of ['desgraciat', 'special'] as const) {
+    const h = setup({ seed: 16, fixedQueue: fixedQueue(), settings: { autoAdvance: false } });
+    h.send('unlock');
+    playRound(h, 8, 'mid');
+    nextRound(h, 2, kind);
+    for (const phase of ['early', 'mid', 'late', 'final'] as const) {
+      playRound(h, 1, phase);
+      h.advance(1);
+      const next = h.show.queue[h.show.position + 1];
+      assert.ok(!h.show.isFirstPlay(next) && alternatesOf(next).length, 'a song heard before, with alternates');
+      assert.deepEqual([h.show.nextHook?.songId, tagOf(next, h.show.nextHook?.hook.id)], [next, BEST_TAG], `${kind} ${phase}: the hook prepared for the next song`);
+    }
+    // A restarted show, and a Suspense, still in the round.
+    const again = setup({ seed: 99, fixedQueue: fixedQueue(), restore: replayJournal(journalOf(h.log)), startSec: 0.5 });
+    again.send('unlock');
+    playRound(again, 1, 'mid');
+    again.advance(3);
+    again.send('suspense', { on: true });
+    again.advance(2);
+    again.send('suspense', { on: false });
+    again.until(() => again.show.status === 'playing' && again.show.position === 5);
+    const landed = again.show.landings;
+    assert.equal(landed.length, 6);
+    for (const l of landed) assert.equal(tagOf(l.songId, l.hookId), BEST_TAG, `${kind}: song ${l.songId}`);
+    nextRound(again, 3);
+    playRound(again, 6, 'mid');
+    for (const l of again.show.landings) assert.equal(tagOf(l.songId, l.hookId), alternatesOf(l.songId).length ? ALTERNATE_TAG : BEST_TAG, `round 3: song ${l.songId}`);
   }
 });
 

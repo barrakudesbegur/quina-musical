@@ -139,11 +139,13 @@ test('every new technique keeps the landing invariants over random pairs, phases
     for (const p of phases) assert.ok((seen[`${id}:${p}`] ?? 0) > 5, `${id} rarely fits in ${p}: ${JSON.stringify(seen)}`);
   }
   // Every new id is in the protocol's vocabulary and drawn in the Phases the catalog gives it.
-  for (const id of ['D6', 'D7', 'D15', 'D16', 'D19'] as const) {
+  for (const id of ['D7', 'D15', 'D16', 'D19'] as const) {
     assert.ok(RECIPE_IDS.includes(id));
     for (const p of meant[id]) assert.ok((PHASES[p].weights[id] ?? 0) > 0, `${id} has no weight in ${p}`);
   }
-  assert.ok(!PHASES.early.weights.D6 && !PHASES.early.weights.D7 && !PHASES.mid.weights.D6 && !PHASES.final.weights.D7);
+  assert.ok(!PHASES.early.weights.D7 && !PHASES.final.weights.D7);
+  // The fake drop and the stop-time hits are out of every draw (D666: awkward silences); only a forced one plays.
+  for (const p of PHASE_LIST) assert.ok(!p.weights.D2 && !p.weights.D6, p.name);
 });
 
 test('D1 pump: only the pump is drawn; a forced gate has 2 ms edges on A\'s grid, partial early, the high-pass up before the fast stages', () => {
@@ -417,7 +419,7 @@ test('variants of the older recipes: R1 low-pass dive and stab, R2 freeze and vo
   assert.deepEqual([...kinds.R5].sort(), ['brake', 'spinback']);
 });
 
-test('the rotation over a long show: every technique plays, no family three times running, D2 at most one in six', () => {
+test('the rotation over a long show: every technique plays but the two out of the draw, no family three times running', () => {
   const rng = seededRandom(23);
   const history: PlanSummary[] = [];
   const counts: Record<string, number> = {};
@@ -431,12 +433,12 @@ test('the rotation over a long show: every technique plays, no family three time
     if (lastTwo.length === 2 && plan.recipe !== 'FADE') {
       assert.ok(!lastTwo.every((h) => familyGroup(h.family) === familyGroup(plan.family)), `three ${plan.family} in a row`);
     }
-    if (plan.recipe === 'D2') assert.ok(!history.slice(-MOVES.hits.cooldown).some((h) => h.recipe === 'D2'), 'D2 too soon');
     history.push({ recipe: plan.recipe, family: plan.family, exit: plan.exit, songId: s.B.songId, hookId: plan.hook.id });
   }
-  for (const id of ['D1', 'D2', 'D3', 'D6', 'D7', 'D8', 'D10', 'D11', 'D15', 'D16', 'D19', 'R1', 'R2', 'R4', 'R5', 'R6', 'R7', 'R8', 'R10']) {
+  for (const id of ['D1', 'D3', 'D7', 'D8', 'D10', 'D11', 'D15', 'D16', 'D19', 'R1', 'R2', 'R4', 'R5', 'R6', 'R7', 'R8', 'R10']) {
     assert.ok((counts[id] ?? 0) > 0, `never chose ${id}: ${JSON.stringify(counts)}`);
   }
+  assert.deepEqual([counts.D2, counts.D6], [undefined, undefined], 'out of the draw (D666)');
   // The Blend and the build stay common early and mid (when B's render is there, the Blend leads).
   const early = Object.entries(counts).reduce((sum, [, c]) => sum + c, 0);
   assert.ok((counts.R8 ?? 0) + (counts.R7 ?? 0) > early * 0.12, `R7 and R8 too rare: ${JSON.stringify(counts)}`);

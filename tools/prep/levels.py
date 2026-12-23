@@ -2,8 +2,10 @@
 
     tools/prep/.venv/bin/python tools/prep/levels.py [--repertoire NAME|PATH] [--song N ...] [--force]
 
-Reads the separated parts (tools/prep/stems.py, whole songs with --full; outside a stored window a part is silent, -90)
-and writes <dataDir>/levels/<id>.json: each part's level every HOP_SEC, and the suggested lead-in for a hook at each beat
+Reads the separated parts (tools/prep/stems.py, whole songs with --full; outside a stored window a part is silent, -90).
+Levels made from a whole song (`whole`) are never made again from the show's windowed parts, which hold only the seconds
+round its hooks: only their suggested lead-ins are, when the beats changed.
+Writes <dataDir>/levels/<id>.json: each part's level every HOP_SEC, and the suggested lead-in for a hook at each beat
 (steps/lead_in.py). The Mac app has no Python, so the page reads the suggestions from here.
 It also writes the song's sung sentences into <dataDir>/stems/<id>.json (`lines`), which the engine reads: the ones heard by
 ear (tools/listen/lines.ts, kept in data/repertoires/<name>/lines.json), on the voice's breaths; else the voice's own.
@@ -11,6 +13,7 @@ ear (tools/listen/lines.ts, kept in data/repertoires/<name>/lines.json), on the 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -62,12 +65,23 @@ def song_levels(repertoire: repertoires.Repertoire, song_id: int, stems: dict) -
     return {part: np.maximum(level, lead_in.FLOOR_DB) for part, level in out.items()}
 
 
-def document(song_id: int, levels: dict[str, np.ndarray], beats: list[float]) -> dict:
+def document(song_id: int, levels: dict[str, np.ndarray], beats: list[float], whole: bool) -> dict:
     return {
-        "schemaVersion": 1, "songId": song_id, "hopSec": lead_in.HOP_SEC,
+        "schemaVersion": 1, "songId": song_id, "hopSec": lead_in.HOP_SEC, "whole": whole,
         "parts": {part: [int(round(float(x))) for x in level] for part, level in levels.items()},
         "leadIn": [lead_in.suggest(levels, sec, beats) for sec in beats],
+        "beats": beats_sha(beats),
     }
+
+
+def beats_sha(beats: list[float]) -> str:
+    """Which beats the suggestions are for."""
+    return hashlib.sha256(json.dumps(beats).encode()).hexdigest()[:16]
+
+
+def is_whole(stems: dict) -> bool:
+    """The parts hold the whole song, not only the seconds round its hooks."""
+    return any(w["startSample"] == 0 and w["lengthSamples"] >= stems["lengthSamples"] for w in stems["windows"])
 
 
 def heard_lines(repertoire: repertoires.Repertoire) -> dict[str, list[list[float]]]:
@@ -75,20 +89,40 @@ def heard_lines(repertoire: repertoires.Repertoire) -> dict[str, list[list[float
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def write_lines(repertoire: repertoires.Repertoire, song_id: int, heard: list[list[float]] | None) -> int:
+    """The song's sentences into its stems' metadata, from its levels file. Its date stays: the parts haven't changed."""
+    path = repertoire.data_dir / "stems" / f"{song_id}.json"
+    levels = repertoire.data_dir / "levels" / f"{song_id}.json"
+    if not path.exists() or not levels.exists():
+        return 0
+    vocals = np.asarray(json.loads(levels.read_text())["parts"]["vocals"], dtype=float)
+    stems, date = json.loads(path.read_text()), path.stat()
+    sung = lines.on_breaths(heard, vocals) if heard is not None else lines.sung_lines(vocals)
+    if stems.get("lines") != sung:
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({**stems, "lines": sung}, indent=1))
+        os.utime(tmp, ns=(date.st_atime_ns, date.st_mtime_ns))
+        os.replace(tmp, path)
+    return len(sung)
+
+
 def write_song(repertoire_name: str, song_id: int) -> str:
     repertoire = repertoires.load(repertoire_name)
     stems = json.loads((repertoire.data_dir / "stems" / f"{song_id}.json").read_text())
     beats = json.loads((repertoire.data_dir / "analysis" / f"{song_id}.json").read_text())["beats"]
-    levels = song_levels(repertoire, song_id, stems)
-    heard = heard_lines(repertoire).get(str(song_id))
-    stems["lines"] = lines.on_breaths(heard, levels["vocals"]) if heard is not None else lines.sung_lines(levels["vocals"])
-    stems_path = repertoire.data_dir / "stems" / f"{song_id}.json"
-    tmp = stems_path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(stems, indent=1))
-    os.replace(tmp, stems_path)  # before the levels, whose date says they are newer than what they come from
-    doc = document(song_id, levels, beats)
-    write_text_if_changed(repertoire.data_dir / "levels" / f"{song_id}.json", json.dumps(doc, separators=(",", ":")) + "\n")
-    return f"{song_id}: {len(beats)} beats, lead-ins {np.percentile(doc['leadIn'], [10, 50, 90]).round(2).tolist()} s"
+    target = repertoire.data_dir / "levels" / f"{song_id}.json"
+    before = json.loads(target.read_text()) if target.exists() else {}
+    whole = is_whole(stems)
+    kept = bool(before.get("whole")) and not whole
+    if kept:
+        levels = {part: np.asarray(level, dtype=float) for part, level in before["parts"].items()}
+        doc = {**before, "leadIn": before["leadIn"] if before.get("beats") == beats_sha(beats) else document(song_id, levels, beats, True)["leadIn"],
+               "beats": beats_sha(beats)}
+    else:
+        doc = document(song_id, song_levels(repertoire, song_id, stems), beats, whole)
+    write_text_if_changed(target, json.dumps(doc, separators=(",", ":")) + "\n")
+    os.utime(target)  # up to date with these parts and this analysis, even when nothing changed
+    return f"{song_id}: {'whole-song levels kept, ' if kept else ''}{len(beats)} beats, lead-ins {np.percentile(doc['leadIn'], [10, 50, 90]).round(2).tolist()} s"
 
 
 def main() -> int:
@@ -115,6 +149,10 @@ def main() -> int:
     with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
         for line in pool.map(write_song, [args.repertoire] * len(due), due):
             print(line)
+    heard = heard_lines(repertoire)
+    ids = [song["id"] for song in repertoire.songs() if not args.song or song["id"] in args.song]
+    counts = [write_lines(repertoire, song_id, heard.get(str(song_id))) for song_id in ids]
+    print(f"sentences: {sum(counts)} in {sum(n > 0 for n in counts)} songs, {sum(str(i) in heard for i in ids)} heard by ear")
     return 0
 
 

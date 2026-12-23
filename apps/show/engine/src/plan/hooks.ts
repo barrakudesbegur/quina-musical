@@ -1,5 +1,5 @@
 // Which hook of B to land (D643): its best hook when the caller says so (a first play, the late and final Phases, a
-// Suspense); otherwise whichever of its best and alternate hooks it landed on longest ago tonight, its reserve hooks
+// Suspense, the Desgraciat and the Especial); otherwise whichever of its best and alternate hooks it landed on longest ago tonight, its reserve hooks
 // joining once each alternate has had a turn. Hooks too close to the end of the file for the clip are skipped.
 import type { Analysis, Hook } from '../analysis.ts';
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from './hook-tags.ts';
@@ -35,7 +35,8 @@ export function bestHook(analysis: Analysis): Hook | null {
 /**
  * The hook a landing of `analysis`'s song lands on. Deterministic: the same landings tonight give the same hook (a
  * restarted show, the coming Spin's preview and the press agree).
- * @param phase    `bestHookOnly`: its best hook (D643: a first play, the late and final Phases, a Suspense)
+ * @param phase    `bestHookOnly`: its best hook (D643: a first play, the late and final Phases, a Suspense;
+ *                 D669: the Desgraciat and the Especial)
  * @param history  the Game's counted landings tonight, oldest first (one undone with «Enrere» left out)
  * @returns null when the song has no usable hook
  */

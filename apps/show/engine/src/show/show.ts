@@ -85,7 +85,7 @@ import type {
   NightLearned,
   NightSchedule,
 } from '@quina/protocol';
-import { HOLD, ENGINE, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
+import { HOLD, ENGINE, BEST_HOOK_ROUNDS, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { suspenseSteps, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
@@ -5456,12 +5456,12 @@ export class Show {
 
   /**
    * The hook `songId` lands on now (D643, plan/hooks.ts pickHook): its best hook on its first play of the night (D174),
-   * in the late and final Phases (the Phase the engine decides with, the presenters' override included, never the Heat)
-   * and out of a Suspense; otherwise whichever of its best and alternate hooks it landed on longest ago tonight, its
+   * in the late and final Phases (the Phase the engine decides with, the presenters' override included, never the Heat),
+   * out of a Suspense, and all through the Desgraciat and the Especial (D669); otherwise whichever of its best and alternate hooks it landed on longest ago tonight, its
    * reserve hooks joining once each alternate has had a turn. Null when it has no usable hook.
    */
   hookFor(songId: number, analysis: Analysis, { suspense = false, minTailSec = Math.min(12, this.spin().slot + 2) } = {}): Hook | null {
-    const bestHookOnly = suspense || this.isFirstPlay(songId) || PHASES[this.phaseName()].bestHookOnly;
+    const bestHookOnly = suspense || BEST_HOOK_ROUNDS.includes(this.round.kind) || this.isFirstPlay(songId) || PHASES[this.phaseName()].bestHookOnly;
     return pickHook(analysis, { bestHookOnly }, this.hookHistory(), { minTailSec });
   }
 

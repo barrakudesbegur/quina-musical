@@ -8,7 +8,8 @@ the engine multiplies them by 2 and derives other = mix - 2 * (drums + bass + vo
 Written audio is windowed by default, to save disk: the intro [0, 30 s] plus
 [hook - 32 s, hook + 48 s] for every valid hook, clipped and merged. Each window is one FLAC per
 stem, <cacheDir>/<id>/stems/<stem>.<startSample>.flac (48 kHz, 16-bit stereo), whose first sample is
-sample <startSample> of mix.flac. --full writes one window covering the whole song instead.
+sample <startSample> of mix.flac. --full writes one window covering the whole song instead (the hook editor's
+transitions anywhere in a song); the show's windows are then cut from it, without separating again.
 
 Outputs: <dataDir>/stems/<id>.json per song and <dataDir>/stems/index.json (the repertoire's directories,
 tools/prep/repertoire.py; the default repertoire's are cache/ and data/). Songs without a valid hook are skipped:
@@ -285,6 +286,71 @@ class DiskStop(Exception):
     pass
 
 
+def store(repertoire: repertoires.Repertoire, song_id: int, quantized: dict[str, np.ndarray], windows: list[dict], args) -> int:
+    """Write the kept stems window by window, to temp names first; the older files go once all are written. Returns the bytes."""
+    stem_dir = repertoire.stems_cache(song_id)
+    stem_dir.mkdir(parents=True, exist_ok=True)
+    written: list[tuple[Path, Path]] = []
+    try:
+        for stem in KEEP:
+            for w in windows:
+                a, L = w["startSample"], w["lengthSamples"]
+                final = file_for(repertoire, song_id, stem, a)
+                tmp = final.with_name(f".{final.name}.tmp")
+                written.append((tmp, final))
+                sf.write(str(tmp), quantized[stem][a:a + L], SR, subtype="PCM_16", format="FLAC",
+                         compression_level=args.compression)
+        new_bytes = sum(t.stat().st_size for t, _ in written)
+        old_bytes = sum(p.stat().st_size for p in stem_dir.glob("*.flac"))
+        others = stems_bytes(repertoire) - old_bytes
+        if others + new_bytes > max(args.max_gb * 1e9, others + old_bytes):  # a song that shrinks never passes the cap
+            raise DiskStop(f"stems would total {(others + new_bytes) / 1e9:.2f} GB > "
+                           f"{args.max_gb:.1f} GB cap")
+        if free_bytes(repertoire) < MIN_FREE_BYTES:
+            raise DiskStop("free space below 10 GB after writing")
+    except BaseException:
+        for t, _ in written:
+            t.unlink(missing_ok=True)
+        raise
+    keep_names = {f.name for _, f in written}
+    for p in stem_dir.iterdir():
+        if FILE_RE.match(p.name) and p.name not in keep_names:
+            p.unlink()
+    for t, f in written:
+        os.replace(t, f)
+    return new_bytes
+
+
+def write_record(repertoire: repertoires.Repertoire, song_id: int, rec: dict) -> None:
+    repertoire.stems_dir.mkdir(parents=True, exist_ok=True)
+    out_json = repertoire.stems_dir / f"{song_id}.json"
+    tmp = out_json.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(rec, indent=1))
+    os.replace(tmp, out_json)
+
+
+def cut(repertoire: repertoires.Repertoire, song_id: int, whole: dict, windows: list[dict], downbeats: list[float],
+        downbeats_sha: str, args) -> dict:
+    """The show's windows out of the parts of the whole song (--full), which a separation always starts from: the same
+    samples, without separating again. Its sentences (tools/prep/levels.py) and measurements stay; the bars follow the
+    downbeats of now."""
+    t0 = time.time()
+    quantized = {stem: sf.read(str(file_for(repertoire, song_id, stem, 0)), dtype="int16", always_2d=True)[0] for stem in KEEP}
+    bars = whole["bars"]
+    if whole["source"]["downbeatsSha"] != downbeats_sha:
+        k = 1.0 / (STEM_GAIN * 32768.0)
+        parts = {stem: q.astype(np.float32) * k for stem, q in quantized.items()}
+        mix, _ = sf.read(str(repertoire.mix_flac(song_id)), dtype="float32", always_2d=True)
+        parts["other"] = mix - sum(parts.values())
+        bars = {name: bar_rms(parts[name].mean(1), downbeats) for name in ALL}
+    new_bytes = store(repertoire, song_id, quantized, windows, args)
+    seconds = round(time.time() - t0, 2)
+    write_record(repertoire, song_id, {**whole, "mode": "windowed", "windows": windows, "createdAt": now_iso(), "bars": bars,
+                                       "source": {**whole["source"], "downbeatsSha": downbeats_sha}, "bytes": new_bytes,
+                                       "timing": {**whole["timing"], "totalSec": seconds}})
+    return {"id": song_id, "ok": True, "seconds": seconds, "warning": whole.get("warning"), "bytes": new_bytes}
+
+
 def process(repertoire: repertoires.Repertoire, song_id: int, sep_factory, args) -> dict:
     t0 = time.time()
     mix_path = repertoire.mix_flac(song_id)
@@ -314,6 +380,11 @@ def process(repertoire: repertoires.Repertoire, song_id: int, sep_factory, args)
         raise DiskStop(f"free {free / 1e9:.2f} GB - {raw_bytes / 1e9:.2f} GB would drop below "
                        f"{MIN_FREE_BYTES / 1e9:.2f} GB")
 
+    everything = compute_windows(analysis, n, True)
+    if mode == "windowed" and not args.force and prev \
+            and is_done(repertoire, song_id, prev, src, args.model, "full", everything, prev.get("source", {}).get("downbeatsSha")):
+        return cut(repertoire, song_id, prev, windows, downbeats, downbeats_sha, args)
+
     sep = sep_factory()
     t_dec = time.time()
     mix, _ = sf.read(str(mix_path), dtype="float32", always_2d=True)
@@ -335,41 +406,11 @@ def process(repertoire: repertoires.Repertoire, song_id: int, sep_factory, args)
     bars = {name: bar_rms(stems[name].mean(1), downbeats) for name in ALL}
     diag = vocal_bleed(stems["vocals"], stems["other"])
 
-    # Write kept stems window by window, to temp names first.
-    stem_dir = repertoire.stems_cache(song_id)
-    stem_dir.mkdir(parents=True, exist_ok=True)
     clipped, peaks = {}, {}
     quantized = {}
-    written: list[tuple[Path, Path]] = []
-    try:
-        for stem in KEEP:
-            q, clipped[stem], peaks[stem] = to_int16(stems[stem])
-            quantized[stem] = q
-            for w in windows:
-                a, L = w["startSample"], w["lengthSamples"]
-                final = file_for(repertoire, song_id, stem, a)
-                tmp = final.with_name(f".{final.name}.tmp")
-                sf.write(str(tmp), q[a:a + L], SR, subtype="PCM_16", format="FLAC",
-                         compression_level=args.compression)
-                written.append((tmp, final))
-        new_bytes = sum(t.stat().st_size for t, _ in written)
-        old_bytes = sum(p.stat().st_size for p in stem_dir.glob("*.flac"))
-        others = stems_bytes(repertoire) - old_bytes
-        if others + new_bytes > args.max_gb * 1e9:
-            raise DiskStop(f"stems would total {(others + new_bytes) / 1e9:.2f} GB > "
-                           f"{args.max_gb:.1f} GB cap")
-        if free_bytes(repertoire) < MIN_FREE_BYTES:
-            raise DiskStop("free space below 10 GB after writing")
-    except BaseException:
-        for t, _ in written:
-            t.unlink(missing_ok=True)
-        raise
-    keep_names = {f.name for _, f in written}
-    for p in stem_dir.iterdir():
-        if FILE_RE.match(p.name) and p.name not in keep_names:
-            p.unlink()
-    for t, f in written:
-        os.replace(t, f)
+    for stem in KEEP:
+        quantized[stem], clipped[stem], peaks[stem] = to_int16(stems[stem])
+    new_bytes = store(repertoire, song_id, quantized, windows, args)
 
     # Engine view: other' = mix - q(drums) - q(bass) - q(vocals); compare with Demucs' other.
     k = 1.0 / (STEM_GAIN * 32768.0)
@@ -418,10 +459,7 @@ def process(repertoire: repertoires.Repertoire, song_id: int, sep_factory, args)
                    "postSec": round(t_end - t_post, 2), "totalSec": round(t_end - t0, 2)},
         "warning": "; ".join(warnings) or None,
     }
-    repertoire.stems_dir.mkdir(parents=True, exist_ok=True)
-    tmp = out_json.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(rec, indent=1))
-    os.replace(tmp, out_json)
+    write_record(repertoire, song_id, rec)
     return {"id": song_id, "ok": True, "seconds": rec["timing"]["totalSec"], "warning": rec["warning"],
             "bytes": new_bytes}
 

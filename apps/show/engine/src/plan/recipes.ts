@@ -906,7 +906,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     family: 'count',
     ghostHost: true,
     gapHost: true,
-    aLeadSec: (tl, i) => tl.barAt(i),
+    aLeadSec: (tl, i) => tl.barAt(i) + tl.beatAt(i), // its last clap may be a beat of A before the gap
     build(x) {
       const { A, i, T, gapStart, phase, rng, minStart } = riding(x);
       const cfg = MOVES.count;

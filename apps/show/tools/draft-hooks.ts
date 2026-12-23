@@ -1,7 +1,8 @@
 // Put drafted hooks (tools/listen/refine.ts) into the songs' files, in the slots nobody has filled. They stay drafts until
 // the user accepts them in the hook editor; what the user already chose is never touched.
 //
-//   node apps/show/tools/draft-hooks.ts DRAFT.json [DRAFT.json …] [--write]
+//   node apps/show/tools/draft-hooks.ts DRAFT.json [DRAFT.json …] [--reserves] [--write]
+//   --reserves: more reserve hooks after the ones each song has (tools/listen/hooks.ts --feel)
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -32,7 +33,7 @@ export function onTheBeat(a: AuditionAnalysis, heard: readonly number[]): number
   return heard.map((sec) => (shifted ? a.beats[nearest(a.beats, sec)] : bar(sec)));
 }
 
-const { values, positionals: files } = parseArgs({ allowPositionals: true, options: { write: { type: 'boolean', default: false } } });
+const { values, positionals: files } = parseArgs({ allowPositionals: true, options: { write: { type: 'boolean', default: false }, reserves: { type: 'boolean', default: false } } });
 const repertoire = loadRepertoire(process.env.QUINA_REPERTOIRE ?? '2026');
 const read = (file: string): unknown => JSON.parse(fs.readFileSync(file, 'utf8'));
 let songs = 0;
@@ -48,15 +49,17 @@ for (const { song, hooks: drafted } of files.flatMap((f) => read(f) as Draft[]))
   const beats = onTheBeat(now.analysis, heard);
   if (beats.some((b) => !now.analysis.downbeats.includes(b))) shiftedBars++;
   const chosen: DraftedHook[] = [];
+  const has = readHooks(song, override);
+  const free = Array.from({ length: 9 }, (_, n): SlotId => `reserve-${n + 1}`).filter((s) => !has.has(s));
   for (const [i, h] of drafted.entries()) {
     const sec = beats[i];
-    const slot = h.slot ?? SLOTS[chosen.length];
-    if (!slot || sec > analysis.source.durationSec - TAIL_SEC || chosen.some((c) => Math.abs(c.sec - sec) < APART_SEC)) continue;
+    const slot = values.reserves ? free[chosen.length] : h.slot ?? SLOTS[chosen.length];
+    if (!slot || sec > analysis.source.durationSec - TAIL_SEC || [...chosen, ...(values.reserves ? has.values() : [])].some((c) => Math.abs(c.sec - sec) < APART_SEC)) continue;
     // Last year's fade started where it started: the lead-in keeps that moment, whatever beat the hook lands on now.
     const leadInSec = h.leadIn2025 == null ? null : Math.round(Math.max(0, h.leadIn2025 + (sec - h.sec)) * 100) / 100;
     chosen.push({ slot, sec, leadInSec, what: h.was ? `Yours in 2025 (${h.was})` : h.what.slice(0, 80) });
   }
-  if (!chosen.some((c) => c.slot === 'best')) {
+  if (!values.reserves && !chosen.some((c) => c.slot === 'best')) {
     console.log(`${song} ${analysis.title}: no best hook drafted, left as it is`);
     continue;
   }
