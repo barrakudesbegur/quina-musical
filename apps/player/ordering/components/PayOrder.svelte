@@ -23,10 +23,12 @@
   import { bankLock, payAction, payFirstNote, payOptions, payTroubleText } from '../logic/checkout.ts';
   import { asksCash, cashFrom, cashPayment, handoverPaymentOf, NO_CASH, type CashCount } from '../logic/handover-payment.ts';
   import { keepsCards, keptCardSpoken, payWay, type BankView } from '../logic/bank-pay.ts';
+  import { typesCards } from '../logic/card-frame.ts';
   import { isLater, shownChoice, walletsSettled, type ChoiceRules, type PayCard, type PayChoice, type PayMethod } from '../logic/pay-method.ts';
   import type { OrderingStore } from '../model.svelte.ts';
   import { BizumForm } from '../pay/bizum-form.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
+  import { TypedCardForm } from '../pay/typed-card.svelte.ts';
   import type { OrderingHost } from '../screens/types.ts';
   import { O } from '../strings.ts';
   import BankFallback from './BankFallback.svelte';
@@ -64,6 +66,9 @@
   const keeps = $derived(way.kind === 'bank' && keepsCards(store.event, store.bankFallback));
   /** «Targeta» pays with the card kept (none kept, or «Una altra targeta»: the bank's page). */
   const keptCard = $derived(keeps && store.savedCard !== null && !store.otherCard ? store.savedCard : null);
+  /** The card typed on this page, in Redsys's frame (`redsys.cardForm`): null where it can't be, so the bank's page takes it. */
+  const typedForm = new TypedCardForm(untrack(() => store));
+  const cardHere = $derived(way.kind === 'bank' && typesCards(store.event, store.bankFallback) && typedForm.phase !== 'failed' ? typedForm : null);
 
   const flow = new PayFlow({
     store: untrack(() => store),
@@ -226,8 +231,9 @@
     }
     haptic('pick');
     if (method !== 'bizum') {
-      // The card kept pays from here; else the bank's page, keeping the card when the player ticked the box (offered only while none is kept, D632).
-      const next = keptCard !== null ? await flow.payWithKeptCard() : await flow.payOnBank(keeps && store.savedCard === null && store.saveCardTicked);
+      // The card kept pays from here, or the card typed here; else the bank's page. Kept for later when the player ticked the box (offered only while none is kept, D632).
+      const save = keeps && store.savedCard === null && store.saveCardTicked;
+      const next = keptCard !== null ? await flow.payWithKeptCard() : cardHere !== null ? await flow.payWithTypedCard(cardHere, save) : await flow.payOnBank(save);
       if (next?.kind === 'providerChanged') haptic('warning');
       return;
     }
@@ -268,7 +274,7 @@
 
 {#snippet panel(at: PayCard)}
   {#if at === 'bizum'}{@render bizum()}{/if}
-  {#if at === 'card' && keeps}<KeptCardPanel {store} busy={flow.phase.kind === 'working'} />{/if}
+  {#if at === 'card' && (keeps || cardHere !== null)}<KeptCardPanel {store} busy={flow.phase.kind === 'working'} {keeps} form={cardHere} />{/if}
   {#if at === 'cash' && askCash}<CashPicker {amountCents} count={awaiting ? store.cashDraft : cashCount} onchange={counted} />{/if}
   <!-- The button: paying now; on an order left unpaid, sending it to the bar. On one placed, the handover cards save as tapped. -->
   {#if awaiting || !isLater(at)}{@render area()}{/if}
@@ -289,7 +295,7 @@
       onpick={pick}
       {panel}
       focusCard={form.toCard}
-      keptCard={keeps && store.savedCard !== null}
+      cardSaid={cardHere !== null || (keeps && store.savedCard !== null)}
     />
     <!-- Nothing picked yet (the wallets still answering, whose elements live in the pay area): the area waits here. -->
     {#if picked === null && awaiting}{@render area()}{/if}

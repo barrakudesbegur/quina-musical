@@ -400,13 +400,13 @@ const REDIRECT = {
   expiresAt: AT,
 };
 
-test('an event on Redsys reads bizumRequest and savedCards, absent as false; one on PAYCOMET reads its livemode', async () => {
+test('an event on Redsys reads bizumRequest, savedCards and cardForm, absent as false; one on PAYCOMET reads its livemode', async () => {
   const read = async (extra: Record<string, unknown>) => {
     const { client } = clientAnswering(() => json(200, { ...publicEvent, ...extra }));
     return valueOf(await client.getEvent({ eventId: 'evt_1' }));
   };
-  assert.deepEqual((await read({ redsys: { livemode: false, bizumRequest: true, savedCards: true } })).redsys, { livemode: false, bizumRequest: true, savedCards: true });
-  assert.deepEqual((await read({ redsys: { livemode: true } })).redsys, { livemode: true, bizumRequest: false, savedCards: false });
+  assert.deepEqual((await read({ redsys: { livemode: false, bizumRequest: true, savedCards: true, cardForm: true } })).redsys, { livemode: false, bizumRequest: true, savedCards: true, cardForm: true });
+  assert.deepEqual((await read({ redsys: { livemode: true } })).redsys, { livemode: true, bizumRequest: false, savedCards: false, cardForm: false });
   assert.deepEqual((await read({ paycomet: { livemode: false } })).paycomet, { livemode: false });
   const stripeOnly = await read({});
   assert.equal(stripeOnly.redsys, undefined);
@@ -559,6 +559,44 @@ test('paySavedCard posts the browser and the return URL, and reads paid, confirm
   assert.deepEqual(valueOf(await pay()), { outcome: 'unknown' });
   const missing = errorOf(await pay());
   assert.ok(missing.kind === 'problem' && missing.problem.code === 'notFound');
+});
+
+test('the card form: made with the client key alone, and a payment with the card typed reads each outcome', async () => {
+  const browser = { language: 'ca-ES', colorDepth: 24, screenWidth: 390, screenHeight: 844, timeZoneOffset: -60, javaEnabled: false };
+  const form = { frameUrl: 'https://sis-t.redsys.es:25443/sis/getInputNC', merchantCode: '999008881', terminal: '1', order: '0412ABCDEFGH', form: 'sealed' };
+  const answers: Response[] = [
+    json(200, form),
+    json(200, { outcome: 'paid', paymentId: 'pay_5', amountCents: 1250, currency: 'eur' }),
+    json(200, { outcome: 'confirm', redirect: REDIRECT }),
+    json(200, { outcome: 'refused' }),
+    json(200, { outcome: 'queued' }),
+  ];
+  const { client, sent } = clientAnswering(() => nth(answers, sent.length - 1));
+  assert.deepEqual(valueOf(await client.createCardForm({ eventId: 'evt_1' })), form);
+  assert.equal(nth(sent, 0).method, 'POST');
+  assert.equal(nth(sent, 0).url.pathname, '/v1/events/evt_1/card-form');
+  assert.equal(nth(sent, 0).headers.get('Authorization'), null);
+  const pay = (saveCard: boolean) =>
+    client.payCardForm({
+      eventId: 'evt_1',
+      orderId: 'ord_1',
+      customerToken: TOKEN,
+      idempotencyKey: `key-000000000004${String(sent.length)}`,
+      form: 'sealed',
+      operationId: 'a998ca443f05c8ff',
+      browser,
+      returnUrl: 'http://localhost:5173/26/',
+      saveCard,
+    });
+  assert.equal(valueOf(await pay(false)).outcome, 'paid');
+  assert.equal(nth(sent, 1).url.pathname, '/v1/events/evt_1/orders/ord_1/card-form-payment');
+  assert.equal(nth(sent, 1).headers.get('Authorization'), `Bearer ${TOKEN}`);
+  assert.deepEqual(nth(sent, 1).body, { form: 'sealed', operationId: 'a998ca443f05c8ff', browser, returnUrl: 'http://localhost:5173/26/' });
+  const confirm = valueOf(await pay(true));
+  assert.ok(confirm.outcome === 'confirm' && confirm.redirect.url === REDIRECT.url);
+  assert.deepEqual(nth(sent, 2).body, { form: 'sealed', operationId: 'a998ca443f05c8ff', browser, returnUrl: 'http://localhost:5173/26/', saveCard: true });
+  assert.deepEqual(valueOf(await pay(false)), { outcome: 'refused' });
+  assert.deepEqual(valueOf(await pay(false)), { outcome: 'unknown' });
 });
 
 test('a bank payment reads its provider, references and bizumRequest; a refund through Redsys reads its route', async () => {

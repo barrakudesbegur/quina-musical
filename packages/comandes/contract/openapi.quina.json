@@ -4753,6 +4753,50 @@
           "phone"
         ]
       },
+      "BoardLayout": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 128,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120,
+                        "pattern": "^[A-Za-z0-9_:-]+$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "rows"
+        ],
+        "description": "Quick-sell slots by row. A null layout follows the menu automatically."
+      },
       "BrowserInfo": {
         "type": "object",
         "properties": {
@@ -6599,6 +6643,9 @@
               "$ref": "#/components/schemas/MenuEntry"
             }
           },
+          "boards": {
+            "$ref": "#/components/schemas/MenuBoards"
+          },
           "seq": {
             "$ref": "#/components/schemas/Seq"
           }
@@ -6608,6 +6655,17 @@
           "entries"
         ],
         "description": "The menu: categories and entries, both in their display order."
+      },
+      "MenuBoards": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "$ref": "#/components/schemas/BoardLayout"
+          },
+          "tablet": {
+            "$ref": "#/components/schemas/BoardLayout"
+          }
+        }
       },
       "MenuCombination": {
         "type": "object",
@@ -7640,6 +7698,7 @@
               "customer_ordering.paused",
               "customer_ordering.resumed",
               "managers.updated",
+              "menu.board_updated",
               "menu.entry_created",
               "menu.entry_updated",
               "menu.entry_removed",
@@ -7826,6 +7885,7 @@
               "customer_ordering.paused",
               "customer_ordering.resumed",
               "managers.updated",
+              "menu.board_updated",
               "menu.entry_created",
               "menu.entry_updated",
               "menu.entry_removed",

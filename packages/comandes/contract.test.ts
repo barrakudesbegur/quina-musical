@@ -41,6 +41,9 @@ import {
   NoContentSchema,
   SavedCardPaymentInputSchema,
   SavedCardPaymentSchema,
+  CardFormPaymentInputSchema,
+  CardFormPaymentSchema,
+  CardFormSchema,
   SavedCardStateSchema,
   TablesSchema,
   UnpaidOrderLimitsSchema,
@@ -236,6 +239,8 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
   'updateMenuEntry.body.alcohol: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.allowNotes: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.stockLinks: not read': 'members only: no secret key’s scope allows it',
+  'getMenu.boards: not read': 'members only: how their quick-sale board is laid out',
+  'getEvent.redsys.cardForm: not in the contract': 'ahead of the pin: AHEAD, below',
 };
 /** The members-only `history` of an order, wherever an order is. */
 const MEMBERS_ONLY = '.history: not read';
@@ -312,6 +317,8 @@ const RESPONSES: Readonly<Record<string, Schema>> = {
   getSavedCard: SavedCardStateSchema,
   forgetSavedCard: NoContentSchema,
   paySavedCard: SavedCardPaymentSchema,
+  createCardForm: CardFormSchema,
+  payCardForm: CardFormPaymentSchema,
 };
 const BODIES: Readonly<Record<string, Schema>> = {
   createOrder: OrderCreateInputSchema,
@@ -321,6 +328,7 @@ const BODIES: Readonly<Record<string, Schema>> = {
   setHandoverPayment: HandoverPaymentInputSchema,
   updateMenuEntry: MenuEntryPatchSchema,
   paySavedCard: SavedCardPaymentInputSchema,
+  payCardForm: CardFormPaymentInputSchema,
 };
 const STREAMS = ['streamEvent', 'streamCustomerOrders'];
 /**
@@ -328,13 +336,21 @@ const STREAMS = ['streamEvent', 'streamCustomerOrders'];
  * aren't mirrored. Each: the operationId, and why.
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {};
+/**
+ * Client methods ahead of the pin, because comandes has them on a branch and only its main can be pinned: each fails here
+ * once the pin has it, to be taken out (with its lines in DIFFERENCES).
+ */
+const AHEAD: Readonly<Record<string, string>> = {
+  createCardForm: 'comandes ADR 0021, on its branch card-form-on-our-page (23 Dec 2026)',
+  payCardForm: 'comandes ADR 0021, on its branch card-form-on-our-page (23 Dec 2026)',
+};
 const called = (operation: Operation): boolean => !Object.hasOwn(NOT_CALLED, operation.operationId);
 
 test('the client has one method per quina operation of the contract, by operationId, but for NOT_CALLED', () => {
   const client = createComandesClient({ baseUrl: 'https://comandes.test/v1', clientKey: 'cpk_test', fetch: () => Promise.reject(new Error('unused')) });
   const ids = new Set(operations().map((operation) => operation.operationId));
   assert.deepEqual(
-    Object.keys(client).toSorted(),
+    Object.keys(client).filter((method) => !Object.hasOwn(AHEAD, method)).toSorted(),
     operations().filter(called).map((operation) => operation.operationId).toSorted(),
   );
   assert.deepEqual(
@@ -342,6 +358,7 @@ test('the client has one method per quina operation of the contract, by operatio
     [],
     'NOT_CALLED the contract no longer has',
   );
+  assert.deepEqual(Object.keys(AHEAD).filter((operationId) => ids.has(operationId)), [], 'AHEAD the contract has by now');
 });
 
 test('every answer, request body, stream event, webhook and problem matches the contract, but for DIFFERENCES', () => {

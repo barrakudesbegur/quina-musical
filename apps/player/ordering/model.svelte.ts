@@ -40,6 +40,7 @@ import {
   type PricingProblem,
   type PublicEvent,
   type SavedCard,
+  type CardForm,
   type SentHandoverPayment,
   type LegalTexts,
   type StreamStatus,
@@ -65,6 +66,7 @@ import {
   type KeptNext,
   type KeptPhone,
 } from './logic/bank-pay.ts';
+import { typedNext, typedRefusal, type TypedCard, type TypedNext } from './logic/card-frame.ts';
 import type { BrowserInfo } from '../../../packages/comandes/index.ts';
 import { cleanPlace, type CookieJarLike, type StorageLike } from '../logic/storage.ts';
 import {
@@ -207,6 +209,8 @@ export interface OrderChange {
   readonly previous: Order | null;
 }
 
+/** A payment with a card typed here waits this long for comandes: its bank's two calls at their longest. */
+const TYPED_CARD_TIMEOUT_MS = 70_000;
 const MENU_RETRY_MS = [2000, 5000, 15_000, 30_000] as const;
 const ORDER_PAGES = 4;
 
@@ -303,6 +307,8 @@ export class OrderingStore {
   otherCard = $state(false);
   /** «Recorda-la per a la propera», ticked on this visit (never ticked to start with). */
   saveCardTicked = $state(false);
+  /** Redsys's card frame can't be shown on this visit (this site isn't listed, or it didn't load): «Targeta» is the bank's page. */
+  cardFrameRefused = $state(false);
   /**
    * What the player has seen on their Order page («ready», «onItsWay», each with its moment: logic/orders.ts noticeKey):
    * the ready pill stops showing it until a newer part is ready or it's taken again.
@@ -1199,6 +1205,79 @@ export class OrderingStore {
       await this.sleep(1000 * (tries + 1));
     }
     return { kind: 'notSent' };
+  }
+
+  // ---- the card typed on this page (Redsys's frame, comandes ADR 0021; UX.md § 7.5) --------------------------------
+  /** What Redsys's card frame needs for one payment (`POST …/card-form`); null: none now. Never throws. */
+  async newCardForm(): Promise<CardForm | null> {
+    const made = await this.client.createCardForm({ eventId: this.eventId });
+    return made.ok ? made.value : null;
+  }
+
+  /**
+   * Pays what an order awaiting its payment owes with the card typed (`POST …/card-form-payment`): `paid`; `leave` for
+   * the bank's own check, or its page; `pending` waits on the order's page as a return with `payment=ok` does («Confirmant
+   * el pagament…», never charged again); `refused`, `again`: another form; `off`: the bank's page. One key per payment,
+   * kept while its answer is lost or still coming. Never throws.
+   */
+  async payTypedCard(orderId: string, card: TypedCard, saveCard: boolean, browser: BrowserInfo, returnUrl: string): Promise<TypedNext> {
+    const token = this.customer?.token;
+    if (token === undefined) return { kind: 'failed' };
+    const idempotencyKey = this.newId();
+    for (let tries = 0; tries < 4; tries += 1) {
+      const sent = await this.client.payCardForm({
+        eventId: this.eventId,
+        orderId,
+        customerToken: token,
+        idempotencyKey,
+        form: card.form,
+        operationId: card.operationId,
+        browser,
+        returnUrl,
+        ...(saveCard ? { saveCard: true } : {}),
+        // Redsys may take its two calls' longest (comandes's `CHARGING_MS`): asking again sooner only waits for the first.
+        timeoutMs: TYPED_CARD_TIMEOUT_MS,
+      });
+      if (sent.ok) return this.typedAnswered(orderId, typedNext(sent.value));
+      const { error } = sent;
+      // Still charging for the first request, whose answer was lost: ask again, with the same key.
+      if (error.kind !== 'network' && !(error.kind === 'problem' && error.problem.code === 'idempotencyKeyInUse')) {
+        return this.typedAnswered(orderId, typedRefusal(error));
+      }
+      await this.sleep(1000 * (tries + 1));
+    }
+    return { kind: 'notSent' };
+  }
+
+  private async typedAnswered(orderId: string, next: TypedNext): Promise<TypedNext> {
+    switch (next.kind) {
+      case 'pending':
+        this.bankReturned(orderId, 'ok');
+        await this.refreshOrder(orderId);
+        break;
+      case 'leave':
+        this.forgetReturn(orderId);
+        break;
+      case 'refused':
+        await this.refreshOrder(orderId);
+        break;
+      case 'off':
+        // Switched off at the event, or too many refused cards on this order.
+        void this.loadEvent();
+        break;
+      case 'providerChanged':
+      case 'changed':
+        this.bankRefused(orderId, next);
+        break;
+      case 'paid':
+      case 'again':
+      case 'notSent':
+      case 'failed':
+        break;
+      default:
+        next satisfies never;
+    }
+    return next;
   }
 
   /** What a refusal changes here: Stripe instead (and the event read again when a manager switched), or the order read again. */

@@ -106,7 +106,7 @@ async function keptCustomer(): Promise<CustomerToken> {
 }
 
 test('the switch is in the public event; a try with saveCard keeps the card once paid, never before; forgotten with a 204', async () => {
-  assert.deepEqual(valueOf(await client.getEvent({ eventId })).redsys, { livemode: false, bizumRequest: true, savedCards: true });
+  assert.deepEqual(valueOf(await client.getEvent({ eventId })).redsys, { livemode: false, bizumRequest: true, savedCards: true, cardForm: false });
   const first = await placeOnRedsys({ saveCard: true });
   assert.equal(await cardOf(first.token), null, 'not before it’s paid');
   await press(first.redirect.url, 'ok');

@@ -43,6 +43,9 @@ import {
   type PublicEvent,
   type ReadyBoard,
   type Refund,
+  type CardForm,
+  type CardFormPayment,
+  type CardFormPaymentInput,
   type SavedCard,
   type SavedCardPayment,
   type SentHandoverPayment,
@@ -61,6 +64,7 @@ import {
   type ProviderSetting,
   type SavedCardOutcome,
 } from './bank.ts';
+import { typedCardOutcome } from './card-frame.ts';
 import { newId, newToken } from './ids.ts';
 import { iconAt, SEED, seedEvent, seedMenu, seedStock, seedTables, type MockStockItem, type MockStripePublic } from './seed.ts';
 import { reserveItems, shownEntry, type ItemQuantity } from './stock.ts';
@@ -511,6 +515,10 @@ export interface MockEvent {
   forgetSavedCard(customerId: string): void;
   /** `POST …/saved-card-payment`: what the order owes, with the card kept; the answer as the switch says (bank.ts). */
   savedCardPayment(orderId: string, customerId: string, returnUrl: string | undefined): Outcome<SavedCardPayment>;
+  /** `POST …/card-form`: a form for Redsys's card frame, good for one payment. */
+  cardForm(): Outcome<CardForm>;
+  /** `POST …/card-form-payment`: what the order owes, with the card typed; the answer by its last digit (card-frame.ts). */
+  cardFormPayment(orderId: string, customerId: string, input: CardFormPaymentInput): Outcome<CardFormPayment>;
   /** The switch: what the next payments with the card kept answer. */
   setSavedCardOutcome(outcome: SavedCardOutcome): SavedCardOutcome;
   /** A card kept (or dropped, null) for a customer straight away, as if a payment had asked to keep it. */
@@ -626,6 +634,8 @@ interface BankTry {
   readonly saveCard?: boolean;
   /** The bank's 3-D Secure for a payment with the card kept (`confirm`). */
   readonly confirmKept?: boolean;
+  /** The same for a card typed on the app's own page. */
+  readonly confirmTyped?: boolean;
 }
 
 /** What else a try on the page is for. */
@@ -633,6 +643,8 @@ interface TryExtra {
   readonly bizum?: string;
   readonly saveCard?: boolean;
   readonly confirmKept?: boolean;
+  /** The same for a card typed on the app's own page. */
+  readonly confirmTyped?: boolean;
 }
 
 /** How long a try's page is handed out (comandes's ATTEMPT_TTL_MS): about 15 minutes, never past the order's expiry. */
@@ -656,6 +668,8 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
   /** The cards Redsys keeps, by customer id (comandes keeps only the reference). */
   const savedCards = new Map<string, SavedCard>();
   let savedCardOutcome: SavedCardOutcome = options.savedCardOutcome ?? 'paid';
+  /** The card forms handed out and not used yet: each one's order number. */
+  const cardForms = new Map<string, string>();
   /** The menu as stored: the variants' and options' stock links, not what they show from them (stock.ts). */
   let menu = seedMenu(options.origin);
   const stock = new Map(seedStock().map((item) => [item.id, item]));
@@ -1057,9 +1071,9 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
     return fail('validation', { issues: [{ path: [...path, 'returnUrl'], message: 'Not one of the app’s allowed origins' }] });
   }
 
-  /** A pending Redsys payment with a new order number. */
-  function redsysPayment(orderId: string, amountCents: number, bizumRequest: boolean): Payment {
-    redsysOrders += 1;
+  /** A pending Redsys payment with a new order number, or its card form's. */
+  function redsysPayment(orderId: string, amountCents: number, bizumRequest: boolean, formOrder?: string): Payment {
+    if (formOrder === undefined) redsysOrders += 1;
     return {
       id: newId('pay', options.now()),
       orderId,
@@ -1068,7 +1082,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       createdAt: iso(),
       method: 'customerPhone',
       provider: 'redsys',
-      redsysOrder: redsysOrderNumber(redsysOrders),
+      redsysOrder: formOrder ?? redsysOrderNumber(redsysOrders),
       ...(bizumRequest ? { bizumRequest: true } : {}),
     };
   }
@@ -1099,6 +1113,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       ...(bizum === undefined ? {} : { bizumPhone: bizum }),
       ...(extra.saveCard === true ? { saveCard: true } : {}),
       ...(extra.confirmKept === true ? { confirmKept: true } : {}),
+      ...(extra.confirmTyped === true ? { confirmTyped: true } : {}),
       confirming: false,
     };
     bankTries.set(bankTry.ref, bankTry);
@@ -1180,7 +1195,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
       return {
         ...rest,
         ...(provider.kind === 'none' || stripe === undefined ? {} : { stripe }),
-        ...(provider.kind === 'redsys' ? { redsys: { livemode: false, bizumRequest: provider.bizumRequest, savedCards: provider.savedCards } } : {}),
+        ...(provider.kind === 'redsys' ? { redsys: { livemode: false, bizumRequest: provider.bizumRequest, savedCards: provider.savedCards, cardForm: (provider.cardForm ?? false) !== false } } : {}),
         seq: seq === 0 ? 1 : seq,
       };
     },
@@ -1403,6 +1418,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
           candidate.returnUrl === returnUrl &&
           candidate.bizumPhone === undefined &&
           candidate.confirmKept !== true &&
+          candidate.confirmTyped !== true &&
           (candidate.saveCard === true) === (keepsCards() && saveCard) &&
           tryState(candidate) === 'open',
       );
@@ -1452,6 +1468,54 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
           return { ok: true, value: { outcome: 'refused', forgotten: savedCardOutcome === 'forgotten' } };
         default:
           return savedCardOutcome satisfies never;
+      }
+    },
+
+    cardForm() {
+      if (provider.kind !== 'redsys' || (provider.cardForm ?? false) === false) return fail('featureDisabled', { feature: 'cardForm' });
+      redsysOrders += 1;
+      const order = redsysOrderNumber(redsysOrders);
+      const form = newToken('form');
+      cardForms.set(form, order);
+      return { ok: true, value: { frameUrl: `${options.origin}/bank/card-frame`, merchantCode: '999008881', terminal: '1', order, form } };
+    },
+
+    cardFormPayment(orderId, customerId, input) {
+      const order = orders.get(orderId);
+      if (order?.customerId !== customerId) return fail('notFound');
+      const amount = onlineAmount(order, 'payment.cardForm');
+      if (!amount.ok) return amount;
+      const redsys = requireRedsys();
+      if (!redsys.ok) return redsys;
+      if ((redsys.value.cardForm ?? false) === false) return fail('featureDisabled', { feature: 'cardForm' });
+      const back = checkReturnUrl(input.returnUrl, ['body']);
+      if (!back.ok) return back;
+      const redsysOrder = cardForms.get(input.form);
+      if (redsysOrder === undefined) return fail('validation', { issues: [{ path: ['body', 'form'], message: 'This card form was used already' }] });
+      cardForms.delete(input.form);
+      const outcome = typedCardOutcome(input.operationId);
+      // Keeping a card always takes the bank's check, as Redsys does.
+      const saveCard = keepsCards() && input.saveCard === true;
+      if (outcome === 'confirm' || (saveCard && outcome === 'paid')) {
+        return { ok: true, value: { outcome: 'confirm', redirect: pageTry(order, amount.value, input.returnUrl, { confirmTyped: true, saveCard }) } };
+      }
+      const payment = redsysPayment(order.id, amount.value, false, redsysOrder);
+      saveQuietly({ ...order, payments: [...superseded(order), payment] }, 'payment.created');
+      const { id: paymentId, amountCents } = payment;
+      switch (outcome) {
+        case 'paid':
+          succeed(order.id, payment.id);
+          return { ok: true, value: { outcome: 'paid', paymentId, amountCents, currency: 'eur' } };
+        case 'pending':
+          later(options.bank.bizumAnswerMs, () => {
+            succeed(order.id, payment.id);
+          });
+          return { ok: true, value: { outcome: 'pending', paymentId, amountCents, currency: 'eur' } };
+        case 'refused':
+          failPayment(order.id, payment.id, 'Targeta: rebutjada pel banc');
+          return { ok: true, value: { outcome: 'refused' } };
+        default:
+          return outcome satisfies never;
       }
     },
 
@@ -1542,6 +1606,7 @@ export function createMockEvent(options: MockEventOptions): MockEvent {
         ...(bankTry.bizumPhone === undefined ? {} : { bizumPhone: bankTry.bizumPhone }),
         ...(bankTry.saveCard === true ? { saveCard: true } : {}),
         ...(bankTry.confirmKept === true ? { confirmKept: true } : {}),
+        ...(bankTry.confirmTyped === true ? { confirmTyped: true } : {}),
         state: tryState(bankTry),
         payLaterSeconds: options.bank.payLaterMs / 1000,
       };

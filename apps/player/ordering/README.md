@@ -67,6 +67,7 @@ Svelte 5 runes; every field below is reactive. Side effects (storage, cookies, r
 | `refreshOrder(orderId)` | Reads one order again: the customer's stream doesn't carry payment tries |
 | `savedCard`, `loadSavedCard()`, `forgetSavedCard()`, `otherCard`, `setOtherCard(on)`, `saveCardTicked`, `setSaveCard(on)` | The card Redsys keeps for this customer (pay-by-reference, comandes 18 Dec), read with the event while `redsys.savedCards` and again when an order turns paid on Redsys; «Oblida-la» (`DELETE …/saved-card`); «Una altra targeta» and «Recorda-la per a la propera» on this visit (never ticked to start with) |
 | `payKeptCard(orderId, browser, returnUrl)` | Pays an order with the card kept (`POST …/saved-card-payment`, one key across a lost connection). Returns a `KeptNext` (logic/bank-pay.ts: `paid`, `leave` for 3-D Secure, `pending` (kept as a return with `payment=ok`, so the Order page says «Confirmant el pagament…» and never charges again), `refused` (the bank's page offered; `forgotten` drops the card), `noCard`, `providerChanged`, `changed`, `notSent`, `failed`). Never throws |
+| `newCardForm()`, `payTypedCard(orderId, card, saveCard, browser, returnUrl)`, `cardFrameRefused` | The card typed on this page (`redsys.cardForm`, comandes ADR 0021): what Redsys's frame needs for one payment (null: none now); the payment with the card it gave (one key while its answer is lost or still coming), a `TypedNext` (logic/card-frame.ts: `paid`, `leave`, `pending`, `refused`, `again` (another form), `off` (the bank's page), `providerChanged`, `changed`, `notSent`, `failed`); whether the frame can't be shown on this visit. Never throw |
 | `placeOrder(input, { bank: { returnUrl, saveCard } })`, `bankRedirect(orderId, returnUrl, saveCard)` | `saveCard: true` only when «Recorda-la per a la propera» is ticked |
 | `rememberPhone(phone)`, `forgetPhone()`, `bankReturned(orderId, 'ok' \| 'ko')`, `forgetReturn(orderId)` | The kept number; a return from the bank's page (the app's `openOrderLink` sets it) |
 | `payOrder(orderId)` | The PaymentIntent for an order awaiting payment («Torna-ho a provar», «Paga»): `{ ok: true, payment }` or `{ ok: false, refusal: 'notSent' \| 'failed' }` |
@@ -163,7 +164,10 @@ browser's Back, the app back in front still here, or the bank's page not opening
 (comandes 18 Dec, while `redsys.savedCards`): `payWithKeptCard()` places the order for Redsys as for Bizum (its redirect not
 followed) or takes the unpaid one, then pays it with the card kept from this browser (`browserInfo`: 3-D Secure's data);
 `payOnBank(saveCard)` sends «Recorda-la per a la propera». `KeptCardPanel` draws it in «Targeta»'s panel. Try it:
-`npm run comandes:mock -- --port 8750 --payment-provider redsys-bizum --saved-cards --saved-card-outcome refused`. The bank's return is the
+`npm run comandes:mock -- --port 8750 --payment-provider redsys-bizum --saved-cards --saved-card-outcome refused`. **The card typed on this page** (comandes ADR 0021, D671, while `redsys.cardForm`): `payWithTypedCard(form,
+saveCard)` asks `pay/typed-card.svelte.ts` (`TypedCardForm`, Redsys's frame's state, drawn by `TypedCardBox`) for the card first,
+then goes as with the card kept. Try it: `… --payment-provider redsys-bizum --card-form --saved-cards`, any card, its last digit
+picking the answer (tools/comandes-mock/README.md). The bank's return is the
 router's `order` route with `payment`. Try it: `npm run comandes:mock -- --port 8750 --payment-provider redsys-bizum` (or
 `redsys`); the number's last digit picks Bizum's answer (tools/comandes-mock/README.md).
 

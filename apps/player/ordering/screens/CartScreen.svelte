@@ -53,6 +53,7 @@
   import PayTrouble from '../components/PayTrouble.svelte';
   import { haptic, tick } from '../haptics.ts';
   import { keepsCards, keptCardSpoken, payWay, paysNow } from '../logic/bank-pay.ts';
+  import { typesCards } from '../logic/card-frame.ts';
   import { lineMax, vatIncludedCents, type CartView } from '../logic/cart.ts';
   import {
     blockNotice,
@@ -88,6 +89,7 @@
   import type { PlaceInput } from '../model.svelte.ts';
   import { BizumForm } from '../pay/bizum-form.svelte.ts';
   import { PayFlow } from '../pay/flow.svelte.ts';
+  import { TypedCardForm } from '../pay/typed-card.svelte.ts';
   import { O } from '../strings.ts';
   import type { ScreenProps } from './types.ts';
 
@@ -122,6 +124,9 @@
   const keeps = $derived(way.kind === 'bank' && keepsCards(store.event, store.bankFallback));
   /** «Targeta» pays with the card kept (none kept, or «Una altra targeta»: the bank's page). */
   const keptCard = $derived(keeps && store.savedCard !== null && !store.otherCard ? store.savedCard : null);
+  /** The card typed on this page, in Redsys's frame (`redsys.cardForm`): null where it can't be, so the bank's page takes it. */
+  const typedForm = new TypedCardForm(untrack(() => store));
+  const cardHere = $derived(way.kind === 'bank' && typesCards(store.event, store.bankFallback) && typedForm.phase !== 'failed' ? typedForm : null);
 
   function placeInput(): PlaceInput | null {
     const handoverNow = handoverInput(store.checkout.handover, store.destination);
@@ -462,8 +467,9 @@
     }
     haptic('pick');
     if (method !== 'bizum') {
-      // The card kept pays from here; else the bank's page, keeping the card when the player ticked the box (offered only while none is kept, D632).
-      const next = keptCard !== null ? await flow.payWithKeptCard() : await flow.payOnBank(keeps && store.savedCard === null && store.saveCardTicked);
+      // The card kept pays from here, or the card typed here; else the bank's page. Kept for later when the player ticked the box (offered only while none is kept, D632).
+      const save = keeps && store.savedCard === null && store.saveCardTicked;
+      const next = keptCard !== null ? await flow.payWithKeptCard() : cardHere !== null ? await flow.payWithTypedCard(cardHere, save) : await flow.payOnBank(save);
       if (next?.kind === 'providerChanged') haptic('warning');
       return;
     }
@@ -669,11 +675,11 @@
           labelledby="{uid}-pay"
           onpick={pickChoice}
           focusCard={form.toCard}
-          keptCard={keeps && store.savedCard !== null}
+          cardSaid={cardHere !== null || (keeps && store.savedCard !== null)}
         >
           {#snippet panel(at: PayCard)}
             {#if at === 'bizum'}<BizumPanel {form} busy={working} onsubmit={() => void order()} />{/if}
-            {#if at === 'card' && keeps}<KeptCardPanel {store} busy={working} />{/if}
+            {#if at === 'card' && (keeps || cardHere !== null)}<KeptCardPanel {store} busy={working} {keeps} form={cardHere} />{/if}
             {#if at === 'cash' && askCash}<CashPicker amountCents={totalCents} count={store.cashDraft} onchange={(count: CashCount) => { store.setCashDraft(count); }} />{/if}
           {/snippet}
         </PayChoices>

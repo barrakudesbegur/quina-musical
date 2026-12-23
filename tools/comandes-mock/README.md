@@ -10,7 +10,7 @@ npm run comandes:mock -- --port 8710
 node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secret <whsec_…>]
   [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
   [--expire-after-sec <n>] [--design-dir <comandes/design>]
-  [--payment-provider stripe|redsys|redsys-bizum|none] [--saved-cards] [--saved-card-outcome paid|confirm|pending|refused|forgotten]
+  [--payment-provider stripe|redsys|redsys-bizum|none] [--card-form] [--saved-cards] [--saved-card-outcome paid|confirm|pending|refused|forgotten]
   [--bizum-answer-sec <n>] [--bizum-ttl-sec <n>] [--bizum-lapse-sec <n>] [--pay-later-sec <n>] [--pay-first never|always|<cents>] [--ask-cash-amount always|afterOrdering|never]
 ```
 
@@ -24,6 +24,7 @@ node tools/comandes-mock/main.ts --port <p> [--webhook-url <url> --webhook-secre
 | `--expire-after-sec` | How long an order paid now waits for its payment (default 900, comandes's 15 minutes). |
 | `--payment-provider` | Who takes «Pagar ara» (below, «Redsys and Bizum»): `stripe` (default, as before), `redsys` (Redsys's page), `redsys-bizum` (and Bizum from the app's own page, comandes's default where Redsys is), `none` (no online payment). |
 | `--saved-cards` | With `redsys` or `redsys-bizum`: Redsys keeps cards for later payments (`redsys.savedCards: true`; below, «The card the bank keeps»). |
+| `--card-form` | With `redsys` or `redsys-bizum`: the card is typed on the app's own page, in the mock's fake of Redsys's frame (`redsys.cardForm: true`; below, «The card typed on our page»). |
 | `--saved-card-outcome` | What a payment with the card kept answers (default `paid`): `paid`, `confirm` (the fake page as 3-D Secure), `pending` (paid `--bizum-answer-sec` later), `refused`, `forgotten` (refused, the card dropped). |
 | `--bizum-answer-sec` | When a Bizum request is approved or rejected in the «bank's app» (default 5, comandes's fake). Fractions allowed, for the e2e. |
 | `--bizum-ttl-sec` | Bizum's wait: `sent.expiresAt` (default 240, Bizum's 4 minutes). |
@@ -252,6 +253,20 @@ redsys-bizum --saved-cards [--saved-card-outcome refused]`.
   `--bizum-answer-sec` later), `refused` (`forgotten: false`, the try failed), `forgotten` (`refused` with `forgotten:
   true`, the card dropped).
 
+## The card typed on our page (Redsys's frame)
+
+comandes's card form (ADR 0021): `npm run comandes:mock -- --payment-provider redsys-bizum --card-form [--saved-cards]`.
+
+- **The switch:** `redsys.cardForm` in the public event (`POST /_mock/payment-provider` takes `"cardForm": true`, or
+  `"notListed"`: offered, but the frame is refused as by a bank that doesn't list the site, so the app goes to the bank's
+  page by itself).
+- **The form:** `POST …/card-form` → `CardForm`, whose `frameUrl` is the mock's fake frame (`/bank/card-frame`,
+  [card-frame.ts](card-frame.ts)): the real one's fields and `postMessage` words, in the CSS it's sent.
+- **Paying with it:** `POST …/orders/<id>/card-form-payment`, by the card's last digit: `1` `refused`, `2` `pending` (paid
+  `--bizum-answer-sec` later), `4` `confirm` (a fake page try, as the bank's 3-D Secure), else `paid`; with `saveCard`,
+  `confirm` instead of `paid`. A form used already is a `validation`. Any 13 digits or more, 4 for the expiry and 3 for the
+  CVV will do.
+
 ## The control API
 
 | Request | What |
@@ -266,7 +281,7 @@ redsys-bizum --saved-cards [--saved-card-outcome refused]`.
 | `POST /_mock/orders/<orderId>/hold` · `/release` | A member holds a placed order left to pay (`hold { at, memberId }`, `order.updated` with the change `order.held`), or lets it through (`order.released`). |
 | `POST /_mock/entries/<entryId>` `{ "prices"?, "availability"?, "soldOutOptionIds"?, "priceLabel"?, "allowNotes"? }` | A manager's menu change, of any entry, as one `menu.entry_updated`: the PATCH's fields (`priceLabel: null` takes the label off) and whether it takes a note (no entry does on the real menu; the e2e turns it on to test the note), absolute (`prices: { variants: [{ variantId, priceCents }], options: [{ optionId, priceDeltaCents }] }`). |
 | `POST /_mock/event` `{ "open"?, "paused"?, "message"?, "payFirst"?: { "mode": "never" \| "above" \| "always", "aboveCents"? (5000) } \| null, "askCashAmount"?: "always" \| "afterOrdering" \| "never", "unpaidOrderLimits"?: { "maxOpenOrders", "maxTotalCents" } }` | Open or close the event; pause or resume customer ordering; which orders to pay at the handover are held until they're paid (null: the event says nothing, as a comandes before ADR 0018); the unpaid ceiling. |
-| `POST /_mock/payment-provider` `{ "provider": "stripe" \| "redsys" \| "none", "bizumRequest"?: true, "savedCards"?: true }` | A manager switching who takes «Pagar ara» (above, «Redsys and Bizum»): `event.updated` on the public stream; the answer is the public event. |
+| `POST /_mock/payment-provider` `{ "provider": "stripe" \| "redsys" \| "none", "bizumRequest"?: true, "savedCards"?: true, "cardForm"?: true \| "notListed" }` | A manager switching who takes «Pagar ara» (above, «Redsys and Bizum»): `event.updated` on the public stream; the answer is the public event. |
 | `POST /_mock/saved-card-outcome` `{ "outcome": "paid" \| "confirm" \| "pending" \| "refused" \| "forgotten" }` | What the next payments with the card kept answer (above, «The card the bank keeps»). |
 | `POST /_mock/customers/<customerId>/saved-card` `{ "card": { "brand"?, "last4"?, "expiry" } \| null }` | Keeps a card for a customer straight away (or drops it), as if a payment had asked to; 404 for a customer the mock doesn't know. |
 | `POST /_mock/venue-map` `{ "remove"?: ["<tableId>"], "rename"?: { "<tableId>": "<label>" } }` | A manager's change of the venue map: those tables go (from the list and the map; an order to one is then `unknownTable`), those are renamed (labels stay unique, 1–24 characters). Its `version` goes up by one, even with an empty body, the public stream sends `venue_map.updated`, and the answer is the new table list. Unknown ids are refused. |
@@ -324,6 +339,6 @@ isn't part of `npm test`.
 ## Tests
 
 `npm run test:ordering` runs them with packages/comandes's client against a mock on a free port
-([mock.test.ts](mock.test.ts)), Redsys and Bizum with fast timings ([bank.test.ts](bank.test.ts)), the card the bank keeps ([saved-card.test.ts](saved-card.test.ts)), a local webhook receiver that verifies each signature with packages/comandes/webhooks.ts
+([mock.test.ts](mock.test.ts)), Redsys and Bizum with fast timings ([bank.test.ts](bank.test.ts)), the card the bank keeps ([saved-card.test.ts](saved-card.test.ts)), the card typed on our page ([card-form.test.ts](card-form.test.ts)), a local webhook receiver that verifies each signature with packages/comandes/webhooks.ts
 ([hooks.test.ts](hooks.test.ts)), Stripe mode against a faked CLI ([stripe-mode.test.ts](stripe-mode.test.ts)), and the
 CLI runner against a fake `stripe` executable ([stripe.test.ts](stripe.test.ts)).
