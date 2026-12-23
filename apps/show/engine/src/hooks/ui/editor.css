@@ -102,7 +102,7 @@ header .message { flex: 1; min-width: 0; color: var(--warn); text-align: right; 
 .slot .where { color: var(--quiet); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 1px; }
 .slot .suggested { text-decoration: underline dashed; text-underline-offset: 3px; text-decoration-color: #5a677c; }
 .slot .where strong { color: var(--text); margin-right: 4px; }
-.slot .note { font-size: 11px; color: var(--c); white-space: nowrap; }
+.slot .note { font-size: 11px; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot.empty { border: 1px dashed color-mix(in oklab, var(--c) 45%, var(--line)); padding-top: 9px; background: none; }
 .slot.empty .name { color: var(--quiet); }
 .slot.provisional { border-style: dashed; border-top-width: 1px; padding-top: 9px; border-color: color-mix(in oklab, var(--c) 65%, transparent); }

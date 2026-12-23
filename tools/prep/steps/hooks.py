@@ -55,7 +55,9 @@ def with_auto_hooks(song: dict, override: dict) -> dict:
     stamps = sorted(
         ({"tag": v.get("tag", "main"), "time": float(v["downbeatSec"]), "auto": cand,
           **({"provisional": True} if v.get("provisional") else {}),
-          **{k: v[k] for k in PLACED_FIELDS if v.get(k) is not None}} for cand, v in approved.items() if "downbeatSec" in v),
+          **{k: v[k] for k in PLACED_FIELDS if v.get(k) is not None}} for cand, v in approved.items()
+         # A drafted alternate or reserve nobody accepted never plays; a provisional best does, so the song has a hook.
+         if "downbeatSec" in v and not (v.get("provisional") and v.get("tag") != "best")),
         key=lambda stamp: stamp["time"],
     )
     return {**song, "timestamps": [*song.get("timestamps", []), *stamps]} if stamps else song

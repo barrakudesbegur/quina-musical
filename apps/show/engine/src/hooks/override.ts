@@ -9,8 +9,11 @@ import { isRecord } from '../audio/loader.ts';
 export interface AutoHookDecision {
   tag: string;
   downbeatSec: number;
-  /** Bulk-approved by hooks_auto.py --provisional (D227), or standing in for a deleted best one, until the user's own. */
+  /** A draft (tools/listen), hooks_auto.py's bulk pick (D227) or a stand-in for a deleted best one, until the user takes it.
+   * The show plays a provisional best hook, never a provisional alternate or reserve (hooks.py). */
   provisional?: boolean;
+  /** What the moment is, in a few words, for a draft («Final chorus with choir»). Gone once the hook is moved. */
+  what?: string;
   /** The best hook is the user's: placed, moved, swapped in or accepted. */
   confirmedByUser?: boolean;
   /** Saved by the hook editor: it lands exactly at `downbeatSec`, on any beat or between two (hooks.py). */

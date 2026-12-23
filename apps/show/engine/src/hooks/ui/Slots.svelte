@@ -31,7 +31,7 @@
       <span class="name"><SlotIcon {slot} hollow={!hook || hook.provisional} size={16} />{look.name}{#if i < 9}<kbd>{i + 1}</kbd>{/if}</span>
       {#if hook}
         <span class="where"><strong>{clockText(hook.sec, 2)}</strong> <span class:suggested={hook.leadInSec == null} title={hook.leadInSec == null ? 'Suggested: nobody has set it' : null}>lead-in {session.leadInOf(hook).toFixed(1)} s</span></span>
-        {#if hook.provisional}<span class="note">Computer’s pick, <kbd>↵</kbd> accepts it</span>{/if}
+        {#if hook.what || hook.provisional}<span class="note" title={hook.what}>{hook.what ?? 'Computer’s pick'}</span>{/if}
       {:else}
         <span class="where">Press {i + 1} to add it {where}</span>
       {/if}

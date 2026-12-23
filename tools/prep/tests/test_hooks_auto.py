@@ -147,6 +147,14 @@ def test_a_provisional_best_is_the_top_undecided_candidate_and_never_overrides_a
     assert hooks_auto.provisional_override(song, {}, None) is None
 
 
+def test_only_a_best_hook_plays_as_a_draft():
+    song = hooks_step.with_auto_hooks({"id": 7}, {"autoHooks": {
+        "7-best": {"tag": "best", "downbeatSec": 40.0, "placed": True, "provisional": True},
+        "7-alternate-1": {"tag": "main", "downbeatSec": 60.0, "placed": True, "provisional": True},
+        "7-alternate-2": {"tag": "main", "downbeatSec": 80.0, "placed": True}}})
+    assert [(s["tag"], s["time"]) for s in song["timestamps"]] == [("best", 40.0), ("main", 80.0)]
+
+
 def test_the_provisional_flag_rides_into_the_hook_and_the_index():
     import analyze
     song = {"id": 7}

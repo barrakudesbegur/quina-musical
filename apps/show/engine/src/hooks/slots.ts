@@ -27,8 +27,10 @@ export interface PlacedHook {
   sec: number;
   /** How long before `sec` a transition may start bringing it in; null: nobody set it, the suggestion plays. */
   leadInSec: number | null;
-  /** The computer's pick, until the user places, moves or accepts it. */
+  /** A draft of the computer's, until the user places, moves, swaps or accepts it. */
   provisional: boolean;
+  /** What a drafted moment is, in a few words. */
+  what?: string;
   /** Transition types (recipe ids) the show never uses into this hook. */
   avoid: readonly string[];
 }
@@ -56,7 +58,8 @@ export function readHooks(songId: number, override: Override): Hooks {
   const hooks = new Map<SlotId, PlacedHook>();
   const older: [string, AutoHookDecision][] = [];
   const put = (slot: SlotId, d: AutoHookDecision) => hooks.set(slot, {
-    slot, sec: d.downbeatSec, leadInSec: d.leadInSec ?? null, provisional: d.tag === BEST_TAG && d.confirmedByUser !== true, avoid: d.avoid ?? [],
+    slot, sec: d.downbeatSec, leadInSec: d.leadInSec ?? null, avoid: d.avoid ?? [], ...(d.what ? { what: d.what } : {}),
+    provisional: d.provisional === true || (d.tag === BEST_TAG && d.confirmedByUser !== true),
   });
   for (const [id, d] of Object.entries(override.autoHooks ?? {})) {
     const slot = id.startsWith(`${songId}-`) ? id.slice(`${songId}-`.length) : '';
@@ -85,7 +88,8 @@ function writeHooks(songId: number, override: Override, hooks: Hooks): Override 
     tag: TAGS[kindOf(h.slot)], downbeatSec: round4(h.sec), placed: true,
     ...(h.leadInSec == null ? {} : { leadInSec: round4(h.leadInSec) }),
     ...(h.avoid.length ? { avoid: [...h.avoid] } : {}),
-    ...(h.slot === 'best' ? (h.provisional ? { provisional: true } : { confirmedByUser: true }) : {}),
+    ...(h.what ? { what: h.what } : {}),
+    ...(h.provisional ? { provisional: true } : h.slot === 'best' ? { confirmedByUser: true } : {}),
   }]));
   // An empty list of marks is the user's too: they cleared last year's (marksOf shows those while there is no list).
   return { ...withoutEmpty({ ...kept, autoHooks }), ...(kept.marks ? { marks: kept.marks } : {}) };
@@ -196,8 +200,7 @@ export function swap(song: Song, from: SlotId, to: SlotId): Override {
   const y = hooks.get(to);
   if (!x || from === to) return song.override;
   hooks.set(to, { ...x, slot: to, provisional: false });
-  // The computer's pick gives way instead: nobody chose it, so it never becomes a hook the show may play on a repeat.
-  if (y && !y.provisional) hooks.set(from, { ...y, slot: from, provisional: false });
+  if (y) hooks.set(from, { ...y, slot: from }); // a draft stays one: the show won't play it from there until it's accepted
   else hooks.delete(from);
   return save(song, withBest(song, hooks));
 }
@@ -220,12 +223,21 @@ function withBest({ analysis, candidates }: Song, hooks: Map<SlotId, PlacedHook>
   return hooks.set('best', { slot: 'best', sec, leadInSec: null, provisional: true, avoid: [] });
 }
 
-/** The computer's best hook is good as it is: it's the user's now. */
+/** The song's hooks are good as they are: every draft left in it is the user's now. */
 export function accept(song: Song): Override {
   const hooks = hooksOf(song);
-  const best = hooks.get('best');
-  if (!best?.provisional) return song.override;
-  hooks.set('best', { ...best, provisional: false });
+  if (![...hooks.values()].some((h) => h.provisional)) return song.override;
+  for (const [slot, h] of hooks) hooks.set(slot, { ...h, provisional: false });
+  return save(song, hooks);
+}
+
+/** A drafted hook, before anybody heard it. */
+export interface DraftedHook { slot: SlotId; sec: number; leadInSec: number | null; what: string }
+
+/** The file with these drafts in the slots nobody has filled; a best hook that was only the computer's gives way. */
+export function withDrafts(song: Song, drafts: readonly DraftedHook[]): Override {
+  const hooks = hooksOf(song);
+  for (const d of drafts) if (hooks.get(d.slot)?.provisional !== false) hooks.set(d.slot, { ...d, provisional: true, avoid: [] });
   return save(song, hooks);
 }
 
@@ -278,7 +290,7 @@ export function statusOf(row: Pick<IndexRow, 'id' | 'excluded'>, override: Overr
   if (override.exclude ?? row.excluded) return 'out';
   const hooks = readHooks(row.id, override);
   if (hooks.get('best')?.provisional === false) return 'done';
-  return override.marks?.length || hooks.size > 1 ? 'marked' : 'todo';
+  return override.marks?.length || [...hooks.values()].some((h) => !h.provisional) ? 'marked' : 'todo';
 }
 
 // ---------------------------------------------------------------------------------------------- trying a hook

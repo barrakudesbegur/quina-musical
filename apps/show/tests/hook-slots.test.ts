@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  accept, addMark, byBeats, marksOf, moveMark, onBars, place, readHooks, remove, removeMark, setAvoided, setLeadIn, slotsOf, statusOf, swap, withHook, type SlotId, type Song,
+  accept, addMark, byBeats, marksOf, moveMark, onBars, place, readHooks, remove, removeMark, setAvoided, setLeadIn, slotsOf, statusOf, swap, withDrafts, withHook, type SlotId, type Song,
 } from '../engine/src/hooks/slots.ts';
 import { PREVIOUS_HOOKS } from '../engine/src/hooks/previous.ts';
 import { isOverride, type HookCandidate, type Override } from '../engine/src/hooks/override.ts';
@@ -77,8 +77,9 @@ test('two hooks change places, and one moved into an empty slot leaves its own',
   assert.deepEqual(secs(swap(song(o), 'reserve-1', 'best')), { best: 60, 'reserve-1': 20 });
   assert.deepEqual(secs(swap(song(o), 'reserve-1', 'alternate-2')), { best: 20, 'alternate-2': 60 });
   assert.equal(swap(song(o), 'alternate-1', 'best'), o, 'nothing to move');
-  // The computer's pick isn't a choice: a hook moved into its place sends it away, not to a slot the show plays from.
-  assert.deepEqual(secs(swap(song(place(song(PROVISIONAL), 'alternate-1', 41)), 'alternate-1', 'best')), { best: 41 });
+  // A draft that gives its place up is still a draft: the show won't play it from there until it's accepted.
+  const swapped = readHooks(7, swap(song(place(song(PROVISIONAL), 'alternate-1', 41)), 'alternate-1', 'best'));
+  assert.deepEqual([swapped.get('best')?.provisional, swapped.get('alternate-1')?.provisional], [false, true]);
 });
 
 test('without its best hook the computer’s next pick stands in, until it is accepted', () => {
@@ -139,4 +140,19 @@ test('the suggested lead-in is the hook’s beat’s, or a second without the le
   assert.equal(suggestedLeadIn(null, RAW.beats, 0.4), 0.4, 'never before the song starts');
   assert.equal(readLevels(null), null);
   assert.equal(readLevels({ schemaVersion: 2, hopSec: 0.05, parts: { vocals: [] }, leadIn: [] }), null);
+});
+
+test('drafts fill only the slots nobody filled, keep their words until moved, and Enter takes them all', () => {
+  const mine = place(song(PROVISIONAL), 'alternate-1', 41);
+  const drafted = withDrafts(song(mine), [
+    { slot: 'best', sec: 60, leadInSec: null, what: 'Last chorus' }, { slot: 'alternate-1', sec: 20, leadInSec: null, what: 'Riff' }, { slot: 'reserve-1', sec: 80, leadInSec: 2, what: 'Bridge' },
+  ]);
+  assert.deepEqual(secs(drafted), { best: 60, 'alternate-1': 41, 'reserve-1': 80 }, "the user's own stays");
+  const hooks = readHooks(7, drafted);
+  assert.deepEqual([hooks.get('best')?.what, hooks.get('best')?.provisional, hooks.get('reserve-1')?.leadInSec], ['Last chorus', true, 2]);
+  assert.equal(statusOf({ id: 7, excluded: false }, withDrafts(song({}), [{ slot: 'best', sec: 60, leadInSec: null, what: '' }, { slot: 'reserve-1', sec: 80, leadInSec: null, what: '' }])), 'todo', 'drafts are not work done');
+  assert.equal(readHooks(7, place(song(drafted), 'best', 62)).get('best')?.what, undefined, 'moved, it may be another moment');
+  const taken = accept(song(drafted));
+  assert.ok([...readHooks(7, taken).values()].every((h) => !h.provisional));
+  assert.equal(statusOf({ id: 7, excluded: false }, taken), 'done');
 });

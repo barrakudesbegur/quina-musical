@@ -3730,6 +3730,7 @@ The user, on the hooks review and the transition playground: "Please remove most
 - **T** plays the next transition at once, **R** the same one with the change just made, **X** never uses this type into this hook again.
 - **Undo and redo** cover every edit of the song, and survive a reload.
 - **A song is done** when its best hook is the user's: placed, moved, or accepted with Enter.
+- **Drafts** (the user: "maybe astra can already draft the hooks with all their variants for me"): every song starts with its slots drafted, hollow until accepted: the 31 returning songs from the user's own 2025 hooks, the others from Astra's listening. Enter takes the whole song. A draft that isn't accepted never plays, but for a best hook, so the song always has one.
 By: the user, 23 Dec. Amends: D607, D623, D625, D630 (the pages; the store stays), D643 (the review's keys). Lives in: apps/show/README.md; GLOSSARY.md; apps/show/engine/src/hooks.
 
 ### D666 · The next song comes in over its hook's lead-in, and the room never loses the beat · 2026-12-23 · Built; how it sounds waits for the user's ear
