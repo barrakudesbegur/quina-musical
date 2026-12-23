@@ -267,8 +267,9 @@ export async function runCase(c: RenderCase, mode: Mode, graphOptions: GraphOpti
     result.clickErrorMs = ((clickAt - T) / SR) * 1000;
     result.residual = maxAbs(rendered, T + Math.round(0.2 * SR), T + Math.round(0.4 * SR));
   } else if (mode === 'silence' && plan.a) {
-    // A's own path from the end of its move (the gap, or the bridge's start) until after the landing.
-    const silentAt = plan.shape === 'S2' ? plan.exitAt : plan.T - plan.hook.pickupSec - plan.gapBeats * plan.hook.beat;
+    // A's own path from the end of its move (the gap, or the bridge's start) until after the landing. Where its drums carry
+    // the beat through the gap (plan/entrance.ts), from the landing on.
+    const silentAt = plan.layers.includes('beat') ? plan.T : plan.shape === 'S2' ? plan.exitAt : plan.T - plan.hook.pickupSec - plan.gapBeats * plan.hook.beat;
     const from = Math.round((Math.max(plan.a.stopAt, silentAt) + 0.03) * SR);
     result.residual = maxAbs(rendered, from, T + Math.round(0.5 * SR));
   }
@@ -345,10 +346,10 @@ export function renderSet(): RenderCase[] {
   for (const variant of ['baby', 'chirp', 'forward'] as const) add(`D19 ${variant}`, 'D19', 'late', { kit: { vocals: true, build: true }, force: { variant } });
   // Late always Teases: the riff bed plays over B's stem Tease (never under a low-passed B).
   for (const variant of ['dry', 'throw', 'gate'] as const) add(`D5 riff ${variant}`, 'R7', 'late', { kit: { riff: true, vocals: true }, force: { riff: true, variant } }, variant === 'dry');
-  add('D14 tape after R5', 'R5', 'late', { force: { landing: 'tape' } }, true);
+  add('D14 tape after R5', 'R5', 'late', { force: { landing: 'tape', gapBeats: 1 } }, true);
   add('D14 tape after R10 (stem Tease)', 'R10', 'final', { kit: { vocals: true }, force: { landing: 'tape' } });
-  add('D14 tape after D2', 'D2', 'final', { force: { landing: 'tape' } });
-  add('gap chop (D11 in S1)', 'R1', 'late', { kit: { vocals: true }, force: { gapLayer: 'chop', landing: 'cymbal' } }, true);
+  add('D14 tape after D2', 'D2', 'final', { force: { landing: 'tape', gapBeats: 1 } });
+  add('gap chop (D11 in S1)', 'R1', 'late', { kit: { vocals: true }, force: { gapLayer: 'chop', landing: 'cymbal', gapBeats: 1 } }, true);
   add('gap scratch (D19 in S1)', 'D3', 'final', { kit: { vocals: true, build: true }, force: { gapLayer: 'scratch', landing: 'cymbal' } });
   add('D9 ghost on a bridge', 'R7', 'late', { kit: { vocals: true }, force: { ghost: true, exit: 'echo' } });
   add('D9 ghost becomes a voice', 'R2', 'late', { kit: { vocals: true, keys: true }, force: { ghost: true, ghostVoice: true } });

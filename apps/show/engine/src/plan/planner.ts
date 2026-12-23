@@ -284,6 +284,8 @@ export interface PlanForce {
   ghostVoice?: boolean | null;
   riff?: boolean | null;
   gapLayer?: GapLayerKind | null;
+  /** The silence before B, in its beats (the draw's otherwise). */
+  gapBeats?: number | null;
   preverbSource?: PreverbSource | null;
 }
 
@@ -478,7 +480,7 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
   // Silence before the hit, never when the pickup is long (the first syllable must not clip); some recipes
   // want at least a little (D2's crowd gap, D11's breath after the chops). It varies, away from the last gaps.
   const drawnGap = hookPickup > gB.beat ? 0 : freshNumber(vocal === 'entry' ? VOCALS.entryGapBeats : phase.gapBeats, memory.gaps, VARIETY.gap, rng);
-  const gapBeatsFor = (r: Recipe) => (pickupFor(r) > gB.beat || (r.shape === 'S2' && entranceAt(r, 0, -Infinity)) ? 0 : roomFor(r, Math.max(drawnGap, r.minGapBeats?.(phase.name) ?? 0)));
+  const gapBeatsFor = (r: Recipe) => (pickupFor(r) > gB.beat || (r.shape === 'S2' && entranceAt(r, 0, -Infinity)) ? 0 : roomFor(r, force?.gapBeats ?? Math.max(drawnGap, r.minGapBeats?.(phase.name) ?? 0)));
   /** B's lead-in covers the gap: never a silence longer than it, a hole before B is heard. */
   const roomFor = (r: Recipe, gap: number) => (r.shape === 'S1' && entranceAt(r, 0, -Infinity) ? Math.min(gap, (leadInFor(r) / gB.beat) * 0.75) : gap);
   // A Tease from B's own stems when they cover this hook; otherwise a low-passed one, less often.
