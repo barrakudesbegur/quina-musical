@@ -1,8 +1,31 @@
 {
   "autoHooks": {
-    "129-auto-0": {
+    "129-best": {
       "tag": "best",
-      "downbeatSec": 83.9622,
+      "downbeatSec": 55.8178,
+      "placed": true,
+      "what": "First big title chorus",
+      "provisional": true
+    },
+    "129-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 83.1333,
+      "placed": true,
+      "what": "Brass and group singalong refrain",
+      "provisional": true
+    },
+    "129-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 69.0622,
+      "placed": true,
+      "what": "Second half of the chorus",
+      "provisional": true
+    },
+    "129-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 18.1622,
+      "placed": true,
+      "what": "Familiar opening verse over dance beat",
       "provisional": true
     }
   }

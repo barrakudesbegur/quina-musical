@@ -1,8 +1,56 @@
 {
   "autoHooks": {
-    "29-auto-0": {
+    "29-best": {
       "tag": "best",
-      "downbeatSec": 126.6222,
+      "downbeatSec": 119.1956,
+      "placed": true,
+      "leadInSec": 0.87,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "29-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 201.0489,
+      "placed": true,
+      "leadInSec": 0.5,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "29-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 74.54,
+      "placed": true,
+      "leadInSec": 0,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "29-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 29.8844,
+      "placed": true,
+      "leadInSec": 0.38,
+      "what": "Yours in 2025 (reserve)",
+      "provisional": true
+    },
+    "29-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 0.116,
+      "placed": true,
+      "what": "Spoken rap over bright, exposed piano chords",
+      "provisional": true
+    },
+    "29-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 163.8422,
+      "placed": true,
+      "what": "Low, doubled melodic chant over pulsing bass",
+      "provisional": true
+    },
+    "29-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 14.9978,
+      "placed": true,
+      "what": "Soaring solo vocal with a light keyboard backing",
       "provisional": true
     }
   }

@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "47-auto-0": {
+    "47-best": {
       "tag": "best",
-      "downbeatSec": 233.3467,
+      "downbeatSec": 170.5778,
+      "placed": true,
+      "what": "Huge dance chorus and signature melody",
+      "provisional": true
+    },
+    "47-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 115.1911,
+      "placed": true,
+      "what": "Full-beat female verse entrance",
+      "provisional": true
+    },
+    "47-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 37.6622,
+      "placed": true,
+      "what": "Pitbull's punchy rap entrance",
+      "provisional": true
+    },
+    "47-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 200.1178,
+      "placed": true,
+      "what": "High-energy shouted dance bridge",
+      "provisional": true
+    },
+    "47-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 74.5778,
+      "placed": true,
+      "what": "Beat drops out for a soft, soaring vocal breakdown",
+      "provisional": true
+    },
+    "47-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 15.4978,
+      "placed": true,
+      "what": "Deep spoken chant over a gradually building beat",
+      "provisional": true
+    },
+    "47-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 0.72,
+      "placed": true,
+      "what": "Atmospheric male chant with sparse accordion backing",
       "provisional": true
     }
   }

@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "46-auto-0": {
+    "46-best": {
       "tag": "best",
-      "downbeatSec": 183.0844,
+      "downbeatSec": 76.4289,
+      "placed": true,
+      "what": "Huge chorus with the dance beat dropping in",
+      "provisional": true
+    },
+    "46-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 135.4778,
+      "placed": true,
+      "what": "Title refrain as the beat kicks back in",
+      "provisional": true
+    },
+    "46-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 167.8489,
+      "placed": true,
+      "what": "Full-beat repeating bridge",
+      "provisional": true
+    },
+    "46-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 0.224,
+      "placed": true,
+      "what": "Signature opening synth and vocal motif",
+      "provisional": true
+    },
+    "46-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 45.0022,
+      "placed": true,
+      "what": "Dance beat drops away beneath a soaring, exposed vocal",
+      "provisional": true
+    },
+    "46-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 152.6156,
+      "placed": true,
+      "what": "Sparse electronic breakdown with clipped, rhythmic singing",
+      "provisional": true
+    },
+    "46-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 14.5089,
+      "placed": true,
+      "what": "Soft, playful verse with echoing vocals and a bouncing synth groove",
       "provisional": true
     }
   }

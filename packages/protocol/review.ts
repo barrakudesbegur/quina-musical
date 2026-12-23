@@ -20,9 +20,9 @@ export function isOverrideShape(x: unknown): x is Record<string, unknown> {
     optional(x.hookPickupBeats, isNumberMap) &&
     optional(x.signatures, (v) => isObject(v) && Object.values(v).every((d) => typeof d === 'boolean')) &&
     optional(x.signaturesOff, (v) => typeof v === 'boolean') &&
-    optional(x.autoHooks, (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && typeof d.tag === 'string' && typeof d.downbeatSec === 'number')) &&
-    optional(x.hookCues, (v) => isObject(v) && Object.values(v).every((c) => isObject(c) && typeof c.note === 'string' &&
-      (c.voiceSec === null || (isNumber(c.voiceSec) && c.voiceSec >= 0)))) &&
+    optional(x.autoHooks, (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && typeof d.tag === 'string' && typeof d.downbeatSec === 'number' &&
+      optional(d.leadInSec, (n) => isNumber(n) && n >= 0) && optional(d.avoid, isStrings))) &&
+    optional(x.marks, (v) => Array.isArray(v) && v.every((m) => isObject(m) && isNumber(m.sec) && m.sec >= 0)) &&
     optional(x.autoHooksRejected, isStrings) &&
     optional(x.hookShiftDeclined, isStrings) &&
     optional(x.reviewLater, (v) => typeof v === 'boolean');
@@ -52,7 +52,7 @@ function songErrors(x: unknown, side: string): string[] {
   return out;
 }
 
-/** What is wrong with a transition note the page sent (engine/src/transitions/notes.ts NoteInput), field by field;
+/** What is wrong with a transition note the page sent, field by field;
  * empty when it can be saved. */
 export function noteErrors(x: unknown): string[] {
   if (!isObject(x)) return ['not a note'];
@@ -74,7 +74,7 @@ export function noteErrors(x: unknown): string[] {
 }
 
 /** A note's line: the note the page sent, stamped, its fields in a fixed order so the file reads the same from line to
- * line (engine/src/transitions/notes.ts types it). Call it with a note noteErrors passed. */
+ * line. Call it with a note noteErrors passed. */
 export function stampNote(input: Record<string, unknown>, stamp: { at: string; repertoire: string; code: string | null }): Record<string, unknown> {
   type Song = { id: unknown; title: unknown; artist: unknown; hook: { sec: unknown; beat: unknown; pickupBeats: unknown; voiceSec?: unknown; is: unknown } };
   const x = input as Record<string, unknown> & { a: Song; b: Song; plan: { label: unknown; value: unknown }[] };

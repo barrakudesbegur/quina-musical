@@ -92,7 +92,8 @@ test('whole nights: the sameness table stays under its thresholds', () => {
   under(early.buildRepeat, 0.48, 'build length = previous, early'); // 61% → 44%, light early 57%, R1's lengths 42%
   under(mid.topBridgeLength.share, 0.71, 'one bridge length in mid'); // 77% → 64%
   under(late.topBridgeLength.share, 0.63, 'one bridge length in late'); // 73% → 52%
-  under(all.gapRepeat, 0.25, 'gap = previous'); // 52% → 25%, light early 27%, a quarter-beat breath 20%
+  // Shorter gaps, so fewer different ones, since the room keeps a beat through them (plan/entrance.ts).
+  under(all.gapRepeat, 0.33, 'gap = previous'); // 52% → 25%, light early 27%, a quarter-beat breath 20%, no long silences 30%
   for (const [name, s] of [['mid', mid], ['late', late], ['final', final]] as const) {
     under(s.gapRepeat, 0.4, `gap = previous in ${name}`); // 64% / 60% / 45% → 23% / 19% / 27%
     over(s.gaps, 3, `distinct gaps in ${name}`); // 3 / 2 / 2 → 3 / 4 / 3

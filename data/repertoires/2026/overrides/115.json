@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "115-auto-0": {
+    "115-best": {
       "tag": "best",
-      "downbeatSec": 125.7,
+      "downbeatSec": 61.08,
+      "placed": true,
+      "what": "Big melodic singalong chorus",
+      "provisional": true
+    },
+    "115-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 16.32,
+      "placed": true,
+      "what": "Signature title-line verse",
+      "provisional": true
+    },
+    "115-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 46.3111,
+      "placed": true,
+      "what": "Soaring melodic pre-chorus",
+      "provisional": true
+    },
+    "115-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 171.8733,
+      "placed": true,
+      "what": "Echoed breakdown chorus with claps",
+      "provisional": true
+    },
+    "115-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 98.0133,
+      "placed": true,
+      "what": "Rhythmic rap verse with a much faster vocal flow",
+      "provisional": true
+    },
+    "115-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 157.0844,
+      "placed": true,
+      "what": "Stripped-back reprise with soft strings and exposed vocals",
+      "provisional": true
+    },
+    "115-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 2.0083,
+      "placed": true,
+      "what": "Atmospheric electronic opening with wordless vocal runs",
       "provisional": true
     }
   }

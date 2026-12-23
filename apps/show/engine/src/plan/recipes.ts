@@ -13,6 +13,8 @@ import { OPEN_LPF, SILENT, dbToGain, pick, ramp, set, sfx, sweepThenReset, synth
 import type { LanePart, PlanEvent, Slice, StemName, StemParts, BlendEvent } from './events.ts';
 import { bridgeLayers, buildLayers, chooseBridge } from './bridges.ts';
 import type { BridgePattern } from './bridges.ts';
+import { enterB } from './entrance.ts';
+import type { Entrance } from './entrance.ts';
 import { impactLayer, swellLayer } from './landing.ts';
 import type { Landing } from './landing.ts';
 import { RIFF_VARIANTS, SCRATCH_STYLES, chopSlices, riffBed, scratchMove } from './layers.ts';
@@ -115,8 +117,11 @@ export const EXITS = {
       const offset = A.tl.posAt(lastBeat ? end - beatA : rollStart);
       const plan: [number, number][] = []; // [slice length in beats, count]
       if (bars >= 2) plan.push([1, bpb]);
-      if (triplet) plan.push([1 / 3, 3], [1 / 6, 6], [1 / 12, 12], [1 / 24, 12]);
-      else plan.push([0.5, 2], [0.25, 4], [0.125, 8], [0.0625, 8]);
+      // Never finer than an eighth of a beat: 1/16 slices are no longer heard as a roll but as a buzz on one pitch, the
+      // harshest moment of the whole show in the blind listening of 2026-12-23.
+      // It fills its bar: the half beat it used to leave empty was a hole before the build.
+      if (triplet) plan.push([1 / 3, 3], [1 / 6, 9], [1 / 12, 18]);
+      else plan.push([0.5, 2], [0.25, 4], [0.125, 16]);
       const total = plan.reduce((n, [, count]) => n + count, 0);
       const slices: Slice[] = [];
       let at = rollStart;
@@ -125,12 +130,11 @@ export const EXITS = {
         for (let c = 0; c < count; c++) {
           const dur = len * beatA;
           const u = k / Math.max(1, total - 1);
-          slices.push({ at, offset, dur, gain: 0.8 + 0.2 * u, ...(rateTo !== 1 ? { rate: 1 + (rateTo - 1) * u } : {}) });
+          slices.push({ at, offset, dur, gain: 0.95 - 0.25 * u, ...(rateTo !== 1 ? { rate: 1 + (rateTo - 1) * u } : {}) });
           at += dur;
           k++;
         }
       }
-      // Whatever is left of the last beat stays silent: the gap before the hit.
       return {
         aStopAt: rollStart,
         events: [
@@ -225,7 +229,7 @@ export const EXITS = {
 //    B's tempo and phase-locked to the hook (a DJ bringing in the next track's groove);
 //  - otherwise B's full mix through a closed low-pass.
 /** What a landing of B needs from the recipe's BuildArgs. */
-export type LandingArgs = Pick<BuildArgs, 'T' | 'pickupAt' | 'gapStart' | 'bStart' | 'teaseFrom' | 'tease' | 'teaseStems' | 'gB' | 'phase' | 'landing'>;
+export type LandingArgs = Pick<BuildArgs, 'T' | 'pickupAt' | 'gapStart' | 'bStart' | 'teaseFrom' | 'tease' | 'teaseStems' | 'gB' | 'phase' | 'landing' | 'entrance'>;
 
 /**
  * B's own mix taking over from its stretched layer (R8, D10, D16): silent from its start, up over
@@ -237,6 +241,9 @@ function handoverB(bStart: number, pickupAt: number): PlanEvent[] {
   return [set('B.gain', Math.min(bStart, from), SILENT), ramp('B.gain', from, pickupAt, SILENT, 1, 'lin')];
 }
 
+/** The low-passed Tease is cut to silence over this long. */
+const TEASE_OUT_SEC = 0.02;
+
 /**
  * The Tease and B's entry, then the impact. A stem Tease plays from `teaseFrom` (B's own clock, apart from its
  * main source), a low-passed one plays B itself from `bStart`. B opens on its pickup (a 4 ms declick), or with
@@ -245,18 +252,24 @@ function handoverB(bStart: number, pickupAt: number): PlanEvent[] {
  * low-passed Tease (the planner checks).
  * @param boost  added to the impact's level (D2's crowd gap lands bigger)
  */
-export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease, teaseStems, gB, phase, landing = null }: LandingArgs, boost = 0): PlanEvent[] {
+export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease: teased, teaseStems, gB, phase, landing = null, entrance = null }: LandingArgs, boost = 0): PlanEvent[] {
   const events: PlanEvent[] = [];
   const from = teaseFrom ?? bStart;
-  const stemTease = tease && Boolean(teaseStems?.includes('drums')) && gapStart - from > gB.beat;
+  const stemTease = teased && Boolean(teaseStems?.includes('drums')) && gapStart - from > gB.beat;
+  // A hook near its song's start leaves no room for the low-passed Tease: its fade in would end after the landing, and
+  // hold B at the Tease's level for good.
+  const tease = stemTease || (teased && Math.min(gapStart, pickupAt) - bStart >= gB.bar / 2 + TEASE_OUT_SEC);
   if (stemTease) {
-    const span = gapStart - from;
-    const parts: StemParts = { drums: { from: SILENT, to: 0.9, t0: from, t1: from + Math.min(gB.bar, span / 2) } };
+    // B's own groove runs right into its hook, where the rest of the band joins it: the same drums on the same clock, so
+    // the handover isn't heard (it used to stop at the gap, a hole just before the landing).
+    const until = pickupAt;
+    const span = until - from;
+    const parts: StemParts = { drums: { from: 0.5, to: 0.9, t0: from, t1: from + Math.min(gB.bar, span / 2) } };
     if (teaseStems?.includes('bass') && span >= 1.5 * gB.bar) {
-      const t0 = gapStart - gB.bar;
+      const t0 = until - gB.bar;
       parts.bass = { from: SILENT, to: 0.8, t0, t1: t0 + gB.beat };
     }
-    events.push({ kind: 'stems', deck: 'B', at: from, until: gapStart, parts });
+    events.push({ kind: 'stems', deck: 'B', at: from, until, parts });
   } else if (tease) {
     // The Tease ends by the gap, or (no gap) by B's entry on the pickup: its events then come before the ones that take
     // B over (sweepThenReset), so B lands open, never left low-passed (F18).
@@ -268,7 +281,9 @@ export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease, teaseSt
     events.push(ramp('B.gain', teaseEnd - 0.01, teaseEnd, 0.3, SILENT, 'lin'));
     events.push(ramp('B.gain', pickupAt - 0.003, pickupAt, SILENT, 1, 'lin'));
   }
-  if (landing?.style === 'tape') {
+  if (entrance) {
+    events.push(...enterB(entrance, T));
+  } else if (landing?.style === 'tape') {
     const cfg = MOVES.tape;
     const growl = dbToGain(cfg.fromDb);
     events.push(
@@ -351,6 +366,10 @@ export interface BuildArgs {
   riff?: RiffSource | null;
   /** The landing layer (plan/landing.ts); the classic cymbal when left out. */
   landing?: Landing | null;
+  /** Where the sentence A sings at a moment ends, for the moves that take its voice themselves (plan/lines.ts). */
+  sungTo?: (t: number) => number;
+  /** B's rise over its lead-in (plan/entrance.ts); null: it opens on its pickup. */
+  entrance?: Entrance | null;
   force?: VariantForce | null;
   /** What the round's last transitions did (plan/variety.ts): a move's length and A's exit avoid repeating them. */
   memory?: Memory | null;
@@ -381,7 +400,7 @@ export interface Recipe {
   shape: RecipeShape;
   implemented: boolean;
   family: RecipeFamily;
-  /** How it feels, in a few words: the playground's list says it beside the facts it reads from here (transitions/types.ts). */
+  /** How it feels, in a few words: the hook editor says it beside the name. */
   feel?: string;
   /** Two theatrical recipes never run back to back. */
   theatrical?: boolean;
@@ -390,6 +409,8 @@ export interface Recipe {
   /** Seconds of A the move needs before `gapStart` (S1) or `e` (S2), at least. */
   aLeadSec: (tl: Timeline, i: number, exit?: ExitName | null, phase?: PhaseName) => number;
   build: (x: BuildArgs) => RecipeResult;
+  /** How long before its end the move takes A's voice away (half a beat when left out): A's sentence should be over by then. */
+  voiceLeadSec?: (tl: Timeline, i: number, exit: ExitName | null, phase: PhaseName) => number;
   /** What the recipe needs beyond A playing (B's render, A's stem lanes, B's vocals); always possible when left out. */
   needs?: (caps: Caps) => boolean;
   /** A's stem lanes it plays: its landings must lie inside them. */
@@ -400,6 +421,8 @@ export interface Recipe {
   cooldown?: number;
   /** A is cut low (or already gone) by the gap, so a pre-verb swell may overlap it. */
   aClearsLows?: boolean;
+  /** It brings B in its own way before the hook (chopped, scratched, faked): the hook's lead-in is not used. */
+  ownsEntrance?: boolean;
   /** A recipe the Ghost Tease (D9) may decorate: it leaves the reverb alone (S1, or an S2 bridge whose exit is not a wash). */
   ghostHost?: boolean;
   /** An S1 recipe that leaves its gap silent (nothing of A rings in it), so a one-beat chop or scratch may fill it. */
@@ -446,7 +469,8 @@ export function lanesHave(lanes: LaneWindow | null | undefined, parts: readonly 
   return Boolean(lanes) && parts.every((p) => lanes?.parts.includes(p));
 }
 
-const R7_EXITS: readonly ExitName[] = ['echo', 'roll', 'brake', 'spinback', 'wash', 'gate', 'spiral'];
+// Never a brake or a spinback: a stop right before a build kills the pulse the build needs (they are R5's and R10's gag).
+const R7_EXITS: readonly ExitName[] = ['echo', 'roll', 'wash', 'gate', 'spiral'];
 const ALL_PARTS: readonly LanePart[] = ['drums', 'bass', 'vocals', 'other'];
 const riserLoud = (phase: PhaseEffects, base: Readonly<Record<PhaseName, number>>): number => base[phase.name] ?? -10;
 
@@ -459,6 +483,9 @@ function s2Exit(x: BuildArgs): { events: PlanEvent[]; aStopAt: number | null } {
   const variant = exit === 'gate' || exit === 'spiral' ? x.force?.variant ?? null : null;
   return EXITS[exit].build({ A, i, end: e, rng, bars: 1, tailBeats: 2, phase: phase.name, variant });
 }
+
+/** When a build's exit takes A's voice: a roll at its start, a spiral after two beats, the others as they fade. */
+const byExit = (tl: Timeline, i: number, exit: ExitName | null): number => (exit === 'roll' ? tl.barAt(i) : exit === 'spiral' ? 2.5 * tl.beatAt(i) : tl.beatAt(i) / 2);
 
 const R1_KINDS = ['hpf', 'lpf', 'stab'] as const;
 const R2_KINDS = ['echo', 'freeze', 'vocalThrow'] as const;
@@ -579,7 +606,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
         // Only A's voice goes into the echo; its band plays on, high-passing, to the gap.
         const { end } = aGrid(A, i, T, gapStart);
         events.push(
-          ...vocalThrow({ throwAt: end - beatA, end: gapStart, beatA, pickupAt, beatB: gB.beat, rng }),
+          ...vocalThrow({ throwAt: end - beatA, end: gapStart, beatA, pickupAt, beatB: gB.beat, rng, sungTo: x.sungTo, level: A.level }),
           ramp('A.hpf', gapStart - barA, gapStart, 20, 450, 'exp'),
           ramp('A.gain', gapStart - 0.01, gapStart, A.level, SILENT, 'lin'),
         );
@@ -598,6 +625,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R4: {
     id: 'R4',
     name: 'Loop roll',
+    voiceLeadSec: (tl, i, _exit, phase) => (phase === 'early' ? 1 : 2) * tl.barAt(i),
     feel: 'a stutter, showy',
     shape: 'S1',
     implemented: true,
@@ -629,6 +657,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R5: {
     id: 'R5',
     name: 'Brake / spinback',
+    voiceLeadSec: () => 0.9,
     feel: 'a comic stop',
     shape: 'S1',
     implemented: true,
@@ -692,6 +721,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R7: {
     id: 'R7',
     name: 'Build & land',
+    voiceLeadSec: byExit,
     feel: 'a build-up, big',
     shape: 'S2',
     implemented: true,
@@ -721,6 +751,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   R10: {
     id: 'R10',
     name: 'Power-down',
+    voiceLeadSec: () => 1.1,
     feel: 'the biggest moment',
     shape: 'S2',
     implemented: true,
@@ -794,8 +825,8 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   // riser, then the hook. Final adds the music bus's high-pass over the last bar.
   D1: {
     id: 'D1',
-    name: 'Trans gate',
-    feel: 'choppy, energetic',
+    name: 'Pump',
+    feel: 'breathing with the beat',
     shape: 'S1',
     implemented: true,
     family: 'gate',
@@ -824,6 +855,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D2: {
     id: 'D2',
     name: 'Stop-time hits',
+    voiceLeadSec: (tl, i) => tl.barAt(i),
     feel: 'a call for the room to shout',
     shape: 'S1',
     implemented: true,
@@ -835,6 +867,11 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     build(x) {
       const { A, i, T, gapStart, pickupAt, phase, rng, minStart } = riding(x);
       const hits = stabsMove({ A, i, T, gapStart, pickupAt, minStart, phase: phase.name, rng });
+      // The band stops, the room claps on: every beat between the hits, up to B.
+      const beat = A.tl.beatAt(i);
+      const claps: number[] = [];
+      for (let t = T - beat; t > hits.stabs[0]; t -= beat) if (t < pickupAt && hits.stabs.every((s) => Math.abs(s - t) > beat / 4)) claps.unshift(t);
+      if (claps.length) hits.events.push(synth('claps', { times: claps, level: MOVES.hits.claps }));
       return { events: [...hits.events, ...landB(x, MOVES.hits.impactBoost)], aStopAt: hits.aStopAt, variant: { kind: 'stops', stabs: hits.stabs.length } };
     },
   },
@@ -844,6 +881,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D3: {
     id: 'D3',
     name: 'Spiral echo-out',
+    voiceLeadSec: (tl, i) => 2.5 * tl.beatAt(i),
     feel: 'swirling up',
     shape: 'S1',
     implemented: true,
@@ -874,7 +912,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     family: 'count',
     ghostHost: true,
     gapHost: true,
-    aLeadSec: (tl, i) => tl.barAt(i),
+    aLeadSec: (tl, i) => tl.barAt(i) + tl.beatAt(i), // its last clap may be a beat of A before the gap
     build(x) {
       const { A, i, T, gapStart, phase, rng, minStart } = riding(x);
       const cfg = MOVES.count;
@@ -902,6 +940,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D8: {
     id: 'D8',
     name: 'Stem peel',
+    voiceLeadSec: (tl, i) => tl.beatAt(i),
     feel: 'tension, stripped bare',
     shape: 'S1',
     implemented: true,
@@ -914,7 +953,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
       if (!aLanes) throw new Error('D8 needs A\'s stem lanes');
       const { barA, beatA, end } = aGrid(A, i, T, gapStart);
       const bars = fitBars(drawBars(x, MOVES.peel.bars[phase.name]), end, barA, Math.max(minStart, aLanes.from));
-      const peel = peelMove({ A, i, end, bars, T, pickupAt, beatB: gB.beat, phase: phase.name, rng, order: forced(x, PEEL_ORDERS) });
+      const peel = peelMove({ A, i, end, bars, T, pickupAt, beatB: gB.beat, phase: phase.name, rng, order: forced(x, PEEL_ORDERS), sungTo: x.sungTo });
       const loud = riserLoud(phase, { early: -12, mid: -10, late: -8, final: -6 });
       const events = [
         ...peel.events,
@@ -933,6 +972,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D10: {
     id: 'D10',
     name: 'Drum swap',
+    voiceLeadSec: (tl, i) => tl.beatAt(i),
     feel: 'groovy, seamless',
     shape: 'S3',
     implemented: true,
@@ -991,7 +1031,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
       if (kind === 'throw') {
         const { end } = aGrid(A, i, T, gapStart);
         events.push(
-          ...vocalThrow({ throwAt: end - beatA, end: gapStart, beatA, pickupAt, beatB: gB.beat, rng }),
+          ...vocalThrow({ throwAt: end - beatA, end: gapStart, beatA, pickupAt, beatB: gB.beat, rng, sungTo: x.sungTo, level: A.level }),
           ramp('A.hpf', gapStart - barA, gapStart, cfg.aHpfHz, 450, 'exp'),
           ramp('A.gain', gapStart - 0.01, gapStart, A.level, SILENT, 'lin'),
         );
@@ -1015,6 +1055,8 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D11: {
     id: 'D11',
     name: 'Vocal-chop build',
+    voiceLeadSec: byExit,
+    ownsEntrance: true,
     feel: 'hype: B’s word teased',
     shape: 'S2',
     implemented: true,
@@ -1045,6 +1087,8 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D6: {
     id: 'D6',
     name: 'Fake drop',
+    voiceLeadSec: byExit,
+    ownsEntrance: true,
     feel: 'a joke: the drop that isn’t',
     shape: 'S2',
     implemented: true,
@@ -1061,7 +1105,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
       const out = s2Exit(x);
       // On B's grid: the fake bar two bars before the hook, a beat of silence before it, the re-build after it.
       const fakeAt = T - 2 * gB.bar;
-      const firstEnd = fakeAt - gB.beat;
+      const firstEnd = fakeAt - gB.beat / 2;
       const rebuildAt = fakeAt + gB.bar;
       if (firstEnd - e < 0.3 || gapStart - rebuildAt < gB.beat / 2) {
         // Never with the planner's minimum bridge; a plain build if it happens.
@@ -1128,6 +1172,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D15: {
     id: 'D15',
     name: 'Instrumental braker',
+    voiceLeadSec: (tl, i) => MOVES.braker.throwBeats * tl.beatAt(i),
     feel: 'a dramatic halt',
     shape: 'S1',
     implemented: true,
@@ -1140,7 +1185,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
     build(x) {
       const { A, i, T, gapStart, pickupAt, gB, phase, rng, landing } = riding(x);
       const { barA, beatA, end } = aGrid(A, i, T, gapStart);
-      const brake = brakerMove({ A, i, end, pickupAt, beatB: gB.beat, rng });
+      const brake = brakerMove({ A, i, end, pickupAt, beatB: gB.beat, rng, sungTo: x.sungTo });
       const loud = MOVES.braker.riserDb[phase.name];
       const events = [
         ...brake.events,
@@ -1158,6 +1203,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D16: {
     id: 'D16',
     name: 'Acapella-in mashup',
+    voiceLeadSec: (tl, i, _exit, phase) => (phase === 'mid' ? 1.5 : 2) * tl.barAt(i),
     feel: 'a surprise mashup',
     shape: 'S3',
     implemented: true,
@@ -1215,6 +1261,8 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D19: {
     id: 'D19',
     name: 'Scratch-in',
+    voiceLeadSec: byExit,
+    ownsEntrance: true,
     feel: 'a DJ’s scratch, hype',
     shape: 'S2',
     implemented: true,

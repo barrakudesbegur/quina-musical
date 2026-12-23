@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "42-auto-0": {
+    "42-best": {
       "tag": "best",
-      "downbeatSec": 171.6911,
+      "downbeatSec": 116.3089,
+      "placed": true,
+      "what": "Big title drop with layered responses",
+      "provisional": true
+    },
+    "42-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 63.6844,
+      "placed": true,
+      "what": "Melodic refrain over the dance beat",
+      "provisional": true
+    },
+    "42-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 131.0867,
+      "placed": true,
+      "what": "Blonde and bonbon singalong",
+      "provisional": true
+    },
+    "42-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 49.8467,
+      "placed": true,
+      "what": "First bass drop and title chant",
+      "provisional": true
+    },
+    "42-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 153.2422,
+      "placed": true,
+      "what": "Soft, intimate melodic vocal over sparse plucked guitar",
+      "provisional": true
+    },
+    "42-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 5.5356,
+      "placed": true,
+      "what": "Echoing spoken shout into a sparse percussion groove",
+      "provisional": true
+    },
+    "42-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 27.6978,
+      "placed": true,
+      "what": "Airy guitar breakdown with isolated vocal calls",
       "provisional": true
     }
   }

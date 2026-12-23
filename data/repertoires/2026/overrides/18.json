@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "18-auto-0": {
+    "18-best": {
       "tag": "best",
-      "downbeatSec": 13.0889,
+      "downbeatSec": 23.1889,
+      "placed": true,
+      "what": "Signature title chant and beat drop",
+      "provisional": true
+    },
+    "18-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 73.7222,
+      "placed": true,
+      "what": "Deep male vocal chorus variation",
+      "provisional": true
+    },
+    "18-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 139.3911,
+      "placed": true,
+      "what": "Female answer to the main chorus",
+      "provisional": true
+    },
+    "18-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 62.9867,
+      "placed": true,
+      "what": "Rhythmic repeated singalong before chorus",
+      "provisional": true
+    },
+    "18-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 206.3378,
+      "placed": true,
+      "what": "Playful alternating female vocals with a new melody",
+      "provisional": true
+    },
+    "18-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 43.4044,
+      "placed": true,
+      "what": "Fast female rap takes over the bouncing beat",
+      "provisional": true
+    },
+    "18-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 11.8267,
+      "placed": true,
+      "what": "Drawn-out melodic singing over sparse offbeat chords",
       "provisional": true
     }
   }

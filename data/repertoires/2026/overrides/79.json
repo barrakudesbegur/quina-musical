@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "79-auto-0": {
+    "79-best": {
       "tag": "best",
-      "downbeatSec": 51.8511,
+      "downbeatSec": 166.7689,
+      "placed": true,
+      "what": "Final chorus with explosive dance beat",
+      "provisional": true
+    },
+    "79-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 59.7022,
+      "placed": true,
+      "what": "Full-beat title hook",
+      "provisional": true
+    },
+    "79-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 88.7711,
+      "placed": true,
+      "what": "Driving second pre-chorus",
+      "provisional": true
+    },
+    "79-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 144.1644,
+      "placed": true,
+      "what": "Melodic bridge building to the high note",
+      "provisional": true
+    },
+    "79-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 195.8467,
+      "placed": true,
+      "what": "Abrupt electronic dance break with squelching synths and chopped vocals",
+      "provisional": true
+    },
+    "79-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 37.0822,
+      "placed": true,
+      "what": "Exposed chorus vocal with the dance beat stripped away",
+      "provisional": true
+    },
+    "79-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 7.5422,
+      "placed": true,
+      "what": "Breathy, syncopated verse over a minimal electronic pulse",
       "provisional": true
     }
   }

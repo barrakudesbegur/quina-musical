@@ -1,8 +1,56 @@
 {
   "autoHooks": {
-    "58-auto-0": {
+    "58-best": {
       "tag": "best",
-      "downbeatSec": 104.0956,
+      "downbeatSec": 24.04,
+      "placed": true,
+      "leadInSec": 0.91,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "58-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 165.8956,
+      "placed": true,
+      "leadInSec": 1.53,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "58-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 94.2711,
+      "placed": true,
+      "leadInSec": 1.15,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "58-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 63.3689,
+      "placed": true,
+      "leadInSec": 1.13,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "58-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 1.5822,
+      "placed": true,
+      "what": "Echoing character calls over a gradually building electronic intro",
+      "provisional": true
+    },
+    "58-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 83.0244,
+      "placed": true,
+      "what": "Chopped comic vocal samples over a pounding stripped-down beat",
+      "provisional": true
+    },
+    "58-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 192.5867,
+      "placed": true,
+      "what": "Dance beat disappears into a playful, exposed synth melody",
       "provisional": true
     }
   }

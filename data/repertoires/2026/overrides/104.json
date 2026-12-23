@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "104-auto-0": {
+    "104-best": {
       "tag": "best",
-      "downbeatSec": 185.96,
+      "downbeatSec": 61.0156,
+      "placed": true,
+      "what": "Big group-sung title chorus",
+      "provisional": true
+    },
+    "104-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 5.9689,
+      "placed": true,
+      "what": "Call-and-response party chant",
+      "provisional": true
+    },
+    "104-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 15.24,
+      "placed": true,
+      "what": "Signature bouncing brass riff",
+      "provisional": true
+    },
+    "104-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 35.0356,
+      "placed": true,
+      "what": "Familiar opening verse with percussion",
+      "provisional": true
+    },
+    "104-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 156.8844,
+      "placed": true,
+      "what": "Murga-style brass and marching drums with spoken interjections",
+      "provisional": true
+    },
+    "104-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 208.8378,
+      "placed": true,
+      "what": "Comic spoken dialogue over punctuated band hits",
       "provisional": true
     }
   }

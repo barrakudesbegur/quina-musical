@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "53-auto-0": {
+    "53-best": {
       "tag": "best",
-      "downbeatSec": 188.0,
+      "downbeatSec": 59.8867,
+      "placed": true,
+      "what": "Full-power shouted call-and-response chorus",
+      "provisional": true
+    },
+    "53-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 6.7733,
+      "placed": true,
+      "what": "Signature surf-guitar riff with beat drop",
+      "provisional": true
+    },
+    "53-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 72.3867,
+      "placed": true,
+      "what": "Melodic group singalong refrain",
+      "provisional": true
+    },
+    "53-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 163.7867,
+      "placed": true,
+      "what": "Female vocal dance-break hook",
+      "provisional": true
+    },
+    "53-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 83.3222,
+      "placed": true,
+      "what": "Sudden stripped-back bass and handclap rap",
+      "provisional": true
+    },
+    "53-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 150.4911,
+      "placed": true,
+      "what": "New rapper with a rapid, rolling delivery",
+      "provisional": true
+    },
+    "53-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 28.6511,
+      "placed": true,
+      "what": "First rap verse with playful backing vocal replies",
       "provisional": true
     }
   }

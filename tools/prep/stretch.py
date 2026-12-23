@@ -12,7 +12,7 @@ over a few bars; see steps/rubberband.py). Bass, vocals and other are one contin
 standard-window R3 with the downbeats as a key-frame map: no splices in held notes, timing within
 ~10 ms. --engine r3|r3short|r2 forces one engine for every part.
 
-Tempo: the speed ratio is target / source. When the direct ratio is outside ±8% (--max-stretch)
+Tempo: the speed ratio is target / source. When the direct ratio is outside ±15% (--max-stretch)
 and half or double time is inside, B is stretched to half or double A's tempo (each B beat then
 spans 2 A beats, or half of one). Outside both, nothing is rendered (exit 2).
 
@@ -30,7 +30,7 @@ requested bars and parts; the result's `request` block says where the requested 
 
 CLI (from the repo root):
     tools/prep/.venv/bin/python tools/prep/stretch.py --song 12 --hook 12-best-0 --to-bpm 126 \
-        [--bars 4] [--after-bars 1] [--stems] [--max-stretch 0.08] [--force] [--verify] [--json] [--repertoire NAME]
+        [--bars 4] [--after-bars 1] [--stems] [--max-stretch 0.15] [--force] [--verify] [--json] [--repertoire NAME]
 
 Python (every function takes repertoire=; None means $QUINA_REPERTOIRE, else the night's):
     from stretch import render, verify
@@ -565,7 +565,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--bars", type=int, default=4, help="bars of B before the hook downbeat (default 4)")
     ap.add_argument("--after-bars", type=int, default=1, help="bars after the hook downbeat (default 1)")
     ap.add_argument("--stems", action="store_true", help="also render drums, bass, vocals and other")
-    ap.add_argument("--max-stretch", type=float, default=MAX_STRETCH, help="max |ratio - 1| (default 0.08)")
+    ap.add_argument("--max-stretch", type=float, default=MAX_STRETCH, help="max |ratio - 1| (default 0.15)")
     ap.add_argument("--force", action="store_true", help="re-render even when cached")
     ap.add_argument("--engine", default="auto", choices=["auto", "r3", "r3short", "r2"],
                     help="auto (default): R3 short window for mix/drums, R3 for the tonal stems")

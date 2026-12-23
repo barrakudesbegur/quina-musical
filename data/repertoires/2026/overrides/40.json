@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "40-auto-0": {
+    "40-best": {
       "tag": "best",
+      "downbeatSec": 140.3689,
+      "placed": true,
+      "what": "Full chorus with gospel choir",
+      "provisional": true
+    },
+    "40-alternate-1": {
+      "tag": "main",
       "downbeatSec": 37.4622,
+      "placed": true,
+      "what": "First explosive dance chorus",
+      "provisional": true
+    },
+    "40-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 217.5711,
+      "placed": true,
+      "what": "Gospel choir call-and-response break",
+      "provisional": true
+    },
+    "40-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 183.26,
+      "placed": true,
+      "what": "Opening melody reprised over the full beat",
+      "provisional": true
+    },
+    "40-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 9.56,
+      "placed": true,
+      "what": "Exposed, hymn-like vocal with ethereal accompaniment",
+      "provisional": true
+    },
+    "40-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 55.6978,
+      "placed": true,
+      "what": "Drums disappear for a delicate, sustained vocal verse",
+      "provisional": true
+    },
+    "40-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 200.9444,
+      "placed": true,
+      "what": "New syncopated vocal melody over a funky bass groove",
       "provisional": true
     }
   }

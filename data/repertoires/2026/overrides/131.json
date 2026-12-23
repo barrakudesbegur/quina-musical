@@ -1,8 +1,49 @@
 {
   "autoHooks": {
-    "131-auto-0": {
+    "131-best": {
       "tag": "best",
-      "downbeatSec": 133.1511,
+      "downbeatSec": 158.58,
+      "placed": true,
+      "leadInSec": 1.1,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "131-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 60.22,
+      "placed": true,
+      "leadInSec": 0.99,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "131-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 110.1956,
+      "placed": true,
+      "leadInSec": 1.2,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "131-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 204.38,
+      "placed": true,
+      "leadInSec": 0.56,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "131-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 0.36,
+      "placed": true,
+      "what": "Delicate, exposed plucked-string melody",
+      "provisional": true
+    },
+    "131-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 34.8467,
+      "placed": true,
+      "what": "Drums kick in and the solo voice soars",
       "provisional": true
     }
   }

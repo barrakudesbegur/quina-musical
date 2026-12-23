@@ -1,0 +1,156 @@
+/* The hook editor's own look: dark, dense, everything in one window. Colour is kept for the hooks. */
+@layer app {
+:root {
+  color-scheme: dark;
+  --bg: #0f1217;
+  --panel: #161a21;
+  --line: #262d39;
+  --quiet: #8b97ab;
+  --text: #dfe5ee;
+  --bright: #ffffff;
+  --playhead: #ff4d5e;
+  --warn: #ffb35c;
+  --focus: #7db4ff;
+  font: 13px/1.35 ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, p, ul { margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); overflow: hidden; }
+ul { list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.35; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+kbd { font: 600 11px/1 ui-sans-serif, system-ui, sans-serif; color: var(--text); background: #242b36; border-radius: 4px; padding: 2px 5px; }
+
+main { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100dvh; user-select: none; -webkit-user-select: none; }
+.work { display: grid; grid-template-rows: auto 60px minmax(150px, 1fr) auto minmax(230px, 1.4fr) auto; gap: 8px; padding: 8px 12px 6px; min-width: 0; min-height: 0; }
+
+/* ---- the songs */
+.songs { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+.count { padding: 11px 12px 9px; color: var(--quiet); border-bottom: 1px solid var(--line); }
+.count strong { color: var(--text); }
+.songs ul { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 4px 0; }
+.song { display: grid; grid-template: 'status title' 'status artist' / 14px minmax(0, 1fr); column-gap: 8px; width: 100%; padding: 4px 10px 5px 12px; scroll-margin-block: 130px; }
+.song:hover { background: #1c222b; }
+.song.current { background: #29313e; }
+.song .title, .song .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song .title { grid-area: title; }
+.song .artist { grid-area: artist; color: var(--quiet); font-size: 11px; }
+.status { grid-area: status; align-self: center; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #4d586a; }
+.status.marked { border-color: var(--quiet); background: linear-gradient(90deg, var(--quiet) 50%, transparent 50%); }
+.status.done { border-color: #57c98d; background: #57c98d; }
+
+/* ---- the header */
+header { display: flex; align-items: center; gap: 10px; height: 30px; min-width: 0; }
+header h1 { font-size: 17px; font-weight: 650; color: var(--bright); white-space: nowrap; }
+header .by { color: var(--quiet); white-space: nowrap; }
+header .message { flex: 1; min-width: 0; color: var(--warn); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.save { color: var(--quiet); white-space: nowrap; }
+.save.waiting { color: var(--warn); }
+.save.failed { color: #ff7a7a; font-weight: 600; }
+.save button { margin-left: 6px; padding: 3px 9px; border-radius: 5px; background: #ff7a7a; color: #1b0b0b; }
+.tool { display: grid; place-items: center; width: 30px; height: 28px; border-radius: 6px; background: #202733; }
+.tool:hover:enabled { background: #2b3443; }
+.tool svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- the whole song and the zoomed timeline */
+.overview, .timeline { position: relative; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: text; }
+.overview canvas, .timeline canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.window { position: absolute; inset-block: 0; border: 1px solid #ffffff59; border-radius: 4px; background: #ffffff0f; pointer-events: none; }
+.playhead { position: absolute; inset-block: 0; width: 2px; margin-left: -1px; background: var(--playhead); pointer-events: none; z-index: 6; }
+.playhead.idle { opacity: 0.35; }
+
+.overview .pin { position: absolute; top: 0; bottom: 0; width: 16px; margin-left: -8px; display: grid; justify-items: center; align-items: start; padding-top: 3px; z-index: 2; }
+.overview .pin::before { content: ''; position: absolute; top: 17px; bottom: 0; left: 7px; width: 2px; background: var(--c); }
+.overview .pin.best { z-index: 3; }
+.overview .pin.selected { background: linear-gradient(color-mix(in oklab, var(--c) 45%, transparent) 60%, transparent); border-radius: 4px; }
+.overview .mark { position: absolute; bottom: 0; width: 11px; height: 22px; margin-left: -5.5px; z-index: 1; }
+.overview .mark::before { content: ''; position: absolute; bottom: 0; left: 5px; width: 1.5px; height: 14px; background: #c3ccda; }
+.overview .mark:hover::before, .overview .mark.selected::before { background: var(--bright); height: 22px; }
+
+.timeline .mark { position: absolute; top: 18px; bottom: 0; width: 11px; margin-left: -5.5px; cursor: grab; z-index: 2; }
+.timeline .mark::before { content: ''; position: absolute; inset-block: 0; left: 5px; width: 1px; background: repeating-linear-gradient(#c3ccda 0 3px, transparent 3px 6px); }
+.timeline .mark::after { content: ''; position: absolute; bottom: 5px; left: 2px; width: 7px; height: 7px; border-radius: 50%; background: #c3ccda; }
+.timeline .mark:hover::after, .timeline .mark.selected::after { background: var(--bright); box-shadow: 0 0 0 3px #ffffff40; }
+.timeline .mark.selected::before { background: var(--bright); }
+.mark .was { position: absolute; bottom: 2px; left: 14px; font-size: 10px; color: #b6c0d0; white-space: nowrap; background: #161a21cc; padding: 0 3px; border-radius: 3px; }
+.mark.dragging { cursor: grabbing; }
+
+.hook { position: absolute; top: 18px; bottom: 0; width: 0; z-index: 3; }
+.hook.selected { z-index: 4; }
+.hook .landing { position: absolute; inset-block: 0; left: -6px; width: 12px; cursor: grab; }
+.hook .landing:active { cursor: grabbing; }
+.hook .landing::before { content: ''; position: absolute; inset-block: 0; left: 4.5px; width: 3px; background: var(--c); }
+.hook .flag { position: absolute; top: 0; left: 4.5px; display: flex; align-items: center; gap: 5px; height: 20px; padding: 0 5px; border-radius: 0 5px 5px 0; background: color-mix(in oklab, var(--c) 32%, #11151b); white-space: nowrap; }
+.hook.selected .flag { box-shadow: 0 0 0 1.5px var(--c); }
+.lead-in { position: absolute; inset-block: 0; right: 0; pointer-events: none; background: linear-gradient(90deg, color-mix(in oklab, var(--c) 14%, transparent), color-mix(in oklab, var(--c) 34%, transparent)); border-left: 2px solid var(--c); }
+.lead-in.suggested { background: color-mix(in oklab, var(--c) 9%, transparent); border-left-style: dashed; }
+.hook:not(.selected) .lead-in { opacity: 0.6; }
+.edge { position: absolute; inset-block: 20px 0; width: 12px; margin-right: -4px; cursor: ew-resize; }
+.edge output { position: absolute; bottom: 4px; right: 13px; font-size: 11px; font-weight: 600; white-space: nowrap; padding: 1px 5px; border-radius: 4px; background: #11151bdd; color: var(--c); }
+
+.legend { position: absolute; top: 2px; right: 6px; display: flex; align-items: center; gap: 5px; padding-left: 6px; font-size: 11px; color: #dfe7f5; background: var(--panel); pointer-events: none; }
+.legend i { width: 8px; height: 8px; border-radius: 2px; background: #dfe7f5; }
+
+/* ---- the slots */
+.slots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 8px; overflow-x: auto; scrollbar-width: thin; }
+.slot { display: flex; flex-direction: column; min-width: 0; gap: 2px; min-height: 62px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); border-top: 3px solid var(--c); background: var(--panel); }
+.slot:hover { background: #1c222b; }
+.slot .name { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.slot .name kbd { margin-left: auto; }
+
+.slot .where { color: var(--quiet); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 1px; }
+.slot .suggested { text-decoration: underline dashed; text-underline-offset: 3px; text-decoration-color: #5a677c; }
+.slot .where strong { color: var(--text); margin-right: 4px; }
+.slot .note { font-size: 11px; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot.empty { border: 1px dashed color-mix(in oklab, var(--c) 45%, var(--line)); padding-top: 9px; background: none; }
+.slot.empty .name { color: var(--quiet); }
+.slot.provisional { border-style: dashed; border-top-width: 1px; padding-top: 9px; border-color: color-mix(in oklab, var(--c) 65%, transparent); }
+.slot.selected { background: color-mix(in oklab, var(--c) 17%, var(--panel)); border-color: var(--c); }
+.slot.over { outline: 2px solid var(--c); outline-offset: 1px; }
+
+/* ---- the transition */
+.transition { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.transition .head { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.transition h2 { font-size: 15px; font-weight: 650; color: var(--bright); }
+.transition h2.idle { color: var(--quiet); }
+.transition .feel { color: var(--quiet); }
+.transition .feel svg { vertical-align: -1px; margin-left: 2px; }
+.transition .blocked { color: #ff8f8f; font-weight: 600; }
+.transition .status { flex: 1; min-width: 0; width: auto; height: auto; border: 0; border-radius: 0; color: var(--warn); overflow: hidden; text-overflow: ellipsis; }
+.avoid { color: var(--quiet); font-size: 12px; }
+.avoid button { margin-left: 4px; padding: 2px 7px; border-radius: 5px; background: #38232a; color: #ffb0b0; }
+.avoid button:hover { background: #4d2c36; }
+.pips { display: flex; gap: 4px; }
+.pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #4d586a; }
+.pips i.on { background: #57c98d; border-color: #57c98d; }
+.go { padding: 5px 9px 5px 6px; border-radius: 6px; background: #202733; }
+.go:hover:enabled { background: #2b3443; }
+.go.fresh { background: color-mix(in oklab, var(--c) 28%, #202733); }
+
+.tracks { flex: 1; min-height: 0; display: grid; grid-template-columns: 118px minmax(0, 1fr); }
+.labels, .lanes { display: grid; grid-template-rows: var(--lanes); }
+.labels span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 8px; font-size: 12px; color: var(--quiet); border-bottom: 1px solid var(--line); }
+.labels .b { color: var(--c); }
+.labels .drum { padding-block: 1px; border: 0; }
+.lanes { position: relative; overflow: hidden; border-left: 1px solid var(--line); cursor: text; }
+.lane { position: relative; display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--line); }
+.lane canvas { flex: 1; min-height: 0; width: 100%; height: 0; pointer-events: none; }
+.blocks { position: relative; flex: none; height: calc(var(--rows) * 17px); }
+.block { position: absolute; top: calc(var(--row) * 17px); height: 15px; padding: 0 4px; font-size: 11px; line-height: 15px; color: #e6ecf6; white-space: nowrap; border-radius: 3px; background: #3a465a; }
+.lane.b .block { background: color-mix(in oklab, var(--c) 38%, #1a1f27); }
+.lane.fx .block { background: #4b3f63; }
+.lane .lead-in { right: auto; }
+.lane .edge { inset-block: 0; margin: 0 0 0 -5px; }
+.lane .edge output { bottom: auto; top: 3px; }
+.lane.drum { border: 0; }
+.spin { position: absolute; inset-block: 3px; border-radius: 3px; background: #2a323f; }
+.lane.drum i { position: absolute; inset-block: 5px; width: 1px; background: #b9c4d6; }
+.lanes .landing { position: absolute; inset-block: 0; width: 2px; margin-left: -1px; background: var(--c); pointer-events: none; z-index: 5; }
+.lanes .landing svg { position: absolute; top: 3px; left: 5px; }
+.lanes .empty { position: absolute; inset: 0; display: grid; place-content: center; grid-auto-flow: column; gap: 5px; align-items: center; color: var(--quiet); }
+
+footer { display: flex; justify-content: space-between; gap: 8px; color: var(--quiet); font-size: 11px; white-space: nowrap; overflow: hidden; }
+footer kbd { font-size: 10px; padding: 2px 4px; }
+}

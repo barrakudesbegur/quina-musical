@@ -7,11 +7,12 @@ import { checkStemsMeta, stemWindowFor } from '../analysis.ts';
 import type { Analysis, Hook, StemsMeta } from '../analysis.ts';
 import { STEMS } from '../config.ts';
 import { readFrames } from '../frames.ts';
-import { FlacFile } from './flac-window.ts';
+import { decodeWindow } from './flac-window.ts';
 import { LANE_PARTS } from '../plan/events.ts';
 import { LANDING_TAGS } from '../plan/hooks.ts';
 import type { LanePart, StemName } from '../plan/events.ts';
 import type { LaneCoverage } from '../plan/planner.ts';
+import type { Lines } from '../plan/lines.ts';
 import type { StemBars } from '../plan/moves.ts';
 
 const PARTS: readonly StemName[] = ['drums', 'bass', 'vocals'];
@@ -29,6 +30,8 @@ export interface StemSlices {
 /** The stems around one hook (StemStore.forHook), and the parts that are audible before it. */
 export interface HookStems extends StemSlices {
   parts: StemName[];
+  /** Its drums play in the bars after the hook and are decoded there: they can loop under a build (plan/entrance.ts). */
+  groove: boolean;
 }
 
 /** One song's stems: `promise` settles once every hook is decoded (or given up on). */
@@ -36,6 +39,7 @@ interface SongStems {
   promise: Promise<void>;
   hooks: Map<string, HookStems>;
   bars: StemBars | null;
+  lines: Lines | null;
 }
 
 /** The playing song's stem lanes, for the hook it landed on. */
@@ -52,6 +56,12 @@ function audibleBefore(meta: StemsMeta, part: StemName, hook: Hook): boolean {
   const k = hook.downbeatIndex;
   const before = bars.slice(Math.max(0, k - STEMS.teaseBarsChecked), k);
   return before.length > 0 && before.reduce((a, b) => a + b, 0) / before.length >= STEMS.teaseMinBarDb;
+}
+
+/** Its drums play right after the hook. */
+function loudAfter(meta: StemsMeta, hook: Hook): boolean {
+  const after = meta.bars?.drums?.slice(hook.downbeatIndex, hook.downbeatIndex + 2) ?? [];
+  return after.length > 0 && after.reduce((a, b) => a + b, 0) / after.length >= STEMS.teaseMinBarDb;
 }
 
 const isLanePart = (name: string): name is LanePart => (LANE_PARTS as readonly string[]).includes(name);
@@ -99,7 +109,7 @@ export class StemStore {
   ensure(songId: number, analysis: Analysis): Promise<void> {
     let entry = this.songs.get(songId);
     if (!entry) {
-      const created: SongStems = { hooks: new Map(), bars: null, promise: Promise.resolve() };
+      const created: SongStems = { hooks: new Map(), bars: null, lines: null, promise: Promise.resolve() };
       created.promise = this.load(songId, analysis, created).catch((error: unknown) => {
         console.warn('stems', songId, error);
       });
@@ -113,14 +123,16 @@ export class StemStore {
     const meta = await this.meta(songId);
     if (!meta) return;
     entry.bars = barsOf(meta);
+    entry.lines = meta.lines ?? null;
     const wanted = analysis.hooks.filter((h) => h.valid && LANDING_TAGS.includes(h.tag));
     const decoded = new Map<string, AudioBuffer>(); // `${stem}.${startSample}` → the whole window, dropped after slicing
     for (const hook of wanted) {
       const fromSec = Math.max(0, hook.downbeatSec - STEMS.leadSec);
       const toSec = hook.downbeatSec + STEMS.tailSec;
-      const sliced = await this.decodeSlices(songId, meta, fromSec, toSec, PARTS.filter((p) => audibleBefore(meta, p, hook)), decoded);
-      const parts = PARTS.filter((part) => sliced?.buffers[part]);
-      if (sliced && parts.length) entry.hooks.set(hook.id, { ...sliced, parts });
+      const sliced = await this.decodeSlices(songId, meta, fromSec, toSec, PARTS, decoded);
+      const parts = PARTS.filter((part) => sliced?.buffers[part] && audibleBefore(meta, part, hook));
+      const groove = Boolean(sliced?.buffers.drums) && loudAfter(meta, hook);
+      if (sliced && (parts.length || groove)) entry.hooks.set(hook.id, { ...sliced, parts, groove });
     }
   }
 
@@ -158,23 +170,25 @@ export class StemStore {
 
   /** Frames [first, last) of a stem file, decoded from its frames over them alone; null when the file isn't at `rate`. */
   private async windowOf(url: string, first: number, last: number, rate: number): Promise<AudioBuffer | null> {
-    const file = new FlacFile(url);
-    const info = await file.info();
-    if (info.sampleRate !== rate || rate !== this.ctx.sampleRate) return null;
-    const window = await file.window(first, last);
-    const decoded = await this.ctx.decodeAudioData(window.file.buffer as ArrayBuffer);
-    return slice(this.ctx, decoded, first - window.startSample, last - window.startSample);
+    if (rate !== this.ctx.sampleRate) return null;
+    const window = await decodeWindow(this.ctx, url, first, last);
+    return window && slice(this.ctx, window.buffer, first - window.startSample, last - window.startSample);
   }
 
-  // What the planner may use: hook id → { parts }, only once decoded.
-  summary(songId: number): Record<string, { parts: StemName[] }> | null {
+  // What the planner may use: hook id → { parts, groove }, only once decoded.
+  summary(songId: number): Record<string, { parts: StemName[]; groove: boolean }> | null {
     const hooks = this.songs.get(songId)?.hooks;
     if (!hooks?.size) return null;
-    return Object.fromEntries([...hooks].map(([id, h]) => [id, { parts: h.parts }]));
+    return Object.fromEntries([...hooks].map(([id, h]) => [id, { parts: h.parts, groove: h.groove }]));
   }
 
   forHook(songId: number, hookId: string): HookStems | null {
     return this.songs.get(songId)?.hooks.get(hookId) ?? null;
+  }
+
+  /** The song's sung sentences, once its metadata is in. */
+  sungLines(songId: number): Lines | null {
+    return this.songs.get(songId)?.lines ?? null;
   }
 
   /** The song's stems per-bar levels (data/stems `bars`), once its metadata is in. */

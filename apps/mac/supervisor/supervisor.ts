@@ -925,7 +925,7 @@ export class Supervisor {
   private async hooksCommand(c: Extract<AppCommand, { cmd: 'hooks' }>): Promise<Result> {
     const life = this.world.life.kind;
     if (!this.world.review.media || (life !== 'stopped' && life !== 'startFailed')) return refuse(T.ack.notNow);
-    if (c.page !== 'audition' && c.page !== 'transitions') return refuse(T.ack.badValue);
+    if (c.page !== 'audition') return refuse(T.ack.badValue);
     const server = await this.ensureReviewServer();
     if (!server) return refuse(T.ack.reviewPortTaken(this.world.review.port));
     this.openUrl(reviewUrl(server.port, c.page));

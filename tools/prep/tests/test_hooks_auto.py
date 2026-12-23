@@ -147,6 +147,14 @@ def test_a_provisional_best_is_the_top_undecided_candidate_and_never_overrides_a
     assert hooks_auto.provisional_override(song, {}, None) is None
 
 
+def test_only_a_best_hook_plays_as_a_draft():
+    song = hooks_step.with_auto_hooks({"id": 7}, {"autoHooks": {
+        "7-best": {"tag": "best", "downbeatSec": 40.0, "placed": True, "provisional": True},
+        "7-alternate-1": {"tag": "main", "downbeatSec": 60.0, "placed": True, "provisional": True},
+        "7-alternate-2": {"tag": "main", "downbeatSec": 80.0, "placed": True}}})
+    assert [(s["tag"], s["time"]) for s in song["timestamps"]] == [("best", 40.0), ("main", 80.0)]
+
+
 def test_the_provisional_flag_rides_into_the_hook_and_the_index():
     import analyze
     song = {"id": 7}
@@ -162,19 +170,19 @@ def test_the_provisional_flag_rides_into_the_hook_and_the_index():
     assert [h.get("provisional") for h in analyze.index_row(a)["hooks"]] == [True, None]
 
 
-def test_vocal_cue_follows_the_candidate_but_never_turns_into_a_pickup():
-    override = {"autoHooks": {"7-ai-0": {"tag": "best", "downbeatSec": 40.0}},
-                "hookCues": {"7-ai-0": {"voiceSec": 37.75, "note": "voice"}},
-                "hookPickupBeats": {"7-best-0": 1}}
-    grid = np.arange(0, 100, 2.0)
+def test_a_placed_hook_lands_exactly_where_it_was_put_with_its_lead_in():
+    beats = np.arange(0, 100, 0.5)
+    bars = np.arange(0, 100, 2.0)
 
-    def derive():
-        song = hooks_step.with_auto_hooks({"id": 7}, override)
-        return hooks_step.snap_hooks(song, grid, grid, np.arange(len(grid)), 100, override, 2.0, 4)[0]
+    def derive(entry, **override):
+        song = hooks_step.with_auto_hooks({"id": 7}, {"autoHooks": {"7-best": {"tag": "best", **entry}}})
+        return hooks_step.snap_hooks(song, beats, bars, np.arange(0, 200, 4), 100, override, 2.0, 4)[0]
 
-    assert derive()["voiceSec"] == 37.75 and derive()["pickupSec"] == .5
-    override["autoHooks"]["7-ai-0"]["provisional"] = True
-    assert "voiceSec" not in derive()
-    override["autoHooks"]["7-ai-0"]["provisional"] = False
-    override["hookCues"]["7-ai-0"]["voiceSec"] = 39.75
-    assert "voiceSec" not in derive()
+    # On a beat that starts no bar, and between two beats: neither the bars nor an old pickup move it.
+    for sec in (41.5, 41.73):
+        hook = derive({"downbeatSec": sec, "placed": True, "leadInSec": 2.5, "avoid": ["R6"]}, hookPickupBeats={"7-best-0": 1})
+        assert (hook["downbeatSec"], hook["pickupSec"], hook["leadInSec"], hook["avoid"]) == (sec, 0, 2.5, ["R6"])
+        assert bars[hook["downbeatIndex"]] == 42, "the nearest bar line, for the song's phrases"
+    assert "leadInSec" not in derive({"downbeatSec": 40.0, "placed": True}), "nobody set it"
+    assert derive({"downbeatSec": 1.5, "placed": True, "leadInSec": 4})["leadInSec"] == 1.5, "not before the song starts"
+    assert derive({"downbeatSec": 40.3})["downbeatSec"] == 40, "a hook from before the editor still snaps to a bar"

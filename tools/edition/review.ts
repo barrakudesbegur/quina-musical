@@ -2,11 +2,21 @@
 // song's newest decision as data/repertoires/<name>/overrides/<id>.json (as the relay writes it) and appends the notes
 // the repo hasn't got to transition-notes.jsonl (never rewriting a line it has), then commits just those files, so git
 // keeps a history too. `review replay <journal.jsonl>` sends a Mac's local journal (<data>/review/<name>/journal.jsonl)
-// to the cloud again, for a cloud that lost rows; the rows it has are duplicates, harmless.
+// to the cloud again, for a cloud that lost rows; the rows it has are duplicates, harmless. `review files <out.jsonl>`
+// writes such a journal from the repo's files, one new row per song: hooks decided or drafted here become every song's
+// newest decision once replayed, and the older rows stay in the store.
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { reviewPaths, type ReviewState } from '@quina/protocol';
+import { hookWriteErrors, reviewPaths, type ReviewHookWrite, type ReviewSource, type ReviewState } from '@quina/protocol';
+
+/** A line of a review journal (apps/show/relay/review.ts), a hook decision's. */
+export interface JournalRow {
+  kind: 'hook';
+  songId: number;
+  write: ReviewHookWrite;
+}
 
 export interface PullPlaces {
   repertoire: string;
@@ -90,6 +100,32 @@ export function commitFiles(repo: string, files: readonly string[], message: str
   execFileSync('git', ['add', '--', ...rel], { cwd: repo, stdio: ['ignore', 'ignore', 'inherit'] });
   execFileSync('git', ['commit', '-q', '-m', message, '--', ...rel], { cwd: repo, stdio: ['ignore', 'ignore', 'inherit'] });
   return true;
+}
+
+/** Every song's file now as a journal's lines, one new row each. A file the store would refuse stops it: all or nothing. */
+export function filesJournal(overridesDir: string, source: ReviewSource, nowMs: number): JournalRow[] {
+  const ids = fs.readdirSync(overridesDir).flatMap((f) => /^(\d+)\.json$/.exec(f)?.[1] ?? []).map(Number).sort((a, b) => a - b);
+  return ids.map((songId) => {
+    const override = JSON.parse(fs.readFileSync(path.join(overridesDir, `${songId}.json`), 'utf8')) as Record<string, unknown>;
+    const write = { id: crypto.randomBytes(12).toString('base64url'), atMs: nowMs, override, ...(Object.keys(override).length ? {} : { clear: true }), ...source };
+    const errors = hookWriteErrors(write);
+    if (errors.length) throw new Error(`song ${songId}: ${errors.join('; ')}`);
+    return { kind: 'hook', songId, write };
+  });
+}
+
+interface FiledHook { tag?: string; downbeatSec?: number; provisional?: boolean }
+const chosenHooks = (o: Record<string, unknown>): FiledHook[] => Object.values((o.autoHooks ?? {}) as Record<string, FiledHook>).filter((h) => !h.provisional);
+
+/** The songs whose newest row in the cloud holds a hook somebody chose that the repo's file hasn't: sending the file would
+ * put the decision behind it (the row stays in the store). */
+export function decidedElsewhere(state: ReviewState, overridesDir: string): { songId: number; hooks: string[]; at: string; version: string }[] {
+  return Object.values(state.hooks).flatMap((row) => {
+    const file = path.join(overridesDir, `${row.songId}.json`);
+    const here = chosenHooks(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown> : {});
+    const missing = chosenHooks(row.override).filter((h) => !here.some((x) => x.tag === h.tag && Math.abs((x.downbeatSec ?? -1) - (h.downbeatSec ?? 0)) < 0.002));
+    return missing.length ? [{ songId: row.songId, hooks: missing.map((h) => `${h.tag} at ${h.downbeatSec} s`), at: new Date(row.atMs).toISOString(), version: row.version }] : [];
+  });
 }
 
 /** Sends a local journal's lines to the cloud again, oldest first. */

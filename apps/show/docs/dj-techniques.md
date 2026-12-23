@@ -774,14 +774,16 @@ Built on 2026-11-24, in the order D5, D6, D7, D14, D15, D16, the first batch's g
 | D9 on S2 bridges, and its voice | The Ghost Tease also over a bridge's last 1 / 1.5 / 2 of B's bars (from the bridge's start at the earliest); with agreeing keys, 0.3: "the ghost becomes a voice", the same lane playing B's dry vocals past B's fader at −18 dB in its last beat (P1 `solo`) | R7 and R10 bridges unless A washes out or B's riff is the bed; one voice of B at a time (not with a gap layer); reported as `ghost` and `ghostVoice` | D9 |
 | D12 from B's voice | A second pre-verb per hook from B's vocal stem (its first word, not the chord), rendered once B's stems are decoded (`PreverbStore.ensureVocals`, from `main.ts`'s prefetch) | When the pre-verb landing is drawn, B sings at its hook (its vocals bar ≥ −30 dB, or unknown) and the vocal render is ready: 0.5 | D12 |
 
-**Weights now** (docs order; recipes the pair cannot support are left out of the draw, and layers are drawn on top):
+**Weights now** (23 Dec 2026, by ear: D666; recipes the pair cannot support are left out of the draw, and layers are drawn on top; `PHASES` in engine/src/config.ts is the source):
 
 | Phase | Recipes (weight) |
 |---|---|
-| early | R8 1 · D10 0.8 · R1 0.8 · R2 0.7 · D8 0.5 · D20 0.35 · D1 0.2 · R6 0.15 · D3 0.12 · R7 0.12 · R4 0.05 · R5 0.04 (since the user's first listen: light, quick and clean; the Blend and the drum swap when they fit, else a cut on the one, a short echo, a count-in or a quick strip-down; builds rare, the theatrical moves wait for mid) |
-| mid | D16 1 · R8 0.8 · D10 0.6 · R7 0.4 · R2 0.35 · D8 0.35 · R1 0.3 · D20 0.25 · D1 0.2 · D3 0.2 · D11 0.15 · D15 0.12 · D2 0.1 · D19 0.1 · D7 0.1 · R4 0.1 · R5 0.1 · R6 0.05 |
-| late | D16 0.9 · R7 0.6 · D10 0.4 · R8 0.4 · D8 0.3 · D11 0.25 · D6 0.2 · D2 0.2 · D19 0.18 · D15 0.15 · D7 0.15 · D3 0.15 · R4 0.15 · R5 0.15 · D1 0.12 |
-| final | R10 0.5 · D2 0.4 · D16 0.4 · D8 0.3 · D6 0.3 · D15 0.2 · D1 0.2 · D19 0.15 · D3 0.15 |
+| early | R8 1.6 · R1 0.8 · R2 0.7 · D10 0.6 · D8 0.5 · D20 0.25 · D1 0.2 · R6 0.15 · D3 0.12 · R7 0.12 · R4 0.05 · R5 0.04 |
+| mid | R8 1.3 · D16 1 · D10 0.5 · R7 0.4 · R2 0.35 · D8 0.35 · R1 0.35 · D1 0.2 · D3 0.2 · D20 0.15 · D11 0.12 · D15 0.12 · R4 0.12 · D7 0.08 · D19 0.06 · R5 0.05 · R6 0.05 |
+| late | D16 0.9 · R8 0.7 · R7 0.6 · D10 0.4 · D8 0.3 · D11 0.2 · R4 0.2 · D15 0.15 · D3 0.15 · D1 0.12 · D19 0.1 · D7 0.1 · R5 0.08 |
+| final | R10 0.4 · D16 0.4 · R8 0.3 · R7 0.3 · D8 0.3 · D10 0.2 · D15 0.2 · D1 0.2 · D3 0.15 · R4 0.15 · D19 0.1 |
+
+D6 (the fake drop) and D2 (the stop-time hits) are out of every draw: the emptiest seconds of all, marked by ear. Their code and tests stay, and a forced one still plays.
 
 **Not built, with reasons.**
 - **D17 meet-in-the-middle tempo ride:** it needs the relay to render A's exit section on demand (its exit bar depends on the Pace and any Hold) and the deck to switch A's source to that render on a downbeat with a sample-aligned crossfade, plus an S3 on the midpoint's grid. That is relay, deck and planner work together, and the batch had none of it cheap.

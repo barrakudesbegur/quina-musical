@@ -4,10 +4,51 @@
     "downbeatSec": 96.4378
   },
   "autoHooks": {
-    "62-auto-0": {
+    "62-best": {
       "tag": "best",
-      "provisional": true,
-      "downbeatSec": 96.4378
+      "downbeatSec": 140.5459,
+      "placed": true,
+      "leadInSec": 3.53,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "62-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 34.1675,
+      "placed": true,
+      "leadInSec": 3.02,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "62-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 93.8432,
+      "placed": true,
+      "leadInSec": 2.08,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "62-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 10.8162,
+      "placed": true,
+      "leadInSec": 3.33,
+      "what": "Yours in 2025 (reserve)",
+      "provisional": true
+    },
+    "62-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 119.7892,
+      "placed": true,
+      "what": "Lower male-sounding chant, then group voices join",
+      "provisional": true
+    },
+    "62-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.4378,
+      "placed": true,
+      "what": "Sparse bouncing bass and guitar with a sliding melodic riff",
+      "provisional": true
     }
   }
 }

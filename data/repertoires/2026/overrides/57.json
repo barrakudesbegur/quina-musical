@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "57-auto-0": {
+    "57-best": {
       "tag": "best",
+      "downbeatSec": 64.18,
+      "placed": true,
+      "what": "Full-beat chorus entrance",
+      "provisional": true
+    },
+    "57-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 72.68,
+      "placed": true,
+      "what": "Repeated title-line singalong",
+      "provisional": true
+    },
+    "57-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 177.1844,
+      "placed": true,
+      "what": "Dance break with the opening vocal riff",
+      "provisional": true
+    },
+    "57-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 48.18,
+      "placed": true,
+      "what": "Melodic pre-chorus lift",
+      "provisional": true
+    },
+    "57-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 160.1844,
+      "placed": true,
+      "what": "Stripped-back bridge with a bouncing, repetitive vocal chant",
+      "provisional": true
+    },
+    "57-reserve-3": {
+      "tag": "secondary",
       "downbeatSec": 32.18,
+      "placed": true,
+      "what": "Rapid dancehall rap over a much leaner beat",
+      "provisional": true
+    },
+    "57-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 0.2,
+      "placed": true,
+      "what": "Chiming guitar-like melody and distant wordless vocals without drums",
       "provisional": true
     }
   }

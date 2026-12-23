@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "96-auto-0": {
+    "96-best": {
       "tag": "best",
-      "downbeatSec": 205.5489,
+      "downbeatSec": 66.3111,
+      "placed": true,
+      "what": "Full-beat main chorus",
+      "provisional": true
+    },
+    "96-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 29.6711,
+      "placed": true,
+      "what": "Iconic title chant over pounding synths",
+      "provisional": true
+    },
+    "96-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 80.9689,
+      "placed": true,
+      "what": "Soaring melodic post-chorus",
+      "provisional": true
+    },
+    "96-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 51.66,
+      "placed": true,
+      "what": "High vocal call into the breakdown chant",
+      "provisional": true
+    },
+    "96-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 175.78,
+      "placed": true,
+      "what": "Low, rhythmic spoken rap over a sparse electronic beat",
+      "provisional": true
+    },
+    "96-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 190.8889,
+      "placed": true,
+      "what": "Sudden soaring, emotional ballad-like bridge",
+      "provisional": true
+    },
+    "96-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 161.58,
+      "placed": true,
+      "what": "Instrumental dance breakdown with a squelching synth riff",
       "provisional": true
     }
   }

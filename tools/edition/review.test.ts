@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { ReviewHookRow, ReviewState } from '@quina/protocol';
-import { applyReview, commitFiles } from './review.ts';
+import { currentHooks } from '@quina/protocol';
+import { applyReview, commitFiles, decidedElsewhere, filesJournal, replayJournal } from './review.ts';
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../../apps/show/engine/src/plan/hook-tags.ts';
 
 const row = (songId: number, override: Record<string, unknown>): ReviewHookRow => ({
@@ -51,5 +52,47 @@ test('pull writes the decisions and the new notes, then commits only those files
     assert.match(git(repo, 'status', '--porcelain'), /^M other\.txt$/, "another file's change is left alone");
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('files, replay and pull: every song goes back to exactly its file, over an older row in the cloud', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-files-'));
+  try {
+    const overridesDir = path.join(dir, 'overrides');
+    fs.mkdirSync(path.join(overridesDir, '_retired'), { recursive: true });
+    const files: Record<string, object> = {
+      3: { fixedGrid: { bpm: 120, downbeatSec: 1 }, autoHooks: { '3-best': { tag: BEST_TAG, downbeatSec: 31.25, placed: true, leadInSec: 0, avoid: ['D7'], confirmedByUser: true } }, marks: [{ sec: 4.5 }] },
+      12: { autoHooks: { '12-best': { tag: BEST_TAG, downbeatSec: 60, provisional: true, what: 'l’estribillo' } } },
+    };
+    for (const [id, x] of Object.entries(files)) fs.writeFileSync(path.join(overridesDir, `${id}.json`), `${JSON.stringify(x, null, 2)}\n`);
+    const before = Object.fromEntries(Object.keys(files).map((id) => [id, fs.readFileSync(path.join(overridesDir, `${id}.json`), 'utf8')]));
+    const journal = path.join(dir, 'journal.jsonl');
+    const lines = filesJournal(overridesDir, { device: 'repo-files', version: 'test' }, 5000);
+    fs.writeFileSync(journal, lines.map((l) => `${JSON.stringify(l)}\n`).join(''));
+
+    const rows: ReviewHookRow[] = [{ ...row(3, { note: 'an old test' }), atMs: 4000 }];
+    const cloud = (async (url: string, init: RequestInit) => {
+      const { id, atMs, override, device, version } = JSON.parse(String(init.body)) as ReviewHookRow;
+      rows.push({ id, atMs, override, device, version, songId: Number(url.split('/').at(-1)), savedAtMs: 6000, restoredFrom: null, by: 'dev' });
+      return Response.json({ ok: true, duplicate: false, savedAtMs: 6000 });
+    }) as unknown as typeof fetch;
+    assert.deepEqual(await replayJournal(journal, 'https://cloud.test', {}, '2026', cloud), { sent: 2, duplicates: 0, refused: [] });
+    assert.equal(rows.length, 3, 'the old row stays');
+
+    const state: ReviewState = { repertoire: '2026', rows: rows.length, lastSavedAtMs: 6000, hooks: currentHooks(rows), notes: [] };
+    assert.deepEqual(applyReview(state, { repertoire: '2026', overridesDir, notesFile: path.join(dir, 'n') }), { changed: [], written: 0, removed: 0, unchanged: 2, notesAdded: 0 });
+    for (const id of Object.keys(files)) fs.rmSync(path.join(overridesDir, `${id}.json`));
+    applyReview(state, { repertoire: '2026', overridesDir, notesFile: path.join(dir, 'n') });
+    for (const [id, text] of Object.entries(before)) assert.equal(fs.readFileSync(path.join(overridesDir, `${id}.json`), 'utf8'), text);
+
+    const chosen = (songId: number, downbeatSec: number, provisional = false) => ({ [songId]: row(songId, { autoHooks: { x: { tag: BEST_TAG, downbeatSec, ...(provisional ? { provisional } : {}) } } }) });
+    const elsewhere = (hooks: ReviewState['hooks']) => decidedElsewhere({ ...state, hooks }, overridesDir).map((x) => x.songId);
+    assert.deepEqual(elsewhere({ ...chosen(3, 31.25), ...chosen(12, 61, true) }), [], 'the same choice, and a pick nobody made');
+    assert.deepEqual(elsewhere({ ...chosen(3, 40), ...chosen(12, 60) }), [3, 12], 'a choice the file has elsewhere, or only as a draft');
+
+    fs.writeFileSync(path.join(overridesDir, '4.json'), '{"autoHooks":{"4-best":{"tag":"best"}}}');
+    assert.throws(() => filesJournal(overridesDir, { device: 'repo-files', version: 'test' }, 5000), /song 4: override/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

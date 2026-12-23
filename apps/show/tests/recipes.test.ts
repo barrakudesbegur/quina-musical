@@ -75,15 +75,21 @@ interface Scenario {
  * One random pair with everything a technique may use: A's stem lanes from its landed hook to 48 s after it,
  * B's drums, bass and vocals around every hook, B's render at A's tempo, B's call, pre-verbs for every hook.
  */
-function scenario(n: number, rng: () => number, { recipe = null, force = null, phase: forcedPhase = null, rate = 1, withBuild = false, withRiff = false, keys = false, aBars = null, history = [] }: {
+function scenario(n: number, rng: () => number, { recipe = null, force = null, phase: forcedPhase = null, rate = 1, withBuild = false, withRiff = false, keys = false, aBars = null, history = [], bHookSec = null }: {
   recipe?: RecipeId | null; force?: PlanForce | null; phase?: PhaseEffects | null; rate?: number; withBuild?: boolean; withRiff?: boolean;
   keys?: boolean; aBars?: StemBars | null; history?: PlanSummary[];
+  /** B's only hook is here, with no pickup, no lead-in and no separated parts. */
+  bHookSec?: number | null;
 } = {}): Scenario {
   const aId = ids[Math.floor(rng() * ids.length)];
   let bId = ids[Math.floor(rng() * ids.length)];
   if (bId === aId) bId = ids[(ids.indexOf(aId) + 1) % ids.length];
   const A0 = analysisOf(aId);
-  const B0 = analysisOf(bId);
+  const prepared = analysisOf(bId);
+  const B0 = bHookSec == null ? prepared : { ...prepared, hooks: [{
+    ...usableHooks(prepared)[0], tag: 'best', downbeatSec: bHookSec, pickupSec: 0, pickupBeats: 0, leadInSec: 0,
+    downbeatIndex: prepared.downbeats.reduce((best, d, k) => (Math.abs(d - bHookSec) < Math.abs(prepared.downbeats[best] - bHookSec) ? k : best), 0),
+  }] };
   const aHook = usableHooks(A0)[0];
   const bHook = usableHooks(B0).find((h) => h.tag === 'best') ?? usableHooks(B0)[0];
   const phase = forcedPhase ?? PHASE_LIST[n % 4];
@@ -96,7 +102,7 @@ function scenario(n: number, rng: () => number, { recipe = null, force = null, p
   };
   const B: IncomingSong = {
     songId: bId, analysis: B0,
-    stems: Object.fromEntries(B0.hooks.map((h) => [h.id, { parts: ['drums', 'bass', 'vocals'] }] as const)),
+    stems: bHookSec != null ? {} : Object.fromEntries(B0.hooks.map((h) => [h.id, { parts: ['drums', 'bass', 'vocals'] }] as const)),
     // B's bass and voice may layer in half and two thirds of the pairs, independently of the Phase cycles below.
     blend: A0.tempo.isStable ? blendSourceFor(A0, bHook, n % 2 === 0, n % 3 !== 1) : null,
     signatures: [...(withBuild ? [buildOf(B0)] : []), ...(withRiff ? [riffOf(B0)] : [])],
@@ -139,18 +145,29 @@ test('every new technique keeps the landing invariants over random pairs, phases
     for (const p of phases) assert.ok((seen[`${id}:${p}`] ?? 0) > 5, `${id} rarely fits in ${p}: ${JSON.stringify(seen)}`);
   }
   // Every new id is in the protocol's vocabulary and drawn in the Phases the catalog gives it.
-  for (const id of ['D6', 'D7', 'D15', 'D16', 'D19'] as const) {
+  for (const id of ['D7', 'D15', 'D16', 'D19'] as const) {
     assert.ok(RECIPE_IDS.includes(id));
     for (const p of meant[id]) assert.ok((PHASES[p].weights[id] ?? 0) > 0, `${id} has no weight in ${p}`);
   }
-  assert.ok(!PHASES.early.weights.D6 && !PHASES.early.weights.D7 && !PHASES.mid.weights.D6 && !PHASES.final.weights.D7);
+  assert.ok(!PHASES.early.weights.D7 && !PHASES.final.weights.D7);
+  // The fake drop and the stop-time hits are out of every draw (D666: awkward silences); only a forced one plays.
+  for (const p of PHASE_LIST) assert.ok(!p.weights.D2 && !p.weights.D6, p.name);
 });
 
-test('D1 trans gate: 2 ms edges on A\'s grid, a closed gate early is partial, the high-pass is up before the fast stages', () => {
+test('a hook at its song\'s very start lands in full, whatever the transition', () => {
+  const rng = seededRandom(77);
+  for (let n = 0; n < 1500; n++) checkLanding(scenario(n, rng, { bHookSec: n % 5 === 0 ? 0 : rng() * 2, recipe: (['R7', 'D11', 'D19', 'R10', null] as const)[Math.floor(n / 4) % 5] }));
+});
+
+test('D1 pump: only the pump is drawn; a forced gate has 2 ms edges on A\'s grid, partial early, the high-pass up before the fast stages', () => {
+  for (let n = 0; n < 60; n++) {
+    const { plan } = scenario(n, seededRandom(n), { recipe: 'D1' });
+    if (plan.recipe === 'D1') assert.equal(plan.variant?.kind, 'pump', 'the chop sounds like the music breaking up');
+  }
   const rng = seededRandom(11);
   const modes = new Set<string>();
   for (let n = 0; n < 400; n++) {
-    const { plan } = scenario(n, rng, { recipe: 'D1' });
+    const { plan } = scenario(n, rng, { recipe: 'D1', force: { variant: ['gate', 'pump', 'gatePump'][n % 3] } });
     if (plan.recipe !== 'D1') continue;
     const kind = String(plan.variant?.kind);
     modes.add(kind);
@@ -228,7 +245,7 @@ test('D8 stem peel: parts removed one after another inside A\'s stems, then the 
     if (plan.recipe !== 'D8') continue;
     orders.add(String(plan.variant?.kind));
     const lanes = plan.events.filter((e): e is StemLaneEvent => e.kind === 'stemLane');
-    const removed = lanes.filter((e) => !e.echo);
+    const removed = lanes.filter((e) => !e.echo && !e.solo);
     assert.ok(removed.length >= 2 && removed.every((e) => e.direct[e.direct.length - 1][1] === -1), 'removal lanes end at −1');
     const starts = removed.map((e) => e.at);
     assert.ok(new Set(starts).size >= 2, 'one after another');
@@ -385,7 +402,8 @@ test('R7 rotates the gate and the spiral as exits too', () => {
     checkLanding(s);
     if (s.plan.exit) exits.add(s.plan.exit);
   }
-  for (const x of ['echo', 'roll', 'brake', 'spinback', 'wash', 'gate', 'spiral']) assert.ok(exits.has(x), `exit ${x} never drawn`);
+  for (const x of ['echo', 'roll', 'wash', 'gate', 'spiral']) assert.ok(exits.has(x), `exit ${x} never drawn`);
+  for (const x of ['brake', 'spinback']) assert.ok(!exits.has(x), `exit ${x}: a stop before a build leaves it without a pulse`);
 });
 
 test('variants of the older recipes: R1 low-pass dive and stab, R2 freeze and vocal throw, R4 triplets and pitch-up, R5 lengths', () => {
@@ -412,7 +430,7 @@ test('variants of the older recipes: R1 low-pass dive and stab, R2 freeze and vo
   assert.deepEqual([...kinds.R5].sort(), ['brake', 'spinback']);
 });
 
-test('the rotation over a long show: every technique plays, no family three times running, D2 at most one in six', () => {
+test('the rotation over a long show: every technique plays but the two out of the draw, no family three times running', () => {
   const rng = seededRandom(23);
   const history: PlanSummary[] = [];
   const counts: Record<string, number> = {};
@@ -426,12 +444,12 @@ test('the rotation over a long show: every technique plays, no family three time
     if (lastTwo.length === 2 && plan.recipe !== 'FADE') {
       assert.ok(!lastTwo.every((h) => familyGroup(h.family) === familyGroup(plan.family)), `three ${plan.family} in a row`);
     }
-    if (plan.recipe === 'D2') assert.ok(!history.slice(-MOVES.hits.cooldown).some((h) => h.recipe === 'D2'), 'D2 too soon');
     history.push({ recipe: plan.recipe, family: plan.family, exit: plan.exit, songId: s.B.songId, hookId: plan.hook.id });
   }
-  for (const id of ['D1', 'D2', 'D3', 'D6', 'D7', 'D8', 'D10', 'D11', 'D15', 'D16', 'D19', 'R1', 'R2', 'R4', 'R5', 'R6', 'R7', 'R8', 'R10']) {
+  for (const id of ['D1', 'D3', 'D7', 'D8', 'D10', 'D11', 'D15', 'D16', 'D19', 'R1', 'R2', 'R4', 'R5', 'R6', 'R7', 'R8', 'R10']) {
     assert.ok((counts[id] ?? 0) > 0, `never chose ${id}: ${JSON.stringify(counts)}`);
   }
+  assert.deepEqual([counts.D2, counts.D6], [undefined, undefined], 'out of the draw (D666)');
   // The Blend and the build stay common early and mid (when B's render is there, the Blend leads).
   const early = Object.entries(counts).reduce((sum, [, c]) => sum + c, 0);
   assert.ok((counts.R8 ?? 0) + (counts.R7 ?? 0) > early * 0.12, `R7 and R8 too rare: ${JSON.stringify(counts)}`);
@@ -491,9 +509,9 @@ test('D6 fake drop: a build, a beat of silence on B\'s grid, a fake bar that nev
     // The fake bar's hit, between the two builds.
     const impacts = synthsOf(plan, 'impact').map((e) => ('at' in e.params ? e.params.at : 0));
     assert.ok(impacts.some((t) => Math.abs(t - fakeAt) < 1e-9) && impacts.some((t) => Math.abs(t - plan.T) < 1e-9));
-    // A beat of silence before it: the first build's riser and roll end by then.
+    // Half a beat of silence before it: the first build's riser and roll end by then.
     const firstRoll = synthsOf(plan, 'snareRoll').filter((e) => 't1' in e.params && e.params.t1 <= fakeAt + 1e-9);
-    assert.ok(firstRoll.length && firstRoll.every((e) => 't1' in e.params && e.params.t1 <= fakeAt - plan.hook.beat + 1e-9), 'silence before the fake bar');
+    assert.ok(firstRoll.length && firstRoll.every((e) => 't1' in e.params && e.params.t1 <= fakeAt - plan.hook.beat / 2 + 1e-9), 'silence before the fake bar');
     // The re-build: a roll from the bar after the fake bar to the gap, higher than the Phase's.
     const rebuild = synthsOf(plan, 'snareRoll').find((e) => 't0' in e.params && Math.abs(e.params.t0 - (fakeAt + plan.hook.bar)) < 1e-9);
     assert.ok(rebuild && rebuild.name === 'snareRoll' && Math.abs(rebuild.params.t1 - gapStart) < 1e-9 && rebuild.params.pitchTo === PHASES[plan.phase].snarePitch + 2);
@@ -511,12 +529,12 @@ test('D6 fake drop: a build, a beat of silence on B\'s grid, a fake bar that nev
   for (let k = 0; k < 200; k++) assert.notEqual(chooseRecipe({ hasA: true, phase: PHASES.final, history: recent, rng }).id, 'D6');
 });
 
-test('D7 pitch-up rush: A\'s rate climbs 2–5 semitones (exp) to the gap, its high-pass opens, a gap of at least half a beat; late, a gate rides the rising beats', () => {
+test('D7 pitch-up rush: A\'s rate climbs 2–5 semitones (exp) to the gap, its high-pass opens, a gap of at least half a beat; a forced gate rides the rising beats', () => {
   const rng = seededRandom(41);
   const kinds = new Set<string>();
   let count = 0;
   for (let n = 0; n < 400; n++) {
-    const { plan } = scenario(n, rng, { recipe: 'D7', phase: [PHASES.mid, PHASES.late][n % 2] });
+    const { plan } = scenario(n, rng, { recipe: 'D7', phase: [PHASES.mid, PHASES.late][n % 2], force: { variant: n % 3 ? 'plain' : 'gate' } });
     if (plan.recipe !== 'D7') continue;
     count++;
     const kind = String(plan.variant?.kind);

@@ -4,10 +4,47 @@
     "downbeatSec": 150.076
   },
   "autoHooks": {
-    "102-auto-0": {
+    "102-best": {
       "tag": "best",
-      "provisional": true,
-      "downbeatSec": 150.076
+      "downbeatSec": 157.1004,
+      "placed": true,
+      "what": "Full-band final chorus with backing vocals",
+      "provisional": true
+    },
+    "102-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 4.9053,
+      "placed": true,
+      "what": "Instantly recognisable opening verse",
+      "provisional": true
+    },
+    "102-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 119.637,
+      "placed": true,
+      "what": "Second chorus answering line",
+      "provisional": true
+    },
+    "102-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 100.9053,
+      "placed": true,
+      "what": "Punchy guitar-driven pre-chorus",
+      "provisional": true
+    },
+    "102-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 140.7101,
+      "placed": true,
+      "what": "Drums drop out; intimate vocal over ringing guitar",
+      "provisional": true
+    },
+    "102-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 202.1736,
+      "placed": true,
+      "what": "Bright instrumental guitar riff into the emphatic closing chords",
+      "provisional": true
     }
   }
 }

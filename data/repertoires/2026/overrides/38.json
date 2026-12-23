@@ -1,8 +1,49 @@
 {
   "autoHooks": {
-    "38-auto-0": {
+    "38-best": {
       "tag": "best",
+      "downbeatSec": 115.4311,
+      "placed": true,
+      "leadInSec": 1.21,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "38-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 15.1578,
+      "placed": true,
+      "leadInSec": 1.62,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "38-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 61.9333,
+      "placed": true,
+      "leadInSec": 0.63,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "38-reserve-1": {
+      "tag": "secondary",
       "downbeatSec": 41.8733,
+      "placed": true,
+      "leadInSec": 0.75,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "38-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 102.0467,
+      "placed": true,
+      "what": "High, bending electric guitar solo",
+      "provisional": true
+    },
+    "38-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 1.78,
+      "placed": true,
+      "what": "Bright, jangling instrumental opening riff",
       "provisional": true
     }
   }

@@ -3720,3 +3720,49 @@ Amends D605, which planned only equipment tests for that morning. The team meets
 
 The user gets the definitive prizes that same day. Until then Croack keeps its «Val de 100 €» in Quina 1, though the staff may change it, and La Palma stays pending. If La Palma gives no prize in time, it's removed from the sponsors. Both changes are plan data and need no app release. If Croack turns out to give money, only the phones' financial thanks and the tablet's opening thanks need a code change (packages/ui/edition-thanks.ts).
 By the user, 22 Dec. See night-runbook.md › The 27th at a glance and The definitive prize list.
+
+### D665 · One hook editor, for the hooks and the transitions into them · 2026-12-23 · Active
+The user, on the hooks review and the transition playground: "Please remove most of the things we did … I want the same UX [as video editors' keyframes] but for our hooks … This is a complete refactor, every button and feature has to earn staying in." Asked for a grilling session first; agreed over two rounds the same day.
+- **One page** (`/show/audition.html`), styled as a one-off, no design system ("this is an internal tool I only use"). The transition playground, the song page and their notes, verdicts, suggestions and preview controls are gone.
+- **Marks** are quick guides dropped while listening («M»). Last year's hooks of the 31 returning recordings start as marks, with last year's fade-in as their lead-in.
+- **Slots:** the best hook, two alternates, a reserve, and one more once it's taken, always visible, each with its own icon and colour. A digit makes the hook at the playhead or plays from it (a trial the user may reverse); ⇧ and a digit, or a drag, swaps two.
+- **A hook is one object:** where the song lands and its lead-in. Moving one never moves another; it snaps to beats, or not with ⌘. The song's bars follow its best hook.
+- **T** plays the next transition at once, **R** the same one with the change just made, **X** never uses this type into this hook again.
+- **Undo and redo** cover every edit of the song, and survive a reload.
+- **A song is done** when its best hook is the user's: placed, moved, or accepted with Enter.
+- **Drafts** (the user: "maybe astra can already draft the hooks with all their variants for me"): every song starts with its slots drafted, hollow until accepted: the 31 returning songs from the user's own 2025 hooks, the others from Astra's listening. Enter takes the whole song. A draft that isn't accepted never plays, but for a best hook, so the song always has one.
+By: the user, 23 Dec. Amends: D607, D623, D625, D630 (the pages; the store stays), D643 (the review's keys). Lives in: apps/show/README.md; GLOSSARY.md; apps/show/engine/src/hooks.
+
+### D666 · The next song comes in over its hook's lead-in, and the room never loses the beat · 2026-12-23 · Active
+The user: "so far it feels like it is always the same and doesnt sound good in all songs", and "the transitons should also care bout the next song, not only doing the efect on the current playing … the sound plays for too short and cuts abruptly". Measured first: in 92% of 3,975 simulated transitions the next song opened in 20 ms or less, and 75% of hooks had no pickup. In 2025, 73% of the hand-set hooks faded in over a second or more.
+- **The lead-in:** the next song rises over it with its bass (and its drums, while another beat plays) held back for the hook: over the outgoing song when their tempos agree, else on its own after a beat of overlap.
+- **A beat through every gap:** the next song's own drums under a build, the hook's groove looping, or a plain kick and clap; the outgoing song's drums alone through a gap. Hard cuts ring out in the reverb.
+- **Tempo matching** reaches ±15% (it was ±8%): 49% of 2026's pairs instead of 28%. The Blend and the drum swap are drawn more, the stops and gags less. The trans gate only pumps, and a brake never comes before a build.
+- **The voice cue of 21 Dec is removed:** the user never asked for it.
+- **How it was judged:** GPT-6.3 Astra, through the user's Codex sign-in, comparing old and new blind, in random order. On 44 pairs of songs not used for tuning, the new one won 39.
+- **Two types left the draw,** by the user's own rule ("we can delete the ones that dont play well such as one that cuts the song and has too much akward silence"): the fake drop (overall 4.6 of 10, "flow" 3.2) and the stop-time hits (5.6 and 4.2). On 12 fresh pairs, blind, what the show draws instead won all 12. The drum swap stays, drawn half as much (6.4; the new song often arrives out of nowhere).
+- **The user has heard them:** "So far i think this is a great improvement. we can release what we made once you finish". The suggested lead-ins on the night are D670.
+By: the user, 23 Dec (the aim, the lead-in, Astra as the listener); the engine's rules are Claude's. Lives in: apps/show/engine/src/plan/entrance.ts; tools/prep/steps/lead_in.py; tools/listen.
+
+### D667 · The outgoing song finishes its sentence before a transition takes it · 2026-12-23 · Active
+The user, on a transition that cut «'Cos I can—» instead of «'Cos I can't resist it no more»: "this is a general advice".
+- **Every sung sentence's start and end** is heard by ear (Astra, whole songs in overlapping pieces; only times are kept, never words) and set on the voice's own breaths: 7,474 in the 135 songs.
+- **The landing search** prefers a moment where the voice goes between two sentences. When a sentence ends up to 2.4 s after that, the outgoing voice alone finishes it over the transition. When neither fits, up to 5 other types are tried.
+- **Marked by ear,** 92 transitions of the same pairs and draws before and after: "finishes" 6.0 → 6.8 of 10, overall 6.6 → 6.9, bad ones (4 or less) 8 → 5. As the show draws them now, with D666's changes, on 40 fresh transitions: finishes 7.1, no silences 7.5, overall 7.1, 2 bad.
+By: the user, 23 Dec (the rule); how it's built is Claude's. Lives in: apps/show/engine/src/plan/lines.ts; data/repertoires/2026/lines.json; tools/prep/steps/lines.py; tools/listen/lines.ts.
+
+### D668 · Drafts for every song, with reserves that feel different · 2026-12-23 · Active; the drafts wait for the user
+Every one of the 135 songs has its hooks drafted: 135 best, 255 alternates and 476 reserves. Astra heard each song whole, heard each moment again up close, and heard it start exactly where it lands; the ones that started late or early were moved. 2025's own hooks come first for the 31 songs that return.
+- **The reserves are the moments with another feel:** a rap, a breakdown, a bridge, a chant, another groove. A song heard for the fourth time sounds like something new.
+- **Nothing changes hands by itself.** They are the computer's (`provisional`) until the user accepts, moves or replaces them. Until then only the drafted best hook plays (D665).
+By: the user, 23 Dec (the drafts and the reserves' different feel); the choice of moments is Astra's. Amends: D665. Lives in: data/repertoires/2026/overrides; tools/listen/hooks.ts, refine.ts, settle.ts; apps/show/tools/draft-hooks.ts.
+
+### D669 · The Desgraciat and the Especial always land on the best hook; reserves have no limit elsewhere · 2026-12-23 · Active
+The user: "one note about the reserves: we can use no limit, exept on the desgraciat an especial that they play best always".
+- **Normal rounds:** D643 as it is. A song's reserves join once each alternate has had a turn, however close to another song's reserve.
+- **The Desgraciat and the Especial:** every song lands on its best hook, in every Phase, a song already heard tonight included.
+By: the user, 23 Dec. Amends: D643. Lives in: requirements/songs-and-cards.md › Hooks; GLOSSARY.md; apps/show/engine/src/config.ts (BEST_HOOK_ROUNDS), show/show.ts (hookFor).
+
+### D670 · On the night, a hook nobody set a lead-in for plays the suggested one · 2026-12-23 · Active; applied by Claude on its own recommendation
+Q13 left the lead-ins of untouched hooks for after the user had heard about ten. The user then heard the editor's transitions ("So far i think this is a great improvement") and asked for the release with no more confirmations, so Claude applied what it had recommended. The night plays what the editor draws dashed: from the hook's sung line, the last bar before a drop, or one second. A lead-in set by hand always wins, zero included.
+By: Claude, 23 Dec. Amends: D666 (Q13). Lives in: tools/prep/steps/lead_in.py (fill), tools/prep/analyze.py.

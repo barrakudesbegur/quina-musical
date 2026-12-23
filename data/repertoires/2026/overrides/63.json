@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "63-auto-0": {
+    "63-best": {
       "tag": "best",
-      "downbeatSec": 85.2222,
+      "downbeatSec": 185.8556,
+      "placed": true,
+      "what": "Full chorus with soaring lead and backing vocals",
+      "provisional": true
+    },
+    "63-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 37.0044,
+      "placed": true,
+      "what": "Iconic opening verse over the groove",
+      "provisional": true
+    },
+    "63-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 137.6356,
+      "placed": true,
+      "what": "Brassy dance break with vocal shouts",
+      "provisional": true
+    },
+    "63-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 20.2356,
+      "placed": true,
+      "what": "Signature keyboard riff over the shuffle beat",
+      "provisional": true
+    },
+    "63-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 238.22,
+      "placed": true,
+      "what": "Stripped drum and bass breakdown with isolated vocal squeals",
+      "provisional": true
+    },
+    "63-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 255.0356,
+      "placed": true,
+      "what": "Backing singers carry the chorus over bare percussion",
+      "provisional": true
+    },
+    "63-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 3.46,
+      "placed": true,
+      "what": "Heavy syncopated drum-machine groove before the melodic instruments enter",
       "provisional": true
     }
   }

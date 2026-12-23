@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "67-auto-0": {
+    "67-best": {
       "tag": "best",
-      "downbeatSec": 11.1111,
+      "downbeatSec": 160.9156,
+      "placed": true,
+      "what": "Final chorus with full drums and layered vocals",
+      "provisional": true
+    },
+    "67-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 35.88,
+      "placed": true,
+      "what": "Explosive brass post-chorus riff",
+      "provisional": true
+    },
+    "67-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 85.44,
+      "placed": true,
+      "what": "Title line building into the singalong",
+      "provisional": true
+    },
+    "67-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 61.82,
+      "placed": true,
+      "what": "Driving vocal build before the chorus",
+      "provisional": true
+    },
+    "67-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 211.2444,
+      "placed": true,
+      "what": "Exposed group singalong as the brass and drums disappear",
+      "provisional": true
+    },
+    "67-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.264,
+      "placed": true,
+      "what": "Delicate repeating picked guitar figure building in layers",
+      "provisional": true
+    },
+    "67-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 49.0467,
+      "placed": true,
+      "what": "Intimate solo male verse with a lighter, swaying accompaniment",
       "provisional": true
     }
   }

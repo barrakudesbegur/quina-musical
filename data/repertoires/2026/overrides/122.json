@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "122-auto-0": {
+    "122-best": {
       "tag": "best",
-      "downbeatSec": 137.3556,
+      "downbeatSec": 41.3556,
+      "placed": true,
+      "what": "Signature nonsense-syllable chorus and bass drop",
+      "provisional": true
+    },
+    "122-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 70.8956,
+      "placed": true,
+      "what": "Title verse with bright piano backing",
+      "provisional": true
+    },
+    "122-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 152.1356,
+      "placed": true,
+      "what": "Layered title chant over full dance beat",
+      "provisional": true
+    },
+    "122-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 56.1244,
+      "placed": true,
+      "what": "Bouncy piano riff and driving dance beat",
+      "provisional": true
+    },
+    "122-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 122.5822,
+      "placed": true,
+      "what": "Beat drops away for a light piano-backed vocal breakdown",
+      "provisional": true
+    },
+    "122-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 4.4222,
+      "placed": true,
+      "what": "Sparse bouncing bass, quirky synth squeaks and handclaps",
+      "provisional": true
+    },
+    "122-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 181.6778,
+      "placed": true,
+      "what": "Chopped vocal chant with high improvised backing vocals",
       "provisional": true
     }
   }

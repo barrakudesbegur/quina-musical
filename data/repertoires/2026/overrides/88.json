@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "88-auto-0": {
+    "88-best": {
       "tag": "best",
-      "downbeatSec": 46.1711,
+      "downbeatSec": 82.1689,
+      "placed": true,
+      "what": "Full-band title line",
+      "provisional": true
+    },
+    "88-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 101.0289,
+      "placed": true,
+      "what": "Rhythmic singalong chorus",
+      "provisional": true
+    },
+    "88-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 137.0378,
+      "placed": true,
+      "what": "Final repeated group refrain",
+      "provisional": true
+    },
+    "88-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 63.8844,
+      "placed": true,
+      "what": "Bouncy singalong verse",
+      "provisional": true
+    },
+    "88-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 120.48,
+      "placed": true,
+      "what": "Percussion and handclap breakdown before the vocal returns",
+      "provisional": true
+    },
+    "88-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.464,
+      "placed": true,
+      "what": "Bright accordion-like instrumental opening with bouncing percussion",
       "provisional": true
     }
   }

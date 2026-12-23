@@ -709,8 +709,7 @@ export const T = {
    * that is Comprovacions' checklist for the night. */
   cancons: {
     pages: {
-      audition: { title: 'Revisa els hooks', note: "Escolta el hook de cada cançó i aprova'l o tria'n un altre.", symbol: 'waveform' },
-      transitions: { title: 'Prova les transicions', note: 'Escolta dues cançons seguides amb la transició que triïs.', symbol: 'arrow.triangle.swap' },
+      audition: { title: 'Hooks i transicions', note: "Posa els hooks de cada cançó i escolta com hi entra.", symbol: 'waveform' },
     },
     footer: "Per preparar la quina, no per a la nit. L'app serveix les pàgines amb les cançons d'aquest Mac; «Obre» les obre al navegador.",
     portTaken: (port: number) => `No s'han pogut obrir: el port ${port} l'ocupa un altre programa.`,

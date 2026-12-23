@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "87-auto-0": {
+    "87-best": {
       "tag": "best",
       "downbeatSec": 86.4022,
+      "placed": true,
+      "what": "Rhythmic second chorus",
+      "provisional": true
+    },
+    "87-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 148.8933,
+      "placed": true,
+      "what": "Title lyric over swelling strings",
+      "provisional": true
+    },
+    "87-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 57.6,
+      "placed": true,
+      "what": "Syncopated verse with handclaps",
+      "provisional": true
+    },
+    "87-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 105.6156,
+      "placed": true,
+      "what": "Dramatic orchestral hits and vocal breaks",
+      "provisional": true
+    },
+    "87-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 0,
+      "placed": true,
+      "what": "Breathy, isolated singing over sparse bass pulses",
+      "provisional": true
+    },
+    "87-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 135.7022,
+      "placed": true,
+      "what": "Sweeping orchestral strings take over from the beat",
+      "provisional": true
+    },
+    "87-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 76.8,
+      "placed": true,
+      "what": "Rapid, tightly packed vocal run over plucked accompaniment",
       "provisional": true
     }
   }

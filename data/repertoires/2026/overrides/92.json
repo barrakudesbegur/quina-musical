@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "92-auto-0": {
+    "92-best": {
       "tag": "best",
+      "downbeatSec": 231.1444,
+      "placed": true,
+      "what": "Final chorus, full band and massed vocals",
+      "provisional": true
+    },
+    "92-alternate-1": {
+      "tag": "main",
       "downbeatSec": 48.5578,
+      "placed": true,
+      "what": "Signature folk riff with explosive rock beat",
+      "provisional": true
+    },
+    "92-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 67.0222,
+      "placed": true,
+      "what": "First verse over driving guitars",
+      "provisional": true
+    },
+    "92-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 171.5578,
+      "placed": true,
+      "what": "Post-chorus flute and fiddle dance riff",
+      "provisional": true
+    },
+    "92-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 1.54,
+      "placed": true,
+      "what": "Exposed high folk melody with no rock rhythm section",
+      "provisional": true
+    },
+    "92-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 185.2489,
+      "placed": true,
+      "what": "Distorted electric guitar takes over with a soaring metal solo",
+      "provisional": true
+    },
+    "92-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 217.0311,
+      "placed": true,
+      "what": "Sudden acoustic folk interlude with lilting flute and gentle strumming",
       "provisional": true
     }
   },

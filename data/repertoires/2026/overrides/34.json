@@ -1,8 +1,45 @@
 {
   "autoHooks": {
-    "34-auto-0": {
+    "34-best": {
       "tag": "best",
-      "downbeatSec": 61.1689,
+      "downbeatSec": 83.9067,
+      "placed": true,
+      "what": "Powerful high-voice chorus with brass",
+      "provisional": true
+    },
+    "34-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 20.7511,
+      "placed": true,
+      "what": "First full-beat call-and-response chorus",
+      "provisional": true
+    },
+    "34-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 40.9578,
+      "placed": true,
+      "what": "Rapid Latin American roll call",
+      "provisional": true
+    },
+    "34-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 104.1178,
+      "placed": true,
+      "what": "Melodic crowd-response verse",
+      "provisional": true
+    },
+    "34-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 1.7986,
+      "placed": true,
+      "what": "Exposed group chant with sparse backing and shouted introductions",
+      "provisional": true
+    },
+    "34-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 167.28,
+      "placed": true,
+      "what": "Instrumental salsa break with scattered party shouts",
       "provisional": true
     }
   }

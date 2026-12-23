@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "125-auto-0": {
+    "125-best": {
       "tag": "best",
+      "downbeatSec": 36.6378,
+      "placed": true,
+      "what": "Full-beat repeated singalong chorus",
+      "provisional": true
+    },
+    "125-alternate-1": {
+      "tag": "main",
       "downbeatSec": 53.4622,
+      "placed": true,
+      "what": "Brass dance hook with the beat dropping in",
+      "provisional": true
+    },
+    "125-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 94.7044,
+      "placed": true,
+      "what": "Answering vocal into the Tàndem title line",
+      "provisional": true
+    },
+    "125-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 64.1289,
+      "placed": true,
+      "what": "Playful second verse with group responses",
+      "provisional": true
+    },
+    "125-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 0.088,
+      "placed": true,
+      "what": "Conversational singing over bare, bouncy piano chords",
+      "provisional": true
+    },
+    "125-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 12.5244,
+      "placed": true,
+      "what": "Slower, stretched vocal melody over a swelling electronic pulse",
+      "provisional": true
+    },
+    "125-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 100.8133,
+      "placed": true,
+      "what": "Distant group vocals underneath the prominent brass melody",
       "provisional": true
     }
   }

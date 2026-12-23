@@ -5,6 +5,7 @@
 // sample differs).
 import { checkStemsMeta } from '../../analysis.ts';
 import type { BlendRendered, BlendRenderer, BlendRenderRequest } from '../blend.ts';
+import { decodeWindow } from '../flac-window.ts';
 import type { StemBuffers } from '../stems.ts';
 import { blendAnchors, blendPlan, checkBlendAnalysis, requestBlock, SAMPLE_RATE, stemsWindowFor } from './blend-plan.ts';
 import { readRegion, renderBlendParts, undoGain, BLEND_PARTS, type BlendInputs } from './blend-render.ts';
@@ -30,8 +31,10 @@ export class WasmBlendRenderer implements BlendRenderer {
   private readonly ctx: DecodingContext;
   private readonly pool: StretchPool;
   private readonly analysisOf: (songId: number) => Promise<unknown>;
+  /** Decode only the frames over the section (the hook editor, whose stems cover whole songs); the show decodes the files. */
+  windowed = false;
 
-  /** `analysisOf`: a song's analysis, the prepared one by default (the transition playground tries hooks not saved yet). */
+  /** `analysisOf`: a song's analysis, the prepared one by default (the hook editor tries hooks not saved yet). */
   constructor(ctx: DecodingContext, pool: StretchPool, analysisOf: (songId: number) => Promise<unknown> = (id) => fetchJson(`/analysis/${id}.json`)) {
     this.ctx = ctx;
     this.pool = pool;
@@ -72,6 +75,14 @@ export class WasmBlendRenderer implements BlendRenderer {
    * the timeline: a stem window), copied out of the decoded buffer (frames.ts: never the whole song).
    */
   private async decode(url: string, from: number, to: number, fileOffset: number): Promise<FileWindow> {
+    if (this.windowed) {
+      const window = await decodeWindow(this.ctx, url, from - fileOffset, to - fileOffset).catch(() => null);
+      if (window) {
+        const at = fileOffset + window.startSample;
+        const { channels, start } = readFrames(window.buffer, from - at, to - at);
+        if (channels.length) return { channels, offset: at + start };
+      }
+    }
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url}: ${response.status}`);
     const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());

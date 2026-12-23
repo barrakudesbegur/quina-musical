@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "80-auto-0": {
+    "80-best": {
       "tag": "best",
-      "downbeatSec": 133.8978,
+      "downbeatSec": 193.8956,
+      "placed": true,
+      "what": "Huge final chorus with layered vocals",
+      "provisional": true
+    },
+    "80-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 40.4533,
+      "placed": true,
+      "what": "First sweeping chorus release",
+      "provisional": true
+    },
+    "80-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 186.0244,
+      "placed": true,
+      "what": "Emphatic Italian group chant",
+      "provisional": true
+    },
+    "80-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 7.9978,
+      "placed": true,
+      "what": "Opening verse with punchy electronic beat",
+      "provisional": true
+    },
+    "80-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 143.7378,
+      "placed": true,
+      "what": "Eerie whistled melody over an atmospheric electronic breakdown",
+      "provisional": true
+    },
+    "80-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 226.3622,
+      "placed": true,
+      "what": "Soaring electric guitar solo over a driving disco beat",
+      "provisional": true
+    },
+    "80-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 162.42,
+      "placed": true,
+      "what": "Hushed, almost spoken refrain over sparse pulsing synths",
       "provisional": true
     }
   }

@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "15-auto-0": {
+    "15-best": {
       "tag": "best",
       "downbeatSec": 67.62,
+      "placed": true,
+      "what": "Big title chorus and synth drop",
+      "provisional": true
+    },
+    "15-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 180.1178,
+      "placed": true,
+      "what": "Spoken chant with soaring backing vocals",
+      "provisional": true
+    },
+    "15-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 37.6156,
+      "placed": true,
+      "what": "Beat-driven melodic verse",
+      "provisional": true
+    },
+    "15-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 7.6133,
+      "placed": true,
+      "what": "Opening rap over the bouncing synth riff",
+      "provisional": true
+    },
+    "15-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 150.1111,
+      "placed": true,
+      "what": "Beat drops out into spoken introduction and rap",
+      "provisional": true
+    },
+    "15-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 52.6178,
+      "placed": true,
+      "what": "Soaring layered vocals over a rising synth build",
+      "provisional": true
+    },
+    "15-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 217.6178,
+      "placed": true,
+      "what": "Instrumental dance outro with bright looping synth lead",
       "provisional": true
     }
   }

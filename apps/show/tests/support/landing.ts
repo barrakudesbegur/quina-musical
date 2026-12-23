@@ -123,6 +123,9 @@ export function checkLanding(plan: Plan, A: OutgoingSong | null): void {
     assert.equal(rate, 1, `${what}: a lane on a resampled deck`);
     assert.ok(lanes, `${what}: a lane without A's stems`);
     assert.ok(tl.posAt(e.at) >= lanes.fromSec + STEMS.laneMarginSec - 1e-6 && tl.posAt(e.until) <= lanes.toSec - STEMS.laneMarginSec + 1e-6, `${what}: lane ${e.part} outside A's stems`);
-    assert.ok(e.until <= plan.a.stopAt + 1e-9, `${what}: lane ${e.part} outlives A`);
+    // Only A's drums alone may outlast it, carrying the beat through the gap up to B (plan/entrance.ts carryBeat).
+    const carries = plan.layers.includes('beat') && e.part === 'drums' && e.solo != null && e.direct.every(([, v]) => v === 0);
+    if (carries) assert.ok(e.until <= plan.T + 1e-9 && e.solo?.at(-1)?.[1] === 0, `${what}: A's beat runs over B's hook (${JSON.stringify({ T: plan.T, D: plan.D, gap: plan.gapBeats, pickup: plan.hook.pickupSec, exitAt: plan.exitAt, spinStart: plan.spinStart, b: plan.b, layers: plan.layers, cost: plan.cost, lanes: plan.events.filter((x) => x.kind === 'stemLane').map((x) => [x.part, x.at, x.until, x.solo != null]) })})`);
+    else assert.ok(e.until <= plan.a.stopAt + 1e-9, `${what}: lane ${e.part} outlives A`);
   }
 }

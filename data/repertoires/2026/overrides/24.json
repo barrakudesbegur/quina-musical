@@ -4,10 +4,54 @@
     "downbeatSec": 52.79
   },
   "autoHooks": {
-    "24-auto-0": {
+    "24-best": {
       "tag": "best",
-      "provisional": true,
-      "downbeatSec": 52.79
+      "downbeatSec": 132.1448,
+      "placed": true,
+      "what": "Full-beat second chorus",
+      "provisional": true
+    },
+    "24-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 194.0803,
+      "placed": true,
+      "what": "Final chorus with soaring backing vocals",
+      "provisional": true
+    },
+    "24-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 163.1126,
+      "placed": true,
+      "what": "Singalong bridge",
+      "provisional": true
+    },
+    "24-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 39.2416,
+      "placed": true,
+      "what": "Rising pre-chorus",
+      "provisional": true
+    },
+    "24-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 9.2416,
+      "placed": true,
+      "what": "Intimate opening verse over a light pulsing arrangement",
+      "provisional": true
+    },
+    "24-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 178.5965,
+      "placed": true,
+      "what": "Drums drop away, leaving exposed soaring vocals and strings",
+      "provisional": true
+    },
+    "24-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 0.5319,
+      "placed": true,
+      "what": "Bright, chopped instrumental synth introduction",
+      "provisional": true
     }
   }
 }

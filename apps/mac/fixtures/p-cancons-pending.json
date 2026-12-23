@@ -1647,9 +1647,9 @@
         "rows": [
           {
             "id": "audition",
-            "title": "Revisa els hooks",
+            "title": "Hooks i transicions",
             "url": "http://localhost:5178/show/audition.html",
-            "note": "Escolta el hook de cada cançó i aprova'l o tria'n un altre.",
+            "note": "Posa els hooks de cada cançó i escolta com hi entra.",
             "symbol": "waveform",
             "open": {
               "title": "Obre",
@@ -1662,27 +1662,6 @@
                   "cmd": "hooks",
                   "op": "open",
                   "page": "audition"
-                }
-              }
-            }
-          },
-          {
-            "id": "transitions",
-            "title": "Prova les transicions",
-            "url": "http://localhost:5178/show/transitions.html",
-            "note": "Escolta dues cançons seguides amb la transició que triïs.",
-            "symbol": "arrow.triangle.swap",
-            "open": {
-              "title": "Obre",
-              "enabled": true,
-              "style": "plain",
-              "symbol": null,
-              "action": {
-                "do": "cmd",
-                "cmd": {
-                  "cmd": "hooks",
-                  "op": "open",
-                  "page": "transitions"
                 }
               }
             }

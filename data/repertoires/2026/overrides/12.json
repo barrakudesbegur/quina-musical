@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "12-auto-0": {
+    "12-best": {
       "tag": "best",
+      "downbeatSec": 93.6533,
+      "placed": true,
+      "what": "High-register chorus with pounding drums",
+      "provisional": true
+    },
+    "12-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 77.8956,
+      "placed": true,
+      "what": "Lower-register full-band chorus",
+      "provisional": true
+    },
+    "12-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 188.0689,
+      "placed": true,
+      "what": "Group chant with handclaps",
+      "provisional": true
+    },
+    "12-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 37.5844,
+      "placed": true,
+      "what": "Driving first verse with guitar riff",
+      "provisional": true
+    },
+    "12-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 0.624,
+      "placed": true,
+      "what": "Intimate low vocal and bare acoustic guitar",
+      "provisional": true
+    },
+    "12-reserve-3": {
+      "tag": "secondary",
       "downbeatSec": 22.82,
+      "placed": true,
+      "what": "Wordless vocal swell and stomping instrumental build",
+      "provisional": true
+    },
+    "12-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 54.2911,
+      "placed": true,
+      "what": "Soaring falsetto over a pulsing rhythm",
       "provisional": true
     }
   }

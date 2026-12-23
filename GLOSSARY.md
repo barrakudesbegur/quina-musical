@@ -139,7 +139,7 @@ A moment in a song where its most recognizable part starts on a downbeat, such a
 _Avoid_: Timestamp, start point, punt d'inici, cue
 
 **Best hook**:
-A song's strongest hook: where it lands the first time it plays in the night, and whenever a win may be near (the late and final Phases).
+A song's strongest hook: where it lands the first time it plays in the night, whenever a win may be near (the late and final Phases), and always in the Desgraciat and the Especial.
 _Avoid_: Main hook, top hook
 
 **Alternate hook**:
@@ -149,6 +149,14 @@ _Avoid_: Extra hook, second hook, main (last year's tag)
 **Reserve hook**:
 One more alternate hook beyond the first two. It's used only after the song's alternates have each had a turn.
 _Avoid_: Extra extra, secondary, backup
+
+**Lead-in**:
+How long before a hook a transition may start bringing its song in. It belongs to the hook and is a guide: each type of transition uses it in its own way, or not at all. A hook nobody has set one for has a suggested lead-in, from where its singing starts.
+_Avoid_: Fade, pickup (the engine's word for the beats before a hook that must sound at full level), voice cue
+
+**Mark**:
+A guide left on a song while listening: there may be a hook around here. The show never reads it.
+_Avoid_: Marker, memory cue, bookmark
 
 **Transition**:
 Everything that happens from the moment the next song is requested until it lands: overlapping layers of the outgoing and incoming songs, extra sounds and effects.

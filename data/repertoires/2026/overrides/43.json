@@ -1,8 +1,56 @@
 {
   "autoHooks": {
-    "43-auto-0": {
+    "43-best": {
       "tag": "best",
-      "downbeatSec": 89.14,
+      "downbeatSec": 50.4067,
+      "placed": true,
+      "leadInSec": 0,
+      "what": "Yours in 2025 (best)",
+      "provisional": true
+    },
+    "43-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 123.8444,
+      "placed": true,
+      "leadInSec": 0.28,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "43-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 7.9578,
+      "placed": true,
+      "leadInSec": 1.96,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "43-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 81.88,
+      "placed": true,
+      "leadInSec": 0.69,
+      "what": "Yours in 2025 (alternate)",
+      "provisional": true
+    },
+    "43-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 15.3244,
+      "placed": true,
+      "what": "Solo-sounding verse with punchy stop-start instrumental answers",
+      "provisional": true
+    },
+    "43-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 30.2867,
+      "placed": true,
+      "what": "Flowing rising vocal melody over a rolling bass groove",
+      "provisional": true
+    },
+    "43-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 64.4178,
+      "placed": true,
+      "what": "Full-band surge with long, soaring vocal lines",
       "provisional": true
     }
   }

@@ -1,13 +1,12 @@
-// One try of the transition playground, apart from the sound: when the show would press Next after A landed on its hook
+// One transition tried in the hook editor, apart from the sound: when the show would press Next after A landed on its hook
 // (its auto-advance, show.ts autoPressAfter), what it would ask the planner then (show.ts planInto), and the part of it
-// to hear. tests/transition-playground.test.ts holds both to the show's own machine.
+// to hear. tests/transition-trial.test.ts holds both to the show's own machine.
 import type { PhaseName } from '@quina/protocol';
 import type { Analysis, Hook } from '../analysis.ts';
 import { ENGINE, PACE, PHASES } from '../config.ts';
 import { alignedPress, autoPressAt, slotSec, spinWindow } from '../plan/pace.ts';
-import { LOOKAHEAD_SEC, type BlendSource, type IncomingSong, type PlanRequest, type PlanSummary, type SignatureSource } from '../plan/planner.ts';
+import { LOOKAHEAD_SEC, type BlendSource, type IncomingSong, type Plan, type PlanError, type PlanRequest, type PlanSummary, type SignatureSource } from '../plan/planner.ts';
 import { eventStart } from '../plan/events.ts';
-import type { Plan } from '../plan/planner.ts';
 import type { RecipeId } from '../plan/recipes.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { seededRandom } from '../rng.ts';
@@ -17,7 +16,6 @@ export interface PairSong {
   id: number;
   analysis: Analysis;
   hook: Hook;
-  auditionVoice?: boolean;
 }
 
 /** What is asked of the planner: the same draw (`seed`) with the same of the rest plans the same transition. */
@@ -51,8 +49,6 @@ export function tryRequest(a: PairSong, b: PairSong, { asked, phase, pace, seed,
     history,
     rng: seededRandom(seed),
     recipeOverride: asked,
-    // The review's explicit overlap audition. Normal show draws stay probabilistic.
-    ...(asked === 'R1' && b.auditionVoice && b.hook.voiceSec != null ? { force: { ghost: true, ghostVoice: true } } : {}),
     kind: 'next',
     id: 'try',
   };
@@ -71,19 +67,40 @@ export function pressAfterLanding(analysis: Analysis, hook: Hook, { pace, phase 
   return aligned?.pressAt ?? Math.max(0, autoPressAt({ landedAt: 0, ...timing }));
 }
 
-/** Both starts use the same rendered take. Keep the legacy whole-song bookmark for older notes. */
-export type LeadIn = 'short' | 'drum' | 'whole';
-
-export function previewStart(plan: Plan, lead: LeadIn, solo = false): number {
-  if (lead === 'whole') return 0;
-  if (lead === 'drum') return Math.max(0, plan.spinStart - 1);
-  // A starts its exit, B enters (including stems and vocal overlays), or a recipe starts its build.
-  // Ignore the common whoosh and opening gain automation.
-  const entrances = plan.events.filter(e => ('deck' in e && e.deck === 'B') ||
-    (!solo && e.kind === 'synth' && ['claps', 'snareRoll', 'kicks'].includes(e.name)));
-  const move = Math.min(plan.b.startCtx, solo ? plan.T : plan.a?.exitStart ?? plan.exitAt, ...entrances.map(eventStart));
-  return Math.max(0, move - 0.6);
+/** What is asked of a transition. The same draw into the same hook is the same transition. */
+export interface Draw {
+  phase: PhaseName;
+  seed: number;
+  /** The type to bring back, or null for the show's own choice. */
+  type: RecipeId | null;
+  /** The transitions before it the show would remember (it turns down what it just played). */
+  history: readonly PlanSummary[];
 }
 
-/** B plays on this long after it lands, then the try ends. */
+/** What is heard to change first: A starting to leave, B coming in (its layers too), or a build starting. The
+ * whoosh as the drum starts and A's little duck under it don't count. */
+export function firstChange(plan: Plan): number {
+  const others = plan.events.filter((e) => ('deck' in e && e.deck === 'B') || (e.kind === 'synth' && ['claps', 'snareRoll', 'kicks'].includes(e.name)));
+  return Math.min(plan.b.startCtx, plan.a?.exitStart ?? plan.exitAt, ...others.map(eventStart));
+}
+
+/** A try plays from this long before the first thing that changes… */
+const PRE_ROLL_SEC = 4;
+export const previewStart = (plan: Plan): number => Math.max(0, firstChange(plan) - PRE_ROLL_SEC);
+/** …to this long after B lands. */
 export const AFTER_LANDING_SEC = 12;
+
+/**
+ * The plan of a draw: the show's own choice; or, to hear a transition again (`type`), the same draw with that type asked
+ * for only when the change to the hook would now make the show choose another. Asked for always, the rest of the draw
+ * would come out different.
+ */
+export function drawPlan(plan: (asked: RecipeId | null) => Plan | PlanError, type: RecipeId | null): Plan {
+  const planned = (asked: RecipeId | null): Plan => {
+    const drawn = plan(asked);
+    if ('error' in drawn) throw new Error('this hook is too near the end of the song to land on');
+    return drawn;
+  };
+  const chosen = planned(null);
+  return type && chosen.recipe !== type ? planned(type) : chosen;
+}

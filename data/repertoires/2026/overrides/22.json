@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "22-auto-0": {
+    "22-best": {
       "tag": "best",
-      "downbeatSec": 47.6356,
+      "downbeatSec": 86.3644,
+      "placed": true,
+      "what": "First complete full-band chorus",
+      "provisional": true
+    },
+    "22-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 97.34,
+      "placed": true,
+      "what": "Second chorus melody and title line",
+      "provisional": true
+    },
+    "22-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 183.8111,
+      "placed": true,
+      "what": "Final chorus with layered backing vocals",
+      "provisional": true
+    },
+    "22-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 110.8822,
+      "placed": true,
+      "what": "Bright instrumental melody over driving drums",
+      "provisional": true
+    },
+    "22-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 11.5222,
+      "placed": true,
+      "what": "Gentle acoustic opening verse with a flute-like countermelody",
+      "provisional": true
+    },
+    "22-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 210.2511,
+      "placed": true,
+      "what": "Sweeping instrumental outro with soaring wordless vocals",
+      "provisional": true
+    },
+    "22-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 130.2356,
+      "placed": true,
+      "what": "Sudden stripped-back verse with exposed, almost conversational singing",
       "provisional": true
     }
   }

@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "31-auto-0": {
+    "31-best": {
       "tag": "best",
-      "downbeatSec": 81.2622,
+      "downbeatSec": 34.4733,
+      "placed": true,
+      "what": "First full singalong chorus",
+      "provisional": true
+    },
+    "31-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 167.2956,
+      "placed": true,
+      "what": "Polaroid picture dance breakdown",
+      "provisional": true
+    },
+    "31-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 2.0111,
+      "placed": true,
+      "what": "Iconic opening verse with full beat",
+      "provisional": true
+    },
+    "31-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 136.3578,
+      "placed": true,
+      "what": "Ice cold crowd call-and-response",
+      "provisional": true
+    },
+    "31-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 84.2822,
+      "placed": true,
+      "what": "High backing vocals answering a rapidly repeated spoken refrain",
+      "provisional": true
+    },
+    "31-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 183.1467,
+      "placed": true,
+      "what": "Low spoken lead over the stripped-down shake-it chant",
+      "provisional": true
+    },
+    "31-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 67.68,
+      "placed": true,
+      "what": "Punchy syncopated second verse with exaggerated vocal runs",
       "provisional": true
     }
   }

@@ -1,8 +1,52 @@
 {
   "autoHooks": {
-    "123-auto-0": {
+    "123-best": {
       "tag": "best",
-      "downbeatSec": 116.2067,
+      "downbeatSec": 62.2022,
+      "placed": true,
+      "what": "Title hook into the full dance chorus",
+      "provisional": true
+    },
+    "123-alternate-1": {
+      "tag": "main",
+      "downbeatSec": 16.2178,
+      "placed": true,
+      "what": "Punchy opening rap with the beat",
+      "provisional": true
+    },
+    "123-alternate-2": {
+      "tag": "main",
+      "downbeatSec": 40.7022,
+      "placed": true,
+      "what": "Bouncy bilingual pre-chorus",
+      "provisional": true
+    },
+    "123-reserve-1": {
+      "tag": "secondary",
+      "downbeatSec": 154.7022,
+      "placed": true,
+      "what": "Soaring sustained bridge vocal",
+      "provisional": true
+    },
+    "123-reserve-2": {
+      "tag": "secondary",
+      "downbeatSec": 147.2111,
+      "placed": true,
+      "what": "Soft, intimate melodic bridge with the dance beat stripped away",
+      "provisional": true
+    },
+    "123-reserve-3": {
+      "tag": "secondary",
+      "downbeatSec": 0.224,
+      "placed": true,
+      "what": "Wobbling electronic bass and distant radio-filtered vocals",
+      "provisional": true
+    },
+    "123-reserve-4": {
+      "tag": "secondary",
+      "downbeatSec": 100.2,
+      "placed": true,
+      "what": "Bouncy, more melodic bilingual verse with clipped chord accents",
       "provisional": true
     }
   }

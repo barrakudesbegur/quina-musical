@@ -11,7 +11,7 @@ export const PAD_BEATS = 0.25;
 /** Extra source cut around the section, and rendered around each sliced bar. */
 export const CONTEXT_SEC = 0.25;
 /** The most a direct stretch may change B's speed (tempo_match.MAX_STRETCH). */
-export const MAX_STRETCH = 0.08;
+export const MAX_STRETCH = 0.15;
 const MULTIPLES = [1, 0.5, 2] as const;
 
 /** A plan that can't be rendered: no such hook, no bar around it, or no tempo multiple within reach. */
@@ -26,7 +26,7 @@ export interface BlendAnalysis {
   downbeats: number[];
   /** Each downbeat's index in `beats`. */
   downbeatBeatIndex: number[];
-  hooks: { id: string; downbeatIndex?: number | null }[];
+  hooks: { id: string; downbeatIndex?: number | null; downbeatSec?: number }[];
 }
 
 type JsonObject = { readonly [key: string]: unknown };
@@ -117,6 +117,8 @@ export function chooseMultiple(sourceBpm: number, targetBpm: number, limit: numb
 export interface BlendPlan {
   songId: number;
   hookId: string;
+  /** Where the hook is in B's file: on its downbeat, or on another beat of the bar (a hook placed there). */
+  hookSrcSec: number;
   section: Section;
   choice: TempoChoice;
   effectiveBpm: number;
@@ -167,7 +169,7 @@ export function blendPlan(analysis: BlendAnalysis, hookId: string, toBpm: number
   const timeMap: [number, number][] = [[0.0, startSrc], ...outDownbeats.map((o, i): [number, number] => [o, db[i]]), [outEnd, endSrc]];
   const gridBeats = Array.from({ length: sec.totalBeats + 1 }, (_, i) => outDownbeats[0] + beatOut * i);
   return {
-    songId: analysis.songId, hookId, section: sec, choice, effectiveBpm, beatOut, outDownbeats, outEnd, startSrc, endSrc, timeMap, gridBeats,
+    songId: analysis.songId, hookId, hookSrcSec: hook.downbeatSec ?? db[sec.bars], section: sec, choice, effectiveBpm, beatOut, outDownbeats, outEnd, startSrc, endSrc, timeMap, gridBeats,
   };
 }
 
@@ -218,6 +220,16 @@ export interface BlendRequestBlock {
   durationSec: number;
 }
 
+/** Where a moment of B's file sounds in the output. */
+function outputAt({ timeMap }: BlendPlan, srcSec: number): number {
+  const i = Math.max(0, Math.min(timeMap.length - 2, timeMap.findLastIndex(([, src]) => src <= srcSec)));
+  const [[o0, s0], [o1, s1]] = [timeMap[i], timeMap[i + 1]];
+  return o1 === o0 || s1 === s0 ? o0 : o0 + ((srcSec - s0) / (s1 - s0)) * (o1 - o0);
+}
+
+/** A hook this near its downbeat is on it. */
+const ON_DOWNBEAT_SEC = 0.002;
+
 export function requestBlock(plan: BlendPlan, toBpm: number): BlendRequestBlock {
   const sec = plan.section;
   const downbeatsSec = plan.outDownbeats.map(round6);
@@ -227,7 +239,7 @@ export function requestBlock(plan: BlendPlan, toBpm: number): BlendRequestBlock 
   const pad = PAD_BEATS * plan.beatOut;
   return {
     mode: plan.choice.mode, tempoMultiple: plan.choice.multiple, targetBeatSec: 60.0 / toBpm,
-    startSec: round6(Math.max(0.0, first - pad)), firstDownbeatSec: first, hookSec: round6(plan.outDownbeats[sec.bars]),
+    startSec: round6(Math.max(0.0, first - pad)), firstDownbeatSec: first, hookSec: round6(Math.abs(plan.hookSrcSec - sec.downbeats[sec.bars]) <= ON_DOWNBEAT_SEC ? plan.outDownbeats[sec.bars] : outputAt(plan, plan.hookSrcSec)),
     endSec: round6(Math.min(durationSec, endDownbeat + pad)), durationSec,
   };
 }

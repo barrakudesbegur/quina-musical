@@ -725,8 +725,7 @@ describe('the panes', () => {
   test('Cançons: its two pages, each with «Obre», served by the app; then where the saves stand', () => {
     const c = V('p-cancons-new').cancons!;
     assert.deepEqual(c.pages.rows.map((r) => [r.title, r.url, r.open.title, r.open.enabled, r.open.action]), [
-      ['Revisa els hooks', 'http://localhost:5178/show/audition.html', 'Obre', true, { do: 'cmd', cmd: { cmd: 'hooks', op: 'open', page: 'audition' } }],
-      ['Prova les transicions', 'http://localhost:5178/show/transitions.html', 'Obre', true, { do: 'cmd', cmd: { cmd: 'hooks', op: 'open', page: 'transitions' } }],
+      ['Hooks i transicions', 'http://localhost:5178/show/audition.html', 'Obre', true, { do: 'cmd', cmd: { cmd: 'hooks', op: 'open', page: 'audition' } }],
     ]);
     assert.match(c.pages.footer, /^Per preparar la quina, no per a la nit\./);
     assert.equal(c.saves.title, 'Desament');
