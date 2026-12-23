@@ -22,7 +22,14 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (19 Dec, 12:40 am on the Mac): the night's Schedule and the console's design are live in Mac app 0.1.36
+## Now (23 Dec, evening): the hook editor, the new transitions and 135 drafted hooks are live in Mac app 0.1.71
+
+- **Resume hooks, transitions and listening from [issue #40](https://github.com/barrakudesbegur/quina-musical/issues/40):** state, commands, traps, how each transition type scores, open items, and how to work with Astra.
+- **Live:** Worker `526832ca` from `production-8253605cc35b`, Mac app 0.1.71, and the media in R2 (D665–D670). Rollback of the Worker: `npx wrangler rollback 97daeb35-205f-428c-9cee-df21ccd68f18`.
+- **The night's laptop needs** the update to 0.1.71 and the new repertoire files, with the show stopped (apps/show/README.md › After the approvals, step 4).
+- **Waiting for the user:** their pass over the 135 songs in «Cançons». Until a hook is accepted, only each song's drafted best one plays.
+
+## Before (19 Dec, 12:40 am on the Mac): the night's Schedule and the console's design are live in Mac app 0.1.36
 
 - **Live:** cloud `46a59c32` from ad10d6dc, Mac app 0.1.36 (mac-v0.1.36; the appcast redirects to it). Rollback: `npx wrangler rollback bf3ab74a-2d4d-4c4a-bca8-ab1f43d91f1c` (0.1.35's cloud). **The laptop needs «Cerca actualitzacions…» to 0.1.36.**
 - **D636–D641, D645, D646 built and live** (the «Durada de cada quina» session): rounds planned at 16 min (target 9:52 pm); a forecast that learns tonight's times; Auto steers the whole night with the Pace and the normal Breaks; never the Desgraciat or the Especial; the phones' Horari from the show's timetable, «Fi» ~10:00 pm before the night; the activity log's snapshots and queries; the console's night chip, «Avança sol» on Següent, the Pace slider (stops 11·14·17·21·30 s, Lucide icons, the tick). Research, the 2025 replay and the verify notes: temp/schedule-forecast-2026-12-18/. Pages: https://claude.ai/artifact/TPrGbkXKaGDqDCjkWZKc1e (the forecast), https://claude.ai/artifact/6S9pyaf6YamwRAv7XM215w (the console's final design).
