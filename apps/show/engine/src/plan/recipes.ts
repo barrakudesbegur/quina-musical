@@ -13,6 +13,8 @@ import { OPEN_LPF, SILENT, dbToGain, pick, ramp, set, sfx, sweepThenReset, synth
 import type { LanePart, PlanEvent, Slice, StemName, StemParts, BlendEvent } from './events.ts';
 import { bridgeLayers, buildLayers, chooseBridge } from './bridges.ts';
 import type { BridgePattern } from './bridges.ts';
+import { enterB } from './entrance.ts';
+import type { Entrance } from './entrance.ts';
 import { impactLayer, swellLayer } from './landing.ts';
 import type { Landing } from './landing.ts';
 import { RIFF_VARIANTS, SCRATCH_STYLES, chopSlices, riffBed, scratchMove } from './layers.ts';
@@ -225,7 +227,7 @@ export const EXITS = {
 //    B's tempo and phase-locked to the hook (a DJ bringing in the next track's groove);
 //  - otherwise B's full mix through a closed low-pass.
 /** What a landing of B needs from the recipe's BuildArgs. */
-export type LandingArgs = Pick<BuildArgs, 'T' | 'pickupAt' | 'gapStart' | 'bStart' | 'teaseFrom' | 'tease' | 'teaseStems' | 'gB' | 'phase' | 'landing'>;
+export type LandingArgs = Pick<BuildArgs, 'T' | 'pickupAt' | 'gapStart' | 'bStart' | 'teaseFrom' | 'tease' | 'teaseStems' | 'gB' | 'phase' | 'landing' | 'entrance'>;
 
 /**
  * B's own mix taking over from its stretched layer (R8, D10, D16): silent from its start, up over
@@ -245,18 +247,21 @@ function handoverB(bStart: number, pickupAt: number): PlanEvent[] {
  * low-passed Tease (the planner checks).
  * @param boost  added to the impact's level (D2's crowd gap lands bigger)
  */
-export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease, teaseStems, gB, phase, landing = null }: LandingArgs, boost = 0): PlanEvent[] {
+export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease, teaseStems, gB, phase, landing = null, entrance = null }: LandingArgs, boost = 0): PlanEvent[] {
   const events: PlanEvent[] = [];
   const from = teaseFrom ?? bStart;
   const stemTease = tease && Boolean(teaseStems?.includes('drums')) && gapStart - from > gB.beat;
   if (stemTease) {
-    const span = gapStart - from;
-    const parts: StemParts = { drums: { from: SILENT, to: 0.9, t0: from, t1: from + Math.min(gB.bar, span / 2) } };
+    // B's own groove runs right into its hook, where the rest of the band joins it: the same drums on the same clock, so
+    // the handover isn't heard (it used to stop at the gap, a hole just before the landing).
+    const until = pickupAt;
+    const span = until - from;
+    const parts: StemParts = { drums: { from: 0.5, to: 0.9, t0: from, t1: from + Math.min(gB.bar, span / 2) } };
     if (teaseStems?.includes('bass') && span >= 1.5 * gB.bar) {
-      const t0 = gapStart - gB.bar;
+      const t0 = until - gB.bar;
       parts.bass = { from: SILENT, to: 0.8, t0, t1: t0 + gB.beat };
     }
-    events.push({ kind: 'stems', deck: 'B', at: from, until: gapStart, parts });
+    events.push({ kind: 'stems', deck: 'B', at: from, until, parts });
   } else if (tease) {
     // The Tease ends by the gap, or (no gap) by B's entry on the pickup: its events then come before the ones that take
     // B over (sweepThenReset), so B lands open, never left low-passed (F18).
@@ -268,7 +273,9 @@ export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease, teaseSt
     events.push(ramp('B.gain', teaseEnd - 0.01, teaseEnd, 0.3, SILENT, 'lin'));
     events.push(ramp('B.gain', pickupAt - 0.003, pickupAt, SILENT, 1, 'lin'));
   }
-  if (landing?.style === 'tape') {
+  if (entrance) {
+    events.push(...enterB(entrance, T));
+  } else if (landing?.style === 'tape') {
     const cfg = MOVES.tape;
     const growl = dbToGain(cfg.fromDb);
     events.push(
@@ -351,6 +358,8 @@ export interface BuildArgs {
   riff?: RiffSource | null;
   /** The landing layer (plan/landing.ts); the classic cymbal when left out. */
   landing?: Landing | null;
+  /** B's rise over its lead-in (plan/entrance.ts); null: it opens on its pickup. */
+  entrance?: Entrance | null;
   force?: VariantForce | null;
   /** What the round's last transitions did (plan/variety.ts): a move's length and A's exit avoid repeating them. */
   memory?: Memory | null;
@@ -400,6 +409,8 @@ export interface Recipe {
   cooldown?: number;
   /** A is cut low (or already gone) by the gap, so a pre-verb swell may overlap it. */
   aClearsLows?: boolean;
+  /** It brings B in its own way before the hook (chopped, scratched, faked): the hook's lead-in is not used. */
+  ownsEntrance?: boolean;
   /** A recipe the Ghost Tease (D9) may decorate: it leaves the reverb alone (S1, or an S2 bridge whose exit is not a wash). */
   ghostHost?: boolean;
   /** An S1 recipe that leaves its gap silent (nothing of A rings in it), so a one-beat chop or scratch may fill it. */
@@ -1015,6 +1026,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D11: {
     id: 'D11',
     name: 'Vocal-chop build',
+    ownsEntrance: true,
     feel: 'hype: B’s word teased',
     shape: 'S2',
     implemented: true,
@@ -1045,6 +1057,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D6: {
     id: 'D6',
     name: 'Fake drop',
+    ownsEntrance: true,
     feel: 'a joke: the drop that isn’t',
     shape: 'S2',
     implemented: true,
@@ -1215,6 +1228,7 @@ export const RECIPES: Record<RecipeId, Recipe> = {
   D19: {
     id: 'D19',
     name: 'Scratch-in',
+    ownsEntrance: true,
     feel: 'a DJ’s scratch, hype',
     shape: 'S2',
     implemented: true,

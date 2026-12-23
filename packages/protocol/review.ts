@@ -20,9 +20,9 @@ export function isOverrideShape(x: unknown): x is Record<string, unknown> {
     optional(x.hookPickupBeats, isNumberMap) &&
     optional(x.signatures, (v) => isObject(v) && Object.values(v).every((d) => typeof d === 'boolean')) &&
     optional(x.signaturesOff, (v) => typeof v === 'boolean') &&
-    optional(x.autoHooks, (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && typeof d.tag === 'string' && typeof d.downbeatSec === 'number')) &&
-    optional(x.hookCues, (v) => isObject(v) && Object.values(v).every((c) => isObject(c) && typeof c.note === 'string' &&
-      (c.voiceSec === null || (isNumber(c.voiceSec) && c.voiceSec >= 0)))) &&
+    optional(x.autoHooks, (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && typeof d.tag === 'string' && typeof d.downbeatSec === 'number' &&
+      optional(d.leadInSec, (n) => isNumber(n) && n >= 0) && optional(d.avoid, isStrings))) &&
+    optional(x.marks, (v) => Array.isArray(v) && v.every((m) => isObject(m) && isNumber(m.sec) && m.sec >= 0)) &&
     optional(x.autoHooksRejected, isStrings) &&
     optional(x.hookShiftDeclined, isStrings) &&
     optional(x.reviewLater, (v) => typeof v === 'boolean');

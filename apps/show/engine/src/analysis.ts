@@ -13,8 +13,10 @@ export interface Hook {
   downbeatSec: number;
   downbeatIndex: number;
   pickupSec: number;
-  /** Optional start of a vocal overlay in song seconds, before the pickup. */
-  voiceSec?: number;
+  /** How long before the hook a transition may start bringing the song in (the hook editor); absent: nobody said. */
+  leadInSec?: number;
+  /** Transition types (recipe ids) the user turned down into this hook: the show never draws them. */
+  avoid?: readonly string[];
   barSecLocal?: number;
   gainToTargetDb?: number;
   issues?: string[];

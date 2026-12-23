@@ -29,6 +29,8 @@ export interface StemSlices {
 /** The stems around one hook (StemStore.forHook), and the parts that are audible before it. */
 export interface HookStems extends StemSlices {
   parts: StemName[];
+  /** Its drums play in the bars after the hook and are decoded there: they can loop under a build (plan/entrance.ts). */
+  groove: boolean;
 }
 
 /** One song's stems: `promise` settles once every hook is decoded (or given up on). */
@@ -52,6 +54,12 @@ function audibleBefore(meta: StemsMeta, part: StemName, hook: Hook): boolean {
   const k = hook.downbeatIndex;
   const before = bars.slice(Math.max(0, k - STEMS.teaseBarsChecked), k);
   return before.length > 0 && before.reduce((a, b) => a + b, 0) / before.length >= STEMS.teaseMinBarDb;
+}
+
+/** Its drums play right after the hook. */
+function loudAfter(meta: StemsMeta, hook: Hook): boolean {
+  const after = meta.bars?.drums?.slice(hook.downbeatIndex, hook.downbeatIndex + 2) ?? [];
+  return after.length > 0 && after.reduce((a, b) => a + b, 0) / after.length >= STEMS.teaseMinBarDb;
 }
 
 const isLanePart = (name: string): name is LanePart => (LANE_PARTS as readonly string[]).includes(name);
@@ -118,9 +126,10 @@ export class StemStore {
     for (const hook of wanted) {
       const fromSec = Math.max(0, hook.downbeatSec - STEMS.leadSec);
       const toSec = hook.downbeatSec + STEMS.tailSec;
-      const sliced = await this.decodeSlices(songId, meta, fromSec, toSec, PARTS.filter((p) => audibleBefore(meta, p, hook)), decoded);
-      const parts = PARTS.filter((part) => sliced?.buffers[part]);
-      if (sliced && parts.length) entry.hooks.set(hook.id, { ...sliced, parts });
+      const sliced = await this.decodeSlices(songId, meta, fromSec, toSec, PARTS, decoded);
+      const parts = PARTS.filter((part) => sliced?.buffers[part] && audibleBefore(meta, part, hook));
+      const groove = Boolean(sliced?.buffers.drums) && loudAfter(meta, hook);
+      if (sliced && (parts.length || groove)) entry.hooks.set(hook.id, { ...sliced, parts, groove });
     }
   }
 

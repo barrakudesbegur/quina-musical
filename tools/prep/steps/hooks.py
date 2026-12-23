@@ -21,6 +21,10 @@ PICKUP_MAX_BEATS = 1.5
 # under the real one, it read as the end of the bar before (a half-beat pickup, or a short bar's whole bar early).
 ON_DOWNBEAT_SEC = 0.002
 AMBIGUOUS_AFTER_BEATS = 1.0
+# What the hook editor saves with a hook: `placed` (it lands exactly where it was put, on any beat or between two, and
+# never moves with the bars or another hook), its lead-in (how long before it a transition may bring the song in) and
+# the transition types it turned down.
+PLACED_FIELDS = ("placed", "leadInSec", "avoid")
 
 
 def legacy_lead(effect: dict | None) -> float | None:
@@ -50,7 +54,8 @@ def with_auto_hooks(song: dict, override: dict) -> dict:
     approved = override.get("autoHooks") or {}
     stamps = sorted(
         ({"tag": v.get("tag", "main"), "time": float(v["downbeatSec"]), "auto": cand,
-          **({"provisional": True} if v.get("provisional") else {})} for cand, v in approved.items() if "downbeatSec" in v),
+          **({"provisional": True} if v.get("provisional") else {}),
+          **{k: v[k] for k in PLACED_FIELDS if v.get(k) is not None}} for cand, v in approved.items() if "downbeatSec" in v),
         key=lambda stamp: stamp["time"],
     )
     return {**song, "timestamps": [*song.get("timestamps", []), *stamps]} if stamps else song
@@ -89,7 +94,9 @@ def snap_hooks(song: dict, beats: np.ndarray, downbeats: np.ndarray, db_idx: np.
         since = float(tag_time - downbeats[prev])
         position_beats = 0.0 if abs(since) <= ON_DOWNBEAT_SEC else since / beat  # beats since the previous downbeat
         pickup_beats = 0.0
-        if hook_id in forced_db:
+        if stamp.get("placed"):
+            d = int(np.argmin(np.abs(downbeats - tag_time)))
+        elif hook_id in forced_db:
             d = int(np.argmin(np.abs(downbeats - float(forced_db[hook_id]))))
             pickup_beats = float(forced_pickup.get(hook_id, 0.0))
             issues.append("downbeat_by_override")
@@ -103,10 +110,10 @@ def snap_hooks(song: dict, beats: np.ndarray, downbeats: np.ndarray, db_idx: np.
             d = prev
             if AMBIGUOUS_AFTER_BEATS < position_beats < bpb - PICKUP_MAX_BEATS:
                 issues.append("snap_ambiguous")
-        if hook_id in forced_pickup and hook_id not in forced_db:
+        if hook_id in forced_pickup and hook_id not in forced_db and not stamp.get("placed"):
             pickup_beats = float(forced_pickup[hook_id])
 
-        downbeat = float(downbeats[d]) + float(nudges.get(hook_id, 0.0))
+        downbeat = tag_time if stamp.get("placed") else float(downbeats[d]) + float(nudges.get(hook_id, 0.0))
         bar_local = _bar_local(downbeats, d, bar_median)
         pickup_sec = min(downbeat, pickup_beats * bar_local / bpb)
         if hook_id in disabled:
@@ -115,13 +122,7 @@ def snap_hooks(song: dict, beats: np.ndarray, downbeats: np.ndarray, db_idx: np.
         if downbeat >= duration - 1.0:
             valid = False
             issues.append("downbeat_past_end")
-        # A vocal cue is optional and follows the candidate through tag changes.
-        cue = (override.get("hookCues") or {}).get(stamp.get("auto")) or {}
-        voice = cue.get("voiceSec")
-        use_voice = (not stamp.get("provisional") and isinstance(voice, (int, float))
-                     and max(0, downbeat - 12) <= voice < downbeat - pickup_sec)
         hooks.append({
-            **({"voiceSec": voice} if use_voice else {}),
             "id": hook_id,
             "tag": tag,
             **({"auto": stamp["auto"]} if stamp.get("auto") else {}),
@@ -134,6 +135,8 @@ def snap_hooks(song: dict, beats: np.ndarray, downbeats: np.ndarray, db_idx: np.
             "tagBarPositionBeats": round(float(position_beats), 2),
             "pickupBeats": pickup_beats,
             "pickupSec": round(pickup_sec, 4),
+            **({"leadInSec": round(min(downbeat, max(0.0, float(stamp["leadInSec"]))), 4)} if stamp.get("leadInSec") is not None else {}),
+            **({"avoid": list(stamp["avoid"])} if stamp.get("avoid") else {}),
             "barSecLocal": round(bar_local, 4),
             "legacyLeadSec": legacy_lead(stamp.get("playEffect")),
             "valid": valid,

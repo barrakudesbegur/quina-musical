@@ -76,10 +76,10 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     weights: { R8: 1, D10: 0.8, R1: 0.8, R2: 0.7, D8: 0.5, D20: 0.35, D1: 0.2, R6: 0.15, D3: 0.12, R7: 0.12, R4: 0.05, R5: 0.04 },
     bridgeBars: [1, 2],
     tease: 0,
-    stemTease: 0.5,
+    stemTease: 0.8,
     signature: 0.4,
     signatureDb: -5,
-    gapBeats: [0, 0, 0.25, 0.5],
+    gapBeats: [0, 0, 0.25],
     snarePitch: 3,
     duckDb: 0,
     impactSamples: [['boom', -12]],
@@ -97,10 +97,10 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     },
     bridgeBars: [2, 3],
     tease: 0.5,
-    stemTease: 0.8,
+    stemTease: 1,
     signature: 0.55,
     signatureDb: -4,
-    gapBeats: [0.5, 0.5, 1],
+    gapBeats: [0, 0.25, 0.5],
     snarePitch: 5,
     duckDb: 0,
     impactSamples: [['boom', -8]],
@@ -119,7 +119,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     stemTease: 1,
     signature: 0.7,
     signatureDb: -3,
-    gapBeats: [1, 1, 0.5, 2],
+    gapBeats: [0.5, 0.5, 1],
     snarePitch: 7,
     duckDb: 0,
     impactSamples: [['orchestra-hit', -6], ['boom', -8]],
@@ -137,7 +137,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
     stemTease: 1,
     signature: 0.85,
     signatureDb: -2,
-    gapBeats: [2, 2, 1],
+    gapBeats: [1, 1, 0.5],
     snarePitch: 12,
     duckDb: 0,
     impactSamples: [['orchestra-hit', -3], ['boom', -5]],
@@ -397,9 +397,9 @@ export const STEMS = Object.freeze({
   /** A stem Teases a hook only if its last bars before the hook are at least this loud (bar RMS, dBFS). */
   teaseMinBarDb: -26,
   teaseBarsChecked: 2,
-  /** Stems kept per hook: this long before the hook downbeat, and after it. */
+  /** Stems kept per hook: this long before the hook downbeat, and after it (two bars of its groove, to loop: grooveBed). */
   leadSec: 14,
-  tailSec: 1,
+  tailSec: 6,
   /** P1 stem lanes of the playing song (A): decoded from just before its landed hook to this long after it
    * (the stored window ends at hook + 48 s), and used only this far inside what is decoded. */
   laneLeadSec: 1,
@@ -407,7 +407,34 @@ export const STEMS = Object.freeze({
   laneMarginSec: 0.5,
 });
 
-/** Beat-matched layering (the Blend recipe, R8): B's bars before its hook, stretched to A's tempo. */
+/** B's lead-in (plan/entrance.ts): how it rises before its hook, and the beat carried through A's gap. */
+export const ENTRANCE = Object.freeze({
+  /** A shorter lead-in is a cut on the hook. */
+  minSec: 0.12,
+  /** At most this share of the Pace's longest Spin: A needs the rest to leave. */
+  mostOfSpin: 0.6,
+  /** B may rise over A's beat while the two drift apart less than this over the lead-in, or it's this short. */
+  maxDriftBeats: 0.2,
+  shortBeats: 1.5,
+  /** Else A leaves after this much of the lead-in, and B plays the rest alone. */
+  overlapBeats: 1,
+  /** B's level: reached over the first `riseShare` of the lead-in (at most `riseMaxSec`), then climbing to `topLevel`. */
+  overLevel: 0.55,
+  handoffLevel: 0.7,
+  topLevel: 0.85,
+  riseShare: 0.5,
+  riseMaxSec: 1.2,
+  /** Its lows wait for the hook: a light high-pass with its drums and bass held back, a strong one without stems. */
+  hpfHz: 120,
+  hpfNoStemsHz: 420,
+  /** A's drums alone through the gap: how loud, the shortest gap worth it, and how loud they must be there (bar RMS). */
+  carry: Object.freeze({ level: 0.8, minSec: 0.08, minDrumsDb: -34 }),
+  /** The hook's groove looping under a build: its level from the first bar to the last. */
+  groove: Object.freeze({ from: 0.5, to: 0.85, fadeMs: 4, hpfHz: 90 }),
+  /** A hard cut of A leaves this much of its last beat ringing in the reverb over B's first beats. */
+  tail: Object.freeze({ send: 0.3, outBeats: 2 }),
+});
+
 /** Suspense: a transition the presenters hold open (plan/suspense.ts). */
 export const SUSPENSE = Object.freeze({
   /** A cancelled Suspense (D144, D145): its build backs out and fades over this long, the song coming back up. */
@@ -465,8 +492,9 @@ export const SIGNATURES = Object.freeze({
 });
 
 export const LAYERING = Object.freeze({
-  /** Pitch-preserving stretch limits (decisions: up to about ±8%); bass also layers only within ±4%. */
-  maxStretch: 0.08,
+  /** Pitch-preserving stretch limits: ±15% (it was ±8% until 2026-12-23: 28% of 2026's pairs, now 49%, for the two types
+   * that sound best); bass also layers only within ±4%. */
+  maxStretch: 0.15,
   tightStretch: 0.04,
   /** Bars rendered before the hook (and after it), by tools/prep/stretch.py through the relay. */
   renderBars: 8,
@@ -548,7 +576,7 @@ export const MOVES = Object.freeze({
     thunkDb: -12,
     ringSend: 0.4,
     /** The silence before the pickup, in B's beats, whatever the Phase's gap. */
-    minGapBeats: { early: 1, mid: 1, late: 1, final: 2 } as ByPhase<number>,
+    minGapBeats: { early: 0.5, mid: 0.5, late: 1, final: 1 } as ByPhase<number>,
     lateRiserChance: 0.3,
     impactBoost: 0.1,
     /** Never within this many previous transitions (at most one in six). */
@@ -592,8 +620,6 @@ export const MOVES = Object.freeze({
     /** Keys compatible: "the ghost becomes a voice", B's dry vocals at this level in the ghost's last beat. */
     voiceChance: 0.3,
     voiceDb: -18,
-    /** A marked phrase needs to carry over the outgoing track. */
-    cueDb: -12,
   }),
   /** D11 Vocal-chop stutter build: B's first syllable chopped faster and faster on B's grid (S2). */
   chop: Object.freeze({
