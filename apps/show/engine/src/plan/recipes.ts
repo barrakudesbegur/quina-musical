@@ -241,6 +241,9 @@ function handoverB(bStart: number, pickupAt: number): PlanEvent[] {
   return [set('B.gain', Math.min(bStart, from), SILENT), ramp('B.gain', from, pickupAt, SILENT, 1, 'lin')];
 }
 
+/** The low-passed Tease is cut to silence over this long. */
+const TEASE_OUT_SEC = 0.02;
+
 /**
  * The Tease and B's entry, then the impact. A stem Tease plays from `teaseFrom` (B's own clock, apart from its
  * main source), a low-passed one plays B itself from `bStart`. B opens on its pickup (a 4 ms declick), or with
@@ -249,10 +252,13 @@ function handoverB(bStart: number, pickupAt: number): PlanEvent[] {
  * low-passed Tease (the planner checks).
  * @param boost  added to the impact's level (D2's crowd gap lands bigger)
  */
-export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease, teaseStems, gB, phase, landing = null, entrance = null }: LandingArgs, boost = 0): PlanEvent[] {
+export function landB({ T, pickupAt, gapStart, bStart, teaseFrom, tease: teased, teaseStems, gB, phase, landing = null, entrance = null }: LandingArgs, boost = 0): PlanEvent[] {
   const events: PlanEvent[] = [];
   const from = teaseFrom ?? bStart;
-  const stemTease = tease && Boolean(teaseStems?.includes('drums')) && gapStart - from > gB.beat;
+  const stemTease = teased && Boolean(teaseStems?.includes('drums')) && gapStart - from > gB.beat;
+  // A hook near its song's start leaves no room for the low-passed Tease: its fade in would end after the landing, and
+  // hold B at the Tease's level for good.
+  const tease = stemTease || (teased && Math.min(gapStart, pickupAt) - bStart >= gB.bar / 2 + TEASE_OUT_SEC);
   if (stemTease) {
     // B's own groove runs right into its hook, where the rest of the band joins it: the same drums on the same clock, so
     // the handover isn't heard (it used to stop at the gap, a hole just before the landing).

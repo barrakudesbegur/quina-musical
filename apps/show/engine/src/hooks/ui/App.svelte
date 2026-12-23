@@ -33,7 +33,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} onclick={releaseFocus} onbeforeunload={(e) => { if (session.saver.unsafe) e.preventDefault(); }} />
+<svelte:window {onkeydown} onfocus={() => void session.refresh()} onclick={releaseFocus} onbeforeunload={(e) => { if (session.saver.unsafe) e.preventDefault(); }} />
 
 <main>
   <SongList {session} />

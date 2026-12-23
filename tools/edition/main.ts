@@ -7,7 +7,7 @@
 //   npm run edition -- qr [<map file>] [--api https://…/v1] [--event evt_…] [--key cpk_…]
 //   npm run edition -- review pull [--repertoire 2026] [--cloud https://…] [--no-commit]
 //   npm run edition -- review replay <journal.jsonl> [--repertoire 2026] [--cloud https://…]
-//   npm run edition -- review files <journal.jsonl> [--repertoire 2026]
+//   npm run edition -- review files <journal.jsonl> [--repertoire 2026] [--cloud https://…] [--over ID,ID]
 // <file> is a plan source (data/editions/2026.plan.json, a GamePlan), an edition file (checked whole with the
 // protocol's checkEdition, then its `plan`), or a backup this tool saved (data/link/backups/…, to undo an upload).
 // - build: the plan source, the repertoire's songs with their pools and its printed card types and cards, in one
@@ -31,6 +31,7 @@
 //   data/repertoires/<name>/overrides/*.json and transition-notes.jsonl, committed (only those files) unless --no-commit.
 //   review replay: a Mac's local journal (<data>/review/<name>/journal.jsonl) sent to the cloud again (review.ts).
 //   review files: the repo's own files as a new journal, one new row per song, for `replay` to make them the newest.
+//   It stops when the cloud holds a hook somebody chose that a file hasn't, unless --over names the song.
 // The cloud and the laptop's service token come from apps/cloud/.env.link, as for the link and the media sync.
 // Not yet (U68–U75 are with the user): the cards as uploaded data, a rehearsal reset.
 import { execFileSync } from 'node:child_process';
@@ -44,7 +45,7 @@ import { logoFiles, uploadLogos } from './logos.ts';
 import { checkPlan, venueTimeMs, withStart, type PlanContext } from './plan.ts';
 import { checkQrMap, fetchLiveTables, LIVE } from './qr.ts';
 import { uploadPlan } from './upload.ts';
-import { applyReview, commitFiles, fetchReview, filesJournal, replayJournal } from './review.ts';
+import { applyReview, commitFiles, decidedElsewhere, fetchReview, filesJournal, replayJournal } from './review.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const BACKUPS = path.join(DATA, 'link', 'backups');
@@ -203,14 +204,18 @@ async function qr(file: string | undefined): Promise<void> {
 /** The cloud's review into the repo, or a Mac's journal back into the cloud (review.ts). */
 async function review(what: string | undefined, journal: string | undefined): Promise<void> {
   const repertoire = loadRepertoire(flag('--repertoire') ?? '2026');
+  const { cloud, headers } = cloudAccess();
   if (what === 'files') {
     if (!journal || journal.startsWith('--')) return fail(usage);
+    const over = new Set((flag('--over') ?? '').split(',').map(Number));
+    const lost = decidedElsewhere(await fetchReview(cloud, headers, repertoire.name), repertoire.overridesDir).filter((x) => !over.has(x.songId));
+    for (const x of lost) console.error(`song ${x.songId}: the cloud has ${x.hooks.join(', ')} (${x.version}, ${x.at}), not in the repo's file`);
+    if (lost.length) return fail('Bring those into the files first, or name the songs whose files win: --over ID,ID');
     const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
     const rows = filesJournal(repertoire.overridesDir, { device: 'repo-files', version: `edition review files ${head}` }, Date.now());
     fs.writeFileSync(path.resolve(CALLER, journal), rows.map((r) => `${JSON.stringify(r)}\n`).join(''), { flag: 'wx' });
     return void console.log(`${journal}: ${rows.length} song(s), nothing sent. Next: npm run edition -- review replay ${journal}`);
   }
-  const { cloud, headers } = cloudAccess();
   if (what === 'replay') {
     if (!journal || journal.startsWith('--')) return fail(usage);
     const r = await replayJournal(path.resolve(CALLER, journal), cloud, headers, repertoire.name);
@@ -218,6 +223,9 @@ async function review(what: string | undefined, journal: string | undefined): Pr
     return void console.log(`${cloud}: ${r.sent} row(s) sent, ${r.duplicates} it had already, ${r.refused.length} refused.`);
   }
   if (what !== 'pull') return fail(usage);
+  // The cloud's rows replace the files whatever their age: a decision only in the files (the preview's) would be lost.
+  const unsaved = execFileSync('git', ['status', '--porcelain', '--', repertoire.overridesDir], { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (unsaved) return fail(`Some hook files here aren't committed. Commit them, and send them with «review files», before a pull:\n${unsaved}`);
   const state = await fetchReview(cloud, headers, repertoire.name);
   const notesFile = path.join(DATA, 'repertoires', repertoire.name, 'transition-notes.jsonl');
   const r = applyReview(state, { repertoire: repertoire.name, overridesDir: repertoire.overridesDir, notesFile });

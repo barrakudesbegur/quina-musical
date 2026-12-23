@@ -90,6 +90,7 @@ export class OfflineLab {
     await this.ready;
     await Promise.all([a, b].map(async (s) => {
       const song = await core.loader.ensure(s.id);
+      song.analysis = s.analysis; // the Blend's renderer looks the hook up in it, prepared or not
       await Promise.all([core.signatures.ensure(s.id), core.stems.ensure(s.id, s.analysis), core.stems.ensureLanes(s.id, s.hook.id, s.analysis), core.preverbs.ensure(s.id, s.analysis, song.buffer)]);
       await core.preverbs.ensureVocals(s.id, s.analysis, (hookId) => core.stems.forHook(s.id, hookId));
     }));

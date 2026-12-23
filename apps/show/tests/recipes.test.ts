@@ -75,15 +75,21 @@ interface Scenario {
  * One random pair with everything a technique may use: A's stem lanes from its landed hook to 48 s after it,
  * B's drums, bass and vocals around every hook, B's render at A's tempo, B's call, pre-verbs for every hook.
  */
-function scenario(n: number, rng: () => number, { recipe = null, force = null, phase: forcedPhase = null, rate = 1, withBuild = false, withRiff = false, keys = false, aBars = null, history = [] }: {
+function scenario(n: number, rng: () => number, { recipe = null, force = null, phase: forcedPhase = null, rate = 1, withBuild = false, withRiff = false, keys = false, aBars = null, history = [], bHookSec = null }: {
   recipe?: RecipeId | null; force?: PlanForce | null; phase?: PhaseEffects | null; rate?: number; withBuild?: boolean; withRiff?: boolean;
   keys?: boolean; aBars?: StemBars | null; history?: PlanSummary[];
+  /** B's only hook is here, with no pickup, no lead-in and no separated parts. */
+  bHookSec?: number | null;
 } = {}): Scenario {
   const aId = ids[Math.floor(rng() * ids.length)];
   let bId = ids[Math.floor(rng() * ids.length)];
   if (bId === aId) bId = ids[(ids.indexOf(aId) + 1) % ids.length];
   const A0 = analysisOf(aId);
-  const B0 = analysisOf(bId);
+  const prepared = analysisOf(bId);
+  const B0 = bHookSec == null ? prepared : { ...prepared, hooks: [{
+    ...usableHooks(prepared)[0], tag: 'best', downbeatSec: bHookSec, pickupSec: 0, pickupBeats: 0, leadInSec: 0,
+    downbeatIndex: prepared.downbeats.reduce((best, d, k) => (Math.abs(d - bHookSec) < Math.abs(prepared.downbeats[best] - bHookSec) ? k : best), 0),
+  }] };
   const aHook = usableHooks(A0)[0];
   const bHook = usableHooks(B0).find((h) => h.tag === 'best') ?? usableHooks(B0)[0];
   const phase = forcedPhase ?? PHASE_LIST[n % 4];
@@ -96,7 +102,7 @@ function scenario(n: number, rng: () => number, { recipe = null, force = null, p
   };
   const B: IncomingSong = {
     songId: bId, analysis: B0,
-    stems: Object.fromEntries(B0.hooks.map((h) => [h.id, { parts: ['drums', 'bass', 'vocals'] }] as const)),
+    stems: bHookSec != null ? {} : Object.fromEntries(B0.hooks.map((h) => [h.id, { parts: ['drums', 'bass', 'vocals'] }] as const)),
     // B's bass and voice may layer in half and two thirds of the pairs, independently of the Phase cycles below.
     blend: A0.tempo.isStable ? blendSourceFor(A0, bHook, n % 2 === 0, n % 3 !== 1) : null,
     signatures: [...(withBuild ? [buildOf(B0)] : []), ...(withRiff ? [riffOf(B0)] : [])],
@@ -146,6 +152,11 @@ test('every new technique keeps the landing invariants over random pairs, phases
   assert.ok(!PHASES.early.weights.D7 && !PHASES.final.weights.D7);
   // The fake drop and the stop-time hits are out of every draw (D666: awkward silences); only a forced one plays.
   for (const p of PHASE_LIST) assert.ok(!p.weights.D2 && !p.weights.D6, p.name);
+});
+
+test('a hook at its song\'s very start lands in full, whatever the transition', () => {
+  const rng = seededRandom(77);
+  for (let n = 0; n < 1500; n++) checkLanding(scenario(n, rng, { bHookSec: n % 5 === 0 ? 0 : rng() * 2, recipe: (['R7', 'D11', 'D19', 'R10', null] as const)[Math.floor(n / 4) % 5] }));
 });
 
 test('D1 pump: only the pump is drawn; a forced gate has 2 ms edges on A\'s grid, partial early, the high-pass up before the fast stages', () => {

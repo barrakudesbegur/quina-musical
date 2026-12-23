@@ -118,3 +118,21 @@ test('checkBlendAnalysis names the field the plan cannot use', () => {
   assert.throws(() => checkBlendAnalysis({ ...synth.analysis, downbeatBeatIndex: [0] }), /downbeatBeatIndex/);
   assert.throws(() => checkBlendAnalysis({ ...synth.analysis, tempo: {} }), /tempo\.bpm/);
 });
+
+test('a hook on another beat of its bar: the render says where that beat sounds, not its downbeat', () => {
+  const c = cases.find((x) => !x.error && x.bars === 8)!;
+  const at = c.analysis.hooks.find((h) => h.id === c.hook)!;
+  const down = c.analysis.downbeats[at.downbeatIndex!];
+  const bar = c.analysis.downbeats[at.downbeatIndex! + 1] - down;
+  const hookSec = (offset: number) => {
+    const analysis = { ...c.analysis, hooks: [{ ...at, downbeatSec: down + offset }] };
+    const plan = blendPlan(analysis, c.hook, c.toBpm, c.bars, c.afterBars);
+    return { sec: requestBlock(plan, c.toBpm).hookSec, plan };
+  };
+  const on = hookSec(0);
+  const outBar = on.plan.outDownbeats[on.plan.section.bars + 1] - on.plan.outDownbeats[on.plan.section.bars];
+  assert.equal(hookSec(0.001).sec, on.sec, 'on its downbeat');
+  assert.ok(Math.abs(hookSec(bar / 2).sec - on.sec - outBar / 2) < 1e-5, 'half a bar after it');
+  const before = on.plan.section.downbeats[on.plan.section.bars - 1];
+  assert.ok(Math.abs(hookSec((before - down) / 4).sec - (on.sec - (on.sec - on.plan.outDownbeats[on.plan.section.bars - 1]) / 4)) < 1e-5, 'a quarter of a bar before it');
+});

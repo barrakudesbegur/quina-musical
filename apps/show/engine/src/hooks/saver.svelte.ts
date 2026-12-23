@@ -5,6 +5,8 @@ import { fetchJson, isRecord } from '../audio/loader.ts';
 import { isSaveReply, type Override, type SaveReply } from './override.ts';
 import type { AuditionAnalysis } from './song-data.ts';
 
+/** A save this recent may not be in what the server reads back from the cloud yet. */
+const QUIET_MS = 8000;
 /** How often the server is asked whether the cloud has everything, while it hasn't. */
 const PENDING_MS = 5000;
 
@@ -19,6 +21,13 @@ export class Saver {
   readonly why: string = $derived([...this.failed.values()][0]?.why ?? '');
   /** Something the user decided is only in this page. */
   readonly unsafe: boolean = $derived(this.failed.size > 0 || this.writing > 0);
+  /** The saves asked for so far, and when the last one was done. */
+  count = 0;
+  private lastAt = -Infinity;
+  /** Every decision made here is at the server, and has been for a moment. */
+  get quiet(): boolean {
+    return !this.unsafe && performance.now() - this.lastAt > QUIET_MS;
+  }
   /** Each song's newest save: an older one doesn't derive, and doesn't report. */
   private readonly newest = new Map<number, number>();
   private last: Promise<unknown> = Promise.resolve();
@@ -35,6 +44,7 @@ export class Saver {
     this.newest.set(songId, turn);
     const isNewest = () => this.newest.get(songId) === turn;
     this.writing++;
+    this.count++;
     this.last = this.last.then(async () => {
       try {
         this.notePending(await post(`/api/override/${songId}?derive=0`, override));
@@ -44,6 +54,7 @@ export class Saver {
         return;
       } finally {
         this.writing--;
+        this.lastAt = performance.now();
       }
       if (isNewest()) void this.derive(songId, isNewest);
     });

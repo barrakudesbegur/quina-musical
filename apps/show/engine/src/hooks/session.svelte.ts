@@ -120,9 +120,8 @@ export class EditorSession {
   }
 
   async start(): Promise<void> {
-    const [index, overrides] = await Promise.all([fetchJson('/analysis/index.json'), fetchJson('/api/overrides')]);
-    if (!isRecord(overrides)) throw new Error('overrides: bad reply');
-    this.overrides = new Map(Object.entries(overrides).map(([id, x]) => [Number(id), checkOverride(x)]));
+    const [index, overrides] = await Promise.all([fetchJson('/analysis/index.json'), fetchOverrides()]);
+    this.overrides = overrides;
     // A song left out of the show has nothing to decide.
     this.rows = indexRows(index).filter((r) => statusOf(r, this.overrides.get(r.id) ?? {}) !== 'out');
     this.lab.cards = this.rows.map(({ id, title, artist }) => ({ id, title, artist }));
@@ -131,6 +130,26 @@ export class EditorSession {
     if (!first) throw new Error('no songs prepared');
     await this.openSong(first.id);
   }
+
+  /**
+   * The window has the focus again: another tab or an agent may have saved meanwhile. An edit saves the song's whole
+   * file, so it must start from the newest one, or it would undo theirs. Not over a save of this page still on its way.
+   */
+  refresh = async (): Promise<void> => {
+    const { saver, open } = this;
+    if (!open || !saver.quiet) return;
+    const saves = saver.count;
+    const now = await fetchOverrides().catch(() => null); // offline: what the page has stands
+    if (!now || saver.count !== saves || this.draft || this.open !== open) return;
+    const before = this.saved;
+    if ([...new Set([...now.keys(), ...this.overrides.keys()])].every((id) => sameFile(now.get(id) ?? {}, this.overrides.get(id) ?? {}))) return;
+    this.overrides = now;
+    if (sameFile(before, this.saved)) return;
+    this.steps = loadSteps(localStorage, open.row.id, this.saved);
+    this.selection = null;
+    this.say('This song was changed somewhere else: here it is as it is now.');
+    this.aim();
+  };
 
   // ------------------------------------------------------------------------------------------ the songs
   private filesOf(id: number): Promise<SongFiles> {
@@ -591,3 +610,9 @@ function hookOf(analysis: Analysis): PlacedHook | null {
 }
 
 export const nameOf = (type: string): string => RECIPES[type as RecipeId]?.name ?? type;
+
+async function fetchOverrides(): Promise<ReadonlyMap<number, Override>> {
+  const overrides = await fetchJson('/api/overrides');
+  if (!isRecord(overrides)) throw new Error('overrides: bad reply');
+  return new Map(Object.entries(overrides).map(([id, x]) => [Number(id), checkOverride(x)]));
+}

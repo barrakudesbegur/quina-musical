@@ -14,7 +14,7 @@ export interface HookLanding {
 export function usableHooks(analysis: Analysis, minTailSec: number = 8): Hook[] {
   const duration = analysis.source.durationSec;
   return analysis.hooks.filter(
-    (h) => h.valid && h.downbeatSec != null && h.downbeatSec > 0.05 && h.downbeatSec < duration - minTailSec,
+    (h) => h.valid && h.downbeatSec != null && h.downbeatSec >= 0 && h.downbeatSec < duration - minTailSec,
   );
 }
 

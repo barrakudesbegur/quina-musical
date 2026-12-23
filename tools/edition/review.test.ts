@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { ReviewHookRow, ReviewState } from '@quina/protocol';
 import { currentHooks } from '@quina/protocol';
-import { applyReview, commitFiles, filesJournal, replayJournal } from './review.ts';
+import { applyReview, commitFiles, decidedElsewhere, filesJournal, replayJournal } from './review.ts';
 import { ALTERNATE_TAG, BEST_TAG, RESERVE_TAG } from '../../apps/show/engine/src/plan/hook-tags.ts';
 
 const row = (songId: number, override: Record<string, unknown>): ReviewHookRow => ({
@@ -84,6 +84,11 @@ test('files, replay and pull: every song goes back to exactly its file, over an 
     for (const id of Object.keys(files)) fs.rmSync(path.join(overridesDir, `${id}.json`));
     applyReview(state, { repertoire: '2026', overridesDir, notesFile: path.join(dir, 'n') });
     for (const [id, text] of Object.entries(before)) assert.equal(fs.readFileSync(path.join(overridesDir, `${id}.json`), 'utf8'), text);
+
+    const chosen = (songId: number, downbeatSec: number, provisional = false) => ({ [songId]: row(songId, { autoHooks: { x: { tag: BEST_TAG, downbeatSec, ...(provisional ? { provisional } : {}) } } }) });
+    const elsewhere = (hooks: ReviewState['hooks']) => decidedElsewhere({ ...state, hooks }, overridesDir).map((x) => x.songId);
+    assert.deepEqual(elsewhere({ ...chosen(3, 31.25), ...chosen(12, 61, true) }), [], 'the same choice, and a pick nobody made');
+    assert.deepEqual(elsewhere({ ...chosen(3, 40), ...chosen(12, 60) }), [3, 12], 'a choice the file has elsewhere, or only as a draft');
 
     fs.writeFileSync(path.join(overridesDir, '4.json'), '{"autoHooks":{"4-best":{"tag":"best"}}}');
     assert.throws(() => filesJournal(overridesDir, { device: 'repo-files', version: 'test' }, 5000), /song 4: override/);

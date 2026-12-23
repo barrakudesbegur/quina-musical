@@ -114,6 +114,20 @@ export function filesJournal(overridesDir: string, source: ReviewSource, nowMs: 
   });
 }
 
+interface FiledHook { tag?: string; downbeatSec?: number; provisional?: boolean }
+const chosenHooks = (o: Record<string, unknown>): FiledHook[] => Object.values((o.autoHooks ?? {}) as Record<string, FiledHook>).filter((h) => !h.provisional);
+
+/** The songs whose newest row in the cloud holds a hook somebody chose that the repo's file hasn't: sending the file would
+ * put the decision behind it (the row stays in the store). */
+export function decidedElsewhere(state: ReviewState, overridesDir: string): { songId: number; hooks: string[]; at: string; version: string }[] {
+  return Object.values(state.hooks).flatMap((row) => {
+    const file = path.join(overridesDir, `${row.songId}.json`);
+    const here = chosenHooks(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown> : {});
+    const missing = chosenHooks(row.override).filter((h) => !here.some((x) => x.tag === h.tag && Math.abs((x.downbeatSec ?? -1) - (h.downbeatSec ?? 0)) < 0.002));
+    return missing.length ? [{ songId: row.songId, hooks: missing.map((h) => `${h.tag} at ${h.downbeatSec} s`), at: new Date(row.atMs).toISOString(), version: row.version }] : [];
+  });
+}
+
 /** Sends a local journal's lines to the cloud again, oldest first. */
 export async function replayJournal(file: string, cloud: string, headers: Record<string, string>, repertoire: string, fetchImpl: typeof fetch = fetch): Promise<{ sent: number; duplicates: number; refused: string[] }> {
   const out = { sent: 0, duplicates: 0, refused: [] as string[] };
