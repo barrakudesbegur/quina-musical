@@ -495,6 +495,17 @@ test("a restart after the last card's pass (its plaque) comes back to the waitin
   assert.deepEqual(replayJournal(journal()), r.show.record());
 });
 
+test("a restart with a card still to check after an earlier one's verdict: the music comes back at the Claim's level", () => {
+  const { r } = restartedIn((h) => {
+    h.send('claim', { cardIds: [card.id, loser.id] });
+    pressToCue(h, 'cl-1');
+    h.advance(FLOW.check.nextCardSec + 0.1);
+  });
+  assert.deepEqual([r.show.check?.info.claimId, r.show.check?.info.revealed.length], ['cl-2', 0]);
+  const last = r.log.filter((e) => e.type === 'checkDuck').at(-1);
+  assert.deepEqual([last?.on, last?.keepRoundDown], [false, undefined], 'not far down until its first reveal');
+});
+
 test('a restart with the shared Celebration waiting (an earlier card passed, the last one failed) waits for it again', () => {
   const { r, restored, journal } = restartedIn((h) => {
     h.send('claim', { cardIds: [card.id, loser.id] });

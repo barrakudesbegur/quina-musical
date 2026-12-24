@@ -1089,12 +1089,37 @@ test('several Claims: queued in order, re-ordered by checkStart, sharing the pri
   assert.ok(!find(out, 'celebrationMusic') && !find(out, 'holdMusic'));
 });
 
+test("between two cards the music comes back up to the Claim's level for the next one's wait, never under a Failure fanfare", () => {
+  const h = flow(3, { env: { soundSec: fanfareSec } });
+  landSongs(h, 4);
+  h.send('claim', { cardIds: [loser.id, card.id, loser.id + 1, loser.id + 2] });
+  assert.ok(!find(h.log, 'checkDuck'), 'the first card: the music is there from the claim on');
+  const cueAt = h.clock.t;
+  const wait = FLOW.check.nextCardSec + 0.1;
+  h.pressCue('cl-1');
+  assert.equal(h.show.check?.info.cue, 'fail');
+  const up = find(h.advance(wait), 'checkDuck');
+  assert.equal(h.show.check?.info.claimId, 'cl-2');
+  assert.deepEqual([up?.on, up?.keepRoundDown], [false, undefined], 'nothing revealed yet: the music is up');
+  assert.ok(up?.at != null && up.at >= cueAt + FANFARE_SEC, `not before the fanfare's end (D660): ${up?.at}`);
+  // A pass that isn't the last card has no fanfare: up as the next card comes on screen.
+  h.pressCue('cl-2');
+  const afterPass = find(h.advance(wait), 'checkDuck');
+  assert.ok(afterPass?.on === false && afterPass.at != null && afterPass.at <= h.clock.t);
+  // A card discarded after an earlier pass.
+  h.send('checkNext', { claimId: 'cl-3', step: 0 });
+  h.send('checkReview', { claimId: 'cl-3' });
+  const discarded = [...h.send('reviewEnd', { claimId: 'cl-3', outcome: 'discard' }), ...h.advance(0.1)];
+  assert.equal(h.show.check?.info.claimId, 'cl-4');
+  assert.equal(all(discarded, 'checkDuck').at(-1)?.on, false);
+});
+
 test('the last card fails after an earlier one passed: the shared Celebration waits for one more press (celebrationNext)', () => {
   const h = flow();
   landSongs(h, 4);
   h.send('claim', { cardIds: [card.id, loser.id] });
   assert.ok(find(h.pressCue('cl-1'), 'cancelCheck')?.keepRoundDown);
-  assert.ok(find(h.advance(FLOW.check.nextCardSec + 0.1), 'cancelCheck')?.keepRoundDown, 'the next card does not reopen the round deck');
+  assert.ok(find(h.advance(FLOW.check.nextCardSec + 0.1), 'cancelCheck')?.keepRoundDown, "the card's end leaves the round deck down");
   const fail = h.pressCue('cl-2');
   assert.ok(find(fail, 'cancelCheck')?.keepRoundDown, 'the last failure leaves the deck down for the shared win');
   assert.deepEqual(emitted(fail, 'check.cue').map((e) => e.cue), ['fail']);
