@@ -252,6 +252,8 @@ export const S = {
     /** Under the round going on: its Quina's expected time, then when it came. */
     ends: (clock: string) => `Fins cap a les ${clock}`,
     won: (clock: string) => `Fins a les ${clock}`,
+    /** Over the rounds' minutes: what they are measured against. */
+    deltaTitle: 'Respecte al pla',
     /** A round's start against the plan's, spoken; drawn as the header's Drift («+6 min», formatDrift). */
     delta: { onTime: () => "a l'hora", late: (m: number) => `${formatMinutes(m)} tard`, early: (m: number) => `${formatMinutes(m)} d'hora` },
     /** Under the round a short Break leads to, while it goes on. */

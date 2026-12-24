@@ -35,6 +35,8 @@
   /** The minutes shown for the starts to come: each stays put until its forecast really moves. */
   const minutes = new Map<number, number>();
   const starts = $derived(shownStarts(rows, minutes, model.show.now));
+  /** Some round says how far it is from the plan: the minutes need their heading. */
+  const compared = $derived([...starts.values()].some((s) => s.delta));
 
   /** «+8» and « min», which a narrow screen drops. */
   function deltaText({ way, minutes: m }: StartDelta): { value: string; unit: string } {
@@ -125,11 +127,14 @@
     <div class="hours__night">
       {#each columns as column, c (c)}
         {#if column.length}
+          <div class="hours__column">
+          {#if compared}<p class="hours__key" aria-hidden="true">{T.deltaTitle}</p>{/if}
           <ol class="hours__list">
             {#each column as row (row.kind === 'round' ? `r${row.number}` : `b${row.afterRound}`)}
               {#if row.kind === 'round'}{@render roundRow(row)}{:else}{@render longBreak(row)}{/if}
             {/each}
           </ol>
+          </div>
         {/if}
       {/each}
     </div>
@@ -260,9 +265,24 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .hours__column {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* What the minutes are measured against, over their cells */
+  .hours__key {
+    margin: 0 0 var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 1.125rem;
+    font-weight: 800;
+    text-align: end;
+  }
+
   /* Rows of one height, so the rounds of both columns line up; the last one takes what the Descans takes beside it */
   .hours__list {
     display: flex;
+    flex: 1 0 auto;
     flex-direction: column;
     overflow: clip;
     margin: 0;
@@ -497,6 +517,11 @@
 
   /* A phone: one column, the panel scrolls */
   @container hours (width < 40rem) {
+    /* One column: its heading once */
+    .hours__column + .hours__column > .hours__key {
+      display: none;
+    }
+
     .hours__now,
     .hours__night {
       grid-template-columns: minmax(0, 1fr);

@@ -5,7 +5,8 @@
   show is in (logic/night-script.ts partNow). The words are script-text.ts's, which takes every button's name from
   strings.ts; the numbers, the rules and the sponsors to thank are the live plan's, so an edit in Admin shows here at
   once. Nothing in it is pressed: button names are heavier words, never drawn as buttons. ✕ «Tancar» and Esc close it.
-  The last tab, «Horari», is no moment but the night's times as they go (NightHours.svelte).
+  The first tab, «Horari» (the user, 24 Dec), is no moment but the night's times as they go (NightHours.svelte): always
+  the same tap away, whatever moment the guide opened on.
 -->
 <script lang="ts">
   import Dialog from '../../../packages/ui/components/Dialog.svelte';
@@ -31,6 +32,7 @@
   const model = getConsole();
   type GuideTab = ScriptPart | 'hours';
   const TABS: readonly TabSpec<GuideTab>[] = [
+    { id: 'hours', label: S.hours.tab, icon: 'clock' },
     { id: 'welcome', label: SCRIPT.tabs.welcome, icon: 'mic' },
     { id: 'round', label: SCRIPT.tabs.round, icon: 'drum' },
     { id: 'claim', label: SCRIPT.tabs.claim, icon: 'rosette' },
@@ -38,7 +40,6 @@
     { id: 'break', label: SCRIPT.tabs.break, icon: 'cup' },
     { id: 'desgraciat', label: SCRIPT.tabs.desgraciat, icon: 'figure-standing' },
     { id: 'end', label: SCRIPT.tabs.end, icon: 'flag-finish' },
-    { id: 'hours', label: S.hours.tab, icon: 'clock' },
   ];
   let part = $state<GuideTab>('welcome');
   const onScreen = $derived(model.show.state ? (roundOnScreen(model.show.state, model.plan)?.number ?? null) : null);
