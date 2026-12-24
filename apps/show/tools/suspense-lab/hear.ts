@@ -1,6 +1,7 @@
 // The lab's clips marked by ear (tools/listen: a model listens, blind to which option it hears), and one question about any.
 //
 //   node apps/show/tools/suspense-lab/hear.ts DIR [--options makina,today] [--only FILE,FILE] [--out marks.json]
+//   node apps/show/tools/suspense-lab/hear.ts DIR --rank          each song's options against each other, into rank.json
 //   node apps/show/tools/suspense-lab/hear.ts DIR --ask "When is anything out of tune?" --only 101-133-makina.wav
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +42,20 @@ ${KEYS.map((k) => `- "${k}": ${MARKS[k]}`).join('\n')}
   }));
   return answers.flat();
 }
+interface Ranked { song: number; ranking: { option: string; why: string }[] }
+/** Each song's options against each other in one call, blind and in a different order for every song: which would you play? */
+export async function rank(dir: string, clips: readonly (Clip & { aId: number })[]): Promise<Ranked[]> {
+  const songs = [...new Set(clips.map((c) => c.aId))];
+  const schema = { type: 'object', additionalProperties: false, required: ['ranking'], properties: { ranking: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['clip', 'why'], properties: { clip: { type: 'integer' }, why: str } } } } };
+  return Promise.all(songs.map(async (song, n) => {
+    const own = clips.filter((c) => c.aId === song);
+    const order = own.map((_, i) => own[(i * 3 + n * 2) % own.length]);
+    const heard = own.length % 3 ? order : own;
+    const { text } = await listen(`At a Christmas party of 300 people of all ages in a Catalan village, with music bingo, the presenters hold the room in suspense before the next song for as long as they like. These ${heard.length} clips are the same moment, told in different ways: the same song, the suspense, the same next song (${heard.map((c, i) => `clip ${i + 1}: it starts at ${c.opens} s and the next song lands at ${c.lands} s`).join('; ')}). Which would you play? Rank them all, best first, for how exciting and fun the suspense itself is for the room, not for how good the original songs are. One short reason each.`, heard.map((c) => path.join(dir, c.file)), { schema, timeoutMs: 900_000 });
+    return { song, ranking: (JSON.parse(text) as { ranking: { clip: number; why: string }[] }).ranking.map((r) => ({ option: heard[r.clip - 1].option, why: r.why })) };
+  }));
+}
+
 const mean = (x: readonly number[]) => x.reduce((a, b) => a + b, 0) / Math.max(1, x.length);
 export function table(heard: readonly Heard[]): string {
   const row = (name: string, of: readonly Heard[]) => `${name.padEnd(26)} ${String(of.length).padStart(2)} ${KEYS.map((k) => mean(of.map((h) => h[k])).toFixed(1).padStart(8)).join(' ')}  min ${Math.min(...of.map((h) => h.overall))}`;
@@ -49,10 +64,14 @@ export function table(heard: readonly Heard[]): string {
 }
 
 if (import.meta.main) {
-  const { values, positionals: [dir] } = parseArgs({ allowPositionals: true, options: { options: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' }, ask: { type: 'string' }, seed: { type: 'string', default: '1' }, again: { type: 'string', default: '1' } } });
+  const { values, positionals: [dir] } = parseArgs({ allowPositionals: true, options: { options: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' }, ask: { type: 'string' }, rank: { type: 'boolean', default: false }, seed: { type: 'string', default: '1' }, again: { type: 'string', default: '1' } } });
   const all = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')) as Clip[];
   const clips = all.filter((c) => (!values.options || values.options.split(',').includes(c.option)) && (!values.only || values.only.split(',').some((f) => c.file.startsWith(f))));
-  if (values.ask) {
+  if (values.rank) {
+    const ranked = await rank(dir, clips as (Clip & { aId: number })[]);
+    fs.writeFileSync(path.join(dir, 'rank.json'), JSON.stringify(ranked, null, 1));
+    for (const r of ranked) console.log(r.song, r.ranking.map((x) => x.option).join(' > '));
+  } else if (values.ask) {
     const { text } = await listen(`${values.ask}\n\nThe clips, in order: ${clips.map((c, i) => `${i + 1}: the suspense starts at ${c.opens} s, the next song lands at ${c.lands} s`).join('; ')}.`, clips.map((c) => path.join(dir, c.file)), { timeoutMs: 900_000 });
     console.log(clips.map((c, i) => `${i + 1} ${c.file}`).join('\n'), `\n${text}`);
   } else {

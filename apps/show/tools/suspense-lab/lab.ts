@@ -50,7 +50,7 @@ export const SCENES: Record<string, Scene[]> = {
   ],
 };
 
-/** `climb`: how fast it gets (else the style's own); `solo`: only the kit, or only the song (in_tune.py). */
+/** `climb`: how fast it gets (else the style's own); `solo`: only the kit's notes, or only the song (in_tune.py). */
 interface Options { climb?: number; solo?: string }
 function remix(stage: Stage, styleId: string, { climb, solo }: Options): Told & { kit: Kit } {
   const { graph, a, b, deck, lanes, harmony } = stage;
@@ -99,7 +99,7 @@ function remix(stage: Stage, styleId: string, { climb, solo }: Options): Told & 
   const play = (bar: BarPlan) => {
     if (bar.slices) stutter(bar.slices);
     if (bar.chops) pieces(bar.chops, ['vocals'], 0.65);
-    for (const hit of bar.hits) kit.play(hit, hit.sound.kind === 'lead' ? notes : kitOut, warp);
+    for (const hit of bar.hits) if (solo !== 'kit' || hit.sound.kind === 'lead' || hit.sound.kind === 'bass') kit.play(hit, hit.sound.kind === 'lead' ? notes : kitOut, warp);
     for (const name of ['vocals', 'other', 'bass'] as const) {
       const g = levels[name].gain;
       g.setTargetAtTime(trim * bar.song[name], bar.t0, 0.03);
