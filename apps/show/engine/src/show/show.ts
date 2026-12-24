@@ -5845,6 +5845,7 @@ export class Show {
       steer: this.steering() ? { paceFactor: r3(steerFactor(u)), breakSec: pub.nextBreakSec == null ? null : Math.round(pub.nextBreakSec) } : null,
       wouldSteer: this.steering() ? null : this.wouldSteer(targetEndMs, learned),
       public: { rounds: pub.starts.map((s) => ({ number: s.number, startMs: Math.round(s.startMs) })), endMs: Math.round(pub.endMs) },
+      coming: mine.starts.map((s) => ({ number: s.number, startMs: Math.round(s.startMs) })),
       learned: {
         slotFactor: r3(learned.slotFactor), lineStopSec: Math.round(learned.lineStopSec), checkSec: Math.round(learned.checkSec), celebrationSec: Math.round(learned.celebrationSec),
         introSec: Math.round(learned.introSec), breakOverSec: Math.round(learned.breakOverSec), stopsSec: Math.round(learned.stopsSec), songs: learned.songs, rounds: learned.rounds,

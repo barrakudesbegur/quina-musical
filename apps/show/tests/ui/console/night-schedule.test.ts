@@ -76,8 +76,8 @@ test("a round's intro is it going on, and its win stays at its end through its C
 });
 
 test('an older engine sends no real times: the rounds over say so without a time, and the one going on keeps its expected end', () => {
-  const old = (s: ShowState): ShowState => ({ ...s, schedule: { ...s.schedule, played: undefined } });
-  assert.deepEqual(rowsAt('hoursHand', old).slice(0, 8).map(short), [[1, 'done', null, null], ['b1', 'done', null], [2, 'done', null, null], ['b2', 'done', null], [3, 'now', null, null], ['b3', 'next', null], [4, 'next', 67, null], ['b4', 'next', null]]);
+  const old = (s: ShowState): ShowState => ({ ...s, schedule: { ...s.schedule, played: undefined, night: { ...s.schedule.night!, coming: undefined } } });
+  assert.deepEqual(rowsAt('hoursHand', old).slice(0, 8).map(short), [[1, 'done', null, null], ['b1', 'done', null], [2, 'done', null, null], ['b2', 'done', null], [3, 'now', null, null], ['b3', 'next', null], [4, 'next', 65, null], ['b4', 'next', null]], "nor the console's own starts: the phones', 2 minutes before here");
   // A laptop that took over by hand from a round's code: the same for what it never saw.
   const byHand = rowsAt('hoursHand', (s) => ({ ...s, schedule: { ...s.schedule, played: [{ number: 3, startMs: null, endMs: null }] } }));
   assert.deepEqual(byHand.slice(2, 5).map(short), [[2, 'done', null, null], ['b2', 'done', null], [3, 'now', null, null]]);
@@ -105,6 +105,8 @@ test("on time or not: the header's Drift in whole minutes, the moon's end and th
   assert.deepEqual(end('hoursBreak'), [false, 240, 232, 'late', 8, 'late']);
   assert.deepEqual(end('hoursFirst').slice(3), ['onTime', 1, 'onTime']);
   assert.deepEqual(end('hoursBreak', (s) => ({ ...s, schedule: { ...s.schedule, gameDriftSec: -200 } })).slice(3), ['early', 3, 'early']);
+  // 5 min 40 s late: «6 min», and the end 6 minutes after the plan's, never 5.
+  assert.deepEqual(end('hoursBreak', (s) => ({ ...s, schedule: { ...s.schedule, gameDriftSec: 340, gameEndMs: s.schedule.night!.targetEndMs + 340_000 } })).slice(1, 5), [238, 232, 'late', 6]);
   assert.deepEqual(end('hoursAfter'), [true, 241, 232, 'late', 9, 'late']);
   assert.deepEqual(end('hoursNoStart').slice(0, 3), [false, 238, null]);
 });

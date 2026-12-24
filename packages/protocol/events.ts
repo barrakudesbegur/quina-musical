@@ -308,6 +308,12 @@ export interface NightSchedule {
    * the songs already landed), so it never hints at how close the Quina is.
    */
   public: { rounds: { number: number; startMs: number }[]; endMs: number };
+  /**
+   * PRIVATE (consoles only): the same starts as `public.rounds` with the round in play's Queue, so they follow from
+   * `roundEndMs` (the header's flag) and lead to `steeredEndMs` (its moon); the phones' can start a round before the
+   * flag's end. Absent from an older engine.
+   */
+  coming?: { number: number; startMs: number }[];
   /** What the forecast has learned tonight (NightLearned). Absent from an older engine. */
   learned?: NightLearned;
 }

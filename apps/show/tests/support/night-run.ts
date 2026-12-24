@@ -40,6 +40,8 @@ export interface NightSample {
   round: number;
   scene: string;
   night: NightSchedule;
+  /** The console's flag: the round's expected end. */
+  roundEndMs: number;
   paceFactor: number;
 }
 
@@ -68,7 +70,7 @@ export function runNight(h: Harness, plan: GamePlan, script: NightScript = {}, {
   let nextSample = 0;
   const sample = () => {
     const s = h.show.snapshot();
-    if (s.schedule.night) samples.push({ atMs: h.env.nowMs(), round: h.show.round.number, scene: h.show.scene, night: s.schedule.night, paceFactor: h.show.nudge });
+    if (s.schedule.night) samples.push({ atMs: h.env.nowMs(), round: h.show.round.number, scene: h.show.scene, night: s.schedule.night, roundEndMs: s.schedule.roundEndMs, paceFactor: h.show.nudge });
   };
   /** The clock on, ticking the show, until `done` (or `sec` have passed), sampling the forecast every minute. */
   const run = (done: () => boolean, sec = 4 * 3600) => {

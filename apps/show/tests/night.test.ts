@@ -442,6 +442,13 @@ dataTest('a night from 6 pm with long Checks, a long intro and Breaks run over e
   const played = h.show.snapshot().schedule.played!;
   assert.deepEqual(played.map((r) => [r.number, r.startMs]), run.rounds.map((r) => [r.number, r.introMs]));
   for (const [i, r] of played.entries()) assert.ok(Math.abs(r.endMs! - run.rounds[i]!.winMs - 55_000) < 1000, `round ${r.number} ended ${(r.endMs! - run.rounds[i]!.winMs) / 1000} s after its win`);
+  // The consoles' coming starts follow from the flag's end and lead to the moon's; the phones' (without the Queue) needn't.
+  for (const s of run.samples) {
+    const { coming, public: pub, steeredEndMs } = s.night;
+    assert.deepEqual(coming!.map((r) => r.number), pub.rounds.map((r) => r.number));
+    const times = [...(s.scene === 'play' ? [s.roundEndMs] : []), ...coming!.map((r) => r.startMs), steeredEndMs];
+    for (const [i, t] of times.entries()) assert.ok(i === 0 || t > times[i - 1]!, `at ${fmt(s.atMs, start)}: ${times.map((x) => fmt(x, start)).join(' ')}`);
+  }
   // The forecast: every sample's end within 10 minutes of the real one, and within 5 in the last hour.
   for (const s of run.samples) {
     const off = Math.abs(s.night.steeredEndMs - run.endMs);

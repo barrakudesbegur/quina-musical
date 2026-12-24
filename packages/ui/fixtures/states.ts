@@ -820,7 +820,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const night = s.schedule.night!;
     const MIN = 60_000;
     const moved = { ...s, schedule: { ...s.schedule, roundEndMs: s.schedule.roundEndMs + 2 * MIN, gameEndMs: s.schedule.gameEndMs + 2 * MIN, gameDriftSec: s.schedule.gameDriftSec! + 120,
-      night: { ...night, public: { ...night.public, rounds: night.public.rounds.map((r) => ({ ...r, startMs: r.startMs + 2 * MIN })) } } } };
+      night: { ...night, coming: night.coming!.map((r) => ({ ...r, startMs: r.startMs + 2 * MIN })) } } };
     const next = comingRound(nightPlan('hoursLate', now, SAMPLE_PLAN), s.round.number + 1);
     const toBreak = withFlow(moved, {
       ...outOfPlay(moved, s.round.number, next), scene: 'interval', autoAtMs: null, current: null, next: null,

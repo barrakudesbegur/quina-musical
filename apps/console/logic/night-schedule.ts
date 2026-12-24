@@ -1,8 +1,9 @@
 // The guide's «Horari» tab (NightHours.svelte): the night's rounds with their times, the Breaks between them, whether the
 // night is on time and what Auto does about it. Every time is the engine's: `schedule.played` (the rounds as they went),
 // `schedule.roundEndMs` (the header's flag), `schedule.gameEndMs` (its moon) and `schedule.night` (the target, Auto's
-// steer and the starts to come). Nothing is forecast here. Pure: the snapshot and the plan come in.
+// steer and the starts to come: `coming`, which agree with the flag and the moon). Nothing is forecast here. Pure: the snapshot and the plan come in.
 import { outOfPlayOf, type RoundKind, type ShowState } from '@quina/protocol';
+import { nearestMinute } from '../../../packages/rules/time.ts';
 import { roundAt, type GamePlan } from '../../../packages/ui/plan.ts';
 import { autoPace, type AutoBend } from './pace-panel.ts';
 import { NIGHT_ON_TIME_SEC, autoOutOfRoom, nightDriftChip, type DriftTone } from './status.ts';
@@ -50,7 +51,8 @@ export function nightRows(state: Snap, plan: GamePlan | null): NightRow[] {
   const last = out === null ? state.round.number - 1 : (out.previous ?? 0);
   const breakAfter = state.scene === 'interval' ? (out?.previous ?? null) : null;
   const played = new Map((state.schedule.played ?? []).map((r) => [r.number, r] as const));
-  const coming = new Map((state.schedule.night?.public.rounds ?? []).map((r) => [r.number, r.startMs] as const));
+  const night = state.schedule.night;
+  const coming = new Map((night?.coming ?? night?.public.rounds ?? []).map((r) => [r.number, r.startMs] as const));
   const won = now !== null && out === null && state.winners.some((w) => w.round === now && w.kind !== 'line' && w.atMs >= state.round.startedAtMs);
 
   const rows: NightRow[] = [];
@@ -63,7 +65,7 @@ export function nightRows(state: Snap, plan: GamePlan | null): NightRow[] {
       roundKind: kind,
       state: rowState,
       startMs: rowState === 'next' ? (coming.get(number) ?? null) : (real?.startMs ?? (rowState === 'now' ? (state.intro?.sinceMs ?? null) : null)),
-      endMs: rowState === 'now' ? state.schedule.roundEndMs : null,
+      endMs: rowState !== 'now' ? null : won ? state.schedule.roundEndMs : nearestMinute(state.schedule.roundEndMs),
       won: rowState === 'now' && won,
       tookMin: rowState === 'done' && real?.startMs != null && real.endMs !== null ? wholeMinutes(real.endMs - real.startMs) : null,
     });
@@ -109,7 +111,7 @@ export function nightEnd(state: Snap): NightEnd {
   const way = Math.abs(sec) < NIGHT_ON_TIME_SEC ? 'onTime' : sec > 0 ? 'late' : 'early';
   return {
     over: state.scene === 'after',
-    endMs: schedule.gameEndMs,
+    endMs: nearestMinute(schedule.gameEndMs),
     target: schedule.night && chip ? { endMs: schedule.night.targetEndMs, drift: { tone: chip.tone, way, minutes: Math.round(Math.abs(sec) / 60) } } : null,
   };
 }
@@ -154,6 +156,6 @@ export const STEADY_MS = 45_000;
 
 /** The minute to show for a coming start: the nearest one, or `shown` while the time is still close to it; never one gone by. */
 export function steadyMinute(ms: number, shown: number | undefined, nowMs: number): number {
-  const minute = shown !== undefined && Math.abs(ms - shown) < STEADY_MS ? shown : Math.round(ms / MIN) * MIN;
+  const minute = shown !== undefined && Math.abs(ms - shown) < STEADY_MS ? shown : nearestMinute(ms);
   return Math.max(minute, Math.floor(nowMs / MIN) * MIN);
 }

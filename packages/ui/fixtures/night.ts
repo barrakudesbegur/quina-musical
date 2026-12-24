@@ -16,7 +16,7 @@ export interface NightMoment {
   at: number;
   /** The rounds begun: their start and end (none yet for the one going on). */
   played: readonly (readonly [start: number, end?: number])[];
-  /** The starts of the rounds still to come. */
+  /** The starts of the rounds still to come, as the consoles have them (the phones', without the Queue, 2 minutes before). */
   coming: readonly number[];
   /** The expected win of the round going on, or of the one after a Break. */
   roundEnd: number;
@@ -98,6 +98,7 @@ export function nightSchedule(name: NightMomentName, now: number): ScheduleInfo 
   const at = (min: number): number => t0 + min * MIN;
   const played = moment.played.map(([start, end], i): PlayedRound => ({ number: i + 1, startMs: at(start), endMs: end === undefined ? null : at(end) }));
   const base = { roundEndMs: at(moment.roundEnd), gameEndMs: at(moment.end), roundDriftSec: 0, played };
+  const starts = (off: number) => moment.coming.map((start, i) => ({ number: KINDS.length - moment.coming.length + 1 + i, startMs: at(start + off) }));
   if (moment.noStart) return { ...base, gameDriftSec: null, night: null };
   return {
     ...base,
@@ -107,7 +108,8 @@ export function nightSchedule(name: NightMomentName, now: number): ScheduleInfo 
       steeredEndMs: at(moment.end),
       steer: moment.hand ? null : { ...moment.steer },
       wouldSteer: moment.hand ? { ...moment.steer } : null,
-      public: { rounds: moment.coming.map((start, i) => ({ number: KINDS.length - moment.coming.length + 1 + i, startMs: at(start) })), endMs: at(moment.end) },
+      public: { rounds: starts(-2), endMs: at(moment.end - 2) },
+      coming: starts(0),
     },
   };
 }
