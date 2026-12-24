@@ -13,6 +13,7 @@ import { PROTOCOL_VERSION, reconnectDelayMs } from '@quina/protocol';
 import { CloudLink, FLOOD_MIN_ATTEMPT } from '../../laptop/link.ts';
 import { JournalCopy } from '../../laptop/journal-copy.ts';
 import { FLOOD_CLOSE, TRY_AGAIN_CLOSE } from '../../src/domain/close-codes.ts';
+import { LINK_ATTEMPT_HEADER, readLinkAttempt } from '../../src/link-protocol.ts';
 import { LOCAL_PLAN_FILE } from '../../../show/relay/plan.ts';
 import { fakeRelay } from '../../loadtest/fake-relay.ts';
 import { freePort } from '../../loadtest/dev-server.ts';
@@ -46,12 +47,14 @@ async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }, { clos
   let toClose = closeHellos;
   const port = await freePort();
   const received: Message[] = [];
+  const attempts: ReturnType<typeof readLinkAttempt>[] = [];
   const sockets = new Set<ServerSocket>();
   const wss = new WebSocketServer({ noServer: true });
   const server = http.createServer((_req, res) => void res.writeHead(404).end());
   const send = (ws: ServerSocket, message: object) => ws.send(JSON.stringify({ v, nowMs: Date.now(), ...message }));
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/ws/show') return socket.destroy();
+    attempts.push(readLinkAttempt(String(req.headers[LINK_ATTEMPT_HEADER])));
     wss.handleUpgrade(req, socket, head, (ws) => {
       sockets.add(ws);
       ws.on('close', () => sockets.delete(ws));
@@ -78,6 +81,7 @@ async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }, { clos
   return {
     url: `ws://127.0.0.1:${port}/ws/show`,
     received,
+    attempts,
     of: (type: string) => received.filter((m) => m.type === type),
     send: (message: object) => sockets.forEach((ws) => send(ws, message)),
     drop: () => sockets.forEach((ws) => ws.terminate()),
@@ -336,6 +340,9 @@ test('a line that dies without a goodbye, and dies again while the link reconnec
     line.back();
     await until('the link back', () => cloud.of('link.hello').length === 2);
     assert.equal(link.status().cloud, 'online');
+    // The tries that never got through are counted: the cloud can tell one that arrives late from a new laptop.
+    const [before, after] = cloud.attempts;
+    assert.ok(before && after && after.run === before.run && after.n >= before.n + 3, JSON.stringify(cloud.attempts));
   } finally {
     link.stop();
     await line.close();

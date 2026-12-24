@@ -101,7 +101,7 @@ import {
   type PublicSnapshot,
   type PublicState,
 } from '@quina/protocol';
-import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkActivity, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkNotice, type LinkPlan } from './link-protocol.ts';
+import { CLOSE, checkLinkMessage, LINK_ATTEMPT_HEADER, readLinkAttempt, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkActivity, type LinkAttempt, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkNotice, type LinkPlan } from './link-protocol.ts';
 import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
 import { devHostsOf } from './ordering/link.ts';
 import { PublicConfigStore } from './ordering/public-config-store.ts';
@@ -262,6 +262,8 @@ interface ShowAttachment {
   offsetMs: number | null;
   /** Who is on the laptop's relay, as it last said (kept here so it survives hibernation). */
   relayClients: RelayClients['clients'] | null;
+  /** Which attempt of which running link this socket is; absent from an older laptop. */
+  attempt?: LinkAttempt | null;
 }
 
 interface ConsoleAttachment {
@@ -466,7 +468,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (url.pathname === '/feed') return this.acceptPhone(url);
     if (url.pathname === '/ws/projector') return this.acceptProjector();
     const identity = request.headers.get(IDENTITY_HEADER) ?? 'unknown';
-    if (url.pathname === '/ws/show') return this.acceptShow(identity);
+    if (url.pathname === '/ws/show') return this.acceptShow(identity, readLinkAttempt(request.headers.get(LINK_ATTEMPT_HEADER)));
     if (url.pathname === '/ws/console') return this.acceptConsole(identity);
     return text(404, 'not found');
   }
@@ -492,23 +494,31 @@ export class GameRoom extends DurableObject<RoomEnv> {
    * published. If either fails (writes refused), nothing is accepted and the laptop retries with its backoff; the old
    * laptop stays until then. An «online» published for a socket that then never comes is put right by that alarm.
    */
-  private async acceptShow(identity: string): Promise<Response> {
+  private async acceptShow(identity: string, attempt: LinkAttempt | null): Promise<Response> {
     const now = Date.now();
     try {
       if ((await this.ctx.storage.getAlarm()) === null) await this.setAlarm(now + CLOUD.showSilenceMs);
+      // After the last wait, so nothing is accepted between this look and the closes below.
+      if (attempt && this.sockets('show').some((ws) => this.isLaterAttempt(ws, attempt))) return text(409, 'a later attempt of this link is already connected');
       this.publish([{ kind: 'link', link: { online: true, sinceMs: now } }]);
     } catch (error) {
       this.logEvery('show accept', `a laptop's connection refused, nothing changed (it retries): ${errorText(error)}`);
       return text(503, 'the cloud could not take the laptop now: try again');
     }
-    // One laptop at a time: the newest wins (an old socket may be half-open after a network change).
+    // One laptop at a time: the newest wins (an old socket may be half-open after a network change). A link's own late
+    // request is not the newest (LINK_ATTEMPT_HEADER): refused above.
     for (const old of this.sockets('show')) old.close(CLOSE.replaced, 'another laptop connected');
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, ['show']);
-    server.serializeAttachment({ role: 'show', identity, clientId: null, connectedAtMs: now, lastSeenMs: now, offsetMs: null, relayClients: null } satisfies ShowAttachment);
+    server.serializeAttachment({ role: 'show', identity, clientId: null, connectedAtMs: now, lastSeenMs: now, offsetMs: null, relayClients: null, attempt } satisfies ShowAttachment);
     this.stats.showsAccepted += 1;
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private isLaterAttempt(ws: WebSocket, attempt: LinkAttempt): boolean {
+    const held = (ws.deserializeAttachment() as ShowAttachment).attempt;
+    return held?.run === attempt.run && held.n > attempt.n;
   }
 
   private acceptConsole(identity: string): Response {

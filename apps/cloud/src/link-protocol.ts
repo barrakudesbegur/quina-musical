@@ -318,6 +318,24 @@ export const CLOSE = Object.freeze({
   badHello: 4400,
 });
 
+/**
+ * Which of a running link's connection attempts this is: `<run>.<n>`, `n` rising, no clock. A link gives up on an attempt
+ * the cloud hasn't answered, and over a bad line that request can still arrive after the next one was taken. Taken as a
+ * new laptop it would close the link's own live socket as `replaced`, and the link would stop for good.
+ */
+export const LINK_ATTEMPT_HEADER = 'x-quina-link-attempt';
+
+export interface LinkAttempt {
+  run: string;
+  n: number;
+}
+
+/** The header's attempt; null when absent (an older laptop) or not one. */
+export function readLinkAttempt(value: string | null): LinkAttempt | null {
+  const match = /^([0-9a-f]{1,32})\.(\d{1,9})$/.exec(value ?? '');
+  return match ? { run: match[1]!, n: Number(match[2]) } : null;
+}
+
 export type LinkCheck = { ok: true; message: LinkMessage } | { ok: false; error: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);

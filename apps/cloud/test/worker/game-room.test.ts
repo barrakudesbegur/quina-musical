@@ -4,7 +4,7 @@ import { createExecutionContext, createScheduledController, env, evictDurableObj
 import { describe, expect, it } from 'vitest';
 import { BREAK_GUIDE_SEC, parseResumeToken, projectorMessage, publicPlan, replayJournal, type GamePlan, type IncomingEvent, type JournalEntry } from '@quina/protocol';
 import type { CloudMessage } from '../../src/link-protocol.ts';
-import { CLOSE } from '../../src/link-protocol.ts';
+import { CLOSE, LINK_ATTEMPT_HEADER } from '../../src/link-protocol.ts';
 import type { EditionExport, RoomStats } from '../../src/api.ts';
 import type { GameRoom } from '../../src/game-room.ts';
 import { MAC_RELEASE_TAG } from '../../src/domain/mac-release.ts';
@@ -123,6 +123,21 @@ describe('the laptop and the phones', () => {
     const old = await laptop(null);
     await laptop(null);
     expect((await old.client.closing()).code).toBe(CLOSE.replaced);
+  });
+
+  it("a link's own late request, given up on before, never replaces its live connection; a newer one and another laptop do", async () => {
+    const open = (attempt: string) => connect('/ws/show', { [LINK_ATTEMPT_HEADER]: attempt });
+    const live = await open('aa.2');
+    await expect(open('aa.1')).rejects.toThrow('409');
+    live.send({ v, type: 'link.hello', clientId: 'test-laptop', gameId: null, lastSeq: 0, sentAtMs: now() });
+    expect(await live.next()).toMatchObject({ type: 'cloud.welcome' });
+
+    await evictDurableObject(roomOf(env)); // the attempt outlives the GameRoom's memory
+    await expect(open('aa.1')).rejects.toThrow('409');
+    const next = await open('aa.3');
+    expect((await live.closing()).code).toBe(CLOSE.replaced);
+    await open('bb.1');
+    expect((await next.closing()).code).toBe(CLOSE.replaced);
   });
 
   it('a new Game resets the rounds on the phones; going back to an old Game rebuilds it from its journal', async () => {
