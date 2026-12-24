@@ -137,6 +137,7 @@ const FIXTURE_OF: Record<string, (now: number) => DemoScript> = {
     const breakState = { ...FIXTURES.interval!(now).state } as FullState;
     return { state: breakState, events: [at({ ...(made.state as FullState), beat: beatOf(0) }, 3, T0 + GRID[0]![0] - 700)] };
   },
+  welcome: (now) => ({ state: { ...FIXTURES.openingIntro!(now).state, beat: beatOf(0) } as FullState }),
   celebration: (now) => {
     const from = T0 + Number(params.get('shoutAt') ?? 0);
     const s = FIXTURES.celebrationBingo!(from).state as FullState;

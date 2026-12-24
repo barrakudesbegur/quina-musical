@@ -21,3 +21,9 @@
 
 /* The Break's wave jumps out of the wall's box. */
 .scene--interval .sticker-wall { overflow: clip visible; }
+
+/* The Welcome's stand-in: the night's name alone, as big as a Celebration's word. */
+.proto-welcome .sticker-collage { display: none; }
+.scene--roundStart.proto-welcome .round-start__intro { grid-row: 1 / -1; padding: 0; }
+.proto-welcome .round-start__title { font-size: 12rem; white-space: nowrap; -webkit-text-stroke: 1rem var(--color-line); paint-order: stroke fill; text-shadow: 0 0.875rem 0 var(--color-line); rotate: -3deg; }
+.proto-welcome .garland { opacity: 1; }

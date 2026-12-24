@@ -4,10 +4,10 @@ from pathlib import Path
 import numpy as np
 W = Path(sys.argv[1])
 STEPS = {'march', 'trio', 'windup'}
-EVERY = {'title': (16, 0), 'room': (4, 0), 'break': (8, 2)}  # beats between two peaks, and the first one
+EVERY = {'title': (16, 0), 'welcome': (16, 0), 'room': (4, 0), 'break': (8, 2)}  # beats between two peaks, and the first one
 FROM = {'intro': 4, 'celebration': 5, 'tile': 3, 'cell': 2, 'line': 4, 'dance': 17, 'landing': 8}
 for name in sys.argv[2:] or [p.name[:-17] for p in sorted(W.glob('*.video.probe.json')) if 'draft' not in p.name and 'today' not in p.name]:
-    a = json.loads((W / 'audio' / f"{'suspense' if name in STEPS else name}.json").read_text())
+    a = json.loads((W / 'audio' / f"{'suspense' if name in STEPS else 'intro' if name == 'welcome' else name}.json").read_text())
     p = json.loads((W / f'{name}.video.probe.json').read_text())
     t = np.array([x[0] for x in p]); v = np.array([float(x[1] or 0) for x in p])
     grid = a['grid']; beats = []
@@ -27,6 +27,7 @@ for name in sys.argv[2:] or [p.name[:-17] for p in sorted(W.glob('*.video.probe.
         continue
     step, first = EVERY.get(name, (1, 0))
     err = []
+    if name == 'landing': beats = beats[:12]  # the knock and its three echoes
     for k in range(max(first, 0), len(beats), step):
         if k < FROM.get(name, 0) or beats[k] < t[0] + 90 or beats[k] > t[-1] - 120: continue
         half = 0.3 * (beats[1] - beats[0])

@@ -5,6 +5,10 @@ import NIGHT_PLAN from '../../../data/editions/2026.plan.json' with { type: 'jso
 import type { GamePlan } from '../../../packages/ui/plan.ts';
 import { ShowClient } from '../../../packages/ui/client/show-client.ts';
 import { DemoTransport } from '../../../packages/ui/client/demo.ts';
+import { bulbPulseCss } from '../../../packages/rules/beat-glide.ts';
+import { STAGE } from '../config.ts';
+import { garlandLook } from '../model/garland.ts';
+import { Garland } from '../render/garland.ts';
 import { mountStage, type StageHandle } from '../stage.ts';
 import { Projector } from '../projector.ts';
 import { cardTransform, shadeAt } from '../model/drum-look.ts';
@@ -34,12 +38,14 @@ function run(projector: Projector, probe: Record<string, number>): void {
   const idea = IDEAS[IDEA!];
   if (!idea) return;
   const step = idea(projector, probe);
-  const loop = () => {
+  // Just before the drum draws, so the covers and the pieces round them are of the same frame.
+  const drum = projector.drum!;
+  const render = drum.render.bind(drum);
+  drum.render = (audible) => {
     const now = projector.drawNow();
     step(beatAt(now), now - T0);
-    requestAnimationFrame(loop);
+    render(audible);
   };
-  requestAnimationFrame(loop);
 }
 
 type Step = (b: BeatAt, t: number) => void;
@@ -268,6 +274,53 @@ const IDEAS: Record<string, Idea> = {
     };
   },
 
+  /** 16 · The Welcome (the first intro's opening screen: the night's name alone for minutes): the round's garland hangs over it
+   * with its bulbs on the beat, and every four bars the name does the wave. The screen itself is a stand-in here. */
+  welcome: (_p, probe) => {
+    const garland = new Garland(STAGE.garland);
+    let pairs: HTMLElement[][] = [];
+    return (b) => {
+      const scene = $('.scene--roundStart');
+      const title = $('.round-start__title');
+      const name = title?.firstElementChild;
+      if (!scene || !title || !(name instanceof HTMLElement) || scene.hidden) return;
+      if (!pairs.length) {
+        scene.classList.add('proto-welcome');
+        scene.prepend(garland.root);
+        const layer = (cls: string) => {
+          const el = document.createElement('span');
+          el.className = `proto-title ${cls}`;
+          const spans = [...NIGHT_PLAN.title].map((c) => Object.assign(document.createElement('span'), { textContent: c }));
+          el.append(...spans);
+          return { el, spans };
+        };
+        const under = layer('proto-title--under');
+        const over = layer('proto-title--over');
+        // Its own element: the scene writes the round's name again on every update.
+        const own = document.createElement('span');
+        own.dataset.proto = '';
+        own.append(under.el, over.el);
+        name.style.display = 'none';
+        title.append(own);
+        pairs = under.spans.map((x, i) => [x, over.spans[i]!]);
+        garland.pulse(bulbPulseCss({ phase: b.n, rate: 1 / b.beatMs }, performance.now()));
+      }
+      garland.paint(garlandLook(0.35), T0);
+      const inPhrase = ((b.n % 16) + 16) % 16;
+      let first = 0;
+      pairs.forEach((pair, i) => {
+        const x = clamp(inPhrase - (i / (pairs.length - 1)) * 3);
+        const y = jump(x);
+        if (i === 0) first = y;
+        for (const el of pair) {
+          el.style.translate = `0 ${px(-y * 64)}`;
+          el.style.rotate = `${(Math.sin(x * Math.PI * 2) * -6).toFixed(2)}deg`;
+        }
+      });
+      probe.v = first;
+    };
+  },
+
   /** 7 · The Break's stadium wave: every two bars, a wave of jumps crosses the sponsors' wall in one bar. */
   break: (_p, probe) => (b) => {
     const inPair = ((b.n % 8) + 8) % 8;
@@ -360,10 +413,10 @@ function march(p: Projector, probe: Record<string, number>): Step {
   }
   // The roll's run: sixteenths, onto the landing song.
   const before = steps.reduce((s, [, d]) => s + d, 0);
-  const run = 14;
-  for (let i = 0; i < run; i++) steps.push([land - 4 + 0.5 + (i / (run - 1)) * 3.5, 1]);
+  const run = 15;
+  for (let i = 0; i < run; i++) steps.push([land - 3.5 + i * 0.25, 1]);
   const start = end - before - run;
-  const width = (beat: number) => (beat >= land - 4 ? 0.27 : beat >= half ? 0.34 : 0.46);
+  const width = (beat: number) => (beat >= land - 4 ? 0.24 : beat >= half ? 0.34 : 0.46);
   const at = (n: number) => steps.reduce((s, [beat, d]) => s + d * back(clamp((n - beat + width(beat)) / width(beat)), 1.1), start);
   let now: BeatAt = beatAt(T0);
   let hop = 0;

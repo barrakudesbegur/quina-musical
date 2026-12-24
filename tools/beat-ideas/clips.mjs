@@ -15,10 +15,11 @@ export const CLIPS = {
   landing: { ...STAGE, params: { song: 65, next: 6, spinAt: -900 } },
   title: { ...STAGE, params: { song: 61 } },
   intro: { ...STAGE },
+  welcome: { ...STAGE, audio: 'intro' },
   celebration: { ...STAGE, params: { shoutAt: 250 } },
   break: { ...STAGE, params: { prices: 'data:application/json,{}' } },
   finale: { ...STAGE, params: { song: 122 } },
-  march: { ...STAGE, audio: 'suspense', params: { song: 11, next: 133, heat: 0.6, at: 15 } },
+  march: { ...STAGE, audio: 'suspense', params: { song: 11, next: 133, heat: 0.6, at: 16 } },
   trio: { ...STAGE, audio: 'suspense', params: { song: 11, next: 133, heat: 0.6, at: 2 } },
   windup: { ...STAGE, audio: 'suspense', params: { song: 11, next: 133, heat: 0.6, at: 11 } },
   tile: { ...PHONE }, cell: { ...PHONE }, line: { ...PHONE }, room: { ...PHONE },
@@ -32,7 +33,7 @@ const LOW = (sel) => `(() => Math.max(0, ...[...document.querySelectorAll(${JSON
 const X = (sel) => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); const r = e.getBoundingClientRect(); return r.left + r.width / 2; })()`;
 export const MEASURE = {
   window: W('.reticle'), landing: W('.reticle'), dance: LOW('.drum .card'), title: LOW('.proto-title--over > span:first-child'), intro: 'window.quinaProbe.v',
-  celebration: LOW('.proto-title--over > span'), break: 'window.quinaProbe.v', finale: LOW('.finale__nino'), march: 'window.quinaProbe.position', trio: X('.reticle'), windup: 'window.quinaProbe.position',
+  celebration: LOW('.proto-title--over > span'), break: 'window.quinaProbe.v', finale: LOW('.finale__nino'), welcome: LOW('.proto-title--over > span:first-child'), march: 'window.quinaProbe.position', trio: X('.reticle'), windup: 'window.quinaProbe.position',
   tile: LOW('.card-tile[data-playing]'), cell: W('.card-grid__cell[data-playing]'), line: W('.card-tile[data-stamped] .card-tile__stamp > :last-child'), room: `+getComputedStyle(document.querySelector('.proto-room')).opacity`,
 };
 /** Shown beside today's: both at two thirds. */
@@ -40,6 +41,7 @@ const PAIR = new Set(['window', 'landing', 'intro', 'celebration', 'march', 'tri
 
 const args = process.argv.slice(2);
 const draft = args.includes('--draft');
+const light = args.includes('--light'); // half the frames, at three quarters of the size: a busy machine
 const names = args.filter((a) => !a.startsWith('--'));
 const browser = await launch();
 for (const name of names.length ? names : [...Object.keys(CLIPS), ...['window', 'landing', 'intro', 'celebration', 'march', 'tile', 'cell', 'line'].map((n) => `${n}:today`)]) {
@@ -48,7 +50,7 @@ for (const name of names.length ? names : [...Object.keys(CLIPS), ...['window', 
   const s = sound(c.audio ?? clip);
   const out = `${WORK}/${clip}${mode ? `-${mode}` : ''}${draft ? '-draft' : ''}`;
   const params = { idea: c.idea ?? clip, grid: s.grid, ...c.params, ...(mode === 'today' ? { today: '1' } : {}), ...(c.heatAtBeat ? { heatAt: s.grid[0][0] + (c.heatAtBeat * 60_000) / s.grid[0][1] } : {}) };
-  const r = await record(browser, { url: BASE + c.page, params: Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])), width: c.width, height: c.height, scale: c.scale ?? (PAIR.has(clip) && !draft ? 2 / 3 : 1), phone: c.phone, fps: draft ? 20 : mode === 'today' ? 30 : 60, probe: mode === 'today' ? '0' : MEASURE[clip] ?? '0', ms: s.ms, out: `${out}.video.mp4`, setup: c.setup });
+  const r = await record(browser, { url: BASE + c.page, params: Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])), width: c.width, height: c.height, scale: c.scale ?? (PAIR.has(clip) && !draft ? 2 / 3 : light ? 0.75 : 1), phone: c.phone, fps: draft ? 20 : mode === 'today' || light ? 30 : 60, probe: mode === 'today' ? '0' : MEASURE[clip] ?? '0', ms: s.ms, out: `${out}.video.mp4`, setup: c.setup });
   spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}.video.mp4`, '-i', `${WORK}/audio/${c.audio ?? clip}.wav`, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', `${out}.mp4`], { stdio: 'inherit' });
   console.log(name, r.frames, 'frames', r.fonts.join(', '), r.errors);
 }
