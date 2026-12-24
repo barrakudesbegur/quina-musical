@@ -3797,3 +3797,32 @@ The user: "the suspense effect in the check could be improved, use astra to make
 - **A projector isn't sent the answer until it's out.** It used to get it as the suspense began.
 - **Chosen by ear, blind:** a heart alone, a roll alone, strings with a clock, and a heart with a roll. The last one won every time, then beat the first one in 28 of 28 pairs, most of them moments it wasn't tuned on.
 By: the user, 24 Dec; the sound is Claude's, judged by Astra, and waits for the user's ear. Amends: D660 (the 1.55 s and its three pairs). Lives in: requirements/show-and-music.md › Hold music and the Check's sound; apps/show/engine/src/plan/check-suspense.ts, audio/synth/check-suspense.ts, config.ts (FLOW.check.suspense).
+
+### D674 · The night's first intro has two steps, and each intro its own music · 2026-12-24 · Active
+
+The user: "in the first round to have a 2 steps: intro and quina rules, and 2nd the prizes of the round. we could use diferent songs. and also for each round intro we could have a diferent song".
+- **The Welcome** comes first, on «Començar la nit»: the projector shows only the night's name, and round 1's prizes stay locked on the phones. «Premis de la Quina 1» goes on to round 1's intro, as it was. Enrere goes back a step.
+- **Music by the round's place in the plan,** in `data/repertoires/2026/intro-music.json`, which ships with the media. For now: Mii Channel for the Welcome, Coconut Mall for round 1, Parasail Minigame for the rest, until the user goes through the suggestions.
+- **A second tap** on «Començar la nit» is ignored for a moment: it would unlock the prizes for good.
+By: the user, 24 Dec (the two steps, the music, the three tracks for now); the details are Claude's. Amends: D129, D510, D531. Lives in: requirements/screens.md; requirements/show-and-music.md › Music for each moment; GLOSSARY.md › Welcome.
+
+### D675 · The Shuffle goes down a drain and comes out as the drum · 2026-12-24 · Active; waits for the user's word on the last video
+
+The user: "the shuffle animation is borring. i would like something cooler like the covers move into a vortex and end up makign the drum, instead of the dum fading in from nowhere", and on the first version: "simple start spining without aligning to 3 spyrals", with no cover leaving the vortex, "as if they were flished on a toliet".
+- The covers rise onto a wall and all start to turn at once from where they are, one way and only inwards, faster near the middle. They come out round the edge as the drum, each in its own place in the public drum order. The speeds do the mixing. 5.4 s (it was 8), with a whoosh and a clack of its own.
+By: the user, 24 Dec. Amends: D344. Lives in: packages/ui/ANIMATIONS.md › `shuffle`; packages/rules/shuffle-motion.ts.
+
+### D676 · A song that starts from silence in mid-round lands in 3 to 4.5 s · 2026-12-24 · Active; the sounds wait for the user's ear
+
+The user: "after a failed check, that the music starts from silence, the transition doesnt need to be 9s long, we can save a bit of time on there. and we can make some transitions from silence".
+- With no song leaving in mid-round (a failed Check above all), the next song lands 3 to 4.5 s after the press, whatever the Pace. What was playing leaves with a tape stop, a rewind or a cut, and one of nine starts made of the song or of the room begins at once.
+- A round's first song keeps its long build. No fake-out in a Spin under 4.8 s, and the final-lap fanfare waits for the next Spin.
+- **By ear, blind:** Astra preferred the new starts in 18 of 18 pairs of songs they weren't tuned on.
+By: the user, 24 Dec; the nine starts are Claude's, judged by Astra. Lives in: apps/show/docs/dj-techniques.md; apps/show/engine/src/plan/starts.ts.
+
+### D677 · Every cover on the phone has a tiny picture from the first second · 2026-12-24 · Active
+
+The user, on an iPhone: "many songs in the drum show the placeholder, they shold have very loq quality at first a,d then load higher quality later".
+- One 28 KB image with every cover comes with the page, and each cover shows its square of it until its own file is here. The drum asks only for the cover it will rest on and two on each side; the rest trickle in as before, to spare the venue's network.
+- **The switch under the drum** on iPhones, reported with it: the drum's size now reaches Safari (packages/ui, inherit-lint.test.ts keeps the pattern out).
+By: the user, 24 Dec. Lives in: apps/player/README.md; packages/ui/data/cover-index.ts.
