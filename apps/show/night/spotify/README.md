@@ -15,11 +15,11 @@ Spotify is optional. The Mac app runs the local show independently of Spotify, C
 
 The network, Chrome or the audio tap can fail during the night. Local music takes over at once. With an account connected and «Prepara el so en engegar el show» on, a receiver that had been ready is then prepared again by itself, in silence. It waits 5 s, 15 s, 30 s and then 60 s between attempts, and only tries where the Mac's button works too: the doors, a Pausa, a Break or the end. Each attempt first reads the playback state, so Chrome stays closed while the network is away. The waits start over once the receiver has stayed ready for a minute.
 
-Recovery never plays, resumes or transfers anything. Spotify sees a new device, so the console says what is left to do: choose Quina Musical again in Spotify's device list, then choose Spotify on the console.
+Recovery never plays, resumes or transfers anything. Each console mentions a loss once, calmly, and only where Spotify could play. Being ready again says nothing. Spotify sees a new device, so somebody has to choose Quina Musical again in Spotify's device list, then Spotify on the console. Choosing Spotify first says so.
 
 These stay manual, with their message in So and on the console: a first preparation that fails, a different sound output, a Disconnect, an account without Premium, a refused authorization, a refused audio permission and a missing Chrome. The audio helper marks its own with `manual` instead of `error`. If the show's session has expired, recovery waits for the Mac's next one.
 
-A show that is killed can't close its Chrome, and Chrome stays open without a window. The next receiver closes any Chrome on a `quina-connect-` temporary profile that has lost its parent.
+A show that is killed can't close its Chrome, and Chrome stays open without a window. The next receiver closes it. It must be Google Chrome started headless on a `quina-connect-` profile in the temporary folder, and its parent must be gone.
 
 ## Isolation
 

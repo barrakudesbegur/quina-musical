@@ -22,12 +22,14 @@ const errors: Record<string, string> = {
 const accountErrors = ['account_error', 'authentication_error'];
 const profiles = join(tmpdir(), 'quina-connect-');
 
-// A show that was killed leaves its Chrome behind, silent but running. Ours only: a receiver's temporary profile whose
-// parent is gone (launchd, 1, took it over). A receiver in use still has its show as the parent.
+// A show that was killed leaves its Chrome behind, silent but running. Ours only: started headless exactly as below, on a
+// receiver's temporary profile, and its parent is gone (launchd, 1, took it over). A receiver in use still has its show
+// as the parent. The person's own Chrome is a child of launchd too, so the parent alone says nothing.
 export function leftovers(processes: string, prefix = profiles): { pid: number; profile: string }[] {
   return processes.split('\n').flatMap(line => {
     const [, pid, command] = /^\s*(\d+)\s+1\s+(.*)$/.exec(line) ?? [];
-    const id = /^\w{6}(?= |$)/.exec(command?.split(' --user-data-dir=' + prefix)[1] ?? '')?.[0];
+    if (!command?.startsWith(chrome + ' --headless=new ')) return [];
+    const id = /^\w{6}(?= |$)/.exec(command.split(' --user-data-dir=' + prefix)[1] ?? '')?.[0];
     return pid && id ? [{ pid: Number(pid), profile: prefix + id }] : [];
   });
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FADER_MAX_PERCENT, volumeDb } from '@quina/protocol';
+import { FADER_MAX_PERCENT, SPOTIFY_RECOVERING, volumeDb } from '@quina/protocol';
 import { SpotifyController, jamLink } from '../night/spotify/controller.ts';
 import { SpotifyApi, song } from '../night/spotify/api.ts';
 import { Route } from '../night/spotify/route.ts';
@@ -734,7 +734,7 @@ test('a lost receiver is prepared again by itself, and only a presenter brings S
   assert.equal(route.gain, 0);
   assert.equal(sets.level, -6);
   const lost = view().problem;
-  assert.match(lost, /tornarà a preparar/);
+  assert.equal(lost, SPOTIFY_RECOVERING);
   assert.equal(controller.status().problem, lost);
   assert.equal(controller.status().canPrepare, true, 'the Mac can still do it by hand');
   await after(4.9);
@@ -752,14 +752,15 @@ test('a lost receiver is prepared again by itself, and only a presenter brings S
   assert.equal(view().phase, 'local');
   assert.equal(route.gain, 0);
   assert.equal(sets.level, -6);
-  assert.match(view().problem, /tria «Quina Musical» a Dispositius/);
-  assert.equal(controller.status().problem, '', 'the Mac already says it beside «A punt»');
+  assert.equal(view().problem, '', 'being ready is not a problem');
   await after(30);
-  assert.deepEqual(receiver.sent.filter(action => action !== 'pause'), []);
-  // Spotify only reports a song once somebody has chosen the new device.
-  receiver.onState?.({ ...event('A'), paused: true });
-  assert.equal(view().problem, '');
   assert.equal(view().phase, 'local');
+  // Spotify still has the old device: the presenter hears what to do on choosing Spotify.
+  await act('play');
+  assert.equal(view().problem, 'A Spotify, tria «Quina Musical» a Dispositius.');
+  assert.equal(view().phase, 'local');
+  assert.equal(route.gain, 0);
+  assert.deepEqual(receiver.sent.filter(action => action !== 'pause'), []);
   assert.equal(receiver.opened, 2);
 });
 
@@ -892,7 +893,7 @@ test('the audio helper says which failures need a person', async t => {
   }
 });
 
-test('only a receiver whose show is gone counts as left over', () => {
+test('only a receiver whose show is gone counts as left over, never the person’s own Chrome', () => {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless=new --enable-audio-output';
   const list = [
     `  501     1 ${chrome} --user-data-dir=/tmp/T/quina-connect-Ab12Cd --autoplay-policy=x http://127.0.0.1:1/#k`,
@@ -901,6 +902,10 @@ test('only a receiver whose show is gone counts as left over', () => {
     `  504     1 ${chrome} --user-data-dir=/tmp/T/quina-connect-Ab12Cd/other`,
     `  505     1 ${chrome} --user-data-dir=/elsewhere/quina-connect-Ab12Cd`,
     `  506     1 vim /tmp/T/quina-connect-Ab12Cd`,
+    `  507     1 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir=/tmp/T/quina-connect-Person`,
+    `  508     1 ${chrome} --user-data-dir=/Users/me/quina-connect-Person`,
+    `  509     1 ${chrome} --user-data-dir=/tmp/T/quina-connect-something-else`,
+    `  510     1 sh -c ${chrome} --user-data-dir=/tmp/T/quina-connect-Ab12Cd`,
   ].join('\n');
   assert.deepEqual(leftovers(list, '/tmp/T/quina-connect-'), [{ pid: 501, profile: '/tmp/T/quina-connect-Ab12Cd' }]);
 });

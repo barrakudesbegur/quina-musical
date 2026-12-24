@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ShowDown } from '../ipc.ts';
-import { FADER_MAX_PERCENT, volumeDb, type SpotifyRouteStatus } from '@quina/protocol';
+import { FADER_MAX_PERCENT, SPOTIFY_RECOVERING, volumeDb, type SpotifyRouteStatus } from '@quina/protocol';
 import { IntervalPlayer } from '../../engine/src/audio/interval.ts';
 import { INTERVAL, MIX } from '../../engine/src/config.ts';
 import type { EngineCore } from '../../engine/src/runtime/core.ts';
@@ -77,7 +77,6 @@ export class SpotifyController {
   private readyAt = 0;
   private failures = 0;
   private recovery: { sink: string; at: number; checking?: boolean } | null = null;
-  private returned = false;
 
   constructor(core: EngineCore, binary: string, speaker: () => string | null, api = new SpotifyApi(), route = new ConnectRoute(() => api.session)) {
     this.core = core;
@@ -166,7 +165,6 @@ export class SpotifyController {
   private receiverState(state: ReceiverState | null) {
     if (!this.route.ready || !this.api.connected) return;
     this.receiverPaused = state?.paused === true;
-    if (state?.item) this.returned = false;
     if (!state?.item || state.paused) {
       if (this.phase === 'live' && !this.skipPending) this.nextRead = Date.now();
       return;
@@ -295,7 +293,6 @@ export class SpotifyController {
       if (!signal.aborted) this.local('Spotify triga massa. Sona la música local.', 200);
     }, 3200).unref();
     this.problem = '';
-    this.returned = false;
     try {
       const current = await this.api.request('', signal);
       if (signal.aborted) return;
@@ -527,7 +524,6 @@ export class SpotifyController {
       if (this.recovery) {
         console.log('Spotify receiver ready again');
         this.recovery = null;
-        this.returned = true;
       }
       return;
     }
@@ -541,9 +537,8 @@ export class SpotifyController {
     }, () => { if (due === this.recovery) this.recoverLater(due.sink); });
   }
 
-  // One text for all the attempts, so the consoles show it once.
   private get lostNotice() {
-    return this.recovery && this.automatic ? 'S’ha perdut el receptor de Spotify. Quina el tornarà a preparar tota sola.' : '';
+    return this.recovery && this.automatic ? SPOTIFY_RECOVERING : '';
   }
 
   tick() {
@@ -625,7 +620,6 @@ export class SpotifyController {
       this.track = null;
       this.queue = [];
       this.sink = this.recovery = null;
-      this.returned = false;
     } else if (c.action === 'prepare' && c.device === 'connect' && this.api.connected) {
       if (!this.scope || this.throwing) throw Error('Prepara el so a l’entrada, en una pausa o durant el descans.');
       const sink = this.speaker();
@@ -676,9 +670,7 @@ export class SpotifyController {
     const shared = !this.testing && this.route.ready && this.api.connected && (this.phase === 'live' || this.phase === 'paused');
     return { connected: this.api.connected, testing: this.testing, eligible: !!this.scope, revision: this.revision, phase: this.phase,
       ready: this.api.connected && this.route.ready,
-      problem: this.problem || this.api.problem || this.lostNotice || (this.returned && this.route.ready
-        ? 'Spotify torna a estar a punt. A l’app de Spotify, tria «Quina Musical» a Dispositius. Després tria Spotify a la consola.' : ''),
-      queueProblem: shared ? this.queueProblem : '', track: shared ? this.track : null,
+      problem: this.problem || this.api.problem || this.lostNotice, queueProblem: shared ? this.queueProblem : '', track: shared ? this.track : null,
       context: shared ? this.context : '', changing,
       ...(changing ? { direction: this.steppingBack ? 'previous' : 'next' } : {}),
       queue: shared ? this.queue : [], volume: this.volume, background: this.background,
