@@ -1,7 +1,8 @@
 <!-- The Schedule: when the doors open and the cards go on sale (D150, D152: the phones' Horari starts with it; never
      after the start), when the first round starts (this device's local time), when the last one should end (which sets
-     the rounds' average length, `roundMinutes`), how long Intervals should last, and the planned Throws (D136, about 5 minutes on top of the Interval after some rounds; docs/event.md), which
-     the show's expected end and the Interval's countdown allow for. -->
+     the rounds' average length, `roundMinutes`), how long Intervals should last, and the planned Throws (D136, D192: the
+     length of the break after some rounds), which the show's expected end and the Interval's countdown allow for. Below,
+     when each round should start, by its own expected length (D672). -->
 <script lang="ts">
   import { formatClock } from '../../../packages/rules/time.ts';
   import type { PlanSession } from '../state/plan-session.svelte.ts';
