@@ -2486,6 +2486,8 @@ export class Show {
       hookOverride: chosen,
       phase: PHASES[this.phaseName()],
       spin: this.spin(),
+      // Mid-round with no song leaving: a quick start. A round's first song keeps its long build.
+      quickStart: this.position >= 0 ? { music: this.bed === 'winningSong' ? 'song' : this.holdMusic || this.bed != null ? 'track' : null } : null,
       history: this.history,
       rng: seededRandom(seed),
       // An override that is not a recipe id is ignored, as the planner would ignore it.
@@ -2581,7 +2583,7 @@ export class Show {
     const spinSeed = drumSpinSeed(seed);
     // Whether the drum fakes out (F61): more often the hotter the round, from the private plan seed, so the public spinSeed
     // and the outcome never tell the Phase.
-    const fakeOut = fakeOutOf({ seed, phase: plan.phase });
+    const fakeOut = fakeOutOf({ seed, phase: plan.phase, durationSec: plan.D });
     this.silenceAsked = false;
     this.out.push({ type: 'startTransition', plan, fromHoldMusic: this.holdMusic || this.bed != null, drum: { removeId, targetId: songId, minLaps: 1, seed: spinSeed, fakeOut } });
     this.bed = null;

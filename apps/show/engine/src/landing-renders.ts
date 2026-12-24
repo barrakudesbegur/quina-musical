@@ -19,6 +19,7 @@ import { ANALYSIS_SCHEMA_VERSION, type Analysis } from './analysis.ts';
 import { MOVES } from './config.ts';
 import { renderSuspended } from './offline-render.ts';
 import type { BlendSource, IncomingSong, OutgoingSong, PlanForce } from './plan/planner.ts';
+import { RECIPES } from './plan/recipes.ts';
 import type { RecipeId } from './plan/recipes.ts';
 import type { StemSlices } from './audio/stems.ts';
 import type { ExitName, PhaseName } from '@quina/protocol';
@@ -194,8 +195,12 @@ export async function runCase(c: RenderCase, mode: Mode, graphOptions: GraphOpti
     ],
     preverbs: kit.preverb ? [hook.id] : null,
     vocalPreverbs: kit.vocalPreverb ? [hook.id] : null,
+    lines: kit.vocals ? [[hook.downbeatSec - 2.9, hook.downbeatSec + 4]] : null,
   };
-  const plan = planTransition({ now, A: aSong, B: bSong, phase: PHASES[c.phase], rng: seededRandom(7), recipeOverride: c.recipe, force: c.force ?? null });
+  // A quick start has no A: it stops as Next is pressed.
+  const quick = RECIPES[c.recipe].start != null;
+  if (quick) deckA.stop(now);
+  const plan = planTransition({ now, A: quick ? null : aSong, quickStart: quick ? { music: null } : null, B: bSong, phase: PHASES[c.phase], rng: seededRandom(7), recipeOverride: c.recipe, force: c.force ?? null });
   if ('error' in plan) throw new Error(`${c.label}: no plan (${plan.error})`);
   const deckB = new Deck(graph, { songId: 2, buffer: bufB, analysis: B, trimDb: 0 });
   deckB.fader.gain.value = 0;
@@ -342,6 +347,8 @@ export function renderSet(): RenderCase[] {
   add('D7 gate', 'D7', 'late', { force: { variant: 'gate' } }, true);
   for (const phase of ['mid', 'late', 'final'] as const) add(`D15 ${phase}`, 'D15', phase, { kit: { lanes: true } }, phase === 'late');
   for (const phase of ['mid', 'late', 'final'] as const) add(`D16 ${phase}`, 'D16', phase, { kit: { lanes: true, blend: true, blendVocals: true, vocals: true } }, phase === 'mid', near);
+  // The quick starts, with no song leaving.
+  for (const id of ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9'] as const) add(id, id, id === 'E9' ? 'late' : 'mid', { kit: { vocals: true, preverb: true } }, true);
   for (const phase of ['mid', 'late', 'final'] as const) add(`D19 ${phase}`, 'D19', phase, { kit: { vocals: true } }, phase === 'late');
   for (const variant of ['baby', 'chirp', 'forward'] as const) add(`D19 ${variant}`, 'D19', 'late', { kit: { vocals: true, build: true }, force: { variant } });
   // Late always Teases: the riff bed plays over B's stem Tease (never under a low-passed B).

@@ -23,6 +23,10 @@ export interface SynthParams {
   downlifter: { t0: number; t1: number; peakDb: number };
   /** P4: hand claps (three band-passed noise bursts each), or a stomp when `stomp`. */
   claps: { times: number[]; level: number; stomp?: boolean };
+  /** One-shots worked out once (audio/synth/hands.ts): sticks, a crowd's claps or stomps, a needle; a level for each. */
+  hits: { sound: 'stick' | 'crowdClap' | 'stomp' | 'needle'; times: number[]; levels: number[] };
+  /** An old record's crackle. */
+  vinyl: { t0: number; t1: number; level: number };
 }
 export type SynthName = keyof SynthParams;
 

@@ -2,6 +2,7 @@
 // effects in Node, so a change to a transition can be heard (by a person, or by tools/listen) and measured before it ships.
 //
 //   node apps/show/tools/render-transitions.ts OUT_DIR --count 12 [--seed 1] [--type R8] [--phase mid] [--a 12 --b 40] [--threads 4]
+//   node apps/show/tools/render-transitions.ts OUT_DIR --from fail,win,silence --count 12     starts with no song playing
 //
 // Writes one WAV per transition (from a few seconds before anything changes to a few after the landing) and index.json,
 // which says what each one is and where its moments are, in seconds of its file.
@@ -18,8 +19,10 @@ import { WasmBlendRenderer } from '../engine/src/audio/stretch/wasm-renderer.ts'
 import { withInputs } from '../engine/src/audio/plan-inputs.ts';
 import { AudioGraph } from '../engine/src/audio/graph.ts';
 import { Deck } from '../engine/src/audio/deck.ts';
+import { CHECK_FAIL_TRACK, HoldMusic } from '../engine/src/audio/holdmusic.ts';
+import { WinningLoop, winningMusic } from '../engine/src/audio/celebration.ts';
 import { AudioClock } from '../engine/src/clock.ts';
-import { ENGINE } from '../engine/src/config.ts';
+import { ENGINE, FLOW, HOLD, REPEAT } from '../engine/src/config.ts';
 import type { Analysis, Hook } from '../engine/src/analysis.ts';
 import { bestHook } from '../engine/src/plan/hooks.ts';
 import { eventStart } from '../engine/src/plan/events.ts';
@@ -29,7 +32,9 @@ import { tempoMatch } from '../engine/src/plan/tempo.ts';
 import { seededRandom } from '../engine/src/rng.ts';
 import { apply } from '../engine/src/runtime/effects.ts';
 import { createCore, type EngineCore } from '../engine/src/runtime/core.ts';
+import { songBounds } from '../engine/src/runtime/music.ts';
 import { startTransition } from '../engine/src/runtime/transitions.ts';
+import { repeatSeam } from '../engine/src/plan/repeat.ts';
 import { checkOverride } from '../engine/src/hooks/override.ts';
 import { onBars, readHooks, withHook } from '../engine/src/hooks/slots.ts';
 import type { AuditionAnalysis } from '../engine/src/hooks/song-data.ts';
@@ -40,6 +45,11 @@ const NODE_LIMITER_SEC = 0.008;
 /** What a clip holds: this long before the first thing that changes, and after the landing. */
 const BEFORE_SEC = 4;
 const AFTER_SEC = 7;
+/** What plays at the press when no song does: the fail song, a Line's Celebration (the winning song) or nothing. */
+const STARTS = ['fail', 'win', 'silence'] as const;
+export type StartFrom = (typeof STARTS)[number];
+/** A start's clip: the music before the press. */
+const PRESS_SEC = 5;
 
 export interface Song { id: number; title: string; artist: string; analysis: Analysis; hook: Hook }
 export interface Draw { type: RecipeId | null; phase: PhaseName; pace: number; seed: number; history: readonly PlanSummary[] }
@@ -85,7 +95,7 @@ export class OfflineLab {
   }
 
   /** Everything the show would have ready for this pair by the time Next is pressed. */
-  private async prepare(a: Song, b: Song): Promise<void> {
+  private async prepare(a: Song, b: Song, blend = true): Promise<void> {
     const { core } = this;
     await this.ready;
     await Promise.all([a, b].map(async (s) => {
@@ -95,7 +105,7 @@ export class OfflineLab {
       await core.preverbs.ensureVocals(s.id, s.analysis, (hookId) => core.stems.forHook(s.id, hookId));
     }));
     const match = tempoMatch(a.analysis.tempo.bpm, b.analysis.tempo.bpm);
-    if (match.pairClass !== 'none') {
+    if (blend && match.pairClass !== 'none') {
       await core.blends.prepare({ aSongId: a.id, aBpm: a.analysis.tempo.bpm, aHookId: a.hook.id, bSongId: b.id, hookId: b.hook.id, beatsPerBar: b.analysis.tempo.beatsPerBar, tight: match.pairClass === 'tight' });
     }
   }
@@ -127,6 +137,40 @@ export class OfflineLab {
     } as Parameters<typeof startTransition>[1]);
     const buffer = await ctx.startRendering();
     return { plan, buffer, from: Math.max(0, firstChange(plan) - BEFORE_SEC), to: plan.T + AFTER_SEC };
+  }
+
+  /** A start with no song playing, mid-round: the press comes over the fail song, a Line's Celebration, or nothing. */
+  async renderStart(from: StartFrom, a: Song, b: Song, { type, phase, pace, seed, history }: Draw): Promise<Rendered> {
+    const { core } = this;
+    await this.prepare(a, b, false);
+    const ask = tryRequest(a, b, { asked: type, phase, pace, seed, history }, { startCtx: 0, offset: a.hook.downbeatSec }, PRESS_SEC, {
+      stems: (id) => core.stems.summary(id), signatures: (id) => core.signatures.summary(id), blend: () => null,
+    });
+    const plan = planTransition(withInputs(core, { ...ask, A: null, quickStart: { music: from === 'win' ? 'song' : from === 'fail' ? 'track' : null } }));
+    if ('error' in plan) throw new Error(`${b.title} has no hook that can be played`);
+    const ctx = new OfflineAudioContext(2, Math.ceil((plan.T + AFTER_SEC) * 48000), 48000);
+    const graph = new AudioGraph(ctx, { processingLatencySec: NODE_LIMITER_SEC });
+    graph.samples = core.graph.samples;
+    graph.setVolumes(VOLUME_DEFAULTS, undefined, 0);
+    const holdMusic = new HoldMusic(graph, () => 0, CHECK_FAIL_TRACK);
+    const winningLoop = new WinningLoop(graph);
+    if (from === 'fail') await holdMusic.start({ at: 0.02, levelDb: HOLD.holdMusicLevelDb, fadeSec: 0.05, mood: 'error' });
+    if (from === 'win') {
+      const { buffer } = await core.loader.ensure(a.id);
+      const music = winningMusic(ctx, buffer, a.analysis, a.hook.id, repeatSeam(buffer.duration, songBounds(core, a.id), REPEAT.xfadeSec));
+      if (music) winningLoop.start(music, { at: 0.02, levelDb: FLOW.celebration.winningSongDb, fadeSec: 0.05 });
+    }
+    // The press happens while the music plays, as in the show: what leaves is read and moved from where it is then.
+    void ctx.suspend(PRESS_SEC).then(() => {
+      startTransition({ ...core, ctx, graph, holdMusic, winningLoop, rt: { ...core.rt, current: null } } as unknown as EngineCore, {
+        type: 'startTransition', plan: { ...plan, seed, reqId: null, targetPos: 1 }, fromHoldMusic: from !== 'silence',
+        drum: { removeId: a.id, targetId: b.id, minLaps: 1, seed, fakeOut: null },
+      } as Parameters<typeof startTransition>[1]);
+      return ctx.resume();
+    });
+    await new Promise((done) => setTimeout(done, 50)); // the suspend is asked for on another thread: it must be in before the render starts
+    const buffer = await ctx.startRendering();
+    return { plan, buffer, from: from === 'silence' ? PRESS_SEC - 1 : PRESS_SEC - BEFORE_SEC, to: plan.T + AFTER_SEC };
   }
 
   keep(ids: readonly number[]): void {
@@ -202,7 +246,7 @@ async function renderCopied(lab: OfflineLab, out: string, text: string): Promise
   console.log(JSON.stringify(row, null, 1));
 }
 
-interface Wanted { file?: string; aId: number; bId: number; type: RecipeId | null; phase: PhaseName; seed: number }
+interface Wanted { file?: string; aId: number; bId: number; type: RecipeId | null; phase: PhaseName; seed: number; start?: StartFrom | null }
 
 if (import.meta.main) {
   const { values, positionals: [out] } = parseArgs({ allowPositionals: true, options: {
@@ -215,6 +259,8 @@ if (import.meta.main) {
     'lead-in': { type: 'boolean', default: false },
     /** Mono at 24 kHz. */
     small: { type: 'boolean', default: false },
+    // With no song playing: what plays at the press (fail, win, silence), in turn.
+    from: { type: 'string' },
     // A transition copied in the hook editor: its text, or a file with it.
     take: { type: 'string' },
   } });
@@ -232,6 +278,7 @@ if (import.meta.main) {
   const PHASES: PhaseName[] = ['early', 'mid', 'mid', 'late', 'final'];
   const types = values.type?.split(',').filter((t): t is RecipeId => t in RECIPES) ?? [null];
   const only = values.only?.split(',');
+  const starts = STARTS.filter((x) => values.from?.split(',').includes(x));
   const wanted: (Wanted | null)[] = values.like
     ? (JSON.parse(fs.readFileSync(path.join(values.like, 'index.json'), 'utf8')) as (Wanted & { file: string })[]).filter((w) => !only || only.includes(w.type ?? ''))
     : Array.from({ length: Number(values.count) }, () => null);
@@ -244,28 +291,31 @@ if (import.meta.main) {
       const w: Wanted = same ?? {
         aId: values.a ? Number(values.a) : anyId(), bId: values.b ? Number(values.b) : anyId(), type,
         seed: Math.floor(rng() * 2 ** 32), phase: (values.phase as PhaseName | undefined) ?? PHASES[Math.floor(rng() * PHASES.length)],
+        start: starts.length ? starts[n % starts.length] : null,
       };
       if (w.aId === w.bId) continue;
       const [a, b] = await Promise.all([lab.song(w.aId), lab.song(w.bId)]);
       const matched = tempoMatch(a.analysis.tempo.bpm, b.analysis.tempo.bpm).pairClass !== 'none';
       if (!same && !values.a && (type === 'R8' || type === 'D10' || type === 'D16') && !matched) { lab.keep([]); continue; }
       if (values['lead-in'] && b.hook.leadInSec == null) b.hook = { ...b.hook, leadInSec: suggestedLeadIn(dataDir, b) };
-      const { plan, buffer, from, to } = await lab.render(a, b, { type, phase: w.phase, pace: 14, seed: w.seed, history: same ? [] : history });
+      const draw = { type, phase: w.phase, pace: 14, seed: w.seed, history: same ? [] : history };
+      const { plan, buffer, from, to } = await (w.start ? lab.renderStart(w.start, a, b, draw) : lab.render(a, b, draw));
       if (!same && type && plan.recipe !== type && tries < 24) { lab.keep([]); continue; }
       history = [...history, summarize(plan)].slice(-4);
       const file = same?.file ?? `${String(n + 1).padStart(2, '0')}-${plan.recipe}-${w.aId}-${w.bId}.wav`;
       fs.writeFileSync(path.join(out, file), (values.small ? smallWav : wav)(buffer, from, to));
       const at = (t: number) => Number((t - from).toFixed(2));
       index.push({
-        file, type: plan.recipe, name: plan.recipeName, phase: w.phase, seed: w.seed, a: `${a.title} · ${a.artist}`, b: `${b.title} · ${b.artist}`, aId: w.aId, bId: w.bId,
+        file, type: plan.recipe, name: plan.recipeName, phase: w.phase, seed: w.seed, a: w.start === 'fail' ? 'the fail song' : w.start === 'silence' ? 'nothing' : `${a.title} · ${a.artist}`, b: `${b.title} · ${b.artist}`, aId: w.aId, bId: w.bId,
+        ...(w.start ? { start: w.start, pressed: at(plan.now), pressToLanding: Number((plan.T - plan.now).toFixed(2)), bpm: Math.round(plan.b.bpm) } : {}),
         lands: at(plan.T), aLeaves: at(plan.a?.exitStart ?? plan.exitAt), aGone: at(plan.a?.stopAt ?? plan.T), bHeard: at(plan.entrance?.from ?? plan.b.startCtx), entrance: plan.entrance?.kind ?? null,
         leadIn: b.hook.leadInSec ?? null, gapBeats: plan.gapBeats, landing: plan.landing, impact: plan.impact, layers: plan.layers, tease: plan.teaseStyle, bridgeBars: plan.bridgeBars, cutsLineSec: plan.cutsLineSec ?? null, variant: plan.variant, exit: plan.exit, seconds: at(to),
       });
-      console.log(file, `${a.title} → ${b.title}`, type && plan.recipe !== type ? `(asked ${type})` : '');
+      fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index, null, 1)); // clip by clip: a render that is stopped keeps what it has
+      console.log(file, w.start ? `${w.start} → ${b.title}, ${(plan.T - plan.now).toFixed(2)} s` : `${a.title} → ${b.title}`, type && plan.recipe !== type ? `(asked ${type})` : '');
       lab.keep([]);
       break;
     }
   }
-  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(index, null, 1));
   process.exit(0);
 }

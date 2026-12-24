@@ -18,6 +18,15 @@ export const CRITERIA = {
   effects: 'the effects and the layered sounds help: long enough, in time, not harsh, not covering the music (0: they sound broken or annoying)',
   overall: 'how good it is as a DJ transition at a lively party for all ages',
 } as const;
+/** A start with no song playing (render-transitions.ts --from): nothing to finish, so what plays before must leave on purpose. */
+export const START_CRITERIA: typeof CRITERIA = {
+  ...CRITERIA,
+  finishes: 'what was playing leaves with a deliberate move (a tape stop, a scratch, a hit that cuts it), not a limp fade and not a glitch (8 when nothing was playing)',
+  flow: 'something worth hearing starts at once and carries the room up to the new song: no dead air, no waiting (0: an awkward hole)',
+  intro: 'the way in is exciting and belongs to the new song (0: it starts out of nowhere)',
+  effects: 'the effects and the layered sounds are good ones: in time, not harsh, not cheap, not covering the music (0: they sound broken or annoying)',
+  overall: 'how good it is as a DJ starting the music again at a lively party for all ages',
+};
 type Criterion = keyof typeof CRITERIA;
 const KEYS = Object.keys(CRITERIA) as Criterion[];
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['clips'], properties: { clips: { type: 'array', items: {
@@ -29,6 +38,11 @@ export type Marked = Clip & Record<Criterion, number> & { dir: string; heard: st
 
 export async function mark(dirs: readonly string[]): Promise<Marked[]> {
   const clips = dirs.flatMap((dir) => clipsOf(dir).map((c) => ({ ...c, dir })));
+  const starts = clips.every((c) => c.start);
+  const criteria = starts ? START_CRITERIA : CRITERIA;
+  const what = starts
+    ? 'Each attached clip is a DJ starting the music again: a short comic "you failed" theme, a winner\'s song or nothing at all is playing, the DJ presses the button, and the next song starts and lands.'
+    : 'Each attached clip is one DJ transition: a song is playing, the DJ moves to another, and the new one lands.';
   // Types mixed in every call, so a call's mood doesn't fall on one of them.
   const mixed = clips.map((c, i) => [((i * 7919) % 10007) / 10007, c] as const).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
   const calls = Array.from({ length: Math.ceil(mixed.length / PER_CALL) }, (_, i) => mixed.slice(i * PER_CALL, (i + 1) * PER_CALL));
@@ -37,8 +51,8 @@ export async function mark(dirs: readonly string[]): Promise<Marked[]> {
   const work = calls.values();
   await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     for (const call of work) {
-      const answer = await listen(`Each attached clip is one DJ transition: a song is playing, the DJ moves to another, and the new one lands. Mark each clip ("clip": its place, from 1), listening like a demanding club DJ. First "heard": in one sentence, what happens. Then integers from 0 to 10, using the whole scale (5 is mediocre, 8 is really good, 10 is rare):
-${KEYS.map((k) => `- "${k}": ${CRITERIA[k]}`).join('\n')}
+      const answer = await listen(`${what} Mark each clip ("clip": its place, from 1), listening like a demanding club DJ. First "heard": in one sentence, what happens. Then integers from 0 to 10, using the whole scale (5 is mediocre, 8 is really good, 10 is rare):
+${KEYS.map((k) => `- "${k}": ${criteria[k]}`).join('\n')}
 "worst": the worst thing in it, in a few words, and "worst_at": its second in the clip.`, call.map((c) => path.join(c.dir, c.file)), { schema: SCHEMA, timeoutMs: 600_000 });
       tokens += answer.tokens.input + answer.tokens.output;
       for (const r of (JSON.parse(answer.text) as { clips: (Omit<Marked, keyof Clip | 'dir'> & { clip: number })[] }).clips) {

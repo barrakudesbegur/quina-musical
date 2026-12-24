@@ -24,8 +24,8 @@ test('the fake-out by Phase: 10 % early, 20 % mid, 35 % late, 50 % in the final,
     const n = 20_000;
     for (let i = 0; i < n; i++) {
       const seed = Math.floor(random() * 2 ** 32) >>> 0;
-      const fake = fakeOutOf({ seed, phase });
-      assert.equal(fakeOutOf({ seed, phase }), fake, 'the same answer every time (a restored show draws the same)');
+      const fake = fakeOutOf({ seed, phase, durationSec: 7 });
+      assert.equal(fakeOutOf({ seed, phase, durationSec: 7 }), fake, 'the same answer every time (a restored show draws the same)');
       if (fake === null) continue;
       fakes++;
       if (fake === -1) before++;
@@ -35,11 +35,13 @@ test('the fake-out by Phase: 10 % early, 20 % mid, 35 % late, 50 % in the final,
     assert.ok(Math.abs(rate - want) < 0.012, `${phase}: ${(want * 100).toFixed(0)} % (${(rate * 100).toFixed(1)} %)`);
     assert.ok(Math.abs(before / fakes - 0.5) < 0.03, `${phase}: the decoy before or past the song alike (${(before / fakes).toFixed(3)})`);
   }
+  // A Spin too short for the whole correction (a quick start's) never pretends.
+  for (let seed = 1; seed < 200; seed++) assert.equal(fakeOutOf({ seed, phase: 'final', durationSec: 4.4 }), null);
   // A hotter Phase only adds fake-outs: a seed that fakes out early fakes out in every Phase after, on the same side.
   for (let seed = 1; seed < 2000; seed++) {
     let was: FakeOutSide | null = null;
     for (const phase of PHASE_NAMES) {
-      const fake = fakeOutOf({ seed, phase });
+      const fake = fakeOutOf({ seed, phase, durationSec: 7 });
       if (was !== null) assert.equal(fake, was, `seed ${seed}: still on the same side in ${phase}`);
       was = fake;
     }
@@ -144,7 +146,7 @@ dataTest("the engine draws each Spin's fake-out from its plan seed and Phase, an
         const scheduled = out.flatMap((e) => (e.type === 'emit' && e.message.type === 'transition.scheduled' ? [e.message] : []))[0];
         assert.ok(start && scheduled, `spin ${spinNo}`);
         assert.equal(scheduled.phase, phase);
-        assert.equal(start.drum.fakeOut, fakeOutOf({ seed: start.plan.seed, phase }), 'from the private plan seed and the Phase');
+        assert.equal(start.drum.fakeOut, fakeOutOf({ seed: start.plan.seed, phase, durationSec: start.plan.D }), 'from the private plan seed and the Phase');
         assert.equal(scheduled.fakeOut, start.drum.fakeOut, 'the drum and the public event say the same');
         counts[phase][0]!++;
         if (start.drum.fakeOut !== null) counts[phase][1]!++;

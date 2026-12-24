@@ -22,6 +22,7 @@ import { secureRandom } from '../rng.ts';
 import { loopGrid, type OutgoingMusic } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
 import { quietFilter } from './quiet-filter.ts';
+import { leaveWith, type Leaving } from './leave.ts';
 import type { Handoff } from './interval.ts';
 
 /** Moods come from the folder: hold/ is fail music ('error'), celebration/ is victory music. `intro`: a round's intro
@@ -514,6 +515,17 @@ export class HoldMusic {
     if (t > voice.startAt) this.last.set(voice.mood, voice.track);
   }
 
+  /** A quick start presses over it (audio/leave.ts): it goes at once, with a move. */
+  leave(leaving: Leaving): void {
+    const voice = this.voice;
+    if (!voice || leaving.at <= voice.startAt) return this.stop({ at: leaving.at, fadeSec: leaving.sec }); // not heard yet
+    this.voice = null;
+    this.heard(voice, leaving.at);
+    const posSec = loopPosition(voice.offsetSec, leaving.at - voice.startAt, voice.source.loopStart, voice.source.loopEnd);
+    leaveWith(this.ctx, { source: voice.source, gain: voice.gain.gain, input: voice.lpf, posSec }, leaving);
+    this.disposeAfter(voice, leaving.at + leaving.sec);
+  }
+
   // Leave: the low-pass closes while it fades, so the next song's build comes out of it.
   stop({ at = this.ctx.currentTime, fadeSec = 1.2 }: { at?: number; fadeSec?: number } = {}): void {
     const voice = this.voice;
@@ -527,10 +539,14 @@ export class HoldMusic {
     voice.lpf.frequency.setValueAtTime(voice.lpf.frequency.value, t);
     voice.lpf.frequency.exponentialRampToValueAtTime(250, t + fadeSec);
     voice.source.stop(t + fadeSec + 0.05);
+    this.disposeAfter(voice, t + fadeSec);
+  }
+
+  private disposeAfter(voice: HoldVoice, at: number): void {
     setTimeout(() => {
       quietFilter(voice.lpf, this.ctx.currentTime);
       for (const node of [voice.source, voice.lpf, voice.gain]) node.disconnect();
-    }, (t - this.ctx.currentTime + fadeSec) * 1000 + 300);
+    }, (at - this.ctx.currentTime) * 1000 + 300);
   }
 
   kill(): void {

@@ -177,7 +177,7 @@ export class TransitionLab {
       type: 'startTransition' as const,
       plan: { ...plan, seed, reqId: null, targetPos: 1 },
       fromHoldMusic: false,
-      drum: { removeId: a.id, targetId: b.id, minLaps: 1, seed, fakeOut: fakeOutOf({ seed, phase }) },
+      drum: { removeId: a.id, targetId: b.id, minLaps: 1, seed, fakeOut: fakeOutOf({ seed, phase, durationSec: plan.D }) },
     };
     // The runtime would fade a nearly finished A at the press. The offline clock is still at zero.
     if (!plan.a) deck.fadeOut(0.8, pressAt);

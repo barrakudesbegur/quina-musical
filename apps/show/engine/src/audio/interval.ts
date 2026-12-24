@@ -33,6 +33,7 @@ import {
   type OutgoingMusic,
 } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
+import type { Leaving } from './leave.ts';
 import { quietFilter } from './quiet-filter.ts';
 import type { MusicSet } from '@quina/protocol';
 
@@ -280,6 +281,16 @@ export class IntervalPlayer {
       this.buffers.clear();
       this.decoded.clear();
     } else this.keepDecoded();
+  }
+
+  /** A quick start presses over it (audio/leave.ts): the record is stopped by hand, or cut under the start's hit. */
+  leave({ move, at, sec }: Leaving): void {
+    const source = this.current?.source;
+    if (source && move !== 'cut') {
+      source.playbackRate.setValueAtTime(source.playbackRate.value, at);
+      source.playbackRate.linearRampToValueAtTime(0.05, at + sec);
+    }
+    this.stop({ at, fadeSec: sec });
   }
 
   /** A second request (for example from the watchdog) preserves the original interruption. */

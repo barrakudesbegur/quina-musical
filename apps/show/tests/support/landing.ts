@@ -91,7 +91,7 @@ export function checkLanding(plan: Plan, A: OutgoingSong | null): void {
     assert.ok(plan.b.startCtx >= gapStartOf(plan) - 1e-9 && pickupOf(plan) - plan.b.startCtx >= MOVES.tape.minSec - 1e-9, `${what}: tape start outside the gap`);
     assert.notEqual(plan.teaseStyle, 'lpf', `${what}: a tape start after B itself was heard`);
     assert.notEqual(plan.shape, 'S3');
-  } else assert.ok(!plan.b.powerUp, `${what}: a power-up without the tape landing`);
+  } else if (plan.recipe !== 'E6') assert.ok(!plan.b.powerUp, `${what}: a power-up without the tape landing`);
   // Nothing starts before the Spin.
   for (const e of plan.events) assert.ok(eventStart(e) >= plan.spinStart - 0.03 - 1e-9, `${what}: ${e.kind} ${targetOf(e)} before the Spin`);
   // A produced move, never a bare fade: at least one move that is not just gain (early, a cut on the one after a

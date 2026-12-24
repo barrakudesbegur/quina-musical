@@ -2,6 +2,7 @@
 // noise riser, accelerating snare roll, reverse-cymbal swell, sub impact, heartbeat kick, tape-stop
 // sweep, hand claps and stomps. Levels are relative to music normalized at −14 LUFS; tune by ear.
 import { noiseBuffer } from './clicks.ts';
+import { playHits, playVinyl } from './hands.ts';
 import { FILTER_RING_SEC, quietFilter } from '../quiet-filter.ts';
 import type { SynthName, SynthParams } from '../../plan/recipes.ts';
 
@@ -292,4 +293,6 @@ export const SYNTHS: { [N in SynthName]: SynthVoice<N> } = {
   kicks: (ctx, dest, p) => p.times.forEach((t) => kick(ctx, dest, t, p)),
   claps: (ctx, dest, p) => p.times.forEach((t) => (p.stomp ? stomp : clap)(ctx, dest, t, p)),
   downlifter: (ctx, dest, p) => downlifter(ctx, dest, p),
+  hits: playHits,
+  vinyl: playVinyl,
 };
