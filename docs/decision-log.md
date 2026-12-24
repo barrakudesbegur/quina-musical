@@ -3685,7 +3685,7 @@ Use the red buzzer from the pad for a wrong reveal and Correcte for a right one.
 
 The music falls by 6 dB over 75 ms for a win or failure fanfare, returning over 450 ms after its decoded end. The adjustment is relative to the music, Parlem and their current settings. Muted fanfares leave the music alone. Overlapping cues share one dip through the last end time.
 
-### D660 · Let presenters see the suspense plan · 2026-12-19 · Active
+### D660 · Let presenters see the suspense plan · 2026-12-19 · Amended by D673
 
 Use a 1.55-second buildup with three paired heartbeats before either outcome. Choose one position for a line and up to three for a full card, favouring less-played songs away from the latest draws. Always include a wrong reveal. The tablet marks the planned positions. The projector receives only the timing of the current reveal. The phone receives no reveal plan.
 
@@ -3774,3 +3774,14 @@ The user: "can we have the card form in our page, and skip redsys?", then "using
 - **The card is checked before the order is placed**, so a mistyped number leaves no order waiting.
 - **A card to keep, or one its bank wants to check,** still goes to the bank's own screen and back.
 By: the user, 23 Dec. Amends: D632 («Una altra targeta» is typed here). Lives in: apps/player/ordering (logic/card-frame.ts, pay/typed-card.svelte.ts, components/TypedCardBox.svelte; UX.md § 4.5, § 7.5); comandes ADR 0021.
+
+### D673 · The Check's suspense builds, in time with the music, and lasts longer when more is at stake · 2026-12-24 · Active
+
+The user: "the suspense effect in the check could be improved, use astra to make something that sounds right, and the length doesnt have to be fixed, and have a little bettertransition". The first one chopped the music off, thumped softly three times (nearly all of it below 150 Hz, the first pair still under Parlem) and jumped to the answer. Blind, Astra called it "an accidental gap".
+- **The song before sinks** under it: dark and low in 0.7 s, but still there. At a card's first song the round's own music goes far down over the same time.
+- **A heart beats in its time**, with a chord behind it that doesn't resolve, then a drum roll and a short breath. The answer comes on the beat.
+- **It lasts 1.4 to 5 s:** about 2 s at a card's first song, 3.2 s at a Line's last, 4.2 s at a full card's last, then fitted to the music's beat. Only what the room knows already decides it (how many songs are right, how many it needs, the music), so its length is no hint.
+- **A press still ends it at once.** One in the quarter of a second after it ended by itself does nothing: it was meant to end it, and would have skipped the answer.
+- **A projector isn't sent the answer until it's out.** It used to get it as the suspense began.
+- **Chosen by ear, blind:** a heart alone, a roll alone, strings with a clock, and a heart with a roll. The last one won every time, then beat the first one in 28 of 28 pairs, most of them moments it wasn't tuned on.
+By: the user, 24 Dec; the sound is Claude's, judged by Astra, and waits for the user's ear. Amends: D660 (the 1.55 s and its three pairs). Lives in: requirements/show-and-music.md › Hold music and the Check's sound; apps/show/engine/src/plan/check-suspense.ts, audio/synth/check-suspense.ts, config.ts (FLOW.check.suspense).

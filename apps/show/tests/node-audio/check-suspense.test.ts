@@ -100,11 +100,12 @@ for (const [name, suspense] of [['shortest', SHORT], ['longest', LONG]] as const
     assert.ok(level(0, START - 0.001) < -90);
     const mid = channels.map((c) => above(c, 300));
     const part = (k: number) => db(rmsOf(mid, frame(START + (k * suspense.sec) / 4), frame(START + ((k + 1) * suspense.sec) / 4 - (k === 3 ? BREATH_SEC : 0))));
-    const parts = [1, 2, 3].map(part);
-    console.log(`${name}: ${suspense.sec} s, peak ${peakDb.toFixed(1)} dBFS, above 300 Hz ${[0, 1, 2, 3].map((k) => part(k).toFixed(1)).join(', ')} dB`);
-    assert.ok(parts[1] > parts[0] && parts[2] > parts[1] + 3, `it grows: ${parts.map((x) => x.toFixed(1)).join(', ')} dB`);
-    assert.ok(parts[2] > -32, 'above what a room of people talking hides');
-    assert.ok(level(end - 0.05, end - 0.002) < level(end - 0.3, end - 0.1) - 20, 'a breath');
+    const parts = [0, 1, 2, 3].map(part);
+    const breath = level(end - 0.03, end - 0.002) - level(end - 0.3, end - 0.1);
+    console.log(`${name}: ${suspense.sec} s, peak ${peakDb.toFixed(1)} dBFS, above 300 Hz ${parts.map((x) => x.toFixed(1)).join(', ')} dB a quarter, the breath ${breath.toFixed(0)} dB down`);
+    assert.ok(parts[3] > parts[2] + 1.5 && parts[3] > parts[0] + 3, 'it grows');
+    assert.ok(parts[3] > -32, 'heard over a room of people talking: the first one was 40 to 60 dB under full scale up here');
+    assert.ok(breath < -9, 'a breath');
     assert.ok(level(end + 0.12, end + 1.4) < -90, 'and nothing after it');
   });
 }
