@@ -50,7 +50,7 @@
 
 {#snippet mark(state: RowState, coming: IconName | null = null)}
   <span class="hours__mark">
-    {#if state === 'done'}<Icon name="check" /><span class="visually-hidden">{T.done}: </span>{:else if state === 'now'}{T.now}{:else if coming}<Icon name={coming} />{/if}
+    {#if state === 'done'}<Icon name="check" /><span class="visually-hidden">{`${T.done}: `}</span>{:else if state === 'now'}{T.now}{:else if coming}<Icon name={coming} />{/if}
   </span>
 {/snippet}
 
@@ -62,14 +62,14 @@
       {#if at !== null}
         {#key at}
           <span class="hours__settle" data-anim="time-settle">
-            {#if row.state === 'next'}<span class="hours__about" aria-hidden="true">{T.expected}</span><span class="visually-hidden">{T.expectedLong} </span>{/if}{@render time(at)}
+            {#if row.state === 'next'}<span class="hours__about" aria-hidden="true">{T.expected}</span><span class="visually-hidden">{`${T.expectedLong} `}</span>{/if}{@render time(at)}
           </span>
         {/key}
       {:else}<span class="hours__unknown">{T.unknown}</span>{/if}
     </span>
     <span class="hours__name">{S.roundShort({ number: row.number, kind: row.roundKind }, model.plan)}</span>
     {#if row.endMs !== null}<span class="hours__end">{@render settling((row.won ? T.won : T.ends)(formatClock(row.endMs)))}</span>{/if}
-    {#if row.tookMin !== null}<span class="hours__took"><span class="visually-hidden">{T.took} </span>{T.minutes(row.tookMin)}</span>{/if}
+    {#if row.tookMin !== null}<span class="hours__took"><span class="visually-hidden">{`${T.took} `}</span>{T.minutes(row.tookMin)}</span>{/if}
   </li>
 {/snippet}
 
