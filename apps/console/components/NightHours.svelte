@@ -1,21 +1,24 @@
 <!--
   The guide's «Horari» tab (the user, 24 Dec 2026: "i want that in the console guide it has a tab with the realtime
   schedule"): the night's times at a glance, for a presenter with the microphone in one hand.
-  - On top, whether the night is on time («Anem 20 min tard»), when it will end and when it should, and what Auto does
-    about it, or that a Pace picked by hand switched it off.
-  - Under it, every round with its start, in two columns that the long Descans parts: real times with a ✓ and how long
-    each took, the round going on on a wash with «Ara» and its expected end, and the coming ones with a «~». The short
-    Breaks are the thin lines between them, with how long they took.
-  Every time comes from the state (logic/night-schedule.ts), so it follows the night by itself, through a reload and
-  through the cloud. All of it is information: nothing here is pressed or looks it. A changed time fades in where it is
-  (ANIMATIONS.md › time-settle).
+  - On top, how the night will end against the plan («Acabarem 20 min tard», both clock times) and what Auto does about
+    it, or that a Pace picked by hand switched it off.
+  - Under it, every round with its start and, at the row's end, how far that start is from the plan's, as a speedrun
+    timer shows its splits: «+8 min» on gold, «−3 min» on cyan, «a l'hora» with no colour. The gold is strong where minutes were
+    lost on the way there from the round before, and pale where they weren't, so the column shows where the time goes and
+    where Auto wins it back. The rounds over have a ✓ and their real start, the one going on is on a wash with «Ara» and its expected end,
+    and the coming ones have a «~»; those say nothing while they are on time.
+  - The long Descans is a band across the tab, right after the Desgraciat; the rounds before it and after it are two
+    columns each, read down one and then the other. A short Break marks the round it leads to.
+  Every time comes from the state and the plan (logic/night-schedule.ts), so it follows the night by itself, through a
+  reload and through the cloud. All of it is information: nothing here is pressed or looks it. A changed time fades in
+  where it is (ANIMATIONS.md › time-settle), and no row changes its height as the night moves on.
 -->
 <script lang="ts">
   import Icon from '../../../packages/ui/icons/Icon.svelte';
-  import { clockParts, formatClock } from '../../../packages/rules/time.ts';
-  import type { IconName } from '../../../packages/ui/components/types.ts';
+  import { clockParts, formatClock, formatDrift } from '../../../packages/rules/time.ts';
   import { getConsole } from '../context.ts';
-  import { autoNote, nightColumns, nightEnd, nightRows, steadyMinute, type BreakRow, type RoundRow, type RowState } from '../logic/night-schedule.ts';
+  import { autoNote, nightBlocks, nightEnd, nightRows, shownStarts, type BreakRow, type RoundRow, type StartDelta } from '../logic/night-schedule.ts';
   import { lineParts } from '../logic/night-script.ts';
   import { autoText } from '../script-text.ts';
   import { S } from '../strings.ts';
@@ -23,17 +26,19 @@
   const T = S.hours;
   const model = getConsole();
   const snap = $derived(model.show.state);
-  const columns = $derived(snap ? nightColumns(nightRows(snap, model.plan)) : null);
+  const rows = $derived(snap ? nightRows(snap, model.plan) : []);
+  const blocks = $derived(nightBlocks(rows));
   const end = $derived(snap ? nightEnd(snap) : null);
   const auto = $derived(snap ? autoNote(snap, model.plan) : null);
-
   /** The minutes shown for the starts to come: each stays put until its forecast really moves. */
-  const shown = new Map<number, number>();
-  function start(row: RoundRow): number | null {
-    if (row.startMs === null || row.state !== 'next') return row.startMs;
-    const minute = steadyMinute(row.startMs, shown.get(row.number), model.show.now);
-    shown.set(row.number, minute);
-    return minute;
+  const minutes = new Map<number, number>();
+  const starts = $derived(shownStarts(rows, minutes, model.show.now));
+
+  /** «+8» and « min», which a narrow screen drops. */
+  function deltaText({ way, minutes: m }: StartDelta): { value: string; unit: string } {
+    const text = formatDrift((way === 'early' ? -m : way === 'late' ? m : 0) * 60);
+    const unit = text.endsWith(' min') ? '\u00a0min' : '';
+    return { value: text.slice(0, text.length - unit.length), unit };
   }
 </script>
 
@@ -48,58 +53,59 @@
   {#key text}<span class="hours__settle" data-anim="time-settle">{#each lineParts(text) as bit, i (i)}{#if bit.name}<strong class="script__name">{bit.text}</strong>{:else}{bit.text}{/if}{/each}</span>{/key}
 {/snippet}
 
-{#snippet mark(state: RowState, coming: IconName | null = null)}
-  <span class="hours__mark">
-    {#if state === 'done'}<Icon name="check" /><span class="visually-hidden">{`${T.done}: `}</span>{:else if state === 'now'}{T.now}{:else if coming}<Icon name={coming} />{/if}
-  </span>
+{#snippet deltaMark(delta: StartDelta)}
+  {@const { value, unit } = deltaText(delta)}
+  {#key value}
+    <span class="hours__delta hours__settle" data-anim="time-settle" data-way={delta.way} data-losing={delta.losing || undefined}>
+      <span class="visually-hidden">{T.delta[delta.way](delta.minutes)}</span>
+      <span aria-hidden="true">{value}{#if unit}<span class="hours__unit">{unit}</span>{/if}</span>
+    </span>
+  {/key}
 {/snippet}
 
 {#snippet roundRow(row: RoundRow)}
-  {@const at = start(row)}
-  <li class="hours__row" data-state={row.state} data-round={row.number}>
-    {@render mark(row.state)}
+  {@const start = starts.get(row.number)}
+  {@const under = row.endMs !== null ? (row.won ? T.won : T.ends)(formatClock(row.endMs)) : row.afterBreakNow ? T.breakNow : null}
+  <li class="hours__row" data-state={row.state} data-here={row.state === 'now' || row.afterBreakNow || undefined} data-round={row.number}>
+    <span class="hours__mark">
+      {#if row.state === 'done'}<Icon name="check" /><span class="visually-hidden">{`${T.done}: `}</span>{:else if row.state === 'now'}{T.now}{:else if row.afterBreakNow}<Icon name="cup" />{/if}
+    </span>
     <span class="hours__time">
-      {#if at !== null}
-        {#key at}
+      {#if start}
+        {#key start.atMs}
           <span class="hours__settle" data-anim="time-settle">
-            {#if row.state === 'next'}<span class="hours__about" aria-hidden="true">{T.expected}</span><span class="visually-hidden">{`${T.expectedLong} `}</span>{/if}{@render time(at)}
+            {#if row.state === 'next'}<span class="hours__about" aria-hidden="true">{T.expected}</span><span class="visually-hidden">{`${T.expectedLong} `}</span>{/if}{@render time(start.atMs)}
           </span>
         {/key}
       {:else}<span class="hours__unknown">{T.unknown}</span>{/if}
     </span>
     <span class="hours__name">{S.roundShort({ number: row.number, kind: row.roundKind }, model.plan)}</span>
-    {#if row.endMs !== null}<span class="hours__end">{@render settling((row.won ? T.won : T.ends)(formatClock(row.endMs)))}</span>{/if}
-    {#if row.tookMin !== null}<span class="hours__took"><span class="visually-hidden">{`${T.took} `}</span>{T.minutes(row.tookMin)}</span>{/if}
+    {#if under}<span class="hours__under">{@render settling(under)}</span>{/if}
+    {#if start?.delta}{@render deltaMark(start.delta)}{/if}
   </li>
 {/snippet}
 
-{#snippet breakRow(row: BreakRow)}
-  {#if row.long || row.state === 'now'}
-    <li class="hours__row hours__row--break" data-state={row.state} data-break={row.afterRound}>
-      {@render mark(row.state, 'cup')}
-      <span class="hours__name">{T.break}</span>
-      {#if row.minutes !== null}<span class="hours__took">{T.minutes(row.minutes)}</span>{/if}
-    </li>
-  {:else}
-    <li class="hours__gap" data-state={row.state} data-break={row.afterRound}>
-      <span class="visually-hidden">{T.break}</span>
-      {#if row.minutes !== null}<Icon name="cup" /><span>{T.minutes(row.minutes)}</span>{/if}
-    </li>
-  {/if}
+{#snippet longBreak(row: BreakRow)}
+  <p class="hours__break" data-state={row.state} data-break={row.afterRound}>
+    {#if row.state === 'now'}<span class="hours__here">{T.now}</span>{:else}<Icon name={row.state === 'done' ? 'check' : 'cup'} />{/if}
+    <span>{T.break}</span>
+    {#if row.minutes !== null}<span>{T.minutes(row.minutes)}</span>{/if}
+  </p>
 {/snippet}
 
-{#if snap && end && columns}
+{#if snap && end}
+  {@const side = end.over ? 'over' : 'coming'}
   <div class="hours" data-testid="script-hours">
     <section class="hours__now" data-tone={end.target?.drift.tone ?? 'none'} aria-label={S.header.drift}>
       {#if end.target}<p class="hours__drift" data-testid="hours-drift">{@render settling((end.over ? T.ended : T.drift)[end.target.drift.way](end.target.drift.minutes))}</p>{/if}
       <dl class="hours__ends">
         <div>
-          <dt>{end.over ? T.end.over : T.end.coming}</dt>
+          <dt>{(end.target ? T.end : T.endAlone)[side]}</dt>
           <dd>{#key formatClock(end.endMs)}<span class="hours__settle" data-anim="time-settle">{@render time(end.endMs)}</span>{/key}</dd>
         </div>
         {#if end.target}
           <div>
-            <dt>{end.over ? T.target.over : T.target.coming}</dt>
+            <dt>{T.target}</dt>
             <dd>{@render time(end.target.endMs)}</dd>
           </div>
         {/if}
@@ -112,14 +118,19 @@
         <p class="hours__auto">{T.noStart}</p>
       {/if}
     </section>
-    <div class="hours__columns">
-      {#each columns as rows, c (c)}
-        {#if rows.length}
-          <ol class="hours__list" aria-label={c ? T.secondHalf : T.firstHalf}>
-            {#each rows as row (row.kind === 'round' ? `r${row.number}` : `b${row.afterRound}`)}
-              {#if row.kind === 'round'}{@render roundRow(row)}{:else}{@render breakRow(row)}{/if}
+    <div class="hours__night">
+      {#each blocks as block (block.kind === 'break' ? `b${block.row.afterRound}` : `r${block.columns[0][0]?.number}`)}
+        {#if block.kind === 'break'}{@render longBreak(block.row)}
+        {:else}
+          <div class="hours__columns">
+            {#each block.columns as column, c (c)}
+              {#if column.length}
+                <ol class="hours__list">
+                  {#each column as row (row.number)}{@render roundRow(row)}{/each}
+                </ol>
+              {/if}
             {/each}
-          </ol>
+          </div>
         {/if}
       {/each}
     </div>
@@ -130,9 +141,13 @@
 
 <style>
   @layer app {
-  /* Read at arm's length: the times the biggest, the short Breaks' lengths the smallest (1rem). Everything fits the tablet's panel; where it scrolls
-     (a phone), its end keeps clear of the panel's edge. */
+  /* Read at arm's length: the times the biggest. Everything fits the tablet's panel; where it scrolls (a phone), its end
+     keeps clear of the panel's edge. */
   .hours {
+    --hours-row: 4rem;
+    --hours-pad: var(--space-3);
+    --hours-cell: 6rem;
+    --hours-line: var(--line-width-thin) dashed var(--color-track);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -147,16 +162,21 @@
     font-size: 1.375rem;
   }
 
-  .hours__period {
+  .hours__period,
+  .hours__unit {
     font-size: 0.68em;
     font-weight: 800;
+  }
+
+  .hours__unit {
+    font-size: 0.8em;
   }
 
   .hours__settle {
     animation: fade-in var(--dur-time-settle) var(--ease-out);
   }
 
-  /* ---- are we on time? A flat wash, its colour the header's Drift chip's; the words say it too ---- */
+  /* ---- how will it end? A flat wash, its colour the header's Drift chip's; the words say it too ---- */
   .hours__now {
     --hours-wash: var(--color-track);
     display: grid;
@@ -190,7 +210,6 @@
 
   .hours__ends {
     display: grid;
-    gap: 0 var(--space-3);
     margin: 0;
     font-size: 1.25rem;
   }
@@ -211,6 +230,17 @@
     white-space: nowrap;
   }
 
+  /* With no plan's end to compare with, its own end says it all, big */
+  .hours__now[data-tone='none'] .hours__ends {
+    font-size: 1.75rem;
+    font-weight: 900;
+  }
+
+  .hours__now[data-tone='none'] .hours__ends > div {
+    justify-content: start;
+    grid-template-columns: auto auto;
+  }
+
   .hours__auto {
     grid-column: 1 / -1;
     margin: 0;
@@ -218,34 +248,54 @@
     text-wrap: pretty;
   }
 
-  /* ---- the rounds: the start first, as in any timetable, then the name; at the end, how long ---- */
-  .hours__columns {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4) var(--space-5);
-  }
-
-  .hours__list {
-    display: grid;
-    grid-template-columns: 3.25rem max-content minmax(0, 1fr) auto;
-    align-content: start;
-    column-gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  /* ---- the rounds: the start first, as in any timetable, then the name; at the end, how far from the plan ---- */
+  .hours__night {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
     font-size: 1.625rem;
     font-weight: 900;
     font-variant-numeric: tabular-nums;
   }
 
+  .hours__columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-5);
+  }
+
+  .hours__list {
+    display: grid;
+    grid-template-columns: 3.25rem max-content minmax(0, 1fr) var(--hours-cell);
+    grid-auto-rows: var(--hours-row);
+    column-gap: var(--space-2);
+    overflow: clip;
+    margin: 0;
+    padding: 0;
+    border-radius: var(--radius-md);
+    list-style: none;
+  }
+
   .hours__row {
+    position: relative;
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
+    align-content: center;
     align-items: center;
-    min-height: 3rem;
-    padding-inline: var(--space-3);
+    padding-inline: var(--hours-pad);
     border-radius: var(--radius-md);
+  }
+
+  /* The line between two rounds: a short Break. It stops at the cells, which are one strip */
+  .hours__row:not(:first-child, [data-here], [data-here] + *) {
+    border-block-start: var(--hours-line);
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+
+  .hours__row:not(:first-child, [data-here], [data-here] + *) > .hours__delta {
+    inset-block-start: calc(-1 * var(--line-width-thin));
   }
 
   /* Over: quieter, so the eye goes to what goes on and what comes */
@@ -253,20 +303,15 @@
     color: var(--color-text-muted);
   }
 
-  .hours__row[data-state='now'] {
+  /* Where the night is: the round going on, or the one its short Break leads to */
+  .hours__row[data-here] {
     background: color-mix(in srgb, var(--color-gold) 38%, var(--color-surface));
   }
 
-  .hours__row--break {
-    margin-block-end: var(--space-2);
-
-    &:not(:first-child) {
-      margin-block-start: var(--space-1);
-    }
-  }
-
-  .hours__row--break:not([data-state='now']) {
-    background: color-mix(in srgb, var(--color-cyan) 24%, var(--color-surface));
+  /* Its cell goes on in the column's strip */
+  .hours__row[data-here]:has(.hours__delta:not([data-way='onTime'])) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
   }
 
   .hours__mark {
@@ -280,7 +325,7 @@
   }
 
   .hours__time {
-    min-width: 7.75rem;
+    min-width: 8.5rem;
     font-size: 1.875rem;
     text-align: end;
     white-space: nowrap;
@@ -296,113 +341,112 @@
     white-space: nowrap;
   }
 
-  .hours__row[data-state='now']:has(.hours__end) {
-    align-content: center;
-    min-height: 4rem;
-
-    > :is(.hours__mark, .hours__time) {
-      grid-row: 1 / 3;
-    }
-  }
-
   .hours__unknown {
     color: var(--color-text-muted);
   }
 
-  .hours__row--break > .hours__name {
-    grid-column: 2 / 4;
-    padding-inline-start: 0;
-
-    &:last-child {
-      grid-column-end: -1;
-    }
+  .hours__row:has(.hours__under) > :is(.hours__mark, .hours__time) {
+    grid-row: 1 / 3;
   }
 
-  /* The round going on: when it should end, under its name */
-  .hours__end {
-    grid-column: 3 / -1;
+  /* Under the name: when the round going on should end, or that its Break is on */
+  .hours__under {
+    grid-row: 2;
+    grid-column: 3;
     padding-inline-start: var(--space-1);
     font-size: 1.125rem;
     font-weight: 800;
-  }
-
-  .hours__took {
-    font-size: 1.25rem;
-    font-weight: 800;
-    text-align: end;
     white-space: nowrap;
   }
 
-  .hours__row--break > .hours__took {
-    font-size: inherit;
-    font-weight: inherit;
+  /* How far from the plan: a table's column of cells, the row's whole height and one under the other, so it never looks
+     like a button and the eye runs down it */
+  .hours__delta {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-content: center;
+    width: var(--hours-cell);
+    color: var(--color-text);
+    font-size: 1.5rem;
+    white-space: nowrap;
   }
 
-  /* A short Break: the thin line between two rounds, and how long it took */
-  .hours__gap {
-    display: flex;
-    grid-column: 2 / -1;
-    align-items: center;
-    gap: var(--space-1);
-    min-height: 1.375rem;
-    padding-inline-end: var(--space-3);
-    color: var(--color-text-muted);
-    font-size: 1rem;
+  .hours__delta[data-way='onTime'] {
+    color: inherit;
+    font-size: 1.25rem;
     font-weight: 800;
-    line-height: 1;
   }
 
-  .hours__gap::before {
-    content: '';
-    flex: 1;
-    margin-inline-end: var(--space-1);
-    border-block-start: var(--line-width-thin) dashed var(--color-track);
+  /* Strong where minutes were lost on the way there, pale where they weren't */
+  .hours__delta[data-way='late'] {
+    background: color-mix(in srgb, var(--color-gold) 30%, var(--color-surface));
   }
 
-  .hours__gap :global(svg) {
-    width: 1.125rem;
-    height: 1.125rem;
+  .hours__delta[data-way='late'][data-losing] {
+    background: var(--color-gold);
+    color: var(--color-ink);
   }
 
-  /* With no plan's end to compare with, its own end says it all, big */
-  .hours__now[data-tone='none'] .hours__ends {
-    font-size: 1.75rem;
-    font-weight: 900;
+  .hours__delta[data-way='early'] {
+    background: color-mix(in srgb, var(--color-cyan) 45%, var(--color-surface));
   }
 
-  .hours__now[data-tone='none'] .hours__ends > div {
-    justify-content: start;
-    grid-template-columns: auto auto;
+  /* ---- the long Descans, across both columns ---- */
+  .hours__break {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 3.25rem;
+    margin: 0;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-cyan) 24%, var(--color-surface));
+  }
+
+  .hours__break[data-state='done'] {
+    color: var(--color-text-muted);
+  }
+
+  .hours__break[data-state='now'] {
+    background: color-mix(in srgb, var(--color-gold) 38%, var(--color-surface));
+  }
+
+  .hours__break :global(svg) {
+    width: 1.625rem;
+    height: 1.625rem;
+  }
+
+  .hours__here {
+    font-size: 1.25rem;
   }
 
   /* A lower screen (the browser's bars): everything a step tighter, so it still fits */
   @media (max-height: 48rem) {
-    .hours,
-    .hours__columns {
-      gap: var(--space-3) var(--space-5);
+    .hours {
+      --hours-row: 3.375rem;
+      gap: var(--space-3);
+    }
+
+    .hours__night {
+      gap: var(--space-2);
     }
 
     .hours__drift {
       font-size: 2.125rem;
     }
 
-    .hours__row {
-      min-height: 2.5rem;
-    }
-
-    .hours__row[data-state='now']:has(.hours__end) {
-      min-height: 3.5rem;
-    }
-
-    .hours__gap {
-      min-height: 1.125rem;
+    .hours__break {
+      min-height: 2.75rem;
     }
   }
 
   /* The tablet upright: two columns still, a step smaller */
   @container hours (width < 58rem) {
-    .hours__list {
-      grid-template-columns: 2.75rem max-content minmax(0, 1fr) auto;
+    .hours__night {
+      --hours-pad: var(--space-2);
+      --hours-cell: 3.5rem;
       font-size: 1.25rem;
     }
 
@@ -410,32 +454,43 @@
       column-gap: var(--space-3);
     }
 
-    .hours__row {
-      padding-inline: var(--space-2);
+    .hours__list {
+      grid-template-columns: 2.75rem max-content minmax(0, 1fr) var(--hours-cell);
+      column-gap: 6px;
     }
 
     .hours__time {
-      min-width: 6rem;
+      min-width: 6.5rem;
       font-size: 1.4375rem;
     }
 
     .hours__mark,
-    .hours__took {
+    .hours__here,
+    .hours__delta[data-way='onTime'] {
       font-size: 1.0625rem;
     }
 
+    .hours__delta {
+      font-size: 1.1875rem;
+      line-height: 1.05;
+      text-align: center;
+      white-space: normal;
+    }
+
+    .hours__delta .hours__unit {
+      display: none;
+    }
+
     /* No room under the name: under the start and the name */
-    .hours__row[data-state='now']:has(.hours__end) > .hours__time {
+    .hours__row:has(.hours__under) > .hours__time {
       grid-row: 1;
     }
 
-    .hours__end {
-      grid-column: 2 / -1;
+    .hours__under {
+      grid-column: 2 / 4;
+      padding-inline-end: var(--space-1);
+      font-size: 1.0625rem;
       text-align: end;
-    }
-
-    .hours__gap {
-      padding-inline-end: var(--space-2);
     }
   }
 
@@ -463,17 +518,38 @@
     }
 
     .hours__auto,
-    .hours__list {
+    .hours__night {
       font-size: 1.125rem;
     }
 
+    .hours__night {
+      --hours-cell: 3rem;
+    }
+
+    /* The columns are one list here: the line and the strip of cells go on from one to the other */
+    .hours__columns {
+      overflow: clip;
+      border-radius: var(--radius-md);
+    }
+
     .hours__list {
-      grid-template-columns: 2.5rem max-content minmax(0, 1fr) auto;
-      column-gap: 6px;
+      grid-template-columns: 2.375rem max-content minmax(0, 1fr) var(--hours-cell);
+      column-gap: 4px;
+      border-radius: 0;
     }
 
     .hours__time {
-      min-width: 5.75rem;
+      min-width: 5.875rem;
+      font-size: 1.3125rem;
+    }
+
+    .hours__list + .hours__list > .hours__row:first-child:not([data-here]) {
+      border-block-start: var(--hours-line);
+      border-radius: 0;
+
+      > .hours__delta {
+        inset-block-start: calc(-1 * var(--line-width-thin));
+      }
     }
   }
   }
