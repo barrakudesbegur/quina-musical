@@ -279,12 +279,18 @@ export function runNight({ seed, rounds = 12, cardsInPlay = '1-200,400-499', tic
       if (stop()) return true;
     }
     return false;
-  };  // The presenter-paced Check (D107): a press about every snippet, as the presenter names each song, then the cue.
+  };
+  // The presenter-paced Check (D107): a press about every snippet, as the presenter names each song, then the cue. A
+  // suspense is let to run out, and its answer to be heard.
   const pressThrough = (claimId: string) => {
     for (let n = 0; n < 20; n++) {
       const check = show.check;
       if (!check || check.info.claimId !== claimId || check.info.cue != null) return;
       run(between(2.4, 3.6));
+      if (show.check?.buildup) {
+        run(10, () => !show.check?.buildup);
+        run(between(0.6, 1.2));
+      }
       send('checkNext', { claimId, step: check.info.revealed.length });
     }
   };

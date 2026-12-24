@@ -19,7 +19,6 @@
   Hooks for the end-to-end tests: data-testid="check-board" with data-stage, data-revealed and data-cue.
 -->
 <script lang="ts">
-  import { CHECK_SUSPENSE_MS } from '@quina/protocol';
   import { getConsole } from '../context.ts';
   import {
     batchWinners,
@@ -77,7 +76,7 @@
   const last = $derived(check?.revealed.at(-1));
   const nowMs = $derived(snap?.pause?.sinceMs ?? model.show.now);
   const resolving = $derived(!!last && !!check && !check.cue && last.atMs >= check.startAtMs && nowMs < last.atMs + last.durationMs);
-  const heartbeat = $derived(resolving && last?.durationMs === CHECK_SUSPENSE_MS);
+  const heartbeat = $derived(resolving && last?.suspense !== undefined);
   const visible = $derived(preview || !!check?.cue || !!check?.reviewing || (phase?.stage === 'cue' && !resolving));
   const next = $derived(check && !resolving ? nextReveal(check, claim, visible) : null);
   const isDefault = $derived(model.defaultAction?.control === 'check');

@@ -225,7 +225,7 @@ test("the last card's pass shows its plaque («Línia correcta!», D383) before 
   h.send('claim', { cardId: card.id });
   for (let k = 0; k < 4; k++) {
     h.send('checkNext', { claimId: 'cl-1', step: k });
-    h.advance(2);
+    h.answer();
   }
   const cue = h.send('checkNext', { claimId: 'cl-1', step: 4 });
   assert.deepEqual([h.show.scene, h.show.check?.info.cue, h.show.snapshot().check?.cue], ['check', 'pass', 'pass'], 'its plaque on screen');
@@ -241,7 +241,7 @@ test("the last card's pass shows its plaque («Línia correcta!», D383) before 
   g.send('claim', { cardId: card.id });
   for (let k = 0; k <= 4; k++) {
     g.send('checkNext', { claimId: 'cl-1', step: k });
-    if (g.show.check?.buildup) g.advance(2);
+    g.answer();
   }
   g.advance(0.5);
   g.send('claim', { cardId: loser.id });

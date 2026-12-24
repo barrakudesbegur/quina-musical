@@ -2,7 +2,7 @@
 // here instead of keeping their own constants; tests may pass overrides where a function takes `config`.
 // (Recipe-internal shapes, such as riser frequencies, still live next to each recipe in plan/recipes.ts.)
 // The numbers the remotes share (Pace limits and presets, sound names) come from @quina/protocol.
-import { CHECK_SUSPENSE_MS, BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, ROUND_ALLOWANCES_SEC, ROUND_SONGS, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
+import { BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, ROUND_ALLOWANCES_SEC, ROUND_SONGS, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
 import type { PhaseName, RoundKind, StingerName, ThrowSong } from '@quina/protocol';
 
 export type { PhaseName } from '@quina/protocol';
@@ -956,7 +956,27 @@ export const FLOW = Object.freeze({
     /** A press's reveal sounds this far ahead, so the sound and every screen meet (ADR 0002). */
     revealLeadSec: 0.08,
     flashSec: 0.08,
-    tensionSec: CHECK_SUSPENSE_MS / 1000,
+    /** The suspense before some answers (plan/check-suspense.ts, audio/synth/check-suspense.ts). */
+    suspense: Object.freeze({
+      /** Its length aims for this at the first song of any card, growing to the others at a Line's last song and a full
+       * card's; then it fits the music's pulse (so 1.4 to 5 s). The more songs a card has got right, the more it's worth. */
+      firstSec: 2,
+      lastLineSec: 3.2,
+      lastCardSec: 4.2,
+      /** The heart's fastest pulse: the music's beat, halved or doubled into this range; with no music, `freePulseSec`. */
+      pulseSec: [0.36, 0.72] as const,
+      freePulseSec: 0.5,
+      /** The song it comes out of goes under water over this long: a low-pass at `sinkHz`, at `sinkDb` or Parlem's level
+       * if lower. The round's own music, at a card's first song, goes far down over the same. */
+      sinkSec: 0.7,
+      sinkDb: -10,
+      sinkHz: 420,
+      /** Resumed halfway by Pausa's end, it comes in over this long. */
+      lateFadeSec: 0.1,
+      /** A press this soon after the answer came by itself was meant to end the suspense: nobody reacts faster. It does
+       * nothing, instead of skipping the answer nobody has heard. */
+      latePressSec: 0.25,
+    }),
     /** A ✓ reveal's pace (an automatic reveal comes this long, plus `gapSec`, after it; the screens' "playing" mark).
      * Its sound runs on: the landed song from its hook's pickup until the next reveal, a step back or the cue. */
     stepSec: 2.5,

@@ -186,10 +186,22 @@ test('presenters see the plan and both screens wait for the same heartbeat befor
         await expect(active).not.toHaveAttribute('data-mark', /ok|bad/);
         const cell = await active.elementHandle();
         if (tablet) await expect(page.locator('[data-anim="check-pace"]').first()).toContainText(/Resol ara/i);
-        await page.clock.runFor(1300);
+        // The badge pulses for as long as this suspense lasts, on the heartbeats the show sent.
+        const pulse = await active.locator('.card-cell__badge').evaluate((badge) => badge.getAnimations().flatMap((a) => (a.effect instanceof KeyframeEffect
+          ? [{ ms: a.effect.getTiming().duration, beats: a.effect.getKeyframes().filter((k) => k.scale === '1.26').map((k) => Math.round(k.computedOffset * 2000) - 55) }] : [])));
+        expect(pulse).toContainEqual({ ms: 2000, beats: [0, 800, 1200, 1600] });
+        await page.clock.runFor(1900);
+        if (!tablet) {
+          // The show hasn't said how it ended: the room's page can't know, however long it waits.
+          await expect(active).toHaveCount(1);
+          await expect(active).not.toHaveAttribute('data-mark', /ok|bad/);
+          await go(mark === 'ok' ? 'checkValid' : 'checkFailed');
+          await expect(page.locator(`[data-mark="${mark}"]`).first()).toBeVisible();
+          continue;
+        }
         await expect(active).toHaveCount(0);
         expect(await cell?.getAttribute('data-mark')).toBe(mark);
-        if (tablet) await expect(page.locator('[data-anim="check-pace"]').first()).toContainText(mark === 'ok' ? /Celebrem/i : /Fallada/i);
+        await expect(page.locator('[data-anim="check-pace"]').first()).toContainText(mark === 'ok' ? /Celebrem/i : /Fallada/i);
       }
     }
   } finally {

@@ -286,6 +286,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         nowMs: host.nowMs,
         toEpochMs: (t) => host.clock.ctxToEpochMs(t),
         analysis: (id) => loader.get(id)?.analysis ?? null,
+        checkBeat: (now) => core.checkPlayer.beat(now),
         celebrationBeat: (kind, now) => {
           const voice = kind === 'winningSong' ? core.winningLoop.voice : core.holdMusic.voice;
           return voice ? loopBeat(voice, now, kind) : null;

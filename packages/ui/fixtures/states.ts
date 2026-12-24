@@ -5,7 +5,6 @@
 import {
   AUTO_SOUNDS_DEFAULT,
   VOLUME_DEFAULTS,
-  CHECK_SUSPENSE_MS,
   announceDefault,
   PROTOCOL_VERSION,
   STANDING_LIST_MAX,
@@ -282,6 +281,9 @@ export function cardFinding(cardId: number, kind: WinKind, landed: ReadonlySet<n
 /** A revealed song's sound, as the engine plays it (stepSound): its snippet, the broken record or the knock. */
 const revealMs = (song: { landed: boolean }, kind: WinKind): number => (song.landed ? PACED.snippetMs : kind === 'standing' ? PACED.stillMs : PACED.missMs);
 
+/** A suspense over music at 150 beats a minute, as plan/check-suspense.ts times it. */
+const SUSPENSE = { durationMs: 2000, heartbeatsMs: [0, 800, 1200, 1600] };
+
 /** One Claim of a Check fixture. */
 interface PacedSpec {
   claimId: string;
@@ -290,6 +292,8 @@ interface PacedSpec {
   atMs: number;
   /** Zero-based presenter hints. An active heartbeat delays the verdict. */
   suspenseIndices?: number[];
+  /** The last revealed song's suspense still holds its answer back. */
+  heartbeat?: true;
   /** How many of its songs are revealed (on screen), else it isn't on screen. */
   revealed?: number;
   /** When the last revealed song's sound started; the earlier ones a press apart before it. */
@@ -314,8 +318,9 @@ function pacedClaim(spec: PacedSpec, round: number, landed: ReadonlySet<number>,
   const revealed: CheckStep[] = [];
   let at = spec.lastAtMs ?? spec.atMs;
   for (let i = shown.length - 1; i >= 0; i--) {
-    const durationMs = spec.suspenseIndices?.includes(i) ? CHECK_SUSPENSE_MS : revealMs(shown[i], spec.kind);
-    revealed.unshift({ songId: shown[i].songId, landed: shown[i].landed, atMs: at, durationMs });
+    const durationMs = spec.suspenseIndices?.includes(i) ? SUSPENSE.durationMs : revealMs(shown[i], spec.kind);
+    const beating = spec.heartbeat && i === shown.length - 1;
+    revealed.unshift({ songId: shown[i].songId, landed: shown[i].landed, atMs: at, durationMs, ...(beating && { suspense: { heartbeatsMs: SUSPENSE.heartbeatsMs, answered: false } }) });
     if (i > 0) at -= PACED.pressGapMs + revealMs(shown[i - 1], spec.kind);
   }
   const cue = spec.cue ?? null;
@@ -983,10 +988,10 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   }),
   /** The same buildup precedes the last answer, right or wrong. */
   checkHeartbeat: (now) => ({
-    state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 250 }], FIXTURE_LANDED),
+    state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 250, heartbeat: true }], FIXTURE_LANDED),
   }),
   checkHeartbeatPass: (now) => ({
-    state: pacedCheck(lineState(now), [{ ...CARD_123, suspenseIndices: [3], atMs: now - 16000, revealed: 4, lastAtMs: now - 250 }], FIXTURE_LANDED_LINE),
+    state: pacedCheck(lineState(now), [{ ...CARD_123, suspenseIndices: [3], atMs: now - 16000, revealed: 4, lastAtMs: now - 250, heartbeat: true }], FIXTURE_LANDED_LINE),
   }),
   /** #57 at its cue: «Elefants», the 4th, didn't sound, so the next press is «Fallada» (the fail moment). */
   checkFailed: (now) => ({ state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 2100 }], FIXTURE_LANDED) }),

@@ -416,6 +416,14 @@ export interface ClaimInfo {
   cueNext: boolean;
 }
 
+/** Its length and its beats come from what the room knows already, never from the answer. */
+export interface CheckSuspense {
+  /** When its heart beats, in ms from the step's `atMs`: the screens pulse with it. */
+  heartbeatsMs: number[];
+  /** The answer is out (just ahead of its sound). Until then a projector isn't told it (projector.ts publicStep). */
+  answered: boolean;
+}
+
 /** One revealed song of a Check: its song from the hook on (✓), or the same broken after ~2 s (✗, D319). `durationMs` paces the reveal; the song plays on until the next reveal or the cue (D314). */
 export interface CheckStep {
   songId: number;
@@ -423,6 +431,8 @@ export interface CheckStep {
   /** When its sound starts, set just ahead of the press so sound and screens meet (ADR 0002). */
   atMs: number;
   durationMs: number;
+  /** A suspense holds the answer back for `durationMs` (or until a press, which leaves none). */
+  suspense?: CheckSuspense;
 }
 
 /**

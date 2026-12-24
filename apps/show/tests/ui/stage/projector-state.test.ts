@@ -102,6 +102,17 @@ test('the console alone sees the planned suspense positions', () => {
   assert.equal(JSON.stringify(redacted).includes('suspenseIndices'), false);
 });
 
+test('a suspense goes to a projector with its beats and without its answer, until it is out', () => {
+  const [wrong, right] = [FIXTURES.checkHeartbeat(NOW).state, FIXTURES.checkHeartbeatPass(NOW).state];
+  const last = (s: ShowState) => projectorState(s).check!.revealed.at(-1)!;
+  assert.deepEqual([wrong, right].map((s) => s.check!.revealed.at(-1)!.landed), [false, true]);
+  assert.equal(last(wrong).landed, last(right).landed);
+  assert.ok(last(wrong).suspense!.heartbeatsMs.length > 0);
+  const answered = structuredClone(wrong);
+  answered.check!.revealed.at(-1)!.suspense!.answered = true;
+  assert.equal(last(answered).landed, false);
+});
+
 test('a projector page hears only the events it draws: the coming songs, claims and health never', () => {
   const { state } = FIXTURES.play!(NOW);
   assert.deepEqual(projectorEvent(state), projectorState(state));

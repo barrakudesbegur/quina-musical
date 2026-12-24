@@ -7,6 +7,7 @@ import { DEFAULT_SIDE, defaultCardType, makeCommand } from '@quina/protocol';
 import type { CardTypeSides, CommandArgs, CommandName, GameRecord, GameSettings, JournalEntry, RoundKind } from '@quina/protocol';
 import { Show } from '../../engine/src/show/show.ts';
 import type { Effect, Env, SongInfo } from '../../engine/src/show/show.ts';
+import { FLOW } from '../../engine/src/config.ts';
 import { seededRandom } from '../../engine/src/rng.ts';
 import type { Analysis } from '../../engine/src/analysis.ts';
 import { cardFace, type Card, type PrintedCard } from '../../engine/src/game/cards.ts';
@@ -124,6 +125,8 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
     assert.ok(predicate(), 'condition never met');
     return out;
   };
+  /** The suspense sounding runs out by itself, and the next press is a new one (a step with none: nothing). */
+  const answer = () => (show.check?.buildup ? [...until(() => !show.check?.buildup, 10), ...advance(FLOW.check.suspense.latePressSec + 0.05)] : []);
   /** The last card's pass shows its plaque («Línia correcta!» or «Quina correcta!») for a moment (FLOW.check.passPlaqueSec): until its
    * Celebration starts. */
   const throughPlaque = () => (show.check?.passAt != null ? until(() => show.check?.passAt == null, 10) : []);
@@ -158,6 +161,6 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
     }
     return out;
   };
-  return { show, clock, env, send, dispatch, advance, until, log, pressCue, throughPlaque, checkAll };
+  return { show, clock, env, send, dispatch, advance, until, answer, log, pressCue, throughPlaque, checkAll };
 }
 export type Harness = ReturnType<typeof setup>;

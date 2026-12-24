@@ -11,7 +11,7 @@
 // emptied, and a required one with no empty value takes a fixed placeholder that says nothing (`phase: 'early'`, a
 // transition's `recipe: 'FADE'`). Nothing on a projector page may read those. Pure; the property test
 // (apps/show/tests/ui/stage/projector-state.test.ts) checks that the stage draws the very same view from it.
-import type { IncomingEvent, RelayClients, ShowEvent, ShowState, TransitionScheduled, SuspenseStarted } from './events.ts';
+import type { CheckStep, IncomingEvent, RelayClients, ShowEvent, ShowState, TransitionScheduled, SuspenseStarted } from './events.ts';
 import type { GamePlan, PrizeBundle } from './plan.ts';
 
 /** A required field's stand-in: never the real Phase or recipe. */
@@ -39,6 +39,9 @@ export const PROJECTOR_EVENT_TYPES = Object.freeze([
 
 export type ProjectorEventType = (typeof PROJECTOR_EVENT_TYPES)[number];
 
+/** A reveal as the room may know it: while a suspense holds its answer back, `landed` says nothing. */
+export const publicStep = (step: CheckStep): CheckStep => (step.suspense?.answered === false ? { ...step, landed: true } : step);
+
 /** The state as a projector page may have it (see the file's head). */
 export function projectorState(s: ShowState): ShowState {
   // The relay can still be connected to an older Mac during a rolling update.
@@ -48,6 +51,7 @@ export function projectorState(s: ShowState): ShowState {
     // PRIVATE until the cue: before it, a placeholder; the stage reads it only once the cue is set (model/check.ts verdictOf).
     outcome: s.check.cue ? s.check.outcome : 'incomplete',
     otherRows: [],
+    revealed: s.check.revealed.map(publicStep),
   };
   // A planned pause is a presenter cue. Only the reveal already in progress
   // carries timing to the stage, never the positions of future heartbeats.
