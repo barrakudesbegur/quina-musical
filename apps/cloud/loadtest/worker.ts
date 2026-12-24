@@ -12,7 +12,8 @@ type LoadtestEnv = Env & { LOADTEST_KEY?: string };
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    const key = request.headers.get('x-loadtest-key');
+    // The Mac app's laptop link knows only an Access service token's headers: the run's key goes in its secret (tools/soak).
+    const key = request.headers.get('x-loadtest-key') ?? request.headers.get('cf-access-client-secret');
     if (key === null) return READ_PATHS.has(new URL(request.url).pathname) ? countingReads(request, env, ctx) : worker.fetch(request, env, ctx);
     if (!env.LOADTEST_KEY || !(await sameText(key, env.LOADTEST_KEY))) return new Response('forbidden: not the load test\'s key\n', { status: 403 });
     const url = new URL(request.url);
