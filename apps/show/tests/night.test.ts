@@ -349,7 +349,7 @@ dataTest("a restart keeps Auto's steer: the first one worked out with the plan g
   const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   const plan = nightPlan2026(h.env.nowMs());
   h.show.setPlan(plan);
-  const run = runNight(h, plan, { doorsSec: 40 * 60 }, { stopAfter: 2 }); // 40 minutes late: Auto as fast as it goes
+  const run = runNight(h, plan, { doorsSec: 70 * 60 }, { stopAfter: 2 }); // 70 minutes late: Auto as fast as it goes
   h.advance(60);
   h.send('roundIntro', { number: 3, kind: 'normal' });
   h.send('newRound', { number: 3, kind: 'normal' });

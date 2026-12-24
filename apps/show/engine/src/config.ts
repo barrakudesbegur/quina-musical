@@ -250,12 +250,12 @@ export const NIGHT = Object.freeze({
   priorRounds: 1,
   /**
    * A landing gap over the slot the engine aimed it at, on average, with nobody touching anything: the phrase alignment
-   * lands near the slot, rather later than sooner. Measured on whole simulated nights (tests/night.test.ts) with D643's
-   * hook choice (alternate hooks land more often, their phrases elsewhere): 1.021–1.044 on nights Auto barely steers
-   * (four seeds, mean 1.031), 1.055–1.075 on nights 30 minutes late, steered to ×0.8 (a shorter slot, the same phrases).
+   * lands near the slot, on average a little later. Measured on whole simulated nights of 2026's repertoire (24 Dec,
+   * tests/support/calibrate-schedule.ts, five seeds each): ×1.006 on nights Auto barely steers, ×1.020 an hour late, with
+   * Auto at ×0.7 (a shorter slot, the same phrases). It was ×1.03 on the 77 test songs, in the engine of 18 Dec.
    * The plain nights' value: on a steered night the forecast learns the rest as the steer's smaller effect (slotFactor).
    */
-  alignRatio: 1.03,
+  alignRatio: 1.006,
   /** A gap's ratio counts between these; beyond the top, the rest of it is a stop (a long Aguanta, Parlem or Pausa). */
   ratioLimits: [0.25, 3] as const,
   /** A per-round time counts up to this many times its allowance (a one-off beyond it is no pattern: a 10-minute Check
@@ -318,8 +318,8 @@ export const SCHEDULE_GAPS: {
     { pace: 30, cards: { repeat: 1.055, firstPlay: 1.029, standing: 1.479 }, none: { repeat: 0.985, firstPlay: 0.977, standing: 0.974 } },
   ],
   auto: {
-    cards: { repeat: 1.115, firstPlay: 1.08, standing: 1.66 },
-    none: { repeat: 1.06, firstPlay: 0.957, standing: 1.063 },
+    cards: { repeat: 1.113, firstPlay: 1.074, standing: 1.673 },
+    none: { repeat: 1.053, firstPlay: 0.947, standing: 1.056 },
   },
 });
 

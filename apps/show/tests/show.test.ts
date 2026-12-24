@@ -113,7 +113,7 @@ test('a storm of Nexts (double taps, the Wii and the tablet together) lands one 
   }
 });
 
-test("auto-advance lands on the phrases near each song's own slot: a first play 22 s, a repeat the Pace, 14 s (D174, D175)", () => {
+test("auto-advance lands on the phrases near each song's own slot: a first play 18 s, a repeat the Pace, 14 s (D174, D672)", () => {
   // The same Queue every round: round 2 starts with round 1's seven songs, then new ones.
   const h = setup({ seed: 8, fixedQueue: songs.map((s) => s.id) });
   h.send('unlock');
@@ -140,8 +140,8 @@ test("auto-advance lands on the phrases near each song's own slot: a first play 
   forceNewRound(h, { number: 2 });
   h.advance(FLOW.shuffleSec + 0.1); // the Shuffle's animation: nothing lands before it ends
   assert.deepEqual(h.show.playedBefore, h.show.queue.slice(0, 7), "round 1's counted songs");
-  const gaps = roundGaps(7, 10);
-  assert.equal(h.show.snapshot().current?.firstPlay, true, 'song 11 is new');
+  const gaps = roundGaps(7, 22);
+  assert.equal(h.show.snapshot().current?.firstPlay, true, 'song 23 is new');
   near(gaps.slice(0, 7), PACE.defaultSec, 'round 2, the repeats');
   near(gaps.slice(7), first, 'round 2, the new songs');
 });
@@ -326,9 +326,9 @@ test('cards in play drive the Phase; the landing that completes a card stretches
   const winners = h.show.snapshot().possibleWinners.line;
   assert.ok(winners.length >= step.completes && winners.every((w) => w.completedBy === h.show.queue[winAt]));
   // The stretched slot is a minimum: the landing goes on the first phrase boundary at or after it that fits (a first
-  // play's 22 s × 1.5).
+  // play's 18 s × 1.5).
   const { offset, phrase } = autoLanding(h.show, lastLandedAt(h.log));
-  assert.ok(offset >= 33 - 1e-6 && offset <= PACE.phraseSlotRangeWide[1] * 33, `slot ${offset.toFixed(2)}`);
+  assert.ok(offset >= 27 - 1e-6 && offset <= PACE.phraseSlotRangeWide[1] * 27, `slot ${offset.toFixed(2)}`);
   assert.notEqual(phrase, 'bar');
   // The presenters check the claim and confirm the Line: the Phase starts again towards the Bingo.
   h.send('hold');
