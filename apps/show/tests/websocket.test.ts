@@ -5,7 +5,7 @@
 // 30 s, with jitter, and start again only after a minute up; to the laptop's relay they stay as short as before.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLOOD_CLOSE } from '@quina/protocol';
+import { FLOOD_CLOSE, LINE_TIMES } from '@quina/protocol';
 import { Backoff, RECONNECT, WebSocketTransport, type ReconnectPolicy } from '../engine/src/net/websocket.ts';
 import { advance, fakeWebSocket, gaps, serverDown, type FakeServer, type FakeWorld } from './support/fake-websocket.ts';
 
@@ -150,4 +150,43 @@ test('to the relay on the LAN, a relay that stays down is tried every 5 s at mos
 test('the transport says where it goes and how it retries', () => {
   assert.equal(new WebSocketTransport('ws://localhost:5174/ws').reconnect, RECONNECT.lan);
   assert.equal(new WebSocketTransport('wss://quina.example/ws/console', RECONNECT.cloud).reconnect, RECONNECT.cloud);
+});
+
+test("a line that died without a goodbye: asked after 7 s of silence, given up 4 s later, and nothing late from it is heard", (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  t.mock.method(Math, 'random', () => 1);
+  world = fakeWebSocket(t, (socket) => void setTimeout(() => socket.accept(), 30));
+  const seen: string[] = [];
+  const transport = new WebSocketTransport('ws://172.20.10.3:5174/ws', RECONNECT.lan, LINE_TIMES.lan);
+  transport.connect({ open: () => seen.push('open'), message: (text) => seen.push(text), close: () => seen.push('close') });
+  advance(t, 60_000);
+  assert.equal(world.tries.length, 1, 'a device that was never spoken to (not paired) keeps its connection');
+  const first = world.sockets[0]!;
+  first.say('state');
+  advance(t, 6_900);
+  first.say('health');
+  advance(t, 6_900);
+  assert.deepEqual(first.sent, [], 'a laptop that speaks is asked nothing');
+  advance(t, 200);
+  assert.equal((JSON.parse(first.sent[0]!) as { type: string }).type, 'clock.ping');
+  first.say('pong');
+  advance(t, 7_100);
+  assert.equal(first.sent.length, 2, 'answered: it waits again, and asks again');
+  assert.equal(transport.connected, true);
+  advance(t, 4_000);
+  assert.equal(transport.connected, false, 'no answer: the page says so');
+  first.say('late');
+  advance(t, 600);
+  assert.equal(world.tries.length, 2);
+  assert.equal(transport.connected, true);
+  assert.deepEqual(seen, ['open', 'state', 'health', 'pong', 'close', 'open'], 'one close, and the dead line says nothing more');
+});
+
+test('a connection the laptop never takes is tried again after 5 s', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  t.mock.method(Math, 'random', () => 1);
+  world = fakeWebSocket(t, () => {});
+  new WebSocketTransport('ws://172.20.10.3:5174/ws', RECONNECT.lan, LINE_TIMES.lan).connect({ open() {}, message() {}, close() {} });
+  advance(t, 20_000);
+  assert.deepEqual(gaps(world.tries), [5500, 6000, 7000]);
 });

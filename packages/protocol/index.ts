@@ -18,6 +18,7 @@ export * from './drum.ts';
 export * from './projector.ts';
 export * from './app.ts';
 export * from './close-codes.ts';
+export * from './line-watch.ts';
 export * from './ordering-config.ts';
 export * from './card-prices.ts';
 export * from './out-of-play.ts';

@@ -1,7 +1,8 @@
 // Where consoles connect: the relay when served by the laptop on the LAN, the cloud's console socket otherwise.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { controlSocketReconnect, controlSocketUrl, isLocalHost, labelForId } from '../../../../packages/ui/client/endpoints.ts';
+import { LINE_TIMES } from '@quina/protocol';
+import { controlSocketLine, controlSocketReconnect, controlSocketUrl, isLocalHost, labelForId } from '../../../../packages/ui/client/endpoints.ts';
 import { RECONNECT } from '../../engine/src/net/websocket.ts';
 
 test('the laptop on a hotspot or this machine counts as local', () => {
@@ -25,6 +26,12 @@ test("the relay's socket on the LAN retries quickly; the cloud's backs off to 30
   for (const page of ['https://quina.barrakudesbegur.org/console/', 'https://quina.barrakudesbegur.org/projector/?screen=2', 'https://quina-dev.example.workers.dev/admin/']) assert.equal(controlSocketReconnect(page), RECONNECT.cloud, page);
   assert.deepEqual({ ...RECONNECT.lan }, { firstMs: 500, maxMs: 5000, stableMs: 0 });
   assert.ok(RECONNECT.cloud.maxMs >= 30_000 && RECONNECT.cloud.stableMs >= 60_000);
+});
+
+test('a console or Admin notices a dead line, fastest on the LAN; a projector page has its own clock pings', () => {
+  assert.equal(controlSocketLine('http://172.20.10.3:5174/console/', 'tablet'), LINE_TIMES.lan);
+  assert.equal(controlSocketLine('https://quina.barrakudesbegur.org/console/', 'tablet'), LINE_TIMES.cloud);
+  assert.equal(controlSocketLine('https://quina.barrakudesbegur.org/projector/?screen=2', 'drum'), null);
 });
 
 test('labels become safe id prefixes', () => {

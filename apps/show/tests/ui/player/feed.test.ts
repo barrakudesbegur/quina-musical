@@ -5,9 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { feedClock, clockEstimate, startProbe, finishProbe } from '../../../../../packages/rules/feed-clock.ts';
 import { Backoff, resumeDelayMs } from '../../../../player/feed/backoff.ts';
-import { LINE_WATCH } from '../../../../player/feed/line-watch.ts';
 import { CloudFeed, cloudFeedUrl, defaultFeedBase, type SocketLike, type Timers, type VisibilitySource } from '../../../../player/feed/cloud-feed.ts';
-import { checkPhoneMessage, PHONE_MESSAGES, type PhoneReport } from '@quina/protocol';
+import { checkPhoneMessage, LINE_TIMES, PHONE_MESSAGES, type PhoneReport } from '@quina/protocol';
 import type { FeedUpdate } from '../../../../player/feed/feed.ts';
 import { FeedFollower } from '../../../../player/feed/follow.ts';
 import { emptyPublicState, FLOOD_CLOSE, PUBLIC_FEED, type PublicChange, type PublicDelta, type PublicSnapshot } from '../../../../player/feed/public.ts';
@@ -493,15 +492,15 @@ test('CloudFeed: a connection gone quiet is asked once; an answer keeps it, sile
   first.open();
   first.deliver(snapshot(1));
   first.sent.length = 0;
-  assert.equal(watching(line), LINE_WATCH.quietMs + LINE_WATCH.spreadMs / 2);
+  assert.equal(watching(line), LINE_TIMES.cloud.quietMs + LINE_TIMES.cloud.spreadMs / 2);
   // The doors: nothing for a while. It asks, and the cloud answers.
   advance(35_000);
   line.runAll();
   const ping = JSON.parse(first.sent[0] as string) as { type: string; id: number; sentMs: number };
   assert.equal(ping.type, 'clock.ping');
-  assert.equal(watching(line), LINE_WATCH.answerMs);
+  assert.equal(watching(line), LINE_TIMES.cloud.answerMs);
   first.deliver({ v: 1, type: 'clock.pong', id: ping.id, sentMs: ping.sentMs, relayMs: 5 });
-  assert.equal(watching(line), LINE_WATCH.quietMs + LINE_WATCH.spreadMs / 2, 'alive: it waits again');
+  assert.equal(watching(line), LINE_TIMES.cloud.quietMs + LINE_TIMES.cloud.spreadMs / 2, 'alive: it waits again');
   assert.equal(first.closed, false);
   // The line dies: the browser still says it's open, and nothing comes back.
   advance(35_000);
@@ -522,7 +521,7 @@ test('CloudFeed: a connection gone quiet is asked once; an answer keeps it, sile
 test('CloudFeed: a connection that never opens is tried again; off screen nothing is asked nor given up', () => {
   const { feed, sockets, timers, line, visibility } = setup();
   feed.start();
-  assert.equal(watching(line), LINE_WATCH.openMs);
+  assert.equal(watching(line), LINE_TIMES.cloud.openMs);
   line.runAll();
   timers.runAll();
   assert.equal(sockets.length, 2, 'it waited for ever');
@@ -534,7 +533,7 @@ test('CloudFeed: a connection that never opens is tried again; off screen nothin
   line.runAll();
   assert.deepEqual(second.sent, []);
   assert.equal(second.closed, false);
-  assert.equal(watching(line), LINE_WATCH.quietMs + LINE_WATCH.spreadMs / 2);
+  assert.equal(watching(line), LINE_TIMES.cloud.quietMs + LINE_TIMES.cloud.spreadMs / 2);
   feed.stop();
 });
 
@@ -548,7 +547,7 @@ test('CloudFeed in play: what comes starts the wait again, so a room following t
   const before = line.pending[0]?.id;
   socket.deliver(delta(2, [{ kind: 'round', round }]));
   assert.notEqual(line.pending[0]?.id, before);
-  assert.equal(watching(line), LINE_WATCH.quietMs + LINE_WATCH.spreadMs / 2);
+  assert.equal(watching(line), LINE_TIMES.cloud.quietMs + LINE_TIMES.cloud.spreadMs / 2);
   assert.equal(socket.sent.filter((m) => m.includes('clock.ping')).length, 0);
   feed.stop();
 });

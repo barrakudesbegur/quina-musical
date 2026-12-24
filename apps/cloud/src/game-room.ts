@@ -1012,6 +1012,10 @@ export class GameRoom extends DurableObject<RoomEnv> {
       this.send(ws, JSON.stringify(noticeNowMessage(this.room.feed.state.notice, this.room.feed.state.soundsDefault)));
       return this.consolesChanged(null);
     }
+    // «Are you there?» from a console that has heard nothing for a while (protocol line-watch.ts): answered whether the
+    // laptop is here or not.
+    const ping = attachment.clientId === null ? null : readClockPing(m);
+    if (ping) return this.send(ws, JSON.stringify({ v: PROTOCOL_VERSION, type: 'clock.pong', id: ping.id, sentMs: ping.sentMs, relayMs: Date.now() } satisfies ClockPong));
     if (m.type === 'spotify.control') {
       if (attachment.consoleRole !== 'tablet' || attachment.clientId === null) return;
       const control = readSpotifyControl(m.control);

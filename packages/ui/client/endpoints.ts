@@ -5,7 +5,7 @@
 //   protocol, behind Cloudflare Access. A projector page (role `drum`, D300) takes the cloud's public projector
 //   socket instead, `/ws/projector`, which hears only what a projector draws.
 // Either way the socket is on the page's own origin, so nothing needs configuring. Pure, with a URL passed in.
-import type { Role } from '@quina/protocol';
+import { LINE_TIMES, type LineTimes, type Role } from '@quina/protocol';
 import { RECONNECT, type ReconnectPolicy } from '../../../apps/show/engine/src/net/websocket.ts';
 
 /** Is this hostname the show laptop on a local network (or this machine)? */
@@ -31,6 +31,13 @@ export function controlSocketUrl(pageUrl: string | URL, role: Role | null = null
  *  slowly toward the cloud, where every try is a billed request. */
 export function controlSocketReconnect(pageUrl: string | URL): ReconnectPolicy {
   return isLocalHost(new URL(pageUrl).hostname) ? RECONNECT.lan : RECONNECT.cloud;
+}
+
+/** How a page at `pageUrl` notices that its line died (protocol line-watch.ts). Null for a projector page: it pings for its
+ *  clock already, and through the cloud nothing answers it while the laptop is away. */
+export function controlSocketLine(pageUrl: string | URL, role: Role | null = null): LineTimes | null {
+  if (role === 'drum') return null;
+  return isLocalHost(new URL(pageUrl).hostname) ? LINE_TIMES.lan : LINE_TIMES.cloud;
 }
 
 /**

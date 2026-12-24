@@ -39,6 +39,11 @@ export class FakeSocket {
     this.emit('open', {});
   }
 
+  /** The server said something. */
+  say(text: string): void {
+    this.emit('message', { data: text });
+  }
+
   /** The connection failed (refused, or the server is down): an error, then the close the page asks for. */
   fail(): void {
     this.emit('error', {});

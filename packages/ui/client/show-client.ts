@@ -21,7 +21,7 @@ import {
 } from '@quina/protocol';
 import { flowOf, type AnyCommandArgs, type AnyCommandName, type FlowFields } from '../flow.ts';
 import { ClockOffset } from '../../rules/time.ts';
-import { controlSocketReconnect, controlSocketUrl, labelForId } from './endpoints.ts';
+import { controlSocketLine, controlSocketReconnect, controlSocketUrl, labelForId } from './endpoints.ts';
 
 export type ClientListener = (event: IncomingEvent) => void;
 
@@ -108,7 +108,7 @@ export class ShowClient {
     this.token = token;
     this.bus = new Bus<unknown>({ role, token, clientId: clientId ?? (tag ? `${tag}-${randomSuffix()}` : undefined) });
     // The relay's socket only when no transport is given (a test's or the demo's never opens one).
-    const inner = transport ?? (typeof location === 'undefined' ? new WebSocketTransport() : new WebSocketTransport(controlSocketUrl(location.href, role), controlSocketReconnect(location.href)));
+    const inner = transport ?? (typeof location === 'undefined' ? new WebSocketTransport() : new WebSocketTransport(controlSocketUrl(location.href, role), controlSocketReconnect(location.href), controlSocketLine(location.href, role)));
     this.transport = new ObservedTransport(inner, () => {
       // The board can stay readable, but a new socket cannot inherit the previous
       // socket’s ability to send to a show or publish to the phones.

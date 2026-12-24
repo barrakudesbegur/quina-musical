@@ -456,6 +456,15 @@ describe('consoles through the cloud', () => {
     await hangUp(c);
   });
 
+  it("a console that asks whether the line lives is answered, with the laptop away too", async () => {
+    const c = await connect('/ws/console');
+    c.send({ v, type: 'hello', role: 'tablet', clientId: 'Tauleta-line' });
+    c.send({ v, type: 'clock.ping', id: 7, sentMs: 7 });
+    const answer = (await c.until(isType('clock.pong'), 'an answer')).at(-1);
+    expect(answer).toMatchObject({ id: 7, sentMs: 7 });
+    await hangUp(c);
+  });
+
   it('a console may not pretend to be the show, and must say hello first', async () => {
     const impostor = await consoleClient('evil', 'show');
     expect((await impostor.closing()).code).toBe(CLOSE.badHello);

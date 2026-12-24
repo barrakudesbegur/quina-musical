@@ -56,7 +56,7 @@ The prizes can change until the night starts. None of this needs a new version o
 
 1. **The network.**
    - Phone A: on its charger, hotspot on, with a password, and its automatic switch-off disabled.
-   - Laptop: join phone A's hotspot over **Wi-Fi**. With only a USB cable to the phone, the tablet can't reach the laptop. Switch off any VPN.
+   - Laptop: join phone A's hotspot over **Wi-Fi**. With only a USB cable to the phone, the tablet can't reach the laptop. Switch off any VPN. In System Settings → Wi-Fi, switch off **Auto-Join** for every other network it knows there: if the hotspot drops, the Mac can hop to one of those, its address changes and the tablet loses it.
    - *If it fails:* do the same with phone B.
 2. **The cables.** Plug in the laptop's power. Plug the mixing desk in by cable. Connect the projector by HDMI, as a separate screen, never a copy of the laptop's (System Settings → Displays).
 3. **Start a test show.**
@@ -162,7 +162,7 @@ Read the app's banner first: it usually says what to do, and the app repairs mos
 | What you see | What to do |
 |---|---|
 | **«Sense núvol: el show continua.»** Phones say «Sense connexió». | Nothing: the show goes on, and everything catches up by itself. If phone A has no signal, join the laptop and the tablet to **phone B**'s hotspot, and scan the tablet's QR again (Adreces): the address changes. |
-| **The tablet's console won't connect.** | Drive from the laptop or the Wii remote ([Without the tablet](#without-the-tablet)). Meanwhile, check that the tablet is on the laptop's hotspot and scan the QR again. If it still fails, use «Consola en línia» on the tablet's own data, or phone B's hotspot for both. |
+| **The tablet's console won't connect.** | Drive from the laptop or the Wii remote ([Without the tablet](#without-the-tablet)). Meanwhile, check that the laptop and the tablet are both on phone A's hotspot and scan the QR again. If it still fails, use «Consola en línia» on the tablet's own data, or phone B's hotspot for both. |
 | **«El show s'ha aturat. Tornant a engegar…»** | Wait about 15 s: the app starts it again. The round comes back in **Pausa**, at the last song that counted: end the Pausa on the console. If it says «El show no s'ha pogut tornar a engegar.», press **Torna a engegar**. |
 | **The app closes, but the music goes on.** | Open the app again. It finds the show as it was. |
 | **The laptop crashes or restarts.** | Open the app and click **Engegar el show**. If it asks, choose **Continua la partida** → **Engegar**. The round comes back in Pausa at the last song that counted: end the Pausa on the console, then «Següent». |

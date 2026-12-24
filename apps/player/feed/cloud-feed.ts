@@ -10,12 +10,11 @@
 // UNTESTED AGAINST THE REAL CLOUD until it is deployed; tests/ui/player/cloud-feed.test.ts drives it with a
 // fake socket, and `npx wrangler dev` in cloud/ serves the real endpoint locally (ws://localhost:8787/feed).
 import { clockEstimate, feedClock, finishProbe, startProbe, type FeedClock } from '../../../packages/rules/feed-clock.ts';
-import { PROTOCOL_VERSION, readClockPong, PHONE_MESSAGES, type PhoneMessage, type PhoneReport } from '@quina/protocol';
+import { LINE_TIMES, LineWatch, PROTOCOL_VERSION, readClockPong, PHONE_MESSAGES, type PhoneMessage, type PhoneReport } from '@quina/protocol';
 import { PLAYER_CONFIG } from '../config.ts';
 import { Backoff, resumeDelayMs } from './backoff.ts';
 import { ConnectionTracker, type FeedUpdate, type PlayerFeed } from './feed.ts';
 import { FeedFollower } from './follow.ts';
-import { LineWatch } from './line-watch.ts';
 import { cardsParam, type PageBuild } from './public.ts';
 
 /** The part of a WebSocket the feed uses (a fake one in tests). */
@@ -48,7 +47,7 @@ export interface CloudFeedOptions {
   createSocket?: (url: string) => SocketLike;
   random?: () => number;
   timers?: Timers;
-  /** The line watch's own (line-watch.ts). */
+  /** The line watch's own (protocol line-watch.ts). */
   lineTimers?: Timers;
   visibility?: VisibilitySource | null;
   clock?: () => number;
@@ -110,7 +109,7 @@ export class CloudFeed implements PlayerFeed {
     this.clockNow = clock;
     this.backoff = new Backoff(random);
     this.connection = new ConnectionTracker(clock);
-    this.line = new LineWatch({ timers: lineTimers, random, hidden: () => this.visibility?.hidden === true, ask: () => this.askCloud(), dead: () => this.lineDied() });
+    this.line = new LineWatch({ times: LINE_TIMES.cloud, timers: lineTimers, random, hidden: () => this.visibility?.hidden === true, ask: () => this.askCloud(), dead: () => this.lineDied() });
   }
 
   /** The URL the next connection uses. */
