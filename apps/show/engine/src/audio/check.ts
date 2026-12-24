@@ -3,7 +3,8 @@
 // Repeat as a song left playing has anywhere else (Q7, plan/repeat.ts). A ✓ (landed) plays as it is; a ✗ (not landed)
 // the same, at the same level, until FLOW.check.missBreakAfterSec in, when its tape breaks (audio/fx/broken-tape.ts) and
 // stays broken, its Repeat included. In a standing Check, where not landing is the point, a song
-// that hasn't landed is a short knock instead. Each sounds at the time the machine set for its press, and a press cuts
+// that hasn't landed is a short knock instead. Some answers are held back by a suspense first (synth/check-suspense.ts,
+// plan/check-suspense.ts), the song before sinking under it. Each sounds at the time the machine set for its press, and a press cuts
 // the sound before it. Everything else (the songs, Hold music, the Celebration's music) is ducked far down from the
 // first reveal until the cue, or a step back to none.
 //
@@ -12,7 +13,7 @@
 // own small window, so the round's decoded songs stay where they are). As soon as the song is decoded the snippet hands
 // over to it, sample-aligned at the same level, so the switch can't be heard. Until then, or when the song can't be
 // loaded, the snippet itself loops back to its start, so a reveal is never silent.
-import { checkSuspense, land, variant, type SuspenseSound } from './synth/check-suspense.ts';
+import { BREATH_SEC, checkSuspense, suspenseDrums, type SuspenseSound } from './synth/check-suspense.ts';
 import { FILTER_RING_SEC, quietFilter } from './quiet-filter.ts';
 import { brokenTape, type BrokenTape, type BrokenTapeOptions } from './fx/broken-tape.ts';
 import { stillKnock } from './synth/still.ts';
@@ -122,6 +123,7 @@ export interface CheckTuning {
   loopAheadSec: number;
   snippetTailSec: number;
   lateMinAheadSec: number;
+  suspense: { sinkSec: number; sinkDb: number; sinkHz: number; lateFadeSec: number };
 }
 
 /** One pass of the snippet or the song on the audio clock: it jumps back to the pickup at `outAt`. */
@@ -192,7 +194,7 @@ export class CheckPlayer {
   private out: GainNode | null = null;
   private sound: SongSound | null = null;
   /** The suspense sounding now, over the song it took under water. */
-  private suspense: { sound: SuspenseSound; sunk: SongSound | null } | null = null;
+  private suspense: { sound: SuspenseSound; sunk: { song: SongSound; out: GainNode } | null } | null = null;
   /** The reveal's song Pausa saved, until Pausa ends (resume), or the Check does (cancel). */
   private suspended: SuspendedSong | null = null;
   /** Where each decoded song's sound starts and dies (its Repeat's seam), measured once. */
@@ -204,6 +206,8 @@ export class CheckPlayer {
     this.snippets = snippets;
     this.songs = songs;
     this.tuning = tuning;
+    // Drawn now: the first suspense starts 80 ms after its press.
+    suspenseDrums(graph.ctx);
   }
 
   /** The music under the Check goes far down (from the first reveal), or comes back up: then the revealed song gives
@@ -217,32 +221,31 @@ export class CheckPlayer {
     if (!on) this.stopSounds(this.graph.ctx.currentTime, this.tuning.endFadeSec);
   }
 
-  /** Suspense and its verdict are separate effects on the same lane. Never schedule a hook in advance of the
-   * verdict: the presenters can resolve early, pause, or discard the card during the heartbeat. */
-  reveal(claimId: string, step: TimedStep, nextSongId: number | null = null): void {
-    const { ctx } = this.graph;
-    const previous = this.sound?.songId;
-    this.suspended = null;
-    this.claimId = claimId;
-    if (step.suspense) return this.build(step, step.suspense);
-    const built = this.suspense != null;
-    this.stopSounds(Math.max(ctx.currentTime, step.at - 0.02), this.tuning.cutFadeSec);
-    const out = this.output();
-    if (built && variant().land) land(ctx, out, Math.max(step.at, ctx.currentTime), variant().land!);
-    if (step.sound !== 'still') {
-      // Keep the previous hook for a step back, the current one and the next.
-      this.songs.retain([previous, step.songId, nextSongId].filter((id) => id != null));
-    }
-    if (step.sound === 'still') {
-      stillKnock(ctx, out, { t0: step.at, levelDb: this.tuning.stillDb });
-    } else {
-      // A landed song disqualifies a standing card, but it really did play. Only an unplayed song breaks.
-      const breakAt = step.sound === 'miss' && !step.landed ? step.at + this.tuning.missBreakAfterSec : null;
-      this.playSong(out, step, nextSongId, breakAt);
-    }
+  /** The Check's own Parlem: its sounds glide to `db`, from `at` on; until then they stay where they are now. */
+  talk(db: number, seconds: number, at?: number): void {
+    const { gain } = this.graph.checkBus;
+    if (at != null) this.graph.glide(gain, 20 * Math.log10(Math.max(1e-4, gain.value)), 0.01);
+    this.graph.glide(gain, db, seconds, at);
   }
 
-  /** The gain of the next reveal's sound. */
+  /** A suspense and its answer are separate effects on the same lane. Never schedule a hook in advance of the
+   * answer: the presenters can resolve early, pause, or discard the card during the suspense. */
+  reveal(claimId: string, step: TimedStep, nextSongId: number | null = null): void {
+    const { ctx } = this.graph;
+    const previous = this.sound ?? this.suspense?.sunk?.song;
+    this.suspended = null;
+    this.claimId = claimId;
+    if (step.suspense) return this.holdBack(step, step.suspense);
+    this.stopSounds(Math.max(ctx.currentTime, step.at - 0.02), this.tuning.cutFadeSec);
+    const out = this.output();
+    if (step.sound === 'still') return stillKnock(ctx, out, { t0: step.at, levelDb: this.tuning.stillDb });
+    // Keep the previous hook for a step back, the current one and the next.
+    this.songs.retain([previous?.songId, step.songId, nextSongId].filter((id) => id != null));
+    // A landed song disqualifies a standing card, but it really did play. Only an unplayed song breaks.
+    const breakAt = step.sound === 'miss' && !step.landed ? step.at + this.tuning.missBreakAfterSec : null;
+    this.playSong(out, step, nextSongId, breakAt);
+  }
+
   private output(): GainNode {
     const out = this.graph.ctx.createGain();
     out.connect(this.graph.checkBus);
@@ -250,51 +253,54 @@ export class CheckPlayer {
     return out;
   }
 
-  private build(step: TimedStep, heartbeats: readonly number[]): void {
+  /** The suspense from `transitionAt` to `at`, over the revealed song playing until then, taken under water. Resumed
+   * after Pausa, it comes in where it would be. */
+  private holdBack(step: TimedStep, heartbeats: readonly number[]): void {
     const { ctx } = this.graph;
-    const start = step.transitionAt ?? step.at;
     const now = ctx.currentTime;
-    const sung = this.sound;
-    const was = this.out;
-    if (!sung) this.stopSounds(Math.max(now, start - 0.02), this.tuning.cutFadeSec);
+    const start = step.transitionAt ?? step.at;
+    const [song, was] = [this.sound, this.out];
+    if (song) this.sound = null;
+    else this.stopSounds(Math.max(now, start - 0.02), this.tuning.cutFadeSec);
     if (step.at <= now) return;
-    this.songs.retain([sung?.songId, step.songId].filter((id) => id != null));
     const out = this.output();
     if (start < now) {
       out.gain.setValueAtTime(0, now);
-      out.gain.linearRampToValueAtTime(1, now + 0.1);
+      out.gain.linearRampToValueAtTime(1, now + this.tuning.suspense.lateFadeSec);
     }
-    if (sung && was) this.sink(sung, was, out, start, step.at);
-    this.sound = null;
-    this.suspense = { sound: checkSuspense(ctx, out, { start, end: step.at, heartbeats }), sunk: sung };
-    if (step.sound !== 'still') {
-      void this.snippets.loadIndex();
-      void this.snippets.get(step.songId);
-      void this.songs.ensure(step.songId).catch(() => undefined);
-    }
+    const sunk = song && was ? { song, out: was } : null;
+    if (sunk) this.sink(sunk, out, start, step.at);
+    this.suspense = { sound: checkSuspense(ctx, out, { start, end: step.at, heartbeats }), sunk };
+    if (step.sound === 'still') return;
+    this.songs.retain([song?.songId, step.songId].filter((id) => id != null));
+    void this.snippets.loadIndex();
+    void this.snippets.get(step.songId);
+    void this.songs.ensure(step.songId).catch(() => undefined);
   }
 
-  private sink(song: SongSound, was: GainNode, out: GainNode, start: number, end: number): void {
-    const { ctx } = this.graph;
-    const V = variant();
-    const talk = this.graph.checkBus.gain.value;
-    const lpf = ctx.createBiquadFilter();
-    lpf.type = 'lowpass';
-    lpf.Q.value = 0.9;
-    lpf.frequency.setValueAtTime(18000, start);
-    lpf.frequency.exponentialRampToValueAtTime(V.sinkHz ?? 320, start + (V.sinkSec ?? 0.6));
-    const wet = ctx.createGain();
-    wet.gain.setValueAtTime(0, start);
-    wet.gain.linearRampToValueAtTime(talk, start + 0.01);
-    const level = Math.min(talk, 10 ** ((V.sinkDb ?? -12) / 20));
-    wet.gain.linearRampToValueAtTime(level, start + (V.sinkSec ?? 0.6));
-    const stop = end - (V.stopGap ?? 0.07);
-    wet.gain.setValueAtTime(level, Math.max(start + 0.61, stop - 0.1));
-    wet.gain.linearRampToValueAtTime(0, Math.max(start + 0.62, stop));
-    song.mix.connect(lpf).connect(wet).connect(out);
+  /** The song goes dark and low, but stays: the heart beats in its time. It keeps the level Parlem left it at, while the
+   * Check's bus comes back up for the suspense at `start`. */
+  private sink({ song, out: was }: { song: SongSound; out: GainNode }, into: GainNode, start: number, end: number): void {
+    const { ctx, checkBus } = this.graph;
+    const { sinkSec, sinkDb, sinkHz } = this.tuning.suspense;
+    const heard = checkBus.gain.value;
+    const low = Math.min(heard, 10 ** (sinkDb / 20));
+    const water = ctx.createBiquadFilter();
+    water.type = 'lowpass';
+    water.Q.value = 0.9;
+    water.frequency.setValueAtTime(18_000, start);
+    water.frequency.exponentialRampToValueAtTime(sinkHz, start + sinkSec);
+    quietFilter(water, end + FILTER_RING_SEC);
+    const under = ctx.createGain();
+    under.gain.value = 0;
+    under.gain.setValueAtTime(0, start);
+    under.gain.linearRampToValueAtTime(heard, start + 0.01);
+    under.gain.linearRampToValueAtTime(low, start + sinkSec);
+    under.gain.setValueAtTime(low, end - BREATH_SEC - 0.1);
+    under.gain.linearRampToValueAtTime(0, end - BREATH_SEC);
+    song.mix.connect(water).connect(under).connect(into);
     was.gain.setValueAtTime(1, start);
     was.gain.linearRampToValueAtTime(0, start + 0.01);
-    quietFilter(lpf, end + FILTER_RING_SEC);
   }
 
   /** What the ✓ or ✗ reveal plays now, or null. */
@@ -473,7 +479,7 @@ export class CheckPlayer {
   private stopSounds(at: number, fadeSec: number): void {
     const out = this.out;
     const suspense = this.suspense;
-    const sound = this.sound ?? suspense?.sunk;
+    const sound = this.sound ?? suspense?.sunk?.song;
     this.out = null;
     this.sound = null;
     this.suspense = null;
@@ -490,7 +496,10 @@ export class CheckPlayer {
       } catch {}
     }
     sound?.tape?.fx.stop(at + fadeSec + 0.02);
-    setTimeout(() => out.disconnect(), (Math.max(0, at - this.graph.ctx.currentTime) + fadeSec) * 1000 + 400);
+    setTimeout(() => {
+      out.disconnect();
+      suspense?.sunk?.out.disconnect();
+    }, (Math.max(0, at - this.graph.ctx.currentTime) + fadeSec) * 1000 + 400);
   }
 
   /**
