@@ -12,7 +12,9 @@ import { parseArgs } from 'node:util';
 import { VOLUME_DEFAULTS } from '@quina/protocol';
 import { AudioGraph } from '../../engine/src/audio/graph.ts';
 import { Deck } from '../../engine/src/audio/deck.ts';
-import { ENGINE, PHASES, SUSPENSE } from '../../engine/src/config.ts';
+import { ENGINE, PHASES, REPEAT, SUSPENSE } from '../../engine/src/config.ts';
+import { bufferFrames } from '../../engine/src/frames.ts';
+import { repeatSeam, resumeSec, seamAt, songReference, soundBounds } from '../../engine/src/plan/repeat.ts';
 import { trimDbFor } from '../../engine/src/plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseTease } from '../../engine/src/plan/suspense.ts';
 import { seededRandom } from '../../engine/src/rng.ts';
@@ -161,11 +163,11 @@ function today(stage: Stage): Told {
   const { graph, a, b, others, deck, lab } = stage;
   const phase = PHASES.mid;
   const core = { ...lab.core, graph, ctx: graph.ctx, rt: { ...lab.core.rt, current: deck, incoming: null, outgoing: null } } as unknown as Parameters<typeof startSuspense>[0];
-  const cutSec = a.analysis.source.durationSec - 1;
-  const seam = { fromSec: 0, cutSec, xfadeSec: 0.15 };
+  const seam = repeatSeam(deck.buffer.duration, soundBounds(bufferFrames(deck.buffer), deck.buffer.sampleRate, songReference(a.analysis, REPEAT), REPEAT), REPEAT.xfadeSec);
   const at = { startCtx: deck.startCtx!, offset: deck.offset, rate: 1 };
+  const firstAt = seamAt(at, seam, 0);
   const open = openSuspense({
-    now: stage.press, A: { songId: a.id, analysis: a.analysis, deck: at, landedDownbeatIndex: a.hook.downbeatIndex, repeat: { seam, firstAt: at.startCtx + cutSec - at.offset } },
+    now: stage.press, A: { songId: a.id, analysis: a.analysis, deck: at, landedDownbeatIndex: a.hook.downbeatIndex, repeat: { seam, firstAt } },
     B: { songId: b.id, analysis: b.analysis }, phase, rng: seededRandom(5), hookOverride: b.hook,
   });
   if ('error' in open) throw new Error(open.error);
@@ -181,6 +183,8 @@ function today(stage: Stage): Told {
     playSuspenseBar(core, { type: 'suspenseBar', bar: k, events } as Parameters<typeof playSuspenseBar>[1]);
   }
   const plan = releaseSuspense({ open, releaseAt: stage.release, firstFreeBar: k, B: { songId: b.id, analysis: b.analysis }, rng: seededRandom(6) });
+  // A song that ends under it starts again, as the show has it.
+  if (firstAt < plan.T) deck.cue(firstAt, resumeSec(seam), seam.xfadeSec, { equalPower: true });
   startTransition(core, { type: 'startTransition', plan: { ...plan, seed: 1, reqId: null, targetPos: 1 }, fromHoldMusic: false, drum: { removeId: null, targetId: b.id, minLaps: 0, brake: true, seed: 1, fakeOut: null } } as Parameters<typeof startTransition>[1]);
   return { opens: open.loopStart, lands: plan.T, bpm: a.analysis.tempo.bpm, info: { style: "Today's", climb: 1, exit: plan.exit, teases } };
 }
@@ -197,7 +201,8 @@ export class SuspenseLab {
   private readonly harmonyDir: string;
   constructor(harmonyDir: string) { this.harmonyDir = harmonyDir; }
 
-  async render(scene: Scene, teller: Teller, hold: number): Promise<{ told: Told & { kit?: Kit }; buffer: AudioBuffer; from: number; to: number; press: number; release: number; speed: number; a: Song; b: Song }> {
+  /** `wait`: how long after the release the next song may land (today's waits for a phrase of the song to end). */
+  async render(scene: Scene, teller: Teller, hold: number, wait: number): Promise<{ told: Told & { kit?: Kit }; buffer: AudioBuffer; from: number; to: number; press: number; release: number; speed: number; a: Song; b: Song }> {
     const { core } = this.lab;
     await core.graph.loadSamples(ENGINE.fxSamples);
     const [a, b, ...others] = await Promise.all([scene.a, scene.b, ...scene.others].map((id) => this.lab.song(id)));
@@ -208,7 +213,7 @@ export class SuspenseLab {
     const begin = scene.press - BEFORE_SEC - 1;
     const press = BEFORE_SEC + 1;
     const release = press + hold;
-    const ctx = new OfflineAudioContext(2, Math.ceil((release + 9 + AFTER_SEC) * 48000), 48000);
+    const ctx = new OfflineAudioContext(2, Math.ceil((release + wait + AFTER_SEC) * 48000), 48000);
     const graph = new AudioGraph(ctx, { processingLatencySec: LIMITER_SEC });
     graph.samples = core.graph.samples;
     graph.setVolumes(VOLUME_DEFAULTS, undefined, 0);
@@ -234,7 +239,7 @@ if (import.meta.main) {
   const index: object[] = [];
   for (const scene of SCENES[values.scenes].filter((s) => !only || only.includes(s.a))) {
     for (const option of values.options.split(',')) {
-      const { told, buffer, from, to, press, release, speed, a, b } = await lab.render(scene, TELLERS[option]({ climb: values.climb ? Number(values.climb) : undefined, solo: values.solo }), Number(values.hold));
+      const { told, buffer, from, to, press, release, speed, a, b } = await lab.render(scene, TELLERS[option]({ climb: values.climb ? Number(values.climb) : undefined, solo: values.solo }), Number(values.hold), option === 'today' ? 21 : 6);
       const at = (t: number) => Number((t - from).toFixed(2));
       const file = `${a.id}-${b.id}-${option}${values.climb ? `-${values.climb}` : ''}${values.solo ? `.${values.solo}` : ''}.wav`;
       fs.writeFileSync(path.join(out, file), (values.small ? smallWav : wav)(buffer, from, to));
