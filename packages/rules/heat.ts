@@ -55,9 +55,10 @@ export function heatAt(samples: readonly HeatSample[], nowMs: number, initial = 
  * The samples as the screen moves from scene `from` to `to`: when the round comes back from a Check or a Celebration,
  * every ease under way is finished, so the garland shows the round's Heat as it is now, never the end of a change it
  * went through off the round (7 Dec 2026, the user: "lights still have the old tempetature after a check on the first
- * song"). The same on the projector and the phones. Any other move keeps them (the same array).
+ * song"). The same on the projector and the phones. Any other move keeps them (the same array). The projector has a
+ * scene of its own for the night's Welcome.
  */
-export function heatOnScene<S extends HeatSample>(samples: readonly S[], from: ShowScene | null, to: ShowScene, nowMs: number): readonly S[] {
+export function heatOnScene<S extends HeatSample>(samples: readonly S[], from: ShowScene | 'welcome' | null, to: ShowScene | 'welcome', nowMs: number): readonly S[] {
   if (to !== 'play' || (from !== 'check' && from !== 'celebration')) return samples;
   return samples.map((s) => (s.fromMs <= nowMs && nowMs < s.toMs ? { ...s, toMs: nowMs } : s));
 }

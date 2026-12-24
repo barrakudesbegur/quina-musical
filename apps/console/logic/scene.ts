@@ -15,6 +15,7 @@ export function sceneContext(flow: FlowFields, state: ShowState | null = null): 
     // That intro came out of a Break: Enrere goes back to it (F56).
     introAfterBreak: flow.intro?.afterBreak === true,
     introAfterDoors: flow.intro?.afterDoors === true,
+    introWelcome: flow.intro?.welcome === true,
     paused: flow.pause !== null,
     ...(state?.soundTest ? { soundTest: true } : {}),
     // The Interval playlist is playing: exactly the engine's own test for `intervalSkip`.

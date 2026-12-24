@@ -78,6 +78,16 @@ test("Q34: for the remote, a pad open on another console takes A: that pad's big
   assert.equal(keyDefault(null), null);
 });
 
+test("the night's Welcome: A goes on to round 1's prizes, then Barreja; a press just after the step changed waits", () => {
+  const toPrizes = of('openingWelcome');
+  assert.deepEqual(toPrizes, { control: 'toPrizes', command: { cmd: 'roundIntro', args: { number: 1 } }, enabled: true });
+  assert.equal(of('openingIntro')?.control, 'shuffle');
+  const settle = new DefaultSettle(CONSOLE.defaultSettleMs);
+  settle.see(defaultStep(toPrizes), 0);
+  assert.equal(settle.settled(defaultStep(of('openingIntro')), 5000), false, 'a double press of A never shuffles');
+  assert.equal(settle.settled(defaultStep(of('openingIntro')), 5000 + CONSOLE.defaultSettleMs), true);
+});
+
 test('round start: Barreja once introduced, nothing during the Shuffle, then Següent', () => {
   // Bare: the engine plays the introduced round's card type (roundIntro sent it).
   assert.deepEqual(of('roundStart'), { control: 'shuffle', command: { cmd: 'newRound' }, enabled: true });
@@ -88,7 +98,7 @@ test('round start: Barreja once introduced, nothing during the Shuffle, then Seg
 });
 
 test("the default action is the cluster's big button wherever it is one of the big place's (the user's F2 and F22)", () => {
-  const BIG: Partial<Record<DefaultControl, ClusterLayout['big']>> = { next: 'next', shuffle: 'shuffle', interval: 'interval', roundIntro: 'roundIntro' };
+  const BIG: Partial<Record<DefaultControl, ClusterLayout['big']>> = { next: 'next', shuffle: 'shuffle', interval: 'interval', roundIntro: 'roundIntro', toPrizes: 'toPrizes' };
   let seen = 0;
   for (const [name, make] of Object.entries(FIXTURES)) {
     const state = make(NOW).state;
@@ -98,7 +108,7 @@ test("the default action is the cluster's big button wherever it is one of the b
     // The Check board takes the cluster's place in a Check.
     if (!big || flow.scene === 'check') continue;
     seen++;
-    assert.equal(clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null, flow.intro !== null).big, big, name);
+    assert.equal(clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null, flow.intro !== null, false, flow.intro?.welcome === true).big, big, name);
   }
   assert.ok(seen > 5);
   // «Barreja» at a round's start, «Passa al descans» after a Bingo: what A sends is the big button.

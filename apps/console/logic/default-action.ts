@@ -14,6 +14,8 @@
 //     Celebration's press (`celebrationNext`); while «Seguides» reveals in a row, a press stops it. Nothing under
 //     review (D135: the review's choices are the tablet's only) or between two cards;
 //   - play: Següent;
+//   - the Welcome (the night's first intro's first step): on to round 1's prizes (`roundIntro` again), the cluster's big
+//     button;
 //   - round start: Barreja once the round is introduced (the cluster's big button, in Següent's place: the user's F2),
 //     nothing while the Shuffle runs, then Següent;
 //   - the Desgraciat round with one card left standing: "Comprovar #57" (`claim` for the last card standing,
@@ -36,7 +38,7 @@ import { roundIntroArgs } from './show-data.ts';
 import { standingSummary } from './standing.ts';
 
 /** The console control that does it (each carries `data-default` when it's the one). */
-export type DefaultControl = 'next' | 'check' | 'claimPad' | 'finalePad' | 'padElsewhere' | 'finaleCue' | 'shuffle' | 'interval' | 'roundIntro' | 'endPause' | 'claimLast';
+export type DefaultControl = 'next' | 'check' | 'claimPad' | 'finalePad' | 'padElsewhere' | 'finaleCue' | 'shuffle' | 'interval' | 'roundIntro' | 'toPrizes' | 'endPause' | 'claimLast';
 
 export type DefaultCommand =
   | { cmd: 'next' }
@@ -103,6 +105,7 @@ export function defaultAction(input: DefaultActionInput): DefaultAction | null {
       return next(input);
     }
     case 'roundStart':
+      if (flow.intro?.welcome) return { control: 'toPrizes', command: { cmd: 'roundIntro', args: roundIntroArgs(plan, flow.intro.round) }, enabled: can('roundIntro') };
       if (flow.intro !== null) return { control: 'shuffle', command: { cmd: 'newRound' }, enabled: can('newRound') };
       if (shuffleCountdown(flow.shuffle, nowMs)) return null;
       return next(input);

@@ -5,9 +5,9 @@
 // Moments are timed by the show's clock (landing times, step times, the Shuffle window), never by when a
 // message arrives, and the first summary after mounting only enters the scene: a late join never replays
 // past steps or landings. Pure.
-import type { ShowScene, WinKind } from '../../../packages/ui/flow.ts';
+import type { WinKind } from '../../../packages/ui/flow.ts';
 import type { HeatSample } from '../../../packages/rules/heat.ts';
-import type { CelebrationLook, StageView } from '../view.ts';
+import type { CelebrationLook, StageScene, StageView } from '../view.ts';
 import { checkReveal, typeReveal, type CheckVerdict, type StepState, type TypeState } from './check.ts';
 import { motionAt, type MotionPhase } from './motion.ts';
 import { fateAt, type NinoFate } from './finale.ts';
@@ -49,7 +49,7 @@ export type AnimName = (typeof ANIM_NAMES)[number];
 
 /** `detail` of a `quina:anim` event. Only public facts: never the incoming song or a private field. */
 export type AnimDetail =
-  | { name: 'scene-enter'; scene: ShowScene }
+  | { name: 'scene-enter'; scene: StageScene }
   | { name: 'spin' }
   | { name: 'landing'; songId: number }
   | { name: 'suspense' }
@@ -66,10 +66,10 @@ export type AnimDetail =
   | { name: 'celebrate'; kind: CelebrationLook }
   /** The scene left a Celebration for `scene` (F9), or a Check for the round (U258): that scene's entrance from the
    * edges, in place of its `scene-enter`. */
-  | { name: 'celebrate-end'; scene: ShowScene }
+  | { name: 'celebrate-end'; scene: StageScene }
   /** The round left for a Check or a Celebration (`scene`, F65): `celebrate-end`'s return after a Line, backwards (the
    * stage fires it as it swaps the scenes, not from the moments). */
-  | { name: 'round-leave'; scene: ShowScene }
+  | { name: 'round-leave'; scene: StageScene }
   /** The Desgraciat's finale (D161): finalists come on stage, fall, leave at the next Spin, come back with Enrere, are
    * saved together («Salvats!», D181), or one is left. Their numbers are public: they're on stage. */
   | { name: 'finale-enter'; numbers: number[] }
@@ -79,7 +79,7 @@ export type AnimDetail =
   | { name: 'finale-safe' }
   | { name: 'finale-win'; number: number }
   | { name: 'interval-rotate' }
-  | { name: 'idle'; scene: ShowScene }
+  | { name: 'idle'; scene: StageScene }
   | { name: 'credits' }
   | { name: 'pause'; on: boolean }
   | { name: 'link-lost'; lost: boolean };
@@ -87,7 +87,7 @@ export type AnimDetail =
 export interface Moments {
   /** Built from a real snapshot (not the placeholder before the first one arrives). */
   synced: boolean;
-  scene: ShowScene;
+  scene: StageScene;
   /** Changes when the scene is entered again for something new (another round, another celebration). */
   sceneKey: string;
   paused: boolean;
@@ -187,13 +187,14 @@ export function momentsOf(view: StageView, { nowMs, heat, linkLost, checkMarkAt,
       break;
     }
     case 'before':
+    case 'welcome':
     case 'after':
       break;
   }
   return moments;
 }
 
-const IDLE_SCENES: ReadonlySet<ShowScene> = new Set(['before', 'interval', 'after']);
+const IDLE_SCENES: ReadonlySet<StageScene> = new Set(['before', 'welcome', 'interval', 'after']);
 
 /** What entering a scene starts. */
 function enterScene(next: Moments): AnimDetail[] {

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { AudioGraph } from '../../engine/src/audio/graph.ts';
 import { CHECK_FAIL_TRACK, HoldMusic, type HoldMusicMood, type HoldTrack } from '../../engine/src/audio/holdmusic.ts';
 import { AUTO_SOUNDS_DEFAULT, VOLUME_DEFAULTS } from '@quina/protocol';
-import { FLOW, HOLD } from '../../engine/src/config.ts';
+import { FLOW, HOLD, INTRO } from '../../engine/src/config.ts';
 import type { EngineCore } from '../../engine/src/runtime/core.ts';
 import { soundTest } from '../../engine/src/runtime/sound-test.ts';
 import { renderSuspended } from '../../engine/src/offline-render.ts';
@@ -569,4 +569,89 @@ test('sound check keeps the fail song silent for the full decoded cue, including
     assert.ok(rmsOf(audio, 0, Math.floor(end * SR)) < 1e-6);
     assert.ok(rmsOf(audio, Math.floor((end + 1) * SR), SR * 4) > 0.001);
   }
+});
+
+// ------------------------------------------------------------------------------------------ the intros' own tracks
+/** An intro track: a 1 s tone looped as 2 bars of 4 (a downbeat every 0.5 s), decoded. */
+function introTrack(ctx: BaseAudioContext, name: string, hz: number, soundSec = 0): HoldTrack {
+  const t = track(name, 'intro', sine(ctx, hz));
+  t.loops[0] = { ...t.loops[0], bars: 2, soundSec };
+  return t;
+}
+
+/** Render `sec` seconds with a Welcome playing from the start and `steps` at their times. */
+async function renderIntros(sec: number, steps: readonly [number, (hold: HoldMusic) => Promise<void> | void][]): Promise<{ out: Float32Array[]; hold: HoldMusic; at: number; names: (string | undefined)[] }> {
+  const { result } = await renderWithSuspends(async () => {
+    const ctx = new OfflineAudioContext(2, sec * SR, SR);
+    const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
+    const tones = { a: 330, b: 880, c: 550 } as Record<string, number>;
+    hold.tracks = Object.entries(tones).map(([name, hz]) => introTrack(ctx, name, hz, name === 'b' ? 0.1 : 0));
+    // A track let go decodes again.
+    hold.load = async (t) => {
+      t.loops[0].buffer ??= sine(ctx, tones[t.name]!);
+      return t;
+    };
+    hold.introMusic = { welcome: 'a', rounds: { 1: 'b' } };
+    await hold.intro({ moment: 'welcome', at: 0, levelDb: 0, fadeSec: 0.05 });
+    let at = 0;
+    const names: (string | undefined)[] = [];
+    const audio = await renderSuspended(ctx, steps.map(([time, run]) => ({
+      at: time,
+      run: async () => {
+        await run(hold);
+        names.push(hold.voice?.track.name);
+        at = Math.max(at, hold.voice?.startAt ?? 0);
+      },
+    })));
+    return { out: channelsOf(audio), hold, at, names };
+  });
+  return result;
+}
+
+test("the Welcome's music hands over to round 1's on its downbeat: no hole, no click over it, and its echo is gone soon after", async () => {
+  const { out, hold, at } = await renderIntros(6, [[1.7, (h) => h.intro({ moment: 1, at: 1.7, levelDb: 0, fadeSec: 2 })]]);
+  assert.equal(hold.voice?.track.name, 'b');
+  // The Welcome's loop started 0.02 s in: its downbeats are every half second from there, the first one far enough at 2.52 s.
+  const { leadSec, waitSec, tailSec } = INTRO.handover;
+  assert.ok(at - 1.7 >= leadSec && at - 1.7 <= waitSec, `${(at - 1.7).toFixed(2)} s after the press`);
+  assert.ok(Math.abs(at - 2.52) < 0.003, `on a downbeat (${at.toFixed(3)} s)`);
+  assert.equal(hold.voice?.offsetSec, 0.1, 'from its first sound');
+  const s = (t: number) => Math.round(t * SR);
+  const level = (t: number) => db(rmsOf(out, s(t), s(t + 0.05)));
+  const tone = level(1);
+  for (let t = 1.6; t < 5.5; t += 0.05) assert.ok(level(t) > tone - 3 && level(t) < tone + 5, `${t.toFixed(2)} s: ${level(t).toFixed(1)} dB against ${tone.toFixed(1)}`);
+  // Once the echo has faded only round 1's tone is left: 880 Hz crosses zero 1760 times a second.
+  const from = s(at + tailSec + 0.1);
+  let crossings = 0;
+  for (let i = from; i < from + SR; i++) if (out[0][i] < 0 !== out[0][i + 1] < 0) crossings++;
+  assert.ok(Math.abs(crossings - 1760) <= 4, `${crossings} zero crossings`);
+});
+
+test('a stop in the middle of a handover takes both tracks; the same intro again plays on; one gone back to gets the same track', async () => {
+  const cut = await renderIntros(5, [
+    [1.7, (h) => h.intro({ moment: 1, at: 1.7, levelDb: 0, fadeSec: 2 })],
+    [1.8, (h) => h.stop({ at: 1.8, fadeSec: 0.2 })],
+  ]);
+  assert.equal(cut.hold.voice, null);
+  assert.ok(db(rmsOf(cut.out, Math.round(2.05 * SR), 4 * SR)) < -60, 'silent once the fade is over');
+
+  const again = await renderIntros(3, [[1, (h) => h.intro({ moment: 'welcome', at: 1, levelDb: 0, fadeSec: 2 })]]);
+  assert.equal(again.at, 0.02, 'plays on');
+  const { names } = await renderIntros(6, [
+    [1.5, (h) => h.intro({ moment: 7, at: 1.5, levelDb: 0, fadeSec: 2 })],
+    [3.1, (h) => h.intro({ moment: 'welcome', at: 3.1, levelDb: 0, fadeSec: 2 })],
+    [4.5, (h) => h.intro({ moment: 7, at: 4.5, levelDb: 0, fadeSec: 2 })],
+  ]);
+  assert.deepEqual(names, ['c', 'a', 'c'], 'the one no intro names, and the same one again');
+});
+
+test('only the tracks of the intro on and of the next one stay decoded', async () => {
+  const ctx = new OfflineAudioContext(2, SR, SR);
+  const hold = new HoldMusic(new AudioGraph(ctx, NODE_GRAPH), () => 0);
+  hold.tracks = ['a', 'b', 'c', 'd'].map((n) => introTrack(ctx, n, 330));
+  hold.introMusic = { welcome: 'a', rounds: { 1: 'b', 2: 'c', 3: 'd' } };
+  hold.load = async (t) => t;
+  await hold.intro({ moment: 1, at: 0 });
+  assert.deepEqual(hold.tracks.map((t) => t.loops[0].buffer !== undefined), [false, true, true, false]);
+  assert.equal(hold.voice?.track.name, 'b');
 });

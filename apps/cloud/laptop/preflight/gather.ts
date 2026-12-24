@@ -203,9 +203,11 @@ async function repertoireChecks(o: PreflightOptions, repertoire: Repertoire): Pr
     ...SFX_NAMES.filter((n) => !fs.existsSync(path.join(MEDIA, 'fx', `${n}.mp3`))),
   ];
   // The Hold index names each track's audio relative to the data root (data/cache/hold/<name>.flac).
-  const holdIndex = readJson(path.join(OUT, 'hold', 'index.json')) as { files?: { name: string; pcm: string }[] } | null;
+  const holdIndex = readJson(path.join(OUT, 'hold', 'index.json')) as { files?: { name: string; pcm: string; category?: string }[] } | null;
   const hold = holdIndex?.files ?? [];
   out.push(...checks.soundsCheck(missingSounds, hold.length, hold.filter((h) => !fs.existsSync(path.resolve(ROOT, h.pcm))).map((h) => h.name), w));
+  const introMusic = checks.introMusicCheck(holdIndex, (name) => hold.some((h) => h.name === name && h.category === 'intro' && fs.existsSync(path.resolve(ROOT, h.pcm))), w);
+  if (introMusic) out.push(introMusic);
   // The two playlists (D366): Pausa's, and the Break's (also the doors' and the end's).
   for (const set of ['pausa', 'breaks'] as const) {
     out.push(checks.musicSetCheck(set, readJson(path.join(OUT, 'interval', set, 'index.json')), (slug) => fs.existsSync(path.join(CACHE, 'interval', set, `${slug}.flac`)), w));

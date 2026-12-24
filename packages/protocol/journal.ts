@@ -162,6 +162,9 @@ export interface SceneChangedEntry extends EntryBase {
   /** Back in a scene it had left (F56: Enrere at a round's intro, back to the Break): since when that scene was on, so
    * the Break's countdown and guide come back as they were. Absent otherwise: the scene starts at `atMs`. */
   sinceMs?: number;
+  /** The night's first intro is at its first step, the Welcome (`roundStart` only). Its second step, the round's name and
+   * prizes, is another entry without it, whose `sinceMs` is the Welcome's start: the whole intro has one. */
+  welcome?: true;
 }
 
 /** A Claim was made. (`winKind`, because `kind` names the entry.) */
@@ -388,8 +391,8 @@ export interface GameRecord {
   sceneSinceMs: number;
   /** In `roundStart` before its Shuffle, the round being introduced (`cardType` as for RecordedRound), and the Break it
    * came out of (F56, absent if none): when it started and, if the presenters set one, its end (`interval.end`), so
-   * Enrere at the intro goes back to it as it was. */
-  intro: { round: number; kind: RoundKind; cardType?: string; side?: number; fromBreak?: IntroBreak } | null;
+   * Enrere at the intro goes back to it as it was. `welcome`: the night's first intro, still at its Welcome. */
+  intro: { round: number; kind: RoundKind; cardType?: string; side?: number; fromBreak?: IntroBreak; welcome?: true } | null;
   /** In `interval`, the break's end as the presenters set it (`interval.end`); absent otherwise (the plan's guide). */
   intervalEndMs?: number;
   /** In `interval`, that end is «Auto»'s (its `interval.end` was `by: 'auto'`); absent when the presenters set it. */
@@ -680,7 +683,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       }
       // Entering `roundStart` introduces a round; its `round.started` (the Shuffle), or leaving, ends the intro.
       record.intro = entry.scene === 'roundStart'
-        ? { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), side: entry.side ?? DEFAULT_SIDE, ...(fromBreak ? { fromBreak } : {}) }
+        ? { round: entry.round, kind: entry.roundKind, cardType: entry.cardType ?? defaultCardType(entry.roundKind), side: entry.side ?? DEFAULT_SIDE, ...(fromBreak ? { fromBreak } : {}), ...(entry.welcome ? { welcome: true as const } : {}) }
         : null;
       return;
     }

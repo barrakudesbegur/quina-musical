@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BREAK_GUIDE_SEC, checkGamePlan, defaultCardType, emptyRecord, extendJournal, PROTOCOL_VERSION, replayJournal, type GameRecord, type JournalEntry, type JournalSettings, type ShowEvent, type ShowState } from '@quina/protocol';
 import { breakOfRecord, projectEntry, projectEvent, type ProjectionContext } from '../../src/domain/projection.ts';
+import { checkJournalEntry } from '../../src/domain/journal-check.ts';
 import { applyPublic, emptyPublicState, PUBLIC_FEED, type PublicChange, type PublicSpin, type PublicState } from '@quina/protocol';
 import { JournalBuilder } from '../support/journal-builder.ts';
 import { CLOUD, LINK } from '../../src/config.ts';
@@ -153,6 +154,21 @@ test('the round being introduced is public before its Shuffle, and goes once it 
   assert.equal(state.scene, 'play');
   assert.equal(state.rounds[0]?.cardType, 'especial');
   assert.equal(state.rounds[0]?.introAtMs, introSince(b.entries), "when its intro began stays on the round (Horari's opening)");
+});
+
+test("the night's first intro: at the Welcome its prizes stay locked; then they are public, one intro from the Welcome on", () => {
+  const entry = (atMs: number, extra: object): JournalEntry => ({ gameId: 'g-welcome', seq: 0, atMs, kind: 'scene.changed', scene: 'roundStart', round: 1, roundKind: 'normal', cardType: 'normal', ...extra }) as JournalEntry;
+  const welcome = { ...entry(1000, { welcome: true }), seq: 1 };
+  const prizes = { ...entry(200_000, { sinceMs: 1000 }), seq: 2 };
+  for (const e of [welcome, prizes]) assert.equal(checkJournalEntry(e).ok, true);
+  assert.equal(checkJournalEntry({ ...welcome, welcome: 'yes' }).ok, false);
+  const record = extendJournal(emptyRecord('g-welcome'), [welcome]);
+  assert.deepEqual([record.intro?.welcome, record.prizesRevealed], [true, []]);
+  const at = (entries: JournalEntry[]) => project(entries).state;
+  const intro = { round: 1, kind: 'normal', cardType: 'normal', sinceMs: 1000 + OFFSET };
+  assert.deepEqual([at([welcome]).scene, at([welcome]).intro], ['roundStart', intro]);
+  assert.deepEqual(at([welcome, prizes]).intro, intro, 'its start is the opening (Horari)');
+  assert.equal(extendJournal(record, [prizes]).intro?.welcome, undefined);
 });
 
 test('the Desgraciat round: public as its kind; the last card standing wins it and ends it, with no Line', () => {

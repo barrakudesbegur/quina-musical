@@ -1248,6 +1248,15 @@ export const INTRO = Object.freeze({
   /** The intro fader carries the full level, including its quiet default. */
   levelDb: 0,
   fadeInSec: 2,
+  /**
+   * From one intro's track to the next (the Welcome's to round 1's): the next one starts from its first sound on a
+   * downbeat of the one playing, at least `leadSec` and at most `waitSec` from now (else after `leadSec`: its bars are
+   * longer, or it has no grid). The one playing sends its last beat into an echo, stops on that downbeat over `cutSec`,
+   * and the echo thins out and fades over `tailSec`.
+   */
+  handover: Object.freeze({
+    leadSec: 0.35, waitSec: 2.2, cutSec: 0.03, tailSec: 1.6, feedback: 0.45, tailHpfHz: Object.freeze({ from: 200, to: 2500 }), fallbackBeatSec: 0.45,
+  }),
 });
 
 /** A throw song's track: decoded by tools/prep/hold.py (data/media/throw/, category "throw", /holdaudio/<name>.flac). */

@@ -702,8 +702,12 @@ export interface IntroInfo {
   /** It came out of a Break: Enrere (`back`) goes back to that Break as it was, its music set and its end (F56; the
    * scene rules' `introAfterBreak`). Optional in the type only: the engine always sends it; absent means false. */
   afterBreak?: boolean;
-  /** Enrere can return to the opening screen before the first Shuffle. */
+  /** The night's first intro: Enrere goes back a step before the first Shuffle, from its prizes to the Welcome and from
+   * the Welcome to the doors. */
   afterDoors?: boolean;
+  /** The night's first intro is at its Welcome: the presenters introduce themselves and explain the game. The screens name
+   * no round yet and its prizes stay locked; `roundIntro` goes on to them. Absent at every other intro. */
+  welcome?: true;
 }
 
 /** The whole show as the engine sees it. Sent after every change and in answer to `getState`. */
@@ -725,6 +729,12 @@ export interface ShowState {
    * music plays. Not journaled. Optional in the type only: the engine always sends it.
    */
   holdMusicTrack?: HoldTrackInfo | null;
+  /**
+   * The intro's track (the Welcome's, a round's) by its name and cover once the room hears it, from the intro through its
+   * Shuffle until the first Spin takes over. Null otherwise, in Pausa, and for a file with no title. Not journaled.
+   * Optional in the type only: the engine always sends it.
+   */
+  introTrack?: HoldTrackInfo | null;
   /**
    * A Celebration's music that plays with no Celebration on and no song (CelebrationMusicPlaying): the victory track or
    * the Winning song (played on, its Repeat) after a cancelled Spin, for example, which `celebration` no longer names. Null otherwise, and
