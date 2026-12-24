@@ -315,7 +315,7 @@ dataTest("the doors' flag counts round 1's first plays as the later rounds' do (
     later: { kinds: ['normal', 'desgraciat', 'normal'] as RoundKind[], pools: ['1', '1', '1'], cards: [0, 0, 0], intervalSec: 180, throwsSec: 7 * 60 },
   };
   const est = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: null, pool: '1', cards: 0 } });
-  assert.deepEqual(h.show.snapshot().schedule, { roundEndMs: est.roundEndMs, gameEndMs: est.gameEndMs, roundDriftSec: 0, gameDriftSec: null, night: null });
+  assert.deepEqual(h.show.snapshot().schedule, { roundEndMs: est.roundEndMs, gameEndMs: est.gameEndMs, roundDriftSec: 0, gameDriftSec: null, night: null, played: [] });
   // Before the night nothing has played: each of round 1's songs is a first play, 22 s instead of 14 at the default Pace
   // (each as the engine lands it).
   const asBefore = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1', cards: 0 } });
