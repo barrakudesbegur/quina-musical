@@ -8,8 +8,10 @@
     lost on the way there from the round before, and pale where they weren't, so the column shows where the time goes and
     where Auto wins it back. The rounds over have a ✓ and their real start, the one going on is on a wash with «Ara» and its expected end,
     and the coming ones have a «~»; those say nothing while they are on time.
-  - The long Descans is a band across the tab, right after the Desgraciat; the rounds before it and after it are two
-    columns each, read down one and then the other. A short Break marks the round it leads to.
+  - Two columns, each read down, that never mix the night's halves (the user, 24 Dec: "i want 1-5 + desgraciat on the left,
+    and the resd on the right, not mixed"): the first ends with the long Descans, right under the Desgraciat, and the
+    last round takes that height in the second, so the rounds line up and both columns end together. A short Break marks
+    the round it leads to.
   Every time comes from the state and the plan (logic/night-schedule.ts), so it follows the night by itself, through a
   reload and through the cloud. All of it is information: nothing here is pressed or looks it. A changed time fades in
   where it is (ANIMATIONS.md › time-settle), and no row changes its height as the night moves on.
@@ -18,7 +20,7 @@
   import Icon from '../../../packages/ui/icons/Icon.svelte';
   import { clockParts, formatClock, formatDrift } from '../../../packages/rules/time.ts';
   import { getConsole } from '../context.ts';
-  import { autoNote, nightBlocks, nightEnd, nightRows, shownStarts, type BreakRow, type RoundRow, type StartDelta } from '../logic/night-schedule.ts';
+  import { autoNote, nightColumns, nightEnd, nightRows, shownStarts, type BreakRow, type RoundRow, type StartDelta } from '../logic/night-schedule.ts';
   import { lineParts } from '../logic/night-script.ts';
   import { autoText } from '../script-text.ts';
   import { S } from '../strings.ts';
@@ -27,7 +29,7 @@
   const model = getConsole();
   const snap = $derived(model.show.state);
   const rows = $derived(snap ? nightRows(snap, model.plan) : []);
-  const blocks = $derived(nightBlocks(rows));
+  const columns = $derived(nightColumns(rows));
   const end = $derived(snap ? nightEnd(snap) : null);
   const auto = $derived(snap ? autoNote(snap, model.plan) : null);
   /** The minutes shown for the starts to come: each stays put until its forecast really moves. */
@@ -86,11 +88,13 @@
 {/snippet}
 
 {#snippet longBreak(row: BreakRow)}
-  <p class="hours__break" data-state={row.state} data-break={row.afterRound}>
-    {#if row.state === 'now'}<span class="hours__here">{T.now}</span>{:else}<Icon name={row.state === 'done' ? 'check' : 'cup'} />{/if}
+  <li class="hours__break" data-state={row.state} data-break={row.afterRound}>
+    <span class="hours__mark">
+      {#if row.state === 'done'}<Icon name="check" /><span class="visually-hidden">{`${T.done}: `}</span>{:else if row.state === 'now'}{T.now}{:else}<Icon name="cup" />{/if}
+    </span>
     <span>{T.break}</span>
-    {#if row.minutes !== null}<span>{T.minutes(row.minutes)}</span>{/if}
-  </p>
+    {#if row.minutes !== null}<span class="hours__length">{T.minutes(row.minutes)}</span>{/if}
+  </li>
 {/snippet}
 
 {#if snap && end}
@@ -119,18 +123,13 @@
       {/if}
     </section>
     <div class="hours__night">
-      {#each blocks as block (block.kind === 'break' ? `b${block.row.afterRound}` : `r${block.columns[0][0]?.number}`)}
-        {#if block.kind === 'break'}{@render longBreak(block.row)}
-        {:else}
-          <div class="hours__columns">
-            {#each block.columns as column, c (c)}
-              {#if column.length}
-                <ol class="hours__list">
-                  {#each column as row (row.number)}{@render roundRow(row)}{/each}
-                </ol>
-              {/if}
+      {#each columns as column, c (c)}
+        {#if column.length}
+          <ol class="hours__list">
+            {#each column as row (row.kind === 'round' ? `r${row.number}` : `b${row.afterRound}`)}
+              {#if row.kind === 'round'}{@render roundRow(row)}{:else}{@render longBreak(row)}{/if}
             {/each}
-          </div>
+          </ol>
         {/if}
       {/each}
     </div>
@@ -144,9 +143,12 @@
   /* Read at arm's length: the times the biggest. Everything fits the tablet's panel; where it scrolls (a phone), its end
      keeps clear of the panel's edge. */
   .hours {
-    --hours-row: 4rem;
+    --hours-row: 4.125rem;
     --hours-pad: var(--space-3);
+    --hours-mark: 2.5rem;
+    --hours-time: 8.625rem;
     --hours-cell: 6rem;
+    --hours-gap: var(--space-2);
     --hours-line: var(--line-width-thin) dashed var(--color-track);
     display: flex;
     flex-direction: column;
@@ -250,25 +252,18 @@
 
   /* ---- the rounds: the start first, as in any timetable, then the name; at the end, how far from the plan ---- */
   .hours__night {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-5);
     font-size: 1.625rem;
     font-weight: 900;
     font-variant-numeric: tabular-nums;
   }
 
-  .hours__columns {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-5);
-  }
-
+  /* Rows of one height, so the rounds of both columns line up; the last one takes what the Descans takes beside it */
   .hours__list {
-    display: grid;
-    grid-template-columns: 3.25rem max-content minmax(0, 1fr) var(--hours-cell);
-    grid-auto-rows: var(--hours-row);
-    column-gap: var(--space-2);
+    display: flex;
+    flex-direction: column;
     overflow: clip;
     margin: 0;
     padding: 0;
@@ -276,15 +271,26 @@
     list-style: none;
   }
 
-  .hours__row {
-    position: relative;
+  .hours__row,
+  .hours__break {
     display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
+    grid-template-columns: var(--hours-mark) var(--hours-time) minmax(0, 1fr) var(--hours-cell);
+    column-gap: var(--hours-gap);
     align-content: center;
     align-items: center;
-    padding-inline: var(--hours-pad);
     border-radius: var(--radius-md);
+  }
+
+  .hours__row {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    min-height: var(--hours-row);
+    padding-inline-start: var(--hours-pad);
+  }
+
+  .hours__row:last-child {
+    flex: 1 0 auto;
   }
 
   /* The line between two rounds: a short Break. It stops at the cells, which are one strip */
@@ -325,7 +331,6 @@
   }
 
   .hours__time {
-    min-width: 8.5rem;
     font-size: 1.875rem;
     text-align: end;
     white-space: nowrap;
@@ -393,16 +398,17 @@
     background: color-mix(in srgb, var(--color-cyan) 45%, var(--color-surface));
   }
 
-  /* ---- the long Descans, across both columns ---- */
+  /* ---- the long Descans: a lower row under the round before it ---- */
   .hours__break {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: var(--space-3);
+    flex: none;
     min-height: 3.25rem;
-    margin: 0;
-    border-radius: var(--radius-md);
+    margin-block-start: var(--space-2);
+    padding-inline: var(--hours-pad);
     background: color-mix(in srgb, var(--color-cyan) 24%, var(--color-surface));
+  }
+
+  .hours__break:not(:last-child) {
+    margin-block-end: var(--space-2);
   }
 
   .hours__break[data-state='done'] {
@@ -413,24 +419,26 @@
     background: color-mix(in srgb, var(--color-gold) 38%, var(--color-surface));
   }
 
-  .hours__break :global(svg) {
-    width: 1.625rem;
-    height: 1.625rem;
+  .hours__length {
+    grid-column: 3 / -1;
+    text-align: end;
+    white-space: nowrap;
   }
 
-  .hours__here {
-    font-size: 1.25rem;
+  /* The strip of cells ends rounded where the Descans cuts it */
+  .hours__row:has(+ .hours__break) > .hours__delta {
+    border-end-end-radius: var(--radius-md);
+  }
+
+  .hours__break + .hours__row > .hours__delta {
+    border-start-end-radius: var(--radius-md);
   }
 
   /* A lower screen (the browser's bars): everything a step tighter, so it still fits */
   @media (max-height: 48rem) {
     .hours {
-      --hours-row: 3.375rem;
+      --hours-row: 3.5rem;
       gap: var(--space-3);
-    }
-
-    .hours__night {
-      gap: var(--space-2);
     }
 
     .hours__drift {
@@ -446,26 +454,19 @@
   @container hours (width < 58rem) {
     .hours__night {
       --hours-pad: var(--space-2);
+      --hours-mark: 2rem;
+      --hours-time: 6.5rem;
       --hours-cell: 3.5rem;
+      --hours-gap: 6px;
+      column-gap: var(--space-3);
       font-size: 1.25rem;
     }
 
-    .hours__columns {
-      column-gap: var(--space-3);
-    }
-
-    .hours__list {
-      grid-template-columns: 2.75rem max-content minmax(0, 1fr) var(--hours-cell);
-      column-gap: 6px;
-    }
-
     .hours__time {
-      min-width: 6.5rem;
       font-size: 1.4375rem;
     }
 
     .hours__mark,
-    .hours__here,
     .hours__delta[data-way='onTime'] {
       font-size: 1.0625rem;
     }
@@ -497,7 +498,7 @@
   /* A phone: one column, the panel scrolls */
   @container hours (width < 40rem) {
     .hours__now,
-    .hours__columns {
+    .hours__night {
       grid-template-columns: minmax(0, 1fr);
     }
 
@@ -523,33 +524,18 @@
     }
 
     .hours__night {
+      --hours-mark: 1.875rem;
+      --hours-time: 6.125rem;
       --hours-cell: 3rem;
-    }
-
-    /* The columns are one list here: the line and the strip of cells go on from one to the other */
-    .hours__columns {
-      overflow: clip;
-      border-radius: var(--radius-md);
-    }
-
-    .hours__list {
-      grid-template-columns: 2.375rem max-content minmax(0, 1fr) var(--hours-cell);
-      column-gap: 4px;
-      border-radius: 0;
+      --hours-gap: 4px;
     }
 
     .hours__time {
-      min-width: 5.875rem;
       font-size: 1.3125rem;
     }
 
-    .hours__list + .hours__list > .hours__row:first-child:not([data-here]) {
-      border-block-start: var(--hours-line);
-      border-radius: 0;
-
-      > .hours__delta {
-        inset-block-start: calc(-1 * var(--line-width-thin));
-      }
+    .hours__list:has(> .hours__break:last-child) + .hours__list {
+      margin-block-start: var(--space-2);
     }
   }
   }

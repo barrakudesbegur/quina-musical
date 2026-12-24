@@ -87,26 +87,13 @@ export function nightRows(state: Snap, plan: GamePlan | null): NightRow[] {
   return rows;
 }
 
-/** A stretch of rounds in two columns, read down the first and then the second, or a long Break across both. */
-export type NightBlock = { kind: 'rounds'; columns: [RoundRow[], RoundRow[]] } | { kind: 'break'; row: BreakRow };
-
-export function nightBlocks(rows: readonly NightRow[]): NightBlock[] {
-  const blocks: NightBlock[] = [];
-  let stretch: RoundRow[] = [];
-  const close = (): void => {
-    const half = Math.ceil(stretch.length / 2);
-    if (half) blocks.push({ kind: 'rounds', columns: [stretch.slice(0, half), stretch.slice(half)] });
-    stretch = [];
-  };
-  for (const row of rows) {
-    if (row.kind === 'round') stretch.push(row);
-    else {
-      close();
-      blocks.push({ kind: 'break', row });
-    }
-  }
-  close();
-  return blocks;
+/** The night in two columns, each read down: the first ends with the long Break nearest the night's middle, right under the
+ *  round before it; with none near it, they part at the middle, and a long Break elsewhere stays among its rounds. */
+export function nightColumns(rows: readonly NightRow[]): [NightRow[], NightRow[]] {
+  const half = rows.length / 2;
+  const near = rows.flatMap((r, i) => (r.kind === 'break' && Math.abs(i - half) < rows.length / 5 ? [i] : [])).sort((a, b) => Math.abs(a - half) - Math.abs(b - half))[0];
+  const at = near === undefined ? Math.ceil(half) : near + 1;
+  return [rows.slice(0, at), rows.slice(at)];
 }
 
 /** A round's start against the plan's: whole minutes, and whether time was lost on the way there from the round before. */

@@ -7,7 +7,7 @@ import { NIGHT_MOMENTS, nightPlan, type NightMomentName } from '../../../../../p
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import type { GamePlan } from '../../../../../packages/ui/plan.ts';
-import { STEADY_MS, autoNote, nightBlocks, nightEnd, nightRows, shownStarts, steadyMinute, type NightRow } from '../../../../console/logic/night-schedule.ts';
+import { STEADY_MS, autoNote, nightColumns, nightEnd, nightRows, shownStarts, steadyMinute, type NightRow } from '../../../../console/logic/night-schedule.ts';
 import { autoText } from '../../../../console/script-text.ts';
 
 const MIN = 60_000;
@@ -96,13 +96,13 @@ test('each start against the plan: how late or early, strong where minutes were 
   assert.ok(nightRows(state, plan).every((r) => r.kind === 'break' || r.plannedMs === planned.get(r.number)));
 });
 
-test('the long Descans parts the night in two blocks of two columns; a night without one is a single block', () => {
+test("two columns that never mix the night's halves: the long Descans ends the first, under the Desgraciat; a night without one near its middle parts there", () => {
   const { state, plan } = at('hoursLate');
-  const shape = (p: GamePlan | null) => nightBlocks(nightRows(state, p)).map((b) => (b.kind === 'break' ? `b${b.row.afterRound}` : b.columns.map((c) => c.map((r) => r.number))));
-  assert.deepEqual(shape(plan), [[[1, 2, 3], [4, 5, 6]], 'b6', [[7, 8, 9], [10, 11, 12]]]);
-  assert.deepEqual(shape({ ...plan, schedule: { ...plan.schedule, throws: [] } }), [[[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]]);
-  assert.deepEqual(shape({ ...plan, schedule: { ...plan.schedule, throws: [{ afterRound: 1, minutes: 10 }, { afterRound: 6, minutes: 10 }] } }), [[[1], []], 'b1', [[2, 3, 4], [5, 6]], 'b6', [[7, 8, 9], [10, 11, 12]]]);
-  assert.deepEqual(shape(null), [], 'no plan, no rows');
+  const shape = (p: GamePlan | null) => nightColumns(nightRows(state, p)).map((column) => column.map((r) => (r.kind === 'break' ? `b${r.afterRound}` : r.number)));
+  assert.deepEqual(shape(plan), [[1, 2, 3, 4, 5, 6, 'b6'], [7, 8, 9, 10, 11, 12]]);
+  assert.deepEqual(shape({ ...plan, schedule: { ...plan.schedule, throws: [] } }), [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]);
+  assert.deepEqual(shape({ ...plan, schedule: { ...plan.schedule, throws: [{ afterRound: 1, minutes: 10 }] } }), [[1, 'b1', 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]], 'elsewhere it stays among its rounds');
+  assert.deepEqual(shape(null), [[], []], 'no plan, no rows');
 });
 
 test("on time or not: the header's Drift in whole minutes, the moon's end and the plan's; nothing to compare with without a start", () => {
