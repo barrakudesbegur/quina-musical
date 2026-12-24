@@ -32,6 +32,7 @@ import { tempoMatch } from '../engine/src/plan/tempo.ts';
 import { seededRandom } from '../engine/src/rng.ts';
 import { apply } from '../engine/src/runtime/effects.ts';
 import { createCore, type EngineCore } from '../engine/src/runtime/core.ts';
+import { SuspendRaced, renderSuspended } from '../engine/src/offline-render.ts';
 import { songBounds } from '../engine/src/runtime/music.ts';
 import { startTransition } from '../engine/src/runtime/transitions.ts';
 import { repeatSeam } from '../engine/src/plan/repeat.ts';
@@ -161,15 +162,15 @@ export class OfflineLab {
       if (music) winningLoop.start(music, { at: 0.02, levelDb: FLOW.celebration.winningSongDb, fadeSec: 0.05 });
     }
     // The press happens while the music plays, as in the show: what leaves is read and moved from where it is then.
-    void ctx.suspend(PRESS_SEC).then(() => {
-      startTransition({ ...core, ctx, graph, holdMusic, winningLoop, rt: { ...core.rt, current: null } } as unknown as EngineCore, {
-        type: 'startTransition', plan: { ...plan, seed, reqId: null, targetPos: 1 }, fromHoldMusic: from !== 'silence',
-        drum: { removeId: a.id, targetId: b.id, minLaps: 1, seed, fakeOut: null },
-      } as Parameters<typeof startTransition>[1]);
-      return ctx.resume();
+    const press = () => startTransition({ ...core, ctx, graph, holdMusic, winningLoop, rt: { ...core.rt, current: null } } as unknown as EngineCore, {
+      type: 'startTransition', plan: { ...plan, seed, reqId: null, targetPos: 1 }, fromHoldMusic: from !== 'silence',
+      drum: { removeId: a.id, targetId: b.id, minLaps: 1, seed, fakeOut: null },
+    } as Parameters<typeof startTransition>[1]);
+    const buffer = await renderSuspended(ctx, [{ at: PRESS_SEC, run: press }]).catch((error: unknown) => {
+      if (error instanceof SuspendRaced) return null; // now and then the library refuses the press: once more
+      throw error;
     });
-    await new Promise((done) => setTimeout(done, 50)); // the suspend is asked for on another thread: it must be in before the render starts
-    const buffer = await ctx.startRendering();
+    if (!buffer) return this.renderStart(from, a, b, { type, phase, pace, seed, history }, first);
     return { plan, buffer, from: from === 'silence' ? PRESS_SEC - 1 : PRESS_SEC - BEFORE_SEC, to: plan.T + AFTER_SEC };
   }
 
