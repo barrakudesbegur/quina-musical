@@ -29,7 +29,8 @@ At home, with good internet, on the show laptop and on the spare:
 2. Estat must say **Preparat**. If it doesn't, press **Prepara aquest portàtil**, and do what stays under «A mà».
 3. Comprovacions → **Comprova-ho tot**. If it says files are missing or don't match, press **Baixa els fitxers** in Estat's banner.
 4. If the Wii remote is already there, pair it now ([step 9 below](#the-morning-of-the-27th-in-the-venue)), with each laptop. Don't update macOS after that.
-5. Charge everything.
+5. On both laptops, stop macOS from updating itself overnight: System Settings → General → Software Update → the **ⓘ** beside «Automatic Updates» → switch off **Install macOS updates**. Switch it back on after the event.
+6. Charge everything.
 
 ## The 27th at a glance
 
@@ -79,7 +80,7 @@ The prizes can change until the night starts. None of this needs a new version o
    - Join it to phone A's hotspot. Set its screen to never turn off (iPad: Settings → Display & Brightness → Auto-Lock → Never; Android: Display → Screen timeout, the longest).
    - On the laptop: Adreces → **Consola a la tauleta** → **QR…**. Scan it with the tablet. Treat that QR like the hotspot's password: no photos.
    - Switch phone A's hotspot off and on again: do the laptop and the tablet both come back by themselves?
-   - *If the console doesn't open:* some phones keep their hotspot's devices apart. Try phone B's hotspot. Or open the console online on the tablet's own data: Adreces → **Consola en línia** → **QR…**, with the Barrakudes login. Or work [without the tablet](#without-the-tablet).
+   - *If the console doesn't open:* some phones keep their hotspot's devices apart. Try phone B's hotspot. Or open the console online on the tablet's own data: Adreces → **Consola en línia** → **QR…**, with the Barrakudes login. Sign in with it that same day, even if it opens without asking: a login from the day before can run out in the middle of the night. Or work [without the tablet](#without-the-tablet).
 7. **The sound.**
    - Console ☰ → «Prova de so» → **Comença la prova**. It plays each kind of sound in turn, the chime of «Anunci» included: adjust each one's volume while it plays. It only works before the first round.
    - This year the laptop plays quieter than in 2025: turn the PA up about 6 dB.

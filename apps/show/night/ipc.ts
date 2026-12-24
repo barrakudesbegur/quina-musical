@@ -5,6 +5,7 @@
 // up: what the show says of itself, to every connected supervisor. A message down with an `id` gets an `ack` with it.
 // A supervisor that connects hears at once where the show is: `ready` (once the engine runs), the devices, the Game.
 // The screens' names, delays and «Identifica» go to the relay instead (`relay.screens`, `relay.identify`).
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -166,6 +167,21 @@ const alive = (pid: number): boolean => {
   }
 };
 
+/**
+ * Whether `pid` is another program that got the number of the one that wrote `file`: it started after the file was
+ * written. A laptop that lost its power keeps the file, and after the restart its low numbers belong to macOS's own
+ * programs. Unknown (no answer from ps): false, so a live holder is never pushed out.
+ */
+export function pidReused(pid: number, file: string): boolean {
+  try {
+    const started = Date.parse(execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 3000, env: { ...process.env, LC_ALL: 'C' } }).trim());
+    // ps says whole seconds, and the holder writes its file a moment after it starts.
+    return started > fs.statSync(file).mtimeMs + 2000;
+  } catch {
+    return false;
+  }
+}
+
 /** The running show process's pid for `home`, or null (no pid file, or its process is gone). */
 export function runningShowPid(home: string): number | null {
   try {
@@ -178,7 +194,8 @@ export function runningShowPid(home: string): number | null {
 
 /**
  * One show process per home (they would share the journal's files): the pid file taken, or the pid of the one that
- * holds it. A pid file whose process is gone (a crash, a kill -9) is taken over.
+ * holds it. A pid file whose process is gone (a crash, a kill -9, the laptop's power) is taken over, also when another
+ * program has that pid now.
  */
 export function takeShowLock(home: string, pid = process.pid): { ok: true; release: () => void } | { ok: false; pid: number } {
   const file = showPidFile(home);
@@ -199,7 +216,7 @@ export function takeShowLock(home: string, pid = process.pid): { ok: true; relea
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       const holder = runningShowPid(home);
-      if (holder !== null && holder !== pid) return { ok: false, pid: holder };
+      if (holder !== null && holder !== pid && !pidReused(holder, file)) return { ok: false, pid: holder };
       fs.rmSync(file, { force: true });
     }
   }

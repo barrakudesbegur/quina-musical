@@ -50,6 +50,14 @@ test('one show per home: a live pid file refuses another; a dead one is taken ov
     const third = takeShowLock(home);
     assert.ok(third.ok);
     if (third.ok) third.release();
+    // The laptop lost its power: after the restart that pid is another program's (here this test's, started after the
+    // file was written), which must never keep the show from starting.
+    fs.writeFileSync(showPidFile(home), `${process.pid}\n`);
+    const before = new Date(Date.now() - 3_600_000);
+    fs.utimesSync(showPidFile(home), before, before);
+    const fourth = takeShowLock(home, process.pid + 1);
+    assert.ok(fourth.ok);
+    if (fourth.ok) fourth.release();
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

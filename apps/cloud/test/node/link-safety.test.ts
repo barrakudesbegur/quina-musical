@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { WebSocketServer, type WebSocket as ServerSocket } from 'ws';
 import { PROTOCOL_VERSION, reconnectDelayMs } from '@quina/protocol';
@@ -269,6 +270,75 @@ test("a socket the cloud cuts for flooding (FLOOD_CLOSE) waits at least attempt 
     assert.equal(link.status().cloud, 'online');
   } finally {
     link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});
+
+/** A line to the cloud that can die without a goodbye, as a phone's hotspot out of range: from `die()` on nothing passes on
+ * the connections it has or gets, and none is closed; `back()` lets new ones through (the dead ones stay dead). */
+async function mortalLine(cloudUrl: string) {
+  const target = new URL(cloudUrl.replace(/^ws/, 'http'));
+  let dead = false;
+  const sockets = new Set<net.Socket>();
+  const server = net.createServer((near) => {
+    sockets.add(near);
+    near.on('error', () => {});
+    if (dead) return void near.pause(); // accepted by this side's kernel, and no answer ever comes
+    const far = net.connect(Number(target.port), target.hostname);
+    sockets.add(far);
+    far.on('error', () => {});
+    near.pipe(far);
+    far.pipe(near);
+  });
+  const port = await freePort();
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+  return {
+    url: `ws://127.0.0.1:${port}/ws/show`,
+    die: () => {
+      dead = true;
+      for (const socket of sockets) {
+        socket.unpipe();
+        socket.pause();
+      }
+    },
+    back: () => void (dead = false),
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+test('a line that dies without a goodbye, and dies again while the link reconnects: the link gives up on both and is back once the line is', async () => {
+  const dataDir = tempDir('quina-link-dead-line-');
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud({ plan: null, savedAtMs: 0 });
+  const line = await mortalLine(cloud.url);
+  const lines: string[] = [];
+  const link = new CloudLink({
+    relayUrl: relay.url, cloudUrl: line.url, cloudHeaders: {}, dataDir, clientId: 'laptop-test', log: (l) => lines.push(l),
+    random: () => 0, reconnectFirstMs: 50, reconnectCapMs: 50, phonesEveryMs: 60_000, handshakeTimeoutMs: 400, pingEveryMs: 300, pongTimeoutMs: 300,
+  });
+  try {
+    link.start();
+    await until('the link online', () => cloud.of('link.hello').length === 1);
+    // Quiet but alive: a cloud that only answers pings is never given up on.
+    await wait(3_500);
+    assert.equal(link.status().cloud, 'online');
+    assert.equal(cloud.of('link.hello').length, 1, 'the one connection held');
+
+    line.die();
+    await until('the dead connection given up', () => lines.some((l) => l.includes('cloud: no answer for')));
+    // The next one connects to a line that takes it and never answers: before, this waited for ever.
+    await until('two tries that got no answer', () => lines.filter((l) => l.includes('cloud: closed (1006')).length >= 3);
+    line.back();
+    await until('the link back', () => cloud.of('link.hello').length === 2);
+    assert.equal(link.status().cloud, 'online');
+  } finally {
+    link.stop();
+    await line.close();
     await relay.close();
     await cloud.close();
   }
