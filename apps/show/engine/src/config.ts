@@ -926,10 +926,11 @@ export const STARTS = Object.freeze({
   /** How loud (bar RMS, dBFS) B's bars before its hook must be: something to hear, its drums, its tune. */
   audibleDb: -28,
   drumsDb: -28,
+  thinDrumsDb: 4,
   tuneDb: -27,
   /** Singing with a hole longer than this before the hook, or in it, isn't a line into it. It starts this early. */
   voiceGapSec: 0.7,
-  voicePreSec: 0.18,
+  voicePreSec: 0.1,
   /** Levels (linear, on the song's loudness trim where they are the song's). */
   stick: 0.65,
   clap: 0.42,
@@ -947,7 +948,7 @@ export const STARTS = Object.freeze({
   vinyl: 0.16,
   gramophone: 1,
   gramophoneHz: [420, 3000] as const,
-  water: Object.freeze({ fromHz: 260, midHz: 900, toHz: 5000 }),
+  water: Object.freeze({ fromHz: 400, midHz: 1500, toHz: 6000, fromLevel: 1.35 }),
   /** The song in the next room (E1, E8): its low-pass, opening a little, and its level. */
   door: Object.freeze({ hz: 380, toHz: 1100, count: 0.6, stomp: 0.5 }),
   hit: Object.freeze({ beats: 0.75, breathBeats: 2, level: 0.95, hpfHz: 60, send: 0.55, feedback: 0.55, boomDb: { early: -14, mid: -10, late: -7, final: -5 } as ByPhase<number> }),

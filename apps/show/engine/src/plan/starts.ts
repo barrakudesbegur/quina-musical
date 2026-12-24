@@ -19,8 +19,8 @@ import type { StemName } from './events.ts';
 import type { HookGrid } from './timeline.ts';
 import { STARTS } from '../config.ts';
 
-/** How the music playing leaves at the press: a tape stop, a rewind, or cut dead by the start's own first hit (never
- * somebody singing: the winner's song is stopped instead). */
+/** How the music playing leaves at the press: a tape stop, a rewind, or cut dead by the start's own first hit. The
+ * winner's song has a singer: it is stopped, which bends the word it is on, where the others chop it. */
 export type LeaveMove = 'stop' | 'rewind' | 'cut';
 
 /** What a song offers to start with, before the hook it lands on. */
@@ -59,12 +59,15 @@ export function startMaterial({ gB, hook, stems, bars, lines, leaveSec }: {
   const at = (part: keyof StemBars, k: number) => (bars ? (bars[part]?.[hook.downbeatIndex - k] ?? -120) : 0);
   const before = Math.ceil(spanSec / gB.bar - 1e-6);
   const mean = (part: keyof StemBars) => Array.from({ length: before }, (_, k) => at(part, k + 1)).reduce((a, b) => a + b, 0) / before;
+  // Its own drums, unless they are thin there and the hook's groove is at hand to loop.
+  const groove = Boolean(stems?.groove);
+  const ownDrums = Boolean(stems?.parts.includes('drums')) && Math.min(...Array.from({ length: before }, (_, k) => at('drums', k + 1))) >= (groove ? at('drums', 0) - STARTS.thinDrumsDb : STARTS.drumsDb);
   let run = 0;
   while (run < 8 && Math.max(at('drums', run + 1), at('bass', run + 1), at('vocals', run + 1), at('other', run + 1)) >= STARTS.audibleDb) run++;
   return {
     spanSec,
     runSec: Math.min(hook.downbeatSec, bars ? run * gB.bar : Infinity),
-    drums: stems?.parts.includes('drums') && mean('drums') >= STARTS.drumsDb ? 'own' : stems?.groove ? 'groove' : null,
+    drums: ownDrums ? 'own' : groove ? 'groove' : null,
     tune: stems != null && hook.downbeatSec >= spanSec + 0.1 && Math.max(mean('other'), mean('bass')) >= STARTS.tuneDb,
     voiceSec: stems?.parts.includes('vocals') ? voiceInto(lines, hook.downbeatSec, leaveSec) : null,
   };
@@ -161,7 +164,7 @@ export const START_SPECS: Record<StartId, StartSpec> = {
     },
   },
 
-  // The song's own drums alone, then everything.
+  // The song's own drums alone, the room clapping the last bar (a song's drums often stop short of its hook), then everything.
   E2: {
     name: 'Drums first', feel: 'its beat, then the song', family: 'drums', leave: ['rewind', 'stop'], runsIn: false, playsDrums: true,
     fits: (m) => m.drums != null,
@@ -170,7 +173,7 @@ export const START_SPECS: Record<StartId, StartSpec> = {
       const own: PlanEvent = { kind: 'stems', deck: 'B', at: from, until: T, parts: { drums: { from: STARTS.drums, to: STARTS.drums, t0: from, t1: from + 0.01 } } };
       const loop = grooveBed({ from, T, hookSec, gB });
       const bed: PlanEvent[] = material.drums === 'own' ? [own] : loop ? [{ ...loop, slices: loop.slices.map((s) => ({ ...s, gain: STARTS.drums })) }] : [];
-      return [...bed, ...lift(x)];
+      return [...bed, ...hits('crowdClap', [3, 1].map((k) => [T - k * gB.beat, STARTS.clap * 0.8] as const)), ...lift(x)];
     },
   },
 
@@ -193,19 +196,19 @@ export const START_SPECS: Record<StartId, StartSpec> = {
     },
   },
 
-  // Its singer alone, from the start of a sentence, the band on the landing.
+  // Its singer alone, from the start of a sentence, the room keeping the beat, the band on the landing.
   E4: {
     name: 'Voice first', feel: 'sing it with them', family: 'voice', leave: ['stop', 'rewind'], runsIn: true,
     fits: (m) => m.voiceSec != null,
     spanSec: (m) => m.voiceSec ?? m.spanSec,
     build(x) {
-      const { from, T, gB, phase, landing } = x;
+      const { from, T, gB, landing } = x;
       return [
         {
           kind: 'stemLane', deck: 'B', part: 'vocals', at: from, until: T, direct: [[from, 0]],
           solo: [[from, 0], [from + 0.03, STARTS.voice], [T, STARTS.voice]], reverb: [[from, 0], [from + 0.03, STARTS.voiceRoom], [T, STARTS.voiceRoom]],
         },
-        ...(phase.name === 'early' ? [] : hits('crowdClap', [3, 1].filter((k) => T - k * gB.beat > from + 0.2).map((k) => [T - k * gB.beat, STARTS.clap * 0.7] as const))),
+        ...hits('crowdClap', [9, 7, 5, 3, 1].filter((k) => T - k * gB.beat >= from).map((k) => [T - k * gB.beat, STARTS.clap * 0.7] as const)),
         ...swellLayer(landing, T - 2 * gB.beat, T, STARTS.swellDb),
         opensAt(T),
       ];
@@ -253,10 +256,10 @@ export const START_SPECS: Record<StartId, StartSpec> = {
     fits: (m) => m.runSec >= m.spanSec,
     build(x) {
       const { from, T, gB } = x;
-      const { fromHz, midHz, toHz } = STARTS.water;
+      const { fromHz, midHz, toHz, fromLevel } = STARTS.water; // little is left of a song down there: louder until it opens
       const mid = T - gB.bar / 2;
       return [
-        ramp('B.gain', from, from + 0.05, SILENT, 1, 'lin'),
+        ramp('B.gain', from, from + 0.05, SILENT, fromLevel, 'lin'), ramp('B.gain', from + 0.05, mid, fromLevel, 1, 'lin'),
         ramp('B.lpf', from, mid, fromHz, midHz, 'exp'), ramp('B.lpf', mid, T - 0.01, midHz, toHz, 'exp'), ramp('B.lpf', T - 0.008, T, toHz, OPEN_LPF, 'exp'),
         ...lift(x),
       ];

@@ -139,14 +139,14 @@ export class OfflineLab {
     return { plan, buffer, from: Math.max(0, firstChange(plan) - BEFORE_SEC), to: plan.T + AFTER_SEC };
   }
 
-  /** A start with no song playing, mid-round: the press comes over the fail song, a Line's Celebration, or nothing. */
-  async renderStart(from: StartFrom, a: Song, b: Song, { type, phase, pace, seed, history }: Draw): Promise<Rendered> {
+  /** A start with no song playing: the press comes over the fail song, a Line's Celebration, or nothing. `first`: a round's first song. */
+  async renderStart(from: StartFrom, a: Song, b: Song, { type, phase, pace, seed, history }: Draw, first = false): Promise<Rendered> {
     const { core } = this;
     await this.prepare(a, b, false);
     const ask = tryRequest(a, b, { asked: type, phase, pace, seed, history }, { startCtx: 0, offset: a.hook.downbeatSec }, PRESS_SEC, {
       stems: (id) => core.stems.summary(id), signatures: (id) => core.signatures.summary(id), blend: () => null,
     });
-    const plan = planTransition(withInputs(core, { ...ask, A: null, quickStart: { music: from === 'win' ? 'song' : from === 'fail' ? 'track' : null } }));
+    const plan = planTransition(withInputs(core, { ...ask, A: null, quickStart: first ? null : { music: from === 'win' ? 'song' : from === 'fail' ? 'track' : null } }));
     if ('error' in plan) throw new Error(`${b.title} has no hook that can be played`);
     const ctx = new OfflineAudioContext(2, Math.ceil((plan.T + AFTER_SEC) * 48000), 48000);
     const graph = new AudioGraph(ctx, { processingLatencySec: NODE_LIMITER_SEC });
@@ -261,6 +261,8 @@ if (import.meta.main) {
     small: { type: 'boolean', default: false },
     // With no song playing: what plays at the press (fail, win, silence), in turn.
     from: { type: 'string' },
+    // As a round's first song: the long build instead of a quick start.
+    first: { type: 'boolean', default: false },
     // A transition copied in the hook editor: its text, or a file with it.
     take: { type: 'string' },
   } });
@@ -299,7 +301,7 @@ if (import.meta.main) {
       if (!same && !values.a && (type === 'R8' || type === 'D10' || type === 'D16') && !matched) { lab.keep([]); continue; }
       if (values['lead-in'] && b.hook.leadInSec == null) b.hook = { ...b.hook, leadInSec: suggestedLeadIn(dataDir, b) };
       const draw = { type, phase: w.phase, pace: 14, seed: w.seed, history: same ? [] : history };
-      const { plan, buffer, from, to } = await (w.start ? lab.renderStart(w.start, a, b, draw) : lab.render(a, b, draw));
+      const { plan, buffer, from, to } = await (w.start ? lab.renderStart(w.start, a, b, draw, values.first) : lab.render(a, b, draw));
       if (!same && type && plan.recipe !== type && tries < 24) { lab.keep([]); continue; }
       history = [...history, summarize(plan)].slice(-4);
       const file = same?.file ?? `${String(n + 1).padStart(2, '0')}-${plan.recipe}-${w.aId}-${w.bId}.wav`;

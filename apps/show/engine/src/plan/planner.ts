@@ -700,7 +700,7 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
     // A quick start: nothing sets the clock, so the hook lands where the song's own beats (or its sentence) want it.
     exit = null;
     const { start } = recipe;
-    const moves = start.leave.map((m) => (m === 'cut' && quickStart?.music === 'song' ? 'stop' : m));
+    const moves: readonly LeaveMove[] = quickStart?.music === 'song' && start.leave.some((m) => m !== 'rewind') ? ['stop'] : start.leave;
     const fresh = moves.filter((m) => m !== memory.leaves[memory.leaves.length - 1]);
     const move = pick(fresh.length ? fresh : moves, rng);
     if (quickStart?.music) leave = { move, at: spinStart, sec: STARTS.leaveSec[move] };
