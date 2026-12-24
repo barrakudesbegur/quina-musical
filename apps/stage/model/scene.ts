@@ -20,11 +20,11 @@ export function stageScene(flow: Pick<FlowFields, 'scene' | 'check' | 'celebrati
  * the plain night sky, and after a Line the drum slides back down into its band, `celebrate-end`, as after a Check). At a round's start
  * it shows only once the Shuffle is over (`done`): during the intro the drum still holds the last round's songs, its last
  * landing in the window, and the new round has nothing landed yet (whats-left 3.4), so the band is the empty night, and
- * the Shuffle's own vortex ends as this very drum (render/vortex.ts). A technical pause covers everything.
+ * the Shuffle's own vortex ends as this very drum (render/vortex.ts), in play too if it starts a moment before. A technical pause covers everything.
  */
 export function drumShown(scene: StageScene, shuffle: ShufflePhase | null, paused: boolean): boolean {
   if (paused) return false;
-  if (scene === 'play') return true;
+  if (scene === 'play') return shuffle === null || shuffle === 'done';
   if (scene === 'roundStart') return shuffle === 'done';
   return false;
 }

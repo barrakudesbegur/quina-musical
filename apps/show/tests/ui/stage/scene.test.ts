@@ -34,5 +34,7 @@ test('the drum shows in play and at the round start once the Shuffle is over; ne
   assert.equal(drumShown('roundStart', 'swirl', false), false);
   assert.equal(drumShown('roundStart', 'lock', false), false, 'the ring slows down in the vortex, which is the drum by then');
   assert.equal(drumShown('roundStart', 'done', false), true);
+  assert.equal(drumShown('play', 'lock', false), false, 'in play a moment before the Shuffle ends on this screen: its own ring still turns');
+  assert.equal(drumShown('play', 'done', false), true);
   assert.equal(drumShown('play', null, true), false, 'a technical pause covers it');
 });

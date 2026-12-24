@@ -1106,7 +1106,7 @@
 }
 
 /* As the Shuffle ends the drum is uncovered at once, in the frame its vortex goes: they are the same picture. */
-.stage-root[data-drum='shown']:has(.scene--roundStart:not([hidden])) .stage__drum-cover {
+.stage-root[data-drum='shown'] .stage__drum-cover:has(+ .shuffle-vortex[data-phase='done']) {
   transition: none;
 }
 

@@ -1,6 +1,6 @@
 // The Shuffle's sound (packages/ui/ANIMATIONS.md `shuffle`), synthesized and timed from the very numbers its picture is
 // drawn with (packages/rules/shuffle-motion.ts): a breath of air with a few cards in it as the covers rise, a whoosh that
-// turns with the vortex (louder, brighter and faster as it tightens, a gust for each arm that sweeps by), a clack as the ring locks,
+// goes round with the drain (louder, brighter and faster as it pulls), a clack as the ring locks,
 // then the drum's own ticks as its last cards pass. Over the intro's music, on the DJ effects' slider; the ticks on the
 // drum's.
 import { SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt, shuffleTicks } from '../../../../../../packages/rules/shuffle-motion.ts';
@@ -20,7 +20,8 @@ const LOOK = Object.freeze({
   riffleDb: -10,
   /** The whoosh is air through a pipe, never a hiss: soft (low-passed) noise in a hollow band, its centre from still to the
    * fastest, over a deeper one (`deep` times lower, `deepDb` against it). Its level at the fastest, how deep its gusts
-   * are and how far each opens the band (both the spiral's arms sweeping by), and how far they swing from side to side. */
+   * are, how far each opens the band and how many a turn (the water going round), and how far they swing from side to
+   * side. */
   fromHz: 170,
   toHz: 1050,
   q: 2.2,
@@ -28,9 +29,9 @@ const LOOK = Object.freeze({
   deep: 3.2,
   deepDb: 3,
   peakDb: 0,
-  gust: 0.7,
-  gustOpens: 0.5,
-  arms: 3,
+  gust: 0.6,
+  gustOpens: 0.45,
+  gusts: 2,
   pan: 0.6,
   /** It is sucked in just before the clack. */
   suckSec: 0.09,
@@ -43,8 +44,8 @@ const CARDS_A_TURN = 360 / 22;
 
 /** The whoosh at `t`: 0 still, 1 at its fastest. */
 const force = (t: number): number => (shuffleSpeedAt(t) / M.coreSpeed) ** 0.8;
-/** Its arms' angle at `t`, in turns. */
-const armsAt = (t: number): number => (shufflePositionAt(t) / CARDS_A_TURN) * LOOK.arms;
+/** How many turns it has made at `t`. */
+const turnsAt = (t: number): number => shufflePositionAt(t) / CARDS_A_TURN;
 
 /** The whoosh's level, band and side at `t` seconds into the Shuffle (tests read it). */
 export function whooshAt(t: number): { gain: number; hz: number; pan: number } {
@@ -54,9 +55,9 @@ export function whooshAt(t: number): { gain: number; hz: number; pan: number } {
   }
   if (t >= M.lockSec) return { gain: 0, hz: LOOK.fromHz, pan: 0 };
   const f = force(t);
-  const away = 0.5 - 0.5 * Math.cos(2 * Math.PI * armsAt(t));
+  const away = 0.5 - 0.5 * Math.cos(2 * Math.PI * turnsAt(t) * LOOK.gusts);
   const suck = Math.min(1, (M.lockSec - t) / LOOK.suckSec);
-  return { gain: db(LOOK.peakDb) * f * (1 - LOOK.gust * f * away) * suck, hz: LOOK.fromHz * (LOOK.toHz / LOOK.fromHz) ** f * (1 - LOOK.gustOpens * f * away), pan: LOOK.pan * f * Math.sin((2 * Math.PI * armsAt(t)) / LOOK.arms) };
+  return { gain: db(LOOK.peakDb) * f * (1 - LOOK.gust * f * away) * suck, hz: LOOK.fromHz * (LOOK.toHz / LOOK.fromHz) ** f * (1 - LOOK.gustOpens * f * away), pan: LOOK.pan * f * Math.sin(2 * Math.PI * turnsAt(t)) };
 }
 
 /** Schedule the whole sound from `at` (the Shuffle's start) into `fx`, its ticks into `ticks`. */
@@ -70,7 +71,7 @@ export function shuffleSound(ctx: BaseAudioContext, fx: AudioNode, ticks: AudioN
     tone(ctx, fx, { time, frequency: 260 + 120 * u, endFrequency: 180, peak: peak * 0.16, decay: 0.03 });
   }
 
-  // ① and ② The air: noise in a band that goes up with them, then follows the vortex's turn.
+  // ① and ② The air: noise in a band that goes up with them, then follows the drain's turn.
   const from = at;
   const sec = M.lockSec;
   const points = Math.ceil(sec * POINTS_PER_SEC);

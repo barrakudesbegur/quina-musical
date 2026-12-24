@@ -1,5 +1,5 @@
-// The Shuffle's clock, shared by the picture and its sound (packages/ui/ANIMATIONS.md `shuffle`): the covers rise, a
-// vortex pulls them in, turning faster as it tightens, and it flattens out into the round's drum, which locks and slows
+// The Shuffle's clock, shared by the picture and its sound (packages/ui/ANIMATIONS.md `shuffle`): the covers rise, go
+// round a drain that pulls them in, faster and faster, and it flattens out into the round's drum, which locks and slows
 // down to rest on its first card. The projector draws it (apps/stage/model/vortex.ts), the engine plays its whoosh, its
 // clack and the drum's last ticks (apps/show/engine/src/audio/synth/shuffle.ts), and both read the times and the turn
 // from here, so they can't drift apart. Everything is in seconds from the Shuffle's start. Pure.
@@ -12,9 +12,9 @@ export const SHUFFLE_MOTION = Object.freeze({
   totalSec: 5.4,
   /** The covers are up, a wall across the screen. */
   upSec: 0.68,
-  /** The pull starts. */
-  pullSec: 0.8,
-  /** The vortex at its tightest, turning its fastest. */
+  /** The plug is pulled: every cover starts to turn, from where it is. */
+  pullSec: 0.72,
+  /** The drain at its tightest, turning its fastest. */
   coreSec: 2.95,
   /** The ring locks: the drum is whole, still turning (the clack). */
   lockSec: 4,
@@ -30,12 +30,12 @@ const TAIL = M.totalSec - M.lockSec;
 /** The cards that pass the window between the lock and the rest, and in each part before it. */
 const TAIL_CARDS = (M.lockSpeed * TAIL) / 3;
 const FLATTEN_CARDS = ((M.coreSpeed + M.lockSpeed) / 2) * FLATTEN;
-const PULL_CARDS = (M.coreSpeed * PULL) / 3;
+const PULL_CARDS = (M.coreSpeed * PULL) / 2;
 
 /** How fast the vortex (then the drum) turns at `t`, in cards a second. */
 export function shuffleSpeedAt(t: number): number {
   if (t <= M.pullSec || t >= M.totalSec) return 0;
-  if (t < M.coreSec) return M.coreSpeed * ((t - M.pullSec) / PULL) ** 2;
+  if (t < M.coreSec) return M.coreSpeed * ((t - M.pullSec) / PULL);
   if (t < M.lockSec) {
     const u = (t - M.coreSec) / FLATTEN;
     return M.coreSpeed + (M.lockSpeed - M.coreSpeed) * u * u * (3 - 2 * u);
@@ -53,7 +53,7 @@ export function shufflePositionAt(t: number): number {
     return turned - FLATTEN_CARDS - TAIL_CARDS;
   }
   const u = Math.max(0, (t - M.pullSec) / PULL);
-  return PULL_CARDS * u ** 3 - PULL_CARDS - FLATTEN_CARDS - TAIL_CARDS;
+  return PULL_CARDS * u * u - PULL_CARDS - FLATTEN_CARDS - TAIL_CARDS;
 }
 
 /** The card borders that pass the window from the lock to the rest: when, and how fast (the drum's ticks). */
