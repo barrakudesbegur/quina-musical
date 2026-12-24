@@ -125,6 +125,7 @@ The prizes can change until the night starts. None of this needs a new version o
 
 Before the doors open (17:00):
 
+0. **Restart the laptop and open nothing but Quina Musical.** With other apps taking its memory, macOS moves the songs out to disk, and the sound can break for an instant as they come back.
 1. **Configuració** (the window's last pane, or ⌘,) → **Mode proves off**. Estat mustn't say «Mode proves».
 2. Click the disco-ball icon in the Mac menu bar → **Engegar amb opcions…** → **Partida nova** → **Engegar**. A plain click on **Engegar el show** can resume the morning’s test, even if it ended.
 3. Comprovacions: no FALLA. Go through **Preparació**, the list you tick by hand. (Stopping the show unticks it, so tick it now.)
