@@ -128,10 +128,14 @@
    drum draws with, so it rides with the content and then sticks under the strip); the box's margin above keeps its
    room, and the strip's fade starts under it (AraHome's measure). With no drum it simply follows the top's content. */
 .ara[data-drum] > .ara__top > .check-strip {
-  --reel-collapse: inherit;
   position: absolute;
   inset-inline: 0;
   top: calc(var(--reel-strip-height, 5.125rem) + (1 - var(--reel-collapse)) * var(--reel-collapse-range, 0px));
+}
+
+/* Only the ribbon's own place follows the collapse, never what it says (player.css › the drum's two looks). */
+.check-strip > .check-strip__line {
+  --reel-collapse: 0;
 }
 
 .ara[data-drum] > .ara__top .drum-box,
@@ -187,11 +191,6 @@
 /* Cartrons always shows the strip. */
 .ara[data-drum][data-view='cartrons'] > .ara__top {
   --reel-collapse: 1;
-}
-
-/* The value isn't inherited (player.css › the drum's two looks): the panel passes the top's on to the drum. */
-.ara__top > .now {
-  --reel-collapse: inherit;
 }
 
 /* Historial: the page's scroll collapses it, over the drum's height difference once it has reached the top. Under
