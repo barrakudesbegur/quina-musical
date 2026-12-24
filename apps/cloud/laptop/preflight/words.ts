@@ -1,6 +1,7 @@
 // The preflight's words: checks.ts decides each verdict, these say it. English for the command line (developers, the
 // runbook's commands); Catalan for the Mac app's Comprovacions, which the tech reads on the night (M8, plan §4), in the
 // app's terms (no terminal commands: the app's own buttons and panes). One table per language, the same keys.
+import type { IntroMoment } from '@quina/protocol';
 
 /** "a; b; c (+2 more)": at most `max` items. */
 const listEn = (items: readonly string[], max: number): string => `${items.slice(0, max).join('; ')}${items.length > max ? ` (+${items.length - max} more)` : ''}`;
@@ -46,6 +47,9 @@ export const EN = {
   holdNone: 'no Hold music prepared (tools/prep/hold.py)',
   holdMissing: (names: readonly string[]) => `missing decoded files: ${names.join(', ')}`,
   holdPass: (n: number) => `${n} tracks`,
+  introMusicMissing: (list: readonly (readonly [IntroMoment, string])[]) =>
+    `not on this laptop, so another track plays there: ${list.map(([intro, name]) => `${intro === 'welcome' ? 'the Welcome' : `round ${intro}`} (${name})`).join(', ')}. Prepare them with tools/prep/hold.py (or pull the media)`,
+  introMusicPass: (n: number) => `${n} intros with a track of their own`,
   musicSetNone: (folder: string) => `no data/out/interval/${folder}/index.json: prepare the playlist with tools/prep/interval.py (or pull the media)`,
   musicSetMissing: (n: number, names: readonly string[]) => `${n} track(s) without their decoded audio: ${listEn(names, 4)}`,
   musicSetPass: (n: number) => `${n} tracks`,
@@ -237,6 +241,8 @@ export const CA: Words = {
   holdNone: 'No n\'hi ha cap preparada',
   holdMissing: (names) => `Falten: ${names.join(', ')}`,
   holdPass: (n) => `${n} ${plural(n, 'cançó', 'cançons')}`,
+  introMusicMissing: (list) => `Falten, i en sonarà una altra: ${list.map(([intro, name]) => `${intro === 'welcome' ? 'benvinguda' : `ronda ${intro}`} (${name})`).join(', ')}`,
+  introMusicPass: (n) => `${n} ${plural(n, 'introducció té la seva cançó', 'introduccions tenen la seva cançó')}`,
   musicSetNone: () => 'No hi ha la llista preparada: «Baixa els fitxers» (Estat)',
   musicSetMissing: (n, names) => `${n} ${plural(n, 'cançó', 'cançons')} sense àudio: ${listCa(names, 4)}`,
   musicSetPass: (n) => `${n} ${plural(n, 'cançó', 'cançons')}`,

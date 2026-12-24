@@ -722,6 +722,18 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const s = FIXTURES.before(now).state as FullState;
     return { state: { ...s, status: 'playing', musicStopped: false, intervalMusic: { set: 'breaks', track: { title: 'All I Want for Christmas Is You', artist: 'Mariah Carey', index: 1, count: 24, cover: '/intervalcovers/breaks/all-i-want-for-christmas-is-you-mariah-carey.jpg', sinceMs: now - 50000, previous: false } } } };
   },
+  /** The night's first intro at its Welcome: the presenters introduce themselves and explain the game. */
+  openingWelcome: (now) => ({
+    state: withFlow(FIXTURES.before(now).state as FullState, {
+      scene: 'roundStart',
+      intro: { round: 1, kind: 'normal', cardType: 'normal', side: 1, sinceMs: now - 20000, afterDoors: true, welcome: true },
+    }),
+  }),
+  /** The Welcome, then 2.5 s in the presenters go on to round 1's prizes. */
+  welcomeToIntro: (now) => ({
+    state: FIXTURES.openingWelcome(now).state,
+    events: [{ afterMs: 2500, event: later(FIXTURES.openingIntro(now).state as FullState, 2, now + 2500) }],
+  }),
   openingIntro: (now) => ({
     state: withFlow(FIXTURES.before(now).state as FullState, {
       scene: 'roundStart',

@@ -440,7 +440,7 @@ export class ActivityRecorder {
         what = { sound: 'setMusic', name: e.set };
         break;
       case 'introMusic':
-        what = { sound: 'intro', name: 'intro' };
+        what = { sound: 'intro', name: String(e.moment) };
         break;
       case 'pausaMusic':
         if (e.on) what = { sound: 'pausa', name: e.set };

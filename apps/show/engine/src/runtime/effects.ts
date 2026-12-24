@@ -114,11 +114,11 @@ export function apply(core: EngineCore, effect: Effect): void {
       // presenters' voices and back. The set plays on from track to track meanwhile: only the round's songs Repeat.
       return playerOf(core, effect.set).setVolume(effect.db, effect.seconds);
     case 'introMusic':
-      // A round's intro track (D129) on the Hold music player; whatever plays gives way.
+      // An intro's track (D129) on the Hold music player; whatever plays gives way, another intro's on its downbeat.
       dropCurrentSong(core, effect.fadeSec);
       winningLoop.stop({ at: effect.at, fadeSec: effect.fadeSec });
       stopSets(core, { at: effect.at, fadeSec: effect.fadeSec });
-      return void holdMusic.switchTo({ at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, mood: 'intro' }).catch((e) => host.log.error('intro music', e));
+      return void holdMusic.intro({ at: effect.at, levelDb: effect.levelDb, fadeSec: effect.fadeSec, moment: effect.moment }).catch((e) => host.log.error('intro music', e));
     case 'throwSong':
       if (effect.action === 'play' && effect.track) return void throwPlayer.play(effect.at, effect.offsetSec, effect.track, effect.fadeSec ?? THROW.fadeSec);
       return throwPlayer.stop(effect.at, effect.fadeSec ?? THROW.fadeSec);

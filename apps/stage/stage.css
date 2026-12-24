@@ -923,6 +923,28 @@
   margin-inline: -4rem;
 }
 
+/* ----------------------------------------------------------------------------------------- welcome */
+/* The night's name alone, in the screen's middle, while the presenters explain the game. */
+.scene--welcome {
+  display: grid;
+  place-content: center;
+  padding: var(--stage-pad);
+}
+
+.welcome__title {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  text-align: center;
+  text-wrap: balance;
+  font-weight: var(--font-weight-strong);
+  font-size: 12rem;
+  line-height: 1;
+  color: var(--color-accent);
+  -webkit-text-stroke: 1rem var(--color-line);
+  paint-order: stroke fill;
+  text-shadow: 0 0.875rem 0 var(--color-line);
+}
+
 /* One tile size on both screens (S4): --stage-sponsor-w / -h. */
 .before__sponsors .logo-tile {
   --logo-tile-w: var(--stage-sponsor-w);

@@ -7,7 +7,10 @@
 //   - `newRound` (Barreja, the public Shuffle) only once a round is introduced (2.4): in play or a Line's Celebration one
 //     mis-press threw the round away, and elsewhere it skipped the intro. Its Queue is drawn there, in public (R1-Q1).
 //   - `roundIntro` is allowed in `after`, so an `endGame` by mistake can be undone (then its Shuffle).
-//   - `back` (Enrere) at a round's intro out of a Break, before its Shuffle, goes back to that Break (F56).
+//   - `back` (Enrere) at a round's intro out of a Break, before its Shuffle, goes back to that Break (F56); at the night's
+//     first intro it goes back a step, from its prizes to the Welcome and from the Welcome to the doors.
+//   - the Welcome (the night's first intro's first step) takes `roundIntro`, which goes on to the round's prizes, and no
+//     `newRound`: the prizes are announced before the Shuffle.
 // During Pausa only the commands allowed in every scene go through, plus Next (it ends Pausa with that song's
 // transition, D128), intervalSkip and intervalBack (the Pausa music's next or previous track), each where its own rule
 // allows it, and, in play, claim (the claim ends Pausa and its Check comes on) and finale (Pausa stays). Also here: which scenes are a round's (`isRoundScene`), where Parlem's chime switch is off by default
@@ -25,6 +28,8 @@ export interface SceneContext {
   /** An intro may return to its own Break or to the doors before the first Shuffle. */
   introAfterBreak?: boolean;
   introAfterDoors?: boolean;
+  /** That intro is the night's first and still at its Welcome (`intro.welcome`). */
+  introWelcome?: boolean;
   paused: boolean;
   soundTest?: boolean;
   /**
@@ -92,9 +97,10 @@ const RULES = {
   setAnnounce: 'any',
   suspense: PLAY,
   confirmLine: ['play', 'celebration'],
-  newRound: (c) => c.scene === 'roundStart' && c.introduced,
+  newRound: (c) => c.scene === 'roundStart' && c.introduced && c.introWelcome !== true,
   // Not from the night's last round's Celebration: after it comes only the end of the night (whats-left 1.2).
-  roundIntro: (c) => c.scene === 'before' || c.scene === 'interval' || c.scene === 'after' || (celebratingBingo(c) && c.lastRound !== true),
+  // From the Welcome, on to round 1's prizes.
+  roundIntro: (c) => c.scene === 'before' || (c.scene === 'roundStart' && c.introWelcome === true) || c.scene === 'interval' || c.scene === 'after' || (celebratingBingo(c) && c.lastRound !== true),
   claim: ['play', 'check', 'celebration'],
   checkStart: ['check'],
   // The presenter-paced Check (D107–D110). A Claim under review waits in its Check scene with whatever was playing

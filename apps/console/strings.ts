@@ -751,6 +751,8 @@ export const S = {
   },
 
   roundStart: {
+    /** The night's first intro before its round is named: the panel's name. */
+    welcome: CA.scene.welcome,
     /** The cluster's big button once the round is introduced (F2), A's default; no note (Q29). */
     shuffle: 'Barreja',
   },
@@ -767,7 +769,7 @@ export const S = {
     startLate: (drift: string) => drift,
     /** The cluster's big button at the doors (D304): a tap only. */
     start: 'Començar la nit',
-    startNote: 'toca: presenta la Quina 1',
+    startNote: 'toca: comença la benvinguda',
   },
 
   after: { title: 'Final de la nit', thanks: CA.thanks },

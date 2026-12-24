@@ -106,13 +106,13 @@ export function roundInPlay(state: OutOfPlayFields, plan?: PlannedRounds | null)
 }
 
 /**
- * The round the screens name: none at the doors or after the night («Quina Musical», D365); at a round's intro that
- * round; in a Break the round after (F51, F67); in play (its Shuffle, its songs, a Check, a Celebration) the round in
+ * The round the screens name: none at the doors, at the night's Welcome or after the night («Quina Musical», D365); at a
+ * round's intro that round; in a Break the round after (F51, F67); in play (its Shuffle, its songs, a Check, a Celebration) the round in
  * play, `state.round`.
  */
 export function roundOnScreen(state: OutOfPlayFields, plan?: PlannedRounds | null): Pick<RoundRef, 'number' | 'kind'> | null {
   const out = outOfPlayOf(state, plan);
   if (!out) return { number: state.round.number, kind: state.round.kind };
-  if (state.scene === 'before' || state.scene === 'after' || !out.next) return null;
+  if (state.scene === 'before' || state.scene === 'after' || state.intro?.welcome || !out.next) return null;
   return { number: out.next.number, kind: out.next.kind };
 }

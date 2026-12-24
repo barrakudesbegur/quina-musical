@@ -60,9 +60,11 @@ export const ACTIONS = {
   // tap there ends it, as Parlem's does.
   pause: { color: colorOf('pause'), icon: 'pause', label: S.pause.start, note: S.pause.holdNote, wii: WII.pause },
   pauseEnd: { color: colorOf('pause'), pattern: 'zigzag', icon: 'play', label: S.pause.end, wii: WII.hold },
-  // Following Següent's place and look, as A's default: «Barreja» once a round is introduced (the user's F2, 29 Nov; no
+  // Following Següent's place and look, as A's default: «Premis de la Quina 1» at the night's Welcome (its label names the
+  // round: ThumbCluster), «Barreja» once a round is introduced (the user's F2, 29 Nov; no
   // note, Q29: the presenters know to announce the prizes first), «Passa al descans» after a Bingo or the last card
   // standing (F22).
+  toPrizes: { color: colorOf('next'), size: 'l', icon: 'gift', label: S.tabs.prizes },
   shuffle: { color: colorOf('next'), size: 'l', icon: 'shuffle', label: S.roundStart.shuffle },
   toInterval: { color: colorOf('next'), size: 'l', icon: 'cup', label: S.celebration.toInterval },
   // A break's big button (D195): «Introducció» with «següent quina» as its subtitle (F47; no note, nor on the intro's

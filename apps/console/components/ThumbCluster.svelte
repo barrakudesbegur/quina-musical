@@ -13,7 +13,8 @@
   with no Enrere, Comprovar or Aguanta (none can act there); at a round's intro before its Shuffle (F59) Enrere (held:
   back to the opening screen or the Break) and Pausa held where Comprovar was (while it's on, a tap there ends it), the
   Efectes pads, and «Barreja» (below): nothing disabled, no Parlem; on the end screen «Tempesta» alone takes the big place under
-  Parlem and Aguanta (D194, D199); before the night «Començar la nit» is the big button, a tap only, with «Guió de la nit»
+  Parlem and Aguanta (D194, D199); at the night's Welcome the same as a round's intro, with «Premis de la Quina 1» as the
+  big button; before the night «Començar la nit» is the big button, a tap only, with «Guió de la nit»
   in the top row (D304); at a round's start, once it's introduced, «Barreja» takes Següent's place as A's default
   until the Shuffle is drawn (the user's F2, 29 Nov), and after a Bingo «Passa al descans» does (F22); in the last
   round's Celebration of its Quina «Acabar la nit» takes Següent's place, a long press, and A does nothing there (D364); in
@@ -48,7 +49,8 @@
   import { finaleSlot, finaleTabView } from '../logic/finale.ts';
   import { activeHoldMode } from '../logic/hold-modes.ts';
   import { clusterLayout, showsClaim, showsEffects, showsStay, showsTalk } from '../logic/cluster-layout.ts';
-  import { roundIntroArgs } from '../logic/show-data.ts';
+  import { nightStartArgs, roundIntroArgs } from '../logic/show-data.ts';
+  import { roundAt } from '../../../packages/ui/plan.ts';
   import { S } from '../strings.ts';
   import { ACTIONS, asDefault } from '../actions.ts';
   import Button from '../../../packages/ui/components/Button.svelte';
@@ -66,8 +68,9 @@
   const active = $derived(activeHoldMode(model.show.state));
   const nextIsDefault = $derived(model.defaultAction?.control === 'next');
   const flow = $derived(model.show.flow);
-  const layout = $derived(clusterLayout(flow.scene, model.show.state?.lastRound === true, flow.celebration?.kind ?? null, flow.intro !== null, flow.intro?.afterBreak === true || flow.intro?.afterDoors === true));
+  const layout = $derived(clusterLayout(flow.scene, model.show.state?.lastRound === true, flow.celebration?.kind ?? null, flow.intro !== null, flow.intro?.afterBreak === true || flow.intro?.afterDoors === true, flow.intro?.welcome === true));
   const shuffleIsDefault = $derived(model.defaultAction?.control === 'shuffle');
+  const toPrizesIsDefault = $derived(model.defaultAction?.control === 'toPrizes');
   const intervalIsDefault = $derived(model.defaultAction?.control === 'interval');
   /** The layout's name for console.css (logic/cluster-layout.ts ClusterShape); play's is the default grid. */
   const shape = $derived(layout.shape === 'play' ? undefined : layout.shape);
@@ -177,6 +180,15 @@
       <Button {...asDefault(ACTIONS.next, nextIsDefault)} corner={snap ? advanceSwitch : null} note={model.padOpenBy === null ? null : S.cluster.padOpenElsewhere(model.padOpenBy)} disabled={!c.next.enabled} onclick={() => model.pressBig(() => model.act('next'))} />
     {:else if layout.big === 'shuffle'}
       <Button {...asDefault(ACTIONS.shuffle, shuffleIsDefault)} data-testid="shuffle" disabled={!model.can('newRound')} onclick={() => model.pressBig(() => model.act('newRound'))} />
+    {:else if layout.big === 'toPrizes'}
+      {@const round = roundAt(model.plan, flow.intro?.round ?? 1, flow.intro?.kind)}
+      <Button
+        {...asDefault(ACTIONS.toPrizes, toPrizesIsDefault)}
+        label={S.interval.prizes(S.round(round, model.plan))}
+        data-testid="to-prizes"
+        disabled={!model.can('roundIntro')}
+        onclick={() => model.pressBig(() => model.act('roundIntro', roundIntroArgs(model.plan, round.number)))}
+      />
     {:else if layout.big === 'interval'}
       <Button {...asDefault(ACTIONS.toInterval, intervalIsDefault)} data-testid="to-interval" disabled={!model.can('interval')} onclick={() => model.pressBig(() => model.act('interval'))} />
     {:else if layout.big === 'nightStart'}
@@ -186,7 +198,7 @@
         class="thumb-cluster__intro"
         data-testid="night-start"
         disabled={!model.can('roundIntro')}
-        onclick={() => model.act('roundIntro', roundIntroArgs(model.plan, 1))}
+        onclick={() => model.act('roundIntro', nightStartArgs(model.plan))}
       />
     {:else if layout.big === 'nightEnd'}
       <!-- D364: a long press ends the night; the Wii's A does nothing here (logic/default-action.ts). The menu keeps it too. -->

@@ -196,7 +196,8 @@ export class NightLearner {
             if (prev.winMs != null && prev.afterWinMs == null) prev.afterWinMs = entry.atMs;
             if (prev.breakStartMs != null) prev.breakEndMs = entry.atMs;
           }
-          this.pendingIntro = { round: entry.round, atMs: entry.atMs };
+          // The night's first intro counts from its Welcome (the entry of its second step says since when).
+          this.pendingIntro = { round: entry.round, atMs };
         } else if (entry.scene === 'before') {
           this.pendingIntro = null;
         } else if (entry.scene === 'interval') {

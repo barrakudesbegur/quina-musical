@@ -11,7 +11,7 @@
 import type { ShowState } from '@quina/protocol';
 import type { Bus } from '../show/engine/src/net/bus.ts';
 import type { ShowClient } from '../../packages/ui/client/show-client.ts';
-import { flowOf, type ShowScene } from '../../packages/ui/flow.ts';
+import { flowOf } from '../../packages/ui/flow.ts';
 import { loadCatalog, type Catalog } from '../../packages/ui/data/catalog.ts';
 import { loadPlanForPage, planStoreForPage, type PlanStore } from '../../packages/ui/data/plan-store.ts';
 import type { GamePlan } from '../../packages/ui/plan.ts';
@@ -31,13 +31,14 @@ import { noteOf, pruneNotes, undoNotes, type LandedNote } from './model/songs.ts
 import { linkLost, nearLanding, parseCssTime } from './model/timing.ts';
 import { busSource, clientSource, type LinkState, type StageEvent, type StageSource } from './source.ts';
 import { STAGE_TEXT } from './strings.ts';
-import { stageView, type AfterView, type BeforeView, type StageView } from './view.ts';
+import { stageView, type AfterView, type BeforeView, type StageScene, type StageView, type WelcomeView } from './view.ts';
 import { h, playAnim, setData, setHidden, setVar } from './render/dom.ts';
 import { ninoFor } from '../../packages/ui/concepts.ts';
 import { ninoElement } from '../../packages/ui/components/nino-dom.ts';
 import type { SceneEnv, SceneRenderer } from './render/scene.ts';
 import { AfterScene } from './render/after.ts';
 import { BeforeScene } from './render/before.ts';
+import { WelcomeScene } from './render/welcome.ts';
 import { CelebrationScene } from './render/celebration.ts';
 import { CheckScene } from './render/check.ts';
 import { IntervalScene } from './render/interval.ts';
@@ -72,7 +73,7 @@ export interface StageHandle {
    * down after a Line's Celebration or a failed Check (`celebrate-end`). In the show page, place the drum over its rect. */
   readonly drumSlot: HTMLElement;
   /** The scene on screen. */
-  readonly scene: ShowScene;
+  readonly scene: StageScene;
   destroy(): void;
 }
 
@@ -100,6 +101,7 @@ function secureRandom(): number {
 
 interface Renderers {
   before: SceneRenderer<BeforeView>;
+  welcome: SceneRenderer<WelcomeView>;
   roundStart: RoundStartScene;
   play: PlayScene;
   check: CheckScene;
@@ -143,7 +145,7 @@ class Stage {
   /** `bulb-beat`: the garlands' pulse, following the beat heard through every change (packages/ui/motion/beat-pulse.ts). */
   private readonly pulse: BeatPulseDriver;
   private view: StageView;
-  private active: ShowScene | null = null;
+  private active: StageScene | null = null;
   private moments: Moments | null = null;
   private linkDownSinceMs: number | null = null;
   private lastHeatPaint = Number.NEGATIVE_INFINITY;
@@ -170,6 +172,7 @@ class Stage {
     const env: SceneEnv = { random: this.random, reducedMotion: () => this.reducedMotion, box: () => this.boxSize };
     this.scenes = {
       before: new BeforeScene(),
+      welcome: new WelcomeScene(),
       roundStart: new RoundStartScene(env),
       play: new PlayScene(env),
       check: new CheckScene(),
@@ -341,6 +344,9 @@ class Stage {
       case 'before':
         this.scenes.before.render(body, this.view);
         break;
+      case 'welcome':
+        this.scenes.welcome.render(body, this.view);
+        break;
       case 'roundStart':
         this.scenes.roundStart.render(body);
         break;
@@ -374,7 +380,7 @@ class Stage {
    * The round leaving for a Check or a Celebration goes as it comes back after one, backwards (`round-leave`, F65),
    * under the scene that comes in at once, so the Check, the flash, the fanfare's shout and its sound keep their times.
    */
-  private show(scene: ShowScene): void {
+  private show(scene: StageScene): void {
     if (scene === this.active) return;
     const from = this.active;
     const previous = from ? this.scenes[from].root : null;
@@ -409,7 +415,7 @@ class Stage {
    * drum is out (`data-leave`); the drum waits out of its band until it is shown again (`step`: at once under the cover,
    * or by `celebrate-end`'s slide back down). Then the scene hides.
    */
-  private roundLeave(el: HTMLElement, scene: ShowScene): void {
+  private roundLeave(el: HTMLElement, scene: StageScene): void {
     playAnim(el, 'round-leave');
     playAnim(this.rail, 'round-leave');
     if (this.leaveTimer) clearTimeout(this.leaveTimer);

@@ -316,6 +316,29 @@ def test_a_hold_tracks_settings_come_from_its_json_beside_it_and_survive_a_re_ru
             hold.read_settings(own)
 
 
+def test_the_intros_own_tracks_are_read_from_the_repertoire_and_a_mistake_stops_the_run(tmp_path, capsys):
+    path = tmp_path / "intro-music.json"
+    assert hold.read_intro_music(path, {"a"}) is None
+    path.write_text('{"welcome": "a", "rounds": {"1": "b", "12": "a"}}')
+    assert hold.read_intro_music(path, {"a", "b"}) == {"welcome": "a", "rounds": {"1": "b", "12": "a"}}
+    assert capsys.readouterr().out == ""
+    # A track that isn't there yet: named all the same, with a warning.
+    assert hold.read_intro_music(path, {"a"})["rounds"]["1"] == "b"
+    assert "round 1 plays b" in capsys.readouterr().out
+    path.write_text('{"rounds": {"3": "b"}}')
+    assert hold.read_intro_music(path, {"b"}) == {"welcome": None, "rounds": {"3": "b"}}
+    for text, says in (('{"welcom": "a"}', "only"), ('{"rounds": ["a"]}', "only"), ('{"rounds": {"Quina 1": "a"}}', "place in the plan"),
+                       ('{"rounds": {"0": "a"}}', "place in the plan"), ('{"rounds": {"1": ""}}', "round 1 must name"), ('{"welcome": 3}', "welcome must name"),
+                       ("[]", "only"), ("welcome: a", "not JSON")):
+        path.write_text(text)
+        with pytest.raises(SystemExit, match=says):
+            hold.read_intro_music(path, {"a"})
+
+
+def test_the_nights_intro_music_is_well_formed():
+    assert hold.read_intro_music(hold.INTRO_MUSIC, set())["welcome"]
+
+
 def test_a_hold_track_can_play_whole_a_repeat_and_its_whole_loudness_is_always_measured(capsys, tmp_path, monkeypatch):
     """Q10: `{"repeat": true}` beside the user's track says it plays whole, a Repeat, instead of its loop (the fail songs
     that aren't game music); `whole` holds the whole track's loudness for it. A Repeat plays from its top, so its own

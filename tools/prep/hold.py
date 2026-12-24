@@ -41,10 +41,15 @@ For each track:
      ending gets quiet and starts it again at its first sound (apps/show/engine/src/plan/repeat.ts); false, or no file,
      its preferred loop (the composer's for game music). Copied into data/hold/<name>.json on every run, so a re-run
      keeps them and an edit needs no new analysis. A file that isn't JSON, an unknown key or a wrong value stops the
-     run.
+     run;
+  10. the intros' own tracks, from data/repertoires/<the night's>/intro-music.json, written by hand:
+     `{"welcome": "<name>", "rounds": {"1": "<name>"}}`, a track by its file's stem in data/media/intro/ and a round by its
+     place in the plan (the Desgraciat and the Especial count). Copied into the index (`introMusic`) on every run, so it
+     ships with the music. A round it leaves out gets a track it doesn't name (packages/protocol/intro-music.ts). A mistake
+     stops the run; a track not in data/media/intro/ is a warning here and in the laptop's checks.
 
 Writes data/hold/<name>.json, data/hold/index.json (each track's `cover`: true when its cover is saved, `title` and
-`artist`, null without a tag, `fanfare` and `repeat`) and data/hold-report.md.
+`artist`, null without a tag, `fanfare` and `repeat`; `introMusic`, step 10) and data/hold-report.md.
 """
 from __future__ import annotations
 
@@ -63,6 +68,7 @@ import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).parent))
+import repertoire  # noqa: E402
 from steps import beats as beats_step  # noqa: E402
 from steps import cover_art  # noqa: E402
 from steps import loudness as loud_step  # noqa: E402
@@ -75,6 +81,7 @@ CACHE = ROOT / "data/cache/hold"
 AUDITION = CACHE / "audition"
 OUT = ROOT / "data/out/hold"
 REPORT = ROOT / "data/out/hold-report.md"
+INTRO_MUSIC = ROOT / "data/repertoires" / repertoire.NIGHT_REPERTOIRE / "intro-music.json"
 EXTENSIONS = {".mp3", ".flac", ".ogg", ".wav", ".m4a"}
 
 SR = 48000
@@ -1257,6 +1264,31 @@ def save_settings(result: dict, settings: dict) -> None:
         print(f"{result['name']}: its own fanfare (the app's doesn't play)")
 
 
+def read_intro_music(path: Path, tracks: set[str]) -> dict | None:
+    """Which track each intro plays (step 10), checked; None without the file. `tracks`: the intro tracks there are."""
+    if not path.exists():
+        return None
+    try:
+        given = json.loads(path.read_text())
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise SystemExit(f"{shown(path)}: not JSON ({error})")
+    rounds = given.get("rounds", {}) if isinstance(given, dict) else None
+    if not isinstance(rounds, dict) or set(given) - {"welcome", "rounds"}:
+        raise SystemExit(f'{shown(path)}: must be an object with only "welcome" and "rounds"')
+    for key in rounds:
+        if not re.fullmatch(r"[1-9][0-9]?", key):
+            raise SystemExit(f"{shown(path)}: round {key!r} must be its place in the plan, 1 or more")
+    named = {"welcome": given.get("welcome"), **{f"round {key}": name for key, name in rounds.items()}}
+    for intro, name in named.items():
+        if name is None and intro == "welcome":
+            continue
+        if not isinstance(name, str) or not name:
+            raise SystemExit(f"{shown(path)}: {intro} must name a track")
+        if name not in tracks:
+            print(f"warning: {shown(path)}: {intro} plays {name}, which isn't in data/media/intro/")
+    return {"welcome": given.get("welcome"), "rounds": rounds}
+
+
 def save_cover(src: Path, result: dict, force: bool) -> bool:
     """The track's embedded cover as cache/hold/<name>.jpg (these files come with no playlist, so no URL to fall back
     on), and its `cover` in data/hold/<name>.json (written only when it changed)."""
@@ -1473,6 +1505,7 @@ def main() -> int:
             files.append((p, category))
     # Every track's settings first: a mistake in one stops the run before any analysis.
     settings = {src: read_settings(src) for src, _ in files}
+    intro_music = read_intro_music(INTRO_MUSIC, {src.stem for src, category in files if category == "intro"})
     OUT.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(parents=True, exist_ok=True)
     wanted = set(args.file or [])
@@ -1488,6 +1521,7 @@ def main() -> int:
     index = {
         "schemaVersion": SCHEMA_VERSION,
         "targetLufs": TARGET_LUFS,
+        **({"introMusic": intro_music} if intro_music else {}),
         "files": [{
             "name": r["name"], "file": r["file"], "folder": r.get("folder"), "category": r["category"],
             "pcm": r["pcm"], "json": f"data/hold/{r['name']}.json", "sha256": r["sha256"],

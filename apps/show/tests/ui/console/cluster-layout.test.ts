@@ -51,6 +51,16 @@ test("«Tempesta» joins the top row in the night's last round: in play, in its 
   assert.deepEqual(clusterLayout('roundStart', true), { shape: 'play', back: true, line: null, top: null, big: 'next' });
 });
 
+test("the night's Welcome: a round's intro but for its big button, on to round 1's prizes; then the round's own", () => {
+  assert.deepEqual(clusterLayout('roundStart', false, null, true, true, true), { ...clusterLayout('roundStart', false, null, true, true), big: 'toPrizes' });
+  for (const [name, big, cmd, never] of [['openingWelcome', 'toPrizes', 'roundIntro', 'newRound'], ['openingIntro', 'shuffle', 'newRound', 'roundIntro']] as const) {
+    const state = FIXTURES[name](NOW).state;
+    const flow = flowOf(state);
+    assert.equal(clusterLayout(flow.scene, state.lastRound, null, flow.intro !== null, flow.intro?.afterDoors === true, flow.intro?.welcome === true).big, big, name);
+    assert.deepEqual([cmd, never, 'back', 'pause'].map((c) => canSend(c as 'back', { state, flow, online: true })), [true, false, true, true], name);
+  }
+});
+
 test("a round introduced: «Barreja» in Següent's place (the user's F2), then Següent once the Shuffle is drawn", () => {
   for (const last of [false, true]) {
     assert.equal(clusterLayout('roundStart', last, null, true).big, 'shuffle');

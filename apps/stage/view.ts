@@ -57,6 +57,11 @@ export interface BeforeView {
   link: LinkView;
 }
 
+/** The Welcome (the night's first intro's first step): the night's name alone (StageView.title), no round and no sponsor. */
+export interface WelcomeView {
+  scene: 'welcome';
+}
+
 /** A round's intro: its name and its sponsors, never its prizes (D311: no prizes on the projector for now; the
  * presenters read them from the console and phones have Premis). */
 export interface RoundStartView {
@@ -135,7 +140,10 @@ export interface AfterView {
   sponsors: SponsorView[];
 }
 
-export type SceneView = BeforeView | RoundStartView | PlayView | CheckSceneView | CelebrationView | IntervalView | AfterView;
+export type SceneView = BeforeView | WelcomeView | RoundStartView | PlayView | CheckSceneView | CelebrationView | IntervalView | AfterView;
+
+/** The scenes the projector draws: the show's, and the Welcome, which the show counts as its round's start. */
+export type StageScene = SceneView['scene'];
 
 /** Everything the projector may draw. */
 export interface StageView {
@@ -255,6 +263,8 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       const cardTypes = nightCardTypes(plan, knownCardTypes(catalog?.cardTypes), (type) => cardPriceOf(prices, type));
       return { scene, startAtMs: plan?.schedule.startAtMs ?? null, cardTypes, sponsors: sponsorsOf(plan), link };
     }
+    case 'welcome':
+      return { scene };
     case 'roundStart': {
       // The round being introduced (`intro`, set before the Shuffle) names it (roundOnScreen); then the Shuffle's; then the state's.
       const intro = flow.intro;

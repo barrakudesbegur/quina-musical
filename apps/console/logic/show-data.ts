@@ -69,6 +69,9 @@ export function roundPrizes(plan: GamePlan | null, number: number): RoundPrizesR
 /** The `roundIntro` that introduces round `number`, kind and card type from the plan (ui/plan.ts roundIntroFields). */
 export const roundIntroArgs = (plan: GamePlan | null, number: number): CommandFields['roundIntro'] => roundIntroFields(plan, number);
 
+/** «Començar la nit»: round 1's intro from its first step, the Welcome. */
+export const nightStartArgs = (plan: GamePlan | null): CommandFields['roundIntro'] => ({ ...roundIntroFields(plan, 1), welcome: true });
+
 /**
  * Whether phones may see a round's prizes yet (plan.ts revealedRounds over the engine's `prizes.revealed`):
  * 'revealed', 'secret' (the presenters can reveal them), or 'unknown' without a plan or from an engine that

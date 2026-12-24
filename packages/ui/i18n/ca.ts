@@ -129,11 +129,13 @@ export const CA = {
   },
   scene: {
     before: 'Abans de començar',
+    /** The night's first intro before its round is named: Horari's word for it too. */
+    welcome: 'Benvinguda',
     roundStart: 'Comença la quina',
     play: 'En joc',
     check: 'Comprovació',
     celebration: 'Celebració',
     interval: 'Descans',
     after: 'Final',
-  } satisfies Record<ShowScene, string>,
+  } satisfies Record<ShowScene | 'welcome', string>,
 } as const;
