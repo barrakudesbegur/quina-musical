@@ -96,6 +96,7 @@ import { phasePlan, standingPlan } from '../game/phase.ts';
 import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
+import { START_SPECS } from '../plan/starts.ts';
 import { tempoMatch } from '../plan/tempo.ts';
 import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, autoPaceSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
 import { NightLearner, nightWalk, nextSteer, steerToTarget, steerBreakSec, steerFactor, steerStepPerSong, type NightArgs, type NightBreak, type NightNow, type NightRound, type NightWalk } from '../plan/night.ts';
@@ -2610,9 +2611,10 @@ export class Show {
     // A "final lap" fanfare as the drum starts, once per climb (towards the Line, then the Bingo), the
     // first time the Phase reaches ENGINE.finalLapStingerPhase, and never before ENGINE.finalLapMinSongs songs of the
     // climb have landed (the climb's songs before this Spin's: its positions from phaseModel.start up to targetPos − 1).
+    // Never over a quick start (plan/starts.ts): it is as long as the whole Spin, so the next Spin plays it.
     const climb = this.phaseModel.kind;
     const reached = PHASE_RANK[plan.phase] >= PHASE_RANK[ENGINE.finalLapStingerPhase] && targetPos - this.phaseModel.start >= ENGINE.finalLapMinSongs;
-    if (this.game.autoSounds.finalLap && reached && !this.stingerClimbs.has(climb)) {
+    if (this.game.autoSounds.finalLap && reached && !(plan.recipe in START_SPECS) && !this.stingerClimbs.has(climb)) {
       this.stingerClimbs.add(climb);
       this.out.push({ type: 'sfx', name: ENGINE.finalLapStinger, at: plan.spinStart + 0.05, volume: 'finalLap' });
     }
