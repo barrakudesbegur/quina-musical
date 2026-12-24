@@ -14,6 +14,9 @@ export interface CoverSource {
    * names, `<base><id>.jpg` (the relay, the projector pages).
    */
   keyed?: CoverKeys | null;
+  /** False where the browser doesn't read an `image-set` with types (Safari before 17): it drops the whole background with
+   * it, the card back under it too, so a cover's square is the sheet's JPEG there. */
+  typedSets?: boolean;
 }
 
 export const DEFAULT_COVER_SOURCE: CoverSource = { base: '/covers/', jxl: false };
@@ -59,11 +62,8 @@ export function coverSquare(songId: number, source: CoverSource = DEFAULT_COVER_
   // A background's position is a share of what is left over: (the box − the image), here in the sheet's px.
   const share = (at: number, count: number): string => percent((at * px + 1) / (count * px - shown));
   const size = `${percent((cols * px) / shown)} ${percent((rows * px) / shown)}`;
-  const image = files.jxl && TYPED_SETS ? `image-set(url("${files.jxl}") type("image/jxl"), url("${files.jpg}") type("image/jpeg"))` : `url("${files.jpg}")`;
+  const image = files.jxl && source.typedSets !== false ? `image-set(url("${files.jxl}") type("image/jxl"), url("${files.jpg}") type("image/jpeg"))` : `url("${files.jpg}")`;
   return `${image} ${share(place % cols, cols)} ${share(Math.floor(place / cols), rows)} / ${size} no-repeat`;
 }
-
-/** Safari before 17 drops the whole background for an `image-set` with types, the card back under it too: there, the JPEG. */
-const TYPED_SETS = typeof CSS === 'undefined' || CSS.supports('background-image', 'image-set(url("a.jxl") type("image/jxl"))');
 
 const percent = (share: number): string => `${String(Number((share * 100).toFixed(4)))}%`;

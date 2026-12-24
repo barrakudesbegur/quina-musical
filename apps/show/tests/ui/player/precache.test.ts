@@ -169,6 +169,7 @@ test("a song's square: its place by id among the index's songs, inside its outer
   assert.deepEqual(shownAt(3, 62), [1, 41, 38]);
   assert.deepEqual(shownAt(10), [41, 41, 38]);
   assert.equal(coverSquare(4, source), null, 'a song without a cover');
+  assert.match(coverSquare(1, { ...source, jxl: true, typedSets: false }) ?? '', /^url\("[^"]+\.jpg"\) /, 'a browser that drops a typed image-set gets the JPEG');
   assert.match(coverSquare(1, { ...source, jxl: true }) ?? '', /^image-set\(url\("[^"]+\.jxl"\) type\("image\/jxl"\), url\("[^"]+\.jpg"\) type\("image\/jpeg"\)\) /);
   for (const none of [{ base: '/covers/', jxl: false }, KEYED]) assert.equal(coverSquare(1, none), null, 'no sheet: the relay, or an older page');
   assert.equal(readCoverIndex(INDEX.replace(SHEET_KEY, 'x'))?.sheet, null);
