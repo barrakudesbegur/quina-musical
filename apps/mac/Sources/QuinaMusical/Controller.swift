@@ -111,7 +111,8 @@ final class Controller {
       guard let self, SpotifyKeychain.enabled else { return }
       if action == "unlock" { self.restoreSpotify(interactive: true); return }
       self.client?.send(.spotify(action: action, secret: nil, device: action == "prepare" ? device : nil,
-                                 revision: self.store.spotify?.route?.revision, invitation: action == "invite" ? device : nil))
+                                 revision: self.store.spotify?.route?.revision, invitation: action == "invite" ? device : nil,
+                                 automatic: action == "automatic" ? self.store.spotifyAutomatic : nil))
     }
     store.perform = { [weak self] in self?.perform($0) }
     store.send = { [weak self] in self?.send($0) }
@@ -137,6 +138,7 @@ final class Controller {
     if case .available(let token) = access { secret = token } else { secret = nil }
     // Even without a saved token, the supervisor must register the Mac client.
     client?.send(.spotify(action: "restore", secret: secret, device: nil, revision: nil))
+    store.spotifyAction("automatic", nil)
   }
 
   private func disconnected() {

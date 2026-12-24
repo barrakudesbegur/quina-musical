@@ -61,7 +61,8 @@ struct SpotifySetup: Decodable, Equatable, Sendable {
 
 // A process tap lives only for one show. Rebuild it once, muted, after the
 // account, device list and engine are all ready, in whichever order they arrive.
-// A failed helper or changed output stays manual until the next show.
+// The show recovers a receiver that was ready and got lost (night/spotify/controller.ts). A first preparation that
+// fails and a changed output stay manual until the next show.
 struct SpotifyStartup {
   static let manualOnly = "spotifyManualPreparation"
   private var attempted = false
@@ -193,7 +194,7 @@ struct SpotifySection: View {
         }
         Toggle("Prepara el so en engegar el show",
                isOn: Binding(get: { store.spotifyAutomatic }, set: { store.spotifyAutomatic = $0 }))
-          .help("Aïlla l’àudio de Spotify en silenci. Només sona quan el tries a la consola.")
+          .help("Prepara el receptor en silenci i el recupera si es perd. Només sona quan el tries a la consola.")
         if let route {
           if setup.ready { LabeledContent("Sortida de Spotify", value: route.output) }
           if route.testing {

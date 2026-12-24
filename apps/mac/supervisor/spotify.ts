@@ -16,6 +16,7 @@ export class SpotifyHost {
   private renewTimer?: NodeJS.Timeout;
   private generation = 0;
   private waiting = false;
+  private automatic = false;
   private check?: AbortController;
   private checkReceiver: typeof ConnectRoute.check;
   private setup: SpotifySetup = { connected: false, busy: false, devices: [], selected: '', problem: '', route: null };
@@ -54,7 +55,7 @@ export class SpotifyHost {
     }, ms).unref();
   }
   private forward() {
-    if (this.api.connected) void this.show?.send({ type: 'spotify', command: { action: 'session', secret: this.api.session } });
+    if (this.api.connected) void this.show?.send({ type: 'spotify', command: { action: 'session', secret: this.api.session, automatic: this.automatic } });
   }
   attach(show?: Pick<ShowProcess, 'send'>) {
     if (show) {
@@ -82,6 +83,10 @@ export class SpotifyHost {
       this.owner = client;
       if (!msg.secret || this.api.connected || this.setup.busy) return this.publish();
     } else if (this.owner !== client) return;
+    if (action === 'automatic') {
+      this.automatic = msg.automatic === true;
+      return this.forward();
+    }
     if (this.setup.busy && action !== 'cancel') return;
     const generation = this.generation;
     this.setup.problem = '';

@@ -11,6 +11,10 @@ import { SpotifyApi, song } from './api.ts';
 import { ConnectRoute, type ReceiverState } from './connect.ts';
 import { spotifyDefaults, spotifyMax, type Phase, type Song, type SpotifyView } from './types.ts';
 
+// A receiver that was ready and is lost comes back by itself, a longer wait after each failure in a row. The waits start
+// over only once it has stayed ready for a while, so a connection that comes and goes can't open Chrome all the time.
+const recoverAfterMs = [5_000, 15_000, 30_000, 60_000];
+const steadyMs = 60_000;
 const message = (e: unknown) => e instanceof Error && !/fetch|aborted|timeout/i.test(e.message) ? e.message : 'Spotify no respon.';
 export function jamLink(value: string) {
   if (!value) return '';
@@ -69,6 +73,11 @@ export class SpotifyController {
   private playRequested = false;
   private speaker: () => string | null;
   private sink: string | null = null;
+  private automatic = false;
+  private readyAt = 0;
+  private failures = 0;
+  private recovery: { sink: string; at: number; checking?: boolean } | null = null;
+  private returned = false;
 
   constructor(core: EngineCore, binary: string, speaker: () => string | null, api = new SpotifyApi(), route = new ConnectRoute(() => api.session)) {
     this.core = core;
@@ -157,6 +166,7 @@ export class SpotifyController {
   private receiverState(state: ReceiverState | null) {
     if (!this.route.ready || !this.api.connected) return;
     this.receiverPaused = state?.paused === true;
+    if (state?.item) this.returned = false;
     if (!state?.item || state.paused) {
       if (this.phase === 'live' && !this.skipPending) this.nextRead = Date.now();
       return;
@@ -285,6 +295,7 @@ export class SpotifyController {
       if (!signal.aborted) this.local('Spotify triga massa. Sona la música local.', 200);
     }, 3200).unref();
     this.problem = '';
+    this.returned = false;
     try {
       const current = await this.api.request('', signal);
       if (signal.aborted) return;
@@ -483,21 +494,75 @@ export class SpotifyController {
     }
   }
 
+  private prepare(sink: string) {
+    this.sink = sink;
+    this.receiverPaused = false;
+    this.readyAt = 0;
+    this.route.open(this.binary, sink, (msg, manual) => this.lost(msg, manual));
+  }
+
+  // `manual`: trying again can't help until somebody changes something at the Mac.
+  private lost(msg: string, manual = false) {
+    console.warn('Spotify receiver lost:', msg);
+    const sink = this.sink;
+    this.sink = null;
+    if (manual || !this.automatic || sink === null || (!this.readyAt && !this.recovery)) {
+      this.recovery = null;
+      this.local(msg, 0);
+      return;
+    }
+    this.local('', 0);
+    this.recoverLater(sink);
+  }
+  private recoverLater(sink: string) {
+    const wait = recoverAfterMs[Math.min(this.failures++, recoverAfterMs.length - 1)]!;
+    this.recovery = { sink, at: Date.now() + wait };
+  }
+
+  // Only the silent preparation, and only where it's allowed by hand. Playback waits for a presenter.
+  private recover(now: number) {
+    if (this.route.ready) {
+      this.readyAt ||= now;
+      if (now - this.readyAt >= steadyMs) this.failures = 0;
+      if (this.recovery) {
+        console.log('Spotify receiver ready again');
+        this.recovery = null;
+        this.returned = true;
+      }
+      return;
+    }
+    const due = this.recovery;
+    if (!due || due.checking || now < due.at || !this.automatic || !this.status().canPrepare) return;
+    due.checking = true;
+    // One read first, so Chrome stays closed while the network is away. An expired session waits for the Mac's next one.
+    void this.api.request('').then(() => {
+      due.checking = false;
+      if (due === this.recovery && this.automatic && this.status().canPrepare) this.prepare(due.sink);
+    }, () => { if (due === this.recovery) this.recoverLater(due.sink); });
+  }
+
+  // One text for all the attempts, so the consoles show it once.
+  private get lostNotice() {
+    return this.recovery && this.automatic ? 'S’ha perdut el receptor de Spotify. Quina el tornarà a preparar tota sola.' : '';
+  }
+
   tick() {
     this.sync();
     if (this.testing && Date.now() >= this.testEnds) this.local('', 200);
-    if (this.sink !== null && this.speaker() !== this.sink) {
+    const sink = this.sink ?? this.recovery?.sink ?? null;
+    if (sink !== null && this.speaker() !== sink) {
       this.local('Ha canviat la sortida. Torna a preparar Spotify.', 0);
       this.route.close();
-      this.sink = null;
+      this.sink = this.recovery = null;
     }
     if (this.fallback?.playing) this.fallback.tick();
     if (!this.api.connected && this.sink !== null) {
       this.route.close();
       this.sink = null;
     }
-    if (!this.api.connected) return;
     const now = Date.now();
+    this.recover(now);
+    if (!this.api.connected) return;
     if (this.phase === 'paused' && this.resume) {
       const { confirmedAt, checkedAt } = this.resume;
       if (now - checkedAt > 9000) this.resume = null;
@@ -523,6 +588,7 @@ export class SpotifyController {
   }
 
   shutdown() {
+    this.recovery = null;
     this.local('', 0);
     this.route.close();
   }
@@ -533,13 +599,14 @@ export class SpotifyController {
       testing: this.testing, preparing: this.sink !== null && !this.route.ready,
       canPrepare: local && !!this.scope && !this.throwing && this.api.connected && this.sink === null && this.speaker() !== null,
       canTest: !!this.scope && local && !this.throwing && this.show?.scene === 'before' && !this.show.pause &&
-        this.api.connected && this.route.ready, problem: this.problem || this.api.problem };
+        this.api.connected && this.route.ready, problem: this.problem || this.api.problem || this.lostNotice };
   }
 
   // Private supervisor socket only. Restoring a session grants no audio route or playback.
   configure(c: Extract<ShowDown, {type: 'spotify'}>['command']) {
     if (c.action === 'session') {
       if (!this.api.connected) this.resume = null;
+      this.automatic = c.automatic === true;
       this.api.useSession(c.secret);
       return;
     }
@@ -557,16 +624,17 @@ export class SpotifyController {
       this.selected = this.jam = this.context = this.contextUri = '';
       this.track = null;
       this.queue = [];
-      this.sink = null;
+      this.sink = this.recovery = null;
+      this.returned = false;
     } else if (c.action === 'prepare' && c.device === 'connect' && this.api.connected) {
       if (!this.scope || this.throwing) throw Error('Prepara el so a l’entrada, en una pausa o durant el descans.');
       const sink = this.speaker();
       if (sink === null) throw Error('Selecciona una sortida de so a Quina.');
-      this.sink = sink;
       this.selected = c.device;
-      this.receiverPaused = false;
       this.problem = '';
-      this.route.open(this.binary, sink, msg => { this.local(msg,0); this.sink = null; });
+      // By hand while a recovery waits: it goes on if this attempt fails too.
+      if (this.recovery) this.recovery.sink = sink;
+      this.prepare(sink);
       this.advance('local');
     } else if (c.action === 'test' && this.status().canTest) {
       this.testing = true;
@@ -608,7 +676,9 @@ export class SpotifyController {
     const shared = !this.testing && this.route.ready && this.api.connected && (this.phase === 'live' || this.phase === 'paused');
     return { connected: this.api.connected, testing: this.testing, eligible: !!this.scope, revision: this.revision, phase: this.phase,
       ready: this.api.connected && this.route.ready,
-      problem: this.problem || this.api.problem, queueProblem: shared ? this.queueProblem : '', track: shared ? this.track : null,
+      problem: this.problem || this.api.problem || this.lostNotice || (this.returned && this.route.ready
+        ? 'Spotify torna a estar a punt. A l’app de Spotify, tria «Quina Musical» a Dispositius. Després tria Spotify a la consola.' : ''),
+      queueProblem: shared ? this.queueProblem : '', track: shared ? this.track : null,
       context: shared ? this.context : '', changing,
       ...(changing ? { direction: this.steppingBack ? 'previous' : 'next' } : {}),
       queue: shared ? this.queue : [], volume: this.volume, background: this.background,

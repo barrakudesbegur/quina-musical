@@ -145,11 +145,11 @@ enum AppInbound: Encodable {
   case windowEvent(windowId: String, event: String)
   case mediaKey(String)
   /// The Keychain's cloud key (D382), or nil when there is none: after every hello, a sign-in, «Desvincula…».
-  case spotify(action: String, secret: String?, device: String?, revision: String?, invitation: String? = nil)
+  case spotify(action: String, secret: String?, device: String?, revision: String?, invitation: String? = nil, automatic: Bool? = nil)
   case cloudKey(AppCloudKey?)
   case cmd(id: String, cmd: AppCommand)
 
-  private enum K: String, CodingKey { case type, v, app, windowOpen, consoleOpen, displays, devices, windowId, event, key, id, cmd, action, secret, device, revision, invitation }
+  private enum K: String, CodingKey { case type, v, app, windowOpen, consoleOpen, displays, devices, windowId, event, key, id, cmd, action, secret, device, revision, invitation, automatic }
   func encode(to encoder: Encoder) throws {
     var c = encoder.container(keyedBy: K.self)
     switch self {
@@ -162,13 +162,14 @@ enum AppInbound: Encodable {
     case .audioDevices(let d): try c.encode("audioDevices", forKey: .type); try c.encode(d, forKey: .devices)
     case .windowEvent(let w, let e): try c.encode("windowEvent", forKey: .type); try c.encode(w, forKey: .windowId); try c.encode(e, forKey: .event)
     case .mediaKey(let k): try c.encode("mediaKey", forKey: .type); try c.encode(k, forKey: .key)
-    case .spotify(let action, let secret, let device, let revision, let invitation):
+    case .spotify(let action, let secret, let device, let revision, let invitation, let automatic):
       try c.encode("spotify", forKey: .type)
       try c.encode(action, forKey: .action)
       try c.encodeIfPresent(secret, forKey: .secret)
       try c.encodeIfPresent(device, forKey: .device)
       try c.encodeIfPresent(revision, forKey: .revision)
       try c.encodeIfPresent(invitation, forKey: .invitation)
+      try c.encodeIfPresent(automatic, forKey: .automatic)
     case .cloudKey(let k):
       try c.encode("cloudKey", forKey: .type)
       // `key: null` must be on the wire (the supervisor reads a missing key as a bad line).
