@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spinWindow, slotSec, autoPressAt, alignedPress, driftNudge, scheduleEstimate, SPIN_LIMITS, PACE_PRESETS, roundLengthSec } from '../engine/src/plan/pace.ts';
 import { PACE } from '../engine/src/config.ts';
 import type { PhraseGrid } from '../engine/src/plan/pace.ts';
+import { firstPlaySec } from '@quina/protocol';
 
 /** A steady song that landed on its hook at 0: a downbeat every `bar` seconds, phrases counted from it. */
 function steadyGrid(bar: number, { phrases = true } = {}): PhraseGrid {
@@ -102,4 +103,19 @@ test('the Schedule follows the plan: each round by its kind, the planned Interva
   const now = scheduleEstimate({ ...base, round: { ...round, kind: 'desgraciat' }, later: { kinds: [], cards: [], intervalSec: 150, throwsSec: 0 } });
   assert.ok(now.roundEndMs < none.roundEndMs);
   assert.equal(now.roundEndMs, now.gameEndMs, 'the last round');
+});
+
+test("Auto's fastest (70%, D672): a repeat's 9.8 s still has its Spin, the song on its own and a phrase to land on", () => {
+  const [least] = PACE.nudgeLimits;
+  assert.equal(least, 0.7);
+  for (const pace of [PACE.defaultSec, firstPlaySec(PACE.defaultSec)]) {
+    const { slot, dTarget } = spinWindow({ pace, phase: 'early', nudge: least });
+    assert.ok(dTarget > SPIN_LIMITS[0] + 1 && slot - dTarget >= 2 * PACE.minSoloSec, `${slot.toFixed(1)} s: a ${dTarget.toFixed(1)} s Spin, ${(slot - dTarget).toFixed(1)} s on its own`);
+  }
+  // 2026's songs, from the fastest one's 4 bars to the slowest's (3.0–11.4 s): always a boundary, never mid-phrase.
+  const slot = PACE.defaultSec * least;
+  for (const phrase of [3, 5, 6.5, 7.6, 8.5, 10, 11.4]) {
+    const at = alignedPress({ grid: steadyGrid(phrase / 4), idealLandAt: slot, slot, dTarget: slot / 2, earliestPress: PACE.minSoloSec, latestLand: 60, lookaheadSec: 0.08 });
+    assert.ok(at && at.pressAt >= PACE.minSoloSec && at.landAt >= PACE.phraseSlotRangeWide[0] * slot && at.landAt <= PACE.phraseSlotRangeWide[1] * slot, `4 bars of ${phrase} s: ${JSON.stringify(at)}`);
+  }
 });

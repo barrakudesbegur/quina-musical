@@ -42,13 +42,13 @@ const SPIN_SEC = 7;
  * Line's stop on top of its song's slot, the Check and the Celebration, and the Breaks as their countdowns say. `runNight`'s
  * own defaults are quicker, by about a minute a round.
  */
-export const AS_ALLOWED: NightScript = {
-  introSec: (round) => (round === 1 ? SCHEDULE.welcomeSec : SCHEDULE.introSec) - FLOW.shuffleSec - SPIN_SEC,
+export const AS_ALLOWED = {
+  introSec: (round: number) => (round === 1 ? SCHEDULE.welcomeSec : SCHEDULE.introSec) - FLOW.shuffleSec - SPIN_SEC,
   lineCheckSec: () => 0.6 * (SCHEDULE.lineCheckSec + PACE.defaultSec - SPIN_SEC),
   lineCelebrationSec: () => 0.4 * (SCHEDULE.lineCheckSec + PACE.defaultSec - SPIN_SEC),
   checkSec: () => SCHEDULE.bingoCheckSec - SCHEDULE.celebrationSec,
   celebrationSec: () => SCHEDULE.celebrationSec,
-};
+} satisfies NightScript;
 
 export interface NightSample {
   atMs: number;

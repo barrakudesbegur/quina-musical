@@ -30,9 +30,9 @@ export const ROUND_SONGS: Readonly<Record<RoundKind, number>> = Object.freeze({ 
  * the Especial's own Pace) × the measured SCHEDULE_GAPS (the phrases, the late Phases' stretch, a Claim's room).
  */
 export const LANDED_SONG_SEC: Readonly<Record<RoundKind, { repeat: number; firstPlay: number }>> = Object.freeze({
-  normal: { repeat: 15.5, firstPlay: 19.2 },
-  special: { repeat: 17.7, firstPlay: 23.3 },
-  desgraciat: { repeat: 22.5, firstPlay: 28.9 },
+  normal: { repeat: 15.4, firstPlay: 18.7 },
+  special: { repeat: 17.9, firstPlay: 23.1 },
+  desgraciat: { repeat: 23.7, firstPlay: 30.4 },
 });
 
 /** Songs in a pool (D100): 2026's have 70 each. */

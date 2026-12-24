@@ -156,7 +156,7 @@ By: the user. Source: transcript 2026-11-23T21:24Z. Lives in: requirements/show-
 Hold music after a Check and on a long Hold; "Pool" names the songs the cards are printed from. The user added the Celebration music choice (R1-Q36) and "the music never stops, unless silence is intended".
 By: the user. Source: transcript 2026-11-23T21:24Z. Lives in: requirements/show-and-music.md › Hold music and the Check's sound.
 
-### R1-Q30 · Catch-up up to ±20% · 2026-11-23 · Amended by D471 (no lock: «Auto» or a Pace picked by hand)
+### R1-Q30 · Catch-up up to ±20% · 2026-11-23 · Amended by D471 (no lock: «Auto» or a Pace picked by hand), D672 (down to 70%)
 The Pace is nudged by up to ±20% to recover Drift, only in the early and mid Phases; the presenters can lock it.
 By: the user. Source: transcript 2026-11-23T21:24Z. Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift.
 
@@ -1183,11 +1183,11 @@ By: the user. Source: open-questions.md › Answered (U151); the user's message 
 "Something like 'Estat de la quina' but shorter." Answers U152.
 By: the user. Source: open-questions.md › Answered (U152). Amends: D170. Lives in: requirements/screens.md › Console.
 
-### D174 · A song plays longer the first time it's heard · 2026-11-26 · Active
+### D174 · A song plays longer the first time it's heard · 2026-11-26 · Active; amended by D672 (18 s)
 The slower pace isn't about the first round: "the first time any song plays it plays for longer, no matter the round that happens. and the first time that plays must be a main hook." A song's first play of the night gets the longer slot (about 22 s today) and starts at its main hook; later plays get the usual slot (about 14 s). This covers round 1, Part 2's first rounds, and any song new to the night, and it means the special rounds, which replay Part 1, mostly run at the shorter slot. Answers U51.
 By: the user. Source: open-questions.md › Answered (U51). Supersedes: the "first round of the night" rule (show-and-music › Auto-advance, Pace and Drift). Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift; requirements/songs-and-cards.md › Hooks.
 
-### D175 · A first play keeps 22 s · 2026-11-26 · Active
+### D175 · A first play keeps 22 s · 2026-11-26 · Superseded by D672 (18 s)
 The longer slot for a song's first play stays at about 22 s, accepting a night about 12 minutes longer (rounds ending about 9:46 pm, bad case 9:58 pm). Answers U154.
 By: the user. Source: open-questions.md › Answered (U154). Amends: D174. Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift.
 
@@ -3572,7 +3572,7 @@ By: the user, 18 Dec. Page: https://claude.ai/artifact/WYBYfv3mGAaqY7HuSgLgVs. L
 comandes's second round (Bizum first, the ways as tabs, the kept card as rows, cash as notes and coins, one total line) is its design; how it looks in our app is ours. The user, on comandes's look built as is: "that doesnt match our visual style. but our visual language has flaws and maybe would clutter too much the ui, please think well and come up with new components and patterns ... consider both options" (boxed and not), and "also explore using a tab component similar to the one used in console". Three looks were drawn with new components (OptionTabs, Tray, ListRow, CardFace, MoneyToken, TotalLine; the 3D edge kept for the main button), reviewed in context ("i need to see also the context where they are"), with the coins' bigger numbers, «Ho tinc just» as a button, evenly spaced tabs, comandes's Datàfon and Efectiu drawings and no icon on the change line. The user: "i want C for everything exept the «7 · The total and the small print»", so states 1–6 are C (the folder tabs joined to the outlined box) and the total is B's (no box). Also "american express has white bars arround (probably comandes app too)": fixed in CardFace; to tell comandes (no comandes session was online, 18 Dec evening).
 By: the user, 18 Dec. Amends: D632. Page: https://claude.ai/artifact/G7AaBZ6LE7ByW8FXzidY16. Lives in: apps/player/ordering, packages/ui/components.
 
-### D636 · Each round is planned at 16 minutes, not 25 · 2026-12-18 · Active; built (ecf7fa52), the cloud's plan uploaded
+### D636 · Each round is planned at 16 minutes, not 25 · 2026-12-18 · Superseded by D672 (the end is 10:00 pm, each round its own length)
 The user: "in admin > Horari > Durada de cada quina (minuts). it says 25 mins. but 25min * 12 rounds = 5h ... we expect to finish at 10pm". 25 was the code's default and had never been chosen. Asked (a) 16 minutes (planned end 9:52 pm) or (b) 17 (10:04 pm): (a). data/editions/2026.plan.json's `schedule.roundMinutes` is 16, and the cloud's plan was uploaded with only that key changed (undo file …-plan-20261218T191632Z.json in worktree int-0128's data/link/backups). Still open in the same session: how the forecast learns the night's pace and whether Auto wins back lost time (page https://claude.ai/artifact/TPrGbkXKaGDqDCjkWZKc1e).
 By: the user, 18 Dec, in the «Durada de cada quina» session. Lives in: data/editions/2026.plan.json; requirements/screens.md › Player app (Horari).
 
@@ -3580,7 +3580,7 @@ By: the user, 18 Dec, in the «Durada de cada quina» session. Lives in: data/ed
 The user: "the times that are in the past should not have «~», only the future ones". Every row already did (D535) except «Venda de cartrons», which kept its «~» until «Benvinguda» began; it now shows its real time once past.
 By: the user, 18 Dec, in the «Durada de cada quina» session. Amends: D535. Lives in: requirements/screens.md › Player app (Horari).
 
-### D638 · Auto wins back lost time over the whole night: the Pace and the Breaks' countdowns · 2026-12-18 · Active; built (4a23b426 … 7ccc7836), live: cloud bf3ab74a, Mac app 0.1.35
+### D638 · Auto wins back lost time over the whole night: the Pace and the Breaks' countdowns · 2026-12-18 · Active; amended by D672 (songs down to 70%, Breaks planned at 2 min); built (4a23b426 … 7ccc7836), live: cloud bf3ab74a, Mac app 0.1.35
 The forecast learns tonight's times as the night goes (recent rounds weigh most); the night's target is the plan's «Final previst»; Auto steers towards it over all the rounds left, not one round at a time. Q1 (a): Auto may change the Pace (±20 %, only in the early and mid Phases of normal rounds, as today) and the normal Breaks' countdowns (1–5 minutes instead of 3). A throw's Descans keeps its 10 minutes. Pausa time counts as lost and is won back over the night. Q2 (a): build it now; the phones' Horari follows that plan. The console's part (the night's Drift and what Auto is doing) goes to mockups first.
 By: the user, 18 Dec, in the «Durada de cada quina» session. Page: https://claude.ai/artifact/TPrGbkXKaGDqDCjkWZKc1e. Amends: D471 (the Drift's catch-up); U114's built default (Pausa time counts as lost) now spread over the night. Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift.
 
@@ -3588,7 +3588,7 @@ By: the user, 18 Dec, in the «Durada de cada quina» session. Page: https://cla
 The user: "in especial round we do more show and songs should play longer … it would be a pitty if we rushed through it … i preffer to end late than to not take advantage of the special round exitement … same for desgraciat". Auto changes nothing in those two rounds, and the Especial's Auto Pace is longer than the other rounds'. The value, 17 s (2025's Especial), was the session's proposal; the user confirmed it on 19 Dec: "The Especial's 17 seconds a song OK".
 By: the user, 18 Dec, in the «Durada de cada quina» session. Page: https://claude.ai/artifact/TPrGbkXKaGDqDCjkWZKc1e. Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift.
 
-### D640 · The phones' «Fi»: a steady 10 pm before the night, the live minute once it has begun · 2026-12-18 · Active; built (4a23b426 … 7ccc7836), live: cloud bf3ab74a, Mac app 0.1.35
+### D640 · The phones' «Fi»: a steady 10 pm before the night, the live minute once it has begun · 2026-12-18 · Active; amended by D672 (5 minutes of slack); built (4a23b426 … 7ccc7836), live: cloud bf3ab74a, Mac app 0.1.35
 The user: "show the users a consistent 10pm. at least before the show starts, then we may show the exact time even if before 10pm". Before the night begins, Horari's «Fi» shows the plan's end rounded up to the quarter hour (10:00 pm); once it has begun, the live minute. "i'm fine with the player app to not hesitate much on changing the times, of course prevent quick flickers, but dont delay the info much", and "discreately indicate that the sehcdule prediction updates in real time".
 By: the user, 18 Dec, in the «Durada de cada quina» session. Page: https://claude.ai/artifact/TPrGbkXKaGDqDCjkWZKc1e. Amends: D535. Lives in: requirements/screens.md › Player app (Horari).
 
@@ -3610,7 +3610,7 @@ Building D642 showed that any scene change ends a throw song: a storm started in
 By: the user, 18 Dec. Amends: D642. Lives in: requirements/show-and-music.md › The corn-seed storm; apps/show/engine.
 
 
-### D645 · The console's night Drift and Pace: one night chip, «Avança sol» on Següent, a Pace slider · 2026-12-18 · Active; built (b1a80689, 544820ec, 54d42b53), live: cloud 46a59c32, Mac app 0.1.36
+### D645 · The console's night Drift and Pace: one night chip, «Avança sol» on Següent, a Pace slider · 2026-12-18 · Active; amended by D672 (Auto's limit is ×0.7); built (b1a80689, 544820ec, 54d42b53), live: cloud 46a59c32, Mac app 0.1.36
 The user approved the console's design after thirteen mockup rounds (page https://claude.ai/artifact/6S9pyaf6YamwRAv7XM215w, the final one options-13): "Perfect, we can release it".
 - **Header:** one chip for the night's Drift beside the moon, in place of the round's chip, in every scene with a target: «a l'hora» within ±2 min, gold late, cyan early; red only when more than 10 min late with Auto out of room (a Pace by hand, or songs at ×0.8 and the next Break at 1 min or none). The orange «Recuperant l'horari» note is gone ("presentors dont have time to read, the info should be displayed visually").
 - **«Avança sol»** is a switch on Següent's top-left corner, like Parlem's chime, with the loop arrows; only while the big button is Següent ("if all good, no confirmation needed"). HOME still toggles it.
@@ -3774,3 +3774,14 @@ The user: "can we have the card form in our page, and skip redsys?", then "using
 - **The card is checked before the order is placed**, so a mistyped number leaves no order waiting.
 - **A card to keep, or one its bank wants to check,** still goes to the bank's own screen and back.
 By: the user, 23 Dec. Amends: D632 («Una altra targeta» is typed here). Lives in: apps/player/ordering (logic/card-frame.ts, pay/typed-card.svelte.ts, components/TypedCardBox.svelte; UX.md § 4.5, § 7.5); comandes ADR 0021.
+
+### D672 · The night is planned to end at 10:00 pm, and each round at its own real length · 2026-12-24 · Active; built, not released
+The user, after a whole-night run that ended 38 minutes late with Auto at its limit from round 2: "how would be the ideal plan? if we made the calculations, why we where 26mins off? we cannot remove 1 round because we have the prizes already distributed. for me auto can be allowed to be faster, but the schedule should be well done", and "maybe the first song play is too long". The plan gave every round a flat 16 minutes, while the engine's own timing needed about 36 minutes more, so Auto was at its limit before anything went wrong and could win nothing back.
+- **The end is 10:00 pm** (it was 9:52 pm). Nobody waits for it: there's no DJ, only Spotify while everyone takes down (D137).
+- **A song's first play lasts 18 s, not 22 s,** at the default Pace. D174's reason stays: a song nobody has heard tonight plays longer than a repeat. D175 had accepted a night 12 minutes longer for the 22 s; the measured nights could not afford it.
+- **Auto may shorten the normal rounds' songs to 70%** (it was 80%), so 14 s becomes 9.8 s at the most. It still never touches the Desgraciat, the Especial or the Descans (D639).
+- **Normal Breaks are planned at 2 minutes,** not 3 (plan data, set in Admin). Auto still moves them between 1 and 5.
+- **Each round has its own planned length,** worked out by one shared function from its songs, its first plays, its Checks and the welcome. The plan's data keeps its shape, because an older Mac app refuses a plan with a key it doesn't know: `roundMinutes` is now the rounds' average (17.5), and Admin works it out from «Final previst».
+- **Before the night, «Fi» allows a forecast up to 5 minutes past the plan's end** (Claude's detail): with an end at 10:00 pm on the dot, a forecast of 10:01 would have shown 10:15 pm.
+- **The forecast's allowances stay** (an intro of 60 s, no stops). In 2025 a Break and the intro after it took 2.3 minutes together, against 3 now, and a round's Line stop and other stops took 91 s, against the 100 s allowed.
+By: the user, 24 Dec (the end, the first play, Auto's limit, the Breaks, the real lengths); the shared function and how it's kept in the plan are Claude's. Supersedes: D175, D636. Amends: R1-Q30, D174, D638, D640, D645. Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift; requirements/screens.md › Admin, Player app (Horari); night-runbook.md › The night's schedule; packages/protocol/planned-times.ts; apps/show/README.md.

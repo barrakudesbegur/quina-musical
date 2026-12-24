@@ -3,7 +3,7 @@
 // Run it after any change to the Pace's timing, the phrase alignment or the pools, and copy its numbers into
 // engine/src/config.ts: SCHEDULE_GAPS (by hand and in «Auto») and NIGHT.alignRatio.
 //
-//   node apps/show/tests/support/calibrate-schedule.ts [--nights 5] [--jobs 4]
+//   node apps/show/tests/support/calibrate-schedule.ts [--nights 5] [--jobs 4] [--only 14|auto|steered]
 //
 // Each value is the landing gaps over the slots the Schedule counts for them, over every gap of its kind but the Line's
 // (its stop is SCHEDULE.lineCheckSec). `auto` bends with its own row (the round's Drift nudge aims at the length it
@@ -71,7 +71,7 @@ function runJob(job: Job): Measured {
   return measure(job, runNight(h, plan, AS_ALLOWED).journal);
 }
 
-const { values } = parseArgs({ options: { nights: { type: 'string', default: '5' }, jobs: { type: 'string', default: '4' }, job: { type: 'string' } } });
+const { values } = parseArgs({ options: { nights: { type: 'string', default: '5' }, jobs: { type: 'string', default: '4' }, only: { type: 'string' }, job: { type: 'string' } } });
 if (values.job) {
   console.log(JSON.stringify(runJob(JSON.parse(values.job) as Job)));
 } else {
@@ -90,11 +90,12 @@ if (values.job) {
     };
     return { repeat: ratio('repeat'), firstPlay: ratio('firstPlay'), standing: ratio('standing'), aligned: ratio('aligned') };
   };
-  const rows = [...SCHEDULE_GAPS.byHand.map((r) => r.pace), null].flatMap((pace) => [true, false].map((cards) => {
+  const wanted = (what: string) => values.only == null || values.only === what;
+  const rows = [...SCHEDULE_GAPS.byHand.map((r) => r.pace), null].filter((pace) => wanted(pace == null ? 'auto' : String(pace))).flatMap((pace) => [true, false].map((cards) => {
     const now = pace == null ? SCHEDULE_GAPS.auto : SCHEDULE_GAPS.byHand.find((r) => r.pace === pace)!;
     return { pace, cards, now: cards ? now.cards : now.none, total: total(nights({ pace, cards })) };
   }));
-  const steered = [0, 60].map((lateMin) => ({ lateMin, total: total(nights({ pace: null, cards: true, lateMin })) }));
+  const steered = (wanted('steered') ? [0, 60] : []).map((lateMin) => ({ lateMin, total: total(nights({ pace: null, cards: true, lateMin })) }));
   const worker = async () => { for (let next = queue.shift(); next; next = queue.shift()) await next(); };
   const all = Promise.all(Array.from({ length: Number(values.jobs) }, worker));
   const text = (r: GapRow) => `repeat ${r.repeat.toFixed(3)} · first play ${r.firstPlay.toFixed(3)} · Desgraciat ${r.standing.toFixed(3)}`;

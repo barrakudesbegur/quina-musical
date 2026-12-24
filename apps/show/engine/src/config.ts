@@ -300,26 +300,26 @@ export interface GapRow {
  * near the slot, so the gap depends on the Pace), and with valid cards in play (`cards`; `none` without: no Phase, D335)
  * the late and final Phases' stretch (PACE.timing) and a probable completion's (PACE.completionStretch). By hand, for the
  * Pace picked (linear between the presets, the end ones beyond); in «Auto», at its default, with the Drift nudge acting
- * (its early stretching makes Auto's rounds 5–10% longer than the same Pace by hand). Fitted on the engine itself (4 Dec
- * 2026): simulated 2026 nights with the real 12-round plan and pools and the temporary cards, a Line confirmed as soon as
- * one is there; per round, actual ≈ the repeats' and first plays' nominal seconds × these, within 11–17 s (one sd) at 11
- * and 14 s, 30–45 s at 18–30 s. 5 nights a Pace by hand (none or 331 cards), 20 in Auto (0, 161, 331, 600 cards).
- * Recalibrate after any change to the Pace's timing or the phrase alignment (apps/show/README.md › Schedule).
+ * (its early stretching makes Auto's rounds a little longer than the same Pace by hand). Measured on the engine itself
+ * (24 Dec 2026, with D672's first plays): whole simulated nights of the real plan, pools and printed cards (200 normal and
+ * 150 especial in play, or none), six per value; every landing gap but the Line's over its nominal slot.
+ * Recalibrate after any change to the Pace's timing or the phrase alignment: tests/support/calibrate-schedule.ts
+ * (apps/show/README.md › Schedule), and @quina/protocol's LANDED_SONG_SEC with it.
  */
 export const SCHEDULE_GAPS: {
   readonly byHand: readonly { readonly pace: number; readonly cards: GapRow; readonly none: GapRow }[];
   readonly auto: { readonly cards: GapRow; readonly none: GapRow };
 } = Object.freeze({
   byHand: [
-    { pace: 11, cards: { repeat: 1.179, firstPlay: 1.045, standing: 1.737 }, none: { repeat: 1.11, firstPlay: 0.963, standing: 1.104 } },
-    { pace: 14, cards: { repeat: 1.107, firstPlay: 1.067, standing: 1.604 }, none: { repeat: 1.073, firstPlay: 0.978, standing: 1.085 } },
-    { pace: 18, cards: { repeat: 1.027, firstPlay: 1.062, standing: 1.528 }, none: { repeat: 0.943, firstPlay: 1.009, standing: 0.94 } },
-    { pace: 22, cards: { repeat: 1.067, firstPlay: 1.026, standing: 1.532 }, none: { repeat: 0.984, firstPlay: 0.948, standing: 0.967 } },
-    { pace: 30, cards: { repeat: 1.029, firstPlay: 0.988, standing: 1.457 }, none: { repeat: 0.967, firstPlay: 0.926, standing: 0.978 } },
+    { pace: 11, cards: { repeat: 1.213, firstPlay: 1.118, standing: 1.787 }, none: { repeat: 1.145, firstPlay: 1.081, standing: 1.155 } },
+    { pace: 14, cards: { repeat: 1.097, firstPlay: 1.039, standing: 1.69 }, none: { repeat: 1.066, firstPlay: 0.946, standing: 1.07 } },
+    { pace: 18, cards: { repeat: 1.039, firstPlay: 1.065, standing: 1.584 }, none: { repeat: 0.948, firstPlay: 0.986, standing: 0.932 } },
+    { pace: 22, cards: { repeat: 1.083, firstPlay: 1.064, standing: 1.569 }, none: { repeat: 0.995, firstPlay: 1.009, standing: 0.997 } },
+    { pace: 30, cards: { repeat: 1.055, firstPlay: 1.029, standing: 1.479 }, none: { repeat: 0.985, firstPlay: 0.977, standing: 0.974 } },
   ],
   auto: {
-    cards: { repeat: 1.164, firstPlay: 1.189, standing: 1.559 },
-    none: { repeat: 1.066, firstPlay: 0.973, standing: 1.066 },
+    cards: { repeat: 1.115, firstPlay: 1.08, standing: 1.66 },
+    none: { repeat: 1.06, firstPlay: 0.957, standing: 1.063 },
   },
 });
 
