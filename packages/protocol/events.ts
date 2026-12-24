@@ -238,7 +238,7 @@ export interface FutureInfo {
 export interface PaceInfo {
   /** The Pace: a repeat's slot (a song played in an earlier round of this Game). */
   sec: number;
-  /** A song's first play in the Game gets this slot instead: `sec` × 22/14 (vocabulary.ts firstPlaySec, D174). */
+  /** A song's first play in the Game gets this slot instead: `sec` × 18/14 (vocabulary.ts firstPlaySec, D174, D672). */
   firstPlaySec: number;
   /** The Pace each round starts with (PACE_DEFAULT_SEC.repeat), which the console recommends. */
   defaultSec?: number;
@@ -282,9 +282,9 @@ export interface PlayedRound {
  * The night aimed at one end (the user, 18 Dec 2026: Q1 (a), Q2 (a)). The target is the plan's «Final previst» (start +
  * rounds × roundMinutes + Breaks, as Admin shows it). The forecast learns tonight's real Checks, Celebrations, intros,
  * Breaks and pauses, the latest rounds weighing most, starting from the config's allowances. In Auto, the show steers
- * towards the target over everything left: the Pace of the normal rounds' early and mid songs (±20%) and the normal
- * Breaks' countdowns (1–5 min). It never steers the Desgraciat or the Especial ("i preffer to end late than to not take
- * advantage of the special round exitement"), nor a Throw's Descans.
+ * towards the target over everything left: the Pace of the normal rounds' early and mid songs (down to 70%, D672, up to
+ * 120%) and the normal Breaks' countdowns (1–5 min). It never steers the Desgraciat or the Especial ("i preffer to end
+ * late than to not take advantage of the special round exitement"), nor a Throw's Descans.
  */
 export interface NightSchedule {
   /** The target end, epoch ms. */

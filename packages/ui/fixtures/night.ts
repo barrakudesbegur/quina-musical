@@ -1,14 +1,14 @@
 // The guide's «Horari» tab's demos (`?demo=hours…`): the whole of 27 December as planned (12 rounds, the long Descans
-// after the Desgraciat, 6:00 to 9:52 pm), seen from different moments of the night. Each moment's times are written out in
+// after the Desgraciat, 6:00 to 10:00 pm), seen from different moments of the night. Each moment's times are written out in
 // minutes since the plan's start, as the engine would have sent them; the plan's start is worked out from the page's load,
-// so the clock agrees with them whatever the time is (at 8:52 pm, `hoursLate` reads like the real night).
+// so the clock agrees with them whatever the time is (at 9:04 pm, `hoursLate` reads like the real night).
 import { comingRound, defaultCardType, type PlayedRound, type RoundKind, type ScheduleInfo } from '@quina/protocol';
 import type { GamePlan } from '../plan.ts';
 
 const MIN = 60_000;
 const KINDS: readonly RoundKind[] = ['normal', 'normal', 'normal', 'normal', 'normal', 'desgraciat', 'normal', 'normal', 'normal', 'normal', 'normal', 'special'];
-/** The plan's end, in minutes since its start: 12 × 16 + 10 × 3 + 10. */
-const TARGET_MIN = 232;
+/** The plan's end, in minutes since its start: 12 × 17.5 + 10 × 2 + 10. */
+const TARGET_MIN = 240;
 
 /** A moment of the night, in minutes since the plan's start. */
 export interface NightMoment {
@@ -30,45 +30,45 @@ export interface NightMoment {
 
 export const NIGHT_MOMENTS = {
   /** At the doors, 40 minutes before the start. */
-  hoursDoors: { at: -40, played: [], coming: [0, 22, 41, 60, 79, 98, 113, 132, 151, 170, 189, 208], roundEnd: 19, end: 231, steer: { paceFactor: 1.02, breakSec: 190 } },
+  hoursDoors: { at: -40, played: [], coming: [0, 25, 44, 64, 82, 101, 123, 144, 164, 183, 202, 220], roundEnd: 23, end: 240, steer: { paceFactor: 1.02, breakSec: 125 } },
   /** In Quina 1, on time. */
-  hoursFirst: { at: 14, played: [[1]], coming: [24, 43, 61, 79, 97, 113, 132, 151, 170, 189, 208], roundEnd: 20, end: 233, steer: { paceFactor: 1, breakSec: 180 } },
+  hoursFirst: { at: 14, played: [[1]], coming: [26, 45, 65, 83, 102, 124, 145, 165, 184, 203, 221], roundEnd: 24, end: 241, steer: { paceFactor: 1, breakSec: 120 } },
   /** In Quina 7, 20 minutes late, with Auto as fast as it goes. */
   hoursLate: {
-    at: 172,
-    played: [[3, 26], [30, 50], [54, 75], [78, 96], [98, 117], [119, 131], [144, 163], [165]],
-    coming: [184, 200, 216, 232],
-    roundEnd: 181,
-    end: 252,
-    steer: { paceFactor: 0.8, breakSec: 60 },
+    at: 184,
+    played: [[3, 30], [33, 54], [57, 79], [82, 101], [104, 122], [124, 137], [150, 172], [175]],
+    coming: [195, 211, 227, 243],
+    roundEnd: 193,
+    end: 260,
+    steer: { paceFactor: 0.7, breakSec: 60 },
   },
   /** In the long Descans, 8 minutes late. */
   hoursBreak: {
-    at: 121,
-    played: [[2, 23], [26, 44], [48, 66], [68, 85], [88, 105], [107, 118]],
-    coming: [128, 145, 162, 179, 196, 213],
-    roundEnd: 143,
-    end: 240,
-    steer: { paceFactor: 0.88, breakSec: 115 },
+    at: 124,
+    played: [[2, 26], [28, 47], [49, 69], [71, 89], [91, 109], [111, 121]],
+    coming: [131, 151, 170, 189, 208, 228],
+    roundEnd: 150,
+    end: 248,
+    steer: { paceFactor: 0.9, breakSec: 100 },
   },
   /** In Quina 3, 6 minutes late with a Ritme picked by hand. */
-  hoursHand: { at: 55, played: [[2, 24], [28, 45], [49]], coming: [67, 86, 105, 119, 138, 157, 176, 195, 214], roundEnd: 65, end: 238, steer: { paceFactor: 0.93, breakSec: 140 }, hand: true },
+  hoursHand: { at: 58, played: [[2, 27], [29, 48], [51]], coming: [71, 90, 109, 131, 151, 171, 190, 209, 227], roundEnd: 69, end: 246, steer: { paceFactor: 0.95, breakSec: 110 }, hand: true },
   /** In the Especial, 5 minutes late. */
   hoursEspecial: {
-    at: 226,
-    played: [[2, 23], [26, 44], [48, 66], [68, 85], [88, 105], [107, 118], [128, 144], [146, 161], [163, 180], [182, 198], [200, 215], [217]],
+    at: 234,
+    played: [[2, 27], [29, 48], [50, 70], [72, 90], [92, 110], [112, 122], [132, 152], [154, 172], [174, 191], [193, 209], [211, 224], [226]],
     coming: [],
-    roundEnd: 236,
-    end: 237,
+    roundEnd: 244,
+    end: 245,
     steer: { paceFactor: 0.8, breakSec: null },
   },
   /** After the night, 9 minutes late. */
   hoursAfter: {
-    at: 243,
-    played: [[2, 23], [26, 44], [48, 66], [68, 85], [88, 105], [107, 118], [128, 144], [146, 161], [163, 180], [182, 198], [200, 217], [219, 241]],
+    at: 251,
+    played: [[2, 27], [29, 48], [50, 70], [72, 90], [92, 110], [112, 122], [132, 152], [154, 172], [174, 191], [193, 209], [211, 224], [226, 249]],
     coming: [],
-    roundEnd: 241,
-    end: 241,
+    roundEnd: 249,
+    end: 249,
     steer: { paceFactor: 0.8, breakSec: null },
   },
   /** In Quina 3 of a plan with no start time. */
@@ -87,7 +87,7 @@ export function nightPlan(name: NightMomentName, now: number, like: GamePlan): G
   return {
     ...like,
     rounds: KINDS.map((kind, i) => ({ ...(like.rounds.find((r) => r.kind === kind) ?? like.rounds[0]!), number: i + 1, kind, cardType: defaultCardType(kind), side: kind === 'special' || (kind === 'normal' && i > 5) ? 2 : 1 })),
-    schedule: { startAtMs: moment.noStart ? null : startOf(moment, now), roundMinutes: 16, intervalMinutes: 3, throws: [{ afterRound: 6, minutes: 10 }] },
+    schedule: { startAtMs: moment.noStart ? null : startOf(moment, now), roundMinutes: 17.5, intervalMinutes: 2, throws: [{ afterRound: 6, minutes: 10 }] },
   };
 }
 

@@ -179,11 +179,11 @@ export function paceStepSec(sec: number, direction: 'slower' | 'faster'): number
 export const PACE_FINE_STEP_SEC = 1;
 /**
  * The Pace is a repeat's slot: a song already played in this Game's earlier rounds. A song's first play in the Game, in
- * any round, gets `firstPlay / repeat` times it (D174, D175), and lands on its best hook. `repeat` is «Auto»'s Pace, the
- * one every round starts with unless the presenters picked theirs by hand (Q35).
+ * any round, gets `firstPlay / repeat` times it (D174; 18 s since D672, 22 s before), and lands on its best hook.
+ * `repeat` is «Auto»'s Pace, the one every round starts with unless the presenters picked theirs by hand (Q35).
  */
-export const PACE_DEFAULT_SEC = Object.freeze({ firstPlay: 22, repeat: 14 });
-/** A first play's slot from the Pace: the Pace × 22/14, so picking a Pace scales both. */
+export const PACE_DEFAULT_SEC = Object.freeze({ firstPlay: 18, repeat: 14 });
+/** A first play's slot from the Pace: the Pace × 18/14, so picking a Pace scales both. */
 export const firstPlaySec = (pace: number): number => (pace * PACE_DEFAULT_SEC.firstPlay) / PACE_DEFAULT_SEC.repeat;
 
 /** How late a break's end can be set (`intervalEnd`, F31): at most this long after the break started. */

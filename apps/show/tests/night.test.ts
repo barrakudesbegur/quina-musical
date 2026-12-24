@@ -1,23 +1,25 @@
 // The night aimed at one end (the user, 18 Dec 2026, Q1 (a), Q2 (a); engine/src/plan/night.ts): the target is the plan's
 // «Final previst»; the forecast learns tonight's times from the journal (a restarted show learns the same); «Auto» steers
 // the normal rounds' early and mid songs and the normal Breaks towards the target, never the Desgraciat, the Especial
-// or a Throw's Break, and never with a Pace picked by hand; the phones' timetable never reads the Queue; whole nights.
+// or a Throw's Break, and never with a Pace picked by hand; the phones' timetable never reads the Queue; whole nights
+// from 18:00 to 22:00, with and without delays.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plannedEndMs, replayJournal, type JournalEntry, type JournalSettings, type NightLearned, type RoundKind } from '@quina/protocol';
+import { plannedEndMs, plannedTimes, replayJournal, type JournalEntry, type JournalSettings, type NightLearned, type RoundKind } from '@quina/protocol';
 import { NIGHT, PACE, SCHEDULE } from '../engine/src/config.ts';
 import { NightLearner, nextSteer, nightWalk, priorLearned, steerBreakSec, steerFactor, steerStepPerSong, steerToTarget, type NightRound } from '../engine/src/plan/night.ts';
 import { gapsOf, slotSec } from '../engine/src/plan/pace.ts';
 import { dataTest } from './support/data.ts';
 import { allCards, setup } from './support/harness.ts';
-import { KINDS_2026, nightPlan2026, runNight, type NightRun } from './support/night-run.ts';
+import { AS_ALLOWED, KINDS_2026, nightPlan2026, runNight, type NightRun } from './support/night-run.ts';
+import { plan2026, setup2026, test2026 } from './support/repertoire-2026.ts';
 
 const MIN = 60_000;
 const START = 1_800_000_000_000;
 
-test("the night's target is the plan's «Final previst»: 12 rounds of 16 minutes, ten 3-minute Breaks and the 10-minute Descans", () => {
+test("the night's target is the plan's «Final previst»: 12 rounds of 17.5 minutes on average, ten 2-minute Breaks and the 10-minute Descans", () => {
   const plan = nightPlan2026(START);
-  assert.equal(plannedEndMs(plan), START + (12 * 16 + 10 * 3 + 10) * MIN, '6 pm + 3 h 52 min: 9:52 pm');
+  assert.equal(plannedEndMs(plan), START + (12 * 17.5 + 10 * 2 + 10) * MIN, '6 pm + 4 h: 10:00 pm');
   assert.equal(plannedEndMs({ ...plan, schedule: { ...plan.schedule, startAtMs: null } }), null);
 });
 
@@ -27,7 +29,7 @@ dataTest('the Show aims at it: night.targetEndMs, the Drift against it; no night
   h.show.setPlan(nightPlan2026(start));
   h.send('unlock');
   const s = h.show.snapshot().schedule;
-  assert.equal(s.night?.targetEndMs, start + 232 * MIN);
+  assert.equal(s.night?.targetEndMs, start + 240 * MIN);
   assert.ok(Math.abs(s.gameDriftSec! - (s.night!.steeredEndMs - s.night!.targetEndMs) / 1000) <= 1, 'the Drift: the steered end against the target');
   assert.equal(s.night?.public.rounds[0]?.startMs, start, "round 1 starts at the plan's start");
   assert.deepEqual(s.night?.public.rounds.map((r) => r.number), KINDS_2026.map((_, i) => i + 1));
@@ -266,8 +268,8 @@ test('never the Desgraciat, the Especial or a Throw: their songs and minutes are
   const thrown = nightWalk({ ...special, breaks: [{ plannedSec: 600, throw: true }, null] });
   assert.equal(steerToTarget(thrown, thrown.endMs - 10 * MIN), 0, 'nothing left to steer');
   // The Phases late and final never take the steer (pace.ts slotSec).
-  assert.equal(slotSec({ pace: 14, phase: 'late', nudge: 0.8 }), slotSec({ pace: 14, phase: 'late' }));
-  assert.equal(slotSec({ pace: 14, phase: 'early', nudge: 0.8 }), 14 * 0.8);
+  assert.equal(slotSec({ pace: 14, phase: 'late', nudge: 0.7 }), slotSec({ pace: 14, phase: 'late' }));
+  assert.equal(slotSec({ pace: 14, phase: 'early', nudge: 0.7 }), 14 * 0.7);
 });
 
 // ---- the Show
@@ -315,7 +317,7 @@ dataTest("a Break Auto steered says so while its end is Auto's (interval.steered
   const run = runNight(h, plan, { doorsSec: 20 * 60 }, { stopAfter: 1 }); // 20 minutes late: a shorter Break
   assert.equal(h.show.scene, 'interval');
   const i = h.show.snapshot().interval!;
-  assert.ok(i.steered && i.steered.sec < i.steered.plannedSec && i.steered.plannedSec === 180, JSON.stringify(i));
+  assert.ok(i.steered && i.steered.sec < i.steered.plannedSec && i.steered.plannedSec === 120, JSON.stringify(i));
   assert.equal(i.guideEndMs - i.sinceMs, 1000 * i.steered!.sec);
   const journal = [...run.journal];
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(journal), restoreJournal: journal, startSec: 0.5, epochMs: h.env.nowMs() - 500 });
@@ -359,7 +361,7 @@ dataTest('a restarted show learns the same from its journal', () => {
   for (const e of run.journal) fresh.observe(e);
   const learned = h.show.learned();
   assert.ok(learned.rounds === 3 && learned.songs > 100, JSON.stringify(learned));
-  assert.deepEqual(fresh.learned({ plannedSec: () => 180, isThrow: (n) => n === 6 }), learned);
+  assert.deepEqual(fresh.learned({ plannedSec: () => 120, isThrow: (n) => n === 6 }), learned);
   const nowMs = h.env.nowMs();
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(run.journal), restoreJournal: run.journal, startSec: 0.5, epochMs: nowMs - 500 });
   r.show.setPlan(plan);
@@ -373,7 +375,7 @@ dataTest("a restart keeps Auto's steer: the first one worked out with the plan g
   const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   const plan = nightPlan2026(h.env.nowMs());
   h.show.setPlan(plan);
-  const run = runNight(h, plan, { doorsSec: 40 * 60 }, { stopAfter: 2 }); // 40 minutes late: Auto as fast as it goes
+  const run = runNight(h, plan, { doorsSec: 70 * 60 }, { stopAfter: 2 }); // 70 minutes late: Auto as fast as it goes
   h.advance(60);
   h.send('roundIntro', { number: 3, kind: 'normal' });
   h.send('newRound', { number: 3, kind: 'normal' });
@@ -413,51 +415,63 @@ dataTest('a long Break reaches the phones while it goes on: a state at least eve
   assert.ok(calm.length <= 4, `while the countdown runs, nothing moves: ${calm.length} states`);
 });
 
-// ---- whole nights on the harness (about 10 s each)
-const fmt = (ms: number, startMs: number) => `${((ms - startMs) / MIN).toFixed(1)} min`;
-function summary(run: NightRun, startMs: number) {
-  return run.rounds.map((r) => `${r.number} ${r.kind} ${fmt(r.firstMs, startMs)}–${fmt(r.winMs, startMs)} gap ${r.meanGapSec.toFixed(1)} s ×${Math.min(...r.nudges).toFixed(2)}–${Math.max(...r.nudges).toFixed(2)}`).join('\n');
+// ---- whole nights on this year's repertoire, cards and plan (10–20 s each): 18:00 to 22:00 (D672)
+interface Night {
+  run: NightRun;
+  startMs: number;
+  /** When it ended against its target, in minutes (positive: late). */
+  offMin: number;
+  /** Auto's factor on the normal rounds' early and mid songs: the least, and their mean. */
+  least: number;
+  mean: number;
+  /** The normal Breaks' countdowns, in s. */
+  breaks: number[];
+  text: string;
 }
 
-dataTest('a night from 6 pm with long Checks, a long intro and Breaks run over ends within 5 minutes of its target', () => {
-  const h = setup({ seed: 11, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
-  const start = h.env.nowMs() + MIN;
-  const plan = nightPlan2026(start);
+/** A night that takes what the forecast allows (AS_ALLOWED) but for the minutes lost at the welcome and in some Breaks. */
+function wholeNight(lost: { welcomeMin?: number; breakMin?: Readonly<Record<number, number>> } = {}): Night {
+  const h = setup2026({ seed: 11 });
+  const startMs = h.env.nowMs() + MIN;
+  const plan = plan2026(startMs);
   h.show.setPlan(plan);
   const run = runNight(h, plan, {
+    ...AS_ALLOWED,
     doorsSec: 60,
-    checkSec: (n) => ([2, 5, 8].includes(n) ? 200 : 85),
-    introSec: (n) => (n === 1 ? 300 : n === 7 ? 150 : 20),
-    breakSec: (n, countdown) => ([3, 9].includes(n) ? countdown + 120 : countdown),
+    introSec: (n) => AS_ALLOWED.introSec(n) + (n === 1 ? 60 * (lost.welcomeMin ?? 0) : 0),
+    breakSec: (n, countdown) => countdown + 60 * (lost.breakMin?.[n] ?? 0),
   });
-  const target = plannedEndMs(plan)!;
-  // Within 5 minutes; or, the levers spent (the normal rounds from Quina 6 as fast as allowed, their Breaks at a minute:
-  // a 5-minute welcome, three 3-minute Checks, a long intro and two Breaks 2 minutes over, on a plan about 10 minutes
-  // short of the allowances), within 8.
-  const spent = run.rounds.filter((r) => r.kind === 'normal' && r.number >= 7).every((r) => Math.min(...r.nudges) <= PACE.nudgeLimits[0] + 0.01)
-    && run.breaks.filter((b) => b.afterRound >= 7).every((b) => b.countdownSec === NIGHT.breakLimitsSec[0]);
-  const off = (run.endMs - target) / MIN;
-  assert.ok(Math.abs(off) <= 5 || (spent && off <= 8), `ended ${off.toFixed(1)} min from the target\n${summary(run, start)}\n${JSON.stringify(run.breaks)}`);
-  // The consoles' schedule.played: every round's intro and its Celebration's end (55 s after its win), as they were.
+  const offMin = (run.endMs - plannedEndMs(plan)!) / MIN;
+  const steered = run.rounds.filter((r) => r.kind === 'normal').flatMap((r) => r.nudges.slice(0, Math.round(NIGHT.steerableShare * r.songs)));
+  const breaks = run.breaks.filter((b) => b.afterRound !== 6).map((b) => b.countdownSec);
+  const fmt = (ms: number) => ((ms - startMs) / MIN).toFixed(1);
+  const text = `ended ${offMin.toFixed(1)} min from its target, Breaks ${breaks.map(Math.round).join(' ')} s\n`
+    + run.rounds.map((r) => `${r.number} ${r.kind} ${fmt(r.introMs)}–${fmt(r.winMs)} min, ${r.songs} songs, gap ${r.meanGapSec.toFixed(1)} s ×${Math.min(...r.nudges).toFixed(2)}–${Math.max(...r.nudges).toFixed(2)}`).join('\n');
+  for (const r of run.rounds.filter((x) => x.kind !== 'normal')) assert.ok(r.nudges.every((n) => n === 1), `${r.kind}: never steered\n${text}`);
+  // The consoles' schedule.played: every round's intro and its Celebration's end, as they were.
   const played = h.show.snapshot().schedule.played!;
   assert.deepEqual(played.map((r) => [r.number, r.startMs]), run.rounds.map((r) => [r.number, r.introMs]));
-  for (const [i, r] of played.entries()) assert.ok(Math.abs(r.endMs! - run.rounds[i]!.winMs - 55_000) < 1000, `round ${r.number} ended ${(r.endMs! - run.rounds[i]!.winMs) / 1000} s after its win`);
+  for (const [i, r] of played.entries()) assert.ok(r.endMs! > run.rounds[i]!.winMs && r.endMs! <= run.rounds[i]!.winMs + 90_000, `round ${r.number} ended ${(r.endMs! - run.rounds[i]!.winMs) / 1000} s after its win`);
   // The consoles' coming starts follow from the flag's end and lead to the moon's; the phones' (without the Queue) needn't.
   for (const s of run.samples) {
     const { coming, public: pub, steeredEndMs } = s.night;
     assert.deepEqual(coming!.map((r) => r.number), pub.rounds.map((r) => r.number));
     const times = [...(s.scene === 'play' ? [s.roundEndMs] : []), ...coming!.map((r) => r.startMs), steeredEndMs];
-    for (const [i, t] of times.entries()) assert.ok(i === 0 || t > times[i - 1]!, `at ${fmt(s.atMs, start)}: ${times.map((x) => fmt(x, start)).join(' ')}`);
+    for (const [i, t] of times.entries()) assert.ok(i === 0 || t > times[i - 1]!, `at ${fmt(s.atMs)}: ${times.map(fmt).join(' ')}`);
   }
-  // The forecast: every sample's end within 10 minutes of the real one, and within 5 in the last hour.
-  for (const s of run.samples) {
-    const off = Math.abs(s.night.steeredEndMs - run.endMs);
-    assert.ok(off <= (run.endMs - s.atMs < 60 * MIN ? 5 : 10) * MIN, `at ${fmt(s.atMs, start)}: ${(off / MIN).toFixed(1)} min off`);
-  }
-  for (const r of run.rounds.filter((r) => r.kind !== 'normal')) assert.ok(r.nudges.every((n) => n === 1), `${r.kind}: never steered`);
   assert.equal(run.breaks.find((b) => b.afterRound === 6)?.countdownSec, 600, "the Throw's Descans keeps its 10 minutes");
-  // NIGHT.alignRatio: the engine's own gap over the slot it aimed at, nobody touching anything (no Claim in the gap);
-  // this night is steered towards ×0.8, so its gaps run up to about 0.045 over the plain nights' value.
+  return { run, startMs, offMin, least: Math.min(...steered), mean: steered.reduce((a, b) => a + b, 0) / steered.length, breaks, text };
+}
+
+test2026('a night with no delays ends within 3 minutes of 22:00, Auto far from its limits; the planned times and the forecast hold all night', () => {
+  const { run, startMs, offMin, least, breaks, text } = wholeNight();
+  assert.ok(Math.abs(offMin) <= 3, text);
+  assert.ok(least > 0.85 && Math.min(...breaks) > 1.25 * NIGHT.breakLimitsSec[0], `Auto barely works: ×${least.toFixed(2)}\n${text}`);
+  // Each round starts about when the plan says (its Queue's chance moves a round's end by some 4 songs either way).
+  const planned = plannedTimes(plan2026(startMs))!.starts;
+  for (const r of run.rounds) assert.ok(Math.abs(r.introMs - planned.get(r.number)!) <= 7 * MIN, `round ${r.number}: ${((r.introMs - planned.get(r.number)!) / MIN).toFixed(1)} min from its planned start\n${text}`);
+  for (const s of run.samples) assert.ok(Math.abs(s.night.steeredEndMs - run.endMs) <= 5 * MIN, `${((s.atMs - startMs) / MIN).toFixed(0)} min in, the forecast is ${((s.night.steeredEndMs - run.endMs) / MIN).toFixed(1)} min off`);
+  // NIGHT.alignRatio: the engine's own gap over the slot it aimed at, nobody touching anything (no Claim in the gap).
   const ratios: number[] = [];
   for (const [i, e] of run.journal.entries()) {
     if (e.kind !== 'song.landed' || e.slotSec == null) continue;
@@ -469,23 +483,17 @@ dataTest('a night from 6 pm with long Checks, a long intro and Breaks run over e
   assert.ok(ratios.length > 400 && Math.abs(mean - NIGHT.alignRatio) < 0.05, `${ratios.length} gaps, ×${mean.toFixed(3)} their aimed slots`);
 });
 
-dataTest('a night 30 minutes late ends late, the normal rounds and Breaks as short as allowed, the Especial and the Desgraciat never rushed', () => {
-  const h = setup({ seed: 11, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
-  const start = h.env.nowMs() + MIN;
-  const plan = nightPlan2026(start);
-  h.show.setPlan(plan);
-  const run = runNight(h, plan, { doorsSec: 31 * 60, checkSec: () => 120, celebrationSec: () => 70 });
-  const target = plannedEndMs(plan)!;
-  assert.ok(run.endMs > target + 2 * MIN, `ended ${((run.endMs - target) / MIN).toFixed(1)} min after the target\n${summary(run, start)}`);
-  const normal = run.rounds.filter((r) => r.kind === 'normal');
-  assert.ok(normal.slice(0, 5).every((r) => Math.min(...r.nudges) <= PACE.nudgeLimits[0] + 0.01), `the first normal rounds as fast as allowed\n${summary(run, start)}`);
-  assert.ok(run.breaks.filter((b) => b.afterRound !== 6).every((b) => b.byAuto && b.countdownSec < 75), JSON.stringify(run.breaks));
-  assert.ok(run.breaks.filter((b) => b.countdownSec === NIGHT.breakLimitsSec[0]).length >= 8, 'most at the shortest');
-  const special = run.rounds.find((r) => r.kind === 'special')!;
-  const desgraciat = run.rounds.find((r) => r.kind === 'desgraciat')!;
-  assert.ok(special.nudges.every((n) => n === 1) && desgraciat.nudges.every((n) => n === 1), 'never steered');
-  const fastest = Math.min(...normal.map((r) => r.meanGapSec));
-  assert.ok(special.meanGapSec > 1.15 * fastest, `the Especial's songs ${special.meanGapSec.toFixed(1)} s against ${fastest.toFixed(1)} s`);
+test2026('12 minutes lost early (6 at the welcome, 6 in the Break after Quina 3): back within 3 minutes of 22:00', () => {
+  const { offMin, least, text } = wholeNight({ welcomeMin: 6, breakMin: { 3: 6 } });
+  assert.ok(Math.abs(offMin) <= 3, text);
+  assert.ok(least > PACE.nudgeLimits[0] + 0.01, `with room left: ×${least.toFixed(2)}\n${text}`);
+});
+
+test2026('25 minutes lost (10 at the welcome, 8 after Quina 3, 7 after Quina 7): ends by about 22:10, the Especial never rushed', () => {
+  const { run, offMin, text } = wholeNight({ welcomeMin: 10, breakMin: { 3: 8, 8: 7 } });
+  assert.ok(offMin <= 10, text);
+  const gapOf = (kind: RoundKind) => Math.min(...run.rounds.filter((r) => r.kind === kind).map((r) => r.meanGapSec));
+  assert.ok(gapOf('special') > 1.15 * gapOf('normal'), `the Especial's songs ${gapOf('special').toFixed(1)} s against ${gapOf('normal').toFixed(1)} s\n${text}`);
 });
 
 dataTest('early rehearsal keeps the same Auto marker through a drag, another landing and Auto', () => {

@@ -109,7 +109,7 @@ export interface SongLandedEntry extends EntryBase {
   hookId?: string;
   /**
    * The slot the engine aimed this landing at, in s from the landing before (pace.ts slotSec: the Pace, a first play's
-   * 22/14, its Phase's stretch, a probable completion's, Auto's steer): the night's forecast learns how the real gaps
+   * 18/14, its Phase's stretch, a probable completion's, Auto's steer): the night's forecast learns how the real gaps
    * compare (plan/night.ts). Absent for a round's first landing and in an older journal; the cloud keeps it as any extra
    * field.
    */

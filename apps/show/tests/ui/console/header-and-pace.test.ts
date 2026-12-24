@@ -39,7 +39,7 @@ test('bands that don’t climb with the Phase give no zones (the bar then names 
   assert.ok(phaseZones({ ...ok, late: [0.6, 0.8] }), 'a gap between bands is fine');
 });
 
-const pace = (over: Partial<PaceInfo>): PaceInfo => ({ sec: 14, firstPlaySec: 22, defaultSec: 14, auto: true, nudge: 1, slotSec: 14, spinSec: 7, ...over });
+const pace = (over: Partial<PaceInfo>): PaceInfo => ({ sec: 14, firstPlaySec: 18, defaultSec: 14, auto: true, nudge: 1, slotSec: 14, spinSec: 7, ...over });
 const night = (steer: NightSchedule['steer'], wouldSteer: NightSchedule['wouldSteer'] = null): NightSchedule => ({ targetEndMs: 0, steeredEndMs: 0, steer, wouldSteer, public: { rounds: [], endMs: 0 } });
 
 test('the Pace stops are 11 · 14 · 17 · 21 · 30 s, the sub-steps 15 · 19 · 25 s; the rail runs slow → fast', () => {
@@ -55,6 +55,7 @@ test('the rail: the stops evenly spaced, the sub-steps halfway, any value in pro
   assert.ok(Math.abs(placeOf(13.2, ks) - 0.7533) < 0.001, "Auto's 13,2 s, a quarter of the way from the rabbit to the rocket");
   assert.equal(placeOf(60, ks), 0);
   assert.equal(placeOf(8, ks), 1);
+  assert.ok(placeOf(9.8, ks) > 0.97 && placeOf(9.8, ks) < 1, "Auto's fastest, 9,8 s (×0.7): past the rocket, still on the rail");
   assert.ok(placeOf(16, ks) > 0.5 && placeOf(16, ks) < 0.6, 'an off-step 16 s between 17 and 15');
 });
 
@@ -166,12 +167,12 @@ test("the night's Drift chip: «a l'hora» within ±2 min, gold late, cyan early
 test('red only more than 10 min late with Auto out of room: a Pace by hand, or both its levers at their limits', () => {
   const chip = (sec: number, steer: NightSchedule['steer']) => nightDriftChip({ gameDriftSec: sec, night: night(steer) })?.tone;
   assert.equal(chip(720, null), 'outOfReach', 'by hand');
-  assert.equal(chip(720, { paceFactor: 0.8, breakSec: 60 }), 'outOfReach', 'Auto at both limits');
-  assert.equal(chip(720, { paceFactor: 0.8, breakSec: null }), 'outOfReach', 'no normal Break left');
-  assert.equal(chip(720, { paceFactor: 0.8, breakSec: 90 }), 'late', 'the Break can still shrink');
-  assert.equal(chip(720, { paceFactor: 0.85, breakSec: 60 }), 'late', 'the songs can still speed up');
+  assert.equal(chip(720, { paceFactor: 0.7, breakSec: 60 }), 'outOfReach', 'Auto at both limits');
+  assert.equal(chip(720, { paceFactor: 0.7, breakSec: null }), 'outOfReach', 'no normal Break left');
+  assert.equal(chip(720, { paceFactor: 0.7, breakSec: 90 }), 'late', 'the Break can still shrink');
+  assert.equal(chip(720, { paceFactor: 0.75, breakSec: 60 }), 'late', 'the songs can still speed up');
   assert.equal(chip(600, null), 'late', 'exactly 10 min: not yet');
-  assert.equal(autoOutOfRoom({ paceFactor: 0.8, breakSec: 60 }), true);
+  assert.equal(autoOutOfRoom({ paceFactor: 0.7, breakSec: 60 }), true);
   // The console's mirror of the engine's limits.
   assert.deepEqual([AUTO_LIMITS.paceFactor, AUTO_LIMITS.breakSec], [PACE.nudgeLimits[0], NIGHT.breakLimitsSec[0]]);
 });

@@ -1,7 +1,7 @@
 // Pace, Spin length, auto-advance timing, and a basic Schedule estimate with Drift. Pure functions, tested
 // in Node. Terms follow GLOSSARY.md: the Pace is the target time from one landing to the next; the Spin
 // takes about half of it (3–11 s); late phases may stretch a song's slot by up to about 50%. The Pace is a
-// repeat's slot: a song's first play in the Game gets FIRST_PLAY_FACTOR times it (D174, D175). The Schedule counts
+// repeat's slot: a song's first play in the Game gets FIRST_PLAY_FACTOR times it (D174, D672). The Schedule counts
 // each slot as the engine lands it (gapsOf, config.ts SCHEDULE_GAPS), not as its nominal length.
 import { firstPlaySec, isPhaseName, type RoundKind } from '@quina/protocol';
 import { PACE, SCHEDULE, SCHEDULE_GAPS } from '../config.ts';
@@ -17,7 +17,7 @@ export const PACE_LIMITS = PACE.limits;
 export const SCHEDULE_DEFAULTS = SCHEDULE;
 /** «Auto»'s Pace for a round of this kind: the default, and the Especial's own (its songs play longer, PACE.specialSec). */
 export const autoPaceSec = (kind: RoundKind): number => (kind === 'special' ? PACE.specialSec : PACE.defaultSec);
-/** A first play's slot over a repeat's (22/14, D175). */
+/** A first play's slot over a repeat's (18/14, D672). */
 export const FIRST_PLAY_FACTOR = firstPlaySec(1);
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
@@ -59,7 +59,7 @@ export function gapsOf(kind: RoundKind, { pace, auto, cards }: PaceMode, table =
 }
 
 /**
- * Seconds for `songs` slots as the engine lands them: `firstPlays` of them a song's first play (D174, the Pace × 22/14),
+ * Seconds for `songs` slots as the engine lands them: `firstPlays` of them a song's first play (D174, the Pace × 18/14),
  * the rest repeats, each × its gap.
  */
 export function slotsSec({ pace, songs, firstPlays, gaps }: { pace: number; songs: number; firstPlays: number; gaps: Gaps }): number {

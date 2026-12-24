@@ -2,7 +2,7 @@
 // here instead of keeping their own constants; tests may pass overrides where a function takes `config`.
 // (Recipe-internal shapes, such as riser frequencies, still live next to each recipe in plan/recipes.ts.)
 // The numbers the remotes share (Pace limits and presets, sound names) come from @quina/protocol.
-import { CHECK_SUSPENSE_MS, BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
+import { CHECK_SUSPENSE_MS, BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, ROUND_ALLOWANCES_SEC, ROUND_SONGS, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
 import type { PhaseName, RoundKind, StingerName, ThrowSong } from '@quina/protocol';
 
 export type { PhaseName } from '@quina/protocol';
@@ -153,7 +153,7 @@ export const PHASES: Readonly<Record<PhaseName, PhaseEffects>> = Object.freeze({
 
 export const PACE = Object.freeze({
   /** The Pace each round starts with: a repeat's slot, last year's median after round 1 (fastest about 11 s). A song's
-   * first play in the Game gets 22/14 of the Pace (@quina/protocol firstPlaySec, D174, D175). Shared with the console,
+   * first play in the Game gets 18/14 of the Pace (@quina/protocol firstPlaySec, D174, D672). Shared with the console,
    * which recommends it. */
   defaultSec: PACE_DEFAULT_SEC.repeat,
   /** «Auto»'s Pace in the Especial, the last round: the biggest prize, more show, its songs play longer (the user, 18 Dec
@@ -176,8 +176,10 @@ export const PACE = Object.freeze({
   /** A landing that probably completes a card (a possible Line or Bingo) stretches its slot by about 50%,
    * so a Claim has time to happen before the next Spin. */
   completionStretch: 1.5,
-  /** The system nudges the Pace by up to ±20% to recover Drift, in early and mid only. */
-  nudgeLimits: [0.8, 1.2] as const,
+  /** The system nudges the Pace to recover Drift, in early and mid only: down to 70% (D672: 80% could win back about 10
+   * minutes of a whole night), up to 120%. At 70% a repeat's slot is 9.8 s and a first play's 12.6 s: the Spin (half of it)
+   * and the song on its own keep about 5 s each, and a landing still has a 4-bar boundary in reach. */
+  nudgeLimits: [0.7, 1.2] as const,
   /** The landed song always plays on its own for at least this long before an automatic Next. */
   minSoloSec: 2,
   /** After a Hold is released with the song still playing, at least this long before an automatic Next. */
@@ -204,8 +206,8 @@ export const SCHEDULE = Object.freeze({
    * card standing at 21 (17–25). Once the Queue and the cards are known, the round uses its exact count.
    */
   lineAtSong: 14,
-  bingoAtSong: 46,
-  desgraciatAtSong: 21,
+  bingoAtSong: ROUND_SONGS.normal,
+  desgraciatAtSong: ROUND_SONGS.desgraciat,
   /**
    * With valid cards in play but no Queue yet (out of play, a later round), the songs by how many cards play it: the
    * first Bingo at bingoSongsA − bingoSongsB × ln(cards), the last card standing at standingSongsA + standingSongsB ×
@@ -218,17 +220,17 @@ export const SCHEDULE = Object.freeze({
   standingSongsA: 1.75,
   standingSongsB: 3.85,
   /** With the songs × the round's Pace, these match 2025's twelve rounds within about 2 minutes each (tests/schedule.test.ts). */
-  lineCheckSec: 100, // last year 70–134 s
-  bingoCheckSec: 150, // check plus finish, last year 85–220 s
+  lineCheckSec: ROUND_ALLOWANCES_SEC.line, // last year 70–134 s, the song's own slot included
+  bingoCheckSec: ROUND_ALLOWANCES_SEC.finish, // check plus finish, last year 85–220 s
   /** The night's forecast (plan/night.ts) splits bingoCheckSec: this much of it is the Celebration, from the win to the
    * Break (estimate one minute for the presenters to move on), the rest the Check. */
   celebrationSec: 60,
   /** The night's forecast: from a round's intro to its first landing (the presenters' introduction, the Shuffle, the first
    * Spin). Not the night's first, the welcome: its round starts at the plan's start. */
-  introSec: 60,
+  introSec: ROUND_ALLOWANCES_SEC.intro,
   /** The night's first intro, the welcome: 2025's took 5.3 min from the Game's start to the first song (the phones'
    * walk counts OPENING_MINUTES = 5 too). Its own allowance, never learned, and never teaching the later intros. */
-  welcomeSec: 300,
+  welcomeSec: ROUND_ALLOWANCES_SEC.welcome,
   intervalSec: BREAK_GUIDE_SEC, // about 2.5 min (the cloud rebuilds a Break's countdown with it too)
 });
 
@@ -248,12 +250,12 @@ export const NIGHT = Object.freeze({
   priorRounds: 1,
   /**
    * A landing gap over the slot the engine aimed it at, on average, with nobody touching anything: the phrase alignment
-   * lands near the slot, rather later than sooner. Measured on whole simulated nights (tests/night.test.ts) with D643's
-   * hook choice (alternate hooks land more often, their phrases elsewhere): 1.021–1.044 on nights Auto barely steers
-   * (four seeds, mean 1.031), 1.055–1.075 on nights 30 minutes late, steered to ×0.8 (a shorter slot, the same phrases).
+   * lands near the slot, on average a little later. Measured on whole simulated nights of 2026's repertoire (24 Dec,
+   * tests/support/calibrate-schedule.ts, five seeds each): ×1.006 on nights Auto barely steers, ×1.020 an hour late, with
+   * Auto at ×0.7 (a shorter slot, the same phrases). It was ×1.03 on the 77 test songs, in the engine of 18 Dec.
    * The plain nights' value: on a steered night the forecast learns the rest as the steer's smaller effect (slotFactor).
    */
-  alignRatio: 1.03,
+  alignRatio: 1.006,
   /** A gap's ratio counts between these; beyond the top, the rest of it is a stop (a long Aguanta, Parlem or Pausa). */
   ratioLimits: [0.25, 3] as const,
   /** A per-round time counts up to this many times its allowance (a one-off beyond it is no pattern: a 10-minute Check
@@ -267,7 +269,8 @@ export const NIGHT = Object.freeze({
   deadbandSec: 120,
   /** The Pace's factor changes by at most this much a landing (never noticeable). */
   steerStepPerSong: 0.03,
-  /** A normal Break's countdown, steered: between these, in s (Q1 (a): 1–5 min instead of the planned 3). */
+  /** A normal Break's countdown, steered: between these, in s (Q1 (a): 1–5 min instead of the planned length, 2 min this
+   * year: D672). */
   breakLimitsSec: [60, 300] as const,
   /** The share of a normal round's songs in its early and mid Phases, the only ones the steer may stretch or squeeze
    * (PACE.timing's nudge). */
@@ -284,7 +287,7 @@ export const NIGHT = Object.freeze({
 export interface GapRow {
   /** A repeat's slot (the Pace) in a normal or special round. */
   repeat: number;
-  /** A first play's slot (the Pace × 22/14, D174) in a normal or special round. */
+  /** A first play's slot (the Pace × 18/14, D174, D672) in a normal or special round. */
   firstPlay: number;
   /** Any slot in a Desgraciat round: with cards, almost every landing probably takes a card out, so the completion's
    * stretch is the rule. */
@@ -297,26 +300,26 @@ export interface GapRow {
  * near the slot, so the gap depends on the Pace), and with valid cards in play (`cards`; `none` without: no Phase, D335)
  * the late and final Phases' stretch (PACE.timing) and a probable completion's (PACE.completionStretch). By hand, for the
  * Pace picked (linear between the presets, the end ones beyond); in «Auto», at its default, with the Drift nudge acting
- * (its early stretching makes Auto's rounds 5–10% longer than the same Pace by hand). Fitted on the engine itself (4 Dec
- * 2026): simulated 2026 nights with the real 12-round plan and pools and the temporary cards, a Line confirmed as soon as
- * one is there; per round, actual ≈ the repeats' and first plays' nominal seconds × these, within 11–17 s (one sd) at 11
- * and 14 s, 30–45 s at 18–30 s. 5 nights a Pace by hand (none or 331 cards), 20 in Auto (0, 161, 331, 600 cards).
- * Recalibrate after any change to the Pace's timing or the phrase alignment (apps/show/README.md › Schedule).
+ * (its early stretching makes Auto's rounds a little longer than the same Pace by hand). Measured on the engine itself
+ * (24 Dec 2026, with D672's first plays): whole simulated nights of the real plan, pools and printed cards (200 normal and
+ * 150 especial in play, or none), six per value; every landing gap but the Line's over its nominal slot.
+ * Recalibrate after any change to the Pace's timing or the phrase alignment: tests/support/calibrate-schedule.ts
+ * (apps/show/README.md › Schedule), and @quina/protocol's LANDED_SONG_SEC with it.
  */
 export const SCHEDULE_GAPS: {
   readonly byHand: readonly { readonly pace: number; readonly cards: GapRow; readonly none: GapRow }[];
   readonly auto: { readonly cards: GapRow; readonly none: GapRow };
 } = Object.freeze({
   byHand: [
-    { pace: 11, cards: { repeat: 1.179, firstPlay: 1.045, standing: 1.737 }, none: { repeat: 1.11, firstPlay: 0.963, standing: 1.104 } },
-    { pace: 14, cards: { repeat: 1.107, firstPlay: 1.067, standing: 1.604 }, none: { repeat: 1.073, firstPlay: 0.978, standing: 1.085 } },
-    { pace: 18, cards: { repeat: 1.027, firstPlay: 1.062, standing: 1.528 }, none: { repeat: 0.943, firstPlay: 1.009, standing: 0.94 } },
-    { pace: 22, cards: { repeat: 1.067, firstPlay: 1.026, standing: 1.532 }, none: { repeat: 0.984, firstPlay: 0.948, standing: 0.967 } },
-    { pace: 30, cards: { repeat: 1.029, firstPlay: 0.988, standing: 1.457 }, none: { repeat: 0.967, firstPlay: 0.926, standing: 0.978 } },
+    { pace: 11, cards: { repeat: 1.213, firstPlay: 1.118, standing: 1.787 }, none: { repeat: 1.145, firstPlay: 1.081, standing: 1.155 } },
+    { pace: 14, cards: { repeat: 1.097, firstPlay: 1.039, standing: 1.69 }, none: { repeat: 1.066, firstPlay: 0.946, standing: 1.07 } },
+    { pace: 18, cards: { repeat: 1.039, firstPlay: 1.065, standing: 1.584 }, none: { repeat: 0.948, firstPlay: 0.986, standing: 0.932 } },
+    { pace: 22, cards: { repeat: 1.083, firstPlay: 1.064, standing: 1.569 }, none: { repeat: 0.995, firstPlay: 1.009, standing: 0.997 } },
+    { pace: 30, cards: { repeat: 1.055, firstPlay: 1.029, standing: 1.479 }, none: { repeat: 0.985, firstPlay: 0.977, standing: 0.974 } },
   ],
   auto: {
-    cards: { repeat: 1.164, firstPlay: 1.189, standing: 1.559 },
-    none: { repeat: 1.066, firstPlay: 0.973, standing: 1.066 },
+    cards: { repeat: 1.113, firstPlay: 1.074, standing: 1.673 },
+    none: { repeat: 1.053, firstPlay: 0.947, standing: 1.056 },
   },
 });
 

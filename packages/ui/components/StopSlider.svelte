@@ -80,8 +80,9 @@
   const more = $derived(stepFrom(shown, 1, ks));
   const ringed = $derived(ring || dragging !== null || held !== null ? ringedStop(mark, stopValues, ks, railWidth) : null);
   const handleStop = $derived(stops.find((s) => s.value === nearestStop(shown, stopValues, ks)) ?? null);
-  const min = $derived(Math.min(...values));
-  const max = $derived(Math.max(...values));
+  /** The value too: Auto's may lie past the end stops (its fastest Pace is 9,8 s). */
+  const min = $derived(Math.min(shown, ...values));
+  const max = $derived(Math.max(shown, ...values));
   /** The line's pieces between the stops, each ending short of the icons (and reaching past the rail's two ends). */
   const segments = $derived.by(() => {
     const at = [0, ...stopValues.map((v) => placeOf(v, ks)), 1];
@@ -166,8 +167,8 @@
         role="slider"
         tabindex={disabled ? -1 : 0}
         aria-label={label}
-        aria-valuemin={min}
-        aria-valuemax={max}
+        aria-valuemin={Math.round(min * 10) / 10}
+        aria-valuemax={Math.round(max * 10) / 10}
         aria-valuenow={Math.round(shown * 10) / 10}
         aria-valuetext={valueText(shown, dragging !== null || held !== null)}
         aria-disabled={disabled || undefined}

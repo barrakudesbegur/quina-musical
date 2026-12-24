@@ -99,9 +99,9 @@ export const NIGHT_ON_TIME_SEC = 120;
 export const NIGHT_OUT_OF_REACH_SEC = 600;
 /**
  * Auto's levers at their limits (the engine's PACE.nudgeLimits[0] and NIGHT.breakLimitsSec[0], checked equal by
- * tests/ui/console/header-and-pace.test.ts): the songs at ×0.8, the next normal Break at a minute.
+ * tests/ui/console/header-and-pace.test.ts): the songs at ×0.7, the next normal Break at a minute.
  */
-export const AUTO_LIMITS = Object.freeze({ paceFactor: 0.8, breakSec: 60 });
+export const AUTO_LIMITS = Object.freeze({ paceFactor: 0.7, breakSec: 60 });
 
 /** Auto has no room left to catch up: a Pace picked by hand, or both its levers at their limits (or no Break left). */
 export function autoOutOfRoom(steer: NightSchedule['steer']): boolean {

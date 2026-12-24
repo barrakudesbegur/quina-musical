@@ -40,6 +40,22 @@ At home, with good internet, on the show laptop and on the spare:
 4. **Until the doors:** charge the tablet, phones A and B and the power bank. Leave the cables, the projector and the desk as they were tested, with someone beside them.
 5. **Before 17:00:** [Starting the night](#starting-the-night), with a new Game. **18:00:** the start.
 
+## The night's schedule: 18:00 to 22:00
+
+Do this once, before the 27th, in **Admin en línia** (Mac app: Adreces → **Admin en línia** → **Obre**). It needs no new Game and no restart: a show that is already running takes the change too.
+
+1. Open **Preparació** and go down to **Horari**.
+2. «Inici de la primera quina» must say **27/12/2026, 18:00**, and «Llançaments» one Descans of **10 min** after the Desgraciat.
+3. In «Durada de cada descans (minuts)», type **2**.
+4. **Then,** in «Final previst», pick **27/12/2026, 22:00**. Do it after the breaks, because changing them moves the end. «Durada mitjana de les quines (minuts)» changes by itself to **17,5**.
+5. Under «A quina hora comença cada quina», read the new times. Quina 1 is the longest, because it has the welcome and only new songs. The Desgraciat is the shortest.
+6. Wait for **«Desat a les …»** at the top.
+7. Check it: on a phone, **Horari** ends at «~10:00 pm»; on the console, the menu's «Final previst de la nit» says about 10:00 pm.
+
+**An older Admin,** with no «Final previst» to pick: type **2** in «Durada de cada descans (minuts)» and **17.5** in «Durada de cada quina (minuts)». It's the same plan.
+
+**On the night,** «Auto» keeps to that end by itself: it shortens or lengthens the songs and the breaks a little, never the Desgraciat, the Especial or the Descans.
+
 ## The definitive prize list
 
 The prizes can change until the night starts. None of this needs a new version of the app.
