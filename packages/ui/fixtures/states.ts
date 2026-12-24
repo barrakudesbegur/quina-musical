@@ -25,6 +25,7 @@ import type { FlowFields, FlowState } from '../flow.ts';
 import { cardFace, type CatalogCard } from '../data/catalog.ts';
 import { NIGHT_MOMENTS, nightPlan, nightRounds, nightSchedule, type NightMomentName } from './night.ts';
 import { SAMPLE_PLAN } from './plan.ts';
+import { SHUFFLE_MOTION } from '../../rules/shuffle-motion.ts';
 
 /** A snapshot with every show-flow field present (what the merged engine will send). */
 export type FullState = ShowState & FlowFields;
@@ -765,7 +766,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
         landings: [],
         autoAtMs: null,
         round: { ...s.round, number: 4 },
-        shuffle: { round: 4, startAtMs: now + 500, endAtMs: now + 9500, songIds: Array.from({ length: 77 }, (_, i) => i + 1) },
+        shuffle: { round: 4, startAtMs: now + 500, endAtMs: now + 500 + 1000 * SHUFFLE_MOTION.totalSec, songIds: Array.from({ length: 77 }, (_, i) => i + 1) },
         prizes: revealedUpTo(4),
       }),
     };

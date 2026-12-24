@@ -2,7 +2,7 @@
 // id `screen-N`, role `drum`: it hears the show's events (the state redacted, packages/protocol/projector.ts), draws the
 // stage's scenes and, in their band, the drum from the engine's `drum` snapshots (projector.ts), at this screen's delay
 // (D349). It never sends a command. `?demo=<fixture>` shows a fixture instead (development; the band holds a
-// placeholder, as fixtures have no drum; `&prices=<url>` its cards' prices); `?debug` logs every animation moment; `?measure=1` logs each landing's and
+// placeholder, as fixtures have no drum but the Shuffle's; `&prices=<url>` its cards' prices); `?debug` logs every animation moment; `?measure=1` logs each landing's and
 // calibration flash's frame against when it was due. In today's show page the stage is mounted over the engine's own
 // drum with `mountStage(el, { bus })` instead (see README.md).
 import { relayTokenForPage } from '../../packages/ui/client/pairing.ts';
@@ -10,9 +10,11 @@ import '../../packages/ui/tokens.css';
 import '../../packages/ui/base.css';
 import { ShowClient } from '../../packages/ui/client/show-client.ts';
 import { DemoTransport, demoNameFromLocation } from '../../packages/ui/client/demo.ts';
-import { screenClientId } from '@quina/protocol';
+import { drumOrder, screenClientId } from '@quina/protocol';
 import { ANIM_EVENT, mountStage, type AnimDetail, type StageHandle } from './stage.ts';
-import { Projector } from './projector.ts';
+import { Projector, cardOf } from './projector.ts';
+import { DrumMotion } from '../../packages/rules/drum-motion.ts';
+import { DrumView, fillDrumBand, type DrumCard } from './render/drum.ts';
 import { LIVE_UPDATE, reloadNow } from '../../packages/ui/client/live-update.ts';
 import { watchSiteUpdates } from '../../packages/ui/client/update-watch.ts';
 import { projectorHolds } from './model/update-holds.ts';
@@ -32,6 +34,17 @@ if (demo) {
   const client = new ShowClient({ role: 'drum', token: null, transport: new DemoTransport(demo) });
   // A demo asks no cloud for the cards' prices: `&prices=<url>` names a /card-prices.json to show (a data: URL will do).
   stage = mountStage(root, { client }, { cardPricesUrl: params.get('prices') });
+  // The Shuffle's fixture has a drum to end in: its round's, at rest, as the engine's waits for the first Spin.
+  const offDrum = client.on((event) => {
+    if (event.type !== 'state' || !event.shuffle) return;
+    offDrum();
+    const { songIds, round } = event.shuffle;
+    const motion = new DrumMotion<DrumCard>({ reducedMotion: false });
+    motion.setCards(drumOrder(songIds, event.round.drumSeed ?? round).map(cardOf));
+    const holder = document.createElement('div');
+    stage.drumSlot.replaceChildren(holder);
+    new DrumView({ ...fillDrumBand(holder), motion, reducedMotion: false }).sync();
+  });
   client.start();
   document.title = `${document.title} · demo ${demo}`;
 } else {

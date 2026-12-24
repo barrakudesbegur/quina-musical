@@ -1,0 +1,148 @@
+// The Shuffle's sound (packages/ui/ANIMATIONS.md `shuffle`), synthesized and timed from the very numbers its picture is
+// drawn with (packages/rules/shuffle-motion.ts): a breath of air with a few cards in it as the covers rise, a whoosh that
+// turns with the vortex (louder, brighter and faster as it tightens, a gust for each arm that sweeps by), a clack as the ring locks,
+// then the drum's own ticks as its last cards pass. Over the intro's music, on the DJ effects' slider; the ticks on the
+// drum's.
+import { SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt, shuffleTicks } from '../../../../../../packages/rules/shuffle-motion.ts';
+import type { AudioGraph } from '../graph.ts';
+import { FILTER_RING_SEC, quietFilter } from '../quiet-filter.ts';
+import { drumTick, noiseBuffer, noiseHit, tone } from './clicks.ts';
+
+const db = (v: number): number => 10 ** (v / 20);
+/** The whoosh, drawn as curves this many points a second. */
+const POINTS_PER_SEC = 80;
+const LOOK = Object.freeze({
+  /** The rise: a swoosh of the same air, up this high, at this level, and this many cards in it, soft and in the paper's
+   * low mids (louder, higher or denser they rattle like static). */
+  riseHz: 1300,
+  riseDb: -3,
+  riffle: 11,
+  riffleDb: -10,
+  /** The whoosh is air through a pipe, never a hiss: soft (low-passed) noise in a hollow band, its centre from still to the
+   * fastest, over a deeper one (`deep` times lower, `deepDb` against it). Its level at the fastest, how deep its gusts
+   * are and how far each opens the band (both the spiral's arms sweeping by), and how far they swing from side to side. */
+  fromHz: 170,
+  toHz: 1050,
+  q: 2.2,
+  softHz: 2600,
+  deep: 3.2,
+  deepDb: 3,
+  peakDb: 0,
+  gust: 0.7,
+  gustOpens: 0.5,
+  arms: 3,
+  pan: 0.6,
+  /** It is sucked in just before the clack. */
+  suckSec: 0.09,
+  clackDb: 0,
+  /** The drum's ticks after it, under it. */
+  tickLevel: 0.35,
+});
+/** A drum turn in cards (apps/stage model/drum-look.ts: 22° a card). */
+const CARDS_A_TURN = 360 / 22;
+
+/** The whoosh at `t`: 0 still, 1 at its fastest. */
+const force = (t: number): number => (shuffleSpeedAt(t) / M.coreSpeed) ** 0.8;
+/** Its arms' angle at `t`, in turns. */
+const armsAt = (t: number): number => (shufflePositionAt(t) / CARDS_A_TURN) * LOOK.arms;
+
+/** The whoosh's level, band and side at `t` seconds into the Shuffle (tests read it). */
+export function whooshAt(t: number): { gain: number; hz: number; pan: number } {
+  if (t < M.pullSec) {
+    const u = Math.min(1, Math.max(0, t / M.pullSec)) ** 0.7;
+    return { gain: db(LOOK.riseDb) * Math.sin(Math.PI * u) ** 2, hz: LOOK.fromHz * (LOOK.riseHz / LOOK.fromHz) ** u, pan: 0 };
+  }
+  if (t >= M.lockSec) return { gain: 0, hz: LOOK.fromHz, pan: 0 };
+  const f = force(t);
+  const away = 0.5 - 0.5 * Math.cos(2 * Math.PI * armsAt(t));
+  const suck = Math.min(1, (M.lockSec - t) / LOOK.suckSec);
+  return { gain: db(LOOK.peakDb) * f * (1 - LOOK.gust * f * away) * suck, hz: LOOK.fromHz * (LOOK.toHz / LOOK.fromHz) ** f * (1 - LOOK.gustOpens * f * away), pan: LOOK.pan * f * Math.sin((2 * Math.PI * armsAt(t)) / LOOK.arms) };
+}
+
+/** Schedule the whole sound from `at` (the Shuffle's start) into `fx`, its ticks into `ticks`. */
+export function shuffleSound(ctx: BaseAudioContext, fx: AudioNode, ticks: AudioNode, at: number): void {
+  // ① The covers rise (whooshAt has their swoosh): a few cards flick past.
+  for (let i = 0; i < LOOK.riffle; i++) {
+    const u = i / (LOOK.riffle - 1);
+    const time = at + 0.02 + (M.upSec - 0.08) * u ** 0.75;
+    const peak = db(LOOK.riffleDb) * (0.5 + 0.5 * Math.sin(Math.PI * u)) * (0.8 + 0.4 * Math.random());
+    noiseHit(ctx, fx, { time, frequency: 620 + 700 * u, q: 1.6, peak, decay: 0.045 });
+    tone(ctx, fx, { time, frequency: 260 + 120 * u, endFrequency: 180, peak: peak * 0.16, decay: 0.03 });
+  }
+
+  // ① and ② The air: noise in a band that goes up with them, then follows the vortex's turn.
+  const from = at;
+  const sec = M.lockSec;
+  const points = Math.ceil(sec * POINTS_PER_SEC);
+  const curve = (value: (w: ReturnType<typeof whooshAt>) => number) => Float32Array.from({ length: points }, (_, i) => value(whooshAt((sec * i) / (points - 1))));
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuffer(ctx, 4);
+  noise.loop = true;
+  const soft = ctx.createBiquadFilter();
+  soft.type = 'lowpass';
+  soft.frequency.value = LOOK.softHz;
+  const level = ctx.createGain();
+  level.gain.value = 0;
+  level.gain.setValueCurveAtTime(curve((w) => w.gain), from, sec);
+  const side = ctx.createStereoPanner();
+  side.pan.setValueCurveAtTime(curve((w) => w.pan), from, sec);
+  const filters = [soft];
+  noise.connect(soft);
+  for (const [times, gain] of [[1, 1], [1 / LOOK.deep, db(LOOK.deepDb)]] as const) {
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = LOOK.q;
+    band.frequency.setValueCurveAtTime(curve((w) => w.hz * times), from, sec);
+    const share = ctx.createGain();
+    share.gain.value = gain;
+    soft.connect(band).connect(share).connect(level);
+    filters.push(band);
+  }
+  level.connect(side).connect(fx);
+  noise.start(from);
+  noise.stop(from + sec + 0.02);
+  for (const filter of filters) quietFilter(filter, from + sec + 0.02 + FILTER_RING_SEC);
+
+  // ③ The lock: a latch falls (a light click, then the heavy clack: its crack, its body and a thud under it) and rings.
+  const lock = at + M.lockSec;
+  const clack = db(LOOK.clackDb);
+  noiseHit(ctx, fx, { time: lock - 0.06, frequency: 2600, q: 1.5, peak: 0.3 * clack, decay: 0.025 });
+  noiseHit(ctx, fx, { time: lock, frequency: 1300, q: 0.7, peak: 1.1 * clack, decay: 0.05 });
+  noiseHit(ctx, fx, { time: lock, frequency: 330, q: 0.8, peak: 2 * clack, decay: 0.16 });
+  tone(ctx, fx, { time: lock, frequency: 98, endFrequency: 44, peak: 0.95 * clack, decay: 0.75 });
+  for (const [frequency, peak, decay] of [[208, 0.22, 0.12], [1240, 0.03, 0.4], [1873, 0.02, 0.3]] as const) tone(ctx, fx, { time: lock, frequency, peak: peak * clack, decay });
+
+  // ④ The drum slows down: its own ticks.
+  for (const tick of shuffleTicks()) drumTick(ctx, ticks, at + tick.t, tick.speed, LOOK.tickLevel);
+}
+
+/** The engine's Shuffle sound: one at a time, stopped with a short fade when the Shuffle is dropped. */
+export class ShuffleSound {
+  private out: { fx: GainNode; ticks: GainNode } | null = null;
+  private readonly graph: AudioGraph;
+
+  constructor(graph: AudioGraph) {
+    this.graph = graph;
+  }
+
+  start(at: number): void {
+    this.stop(0.02);
+    const { ctx, fxBus, drumBus } = this.graph;
+    const out = { fx: ctx.createGain(), ticks: ctx.createGain() };
+    out.fx.connect(fxBus);
+    out.ticks.connect(drumBus);
+    this.out = out;
+    shuffleSound(ctx, out.fx, out.ticks, at);
+  }
+
+  stop(fadeSec: number): void {
+    const { out } = this;
+    this.out = null;
+    if (!out) return;
+    const now = this.graph.ctx.currentTime;
+    for (const { gain } of [out.fx, out.ticks]) {
+      gain.setValueAtTime(1, now);
+      gain.linearRampToValueAtTime(0, now + fadeSec);
+    }
+  }
+}

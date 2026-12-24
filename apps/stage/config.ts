@@ -167,17 +167,12 @@ export const STAGE = Object.freeze({
     timeline: Object.freeze({ top: 36, height: 110, ball: 84, gap: 22, longGap: 120, pillPad: 8 }),
     wall: Object.freeze({ top: 625, height: 470, gap: 28 }),
   }),
+  /** The Shuffle's wall of covers (model/vortex.ts has the rest of its look, packages/rules/shuffle-motion.ts its times). */
   shuffle: Object.freeze({
-    /** The grid of covers fills the screen, this far in from its edges (px; 1360 × 1000 at 4:3). */
+    /** The wall fills the screen, this far in from its edges (px; 1360 × 1000 at 4:3). */
     margin: 40,
     /** With reduced motion, the area's bottom left to the «Barrejant…» caption, so it never sits on the last row. */
     captionRoom: 80,
-    /** Share of the Shuffle window for each step: grid appears, jiggles, covers fly, the drum settles. */
-    split: Object.freeze({ appear: 1, jiggle: 2, fly: 5, settle: 1 }),
-    /** One cover's flight into the drum. */
-    perCoverMs: 600,
-    /** Blank tiles to shuffle when the catalog (cards.json) is missing. */
-    fallbackTiles: 60,
   }),
   /**
    * The projector's paper confetti (D185: the phones' particles, packages/ui/motion/paper-confetti.ts), on one canvas:

@@ -1,0 +1,37 @@
+// The Shuffle's sound (audio/synth/shuffle.ts), rendered: it follows the picture's own numbers, ends, and goes with a
+// Shuffle that is dropped.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { SHUFFLE_MOTION as M } from '../../../../packages/rules/shuffle-motion.ts';
+import { AudioGraph } from '../../engine/src/audio/graph.ts';
+import { ShuffleSound } from '../../engine/src/audio/synth/shuffle.ts';
+import { NODE_GRAPH, SR } from '../support/node-audio.ts';
+
+/** The rendered sound from 0.5 s on, with `during` acting on it once scheduled; its level between two times into it. */
+async function render(during: (sound: ShuffleSound) => void = () => {}): Promise<(from: number, to: number) => number> {
+  const ctx = new OfflineAudioContext(1, SR * 7, SR);
+  const graph = new AudioGraph(ctx, NODE_GRAPH);
+  const sound = new ShuffleSound(graph);
+  sound.start(0.5);
+  during(sound);
+  const data = (await ctx.startRendering()).getChannelData(0);
+  return (from, to) => {
+    const part = data.subarray(Math.round((0.5 + from) * SR), Math.round((0.5 + to) * SR));
+    return Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / part.length);
+  };
+}
+
+test('the whoosh grows with the vortex, the clack lands on the lock, and it ends with the Shuffle', async () => {
+  const level = await render();
+  assert.equal(level(-0.5, 0), 0);
+  assert.ok(level(0.1, M.upSec) > 0.002, 'the riffle');
+  assert.ok(level(M.coreSec - 0.3, M.coreSec + 0.3) > 4 * level(M.pullSec + 0.2, M.pullSec + 0.8), 'louder as it tightens');
+  const clack = level(M.lockSec, M.lockSec + 0.05);
+  assert.ok(clack > 2 * level(M.coreSec - 0.3, M.coreSec + 0.3) && clack > 5 * level(M.lockSec - 0.05, M.lockSec - 0.01), 'the clack over everything, at the lock');
+  assert.ok(level(M.totalSec + 0.1, M.totalSec + 1) < 1e-4);
+});
+
+test('a dropped Shuffle takes its sound with it, the clack to come included', async () => {
+  const level = await render((sound) => sound.stop(0.15));
+  assert.ok(level(0, M.totalSec) < 1e-4);
+});

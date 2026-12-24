@@ -63,7 +63,7 @@ const BASE_MS = Math.floor(performance.timeOrigin);
 const toDrumSec = (ms: number): number => (ms - BASE_MS) / 1000;
 
 /** A card on this page's drum: its cover only (the stage names a song only from its landing). */
-const cardOf = (id: number): DrumCard => ({ id, title: '', artist: '', cover: `/covers/${id}.jpg` });
+export const cardOf = (id: number): DrumCard => ({ id, title: '', artist: '', cover: `/covers/${id}.jpg` });
 
 export class Projector {
   readonly screenId: string;

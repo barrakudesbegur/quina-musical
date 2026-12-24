@@ -119,7 +119,7 @@
   --stage-artist-delay: 120ms;
   --stage-dur-vignette: 3s;
   --stage-dur-heat: 250ms; /* smooths the 4 Hz repaint; the 20 s ease itself is computed */
-  --stage-dur-jiggle: 180ms;
+  --stage-dur-lock-name: 420ms; /* `shuffle`: the round's name back as the ring locks */
   --stage-dur-ribbon: 400ms;
   --stage-dur-deal: 600ms;
   --stage-deal-stagger: 60ms;
@@ -300,8 +300,9 @@
   place-items: center;
 }
 
-/* Standalone: a labelled stand-in for the drum. No frame: the real drum is edge to edge. */
-.stage-root[data-mode='standalone'] .stage__drum-rail {
+/* Standalone: a labelled stand-in for the drum (but the Shuffle's fixture, whose page draws one: main.ts). No frame: the
+   real drum is edge to edge. */
+.stage-root[data-mode='standalone'] .stage__drum-rail:not(:has(.drum-band)) {
   background: radial-gradient(ellipse 60% 70% at center, var(--color-surface), var(--color-bg));
 }
 
@@ -945,7 +946,7 @@
 
 /* A round's sponsors (the user, 18 Dec 2026): while their stickers show round it (render/round-start.ts), the intro
    takes the whole screen and the name sits in its middle, the hero, as a Quina's Celebration's title does; the stickers
-   spread over the rest. From the Shuffle's grid on they are gone and the name sits under the band again. */
+   spread over the rest. From the Shuffle on they are gone and the name sits under the band again. */
 .scene--roundStart[data-sponsors] .round-start__intro {
   grid-row: 1 / -1;
 }
@@ -1064,95 +1065,34 @@
   color: var(--color-text);
 }
 
-/* `shuffle`: ① the grid appears, ② jiggles, ③ covers fly into the drum one by one, ④ the drum settles. */
-.shuffle {
-  position: absolute;
-  inset: 0;
-  transition: opacity var(--stage-dur-reduced-fade) var(--ease-out);
+/* `shuffle` (render/vortex.ts): the round's covers as the drum's own cards (render/drum.css), in a band where the drum's
+   is but over the whole screen, each placed every frame by model/vortex.ts. */
+.stage-root .shuffle-vortex.drum-band {
+  inset: var(--band-top) 0 auto;
+  height: var(--band-h);
+  pointer-events: none;
 }
 
-.shuffle__tile {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: var(--size);
-  height: var(--size);
+.shuffle-vortex .card {
+  backface-visibility: visible;
+  will-change: transform;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .shuffle__tile {
-    transition: transform var(--fly-ms, 0ms) linear var(--fly-delay, 0ms);
-  }
+/* The covers come up as they are: no fade over the card's paper (drum.css's, for a cover that loads on the drum). */
+.shuffle-vortex .art.has-image {
+  animation: none;
 }
 
-.shuffle__lift,
-.shuffle__spin {
-  width: 100%;
-  height: 100%;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .shuffle__lift {
-    transition: transform var(--fly-ms, 0ms) var(--stage-ease-in) var(--fly-delay, 0ms);
-  }
-}
-
-.shuffle__spin {
-  transition: opacity var(--fly-ms, 0ms) var(--stage-ease-in) var(--fly-delay, 0ms);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .shuffle__spin {
-    transition:
-      transform var(--fly-ms, 0ms) var(--stage-ease-in) var(--fly-delay, 0ms),
-      opacity var(--fly-ms, 0ms) var(--stage-ease-in) var(--fly-delay, 0ms);
-  }
-}
-
-.shuffle .cover-art {
-  width: 100%;
-  height: 100%;
-}
-
-.shuffle[data-phase='appear'] .shuffle__spin {
-  transition: opacity var(--appear-ms) var(--ease-out) calc(var(--seed) * var(--appear-ms) * 0.4);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .shuffle[data-phase='appear'] .shuffle__spin {
-    transition:
-      transform var(--appear-ms) var(--ease-bounce) calc(var(--seed) * var(--appear-ms) * 0.4),
-      opacity var(--appear-ms) var(--ease-out) calc(var(--seed) * var(--appear-ms) * 0.4);
-  }
-}
-
-.shuffle[data-anim='shuffle'].is-entering .shuffle__spin {
-  transform: scale(0.6);
-  opacity: 0;
+/* As the Shuffle ends the drum is uncovered at once, in the frame its vortex goes: they are the same picture. */
+.stage-root[data-drum='shown']:has(.scene--roundStart:not([hidden])) .stage__drum-cover {
   transition: none;
 }
 
-.shuffle[data-phase='jiggle'] .shuffle__spin {
-  animation-delay: calc(var(--seed) * var(--stage-dur-jiggle) * -2);
-}
-
+/* The round's name is back under the drum as the ring locks. */
 @media (prefers-reduced-motion: no-preference) {
-  .shuffle[data-phase='jiggle'] .shuffle__spin {
-    animation: stage-jiggle var(--stage-dur-jiggle) var(--stage-ease-in-out) infinite alternate;
+  .scene--roundStart:is([data-phase='lock'], [data-phase='done']) .round-start__head {
+    animation: stage-lock-name var(--stage-dur-lock-name) var(--ease-bounce) both;
   }
-}
-
-.shuffle__tile.is-flying {
-  transform: translateX(var(--dx));
-}
-
-.shuffle__tile.is-flying .shuffle__lift {
-  transform: translateY(var(--dy));
-}
-
-.shuffle__tile.is-flying .shuffle__spin {
-  transform: rotate(var(--turn)) scale(0.2);
-  opacity: 0;
 }
 
 /* The caption is the reduced-motion fallback's words. */
@@ -3592,12 +3532,10 @@
   }
 }
 
-@keyframes stage-jiggle {
+@keyframes stage-lock-name {
   from {
-    transform: rotate(-6deg) translateY(-2%);
-  }
-  to {
-    transform: rotate(6deg) translateY(2%);
+    opacity: 0;
+    scale: 0.6;
   }
 }
 
@@ -3683,9 +3621,6 @@
   /* The "from" states that would slide or scale in: the elements start where they end, and only fade. */
   .scene[data-anim='scene-enter'].is-entering,
   .play__now[data-anim='landing'].is-entering,
-  .shuffle__tile.is-flying,
-  .shuffle__tile.is-flying .shuffle__lift,
-  .shuffle__tile.is-flying .shuffle__spin,
   .celebration[data-anim='celebrate'].is-entering .shout {
     transform: none;
   }
@@ -3695,11 +3630,7 @@
     display: none;
   }
 
-  /* The Shuffle: the grid fades out as the covers would fly, with a caption; the drum fades in. */
-  .shuffle[data-phase='fly'] {
-    opacity: 0;
-  }
-
+  /* The Shuffle: the covers stand on their wall over a caption, then in the drum (model/vortex.ts `calmPose`). */
   .shuffle__caption {
     display: block;
   }

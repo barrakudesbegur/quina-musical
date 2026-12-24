@@ -31,7 +31,7 @@ import { noteOf, pruneNotes, undoNotes, type LandedNote } from './model/songs.ts
 import { linkLost, nearLanding, parseCssTime } from './model/timing.ts';
 import { busSource, clientSource, type LinkState, type StageEvent, type StageSource } from './source.ts';
 import { STAGE_TEXT } from './strings.ts';
-import { stageView, type AfterView, type BeforeView, type StageView } from './view.ts';
+import { stageView, type AfterView, type BeforeView, type RoundStartView, type StageView } from './view.ts';
 import { h, playAnim, setData, setHidden, setVar } from './render/dom.ts';
 import { ninoFor } from '../../packages/ui/concepts.ts';
 import { ninoElement } from '../../packages/ui/components/nino-dom.ts';
@@ -43,6 +43,7 @@ import { CheckScene } from './render/check.ts';
 import { IntervalScene } from './render/interval.ts';
 import { PlayScene } from './render/play.ts';
 import { RoundStartScene } from './render/round-start.ts';
+import { ShuffleVortex } from './render/vortex.ts';
 import { CardPricesFeed } from '../../packages/ui/data/card-prices.ts';
 import { BeatPulseDriver } from '../../packages/ui/motion/beat-pulse.ts';
 import { bulbPulseCss, sidePulseGrid } from '../../packages/rules/beat-glide.ts';
@@ -100,7 +101,7 @@ function secureRandom(): number {
 
 interface Renderers {
   before: SceneRenderer<BeforeView>;
-  roundStart: RoundStartScene;
+  roundStart: SceneRenderer<RoundStartView> & Pick<RoundStartScene, 'relayout'>;
   play: PlayScene;
   check: CheckScene;
   celebration: CelebrationScene;
@@ -125,6 +126,8 @@ class Stage {
   private readonly pause: HTMLElement;
   private readonly link: HTMLElement;
   private readonly scenes: Renderers;
+  /** The Shuffle (`shuffle`): over the drum's band and the sky, under the scenes. */
+  private readonly vortex = new ShuffleVortex();
   /** The engine's Heat samples (`heat.sample`), newest last: the same ones the phones ease through. */
   private heatSamples: readonly HeatSample[] = [];
   /** The round of the last snapshot: a new one drops the last round's Heat samples (heatSamplesForRound). */
@@ -170,7 +173,7 @@ class Stage {
     const env: SceneEnv = { random: this.random, reducedMotion: () => this.reducedMotion, box: () => this.boxSize };
     this.scenes = {
       before: new BeforeScene(),
-      roundStart: new RoundStartScene(env),
+      roundStart: new RoundStartScene(),
       play: new PlayScene(env),
       check: new CheckScene(),
       celebration: new CelebrationScene(env),
@@ -178,7 +181,7 @@ class Stage {
       after: new AfterScene(env),
     };
 
-    // Layers: backdrop (everything but the drum's band) · the band · its cover · the scaled box · the link dot.
+    // Layers: backdrop (everything but the drum's band) · the band · its cover · the Shuffle · the scaled box · the link dot.
     this.rail = h('div', 'stage__drum-rail', h('p', 'stage__drum-label', STAGE_TEXT.drumPlaceholder));
     this.slot = h('div', { class: 'stage__drum-slot', attrs: { 'aria-hidden': 'true' } }, this.rail);
     // The Pausa (ANIMATIONS.md › pause): the meditating nino breathes over «Tornem de seguida» (still with reduced motion).
@@ -193,7 +196,7 @@ class Stage {
     root.dataset.ground = 'night';
     root.dataset.mode = mode;
     root.setAttribute('aria-live', 'off');
-    root.replaceChildren(h('div', { class: 'stage__backdrop', attrs: { 'aria-hidden': 'true' } }), this.slot, h('div', { class: 'stage__drum-cover', attrs: { 'aria-hidden': 'true' } }), this.box, this.link);
+    root.replaceChildren(h('div', { class: 'stage__backdrop', attrs: { 'aria-hidden': 'true' } }), this.slot, h('div', { class: 'stage__drum-cover', attrs: { 'aria-hidden': 'true' } }), this.vortex.root, this.box, this.link);
     setVar(root, '--box-w', `${STAGE.box.width}px`);
     setVar(root, '--box-h', `${STAGE.box.height}px`);
     setVar(root, '--band-top-ref', `${STAGE.drumBand.top}px`);
@@ -342,7 +345,7 @@ class Stage {
         this.scenes.before.render(body, this.view);
         break;
       case 'roundStart':
-        this.scenes.roundStart.render(body);
+        this.scenes.roundStart.render(body, this.view);
         break;
       case 'play':
         this.scenes.play.render(body, this.view);
@@ -360,6 +363,7 @@ class Stage {
         this.scenes.after.render(body, this.view);
         break;
     }
+    this.vortex.set(body.scene === 'roundStart' ? body.shuffle : null);
     setData(this.root, 'scene', body.scene);
     setData(this.root, 'paused', this.view.paused ? 'true' : null);
     this.setBand(body.scene === 'play' && body.finale ? STAGE.finale.band : STAGE.drumBand);
@@ -450,6 +454,7 @@ class Stage {
     const body = this.view.body;
     const active = this.active ? this.scenes[this.active] : null;
     active?.tick(now);
+    this.vortex.tick(now, this.reducedMotion);
 
     const shuffle = body.scene === 'roundStart' && body.shuffle ? shufflePhaseAt(body.shuffle, now) : null;
     const drum = drumShown(body.scene, shuffle, this.view.paused);
@@ -554,6 +559,7 @@ class Stage {
     // A Celebration or a round's intro on screen spreads its stickers again over a box of another width.
     this.scenes.celebration.relayout(fit.width);
     this.scenes.roundStart.relayout(fit.width);
+    this.vortex.relayout(this.boxSize, fit.scale);
   }
 
   private destroy(): void {

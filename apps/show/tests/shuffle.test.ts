@@ -122,3 +122,21 @@ test('the Shuffle in the show: roundStart, `shuffle.scheduled` without the Queue
   const start = after.find((e) => e.type === 'startTransition');
   assert.ok(start && start.type === 'startTransition' && start.plan.T > h.show.env.now(), 'the first landing comes after the Shuffle');
 });
+
+test("the Shuffle's sound starts with its picture, and goes only with a Shuffle dropped before its end", () => {
+  const sounds = (out: readonly Effect[]) => out.flatMap((e) => (e.type === 'shuffleSound' ? [e.at] : []));
+  const shuffled = () => {
+    const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false }, shuffled: false });
+    h.send('unlock');
+    h.send('roundIntro');
+    const at = h.show.env.now();
+    assert.deepEqual(sounds(h.send('newRound')), [at]);
+    return h;
+  };
+  const whole = shuffled();
+  assert.deepEqual(sounds(whole.advance(FLOW.shuffleSec + 1)), [], 'it rings out by itself');
+  assert.deepEqual(sounds(whole.send('endGame')), []);
+  const dropped = shuffled();
+  dropped.advance(1);
+  assert.deepEqual(sounds(dropped.send('endGame')), [null]);
+});
