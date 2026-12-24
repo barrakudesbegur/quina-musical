@@ -178,6 +178,11 @@ export function formatClock(ms: number | null | undefined): string {
   return parts ? `${parts.time} ${parts.period}` : '—';
 }
 
+/** An expected time to the nearest minute, as formatDrift rounds: the night's shown end less the plan's is the shown Drift. */
+export function nearestMinute(ms: number): number {
+  return Math.round(ms / 60_000) * 60_000;
+}
+
 /** Drift for presenters: "a l'hora", "+3 min" (late) or "−2 min" (early). */
 export function formatDrift(sec: number | null | undefined): string {
   if (sec === null || sec === undefined || !Number.isFinite(sec) || Math.abs(sec) < 30) return "a l'hora";

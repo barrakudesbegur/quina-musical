@@ -5853,6 +5853,7 @@ export class Show {
       steer: this.steering() ? { paceFactor: r3(steerFactor(u)), breakSec: pub.nextBreakSec == null ? null : Math.round(pub.nextBreakSec) } : null,
       wouldSteer: this.steering() ? null : this.wouldSteer(targetEndMs, learned),
       public: { rounds: pub.starts.map((s) => ({ number: s.number, startMs: Math.round(s.startMs) })), endMs: Math.round(pub.endMs) },
+      coming: mine.starts.map((s) => ({ number: s.number, startMs: Math.round(s.startMs) })),
       learned: {
         slotFactor: r3(learned.slotFactor), lineStopSec: Math.round(learned.lineStopSec), checkSec: Math.round(learned.checkSec), celebrationSec: Math.round(learned.celebrationSec),
         introSec: Math.round(learned.introSec), breakOverSec: Math.round(learned.breakOverSec), stopsSec: Math.round(learned.stopsSec), songs: learned.songs, rounds: learned.rounds,
@@ -6012,7 +6013,7 @@ export class Show {
       standing: out ? null : this.standing(),
       prizes: { revealed: this.prizesRevealed.map((r) => ({ ...r })) },
       pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: this.autoPace(), auto: !this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
-      schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec), night: schedule.night ?? null },
+      schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec), night: schedule.night ?? null, played: this.night.playedRounds() },
       autoAtMs: toMs(this.timers.autoAt),
       autoFromMs: this.timers.autoAt == null ? null : toMs(this.autoFrom),
       comingSpin: this.comingSpin

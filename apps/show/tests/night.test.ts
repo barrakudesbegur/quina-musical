@@ -195,6 +195,30 @@ test('the welcome has its own allowance (SCHEDULE.welcomeSec), never the intros\
   assert.equal(SCHEDULE.welcomeSec, 300);
 });
 
+test("the rounds as they went (the consoles' schedule.played): each intro's start and its Celebration's end, the one begun last still open", () => {
+  const minutes = (learner: NightLearner) => learner.playedRounds().map((r) => [r.number, r.startMs === null ? null : (r.startMs - START) / MIN, r.endMs === null ? null : (r.endMs - START) / MIN]);
+  const night = journalOf([{ songs: 5, ratio: 1, lineStopSec: 40, checkSec: 80, celebrationSec: 60, introSec: 124, breakSec: 180 }, { songs: 5, ratio: 1, lineAt: 9 }]);
+  const learner = new NightLearner();
+  assert.deepEqual(minutes(learner), [], 'the doors');
+  const inQuina2 = night.findIndex((e) => e.kind === 'song.landed' && e.round === 2);
+  for (const e of night.slice(0, inQuina2 + 1)) learner.observe(e);
+  // 124 s of intro, 4 gaps of 14 s, an 80 s Check and a 60 s Celebration; then the Break's 3 minutes.
+  assert.deepEqual(minutes(learner), [[1, 0, 320 / 60], [2, 500 / 60, null]], 'in Quina 2');
+
+  // Quina 2's intro, before its Shuffle, and Enrere back to the Break: it hasn't begun.
+  const intro = new NightLearner();
+  const atIntro = night.findIndex((e) => e.kind === 'scene.changed' && e.scene === 'roundStart' && e.round === 2);
+  for (const e of night.slice(0, atIntro + 1)) intro.observe(e);
+  assert.deepEqual(minutes(intro).at(-1), [2, 500 / 60, null]);
+  intro.observe({ gameId: 'g', seq: 999, atMs: START + 9 * MIN, kind: 'scene.changed', scene: 'interval', round: 1, roundKind: 'normal', sinceMs: START } as JournalEntry);
+  assert.deepEqual(minutes(intro), [[1, 0, 320 / 60]], 'and Quina 1 keeps its first end');
+
+  // A replacement laptop resumed by hand from a round's code never saw it start.
+  const byHand = new NightLearner();
+  byHand.observe({ gameId: 'g', seq: 1, atMs: START, kind: 'round.resumed', round: 4, roundKind: 'normal', queue: [1, 2, 3], position: 1, settings: SETTINGS } as unknown as JournalEntry);
+  assert.deepEqual(byHand.playedRounds(), [{ number: 4, startMs: null, endMs: null }]);
+});
+
 // ---- the steer
 /** A walk's normal rounds to come (46 songs at 14 s, cards in play), as the night's forecast counts them. */
 function roundsToCome(kinds: RoundKind[], steerable = true): NightRound[] {
@@ -341,6 +365,8 @@ dataTest('a restarted show learns the same from its journal', () => {
   r.show.setPlan(plan);
   assert.deepEqual(r.show.learned(), learned);
   assert.deepEqual(r.show.snapshot().schedule.night?.learned, h.show.snapshot().schedule.night?.learned);
+  assert.deepEqual(r.show.snapshot().schedule.played, h.show.snapshot().schedule.played, "and the consoles still have the rounds' real times");
+  assert.equal(r.show.snapshot().schedule.played?.length, 3);
 });
 
 dataTest("a restart keeps Auto's steer: the first one worked out with the plan goes straight back to it", () => {
@@ -412,6 +438,17 @@ dataTest('a night from 6 pm with long Checks, a long intro and Breaks run over e
     && run.breaks.filter((b) => b.afterRound >= 7).every((b) => b.countdownSec === NIGHT.breakLimitsSec[0]);
   const off = (run.endMs - target) / MIN;
   assert.ok(Math.abs(off) <= 5 || (spent && off <= 8), `ended ${off.toFixed(1)} min from the target\n${summary(run, start)}\n${JSON.stringify(run.breaks)}`);
+  // The consoles' schedule.played: every round's intro and its Celebration's end (55 s after its win), as they were.
+  const played = h.show.snapshot().schedule.played!;
+  assert.deepEqual(played.map((r) => [r.number, r.startMs]), run.rounds.map((r) => [r.number, r.introMs]));
+  for (const [i, r] of played.entries()) assert.ok(Math.abs(r.endMs! - run.rounds[i]!.winMs - 55_000) < 1000, `round ${r.number} ended ${(r.endMs! - run.rounds[i]!.winMs) / 1000} s after its win`);
+  // The consoles' coming starts follow from the flag's end and lead to the moon's; the phones' (without the Queue) needn't.
+  for (const s of run.samples) {
+    const { coming, public: pub, steeredEndMs } = s.night;
+    assert.deepEqual(coming!.map((r) => r.number), pub.rounds.map((r) => r.number));
+    const times = [...(s.scene === 'play' ? [s.roundEndMs] : []), ...coming!.map((r) => r.startMs), steeredEndMs];
+    for (const [i, t] of times.entries()) assert.ok(i === 0 || t > times[i - 1]!, `at ${fmt(s.atMs, start)}: ${times.map((x) => fmt(x, start)).join(' ')}`);
+  }
   // The forecast: every sample's end within 10 minutes of the real one, and within 5 in the last hour.
   for (const s of run.samples) {
     const off = Math.abs(s.night.steeredEndMs - run.endMs);

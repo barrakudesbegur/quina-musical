@@ -260,6 +260,22 @@ export interface ScheduleInfo {
   gameDriftSec: number | null;
   /** The night aimed at one end (NightSchedule). Absent from an older engine; null without a planned start. */
   night?: NightSchedule | null;
+  /**
+   * PRIVATE (consoles only: the guide's «Horari» tab; the projector's and the phones' states leave it out): tonight's
+   * rounds as they really went, in the order they started, the one introduced or in play last. From the journal, so a
+   * resumed show has them too. Absent from an older engine.
+   */
+  played?: PlayedRound[];
+}
+
+/** A round of tonight that has begun (ScheduleInfo.played). */
+export interface PlayedRound {
+  number: number;
+  /** When its intro started (its Shuffle, without an intro). Null when this journal doesn't have it: a round resumed by
+   * hand from its code. */
+  startMs: number | null;
+  /** When it ended, its Celebration over: its Break's start, or the next intro's, or the night's end. Null until then. */
+  endMs: number | null;
 }
 
 /**
@@ -292,6 +308,12 @@ export interface NightSchedule {
    * the songs already landed), so it never hints at how close the Quina is.
    */
   public: { rounds: { number: number; startMs: number }[]; endMs: number };
+  /**
+   * PRIVATE (consoles only): the same starts as `public.rounds` with the round in play's Queue, so they follow from
+   * `roundEndMs` (the header's flag) and lead to `steeredEndMs` (its moon); the phones' can start a round before the
+   * flag's end. Absent from an older engine.
+   */
+  coming?: { number: number; startMs: number }[];
   /** What the forecast has learned tonight (NightLearned). Absent from an older engine. */
   learned?: NightLearned;
 }

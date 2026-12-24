@@ -24,6 +24,7 @@ import {
 } from '@quina/protocol';
 import type { FlowFields, FlowState } from '../flow.ts';
 import { cardFace, type CatalogCard } from '../data/catalog.ts';
+import { NIGHT_MOMENTS, nightPlan, nightRounds, nightSchedule, type NightMomentName } from './night.ts';
 import { SAMPLE_PLAN } from './plan.ts';
 
 /** A snapshot with every show-flow field present (what the merged engine will send). */
@@ -811,6 +812,23 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   },
   /** The night 12 min late with Auto at both limits (songs ×0.8, the next Break at a minute): the red chip. */
   nightOutOfReach: (now) => ({ state: nightState(now, 81, 12, { paceFactor: 0.8, breakSec: 60 }) }),
+  // ---- The guide's «Horari» tab: 27 December's 12 rounds at different moments (fixtures/night.ts, its plan too) ----
+  ...(Object.fromEntries((Object.keys(NIGHT_MOMENTS) as NightMomentName[]).map((name) => [name, (now: number) => ({ state: hoursState(now, name) })])) as Record<NightMomentName, (now: number) => DemoScript>),
+  /** `hoursLate`, then 4 s in the forecast moves 2 minutes, and 8 s in the round is over and its Break begins. */
+  hoursMoves: (now) => {
+    const s = hoursState(now, 'hoursLate');
+    const night = s.schedule.night!;
+    const MIN = 60_000;
+    const moved = { ...s, schedule: { ...s.schedule, roundEndMs: s.schedule.roundEndMs + 2 * MIN, gameEndMs: s.schedule.gameEndMs + 2 * MIN, gameDriftSec: s.schedule.gameDriftSec! + 120,
+      night: { ...night, coming: night.coming!.map((r) => ({ ...r, startMs: r.startMs + 2 * MIN })) } } };
+    const next = comingRound(nightPlan('hoursLate', now, SAMPLE_PLAN), s.round.number + 1);
+    const toBreak = withFlow(moved, {
+      ...outOfPlay(moved, s.round.number, next), scene: 'interval', autoAtMs: null, current: null, next: null,
+      interval: { sinceMs: now + 8000, nextRound: s.round.number + 1, guideEndMs: now + 68_000 },
+      schedule: { ...moved.schedule, played: moved.schedule.played!.map((r) => (r.endMs === null ? { ...r, endMs: now + 8000 } : r)) },
+    });
+    return { state: s, events: [{ afterMs: 4000, event: later(moved, 2, now + 4000) }, { afterMs: 8000, event: later(toBreak, 3, now + 8000) }] };
+  },
   // The garland at each Heat level (ANIMATIONS.md "The garland's lights"): the engine's Heat, and a sample that has
   // already arrived, so the projector shows it at once.
   playCold: (now) => withHeat(baseState(now), 0.1, now),
@@ -1323,6 +1341,36 @@ function nightHandState(s: FullState, sec: number): FullState {
     pace: { ...s.pace, sec, firstPlaySec: Math.round(((sec * 22) / 14) * 100) / 100, auto: false, nudge: 1, slotSec: sec },
     schedule: { ...s.schedule, night: { ...night, steer: null, wouldSteer: night.steer } },
   };
+}
+
+/** A moment of 27 December (fixtures/night.ts): at the doors, in a round, in the long Descans after the
+ *  Desgraciat, or after the night. */
+function hoursState(now: number, name: NightMomentName): FullState {
+  const s = baseState(now);
+  const { current, next } = nightRounds(name, now, nightPlan(name, now, SAMPLE_PLAN));
+  const schedule = nightSchedule(name, now);
+  const { steer, wouldSteer } = schedule.night ?? {};
+  const auto = !wouldSteer;
+  const pace = { ...s.pace, sec: auto ? 14 : 17, defaultSec: 14, auto, nudge: steer?.paceFactor ?? 1 };
+  const night = { ...s, game: { ...s.game, paceLocked: !auto }, pace, schedule, winners: [] };
+  if (!current) {
+    const doors = FIXTURES.before(now).state as FullState;
+    return { ...doors, ...outOfPlay(doors, null, next), schedule, pace };
+  }
+  const { startedAtMs, ...round } = current;
+  const inPlay = { ...night, round: { ...s.round, ...round, startedAtMs } };
+  if (schedule.played?.at(-1)?.endMs == null) return { ...inPlay, cards: { ...s.cards, validCount: VALID_IN_PLAY[round.cardType] ?? 0 } };
+  if (!next) return withFlow(inPlay, { ...outOfPlay(inPlay, round.number, null), scene: 'after', status: 'idle', autoAtMs: null, current: null, next: null });
+  const sinceMs = schedule.played.at(-1)!.endMs!;
+  return withFlow(inPlay, {
+    ...outOfPlay(inPlay, round.number, next),
+    scene: 'interval',
+    autoAtMs: null,
+    current: null,
+    next: null,
+    interval: { sinceMs, nextRound: round.number + 1, guideEndMs: sinceMs + 10 * 60_000 },
+    intervalMusic: { set: 'breaks', track: { title: 'Last Christmas', artist: 'Wham!', index: 3, count: 24, cover: '/intervalcovers/breaks/last-christmas-wham.jpg', sinceMs: now - 25000, previous: true } },
+  });
 }
 
 /** The Especial (Quina Especial, its own 17 s in Auto), the night 4 min late. */
