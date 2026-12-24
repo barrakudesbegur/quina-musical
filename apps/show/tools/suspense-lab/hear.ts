@@ -1,83 +1,84 @@
-// The lab's clips marked by ear (tools/listen: a model listens, blind to which option it hears), and one question about any.
+// The lab's clips marked by ear (tools/listen: a model listens, blind to which version it hears).
 //
-//   node apps/show/tools/suspense-lab/hear.ts DIR [--options makina,today] [--only FILE,FILE] [--out marks.json]
-//   node apps/show/tools/suspense-lab/hear.ts DIR --rank          each song's options against each other, into rank.json
-//   node apps/show/tools/suspense-lab/hear.ts DIR --ask "When is anything out of tune?" --only 101-133-makina.wav
+//   node apps/show/tools/suspense-lab/hear.ts DIR [--only 101,43] [--again 2]     marks, into marks.json
+//   node apps/show/tools/suspense-lab/hear.ts DIR --against OTHER_DIR             each song's versions against each other, into rank.json
+//   node apps/show/tools/suspense-lab/hear.ts DIR --ask "Which word is cut, and when?" --only 101
+//
+// A folder is lab.ts's, or page.ts's (its clips.json and MP3s), so an older version can be compared once its WAVs are gone.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { listen } from '../../../../tools/listen/astra.ts';
 
 const MARKS = {
-  tune: 'the added instruments are in tune with the song: same key, right chords, no sour notes (0: painful clashes; 10: everything belongs together)',
-  time: 'the added drums and bass lock with the singer and the song (0: two tempos fighting; 10: as if recorded together)',
-  produced: 'it sounds like a finished track by a producer: balanced, full, good sounds (0: cheap synth demo or a metronome on top of a song)',
-  grows: 'it keeps growing in steps, with tension and something new to follow, and never tires or stalls',
-  party: 'a room of 300 people of all ages, dancing at a Christmas party, would go wild (0: they stop dancing)',
-  landing: 'the end: the stop just before, and the next song landing, feel satisfying and well timed (0: limp or confusing)',
-  overall: 'how much you want to hear this again at the party',
+  oneTrack: 'it sounds like one track somebody made, not songs pasted one after another (0: pasted; 10: one record)',
+  confident: 'it knows where it goes: the groove never hesitates, every entrance is on time and on purpose (0: it struggles, stops and starts over; 10: total swagger)',
+  tune: 'every voice and riff is in tune with the groove under it and with the others (0: painful clashes)',
+  words: 'the singers get whole words and lines, cut at the right moment (0: cut mid-word all the time)',
+  known: 'the pieces are the famous bits: people of all ages would point and shout "it is that one!"',
+  grows: 'the tension climbs to the end',
+  cheer: 'a room of 300 at a village Christmas party would cheer and sing',
+  landing: 'the last stop and the next song landing are satisfying',
+  overall: 'how cool it is, as a mashup a good DJ would be proud of',
 } as const;
 type Mark = keyof typeof MARKS;
 const KEYS = Object.keys(MARKS) as Mark[];
 const num = { type: 'number' };
 const str = { type: 'string' };
-const SCHEMA = { type: 'object', additionalProperties: false, required: ['clips'], properties: { clips: { type: 'array', items: {
-  type: 'object', additionalProperties: false, required: ['clip', 'heard', 'genre', ...KEYS, 'sour_at', 'best', 'worst', 'worst_at', 'fix'],
-  properties: { clip: { type: 'integer' }, heard: str, genre: str, ...Object.fromEntries(KEYS.map((k) => [k, num])), sour_at: { type: 'array', items: num }, best: str, worst: str, worst_at: num, fix: str },
-} } } };
-interface Clip { file: string; option: string; opens: number; release: number; lands: number; a: string; b: string }
-export type Heard = Clip & Record<Mark, number> & { heard: string; genre: string; sour_at: number[]; best: string; worst: string; worst_at: number; fix: string };
-const PER_CALL = 7;
+const strict = (properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+const list = (items: unknown) => ({ type: 'array', items });
+const SCHEMA = strict({ clips: list(strict({ clip: { type: 'integer' }, heard: str, ...Object.fromEntries(KEYS.map((k) => [k, num])), sour_at: list(num), best: str, best_at: num, weakest: str, weakest_at: num, fix: str })) });
+interface Clip { file: string; option: string; opens: number; lands: number; aId: number; dir: string }
+type Heard = Clip & Record<Mark, number> & { heard: string; sour_at: number[]; best: string; best_at: number; weakest: string; weakest_at: number; fix: string };
 
-export async function mark(dir: string, clips: readonly Clip[], seed = 1): Promise<Heard[]> {
-  const mixed = clips.map((c, i) => [(((i + seed) * 7919) % 10007) / 10007, c] as const).sort((x, y) => x[0] - y[0]).map(([, c]) => c);
-  const calls = Array.from({ length: Math.ceil(mixed.length / PER_CALL) }, (_, i) => mixed.slice(i * PER_CALL, (i + 1) * PER_CALL));
-  const answers = await Promise.all(calls.map(async (call) => {
-    const { text, tokens } = await listen(`At a Christmas party with music bingo, a song is playing. At about second 7 the presenters start a "suspense": they hold the room, dancing, for as long as they like while the music does something special with the song that's playing. When they let go, the next song lands. Each attached clip is one: a few seconds of the song, the suspense, then the next song. When each suspense starts and when the next song lands, in seconds: ${call.map((c, i) => `clip ${i + 1}: ${c.opens} and ${c.lands}`).join('; ')}.
-Mark each clip ("clip": its place, from 1) like a demanding producer of dance music who also runs village parties. First "heard": in one sentence, what happens to the song. "genre": the dance genre the suspense sounds like, or "none". Then marks from 0 to 10 with halves, using the whole scale (5 is mediocre, 8 is really good, 10 is rare):
+/** The clips of lab.ts's folder, or of a page's. */
+function clipsIn(dir: string): Clip[] {
+  const page = path.join(dir, 'clips.json');
+  if (!fs.existsSync(page)) return (JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')) as Clip[]).map((c) => ({ ...c, dir }));
+  return (JSON.parse(fs.readFileSync(page, 'utf8')) as (Clip & { songId: number })[]).map((c) => ({ ...c, aId: c.songId, dir }));
+}
+const shuffled = <T>(x: readonly T[], seed: number) => x.map((c, i) => [((i + seed) * 7919) % 10007, c] as const).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+const SCENE = 'At a village Christmas party with music bingo, a song is playing. The presenters press "suspense": while they hold the room, for as long as they like, the DJ makes a live mashup with the playing song and songs still to come, until they let go and the next song lands.';
+
+async function mark(clips: readonly Clip[], seed: number): Promise<Heard[]> {
+  const mixed = shuffled(clips, seed);
+  const calls = Array.from({ length: Math.ceil(mixed.length / 6) }, (_, i) => mixed.slice(i * 6, (i + 1) * 6));
+  return (await Promise.all(calls.map(async (call) => {
+    const { text } = await listen(`${SCENE} Each attached clip is one: a few seconds of the song, the suspense, the next song. When the suspense starts and when the next song lands, in seconds: ${call.map((c, i) => `clip ${i + 1}: ${c.opens} and ${c.lands}`).join('; ')}.
+Judge only the suspense and the landing, like a demanding club DJ known for mashups. For each clip ("clip": its place, from 1), first "heard": which songs or voices you hear in the suspense, in order. Then marks from 0 to 10 with halves, on the whole scale (5 is mediocre, 8 really good, 10 rare):
 ${KEYS.map((k) => `- "${k}": ${MARKS[k]}`).join('\n')}
-"sour_at": the seconds where a note is out of tune or against the chord (empty if none). "best" and "worst": the best and the worst thing in it, in a few words; "worst_at": its second. "fix": the one change that would improve it most, concretely, as you'd tell the producer.`, call.map((c) => path.join(dir, c.file)), { schema: SCHEMA, timeoutMs: 900_000 });
-    console.error(`${call.length} clips · ${tokens.input + tokens.output} tokens`);
-    return (JSON.parse(text) as { clips: (Omit<Heard, keyof Clip> & { clip: number })[] }).clips.flatMap(({ clip, ...marks }) => (call[clip - 1] ? [{ ...call[clip - 1], ...marks } as Heard] : []));
-  }));
-  return answers.flat();
+"sour_at": the seconds where something is out of tune. "best" and "best_at", "weakest" and "weakest_at": the best and the weakest moment, what it is and its second. "fix": the one change that would make it cooler, concretely.`, call.map((c) => path.join(c.dir, c.file)), { schema: SCHEMA, timeoutMs: 900_000 });
+    return (JSON.parse(text) as { clips: (Omit<Heard, keyof Clip> & { clip: number })[] }).clips.flatMap(({ clip, ...m }) => (call[clip - 1] ? [{ ...call[clip - 1], ...m } as Heard] : []));
+  }))).flat();
 }
-interface Ranked { song: number; ranking: { option: string; why: string }[] }
-/** Each song's options against each other in one call, blind and in a different order for every song: which would you play? */
-export async function rank(dir: string, clips: readonly (Clip & { aId: number })[]): Promise<Ranked[]> {
-  const songs = [...new Set(clips.map((c) => c.aId))];
-  const schema = { type: 'object', additionalProperties: false, required: ['ranking'], properties: { ranking: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['clip', 'why'], properties: { clip: { type: 'integer' }, why: str } } } } };
-  return Promise.all(songs.map(async (song, n) => {
-    const own = clips.filter((c) => c.aId === song);
-    const order = own.map((_, i) => own[(i * 3 + n * 2) % own.length]);
-    const heard = own.length % 3 ? order : own;
-    const { text } = await listen(`At a Christmas party of 300 people of all ages in a Catalan village, with music bingo, the presenters hold the room in suspense before the next song for as long as they like. These ${heard.length} clips are the same moment, told in different ways: the same song, the suspense, the same next song (${heard.map((c, i) => `clip ${i + 1}: it starts at ${c.opens} s and the next song lands at ${c.lands} s`).join('; ')}). Which would you play? Rank them all, best first, for how exciting and fun the suspense itself is for the room, not for how good the original songs are. One short reason each.`, heard.map((c) => path.join(dir, c.file)), { schema, timeoutMs: 900_000 });
-    return { song, ranking: (JSON.parse(text) as { ranking: { clip: number; why: string }[] }).ranking.map((r) => ({ option: heard[r.clip - 1].option, why: r.why })) };
-  }));
-}
-
 const mean = (x: readonly number[]) => x.reduce((a, b) => a + b, 0) / Math.max(1, x.length);
-export function table(heard: readonly Heard[]): string {
-  const row = (name: string, of: readonly Heard[]) => `${name.padEnd(26)} ${String(of.length).padStart(2)} ${KEYS.map((k) => mean(of.map((h) => h[k])).toFixed(1).padStart(8)).join(' ')}  min ${Math.min(...of.map((h) => h.overall))}`;
-  const options = [...new Set(heard.map((h) => h.option))];
-  return [`${''.padEnd(26)}  n ${KEYS.map((k) => k.padStart(8)).join(' ')}`, ...options.map((o) => row(o, heard.filter((h) => h.option === o)))].join('\n');
+
+/** Each song's versions in one call, in a different order for every song: which would you play? */
+async function rank(clips: readonly Clip[]): Promise<{ song: number; ranking: { option: string; why: string }[] }[]> {
+  return Promise.all([...new Set(clips.map((c) => c.aId))].map(async (song, n) => {
+    const own = shuffled(clips.filter((c) => c.aId === song), n * 3 + 1);
+    const { text } = await listen(`${SCENE} These ${own.length} clips are the same moment, told in different ways (${own.map((c, i) => `clip ${i + 1}: the suspense starts at ${c.opens} s, the next song lands at ${c.lands} s`).join('; ')}). Rank them, best first: which sounds the coolest, like a confident mashup by a great DJ that makes the room go wild? One short reason each.`, own.map((c) => path.join(c.dir, c.file)), { schema: strict({ ranking: list(strict({ clip: { type: 'integer' }, why: str })) }), timeoutMs: 900_000 });
+    return { song, ranking: (JSON.parse(text) as { ranking: { clip: number; why: string }[] }).ranking.map((r) => ({ option: own[r.clip - 1].option, why: r.why })) };
+  }));
 }
 
 if (import.meta.main) {
-  const { values, positionals: [dir] } = parseArgs({ allowPositionals: true, options: { options: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' }, ask: { type: 'string' }, rank: { type: 'boolean', default: false }, seed: { type: 'string', default: '1' }, again: { type: 'string', default: '1' } } });
-  const all = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')) as Clip[];
-  const clips = all.filter((c) => (!values.options || values.options.split(',').includes(c.option)) && (!values.only || values.only.split(',').some((f) => c.file.startsWith(f))));
-  if (values.rank) {
-    const ranked = await rank(dir, clips as (Clip & { aId: number })[]);
+  const { values, positionals: [dir] } = parseArgs({ allowPositionals: true, options: { only: { type: 'string' }, option: { type: 'string' }, ask: { type: 'string' }, against: { type: 'string' }, versions: { type: 'string', default: 'tension,today' }, again: { type: 'string', default: '1' }, seed: { type: 'string', default: '1' } } });
+  const only = values.only?.split(',').map(Number);
+  const clips = clipsIn(dir).filter((c) => (!only || only.includes(c.aId)) && (!values.option || c.option === values.option));
+  if (values.ask) {
+    const { text } = await listen(`${SCENE}\n${values.ask}\nIn order: ${clips.map((c, i) => `clip ${i + 1}: the suspense starts at ${c.opens} s, the next song lands at ${c.lands} s`).join('; ')}.`, clips.map((c) => path.join(c.dir, c.file)), { timeoutMs: 900_000 });
+    console.log(`${clips.map((c, i) => `${i + 1} ${c.file}`).join('\n')}\n${text}`);
+  } else if (values.against) {
+    const songs = new Set(clips.map((c) => c.aId));
+    const others = clipsIn(values.against).filter((c) => songs.has(c.aId) && values.versions.split(',').includes(c.option) && !clips.some((k) => k.aId === c.aId && k.option === c.option));
+    const ranked = await rank([...clips, ...others]);
     fs.writeFileSync(path.join(dir, 'rank.json'), JSON.stringify(ranked, null, 1));
-    for (const r of ranked) console.log(r.song, r.ranking.map((x) => x.option).join(' > '));
-  } else if (values.ask) {
-    const { text } = await listen(`${values.ask}\n\nThe clips, in order: ${clips.map((c, i) => `${i + 1}: the suspense starts at ${c.opens} s, the next song lands at ${c.lands} s`).join('; ')}.`, clips.map((c) => path.join(dir, c.file)), { timeoutMs: 900_000 });
-    console.log(clips.map((c, i) => `${i + 1} ${c.file}`).join('\n'), `\n${text}`);
+    for (const r of ranked) console.log(r.song, r.ranking.map((x) => `${x.option}: ${x.why}`).join('\n   > '));
   } else {
-    const heard = (await Promise.all(Array.from({ length: Number(values.again) }, (_, i) => mark(dir, clips, Number(values.seed) + i * 31)))).flat();
-    fs.writeFileSync(values.out ?? path.join(dir, 'marks.json'), JSON.stringify(heard, null, 1));
-    for (const h of [...heard].sort((x, y) => x.file.localeCompare(y.file))) console.log(`${h.file.padEnd(24)} ${KEYS.map((k) => `${k} ${h[k]}`).join('  ')}\n   ${h.genre} · ${h.heard}\n   + ${h.best}\n   - ${h.worst} (${h.worst_at} s)${h.sour_at.length ? ` · sour at ${h.sour_at.join(', ')}` : ''}\n   > ${h.fix}`);
-    console.log(table(heard));
+    const heard = (await Promise.all(Array.from({ length: Number(values.again) }, (_, i) => mark(clips, Number(values.seed) + i * 31)))).flat();
+    fs.writeFileSync(path.join(dir, 'marks.json'), JSON.stringify(heard, null, 1));
+    for (const h of [...heard].sort((x, y) => x.file.localeCompare(y.file))) console.log(`${h.file.padEnd(22)} ${KEYS.map((k) => `${k} ${h[k]}`).join('  ')}\n   ${h.heard}\n   + ${h.best} (${h.best_at} s)\n   - ${h.weakest} (${h.weakest_at} s)${h.sour_at.length ? ` · sour at ${h.sour_at.join(', ')}` : ''}\n   > ${h.fix}`);
+    for (const option of new Set(heard.map((h) => h.option))) console.log(option.padEnd(10), KEYS.map((k) => `${k} ${mean(heard.filter((h) => h.option === option).map((h) => h[k])).toFixed(1)}`).join('  '));
   }
 }

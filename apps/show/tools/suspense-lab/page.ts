@@ -5,31 +5,29 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-interface Row { file: string; option: string; a: string; b: string; aId: number; bId: number; bpmFrom: number; bpmTo: number; press: number; opens: number; steps?: number[]; release: number; lands: number; seconds: number; style: string }
-type Marked = Row & Record<'tune' | 'time' | 'produced' | 'grows' | 'party' | 'landing' | 'overall', number> & { best: string; worst: string };
+type Row = { file: string; option: string; a: string; b: string; aId: number; bId: number; bpmFrom: number; bpmTo: number } & Record<string, unknown>;
+const KEYS = ['oneTrack', 'confident', 'tune', 'words', 'known', 'grows', 'cheer', 'landing'] as const;
+type Marked = { file: string; overall: number; best: string; weakest: string } & Record<(typeof KEYS)[number], number>;
 const [dir, out] = process.argv.slice(2);
 if (!dir || !out) throw new Error('usage: page.ts DIR OUT_DIR');
 fs.mkdirSync(out, { recursive: true });
-const read = <T>(file: string) => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')) as T[];
+const read = <T>(file: string): T[] => (fs.existsSync(path.join(dir, file)) ? (JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')) as T[]) : []);
 const marks = read<Marked>('marks.json');
-const ranked = fs.existsSync(path.join(dir, 'rank.json')) ? read<{ song: number; ranking: { option: string; why: string }[] }>('rank.json') : [];
+const ranked = read<{ song: number; ranking: { option: string; why: string }[] }>('rank.json');
 const mean = (x: number[]) => Math.round((x.reduce((a, b) => a + b, 0) / Math.max(1, x.length)) * 10) / 10;
-const NAMES: Record<string, string> = { today: "Today's", tension: 'Tension (the original idea)' };
-const clips = read<Row>('index.json').map((r) => {
-  const file = r.file.replace(/\.wav$/, '.mp3');
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-threads', '1', '-i', path.join(dir, r.file), '-b:a', '192k', path.join(out, file)]);
-  // Heard more than once: its marks are averages, and its line the one of the hearing nearest to them.
-  const heard = marks.filter((m) => m.file === r.file);
+const clips = read<Row>('index.json').map(({ file: wav, option, a, b, aId, bId, bpmFrom, bpmTo, ...row }) => {
+  const file = wav.replace(/\.wav$/, '.mp3');
+  if (fs.existsSync(path.join(dir, wav))) execFileSync('ffmpeg', ['-v', 'error', '-y', '-threads', '1', '-i', path.join(dir, wav), '-b:a', '192k', path.join(out, file)]);
+  const heard = marks.filter((m) => m.file === wav);
   const overall = mean(heard.map((m) => m.overall));
+  // Heard more than once: its marks are averages, and its lines those of the hearing nearest to them.
   const typical = [...heard].sort((x, y) => Math.abs(x.overall - overall) - Math.abs(y.overall - overall))[0];
-  const places = ranked.find((x) => x.song === r.aId)?.ranking ?? [];
-  const place = places.findIndex((x) => x.option === r.option) + 1;
+  const places = ranked.find((r) => r.song === aId)?.ranking ?? [];
+  const place = places.findIndex((r) => r.option === option) + 1;
   return {
-    file, song: r.a, songId: r.aId, next: r.b, nextId: r.bId, option: r.option, style: NAMES[r.option] ?? r.style, bpmFrom: Math.round(r.bpmFrom), bpmTo: Math.round(r.bpmTo),
-    press: r.press, opens: r.opens, steps: r.steps ?? [], release: r.release, lands: r.lands, seconds: r.seconds,
-    marks: Object.fromEntries((['tune', 'time', 'produced', 'grows', 'party', 'landing'] as const).map((k) => [k, mean(heard.map((m) => m[k]))])), overall, best: typical?.best ?? '', worst: typical?.worst ?? '',
-    // Its place among this song's options as a suspense, 1 the best, and why.
-    ...(place ? { place, why: places[place - 1].why } : {}),
+    file, song: a, songId: aId, next: b, nextId: bId, option, style: option === 'today' ? "Today's" : 'Mashup', bpmFrom: Math.round(bpmFrom), bpmTo: Math.round(bpmTo), ...row,
+    ...(heard.length ? { marks: Object.fromEntries(KEYS.map((k) => [k, mean(heard.map((m) => m[k]))])), overall, best: typical.best, worst: typical.weakest } : {}),
+    ...(place ? { place, of: places.length, why: places[place - 1].why } : {}),
   };
 });
 fs.writeFileSync(path.join(out, 'clips.json'), JSON.stringify(clips, null, 1));
