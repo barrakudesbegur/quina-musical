@@ -701,7 +701,7 @@ const CHECK_ANSWER_LEAD_SEC = 0.035;
 
 export interface CheckRun {
   buildup: TimedStep | null;
-  /** When the last suspense ran out by itself (a press that ends one is not late), or null. */
+  /** When the last suspense gave its answer, by itself or by a press; null for none, and once a step back takes it off. */
   answeredAt: number | null;
   pendingCorrectAt: number | null;
   talkAt: number | null;
@@ -3848,9 +3848,13 @@ export class Show {
     if (step !== run.info.revealed.length) return;
     const claim = this.claims.find((c) => c.claimId === claimId);
     if (!claim) return;
-    if (run.buildup) return this.resolveBuildup(run, this.env.now());
-    // Too soon to be about the answer: this press was on its way to end the suspense, not to move on.
-    if (run.answeredAt != null && this.env.now() < run.answeredAt + FLOW.check.suspense.latePressSec) return;
+    const now = this.env.now();
+    if (run.buildup) {
+      run.answeredAt = now;
+      return this.resolveBuildup(run, now);
+    }
+    // Too soon to be about the answer: a press on its way to end the suspense, or the second of two that did.
+    if (run.answeredAt != null && now < run.answeredAt + FLOW.check.suspense.latePressSec) return;
     if (claim.cueNext) this.cue(run, claim, this.passes(claim));
     else this.reveal(run, claim);
   }
@@ -3946,6 +3950,7 @@ export class Show {
     run.talkAt = null;
     run.pendingCorrectAt = null;
     run.buildup = null;
+    run.answeredAt = null;
     revealed.pop();
     this.journalReveals(claim, revealed.length);
     run.autoOff = true;

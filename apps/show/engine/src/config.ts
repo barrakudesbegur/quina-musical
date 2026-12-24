@@ -973,9 +973,10 @@ export const FLOW = Object.freeze({
       sinkHz: 420,
       /** Resumed halfway by Pausa's end, it comes in over this long. */
       lateFadeSec: 0.1,
-      /** A press this soon after the answer came by itself was meant to end the suspense: nobody reacts faster. It does
-       * nothing, instead of skipping the answer nobody has heard. */
-      latePressSec: 0.25,
+      /** A press this soon after an answer is about its suspense, never about the answer nobody has heard yet: on its way
+       * as the suspense ran out, the second tap of a double one (up to 0.3 s apart), or another presenter's. It does
+       * nothing. Shorter than anyone takes to hear the answer and press again. */
+      latePressSec: 0.35,
     }),
     /** A ✓ reveal's pace (an automatic reveal comes this long, plus `gapSec`, after it; the screens' "playing" mark).
      * Its sound runs on: the landed song from its hook's pickup until the next reveal, a step back or the cue. */

@@ -3793,7 +3793,7 @@ The user: "the suspense effect in the check could be improved, use astra to make
 - **The song before sinks** under it: dark and low in 0.7 s, but still there. At a card's first song the round's own music goes far down over the same time.
 - **A heart beats in its time**, with a chord behind it that doesn't resolve, then a drum roll and a short breath. The answer comes on the beat.
 - **It lasts 1.4 to 5 s:** about 2 s at a card's first song, 3.2 s at a Line's last, 4.2 s at a full card's last, then fitted to the music's beat. Only what the room knows already decides it (how many songs are right, how many it needs, the music), so its length is no hint.
-- **A press still ends it at once.** One in the quarter of a second after it ended by itself does nothing: it was meant to end it, and would have skipped the answer.
+- **A press still ends it at once.** Another within 0.35 s of the answer does nothing, however the suspense ended: a double tap, two presenters at once, or a press on its way as it ran out would skip an answer nobody has heard. The hold (Seguides) isn't affected.
 - **A projector isn't sent the answer until it's out.** It used to get it as the suspense began.
 - **Chosen by ear, blind:** a heart alone, a roll alone, strings with a clock, and a heart with a roll. The last one won every time, then beat the first one in 28 of 28 pairs, most of them moments it wasn't tuned on.
 By: the user, 24 Dec; the sound is Claude's, judged by Astra, and waits for the user's ear. Amends: D660 (the 1.55 s and its three pairs). Lives in: requirements/show-and-music.md › Hold music and the Check's sound; apps/show/engine/src/plan/check-suspense.ts, audio/synth/check-suspense.ts, config.ts (FLOW.check.suspense).

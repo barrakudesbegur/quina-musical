@@ -445,9 +445,7 @@ assert.ok(loser, 'a card that never completes a row');
 
 /** The Check on screen pressed up to its cue (a pass's plaque or a fail's ✗), not past it. */
 function pressToCue(h: Harness, claimId: string) {
-  for (let n = 0; n < 30 && h.show.check?.info.claimId === claimId && h.show.check.info.cue == null; n++) {
-    h.send('checkNext', { claimId, step: h.show.check.info.revealed.length });
-  }
+  h.pressToCue(claimId);
   assert.ok(h.show.check?.info.cue != null, `${claimId} had its cue`);
 }
 
@@ -471,6 +469,20 @@ function restartedIn(then: (h: Harness) => void) {
   const journal = () => [...journalOf(h.log), ...journalOf(r.log)];
   return { h, r, restored, journal };
 }
+
+test('a restart right after a press ended a suspense: the first press on the new page counts', () => {
+  const { r } = restartedIn((h) => {
+    h.send('claim', { cardId: card.id });
+    h.show.check!.info.suspenseIndices = [0];
+    h.send('checkNext', { claimId: 'cl-1', step: 0 });
+    h.advance(0.7);
+    h.send('checkNext', { claimId: 'cl-1', step: 1 });
+    assert.ok(h.show.check?.answeredAt != null && h.show.check.info.revealed.length === 1);
+  });
+  assert.equal(r.show.check?.answeredAt, null);
+  r.send('checkNext', { claimId: 'cl-1', step: 1 });
+  assert.equal(r.show.check?.info.revealed.length, 2);
+});
 
 /** The console's board now: its stage and the big button's command. */
 const consoleOf = (r: Harness) => {
