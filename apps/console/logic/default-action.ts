@@ -30,7 +30,7 @@
 //   - before the night and after it: nothing. The doors' «Començar la nit» is a tap only, on purpose (D304): an A pressed
 //     while testing the remote mustn't start the show.
 import { roundOnScreen, type CommandFields, type ShowState } from '@quina/protocol';
-import type { AnyCommandArgs, AnyCommandName, FlowFields } from '../../../packages/ui/flow.ts';
+import type { AnyCommandArgs, AnyCommandName, FlowFields, ShowScene } from '../../../packages/ui/flow.ts';
 import type { GamePlan } from '../../../packages/ui/plan.ts';
 import { checkPress } from './check.ts';
 import { shuffleCountdown } from './countdown.ts';
@@ -131,8 +131,11 @@ export function defaultAction(input: DefaultActionInput): DefaultAction | null {
 export const keyDefault = (action: DefaultAction | null): DefaultAction | null => (action?.control === 'padElsewhere' ? null : action);
 
 /** The step a press of the default action takes: its control and the command it sends (not the command's fields: each
- *  «Destapa» reveals the next song, the same step). Null: nothing to press. */
-export const defaultStep = (action: DefaultAction | null): string | null => (action ? `${action.control}:${action.command.cmd}` : null);
+ *  «Destapa» reveals the next song, the same step). Null: nothing to press. The doors are a step of their own though A does
+ *  nothing there: «Començar la nit» is in the big place, and «Premis» takes it. A second tap that skipped the Welcome would
+ *  unlock round 1's prizes on the phones, for good. */
+export const defaultStep = (action: DefaultAction | null, scene: ShowScene | null = null): string | null =>
+  action ? `${action.control}:${action.command.cmd}` : scene === 'before' ? 'doors' : null;
 
 /**
  * One press is one step (the combined verify of 4 Dec: «Passa al descans» pressed 207 ms after the Bingo's Celebration

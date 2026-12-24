@@ -198,7 +198,7 @@
         class="thumb-cluster__intro"
         data-testid="night-start"
         disabled={!model.can('roundIntro')}
-        onclick={() => model.act('roundIntro', nightStartArgs(model.plan))}
+        onclick={() => model.act('roundIntro', nightStartArgs(model.plan, model.show.state))}
       />
     {:else if layout.big === 'nightEnd'}
       <!-- D364: a long press ends the night; the Wii's A does nothing here (logic/default-action.ts). The menu keeps it too. -->

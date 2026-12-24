@@ -206,13 +206,14 @@ export function soundsCheck(missingSounds: readonly string[], holdCount: number,
 
 /**
  * The intros' own tracks (data/repertoires/<edition>/intro-music.json, in the prepared index as `introMusic`): one that names
- * a track this laptop doesn't have warns, and says which, since that intro plays another. Null when the index names none (an
- * older preparation).
+ * a track this laptop doesn't have warns, and says which, since that intro plays another. An index that names none (this
+ * laptop's files are from before the intros had their own) warns too. Null without an index.
  */
 export function introMusicCheck(index: unknown, hasFile: (name: string) => boolean, w: Words = EN): Check | null {
+  if (!index) return null;
   const music = introMusicOf(index);
   const named: [IntroMoment, string][] = [...(music.welcome ? [['welcome', music.welcome] as [IntroMoment, string]] : []), ...Object.entries(music.rounds).map(([round, name]): [IntroMoment, string] => [Number(round), name])];
-  if (!named.length) return null;
+  if (!named.length) return check('Repertoire', 'Intro music', 'warn', w.introMusicNone);
   const missing = named.filter(([, name]) => !hasFile(name));
   if (missing.length) return check('Repertoire', 'Intro music', 'warn', w.introMusicMissing(missing));
   return check('Repertoire', 'Intro music', 'pass', w.introMusicPass(named.length));

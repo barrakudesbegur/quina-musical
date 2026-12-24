@@ -49,6 +49,7 @@ export const EN = {
   holdPass: (n: number) => `${n} tracks`,
   introMusicMissing: (list: readonly (readonly [IntroMoment, string])[]) =>
     `not on this laptop, so another track plays there: ${list.map(([intro, name]) => `${intro === 'welcome' ? 'the Welcome' : `round ${intro}`} (${name})`).join(', ')}. Prepare them with tools/prep/hold.py (or pull the media)`,
+  introMusicNone: 'no intro has a track of its own on this laptop: pull the media (or run tools/prep/hold.py)',
   introMusicPass: (n: number) => `${n} intros with a track of their own`,
   musicSetNone: (folder: string) => `no data/out/interval/${folder}/index.json: prepare the playlist with tools/prep/interval.py (or pull the media)`,
   musicSetMissing: (n: number, names: readonly string[]) => `${n} track(s) without their decoded audio: ${listEn(names, 4)}`,
@@ -242,6 +243,7 @@ export const CA: Words = {
   holdMissing: (names) => `Falten: ${names.join(', ')}`,
   holdPass: (n) => `${n} ${plural(n, 'cançó', 'cançons')}`,
   introMusicMissing: (list) => `Falten, i en sonarà una altra: ${list.map(([intro, name]) => `${intro === 'welcome' ? 'benvinguda' : `ronda ${intro}`} (${name})`).join(', ')}`,
+  introMusicNone: 'Cap introducció té la seva cançó: «Baixa els fitxers» (Estat)',
   introMusicPass: (n) => `${n} ${plural(n, 'introducció té la seva cançó', 'introduccions tenen la seva cançó')}`,
   musicSetNone: () => 'No hi ha la llista preparada: «Baixa els fitxers» (Estat)',
   musicSetMissing: (n, names) => `${n} ${plural(n, 'cançó', 'cançons')} sense àudio: ${listCa(names, 4)}`,
