@@ -19,7 +19,9 @@ For each track:
      and tempo changes;
   4. find the composer's loop ("body"): the lag at which the longest stretch of the track repeats itself
      (game rips play intro + body + body + fade), refined to the sample by waveform cross-correlation, and
-     started on the first downbeat of the repeat, so jumping from loopEnd to loopStart continues the music;
+     started on the first downbeat of the repeat, so jumping from loopEnd to loopStart continues the music. A track
+     whose repeat isn't sample-exact (the console played it live, note by note) still has one when a whole tune of
+     TUNE_BARS starts again with a near-perfect seam (step 5's score);
   5. score every 16- and 8-bar span (4-bar in short or slow sections) that starts and ends on downbeats
      inside one section: the seam compares the beat before loopEnd with the beat before loopStart, or the
      beat after each (log-mel spectrum and RMS; either match is enough), and the loop end is nudged by a
@@ -87,7 +89,7 @@ EXTENSIONS = {".mp3", ".flac", ".ogg", ".wav", ".m4a"}
 SR = 48000
 RAW_VERSION = 1
 SCHEMA_VERSION = 2
-DERIVE_VERSION = 10
+DERIVE_VERSION = 11
 
 # Remixes: a silence of at least this long (frame RMS below SILENCE_DB) separates two parts of a track.
 FRAME_SEC = 0.02
@@ -169,6 +171,11 @@ BODY_CANDIDATES = 8
 BODY_MATCH_DB = -12.0
 # A body loop is preferred when its seam is clean.
 BODY_CLEAN_SEAM = 0.8
+# A tune the console played live repeats by the bar, not by the sample, so no exact body is found: the span of this many
+# bars whose seam is near-perfect, on both the spectrum and the waveform, is the composer's loop then.
+TUNE_BARS = 32
+TUNE_MIN_SEAM = 0.95
+TUNE_MIN_CORR = 0.7
 # Outro / fade: from the end of a part back to the last second whose level is within FADE_DROP_DB of the
 # part's median level.
 FADE_DROP_DB = 4.0
@@ -568,7 +575,7 @@ class SeamScorer:
 # -------------------------------------------------------------------------------------------- candidates
 
 def candidates_for(section: dict, index: int, scorer: SeamScorer, frames_db: np.ndarray, sr: int,
-                   track_bar_median_db: float, fade_start_sec: float) -> list[dict]:
+                   track_bar_median_db: float, fade_start_sec: float, loop_bars: tuple[int, ...] = LOOP_BARS) -> list[dict]:
     beats = section["beats"]
     bpb = section["beatsPerBar"]
     downs = section["dbIdx"]
@@ -577,7 +584,7 @@ def candidates_for(section: dict, index: int, scorer: SeamScorer, frames_db: np.
     out = []
     n_bars_total = len(downs) - 1
     bar_sec = 60.0 / section["bpm"] * bpb
-    lengths = [n for n in LOOP_BARS if n <= n_bars_total]
+    lengths = [n for n in loop_bars if n <= n_bars_total]
     if not lengths or bar_sec >= LONG_BAR_SEC:
         lengths += [n for n in SHORT_LOOP_BARS if n <= n_bars_total]
     # Where a downbeat has no clear onset, shift the grid by the section's median grid-to-onset offset.
@@ -849,6 +856,14 @@ def body_candidate(body: dict, sections: list[dict], scorer: SeamScorer) -> dict
     }
 
 
+def tune_loop(tunes: list[dict]) -> dict | None:
+    """The composer's loop of a track with no exact repeat: its best whole tune, if it really starts again."""
+    good = [c for c in tunes if c["seamScore"] >= TUNE_MIN_SEAM and c["waveCorr"] >= TUNE_MIN_CORR
+            and c["jumpDb"] <= c["naturalJumpDb"]]
+    best = max(good, key=lambda c: c["rank"], default=None)
+    return {**best, "kind": "body"} if best else None
+
+
 def part_edges(signal: np.ndarray, sr: int, part: tuple[float, float], sections: list[dict], part_index: int,
                body: dict | None) -> dict:
     """Intro end and outro start of one part. With a body loop: where the repeat starts and where the
@@ -978,13 +993,18 @@ def analyze(src: Path, category: str, force: bool) -> dict:
     bar_loops = select(cands, sections, scorer)
 
     body = find_body(scorer, parts) if parts else {"found": False, "tried": []}
-    body_loop = body_candidate(body, sections, scorer) if body.get("found") else None
+    if body.get("found"):
+        body_loop = body_candidate(body, sections, scorer)
+    else:
+        tunes = [c for k, sec in enumerate(sections) for c in candidates_for(
+            sec, k, scorer, frames_db, sr, track_bar_median_db, fades[sec["part"]], (TUNE_BARS,)) if c["bars"] == TUNE_BARS]
+        body_loop = tune_loop(tunes)
     (CACHE / f"{name}.candidates.json").write_text(json.dumps(
         [{k: v for k, v in c.items() if not k.startswith("_") and k != "barRmsDb"}
          for c in sorted(cands + ([body_loop] if body_loop else []), key=lambda c: c["startSample"])]))
 
     def part_of(c: dict) -> int:
-        return body["part"] if c["kind"] == "body" else sections[c["section"]]["part"]
+        return body["part"] if c["kind"] == "body" and body.get("found") else sections[c["section"]]["part"]
 
     def clean(c: dict) -> bool:
         return c["seamScore"] >= BODY_CLEAN_SEAM and c["jumpDb"] <= c["naturalJumpDb"]

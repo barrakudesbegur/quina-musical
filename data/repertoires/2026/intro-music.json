@@ -1,6 +1,17 @@
 {
-  "welcome": "parasail-minigame",
+  "welcome": "mii-channel",
   "rounds": {
-    "1": "coconut-mall"
+    "1": "coconut-mall",
+    "2": "parasail-minigame",
+    "3": "parasail-minigame",
+    "4": "parasail-minigame",
+    "5": "parasail-minigame",
+    "6": "parasail-minigame",
+    "7": "parasail-minigame",
+    "8": "parasail-minigame",
+    "9": "parasail-minigame",
+    "10": "parasail-minigame",
+    "11": "parasail-minigame",
+    "12": "parasail-minigame"
   }
 }
