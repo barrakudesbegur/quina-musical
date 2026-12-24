@@ -204,12 +204,12 @@ export class CheckPlayer {
 
   /** The music under the Check goes far down (from the first reveal), or comes back up: then the revealed song gives
    * way (a step back to none, the Check's end). Over `fadeSec` (a track with its own fanfare starting on the cue comes
-   * up at once, F77). */
-  duck(on: boolean, fadeSec = this.tuning.duckFadeSec, keepRoundDown = false): void {
+   * up at once, F77), from `at` (now). */
+  duck(on: boolean, fadeSec = this.tuning.duckFadeSec, keepRoundDown = false, at = this.graph.ctx.currentTime): void {
     // At a verdict the new track comes through hold, but the outgoing deck may still run for several seconds.
     // Keep it down until washOut transfers this attenuation to its own fader.
-    this.graph.glide(this.graph.checkDuck.music.gain, on || keepRoundDown ? this.tuning.duckDb : 0, fadeSec);
-    this.graph.glide(this.graph.checkDuck.hold.gain, on ? this.tuning.duckDb : 0, fadeSec);
+    this.graph.glide(this.graph.checkDuck.music.gain, on || keepRoundDown ? this.tuning.duckDb : 0, fadeSec, at);
+    this.graph.glide(this.graph.checkDuck.hold.gain, on ? this.tuning.duckDb : 0, fadeSec, at);
     if (!on) this.stopSounds(this.graph.ctx.currentTime, this.tuning.endFadeSec);
   }
 

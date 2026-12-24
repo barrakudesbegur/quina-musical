@@ -149,3 +149,50 @@ for (const success of [true, false]) {
     assert.ok(level(replacement, 6, 9) > old, 'the selected music took over');
   });
 }
+
+// Two cards claimed at once: what the room hears while the second one waits for its first reveal, against the same wait
+// of the first one. It was the round's song at the Claim's level, then near silence (its Check's duck stayed on).
+for (const first of ['fail', 'pass'] as const) {
+  test(`the music is as loud before the second card's first reveal as before the first's (the first card: ${first})`, { skip: SKIP_WITHOUT_NIGHT, timeout: 240_000 }, async () => {
+    // Card 6's second line is complete, or none is: the round's one song (29) is on the card.
+    const queue = first === 'pass' ? LINE : [29];
+    const WAIT = 6;
+    const { result } = await renderWithSuspends(() => {
+      let next = 0;
+      let claimed = false;
+      let last = -Infinity;
+      return renderEngine({ seconds: first === 'pass' ? 94 : 38, queue, phase: 'late', seed: 9, script(run, now) {
+        const landed = landings(run);
+        if (next < queue.length && (!next || now >= (landed[next - 1]?.T ?? Infinity) + 6)) {
+          if (next) run.send('overrideNextRecipe', { recipe: 'R1' });
+          run.send('next');
+          next++;
+        }
+        if (!claimed && now >= (landed[queue.length - 1]?.T ?? Infinity) + 3) {
+          claimed = true;
+          last = now + WAIT; // the first card waits too
+          run.send('claim', { cardIds: [6, 7], kind: 'line' });
+        }
+        const check = run.show.check;
+        if (check?.info.claimId === 'cl-1' && !check.info.cue && now >= last + 1) {
+          last = now;
+          run.send('checkNext', { claimId: 'cl-1', step: check.info.revealed.length });
+        }
+      } });
+    });
+    const { channels, run } = result;
+    const emitted = (type: string) => run.effects.filter(({ effect }) => effect.type === 'emit' && effect.message.type === type).map(({ at }) => at);
+    const [claimAt, nextAt] = emitted('check.started');
+    const [cueAt] = emitted('check.cue');
+    assert.ok(claimAt != null && nextAt != null && cueAt != null, 'both Checks came on screen');
+    const db = (from: number, to: number) => 20 * Math.log10(Math.max(1e-9, rmsOf(channels, Math.round(from * SR), Math.round(to * SR))));
+    // The Failure fanfare plays on under the next card: measured after it, before the render's end.
+    const fanfareSec = first === 'fail' ? run.core.graph.samples.get(FLOW.failureFanfare)?.buffer.duration ?? 0 : 0;
+    const from = Math.max(nextAt, cueAt + fanfareSec) + FLOW.check.duckFadeSec + 0.1;
+    assert.ok(from + 3 <= channels[0].length / SR, 'the wait was rendered');
+    const waiting = db(claimAt + 2, claimAt + 5);
+    const between = db(from, from + 3);
+    console.log(`first card ${first}: waiting ${waiting.toFixed(1)} dB, the second one ${between.toFixed(1)} dB`);
+    assert.ok(Math.abs(between - waiting) < 6, `the second card waits at ${between.toFixed(1)} dB, the first at ${waiting.toFixed(1)} dB`);
+  });
+}

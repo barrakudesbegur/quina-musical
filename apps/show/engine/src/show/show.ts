@@ -448,6 +448,8 @@ export interface CheckDuckEffect {
   on: boolean;
   /** Over this long; absent: FLOW.check.duckFadeSec. A track with its own fanfare starts on the cue at its level (F77). */
   fadeSec?: number;
+  /** From this context time; absent: now. */
+  at?: number;
 }
 /** Answer `getJournal` with a `journal.entries` event from the local journal (the runtime keeps the entries). */
 export interface JournalRequestEffect {
@@ -3723,6 +3725,7 @@ export class Show {
    * back under review.
    */
   showCheck(claim: ClaimInfo) {
+    const fanfareEndAt = this.check?.fanfareEndAt ?? null;
     this.stopCheck(this.check?.info.cue != null);
     const result = this.evaluate(claim);
     const reviewing = claim.status === 'reviewing';
@@ -3750,6 +3753,11 @@ export class Show {
     if (claim.kind !== 'standing') this.setCheckParlem(true);
     // The music is far down once something is revealed, as it was before the Check left the screen.
     if (still && info.revealed.length) this.out.push({ type: 'checkDuck', on: true });
+    // An earlier card's verdict left the round's song far down (D660): it comes back for this card's wait, once that
+    // card's Failure fanfare is over.
+    else if (this.claims.some((c) => settled(c) && this.batch?.claimIds.includes(c.claimId))) {
+      this.out.push({ type: 'checkDuck', on: false, at: Math.max(this.env.now(), fanfareEndAt ?? 0) });
+    }
     this.emit({ type: 'check.started', check: this.checkInfo()! });
   }
 
