@@ -1,0 +1,23 @@
+/* PROTOTYPE, NOT FOR MERGING: the pieces the projector's beat ideas add. */
+.proto-wave {
+  --drum-unit: calc(var(--band-h) / 560);
+  position: absolute;
+  inset-block-start: calc(var(--band-top) + var(--band-h) / 2);
+  inset-inline-start: 50%;
+  width: calc(408 * var(--drum-unit));
+  height: calc(408 * var(--drum-unit));
+  translate: -50% -50%;
+  border-radius: calc(32 * var(--drum-unit));
+  box-shadow: 0 0 0 calc(10 * var(--drum-unit)) #ffc531, 0 0 calc(40 * var(--drum-unit)) calc(8 * var(--drum-unit)) rgb(255 197 49 / 0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A title in letters: all the outlines under all the fills, so no letter's outline covers its neighbour. */
+[data-proto] { position: relative; }
+.proto-title { white-space: pre; }
+.proto-title > span { display: inline-block; white-space: pre; }
+.proto-title--over { position: absolute; inset: 0; padding: inherit; -webkit-text-stroke: 0; text-shadow: none; }
+
+/* The Break's wave jumps out of the wall's box. */
+.scene--interval .sticker-wall { overflow: clip visible; }

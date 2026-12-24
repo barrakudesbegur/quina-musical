@@ -1,0 +1,10 @@
+/* PROTOTYPE, NOT FOR MERGING: the pieces the phone's beat ideas add. */
+.proto-ring { position: fixed; z-index: 40; width: 76px; height: 76px; border: 4px solid #ff8200; border-radius: 16px; opacity: 0; pointer-events: none; }
+.proto-room {
+  position: fixed;
+  inset: -10% -20% -20%;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(130% 92% at 50% 100%, #ffb020 0%, #ff8200 26%, rgb(255 79 60 / 0.85) 50%, rgb(255 79 163 / 0.42) 74%, transparent 100%);
+}

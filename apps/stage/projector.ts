@@ -72,7 +72,7 @@ export class Projector {
   private readonly clock = new RoundTripClock(PROJECTOR.clock.keep);
   private readonly motion: DrumMotion<DrumCard>;
   /** Drawn once the stage gives it its band (`drawIn`). */
-  private drum: DrumView | null = null;
+  drum: DrumView | null = null;
   private readonly reducedMotion: boolean;
   private readonly client: ShowClient;
   private readonly measure: boolean;

@@ -116,6 +116,8 @@ export class DrumView {
   private drawnLeaving: { el: HTMLElement; hidden: boolean } | null = null;
   lastAudible: number | null;
   lastLanding?: DrumLanding;
+  /** PROTOTYPE (apps/stage/proto): the beat ideas' own place for the drum and pose for each card; never merged. */
+  proto: { position?: (base: number) => { position: number; velocity: number } | null; card?: (id: number, offset: number) => { transform: string; shade: number; opacity?: number } | null } | null = null;
   /** The card list drawn (DrumMotion.cardsVersion) and the selection drawn on it. */
   private drawnCards = -1;
   private drawnSelection: number | null = null;
@@ -194,7 +196,7 @@ export class DrumView {
   placeCards(cards: readonly DrumCard[], position: number, leaving: { id: number; hidden: boolean } | null = null): void {
     const leavingEl = leaving ? (this.cardEls.get(leaving.id) ?? null) : null;
     const leavingSame = leavingEl === (this.drawnLeaving?.el ?? null) && (leaving?.hidden ?? false) === (this.drawnLeaving?.hidden ?? false);
-    if (position === this.drawnAt && cards === this.drawnList && leavingSame) return;
+    if (!this.proto && position === this.drawnAt && cards === this.drawnList && leavingSame) return;
     this.drawnAt = position;
     this.drawnList = cards;
     if (!leavingSame) {
@@ -207,9 +209,11 @@ export class DrumView {
       const id = cards[index]?.id;
       const card = id == null ? undefined : this.cardEls.get(id);
       if (!card) continue;
-      card.style.transform = cardTransform(offset, this.stepDegrees);
+      const pose = this.proto?.card?.(id!, offset) ?? null;
+      if (this.proto) card.style.opacity = String(pose?.opacity ?? 1);
+      card.style.transform = pose?.transform ?? cardTransform(offset, this.stepDegrees);
       const shade = card.lastElementChild;
-      if (shade instanceof HTMLElement) shade.style.opacity = shadeAt(offset).toFixed(3);
+      if (shade instanceof HTMLElement) shade.style.opacity = (pose?.shade ?? shadeAt(offset)).toFixed(3);
       if (card === leavingEl && leaving?.hidden) continue;
       shown.add(card);
       if (!this.inView.has(card)) card.style.visibility = 'visible';
@@ -277,6 +281,8 @@ export class DrumView {
 
   /** The drum at `position` (the motion's: `motion.shown` draws a leaving landing, F24), moving at `velocity`. */
   draw(position: number, velocity: number, underWay = false): void {
+    const own = this.proto?.position?.(position);
+    if (own) ({ position, velocity } = own);
     const shown = this.motion.shown(position, DRUM_LOOK.reach);
     this.placeCards(shown.cards, shown.position, shown.leaving && { id: shown.leaving.id, hidden: underWay });
     this.flapperEl.style.rotate = `${this.flapper.angle}deg`;

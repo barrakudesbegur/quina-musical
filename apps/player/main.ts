@@ -227,6 +227,8 @@ async function main(): Promise<void> {
   target.replaceChildren();
   mount(App, { target, props: { app } });
   app.start();
+  // PROTOTYPE, NOT FOR MERGING: the beat ideas (apps/player/proto).
+  if (choice.kind === 'demo' && choice.demo === 'proto') (await import('./proto/ideas.ts')).runIdea();
   themeColor();
   // The touch sounds' file, once the first screen is up (it decodes at the first tap).
   whenIdle(() => sounds.prefetch());

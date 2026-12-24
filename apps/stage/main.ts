@@ -28,7 +28,11 @@ const screenId = screenClientId(screen);
 
 let stage: StageHandle;
 let projector: Projector | null = null;
-if (demo) {
+if (demo === 'proto') {
+  // PROTOTYPE, NOT FOR MERGING: the beat ideas (apps/stage/proto), on this year's songs with a real drum.
+  const { mountIdea } = await import('./proto/ideas.ts');
+  ({ stage, projector } = mountIdea(root));
+} else if (demo) {
   const client = new ShowClient({ role: 'drum', token: null, transport: new DemoTransport(demo) });
   // A demo asks no cloud for the cards' prices: `&prices=<url>` names a /card-prices.json to show (a data: URL will do).
   stage = mountStage(root, { client }, { cardPricesUrl: params.get('prices') });

@@ -15,6 +15,7 @@ import type { FeedUpdate, PlayerFeed } from './feed.ts';
 import { ProjectedFeedCore } from './projected-feed.ts';
 import type { PublicLink } from './public.ts';
 import { desgraciatManyDemo } from './stand-demo.ts';
+import { protoDemo } from '../proto/demo.ts';
 
 export interface PlayerDemo {
   /** The shared fixture it starts from. */
@@ -293,6 +294,7 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
 
 /** The demo for a name: a player demo, else a shared fixture as it is, else `play`. */
 export function demoFor(name: string): PlayerDemo {
+  if (name === 'proto') return protoDemo(); // PROTOTYPE, NOT FOR MERGING: the beat ideas (apps/player/proto)
   return desgraciatManyDemo(name) ?? PLAYER_DEMOS[name] ?? (FIXTURES[name] ? { fixture: name, cards: 'default' } : PLAYER_DEMOS.play);
 }
 
