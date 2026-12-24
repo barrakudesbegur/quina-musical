@@ -9,6 +9,7 @@ import type { Analysis } from '../../engine/src/analysis.ts';
 import { Deck } from '../../engine/src/audio/deck.ts';
 import { AudioGraph } from '../../engine/src/audio/graph.ts';
 import { checkSuspense } from '../../engine/src/audio/synth/check-suspense.ts';
+import { shuffleSound } from '../../engine/src/audio/synth/shuffle.ts';
 import { clap, downlifter, impact, riser, snareRoll, stomp, swell } from '../../engine/src/audio/synth/fx.ts';
 import { createShowContext, installWebAudioGlobals } from '../../engine/src/hosts/node/audio.ts';
 
@@ -18,7 +19,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** What 100 songs, 50 builds and 50 suspenses may leave: 0.1.72 left 0.06 to 0.08, for ever; nothing left measures 0.01. */
 const REST_LOAD = 0.03;
 
-test('finished songs, builds and suspenses cost the render thread nothing', { timeout: 90_000 }, async () => {
+test('finished songs, builds, suspenses and Shuffles cost the render thread nothing', { timeout: 90_000 }, async () => {
   installWebAudioGlobals();
   const ctx = createShowContext({ kind: 'none' });
   let load = 1;
@@ -48,6 +49,8 @@ test('finished songs, builds and suspenses cost the render thread nothing', { ti
         const suspense = checkSuspense(ctx, graph.fxBus, { start: at, end: at + 1.4, heartbeats: [0, 0.4, 0.8] });
         if (i % 4 === 0) setTimeout(() => suspense.stop(ctx.currentTime + 0.05), 700);
       }
+      // A round's Shuffle.
+      if (i % 25 === 0) shuffleSound(ctx, graph.fxBus, graph.drumBus, at);
       await sleep(60);
     }
     // The longest tail (the impact's) and the ringing of what ended normally, then the lowest of a few looks.

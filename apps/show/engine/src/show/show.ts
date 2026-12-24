@@ -411,6 +411,11 @@ export interface JournalEffect {
   type: 'journal';
   entry: JournalEntry;
 }
+/** The Shuffle's sound (audio/synth/shuffle.ts) from `at`, its start; null: the Shuffle was dropped before its end. */
+export interface ShuffleSoundEffect {
+  type: 'shuffleSound';
+  at: number | null;
+}
 export interface StopAllEffect {
   type: 'stopAll';
   fadeSec: number;
@@ -661,6 +666,7 @@ export type Effect =
   | RewindEffect
   | DrumBackEffect
   | DrumResetEffect
+  | ShuffleSoundEffect
   | StopAllEffect
   | SfxEffect
   | PrepareBlendEffect
@@ -1709,7 +1715,7 @@ export class Show {
     this.winningHook = null;
     this.interval = null;
     this.intro = null;
-    this.shuffle = null;
+    this.dropShuffle();
     // «Auto» plays every round at its own Pace (the default; the Especial's longer songs, PACE.specialSec); a Pace picked
     // by hand stays, whenever it was picked (Q35).
     if (!this.game.paceLocked && !keepPace) this.game.pace = autoPaceSec(kind);
@@ -1749,6 +1755,7 @@ export class Show {
         type: 'shuffle.scheduled', round: number, kind, songCount: this.queue.length,
         startAtMs: this.env.toEpochMs(now), endAtMs: this.env.toEpochMs(this.shuffle.endAt),
       });
+      this.out.push({ type: 'shuffleSound', at: now });
     }
     this.out.push({ type: 'drumReset', ids: drumOrder(this.queue, this.drumSeed) });
     this.prefetch();
@@ -1817,7 +1824,7 @@ export class Show {
     this.winningHook = null;
     this.interval = null;
     this.intro = null;
-    this.shuffle = null;
+    this.dropShuffle();
     const valid = validCards(this.allCards, this.cardsInPlay, cardType, side);
     this.round = { number, kind, cardType, side, pool, startedAtMs: nowMs, targetEndMs: nowMs + 1000 * this.roundTargetSec(kind, valid.length), lineConfirmed: lineFrom != null };
     this.phaseModel = { kind: lineFrom != null ? 'bingo' : firstClimb(kind), start: lineFrom ?? 0, seed: phaseSeed ?? (Math.floor(this.env.random() * 2 ** 32) >>> 0), valid, plan: null };
@@ -1912,6 +1919,12 @@ export class Show {
   plannedSide(number: number, kind: RoundKind, cardType: string): number {
     const planned = roundPlan(this.plan, number);
     return planned && planned.kind === kind && (planned.cardType || defaultCardType(kind)) === cardType ? roundSide(planned) : DEFAULT_SIDE;
+  }
+
+  /** Another round, or a way out of this one, before the Shuffle's animation has ended: its sound goes with it. */
+  dropShuffle() {
+    if (this.shuffle) this.out.push({ type: 'shuffleSound', at: null });
+    this.shuffle = null;
   }
 
   /** The public Shuffle is still animating: no song may land yet. */
@@ -4826,7 +4839,7 @@ export class Show {
     this.celebration = null;
     this.interval = null;
     this.intro = null;
-    this.shuffle = null;
+    this.dropShuffle();
     this.setScene('after', undefined, undefined, undefined, undefined, { keepThrow: carry });
     if (carry && this.throwSong?.playing) return this.endMusicAfterStorm();
     // The end set from its first song; the presenters say goodbye themselves (5 Dec 2026: no recorded voice).
@@ -4950,7 +4963,7 @@ export class Show {
     this.winningHook = null;
     this.interval = null;
     this.intro = null;
-    this.shuffle = null;
+    this.dropShuffle();
     this.resetLive();
     if (!intro) return;
     for (const claim of this.claims) {
