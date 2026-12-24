@@ -1,4 +1,5 @@
 // The test's own remote: a tablet on this laptop (no token needed), sending commands and keeping every event.
+import { setTimeout as sleep } from 'node:timers/promises';
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION, type CommandName, type IncomingEvent, type ShowState } from '@quina/protocol';
 
@@ -96,6 +97,9 @@ export class Remote {
       const s = await this.until(`the Check of ${claimId} on screen`, (n) => decided(n) || (n.check?.claimId === claimId && n.check.cue === null), left());
       if (decided(s)) return s;
       const step = s.check?.revealed.length ?? 0;
+      // A press right after a suspense ran out was meant to end it, and does nothing (D673): this one means the next step.
+      const over = s.check?.revealed.at(-1);
+      if (over?.suspense?.answered) await sleep(over.atMs + over.durationMs + 300 - Date.now());
       await this.command('checkNext', { claimId, step });
       // A second press during a heartbeat settles this answer without advancing.
       // The next press uses the same step number. Don't wait for a new song here.

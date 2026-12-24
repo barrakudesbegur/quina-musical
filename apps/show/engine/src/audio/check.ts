@@ -4,9 +4,9 @@
 // the same, at the same level, until FLOW.check.missBreakAfterSec in, when its tape breaks (audio/fx/broken-tape.ts) and
 // stays broken, its Repeat included. In a standing Check, where not landing is the point, a song
 // that hasn't landed is a short knock instead. Some answers are held back by a suspense first (synth/check-suspense.ts,
-// plan/check-suspense.ts), the song before sinking under it. Each sounds at the time the machine set for its press, and a press cuts
-// the sound before it. Everything else (the songs, Hold music, the Celebration's music) is ducked far down from the
-// first reveal until the cue, or a step back to none.
+// plan/check-suspense.ts), the song before sinking under it. Each sounds at the time the machine set for its press, and
+// a press cuts the sound before it. Everything else (the songs, Hold music, the Celebration's music) is ducked far down
+// from the first reveal until the cue, or a step back to none.
 //
 // A reveal starts at once on the song's snippet (tools/prep/snippets.py cuts 3 s from that pickup, /snippets/<id>.flac,
 // its loudness trim and pickup in data/snippets/index.json), while the full song is fetched and decoded on the side (its
@@ -259,10 +259,9 @@ export class CheckPlayer {
     const { ctx } = this.graph;
     const now = ctx.currentTime;
     const start = step.transitionAt ?? step.at;
+    if (!this.sound) this.stopSounds(Math.max(now, start - 0.02), this.tuning.cutFadeSec);
     const [song, was] = [this.sound, this.out];
-    if (song) this.sound = null;
-    else this.stopSounds(Math.max(now, start - 0.02), this.tuning.cutFadeSec);
-    if (step.at <= now) return;
+    this.sound = null;
     const out = this.output();
     if (start < now) {
       out.gain.setValueAtTime(0, now);

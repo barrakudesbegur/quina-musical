@@ -9,7 +9,7 @@ import { FLOW } from '../../engine/src/config.ts';
 import { NODE_GRAPH, SKIP_WITHOUT_NIGHT, SR, rmsOf } from '../support/node-audio.ts';
 import { renderWithSuspends } from '../support/offline.ts';
 import { renderEngine, type EngineRun } from '../support/engine-offline.ts';
-import { landings, sequence, type ScriptStep } from '../support/engine-script.ts';
+import { checkTakesPress, landings, sequence, type ScriptStep } from '../support/engine-script.ts';
 
 /** Card 6's second line on the 2026 cards: these four songs, the last landing completes it. */
 const LINE = [4, 12, 29, 64];
@@ -45,7 +45,7 @@ test('F9: «Celebrem!» starts only the fanfare at once, on the Node host', { sk
   const next = (what: string, ready: ScriptStep['ready']): ScriptStep => ({ what, ready, act: (run) => (run.send('overrideNextRecipe', { recipe: 'R1' }), run.send('next')) });
   const press: ScriptStep = {
     what: 'a press of the Check',
-    ready: (run, now) => run.show.check != null && run.show.check.info.cue == null && now >= lastPress + 1 && !run.show.check.buildup,
+    ready: (run, now) => checkTakesPress(run, now) && now >= lastPress + 1,
     act: (run, now) => {
       const check = run.show.check;
       if (!check) return;
@@ -122,7 +122,7 @@ for (const success of [true, false]) {
           run.send('claim', { cardId: 6, kind: 'line' });
         }
         const check = show.check;
-        if (check && !check.info.cue && now >= last + 1 && !check.buildup) {
+        if (check && checkTakesPress(run, now) && now >= last + 1) {
           last = now;
           run.send('checkNext', { claimId: check.info.claimId, step: check.info.revealed.length });
         }

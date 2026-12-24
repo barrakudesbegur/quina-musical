@@ -2100,7 +2100,7 @@ test('until the answer sounds, nothing the room hears, a projector is sent or a 
           // What the engine alone knows until then: the answer, and the song it fetches after it.
           ...out.filter((e) => e.type !== 'emit').map((e) => (e.type === 'checkReveal' && e.step.suspense ? { ...e, nextSongId: null, step: { ...e.step, landed: null, sound: null } } : e)),
           ...out.flatMap((e) => (e.type === 'emit' ? [projectorMessage(e.message)] : [])),
-          projectorState({ v: PROTOCOL_VERSION, type: 'state', ...h.show.snapshot() }),
+          projectorState({ v: PROTOCOL_VERSION, ...h.show.snapshot() }),
           phones.project({ nowMs: h.env.nowMs(), edition: '2026', gameId: null, link: { online: true, sinceMs: 0 }, plan: null, notice: null, soundsDefault: true }),
         ];
       };
