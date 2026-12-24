@@ -298,9 +298,16 @@
   }
 }
 
-/* Seven (the console's «Guió de la nit»): 58.3 rem with its labels */
+/* Seven: 58.3 rem with its labels */
 @container tabs (width < 58.5rem) {
   .tabs[data-count='7']:not([data-extra]) > .tabs__bar {
+    --tabs-collapsed: yes;
+  }
+}
+
+/* Eight (the console's «Guió de la nit»): 65 rem with its labels */
+@container tabs (width < 65.5rem) {
+  .tabs[data-count='8']:not([data-extra]) > .tabs__bar {
     --tabs-collapsed: yes;
   }
 }

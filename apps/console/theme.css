@@ -62,6 +62,7 @@
   /* The Wii remote (ANIMATIONS.md › default-move, wii-badge, wii-dialog) */
   --dur-wii-badge: 240ms;
   --dur-wii-dialog: 200ms;
+  --dur-time-settle: 240ms; /* time-settle: a changed time of the guide's «Horari» fades in */
   --dur-a-glide: 320ms; /* a-glide: A's badge follows Pausa (D128) */
   --dur-standing-last: 300ms; /* standing-last: the last card grows (--ease-bounce) */
   --dur-standing-button: 200ms; /* standing-last: "Comprovar #57" slides up */

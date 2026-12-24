@@ -260,6 +260,22 @@ export interface ScheduleInfo {
   gameDriftSec: number | null;
   /** The night aimed at one end (NightSchedule). Absent from an older engine; null without a planned start. */
   night?: NightSchedule | null;
+  /**
+   * PRIVATE (consoles only: the guide's «Horari» tab; the projector's and the phones' states leave it out): tonight's
+   * rounds as they really went, in the order they started, the one introduced or in play last. From the journal, so a
+   * resumed show has them too. Absent from an older engine.
+   */
+  played?: PlayedRound[];
+}
+
+/** A round of tonight that has begun (ScheduleInfo.played). */
+export interface PlayedRound {
+  number: number;
+  /** When its intro started (its Shuffle, without an intro). Null when this journal doesn't have it: a round resumed by
+   * hand from its code. */
+  startMs: number | null;
+  /** When it ended, its Celebration over: its Break's start, or the next intro's, or the night's end. Null until then. */
+  endMs: number | null;
 }
 
 /**

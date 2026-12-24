@@ -5000,7 +5000,7 @@ kbd {
   }
 }
 
-/* On a phone the seven tabs are all icons (the chosen one's label doesn't fit either: each part's first title names it),
+/* On a phone the eight tabs are all icons (the chosen one's label doesn't fit either: each part's first title names it),
    and the title leaves room for ✕ */
 @media (max-width: 34rem) {
   .script-dialog {

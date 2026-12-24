@@ -206,6 +206,55 @@ export const S = {
     stopLabel: (name: string | undefined, s: number) => (name ? `${name}, ${s} s` : `${s} s`),
   },
 
+  /** The guide's «Horari» tab (NightHours.svelte): the night's times, as the engine knows and forecasts them. */
+  hours: {
+    tab: 'Horari',
+    drift: {
+      onTime: () => "Anem a l'hora",
+      late: (m: number) => `Anem ${formatMinutes(m)} tard`,
+      early: (m: number) => `Anem ${formatMinutes(m)} d'hora`,
+    },
+    /** After the night. */
+    ended: {
+      onTime: () => "Hem acabat a l'hora",
+      late: (m: number) => `Hem acabat ${formatMinutes(m)} tard`,
+      early: (m: number) => `Hem acabat ${formatMinutes(m)} d'hora`,
+    },
+    /** Before the end's clock time, then before the plan's. */
+    end: { coming: 'Acabarem cap a les', over: 'Hem acabat a les' },
+    target: { coming: "Hem d'acabar a les", over: "Havíem d'acabar a les" },
+    noStart: "El pla no té hora d'inici: no es pot saber si anem tard ni quan comença cada quina.",
+    /** The laptop is out of reach: what shows is the last it said. */
+    stale: 'Sense connexió amb el portàtil: aquestes hores poden ser velles.',
+    /** What Auto does; the names in «» are drawn heavier, as in the rest of the guide. */
+    auto: {
+      hand: '«Auto» està apagat: heu triat el «Ritme» a mà.',
+      songs: { faster: (pct: number) => `«Auto» fa les cançons un ${pct}% més curtes.`, slower: (pct: number) => `«Auto» fa les cançons un ${pct}% més llargues.` },
+      same: '«Auto» no ha de canviar el ritme.',
+      desgraciat: 'El Desgraciat va al seu ritme.',
+      after: { faster: (pct: number) => `Després, «Auto» farà les cançons un ${pct}% més curtes.`, slower: (pct: number) => `Després, «Auto» farà les cançons un ${pct}% més llargues.` },
+      special: "L'Especial va al seu ritme: «Auto» no la toca.",
+      nextBreak: (sec: number, afterLong: boolean) =>
+        `El pròxim descans${afterLong ? ' curt' : ''} durarà ${[sec >= 60 && `${Math.floor(sec / 60)}\u00a0min`, sec % 60 > 0 && `${sec % 60}\u00a0s`].filter(Boolean).join(' ')}.`,
+      spent: 'Ja no pot anar més de pressa.',
+    },
+    firstHalf: 'Primera part de la nit',
+    secondHalf: 'Segona part de la nit',
+    /** A round over, beside its ✓ (spoken). */
+    done: "Ja s'ha jugat",
+    now: 'Ara',
+    /** Before an expected time: drawn, and spoken. */
+    expected: '~',
+    expectedLong: 'cap a les',
+    unknown: '—',
+    ends: (clock: string) => `Acabarà cap a les ${clock}`,
+    won: (clock: string) => `S'ha guanyat a les ${clock}`,
+    /** A round's length, spoken before «17 min». */
+    took: 'ha durat',
+    break: CA.scene.interval,
+    minutes: formatMinutes,
+  },
+
   /** The Futur tab (D170): hidden until «Mirar el futur»; then the first wins and the songs to come. */
   future: {
     /** Before the round's Shuffle: no Queue yet (logic/future.ts futureBeforeShuffle). */
