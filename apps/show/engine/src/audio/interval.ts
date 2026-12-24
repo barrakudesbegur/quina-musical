@@ -33,6 +33,7 @@ import {
   type OutgoingMusic,
 } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
+import { quietFilter } from './quiet-filter.ts';
 import type { MusicSet } from '@quina/protocol';
 
 /**
@@ -600,6 +601,7 @@ export class IntervalPlayer {
       } catch {}
     }
     voice.release?.(now);
+    for (const filter of [voice.hpf, voice.lpf, voice.echoHpf]) if (filter) quietFilter(filter, now);
     for (const node of voice.nodes) node.disconnect();
   }
 

@@ -10,7 +10,9 @@
 // `public.state` snapshot, then `public.delta` messages. They send nothing but a `phone.qrOpened` as they open a printed
 // QR (phone.ts: one activity row each). Every message carries the
 // feed's `seq`; a phone that sees a gap, or a delta before any snapshot, reconnects for a fresh snapshot.
-// No heartbeats and no polling: reconnect with `reconnectDelayMs` when the socket closes (slower after ten failed
+// No polling, and one question only on a line gone quiet: a phone on screen that has heard nothing for 30–40 s sends a
+// `clock.ping`, which the cloud always answers, and reconnects without an answer (apps/player/feed/line-watch.ts: a mobile
+// network drops a quiet connection and tells nobody). Otherwise reconnect with `reconnectDelayMs` when the socket closes (slower after ten failed
 // tries in a row; a connection counts as working only once it stayed up `reconnectStableMs`). Back in the foreground, reconnect only if the socket closed meanwhile (an open one is fine):
 // every connection is a billed request.
 //

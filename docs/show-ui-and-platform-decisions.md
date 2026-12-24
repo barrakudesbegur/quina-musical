@@ -139,7 +139,7 @@ These override the sections below where they differ.
   - admins log in with Cloudflare Access with Google, copying coin-reader's `requireAccess` pattern.
 - **The show laptop owns live playback.** It journals everything, resumes from the cloud after a crash or swap, and runs alone when offline. If it was restarted offline, an admin resumes it by hand from Admin (round and song).
 - **The free tier first.** Load-test with 400 simulated phones before the night, and check usage at the rehearsal. Upgrade on the spot if a limit is hit; that only pauses phones and consoles, never the show.
-  - Don't use client heartbeats or polling.
+  - Don't use client heartbeats or polling. (Amended 24 Dec 2026: a phone asks once after 30–40 s of silence, to notice a dead line.)
   - Reconnect with backoff and jitter.
   - Store one snapshot row, not history reads.
   - Serve covers as static files, not through the Worker.

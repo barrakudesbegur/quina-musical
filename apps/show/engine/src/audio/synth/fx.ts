@@ -2,6 +2,7 @@
 // noise riser, accelerating snare roll, reverse-cymbal swell, sub impact, heartbeat kick, tape-stop
 // sweep, hand claps and stomps. Levels are relative to music normalized at −14 LUFS; tune by ear.
 import { noiseBuffer } from './clicks.ts';
+import { FILTER_RING_SEC, quietFilter } from '../quiet-filter.ts';
 import type { SynthName, SynthParams } from '../../plan/recipes.ts';
 
 const EPS = 0.0001;
@@ -51,6 +52,7 @@ export function riser(
   noise.connect(bp).connect(out);
   noise.start(t0, Math.random() * 2);
   noise.stop(t1 + 0.05);
+  quietFilter(bp, t1 + 0.05 + FILTER_RING_SEC);
 
   if (tone) {
     const lp = ctx.createBiquadFilter();
@@ -69,6 +71,7 @@ export function riser(
       osc.start(t0);
       osc.stop(t1 + 0.05);
     }
+    quietFilter(lp, t1 + 0.05 + FILTER_RING_SEC);
   }
 }
 
@@ -110,6 +113,7 @@ export function snare(
   noise.connect(bp).connect(noiseGain).connect(hp);
   noise.start(time, Math.random() * 0.5);
   noise.stop(time + 0.2);
+  for (const filter of [bp, hp]) quietFilter(filter, time + 0.2 + FILTER_RING_SEC);
 }
 
 // Snare roll in four equal stages at 1/4, 1/8, 1/16, 1/32 notes (relative to `beat`), velocity and pitch
@@ -169,6 +173,7 @@ export function swell(ctx: BaseAudioContext, destination: AudioNode, { t0, t1, p
   noise.connect(hp).connect(shelf).connect(out);
   noise.start(t0, Math.random() * 2);
   noise.stop(t1 + 0.02);
+  for (const filter of [hp, shelf]) quietFilter(filter, t1 + 0.02 + FILTER_RING_SEC);
 }
 
 // Sub impact: 60→35 Hz sine drop with a noise crack, plus a long low tail.
@@ -198,6 +203,7 @@ export function impact(ctx: BaseAudioContext, destination: AudioNode, time: numb
   crack.connect(lp).connect(crackGain).connect(destination);
   crack.start(time);
   crack.stop(time + 0.55);
+  quietFilter(lp, time + 0.55 + FILTER_RING_SEC);
 }
 
 // Heartbeat kick (power-down suspense).
@@ -228,6 +234,7 @@ export function downlifter(ctx: BaseAudioContext, destination: AudioNode, { t0, 
   noise.connect(bp).connect(out);
   noise.start(t0, Math.random() * 2);
   noise.stop(t1 + 0.02);
+  quietFilter(bp, t1 + 0.02 + FILTER_RING_SEC);
 }
 
 // P4, a hand clap: three noise bursts 8–12 ms apart through a band-pass around 1–1.5 kHz, then a 120 ms tail.
@@ -253,6 +260,7 @@ export function clap(ctx: BaseAudioContext, destination: AudioNode, time: number
   noise.connect(bp).connect(g).connect(destination);
   noise.start(time, Math.random() * 0.5);
   noise.stop(t + 0.14);
+  quietFilter(bp, t + 0.14 + FILTER_RING_SEC);
 }
 
 // A stomp: a low kick and a short low-passed noise thump.
@@ -270,6 +278,7 @@ export function stomp(ctx: BaseAudioContext, destination: AudioNode, time: numbe
   noise.connect(lp).connect(g).connect(destination);
   noise.start(time, Math.random() * 0.5);
   noise.stop(time + 0.1);
+  quietFilter(lp, time + 0.1 + FILTER_RING_SEC);
 }
 
 /** One synth voice as a plan's synth event plays it (recipes.ts SynthParams). */

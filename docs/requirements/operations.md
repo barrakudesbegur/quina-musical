@@ -69,7 +69,7 @@ The feed to phones must never carry:
 - a Check's outcome or a winner's name;
 - the round's exact end time (only the Game's end, rounded to 5 minutes).
 
-It never sends client heartbeats or polling. Phones reconnect with backoff and jitter, and catch up from a snapshot (the limits: The free tier, D435).
+It never polls. A phone on screen that has heard nothing for 30–40 s asks the cloud once and reconnects without an answer: a line can die without a goodbye, and an iPhone page that had waited through the doors stayed on «Comencem de seguida!» with round 1 playing (the whole-night run of 24 Dec 2026). In play the songs come sooner, so nothing is asked. Phones reconnect with backoff and jitter, and catch up from a snapshot (the limits: The free tier, D435).
 
 ## Plan B and resume codes
 

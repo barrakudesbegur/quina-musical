@@ -91,6 +91,11 @@ class FakeGain extends FakeNode {
 class FakeBiquad extends FakeNode {
   type = 'lowpass';
   readonly frequency = new FakeParam(350);
+  readonly context: FakeAudioContext;
+  constructor(context: FakeAudioContext) {
+    super();
+    this.context = context;
+  }
 }
 
 class FakeDelay extends FakeNode {
@@ -117,7 +122,7 @@ export class FakeAudioContext {
     return new FakeGain();
   }
   createBiquadFilter(): FakeBiquad {
-    return new FakeBiquad();
+    return new FakeBiquad(this);
   }
   createDelay(): FakeDelay {
     return new FakeDelay();

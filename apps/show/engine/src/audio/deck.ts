@@ -15,6 +15,7 @@ import type { AudioGraph } from './graph.ts';
 import type { HookStems, StemSlices } from './stems.ts';
 import { frameAligned, laneSources, laneStart, onsetShift, schedulePoints } from './lanes.ts';
 import { preverbKey } from './preverb.ts';
+import { FILTER_RING_SEC, quietFilter } from './quiet-filter.ts';
 import { renderScratch, scratchReach } from './scratch.ts';
 import { bufferFrames, readFrames } from '../frames.ts';
 import { MOVES, SIGNATURES } from '../config.ts';
@@ -386,6 +387,7 @@ export class Deck {
       hpf.type = 'highpass';
       hpf.frequency.value = hpfHz;
       hpf.connect(out);
+      quietFilter(hpf, Math.max(this.ctx.currentTime, ...slices.map((s) => s.at + s.dur)) + FILTER_RING_SEC);
       out = hpf;
     }
     const shift = snap ? onsetShift(bufferFrames(buffer), buffer.sampleRate, first.offset - base, snap.searchSec, snap.consonantSec) : 0;
@@ -478,6 +480,7 @@ export class Deck {
     g.gain.linearRampToValueAtTime(0, until);
     src.connect(hpf).connect(g).connect(this.stemOut);
     src.start(start, buffer.duration - (until - start), until - start + 0.01);
+    quietFilter(hpf, until + 0.01 + FILTER_RING_SEC);
     this.extraSources.push(src);
   }
 
@@ -493,6 +496,7 @@ export class Deck {
       hpf.type = 'highpass';
       hpf.frequency.value = hpfHz;
       hpf.connect(this.stemOut);
+      quietFilter(hpf, Math.max(until, now) + 0.02 + FILTER_RING_SEC);
       out = hpf;
     }
     for (const [name, env] of stemEntries(parts)) {
@@ -575,6 +579,7 @@ export class Deck {
     hpf.frequency.value = hpfHz;
     src.connect(hpf).connect(out);
     src.start(start);
+    quietFilter(hpf, start + audio.duration + FILTER_RING_SEC);
     this.extraSources.push(src);
   }
 
@@ -659,6 +664,7 @@ export class Deck {
       } catch {}
     }
     this.extraSources = [];
+    for (const filter of [this.hpf, this.lpf]) quietFilter(filter, this.ctx.currentTime);
     for (const node of [this.source, this.sourceGain, this.trim, this.hpf, this.lpf, this.fader, this.echoSend, this.reverbSend, this.stemOut, this.laneEchoOut, this.laneReverbOut]) {
       try {
         node?.disconnect();

@@ -1,5 +1,6 @@
 // The public feed. During a live show, occasional clock probes on this socket correct for network travel time.
-// They follow incoming state, with no background polling. QR reports wait for the connection's snapshot.
+// They follow incoming state. A connection gone quiet is asked once, and given up without an answer (line-watch.ts).
+// QR reports wait for the connection's snapshot.
 // A seq gap reconnects for a fresh snapshot. Reconnects use full-jitter backoff (1 s doubling to 30 s, up
 // to 3 min after 10 failures in a row, so a cloud that stays down isn't flooded); a connection that ends within a
 // minute of its snapshot is one more failure, so a room that accepts and drops isn't flooded either, and one the cloud
@@ -14,6 +15,7 @@ import { PLAYER_CONFIG } from '../config.ts';
 import { Backoff, resumeDelayMs } from './backoff.ts';
 import { ConnectionTracker, type FeedUpdate, type PlayerFeed } from './feed.ts';
 import { FeedFollower } from './follow.ts';
+import { LineWatch } from './line-watch.ts';
 import { cardsParam, type PageBuild } from './public.ts';
 
 /** The part of a WebSocket the feed uses (a fake one in tests). */
@@ -46,6 +48,8 @@ export interface CloudFeedOptions {
   createSocket?: (url: string) => SocketLike;
   random?: () => number;
   timers?: Timers;
+  /** The line watch's own (line-watch.ts). */
+  lineTimers?: Timers;
   visibility?: VisibilitySource | null;
   clock?: () => number;
   /** Every snapshot that names the player build the cloud serves (packages/protocol/site-version.ts). */
@@ -84,6 +88,7 @@ export class CloudFeed implements PlayerFeed {
   private readonly follower = new FeedFollower();
   private sync: FeedClock = feedClock();
   private readonly connection: ConnectionTracker;
+  private readonly line: LineWatch;
   private readonly listeners = new Set<(update: FeedUpdate) => void>();
   private socket: SocketLike | null = null;
   private retry: unknown = null;
@@ -94,7 +99,7 @@ export class CloudFeed implements PlayerFeed {
   /** Reports waiting for a connection, with when each happened (local clock). */
   private outbox: { report: PhoneReport; atMs: number }[] = [];
 
-  constructor({ url, cards = [], createSocket, random = Math.random, timers = browserTimers, visibility = null, clock = Date.now, onBuild = () => {} }: CloudFeedOptions) {
+  constructor({ url, cards = [], createSocket, random = Math.random, timers = browserTimers, lineTimers = browserTimers, visibility = null, clock = Date.now, onBuild = () => {} }: CloudFeedOptions) {
     this.onBuild = onBuild;
     this.base = url;
     this.cards = [...cards];
@@ -105,6 +110,7 @@ export class CloudFeed implements PlayerFeed {
     this.clockNow = clock;
     this.backoff = new Backoff(random);
     this.connection = new ConnectionTracker(clock);
+    this.line = new LineWatch({ timers: lineTimers, random, hidden: () => this.visibility?.hidden === true, ask: () => this.askCloud(), dead: () => this.lineDied() });
   }
 
   /** The URL the next connection uses. */
@@ -178,12 +184,14 @@ export class CloudFeed implements PlayerFeed {
     const socket = this.createSocket(this.url);
     this.socket = socket;
     this.sync = feedClock();
+    this.line.opening();
     socket.onmessage = (event) => {
       if (socket === this.socket) this.receive(String(event.data));
     };
     socket.onclose = (event) => {
       if (socket !== this.socket) return;
       this.socket = null;
+      this.line.stop();
       this.backoff.ended(this.clockNow(), event.code);
       if (this.connection.set(false)) this.emit();
       if (this.started) this.scheduleRetry(this.backoff.next());
@@ -199,6 +207,7 @@ export class CloudFeed implements PlayerFeed {
     } catch {
       return;
     }
+    this.line.heard();
     const pong = readClockPong(message);
     if (pong) {
       if (pong.id === pong.sentMs && finishProbe(this.sync, pong.sentMs, pong.relayMs, now)) this.emit();
@@ -227,6 +236,26 @@ export class CloudFeed implements PlayerFeed {
     this.emit();
     const build = this.follower.build;
     if (build !== null) this.onBuild(build);
+  }
+
+  /** Asks for the clock, which the cloud answers at any time: the answer, or anything else that comes, says the line lives. */
+  private askCloud(): boolean {
+    const socket = this.socket;
+    if (socket?.readyState !== OPEN) return false;
+    const sentMs = this.clockNow();
+    startProbe(this.sync, sentMs); // when it's due, its answer measures the clock too
+    try {
+      socket.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'clock.ping', id: sentMs, sentMs }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Nothing came back: a new connection, after the backoff's wait as when the cloud closes one. */
+  private lineDied(): void {
+    this.drop();
+    if (this.started) this.scheduleRetry(this.backoff.next());
   }
 
   /** The waiting reports, on a connection that has had its snapshot; each goes once, with how long ago it happened. */
@@ -279,6 +308,7 @@ export class CloudFeed implements PlayerFeed {
   private drop(): void {
     const socket = this.socket;
     this.socket = null;
+    this.line.stop();
     if (socket) {
       this.backoff.ended(this.clockNow());
       socket.onopen = null;
