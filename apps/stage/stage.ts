@@ -26,7 +26,6 @@ import { diffMoments, momentsOf, type AnimDetail, type Moments } from './model/m
 import { pruneSpinNote, type SpinNote } from './model/motion.ts';
 import { NO_CHECK_MEMORY, rememberCheck, type CheckMemory } from './model/check.ts';
 import { drumShown } from './model/scene.ts';
-import { shufflePhaseAt } from './model/shuffle.ts';
 import { noteOf, pruneNotes, undoNotes, type LandedNote } from './model/songs.ts';
 import { linkLost, nearLanding, parseCssTime } from './model/timing.ts';
 import { busSource, clientSource, type LinkState, type StageEvent, type StageSource } from './source.ts';
@@ -363,7 +362,9 @@ class Stage {
         this.scenes.after.render(body, this.view);
         break;
     }
-    this.vortex.set(body.scene === 'roundStart' ? body.shuffle : null);
+    // The round is in play as the Shuffle's sound ends, which the state says a little before a screen hears and draws it
+    // (the output's latency, the screen's delay): the vortex runs to its own end.
+    if (body.scene !== 'play') this.vortex.set(body.scene === 'roundStart' ? body.shuffle : null);
     setData(this.root, 'scene', body.scene);
     setData(this.root, 'paused', this.view.paused ? 'true' : null);
     this.setBand(body.scene === 'play' && body.finale ? STAGE.finale.band : STAGE.drumBand);
@@ -454,9 +455,8 @@ class Stage {
     const body = this.view.body;
     const active = this.active ? this.scenes[this.active] : null;
     active?.tick(now);
-    this.vortex.tick(now, this.reducedMotion);
+    const shuffle = this.vortex.tick(now, this.reducedMotion);
 
-    const shuffle = body.scene === 'roundStart' && body.shuffle ? shufflePhaseAt(body.shuffle, now) : null;
     const drum = drumShown(body.scene, shuffle, this.view.paused);
     setData(this.root, 'drum', drum ? 'shown' : 'hidden');
     // The drum shown again after `round-leave` took it up out of its band: back in its place, under the band's cover as

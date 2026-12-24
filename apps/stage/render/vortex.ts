@@ -5,11 +5,11 @@
 import { SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt } from '../../../packages/rules/shuffle-motion.ts';
 import { FIXED_STEP, Flapper } from '../../../packages/rules/drum-physics.ts';
 import { STAGE } from '../config.ts';
-import { shufflePhaseAt, shuffleSecAt, type ShuffleTimeline } from '../model/shuffle.ts';
+import { shufflePhaseAt, shuffleSecAt, type ShufflePhase, type ShuffleTimeline } from '../model/shuffle.ts';
 import { calmPose, lockAt, newPose, vortexLayout, vortexPose, type VortexLayout } from '../model/vortex.ts';
 import { createAlbumCard } from './drum-cards.ts';
 import { fillDrumBand } from './drum.ts';
-import { h, setHidden } from './dom.ts';
+import { h, setData, setHidden } from './dom.ts';
 
 /** The Shuffle to draw: its window and the round's songs in the drum's order. */
 export type VortexShuffle = ShuffleTimeline & { key: string; covers: readonly number[] };
@@ -69,13 +69,14 @@ export class ShuffleVortex {
     this.layout = null;
   }
 
-  /** One frame at the show clock's `nowMs`. */
-  tick(nowMs: number, calm: boolean): void {
+  /** One frame at the show clock's `nowMs`: where the Shuffle is then, or null without one. */
+  tick(nowMs: number, calm: boolean): ShufflePhase | null {
     const { shuffle } = this;
     const phase = shuffle ? shufflePhaseAt(shuffle, nowMs) : null;
     const on = phase === 'swirl' || phase === 'lock';
     setHidden(this.root, !on);
-    if (!shuffle || !on) return;
+    setData(this.root, 'phase', phase);
+    if (!shuffle || !on) return phase;
     const t = shuffleSecAt(shuffle, nowMs);
     this.layout ??= this.layOut(shuffle, calm);
     const { pose, layout } = this;
@@ -89,6 +90,7 @@ export class ShuffleVortex {
       shade.style.opacity = pose.shade.toFixed(3);
     });
     this.drawFrame(t, calm);
+    return phase;
   }
 
   private layOut(shuffle: VortexShuffle, calm: boolean): VortexLayout {
