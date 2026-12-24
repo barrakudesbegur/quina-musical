@@ -396,8 +396,8 @@ describe('consoles through the cloud', () => {
     const b = await consoleClient('Mobil_admin-x1y2', 'admin');
     expect(await consolesAfter()).toMatchObject({ count: 2, tablets: 1, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
     const odd = await consoleClient('Tauleta 3'); // not a plain id: listed by count, never by id, and stamps nothing
-    const twin = await consoleClient('Tauleta-3f2a'); // the same console twice (two tabs): one id
-    expect(await consolesAfter(2)).toMatchObject({ count: 4, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
+    const again3f2a = await consoleClient('Tauleta-3f2a'); // the same page on a new line: it takes its old socket's place
+    expect(await consolesAfter(2)).toMatchObject({ count: 3, ids: ['cloud:Mobil_admin-x1y2', 'cloud:Tauleta-3f2a'] });
 
     const commandOf = async (c: Client, message: Record<string, unknown>) => {
       c.send(message);
@@ -405,7 +405,7 @@ describe('consoles through the cloud', () => {
       expect(got.type).toBe('cloud.command');
       return (got as Extract<CloudMessage, { type: 'cloud.command' }>).command;
     };
-    expect((await commandOf(a, { v, type: 'cmd', cmd: 'hold', reqId: 'a-1', on: true })).from).toBe('cloud:Tauleta-3f2a');
+    expect((await commandOf(again3f2a, { v, type: 'cmd', cmd: 'hold', reqId: 'a-1', on: true })).from).toBe('cloud:Tauleta-3f2a');
     expect((await commandOf(b, { v, type: 'cmd', cmd: 'hold', reqId: 'b-1', on: false, from: 'cloud:Tauleta-3f2a' })).from).toBe('cloud:Mobil_admin-x1y2');
     const unstamped = await commandOf(odd, { v, type: 'cmd', cmd: 'hold', reqId: 'odd-1', on: true, from: 'cloud:Tauleta-3f2a' });
     expect('from' in unstamped).toBe(false);
@@ -413,12 +413,13 @@ describe('consoles through the cloud', () => {
     // Hibernation: the list comes from the sockets' attachments, so a link reconnecting after it still hears it.
     await evictDurableObject(roomOf(env)); // memory gone, hibernated WebSockets kept
     const again = await laptop(null);
-    expect(again.greeting[0]).toMatchObject({ type: 'cloud.consoles', count: 4, tablets: 3, ids: ['cloud:Tauleta-3f2a', 'cloud:Mobil_admin-x1y2'] });
+    expect(again.greeting[0]).toMatchObject({ type: 'cloud.consoles', count: 3, tablets: 2, ids: ['cloud:Mobil_admin-x1y2', 'cloud:Tauleta-3f2a'] });
     const order = (list: unknown) => (list as { ids: string[] }).ids;
     await hangUp(b);
     const afterClose = (await again.client.until(isType('cloud.consoles'), 'cloud.consoles after a close')).at(-1);
     expect(order(afterClose)).toEqual(['cloud:Tauleta-3f2a']);
-    await Promise.all([a, odd, twin].map(hangUp));
+    await a.closing();
+    await Promise.all([odd, again3f2a].map(hangUp));
     const allClosed = await again.client.until((m) => isType('cloud.consoles')(m) && (m as { count: number }).count === 0, 'cloud.consoles with no console left');
     expect(allClosed.at(-1)).toMatchObject({ count: 0, ids: [] });
   });
@@ -463,6 +464,24 @@ describe('consoles through the cloud', () => {
     const answer = (await c.until(isType('clock.pong'), 'an answer')).at(-1);
     expect(answer).toMatchObject({ id: 7, sentMs: 7 });
     await hangUp(c);
+  });
+
+  it('a console back after its line died takes the place of its old socket, whose late presses do nothing', async () => {
+    const { client } = await laptop(null);
+    const hello = { v, type: 'hello', role: 'tablet', clientId: 'Tauleta-back' };
+    const old = await connect('/ws/console');
+    old.send(hello);
+    await client.until((m) => isType('cloud.consoles')(m) && (m as { count: number }).count === 1, 'the console');
+    const back = await connect('/ws/console');
+    back.send(hello);
+    await back.next(); // its hello is taken
+    old.send({ v, type: 'cmd', cmd: 'next', reqId: 'late' });
+    back.send({ v, type: 'cmd', cmd: 'next', reqId: 'now' });
+    const heard = await client.until(isType('cloud.command'), 'a command');
+    expect((heard.at(-1) as { command: { reqId: string } }).command.reqId).toBe('now');
+    expect(heard.filter(isType('cloud.consoles')).every((m) => (m as { count: number }).count === 1)).toBe(true);
+    await old.closing();
+    await hangUp(back);
   });
 
   it('a console may not pretend to be the show, and must say hello first', async () => {

@@ -475,6 +475,9 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         self.role = role && (LOCAL_ROLES.includes(role) ? local : paired) ? role : 'unknown';
         self.clientId = String(message.clientId ?? '');
         if (self.role === 'unknown') return; // unpaired: it hears nothing
+        // A console back after its line died (protocol line-watch.ts): the old socket may hold a press that TCP still
+        // delivers, and a late «Següent» would skip a song. The id has a random part per page, so it's this same page's.
+        if (isConsole(self) && self.clientId) for (const other of clients.values()) if (other !== self && isConsole(other) && other.clientId === self.clientId) other.role = 'unknown';
         activity.hello(peer, self.clientId, self.role, local ? 'laptop' : 'lan');
         if (self.role === 'show') showStates.connected(peer);
         const state = showStates.current();

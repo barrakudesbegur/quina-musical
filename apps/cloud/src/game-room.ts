@@ -658,8 +658,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (attachment?.role === 'console') {
       if (attachment.clientId !== null) {
         this.cloudRow({ kind: 'console.left', label: consoleLabel(attachment.clientId), role: attachment.consoleRole, msConnected: Date.now() - attachment.connectedAtMs });
+        this.consolesChanged(ws);
       }
-      this.consolesChanged(ws);
     }
     if (attachment?.role === 'projector' && attachment.screenId !== null) this.screensChanged(ws);
   }
@@ -1004,6 +1004,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (m.type === 'hello') {
       const clientId = typeof m.clientId === 'string' && m.clientId.length > 0 && m.clientId.length <= 60 ? m.clientId : null;
       if (!isConsoleRole(m.role) || !clientId) return ws.close(CLOSE.badHello, 'a console says hello as tablet or admin, with a clientId');
+      // The same page back after its line died: a press its old socket still holds must not act now (as on the relay).
+      for (const old of this.consoles(ws)) {
+        const left = old.deserializeAttachment() as ConsoleAttachment;
+        if (left.clientId !== clientId) continue;
+        this.cloudRow({ kind: 'console.left', label: consoleLabel(clientId), role: left.consoleRole, msConnected: Date.now() - left.connectedAtMs });
+        old.serializeAttachment({ ...left, clientId: null } satisfies ConsoleAttachment);
+        old.close(1001, 'this console connected again');
+      }
       ws.serializeAttachment({ ...attachment, consoleRole: m.role, clientId } satisfies ConsoleAttachment);
       // Its label and role only: never its Access identity.
       if (attachment.clientId === null) this.cloudRow({ kind: 'console.connected', label: consoleLabel(clientId), role: m.role });

@@ -94,6 +94,8 @@ export class WebSocketTransport implements Transport {
 
   connect(handlers: TransportHandlers): void {
     const backoff = new Backoff(this.reconnect);
+    /** Something has come on some connection: the other end speaks to this page. */
+    let spoken = false;
     const open = () => {
       const socket = new WebSocket(this.url);
       this.socket = socket;
@@ -120,13 +122,15 @@ export class WebSocketTransport implements Transport {
       line?.opening();
       socket.addEventListener('open', () => {
         if (this.socket !== socket) return;
-        // Not watched until it speaks: the relay says nothing at all to a device that isn't paired.
-        line?.stop();
+        // It speaks at once, except the relay to a device that isn't paired: there, nothing to watch until it does.
+        if (spoken) line?.opening();
+        else line?.stop();
         backoff.opened(Date.now());
         handlers.open();
       });
       socket.addEventListener('message', (event: MessageEvent<unknown>) => {
         if (this.socket !== socket) return;
+        spoken = true;
         line?.heard();
         handlers.message(String(event.data));
       });

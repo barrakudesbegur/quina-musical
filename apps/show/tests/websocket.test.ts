@@ -180,6 +180,8 @@ test("a line that died without a goodbye: asked after 7 s of silence, given up 4
   assert.equal(world.tries.length, 2);
   assert.equal(transport.connected, true);
   assert.deepEqual(seen, ['open', 'state', 'health', 'pong', 'close', 'open'], 'one close, and the dead line says nothing more');
+  advance(t, 5_600);
+  assert.equal(world.tries.length, 3, 'the line died again before a word: given up as one that never opened');
 });
 
 test('a connection the laptop never takes is tried again after 5 s', (t) => {
