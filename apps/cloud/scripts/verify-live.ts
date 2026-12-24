@@ -175,6 +175,14 @@ async function checkData(run: Run): Promise<Card | null> {
       if (cover.error || cover.status !== 200 || !(cover.type ?? '').startsWith('image/')) run.problems.push(`${file}: ${cover.error ?? `${String(cover.status)} ${cover.type ?? ''}`}`);
     }
   }
+  if (index) {
+    if (!index.sheet) run.problems.push("the covers index has no sheet (the covers' tiny pictures)");
+    for (const ext of index.sheet ? ['jpg', 'jxl'] : []) {
+      const file = `${index.base}sheet.${index.sheet?.key ?? ''}.${ext}`;
+      const sheet = await head(file);
+      if (sheet.error || sheet.status !== 200 || !(sheet.type ?? '').startsWith('image/')) run.problems.push(`${file}: ${sheet.error ?? `${String(sheet.status)} ${sheet.type ?? ''}`}`);
+    }
+  }
   const health = await getJson('/api/health');
   if (health.error || (health.json as { ok?: unknown } | null)?.ok !== true) run.problems.push(`/api/health: ${health.error ?? JSON.stringify(health.json)}`);
   else run.notes.push(`/api/health: ${JSON.stringify(health.json)}`);

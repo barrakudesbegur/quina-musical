@@ -777,7 +777,8 @@
   display: block;
   aspect-ratio: 1;
   overflow: hidden;
-  background: var(--player-back-red);
+  /* the song's square of the covers' sheet over the card back (Cover.svelte): the back shows only without it */
+  background: var(--cover-square, none), var(--player-back-red);
   border: var(--line-width) solid var(--color-line);
   border-radius: 0.6875rem;
 }

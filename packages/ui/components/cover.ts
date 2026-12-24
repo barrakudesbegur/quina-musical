@@ -5,7 +5,7 @@
 import { coverFiles, type CoverOf, type CoverSource } from '../data/cover-source.ts';
 import './cover.css';
 
-export { coverFiles, DEFAULT_COVER_SOURCE, type CoverOf, type CoverSource } from '../data/cover-source.ts';
+export { coverFiles, coverSquare, DEFAULT_COVER_SOURCE, type CoverOf, type CoverSource } from '../data/cover-source.ts';
 
 /** The size ladder (D4, px at each board's own scale): a name, or any number of px. Omitted, the context sizes it. */
 export const COVER_SIZES = { xs: 28, s: 52, m: 72, l: 108, xl: 132 } as const;
@@ -23,6 +23,10 @@ export const COVER_RETRY_MS = [3_000, 10_000, 30_000] as const;
 /** What a cover shows when there is no song (the Hold's music) or its file fails: a navy tile with a note (C5), or the
  *  surface's own empty box (the phone's card back). */
 export type CoverFallback = 'note' | 'empty';
+
+/** When a cover's file is asked for: `seen` as it comes into view, `soon` at once, `now` at once and before the rest,
+ *  `later` not yet (only its square of the covers' sheet shows). */
+export type CoverLoad = 'seen' | 'soon' | 'now' | 'later';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** The music note (the one icon family's `music`), drawn by the DOM version's fallback. */

@@ -24,12 +24,12 @@ export type SwRoute = 'page' | 'asset' | 'media' | null;
 /**
  * The night's images the worker keeps (the user, 4 Dec 2026: "it should download the covers in the background, so they
  * dont show loading the first time user sees them"): a song's cover by its content key (`/assets/covers/12.3f9a1c0b7d22.jpg`,
- * its `.jxl`: apps/cloud/scripts/stamp.ts) and an Admin upload by its content key (`/media/<32 hex>.png|.jpg|.jxl`: a
+ * its `.jxl`: apps/cloud/scripts/stamp.ts), the covers' sheet the same way (`/assets/covers/sheet.<key>.jxl`) and an Admin upload by its content key (`/media/<32 hex>.png|.jpg|.jxl`: a
  * sponsor's logo). Only names that change with their content (the user, 5 Dec 2026: a fix must reach every phone), so a
  * kept copy is never stale. Nothing else under /media/ (audio), and never a cover's plain name (`/covers/12.jpg`).
  */
 export function isNightMedia(path: string): boolean {
-  return /^\/assets\/covers\/\d{1,4}\.[0-9a-f]{12}\.(?:jpg|jxl)$/.test(path) || /^\/media\/[0-9a-f]{32}\.(?:png|jpe?g|jxl)$/.test(path);
+  return /^\/assets\/covers\/(?:\d{1,4}|sheet)\.[0-9a-f]{12}\.(?:jpg|jxl)$/.test(path) || /^\/media\/[0-9a-f]{32}\.(?:png|jpe?g|jxl)$/.test(path);
 }
 
 export interface RequestLike {

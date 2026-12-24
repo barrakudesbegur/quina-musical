@@ -30,9 +30,9 @@ const isImage = (response: Response): boolean => response.ok && response.type ==
 /**
  * Keep `wanted()`'s images, at the trickle's pace, for as long as the page lives. `all` is the list once it is whole (the
  * cards and the plan are both here), null before: what it doesn't name any more goes (a new repertoire, a cover prepared
- * again, another logo).
+ * again, another logo). `onKept` hears each one kept, those from an earlier visit first.
  */
-export async function keepNightImages({ wanted, all }: { wanted: () => NightImageList | null; all: () => NightImageList | null }): Promise<void> {
+export async function keepNightImages({ wanted, all, onKept }: { wanted: () => NightImageList | null; all: () => NightImageList | null; onKept: (path: string) => void }): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   await navigator.serviceWorker.ready; // the build's own files are kept by then; with no worker it never comes
   const cache = await caches.open(MEDIA_CACHE);
@@ -48,7 +48,11 @@ export async function keepNightImages({ wanted, all }: { wanted: () => NightImag
   await trickle(
     {
       wanted,
-      kept: async () => (await cache.keys()).map((request) => pathOf(request.url)),
+      kept: async () => {
+        const paths = (await cache.keys()).map((request) => pathOf(request.url));
+        paths.forEach(onKept);
+        return paths;
+      },
       keep: async (url) => {
         await sweep();
         if (!isNightMedia(url)) return 'gone';
@@ -57,7 +61,13 @@ export async function keepNightImages({ wanted, all }: { wanted: () => NightImag
         if (response === null || response.status >= 500) return 'failed';
         if (!isImage(response)) return 'gone';
         // No room left on the phone: it goes without this one.
-        return cache.put(url, response).then(() => 'kept', () => 'gone');
+        return cache.put(url, response).then(
+          () => {
+            onKept(url);
+            return 'kept';
+          },
+          () => 'gone',
+        );
       },
       savingData,
       now: () => performance.now(),

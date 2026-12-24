@@ -18,6 +18,8 @@
 //     assets/covers/<songId>.<key>.jxl|jpg (kept a year, immutable: a cover prepared again is a new name), listed in
 //     the player page's covers index (scripts/stamp.ts withCoverIndex); and as covers/<songId>.jxl|jpg (revalidated
 //     every time, static/_headers) for the projector pages, whose show names a song's cover /covers/<songId>.jpg;
+//   - the covers' sheet (scripts/cover-sheet.ts): all of them tiny in one image, assets/covers/sheet.<key>.jxl|jpg, named
+//     in the same index: what a phone shows of a cover until its file is there;
 //   - the deploy's stamps (scripts/stamp.ts): each page's build in its HTML, and version.json listing them, so every
 //     page left open moves to the new deploy by itself (packages/protocol/site-version.ts).
 // Then, for a deploy (dist/, not --quick), the build's own list of its hashed files, dist/build-files.json, and the live
@@ -27,6 +29,7 @@
 // dist/ and .assets-cache/ are gitignored: the built UI and the album covers never go into the public repo.
 // Static files are free and never run the Worker.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CACHE as MUSIC_CACHE, loadRepertoire, NIGHT_REPERTOIRE, REPERTOIRE_ENV } from '../../show/relay/repertoire.ts';
@@ -34,6 +37,8 @@ import { SITE_VERSION_PATH, type SitePage, type SiteVersion } from '@quina/proto
 import { ASSET_LIMITS, CarryError, carryLive, countFiles, LIVE_ORIGIN, LIVE_ORIGIN_ENV } from './carry-live.ts';
 import { copyMusicCovers } from './music-covers.ts';
 import { BUILD_FILES } from './live-assets.ts';
+import { COVER_SHEET, drawSheet, readBmp, writeBmp } from './cover-sheet.ts';
+import { sheetOrder, type CoverIndex } from '../../../packages/ui/data/cover-index.ts';
 import { coverKey, HASHED_COVERS, pageId, STAMPED_PAGES, stampHtml, withCoverIndex } from './stamp.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -67,6 +72,7 @@ fs.cpSync(path.join(ROOT, 'static'), OUT, { recursive: true });
 const lines = [`static/ → dist/`];
 /** The covers' content keys by song id, for the player page's index (empty without covers). */
 const coverKeys: Record<string, string> = {};
+let coverSheet: CoverIndex['sheet'];
 
 if (!quick) {
   // ---- the UI build ------------------------------------------------------------------------------------------
@@ -160,6 +166,30 @@ if (!quick) {
       fs.copyFileSync(`${key}.jxl`, path.join(OUT, HASHED_COVERS, `${songId}.${content}.jxl`));
       fs.copyFileSync(`${key}.jpg`, path.join(OUT, HASHED_COVERS, `${songId}.${content}.jpg`));
     }
+    // ---- the covers' sheet, kept by what it is made of ---------------------------------------------------------------
+    const order = sheetOrder(coverKeys);
+    const made = createHash('sha256').update(JSON.stringify([COVER_SHEET, order.map((id) => [id, coverKeys[String(id)]])])).digest('hex').slice(0, 16);
+    const sheet = path.join(CACHE, `sheet-${made}`);
+    if (!fs.existsSync(`${sheet}.jxl`) || !fs.existsSync(`${sheet}.jpg`)) {
+      const drawn = drawSheet(
+        order.map((id) => {
+          execFileSync('sips', ['-s', 'format', 'bmp', path.join(OUT, HASHED_COVERS, `${String(id)}.${String(coverKeys[String(id)])}.jpg`), '--out', `${sheet}.tmp.bmp`], { stdio: 'ignore' });
+          return readBmp(fs.readFileSync(`${sheet}.tmp.bmp`));
+        }),
+      );
+      fs.writeFileSync(`${sheet}.tmp.bmp`, writeBmp(drawn));
+      execFileSync('sips', ['-s', 'format', 'png', `${sheet}.tmp.bmp`, '--out', `${sheet}.tmp.png`], { stdio: 'ignore' });
+      execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', String(COVER_SHEET.jpegQuality), `${sheet}.tmp.png`, '--out', `${sheet}.tmp.jpg`], { stdio: 'ignore' });
+      execFileSync('cjxl', [`${sheet}.tmp.png`, `${sheet}.tmp.jxl`, '-d', String(COVER_SHEET.jxlDistance), '-e', String(COVER_SHEET.jxlEffort), '--quiet'], { stdio: 'ignore' });
+      fs.renameSync(`${sheet}.tmp.jpg`, `${sheet}.jpg`);
+      fs.renameSync(`${sheet}.tmp.jxl`, `${sheet}.jxl`);
+      for (const ext of ['bmp', 'png']) fs.rmSync(`${sheet}.tmp.${ext}`, { force: true });
+    }
+    const [sheetJxl, sheetJpg] = [fs.readFileSync(`${sheet}.jxl`), fs.readFileSync(`${sheet}.jpg`)];
+    coverSheet = { key: coverKey(sheetJxl, sheetJpg), cols: COVER_SHEET.cols, px: COVER_SHEET.px };
+    fs.writeFileSync(path.join(OUT, HASHED_COVERS, `sheet.${coverSheet.key}.jxl`), sheetJxl);
+    fs.writeFileSync(path.join(OUT, HASHED_COVERS, `sheet.${coverSheet.key}.jpg`), sheetJpg);
+    lines.push(`the covers' sheet → dist${HASHED_COVERS}sheet.${coverSheet.key}.jxl (${kb(sheetJxl.length)}) and .jpg (${kb(sheetJpg.length)})`);
     const ofType = (ext: string) => fs.readdirSync(path.join(OUT, 'covers')).filter((f) => f.endsWith(ext)).reduce((sum, f) => sum + fs.statSync(path.join(OUT, 'covers', f)).size, 0);
     lines.push(`${covers.length} covers (repertoire ${repertoire.name}, ${encoded} encoded now) → dist/covers/<id>.jxl (${kb(ofType('.jxl'))}) and .jpg (${kb(ofType('.jpg'))}), from ${kb(sizeOf(repertoire.coversDir))}, and the same under their content's hash in dist${HASHED_COVERS}`);
   }
@@ -175,7 +205,7 @@ if (!quick) {
     if (!fs.existsSync(file)) continue;
     let text = fs.readFileSync(file, 'utf8');
     const worker = path.join(OUT, 'player-sw.js');
-    if (page === 'player') text = withCoverIndex(text, { base: HASHED_COVERS, keys: coverKeys });
+    if (page === 'player') text = withCoverIndex(text, { base: HASHED_COVERS, keys: coverKeys, ...(coverSheet ? { sheet: coverSheet } : {}) });
     const id = page === 'player' && fs.existsSync(worker) ? pageId(text, fs.readFileSync(worker)) : pageId(text);
     pages[page] = id;
     fs.writeFileSync(file, stampHtml(text, { id, deployedAtMs }));

@@ -12,7 +12,8 @@ test('only names that carry their content: the build\'s hashed files and the cov
   assert.deepEqual(sharedFile('/assets/player-B7zfEp5P.js'), { key: 'build/assets/player-B7zfEp5P.js', contentType: 'text/javascript; charset=utf-8' });
   assert.equal(sharedFile('/assets/player-B-FZgBzW.js')?.key, 'build/assets/player-B-FZgBzW.js');
   assert.equal(sharedFile('/assets/covers/12.3f9a1c0b7d22.jxl')?.contentType, 'image/jxl');
-  for (const path of ['/assets/x', '/assets/player.js', '/assets/index.json', '/covers/12.jpg', '/assets/covers/12.jpg', '/cards/cards.json', '/assets/../blobs/abc-12345678.js', '/assets/a/b-12345678.js', '/assets/page-12345678.html'])
+  assert.equal(sharedFile('/assets/covers/sheet.3f9a1c0b7d22.jpg')?.contentType, 'image/jpeg');
+  for (const path of ['/assets/covers/sheet.jpg', '/assets/x', '/assets/player.js', '/assets/index.json', '/covers/12.jpg', '/assets/covers/12.jpg', '/cards/cards.json', '/assets/../blobs/abc-12345678.js', '/assets/a/b-12345678.js', '/assets/page-12345678.html'])
     assert.equal(sharedFile(path), null, path);
 });
 

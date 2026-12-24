@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { PublicLanding, PublicSpin } from '../../../../player/feed/public.ts';
-import { DRUM, PhoneDrum, creepStart, glideSec, lastLanding, motionBlurPx, ringOf, roundOrder, spinSolution, spinStart, standInMotion, wordsLanding, wordsStale, type DrumFrame } from '../../../../player/logic/drum.ts';
+import { DRUM, PhoneDrum, creepStart, glideSec, lastLanding, motionBlurPx, ringOf, ringRound, roundOrder, spinSolution, spinStart, standInMotion, wordsLanding, wordsStale, type DrumFrame } from '../../../../player/logic/drum.ts';
 import { markerLayout, songMarkers } from '../../../../player/logic/markers.ts';
 
 const SONGS = Array.from({ length: 70 }, (_, i) => i + 1);
@@ -346,4 +346,11 @@ test('the compact reel stacks a pair and shares every larger layout with history
       assert.ok(top >= 0 && top + layout.size <= layout.height);
     }
   }
+});
+
+test('what a resting drum shows: the tile and its neighbours round the ring, each once', () => {
+  assert.deepEqual(ringRound([1, 2, 3, 4, 5, 6, 7], 0, 2), [6, 7, 1, 2, 3]);
+  assert.deepEqual(ringRound([1, 2, 3], 1, 2), [3, 1, 2]);
+  assert.deepEqual(ringRound([1, 2, 3], -1, 2), [], 'not known where it rests');
+  assert.deepEqual(ringRound([], 0, 2), []);
 });

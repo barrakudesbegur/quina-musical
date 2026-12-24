@@ -27,9 +27,10 @@ const TYPES: Readonly<Record<string, string>> = {
   json: 'application/json; charset=utf-8',
 };
 
-/** A file of the UI build (`/assets/player-B7zfEp5P.js`) or a cover under its content's hash (`/assets/covers/12.3f9a1c0b7d22.jxl`):
+/** A file of the UI build (`/assets/player-B7zfEp5P.js`) or a cover under its content's hash (`/assets/covers/12.3f9a1c0b7d22.jxl`), or
+ * the covers' sheet under its own (`/assets/covers/sheet.…`):
  * the only names shared, each new when its content is. */
-const SHARED = /^\/assets\/(?:[\w@~.-]+-[A-Za-z0-9_-]{8}|covers\/\d{1,4}\.[0-9a-f]{12})\.([a-z0-9]{2,5})$/;
+const SHARED = /^\/assets\/(?:[\w@~.-]+-[A-Za-z0-9_-]{8}|covers\/(?:\d{1,4}|sheet)\.[0-9a-f]{12})\.([a-z0-9]{2,5})$/;
 
 export interface SharedFile {
   key: string;
