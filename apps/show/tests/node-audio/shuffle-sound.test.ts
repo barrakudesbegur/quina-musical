@@ -8,12 +8,12 @@ import { ShuffleSound } from '../../engine/src/audio/synth/shuffle.ts';
 import { NODE_GRAPH, SR } from '../support/node-audio.ts';
 
 /** The rendered sound from 0.5 s on, with `during` acting on it once scheduled; its level between two times into it. */
-async function render(during: (sound: ShuffleSound) => void = () => {}): Promise<(from: number, to: number) => number> {
+async function render(during: (sound: ShuffleSound, graph: AudioGraph) => void = () => {}): Promise<(from: number, to: number) => number> {
   const ctx = new OfflineAudioContext(1, SR * 7, SR);
   const graph = new AudioGraph(ctx, NODE_GRAPH);
   const sound = new ShuffleSound(graph);
   sound.start(0.5);
-  during(sound);
+  during(sound, graph);
   const data = (await ctx.startRendering()).getChannelData(0);
   return (from, to) => {
     const part = data.subarray(Math.round((0.5 + from) * SR), Math.round((0.5 + to) * SR));
@@ -34,4 +34,10 @@ test('the whoosh grows with the vortex, the clack lands on the lock, and it ends
 test('a dropped Shuffle takes its sound with it, the clack to come included', async () => {
   const level = await render((sound) => sound.stop(0.15));
   assert.ok(level(0, M.totalSec) < 1e-4);
+});
+
+test("after Panic, the transitions' buses replaced a moment later don't take the Shuffle's sound", async () => {
+  const plain = await render();
+  const level = await render((_, graph) => graph.resetTransient());
+  for (const [from, to] of [[M.coreSec - 0.3, M.coreSec + 0.3], [M.lockSec, M.lockSec + 0.05]] as const) assert.ok(level(from, to) > 0.7 * plain(from, to), `${from.toFixed(1)} s`);
 });

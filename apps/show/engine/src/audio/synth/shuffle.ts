@@ -12,6 +12,8 @@ const db = (v: number): number => 10 ** (v / 20);
 /** The whoosh, drawn as curves this many points a second. */
 const POINTS_PER_SEC = 80;
 const LOOK = Object.freeze({
+  /** All but the ticks, as loud as the transitions' samples (graph.ts fxBus). */
+  outDb: -2,
   /** The rise: a swoosh of the same air, up this high, at this level, and this many cards in it, soft and in the paper's
    * low mids (louder, higher or denser they rattle like static). */
   riseHz: 1300,
@@ -119,6 +121,8 @@ export function shuffleSound(ctx: BaseAudioContext, fx: AudioNode, ticks: AudioN
 
 /** The engine's Shuffle sound: one at a time, stopped with a short fade when the Shuffle is dropped. */
 export class ShuffleSound {
+  /** Its own way out to the two sliders: the transitions' buses are replaced a moment after a stop (graph.resetTransient), and
+   * a Shuffle pressed after Panic starts in that moment. */
   private out: { fx: GainNode; ticks: GainNode } | null = null;
   private readonly graph: AudioGraph;
 
@@ -128,10 +132,11 @@ export class ShuffleSound {
 
   start(at: number): void {
     this.stop(0.02);
-    const { ctx, fxBus, drumBus } = this.graph;
+    const { ctx, vol } = this.graph;
     const out = { fx: ctx.createGain(), ticks: ctx.createGain() };
-    out.fx.connect(fxBus);
-    out.ticks.connect(drumBus);
+    out.fx.gain.value = db(LOOK.outDb);
+    out.fx.connect(vol.djFx);
+    out.ticks.connect(vol.ticks);
     this.out = out;
     shuffleSound(ctx, out.fx, out.ticks, at);
   }
@@ -142,7 +147,7 @@ export class ShuffleSound {
     if (!out) return;
     const now = this.graph.ctx.currentTime;
     for (const { gain } of [out.fx, out.ticks]) {
-      gain.setValueAtTime(1, now);
+      gain.setValueAtTime(gain.value, now);
       gain.linearRampToValueAtTime(0, now + fadeSec);
     }
   }
