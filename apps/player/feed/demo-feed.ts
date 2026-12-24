@@ -3,7 +3,7 @@
 // the show page, the relay or the cloud. A player demo picks a fixture and may add landings, patch the engine
 // state, cut the laptop link, drop the feed, post Admin's notice, keep landing songs (`live`) or publish another plan.
 // Fixture names that aren't player demos run as they are; unknown names fall back to `play`.
-import { PROTOCOL_VERSION, type EventOf, type LandingInfo, type ShowState } from '@quina/protocol';
+import { PROTOCOL_VERSION, breakSecAfter, plannedRoundMinutes, type EventOf, type LandingInfo, type ShowState } from '@quina/protocol';
 import { DESGRACIAT_LANDED, FIXTURES, FIXTURE_LANDED, FIXTURE_SONGS } from '../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN, demoPlan } from '../../../packages/ui/fixtures/plan.ts';
 // The night's own plan (the one Admin saved; public, as phones get it): its 92 sponsors and their uploaded logos, for the
@@ -115,28 +115,31 @@ const breakBefore = (next: number) => (s: ShowState): ShowState => {
 };
 
 /**
- * The 2026 night's plan (12 rounds of 16 minutes, 3-minute Intervals, the 10-minute Descans after the Desgraciat: its
- * «Final previst» 3 h 52 min after the start) starting at `startAtMs`, the doors an hour before.
+ * The 2026 night's plan (12 rounds of 17.5 minutes on average, 2-minute Intervals, the 10-minute Descans after the
+ * Desgraciat: its «Final previst» 4 h after the start) starting at `startAtMs`, the doors an hour before.
  */
 const nightFrom = (startAtMs: number): GamePlan => ({
   ...(NIGHT_PLAN as GamePlan),
-  schedule: { doorsAtMs: startAtMs - 60 * 60_000, startAtMs, roundMinutes: 16, intervalMinutes: 3, throws: [{ afterRound: 6, minutes: 10 }] },
+  schedule: { doorsAtMs: startAtMs - 60 * 60_000, startAtMs, roundMinutes: 17.5, intervalMinutes: 2, throws: [{ afterRound: 6, minutes: 10 }] },
 });
 
 /**
  * The engine's timetable (`schedule.night`, its public part what phones get) for rounds `from`..12, the first at
- * `firstMs`: a normal round and its Interval 19 min, the Desgraciat 10 and the Descans after it 10; the end 18 min after
- * the Especial starts. Off the minute on purpose: Horari shows it to the minute.
+ * `firstMs`: each round its planned length (plannedRoundMinutes), then its Interval or the Descans after the Desgraciat.
+ * Off the minute on purpose: Horari shows it to the minute.
  */
 const nightTimetable = (from: number, firstMs: number) => (s: ShowState): ShowState => {
+  const plan = nightFrom(0);
+  const minutes = plannedRoundMinutes(plan);
   const rounds: { number: number; startMs: number }[] = [];
   let at = firstMs;
+  let endMs = firstMs;
   for (let n = from; n <= 12; n++) {
-    rounds.push({ number: n, startMs: at });
-    at += n === 6 ? 20 * 60_000 : 19 * 60_000;
+    rounds.push({ number: n, startMs: Math.round(at) });
+    endMs = Math.round(at + minutes[n - 1]! * 60_000);
+    at = endMs + 1000 * breakSecAfter(plan, n, 0);
   }
-  const endMs = (rounds.at(-1)?.startMs ?? firstMs) + 18 * 60_000;
-  return { ...s, schedule: { ...s.schedule, night: { targetEndMs: endMs, steeredEndMs: endMs, steer: { paceFactor: 1, breakSec: 180 }, public: { rounds, endMs } } } };
+  return { ...s, schedule: { ...s.schedule, night: { targetEndMs: endMs, steeredEndMs: endMs, steer: { paceFactor: 1, breakSec: 120 }, public: { rounds, endMs } } } };
 };
 
 /** The next whole hour at least 30 minutes away: the night's start in `scheduleBefore`. */
@@ -268,13 +271,13 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   /**
    * Horari before the night with the engine's timetable (the user, 18 Dec 2026): the 2026 plan starting at the next
    * whole hour, «~» rows from the engine, «En directe», and «Fi» the plan's «Final previst» rounded up to the
-   * quarter hour (start + 3 h 52 → «~» start + 4 h). Open it with `&open=horari`.
+   * quarter hour (start + 4 h). Open it with `&open=horari`.
    */
   scheduleBefore: {
     fixture: 'before',
     cards: 'default',
     plan: nightFrom(nextHour()),
-    patch: (s) => nightTimetable(1, nextHour() + 5 * 60_000 + 20_000)(s),
+    patch: (s) => nightTimetable(1, nextHour() + 20_000)(s),
   },
   /**
    * Horari during Quina 3 with the engine's timetable: Quines 1 and 2 at their real times (no «~»), Quina 4 onwards

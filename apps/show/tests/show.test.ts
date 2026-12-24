@@ -133,10 +133,10 @@ test("auto-advance lands on the phrases near each song's own slot: a first play 
     assert.ok(Math.abs(mean - slot) < 0.15 * slot, `${what}: mean gap ${mean.toFixed(2)} vs slot ${slot}`);
   };
   const first = firstPlaySec(PACE.defaultSec);
-  assert.equal(first, 22);
+  assert.equal(first, 18);
   near(roundGaps(0, 6), first, 'round 1, every song new');
   assert.equal(h.show.snapshot().current?.firstPlay, true);
-  assert.deepEqual(h.show.snapshot().pace.firstPlaySec, 22);
+  assert.deepEqual(h.show.snapshot().pace.firstPlaySec, 18);
   forceNewRound(h, { number: 2 });
   h.advance(FLOW.shuffleSec + 0.1); // the Shuffle's animation: nothing lands before it ends
   assert.deepEqual(h.show.playedBefore, h.show.queue.slice(0, 7), "round 1's counted songs");

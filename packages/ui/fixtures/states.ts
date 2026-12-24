@@ -141,7 +141,7 @@ export function baseState(now: number): FullState {
     possibleWinners: { line: [], bingo: [] },
     // Running 2 min late (roundDriftSec 120), so the engine squeezes the slots to catch up (driftNudge < 1); without
     // the night's target (no `schedule.night`), the console's «Auto» reads the round's own nudge: «↑ 5%».
-    pace: { sec: 14, firstPlaySec: 22, auto: true, nudge: 0.95, slotSec: 13.3, spinSec: 7 },
+    pace: { sec: 14, firstPlaySec: 18, auto: true, nudge: 0.95, slotSec: 13.3, spinSec: 7 },
     schedule: { roundEndMs: now + 27 * 60000, gameEndMs: now + 140 * 60000, roundDriftSec: 120, gameDriftSec: 300 },
     autoAtMs: now + 9000,
     // The Spin auto-advance presses then, as the engine has planned it: 7 s (F17).
@@ -809,8 +809,8 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       }),
     };
   },
-  /** The night 12 min late with Auto at both limits (songs ×0.8, the next Break at a minute): the red chip. */
-  nightOutOfReach: (now) => ({ state: nightState(now, 81, 12, { paceFactor: 0.8, breakSec: 60 }) }),
+  /** The night 12 min late with Auto at both limits (songs ×0.7, the next Break at a minute): the red chip. */
+  nightOutOfReach: (now) => ({ state: nightState(now, 81, 12, { paceFactor: 0.7, breakSec: 60 }) }),
   // The garland at each Heat level (ANIMATIONS.md "The garland's lights"): the engine's Heat, and a sample that has
   // already arrived, so the projector shows it at once.
   playCold: (now) => withHeat(baseState(now), 0.1, now),
@@ -1303,7 +1303,7 @@ function nightState(now: number, targetInMin: number, driftMin: number, steer: {
   return {
     ...s,
     round: { ...s.round, number: 6 },
-    pace: { sec: 14, firstPlaySec: 22, defaultSec: 14, auto: true, nudge: steer.paceFactor, slotSec: 14 * steer.paceFactor, spinSec: 7 },
+    pace: { sec: 14, firstPlaySec: 18, defaultSec: 14, auto: true, nudge: steer.paceFactor, slotSec: 14 * steer.paceFactor, spinSec: 7 },
     schedule: {
       roundEndMs: now + 13 * 60000,
       gameEndMs: steeredEndMs,
@@ -1320,7 +1320,7 @@ function nightHandState(s: FullState, sec: number): FullState {
   return {
     ...s,
     game: { ...s.game, pace: sec, paceLocked: true },
-    pace: { ...s.pace, sec, firstPlaySec: Math.round(((sec * 22) / 14) * 100) / 100, auto: false, nudge: 1, slotSec: sec },
+    pace: { ...s.pace, sec, firstPlaySec: Math.round(((sec * 18) / 14) * 100) / 100, auto: false, nudge: 1, slotSec: sec },
     schedule: { ...s.schedule, night: { ...night, steer: null, wouldSteer: night.steer } },
   };
 }
@@ -1332,7 +1332,7 @@ function nightEspecialState(now: number): FullState {
     ...s,
     round: { ...s.round, number: 7, kind: 'special', cardType: 'especial' },
     cards: { ...s.cards, validCount: 41 },
-    pace: { sec: 17, firstPlaySec: 26.71, defaultSec: 17, auto: true, nudge: 1, slotSec: 17, spinSec: 7 },
+    pace: { sec: 17, firstPlaySec: 21.86, defaultSec: 17, auto: true, nudge: 1, slotSec: 17, spinSec: 7 },
     heat: 0.45,
     phase: 'mid',
   };

@@ -4,10 +4,10 @@
 // or a Throw's Break, and never with a Pace picked by hand; the phones' timetable never reads the Queue; whole nights.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plannedEndMs, replayJournal, type JournalEntry, type JournalSettings, type NightLearned, type RoundKind } from '@quina/protocol';
+import { firstPlaySec, plannedEndMs, replayJournal, type JournalEntry, type JournalSettings, type NightLearned, type RoundKind } from '@quina/protocol';
 import { NIGHT, PACE, SCHEDULE } from '../engine/src/config.ts';
 import { NightLearner, nextSteer, nightWalk, priorLearned, steerBreakSec, steerFactor, steerStepPerSong, steerToTarget, type NightRound } from '../engine/src/plan/night.ts';
-import { gapsOf, slotSec } from '../engine/src/plan/pace.ts';
+import { alignedPress, gapsOf, slotSec, spinWindow } from '../engine/src/plan/pace.ts';
 import { dataTest } from './support/data.ts';
 import { allCards, setup } from './support/harness.ts';
 import { KINDS_2026, nightPlan2026, runNight, type NightRun } from './support/night-run.ts';
@@ -15,9 +15,9 @@ import { KINDS_2026, nightPlan2026, runNight, type NightRun } from './support/ni
 const MIN = 60_000;
 const START = 1_800_000_000_000;
 
-test("the night's target is the plan's «Final previst»: 12 rounds of 16 minutes, ten 3-minute Breaks and the 10-minute Descans", () => {
+test("the night's target is the plan's «Final previst»: 12 rounds of 17.5 minutes on average, ten 2-minute Breaks and the 10-minute Descans", () => {
   const plan = nightPlan2026(START);
-  assert.equal(plannedEndMs(plan), START + (12 * 16 + 10 * 3 + 10) * MIN, '6 pm + 3 h 52 min: 9:52 pm');
+  assert.equal(plannedEndMs(plan), START + (12 * 17.5 + 10 * 2 + 10) * MIN, '6 pm + 4 h: 10:00 pm');
   assert.equal(plannedEndMs({ ...plan, schedule: { ...plan.schedule, startAtMs: null } }), null);
 });
 
@@ -27,7 +27,7 @@ dataTest('the Show aims at it: night.targetEndMs, the Drift against it; no night
   h.show.setPlan(nightPlan2026(start));
   h.send('unlock');
   const s = h.show.snapshot().schedule;
-  assert.equal(s.night?.targetEndMs, start + 232 * MIN);
+  assert.equal(s.night?.targetEndMs, start + 240 * MIN);
   assert.ok(Math.abs(s.gameDriftSec! - (s.night!.steeredEndMs - s.night!.targetEndMs) / 1000) <= 1, 'the Drift: the steered end against the target');
   assert.equal(s.night?.public.rounds[0]?.startMs, start, "round 1 starts at the plan's start");
   assert.deepEqual(s.night?.public.rounds.map((r) => r.number), KINDS_2026.map((_, i) => i + 1));
@@ -242,8 +242,24 @@ test('never the Desgraciat, the Especial or a Throw: their songs and minutes are
   const thrown = nightWalk({ ...special, breaks: [{ plannedSec: 600, throw: true }, null] });
   assert.equal(steerToTarget(thrown, thrown.endMs - 10 * MIN), 0, 'nothing left to steer');
   // The Phases late and final never take the steer (pace.ts slotSec).
-  assert.equal(slotSec({ pace: 14, phase: 'late', nudge: 0.8 }), slotSec({ pace: 14, phase: 'late' }));
-  assert.equal(slotSec({ pace: 14, phase: 'early', nudge: 0.8 }), 14 * 0.8);
+  assert.equal(slotSec({ pace: 14, phase: 'late', nudge: 0.7 }), slotSec({ pace: 14, phase: 'late' }));
+  assert.equal(slotSec({ pace: 14, phase: 'early', nudge: 0.7 }), 14 * 0.7);
+});
+
+test("Auto's fastest (70%, D672): a repeat's 9.8 s still has its Spin, the song on its own and a phrase to land on", () => {
+  const [least] = PACE.nudgeLimits;
+  assert.equal(least, 0.7);
+  for (const pace of [PACE.defaultSec, firstPlaySec(PACE.defaultSec)]) {
+    const { slot, dTarget } = spinWindow({ pace, phase: 'early', nudge: least });
+    assert.ok(dTarget > PACE.spinLimits[0] + 1 && slot - dTarget >= 2 * PACE.minSoloSec, `${slot.toFixed(1)} s: a ${dTarget.toFixed(1)} s Spin, ${(slot - dTarget).toFixed(1)} s on its own`);
+  }
+  // From the fastest song's 4 bars to a slow one's (3.0–11.4 s in 2026): always a boundary, never a landing mid-phrase.
+  for (const phrase of [3, 5, 6.5, 7.6, 8.5, 10, 11.4]) {
+    const grid = { phraseClass: (i: number) => (i % 2 ? 'phrase4' as const : 'phrase8' as const), downbeatsBetween: (from: number, to: number) => Array.from({ length: 12 }, (_, i) => ({ index: i + 1, ctxTime: (i + 1) * phrase })).filter((d) => d.ctxTime >= from && d.ctxTime <= to) };
+    const slot = PACE.defaultSec * least;
+    const at = alignedPress({ grid, idealLandAt: slot, slot, dTarget: slot / 2, earliestPress: PACE.minSoloSec, latestLand: 60, lookaheadSec: 0.08 });
+    assert.ok(at && at.pressAt >= PACE.minSoloSec && at.landAt >= PACE.phraseSlotRangeWide[0] * slot && at.landAt <= PACE.phraseSlotRangeWide[1] * slot, `4 bars of ${phrase} s: ${JSON.stringify(at)}`);
+  }
 });
 
 // ---- the Show
@@ -291,7 +307,7 @@ dataTest("a Break Auto steered says so while its end is Auto's (interval.steered
   const run = runNight(h, plan, { doorsSec: 20 * 60 }, { stopAfter: 1 }); // 20 minutes late: a shorter Break
   assert.equal(h.show.scene, 'interval');
   const i = h.show.snapshot().interval!;
-  assert.ok(i.steered && i.steered.sec < i.steered.plannedSec && i.steered.plannedSec === 180, JSON.stringify(i));
+  assert.ok(i.steered && i.steered.sec < i.steered.plannedSec && i.steered.plannedSec === 120, JSON.stringify(i));
   assert.equal(i.guideEndMs - i.sinceMs, 1000 * i.steered!.sec);
   const journal = [...run.journal];
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(journal), restoreJournal: journal, startSec: 0.5, epochMs: h.env.nowMs() - 500 });
@@ -335,7 +351,7 @@ dataTest('a restarted show learns the same from its journal', () => {
   for (const e of run.journal) fresh.observe(e);
   const learned = h.show.learned();
   assert.ok(learned.rounds === 3 && learned.songs > 100, JSON.stringify(learned));
-  assert.deepEqual(fresh.learned({ plannedSec: () => 180, isThrow: (n) => n === 6 }), learned);
+  assert.deepEqual(fresh.learned({ plannedSec: () => 120, isThrow: (n) => n === 6 }), learned);
   const nowMs = h.env.nowMs();
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(run.journal), restoreJournal: run.journal, startSec: 0.5, epochMs: nowMs - 500 });
   r.show.setPlan(plan);

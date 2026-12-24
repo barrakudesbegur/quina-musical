@@ -103,7 +103,7 @@ The import and the export use the `GamePlan` shape from `packages/ui/plan.ts`, c
     { "id": "restaurant-de-la-placa", "name": "Restaurant de la plaça", "logo": null },
     { "id": "barrakudes", "name": "Barrakudes", "logo": null }
   ],
-  "schedule": { "startAtMs": 1798306200000, "roundMinutes": 25, "intervalMinutes": 3 },
+  "schedule": { "startAtMs": 1798390800000, "roundMinutes": 17.5, "intervalMinutes": 2 },
   "cheatSheet": {
     "claimRules": [
       "Guanya el primer que canta. Si dos canten amb la mateixa cançó, es reparteixen el premi.",
@@ -136,8 +136,8 @@ Rules (every key is required, and an unknown key is an error, so a typo can't si
   - `logo`: `null`. Logos are added and cleaned up in Admin. Admin's own export also accepts a PNG data URL of up to 200 KB.
 - `schedule`:
   - `doorsAtMs` (optional): when the doors open and the cards go on sale, in epoch milliseconds, never after `startAtMs`. The phones' Horari starts with it ("Venda de cartrons"). Leave it out when not known.
-  - `startAtMs`: when the first round starts, in epoch milliseconds (the example is 26 Dec 2026, 18:30 in Begur), or `null`.
-  - `roundMinutes`: 1–240.
+  - `startAtMs`: when the first round starts, in epoch milliseconds (the example is 27 Dec 2026, 18:00 in Begur), or `null`.
+  - `roundMinutes`: 1–240, decimals too: the rounds' average length. The night ends at the start + the rounds × this + the Breaks; Admin's «Final previst» sets it from the end. Each round's own planned length and start come from it by what the round holds (`plannedTimes`, @quina/protocol): Quina 1's welcome and new songs take longer, the Desgraciat half (D672).
   - `intervalMinutes`: 0–120.
   - `throws` (optional): the planned Throws, `[{ "afterRound": 3, "minutes": 5 }]`, each after a round that isn't the last, once per round, 1–60 minutes on top of that break. Leave it out when there are none.
 - `cheatSheet`: `claimRules` and `specialRoundRules`, each a list of up to 30 non-empty sentences in Catalan.

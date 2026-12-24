@@ -6,7 +6,7 @@
 //   npx ts-node src/pool-report.ts --sizes 60,70,80,90 --sold 250       hypothetical pools of those sizes
 //
 // Options: --runs N (simulated rounds, default 2000); --plan <file> (a Game plan JSON, e.g. Admin's export: adds a
-// whole-night estimate from its rounds, Intervals and Throws). Minutes use the Pace (22 s a song in round 1, 14 s after)
+// whole-night estimate from its rounds, Intervals and Throws). Minutes use the Pace (18 s a song's first play, 14 s after)
 // plus the Checks (report.ts DEFAULT_TIMING).
 import { readFileSync } from 'fs';
 import { generateCardsJson } from './generate-cards-json';
@@ -41,7 +41,7 @@ function nightFrom(file: string | null): NightShape | null {
   if (!kinds.length) throw new Error(`--plan: ${file} has no rounds`);
   // A planned Throw's break replaces the Interval after its round; one after the last round isn't between rounds.
   const throwBreaks = (plan.schedule?.throws ?? []).filter((b) => (b.afterRound ?? 0) >= 1 && (b.afterRound ?? 0) < kinds.length).map((b) => b.minutes ?? 0);
-  return { kinds, intervalMinutes: plan.schedule?.intervalMinutes ?? 3, throwBreaks };
+  return { kinds, intervalMinutes: plan.schedule?.intervalMinutes ?? 2, throwBreaks };
 }
 const night = nightFrom(opt('plan'));
 

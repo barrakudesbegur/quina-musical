@@ -1,21 +1,28 @@
 <!-- The Schedule: when the doors open and the cards go on sale (D150, D152: the phones' Horari starts with it; never
-     after the start), when the first round starts (this device's local time), how long rounds and Intervals should
-     last, and the planned Throws (D136, about 5 minutes on top of the Interval after some rounds; docs/event.md), which
+     after the start), when the first round starts (this device's local time), when the last one should end (which sets
+     the rounds' average length, `roundMinutes`), how long Intervals should last, and the planned Throws (D136, about 5 minutes on top of the Interval after some rounds; docs/event.md), which
      the show's expected end and the Interval's countdown allow for. -->
 <script lang="ts">
   import { formatClock } from '../../../packages/rules/time.ts';
   import type { PlanSession } from '../state/plan-session.svelte.ts';
   import { errorsAt } from '../logic/plan-check.ts';
-  import { doorsAfterStart, fromNightInput, plannedEndMs, throwSlots, toNightInput, withThrow, withoutThrow } from '../logic/plan-edit.ts';
+  import { doorsAfterStart, fromNightInput, plannedEndMs, plannedTimes, roundMinutesForEnd, throwSlots, toNightInput, withThrow, withoutThrow } from '../logic/plan-edit.ts';
   import { roundAt } from '../../../packages/ui/plan.ts';
   import { S } from '../strings.ts';
 
   let { session }: { session: PlanSession } = $props();
   const schedule = $derived(session.draft.schedule);
-  const end = $derived(session.check.ok ? plannedEndMs(session.check.plan) : null);
+  const end = $derived(plannedEndMs(session.draft));
+  /** Each round's planned start, while the plan checks. */
+  const times = $derived(session.check.ok ? plannedTimes(session.check.plan) : null);
   const doorsLate = $derived(doorsAfterStart(schedule));
-  /** The plan check's errors, but the doors' own one only once: the field says it in Catalan. */
-  const errors = $derived(errorsAt(session.errors, 'plan.schedule').filter((e) => !(doorsLate && e.startsWith('plan.schedule.doorsAtMs:'))));
+  /** An end with no room for the rounds: their average would be under a minute. */
+  const endTooEarly = $derived(schedule.startAtMs !== null && schedule.roundMinutes < 1);
+  /** The plan check's errors, but the two the fields say in Catalan. */
+  const errors = $derived(
+    errorsAt(session.errors, 'plan.schedule').filter((e) => !(doorsLate && e.startsWith('plan.schedule.doorsAtMs:')) && !(endTooEarly && e.startsWith('plan.schedule.roundMinutes:'))),
+  );
+  const average = $derived(Number.isFinite(schedule.roundMinutes) ? Math.round(100 * schedule.roundMinutes) / 100 : '');
   const throws = $derived(schedule.throws ?? []);
   const slots = $derived(throwSlots(session.draft));
   /** A Throw's round, which the schedule keeps by its number in the plan. */
@@ -28,6 +35,12 @@
     const ms = fromNightInput(value);
     if (ms === null) delete session.draft.schedule.doorsAtMs;
     else session.draft.schedule.doorsAtMs = ms;
+  }
+  /** The end sets the rounds' average; the plan's check says when it's out of range. */
+  function setEnd(value: string): void {
+    const ms = fromNightInput(value);
+    const minutes = ms === null ? null : roundMinutesForEnd(session.draft, ms);
+    if (minutes !== null) session.draft.schedule.roundMinutes = minutes;
   }
   function addThrow(): void {
     if (addable === null) return;
@@ -70,12 +83,29 @@
       {/if}
     </div>
     <label class="field">
-      <span class="field__label">{S.schedule.roundMinutes}</span>
-      <input type="number" min="1" max="240" step="1" bind:value={session.draft.schedule.roundMinutes} />
-    </label>
-    <label class="field">
       <span class="field__label">{S.schedule.intervalMinutes}</span>
       <input type="number" min="0" max="120" step="1" bind:value={session.draft.schedule.intervalMinutes} />
+    </label>
+    {#if schedule.startAtMs !== null}
+      <div class="field">
+        <label class="field__label" for="schedule-end">{S.schedule.plannedEnd}</label>
+        <input
+          id="schedule-end"
+          type="datetime-local"
+          value={toNightInput(end)}
+          min={toNightInput(schedule.startAtMs)}
+          aria-invalid={endTooEarly}
+          aria-describedby={endTooEarly ? 'schedule-end-early' : 'schedule-end-help'}
+          onchange={(e) => setEnd(e.currentTarget.value)}
+        />
+        {#if endTooEarly}<p class="notice notice--error" id="schedule-end-early">{S.schedule.endTooEarly}</p>
+        {:else}<p class="panel__help" id="schedule-end-help">{S.schedule.plannedEndHelp}</p>{/if}
+      </div>
+    {/if}
+    <label class="field">
+      <span class="field__label">{S.schedule.roundMinutes}</span>
+      <!-- To two decimals here only: the plan keeps the exact average, so the end stays on the minute picked. -->
+      <input type="number" min="1" max="240" step="any" value={average} onchange={(e) => (session.draft.schedule.roundMinutes = e.currentTarget.valueAsNumber)} />
     </label>
   </div>
   <fieldset class="schedule__throws" data-testid="schedule-throws">
@@ -110,8 +140,18 @@
       </div>
     {/if}
   </fieldset>
-  <!-- No line while the plan doesn't check with a start set: the errors say why there's no planned end. -->
-  <p class="panel__help" aria-live="polite">{end !== null ? S.schedule.plannedEnd(formatClock(end)) : schedule.startAtMs === null ? S.schedule.noStart : ''}</p>
+  {#if schedule.startAtMs === null}
+    <p class="panel__help">{S.schedule.noStart}</p>
+  {:else if times}
+    <div class="schedule__times-list" data-testid="schedule-rounds">
+      <p class="field__label" id="schedule-rounds-title">{S.schedule.times}</p>
+      <ol aria-labelledby="schedule-rounds-title">
+        {#each session.draft.rounds as round (round.number)}
+          <li><span>{roundName(round.number)}</span> <span>{formatClock(times.starts.get(round.number) ?? times.endMs)}</span></li>
+        {/each}
+      </ol>
+    </div>
+  {/if}
   <ul class="error-list">
     {#each errors as error, i (i)}<li>{error}</li>{/each}
   </ul>
@@ -150,6 +190,23 @@
   }
   .schedule__throw input {
     width: 5rem;
+  }
+  .schedule__times-list ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .schedule__times-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .schedule__times-list li span:last-child {
+    white-space: nowrap;
   }
   }
 </style>

@@ -45,8 +45,8 @@ test('auto-advance presses so landing to landing is one slot', () => {
   assert.ok(autoPressAt({ landedAt: 100, pace: 6, phase: 'early' }) >= 102);
 });
 
-test('Drift nudges stay within ±20%, only early/mid, only in Auto (never a Pace picked by hand)', () => {
-  assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'early', cards: 0 }), 0.8);
+test('Drift nudges stay between 70% and 120%, only early/mid, only in Auto (never a Pace picked by hand)', () => {
+  assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'early', cards: 0 }), 0.7);
   assert.equal(driftNudge({ driftSec: -600, position: 10, pace: 14, phase: 'mid', cards: 0 }), 1.2);
   assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'late', cards: 0 }), 1);
   assert.equal(driftNudge({ driftSec: 600, position: 10, pace: 14, phase: 'early', auto: false, cards: 0 }), 1);

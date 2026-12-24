@@ -316,11 +316,11 @@ dataTest("the doors' flag counts round 1's first plays as the later rounds' do (
   };
   const est = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: null, pool: '1', cards: 0 } });
   assert.deepEqual(h.show.snapshot().schedule, { roundEndMs: est.roundEndMs, gameEndMs: est.gameEndMs, roundDriftSec: 0, gameDriftSec: null, night: null });
-  // Before the night nothing has played: each of round 1's songs is a first play, 22 s instead of 14 at the default Pace
+  // Before the night nothing has played: each of round 1's songs is a first play, 18 s instead of 14 at the default Pace
   // (each as the engine lands it).
   const asBefore = scheduleEstimate({ ...args, round: { number: 1, kind: 'normal', targetEndMs: 0, songs: null, firstPlays: 0, pool: '1', cards: 0 } });
   const gaps = gapsOf('normal', { pace: 14, auto: true, cards: 0 });
-  assert.equal(Math.round(est.roundEndMs - asBefore.roundEndMs), Math.round(SCHEDULE.bingoAtSong * (22 * gaps.firstPlay - 14 * gaps.repeat) * 1000), 'the flag: 46 first plays');
+  assert.equal(Math.round(est.roundEndMs - asBefore.roundEndMs), Math.round(SCHEDULE.bingoAtSong * (18 * gaps.firstPlay - 14 * gaps.repeat) * 1000), 'the flag: 46 first plays');
   assert.ok(est.gameEndMs > asBefore.gameEndMs, 'the moon: later too, the later rounds having fewer new songs left');
 });
 
@@ -346,6 +346,6 @@ dataTest("in a Break the coming round's flag counts its first plays: within seco
   const targetSec = (h.show.round.targetEndMs - h.show.round.startedAtMs) / 1000;
   const firstPlays = h.show.firstPlaysIn(0, SCHEDULE.bingoAtSong - 1);
   assert.ok(firstPlays > 30, `round 2 is mostly new songs: ${firstPlays}`);
-  // One first play is about 7 s more: the estimate is within one of the Queue's exact count (it was 6 minutes early without them).
+  // One first play is about 4 s more: the estimate is within one of the Queue's exact count (it was 6 minutes early without them).
   assert.ok(Math.abs(expectedSec - targetSec) <= 8, `the Break's estimate ${expectedSec.toFixed(0)} s, the round's target ${targetSec.toFixed(0)} s`);
 });

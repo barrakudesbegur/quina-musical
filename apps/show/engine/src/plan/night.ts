@@ -361,7 +361,7 @@ export interface NightWalk {
   nextBreakSec: number | null;
 }
 
-/** The Pace's factor for a steer (1 − 20% … 1 + 20%: PACE.nudgeLimits). */
+/** The Pace's factor for a steer (1 − 30% … 1 + 20%: PACE.nudgeLimits). */
 export function steerFactor(u: number): number {
   const [lo, hi] = PACE.nudgeLimits;
   return u >= 0 ? 1 - u * (1 - lo) : 1 - u * (hi - 1);

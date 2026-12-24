@@ -1,4 +1,4 @@
-// A song's first play in the Game (D174, D175): a slot of the Pace × 22/14 on its best hook, whatever the round; a repeat
+// A song's first play in the Game (D174, D672): a slot of the Pace × 18/14 on its best hook, whatever the round; a repeat
 // gets the Pace. The journal's replay keeps the songs counted in earlier rounds (`playedBefore`), and the Schedule counts
 // first plays: exactly in the round under way, by the share of the pool still unplayed in later rounds.
 import test from 'node:test';
@@ -11,18 +11,18 @@ import { PACE_DEFAULT_SEC, extendJournal, firstPlaySec, foldPlayed, replayJourna
 
 const journalOf = (log: readonly { type: string }[]) => log.flatMap((e) => (e.type === 'journal' ? [(e as unknown as { entry: JournalEntry }).entry] : []));
 
-test('a first play is the Pace × 22/14, one constant: the default Pace 14 s gives 22 s', () => {
-  assert.deepEqual(PACE_DEFAULT_SEC, { firstPlay: 22, repeat: 14 });
+test('a first play is the Pace × 18/14, one constant: the default Pace 14 s gives 18 s', () => {
+  assert.deepEqual(PACE_DEFAULT_SEC, { firstPlay: 18, repeat: 14 });
   assert.equal(PACE.defaultSec, 14);
-  assert.equal(firstPlaySec(14), 22);
-  assert.ok(Math.abs(firstPlaySec(11) - 11 * (22 / 14)) < 1e-12, 'a faster Pace scales both');
-  assert.equal(FIRST_PLAY_FACTOR, 22 / 14);
+  assert.equal(firstPlaySec(14), 18);
+  assert.ok(Math.abs(firstPlaySec(11) - 11 * (18 / 14)) < 1e-12, 'a faster Pace scales both');
+  assert.equal(FIRST_PLAY_FACTOR, 18 / 14);
   const flat = { repeat: 1, firstPlay: 1 };
   assert.equal(slotsSec({ pace: 14, songs: 10, firstPlays: 0, gaps: flat }), 140);
-  assert.ok(Math.abs(slotsSec({ pace: 14, songs: 10, firstPlays: 7, gaps: flat }) - (7 * 22 + 3 * 14)) < 1e-9);
+  assert.ok(Math.abs(slotsSec({ pace: 14, songs: 10, firstPlays: 7, gaps: flat }) - (7 * 18 + 3 * 14)) < 1e-9);
   assert.equal(slotsSec({ pace: 14, songs: 3, firstPlays: 9, gaps: flat }), slotsSec({ pace: 14, songs: 3, firstPlays: 3, gaps: flat }), 'never more first plays than songs');
   // As the engine lands them (Q40): each slot × its measured gap.
-  assert.ok(Math.abs(slotsSec({ pace: 14, songs: 10, firstPlays: 7, gaps: { repeat: 1.1, firstPlay: 1.2 } }) - (7 * 22 * 1.2 + 3 * 14 * 1.1)) < 1e-9);
+  assert.ok(Math.abs(slotsSec({ pace: 14, songs: 10, firstPlays: 7, gaps: { repeat: 1.1, firstPlay: 1.2 } }) - (7 * 18 * 1.2 + 3 * 14 * 1.1)) < 1e-9);
 });
 
 test('foldPlayed: the round in progress joins as the next one starts, each song once, in order; the same round again replaces it', () => {
@@ -52,8 +52,8 @@ dataTest("round 2 knows round 1's songs: repeats at the Pace, first plays longer
   for (let k = 1; k <= 9; k++) h.until(() => h.show.position === k && h.show.status === 'playing', 80);
   const snap = h.show.snapshot();
   assert.equal(snap.current?.firstPlay, true, 'song 10 is new');
-  assert.equal(snap.pace.firstPlaySec, 22);
-  assert.ok(Math.abs(snap.pace.slotSec - 22 * h.show.nudge) < 0.01, `the slot is the song playing's (${snap.pace.slotSec} s, nudge ${h.show.nudge})`);
+  assert.equal(snap.pace.firstPlaySec, 18);
+  assert.ok(Math.abs(snap.pace.slotSec - 18 * h.show.nudge) < 0.01, `the slot is the song playing's (${snap.pace.slotSec} s, nudge ${h.show.nudge})`);
   const repeats = h.show.history.filter((l) => round1.includes(l.songId));
   const firsts = h.show.history.filter((l) => !round1.includes(l.songId));
   assert.equal(repeats.length, 6);
@@ -99,7 +99,7 @@ dataTest("the round's target counts its exact first plays, so a round of new son
   const target = (h.show.round.targetEndMs - h.show.round.startedAtMs) / 1000;
   assert.ok(Math.abs(target - roundLengthSec({ pace: 14, auto: true, firstPlays, cards: 0 })) < 1e-6, `target ${target.toFixed(1)} s`);
   const gaps = gapsOf('normal', { pace: 14, auto: true, cards: 0 });
-  assert.ok(Math.abs(target - (roundLengthSec({ pace: 14, auto: true, cards: 0 }) + firstPlays * (22 * gaps.firstPlay - 14 * gaps.repeat))) < 1e-6, 'each first play adds its longer slot, as the engine lands it');
+  assert.ok(Math.abs(target - (roundLengthSec({ pace: 14, auto: true, cards: 0 }) + firstPlays * (18 * gaps.firstPlay - 14 * gaps.repeat))) < 1e-6, 'each first play adds its longer slot, as the engine lands it');
   assert.ok(Math.abs(h.show.schedule().roundDriftSec) < 1, `Drift ${h.show.schedule().roundDriftSec.toFixed(2)} s at the start`);
   // The pool's songs nobody will have played by this round's end, for the later rounds' first plays.
   assert.deepEqual(h.show.poolsLeft(), { 1: { songs: songs.length, unplayed: songs.length - songsExpected } }, 'the test songs are all pool 1');

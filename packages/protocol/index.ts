@@ -22,6 +22,7 @@ export * from './line-watch.ts';
 export * from './ordering-config.ts';
 export * from './card-prices.ts';
 export * from './out-of-play.ts';
+export * from './planned-times.ts';
 export * from './site-version.ts';
 export * from './activity.ts';
 export * from './phone.ts';

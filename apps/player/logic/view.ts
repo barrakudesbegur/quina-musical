@@ -3,7 +3,7 @@
 import { cardFace, type Catalog, type CatalogCard } from '../../../packages/ui/data/catalog.ts';
 import { financialSponsors } from '../../../packages/ui/edition-thanks.ts';
 import { cardTypeLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
-import { breakMinutes, checkGamePlan, publicPlan, roundCardType, roundTitle, splitBundle, type Prize, type PublicPlan, type SchedulePlan, type Sponsor } from '../../../packages/ui/plan.ts';
+import { checkGamePlan, publicPlan, roundCardType, roundTitle, splitBundle, type Prize, type PublicPlan, type Sponsor } from '../../../packages/ui/plan.ts';
 import { cardMarks, cardsForRound, type CardMarks, type PlayerCard } from '../../../packages/rules/marks.ts';
 import { standOf, type CardStand } from './desgraciat.ts';
 import { remainingSongs } from './remaining.ts';
@@ -287,20 +287,6 @@ export function prizeRounds(plan: PublicPlan | null, state: PublicState | null, 
       const lines = kind === 'desgraciat' ? [line('standing')] : [line('line'), line('bingo')];
       return { number, kind, state: roundState, lockedUntil, lines, financialSponsors: planned?.revealed ? financialSponsors(plan, number) : [] };
     });
-}
-
-/** What the schedule views need of a plan (public or whole). */
-type ScheduleOf = { rounds: readonly { number: number }[]; schedule: SchedulePlan };
-
-/**
- * Each planned round's rough start time from the schedule, or null when the schedule has no start: each round before
- * it, and each break before it (an Interval, or a planned Throw's break in its place: packages/ui/plan.ts breakMinutes).
- */
-export function plannedStarts(plan: ScheduleOf | null): Map<number, number> | null {
-  if (!plan?.schedule.startAtMs) return null;
-  const { startAtMs, roundMinutes } = plan.schedule;
-  const breaks = (i: number) => plan.rounds.slice(0, i).reduce((sum, r) => sum + breakMinutes(plan.schedule, r.number), 0);
-  return new Map(plan.rounds.map((r, i) => [r.number, startAtMs + (i * roundMinutes + breaks(i)) * 60_000] as const));
 }
 
 /** The prize a Celebration celebrates (the projector's; phones have no Celebration screen, D315: the Check's ribbon

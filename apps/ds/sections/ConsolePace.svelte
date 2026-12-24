@@ -37,7 +37,7 @@
     { caption: 'the Especial in Auto: the lock (never steered), the handle on the walker, its own 17 s', model: stub('nightEspecial') },
     { caption: 'the Especial by hand on the turtle: the walker ringed under the mark', model: stub('nightEspecialHand') },
     { caption: 'without the night’s target (no planned start): Auto reads the round’s own nudge, «↑ 5%»', model: stub('play') },
-    { caption: 'a Pace by hand off every step (an older laptop’s 16 s): the handle between the walker and the rabbit; ‹ › go to the next step either way', model: stub('play', pace({ sec: 16, firstPlaySec: 25.14, auto: false, nudge: 1, slotSec: 16 })) },
+    { caption: 'a Pace by hand off every step (an older laptop’s 16 s): the handle between the walker and the rabbit; ‹ › go to the next step either way', model: stub('play', pace({ sec: 16, firstPlaySec: 20.57, auto: false, nudge: 1, slotSec: 16 })) },
   ];
 
   // The generic StopSlider: four drawn stops, a sub-step between each two, the mark and its ring.

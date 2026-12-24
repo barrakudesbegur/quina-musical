@@ -5448,7 +5448,7 @@ export class Show {
     return !this.played.has(songId);
   }
 
-  /** The Pace for the song playing's slot: a first play's is the Pace × 22/14 (firstPlaySec). */
+  /** The Pace for the song playing's slot: a first play's is the Pace × 18/14 (firstPlaySec). */
   songPace(): number {
     const cur = this.current;
     return cur && this.isFirstPlay(cur.songId) ? firstPlaySec(this.game.pace) : this.game.pace;

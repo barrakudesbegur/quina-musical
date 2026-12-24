@@ -47,7 +47,7 @@ This page explains the event: what happens on the night, who does what, and how 
 - **The date:** every year around 27 December. This year it's **Sunday 27 December 2026**.
 - **Times:**
   - The plan for 2026 (D192): card sales from 17:00, the start at 18:00, the end about 22:00.
-  - The rounds last until about 22:00, then a DJ set closes the night.
+  - The rounds last until about 22:00. There's no DJ set after them this year: music plays while everyone takes down (D137).
   - 2025: the Game started at 18:13, the first song landed at 18:19, and the last round ended at 21:55; the DJ played until 23:00.
   - 2024: the start slipped to 18:30 because the lights failed, and the rounds ended at 22:00.
 - **The venue:** a large pop-up tent on a town square (2025: Plaça Esteva i Cruañas).
@@ -182,7 +182,7 @@ This page explains the event: what happens on the night, who does what, and how 
    - **The drum:** a reel of album covers spins on the screen and stops on the next song exactly as its hook hits. That moment is the **landing**, and from then the song counts.
    - **The music:** it's mixed like a real DJ set. Transitions are quick and light early in a round, and grow bigger and more suspenseful as a win gets closer.
    - **The pace:**
-     - a song plays longer the first time it's heard in the night (about 22 s), from its main hook, whatever the round, and shorter after that (about 14 s);
+     - a song plays longer the first time it's heard in the night (about 18 s), from its main hook, whatever the round, and shorter after that (about 14 s);
      - by default the songs advance by themselves, and the presenters can take over at any time;
      - near the end of a round the presenters advance by hand.
 4. **The Line:** the first card with a complete line of 4 wins the Line prize. There's only one Line per round. The round goes on.
