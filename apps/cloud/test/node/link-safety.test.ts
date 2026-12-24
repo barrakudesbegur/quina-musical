@@ -6,12 +6,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { WebSocketServer, type WebSocket as ServerSocket } from 'ws';
 import { PROTOCOL_VERSION, reconnectDelayMs } from '@quina/protocol';
 import { CloudLink, FLOOD_MIN_ATTEMPT } from '../../laptop/link.ts';
 import { JournalCopy } from '../../laptop/journal-copy.ts';
 import { FLOOD_CLOSE, TRY_AGAIN_CLOSE } from '../../src/domain/close-codes.ts';
+import { LINK_ATTEMPT_HEADER, readLinkAttempt } from '../../src/link-protocol.ts';
 import { LOCAL_PLAN_FILE } from '../../../show/relay/plan.ts';
 import { fakeRelay } from '../../loadtest/fake-relay.ts';
 import { freePort } from '../../loadtest/dev-server.ts';
@@ -45,12 +47,14 @@ async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }, { clos
   let toClose = closeHellos;
   const port = await freePort();
   const received: Message[] = [];
+  const attempts: ReturnType<typeof readLinkAttempt>[] = [];
   const sockets = new Set<ServerSocket>();
   const wss = new WebSocketServer({ noServer: true });
   const server = http.createServer((_req, res) => void res.writeHead(404).end());
   const send = (ws: ServerSocket, message: object) => ws.send(JSON.stringify({ v, nowMs: Date.now(), ...message }));
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/ws/show') return socket.destroy();
+    attempts.push(readLinkAttempt(String(req.headers[LINK_ATTEMPT_HEADER])));
     wss.handleUpgrade(req, socket, head, (ws) => {
       sockets.add(ws);
       ws.on('close', () => sockets.delete(ws));
@@ -77,6 +81,7 @@ async function fakeCloud(cloudPlan: { plan: unknown; savedAtMs: number }, { clos
   return {
     url: `ws://127.0.0.1:${port}/ws/show`,
     received,
+    attempts,
     of: (type: string) => received.filter((m) => m.type === type),
     send: (message: object) => sockets.forEach((ws) => send(ws, message)),
     drop: () => sockets.forEach((ws) => ws.terminate()),
@@ -269,6 +274,78 @@ test("a socket the cloud cuts for flooding (FLOOD_CLOSE) waits at least attempt 
     assert.equal(link.status().cloud, 'online');
   } finally {
     link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});
+
+/** A line to the cloud that can die without a goodbye, as a phone's hotspot out of range: from `die()` on nothing passes on
+ * the connections it has or gets, and none is closed; `back()` lets new ones through (the dead ones stay dead). */
+async function mortalLine(cloudUrl: string) {
+  const target = new URL(cloudUrl.replace(/^ws/, 'http'));
+  let dead = false;
+  const sockets = new Set<net.Socket>();
+  const server = net.createServer((near) => {
+    sockets.add(near);
+    near.on('error', () => {});
+    if (dead) return void near.pause(); // accepted by this side's kernel, and no answer ever comes
+    const far = net.connect(Number(target.port), target.hostname);
+    sockets.add(far);
+    far.on('error', () => {});
+    near.pipe(far);
+    far.pipe(near);
+  });
+  const port = await freePort();
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+  return {
+    url: `ws://127.0.0.1:${port}/ws/show`,
+    die: () => {
+      dead = true;
+      for (const socket of sockets) {
+        socket.unpipe();
+        socket.pause();
+      }
+    },
+    back: () => void (dead = false),
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+test('a line that dies without a goodbye, and dies again while the link reconnects: the link gives up on both and is back once the line is', async () => {
+  const dataDir = tempDir('quina-link-dead-line-');
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud({ plan: null, savedAtMs: 0 });
+  const line = await mortalLine(cloud.url);
+  const lines: string[] = [];
+  const link = new CloudLink({
+    relayUrl: relay.url, cloudUrl: line.url, cloudHeaders: {}, dataDir, clientId: 'laptop-test', log: (l) => lines.push(l),
+    random: () => 0, reconnectFirstMs: 50, reconnectCapMs: 50, phonesEveryMs: 60_000, handshakeTimeoutMs: 400, pingEveryMs: 300, pongTimeoutMs: 300,
+  });
+  try {
+    link.start();
+    await until('the link online', () => cloud.of('link.hello').length === 1);
+    // Quiet but alive: a cloud that only answers pings is never given up on.
+    await wait(3_500);
+    assert.equal(link.status().cloud, 'online');
+    assert.equal(cloud.of('link.hello').length, 1, 'the one connection held');
+
+    line.die();
+    await until('the dead connection given up', () => lines.some((l) => l.includes('cloud: no answer for')));
+    // The next one connects to a line that takes it and never answers: before, this waited for ever.
+    await until('two tries that got no answer', () => lines.filter((l) => l.includes('cloud: closed (1006')).length >= 3);
+    line.back();
+    await until('the link back', () => cloud.of('link.hello').length === 2);
+    assert.equal(link.status().cloud, 'online');
+    // The tries that never got through are counted: the cloud can tell one that arrives late from a new laptop.
+    const [before, after] = cloud.attempts;
+    assert.ok(before && after && after.run === before.run && after.n >= before.n + 3, JSON.stringify(cloud.attempts));
+  } finally {
+    link.stop();
+    await line.close();
     await relay.close();
     await cloud.close();
   }

@@ -1,6 +1,6 @@
 // The relay's WebSocket for a page: the Transport (net/bus.ts) a browser connects its Bus through. Kept apart from
 // bus.ts, which the engine's core imports and which touches no browser global (runtime/, D348).
-import { FLOOD_CLOSE } from '@quina/protocol';
+import { FLOOD_CLOSE, LineWatch, PROTOCOL_VERSION, type LineTimes } from '@quina/protocol';
 import type { Transport, TransportHandlers } from './bus.ts';
 
 /** The relay's WebSocket on this page's host (`/ws`). */
@@ -68,15 +68,24 @@ export class Backoff {
   }
 }
 
-/** A WebSocket that reconnects with backoff (`RECONNECT`: the relay's on the LAN unless told otherwise). */
+/** What the relay and the cloud always answer, to that socket alone. */
+function clockPing(): string {
+  const sentMs = Date.now();
+  return JSON.stringify({ v: PROTOCOL_VERSION, type: 'clock.ping', id: sentMs, sentMs });
+}
+
+/** A WebSocket that reconnects with backoff (`RECONNECT`: the relay's on the LAN unless told otherwise), also, with
+ *  `lineTimes`, from a line that died without a goodbye (protocol line-watch.ts). */
 export class WebSocketTransport implements Transport {
   readonly url: string;
   readonly reconnect: ReconnectPolicy;
+  readonly lineTimes: LineTimes | null;
   socket: WebSocket | null = null;
 
-  constructor(url = relayUrl(), reconnect: ReconnectPolicy = RECONNECT.lan) {
+  constructor(url = relayUrl(), reconnect: ReconnectPolicy = RECONNECT.lan, lineTimes: LineTimes | null = null) {
     this.url = url;
     this.reconnect = reconnect;
+    this.lineTimes = lineTimes;
   }
 
   get connected(): boolean {
@@ -85,18 +94,47 @@ export class WebSocketTransport implements Transport {
 
   connect(handlers: TransportHandlers): void {
     const backoff = new Backoff(this.reconnect);
+    /** Something has come on some connection: the other end speaks to this page. */
+    let spoken = false;
     const open = () => {
       const socket = new WebSocket(this.url);
       this.socket = socket;
+      /** Once per socket: the browser's word that it closed, or the watch's that its line is dead. */
+      const over = (code?: number) => {
+        if (this.socket !== socket) return;
+        this.socket = null;
+        line?.stop();
+        handlers.close();
+        setTimeout(open, backoff.closed(Date.now(), code));
+      };
+      const line = this.lineTimes && new LineWatch({
+        times: this.lineTimes,
+        timers: { set: (run, ms) => setTimeout(run, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) },
+        random: Math.random,
+        hidden: () => typeof document !== 'undefined' && document.hidden,
+        ask: () => this.send(clockPing()),
+        // Its own close would only come once the browser has waited for the other end's goodbye.
+        dead: () => {
+          over();
+          socket.close();
+        },
+      });
+      line?.opening();
       socket.addEventListener('open', () => {
+        if (this.socket !== socket) return;
+        // It speaks at once, except the relay to a device that isn't paired: there, nothing to watch until it does.
+        if (spoken) line?.opening();
+        else line?.stop();
         backoff.opened(Date.now());
         handlers.open();
       });
-      socket.addEventListener('message', (event: MessageEvent<unknown>) => handlers.message(String(event.data)));
-      socket.addEventListener('close', (event: CloseEvent) => {
-        handlers.close();
-        setTimeout(open, backoff.closed(Date.now(), event.code));
+      socket.addEventListener('message', (event: MessageEvent<unknown>) => {
+        if (this.socket !== socket) return;
+        spoken = true;
+        line?.heard();
+        handlers.message(String(event.data));
       });
+      socket.addEventListener('close', (event: CloseEvent) => over(event.code));
       socket.addEventListener('error', () => socket.close());
     };
     open();

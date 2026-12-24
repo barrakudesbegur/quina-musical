@@ -59,3 +59,27 @@ test('a malformed show state and a malformed console command leave the relay up,
     await relay.stop();
   }
 });
+
+test("a console back after its line died: a press its old socket still held never reaches the show, and it's listed once", async () => {
+  const relay = await startRelay([]);
+  try {
+    const show = await peer(relay.ws, 'show', 'show-1');
+    const old = await peer(relay.ws, 'tablet', 'Tauleta-ab12');
+    const other = await peer(relay.ws, 'tablet', 'Mobil-cd34');
+    const back = await peer(relay.ws, 'tablet', 'Tauleta-ab12');
+    await back.hears((m) => m.type === 'relay.mode', 'the answer to its hello');
+    const lists = () => show.heard.filter((m) => m.type === 'relay.clients') as unknown as { clients: { clientId: string }[] }[];
+    assert.equal(lists().at(-1)!.clients.filter((c) => c.clientId === 'Tauleta-ab12').length, 1);
+    const before = lists().length;
+    old.send(cmd('next', 'late'));
+    old.close(); // the relay tells the others once it has read all the old socket held
+    await show.hears(() => lists().length > before, 'the old socket gone');
+    other.send(cmd('next', 'another-console'));
+    back.send(cmd('next', 'now'));
+    for (const reqId of ['another-console', 'now']) await show.hears((m) => m.type === 'cmd' && m.reqId === reqId, `the press ${reqId}`);
+    assert.ok(!show.heard.some((m) => m.reqId === 'late'));
+    for (const p of [show, other, back]) p.close();
+  } finally {
+    await relay.stop();
+  }
+});

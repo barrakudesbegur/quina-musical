@@ -29,6 +29,7 @@
 // With a `home`, it also uploads the laptop's activity log (`<home>/activity/`, activity-upload.ts), after the journal and
 // never in its way, and writes its own rows there (src 'link': cloud.connected, cloud.dropped, upload.lagged and
 // upload.caughtUp; tools/activity/README.md).
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -37,7 +38,7 @@ import { LINK } from '../src/config.ts';
 import { SpotifyLink } from './spotify.ts';
 import { shouldForward } from '../src/domain/consoles.ts';
 import { FLOOD_CLOSE, reconnectDelayMs } from '@quina/protocol';
-import { CLOSE, isCloudMessage, readScreensMessage, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkMessage, type LinkPlan } from '../src/link-protocol.ts';
+import { CLOSE, isCloudMessage, LINK_ATTEMPT_HEADER, readScreensMessage, type CloudMessage, type ForwardableEvent, type LinkEvent, type LinkMessage, type LinkPlan } from '../src/link-protocol.ts';
 import { CLOUD_PLAN_FILE, LOCAL_PLAN_FILE, readStoredPlan, type StoredPlan } from '../../show/relay/plan.ts';
 
 /** Where a laptop's plan save the cloud didn't take goes (D631): local-plan.dropped-2026-12-18T17-50-30-123Z.json. */
@@ -64,6 +65,10 @@ export interface LinkOptions {
   /** Reconnect backoff to the cloud (tests shorten it). */
   reconnectFirstMs?: number;
   reconnectCapMs?: number;
+  /** How long a dead line to the cloud is believed (LINK.handshakeTimeoutMs, pingEveryMs, pongTimeoutMs; tests shorten them). */
+  handshakeTimeoutMs?: number;
+  pingEveryMs?: number;
+  pongTimeoutMs?: number;
   /** How often the phones on the feed are read (GET /api/stats) while online, for the consoles' Mòbils chip. */
   phonesEveryMs?: number;
   /** How often the plan's images are fetched again while one is still missing and the cloud is online. */
@@ -116,7 +121,13 @@ export class CloudLink {
   private cloud: WebSocket | null = null;
   private cloudState: LinkStatus['cloud'] = 'offline';
   private cloudAttempt = 0;
+  /** This link's connections to the cloud, counted, so that one it gave up on can't replace a later one (LINK_ATTEMPT_HEADER). */
+  private readonly run = randomBytes(8).toString('hex');
+  private connections = 0;
   private cloudOpenedAtMs = 0;
+  /** When the cloud's open socket last said anything (a message, a pong), and the ping it hasn't answered yet. */
+  private cloudHeardAtMs = 0;
+  private cloudPingedAtMs: number | null = null;
   private lastSentAtMs = 0;
   private latestState: ForwardableEvent | null = null;
   /** The latest of what a projector page or console needs on arrival, sent again on each cloud connection (resendLatest). */
@@ -189,6 +200,9 @@ export class CloudLink {
       random: Math.random,
       reconnectFirstMs: LINK.reconnectFirstMs,
       reconnectCapMs: LINK.reconnectCapMs,
+      handshakeTimeoutMs: LINK.handshakeTimeoutMs,
+      pingEveryMs: LINK.pingEveryMs,
+      pongTimeoutMs: LINK.pongTimeoutMs,
       phonesEveryMs: PHONES_EVERY_MS,
       mediaRetryMs: MEDIA_RETRY_MS,
       home: null,
@@ -403,11 +417,12 @@ export class CloudLink {
   private connectCloud(): void {
     if (!this.running || this.cloudState === 'replaced') return;
     this.cloudState = 'connecting';
-    const ws = new WebSocket(this.options.cloudUrl, { headers: this.options.cloudHeaders });
+    const ws = new WebSocket(this.options.cloudUrl, { headers: { ...this.options.cloudHeaders, [LINK_ATTEMPT_HEADER]: `${this.run}.${++this.connections}` }, handshakeTimeout: this.options.handshakeTimeoutMs });
     this.cloud = ws;
     ws.on('open', () =>
       this.guarded('cloud open', () => {
         this.cloudOpenedAtMs = this.options.now();
+        this.heardCloud(ws);
         this.cloudState = 'online';
         this.log('cloud: connected');
         this.row({ kind: 'cloud.connected', attempt: this.cloudAttempt, msOffline: this.cloudDroppedAtMs === null ? null : this.cloudOpenedAtMs - this.cloudDroppedAtMs });
@@ -417,7 +432,9 @@ export class CloudLink {
         void this.readPhones();
       }),
     );
+    ws.on('pong', () => this.heardCloud(ws));
     ws.on('message', (data) => {
+      this.heardCloud(ws);
       let message: unknown;
       try {
         message = JSON.parse(String(data));
@@ -454,6 +471,26 @@ export class CloudLink {
     ws.on('error', () => {
       // 'close' follows
     });
+  }
+
+  private heardCloud(ws: WebSocket): void {
+    if (ws !== this.cloud) return;
+    this.cloudHeardAtMs = this.options.now();
+    this.cloudPingedAtMs = null;
+  }
+
+  /** An open socket on a line that died says nothing, not even that it closed: ask, and give it up when no answer comes. */
+  private checkCloudLine(now: number): void {
+    const ws = this.cloud;
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    if (this.cloudPingedAtMs === null) {
+      if (now - this.cloudHeardAtMs < this.options.pingEveryMs) return;
+      this.cloudPingedAtMs = now;
+      ws.ping();
+    } else if (now - this.cloudPingedAtMs >= this.options.pongTimeoutMs) {
+      this.log(`cloud: no answer for ${((now - this.cloudHeardAtMs) / 1000).toFixed(0)} s: the line is dead, connecting again`);
+      ws.terminate(); // 'close' follows
+    }
   }
 
   /** The cloud's socket closed: what the cloud told this connection is gone with it. */
@@ -809,6 +846,7 @@ export class CloudLink {
   /** Every second: resend an unanswered upload, keep the connection known to be alive, and (every 5 s) write
    * `<dataDir>/status.json` for the preflight, which must not connect as a second laptop to find out. */
   private tick(): void {
+    this.checkCloudLine(this.options.now());
     this.spotify.poll();
     this.pump();
     this.pumpActivity();

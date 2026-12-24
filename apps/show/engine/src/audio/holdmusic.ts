@@ -21,6 +21,7 @@ import { bakeRepeat, repeatSeam, soundBounds } from '../plan/repeat.ts';
 import { secureRandom } from '../rng.ts';
 import { loopGrid, type OutgoingMusic } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
+import { quietFilter } from './quiet-filter.ts';
 import type { Handoff } from './interval.ts';
 
 /** Moods come from the folder: hold/ is fail music ('error'), celebration/ is victory music. `intro`: a round's intro
@@ -482,6 +483,7 @@ export class HoldMusic {
           voice.source.stop(Math.max(at, this.ctx.currentTime));
         } catch {}
         setTimeout(() => {
+          quietFilter(voice.lpf, this.ctx.currentTime);
           for (const node of [voice.source, voice.lpf, voice.gain]) node.disconnect();
         }, Math.max(0, at - this.ctx.currentTime) * 1000 + 300);
       },
@@ -526,6 +528,7 @@ export class HoldMusic {
     voice.lpf.frequency.exponentialRampToValueAtTime(250, t + fadeSec);
     voice.source.stop(t + fadeSec + 0.05);
     setTimeout(() => {
+      quietFilter(voice.lpf, this.ctx.currentTime);
       for (const node of [voice.source, voice.lpf, voice.gain]) node.disconnect();
     }, (t - this.ctx.currentTime + fadeSec) * 1000 + 300);
   }
@@ -536,6 +539,7 @@ export class HoldMusic {
     try {
       this.voice.source.stop();
     } catch {}
+    quietFilter(this.voice.lpf, this.ctx.currentTime);
     this.voice.gain.disconnect();
     this.voice = null;
   }

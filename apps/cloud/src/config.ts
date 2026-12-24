@@ -77,6 +77,15 @@ export const LINK = Object.freeze({
   reconnectCapMs: 30_000,
   /** A connection that stayed up this long resets the backoff. */
   stableAfterMs: 60_000,
+  /**
+   * A line that dies without a goodbye (the hotspot out of range) closes nothing: a connection the cloud hasn't taken in
+   * this long is tried again, and an open one that has said nothing for pingEveryMs is asked (a WebSocket ping, which
+   * Cloudflare answers without waking the GameRoom) and given up pongTimeoutMs later. Without them a link that lost its
+   * line while reconnecting waited for ever, the phones frozen until the show was stopped and started.
+   */
+  handshakeTimeoutMs: 10_000,
+  pingEveryMs: 10_000,
+  pongTimeoutMs: 10_000,
   /** Reconnect to the local relay: it is on the same machine, so retry quickly. */
   relayRetryMs: 1_000,
   /** At most one forwarded `state` per this many ms (the latest wins), for the consoles connected through the cloud. */

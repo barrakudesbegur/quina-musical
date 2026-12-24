@@ -101,7 +101,7 @@ import {
   type PublicSnapshot,
   type PublicState,
 } from '@quina/protocol';
-import { CLOSE, checkLinkMessage, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkActivity, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkNotice, type LinkPlan } from './link-protocol.ts';
+import { CLOSE, checkLinkMessage, LINK_ATTEMPT_HEADER, readLinkAttempt, type CloudConsoles, type CloudMessage, type CloudScreens, type ForwardableEvent, type LinkActivity, type LinkAttempt, type LinkEvent, type LinkFetch, type LinkHello, type LinkJournal, type LinkNotice, type LinkPlan } from './link-protocol.ts';
 import type { LinkAnswer, LinkSave, OrderingStatus } from './ordering/api.ts';
 import { devHostsOf } from './ordering/link.ts';
 import { PublicConfigStore } from './ordering/public-config-store.ts';
@@ -262,6 +262,8 @@ interface ShowAttachment {
   offsetMs: number | null;
   /** Who is on the laptop's relay, as it last said (kept here so it survives hibernation). */
   relayClients: RelayClients['clients'] | null;
+  /** Which attempt of which running link this socket is; absent from an older laptop. */
+  attempt?: LinkAttempt | null;
 }
 
 interface ConsoleAttachment {
@@ -466,7 +468,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (url.pathname === '/feed') return this.acceptPhone(url);
     if (url.pathname === '/ws/projector') return this.acceptProjector();
     const identity = request.headers.get(IDENTITY_HEADER) ?? 'unknown';
-    if (url.pathname === '/ws/show') return this.acceptShow(identity);
+    if (url.pathname === '/ws/show') return this.acceptShow(identity, readLinkAttempt(request.headers.get(LINK_ATTEMPT_HEADER)));
     if (url.pathname === '/ws/console') return this.acceptConsole(identity);
     return text(404, 'not found');
   }
@@ -492,23 +494,31 @@ export class GameRoom extends DurableObject<RoomEnv> {
    * published. If either fails (writes refused), nothing is accepted and the laptop retries with its backoff; the old
    * laptop stays until then. An «online» published for a socket that then never comes is put right by that alarm.
    */
-  private async acceptShow(identity: string): Promise<Response> {
+  private async acceptShow(identity: string, attempt: LinkAttempt | null): Promise<Response> {
     const now = Date.now();
     try {
       if ((await this.ctx.storage.getAlarm()) === null) await this.setAlarm(now + CLOUD.showSilenceMs);
+      // After the last wait, so nothing is accepted between this look and the closes below.
+      if (attempt && this.sockets('show').some((ws) => this.isLaterAttempt(ws, attempt))) return text(409, 'a later attempt of this link is already connected');
       this.publish([{ kind: 'link', link: { online: true, sinceMs: now } }]);
     } catch (error) {
       this.logEvery('show accept', `a laptop's connection refused, nothing changed (it retries): ${errorText(error)}`);
       return text(503, 'the cloud could not take the laptop now: try again');
     }
-    // One laptop at a time: the newest wins (an old socket may be half-open after a network change).
+    // One laptop at a time: the newest wins (an old socket may be half-open after a network change). A link's own late
+    // request is not the newest (LINK_ATTEMPT_HEADER): refused above.
     for (const old of this.sockets('show')) old.close(CLOSE.replaced, 'another laptop connected');
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server, ['show']);
-    server.serializeAttachment({ role: 'show', identity, clientId: null, connectedAtMs: now, lastSeenMs: now, offsetMs: null, relayClients: null } satisfies ShowAttachment);
+    server.serializeAttachment({ role: 'show', identity, clientId: null, connectedAtMs: now, lastSeenMs: now, offsetMs: null, relayClients: null, attempt } satisfies ShowAttachment);
     this.stats.showsAccepted += 1;
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private isLaterAttempt(ws: WebSocket, attempt: LinkAttempt): boolean {
+    const held = (ws.deserializeAttachment() as ShowAttachment).attempt;
+    return held?.run === attempt.run && held.n > attempt.n;
   }
 
   private acceptConsole(identity: string): Response {
@@ -648,8 +658,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (attachment?.role === 'console') {
       if (attachment.clientId !== null) {
         this.cloudRow({ kind: 'console.left', label: consoleLabel(attachment.clientId), role: attachment.consoleRole, msConnected: Date.now() - attachment.connectedAtMs });
+        this.consolesChanged(ws);
       }
-      this.consolesChanged(ws);
     }
     if (attachment?.role === 'projector' && attachment.screenId !== null) this.screensChanged(ws);
   }
@@ -994,6 +1004,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (m.type === 'hello') {
       const clientId = typeof m.clientId === 'string' && m.clientId.length > 0 && m.clientId.length <= 60 ? m.clientId : null;
       if (!isConsoleRole(m.role) || !clientId) return ws.close(CLOSE.badHello, 'a console says hello as tablet or admin, with a clientId');
+      // The same page back after its line died: a press its old socket still holds must not act now (as on the relay).
+      for (const old of this.consoles(ws)) {
+        const left = old.deserializeAttachment() as ConsoleAttachment;
+        if (left.clientId !== clientId) continue;
+        this.cloudRow({ kind: 'console.left', label: consoleLabel(clientId), role: left.consoleRole, msConnected: Date.now() - left.connectedAtMs });
+        old.serializeAttachment({ ...left, clientId: null } satisfies ConsoleAttachment);
+        old.close(1001, 'this console connected again');
+      }
       ws.serializeAttachment({ ...attachment, consoleRole: m.role, clientId } satisfies ConsoleAttachment);
       // Its label and role only: never its Access identity.
       if (attachment.clientId === null) this.cloudRow({ kind: 'console.connected', label: consoleLabel(clientId), role: m.role });
@@ -1002,6 +1020,10 @@ export class GameRoom extends DurableObject<RoomEnv> {
       this.send(ws, JSON.stringify(noticeNowMessage(this.room.feed.state.notice, this.room.feed.state.soundsDefault)));
       return this.consolesChanged(null);
     }
+    // «Are you there?» from a console that has heard nothing for a while (protocol line-watch.ts): answered whether the
+    // laptop is here or not.
+    const ping = attachment.clientId === null ? null : readClockPing(m);
+    if (ping) return this.send(ws, JSON.stringify({ v: PROTOCOL_VERSION, type: 'clock.pong', id: ping.id, sentMs: ping.sentMs, relayMs: Date.now() } satisfies ClockPong));
     if (m.type === 'spotify.control') {
       if (attachment.consoleRole !== 'tablet' || attachment.clientId === null) return;
       const control = readSpotifyControl(m.control);

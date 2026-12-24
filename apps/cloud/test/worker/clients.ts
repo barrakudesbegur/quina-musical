@@ -13,8 +13,8 @@ export const BASE = 'http://localhost';
 export const WAIT_MS = 2000;
 
 /** A WebSocket client with a message queue. */
-export async function connect(path: string) {
-  const response = await SELF.fetch(`${BASE}${path}`, { headers: { upgrade: 'websocket' } });
+export async function connect(path: string, headers: Record<string, string> = {}) {
+  const response = await SELF.fetch(`${BASE}${path}`, { headers: { ...headers, upgrade: 'websocket' } });
   const ws = response.webSocket;
   if (!ws) throw new Error(`no WebSocket for ${path}: ${response.status} ${await response.text()}`);
   ws.accept();

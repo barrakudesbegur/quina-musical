@@ -1,7 +1,9 @@
 // One supervisor per home (plan §1.4): `<home>/supervisor.lock` holds the running one's pid. A lock whose process is
-// gone (a crash, a kill -9) is taken over; a live one's never is.
+// gone (a crash, a kill -9, the laptop's power) is taken over, also when another program has that pid now; a live one's
+// never is.
 import fs from 'node:fs';
 import path from 'node:path';
+import { pidReused } from '../../show/night/ipc.ts';
 
 export const lockFile = (home: string): string => path.join(home, 'supervisor.lock');
 
@@ -33,7 +35,7 @@ export function takeLock(home: string, pid = process.pid): { ok: true; release: 
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       const holder = Number(fs.readFileSync(file, 'utf8').trim());
-      if (Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder)) return { ok: false, pid: holder };
+      if (Number.isInteger(holder) && holder > 0 && holder !== pid && alive(holder) && !pidReused(holder, file)) return { ok: false, pid: holder };
       fs.rmSync(file, { force: true });
     }
   }

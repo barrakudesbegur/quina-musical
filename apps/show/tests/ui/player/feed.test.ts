@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { feedClock, clockEstimate, startProbe, finishProbe } from '../../../../../packages/rules/feed-clock.ts';
 import { Backoff, resumeDelayMs } from '../../../../player/feed/backoff.ts';
 import { CloudFeed, cloudFeedUrl, defaultFeedBase, type SocketLike, type Timers, type VisibilitySource } from '../../../../player/feed/cloud-feed.ts';
-import { checkPhoneMessage, PHONE_MESSAGES, type PhoneReport } from '@quina/protocol';
+import { checkPhoneMessage, LINE_TIMES, PHONE_MESSAGES, type PhoneReport } from '@quina/protocol';
 import type { FeedUpdate } from '../../../../player/feed/feed.ts';
 import { FeedFollower } from '../../../../player/feed/follow.ts';
 import { emptyPublicState, FLOOD_CLOSE, PUBLIC_FEED, type PublicChange, type PublicDelta, type PublicSnapshot } from '../../../../player/feed/public.ts';
@@ -149,6 +149,7 @@ class FakeVisibility implements VisibilitySource {
 function setup(cards: number[] = [57, 123]) {
   const sockets: FakeSocket[] = [];
   const timers = new FakeTimers();
+  const line = new FakeTimers();
   const visibility = new FakeVisibility();
   let now = 1_000_000;
   const feed = new CloudFeed({
@@ -161,12 +162,13 @@ function setup(cards: number[] = [57, 123]) {
     },
     random: () => 0.5,
     timers,
+    lineTimers: line,
     visibility,
     clock: () => now,
   });
   const updates: FeedUpdate[] = [];
   feed.subscribe((u) => updates.push(u));
-  return { feed, sockets, timers, visibility, updates, advance: (ms: number) => (now += ms) };
+  return { feed, sockets, timers, line, visibility, updates, advance: (ms: number) => (now += ms) };
 }
 
 test('CloudFeed connects with the cards, goes online with the first snapshot, follows deltas', () => {
@@ -475,4 +477,77 @@ test('clock probes stay sparse on older servers and reject sleeping sockets and 
   assert.ok(startProbe(clock, 93_000));
   assert.ok(!finishProbe(clock, 93_000, 92_501, 98_000));
   assert.equal(clockEstimate(clock, 500_000), null);
+});
+
+/** The line watch's one timer: how long it waits, and its end. */
+const watching = (line: FakeTimers) => {
+  assert.equal(line.pending.length, 1, 'one timer watches the line');
+  return line.pending[0]?.ms;
+};
+
+test('CloudFeed: a connection gone quiet is asked once; an answer keeps it, silence gives it up and the next snapshot brings the phone back', () => {
+  const { feed, sockets, timers, line, updates, advance } = setup();
+  feed.start();
+  const first = sockets[0] as FakeSocket;
+  first.open();
+  first.deliver(snapshot(1));
+  first.sent.length = 0;
+  assert.equal(watching(line), LINE_TIMES.cloud.quietMs + LINE_TIMES.cloud.spreadMs / 2);
+  // The doors: nothing for a while. It asks, and the cloud answers.
+  advance(35_000);
+  line.runAll();
+  const ping = JSON.parse(first.sent[0] as string) as { type: string; id: number; sentMs: number };
+  assert.equal(ping.type, 'clock.ping');
+  assert.equal(watching(line), LINE_TIMES.cloud.answerMs);
+  first.deliver({ v: 1, type: 'clock.pong', id: ping.id, sentMs: ping.sentMs, relayMs: 5 });
+  assert.equal(watching(line), LINE_TIMES.cloud.quietMs + LINE_TIMES.cloud.spreadMs / 2, 'alive: it waits again');
+  assert.equal(first.closed, false);
+  // The line dies: the browser still says it's open, and nothing comes back.
+  advance(35_000);
+  line.runAll();
+  line.runAll();
+  assert.equal(first.closed, true);
+  assert.equal(updates.at(-1)?.connection.online, false, 'the phone knows, so its pill can say so');
+  timers.runAll();
+  assert.equal(sockets.length, 2);
+  const second = sockets[1] as FakeSocket;
+  second.open();
+  second.deliver(snapshot(90));
+  assert.equal(updates.at(-1)?.connection.online, true);
+  feed.stop();
+  assert.equal(line.pending.length, 0, 'stop() leaves nothing watching');
+});
+
+test('CloudFeed: a connection that never opens is tried again; off screen nothing is asked nor given up', () => {
+  const { feed, sockets, timers, line, visibility } = setup();
+  feed.start();
+  assert.equal(watching(line), LINE_TIMES.cloud.openMs);
+  line.runAll();
+  timers.runAll();
+  assert.equal(sockets.length, 2, 'it waited for ever');
+  const second = sockets[1] as FakeSocket;
+  second.open();
+  second.deliver(snapshot(1));
+  second.sent.length = 0;
+  visibility.hidden = true;
+  line.runAll();
+  assert.deepEqual(second.sent, []);
+  assert.equal(second.closed, false);
+  assert.equal(watching(line), LINE_TIMES.cloud.quietMs + LINE_TIMES.cloud.spreadMs / 2);
+  feed.stop();
+});
+
+test('CloudFeed in play: what comes starts the wait again, so a room following the songs asks nothing', () => {
+  const { feed, sockets, line } = setup();
+  feed.start();
+  const socket = sockets[0] as FakeSocket;
+  socket.open();
+  socket.deliver(snapshot(1));
+  socket.sent.length = 0;
+  const before = line.pending[0]?.id;
+  socket.deliver(delta(2, [{ kind: 'round', round }]));
+  assert.notEqual(line.pending[0]?.id, before);
+  assert.equal(watching(line), LINE_TIMES.cloud.quietMs + LINE_TIMES.cloud.spreadMs / 2);
+  assert.equal(socket.sent.filter((m) => m.includes('clock.ping')).length, 0);
+  feed.stop();
 });
