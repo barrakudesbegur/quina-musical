@@ -114,7 +114,7 @@ export class Watch {
     await sleep(2_500);
     if (remote.state?.current?.songId !== songId || remote.state.scene !== 'play' || remote.state.pause) return;
     for (const { name, page, song } of this.o.pages) {
-      if (this.away.has(name)) continue;
+      if (this.away.has(name) || (name === 'tablet' && remote.state.padOpen)) continue; // the pad covers the song
       const shown = await page.evaluate((s) => document.querySelector(s)?.getAttribute('data-song-id') ?? null, song).catch((error: unknown) => `error: ${String(error).slice(0, 80)}`);
       if (shown !== String(songId) && (remote.state as { current: { songId: number } | null }).current?.songId === songId) await this.behind(name, songId, shown, () => page.evaluate((s) => document.querySelector(s)?.getAttribute('data-song-id') ?? null, song));
     }
@@ -131,7 +131,7 @@ export class Watch {
     const since = Date.now();
     for (let i = 0; i < 20; i++) {
       await sleep(500);
-      if (this.o.remote.state?.current?.songId !== songId || this.o.remote.state.pause || this.away.has(name) || (name === 'projector' && (this.o.remote.state.transition !== null || this.o.remote.state.suspense !== null))) return;
+      if (this.o.remote.state?.current?.songId !== songId || this.o.remote.state.pause || (name === 'tablet' && this.o.remote.state.padOpen) || this.away.has(name) || (name === 'projector' && (this.o.remote.state.transition !== null || this.o.remote.state.suspense !== null))) return;
       if ((await again().catch(() => null)) === String(songId)) {
         const ms = 2_500 + Date.now() - since;
         return void this.o.log.finding(ms > 5_000 ? 'warn' : 'info', `${name} showed a landing late`, { ms, songId, shown });

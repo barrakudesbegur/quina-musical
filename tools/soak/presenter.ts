@@ -609,7 +609,7 @@ export class Presenter {
   }
 
   private async after(): Promise<void> {
-    if (this.inScene() > 20_000 && this.once('after-music') && !this.s.intervalMusic?.track) this.o.log.finding('warn', 'no music 20 s after the night ended', { throwSong: this.s.throwSong });
+    if (this.inScene() > 20_000 && this.once('after-music') && !this.s.intervalMusic?.track && !this.s.throwSong?.playing) this.o.log.finding('warn', 'no music 20 s after the night ended', { throwSong: this.s.throwSong });
     await sleep(1_000);
   }
 }
