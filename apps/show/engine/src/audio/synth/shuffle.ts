@@ -1,6 +1,6 @@
 // The Shuffle's sound (packages/ui/ANIMATIONS.md `shuffle`), synthesized and timed from the very numbers its picture is
-// drawn with (packages/rules/shuffle-motion.ts): a riffle of cards as the covers rise, a whoosh that turns with the
-// vortex (louder, brighter and faster as it tightens, a gust for each arm that sweeps by), a clack as the ring locks,
+// drawn with (packages/rules/shuffle-motion.ts): a breath of air with a few cards in it as the covers rise, a whoosh that
+// turns with the vortex (louder, brighter and faster as it tightens, a gust for each arm that sweeps by), a clack as the ring locks,
 // then the drum's own ticks as its last cards pass. Over the intro's music, on the DJ effects' slider; the ticks on the
 // drum's.
 import { SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt, shuffleTicks } from '../../../../../../packages/rules/shuffle-motion.ts';
@@ -12,9 +12,12 @@ const db = (v: number): number => 10 ** (v / 20);
 /** The whoosh, drawn as curves this many points a second. */
 const POINTS_PER_SEC = 80;
 const LOOK = Object.freeze({
-  /** The riffle: this many cards, their level (soft, in the paper's low mids: higher or denser it sounds like static). */
-  riffle: 20,
-  riffleDb: -1,
+  /** The rise: a swoosh of the same air, up this high, at this level, and this many cards in it, soft and in the paper's
+   * low mids (louder, higher or denser they rattle like static). */
+  riseHz: 1300,
+  riseDb: -3,
+  riffle: 11,
+  riffleDb: -10,
   /** The whoosh is air through a pipe, never a hiss: soft (low-passed) noise in a hollow band, its centre from still to the
    * fastest, over a deeper one (`deep` times lower, `deepDb` against it). Its level at the fastest, how deep its gusts
    * are and how far each opens the band (both the spiral's arms sweeping by), and how far they swing from side to side. */
@@ -45,7 +48,11 @@ const armsAt = (t: number): number => (shufflePositionAt(t) / CARDS_A_TURN) * LO
 
 /** The whoosh's level, band and side at `t` seconds into the Shuffle (tests read it). */
 export function whooshAt(t: number): { gain: number; hz: number; pan: number } {
-  if (t <= M.pullSec || t >= M.lockSec) return { gain: 0, hz: LOOK.fromHz, pan: 0 };
+  if (t < M.pullSec) {
+    const u = Math.min(1, Math.max(0, t / M.pullSec)) ** 0.7;
+    return { gain: db(LOOK.riseDb) * Math.sin(Math.PI * u) ** 2, hz: LOOK.fromHz * (LOOK.riseHz / LOOK.fromHz) ** u, pan: 0 };
+  }
+  if (t >= M.lockSec) return { gain: 0, hz: LOOK.fromHz, pan: 0 };
   const f = force(t);
   const away = 0.5 - 0.5 * Math.cos(2 * Math.PI * armsAt(t));
   const suck = Math.min(1, (M.lockSec - t) / LOOK.suckSec);
@@ -54,7 +61,7 @@ export function whooshAt(t: number): { gain: number; hz: number; pan: number } {
 
 /** Schedule the whole sound from `at` (the Shuffle's start) into `fx`, its ticks into `ticks`. */
 export function shuffleSound(ctx: BaseAudioContext, fx: AudioNode, ticks: AudioNode, at: number): void {
-  // ① The covers rise: a riffle, card after card, faster and a little brighter.
+  // ① The covers rise (whooshAt has their swoosh): a few cards flick past.
   for (let i = 0; i < LOOK.riffle; i++) {
     const u = i / (LOOK.riffle - 1);
     const time = at + 0.02 + (M.upSec - 0.08) * u ** 0.75;
@@ -63,11 +70,11 @@ export function shuffleSound(ctx: BaseAudioContext, fx: AudioNode, ticks: AudioN
     tone(ctx, fx, { time, frequency: 260 + 120 * u, endFrequency: 180, peak: peak * 0.16, decay: 0.03 });
   }
 
-  // ② The vortex: noise in a band that follows its turn.
-  const from = at + M.pullSec;
-  const sec = M.lockSec - M.pullSec;
+  // ① and ② The air: noise in a band that goes up with them, then follows the vortex's turn.
+  const from = at;
+  const sec = M.lockSec;
   const points = Math.ceil(sec * POINTS_PER_SEC);
-  const curve = (value: (w: ReturnType<typeof whooshAt>) => number) => Float32Array.from({ length: points }, (_, i) => value(whooshAt(M.pullSec + (sec * i) / (points - 1))));
+  const curve = (value: (w: ReturnType<typeof whooshAt>) => number) => Float32Array.from({ length: points }, (_, i) => value(whooshAt((sec * i) / (points - 1))));
   const noise = ctx.createBufferSource();
   noise.buffer = noiseBuffer(ctx, 4);
   noise.loop = true;

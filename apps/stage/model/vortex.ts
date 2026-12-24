@@ -25,7 +25,7 @@ const STEP = DRUM_LOOK.stepDeg * RAD;
 
 /** The vortex's look. Lengths in the board's px, angles in degrees, times in seconds (SHUFFLE_MOTION's clock). */
 export const VORTEX = Object.freeze({
-  /** ① One cover's rise, the last one starting `riseSpread` after the first (the middle first). */
+  /** ① One cover's rise and how deep it starts: the middle ones first, all up by SHUFFLE_MOTION's `upSec`. */
   riseSec: 0.46,
   riseDepth: 2600,
   /** The wall swells by this share just before the pull takes it. */

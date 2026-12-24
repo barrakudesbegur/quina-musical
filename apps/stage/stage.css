@@ -1078,6 +1078,11 @@
   will-change: transform;
 }
 
+/* The covers come up as they are: no fade over the card's paper (drum.css's, for a cover that loads on the drum). */
+.shuffle-vortex .art.has-image {
+  animation: none;
+}
+
 /* As the Shuffle ends the drum is uncovered at once, in the frame its vortex goes: they are the same picture. */
 .stage-root[data-drum='shown']:has(.scene--roundStart:not([hidden])) .stage__drum-cover {
   transition: none;
