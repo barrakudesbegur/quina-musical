@@ -73,8 +73,9 @@ export interface CheckTiming {
 export type StepSound = 'snippet' | 'miss' | 'still';
 
 export interface TimedStep extends CheckSong {
-  /** Buildup only, from transitionAt until at. Resolution has its own effect, cancellable before it sounds. */
-  suspense?: true;
+  /** Suspense only, from transitionAt until at: when its heart beats, from its start. Resolution has its own effect,
+   * cancellable before it sounds. */
+  suspense?: readonly number[];
   /** Fade the previous hook as the reveal starts, before any suspense build. */
   transitionAt?: number;
   at: number;

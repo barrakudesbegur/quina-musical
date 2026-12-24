@@ -1,20 +1,17 @@
-import { CHECK_HEARTBEAT, CHECK_SUSPENSE_MS } from '@quina/protocol';
+import { HEARTBEAT_SECOND_MS } from '@quina/protocol';
 
-/** The two pulses of each heartbeat follow the same clock as the audio. The offset lets a display
- * joining halfway through a reveal (or resuming from Pausa) pick up where the sound is. */
-const frames = CHECK_HEARTBEAT.first.flatMap((first) => {
-  const second = first + CHECK_HEARTBEAT.secondSec * 1000 / CHECK_SUSPENSE_MS;
-  return [
-    { offset: first, scale: 1 },
-    { offset: first + 0.035, scale: 1.26 },
-    { offset: second, scale: 1 },
-    { offset: second + 0.035, scale: 1.15 },
-    { offset: second + 0.13, scale: 1 },
-  ];
-});
-
-export function pulseCheckBadge(badge: HTMLElement, elapsedMs: number): (() => void) | undefined {
+/** A suspense's badge beats with its sound: two pulses for each heartbeat the show sent with the step, on the step's own
+ * clock, however long it lasts. The offset lets a display joining halfway (or resuming from Pausa) pick up where the
+ * sound is. */
+export function pulseCheckBadge(badge: HTMLElement, heartbeatsMs: readonly number[], durationMs: number, elapsedMs: number): (() => void) | undefined {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const pulse = badge.animate(frames, { duration: CHECK_SUSPENSE_MS, delay: -elapsedMs });
+  const pulse = badge.animate(heartbeatFrames(heartbeatsMs, durationMs), { duration: durationMs, delay: -elapsedMs });
   return () => pulse.cancel();
+}
+
+export function heartbeatFrames(heartbeatsMs: readonly number[], durationMs: number): { offset: number; scale: number }[] {
+  return heartbeatsMs.flatMap((first) => {
+    const second = first + HEARTBEAT_SECOND_MS;
+    return [[first, 1], [first + 55, 1.26], [second, 1], [second + 55, 1.15], [second + 200, 1]].map(([at, scale]) => ({ offset: Math.min(1, at / durationMs), scale }));
+  });
 }

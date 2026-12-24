@@ -7,7 +7,7 @@
 // projector for now; D311 lists where they were). `stageView` picks out only what the projector may
 // draw, and the DOM code reads nothing else. Pure; tests/ui/stage/view.test.ts checks that no private field
 // ever comes out.
-import { DEFAULT_SIDE, roundCardType, roundOnScreen, type BeatInfo, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
+import { DEFAULT_SIDE, publicStep, roundCardType, roundOnScreen, type BeatInfo, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
 import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
 import { celebrationSponsors, roundPlan, roundSponsors, roundTitle, type GamePlan, type Sponsor } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
@@ -195,7 +195,7 @@ function songLookup(state: ShowState | null, catalog: Catalog | null): SongLooku
  */
 function checkView(shown: { check: CheckInfo; discarded: boolean }, plan: GamePlan | null, catalog: Catalog | null, lookup: SongLookup, memory: CheckMemory): CheckView {
   const c = shown.check;
-  const steps = c.revealed.map((s) => ({ songId: s.songId, landed: s.landed, atMs: s.atMs, durationMs: s.durationMs }));
+  const steps = c.revealed.map(publicStep).map(({ songId, landed, atMs, durationMs, suspense }) => ({ songId, landed, atMs, durationMs, ...(suspense && { suspense }) }));
   const row = c.kind === 'line' ? c.row : null;
   // The side checked: the round's (an older engine sends none: side 1).
   const card = catalogFace(catalog, c.cardId, c.side ?? DEFAULT_SIDE);

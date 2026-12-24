@@ -3,7 +3,7 @@
 // the reveals stop (`revealUntil`), the verdict and the warnings. The room sees a song only when a press reveals it,
 // and the result only on the cue. Each press says which step it expects (`checkNext { claimId, step }`), so two
 // presses at once reveal once. Everything here is derived from the engine's snapshot. Pure.
-import { CHECK_SUSPENSE_MS, DEFAULT_SIDE, defaultCardType, isPassingOutcome, type CommandFields, type ShowState } from '@quina/protocol';
+import { DEFAULT_SIDE, defaultCardType, isPassingOutcome, type CommandFields, type ShowState } from '@quina/protocol';
 import { cardTypeLabel, typeSideLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
 import type { CheckInfo, ClaimInfo, FlowFields, WinKind } from '../../../packages/ui/flow.ts';
 import { roundCardType, type GamePlan } from '../../../packages/ui/plan.ts';
@@ -85,7 +85,7 @@ export function checkCells(check: CheckInfo, claim: ClaimInfo | null, nowMs: num
     const ends = step === undefined ? Infinity : Math.min(step.atMs + step.durationMs, next ? next.atMs : Infinity);
     const heard = step !== undefined && (check.cue !== null || nowMs >= ends || step.atMs < check.startAtMs);
     const planned = at !== null && check.suspenseIndices?.includes(at) && (until === null || at <= until);
-    const heartbeat = !check.cue && !check.reviewing && !heard && step?.durationMs === CHECK_SUSPENSE_MS;
+    const heartbeat = !check.cue && !check.reviewing && !heard && step?.suspense !== undefined;
     return {
       songId: s.songId,
       row: Math.floor(index / COLS),

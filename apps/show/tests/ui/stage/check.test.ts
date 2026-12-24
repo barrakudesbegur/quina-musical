@@ -2,7 +2,7 @@
 // timestamps, the result only from the cue, a review, a step back, and the failed result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHECK_SUSPENSE_MS, type CheckInfo, type ClaimInfo, type ClaimStatus } from '@quina/protocol';
+import { type CheckInfo, type ClaimInfo, type ClaimStatus } from '@quina/protocol';
 import {
   CARD_ROWS,
   cardTypeBadge,
@@ -71,13 +71,14 @@ test('a revealed song plays from its time, and its mark stamps when the snippet 
   assert.deepEqual(checkReveal(revealOf([]), 0), { steps: [], playing: null, replaying: null, result: null });
 });
 
-test('a heartbeat hides both marks up to the shared deadline or an early resolve', () => {
-  for (const landed of [true, false]) {
-    const step = { ...steps[0], landed, durationMs: CHECK_SUSPENSE_MS };
+test('a suspense of any length shows no mark until the show has said how it ended, then on time or at an early press', () => {
+  for (const [landed, durationMs] of [[true, 1500], [false, 1500], [true, 4800], [false, 4800]] as const) {
+    const step = { ...steps[0], landed, durationMs };
     const end = step.atMs + step.durationMs;
     for (const markAt of ['start', 'end'] as const) {
       const current = revealOf([step]);
-      assert.deepEqual(checkReveal(current, end - 1, markAt), { steps: ['playing'], playing: 0, replaying: null, result: null });
+      const beating = revealOf([{ ...step, suspense: { heartbeatsMs: [0, 500, 1000], answered: false } }]);
+      for (const at of [step.atMs, end - 1, end + 500]) assert.deepEqual(checkReveal(beating, at, markAt), { steps: ['playing'], playing: 0, replaying: null, result: null });
       const expected = landed ? 'landed' : 'missed';
       assert.deepEqual(checkReveal(current, end, markAt).steps, [expected]);
       const skipped = revealOf([{ ...step, durationMs: 0 }]);
