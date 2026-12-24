@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FADER_MAX_PERCENT, volumeDb } from '@quina/protocol';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { FADER_MAX_PERCENT, SPOTIFY_RECOVERING, volumeDb } from '@quina/protocol';
 import { SpotifyController, jamLink } from '../night/spotify/controller.ts';
 import { SpotifyApi, song } from '../night/spotify/api.ts';
 import { Route } from '../night/spotify/route.ts';
-import { ConnectRoute, type ReceiverState } from '../night/spotify/connect.ts';
+import { ConnectRoute, leftovers, type ReceiverState } from '../night/spotify/connect.ts';
 import type { EngineCore } from '../engine/src/runtime/core.ts';
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -31,7 +34,8 @@ async function fixture(connect = false) {
   const sets = { level: 0, setVolume(value: number) { this.level = value; } };
   const core = { show, doorsPlayer: sets, sets: { breaks: sets, pausa: sets, end: sets } } as unknown as EngineCore;
   const receiver = new TestConnect(() => 'fake', route);
-  const controller = new SpotifyController(core, '', () => 'test', api, receiver);
+  const output: { label: string | null } = { label: 'test' };
+  const controller = new SpotifyController(core, '', () => output.label, api, receiver);
   controller.sync();
   const view = () => controller.view();
   const act = (cmd: string, value?: unknown) => controller.action(cmd, value, view().revision);
@@ -39,7 +43,7 @@ async function fixture(connect = false) {
   route.open();
   if (!connect) receiver.device = api.id;
   route.signalAt = Date.now()+60000;
-  return { show, api, route, controller, view, act, sets, receiver, core };
+  return { show, api, route, controller, view, act, sets, receiver, core, output };
 }
 test('Spotify cannot start on a round or from a stale console, including after Panic', async () => {
   const { show, view, controller, act, route } = await fixture();
@@ -436,7 +440,14 @@ test('preparation eligibility follows the show and output and never starts playb
 
 class TestConnect extends ConnectRoute {
   sent: string[] = [];
-  override open() { this.device = 'sdk'; }
+  opened = 0;
+  slow = false;
+  fail: (message: string, manual?: boolean) => void = () => {};
+  override open(_binary: string, _output: string, failed: (message: string, manual?: boolean) => void) {
+    this.device = this.slow ? '' : 'sdk';
+    this.opened++;
+    this.fail = (message, manual) => { this.close(); failed(message, manual); };
+  }
   override async command(action: string) { this.sent.push(action); }
 }
 const event = (id: string, ...next: string[]): ReceiverState => ({
@@ -691,4 +702,210 @@ test('a silent show Pause has no local player to trim when Spotify pauses', asyn
   assert.equal(filler.playing, true);
   await act('local');
   assert.equal(filler.playing, false);
+});
+
+// A receiver that was ready, with «Prepara el so en engegar el show» on. The clock only moves through `after`.
+async function readyFixture(t: test.TestContext, automatic = true) {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const f = await fixture(true);
+  f.controller.configure({ action: 'session', secret: 'example', automatic });
+  const network = { away: false, reads: 0 };
+  f.api.request = async () => {
+    network.reads++;
+    if (network.away) throw Error('fetch failed');
+    return { device: { id: 'sdk' }, is_playing: true, item: recording('A') };
+  };
+  f.controller.tick();
+  const after = async (seconds: number) => {
+    t.mock.timers.tick(seconds * 1000);
+    f.controller.tick();
+    await wait(1);
+    f.controller.tick();
+  };
+  return { ...f, network, after };
+}
+
+test('a lost receiver is prepared again by itself, and only a presenter brings Spotify back', async t => {
+  const { controller, receiver, act, view, route, sets, after } = await readyFixture(t);
+  await act('play');
+  assert.equal(view().phase, 'live');
+  receiver.fail('S’ha desconnectat el receptor. Torna’l a activar.');
+  assert.equal(view().phase, 'local');
+  assert.equal(route.gain, 0);
+  assert.equal(sets.level, -6);
+  const lost = view().problem;
+  assert.equal(lost, SPOTIFY_RECOVERING);
+  assert.equal(controller.status().problem, lost);
+  assert.equal(controller.status().canPrepare, true, 'the Mac can still do it by hand');
+  await after(4.9);
+  assert.equal(receiver.opened, 1);
+  receiver.slow = true;
+  await after(0.2);
+  assert.equal(receiver.opened, 2);
+  assert.equal(controller.status().preparing, true);
+  assert.equal(view().problem, lost, 'one text for the whole recovery');
+  receiver.device = 'new';
+  route.signalAt = Date.now();
+  receiver.onState?.(event(''));
+  controller.tick();
+  assert.equal(view().ready, true);
+  assert.equal(view().phase, 'local');
+  assert.equal(route.gain, 0);
+  assert.equal(sets.level, -6);
+  assert.equal(view().problem, '', 'being ready is not a problem');
+  await after(30);
+  assert.equal(view().phase, 'local');
+  // Spotify still has the old device: the presenter hears what to do on choosing Spotify.
+  await act('play');
+  assert.equal(view().problem, 'A Spotify, tria «Quina Musical» a Dispositius.');
+  assert.equal(view().phase, 'local');
+  assert.equal(route.gain, 0);
+  assert.deepEqual(receiver.sent.filter(action => action !== 'pause'), []);
+  assert.equal(receiver.opened, 2);
+});
+
+test('recovery waits longer after each failure and never opens Chrome while the network is away', async t => {
+  const { receiver, network, view, after } = await readyFixture(t);
+  network.away = true;
+  receiver.fail('not_ready');
+  const lost = view().problem;
+  for (const [i, seconds] of [5, 15, 30, 60, 60, 60].entries()) {
+    await after(seconds - 0.5);
+    assert.equal(network.reads, i, `too early after ${i} failures`);
+    await after(0.6);
+    assert.equal(network.reads, i + 1);
+    assert.equal(view().problem, lost);
+  }
+  assert.equal(receiver.opened, 1);
+  network.away = false;
+  await after(61);
+  assert.equal(receiver.opened, 2);
+  // It comes and goes: ready again, but not for long enough to start over.
+  await after(10);
+  receiver.fail('not_ready');
+  await after(59);
+  assert.equal(receiver.opened, 2);
+  await after(1.1);
+  assert.equal(receiver.opened, 3);
+  await after(61);
+  receiver.fail('not_ready');
+  await after(5.1);
+  assert.equal(receiver.opened, 4);
+});
+
+test('what needs a person stays manual, with its message', async t => {
+  const causes: Record<string, (f: Awaited<ReturnType<typeof readyFixture>>) => RegExp | string> = {
+    'automatic preparation off': f => { f.receiver.fail('Torna’l a activar.'); return /Torna’l a activar/; },
+    'account, permission or Chrome': f => { f.receiver.fail('Cal un compte Spotify Premium.', true); return /Premium/; },
+    'refused while recovering': f => {
+      f.receiver.fail('not_ready');
+      Object.assign(f.receiver, { device: '' });
+      f.controller.configure({ action: 'prepare', device: 'connect', revision: f.view().revision });
+      f.receiver.fail('Cal permetre l’àudio del sistema al Mac.', true);
+      return /permetre/;
+    },
+    'another output': f => { f.output.label = 'other'; f.controller.tick(); return /sortida/; },
+    'another output while waiting': f => { f.receiver.fail('not_ready'); f.output.label = null; f.controller.tick(); return /sortida/; },
+    'never ready': f => {
+      f.controller.configure({ action: 'disconnect', revision: f.view().revision });
+      f.controller.configure({ action: 'session', secret: 'other', automatic: true });
+      f.controller.configure({ action: 'prepare', device: 'connect', revision: f.view().revision });
+      f.receiver.fail('No es pot connectar.');
+      return /No es pot connectar/;
+    },
+    disconnect: f => {
+      f.receiver.fail('not_ready');
+      f.controller.configure({ action: 'disconnect', revision: f.view().revision });
+      f.controller.configure({ action: 'session', secret: 'other', automatic: true });
+      return '';
+    },
+    'the end of the show': f => { f.receiver.fail('not_ready'); f.controller.shutdown(); return ''; },
+  };
+  for (const [name, cause] of Object.entries(causes)) {
+    const f = await readyFixture(t, name !== 'automatic preparation off');
+    const expected = cause(f);
+    const { opened } = f.receiver;
+    for (const seconds of [6, 16, 31, 61]) await f.after(seconds);
+    assert.equal(f.receiver.opened, opened, name);
+    assert.equal(f.network.reads, 0, name);
+    if (typeof expected === 'string') assert.equal(f.view().problem, expected, name);
+    else assert.match(f.view().problem, expected, name);
+    t.mock.timers.reset();
+  }
+});
+
+test('recovery waits for a scene where the receiver may be prepared', async t => {
+  for (const place of ['pause', 'interval']) {
+    const { show, controller, receiver, network, after } = await readyFixture(t);
+    show.scene = 'play';
+    show.bed = 'intro';
+    controller.sync();
+    receiver.fail('not_ready');
+    for (const seconds of [6, 60, 300]) await after(seconds);
+    assert.equal(receiver.opened, 1);
+    assert.equal(network.reads, 0);
+    if (place === 'pause') show.pause = { sinceMs: 10 };
+    else {
+      Object.assign(show, { scene: 'interval', bed: 'interval', throwSong: { playing: true } });
+      await after(1);
+      assert.equal(receiver.opened, 1, 'not over a song throw');
+      show.throwSong = null;
+    }
+    await after(1);
+    assert.equal(receiver.opened, 2, place);
+    t.mock.timers.reset();
+  }
+});
+
+test('switching automatic preparation off stops a recovery, and an expired session waits for the next one', async t => {
+  const { api, controller, receiver, network, view, after } = await readyFixture(t);
+  receiver.fail('not_ready');
+  controller.configure({ action: 'session', secret: 'example', automatic: false });
+  assert.equal(view().problem, '', 'the console falls back to «Activa el receptor»');
+  await after(100);
+  assert.equal(network.reads, 0);
+  controller.configure({ action: 'session', secret: 'example', automatic: true });
+  const read = api.request;
+  api.request = async () => {
+    network.reads++;
+    api.disconnect();
+    api.problem = 'Torna a connectar Spotify al Mac.';
+    throw Error('Revisa Spotify al Mac.');
+  };
+  await after(1);
+  api.request = read;
+  for (const seconds of [16, 60, 60]) await after(seconds);
+  assert.equal(network.reads, 1);
+  assert.match(view().problem, /Torna a connectar Spotify/);
+  controller.configure({ action: 'session', secret: 'renewed', automatic: true });
+  await after(1);
+  assert.equal(receiver.opened, 2);
+});
+
+test('the audio helper says which failures need a person', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'quina-route-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [line, manual] of [['manual Cal permetre l’àudio del sistema al Mac.', true], ['error Ha canviat el procés.', false]] as const) {
+    const helper = join(dir, 'helper');
+    writeFileSync(helper, `#!/bin/sh\necho '${line}'\nread done\n`, { mode: 0o755 });
+    const failure = await new Promise(resolve => new Route().open(helper, 'desk', (...args) => resolve(args), 1));
+    assert.deepEqual(failure, [line.slice(line.indexOf(' ') + 1), manual]);
+  }
+});
+
+test('only a receiver whose show is gone counts as left over, never the person’s own Chrome', () => {
+  const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless=new --enable-audio-output';
+  const list = [
+    `  501     1 ${chrome} --user-data-dir=/tmp/T/quina-connect-Ab12Cd --autoplay-policy=x http://127.0.0.1:1/#k`,
+    `  502   400 ${chrome} --user-data-dir=/tmp/T/quina-connect-InUse1 http://127.0.0.1:2/#k`,
+    `  503     1 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome`,
+    `  504     1 ${chrome} --user-data-dir=/tmp/T/quina-connect-Ab12Cd/other`,
+    `  505     1 ${chrome} --user-data-dir=/elsewhere/quina-connect-Ab12Cd`,
+    `  506     1 vim /tmp/T/quina-connect-Ab12Cd`,
+    `  507     1 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --user-data-dir=/tmp/T/quina-connect-Person`,
+    `  508     1 ${chrome} --user-data-dir=/Users/me/quina-connect-Person`,
+    `  509     1 ${chrome} --user-data-dir=/tmp/T/quina-connect-something-else`,
+    `  510     1 sh -c ${chrome} --user-data-dir=/tmp/T/quina-connect-Ab12Cd`,
+  ].join('\n');
+  assert.deepEqual(leftovers(list, '/tmp/T/quina-connect-'), [{ pid: 501, profile: '/tmp/T/quina-connect-Ab12Cd' }]);
 });

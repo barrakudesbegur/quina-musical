@@ -32,7 +32,7 @@
   import { LIVE_UPDATE, reloadNow } from '../../packages/ui/client/live-update.ts';
   import { watchSiteUpdates } from '../../packages/ui/client/update-watch.ts';
   import { consoleHolds } from './logic/update-holds.ts';
-  import { roundOnScreen } from '@quina/protocol';
+  import { roundOnScreen, SPOTIFY_RECOVERING } from '@quina/protocol';
   import { setConsole, setConsoleSounds, setWii } from './context.ts';
   import { provideDs } from '../../packages/ui/components/providers.ts';
   import DsWii from './components/DsWii.svelte';
@@ -47,6 +47,7 @@
   import { sendDefault } from './logic/default-action.ts';
   import { nowPanels } from './logic/now-line.ts';
   import { hasTabs } from './logic/scene.ts';
+  import { RecoveryNotice } from './logic/spotify-notice.ts';
   import { keepScreenOn } from '../../packages/ui/client/wake-lock.ts';
   import { trackInputVia } from './input-via.ts';
   import { S } from './strings.ts';
@@ -160,10 +161,17 @@
   const board = $derived(model.pad ? 'pad' : model.finalePad ? 'finalePad' : snap !== null && flow.scene === 'check' ? 'check' : 'play');
   const openPad = () => model.openPad();
   let menuOpen = $state(false);
-  const spotifyProblem = $derived(model.spotify.error || model.spotify.view?.problem);
+  const spotifyProblem = $derived.by(() => {
+    const problem = model.spotify.error || model.spotify.view?.problem;
+    return problem === SPOTIFY_RECOVERING ? '' : problem;
+  });
   $effect(() => {
     const problem = spotifyProblem;
     if (problem) untrack(() => { if (!menuOpen) model.toast('error', problem); });
+  });
+  const spotifyRecovery = new RecoveryNotice();
+  $effect(() => {
+    if (spotifyRecovery.due(model.spotify.view)) untrack(() => { if (!menuOpen) model.toast('info', SPOTIFY_RECOVERING); });
   });
   let destination = $state<WarningTarget | null>(null);
   const warning = $derived(alert === 'noCards' ? attention.pending.find(item => item.target === 'entered') :

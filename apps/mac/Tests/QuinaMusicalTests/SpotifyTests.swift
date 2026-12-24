@@ -26,6 +26,11 @@ import Testing
     let values = try JSONDecoder().decode([String:String].self, from: data)
     #expect(values == ["type":"spotify", "action":"test", "revision":"doors"])
   }
+  @Test func automaticPreparationReachesTheSupervisor() throws {
+    let message = AppInbound.spotify(action: "automatic", secret: nil, device: nil, revision: nil, automatic: false)
+    let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(message)) as? NSDictionary
+    #expect(object == ["type": "spotify", "action": "automatic", "automatic": false])
+  }
 }
 
 extension SpotifyTests {

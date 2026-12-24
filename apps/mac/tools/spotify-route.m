@@ -128,6 +128,8 @@ static OSStatus play(AudioDeviceID d,const AudioTimeStamp *now,const AudioBuffer
     return noErr;
 }
 static int fail(const char *msg) { printf("error %s\n",msg); return 1; }
+// The output or a permission has to change at the Mac first. The show doesn't try these again by itself.
+static int manual(const char *msg) { printf("manual %s\n",msg); return 1; }
 int main(int argc,char **argv) {
   @autoreleasepool {
     setbuf(stdout,NULL);
@@ -141,10 +143,10 @@ int main(int argc,char **argv) {
         return 0;
     }
     if (!out || !uid || channels(out,kAudioObjectPropertyScopeInput)!=0 || channels(out,kAudioObjectPropertyScopeOutput)!=2)
-        return fail("Tria una sortida estèreo sense entrada de micròfon.");
+        return manual("Tria una sortida estèreo sense entrada de micròfon.");
     // Shared output is for built-in laptop rehearsal only. Keep the PA away from the system default.
     BOOL monitor=transport==kAudioDeviceTransportTypeBuiltIn && [uid isEqualToString:@"BuiltInSpeakerDevice"];
-    if (!monitor && systemOutput()==out) return fail("Tria els altaveus del Mac a macOS i la taula a Quina.");
+    if (!monitor && systemOutput()==out) return manual("Tria els altaveus del Mac a macOS i la taula a Quina.");
     pid_t receiver=atoi(argv[2]);
     if (receiver<2 || !ownedBy(receiver,getppid())) return fail("Receptor de Spotify no vàlid.");
     NSArray *sources=spotifyProcesses(receiver);
@@ -158,7 +160,7 @@ int main(int argc,char **argv) {
     tap.muteBehavior=CATapMuted;
     tap.name=@"Quina · Spotify";
     AudioObjectID tapID=0, device=0;
-    if (AudioHardwareCreateProcessTap(tap,&tapID)) return fail("Cal permetre l’àudio del sistema al Mac.");
+    if (AudioHardwareCreateProcessTap(tap,&tapID)) return manual("Cal permetre l’àudio del sistema al Mac.");
     NSDictionary *desc=@{ @kAudioAggregateDeviceUIDKey:NSUUID.UUID.UUIDString,
       @kAudioAggregateDeviceNameKey:@"Quina · Spotify", @kAudioAggregateDeviceIsPrivateKey:@YES,
       @kAudioAggregateDeviceMainSubDeviceKey:uid,
@@ -173,7 +175,7 @@ int main(int argc,char **argv) {
         channels(device,kAudioObjectPropertyScopeInput)!=2 ||
         !readProp(device,kAudioDevicePropertyNominalSampleRate,kAudioObjectPropertyScopeGlobal,&rate,sizeof rate) ||
         AudioDeviceCreateIOProcID(device,play,NULL,&proc) || AudioDeviceStart(device,proc))
-        return fail("No s’ha pogut aïllar Spotify. Revisa els permisos d’àudio.");
+        return manual("No s’ha pogut aïllar Spotify. Revisa els permisos d’àudio.");
     for (int i=0;i<60 && !running;i++) usleep(25000);
     if (!running) return fail("No arriba àudio de Spotify al Mac.");
     puts(monitor ? "monitor" : "ready");
@@ -181,7 +183,7 @@ int main(int argc,char **argv) {
     while (fgets(line,sizeof line,stdin)) {
       float to; unsigned ms;
       if (sscanf(line,"%f %u",&to,&ms)!=2 || !(to>=0 && to<=1) || ms>3000) break;
-      if (!monitor && systemOutput()==out) { target=0; puts("error Separa la sortida de macOS de la taula."); break; }
+      if (!monitor && systemOutput()==out) { target=0; puts("manual Separa la sortida de macOS de la taula."); break; }
       if (![sources isEqualToArray:spotifyProcesses(receiver)]) {
           target=0; puts("error Ha canviat el procés d’àudio del receptor."); break;
       }

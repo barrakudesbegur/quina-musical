@@ -143,8 +143,9 @@ export interface SpotifyRouteStatus {
   preparing: boolean;
   problem: string;
 }
-export type SpotifySetupAction = 'checkReceiver' | 'invite' | 'restore' | 'login' | 'prepare' | 'disconnect' | 'test' | 'stop' | 'cancel';
-export type SpotifySetupMessage = { type: 'spotify'; action: SpotifySetupAction; invitation?: string; secret?: string; device?: string; revision?: string };
+export type SpotifySetupAction = 'checkReceiver' | 'automatic' | 'invite' | 'restore' | 'login' | 'prepare' | 'disconnect' | 'test' | 'stop' | 'cancel';
+/** `automatic` comes with its own action only: «Prepara el so en engegar el show». */
+export type SpotifySetupMessage = { type: 'spotify'; action: SpotifySetupAction; automatic?: boolean; invitation?: string; secret?: string; device?: string; revision?: string };
 export type AppInbound = SpotifySetupMessage | AppHello | AppUi | AppDisplays | AppAudioDevices | AppWindowEvent | AppMediaKey | AppCloudKeyMessage | AppCmd;
 
 /** The setup steps «Prepara aquest portàtil» runs, in its order, and the two by hand (D362). The app carries its own
@@ -879,8 +880,9 @@ export function readAppInbound(line: string): AppInbound | null {
   if (m.type === 'cmd' && (typeof m.id !== 'string' || !m.cmd || typeof m.cmd !== 'object' || typeof (m.cmd as { cmd?: unknown }).cmd !== 'string')) return null;
   if (m.type === 'spotify') {
     const s = value as SpotifySetupMessage;
-    if (!['checkReceiver','invite','restore','login','prepare','disconnect','test','stop','cancel'].includes(s.action) ||
-        [s.secret, s.device, s.revision, s.invitation].some(v => v !== undefined && typeof v !== 'string')) return null;
+    if (!['checkReceiver','automatic','invite','restore','login','prepare','disconnect','test','stop','cancel'].includes(s.action) ||
+        [s.secret, s.device, s.revision, s.invitation].some(v => v !== undefined && typeof v !== 'string') ||
+        (s.action === 'automatic' ? typeof s.automatic !== 'boolean' : s.automatic !== undefined)) return null;
   }
   if (m.type === 'cloudKey') {
     const key = (value as { key?: unknown }).key;

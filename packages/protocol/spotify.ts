@@ -3,6 +3,8 @@
 import { VOLUME_MAX } from './vocabulary.ts';
 
 export const spotifyMax = { volume: 100, backgroundVolume: VOLUME_MAX.songsParlem } as const;
+/** The `problem` while the Mac prepares a lost receiver again by itself: news, not a fault. Nobody has to do anything. */
+export const SPOTIFY_RECOVERING = 'S’ha perdut el receptor de Spotify. Quina el tornarà a preparar tota sola.';
 const phases = ['local', 'starting', 'live', 'paused', 'throw'] as const;
 const actions = ['queue', 'play', 'local', 'pause', 'next', 'previous', 'volume', 'backgroundVolume', 'background'] as const;
 export type SpotifyAction = typeof actions[number];

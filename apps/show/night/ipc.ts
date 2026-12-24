@@ -15,7 +15,7 @@ import type { OutputDevice } from '../engine/src/hosts/node/audio.ts';
 /** Supervisor → show. */
 export type ShowDown =
   | { type: 'spotify'; id?: string; command:
-      { action: 'session'; secret: string } |
+      { action: 'session'; secret: string; automatic?: boolean } |
       { action: 'invite' | 'prepare' | 'test' | 'stop' | 'disconnect'; revision: string; device?: string; invitation?: string } }
   /** «Calibra» (D349): the PA clicks for that projector screen (`screen-N`), or, with null, the clicks stop. */
   | { type: 'calibrate'; id?: string; screenId: string | null }
