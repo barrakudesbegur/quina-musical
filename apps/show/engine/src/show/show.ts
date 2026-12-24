@@ -87,6 +87,7 @@ import type {
 } from '@quina/protocol';
 import { HOLD, ENGINE, BEST_HOOK_ROUNDS, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
+import { suspenseTiming } from '../plan/check-suspense.ts';
 import { suspenseSteps, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
 import { sceneAllows, type SceneContext } from '@quina/protocol';
@@ -448,6 +449,8 @@ export interface CheckDuckEffect {
   on: boolean;
   /** Over this long; absent: FLOW.check.duckFadeSec. A track with its own fanfare starts on the cue at its level (F77). */
   fadeSec?: number;
+  /** From this context time; absent: now. */
+  at?: number;
 }
 /** Answer `getJournal` with a `journal.entries` event from the local journal (the runtime keeps the entries). */
 export interface JournalRequestEffect {
@@ -535,6 +538,8 @@ export interface CheckTalkEffect {
   type: 'checkTalk';
   db: number;
   seconds: number;
+  /** From then on (audio clock); absent: now. */
+  at?: number;
 }
 /** Parlem in a Celebration (D117): the Hold music bus (its victory track or loop) ducks to `db`, or comes back (0). */
 export interface BedDuckEffect {
@@ -691,8 +696,13 @@ export type EffectType = Effect['type'];
 export type EffectOf<T extends EffectType> = Extract<Effect, { type: T }>;
 
 /** The Check on screen (D107): the presenters pace its reveals, and auto reveals in a row. Audio-clock times. */
+/** An answer's sounds are scheduled this far ahead of their time, so no loop tick is late for them. */
+const CHECK_ANSWER_LEAD_SEC = 0.035;
+
 export interface CheckRun {
   buildup: TimedStep | null;
+  /** When the last suspense gave its answer, by itself or by a press; null for none, and once a step back takes it off. */
+  answeredAt: number | null;
   pendingCorrectAt: number | null;
   talkAt: number | null;
   info: CheckInfo;
@@ -757,6 +767,8 @@ export interface Env {
   /** The Hold music track the runtime would start now for `mood` (audio/holdmusic.ts pick), and whether it plays after
    * the app's fanfare (F77); null or absent: none known, so the fanfare plays and the runtime picks. */
   /** A celebration voice that has really started, including any loop or resumed position. */
+  /** The grid of a Check's revealed song as it plays now; null while only its snippet has been decoded. */
+  checkBeat?: (now: number) => BeatGrid | null;
   celebrationBeat?: (kind: 'winningSong' | 'victory', now: number) => { grid: BeatGrid; source: BeatSource } | null;
   holdPick?: (mood: FanfareMood) => HoldMusicPick | null;
 }
@@ -3723,6 +3735,7 @@ export class Show {
    * back under review.
    */
   showCheck(claim: ClaimInfo) {
+    const fanfareEndAt = this.check?.fanfareEndAt ?? null;
     this.stopCheck(this.check?.info.cue != null);
     const result = this.evaluate(claim);
     const reviewing = claim.status === 'reviewing';
@@ -3745,11 +3758,16 @@ export class Show {
     // Its next press: another reveal, or the cue once the reveals are over (as `reveal` leaves it).
     if (still && !reviewing) claim.cueNext = result.revealUntil == null || info.revealed.length > result.revealUntil;
     this.journalReveals(claim, info.revealed.length);
-    this.check = { info, buildup: null, talkAt: null, pendingCorrectAt: null, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
+    this.check = { info, buildup: null, answeredAt: null, talkAt: null, pendingCorrectAt: null, songs: result.steps, until: result.revealUntil, autoOff: still ? marks.autoOff : false, awaitPress: true, autoAt: null, soundEndAt: null, nextAt: null, failAt: null, fanfareEndAt: null, failSongPicked: false, failPick: null, passAt: null, opening: null };
     this.waitForPress(this.check);
     if (claim.kind !== 'standing') this.setCheckParlem(true);
     // The music is far down once something is revealed, as it was before the Check left the screen.
     if (still && info.revealed.length) this.out.push({ type: 'checkDuck', on: true });
+    // An earlier card's verdict left the round's song far down (D660): it comes back for this card's wait, once that
+    // card's Failure fanfare is over.
+    else if (this.claims.some((c) => settled(c) && this.batch?.claimIds.includes(c.claimId))) {
+      this.out.push({ type: 'checkDuck', on: false, at: Math.max(this.env.now(), fanfareEndAt ?? 0) });
+    }
     this.emit({ type: 'check.started', check: this.checkInfo()! });
   }
 
@@ -3830,7 +3848,13 @@ export class Show {
     if (step !== run.info.revealed.length) return;
     const claim = this.claims.find((c) => c.claimId === claimId);
     if (!claim) return;
-    if (run.buildup) return this.resolveBuildup(run, this.env.now());
+    const now = this.env.now();
+    if (run.buildup) {
+      run.answeredAt = now;
+      return this.resolveBuildup(run, now);
+    }
+    // Too soon to be about the answer: a press on its way to end the suspense, or the second of two that did.
+    if (run.answeredAt != null && now < run.answeredAt + FLOW.check.suspense.latePressSec) return;
     if (claim.cueNext) this.cue(run, claim, this.passes(claim));
     else this.reveal(run, claim);
   }
@@ -3840,20 +3864,24 @@ export class Show {
     const k = run.info.revealed.length;
     const song = run.songs[k];
     if (!song) return;
-    // «Destapa» ends the Check's Parlem (D368): the revealed song plays out.
-    this.setCheckParlem(false);
     const now = this.env.now();
     this.resolveCorrect(run, now);
     const start = now + FLOW.check.revealLeadSec;
     const { sound, durationSec } = stepSound(song, claim.kind, FLOW.check);
-    const suspense = run.info.suspenseIndices?.includes(k);
-    const delay = suspense ? FLOW.check.tensionSec : FLOW.check.flashSec;
+    const suspense = run.info.suspenseIndices?.includes(k) ? suspenseTiming({ index: k, total: run.info.total, kind: claim.kind }, this.heardGrid(k, start), start, FLOW.check.suspense) : null;
+    const delay = suspense?.sec ?? FLOW.check.flashSec;
+    // «Destapa» ends the Check's Parlem (D368): the revealed song plays out. A suspense starts at its full level.
+    if (suspense) this.setCheckParlem(false, 0.01, start);
+    else this.setCheckParlem(false);
     const at = start + delay;
-    const timed: TimedStep = { ...song, at, transitionAt: start, durationSec, sound, ...(suspense ? { suspense: true } : {}) };
+    const timed: TimedStep = { ...song, at, transitionAt: start, durationSec, sound, ...(suspense ? { suspense: suspense.heartbeats } : {}) };
     if (suspense) run.buildup = timed;
     else if (sound === 'snippet') run.pendingCorrectAt = at;
-    if (k === 0) this.out.push({ type: 'checkDuck', on: true });
-    const step: CheckStep = { songId: song.songId, landed: song.landed, atMs: this.env.toEpochMs(start), durationMs: Math.round(delay * 1000) };
+    if (k === 0) this.out.push({ type: 'checkDuck', on: true, ...(suspense ? { fadeSec: FLOW.check.suspense.sinkSec } : {}) });
+    const step: CheckStep = {
+      songId: song.songId, landed: song.landed, atMs: this.env.toEpochMs(start), durationMs: Math.round(delay * 1000),
+      ...(suspense ? { suspense: { heartbeatsMs: suspense.heartbeats.map((s) => Math.round(s * 1000)), answered: false } } : {}),
+    };
     run.info.revealed.push(step);
     this.playCheckStep(run, timed);
     // An interrupted heartbeat isn't a mark. A restart can ask for this song again without giving away the answer.
@@ -3865,6 +3893,13 @@ export class Show {
     run.talkAt = sound === 'snippet' && !last && !this.checkAutoOn && this.game.checkTalkAuto !== false ? run.soundEndAt : null;
     run.autoAt = this.autoRevealing(run) ? run.soundEndAt + FLOW.check.gapSec : null;
     this.emit({ type: 'check.revealed', claimId: claim.claimId, index: k, step: { ...step } });
+  }
+
+  /** The pulse of what the room hears as a reveal is pressed: the song before it, or at the first one the round's own. */
+  heardGrid(index: number, now: number): BeatGrid | null {
+    if (index > 0) return this.env.checkBeat?.(now) ?? null;
+    const cur = this.current;
+    return cur && !this.holdMusic && !this.bed ? this.deckGrid({ songId: cur.songId, startCtx: cur.startCtx, offset: cur.offset, rate: cur.rate }, cur.landedDownbeatIndex, now)?.grid ?? null : null;
   }
 
   playCheckStep(run: CheckRun, step: TimedStep) {
@@ -3883,7 +3918,8 @@ export class Show {
     const at = Math.min(now, pending.at);
     const k = run.info.revealed.length;
     const claim = this.claims.find((c) => c.claimId === run.info.claimId)!;
-    if (at < pending.at) run.info.revealed[k - 1] = { songId, landed, atMs: this.env.toEpochMs(at), durationMs: 0 };
+    const step = run.info.revealed[k - 1];
+    run.info.revealed[k - 1] = at < pending.at ? { songId, landed, atMs: this.env.toEpochMs(at), durationMs: 0 } : { ...step, suspense: step.suspense && { ...step.suspense, answered: true } };
     this.playCheckStep(run, { songId, landed, durationSec, sound, at });
     if (sound !== 'still') this.out.push({ type: 'sfx', name: sound === 'miss' ? 'buzzer' : 'correct', volume: 'check', at });
     this.journalReveals(claim, k);
@@ -3914,6 +3950,7 @@ export class Show {
     run.talkAt = null;
     run.pendingCorrectAt = null;
     run.buildup = null;
+    run.answeredAt = null;
     revealed.pop();
     this.journalReveals(claim, revealed.length);
     run.autoOff = true;
@@ -3966,11 +4003,12 @@ export class Show {
   tickCheck(now: number): boolean {
     const run = this.check;
     if (!run) return false;
-    if (run.buildup && !this.pause && now >= run.buildup.at) {
-      this.resolveBuildup(run, now);
+    if (run.buildup && !this.pause && now >= run.buildup.at - CHECK_ANSWER_LEAD_SEC) {
+      run.answeredAt = run.buildup.at;
+      this.resolveBuildup(run, run.buildup.at);
       return true;
     }
-    if (run.pendingCorrectAt !== null && now >= run.pendingCorrectAt - 0.035) this.resolveCorrect(run, run.pendingCorrectAt);
+    if (run.pendingCorrectAt !== null && now >= run.pendingCorrectAt - CHECK_ANSWER_LEAD_SEC) this.resolveCorrect(run, run.pendingCorrectAt);
     if (run.talkAt != null && now >= run.talkAt) {
       run.talkAt = null;
       this.setCheckParlem(true);
@@ -4101,10 +4139,10 @@ export class Show {
   }
 
   /** The Check's Parlem on or off, its sounds ducked to the Parlem level (the songsParlem slider) or back up. */
-  setCheckParlem(on: boolean) {
+  setCheckParlem(on: boolean, seconds: number = on ? HOLD.duckSec : HOLD.releaseSec, at?: number) {
     if (this.checkParlem === on) return;
     this.checkParlem = on;
-    this.out.push({ type: 'checkTalk', db: on ? this.parlemDb() : 0, seconds: on ? HOLD.duckSec : HOLD.releaseSec });
+    this.out.push({ type: 'checkTalk', db: on ? this.parlemDb() : 0, seconds, at });
   }
 
   /** A Claim decided by its cue (or by hand from a Review), journaled. A valid Claim makes a Winner. */
@@ -5448,7 +5486,7 @@ export class Show {
     return !this.played.has(songId);
   }
 
-  /** The Pace for the song playing's slot: a first play's is the Pace × 22/14 (firstPlaySec). */
+  /** The Pace for the song playing's slot: a first play's is the Pace × 18/14 (firstPlaySec). */
   songPace(): number {
     const cur = this.current;
     return cur && this.isFirstPlay(cur.songId) ? firstPlaySec(this.game.pace) : this.game.pace;
@@ -5845,6 +5883,7 @@ export class Show {
       steer: this.steering() ? { paceFactor: r3(steerFactor(u)), breakSec: pub.nextBreakSec == null ? null : Math.round(pub.nextBreakSec) } : null,
       wouldSteer: this.steering() ? null : this.wouldSteer(targetEndMs, learned),
       public: { rounds: pub.starts.map((s) => ({ number: s.number, startMs: Math.round(s.startMs) })), endMs: Math.round(pub.endMs) },
+      coming: mine.starts.map((s) => ({ number: s.number, startMs: Math.round(s.startMs) })),
       learned: {
         slotFactor: r3(learned.slotFactor), lineStopSec: Math.round(learned.lineStopSec), checkSec: Math.round(learned.checkSec), celebrationSec: Math.round(learned.celebrationSec),
         introSec: Math.round(learned.introSec), breakOverSec: Math.round(learned.breakOverSec), stopsSec: Math.round(learned.stopsSec), songs: learned.songs, rounds: learned.rounds,
@@ -6004,7 +6043,7 @@ export class Show {
       standing: out ? null : this.standing(),
       prizes: { revealed: this.prizesRevealed.map((r) => ({ ...r })) },
       pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: this.autoPace(), auto: !this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
-      schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec), night: schedule.night ?? null },
+      schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec), night: schedule.night ?? null, played: this.night.playedRounds() },
       autoAtMs: toMs(this.timers.autoAt),
       autoFromMs: this.timers.autoAt == null ? null : toMs(this.autoFrom),
       comingSpin: this.comingSpin

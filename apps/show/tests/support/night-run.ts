@@ -3,18 +3,18 @@
 // The night's forecast and Auto's steer (plan/night.ts) run as on the night: tests/night.test.ts. A night is about 10 s.
 import assert from 'node:assert/strict';
 import { checkGamePlan, type GamePlan, type JournalEntry, type NightSchedule, type RoundKind } from '@quina/protocol';
-import { FLOW } from '../../engine/src/config.ts';
+import { FLOW, PACE, SCHEDULE } from '../../engine/src/config.ts';
 import { firstWinAt } from '../../engine/src/game/cards.ts';
 import type { Harness } from './harness.ts';
 
-/** 2026's night (the brief, 18 Dec): Quina 1–5, the Desgraciat, a 10-minute Descans with the Throw, Quina 6–10, the Especial. */
+/** 2026's night (D192; its lengths D672: 10:00 pm, 2-minute Breaks): Quina 1–5, the Desgraciat, a 10-minute Descans with the Throw, Quina 6–10, the Especial. */
 export const KINDS_2026: RoundKind[] = ['normal', 'normal', 'normal', 'normal', 'normal', 'desgraciat', 'normal', 'normal', 'normal', 'normal', 'normal', 'special'];
 
 export function nightPlan2026(startAtMs: number, kinds: RoundKind[] = KINDS_2026): GamePlan {
   const checked = checkGamePlan({
     v: 3, edition: '26', title: 'Q', prizeReveal: 'perRound', sponsors: [],
     rounds: kinds.map((kind, i) => ({ number: i + 1, kind, line: [], bingo: [] })),
-    schedule: { startAtMs, roundMinutes: 16, intervalMinutes: 3, ...(kinds.length > 6 ? { throws: [{ afterRound: 6, minutes: 10 }] } : {}) },
+    schedule: { startAtMs, roundMinutes: 17.5, intervalMinutes: 2, ...(kinds.length > 6 ? { throws: [{ afterRound: 6, minutes: 10 }] } : {}) },
     cheatSheet: { claimRules: [], specialRoundRules: [] },
   });
   assert.ok(checked.ok, checked.ok ? '' : checked.errors.join('; '));
@@ -35,11 +35,28 @@ export interface NightScript {
   doorsSec?: number;
 }
 
+/** A landing's Spin, about: what a press takes to land. */
+const SPIN_SEC = 7;
+/**
+ * A night that takes exactly what the forecast allows (config.ts SCHEDULE): each round's intro to its first landing, the
+ * Line's stop on top of its song's slot, the Check and the Celebration, and the Breaks as their countdowns say. `runNight`'s
+ * own defaults are quicker, by about a minute a round.
+ */
+export const AS_ALLOWED = {
+  introSec: (round: number) => (round === 1 ? SCHEDULE.welcomeSec : SCHEDULE.introSec) - FLOW.shuffleSec - SPIN_SEC,
+  lineCheckSec: () => 0.6 * (SCHEDULE.lineCheckSec + PACE.defaultSec - SPIN_SEC),
+  lineCelebrationSec: () => 0.4 * (SCHEDULE.lineCheckSec + PACE.defaultSec - SPIN_SEC),
+  checkSec: () => SCHEDULE.bingoCheckSec - SCHEDULE.celebrationSec,
+  celebrationSec: () => SCHEDULE.celebrationSec,
+} satisfies NightScript;
+
 export interface NightSample {
   atMs: number;
   round: number;
   scene: string;
   night: NightSchedule;
+  /** The console's flag: the round's expected end. */
+  roundEndMs: number;
   paceFactor: number;
 }
 
@@ -68,7 +85,7 @@ export function runNight(h: Harness, plan: GamePlan, script: NightScript = {}, {
   let nextSample = 0;
   const sample = () => {
     const s = h.show.snapshot();
-    if (s.schedule.night) samples.push({ atMs: h.env.nowMs(), round: h.show.round.number, scene: h.show.scene, night: s.schedule.night, paceFactor: h.show.nudge });
+    if (s.schedule.night) samples.push({ atMs: h.env.nowMs(), round: h.show.round.number, scene: h.show.scene, night: s.schedule.night, roundEndMs: s.schedule.roundEndMs, paceFactor: h.show.nudge });
   };
   /** The clock on, ticking the show, until `done` (or `sec` have passed), sampling the forecast every minute. */
   const run = (done: () => boolean, sec = 4 * 3600) => {
@@ -111,7 +128,7 @@ export function runNight(h: Harness, plan: GamePlan, script: NightScript = {}, {
     const nudges: number[] = [];
     const valid = h.show.phaseModel.valid;
     const lineAt = kind === 'desgraciat' ? null : firstWinAt(valid, h.show.queue, 'line')?.index ?? null;
-    const endAt = (h.show.expectedSongs ?? 46) - 1;
+    const endAt = (h.show.expectedSongs ?? (kind === 'desgraciat' ? SCHEDULE.desgraciatAtSong : SCHEDULE.bingoAtSong)) - 1;
     const landedAt: number[] = [h.env.nowMs()];
     const follow = (target: number) => {
       run(() => {

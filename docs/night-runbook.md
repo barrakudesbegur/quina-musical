@@ -40,6 +40,22 @@ At home, with good internet, on the show laptop and on the spare:
 4. **Until the doors:** charge the tablet, phones A and B and the power bank. Leave the cables, the projector and the desk as they were tested, with someone beside them.
 5. **Before 17:00:** [Starting the night](#starting-the-night), with a new Game. **18:00:** the start.
 
+## The night's schedule: 18:00 to 22:00
+
+Do this once, before the 27th, in **Admin en línia** (Mac app: Adreces → **Admin en línia** → **Obre**). It needs no new Game and no restart: a show that is already running takes the change too.
+
+1. Open **Preparació** and go down to **Horari**.
+2. «Inici de la primera quina» must say **27/12/2026, 18:00**, and «Llançaments» one Descans of **10 min** after the Desgraciat.
+3. In «Durada de cada descans (minuts)», type **2**.
+4. **Then,** in «Final previst», pick **27/12/2026, 22:00**. Do it after the breaks, because changing them moves the end. «Durada mitjana de les quines (minuts)» changes by itself to **17,5**.
+5. Under «A quina hora comença cada quina», read the new times. Quina 1 is the longest, because it has the welcome and only new songs. The Desgraciat is the shortest.
+6. Wait for **«Desat a les …»** at the top.
+7. Check it: on a phone, **Horari** ends at «~10:00 pm»; on the console, the menu's «Final previst de la nit» says about 10:00 pm.
+
+**An older Admin,** with no «Final previst» to pick: type **2** in «Durada de cada descans (minuts)» and **17.5** in «Durada de cada quina (minuts)». It's the same plan.
+
+**On the night,** «Auto» keeps to that end by itself: it shortens or lengthens the songs and the breaks a little, never the Desgraciat, the Especial or the Descans.
+
 ## The definitive prize list
 
 The prizes can change until the night starts. None of this needs a new version of the app.
@@ -68,7 +84,7 @@ The prizes can change until the night starts. None of this needs a new version o
    - Anyone who opens the player app now follows this test. For a private rehearsal, keep the laptop off the internet and use the local console.
    - Hold **Parlem** or **Anunci** to pause. During an intro, hold **Pausa**. The button changes to **Acaba la pausa** and shows the elapsed time. Tap it to resume.
    - **Rehearse a winning card** in a fresh test game. In the local console open ☰ → **Proves**, choose **Quina 1** and note the card number beside **Assaja línia** or **Assaja quina**. Each shortcut replaces the current round with a fresh shuffle and pauses on the song that completes the card. With no sold cards, the unsold warning is expected.
-   - Tap **Comprovar cartró** directly from Pausa. Parlem comes on. Enter the number and tap **Comprovar el #…**. Have someone read the highlighted song, then tap **A** or **Destapa** once. Repeat for four songs or twelve. The pulse icons on the tablet flag planned suspense. Let the heartbeat finish, or press **A** once to resolve it early. The following press advances. A wrong song gets the same buildup, then the red buzzer together with the song. After 2 seconds an unplayed song bends and loops with the broken-tape filter. Press A again for the short failure fanfare and Weide. The switch on Parlem controls whether it returns after each song. **Veure resultat** previews only this card.
+   - Tap **Comprovar cartró** directly from Pausa. Parlem comes on. Enter the number and tap **Comprovar el #…**. Have someone read the highlighted song, then tap **A** or **Destapa** once. Repeat for four songs or twelve. The pulse icons on the tablet flag planned suspense. Let the heartbeat finish (2 to 5 seconds, longer near the end of a card), or press **A** once to resolve it early. The following press advances. A wrong song gets the same buildup, then the red buzzer together with the song. After 2 seconds an unplayed song bends and loops with the broken-tape filter. Press A again for the short failure fanfare and Weide. The switch on Parlem controls whether it returns after each song. **Veure resultat** previews only this card.
    - On the last song let the hook play, then press **A** or **Celebrem!**. After a line, **Següent** continues play. After a quina, press **Passa al descans** when ready. Stop the test show and turn off **Mode proves** before starting the event.
    - *If it fails:* the step that failed says why. «El port 5174 ja és ocupat»: another show is open on this Mac; close it and press **Torna-ho a provar**.
 4. **Run the checks.** Comprovacions → **Comprova-ho tot**. Fix every FALLA: its row says how. These AVÍS are normal: «Ganxos» provisional, and «Comandament» or «Consola» until they connect.

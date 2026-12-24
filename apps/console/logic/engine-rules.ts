@@ -2,7 +2,7 @@
 // - the Heat band of each Phase: the engine draws a round's Heat inside its Phase's band, so the band starts
 //   are where each Phase starts on the header's Heat bar;
 // - the default Pace: the engine starts every round with it (and reports it as `pace.defaultSec`), and the Pace
-//   panel recommends it. The Pace is a repeat's slot; a song's first play in the Game gets 22/14 of it (D174).
+//   panel recommends it. The Pace is a repeat's slot; a song's first play in the Game gets 18/14 of it (D174, D672).
 import { HEAT_BANDS as PROTOCOL_HEAT_BANDS, PACE_DEFAULT_SEC, type PhaseName } from '@quina/protocol';
 
 /** Per Phase, the [low, high] range of the Heat the engine draws for it (0..1). */

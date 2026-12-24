@@ -10,7 +10,7 @@
 // - steerFor: the steer that brings the night's end to the target, as one fraction of each lever's room: the normal
 //   rounds' early and mid songs (the Pace's factor, PACE.nudgeLimits) and the normal Breaks to come (their countdowns,
 //   NIGHT.breakLimitsSec). Never the Desgraciat or the Especial (their rounds are never `steerable`), nor a Throw's Break.
-import { firstPlaySec, type JournalEntry, type NightLearned, type RoundKind } from '@quina/protocol';
+import { firstPlaySec, type JournalEntry, type NightLearned, type PlayedRound, type RoundKind } from '@quina/protocol';
 import { NIGHT, PACE, SCHEDULE } from '../config.ts';
 import { slotsSec, type Gaps, type ScheduleConfig } from './pace.ts';
 
@@ -50,6 +50,8 @@ interface RoundFacts {
   kind: RoundKind;
   /** Its intro's start (the last `scene.changed` to `roundStart` for it before its Shuffle); null if none was seen. */
   introStartMs: number | null;
+  /** Its Shuffle; null when resumed by hand. */
+  shuffledMs: number | null;
   /** Resumed by hand (`round.resumed`): its songs before it have no times. */
   resumed: boolean;
   /** The landings that count, in order. */
@@ -105,6 +107,16 @@ export class NightLearner {
     return first != null ? this.rounds.get(first)?.introStartMs ?? null : this.pendingIntro?.atMs ?? null;
   }
 
+  /** Tonight's rounds as they went, in order, the one introduced or in play last (the state's `schedule.played`). */
+  playedRounds(): PlayedRound[] {
+    const intro = this.pendingIntro;
+    const begun = this.order.filter((n) => n !== intro?.round).map((n): PlayedRound => {
+      const r = this.rounds.get(n)!;
+      return { number: n, startMs: r.introStartMs ?? r.shuffledMs, endMs: r.afterWinMs ?? r.breakStartMs };
+    });
+    return intro ? [...begun, { number: intro.round, startMs: intro.atMs, endMs: null }] : begun;
+  }
+
   /** Count actual landings, including repeats across rounds, excluding undos. */
   playCounts(): Map<number, number> {
     const counts = new Map<number, number>();
@@ -127,7 +139,7 @@ export class NightLearner {
         const introStartMs = this.pendingIntro?.round === entry.round ? this.pendingIntro.atMs : null;
         this.pendingIntro = null;
         this.rounds.set(entry.round, {
-          number: entry.round, kind: entry.roundKind, introStartMs, resumed: entry.kind === 'round.resumed', landings: [], undoPending: false,
+          number: entry.round, kind: entry.roundKind, introStartMs, shuffledMs: entry.kind === 'round.started' ? entry.atMs : null, resumed: entry.kind === 'round.resumed', landings: [], undoPending: false,
           claimKinds: new Map(), claimOpenedMs: [], lineConfirmedMs: null, winMs: null, afterWinMs: null, breakStartMs: null, breakGuideEndMs: null, breakEndMs: null,
         });
         const i = this.order.indexOf(entry.round);
@@ -361,7 +373,7 @@ export interface NightWalk {
   nextBreakSec: number | null;
 }
 
-/** The Pace's factor for a steer (1 − 20% … 1 + 20%: PACE.nudgeLimits). */
+/** The Pace's factor for a steer (1 − 30% … 1 + 20%: PACE.nudgeLimits). */
 export function steerFactor(u: number): number {
   const [lo, hi] = PACE.nudgeLimits;
   return u >= 0 ? 1 - u * (1 - lo) : 1 - u * (hi - 1);

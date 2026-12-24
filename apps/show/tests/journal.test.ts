@@ -445,9 +445,7 @@ assert.ok(loser, 'a card that never completes a row');
 
 /** The Check on screen pressed up to its cue (a pass's plaque or a fail's ✗), not past it. */
 function pressToCue(h: Harness, claimId: string) {
-  for (let n = 0; n < 30 && h.show.check?.info.claimId === claimId && h.show.check.info.cue == null; n++) {
-    h.send('checkNext', { claimId, step: h.show.check.info.revealed.length });
-  }
+  h.pressToCue(claimId);
   assert.ok(h.show.check?.info.cue != null, `${claimId} had its cue`);
 }
 
@@ -472,6 +470,20 @@ function restartedIn(then: (h: Harness) => void) {
   return { h, r, restored, journal };
 }
 
+test('a restart right after a press ended a suspense: the first press on the new page counts', () => {
+  const { r } = restartedIn((h) => {
+    h.send('claim', { cardId: card.id });
+    h.show.check!.info.suspenseIndices = [0];
+    h.send('checkNext', { claimId: 'cl-1', step: 0 });
+    h.advance(0.7);
+    h.send('checkNext', { claimId: 'cl-1', step: 1 });
+    assert.ok(h.show.check?.answeredAt != null && h.show.check.info.revealed.length === 1);
+  });
+  assert.equal(r.show.check?.answeredAt, null);
+  r.send('checkNext', { claimId: 'cl-1', step: 1 });
+  assert.equal(r.show.check?.info.revealed.length, 2);
+});
+
 /** The console's board now: its stage and the big button's command. */
 const consoleOf = (r: Harness) => {
   const flow = flowOf({ v: PROTOCOL_VERSION, ...r.show.snapshot() });
@@ -493,6 +505,17 @@ test("a restart after the last card's pass (its plaque) comes back to the waitin
   assert.deepEqual([r.show.scene, r.show.celebration?.kind, r.show.celebration?.cardIds], ['celebration', 'line', [card.id]]);
   assert.ok(out.some((e) => e.type === 'sfx' && e.name === FLOW.celebration.fanfare), 'with its fanfare');
   assert.deepEqual(replayJournal(journal()), r.show.record());
+});
+
+test("a restart with a card still to check after an earlier one's verdict: the music comes back at the Claim's level", () => {
+  const { r } = restartedIn((h) => {
+    h.send('claim', { cardIds: [card.id, loser.id] });
+    pressToCue(h, 'cl-1');
+    h.advance(FLOW.check.nextCardSec + 0.1);
+  });
+  assert.deepEqual([r.show.check?.info.claimId, r.show.check?.info.revealed.length], ['cl-2', 0]);
+  const last = r.log.filter((e) => e.type === 'checkDuck').at(-1);
+  assert.deepEqual([last?.on, last?.keepRoundDown], [false, undefined], 'not far down until its first reveal');
 });
 
 test('a restart with the shared Celebration waiting (an earlier card passed, the last one failed) waits for it again', () => {

@@ -9,29 +9,33 @@
 //   or the intro on screen), a round its Shuffle (`startedAtMs`), a Descans its Break's start (`breakAtMs`, or the Break
 //   on screen). One the feed has no time for (an older cloud) shows none, never a guess.
 // - **Rows to come** show a "~" prediction, walked forward from the latest real moment: the opening lasts
-//   OPENING_MINUTES, a round its kind's share of the night's pace (ROUND_WEIGHT), a Break its minutes (breakMinutes:
-//   the Interval, or a planned Throw's Descans), and the Break on screen ends at its `guideEndMs` (the console moves
-//   it). Nothing is predicted before now: a late night, or a round running long, pushes every row after it.
-//   Before anything happened, the opening is due at the plan's `startAtMs`.
-// - **The pace** is one length per round (a normal round's; the Desgraciat's is half), the same for every round to
-//   play, so no row is ever squeezed: it is the one that makes the walk end when the cloud expects the night to
-//   (`gameEndMs`, the engine's own Schedule at its real Pace and Drift, rounded to 5 minutes), within ROUND_RANGE.
+//   OPENING_MINUTES, a round its share of the night's pace (@quina/protocol plannedRoundMinutes: Quina 1's new songs take
+//   longer, the Desgraciat half), a Break its minutes (breakMinutes: the Interval, or a planned Throw's Descans), and the
+//   Break on screen ends at its `guideEndMs` (the console moves it). Nothing is predicted before now: a late night, or
+//   a round running long, pushes every row after it. Before anything happened, the opening is due at the plan's
+//   `startAtMs`.
+// - **The pace** is one average round, which every round to play takes its own share of, so no row is ever squeezed: it
+//   is the one that makes the walk end when the cloud expects the night to (`gameEndMs`, the engine's own Schedule at
+//   its real Pace and Drift, rounded to 5 minutes), within ROUND_RANGE.
 //   The engine counts the night from the coming round's Shuffle, so the opening still to come is added to its end.
-//   Without `gameEndMs` (an older cloud, no laptop yet), the plan's `roundMinutes`. Once the night began, «Fi» is the
-//   walk's end, so the rows and «Fi» tell one story even when the cloud's end is out of range.
+//   Without `gameEndMs` (an older cloud, no laptop yet), the plan's `roundMinutes`: before the night, the rows are then
+//   Admin's planned times. Once the night began, «Fi» is the walk's end, so the rows and «Fi» tell one story even when
+//   the cloud's end is out of range.
 // The doors' row keeps the plan's time (the show doesn't record when the doors open): "~" while it's still to come, none
 // once it's past or the opening began ("the times that are in the past should not have «~»", the user, 18 Dec 2026).
 //
 // **The engine's timetable** (`state.schedule`, the user, 18 Dec 2026: the forecast learns tonight's times and Auto
 // steers towards the plan's end), when the cloud sends one, replaces the walk for the rows to come: each round not
 // started yet at its start there, a Descans its minutes before the round after it, to the minute and never before now.
+// Quina 1 starts there with its opening, which has its own row: Quina 1's comes OPENING_MINUTES after it, as in the walk.
 // An older cloud or engine sends none, and the walk above stays.
 // **«Fi»**: before the night begins (nobody pressed «Començar la nit» yet), the plan's «Final previst» (Admin's,
-// `plannedEndMs`) rounded UP to the quarter hour, or the forecast's end so rounded if it's later ("even if we actually
-// plan to end at 9:55pm we should show the users a consistent 10pm. at least before the show starts, then we may show
-// the exact time even if before 10pm", the user, 18 Dec 2026). Once it began, the forecast's end to the minute (or
-// the walk's).
+// `plannedEndMs`) rounded UP to the quarter hour, or the forecast's end so rounded once it's over END_SLACK_MS later (a
+// plan that ends at 10:00 pm on the dot, with a forecast of 10:01, is still 10:00 pm) ("even if we actually plan to end
+// at 9:55pm we should show the users a consistent 10pm. at least before the show starts, then we may show the exact time
+// even if before 10pm", the user, 18 Dec 2026). Once it began, the forecast's end to the minute (or the walk's).
 // Pure: the cloud's clock comes in as `nowMs`.
+import { ROUND_ALLOWANCES_SEC, plannedRoundMinutes, roundSide } from '@quina/protocol';
 import type { PublicPlan } from '../../../packages/ui/plan.ts';
 import { breakMinutes, plannedEndMs } from '../../../packages/ui/plan.ts';
 import type { PublicState, RoundKind } from '../feed/public.ts';
@@ -64,17 +68,11 @@ export type TimelineRow =
 
 /**
  * The night's opening, from «Començar la nit» to Quina 1's Shuffle: the presenters, the game explained, round 1's
- * prizes. 2025's welcome took 5 minutes from the Game's start to the first song (docs/research/reports/night-2025-data.md).
+ * prizes (2025's took 5 minutes). It is part of Quina 1's planned length.
  */
-export const OPENING_MINUTES = 5;
+export const OPENING_MINUTES = ROUND_ALLOWANCES_SEC.welcome / 60;
 
-/**
- * Each kind's length against a normal round's. The Desgraciat ends at its last card standing, about 21 songs and one
- * Check against a normal round's 46 and two (the engine's SCHEDULE): 2025's took 8 minutes, the others 11–21.
- */
-export const ROUND_WEIGHT: Readonly<Record<RoundKind, number>> = { normal: 1, special: 1, desgraciat: 0.5 };
-
-/** A normal round's plausible length, in minutes: the pace fitted to the cloud's end stays in it. */
+/** An average round's plausible length, in minutes: the pace fitted to the cloud's end stays in it. */
 export const ROUND_RANGE = [8, 40] as const;
 
 /** A round in play past its predicted end still has this long to go (its last songs and its Check). */
@@ -84,6 +82,8 @@ const MIN = 60_000;
 
 /** «Fi» before the night: rounded up to this (9:52 pm → 10:00 pm). */
 export const END_ROUNDING_MS = 15 * MIN;
+/** «Fi» before the night: a forecast at most this much past the plan's end is the plan's, not the next quarter hour's. */
+export const END_SLACK_MS = 5 * MIN;
 
 /** A forecast time as Horari shows it: to the minute. */
 const toMinute = (ms: number): number => Math.round(ms / MIN) * MIN;
@@ -119,12 +119,18 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
     : openingDue === null ? null
     : openingDue + OPENING_MINUTES * MIN;
 
-  /** The night walked at `unitMs`, a normal round's length, for the rounds still to play. */
+  /** Each round's share of an average one (1). */
+  const shares = plannedRoundMinutes({
+    rounds: rounds.map((r) => ({ number: r.number, kind: r.kind, side: roundSide(plan?.rounds.find((p) => p.number === r.number) ?? {}) })),
+    schedule: { roundMinutes: 1 },
+  });
+  /** The night walked at `unitMs`, an average round's length, for the rounds still to play. */
   const walk = (unitMs: number): Walked[] => {
     let cursor: number | null = firstShuffle;
     return rounds.map((round, i) => {
       const real = played.get(round.number);
-      const lengthMs = ROUND_WEIGHT[round.kind] * unitMs;
+      // Quina 1's length has the opening in it, which is already behind its Shuffle.
+      const lengthMs = Math.max(0, shares[i] * unitMs - (i === 0 ? OPENING_MINUTES * MIN : 0));
       let startMs: number | null;
       let endMs: number | null;
       if (real) {
@@ -155,6 +161,10 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
   // The engine's timetable for the rounds to come, to the minute and never before now (none after the night).
   const forecast = after ? null : (state?.schedule ?? null);
   const forecastStart = new Map((forecast?.rounds ?? []).map((r) => [r.number, Math.max(toMinute(r.startMs), nowMs)] as const));
+  const forecastRow = (number: number): number | undefined => {
+    const at = forecastStart.get(number);
+    return number === first && at !== undefined ? Math.max(at, firstShuffle ?? at) : at;
+  };
   // Nothing has begun: no round played, «Benvinguda» not on.
   const begun = openingState !== 'next' || played.size > 0 || (state != null && state.scene !== 'before');
 
@@ -170,7 +180,7 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
   rows.push({ kind: 'opening', state: openingState, atMs: openingReal ?? openingAt, predicted: openingReal === null && openingAt !== null });
   rounds.forEach((round, i) => {
     const w = walked[i];
-    const startMs = w.started ? w.startMs : (forecastStart.get(round.number) ?? w.startMs);
+    const startMs = w.started ? w.startMs : (forecastRow(round.number) ?? w.startMs);
     rows.push({
       kind: 'round',
       number: round.number,
@@ -203,7 +213,7 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
   });
   const liveEndMs = after ? null : forecast ? Math.max(toMinute(forecast.endMs), nowMs) : (lastEnd(walked) ?? state?.gameEndMs ?? null);
   const planEndMs = plan ? plannedEndMs(plan) : null;
-  const endMs = liveEndMs === null || begun || planEndMs === null ? liveEndMs : upToQuarter(Math.max(planEndMs, liveEndMs));
+  const endMs = liveEndMs === null || begun || planEndMs === null ? liveEndMs : upToQuarter(liveEndMs > planEndMs + END_SLACK_MS ? liveEndMs : planEndMs);
   if (endMs !== null) rows.push({ kind: 'end', state: 'next', atMs: endMs, predicted: true });
   return rows;
 }
@@ -214,7 +224,7 @@ function upToQuarter(ms: number): number {
 }
 
 /**
- * A normal round's length (ms) for the rounds still to play: the one in ROUND_RANGE whose walk ends at the cloud's end
+ * An average round's length (ms) for the rounds still to play: the one in ROUND_RANGE whose walk ends at the cloud's end
  * (the walk's end grows with it, so a bisection finds it), the nearest bound when none does, or the plan's
  * `planMs` without a cloud's end.
  */

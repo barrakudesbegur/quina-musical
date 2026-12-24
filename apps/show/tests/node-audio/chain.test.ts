@@ -13,7 +13,7 @@ import { FLOW } from '../../engine/src/config.ts';
 import { SKIP_WITHOUT_NIGHT } from '../support/node-audio.ts';
 import { renderWithSuspends } from '../support/offline.ts';
 import { renderEngine, type EngineRun } from '../support/engine-offline.ts';
-import { landings, probe, sequence, spins, type Probe, type ScriptStep } from '../support/engine-script.ts';
+import { checkTakesPress, landings, probe, sequence, spins, type Probe, type ScriptStep } from '../support/engine-script.ts';
 
 const BESOS = 10;
 
@@ -41,7 +41,7 @@ function pressThroughCheck(what: string): ScriptStep[] {
   let last = -Infinity;
   const press: ScriptStep = {
     what: `${what}: press`,
-    ready: (run, now) => run.show.scene !== 'check' || (run.show.check != null && run.show.check.info.cue == null && now >= last + 1 && !run.show.check.buildup),
+    ready: (run, now) => run.show.scene !== 'check' || (checkTakesPress(run, now) && now >= last + 1),
     act: (run, now) => {
       const check = run.show.check;
       if (run.show.scene !== 'check' || !check) return;

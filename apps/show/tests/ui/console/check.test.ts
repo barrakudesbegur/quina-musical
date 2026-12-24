@@ -2,7 +2,7 @@
 // big button's press (the step it expects), «Enrere», «Revisió manual», «Seguides», and the Review's confirmations.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHECK_SUSPENSE_MS } from '@quina/protocol';
+import type { CheckStep } from '@quina/protocol';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
@@ -71,15 +71,15 @@ test('planned heartbeats follow the claimed row and disclose no result, includin
   for (const kind of ['line', 'standing'] as const) {
     const landed = kind === 'standing';
     const at = landed ? 0 : 8;
-    const first = { songId: claim.markedCard[at].songId, landed, atMs: NOW, durationMs: CHECK_SUSPENSE_MS };
+    const first = { songId: claim.markedCard[at].songId, landed, atMs: NOW, durationMs: 3000, suspense: { heartbeatsMs: [0, 1000, 2000], answered: false } };
     const markedCard = claim.markedCard.map((s, i) => i === at ? { ...s, landed } : s);
     const c = { ...check, kind, suspenseIndices: [0, 3], revealed: [first] };
-    const row = (time: number, durationMs = CHECK_SUSPENSE_MS) =>
-      checkCells({ ...c, revealed: [{ ...first, durationMs }] }, { ...claim, markedCard, revealUntil: 0 }, time, false).filter((cell) => cell.inCheck);
-    const blind = row(NOW + CHECK_SUSPENSE_MS - 1);
+    const row = (time: number, step: CheckStep = first) =>
+      checkCells({ ...c, revealed: [step] }, { ...claim, markedCard, revealUntil: 0 }, time, false).filter((cell) => cell.inCheck);
+    const blind = row(NOW + 2999);
     assert.deepEqual(blind.slice(0, 4).map((cell) => cell.suspense), ['active', null, null, 'planned']);
     assert.ok(blind.every((cell) => cell.mark === null && !cell.skipped && !cell.next));
-    for (const done of [row(NOW + CHECK_SUSPENSE_MS), row(NOW, 0)]) {
+    for (const done of [row(NOW + 3000), row(NOW, { songId: first.songId, landed, atMs: NOW, durationMs: 0 })]) {
       assert.equal(done[0].mark, 'bad');
       assert.ok(done.every((cell) => !cell.suspense && !cell.next));
       assert.ok(done.slice(1).every((cell) => cell.skipped));

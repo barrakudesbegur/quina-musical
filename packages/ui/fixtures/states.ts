@@ -5,7 +5,6 @@
 import {
   AUTO_SOUNDS_DEFAULT,
   VOLUME_DEFAULTS,
-  CHECK_SUSPENSE_MS,
   announceDefault,
   PROTOCOL_VERSION,
   STANDING_LIST_MAX,
@@ -24,6 +23,7 @@ import {
 } from '@quina/protocol';
 import type { FlowFields, FlowState } from '../flow.ts';
 import { cardFace, type CatalogCard } from '../data/catalog.ts';
+import { NIGHT_MOMENTS, nightPlan, nightRounds, nightSchedule, type NightMomentName } from './night.ts';
 import { SAMPLE_PLAN } from './plan.ts';
 
 /** A snapshot with every show-flow field present (what the merged engine will send). */
@@ -141,7 +141,7 @@ export function baseState(now: number): FullState {
     possibleWinners: { line: [], bingo: [] },
     // Running 2 min late (roundDriftSec 120), so the engine squeezes the slots to catch up (driftNudge < 1); without
     // the night's target (no `schedule.night`), the console's «Auto» reads the round's own nudge: «↑ 5%».
-    pace: { sec: 14, firstPlaySec: 22, auto: true, nudge: 0.95, slotSec: 13.3, spinSec: 7 },
+    pace: { sec: 14, firstPlaySec: 18, auto: true, nudge: 0.95, slotSec: 13.3, spinSec: 7 },
     schedule: { roundEndMs: now + 27 * 60000, gameEndMs: now + 140 * 60000, roundDriftSec: 120, gameDriftSec: 300 },
     autoAtMs: now + 9000,
     // The Spin auto-advance presses then, as the engine has planned it: 7 s (F17).
@@ -281,6 +281,9 @@ export function cardFinding(cardId: number, kind: WinKind, landed: ReadonlySet<n
 /** A revealed song's sound, as the engine plays it (stepSound): its snippet, the broken record or the knock. */
 const revealMs = (song: { landed: boolean }, kind: WinKind): number => (song.landed ? PACED.snippetMs : kind === 'standing' ? PACED.stillMs : PACED.missMs);
 
+/** A suspense over music at 150 beats a minute, as plan/check-suspense.ts times it. */
+const SUSPENSE = { durationMs: 2000, heartbeatsMs: [0, 800, 1200, 1600] };
+
 /** One Claim of a Check fixture. */
 interface PacedSpec {
   claimId: string;
@@ -289,6 +292,8 @@ interface PacedSpec {
   atMs: number;
   /** Zero-based presenter hints. An active heartbeat delays the verdict. */
   suspenseIndices?: number[];
+  /** The last revealed song's suspense still holds its answer back. */
+  heartbeat?: true;
   /** How many of its songs are revealed (on screen), else it isn't on screen. */
   revealed?: number;
   /** When the last revealed song's sound started; the earlier ones a press apart before it. */
@@ -313,8 +318,9 @@ function pacedClaim(spec: PacedSpec, round: number, landed: ReadonlySet<number>,
   const revealed: CheckStep[] = [];
   let at = spec.lastAtMs ?? spec.atMs;
   for (let i = shown.length - 1; i >= 0; i--) {
-    const durationMs = spec.suspenseIndices?.includes(i) ? CHECK_SUSPENSE_MS : revealMs(shown[i], spec.kind);
-    revealed.unshift({ songId: shown[i].songId, landed: shown[i].landed, atMs: at, durationMs });
+    const durationMs = spec.suspenseIndices?.includes(i) ? SUSPENSE.durationMs : revealMs(shown[i], spec.kind);
+    const beating = spec.heartbeat && i === shown.length - 1;
+    revealed.unshift({ songId: shown[i].songId, landed: shown[i].landed, atMs: at, durationMs, ...(beating && { suspense: { heartbeatsMs: SUSPENSE.heartbeatsMs, answered: false } }) });
     if (i > 0) at -= PACED.pressGapMs + revealMs(shown[i - 1], spec.kind);
   }
   const cue = spec.cue ?? null;
@@ -809,8 +815,25 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       }),
     };
   },
-  /** The night 12 min late with Auto at both limits (songs ×0.8, the next Break at a minute): the red chip. */
-  nightOutOfReach: (now) => ({ state: nightState(now, 81, 12, { paceFactor: 0.8, breakSec: 60 }) }),
+  /** The night 12 min late with Auto at both limits (songs ×0.7, the next Break at a minute): the red chip. */
+  nightOutOfReach: (now) => ({ state: nightState(now, 81, 12, { paceFactor: 0.7, breakSec: 60 }) }),
+  // ---- The guide's «Horari» tab: 27 December's 12 rounds at different moments (fixtures/night.ts, its plan too) ----
+  ...(Object.fromEntries((Object.keys(NIGHT_MOMENTS) as NightMomentName[]).map((name) => [name, (now: number) => ({ state: hoursState(now, name) })])) as Record<NightMomentName, (now: number) => DemoScript>),
+  /** `hoursLate`, then 4 s in the forecast moves 2 minutes, and 8 s in the round is over and its Break begins. */
+  hoursMoves: (now) => {
+    const s = hoursState(now, 'hoursLate');
+    const night = s.schedule.night!;
+    const MIN = 60_000;
+    const moved = { ...s, schedule: { ...s.schedule, roundEndMs: s.schedule.roundEndMs + 2 * MIN, gameEndMs: s.schedule.gameEndMs + 2 * MIN, gameDriftSec: s.schedule.gameDriftSec! + 120,
+      night: { ...night, coming: night.coming!.map((r) => ({ ...r, startMs: r.startMs + 2 * MIN })) } } };
+    const next = comingRound(nightPlan('hoursLate', now, SAMPLE_PLAN), s.round.number + 1);
+    const toBreak = withFlow(moved, {
+      ...outOfPlay(moved, s.round.number, next), scene: 'interval', autoAtMs: null, current: null, next: null,
+      interval: { sinceMs: now + 8000, nextRound: s.round.number + 1, guideEndMs: now + 68_000 },
+      schedule: { ...moved.schedule, played: moved.schedule.played!.map((r) => (r.endMs === null ? { ...r, endMs: now + 8000 } : r)) },
+    });
+    return { state: s, events: [{ afterMs: 4000, event: later(moved, 2, now + 4000) }, { afterMs: 8000, event: later(toBreak, 3, now + 8000) }] };
+  },
   // The garland at each Heat level (ANIMATIONS.md "The garland's lights"): the engine's Heat, and a sample that has
   // already arrived, so the projector shows it at once.
   playCold: (now) => withHeat(baseState(now), 0.1, now),
@@ -965,10 +988,10 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   }),
   /** The same buildup precedes the last answer, right or wrong. */
   checkHeartbeat: (now) => ({
-    state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 250 }], FIXTURE_LANDED),
+    state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 250, heartbeat: true }], FIXTURE_LANDED),
   }),
   checkHeartbeatPass: (now) => ({
-    state: pacedCheck(lineState(now), [{ ...CARD_123, suspenseIndices: [3], atMs: now - 16000, revealed: 4, lastAtMs: now - 250 }], FIXTURE_LANDED_LINE),
+    state: pacedCheck(lineState(now), [{ ...CARD_123, suspenseIndices: [3], atMs: now - 16000, revealed: 4, lastAtMs: now - 250, heartbeat: true }], FIXTURE_LANDED_LINE),
   }),
   /** #57 at its cue: «Elefants», the 4th, didn't sound, so the next press is «Fallada» (the fail moment). */
   checkFailed: (now) => ({ state: pacedCheck(baseState(now), [{ ...CARD_57, atMs: now - 16000, revealed: 4, lastAtMs: now - 2100 }], FIXTURE_LANDED) }),
@@ -1303,7 +1326,7 @@ function nightState(now: number, targetInMin: number, driftMin: number, steer: {
   return {
     ...s,
     round: { ...s.round, number: 6 },
-    pace: { sec: 14, firstPlaySec: 22, defaultSec: 14, auto: true, nudge: steer.paceFactor, slotSec: 14 * steer.paceFactor, spinSec: 7 },
+    pace: { sec: 14, firstPlaySec: 18, defaultSec: 14, auto: true, nudge: steer.paceFactor, slotSec: 14 * steer.paceFactor, spinSec: 7 },
     schedule: {
       roundEndMs: now + 13 * 60000,
       gameEndMs: steeredEndMs,
@@ -1320,9 +1343,38 @@ function nightHandState(s: FullState, sec: number): FullState {
   return {
     ...s,
     game: { ...s.game, pace: sec, paceLocked: true },
-    pace: { ...s.pace, sec, firstPlaySec: Math.round(((sec * 22) / 14) * 100) / 100, auto: false, nudge: 1, slotSec: sec },
+    pace: { ...s.pace, sec, firstPlaySec: Math.round(((sec * 18) / 14) * 100) / 100, auto: false, nudge: 1, slotSec: sec },
     schedule: { ...s.schedule, night: { ...night, steer: null, wouldSteer: night.steer } },
   };
+}
+
+/** A moment of 27 December (fixtures/night.ts): at the doors, in a round, in a Break, or after the night. */
+function hoursState(now: number, name: NightMomentName): FullState {
+  const s = baseState(now);
+  const { current, next } = nightRounds(name, now, nightPlan(name, now, SAMPLE_PLAN));
+  const schedule = nightSchedule(name, now);
+  const { steer, wouldSteer } = schedule.night ?? {};
+  const auto = !wouldSteer;
+  const pace = { ...s.pace, sec: auto ? 14 : 17, defaultSec: 14, auto, nudge: steer?.paceFactor ?? 1 };
+  const night = { ...s, game: { ...s.game, paceLocked: !auto }, pace, schedule, winners: [] };
+  if (!current) {
+    const doors = FIXTURES.before(now).state as FullState;
+    return { ...doors, ...outOfPlay(doors, null, next), schedule, pace };
+  }
+  const { startedAtMs, ...round } = current;
+  const inPlay = { ...night, round: { ...s.round, ...round, startedAtMs } };
+  if (schedule.played?.at(-1)?.endMs == null) return { ...inPlay, cards: { ...s.cards, validCount: VALID_IN_PLAY[round.cardType] ?? 0 } };
+  if (!next) return withFlow(inPlay, { ...outOfPlay(inPlay, round.number, null), scene: 'after', status: 'idle', autoAtMs: null, current: null, next: null });
+  const sinceMs = schedule.played.at(-1)!.endMs!;
+  return withFlow(inPlay, {
+    ...outOfPlay(inPlay, round.number, next),
+    scene: 'interval',
+    autoAtMs: null,
+    current: null,
+    next: null,
+    interval: { sinceMs, nextRound: round.number + 1, guideEndMs: sinceMs + (round.kind === 'desgraciat' ? 10 * 60_000 : 1000 * (steer?.breakSec ?? 120)) },
+    intervalMusic: { set: 'breaks', track: { title: 'Last Christmas', artist: 'Wham!', index: 3, count: 24, cover: '/intervalcovers/breaks/last-christmas-wham.jpg', sinceMs: now - 25000, previous: true } },
+  });
 }
 
 /** The Especial (Quina Especial, its own 17 s in Auto), the night 4 min late. */
@@ -1332,7 +1384,7 @@ function nightEspecialState(now: number): FullState {
     ...s,
     round: { ...s.round, number: 7, kind: 'special', cardType: 'especial' },
     cards: { ...s.cards, validCount: 41 },
-    pace: { sec: 17, firstPlaySec: 26.71, defaultSec: 17, auto: true, nudge: 1, slotSec: 17, spinSec: 7 },
+    pace: { sec: 17, firstPlaySec: 21.86, defaultSec: 17, auto: true, nudge: 1, slotSec: 17, spinSec: 7 },
     heat: 0.45,
     phase: 'mid',
   };

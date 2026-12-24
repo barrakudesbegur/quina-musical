@@ -19,7 +19,7 @@
 <script lang="ts">
   import { getAttention } from '../attention.svelte.ts';
   import IconButton from '../../../packages/ui/components/IconButton.svelte';
-  import { clockParts, formatClock } from '../../../packages/rules/time.ts';
+  import { clockParts, formatClock, nearestMinute } from '../../../packages/rules/time.ts';
   import { getConsole } from '../context.ts';
   import { HEAT_BANDS } from '../logic/engine-rules.ts';
   import { heatMeterLook } from '../logic/no-cards.ts';
@@ -78,10 +78,10 @@
       <div class="header__times">
         <p class="header__ends">
           <span class="header__end" title={S.header.roundEnd}>
-            <Icon name="flag" /><span class="visually-hidden">{S.header.roundEnd}: </span>{formatClock(snap.schedule.roundEndMs)}
+            <Icon name="flag" /><span class="visually-hidden">{S.header.roundEnd}: </span>{formatClock(nearestMinute(snap.schedule.roundEndMs))}
           </span>
           <span class="header__end header__end--night" title={S.header.gameEnd}>
-            <Icon name="moon" /><span class="visually-hidden">{S.header.gameEnd}: </span>{formatClock(snap.schedule.gameEndMs)}
+            <Icon name="moon" /><span class="visually-hidden">{S.header.gameEnd}: </span>{formatClock(nearestMinute(snap.schedule.gameEndMs))}
           </span>
         </p>
         {#if drift}

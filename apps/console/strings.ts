@@ -21,6 +21,8 @@ import type { WiiStatus } from './wii/session.ts';
 export { CA };
 
 const seconds = (s: number) => `${s} s`;
+/** A length that never breaks across two lines («20 min»). */
+const unbroken = (text: string) => text.replaceAll(' ', '\u00a0');
 const kindLabel: Record<WinKind, string> = CA.prizeKind;
 /** "A, B i C". */
 const listing = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} i ${items[items.length - 1]}`);
@@ -204,6 +206,60 @@ export const S = {
     /** The slider's stops by their seconds, slow to fast (snail, turtle, walker, rabbit, rocket). */
     names: { 30: 'Molt lent', 21: 'Tranquil', 17: 'Normal', 14: 'Ràpid', 11: 'Molt ràpid' } as Readonly<Partial<Record<number, string>>>,
     stopLabel: (name: string | undefined, s: number) => (name ? `${name}, ${s} s` : `${s} s`),
+  },
+
+  /** The guide's «Horari» tab (NightHours.svelte): the night's times, as the engine knows and forecasts them. */
+  hours: {
+    tab: 'Horari',
+    /** How the night will end: the header's Drift, in words. The rounds' own differences are in their rows. */
+    drift: {
+      onTime: () => "Acabarem a l'hora",
+      late: (m: number) => `Acabarem ${unbroken(formatMinutes(m))} tard`,
+      early: (m: number) => `Acabarem ${unbroken(formatMinutes(m))} d'hora`,
+    },
+    /** After the night. */
+    ended: {
+      onTime: () => "Hem acabat a l'hora",
+      late: (m: number) => `Hem acabat ${unbroken(formatMinutes(m))} tard`,
+      early: (m: number) => `Hem acabat ${unbroken(formatMinutes(m))} d'hora`,
+    },
+    /** Before the end's clock time: under the words above, or on its own without a plan to compare with. */
+    end: { coming: 'Cap a les', over: 'A les' },
+    endAlone: { coming: 'Acabarem cap a les', over: 'Hem acabat a les' },
+    target: 'Segons el pla, a les',
+    noStart: "El pla no té hora d'inici: no es pot saber si anem tard ni quan comença cada quina.",
+    /** The laptop is out of reach: what shows is the last it said. */
+    stale: 'Sense connexió amb el portàtil: aquestes hores poden ser velles.',
+    /** What Auto does; the names in «» are drawn heavier, as in the rest of the guide. */
+    auto: {
+      hand: '«Auto» està apagat: heu triat el «Ritme» a mà.',
+      songs: { faster: (pct: number) => `«Auto» fa les cançons un ${pct}% més curtes.`, slower: (pct: number) => `«Auto» fa les cançons un ${pct}% més llargues.` },
+      same: '«Auto» no ha de canviar el ritme.',
+      desgraciat: 'El Desgraciat va al seu ritme.',
+      after: { faster: (pct: number) => `Després, «Auto» farà les cançons un ${pct}% més curtes.`, slower: (pct: number) => `Després, «Auto» farà les cançons un ${pct}% més llargues.` },
+      special: "L'Especial va al seu ritme: «Auto» no la toca.",
+      nextBreak: (sec: number, afterLong: boolean) =>
+        `El pròxim descans${afterLong ? ' curt' : ''} durarà ${[sec >= 60 && `${Math.floor(sec / 60)}\u00a0min`, sec % 60 > 0 && `${sec % 60}\u00a0s`].filter(Boolean).join(' ')}.`,
+      spent: 'Ja no pot anar més de pressa.',
+    },
+    /** A round over, beside its ✓ (spoken). */
+    done: "Ja s'ha jugat",
+    now: 'Ara',
+    /** Before an expected time: drawn, and spoken. */
+    expected: '~',
+    expectedLong: 'cap a les',
+    unknown: '—',
+    /** Under the round going on: its Quina's expected time, then when it came. */
+    ends: (clock: string) => `Fins cap a les ${clock}`,
+    won: (clock: string) => `Fins a les ${clock}`,
+    /** Over the rounds' minutes: what they are measured against. */
+    deltaTitle: 'Respecte al pla',
+    /** A round's start against the plan's, spoken; drawn as the header's Drift («+6 min», formatDrift). */
+    delta: { onTime: () => "a l'hora", late: (m: number) => `${formatMinutes(m)} tard`, early: (m: number) => `${formatMinutes(m)} d'hora` },
+    /** Under the round a short Break leads to, while it goes on. */
+    breakNow: 'Ara, descans',
+    break: CA.scene.interval,
+    minutes: formatMinutes,
   },
 
   /** The Futur tab (D170): hidden until «Mirar el futur»; then the first wins and the songs to come. */

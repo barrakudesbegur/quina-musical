@@ -311,10 +311,16 @@ export const S = {
     doorsAfterStart: 'La venda de cartrons ha de començar abans de la primera quina.',
     start: 'Inici de la primera quina',
     clearStart: "Treure l'hora",
-    roundMinutes: 'Durada de cada quina (minuts)',
+    /** The rounds' average: each one's own length is worked out from its songs (@quina/protocol plannedRoundMinutes). */
+    roundMinutes: 'Durada mitjana de les quines (minuts)',
     intervalMinutes: 'Durada de cada descans (minuts)',
-    plannedEnd: (time: string) => `Final previst: ${time}`,
+    /** Setting it works out the average. */
+    plannedEnd: 'Final previst',
+    plannedEndHelp: "En canviar-lo, es recalcula la durada mitjana de les quines.",
+    endTooEarly: "Massa d'hora: no hi caben totes les quines i els descansos.",
     noStart: "Sense hora d'inici, no hi ha final previst.",
+    /** Each round's planned start, with its own expected length. */
+    times: 'A quina hora comença cada quina',
     /** The planned Throws (D136, D192): the break after that round lasts its minutes, the throw inside it. */
     throws: 'Llançaments',
     throwsHelp: "El descans de després d'aquella quina dura els minuts que hi posis, amb el llançament a dins (en lloc del descans normal).",

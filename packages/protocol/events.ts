@@ -238,7 +238,7 @@ export interface FutureInfo {
 export interface PaceInfo {
   /** The Pace: a repeat's slot (a song played in an earlier round of this Game). */
   sec: number;
-  /** A song's first play in the Game gets this slot instead: `sec` × 22/14 (vocabulary.ts firstPlaySec, D174). */
+  /** A song's first play in the Game gets this slot instead: `sec` × 18/14 (vocabulary.ts firstPlaySec, D174, D672). */
   firstPlaySec: number;
   /** The Pace each round starts with (PACE_DEFAULT_SEC.repeat), which the console recommends. */
   defaultSec?: number;
@@ -260,15 +260,31 @@ export interface ScheduleInfo {
   gameDriftSec: number | null;
   /** The night aimed at one end (NightSchedule). Absent from an older engine; null without a planned start. */
   night?: NightSchedule | null;
+  /**
+   * PRIVATE (consoles only: the guide's «Horari» tab; the projector's and the phones' states leave it out): tonight's
+   * rounds as they really went, in the order they started, the one introduced or in play last. From the journal, so a
+   * resumed show has them too. Absent from an older engine.
+   */
+  played?: PlayedRound[];
+}
+
+/** A round of tonight that has begun (ScheduleInfo.played). */
+export interface PlayedRound {
+  number: number;
+  /** When its intro started (its Shuffle, without an intro). Null when this journal doesn't have it: a round resumed by
+   * hand from its code. */
+  startMs: number | null;
+  /** When it ended, its Celebration over: its Break's start, or the next intro's, or the night's end. Null until then. */
+  endMs: number | null;
 }
 
 /**
  * The night aimed at one end (the user, 18 Dec 2026: Q1 (a), Q2 (a)). The target is the plan's «Final previst» (start +
  * rounds × roundMinutes + Breaks, as Admin shows it). The forecast learns tonight's real Checks, Celebrations, intros,
  * Breaks and pauses, the latest rounds weighing most, starting from the config's allowances. In Auto, the show steers
- * towards the target over everything left: the Pace of the normal rounds' early and mid songs (±20%) and the normal
- * Breaks' countdowns (1–5 min). It never steers the Desgraciat or the Especial ("i preffer to end late than to not take
- * advantage of the special round exitement"), nor a Throw's Descans.
+ * towards the target over everything left: the Pace of the normal rounds' early and mid songs (down to 70%, D672, up to
+ * 120%) and the normal Breaks' countdowns (1–5 min). It never steers the Desgraciat or the Especial ("i preffer to end
+ * late than to not take advantage of the special round exitement"), nor a Throw's Descans.
  */
 export interface NightSchedule {
   /** The target end, epoch ms. */
@@ -292,6 +308,12 @@ export interface NightSchedule {
    * the songs already landed), so it never hints at how close the Quina is.
    */
   public: { rounds: { number: number; startMs: number }[]; endMs: number };
+  /**
+   * PRIVATE (consoles only): the same starts as `public.rounds` with the round in play's Queue, so they follow from
+   * `roundEndMs` (the header's flag) and lead to `steeredEndMs` (its moon); the phones' can start a round before the
+   * flag's end. Absent from an older engine.
+   */
+  coming?: { number: number; startMs: number }[];
   /** What the forecast has learned tonight (NightLearned). Absent from an older engine. */
   learned?: NightLearned;
 }
@@ -394,6 +416,14 @@ export interface ClaimInfo {
   cueNext: boolean;
 }
 
+/** Its length and its beats come from what the room knows already, never from the answer. */
+export interface CheckSuspense {
+  /** When its heart beats, in ms from the step's `atMs`: the screens pulse with it. */
+  heartbeatsMs: number[];
+  /** The answer is out (just ahead of its sound). Until then a projector isn't told it (projector.ts publicStep). */
+  answered: boolean;
+}
+
 /** One revealed song of a Check: its song from the hook on (✓), or the same broken after ~2 s (✗, D319). `durationMs` paces the reveal; the song plays on until the next reveal or the cue (D314). */
 export interface CheckStep {
   songId: number;
@@ -401,6 +431,8 @@ export interface CheckStep {
   /** When its sound starts, set just ahead of the press so sound and screens meet (ADR 0002). */
   atMs: number;
   durationMs: number;
+  /** A suspense holds the answer back for `durationMs` (or until a press, which leaves none). */
+  suspense?: CheckSuspense;
 }
 
 /**

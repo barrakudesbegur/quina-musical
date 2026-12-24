@@ -7,6 +7,7 @@ import { DEFAULT_SIDE, defaultCardType, makeCommand } from '@quina/protocol';
 import type { CardTypeSides, CommandArgs, CommandName, GameRecord, GameSettings, JournalEntry, RoundKind } from '@quina/protocol';
 import { Show } from '../../engine/src/show/show.ts';
 import type { Effect, Env, SongInfo } from '../../engine/src/show/show.ts';
+import { FLOW } from '../../engine/src/config.ts';
 import { seededRandom } from '../../engine/src/rng.ts';
 import type { Analysis } from '../../engine/src/analysis.ts';
 import { cardFace, type Card, type PrintedCard } from '../../engine/src/game/cards.ts';
@@ -124,20 +125,29 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
     assert.ok(predicate(), 'condition never met');
     return out;
   };
+  /** The suspense sounding runs out by itself, and the next press is a new one (a step with none: nothing). */
+  const answer = () => (show.check?.buildup ? [...until(() => !show.check?.buildup, 10), ...hearAnswer()] : []);
+  /** The moment a presenter takes to hear a suspense's answer, before a press that means the next step (none just out: no time). */
+  const hearAnswer = () => {
+    const left = (show.check?.answeredAt ?? -Infinity) + FLOW.check.suspense.latePressSec - clock.t;
+    return left > 0 ? advance(left + 0.05) : [];
+  };
   /** The last card's pass shows its plaque («Línia correcta!» or «Quina correcta!») for a moment (FLOW.check.passPlaqueSec): until its
    * Celebration starts. */
   const throughPlaque = () => (show.check?.passAt != null ? until(() => show.check?.passAt == null, 10) : []);
-  /** The presenter-paced Check (D107) on screen pressed through: each reveal, then its cue (and a last pass's plaque). */
-  const pressCue = (claimId = show.check?.info.claimId) => {
+  /** The presenter-paced Check (D107) on screen pressed up to its cue, not past it: a press ends a suspense, and the next
+   * one comes once its answer is heard. */
+  const pressToCue = (claimId = show.check?.info.claimId) => {
     const out: Effect[] = [];
     for (let n = 0; n < 30; n++) {
       const run = show.check;
       if (!claimId || !run || run.info.claimId !== claimId || run.info.cue != null || run.info.reviewing) break;
-      out.push(...send('checkNext', { claimId, step: run.info.revealed.length }));
+      out.push(...hearAnswer(), ...send('checkNext', { claimId, step: run.info.revealed.length }));
     }
-    out.push(...throughPlaque());
     return out;
   };
+  /** The same, and a last pass's plaque. */
+  const pressCue = (claimId = show.check?.info.claimId) => [...pressToCue(claimId), ...throughPlaque()];
   /** Every Check of the claim pressed through, card after card, and the shared Celebration's press, until the scene
    * leaves `check` (or nothing more can be pressed). */
   const checkAll = () => {
@@ -158,6 +168,6 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
     }
     return out;
   };
-  return { show, clock, env, send, dispatch, advance, until, log, pressCue, throughPlaque, checkAll };
+  return { show, clock, env, send, dispatch, advance, until, answer, hearAnswer, log, pressToCue, pressCue, throughPlaque, checkAll };
 }
 export type Harness = ReturnType<typeof setup>;

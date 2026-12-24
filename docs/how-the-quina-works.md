@@ -25,7 +25,7 @@ The goal is a great night, not only great mixing. When the presenters do nothing
 7. **Claims and the Check.** A player shouts "Línia!" or "Quina!". The presenters open the number pad and Parlem starts. They enter the card number. The player reads each highlighted song into the microphone and the presenter presses A to reveal it to everyone. The Check's result decides.
 8. **The Celebration and the Interval.** The presenters press A to celebrate and record the winning card number and an optional name. They normally give the Line winner a bottle of wine and a fuet straight away, then play the next song. After a Bingo the presenters start the Interval when ready. Winners collect larger prizes later by showing their card.
 9. **The special rounds.** Once a night the **Quina del Desgraciat** is played in reverse: everyone stands, a card sits down when one of its songs lands, and the last card standing wins. The **Quina Especial**, usually last, plays only special cards for the biggest prizes.
-10. **The close** (about 22:00). The presenters explain how to collect prizes, give a short speech and thank the sponsors. A DJ set follows, then everyone takes down.
+10. **The close** (about 22:00). The presenters explain how to collect prizes, give a short speech and thank the sponsors. The end music plays on, then a phone's Spotify Jam, while everyone takes down.
 
 **If something fails,** the show goes on: the laptop runs alone without the internet, a spare laptop resumes from the cloud, and if the presenters reject the tablet, the tech drives the show from the laptop.
 

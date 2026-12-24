@@ -98,7 +98,7 @@ export function poolReport(songIds: readonly number[], cards: readonly ReportCar
 
 /**
  * How long the songs take, and the Checks on top (docs/requirements/show-and-music.md). The Pace is a copy of
- * @quina/protocol PACE_DEFAULT_SEC (a song's first play in the night 22 s, a repeat 14 s: D174, D175), which this
+ * @quina/protocol PACE_DEFAULT_SEC (a song's first play in the night 18 s, a repeat 14 s: D174, D672), which this
  * package can't import (it builds on its own); keep the two the same. 2025's real rounds averaged 16 minutes for about
  * 48 songs.
  */
@@ -111,7 +111,7 @@ export interface Timing {
   endCheckMin: readonly [number, number];
 }
 
-export const DEFAULT_TIMING: Timing = Object.freeze({ firstPlaySec: 22, repeatSec: 14, lineCheckMin: [1, 2] as const, endCheckMin: [1.5, 3.5] as const });
+export const DEFAULT_TIMING: Timing = Object.freeze({ firstPlaySec: 18, repeatSec: 14, lineCheckMin: [1, 2] as const, endCheckMin: [1.5, 3.5] as const });
 
 /** A round's length in minutes (low, high): its median songs at the Pace (`firstPlays` of them new tonight), plus the Checks. */
 export function roundMinutes(songs: number, kind: 'regular' | 'desgraciat', firstPlays: number, t: Timing = DEFAULT_TIMING): [number, number] {

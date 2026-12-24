@@ -15,7 +15,6 @@ import {
   kernelTilt,
   markKeys,
   markedIdentities,
-  plannedStarts,
   planOf,
   prizeRounds,
   roundRule,
@@ -296,9 +295,6 @@ test('prizes and the planned times come from the plan and the winners', () => {
   const interval = playing({ scene: 'interval', interval: { nextRound: 4, guideEndMs: T } });
   assert.equal(focusRoundNumber(interval), 4);
   assert.equal(prizeRounds(PUBLIC, interval)[3].state, 'next');
-  assert.equal(plannedStarts(SAMPLE_PLAN), null, 'no start time in the sample plan');
-  const starts = plannedStarts({ ...PUBLIC, schedule: { startAtMs: T, roundMinutes: 25, intervalMinutes: 5 } });
-  assert.equal(starts?.get(2), T + 30 * 60_000);
 });
 
 test('rounds not revealed yet show locked, with no prize, but keep their winners', () => {

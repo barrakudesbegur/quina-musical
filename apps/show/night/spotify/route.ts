@@ -11,13 +11,13 @@ export class Route {
   private target = 0;
   private fade = 0;
 
-  open(binary: string, output: string, failed: (message: string) => void, receiverPid: number) {
+  open(binary: string, output: string, failed: (message: string, manual?: boolean) => void, receiverPid: number) {
     this.close();
     const child = this.child = spawn(binary, [output, String(receiverPid)]);
-    const fail = (msg: string) => {
+    const fail = (msg: string, manual = false) => {
       if (child !== this.child) return;
       this.close();
-      failed(msg);
+      failed(msg, manual);
     };
     child.on('error', () => fail('No s’ha pogut preparar la sortida.'));
     child.on('exit', () => fail('Sortida de Spotify desconnectada.'));
@@ -26,6 +26,7 @@ export class Route {
     createInterface({ input: child.stdout }).on('line', line => {
       if (child !== this.child) return;
       if (line.startsWith('error ')) return fail(line.slice(6));
+      if (line.startsWith('manual ')) return fail(line.slice(7), true);
       this.last = Date.now();
       if (line === 'audio') this.signalAt = this.last;
       if (line === 'ready' || line === 'monitor') {
@@ -35,8 +36,10 @@ export class Route {
     });
     this.last = Date.now();
     this.timer = setInterval(() => {
-      if (Date.now() - this.last > (this.ready ? 1200 : 60000)) fail('La sortida no respon. Revisa els permisos al Mac.');
-      else if (this.ready) this.write();
+      if (Date.now() - this.last > (this.ready ? 1200 : 60000)) {
+        // Never ready: macOS is probably still asking for permission.
+        fail('La sortida no respon. Revisa els permisos al Mac.', !this.ready);
+      } else if (this.ready) this.write();
     }, 200);
   }
 

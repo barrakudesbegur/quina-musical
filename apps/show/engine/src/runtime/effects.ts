@@ -80,9 +80,9 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'checkReveal':
       return checkPlayer.reveal(effect.claimId, effect.step, effect.nextSongId);
     case 'checkDuck':
-      return checkPlayer.duck(effect.on, effect.fadeSec, effect.keepRoundDown);
+      return checkPlayer.duck(effect.on, effect.fadeSec, effect.keepRoundDown, effect.at);
     case 'checkTalk':
-      return graph.glide(graph.checkBus.gain, effect.db, effect.seconds);
+      return checkPlayer.talk(effect.db, effect.seconds, effect.at);
     case 'cancelCheck':
       return checkPlayer.cancel(effect.keepRoundDown);
     case 'celebrationMusic':

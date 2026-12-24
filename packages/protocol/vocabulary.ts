@@ -117,10 +117,8 @@ export type ReviewOutcome = (typeof REVIEW_OUTCOMES)[number];
  */
 export type CheckOutcome = 'complete' | 'incomplete' | 'fellLast' | 'fallen' | 'unknownCard' | 'wrongType';
 export const CHECK_OUTCOMES = ['complete', 'incomplete', 'fellLast', 'fallen', 'unknownCard', 'wrongType'] as const satisfies readonly CheckOutcome[];
-/** The same build-up precedes either mark. Each heartbeat starts this fraction of the way through it,
- * with a softer second thump a short fixed time later. Shared by the audio and both card displays. */
-export const CHECK_SUSPENSE_MS = 1550;
-export const CHECK_HEARTBEAT = Object.freeze({ first: [0, 0.4, 0.73] as const, secondSec: 0.15 });
+/** A heartbeat's second, softer thump comes this long after its first, on every screen and in the sound (`CheckSuspense`). */
+export const HEARTBEAT_SECOND_MS = 150;
 
 /** Whether a card with this Check result may be accepted: `complete`, or `fellLast` for a 'standing' claim. */
 export const isPassingOutcome = (outcome: CheckOutcome | null | undefined, kind: WinKind): boolean =>
@@ -179,11 +177,11 @@ export function paceStepSec(sec: number, direction: 'slower' | 'faster'): number
 export const PACE_FINE_STEP_SEC = 1;
 /**
  * The Pace is a repeat's slot: a song already played in this Game's earlier rounds. A song's first play in the Game, in
- * any round, gets `firstPlay / repeat` times it (D174, D175), and lands on its best hook. `repeat` is «Auto»'s Pace, the
- * one every round starts with unless the presenters picked theirs by hand (Q35).
+ * any round, gets `firstPlay / repeat` times it (D174; 18 s since D672, 22 s before), and lands on its best hook.
+ * `repeat` is «Auto»'s Pace, the one every round starts with unless the presenters picked theirs by hand (Q35).
  */
-export const PACE_DEFAULT_SEC = Object.freeze({ firstPlay: 22, repeat: 14 });
-/** A first play's slot from the Pace: the Pace × 22/14, so picking a Pace scales both. */
+export const PACE_DEFAULT_SEC = Object.freeze({ firstPlay: 18, repeat: 14 });
+/** A first play's slot from the Pace: the Pace × 18/14, so picking a Pace scales both. */
 export const firstPlaySec = (pace: number): number => (pace * PACE_DEFAULT_SEC.firstPlay) / PACE_DEFAULT_SEC.repeat;
 
 /** How late a break's end can be set (`intervalEnd`, F31): at most this long after the break started. */

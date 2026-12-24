@@ -26,7 +26,7 @@ test('Keychain restoration and new Games never prepare or play music', async () 
   host.attach(show);
   host.attach();
   host.attach(show);
-  assert.deepEqual(commands, Array(2).fill({type: 'spotify', command: {action:'session', secret:'short'}}));
+  assert.deepEqual(commands, Array(2).fill({type: 'spotify', command: {action:'session', secret:'short', automatic: false}}));
   assert.equal(messages.filter(m => m.type === 'spotify' && m.secret === 'renewed').length,1);
   const last = messages.at(-1);
   assert.ok(last?.type === 'spotify' && last.setup.connected);
@@ -49,6 +49,23 @@ test('native setup messages validate before dispatch', () => {
   assert.equal(readAppInbound('{"type":"spotify","action":"play"}'),null);
   assert.equal(readAppInbound('{"type":"spotify","action":"restore","secret":42}'),null);
   assert.ok(readAppInbound('{"type":"spotify","action":"login"}'));
+  assert.ok(readAppInbound('{"type":"spotify","action":"automatic","automatic":false}'));
+  assert.equal(readAppInbound('{"type":"spotify","action":"automatic"}'),null);
+  assert.equal(readAppInbound('{"type":"spotify","action":"automatic","automatic":"yes"}'),null);
+});
+test('the show hears whether the receiver may be prepared by itself, now and in the next show', async () => {
+  const commands: ShowDown[] = [];
+  const host = new SpotifyHost(() => assert.fail(), new Account());
+  const client: AppClient = { id: 1, ready: true, windowOpen: true, app: 'Mac', send: () => {} };
+  await host.handle(client, {type: 'spotify', action: 'automatic', automatic: true});
+  const show = { send: async (m: ShowDown) => { commands.push(m); return { ok: true, message: null }; } };
+  await host.handle(client, {type: 'spotify', action: 'restore', secret: 'old'});
+  host.attach(show);
+  await host.handle(client, {type: 'spotify', action: 'automatic', automatic: true});
+  await host.handle(client, {type: 'spotify', action: 'automatic', automatic: false});
+  host.attach(show);
+  assert.deepEqual(commands.map(c => c.type === 'spotify' && c.command.action === 'session' && c.command.automatic),
+    [false, true, false, false], 'a client that is not the owner yet is ignored');
 });
 
 test('Connect setup targets the private receiver only, never an existing Spotify computer', async () => {

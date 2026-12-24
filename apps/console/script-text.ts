@@ -3,6 +3,7 @@
 // from the live plan (logic/night-script.ts). Short lines, to read at a glance on stage. Every button it names is taken
 // from strings.ts, so the script and the console can't disagree; a name in «» is drawn heavier.
 import { quinaNumber, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
+import type { AutoNote } from './logic/night-schedule.ts';
 import type { AnnounceMin, NightFacts, SayMoment, ScriptPart } from './logic/night-script.ts';
 import { S } from './strings.ts';
 
@@ -132,6 +133,16 @@ export function sayNow(moment: SayMoment, facts: NightFacts | null, plan: GamePl
     case 'after':
       return { title: 'Digueu a la sala', kind: 'notes', lines: [`${S.after.thanks} ${COLLECT}`] };
   }
+}
+
+/** The «Horari» tab's line about Auto: what it does with the songs and the next Break, or that it's off. */
+export function autoText(note: AutoNote): string {
+  const { hand, special, desgraciat, after, songs, same, nextBreak, spent } = S.hours.auto;
+  if (note.kind === 'hand') return hand;
+  if (note.own === 'special') return special;
+  const how = note.songs;
+  const words = note.own ? [desgraciat, how && after[how.kind](how.pct)] : [how ? songs[how.kind](how.pct) : same];
+  return [...words, note.nextBreak && nextBreak(note.nextBreak.sec, note.nextBreak.afterLong), note.spent && spent].filter(Boolean).join(' ');
 }
 
 /** A part's blocks: the first one is the left column, the rest the right. `plan` names the throw's round. */

@@ -1,6 +1,7 @@
 // A test's script for an offline engine render (engine-offline.ts): steps run one after another, each once its
 // condition holds, and probes of the song playing: its deck's chain and the graph's shared nodes, which must be at
 // rest whatever came before (F18: a transition, a sound effect or the way one ended left a filter on the next song).
+import { FLOW } from '../../engine/src/config.ts';
 import type { EffectOf } from '../../engine/src/show/show.ts';
 import type { EngineRun } from './engine-offline.ts';
 
@@ -21,6 +22,13 @@ export function sequence(steps: readonly ScriptStep[]): { script: (run: EngineRu
     waitingOn: () => steps[next]?.what ?? null,
   };
 }
+
+/** Whether the Check on screen takes a press that means the next step: no suspense on, nor one just over (a press then was
+ * meant to end it). */
+export const checkTakesPress = (run: EngineRun, now: number): boolean => {
+  const check = run.show.check;
+  return check != null && check.info.cue == null && !check.buildup && now >= (check.answeredAt ?? -Infinity) + FLOW.check.suspense.latePressSec;
+};
 
 /** The plans that landed, in order. */
 export const landings = (run: EngineRun): EffectOf<'landed'>['plan'][] =>

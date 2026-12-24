@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtempSync } from 'node:fs';
@@ -18,6 +18,30 @@ const errors: Record<string, string> = {
   playback_error: 'No s’ha pogut reproduir el tema a Spotify.',
   not_ready: 'S’ha desconnectat el receptor. Torna’l a activar.',
 };
+// These need somebody to change the account at the Mac. The rest can go away by themselves.
+const accountErrors = ['account_error', 'authentication_error'];
+const profiles = join(tmpdir(), 'quina-connect-');
+
+// A show that was killed leaves its Chrome behind, silent but running. Ours only: started headless exactly as below, on a
+// receiver's temporary profile, and its parent is gone (launchd, 1, took it over). A receiver in use still has its show
+// as the parent. The person's own Chrome is a child of launchd too, so the parent alone says nothing.
+export function leftovers(processes: string, prefix = profiles): { pid: number; profile: string }[] {
+  return processes.split('\n').flatMap(line => {
+    const [, pid, command] = /^\s*(\d+)\s+1\s+(.*)$/.exec(line) ?? [];
+    if (!command?.startsWith(chrome + ' --headless=new ')) return [];
+    const id = /^\w{6}(?= |$)/.exec(command.split(' --user-data-dir=' + prefix)[1] ?? '')?.[0];
+    return pid && id ? [{ pid: Number(pid), profile: prefix + id }] : [];
+  });
+}
+function closeLeftovers() {
+  execFile('/bin/ps', ['-axww', '-o', 'pid=,ppid=,command='], { maxBuffer: 16 * 1024 * 1024 }, (error, out) => {
+    if (error) return;
+    for (const { pid, profile } of leftovers(out)) {
+      try { process.kill(pid); } catch { continue; }
+      setTimeout(() => void rm(profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {}), 3000).unref();
+    }
+  });
+}
 
 export interface ReceiverState {
   paused: boolean;
@@ -47,7 +71,7 @@ export class ConnectRoute {
   get label() { return this.ready ? this.native.label : ''; }
   get signalAt() { return this.native.signalAt; }
 
-  open(binary: string, output: string, failed: (message: string) => void) {
+  open(binary: string, output: string, failed: (message: string, manual?: boolean) => void) {
     this.start(failed, { binary, output });
   }
 
@@ -76,8 +100,9 @@ export class ConnectRoute {
     }
   }
 
-  private start(failed: (message: string) => void, mode: { binary: string; output: string } | { registered: (id: string) => void }) {
+  private start(failed: (message: string, manual?: boolean) => void, mode: { binary: string; output: string } | { registered: (id: string) => void }) {
     this.close();
+    closeLeftovers();
     const muted = 'registered' in mode;
     const native = this.native;
     const key = randomUUID();
@@ -96,10 +121,10 @@ export class ConnectRoute {
         'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
       }).end(receiverPage);
     });
-    const fail = (message: string) => {
+    const fail = (message: string, manual = false) => {
       if (stopped) return;
       this.close();
-      failed(message);
+      failed(message, manual);
     };
     const lost = () => fail('S’ha perdut el receptor de Spotify.');
     const send = (packet: object) => {
@@ -117,7 +142,7 @@ export class ConnectRoute {
           try {
             const msg = JSON.parse(data.toString());
             seen = Date.now();
-            if (msg.type === 'error') return fail(Object.hasOwn(errors, msg.name) ? errors[msg.name]! : 'No es pot connectar el receptor a Spotify.');
+            if (msg.type === 'error') return fail(Object.hasOwn(errors, msg.name) ? errors[msg.name]! : 'No es pot connectar el receptor a Spotify.', accountErrors.includes(msg.name));
             if (msg.type === 'warm' && !warm && browser?.pid) {
               warm = true;
               deadline = seen + 65000;
@@ -160,7 +185,10 @@ export class ConnectRoute {
       sockets.close();
       http.close();
       for (const finish of this.requests.values()) finish(false);
-      if (browser && browser.exitCode === null && browser.signalCode === null) browser.kill();
+      const running = () => browser && browser.exitCode === null && browser.signalCode === null;
+      if (running()) browser!.kill();
+      // A stuck Chrome ignores that, and a recovery would open another one beside it. The helper keeps it muted for 1.5 s.
+      setTimeout(() => { if (running()) browser!.kill('SIGKILL'); }, 1000).unref();
       native.close();
     };
     http.listen(0, '127.0.0.1', () => {
@@ -171,7 +199,7 @@ export class ConnectRoute {
         const dir = mkdtempSync(join(tmpdir(), 'quina-connect-'));
         browser = spawn(chrome, ['--headless=new', muted ? '--mute-audio' : '--enable-audio-output', '--no-first-run', '--no-default-browser-check',
           '--user-data-dir=' + dir, '--autoplay-policy=no-user-gesture-required', origin + '/#' + key], { stdio: 'ignore' });
-        browser.once('error', () => fail('Instal·la Google Chrome a Aplicacions per fer servir Spotify Connect.'));
+        browser.once('error', () => fail('Instal·la Google Chrome a Aplicacions per fer servir Spotify Connect.', true));
         browser.once('close', () => {
           void rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
           lost();

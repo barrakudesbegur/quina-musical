@@ -7,7 +7,7 @@
 //     so T = e + N·barB. B's timeline is the clock during the bridge, so the riser, roll and B's
 //     low-passed Tease are phase-locked to the hook without any time-stretching.
 // The Spin window (dMin, dTarget, dMax) comes from the Pace (pace.ts); the phase sets the effects.
-import { RECIPES, THEATRICAL, DEFAULT_WEIGHTS, NO_CAPS, familyGroup, ramp, set, sfx, SILENT, pick, eventStart } from './recipes.ts';
+import { EXITS, RECIPES, THEATRICAL, DEFAULT_WEIGHTS, NO_CAPS, familyGroup, ramp, set, sfx, SILENT, pick, eventStart } from './recipes.ts';
 import { deckTimeline, hookGrid, dbToGain } from './timeline.ts';
 import { pickHook } from './hooks.ts';
 import { SPIN_LIMITS, spinWindow } from './pace.ts';
@@ -564,6 +564,8 @@ export function planTransition({ now, A, B, phase, spin = null, history = [], rn
           if (r.shape === 'S3') {
             blendAt = blendStart(d.index, T);
             if (!blendAt) continue;
+            // A leaves by an echo or a wash that ends with the gap's start: before a long pickup it would start before the Spin.
+            if (gapStart - Math.max(EXITS.echo.lead(tl, d.index), EXITS.wash.lead(tl, d.index)) < minStart) continue;
             if (r.aLaneParts && !lanesCover(T - tl.barAt(d.index), gapStart + 0.1)) continue;
           } else {
             const aLead = r.aLeadSec(tl, d.index, null, phase.name);

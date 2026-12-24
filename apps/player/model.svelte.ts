@@ -56,7 +56,7 @@ import { heardBeat, pulseGrid, songBeat } from './logic/beat.ts';
 import { BeatPulse } from './device/pulse.svelte.ts';
 import { CardPricesFeed, pricesAskAt } from '../../packages/ui/data/card-prices.ts';
 import type { CardPrices } from '@quina/protocol';
-import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markedIdentities, markKeys, plannedStarts, roundKindOf, viewPlan } from './logic/view.ts';
+import { celebrationOf, cardViews, currentRound, focusRoundNumber, latestLanding, markedIdentities, markKeys, roundKindOf, viewPlan } from './logic/view.ts';
 import { songsOnCards, yourSongOf } from './logic/your-song.ts';
 import { S } from './strings.ts';
 import { cueStart, landingWindows, type OrderCue, type QuietWindow } from './device/cue-wait.ts';
@@ -262,7 +262,7 @@ export class PlayerApp {
    *  Break page (logic/break.ts introLook); null otherwise. */
   intro = $derived(introLook(this.state, this.plan));
   /** When the plan says the night's first round starts (the doors' welcome and the header's countdown), or null. */
-  nightStartMs = $derived(this.plan ? (plannedStarts(this.plan)?.get(this.plan.rounds[0]?.number ?? 1) ?? null) : null);
+  nightStartMs = $derived(this.plan?.schedule.startAtMs ?? null);
   /** The latest landing is on a card that plays this round (not in the Desgraciat round): the gold your-song look
    * until the next Spin starts (ANIMATIONS.md `your-song`, D74). */
   yourSong = $derived(

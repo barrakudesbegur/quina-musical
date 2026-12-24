@@ -59,7 +59,10 @@ final class AppStore {
   var inviteWarning = false
   var confirmRemoveInvitation = false
   var spotifyAutomatic = !UserDefaults.standard.bool(forKey: SpotifyStartup.manualOnly) {
-    didSet { UserDefaults.standard.set(!spotifyAutomatic, forKey: SpotifyStartup.manualOnly) }
+    didSet {
+      UserDefaults.standard.set(!spotifyAutomatic, forKey: SpotifyStartup.manualOnly)
+      spotifyAction("automatic", nil)
+    }
   }
   var confirmSpotifyDisconnect = false
   var spotifyAction: (String, String?) -> Void = { _, _ in }

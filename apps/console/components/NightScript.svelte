@@ -5,6 +5,8 @@
   show is in (logic/night-script.ts partNow). The words are script-text.ts's, which takes every button's name from
   strings.ts; the numbers, the rules and the sponsors to thank are the live plan's, so an edit in Admin shows here at
   once. Nothing in it is pressed: button names are heavier words, never drawn as buttons. ✕ «Tancar» and Esc close it.
+  The first tab, «Horari» (the user, 24 Dec), is no moment but the night's times as they go (NightHours.svelte): always
+  the same tap away, whatever moment the guide opened on.
 -->
 <script lang="ts">
   import Dialog from '../../../packages/ui/components/Dialog.svelte';
@@ -18,15 +20,19 @@
   import { getConsole } from '../context.ts';
   import { partNow, thanksFor, type ScriptPart } from '../logic/night-script.ts';
   import { ANNOUNCE, SCRIPT, scriptBlocks } from '../script-text.ts';
+  import { S } from '../strings.ts';
   import Announcements from './Announcements.svelte';
   import OpeningThanks from './OpeningThanks.svelte';
   import Names from './Names.svelte';
+  import NightHours from './NightHours.svelte';
   import ScriptLines from './ScriptLines.svelte';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
   const model = getConsole();
-  const TABS: readonly TabSpec<ScriptPart>[] = [
+  type GuideTab = ScriptPart | 'hours';
+  const TABS: readonly TabSpec<GuideTab>[] = [
+    { id: 'hours', label: S.hours.tab, icon: 'clock' },
     { id: 'welcome', label: SCRIPT.tabs.welcome, icon: 'mic' },
     { id: 'round', label: SCRIPT.tabs.round, icon: 'drum' },
     { id: 'claim', label: SCRIPT.tabs.claim, icon: 'rosette' },
@@ -35,7 +41,7 @@
     { id: 'desgraciat', label: SCRIPT.tabs.desgraciat, icon: 'figure-standing' },
     { id: 'end', label: SCRIPT.tabs.end, icon: 'flag-finish' },
   ];
-  let part = $state<ScriptPart>('welcome');
+  let part = $state<GuideTab>('welcome');
   const onScreen = $derived(model.show.state ? (roundOnScreen(model.show.state, model.plan)?.number ?? null) : null);
 
   // Opening: the part of the moment the show is in.
@@ -51,7 +57,7 @@
   {/snippet}
 
   <Tabs class="script" tabs={TABS} bind:selected={part} label={SCRIPT.tabsLabel}>
-    {#snippet panel(id: ScriptPart)}
+    {#snippet panel(id: GuideTab)}{#if id === 'hours'}<NightHours />{:else}
       {@const blocks = scriptBlocks(id, model.nightFacts, model.plan)}
       {@const thanks = thanksFor(id, model.plan, onScreen)}
       <div class="script__columns" data-part={id} data-testid="script-{id}">
@@ -79,6 +85,6 @@
         {/each}
         {#if id === 'welcome'}<OpeningThanks names={model.openingThanks} />{/if}
       </div>
-    {/snippet}
+    {/if}{/snippet}
   </Tabs>
 </Dialog>

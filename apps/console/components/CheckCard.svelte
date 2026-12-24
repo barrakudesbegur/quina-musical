@@ -46,7 +46,8 @@
   $effect(() => {
     if (!grid || pulseAt === undefined) return;
     const badge = grid.querySelector<HTMLElement>('[data-suspense="active"] .card-cell__badge');
-    if (badge) return pulseCheckBadge(badge, untrack(() => nowMs) - pulseAt);
+    const step = untrack(() => check.revealed.at(-1));
+    if (badge && step?.suspense) return pulseCheckBadge(badge, step.suspense.heartbeatsMs, step.durationMs, untrack(() => nowMs) - pulseAt);
   });
   /** The song to reveal next, else the one playing: kept in view when the songs scroll (at once, no glide). */
   const inView = $derived.by(() => {

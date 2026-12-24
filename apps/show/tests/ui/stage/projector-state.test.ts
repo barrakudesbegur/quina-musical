@@ -50,6 +50,7 @@ function withSecrets(state: ShowState): ShowState {
     sceneParlem: true,
     padOpen: { pad: 'claim', clientId: 'Tauleta-ab12', label: 'Tauleta-ab12', ready: true, presses: 0, sinceMs: NOW },
     chime: { sinceMs: 4949, durationMs: 6000 },
+    schedule: { ...state.schedule, played: [{ number: 1, startMs: 5050, endMs: 5151 }], night: { targetEndMs: 5252, steeredEndMs: 5252, steer: null, public: { rounds: [], endMs: 5252 }, coming: [{ number: 2, startMs: 5353 }] } },
   };
 }
 
@@ -76,7 +77,7 @@ test('nothing private reaches a projector page: not the next song, the Phase, pr
     const state = projectorState(withSecrets(FIXTURES[name]!(NOW).state));
     const json = JSON.stringify(state);
     for (const text of [SECRET.title, SECRET.name, SECRET.notes, SECRET.warning, 'SECRET-RESUME', 'h-secret', 'Tauleta-ab12', '1-180', 'S-1']) assert.ok(!json.includes(text), `${name}: ${text}`);
-    for (const id of [900001, 900003, 900005, 900006, 4242, 4545, 4848, 4949, SECRET.seed]) assert.ok(!new RegExp(`\\b${id}\\b`).test(json), `${name}: ${id}`);
+    for (const id of [900001, 900003, 900005, 900006, 4242, 4545, 4848, 4949, 5050, 5151, 5252, 5353, SECRET.seed]) assert.ok(!new RegExp(`\\b${id}\\b`).test(json), `${name}: ${id}`);
     assert.equal(state.phase, 'early', `${name}: the Phase is a placeholder`);
     assert.equal(state.next, null);
     assert.equal(state.prizes, undefined, `${name}: no prizes (D311)`);
@@ -99,6 +100,17 @@ test('the console alone sees the planned suspense positions', () => {
   assert.deepEqual(full.check?.suspenseIndices, [3]);
   assert.ok(redacted.check && !('suspenseIndices' in redacted.check));
   assert.equal(JSON.stringify(redacted).includes('suspenseIndices'), false);
+});
+
+test('a suspense goes to a projector with its beats and without its answer, until it is out', () => {
+  const [wrong, right] = [FIXTURES.checkHeartbeat(NOW).state, FIXTURES.checkHeartbeatPass(NOW).state];
+  const last = (s: ShowState) => projectorState(s).check!.revealed.at(-1)!;
+  assert.deepEqual([wrong, right].map((s) => s.check!.revealed.at(-1)!.landed), [false, true]);
+  assert.equal(last(wrong).landed, last(right).landed);
+  assert.ok(last(wrong).suspense!.heartbeatsMs.length > 0);
+  const answered = structuredClone(wrong);
+  answered.check!.revealed.at(-1)!.suspense!.answered = true;
+  assert.equal(last(answered).landed, false);
 });
 
 test('a projector page hears only the events it draws: the coming songs, claims and health never', () => {

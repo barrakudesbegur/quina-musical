@@ -9,15 +9,17 @@
 // round's Check is the console's only (D383): the projector stays on the round. Pure.
 import type { CheckInfo, CheckOutcome, FlowFields, WinKind } from '../../../packages/ui/flow.ts';
 import type { PlayerCard } from '../../../packages/rules/marks.ts';
-import { CHECK_SUSPENSE_MS, defaultCardType } from '@quina/protocol';
+import { defaultCardType, type CheckSuspense } from '@quina/protocol';
 import { roundCardType, type GamePlan } from '../../../packages/ui/plan.ts';
 import { cardTypeLabel, typeSideLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
 
 export interface CheckStepView {
   songId: number;
+  /** Says nothing until a suspense is `answered`. */
   landed: boolean;
   atMs: number;
   durationMs: number;
+  suspense?: CheckSuspense;
 }
 
 /**
@@ -183,9 +185,9 @@ export function checkReveal(
   let playing: number | null = null;
   const steps = check.steps.map((s, i): StepState => {
     const next = check.steps[i + 1];
-    // A heartbeat is always blind until it resolves, even on a stage configured for instant marks.
-    const markMs = markAt === 'end' || s.durationMs === CHECK_SUSPENSE_MS ? Math.min(s.atMs + s.durationMs, next ? next.atMs : Infinity) : s.atMs;
-    if (settled || at >= markMs || s.atMs < check.startAtMs) return s.landed ? 'landed' : 'missed';
+    const markMs = markAt === 'end' ? Math.min(s.atMs + s.durationMs, next ? next.atMs : Infinity) : s.atMs;
+    // A suspense has no mark to show until the show says how it ended.
+    if (s.suspense?.answered !== false && (settled || at >= markMs || s.atMs < check.startAtMs)) return s.landed ? 'landed' : 'missed';
     if (!check.reviewing && at >= s.atMs) {
       playing = i;
       return 'playing';

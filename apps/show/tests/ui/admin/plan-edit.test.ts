@@ -287,6 +287,18 @@ test('the planned end adds the rounds and the Intervals between them', () => {
   assert.equal(plannedEndMs({ ...plan, schedule: { ...plan.schedule, startAtMs: null } }), null);
 });
 
+test("the «Final previst» typed in Admin sets the rounds' average: 10:00 pm with 2-minute Breaks is 17.5 minutes (D672)", async () => {
+  const { roundMinutesForEnd, plannedTimes } = await import('../../../../admin/logic/plan-edit.ts');
+  const rounds = Array.from({ length: 12 }, (_, i) => ({ ...SAMPLE_PLAN.rounds[0], number: i + 1, kind: i === 5 ? ('desgraciat' as const) : i === 11 ? ('special' as const) : ('normal' as const) }));
+  const start = fromNightInput('2026-12-27T18:00')!;
+  const plan = { rounds, schedule: { startAtMs: start, roundMinutes: 16, intervalMinutes: 2, throws: [{ afterRound: 6, minutes: 10 }] } };
+  const roundMinutes = roundMinutesForEnd(plan, fromNightInput('2026-12-27T22:00')!);
+  assert.equal(roundMinutes, 17.5);
+  const set = { ...plan, schedule: { ...plan.schedule, roundMinutes } };
+  assert.equal(toNightInput(plannedEndMs(set)), '2026-12-27T22:00', 'the field shows the end just picked');
+  assert.equal(toNightInput(plannedTimes(set)!.starts.get(1)!), '2026-12-27T18:00');
+});
+
 test('planned Throws (D136): after any round but the last, once each; the planned end counts each one\'s break in place of its Interval (D192)', async () => {
   const { throwSlots, withThrow, withoutThrow, plannedEndMs, DEFAULT_THROW_MINUTES } = await import('../../../../admin/logic/plan-edit.ts');
   const plan = { rounds: SAMPLE_PLAN.rounds, schedule: { startAtMs: 0, roundMinutes: 20, intervalMinutes: 3 } };

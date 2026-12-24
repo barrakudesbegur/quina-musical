@@ -11,7 +11,6 @@
 // Everything is read from the timestamps (`checkReveal`, `typeReveal`) and the pure rules in model/check.ts.
 // Hooks on the Check's root (`data-testid="check"`): `data-revealed` (how many songs are revealed), `data-cue`
 // (`pass` or `fail` once the cue has played), `data-reviewing` (under review), `data-discarded`.
-import { CHECK_SUSPENSE_MS } from '@quina/protocol';
 import { pulseCheckBadge } from '../../../packages/ui/motion/check-heartbeat.ts';
 import { STAGE } from '../config.ts';
 import {
@@ -261,7 +260,7 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
         && reveal.playing === null && reveal.steps.every((step) => step === 'landed');
       // A projector learns only about the heartbeat already playing, never the presenter's plan.
       const step = check.steps[i];
-      const pulseAt = state === 'playing' && step.durationMs === CHECK_SUSPENSE_MS ? step.atMs : null;
+      const pulseAt = state === 'playing' && step.suspense ? step.atMs : null;
       const key = `${state}:${reveal.result ?? ''}:${replay}:${next}:${pulseAt ?? ''}`;
       if (this.shown[i] !== key) {
         this.shown[i] = key;
@@ -273,7 +272,7 @@ export class CheckScene implements SceneRenderer<CheckSceneView> {
         setData(nodes.root, 'suspense', pulseAt === null ? null : 'active');
         nodes.parts.set(nodes.root, next ? cellLook('pending', { ahead: 1, nextTag: 'Següent' }) : stepLook(state, mark, replay, pulseAt !== null));
         nodes.stopPulse?.();
-        nodes.stopPulse = pulseAt === null ? undefined : pulseCheckBadge(nodes.parts.badge, nowMs - pulseAt);
+        nodes.stopPulse = pulseAt === null ? undefined : pulseCheckBadge(nodes.parts.badge, step.suspense!.heartbeatsMs, step.durationMs, nowMs - pulseAt);
         nodes.root.setAttribute('aria-label', `${nodes.cell.title ?? ''} ${state === 'landed' ? STAGE_TEXT.markLabel.landed : state === 'missed' ? STAGE_TEXT.markLabel.missed : ''}`.trim());
       }
       setData(nodes.root, 'replay', replay ? 'true' : null);
