@@ -4,7 +4,7 @@
 
 Writes OUT_DIR/<id>.json for the stretch the stem lanes cover (1 s before the hook to 48 s after it). Shipped, this would be
 one more step of the prep. Every beat gets a chord and the notes of it that were really heard, from the bass stem and the other
-stem (mix − drums − bass − vocals: the harmony), with a Viterbi pass that likes to change on half bars. A second, independent detector (Essentia's, on the mix) says how far to believe it.
+stem (mix − drums − bass − vocals: the harmony), with a Viterbi pass that likes to change on half bars.
 """
 from __future__ import annotations
 
@@ -12,8 +12,6 @@ import json
 import sys
 from pathlib import Path
 
-import essentia
-import essentia.standard as es
 import librosa
 import numpy as np
 import soundfile as sf
@@ -23,9 +21,9 @@ DATA = ROOT / "data/out/repertoires/2026"
 CACHE = ROOT / "data/cache/repertoires/2026"
 SR = 22050
 HOP = 512
+# A chord whose rival scores this close isn't sure (of about 1.3).
+DOUBT = 0.06
 NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
-essentia.log.infoActive = False
-essentia.log.warningActive = False
 
 
 def best_hook(song: int, analysis: dict) -> float:
@@ -48,11 +46,30 @@ def even_beats(beats: np.ndarray, span: int = 4) -> np.ndarray:
     return out
 
 
+def steady_beats(beats: np.ndarray, first: int, until: float) -> np.ndarray:
+    """The beats from the `first` one, one after another without a stumble: where the detector doubled, skipped or slipped
+    (a break, a stop in the band) the tempo it had carries on, until its beats fall in with it again."""
+    step = float(np.median(np.diff(beats[max(0, first - 8): first + 17])))
+    out, misses = [float(beats[first])], 0
+    while out[-1] + step <= until:
+        due = out[-1] + step
+        near = float(beats[np.argmin(np.abs(beats - due))])
+        if abs(near - due) < 0.12 * step or misses >= 8:
+            misses = 0
+            if abs(near - due) < 0.12 * step:
+                step += 0.15 * (near - out[-1] - step)
+            due = near if near > out[-1] else due
+        else:
+            misses += 1
+        out.append(due)
+    return np.array(out)
+
+
 def tuning_of(y: np.ndarray) -> float:
     """The whole song's tuning in semitones off A440: one record has one. A circular mean of where its strongest
     pitches fall inside the semitone, so there's no grid to fall between."""
-    pitches, mags = librosa.piptrack(y=librosa.effects.harmonic(y), sr=SR, n_fft=8192, hop_length=4096, fmin=150, fmax=1800)
-    strong = (mags > np.percentile(mags[mags > 0], 92)) & (pitches > 0)
+    pitches, mags = librosa.piptrack(y=y, sr=SR, n_fft=8192, hop_length=4096, fmin=150, fmax=1800)
+    strong = (mags > np.percentile(mags[mags > 0], 96)) & (pitches > 0)
     return float(np.angle(np.sum(np.sqrt(mags[strong]) * np.exp(2j * np.pi * (12 * np.log2(pitches[strong] / 440) % 1)))) / (2 * np.pi))
 
 
@@ -130,9 +147,13 @@ def chords_of(other: np.ndarray, bass: np.ndarray, in_bar: np.ndarray, key: dict
         om, bm = unit(other[k:j].mean(axis=0, keepdims=True))[0], unit(bass[k:j].mean(axis=0, keepdims=True))[0]
         tones = [(root + n) % 12 for n in ((0, 4, 7) if q == "maj" else (0, 3, 7))]
         heard = lambda p, m, share: m[p] > 0.16 and m[p] > share * max(m[(p + 1) % 12], m[(p - 1) % 12])
-        notes = [p for p, share in zip(tones, (0.9, 1.15, 0.9)) if heard(p, om, share)]
+        # And when another chord fits nearly as well, only the notes they share are sure.
+        fit = score[k:j].mean(axis=0)
+        rivals = [s for s in np.argsort(-fit)[:4] if s != path[k] and fit[s] > fit[path[k]] - DOUBT]
+        shared = lambda p: all(p in {(names[s][0] + n) % 12 for n in ((0, 4, 7) if names[s][1] == "maj" else (0, 3, 7))} for s in rivals)
+        notes = [p for p, share in zip(tones, (0.9, 1.15, 0.9)) if heard(p, om, share) and shared(p)]
         for i in range(k, j):
-            out.append({"root": root, "quality": q, "notes": notes})
+            out.append({"root": root, "quality": q, "notes": notes, **({"or": [NAMES[names[s][0]] + ("m" if names[s][1] == "min" else "") + f" {fit[path[k]] - fit[s]:.2f}" for s in rivals]} if rivals else {})})
         k = j
     return out
 
@@ -154,16 +175,6 @@ def bass_notes(bass: np.ndarray, chords: list[dict], in_bar: np.ndarray, levels:
         out += [pick] * (j - k)
         k = j
     return out
-
-
-def second_opinion(mix44: np.ndarray, times: np.ndarray, cents: float) -> list[str]:
-    ref = 440 * 2 ** (cents / 1200)
-    window, spectrum = es.Windowing(type="blackmanharris62"), es.Spectrum()
-    peaks = es.SpectralPeaks(orderBy="magnitude", magnitudeThreshold=1e-5, minFrequency=40, maxFrequency=5000, maxPeaks=100)
-    hpcp = es.HPCP(size=36, referenceFrequency=ref, harmonics=8, bandPreset=True, minFrequency=40, maxFrequency=5000, bandSplitFrequency=250, weightType="cosine", nonLinear=True, windowSize=1.0)
-    frames = [hpcp(*peaks(spectrum(window(f)))) for f in es.FrameGenerator(mix44, frameSize=8192, hopSize=2048, startFromZero=True)]
-    chords, _ = es.ChordsDetectionBeats(hopSize=2048)(essentia.array(frames), essentia.array([float(t) for t in times]))
-    return list(chords)
 
 
 def onset_lag(drums: np.ndarray, sr: int, beats: np.ndarray, t0: float) -> tuple[float, float]:
@@ -208,13 +219,14 @@ def analyze(song: int, hook: float | None) -> dict:
     mono = {"other": other.mean(axis=1), "mix": mix.mean(axis=1), **{k: v.mean(axis=1) for k, v in stems.items()}}
     low = {k: librosa.resample(mono[k], orig_sr=sr, target_sr=SR) for k in ("other", "bass")}
     tuning = tuning_of(librosa.resample(sf.read(CACHE / f"{song}/mix.flac", dtype="float32", always_2d=True)[0].mean(axis=1), orig_sr=sr, target_sr=SR))
-    beats = np.array(analysis["beats"])
-    even = even_beats(beats)
-    in_bar = {b: 0 for b in analysis["downbeatBeatIndex"]}
-    keep = [k for k in range(len(beats) - 1) if even[k] >= t0 and even[k + 1] <= t1]
-    times = np.array([even[k] for k in keep] + [even[keep[-1] + 1]])
-    downs = np.array(analysis["downbeatBeatIndex"])
-    pos = np.array([k - downs[downs <= k].max() if (downs <= k).any() else 0 for k in keep])
+    beats, downs = np.array(analysis["beats"]), np.array(analysis["downbeatBeatIndex"])
+    per_bar = analysis["tempo"]["beatsPerBar"]
+    first = int(np.argmax(beats >= t0))
+    steady = steady_beats(beats, first, t1)
+    times = even_beats(steady)
+    # Bars counted on from the song's next downbeat, whatever the song does later (a bar of two, a pause).
+    lead = int(downs[downs >= first][0]) - first
+    pos = (np.arange(len(times) - 1) - lead) % per_bar
     keyfile = json.loads((DATA / f"keys/{song}.json").read_text())
     key = next((h for h in keyfile["hooks"].values()), None) or keyfile["global"]
     key = key if key.get("confidence", 0) > 0.55 else None
@@ -223,29 +235,20 @@ def analyze(song: int, hook: float | None) -> dict:
     voice = voice_of(mono["vocals"], sr, times, t0)
     for c, b, v in zip(chords, bass_notes(bass, chords, pos, bass.max(axis=1)), voice):
         c.update(bass=b, voice=v)
-    mix44 = librosa.resample(mono["mix"], orig_sr=sr, target_sr=44100).astype("float32")
-    other_view = second_opinion(mix44, times - t0, tuning * 100)
-    agree = root_agree = 0
-    parse = lambda c: (es_pc(c.rstrip("m")), "min" if c.endswith("m") else "maj")
-    es_pc = lambda x: {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}[x]
-    for mine, theirs in zip(chords, other_view):
-        r, q = parse(theirs)
-        root_agree += mine["root"] == r
-        agree += mine["root"] == r and mine["quality"] == q
     lag, scatter = onset_lag(mono["drums"], sr, times[:-1], t0)
-    rows = [{"beat": int(k), "sec": round(float(even[k]), 4), "inBar": int(p), **c, "second": s} for k, p, c, s in zip(keep, pos, chords, other_view)]
+    rows = [{"beat": k, "sec": round(float(t), 4), "inBar": int(p), **c} for k, (t, p, c) in enumerate(zip(times, pos, chords))]
     ibi = np.diff(times)
     return {"songId": song, "title": analysis["title"], "artist": analysis["artist"], "hookSec": hook, "fromSec": round(t0, 4), "toSec": round(t1, 4), "bpm": analysis["tempo"]["bpm"],
             "cents": round(tuning * 100, 1), "key": key and {"pitchClass": key["pitchClass"], "mode": key["mode"], "confidence": key["confidence"]},
             "endSec": round(float(times[-1]), 4), "beats": rows, "swing": swing_of(mono["mix"], sr, times, t0),
-            "check": {"sameRoot": round(root_agree / len(rows), 2), "sameChord": round(agree / len(rows), 2), "wholeChords": round(sum(len(c["notes"]) == 3 for c in chords) / len(rows), 2), "noBass": round(sum(c["bass"] is None for c in chords) / len(rows), 2),
-                      "gridMovedMs": round(float(np.max(np.abs(even[keep] - beats[keep]))) * 1000, 1), "drumLagMs": lag, "drumScatterMs": scatter, "tempoSpreadPct": round(float(np.std(ibi) / np.mean(ibi)) * 100, 2)}}
+            "check": {"wholeChords": round(sum(len(c["notes"]) == 3 for c in chords) / len(rows), 2), "noBass": round(sum(c["bass"] is None for c in chords) / len(rows), 2),
+                      "gridMovedMs": round(float(np.max(np.abs(times - steady))) * 1000, 1), "drumLagMs": lag, "drumScatterMs": scatter, "tempoSpreadPct": round(float(np.std(ibi) / np.mean(ibi)) * 100, 2)}}
 
 
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for arg in [a for a in sys.argv[2:] if a != "-v"]:
+    for arg in sys.argv[2:]:
         song, _, hook = arg.partition(":")
         r = analyze(int(song), float(hook) if hook else None)
         (out / f"{song}.json").write_text(json.dumps(r, indent=1))
@@ -254,9 +257,8 @@ if __name__ == "__main__":
         for c in r["beats"]:
             if c["inBar"] == 0:
                 line += " |"
-            n = name(c)
+            n = name(c) + (f"<{'|'.join(c['or'])}>" if "or" in c else "")
             line += f" {n}" if n != last or c["inBar"] == 0 else " ."
             last = n
         print(f"{song} {r['title']} · {r['artist']}  hook {r['hookSec']:.1f}  {r['bpm']} BPM  {r['cents']:+} cents  key {r['key']}\n  {r['check']} swing {r['swing']}\n  {line}")
         print("   voice " + "".join(("|" if c["inBar"] == 0 else "") + "".join("#" if v > 0.25 else "." for v in c["voice"]) for c in r["beats"]))
-        if "-v" in sys.argv: print("   2nd:" + "".join((" | " if c["inBar"] == 0 else " ") + c["second"] for c in r["beats"]))

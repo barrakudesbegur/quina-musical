@@ -79,8 +79,8 @@ const CLIMB_BARS = 4;
 const CYCLE = 4;
 /** A half beat with more voice than this (of the singer's loudest) is sung. */
 const SINGS = 0.25;
-/** The chops' rhythm: first and last step of each. */
-const CHOPS = [[8, 10], [11, 13], [14, 16]] as const;
+/** The chops' rhythm in the second and third bar of a lead: first and last step of each. */
+const CHOPS = [[[8, 10], [11, 13], [14, 16]], [[4, 6], [7, 8], [12, 14], [14, 16]]] as const;
 
 export function openRemix(harmony: Harmony, style: Style, press: { at: number; songSec: number }, climb?: number): Remix {
   const { beats } = harmony;
@@ -158,7 +158,6 @@ export function remixBar(r: Remix, bar: number): BarPlan {
     const steps = track.steps[since % track.steps.length];
     for (let s = 0; s < 16; s++) {
       if (steps[s] === '.' || (track.voice === 'kick' && s >= fillFrom && s > 8)) continue;
-      if (track.voice === 'snare') { hits.push({ at: at(s), sound: { kind: 'snare', pitch: 0 }, gain: track.gain * velocity(steps[s]) }); continue; }
       if (r.swung && track.voice === 'hat' && s % 2) continue;
       drum(track.voice, s, track.gain * velocity(steps[s]), track.voice === 'open' ? at(s + 1.9) : undefined);
       if (track.voice === 'kick') kicks.push(at(s));
@@ -185,11 +184,16 @@ export function remixBar(r: Remix, bar: number): BarPlan {
       hits.push({ at: at(s), sound: { kind: 'bass', voice, midi, sec: Number((hold * stepSec * 0.92).toFixed(3)), bright }, gain });
     }
   }
+  // Under the lead the singer comes back in pieces: the start of what they'd be singing, a few times in the middle of it,
+  // and the lead leaves them the room.
+  const word = [0, 4, 8].find((s) => sings(r, bar, s) && sings(r, bar, s + 2));
+  const cuts = stage.chops && !big && word != null ? CHOPS[(since % 4) - 1] ?? [] : [];
+  const chops = cuts.map(([s, end]) => ({ at: at(s), until: at(end), songSec: songAt(r, bar, word!) }));
   for (const { voice, steps: bars, gain, low, hold, bright = 5000, shape } of stage.leads ?? []) {
     const steps = bars[since % bars.length];
     const row = r.swung ? shuffled(steps) : steps;
     for (let s = 0; s < 16; s++) {
-      if (row[s] === '.' || (big && s >= 8)) continue;
+      if (row[s] === '.' || (big && s >= 8) || (voice === 'rave' && cuts.some(([start, end]) => s >= start && s < end))) continue;
       const tones = ladder(chordAt(r, bar, s), low);
       if (!tones.length) continue;
       const each = tones.length / 3;
@@ -198,12 +202,9 @@ export function remixBar(r: Remix, bar: number): BarPlan {
     }
   }
   // Into a step up, the word being sung stutters: eighths, then two sixteenths.
-  const cuts = [8, 10, 12, 14, 15, 16];
-  const slices = big && !r.swung && sings(r, bar, 8) ? cuts.slice(0, -1).map((s, i) => ({ at: at(s), until: at(cuts[i + 1]), songSec: songAt(r, bar, 8) })) : undefined;
-  // Under the lead the singer comes back in pieces: the start of what they'd be singing, three times, every other bar.
-  const word = [0, 4, 8].find((s) => sings(r, bar, s) && sings(r, bar, s + 2));
-  const chops = stage.chops && since % 2 && !big && word != null ? CHOPS.map(([s, end]) => ({ at: at(s), until: at(end), songSec: songAt(r, bar, word) })) : undefined;
-  return { t0: at(0), t1: at(16), hits, kicks, song: stage.song, ...(slices ? { slices } : {}), ...(chops ? { chops } : {}) };
+  const stutter = [8, 10, 12, 14, 15, 16];
+  const slices = big && !r.swung && sings(r, bar, 8) ? stutter.slice(0, -1).map((s, i) => ({ at: at(s), until: at(stutter[i + 1]), songSec: songAt(r, bar, 8) })) : undefined;
+  return { t0: at(0), t1: at(16), hits, kicks, song: stage.song, ...(slices ? { slices } : {}), ...(chops.length ? { chops } : {}) };
 }
 
 /** The bar after the release: the kit runs up to a breath of one beat, and the next song lands on the bar line. */

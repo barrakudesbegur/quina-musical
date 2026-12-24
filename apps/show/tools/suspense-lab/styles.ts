@@ -3,7 +3,7 @@
 // note tracks (the chord's tones going up from the track's lowest note: 0 the lowest one, 3 or so an octave over it).
 import type { KickShape, StabShape } from './synth.ts';
 
-export type DrumVoice = 'kick' | 'clap' | 'snare' | 'hat' | 'open' | 'ride';
+export type DrumVoice = 'kick' | 'clap' | 'hat' | 'open' | 'ride';
 export interface DrumTrack { voice: DrumVoice; steps: readonly string[]; gain: number }
 export interface BassTrack {
   voice: 'offBass' | 'donk';
@@ -75,6 +75,8 @@ const shape = ({ kick = 0.5, bass, lead, chords }: Parts): Stage[] => {
 };
 const off = (steps: readonly string[], gain: number, more: Partial<BassTrack> = {}): BassTrack => ({ voice: 'offBass', steps, gain, low: 41, hold: 2, ...more });
 const stab = (steps: readonly string[], gain: number, bright: number, more: Partial<LeadTrack> = {}): LeadTrack => ({ voice: 'stab', steps, gain, low: 53, hold: 2, shape: { bright, fall: 0.1, hall: 0.8 }, ...more });
+/** A wall of the chords behind the second half of a lead, so it opens up instead of repeating. */
+const WALL: LeadTrack = { voice: 'stab', steps: ['................', '................', 'c.......c.......', 'c.......c.......'], gain: 0.17, low: 53, hold: 8, shape: { bright: 3200, fall: 0.7, hall: 1.2 } };
 const RUN = ['3123212331234323', '2312132123143212'];
 const RIFF = ['3..3..2.3..4..3.', '3..3..2.3..2..1.', '3..3..2.3..4..5.', '5.4.3.2.3.2.1.2.'];
 
@@ -86,23 +88,10 @@ export const STYLES: readonly Style[] = [
     stages: shape({
       bass: [off(['..0...0...0...0.'], 0.23), off(['..0...0...0...0.', '..0...0...0...05'], 0.23, { bright: 1.3 }), off(['..00..00..00..00', '..00..00..00..85'], 0.21, { hold: 1, bright: 1.8 })],
       lead: [
-        [{ voice: 'rave', steps: RIFF, gain: 0.24, low: 56, hold: 2, bright: 3600 }, stab(['c..c..c.c..c..c.'], 0.17, 3800)],
-        [{ voice: 'rave', steps: RUN, gain: 0.25, low: 56, hold: 1, bright: 5000 }, stab(['c..c..c.c..c..c.', 'c..c..c.c.c.c.c.'], 0.21, 6000)],
+        [WALL, { voice: 'rave', steps: RIFF, gain: 0.24, low: 56, hold: 2, bright: 3000 }, stab(['c..c..c.c..c..c.'], 0.17, 3800)],
+        [WALL, { voice: 'rave', steps: RUN, gain: 0.25, low: 56, hold: 1, bright: 4000 }, stab(['c..c..c.c..c..c.', 'c..c..c.c.c.c.c.'], 0.21, 6000)],
       ],
-      chords: [stab(['c..c..c.c..c..c.'], 0.25, 5200)],
-    }),
-  },
-  {
-    // Faster and happier: rave piano in the holes of the beat.
-    id: 'hardcore', name: 'Happy hardcore', bpm: 170, pump: { vocals: 0.8, other: 0.35 },
-    kick: { end: 54, sweep: [{ hz: 210, ms: 20 }, { hz: 1300, ms: 3 }], hold: 0.06, fall: 0.11, drive: 4.5, click: 0.36, crunch: 0.2, knock: 0.6 },
-    stages: shape({
-      bass: [off(['..0...0...0...0.'], 0.21, { low: 43 }), off(['..0...0...0...0.'], 0.21, { low: 43, bright: 1.2 }), off(['..0...0...0...05'], 0.21, { low: 43, bright: 1.5 })],
-      lead: [
-        [{ voice: 'rave', steps: RIFF, gain: 0.21, low: 56, hold: 2, bright: 4200 }, { voice: 'piano', steps: ['c..c..c...c.c...', 'c..c..c...c.c.c.'], gain: 0.26, low: 55, hold: 3 }],
-        [{ voice: 'rave', steps: RUN, gain: 0.23, low: 56, hold: 1, bright: 5600 }, { voice: 'piano', steps: ['c..c..c.c.c.c...', 'c..c..c.c.c.c.c.'], gain: 0.28, low: 55, hold: 3 }],
-      ],
-      chords: [{ voice: 'piano', steps: ['c..c..c...c.c...', 'c..c..c...c.c.c.'], gain: 0.3, low: 55, hold: 3 }],
+      chords: [stab(['c..c..c.c..c..c.'], 0.18, 4000)],
     }),
   },
   {
@@ -112,24 +101,10 @@ export const STYLES: readonly Style[] = [
     stages: shape({
       bass: [off(['..0...0...0...08'], 0.22, { low: 40, bright: 0.9 }), off(['..08..08..08..08'], 0.21, { low: 40, hold: 1 }), off(['0.080.080.080.08'], 0.19, { low: 40, hold: 1, bright: 1.4 })],
       lead: [
-        [{ voice: 'rave', steps: RIFF, gain: 0.23, low: 56, hold: 2, bright: 3000 }, { voice: 'piano', steps: ['..c...c...c..c..'], gain: 0.27, low: 55, hold: 3 }],
-        [{ voice: 'rave', steps: RIFF, gain: 0.24, low: 56, hold: 2, bright: 4400 }, { voice: 'piano', steps: ['..c..c....c..c..', '..c..c....c.c.c.'], gain: 0.27, low: 55, hold: 3 }, stab(['c.......c.......'], 0.14, 4000, { hold: 7, shape: { bright: 3500, fall: 0.5, hall: 1.1 } })],
+        [WALL, { voice: 'rave', steps: RIFF, gain: 0.23, low: 56, hold: 2, bright: 3000 }, { voice: 'piano', steps: ['..c...c...c..c..'], gain: 0.27, low: 55, hold: 3 }],
+        [WALL, { voice: 'rave', steps: RIFF, gain: 0.24, low: 56, hold: 2, bright: 4400 }, { voice: 'piano', steps: ['..c..c....c..c..', '..c..c....c.c.c.'], gain: 0.27, low: 55, hold: 3 }, stab(['c.......c.......'], 0.14, 4000, { hold: 7, shape: { bright: 3500, fall: 0.5, hall: 1.1 } })],
       ],
-      chords: [{ voice: 'piano', steps: ['..c...c...c..c..'], gain: 0.31, low: 55, hold: 3 }],
-    }),
-  },
-  {
-    // A kick with a growl, the bass backwards behind it, long proud chords.
-    id: 'hardstyle', name: 'Hardstyle', bpm: 150, pump: { vocals: 0.75, other: 0.25 },
-    kick: { end: 52, sweep: [{ hz: 260, ms: 24 }, { hz: 1400, ms: 4 }], hold: 0.1, fall: 0.16, drive: 7, click: 0.28, crunch: 0.45, knock: 0.4 },
-    stages: shape({
-      kick: 0.46,
-      bass: [off(['..00..00..00..00'], 0.19, { hold: 1, bright: 1.6 }), off(['..00..00..00..00'], 0.19, { hold: 1, bright: 1.8 }), off(['..00..00..00..08'], 0.19, { hold: 1, bright: 2 })],
-      lead: [
-        [{ voice: 'stab', steps: ['3...3..34...3...', '2...2..23...4...'], gain: 0.26, low: 60, hold: 4, shape: { bright: 5500, fall: 0.4, hall: 1.2 } }, stab(['c.......c.......'], 0.15, 3000, { hold: 7, shape: { bright: 3000, fall: 0.6, hall: 1.1 } })],
-        [{ voice: 'stab', steps: ['3...3..34...5...', '4...4..43...2...'], gain: 0.28, low: 62, hold: 4, shape: { bright: 7000, fall: 0.4, hall: 1.2 } }, stab(['c...c...c...c...'], 0.17, 4000, { hold: 3 })],
-      ],
-      chords: [stab(['c...c..c....c...'], 0.2, 4500, { hold: 3 })],
+      chords: [{ voice: 'piano', steps: ['..c...c...c..c..'], gain: 0.26, low: 55, hold: 3 }],
     }),
   },
   {
@@ -143,10 +118,10 @@ export const STYLES: readonly Style[] = [
         { voice: 'donk', steps: ['..0..00...0..00.', '..0..00..00..085'], gain: 0.31, low: 53, hold: 2 },
       ],
       lead: [
-        [{ voice: 'rave', steps: RIFF, gain: 0.23, low: 56, hold: 2, bright: 3800 }, stab(['c..c..c.....c...'], 0.17, 4200)],
-        [{ voice: 'rave', steps: RUN, gain: 0.24, low: 56, hold: 1, bright: 5200 }, stab(['c..c..c.c..c..c.'], 0.2, 5500)],
+        [WALL, { voice: 'rave', steps: RIFF, gain: 0.23, low: 56, hold: 2, bright: 3000 }, stab(['c..c..c.....c...'], 0.17, 4200)],
+        [WALL, { voice: 'rave', steps: RUN, gain: 0.24, low: 56, hold: 1, bright: 4000 }, stab(['c..c..c.c..c..c.'], 0.2, 5500)],
       ],
-      chords: [stab(['c..c..c.....c...'], 0.2, 5000)],
+      chords: [stab(['c..c..c.....c...'], 0.16, 4000)],
     }),
   },
 ];
