@@ -38,8 +38,12 @@ The Desgraciat round's only win: the last card still standing, none of whose son
 _Avoid_: Survivor, reverse bingo
 
 **Intro**:
-The moment a round is presented, when the presenters press «Introducció» in the Break (round 1: «Començar la nit» at the doors): the projector shows the round and its prize bundles, and the same bundles unlock on phones. The Shuffle comes after it, as its own step. Until the Shuffle, Back returns to the Break it came from (D412). Its round has started but is not in play until its Shuffle.
+The moment a round is presented, when the presenters press «Introducció» in the Break (round 1: «Començar la nit» at the doors): the projector shows the round and its prize bundles, and the same bundles unlock on phones. The Shuffle comes after it, as its own step. Until the Shuffle, Back returns to the Break it came from (D412). Its round has started but is not in play until its Shuffle. The night's first intro has two steps: the Welcome, then round 1's prizes, as at every other intro.
 _Avoid_: Round start
+
+**Welcome**:
+The first step of the night's first Intro, from «Començar la nit»: the presenters introduce themselves and explain the game. The projector shows the Game's name, no round is named and round 1's prizes stay locked, until the presenters go on with «Premis de la Quina 1». Labelled "Benvinguda". The code's `intro.welcome`.
+_Avoid_: Opening, presentation, round 0
 
 **Card**:
 A printed sheet identified by its number (shown as "#123"), with 12 songs in 3 lines of 4 on each of its sides. A normal card is kept for every regular round of the game; players mark its songs with corn seeds.
@@ -187,7 +191,7 @@ Where a Repeat or a Game loop jumps back to its start.
 _Avoid_: Loop point, splice
 
 **Game loop**:
-A game track's own loop, as the game plays it: its intro once, then its body again and again, marked by the prep (tools/prep/hold.py). Every fail, celebration or intro track plays its prepared loop unless it is marked `{"repeat": true}` beside it, since the prep can't tell game music from other music: today the game tracks Grand Prix - Low Place (a fail song), Grand Prix - 1st Place («Victòria») and Parasail Minigame (a round's intro) play their game loop (D458).
+A game track's own loop, as the game plays it: its intro once, then its body again and again, marked by the prep (tools/prep/hold.py). Every fail, celebration or intro track plays its prepared loop unless it is marked `{"repeat": true}` beside it, since the prep can't tell game music from other music: today the game tracks Grand Prix - Low Place (a fail song), Grand Prix - 1st Place («Victòria») and the intros' tracks (Parasail Minigame, Coconut Mall) play their game loop (D458).
 _Avoid_: Track loop, Hold loop, bar loop
 
 ### The drum
@@ -256,7 +260,7 @@ A short private code for a round's shuffle, noted by the organizers at each Shuf
 _Avoid_: Seed, recovery key
 
 **Back**:
-Undoing the last landing: that song stops counting and becomes the next song again, as if it had never played. The queue's order is untouched. At a round's intro after a Break, before its Shuffle, Back goes back to that Break instead (D412).
+Undoing the last landing: that song stops counting and becomes the next song again, as if it had never played. The queue's order is untouched. At a round's intro after a Break, before its Shuffle, Back goes back to that Break instead (D412); at the night's first intro it goes back a step, from the prizes to the Welcome and from there to the doors.
 _Avoid_: Previous, undo, replay, anterior (outside the UI)
 
 **Hold**:
@@ -280,7 +284,7 @@ The emergency stop for all show audio ("Silenci absolut"). It clears saved playb
 _Avoid_: Pause, mute (which suggests the music keeps playing)
 
 **Hold music**:
-The tracks that play in place of a round's song: a fail song after a failed Check, a victory track, a round's intro track. The game tracks play their Game loop; a track marked `{"repeat": true}` (the fail song «Directed by Robert B. Weide»; the Windows song is gone, D564) Repeats whole (D458). Nothing takes over a Hold or a Stay by itself, and there is no waiting tune (D318, D366).
+The tracks that play in place of a round's song: a fail song after a failed Check, a victory track, an intro's track (the Welcome's or a round's, each with its own). The game tracks play their Game loop; a track marked `{"repeat": true}` (the fail song «Directed by Robert B. Weide»; the Windows song is gone, D564) Repeats whole (D458). Nothing takes over a Hold or a Stay by itself, and there is no waiting tune (D318, D366).
 _Avoid_: Background music, bed
 
 **Phase**:

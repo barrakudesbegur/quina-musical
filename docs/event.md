@@ -143,7 +143,8 @@ This page explains the event: what happens on the night, who does what, and how 
    - the screen shows the night's rounds, the card types with their colours and prices, the QR code for phones, and the sponsors.
    - the presenters announce the time to the start themselves; «Anunci» on the console rings the chime and turns Parlem on first (**new in 2026**; the user, 5 Dec 2026: no recorded voices, D560).
 3. **The welcome:** the presenters explain the game.
-   - It opens with round 1's intro music («Començar la nit»; for now Parasail Minigame), and the presenters come on and introduce themselves live (no recorded voice-over: 5 Dec 2026, D560). No fanfare for now: the intro song's own start does that job (**new in 2026**; the user, 4 Dec 2026, D510).
+   - It opens with music of its own («Començar la nit»), and the presenters come on and introduce themselves live (no recorded voice-over: 5 Dec 2026, D560). No fanfare for now: the intro song's own start does that job (**new in 2026**; the user, 4 Dec 2026, D510).
+   - The screen shows the night's name. Round 1 and its prizes come after, as a second step with its own music («Premis de la Quina 1»), so the phones unlock them only once they are announced (**new in 2026**).
    - They cover the number of rounds, the Desgraciat, which round is the Especial, the throws, and how winners are identified and collect their prizes. They remind everyone about the bar.
    - They say songs are marked only with corn seeds, never stickers or markers, so the card serves every round. The cards don't say it (D255), so the presenters and the table setup do.
    - There are no written instructions anywhere.

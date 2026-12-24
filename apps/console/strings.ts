@@ -753,6 +753,9 @@ export const S = {
   roundStart: {
     /** The night's first intro before its round is named: the panel's name. */
     welcome: CA.scene.welcome,
+    /** The Welcome's big button, on to round 1's prizes: «Premis», with the round under it, read as one. */
+    prizes: 'Premis',
+    prizesOf: (round: string) => `de la ${round}`,
     /** The cluster's big button once the round is introduced (F2), A's default; no note (Q29). */
     shuffle: 'Barreja',
   },

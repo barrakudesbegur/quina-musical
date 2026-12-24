@@ -184,7 +184,7 @@
       {@const round = roundAt(model.plan, flow.intro?.round ?? 1, flow.intro?.kind)}
       <Button
         {...asDefault(ACTIONS.toPrizes, toPrizesIsDefault)}
-        label={S.interval.prizes(S.round(round, model.plan))}
+        sub={S.roundStart.prizesOf(S.round(round, model.plan))}
         data-testid="to-prizes"
         disabled={!model.can('roundIntro')}
         onclick={() => model.pressBig(() => model.act('roundIntro', roundIntroArgs(model.plan, round.number)))}
