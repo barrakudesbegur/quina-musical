@@ -240,7 +240,6 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
   'updateMenuEntry.body.allowNotes: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.stockLinks: not read': 'members only: no secret key’s scope allows it',
   'getMenu.boards: not read': 'members only: how their quick-sale board is laid out',
-  'getEvent.redsys.cardForm: not in the contract': 'ahead of the pin: AHEAD, below',
 };
 /** The members-only `history` of an order, wherever an order is. */
 const MEMBERS_ONLY = '.history: not read';
@@ -336,24 +335,13 @@ const STREAMS = ['streamEvent', 'streamCustomerOrders'];
  * aren't mirrored. Each: the operationId, and why.
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {};
-/**
- * Client methods ahead of the pin, because comandes has them on a branch and only its main can be pinned: each fails here
- * once the pin has it, to be taken out (with its lines in DIFFERENCES).
- */
-const AHEAD: Readonly<Record<string, string>> = {
-  createCardForm: 'comandes ADR 0021, on its branch card-form-on-our-page (23 Dec 2026)',
-  payCardForm: 'comandes ADR 0021, on its branch card-form-on-our-page (23 Dec 2026)',
-};
-/** The same for the fields and problem codes that come with them (a charge nobody knows about yet). */
-const AHEAD_FIELDS = ['<customerPhone>.confirming: not in the contract'];
-const AHEAD_PROBLEMS: readonly string[] = ['amountChanged'];
 const called = (operation: Operation): boolean => !Object.hasOwn(NOT_CALLED, operation.operationId);
 
 test('the client has one method per quina operation of the contract, by operationId, but for NOT_CALLED', () => {
   const client = createComandesClient({ baseUrl: 'https://comandes.test/v1', clientKey: 'cpk_test', fetch: () => Promise.reject(new Error('unused')) });
   const ids = new Set(operations().map((operation) => operation.operationId));
   assert.deepEqual(
-    Object.keys(client).filter((method) => !Object.hasOwn(AHEAD, method)).toSorted(),
+    Object.keys(client).toSorted(),
     operations().filter(called).map((operation) => operation.operationId).toSorted(),
   );
   assert.deepEqual(
@@ -361,7 +349,6 @@ test('the client has one method per quina operation of the contract, by operatio
     [],
     'NOT_CALLED the contract no longer has',
   );
-  assert.deepEqual(Object.keys(AHEAD).filter((operationId) => ids.has(operationId)), [], 'AHEAD the contract has by now');
 });
 
 test('every answer, request body, stream event, webhook and problem matches the contract, but for DIFFERENCES', () => {
@@ -382,10 +369,8 @@ test('every answer, request body, stream event, webhook and problem matches the 
   compare(componentSchemas['WebhookPayload'], WebhookPayloadSchema, 'WebhookPayload', issues);
   compare(componentSchemas['Problem'], ProblemBodySchema, 'Problem', issues);
 
-  const isAhead = (issue: string): boolean => AHEAD_FIELDS.some((suffix) => issue.endsWith(suffix));
-  const unexpected = [...new Set(issues)].filter((issue) => !isDifference(issue) && !isAhead(issue));
+  const unexpected = [...new Set(issues)].filter((issue) => !isDifference(issue));
   assert.deepEqual(unexpected, []);
-  assert.deepEqual(AHEAD_FIELDS.filter((suffix) => !issues.some((issue) => issue.endsWith(suffix))), [], 'AHEAD_FIELDS the contract has by now');
   const stale = Object.keys(DIFFERENCES).filter((difference) => !issues.includes(difference));
   assert.deepEqual(stale, [], 'DIFFERENCES the contract no longer has');
 });
@@ -401,8 +386,7 @@ test('every problem code has the contract’s HTTP status', () => {
     assert.ok(typeof code === 'string');
     statuses[code] = constValues(properties['status'])?.[0];
   }
-  assert.deepEqual(statuses, Object.fromEntries(Object.entries(PROBLEM_STATUS).filter(([code]) => !AHEAD_PROBLEMS.includes(code))));
-  assert.deepEqual(AHEAD_PROBLEMS.filter((code) => Object.hasOwn(statuses, code)), [], 'AHEAD_PROBLEMS the contract has by now');
+  assert.deepEqual(statuses, PROBLEM_STATUS);
 });
 
 test('the contract’s examples parse', () => {
