@@ -439,6 +439,8 @@ export const O = {
   /** The second row: the bank's page instead of the card kept, this time. comandes's words. */
   keptOther: 'Una altra targeta',
   keptOtherWhere: 'A la pàgina segura del banc',
+  /** The same where the card is typed on this page (`redsys.cardForm`). */
+  keptOtherHere: 'Escriu-la aquí mateix',
   /** The bin on the card kept's row (`DELETE …/saved-card`): «Oblida la targeta: Visa acabada en 1234». */
   keptForgetLabel: (card: string) => `Oblida la targeta: ${card}`,
   /** Said to screen readers once it's forgotten (as «Número oblidat»). */
@@ -446,6 +448,19 @@ export const O = {
   keptForgetFailed: 'No hem pogut confirmar que s’hagi esborrat la targeta. Torna-ho a provar.',
   /** The bank refused the card kept: the button is the bank's page now. */
   keptRefused: 'El banc no ha acceptat la targeta desada. Paga a la pàgina del banc.',
+  /** The same where the card is typed on this page. */
+  keptRefusedHere: 'El banc no ha acceptat la targeta desada. Escriu-ne una altra.',
+
+  // ---- The card typed on this page, in Redsys's frame (comandes ADR 0021, 23 Dec; UX.md § 7.5). comandes's words. ----
+  /** The frame's name for screen readers. */
+  typedFrame: 'Dades de la targeta',
+  typedEmpty: 'Omple les dades de la targeta.',
+  typedNumber: 'Repassa el número de la targeta.',
+  typedExpiry: 'Repassa la caducitat.',
+  typedCvv: 'Repassa el CVV.',
+  typedWrong: 'Repassa les dades de la targeta.',
+  /** The form was used up: the box is empty again. */
+  typedAgain: 'Torna a escriure la targeta.',
   // ---- end of the card kept ------------------------------------------------------------------------------------------
 
   // ---- Agent W's additions (comandes d31d68b: quick picks) ---------------------------------------------------------

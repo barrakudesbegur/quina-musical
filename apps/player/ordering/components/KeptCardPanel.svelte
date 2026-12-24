@@ -10,6 +10,9 @@
   // - none kept: «A la pàgina segura del banc.» (PayChoices' line), then the Switch «Recorda-la per a la propera», never
   //   on to start with, for this payment only, sent as `saveCard` (consent is the only lawful ground to keep a card: EDPB
   //   Recommendations 02/2021, CJEU Planet49, Visa's and Mastercard's stored-credential rules).
+  // Where the card is typed on this page (`redsys.cardForm`, comandes ADR 0021, 23 Dec: `form`), its box (TypedCardBox)
+  // takes the place of «A la pàgina segura del banc.»: with none kept, over the switch; with one kept, under the rows once
+  // «Una altra targeta» («Escriu-la aquí mateix») is picked. An event that types cards and keeps none shows only the box.
   // Its motion: `kept-card-in` (it drops in as Bizum's panel does, 260 ms; a fade with reduced motion). The button is the
   // pay area's.
   import { tick as afterUpdate } from 'svelte';
@@ -21,18 +24,24 @@
   import { haptic } from '../haptics.ts';
   import { keptCardExpiry, keptCardTitle } from '../logic/bank-pay.ts';
   import type { OrderingStore } from '../model.svelte.ts';
+  import type { TypedCardForm } from '../pay/typed-card.svelte.ts';
   import { O } from '../strings.ts';
+  import TypedCardBox from './TypedCardBox.svelte';
 
   interface Props {
     store: OrderingStore;
     /** A payment is on its way: nothing changes. */
     busy: boolean;
+    /** The event keeps cards (`redsys.savedCards`): the card kept, and the switch that offers to keep the next one. */
+    keeps: boolean;
+    /** The card is typed on this page; null: on the bank's. */
+    form: TypedCardForm | null;
   }
 
-  let { store, busy }: Props = $props();
+  let { store, busy, keeps, form }: Props = $props();
   const uid = $props.id();
 
-  const card = $derived(store.savedCard);
+  const card = $derived(keeps ? store.savedCard : null);
   /** The button pays with the card kept (else the bank's page). */
   const usesKept = $derived(card !== null && !store.otherCard);
   const title = $derived(card === null ? null : keptCardTitle(card));
@@ -84,7 +93,7 @@
         mark="radio"
         name="{uid}-card"
         title={O.keptOther}
-        sub={O.keptOtherWhere}
+        sub={form === null ? O.keptOtherWhere : O.keptOtherHere}
         checked={!usesKept}
         onselect={() => { use(false); }}
         inputTestid="kept-card-other"
@@ -95,7 +104,10 @@
     {#if forgetFailed}
       <Notice layout="box" color="red" icon="warning" live="assertive" text={O.keptForgetFailed} />
     {/if}
-  {:else}
+  {/if}
+  <!-- One place for the box, so the card being typed stays when the card kept is forgotten. -->
+  {#if form !== null && !usesKept}<TypedCardBox {form} />{/if}
+  {#if card === null && keeps}
     <Switch
       label={O.keptSave}
       checked={store.saveCardTicked}
@@ -113,7 +125,7 @@
     .kept-card {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-1);
+      gap: var(--space-3);
     }
 
     .kept-card__rows {

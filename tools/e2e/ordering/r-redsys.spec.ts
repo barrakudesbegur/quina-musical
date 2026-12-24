@@ -34,6 +34,8 @@ interface Seed {
   /** Bizum from our page (`redsys.bizumRequest`). */
   readonly bizum: boolean;
   readonly savedCards?: boolean;
+  /** The card typed on our page (`redsys.cardForm`); `notListed`: the bank refuses its frame here. */
+  readonly cardForm?: true | 'notListed';
   readonly beers?: number;
   readonly table?: string | null;
   /** The event pays with Stripe instead (no `redsys`). */
@@ -43,7 +45,7 @@ interface Seed {
 /** A phone with beers in the cart on a Redsys event's Cistella; the review link's hints gone from its address, as a player's. */
 async function openCistella(page: Page, seed: Seed): Promise<void> {
   await control('reset');
-  await control('payment-provider', seed.stripe === true ? { provider: 'stripe' } : { provider: 'redsys', bizumRequest: seed.bizum, savedCards: seed.savedCards });
+  await control('payment-provider', seed.stripe === true ? { provider: 'stripe' } : { provider: 'redsys', bizumRequest: seed.bizum, savedCards: seed.savedCards, cardForm: seed.cardForm });
   const info = await json<{ eventId: string; clientKey: string }>(await fetch(`${MOCK}/_mock`));
   const menu = await json<{ entries: { id: string; name: string; variants: { id: string; priceCents: number }[] }[] }>(
     await fetch(`${MOCK}/v1/events/${info.eventId}/menu`, { headers: { 'Comandes-Client': info.clientKey } }),
@@ -252,6 +254,111 @@ for (const outcome of ['paid', 'confirm'] as const) {
     expect((await orders()).map((order) => order.status)).toEqual(['placed', 'placed']);
   });
 }
+
+// ---- the card typed on our page, in Redsys's frame (comandes ADR 0021) --------------------------------------------
+const typedCard = (page: Page) => page.getByTestId('typed-card');
+/** A card in the frame, by its last digit (the mock's: 1 refused, 4 the bank's check, else paid). */
+async function typeCard(page: Page, number = '4548 8100 0000 0003'): Promise<void> {
+  await expect(typedCard(page)).toHaveAttribute('data-phase', 'ready');
+  const frame = page.frameLocator('iframe[title="Dades de la targeta"]');
+  await frame.getByLabel('Número de la targeta').fill(number);
+  await frame.getByLabel('Caducitat').fill('12/49');
+  await frame.getByLabel('CVV').fill('123');
+}
+
+test('a card typed on our page pays without leaving it; a wrong one is said first, and places nothing', async ({ page }) => {
+  await openCistella(page, { bizum: true, savedCards: true, cardForm: true });
+  const visited: string[] = [];
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) visited.push(frame.url());
+  });
+  await way(page, 'card').click();
+  await expect(page.getByTestId('pay-line'), 'nothing about the bank’s page').toHaveCount(0);
+  await typeCard(page, '4548');
+  await expect(typedCard(page).locator('.typed-card__box'), 'the ring round the box').toHaveAttribute('data-inside', 'true');
+  await primary(page).click();
+  await expect(page.getByTestId('typed-card-error')).toHaveText('Repassa el número de la targeta.');
+  expect(await orders()).toHaveLength(0);
+  await typeCard(page);
+  await expect(page.getByTestId('typed-card-error')).toHaveCount(0);
+  await expect(primary(page)).toContainText(/5,00.€ amb targeta/u);
+  await primary(page).click();
+  await expectPaid(page);
+  expect(visited.filter((url) => url.includes('/bank/')), 'never the bank’s page').toEqual([]);
+});
+
+test('a typed card refused: said, the box empty again, and another pays that same order', async ({ page }) => {
+  await openCistella(page, { bizum: true, cardForm: true });
+  await way(page, 'card').click();
+  await typeCard(page, '4548 8100 0000 0001');
+  await primary(page).click();
+  await expect(page.getByText('La targeta no ha passat. Prova’n una altra.')).toBeVisible();
+  await expect(page.frameLocator('iframe[title="Dades de la targeta"]').getByLabel('Número de la targeta')).toHaveValue('');
+  await typeCard(page);
+  await primary(page).click();
+  await expectPaid(page);
+});
+
+test('a charge nobody hears of: confirming, with no other way to pay, even after a reload; it fails by itself, and another card pays', async ({ page }) => {
+  await openCistella(page, { bizum: true, cardForm: true });
+  await way(page, 'card').click();
+  await typeCard(page, '4548 8100 0000 0005');
+  await primary(page).click();
+  await expect(page.getByTestId('bank-confirming')).toBeVisible();
+  await expect(page.getByTestId('pay-order')).toHaveCount(0);
+  await expect(page.getByTestId('bank-failed')).toBeVisible();
+  await way(page, 'card').click();
+  await typeCard(page);
+  await primary(page).click();
+  await expectPaid(page);
+});
+
+test('a charge nobody could tell about is let go: the order can be paid again, here and after a reload', async ({ page }) => {
+  await openCistella(page, { bizum: true, cardForm: true });
+  await way(page, 'card').click();
+  await typeCard(page, '4548 8100 0000 0006');
+  await primary(page).click();
+  await expect(page.getByTestId('bank-confirming')).toBeVisible();
+  await expect(page.getByTestId('pay-order')).toBeVisible();
+  await expect(page.getByTestId('bank-late')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'La teva comanda: per pagar. Obre-la.' }).click();
+  await expect(page.getByTestId('pay-order')).toBeVisible();
+  await expect(page.getByTestId('bank-late')).toHaveCount(0);
+});
+
+test('a typed card to keep: the bank’s check, back paid, and the next order offers it over typing another', async ({ page }) => {
+  await openCistella(page, { bizum: true, savedCards: true, cardForm: true });
+  await way(page, 'card').click();
+  await page.getByRole('switch', { name: 'Recorda-la per a la propera' }).click();
+  await typeCard(page);
+  await primary(page).click();
+  await expect(page.getByText('Confirma el pagament amb la targeta que has escrit (3-D Secure).')).toBeVisible();
+  await page.getByRole('button', { name: 'Paga', exact: true }).click();
+  await expectPaid(page);
+  await page.goto(`${PLAYER}?${comandesHint()}&open=bar`);
+  await page.getByRole('button', { name: 'Afegir Aigua', exact: true }).click();
+  await page.getByTestId('cart-bar').getByRole('button').click();
+  await way(page, 'card').click();
+  await expect(page.getByTestId('kept-card-use')).toBeChecked();
+  await expect(typedCard(page)).toHaveCount(0);
+  await page.getByTestId('kept-card-other').click();
+  await expect(page.getByText('Escriu-la aquí mateix')).toBeVisible();
+  await typeCard(page);
+  await primary(page).click();
+  await expect(page.locator('.order-page__chip')).toContainText('Pagada');
+  await expect(page.locator('.sheet__title').last()).toContainText('Comanda 2');
+});
+
+test('a bank that doesn’t list this site: the box goes by itself, and the bank’s page takes the card, as before', async ({ page }) => {
+  await openCistella(page, { bizum: true, cardForm: 'notListed' });
+  await way(page, 'card').click();
+  await expect(typedCard(page)).toHaveCount(0);
+  await expect(page.getByTestId('pay-line')).toHaveText('A la pàgina segura del banc.');
+  await primary(page).click();
+  await page.getByRole('button', { name: 'Paga', exact: true }).click();
+  await expectPaid(page);
+});
 
 test('without Bizum from our page: one button to the bank’s page; cancelled there, the order waits; paid later, it’s confirmed by itself', async ({ page }) => {
   await openCistella(page, { bizum: false });

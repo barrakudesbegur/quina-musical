@@ -165,6 +165,10 @@ test('the number is kept 12 h, for every event; the returns half an hour; bad da
   const back = readOrderingData(JSON.stringify(data));
   assert.deepEqual(back.bizumPhone, kept);
   assert.deepEqual(eventData(back, 'evt_1').bankReturns, { ord_1: { outcome: 'ok', atMs: T0 } });
+  // One about a card comandes was charging says so after a reload too: it's not a return from the bank's page.
+  const charge = { ord_1: { outcome: 'ok', atMs: T0, charge: true } } as const;
+  const charged = readOrderingData(JSON.stringify(withEventData(data, 'evt_1', { bankReturns: charge }, 1)));
+  assert.deepEqual(eventData(charged, 'evt_1').bankReturns, charge);
   assert.deepEqual(withBankReturn({ ord_1: { outcome: 'ok', atMs: T0 } }, 'ord_2', { outcome: 'ko', atMs: T0 + RETURN_KEEP_MS + 1 }, T0 + RETURN_KEEP_MS + 1), {
     ord_2: { outcome: 'ko', atMs: T0 + RETURN_KEEP_MS + 1 },
   });

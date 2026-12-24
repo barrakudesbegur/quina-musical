@@ -41,6 +41,9 @@ import {
   NoContentSchema,
   SavedCardPaymentInputSchema,
   SavedCardPaymentSchema,
+  CardFormPaymentInputSchema,
+  CardFormPaymentSchema,
+  CardFormSchema,
   SavedCardStateSchema,
   TablesSchema,
   UnpaidOrderLimitsSchema,
@@ -236,6 +239,7 @@ const DIFFERENCES: Readonly<Record<string, string>> = {
   'updateMenuEntry.body.alcohol: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.allowNotes: not read': 'outside a secret key’s scopes',
   'updateMenuEntry.body.stockLinks: not read': 'members only: no secret key’s scope allows it',
+  'getMenu.boards: not read': 'members only: how their quick-sale board is laid out',
 };
 /** The members-only `history` of an order, wherever an order is. */
 const MEMBERS_ONLY = '.history: not read';
@@ -312,6 +316,8 @@ const RESPONSES: Readonly<Record<string, Schema>> = {
   getSavedCard: SavedCardStateSchema,
   forgetSavedCard: NoContentSchema,
   paySavedCard: SavedCardPaymentSchema,
+  createCardForm: CardFormSchema,
+  payCardForm: CardFormPaymentSchema,
 };
 const BODIES: Readonly<Record<string, Schema>> = {
   createOrder: OrderCreateInputSchema,
@@ -321,6 +327,7 @@ const BODIES: Readonly<Record<string, Schema>> = {
   setHandoverPayment: HandoverPaymentInputSchema,
   updateMenuEntry: MenuEntryPatchSchema,
   paySavedCard: SavedCardPaymentInputSchema,
+  payCardForm: CardFormPaymentInputSchema,
 };
 const STREAMS = ['streamEvent', 'streamCustomerOrders'];
 /**

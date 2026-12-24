@@ -44,11 +44,11 @@
     panel?: Snippet<[PayCard]> | undefined;
     /** Bumped when «Targeta» should take the focus (Bizum refused more tries: «Paga amb targeta»). */
     focusCard?: number;
-    /** A card is kept at the bank (KeptCardPanel's two rows say where each pays): no line about the bank's page. */
-    keptCard?: boolean;
+    /** «Targeta»'s panel says where the card is paid (a card kept, or typed on this page: KeptCardPanel): no line about the bank's page. */
+    cardSaid?: boolean;
   }
 
-  let { rules, settled, picked, comesToThem, minimum, firstNote, labelledby, onpick, panel, focusCard = 0, keptCard = false }: Props = $props();
+  let { rules, settled, picked, comesToThem, minimum, firstNote, labelledby, onpick, panel, focusCard = 0, cardSaid = false }: Props = $props();
   const uid = $props.id();
 
   const ICONS = { bizum: 'bizum-symbol', card: 'card-pay', cash: 'banknotes', terminal: 'pay-terminal' } as const;
@@ -72,7 +72,7 @@
     }));
   /** On Stripe, «Targeta»'s panel picks between the wallets that work here and the card form. */
   const stripeMethods = $derived(way.kind === 'stripe' ? offeredMethods(way, rules.wallets) : []);
-  const line = $derived(pickedCard === null || (pickedCard === 'card' && keptCard) ? null : choiceLine(pickedCard, way, comesToThem));
+  const line = $derived(pickedCard === null || (pickedCard === 'card' && cardSaid) ? null : choiceLine(pickedCard, way, comesToThem));
 
   // The ways wait for the wallets only while they could show, and never longer than the flow waits for an element.
   let waitedOut = $state(false);

@@ -293,6 +293,12 @@ export const RedsysPublicSchema = z.object({
    * the contract. If absent, the player does not offer saved cards.
    */
   savedCards: z._default(z.boolean(), false),
+  /**
+   * Whether customers can type their card on the app's own page, in Redsys's frame (inSite, comandes ADR 0021):
+   * `createCardForm`, then `payCardForm`. Absent (a comandes not yet on it, or switched off) reads as `false`: the card
+   * is typed on Redsys's page.
+   */
+  cardForm: z._default(z.boolean(), false),
 });
 export type RedsysPublic = z.infer<typeof RedsysPublicSchema>;
 
@@ -802,6 +808,12 @@ export const PaymentSchema = z.union([
      * customer approves it in their bank's app; Bizum waits `BIZUM_REQUEST_TTL_MS` (4 minutes) from `createdAt`.
      */
     bizumRequest: z.exactOptional(z.boolean()),
+    /**
+     * `true`: Redsys was asked to charge a card for it (typed or kept) and nobody knows yet (comandes ADR 0021). Every
+     * other phone payment for the order gets `conflict` meanwhile. It's settled in a minute and a half, 6 at most; the
+     * stream doesn't carry one that fails, so read the order again. Absent: a comandes not yet on it, or settled.
+     */
+    confirming: z.exactOptional(z.boolean()),
   }),
   z.object({
     ...paymentBase,
@@ -1196,6 +1208,51 @@ export const SavedCardPaymentSchema = z.union([
 ]);
 export type SavedCardPayment = z.infer<typeof SavedCardPaymentSchema>;
 
+/**
+ * What Redsys's card frame needs on the player's page, for one payment (`POST …/card-form`, comandes ADR 0021;
+ * docs/spec/api.md › The card form there): its address, the terminal, the order number it opens with, and the `form` to
+ * send back with the payment.
+ */
+export const CardFormSchema = z.object({
+  frameUrl: Text,
+  merchantCode: Text,
+  terminal: Text,
+  order: Text,
+  form: Text,
+});
+export type CardForm = z.infer<typeof CardFormSchema>;
+
+/** `POST …/orders/{orderId}/card-form-payment`'s body. */
+export const CardFormPaymentInputSchema = z.object({
+  /** `CardForm.form` of the frame the card was typed in. */
+  form: z.string().check(z.minLength(1), z.maxLength(400)),
+  /** What the frame gave for the card typed (`idOper`): good for this payment only. */
+  operationId: z.string().check(z.regex(/^[0-9A-Za-z]{8,64}$/u)),
+  browser: BrowserInfoSchema,
+  /** Where the bank sends the customer back when the answer is `confirm`. */
+  returnUrl: z.exactOptional(ReturnUrlSchema),
+  /** The customer ticked «Recorda-la per a la propera». */
+  saveCard: z.exactOptional(z.boolean()),
+});
+export type CardFormPaymentInput = z.infer<typeof CardFormPaymentInputSchema>;
+
+/**
+ * What became of a payment with the card typed on the player's page, by `outcome`: as `SavedCardPaymentSchema`, but
+ * `confirm` is the customer's bank's own check (or Redsys's page, for a card that can't be paid this way), and after
+ * `refused` the card has to be typed again, in another form.
+ */
+export const CardFormPaymentSchema = z.union([
+  z.object({ outcome: z.literal('paid'), paymentId: Id, amountCents: PositiveCents, currency: z.literal('eur') }),
+  z.object({ outcome: z.literal('confirm'), redirect: PaymentRedirectSchema }),
+  z.object({ outcome: z.literal('pending'), paymentId: Id, amountCents: PositiveCents, currency: z.literal('eur') }),
+  z.object({ outcome: z.literal('refused') }),
+  z.pipe(
+    z.object({ outcome: z.string().check(z.refine(isUnknown(SAVED_CARD_PAYMENT_OUTCOMES))) }),
+    z.transform((): { readonly outcome: 'unknown' } => ({ outcome: 'unknown' })),
+  ),
+]);
+export type CardFormPayment = z.infer<typeof CardFormPaymentSchema>;
+
 /** `POST …/orders/{orderId}/bizum-request`'s body. */
 export const BizumRequestInputSchema = z.object({
   /**
@@ -1312,6 +1369,7 @@ export const PROBLEM_STATUS = {
   unknownTable: 422,
   amountTooHigh: 422,
   amountTooLow: 422,
+  amountChanged: 409,
   refundTooHigh: 422,
   paymentFailed: 402,
   paymentProviderUnavailable: 503,
@@ -1433,6 +1491,7 @@ export const ProblemBodySchema = z.union([
   z.extend(ProblemBase, { code: z.literal('unknownTable'), tableId: Text }),
   z.extend(ProblemBase, { code: z.literal('amountTooHigh'), balanceCents: NonNegativeCents }),
   z.extend(ProblemBase, { code: z.literal('amountTooLow'), minimumCents: Cents }),
+  z.extend(ProblemBase, { code: z.literal('amountChanged') }),
   z.extend(ProblemBase, { code: z.literal('refundTooHigh'), refundableCents: NonNegativeCents, paymentId: z.exactOptional(Id) }),
   z.extend(ProblemBase, { code: z.literal('paymentFailed'), declineCode: z.exactOptional(Text) }),
   z.extend(ProblemBase, { code: z.literal('paymentProviderUnavailable'), retryAfterSeconds: z.exactOptional(Positive) }),
@@ -1592,6 +1651,7 @@ export const EVENT_LOG_TYPES = [
   'customer_ordering.paused',
   'customer_ordering.resumed',
   'managers.updated',
+  'menu.board_updated',
   'menu.entry_created',
   'menu.entry_updated',
   'menu.entry_removed',

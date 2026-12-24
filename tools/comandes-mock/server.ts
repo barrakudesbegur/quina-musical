@@ -21,12 +21,14 @@ import {
   ASK_CASH_AMOUNT,
   PayAtHandoverInputSchema,
   PaymentRedirectInputSchema,
+  CardFormPaymentInputSchema,
   SavedCardPaymentInputSchema,
   SavedCardSchema,
   TABLE_ID_PATTERN,
 } from '../../packages/comandes/index.ts';
 import { customerProof } from '../../packages/comandes/customer-proof.ts';
 import { bankPageHtml, bankTiming, returnedHtml, SAVED_CARD_OUTCOMES, type BankTiming, type ProviderSetting, type SavedCardOutcome } from './bank.ts';
+import { cardFrameHtml } from './card-frame.ts';
 import { CONTROL_ACTIONS, createMockEvent, problem, type EventChange, type MockEvent, type Payments, type Problem } from './event.ts';
 import { MOCK_CLIENT_KEY, MOCK_PAYMENT_METHOD_CONFIGURATION, MOCK_PROOF_KEY, MOCK_SECRET_KEY, SECRET_KEY_PRODUCTS, SEED, seedLegal, type MockStripePublic } from './seed.ts';
 import {
@@ -178,7 +180,12 @@ const TableIdSchema = z.string().check(z.regex(TABLE_ID_PATTERN));
  */
 const ProviderControlSchema = z.union([
   z.object({ provider: z.literal('stripe') }),
-  z.object({ provider: z.literal('redsys'), bizumRequest: z.exactOptional(z.boolean()), savedCards: z.exactOptional(z.boolean()) }),
+  z.object({
+    provider: z.literal('redsys'),
+    bizumRequest: z.exactOptional(z.boolean()),
+    savedCards: z.exactOptional(z.boolean()),
+    cardForm: z.exactOptional(z.union([z.boolean(), z.literal('notListed')])),
+  }),
   z.object({ provider: z.literal('none') }),
 ]);
 /** The switch for what a payment with the card kept answers. */
@@ -353,6 +360,12 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       return answer(204, null);
     }
 
+    if (route === 'POST /card-form') {
+      if (header(request, 'comandes-client') !== MOCK_CLIENT_KEY) return fromProblem(problem('unauthorized'));
+      const made = event.cardForm();
+      return made.ok ? answer(200, made.value) : fromProblem(made.problem);
+    }
+
     if (route === 'POST /orders') {
       if (header(request, 'comandes-client') !== MOCK_CLIENT_KEY) return fromProblem(problem('unauthorized'));
       const token = bearer(request);
@@ -474,6 +487,17 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       });
     }
 
+    if (orderId !== undefined && method === 'POST' && rest[2] === 'card-form-payment' && rest.length === 3) {
+      const customer = customerOf(request);
+      if (isAnswer(customer)) return customer;
+      return idempotent(request, `card-form|${customer.id}|${orderId}`, text, true, () => {
+        const body = CardFormPaymentInputSchema.safeParse(json.value);
+        if (!body.success) return Promise.resolve(invalid(issuesOf(body.error, ['body'])));
+        const paid = event.cardFormPayment(orderId, customer.id, body.data);
+        return Promise.resolve(paid.ok ? answer(200, paid.value) : fromProblem(paid.problem));
+      });
+    }
+
     if (orderId !== undefined && method === 'POST' && rest[2] === 'bizum-request' && rest.length === 3) {
       const customer = customerOf(request);
       if (isAnswer(customer)) return customer;
@@ -547,7 +571,7 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       if (!change.success) return invalid(issuesOf(change.error, ['body']));
       const setting: ProviderSetting =
         change.data.provider === 'redsys'
-          ? { kind: 'redsys', bizumRequest: change.data.bizumRequest ?? false, savedCards: change.data.savedCards ?? false }
+          ? { kind: 'redsys', bizumRequest: change.data.bizumRequest ?? false, savedCards: change.data.savedCards ?? false, cardForm: change.data.cardForm ?? false }
           : { kind: change.data.provider };
       return answer(200, event.setProvider(setting));
     }
@@ -645,6 +669,12 @@ export async function startMock(options: MockOptions): Promise<MockServer> {
       return null;
     };
     if (request.method === 'GET' && parts[0] === 'returned' && parts.length === 1) return html(200, returnedHtml(url.searchParams));
+    if (request.method === 'GET' && parts[0] === 'card-frame' && parts.length === 1) {
+      // A site the bank doesn't list gets no frame: Redsys's page says so in its own policy.
+      const provider = current().provider();
+      if (provider.kind === 'redsys' && provider.cardForm === 'notListed') response.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+      return html(200, cardFrameHtml());
+    }
     const ref = parts[0] === 'pay' && parts.length === 2 ? parts[1] : undefined;
     if (ref === undefined) return fromProblem(problem('notFound'));
     const event = current();

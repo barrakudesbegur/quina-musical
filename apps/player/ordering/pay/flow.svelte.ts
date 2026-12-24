@@ -17,6 +17,8 @@
 //   not followed), then paid with the card kept from this browser: paid at once, the bank's 3-D Secure (the veil, as the
 //   bank's page), pending (the order's page waits), or refused (the bank's page offered); «Recorda-la per a la propera»
 //   sends `saveCard` with the order or the try on the bank's page.
+//   With a card typed on this page (Redsys's frame, comandes ADR 0021, 23 Dec): the frame gives the card first, then as
+//   with the card kept; one refused is typed again, in another form.
 // A payment that fails leaves the order placed and awaiting its payment: every next attempt (another card, the wallet
 // again, «Torna-ho a provar») pays that same order through `createOnlinePayment`, never a second one. While anything is
 // on its way the store is busy (`setCheckoutBusy`), so the app never reloads into an update mid-payment.
@@ -32,14 +34,17 @@ import { untrack } from 'svelte';
 import type { PublicEvent, SentHandoverPayment } from '../../../../packages/comandes/index.ts';
 import { haptic } from '../haptics.ts';
 import { bankReturnUrl, browserInfo, payWay, type BankNext, type KeptNext } from '../logic/bank-pay.ts';
+import { typesCards, type TypedNext } from '../logic/card-frame.ts';
 import { afterConfirm, cardNeedsFix, confirmOutcome, returnUrl, type ConfirmResultLike, type PayFailure, type PayPhase, type StripeState } from '../logic/checkout.ts';
 import { WALLET_KINDS, WALLETS_UNKNOWN, availabilityFrom, availabilityFromReady, offeredMethods, type WalletAvailability, type WalletKind } from '../logic/pay-method.ts';
 import type { OrderRefusal } from '../logic/place.ts';
 import type { OrderingStore, PlaceInput } from '../model.svelte.ts';
 import type { OrderingHost } from '../screens/types.ts';
+import { O } from '../strings.ts';
 import { NUNITO_FILES } from './stripe-fonts.ts';
 import { CARD_OPTIONS, elementsOptions, stripeAppearance, stripeFonts, walletAppearance, walletOptions, type StripePublic } from './stripe-options.ts';
 import { stripeFor } from './stripe.ts';
+import type { TypedCardForm } from './typed-card.svelte.ts';
 
 /** How long the done face (✓ «Pagada») holds before the order's page (`pay-button`: 500 ms). */
 export const DONE_HOLD_MS = 500;
@@ -96,6 +101,9 @@ export interface Leaving {
   readonly orderId: string;
   readonly amountCents: number;
 }
+
+/** The box the card is typed in, as paying with it needs it (pay/typed-card.svelte.ts). */
+export type CardTyper = Pick<TypedCardForm, 'typed' | 'renew' | 'fail'>;
 
 type Obtained =
   | { readonly ok: true; readonly orderId: string; readonly clientSecret: string | null; readonly amountCents: number }
@@ -439,7 +447,9 @@ export class PayFlow {
     if (before.kind === 'unpaid') {
       const paid = await store.payOrder(before.orderId);
       if (paid.ok) return { ok: true, orderId: before.orderId, clientSecret: paid.payment.clientSecret, amountCents: paid.payment.amountCents };
-      this.failed({ ...before, failure: { kind: paid.refusal } });
+      // A card is being charged for it already: the order's page waits for that one.
+      if (paid.refusal === 'charging') this.finish({ kind: 'done', orderId: before.orderId, paid: false });
+      else this.failed({ ...before, failure: { kind: paid.refusal } });
       return { ok: false };
     }
     const input = this.options.place?.() ?? null;
@@ -527,7 +537,7 @@ export class PayFlow {
         this.leave(next.url, false, order);
         break;
       case 'refused':
-        this.failed({ ...unpaid, failure: { kind: 'keptRefused' } });
+        this.failed({ ...unpaid, failure: { kind: this.typesHere() ? 'keptRefusedHere' : 'keptRefused' } });
         break;
       case 'notSent':
       case 'failed':
@@ -537,6 +547,71 @@ export class PayFlow {
       case 'providerChanged':
       case 'changed':
         // The card gone (the button is the bank's page now), Stripe instead, or the order read again: nothing failed.
+        this.settle({ ...unpaid, failure: null });
+        break;
+      default:
+        next satisfies never;
+    }
+    return next;
+  }
+
+  /**
+   * «Demanar i pagar» · «12,50 € amb targeta» with the card typed on this page (comandes ADR 0021; pay/typed-card.svelte.ts):
+   * the frame gives the card first, so one with something wrong places nothing (the box says what); then the order placed
+   * for Redsys (its redirect not followed) or the one placed already, and the card charged. Paid, the bank's check and
+   * pending: as with the card kept. Refused: the order waits with why, for another card. A frame that can't give it, or
+   * cards no longer typed here: the bank's page. Returns the answer, or null when nothing was paid here.
+   */
+  async payWithTypedCard(form: CardTyper, saveCard = false): Promise<TypedNext | BankNext | null> {
+    if (!this.idle()) return null;
+    const before = this.phase;
+    this.begin({ kind: 'working', via: 'typed', step: 'sending' });
+    const card = await form.typed();
+    if (this.disposed) return null;
+    if (card === null) {
+      this.settle(before);
+      this.refusals += 1;
+      return null;
+    }
+    if (card === 'bank') {
+      this.settle(before);
+      return this.payOnBank(saveCard);
+    }
+    const order = await this.bankOrder(before, saveCard);
+    if (order === null) return null;
+    this.phase = { kind: 'working', via: 'typed', step: 'paying' };
+    const next = await this.options.store.payTypedCard(order.orderId, card, saveCard, browserInfo(navigator, screen), this.returnUrl());
+    const unpaid = { kind: 'unpaid', orderId: order.orderId, amountCents: order.amountCents } as const;
+    switch (next.kind) {
+      case 'paid':
+      case 'pending':
+        this.options.store.setSaveCard(false);
+        this.finish({ kind: 'done', orderId: order.orderId, paid: next.kind === 'paid' });
+        break;
+      case 'leave':
+        this.options.store.setSaveCard(false);
+        this.leave(next.url, false, order);
+        break;
+      case 'refused':
+        form.renew();
+        this.failed({ ...unpaid, failure: { kind: 'declined' } });
+        break;
+      case 'again':
+        form.renew(O.typedAgain);
+        this.failed({ ...unpaid, failure: null });
+        break;
+      case 'off':
+        form.fail();
+        this.settle({ ...unpaid, failure: null });
+        return this.payOnBank(saveCard);
+      case 'notSent':
+      case 'failed':
+        this.failed({ ...unpaid, failure: { kind: next.kind } });
+        break;
+      case 'providerChanged':
+      case 'changed':
+        // Stripe instead, or the order read again: nothing failed. The form was used up, though nothing was charged.
+        form.renew();
         this.settle({ ...unpaid, failure: null });
         break;
       default:
@@ -561,11 +636,22 @@ export class PayFlow {
     return { orderId: placed.order.id, amountCents: placed.redirect?.amountCents ?? placed.order.money.balanceCents, redirect: placed.redirect?.url ?? null };
   }
 
+  /** Another card is typed on this page now, not on the bank's. */
+  private typesHere(): boolean {
+    const { store } = this.options;
+    return typesCards(store.event, store.bankFallback) && !store.cardFrameRefused;
+  }
+
   /** The bank's page or Bizum didn't take it from here: the order (placed now) waits to be paid, and what to say. */
   private bankStayed(next: BankNext, order: { readonly orderId: string; readonly amountCents: number }): void {
     const unpaid = { kind: 'unpaid', orderId: order.orderId, amountCents: order.amountCents } as const;
     if (next.kind === 'notSent' || next.kind === 'failed') {
       this.failed({ ...unpaid, failure: { kind: next.kind } });
+      return;
+    }
+    // A card is being charged for it already: ✓ «Enviada», then the order's page waits for that one.
+    if (next.kind === 'charging') {
+      this.finish({ kind: 'done', orderId: order.orderId, paid: false });
       return;
     }
     // Said in the Bizum panel (no Bizum on that number, too many tries, a bad number), Stripe instead (the store's fall

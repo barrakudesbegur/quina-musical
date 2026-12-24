@@ -24,6 +24,8 @@ import {
   PublicStreamEventSchema,
   SavedCardStateSchema,
   SavedCardPaymentSchema,
+  CardFormPaymentSchema,
+  CardFormSchema,
   TablesSchema,
   type BizumRequest,
   type BrowserInfo,
@@ -48,6 +50,8 @@ import {
   type PublicStreamEvent,
   type SavedCardState,
   type SavedCardPayment,
+  type CardForm,
+  type CardFormPayment,
   type SecretKey,
   type SentHandoverPayment,
   type Tables,
@@ -216,6 +220,31 @@ export interface ComandesClient {
       readonly returnUrl?: string;
     },
   ): Promise<Result<SavedCardPayment>>;
+  /**
+   * `POST /events/{eventId}/card-form`: what Redsys's card frame needs on the player's page, for one payment (while
+   * `PublicEvent.redsys.cardForm`). Nothing is stored, so ask for another whenever one is used up.
+   */
+  createCardForm(params: EventScoped): Promise<Result<CardForm>>;
+  /**
+   * `POST /events/{eventId}/orders/{orderId}/card-form-payment`: pays what the order owes with the card typed in that
+   * frame. `paid`, `confirm` (the customer's bank's check, or Redsys's page), `pending` (wait for it on the stream; never
+   * charge again) or `refused` (another card, in another form). Refused with `validation` (the form was used, or isn't
+   * comandes's: ask for another), `conflict` (another card payment is on its way: wait), `featureDisabled` (the bank's
+   * page takes the card) and the problems of `paySavedCard`. `idempotencyKey`: one per payment the customer means to make.
+   */
+  payCardForm(
+    params: EventScoped & {
+      readonly orderId: string;
+      readonly customerToken: CustomerToken;
+      readonly idempotencyKey: string;
+      readonly form: string;
+      readonly operationId: string;
+      readonly browser: BrowserInfo;
+      readonly returnUrl?: string;
+      /** The customer ticked «Recorda-la per a la propera». Sent only when true. */
+      readonly saveCard?: boolean;
+    },
+  ): Promise<Result<CardFormPayment>>;
   /**
    * `POST /events/{eventId}/orders/{orderId}/bizum-request`: Bizum from quina's own page (Redsys's «request to pay»,
    * while `PublicEvent.redsys.bizumRequest`). `sent`, `redirect` (Redsys's page on Bizum) or `notBizum`. Refused with
@@ -523,6 +552,28 @@ export function createComandesClient(options: ComandesClientOptions): ComandesCl
           body: { browser: params.browser, ...(params.returnUrl === undefined ? {} : { returnUrl: params.returnUrl }) },
         },
         SavedCardPaymentSchema,
+        callOptionsOf(params),
+      ),
+
+    createCardForm: (params) =>
+      call({ method: 'POST', path: `${eventPath(params.eventId)}/card-form` }, CardFormSchema, callOptionsOf(params)),
+
+    payCardForm: (params) =>
+      call(
+        {
+          method: 'POST',
+          path: `${orderPath(params.eventId, params.orderId)}/card-form-payment`,
+          bearer: params.customerToken,
+          idempotencyKey: params.idempotencyKey,
+          body: {
+            form: params.form,
+            operationId: params.operationId,
+            browser: params.browser,
+            ...(params.returnUrl === undefined ? {} : { returnUrl: params.returnUrl }),
+            ...(params.saveCard === true ? { saveCard: true } : {}),
+          },
+        },
+        CardFormPaymentSchema,
         callOptionsOf(params),
       ),
 

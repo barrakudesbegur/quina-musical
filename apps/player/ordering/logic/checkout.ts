@@ -102,6 +102,8 @@ export type PayFailure =
   | { readonly kind: 'bankNotOpened' }
   /** The bank refused the card kept (pay-by-reference): pay on the bank's page. */
   | { readonly kind: 'keptRefused' }
+  /** The same, where another card is typed on this page. */
+  | { readonly kind: 'keptRefusedHere' }
   /** Switching to pay at the handover (logic/pay-later.ts): the bar is closed, this phone can't order, too many unpaid. */
   | { readonly kind: 'closed' }
   | { readonly kind: 'blocked' }
@@ -128,6 +130,8 @@ export function failureText(failure: PayFailure): string {
       return O.bankNotOpened;
     case 'keptRefused':
       return O.keptRefused;
+    case 'keptRefusedHere':
+      return O.keptRefusedHere;
     case 'closed':
       return O.closed;
     case 'blocked':
@@ -214,9 +218,9 @@ export function confirmOutcome(result: ConfirmResultLike): ConfirmOutcome {
 
 /**
  * How the player is paying: a wallet's sheet, the card form, at the handover (no payment now), or on Redsys (P6):
- * Bizum from this page (`bizum`) or the bank's page (`bank`).
+ * Bizum from this page (`bizum`), the card kept (`kept`), the card typed on this page (`typed`) or the bank's page (`bank`).
  */
-export type Via = 'wallet' | 'card' | 'later' | 'bizum' | 'bank' | 'kept';
+export type Via = 'wallet' | 'card' | 'later' | 'bizum' | 'bank' | 'kept' | 'typed';
 
 /** The pay area's moment. */
 export type PayPhase =
@@ -411,8 +415,8 @@ export function payAction(input: ActionInput): PayAction {
     case 'working':
       if (input.placing === 'reconnecting') return { kind: 'busy', label: O.reconnecting };
       if (phase.via === 'later' || (phase.via === 'bizum' && phase.step !== 'leaving')) return { kind: 'busy', label: O.sending };
-      // The card kept: «Pagant» while it's charged here; the bank's 3-D Secure opens as the bank's page does.
-      if (phase.via === 'kept') return { kind: 'busy', label: phase.step === 'leaving' ? O.bankOpening : O.paying };
+      // The card kept, or typed here: «Pagant» while it's charged; the bank's 3-D Secure opens as the bank's page does.
+      if (phase.via === 'kept' || phase.via === 'typed') return { kind: 'busy', label: phase.step === 'leaving' ? O.bankOpening : O.paying };
       return { kind: 'busy', label: phase.via === 'bizum' || phase.via === 'bank' ? O.bankOpening : O.paying };
     case 'idle':
     case 'unpaid':
@@ -467,6 +471,7 @@ export function cardNeedsFix(outcome: { readonly kind: 'validation' } | PayFailu
     case 'notSent':
     case 'bankNotOpened':
     case 'keptRefused':
+    case 'keptRefusedHere':
     case 'closed':
     case 'blocked':
     case 'unpaidLimit':

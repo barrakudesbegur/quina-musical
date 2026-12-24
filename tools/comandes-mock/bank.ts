@@ -14,7 +14,13 @@ import type { SavedCard } from '../../packages/comandes/schemas.ts';
  */
 export type ProviderSetting =
   | { readonly kind: 'stripe' }
-  | { readonly kind: 'redsys'; readonly bizumRequest: boolean; readonly savedCards: boolean }
+  | {
+      readonly kind: 'redsys';
+      readonly bizumRequest: boolean;
+      readonly savedCards: boolean;
+      /** Cards typed on the app's own page (card-frame.ts); `notListed`: offered, but the bank lists no site, so the frame is refused. */
+      readonly cardForm?: boolean | 'notListed';
+    }
   | { readonly kind: 'none' };
 
 /** The command line's names for the settings (`--payment-provider`; `--saved-cards` turns `savedCards` on). */
@@ -142,6 +148,8 @@ export interface BankPageView {
   readonly saveCard?: boolean;
   /** The bank's 3-D Secure for a payment with the card kept (`confirm`). */
   readonly confirmKept?: boolean;
+  /** The same for a card typed on the app's own page. */
+  readonly confirmTyped?: boolean;
   readonly payLaterSeconds: number;
 }
 
@@ -190,6 +198,7 @@ export function bankPageHtml(view: BankPageView): string {
 <p class="amount">${euros(view.amountCents)}</p>
 ${view.bizumPhone === undefined ? '' : `<p>Bizum al ${escape(view.bizumPhone)}</p>`}
 ${view.confirmKept === true ? '<p>Confirma el pagament amb la targeta desada (3-D Secure).</p>' : ''}
+${view.confirmTyped === true ? '<p>Confirma el pagament amb la targeta que has escrit (3-D Secure).</p>' : ''}
 ${view.saveCard === true ? '<p class="note">El banc recordarà aquesta targeta per a la propera.</p>' : ''}
 ${body}
 </body>

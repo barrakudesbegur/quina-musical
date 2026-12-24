@@ -663,6 +663,11 @@ States: as PrizesView and ScheduleView today (loading, no plan, locked rounds, o
       the line, then the Switch «Recorda-la per a la propera», never on to start with (consent is the only
       lawful ground to keep a card: EDPB Recommendations 02/2021, CJEU Planet49, Visa's and Mastercard's
       stored-credential rules), sent only while none is kept. Never under Bizum;
+    - «Targeta» while the card is typed on this page (`redsys.cardForm`, comandes ADR 0021, 23 Dec, D671;
+      `TypedCardBox`): no line about the bank's page. One box labelled «Targeta», a text field's paper, line and ring: the
+      number, and under it the expiry and the CVV (Redsys's frame, so iPhones fill the three in one tap), then «Recorda-la
+      per a la propera». With a card kept, the box comes under the rows once «Una altra targeta» («Escriu-la aquí mateix»)
+      is picked. A frame that can't be used takes the box away, and the panel is the bank's page's again (§ 7.5);
     - «Datàfon»: «Et portem el datàfon.» (a pickup at the bar: «Amb targeta, a la barra.»);
     - «Efectiu»: «Amb què pagaràs? · opcional» (`CashPicker`), the notes and coins as `MoneyToken`s in our
       illustration look (D635; the ECB's colours only as a reference): the notes 5, 10, 20, 50 € in the palette's grey,
@@ -1541,7 +1546,22 @@ Stripe.js isn't loaded while the bank takes the payments.
    targeta desada. Paga a la pàgina del banc.», «Targeta» now the bank's page (`forgotten`: the card gone); `notFound`
    hides the card. «Oblida-la» hides it at once. If Comandes cannot confirm the deletion, the card returns with
    «Una altra targeta» selected, an error and the option to try again.
-7. **The bank can't take it** (`paymentProviderChanged`): Stripe's ways come back in «Com pagues?» on this page, under an
+7. **The card typed on this page** (`redsys.cardForm`; comandes ADR 0021 and its docs/spec/api.md › The card form). The
+   fields are Redsys's own frame (`logic/card-frame.ts`), so no card number reaches quina or comandes. A tap on the button asks the
+   frame for the card before anything is placed: one with something wrong is said in a red box under it («Repassa el número
+   de la targeta.», «Repassa la caducitat.», «Repassa el CVV.», «Omple les dades de la targeta.»), brought into view, and the
+   button shakes. Then the order is placed for Redsys (its redirect not followed) and `POST …/card-form-payment` pays it:
+   `paid` is «Pagada ✓» on this page; `confirm` is the bank's own check behind the veil, and back as from the bank's page;
+   `pending` waits on the Order page, never charged again; `refused` is «La targeta no ha passat. Prova'n una altra.» with
+   the box empty again. A form used up says «Torna a escriure la targeta.» The bank's page takes the card by itself when the
+   frame doesn't load (8 s) or answer (2.5 s), the bank doesn't list this site, or comandes says the form is off (also after
+   too many refused cards: five in an hour for a player, or forty in ten minutes at the event). That lasts for the visit.
+   **While a card is being charged** (typed or kept) and nobody knows what became of it (`Payment.confirming`), the Order
+   page says «Confirmant el pagament…», with no other way to pay, after a reload too, and never «Encara no ens ha
+   arribat»: comandes settles it in a minute and a half, 6 at most. Let go without a word, the order can be paid again: what the
+   phone kept about the charge (`BankReturn.charge`) has nothing left to say. Every other way of paying it gets `conflict`, and goes
+   to that page. The app waits 70 s for a charge's answer; with none, it asks the order.
+8. **The bank can't take it** (`paymentProviderChanged`): Stripe's ways come back in «Com pagues?» on this page, under an
    orange note, «El banc no respon ara. Paga aquí mateix.», brought into view and focused. An order already placed is paid
    with Stripe (`createOnlinePayment`); one refused as it was placed is placed again with a new key. The next order tries the bank
    again. The event is read again when a manager switched it.
@@ -1551,7 +1571,8 @@ Stripe.js isn't loaded while the bank takes the payments.
 | `rateLimited`, to try again in 20 s or less (another request just after the last) | «Espera uns segons i torna-ho a provar.», until then |
 | `rateLimited`, for longer (3 requests per order, and the limits per number and per customer) | «Massa intents. Paga amb targeta.» |
 | `validation` | «Revisa el número: un mòbil, o amb el prefix si no és d'Espanya.» |
-| `invalidTransition`, `notFound` | Reads the order again (paid at the bar, expired) |
+| `invalidTransition`, `notFound`, `amountChanged` | Reads the order again (paid at the bar, expired, or it owes another amount) |
+| `conflict` | The Order page, «Confirmant el pagament…»: a card is being charged for it already |
 | No answer, or one it can't use | «No s'ha pogut enviar…» as any payment, and the button tries again |
 
 ## 8. The legal lines before paying

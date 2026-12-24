@@ -2,7 +2,7 @@
 //   node tools/comandes-mock/main.ts --port 8710 [--webhook-url <url> --webhook-secret <whsec_…>]
 //     [--stripe [--stripe-publishable-key-file <file>] [--stripe-payment-method-configuration <pmc_…>]]
 //     [--expire-after-sec <n>] [--design-dir <comandes/design>]
-//     [--payment-provider stripe|redsys|redsys-bizum|none] [--saved-cards] [--saved-card-outcome paid|confirm|pending|refused|forgotten]
+//     [--payment-provider stripe|redsys|redsys-bizum|none] [--card-form] [--saved-cards] [--saved-card-outcome paid|confirm|pending|refused|forgotten]
 //     [--bizum-answer-sec <n>] [--bizum-ttl-sec <n>]
 //     [--bizum-lapse-sec <n>] [--pay-later-sec <n>] [--pay-first never|always|<cents>] [--ask-cash-amount always|afterOrdering|never]
 import fs from 'node:fs';
@@ -34,6 +34,7 @@ const { values } = parseArgs({
     'payment-provider': { type: 'string', default: 'stripe' },
     'saved-cards': { type: 'boolean', default: false },
     'saved-card-outcome': { type: 'string' },
+    'card-form': { type: 'boolean', default: false },
     'pay-first': { type: 'string' },
     'ask-cash-amount': { type: 'string' },
     'bizum-answer-sec': { type: 'string' },
@@ -52,7 +53,9 @@ if (!isProviderFlag(providerFlag)) fail(`--payment-provider: one of ${Object.key
 const providerSet: ProviderSetting = PROVIDER_FLAGS[providerFlag];
 if (values['saved-cards'] && providerSet.kind !== 'redsys') fail('--saved-cards goes with --payment-provider redsys or redsys-bizum');
 /** Redsys keeps cards for later payments (`PublicEvent.redsys.savedCards`). */
-const provider: ProviderSetting = providerSet.kind === 'redsys' && values['saved-cards'] ? { ...providerSet, savedCards: true } : providerSet;
+if (values['card-form'] && providerSet.kind !== 'redsys') fail('--card-form goes with --payment-provider redsys or redsys-bizum');
+/** With `--card-form`, the card is typed on the app's own page (`PublicEvent.redsys.cardForm`). */
+const provider: ProviderSetting = providerSet.kind === 'redsys' ? { ...providerSet, savedCards: values['saved-cards'], cardForm: values['card-form'] } : providerSet;
 const savedCardOutcome = values['saved-card-outcome'];
 if (savedCardOutcome !== undefined && !isSavedCardOutcome(savedCardOutcome)) fail(`--saved-card-outcome: one of ${SAVED_CARD_OUTCOMES.join(', ')}`);
 /** `--pay-first`: never, always, or the cents a customer may owe before an order to pay at the handover is held (default 5000, comandes's). */
@@ -133,6 +136,9 @@ console.log(`  cards      normal ${SEED.cards.normal.entryId} · special ${SEED.
 console.log(`  provider   ${providerFlag} (switch: POST /_mock/payment-provider; Bizum by the last digit: 1 rejected, 2 unanswered, 3 no requests to pay, 4 Bizum's own confirmation, 9 no Bizum, else approved)`);
 if (provider.kind === 'redsys' && provider.savedCards) {
   console.log(`  saved cards on: a card try with saveCard keeps ···1234 once paid; a payment with it answers ${savedCardOutcome ?? 'paid'} (switch: POST /_mock/saved-card-outcome; keep one: POST /_mock/customers/<id>/saved-card)`);
+}
+if (provider.kind === 'redsys' && provider.cardForm === true) {
+  console.log('  card form on: a card typed on our page is paid, by its last digit: 1 refused, 2 pending then paid, 5 pending then failed, 6 pending then let go, 4 the bank’s check, else paid at once');
 }
 if (webhookUrl !== undefined) console.log(`  webhooks → ${webhookUrl}`);
 

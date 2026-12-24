@@ -3766,3 +3766,11 @@ By: the user, 23 Dec. Amends: D643. Lives in: requirements/songs-and-cards.md �
 ### D670 · On the night, a hook nobody set a lead-in for plays the suggested one · 2026-12-23 · Active; applied by Claude on its own recommendation
 Q13 left the lead-ins of untouched hooks for after the user had heard about ten. The user then heard the editor's transitions ("So far i think this is a great improvement") and asked for the release with no more confirmations, so Claude applied what it had recommended. The night plays what the editor draws dashed: from the hook's sung line, the last bar before a drop, or one second. A lead-in set by hand always wins, zero included.
 By: Claude, 23 Dec. Amends: D666 (Q13). Lives in: tools/prep/steps/lead_in.py (fill), tools/prep/analyze.py.
+
+### D671 · The card is typed on our own page, in our own box · 2026-12-23 · Active; off in production until the bank lists our site
+The user: "can we have the card form in our page, and skip redsys?", then "using our components for the inputs, with [our] ui style, but we send it to redsys of course", in comandes's app and here alike. The fields are Redsys's own frame inside a text field of ours, so the card's number never reaches us.
+- **One frame with the three fields.** On a real iPhone, three separate ones never filled the expiry; the user: "autofill is very important".
+- **It follows comandes:** the box shows while the event says `redsys.cardForm`. With it off, or where the frame can't be shown, «Targeta» is the bank's page as before, by itself. Nothing to release here to turn it on or off.
+- **The card is checked before the order is placed**, so a mistyped number leaves no order waiting.
+- **A card to keep, or one its bank wants to check,** still goes to the bank's own screen and back.
+By: the user, 23 Dec. Amends: D632 («Una altra targeta» is typed here). Lives in: apps/player/ordering (logic/card-frame.ts, pay/typed-card.svelte.ts, components/TypedCardBox.svelte; UX.md § 4.5, § 7.5); comandes ADR 0021.

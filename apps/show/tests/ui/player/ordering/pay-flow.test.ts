@@ -626,6 +626,164 @@ test('no card kept any more, or cards off: hidden, nothing shakes; no answer: th
   assert.equal(keys.size, 1, 'one payment, one key, across the retries');
 });
 
+// ---- the card typed on this page (Redsys's frame, comandes ADR 0021) ---------------------------------------------
+const TYPED_EVENT = { ...EVENT, stripe: STRIPE, redsys: { livemode: false, bizumRequest: true, savedCards: true, cardForm: true } };
+const TYPED = { form: 'form_1', operationId: 'a998ca443f05c8ff' };
+/** The box, as the flow sees it: what the frame gives, and what the flow asks of it afterwards. */
+function box(...cards: (typeof TYPED | 'bank' | null)[]) {
+  const asked: string[] = [];
+  return {
+    asked,
+    typed: () => {
+      asked.push('typed');
+      return Promise.resolve(cards.length > 1 ? (cards.shift() ?? null) : (cards[0] ?? null));
+    },
+    renew: (why: string | null = null) => void asked.push(`renew:${why ?? ''}`),
+    fail: () => void asked.push('fail'),
+  };
+}
+const typedCart = (pay: unknown, extra: Parameters<typeof fakeClient>[0] = {}) =>
+  cart({
+    getEvent: ok(TYPED_EVENT),
+    createOrder: placedForBank,
+    getOrder: ok(awaitingWith(bankTry('pay_3', 'pending'))),
+    createPaymentRedirect: ok(bankPage('https://bank.test/2')),
+    payCardForm: pay,
+    ...extra,
+  });
+const typedPaid = ok({ outcome: 'paid', paymentId: 'pay_3', amountCents: 500, currency: 'eur' });
+
+test('a card typed here: the frame gives it first, then the order is placed and charged with it, on this page; «Pagada ✓»', async () => {
+  const s = await typedCart(typedPaid);
+  assert.deepEqual(await s.flow.payWithTypedCard(box(TYPED)), { kind: 'paid' });
+  assert.equal(s.fake.named('createOrder').length, 1);
+  const [paid] = s.fake.named('payCardForm');
+  assert.deepEqual([paid?.params['orderId'], paid?.params['form'], paid?.params['operationId'], paid?.params['saveCard']], ['ord_7', 'form_1', 'a998ca443f05c8ff', undefined]);
+  assert.equal(paid?.params['returnUrl'], 'https://quina.barrakudesbegur.org/26/');
+  assert.deepEqual(s.left, []);
+  assert.deepEqual(s.flow.phase, { kind: 'done', orderId: 'ord_7', paid: true });
+  await sleep(DONE_HOLD_MS + 50);
+  assert.deepEqual(s.cues, ['paid']);
+});
+
+test('a card with something wrong places nothing; a frame that can’t give it: the bank’s page, by itself', async () => {
+  const s = await typedCart(typedPaid);
+  assert.equal(await s.flow.payWithTypedCard(box(null)), null);
+  assert.deepEqual([s.flow.phase, s.flow.refusals, s.store.busy], [{ kind: 'idle' }, 1, false]);
+  assert.equal(s.fake.named('createOrder').length, 0);
+
+  await s.flow.payWithTypedCard(box('bank'), true);
+  assert.deepEqual(s.flow.leaving, { bizum: false, orderId: 'ord_7', amountCents: 500 });
+  assert.equal((s.fake.named('createOrder')[0]?.params['order'] as { saveCard?: boolean }).saveCard, true);
+  assert.equal(s.fake.named('payCardForm').length, 0);
+  s.flow.wake();
+});
+
+test('a typed card refused, then another pays the same order; a form used up asks for the card again', async () => {
+  const s = await typedCart([ok({ outcome: 'refused' }), problem('validation', { issues: [] }, 400), typedPaid]);
+  const typed = box(TYPED);
+  assert.deepEqual(await s.flow.payWithTypedCard(typed), { kind: 'refused' });
+  assert.deepEqual(s.flow.phase, { kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: { kind: 'declined' } });
+  assert.deepEqual(await s.flow.payWithTypedCard(typed), { kind: 'again' });
+  assert.deepEqual(s.flow.failure, null);
+  assert.deepEqual(typed.asked, ['typed', 'renew:', 'typed', 'renew:Torna a escriure la targeta.']);
+  assert.deepEqual(await s.flow.payWithTypedCard(typed), { kind: 'paid' });
+  assert.equal(s.fake.named('createOrder').length, 1, 'never a second order');
+});
+
+test('a typed card the bank wants to check: its screen behind the veil; saveCard goes with the payment', async () => {
+  const s = await typedCart(ok({ outcome: 'confirm', redirect: bankPage('https://bank.test/check') }));
+  s.store.setSaveCard(true);
+  await s.flow.payWithTypedCard(box(TYPED), s.store.saveCardTicked);
+  assert.equal(s.fake.named('payCardForm')[0]?.params['saveCard'], true);
+  assert.equal(s.store.saveCardTicked, false);
+  assert.deepEqual(s.flow.leaving, { bizum: false, orderId: 'ord_7', amountCents: 500 });
+  await sleep(5);
+  assert.deepEqual(s.left, ['https://bank.test/check']);
+  s.flow.wake();
+});
+
+test('a typed card’s lost answer is asked again with the same key; still charging, or another on its way: the order waits, never charged again', async () => {
+  const s = await typedCart([offline, problem('idempotencyKeyInUse', {}, 409), ok({ outcome: 'pending', paymentId: 'pay_3', amountCents: 500, currency: 'eur' })]);
+  assert.deepEqual(await s.flow.payWithTypedCard(box(TYPED)), { kind: 'pending' });
+  const calls = s.fake.named('payCardForm');
+  assert.equal(calls.length, 3);
+  assert.equal(new Set(calls.map((call) => call.params['idempotencyKey'])).size, 1);
+  assert.equal(s.store.bankReturns['ord_7']?.outcome, 'ok', 'the order page says «Confirmant el pagament…»');
+
+  // Every answer lost: the order itself says a card is being charged for it.
+  const charging = { ...bankTry('pay_3', 'pending'), confirming: true };
+  const first = awaitingWith(charging);
+  let reading = { ...first, version: first.version + 1 };
+  const silent = await typedCart(offline, { getOrder: () => ok(reading) });
+  assert.deepEqual(await silent.flow.payWithTypedCard(box(TYPED)), { kind: 'pending' });
+  const order = silent.store.order('ord_7');
+  assert.ok(order !== null);
+  assert.deepEqual(silent.store.bankViewOf(order, Date.now() + 10 * 60_000), { kind: 'confirming' }, 'never «late» while comandes is still at it');
+  // Let go without a word, by the clock and so in the same version: what the phone keeps about the charge goes with it.
+  reading = { ...awaitingWith(bankTry('pay_3', 'pending')), version: reading.version };
+  await silent.store.refreshOrder('ord_7');
+  const after = silent.store.order('ord_7');
+  assert.ok(after !== null);
+  assert.equal(silent.store.bankReturns['ord_7']?.charge, true);
+  assert.deepEqual(silent.store.bankViewOf(after, Date.now()), { kind: 'confirming' }, 'the charge was a moment ago');
+  assert.equal(silent.store.bankViewOf(after, Date.now() + 10_000), null, 'it can be paid again');
+  // It never got there: said, and to be tried again.
+  const never = await typedCart(offline);
+  assert.deepEqual(await never.flow.payWithTypedCard(box(TYPED)), { kind: 'notSent' });
+
+  const other = await typedCart(problem('conflict', {}, 409));
+  assert.deepEqual(await other.flow.payWithTypedCard(box(TYPED)), { kind: 'pending' });
+  assert.deepEqual(other.flow.phase, { kind: 'done', orderId: 'ord_7', paid: false });
+});
+
+test('while a card is being charged for the order, no other way pays it: its page waits for that one', async () => {
+  const conflict = problem('conflict', {}, 409);
+  const charging = awaitingWith({ ...bankTry('pay_3', 'pending'), confirming: true });
+  const s = await typedCart(typedPaid, { createPaymentRedirect: conflict, requestBizumPayment: conflict, createOnlinePayment: conflict, getOrder: ok(charging) });
+  // The order placed, and left unpaid on the bank's page.
+  await s.flow.payOnBank();
+  s.flow.wake();
+  for (const pay of [() => s.flow.payOnBank(), () => s.flow.payWithBizum('+34700000000')]) {
+    assert.deepEqual(await pay(), { kind: 'charging' });
+    assert.deepEqual(s.flow.phase, { kind: 'done', orderId: 'ord_7', paid: false });
+    await sleep(DONE_HOLD_MS + 50);
+    s.flow.phase = { kind: 'unpaid', orderId: 'ord_7', amountCents: 500, failure: null };
+  }
+  assert.deepEqual(await s.store.payOrder('ord_7'), { ok: false, refusal: 'charging' });
+  assert.equal(s.fake.named('createOrder').length, 1);
+});
+
+test('what the order owes changed: nothing charged, the order read again, and another form for the card', async () => {
+  const s = await typedCart(problem('amountChanged', {}, 409));
+  const typed = box(TYPED);
+  assert.deepEqual(await s.flow.payWithTypedCard(typed), { kind: 'changed' });
+  assert.deepEqual(typed.asked, ['typed', 'renew:']);
+  assert.equal(s.flow.failure, null);
+  assert.ok(s.fake.named('getOrder').length > 0);
+});
+
+test('cards no longer typed here: the order placed goes on to the bank’s page, and the event is read again', async () => {
+  const s = await typedCart(problem('featureDisabled', { feature: 'cardForm' }, 503));
+  const typed = box(TYPED);
+  await s.flow.payWithTypedCard(typed);
+  assert.deepEqual(typed.asked, ['typed', 'fail']);
+  assert.equal(s.fake.named('createOrder').length, 1);
+  await sleep(5);
+  assert.deepEqual(s.left, ['https://bank.test/2']);
+  assert.ok(s.fake.named('getEvent').length > 1);
+  s.flow.wake();
+});
+
+test('the card kept refused where cards are typed here: «Escriu-ne una altra», not the bank’s page', async () => {
+  const s = await keptCart(keptAnswers(ok({ outcome: 'refused', forgotten: false }), { getEvent: ok(TYPED_EVENT) }));
+  await s.flow.payWithKeptCard();
+  assert.deepEqual(s.flow.failure, { kind: 'keptRefusedHere' });
+  s.store.cardFrameRefused = true;
+  await s.flow.payWithKeptCard();
+  assert.deepEqual(s.flow.failure, { kind: 'keptRefused' });
+});
+
 test('«Recorda-la per a la propera»: saveCard with the order placed for the bank’s page, and with another try on it; never for Bizum', async () => {
   const s = await cart({ getEvent: ok(KEPT_EVENT), createOrder: placedForBank, createPaymentRedirect: ok(bankPage('https://bank.test/2')), requestBizumPayment: bizumSent });
   await s.flow.payOnBank(true);

@@ -123,8 +123,10 @@ function readReturns(value: unknown): Record<string, BankReturn> {
   if (!isRecord(value)) return returns;
   for (const [orderId, record] of Object.entries(value)) {
     if (!isRecord(record)) continue;
-    const { outcome, atMs } = record;
-    if ((outcome === 'ok' || outcome === 'ko') && typeof atMs === 'number' && Number.isFinite(atMs)) returns[orderId] = { outcome, atMs };
+    const { outcome, atMs, charge } = record;
+    if ((outcome === 'ok' || outcome === 'ko') && typeof atMs === 'number' && Number.isFinite(atMs)) {
+      returns[orderId] = charge === true ? { outcome, atMs, charge } : { outcome, atMs };
+    }
   }
   return returns;
 }
