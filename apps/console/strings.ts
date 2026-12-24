@@ -21,6 +21,8 @@ import type { WiiStatus } from './wii/session.ts';
 export { CA };
 
 const seconds = (s: number) => `${s} s`;
+/** A length that never breaks across two lines («20 min»). */
+const unbroken = (text: string) => text.replaceAll(' ', '\u00a0');
 const kindLabel: Record<WinKind, string> = CA.prizeKind;
 /** "A, B i C". */
 const listing = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} i ${items[items.length - 1]}`);
@@ -212,14 +214,14 @@ export const S = {
     /** How the night will end: the header's Drift, in words. The rounds' own differences are in their rows. */
     drift: {
       onTime: () => "Acabarem a l'hora",
-      late: (m: number) => `Acabarem ${formatMinutes(m)} tard`,
-      early: (m: number) => `Acabarem ${formatMinutes(m)} d'hora`,
+      late: (m: number) => `Acabarem ${unbroken(formatMinutes(m))} tard`,
+      early: (m: number) => `Acabarem ${unbroken(formatMinutes(m))} d'hora`,
     },
     /** After the night. */
     ended: {
       onTime: () => "Hem acabat a l'hora",
-      late: (m: number) => `Hem acabat ${formatMinutes(m)} tard`,
-      early: (m: number) => `Hem acabat ${formatMinutes(m)} d'hora`,
+      late: (m: number) => `Hem acabat ${unbroken(formatMinutes(m))} tard`,
+      early: (m: number) => `Hem acabat ${unbroken(formatMinutes(m))} d'hora`,
     },
     /** Before the end's clock time: under the words above, or on its own without a plan to compare with. */
     end: { coming: 'Cap a les', over: 'A les' },
