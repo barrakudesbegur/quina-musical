@@ -33,6 +33,15 @@ export const NIGHT_MOMENTS = {
   hoursDoors: { at: -40, played: [], coming: [0, 25, 44, 64, 82, 101, 123, 144, 164, 183, 202, 220], roundEnd: 23, end: 240, steer: { paceFactor: 1.02, breakSec: 125 } },
   /** In Quina 1, on time. */
   hoursFirst: { at: 14, played: [[1]], coming: [26, 45, 65, 83, 102, 124, 145, 165, 184, 203, 221], roundEnd: 24, end: 241, steer: { paceFactor: 1, breakSec: 120 } },
+  /** In the short Break after Quina 3, 3 minutes early, with Auto on longer songs. */
+  hoursEarly: {
+    at: 60,
+    played: [[0, 24], [25, 42], [43, 59]],
+    coming: [62, 80, 99, 120, 141, 161, 180, 199, 218],
+    roundEnd: 78,
+    end: 237,
+    steer: { paceFactor: 1.06, breakSec: 150 },
+  },
   /** In Quina 7, 20 minutes late, with Auto as fast as it goes. */
   hoursLate: {
     at: 184,

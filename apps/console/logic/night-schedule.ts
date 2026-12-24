@@ -1,8 +1,9 @@
-// The guide's «Horari» tab (NightHours.svelte): the night's rounds with their times, the Breaks between them, whether the
-// night is on time and what Auto does about it. Every time is the engine's: `schedule.played` (the rounds as they went),
+// The guide's «Horari» tab (NightHours.svelte): the night's rounds with their times and how far each start is from the
+// plan's (protocol planned-times.ts), the long Descans, how the night will end and what Auto does about it. Every other time is
+// the engine's: `schedule.played` (the rounds as they went),
 // `schedule.roundEndMs` (the header's flag), `schedule.gameEndMs` (its moon) and `schedule.night` (the target, Auto's
 // steer and the starts to come: `coming`, which agree with the flag and the moon). Nothing is forecast here. Pure: the snapshot and the plan come in.
-import { outOfPlayOf, type RoundKind, type ShowState } from '@quina/protocol';
+import { outOfPlayOf, plannedTimes, type RoundKind, type ShowState } from '@quina/protocol';
 import { nearestMinute } from '../../../packages/rules/time.ts';
 import { roundAt, type GamePlan } from '../../../packages/ui/plan.ts';
 import { autoPace, type AutoBend } from './pace-panel.ts';
@@ -18,20 +19,21 @@ export interface RoundRow {
   state: RowState;
   /** Its intro's start: real once it began, else expected; null when nobody knows it. */
   startMs: number | null;
+  /** Its start in the plan (protocol planned-times.ts); null without a start in the plan. */
+  plannedMs: number | null;
   /** The round going on: when its Quina should come, or came (`won`); null for the others. */
   endMs: number | null;
   won: boolean;
-  /** A round over: how long it took, its Celebration included, in whole minutes; null when unknown. */
-  tookMin: number | null;
+  /** The short Break going on leads to it. */
+  afterBreakNow: boolean;
 }
 
+/** The night's long Break, a planned Throw's. The short ones are only the lines between two rounds. */
 export interface BreakRow {
   kind: 'break';
   afterRound: number;
   state: RowState;
-  /** A planned Throw's Break: the night's long one. */
-  long: boolean;
-  /** How long it took, or how long it is: whole minutes. Null for a short one to come (Auto sets it as it starts). */
+  /** How long it took, or how long it is: whole minutes; null when unknown. */
   minutes: number | null;
 }
 
@@ -42,7 +44,7 @@ type Snap = Pick<ShowState, 'schedule' | 'winners' | 'outOfPlay' | 'scene' | 'in
 const MIN = 60_000;
 const wholeMinutes = (ms: number): number => Math.max(1, Math.round(ms / MIN));
 
-/** The night's rounds in the plan's order, a Break between each two; none without a plan. */
+/** The night's rounds in the plan's order, with its long Breaks among them; none without a plan. */
 export function nightRows(state: Snap, plan: GamePlan | null): NightRow[] {
   const rounds = plan?.rounds ?? [];
   const out = outOfPlayOf(state, plan);
@@ -53,11 +55,14 @@ export function nightRows(state: Snap, plan: GamePlan | null): NightRow[] {
   const played = new Map((state.schedule.played ?? []).map((r) => [r.number, r] as const));
   const night = state.schedule.night;
   const coming = new Map((night?.coming ?? night?.public.rounds ?? []).map((r) => [r.number, r.startMs] as const));
+  const planned = plan ? plannedTimes(plan)?.starts : null;
   const won = now !== null && out === null && state.winners.some((w) => w.round === now && w.kind !== 'line' && w.atMs >= state.round.startedAtMs);
+  const thrown = (number: number) => plan?.schedule.throws?.find((t) => t.afterRound === number);
 
   const rows: NightRow[] = [];
   for (const [i, { number, kind }] of rounds.entries()) {
     const real = played.get(number);
+    const before = rounds[i - 1]?.number;
     const rowState: RowState = number === now ? 'now' : real || number <= last ? 'done' : 'next';
     rows.push({
       kind: 'round',
@@ -65,28 +70,83 @@ export function nightRows(state: Snap, plan: GamePlan | null): NightRow[] {
       roundKind: kind,
       state: rowState,
       startMs: rowState === 'next' ? (coming.get(number) ?? null) : (real?.startMs ?? (rowState === 'now' ? (state.intro?.sinceMs ?? null) : null)),
+      plannedMs: planned?.get(number) ?? null,
       endMs: rowState !== 'now' ? null : won ? state.schedule.roundEndMs : nearestMinute(state.schedule.roundEndMs),
       won: rowState === 'now' && won,
-      tookMin: rowState === 'done' && real?.startMs != null && real.endMs !== null ? wholeMinutes(real.endMs - real.startMs) : null,
+      afterBreakNow: before !== undefined && before === breakAfter && !thrown(before),
     });
     const next = rounds[i + 1];
-    if (!next) break;
-    const thrown = plan?.schedule.throws?.find((t) => t.afterRound === number);
+    const long = thrown(number);
+    if (!next || !long) continue;
     const nextReal = played.get(next.number);
     const breakState: RowState = breakAfter === number ? 'now' : nextReal || next.number === now || next.number <= last ? 'done' : 'next';
     const took = real?.endMs != null && nextReal?.startMs != null ? wholeMinutes(nextReal.startMs - real.endMs) : null;
-    const countdown = breakState === 'now' && state.interval ? wholeMinutes(state.interval.guideEndMs - (state.interval.sinceMs ?? state.interval.guideEndMs)) : null;
-    rows.push({ kind: 'break', afterRound: number, state: breakState, long: thrown !== undefined, minutes: breakState === 'done' ? took : breakState === 'now' ? countdown : (thrown?.minutes ?? null) });
+    const countdown = state.interval ? wholeMinutes(state.interval.guideEndMs - (state.interval.sinceMs ?? state.interval.guideEndMs)) : null;
+    rows.push({ kind: 'break', afterRound: number, state: breakState, minutes: breakState === 'done' ? took : breakState === 'now' ? countdown : long.minutes });
   }
   return rows;
 }
 
-/** The rows in two columns: the second starts at the long Break nearest the middle of the night, else at its middle. */
-export function nightColumns(rows: readonly NightRow[]): [NightRow[], NightRow[]] {
-  const half = rows.length / 2;
-  const long = rows.flatMap((r, i) => (r.kind === 'break' && r.long && Math.abs(i - half) < rows.length / 5 ? [i] : [])).sort((a, b) => Math.abs(a - half) - Math.abs(b - half))[0];
-  const at = long ?? Math.max(0, rows.findIndex((r, i) => r.kind === 'round' && i >= half));
-  return [rows.slice(0, at), rows.slice(at)];
+/** A stretch of rounds in two columns, read down the first and then the second, or a long Break across both. */
+export type NightBlock = { kind: 'rounds'; columns: [RoundRow[], RoundRow[]] } | { kind: 'break'; row: BreakRow };
+
+export function nightBlocks(rows: readonly NightRow[]): NightBlock[] {
+  const blocks: NightBlock[] = [];
+  let stretch: RoundRow[] = [];
+  const close = (): void => {
+    const half = Math.ceil(stretch.length / 2);
+    if (half) blocks.push({ kind: 'rounds', columns: [stretch.slice(0, half), stretch.slice(half)] });
+    stretch = [];
+  };
+  for (const row of rows) {
+    if (row.kind === 'round') stretch.push(row);
+    else {
+      close();
+      blocks.push({ kind: 'break', row });
+    }
+  }
+  close();
+  return blocks;
+}
+
+/** A round's start against the plan's: whole minutes, and whether time was lost on the way there from the round before. */
+export interface StartDelta {
+  way: 'onTime' | 'late' | 'early';
+  minutes: number;
+  /** Two minutes or more later against the plan than the round before (a speedrun timer's «losing time», without its
+   *  seconds); false where it holds or wins time back. */
+  losing: boolean;
+}
+
+/** A round's start as the tab shows it. */
+export interface ShownStart {
+  atMs: number;
+  delta: StartDelta | null;
+}
+
+/**
+ * Each round's shown start and how far it is from the plan's. The coming ones keep the minute in `shown` until their
+ * forecast really moves (steadyMinute), and say nothing while they are on time: only what is off the plan needs a word.
+ * Under two minutes, as the header's Drift chip, is on time.
+ */
+export function shownStarts(rows: readonly NightRow[], shown: Map<number, number>, nowMs: number): Map<number, ShownStart> {
+  const out = new Map<number, ShownStart>();
+  let before = 0;
+  for (const row of rows) {
+    if (row.kind !== 'round' || row.startMs === null) continue;
+    const coming = row.state === 'next';
+    const atMs = coming ? steadyMinute(row.startMs, shown.get(row.number), nowMs) : row.startMs;
+    if (coming) shown.set(row.number, atMs);
+    if (row.plannedMs === null) {
+      out.set(row.number, { atMs, delta: null });
+      continue;
+    }
+    const minutes = Math.round((atMs - row.plannedMs) / MIN);
+    const way = Math.abs(minutes) * 60 < NIGHT_ON_TIME_SEC ? 'onTime' : minutes > 0 ? 'late' : 'early';
+    out.set(row.number, { atMs, delta: coming && way === 'onTime' ? null : { way, minutes: Math.abs(minutes), losing: (minutes - before) * 60 >= NIGHT_ON_TIME_SEC } });
+    before = minutes;
+  }
+  return out;
 }
 
 /** How far off the night is: whole minutes, as the header's Drift chip counts them. */

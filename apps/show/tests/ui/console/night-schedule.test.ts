@@ -1,13 +1,13 @@
 // The guide's «Horari» tab (apps/console/logic/night-schedule.ts, script-text.ts autoText): the rounds with their real and
-// expected times, the Breaks between them, whether the night is on time and what Auto does, from the state alone.
+// expected starts and how far they are from the plan's, the long Descans, how the night will end and what Auto does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ShowState } from '@quina/protocol';
+import { plannedTimes, type ShowState } from '@quina/protocol';
 import { NIGHT_MOMENTS, nightPlan, type NightMomentName } from '../../../../../packages/ui/fixtures/night.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import type { GamePlan } from '../../../../../packages/ui/plan.ts';
-import { STEADY_MS, autoNote, nightColumns, nightEnd, nightRows, steadyMinute, type NightRow } from '../../../../console/logic/night-schedule.ts';
+import { STEADY_MS, autoNote, nightBlocks, nightEnd, nightRows, shownStarts, steadyMinute, type NightRow } from '../../../../console/logic/night-schedule.ts';
 import { autoText } from '../../../../console/script-text.ts';
 
 const MIN = 60_000;
@@ -19,8 +19,8 @@ function at(name: NightMomentName): { state: ShowState; plan: GamePlan } {
   return { state: FIXTURES[name]!(now).state, plan: nightPlan(name, now, SAMPLE_PLAN) };
 }
 const minute = (ms: number | null): number | null => (ms === null ? null : (ms - SIX) / MIN);
-/** A row in short: its round (or «b» and the round before), its state and its start, and how long it took. */
-const short = (r: NightRow) => (r.kind === 'round' ? [r.number, r.state, minute(r.startMs), r.tookMin] : [`b${r.afterRound}`, r.state, r.minutes]);
+/** A row in short: its round, its state and its start; the long Break «b» and the round before, its state and its minutes. */
+const short = (r: NightRow) => (r.kind === 'round' ? [r.number, r.state, minute(r.startMs)] : [`b${r.afterRound}`, r.state, r.minutes]);
 const rowsAt = (name: NightMomentName, patch: (s: ShowState) => ShowState = (s) => s) => {
   const { state, plan } = at(name);
   return nightRows(patch(state), plan);
@@ -31,69 +31,78 @@ const words = (name: NightMomentName, patch: (s: ShowState) => ShowState = (s) =
   return note && autoText(note).replaceAll('\u00a0', ' ');
 };
 
-test('mid-night: the rounds played with their real start and length, the one in play with its expected end, the rest as forecast', () => {
+/** Each round's difference from the plan as the tab shows it: +8, -3, 0 for «a l'hora», '' for nothing; «!» where time was lost. */
+const deltas = (name: NightMomentName, patch: (s: ShowState) => ShowState = (s) => s): string[] => {
+  const { state, plan } = at(name);
+  const rows = nightRows(patch(state), plan);
+  const starts = shownStarts(rows, new Map(), SIX + NIGHT_MOMENTS[name].at * MIN);
+  return rows.flatMap((r) => {
+    if (r.kind !== 'round') return [];
+    const d = starts.get(r.number)?.delta;
+    return [!d ? '' : d.way === 'onTime' ? '0' : `${d.way === 'late' ? '+' : '-'}${d.minutes}${d.losing ? '!' : ''}`];
+  });
+};
+
+test('mid-night: the rounds played with their real start, the one in play with its expected end, the rest as forecast, the long Descans among them', () => {
   const rows = rowsAt('hoursLate');
   assert.deepEqual(rows.map(short), [
-    [1, 'done', 3, 27], ['b1', 'done', 3],
-    [2, 'done', 33, 21], ['b2', 'done', 3],
-    [3, 'done', 57, 22], ['b3', 'done', 3],
-    [4, 'done', 82, 19], ['b4', 'done', 3],
-    [5, 'done', 104, 18], ['b5', 'done', 2],
-    [6, 'done', 124, 13], ['b6', 'done', 13],
-    [7, 'done', 150, 22], ['b7', 'done', 3],
-    [8, 'now', 175, null], ['b8', 'next', null],
-    [9, 'next', 195, null], ['b9', 'next', null],
-    [10, 'next', 211, null], ['b10', 'next', null],
-    [11, 'next', 227, null], ['b11', 'next', null],
-    [12, 'next', 243, null],
+    [1, 'done', 3], [2, 'done', 33], [3, 'done', 57], [4, 'done', 82], [5, 'done', 104], [6, 'done', 124], ['b6', 'done', 13],
+    [7, 'done', 150], [8, 'now', 175], [9, 'next', 195], [10, 'next', 211], [11, 'next', 227], [12, 'next', 243],
   ]);
   const { state } = at('hoursLate');
   const ends = rows.flatMap((r) => (r.kind === 'round' && r.endMs !== null ? [[r.number, r.endMs, r.won]] : []));
   assert.deepEqual(ends, [[8, state.schedule.roundEndMs, false]], "only the round in play has an end: the header's flag");
-  assert.deepEqual(rows.filter((r) => r.kind === 'break' && r.long).map((r) => r.kind === 'break' && r.afterRound), [6], "the Throw's Break is the long one");
 });
 
 test('at the doors every round is to come; in the long Descans it is the one going on, and no round is; after the night all are over', () => {
   const doors = rowsAt('hoursDoors');
   assert.ok(doors.every((r) => r.state === 'next'));
-  assert.deepEqual([doors[0], doors.at(-1)].map((r) => r?.kind === 'round' && minute(r.startMs)), [0, 220]);
-  assert.deepEqual(doors.filter((r) => r.kind === 'break').map((r) => r.minutes), [null, null, null, null, null, 10, null, null, null, null, null], 'only the long one has a length yet: Auto sets the others');
+  assert.deepEqual(doors.filter((r) => r.kind === 'break').map(short), [['b6', 'next', 10]]);
   const rows = rowsAt('hoursBreak');
   assert.deepEqual(rows.filter((r) => r.state === 'now').map(short), [['b6', 'now', 10]]);
-  const over = rowsAt('hoursAfter');
-  assert.ok(over.every((r) => r.state === 'done'));
-  assert.deepEqual(short(over.at(-1)!), [12, 'done', 226, 23]);
+  assert.ok(rows.every((r) => r.kind === 'break' || !r.afterBreakNow), 'the band says it, not the next round too');
+  assert.ok(rowsAt('hoursAfter').every((r) => r.state === 'done'));
 });
 
-test("a round's intro is it going on, and its win stays at its end through its Celebration", () => {
+test("a short Break marks the round it leads to; a round's intro is it going on, and its win stays at its end through its Celebration", () => {
+  assert.deepEqual(rowsAt('hoursEarly').flatMap((r) => (r.kind === 'round' && r.afterBreakNow ? [short(r)] : [])), [[4, 'next', 62]]);
+  assert.ok(rowsAt('hoursEarly').every((r) => r.state !== 'now'));
   const intro = rowsAt('hoursBreak', (s) => ({
-    ...s, scene: 'roundStart', interval: null, intro: { round: 7, kind: 'normal', cardType: 'normal', side: 2, sinceMs: SIX + 129 * MIN },
-    schedule: { ...s.schedule, played: [...s.schedule.played!, { number: 7, startMs: SIX + 129 * MIN, endMs: null }] },
+    ...s, scene: 'roundStart', interval: null, intro: { round: 7, kind: 'normal', cardType: 'normal', side: 2, sinceMs: SIX + 132 * MIN },
+    schedule: { ...s.schedule, played: [...s.schedule.played!, { number: 7, startMs: SIX + 132 * MIN, endMs: null }] },
   }));
-  assert.deepEqual(intro.slice(10, 14).map(short), [[6, 'done', 111, 10], ['b6', 'done', 8], [7, 'now', 129, null], ['b7', 'next', null]]);
+  assert.deepEqual(intro.slice(5, 8).map(short), [[6, 'done', 111], ['b6', 'done', 11], [7, 'now', 132]]);
   const won = rowsAt('hoursLate', (s) => ({ ...s, scene: 'celebration', winners: [{ round: 8, kind: 'bingo', cardId: 5, claimId: 'c', winningSongId: 1, position: 40, atMs: SIX + 183 * MIN, name: null, notes: null }] }));
   assert.ok(won.some((r) => r.kind === 'round' && r.number === 8 && r.state === 'now' && r.won));
 });
 
 test('an older engine sends no real times: the rounds over say so without a time, and the one going on keeps its expected end', () => {
   const old = (s: ShowState): ShowState => ({ ...s, schedule: { ...s.schedule, played: undefined, night: { ...s.schedule.night!, coming: undefined } } });
-  assert.deepEqual(rowsAt('hoursHand', old).slice(0, 8).map(short), [[1, 'done', null, null], ['b1', 'done', null], [2, 'done', null, null], ['b2', 'done', null], [3, 'now', null, null], ['b3', 'next', null], [4, 'next', 69, null], ['b4', 'next', null]], "nor the console's own starts: the phones', 2 minutes before here");
+  assert.deepEqual(rowsAt('hoursHand', old).slice(0, 4).map(short), [[1, 'done', null], [2, 'done', null], [3, 'now', null], [4, 'next', 69]], "nor the console's own starts: the phones', 2 minutes before here");
+  assert.deepEqual(deltas('hoursHand', old).slice(0, 4), ['', '', '', '+5!']);
   // A laptop that took over by hand from a round's code: the same for what it never saw.
   const byHand = rowsAt('hoursHand', (s) => ({ ...s, schedule: { ...s.schedule, played: [{ number: 3, startMs: null, endMs: null }] } }));
-  assert.deepEqual(byHand.slice(2, 5).map(short), [[2, 'done', null, null], ['b2', 'done', null], [3, 'now', null, null]]);
+  assert.deepEqual(byHand.slice(1, 3).map(short), [[2, 'done', null], [3, 'now', null]]);
 });
 
-test('two columns, parted by the long Descans; a night without one parts at its middle', () => {
-  const [first, second] = nightColumns(rowsAt('hoursLate'));
-  assert.deepEqual([first.at(-1), second[0], second.at(-1)].map((r) => r && short(r)[0]), [6, 'b6', 12]);
+test('each start against the plan: how late or early, strong where minutes were lost on the way there, nothing on a coming one on time', () => {
+  assert.deepEqual(deltas('hoursLate'), ['+3!', '+8!', '+12!', '+18!', '+21!', '+22', '+27!', '+30!', '+31', '+28', '+25', '+22'], 'lost until Quina 8, then Auto wins it back');
+  assert.deepEqual(deltas('hoursEarly'), ['0', '0', '-2', '-2', '-3', '-3', '-3', '-4', '-3', '-3', '-3', '-3']);
+  assert.deepEqual(deltas('hoursFirst'), ['0', ...Array<string>(11).fill('')], 'under two minutes is on time: said once it is real');
+  assert.deepEqual(deltas('hoursNoStart'), Array<string>(12).fill(''), 'no plan to compare with');
+  // The planned starts are the one shared function's, whatever the plan.
   const { state, plan } = at('hoursLate');
-  const even = nightColumns(nightRows(state, { ...plan, schedule: { ...plan.schedule, throws: [] } }));
-  assert.deepEqual(even.map((rows) => rows.filter((r) => r.kind === 'round').length), [6, 6]);
-  assert.equal(even[1][0]?.kind, 'round');
-  // One right after Quina 1 parts nothing.
-  const early = nightColumns(nightRows(state, { ...plan, schedule: { ...plan.schedule, throws: [{ afterRound: 1, minutes: 10 }] } }));
-  assert.deepEqual(early.map((rows) => rows.filter((r) => r.kind === 'round').length), [6, 6]);
-  assert.deepEqual(nightColumns(nightRows(state, null)), [[], []], 'no plan, no rows');
+  const planned = plannedTimes(plan)!.starts;
+  assert.ok(nightRows(state, plan).every((r) => r.kind === 'break' || r.plannedMs === planned.get(r.number)));
+});
+
+test('the long Descans parts the night in two blocks of two columns; a night without one is a single block', () => {
+  const { state, plan } = at('hoursLate');
+  const shape = (p: GamePlan | null) => nightBlocks(nightRows(state, p)).map((b) => (b.kind === 'break' ? `b${b.row.afterRound}` : b.columns.map((c) => c.map((r) => r.number))));
+  assert.deepEqual(shape(plan), [[[1, 2, 3], [4, 5, 6]], 'b6', [[7, 8, 9], [10, 11, 12]]]);
+  assert.deepEqual(shape({ ...plan, schedule: { ...plan.schedule, throws: [] } }), [[[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]]);
+  assert.deepEqual(shape({ ...plan, schedule: { ...plan.schedule, throws: [{ afterRound: 1, minutes: 10 }, { afterRound: 6, minutes: 10 }] } }), [[[1], []], 'b1', [[2, 3, 4], [5, 6]], 'b6', [[7, 8, 9], [10, 11, 12]]]);
+  assert.deepEqual(shape(null), [], 'no plan, no rows');
 });
 
 test("on time or not: the header's Drift in whole minutes, the moon's end and the plan's; nothing to compare with without a start", () => {

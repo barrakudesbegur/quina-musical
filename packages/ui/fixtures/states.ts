@@ -1348,8 +1348,7 @@ function nightHandState(s: FullState, sec: number): FullState {
   };
 }
 
-/** A moment of 27 December (fixtures/night.ts): at the doors, in a round, in the long Descans after the
- *  Desgraciat, or after the night. */
+/** A moment of 27 December (fixtures/night.ts): at the doors, in a round, in a Break, or after the night. */
 function hoursState(now: number, name: NightMomentName): FullState {
   const s = baseState(now);
   const { current, next } = nightRounds(name, now, nightPlan(name, now, SAMPLE_PLAN));
@@ -1373,7 +1372,7 @@ function hoursState(now: number, name: NightMomentName): FullState {
     autoAtMs: null,
     current: null,
     next: null,
-    interval: { sinceMs, nextRound: round.number + 1, guideEndMs: sinceMs + 10 * 60_000 },
+    interval: { sinceMs, nextRound: round.number + 1, guideEndMs: sinceMs + (round.kind === 'desgraciat' ? 10 * 60_000 : 1000 * (steer?.breakSec ?? 120)) },
     intervalMusic: { set: 'breaks', track: { title: 'Last Christmas', artist: 'Wham!', index: 3, count: 24, cover: '/intervalcovers/breaks/last-christmas-wham.jpg', sinceMs: now - 25000, previous: true } },
   });
 }
