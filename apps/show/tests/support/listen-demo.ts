@@ -86,11 +86,14 @@ async function main(): Promise<void> {
       const checking = await remote.until(`the ${kind} on screen`, (s) => s.scene === 'check' && s.check !== null);
       const claimId = checking.check?.claimId ?? '';
       // The presenter-paced Check (D107): a press as each song is named, then the cue.
-      for (let step = 0; step <= (checking.check?.total ?? 0); step++) {
+      for (let presses = 0; presses < 20; presses++) {
         await sleep(2800);
-        await remote.command('checkNext', { claimId, step });
-        const now = await remote.until(`press ${step}`, () => true);
-        if (now.check?.cue != null || now.scene !== 'check') break;
+        // A suspense runs out by itself, and its answer is heard.
+        const now = await remote.until(`press ${presses}`, (s) => s.check?.revealed.at(-1)?.suspense?.answered !== false);
+        if (now.check == null || now.check.cue != null) break;
+        const { atMs = 0, durationMs = 0, suspense } = now.check.revealed.at(-1) ?? {};
+        if (suspense) await sleep(Math.max(0, atMs + durationMs + 500 - Date.now()));
+        await remote.command('checkNext', { claimId, step: now.check.revealed.length });
       }
       await remote.until(`the ${kind} celebrated`, (s) => s.scene === 'celebration');
       log(`${kind} celebrated`);

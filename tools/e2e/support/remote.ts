@@ -4,6 +4,8 @@ import WebSocket from 'ws';
 import { PROTOCOL_VERSION, type CommandName, type IncomingEvent, type ShowState } from '@quina/protocol';
 
 type Fields = Record<string, unknown>;
+/** A presenter's moment to hear a suspense's answer: over the show's FLOW.check.suspense.latePressSec. */
+const ANSWER_HEARD_MS = 500;
 
 export class Remote {
   readonly events: IncomingEvent[] = [];
@@ -97,9 +99,9 @@ export class Remote {
       const s = await this.until(`the Check of ${claimId} on screen`, (n) => decided(n) || (n.check?.claimId === claimId && n.check.cue === null), left());
       if (decided(s)) return s;
       const step = s.check?.revealed.length ?? 0;
-      // A press right after a suspense ran out was meant to end it, and does nothing (D673): this one means the next step.
+      // A press just after a suspense's answer does nothing (D673): this one means the next step.
       const over = s.check?.revealed.at(-1);
-      if (over?.suspense?.answered) await sleep(over.atMs + over.durationMs + 300 - Date.now());
+      if (over?.suspense?.answered) await sleep(over.atMs + over.durationMs + ANSWER_HEARD_MS - Date.now());
       await this.command('checkNext', { claimId, step });
       // A second press during a heartbeat settles this answer without advancing.
       // The next press uses the same step number. Don't wait for a new song here.
@@ -107,6 +109,7 @@ export class Remote {
       await this.until(`press ${step} on ${claimId}`, (n) => decided(n) || n.check?.claimId !== claimId ||
         n.check.revealed.length > step || n.check.cue !== null ||
         (wasHeartbeat && n.check.revealed[step - 1]?.suspense?.answered !== false), left());
+      if (wasHeartbeat) await sleep(ANSWER_HEARD_MS);
     }
     throw new Error(`the Check of ${claimId} took more than 20 presses`);
   }
