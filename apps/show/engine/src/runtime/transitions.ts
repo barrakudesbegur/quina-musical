@@ -2,6 +2,7 @@
 // hook downbeat sounds at T, A's exit, the build's bars. The drum's part of each comes after it (runtime/drum.ts).
 import { Deck } from '../audio/deck.ts';
 import { applyPlan } from '../audio/scheduler.ts';
+import { FILTER_RING_SEC, quietFilter } from '../audio/quiet-filter.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import type { DecoyEvent } from '../plan/recipes.ts';
 import type { EffectOf, ShowPlan } from '../show/show.ts';
@@ -62,6 +63,7 @@ function playDecoy(core: EngineCore, { songId, at, offset, cutAt, cutSec, gainDb
   source.connect(lpf).connect(gain).connect(core.graph.fxBus);
   source.start(start, offset + (start - at));
   source.stop(cutAt + cutSec + 0.05);
+  quietFilter(lpf, cutAt + cutSec + 0.05 + FILTER_RING_SEC);
 }
 
 // Suspense opens: A ducks and exits on its downbeat, the loop's bars follow (suspenseBar effects), the drum coasts.

@@ -5,6 +5,7 @@
 // gain). Speed-neutral: only a modulated delay line bends the pitch, so the song's clock, its loop and Pausa's saved
 // position are the source's. Tunables: FLOW.check.brokenTape.
 import { breakOnset, equalPowerCurves, groanDelaySec } from '../../plan/checksong.ts';
+import { quietFilter } from '../quiet-filter.ts';
 
 export interface BrokenTapeOptions {
   /** When it breaks (audio clock); before now: broken from the start. */
@@ -98,6 +99,7 @@ export function brokenTape(ctx: BaseAudioContext, destination: AudioNode, o: Bro
         } catch {}
       }
       setTimeout(() => {
+        for (const filter of [hpf, lpf]) quietFilter(filter, ctx.currentTime);
         input.disconnect();
         wet.disconnect();
         dry.disconnect();

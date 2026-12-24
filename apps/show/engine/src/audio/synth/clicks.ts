@@ -1,5 +1,6 @@
 // Short synthesized sounds scheduled on the audio clock: metronome clicks and bells (audition page),
 // the drum's border ticks (ported from shuffle-test/sound.js playTick), thunks and a whoosh.
+import { FILTER_RING_SEC, quietFilter } from '../quiet-filter.ts';
 
 const noiseCache = new WeakMap<BaseAudioContext, Record<string, AudioBuffer>>(); // per context: seconds → buffer
 
@@ -74,6 +75,7 @@ export function noiseHit(
   src.connect(filter).connect(envelope(ctx, destination, time, peak, decay));
   src.start(time, Math.random() * 0.5);
   src.stop(time + decay + 0.03);
+  quietFilter(filter, time + decay + 0.03 + FILTER_RING_SEC);
 }
 
 // Metronome: accented downbeat, plain beat.
@@ -136,4 +138,5 @@ export function whoosh(
   src.connect(filter).connect(gain).connect(destination);
   src.start(time);
   src.stop(time + seconds + 0.05);
+  quietFilter(filter, time + seconds + 0.05 + FILTER_RING_SEC);
 }

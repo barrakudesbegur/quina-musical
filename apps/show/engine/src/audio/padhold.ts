@@ -3,6 +3,7 @@
 // by the runtime's tick. Let go long enough, it stops at the next beat with a hit (DRUMROLL.hit); sooner, it fades out.
 import type { AudioGraph } from './graph.ts';
 import { DRUMROLL } from '../config.ts';
+import { FILTER_RING_SEC, quietFilter } from './quiet-filter.ts';
 
 const AHEAD_SEC = 0.12;
 
@@ -105,5 +106,6 @@ export class DrumRoll {
     source.connect(band).connect(env).connect(out);
     source.start(at);
     source.stop(at + 0.12);
+    quietFilter(band, at + 0.12 + FILTER_RING_SEC);
   }
 }
