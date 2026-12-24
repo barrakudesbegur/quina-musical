@@ -10,6 +10,7 @@ import App from './App.svelte';
 import { SongPush } from './device/song-push.svelte.ts';
 import { keepNightImages, showsJxl } from './device/precache.ts';
 import { playerCovers } from './device/covers.ts';
+import { coverKept } from './device/covers-here.svelte.ts';
 import { roundSongs } from './logic/drum.ts';
 import { nightImages, type NightImageList } from './logic/precache.ts';
 import { PlayerApp } from './model.svelte.ts';
@@ -129,7 +130,7 @@ async function precacheWhenIdle(app: PlayerApp): Promise<void> {
     }
     return made.list;
   };
-  await keepNightImages({ wanted, all: () => (app.plan ? wanted() : null) });
+  await keepNightImages({ wanted, all: () => (app.plan ? wanted() : null), onKept: coverKept });
 }
 
 /**

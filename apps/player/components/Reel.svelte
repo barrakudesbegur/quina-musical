@@ -19,11 +19,14 @@
   import { untrack } from 'svelte';
   import { songTitle, type Catalog } from '../../../packages/ui/data/catalog.ts';
   import type { PublicLanding, PublicSpin } from '../feed/public.ts';
-  import { DRUM, PhoneDrum, wordsLanding, wordsStale, type DrumFrame } from '../logic/drum.ts';
+  import { DRUM, PhoneDrum, ringRound, wordsLanding, wordsStale, type DrumFrame } from '../logic/drum.ts';
+  import { useDs } from '../../../packages/ui/components/providers.ts';
+  import { coversHere } from '../device/covers-here.svelte.ts';
   import { prepareSpinSolver, solveSpinOffThread } from '../device/drum-solver.ts';
   import { tugAxis, tugTurn, type DrumGeometry } from '../logic/drum-tug.ts';
   import { S } from '../strings.ts';
   import Cover from '../../../packages/ui/components/Cover.svelte';
+  import type { CoverLoad } from '../../../packages/ui/components/cover.ts';
   import SongMarks from './SongMarks.svelte';
 
   let {
@@ -103,8 +106,18 @@
   // The ring moves every frame. Its individual covers only need the list and selection when they change.
   const tiles = $derived(frame.ring.length ? frame.ring : backs);
   const selectedId = $derived(frame.selectedId);
-  /** The Spin's song (public from its start, D277): its cover loads while the drum turns, so it is there as it lands. */
+  /** The Spin's song (public from its start, D277): its cover loads before the rest while the drum turns, so it is there as it lands. */
   const nextSong = $derived(spin?.targetId ?? null);
+  /** The tile the drum rests on: the one under the window, or while it turns the one it will stop at (-1: not known). */
+  const restsAt = $derived(moving ? tiles.indexOf((spin ? spin.targetId : latest?.songId) ?? NaN) : ((Math.round(frame.position) % tiles.length) + tiles.length) % tiles.length);
+  // With the covers' sheet, every tile has its tiny picture, and only what the drum rests on is asked for
+  // (device/covers-here.svelte.ts): in time for the landing, and never all the round's covers in one Spin.
+  const sheet = Boolean(useDs().covers?.keyed?.sheet);
+  const resting = $derived(new Set(ringRound(tiles, restsAt)));
+  $effect(() => {
+    for (const id of resting) if (id >= 0) coversHere.add(id);
+  });
+  const loadOf = (id: number): CoverLoad => (id === nextSong || id === selectedId ? 'now' : resting.has(id) ? 'soon' : !sheet || coversHere.has(id) ? 'seen' : 'later');
   // The words wait for the drum (`landing`): the latest landing's once it rests on its tile, until then the last ones.
   let shownWords: PublicLanding | null = null;
   // The cover and caption land together. Never offer the previous song’s card action while confirmation is in flight.
@@ -227,7 +240,7 @@
           {#each tiles as tileSong, i (tileSong)}
             <span class="drum__tile" style:--drum-n={tiles.length} style:--drum-i={i} data-song-id={tileSong >= 0 ? tileSong : undefined} data-selected={tileSong === selectedId || undefined}>
               {#if tileSong >= 0}
-                <Cover songId={tileSong} class="cover--lg" fallback="empty" eager={tileSong === nextSong || tileSong === selectedId} />
+                <Cover songId={tileSong} class="cover--lg" fallback="empty" load={loadOf(tileSong)} />
               {:else}
                 <span class="reel__back reel__back--{i % 3}"></span>
               {/if}

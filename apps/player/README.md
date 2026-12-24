@@ -141,7 +141,15 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
   content, so nothing it holds is ever stale and it never checks again; what the night no longer names (a new
   repertoire, a cover prepared again) goes. The build's own files (fonts, ninos, stickers, illustrations) are kept as the
   worker installs.
-  - **How fast** (17 Dec 2026, `logic/precache.ts` `TRICKLE`): the phone's own cards' covers at once, a card added later
+  - **A tiny picture of every cover first** (24 Dec 2026, the user: "they shold have very low quality at first and then
+    load higher quality later"): the covers' sheet, all of them at 40 px in one image (28 KB as JPEG XL, 44 KB as JPEG),
+    by song id, under its content's hash (`/assets/covers/sheet.<hash>.jxl|jpg`, made by apps/cloud/scripts/assets.ts,
+    named in the page's covers index and preloaded). Every Cover draws its square of it as its background
+    (packages/ui/data/cover-source.ts `coverSquare`) and its own file comes over it. With it, the drum asks only for the
+    files of the tile it rests on and two on each side, as each Spin starts, and shows the rest as they are kept
+    (`device/covers-here.svelte.ts`); before, a round's first Spin asked for all its songs' at once, about 50 files. The
+    laptop's own page has no index, so no sheet: there each cover loads as it comes into view.
+  - **How fast** (17 Dec 2026, `logic/precache.ts` `TRICKLE`): the sheet and the phone's own cards' covers at once, a card added later
     too. The rest starts within a minute, at random, then one image every 2.5 s or so, the round's songs first, the
     logos last: about 8 minutes of the page open. Hundreds of phones open together at the doors, on the mobile cells the
     laptop's hotspot and the card payments are on; all at once, 400 were 2 GB in the first minute.

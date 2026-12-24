@@ -6,7 +6,10 @@
   the state names, F23: drawn instead of a song's), `size` (a step of the ladder, any px, or none:
   the context sizes it), `alt` (decorative by default: the title sits beside it), `fallback` (a navy tile with a note,
   or the surface's own empty box), `blurred` (the phone's drum while it turns; set once, never animated), and `morph`
-  (the console's next-to-now hook), and `eager` (load it now, before the rest, even out of view: the drum's next song).
+  (the console's next-to-now hook), and `load` (when its file is asked for: as it comes into view, or the drum's next song
+  before the rest).
+  Where the source has the covers' sheet (the cloud's player; data/cover-index.ts), the song's tiny square of it is the
+  background from the start and the file comes over it: no empty tile while a cover is on its way or failing.
   A file that fails is asked for again, as a JPEG, after a few seconds (17 Dec: one lost request left a card back for the
   whole round). JPEG XL with a JPEG fallback where the app's provider says the server has it
   (`provideDs({ covers })`, R2-Q28: never WebP). Native attributes and `class` pass through to the root.
@@ -14,7 +17,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
-  import { COVER_RETRY_MS, coverFiles, coverPx, type CoverFallback, type CoverSize } from './cover.ts';
+  import { COVER_RETRY_MS, coverFiles, coverPx, coverSquare, type CoverFallback, type CoverLoad, type CoverSize } from './cover.ts';
   import { useDs } from './providers.ts';
   import './cover.css';
 
@@ -26,11 +29,11 @@
     fallback?: CoverFallback;
     blurred?: boolean;
     morph?: string | null;
-    eager?: boolean;
+    load?: CoverLoad;
     class?: string;
   }
 
-  let { songId, src = null, size = null, alt = '', fallback = 'note', blurred = false, morph = null, eager = false, class: className = '', ...rest }: Props = $props();
+  let { songId, src = null, size = null, alt = '', fallback = 'note', blurred = false, morph = null, load = 'seen', class: className = '', ...rest }: Props = $props();
 
   const { covers } = useDs();
   // A <source> assigned in an inert template can leave Chromium tracking its image
@@ -39,6 +42,7 @@
   let mounted = $state(false);
   onMount(() => { mounted = true; });
   const files = $derived(src !== null ? coverFiles({ src }, covers) : songId === null ? null : coverFiles(songId, covers));
+  const square = $derived(src !== null || songId === null ? null : coverSquare(songId, covers));
   const px = $derived(coverPx(size));
   /** The file that failed, how many times, and whether it waits for its next try; a new song starts afresh. */
   let failed = $state.raw<{ jpg: string; times: number; waiting: boolean } | null>(null);
@@ -66,18 +70,20 @@
   data-size={typeof size === 'string' ? size : px !== null ? 'px' : undefined}
   data-state={missing ? 'missing' : 'ok'}
   data-fallback={fallback}
+  data-square={square !== null || undefined}
   data-blurred={blurred || undefined}
   data-morph={morph ?? undefined}
   style:--cover-px={px}
+  style:--cover-square={square}
   role={alt && !missing ? 'img' : undefined}
   aria-label={alt && !missing ? alt : undefined}
   aria-hidden={alt ? undefined : 'true'}
 >
-  {#if files && !missing && (!files.jxl || mounted)}
+  {#if files && !missing && load !== 'later' && (!files.jxl || mounted)}
     {#key files.jpg}
       <picture class="cover__picture">
         {#if files.jxl && !failure}<source type="image/jxl" srcset={files.jxl} />{/if}
-        <img class="cover__img" src={files.jpg} alt="" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async" draggable="false" {onerror} />
+        <img class="cover__img" src={files.jpg} alt="" loading={load === 'seen' ? 'lazy' : 'eager'} fetchpriority={load === 'now' ? 'high' : undefined} decoding="async" draggable="false" {onerror} />
       </picture>
     {/key}
   {/if}

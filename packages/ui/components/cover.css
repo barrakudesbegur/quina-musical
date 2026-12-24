@@ -17,7 +17,8 @@
   overflow: hidden;
   border: var(--line-width) solid var(--color-line);
   border-radius: var(--radius-sm);
-  background: var(--color-bg-deep);
+  /* the song's square of the covers' sheet, until its file is over it (Cover.svelte) */
+  background: var(--cover-square, none), var(--color-bg-deep);
 }
 
 /* The ladder (COVER_SIZES): --cover-px is a plain number of px, set by the component. */
@@ -55,14 +56,14 @@
 }
 
 /* No song (the Hold's music) or a file that fails: a navy tile with a cyan note (C5). The `empty` fallback leaves the
-   surface's own box (the phone's card back). */
-.cover[data-state='missing'][data-fallback='note'] {
+   surface's own box (the phone's card back), and a cover with its square of the sheet shows that. */
+.cover[data-state='missing'][data-fallback='note']:not([data-square]) {
   display: grid;
   place-items: center;
   background: var(--color-navy);
 }
 
-.cover[data-state='missing'][data-fallback='note'] .cover__note {
+.cover[data-state='missing'][data-fallback='note']:not([data-square]) .cover__note {
   display: block;
   width: 48%;
   height: 48%;

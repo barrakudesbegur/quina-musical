@@ -39,6 +39,13 @@ test("the covers' index can't close its script", () => {
   assert.deepEqual(JSON.parse(json), { base: '/assets/covers/</script><script>alert(1)//', keys: { '1': 'aaaaaaaaaaaa' } });
 });
 
+test("the covers' sheet is asked for as the page opens, by the browsers that show JPEG XL; none without one", () => {
+  const index = { base: '/assets/covers/', keys: { '1': 'aaaaaaaaaaaa' } };
+  assert.doesNotMatch(withCoverIndex(HTML, index), /preload/);
+  const page = withCoverIndex(HTML, { ...index, sheet: { key: 'bbbbbbbbbbbb', cols: 12, px: 40 } });
+  assert.match(page, /<link rel="preload" as="image" type="image\/jxl" href="\/assets\/covers\/sheet\.bbbbbbbbbbbb\.jxl" \/>\s*<\/head>/);
+});
+
 test("the GameRoom reads the player's build once; after a miss, again only after BUILD_RETRY_MS", async () => {
   let now = 0;
   let asked = 0;
