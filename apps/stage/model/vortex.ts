@@ -1,15 +1,21 @@
 // The Shuffle's vortex (ANIMATIONS.md `shuffle`): where every cover of the round is at each moment, from the wall they
-// rise into, through the spiral that pulls them in, to their own places on the drum. Everything lives in the drum's own
-// space (render/drum.css: the board's px, the drum's axis 980 px behind the window, seen from 1900 px in front of it), so
-// the end of the vortex IS the drum: `card` at `position` cards past the window sits exactly where render/drum.ts draws it.
+// rise onto, round the drain that pulls them in, to their own places on the drum. Everything lives in the drum's own
+// space (render/drum.css: the board's px, the drum's axis 980 px behind the window, seen from 1900 px in front of it),
+// so the end of the vortex IS the drum: a card so many cards past the window sits exactly where render/drum.ts draws
+// it.
 //
-// The covers lie on one disc round the drum's axis. It starts facing the room (the wall), becomes a whirlpool as its
-// middle sinks and the covers wind into a spiral, and then tips over until its axis stands upright, which is the drum:
-// its first turn is the ring's front, the rest wind up inside it, out of sight, where the drum keeps the cards that wait.
-// The turn is packages/rules/shuffle-motion.ts's, shared with the sound. Which cover goes where is the round's public
-// drum order (drumOrder), never the Queue's, which the stage doesn't know. Pure.
-import { SHUFFLE_MOTION as M, shufflePositionAt } from '../../../packages/rules/shuffle-motion.ts';
-import { drumRandom } from '@quina/protocol';
+// The covers lie on one disc round the drum's axis, facing the room: the wall. The plug is pulled and they all turn
+// from where they are, as one flow: how fast a cover turns and comes in depends only on how far out it is (the closer,
+// the faster; on the wall, on its square ring), so nothing crosses the flow or strays, and their different speeds do
+// the mixing. The middle sinks into a funnel; then the disc tips over until its axis stands upright and the covers come
+// round the drain up into the ring, which is the drum: the outer ones its front, the inner ones inside it, out of
+// sight, where the drum keeps the cards that wait.
+//
+// Which cover starts where on the wall is chosen so that the flow itself brings each one to its place on the drum:
+// every place's cover is one the flow lands there, to a few degrees, which it makes up all the way round. The order on
+// the drum is the round's public drumOrder, never the Queue's, which the stage doesn't know. The turn is
+// packages/rules/shuffle-motion.ts's, shared with the sound. Pure, with no chance in it.
+import { SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt } from '../../../packages/rules/shuffle-motion.ts';
 import { DRUM_LOOK, shadeAt } from './drum-look.ts';
 import { gridTiles, type Rect } from './shuffle.ts';
 
@@ -28,32 +34,29 @@ export const VORTEX = Object.freeze({
   /** ① One cover's rise and how deep it starts: the middle ones first, all up by SHUFFLE_MOTION's `upSec`. */
   riseSec: 0.46,
   riseDepth: 2600,
-  /** The wall swells by this share just before the pull takes it. */
-  swell: 0.05,
-  /** ② One cover's way from the wall into the spiral, the outermost leaving `pullSpread` after the innermost. */
-  pullSec: 0.95,
-  pullSpread: 0.5,
-  /** The spiral's arms, its cards overlapping along each like a fanned deck, and their size against the drum's. */
-  arms: 3,
-  size: 0.62,
-  /** From wide to its tightest over `tightenSec`: the spiral's radius at its middle and its end, how many turns its arms
-   * wind (its middle runs ahead), how far its middle sinks and the slope its cards lie on (degrees). */
-  tightenSec: 1.45,
-  wide: { inner: 210, outer: 1420, turns: 0.55, sink: 900, slope: 18 },
-  tight: { inner: 120, outer: 800, turns: 1.35, sink: 2600, slope: 36 },
-  /** How far the disc leans back while it swirls (90: facing the room). */
-  lean: 66,
-  /** How much of that lean its cards take: less than all of it, so none goes edge-on as the disc tips over. */
-  lies: 0.4,
-  /** ③ The disc tips over and opens into the ring over this long, up to the lock. */
-  flattenSec: 1.2,
+  /** ② The flow's fastest turn, at its very middle (turns a second), and how far out it is half that: beyond it the speed
+   * along the way falls as in a real vortex. */
+  spin: 3,
+  eye: 320,
+  /** The wall is drawn in to the round disc of its shorter side over this long, each of its square rings to a round one, so
+   * nothing trails in arms from its corners; then all of it to this share. */
+  roundSec: 1.2,
+  tight: 0.93,
+  /** The covers' size in it against the drum's. */
+  size: 0.52,
+  /** How far its middle sinks, how far it leans back as it does (90: facing the room), and how much its covers lean into
+   * the funnel. */
+  sink: 3600,
+  lean: 68,
+  slope: 30,
+  /** ③ The disc tips over and opens into the ring over this long, up to the lock; its middle leaves this much later than
+   * its rim. */
+  flattenSec: 1.25,
+  flattenSpread: 0.15,
   /** The ring opens this much too far and snaps back as it locks. */
   overshoot: 0.05,
   /** Each turn inside the ring sits this much deeper than the one before it, a card at a time. */
   coil: 9,
-  /** How many covers sweep by near the camera, and how near. */
-  flybys: 9,
-  flybyReach: 1500,
 });
 
 /** One cover as it is drawn: its matrix (column by column, from the drum's axis, lengths in the board's px), how dark it
@@ -68,30 +71,20 @@ export interface Pose {
 interface Cover {
   /** Its place on the ring: cards from the one the drum rests on, −n/2 to n/2. */
   place: number;
-  /** Its arm of the spiral, and how far out along it: 0 the middle, 1 its end. */
-  arm: number;
-  rank: number;
+  /** How far out it starts, 0 the middle to 1 the wall's edge. */
+  out: number;
   /** Its cell of the wall, polar on the disc, and its size against the drum's card. */
   wallRadius: number;
   wallAngle: number;
   wallSize: number;
-  /** When the pull takes it. */
-  leaves: number;
-  /** Whole turns, so that no blend unwinds any: from the ring's angle to the one nearest the window as the ring opens
-   * (so the covers turn to it each their own way, never all edge-on together), from the ring's to the spiral's, and in
-   * its roll as the ring locks. */
-  laps: number;
-  ahead: number;
+  /** Its distance from the middle once the wall has been drawn round. */
+  roundRadius: number;
+  /** How far the flow has turned it since the plug was pulled, a sample every `SAMPLE_SEC` until the lock (radians). */
+  turned: Float64Array;
+  /** So that no blend unwinds a turn: the half turns from its angle to the window's plane or the one behind it, as the ring
+   * opens (a card always shows its face, so half a turn looks the same), and the whole turns of its roll at the lock. */
+  halves: number;
   rolls: number;
-  /** Its tumble: an axis, whole flips on the way in, a wobble. */
-  axis: readonly [number, number, number];
-  flips: number;
-  wobble: number;
-  phase: number;
-  /** Its own little distance off the spiral. */
-  lift: number;
-  /** When it sweeps by the camera (seconds), or null. */
-  flyby: number | null;
 }
 
 export interface VortexLayout {
@@ -99,6 +92,9 @@ export interface VortexLayout {
   /** The disc's centre while it faces the room: the screen's, below the drum's band (the board's px). */
   centre: number;
 }
+
+const SAMPLE_SEC = 1 / 240;
+const SAMPLES = Math.round((M.lockSec - M.pullSec) / SAMPLE_SEC);
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const span = (t: number, from: number, sec: number): number => clamp01((t - from) / sec);
@@ -109,80 +105,131 @@ const mix = (a: number, b: number, u: number): number => a + (b - a) * u;
 const outBack = (u: number): number => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2;
 /** A hump over [from, from + sec], 1 in its middle. */
 const hump = (t: number, from: number, sec: number): number => Math.sin(Math.PI * span(t, from, sec)) ** 2;
+/** `angle` a whole number of turns nearer 0. */
+const nearest = (angle: number): number => angle - TAU * Math.round(angle / TAU);
 
-/** How tight the spiral is at `t`, 0 to 1. */
-const tightAt = (t: number): number => smooth(span(t, M.coreSec - VORTEX.tightenSec, VORTEX.tightenSec));
-/** The spiral's angle at `t`, `rank` of the way out along `arm`: its outer end trails its turn. */
-const spiralAngle = (arm: number, rank: number, t: number): number =>
-  (arm / VORTEX.arms + mix(VORTEX.wide.turns, VORTEX.tight.turns, tightAt(t)) * rank ** 0.8) * TAU - shufflePositionAt(t) * STEP;
+/** How far down the drain the covers are at `t`, 0 to 1. */
+const drawnAt = (t: number): number => smooth(span(t, M.pullSec, M.coreSec + 0.1 - M.pullSec));
+/** The distance from the middle at `t` of a cover that starts at `wall`: it only shrinks. */
+const radiusAt = (wall: number, round: number, t: number): number =>
+  mix(wall, round, smooth(span(t, M.pullSec, VORTEX.roundSec))) * mix(1, VORTEX.tight, drawnAt(t));
+/** How far a cover that started `out` of the way out has come into the ring at `t`, 0 to 1: the rim first. */
+const ringAt = (out: number, t: number): number => {
+  const late = VORTEX.flattenSpread * (1 - out);
+  return smoother(span(t, M.lockSec - VORTEX.flattenSec + late, VORTEX.flattenSec - late));
+};
+/** The flow's turn at `radius` at `t`, in radians a second: the closer to the middle, the faster. */
+const flowSpeed = (radius: number, t: number): number =>
+  (VORTEX.spin * TAU * (shuffleSpeedAt(t) / M.coreSpeed)) / (1 + (radius / VORTEX.eye) ** 2);
+
+/** How far the flow turns a cover from the pull to the lock, sampled: the turn of its ring of the disc, then the drum's.
+ * On the wall the whole of a square ring turns at its round one's speed, as water does in a square basin, so a ring stays
+ * evenly filled. */
+function turnOf(roundRadius: number, out: number): Float64Array {
+  const turned = new Float64Array(SAMPLES + 1);
+  for (let i = 0; i < SAMPLES; i++) {
+    const t = M.pullSec + (i + 0.5) * SAMPLE_SEC;
+    const speed = mix(flowSpeed(radiusAt(roundRadius, roundRadius, t), t), shuffleSpeedAt(t) * STEP, ringAt(out, t));
+    turned[i + 1] = turned[i]! + speed * SAMPLE_SEC;
+  }
+  return turned;
+}
+
+/** What matters as a wall cell is given a place on the drum: that the flow lands it there (radians off, squared), then, far
+ * less, that the rim's covers get the ring's front and the middle's the turns inside it. */
+const KEEP = { angle: 1, depth: 0.03 };
 
 /**
  * Every cover's part, for a drum of `count` cards in its order (`covers[i]` is the drum's card i), on a screen of
- * `box` board px whose band is centred at `bandMiddle`; the wall fills `area`. The same `seed`, the same vortex.
+ * `box` board px whose band is centred at `bandMiddle`; the wall fills `area`.
  */
-export function vortexLayout(count: number, box: { width: number; height: number }, area: Rect, bandMiddle: number, seed: number): VortexLayout {
-  const random = drumRandom(seed);
+export function vortexLayout(count: number, box: { width: number; height: number }, area: Rect, bandMiddle: number): VortexLayout {
   const middle = { x: box.width / 2, y: box.height / 2 };
+  const [halfWidth, halfHeight] = [area.width / 2 / AXIS_SCALE, area.height / 2 / AXIS_SCALE];
   const cells = gridTiles(count, area)
     .map((c) => {
       const x = (c.x + c.size / 2 - middle.x) / AXIS_SCALE;
       const y = (c.y + c.size / 2 - middle.y) / AXIS_SCALE;
-      return { radius: Math.hypot(x, y), angle: Math.atan2(x, y), size: c.size / AXIS_SCALE / CARD };
-    })
-    .sort((a, b) => a.radius - b.radius);
+      const radius = Math.hypot(x, y);
+      const angle = Math.atan2(x, y);
+      // Its place on the round disc: its square ring's, evenly along it (never further out than on the wall).
+      const u = x / halfWidth;
+      const v = y / halfHeight;
+      const across = Math.abs(u) >= Math.abs(v);
+      const ring = Math.max(Math.abs(u), Math.abs(v));
+      const along = ring > 0 ? ((across ? v : u) / ring) * (Math.PI / 4) : 0;
+      const even = across ? Math.atan2(Math.sign(u) * Math.cos(along), Math.sin(along)) : Math.atan2(Math.sin(along), Math.sign(v) * Math.cos(along));
+      const round = Math.min(radius, ring * Math.min(halfWidth, halfHeight));
+      const turned = turnOf(ring * Math.min(halfWidth, halfHeight), ring);
+      return { radius, angle, size: c.size / AXIS_SCALE / CARD, out: ring, round, turned, lands: angle + nearest(even - angle) - turned[SAMPLES]! };
+    });
+  const lock = shufflePositionAt(M.lockSec);
   const half = Math.floor(count / 2);
-  const flyEvery = Math.max(2, Math.floor(count / VORTEX.flybys));
-  const covers: Cover[] = new Array<Cover>(count);
-  for (let k = 0; k < count; k++) {
+  const slots = Array.from({ length: count }, (_, k) => {
     const place = k - half;
-    const rank = count > 1 ? k / (count - 1) : 0;
-    const leaves = M.pullSec + VORTEX.pullSpread * rank;
-    const arm = k % VORTEX.arms;
-    const leavesAngle = spiralAngle(arm, rank, leaves);
-    // Among the free cells about as far out, the one the spiral reaches soonest, turning its own way.
-    let best = 0;
-    let bestWait = Infinity;
-    for (let i = 0; i < Math.min(6, cells.length); i++) {
-      const wait = waitFor(cells[i]!.angle, leavesAngle);
-      if (Math.abs(wait) < bestWait) [best, bestWait] = [i, Math.abs(wait)];
+    return { place, angle: (place - lock) * STEP, inside: Math.abs(place - lock) / (half + Math.abs(lock) || 1) };
+  });
+  const cost = (cell: (typeof cells)[number], slot: (typeof slots)[number]): number =>
+    KEEP.angle * nearest(cell.lands - slot.angle) ** 2 + KEEP.depth * (1 - cell.out - slot.inside) ** 2;
+  // In the order they come round, then any two that would both be better off swapped, until none would.
+  const byAngle = (a: number, b: number): number => nearest(a) - nearest(b);
+  const taken = [...cells].sort((a, b) => byAngle(a.lands, b.lands));
+  slots.sort((a, b) => byAngle(a.angle, b.angle));
+  for (let swapped = true, pass = 0; swapped && pass < 40; pass++) {
+    swapped = false;
+    for (let i = 0; i < count; i++) {
+      for (let j = i + 1; j < count; j++) {
+        const [a, b, p, q] = [taken[i]!, taken[j]!, slots[i]!, slots[j]!];
+        if (cost(a, q) + cost(b, p) < cost(a, p) + cost(b, q) - 1e-9) {
+          [taken[i], taken[j]] = [b, a];
+          swapped = true;
+        }
+      }
     }
-    const cell = cells.splice(best, 1)[0]!;
-    const z = random() * 2 - 1;
-    const turn = random() * TAU;
-    const flat = Math.sqrt(1 - z * z);
-    const wallAngle = leavesAngle + waitFor(cell.angle, leavesAngle);
+  }
+  const covers: Cover[] = new Array<Cover>(count);
+  slots.forEach(({ place, angle }, i) => {
+    const c = taken[i]!;
+    // What the flow leaves to turn: evenly along the round disc, and the last few degrees onto its place. Always a small
+    // part of its speed, most of it early.
+    const whole = c.turned[SAMPLES]!;
+    const rest = nearest(c.angle - whole - angle);
+    const turned = c.turned.map((v) => v + rest * (1 - (1 - v / whole) ** 2));
+    const opening = turned[Math.round((M.lockSec - VORTEX.flattenSec * 0.5 - M.pullSec) / SAMPLE_SEC)]!;
     covers[(place + count) % count] = {
       place,
-      arm,
-      rank,
-      wallRadius: cell.radius,
-      wallAngle,
-      wallSize: cell.size,
-      leaves,
-      laps: Math.round(((place - shufflePositionAt(M.lockSec - VORTEX.flattenSec / 2)) * STEP) / TAU),
-      ahead: Math.round((spiralAngle(arm, rank, M.totalSec) - place * STEP) / TAU),
-      rolls: Math.round((spiralAngle(arm, rank, M.lockSec) - wallAngle) / TAU),
-      axis: [flat * Math.cos(turn), flat * Math.sin(turn), z * 0.4],
-      flips: random() < 0.25 ? (random() < 0.5 ? -1 : 1) : 0,
-      wobble: 0.1 + 0.25 * random(),
-      phase: random() * TAU,
-      lift: random() * 2 - 1,
-      flyby: k % flyEvery === flyEvery - 1 ? mix(1.9, 3, random()) : null,
+      out: c.out,
+      wallRadius: c.radius,
+      wallAngle: c.angle,
+      wallSize: c.size,
+      roundRadius: c.round,
+      turned,
+      halves: Math.round((c.angle - opening) / Math.PI),
+      rolls: Math.round(turned[SAMPLES]! / TAU),
     };
-  }
+  });
   return { covers, centre: (middle.y - bandMiddle) / AXIS_SCALE };
 }
 
-/** How far ahead of the spiral's angle a wall cell's is: it turns the spiral's way (down) to meet it, a little back at most. */
-function waitFor(cell: number, spiral: number): number {
-  const wait = (((cell - spiral) % TAU) + TAU) % TAU;
-  return wait > TAU * 0.8 ? wait - TAU : wait;
+/** How far the flow has turned `cover` at `t` (radians), from the pull to the lock. */
+function turnedAt({ turned }: Cover, t: number): number {
+  const at = Math.min(SAMPLES, Math.max(0, (t - M.pullSec) / SAMPLE_SEC));
+  const i = Math.min(SAMPLES - 1, Math.floor(at));
+  return mix(turned[i]!, turned[i + 1]!, at - i);
+}
+
+/** Where cover `index` is on the disc at `t`, up to the lock: its angle, always turning the same way, and its distance
+ * from the middle, which only shrinks until the ring starts to form. */
+export function flowAt({ covers }: VortexLayout, index: number, t: number): { angle: number; radius: number } {
+  const c = covers[index]!;
+  return { angle: c.wallAngle - turnedAt(c, t), radius: radiusAt(c.wallRadius, c.roundRadius, t) };
 }
 
 export const newPose = (): Pose => ({ matrix: new Float64Array(16), shade: 0, opacity: 0, visible: false });
 
 /** Cover `index` (the drum's card) at `t` seconds into the Shuffle, written into `out`. */
-export function vortexPose({ covers, centre }: VortexLayout, index: number, t: number, out: Pose): Pose {
+export function vortexPose(layout: VortexLayout, index: number, t: number, out: Pose): Pose {
+  const { covers, centre } = layout;
   const c = covers[index]!;
   const position = shufflePositionAt(t);
   const locked = t >= M.lockSec;
@@ -190,52 +237,41 @@ export function vortexPose({ covers, centre }: VortexLayout, index: number, t: n
   const count = covers.length;
   const reach = Math.min(DRUM_LOOK.reach, (count - 1) / 2);
   const offset = c.place - position - (locked ? count * Math.round((c.place - position) / count) : 0);
-  const ringAngle = offset * STEP;
 
-  // How far each move is: up on the wall, into the spiral, into the ring.
-  const rise = span(t, (M.upSec - VORTEX.riseSec) * c.rank, VORTEX.riseSec);
-  const pull = smooth(span(t, c.leaves, VORTEX.pullSec));
-  const tight = tightAt(t);
-  const flatten = smoother(span(t, M.lockSec - VORTEX.flattenSec, VORTEX.flattenSec));
-  const loose = 1 - flatten;
-
-  // On the disc: from its cell of the wall, round the spiral, onto the ring.
+  // How far each move is: up on the wall, down the drain, the disc over, this cover into the ring.
+  const rise = span(t, (M.upSec - VORTEX.riseSec) * c.out, VORTEX.riseSec);
   const up = outBack(rise);
-  const wall = c.wallRadius * mix(0.1, 1, up) * (1 + VORTEX.swell * hump(t, M.upSec - 0.05, 0.6));
-  const { wide, tight: core } = VORTEX;
-  const spiral = mix(mix(wide.inner, core.inner, tight), mix(wide.outer, core.outer, tight), c.rank ** 1.2);
+  const drawn = drawnAt(t);
+  const over = ringAt(1, t);
+  const inRing = ringAt(c.out, t);
+  const loose = 1 - inRing;
+
+  // On the disc: up onto its cell of the wall, round and in with the flow, out onto the ring.
+  const flow = flowAt(layout, index, t);
+  const angle = locked ? offset * STEP : flow.angle;
   const inside = Math.max(0, Math.abs(offset) - DRUM_LOOK.reach) * VORTEX.coil;
   const ring = (RADIUS - inside) * (1 + VORTEX.overshoot * hump(t, M.lockSec - 0.4, 0.4));
-  const radius = mix(mix(wall, spiral, pull), ring, flatten);
-  const swirlAngle = mix(c.wallAngle, spiralAngle(c.arm, c.rank, t), pull);
-  const angle = mix(swirlAngle, ringAngle + c.ahead * TAU, flatten);
+  const radius = mix(flow.radius * mix(0.1, 1, up), ring, inRing);
+  // Off it: up from the deep, then down the funnel.
+  const height = -VORTEX.riseDepth * (1 - rise) ** 3 - VORTEX.sink * drawn * (1 - c.out) ** 1.4 * loose;
 
-  // Off the disc: up from the deep, the whirlpool's throat, its own lift, a sweep by the camera.
-  const throat = -mix(wide.sink, core.sink, tight) * (1 - c.rank) ** 1.5 * pull;
-  const flyby = c.flyby === null ? 0 : VORTEX.flybyReach * hump(t, c.flyby - 0.5, 1);
-  const height = -VORTEX.riseDepth * (1 - rise) ** 3 + (throat + c.lift * 60 * pull + flyby) * loose;
-
-  // The disc: facing the room, leaning back as it swirls, then over until its axis is the drum's.
-  const lean = mix(mix(90, VORTEX.lean, smooth(span(t, M.pullSec, 1.4))), 0, flatten) * RAD;
+  // The disc: facing the room, leaning back as it sinks, then over until its axis is the drum's.
+  const lean = mix(mix(90, VORTEX.lean, drawn), 0, over) * RAD;
   const cosLean = Math.cos(lean);
   const sinLean = Math.sin(lean);
   const front = radius * Math.cos(angle);
   const x = radius * Math.sin(angle);
-  const y = centre * loose + front * sinLean - height * cosLean;
+  const y = centre * (1 - over) + front * sinLean - height * cosLean;
   const z = front * cosLean + height * sinLean;
 
-  // Turned: on the ring facing out of it; before, lying on the whirlpool's slope and turning with it, some flipping.
+  // Turned: before the ring, turning with the flow and leaning into the funnel; on it, facing out.
   const m = out.matrix;
-  const size = mix(mix(c.wallSize * mix(0.3, 1, up), VORTEX.size, pull), 1, flatten);
-  const facing = ringAngle - c.laps * TAU;
-  turned(m, facing * flatten, lean * flatten + VORTEX.lies * (lean - 90 * RAD) * loose);
-  const swirled = mix(swirlAngle - c.wallAngle, c.rolls * TAU, flatten);
-  const tumble = c.flips * TAU * smooth(span(t, c.leaves, M.lockSec - 0.35 - c.leaves)) + c.wobble * Math.sin(c.phase + 5 * t) * pull * loose;
+  const size = mix(mix(c.wallSize * mix(0.3, 1, up), VORTEX.size, drawn), 1, inRing);
+  setTurn(m, locked ? angle : (angle - c.halves * Math.PI) * inRing, lean * inRing);
   if (loose > 0) {
-    spin(m, FACE, -swirled - 0.9 * (1 - up) * Math.sign(c.lift));
-    const slope = mix(wide.slope, core.slope, tight) * RAD * pull * loose;
-    if (slope !== 0) spin(m, [Math.cos(c.wallAngle), -Math.sin(c.wallAngle), 0], slope);
-    if (tumble !== 0) spin(m, c.axis, tumble);
+    const rolled = mix(c.wallAngle - flow.angle, c.rolls * TAU, inRing);
+    spin(m, FACE, rolled - 0.6 * (1 - up));
+    spin(m, [Math.cos(c.wallAngle), -Math.sin(c.wallAngle), 0], VORTEX.slope * RAD * drawn * (1 - c.out * 0.5) * loose);
   }
   // A cover's back never shows: past edge-on it turns its face to the room, at the very moment it is a line.
   const faces = m[8]! * -x + m[9]! * -y + m[10]! * (CAMERA + RADIUS - z) > 0;
@@ -247,9 +283,8 @@ export function vortexPose({ covers, centre }: VortexLayout, index: number, t: n
   m[14] = z;
   m[15] = 1;
 
-  // Dark as it goes deep in the swirl; on the ring, the drum's own shade by how far round it is.
-  const round = Math.abs(ringAngle - Math.round(ringAngle / TAU) * TAU) / STEP;
-  out.shade = mix(clamp01((-z - 100) / 2600) * 0.85 * pull, shadeAt(round), flatten);
+  // Dark as it goes down the drain; on the ring, the drum's own shade by how far round it is.
+  out.shade = mix(clamp01((-z - 100) / 2600) * 0.85 * drawn, shadeAt(Math.abs(nearest(angle)) / STEP), inRing);
   out.opacity = clamp01(rise * 5);
   out.visible = locked ? faces && offset > -reach && offset <= reach : rise > 0;
   return out;
@@ -264,7 +299,7 @@ export function calmPose({ covers, centre }: VortexLayout, index: number, t: num
   const ring = t >= CALM.swapSec;
   const angle = ring ? c.place * STEP : 0;
   const m = out.matrix;
-  turned(m, angle, 0);
+  setTurn(m, angle, 0);
   const size = ring ? 1 : c.wallSize;
   for (let i = 0; i < 11; i++) m[i]! *= size;
   m[12] = ring ? RADIUS * Math.sin(angle) : c.wallRadius * Math.sin(c.wallAngle);
@@ -296,7 +331,7 @@ const LOCK = { slamSec: 0.16, from: 1.45, squash: 0.035, reboundSec: 0.18 };
 const FACE = [0, 0, 1] as const;
 
 /** `m`'s turn: `yaw` round the drum's axis, on a disc leaning `lean` towards the room. */
-function turned(m: Float64Array, yaw: number, lean: number): void {
+function setTurn(m: Float64Array, yaw: number, lean: number): void {
   const [cy, sy, cl, sl] = [Math.cos(yaw), Math.sin(yaw), Math.cos(lean), Math.sin(lean)];
   m[0] = cy;
   m[1] = -sy * sl;

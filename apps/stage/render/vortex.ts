@@ -97,7 +97,7 @@ export class ShuffleVortex {
     const { top, height: band } = STAGE.drumBand;
     // The still version's «Barrejant…» sits under the wall, which leaves it its strip.
     const area = { x: margin, y: margin, width: width - 2 * margin, height: height - 2 * margin - (calm ? captionRoom : 0) };
-    return vortexLayout(shuffle.covers.length, this.box, area, top + band / 2, Math.round(shuffle.startAtMs));
+    return vortexLayout(shuffle.covers.length, this.box, area, top + band / 2);
   }
 
   /** The drum's floor, window and pointer: they come with the ring, and the pointer kicks as its last cards pass. */

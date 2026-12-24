@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt, shuffleTicks } from '../../../../../packages/rules/shuffle-motion.ts';
 import { cardsInView, shadeAt } from '../../../../stage/model/drum-look.ts';
 import { gridShape, gridTiles, shufflePhaseAt, shuffleSecAt } from '../../../../stage/model/shuffle.ts';
-import { calmPose, lockAt, newPose, vortexLayout, vortexPose, type Pose } from '../../../../stage/model/vortex.ts';
+import { VORTEX, calmPose, flowAt, lockAt, newPose, vortexLayout, vortexPose, type Pose } from '../../../../stage/model/vortex.ts';
 
 const AREA = { x: 40, y: 40, width: 1360, height: 1000 };
-const layoutOf = (count: number, seed = 5) => vortexLayout(count, { width: 1440, height: 1080 }, AREA, 352, seed);
+const layoutOf = (count: number, width = 1440) => vortexLayout(count, { width, height: 1080 }, { ...AREA, width: width - 80 }, 352);
 
 /** Where the drum has a card `offset` cards from its window (drum-look.ts cardTransform: rotateY, then out to the rim). */
 function onDrum(offset: number): number[] {
@@ -90,14 +90,39 @@ test('the ring locks with no jump, and no cover jumps on the way (at 60 frames a
   }
 });
 
-test('nothing passes the camera, and a cover always shows its face', () => {
+test('one flow: every cover turns the same way and only inwards, those as far out as fast, the closer the faster', () => {
+  const STEP = 1 / 60;
+  for (const width of [1440, 1920]) {
+    const layout = layoutOf(70, width);
+    const flow = (t: number) => layout.covers.map((c, i) => ({ out: c.out, ...flowAt(layout, i, t) }));
+    let before = flow(M.pullSec);
+    for (let t = M.pullSec + STEP; t < M.lockSec; t += STEP) {
+      const now = flow(t);
+      const speeds = now.map((c, i) => ({ ...c, speed: (before[i]!.angle - c.angle) / STEP }));
+      now.forEach((c, i) => assert.ok(c.radius <= before[i]!.radius + 1e-9, `${width}: cover ${i} goes out at ${t.toFixed(2)} s`));
+      for (const { speed } of speeds) assert.ok(speed > 0, `${width}: a cover turns back at ${t.toFixed(2)} s`);
+      // Before the ring takes over their turn, and once the wall is round, where a ring of it is as far out all along.
+      if (t > M.pullSec + VORTEX.roundSec && t < M.lockSec - VORTEX.flattenSec / 2) {
+        for (const a of speeds) {
+          for (const b of speeds) {
+            if (Math.abs(a.radius - b.radius) < 15) assert.ok(a.speed / b.speed < 1.25, `${width}: ${a.speed} beside ${b.speed} at ${t.toFixed(2)} s`);
+            if (a.radius < b.radius - 200 && t < M.lockSec - VORTEX.flattenSec) assert.ok(a.speed > b.speed, `${width}: the closer the faster, at ${t.toFixed(2)} s`);
+          }
+        }
+      }
+      before = now;
+    }
+  }
+});
+
+test('no cover comes nearer than the drum, and a cover always shows its face', () => {
   const layout = layoutOf(70);
   const pose = newPose();
   for (let t = 0; t < M.totalSec; t += 0.02) {
     for (let i = 0; i < 70; i++) {
       const { matrix: m, visible } = vortexPose(layout, i, t, pose);
       if (!visible) continue;
-      assert.ok(m[14]! < 2880 - 700, `cover ${i} ${m[14]} at ${t}`);
+      assert.ok(m[14]! < 980 * 1.06, `cover ${i} ${m[14]} at ${t}`);
       assert.ok(m[8]! * -m[12]! + m[9]! * -m[13]! + m[10]! * (2880 - m[14]!) >= -1e-6);
     }
   }
