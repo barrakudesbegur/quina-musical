@@ -22,7 +22,15 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (23 Dec, evening): the hook editor, the new transitions and 135 drafted hooks are live in Mac app 0.1.71
+## Now (25 Dec, 7:30 am on the Mac): the audio and motion batch is live in Mac app 0.1.74
+
+- **Live:** Worker `eb7162af` and Mac app 0.1.74 from `production-9f144e4aa014` (D674–D680, #63). The intro music is in R2. Rollback of the Worker: `npx wrangler rollback be7d3c06-1b7f-441a-8895-f4b85071942f`.
+- **The laptops:** «Cerca actualitzacions…» to 0.1.74, then «Comprova-ho tot» and «Baixa els fitxers» if it asks. The cloud still holds the test Game of 24 December, stopped in Quina 3, so phones say «Sense connexió»: a «Partida nova» clears it.
+- **Dropped for this year:** a Suspense made of mashups or a roulette of songs, and a party version of the song playing (labs in #60, #61, #68: prototypes, never to merge as they are). Today's Suspense is unchanged; the user finds its sound very bad.
+- **Waiting for the user:** the intro songs of rounds 2 to 12 (Parasail for now), and their pass over the 135 songs' hooks.
+- **Never tried:** a real iPhone or a cheap Android with the new animations, the night's projector and sound system.
+
+## Before (23 Dec, evening): the hook editor, the new transitions and 135 drafted hooks are live in Mac app 0.1.71
 
 - **Resume hooks, transitions and listening from [issue #40](https://github.com/barrakudesbegur/quina-musical/issues/40):** state, commands, traps, how each transition type scores, open items, and how to work with Astra.
 - **Live:** Worker `526832ca` from `production-8253605cc35b`, Mac app 0.1.71, and the media in R2 (D665–D670). Rollback of the Worker: `npx wrangler rollback 97daeb35-205f-428c-9cee-df21ccd68f18`.
