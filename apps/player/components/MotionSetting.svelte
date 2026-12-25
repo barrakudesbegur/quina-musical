@@ -7,7 +7,7 @@
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
 
-  let { level, ask, auto = false, onchange }: { level: MotionChoice; ask: MotionAsk | null; /** The app stepped down by itself (logic/pace.ts). */ auto?: boolean; onchange: (motion: MotionChoice) => void } = $props();
+  let { level, ask, onchange }: { level: MotionChoice; ask: MotionAsk | null; onchange: (motion: MotionChoice) => void } = $props();
   const uid = $props.id();
   const options = MOTION_CHOICES.map((id) => ({ id, label: S.motionChoice[id] }));
 </script>
@@ -20,6 +20,5 @@
     <span class="menu__why">{S.motionAsked[ask]}</span>
   {:else}
     <div class="menu__motion"><SegmentedControl {options} value={level} labelledby="{uid}-label" size="s" {onchange} /></div>
-    {#if auto}<span class="menu__why" data-testid="motion-auto">{S.motionAuto}</span>{/if}
   {/if}
 </li>

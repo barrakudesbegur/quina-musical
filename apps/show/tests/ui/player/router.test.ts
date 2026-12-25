@@ -133,7 +133,7 @@ test('the app settles on this year’s home before it reads the cards, the root 
 });
 
 test('review hints: the home screen\'s view, a drawer to open and demo cards', () => {
-  const none = { view: null, open: null, tab: null, cards: null, install: null, mask: null, bpm: null, teach: null, prices: null, avisos: null, pace: false };
+  const none = { view: null, open: null, tab: null, cards: null, install: null, mask: null, bpm: null, teach: null, prices: null, avisos: null };
   assert.deepEqual(devHints('?open=pad&cards=123,57'), { ...none, open: 'pad', cards: [123, 57] });
   assert.deepEqual(devHints('?open=horari'), { ...none, open: 'horari' });
   assert.deepEqual(devHints('?open=info&tab=horari'), { ...none, open: 'info', tab: 'horari' });

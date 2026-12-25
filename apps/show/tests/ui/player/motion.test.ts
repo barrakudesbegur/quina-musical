@@ -10,16 +10,11 @@ import { motionInUse } from '../../../../player/logic/motion.ts';
 import { emptyData, readData, setMotion } from '../../../../player/logic/storage.ts';
 
 test("all moves until the player picks; the phone's own request always wins, and the pick is back after it", () => {
-  const none = { ask: null, picked: null, auto: null };
+  const none = { ask: null, picked: null };
   assert.deepEqual(motionInUse(none), { level: 'all', why: 'default' });
   assert.deepEqual(motionInUse({ ...none, picked: 'few' }), { level: 'few', why: 'pick' });
   assert.deepEqual(motionInUse({ ...none, ask: 'reducedMotion', picked: 'all' }), { level: 'none', why: 'phone' });
-  assert.deepEqual(motionInUse({ ask: 'dataSaver', picked: 'few', auto: 'few' }), { level: 'none', why: 'phone' });
-});
-
-test("the app's own step down holds only until the player picks, «Totes» by hand included", () => {
-  assert.deepEqual(motionInUse({ ask: null, picked: null, auto: 'few' }), { level: 'few', why: 'auto' });
-  assert.deepEqual(motionInUse({ ask: null, picked: 'all', auto: 'few' }), { level: 'all', why: 'pick' });
+  assert.deepEqual(motionInUse({ ask: 'dataSaver', picked: 'few' }), { level: 'none', why: 'phone' });
 });
 
 test('the pick is kept on the phone; older data and junk have none', () => {

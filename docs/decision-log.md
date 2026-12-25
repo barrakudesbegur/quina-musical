@@ -3848,7 +3848,7 @@ The user: "in player app, what do you think in settings to have an option to red
 - **The marks dance** in a hot round: another move every four beats, not while your own song plays.
 By: the user, 25 Dec; the split is Claude's. Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md, principle 8; apps/player/calm.css.
 
-### D680 · The phone page rests when it can, and steps down on a phone that can't keep up · 2026-12-25 · Active
+### D680 · The phone page rests when it can, and steps down on a phone that can't keep up · 2026-12-25 · Active; the step down undone by D682
 
 The user: "i want perfectly smooth framerate in any phone. and also not much battery usage".
 - **A loop moves only transform or opacity, and rests when it can.** Three loops had the page restyled 60 times a second for as long as they showed (the dashes round the song playing now, the Break's ring, the hint's arrow). At 4x CPU slowdown the main thread went from 440–527 ms a second to 13–17 while your song plays.
@@ -3865,3 +3865,8 @@ The user, after a full test night that ended 19 minutes late: "this is a problem
 - **What it wins:** about 2 minutes in the songs and up to 4 in the Descans. A copy of the test night ends 9 minutes late, not 14.
 - **Tried and left out:** Auto hurrying earlier, with some minutes in hand, or aiming at 9:50 pm. On a bad night it wins 0 to 4 minutes, since what it lacks is room, not time to react, and a calm night would end at 9:50.
 By: the user, 25 Dec; the numbers are Claude's, from whole simulated nights (three seeds each). Amends: Q35 (D471), D638, D639 (the Descans), D672. Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift; apps/show/engine/src/plan/night.ts; apps/show/tests/night.test.ts; night-runbook.md.
+
+### D682 · «Totes» on every phone: the app never turns the animations down by itself · 2026-12-25 · Active
+
+The user, during a test with people: "animations should be at "Totes" by default, also release that asap". «Totes» was the default, but a slow phone, or one in low power mode, went down to «Poques» by itself (D680). That is gone. A phone that asks for less itself (reduced motion, Data Saver) still gets it, and a pick in Ajustos still wins.
+By: the user, 25 Dec. Amends: D680. Lives in: apps/player/logic/motion.ts; packages/ui/ANIMATIONS.md, principle 8.

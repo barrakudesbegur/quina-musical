@@ -13,15 +13,15 @@ export type MotionAsk = 'reducedMotion' | 'dataSaver';
 
 export const isMotionChoice = (v: unknown): v is MotionChoice => MOTION_CHOICES.includes(v as MotionChoice);
 
-/** The level in use and who decided it: the phone's own request, the player's pick, the app itself, or nobody (all moves). */
+/** The level in use and who decided it: the phone's own request, the player's pick, or nobody (all moves). */
 export interface MotionInUse {
   readonly level: MotionChoice;
-  readonly why: 'phone' | 'pick' | 'auto' | 'default';
+  readonly why: 'phone' | 'pick' | 'default';
 }
 
-/** The one place that decides it. `picked` is null until the player picks by hand; `auto` is the app's own step down, which never touches a pick. */
-export function motionInUse({ ask, picked, auto }: { ask: MotionAsk | null; picked: MotionChoice | null; auto: MotionChoice | null }): MotionInUse {
+/** The one place that decides it. `picked` is null until the player picks by hand: everything moves, on any phone (D682). */
+export function motionInUse({ ask, picked }: { ask: MotionAsk | null; picked: MotionChoice | null }): MotionInUse {
   if (ask !== null) return { level: 'none', why: 'phone' };
   if (picked !== null) return { level: picked, why: 'pick' };
-  return auto !== null ? { level: auto, why: 'auto' } : { level: 'all', why: 'default' };
+  return { level: 'all', why: 'default' };
 }

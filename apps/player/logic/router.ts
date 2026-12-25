@@ -190,9 +190,6 @@ export interface DevHints {
   /** `&avisos=switch|on|install|blocked`: what Ajustos › Notificacions offers, whatever the browser says (main.ts honours it
    *  only in development and demos, with a stand-in browser: device/song-push-demo.ts). */
   avisos: DemoAvisos | null;
-  /** `&pace=on`: a demo steps down to «Poques» too when the phone can't keep up (device/pace.ts); without it a demo always
-   *  shows all its motion. */
-  pace: boolean;
 }
 
 /** The review link's Avisos: the switch off or on, an iPhone's Safari tab, notifications denied. */
@@ -220,6 +217,5 @@ export function devHints(search: string): DevHints {
     tab: isOpenable(open) ? params.get('tab') : null,
     cards: cards === null ? null : cards.split(/\D+/).map(cardId).filter((id): id is number => id !== null),
     prices: params.get('prices'),
-    pace: params.get('pace') === 'on',
   };
 }
