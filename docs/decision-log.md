@@ -3828,3 +3828,12 @@ The user, on an iPhone: "many songs in the drum show the placeholder, they shold
 - One 28 KB image with every cover comes with the page, and each cover shows its square of it until its own file is here. The drum asks only for the cover it will rest on and two on each side; the rest trickle in as before, to spare the venue's network.
 - **The switch under the drum** on iPhones, reported with it: the drum's size now reaches Safari (packages/ui, inherit-lint.test.ts keeps the pattern out).
 By: the user, 24 Dec. Lives in: apps/player/README.md; packages/ui/data/cover-index.ts.
+
+### D678 · The screens move with the music, one thing at a time · 2026-12-25 · Active
+
+The user chose from 16 filmed ideas, and on the first: "should not happen always. because if we have many animations it may be oberwealming".
+- **The projector while a song plays:** each 4-bar phrase gives the window's beat, the title's wave, the drum's dance (hot rounds only, another move each bar) or rest, by the Heat, never two together besides the bulbs. Still for 4 s after a landing, before a Spin, and under Parlem, Pausa and a Check.
+- **Elsewhere on it:** the intro's stickers land on its music's beats, from the first one; the Quina's letters and logos, the Desgraciat's finalists and the Welcome's name dance.
+- **On the phone:** the small card that holds the song hops; on a whole card the song's cell beats. «LÍNIA!» and «QUINA!» stamp only while the song that completed them plays, then rest.
+- **Not built:** the Break's wave, the drum's steps and wind-up in a Suspense. The landing's knock and the phones' common glow were filmed again and wait for the user.
+By: the user, 25 Dec. Lives in: packages/ui/ANIMATIONS.md; apps/stage/model/song-dance.ts; apps/player/logic/dance.ts.
