@@ -3,7 +3,8 @@
 // next Spin starts, the page scrolls) each piece settles from where it is. The loops are CSS on the phone's pulse: no
 // script runs per frame, and bob.ts stops the ones off the screen or under a drawer.
 import { untrack } from 'svelte';
-import { DANCE, danceStart, type DanceCue } from '../logic/dance.ts';
+import { DANCE, danceStart, moveEnd, sameMoves, type DanceCue } from '../logic/dance.ts';
+import type { PulseCss } from '../../../packages/rules/beat-glide.ts';
 
 /** What moves in each dance, besides the piece that carries `data-dance`. */
 const PARTS = '[data-dance], [data-dance="shout"] .card-tile__word';
@@ -81,3 +82,38 @@ export class Dancer {
 
 /** Its loop runs: not under reduced motion, off the screen or under a drawer. */
 const dancing = (el: Element, pseudo?: string): boolean => getComputedStyle(el, pseudo).animationName !== 'none';
+
+/**
+ * `marks-dance`: the marks' moves come and go where one move ends and the next begins, the moment every mark is only in its
+ * sway, so nothing jumps. A new song's moves wait for the old ones to end so too, on the old song's beat.
+ */
+export class MarkMoves {
+  /** The moves' loop on the page now, or null: the marks only sway. */
+  loop = $state.raw<PulseCss | null>(null);
+  private wanted: PulseCss | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The moves the song asks for (null: none). While the pulse glides they change many times a second, and wait. */
+  follow(next: PulseCss | null): void {
+    if (sameMoves(next, this.wanted)) return;
+    this.wanted = next;
+    this.schedule();
+  }
+
+  stop(): void {
+    clearTimeout(this.timer);
+    this.wanted = null;
+    this.loop = null;
+  }
+
+  private schedule(): void {
+    clearTimeout(this.timer);
+    const shown = untrack(() => this.loop);
+    if (sameMoves(shown, this.wanted)) return;
+    const now = performance.now();
+    this.timer = setTimeout(() => {
+      this.loop = shown ? null : this.wanted;
+      this.schedule();
+    }, moveEnd((shown ?? this.wanted)!, now + DANCE.slackMs) - now);
+  }
+}

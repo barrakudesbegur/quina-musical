@@ -33,7 +33,7 @@
 
   type Transition = { finished: Promise<void> };
   const startViewTransition = (update: () => Promise<void>): Transition | null => {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || dialog?.closest("[data-motion='reduced']") != null;
     return 'startViewTransition' in document && !reduced ? document.startViewTransition(update) : null;
   };
 

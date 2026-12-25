@@ -6,7 +6,7 @@
   // The Ajustos drawer (D87; it was "Menú"; the J2 look, board Mobil-B-J2): the player's cards as plain rows, each
   // with its grip to reorder it (ANIMATIONS.md `card-reorder`; the home screen shows them in this order), its icon,
   // name and number, and its edit and remove buttons; "Afegir cartró"; the settings panel (the Sons switch,
-  // ANIMATIONS.md `switch-toggle`; last year's card); "Esborrar les dades d'aquest mòbil". First among the settings,
+  // ANIMATIONS.md `switch-toggle`; how much moves, MotionSetting; last year's card); "Esborrar les dades d'aquest mòbil". First among the settings,
   // installing the app (D221; ANIMATIONS.md `install-row`): Chrome's own dialog where it holds a prompt, the steps'
   // drawer on an iPhone, «App instal·lada» once installed, and no row where the browser can't install it. Then, while this
   // Game orders from the bar, «La teva taula» (D406; ordering/components/TableRow.svelte), which opens the table picker.
@@ -21,6 +21,7 @@
   import Switch from '../../../packages/ui/components/Switch.svelte';
   import TableRow from '../ordering/components/TableRow.svelte';
   import { OrderPush, pushFor } from '../ordering/push.svelte.ts';
+  import MotionSetting from './MotionSetting.svelte';
   import NoticesSettings from './NoticesSettings.svelte';
   import { fade } from 'svelte/transition';
   import './install.css';
@@ -139,6 +140,7 @@
       <!-- The whole row is the switch (B1 `row`); it plays its own sound (PlayerApp.toggleSounds). -->
       <Switch icon={app.soundsOn ? 'speaker-loud' : 'speaker-mute'} label={S.soundsLabel} checked={app.soundsOn} sound={null} class="menu__switch" data-anim="switch-toggle" onchange={() => app.toggleSounds()} />
     </li>
+    <MotionSetting level={app.motion} ask={app.motionAsk} onchange={(motion) => app.setMotion(motion)} />
     <li class="menu__row">
       <button type="button" class="menu__row-button" aria-haspopup="dialog" onclick={() => app.open({ kind: 'anyPassat' })}>
         <Icon name="clockBack" />

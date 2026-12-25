@@ -37,6 +37,7 @@ import {
   renumberCard,
   setAraView,
   setIdentity,
+  setMotion,
   setSounds,
   destinationOf,
   setDestination,
@@ -49,6 +50,7 @@ import {
   type StorageLike,
 } from './logic/storage.ts';
 import { printedQrOf, qrOpenedReport, type PrintedQrOpen } from './logic/qr-opened.ts';
+import { motionLevel, type MotionAsk, type MotionChoice } from './logic/motion.ts';
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf, introLook } from './logic/break.ts';
@@ -174,7 +176,14 @@ export class PlayerApp {
   toast = $state.raw<ToastNote | null>(null);
   /** The card the cards view points at (one just added, or the pad's "Veure'l"): ringed in gold for a moment. */
   highlightCard = $state<number | null>(null);
-  reducedMotion = $state(false);
+  /** What the phone itself asks for (device/screen.ts): less motion, whatever the player picked. */
+  motionAsk = $state<MotionAsk | null>(null);
+  /** How much moves (logic/motion.ts): the player's pick in Ajustos, or none while the phone asks for less. */
+  readonly motion: MotionChoice = $derived.by(() => motionLevel(this.data.motion, this.motionAsk));
+  /** Nothing moves: the still looks. */
+  readonly reducedMotion: boolean = $derived(this.motion === 'none');
+  /** What moves for atmosphere runs too: the loops calm.css stops, and the parts that run from code. */
+  readonly atmosphere: boolean = $derived(this.motion === 'all');
   /** A demo's beat (`&bpm=`, development and demos only: main.ts), while the feed sends none (`mark-bob`). */
   demoBpm = $state<number | null>(null);
   hidden = $state(false);
@@ -865,8 +874,9 @@ export class PlayerApp {
     this.legacy = null;
   }
 
-  setReducedMotion(reduced: boolean): void {
-    this.reducedMotion = reduced;
+  /** Ajustos › «Animacions». */
+  setMotion(motion: MotionChoice): void {
+    this.saveData(setMotion(this.data, motion), false);
   }
 
   // ---- internals ----------------------------------------------------------------------------------------
