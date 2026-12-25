@@ -3847,3 +3847,11 @@ The user: "in player app, what do you think in settings to have an option to red
 - The phone's own request (reduced motion, Data Saver) wins, and Ajustos says so.
 - **The marks dance** in a hot round: another move every four beats, not while your own song plays.
 By: the user, 25 Dec; the split is Claude's. Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md, principle 8; apps/player/calm.css.
+
+### D680 · The phone page rests when it can, and steps down on a phone that can't keep up · 2026-12-25 · Active
+
+The user: "i want perfectly smooth framerate in any phone. and also not much battery usage".
+- **A loop moves only transform or opacity, and rests when it can.** Three loops had the page restyled 60 times a second for as long as they showed (the dashes round the song playing now, the Break's ring, the hint's arrow). At 4x CPU slowdown the main thread went from 440–527 ms a second to 13–17 while your song plays.
+- **«Poques» by itself, for the visit,** when a phone keeps missing frames or is held at 30 a second (low power mode). A pick by hand always wins, and Ajustos says why.
+- **Known limits,** never measured on a real phone: at 6x slowdown in «Poques» a Spin still loses about 9 % of its frames, and opening a card or a drawer takes one 80–90 ms task at 4x.
+By: the user, 25 Dec. Lives in: packages/ui/ANIMATIONS.md, principle 9; apps/player/README.md; tools/e2e/phone-rest.spec.ts; tools/e2e/perf/phone.ts.
