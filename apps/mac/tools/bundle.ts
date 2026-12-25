@@ -48,15 +48,18 @@ export interface BuildOptions {
   identity: string;
   /** The release workflow's build (D379): the person's variant, an identity named, a clean checkout, not opened. */
   release: boolean;
+  /** Signed with Apple's timestamp, which notarization wants; off for a hotfix, which may be made with no internet. */
+  timestamp: boolean;
 }
 
-/** `[--variant app|verify] [--dest <dir>] [--identity <name>] [--release]`; a local app build is Dev in
+/** `[--variant app|verify] [--dest <dir>] [--identity <name>] [--release] [--no-timestamp]`; a local app build is Dev in
  * ~/Applications, signed ad hoc. */
 export function parseArgs(args: string[], homedir: string): BuildOptions {
   let variant = VARIANTS.app;
   let dest = path.join(homedir, 'Applications');
   let identity: string | null = null;
   let release = false;
+  let timestamp = true;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? '';
     const value = args[i + 1];
@@ -71,6 +74,8 @@ export function parseArgs(args: string[], homedir: string): BuildOptions {
       i++;
     } else if (a === '--release') {
       release = true;
+    } else if (a === '--no-timestamp') {
+      timestamp = false;
     } else {
       throw new Error(`unknown argument ${a}${value && a.startsWith('--') ? ` ${value}` : ''} (use --variant app|verify, --dest <dir>, --identity <name>, --release)`);
     }
@@ -78,7 +83,7 @@ export function parseArgs(args: string[], homedir: string): BuildOptions {
   if (release && identity === null) throw new Error('--release needs --identity (the Developer ID Application certificate, or - for ad hoc)');
   if (release && variant !== VARIANTS.app) throw new Error('--release builds the person’s app only (not --variant verify)');
   if (!release && variant === VARIANTS.app) variant = VARIANTS.dev;
-  return { variant, dest, identity: identity ?? '-', release };
+  return { variant, dest, identity: identity ?? '-', release, timestamp };
 }
 
 /** Never under /private/tmp or /tmp: macOS refuses notifications to an app there (mac-app-form.md). */

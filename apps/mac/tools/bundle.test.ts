@@ -24,7 +24,7 @@ const plistJson = (plist: string): Record<string, unknown> => {
 };
 
 test('the development app goes to ~/Applications; verify runs name their own folder and variant', () => {
-  assert.deepEqual(parseArgs([], '/Users/x'), { variant: VARIANTS.dev, dest: '/Users/x/Applications', identity: '-', release: false });
+  assert.deepEqual(parseArgs([], '/Users/x'), { variant: VARIANTS.dev, dest: '/Users/x/Applications', identity: '-', release: false, timestamp: true });
   const v = parseArgs(['--variant', 'verify', '--dest', '/Users/x/Library/Caches/Quina-verify/app'], '/Users/x');
   assert.equal(v.variant.bundleId, 'org.barrakudesbegur.quina-musical.verify');
   assert.equal(v.variant.home, 'Quina-verify');
@@ -49,7 +49,7 @@ test('only releases get the production name, icon, identity and data directory',
 
 test('--release (the release workflow, D379): an identity named, the person’s variant only', () => {
   const r = parseArgs(['--release', '--identity', 'Developer ID Application: Example (TEAM123456)', '--dest', '/Users/runner/work/_temp/app'], '/Users/x');
-  assert.deepEqual(r, { variant: VARIANTS.app, dest: '/Users/runner/work/_temp/app', identity: 'Developer ID Application: Example (TEAM123456)', release: true });
+  assert.deepEqual(r, { variant: VARIANTS.app, dest: '/Users/runner/work/_temp/app', identity: 'Developer ID Application: Example (TEAM123456)', release: true, timestamp: true });
   assert.equal(parseArgs(['--release', '--identity', '-'], '/Users/x').identity, '-', 'ad hoc, for trying the release build locally');
   assert.throws(() => parseArgs(['--release'], '/Users/x'), /--release needs --identity/);
   assert.throws(() => parseArgs(['--release', '--identity', '-', '--variant', 'verify'], '/Users/x'), /person’s app only/);
