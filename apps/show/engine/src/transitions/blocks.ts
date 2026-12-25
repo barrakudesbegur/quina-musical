@@ -1,7 +1,7 @@
 // What a planned transition does, as the labelled blocks of a small video editor: on each song's track what happens to it
 // and the layers the engine adds from it, and beside them the effects. Read from the plan's own events, so a block is
 // always something that sounds, where and for as long as it sounds. Pure.
-import { eventEnd, eventStart, type PlanEvent, type RampEvent, type StemParts, type SynthEvent, type SynthParams } from '../plan/events.ts';
+import { eventEnd, eventStart, type PlanEvent, type RampEvent, type StemParts, type SynthEvent } from '../plan/events.ts';
 import type { Plan } from '../plan/planner.ts';
 
 export interface Block {
@@ -110,8 +110,6 @@ function rampBlock(target: string, from: number, to: number): [Block['track'], s
   }
 }
 
-const HIT_NAMES: Readonly<Record<SynthParams['hits']['sound'], string>> = { crowdClap: 'Claps', stomp: 'Stomps', needle: 'Needle', crash: 'Crash', rumble: 'Drum' };
-
 function synthBlock(e: SynthEvent): Block[] {
   const from = eventStart(e);
   const block = (name: string, to = eventEnd(e)): Block[] => [{ track: 'fx', name, from, to }];
@@ -123,8 +121,6 @@ function synthBlock(e: SynthEvent): Block[] {
     case 'impact': return block('Impact', from + RING_SEC.impact);
     case 'kicks': return e.params.times.map((t) => ({ track: 'fx', name: 'Kicks', from: t, to: t + RING_SEC.kicks }));
     case 'claps': return e.params.times.map((t) => ({ track: 'fx', name: e.params.stomp ? 'Stomps' : 'Claps', from: t, to: t + RING_SEC.claps }));
-    case 'hits': return e.params.times.map((t) => ({ track: 'fx', name: HIT_NAMES[e.params.sound], from: t, to: t + RING_SEC.claps }));
-    case 'vinyl': return block('Vinyl');
   }
 }
 

@@ -18,7 +18,8 @@ import { nodeStretchPool } from '../night/stretch-pool.ts';
 import { WasmBlendRenderer } from '../engine/src/audio/stretch/wasm-renderer.ts';
 import { withInputs } from '../engine/src/audio/plan-inputs.ts';
 import { AudioGraph } from '../engine/src/audio/graph.ts';
-import { drumTickUnder } from '../engine/src/audio/synth/hands.ts';
+import { drumTick } from '../engine/src/audio/synth/clicks.ts';
+import { tickLevel } from '../engine/src/plan/starts.ts';
 import { spinMotion, tickTimes } from '../../../packages/rules/drum-solver.ts';
 import { Deck } from '../engine/src/audio/deck.ts';
 import { CHECK_FAIL_TRACK, HoldMusic } from '../engine/src/audio/holdmusic.ts';
@@ -171,7 +172,7 @@ export class OfflineLab {
     for (const { t, speed } of tickTimes(spin)) {
       if (t - last < 0.022) continue; // as drum-motion.ts ticksDue
       last = t;
-      drumTickUnder(graph, RECIPES[plan.recipe].start, plan.spinStart + t, speed);
+      drumTick(ctx, graph.drumBus, plan.spinStart + t, speed, tickLevel(plan.recipe));
     }
     const press = () => startTransition({ ...core, ctx, graph, holdMusic, winningLoop, rt: { ...core.rt, current: null } } as unknown as EngineCore, {
       type: 'startTransition', plan: { ...plan, seed, reqId: null, targetPos: 1 }, fromHoldMusic: from !== 'silence',

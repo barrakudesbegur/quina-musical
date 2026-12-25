@@ -7,7 +7,7 @@ import { checkStemsMeta, stemWindowFor } from '../analysis.ts';
 import type { Analysis, Hook, StemsMeta } from '../analysis.ts';
 import { STEMS } from '../config.ts';
 import { bufferFrames, readFrames } from '../frames.ts';
-import { breathsBefore } from './breaths.ts';
+import { breathsBefore, type Breath } from './breaths.ts';
 import { decodeWindow } from './flac-window.ts';
 import { LANE_PARTS } from '../plan/events.ts';
 import { LANDING_TAGS } from '../plan/hooks.ts';
@@ -34,7 +34,7 @@ export interface HookStems extends StemSlices {
   /** Its drums play in the bars after the hook and are decoded there: they can loop under a build (plan/entrance.ts). */
   groove: boolean;
   /** Seconds before the hook of the singer's breaths a start can open on (audio/breaths.ts). */
-  breaths: readonly number[];
+  breaths: readonly Breath[];
 }
 
 /** One song's stems: `promise` settles once every hook is decoded (or given up on). */
@@ -137,7 +137,7 @@ export class StemStore {
       const groove = Boolean(sliced?.buffers.drums) && loudAfter(meta, hook);
       if (sliced && (parts.length || groove)) {
         const voice = parts.includes('vocals') ? sliced.buffers.vocals : null;
-        const breaths = voice ? breathsBefore(bufferFrames(voice), voice.sampleRate, sliced.startSec, hook.downbeatSec, entry.lines) : [];
+        const breaths = voice ? breathsBefore(bufferFrames(voice), voice.sampleRate, sliced.startSec, hook.downbeatSec, entry.lines, sliced.scale) : [];
         entry.hooks.set(hook.id, { ...sliced, parts, groove, breaths });
       }
     }
@@ -183,7 +183,7 @@ export class StemStore {
   }
 
   // What the planner may use: hook id → { parts, groove, breaths }, only once decoded.
-  summary(songId: number): Record<string, { parts: StemName[]; groove: boolean; breaths: readonly number[] }> | null {
+  summary(songId: number): Record<string, { parts: StemName[]; groove: boolean; breaths: readonly Breath[] }> | null {
     const hooks = this.songs.get(songId)?.hooks;
     if (!hooks?.size) return null;
     return Object.fromEntries([...hooks].map(([id, h]) => [id, { parts: h.parts, groove: h.groove, breaths: h.breaths }]));

@@ -6,8 +6,7 @@
 import { fetchJson, isRecord } from '../audio/loader.ts';
 import { plannerWithInputs } from '../audio/plan-inputs.ts';
 import { drumTick } from '../audio/synth/clicks.ts';
-import { drumTickUnder } from '../audio/synth/hands.ts';
-import { RECIPES } from '../plan/recipes.ts';
+import { tickLevel } from '../plan/starts.ts';
 import { indexPools, playableSongs } from '../analysis.ts';
 import { LocalJournal, chooseResume, journalPrefix, parseJournalLines, storagePrefix, type CloudCopy } from '../journal-store.ts';
 import { Show, type Effect, type ShowOptions } from '../show/show.ts';
@@ -212,11 +211,8 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     if (!show) return;
     const now = ctx.currentTime;
     const testDrum = core.soundCheck?.drum;
-    const start = show.transition ? RECIPES[show.transition.plan.recipe].start : undefined;
-    for (const t of (testDrum?.motion ?? core.drum).ticksDue(now)) {
-      if (testDrum) drumTick(ctx, testDrum.out, t.when, t.speed);
-      else drumTickUnder(core.graph, start, t.when, t.speed);
-    }
+    const level = testDrum || !show.transition ? 1 : tickLevel(show.transition.plan.recipe);
+    for (const t of (testDrum?.motion ?? core.drum).ticksDue(now)) drumTick(ctx, testDrum?.out ?? core.graph.drumBus, t.when, t.speed, level);
     core.drumRoll.tick(now);
     for (const player of allSets(core)) player.tick();
     core.checkPlayer.tick();

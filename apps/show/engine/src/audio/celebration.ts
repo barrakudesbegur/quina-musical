@@ -10,7 +10,8 @@ import { readFrames } from '../frames.ts';
 import { repeatGrid, type OutgoingMusic } from '../interval/plan.ts';
 import type { Handoff } from './interval.ts';
 import { loopPosition } from './holdmusic.ts';
-import { leaveWith, type Leaving } from './leave.ts';
+import { tapeStop } from './leave.ts';
+import type { Leave } from '../plan/starts.ts';
 
 /** The Winning song as the Celebration plays it. Times are the buffer's seconds (its 0 is the song's `originSec`). */
 export interface WinningMusic {
@@ -143,14 +144,13 @@ export class WinningLoop {
     };
   }
 
-  /** A quick start presses over it (audio/leave.ts): it goes at once, with a move. */
-  leave(leaving: Leaving): void {
+  /** A quick start presses over it (audio/leave.ts): it goes at once, on a tape stop. */
+  leave(leaving: Leave): void {
     const voice = this.voice;
     if (!voice || leaving.at <= voice.startAt) return this.stop({ at: leaving.at, fadeSec: leaving.sec }); // not heard yet
     this.voice = null;
     const { ctx } = this.graph;
-    const posSec = loopPosition(voice.offsetSec, leaving.at - voice.startAt, voice.music.loopStartSec, voice.music.loopEndSec);
-    leaveWith(ctx, { source: voice.source, gain: voice.gain.gain, input: voice.gain, posSec }, leaving);
+    tapeStop(ctx, voice.source, voice.gain.gain, leaving);
     setTimeout(() => voice.gain.disconnect(), (leaving.at - ctx.currentTime + leaving.sec) * 1000 + 300);
   }
 
