@@ -18,7 +18,7 @@ const NO_ANSWER_MS = 60_000;
 const REFUSED_MS = 10 * 60_000;
 /** Let's Encrypt gives five certificates a week for the same names, and both laptops ask for the same ones. */
 const ORDER_AGAIN_MS = 6 * 3600_000;
-/** An order that failed used none of them: soon again, then twice as long each time, up to that. */
+/** An order that failed before any was given: soon again, then twice as long each time, up to that. */
 const FAILED_MS = 10 * 60_000;
 const waitAfter = (failed: number): number => (failed ? Math.min(ORDER_AGAIN_MS, FAILED_MS * 2 ** (failed - 1)) : ORDER_AGAIN_MS);
 /** Cloudflare answers with a new record within seconds; Let's Encrypt asks from several places. */
@@ -128,21 +128,26 @@ export class LanHttps {
     write(asked, JSON.stringify({ atMs: this.now(), failed }));
     this.orderAgainMs = this.now() + waitAfter(failed);
     this.say('https: asking Let\'s Encrypt for this laptop\'s certificate');
+    let proof: string | null = null;
     try {
       const pem = await orderCertificate({
         directory: this.o.directory ?? LETS_ENCRYPT, names: [`*.${LAN_DOMAIN}`], fetcher: this.o.fetcher, sleep: this.sleep,
+        // One of the week's from here, even if it's lost on its way or the disk is full.
+        issuing: () => {
+          write(asked, JSON.stringify({ atMs: this.now(), failed: 0 }));
+          this.orderAgainMs = this.now() + ORDER_AGAIN_MS;
+        },
         prove: async (challenge) => {
+          proof = challenge;
           const set = await this.cloud(creds, 'PUT', { challenge });
           if (set.status !== 200) throw new Error(`the cloud didn't set the DNS record (${set.status})`);
           await this.sleep(DNS_SETTLES_MS);
         },
       });
       write(tlsFile(this.dir), pem);
-      write(asked, JSON.stringify({ atMs: this.now(), failed: 0 }));
-      this.orderAgainMs = this.now() + ORDER_AGAIN_MS;
       this.say(`https: this laptop's certificate is good until ${new X509Certificate(pem).validTo}`);
     } finally {
-      await this.cloud(creds, 'DELETE');
+      if (proof) await this.cloud(creds, 'DELETE', { challenge: proof });
     }
   }
 

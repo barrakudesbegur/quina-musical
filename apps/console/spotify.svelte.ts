@@ -1,6 +1,6 @@
 import { queueRows } from './logic/spotify-queue.ts';
 import { LatestEvery } from './logic/volumes.ts';
-import { PROTOCOL_VERSION, newReqId, readSpotifyView, type SpotifyAction, type SpotifyView } from '@quina/protocol';
+import { PROTOCOL_VERSION, newReqId, readSpotifyView, type SpotifyAction, type SpotifyView, plainOrigin } from '@quina/protocol';
 import type { ShowClient } from '../../packages/ui/client/show-client.ts';
 
 // Both placements share a drag. The two levels have independent write queues.
@@ -184,7 +184,8 @@ export class SpotifyConsole {
 
   start(client: ShowClient, viaCloud: boolean) {
     if (viaCloud) return this.watch(client);
-    if (location.protocol !== 'http:') return;
+    // The laptop's own page, at either of its addresses (D684).
+    if (location.protocol !== 'http:' && !plainOrigin(location.href)) return;
     this.token = client.token;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;

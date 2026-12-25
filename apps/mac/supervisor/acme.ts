@@ -10,6 +10,8 @@ export interface CertificateOrder {
   names: string[];
   /** The `_acme-challenge` TXT record set to `value`, and out in the world, when it resolves. */
   prove: (value: string) => Promise<void>;
+  /** From here on a certificate may have been given, whatever happens to it: it counts towards the week's. */
+  issuing?: () => void;
   sleep?: (ms: number) => Promise<void>;
   fetcher?: typeof fetch;
 }
@@ -53,7 +55,7 @@ interface Answer {
 }
 
 /** The private key and the certificate's chain, as one PEM (relay/secure.ts's tls.pem). Throws with why not. */
-export async function orderCertificate({ directory = LETS_ENCRYPT, names, prove, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), fetcher = fetch }: CertificateOrder): Promise<string> {
+export async function orderCertificate({ directory = LETS_ENCRYPT, names, prove, issuing, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), fetcher = fetch }: CertificateOrder): Promise<string> {
   const account = newKey();
   const { crv, kty, x, y } = account.publicKey.export({ format: 'jwk' });
   const jwk = { crv, kty, x, y };
@@ -106,6 +108,7 @@ export async function orderCertificate({ directory = LETS_ENCRYPT, names, prove,
     await settled(url, ['valid']);
   }
   const key = newKey();
+  issuing?.();
   await ask(finalize, { csr: b64(certificateRequest(names, key)) });
   const { certificate } = await settled(order.location as string, ['valid']);
   const chain = (await ask(certificate as string)).text;

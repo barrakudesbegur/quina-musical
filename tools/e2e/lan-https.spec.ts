@@ -17,7 +17,7 @@ async function commandWorks(page: Page): Promise<void> {
   await expect(net).toBeChecked({ checked: !was });
 }
 
-test.setTimeout(120_000);
+test.setTimeout(180_000);
 test('https keeps the screen on, and losing its name never loses the console', async ({ playwright }, info) => {
   const address = await networkAddress();
   test.skip(!hasPreparedRepertoire() || !address, 'Requires the prepared repertoire and a network');
@@ -44,8 +44,11 @@ test('https keeps the screen on, and losing its name never loses the console', a
     await commandWorks(page);
     await expect(page.locator('.screen-on')).toContainText("La pantalla no s'apaga sola.");
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    // Spotify's panel asks the laptop, as on http.
+    const spotify = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/spotify');
     await page.reload();
     await online(page);
+    expect((await (await spotify).response())?.status(), 'the laptop takes it: refused, it would say 403').not.toBe(403);
 
     // The phone loses its data: what's open goes on; then the socket drops, and the name can't be found again.
     hotspot.internet(false);
@@ -53,7 +56,9 @@ test('https keeps the screen on, and losing its name never loses the console', a
     await online(page);
     hotspot.drop();
     const wayBack = page.locator('button.alert-banner[data-state="disconnected"]');
-    await expect(wayBack).toBeVisible();
+    await page.waitForTimeout(10_000);
+    await expect(wayBack, 'a show that starts again is waited for').toBeHidden();
+    await expect(wayBack).toBeVisible({ timeout: 30_000 });
     hotspot.internet(true);
     await online(page);
     await expect(wayBack).toBeHidden();
@@ -61,7 +66,7 @@ test('https keeps the screen on, and losing its name never loses the console', a
     // Gone again, and someone reloads: a page of ours, not the browser's error, with the same way back.
     hotspot.internet(false);
     hotspot.drop();
-    await expect(wayBack).toBeVisible();
+    await expect(wayBack).toBeVisible({ timeout: 30_000 });
     await page.reload();
     await page.getByRole('link', { name: 'Obre la consola' }).click();
     await page.waitForURL(`${hotspot.plain}/console/**`);

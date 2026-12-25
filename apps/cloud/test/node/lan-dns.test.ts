@@ -5,7 +5,7 @@ import { findRoute } from '../../src/domain/routes.ts';
 import { MAX_NAMES, lanDns } from '../../src/lan-dns.ts';
 
 const TOKEN = 'throwaway-dns-token';
-type Rec = { id: string; type: string; name: string; content: string; ttl: number; proxied?: boolean };
+type Rec = { id: string; type: string; name: string; content: string; ttl: number; proxied?: boolean; created_on?: string };
 
 function zone(records: Rec[] = [], o: { status?: number; deaf?: boolean } = {}) {
   const calls: string[] = [];
@@ -22,7 +22,7 @@ function zone(records: Rec[] = [], o: { status?: number; deaf?: boolean } = {}) 
     // An API that takes no notice of what was asked for: every record of the zone.
     if (o.deaf && init.method === 'GET') return answer([...records]);
     if (init.method === 'GET') return answer(records.filter((r) => r.type === q.get('type') && (!q.has('name.exact') || r.name === q.get('name.exact')) && r.name.endsWith(q.get('name.endswith') ?? '')));
-    if (init.method === 'POST') return answer(records[records.push({ id: `r${String(++n)}`, ...(JSON.parse(String(init.body)) as Omit<Rec, 'id'>) }) - 1]);
+    if (init.method === 'POST') return answer(records[records.push({ id: `r${String(++n)}`, created_on: new Date().toISOString(), ...(JSON.parse(String(init.body)) as Omit<Rec, 'id'>) }) - 1]);
     if (init.method === 'DELETE') return answer(records.splice(records.findIndex((r) => url.pathname.endsWith(`/${r.id}`)), 1)[0]);
     throw new Error('unexpected');
   }) as unknown as typeof fetch;
@@ -49,14 +49,25 @@ test('nothing else is ever written: a public address, another name, junk', async
   assert.deepEqual([z.records, z.calls], [[], []]);
 });
 
-test('the challenge takes the place of the one before, and goes; the zone\'s other records stay', async () => {
+test('two laptops ask at once, each with its own proof; each takes only its own away, and one left behind goes later', async () => {
   const site: Rec = { id: 'site', type: 'TXT', name: 'barrakudesbegur.org', content: '"v=spf1"', ttl: 1 };
   const z = zone([site]);
   await z.ask('PUT', { challenge: 'a'.repeat(43) });
   await z.ask('PUT', { challenge: 'b'.repeat(43) });
-  assert.deepEqual(z.records.slice(1).map((r) => [r.type, r.name, r.content]), [['TXT', '_acme-challenge.quina-lan.barrakudesbegur.org', `"${'b'.repeat(43)}"`]]);
-  assert.equal((await z.ask('DELETE')).status, 200);
+  const proofs = () => z.records.slice(1).map((r) => [r.type, r.name, r.content[1]]);
+  const NAME = '_acme-challenge.quina-lan.barrakudesbegur.org';
+  assert.deepEqual(proofs(), [['TXT', NAME, 'a'], ['TXT', NAME, 'b']]);
+  assert.equal((await z.ask('DELETE', { challenge: 'a'.repeat(43) })).status, 200);
+  assert.deepEqual(proofs(), [['TXT', NAME, 'b']]);
+  // Its laptop went away; the next one to ask, two hours later, tidies up.
+  z.records[1]!.created_on = new Date(Date.now() - 2 * 3600_000).toISOString();
+  await z.ask('PUT', { challenge: 'c'.repeat(43) });
+  assert.deepEqual(proofs(), [['TXT', NAME, 'c']]);
+  await z.ask('DELETE', { challenge: 'c'.repeat(43) });
   assert.deepEqual(z.records, [site]);
+  // Without saying which, nothing goes.
+  assert.equal((await z.ask('DELETE')).status, 400);
+  assert.equal((await z.ask('DELETE', { address: '10.0.0.5' })).status, 400);
 });
 
 test('were Cloudflare ever to answer with the whole zone, its mail and its sites keep their records', async () => {
@@ -66,7 +77,7 @@ test('were Cloudflare ever to answer with the whole zone, its mail and its sites
   ];
   const z = zone([...others], { deaf: true });
   await z.ask('PUT', { challenge: 'a'.repeat(43) });
-  assert.equal((await z.ask('DELETE')).status, 200);
+  assert.equal((await z.ask('DELETE', { challenge: 'a'.repeat(43) })).status, 200);
   assert.deepEqual(z.records, others);
   assert.equal((await z.ask('PUT', { address: '10.0.0.5' })).status, 201);
   assert.deepEqual(z.records.slice(0, 4), others);

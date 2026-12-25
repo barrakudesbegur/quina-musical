@@ -11,9 +11,11 @@ import type { ShowClient } from '../../packages/ui/client/show-client.ts';
 import { consoleAt, packDevice, unpackDevice } from './logic/address.ts';
 import { readStored, writeStored } from './storage.ts';
 
-/** An https console without the laptop for this long offers the other address. A dead line takes up to 11 s to notice
- * (protocol LINE_TIMES.lan), a closed one none. */
-const LOST_MS = 6000;
+/** An https console without the laptop for this long offers the other address: longer than a show takes to start again
+ * (6 to 15 s), when neither address answers and staying is what brings the console back. */
+const LOST_MS = 20_000;
+/** With the tablet itself off the network neither address answers: looked at again this often. */
+const OFFLINE_MS = 2000;
 const ASK_EVERY_MS = 30_000;
 const ANSWER_MS = 5000;
 
@@ -34,7 +36,7 @@ export class ConsoleAddress {
   readonly plain = typeof location === 'undefined' ? null : plainOrigin(location.href);
   /** On http: the https address, while it answers this tablet. */
   secure = $state<string | null>(null);
-  /** On https: the laptop has been gone for LOST_MS. */
+  /** On https: the laptop has been gone for LOST_MS, and the tablet has a network to look for it on. */
   lost = $state(false);
   /** The browser is keeping the screen on. */
   awake = $state(false);
@@ -52,7 +54,11 @@ export class ConsoleAddress {
         if (timer) clearTimeout(timer);
         timer = null;
         this.lost = false;
-      } else timer ??= setTimeout(() => (this.lost = true), LOST_MS);
+      } else timer ??= setTimeout(offer, LOST_MS);
+    };
+    const offer = () => {
+      this.lost = navigator.onLine;
+      timer = setTimeout(offer, OFFLINE_MS);
     };
     look();
     const stop = client.onChange(look);
