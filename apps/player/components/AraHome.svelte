@@ -131,30 +131,6 @@
   // A mark a still drawer hides stops bobbing (device/bob.ts): the drawers sit in the player, round the home.
   $effect(() => (root ? bobWatch.watchDrawers(root, root.closest('.player') ?? document.body) : undefined));
 
-  // The dances to the song playing now (`card-hop`, `cell-beat`, `win-shout`), on Cartrons while it is still: what is
-  // heard and, on the same pulse, the bar's own loop for its first beat (logic/dance.ts).
-  const beatClock = () => untrack(() => ({ offsetMs: app.cloudNow - app.localNow, localNowMs: Date.now(), timelineNowMs: performance.now() }));
-  const cue = $derived.by(() =>
-    songBeatStyle && bobbing && shown === 'cartrons' && !following && glide === null && app.pulse.bob && app.beat && app.latest
-      ? danceCue(app.latest, app.beat, beatClock(), app.pulse.bob)
-      : null,
-  );
-  /** Kept as a song goes, for the pieces that settle. */
-  let lastBar: { period: string; delay: string } | null = null;
-  const barCss = $derived.by(() => (cue && app.beat ? (lastBar = pulseStyle(barLoop(cue.loop, app.beat, beatClock()))) : lastBar));
-  const dancer = new Dancer(() => root);
-  // Before the page changes: the pieces settle from where they are, whatever stops them.
-  $effect.pre(() => dancer.follow(cue));
-  $effect(() => () => dancer.stop());
-  // A tile opened, or closed again: its card starts on a beat once it is open, the tiles once it is back.
-  let openedCard: number | null = null;
-  $effect(() => {
-    const id = homeUi.openCard;
-    if (id === openedCard) return;
-    openedCard = id;
-    dancer.again(id === null ? 0 : PLAYER_CONFIG.tileOpenMs);
-  });
-
   let root: HTMLElement | undefined = $state();
   let top: HTMLElement | undefined = $state();
   let switchBox: HTMLElement | undefined = $state();
@@ -570,6 +546,32 @@
   // vertical position. Slide the track alone on the compositor and let the switch use
   // its own thumb animation. With no saved cards the shared actions never move.
   let glide = $state<Animation | null>(null);
+
+  // The dances to the song playing now (`card-hop`, `cell-beat`, `win-shout`), on Cartrons while it is still: what is
+  // heard and, on the same pulse, the bar's own loop for its first beat (logic/dance.ts). It stays below `root` and
+  // `glide`: its first look at them comes as the home mounts, and one not declared yet leaves the whole home blank.
+  const beatClock = () => untrack(() => ({ offsetMs: app.cloudNow - app.localNow, localNowMs: Date.now(), timelineNowMs: performance.now() }));
+  const cue = $derived.by(() =>
+    songBeatStyle && bobbing && shown === 'cartrons' && !following && glide === null && app.pulse.bob && app.beat && app.latest
+      ? danceCue(app.latest, app.beat, beatClock(), app.pulse.bob)
+      : null,
+  );
+  /** Kept as a song goes, for the pieces that settle. */
+  let lastBar: { period: string; delay: string } | null = null;
+  const barCss = $derived.by(() => (cue && app.beat ? (lastBar = pulseStyle(barLoop(cue.loop, app.beat, beatClock()))) : lastBar));
+  const dancer = new Dancer(() => root);
+  // Before the page changes: the pieces settle from where they are, whatever stops them.
+  $effect.pre(() => dancer.follow(cue));
+  $effect(() => () => dancer.stop());
+  // A tile opened, or closed again: its card starts on a beat once it is open, the tiles once it is back.
+  let openedCard: number | null = null;
+  $effect(() => {
+    const id = homeUi.openCard;
+    if (id === openedCard) return;
+    openedCard = id;
+    dancer.again(id === null ? 0 : PLAYER_CONFIG.tileOpenMs);
+  });
+
   function glidingTap(to: AraView): void {
     if (!track) return;
     if (!shared) {
