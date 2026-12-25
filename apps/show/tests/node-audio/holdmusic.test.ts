@@ -627,6 +627,16 @@ test("the Welcome's music hands over to round 1's on its downbeat: no hole, no c
   assert.ok(Math.abs(crossings - 1760) <= 4, `${crossings} zero crossings`);
 });
 
+test("the intro's track the room hears: until a handover's downbeat, the one on its way out", async () => {
+  const heard: (string | undefined)[] = [];
+  await renderIntros(5, [
+    [1.7, (h) => h.intro({ moment: 1, at: 1.7, levelDb: 0, fadeSec: 2 })],
+    [1.8, (h) => void heard.push(h.introVoice(1.8)?.track.name, h.introVoice(h.voice!.startAt)?.track.name)],
+    [1.9, (h) => (h.stop({ at: 1.9 }), void heard.push(h.introVoice(2)?.track.name))],
+  ]);
+  assert.deepEqual(heard, ['a', 'b', undefined]);
+});
+
 test('a stop in the middle of a handover takes both tracks; the same intro again plays on; one gone back to gets the same track', async () => {
   const cut = await renderIntros(5, [
     [1.7, (h) => h.intro({ moment: 1, at: 1.7, levelDb: 0, fadeSec: 2 })],
