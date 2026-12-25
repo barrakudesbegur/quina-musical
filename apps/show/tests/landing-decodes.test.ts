@@ -45,6 +45,9 @@ function fakeCore(startSec: number) {
     stems: { retain() {}, ensure: (id: number) => (record('stems', id), Promise.resolve()), ensureLanes: (id: number) => (record('lanes', id), Promise.resolve(null)) },
     signatures: { retain() {}, ensure: (id: number) => (record('signatures', id), Promise.resolve()) },
     preverbs: { retain() {}, ensure: (id: number) => (record('preverbs', id), Promise.resolve()), ensureVocals: () => Promise.resolve() },
+    // A Suspense's songs (D683): the ones beside the next, a few seconds of each.
+    trio: { over() {}, prepare: (ids: readonly number[]) => (ids.forEach((id) => record('trio', id)), Promise.resolve()) },
+    graph: { closeLooks() {} },
     host: { log: { warn() {}, error() {} } },
     show: { decoded: () => [], decodeFailed: () => [] },
     run() {},
@@ -72,14 +75,14 @@ test("the runtime: a landing's prefetch and lanes decode nothing in the landing'
   const deck = { songId: 1, hookId: '1-best-0', analysis: { hooks: [] } } as unknown as Deck;
   core.rt.incoming = deck;
   landed(core, { T, a: null } as unknown as ShowPlan);
-  prefetch(core, [1, 2, 3], [], T + ENGINE.decodeAfterLandingSec);
+  prefetch(core, [1, 2, 3], [], T + ENGINE.decodeAfterLandingSec, [7]);
   await Promise.resolve();
-  const fresh = (at: number) => calls.filter((c) => c.at <= at && (c.what === 'lanes' || c.id === 3));
+  const fresh = (at: number) => calls.filter((c) => c.at <= at && (c.what === 'lanes' || c.what === 'trio' || c.id === 3));
   assert.deepEqual(fresh(T), [], 'nothing new in the landing tick');
   await advance(ENGINE.decodeAfterLandingSec - 0.05);
   assert.deepEqual(fresh(Infinity), [], 'nor before the delay');
   await advance(0.1);
-  assert.deepEqual(new Set(fresh(Infinity).map((c) => `${c.what} ${c.id}`)), new Set(['lanes 1', 'signatures 3', 'song 3', 'preverbs 3', 'stems 3']));
+  assert.deepEqual(new Set(fresh(Infinity).map((c) => `${c.what} ${c.id}`)), new Set(['lanes 1', 'signatures 3', 'song 3', 'preverbs 3', 'stems 3', 'trio 7']));
   assert.ok(fresh(Infinity).every((c) => c.at >= T + ENGINE.decodeAfterLandingSec));
 });
 

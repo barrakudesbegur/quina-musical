@@ -510,6 +510,59 @@ export const SUSPENSE = Object.freeze({
 });
 
 /**
+ * The Trio (GLOSSARY; plan/trio.ts, D683): a Suspense whose window jumps between three songs. The lab's numbers, as the
+ * user heard them (25 Dec 2026).
+ */
+export const TRIO = Object.freeze({
+  /** The two songs beside the next one are drawn among those this close to its tempo; else the nearest, up to `farTempo`. */
+  nearTempo: 0.08,
+  farTempo: 0.15,
+  /** A song whose half bars at its hook differ by more than this can't be cut on its beat. */
+  steady: 0.08,
+  /** The song playing stops on its first beat this long after the press, and rings on: an echo of half its beat. */
+  stopAfterSec: 0.12,
+  ring: { feedback: 0.45, level: 0.8, send: 0.7, beats: 3 } as const,
+  /** A first look at a song lasts as many beats (a power of two) as fit in this. */
+  lookSec: 3,
+  /** The clock against the landing song's tempo: where it starts, what every lap adds, and where the race ends, the laps
+   * stopping `raceRoom` short of it. */
+  start: 0.96,
+  perLap: 0.015,
+  top: 1.1,
+  raceRoom: 0.03,
+  /** The race's looks in beats, and a slower song's (its beat longer than `slowBeatSec`). */
+  race: [2, 2, 2, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1] as const,
+  slowRace: [1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1] as const,
+  slowBeatSec: 0.42,
+  /** Nothing plays for about this long (whole beats) before the landing. */
+  breathSec: 1.3,
+  /** A cut's fade, and the last one's into the silence. */
+  cutSec: 0.004,
+  lastCutSec: 0.07,
+  /** A song is brought as loud as the middle one of the three, by this at most (dB). */
+  evenDb: [-6, 4] as const,
+  /** A look of a beat or less starts on a word sung within this of the beat (in beats), this long before it. */
+  wordBeats: 0.45,
+  wordLeadSec: 0.02,
+  /** The floor's level against the landing song's: while they hold, and at the end of the race. */
+  floor: [1.2, 1.6] as const,
+  /** Over the race the records' high-pass climbs. */
+  raceHpfHz: [30, 240] as const,
+  /** The peg the window clicks on. */
+  pegDb: -8,
+  /** The song lands this much louder for `landBeats` beats, and settles over as many. */
+  landDb: 2.5,
+  landBeats: 8,
+  /** What is decoded of a song that won't land, round its hook. */
+  leadSec: 2,
+  tailSec: 5,
+  /** A singer's way in is heard only when it is no quieter than this against the bar after it, and at most this many
+   * beats long. */
+  pickupFloorDb: -8,
+  pickupBeats: 1.3,
+});
+
+/**
  * A Decoy (GLOSSARY): during a Suspense, a tease of one of the pending songs the drum hovers over, cut off by a tape
  * stop (plan/suspense.ts suspenseTease; its level and low-pass are SUSPENSE.teaseGainDb and teaseLpfHz). The old
  * transition-level Decoys experiment was retired on 2026-11-25: Suspense's teases are the user's version of it.

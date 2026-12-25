@@ -5,7 +5,7 @@
 // (drum-solver.ts), written down as a `DrumSolve` (the call and its arguments, its seed included), so a page that is
 // sent it solves the very same motion (`solveMotion`), as the phones replay a Spin from its public seed (D237).
 // Pure: no DOM, no audio, no clock of its own. The call's type (DrumSolve) is the protocol's: the `drum` event carries it.
-import { drumRandom, type DrumMotionKind, type DrumSnapshot, type DrumSolve, type FakeOutSide } from '@quina/protocol';
+import { drumRandom, type DrumMotionKind, type DrumSnapshot, type DrumSolve, type DrumTrio, type FakeOutSide } from '@quina/protocol';
 import { FIXED_STEP } from './drum-physics.ts';
 export type { DrumMotionKind, DrumSolve } from '@quina/protocol';
 import { brakeRest, brakeSpin, coastSpin, glideSpin, hoverSpin, landingBrake, positionAt, spinMotion, tickTimes, velocityAt, type Solution, type Tick } from './drum-solver.ts';
@@ -166,6 +166,16 @@ export interface DrumSpin {
   kind: DrumMotionKind;
 }
 
+/** A Suspense's three songs in the drum's place (D683), on the motion's clock (context seconds). */
+export interface Trio {
+  songIds: DrumTrio['songIds'];
+  openAt: number;
+  jumps: readonly { to: number; at: number }[];
+  /** Once released: the last look's end and the landing. */
+  endAt: number | null;
+  landAt: number | null;
+}
+
 /** A tick sound to schedule: at context time `when`, the drum turning at `speed` cards/s. */
 export interface DueTick {
   when: number;
@@ -197,6 +207,8 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
   lastDirection = 1;
   /** The last landing that left as the motion `spin` started (F24), while a page still draws it (`shown`). */
   departure: (DrumDeparture<C> & { spin: DrumSpin }) | null = null;
+  /** The three songs that show in the drum's place, from a Suspense's opening until the next motion after it. */
+  trio: Trio | null = null;
   /** The card `removeCard` took out, for the motion that starts next. */
   private leaving: DrumDeparture<C> | null = null;
   /** The snapshot motion `load` last took (its start and call), so the same one is never replayed. */
@@ -207,6 +219,7 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
   }
 
   setCards(cards: readonly C[], restIndex = 0): void {
+    this.trio = null;
     this.departure = null;
     this.leaving = null;
     this.cards = [...cards];
@@ -295,6 +308,7 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
   private returnCard({ audible, cards, targetId, select, kind }: { audible: number; cards: readonly C[]; targetId: number | null; select: boolean; kind: 'brake' | 'turn' }): void {
     const { position, velocity } = this.motionAt(audible);
     this.spin = null;
+    this.trio = null;
     if (!this.cards.length) {
       // An empty drum (its one card off for the Spin): nothing to move, the cards come back on the card.
       this.setCards(cards, Math.max(0, cards.findIndex((card) => card.id === targetId)));
@@ -367,6 +381,7 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     const solution = solveMotion(call);
     this.selectedId = null;
     this.lastDirection = solution.direction || 1;
+    this.trio = null;
     this.spin = this.motion(call, solution, startCtx, landAt, targetId, 'spin', false);
     this.depart();
     return solution;
@@ -380,6 +395,7 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     const n = this.cards.length;
     if (!n) return;
     this.selectedId = null;
+    this.trio = null;
     this.lastDirection = 1;
     const call: DrumSolve = { solver: 'coast', cardCount: n, fromIndex: this.currentIndex, durationSec, spinUpSec, minLaps: n < 3 ? 0 : 1,
       amp1: Math.min(amp1, n / 3), period1, amp2: Math.min(amp2, n / 6), period2, seed };
@@ -416,6 +432,7 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     if (this.spin) this.restPosition = positionAt(this.spin.solution, audible - this.spin.startCtx);
     this.restPosition = Math.round(this.restPosition);
     this.spin = null;
+    this.trio = null;
   }
 
   /**
@@ -425,7 +442,7 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
    * epoch ms into it. A snapshot of the motion already playing (the same call from the same start: a reconnection's)
    * keeps it as it is, so a landing is never replayed.
    */
-  load(snapshot: Pick<DrumSnapshot, 'cards' | 'rest' | 'selectedId' | 'motion'>, cardOf: (id: number) => C, toClock: (epochMs: number) => number): void {
+  load(snapshot: Pick<DrumSnapshot, 'cards' | 'rest' | 'selectedId' | 'motion' | 'trio'>, cardOf: (id: number) => C, toClock: (epochMs: number) => number): void {
     const ids = snapshot.cards;
     let leaving: DrumDeparture<C> | null = null;
     if (ids.length !== this.cards.length || ids.some((id, i) => this.cards[i]!.id !== id)) {
@@ -442,6 +459,11 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
     this.restPosition = snapshot.rest;
     this.selectedId = snapshot.selectedId;
     this.spin = m && this.motion(m.solve, solveMotion(m.solve), toClock(m.startMs), toClock(m.landMs), m.targetId, m.kind, m.targetId == null);
+    const t = snapshot.trio;
+    this.trio = t ? {
+      songIds: t.songIds, openAt: toClock(t.openMs), jumps: t.jumps.map((j) => ({ to: j.to, at: toClock(j.atMs) })),
+      endAt: t.endMs === null ? null : toClock(t.endMs), landAt: t.landMs === null ? null : toClock(t.landMs),
+    } : null;
     this.leaving = m && (m.kind === 'spin' || m.kind === 'coast') ? leaving : null;
     this.depart();
   }
@@ -450,7 +472,8 @@ export class DrumMotion<C extends DrumMotionCard = DrumMotionCard> {
   ticksDue(now: number): DueTick[] {
     const spin = this.spin;
     const due: DueTick[] = [];
-    if (!spin) return due;
+    // Under a Trio the drum turns unseen: the window's jumps have their own peg.
+    if (!spin || this.trio) return due;
     const horizon = now + TICK_LOOKAHEAD_SEC;
     while (spin.audioTick < spin.ticks.length) {
       const tick = spin.ticks[spin.audioTick]!;

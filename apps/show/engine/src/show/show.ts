@@ -86,7 +86,7 @@ import type {
   NightLearned,
   NightSchedule,
 } from '@quina/protocol';
-import { HOLD, ENGINE, BEST_HOOK_ROUNDS, PHASES, PACE, SUSPENSE, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
+import { HOLD, ENGINE, BEST_HOOK_ROUNDS, PHASES, PACE, SUSPENSE, TRIO, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { suspenseTiming } from '../plan/check-suspense.ts';
 import { suspenseSteps, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
@@ -95,6 +95,7 @@ import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
 import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
+import { PLACES, drawDecoys, lookEvents, openTrio, releaseTrio, soundsAt, tempoGap, type Look, type Place, type TrioSong } from '../plan/trio.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { START_SPECS } from '../plan/starts.ts';
 import { tempoMatch } from '../plan/tempo.ts';
@@ -296,6 +297,8 @@ export interface PrefetchEffect {
   keep?: number[];
   /** A landing's: songs not decoded yet start decoding at this context time, not now (ENGINE.decodeAfterLandingSec). */
   decodeAt?: number;
+  /** The songs a Suspense would show beside the next one (plan/trio.ts): a few seconds of each. */
+  trio?: number[];
 }
 export interface StartTransitionEffect {
   type: 'startTransition';
@@ -303,7 +306,9 @@ export interface StartTransitionEffect {
   fromHoldMusic: boolean;
   /** `brake`: the drum is already coasting (a released Suspense) and brakes onto the card at T. `fakeOut`: the Spin's
    * fake-out, drawn from the plan seed and the Phase (F61), or none (a brake never fakes out). */
-  drum: { removeId: number | null; targetId: number; minLaps: number; brake?: boolean; seed: number; fakeOut: FakeOutSide | null };
+  drum: { removeId: number | null; targetId: number; minLaps: number; brake?: boolean; seed: number; fakeOut: FakeOutSide | null;
+    /** A released Trio's looks, the race's included, and when the last one ends. */
+    trio?: { looks: readonly Look[]; gapAt: number } };
 }
 /** A Suspense opens: A's duck and exit, the drum starts coasting (after removing the last song's card). */
 export interface StartSuspenseEffect {
@@ -765,6 +770,9 @@ export interface Env {
   plan?: typeof planTransition;
   /** B's render stretched to A's tempo for one hook, if it is ready (runtime BlendStore). */
   blend?: (aSongId: number, hookId: string) => BlendSource | null;
+  /** A Trio's landing song on `hook`, and a song beside it (runtime TrioStore): null until it can play. */
+  trioLanding?: (songId: number, hook: Hook) => TrioSong | null;
+  trioBeside?: (songId: number) => TrioSong | null;
   /** The song's approved Signatures that are decoded (runtime SignatureStore). */
   signatures?: (songId: number) => readonly SignatureSource[];
   /** Where the decoded song's audio dies (song seconds, plan/repeat.ts audibleEndSec, measured once per buffer): its
@@ -794,6 +802,9 @@ export interface SongInfo {
    * empty: DEFAULT_POOL only.
    */
   pools?: readonly string[];
+  /** Its tempo and beats a bar, from the index: which songs can stand beside it in a Trio (plan/trio.ts). */
+  bpm?: number;
+  beatsPerBar?: number;
 }
 
 /** Audio-clock time of the pending automatic Next. */
@@ -2696,7 +2707,11 @@ export class Show {
     this.nextHook = null;
     this.blendRequested = '';
     const B = { songId, analysis };
-    const open = spin && !keepA && spin.fromSongId != null
+    // Three songs that could be the next one (D683), when all three can play; a Spin whose song has begun to leave goes on
+    // as a build.
+    const trio = chosen && (!spin || (keepA && A)) ? this.trioFor(songId, chosen, seed) : null;
+    const open = trio ? openTrio({ now, A, ...trio, phase, releaseBy: now + SUSPENSE.autoReleaseSec })
+      : spin && !keepA && spin.fromSongId != null
       ? chosen ? suspenseFromExit({ now, plan: spin.plan, B, hook: chosen, phase }) : { error: 'noHook' as const }
       : openSuspense({ now, A, B, phase, rng: seededRandom(seed), history: this.history, hookOverride: chosen });
     if ('error' in open) return this.reject(reqId, 'suspense', 'planFailed', open.error);
@@ -2717,7 +2732,10 @@ export class Show {
     if (open.overA && A) {
       // A plays on, and starts again if it reaches its end, until the release lands B on it.
       this.loop = { songId: A.songId, seam: A.repeat.seam, nextAt: A.repeat.firstAt, until: null, purpose: 'suspense' };
-    } else if (!A) this.current = null;
+    } else {
+      if (!A) this.current = null;
+      this.loop = null; // it leaves: a song left playing doesn't start again under what follows
+    }
     if (hover.length) this.prefetch();
     this.status = 'transition';
     this.hold = null;
@@ -2755,6 +2773,14 @@ export class Show {
       return;
     }
     const { open } = s;
+    if (open.trio) {
+      const { trio } = open;
+      for (let at = soundsAt(trio, s.nextBar); at != null && at - SUSPENSE.scheduleAheadSec <= now; at = soundsAt(trio, s.nextBar)) {
+        this.out.push({ type: 'suspenseBar', bar: s.nextBar, events: lookEvents(trio, trio.looks[s.nextBar], trio.looks[s.nextBar + 1]) });
+        s.nextBar++;
+      }
+      return;
+    }
     while (barSpan(open, s.nextBar).t0 - SUSPENSE.scheduleAheadSec <= now) {
       const events = suspenseBar(open, s.nextBar);
       const tease = this.teaseFor(s, s.nextBar);
@@ -2804,7 +2830,9 @@ export class Show {
     const analysis = this.env.analysis(s.songId);
     if (!analysis) return this.reject(reqId, 'suspense', 'notReady'); // never: it was decoded to open
     const now = this.env.now();
-    const planned = releaseSuspense({
+    const { trio } = s.open;
+    const race = trio ? releaseTrio({ open: s.open, trio, releaseAt: now, firstFree: s.nextBar, id: s.id }) : null;
+    const planned = race?.plan ?? releaseSuspense({
       open: s.open,
       releaseAt: now,
       firstFreeBar: s.nextBar,
@@ -2815,8 +2843,10 @@ export class Show {
     const plan: ShowPlan = { ...planned, seed: s.seed, reqId: s.reqId, targetPos: s.targetPos };
     this.suspense = null;
     const overLoop = s.open.overA != null && this.current?.songId === s.open.overA.songId;
+    // A Trio's song stopped as it opened, and a cancel during the race still brings it back on its own clock (D347).
+    const trioA = trio && s.open.a && this.current?.songId === s.open.a.songId ? s.open.a : null;
     if (overLoop && this.loop) this.loop.until = plan.T; // A's Repeat runs up to the landing
-    else this.current = null; // A left as the Suspense opened
+    else if (!trioA) this.current = null; // A left as the Suspense opened
     this.transition = {
       id: s.id,
       reqId: s.reqId,
@@ -2825,14 +2855,14 @@ export class Show {
       plan,
       spinStart: plan.spinStart,
       T: plan.T,
-      fromSongId: overLoop ? s.fromSongId : null,
-      aExitStart: overLoop ? plan.a?.exitStart ?? null : null,
+      fromSongId: overLoop || trioA ? s.fromSongId : null,
+      aExitStart: overLoop ? plan.a?.exitStart ?? null : trioA?.exitStart ?? null,
       fromHoldMusic: s.fromHoldMusic,
       afterLanding: null,
       before: s.before ?? null,
     };
     const spinSeed = drumSpinSeed(s.seed);
-    this.out.push({ type: 'startTransition', plan, fromHoldMusic: false, drum: { removeId: null, targetId: s.songId, minLaps: 0, brake: true, seed: spinSeed, fakeOut: null } });
+    this.out.push({ type: 'startTransition', plan, fromHoldMusic: false, drum: { removeId: null, targetId: s.songId, minLaps: 0, brake: true, seed: spinSeed, fakeOut: null, ...(race ? { trio: { looks: race.looks, gapAt: race.gapAt } } : {}) } });
     this.emit({
       type: 'transition.scheduled',
       id: s.id,
@@ -2883,6 +2913,8 @@ export class Show {
     if (comesBack && exited) {
       const at = now + HOLD.recueLeadSec;
       this.replay({ ...exited, startCtx: at, offset: exited.offset + (at - exited.startCtx) * exited.rate }, HOLD.recueFadeSec);
+      // A Trio's song stopped at the press: a cancel goes back to where the Suspense started all the same (D144, D145).
+      if (backOut && s.open.trio) return this.backFromSuspense(s, now);
       return this.enterHold(reason === 'back' ? 'back' : 'cancel', { duck: !stay });
     }
     if (!backOut || !keepOutgoing) {
@@ -2891,6 +2923,11 @@ export class Show {
       if (!keepOutgoing) this.restoreMusic(s.before ?? null, now);
       return;
     }
+    this.backFromSuspense(s, now);
+  }
+
+  /** A cancelled Suspense goes back to Aguanta, or to the song playing on, as before it. */
+  backFromSuspense(s: SuspenseState, now: number) {
     if (s.fromStay) return this.enterHold('hold', { duck: false });
     // The song plays on, as it did before the Suspense (with the auto-advance off, D145, nothing lands by itself).
     this.status = 'playing';
@@ -6000,7 +6037,38 @@ export class Show {
     for (const id of this.suspense?.hover ?? []) if (!ids.includes(id)) ids.push(id);
     // The song before the current one stays decoded: Back plays it again (D345).
     const previous = this.position >= 1 ? this.queue[this.position - 1] : null;
-    this.out.push({ type: 'prefetch', ids, ...(previous != null && !ids.includes(previous) ? { keep: [previous] } : {}), ...(decodeAt != null ? { decodeAt } : {}) });
+    const trio = this.trioDecoys();
+    this.out.push({ type: 'prefetch', ids, ...(trio ? { trio } : {}), ...(previous != null && !ids.includes(previous) ? { keep: [previous] } : {}), ...(decodeAt != null ? { decodeAt } : {}) });
+  }
+
+  /** The songs that would stand beside the next one in a Suspense (D683: two and a spare), the same ones however often it is
+   * asked. */
+  trioDecoys(): number[] | null {
+    const next = this.catalog.get(this.queue[this.position + 1]);
+    if (!next) return null;
+    const pending = this.queue.slice(this.position + 2).flatMap((id) => (id === next.id ? [] : this.catalog.get(id) ?? []));
+    return drawDecoys(next, pending, seededRandom(mixSeed(next.id, this.position + 1)));
+  }
+
+  /**
+   * The Trio for a Suspense onto `songId`'s `hook` (D683), the three in drawn places and the window's way round them drawn
+   * too (neither says which one lands);
+   * null when one of them can't play yet, or no two songs go with it.
+   */
+  trioFor(songId: number, hook: Hook, seed: number): { three: [TrioSong, TrioSong, TrioSong]; lands: Place; order: Place[] } | null {
+    const landing = this.env.trioLanding?.(songId, hook);
+    if (!landing) return null;
+    // Their tempos where they play, which the index's (the whole song's) may not be.
+    const beside = (this.trioDecoys() ?? []).flatMap((id) => this.env.trioBeside?.(id) ?? []).filter((s) => tempoGap(s.bpm, landing.bpm) <= TRIO.farTempo);
+    if (beside.length < 2) return null;
+    const rng = seededRandom(seed ^ 0x3c6ef372);
+    const lands = Math.floor(rng() * 3) as Place;
+    const left = [...PLACES];
+    const order: Place[] = [];
+    while (left.length) order.push(...left.splice(Math.floor(rng() * left.length), 1));
+    const three = beside.slice(0, 2);
+    three.splice(lands, 0, landing);
+    return { three: three as [TrioSong, TrioSong, TrioSong], lands, order };
   }
 
   /** A song as the remotes see it; an id missing from the catalog still gets a placeholder. */
@@ -6207,6 +6275,8 @@ export class Show {
     /** The outgoing song still plays as it did: its exit move (which bends its time) hasn't started. */
     const aPlays = (songId: number | null | undefined, exitStart: number | null | undefined) => cur != null && cur.songId === songId && exitStart != null && now < exitStart;
     const t = this.transition;
+    // A Trio's race speeds up under a clock of its own: the landing song's beat waits for the silence.
+    if (t?.plan.trio && now < t.plan.trio.gapAt) return null;
     if (t && !aPlays(t.fromSongId, t.aExitStart)) {
       const { startCtx, offset, rate } = t.plan.b;
       return this.deckGrid({ songId: t.songId, startCtx, offset, rate }, t.plan.hook.downbeatIndex, now);

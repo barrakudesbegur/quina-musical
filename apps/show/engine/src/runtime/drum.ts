@@ -62,6 +62,7 @@ function resetDrum<C extends DrumMotionCard>(drum: DrumMotion<C>, cards: readonl
 function spinDrum<C extends DrumMotionCard>(drum: DrumMotion<C>, { plan, drum: wheel }: EffectOf<'startTransition'>, audible: () => number): Solution | null {
   if (wheel.brake) {
     drum.brakeTo({ audible: audible(), targetId: wheel.targetId, landAt: plan.T });
+    if (drum.trio && wheel.trio) drum.trio = { ...drum.trio, jumps: wheel.trio.looks.map((l) => ({ to: l.who, at: l.at })), endAt: wheel.trio.gapAt, landAt: plan.T };
     return null;
   }
   drum.settle();
@@ -84,6 +85,13 @@ function coastDrum<C extends DrumMotionCard>(drum: DrumMotion<C>, { open, drum: 
     period2: SUSPENSE.wanderBars[1] * open.bar,
     seed,
   });
+  const { trio } = open;
+  if (trio) {
+    drum.trio = {
+      songIds: trio.three.map((s) => s.songId) as [number, number, number],
+      openAt: open.spinStart, jumps: trio.looks.map((l) => ({ to: l.who, at: l.at })), endAt: null, landAt: null,
+    };
+  }
 }
 
 /** suspenseHover: over a Suspense's loop the drum swings to the song being teased. */
@@ -103,13 +111,19 @@ function backDrum<C extends DrumMotionCard>(drum: DrumMotion<C>, effect: EffectO
 
 /** The whole drum as the `drum` event carries it: times are sound-out epoch ms (`toEpochMs` of a context time). */
 export function drumSnapshot(drum: DrumMotion, toEpochMs: (ctxSec: number) => number, atMs: number): DrumSnapshot {
-  const spin = drum.spin;
+  const { spin, trio } = drum;
   return makeEvent({
     type: 'drum',
     cards: drum.cards.map((card) => card.id),
     rest: drum.restPosition,
     selectedId: drum.selectedId,
     motion: spin ? { solve: spin.call, kind: spin.kind, targetId: spin.targetId, startMs: toEpochMs(spin.startCtx), landMs: toEpochMs(spin.landAt) } : null,
+    ...(trio && spin ? {
+      trio: {
+        songIds: trio.songIds, openMs: toEpochMs(trio.openAt), jumps: trio.jumps.map((j) => ({ to: j.to, atMs: toEpochMs(j.at) })),
+        endMs: trio.endAt === null ? null : toEpochMs(trio.endAt), landMs: trio.landAt === null ? null : toEpochMs(trio.landAt),
+      },
+    } : {}),
     atMs,
   });
 }

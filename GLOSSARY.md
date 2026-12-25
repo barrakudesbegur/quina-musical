@@ -179,8 +179,12 @@ A short, recognizable instrumental piece of a song, such as its intro riff or th
 _Avoid_: Sample, riff
 
 **Suspense**:
-A transition the presenters hold open on purpose. The current song keeps playing while the build grows and the drum hovers over a few pending songs with decoy teases, until they release it and the real next song lands. The song plays on under the build, with no phrase loop, and starts again only if it reaches its end (D457).
+A transition the presenters hold open on purpose, until they release it and the real next song lands. It is a **trio** (D683) whenever three songs can play. Otherwise the current song keeps playing while the build grows and the drum hovers over a few pending songs with decoy teases; it plays on under the build, with no phrase loop, and starts again only if it reaches its end (D457).
 _Avoid_: Stall, freeze
+
+**Trio**:
+A suspense between three songs that could be the next one: the current song stops, the drum opens into their three covers, and the gold window jumps from one to another as each is heard. Each time it stops on one is a **look**.
+_Avoid_: Finalists (those are the Desgraciat's cards), candidates
 
 **Repeat**:
 A song or track left playing plays to its real end, then starts again from its beginning, for as long as nobody moves on, like a music player on repeat: in Aguanta, Parlem (a round's song; at the doors, in the Break and on the end screen Parlem only lowers the set, which plays on, D561), a pad's hold, manual advance, after Enrere or the safety net, in the Check's reveals, a Line's Celebration, a Suspense that runs long, and a fail, celebration or intro track marked `{"repeat": true}` (D458). Its seam is a trimmed restart: the cut is where the ending gets quiet (the end of the last 0.25 s window within 12 dB of the song's best-hook level), then an equal-power 0.15 s crossfade into where the song's sound starts (its first 10 ms window within 40 dB of that level) (D456).

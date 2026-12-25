@@ -372,7 +372,7 @@ export class ActivityRecorder {
     const id = plan.id ?? '';
     this.plans.set(id, info);
     this.write({
-      kind: 'transition.planned', id, recipe: plan.recipe, name: plan.recipeName, family: plan.family, shape: plan.shape, exit: plan.exit, variant: plan.variant,
+      kind: 'transition.planned', id, recipe: plan.recipe, name: plan.recipeName, family: plan.family, shape: plan.shape, exit: plan.exit, variant: plan.variant, ...(plan.trio ? { trio: plan.trio.songIds, looks: plan.trio.looks } : {}),
       timing: plan.phase, landing: plan.landing, impact: plan.impact, layers: plan.layers, vocal: plan.vocal ?? null,
       blend: plan.blend ? { bars: plan.blend.bars, bpm: round1(plan.blend.toBpm), bass: plan.blend.bass } : null,
       signature: plan.signature ? { deck: plan.signature.deck, id: plan.signature.id } : null,
