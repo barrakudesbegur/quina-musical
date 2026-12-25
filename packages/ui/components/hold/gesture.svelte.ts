@@ -3,6 +3,8 @@
 // technology) into the pure machines' events (long-press.ts, two-level.ts), ticks them on animation frames while
 // pressed, and lets go when the press is taken away: the pointer cancelled, the button blurred or disabled, the page
 // hidden. The component owns what each step does (its command, its sounds); this owns only the timing.
+// What it confirms can change the page with the finger still down; lifting it then presses nothing, on a page that has
+// client/press-guard.ts (the console).
 //
 // Use, in a component's script: `const hold = new HoldGesture({ … })`, then on its <button>:
 // `{...hold.handlers} {@attach hold.attach}`; read `hold.state` and `hold.progress` in the markup.
