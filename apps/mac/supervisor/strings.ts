@@ -29,8 +29,9 @@ const agoDays = (ms: number): string => {
 };
 
 export const roundName = (n: number, kind: RoundKind): string => (kind === 'desgraciat' ? 'Quina del Desgraciat' : `Quina ${n}`);
-/** A restarted show (E1) comes back where its journal was: in a round in Pausa (D366), else in that scene. */
-const inRound = (says: string) => ({ roundStart: says, play: says, check: says, celebration: says });
+/** A restarted show (E1) comes back where its journal was. Only a round in play and a Check come back in Pausa (D366);
+ *  every other scene goes on with its own music (the engine's resumeSceneMusic), with no Pausa to end. */
+const inPausa = (says: string) => ({ play: says, check: says });
 
 export const songsCounted = (n: number): string => (n === 0 ? 'cap cançó comptada' : n === 1 ? '1 cançó comptada' : `${n} cançons comptades`);
 
@@ -277,7 +278,10 @@ export const T = {
     e1: "El show s'ha aturat. Tornant a engegar…",
     e1Detail: {
       before: 'En tornar, el show és a «Abans de començar».',
-      ...inRound("En tornar, la quina continua a l'última cançó comptada, en Pausa: acabeu-la a la consola."),
+      // From the Welcome to the round's first song, after its Shuffle too.
+      roundStart: 'En tornar, el show és on era, abans de la primera cançó, amb la música de presentació.',
+      ...inPausa("En tornar, la quina continua a l'última cançó comptada, en Pausa: acabeu-la a la consola."),
+      celebration: 'En tornar, la celebració continua, amb la seva música.',
       interval: 'En tornar, el descans continua on era.',
       after: 'En tornar, el show és al final de la nit.',
     } satisfies Record<ShowScene, string>,
@@ -286,7 +290,9 @@ export const T = {
     e1bAction: 'Torna a engegar',
     e1c: {
       before: "Represa: abans de començar, amb la música d'entrada.",
-      ...inRound('Represa: la quina és en Pausa. Acabeu la Pausa a la consola per continuar.'),
+      roundStart: 'Represa: abans de la primera cançó, amb la música de presentació. Continueu a la consola.',
+      ...inPausa('Represa: la quina és en Pausa. Acabeu la Pausa a la consola per continuar.'),
+      celebration: 'Represa: la celebració continua, amb la seva música.',
       interval: 'Represa: el descans continua.',
       after: 'Represa: final de la nit.',
     } satisfies Record<ShowScene, string>,

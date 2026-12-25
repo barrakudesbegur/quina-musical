@@ -49,6 +49,7 @@
   import { hasTabs } from './logic/scene.ts';
   import { RecoveryNotice } from './logic/spotify-notice.ts';
   import { keepScreenOn } from '../../packages/ui/client/wake-lock.ts';
+  import { guardPresses } from '../../packages/ui/client/press-guard.ts';
   import { trackInputVia } from './input-via.ts';
   import { S } from './strings.ts';
   import AfterPanel from './components/AfterPanel.svelte';
@@ -83,6 +84,8 @@
   provideDs({ wii: DsWii });
   const wii = setWii(new WiiController(model));
   const attention = setAttention(createAttention());
+  // First of the page's input listeners: a finger lifted over a control it didn't press presses nothing.
+  onMount(() => guardPresses(window));
   // The tablet's touch sounds (U182): this device's taps only, never on the show laptop.
   const sounds = setConsoleSounds(new ConsoleSounds(() => model.uiSounds));
   onMount(() => {
