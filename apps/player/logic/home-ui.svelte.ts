@@ -21,6 +21,8 @@ export interface HomeUi {
   /** Historial teaches what it will hold (B3, HistoryEmpty): its two corner notes float over the corners, with
    *  Historial's share of the screen (CornerNotes). */
   notes: boolean;
+  /** The card opened out of its tile (CardTiles), or null: while it is, it dances and the tiles under it rest (`cell-beat`). */
+  openCard: number | null;
 }
 
-export const homeUi: HomeUi = $state({ addShare: 0, following: false, hint: null, hintTop: 0, pick: null, topClear: 0, notes: false });
+export const homeUi: HomeUi = $state({ addShare: 0, following: false, hint: null, hintTop: 0, pick: null, topClear: 0, notes: false, openCard: null });
