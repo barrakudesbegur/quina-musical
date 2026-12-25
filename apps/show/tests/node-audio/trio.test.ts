@@ -2,9 +2,10 @@
 // plays, sound never drops from the press to the silence, the silence is silent, the song lands on its hook, and a cancel
 // brings back the song that stopped.
 import assert from 'node:assert/strict';
-import { dataTest as test } from './support/data.ts';
-import { renderEngine, type EngineRun } from './support/engine-offline.ts';
-import type { ShowPlan } from '../engine/src/show/show.ts';
+import test from 'node:test';
+import { SKIP_WITHOUT_NIGHT } from '../support/node-audio.ts';
+import { renderEngine, type EngineRun } from '../support/engine-offline.ts';
+import type { ShowPlan } from '../../engine/src/show/show.ts';
 
 const SR = 48000;
 const QUEUE = [135, 133, 122, 6, 51, 59, 26, 34, 75, 50, 88, 16, 4];
@@ -40,7 +41,7 @@ async function suspense(hold: number, out: (run: EngineRun) => void, seconds: nu
   return { x: channels[0], run, press };
 }
 
-test('held and let go: three songs heard with no hole, a silence, and the next song on its hook', async () => {
+test('held and let go: three songs heard with no hole, a silence, and the next song on its hook', { skip: SKIP_WITHOUT_NIGHT }, async () => {
   const { x, run, press } = await suspense(6, (r) => r.send('suspense', { on: false }), 42);
   const opened = run.effects.flatMap(({ effect: e }) => (e.type === 'startSuspense' ? [e.open] : []))[0];
   assert.ok(opened.trio, 'its songs were ready by themselves');
@@ -58,7 +59,7 @@ test('held and let go: three songs heard with no hole, a silence, and the next s
 });
 
 for (const [what, out] of [['a cancel', (r: EngineRun) => r.send('suspense', { on: false, cancel: true })], ['Aguanta', (r: EngineRun) => r.send('hold', { on: true, duck: false })]] as const) {
-  test(`${what} while it is held: the song that stopped is back, as loud as it was`, async () => {
+  test(`${what} while it is held: the song that stopped is back, as loud as it was`, { skip: SKIP_WITHOUT_NIGHT }, async () => {
     const { x, run, press } = await suspense(3, out, 26);
     assert.equal(run.show.position, 0);
     assert.equal(run.show.suspense, null);

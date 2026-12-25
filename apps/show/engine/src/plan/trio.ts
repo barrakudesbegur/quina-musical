@@ -242,7 +242,7 @@ export function openTrio({ now, A, three, lands, order, phase, releaseBy }: {
   return {
     phase, spinStart, loopStart: start, bar: 4 * beat, beat, bpb: 4, hook, exit: null, exitIndex: null,
     a: A ? { songId: A.songId, stopAt: start + 0.02, exitStart: stop ? Math.max(spinStart, start - stop.beatSec / 2) : spinStart } : null,
-    events, overA: null, 
+    events, overA: null,
     // One is still being heard when it lets go by itself, for long enough to put the race after it.
     trio: { three, lands, order, looks: holdLooks(own, order, start, releaseBy + SUSPENSE.scheduleAheadSec) },
   };
