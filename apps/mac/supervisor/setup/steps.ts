@@ -13,6 +13,11 @@ import type { RepertoireProblem, SetupFacts } from '../world.ts';
 const run = promisify(execFile);
 
 export const NEED_FREE_BYTES = 10e9;
+/** And once they are all here: room for a night's journal and logs, the least the checks take too (preflight
+ * diskCheck). It asked for the 10 GB still, and a Mac that filled up (its own swap files are enough) could not start its
+ * show again. */
+export const NIGHT_FREE_BYTES = 1e9;
+export const needFree = (media: { done: boolean }): number => (media.done ? NIGHT_FREE_BYTES : NEED_FREE_BYTES);
 
 /** Where each step looks. Paths, so a test can point every one at a scratch folder. */
 export interface SetupPlaces {
@@ -144,11 +149,13 @@ export async function detectSetup(p: SetupPlaces): Promise<SetupFacts> {
   } catch {
     // no analysis index: the media step says the files are missing
   }
+  const media = mediaFacts(p);
+  const needBytes = needFree(media);
   return {
-    disk: { step: 'disk', done: freeBytes >= NEED_FREE_BYTES, freeBytes, needBytes: NEED_FREE_BYTES },
+    disk: { step: 'disk', done: freeBytes >= needBytes, freeBytes, needBytes },
     macWiiPair: { step: 'macWiiPair', done: fs.existsSync(path.join(p.applications, 'MacWiiPair.app')) },
     cloudKey: p.cloudKey,
-    media: { step: 'media', ...mediaFacts(p), songsWithoutAudio },
+    media: { step: 'media', ...media, songsWithoutAudio },
     plan: { step: 'plan', ...planFacts(p.linkDir) },
     remotePairing: { step: 'remotePairing', done: remotePaired(await p.bluetooth()) },
   };

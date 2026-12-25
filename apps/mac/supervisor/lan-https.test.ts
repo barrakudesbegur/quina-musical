@@ -51,7 +51,7 @@ test('a new address is named once, also while the show runs, and remembered', as
   await l.look('172.20.10.2', false);
   await l.look('172.20.10.2', false);
   await l.look('192.168.43.17', false);
-  assert.deepEqual(l.asked, ['PUT /api/lan-dns {"address":"172.20.10.2"}', 'PUT /api/lan-dns {"address":"192.168.43.17"}']);
+  assert.deepEqual(l.asked.filter((x) => x.startsWith('PUT')), ['PUT /api/lan-dns {"address":"172.20.10.2"}', 'PUT /api/lan-dns {"address":"192.168.43.17"}']);
   assert.deepEqual(readNames(namesFile(l.dir)), ['172.20.10.2', '192.168.43.17']);
 });
 
@@ -77,7 +77,7 @@ test('no internet: asked again a minute later; a cloud that isn\'t set up: ten; 
   assert.deepEqual(off.asked, []);
 });
 
-test('Let\'s Encrypt hears nothing while a show runs or the cloud isn\'t set up; an order that fails is made again in ten minutes, then twice as long each time, up to six hours, restarts included', async () => {
+test('Let\'s Encrypt hears nothing while the cloud isn\'t set up; the first certificate waits for no show to stop; an order that fails is made again in ten minutes, then twice as long each time, up to six hours, restarts included', async () => {
   let ready = false;
   const cloud = () => Response.json({ ready, ok: true });
   const l = laptop(cloud);
@@ -87,8 +87,6 @@ test('Let\'s Encrypt hears nothing while a show runs or the cloud isn\'t set up;
   ready = true;
   l.clock.now += 600_000;
   await l.look(null, false);
-  assert.equal(orders(l.asked), 0);
-  await l.look(null);
   assert.equal(orders(l.asked), 1);
   assert.match(l.lines.at(-1)!, /no authority here/);
   const again = laptop(cloud, { home: l.home });
@@ -150,6 +148,19 @@ test('a certificate that may have been given counts even if it is lost on its wa
     };
     assert.deepEqual([await tries(minutes - 1), await tries(minutes)], [0, 1], breaks);
   }
+});
+
+test('a certificate in its last third is renewed only once no show runs', async () => {
+  const l = laptop(() => Response.json({ ready: true, ok: true }));
+  const orders = () => l.asked.filter((x) => x.includes('letsencrypt')).length;
+  fs.mkdirSync(l.dir, { recursive: true });
+  fs.writeFileSync(tlsFile(l.dir), authority.issue([`*.${LAN_DOMAIN}`]));
+  const { validFrom, validTo } = new X509Certificate(fs.readFileSync(tlsFile(l.dir), 'utf8'));
+  l.clock.now = Date.parse(validFrom) + 0.8 * (Date.parse(validTo) - Date.parse(validFrom));
+  await l.look(null, false);
+  assert.equal(orders(), 0);
+  await l.look(null);
+  assert.equal(orders(), 1);
 });
 
 test('due: none, another name\'s, or in its last third', () => {

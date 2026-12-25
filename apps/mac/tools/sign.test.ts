@@ -55,6 +55,9 @@ test('inside-out: each native, Sparkle’s helpers then its framework, node with
   assert.deepEqual(steps[5]?.args, [...base, '--identifier', 'org.barrakudesbegur.quina-musical.node', '--entitlements', '/s/node.entitlements', `${app}/Contents/MacOS/node`]);
   assert.deepEqual(steps[6]?.args, [...base, '--entitlements', '/s/app.entitlements', app], 'the app loads Sparkle.framework: library validation off');
   assert.deepEqual(APP_ENTITLEMENTS, ['com.apple.security.cs.disable-library-validation']);
+  // A hotfix: the same identity, and nothing asked of Apple.
+  const hotfix = signSteps({ app, bundleId: 'b', identity: 'ABCDEF', natives, nodeEntitlements: '/s/e', appEntitlements: '/s/a', timestamp: false });
+  for (const s of hotfix) assert.deepEqual(s.args.slice(0, 6), ['--force', '--sign', 'ABCDEF', '--options', 'runtime', '--timestamp=none']);
   // Ad hoc: Apple's timestamp service signs only real identities.
   const adHoc = signSteps({ app, bundleId: 'b', identity: '-', natives: [], nodeEntitlements: '/s/e', appEntitlements: '/s/a' });
   for (const s of adHoc) assert.deepEqual(s.args.slice(0, 6), ['--force', '--sign', '-', '--options', 'runtime', '--timestamp=none']);
@@ -75,7 +78,7 @@ test('node’s entitlements: JIT, and loading the natives an ad hoc build signs 
 
 test('build.ts signs with sign.ts and checks the bundle', () => {
   const build = fs.readFileSync(path.join(MAC, 'tools/build.ts'), 'utf8');
-  assert.match(build, /signSteps\(\{ app, bundleId, identity, natives, nodeEntitlements, appEntitlements \}\)/);
+  assert.match(build, /signSteps\(\{ app, bundleId, identity, natives, nodeEntitlements, appEntitlements, timestamp \}\)/);
   assert.match(build, /machOFiles\(path\.join\(app, 'Contents', 'Resources', 'app'\)\)/);
   assert.match(build, /'codesign', \['--verify', '--deep', '--strict'/);
   assert.doesNotMatch(build, /'--sign', '-', '--timestamp=none', staging/, 'no more ad hoc signing of the bundle alone');

@@ -1283,7 +1283,7 @@ export class Supervisor {
       this.world.lan = lan;
       this.changed();
     }
-    // The console's https address (D684): this address's name, and this laptop's certificate while nothing plays.
+    // The console's https address (D684): this address's name, and this laptop's certificate.
     void this.lanHttps?.look({ creds: this.creds, address: lan?.address ?? null, stopped: this.world.life.kind === 'stopped' });
   }
 

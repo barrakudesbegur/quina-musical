@@ -71,9 +71,11 @@ export interface SignStep {
 
 /** codesign's arguments for each step, in order; `natives` from machOFiles(Contents/Resources/app). Sparkle's parts keep
  * their own identifiers. Node gets the app's bundle id with `.node` as its identifier, the same with every identity (ad
- * hoc would make up `node-<hash>`). Every identity signs the same pieces the same way. */
-export function signSteps(o: { app: string; bundleId: string; identity: string; natives: string[]; nodeEntitlements: string; appEntitlements: string }): SignStep[] {
-  const base = ['--force', '--sign', o.identity, '--options', 'runtime', o.identity === '-' ? '--timestamp=none' : '--timestamp'];
+ * hoc would make up `node-<hash>`). Every identity signs the same pieces the same way. `timestamp: false` asks Apple's
+ * timestamp server for nothing: notarization wants its stamp, a build for this very Mac (a hotfix) doesn't, and that server
+ * doesn't always answer. */
+export function signSteps(o: { app: string; bundleId: string; identity: string; natives: string[]; nodeEntitlements: string; appEntitlements: string; timestamp?: boolean }): SignStep[] {
+  const base = ['--force', '--sign', o.identity, '--options', 'runtime', o.identity === '-' || o.timestamp === false ? '--timestamp=none' : '--timestamp'];
   const node = path.join(o.app, 'Contents', 'MacOS', 'node');
   return [
     ...o.natives.map((target) => ({ target, args: [...base, target] })),

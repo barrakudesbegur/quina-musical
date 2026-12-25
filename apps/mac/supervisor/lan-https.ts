@@ -1,7 +1,8 @@
 // What the show's https address needs (D684, relay/secure.ts), kept in <home>/lan-https/ by the supervisor:
 // - names.json: the DNS name of each address this laptop has had, made by the cloud (/api/lan-dns) the first time.
 // - tls.pem: this laptop's own certificate, asked of Let's Encrypt here and renewed here, so its private key never leaves
-//   this Mac. The cloud only sets the DNS record that proves the names are ours. Asked for only while no show runs.
+//   this Mac. The cloud only sets the DNS record that proves the names are ours. The first is asked for as
+//   soon as the cloud can help, renewals only while no show runs.
 // Everything waits on the cloud's own word that it is set up; until then, and whenever anything here fails, the show has
 // only its http address, as before.
 import { X509Certificate } from 'node:crypto';
@@ -79,7 +80,9 @@ export class LanHttps {
     this.busy = true;
     try {
       if (address && this.now() >= this.nameAgainMs && !readNames(namesFile(this.dir)).includes(address)) await this.name(creds, address);
-      if (stopped && this.now() >= this.orderAgainMs && certificateDue(tlsFile(this.dir), this.now())) await this.certificate(creds);
+      const file = tlsFile(this.dir);
+      // The first one at any time: people open the app and start the show at once. The show takes it up while it plays.
+      if ((stopped || !readTls(file, this.now()).ok) && this.now() >= this.orderAgainMs && certificateDue(file, this.now())) await this.certificate(creds);
     } catch (error) {
       this.say(`https: ${error instanceof Error ? error.message : String(error)}`);
     } finally {

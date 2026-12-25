@@ -10,7 +10,7 @@
 //   npm run hotfix -- web --back       the website as it was
 //
 // The app is signed here with the same Developer ID as the released one, so macOS keeps its permissions (the Wii remote's
-// among them); it isn't notarized, which only a downloaded app needs. Its version stays the live one: an update offered
+// among them); it isn't notarized, which only a downloaded app needs, so nothing of the app's needs the internet. Its version stays the live one: an update offered
 // later replaces it as any other. While a show plays, everything heavy runs on the slow cores.
 import { execFileSync, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -136,7 +136,7 @@ async function app(p: Places, mode: 'prepare' | 'now' | 'back'): Promise<void> {
     const id = identity(p);
     const from = Date.now();
     for (const config of ['tsconfig.json', 'tsconfig.node.json', 'tsconfig.ui.json']) heavy('npx', ['tsc', '--noEmit', '-p', `apps/show/${config}`]);
-    await prepareApp(p, (dest) => heavy('node', ['apps/mac/tools/build.ts', '--release', '--identity', id, '--dest', dest]));
+    await prepareApp(p, (dest) => heavy('node', ['apps/mac/tools/build.ts', '--release', '--no-timestamp', '--identity', id, '--dest', dest]));
     heavy('node', ['apps/mac/tools/smoke.ts', '--app', waiting(p), '--port', '5510']);
     say(`ready in ${Math.round((Date.now() - from) / 1000)} s: ${about(waiting(p))}. In use: ${about(p.installed)}.`);
     say(`Nothing has changed yet. At the next Break (some 6 s without music): npm run hotfix -- app --now   (commit ${sha})`);

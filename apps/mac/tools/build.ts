@@ -87,7 +87,7 @@ async function main(): Promise<void> {
   const sha = run('git', ['rev-parse', '--short=8', 'HEAD'], REPO);
   fs.writeFileSync(path.join(contents, 'Info.plist'), infoPlist({ variant: o.variant, version: pkg.version, commit: `${sha}${dirty}`, sparkleKey }));
 
-  sign(staging, o.variant.bundleId, o.identity);
+  sign(staging, o.variant.bundleId, o.identity, o.timestamp);
 
   fs.rmSync(app, { recursive: true, force: true });
   fs.renameSync(staging, app);
@@ -105,7 +105,7 @@ function sparkleFramework(from: string, to: string): void {
 }
 
 /** Inside-out with the hardened runtime (sign.ts), then codesign's strict check of the whole bundle. */
-function sign(app: string, bundleId: string, identity: string): void {
+function sign(app: string, bundleId: string, identity: string, timestamp: boolean): void {
   const natives = machOFiles(path.join(app, 'Contents', 'Resources', 'app'));
   say(`signing (${identity === '-' ? 'ad hoc' : identity}, hardened runtime): ${natives.length} natives, Sparkle, node, the app`);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'quina-sign-'));
@@ -114,7 +114,7 @@ function sign(app: string, bundleId: string, identity: string): void {
     fs.writeFileSync(nodeEntitlements, entitlementsPlist(NODE_ENTITLEMENTS));
     const appEntitlements = path.join(scratch, 'app.entitlements');
     fs.writeFileSync(appEntitlements, entitlementsPlist(APP_ENTITLEMENTS));
-    for (const step of signSteps({ app, bundleId, identity, natives, nodeEntitlements, appEntitlements })) execFileSync('codesign', step.args, { stdio: 'inherit' });
+    for (const step of signSteps({ app, bundleId, identity, natives, nodeEntitlements, appEntitlements, timestamp })) execFileSync('codesign', step.args, { stdio: 'inherit' });
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }

@@ -253,7 +253,8 @@
         <span class="alert-banner__text" role="alert">{S.address.lost}</span>
         <span class="alert-banner__fix">{S.address.toPlain}<Icon name="chevron" /></span>
       </button>
-    {:else if !alert && model.address.secure && flow.scene === 'before'}
+    {:else if !alert && model.address.secure && (flow.scene === 'before' || flow.scene === 'interval' || flow.scene === 'after' || flow.pause !== null)}
+      <!-- D684: only when no song waits for a finger: the doors, a Break, Pausa. In a round it's in the menu. -->
       <button type="button" class="alert-banner alert-banner--action" data-state="secure" data-level="warning" onclick={() => model.toSecure()}>
         <Icon name="alert" />
         <span class="alert-banner__text">{S.address.sleeps}</span>
