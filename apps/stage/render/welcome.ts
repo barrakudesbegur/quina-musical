@@ -19,6 +19,8 @@ export class WelcomeScene implements SceneRenderer<WelcomeView> {
   private readonly title = h('h1', { class: 'welcome__title', data: { anim: 'idle' } }, this.name);
   private readonly letters = new Letters(this.name);
   private readonly garland = new Garland(STAGE.garland);
+  /** The music's grid the name moves on, and since when: a phrase that had begun before is let go by. */
+  private heard: { grid: number; sinceMs: number } | null = null;
 
   constructor(env: SceneEnv) {
     this.env = env;
@@ -33,7 +35,8 @@ export class WelcomeScene implements SceneRenderer<WelcomeView> {
     this.garland.paint(garlandLook(STAGE.welcomeHeat), nowMs);
     const music = this.env.music(nowMs);
     const { up, tilt } = STAGE.letters.welcome;
-    if (music) this.letters.pose((i, n) => letterWave(music.at, i, n, music.perBar), up * music.gain, tilt * music.gain);
+    if (music?.grid !== this.heard?.grid) this.heard = music && { grid: music.grid, sinceMs: nowMs };
+    if (music && this.heard && nowMs - music.at * music.stepMs >= this.heard.sinceMs) this.letters.pose((i, n) => letterWave(music.at, i, n, music.perBar), up * music.gain, tilt * music.gain);
     else this.letters.rest();
   }
 

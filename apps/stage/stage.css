@@ -1066,6 +1066,11 @@
   color: var(--color-accent);
 }
 
+/* It swells on the beat (`sticker-beats`). */
+.round-start__title > .round-title__name {
+  display: inline-block;
+}
+
 .round-start__rule {
   font-size: var(--stage-text-sm);
   color: var(--color-text-muted);
