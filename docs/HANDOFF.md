@@ -22,11 +22,20 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (25 Dec, 7:30 am on the Mac): the audio and motion batch is live in Mac app 0.1.74
+## Now (25 Dec, 9:35 pm on the Mac): the three-song Suspens is live in Mac app 0.1.76
+
+- **Live:** Worker `0c46a2b7` and Mac app 0.1.76 from `production-37c17c301ff1` (D681 to D683, #73, #76 to #80). Rollback of the Worker: `npx wrangler rollback 8df6cdfa-878e-4c59-94a1-6bfc1f6cc696`.
+- **The laptops:** «Cerca actualitzacions…» to 0.1.76. In So, pick the output that is plugged in: with one that isn't there the show won't start.
+- **Tried with people, 25 Dec:** Quina 1 for real on 0.1.74, the other rounds skipped through for their songs. The Wii remote worked very well.
+- **Waiting for the user:** whether the Trio's sound stays or they want another; a notice on the console when it can't keep the tablet awake (over the hotspot's plain http); the intro songs of rounds 2 to 12, and their pass over the 135 songs' hooks.
+- **For the night:** the laptop is short of memory (16 GB, the show's decoded audio paged out with Chrome, Xcode and other sessions open). Close everything else.
+- **Never tried:** the Trio in a room, a real iPhone or a cheap Android with the new animations, the night's projector and sound system.
+
+## Before (25 Dec, 7:30 am on the Mac): the audio and motion batch is live in Mac app 0.1.74
 
 - **Live:** Worker `eb7162af` and Mac app 0.1.74 from `production-9f144e4aa014` (D674–D680, #63). The intro music is in R2. Rollback of the Worker: `npx wrangler rollback be7d3c06-1b7f-441a-8895-f4b85071942f`.
 - **The laptops:** «Cerca actualitzacions…» to 0.1.74, then «Comprova-ho tot» and «Baixa els fitxers» if it asks. The cloud still holds the test Game of 24 December, stopped in Quina 3, so phones say «Sense connexió»: a «Partida nova» clears it.
-- **Dropped for this year:** a Suspense made of mashups or a roulette of songs, and a party version of the song playing (labs in #60, #61, #68: prototypes, never to merge as they are). Today's Suspense is unchanged; the user finds its sound very bad.
+- **Dropped for this year:** a Suspense made of mashups or a roulette of songs, and a party version of the song playing (labs in #60, #61, #68: prototypes, never to merge as they are). The user asked that evening for the roulette after all, as D683.
 - **Waiting for the user:** the intro songs of rounds 2 to 12 (Parasail for now), and their pass over the 135 songs' hooks.
 - **Never tried:** a real iPhone or a cheap Android with the new animations, the night's projector and sound system.
 
