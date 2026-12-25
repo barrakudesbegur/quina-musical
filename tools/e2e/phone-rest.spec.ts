@@ -25,6 +25,7 @@ const SCENES = {
   'the round, on Historial': 'demo=play&view=historial&bpm=112',
   'your song, «LÍNIA!»': 'demo=lineDone&view=cartrons&bpm=112',
   'your song, on a whole card': 'demo=lineDone&view=cartrons&bpm=112&cards=57',
+  'your song, on a card under the fold (the hint to it)': 'demo=heatFire&view=cartrons&bpm=124&cards=100,107,114,121,128,135,142,149,156,163,170,177',
   'the Break': 'demo=break',
   'before the night': 'demo=beforeStart',
   'Info over the round': 'demo=lineDone&view=cartrons&bpm=112&open=info',

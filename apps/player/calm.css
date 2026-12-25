@@ -17,7 +17,7 @@
     .running-ring__strip,
     .number-disc__ring circle,
     /* the rest */
-    .home-hint__button .icon,
+    .home-hint__button .icon-button__leading,
     .break__ring[data-now] .ring__value,
     .nino[data-motion],
     .order-pill-beams

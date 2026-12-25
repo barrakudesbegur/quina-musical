@@ -52,7 +52,7 @@ const ATMOSPHERE: Readonly<Record<string, string | null>> = {
   'player-your-song-rise': null,
   'running-ring': '.running-ring__strip',
   'number-disc-run': '.number-disc__ring circle',
-  'home-hint-nudge': '.home-hint__button .icon',
+  'home-hint-nudge': '.home-hint__button .icon-button__leading',
   'break-now': '.break__ring[data-now] .ring__value',
   'nino-sway': '.nino[data-motion]',
   'nino-breathe': '.nino[data-motion]',

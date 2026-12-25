@@ -504,7 +504,7 @@ html:active-view-transition-type(home-crossfade)::view-transition-new(root) {
     --home-hint-way: 1;
   }
 
-  :where(.player[data-motion='full']) .home-hint__button .icon-button__piece > .icon {
+  :where(.player[data-motion='full']) .home-hint__button .icon-button__leading {
     animation: home-hint-nudge 1.6s ease-in-out infinite;
   }
 

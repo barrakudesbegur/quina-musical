@@ -60,7 +60,11 @@
   z-index: -1;
 }
 
-.icon-button__piece > .icon {
+.icon-button__leading {
+  display: grid;
+}
+
+:is(.icon-button__piece, .icon-button__leading) > .icon {
   width: var(--icon-button-icon);
   height: var(--icon-button-icon);
 }
