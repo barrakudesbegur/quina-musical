@@ -78,7 +78,8 @@ export function readNames(file: string): string[] {
   }
 }
 
-/** Asked straight of the network's DNS servers, past macOS's own cache, and never on the thread pool the songs load on. */
+/** Asked straight of the network's DNS servers, past macOS's own cache, and never on the thread pool the songs load on.
+ * (QUINA_LAN_DNS: a test's own server.) */
 export function networkResolver(servers = process.env.QUINA_LAN_DNS): (name: string) => Promise<string[]> {
   return (name) => {
     const resolver = new dns.promises.Resolver({ timeout: 2000, tries: 2 });

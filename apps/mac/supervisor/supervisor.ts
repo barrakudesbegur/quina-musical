@@ -305,8 +305,9 @@ export class Supervisor {
   private reviewStarting: Promise<ReviewServer | null> | null = null;
 
   private readonly spotify?: SpotifyHost;
-  /** What the show's https address needs (D684): the names and this laptop's certificate. */
-  private readonly lanHttps: LanHttps;
+  /** What the show's https address needs (D684): the names and this laptop's certificate. Only the person's own app has
+   * one: a verify run or a test with a home of its own would spend the week's few certificates on nothing. */
+  private readonly lanHttps: LanHttps | null;
 
   constructor(o: SupervisorOptions) {
     this.home = o.home;
@@ -324,7 +325,8 @@ export class Supervisor {
     this.applications = o.applications ?? '/Applications';
     this.openUrl = o.openUrl ?? ((url) => spawn('/usr/bin/open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref());
     if (connect) this.spotify = new SpotifyHost(this.openUrl);
-    this.lanHttps = new LanHttps({ home: this.home, log: this.log, directory: process.env.QUINA_ACME });
+    const ownHome = path.join(os.homedir(), 'Library', 'Application Support', 'Quina');
+    this.lanHttps = this.home === ownHome || process.env.QUINA_ACME ? new LanHttps({ home: this.home, log: this.log, directory: process.env.QUINA_ACME }) : null;
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
     const settings = this.loadSettings();
@@ -1282,7 +1284,7 @@ export class Supervisor {
       this.changed();
     }
     // The console's https address (D684): this address's name, and this laptop's certificate while nothing plays.
-    void this.lanHttps.look({ creds: this.creds, address: lan?.address ?? null, stopped: this.world.life.kind === 'stopped' });
+    void this.lanHttps?.look({ creds: this.creds, address: lan?.address ?? null, stopped: this.world.life.kind === 'stopped' });
   }
 
   private pollLink(): void {

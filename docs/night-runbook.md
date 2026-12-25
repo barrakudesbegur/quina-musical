@@ -95,6 +95,7 @@ The prizes can change until the night starts. None of this needs a new version o
 6. **The tablet.**
    - Join it to phone A's hotspot. Set its screen to never turn off (iPad: Settings → Display & Brightness → Auto-Lock → Never; Android: Display → Screen timeout, the longest).
    - On the laptop: Adreces → **Consola a la tauleta** → **QR…**. Scan it with the tablet. Treat that QR like the hotspot's password: no photos.
+   - If the console says **«La pantalla d'aquesta tauleta es pot apagar sola.»**, press it. The console opens at another address, and ☰ → «Aquest dispositiu» must say «La pantalla no s'apaga sola.» If the banner doesn't come, go on as you are: the setting above is what keeps the screen on.
    - Switch phone A's hotspot off and on again: do the laptop and the tablet both come back by themselves?
    - *If the console doesn't open:* some phones keep their hotspot's devices apart. Try phone B's hotspot. Or open the console online on the tablet's own data: Adreces → **Consola en línia** → **QR…**, with the Barrakudes login. Sign in with it that same day, even if it opens without asking: a login from the day before can run out in the middle of the night. Or work [without the tablet](#without-the-tablet).
 7. **The sound.**
@@ -133,7 +134,7 @@ The prizes can change until the night starts. None of this needs a new version o
     - then, in comandes, a manager **pauses the customers' orders** with the message «Encara no hem obert», so nobody orders before the doors. Phones show that message. Don't close the event: it can't be opened again as it was.
 12. **The rehearsal, with the presenters.** Console: enter some cards in ☰ → «Cartrons venuts», then **Començar la nit** (the welcome), **Premis de la Quina 1**, **Barreja**, a few songs, «Parlem», a claim and its Check. From the back of the tent, can you read the songs and the Check? The presenters do it themselves, with the tablet and then the Wii remote: a round's introduction and its prizes, a Line, a Quina and its Break. Then jump to the Desgraciat and the Especial in ☰ → **Proves**. The orders stay paused (step 11).
 13. **Break it on purpose.**
-    - Switch off phone A's mobile data: the show must go on, and the app say «Sense núvol: el show continua.» Switch it back on: Enllaç goes back to «Al dia» by itself.
+    - Switch off phone A's mobile data: the show must go on, and the app say «Sense núvol: el show continua.» Reload the tablet's console meanwhile: it must open, or show a button that opens it. Switch the data back on: Enllaç goes back to «Al dia» by itself.
     - Try the [swap to the spare laptop](#swap-to-the-spare-laptop). Then stop the spare's show and, on the show laptop, press **Torna a agafar el relleu…**.
 14. **Stop the test:** **Aturar el show…** → **Atura el show**.
 
@@ -185,6 +186,7 @@ Read the app's banner first: it usually says what to do, and the app repairs mos
 | What you see | What to do |
 |---|---|
 | **«Sense núvol: el show continua.»** Phones say «Sense connexió». | Nothing: the show goes on, and everything catches up by itself. If phone A has no signal, join the laptop and the tablet to **phone B**'s hotspot, and scan the tablet's QR again (Adreces): the address changes. |
+| **The tablet says «Si no torna, obre la consola per l'altra adreça.» or «No trobem el portàtil».** | Press its button: the console opens again, at the address that needs no internet. If the show itself has stopped, wait for it first. |
 | **The tablet's console won't connect.** | Drive from the laptop or the Wii remote ([Without the tablet](#without-the-tablet)). Meanwhile, check that the laptop and the tablet are both on phone A's hotspot and scan the QR again. If it still fails, use «Consola en línia» on the tablet's own data, or phone B's hotspot for both. |
 | **«El show s'ha aturat. Tornant a engegar…»** | Wait about 15 s: the app starts it again and says where it came back. In the middle of a round it's in **Pausa**, at the last song that counted: end the Pausa on the console. Anywhere else (the welcome, a round's prizes, a celebration, a Break) it goes on with its music, with no Pausa to end. If it says «El show no s'ha pogut tornar a engegar.», press **Torna a engegar**. |
 | **The app closes, but the music goes on.** | Open the app again. It finds the show as it was. |
