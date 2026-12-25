@@ -11,7 +11,7 @@ import { EXITS, RECIPES, THEATRICAL, DEFAULT_WEIGHTS, NO_CAPS, familyGroup, ramp
 import { deckTimeline, hookGrid, dbToGain } from './timeline.ts';
 import { pickHook } from './hooks.ts';
 import { SPIN_LIMITS, spinWindow } from './pace.ts';
-import { startBeats, startMaterial } from './starts.ts';
+import { heardAfter, startMaterial, startSpan } from './starts.ts';
 import type { LeaveMove } from './starts.ts';
 import { carryBeat, grooveBed, plainBeat, planEntrance } from './entrance.ts';
 import type { Entrance } from './entrance.ts';
@@ -95,7 +95,7 @@ export interface SignatureSource {
 export interface IncomingSong {
   songId: number;
   analysis: Analysis;
-  stems?: Readonly<Record<string, { readonly parts: readonly StemName[]; readonly groove?: boolean }>> | null;
+  stems?: Readonly<Record<string, { readonly parts: readonly StemName[]; readonly groove?: boolean; readonly breaths?: readonly number[] }>> | null;
   blend?: BlendSource | null;
   /** Its approved Signatures whose audio is decoded (runtime SignatureStore). */
   signatures?: readonly SignatureSource[] | null;
@@ -107,8 +107,6 @@ export interface IncomingSong {
   vocalPreverbs?: readonly string[] | null;
   /** Its hooks' keys, by hook id (data/keys). */
   keys?: Readonly<Record<string, KeyInfo>> | null;
-  /** Its sung sentences (data/stems `lines`): a quick start may open with the one into its hook. */
-  lines?: Lines | null;
 }
 
 /**
@@ -321,10 +319,9 @@ export interface PlanRequest {
   spin?: SpinWindow | null;
   /**
    * With no song leaving (or one that has just run out): a quick start (plan/starts.ts) instead of the long build, and
-   * the music that plays, to leave with a move: a track (a fail song, Pausa's) or the winner's song. Left out for a
-   * round's first song.
+   * whether other music plays, to leave with the start's move. Left out for a round's first song.
    */
-  quickStart?: { music: 'track' | 'song' | null } | null;
+  quickStart?: { music: boolean } | null;
   /** Previous plans' summaries. */
   history?: readonly PlanSummary[];
   /** Seeded random. */
@@ -378,7 +375,7 @@ export function chooseRecipe({ hasA, phase, history = [], rng, override = null, 
     const recipe = RECIPE_LOOKUP[id];
     if (!recipe || !possible(recipe, hasA, caps) || avoid.includes(id)) continue;
     let weight = w * (factors?.[id] ?? 1);
-    if (recipe.start) weight *= recency(id, memory.starts, VARIETY.start);
+    if (recipe.start) weight *= recency(id, memory.starts, VARIETY.start) * recency(recipe.start.mood, memory.starts.map((s) => RECIPE_LOOKUP[s ?? '']?.start?.mood), VARIETY.startMood);
     else if (many) weight *= recency(id, memory.recipes, VARIETY.recipe) * recency(familyGroup(recipe.family), families, VARIETY.family);
     if (many && id !== 'R10' && THEATRICAL.has(id) && last && THEATRICAL.has(last.recipe)) weight = 0;
     // Never one family (the spiral counts as an echo) three times in a row.
@@ -387,7 +384,7 @@ export function chooseRecipe({ hasA, phase, history = [], rng, override = null, 
     if (recipe.cooldown && history.slice(-recipe.cooldown).some((h) => h.recipe === id)) weight = 0;
     weights[recipe.id] = weight; // RECIPES are keyed by their id, so this is `id`, typed
   }
-  if (!hasA) return RECIPES[weightedPick(weights, rng) ?? (caps.start ? 'E9' : phase.name === 'final' ? 'R10' : 'R7')];
+  if (!hasA) return RECIPES[weightedPick(weights, rng) ?? (caps.start ? 'E1' : phase.name === 'final' ? 'R10' : 'R7')];
   // DEFAULT_WEIGHTS are all positive, so a recipe is always drawn; with every one of them turned down, the Slam cut plays.
   const usual = Object.fromEntries(Object.entries(DEFAULT_WEIGHTS).filter(([id]) => !avoid.includes(id)));
   return RECIPES[weightedPick(weights, rng) ?? weightedPick<RecipeId>(usual, rng) ?? 'R1'];
@@ -487,8 +484,8 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
   const { caps, blend, teaseStems } = transitionCaps(A, B, hook, tl);
   // No song leaving, mid-round: a quick start, whatever the Pace.
   if (!tl && quickStart) {
-    win = { slot: win.slot, dTarget: STARTS.targetSec, dMin: STARTS.minSec, dMax: STARTS.maxSec };
-    caps.start = startMaterial({ gB, hook, stems: B.stems?.[hook.id], bars: B.stemBars, lines: B.lines, leaveSec: quickStart.music ? STARTS.leaveSec.stop : STARTS.atOnceSec });
+    win = { slot: win.slot, dTarget: STARTS.minSec, dMin: STARTS.minSec, dMax: STARTS.maxSec };
+    caps.start = startMaterial({ gB, hook, stems: B.stems?.[hook.id], bars: B.stemBars, music: quickStart.music });
   }
   const aState: OutgoingDeck | null = tl ? { tl, level: duckLevel, bars: A?.stemBars ?? null, rate: A?.deck.rate ?? 1 } : null;
   const memory = memoryOf(history);
@@ -502,7 +499,7 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
   const leadInSec = Math.min(hook.leadInSec ?? 0, hook.downbeatSec, win.dMax * ENTRANCE.mostOfSpin);
   const beatA = tl && A ? A.analysis.tempo.barSecMedian / tl.bpb : 0;
   const leadInFor = (r: Recipe) => (STOPS.has(r.family) ? Math.min(leadInSec, ENTRANCE.afterStopBeats * gB.beat) : leadInSec);
-  const entranceAt = (r: Recipe, T: number, floor: number, ownDrumsPlay = Boolean(r.start?.playsDrums)): Entrance | null => (r.shape === 'S3' || r.ownsEntrance ? null : planEntrance({
+  const entranceAt = (r: Recipe, T: number, floor: number, ownDrumsPlay = false): Entrance | null => (r.shape === 'S3' || r.ownsEntrance ? null : planEntrance({
     leadInSec: leadInFor(r), T, floor, tempoRatio: r.shape === 'S1' && tl && A ? A.analysis.tempo.bpm / B.analysis.tempo.bpm : null, beatA, beatB: gB.beat, parts: teaseStems, ownDrumsPlay,
   }));
   /** How long before B's hook A must be gone and B stands alone: its pickup, or the lead-in it plays on its own grid. */
@@ -697,19 +694,13 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
 
   let leave: Plan['leave'] = null;
   if (!best && caps.start && recipe.start) {
-    // A quick start: nothing sets the clock, so the hook lands where the song's own beats (or its sentence) want it.
+    // A quick start: nothing sets the clock, so the hook lands where the start wants it.
     exit = null;
     const { start } = recipe;
-    const moves: readonly LeaveMove[] = quickStart?.music === 'song' && start.leave.some((m) => m !== 'rewind') ? ['stop'] : start.leave;
-    const fresh = moves.filter((m) => m !== memory.leaves[memory.leaves.length - 1]);
-    const move = pick(fresh.length ? fresh : moves, rng);
-    if (quickStart?.music) leave = { move, at: spinStart, sec: STARTS.leaveSec[move] };
-    const heardAfter = leave?.sec ?? STARTS.atOnceSec;
-    const e = spinStart + heardAfter;
-    // Cut dead, the start is heard half a second sooner: a longer one then, when the song has it.
-    const own = startBeats(gB, heardAfter) * gB.beat;
-    if (own <= Math.min(caps.start.runSec, hook.downbeatSec)) caps.start = { ...caps.start, spanSec: own };
-    const span = start.spanSec?.(caps.start) ?? caps.start.spanSec;
+    if (caps.start.music) leave = { move: start.leave.move, at: spinStart, sec: start.leave.sec };
+    const e = spinStart + heardAfter(start, caps.start);
+    // Drawn, so it fits (`needs`); asked for by name, too.
+    const span = startSpan(start, caps.start) ?? STARTS.minSec;
     best = { T: e + span, i: null, land: null, e, phraseClass: null, cost: null, lead: start.runsIn ? span : leadFor(recipe, 0), n: Math.round((span / gB.bar) * 2) / 2, teaseBars: 0, relaxed: false, blend: null, cuts: false };
   } else if (!best && !tl) {
     // Opener (nothing playing): a build from silence on B's grid, ending at the target duration.
@@ -734,20 +725,18 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
   const pickupAt = T - pickup;
   // A stem Tease plays B's own drums under the build: the lead-in then leaves them to it.
   const teasesDrums = recipe.shape === 'S2' && teaseBars > 0 && Boolean(teaseStems?.includes('drums'));
-  // A start is heard for a moment before B rises over it.
-  const entrance = entranceAt(recipe, T, recipe.start ? e + STARTS.alone * (T - e) : recipe.shape === 'S2' ? Math.max(e, spinStart + 0.05) : spinStart + 0.05, teasesDrums || Boolean(recipe.start?.playsDrums));
+  const entrance = entranceAt(recipe, T, recipe.shape === 'S2' ? Math.max(e, spinStart + 0.05) : spinStart + 0.05, teasesDrums);
   const gapStart = pickupAt - gapBeats * gB.beat;
   const events: PlanEvent[] = [];
   let finishesLine = false;
   if (tl) events.push(ramp('A.gain', spinStart, spinStart + 0.4, 1, duckLevel, 'lin'));
-  events.push(sfx('whoosh', spinStart, phase.dress.whooshDb));
+  if (!recipe.start) events.push(sfx('whoosh', spinStart, phase.dress.whooshDb)); // a start opens with its own sound
 
   // The landing layer: the reverse cymbal, a dry landing, B's pre-verb (when it is rendered and A is cut low,
   // gone, or in a compatible key by then), or D14's tape start (B powering up inside a silent gap, never after a
   // low-passed Tease or under a Blend; most often after a stop).
   const keysMatch = keysAgree(A, B, hook);
-  const runsIn = Boolean(recipe.start?.runsIn);
-  const preverbFits = !entrance && !runsIn && Boolean(B.preverbs?.includes(hook.id)) &&
+  const preverbFits = !entrance && !recipe.start && Boolean(B.preverbs?.includes(hook.id)) &&
     (!tl || recipe.shape === 'S2' || gapBeats >= MOVES.preverb.clearGapBeats || Boolean(recipe.aClearsLows) || keysMatch);
   // A stem Tease plays from B's stems on B's clock, so B may still power up after it; a low-passed one plays B itself
   // (landB plays the stems when they hold the drums and more than a beat fits before the gap).
@@ -760,10 +749,15 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
   const landing = chooseLanding({
     phase, rng, preverb: preverbFits, tape: tapeRoom >= MOVES.tape.minSec, tapeBoost, force: force?.landing ?? null,
     // The open landing filters B itself: never under a Blend (B's stretched layer is already in).
-    open: recipe.shape !== 'S3' && !entrance && !runsIn,
+    open: recipe.shape !== 'S3' && !entrance && !recipe.start,
     forceImpact: force?.impact ?? null, recent: { styles: memory.landings, impacts: memory.impacts },
     sinceOrchestra: lastOrchestra < 0 ? Infinity : history.length - lastOrchestra,
   });
+  // A quick start lands its own way, never the Phase's draw: the same hit under all of them made them one.
+  if (recipe.start) {
+    const { impact, boomDb } = recipe.start.landing;
+    Object.assign(landing, { style: 'dry', impact, samples: boomDb ? [['boom', boomDb[phase.name]]] : [], sampleLeadSec: 0.03 });
+  }
   const vocalPreverb = Boolean(B.vocalPreverbs?.includes(hook.id)) && singsAtHook(B, hook);
   const preverbSource: PreverbSource = vocalPreverb ? (force?.preverbSource ?? (landing.style === 'preverb' && rng() < MOVES.preverb.vocalsChance ? 'vocals' : 'mix')) : 'mix';
   const preverb = landing.style === 'preverb'
@@ -783,9 +777,9 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
     const d = Math.min(pick(MOVES.tape.durSec, rng), tapeRoom);
     lead = pickup + d;
     powerUp = { from: MOVES.tape.fromRate, until: pickupAt };
-  } else if (recipe.start?.powerUpSec && caps.start) {
+  } else if (recipe.start?.windUp) {
     lead = best.lead;
-    powerUp = { from: MOVES.tape.fromRate, until: T - lead + recipe.start.powerUpSec(caps.start) };
+    powerUp = { from: recipe.start.windUp.from, until: T - lead + recipe.start.windUp.sec };
   } else {
     lead = best.lead + Math.min(DECLICK_SEC, Math.max(0, hook.downbeatSec - best.lead));
   }
@@ -801,7 +795,7 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
   const built = recipe.build({
     A: aState, i, e, T, pickupAt, gapStart, bStart, teaseFrom: powerUp ? T - best.lead : bStart, tease: teaseBars > 0, teaseStems, gB, phase, rng,
     exit, blend: best.blend, minStart, aLanes: caps.aLanes, chop: caps.chop, riff, landing, memory, entrance, sungTo: sungTo(T),
-    start: caps.start && recipe.start ? { material: caps.start, hookSec: hook.downbeatSec } : null,
+    start: recipe.start ? caps.start : null,
     force: force ? { bridge: force.bridge ?? null, variant: force.variant ?? null } : null,
   });
   const teaseStyle = teaseBars > 0 ? (built.events.some((x) => x.kind === 'stems') ? 'stems' : 'lpf') : null;

@@ -286,7 +286,7 @@ export class IntervalPlayer {
   /** A quick start presses over it (audio/leave.ts): the record is stopped by hand, or cut under the start's hit. */
   leave({ move, at, sec }: Leaving): void {
     const source = this.current?.source;
-    if (source && move !== 'cut') {
+    if (source && (move === 'stop' || move === 'rewind')) {
       source.playbackRate.setValueAtTime(source.playbackRate.value, at);
       source.playbackRate.linearRampToValueAtTime(0.05, at + sec);
     }

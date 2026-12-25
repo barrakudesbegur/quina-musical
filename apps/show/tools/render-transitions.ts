@@ -18,6 +18,8 @@ import { nodeStretchPool } from '../night/stretch-pool.ts';
 import { WasmBlendRenderer } from '../engine/src/audio/stretch/wasm-renderer.ts';
 import { withInputs } from '../engine/src/audio/plan-inputs.ts';
 import { AudioGraph } from '../engine/src/audio/graph.ts';
+import { drumTickUnder } from '../engine/src/audio/synth/hands.ts';
+import { spinMotion, tickTimes } from '../../../packages/rules/drum-solver.ts';
 import { Deck } from '../engine/src/audio/deck.ts';
 import { CHECK_FAIL_TRACK, HoldMusic } from '../engine/src/audio/holdmusic.ts';
 import { WinningLoop, winningMusic } from '../engine/src/audio/celebration.ts';
@@ -51,6 +53,7 @@ const STARTS = ['fail', 'win', 'silence'] as const;
 export type StartFrom = (typeof STARTS)[number];
 /** A start's clip: the music before the press. */
 const PRESS_SEC = 5;
+const DRUM_CARDS = 55;
 
 export interface Song { id: number; title: string; artist: string; analysis: Analysis; hook: Hook }
 export interface Draw { type: RecipeId | null; phase: PhaseName; pace: number; seed: number; history: readonly PlanSummary[] }
@@ -147,7 +150,7 @@ export class OfflineLab {
     const ask = tryRequest(a, b, { asked: type, phase, pace, seed, history }, { startCtx: 0, offset: a.hook.downbeatSec }, PRESS_SEC, {
       stems: (id) => core.stems.summary(id), signatures: (id) => core.signatures.summary(id), blend: () => null,
     });
-    const plan = planTransition(withInputs(core, { ...ask, A: null, quickStart: first ? null : { music: from === 'win' ? 'song' : from === 'fail' ? 'track' : null } }));
+    const plan = planTransition(withInputs(core, { ...ask, A: null, quickStart: first ? null : { music: from !== 'silence' } }));
     if ('error' in plan) throw new Error(`${b.title} has no hook that can be played`);
     const ctx = new OfflineAudioContext(2, Math.ceil((plan.T + AFTER_SEC) * 48000), 48000);
     const graph = new AudioGraph(ctx, { processingLatencySec: NODE_LIMITER_SEC });
@@ -162,6 +165,14 @@ export class OfflineLab {
       if (music) winningLoop.start(music, { at: 0.02, levelDb: FLOW.celebration.winningSongDb, fadeSec: 0.05 });
     }
     // The press happens while the music plays, as in the show: what leaves is read and moved from where it is then.
+    // The drum's ticks are part of what the room hears, as loud as the show has them: a full round's drum.
+    const spin = spinMotion({ cardCount: DRUM_CARDS, fromIndex: 0, targetIndex: seed % DRUM_CARDS, durationSec: plan.D, seed });
+    let last = -1;
+    for (const { t, speed } of tickTimes(spin)) {
+      if (t - last < 0.022) continue; // as drum-motion.ts ticksDue
+      last = t;
+      drumTickUnder(graph, RECIPES[plan.recipe].start, plan.spinStart + t, speed);
+    }
     const press = () => startTransition({ ...core, ctx, graph, holdMusic, winningLoop, rt: { ...core.rt, current: null } } as unknown as EngineCore, {
       type: 'startTransition', plan: { ...plan, seed, reqId: null, targetPos: 1 }, fromHoldMusic: from !== 'silence',
       drum: { removeId: a.id, targetId: b.id, minLaps: 1, seed, fakeOut: null },

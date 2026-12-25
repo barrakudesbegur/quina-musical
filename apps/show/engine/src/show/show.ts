@@ -2516,7 +2516,7 @@ export class Show {
       phase: PHASES[this.phaseName()],
       spin: this.spin(),
       // Mid-round with no song leaving: a quick start. A round's first song keeps its long build.
-      quickStart: this.position >= 0 ? { music: this.bed === 'winningSong' ? 'song' : this.holdMusic || this.bed != null ? 'track' : null } : null,
+      quickStart: this.position >= 0 ? { music: this.holdMusic || this.bed != null } : null,
       history: this.history,
       rng: seededRandom(seed),
       // An override that is not a recipe id is ignored, as the planner would ignore it.

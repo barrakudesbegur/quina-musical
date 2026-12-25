@@ -911,17 +911,12 @@ export const BEST_HOOK_ROUNDS: readonly RoundKind[] = Object.freeze(['desgraciat
  * transition doesnt need to be 9s long, we can save a bit of time on there".
  */
 export const STARTS = Object.freeze({
-  /** The Spin, whatever the Pace: the landing comes 3 to 4.5 s after the press (with the planner's lookahead). Never under
-   * 3 s: the drum has a lap to make, and shorter than that it stops dead instead of slowing down. */
+  /** The Spin, whatever the Pace: the landing comes this long after the press (and the planner's lookahead). Never under 3 s:
+   * the drum has a lap to make, and shorter than that it stops dead instead of slowing down. */
   minSec: 3,
-  targetSec: 3.6,
-  maxSec: 4.4,
+  maxSec: 5,
   /** A start of whole bars wins over one with half a bar unless the half bar lands this much nearer the target. */
   halfBarCost: 0.45,
-  /** What plays leaves over this long at the press, and the start is first heard as it ends. */
-  leaveSec: { stop: 0.5, rewind: 0.5, cut: 0.04 } as Readonly<Record<'stop' | 'rewind' | 'cut', number>>,
-  /** The song's lead-in rises over the start only after this share of it. */
-  alone: 0.4,
   /** With nothing playing it starts at once. */
   atOnceSec: 0.06,
   /** How loud (bar RMS, dBFS) B's bars before its hook must be: something to hear, its drums, its tune. */
@@ -929,33 +924,25 @@ export const STARTS = Object.freeze({
   drumsDb: -28,
   thinDrumsDb: 4,
   tuneDb: -27,
-  /** Singing with a hole longer than this before the hook, or in it, isn't a line into it. It starts this early. */
-  voiceGapSec: 0.7,
-  voicePreSec: 0.1,
+  /** A singer's breaths (audio/breaths.ts): this far under the voice for this long; a longer quiet than `holeSec` is a hole,
+   * and a breath this near a sentence's start is the one to open on. */
+  breaths: Object.freeze({ quietDb: -22, minSec: 0.06, holeSec: 0.4, nearSec: 0.3 }),
   /** Levels (linear, on the song's loudness trim where they are the song's). */
-  stick: 0.65,
-  clap: 0.42,
-  stomp: 0.7,
-  /** Beats shorter than this (150 BPM) are stomped, not their eighths. */
-  stompFastBeatSec: 0.4,
-  drums: 1,
-  tune: 1,
-  voice: 1.1,
-  voiceRoom: 0.35,
-  run: 0.85,
-  runHpfHz: 110,
-  windUpSec: 1.1,
-  needle: 0.4,
-  vinyl: 0.16,
-  gramophone: 1,
-  gramophoneHz: [420, 3000] as const,
-  water: Object.freeze({ fromHz: 400, midHz: 1500, toHz: 6000, fromLevel: 1.35 }),
-  /** The song in the next room (E1, E8): its low-pass, opening a little, and its level. */
-  door: Object.freeze({ hz: 380, toHz: 1100, count: 0.6, stomp: 0.5 }),
-  hit: Object.freeze({ beats: 0.75, breathBeats: 2, level: 0.95, hpfHz: 60, send: 0.55, feedback: 0.55, boomDb: { early: -14, mid: -10, late: -7, final: -5 } as ByPhase<number> }),
-  /** Hotter rounds: a riser under the start (late and final), and a cymbal landing's cymbal. */
-  riserDb: { early: -20, mid: -18, late: -14, final: -11 } as ByPhase<number>,
-  swellDb: -12,
+  crash: 0.4,
+  /** The crowd's claps: how far apart the first and the last two are, how loud they start and end, and the feet's share. */
+  clapUp: Object.freeze({ slowSec: 0.52, fastSec: 0.1, from: 0.42, to: 0.66, feet: 1.1 }),
+  band: 1.1,
+  bandDrums: 1.15,
+  voice: 1.15,
+  voiceRoom: 0.5,
+  gramophone: Object.freeze({ hz: [620, 2700] as const, level: 0.8, needle: 0.45, vinyl: 0.2 }),
+  /** Only the drum: the lights' switch, and its clacks (audio/synth/hands.ts soloTick) from full speed to its last. */
+  lightsOutDb: -2,
+  soloTick: Object.freeze({ fast: 0.09, slow: 1.1, slowCardsPerSec: 6, fastCardsPerSec: 26 }),
+  rumble: 0.5,
+  breath: Object.freeze({ sec: 0.75, db: -11 }),
+  /** Under every other start its ticks step back: a whirr over a bare voice sounded like a fault, and it was in all of them. */
+  tickLevel: 0.15,
 });
 
 /**
@@ -971,7 +958,9 @@ export const VARIETY = Object.freeze({
   recipe: [0.2, 0.5, 0.8] as const,
   family: [0.55, 0.8, 0.9] as const,
   /** A quick start, against the round's last ones. */
-  start: [0.05, 0.3, 0.6] as const,
+  start: [0, 0.25, 0.6] as const,
+  /** …and against the last one's mood (StartSpec.mood): hardly ever two loud ones, or two bare ones, running. */
+  startMood: [0.1] as const,
   /** How A leaves (an S2 exit, or what an S1 or S3 move does to A: an echo, a wash, a brake…). */
   move: [0.15, 0.45, 0.75] as const,
   /** The landing layer and the impact's samples. */
@@ -999,10 +988,10 @@ export const VARIETY = Object.freeze({
   } as ByPhase<Readonly<Record<string, number>>>,
   /** The quick starts (STARTS): with no song leaving, everywhere but a round's first song. Light early, bigger later. */
   starts: {
-    early: { E1: 0.8, E2: 0.8, E3: 1, E4: 1.3, E5: 1, E6: 0.6, E7: 1, E8: 0.4, E9: 0.3 },
-    mid: { E1: 0.8, E2: 1, E3: 1, E4: 1.3, E5: 1, E6: 0.7, E7: 0.9, E8: 0.7, E9: 0.6 },
-    late: { E1: 0.5, E2: 1.2, E3: 0.8, E4: 1.1, E5: 0.7, E6: 0.8, E7: 0.8, E8: 0.8, E9: 0.9 },
-    final: { E1: 0.4, E2: 1.2, E3: 0.6, E4: 1.1, E5: 0.6, E6: 0.9, E7: 0.7, E8: 1, E9: 1 },
+    early: { E1: 0.9, E3: 1.2, E4: 1.2, E5: 1.1, E10: 0.6 },
+    mid: { E1: 1, E3: 1, E4: 1.2, E5: 1, E10: 0.8 },
+    late: { E1: 1, E3: 0.8, E4: 1.1, E5: 0.8, E10: 1.1 },
+    final: { E1: 1, E3: 0.7, E4: 1, E5: 0.6, E10: 1.3 },
   } as ByPhase<Readonly<Record<string, number>>>,
 });
 

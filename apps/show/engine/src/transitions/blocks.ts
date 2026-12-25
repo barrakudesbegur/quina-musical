@@ -110,7 +110,7 @@ function rampBlock(target: string, from: number, to: number): [Block['track'], s
   }
 }
 
-const HIT_NAMES: Readonly<Record<SynthParams['hits']['sound'], string>> = { stick: 'Sticks', crowdClap: 'Claps', stomp: 'Stomps', needle: 'Needle' };
+const HIT_NAMES: Readonly<Record<SynthParams['hits']['sound'], string>> = { crowdClap: 'Claps', stomp: 'Stomps', needle: 'Needle', crash: 'Crash', rumble: 'Drum' };
 
 function synthBlock(e: SynthEvent): Block[] {
   const from = eventStart(e);

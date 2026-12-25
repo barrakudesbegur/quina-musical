@@ -17,8 +17,8 @@ interface Playing {
   posSec: number;
 }
 
-/** The rewind reads this much of what just played, backwards, from this many times its speed down to nearly still. */
-const REWIND = { seconds: 1.1, from: 2.3, to: 0.4 };
+/** The rewind reads what just played backwards, from this many times its speed down to nearly still. */
+const REWIND = { from: 2.3, to: 0.35 };
 
 /** The move, scheduled; silent at `at + sec`. The player disposes of its nodes after it, as after a fade. */
 export function leaveWith(ctx: BaseAudioContext, { source, gain, input, posSec }: Playing, { move, at, sec }: Leaving): void {
@@ -27,7 +27,7 @@ export function leaveWith(ctx: BaseAudioContext, { source, gain, input, posSec }
   const level = gain.value;
   gain.cancelScheduledValues(t);
   gain.setValueAtTime(level, t);
-  if (move === 'cut') {
+  if (move === 'cut' || move === 'under') {
     gain.linearRampToValueAtTime(0, end);
   } else {
     gain.setValueAtTime(level, t + 0.6 * sec);
@@ -40,7 +40,7 @@ export function leaveWith(ctx: BaseAudioContext, { source, gain, input, posSec }
   const buffer = source.buffer;
   if (move === 'rewind' && buffer) {
     const last = Math.min(buffer.length, Math.round(posSec * buffer.sampleRate));
-    const first = Math.max(0, last - Math.round(REWIND.seconds * buffer.sampleRate));
+    const first = Math.max(0, last - Math.round(REWIND.from * sec * buffer.sampleRate));
     if (last - first > 0.2 * buffer.sampleRate) {
       const back = ctx.createBuffer(buffer.numberOfChannels, last - first, buffer.sampleRate);
       readFrames(buffer, first, last).channels.forEach((data, c) => back.copyToChannel(data.reverse(), c));

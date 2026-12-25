@@ -1,10 +1,14 @@
-// The sounds of a start out of silence (plan/starts.ts): drumsticks, a crowd clapping and stomping, a needle and its
-// vinyl. Each is worked out once per context into a buffer and played as a one-shot, so a hit costs the engine a source
+// The sounds of a start out of silence (plan/starts.ts): a crowd clapping and stomping, a needle and its vinyl, a crash
+// cymbal, and the drum's cards clacking past the pointer when nothing else sounds. Each is worked out once per context into a buffer and played as a one-shot, so a hit costs the engine a source
 // and a gain, never a filter or an oscillator. Pure apart from `playHits` and `playVinyl`.
 import type { SynthParams } from '../../plan/recipes.ts';
+import { STARTS } from '../../config.ts';
+import type { StartSpec } from '../../plan/starts.ts';
+import type { AudioGraph } from '../graph.ts';
+import { drumTick } from './clicks.ts';
 import { seededRandom } from '../../rng.ts';
 
-export const HIT_SOUNDS = ['stick', 'crowdClap', 'stomp', 'needle'] as const;
+export const HIT_SOUNDS = ['crowdClap', 'stomp', 'needle', 'crash', 'clack', 'rumble'] as const;
 export type HitSound = (typeof HIT_SOUNDS)[number];
 type Render = (sr: number, rng: () => number) => Float32Array<ArrayBuffer>;
 
@@ -49,16 +53,6 @@ function room(dry: Float32Array, sr: number, rng: () => number, sec: number, lev
 }
 
 const RENDERS: Record<HitSound, Render> = {
-  // Two hickory sticks: a click and three short wooden partials.
-  stick(sr, rng) {
-    const n = Math.round(0.09 * sr);
-    const x = new Float32Array(n);
-    for (const [hz, sec, gain] of [[1720, 0.016, 1], [2650, 0.011, 0.8], [4300, 0.006, 0.5]] as const) {
-      for (let i = 0; i < n; i++) x[i] += gain * Math.sin((2 * Math.PI * hz * i) / sr) * Math.exp(-i / (sec * sr));
-    }
-    add(x, filter(decay(noise(Math.round(0.012 * sr), rng), sr, 0.002), sr, 'high', 2500, 0.7), 0, 1.4);
-    return room(x, sr, rng, 0.07, 0.35);
-  },
   // Sixteen pairs of hands, none quite together.
   crowdClap(sr, rng) {
     const x = new Float32Array(Math.round(0.16 * sr));
@@ -92,6 +86,41 @@ const RENDERS: Record<HitSound, Render> = {
     for (const at of [0.09, 0.15, 0.21]) add(x, filter(decay(noise(Math.round(0.006 * sr), rng), sr, 0.001), sr, 'high', 1500, 0.7), Math.round(at * sr), 0.7);
     return peakTo(x, 1);
   },
+  // A crash cymbal: a splash of inharmonic metal and air, ringing for two seconds.
+  crash(sr, rng) {
+    const n = Math.round(2.4 * sr);
+    const x = filter(decay(noise(n, rng), sr, 0.42), sr, 'high', 3800, 0.6) as Float32Array<ArrayBuffer>;
+    add(x, filter(decay(noise(Math.round(0.08 * sr), rng), sr, 0.02), sr, 'high', 2000, 0.7), 0, 0.9);
+    for (const hz of [2370, 3190, 4210, 5480, 6870, 8130]) {
+      const at = rng() * 6;
+      const sec = 0.25 + 0.4 * rng();
+      for (let i = 0; i < n; i++) x[i] += 0.05 * Math.sin((2 * Math.PI * hz * i) / sr + at) * Math.exp(-i / (sec * sr));
+    }
+    for (let i = 0; i < 480; i++) x[n - 1 - i] *= i / 480;
+    return x;
+  },
+  // The big wheel itself turning on its axle, heavy and wooden, slowing down over two seconds.
+  rumble(sr, rng) {
+    const n = Math.round(2.3 * sr);
+    const x = filter(filter(noise(n, rng), sr, 'low', 260, 0.9), sr, 'high', 55, 0.7) as Float32Array<ArrayBuffer>;
+    let turn = 0;
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      turn += (2 * Math.PI * (17 - 13 * u)) / sr;
+      x[i] *= (0.55 + 0.45 * Math.sin(turn)) * Math.min(1, i / (0.05 * sr)) * (1 - u) ** 1.3;
+    }
+    return x;
+  },
+  // A stiff card snapping off the pointer of a big wooden wheel, in a quiet hall.
+  clack(sr, rng) {
+    const n = Math.round(0.12 * sr);
+    const x = new Float32Array(n);
+    for (const [hz, sec, gain] of [[540, 0.02, 0.9], [980, 0.014, 1], [1730, 0.008, 0.7]] as const) {
+      for (let i = 0; i < n; i++) x[i] += gain * Math.sin((2 * Math.PI * hz * i) / sr) * Math.exp(-i / (sec * sr));
+    }
+    add(x, filter(decay(noise(Math.round(0.02 * sr), rng), sr, 0.003), sr, 'band', 2600, 0.8), 0, 1.6);
+    return room(x, sr, rng, 0.26, 0.8);
+  },
 };
 
 /** One hit's samples, peak 1; `take`: another pair of hands. */
@@ -123,7 +152,23 @@ function bufferOf(ctx: BaseAudioContext, key: string, render: () => Float32Array
   return buffer;
 }
 
-export function playHits(ctx: BaseAudioContext, destination: AudioNode, { sound, times, levels }: SynthParams['hits']): void {
+/** A tick of the drum under a transition (`start`: when it's a quick start): all there is to hear, a little under a start, else as ever. */
+export function drumTickUnder(graph: Pick<AudioGraph, 'synthBus' | 'drumBus' | 'ctx'>, start: Pick<StartSpec, 'drumSolo'> | undefined, time: number, cardsPerSecond: number): void {
+  if (start?.drumSolo) soloTick(graph.ctx, graph.synthBus, time, cardsPerSecond);
+  else drumTick(graph.ctx, graph.drumBus, time, cardsPerSecond, start ? STARTS.tickLevel : 1);
+}
+
+/**
+ * A tick of the drum when it is all there is to hear (plan/starts.ts «Only the drum»): quieter as a whirr, loud and alone as
+ * it slows. On the synth bus, as part of the transition: the ticks' own slider may be down.
+ */
+function soloTick(ctx: BaseAudioContext, destination: AudioNode, time: number, cardsPerSecond: number): void {
+  const { fast, slow, slowCardsPerSec, fastCardsPerSec } = STARTS.soloTick;
+  const u = Math.max(0, Math.min(1, (cardsPerSecond - slowCardsPerSec) / (fastCardsPerSec - slowCardsPerSec)));
+  playHits(ctx, destination, { sound: 'clack', times: [time], levels: [slow * (fast / slow) ** u] });
+}
+
+export function playHits(ctx: BaseAudioContext, destination: AudioNode, { sound, times, levels }: Omit<SynthParams['hits'], 'sound'> & { sound: HitSound }): void {
   times.forEach((time, k) => {
     const take = k % TAKES;
     const src = ctx.createBufferSource();
