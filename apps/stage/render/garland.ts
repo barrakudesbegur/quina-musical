@@ -17,6 +17,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 export class Garland {
   readonly root: HTMLDivElement;
   private readonly patterns = new GarlandClock();
+  /** The lamps' three groups: all that the pulse moves. */
+  private readonly groups: readonly HTMLElement[];
 
   constructor(box: GarlandShape & { height: number; flameEvery: number; wingSwags: number }, random?: () => number) {
     // The box's garland and its wings past each side (D276): stage.css shows the wings only on a screen wider than 4:3.
@@ -42,7 +44,7 @@ export class Garland {
     };
     const layer = (cls: string, pieces: HTMLElement[]) => h('div', cls, ...pieces);
     const all = bulbs.map((_, i) => i);
-    const groups = ([0, 1, 2] as const).map((step) => {
+    this.groups = ([0, 1, 2] as const).map((step) => {
       const group = layer(
         'garland__layer garland__group',
         all
@@ -64,7 +66,7 @@ export class Garland {
       wire,
       layer('garland__layer', all.filter((i) => bulbs[i].flame).map((i) => piece('garland__flame', i))),
       layer('garland__layer', all.map((i) => piece('garland__piece garland__glass', i))),
-      ...groups,
+      ...this.groups,
       layer('garland__layer', all.map((i) => piece('garland__piece garland__shell', i))),
     );
     // A run (`wave`, `win`) is one box's bulbs long, wings or not, so 4:3 looks as it did and the wings carry it on.
@@ -78,14 +80,17 @@ export class Garland {
     });
   }
 
-  /** `bulb-beat`'s loop now (null: none). Written only when it changes: once a song, ten times a second while it glides. */
+  /** `bulb-beat`'s loop now (null: none). Written only when it changes: once a song, ten times a second while it glides;
+   * on the lamps' groups, never on the root, which would restyle the wire, the glass, the flames and the outlines too. */
   pulse(css: BulbPulseCss | null): void {
     setData(this.root, 'beat', css ? '' : null);
     if (!css) return;
-    setVar(this.root, '--pulse-period', `${css.periodMs}ms`);
-    setVar(this.root, '--sweep-period', `${css.sweep.periodMs}ms`);
-    setVar(this.root, '--sweep-delay', `${css.sweep.delayMs}ms`);
-    setVar(this.root, '--pulse-delay', `${css.delayMs}ms`);
+    for (const group of this.groups) {
+      setVar(group, '--pulse-period', `${css.periodMs}ms`);
+      setVar(group, '--sweep-period', `${css.sweep.periodMs}ms`);
+      setVar(group, '--sweep-delay', `${css.sweep.delayMs}ms`);
+      setVar(group, '--pulse-delay', `${css.delayMs}ms`);
+    }
   }
 
   paint(look: GarlandLook, nowMs = Date.now()): void {
