@@ -3836,5 +3836,6 @@ The user chose from 16 filmed ideas, and on the first: "should not happen always
 - **The projector while a song plays:** each 4-bar phrase gives the window's beat, the title's wave, the drum's dance (hot rounds only, another move each bar) or rest, by the Heat, never two together besides the bulbs. Still for 4 s after a landing, before a Spin, and under Parlem, Pausa and a Check.
 - **Elsewhere on it:** the intro's stickers land on its music's beats, from the first one; the Quina's letters and logos, the Desgraciat's finalists and the Welcome's name dance.
 - **On the phone:** the small card that holds the song hops; on a whole card the song's cell beats. «LÍNIA!» and «QUINA!» stamp only while the song that completed them plays, then rest.
-- **Not built:** the Break's wave, the drum's steps and wind-up in a Suspense. The landing's knock and the phones' common glow were filmed again and wait for the user.
+- **A landing knocks the whole ring** on its own beat, with weaker echoes on the bar's other beats (within 2 s), not on the Desgraciat's finale.
+- **Not built:** the Break's wave, the drum's steps and wind-up in a Suspense, the phones' common glow (it could be mistaken for the song on your card).
 By: the user, 25 Dec. Lives in: packages/ui/ANIMATIONS.md; apps/stage/model/song-dance.ts; apps/player/logic/dance.ts.
