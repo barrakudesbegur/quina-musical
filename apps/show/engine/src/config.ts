@@ -181,6 +181,10 @@ export const PACE = Object.freeze({
    * minutes of a whole night), up to 120%. At 70% a repeat's slot is 9.8 s and a first play's 12.6 s: the Spin (half of it)
    * and the song on its own keep about 5 s each, and a landing still has a 4-bar boundary in reach. */
   nudgeLimits: [0.7, 1.2] as const,
+  /** «Auto»'s second gear (plan/night.ts lateFactor), once the nudge is at its fastest and the night still ends late: the
+   * late and final Phases' stretch down to this share of it, so their songs last a plain slot (17.5 s → 14 s), never less.
+   * A landing that probably completes a card keeps its own stretch: people need that time to shout. */
+  lateGear: 0.8,
   /** The landed song always plays on its own for at least this long before an automatic Next. */
   minSoloSec: 2,
   /** After a Hold is released with the song still playing, at least this long before an automatic Next. */
@@ -273,9 +277,15 @@ export const NIGHT = Object.freeze({
   /** A normal Break's countdown, steered: between these, in s (Q1 (a): 1–5 min instead of the planned length, 2 min this
    * year: D672). */
   breakLimitsSec: [60, 300] as const,
+  /** The second gear (PACE.lateGear) also shortens a Throw's Break, down to this, in s: the 10-minute Descans. */
+  throwMinSec: 360,
   /** The share of a normal round's songs in its early and mid Phases, the only ones the steer may stretch or squeeze
    * (PACE.timing's nudge). */
   steerableShare: 0.675,
+  /** What the second gear takes off the rest of those songs, as the engine really lands them: well under PACE.lateGear's
+   * 20%, as they land on phrases and many of them aren't in the late Phases. Measured on whole nights of 2026's repertoire
+   * (25 Dec, three seeds: 16.8 s a song down to 15.9 s): about 2 minutes a night. */
+  lateGearWins: 0.055,
   /** The activity log's `schedule.sampled`, besides each landing, scene change and Break: at most this often. */
   sampleEverySec: 60,
   /** Out of the states the show sends anyway, the phones' timetable is checked this often (s), and a state is sent when it

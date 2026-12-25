@@ -3855,3 +3855,13 @@ The user: "i want perfectly smooth framerate in any phone. and also not much bat
 - **«Poques» by itself, for the visit,** when a phone keeps missing frames or is held at 30 a second (low power mode). A pick by hand always wins, and Ajustos says why.
 - **Known limits,** never measured on a real phone: at 6x slowdown in «Poques» a Spin still loses about 9 % of its frames, and opening a card or a drawer takes one 80–90 ms task at 4x.
 By: the user, 25 Dec. Lives in: packages/ui/ANIMATIONS.md, principle 9; apps/player/README.md; tools/e2e/phone-rest.spec.ts; tools/e2e/perf/phone.ts.
+
+### D681 · A Pace by hand lasts its round, and Auto has a second gear for a very late night · 2026-12-25 · Active
+
+The user, after a full test night that ended 19 minutes late: "this is a problem. 19min is too much. where was time lost and why? please figure out solutions", and then "yes" to these three.
+- **Where the 19 minutes went,** against the plan: 12 lost on purpose, 23 of stops (one Pausa of 5), 9 of intros longer than the minute allowed, 6 in a round with its Pace by hand, 1 in the welcome; Auto won back about 32. The robot stopped for half an hour; 2025's presenters made four long stops all night. Nights like 2025's end within 2 minutes of 10:00 pm.
+- **A Pace picked by hand lasts its round.** «Auto» comes back by itself as the round's Break starts (or at the next intro). Picked in a Break or an intro, it's the next round's. Before, one touch turned Auto off for the rest of the night, and nothing could win time back: 12 minutes lost and the Pace touched once in Quina 4 ended 17 minutes late, and now on time.
+- **A second gear,** only once Auto is at its limit (songs at 70%, Breaks at a minute) and the night would still end late: the normal rounds' last songs lose their extra length (17.5 s → 14 s), and the Descans shrinks from 10 minutes to 6 at the least. A landing that probably completes a card keeps its 21 s, so people have time to shout. The Desgraciat and the Especial are still never touched (D639).
+- **What it wins:** about 2 minutes in the songs and up to 4 in the Descans. A copy of the test night ends 9 minutes late, not 14.
+- **Tried and left out:** Auto hurrying earlier, with some minutes in hand, or aiming at 9:50 pm. On a bad night it wins 0 to 4 minutes, since what it lacks is room, not time to react, and a calm night would end at 9:50.
+By: the user, 25 Dec; the numbers are Claude's, from whole simulated nights (three seeds each). Amends: Q35 (D471), D638, D639 (the Descans), D672. Lives in: requirements/show-and-music.md › Auto-advance, Pace and Drift; apps/show/engine/src/plan/night.ts; apps/show/tests/night.test.ts; night-runbook.md.

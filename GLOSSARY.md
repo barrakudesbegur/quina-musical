@@ -244,7 +244,7 @@ The auto-advance switched off, so a song lands only when a presenter presses "Se
 _Avoid_: Aturat, stopped
 
 **Pace**:
-The target average time from one landing to the next, picked by the presenters in «Ritme»: a Pace picked by hand stays as picked; «Auto», one more option, lets the system pick it and adjust it gently to keep to the schedule, and the picker shows which picked it. There is no lock («Bloquejar» is gone), and a Pace picked between rounds carries into the next round (D471). Each gap snaps to the playing song's phrases, so the pace holds on average, not for every song.
+The target average time from one landing to the next, picked by the presenters in «Ritme»: a Pace picked by hand stays as picked for its round; «Auto», one more option, lets the system pick it and adjust it gently to keep to the schedule, and the picker shows which picked it. There is no lock («Bloquejar» is gone), and a Pace picked between rounds carries into the next round (D471). Each gap snaps to the playing song's phrases, so the pace holds on average, not for every song.
 _Avoid_: Speed, tempo, song duration
 
 **Schedule**:

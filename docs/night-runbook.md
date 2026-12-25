@@ -54,7 +54,7 @@ Do this once, before the 27th, in **Admin en línia** (Mac app: Adreces → **Ad
 
 **An older Admin,** with no «Final previst» to pick: type **2** in «Durada de cada descans (minuts)» and **17.5** in «Durada de cada quina (minuts)». It's the same plan.
 
-**On the night,** «Auto» keeps to that end by itself: it shortens or lengthens the songs and the breaks a little, never the Desgraciat, the Especial or the Descans.
+**On the night,** «Auto» keeps to that end by itself: it shortens or lengthens the songs and the breaks a little, never the Desgraciat or the Especial. Only on a very late night does it also shorten the last songs of each round and the 10-minute Descans, down to 6 minutes. If you move the **Ritme** by hand, it lasts that round: «Auto» comes back by itself at the next one.
 
 ## The definitive prize list
 

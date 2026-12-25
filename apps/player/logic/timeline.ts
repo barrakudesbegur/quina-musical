@@ -196,8 +196,10 @@ export function timelineOf(plan: PublicPlan | null, state: PublicState | null, n
     const on = !over && state?.scene === 'interval' && state.interval?.nextRound === next;
     const throwState: TimelineState = over || (after && played.get(round.number)?.ended === true) ? 'done' : on ? 'current' : 'next';
     const known = throwState === 'next' || w.breakReal;
-    const minutes = breakMinutes(schedule, round.number);
-    // To come, with a forecast for the round after it: its minutes before that round (the Descans isn't steered).
+    // While it's on, as long as its countdown: on a very late night Auto shortens it (6 minutes at the least).
+    const live = on && state?.interval?.sinceMs !== undefined ? state.interval.guideEndMs - state.interval.sinceMs : null;
+    const minutes = live === null ? breakMinutes(schedule, round.number) : Math.max(1, Math.round(live / MIN));
+    // To come, with a forecast for the round after it: its planned minutes before that round.
     const nextForecast = next === undefined || w.breakReal ? undefined : forecastStart.get(next);
     const breakMs = nextForecast !== undefined ? Math.max(nextForecast - minutes * MIN, nowMs) : w.breakMs;
     rows.push({

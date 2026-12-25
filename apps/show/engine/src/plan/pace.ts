@@ -74,6 +74,8 @@ export interface PaceArgs {
   pace: number;
   phase: string;
   nudge?: number;
+  /** «Auto»'s second gear on the late and final Phases' stretch (plan/night.ts lateFactor); 1: none. */
+  late?: number;
 }
 
 /** A slot or Spin request: `minStretch` raises the phase's stretch. */
@@ -85,9 +87,10 @@ export interface SlotArgs extends PaceArgs {
  * The slot (landing to landing) for the next song, with the Drift nudge applied. `minStretch` raises the
  * phase's stretch (a landing that probably completes a card uses PACE.completionStretch).
  */
-export function slotSec({ pace, phase, nudge = 1, minStretch = 1 }: SlotArgs): number {
+export function slotSec({ pace, phase, nudge = 1, late = 1, minStretch = 1 }: SlotArgs): number {
   const timing = timingOf(phase);
-  return pace * Math.max(timing.stretch, minStretch) * (timing.nudge ? nudge : 1);
+  if (timing.nudge) return pace * Math.max(timing.stretch, minStretch) * nudge;
+  return pace * Math.max(1, timing.stretch * late, minStretch);
 }
 
 /** The Spin's length: a target and the range the planner may use, inside the slot. */
@@ -99,9 +102,9 @@ export interface SpinWindow {
 }
 
 /** Spin window for the planner: the target is a share of the slot, kept inside 3–11 s. */
-export function spinWindow({ pace, phase, nudge = 1, minStretch = 1 }: SlotArgs): SpinWindow {
+export function spinWindow({ pace, phase, nudge = 1, late = 1, minStretch = 1 }: SlotArgs): SpinWindow {
   const timing = timingOf(phase);
-  const slot = slotSec({ pace, phase, nudge, minStretch });
+  const slot = slotSec({ pace, phase, nudge, late, minStretch });
   const dTarget = clamp(slot * timing.spinShare, SPIN_LIMITS[0], SPIN_LIMITS[1]);
   const spread = Math.max(1, 0.15 * dTarget);
   return {
@@ -117,9 +120,9 @@ export function spinWindow({ pace, phase, nudge = 1, minStretch = 1 }: SlotArgs)
  * later. The landed song always plays on its own for a moment first.
  * The coming Spin is planned with the normal window, so a stretched slot plays the landed song longer.
  */
-export function autoPressAt({ landedAt, pace, phase, nudge = 1, minSoloSec = PACE.minSoloSec, minStretch = 1 }: SlotArgs & { landedAt: number; minSoloSec?: number }): number {
-  const slot = slotSec({ pace, phase, nudge, minStretch });
-  const { dTarget } = spinWindow({ pace, phase, nudge });
+export function autoPressAt({ landedAt, pace, phase, nudge = 1, late = 1, minSoloSec = PACE.minSoloSec, minStretch = 1 }: SlotArgs & { landedAt: number; minSoloSec?: number }): number {
+  const slot = slotSec({ pace, phase, nudge, late, minStretch });
+  const { dTarget } = spinWindow({ pace, phase, nudge, late });
   return landedAt + Math.max(minSoloSec, slot - dTarget);
 }
 
@@ -168,8 +171,8 @@ export function alignedPress({ grid, idealLandAt, slot, dTarget, earliestPress, 
 }
 
 /** After a Hold is released with the landed song still playing: let it breathe, then move on. */
-export function pressAfterHold({ now, pace, phase, nudge = 1 }: PaceArgs & { now: number }): number {
-  const { slot, dTarget } = spinWindow({ pace, phase, nudge });
+export function pressAfterHold({ now, pace, phase, nudge = 1, late = 1 }: PaceArgs & { now: number }): number {
+  const { slot, dTarget } = spinWindow({ pace, phase, nudge, late });
   return now + Math.max(PACE.minAfterHoldSec, (slot - dTarget) / 2);
 }
 

@@ -99,7 +99,7 @@ import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { START_SPECS } from '../plan/starts.ts';
 import { tempoMatch } from '../plan/tempo.ts';
 import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, autoPaceSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
-import { NightLearner, nightWalk, nextSteer, steerToTarget, steerBreakSec, steerFactor, steerStepPerSong, type NightArgs, type NightBreak, type NightNow, type NightRound, type NightWalk } from '../plan/night.ts';
+import { NightLearner, lateFactor, nightWalk, nextSteer, steerToTarget, steerBreakSec, steerFactor, steerStepPerSong, steerThrowSec, type NightArgs, type NightBreak, type NightNow, type NightRound, type NightWalk } from '../plan/night.ts';
 import { musicPlaylist } from '../interval/plan.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
@@ -1002,6 +1002,10 @@ export class Show {
   history: (HistoryEntry & PlanMemory)[] = [];
   landings: Landing[] = [];
   nudge = 1;
+  /** Auto's second gear on the late and final Phases' songs (plan/night.ts lateFactor); 1: none. */
+  late = 1;
+  /** The round a Pace picked by hand is for (`handPaceFor`); null: the one in play, or out of play the next. */
+  handPaceRound: number | null = null;
   /** Tonight's times, learned from the journal (plan/night.ts): the night's forecast. */
   readonly night = new NightLearner();
   /** Counts setPlan calls: the learned values' cache follows the plan's Breaks. */
@@ -1729,7 +1733,7 @@ export class Show {
     this.intro = null;
     this.dropShuffle();
     // «Auto» plays every round at its own Pace (the default; the Especial's longer songs, PACE.specialSec); a Pace picked
-    // by hand stays, whenever it was picked (Q35).
+    // by hand for this round stays (Q35; autoReturns).
     if (!this.game.paceLocked && !keepPace) this.game.pace = autoPaceSec(kind);
     this.aimedSlotSec = null;
     const nowMs = this.env.nowMs();
@@ -1967,6 +1971,7 @@ export class Show {
     this.timers = { autoAt: null };
     this.history = [];
     this.nudge = 1;
+    this.late = 1;
     this.stingerClimbs.clear();
     this.nextHook = null;
     this.blendRequested = '';
@@ -2921,7 +2926,7 @@ export class Show {
     this.emit({ type: 'transition.landed', id: t.id, songId: t.songId, position: t.targetPos, atMs: this.env.toEpochMs(t.T) });
     this.scheduleHeatSample(t.T, t.targetPos);
     this.updateNudge({ landing: true });
-    this.aimedSlotSec = slotSec({ pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, minStretch: completes > 0 ? PACE.completionStretch : 1 });
+    this.aimedSlotSec = slotSec({ pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late, minStretch: completes > 0 ? PACE.completionStretch : 1 });
     if (t.afterLanding === 'back') this.undo();
     else if (t.afterLanding === 'hold' || t.afterLanding === 'claim') this.enterHold(t.afterLanding);
     // A Suspense pressed in the Spin's last moment (D177): B is held, so the new song goes into Aguanta.
@@ -2943,7 +2948,7 @@ export class Show {
    * boundary nearest the slot (pace.ts alignedPress), else one slot after the landing. Never before `earliest`.
    */
   autoPressAfter(landedAt: number, completes: number, earliest: number): number {
-    const timing = { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, minStretch: completes > 0 ? PACE.completionStretch : 1 };
+    const timing = { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late, minStretch: completes > 0 ? PACE.completionStretch : 1 };
     const slot = slotSec(timing);
     // A slot stretched for a Claim is a minimum: the landing never comes sooner.
     const aligned = this.phrasePress(landedAt + slot, slot, Math.max(earliest, landedAt + PACE.minSoloSec), completes > 0 ? 1 : undefined);
@@ -3089,7 +3094,7 @@ export class Show {
 
   /** After a Hold is released with the song still playing: let it breathe, then land on one of its phrases. */
   pressAfterRelease(now: number): number {
-    const timing = { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge };
+    const timing = { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late };
     this.autoFrom = now;
     const press = pressAfterHold({ now, ...timing });
     const { slot, dTarget } = spinWindow(timing);
@@ -3399,19 +3404,21 @@ export class Show {
   // ------------------------------------------------------------------------------------ settings
   /**
    * «Ritme» (Q35): «Auto» (`auto: true`) is the engine's Pace, the default, nudged to recover the Drift; any other Pace is
-   * picked by hand (`pace`, `delta`, or `auto: false` keeping the one Auto was using) and stays until changed, across
-   * rounds and Breaks, never nudged (`paceLocked`).
+   * picked by hand (`pace`, `delta`, or `auto: false` keeping the one Auto was using) and stays for its round, never
+   * nudged (`paceLocked`); then «Auto» comes back by itself (autoReturns).
    */
   setPace({ pace, delta, auto }: CommandFields['setPace']) {
     const byHand = this.game.paceLocked;
     if (auto === true) {
       this.game.pace = this.autoPace();
       this.game.paceLocked = false;
+      this.handPaceRound = null;
     } else {
       let value = pace ?? this.game.pace;
       if (delta != null) value += delta;
       this.game.pace = Math.min(PACE_LIMITS[1], Math.max(PACE_LIMITS[0], value));
       this.game.paceLocked = true;
+      this.handPaceRound = this.roundEnded() ? this.round.number + 1 : this.handPaceNow();
     }
     // «Auto» picked during a round, from a Pace picked by hand: the round's target was the hand Pace's (fixed at its
     // Shuffle), which Auto would chase (the combined verify of 4 Dec: Tranquil from the Break, Auto just after the
@@ -3421,6 +3428,20 @@ export class Show {
     this.journal({ kind: 'settings.changed', settings: this.journalSettings(), ...(targetEndMs != null ? { targetEndMs } : {}) });
     this.updateNudge();
     this.rescheduleAuto();
+  }
+
+  /** The round a Pace picked now is for: the one in play, or out of play (at the doors, in a Break, in an intro) the next. */
+  handPaceNow(): number {
+    return (this.outOfPlay() ? this.outOfPlayInfo()?.next?.number : null) ?? this.round.number;
+  }
+
+  /**
+   * A Pace picked by hand lasts its round, no more (the user, 25 Dec 2026): as `coming` is on its way, «Auto» comes back
+   * unless the Pace was picked for it. One picked and forgotten ended a night 17 minutes late: Auto can win nothing back
+   * while it's off. After a restart the round it was for is worked out from where the show is.
+   */
+  autoReturns(coming: number) {
+    if (this.game.paceLocked && (this.handPaceRound ?? this.handPaceNow()) < coming) this.setPace({ auto: true });
   }
 
   /** The round in play's target end set again to its expected end from now, at the Pace it plays now (no Drift then);
@@ -4672,6 +4693,7 @@ export class Show {
     this.breakEndAuto = false;
     // «Auto» steers the night (plan/night.ts): a normal Break's countdown is its steer's; the presenters can still move it
     // (F31, D398). Journaled as its end, so a resumed Break keeps it.
+    this.autoReturns(this.round.number + 1);
     const steered = this.steeredBreakSec();
     this.interval = this.intervalFrom(this.env.nowMs());
     this.setScene('interval');
@@ -4827,6 +4849,7 @@ export class Show {
    * which may come from `roundStart` itself (the scene rules keep the presenters' intro out of it).
    */
   roundIntro(number: number, kind: RoundKind, cardType: string, side: number, { again = false, welcome = false }: { again?: boolean; welcome?: boolean } = {}) {
+    this.autoReturns(number);
     this.pending = null;
     this.celebration = null;
     // Out of a Break, the intro remembers it (F56): Enrere goes back to it as it was. (The journal's replay reads the same
@@ -5533,7 +5556,7 @@ export class Show {
 
   /** The Spin out of the song playing, from its own slot (a first play's is longer). */
   spin() {
-    return spinWindow({ pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge });
+    return spinWindow({ pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late });
   }
 
   // ------------------------------------------------------------------------------- first plays (D174, D175)
@@ -5755,10 +5778,13 @@ export class Show {
         const maxStep = free || !playing ? Infinity : landing ? steerStepPerSong() : 0;
         if (maxStep > 0) this.steer = this.nextSteer(targetEndMs, maxStep, inPlay ?? false);
       }
-      this.nudge = this.steering() && playing && this.round.kind === 'normal' ? steerFactor(this.steer) : 1;
+      const steered = this.steering() && playing && this.round.kind === 'normal';
+      this.nudge = steered ? steerFactor(this.steer) : 1;
+      this.late = steered ? lateFactor(this.steer) : 1;
       return;
     }
     this.steerFresh = true;
+    this.late = 1;
     const { roundDriftSec } = this.schedule();
     this.nudge = driftNudge({ driftSec: roundDriftSec, position: this.position, pace: this.game.pace, phase: this.phaseName(), auto: !this.game.paceLocked, kind: this.round.kind, songs: this.expectedSongs, firstPlays: this.firstPlaysLeft(), cards: this.roundCards() });
   }
@@ -5949,14 +5975,15 @@ export class Show {
   }
 
   /**
-   * A normal Break's countdown as «Auto» steers it (1–5 min, NIGHT.breakLimitsSec), chosen as the Break starts; null when
-   * Auto doesn't steer, for a Throw's Break (its minutes are fixed), or when it is the planned one.
+   * A Break's countdown as «Auto» steers it, chosen as the Break starts: a normal one's (1–5 min, NIGHT.breakLimitsSec), or
+   * a Throw's, only shorter and only in the second gear (NIGHT.throwMinSec). Null when Auto doesn't steer, or when it is the
+   * planned one.
    */
   steeredBreakSec(): number | null {
-    if (!this.steering() || this.isLastRound() || this.throwAfter(this.round.number)) return null;
+    if (!this.steering() || this.isLastRound()) return null;
     this.updateNudge({ free: true });
     const planned = breakSecAfter(this.plan, this.round.number, FLOW.intervalGuideSec);
-    const sec = Math.round(steerBreakSec(this.steer, planned));
+    const sec = Math.round(this.throwAfter(this.round.number) ? steerThrowSec(this.steer, planned) : steerBreakSec(this.steer, planned));
     return sec === planned ? null : sec;
   }
 
