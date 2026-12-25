@@ -91,6 +91,10 @@
       }
     }
 
+    :global(.player[data-motion='reduced']) .card-form {
+      animation: card-form-fade 160ms;
+    }
+
     @keyframes card-form-in {
       from {
         opacity: 0;

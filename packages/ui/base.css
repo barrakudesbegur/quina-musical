@@ -97,7 +97,7 @@ button {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  button {
+  button:where(:not([data-motion='reduced'] *)) {
     transition:
       transform var(--dur-fast) var(--ease-out),
       filter var(--dur-fast);

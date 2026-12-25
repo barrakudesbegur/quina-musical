@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DANCE, barLoop, danceCue, danceStart, tileDance } from '../../../../player/logic/dance.ts';
+import { DANCE, MOVES, barLoop, danceCue, danceStart, moveEnd, movesLoop, sameMoves, tileDance } from '../../../../player/logic/dance.ts';
 import { pulseGrid, type BobClock } from '../../../../player/logic/beat.ts';
 import { gridPhase, pulseCss } from '../../../../../packages/rules/beat-glide.ts';
 
@@ -53,6 +53,40 @@ test("the bar's loop starts on the song's downbeat and keeps to the pulse's beat
 test('above the fastest pulse a side takes two beats, and the bar has half as many', () => {
   const { beat, loop } = song(200, T);
   assert.equal(barLoop(loop, beat, clock).periodMs, loop.periodMs, 'two sides a bar');
+});
+
+test("the marks' moves start on the landing's bar, so every phone makes the same move, whenever it opened and whatever bar the engine last sent", () => {
+  const landed = { atMs: cloud(T - 47_300) };
+  const at = (bars: number) => {
+    const { beat, loop } = song(128, T - 47_300 + 12 + (bars * 240_000) / 128);
+    return movesLoop(loop, beat, landed, clock);
+  };
+  const first = at(0);
+  assert.equal(first.periodMs, 8 * song(128, T).loop.periodMs, 'sixteen beats');
+  const phase = (T - 47_300 + 12 - first.delayMs) / first.periodMs;
+  near((phase - Math.round(phase)) * first.periodMs, 0);
+  for (const bars of [1, 6, 21]) assert.ok(sameMoves(first, at(bars)), `${bars} bars on`);
+});
+
+test('the moves come and go between two of them', () => {
+  const { beat, loop } = song(120, T);
+  const moves = movesLoop(loop, beat, { atMs: cloud(T) }, clock);
+  near(moveEnd(moves, T + 100), T + 2000);
+  near(moveEnd(moves, T + 2100), T + 4000);
+  assert.ok(sameMoves(moves, { ...moves, delayMs: moves.delayMs - 6 }), "the clock's wobble");
+  assert.ok(!sameMoves(moves, { ...moves, delayMs: moves.delayMs - 500 }));
+  assert.ok(!sameMoves(moves, null) && sameMoves(null, null));
+});
+
+test('the moves are at rest between them, and each beat of them is on a beat', () => {
+  const css = readFileSync(new URL('../../../../player/dance.css', import.meta.url), 'utf8');
+  const frames = css.slice(css.indexOf('@keyframes player-dance-moves'));
+  const still = 'translate(0%, 0%) translateY(-40%) rotate(0deg) translateY(40%) scale(1, 1)';
+  for (let move = 0; move < MOVES.sides / MOVES.perMove; move++) {
+    const at = (100 * move * MOVES.perMove) / MOVES.sides;
+    assert.ok(frames.includes(`  ${at}% {\n    transform: ${still};`), `${at}%`);
+  }
+  assert.ok(frames.includes(`100% {\n    transform: ${still.replace('0deg', '360deg')};`));
 });
 
 test('the tile that holds the song hops; its word stamps instead once it won with it; the others stay still', () => {

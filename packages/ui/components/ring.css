@@ -56,7 +56,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ring__fill {
+  .ring__fill:where(:not([data-motion='reduced'] *)) {
     transition: stroke-dashoffset var(--ring-step) linear;
   }
 }
@@ -77,7 +77,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ring[data-arc='segments'] .ring__spin {
+  .ring[data-arc='segments']:where(:not([data-motion='reduced'] *)) .ring__spin {
     animation: ds-ring-turn var(--ring-spin) linear infinite;
   }
 }
@@ -110,8 +110,8 @@
 
 /* ring-manual: the disc and its icon breathe */
 @media (prefers-reduced-motion: no-preference) {
-  .ring[data-pulse] .ring__disc,
-  .ring[data-pulse] .ring__pulse {
+  .ring[data-pulse]:where(:not([data-motion='reduced'] *)) .ring__disc,
+  .ring[data-pulse]:where(:not([data-motion='reduced'] *)) .ring__pulse {
     animation: ds-ring-breathe var(--ring-breathe) ease-in-out infinite;
   }
 }
@@ -199,7 +199,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ring__value[data-tick] {
+  .ring__value[data-tick]:where(:not([data-motion='reduced'] *)) {
     animation: ds-ring-tick var(--ring-tick) var(--ease-out);
   }
 }

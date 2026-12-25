@@ -51,10 +51,11 @@
   import { PLAYER_CONFIG } from '../config.ts';
   import { ARA_VIEWS, type AraView } from '../logic/tabs.ts';
   import { homeEmpty } from '../logic/empty-cards.ts';
-  import { bobOn, pulseStyle, songMarksBob } from '../logic/beat.ts';
-  import { barLoop, danceCue } from '../logic/dance.ts';
+  import { bobOn, heardBeat, pulseStyle, songMarksBob } from '../logic/beat.ts';
+  import { barLoop, danceCue, movesLoop } from '../logic/dance.ts';
+  import { heatLevel } from '../../../packages/ui/motion/garland.ts';
   import { BobWatcher } from '../device/bob.ts';
-  import { Dancer } from '../device/dance.svelte.ts';
+  import { Dancer, MarkMoves } from '../device/dance.svelte.ts';
   import CardsList from './CardsList.svelte';
   import CheckStrip from './CheckStrip.svelte';
   import EmptyCards from './EmptyCards.svelte';
@@ -121,8 +122,8 @@
   );
 
   // `mark-bob`: the swing as CSS, from the phone's pulse (it changes only when the pulse is retimed).
-  const bobbing = $derived(app.pulse.bob !== null && bobOn({ scene: app.scene, paused: app.paused, offline: app.offline }));
-  const bobCss = $derived(app.pulse.bob ? pulseStyle(app.pulse.bob) : null);
+  const bobbing = $derived(app.atmosphere && app.pulse.bob !== null && bobOn({ scene: app.scene, paused: app.paused, offline: app.offline }));
+  const bobCss = $derived(app.atmosphere && app.pulse.bob ? pulseStyle(app.pulse.bob) : null);
   const songBeatStyle = $derived(
     songMarksBob({ yourSong: app.yourSong, feedOnline: app.connection.online, state: app.state, beat: app.beat }) ? bobCss : null,
   );
@@ -572,6 +573,21 @@
     dancer.again(id === null ? 0 : PLAYER_CONFIG.tileOpenMs);
   });
 
+  // `marks-dance`: in a hot round, while a song that isn't the player's is heard (theirs has its own dance: one thing at a
+  // time), the marks change move every bar.
+  const moves = new MarkMoves();
+  const movesWanted = $derived.by(() => {
+    const level = heatLevel(app.heat ?? 0);
+    const beat = heardBeat({ feedOnline: app.connection.online, state: app.state, beat: app.beat })?.beat;
+    const spin = app.state?.spin;
+    if (!bobbing || app.heatCalm || (level !== 'hot' && level !== 'fire') || app.yourSong || !app.pulse.bob || !beat || !app.latest) return null;
+    if (spin && spin.startAtMs > app.latest.atMs && app.cloudNow >= spin.startAtMs) return null;
+    return movesLoop(app.pulse.bob, beat, app.latest, beatClock());
+  });
+  $effect(() => moves.follow(movesWanted));
+  $effect(() => () => moves.stop());
+  const movesCss = $derived(moves.loop ? pulseStyle(moves.loop) : null);
+
   function glidingTap(to: AraView): void {
     if (!track) return;
     if (!shared) {
@@ -779,10 +795,13 @@
           inert={!active}
           data-beat={view === 'cartrons' && moving ? '' : undefined}
           data-dancing={view === 'cartrons' && dancer.on ? '' : undefined}
+          data-moves={view === 'cartrons' && moving && movesCss ? '' : undefined}
           style:--beat-period={view === 'cartrons' ? bobCss?.period : undefined}
           style:--beat-delay={view === 'cartrons' ? bobCss?.delay : undefined}
           style:--bar-period={view === 'cartrons' ? barCss?.period : undefined}
           style:--bar-delay={view === 'cartrons' ? barCss?.delay : undefined}
+          style:--moves-period={view === 'cartrons' ? movesCss?.period : undefined}
+          style:--moves-delay={view === 'cartrons' ? movesCss?.delay : undefined}
         >
           {#if view === 'cartrons'}
             <CardsList {app} {active}>

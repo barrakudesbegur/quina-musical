@@ -14,15 +14,16 @@
   import { untrack } from 'svelte';
   import { cubicInOut } from 'svelte/easing';
   import { COMET, THEME_COLOR, cometPass, yourSongEntry, type YourSong } from '../logic/your-song.ts';
+  import type { MotionChoice } from '../logic/motion.ts';
   import CardMark from './CardMark.svelte';
 
   let {
     song,
     nowMs,
-    reduced,
+    motion,
     layer = 0,
     marks = [],
-  }: { song: YourSong; nowMs: number; reduced: boolean; layer?: number; /** The identities of the cards holding the song. */ marks?: readonly number[] } = $props();
+  }: { song: YourSong; nowMs: number; motion: MotionChoice; layer?: number; /** The identities of the cards holding the song. */ marks?: readonly number[] } = $props();
 
   // The browser's bar: the tokens' colours as constants, so the landing's task never forces a style recalc to read them.
   $effect(() => {
@@ -31,7 +32,10 @@
     meta.setAttribute('content', THEME_COLOR.gold);
     return () => meta.setAttribute('content', THEME_COLOR.night);
   });
-  const entry = untrack(() => yourSongEntry(song, nowMs, reduced));
+  const reduced = $derived(motion === 'none');
+  /** The flash, the comet and the particles are atmosphere (ANIMATIONS.md): without it the gold just fades in. */
+  const atmosphere = $derived(motion === 'all');
+  const entry = untrack(() => yourSongEntry(song, nowMs, motion));
   /** The flash plays once, then goes, so showing the layer again never replays it. */
   const FLASH_MS = 600;
   let flashing = $state(entry === 'flash');
@@ -97,9 +101,9 @@
     <span class="your-song__beam your-song__beam--right"></span>
   </div>
 </div>
-{#if entry !== 'still'}
+{#if atmosphere}
   <div class="your-song-top" popover="manual" bind:this={top} aria-hidden="true">
-    <div class="your-song-particles" data-entry={settled ? 'settled' : entry} out:fadeOut|global={{ duration: OUT.particles }}>
+    <div class="your-song-particles" data-entry={settled ? 'settled' : entry === 'still' ? 'quiet' : entry} out:fadeOut|global={{ duration: OUT.particles }}>
       {#key comet.n}
         <span
           class="your-song-particles__comet"

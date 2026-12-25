@@ -50,6 +50,8 @@
     /** Ajustos's «Instal·la l'app» (D221), and «App instal·lada». */
     install: 'phone-arrow-down',
     installed: 'check',
+    /** Ajustos's «Animacions». */
+    motion: 'sparkles',
     /** Ajustos's «La teva taula» (D406). */
     table: 'table',
     /** The header during a round's Intro: the presenters are speaking. */
