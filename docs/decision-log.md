@@ -3806,11 +3806,13 @@ The user: "in the first round to have a 2 steps: intro and quina rules, and 2nd 
 - **A second tap** on «Començar la nit» is ignored for a moment: it would unlock the prizes for good.
 By: the user, 24 Dec (the two steps, the music, the three tracks for now); the details are Claude's. Amends: D129, D510, D531. Lives in: requirements/screens.md; requirements/show-and-music.md › Music for each moment; GLOSSARY.md › Welcome.
 
-### D675 · The Shuffle goes down a drain and comes out as the drum · 2026-12-24 · Active; waits for the user's word on the last video
+### D675 · The Shuffle goes down a drain and comes out as the drum · 2026-12-25 · Active
 
 The user: "the shuffle animation is borring. i would like something cooler like the covers move into a vortex and end up makign the drum, instead of the dum fading in from nowhere", and on the first version: "simple start spining without aligning to 3 spyrals", with no cover leaving the vortex, "as if they were flished on a toliet".
-- The covers rise onto a wall and all start to turn at once from where they are, one way and only inwards, faster near the middle. They come out round the edge as the drum, each in its own place in the public drum order. The speeds do the mixing. 5.4 s (it was 8), with a whoosh and a clack of its own.
-By: the user, 24 Dec. Amends: D344. Lives in: packages/ui/ANIMATIONS.md › `shuffle`; packages/rules/shuffle-motion.ts.
+- The covers rise onto a wall and all start to turn at once from where they are, one way and only inwards, faster near the middle. They come out round the edge as the drum, each in its own place in the public drum order. The speeds do the mixing, with a whoosh and a clack of its own.
+- **Time to see the songs** ("i want it doesnt move immediatelly to the vortex"): the wall stays about 2.3 s while a wave lights each cover in turn, then draws back before the plug comes out. 7.7 s in all.
+- **«Barreja a cada quina»,** in the console's settings, on by default. Off, only the night's first round has the animation; in the others «Barreja» draws the Queue in public as always and the drum is there in 0.8 s.
+By: the user, 24 and 25 Dec. Amends: D344. Lives in: packages/ui/ANIMATIONS.md › `shuffle`; packages/rules/shuffle-motion.ts.
 
 ### D676 · A song that starts from silence in mid-round lands in 3 to 4.5 s · 2026-12-24 · Active; the sounds wait for the user's ear
 
