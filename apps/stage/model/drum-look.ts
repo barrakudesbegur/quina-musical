@@ -53,3 +53,15 @@ export function shadeAt(offset: number, perStep: number = DRUM_LOOK.shadePerStep
 export function cardTransform(offset: number, stepDeg: number = DRUM_LOOK.stepDeg): string {
   return `rotateY(${(offset * stepDeg).toFixed(3)}deg) translateZ(var(--drum-radius))`;
 }
+
+/** What a landing's knock does to the ring at its hardest: every cover away from the window at once, along the drum (a
+ * share of its angle) and back (board px); the window and the cover in it jump out. */
+export const KNOCK = Object.freeze({ spread: 0.13, back: 60, window: 0.11, cover: 0.09 });
+
+/** `cardTransform` with the ring knocked `push` (0..1). */
+export function knockedTransform(offset: number, push: number, stepDeg: number = DRUM_LOOK.stepDeg): string {
+  const away = Math.min(1, Math.abs(offset));
+  const angle = offset * stepDeg * (1 + KNOCK.spread * push);
+  const scale = 1 + KNOCK.cover * push * (1 - away);
+  return `rotateY(${angle.toFixed(3)}deg) translateZ(calc(var(--drum-radius) - ${(KNOCK.back * push * away).toFixed(2)} * var(--drum-unit))) scale(${scale.toFixed(4)})`;
+}

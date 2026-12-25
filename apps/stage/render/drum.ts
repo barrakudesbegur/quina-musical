@@ -7,7 +7,7 @@
 import { Flapper, FIXED_STEP } from '../../../packages/rules/drum-physics.ts';
 import { positionAt, velocityAt } from '../../../packages/rules/drum-solver.ts';
 import { createAlbumCard, type Album } from './drum-cards.ts';
-import { DRUM_LOOK, cardTransform, cardsInView, shadeAt } from '../model/drum-look.ts';
+import { DRUM_LOOK, KNOCK, cardTransform, cardsInView, knockedTransform, shadeAt } from '../model/drum-look.ts';
 import type { DrumPose } from '../model/song-dance.ts';
 import type { DrumMotion, DrumSpin } from '../../../packages/rules/drum-motion.ts';
 import './drum.css';
@@ -128,7 +128,7 @@ export class DrumView {
   private drawnLeaving: { el: HTMLElement; hidden: boolean } | null = null;
   lastAudible: number | null;
   lastLanding?: DrumLanding;
-  /** Its dance now (ANIMATIONS.md `window-beat`, `drum-dance`), null at rest: the covers off their places, the window's
+  /** Its dance now (ANIMATIONS.md `window-beat`, `drum-dance`, `landing-knock`), null at rest: the covers off their places, the window's
    * swell. The stage sets it on every frame it dances. */
   pose: DrumPose | null = null;
   private posed = false;
@@ -225,14 +225,15 @@ export class DrumView {
       const id = cards[index]?.id;
       const card = id == null ? undefined : this.cardEls.get(id);
       if (!card) continue;
-      card.style.transform = cardTransform(offset, this.stepDegrees) + (pose ? posedCard(pose, Math.round(offset)) : '');
+      card.style.transform = pose?.knock ? knockedTransform(offset, pose.knock, this.stepDegrees) : cardTransform(offset, this.stepDegrees) + (pose ? posedCard(pose, Math.round(offset)) : '');
       const shade = card.lastElementChild;
       if (shade instanceof HTMLElement) shade.style.opacity = shadeAt(offset).toFixed(3);
       if (card === leavingEl && leaving?.hidden) continue;
       shown.add(card);
       if (!this.inView.has(card)) card.style.visibility = 'visible';
     }
-    this.reticle.style.scale = pose?.swell ? String(1 + WINDOW_SWELL * pose.swell) : '';
+    const frame = 1 + WINDOW_SWELL * (pose?.swell ?? 0) + KNOCK.window * (pose?.knock ?? 0);
+    this.reticle.style.scale = frame === 1 ? '' : frame.toFixed(4);
     for (const card of this.inView) if (!shown.has(card)) card.style.visibility = '';
     this.inView = shown;
   }

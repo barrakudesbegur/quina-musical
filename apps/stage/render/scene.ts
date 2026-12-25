@@ -11,8 +11,9 @@ export interface SceneEnv {
   reducedMotion: () => boolean;
   /** The box the scenes are laid out in, in box px: the whole screen (1440 × 1080 at 4:3, 1920 × 1080 at 16:9; F7). */
   box: () => { width: number; height: number };
-  /** The music heard at `nowMs`, for what moves on the beat (ANIMATIONS.md › On the beat); null: none, or nothing may
-   * move (Parlem, Pausa, reduced motion). */
+  /** Nothing may dance: Parlem, Pausa, reduced motion. */
+  still: () => boolean;
+  /** The music heard at `nowMs`, for what moves on the beat (ANIMATIONS.md › On the beat); null: none, or `still`. */
   music: (nowMs: number) => MusicSteps | null;
   /** The Heat on screen at `nowMs`. */
   heat: (nowMs: number) => number;

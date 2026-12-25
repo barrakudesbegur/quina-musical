@@ -147,15 +147,37 @@ test("the drum's dance: drawn over the covers' places while it lasts, and gone w
   const { view, placed } = drumOn(motion);
   view.render(1);
   const still = placed();
-  view.pose = { swell: 0, wave: null, cover: (k) => ({ up: 10 * Math.abs(k), tip: k }) };
+  view.pose = { swell: 0, knock: 0, wave: null, cover: (k) => ({ up: 10 * Math.abs(k), tip: k }) };
   view.render(1.1);
   assert.equal(placed().get(IDS[6]!), `${still.get(IDS[6]!)} translateY(calc(-10.00 * var(--drum-unit))) rotateZ(1.000deg)`);
-  view.pose = { swell: 1, wave: null, cover: null };
+  view.pose = { swell: 1, knock: 0, wave: null, cover: null };
   view.render(1.2);
   assert.match(placed().get(IDS[5]!)!, /scale\(1\.0600\)$/);
-  assert.equal(view.reticle.style.scale, '1.075');
+  assert.equal(view.reticle.style.scale, '1.0750');
   view.pose = null;
   view.render(1.3);
   assert.deepEqual(placed(), still);
   assert.equal(view.reticle.style.scale, '');
+});
+
+test("a landing's knock pushes every cover beside the window out at once, and the window's towards the room; the drum stays where it is", () => {
+  const motion = new DrumMotion<DrumCard>({ reducedMotion: false });
+  motion.setCards(IDS.map(cardOf), 5);
+  const { view, placed } = drumOn(motion);
+  view.render(1);
+  const still = placed();
+  const angle = (t: string | undefined) => Number(/rotateY\(([-\d.]+)deg/.exec(String(t))?.[1]);
+  view.pose = { swell: 0, knock: 1, wave: null, cover: null };
+  view.render(1.1);
+  const knocked = placed();
+  assert.deepEqual([...knocked.keys()].sort(), [...still.keys()].sort(), 'the same covers in view');
+  for (const [id, transform] of still) {
+    if (id === IDS[5]) assert.match(knocked.get(id)!, /^rotateY\(0\.000deg\).* scale\(1\.0900\)$/);
+    else assert.ok(Math.abs(angle(knocked.get(id)) / angle(transform) - 1.13) < 1e-3, String(id));
+  }
+  assert.equal(view.reticle.style.scale, '1.1100');
+  assert.equal(motion.restPosition, 5);
+  view.pose = null;
+  view.render(1.2);
+  assert.deepEqual(placed(), still);
 });
