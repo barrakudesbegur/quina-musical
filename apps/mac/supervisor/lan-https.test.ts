@@ -55,6 +55,22 @@ test('a new address is named once, also while the show runs, and remembered', as
   assert.deepEqual(readNames(namesFile(l.dir)), ['172.20.10.2', '192.168.43.17']);
 });
 
+test('a name just made is left half a minute before the show asks for it; one there already is used at once', async () => {
+  for (const [status, waited] of [[201, 30_000], [200, 0]] as const) {
+    const home = fs.mkdtempSync(path.join(root, 'settles-'));
+    const file = namesFile(secureDir(home));
+    let slept = 0;
+    const fetcher = (async () => Response.json({ ready: false, ok: true }, { status })) as unknown as typeof fetch;
+    const lan = new LanHttps({ home, log: () => {}, fetcher, sleep: async (ms) => {
+      slept += ms;
+      assert.ok(!fs.existsSync(file), 'nobody asks for it yet');
+    } });
+    await lan.look({ creds, address: '172.17.0.9', stopped: false });
+    assert.equal(slept, waited);
+    assert.deepEqual(readNames(file), ['172.17.0.9']);
+  }
+});
+
 test('no internet: asked again a minute later; a cloud that isn\'t set up: ten; unlinked: never', async () => {
   let answer: Response | Error = new Error('offline');
   const l = laptop(() => (answer instanceof Response ? answer.clone() : answer));

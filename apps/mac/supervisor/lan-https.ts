@@ -24,6 +24,7 @@ const FAILED_MS = 10 * 60_000;
 const waitAfter = (failed: number): number => (failed ? Math.min(ORDER_AGAIN_MS, FAILED_MS * 2 ** (failed - 1)) : ORDER_AGAIN_MS);
 /** Cloudflare answers with a new record within seconds; Let's Encrypt asks from several places. */
 const DNS_SETTLES_MS = 20_000;
+const NAME_SETTLES_MS = 30_000;
 
 export interface LanHttpsNow {
   creds: Credentials;
@@ -103,6 +104,9 @@ export class LanHttps {
   private async name(creds: Credentials, address: string): Promise<void> {
     const { status } = await this.cloud(creds, 'PUT', { address });
     if (status === 200 || status === 201) {
+      // Just made: whoever asked for it before every one of Cloudflare's servers had it would be told it doesn't exist, and a
+      // home router keeps that answer for half an hour. The show asks only for the names in the file.
+      if (status === 201) await this.sleep(NAME_SETTLES_MS);
       write(namesFile(this.dir), JSON.stringify({ addresses: [...new Set([...readNames(namesFile(this.dir)), address])] }));
       this.say(`https: ${lanName(address)} exists`);
     } else this.nameAgainMs = this.now() + (status === 0 ? NO_ANSWER_MS : REFUSED_MS);
