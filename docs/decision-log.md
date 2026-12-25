@@ -3814,13 +3814,13 @@ The user: "the shuffle animation is borring. i would like something cooler like 
 - **«Barreja a cada quina»,** in the console's settings, on by default. Off, only the night's first round has the animation; in the others «Barreja» draws the Queue in public as always and the drum is there in 0.8 s.
 By: the user, 24 and 25 Dec. Amends: D344. Lives in: packages/ui/ANIMATIONS.md › `shuffle`; packages/rules/shuffle-motion.ts.
 
-### D676 · A song that starts from silence in mid-round lands in 3 to 4.5 s · 2026-12-24 · Active; the sounds wait for the user's ear
+### D676 · A song that starts from silence in mid-round lands in 3 to 5 s · 2026-12-25 · Active; the sounds wait for the user's ear
 
-The user: "after a failed check, that the music starts from silence, the transition doesnt need to be 9s long, we can save a bit of time on there. and we can make some transitions from silence".
-- With no song leaving in mid-round (a failed Check above all), the next song lands 3 to 4.5 s after the press, whatever the Pace. What was playing leaves with a tape stop, a rewind or a cut, and one of nine starts made of the song or of the room begins at once.
+The user: "after a failed check, that the music starts from silence, the transition doesnt need to be 9s long, we can save a bit of time on there. and we can make some transitions from silence", and on the first nine: "\"Hit and breath\" sounds bery bad, fix or remove. the new transitions all seem very similar".
+- With no song leaving in mid-round (a failed Check above all), the next song lands 3 to 5 s after the press, whatever the Pace.
+- **Five starts, each its own** from the press to the landing: hands and feet that speed up; the band before the singer; the voice alone; an old gramophone; and only the drum's own ticks in the dark. The nine before shared their exits, length, muffled bars and impact, so they sounded alike. Never the same one twice running in a round.
 - A round's first song keeps its long build. No fake-out in a Spin under 4.8 s, and the final-lap fanfare waits for the next Spin.
-- **By ear, blind:** Astra preferred the new starts in 18 of 18 pairs of songs they weren't tuned on.
-By: the user, 24 Dec; the nine starts are Claude's, judged by Astra. Lives in: apps/show/docs/dj-techniques.md; apps/show/engine/src/plan/starts.ts.
+By: the user, 24 and 25 Dec; the five starts are Claude's. Lives in: apps/show/docs/dj-techniques.md; apps/show/engine/src/plan/starts.ts.
 
 ### D677 · Every cover on the phone has a tiny picture from the first second · 2026-12-24 · Active
 
