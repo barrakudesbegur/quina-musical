@@ -17,7 +17,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { connectApp } from '../../apps/mac/tools/app-client.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const NAME = 'Quina Musical.app';
@@ -116,6 +115,8 @@ const RUNNING: ReadonlySet<string> = new Set(['S5', 'S6', 'S7', 'S8', 'S9']);
 
 /** Ask the app to restart its show, and wait until the new one plays. False when no show is running. */
 export async function restartShow(p: Places): Promise<boolean> {
+  // Here, not at the top: GitHub's quick check runs this folder's tests with no packages installed.
+  const { connectApp } = await import('../../apps/mac/tools/app-client.ts');
   const app = await connectApp(p.home, { app: 'hotfix' }).catch(() => null);
   if (!app) return false;
   try {
