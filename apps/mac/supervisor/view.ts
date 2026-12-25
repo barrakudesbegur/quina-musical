@@ -222,7 +222,7 @@ function showLight(w: World): LightRead {
     ? { level: 'warn', message: T.light.showMemory, short: T.menuShort.showMemory, banners: [{ id: 'memory', level: 'warn', title: T.banner.memory, detail: T.banner.memoryDetail, action: null }] }
     : ok(T.light.showUp(s.repertoire));
   if (s.resumedAtMs !== null && w.nowMs - s.resumedAtMs < RESUMED_BANNER_MS) {
-    // E1's «Represa»: where the Game came back, in that scene's words (D366: a round comes back in Pausa).
+    // E1's «Represa»: where the Game came back, in that scene's words (D366: only a round in play and a Check come back in Pausa).
     const scene = s.game?.scene ?? 'before';
     read.banners.push({ id: 'e1c', level: 'warn', title: T.banner.e1c[scene], detail: T.banner.e1cDetail(w.nowMs - s.resumedAtMs), action: null });
   }

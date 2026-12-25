@@ -3,7 +3,7 @@
 // the mockups' D369 defaults (alerts, not held buttons; the toolbar's one button).
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { APP_CHECKLIST, type AppAction, type AppButton, type AppLightId, type AppView, type GameStand } from '@quina/protocol';
+import { APP_CHECKLIST, SHOW_SCENES, type AppAction, type AppButton, type AppLightId, type AppView, type GameStand, type ShowScene } from '@quina/protocol';
 import { NOW, WORLDS } from './test-worlds.ts';
 import { describeGame, failures, levelFromDb, startNeedsChoice, view } from './view.ts';
 import type { World } from './world.ts';
@@ -832,14 +832,25 @@ describe('the show process wired (M8a)', () => {
   };
   const options = (v: AppView) => v.so.output.sections.flatMap((s) => s.options);
 
-  test('E1: «Represa» says where the Game came back, in that scene\'s words (a round in Pausa, D366)', () => {
-    const resumed = (scene: 'before' | 'play' | 'interval' | 'after') => W('e01c-show-resumed', (w) => { w.show.game = { ...w.show.game!, scene }; }).estat.banners.find((b) => b.id === 'e1c')!.title;
+  test('E1: «Represa» says where the Game came back, in that scene\'s words: a Pausa only where the engine makes one (D366)', () => {
+    const at = (name: string, id: string, scene: ShowScene) => W(name, (w) => { w.show.game = { ...w.show.game!, scene }; }).estat.banners.find((b) => b.id === id)!;
+    const resumed = (scene: ShowScene) => at('e01c-show-resumed', 'e1c', scene).title;
+    const crashed = (scene: ShowScene) => at('e01a-show-crashed', 'e1', scene).detail;
     assert.equal(resumed('before'), "Represa: abans de començar, amb la música d'entrada.");
+    assert.equal(resumed('roundStart'), 'Represa: abans de la primera cançó, amb la música de presentació. Continueu a la consola.');
     assert.equal(resumed('play'), 'Represa: la quina és en Pausa. Acabeu la Pausa a la consola per continuar.');
+    assert.equal(resumed('check'), resumed('play'));
+    assert.equal(resumed('celebration'), 'Represa: la celebració continua, amb la seva música.');
     assert.equal(resumed('interval'), 'Represa: el descans continua.');
     assert.equal(resumed('after'), 'Represa: final de la nit.');
-    const crashedAtDoors = W('e01a-show-crashed', (w) => { w.show.game = { ...w.show.game!, scene: 'before' }; }).estat.banners.find((b) => b.id === 'e1')!;
-    assert.equal(crashedAtDoors.detail, 'En tornar, el show és a «Abans de començar».');
+    assert.equal(crashed('before'), 'En tornar, el show és a «Abans de començar».');
+    assert.equal(crashed('roundStart'), 'En tornar, el show és on era, abans de la primera cançó, amb la música de presentació.');
+    assert.equal(crashed('celebration'), 'En tornar, la celebració continua, amb la seva música.');
+    const inPausa: ShowScene[] = ['play', 'check'];
+    for (const scene of SHOW_SCENES) {
+      assert.equal(/Pausa/.test(resumed(scene)), inPausa.includes(scene), `«Represa», ${scene}`);
+      assert.equal(/Pausa/.test(crashed(scene) ?? ''), inPausa.includes(scene), `«Tornant a engegar», ${scene}`);
+    }
   });
 
   test('a testReset restarting the show is no E1: the Show light is busy, no banner', () => {
