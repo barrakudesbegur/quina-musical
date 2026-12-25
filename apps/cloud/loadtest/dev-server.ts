@@ -19,6 +19,15 @@ export interface DevServer {
   stop(): Promise<void>;
 }
 
+export interface DevServerOptions {
+  port?: number;
+  persistTo?: string;
+  media?: boolean;
+  assets?: string;
+  vars?: Record<string, string>;
+  configPath?: string;
+}
+
 export async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -37,7 +46,19 @@ export async function freePort(): Promise<number> {
  * as `--var` passes them, so a test never depends on a .dev.vars file. `configPath` runs another wrangler config than
  * wrangler.jsonc's (the load test's, loadtest/cloud.ts): its own file, never removed here.
  */
-export async function startDevServer({ port, persistTo, media = false, assets, vars = {}, configPath }: { port?: number; persistTo?: string; media?: boolean; assets?: string; vars?: Record<string, string>; configPath?: string } = {}): Promise<DevServer> {
+export async function startDevServer(options: DevServerOptions = {}): Promise<DevServer> {
+  // Between a free port being found and wrangler taking it, another of the servers starting at once can have it (it
+  // stopped a release on 25 Dec 2026): then it starts again on others.
+  for (let left = 3; ; left--) {
+    try {
+      return await start(options);
+    } catch (error) {
+      if (left <= 1 || options.port != null || !/Address already in use/i.test(String(error))) throw error;
+    }
+  }
+}
+
+async function start({ port, persistTo, media = false, assets, vars = {}, configPath }: DevServerOptions): Promise<DevServer> {
   const chosen = port ?? (await freePort());
   const inspector = await freePort(); // its own debugger port, so several dev servers can run at once (parallel tests)
   const state = persistTo ?? fs.mkdtempSync(path.join(os.tmpdir(), 'quina-cloud-'));
@@ -92,11 +113,13 @@ export async function startDevServer({ port, persistTo, media = false, assets, v
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
+      for (const at of copies) fs.rmSync(at, { force: true });
       removeState();
       throw new Error(`wrangler dev exited (${child.exitCode}):\n${output}`);
     }
     try {
-      const response = await fetch(`${http}/api/health`);
+      // Never held up by whatever else may be on that port.
+      const response = await fetch(`${http}/api/health`, { signal: AbortSignal.timeout(3000) });
       if (response.ok) break;
     } catch {
       // not up yet
