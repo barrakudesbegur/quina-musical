@@ -530,6 +530,8 @@ export const T = {
     noNetwork: 'Sense xarxa',
     noNetworkNote: "Sense xarxa: connecteu el portàtil al punt d'accés del mòbil (amb només l'USB, la tauleta no hi pot entrar).",
     tokenNote: "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.",
+    /** The console offers its https address, where the browser keeps the screen on (D684). */
+    secureNote: 'La consola oferirà mantenir la pantalla encesa.',
     noCloud: 'Sense núvol: falta «Vincula amb el núvol»',
     footer: "Les adreces de les pantalles són a Pantalles. L'adreça de la tauleta canvia amb la xarxa; aquí sempre hi ha l'actual.",
   },

@@ -129,7 +129,10 @@ export interface StandingFall {
 }
 
 import { SpotifyConsole } from './spotify.svelte.ts';
+import { ConsoleAddress } from './address.svelte.ts';
 export class ConsoleModel {
+  /** The laptop's http and https addresses, and which one this console is on (D684). */
+  readonly address = new ConsoleAddress();
   readonly spotify = new SpotifyConsole(() => this.can('setGame'));
   /** When this page started (the pairing check waits a moment after it). */
   private readonly startedAt = Date.now();
@@ -907,6 +910,11 @@ export class ConsoleModel {
   setUiSounds(on: boolean): void {
     this.uiSounds = on;
     writeStored(CONSOLE.storage.uiSounds, storedSoundsValue(on));
+  }
+
+  /** To the laptop's https address, where the browser keeps the screen on (D684). */
+  async toSecure(): Promise<void> {
+    if (!(await this.address.toSecure())) this.toast('error', S.address.noAnswer);
   }
 
   setTheme(theme: Theme): void {

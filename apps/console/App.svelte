@@ -100,7 +100,8 @@
   });
   onMount(() => model.spotify.start(model.show.client, model.cloud.viaCloud));
   onMount(() => wii.start());
-  onMount(() => keepScreenOn());
+  onMount(() => keepScreenOn((held) => (model.address.awake = held)));
+  onMount(() => model.show.demo ? undefined : model.address.start(model.show.client));
   // How each command was given (a tap or a key) rides in its reqId, for the activity log; the remote says 'wii' itself.
   onMount(() => {
     const input = trackInputVia(window);
@@ -244,6 +245,19 @@
         <Icon name="alert" />
         <span class="alert-banner__text">{alert === 'noCards' ? S.alerts.noCards : item.detail}</span>
         <span class="alert-banner__fix">{item.action}<Icon name="chevron" /></span>
+      </button>
+    {:else if alert === 'disconnected' && model.address.lost}
+      <!-- D684: the https address may be what's missing, not the laptop. -->
+      <button type="button" class="alert-banner alert-banner--action" data-state="disconnected" data-level="urgent" onclick={() => model.address.toPlain()}>
+        <Icon name="alert" />
+        <span class="alert-banner__text" role="alert">{S.address.lost}</span>
+        <span class="alert-banner__fix">{S.address.toPlain}<Icon name="chevron" /></span>
+      </button>
+    {:else if !alert && model.address.secure && flow.scene === 'before'}
+      <button type="button" class="alert-banner alert-banner--action" data-state="secure" data-level="warning" onclick={() => model.toSecure()}>
+        <Icon name="alert" />
+        <span class="alert-banner__text">{S.address.sleeps}</span>
+        <span class="alert-banner__fix">{S.address.toSecure}<Icon name="chevron" /></span>
       </button>
     {:else if alert}
       <!-- D366: a song that didn't load is named (PRIVATE: the consoles only). -->

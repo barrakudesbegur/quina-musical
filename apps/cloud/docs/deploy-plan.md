@@ -12,7 +12,7 @@ Guard-rails (from the user, through the orchestrator, 2026-11-24): never touch e
 | Durable Object class | `GameRoom` (SQLite) | migration `v1` (`new_sqlite_classes`); one object per edition, named `edition:26`, placed in western Europe |
 | Static assets | `dist/`, built by `npm run assets` | `static/` (the kill switch for last year's service worker, `_headers`), plus the UI build: the player at the root (the Worker serves it for `/26/123`: no SPA fallback since 3 Dec, a missing file is 404, `src/domain/static-miss.ts`), the build's `build-files.json`, the live version's build files carried in (`scripts/carry-live.ts`), its PWA (`player-sw.js`, `player.webmanifest`, `icons/`, all `no-cache`), `console/`, `admin/` and `assets/` (hashed, kept a year); plus `cards/cards.json` and the covers as 256 px JPEG XL (about 15 KB each) with a JPEG fallback (about 27 KB). `projector/` (apps/stage's page: the online projector screens, D300, D376, public). Static files are free and never run the Worker. `dist/` is gitignored |
 | Variable | `EDITION = "26"` | in wrangler.jsonc |
-| Secrets | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `CF_ACCESS_EMAILS` (or `CF_ACCESS_EMAIL_DOMAIN`), `CF_ACCESS_SERVICE_TOKENS`, `LAPTOP_KEY_ID` and `LAPTOP_KEY_SECRET` (R3: the `quina-laptop` token, handed to a signed-in organizer's app by `/api/laptop/key`; 503 there until both exist) | `wrangler secret put`; until they exist, every admin route and the laptop route answer 403 (fail-closed), and only `/feed` and `/api/health` work |
+| Secrets | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `CF_ACCESS_EMAILS` (or `CF_ACCESS_EMAIL_DOMAIN`), `CF_ACCESS_SERVICE_TOKENS`, `LAPTOP_KEY_ID` and `LAPTOP_KEY_SECRET` (R3: the `quina-laptop` token, handed to a signed-in organizer's app by `/api/laptop/key`; 503 there until both exist), `LAN_DNS_TOKEN` (D684, step 8: the laptops' https addresses; without it there are none) | `wrangler secret put`; until they exist, every admin route and the laptop route answer 403 (fail-closed), and only `/feed` and `/api/health` work |
 
 `ACCESS_DEV` is never set in Cloudflare: it lives in `.dev.vars` only, and the Worker honours it only on localhost anyway.
 
@@ -272,6 +272,19 @@ Undo (a few minutes):
 3. Recreate `CNAME quina → barrakudesbegur.github.io` (DNS only) in the dashboard (DNS → Records). Wrangler's login can't write DNS records.
 
 GitHub reissues its certificate within about an hour. The Access destinations for the name can stay.
+
+### 8. The laptop's https address (D684): one token, once
+
+It needs a deployed Worker with `/api/lan-dns` and a Mac app that asks it. Until this step both do nothing.
+
+1. Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token, named `quina-lan-dns`. Permissions: **Zone › DNS › Edit** and **Zone › Zone › Read**. Zone Resources: Include › Specific zone › `barrakudesbegur.org`. Create it and copy it: it shows once.
+2. In `apps/cloud/`: `npx wrangler secret put LAN_DNS_TOKEN`, and paste it. (Or in the dashboard: Workers & Pages → quina-cloud → Settings → Variables and Secrets → Add, type Secret.)
+
+That is all: no records and no certificate by hand. Each linked laptop, with its app open and no show running, gets its own certificate from Let's Encrypt within about 10 minutes (accepting its terms of service), and the name of the network it's on. `logs/supervisor.log` in the app's home says «this laptop's certificate is good until …». With the show running, Adreces → «Consola a la tauleta» adds «La consola oferirà mantenir la pantalla encesa.»; the show's log says why when it doesn't. It lasts 90 days (64 from 10 February 2027, 45 from February 2028) and renews itself in its last third, whenever the app is open; a laptop opened after months gets a new one the same way.
+
+- **What the token could do:** Cloudflare can't limit one to a subdomain, so it could change any record of the zone. The Worker only ever writes `*.quina-lan` A records of private addresses and one `_acme-challenge.quina-lan` TXT record.
+- **Undo:** delete the secret and the token. For a laptop to stop offering it at once, delete `lan-https/` in the app's home. The records are harmless; delete the ones ending in `quina-lan` when you like.
+- **Checked** (25 Dec 2026) against Pebble, Let's Encrypt's own test server, and a stand-in for Cloudflare's API: `PEBBLE=<folder> node --test apps/mac/supervisor/lan-https.test.ts`. Not yet against the real ones.
 
 ## Privacy on the night
 

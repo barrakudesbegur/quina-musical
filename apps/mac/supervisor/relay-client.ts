@@ -2,7 +2,7 @@
 // the show's private state, who is connected (the relay's own list, and the online projector screens the cloud link
 // reports in its `link.cloud`) and the Wii remote's status. Reconnects while wanted.
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, readLinkCloud, readRemoteStatus, type RelayScreens, type RemoteStatus, type ShowState } from '@quina/protocol';
+import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, readLinkCloud, readRelaySecure, readRemoteStatus, type RelayScreens, type RemoteStatus, type ShowState } from '@quina/protocol';
 import type { ShowGame } from './world.ts';
 
 export interface RelayFacts {
@@ -10,6 +10,8 @@ export interface RelayFacts {
   /** The projector screens on the cloud's /ws/projector (D300), by number, as the link last said; none while it's offline. */
   onlineScreens: number[];
   onlineConsoles?: number;
+  /** The laptop's https address works (`relay.secure`, D684). */
+  secure?: boolean;
   game: ShowGame | null;
   remote: RemoteStatus | null;
 }
@@ -131,6 +133,8 @@ export class RelayClient {
         const cloud = readLinkCloud(m);
         if (!cloud) return;
         this.facts = { ...this.facts, onlineScreens: cloud.screens.map((s) => s.screen), onlineConsoles: cloud.tablets };
+      } else if (m.type === 'relay.secure') {
+        this.facts = { ...this.facts, secure: Boolean(readRelaySecure(m)) };
       } else {
         const remote = readRemoteStatus(m);
         if (!remote) return;

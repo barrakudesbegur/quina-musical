@@ -18,9 +18,11 @@ if (CSS.supports('container-type:anchored')) {
 }
 import { mount } from 'svelte';
 import App from './App.svelte';
+import { takeDevice } from './address.svelte.ts';
 import { S } from './strings.ts';
 
 document.title = S.pageTitle;
 const target = document.getElementById('app');
 if (!target) throw new Error('console: #app is missing from index.html');
+takeDevice();
 mount(App, { target });

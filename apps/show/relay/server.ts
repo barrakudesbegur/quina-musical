@@ -27,9 +27,10 @@ import fsp from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import {
-  CARD_PRICES_PATH, CLOUD_CONSOLES_TYPE, LINK_CLOUD_TYPE, NOTICE_SET_TYPE, readSoundsSet, soundsSetMessage, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, currentLinkCloud, linkCloudMessage, makeCommand, noticeSetMessage, publicPlan, readCloudConsoles, readNoticeSet, readLinkCloud, readRemoteStatus, remoteStatusMessage, revealedRounds, stampCommandFrom, withCloudConsoles,
+  CARD_PRICES_PATH, CLOUD_CONSOLES_TYPE, LINK_CLOUD_TYPE, NOTICE_SET_TYPE, readSoundsSet, soundsSetMessage, PROTOCOL_VERSION, REMOTE_STATUS_TYPE, ROLES, currentLinkCloud, linkCloudMessage, makeCommand, noticeSetMessage, publicPlan, readCloudConsoles, readNoticeSet, readLinkCloud, readRemoteStatus, relaySecureMessage, remoteStatusMessage, revealedRounds, SECURE_CHECK_PATH, stampCommandFrom, withCloudConsoles,
   type LinkCloud, type RelayClients, type RelayPlan, type RemoteStatus, type RemoteStatusMessage, type Role, type ShowState,
 } from '@quina/protocol';
 import type { Transport, TransportHandlers } from '../engine/src/net/bus.ts';
@@ -48,6 +49,8 @@ import { RelayActivity } from './activity.ts';
 import type { ActivitySink } from '../engine/src/runtime/activity.ts';
 import { forProjector, projectorRewrite } from './projector.ts';
 import { ReviewStore, handleReviewApi, type ReviewCloud } from './review.ts';
+import { SecureAddress } from './secure.ts';
+import { SECURE_WORKER, SECURE_WORKER_PATH } from './secure-worker.ts';
 import { CACHE, DATA, LINK, NIGHT_REPERTOIRE, REPERTOIRE_ENV, PREP, REPO, SHOW, display, loadRepertoire, type Repertoire } from './repertoire.ts';
 import { runPython } from './python.ts';
 
@@ -73,6 +76,8 @@ export interface RelayOptions {
   activity?: ActivitySink | null;
   /** The cloud the review's saves go to as well (D630, `--review-cloud`: apps/cloud/.env.link's), or none. */
   reviewCloud?: ReviewCloud | null;
+  /** With `lan`: the folder of the https address's certificate (relay/secure.ts, D684), or none. */
+  secureDir?: string | null;
 }
 
 export interface Relay {
@@ -338,15 +343,19 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     closeVite = () => vite.close();
   }
 
-  server.on('request', async (req: http.IncomingMessage, res: http.ServerResponse) => {
+  // Every page and route, for the http address and the https one alike (relay/secure.ts).
+  const onRequest = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://local');
+    const secure = 'encrypted' in req.socket;
+    if (url.pathname === SECURE_CHECK_PATH) return res.writeHead(204, { 'cache-control': 'no-store' }).end();
+    if (secure && url.pathname === SECURE_WORKER_PATH) return res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }).end(SECURE_WORKER);
     if (url.pathname === '/' || url.pathname === '/show') return res.writeHead(302, { location: '/show/' }).end();
     if (url.pathname === '/admin') return res.writeHead(302, { location: '/admin/' }).end();
     // The Game plan: any paired screen may read it, and Admin may save one with no cloud (plan B).
     if (url.pathname === '/api/spotify' && opts.spotify) {
       const here = isThisMachine(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '');
       if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json' ||
-          req.headers.origin !== 'http://' + req.headers.host || (!here && !hasToken(req.headers.authorization))) {
+          req.headers.origin !== `${secure ? 'https' : 'http'}://${req.headers.host}` || (!here && !hasToken(req.headers.authorization))) {
         res.writeHead(403).end();
         return;
       }
@@ -389,7 +398,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     // The engine's pages live at /show/engine/<page> (the build is rooted at apps/); /show/<page> keeps working.
     if (isEnginePath(url.pathname)) req.url = '/show/engine/' + req.url!.slice('/show/'.length);
     pages(req, res, () => notFound(res));
-  });
+  };
+  server.on('request', onRequest);
 
   // ---- WebSocket hub ---------------------------------------------------------------------------------------
   // Who may say what. The show engine and the cloud link run on this laptop (`show` and `cloud` are accepted only
@@ -401,6 +411,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   // - The cloud's consoles (`cloud.consoles`) come only from the link, and go out folded into `relay.clients`.
   // - So does the link's cloud (`link.cloud`: online, the phones on the feed), which goes to the paired consoles only, on
   //   change and on their hello; offline while no link is on the relay.
+  // - The laptop's https address (`relay.secure`, relay/secure.ts) goes to the paired consoles only, while it works.
   // - Every paired socket hears the relay's test mode (`relay.mode`) right after its hello.
   // - The show engine's `state` is kept per show socket (relay/show-states.ts): a hello hears the latest sender's; when
   //   that engine leaves the listeners get the remaining one's (or it is asked for it), and with none left, no state.
@@ -438,7 +449,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     client.role !== 'unknown' && LISTENERS.includes(client.role) && (!JOURNAL_EVENTS.has(String(type)) || client.role === 'cloud');
 
   // Only /ws upgrades belong to the hub.
-  server.on('upgrade', (req, socket, head) => {
+  const onUpgrade = (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
     if (new URL(req.url ?? '/', 'http://local').pathname !== '/ws') return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
       const peer: Peer = { get open() { return ws.readyState === ws.OPEN; }, send: (text) => ws.send(text) };
@@ -446,7 +457,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       ws.on('message', (data) => connection.message(String(data)));
       ws.on('close', () => connection.close());
     });
-  });
+  };
+  server.on('upgrade', onUpgrade);
 
   /** A new connection to the hub; `local` when it comes from this laptop. */
   function attach(peer: Peer, local: boolean): { message(text: string): void; close(): void } {
@@ -490,6 +502,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         peer.send(JSON.stringify(relayModeMessage(TEST_MODE)));
         if (isConsole(self)) for (const [clientId, status] of remoteStatuses) if (clientId !== self.clientId) peer.send(JSON.stringify(status));
         if (isConsole(self)) peer.send(linkCloudText());
+        if (isConsole(self) && secureAddress?.url) peer.send(JSON.stringify(relaySecureMessage(secureAddress.url)));
         broadcast(clientList());
         return;
       }
@@ -686,6 +699,19 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   /** The laptop's addresses now, best first (relay/lan.ts). */
   const currentLan = async () => lanAddresses(os.networkInterfaces(), await defaultRouteInterface());
 
+  /** The https address (D684), beside the http one: only with `lan`, and nothing without a certificate. */
+  const secureAddress = LAN && opts.secureDir ? new SecureAddress({
+    dir: opts.secureDir, host: HOST, port: PORT, request: onRequest, upgrade: onUpgrade, log: (line) => console.log(line),
+    address: async () => {
+      const best = (await currentLan())[0];
+      return best && !best.isTunnel ? best.address : null;
+    },
+    offer: (url) => {
+      const text = JSON.stringify(relaySecureMessage(url));
+      for (const [peer, info] of clients) if (isConsole(info) && peer.open) peer.send(text);
+    },
+  }) : null;
+
   /** The console's pairing URL on the best address, and the other addresses the tablets might reach the laptop on. */
   function printLan(addresses: LanAddress[], why: string | null) {
     const [best, ...others] = addresses;
@@ -706,6 +732,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
       resolve();
     });
   });
+  secureAddress?.start();
   const mode = DIST ? 'dist/' : 'Vite dev';
   console.log(`show relay (${mode}) on http://localhost:${PORT}/show/  (audition: /show/audition.html, Admin: /admin/)`);
   if (!LAN) console.log('This laptop only. Start with --lan to let the hotspot\'s tablets and phones pair.');
@@ -755,11 +782,13 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     },
     async close() {
       if (lanTimer) clearInterval(lanTimer);
+      const secureStopped = secureAddress?.stop();
       PLAN.stop();
       wss.close();
       await closeVite?.();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      await secureStopped;
     },
   };
 }

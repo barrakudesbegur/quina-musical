@@ -94,7 +94,7 @@ Fallbacks are requirements: new tools are hard to introduce, so every new way of
   - The Mac's media keys work too, with any window in front (D356): ⏭ the default action, ⏯ "Parlem" and back. The other Plan B keys (Space, S, Esc, ←) were the Chrome show page's, which the Mac app doesn't open.
 - **The Wii remote comes first;** the tablet is its plan B and can do everything the remote does.
 - **The Wii remote's Bluetooth range** from the stage to the laptop was at the limit in 2025. The runbook has a walk test from both ends of the stage, on the morning of the night in the venue (D605; pending U19), and the console and the Mac app count the remote's drops.
-- **iPad and Android tablets** must both work (pending U19). The tablet's auto-lock is set to never, since the console on the hotspot can't keep the screen awake.
+- **iPad and Android tablets** must both work (pending U19). The tablet's auto-lock is set to never, since the console on the hotspot can keep the screen on only from its https address, which needs the internet to be found (D684). The http address always works and is what the QR opens.
 - **A tablet that can't reach the laptop** on the hotspot uses the cloud console on its own data, or the other phone's hotspot.
 
 ## The spare laptop

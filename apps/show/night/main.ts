@@ -38,6 +38,7 @@ import { FileStore } from '../engine/src/hosts/node/file-store.ts';
 import { mediaFetch } from '../engine/src/hosts/node/media-fetch.ts';
 import { createEngine, NothingToContinue } from '../engine/src/runtime/engine.ts';
 import { mediaRoutes } from '../relay/media-routes.ts';
+import { secureDir } from '../relay/secure.ts';
 import { relayCli, relayOptions, startRelay } from '../relay/server.ts';
 import { REPO } from '../relay/repertoire.ts';
 import { ActivityLog } from './activity-log.ts';
@@ -120,7 +121,7 @@ const hasSpotifyRoute = fs.existsSync(routeBinary) && !flag('--mute');
 let spotify: SpotifyController | undefined;
 let relay: Awaited<ReturnType<typeof startRelay>>;
 try {
-  relay = await startRelay({ ...options, activity: relayActivity,
+  relay = await startRelay({ ...options, activity: relayActivity, secureDir: secureDir(home),
     spotify: hasSpotifyRoute ? (req, res) => {
       if (!spotify) res.writeHead(503).end();
       else void spotify.serve(req, res);

@@ -597,6 +597,11 @@ describe('the panes', () => {
     const rows = V('s05-doors').adreces.sections[0]!.rows;
     assert.equal(rows[0]!.url, 'http://192.168.43.27:5174/console/?t=K7Q2M9XDHT4PVW3N');
     assert.equal(rows[0]!.note, "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.");
+    const w = WORLDS['s05-doors']!();
+    w.show.secure = true;
+    const secure = view(w).adreces.sections[0]!.rows[0]!;
+    assert.equal(secure.url, rows[0]!.url, 'the QR stays the http address: the console offers the other once the tablet has proved it');
+    assert.match(secure.note!, /cap foto\. La consola oferirà mantenir la pantalla encesa\.$/);
     assert.equal(rows[1]!.url, 'http://localhost:5174/console/');
     assert.deepEqual(rows[1]!.open.action, { do: 'cmd', cmd: { cmd: 'openConsoleWindow' } });
     assert.equal(rows[2]!.url, 'https://quina.barrakudesbegur.org/console/');
