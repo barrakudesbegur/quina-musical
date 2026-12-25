@@ -1,5 +1,5 @@
 // The quick starts (plan/starts.ts): mid-round with no song leaving (after a failed Check above all), what plays leaves
-// with a move, something of the next song starts at once and its hook lands 3 to 4.5 s after the press, whatever the Pace.
+// with a move, the start is heard at once and the next song's hook lands 3 to 5 s after the press, whatever the Pace.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import test from 'node:test';
 import type { RecipeId } from '@quina/protocol';
 import { dataTest } from './support/data.ts';
 import { analyses, setup } from './support/harness.ts';
-import { checkLanding, valueAt } from './support/landing.ts';
+import { checkLanding } from './support/landing.ts';
 import { OUT } from '../relay/repertoire.ts';
 import { FLOW, PHASES, STARTS, STEMS, VARIETY } from '../engine/src/config.ts';
 import { hitSamples, HIT_SOUNDS, vinylSamples } from '../engine/src/audio/synth/hands.ts';
@@ -15,7 +15,7 @@ import { bestHook } from '../engine/src/plan/hooks.ts';
 import { spinWindow } from '../engine/src/plan/pace.ts';
 import { planTransition, summarize, type Plan, type PlanSummary } from '../engine/src/plan/planner.ts';
 import { RECIPES } from '../engine/src/plan/recipes.ts';
-import { START_SPECS, startBeats, startMaterial } from '../engine/src/plan/starts.ts';
+import { START_SPECS, speedingUp, startBeats, startMaterial } from '../engine/src/plan/starts.ts';
 import type { Effect } from '../engine/src/show/show.ts';
 import type { Lines } from '../engine/src/plan/lines.ts';
 import type { StemBars } from '../engine/src/plan/moves.ts';
@@ -26,7 +26,7 @@ const ORDER = [PHASES.early, PHASES.mid, PHASES.late, PHASES.final];
 const pressToLanding = (plan: Plan) => plan.T - plan.now;
 
 /** A start into a real song, with its real stems' levels and sentences (one into the hook of every other song without any). */
-function startInto(songId: number, { recipe = null, music = 'track', n = 0, history = [] }: { recipe?: RecipeId | null; music?: 'track' | 'song' | null; n?: number; history?: PlanSummary[] }): Plan {
+function startInto(songId: number, { recipe = null, music = true, n = 0, history = [] }: { recipe?: RecipeId | null; music?: boolean; n?: number; history?: PlanSummary[] }): Plan {
   const analysis = analyses.get(songId)!;
   const file = path.join(OUT, 'stems', `${songId}.json`);
   const meta = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as { bars?: StemBars; lines?: Lines }) : {};
@@ -40,12 +40,13 @@ function startInto(songId: number, { recipe = null, music = 'track', n = 0, hist
   return plan;
 }
 
-test('its length: whole or half bars of the song, landing 3 to 4.5 s after the press at any tempo of a party', () => {
-  for (let bpm = 70; bpm <= 180; bpm++) for (const bpb of [3, 4]) for (const wait of [STARTS.atOnceSec, STARTS.leaveSec.stop]) {
-    const beats = startBeats({ beat: 60 / bpm, bpb }, wait);
-    const D = wait + (beats * 60) / bpm;
+test('on the beat, its length is whole or half bars of the song, near what it aims for, 3 to 5 s at any tempo of a party', () => {
+  for (let bpm = 70; bpm <= 180; bpm++) for (const bpb of [3, 4]) for (const target of [3.5, 4.3]) {
+    const beats = startBeats({ beat: 60 / bpm, bpb }, 0.45, target);
+    const D = 0.45 + (beats * 60) / bpm;
     if (bpb === 4) assert.equal(beats % 2, 0);
-    assert.ok(D >= 2.95 && D <= 4.6, `${bpm} BPM: ${D.toFixed(2)} s`);
+    assert.ok(D >= STARTS.minSec - 0.05 && D <= STARTS.maxSec, `${bpm} BPM: ${D.toFixed(2)} s`);
+    assert.ok(Math.abs(D - target) < 1.25, `${bpm} BPM: ${D.toFixed(2)} s for ${target}`);
   }
 });
 
@@ -53,32 +54,39 @@ test('what a song offers: its own bars, its drums, and only singing that runs in
   const gB = { bar: 2, beat: 0.5, bpb: 4 } as Parameters<typeof startMaterial>[0]['gB'];
   const hook = { downbeatSec: 40, downbeatIndex: 20 };
   const bars = (drums: number, vocals: number): StemBars => ({ drums: Array(40).fill(drums), vocals: Array(40).fill(vocals), bass: Array(40).fill(-60), other: Array(40).fill(-60) });
-  const of = (lines: Lines, stems: { parts: ('drums' | 'bass' | 'vocals')[]; groove?: boolean }, levels = bars(-15, -15)) => startMaterial({ gB, hook, stems, bars: levels, lines, leaveSec: 0.5 });
-  const sung = of([[30, 36.9], [37, 39.8]], { parts: ['drums', 'vocals'] });
-  assert.ok(sung.voiceSec != null && sung.voiceSec > 3 && sung.voiceSec < 3.2, 'a breath before «37», never the sentence before');
-  assert.equal(of([[30, 38.5]], { parts: ['vocals'] }).voiceSec, null, 'it stops long before the hook');
-  assert.equal(of([[20, 50]], { parts: ['vocals'] }).voiceSec, null, 'one long sentence: it would start in the middle of it');
-  assert.deepEqual([sung.drums, of([], { parts: [], groove: true }).drums, of([], { parts: [] }).drums], ['own', 'groove', null]);
+  const of = (lines: Lines, stems: { parts: ('drums' | 'bass' | 'vocals')[]; groove?: boolean }, levels = bars(-15, -15)) => startMaterial({ gB, hook, stems, bars: levels, lines, music: true });
+  const { sung, drums } = of([[30, 36.9], [37, 39.8]], { parts: ['drums', 'vocals'] });
+  assert.equal(sung.length, 2);
+  assert.ok(sung[0] > 3 && sung[0] <= 3.1, 'a breath before the second sentence, never the end of the first');
+  assert.deepEqual(of([[30, 38.5]], { parts: ['vocals'] }).sung, [], 'it stops long before the hook');
+  assert.deepEqual([drums, of([], { parts: [], groove: true }).drums, of([], { parts: [] }).drums], ['own', 'groove', null]);
   assert.equal(of([], { parts: [] }, bars(-60, -60)).runSec, 0, 'silence before the hook: nothing to run in from');
 });
 
-dataTest('every type into every song that has what it needs: the hook at T, 3 to 4.6 s after the press, heard at once, the song left open', () => {
+test('the crowd’s claps come faster and faster and end on the hook', () => {
+  const at = speedingUp(10, 14.6, 0.52, 0.1);
+  const gaps = [...at.slice(1), 14.6].map((t, k) => t - at[k]);
+  assert.equal(at[0], 10);
+  gaps.slice(1).forEach((g, k) => assert.ok(g < gaps[k], 'never slower'));
+  assert.ok(gaps[0] > 0.45 && gaps[0] < 0.6 && gaps.at(-1)! < 0.13 && gaps.at(-1)! > 0.07);
+});
+
+dataTest('every type into every song that has what it needs: the hook at T, 3 to 5 s after the press, heard as the music leaves, the song left open', () => {
   const played: Record<string, number> = {};
   let n = 0;
   for (const songId of analyses.keys()) for (const recipe of IDS) {
-    const music = (['track', 'song', null] as const)[n % 3];
+    const music = n % 3 !== 0;
     const plan = startInto(songId, { recipe, music, n: n++ });
     if (plan.recipe !== recipe) continue;
     const what = `${recipe} into ${songId}`;
     played[recipe] = (played[recipe] ?? 0) + 1;
     checkLanding(plan, null);
-    assert.ok(pressToLanding(plan) >= 3 && pressToLanding(plan) <= Math.max(4.65, STARTS.leaveSec.stop + plan.hook.bar + 0.1), `${what}: lands after ${pressToLanding(plan).toFixed(2)} s`);
+    assert.ok(pressToLanding(plan) >= 3 && pressToLanding(plan) <= Math.max(5.1, 0.6 + plan.hook.bar), `${what}: lands after ${pressToLanding(plan).toFixed(2)} s`);
     assert.equal(plan.a, null);
-    assert.equal(plan.leave == null, music == null, `${what}: only music that plays leaves`);
-    if (music === 'song') assert.notEqual(plan.leave?.move, 'cut', `${what}: never cuts somebody singing`);
-    const heardAt = plan.exitAt - plan.spinStart;
-    assert.ok(heardAt <= (music == null ? STARTS.atOnceSec : STARTS.leaveSec.stop) + 1e-9, `${what}: ${heardAt} s of nothing`);
-    if (RECIPES[recipe].start?.runsIn && recipe !== 'E3' && recipe !== 'E4') assert.ok(valueAt(plan.events, 'B.gain', plan.exitAt + 0.3, 0) > 0.3, `${what}: the song runs in`);
+    const spec = START_SPECS[recipe];
+    assert.deepEqual(plan.leave && [plan.leave.move, plan.leave.sec], music ? [spec.leave.move, spec.leave.sec] : null, `${what}: only music that plays leaves, its own way`);
+    assert.ok(Math.abs(plan.exitAt - plan.spinStart - (music ? spec.leave.heardSec : STARTS.atOnceSec)) < 1e-9, `${what}: heard late`);
+    assert.equal(plan.impact === 'none', spec.landing.impact === 'none', `${what}: it lands its own way`);
     assert.ok(plan.b.startCtx >= plan.exitAt - 0.05, `${what}: the song starts before it is heard`);
   }
   for (const id of IDS) assert.ok((played[id] ?? 0) >= 5, `${id} played ${played[id] ?? 0} times`);
@@ -88,19 +96,21 @@ dataTest('drawn by Phase away from the last ones, however far back, and never wi
   const ids = [...analyses.keys()];
   const history: PlanSummary[] = [];
   let repeats = 0;
+  let alike = 0;
   const seen = new Set<string>();
   for (let n = 0; n < 300; n++) {
     const plan = startInto(ids[n % ids.length], { n, history });
     assert.ok(plan.recipe in VARIETY.starts[plan.phase], plan.recipe);
     const last = history.findLast((h) => h.start);
     if (last?.recipe === plan.recipe) repeats++;
-    if (last && plan.leave && plan.recipe === 'E1') assert.notEqual(plan.leave.move, last.move, 'the music leaves another way');
+    if (last && RECIPES[last.recipe as RecipeId].start!.mood === RECIPES[plan.recipe].start!.mood) alike++;
     seen.add(plan.recipe);
     // Ordinary transitions between two of them don't make it forget.
     history.push(summarize(plan), ...Array.from({ length: 6 }, () => ({ recipe: 'R1', family: 'cut', exit: null, songId: 0, hookId: '' })));
   }
   assert.equal(seen.size, IDS.length);
-  assert.ok(repeats <= 9, `${repeats} of 300 repeated the one before`);
+  assert.equal(repeats, 0, 'never the same twice running');
+  assert.ok(alike <= 30, `${alike} of 300 of the same mood as the one before`);
   for (const p of ORDER) for (const id of IDS) assert.ok(!p.weights[id] && !(id in VARIETY.openers[p.name]));
 });
 
@@ -124,12 +134,18 @@ dataTest('in the show: a round’s first song keeps its long build, every later 
     h.show.bed = bed;
     const { plan, fromHoldMusic, drum } = started(h.send('next'))!;
     assert.ok(RECIPES[plan.recipe].start, `${plan.recipe} out of ${bed ?? holdMusic}`);
-    assert.ok(pressToLanding(plan) < 4.65);
+    assert.ok(pressToLanding(plan) < 5.1);
     assert.deepEqual([fromHoldMusic, plan.leave != null, drum.fakeOut], [move, move, null]);
     h.advance(plan.T - h.env.now() + 3);
     const landed: { songId: number } | null = h.show.current;
     assert.equal(landed!.songId, plan.b.songId, 'it lands');
   }
+});
+
+test('no two starts leave the same way for as long, feel the same or last the same', () => {
+  const shapes = IDS.map((id) => START_SPECS[id]);
+  assert.equal(new Set(shapes.map((s) => `${s.leave.move} ${s.leave.sec} ${s.landing.impact} ${s.landing.crash ?? 0}`)).size, shapes.length);
+  assert.equal(new Set(shapes.map((s) => s.targetSec)).size, shapes.length);
 });
 
 test('the sounds of the room: loud, no DC, over by their end', () => {

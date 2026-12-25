@@ -142,14 +142,14 @@ export type PhaseSource = 'cards' | 'none';
  * D7 pitch-up rush, D8 stem peel, D10 drum swap, D11 vocal-chop build, D15 instrumental braker, D16 acapella-in
  * mashup, D19 scratch-in). E*: the quick starts, with no song leaving (plan/starts.ts).
  */
-export type StartId = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'E7' | 'E8' | 'E9';
+export type StartId = 'E1' | 'E3' | 'E4' | 'E5' | 'E10';
 export type RecipeId =
   | 'R1' | 'R2' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R10' | 'D1' | 'D2' | 'D3' | 'D6' | 'D7' | 'D8' | 'D10' | 'D11' | 'D15' | 'D16'
   | 'D19' | 'D20' | StartId | 'FADE' | 'SUSPENSE';
 /** Rotation never plays one family three times in a row. */
 export type RecipeFamily =
   | 'cut' | 'echo' | 'roll' | 'stop' | 'wash' | 'build' | 'blend' | 'powerdown' | 'gate' | 'hits' | 'spiral' | 'strip' | 'swap' | 'chop'
-  | 'fake' | 'pitch' | 'scratch' | 'count' | 'drums' | 'riff' | 'voice' | 'needle' | 'tape' | 'filter' | 'stomp' | 'stab';
+  | 'fake' | 'pitch' | 'scratch' | 'count' | 'crowd' | 'riff' | 'voice' | 'needle' | 'drum';
 /** How the outgoing song leaves. */
 export type ExitName = 'echo' | 'roll' | 'brake' | 'spinback' | 'wash' | 'gate' | 'spiral';
 /** Timeline shape: S1 rides A and lands on one of its downbeats, S2 exits A then bridges on B's grid,
@@ -157,7 +157,7 @@ export type ExitName = 'echo' | 'roll' | 'brake' | 'spinback' | 'wash' | 'gate' 
 export type RecipeShape = 'S0' | 'S1' | 'S2' | 'S3';
 export const RECIPE_IDS = [
   'R1', 'R2', 'R4', 'R5', 'R6', 'R7', 'R8', 'R10', 'D1', 'D2', 'D3', 'D6', 'D7', 'D8', 'D10', 'D11', 'D15', 'D16', 'D19', 'D20',
-  'E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9', 'FADE', 'SUSPENSE',
+  'E1', 'E3', 'E4', 'E5', 'E10', 'FADE', 'SUSPENSE',
 ] as const satisfies readonly RecipeId[];
 
 /** Pace: seconds from one Landing to the next. */

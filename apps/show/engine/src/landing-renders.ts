@@ -200,7 +200,7 @@ export async function runCase(c: RenderCase, mode: Mode, graphOptions: GraphOpti
   // A quick start has no A: it stops as Next is pressed.
   const quick = RECIPES[c.recipe].start != null;
   if (quick) deckA.stop(now);
-  const plan = planTransition({ now, A: quick ? null : aSong, quickStart: quick ? { music: null } : null, B: bSong, phase: PHASES[c.phase], rng: seededRandom(7), recipeOverride: c.recipe, force: c.force ?? null });
+  const plan = planTransition({ now, A: quick ? null : aSong, quickStart: quick ? { music: false } : null, B: bSong, phase: PHASES[c.phase], rng: seededRandom(7), recipeOverride: c.recipe, force: c.force ?? null });
   if ('error' in plan) throw new Error(`${c.label}: no plan (${plan.error})`);
   const deckB = new Deck(graph, { songId: 2, buffer: bufB, analysis: B, trimDb: 0 });
   deckB.fader.gain.value = 0;
@@ -348,7 +348,7 @@ export function renderSet(): RenderCase[] {
   for (const phase of ['mid', 'late', 'final'] as const) add(`D15 ${phase}`, 'D15', phase, { kit: { lanes: true } }, phase === 'late');
   for (const phase of ['mid', 'late', 'final'] as const) add(`D16 ${phase}`, 'D16', phase, { kit: { lanes: true, blend: true, blendVocals: true, vocals: true } }, phase === 'mid', near);
   // The quick starts, with no song leaving.
-  for (const id of ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9'] as const) add(id, id, id === 'E9' ? 'late' : 'mid', { kit: { vocals: true, preverb: true } }, true);
+  for (const id of ['E1', 'E3', 'E4', 'E5', 'E10'] as const) add(id, id, id === 'E10' ? 'late' : 'mid', { kit: { vocals: true, preverb: true } }, true);
   for (const phase of ['mid', 'late', 'final'] as const) add(`D19 ${phase}`, 'D19', phase, { kit: { vocals: true } }, phase === 'late');
   for (const variant of ['baby', 'chirp', 'forward'] as const) add(`D19 ${variant}`, 'D19', 'late', { kit: { vocals: true, build: true }, force: { variant } });
   // Late always Teases: the riff bed plays over B's stem Tease (never under a low-passed B).
