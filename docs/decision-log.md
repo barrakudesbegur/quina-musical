@@ -3880,3 +3880,12 @@ The user, during a test with people: "please release the 3 song animation and th
 - **The build of D457 stays for when three songs can't play:** right after a landing, with few songs left, a song in 3/4 or with an uneven beat at its chorus, or a Spin whose song has already begun to leave.
 - **The sound is the lab's** (#68, closed that morning), judged by Astra; through the show it scored 8, 9 and 7 out of 10 on three draws, with no clicks and no holes. The picture is the prototype's idea 14.
 By: the user, 25 Dec (the picture and the sound); the numbers are Claude's. Amends: D10, D38, D457. Lives in: requirements/show-and-music.md › The presenters' controls; GLOSSARY.md › Trio; packages/ui/ANIMATIONS.md › `trio`; apps/show/engine/src/plan/trio.ts; apps/stage/model/trio.ts; apps/show/tests/trio.test.ts.
+
+### D685 · A hotfix on the day skips the queue, and always has a way back · 2026-12-25 · Active
+
+The user, after a feature took two hours to reach them: "it took too much time from when i messaged you until it was deployed. if in the day of the event we have to make a hotfix, how should we do it? we should have somethign planed just in case".
+- **Where the time goes** in the ordinary release: about 14 minutes of checks, a queue for GitHub's Mac (4 s to 42 min in December), 5 to 6 minutes of signing and Apple, 4 of live checks. A flaky test costs the 14 again.
+- **On the day:** the laptop's app is built, signed and tried on the show laptop itself in about 30 s (3 min while a show plays, on the slow cores), and put under the show at a Break, which is back in about 6 s in the same Game. The website goes out in under a minute. Both keep what was there and go back with one command.
+- **What it gives up:** the full tests, the review and the notarization. So first the runbook's table, then going back, and only then a fix; and one small change at a time.
+- **No code freeze.** Proposed for Saturday evening; the user: "I dont want a code freeze". The spare laptop is best left on the version before a hotfix: it is the last way back.
+By: the user, 25 Dec (the plan, and no freeze); the way is Claude's. Lives in: night-runbook.md › A hotfix on the day; tools/git/hotfix.ts.
