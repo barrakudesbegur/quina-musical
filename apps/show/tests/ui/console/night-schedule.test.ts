@@ -125,7 +125,7 @@ test('what Auto does, in plain words: its songs and the next Break, its limit, t
   assert.equal(words('hoursBreak'), '«Auto» fa les cançons un 10% més curtes. El pròxim descans durarà 1 min 40 s.');
   assert.equal(words('hoursDoors'), '«Auto» fa les cançons un 2% més llargues. El pròxim descans durarà 2 min 5 s.');
   assert.equal(words('hoursFirst'), '«Auto» no ha de canviar el ritme. El pròxim descans durarà 2 min.');
-  assert.equal(words('hoursHand'), '«Auto» està apagat: heu triat el «Ritme» a mà.');
+  assert.equal(words('hoursHand'), '«Auto» està apagat: heu triat el «Ritme» a mà. Tornarà sol quan acabi la quina.');
   assert.equal(words('hoursEspecial'), "L'Especial va al seu ritme: «Auto» no la toca.");
   assert.equal(words('hoursNoStart'), null, 'no target to aim at');
   assert.equal(words('hoursAfter'), null, 'the night is over');

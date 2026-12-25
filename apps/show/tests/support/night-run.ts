@@ -33,6 +33,8 @@ export interface NightScript {
   breakSec?: (afterRound: number, countdownSec: number) => number;
   /** Before the night's first intro, at the doors. */
   doorsSec?: number;
+  /** How long the presenters stop over a song (Aguanta, Parlem, Pausa) after its landing, before «Següent»; 0: they don't. */
+  stopSec?: (round: number, position: number) => number;
 }
 
 /** A landing's Spin, about: what a press takes to land. */
@@ -131,10 +133,20 @@ export function runNight(h: Harness, plan: GamePlan, script: NightScript = {}, {
     const endAt = (h.show.expectedSongs ?? (kind === 'desgraciat' ? SCHEDULE.desgraciatAtSong : SCHEDULE.bingoAtSong)) - 1;
     const landedAt: number[] = [h.env.nowMs()];
     const follow = (target: number) => {
+      let stopped: { on: number | null; off: number } | null = null;
       run(() => {
         if (h.show.landings.length && h.show.landings.at(-1)!.position === h.show.position && landedAt.length <= h.show.position) {
           landedAt.push(h.env.nowMs());
           nudges.push(h.show.nudge);
+          const stop = h.show.position < target ? (script.stopSec?.(number, h.show.position) ?? 0) : 0;
+          if (stop > 0) stopped = { on: h.clock.t + 3, off: h.clock.t + 3 + stop };
+        }
+        if (stopped?.on != null && h.clock.t >= stopped.on) {
+          stopped.on = null;
+          h.send('hold', { on: true });
+        } else if (stopped && stopped.on === null && h.clock.t >= stopped.off) {
+          stopped = null;
+          h.send('next');
         }
         return h.show.position >= target && h.show.status === 'playing';
       });

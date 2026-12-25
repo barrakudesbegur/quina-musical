@@ -9,7 +9,8 @@
 // - nightWalk: the rest of the night from now, round by round, with those values and a steer `u`.
 // - steerFor: the steer that brings the night's end to the target, as one fraction of each lever's room: the normal
 //   rounds' early and mid songs (the Pace's factor, PACE.nudgeLimits) and the normal Breaks to come (their countdowns,
-//   NIGHT.breakLimitsSec). Never the Desgraciat or the Especial (their rounds are never `steerable`), nor a Throw's Break.
+//   NIGHT.breakLimitsSec). Only when those are at their fastest and it still isn't enough, a second gear: the normal rounds'
+//   last songs without their extra length, and a Throw's Break. Never the Desgraciat or the Especial (never `steerable`).
 import { firstPlaySec, type JournalEntry, type NightLearned, type PlayedRound, type RoundKind } from '@quina/protocol';
 import { NIGHT, PACE, SCHEDULE } from '../config.ts';
 import { slotsSec, type Gaps, type ScheduleConfig } from './pace.ts';
@@ -354,7 +355,7 @@ export interface NightArgs {
   learned: NightLearned;
   /** The night's first intro, the welcome (its own allowance, never learned): SCHEDULE.welcomeSec. */
   welcomeSec?: number;
-  /** The steer: 0 none, up to 1 as fast as the levers go, down to −1 as slow. */
+  /** The steer: 0 none, up to 1 as fast as the levers go, down to −1 as slow; from 1 to 2, the second gear too. */
   steer?: number;
   night?: NightConfig;
 }
@@ -370,6 +371,8 @@ export interface NightWalk {
   steerSongSec: number;
   breakDownSec: number;
   breakUpSec: number;
+  /** What the second gear can win: the steerable rounds' last songs, and the Throws' Breaks down to their shortest. */
+  gearSec: number;
   /** The countdown the next normal Break to come gets with this steer (null: none left). */
   nextBreakSec: number | null;
 }
@@ -377,14 +380,27 @@ export interface NightWalk {
 /** The Pace's factor for a steer (1 − 30% … 1 + 20%: PACE.nudgeLimits). */
 export function steerFactor(u: number): number {
   const [lo, hi] = PACE.nudgeLimits;
-  return u >= 0 ? 1 - u * (1 - lo) : 1 - u * (hi - 1);
+  return u >= 0 ? 1 - Math.min(1, u) * (1 - lo) : 1 - u * (hi - 1);
+}
+
+/** How far into the second gear a steer is, 0..1: only what is beyond the first one's limit. */
+const secondGear = (u: number): number => clamp(u - 1, 0, 1);
+
+/** What the second gear leaves of the late and final Phases' stretch (pace.ts slotSec), down to PACE.lateGear. */
+export function lateFactor(u: number): number {
+  return 1 - secondGear(u) * (1 - PACE.lateGear);
+}
+
+/** A Throw's Break for a steer: its planned minutes, shorter only in the second gear, down to NIGHT.throwMinSec. */
+export function steerThrowSec(u: number, plannedSec: number, night: NightConfig = NIGHT): number {
+  return plannedSec - secondGear(u) * Math.max(0, plannedSec - night.throwMinSec);
 }
 
 /** A normal Break's countdown for a steer, between NIGHT.breakLimitsSec (widened to hold its planned length). */
 export function steerBreakSec(u: number, plannedSec: number, night: NightConfig = NIGHT): number {
   const lo = Math.min(night.breakLimitsSec[0], plannedSec);
   const hi = Math.max(night.breakLimitsSec[1], plannedSec);
-  return u >= 0 ? plannedSec - u * (plannedSec - lo) : plannedSec - u * (hi - plannedSec);
+  return u >= 0 ? plannedSec - Math.min(1, u) * (plannedSec - lo) : plannedSec - u * (hi - plannedSec);
 }
 
 /** The night from now, round by round, with the learned times and the steer `u`. */
@@ -395,11 +411,12 @@ export function nightWalk({ nowMs, now, rounds, breaks, learned: L, welcomeSec =
   let steerSongSec = 0;
   let breakDownSec = 0;
   let breakUpSec = 0;
+  let gearSec = 0;
   let nextBreakSec: number | null = null;
   const starts: { number: number; startMs: number }[] = [];
   if (now.at === 'after' || !rounds.length) {
     const endMs = now.at === 'after' ? now.endMs : nowMs;
-    return { endMs, roundEndMs: endMs, starts, steerSongSec, breakDownSec, breakUpSec, nextBreakSec };
+    return { endMs, roundEndMs: endMs, starts, steerSongSec, breakDownSec, breakUpSec, gearSec, nextBreakSec };
   }
   /** A round's rest from its last landing (or its first, for a round to come): its gaps, Line, Check and stops. */
   const rest = (r: NightRound, { lineInGap = false } = {}) => {
@@ -409,15 +426,20 @@ export function nightWalk({ nowMs, now, rounds, breaks, learned: L, welcomeSec =
     const steerGaps = r.steerable ? clamp(Math.round(night.steerableShare * r.songs) - Math.max(0, r.landed - 1), 0, gapsLeft) : 0;
     const steerSec = gapsLeft > 0 ? (songSec * steerGaps) / gapsLeft : 0;
     steerSongSec += steerSec;
+    const lateSec = r.steerable ? (songSec - steerSec) * night.lateGearWins : 0;
+    gearSec += lateSec;
     const firstGap = gapsLeft > 0 ? songSec / gapsLeft : 0;
     const line = r.lineDone && !lineInGap ? 0 : L.lineStopSec;
-    const total = songSec - steerSec * (1 - f) + line + L.checkSec + (L.stopsSec * gapsLeft) / allGaps;
+    const total = songSec - steerSec * (1 - f) - lateSec * secondGear(u) + line + L.checkSec + (L.stopsSec * gapsLeft) / allGaps;
     // What comes first: the next landing (with the Line's stop if it is in this gap), else the Check.
     const first = gapsLeft > 0 ? firstGap + (lineInGap ? L.lineStopSec : 0) : L.checkSec;
     return { total, first, firstGap };
   };
   const breakSec = (b: NightBreak) => {
-    if (b.throw) return b.plannedSec;
+    if (b.throw) {
+      gearSec += Math.max(0, b.plannedSec - night.throwMinSec);
+      return steerThrowSec(u, b.plannedSec, night);
+    }
     const lo = Math.min(night.breakLimitsSec[0], b.plannedSec);
     const hi = Math.max(night.breakLimitsSec[1], b.plannedSec);
     breakDownSec += b.plannedSec - lo;
@@ -461,19 +483,21 @@ export function nightWalk({ nowMs, now, rounds, breaks, learned: L, welcomeSec =
     starts.push({ number: r.number, startMs: t });
     t += 1000 * (introOf(r) + rest(r).total + L.celebrationSec);
   }
-  return { endMs: t, roundEndMs, starts, steerSongSec, breakDownSec, breakUpSec, nextBreakSec };
+  return { endMs: t, roundEndMs, starts, steerSongSec, breakDownSec, breakUpSec, gearSec, nextBreakSec };
 }
 
 /**
  * The steer that ends the night at the target (positive: late, so faster songs and shorter Breaks), from the walk with
- * none: the gap over each lever's room in that direction, as one fraction of all of them, within −1…1.
+ * none: the gap over each lever's room in that direction, as one fraction of all of them, within −1…1; what is left of it
+ * then goes to the second gear, as a fraction of its own room (1…2).
  */
 export function steerToTarget(unsteered: NightWalk, targetEndMs: number): number {
   const gapSec = (unsteered.endMs - targetEndMs) / 1000;
   const [lo, hi] = PACE.nudgeLimits;
   const room = gapSec >= 0 ? (1 - lo) * unsteered.steerSongSec + unsteered.breakDownSec : (hi - 1) * unsteered.steerSongSec + unsteered.breakUpSec;
-  if (!(room > 0)) return 0;
-  return clamp(gapSec / room, -1, 1);
+  if (gapSec <= room) return room > 0 ? clamp(gapSec / room, -1, 1) : 0;
+  if (unsteered.gearSec > 0) return 1 + Math.min(1, (gapSec - room) / unsteered.gearSec);
+  return room > 0 ? 1 : 0;
 }
 
 /**
@@ -482,7 +506,9 @@ export function steerToTarget(unsteered: NightWalk, targetEndMs: number): number
  * Infinity out of play, where no song is playing to hear it change).
  */
 export function nextSteer({ current, unsteered, steered, targetEndMs, maxStep, night = NIGHT }: { current: number; unsteered: NightWalk; steered: NightWalk; targetEndMs: number; maxStep: number; night?: NightConfig }): number {
-  if (Math.abs(steered.endMs - targetEndMs) <= 1000 * night.deadbandSec) return current;
+  // The second gear isn't kept while the night, steered so, would end early: it is only for one that ends late.
+  const spare = current > 1 && steered.endMs < targetEndMs;
+  if (!spare && Math.abs(steered.endMs - targetEndMs) <= 1000 * night.deadbandSec) return current;
   const goal = steerToTarget(unsteered, targetEndMs);
   return current + clamp(goal - current, -maxStep, maxStep);
 }
