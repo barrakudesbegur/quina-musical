@@ -3885,7 +3885,7 @@ By: the user, 25 Dec (the picture and the sound); the numbers are Claude's. Amen
 
 The user, after a feature took two hours to reach them: "it took too much time from when i messaged you until it was deployed. if in the day of the event we have to make a hotfix, how should we do it? we should have somethign planed just in case".
 - **Where the time goes** in the ordinary release: about 14 minutes of checks, a queue for GitHub's Mac (4 s to 42 min in December), 5 to 6 minutes of signing and Apple, 4 of live checks. A flaky test costs the 14 again.
-- **On the day:** the laptop's app is built and signed on the show laptop itself in about a minute, tried, and put under the show at a Break, which is back in about 6 s in the same Game. The website goes out in under a minute. Both keep what was there and go back with one command.
+- **On the day:** the laptop's app is built, signed and tried on the show laptop itself in about 30 s (3 min while a show plays, on the slow cores), and put under the show at a Break, which is back in about 6 s in the same Game. The website goes out in under a minute. Both keep what was there and go back with one command.
 - **What it gives up:** the full tests, the review and the notarization. So first the runbook's table, then going back, and only then a fix; and one small change at a time.
 - **Proposed, waiting for the user:** from Saturday evening nothing but a hotfix is released, and the spare laptop stays on the version before it.
 By: the user asked for a plan; the way is Claude's. Lives in: night-runbook.md › A hotfix on the day; tools/git/hotfix.ts.

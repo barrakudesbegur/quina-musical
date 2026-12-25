@@ -211,7 +211,7 @@ For a fault in the app itself that the table above doesn't solve. The ordinary r
 | What | To go back | A fix, once it is written | What the room notices |
 |---|---|---|---|
 | The website: phones, the online console and projector | `npm run hotfix -- web --back`, about 10 s | `npm run hotfix -- web`, about 45 s | Nothing. Phones take it when they reload |
-| The laptop's app: the sound, the projector, the tablet's console | `npm run hotfix -- app --back`, about 6 s | `npm run hotfix -- app` (1 min, or 3 min while the show plays, on the slow cores so the sound doesn't notice), then `npm run hotfix -- app --now` | About 6 s without music. In a Break it comes back by itself; in a round it waits in **Pausa** |
+| The laptop's app: the sound, the projector, the tablet's console | `npm run hotfix -- app --back`, about 6 s | `npm run hotfix -- app` (30 s, or 3 min while the show plays, on the slow cores so the sound doesn't notice), then `npm run hotfix -- app --now` | About 6 s without music. In a Break it comes back by itself; in a round it waits in **Pausa** |
 
 - **Put it in place in a Break,** never in the middle of a round.
 - **The spare laptop stays on the version before.** It is the last way back: [swap to it](#swap-to-the-spare-laptop).
