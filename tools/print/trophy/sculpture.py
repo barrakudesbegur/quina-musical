@@ -14,7 +14,8 @@ import artwork
 BASE = 10.6
 R = 19.2
 CENTRE = 60.0
-BALL_BOTTOM = CENTRE - R
+TILE = 0.9
+BALL_BOTTOM = CENTRE - R - TILE
 ANGLES = (0, 120, 240)
 
 
@@ -348,13 +349,16 @@ def nino(pose, measurements=None):
 def ball():
     """One continuous tiled surface. Repeat six tile columns per dancer."""
     n = 504
-    lon, lat = np.meshgrid(np.arange(n) * 2 * np.pi / n, np.linspace(-1.527, 1.39, 231))
+    lon, lat = np.meshgrid(np.arange(n) * 2 * np.pi / n, np.linspace(-1.527, 1.39, 291))
     u = lon * 12 / (2 * np.pi)
     v = lat / 0.489
     # Preserve the glints in their original angular coordinates. The denser
     # grid has eighteen columns and a three-by-three opening at each mark.
     columns = lon * 18 / (2 * np.pi)
     rows = lat / 0.329
+    # Below 66 degrees south, one shorter row and a single round tile close
+    # the pole. Regular rows would leave slivers around it.
+    rows = np.where(rows < -3.5, -3.5 + (lat + 3.5 * 0.329) / 0.2235, rows)
     # Periodic distortions keep the seam closed and let the grout lines
     # lean independently. Fade near the pole and preserve the sparkles.
     columns += 0.031 * np.sin(3 * lat + 2 * lon) + 0.019 * np.sin(7 * lat - 5 * lon)
@@ -365,17 +369,28 @@ def ball():
         t = np.clip(t, 0, 1)
         return t * t * (3 - 2 * t)
 
-    def tile(t):
-        return smooth((0.5 - np.abs(t - np.round(t)) - 0.055) / 0.115)
+    def tile(t, ramp=0.115):
+        return smooth((0.5 - np.abs(t - np.round(t)) - 0.055) / ramp)
 
+    # Pair the columns around the pole so those tiles stay wide enough to
+    # print. Every change of column count falls on a groove between rows.
+    across = np.select(
+        [rows < -4.5, rows < -3.5], [1, tile(columns / 2 + 0.25)], tile(columns)
+    )
+    # Slope the lower edge of the tiles on the way down. A steep one would
+    # overhang above the groove, where there is no support.
+    south = smooth((-lat - 0.1) / 0.6)
+    ramp = np.where(rows < np.round(rows), 0.115 + 0.085 * south, 0.115)
+    grid = across * tile(np.maximum(rows, -5), ramp)
     # Omit the middle three tiles in each of three rows. The number
     # grows from the groove floor at R, without a raised background.
-    grid = tile(columns) * tile(rows)
     bare = (abs(col) < 1.5) & (abs(rows) < 1.5)
-    depth = 0.9 * smooth((lat + 1.04) / 0.94)
-    radius = R + np.where(bare, 0, 0.9 - depth * (1 - grid)) * smooth(
-        (lat + 1.23) / 0.33
-    ) * smooth((1.37 - lat) / 0.23)
+    # Shallower grooves soften the converging lines around the cap and the
+    # ledges underneath.
+    depth = TILE - 0.3 * smooth((lat - 0.35) / 0.6) - 0.35 * south
+    radius = R + np.where(bare, 0, TILE - depth * (1 - grid)) * smooth(
+        (1.37 - lat) / 0.23
+    )
     # Convex glints lie on top of the mirror tiles, between the numerals.
     for a, b, size, tilt in [
         (-0.61, 1.39, 0.9, -0.15),

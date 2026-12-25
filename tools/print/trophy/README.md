@@ -34,7 +34,7 @@ the actual printer and filament profiles. If there is a boundary warning,
 use a smaller batch. Never send a plate with out-of-bounds paths.
 
 The faster profile trades a little surface resolution and wall thickness
-for time. It keeps the logo, two colours, base ironing and tree supports.
+for time. It keeps the logo, two colours and tree supports.
 The installed Generic PLA profile slows small layers for cooling. With
 twelve trophies the nozzle can work on other caps while each one cools.
 
@@ -47,8 +47,10 @@ targets the Creality Hi with a 0.4 mm nozzle and two generic PLA slots.
 Map slot 1 to black and slot 2 to yellow gold. Use calibrated material
 profiles for the actual spools. There are no machine commands in the file.
 
-1. Inspect the objects. Base has top-surface ironing and ends at 10.60 mm.
-   Trofeu starts there, with ironing off. All seven contact patches belong
+1. Clean the bed. The logo leaves small islands, such as the drink, that
+   must stick on their own, so the first layer runs slowly. Inspect the
+   objects. Base ends at 10.60 mm and Trofeu starts there. Ironing is off
+   because it left holes in the base. All seven contact patches belong
    under the dancers. There should be no gold faces across the platter.
    At 0.20 mm throughout, the base ends on layer 53 and the figures
    start on layer 54 at 10.80 mm. The part assignments provide the
@@ -58,9 +60,10 @@ profiles for the actual spools. There are no machine commands in the file.
 3. **The ball needs support.** Use manual organic trees restricted to
    the painted area, build plate only. The branches should start outside
    the base and reach through the open spaces to the bottom of the ball
-   near Z 40.8 mm. Inspect the preview for extra contacts on the figures,
-   lettering or numerals. If the editor drops paint, mark a patch 13 mm
-   across under the ball. The reference uses 52° maximum and 32° preferred
+   near Z 39.9 mm. The paint covers only the faces of the lowest tiles.
+   The grooves between them stay free. Inspect the preview for extra
+   contacts on the figures, lettering or numerals. If the editor drops
+   paint, mark a patch 19 mm across under the ball. The reference uses 52° maximum and 32° preferred
    branch angle, 1.5 mm diameter, 2° diameter angle, a 0.20 mm top contact
    distance and two interface layers.
 
@@ -101,7 +104,10 @@ change with the stance and are not exposed surface lengths.
   follow the face at a constant 0.63 mm engraving depth. The
   globe has 18 tile columns. Each mark rises directly from the 19.2 mm
   radius at the bottom of the grooves. The six raised sparkles keep
-  their independent placements.
+  their independent placements. The tiles continue to the bottom, where
+  nine wider ones surround a round one. Their lower edges are sloped to
+  print without support outside the painted area. The grooves get
+  shallower towards the cap.
 - `artwork.py` reads the original card logo SVG for the 48 mm underside
   engraving. It is a straight 0.52 mm cut. The rim uses Nunito ExtraBold
   at a nominal depth of 0.54 mm. Equaliser bars separate the phrases.
@@ -127,7 +133,7 @@ and two foot contacts, stance, forward knee bend, wrist contact, elbow
 opening, radius behind the marks, straight logo cut, named components,
 fused solid and stored support paint.
 It checks every sampled section for floating islands,
-allowing only the planned start of the globe inside the painted patch.
+allowing only the lowest tiles of the globe, each above painted support.
 Always check the actual slicer toolpaths too.
 
 The full check also compares every assembly in all four shared projects

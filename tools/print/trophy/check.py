@@ -9,12 +9,12 @@ import numpy as np
 import trimesh
 from lxml import etree
 from manifold3d import Manifold, Mesh
-from shapely import polygons, union_all
+from shapely import Polygon, polygons, union_all
 
 import plate
 import support
 from make import NAMES
-from sculpture import ANGLES, BALL_BOTTOM, BASE, CENTRE, R
+from sculpture import ANGLES, BASE, CENTRE, R
 
 
 def as_solid(mesh):
@@ -125,9 +125,7 @@ def check_project(path, stl):
     if len(obj.findall("part")) != 2:
         raise ValueError(f"Expected two print parts in {path}")
     for i, part in enumerate(obj.findall("part"), 1):
-        if meta(part)["extruder"] != str(i) or meta(part)["ironing_type"] != (
-            "top" if i == 1 else "no ironing"
-        ):
+        if meta(part)["extruder"] != str(i) or "ironing_type" in meta(part):
             raise ValueError(f"Check part assignment in {path}")
     base_xml, top_xml = root.findall(".//{*}mesh")
     faces = top_xml.findall(".//{*}triangle")
@@ -140,6 +138,7 @@ def check_project(path, stl):
             or any(f.get(attr) for f in base_xml.findall(".//{*}triangle"))
         ):
             raise ValueError(f"Check the support paint in {path}")
+    return union_all(polygons(upper.triangles[sorted(expected), :, :2])).buffer(0.2)
 
 
 def check(out, name):
@@ -165,10 +164,10 @@ def check(out, name):
     ):
         raise ValueError(f"Check the assembled mesh for {group}")
 
-    check_project(out / "Print" / f"{group}.3mf", obj)
-    # Only the bottom of the ball may start above the bed. The slicer must
-    # supply a removable tree under this region, even though the final mesh
-    # is one solid. No other isolated first layers are expected.
+    supported = check_project(out / "Print" / f"{group}.3mf", obj)
+    # Only the lowest tiles of the ball may start above the bed. The slicer
+    # must supply a removable tree under each of them, even though the final
+    # mesh is one solid. No other isolated first layers are expected.
     starts = 0
     model = as_solid(obj)
     previous = model.slice(0.1)
@@ -178,16 +177,12 @@ def check(out, name):
         for region in section.decompose():
             if (region ^ previous).is_empty():
                 starts += 1
-                if not (
-                    BALL_BOTTOM <= z < BALL_BOTTOM + step
-                    and all(
-                        np.linalg.norm(points, axis=1).max() < support.PAINT_RADIUS
-                        for points in region.to_polygons()
-                    )
-                ):
+                island = union_all([Polygon(p) for p in region.to_polygons()])
+                if z > CENTRE - R + 2 or not supported.covers(island):
                     raise ValueError(f"{group} has a floating region at {z:.2f} mm")
         previous = section
-    if starts != 1:
+    # The round tile at the pole and the nine around it.
+    if starts < 10:
         raise ValueError(f"Check the underside of {group}")
     print(f"{group} OK")
 
@@ -204,7 +199,7 @@ def check_plate(out, filename, names, positions, tower):
         if (
             settings["enable_prime_tower"] != "1"
             or settings["wipe_tower_rotation_angle"] != "0"
-            or width != plate.TOWER_WIDTH
+            or width != support.TOWER_WIDTH
             or not np.allclose(origin, tower)
             or np.any(origin < 3)
             or np.any(origin + width + 3 > 260)
