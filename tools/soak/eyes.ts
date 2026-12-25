@@ -1,7 +1,7 @@
 // What a person watching the screens all night would notice: a phone's card with a mark too many or too few, and a
 // projector that shows another scene, or still dances while the presenters talk, pause or check a card.
 import type { ShowState } from '@quina/protocol';
-import { webEval } from './app.ts';
+import { askApp, webEval } from './app.ts';
 import type { Cards, RoundRules } from './cards.ts';
 import { OFF, resting, type Off } from './focus.ts';
 import type { SoakLog } from './log.ts';
@@ -32,6 +32,22 @@ export class Eyes {
       void this.marks(Number(e.songId));
     });
     void this.loop();
+    void this.shuffles();
+  }
+
+  /** Every round's Shuffle, a frame of the projector each 0.7 s. */
+  private async shuffles(): Promise<void> {
+    while (!this.stopped) {
+      await sleep(80);
+      const s = this.s();
+      if (!s?.shuffle) continue;
+      const from = Date.now();
+      for (let i = 0; i < 13 && !this.stopped; i++) {
+        await sleep(Math.max(0, i * 700 - (Date.now() - from)));
+        await askApp(this.o.home, { do: 'webSnapshot', id: 'screen-1', path: `${this.o.log.dir}/shots/shuffle-${String(s.intro?.round ?? s.round.number).padStart(2, '0')}-${String(i).padStart(2, '0')}.png` }).catch(() => {});
+      }
+      while (this.s()?.shuffle && !this.stopped) await sleep(200);
+    }
   }
 
   stop(): void {
