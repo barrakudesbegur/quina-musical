@@ -107,6 +107,51 @@ test('Let\'s Encrypt hears nothing while a show runs or the cloud isn\'t set up;
   assert.deepEqual(gaps.slice(0, 8), [10, 20, 40, 80, 160, 320, 360, 360]);
 });
 
+test('a certificate that may have been given counts even if it is lost on its way: six hours, not ten minutes; and each laptop takes its own proof away', async () => {
+  // Let's Encrypt as RFC 8555 answers, up to where it breaks: before the certificate is asked for, or after.
+  for (const [breaks, minutes] of [['order', 10], ['certificate', 360]] as const) {
+    const home = fs.mkdtempSync(path.join(root, 'acme-'));
+    const now = Date.now();
+    const asked: string[] = [];
+    let finalized = false;
+    const acme = (what: string, body: object, headers: Record<string, string> = {}, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'replay-nonce': `n${String(asked.push(what))}`, ...headers } });
+    const fetcher = (async (url: string, init: RequestInit = {}) => {
+      const { host, pathname } = new URL(url);
+      if (host === 'cloud.example') {
+        asked.push(`${String(init.method)} ${typeof init.body === 'string' ? init.body : ''}`.trim());
+        return Response.json({ ready: true, ok: true });
+      }
+      const at = (name: string) => `https://acme.example/${name}`;
+      switch (pathname) {
+        case '/dir': return Response.json({ newNonce: at('nonce'), newAccount: at('account'), newOrder: at('order') });
+        case '/nonce': return new Response(null, { headers: { 'replay-nonce': 'n0' } });
+        case '/account': return acme('account', {}, { location: at('me') }, 201);
+        case '/order': return breaks === 'order' ? acme('order', { type: 'urn:ietf:params:acme:error:serverInternal' }, {}, 500) : acme('order', { authorizations: [at('authz')], finalize: at('finalize') }, { location: at('mine') }, 201);
+        case '/authz': return acme('authz', { status: asked.includes('challenge') ? 'valid' : 'pending', challenges: [{ type: 'dns-01', url: at('challenge'), token: 'token' }] });
+        case '/challenge': return acme('challenge', {});
+        case '/finalize': finalized = true; return acme('finalize', {});
+        case '/mine': return acme('mine', { status: 'valid', certificate: at('certificate') });
+        default: return acme('certificate', { type: 'urn:ietf:params:acme:error:serverInternal' }, {}, 500);
+      }
+    }) as unknown as typeof fetch;
+    const lan = new LanHttps({ home, log: () => {}, directory: 'https://acme.example/dir', fetcher, sleep: async () => {}, now: () => now });
+    await lan.look({ creds, address: null, stopped: true });
+    assert.equal(finalized, breaks === 'certificate');
+    const proofs = asked.filter((x) => /^(PUT|DELETE) /.test(x)).map((x) => [x.split(' ')[0], (JSON.parse(x.slice(x.indexOf('{'))) as { challenge: string }).challenge]);
+    assert.deepEqual(proofs.map(([method]) => method), breaks === 'order' ? [] : ['PUT', 'DELETE']);
+    assert.equal(proofs[0]?.[1], proofs[1]?.[1], 'the very proof it had set');
+    // A new start of the app asks again exactly that much later.
+    const tries = async (minute: number) => {
+      const before = asked.filter((x) => x === 'account').length;
+      const later = new LanHttps({ home, log: () => {}, directory: 'https://acme.example/dir', fetcher, sleep: async () => {}, now: () => now + minute * 60_000 });
+      await later.look({ creds, address: null, stopped: true });
+      return asked.filter((x) => x === 'account').length - before;
+    };
+    assert.deepEqual([await tries(minutes - 1), await tries(minutes)], [0, 1], breaks);
+  }
+});
+
 test('due: none, another name\'s, or in its last third', () => {
   const file = path.join(root, 'tls.pem');
   const day = 86_400_000;

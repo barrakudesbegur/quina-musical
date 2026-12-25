@@ -3881,7 +3881,7 @@ The user, during a test with people: "please release the 3 song animation and th
 - **The sound is the lab's** (#68, closed that morning), judged by Astra; through the show it scored 8, 9 and 7 out of 10 on three draws, with no clicks and no holes. The picture is the prototype's idea 14.
 By: the user, 25 Dec (the picture and the sound); the numbers are Claude's. Amends: D10, D38, D457. Lives in: requirements/show-and-music.md › The presenters' controls; GLOSSARY.md › Trio; packages/ui/ANIMATIONS.md › `trio`; apps/show/engine/src/plan/trio.ts; apps/stage/model/trio.ts; apps/show/tests/trio.test.ts.
 
-### D684 · The tablet's console over https, so its screen stays on; http stays, and is the way back · 2026-12-25 · Pending (the user: the one-time step, and when to switch it on)
+### D684 · The tablet's console over https, so its screen stays on; http stays, and is the way back · 2026-12-25 · Active
 
 The user, of the tablet's `http://` address: "can you make it https?... an agent can work on it". A browser keeps a screen on only for a page it considers secure, and `http://<the laptop's address>` isn't one.
 - **A name for each address.** `172-20-10-2.quina-lan.barrakudesbegur.org` says 172.20.10.2, for a day in every cache and for good. The laptop serves the same pages and the same socket under it, one port up (5175), with a certificate every browser trusts.
@@ -3890,8 +3890,9 @@ The user, of the tablet's `http://` address: "can you make it https?... an agent
 - **Each laptop has its own certificate and key.** It asks Let's Encrypt itself, while no show runs, and again in the certificate's last third. The key never leaves that Mac. The cloud (`/api/lan-dns`, the laptop's token only) does the two DNS changes and holds the one secret. Without that secret nothing here exists and everything is as before.
 - **Safari gives a page the screen only during a tap,** so asking as it loads never worked on an iPad or an iPhone, the players' included. It is asked again on each tap now.
 - **Compared:** *a CA of our own on the tablet and a `.local` name:* needs no internet, but every tablet must install and trust it by hand, and whoever has that key can pose as any site. *An invisible video over http:* no DNS and no certificate. Chrome keeps the screen on for a muted one that fills the page (measured), Safari only for one with sound (its code). *A public wildcard DNS (sslip.io, nip.io):* a certificate for someone else's domain isn't ours to ask for, and the night would hang on their servers.
+- **An independent review** found that Spotify's panel was missing over https, that failed orders could use up the week's certificates, and that two laptops asking at once undid each other's proof; all fixed. The cloud reads a DNS record's name again before it deletes it: the zone has the association's mail.
 - **Not measured:** a real phone's hotspot and a real tablet. Android's hotspot DNS has no filter for private answers (its code); Apple's isn't published.
-By: the user asked, 25 Dec; the design is Claude's. Lives in: packages/protocol/lan-address.ts; apps/show/relay/secure.ts; apps/console/address.svelte.ts; apps/mac/supervisor/lan-https.ts; apps/cloud/src/lan-dns.ts; [deploy-plan.md](../apps/cloud/docs/deploy-plan.md), step 8; night-runbook.md, step 6.
+By: the user, 25 Dec ("i want to test everything now and release"; the DNS token made that night, with no expiry); the design is Claude's. Lives in: packages/protocol/lan-address.ts; apps/show/relay/secure.ts; apps/console/address.svelte.ts; apps/mac/supervisor/lan-https.ts; apps/cloud/src/lan-dns.ts; [deploy-plan.md](../apps/cloud/docs/deploy-plan.md), step 8; night-runbook.md, step 6.
 
 ### D685 · A hotfix on the day skips the queue, and always has a way back · 2026-12-25 · Active
 
