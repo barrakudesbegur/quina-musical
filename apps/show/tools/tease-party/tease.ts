@@ -1,17 +1,19 @@
-// "What could it be?": the gold window jumps between three covers and every jump plays that record itself, cut on the beat.
+// "What could it be?": the gold window jumps between three covers and every jump plays that record, cut on the beat,
+// over the drums of the song that will land.
 // The cuts get shorter and faster until the presenter lets go; then a last race, a beat of nothing, and the song that lands.
 import type { AudioGraph } from '../../engine/src/audio/graph.ts';
 import { Deck } from '../../engine/src/audio/deck.ts';
 import { trimDbFor } from '../../engine/src/plan/planner.ts';
 import { readFrames } from '../../engine/src/frames.ts';
 import { Kit } from './kit.ts';
-import { Beats, db } from './song.ts';
+import { Beats, db, grooveBar, level, type Parts } from './song.ts';
 
 /** One jump of the window. Times on the clock; `beats` of the clock's. */
-export interface Cut { who: number; at: number; end: number; beats: number; bpm: number; lap: 'first' | 'hold' | 'fake' | 'run' }
+export interface Cut { who: number; at: number; end: number; beats: number; bpm: number; lap: 'first' | 'hold' | 'run' }
 export interface Tease { opens: number; cuts: Cut[]; gap: number; lands: number; bpmFrom: number; bpmTo: number }
 
 const CUT_FADE = 0.004;
+const LAST_FADE = 0.07;
 const LAND_DB = 2.5;
 /** A first look at a song lasts as many beats (a power of two) as fit in this. */
 const LOOK_SEC = 3;
@@ -44,15 +46,12 @@ export function planTease({ three, lands, start, release }: { three: readonly Be
   while ((look * 2 * 60) / bpmNow() <= LOOK_SEC) look *= 2;
   // The window's way round: never the landing song first, nor last.
   const others = [0, 1, 2].filter((k) => k !== lands);
-  let round = [others[0], lands, others[1]];
+  const round = [others[0], lands, others[1]];
   // ---- While they hold.
-  // A look at the three, then shorter ones, never down to a beat: that is for when they let go. Held on, once, it
-  // pretends to land; after that the looks change length, so the round is never the same twice.
-  const slow = 240 / bpmNow() > 2.2;
-  const laps: { beats: number; fake?: boolean }[] = [{ beats: look }, { beats: 2 }, { beats: 2, fake: true }, { beats: 2 }];
-  const cycle = [{ beats: 4 }, { beats: 2 }, { beats: 2 }];
+  // A look at the three, then shorter ones, never down to a beat: that is for when they let go.
+  const laps = [look, 2];
   hold: for (let n = 0; ; n++) {
-    const { beats, fake } = laps[n] ?? cycle[(n - laps.length) % cycle.length];
+    const beats = laps[n] ?? 2;
     lap = n;
     for (const who of round) {
       if (t >= release - 0.05) break hold;
@@ -65,16 +64,10 @@ export function planTease({ three, lands, start, release }: { three: readonly Be
         t = cut.end = cut.at + (cut.beats * 60) / cut.bpm;
       }
     }
-    if (fake && t < release) {
-      // Two beats of nothing, and one that isn't it, long enough for a table to stand up.
-      t += 120 / bpmNow();
-      add(round[0], slow ? 4 : 8, bpmNow(), 'fake');
-      round = [round[1], round[2], round[0]]; // on to another
-    }
   }
-  // ---- They let go: one last race, twice as fast every time.
+  // ---- They let go: one last race, twice as fast every time, and one look long enough to be heard before the silence.
   const base = own * Math.min(TOP - 0.03, START + PER_LAP * lap);
-  const race = 60 / base > 0.42 ? [1, 1, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5] : [2, 2, 2, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
+  const race = 60 / base > 0.42 ? [1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1] : [2, 2, 2, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1];
   // Backwards from a last look at a song that isn't it, round the three, and never the one that is playing again.
   const ways = others.flatMap((end) => [1, 2].map((step) => race.map((_, i) => (end + step * (race.length - 1 - i)) % 3)));
   const order = ways.find((w) => w[0] !== cuts.at(-1)?.who)!;
@@ -99,25 +92,27 @@ const PICKUP_FLOOR_DB = -8;
 export const pickupHeard = (song: Beats, pickup: number, buffer: AudioBuffer) =>
   pickup > 0 && loudness(buffer, song.at(0) - pickup, song.at(0)) > loudness(buffer, song.at(0), song.at(4)) + PICKUP_FLOOR_DB ? pickup : 0;
 
-/** The tease on the graph. `buffers`: the three decoded songs, as the show already keeps them. */
-export function playTease(graph: AudioGraph, plan: Tease, three: readonly Beats[], lands: number, pickup: readonly number[], buffers: readonly AudioBuffer[]): void {
+/** The tease on the graph. `parts`: the three songs and their split tracks. */
+export function playTease(graph: AudioGraph, plan: Tease, three: readonly Beats[], lands: number, pickup: readonly number[], parts: readonly Parts[]): void {
+  const buffers = parts.map((p) => p.mix);
   const { ctx } = graph;
   const kit = new Kit(ctx, graph.musicBus);
   const run = plan.cuts.filter((c) => c.lap === 'run');
   const raceAt = run[0].at;
-  // The songs go through one filter: their low end leaves over the race and comes back with the landing.
+  // Over the race their low end leaves, to come back with the landing.
   const wheel = ctx.createGain();
   const lift = ctx.createBiquadFilter();
   lift.type = 'highpass';
-  lift.frequency.setValueAtTime(20, 0);
+  lift.Q.value = 0.6;
+  lift.frequency.setValueAtTime(30, plan.opens);
   lift.frequency.setValueAtTime(30, raceAt);
-  lift.frequency.exponentialRampToValueAtTime(300, plan.gap);
+  lift.frequency.exponentialRampToValueAtTime(240, plan.gap);
   wheel.connect(lift).connect(graph.musicBus);
 
   // The three as loud as each other, by what is heard of them.
-  const heard = three.map((song, i) => trimDbFor(song.song.analysis, song.song.hook) + loudness(buffers[i], song.at(0), song.at(4)));
+  const heard = three.map((song, i) => trimDbFor(song.song.analysis, song.song.hook) + level(buffers[i], song.at(0), song.at(4) - song.at(0), 'body'));
   const middle = [...heard].sort((a, b) => a - b)[1];
-  const even = heard.map((x) => Math.min(3, Math.max(-4, middle - x)));
+  const even = heard.map((x) => Math.min(4, Math.max(-6, middle - x)));
   plan.cuts.forEach((cut, i) => {
     const song = three[cut.who];
     const per = fold(song.bpm, cut.bpm);
@@ -129,24 +124,69 @@ export function playTease(graph: AudioGraph, plan: Tease, three: readonly Beats[
     const next = plan.cuts[i + 1];
     const start = cut.at - way(cut);
     const end = cut.end - (next && next.at - cut.end < 0.01 ? way(next) : 0);
-    const source = ctx.createBufferSource();
-    source.buffer = buffers[cut.who];
-    source.playbackRate.value = rate;
-    const level = ctx.createGain();
+    // A bite is a word: a short cut starts where the singer does, on the beat. A longer one, on the hook's downbeat.
+    const { drums, fromSec, scale, lines } = parts[cut.who];
+    const word = cut.beats <= 1 ? (lines.find(([x]) => Math.abs(x - from) < 0.45 * (song.at(1) - song.at(0)))?.[0] ?? from) - 0.02 : from;
+    const offset = Math.max(0, (cut.beats <= 1 ? word : from) - way(cut) * rate);
+    const fade = next ? CUT_FADE : LAST_FADE;
     const gain = db(trimDbFor(song.song.analysis, song.song.hook) + even[cut.who]);
-    level.gain.setValueAtTime(0, start);
-    level.gain.linearRampToValueAtTime(gain, start + CUT_FADE);
-    level.gain.setValueAtTime(gain, end - CUT_FADE);
-    level.gain.linearRampToValueAtTime(0, end);
-    source.connect(level).connect(wheel);
-    source.start(start, Math.max(0, from - way(cut) * rate));
-    source.stop(end + 0.01);
-    // The wheel's peg, under every jump, and a false winner lands as a winner does.
+    // The record less its own drums: every record dances to the same ones.
+    for (const [buffer, at, loud] of [[buffers[cut.who], offset, gain], [drums, offset - fromSec, -gain * scale]] as const) {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = rate;
+      const level = ctx.createGain();
+      level.gain.setValueAtTime(0, start);
+      level.gain.linearRampToValueAtTime(loud, start + CUT_FADE);
+      level.gain.setValueAtTime(loud, end - fade);
+      level.gain.linearRampToValueAtTime(0, end);
+      source.connect(level).connect(wheel);
+      source.start(start, at);
+      source.stop(end + 0.01);
+    }
+    // The wheel's peg, under every jump.
     kit.play('tick', cut.at, 0.14);
-    if (cut.lap === 'fake') { kit.play('impact', cut.at, 0.35); kit.play('crash', cut.at, 0.16); }
   });
+  // One floor under all the cuts: the drums of the song that lands. The voices change, the beat doesn't, and it stops with
+  // everything.
+  const winner = three[lands];
+  const caught = grooveBar(winner, parts[lands]);
+  const door = ctx.createBiquadFilter();
+  door.type = 'lowshelf';
+  door.frequency.value = 120;
+  door.gain.value = 2;
+  const floor = ctx.createGain();
+  const drums = db(trimDbFor(winner.song.analysis, winner.song.hook)) * parts[lands].scale;
+  floor.gain.setValueAtTime(drums * 1.2, plan.opens);
+  floor.gain.setValueAtTime(drums * 1.2, raceAt);
+  floor.gain.linearRampToValueAtTime(drums * 1.6, plan.gap);
+  door.connect(floor).connect(graph.musicBus);
+  let beatNow = 0;
+  for (const cut of plan.cuts) {
+    // On from where the last cut left the bar, a bar at a time.
+    for (let done = 0; done < cut.beats - 1e-6;) {
+      const in_ = beatNow % winner.bar;
+      const n = Math.min(cut.beats - done, winner.bar - in_);
+      const [a, b] = [done, done + n].map((k) => cut.at + (k * 60) / cut.bpm);
+      const source = ctx.createBufferSource();
+      source.buffer = parts[lands].drums;
+      const [x, y] = [winner.at(caught + in_), winner.at(caught + in_ + n)];
+      source.playbackRate.value = (y - x) / (b - a);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, a);
+      g.gain.linearRampToValueAtTime(1, a + CUT_FADE);
+      g.gain.setValueAtTime(1, b - CUT_FADE);
+      g.gain.linearRampToValueAtTime(0, b);
+      source.connect(g).connect(door);
+      source.start(a, x - parts[lands].fromSec);
+      source.stop(b + 0.01);
+      done += n;
+      beatNow += n;
+    }
+  }
+
   // ---- The song.
-  const song = three[lands];
+  const song = winner;
   const lead = pickup[lands];
   const deck = new Deck(graph, { songId: song.song.id, buffer: buffers[lands], analysis: song.song.analysis, trimDb: trimDbFor(song.song.analysis, song.song.hook) });
   deck.fader.gain.setValueAtTime(0, plan.lands - lead - 0.001);

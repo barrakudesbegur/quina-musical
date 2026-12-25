@@ -23,10 +23,3 @@ test('the tease races, holds its breath and lands, however long it was held', ()
     assert.ok(plan.lands - (1 + hold) < 10, `${say}: lands ${plan.lands - 1 - hold} s after`);
   }
 });
-
-test('the tease pretends to land once, on a long hold, and never on the song that lands', () => {
-  const fake = tease(30).cuts.filter((c) => c.lap === 'fake');
-  assert.equal(fake.length, 1);
-  assert.notEqual(fake[0].who, 1);
-  assert.ok(!tease(8).cuts.some((c) => c.lap === 'fake'));
-});

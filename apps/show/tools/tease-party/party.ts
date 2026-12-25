@@ -1,11 +1,10 @@
-// Party: the song that's playing, remade out of itself for as long as they like. Its own chorus is every drop, faster and
-// with its own drums made bigger; its own voice is alone in the breaks; its own groove, caught in a loop that halves and
-// opens, climbs back to the chorus. Everything heard is the song's (its split tracks round the hook, as the show keeps
-// them for the transitions). Nothing is laid on top.
+// Party: the song that's playing, remade out of itself for as long as they like. It drops on its own chorus, faster and with
+// its own drums made bigger; now and then its drums go and its voice comes forward, its groove is caught in a loop
+// that halves and climbs, and it drops again, bigger, further on in the song. Everything heard is the song's (its split
+// tracks round the hook, as the show keeps them for the transitions). Nothing is laid on top.
 import type { AudioGraph } from '../../engine/src/audio/graph.ts';
 import { trimDbFor } from '../../engine/src/plan/planner.ts';
-import { readFrames } from '../../engine/src/frames.ts';
-import { Beats, db } from './song.ts';
+import { Beats, db, grooveBar, level, type Parts } from './song.ts';
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 /** How much faster: slow songs gain most. */
@@ -14,37 +13,10 @@ export const speedFor = (bpm: number) => clamp(1.09 - (bpm - 85) * 0.0006, 1.05,
 const PHRASE = 8;
 const BREAK = 2;
 
-export type Part = 'mix' | 'drums' | 'bass' | 'vocals';
-export interface Parts {
-  mix: AudioBuffer;
-  /** The song's split tracks from `fromSec` of it, and the gain that brings them back to its level. */
-  drums: AudioBuffer;
-  bass: AudioBuffer;
-  vocals: AudioBuffer;
-  fromSec: number;
-  scale: number;
-  /** Its sung lines, [start, end] in its seconds. */
-  lines: readonly (readonly [number, number])[];
-}
+type Part = 'mix' | 'drums' | 'bass' | 'vocals';
 export type What = 'press' | 'groove' | 'drop' | 'voice' | 'back';
 export interface Moment { at: number; what: What }
 export interface Party { rate: number; drop: number; back: number; bpmFrom: number; bpmTo: number; kicksAdded: number; moments: Moment[] }
-
-/** Energy (dB) of `sec` seconds of the song from `from`; `low`: only what a kick has (under about 120 Hz). */
-function level(buffer: AudioBuffer, from: number, sec: number, low = false): number {
-  const sr = buffer.sampleRate;
-  const a = Math.max(0, Math.round(from * sr));
-  const { channels } = readFrames(buffer, a, Math.min(buffer.length, a + Math.round(sec * sr)));
-  const k = 1 - Math.exp((-2 * Math.PI * 120) / sr);
-  let sum = 0;
-  let n = 0;
-  for (const c of channels) {
-    let y = 0;
-    let z = 0;
-    for (const x of c) { y += k * (x - y); z += k * (y - z); sum += (low ? z : x) ** 2; n++; }
-  }
-  return 10 * Math.log10(sum / Math.max(1, n) + 1e-12);
-}
 
 /** Plays all of it: the song from beat `beat` at `start`, the party between `press` and `release` (clock seconds), and after. */
 export function playParty(graph: AudioGraph, song: Beats, parts: Parts, { start, beat, press, release, end }: { start: number; beat: number; press: number; release: number; end: number }): Party {
@@ -62,22 +34,31 @@ export function playParty(graph: AudioGraph, song: Beats, parts: Parts, { start,
   out.gain.value = trim;
   out.connect(graph.musicBus);
   const big = ctx.createWaveShaper();
-  big.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 2.2) / 2.2);
+  big.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 1.6) / 1.6);
   const weight = ctx.createBiquadFilter();
   weight.type = 'lowshelf';
   weight.frequency.value = 95;
-  weight.gain.value = 3;
-  big.connect(weight).connect(out);
+  weight.gain.value = 1.5;
+  const shine = ctx.createBiquadFilter();
+  shine.type = 'highshelf';
+  shine.frequency.value = 5500;
+  shine.gain.value = 3;
+  big.connect(weight).connect(shine).connect(out);
   const door = ctx.createBiquadFilter();
   door.type = 'lowpass';
   door.Q.value = 0.9;
   door.connect(out);
+  /** The song with no drums and no low end, its voice forward: the break. */
+  const light = ctx.createBiquadFilter();
+  light.type = 'highpass';
+  light.Q.value = 0.6;
+  light.connect(out);
   const room = ctx.createGain();
   room.gain.value = 0.16;
   room.connect(graph.reverb.input);
   // The drums end up this much under the whole song, whatever the record's own mix.
   const drumsDb = level(parts.drums, inStem(hook), chorusSec) + 20 * Math.log10(parts.scale);
-  const more = clamp(db(level(parts.mix, hook, chorusSec) - 4 - drumsDb), 1.5, 3.2) - 1;
+  const more = clamp(db(level(parts.mix, hook, chorusSec) - 3 - drumsDb), 1.6, 3.4) - 1;
 
   /** `part` of the song from beat `from`, on the clock from `a` to `b`. */
   const play = (part: Part, from: number, a: number, b: number, speed: number, gain: number, to: AudioNode, fade = 0.005) => {
@@ -100,40 +81,48 @@ export function playParty(graph: AudioGraph, song: Beats, parts: Parts, { start,
   /** The voice alone, in a room. */
   const voice = (from: number, a: number, b: number, speed: number) => {
     const g = ctx.createGain();
-    g.gain.value = 1.15;
+    g.gain.value = 0.35;
     g.connect(out);
     g.connect(room);
     play('vocals', from, a, b, speed, 1, g, 0.03);
   };
-  const sung = (from: number, to: number) => {
-    const [a, b] = [song.at(from), song.at(to)];
-    return parts.lines.reduce((s, [x, y]) => s + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0) / (b - a);
-  };
+  /** Somebody is in the middle of a line at beat `k`. */
+  const midLine = (k: number) => { const t = song.at(k); return parts.lines.some(([x, y]) => x < t - 0.2 && y > t + 0.25); };
+  /** Where the line that runs into the hook starts, if it's less than a bar before. */
+  const line = parts.lines.find(([x, y]) => x < hook - 0.08 && y > hook + 0.2 && x > song.at(-bar) - 0.1);
+  const leadIn = line ? Math.max(song.beatAt(line[0]) - 0.08, -bar) : 0;
+  const caught = grooveBar(song, parts);
   /**
-   * The chorus's own groove (its drums and bass), caught: `loops` beats long each, from under a filter that opens. It
-   * ends on `at`, the drop, and stays at the speed its beats fall at.
+   * From `a` to the drop at `to`: the song without its low end, which comes back with the drop, and on the last bar (from
+   * `catches` on the clock) the chorus's groove (its drums and bass) caught in a loop that climbs: two beats, one, a half,
+   * a half. `from`: the beat the song is at; it is heard until `ends`.
    */
-  const climb = (a: number, at: number, loops: readonly number[], quiet: number) => {
-    const total = loops.reduce((x, y) => x + y, 0);
-    let t = a;
-    door.frequency.setValueAtTime(260, a);
-    door.frequency.exponentialRampToValueAtTime(1400, a + (at - a) * 0.5);
-    door.frequency.exponentialRampToValueAtTime(16000, at - 0.02);
+  const climb = (from: number, a: number, catches: number, to: number, speed: number, ends = to) => {
+    // The whole song less its own drums: the band stays, natural, and nothing beats until the groove is caught.
+    play('mix', from, a, ends, speed, 0.95, light, 0.02);
+    play('drums', from, a, ends, speed, -0.95, light, 0.02);
+    light.frequency.setValueAtTime(170, a - 0.01);
+    light.frequency.setValueAtTime(170, catches);
+    light.frequency.exponentialRampToValueAtTime(420, to - 0.01);
+    const loops = bar === 4 ? [2, 1, 0.5, 0.5] : [bar];
+    door.frequency.setValueAtTime(500, catches);
+    door.frequency.exponentialRampToValueAtTime(14000, to - 0.02);
+    let t = catches;
     let done = 0;
     for (const n of loops) {
-      const b = a + ((at - a) * (done + n)) / total;
-      const speed = (song.at(n) - song.at(0)) / (b - t);
-      const loud = db(quiet * (1 - done / total));
-      play('drums', 0, t, b, speed, 1.35 * loud, door);
-      play('bass', 0, t, b, speed, 1.1 * loud, door);
+      const b = catches + ((to - catches) * (done + n)) / bar;
+      const own = (song.at(caught + n) - song.at(caught)) / (b - t);
+      const loud = db(-7 * (1 - done / bar));
+      play('drums', caught, t, b, own, 1.2 * loud, door);
+      if (done < bar / 2) play('bass', caught, t, b, own, 0.7 * loud, door);
       done += n;
       t = b;
     }
   };
 
   // ---- Its own kick, on the beats of the chorus where it doesn't play one: the best one it has, again.
-  const beats = Array.from({ length: (PHRASE - BREAK) * bar }, (_, k) => k);
-  const hits = beats.map((k) => level(parts.drums, inStem(song.at(k)) - 0.005, 0.12, true));
+  const beats = Array.from({ length: PHRASE * bar }, (_, k) => k);
+  const hits = beats.map((k) => level(parts.drums, inStem(song.at(k)) - 0.005, 0.12, 'low'));
   const clean = beats.map((k) => hits[k] - 0.6 * level(parts.drums, inStem(song.at(k)) - 0.005, 0.12));
   const top = Math.max(...hits);
   const best = beats.filter((k) => hits[k] > top - 4).reduce((b, k) => (clean[k] > clean[b] ? k : b));
@@ -143,61 +132,68 @@ export function playParty(graph: AudioGraph, song: Beats, parts: Parts, { start,
   thud.frequency.value = 900;
   thud.connect(big);
 
-  // ---- In: on the next bar, two bars of its groove climbing. Its singer finishes the bar they're in, and leads into the hook.
+  // ---- In: two bars with no drums, its voice in front, its groove climbing, and the chorus. It drops where a phrase and a
+  // sung line have ended, if they do within a few bars, so that nobody is cut in the middle of a word.
   const before = (k: number) => start + (song.at(k) - song.at(beat));
+  const lead = BREAK * bar;
   let first = Math.ceil(beat / bar) * bar;
   while (before(first) < press + 0.05) first += bar;
+  const wait = (n: number) => {
+    const k = first + n * bar + lead;
+    return (midLine(k) ? 3 : 0) + (k % (4 * bar) ? 1.5 : 0) + (k % (2 * bar) ? 1 : 0) + 0.4 * n;
+  };
+  first += bar * [0, 1, 2, 3, 4].reduce((b, n) => (wait(n) < wait(b) ? n : b));
   const a = before(first);
   play('mix', beat, start, a, 1, 1, out);
-  const barSec = bar * (60 / song.bpm) * (2 / (1 + rate));
-  let drop = a + 2 * barSec;
-  voice(first, a, a + barSec, (song.at(first + bar) - song.at(first)) / barSec);
-  climb(a, drop, bar === 4 ? [4, 2, 1, 0.5, 0.5] : [bar, bar], -7);
-  // The line that runs into the hook, from its first word.
-  const line = parts.lines.find(([x, y]) => x < hook - 0.1 && y > hook - 0.4 && x > song.at(-bar) - 0.1);
-  if (line) {
-    const from = Math.max(song.beatAt(line[0]) - 0.1, -bar);
-    voice(from, drop + (song.at(from) - hook) / rate, drop, rate);
-  }
+  const slow = (1 + rate) / 2;
+  let drop = a + (song.at(first + lead) - song.at(first)) / slow;
+  /** Back to the hook at `to`: what is sung from beat `k0` gives way to the line that runs into it, or stops where another line starts. */
+  const rewind = (k0: number, k1: number, t: number, to: number, speed: number) => {
+    const next = parts.lines.find(([x]) => x > song.at(k1 - 2.5) && x < song.at(k1) - 0.03);
+    const turn = Math.min(to + (song.at(leadIn) - hook) / rate, next ? t + (next[0] - 0.05 - song.at(k0)) / speed : to);
+    voice(k0, t, turn, speed);
+    if (leadIn < 0) voice(leadIn, to + (song.at(leadIn) - hook) / rate, to, rate);
+    return turn;
+  };
+  climb(first, a, a + (song.at(first + bar) - song.at(first)) / slow, drop, slow, rewind(first, first + lead, a, drop, slow));
   moments.push({ at: a, what: 'groove' });
 
-  // ---- The party: the chorus from its hook, six bars whole and two of break, again and again.
+  // ---- The party: six bars whole and two of break, on through the song, and back to the hook when the chorus is over.
   const firstDrop = drop;
+  const phrase = PHRASE * bar;
+  const loudOf = (from: number) => level(parts.mix, song.at(from), song.at(from + phrase) - song.at(from));
+  const goesOn = inStem(song.at(2 * phrase)) < parts.drums.duration - 1 && loudOf(phrase) > loudOf(0) - 1.5;
   let back = 0;
   let after = 0;
-  while (!back) {
+  let from = 0;
+  for (let n = 0; !back; n++) {
     const base = drop;
-    const at = (k: number) => base + (song.at(k) - hook) / rate;
+    const at = (k: number) => base + (song.at(from + k) - song.at(from)) / rate;
     moments.push({ at: drop, what: 'drop' });
-    // Let go: from the next bar its voice alone, for a bar, and then the song as it was.
-    let last = PHRASE - BREAK;
-    for (let b = 1; b < PHRASE - BREAK; b++) if (at(b * bar) >= release) { last = b; break; }
-    const leaves = at(last * bar) >= release;
+    const next = goesOn && from === 0 ? phrase : 0;
+    // The break is the first thing they hear and then every other phrase: in between it runs on, a bar's climb if it goes back.
+    const rest = n % 2 ? BREAK : next ? 0 : 1;
+    // Let go: on a bar where nobody is in the middle of a line, soon, it is the record again.
+    let last = PHRASE - rest;
+    const free = Array.from({ length: last }, (_, b) => b + 1).filter((b) => at(b * bar) >= release);
+    if (free.length) last = free.slice(0, 4).find((b) => !midLine(from + b * bar)) ?? free[0];
     const whole = last * bar;
-    play('mix', 0, drop, at(whole), rate, 1, out);
-    play('drums', 0, drop, at(whole), rate, more, big);
-    play('bass', 0, drop, at(whole), rate, 0.25, out);
-    for (const k of missing) if (k < whole) play('drums', best, at(k) - 0.004, at(k + 0.45), rate, 0.9 * more, thud, 0.03);
-    if (leaves) {
-      const sings = sung(whole, whole + bar) > 0.3;
-      moments.push({ at: at(whole), what: sings ? 'voice' : 'groove' });
-      if (sings) voice(whole, at(whole), at(whole + bar), rate);
-      else climb(at(whole), at(whole + bar), bar === 4 ? [2, 1, 0.5, 0.5] : [bar], -7);
-      after = whole + bar;
-      back = at(after);
-      break;
-    }
-    // The break: the voice on its own, then the groove climbing under it back to the hook.
-    const [v, g, z] = [whole, whole + bar, whole + 2 * bar];
-    const sings = sung(v, z) > 0.3;
-    if (sings) {
-      moments.push({ at: at(v), what: 'voice' });
-      voice(v, at(v), at(z), rate);
-      climb(at(g), at(z), bar === 4 ? [2, 1, 0.5, 0.5] : [bar], -8);
-    } else climb(at(v), at(z), bar === 4 ? [4, 2, 1, 0.5, 0.5] : [bar, bar], -7);
-    moments.push({ at: sings ? at(g) : at(v), what: 'groove' });
-    drop = at(z);
-    if (release <= drop) back = drop; // it lands on the chorus once more, as the record has it
+    // Every drop is a little bigger than the last, up to the third.
+    const size = more * (1 + 0.15 * Math.min(2, n));
+    play('mix', from, drop, at(whole), rate, 1, out);
+    play('drums', from, drop, at(whole), rate, size, big);
+    play('bass', from, drop, at(whole), rate, 0.35, out);
+    for (const k of missing) if (k < whole) play('drums', best, at(k) - 0.004, at(k + 0.45), rate, 0.9 * size, thud, 0.03);
+    if (free.length) { after = from + whole; back = at(whole); break; }
+    drop = at(phrase);
+    if (!rest) { from = next; continue; }
+    moments.push({ at: at(whole), what: rest === BREAK ? 'voice' : 'groove' });
+    let ends = drop;
+    if (next) voice(from + whole, at(whole), drop, rate);
+    else ends = rewind(from + whole, from + phrase, at(whole), drop, rate);
+    climb(from + whole, at(whole), at(whole + (rest - 1) * bar), drop, rate, ends);
+    from = next;
+    if (release <= drop) { after = from; back = drop; }
   }
   play('mix', after, back, end, 1, 1, out);
   moments.push({ at: back, what: 'back' });
