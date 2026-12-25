@@ -114,8 +114,8 @@ export interface ShowFacts {
   /** Who is on the relay (`relay.clients`, the supervisor itself left out), or null when unknown. */
   clients: { role: string; clientId: string }[] | null;
   onlineConsoles?: number;
-  /** The consoles are offered the laptop's https address (`relay.secure`, D684). */
-  secure?: boolean;
+  /** The laptop's https origin, while it works (`relay.secure`, D684): the tablet's address then. */
+  secure?: string | null;
   game: ShowGame | null;
   /** The relay's pairing token (the tablet's Console address carries it). */
   token: string | null;

@@ -800,7 +800,11 @@ function adreces(w: World, s: AppStateName): AppAdreces {
   const running = RUNNING.includes(s);
   const lan = w.lan;
   const token = w.show.token;
-  const tabletUrl = lan && token ? `http://${lan.address}:${w.port}/console/?t=${token}` : T.addresses.noNetwork;
+  const plainUrl = lan && token ? `http://${lan.address}:${w.port}/console/?t=${token}` : T.addresses.noNetwork;
+  // https while it works, so the tablet's screen stays on (D684); the show takes it back within half a minute of the
+  // phone losing its internet, and http is the address again.
+  const secure = lan && token ? w.show.secure ?? null : null;
+  const tabletUrl = secure ? `${secure}/console/?t=${token}` : plainUrl;
   const origin = w.cloud.origin;
   const online = (pathname: string) => (origin ? `${origin}${pathname}` : T.addresses.noCloud);
   return {
@@ -809,9 +813,12 @@ function adreces(w: World, s: AppStateName): AppAdreces {
         title: T.addresses.console, footer: null,
         rows: [
           address('tablet', T.addresses.tablet, running && !lan ? T.addresses.noNetwork : tabletUrl, ['console', 'tablet'], {
-            note: running && !lan ? T.addresses.noNetworkNote : w.show.secure ? `${T.addresses.tokenNote} ${T.addresses.secureNote}` : T.addresses.tokenNote,
+            note: running && !lan ? T.addresses.noNetworkNote : secure ? `${T.addresses.secureNote} ${T.addresses.tokenNote}` : T.addresses.tokenNote,
             enabled: running && Boolean(lan && token), open: { do: 'url', url: tabletUrl }, qrNote: T.addresses.tokenNote,
           }),
+          ...(secure ? [address('tabletPlain', T.addresses.tabletPlain, plainUrl, ['console', 'tablet'], {
+            note: T.addresses.tabletPlainNote, enabled: running, open: { do: 'url', url: plainUrl }, qrNote: T.addresses.tokenNote,
+          })] : []),
           address('laptop', T.addresses.laptop, `${localBase(w)}/console/`, ['console', 'laptop'], { enabled: running, open: cmd({ cmd: 'openConsoleWindow' }) }),
           address('online', T.addresses.online, online('/console/'), ['console', 'online'], { enabled: Boolean(origin), open: { do: 'url', url: online('/console/') } }),
         ],

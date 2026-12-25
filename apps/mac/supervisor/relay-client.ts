@@ -10,8 +10,8 @@ export interface RelayFacts {
   /** The projector screens on the cloud's /ws/projector (D300), by number, as the link last said; none while it's offline. */
   onlineScreens: number[];
   onlineConsoles?: number;
-  /** The laptop's https address works (`relay.secure`, D684). */
-  secure?: boolean;
+  /** The laptop's https origin, while it works (`relay.secure`, D684). */
+  secure?: string | null;
   game: ShowGame | null;
   remote: RemoteStatus | null;
 }
@@ -134,7 +134,7 @@ export class RelayClient {
         if (!cloud) return;
         this.facts = { ...this.facts, onlineScreens: cloud.screens.map((s) => s.screen), onlineConsoles: cloud.tablets };
       } else if (m.type === 'relay.secure') {
-        this.facts = { ...this.facts, secure: Boolean(readRelaySecure(m)) };
+        this.facts = { ...this.facts, secure: readRelaySecure(m) ?? null };
       } else {
         const remote = readRemoteStatus(m);
         if (!remote) return;
