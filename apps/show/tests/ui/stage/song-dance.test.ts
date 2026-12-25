@@ -74,7 +74,8 @@ test('a dance cut short goes back to rest over a few frames; one at its end is o
   const music = (ms: number) => c.at(T + ms)!;
   const dance = songDance(song(0), music(18_000), T + 18_000, () => 0.9);
   assert.equal(dance?.move, 'drum');
-  assert.equal(follower.follow(dance, music(18_000), T + 18_000), dance);
+  follower.follow(songDance(song(0), music(17_000), T + 17_000, () => 0.9), music(17_000), T + 17_000);
+  assert.deepEqual(follower.follow(dance, music(18_000), T + 18_000), dance);
   const next = follower.follow(null, null, T + 18_100)!;
   assert.ok(next.gain > 0.5 && next.gain < 1 && Math.abs(next.step - dance!.step - 0.2) < 1e-6);
   assert.equal(follower.follow(null, null, T + 18_000 + SONG_DANCE.stopMs), null);
@@ -82,6 +83,16 @@ test('a dance cut short goes back to rest over a few frames; one at its end is o
   const last = { move: 'window', step: 15.8, perBar: 4, gain: 1, level: 'hot' } as const;
   follower.follow(last, music(1000), T);
   assert.equal(follower.follow(null, music(1000), T + 60), null);
+});
+
+test('Parlem let go in the middle of a phrase: the dance comes in from rest, never at full size', () => {
+  const c = clock();
+  const follower = new DanceFollower();
+  const gainAt = (ms: number) => follower.follow(songDance(song(0), c.at(T + ms)!, T + ms, () => 0.9), c.at(T + ms)!, T + ms)!.gain;
+  assert.equal(gainAt(18_000), 0);
+  const half = gainAt(18_000 + SONG_DANCE.stopMs / 2);
+  assert.ok(half > 0.3 && half < 0.7);
+  assert.equal(gainAt(18_000 + SONG_DANCE.stopMs), 1);
 });
 
 test("the drum's pose: the window or the covers, never both, and the cover in the window hardly", () => {

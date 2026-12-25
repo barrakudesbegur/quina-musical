@@ -319,6 +319,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   const checking = await remote.until('the Line on screen', (s) => s.scene === 'check' && s.check?.cardId === CARDS[0]);
   expect(checking.check?.revealed, 'nothing revealed before the first press').toEqual([]);
   await expectScenes(screens, 'check');
+  await soft(show.locator('.stage__drum-wave').first(), "the window's wave never stays on through a Check").toBeHidden();
   // One card claimed: the console shows its board (the claimed-cards strip only from two cards on, D110).
   await soft(consolePage.getByTestId('check-board')).toHaveAttribute('data-card-id', String(CARDS[0]));
   await soft(show.getByTestId('check'), 'the projector, nothing revealed yet').toHaveAttribute('data-revealed', '0');

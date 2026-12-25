@@ -10,6 +10,8 @@ export const STICKER_BEATS = Object.freeze({
   leadMs: 110,
   /** The last one lands within this of the first: one a beat, or two or four when there are more. */
   withinMs: 3800,
+  /** With no music yet, the first page comes on by itself this long after its scene. */
+  ownMs: 480,
   /** One closer than this to its landing goes on, whatever the music does. */
   underWayMs: 150,
 });

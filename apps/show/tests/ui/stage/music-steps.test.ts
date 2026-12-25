@@ -73,3 +73,13 @@ test('the next bar, at least so far ahead', () => {
   assert.ok(near(msToBar(c.at(T + 300)!, 1800), 3700));
   assert.ok(near(msToBar(c.at(T)!), 0));
 });
+
+test('a fade out that ended with nobody looking (a Check) never lets the next music in at full', () => {
+  const c = new StepClock();
+  c.hear({ bpm: 120, beatsPerBar: 4, downbeatAtMs: 0, phraseBar: 0 }, 0);
+  c.at(2000);
+  c.hear(null, 3000);
+  c.hear({ bpm: 100, beatsPerBar: 4, downbeatAtMs: 60_000, phraseBar: 0 }, 60_000);
+  assert.equal(c.at(60_000)?.gain, 0);
+  assert.equal(c.at(60_000 + STEP_FADE_MS)?.gain, 1);
+});

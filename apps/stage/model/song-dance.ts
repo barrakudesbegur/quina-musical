@@ -125,13 +125,20 @@ export function drumPose(dance: SongDance | null): DrumPose | null {
 }
 
 /** A song's dance as it is drawn: one cut short (a Spin pressed, Parlem) goes back to rest over a few frames. */
+/** Seen this far into its phrase for the first time, a dance didn't start there. */
+const JOINED_STEPS = 0.5;
+
 export class DanceFollower {
   private last: { dance: SongDance; atMs: number; stepMs: number } | null = null;
+  /** When it joined a phrase already under way (Parlem let go in the middle): it comes in from there. */
+  private joinedMs = Number.NEGATIVE_INFINITY;
 
   follow(dance: SongDance | null, music: MusicSteps | null, nowMs: number): SongDance | null {
     if (dance && music) {
-      this.last = { dance, atMs: nowMs, stepMs: music.stepMs };
-      return dance;
+      if (!this.last) this.joinedMs = dance.step > JOINED_STEPS ? nowMs : Number.NEGATIVE_INFINITY;
+      const eased = { ...dance, gain: dance.gain * smooth((nowMs - this.joinedMs) / SONG_DANCE.stopMs) };
+      this.last = { dance: eased, atMs: nowMs, stepMs: music.stepMs };
+      return eased;
     }
     if (!this.last) return null;
     const { dance: was, atMs, stepMs } = this.last;

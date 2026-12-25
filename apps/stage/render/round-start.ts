@@ -193,6 +193,12 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
     if (!music || !on.length || this.collage.root.hidden) return;
     const was = this.beats?.on === on ? this.beats : null;
     if (was && (was.grid === music.grid || music.gain < 1)) return;
+    // The music is heard once the first page has come on by itself (its track was still loading): it stays as it is, and
+    // the music takes over from the next.
+    if (!this.beats && nowMs - this.sinceMs > STICKER_BEATS.ownMs) {
+      this.beats = { on, at: on.map(() => nowMs), grid: music.grid, answerMs: nowMs + msToBar(music, music.stepMs) };
+      return;
+    }
     // Those down, or nearly, stay as they are.
     const kept = was ? was.at.filter((at) => at - nowMs < STICKER_BEATS.underWayMs) : [];
     if (was && kept.length === on.length) {

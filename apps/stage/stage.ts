@@ -428,6 +428,9 @@ class Stage {
     const from = this.active;
     const previous = from ? this.scenes[from].root : null;
     this.active = scene;
+    // Only the round's screen dances, and it no longer ticks: what it had moving would stay so (the window's gold wave,
+    // through a Check, a Celebration and the Break after it).
+    if (from === 'play') this.dance(null);
     // The round back from a Check or a Celebration: its garland shows the Heat as it is now, painted at once.
     const settled = heatOnScene(this.heatSamples, from, scene, this.source.now());
     if (settled !== this.heatSamples) {

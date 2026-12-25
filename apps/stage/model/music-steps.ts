@@ -64,6 +64,8 @@ export class StepClock {
     const last = this.heard;
     if (beat === last || (beat && last && beat.bpm === last.bpm && beat.beatsPerBar === last.beatsPerBar && beat.downbeatAtMs === last.downbeatAtMs && beat.phraseBar === last.phraseBar)) return;
     this.heard = beat;
+    // A fade out nobody looked at (a Check, Parlem) is over all the same.
+    if (this.leaving && nowMs >= this.leaving.untilMs) this.leaving = null;
     const next = beat && gridOf(beat);
     const was = this.grid;
     if (next && was && next.perBar === was.perBar && next.phrased === was.phrased && Math.abs(next.stepMs / was.stepMs - 1) < 0.05) {
