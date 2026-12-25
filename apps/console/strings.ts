@@ -232,7 +232,7 @@ export const S = {
     stale: 'Sense connexió amb el portàtil: aquestes hores poden ser velles.',
     /** What Auto does; the names in «» are drawn heavier, as in the rest of the guide. */
     auto: {
-      hand: '«Auto» està apagat: heu triat el «Ritme» a mà. Tornarà sol a la quina següent.',
+      hand: '«Auto» està apagat: heu triat el «Ritme» a mà. Tornarà sol quan acabi la quina.',
       songs: { faster: (pct: number) => `«Auto» fa les cançons un ${pct}% més curtes.`, slower: (pct: number) => `«Auto» fa les cançons un ${pct}% més llargues.` },
       same: '«Auto» no ha de canviar el ritme.',
       desgraciat: 'El Desgraciat va al seu ritme.',

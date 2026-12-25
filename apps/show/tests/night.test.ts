@@ -286,6 +286,14 @@ test('the second gear: only once the first is at its limit, on the last songs an
   assert.deepEqual([lateFactor(2), steerThrowSec(2, 600), steerFactor(2), steerBreakSec(2, 120)], [PACE.lateGear, NIGHT.throwMinSec, lo, 60]);
   assert.equal(steerThrowSec(2, 300), 300, 'a Throw planned shorter than its least keeps its minutes');
   assert.deepEqual([lateFactor(-1), steerThrowSec(-1, 600)], [1, 600], 'early: never longer');
+  // Not kept, inside the deadband, on a night that would end early with it; one that ends a little late keeps it.
+  const steered = nightWalk({ ...args, steer: 1.5 });
+  const next = (offSec: number) => nextSteer({ current: 1.5, unsteered, steered, targetEndMs: steered.endMs + 1000 * offSec, maxStep: Infinity });
+  assert.ok(next(60) < 1.5, 'early: eased');
+  assert.equal(next(-60), 1.5, 'late, within the deadband: as it is');
+  // Nothing left to steer: no gear at all.
+  const none = nightWalk(walkArgs(['special']));
+  assert.equal(steerToTarget(none, none.endMs - 10 * MIN), 0);
   // The late Phases' songs: down to a plain slot; one that probably completes a card keeps its room to shout.
   assert.equal(slotSec({ pace: 14, phase: 'late' }), 17.5);
   assert.equal(slotSec({ pace: 14, phase: 'late', late: PACE.lateGear }), 14);
@@ -324,6 +332,24 @@ dataTest('a Pace picked by hand lasts its round: Auto comes back by itself at it
   assert.deepEqual([h.show.scene, h.show.game.paceLocked], ['roundStart', false]);
 });
 
+dataTest('a Pace by hand counts for its round only in the forecast: the phones and the console never expect it all night', () => {
+  const h = setup({ seed: 5, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
+  h.show.setPlan(nightPlan2026(h.env.nowMs()));
+  h.send('unlock');
+  h.send('roundIntro', { number: 1, kind: 'normal' });
+  h.advance(240);
+  h.send('newRound', { number: 1, kind: 'normal' });
+  h.advance(10);
+  h.send('next');
+  h.until(() => h.show.position === 4 && h.show.status === 'playing', 200);
+  const offMin = () => (h.show.snapshot().schedule.night!.public.endMs - h.show.snapshot().schedule.night!.targetEndMs) / MIN;
+  assert.ok(Math.abs(offMin()) < 5, `in Auto: ${offMin().toFixed(1)}`);
+  for (const pace of [21, 11]) {
+    h.send('setPace', { pace });
+    assert.ok(Math.abs(offMin()) < 5, `${pace} s by hand: ${offMin().toFixed(1)} min from the target (it said +45 and −36)`);
+  }
+});
+
 dataTest("the Especial's own Pace in «Auto» (PACE.specialSec); a Pace picked by hand stays; by hand, no steer", () => {
   const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   h.show.setPlan(nightPlan2026(h.env.nowMs()));
@@ -342,7 +368,7 @@ dataTest("the Especial's own Pace in «Auto» (PACE.specialSec); a Pace picked b
   assert.equal(byHand.show.game.pace, 12);
   const night = byHand.show.snapshot().schedule.night!;
   assert.deepEqual([night.steer, byHand.show.nudge], [null, 1], 'a Pace picked by hand never changes by itself (Q35)');
-  assert.ok(night.steeredEndMs > night.targetEndMs + 30 * MIN, 'and the night ends late');
+  assert.ok(night.steeredEndMs > night.targetEndMs + 10 * MIN, 'an hour late is more than Auto can win back once this round is over');
   // What Auto would do all the same (the console's white «Auto ↑ 20%»): as fast as it goes, the next Break at a minute.
   assert.deepEqual(night.wouldSteer, { paceFactor: PACE.nudgeLimits[0], breakSec: NIGHT.breakLimitsSec[0] });
   byHand.send('setPace', { auto: true });

@@ -496,7 +496,8 @@ export function steerToTarget(unsteered: NightWalk, targetEndMs: number): number
   const [lo, hi] = PACE.nudgeLimits;
   const room = gapSec >= 0 ? (1 - lo) * unsteered.steerSongSec + unsteered.breakDownSec : (hi - 1) * unsteered.steerSongSec + unsteered.breakUpSec;
   if (gapSec <= room) return room > 0 ? clamp(gapSec / room, -1, 1) : 0;
-  return 1 + (unsteered.gearSec > 0 ? Math.min(1, (gapSec - room) / unsteered.gearSec) : 0);
+  if (unsteered.gearSec > 0) return 1 + Math.min(1, (gapSec - room) / unsteered.gearSec);
+  return room > 0 ? 1 : 0;
 }
 
 /**
@@ -505,7 +506,9 @@ export function steerToTarget(unsteered: NightWalk, targetEndMs: number): number
  * Infinity out of play, where no song is playing to hear it change).
  */
 export function nextSteer({ current, unsteered, steered, targetEndMs, maxStep, night = NIGHT }: { current: number; unsteered: NightWalk; steered: NightWalk; targetEndMs: number; maxStep: number; night?: NightConfig }): number {
-  if (Math.abs(steered.endMs - targetEndMs) <= 1000 * night.deadbandSec) return current;
+  // The second gear isn't kept while the night, steered so, would end early: it is only for one that ends late.
+  const spare = current > 1 && steered.endMs < targetEndMs;
+  if (!spare && Math.abs(steered.endMs - targetEndMs) <= 1000 * night.deadbandSec) return current;
   const goal = steerToTarget(unsteered, targetEndMs);
   return current + clamp(goal - current, -maxStep, maxStep);
 }

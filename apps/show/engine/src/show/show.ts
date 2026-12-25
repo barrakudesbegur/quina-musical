@@ -5822,11 +5822,13 @@ export class Show {
    * steer): never the Queue, so the round in play counts its songs from its cards in play, given the songs landed (at
    * least two more), and its first plays from its pool. `inPlay`: the round just shuffled, before its journal entry.
    * `asAuto`: as if «Auto» were on (what it would do while a Pace is picked by hand: its own Pace, the rounds steerable).
+   * Without it, a Pace picked by hand counts for its own round only: «Auto» is back for the ones after (autoReturns).
    */
   nightArgs(isPublic: boolean, { inPlay = false, asAuto = false }: { inPlay?: boolean; asAuto?: boolean } = {}): Pick<NightArgs, 'nowMs' | 'now' | 'rounds' | 'breaks'> {
     const nowMs = this.env.nowMs();
     const plan = this.plan;
-    const auto = asAuto || !this.game.paceLocked;
+    const handRound = asAuto || !this.game.paceLocked ? null : this.handPaceRound ?? this.handPaceNow();
+    const autoIn = (round: number) => handRound === null || round > handRound;
     const pools = this.poolsLeft({ landedOnly: isPublic });
     const unplayed = new Map(Object.entries(pools).map(([id, p]) => [id, p.unplayed]));
     /** `songs` of pool `id` still to come: its expected first plays (its unplayed share), used up for the rounds after. */
@@ -5840,6 +5842,7 @@ export class Show {
     const toCome = (r: RoundRef): NightRound => {
       const cards = this.validCountOf(r.cardType, r.side);
       const songs = roundSongs(r.kind, SCHEDULE, null, cards);
+      const auto = autoIn(r.number);
       const pace = auto ? autoPaceSec(r.kind) : this.game.pace;
       const firstPlays = (useUp(songs, this.roundPool(r.cardType, r.side) ?? DEFAULT_POOL) * (songs - 1)) / songs;
       return { number: r.number, kind: r.kind, songs, landed: 0, firstPlays, pace, gaps: gapsOf(r.kind, { pace, auto: false, cards }), steerable: auto && r.kind === 'normal', lineDone: r.kind === 'desgraciat' };
@@ -5869,7 +5872,7 @@ export class Show {
     const pace = asAuto ? autoPaceSec(r.kind) : this.game.pace;
     const current: NightRound = {
       number: r.number, kind: r.kind, songs, landed, firstPlays, pace, gaps: gapsOf(r.kind, { pace, auto: false, cards }),
-      steerable: auto && r.kind === 'normal', lineDone: r.kind === 'desgraciat' || r.lineConfirmed,
+      steerable: autoIn(r.number) && r.kind === 'normal', lineDone: r.kind === 'desgraciat' || r.lineConfirmed,
     };
     const last = this.landings.findLast((l) => !l.undone && l.position === this.position);
     let now: NightNow;
@@ -5946,7 +5949,8 @@ export class Show {
     const learned = this.learned();
     // Out of play (and once won) the steer follows the forecast freely (it is chosen again as a Break or a round
     // starts): the night shows it as it stands now.
-    const u = !this.steering() ? 0 : this.outOfPlay() || this.roundEnded() ? this.nextSteer(targetEndMs, Infinity) : this.steer;
+    // By hand, what Auto will do once it's back: the round by hand isn't steered, the ones after it are.
+    const u = !this.steering() ? steerToTarget(nightWalk({ ...this.nightArgs(true), learned, steer: 0 }), targetEndMs) : this.outOfPlay() || this.roundEnded() ? this.nextSteer(targetEndMs, Infinity) : this.steer;
     const mine = nightWalk({ ...this.nightArgs(false), learned, steer: u });
     const pub = nightWalk({ ...this.nightArgs(true), learned, steer: u });
     let roundEndMs = mine.roundEndMs;
