@@ -22,6 +22,8 @@
   import { CARD_MARKS } from '../logic/marks-identity.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { bigCardOf, peekTarget, quinaUnclaimed, scribbleSlot, teachStep, type ScribbleSlot } from '../logic/collapsed.ts';
+  import { tileDance } from '../logic/dance.ts';
+  import { homeUi } from '../logic/home-ui.svelte.ts';
   import { kernelTilt, type CardView } from '../logic/view.ts';
   import { S } from '../strings.ts';
   import CardMark from './CardMark.svelte';
@@ -71,6 +73,10 @@
   // ---- the open card ----------------------------------------------------------------------------------------------
   let opened = $state<{ id: number; peek: boolean } | null>(null);
   let grid: HTMLElement | undefined = $state();
+  $effect(() => {
+    homeUi.openCard = opened?.id ?? null;
+    return () => (homeUi.openCard = null);
+  });
   const tileEl = (id: number) => grid?.querySelector<HTMLElement>(`.cards__item[data-card-id='${id}'] .card-tile`) ?? null;
 
   /** The card opens and closes as a morph while motion is allowed (`tile-open`); else it fades (CardPopover). */
@@ -172,6 +178,7 @@
           aria-label={S.tile(S.tileName(v.saved), count, tile.holds, tile.big)}
           aria-haspopup="dialog"
           data-playing={tile.holds || undefined}
+          data-dance={opened ? undefined : tileDance(tile)}
           data-anim={tile.big ? (tile.big === S.bigQuina ? 'quina-card' : 'line-card') : 'collapsed-grid'}
           data-type={v.card?.type ?? 'unknown'}
           onclick={() => openTile(v.saved.id)}
