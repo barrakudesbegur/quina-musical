@@ -9,6 +9,7 @@ import { positionAt, velocityAt } from '../../../packages/rules/drum-solver.ts';
 import { createAlbumCard, type Album } from './drum-cards.ts';
 import { DRUM_LOOK, KNOCK, cardTransform, cardsInView, knockedTransform, shadeAt } from '../model/drum-look.ts';
 import type { DrumPose } from '../model/song-dance.ts';
+import { TRIO_LOOK, trioLeaving, trioPose, type TrioPose } from '../model/trio.ts';
 import type { DrumMotion, DrumSpin } from '../../../packages/rules/drum-motion.ts';
 import './drum.css';
 
@@ -25,6 +26,10 @@ function posedCard(pose: DrumPose, k: number): string {
   const scale = k === 0 && pose.swell ? ` scale(${(1 + COVER_SWELL * pose.swell).toFixed(4)})` : '';
   return ` translateY(calc(${(-up).toFixed(2)} * var(--drum-unit))) rotateZ(${tip.toFixed(3)}deg)${scale}`;
 }
+
+/** How hard the pointer is kicked as the window arrives on a cover, and how long the three take to go after a cancel. */
+const TRIO_KICK = 14;
+const TRIO_LEAVE_SEC = 0.4;
 
 /** A card on the drum: a song and its cover. */
 export interface DrumCard extends Album {
@@ -132,6 +137,11 @@ export class DrumView {
    * swell. The stage sets it on every frame it dances. */
   pose: DrumPose | null = null;
   private posed = false;
+  /** A Suspense's three songs as last drawn (D683), when they began to go after a cancel, and the last jump kicked. */
+  private three: TrioPose | null = null;
+  private threeGoneAt: number | null = null;
+  private leavingThree: TrioPose | null = null;
+  private jumped = -1;
   /** The card list drawn (DrumMotion.cardsVersion) and the selection drawn on it. */
   private drawnCards = -1;
   private drawnSelection: number | null = null;
@@ -207,11 +217,13 @@ export class DrumView {
   // the window; the cards that left the view are hidden. The last landing leaving the drum (`leaving`, F24) is drawn at
   // its place, marked `data-leaving` (the stage flies its cover into the played cards from there), and hidden once the
   // motion is under way (`hidden`). Nothing is written while the drum stands still.
-  placeCards(cards: readonly DrumCard[], position: number, leaving: { id: number; hidden: boolean } | null = null): void {
+  placeCards(cards: readonly DrumCard[], position: number, leaving: { id: number; hidden: boolean } | null = null, three: TrioPose | null = null): void {
     const leavingEl = leaving ? (this.cardEls.get(leaving.id) ?? null) : null;
     const leavingSame = leavingEl === (this.drawnLeaving?.el ?? null) && (leaving?.hidden ?? false) === (this.drawnLeaving?.hidden ?? false);
     const { pose } = this;
-    if (!pose && !this.posed && position === this.drawnAt && cards === this.drawnList && leavingSame) return;
+    if (!pose && !this.posed && !three && !this.three && position === this.drawnAt && cards === this.drawnList && leavingSame) return;
+    const opened = this.three !== null;
+    this.three = three;
     this.posed = pose !== null;
     this.drawnAt = position;
     this.drawnList = cards;
@@ -225,17 +237,68 @@ export class DrumView {
       const id = cards[index]?.id;
       const card = id == null ? undefined : this.cardEls.get(id);
       if (!card) continue;
-      card.style.transform = pose?.knock ? knockedTransform(offset, pose.knock, this.stepDegrees) : cardTransform(offset, this.stepDegrees) + (pose ? posedCard(pose, Math.round(offset)) : '');
+      if (three) {
+        // The drum opens: its own covers part and go into the dark, and the three are drawn after them.
+        if (three.open >= 1 || three.covers.some((c) => c.songId === id)) continue;
+        card.style.opacity = ((1 - three.open) ** 2).toFixed(3);
+      } else if (opened) card.style.opacity = '';
+      card.style.transform = pose?.knock ? knockedTransform(offset, pose.knock, this.stepDegrees) : cardTransform(offset * (1 + TRIO_LOOK.part * (three?.open ?? 0)), this.stepDegrees) + (pose ? posedCard(pose, Math.round(offset)) : '');
       const shade = card.lastElementChild;
       if (shade instanceof HTMLElement) shade.style.opacity = shadeAt(offset).toFixed(3);
       if (card === leavingEl && leaving?.hidden) continue;
       shown.add(card);
       if (!this.inView.has(card)) card.style.visibility = 'visible';
     }
+    for (const cover of three?.covers ?? []) this.placeCover(cover, shown);
+    if (three || opened) {
+      const at = three && `translate(calc(${three.window.x.toFixed(1)} * var(--drum-unit)), calc(${three.window.y.toFixed(1)} * var(--drum-unit)))`;
+      this.reticle.style.transform = at ?? '';
+      this.flapperEl.style.translate = three ? `calc(${three.window.x.toFixed(1)} * var(--drum-unit)) calc(${three.window.y.toFixed(1)} * var(--drum-unit))` : '';
+    }
     const frame = 1 + WINDOW_SWELL * (pose?.swell ?? 0) + KNOCK.window * (pose?.knock ?? 0);
     this.reticle.style.scale = frame === 1 ? '' : frame.toFixed(4);
-    for (const card of this.inView) if (!shown.has(card)) card.style.visibility = '';
+    for (const card of this.inView) {
+      if (shown.has(card)) continue;
+      card.style.visibility = '';
+      if (three || opened) card.style.opacity = '';
+    }
     this.inView = shown;
+  }
+
+  /** One of the three, flat, just in front of where the drum has its own. */
+  private placeCover({ songId, x, y, tilt, scale, shade, opacity }: TrioPose['covers'][number], shown: Set<HTMLElement>): void {
+    const card = this.cardEls.get(songId);
+    if (!card) return;
+    card.style.transform = `translate3d(calc(${x.toFixed(1)} * var(--drum-unit)), calc(${y.toFixed(1)} * var(--drum-unit)), 0) translateZ(var(--drum-radius)) rotateZ(${tilt.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    card.style.opacity = opacity >= 1 ? '' : opacity.toFixed(3);
+    const dark = card.lastElementChild;
+    if (dark instanceof HTMLElement) dark.style.opacity = shade.toFixed(3);
+    shown.add(card);
+    if (!this.inView.has(card)) card.style.visibility = 'visible';
+  }
+
+  /** The three at `audible`, and the pointer's kick as the window arrives on each. */
+  private threeAt(audible: number): TrioPose | null {
+    const { trio, spin, selectedId } = this.motion;
+    if (!trio) {
+      this.jumped = -1;
+      if (!this.three) return (this.threeGoneAt = null);
+      // Cancelled: they go, from wherever they were (`trioLeaving` of what is left, a frame at a time, ends in time).
+      this.threeGoneAt ??= audible;
+      const last = this.leavingThree ??= this.three;
+      const pose = trioLeaving(last, (audible - this.threeGoneAt) / TRIO_LEAVE_SEC);
+      if (!pose) this.leavingThree = null;
+      return pose;
+    }
+    this.threeGoneAt = null;
+    this.leavingThree = null;
+    const jump = trio.jumps.findLastIndex((j) => j.at <= audible);
+    if (jump > this.jumped && this.jumped >= 0) {
+      const way = trio.jumps[jump]!.to - trio.jumps[jump - 1]!.to;
+      if (way) this.flapper.kick(Math.sign(way), TRIO_KICK);
+    }
+    this.jumped = Math.max(0, jump);
+    return trioPose(trio, spin ? spin.targetId : selectedId, audible, this.reducedMotion);
   }
 
   clearSelection(): void {
@@ -271,7 +334,7 @@ export class DrumView {
       }
       while (this.visualTick < spin.ticks.length && spin.ticks[this.visualTick].t <= t) {
         const tick = spin.ticks[this.visualTick++];
-        this.flapper.kick(tick.direction, tick.speed);
+        if (!motion.trio) this.flapper.kick(tick.direction, tick.speed);
       }
       const landed = motion.advance(audible);
       if (landed) {
@@ -292,16 +355,16 @@ export class DrumView {
     }
     for (let left = dt; left > 1e-6; left -= FIXED_STEP) this.flapper.step(Math.min(FIXED_STEP, left));
     this.sync();
-    this.draw(position, velocity, underWay);
+    this.draw(position, velocity, underWay, this.threeAt(audible));
   }
 
   /** The drum at `position` (the motion's: `motion.shown` draws a leaving landing, F24), moving at `velocity`. */
-  draw(position: number, velocity: number, underWay = false): void {
+  draw(position: number, velocity: number, underWay = false, three: TrioPose | null = null): void {
     const shown = this.motion.shown(position, DRUM_LOOK.reach);
-    this.placeCards(shown.cards, shown.position, shown.leaving && { id: shown.leaving.id, hidden: underWay });
+    this.placeCards(shown.cards, shown.position, shown.leaving && { id: shown.leaving.id, hidden: underWay }, three);
     this.flapperEl.style.rotate = `${this.flapper.angle}deg`;
     const pixelsPerFrame = (Math.abs(velocity) * this.cardWidth) / 60;
-    const isBlurred = !this.reducedMotion && pixelsPerFrame >= MOTION_BLUR_MIN_PIXELS_PER_FRAME;
+    const isBlurred = !this.reducedMotion && (three?.open ?? 0) < 0.5 && pixelsPerFrame >= MOTION_BLUR_MIN_PIXELS_PER_FRAME;
     const deviation = isBlurred ? Math.round(pixelsPerFrame * MOTION_BLUR_STRENGTH) : 0;
     if (deviation !== this.currentBlur) {
       this.currentBlur = deviation;

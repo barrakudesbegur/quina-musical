@@ -457,6 +457,10 @@ function forwardedEventError(event: unknown): string | null {
       if (!Array.isArray(cards) || cards.length > 1000 || !cards.every(isCount) || !isTime(event.rest) || !isTime(event.atMs)) return 'drum needs cards (song ids), rest and atMs';
       if (!(event.selectedId === null || isCount(event.selectedId))) return 'drum.selectedId must be a song id or null';
       if (motion !== null && !(isRecord(motion) && isRecord(motion.solve) && isTime(motion.startMs) && isTime(motion.landMs) && (motion.targetId === null || isCount(motion.targetId)))) return 'drum.motion must be null or {solve, kind, targetId, startMs, landMs}';
+      // A Suspense's three songs (D683); an older engine sends none.
+      const { trio } = event;
+      if (trio !== undefined && !(isRecord(trio) && Array.isArray(trio.songIds) && trio.songIds.length === 3 && trio.songIds.every(isCount) && isTime(trio.openMs) && Array.isArray(trio.jumps) && trio.jumps.length <= 200
+        && trio.jumps.every((j) => isRecord(j) && isCount(j.to) && isTime(j.atMs)) && (trio.endMs === null || isTime(trio.endMs)) && (trio.landMs === null || isTime(trio.landMs)))) return 'drum.trio must be {songIds, openMs, jumps, endMs, landMs}';
       return null;
     }
     case 'calibrate.tick':

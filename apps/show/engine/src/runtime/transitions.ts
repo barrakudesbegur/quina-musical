@@ -27,7 +27,7 @@ export function startTransition(core: EngineCore, { plan, fromHoldMusic, drum: w
   // A released Suspense: A is already finishing (or has finished) the exit it started when the Suspense opened.
   const outgoing = wheel.brake ? rt.outgoing : plan.a ? rt.current : null;
   if (!plan.a && !wheel.brake && rt.current) rt.current.fadeOut(0.8); // ran out: whatever is left goes under the build
-  applyPlan(plan, { graph, decks: { A: outgoing, B: deck }, decoy: (event) => playDecoy(core, event) });
+  applyPlan(plan, { graph, decks: { A: outgoing, B: deck }, decoy: (event) => playDecoy(core, event), trio: core.trio });
   if (outgoing && plan.a) outgoing.stop(plan.a.stopAt);
   if (fromHoldMusic && plan.leave) {
     core.holdMusic.leave(plan.leave);
@@ -73,7 +73,7 @@ function playDecoy(core: EngineCore, { songId, at, offset, cutAt, cutSec, gainDb
 // Suspense opens: A ducks and exits on its downbeat, the loop's bars follow (suspenseBar effects), the drum coasts.
 // Over A's loop a bar also thins A out and may tease a hovered song.
 export function suspenseBar(core: EngineCore, effect: EffectOf<'suspenseBar'>): void {
-  applyPlan({ events: effect.events }, { graph: core.graph, decks: { A: core.rt.outgoing }, decoy: (event) => playDecoy(core, event) });
+  applyPlan({ events: effect.events }, { graph: core.graph, decks: { A: core.rt.outgoing }, decoy: (event) => playDecoy(core, event), trio: core.trio });
 }
 
 /**
@@ -120,6 +120,7 @@ export function startSuspense(core: EngineCore, { open, fromHoldMusic, fromSpin 
   const keepsA = open.overA != null && rt.current?.songId === open.overA.songId;
   const outgoing = open.a || keepsA ? rt.current : null;
   if (!open.a && !keepsA && rt.current) rt.current.fadeOut(0.8);
+  if (open.trio) core.graph.openLooks();
   applyPlan({ events: open.events }, { graph: core.graph, decks: { A: outgoing } });
   if (outgoing && open.a) outgoing.stop(open.a.stopAt);
   if (fromHoldMusic) {
@@ -138,6 +139,7 @@ export function landed(core: EngineCore, plan: ShowPlan): void {
   rt.current = rt.incoming;
   rt.incoming = null;
   rt.outgoing = null;
+  core.graph.closeLooks(); // a Trio's looks ended a breath ago
   // The landed song's stem lanes (P1), for its own exit next time: once the landing is past (ENGINE.decodeAfterLandingSec).
   const deck = rt.current;
   if (deck?.hookId) {

@@ -297,6 +297,8 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         stems: (id) => stems.summary(id),
         signatures: (id) => signatures.summary(id),
         blend: (aSongId, hookId) => blends.summary(aSongId, hookId),
+        trioLanding: (id, hook) => core.trio.landingOn(id, hook),
+        trioBeside: (id) => core.trio.besideIt(id),
         audibleEndSec: (id) => songBounds(core, id)?.endSec ?? null,
         soundStartSec: (id) => songBounds(core, id)?.startSec ?? null,
         soundSec: (name) => core.graph.samples.get(name)?.buffer.duration ?? null,
@@ -310,7 +312,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         random: secureRandom,
       },
       // Each song with its pools (D178, D268): a round's Queue is a Shuffle of its side's pool's members.
-      songs: songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s) })),
+      songs: songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s), bpm: s.bpm, beatsPerBar: s.beatsPerBar })),
       cards,
       cardTypes,
       // The cards in play are the Game's (D341): a resumed Game's come from its journal; a new Game starts with none,

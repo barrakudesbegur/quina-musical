@@ -139,7 +139,7 @@ export function stopAll(core: EngineCore, fadeSec: number): void {
  * pre-verbs and stems, starts at that context time instead of now, if the latest prefetch still wants it then
  * (ENGINE.decodeAfterLandingSec). What is already decoded or decoding goes on as before.
  */
-export function prefetch(core: EngineCore, ids: readonly number[], decodedOnly: readonly number[] = [], decodeAt: number | null = null): void {
+export function prefetch(core: EngineCore, ids: readonly number[], decodedOnly: readonly number[] = [], decodeAt: number | null = null, trio: readonly number[] = []): void {
   const { rt, loader, stems, signatures, preverbs, ctx } = core;
   const keep = [...ids, ...decodedOnly, rt.current?.songId, rt.incoming?.songId, rt.outgoing?.songId];
   loader.retain(keep);
@@ -150,6 +150,9 @@ export function prefetch(core: EngineCore, ids: readonly number[], decodedOnly: 
   rt.wanted = wanted;
   const later = decodeAt != null && decodeAt > ctx.currentTime ? ids.filter((id) => !loader.entries.has(id)) : [];
   if (later.length) addTask(core, decodeAt!, () => rt.wanted === wanted && decodeSongs(core, later));
+  // The songs a Suspense would show beside the next one: a few seconds of each.
+  if (decodeAt != null && decodeAt > ctx.currentTime) addTask(core, decodeAt, () => rt.wanted === wanted && void core.trio.prepare(trio));
+  else void core.trio.prepare(trio);
   decodeSongs(core, ids.filter((id) => !later.includes(id)));
   // The song before the current one, which Back plays again (D345): decoded, its Signatures for its own exit.
   for (const id of decodedOnly) {

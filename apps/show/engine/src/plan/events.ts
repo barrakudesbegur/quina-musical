@@ -3,15 +3,16 @@
 // B = the incoming deck.
 //
 // Targets: A|B . gain hpf lpf echoSend reverbSend rate · echo.time echo.feedback echo.hpf echo.return ·
-//          reverb.return reverb.hpf · bus.hpf
+//          reverb.return reverb.hpf · bus.hpf · looks.hpf looks.floor (a Trio's)
 import type { RateRamp } from './rate.ts';
 
 export type { RateRamp } from './rate.ts';
 
 /** An audio parameter the scheduler can set or ramp: a deck's own chain, or a shared send or bus. */
 export type ParamTarget =
-  | `${'A' | 'B'}.${'gain' | 'hpf' | 'lpf' | 'echoSend' | 'reverbSend' | 'rate'}`
-  | 'echo.time' | 'echo.feedback' | 'echo.hpf' | 'echo.return' | 'reverb.return' | 'reverb.hpf' | 'bus.hpf';
+  | `${'A' | 'B'}.${'gain' | 'hpf' | 'lpf' | 'echoSend' | 'reverbSend' | 'rate'}` | 'B.trim'
+  | 'echo.time' | 'echo.feedback' | 'echo.hpf' | 'echo.return' | 'reverb.return' | 'reverb.hpf' | 'bus.hpf'
+  | 'looks.hpf' | 'looks.floor';
 
 /** Parameters of each synth voice, as audio/synth/fx.ts reads them. Times are AudioContext seconds. */
 export interface SynthParams {
@@ -262,9 +263,34 @@ export interface DecoyEvent {
   lpfHz: number;
 }
 
+/**
+ * A look at one of a Trio's three songs (plan/trio.ts): its record without its own drums, from `offset` (song seconds)
+ * at `rate`, between `at` and `end`, at `gain`; it fades out over `fadeSec`.
+ */
+export interface LookEvent {
+  kind: 'look';
+  songId: number;
+  at: number;
+  end: number;
+  offset: number;
+  rate: number;
+  gain: number;
+  fadeSec: number;
+}
+
+/** The floor under a Trio's looks: a piece of the landing song's drums, at the level of `looks.floor`. */
+export interface FloorEvent {
+  kind: 'floor';
+  songId: number;
+  at: number;
+  end: number;
+  offset: number;
+  rate: number;
+}
+
 export type PlanEvent =
   | SetEvent | RampEvent | SfxEvent | SynthEvent | SlicesEvent | SpinbackEvent | StemsEvent | BlendEvent | StemLaneEvent
-  | PreverbEvent | SignatureEvent | ScratchEvent | DecoyEvent;
+  | PreverbEvent | SignatureEvent | ScratchEvent | DecoyEvent | LookEvent | FloorEvent;
 export type PlanEventKind = PlanEvent['kind'];
 
 export const SILENT = 0.0001;
@@ -320,6 +346,8 @@ export function eventStart(x: PlanEvent): number {
     case 'preverb':
     case 'scratch':
     case 'decoy':
+    case 'look':
+    case 'floor':
       return x.at;
     case 'signature':
       return Math.max(x.at - x.anchorSec / x.rate, x.from ?? -Infinity);
@@ -346,6 +374,9 @@ export function eventEnd(x: PlanEvent): number {
       return x.at + x.dur;
     case 'decoy':
       return x.cutAt + x.cutSec;
+    case 'look':
+    case 'floor':
+      return x.end;
     case 'signature':
     case 'stems':
     case 'blend':

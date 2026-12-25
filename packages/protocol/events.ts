@@ -1251,7 +1251,26 @@ export interface DrumSnapshot {
    * ended.
    */
   motion: { solve: DrumSolve; kind: DrumMotionKind; targetId: number | null; startMs: number; landMs: number } | null;
+  /** A Suspense's three songs (D683), while they show in the drum's place; absent otherwise (and from an older engine). */
+  trio?: DrumTrio;
   atMs: number;
+}
+
+/**
+ * A Trio (GLOSSARY): three covers in the drum's place and the window jumping between them, a jump on every look. Which one
+ * lands is in none of this: the drum's motion says it (`targetId`), once released.
+ */
+export interface DrumTrio {
+  /** The three as they stand, left to right. */
+  songIds: [number, number, number];
+  /** The drum starts to open into them. */
+  openMs: number;
+  /** The window's jumps, in order: to which of the three (0–2), and when. While held, every one until it would release by
+   * itself. */
+  jumps: { to: number; atMs: number }[];
+  /** Once released: when the last look ends (nothing moves from then until the landing), and the landing; null while held. */
+  endMs: number | null;
+  landMs: number | null;
 }
 
 /**

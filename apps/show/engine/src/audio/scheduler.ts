@@ -1,14 +1,17 @@
 // Turns a planner plan into Web Audio calls. Every ramp is anchored with setValueAtTime at its start;
 // exponential ramps never target 0 (the planner uses 0.0001).
-import { whoosh, thunk } from './synth/clicks.ts';
+import { drumTick, whoosh, thunk } from './synth/clicks.ts';
 import { SYNTHS } from './synth/fx.ts';
 import { isDeckParam } from './deck.ts';
 import type { Deck, DeckName } from './deck.ts';
 import { isGraphParam } from './graph.ts';
 import type { AudioGraph } from './graph.ts';
+import type { TrioStore } from './trio.ts';
 import type { DecoyEvent, ParamTarget, PlanEvent, SynthEventOf, SynthName } from '../plan/recipes.ts';
 
 const EPS = 0.0001;
+/** How fast the drum's tick sounds under a Trio's jumps (cards/s). */
+const PEG_SPEED = 12;
 
 /** What a plan plays on: the graph, and the decks by name (A is null when nothing is playing). */
 export interface PlanOutputs {
@@ -16,6 +19,8 @@ export interface PlanOutputs {
   decks: Partial<Record<DeckName, Deck | null>>;
   /** Plays a Decoy, a Suspense tease (main.ts). */
   decoy?: (event: DecoyEvent) => void;
+  /** Plays a Trio's looks and the floor under them. */
+  trio?: TrioStore;
 }
 
 /** What applyPlan() did, by kind; `skipped` counts set and ramp events whose parameter does not exist. */
@@ -79,6 +84,12 @@ export function applyPlan(plan: { events: readonly PlanEvent[] }, outputs: PlanO
       case 'decoy':
         outputs.decoy?.(event);
         continue;
+      case 'look':
+        if (graph.looks) outputs.trio?.playLook(graph.looks, event);
+        continue;
+      case 'floor':
+        if (graph.looks) outputs.trio?.playFloor(graph.looks, event);
+        continue;
       case 'set':
       case 'ramp': {
         const param = resolveParam(event.target, { graph, decks });
@@ -113,5 +124,7 @@ export function playSfx(graph: AudioGraph, { name, at, gainDb = 0 }: { name: str
   const level = 10 ** (gainDb / 20);
   if (name === 'whoosh') return whoosh(ctx, graph.fxBus, when, { level });
   if (name === 'thunk') return thunk(ctx, graph.fxBus, when, level * 1.6);
+  // The window's peg (a Trio's jumps) is the drum's own tick, on its slider.
+  if (name === 'peg') return drumTick(ctx, graph.drumBus, when, PEG_SPEED, level);
   graph.playSample(name, when, gainDb);
 }

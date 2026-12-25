@@ -22,6 +22,7 @@ import { LOOKAHEAD_SEC, eventStart, signatureLayer, trimDbFor, type IncomingSong
 import type { Analysis, Hook } from '../analysis.ts';
 import type { PhaseEffects } from '../config.ts';
 import type { DecoyEvent, ExitName, PlanEvent } from './recipes.ts';
+import type { TrioOpen } from './trio.ts';
 
 const AFTER_DUCK = PLANNER.afterDuckSec;
 const DECLICK_SEC = PLANNER.declickSec;
@@ -88,6 +89,8 @@ export interface SuspenseOpen {
   events: PlanEvent[];
   /** Over A (A plays on), or null: A left, and the build runs on B's grid. */
   overA: SuspenseOverA | null;
+  /** Three songs that could be the next one (plan/trio.ts): A stopped, and the looks take the build's place. */
+  trio?: TrioOpen;
 }
 
 /** Start a Suspense: A exits on its first downbeat that leaves room for the exit move after the duck. */

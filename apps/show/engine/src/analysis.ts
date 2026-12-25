@@ -46,6 +46,8 @@ export interface IndexSong {
   artist: string;
   /** Its pools (D178, D268), from songs.json: sorted, one or more. Absent means pool "1" (DEFAULT_POOL). */
   pools?: string[];
+  bpm?: number;
+  beatsPerBar?: number;
   excluded: boolean;
   hooks: { id: string; valid: boolean }[];
 }

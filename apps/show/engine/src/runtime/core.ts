@@ -10,6 +10,7 @@ import { ThrowPlayer } from '../audio/throw.ts';
 import { ChimePlayer } from '../audio/chime.ts';
 import { DrumRoll } from '../audio/padhold.ts';
 import { ShuffleSound } from '../audio/synth/shuffle.ts';
+import { TrioStore } from '../audio/trio.ts';
 import { StemStore } from '../audio/stems.ts';
 import { SignatureStore } from '../audio/signatures.ts';
 import { BlendStore } from '../audio/blend.ts';
@@ -88,6 +89,8 @@ export interface EngineCore {
   readonly drumRoll: DrumRoll;
   readonly shuffleSound: ShuffleSound;
   readonly stems: StemStore;
+  /** The songs a Suspense would show beside the next one. */
+  readonly trio: TrioStore;
   readonly signatures: SignatureStore;
   readonly blends: BlendStore;
   readonly preverbs: PreverbStore;
@@ -209,6 +212,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
     drumRoll,
     shuffleSound: new ShuffleSound(graph),
     stems,
+    trio: new TrioStore(ctx, stems, loader),
     signatures,
     blends,
     preverbs,

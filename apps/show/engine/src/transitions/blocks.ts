@@ -93,6 +93,8 @@ function named(e: PlanEvent, sampleSec: (name: string) => number): Block[] {
     }
     case 'set':
     case 'decoy': // a Suspense's, which is never tried here
+    case 'look':
+    case 'floor':
       return [];
   }
 }

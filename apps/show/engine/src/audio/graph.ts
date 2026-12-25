@@ -7,6 +7,7 @@
 //   deck fader → echo send → echo (delay ⟲ HPF · feedback) → echo return → [djFx] ┤
 //   deck fader → reverb send → convolver → HPF → reverb return → [djFx] ┤
 //   synth layers (riser, snare roll, swell, impact) → synthBus → [djFx] ┤
+//   a Trio's looks → HPF · its floor → low shelf → level (`looks`, there only while it plays) → musicBus
 //   samples (boom, orchestra-hit) + whoosh → fxBus → [djFx] ┤
 //   the presenters' effects [padFx], the fanfares [win] [fail] [finalLap] ┤
 //   drum ticks → drumBus → [ticks] ┤
@@ -19,9 +20,10 @@
 import { AUTO_SOUNDS, AUTO_SOUNDS_DEFAULT, VOLUME_KEYS, type AutoSound, type AutoSounds, type VolumeKey } from '@quina/protocol';
 import { MIX } from '../config.ts';
 import { readFrames } from '../frames.ts';
+import { FILTER_RING_SEC, quietFilter } from './quiet-filter.ts';
 
 /** A shared parameter the plans automate (recipes.ts ParamTarget), plus the master gain and the Hold duck. */
-const GRAPH_PARAMS = ['echo.time', 'echo.feedback', 'echo.hpf', 'echo.return', 'reverb.return', 'reverb.hpf', 'bus.hpf', 'master', 'duck'] as const;
+const GRAPH_PARAMS = ['echo.time', 'echo.feedback', 'echo.hpf', 'echo.return', 'reverb.return', 'reverb.hpf', 'bus.hpf', 'looks.hpf', 'looks.floor', 'master', 'duck'] as const;
 export type GraphParam = (typeof GRAPH_PARAMS)[number];
 export const isGraphParam = (name: string): name is GraphParam => (GRAPH_PARAMS as readonly string[]).includes(name); // widened so any string can be tested
 
@@ -40,6 +42,16 @@ export interface ReverbBus {
   convolver: ConvolverNode;
   hpf: BiquadFilterNode;
   ret: GainNode;
+}
+
+/** A Trio's own way into the songs' bus (plan/trio.ts): its records through a high-pass, and the drums under them. */
+export interface LooksBus {
+  records: GainNode;
+  hpf: BiquadFilterNode;
+  floor: GainNode;
+  shelf: BiquadFilterNode;
+  floorLevel: GainNode;
+  out: GainNode;
 }
 
 /** A slider's node: one per key, and a second for the ones that reach two places (win, fail: music and fanfares). */
@@ -133,6 +145,8 @@ export class AudioGraph {
   drumBus: GainNode;
   echo: EchoBus;
   reverb: ReverbBus;
+  /** A Trio's, from its opening until it lands or is cancelled. */
+  looks: LooksBus | null = null;
   samples: Map<string, FxSample>;
 
   constructor(ctx: BaseAudioContext, { processingLatencySec }: GraphOptions) {
@@ -248,6 +262,7 @@ export class AudioGraph {
   // swapping the buses. The old buses fade over `fadeSec` so a cancel does not click.
   resetTransient(fadeSec = 0): void {
     const now = this.ctx.currentTime;
+    this.closeLooks(fadeSec);
     for (const [name, out] of [['fxBus', this.vol.djFx], ['synthBus', this.vol.djFx], ['drumBus', this.vol.ticks]] as const) {
       const old = this[name];
       const gain = old.gain.value;
@@ -272,6 +287,42 @@ export class AudioGraph {
     this.echo.feedback.gain.setValueAtTime(0.4, now + 3);
     this.echo.ret.gain.setValueAtTime(1, now + 3);
     this.reverb.ret.gain.setValueAtTime(1, now + 3);
+  }
+
+  /** A Trio opens. */
+  openLooks(): LooksBus {
+    this.closeLooks();
+    const { ctx } = this;
+    const [records, floor, floorLevel, out] = [ctx.createGain(), ctx.createGain(), ctx.createGain(), ctx.createGain()];
+    const hpf = ctx.createBiquadFilter();
+    hpf.type = 'highpass';
+    hpf.Q.value = 0.6;
+    hpf.frequency.value = 30;
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = 'lowshelf';
+    shelf.frequency.value = 120;
+    shelf.gain.value = 2;
+    records.connect(hpf).connect(out);
+    floor.connect(shelf).connect(floorLevel).connect(out);
+    out.connect(this.musicBus);
+    this.looks = { records, hpf, floor, shelf, floorLevel, out };
+    return this.looks;
+  }
+
+  /** It is over, landed or cancelled: whatever it still has scheduled goes with it. */
+  closeLooks(fadeSec = 0): void {
+    const looks = this.looks;
+    if (!looks) return;
+    this.looks = null;
+    const now = this.ctx.currentTime;
+    if (fadeSec > 0) {
+      looks.out.gain.setValueAtTime(1, now);
+      looks.out.gain.linearRampToValueAtTime(0, now + fadeSec);
+    } else looks.out.disconnect();
+    for (const filter of [looks.hpf, looks.shelf]) quietFilter(filter, now + fadeSec + FILTER_RING_SEC);
+    setTimeout(() => {
+      for (const node of Object.values(looks) as AudioNode[]) node.disconnect();
+    }, fadeSec * 1000 + 500);
   }
 
   // Move a gain to a level in dB, smoothly, from whatever it is doing now.
@@ -352,6 +403,10 @@ export class AudioGraph {
         return this.reverb.hpf.frequency;
       case 'bus.hpf':
         return this.busHpf.frequency;
+      case 'looks.hpf':
+        return this.looks?.hpf.frequency ?? null;
+      case 'looks.floor':
+        return this.looks?.floorLevel.gain ?? null;
       case 'master':
         return this.master.gain;
       case 'duck':
