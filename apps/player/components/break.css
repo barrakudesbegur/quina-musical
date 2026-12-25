@@ -105,6 +105,12 @@
   --ring-value-drop: 3px;
 }
 
+/* The arc empties in the clock's own steps, four a second and each under a pixel: a glide between them had the page
+   painted again every frame of the whole Break. */
+.break__ring .ring__fill {
+  transition: none;
+}
+
 .break__ring .ring__value {
   line-height: 0.9;
 }
