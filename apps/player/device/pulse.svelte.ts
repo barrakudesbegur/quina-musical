@@ -3,13 +3,13 @@
 // (one pulse a side). It keeps moving through a change of song, gliding to the next song's beat, and swings to the slow
 // idle pulse with no beat (the user, 4 Dec 2026). The model hears the beat (`hear`) on every feed update and clock tick;
 // the home and the garland read the loops' CSS, which changes once per change of grid, and a few times a second
-// only while a glide runs (`PHONE_STEP_MS`).
+// only while a glide runs (`phoneStepMs`).
 import { bulbPulseCss, pulseCss, type BulbPulseCss, type PulseCss, type PulseGrid } from '../../../packages/rules/beat-glide.ts';
 import { BeatPulseDriver } from '../../../packages/ui/motion/beat-pulse.ts';
 
-/** How often a glide retimes the loops here, ms: each write costs a slow phone a frame, and over a quarter of a second no
- *  speed of a glide is far from the next. */
-const PHONE_STEP_MS = 250;
+/** How often a glide retimes the loops here, ms: a twelfth of it, from five times a second in a short one to twice in a
+ *  Spin's. Each write costs a slow phone a frame, and no step's speed is far from the next. */
+const phoneStepMs = (glideMs: number): number => Math.min(500, Math.max(200, glideMs / 12));
 
 export class BeatPulse {
   /** `mark-bob`'s loop: a left-right swing, two sides. */
@@ -25,7 +25,7 @@ export class BeatPulse {
         : new BeatPulseDriver((state, t) => {
             this.bob = pulseCss(state, t, 2);
             this.bulb = bulbPulseCss(state, t);
-          }, undefined, PHONE_STEP_MS);
+          }, undefined, phoneStepMs);
   }
 
   /** The grid heard now on the document timeline (logic/beat.ts pulseGrid), or null: no beat. */
