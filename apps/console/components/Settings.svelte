@@ -320,6 +320,14 @@
       'Només aquí. Al Mac del show sempre estan apagats.',
       touchSounds.showLaptop,
     )}
+    {#if model.address.plain}
+      <div class="screen-on">
+        <p>{model.address.awake ? S.address.awake : S.address.notAwake}</p>
+        <MiniButton size="xs" label={S.address.back} onclick={() => model.address.toPlain()} />
+      </div>
+    {:else if model.address.secure}
+      <div class="screen-on"><MiniButton size="xs" color="gold" icon="sun" label={S.address.keepOn} onclick={() => model.toSecure()} /></div>
+    {/if}
   </section>
 {/snippet}
 {#snippet interventions()}

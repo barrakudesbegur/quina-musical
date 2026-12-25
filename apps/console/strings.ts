@@ -93,6 +93,19 @@ export const S = {
     loadFailed: "No s'ha pogut carregar la cançó",
   },
 
+  /** The laptop's http and https addresses (D684, address.svelte.ts). */
+  address: {
+    lost: "Sense connexió amb el portàtil. Si no torna, obre la consola per l'altra adreça.",
+    toPlain: 'Obre-la',
+    sleeps: "La pantalla d'aquesta tauleta es pot apagar sola.",
+    toSecure: 'Mantén-la encesa',
+    noAnswer: "L'adreça que manté la pantalla encesa no respon. Segueix en aquesta.",
+    awake: "La pantalla no s'apaga sola.",
+    notAwake: "La tauleta no deixa mantenir la pantalla encesa. Mira si té l'estalvi de bateria.",
+    keepOn: 'Mantén la pantalla encesa',
+    back: "Torna a l'altra adreça",
+  },
+
   status: { locked: 'Bloquejat', idle: 'Preparat', playing: 'Sonant', transition: 'Girant', hold: 'En espera' } satisfies Record<ShowStatus, string>,
 
   cluster: {
