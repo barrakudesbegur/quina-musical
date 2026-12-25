@@ -3892,3 +3892,12 @@ The user, of the tablet's `http://` address: "can you make it https?... an agent
 - **Compared:** *a CA of our own on the tablet and a `.local` name:* needs no internet, but every tablet must install and trust it by hand, and whoever has that key can pose as any site. *An invisible video over http:* no DNS and no certificate. Chrome keeps the screen on for a muted one that fills the page (measured), Safari only for one with sound (its code). *A public wildcard DNS (sslip.io, nip.io):* a certificate for someone else's domain isn't ours to ask for, and the night would hang on their servers.
 - **Not measured:** a real phone's hotspot and a real tablet. Android's hotspot DNS has no filter for private answers (its code); Apple's isn't published.
 By: the user asked, 25 Dec; the design is Claude's. Lives in: packages/protocol/lan-address.ts; apps/show/relay/secure.ts; apps/console/address.svelte.ts; apps/mac/supervisor/lan-https.ts; apps/cloud/src/lan-dns.ts; [deploy-plan.md](../apps/cloud/docs/deploy-plan.md), step 8; night-runbook.md, step 6.
+
+### D685 · A hotfix on the day skips the queue, and always has a way back · 2026-12-25 · Active
+
+The user, after a feature took two hours to reach them: "it took too much time from when i messaged you until it was deployed. if in the day of the event we have to make a hotfix, how should we do it? we should have somethign planed just in case".
+- **Where the time goes** in the ordinary release: about 14 minutes of checks, a queue for GitHub's Mac (4 s to 42 min in December), 5 to 6 minutes of signing and Apple, 4 of live checks. A flaky test costs the 14 again.
+- **On the day:** the laptop's app is built, signed and tried on the show laptop itself in about 30 s (3 min while a show plays, on the slow cores), and put under the show at a Break, which is back in about 6 s in the same Game. The website goes out in under a minute. Both keep what was there and go back with one command.
+- **What it gives up:** the full tests, the review and the notarization. So first the runbook's table, then going back, and only then a fix; and one small change at a time.
+- **No code freeze.** Proposed for Saturday evening; the user: "I dont want a code freeze". The spare laptop is best left on the version before a hotfix: it is the last way back.
+By: the user, 25 Dec (the plan, and no freeze); the way is Claude's. Lives in: night-runbook.md › A hotfix on the day; tools/git/hotfix.ts.

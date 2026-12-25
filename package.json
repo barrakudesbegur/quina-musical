@@ -34,6 +34,7 @@
     "setup:worktree": "sh tools/git/worktree.sh",
     "preview": "node apps/show/tools/preview.ts",
     "production": "node tools/git/production.ts",
+    "hotfix": "node tools/git/hotfix.ts",
     "changes": "node tools/git/changes.ts"
   },
   "engines": {
