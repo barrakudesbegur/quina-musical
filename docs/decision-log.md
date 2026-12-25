@@ -3839,3 +3839,11 @@ The user chose from 16 filmed ideas, and on the first: "should not happen always
 - **A landing knocks the whole ring** on its own beat, with weaker echoes on the bar's other beats (within 2 s), not on the Desgraciat's finale.
 - **Not built:** the Break's wave, the drum's steps and wind-up in a Suspense, the phones' common glow (it could be mistaken for the song on your card).
 By: the user, 25 Dec. Lives in: packages/ui/ANIMATIONS.md; apps/stage/model/song-dance.ts; apps/player/logic/dance.ts.
+
+### D679 · «Animacions» on the phone: Totes, Poques, Cap · 2026-12-25 · Active
+
+The user: "in player app, what do you think in settings to have an option to redude animations? i'm thinking about a tab options with 3 options: Cap (same as redudec motion), Poques, Normal. you're expected to figure out the best solution", and then "bulbs on the beat, can stay in poques, they are important".
+- **«Totes»** by default. **«Poques»** keeps what tells something (the drum, the landing, a mark coming on, your song, «LÍNIA!», drawers) and the bulbs on the beat; what loops for atmosphere stops. **«Cap»** is reduced motion.
+- The phone's own request (reduced motion, Data Saver) wins, and Ajustos says so.
+- **The marks dance** in a hot round: another move every four beats, not while your own song plays.
+By: the user, 25 Dec; the split is Claude's. Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md, principle 8; apps/player/calm.css.

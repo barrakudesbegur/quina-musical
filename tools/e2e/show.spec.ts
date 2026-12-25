@@ -182,6 +182,8 @@ test('one whole show, every screen following', async ({ browser }) => {
   await consolePage.getByTestId('night-start').click();
   await remote.until('the Welcome', (s) => s.scene === 'roundStart' && s.intro?.welcome === true && s.prizes?.revealed.length === 0);
   await soft(show.locator('#stage [data-scene="welcome"]').first(), 'stage at the Welcome').toBeVisible();
+  // Shown by this console first: before that it is still settled on the doors' step.
+  await expect(consolePage.getByTestId('to-prizes')).toBeVisible();
   await settled(consolePage);
   await consolePage.getByTestId('to-prizes').click();
   await remote.until('round 1 introduced', (s) => s.scene === 'roundStart' && s.intro?.round === 1 && !s.intro.welcome);
