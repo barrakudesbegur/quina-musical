@@ -41,6 +41,8 @@ export interface TrioCover {
   scale: number;
   shade: number;
   opacity: number;
+  /** Over the others where they cross. */
+  front: boolean;
 }
 
 export interface TrioPose {
@@ -95,12 +97,12 @@ export function trioPose(trio: Trio, landsOn: number | null, now: number, still 
   const knock = still ? 0 : L.knock * (1 - clamp(w.since / L.knockSec)) ** 2;
   const covers = trio.songIds.flatMap((songId, k): TrioCover[] => {
     const x = (k - 1) * L.spread;
-    if (landed >= 0 && k === winner) return [{ songId, x: mix(x, 0, slide), y: 0, tilt: 0, scale: 1 + knock, shade: 0, opacity: 1 }];
+    if (landed >= 0 && k === winner) return [{ songId, x: mix(x, 0, slide), y: 0, tilt: 0, scale: 1 + knock, shade: 0, opacity: 1, front: true }];
     if (landed >= L.closeAfterSec) return []; // back on the drum
     const lit = k === w.lit && landed < 0 ? 1 - hush : 0;
     return [{
       songId, x: x * open, y: still ? 0 : L.fallPx * fall * fall, tilt: still ? 0 : (k - 1 || (winner === 0 ? 0.7 : -0.7)) * -L.fallTilt * fall,
-      scale: mix(L.scale, 1 + knock, lit), shade: mix(L.shade, 0, lit), opacity: open * (still ? 1 - fall : 1),
+      scale: mix(L.scale, 1 + knock, lit), shade: mix(L.shade, 0, lit), opacity: open * (still ? 1 - fall : 1), front: lit > 0,
     }];
   });
   return { open, window: { x: (landed >= 0 ? mix(winner - 1, 0, slide) : w.place) * L.spread, y: -L.arc * w.height * (landed >= 0 ? 0 : 1) }, covers };

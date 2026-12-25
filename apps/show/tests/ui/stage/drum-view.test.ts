@@ -181,3 +181,32 @@ test("a landing's knock pushes every cover beside the window out at once, and th
   view.render(1.2);
   assert.deepEqual(placed(), still);
 });
+
+test('a Suspense between three songs (D683): only the three are drawn, the window goes with them, and the drum comes back whole, landed or cancelled', () => {
+  for (const cancelled of [false, true]) {
+    const motion = new DrumMotion<DrumCard>({ reducedMotion: false });
+    motion.setCards(IDS.map(cardOf), 5);
+    const { view, cards, shown } = drumOn(motion);
+    const three: [number, number, number] = [IDS[12]!, IDS[2]!, IDS[17]!];
+    motion.coast({ startCtx: 10, durationSec: 45, spinUpSec: 3, amp1: 3, period1: 8, amp2: 1.5, period2: 20, seed: 9 });
+    motion.trio = { songIds: three, openAt: 10, jumps: [{ to: 0, at: 10.5 }, { to: 1, at: 12.5 }, { to: 2, at: 14.5 }], endAt: null, landAt: null };
+    const frames = (from: number, to: number) => { for (let t = from; t <= to; t += 1 / 60) view.render(t); };
+    frames(10, 13);
+    assert.deepEqual(shown(), [...three].sort((a, b) => a - b), 'the three and nothing else');
+    assert.equal(cards().get(IDS[2]!)!.lastElementChild!.style.opacity, '0.000', 'the one heard is lit');
+    assert.notEqual(cards().get(IDS[12]!)!.lastElementChild!.style.opacity, '0.000');
+    frames(13, 15);
+    assert.match(String(view.reticle.style.transform), /432/);
+    if (cancelled) motion.cancelSpin({ audible: 15, cards: IDS.map(cardOf), targetId: IDS[5]!, select: true });
+    else {
+      motion.brakeTo({ audible: 15, targetId: IDS[12]!, landAt: 18 });
+      motion.trio = { ...motion.trio!, endAt: 16.7, landAt: 18 };
+    }
+    view.sync();
+    frames(15, 21);
+    assert.equal(motion.selectedId, cancelled ? IDS[5] : IDS[12]);
+    assert.equal(shown().length, 9, 'nine covers in view again');
+    for (const [id, card] of cards()) assert.ok(!card.style.opacity, `song ${id} is whole again`);
+    assert.equal(view.reticle.style.transform, '');
+  }
+});

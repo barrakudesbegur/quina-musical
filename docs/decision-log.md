@@ -502,7 +502,7 @@ By: the user. Source: mixer-design-decisions.md › Changes after the first list
 Signatures were often lyrics played after the landing, which felt repetitive. They are instrumental pieces (an intro riff, the part before the chorus) teased before the next song lands.
 By: the user. Source: show-ui-and-platform-decisions.md › Changes; transcript 2026-11-24T09:15Z. Amends: R1-Q22, R2-Q27. Lives in: requirements/show-and-music.md › Teases, Signatures and Decoys.
 
-### D10 · Suspense keeps the current song · 2026-11-24 · Active; amended by D457 (no phrase loop under the build)
+### D10 · Suspense keeps the current song · 2026-11-24 · Active; amended by D457 (no phrase loop under the build), D683 (three songs; the song stops)
 The playing song keeps going during a Suspense. The drum hovers over about 3 pending songs while their Decoys tease, then resolves to the real next song.
 By: the user. Source: show-ui-and-platform-decisions.md › Changes; transcript 2026-11-24T09:25Z. Amends: R1-Q18. Lives in: requirements/show-and-music.md › The presenters' actions.
 
@@ -614,7 +614,7 @@ By: the user. Source: show-ui-and-platform-decisions.md › Changes; transcript 
 Pausa reuses the existing pause command and state; during a pause the engine plays the Interval music instead of Hold music, and the round resumes with a normal transition.
 By: the orchestrator. Source: apps/show/docs/HANDOFF.md › Decided since the pause; commit a11a224. Lives in: requirements/show-and-music.md › The presenters' actions.
 
-### D38 · The Suspense release lands on the phrase · 2026-11-24 · Pending (U13)
+### D38 · The Suspense release lands on the phrase · 2026-11-24 · Pending (U13); amended by D683
 The release lands on the outgoing song's phrase boundary, up to about 9 s later. The alternative is a 2-bar boundary, about twice as fast. Default: the phrase.
 By: the Sound engine session (default). Source: open-questions.md › U13. Lives in: requirements/show-and-music.md › The presenters' actions.
 
@@ -2798,7 +2798,7 @@ Everywhere a song is left playing (Aguanta, Parlem, the claim pad's and the fina
 **As built (4 Dec):** the cut is the end of the last 0.25 s window within 12 dB of the song's best-hook level, the start the first 10 ms window within 40 dB of it, and the seam an equal-power 0.15 s crossfade (plan/repeat.ts, replacing plan/loop.ts and plan/hookloop.ts). A fail, celebration or intro track plays whole only when marked `{"repeat": true}` beside it (D458). The state's `current.posSec` is clamped at 0 while a Repeat's next pass is cued (52b4d42a).
 By: the user. Source: the questions page's Q7 (U260) and Q8 (U261), 3 Dec: (a), (a). Supersedes: D239's and D318's loop near the end, D314's and D319's loops in a Check, the Line's chorus loop (R1-Q36's default). Lives in: requirements/show-and-music.md › The presenters' actions, Hold music and the Check's sound, The Celebration's music; GLOSSARY.md › Repeat, Stay.
 
-### D457 · Suspense: no phrase loop under the build · 2026-12-03 · Active; built (ae865baf), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and cloud 6a7c5c9d
+### D457 · Suspense: no phrase loop under the build · 2026-12-03 · Active, when three songs can't play (D683); built (ae865baf), in Mac app 0.1.11 (mac-v0.1.11 on 64128475) and cloud 6a7c5c9d
 Under a Suspense the playing song simply plays on while the build grows, and starts again with D456's seam only if it reaches its end (rare within its 30 s). The next song still lands when the Suspense is released, where the engine lands a release today, minus the loop.
 **As built (4 Dec):** the build's bars sit on the outgoing song's own downbeats as it plays, across its Repeat's seam if it reaches its end, and the release lands the next song on the first of its phrase ends with room.
 By: the user. Source: the questions page's Q9 (U262), 3 Dec: (b). Amends: D10 (Suspense keeps the current song), D38 (the release on the phrase stays). Lives in: requirements/show-and-music.md › The presenters' actions; GLOSSARY.md › Suspense.
@@ -3870,3 +3870,13 @@ By: the user, 25 Dec; the numbers are Claude's, from whole simulated nights (thr
 
 The user, during a test with people: "animations should be at "Totes" by default, also release that asap". «Totes» was the default, but a slow phone, or one in low power mode, went down to «Poques» by itself (D680). That is gone. A phone that asks for less itself (reduced motion, Data Saver) still gets it, and a pick in Ajustos still wins.
 By: the user, 25 Dec. Amends: D680. Lives in: apps/player/logic/motion.ts; packages/ui/ANIMATIONS.md, principle 8.
+
+### D683 · A Suspens is three songs, and the window jumps between them · 2026-12-25 · Active
+
+The user, during a test with people: "please release the 3 song animation and the best suspense sound you have, i will later decide if i want another. and release asap so we can try it".
+- **What the room sees and hears:** the song stops on its next beat. Three covers stand where the drum was, and the gold window jumps from one to another; each is heard from its chorus, without its own drums, over the drums of the song that will land. A first look at each, then shorter and faster ones. Letting go starts a last race (about 5 s), a second of silence, and the song lands, a little louder than the rest.
+- **The other two are real songs still to come** that go at the next one's tempo (within 8 %, or 15 % when few are left), prepared while the song before plays: a few seconds of each, so nothing waits at the press. Which place the real one has is drawn each time.
+- **The buttons are the same:** «Suspens», the remote, letting go, the way out with «Enrere», Parlem or Aguanta (the song that stopped comes back where it would be), and the 30 s after which it lets go by itself. Blind listening found it best held for 8 to 12 s; past 15 it sags.
+- **The build of D457 stays for when three songs can't play:** right after a landing, with few songs left, a song in 3/4 or with an uneven beat at its chorus, or a Spin whose song has already begun to leave.
+- **The sound is the lab's** (#68, closed that morning), judged by Astra; through the show it scored 8, 9 and 7 out of 10 on three draws, with no clicks and no holes. The picture is the prototype's idea 14.
+By: the user, 25 Dec (the picture and the sound); the numbers are Claude's. Amends: D10, D38, D457. Lives in: requirements/show-and-music.md › The presenters' controls; GLOSSARY.md › Trio; packages/ui/ANIMATIONS.md › `trio`; apps/show/engine/src/plan/trio.ts; apps/stage/model/trio.ts; apps/show/tests/trio.test.ts.

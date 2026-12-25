@@ -251,6 +251,8 @@ export interface Plan {
   hook: { id: string; tag: string; downbeatSec: number; downbeatIndex: number; pickupSec: number; bar: number; beat: number };
   /** A quick start: how the music playing (no song) leaves, over `sec` from `at`; null when nothing plays, or in a build. */
   leave: Leave | null;
+  /** A released Trio (plan/trio.ts): the three, how many looks they had, and when the silence before the landing starts. */
+  trio?: { songIds: number[]; looks: number; gapAt: number };
   /** Null when nothing was playing. */
   a: { songId: number; stopAt: number; exitStart: number } | null;
   b: { songId: number; startCtx: number; offset: number; rate: number; lead: number; trimDb: number; bpm: number; powerUp?: PowerUp | null };

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dataTest } from './support/data.ts';
 import { analyses, setup, songs, type SetupOptions } from './support/harness.ts';
-import { drawDecoys, holdLooks, hookBpm, isSteady, lookEvents, openTrio, raceLooks, releaseTrio, tempoGap, type Place, type TrioSong } from '../engine/src/plan/trio.ts';
+import { drawDecoys, holdLooks, hookBpm, isSteady, lookEvents, openTrio, raceLooks, releaseTrio, soundsAt, tempoGap, type Place, type TrioSong } from '../engine/src/plan/trio.ts';
 import { PHASES } from '../engine/src/plan/phases.ts';
 import { pickHook } from '../engine/src/plan/hooks.ts';
 import { eventEnd, eventStart, type PlanEvent } from '../engine/src/plan/events.ts';
@@ -82,13 +82,13 @@ dataTest('every song of the repertoire has two to stand beside it while a round 
     for (const held of [0, 1, 3, 5]) {
       // The first look is scheduled with the press when it is this near (show.ts tickSuspense).
       if (!held && trio.looks[0].at - now < SUSPENSE.scheduleAheadSec) continue;
-      const releaseAt = held ? trio.looks[held - 1].end - 0.33 : now + 0.05;
-      const plan = releaseTrio({ open, trio, releaseAt, firstFree: held, id: 'x' });
+      const releaseAt = held ? soundsAt(trio, held)! - 0.33 : now + 0.05;
+      const plan = releaseTrio({ open, trio, releaseAt, firstFree: held, id: 'x' }).plan;
       const heard = trio.looks.slice(0, held).flatMap((l, i) => lookEvents(trio, l, trio.looks[i + 1]));
       const all = looksOf([...heard, ...plan.events]).sort((a, b) => a.at - b.at);
       for (const e of all) {
         assert.ok(e.end > e.at && e.offset >= 0 && e.rate > 0.75 && e.rate < 1.35, `look ${JSON.stringify(e)}`);
-        assert.ok(e.end <= plan.gapAt + 1e-9, 'nothing after the race');
+        assert.ok(e.end <= plan.trio!.gapAt + 1e-9, 'nothing after the race');
       }
       // Something plays all along, from the stop to the breath.
       let until = open.loopStart;
@@ -96,13 +96,13 @@ dataTest('every song of the repertoire has two to stand beside it while a round 
         assert.ok(e.at <= until + 1e-6, `a hole of ${(e.at - until).toFixed(3)} s`);
         until = Math.max(until, e.end);
       }
-      assert.ok(Math.abs(until - plan.gapAt) < 1e-6);
-      assert.ok(plan.T - plan.gapAt > 0.9 && plan.T - plan.gapAt < 1.8, 'a breath');
-      assert.ok(plan.b.startCtx > plan.gapAt && plan.b.startCtx <= plan.T);
+      assert.ok(Math.abs(until - plan.trio!.gapAt) < 1e-6);
+      assert.ok(plan.T - plan.trio!.gapAt > 0.9 && plan.T - plan.trio!.gapAt < 1.8, 'a breath');
+      assert.ok(plan.b.startCtx > plan.trio!.gapAt && plan.b.startCtx <= plan.T);
       assert.ok(Math.abs(plan.b.offset + (plan.T - plan.b.startCtx) - plan.hook.downbeatSec) < 1e-9, 'its hook on T');
       for (const e of plan.events) {
         assert.ok(eventStart(e) >= releaseAt - 1e-9, 'nothing scheduled in the past');
-        if (e.kind === 'floor') assert.ok(e.rate > 0.8 && e.rate < 1.25 && eventEnd(e) <= plan.gapAt + 1e-9);
+        if (e.kind === 'floor') assert.ok(e.rate > 0.8 && e.rate < 1.25 && eventEnd(e) <= plan.trio!.gapAt + 1e-9);
       }
     }
   }
@@ -149,9 +149,8 @@ dataTest('held and let go: the looks come one by one just ahead of time, then th
   const openedAt = h.clock.t;
   while (h.clock.t < openedAt + 9) {
     h.advance(0.025);
-    const next = trio.looks[h.show.suspense!.nextBar];
-    assert.ok(next.at - h.clock.t <= SUSPENSE.scheduleAheadSec + trio.looks[0].end - trio.looks[0].at + 5);
-    assert.ok(next.at > h.clock.t, 'never late');
+    // Nothing is asked for late: a singer's way in included, with room for a release to change what comes.
+    assert.ok(soundsAt(trio, h.show.suspense!.nextBar)! > h.clock.t + SUSPENSE.minReleaseLeadSec);
   }
   h.send('suspense', { on: false });
   const plan = h.show.transition!.plan;
@@ -205,6 +204,27 @@ for (const phase of ['held', 'race'] as const) {
     }
   });
 }
+
+dataTest('a cancel goes back to where it started: the song playing on, or Aguanta (D144)', () => {
+  const { h } = pressed();
+  h.advance(1);
+  h.send('suspense', { on: false, cancel: true });
+  assert.equal(h.show.status, 'playing');
+  // From Aguanta, with its song on repeat: nothing starts again under the looks.
+  h.send('hold', { on: true, duck: false });
+  h.advance(2);
+  const mark = h.log.length;
+  h.send('suspense', { on: true });
+  assert.ok(h.show.suspense?.open.trio);
+  assert.equal(h.show.loop, null);
+  h.advance(4);
+  assert.equal(since(h, mark).filter((e) => e.type === 'cue').length, 0);
+  h.send('suspense', { on: false, cancel: true });
+  assert.equal(h.show.status, 'hold');
+  assert.equal(h.show.hold?.ducked, false);
+  h.send('next');
+  landedOn(h, 1);
+});
 
 dataTest('without one of the songs ready it is the build over the song playing, as before', () => {
   const h = game({ seed: 3, ready: () => false });

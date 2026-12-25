@@ -95,7 +95,7 @@ import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
 import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
-import { drawDecoys, lookEvents, openTrio, releaseTrio, tempoGap, type Look, type Place, type TrioSong } from '../plan/trio.ts';
+import { drawDecoys, lookEvents, openTrio, releaseTrio, soundsAt, tempoGap, type Look, type Place, type TrioSong } from '../plan/trio.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { START_SPECS } from '../plan/starts.ts';
 import { tempoMatch } from '../plan/tempo.ts';
@@ -2732,7 +2732,10 @@ export class Show {
     if (open.overA && A) {
       // A plays on, and starts again if it reaches its end, until the release lands B on it.
       this.loop = { songId: A.songId, seam: A.repeat.seam, nextAt: A.repeat.firstAt, until: null, purpose: 'suspense' };
-    } else if (!A) this.current = null;
+    } else {
+      if (!A) this.current = null;
+      this.loop = null; // it leaves: a song left playing doesn't start again under what follows
+    }
     if (hover.length) this.prefetch();
     this.status = 'transition';
     this.hold = null;
@@ -2772,8 +2775,8 @@ export class Show {
     const { open } = s;
     if (open.trio) {
       const { trio } = open;
-      for (let look = trio.looks[s.nextBar]; look && look.at - SUSPENSE.scheduleAheadSec <= now; look = trio.looks[s.nextBar]) {
-        this.out.push({ type: 'suspenseBar', bar: s.nextBar, events: lookEvents(trio, look, trio.looks[s.nextBar + 1]) });
+      for (let at = soundsAt(trio, s.nextBar); at != null && at - SUSPENSE.scheduleAheadSec <= now; at = soundsAt(trio, s.nextBar)) {
+        this.out.push({ type: 'suspenseBar', bar: s.nextBar, events: lookEvents(trio, trio.looks[s.nextBar], trio.looks[s.nextBar + 1]) });
         s.nextBar++;
       }
       return;
@@ -2829,7 +2832,7 @@ export class Show {
     const now = this.env.now();
     const { trio } = s.open;
     const race = trio ? releaseTrio({ open: s.open, trio, releaseAt: now, firstFree: s.nextBar, id: s.id }) : null;
-    const planned = race ?? releaseSuspense({
+    const planned = race?.plan ?? releaseSuspense({
       open: s.open,
       releaseAt: now,
       firstFreeBar: s.nextBar,
@@ -2910,6 +2913,8 @@ export class Show {
     if (comesBack && exited) {
       const at = now + HOLD.recueLeadSec;
       this.replay({ ...exited, startCtx: at, offset: exited.offset + (at - exited.startCtx) * exited.rate }, HOLD.recueFadeSec);
+      // A Trio's song stopped at the press: a cancel goes back to where the Suspense started all the same (D144, D145).
+      if (backOut && s.open.trio) return this.backFromSuspense(s, now);
       return this.enterHold(reason === 'back' ? 'back' : 'cancel', { duck: !stay });
     }
     if (!backOut || !keepOutgoing) {
@@ -2918,6 +2923,11 @@ export class Show {
       if (!keepOutgoing) this.restoreMusic(s.before ?? null, now);
       return;
     }
+    this.backFromSuspense(s, now);
+  }
+
+  /** A cancelled Suspense goes back to Aguanta, or to the song playing on, as before it. */
+  backFromSuspense(s: SuspenseState, now: number) {
     if (s.fromStay) return this.enterHold('hold', { duck: false });
     // The song plays on, as it did before the Suspense (with the auto-advance off, D145, nothing lands by itself).
     this.status = 'playing';
@@ -6260,6 +6270,8 @@ export class Show {
     /** The outgoing song still plays as it did: its exit move (which bends its time) hasn't started. */
     const aPlays = (songId: number | null | undefined, exitStart: number | null | undefined) => cur != null && cur.songId === songId && exitStart != null && now < exitStart;
     const t = this.transition;
+    // A Trio's race speeds up under a clock of its own: the landing song's beat waits for the silence.
+    if (t?.plan.trio && now < t.plan.trio.gapAt) return null;
     if (t && !aPlays(t.fromSongId, t.aExitStart)) {
       const { startCtx, offset, rate } = t.plan.b;
       return this.deckGrid({ songId: t.songId, startCtx, offset, rate }, t.plan.hook.downbeatIndex, now);

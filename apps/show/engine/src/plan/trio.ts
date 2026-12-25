@@ -155,6 +155,12 @@ export function raceLooks(own: number, lands: Place, at: number, last: Look | nu
 /** A long look brings its singer's way in, over the end of the one before (never the first of all: a song was playing). */
 const wayIn = (trio: Pick<TrioOpen, 'three' | 'looks'>, look: Look | undefined): number => (look && look.beats >= 4 && look.beat > 0 ? trio.three[look.who].pickupSec : 0);
 
+/** When look `i` starts to sound: its singer's way in, or its beat. Null once there are no more. */
+export function soundsAt(trio: Pick<TrioOpen, 'three' | 'looks'>, i: number): number | null {
+  const look = trio.looks[i];
+  return look ? look.at - wayIn(trio, look) : null;
+}
+
 /** The level each of the three plays at: its trim, and what brings it as loud as the one in the middle. */
 function gainOf({ three }: Pick<TrioOpen, 'three'>, who: Place): number {
   const middle = three.map((s) => s.heardDb).sort((a, b) => a - b)[1];
@@ -255,7 +261,7 @@ function nextBeat(analysis: Analysis, deck: DeckClock, from: number): { at: numb
 
 /** They let go (or it lets go by itself) at `releaseAt`, with the looks before `firstFree` already scheduled: the race
  * from where the last of them ends, the breath and the landing. An ordinary Plan, so the show lands it like any other. */
-export function releaseTrio({ open, trio, releaseAt, firstFree, id }: { open: SuspenseOpen; trio: TrioOpen; releaseAt: number; firstFree: number; id: string | null }): Plan & { looks: readonly Look[]; gapAt: number } {
+export function releaseTrio({ open, trio, releaseAt, firstFree, id }: { open: SuspenseOpen; trio: TrioOpen; releaseAt: number; firstFree: number; id: string | null }): { plan: Plan; looks: readonly Look[]; gapAt: number } {
   const { three, lands, looks } = trio;
   const song = three[lands];
   const { hook, analysis, bpm: own } = song;
@@ -294,7 +300,7 @@ export function releaseTrio({ open, trio, releaseAt, firstFree, id }: { open: Su
   );
   const recipe = RECIPES.SUSPENSE;
   const bar = hook.barSecLocal || analysis.tempo.barSecMedian;
-  return {
+  const plan: Plan = {
     id, kind: 'suspense', recipe: recipe.id, recipeName: recipe.name, family: recipe.family, shape: recipe.shape, exit: open.exit, variant: null,
     phase: phase.name, now: releaseAt, spinStart: open.spinStart, T, D: T - open.spinStart,
     window: { dMin: 0, dTarget: T - open.spinStart, dMax: T - open.spinStart },
@@ -304,7 +310,8 @@ export function releaseTrio({ open, trio, releaseAt, firstFree, id }: { open: Su
     // The song before stopped as the Trio opened (its events are the opening's).
     a: null, leave: null,
     b: { songId: song.songId, startCtx: bStart, offset: hook.downbeatSec - lead, rate: 1, lead, trimDb, bpm: own },
+    trio: { songIds: three.map((s) => s.songId), looks: all.looks.length, gapAt },
     events: events.sort((x, y) => eventStart(x) - eventStart(y)),
-    looks: all.looks, gapAt,
   };
+  return { plan, looks: all.looks, gapAt };
 }

@@ -124,9 +124,11 @@ export function startSuspense(core: EngineCore, { open, fromHoldMusic, fromSpin 
   applyPlan({ events: open.events }, { graph: core.graph, decks: { A: outgoing } });
   if (outgoing && open.a) outgoing.stop(open.a.stopAt);
   if (fromHoldMusic) {
-    core.holdMusic.stop({ at: open.spinStart + 0.2, fadeSec: 1.6 });
-    core.winningLoop.stop({ at: open.spinStart + 0.2, fadeSec: 1.6 });
-    stopSets(core, { at: open.spinStart + 0.2, fadeSec: 1.6 });
+    // A Trio's first record comes in where the music stops; a build grows over it.
+    const leave = open.trio ? { at: open.loopStart - 0.1, fadeSec: 0.1 } : { at: open.spinStart + 0.2, fadeSec: 1.6 };
+    core.holdMusic.stop(leave);
+    core.winningLoop.stop(leave);
+    stopSets(core, leave);
   }
   rt.incoming = null;
   rt.outgoing = outgoing;

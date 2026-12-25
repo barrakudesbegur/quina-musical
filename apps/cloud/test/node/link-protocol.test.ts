@@ -47,6 +47,8 @@ test('a hello, an upload, a ping and the forwarded events pass', () => {
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'relay.clients', clients: [] } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'claim.opened', claim: {} } },
     // The cloud's projector pages' (M6): the drum's snapshot, a calibration click, the supervisor's screens and «Identifica».
+    // A Suspense's three songs (D683).
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: [5, 9, 12], rest: 1.5, selectedId: null, motion: null, trio: { songIds: [5, 9, 12], openMs: 1, jumps: [{ to: 2, atMs: 4 }], endMs: null, landMs: null }, atMs: 3 } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: [5, 9, 12], rest: 1.5, selectedId: null, motion: null, atMs: 3 } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: [5, 9], rest: 0, selectedId: 9, motion: { solve: { fn: 'spin', args: [] }, kind: 'spin', targetId: 9, startMs: 1, landMs: 2 }, atMs: 3 } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'calibrate.tick', screenId: 'screen-2', atMs: 3 } },
@@ -96,6 +98,7 @@ test('anything malformed, an unknown event type, or the journal as an event, is 
     // The timed Check is gone (step 2).
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'check.scheduled', check: { cardId: 4, kind: 'bingo' } } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'check.started', check: { cardId: 4, kind: 'house' } } },
+    { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: [5, 9, 12], rest: 0, selectedId: null, motion: null, trio: { songIds: [5, 9], openMs: 1, jumps: [], endMs: null, landMs: null }, atMs: 3 } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: ['5'], rest: 0, selectedId: null, motion: null, atMs: 3 } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'drum', cards: [5], rest: 0, selectedId: null, motion: { kind: 'spin' }, atMs: 3 } },
     { v, type: 'link.event', sentAtMs: 1, event: { v, type: 'calibrate.tick', screenId: 'show', atMs: 3 } },

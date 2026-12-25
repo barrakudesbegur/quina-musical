@@ -210,7 +210,7 @@ export class DrumView {
     if (!(first instanceof HTMLElement)) throw new Error('drum: the cards are not drawn');
     this.cardWidth = first.offsetWidth;
     this.stepDegrees = DRUM_LOOK.stepDeg;
-    this.draw(this.motion.restPosition, 0);
+    this.draw(this.motion.restPosition, 0, false, this.three);
   }
 
   // The cards in view with the drum at `position` along `cards`: each turned to its place and shaded by its distance from
@@ -266,10 +266,10 @@ export class DrumView {
   }
 
   /** One of the three, flat, just in front of where the drum has its own. */
-  private placeCover({ songId, x, y, tilt, scale, shade, opacity }: TrioPose['covers'][number], shown: Set<HTMLElement>): void {
+  private placeCover({ songId, x, y, tilt, scale, shade, opacity, front }: TrioPose['covers'][number], shown: Set<HTMLElement>): void {
     const card = this.cardEls.get(songId);
     if (!card) return;
-    card.style.transform = `translate3d(calc(${x.toFixed(1)} * var(--drum-unit)), calc(${y.toFixed(1)} * var(--drum-unit)), 0) translateZ(var(--drum-radius)) rotateZ(${tilt.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    card.style.transform = `translate3d(calc(${x.toFixed(1)} * var(--drum-unit)), calc(${y.toFixed(1)} * var(--drum-unit)), 0) translateZ(calc(var(--drum-radius) + ${front ? 4 : 2} * var(--drum-unit))) rotateZ(${tilt.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
     card.style.opacity = opacity >= 1 ? '' : opacity.toFixed(3);
     const dark = card.lastElementChild;
     if (dark instanceof HTMLElement) dark.style.opacity = shade.toFixed(3);
