@@ -5,30 +5,29 @@
 // during the round intros we should show the sponsors of those rounds"; packages/ui/plan.ts roundSponsors), spread as a
 // Quina's Celebration spreads them (packages/ui sticker-collage-dom.ts, ANIMATIONS.md `scene-enter` (the round's
 // intro)); while they show the name sits in the screen's middle, else centred under the drum's band. They go as the
-// Shuffle's grid comes up, and the name comes back under the band as the drum appears. Then the Shuffle
-// (ANIMATIONS.md `shuffle`): every cover appears in a grid, the grid jiggles, the covers fly into the drum
-// one by one in a random VISUAL order (never the Queue's: the stage doesn't know it), and the drum settles.
-// The phases come from the engine's window on the show clock, so a late join starts mid-Shuffle.
+// Shuffle starts, and the name comes back under the band as its ring of covers locks into the drum. The Shuffle itself
+// (ANIMATIONS.md `shuffle`) is render/vortex.ts's, over the whole screen.
 import { CA } from '../../../packages/ui/i18n/ca.ts';
 import { cardTurnElement } from '../../../packages/ui/components/card-turn.ts';
 import { STAGE } from '../config.ts';
-import { coverFlights, shuffleLayout, shufflePhaseAt, shuffleSequence, type Flight, type ShufflePhase } from '../model/shuffle.ts';
+import { shufflePhaseAt, type ShufflePhase } from '../model/shuffle.ts';
 import { STAGE_TEXT } from '../strings.ts';
-import type { AnimDetail } from '../model/moments.ts';
 import type { RoundStartView } from '../view.ts';
-import { CoverArt, fontsFor, h, playAnim, setData, setHidden, setText, setVar } from './dom.ts';
+import { fontsFor, h, setData, setHidden, setText, setVar } from './dom.ts';
 import { RoundTitle, pickSticker, stickerImage } from './parts.ts';
-import { StickerCollageDom, type CollagePlace } from '../../../packages/ui/components/sticker-collage-dom.ts';
+import { COLLAGE_LEAVE_MS, StickerCollageDom, type CollagePlace } from '../../../packages/ui/components/sticker-collage-dom.ts';
 import { boxObstacle, type Box, type CollageObstacle } from '../../../packages/ui/components/sticker-collage.ts';
 import '../../../packages/ui/components/sticker.css';
 import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
+import { hit, HIT_ATTACK } from '../model/moves.ts';
+import { msToBar, type MusicSteps } from '../model/music-steps.ts';
+import { STICKER_BEATS, stickerBeats } from '../model/sticker-beats.ts';
 
-/** The phases in which the grid covers the screen. */
-const GRID_PHASES: ReadonlySet<ShufflePhase> = new Set(['appear', 'jiggle', 'fly']);
+/** The scene was away if its last frame was this long ago. */
+const STALE_TICK_MS = 500;
 
 export class RoundStartScene implements SceneRenderer<RoundStartView> {
   readonly root = sceneRoot('roundStart');
-  private readonly env: SceneEnv;
   private readonly intro: HTMLElement;
   private readonly title = new RoundTitle('h1', 'round-start__title');
   private readonly special: HTMLElement;
@@ -38,9 +37,8 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
   private readonly turn: HTMLElement;
   private readonly turnCard = cardTurnElement('round-start__card');
   private readonly turnTo: HTMLElement;
-  private readonly grid: HTMLElement;
   private readonly caption: HTMLElement;
-  /** The round's sponsors as stickers round its name (hidden with none, and from the Shuffle's grid on). */
+  /** The round's sponsors as stickers round its name (hidden with none, and from the Shuffle on). */
   private readonly collage = new StickerCollageDom('projector', STAGE_TEXT.roundSponsors, 'round-start__collage');
   /** The sponsors drawn (the round and their names: a new set spreads again), and the box width they were spread over. */
   private sponsorsKey: string | null = null;
@@ -48,11 +46,14 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
   /** When the collage's page last turned (the scene's clock). */
   private pageAtMs: number | null = null;
   private body: RoundStartView | null = null;
-  private shuffleKey: string | null = null;
-  private tiles: HTMLElement[] = [];
-  private flights: Flight[] = [];
   private phase: ShufflePhase | null = null;
-  private launched = false;
+  private readonly env: SceneEnv;
+  private lastTickMs = Number.NEGATIVE_INFINITY;
+  /** When the scene came on, or its round changed. */
+  private sinceMs = 0;
+  /** `sticker-beats`: when each sticker of the page lands (show clock), by its order, on which grid of the music; and
+   * when the name answers the last one. Null until the page is drawn and its music heard. */
+  private beats: { on: readonly HTMLElement[]; at: number[]; grid: number; answerMs: number } | null = null;
 
   constructor(env: SceneEnv) {
     this.env = env;
@@ -63,9 +64,8 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
     this.turn = h('div', { class: 'round-start__turn', hidden: true }, this.turnCard.root, h('div', 'round-start__turn-words', h('p', 'game-text round-start__turn-title', CA.turnCard), this.turnTo));
     // The special round's rule sits beside its name, not on a line of its own.
     this.intro = h('div', 'round-start__intro', h('div', 'round-start__head', this.title.root, this.standUp, this.special), this.turn);
-    this.grid = h('div', { class: 'shuffle', hidden: true, attrs: { 'aria-hidden': 'true' } });
     this.caption = h('p', { class: 'shuffle__caption', hidden: true }, STAGE_TEXT.shuffling);
-    this.root.append(this.collage.root, this.intro, this.grid, this.caption);
+    this.root.append(this.collage.root, this.intro, this.caption);
   }
 
   render(body: RoundStartView): void {
@@ -81,15 +81,10 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
     this.showTurn();
     this.showSponsors();
     setData(this.root, 'round', body.round?.desgraciat ? 'desgraciat' : null);
-    const key = body.shuffle?.key ?? null;
-    if (key !== this.shuffleKey) {
-      this.shuffleKey = key;
-      this.buildGrid(body);
-    }
   }
 
-  /** The turn of the card shows until the Shuffle's grid appears, not from when it is scheduled, so the name
-   * doesn't jump just before the grid covers it. */
+  /** The turn of the card shows until the Shuffle starts, not from when it is scheduled, so the name doesn't jump just
+   * before the covers rise over it. */
   private showTurn(): void {
     const turns = !!this.body?.turn && (this.phase === null || this.phase === 'before');
     setHidden(this.turn, !turns);
@@ -97,9 +92,9 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
   }
 
   /**
-   * The round's sponsors while the intro has the screen (before the Shuffle's grid comes up): the name moves to the
+   * The round's sponsors while the intro has the screen (before the Shuffle starts): the name moves to the
    * screen's middle (`data-sponsors`) and the stickers spread round it, once the fonts are in (so they measure the name as
-   * drawn); the same round and sponsors keep their collage. From the grid on they go, and stay gone as the drum appears.
+   * drawn); the same round and sponsors keep their collage. From the Shuffle on they are gone.
    */
   private showSponsors(): void {
     const sponsors = this.body?.sponsors ?? [];
@@ -110,6 +105,8 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
     setHidden(this.collage.root, !on);
     const key = on ? `${this.body?.round?.number ?? 0}:${sponsors.map((s) => `${s.label}|${s.logo ?? ''}`).join(',')}` : null;
     if (key === this.sponsorsKey) return;
+    // Another round's name in the same scene comes on now.
+    if (this.sponsorsKey !== null) this.sinceMs = this.lastTickMs;
     this.sponsorsKey = key;
     this.spread();
   }
@@ -170,88 +167,74 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
     return { region: { x: inset, y: top, width: width - 2 * inset, height: height - top - inset }, obstacles, sizes };
   }
 
-  /** One tile per cover (by song id), with its flight to the drum's centre and its slot in the random order. */
-  private buildGrid(body: RoundStartView): void {
-    this.launched = false;
-    this.phase = null;
-    const shuffle = body.shuffle;
-    if (!shuffle) {
-      this.tiles = [];
-      this.flights = [];
-      this.grid.replaceChildren();
-      return;
-    }
-    const ids: (number | null)[] = body.tiles.length ? body.tiles : Array.from({ length: STAGE.shuffle.fallbackTiles }, () => null);
-    const band = STAGE.drumBand;
-    const box = this.env.box();
-    const target = { x: box.width / 2, y: band.top + band.height / 2 };
-    // The grid fills the screen, `margin` in from its edges (F7); with reduced motion the «Barrejant…» caption shows
-    // under it, and the grid leaves it its strip.
-    const { margin, captionRoom } = STAGE.shuffle;
-    const room = this.env.reducedMotion() ? captionRoom : 0;
-    const layout = shuffleLayout(ids.length, { x: margin, y: margin, width: box.width - 2 * margin, height: box.height - 2 * margin - room }, target);
-    this.flights = coverFlights(shuffle, shuffleSequence(ids.length, this.env.random), STAGE.shuffle.perCoverMs);
-    setVar(this.grid, '--appear-ms', `${Math.round(shuffle.jiggleAtMs - shuffle.startAtMs)}ms`);
-    this.tiles = layout.map((t, i) => {
-      const cover = new CoverArt('shuffle__cover');
-      cover.set(ids[i]);
-      const tile = h('div', 'shuffle__tile', h('div', 'shuffle__lift', h('div', 'shuffle__spin', cover.root)));
-      tile.style.setProperty('--x', `${t.x}px`);
-      tile.style.setProperty('--y', `${t.y}px`);
-      tile.style.setProperty('--size', `${t.size}px`);
-      tile.style.setProperty('--dx', `${t.dx}px`);
-      tile.style.setProperty('--dy', `${t.dy}px`);
-      tile.style.setProperty('--turn', `${Math.round((this.env.random() * 2 - 1) * 540)}deg`);
-      tile.style.setProperty('--seed', this.env.random().toFixed(3));
-      return tile;
-    });
-    this.grid.replaceChildren(...this.tiles);
-  }
-
   tick(nowMs: number): void {
+    if (nowMs - this.lastTickMs > STALE_TICK_MS) this.sinceMs = nowMs;
+    this.lastTickMs = nowMs;
     const shuffle = this.body?.shuffle ?? null;
     const phase = shuffle ? shufflePhaseAt(shuffle, nowMs) : null;
     if (phase !== this.phase) {
       this.phase = phase;
       setData(this.root, 'phase', phase);
-      setData(this.grid, 'phase', phase);
-      const gridUp = phase !== null && GRID_PHASES.has(phase);
-      setHidden(this.grid, !gridUp);
-      setHidden(this.caption, !gridUp);
-      setHidden(this.intro, gridUp);
+      setHidden(this.caption, phase !== 'swirl');
+      setHidden(this.intro, phase === 'swirl');
       this.showTurn();
       this.showSponsors();
     }
-    this.turnPage(nowMs);
-    if (phase === 'fly' && !this.launched) this.launch(nowMs);
+    const music = this.env.music(nowMs);
+    this.landStickers(music, nowMs);
+    this.answer(music, nowMs);
+    this.turnPage(music, nowMs);
   }
 
-  /** More stickers than fit at the floor make pages: the next every `introCollage.pageMs`. */
-  private turnPage(nowMs: number): void {
-    if (this.collage.pageCount < 2 || this.collage.root.hidden) return;
-    if (this.pageAtMs === null || nowMs < this.pageAtMs) this.pageAtMs = nowMs;
-    else if (nowMs - this.pageAtMs >= STAGE.introCollage.pageMs) {
-      this.pageAtMs = nowMs;
-      this.collage.turn();
+  /** `sticker-beats`: the page's stickers land on the beats of the intro's music, each still to come again on the new
+   * one's when it changes under them (the Welcome's giving way). With no music they come on as a Celebration's. */
+  private landStickers(music: MusicSteps | null, nowMs: number): void {
+    const on = this.collage.stickersOn;
+    if (!music || !on.length || this.collage.root.hidden) return;
+    const was = this.beats?.on === on ? this.beats : null;
+    if (was && (was.grid === music.grid || music.gain < 1)) return;
+    // The music is heard once the first page has come on by itself (its track was still loading): it stays as it is, and
+    // the music takes over from the next.
+    if (!this.beats && nowMs - this.sinceMs > STICKER_BEATS.ownMs) {
+      this.beats = { on, at: on.map(() => nowMs), grid: music.grid, answerMs: nowMs + msToBar(music, music.stepMs) };
+      return;
     }
+    // Those down, or nearly, stay as they are.
+    const kept = was ? was.at.filter((at) => at - nowMs < STICKER_BEATS.underWayMs) : [];
+    if (was && kept.length === on.length) {
+      was.grid = music.grid;
+      return;
+    }
+    const from = Math.max(this.sinceMs + STICKER_BEATS.nameUpMs, kept.length ? kept.at(-1)! + music.stepMs / 2 : 0);
+    const at = [...kept, ...stickerBeats(on.length - kept.length, from, nowMs, music)];
+    this.collage.land(at.map((ms) => ms - nowMs));
+    const last = at.at(-1)!;
+    this.beats = { on, at, grid: music.grid, answerMs: nowMs + msToBar(music, last - nowMs + music.stepMs / 2) };
+    this.pageAtMs = last;
   }
 
-  /** Send every tile on its flight, timed from now (a late start begins mid-flight: negative delays). */
-  private launch(nowMs: number): void {
-    this.launched = true;
-    const reduced = this.env.reducedMotion();
-    this.tiles.forEach((tile, i) => {
-      const f = this.flights[i];
-      if (!f) return;
-      tile.style.setProperty('--fly-delay', `${Math.round(f.startMs - nowMs)}ms`);
-      tile.style.setProperty('--fly-ms', `${reduced ? 0 : f.durationMs}ms`);
-    });
-    void this.grid.offsetWidth;
-    for (const tile of this.tiles) tile.classList.add('is-flying');
+  /** Then the name answers, on the next bar's first beat, and on every phrase's from there. */
+  private answer(music: MusicSteps | null, nowMs: number): void {
+    const name = this.title.root.firstElementChild;
+    if (!(name instanceof HTMLElement)) return;
+    let swell = 0;
+    if (music && this.beats && !this.collage.root.hidden && nowMs >= this.beats.answerMs - HIT_ATTACK * music.stepMs) {
+      const since = Math.min((nowMs - this.beats.answerMs) / music.stepMs, music.at + HIT_ATTACK >= 4 * music.perBar ? music.at - 4 * music.perBar : music.at);
+      if (since < 1 - HIT_ATTACK) swell = hit(since) * music.gain;
+    }
+    const scale = swell > 0.001 ? String(1 + STAGE.introCollage.answer * swell) : '';
+    if (name.style.scale !== scale) name.style.scale = scale;
   }
 
-  onAnim(detail: AnimDetail): void {
-    if (detail.name === 'shuffle' && detail.phase === 'appear') playAnim(this.grid, 'shuffle');
+  /** More stickers than fit at the floor make pages: the next every `introCollage.pageMs`, on a bar of the music. */
+  private turnPage(music: MusicSteps | null, nowMs: number): void {
+    if (this.collage.pageCount < 2 || this.collage.root.hidden) return;
+    if (this.pageAtMs === null || nowMs < this.pageAtMs - STAGE.introCollage.pageMs) this.pageAtMs = nowMs;
+    const left = this.pageAtMs + STAGE.introCollage.pageMs - nowMs;
+    // Gone as the bar comes.
+    if ((music ? msToBar(music, Math.max(0, left)) : left) > COLLAGE_LEAVE_MS || left > COLLAGE_LEAVE_MS) return;
+    this.pageAtMs = nowMs + COLLAGE_LEAVE_MS;
+    this.collage.turn({ still: this.env.reducedMotion() });
   }
 }
 

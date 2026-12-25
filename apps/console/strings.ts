@@ -751,6 +751,11 @@ export const S = {
   },
 
   roundStart: {
+    /** The night's first intro before its round is named: the panel's name. */
+    welcome: CA.scene.welcome,
+    /** The Welcome's big button, on to round 1's prizes: «Premis», with the round under it, read as one. */
+    prizes: 'Premis',
+    prizesOf: (round: string) => `de la ${round}`,
     /** The cluster's big button once the round is introduced (F2), A's default; no note (Q29). */
     shuffle: 'Barreja',
   },
@@ -767,7 +772,7 @@ export const S = {
     startLate: (drift: string) => drift,
     /** The cluster's big button at the doors (D304): a tap only. */
     start: 'Començar la nit',
-    startNote: 'toca: presenta la Quina 1',
+    startNote: 'toca: comença la benvinguda',
   },
 
   after: { title: 'Final de la nit', thanks: CA.thanks },
@@ -904,6 +909,9 @@ export const S = {
     /** D366: music back after an unasked silence, on by default (GameSettings.safetyNet). */
     safetyNet: "Xarxa de seguretat: torna a posar música si s'atura",
     safetyNetNote: "Encesa, si la música s'atura sola o la cançó següent no es pot carregar, torna l'última cançó (o la música del moment). Apagada, el silenci es queda; l'avís surt igualment.",
+    /** Every round's Shuffle with its show, on by default (GameSettings.shuffleEveryRound). */
+    shuffleEveryRound: 'Barreja a cada quina',
+    shuffleEveryRoundNote: "Apagat, només la primera quina té l'animació. A les altres es barreja igual i el bombo surt de cop.",
     announceWinsNote: `Encès, el mòbil mostra «${CA.shout.line}» o «${CA.shout.bingo}» sobre el cartró que la fa. Apagat, el cartró només queda marcat.`,
     phase: 'Fase',
     phaseAuto: 'Automàtica',

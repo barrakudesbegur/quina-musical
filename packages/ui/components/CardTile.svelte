@@ -33,6 +33,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import Icon from '../icons/Icon.svelte';
+  import RunningRing from './RunningRing.svelte';
   import './card-tile.css';
 
   interface Props extends Omit<HTMLAttributes<HTMLElement>, 'class' | 'children'> {
@@ -124,7 +125,7 @@
             <span class="card-tile__cell" data-marked={cell.marked || undefined} data-ring={cell.ring || undefined}>
               {#if cell.marked}{@render cellMark?.(i)}{/if}
               {#if cell.ring}
-                <svg class="card-tile__ring" aria-hidden="true" focusable="false"><rect x="0" y="0" width="100%" height="100%" pathLength="100" /></svg>
+                <RunningRing class="card-tile__ring" data-glow="true" />
               {/if}
             </span>
           {/each}

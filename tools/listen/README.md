@@ -28,6 +28,8 @@ Run them from the repo root. `QUINA_REPERTOIRE` defaults to 2026. The renderer n
 | `settle.ts` | Starts each song where its draft lands, and moves the ones that start late or early | `node tools/listen/settle.ts temp/refined.json` |
 | `lines.ts` | Where every sung sentence starts and ends. Only times are kept | `node tools/listen/lines.ts temp/lines 12` |
 
+**A start with no song leaving** (after a failed Check, a Line's Celebration, or from nothing): add `--from fail,win,silence`, and `--type E4,E7` for some of the quick starts. `criteria.ts` and `judge.ts` see it and ask about a start instead.
+
 **A transition the user copied** in the hook editor (C) is rendered from its text: `node apps/show/tools/render-transitions.ts temp/listen/one --take copied.txt`. The file says where everything happens, so the user's "it cuts here" becomes a second in a clip.
 
 ## To change how transitions sound

@@ -37,6 +37,7 @@ import {
   renumberCard,
   setAraView,
   setIdentity,
+  setMotion,
   setSounds,
   destinationOf,
   setDestination,
@@ -49,6 +50,8 @@ import {
   type StorageLike,
 } from './logic/storage.ts';
 import { printedQrOf, qrOpenedReport, type PrintedQrOpen } from './logic/qr-opened.ts';
+import { motionInUse, type MotionAsk, type MotionChoice, type MotionInUse } from './logic/motion.ts';
+import { readMotionAuto, saveMotionAuto } from './logic/pace.ts';
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf, introLook } from './logic/break.ts';
@@ -174,7 +177,18 @@ export class PlayerApp {
   toast = $state.raw<ToastNote | null>(null);
   /** The card the cards view points at (one just added, or the pad's "Veure'l"): ringed in gold for a moment. */
   highlightCard = $state<number | null>(null);
-  reducedMotion = $state(false);
+  /** What the phone itself asks for (device/screen.ts): less motion, whatever the player picked. */
+  motionAsk = $state<MotionAsk | null>(null);
+  /** The app's own step down on a phone that can't keep up, or null: nothing sets it yet. Never kept, and never over a pick. */
+  motionAuto = $state<MotionChoice | null>(null);
+  /** The level in use and why (logic/motion.ts): the one place that says it. `data.motion` is only the pick made by hand. */
+  readonly motionInUse: MotionInUse = $derived.by(() => motionInUse({ ask: this.motionAsk, picked: this.data.motion, auto: this.motionAuto }));
+  /** How much moves. */
+  readonly motion: MotionChoice = $derived(this.motionInUse.level);
+  /** Nothing moves: the still looks. */
+  readonly reducedMotion: boolean = $derived(this.motion === 'none');
+  /** What moves for atmosphere runs too: the loops calm.css stops, and the parts that run from code. */
+  readonly atmosphere: boolean = $derived(this.motion === 'all');
   /** A demo's beat (`&bpm=`, development and demos only: main.ts), while the feed sends none (`mark-bob`). */
   demoBpm = $state<number | null>(null);
   hidden = $state(false);
@@ -368,6 +382,7 @@ export class PlayerApp {
     this.savedData = loaded.outcome;
     this.bootStore = bootStore;
     this.infoTab = readInfoTab(bootStore);
+    this.motionAuto = readMotionAuto(bootStore);
     this.state = initialState;
     this.sounds.enabled = this.soundsOn;
     // Where the player is (a table or a typed place) is their data (logic/storage.ts), read and written by ordering
@@ -865,8 +880,21 @@ export class PlayerApp {
     this.legacy = null;
   }
 
-  setReducedMotion(reduced: boolean): void {
-    this.reducedMotion = reduced;
+  /** Ajustos › «Animacions». */
+  setMotion(motion: MotionChoice): void {
+    this.saveData(setMotion(this.data, motion), false);
+  }
+
+  /** The phone can't keep up (device/pace.ts): «Poques» for the rest of the visit, unless the player picked. */
+  stepMotionDown(): void {
+    this.motionAuto = 'few';
+    saveMotionAuto(this.bootStore, 'few');
+  }
+
+  /** The page is on screen and nothing has just started: its frames say how the phone keeps up (device/pace.ts). */
+  settledFor(ms: number): boolean {
+    const last = Math.max(this.latest?.atMs ?? 0, this.state?.spin?.startAtMs ?? 0);
+    return !this.hidden && !this.booting && this.catalog !== null && !(this.cloudNow - last < ms);
   }
 
   // ---- internals ----------------------------------------------------------------------------------------

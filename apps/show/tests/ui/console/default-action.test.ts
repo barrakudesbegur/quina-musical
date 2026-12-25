@@ -5,6 +5,7 @@ import { FIXTURES } from '../../../../../packages/ui/fixtures/states.ts';
 import { flowOf, type AnyCommandName, type FlowState } from '../../../../../packages/ui/flow.ts';
 import type { GamePlan } from '../../../../../packages/ui/plan.ts';
 import { clusterLayout, type ClusterLayout } from '../../../../console/logic/cluster-layout.ts';
+import { nightStartArgs } from '../../../../console/logic/show-data.ts';
 import { DefaultSettle, defaultAction, defaultStep, keyDefault, sendDefault, type DefaultActionInput, type DefaultControl } from '../../../../console/logic/default-action.ts';
 import { CONSOLE } from '../../../../console/config.ts';
 import { canSend, controlsModel } from '../../../../console/logic/scene.ts';
@@ -78,6 +79,26 @@ test("Q34: for the remote, a pad open on another console takes A: that pad's big
   assert.equal(keyDefault(null), null);
 });
 
+test("the night's Welcome: A goes on to round 1's prizes, then Barreja; a press just after the step changed waits", () => {
+  const toPrizes = of('openingWelcome');
+  assert.deepEqual(toPrizes, { control: 'toPrizes', command: { cmd: 'roundIntro', args: { number: 1 } }, enabled: true });
+  assert.equal(of('openingIntro')?.control, 'shuffle');
+  const settle = new DefaultSettle(CONSOLE.defaultSettleMs);
+  settle.see(defaultStep(toPrizes), 0);
+  assert.equal(settle.settled(defaultStep(of('openingIntro')), 5000), false, 'a double press of A never shuffles');
+  assert.equal(settle.settled(defaultStep(of('openingIntro')), 5000 + CONSOLE.defaultSettleMs), true);
+});
+
+test('a double tap on «Començar la nit» never skips the Welcome, which would unlock the prizes on the phones', () => {
+  const settle = new DefaultSettle(CONSOLE.defaultSettleMs);
+  settle.see(defaultStep(null, 'before'), 0);
+  const toPrizes = defaultStep(of('openingWelcome'), 'roundStart');
+  settle.see(toPrizes, 5000);
+  assert.equal(settle.settled(toPrizes, 5200), false);
+  assert.equal(settle.settled(toPrizes, 5000 + CONSOLE.defaultSettleMs), true);
+  assert.equal(defaultStep(null, 'play'), null, 'nothing to press elsewhere is no step');
+});
+
 test('round start: Barreja once introduced, nothing during the Shuffle, then Següent', () => {
   // Bare: the engine plays the introduced round's card type (roundIntro sent it).
   assert.deepEqual(of('roundStart'), { control: 'shuffle', command: { cmd: 'newRound' }, enabled: true });
@@ -88,7 +109,7 @@ test('round start: Barreja once introduced, nothing during the Shuffle, then Seg
 });
 
 test("the default action is the cluster's big button wherever it is one of the big place's (the user's F2 and F22)", () => {
-  const BIG: Partial<Record<DefaultControl, ClusterLayout['big']>> = { next: 'next', shuffle: 'shuffle', interval: 'interval', roundIntro: 'roundIntro' };
+  const BIG: Partial<Record<DefaultControl, ClusterLayout['big']>> = { next: 'next', shuffle: 'shuffle', interval: 'interval', roundIntro: 'roundIntro', toPrizes: 'toPrizes' };
   let seen = 0;
   for (const [name, make] of Object.entries(FIXTURES)) {
     const state = make(NOW).state;
@@ -98,7 +119,7 @@ test("the default action is the cluster's big button wherever it is one of the b
     // The Check board takes the cluster's place in a Check.
     if (!big || flow.scene === 'check') continue;
     seen++;
-    assert.equal(clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null, flow.intro !== null).big, big, name);
+    assert.equal(clusterLayout(flow.scene, state.lastRound, flow.celebration?.kind ?? null, flow.intro !== null, false, flow.intro?.welcome === true).big, big, name);
   }
   assert.ok(seen > 5);
   // «Barreja» at a round's start, «Passa al descans» after a Bingo: what A sends is the big button.
@@ -201,4 +222,12 @@ test('one press is one step: every reveal of a Check is the same step; its stop 
   assert.equal(shuffle.settled(defaultStep(of('interval')), NOW + 9300), false);
   assert.ok(shuffle.settled(defaultStep(of('interval')), NOW + 9000 + CONSOLE.defaultSettleMs));
   assert.equal(defaultStep(null), null);
+});
+
+test("«Començar la nit» asks for the Welcome only from an engine that has it (a laptop not updated yet refuses the field)", () => {
+  const { state } = FIXTURES.before(NOW);
+  assert.equal(nightStartArgs(null, { ...state, introTrack: null }).welcome, true);
+  const { introTrack: _, ...old } = { ...state, introTrack: null };
+  assert.equal('welcome' in nightStartArgs(null, old), false);
+  assert.equal('welcome' in nightStartArgs(null, null), false);
 });

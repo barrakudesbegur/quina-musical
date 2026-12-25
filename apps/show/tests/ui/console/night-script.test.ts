@@ -54,7 +54,7 @@ test('with no plan, every part still has its steps and nothing is undefined or n
 test("every button it names is one the console has, in the console's words", () => {
   const known = JSON.stringify(S);
   // What isn't a button: what people shout, and the script's own tab.
-  const others = ['Línia!', 'Quina!', 'Quines 1–5', 'Quines 6–10', 'Desgraciat', 'Especial', S.numpad.submit([])];
+  const others = ['Línia!', 'Quina!', 'Quines 1–5', 'Quines 6–10', 'Desgraciat', 'Especial', S.numpad.submit([]), S.interval.prizes('Quina 1')];
   for (const [, name] of textOf(night()).matchAll(/«([^»]+)»/g)) assert.ok(known.includes(name) || others.includes(name), `«${name}»`);
 });
 

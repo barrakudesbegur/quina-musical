@@ -7,7 +7,7 @@
 // plan/layers.ts (B's side) and plan/bridges.ts (the S2 builds). Tunables are in config.ts MOVES.
 import { LAYERING, MOVES, VARIETY } from '../config.ts';
 import type { PhaseEffects, PhaseName } from '../config.ts';
-import type { ExitName, RecipeFamily, RecipeId, RecipeShape } from '@quina/protocol';
+import type { ExitName, RecipeFamily, RecipeId, RecipeShape, StartId } from '@quina/protocol';
 import { weightedPick } from '../rng.ts';
 import { OPEN_LPF, SILENT, dbToGain, pick, ramp, set, sfx, sweepThenReset, synth } from './events.ts';
 import type { LanePart, PlanEvent, Slice, StemName, StemParts, BlendEvent } from './events.ts';
@@ -23,6 +23,8 @@ import {
   GATE_MODES, PEEL_ORDERS, aGrid, brakerMove, fitBars, gateMove, peelMove, rushMove, singsBefore, spiralMove, stabsMove, vocalThrow,
 } from './moves.ts';
 import type { LaneWindow, OutgoingDeck } from './moves.ts';
+import { START_SPECS } from './starts.ts';
+import type { StartMaterial, StartSpec } from './starts.ts';
 import type { HookGrid, Timeline } from './timeline.ts';
 import { freshNumber, freshWeights } from './variety.ts';
 import type { Memory } from './variety.ts';
@@ -334,9 +336,11 @@ export interface Caps {
   chop: ChopSource | null;
   /** B's stretched voice may sing over A (D16): rendered, tempos within ±4%, keys agreeing, B singing before its hook. */
   blendVocals: boolean;
+  /** A quick start (plan/starts.ts), and what B offers it; null with A playing, or for a round's first song. */
+  start: StartMaterial | null;
 }
 
-export const NO_CAPS: Caps = { blend: false, aLanes: null, chop: null, blendVocals: false };
+export const NO_CAPS: Caps = { blend: false, aLanes: null, chop: null, blendVocals: false, start: null };
 
 export interface BuildArgs {
   A: OutgoingDeck | null;
@@ -370,6 +374,8 @@ export interface BuildArgs {
   sungTo?: (t: number) => number;
   /** B's rise over its lead-in (plan/entrance.ts); null: it opens on its pickup. */
   entrance?: Entrance | null;
+  /** A quick start: what B offers. */
+  start?: StartMaterial | null;
   force?: VariantForce | null;
   /** What the round's last transitions did (plan/variety.ts): a move's length and A's exit avoid repeating them. */
   memory?: Memory | null;
@@ -433,6 +439,8 @@ export interface Recipe {
   minBridgeBars?: number;
   /** S2: never Teased by B's stems or a low-passed B (D6's fake bar must not give B away). */
   noTease?: boolean;
+  /** A quick start: only with no song leaving, never in a round's first Spin (plan/starts.ts). */
+  start?: StartSpec;
   /** S1 and S3: whether the move suits A's bars before downbeat `i` (D15 needs A singing there). */
   fits?: (A: OutgoingDeck, i: number) => boolean;
 }
@@ -503,7 +511,25 @@ const exitLead = (id: RecipeId) => (tl: Timeline, i: number, exit?: ExitName | n
   return EXITS[exit].lead(tl, i);
 };
 
+/** A quick start as a recipe: B's grid is its clock, as in an S2 build with A gone. */
+function startRecipe(id: StartId): Recipe {
+  const spec = START_SPECS[id];
+  return {
+    id, name: spec.name, feel: spec.feel, shape: 'S2', implemented: true, family: spec.family, start: spec, noTease: spec.runsIn, ownsEntrance: spec.runsIn,
+    needs: ({ start }) => start != null && spec.timing(start) != null,
+    aLeadSec: () => 0,
+    build(x) {
+      const { start: material, landing, e: from, T, pickupAt, phase } = x;
+      if (!material || !landing) throw new Error(`${id} is a quick start: it needs what the song offers it`);
+      const events = spec.build({ from, T, pickupAt, phase, landing, material });
+      return { events: [...events, ...(spec.runsIn ? impactLayer({ T, phase, landing }) : landB(x))], aStopAt: null, variant: { kind: spec.family } };
+    },
+  };
+}
+
 export const RECIPES: Record<RecipeId, Recipe> = {
+  E2: startRecipe('E2'), E3: startRecipe('E3'), E4: startRecipe('E4'),
+
   // R1 · Slam cut: A's high-pass (or a low-pass dive, the door closing) and a riser climb over its last bar,
   // swell, cut, impact on the one; or a single stop-time stab on A's last beat before the cut.
   R1: {

@@ -74,26 +74,9 @@
 }
 
 .player-card__count-ring {
-  --count-ring-w: 3px;
-  --count-ring-gap: 3px;
-  position: absolute;
-  inset: calc(-1 * (var(--line-width) + var(--count-ring-gap) + var(--count-ring-w)));
-  width: calc(100% + 2 * (var(--line-width) + var(--count-ring-gap) + var(--count-ring-w)));
-  height: calc(100% + 2 * (var(--line-width) + var(--count-ring-gap) + var(--count-ring-w)));
-  overflow: visible;
-  pointer-events: none;
-}
-
-.player-card__count-ring rect {
-  x: calc(var(--count-ring-w) / 2);
-  y: calc(var(--count-ring-w) / 2);
-  width: calc(100% - var(--count-ring-w));
-  height: calc(100% - var(--count-ring-w));
-  rx: calc(1rem + var(--line-width) + var(--count-ring-gap) + var(--count-ring-w) / 2);
-  fill: none;
-  stroke: var(--palette-solid, var(--color-orange));
-  stroke-width: var(--count-ring-w);
-  stroke-dasharray: 6 4;
+  --run-w: 3px;
+  --run-out: calc(var(--line-width) + 3px + var(--run-w));
+  --run-radius: calc(1rem + var(--run-out));
 }
 
 /* On the warm card colours the orange pill and its orange dashes melt into the header band (28 Nov evening, Frontend's
@@ -107,26 +90,13 @@
     0 2px 0 var(--count-halo, 3px) var(--color-line);
 }
 
-.player-card:is([data-identity='1'], [data-identity='3'], [data-identity='5'], [data-identity='6']) .player-card__count-ring rect {
-  stroke: var(--color-paper);
+.player-card:is([data-identity='1'], [data-identity='3'], [data-identity='5'], [data-identity='6']) .player-card__count-ring {
+  --run-color: var(--color-paper);
 }
 
 /* The rosette alone has no pill to halo. */
 .player-card[data-identity] .player-card__count[data-icon-only][data-color] {
   box-shadow: none;
-}
-
-/* In step with the cell's ring (\`cell-playing\`: one dash period per 1.6 s); still under reduced motion. */
-@media (prefers-reduced-motion: no-preference) {
-  :where([data-motion='full']) .player-card__count-ring[data-ring-style='running'] rect {
-    animation: player-card-count-run var(--dur-cell-run, 1.6s) linear infinite;
-  }
-}
-
-@keyframes player-card-count-run {
-  to {
-    stroke-dashoffset: -10;
-  }
 }
 
 .player-card__count .icon {

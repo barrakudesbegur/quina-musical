@@ -9,6 +9,7 @@ import { IntervalPlayer, type SuspendedInterval } from '../audio/interval.ts';
 import { ThrowPlayer } from '../audio/throw.ts';
 import { ChimePlayer } from '../audio/chime.ts';
 import { DrumRoll } from '../audio/padhold.ts';
+import { ShuffleSound } from '../audio/synth/shuffle.ts';
 import { StemStore } from '../audio/stems.ts';
 import { SignatureStore } from '../audio/signatures.ts';
 import { BlendStore } from '../audio/blend.ts';
@@ -85,6 +86,7 @@ export interface EngineCore {
   readonly throwPlayer: ThrowPlayer;
   readonly chimePlayer: ChimePlayer;
   readonly drumRoll: DrumRoll;
+  readonly shuffleSound: ShuffleSound;
   readonly stems: StemStore;
   readonly signatures: SignatureStore;
   readonly blends: BlendStore;
@@ -205,6 +207,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
     throwPlayer,
     chimePlayer,
     drumRoll,
+    shuffleSound: new ShuffleSound(graph),
     stems,
     signatures,
     blends,

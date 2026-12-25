@@ -1,4 +1,5 @@
 // The show state machine, driven with a fake clock and seeded randomness over the real analysis data.
+import { START_SPECS } from '../engine/src/plan/starts.ts';
 import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
 import { Show } from '../engine/src/show/show.ts';
@@ -550,6 +551,22 @@ test('a "final lap" stinger plays once per climb, as the Phase first reaches the
   const early: PhaseName[] = ['mid', 'late', 'late', ...Array<PhaseName>(min).fill('late'), 'final'];
   assert.deepEqual(run(early).map(([, s]) => s), early.map((_, i) => (i === min ? [ENGINE.finalLapStinger] : [])));
   assert.deepEqual(run(after, { autoSounds: { ...AUTO_SOUNDS_DEFAULT, finalLap: false } }).map(([, s]) => s), after.map(() => []));
+});
+
+test('the "final lap" stinger never plays over a quick start: the next Spin has it', () => {
+  const h = setup({ seed: 8, settings: { autoAdvance: false } });
+  h.show.phaseName = () => 'mid';
+  startAndLand(h);
+  landMore(h, ENGINE.finalLapMinSongs);
+  assert.deepEqual(stingerSpins(h), []);
+  h.show.phaseName = () => 'late';
+  h.show.current = null; // no song leaving: a quick start
+  landMore(h, 1);
+  const quick = h.log.findLast((e) => e.type === 'startTransition');
+  assert.ok(quick?.type === 'startTransition' && quick.plan.recipe in START_SPECS, `a quick start: ${quick?.type === 'startTransition' ? quick.plan.recipe : ''}`);
+  assert.deepEqual(stingerSpins(h), []);
+  landMore(h, 1);
+  assert.deepEqual(stingerSpins(h), [ENGINE.finalLapMinSongs + 2], 'on the Spin after it');
 });
 
 test('the "final lap" stinger: late from the cards on the first songs waits for the climb\'s minimum', () => {

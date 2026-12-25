@@ -33,6 +33,15 @@ export const STAGE = Object.freeze({
    * and reaches 720 px out (up to 2880 box px, a 2.67:1 screen).
    */
   garland: Object.freeze({ width: 1440, height: 120, swags: 4, bulbs: 34, top: -14, sag: 62, flameEvery: 2, wingSwags: 2 }),
+  /** How far a name's letters jump off their line on the beat (ANIMATIONS.md › On the beat): `up` in its own ems, `tilt`
+   * in degrees. */
+  letters: Object.freeze({
+    title: Object.freeze({ up: 0.3, tilt: 5 }),
+    welcome: Object.freeze({ up: 0.3, tilt: 6 }),
+    shout: Object.freeze({ up: 0.21, tilt: 0 }),
+  }),
+  /** The Heat the Welcome's garland shows: no round is on yet. */
+  welcomeHeat: 0.35,
   /** How often the garland repaints. Heat eases over ~20 s, so 4 Hz is plenty. */
   heatRepaintMs: 250,
   /** No optional DOM writes this close before a landing (ANIMATIONS.md budget). */
@@ -89,7 +98,17 @@ export const STAGE = Object.freeze({
    * edges, round the title's words and its plate (each grown by `margin` for their ink outline and drop). More than fit
    * at the floor turn pages every `pageMs`.
    */
-  celebrationCollage: Object.freeze({ top: 124, inset: 24, margin: 16, pageMs: 6000 }),
+  celebrationCollage: Object.freeze({
+    top: 124,
+    inset: 24,
+    margin: 16,
+    pageMs: 6000,
+    /** The Quina's party (ANIMATIONS.md `quina-party`): the shout's letters start this long after it comes on, slammed in;
+     * the stickers this long after their page is drawn, all of them on; `lean` degrees to each side, `up` px off. */
+    partyMs: 1000,
+    settleMs: Object.freeze({ first: 1900, next: 1000 }),
+    dance: Object.freeze({ lean: 5.5, up: 20 }),
+  }),
   /**
    * A round's intro's sticker collage, the round's sponsors (the user, 18 Dec 2026; packages/ui/plan.ts roundSponsors):
    * the Celebration's stickers and spread (sticker-collage.ts, COLLAGE_LOOKS.projector: the same floor, gap and tilts)
@@ -110,6 +129,8 @@ export const STAGE = Object.freeze({
     pageMs: 6000,
     fill: 0.18,
     ceiling: Object.freeze({ unit: 225, side: 440 }),
+    /** How much the name swells as it answers the stickers, on the beat (ANIMATIONS.md `sticker-beats`). */
+    answer: 0.09,
     few: Object.freeze({ upTo: 2, band: 330, widthEach: 520, fill: 0.5 }),
   }),
   /**
@@ -138,11 +159,15 @@ export const STAGE = Object.freeze({
    *   follows `--stage-band-*`);
    * - each finalist's nino is their pose (packages/rules/finale.ts `FINALE_POSES`), tinted by its hue; the winner wears
    *   `winner`, the party nino;
+   * - `dance`: the finalists' dance while the song plays;
    * - `confetti`: «Salvats!»'s slow paper confetti (D185), from the ribbon, in the look of `STAGE.paper`.
    */
   finale: Object.freeze({
     band: Object.freeze({ top: 70, height: 330 }),
     winner: 'confeti' as NinoPose,
+    /** The finalists' dance (ANIMATIONS.md `line-dance`): `lean` degrees and `sway` px to each side, `up` px on the bar's
+     * jump, and wider and shorter as they land; from `afterMs` after the landing, in and out over `easeMs`. */
+    dance: Object.freeze({ lean: 7, sway: 7, up: 58, squash: Object.freeze({ wide: 0.09, short: 0.12, tall: 0.05 }), afterMs: 4000, easeMs: 400 }),
     confetti: Object.freeze({ count: 180, durationMs: 9000, origin: Object.freeze({ x: 0.5, y: 0.56 }), spread: 0.5 }),
   }),
   /**
@@ -167,17 +192,14 @@ export const STAGE = Object.freeze({
     timeline: Object.freeze({ top: 36, height: 110, ball: 84, gap: 22, longGap: 120, pillPad: 8 }),
     wall: Object.freeze({ top: 625, height: 470, gap: 28 }),
   }),
+  /** The Shuffle's wall of covers (model/vortex.ts has the rest of its look, packages/rules/shuffle-motion.ts its times). */
   shuffle: Object.freeze({
-    /** The grid of covers fills the screen, this far in from its edges (px; 1360 × 1000 at 4:3). */
+    /** The wall fills the screen, this far in from its edges (px; 1360 × 1000 at 4:3). */
     margin: 40,
     /** With reduced motion, the area's bottom left to the «Barrejant…» caption, so it never sits on the last row. */
     captionRoom: 80,
-    /** Share of the Shuffle window for each step: grid appears, jiggles, covers fly, the drum settles. */
-    split: Object.freeze({ appear: 1, jiggle: 2, fly: 5, settle: 1 }),
-    /** One cover's flight into the drum. */
-    perCoverMs: 600,
-    /** Blank tiles to shuffle when the catalog (cards.json) is missing. */
-    fallbackTiles: 60,
+    /** A Shuffle without its show (the console's «Barreja a cada quina» off): the drum fades in this fast, turning. */
+    quickFadeMs: 180,
   }),
   /**
    * The projector's paper confetti (D185: the phones' particles, packages/ui/motion/paper-confetti.ts), on one canvas:

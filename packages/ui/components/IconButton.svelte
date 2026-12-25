@@ -94,7 +94,8 @@
     {#if busy}
       <span class="button__dots" aria-hidden="true"><span></span><span></span><span></span></span>
     {:else}
-      <Icon name={icon} alone />
+      <!-- In a box of its own beside something: what moves it moves the box (a browser runs an SVG's own animation on the page). -->
+      {#if trailing}<span class="icon-button__leading"><Icon name={icon} alone /></span>{:else}<Icon name={icon} alone />{/if}
     {/if}
     {#if trailing}<span class="icon-button__trailing" aria-hidden="true">{@render trailing()}</span>{/if}
   </span>

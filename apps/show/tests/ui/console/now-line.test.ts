@@ -27,6 +27,13 @@ test('in a Check the music from before it is named, far down (D118, D191)', () =
   assert.notEqual(view.sound.kind, 'none');
 });
 
+test("an intro's track is named, from the intro through its Shuffle; never over a song", () => {
+  const introTrack = { title: 'Coconut Mall', artist: 'Ryo Nagamatsu', cover: null };
+  const named = { kind: 'playlist', title: 'Coconut Mall', artist: 'Ryo Nagamatsu', cover: null };
+  for (const name of ['openingIntro', 'shuffle']) assert.deepEqual(nowLine({ ...FIXTURES[name](NOW).state, introTrack }, 'roundStart', null).sound, named, name);
+  assert.equal(nowLine({ ...FIXTURES.play(NOW).state, introTrack }, 'play', null).sound.kind, 'song');
+});
+
 /** The line's indicator for a fixture, as NowLine reads it (its ring from the same state). */
 const statusOf = (name: string, patch: (s: ShowState) => ShowState = (s) => s) => {
   const state = patch(FIXTURES[name](NOW).state);

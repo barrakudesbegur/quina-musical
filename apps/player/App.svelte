@@ -101,13 +101,14 @@
   data-booting={app.booting ? 'true' : undefined}
   data-drawers={app.drawers.length}
   data-motion={app.reducedMotion ? 'reduced' : 'full'}
+  data-atmosphere={app.atmosphere ? undefined : 'off'}
   data-hidden={app.hidden ? 'true' : 'false'}
   data-your-song={app.yourSong ? 'on' : 'off'}
 >
   <!-- The landed song is on one of the player's cards: gold behind everything until the next Spin (`your-song`). -->
   {#if app.yourSong}
     {#key app.yourSong.key}
-      <YourSong song={app.yourSong} nowMs={app.cloudNow} reduced={app.reducedMotion} layer={app.drawers.length} marks={app.marksBySong.get(app.yourSong.songId) ?? []} />
+      <YourSong song={app.yourSong} nowMs={app.cloudNow} motion={app.motion} layer={app.drawers.length} marks={app.marksBySong.get(app.yourSong.songId) ?? []} />
     {/key}
   {/if}
   <!-- Test hook: the latest landing, whatever drawer is open. -->
@@ -119,7 +120,7 @@
        are (home.css). On «your song» the home's ground is the gold (data-ground="gold"): the cards' glows take their
        gold-ground colours (tokens.css › the identity rules). -->
   <div class="player__fade" data-ground={app.yourSong ? 'gold' : undefined}>
-  <div class="player__scroll" data-endless={app.home && app.scene === 'after' && !app.reducedMotion || undefined}>
+  <div class="player__scroll" data-endless={app.home && app.scene === 'after' && app.atmosphere || undefined}>
   <AppHeader {app} />
   <div class="player__alerts">
     <StatusStrip {app} />
@@ -142,12 +143,12 @@
     {#if app.home}
       <!-- In a Break, its page instead of the drum and Historial | Cartrons (Q38): no tabs in a Break. -->
       {#if app.breakPage}
-        <BreakPage page={app.breakPage} reduced={app.reducedMotion} covered={app.drawers.length > 0} nowMs={app.cloudNow} sponsors={app.plan?.sponsors ?? []} onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })}>
+        <BreakPage page={app.breakPage} reduced={!app.atmosphere} covered={app.drawers.length > 0} nowMs={app.cloudNow} sponsors={app.plan?.sponsors ?? []} onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })}>
           {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
         </BreakPage>
       {:else if app.scene === 'after'}
         <!-- After the night, only the sponsors (the user, 5 Dec): no drum, no Historial | Cartrons. -->
-        <EndPage sponsors={app.plan?.sponsors ?? []} reduced={app.reducedMotion} covered={app.drawers.length > 0} />
+        <EndPage sponsors={app.plan?.sponsors ?? []} reduced={!app.atmosphere} covered={app.drawers.length > 0} />
       {:else}
         <AraHome {app} />
       {/if}
@@ -158,7 +159,7 @@
   <!-- Over the masked home: «+ Cartró» and the hint to the card holding the song (AraHome drives them). -->
   {#if app.home}<HomeFloats {app} />{/if}
 
-  <CornerButtons heat={app.heat ?? 0} pulse={app.beat && landingAccent(app.latest, app.cloudNow) && bobOn({ scene: app.scene, paused: app.paused, offline: app.offline }) ? app.pulse.bob : null} oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} />
+  <CornerButtons heat={app.heat ?? 0} pulse={app.atmosphere && app.beat && landingAccent(app.latest, app.cloudNow) && bobOn({ scene: app.scene, paused: app.paused, offline: app.offline }) ? app.pulse.bob : null} oninfo={() => app.open({ kind: 'info' })} onbar={() => app.openBar()} store={ordering} />
   <!-- The live order pill between the corners, on the home: a drawer covers it (UX.md § 5.2). -->
   {@render orderPill()}
   <!-- The pill's alerts, one sentence each (polite; never moves focus): in the markup from the start. -->

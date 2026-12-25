@@ -128,6 +128,10 @@
       }
     }
 
+    :global(.player[data-motion='reduced']) .bizum-panel {
+      animation: bizum-panel-fade 160ms backwards;
+    }
+
     @keyframes bizum-panel-in {
       from {
         opacity: 0;

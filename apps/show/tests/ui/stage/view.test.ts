@@ -2,7 +2,7 @@
 // scene from the right data (fixtures from ui/fixtures).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultCardType, type CardPrices } from '@quina/protocol';
+import { defaultCardType, drumOrder, type CardPrices } from '@quina/protocol';
 import { flowOf, type FlowState } from '../../../../../packages/ui/flow.ts';
 import { FIXTURES, FIXTURE_NAMES } from '../../../../../packages/ui/fixtures/states.ts';
 import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
@@ -308,7 +308,7 @@ test('at the cue: the result as the cue says, its look from the finding', () => 
   assert.equal(at(cued('checkFailed', 'pass')), 'complete', 'won by hand from a review');
 });
 
-test('roundStart: the round, no prizes (D311); the Shuffle grid by song id, its window from the engine', () => {
+test("roundStart: the round, no prizes (D311); the Shuffle's covers in the drum's public order, its window from the engine", () => {
   const state = FIXTURES.shuffle(NOW).state;
   const view = stageView(state, flowOf(state), SAMPLE_PLAN, CATALOG);
   assert.equal(view.body.scene, 'roundStart');
@@ -316,13 +316,14 @@ test('roundStart: the round, no prizes (D311); the Shuffle grid by song id, its 
   assert.deepEqual(view.body.round, { number: 4, special: false, desgraciat: false, label: 'Quina 4' });
   assert.deepEqual(prizesIn(view), []);
   assert.equal(view.body.shuffle?.startAtMs, NOW + 500);
-  assert.equal(view.body.shuffle?.endAtMs, NOW + 9500);
-  // The round's pool from the engine, by id: never the whole catalog (3.1: a cover that can't come up never flies in).
-  assert.deepEqual(view.body.tiles, state.shuffle?.songIds);
-  const pool = { ...state, shuffle: state.shuffle && { ...state.shuffle, songIds: [70, 3, 12] } };
+  assert.equal(view.body.shuffle?.endAtMs, state.shuffle?.endAtMs);
+  // The round's pool from the engine, never the whole catalog (3.1: a cover that can't come up never flies in), as the
+  // drum has it (D237).
+  assert.deepEqual([...view.body.shuffle!.covers].sort((a, b) => a - b), state.shuffle?.songIds);
+  const pool = { ...state, round: { ...state.round, drumSeed: 99 }, shuffle: state.shuffle && { ...state.shuffle, songIds: [70, 3, 12] } };
   const narrowed = stageView(pool, flowOf(pool), SAMPLE_PLAN, CATALOG).body;
   assert.ok(narrowed.scene === 'roundStart');
-  assert.deepEqual(narrowed.tiles, [3, 12, 70]);
+  assert.deepEqual(narrowed.shuffle?.covers, drumOrder([3, 12, 70], 99));
 });
 
 test('the turn of the card: only in the Intro of the first normal round on its other side, from the plan, with the printed headings', () => {
@@ -817,4 +818,17 @@ test("F73: the stage names an intro's round and a Break's round after from the e
     assert.notEqual(s.outOfPlay, undefined, name);
     assert.deepEqual(stageView(s, flowOf(s), SAMPLE_PLAN, CATALOG), stageView(older(s), flowOf(older(s)), SAMPLE_PLAN, CATALOG), name);
   }
+});
+
+test('the beat with its phrases, and whether the presenters talk over the song (Parlem, not Aguanta)', () => {
+  const state = FIXTURES.play!(NOW).state!;
+  const beat = { bpm: 120, beatsPerBar: 4, downbeatAtMs: NOW };
+  const view = (over: Partial<FlowState>) => {
+    const s = { ...state, ...over } as FlowState;
+    return stageView(s, flowOf(s), null, null);
+  };
+  assert.deepEqual(view({ beat }).beat, beat, 'an older engine names no phrase');
+  assert.deepEqual(view({ beat: { ...beat, phraseBar: 2 } }).beat, { ...beat, phraseBar: 2 });
+  const hold = { sinceMs: NOW, reason: 'hold', holdMusic: false } as const;
+  assert.deepEqual([view({ hold: null }), view({ hold: { ...hold, ducked: true } }), view({ hold }), view({ hold: { ...hold, ducked: false } })].map((v) => v.talking), [false, true, true, false]);
 });

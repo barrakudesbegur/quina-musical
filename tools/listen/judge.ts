@@ -13,9 +13,12 @@ import { listen, type Heard } from './astra.ts';
 const PER_CALL = 7;
 const PAIRS_PER_CALL = 4;
 const SETTING = 'a lively party for all ages: a song is playing, the DJ moves to another song, and the new song lands on its most recognisable moment. Listen like a demanding club DJ.';
+const START_SETTING = 'a lively party for all ages: a short comic "you failed" theme, a winner\'s song or nothing at all is playing, the DJ presses the button, and the next song starts and lands on its most recognisable moment. Listen like a demanding club DJ.';
+const settingOf = (clips: readonly Clip[]): string => (clips.every((c) => c.start) ? START_SETTING : SETTING);
 const PROBLEMS = 'a sound cut off abruptly, dead air, rhythms or keys clashing, the new song arriving out of nowhere, an effect that is too short, too loud or masks the music, a landing without impact';
 
-export interface Clip { file: string; type: string; name: string; phase: string; a: string; b: string; lands: number }
+/** `start`: with no song playing before it, what was (render-transitions.ts --from). */
+export interface Clip { file: string; type: string; name: string; phase: string; a: string; b: string; lands: number; start?: string }
 interface Problem { at_sec: number; what: string; severity: 'minor' | 'clear' | 'ruins it' }
 export interface Review { clip: number; heard: string; problems: Problem[]; best_part: string; score: number }
 export interface Verdict { pair: number; better: 'first' | 'second' | 'same'; by: 'a little' | 'clearly'; why: string; first_problem: string; second_problem: string }
@@ -40,7 +43,7 @@ const spent = (all: readonly Heard[]) => console.error(`${all.length} calls · $
 export async function review(clips: readonly (Clip & { path: string })[]): Promise<(Review & Clip)[]> {
   const calls = chunks(clips, PER_CALL);
   const heard = await Promise.all(calls.map((call) => listen(
-    `Each attached clip is one DJ transition at ${SETTING} For each of the ${call.length} clips, in order (clip 1 is the first file): "heard": one or two sentences on what happens and when, in seconds of the clip. "problems": only what you really hear going wrong, with its time, for example ${PROBLEMS}. "best_part": what works. "score": 1 (amateur, embarrassing) to 10 (a great DJ). Use the whole scale, and compare the clips with each other.`,
+    `Each attached clip is one DJ transition at ${settingOf(call)} For each of the ${call.length} clips, in order (clip 1 is the first file): "heard": one or two sentences on what happens and when, in seconds of the clip. "problems": only what you really hear going wrong, with its time, for example ${PROBLEMS}. "best_part": what works. "score": 1 (amateur, embarrassing) to 10 (a great DJ). Use the whole scale, and compare the clips with each other.`,
     call.map((c) => c.path), { schema: REVIEW })));
   spent(heard);
   return heard.flatMap((h, i) => (JSON.parse(h.text) as { clips: Review[] }).clips.map((r) => ({ ...calls[i][r.clip - 1], ...r })));
@@ -51,7 +54,7 @@ export async function versus(pairs: readonly Pair[]): Promise<(Pair & { winner: 
   const drawn = pairs.map((p) => ({ ...p, newFirst: Math.random() < 0.5 }));
   const calls = chunks(drawn, PAIRS_PER_CALL);
   const heard = await Promise.all(calls.map((call) => listen(
-    `The ${call.length * 2} attached clips come in pairs (files 1 and 2 are pair 1, files 3 and 4 are pair 2, and so on). Both clips of a pair are the same DJ transition between the same two songs, mixed in two ways, at ${SETTING} For each pair say which mix you'd rather hear in the room, and why, from what you hear, not from what you'd expect: "better" (first, second, or same when you can't tell), "by", "why", and each one's worst problem ("" when it has none), for example ${PROBLEMS}.`,
+    `The ${call.length * 2} attached clips come in pairs (files 1 and 2 are pair 1, files 3 and 4 are pair 2, and so on). Both clips of a pair are the same DJ transition between the same two songs, mixed in two ways, at ${settingOf(call)} For each pair say which mix you'd rather hear in the room, and why, from what you hear, not from what you'd expect: "better" (first, second, or same when you can't tell), "by", "why", and each one's worst problem ("" when it has none), for example ${PROBLEMS}.`,
     call.flatMap((p) => (p.newFirst ? [p.new, p.old] : [p.old, p.new])), { schema: VERSUS })));
   spent(heard);
   return heard.flatMap((h, i) => (JSON.parse(h.text) as { pairs: Verdict[] }).pairs.map((v) => {

@@ -147,6 +147,10 @@
       }
     }
 
+    :global(.player[data-motion='reduced']) .kept-card {
+      animation: kept-card-fade 160ms backwards;
+    }
+
     @keyframes kept-card-in {
       from {
         opacity: 0;

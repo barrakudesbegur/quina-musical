@@ -14,14 +14,20 @@
 // A composer's loop starts and ends inside the track, on its checked seam; a Repeat is cut once its ending gets quiet and
 // starts again at its first sound, over the Repeat's crossfade (plan/repeat.ts). Hold music is never a pool song, so
 // players can't mistake it for one.
+// The intros have a track each (@quina/protocol intro-music.ts, the index's `introMusic`): intro() plays the moment's own,
+// and hands one intro's track over to the next's on a downbeat (INTRO.handover). They are many, so only the one playing
+// and the next intro's stay decoded.
+import { introMusicOf, NO_INTRO_MUSIC, pickIntroTrack, type IntroMoment, type IntroMusic } from '@quina/protocol';
 import { isRecord } from './loader.ts';
 import { bufferFrames, readFrames } from '../frames.ts';
-import { HOLD, REPEAT } from '../config.ts';
-import { bakeRepeat, repeatSeam, soundBounds } from '../plan/repeat.ts';
+import { HOLD, INTRO, REPEAT } from '../config.ts';
+import { bakeRepeat, firstSoundSec, repeatSeam, soundBounds } from '../plan/repeat.ts';
 import { secureRandom } from '../rng.ts';
 import { loopGrid, type OutgoingMusic } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
 import { quietFilter } from './quiet-filter.ts';
+import { tapeStop } from './leave.ts';
+import type { Leave } from '../plan/starts.ts';
 import type { Handoff } from './interval.ts';
 
 /** Moods come from the folder: hold/ is fail music ('error'), celebration/ is victory music. `intro`: a round's intro
@@ -75,6 +81,8 @@ interface TrackLoop {
   beatsPerBar: number;
   buffer?: AudioBuffer;
   loopStartSec?: number;
+  /** Where `buffer`'s first sound is: a handover onto a downbeat starts it there (0 for a loop that starts at its loop). */
+  soundSec?: number;
 }
 
 /** One of the user's tracks; `loading` is its decode in flight. */
@@ -121,6 +129,14 @@ interface HoldVoice {
   offsetSec: number;
   bars: number | null;
   beatsPerBar: number;
+}
+
+/** The voice an intro's handover sends away (handOver): it plays on until `at`, and its echo rings after it. */
+interface LeavingVoice {
+  voice: HoldVoice;
+  at: number;
+  /** Everything of it ends now, over `fadeSec` (a stop in the middle of the handover). */
+  fade(t: number, fadeSec: number): void;
 }
 
 /** A voice Pausa took off (D128): it comes back from where it was. */
@@ -182,6 +198,11 @@ export class HoldMusic {
   /** A track the room now hears (nameWhenHeard): its mood and how the screens name it. Once as it comes in (not at a
    *  loop's repeat), and again as Pausa brings it back. */
   onTrack: ((mood: HoldMusicMood, label: HoldTrackLabel) => void) | null = null;
+  /** Which track each intro names (the prepared index's `introMusic`). */
+  introMusic: IntroMusic = NO_INTRO_MUSIC;
+  /** The track each intro got, so an intro gone back to, or whose music comes back, plays the same one. */
+  private readonly introPicks = new Map<IntroMoment, string>();
+  private leaving: LeavingVoice | null = null;
 
   private readonly failureTrack: string | null;
 
@@ -202,6 +223,7 @@ export class HoldMusic {
       // data/hold/index.json (tools/prep/hold.py) lists the analysed tracks by `name`.
       const index: unknown = await (await fetch('/data/hold/index.json', { cache: 'no-store' })).json();
       if (!isRecord(index)) throw new Error('data/hold/index.json: not an object');
+      this.introMusic = introMusicOf(index);
       const files: unknown[] = Array.isArray(index.files) ? index.files : [];
       for (const file of files) {
         const name = isRecord(file) ? file.name : undefined;
@@ -246,8 +268,10 @@ export class HoldMusic {
     } catch (error) {
       console.warn('hold music index', error);
     }
-    // Decode the tracks now, so a Hold never waits for a 7-minute file.
-    for (const track of this.tracks) this.load(track).catch((error) => console.warn('hold music', track.title, error));
+    // Decode the tracks now, so a Hold never waits for a 7-minute file. Of the intros', the night's first two: a dozen
+    // tracks at once would hold more than the rest of the show.
+    for (const track of this.tracks) if (track.mood !== 'intro') this.load(track).catch((error) => console.warn('hold music', track.title, error));
+    this.keepIntros('welcome');
   }
 
   get playing(): boolean {
@@ -292,8 +316,125 @@ export class HoldMusic {
       readFrames(full, from, loop.endSample).channels.forEach((data, c) => buffer.copyToChannel(data, c));
       loop.buffer = buffer;
       loop.loopStartSec = (loop.startSample - from) / full.sampleRate;
+      loop.soundSec = loop.withIntro
+        ? Math.min(loop.loopStartSec, firstSoundSec(bufferFrames(full), full.sampleRate, { startSec: 0, sec: full.duration }, { windowSec: REPEAT.startWindowSec, dropDb: REPEAT.startDropDb }))
+        : 0;
     }
     return track;
+  }
+
+  // ------------------------------------------------------------------------------------------ the intros
+  /** The track of an intro: the one it got before, else its own or a pick (pickIntroTrack). */
+  private introTrack(moment: IntroMoment, last: string | null): HoldTrack | null {
+    const tracks = this.tracks.filter((t) => t.mood === 'intro');
+    const name = this.introPicks.get(moment) ?? pickIntroTrack(this.introMusic, moment, tracks.map((t) => t.name), { last, random: this.random });
+    if (name === null) return null;
+    this.introPicks.set(moment, name);
+    return tracks.find((t) => t.name === name) ?? null;
+  }
+
+  /** Decoded from now on: the track of `moment` and the next intro's, which starts decoding; the others let theirs go (a
+   *  voice playing keeps its own). */
+  private keepIntros(moment: IntroMoment): void {
+    const now = this.introTrack(moment, this.heardLast('intro')?.name ?? null);
+    const next = this.introTrack(moment === 'welcome' ? 1 : moment + 1, now?.name ?? null);
+    for (const track of this.tracks) {
+      if (track.mood !== 'intro') continue;
+      if (track === now || track === next) this.load(track).catch((error) => console.warn('hold music', track.title, error));
+      else {
+        for (const loop of track.loops) loop.buffer = undefined;
+        track.loading = null;
+      }
+    }
+  }
+
+  /**
+   * The music of an intro (`moment`): its track comes in as any other's, or, over another intro's (the Welcome's giving
+   * way to round 1's, and back), on a downbeat of the one playing (handOver). An intro whose track plays already plays on.
+   */
+  async intro({ moment, ...options }: Omit<HoldMusicStart, 'mood' | 'track' | 'skipIntro'> & { moment: IntroMoment }): Promise<void> {
+    if (!this.tracks.length) await this.prepare();
+    while (this.starting) await this.starting.catch(() => {});
+    const track = this.introTrack(moment, this.heardLast('intro')?.name ?? null);
+    this.keepIntros(moment);
+    const from = this.voice;
+    if (from?.mood !== 'intro' || !track || from.track === track) return this.switchTo({ ...options, mood: 'intro', ...(track ? { track: track.name } : {}) });
+    this.starting = this.load(track)
+      .then(() => {
+        // Something else took over while it decoded: that stands.
+        if (this.voice === from) this.handOver(from, track, options.levelDb ?? INTRO.levelDb);
+      })
+      .finally(() => (this.starting = null));
+    return this.starting;
+  }
+
+  /** The intro's track the room hears at `t`: until a handover's downbeat, the one on its way out. */
+  introVoice(t: number): HoldVoice | null {
+    if (this.leaving && t < this.leaving.at) return this.leaving.voice;
+    return this.voice?.mood === 'intro' ? this.voice : null;
+  }
+
+  /** `from` gives way to `track` on its next downbeat: INTRO.handover. */
+  private handOver(from: HoldVoice, track: HoldTrack, levelDb: number): void {
+    const { ctx } = this;
+    const { leadSec, waitSec, cutSec, tailSec, feedback, tailHpfHz, fallbackBeatSec } = INTRO.handover;
+    this.endLeaving(ctx.currentTime, 0.1);
+    const soonest = Math.max(ctx.currentTime, from.startAt) + leadSec;
+    const downbeat = from.grid?.downbeatAfter(soonest) ?? null;
+    const at = downbeat !== null && downbeat <= soonest + waitSec - leadSec ? downbeat : soonest;
+    this.voice = null;
+    this.heard(from, at);
+    // Its last beat into the echo, dry off on the one, the echo thinning out as it fades.
+    const beatSec = from.grid?.beatSec ?? fallbackBeatSec;
+    const send = ctx.createGain();
+    const delay = ctx.createDelay(2);
+    const hpf = ctx.createBiquadFilter();
+    const loop = ctx.createGain();
+    const tail = ctx.createGain();
+    hpf.type = 'highpass';
+    delay.delayTime.value = beatSec;
+    loop.gain.value = feedback;
+    const sendAt = Math.max(ctx.currentTime, at - beatSec);
+    send.gain.value = 0;
+    send.gain.setValueAtTime(0, sendAt);
+    send.gain.linearRampToValueAtTime(1, sendAt + 0.01);
+    hpf.frequency.setValueAtTime(tailHpfHz.from, at);
+    hpf.frequency.exponentialRampToValueAtTime(tailHpfHz.to, at + tailSec);
+    tail.gain.setValueAtTime(1, at + tailSec * 0.3);
+    tail.gain.linearRampToValueAtTime(0, at + tailSec);
+    from.gain.connect(send).connect(delay).connect(hpf).connect(tail).connect(this.out(from.mood));
+    hpf.connect(loop).connect(delay);
+    from.gain.gain.cancelAndHoldAtTime(at); // it may still be coming in
+    from.gain.gain.linearRampToValueAtTime(0, at + cutSec);
+    from.source.stop(at + cutSec + 0.02);
+    let freed: ReturnType<typeof setTimeout>;
+    const freeAt = (end: number) => {
+      clearTimeout(freed);
+      freed = setTimeout(() => {
+        for (const filter of [from.lpf, hpf]) quietFilter(filter, ctx.currentTime);
+        for (const node of [from.source, from.lpf, from.gain, send, delay, hpf, loop, tail]) node.disconnect();
+        if (this.leaving?.voice === from) this.leaving = null;
+      }, Math.max(0, end - ctx.currentTime) * 1000 + 300);
+    };
+    this.leaving = {
+      voice: from,
+      at,
+      fade: (t, fadeSec) => {
+        for (const { gain } of [from.gain, tail]) {
+          gain.cancelAndHoldAtTime(t);
+          gain.linearRampToValueAtTime(0, t + fadeSec);
+        }
+        freeAt(t + fadeSec);
+      },
+    };
+    freeAt(at + tailSec);
+    this.play(track, { at, levelDb, fadeSec: 0.01, mood: 'intro', fromSound: true });
+  }
+
+  /** A stop in the middle of a handover takes the voice on its way out too. */
+  private endLeaving(t: number, fadeSec: number): void {
+    this.leaving?.fade(t, fadeSec);
+    this.leaving = null;
   }
 
   /**
@@ -363,6 +504,11 @@ export class HoldMusic {
     }
     if (signal?.aborted) return;
     if (this.voice) return this.setLevel(levelDb, 0.5); // started meanwhile
+    this.play(track, { at, levelDb, fadeSec, mood: asked, skipIntro });
+  }
+
+  /** Start a decoded track's loop at `at`, from its top (or its loop, `skipIntro`; or its first sound, `fromSound`). */
+  private play(track: HoldTrack, { at, levelDb, fadeSec, mood: asked, skipIntro = false, fromSound = false }: { at: number; levelDb: number; fadeSec: number; mood: HoldMusicMood; skipIntro?: boolean; fromSound?: boolean }): void {
     // Always the preferred loop when there is one (the composer's, or the whole track's Repeat); otherwise the bar loops take turns.
     const index = track.preferred ? 0 : track.next % track.loops.length;
     const loop = track.loops[index];
@@ -389,7 +535,7 @@ export class HoldMusic {
     gain.gain.linearRampToValueAtTime(trackGain * 10 ** (levelDb / 20), when + fadeSec);
     source.connect(lpf).connect(gain).connect(this.out(asked));
     // Past the intro (skipIntro): from the loop's start, where the source loops from anyway.
-    const offsetSec = skipIntro ? source.loopStart : 0;
+    const offsetSec = skipIntro ? source.loopStart : fromSound ? (loop.soundSec ?? 0) : 0;
     source.start(when, offsetSec);
     const grid = loop.bars ? loopGrid({ startAt: when, offsetSec, loopStartSec: source.loopStart, loopEndSec: source.loopEnd, bars: loop.bars, beatsPerBar: loop.beatsPerBar }) : null;
     this.voice = {
@@ -397,7 +543,7 @@ export class HoldMusic {
       startAt: when, offsetSec, bars: loop.bars, beatsPerBar: loop.beatsPerBar,
     };
     // One line per track started, so the log says which one played.
-    const intro = offsetSec > 0 ? ', past its intro' : track.fanfare ? '' : ' (its own fanfare)';
+    const intro = skipIntro && offsetSec > 0 ? ', past its intro' : track.fanfare ? '' : ' (its own fanfare)';
     console.info(`hold music: ${asked} ${this.voice.title}${intro}, in at ${when.toFixed(2)} s over ${fadeSec} s`);
     this.nameWhenHeard(this.voice);
   }
@@ -424,6 +570,7 @@ export class HoldMusic {
 
   /** Pausa (D128): the voice fades out from `at` and stops; what comes back is where it was then. Null when none plays. */
   suspend({ at = this.ctx.currentTime, fadeSec = 1.2 }: { at?: number; fadeSec?: number } = {}): SuspendedHold | null {
+    this.endLeaving(Math.max(at, this.ctx.currentTime), fadeSec);
     const voice = this.voice;
     const buffer = voice?.source.buffer;
     if (!voice || !buffer) return null;
@@ -470,6 +617,7 @@ export class HoldMusic {
   handoff(): Handoff | null {
     const voice = this.voice;
     if (!voice) return null;
+    this.endLeaving(this.ctx.currentTime, 0.3);
     this.voice = null;
     this.heard(voice, Infinity); // it plays on in the Interval
     voice.gain.disconnect();
@@ -514,8 +662,19 @@ export class HoldMusic {
     if (t > voice.startAt) this.last.set(voice.mood, voice.track);
   }
 
+  /** A quick start presses over it (audio/leave.ts): it goes at once, on a tape stop. */
+  leave(leaving: Leave): void {
+    const voice = this.voice;
+    if (!voice || leaving.at <= voice.startAt) return this.stop({ at: leaving.at, fadeSec: leaving.sec }); // not heard yet
+    this.voice = null;
+    this.heard(voice, leaving.at);
+    tapeStop(this.ctx, voice.source, voice.gain.gain, leaving);
+    this.disposeAfter(voice, leaving.at + leaving.sec);
+  }
+
   // Leave: the low-pass closes while it fades, so the next song's build comes out of it.
   stop({ at = this.ctx.currentTime, fadeSec = 1.2 }: { at?: number; fadeSec?: number } = {}): void {
+    this.endLeaving(Math.max(at, this.ctx.currentTime), fadeSec);
     const voice = this.voice;
     if (!voice) return;
     this.voice = null;
@@ -527,13 +686,18 @@ export class HoldMusic {
     voice.lpf.frequency.setValueAtTime(voice.lpf.frequency.value, t);
     voice.lpf.frequency.exponentialRampToValueAtTime(250, t + fadeSec);
     voice.source.stop(t + fadeSec + 0.05);
+    this.disposeAfter(voice, t + fadeSec);
+  }
+
+  private disposeAfter(voice: HoldVoice, at: number): void {
     setTimeout(() => {
       quietFilter(voice.lpf, this.ctx.currentTime);
       for (const node of [voice.source, voice.lpf, voice.gain]) node.disconnect();
-    }, (t - this.ctx.currentTime + fadeSec) * 1000 + 300);
+    }, (at - this.ctx.currentTime) * 1000 + 300);
   }
 
   kill(): void {
+    this.endLeaving(this.ctx.currentTime, 0.02);
     if (!this.voice) return;
     this.heard(this.voice, this.ctx.currentTime);
     try {

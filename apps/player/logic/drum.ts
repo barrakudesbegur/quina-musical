@@ -49,6 +49,8 @@ export const DRUM = Object.freeze({
   /** The last landing's tile stays drawn while it is this many tiles or fewer from the window (`drum-depart`, the
    * projector's DRUM_LOOK.reach: the phone shows fewer, so it is out of view well before). */
   departReach: 4.5,
+  /** The tiles that show to each side of the window while the drum rests (a phone's width). */
+  restReach: 2,
   /** A Suspense: the projector's coast (SUSPENSE in the engine's config), a bar taken as 2 s (the phone has no bpm). */
   coast: { spinUpSec: 3, wanderTiles: [3, 1.5] as const, wanderSec: [8, 22] as const, lastsSec: 120 },
 });
@@ -176,6 +178,13 @@ export function glideSolution(cardCount: number, position: number, velocity: num
 export function motionBlurPx(velocity: number, tilePx: number = DRUM.tilePx): number {
   const perFrame = (Math.abs(velocity) * tilePx) / 60;
   return perFrame >= DRUM.blurMinPxPerFrame ? Math.round(perFrame * DRUM.blurStrength) : 0;
+}
+
+/** The songs round `ring[index]`, itself among them, up to `reach` tiles to each side: what a drum resting there shows. */
+export function ringRound(ring: readonly number[], index: number, reach: number = DRUM.restReach): number[] {
+  if (!ring.length || index < 0) return [];
+  const steps = Array.from({ length: 2 * reach + 1 }, (_, i) => i - reach);
+  return [...new Set(steps.map((step) => ring[mod(index + step, ring.length)] as number))];
 }
 
 /** What the drum is doing: still with nothing landed, turning (a Spin or a Suspense), creeping while it waits for the

@@ -122,8 +122,23 @@
 }
 
 /* cell-playing (ANIMATIONS.md): the dashes run round clockwise, one period per loop; still under reduced motion. */
+.card-cell__run {
+  --run-w: var(--cell-ring-w);
+  --run-out: calc(var(--cell-ring-gap) + var(--cell-ring-w));
+  --run-radius: calc(var(--cell-radius) + var(--run-out));
+}
+
+.card-cell__run[data-glow] {
+  --run-glow: calc(var(--cell-ring-w) * 2.5);
+}
+
+.card-cell[data-ring-translucent] .card-cell__run svg {
+  opacity: 0.85;
+}
+
+/* The projector's cells (CellParts) are made once and restyled, on a computer: there the one rect's dashes move. */
 @media (prefers-reduced-motion: no-preference) {
-  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .card-cell[data-ring-style='running'] .card-cell__ring rect {
+  :where([data-density='console'], [data-density='projector']) .card-cell[data-ring-style='running'] .card-cell__ring rect {
     animation: card-cell-run var(--dur-cell-run, 1.6s) linear infinite;
   }
 }

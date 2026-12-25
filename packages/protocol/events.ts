@@ -51,8 +51,8 @@ export interface HoldInfo {
   sinceMs: number;
   reason: HoldReason;
   holdMusic: boolean;
-  /** PRIVATE (console and admin only): false in Aguanta (Stay, the song at full volume), true in Parlem (ducked).
-   * Absent from an older engine: ducked. */
+  /** PRIVATE (never on a phone): false in Aguanta (Stay, the song at full volume), true in Parlem (ducked).
+   * Absent from an older engine: ducked. A projector page gets it too: its picture rests under the presenters' voices. */
   ducked?: boolean;
 }
 
@@ -65,8 +65,8 @@ export interface HoldInfo {
  * hook). From the outgoing song's exit on, it is already the incoming song's, with `downbeatAtMs` = the landing
  * (`landAtMs`), and only after that Spin's `transition.scheduled`. The engine sends a new one when the grid moves (a
  * landing, a Repeat's seam, a Pausa resume, a cancelled Spin) or drifts from this one by more than a few tens of ms;
- * otherwise it stays the same object value. null when no song is heard: Hold music, scene music (the Interval, the
- * breaks, Pausa, the intro, the Celebration), a Check's reveals, or a song with no beat grid.
+ * otherwise it stays the same object value. An intro's and a Celebration's music have theirs too. null when no song is
+ * heard: Hold music, the Interval, the breaks, Pausa, a Check's reveals, or a song with no beat grid.
  */
 export interface BeatInfo {
   /** Beats per minute as heard: the song's local tempo × its playback rate. */
@@ -76,7 +76,13 @@ export interface BeatInfo {
   /** A bar's first beat, epoch ms on the show clock. Normally a recent downbeat (in the past) on the grid playing now;
    * ahead of now only for a Spin's landing (= its `landAtMs`): nothing moves before it. */
   downbeatAtMs: number;
+  /** Which bar of its phrase of PHRASE_BARS that downbeat starts: 0 the phrase's first. Phrases count from the hook the
+   * song landed on, an intro's from its loop's start. Absent when not known (an older engine, a Celebration's song). */
+  phraseBar?: number;
 }
+
+/** The bars of a phrase (`BeatInfo.phraseBar`): the engine lands on their starts too. */
+export const PHRASE_BARS = 4;
 
 export interface CurrentSong extends SongRef {
   hookId: string;
@@ -146,6 +152,12 @@ export interface GameSettings {
    * music comes back; the consoles' alert still shows. Default true. Optional in the type only: an older journal lacks it.
    */
   safetyNet?: boolean;
+  /**
+   * «Barreja a cada quina»: every round's Shuffle has its show on the projector. Off: only the night's first; the others
+   * draw their Queue the same and the drum is simply there. It counts from the next Shuffle. Default true. Optional in
+   * the type only: an older journal lacks it, and absent means true.
+   */
+  shuffleEveryRound?: boolean;
   /** The sounds the engine plays by itself, each on or off (D237, AUTO_SOUNDS; `setAutoSound`), every key. A journal
    * from before D237 lacks it (JournalSettings; autoSoundsOf reads its old switches). */
   autoSounds: AutoSounds;
@@ -702,8 +714,12 @@ export interface IntroInfo {
   /** It came out of a Break: Enrere (`back`) goes back to that Break as it was, its music set and its end (F56; the
    * scene rules' `introAfterBreak`). Optional in the type only: the engine always sends it; absent means false. */
   afterBreak?: boolean;
-  /** Enrere can return to the opening screen before the first Shuffle. */
+  /** The night's first intro: Enrere goes back a step before the first Shuffle, from its prizes to the Welcome and from
+   * the Welcome to the doors. */
   afterDoors?: boolean;
+  /** The night's first intro is at its Welcome: the presenters introduce themselves and explain the game. The screens name
+   * no round yet and its prizes stay locked; `roundIntro` goes on to them. Absent at every other intro. */
+  welcome?: true;
 }
 
 /** The whole show as the engine sees it. Sent after every change and in answer to `getState`. */
@@ -725,6 +741,12 @@ export interface ShowState {
    * music plays. Not journaled. Optional in the type only: the engine always sends it.
    */
   holdMusicTrack?: HoldTrackInfo | null;
+  /**
+   * The intro's track (the Welcome's, a round's) by its name and cover once the room hears it, from the intro through its
+   * Shuffle until the first Spin takes over. Null otherwise, in Pausa, and for a file with no title. Not journaled.
+   * Optional in the type only: the engine always sends it.
+   */
+  introTrack?: HoldTrackInfo | null;
   /**
    * A Celebration's music that plays with no Celebration on and no song (CelebrationMusicPlaying): the victory track or
    * the Winning song (played on, its Repeat) after a cancelled Spin, for example, which `celebration` no longer names. Null otherwise, and

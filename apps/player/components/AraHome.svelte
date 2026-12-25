@@ -18,7 +18,7 @@
   // - Reduced motion and Data Saver: nothing follows the finger; the view changes by a crossfade (a view transition).
   // - `mark-bob`: the cards' marks (`data-bob`) bob on the beat of the song heard now. The home sets the swing as CSS
   //   (`data-beat`, `--beat-period`, `--beat-delay`) from the phone's pulse (`app.pulse`, device/pulse.svelte.ts):
-  //   written once per song, and about ten times a second only while it glides to the next song's beat (a transition)
+  //   written once per song, and a few times a second only while it glides to the next song's beat (a transition)
   //   or to the idle pulse (no beat); each bob's start time is pinned as it starts, so marks that come later swing in
   //   step, and only the marks on screen bob (device/bob.ts). Scope the swing to the Cartrons view and each cluster
   //   of song marks. Setting the variables above the reel would restyle every cover on every pulse adjustment.
@@ -48,10 +48,14 @@
     type SwipeFrame,
     type SwipePlan,
   } from '../logic/home-swipe.ts';
+  import { PLAYER_CONFIG } from '../config.ts';
   import { ARA_VIEWS, type AraView } from '../logic/tabs.ts';
   import { homeEmpty } from '../logic/empty-cards.ts';
-  import { bobOn, pulseStyle, songMarksBob } from '../logic/beat.ts';
+  import { bobOn, heardBeat, pulseStyle, songMarksBob } from '../logic/beat.ts';
+  import { barLoop, danceCue, movesLoop } from '../logic/dance.ts';
+  import { heatLevel } from '../../../packages/ui/motion/garland.ts';
   import { BobWatcher } from '../device/bob.ts';
+  import { Dancer, MarkMoves } from '../device/dance.svelte.ts';
   import CardsList from './CardsList.svelte';
   import CheckStrip from './CheckStrip.svelte';
   import EmptyCards from './EmptyCards.svelte';
@@ -118,8 +122,8 @@
   );
 
   // `mark-bob`: the swing as CSS, from the phone's pulse (it changes only when the pulse is retimed).
-  const bobbing = $derived(app.pulse.bob !== null && bobOn({ scene: app.scene, paused: app.paused, offline: app.offline }));
-  const bobCss = $derived(app.pulse.bob ? pulseStyle(app.pulse.bob) : null);
+  const bobbing = $derived(app.atmosphere && app.pulse.bob !== null && bobOn({ scene: app.scene, paused: app.paused, offline: app.offline }));
+  const bobCss = $derived(app.atmosphere && app.pulse.bob ? pulseStyle(app.pulse.bob) : null);
   const songBeatStyle = $derived(
     songMarksBob({ yourSong: app.yourSong, feedOnline: app.connection.online, state: app.state, beat: app.beat }) ? bobCss : null,
   );
@@ -237,6 +241,7 @@
     const sc = box();
     const onScroll = () => {
       if (following) return;
+      dancer.scrolled();
       syncBacking(sc.scrollTop);
       if (app.toast || (shown === 'cartrons' && holders.length)) scheduleHint();
     };
@@ -542,6 +547,47 @@
   // vertical position. Slide the track alone on the compositor and let the switch use
   // its own thumb animation. With no saved cards the shared actions never move.
   let glide = $state<Animation | null>(null);
+
+  // The dances to the song playing now (`card-hop`, `cell-beat`, `win-shout`), on Cartrons while it is still: what is
+  // heard and, on the same pulse, the bar's own loop for its first beat (logic/dance.ts). It stays below `root` and
+  // `glide`: its first look at them comes as the home mounts, and one not declared yet leaves the whole home blank.
+  const beatClock = () => untrack(() => ({ offsetMs: app.cloudNow - app.localNow, localNowMs: Date.now(), timelineNowMs: performance.now() }));
+  const cue = $derived.by(() =>
+    songBeatStyle && bobbing && shown === 'cartrons' && !following && glide === null && app.pulse.bob && app.beat && app.latest
+      ? danceCue(app.latest, app.beat, beatClock(), app.pulse.bob)
+      : null,
+  );
+  /** Kept as a song goes, for the pieces that settle. */
+  let lastBar: { period: string; delay: string } | null = null;
+  const barCss = $derived.by(() => (cue && app.beat ? (lastBar = pulseStyle(barLoop(cue.loop, app.beat, beatClock()))) : lastBar));
+  const dancer = new Dancer(() => root);
+  // Before the page changes: the pieces settle from where they are, whatever stops them.
+  $effect.pre(() => dancer.follow(cue));
+  $effect(() => () => dancer.stop());
+  // A tile opened, or closed again: its card starts on a beat once it is open, the tiles once it is back.
+  let openedCard: number | null = null;
+  $effect(() => {
+    const id = homeUi.openCard;
+    if (id === openedCard) return;
+    openedCard = id;
+    dancer.again(id === null ? 0 : PLAYER_CONFIG.tileOpenMs);
+  });
+
+  // `marks-dance`: in a hot round, while a song that isn't the player's is heard (theirs has its own dance: one thing at a
+  // time), the marks change move every bar.
+  const moves = new MarkMoves();
+  const movesWanted = $derived.by(() => {
+    const level = heatLevel(app.heat ?? 0);
+    const beat = heardBeat({ feedOnline: app.connection.online, state: app.state, beat: app.beat })?.beat;
+    const spin = app.state?.spin;
+    if (!bobbing || app.heatCalm || (level !== 'hot' && level !== 'fire') || app.yourSong || !app.pulse.bob || !beat || !app.latest) return null;
+    if (spin && spin.startAtMs > app.latest.atMs && app.cloudNow >= spin.startAtMs) return null;
+    return movesLoop(app.pulse.bob, beat, app.latest, beatClock());
+  });
+  $effect(() => moves.follow(movesWanted));
+  $effect(() => () => moves.stop());
+  const movesCss = $derived(moves.loop ? pulseStyle(moves.loop) : null);
+
   function glidingTap(to: AraView): void {
     if (!track) return;
     if (!shared) {
@@ -738,6 +784,8 @@
         {@const active = view === shown}
         {@const fade = following ? plan?.fade?.panels[view] : null}
         {@const moving = bobbing && (active || following || glide !== null)}
+        <!-- The pulse goes only where it shows: each write of it restyles the whole view. -->
+        {@const swinging = view === 'cartrons' && moving}
         <div
           class="ara__view"
           role="tabpanel"
@@ -747,9 +795,15 @@
           data-fade={fade != null || undefined}
           style:--ara-fade={fade != null ? `${fade}px` : undefined}
           inert={!active}
-          data-beat={view === 'cartrons' && moving ? '' : undefined}
-          style:--beat-period={view === 'cartrons' ? bobCss?.period : undefined}
-          style:--beat-delay={view === 'cartrons' ? bobCss?.delay : undefined}
+          data-beat={swinging ? '' : undefined}
+          data-dancing={view === 'cartrons' && dancer.on ? '' : undefined}
+          data-moves={swinging && movesCss ? '' : undefined}
+          style:--beat-period={swinging ? bobCss?.period : undefined}
+          style:--beat-delay={swinging ? bobCss?.delay : undefined}
+          style:--bar-period={swinging ? barCss?.period : undefined}
+          style:--bar-delay={swinging ? barCss?.delay : undefined}
+          style:--moves-period={swinging ? movesCss?.period : undefined}
+          style:--moves-delay={swinging ? movesCss?.delay : undefined}
         >
           {#if view === 'cartrons'}
             <CardsList {app} {active}>

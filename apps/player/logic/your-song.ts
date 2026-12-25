@@ -3,6 +3,7 @@
 // count, and never in the Desgraciat round, where that landing sits the card down instead (`card-fall`). Pure.
 import type { RoundKind, ShowScene } from '@quina/protocol';
 import type { PublicLanding, PublicSpin } from '../feed/public.ts';
+import type { MotionChoice } from './motion.ts';
 
 export interface YourSong {
   /** One per landing ("round:position"): a new key plays the look again, even for two of your songs in a row. */
@@ -37,9 +38,9 @@ export function yourSongOf({ scene, paused, offline, round, latest, spin, songs,
   return { key: `${round.number}:${latest.position}`, songId: latest.songId, atMs: latest.atMs };
 }
 
-/** The look's entry: the flash for a landing seen live, else a quiet fade; reduced motion has neither. */
-export function yourSongEntry(song: Pick<YourSong, 'atMs'>, nowMs: number, reduced: boolean): 'flash' | 'quiet' | 'still' {
-  if (reduced) return 'still';
+/** The look's entry: the flash for a landing seen live, else a quiet fade; always quiet with few animations, and still with none. */
+export function yourSongEntry(song: Pick<YourSong, 'atMs'>, nowMs: number, motion: MotionChoice): 'flash' | 'quiet' | 'still' {
+  if (motion !== 'all') return motion === 'few' ? 'quiet' : 'still';
   return nowMs - song.atMs < YOUR_SONG_LIVE_MS ? 'flash' : 'quiet';
 }
 

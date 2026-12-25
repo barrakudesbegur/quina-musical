@@ -7,7 +7,7 @@ import { SYNTHS } from '../audio/synth/fx.ts';
 import type { DecoyEvent } from '../plan/recipes.ts';
 import type { EffectOf, ShowPlan } from '../show/show.ts';
 import { ENGINE, HOLD, SUSPENSE } from '../config.ts';
-import { addTask, stopSets, type EngineCore } from './core.ts';
+import { addTask, allSets, stopSets, type EngineCore } from './core.ts';
 
 export function startTransition(core: EngineCore, { plan, fromHoldMusic, drum: wheel }: EffectOf<'startTransition'>): void {
   const { rt, graph } = core;
@@ -29,7 +29,11 @@ export function startTransition(core: EngineCore, { plan, fromHoldMusic, drum: w
   if (!plan.a && !wheel.brake && rt.current) rt.current.fadeOut(0.8); // ran out: whatever is left goes under the build
   applyPlan(plan, { graph, decks: { A: outgoing, B: deck }, decoy: (event) => playDecoy(core, event) });
   if (outgoing && plan.a) outgoing.stop(plan.a.stopAt);
-  if (fromHoldMusic) {
+  if (fromHoldMusic && plan.leave) {
+    core.holdMusic.leave(plan.leave);
+    core.winningLoop.leave(plan.leave);
+    for (const set of allSets(core)) set.leave(plan.leave);
+  } else if (fromHoldMusic) {
     core.holdMusic.stop({ at: plan.spinStart + 0.2, fadeSec: 1.6 });
     core.winningLoop.stop({ at: plan.spinStart + 0.2, fadeSec: 1.6 });
     stopSets(core, { at: plan.spinStart + 0.2, fadeSec: 1.6 });

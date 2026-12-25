@@ -280,6 +280,17 @@ test("the Game plan: it must pass the protocol's check, and every round's card t
   assert.equal(c.planCheck(v2, printed).status, 'pass');
 });
 
+test("the intros' own tracks: one this laptop doesn't have warns and says which intro", () => {
+  const index = { files: [], introMusic: { welcome: 'a', rounds: { 1: 'b', 12: 'c' } } };
+  assert.equal(c.introMusicCheck(index, () => true)?.status, 'pass');
+  const missing = c.introMusicCheck(index, (name) => name === 'b', CA);
+  assert.equal(missing?.status, 'warn');
+  assert.match(missing?.detail ?? '', /benvinguda \(a\), ronda 12 \(c\)/);
+  assert.match(c.introMusicCheck(index, (name) => name === 'b')?.detail ?? '', /the Welcome \(a\), round 12 \(c\)/);
+  for (const none of [{ files: [] }, { introMusic: { rounds: {} } }]) assert.equal(c.introMusicCheck(none, () => false)?.status, 'warn', 'files from before the intros had their own');
+  assert.equal(c.introMusicCheck(null, () => false), null);
+});
+
 test('songs, sounds and media files', () => {
   const songs = new Set([1, 2, 3]);
   assert.equal(c.songsCheck(songs, songs, [], []).status, 'pass');

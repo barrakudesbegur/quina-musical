@@ -6,6 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCards } from '../../../../../packages/ui/data/catalog.ts';
+import { coverSheet, coverSquare } from '../../../../../packages/ui/data/cover-source.ts';
+import { readCoverIndex } from '../../../../../packages/ui/data/cover-index.ts';
 import { nightImages, trickle, TRICKLE, type NightImageList, type TricklePort } from '../../../../player/logic/precache.ts';
 import { isNightMedia, isOldCache, MEDIA_CACHE, routeOf } from '../../../../player/sw/routing.ts';
 
@@ -134,4 +136,41 @@ test('the worker answers only the night images from its media cache: content-key
 test('the media cache outlives a new build', () => {
   assert.equal(isOldCache(MEDIA_CACHE, 'quina-player-abc'), false);
   assert.equal(isOldCache('quina-player-old', 'quina-player-abc'), true);
+});
+
+// ---- the covers' sheet (24 Dec 2026): every cover tiny in one image ----------------------------------------------------
+const SHEET_KEY = 'abcdefabcdef';
+const INDEX = JSON.stringify({ base: '/assets/covers/', keys: { '1': keyOf(1), '2': 'broken', '10': keyOf(10), '3': keyOf(3) }, sheet: { key: SHEET_KEY, cols: 2, px: 40 } });
+
+test("the covers' sheet comes first, in the browser's format, and the worker keeps it", () => {
+  const keyed = readCoverIndex(INDEX);
+  assert.ok(keyed);
+  const files = { jpg: `/assets/covers/sheet.${SHEET_KEY}.jpg`, jxl: `/assets/covers/sheet.${SHEET_KEY}.jxl` };
+  assert.deepEqual(coverSheet({ base: '/covers/', jxl: true, keyed }), files);
+  const of = (jxl: boolean) => nightImages({ catalog: CATALOG, plan: null, ownCards: [], roundSongs: [], covers: { base: '/covers/', jxl: true, keyed }, jxl }).own;
+  assert.deepEqual([of(true), of(false)], [[files.jxl], [files.jpg]]);
+  for (const file of Object.values(files)) assert.equal(isNightMedia(file), true);
+  assert.equal(isNightMedia('/assets/covers/sheet.jpg'), false);
+});
+
+test("a song's square: its place by id among the index's songs, inside its outermost pixel, whatever the box's size", () => {
+  const keyed = readCoverIndex(INDEX);
+  const source = { base: '/covers/', jxl: false, keyed };
+  /** Where the square's first shown pixel and the box's side land, in the sheet's px, worked out as CSS does. */
+  const shownAt = (id: number, box = 120) => {
+    const [, x, y, w, h] = /^url\("[^"]+"\) ([\d.]+)% ([\d.]+)% \/ ([\d.]+)% ([\d.]+)% no-repeat$/.exec(coverSquare(id, source) ?? '') ?? [];
+    const [width, height] = [(Number(w) / 100) * box, (Number(h) / 100) * box];
+    const scale = width / 80; // two covers of 40 px
+    return [(-(box - width) * Number(x)) / 100 / scale, (-(box - height) * Number(y)) / 100 / scale, box / scale].map((n) => Math.round(n * 100) / 100);
+  };
+  // Songs 1, 2, 3, 10: a cover with a broken key still has its square's place.
+  assert.deepEqual(shownAt(1), [1, 1, 38]);
+  assert.deepEqual(shownAt(2), [41, 1, 38]);
+  assert.deepEqual(shownAt(3, 62), [1, 41, 38]);
+  assert.deepEqual(shownAt(10), [41, 41, 38]);
+  assert.equal(coverSquare(4, source), null, 'a song without a cover');
+  assert.match(coverSquare(1, { ...source, jxl: true, typedSets: false }) ?? '', /^url\("[^"]+\.jpg"\) /, 'a browser that drops a typed image-set gets the JPEG');
+  assert.match(coverSquare(1, { ...source, jxl: true }) ?? '', /^image-set\(url\("[^"]+\.jxl"\) type\("image\/jxl"\), url\("[^"]+\.jpg"\) type\("image\/jpeg"\)\) /);
+  for (const none of [{ base: '/covers/', jxl: false }, KEYED]) assert.equal(coverSquare(1, none), null, 'no sheet: the relay, or an older page');
+  assert.equal(readCoverIndex(INDEX.replace(SHEET_KEY, 'x'))?.sheet, null);
 });

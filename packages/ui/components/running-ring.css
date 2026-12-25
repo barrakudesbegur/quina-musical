@@ -1,0 +1,69 @@
+/*
+ * RunningRing.svelte: the dashes round the song playing now. Where it is used says how it is drawn:
+ *
+ *   --run-w       the dashes' width                 --run-out    from the box's edge to the ring's outer edge
+ *   --run-radius  the ring's outer corner radius    --run-glow   its glow's blur (`data-glow`)
+ */
+
+@layer components {
+.running-ring {
+  --run-w: 4px;
+  --run-out: var(--run-w);
+  --run-radius: 12px;
+  --run-glow: 0px;
+  --run-color: var(--palette-solid, var(--color-orange));
+  /* Room round the ring for its glow, so nothing of one place shows beside the next. */
+  --run-pad: calc(var(--run-glow) * 2 + 1px);
+  /* From one place to the next: whole pixels of every phone's screen (8 px is 21 of them at 2.625), so none blurs. */
+  --run-pitch: round(up, 100cqi, 8px);
+  position: absolute;
+  z-index: 1;
+  inset: calc(-1 * (var(--run-out) + var(--run-pad)));
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.running-ring__strip {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--run-pitch) * 24);
+  will-change: transform;
+}
+
+/* A glow and a see-through go on the drawing, inside what moves: painted once, never again as it steps. */
+.running-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.running-ring[data-glow] svg {
+  filter: drop-shadow(0 0 var(--run-glow) color-mix(in oklab, var(--run-color) 75%, transparent));
+}
+
+.running-ring rect {
+  x: calc(var(--run-pitch) * var(--i) + var(--run-pad) + var(--run-w) / 2);
+  y: calc(var(--run-pad) + var(--run-w) / 2);
+  width: calc(100cqi - 2 * var(--run-pad) - var(--run-w));
+  height: calc(100cqb - 2 * var(--run-pad) - var(--run-w));
+  rx: calc(var(--run-radius) - var(--run-w) / 2);
+  fill: none;
+  stroke: var(--run-color);
+  stroke-width: var(--run-w);
+  stroke-dasharray: 6 4;
+  stroke-dashoffset: calc(var(--i) * -10 / 24);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-density='console'], [data-density='projector'], [data-motion='full']) .running-ring__strip {
+    animation: running-ring var(--dur-cell-run, 1.6s) steps(24) infinite;
+  }
+}
+
+@keyframes running-ring {
+  to {
+    transform: translateX(calc(var(--run-pitch) * -24));
+  }
+}
+}

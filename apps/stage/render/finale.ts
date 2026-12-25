@@ -14,11 +14,14 @@ import '../../../packages/ui/components/particles.css';
 import { STAGE_TEXT } from '../strings.ts';
 import { h, playAnim, setData, setHidden, setVar } from './dom.ts';
 import type { SceneEnv } from './scene.ts';
+import { lineDance, type DancerPose } from '../model/moves.ts';
+import { smooth, type MusicSteps } from '../model/music-steps.ts';
 
 /** One finalist's spot: cone, gold rays (a winner's), pool, the nino (in a hop wrapper), the plate and its ✗. */
 class NinoSlot {
   readonly root: HTMLElement;
   readonly body: HTMLElement;
+  private readonly hop: HTMLElement;
   private readonly img: HTMLImageElement;
   private readonly plate: HTMLElement;
   private src = '';
@@ -26,11 +29,12 @@ class NinoSlot {
   constructor(number: number) {
     this.img = h('img', { class: 'finale__nino', attrs: { alt: '', decoding: 'async', draggable: 'false' } });
     this.plate = h('p', 'finale__plate', STAGE_TEXT.finalist(number));
+    this.hop = h('div', 'finale__hop', this.img);
     this.body = h(
       'div',
       'finale__body',
       h('div', 'finale__pool'),
-      h('div', 'finale__hop', this.img),
+      this.hop,
       h('div', 'finale__label', this.plate, h('span', { class: 'finale__cross', attrs: { 'aria-hidden': 'true' } })),
     );
     this.root = h('li', { class: 'finale__slot', data: { number: String(number), fate: 'up' } }, h('div', { class: 'ds-rays finale__rays', data: { color: 'gold' } }), h('div', 'finale__cone'), this.body);
@@ -41,6 +45,21 @@ class NinoSlot {
     setVar(this.root, '--i', String(index));
     setVar(this.root, '--hue', `${nino.hue}deg`);
     setData(this.root, 'pose', nino.pose);
+  }
+
+  /** `line-dance`: a step to the side, a jump, the landing (null: at rest). Its own properties, so the pops and hops of
+   * the finale's moments (`transform`) go on over it. */
+  dance(pose: DancerPose | null, gain: number): void {
+    const { style } = this.hop;
+    const up = this.root.dataset.fate === 'up';
+    if (!pose || !up || gain <= 0) {
+      if (style.rotate) style.rotate = style.translate = style.scale = '';
+      return;
+    }
+    const { lean, sway, up: high, squash } = STAGE.finale.dance;
+    style.rotate = `${(pose.lean * lean * gain).toFixed(2)}deg`;
+    style.translate = `${(pose.lean * sway * gain).toFixed(2)}px ${(-pose.up * high * gain).toFixed(2)}px`;
+    style.scale = `${(1 + squash.wide * pose.squash * gain).toFixed(3)} ${(1 + (squash.tall * pose.up - squash.short * pose.squash) * gain).toFixed(3)}`;
   }
 
   /** The fate on screen now; the winner wears the party nino. */
@@ -62,6 +81,10 @@ export class FinaleStage {
   private readonly slots = new Map<number, NinoSlot>();
   private view: FinaleView | null = null;
   private stopConfetti: (() => void) | null = null;
+  /** The line's dance: how much of it, 0..1, and the music it is on. */
+  private dancing = 0;
+  private music: MusicSteps | null = null;
+  private tickedAtMs = 0;
   private safeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(env: SceneEnv) {
@@ -121,9 +144,26 @@ export class FinaleStage {
     else setTimeout(remove, 600);
   }
 
-  /** The fates follow the clock: a fall or a win shows from its landing time. */
-  tick(nowMs: number): void {
-    for (const nino of this.view?.ninos ?? []) this.slots.get(nino.number)?.show(fateAt(nino, nowMs), nino.pose);
+  /** The fates follow the clock: a fall or a win shows from its landing time. Those standing dance in line while the song
+   * that landed at `songAtMs` plays (null: the drum turns). */
+  tick(nowMs: number, songAtMs: number | null): void {
+    if (!this.view) return;
+    const elapsed = Math.min(100, Math.max(0, nowMs - this.tickedAtMs));
+    this.tickedAtMs = nowMs;
+    const music = this.env.music(nowMs);
+    const { ninos, savedAtMs } = this.view;
+    // «Salvats!» and the one left standing have their own party.
+    const over = savedAtMs !== null || ninos.some((n) => fateAt(n, nowMs) === 'win');
+    const dances = music !== null && songAtMs !== null && !over && nowMs - songAtMs >= STAGE.finale.dance.afterMs;
+    if (music) this.music = music;
+    this.dancing = Math.min(1, Math.max(0, this.dancing + ((dances ? 1 : -1) * elapsed) / STAGE.finale.dance.easeMs));
+    const pose = this.dancing > 0 && this.music ? lineDance(this.music.at, this.music.perBar) : null;
+    const gain = smooth(this.dancing) * (this.music?.gain ?? 0);
+    for (const nino of ninos) {
+      const slot = this.slots.get(nino.number);
+      slot?.show(fateAt(nino, nowMs), nino.pose);
+      slot?.dance(pose, gain);
+    }
   }
 
   onAnim(detail: AnimDetail): void {

@@ -4,17 +4,20 @@ import '../../packages/ui/tokens.css';
 import '../../packages/ui/base.css';
 import './player.css';
 import './home.css';
+import './dance.css';
+import './calm.css';
 import { mount } from 'svelte';
 import { loadCatalog } from '../../packages/ui/data/catalog.ts';
 import App from './App.svelte';
 import { SongPush } from './device/song-push.svelte.ts';
 import { keepNightImages, showsJxl } from './device/precache.ts';
 import { playerCovers } from './device/covers.ts';
+import { coverKept } from './device/covers-here.svelte.ts';
 import { roundSongs } from './logic/drum.ts';
 import { nightImages, type NightImageList } from './logic/precache.ts';
 import { PlayerApp } from './model.svelte.ts';
 import { PLAYER_CONFIG } from './config.ts';
-import { watchReducedMotion } from './device/screen.ts';
+import { watchMotionAsk } from './device/screen.ts';
 import { Sounds } from './device/sounds.ts';
 import { PLAYER_TOUCH } from './device/touch-rules.ts';
 import { wireTouchSounds } from '../../packages/ui/sounds/delegate.ts';
@@ -23,6 +26,7 @@ import { CloudFeed, defaultFeedBase } from './feed/cloud-feed.ts';
 import { chooseFeed, type FeedChoice, type PlayerFeed } from './feed/feed.ts';
 import { CARD_PRICES_PATH, DEFAULT_SIDE } from '@quina/protocol';
 import { DEFAULT_CLEANUP, browserCleanupEnv, cleanupLegacy } from './logic/cleanup.ts';
+import { watchPace } from './device/pace.ts';
 import { watchUpdates } from './device/updates.ts';
 import { saveAfterUpdate, takeAfterUpdate, type AfterUpdate } from './logic/update-restore.ts';
 import type { UpdateWatch } from '../../packages/ui/client/update-watch.ts';
@@ -129,7 +133,7 @@ async function precacheWhenIdle(app: PlayerApp): Promise<void> {
     }
     return made.list;
   };
-  await keepNightImages({ wanted, all: () => (app.plan ? wanted() : null) });
+  await keepNightImages({ wanted, all: () => (app.plan ? wanted() : null), onKept: coverKept });
 }
 
 /**
@@ -220,14 +224,17 @@ async function main(): Promise<void> {
   // `mark-bob`'s beat before the feed sends one (ANIMATIONS.md): development and demos only.
   if ((import.meta.env.DEV || choice.kind === 'demo') && hints.bpm) app.demoBpm = hints.bpm;
 
-  const motion = watchReducedMotion((reduced) => app.setReducedMotion(reduced));
-  app.setReducedMotion(motion.reduced);
+  app.motionAsk = watchMotionAsk((ask) => (app.motionAsk = ask)).ask;
   const target = document.getElementById('app');
   if (!target) throw new Error('player: #app is missing');
   target.replaceChildren();
   mount(App, { target, props: { app } });
   app.start();
   themeColor();
+  // A phone that can't keep up, or is saving its battery, goes down to «Poques» by itself (logic/pace.ts).
+  if (choice.kind !== 'demo' || hints.pace) {
+    watchPace({ wanted: () => app.motionInUse.why === 'default', calm: () => app.settledFor(2500), onSlow: () => app.stepMotionDown() });
+  }
   // The touch sounds' file, once the first screen is up (it decodes at the first tap).
   whenIdle(() => sounds.prefetch());
   // Last year's service worker, caches and keys: once per edition, never in a demo.

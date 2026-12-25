@@ -116,6 +116,7 @@ export function stopAll(core: EngineCore, fadeSec: number): void {
   core.winningLoop.stop({ fadeSec });
   core.throwPlayer.stop(now, fadeSec);
   core.drumRoll.stopNow();
+  core.shuffleSound.stop(fadeSec);
   if (core.paused?.deck) decks.push(core.paused.deck);
   core.paused = null;
   // The music beds fade out with the master now, not killed when it's down: what starts right after (a round's intro

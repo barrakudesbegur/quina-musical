@@ -1,0 +1,29 @@
+/* Ajustos › «Animacions» at «Poques» (`data-atmosphere='off'`; also at «Cap», where nothing moves anyway): the loops that
+   are only atmosphere stop, and each piece stands in its reduced-motion look. The one list of them. What tells something
+   stays out of it: whatever moves once, the loops that say the phone is working or waiting for the player, and the
+   garland (ANIMATIONS.md › Principles 8). apps/show/tests/ui/player/motion.test.ts knows every loop on the phone's page
+   and fails on one that is in neither list. `!important`: it stops them whatever sheet, layer or state starts them. */
+@layer app {
+.player[data-atmosphere='off']
+  :is(
+    /* on the beat: the marks, the cards, the corners' stickers */
+    [data-bob],
+    .corner-button__sticker,
+    [data-dance],
+    .card-tile__word,
+    /* your song: the gold stays, its beams stand */
+    .your-song__beam,
+    /* the song's dashed rings, and an order's */
+    .running-ring__strip,
+    .number-disc__ring circle,
+    /* the rest */
+    .home-hint__button .icon-button__leading,
+    .break__ring[data-now] .ring__value,
+    .nino[data-motion],
+    .order-pill-beams
+  ),
+.player[data-atmosphere='off'] .ds-pattern::before,
+.player[data-atmosphere='off'] .card-cell__art::after {
+  animation: none !important;
+}
+}

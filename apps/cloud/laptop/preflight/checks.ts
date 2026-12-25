@@ -2,8 +2,8 @@
 // on its own. FAIL is anything that would hurt the show; WARN is worth a look. Details are plain language for
 // whoever sets the laptop up: words.ts's, English for the command line by default, Catalan for the Mac app (`w`).
 import {
-  DEFAULT_CARD_TYPE, DEFAULT_SIDE, cardTypeSides, checkGamePlan, defaultCardType, isCardTypeId, isPoolId, roundCardPrice, sideWarnings,
-  type CardTypePrice, type CardTypeSides, type RemoteStatus, type ShowState,
+  DEFAULT_CARD_TYPE, DEFAULT_SIDE, cardTypeSides, checkGamePlan, defaultCardType, introMusicOf, isCardTypeId, isPoolId, roundCardPrice, sideWarnings,
+  type CardTypePrice, type CardTypeSides, type IntroMoment, type RemoteStatus, type ShowState,
 } from '@quina/protocol';
 import path from 'node:path';
 import { readPrintedCardTypes, UNKNOWN_CARD_TYPE_COLOR } from '../../../../packages/ui/data/card-types.ts';
@@ -202,6 +202,21 @@ export function soundsCheck(missingSounds: readonly string[], holdCount: number,
       ? check('Repertoire', 'Hold music', 'fail', holdCount === 0 ? w.holdNone : w.holdMissing(missingHold))
       : check('Repertoire', 'Hold music', 'pass', w.holdPass(holdCount)),
   ];
+}
+
+/**
+ * The intros' own tracks (data/repertoires/<edition>/intro-music.json, in the prepared index as `introMusic`): one that names
+ * a track this laptop doesn't have warns, and says which, since that intro plays another. An index that names none (this
+ * laptop's files are from before the intros had their own) warns too. Null without an index.
+ */
+export function introMusicCheck(index: unknown, hasFile: (name: string) => boolean, w: Words = EN): Check | null {
+  if (!index) return null;
+  const music = introMusicOf(index);
+  const named: [IntroMoment, string][] = [...(music.welcome ? [['welcome', music.welcome] as [IntroMoment, string]] : []), ...Object.entries(music.rounds).map(([round, name]): [IntroMoment, string] => [Number(round), name])];
+  if (!named.length) return check('Repertoire', 'Intro music', 'warn', w.introMusicNone);
+  const missing = named.filter(([, name]) => !hasFile(name));
+  if (missing.length) return check('Repertoire', 'Intro music', 'warn', w.introMusicMissing(missing));
+  return check('Repertoire', 'Intro music', 'pass', w.introMusicPass(named.length));
 }
 
 /**

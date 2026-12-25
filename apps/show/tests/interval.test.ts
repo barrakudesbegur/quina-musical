@@ -1006,7 +1006,7 @@ test("F56: Enrere at a round's intro out of a Break goes back to that Break as i
   assert.deepEqual(rejected(h.send('back')), ['nothingToUndo']);
 });
 
-test('before the first Shuffle, Back returns to the doors with the same game and music set, including after a restart', () => {
+test("before the first Shuffle, Back returns to the Welcome, then to the doors with the same game and music set, including after a restart", () => {
   const h = setup({ seed: 4, settings: { autoAdvance: false }, shuffled: false });
   h.send('unlock');
   h.send('roundIntro');
@@ -1016,6 +1016,8 @@ test('before the first Shuffle, Back returns to the doors with the same game and
   resumed.send('unlock');
   for (const run of [h, resumed]) {
     assert.equal(sceneAllows('back', run.show.sceneContext()), true);
+    assert.deepEqual(rejected(run.send('back')), []);
+    assert.equal(run.show.snapshot().intro?.welcome, true);
     const back = run.send('back');
     assert.deepEqual(rejected(back), []);
     assert.equal(run.show.scene, 'before');

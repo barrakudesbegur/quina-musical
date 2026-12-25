@@ -6,6 +6,7 @@
 import { fetchJson, isRecord } from '../audio/loader.ts';
 import { plannerWithInputs } from '../audio/plan-inputs.ts';
 import { drumTick } from '../audio/synth/clicks.ts';
+import { tickLevel } from '../plan/starts.ts';
 import { indexPools, playableSongs } from '../analysis.ts';
 import { LocalJournal, chooseResume, journalPrefix, parseJournalLines, storagePrefix, type CloudCopy } from '../journal-store.ts';
 import { Show, type Effect, type ShowOptions } from '../show/show.ts';
@@ -210,7 +211,8 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     if (!show) return;
     const now = ctx.currentTime;
     const testDrum = core.soundCheck?.drum;
-    for (const t of (testDrum?.motion ?? core.drum).ticksDue(now)) drumTick(ctx, testDrum?.out ?? core.graph.drumBus, t.when, t.speed);
+    const level = testDrum || !show.transition ? 1 : tickLevel(show.transition.plan.recipe);
+    for (const t of (testDrum?.motion ?? core.drum).ticksDue(now)) drumTick(ctx, testDrum?.out ?? core.graph.drumBus, t.when, t.speed, level);
     core.drumRoll.tick(now);
     for (const player of allSets(core)) player.tick();
     core.checkPlayer.tick();
@@ -287,8 +289,8 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         toEpochMs: (t) => host.clock.ctxToEpochMs(t),
         analysis: (id) => loader.get(id)?.analysis ?? null,
         checkBeat: (now) => core.checkPlayer.beat(now),
-        celebrationBeat: (kind, now) => {
-          const voice = kind === 'winningSong' ? core.winningLoop.voice : core.holdMusic.voice;
+        loopBeat: (kind, now) => {
+          const voice = kind === 'winningSong' ? core.winningLoop.voice : kind === 'intro' ? core.holdMusic.introVoice(now) : core.holdMusic.voice;
           return voice ? loopBeat(voice, now, kind) : null;
         },
         isDecoded: (id) => loader.isReady(id),

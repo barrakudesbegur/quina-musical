@@ -4,6 +4,7 @@
 // The numbers the remotes share (Pace limits and presets, sound names) come from @quina/protocol.
 import { BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, ROUND_ALLOWANCES_SEC, ROUND_SONGS, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
 import type { PhaseName, RoundKind, StingerName, ThrowSong } from '@quina/protocol';
+import { QUICK_SHUFFLE_SEC, SHUFFLE_MOTION } from '../../../../packages/rules/shuffle-motion.ts';
 
 export type { PhaseName } from '@quina/protocol';
 
@@ -906,6 +907,40 @@ export const PLANNER = Object.freeze({
 export const BEST_HOOK_ROUNDS: readonly RoundKind[] = Object.freeze(['desgraciat', 'special']);
 
 /**
+ * The quick starts (plan/starts.ts): mid-round with no song leaving, after a failed Check above all. The user: "the
+ * transition doesnt need to be 9s long, we can save a bit of time on there".
+ */
+export const STARTS = Object.freeze({
+  /** The Spin, whatever the Pace: the landing comes this long after the press (and the planner's lookahead). Never under 3 s:
+   * the drum has a lap to make, and shorter than that it stops dead instead of slowing down. */
+  minSec: 3,
+  maxSec: 5,
+  /** What each aims for. */
+  grooveSec: 4.5,
+  voiceSec: 4.2,
+  /** The groove's roll: under it, and never so fast that it buzzes (a build this short gives every stage half the time). */
+  grooveRoll: Object.freeze({ rollScale: 0.8, finest: 0.25 }),
+  /** The tape stop before the voice alone: this long, longer before a short line (the Spin's 3 s), shorter before a long one. */
+  voiceStopSec: Object.freeze({ usual: 0.95, least: 0.5, most: 1.35 }),
+  voiceMaxSec: 5.5,
+  /** A start of whole bars wins over one with half a bar unless the half bar lands this much nearer the target. */
+  halfBarCost: 0.45,
+  /** With nothing playing it starts at once. */
+  atOnceSec: 0.06,
+  /** A singer loud enough to be alone (the voice's loud part, dBFS), and its breaths (audio/breaths.ts): this far under the voice for this long (less, where a sentence starts); a longer quiet than `holeSec` is a hole,
+   * and a breath this near a sentence's start is worth `sentenceSec` of length. */
+  breaths: Object.freeze({ loudDb: -18.5, quietDb: -22, sentenceDb: -17, minSec: 0.06, holeSec: 0.4, nearSec: 0.3 }),
+  sentenceSec: 3,
+  /** The song's own bars before its hook: a little under it. */
+  run: 0.8,
+  /** The voice's level, and the hall it is alone in (linear). */
+  voice: 1.15,
+  voiceRoom: 0.5,
+  /** The drum's ticks step back under both: at their level their whirr rattled over the voice's first words and the groove. */
+  tickLevel: 0.15,
+});
+
+/**
  * Rotation memory (plan/variety.ts): a listener hears the whole night, so every choice a transition draws remembers
  * what the last transitions of the round did. An option used k transitions ago weighs `[k − 1]` times as much, once
  * for every time it was used; nothing is forbidden here (the hard rules stay in chooseRecipe). Measured by
@@ -917,6 +952,8 @@ export const VARIETY = Object.freeze({
   /** The recipe itself, and its family (the spiral counts as an echo). */
   recipe: [0.2, 0.5, 0.8] as const,
   family: [0.55, 0.8, 0.9] as const,
+  /** A quick start, against the round's last ones. */
+  start: [0.15, 0.5] as const,
   /** How A leaves (an S2 exit, or what an S1 or S3 move does to A: an echo, a wash, a brake…). */
   move: [0.15, 0.45, 0.75] as const,
   /** The landing layer and the impact's samples. */
@@ -942,12 +979,18 @@ export const VARIETY = Object.freeze({
     late: { R7: 1, D11: 0.6, D19: 0.5 },
     final: { R10: 1, R7: 0.4, D11: 0.4, D19: 0.4 },
   } as ByPhase<Readonly<Record<string, number>>>,
+  /** The quick starts (STARTS): with no song leaving, everywhere but a round's first song. Light early, bigger later. */
+  starts: { early: { E2: 1, E3: 1, E4: 1 }, mid: { E2: 1, E3: 1, E4: 1 }, late: { E2: 1, E3: 1, E4: 1 }, final: { E2: 1, E3: 1, E4: 1 } } as ByPhase<Readonly<Record<string, number>>>,
 });
 
 /** The show flow (docs/protocol.md › Scenes): the Shuffle, the Check, the Celebration and the Interval. */
 export const FLOW = Object.freeze({
-  /** The public Shuffle's animation: the scene becomes `play` after it, and no song lands before then. */
-  shuffleSec: 8,
+  /** The public Shuffle's animation: the scene becomes `play` after it, and no song lands before then. Its picture and
+   * its sound play packages/rules/shuffle-motion.ts's seconds. */
+  shuffleSec: SHUFFLE_MOTION.totalSec,
+  /** The same without its show, in every round but the night's first when «Barreja a cada quina» is off
+   * (GameSettings.shuffleEveryRound): the drum is simply there. */
+  quickShuffleSec: QUICK_SHUFFLE_SEC,
   /** The tie-free Shuffle reshuffles at most this many times; then it keeps the last Queue and warns. */
   shuffleMaxAttempts: 500,
   /** A volume slider's move is journaled once the sliders have been still this long (a drag is one entry). */
@@ -1185,6 +1228,15 @@ export const INTRO = Object.freeze({
   /** The intro fader carries the full level, including its quiet default. */
   levelDb: 0,
   fadeInSec: 2,
+  /**
+   * From one intro's track to the next (the Welcome's to round 1's): the next one starts from its first sound on a
+   * downbeat of the one playing, at least `leadSec` and at most `waitSec` from now (else after `leadSec`: its bars are
+   * longer, or it has no grid). The one playing sends its last beat into an echo, stops on that downbeat over `cutSec`,
+   * and the echo thins out and fades over `tailSec`.
+   */
+  handover: Object.freeze({
+    leadSec: 0.35, waitSec: 2.2, cutSec: 0.03, tailSec: 1.6, feedback: 0.45, tailHpfHz: Object.freeze({ from: 200, to: 2500 }), fallbackBeatSec: 0.45,
+  }),
 });
 
 /** A throw song's track: decoded by tools/prep/hold.py (data/media/throw/, category "throw", /holdaudio/<name>.flac). */

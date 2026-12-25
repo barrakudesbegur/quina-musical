@@ -2,8 +2,8 @@
   // The Heat as a garland of lights across the top of every screen (ANIMATIONS.md `heat` and "The garland's lights",
   // D-t). Its colour and glow follow the value (eased on its own clock, so it never moves at a landing); its lights play
   // a pattern for the Heat's level, `party` while the landed song is the player's (`your-song`) and `win` in a
-  // Celebration's scene. It never fills like a bar. Each bulb is its dark glass, a lamp (the light and its halo: the
-  // only part that moves, by opacity) and its outline with the cap; its part in the pattern is set once as custom
+  // Celebration's scene. It never fills like a bar. Each bulb is its dark glass, a lamp (its halo and its light: the
+  // only parts that move, by opacity) and its outline with the cap; its part in the pattern is set once as custom
   // properties, so the CSS keyframes run it with no JS per frame. With no Heat yet it is calm decoration, hidden from
   // screen readers. `calm`: no round is on, so it is that decoration whatever the value: as a round ends its lights go
   // straight to the calm breathing and the flames die down, while the value (the model's) cools the colour and the glow
@@ -12,7 +12,7 @@
   // bulb's halo swells and brightens on every beat (one pulse a side, as `mark-bob`), from the phone's pulse (`pulse`:
   // device/pulse.svelte.ts, gliding through a change of song, the idle pulse with no beat); each halo's start time is
   // pinned as it starts, so they all pulse together. The pulse is set on the lamps' groups, not the whole garland: each
-  // write (about ten a second while it glides through a Spin) restyles everything under the element that holds it.
+  // write (a few a second while it glides through a Spin) restyles everything under the element that holds it.
   import { PLAYER_CONFIG } from '../config.ts';
   import { garlandBulbs, garlandLayout, garlandLights, garlandTones, type GarlandBulb, type GarlandMood } from '../../../packages/ui/motion/garland.ts';
   import { HEAT_CALM } from '../../../packages/rules/heat.ts';
@@ -107,13 +107,15 @@
       >
         {#each bulbs as bulb (bulb.index)}
           {#if bulb.step === group}
-            <span
-              class="heat__piece heat__lamp"
-              data-tone={bulb.step}
-              data-party={bulb.party}
-              data-dim={bulb.index % 4 === 1 ? '' : undefined}
-              style={place(bulb)}
-            ></span>
+            {#each ['halo', 'light'] as part (part)}
+              <span
+                class="heat__piece heat__lamp heat__lamp--{part}"
+                data-tone={bulb.step}
+                data-party={bulb.party}
+                data-dim={bulb.index % 4 === 1 ? '' : undefined}
+                style={place(bulb)}
+              ></span>
+            {/each}
           {/if}
         {/each}
       </div>

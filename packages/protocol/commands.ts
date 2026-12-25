@@ -116,6 +116,8 @@ export const COMMANDS = Object.freeze({
     announceWins: { type: 'boolean', optional: true },
     /** The safety net on or off (GameSettings.safetyNet, D366, default true): music back after an unasked silence. */
     safetyNet: { type: 'boolean', optional: true },
+    /** Every round's Shuffle with its show, or only the night's first (GameSettings.shuffleEveryRound, default true). */
+    shuffleEveryRound: { type: 'boolean', optional: true },
   },
   /** The sound test (D229): plays `kind` on a loop at its slider's level (`setVolume` moves it live); null ends it.
    * Only before the first round's intro (scene `before`), with nothing playing; any scene change ends it. Not journaled. */
@@ -232,7 +234,9 @@ export const COMMANDS = Object.freeze({
 
   // ---- the show flow (docs/protocol.md › Scenes) ----
   /** Introduce the next round (scene `roundStart`): its name on screen (its prizes on phones; none on the projector for
-   * now, D311), Interval music on. No Queue yet: `newRound` runs the Shuffle. */
+   * now, D311), its intro music on. No Queue yet: `newRound` runs the Shuffle. `welcome` (only at the doors): open the
+   * night with its Welcome, the first step of that round's intro; the same command without it goes on to the prizes
+   * (`number` and the rest default to that round's). */
   roundIntro: {
     number: { type: 'integer', optional: true, min: 1, max: 20 },
     kind: { type: 'string', optional: true, oneOf: ROUND_KINDS },
@@ -240,6 +244,8 @@ export const COMMANDS = Object.freeze({
     cardType: { type: 'string', optional: true, maxLength: 24, pattern: CARD_TYPE_ID_RE },
     /** The card's side the round plays (the plan round's `side`; default 1). */
     side: { type: 'integer', optional: true, min: 1, max: SIDE_MAX },
+    /** The night's first intro opens with the Welcome: no round named and no prizes yet. */
+    welcome: { type: 'boolean', optional: true },
   },
   /**
    * The presenters reveal a round's prizes (GamePlan.prizeReveal): phones may show its bundles from now on. With

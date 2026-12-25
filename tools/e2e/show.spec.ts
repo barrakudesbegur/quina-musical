@@ -178,9 +178,15 @@ test('one whole show, every screen following', async ({ browser }) => {
   await expect(remote.command('next'), 'Next at the doors').rejects.toThrow(/wrongScene/);
 
   // ---- the night starts: «Començar la nit», the sold cards, then the Shuffle -----------------------------------
-  // The doors' big button on the console (D304): round 1's intro.
+  // The doors' big button on the console (D304): the Welcome, then round 1's prizes.
   await consolePage.getByTestId('night-start').click();
-  await remote.until('round 1 introduced', (s) => s.scene === 'roundStart' && s.intro?.round === 1);
+  await remote.until('the Welcome', (s) => s.scene === 'roundStart' && s.intro?.welcome === true && s.prizes?.revealed.length === 0);
+  await soft(show.locator('#stage [data-scene="welcome"]').first(), 'stage at the Welcome').toBeVisible();
+  // Shown by this console first: before that it is still settled on the doors' step.
+  await expect(consolePage.getByTestId('to-prizes')).toBeVisible();
+  await settled(consolePage);
+  await consolePage.getByTestId('to-prizes').click();
+  await remote.until('round 1 introduced', (s) => s.scene === 'roundStart' && s.intro?.round === 1 && !s.intro.welcome);
   await expectScenes(screens, 'roundStart');
   await soft.poll(() => phone.view?.state.intro?.round, { message: "the phone sees round 1's intro" }).toBe(1);
   // No Queue before the round's public Shuffle (R1-Q1): nothing named as the next song (whats-left 2.5).
@@ -315,6 +321,7 @@ test('one whole show, every screen following', async ({ browser }) => {
   const checking = await remote.until('the Line on screen', (s) => s.scene === 'check' && s.check?.cardId === CARDS[0]);
   expect(checking.check?.revealed, 'nothing revealed before the first press').toEqual([]);
   await expectScenes(screens, 'check');
+  await soft(show.locator('.stage__drum-wave').first(), "the window's wave never stays on through a Check").toBeHidden();
   // One card claimed: the console shows its board (the claimed-cards strip only from two cards on, D110).
   await soft(consolePage.getByTestId('check-board')).toHaveAttribute('data-card-id', String(CARDS[0]));
   await soft(show.getByTestId('check'), 'the projector, nothing revealed yet').toHaveAttribute('data-revealed', '0');

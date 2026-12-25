@@ -19,6 +19,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import Icon from '../icons/Icon.svelte';
+  import RunningRing from './RunningRing.svelte';
   import './player-card.css';
 
   interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> {
@@ -92,7 +93,7 @@
           data-color={countColor === 'paper' ? undefined : countColor}
           role="img"
           aria-label={remainingLabel ?? String(remaining)}
-        >{#if remaining === 0}<Icon name="rosette" alone />{:else}{remaining}{/if}{#if countRing}<svg class="player-card__count-ring" data-ring-style={countRing} aria-hidden="true" focusable="false"><rect x="0" y="0" width="100%" height="100%" pathLength="100" /></svg>{/if}</span>
+        >{#if remaining === 0}<Icon name="rosette" alone />{:else}{remaining}{/if}{#if countRing}<RunningRing class="player-card__count-ring" />{/if}</span>
       {/if}
     </header>
     {#if !compact}{@render children?.()}{/if}

@@ -3797,3 +3797,61 @@ The user: "the suspense effect in the check could be improved, use astra to make
 - **A projector isn't sent the answer until it's out.** It used to get it as the suspense began.
 - **Chosen by ear, blind:** a heart alone, a roll alone, strings with a clock, and a heart with a roll. The last one won every time, then beat the first one in 28 of 28 pairs, most of them moments it wasn't tuned on.
 By: the user, 24 Dec; the sound is Claude's, judged by Astra, and waits for the user's ear. Amends: D660 (the 1.55 s and its three pairs). Lives in: requirements/show-and-music.md › Hold music and the Check's sound; apps/show/engine/src/plan/check-suspense.ts, audio/synth/check-suspense.ts, config.ts (FLOW.check.suspense).
+
+### D674 · The night's first intro has two steps, and each intro its own music · 2026-12-24 · Active
+
+The user: "in the first round to have a 2 steps: intro and quina rules, and 2nd the prizes of the round. we could use diferent songs. and also for each round intro we could have a diferent song".
+- **The Welcome** comes first, on «Començar la nit»: the projector shows only the night's name, and round 1's prizes stay locked on the phones. «Premis de la Quina 1» goes on to round 1's intro, as it was. Enrere goes back a step.
+- **Music by the round's place in the plan,** in `data/repertoires/2026/intro-music.json`, which ships with the media. For now: Mii Channel for the Welcome, Coconut Mall for round 1, Parasail Minigame for the rest, until the user goes through the suggestions.
+- **A second tap** on «Començar la nit» is ignored for a moment: it would unlock the prizes for good.
+By: the user, 24 Dec (the two steps, the music, the three tracks for now); the details are Claude's. Amends: D129, D510, D531. Lives in: requirements/screens.md; requirements/show-and-music.md › Music for each moment; GLOSSARY.md › Welcome.
+
+### D675 · The Shuffle goes down a drain and comes out as the drum · 2026-12-25 · Active
+
+The user: "the shuffle animation is borring. i would like something cooler like the covers move into a vortex and end up makign the drum, instead of the dum fading in from nowhere", and on the first version: "simple start spining without aligning to 3 spyrals", with no cover leaving the vortex, "as if they were flished on a toliet".
+- The covers rise onto a wall and all start to turn at once from where they are, one way and only inwards, faster near the middle. They come out round the edge as the drum, each in its own place in the public drum order. The speeds do the mixing, with a whoosh and a clack of its own.
+- **Time to see the songs** ("i want it doesnt move immediatelly to the vortex"): the wall stays about 2.3 s while a wave lights each cover in turn, then draws back before the plug comes out. 7.7 s in all.
+- **«Barreja a cada quina»,** in the console's settings, on by default. Off, only the night's first round has the animation; in the others «Barreja» draws the Queue in public as always and the drum is there in 0.8 s.
+By: the user, 24 and 25 Dec. Amends: D344. Lives in: packages/ui/ANIMATIONS.md › `shuffle`; packages/rules/shuffle-motion.ts.
+
+### D676 · A song that starts from silence in mid-round lands in 3 to 5.5 s, out of its own sound · 2026-12-25 · Active
+
+The user: "after a failed check, that the music starts from silence, the transition doesnt need to be 9s long, we can save a bit of time on there. and we can make some transitions from silence". Of fourteen starts tried in two rounds, "only the voices ones sound good. I like the one that played in the vorted video, it used a psrt of the song for it".
+- With no song leaving in mid-round (a failed Check above all), the next song lands 3 to 5.5 s after the press, whatever the Pace.
+- **Made of the song itself, never of effects:** «Voice alone» (its singer, up to the hook; 55 songs) and «Its own groove» (its hook's own drums looping up under a light build; 127 songs). The 8 songs with neither come in from their own bars just before the hook.
+- Rejected: claps and stomps, a gramophone, a drum rumble, a cut to drums and bass, one hit and a breath, and the rest of the first nine.
+- A round's first song keeps its long build. No fake-out in a Spin under 4.8 s, and the final-lap fanfare waits for the next Spin.
+By: the user, 24 and 25 Dec. Lives in: apps/show/docs/dj-techniques.md; apps/show/engine/src/plan/starts.ts.
+
+### D677 · Every cover on the phone has a tiny picture from the first second · 2026-12-24 · Active
+
+The user, on an iPhone: "many songs in the drum show the placeholder, they shold have very loq quality at first a,d then load higher quality later".
+- One 28 KB image with every cover comes with the page, and each cover shows its square of it until its own file is here. The drum asks only for the cover it will rest on and two on each side; the rest trickle in as before, to spare the venue's network.
+- **The switch under the drum** on iPhones, reported with it: the drum's size now reaches Safari (packages/ui, inherit-lint.test.ts keeps the pattern out).
+By: the user, 24 Dec. Lives in: apps/player/README.md; packages/ui/data/cover-index.ts.
+
+### D678 · The screens move with the music, one thing at a time · 2026-12-25 · Active
+
+The user chose from 16 filmed ideas, and on the first: "should not happen always. because if we have many animations it may be oberwealming".
+- **The projector while a song plays:** each 4-bar phrase gives the window's beat, the title's wave, the drum's dance (hot rounds only, another move each bar) or rest, by the Heat, never two together besides the bulbs. Still for 4 s after a landing, before a Spin, and under Parlem, Pausa and a Check.
+- **Elsewhere on it:** the intro's stickers land on its music's beats, from the first one; the Quina's letters and logos, the Desgraciat's finalists and the Welcome's name dance.
+- **On the phone:** the small card that holds the song hops; on a whole card the song's cell beats. «LÍNIA!» and «QUINA!» stamp only while the song that completed them plays, then rest.
+- **A landing knocks the whole ring** on its own beat, with weaker echoes on the bar's other beats (within 2 s), not on the Desgraciat's finale.
+- **Not built:** the Break's wave, the drum's steps and wind-up in a Suspense, the phones' common glow (it could be mistaken for the song on your card).
+By: the user, 25 Dec. Lives in: packages/ui/ANIMATIONS.md; apps/stage/model/song-dance.ts; apps/player/logic/dance.ts.
+
+### D679 · «Animacions» on the phone: Totes, Poques, Cap · 2026-12-25 · Active
+
+The user: "in player app, what do you think in settings to have an option to redude animations? i'm thinking about a tab options with 3 options: Cap (same as redudec motion), Poques, Normal. you're expected to figure out the best solution", and then "bulbs on the beat, can stay in poques, they are important".
+- **«Totes»** by default. **«Poques»** keeps what tells something (the drum, the landing, a mark coming on, your song, «LÍNIA!», drawers) and the bulbs on the beat; what loops for atmosphere stops. **«Cap»** is reduced motion.
+- The phone's own request (reduced motion, Data Saver) wins, and Ajustos says so.
+- **The marks dance** in a hot round: another move every four beats, not while your own song plays.
+By: the user, 25 Dec; the split is Claude's. Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md, principle 8; apps/player/calm.css.
+
+### D680 · The phone page rests when it can, and steps down on a phone that can't keep up · 2026-12-25 · Active
+
+The user: "i want perfectly smooth framerate in any phone. and also not much battery usage".
+- **A loop moves only transform or opacity, and rests when it can.** Three loops had the page restyled 60 times a second for as long as they showed (the dashes round the song playing now, the Break's ring, the hint's arrow). At 4x CPU slowdown the main thread went from 440–527 ms a second to 13–17 while your song plays.
+- **«Poques» by itself, for the visit,** when a phone keeps missing frames or is held at 30 a second (low power mode). A pick by hand always wins, and Ajustos says why.
+- **Known limits,** never measured on a real phone: at 6x slowdown in «Poques» a Spin still loses about 9 % of its frames, and opening a card or a drawer takes one 80–90 ms task at 4x.
+By: the user, 25 Dec. Lives in: packages/ui/ANIMATIONS.md, principle 9; apps/player/README.md; tools/e2e/phone-rest.spec.ts; tools/e2e/perf/phone.ts.

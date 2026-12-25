@@ -260,7 +260,7 @@ export class ConsoleModel {
    *  the remote's A presses it there, the laptop's keys don't). */
   readonly keyDefaultAction = $derived(keyDefault(this.defaultAction));
   /** The step a press of the default action takes now (logic/default-action.ts defaultStep). */
-  readonly defaultStep = $derived(defaultStep(this.defaultAction));
+  readonly defaultStep = $derived(defaultStep(this.defaultAction, this.show.state ? this.show.flow.scene : null));
   /** One press is one step (logic/default-action.ts DefaultSettle): when the default action last changed to another
    *  step, as App's effect notes it. Not reactive. */
   private readonly defaultSettle = new DefaultSettle(CONSOLE.defaultSettleMs);

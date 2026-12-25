@@ -8,6 +8,7 @@
   // it while the phone is offline. (The Heat garland hangs across the top of every screen: App.svelte.)
   import { DEFAULT_SIDE, defaultCardType } from '../feed/public.ts';
   import { formatClock } from '../../../packages/rules/time.ts';
+  import { isQuickShuffle } from '../../../packages/rules/shuffle-motion.ts';
   import type { PlayerApp } from '../model.svelte.ts';
   import { roundOrder, roundSongs } from '../logic/drum.ts';
   import { ninoFor, type NinoMoment } from '../../../packages/ui/concepts.ts';
@@ -43,6 +44,7 @@
   /** The first round's Intro looks as the doors did (the welcome), without the start time: the night has started. */
   const welcome = $derived(app.scene === 'before' || app.intro === 'welcome');
   const shuffle = $derived(app.state?.shuffle ?? null);
+  // A Shuffle without its show is over in under a second: the round's name, then its drum, with no fan of cards between.
   const shuffling = $derived(shuffle !== null && app.cloudNow < shuffle.endAtMs);
   // The drum (§8 Y1, D237): the projector's tiles in the projector's order, the round's songs (those printed on its card
   // type's side) in drumOrder from its public drumSeed (logic/drum.ts).
@@ -73,7 +75,7 @@
     {/if}
   {:else if app.scene === 'roundStart'}
     {#if app.focusRound !== null}<h2 class="now__heading" data-kind={app.focusKind}><RoundMark kind={app.focusKind} />{S.roundName({ number: app.focusRound, kind: app.focusKind }, app.plan)}</h2>{/if}
-    {#if shuffle}<Shuffle running={shuffling} />{/if}
+    {#if shuffle && !isQuickShuffle(shuffle)}<Shuffle running={shuffling} />{/if}
   {:else}
     <Reel
       spin={app.state?.spin ?? null}

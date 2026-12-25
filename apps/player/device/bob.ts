@@ -10,6 +10,7 @@
 //   and its own `animationstart` pins it in phase with the beat.
 import { nearTile } from './nearby.ts';
 import { BOB } from '../logic/beat.ts';
+import { DANCE } from '../logic/dance.ts';
 import { hidden, hidingBoxes, type ScreenBox } from '../logic/drawer-hides.ts';
 import { pinToTimelineZero } from '../../../packages/ui/motion/beat-pulse.ts';
 
@@ -56,9 +57,11 @@ export class BobWatcher {
 
   /** The home's `animationstart` handler. */
   readonly onanimationstart = (event: AnimationEvent): void => {
-    if (event.animationName !== BOB.animation) return;
-    pinBob(event);
-    if (!(event.target instanceof Element)) return;
+    // The dances run on the same pulse (dance.css): pinned alike, and stopped alike off the screen or under a drawer.
+    const dance = event.animationName.startsWith(DANCE.animations);
+    if (!dance && event.animationName !== BOB.animation) return;
+    pinToTimelineZero(event, event.animationName);
+    if (!(event.target instanceof Element) || (dance && !event.target.hasAttribute('data-dance'))) return;
     if (!event.target.classList.contains('card-tile__bob')) this.io?.observe(event.target);
     // a mark that came under a still drawer (a landing marked it meanwhile)
     if (this.hiding.length && hidden(event.target.getBoundingClientRect(), this.hiding)) event.target.setAttribute('data-bob-under', '');
@@ -73,7 +76,7 @@ export class BobWatcher {
         still: sheet.hasAttribute('data-settled') && !sheet.hasAttribute('data-dragging') && !sheet.hasAttribute('data-springing') && sheet.getAttribute('data-state') !== 'closing',
       }));
       this.hiding = hidingBoxes(sheets);
-      for (const mark of home.querySelectorAll('[data-bob]')) {
+      for (const mark of home.querySelectorAll('[data-bob], [data-dance]')) {
         mark.toggleAttribute('data-bob-under', this.hiding.length > 0 && hidden(mark.getBoundingClientRect(), this.hiding));
       }
     };

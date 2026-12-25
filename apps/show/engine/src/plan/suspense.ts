@@ -364,6 +364,7 @@ function releaseOverA({ open, releaseAt, firstFreeBar, B, rng, id = null }: Rele
     landing: 'cymbal', impact: impactName(classicLanding(phase)), layers: [], phraseClass: tl.phraseClass(i), relaxed: false, cost: null, candidates: 0,
     hook: { id: hook.id, tag: hook.tag, downbeatSec: hook.downbeatSec, downbeatIndex: hook.downbeatIndex, pickupSec: pickup, bar: gB.bar, beat: gB.beat },
     a: { songId: over.songId, stopAt: out.aStopAt, exitStart },
+    leave: null,
     b: { songId: B.songId, startCtx: bStart, offset: hook.downbeatSec - lead, rate: 1, lead, trimDb: trimDbFor(B.analysis, hook), bpm: B.analysis.tempo?.bpm },
     events: events.sort((x, y) => eventStart(x) - eventStart(y)),
   };
@@ -426,6 +427,7 @@ function releaseOnGrid({ open, releaseAt, firstFreeBar, B, rng, id = null }: Rel
     hook: { id: hook.id, tag: hook.tag, downbeatSec: hook.downbeatSec, downbeatIndex: hook.downbeatIndex, pickupSec: pickup, bar, beat },
     // A left when the Suspense opened (its exit is in the opening events).
     a: null,
+    leave: null,
     b: { songId: B.songId, startCtx: bStart, offset: hook.downbeatSec - lead, rate: 1, lead, trimDb: trimDbFor(B.analysis, hook), bpm: B.analysis.tempo?.bpm },
     events: events.sort((x, y) => eventStart(x) - eventStart(y)),
   };

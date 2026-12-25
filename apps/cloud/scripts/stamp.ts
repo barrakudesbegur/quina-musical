@@ -47,8 +47,13 @@ export function stampHtml(html: string, build: PageBuild): string {
   return intoHead(clean, `<meta name="${BUILD_META}" content="${build.id}" ${BUILD_META_DEPLOYED_AT}="${build.deployedAtMs}" />`);
 }
 
-/** The player's page with the covers' index as a JSON script (`<` escaped, so no text can close the script). */
+/**
+ * The player's page with the covers' index as a JSON script (`<` escaped, so no text can close the script), and the
+ * covers' sheet asked for as the page opens. A browser that doesn't show JPEG XL skips that and asks for the JPEG with its
+ * first cover.
+ */
 export function withCoverIndex(html: string, index: CoverIndex): string {
   const json = JSON.stringify(index).replace(/</g, '\\u003c');
-  return intoHead(html, `<script type="application/json" id="${COVER_INDEX_ID}">${json}</script>`);
+  const page = intoHead(html, `<script type="application/json" id="${COVER_INDEX_ID}">${json}</script>`);
+  return index.sheet ? intoHead(page, `<link rel="preload" as="image" type="image/jxl" href="${HASHED_COVERS}sheet.${index.sheet.key}.jxl" />`) : page;
 }

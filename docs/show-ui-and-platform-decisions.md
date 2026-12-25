@@ -204,7 +204,7 @@ These override the sections below where they differ.
 | State | Projector |
 |---|---|
 | Before the Game | The edition's name, a preview of the night's rounds (regular, Desgraciat, Especial), the card types with their colour and price (making clear which is only for the Especial), a "scan your card" QR, sponsors, a rough countdown; Interval music. No how-to-play |
-| Round start (intro) | "Quina N" (or "Quina Especial") with its prize bundles and sponsors, revealed now as the presenters announce them; then the Shuffle (grid into the drum, item-box sound) |
+| Round start (intro) | "Quina N" (or "Quina Especial") with its prize bundles and sponsors, revealed now as the presenters announce them; then the Shuffle (now a drain that becomes the drum, D675) |
 | In play | A big edge-to-edge drum (pending songs only); the current song big after each landing; **only the last 3 songs** in a row under the drum; "Quina N"; Heat. No QR or URL during play |
 | Hold (talking) | No visible change |
 | Claim and Check | "CARTRÓ #123", the card-type check first, the card grid, songs ✓/✗ one by one, the result. A failed check shows a red ✗ (wrong type or a missed song) |

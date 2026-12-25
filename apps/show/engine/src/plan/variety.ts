@@ -33,6 +33,8 @@ export interface Remembered {
   bars?: number | null;
   /** The silence before B's pickup, in B's beats. */
   gapBeats?: number | null;
+  /** A quick start (plan/starts.ts). */
+  start?: boolean;
 }
 
 /** The round's last transitions, by dimension (newest last). Bridges count the S2 builds only, however far back. */
@@ -47,15 +49,18 @@ export interface Memory {
   bars: Recent<number>;
   bridges: Recent<string>;
   bridgeBars: Recent<number>;
+  /** The round's last quick starts, however far back (there are only a few a round). */
+  starts: Recent<string>;
 }
 
 export const NO_MEMORY: Memory = Object.freeze({
-  recipes: [], families: [], moves: [], landings: [], impacts: [], risers: [], gaps: [], bars: [], bridges: [], bridgeBars: [],
+  recipes: [], families: [], moves: [], landings: [], impacts: [], risers: [], gaps: [], bars: [], bridges: [], bridgeBars: [], starts: [],
 });
 
 /** The memory of the last VARIETY.memory transitions (and of the last VARIETY.memory S2 builds). */
 export function memoryOf(history: readonly Remembered[], depth: number = VARIETY.memory): Memory {
   const last = history.slice(-depth);
+  const starts = history.filter((h) => h.start).slice(-depth);
   const builds = history.filter((h) => h.bridge != null).slice(-depth);
   return {
     recipes: last.map((h) => h.recipe),
@@ -68,6 +73,7 @@ export function memoryOf(history: readonly Remembered[], depth: number = VARIETY
     bars: last.map((h) => h.bars),
     bridges: builds.map((h) => h.bridge),
     bridgeBars: builds.map((h) => h.bridgeBars),
+    starts: starts.map((h) => h.recipe),
   };
 }
 

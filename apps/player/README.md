@@ -64,10 +64,30 @@ scrolling (the user, 17 Dec; `packages/ui/components/SponsorLoop.svelte`, ANIMAT
 `PLAYER_CONFIG.endLogos`). It has a scroll box of its own over the whole screen, under the header and the title, so the
 home's is never touched. Reduced motion or Data Saver, and a list short enough to fit, show the plain list.
 
+## Smooth on any phone (25 Dec 2026)
+
+About 300 phones keep the app open for four hours, some of them five years old. Two things are measured apart: whether what
+moves is smooth, and what the page costs the battery while nothing happens. The rules are ANIMATIONS.md › Principles 6 and 9.
+
+`npm run build && node tools/e2e/perf/phone.ts` opens the built page in Chrome as a phone with a processor `--cpu` times
+slower (4), scene by scene (`--only playing,spin`), and prints for each: the screen's redraws a second, the frames that came
+late (`latePct`) or went by under a long task (`mainLatePct`), the main thread's milliseconds a second (`mainMs`) and its
+longest task, how often style, layout and paint are worked out, and the GPU process's work (to compare only: it is this
+computer's). `--phone iphone`, `--motion few|none`, `--css "…"` to try styles, `--names` for the loops running, `--json`,
+`--shots`. A busy computer spoils the times: look at `uptime`, and measure before and after one after the other.
+
+**The budget, at 4×:** at rest under 60 ms of main thread a second (since 25 Dec: 2 to 25), no style worked out but the
+clock's (tools/e2e/phone-rest.spec.ts keeps that one, by counting) and no late frames; in a Spin or a landing at most 3 %;
+hidden, nothing. What can't be made cheaper: a tap that opens a card or a drawer is one task of some 80 ms (the browser makes
+the whole page behind it inert), before anything moves.
+
+**A phone that still can't keep up** goes down to «Poques» by itself (`logic/pace.ts`, the numbers and the rule;
+`device/pace.ts`, the looks at the page's frames), unless the player picked in Ajustos. In a demo, only with `&pace=on`.
+
 ## Review links (development and demos)
 
 `?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`, `breakDesgraciat`,
-`breakNoCards`; a round that ends and its bulbs cooling down: `roundOver` (into the Break), `nightOver` (into the end), `after` (the end), `roundDropped` (by hand, its flames burning); a round's Intro: `roundStart` (Quina 4, the Break's page), `introFirst` (the night's first, the welcome), `turnCard` (Quina 6, «Gireu el cartró!»; the Break before it: `turnCardBreak`);
+`breakNoCards`; a round that ends and its bulbs cooling down: `roundOver` (into the Break), `nightOver` (into the end), `after` (the end), `roundDropped` (by hand, its flames burning); a round's Intro: `roundStart` (Quina 4, the Break's page), `introWelcome` (the Welcome, round 1's prizes locked), `introFirst` (the night's first, the welcome), `turnCard` (Quina 6, «Gireu el cartró!»; the Break before it: `turnCardBreak`);
 before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header's countdown); the Desgraciat round: `desgraciat` (two cards: its small view), `desgraciatFall`, `desgraciatSeated`, and with many cards `desgraciatMany` (8 especial cards, live: they fall one after another, two at once) or `desgraciatMany-<cards>-<landed>[-live][-undo][-rest]` (up to 14 cards, `landed` songs in, `-undo` for «Enrere» 4 s in, `-rest` adds two cards that don't play; feed/stand-demo.ts)), `&view=historial|cartrons`, `&open=info|premis|horari|bar|ajustos|pad|install` with
 `&tab=horari|premis` (Info; none: the tab last open), or `&tab=comandes` or `&tab=cistella` (the bar), `&cards=123,57`, `&install=prompt|steps|installed`, `&prices=<url>` (a /card-prices.json for the Break's price: a demo asks no cloud, so none shows without it; a data: URL will do), and
 `&comandes=http://localhost:8750/v1`: ordering without a cloud, from tools/comandes-mock (`npm run comandes:mock --
@@ -141,7 +161,15 @@ before the night: `before` (no cards), `beforeCards`, `beforeStart` (the header'
   content, so nothing it holds is ever stale and it never checks again; what the night no longer names (a new
   repertoire, a cover prepared again) goes. The build's own files (fonts, ninos, stickers, illustrations) are kept as the
   worker installs.
-  - **How fast** (17 Dec 2026, `logic/precache.ts` `TRICKLE`): the phone's own cards' covers at once, a card added later
+  - **A tiny picture of every cover first** (24 Dec 2026, the user: "they shold have very low quality at first and then
+    load higher quality later"): the covers' sheet, all of them at 40 px in one image (28 KB as JPEG XL, 44 KB as JPEG),
+    by song id, under its content's hash (`/assets/covers/sheet.<hash>.jxl|jpg`, made by apps/cloud/scripts/assets.ts,
+    named in the page's covers index and preloaded). Every Cover draws its square of it as its background
+    (packages/ui/data/cover-source.ts `coverSquare`) and its own file comes over it. With it, the drum asks only for the
+    files of the tile it rests on and two on each side, as each Spin starts, and shows the rest as they are kept
+    (`device/covers-here.svelte.ts`); before, a round's first Spin asked for all its songs' at once, about 50 files. The
+    laptop's own page has no index, so no sheet: there each cover loads as it comes into view.
+  - **How fast** (17 Dec 2026, `logic/precache.ts` `TRICKLE`): the sheet and the phone's own cards' covers at once, a card added later
     too. The rest starts within a minute, at random, then one image every 2.5 s or so, the round's songs first, the
     logos last: about 8 minutes of the page open. Hundreds of phones open together at the doors, on the mobile cells the
     laptop's hotspot and the card payments are on; all at once, 400 were 2 GB in the first minute.

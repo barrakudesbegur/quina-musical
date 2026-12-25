@@ -78,6 +78,7 @@ import type {
   ThrowInfo,
   ThrowTrackInfo,
   HoldTrackInfo,
+  IntroMoment,
   CelebrationMusicPlaying,
   CheckMusicInfo,
   VolumeKey,
@@ -95,13 +96,14 @@ import { phasePlan, standingPlan } from '../game/phase.ts';
 import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
+import { START_SPECS } from '../plan/starts.ts';
 import { tempoMatch } from '../plan/tempo.ts';
 import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, autoPaceSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
 import { NightLearner, nightWalk, nextSteer, steerToTarget, steerBreakSec, steerFactor, steerStepPerSong, type NightArgs, type NightBreak, type NightNow, type NightRound, type NightWalk } from '../plan/night.ts';
 import { musicPlaylist } from '../interval/plan.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
-import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
+import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource, type LoopKind } from '../plan/beat.ts';
 import { mixSeed, secureRandom, secureShuffle, seededRandom } from '../rng.ts';
 import { fakeOutOf } from '../wheel/solver.ts';
 
@@ -411,6 +413,13 @@ export interface JournalEffect {
   type: 'journal';
   entry: JournalEntry;
 }
+/** The Shuffle's sound (audio/synth/shuffle.ts) from `at`, its start (`quick`: without its show, only the drum's); null:
+ * the Shuffle was dropped before its end. */
+export interface ShuffleSoundEffect {
+  type: 'shuffleSound';
+  at: number | null;
+  quick?: true;
+}
 export interface StopAllEffect {
   type: 'stopAll';
   fadeSec: number;
@@ -525,9 +534,11 @@ export interface IntervalBackEffect {
   type: 'intervalBack';
   set: MusicSet;
 }
-/** A round's intro track (D129), looping from `at` at `levelDb`; whatever plays gives way to it. */
+/** The track of an intro (D129), the Welcome's or a round's, looping from `at` at `levelDb`; whatever plays gives way to
+ * it, another intro's track on its downbeat. */
 export interface IntroMusicEffect {
   type: 'introMusic';
+  moment: IntroMoment;
   at: number;
   fadeSec: number;
   levelDb: number;
@@ -661,6 +672,7 @@ export type Effect =
   | RewindEffect
   | DrumBackEffect
   | DrumResetEffect
+  | ShuffleSoundEffect
   | StopAllEffect
   | SfxEffect
   | PrepareBlendEffect
@@ -766,10 +778,10 @@ export interface Env {
   soundSec?: (name: SoundName) => number | null;
   /** The Hold music track the runtime would start now for `mood` (audio/holdmusic.ts pick), and whether it plays after
    * the app's fanfare (F77); null or absent: none known, so the fanfare plays and the runtime picks. */
-  /** A celebration voice that has really started, including any loop or resumed position. */
   /** The grid of a Check's revealed song as it plays now; null while only its snippet has been decoded. */
   checkBeat?: (now: number) => BeatGrid | null;
-  celebrationBeat?: (kind: 'winningSong' | 'victory', now: number) => { grid: BeatGrid; source: BeatSource } | null;
+  /** The grid of a Celebration's or an intro's music that has really started, including any loop or resumed position. */
+  loopBeat?: (kind: LoopKind, now: number) => { grid: BeatGrid; source: BeatSource } | null;
   holdPick?: (mood: FanfareMood) => HoldMusicPick | null;
 }
 
@@ -1121,6 +1133,9 @@ export class Show {
   /** The fail song Hold music plays (the runtime says which once it is heard, holdTrack): the state names it in the
    * round's Hold (`holdMusicTrack`) and with a Check (`check.music`), F77. Null until then, and for a file with no title. */
   failTrack: HoldTrackInfo | null = null;
+  /** The intro whose music plays or played last, and its track as the state names it (`introTrack`) once the room hears it. */
+  introMoment: IntroMoment | null = null;
+  introTrack: HoldTrackInfo | null = null;
   interval: IntervalInfo | null = null;
   /** Parlem is on over the scene's own music (F32, Q13): at the doors, in the Break, on the end screen. Each of those
    * scenes starts without it (setScene), and so does each Break. */
@@ -1347,13 +1362,16 @@ export class Show {
         break;
       }
       case 'roundIntro': {
-        const kind = c.kind ?? 'normal';
-        const number = c.number ?? (this.scene === 'before' ? this.round.number : this.round.number + 1);
-        const cardType = c.cardType ?? defaultCardType(kind);
-        const side = c.side ?? this.plannedSide(number, kind, cardType);
+        // From the Welcome: the round it opened with, as it was introduced.
+        const i = this.intro;
+        const kind = c.kind ?? i?.kind ?? 'normal';
+        const number = c.number ?? i?.round ?? (this.scene === 'before' ? this.round.number : this.round.number + 1);
+        const cardType = c.cardType ?? i?.cardType ?? defaultCardType(kind);
+        const side = c.side ?? i?.side ?? this.plannedSide(number, kind, cardType);
         if (this.pastLastRound(reqId, c.cmd, number)) break;
         if (this.roundPool(cardType, side) == null) this.reject(reqId, c.cmd, 'invalid', `card type ${cardType} has no side ${side}`);
-        else this.roundIntro(number, kind, cardType, side);
+        else if (c.welcome && this.scene !== 'before') this.reject(reqId, c.cmd, 'invalid', 'the Welcome opens the night, at the doors');
+        else this.roundIntro(number, kind, cardType, side, { welcome: c.welcome });
         break;
       }
       case 'claim': {
@@ -1709,7 +1727,7 @@ export class Show {
     this.winningHook = null;
     this.interval = null;
     this.intro = null;
-    this.shuffle = null;
+    this.dropShuffle();
     // «Auto» plays every round at its own Pace (the default; the Especial's longer songs, PACE.specialSec); a Pace picked
     // by hand stays, whenever it was picked (Q35).
     if (!this.game.paceLocked && !keepPace) this.game.pace = autoPaceSec(kind);
@@ -1744,11 +1762,13 @@ export class Show {
     });
     if (shuffle) {
       const now = this.env.now();
-      this.shuffle = { round: number, startAt: now, endAt: now + FLOW.shuffleSec };
+      const quick = this.quickShuffle(number);
+      this.shuffle = { round: number, startAt: now, endAt: now + (quick ? FLOW.quickShuffleSec : FLOW.shuffleSec) };
       this.emit({
         type: 'shuffle.scheduled', round: number, kind, songCount: this.queue.length,
         startAtMs: this.env.toEpochMs(now), endAtMs: this.env.toEpochMs(this.shuffle.endAt),
       });
+      this.out.push({ type: 'shuffleSound', at: now, ...(quick ? { quick } : {}) });
     }
     this.out.push({ type: 'drumReset', ids: drumOrder(this.queue, this.drumSeed) });
     this.prefetch();
@@ -1817,7 +1837,7 @@ export class Show {
     this.winningHook = null;
     this.interval = null;
     this.intro = null;
-    this.shuffle = null;
+    this.dropShuffle();
     const valid = validCards(this.allCards, this.cardsInPlay, cardType, side);
     this.round = { number, kind, cardType, side, pool, startedAtMs: nowMs, targetEndMs: nowMs + 1000 * this.roundTargetSec(kind, valid.length), lineConfirmed: lineFrom != null };
     this.phaseModel = { kind: lineFrom != null ? 'bingo' : firstClimb(kind), start: lineFrom ?? 0, seed: phaseSeed ?? (Math.floor(this.env.random() * 2 ** 32) >>> 0), valid, plan: null };
@@ -1914,6 +1934,17 @@ export class Show {
     return planned && planned.kind === kind && (planned.cardType || defaultCardType(kind)) === cardType ? roundSide(planned) : DEFAULT_SIDE;
   }
 
+  /** Round `number` shuffles without its show: «Barreja a cada quina» is off, and it isn't the night's first. */
+  quickShuffle(number: number): true | null {
+    return this.game.shuffleEveryRound === false && number !== (this.plan?.rounds[0]?.number ?? 1) ? true : null;
+  }
+
+  /** Another round, or a way out of this one, before the Shuffle's animation has ended: its sound goes with it. */
+  dropShuffle() {
+    if (this.shuffle) this.out.push({ type: 'shuffleSound', at: null });
+    this.shuffle = null;
+  }
+
   /** The public Shuffle is still animating: no song may land yet. */
   shuffleRunning(): boolean {
     return this.shuffle != null && this.env.now() < this.shuffle.endAt;
@@ -2008,6 +2039,7 @@ export class Show {
       ? {
         round: record.intro.round, kind: record.intro.kind, cardType: record.intro.cardType ?? defaultCardType(record.intro.kind), side: record.intro.side ?? DEFAULT_SIDE, sinceMs: record.sceneSinceMs,
         fromBreak: fromBreak ? { sinceMs: fromBreak.sinceMs, endMs: fromBreak.endMs ?? null, endByAuto: fromBreak.endByAuto === true, set: 'breaks' } : null,
+        ...(record.intro.welcome ? { welcome: true as const } : {}),
       }
       : null;
     const inPlay = new Set(this.cardsInPlay);
@@ -2071,7 +2103,7 @@ export class Show {
       settings: this.settingsInJournal ? this.recordSettings() : null,
       scene: this.scene,
       sceneSinceMs: this.sceneSinceMs,
-      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, ...(this.intro.fromBreak ? { fromBreak: introBreakOf(this.intro.fromBreak) } : {}) } : null,
+      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, ...(this.intro.fromBreak ? { fromBreak: introBreakOf(this.intro.fromBreak) } : {}), ...(this.intro.welcome ? { welcome: true as const } : {}) } : null,
       ...(this.scene === 'interval' && this.breakEndMs != null ? { intervalEndMs: this.breakEndMs, ...(this.breakEndAuto ? { intervalEndByAuto: true as const } : {}) } : {}),
       claims: this.claims.map((c): RecordedClaim => ({
         claimId: c.claimId, round: c.round, cardId: c.cardId, kind: c.kind, position: c.position, atMs: c.atMs,
@@ -2288,9 +2320,7 @@ export class Show {
       return;
     }
     // No landed song yet (or it isn't decoded): the round's intro.
-    this.out.push({ type: 'introMusic', at: this.env.now(), fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
-    this.bed = 'intro';
-    this.holdMusic = false;
+    this.startIntroMusic(this.env.now());
   }
 
   /** The runtime's watchdog heard nothing for two checks (main.ts): what the machine thinks plays didn't. */
@@ -2308,8 +2338,7 @@ export class Show {
   sceneMusicAgain() {
     const now = this.env.now();
     if (this.scene === 'roundStart') {
-      this.out.push({ type: 'introMusic', at: now, fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
-      this.bed = 'intro';
+      this.startIntroMusic(now);
       return;
     }
     // Recover the playlist that was actually selected, including Background music.
@@ -2486,6 +2515,8 @@ export class Show {
       hookOverride: chosen,
       phase: PHASES[this.phaseName()],
       spin: this.spin(),
+      // Mid-round with no song leaving: a quick start. A round's first song keeps its long build.
+      quickStart: this.position >= 0 ? { music: this.holdMusic || this.bed != null } : null,
       history: this.history,
       rng: seededRandom(seed),
       // An override that is not a recipe id is ignored, as the planner would ignore it.
@@ -2581,16 +2612,17 @@ export class Show {
     const spinSeed = drumSpinSeed(seed);
     // Whether the drum fakes out (F61): more often the hotter the round, from the private plan seed, so the public spinSeed
     // and the outcome never tell the Phase.
-    const fakeOut = fakeOutOf({ seed, phase: plan.phase });
+    const fakeOut = fakeOutOf({ seed, phase: plan.phase, durationSec: plan.D });
     this.silenceAsked = false;
     this.out.push({ type: 'startTransition', plan, fromHoldMusic: this.holdMusic || this.bed != null, drum: { removeId, targetId: songId, minLaps: 1, seed: spinSeed, fakeOut } });
     this.bed = null;
     // A "final lap" fanfare as the drum starts, once per climb (towards the Line, then the Bingo), the
     // first time the Phase reaches ENGINE.finalLapStingerPhase, and never before ENGINE.finalLapMinSongs songs of the
     // climb have landed (the climb's songs before this Spin's: its positions from phaseModel.start up to targetPos − 1).
+    // Never over a quick start (plan/starts.ts): it is as long as the whole Spin, so the next Spin plays it.
     const climb = this.phaseModel.kind;
     const reached = PHASE_RANK[plan.phase] >= PHASE_RANK[ENGINE.finalLapStingerPhase] && targetPos - this.phaseModel.start >= ENGINE.finalLapMinSongs;
-    if (this.game.autoSounds.finalLap && reached && !this.stingerClimbs.has(climb)) {
+    if (this.game.autoSounds.finalLap && reached && !(plan.recipe in START_SPECS) && !this.stingerClimbs.has(climb)) {
       this.stingerClimbs.add(climb);
       this.out.push({ type: 'sfx', name: ENGINE.finalLapStinger, at: plan.spinStart + 0.05, volume: 'finalLap' });
     }
@@ -3183,7 +3215,11 @@ export class Show {
   // -------------------------------------------------------------------------------------- Back
   back(reqId: string | null) {
     if (this.scene === 'roundStart') {
-      if (!this.introAfterDoors()) return this.backToBreak(reqId);
+      const i = this.intro;
+      if (!i || !this.introAfterDoors()) return this.backToBreak(reqId);
+      // The night's first intro: from its prizes back to the Welcome (they stay revealed: the phones have seen them).
+      if (!i.welcome) return this.roundIntro(i.round, i.kind, i.cardType, i.side, { welcome: true });
+      // From the Welcome back to the doors.
       // No Queue has been drawn. Keep the game, its sold cards, the shared music
       // cursor and any prizes already revealed to the phones.
       this.intro = null;
@@ -3307,9 +3343,7 @@ export class Show {
   restoreMusic(before: MusicBefore | null, at: number) {
     if (!before) return;
     if (before.bed === 'intro') {
-      this.out.push({ type: 'introMusic', at, fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
-      this.bed = 'intro';
-      this.holdMusic = false;
+      this.startIntroMusic(at);
     } else if (before.bed === 'interval') {
       this.out.push({ type: 'intervalMusic', set: before.bedSet, at, fadeSec: INTERVAL.fadeInSec, levelDb: this.setLevelDb(before.bedSet), run: this.sceneSinceMs, place: this.musicPlace(before.bedSet) });
       this.bed = 'interval';
@@ -3526,7 +3560,7 @@ export class Show {
   // ---------------------------------------------------------------------------------- show flow
   sceneContext(): SceneContext {
     return {
-      scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.introAfterBreak(), introAfterDoors: this.introAfterDoors(), paused: this.pause != null,
+      scene: this.scene, celebrating: this.celebration?.kind ?? null, introduced: this.intro != null, introAfterBreak: this.introAfterBreak(), introAfterDoors: this.introAfterDoors(), introWelcome: this.intro?.welcome === true, paused: this.pause != null,
       ...(this.soundTest ? { soundTest: true } : {}),
       intervalMusic: this.pause ? this.pause.music !== 'silent' : this.bed === 'interval',
       lastRound: this.isLastRound(),
@@ -3536,7 +3570,8 @@ export class Show {
   /**
    * Move to another scene: journaled (a resumed Game comes back in it) and announced to the projector. `again`: also
    * when it is the scene already (a test jump to an intro from a round's start, which another round's intro replaces).
-   * `sinceMs`: back in a scene it left (F56: the Break), since when that scene was on.
+   * `sinceMs`: back in a scene it left (F56: the Break), since when that scene was on; or the night's first intro at its
+   * second step, since its Welcome.
    */
   setScene(scene: ShowScene, round = this.round.number, roundKind: RoundKind = this.round.kind, cardType: string = this.round.cardType, side: number = this.round.side, { again = false, sinceMs, keepThrow = false }: { again?: boolean; sinceMs?: number; keepThrow?: boolean } = {}) {
     if (scene === this.scene && !again) return;
@@ -3558,7 +3593,7 @@ export class Show {
     }
     if (this.pause) this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
     this.sceneSinceMs = sinceMs ?? atMs;
-    this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), ...(sinceMs != null ? { sinceMs } : {}) }, atMs);
+    this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), ...(sinceMs != null ? { sinceMs } : {}), ...(scene === 'roundStart' && this.intro?.welcome ? { welcome: true as const } : {}) }, atMs);
     // The night's steer follows the scene (out of play it moves freely; in play only at landings).
     if (this.nightTargetMs() != null) this.updateNudge();
     this.emit({ type: 'scene.changed', scene, previous, atMs });
@@ -4450,8 +4485,8 @@ export class Show {
   /**
    * The room hears a Hold music track (audio/holdmusic.ts onTrack, as it comes in): a Celebration's victory track is
    * named in the state, with its cover (F23), as the Break's tracks are: `celebration.track`, and with a Check
-   * `check.music` (F77); a fail song is too: `holdMusicTrack`, and with a Check `check.music`. The intro tracks are named
-   * by kind only.
+   * `check.music` (F77); a fail song is too: `holdMusicTrack`, and with a Check `check.music`. The intros' tracks are named
+   * too, while they play: `introTrack`.
    */
   holdTrack(mood: 'error' | 'celebration' | 'intro', label: { title: string | null; artist: string | null; cover: string | null }): Effect[] {
     if (!label.title) return this.flush();
@@ -4463,6 +4498,9 @@ export class Show {
       this.emitState();
     } else if (mood === 'error' && this.holdMusic) {
       this.failTrack = track;
+      this.emitState();
+    } else if (mood === 'intro' && this.bed === 'intro') {
+      this.introTrack = track;
       this.emitState();
     }
     return this.flush();
@@ -4727,17 +4765,30 @@ export class Show {
   }
 
   /**
-   * A round's intro music (D129): for now one track for every round, looping low as if in Parlem, from the intro
-   * through its Shuffle until the first Spin builds out of it (U99).
+   * An intro's music (D129): the Welcome's or the round's own track (intro-music.json), looping low as if in Parlem, from
+   * the intro through its Shuffle until the first Spin builds out of it (U99).
    */
   playIntroMusic() {
     this.flowHold('music');
-    if (this.bed === 'intro') return;
-    this.out.push({ type: 'introMusic', at: this.env.now(), fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
+    if (this.bed === 'intro' && this.introMoment === this.introMomentNow()) return;
+    this.startIntroMusic(this.env.now());
     this.current = null;
-    this.holdMusic = false;
-    this.bed = 'intro';
     this.intervalNow = null;
+  }
+
+  /** The intro whose music belongs now: the Welcome, the round introduced, or the one whose Shuffle has run. */
+  introMomentNow(): IntroMoment {
+    return this.intro ? (this.intro.welcome ? 'welcome' : this.intro.round) : this.round.number;
+  }
+
+  startIntroMusic(at: number) {
+    const moment = this.introMomentNow();
+    this.out.push({ type: 'introMusic', moment, at, fadeSec: INTRO.fadeInSec, levelDb: INTRO.levelDb });
+    // The runtime names the track as it comes in; the same intro's comes back with its name.
+    if (moment !== this.introMoment) this.introTrack = null;
+    this.introMoment = moment;
+    this.bed = 'intro';
+    this.holdMusic = false;
   }
 
   /**
@@ -4770,18 +4821,23 @@ export class Show {
   }
 
   /**
-   * Introduce a round: its name and prizes on screen while its intro music plays. No Queue yet. `again`: a test jump,
+   * Introduce a round: its name and prizes on screen while its intro music plays. No Queue yet. The night's first intro
+   * has two steps: `welcome` (the presenters introduce themselves and explain the game: no round named, no prizes yet),
+   * then the round's own, as every later round's. Both are one intro, which counts from the Welcome. `again`: a test jump,
    * which may come from `roundStart` itself (the scene rules keep the presenters' intro out of it).
    */
-  roundIntro(number: number, kind: RoundKind, cardType: string, side: number, { again = false }: { again?: boolean } = {}) {
+  roundIntro(number: number, kind: RoundKind, cardType: string, side: number, { again = false, welcome = false }: { again?: boolean; welcome?: boolean } = {}) {
     this.pending = null;
     this.celebration = null;
     // Out of a Break, the intro remembers it (F56): Enrere goes back to it as it was. (The journal's replay reads the same
     // from the scene it leaves.)
     const fromBreak = this.scene === 'interval' ? { sinceMs: this.sceneSinceMs, endMs: this.breakEndMs, endByAuto: this.breakEndAuto, set: this.bedSet } : null;
     this.interval = null;
-    this.intro = { round: number, kind, cardType, side, sinceMs: this.env.nowMs(), fromBreak };
-    this.setScene('roundStart', number, kind, cardType, side, { again });
+    // Between the Welcome and the prizes: the same intro.
+    const sinceMs = this.introAfterDoors() ? this.intro?.sinceMs : undefined;
+    this.intro = { round: number, kind, cardType, side, sinceMs: sinceMs ?? this.env.nowMs(), fromBreak, ...(welcome ? { welcome: true as const } : {}) };
+    this.setScene('roundStart', number, kind, cardType, side, { again: again || sinceMs !== undefined, sinceMs });
+    if (welcome) return this.playIntroMusic();
     // Announcing a round reveals its prizes (unless the plan keeps them all secret: plan.ts revealedRounds).
     this.revealPrizes(number, 'intro');
     // Its intro music, whose own start leads in, straight away: no fanfare for now, the presenters name the round
@@ -4826,7 +4882,7 @@ export class Show {
     this.celebration = null;
     this.interval = null;
     this.intro = null;
-    this.shuffle = null;
+    this.dropShuffle();
     this.setScene('after', undefined, undefined, undefined, undefined, { keepThrow: carry });
     if (carry && this.throwSong?.playing) return this.endMusicAfterStorm();
     // The end set from its first song; the presenters say goodbye themselves (5 Dec 2026: no recorded voice).
@@ -4950,7 +5006,7 @@ export class Show {
     this.winningHook = null;
     this.interval = null;
     this.intro = null;
-    this.shuffle = null;
+    this.dropShuffle();
     this.resetLive();
     if (!intro) return;
     for (const claim of this.claims) {
@@ -5643,7 +5699,7 @@ export class Show {
     const startMs =
       this.scene === 'before' ? Math.max(nowMs, this.plan?.schedule.startAtMs ?? nowMs)
       : this.scene === 'interval' ? Math.max(nowMs, this.interval?.guideEndMs ?? nowMs)
-      : nowMs + 1000 * FLOW.shuffleSec;
+      : nowMs + 1000 * (this.quickShuffle(next.number) ? FLOW.quickShuffleSec : FLOW.shuffleSec);
     return this.scheduleFrom(startMs, next);
   }
 
@@ -6018,6 +6074,7 @@ export class Show {
       holdMusic: this.holdMusic,
       // The fail song the room hears, by its name (F77): none in Pausa, which plays its own set instead.
       holdMusicTrack: this.holdMusic && !this.pause && this.failTrack ? { ...this.failTrack } : null,
+      introTrack: this.bed === 'intro' && !this.pause && this.introTrack ? { ...this.introTrack } : null,
       celebrationMusicPlaying: this.celebrationMusicPlaying(),
       // Never negative: a Repeat's next pass is cued REPEAT.aheadSec before its cut, its clock starting there (tickLoop).
       current: cur ? { ...this.songRef(cur.songId), hookId: cur.hookId, firstPlay: this.isFirstPlay(cur.songId), posSec: round2(Math.max(0, cur.offset + (now - cur.startCtx) * cur.rate)), endsAtMs: toMs(cur.endCtx) } : null,
@@ -6060,7 +6117,7 @@ export class Show {
       scene: this.scene,
       pause: this.pause ? { sinceMs: this.pause.sinceMs, overlay: this.pauseOverlay(), music: this.pause.music } : null,
       shuffle: this.shuffle ? { round: this.shuffle.round, startAtMs: this.env.toEpochMs(this.shuffle.startAt), endAtMs: this.env.toEpochMs(this.shuffle.endAt), songIds: [...this.queue].sort((a, b) => a - b) } : null,
-      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.introAfterBreak(), ...(this.introAfterDoors() ? { afterDoors: true } : {}) } : null,
+      intro: this.intro ? { round: this.intro.round, kind: this.intro.kind, cardType: this.intro.cardType, side: this.intro.side, sinceMs: this.intro.sinceMs, afterBreak: this.introAfterBreak(), ...(this.introAfterDoors() ? { afterDoors: true } : {}), ...(this.intro.welcome ? { welcome: true as const } : {}) } : null,
       claims: this.claims.map(copyClaim),
       check: this.checkInfo(),
       celebrationNext: this.celebrationNext ? { ...this.celebrationNext } : null,
@@ -6102,7 +6159,7 @@ export class Show {
   // ---------------------------------------------------------------------------------- the beat
   /**
    * The grid the room hears now (`state.beat`) and the deck it comes from, or null when no song is heard: Pausa, Hold
-   * music, scene music (a bed), a Check's reveals (its revealed songs over the music, far down), no song, or a song with no
+   * music, scene music (a bed: but a Celebration's and an intro's have their loops' grids), a Check's reveals (its revealed songs over the music, far down), no song, or a song with no
    * grid. Parlem's dip still counts as heard. A Spin's is the incoming song's from the outgoing one's
    * exit start on (from its start without one), anchored on the landing: never before its `transition.scheduled`, which
    * comes with the Spin. A held Suspense's is the outgoing song's while it plays on (under the build, or until its exit
@@ -6111,7 +6168,7 @@ export class Show {
   beatCandidate(now: number): { grid: BeatGrid; source: BeatSource } | null {
     if (this.pause || this.holdMusic) return null;
     if (this.bed && !this.transition && !this.suspense) {
-      return this.bed === 'winningSong' || this.bed === 'victory' ? this.env.celebrationBeat?.(this.bed, now) ?? null : null;
+      return this.bed === 'winningSong' || this.bed === 'victory' || this.bed === 'intro' ? this.env.loopBeat?.(this.bed, now) ?? null : null;
     }
     const run = this.check;
     if (this.celebrationNext || (run && (run.info.revealed.length || run.info.cue))) return null; // the round deck is under checkDuck

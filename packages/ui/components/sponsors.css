@@ -222,7 +222,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sponsor-list[data-layout='row'] {
+  .sponsor-list[data-layout='row']:where(:not([data-motion='reduced'] *)) {
     scroll-behavior: smooth;
   }
 }

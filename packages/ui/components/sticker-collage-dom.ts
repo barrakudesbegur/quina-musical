@@ -18,6 +18,12 @@ export interface CollagePlace {
   sizes?: Partial<Pick<CollageLook, 'fill' | 'ceiling'>>;
 }
 
+/** How long before its landing a sticker shows, coming down (sticker-collage.css `sticker-collage-land`). */
+const LAND_LEAD_MS = 90;
+/** A page's way out before the next one: each sticker's, and between the first and the last. */
+const LEAVE = Object.freeze({ eachMs: 200, spreadMs: 140 });
+export const COLLAGE_LEAVE_MS = LEAVE.eachMs + LEAVE.spreadMs;
+
 /** A name sticker's shape: the projector's tile, 240 × 150. */
 const NAME_ASPECT = 1.6;
 
@@ -30,6 +36,10 @@ export class StickerCollageDom {
   private page = 0;
   /** Each show() call's number: a slow sticker load for an earlier one never draws. */
   private run = 0;
+  /** The page's stickers, in the order they come on. */
+  private placed: readonly HTMLElement[] = [];
+  /** When the stickers' landings were first given (`land`), on the page's clock. */
+  private landFromMs: number | null = null;
 
   constructor(look: keyof typeof COLLAGE_LOOKS, label: string, extraClass = '') {
     this.look = look;
@@ -51,6 +61,7 @@ export class StickerCollageDom {
   async show(sponsors: readonly SponsorLogo[], seed: string, place: () => CollagePlace | null): Promise<void> {
     const run = ++this.run;
     this.clear();
+    this.root.style.removeProperty('--collage-start');
     if (!sponsors.length) return;
     const stickers = await logoStickers(sponsors.map((s) => s.logo));
     const where = run === this.run ? place() : null;
@@ -66,15 +77,44 @@ export class StickerCollageDom {
     this.draw();
   }
 
-  /** The next page, from the first again after the last (a collage of one page stays). */
-  turn(): void {
+  /** The page's stickers now, in the order they come on. */
+  get stickersOn(): readonly HTMLElement[] {
+    return this.placed;
+  }
+
+  /**
+   * The next page, from the first again after the last (a collage of one page stays): this one's stickers go first, over
+   * COLLAGE_LEAVE_MS (`still`: at once, reduced motion).
+   */
+  turn({ still = false }: { still?: boolean } = {}): void {
     if (this.pages.length < 2) return;
-    this.page = (this.page + 1) % this.pages.length;
-    this.draw();
+    const run = ++this.run;
+    const next = () => {
+      if (run !== this.run) return;
+      this.page = (this.page + 1) % this.pages.length;
+      // Nothing to wait for: the scene has been on for a while.
+      this.root.style.setProperty('--collage-start', '0ms');
+      this.draw();
+    };
+    if (still) return next();
+    const gap = LEAVE.spreadMs / Math.max(1, this.placed.length - 1);
+    const out = this.placed.map((el, i) => el.animate([{ scale: 1, opacity: 1 }, { scale: 0.7, opacity: 0 }], { duration: LEAVE.eachMs, delay: i * gap, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'both' }).finished);
+    void Promise.allSettled(out).then(next);
+  }
+
+  /** The page's stickers land at these times, ms from now, instead of one after another on their own (the projector's
+   * intro, on its music's beats). Again with new times: those on their way or on keep theirs if they are given the same. */
+  land(inMs: readonly number[]): void {
+    const now = performance.now();
+    this.landFromMs ??= now;
+    const since = now - this.landFromMs;
+    this.placed.forEach((el, i) => el.style.setProperty('--at', `${Math.round((inMs[i] ?? 0) + since - LAND_LEAD_MS)}ms`));
+    this.root.dataset.landing = '';
   }
 
   clear(): void {
     this.pages = [];
+    this.placed = [];
     this.root.replaceChildren();
   }
 
@@ -83,33 +123,35 @@ export class StickerCollageDom {
     if (!page) return;
     const gap = page.placed.length > 1 ? Math.min(this.look === 'projector' ? 110 : 80, (this.look === 'projector' ? 1000 : 700) / (page.placed.length - 1)) : null;
     if (gap !== null) this.root.style.setProperty('--collage-gap', `${gap}ms`);
-    this.root.replaceChildren(
-      ...page.placed.map((p) => {
-        const sponsor = this.sponsors[p.index];
-        const sticker = this.stickers[p.index];
-        const style = `left:${p.x - p.width / 2}px;top:${p.y - p.height / 2}px;width:${p.width}px;height:${p.height}px;--h:${p.height}px;--tilt:${p.rotation}deg;--turn:${p.rotation < 0 ? -8 : 8}deg;--order:${p.order};z-index:${p.order + 1}`;
-        if (sticker) {
-          // the format the browser already read (logo-sticker.ts): from its cache
-          const img = document.createElement('img');
-          img.className = 'sticker-collage__sticker';
-          img.src = sticker.src;
-          img.alt = sponsor.name;
-          img.draggable = false;
-          img.setAttribute('style', style);
-          return img;
-        }
-        const name = document.createElement('span');
-        name.className = 'sticker-collage__sticker sticker-collage__name';
-        name.setAttribute('role', 'img');
-        name.setAttribute('aria-label', sponsor.name);
-        name.setAttribute('style', style);
-        const text = document.createElement('span');
-        text.setAttribute('aria-hidden', 'true');
-        text.textContent = sponsor.name;
-        name.append(text);
-        keepFitted(name, text);
-        return name;
-      }),
-    );
+    this.landFromMs = null;
+    delete this.root.dataset.landing;
+    const stickers = page.placed.map((p) => {
+      const sponsor = this.sponsors[p.index];
+      const sticker = this.stickers[p.index];
+      const style = `left:${p.x - p.width / 2}px;top:${p.y - p.height / 2}px;width:${p.width}px;height:${p.height}px;--h:${p.height}px;--tilt:${p.rotation}deg;--turn:${p.rotation < 0 ? -8 : 8}deg;--order:${p.order};z-index:${p.order + 1}`;
+      if (sticker) {
+        // the format the browser already read (logo-sticker.ts): from its cache
+        const img = document.createElement('img');
+        img.className = 'sticker-collage__sticker';
+        img.src = sticker.src;
+        img.alt = sponsor.name;
+        img.draggable = false;
+        img.setAttribute('style', style);
+        return img;
+      }
+      const name = document.createElement('span');
+      name.className = 'sticker-collage__sticker sticker-collage__name';
+      name.setAttribute('role', 'img');
+      name.setAttribute('aria-label', sponsor.name);
+      name.setAttribute('style', style);
+      const text = document.createElement('span');
+      text.setAttribute('aria-hidden', 'true');
+      text.textContent = sponsor.name;
+      name.append(text);
+      keepFitted(name, text);
+      return name;
+    });
+    this.placed = page.placed.map((p, i) => ({ order: p.order, el: stickers[i]! })).sort((a, b) => a.order - b.order).map(({ el }) => el);
+    this.root.replaceChildren(...stickers);
   }
 }

@@ -289,7 +289,8 @@ export const FAKE_OUT = Object.freeze({
    * these rates, two in a row are rare early (1 pair in 100) and common in the final (1 pair in 4), as the user's 50%
    * means. */
   chance: Object.freeze({ early: 0.1, mid: 0.2, late: 0.35, final: 0.5 }) satisfies Readonly<Record<PhaseName, number>>,
-  /** The correction: it rests on the decoy this long before the landing (at most `maxShare` of the Spin), lingers for
+  /** The correction: it rests on the decoy this long before the landing (at most `maxShare` of the Spin; a Spin too short
+   * for all of it has no fake-out), lingers for
    * `holdShare` of it creeping `creepCards` towards the song, then moves onto the song. */
   correctionSec: 1.2,
   maxShare: 0.25,
@@ -302,10 +303,12 @@ export const FAKE_OUT = Object.freeze({
 /**
  * Whether the Spin whose private plan seed is `seed` fakes out in `phase`, and its decoy's side: the engine's draw as the
  * Spin starts (show.ts beginTransition). Never from the public spinSeed: from that seed and the outcome anyone could tell
- * the Phase. Integer draws only (the seeded mulberry32), so a restored show draws the same. The drum's own limits (a
+ * the Phase. Never in a Spin too short for the whole correction (4.8 s: every quick start): the drum would still be
+ * flying past when it had to pretend to stop. Integer draws only (the seeded mulberry32), so a restored show draws the same. The drum's own limits (a
  * small drum, a calm Spin) are `spinMotion`'s, where the card count is known.
  */
-export function fakeOutOf({ seed, phase }: { seed: number; phase: PhaseName }): FakeOutSide | null {
+export function fakeOutOf({ seed, phase, durationSec }: { seed: number; phase: PhaseName; durationSec: number }): FakeOutSide | null {
+  if (durationSec * FAKE_OUT.maxShare < FAKE_OUT.correctionSec) return null;
   const random = drumRandom((seed ^ FAKE_OUT.salt) >>> 0);
   if (random() >= FAKE_OUT.chance[phase]) return null;
   return random() < 0.5 ? -1 : 1;

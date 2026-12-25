@@ -7,7 +7,7 @@
 // projector for now; D311 lists where they were). `stageView` picks out only what the projector may
 // draw, and the DOM code reads nothing else. Pure; tests/ui/stage/view.test.ts checks that no private field
 // ever comes out.
-import { DEFAULT_SIDE, publicStep, roundCardType, roundOnScreen, type BeatInfo, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
+import { DEFAULT_SIDE, drumOrder, publicStep, roundCardType, roundOnScreen, type BeatInfo, type CardPrices, type RoundKind, type ShowState } from '@quina/protocol';
 import type { CheckInfo, FlowFields, WinKind } from '../../packages/ui/flow.ts';
 import { celebrationSponsors, roundPlan, roundSponsors, roundTitle, type GamePlan, type Sponsor } from '../../packages/ui/plan.ts';
 import { catalogFace, type Catalog } from '../../packages/ui/data/catalog.ts';
@@ -21,7 +21,7 @@ import { motionView, type MotionView, type SpinNote } from './model/motion.ts';
 import { finaleView, type FinaleView } from './model/finale.ts';
 import { cardTypeBadge, checkCells, checkTypeOk, NO_CHECK_MEMORY, shownCheck, verdictOf, type CheckMemory, type CheckView } from './model/check.ts';
 import { nightCardTypes, type NightCardType } from './model/night.ts';
-import { shuffleTimeline, type ShuffleTimeline } from './model/shuffle.ts';
+import type { ShuffleTimeline } from './model/shuffle.ts';
 import { playerAppLink } from './model/qr.ts';
 import { breakTimeline, type BreakTimeline } from './model/break-timeline.ts';
 import { STAGE_TEXT } from './strings.ts';
@@ -57,6 +57,11 @@ export interface BeforeView {
   link: LinkView;
 }
 
+/** The Welcome (the night's first intro's first step): the night's name alone (StageView.title), no round and no sponsor. */
+export interface WelcomeView {
+  scene: 'welcome';
+}
+
 /** A round's intro: its name and its sponsors, never its prizes (D311: no prizes on the projector for now; the
  * presenters read them from the console and phones have Premis). */
 export interface RoundStartView {
@@ -64,15 +69,15 @@ export interface RoundStartView {
   round: RoundView | null;
   /** The round's sponsors as stickers round its name (the user, 18 Dec 2026; packages/ui/plan.ts roundSponsors): who
    * gives its Quina's and its Line's prizes, then the money-only sponsors spread to it. RoundStartScene shows them until
-   * the Shuffle's grid comes up. Empty without a plan or with none. */
+   * the Shuffle starts. Empty without a plan or with none. */
   sponsors: SponsorView[];
   /** The round everyone turns their card over for (Quina 6, from the plan: card-turn.ts), from its Intro until its Shuffle
    * starts (RoundStartScene hides it then), or null. */
   turn: CardTurn | null;
-  shuffle: (ShuffleTimeline & { key: string }) | null;
-  /** Song ids for the Shuffle's grid: the round's pool (the engine's `shuffle.songIds`), by id, never in Queue order (the
-   * stage doesn't know it). Not the whole repertoire: a cover that can't come up never flies in (3.1). */
-  tiles: number[];
+  /** The Shuffle and its covers: the round's pool (the engine's `shuffle.songIds`; not the whole repertoire: a cover that
+   * can't come up never flies in, 3.1) in the drum's public order (D237: `drumOrder` from the round's `drumSeed`), each
+   * landing in its own place on the drum. Never the Queue's order: the stage doesn't know it. */
+  shuffle: (ShuffleTimeline & { key: string; covers: number[] }) | null;
 }
 
 export interface PlayView {
@@ -135,7 +140,10 @@ export interface AfterView {
   sponsors: SponsorView[];
 }
 
-export type SceneView = BeforeView | RoundStartView | PlayView | CheckSceneView | CelebrationView | IntervalView | AfterView;
+export type SceneView = BeforeView | WelcomeView | RoundStartView | PlayView | CheckSceneView | CelebrationView | IntervalView | AfterView;
+
+/** The scenes the projector draws: the show's, and the Welcome, which the show counts as its round's start. */
+export type StageScene = SceneView['scene'];
 
 /** Everything the projector may draw. */
 export interface StageView {
@@ -149,6 +157,8 @@ export interface StageView {
   /** The beat the room hears (`state.beat`, on the show clock: public, as the phones get it), for `bulb-beat`; null with
    * no song heard (the idle pulse). */
   beat: BeatInfo | null;
+  /** The presenters talk over the music (Parlem): nothing dances meanwhile. */
+  talking: boolean;
   body: SceneView;
 }
 
@@ -255,6 +265,8 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
       const cardTypes = nightCardTypes(plan, knownCardTypes(catalog?.cardTypes), (type) => cardPriceOf(prices, type));
       return { scene, startAtMs: plan?.schedule.startAtMs ?? null, cardTypes, sponsors: sponsorsOf(plan), link };
     }
+    case 'welcome':
+      return { scene };
     case 'roundStart': {
       // The round being introduced (`intro`, set before the Shuffle) names it (roundOnScreen); then the Shuffle's; then the state's.
       const intro = flow.intro;
@@ -266,8 +278,8 @@ function sceneView(state: ShowState | null, flow: FlowFields, plan: GamePlan | n
         round: round && roundView(round, plan),
         sponsors: round ? roundSponsors(plan, round.number).map(sponsorView) : [],
         turn: intro || s ? cardTurn(plan?.rounds ?? [], number, knownCardTypes(catalog?.cardTypes)) : null,
-        shuffle: s ? { ...shuffleTimeline(s.startAtMs, s.endAtMs, STAGE.shuffle.split), key: `${s.round}@${s.startAtMs}` } : null,
-        tiles: s ? [...s.songIds].sort((a, b) => a - b) : [],
+        // The drum's order from its seed, or the round's number when an older engine sent none (as the phones).
+        shuffle: s ? { startAtMs: s.startAtMs, endAtMs: s.endAtMs, key: `${s.round}@${s.startAtMs}`, covers: drumOrder(s.songIds, state?.round.drumSeed ?? s.round) } : null,
       };
     }
     case 'check':
@@ -322,7 +334,8 @@ export function stageView(
     title: plan?.title || STAGE_TEXT.title,
     paused: flow.pause !== null,
     songs: revealedSongs(state, notes.landed, lookup),
-    beat: state?.beat ? { bpm: state.beat.bpm, beatsPerBar: state.beat.beatsPerBar, downbeatAtMs: state.beat.downbeatAtMs } : null,
+    beat: state?.beat ? { bpm: state.beat.bpm, beatsPerBar: state.beat.beatsPerBar, downbeatAtMs: state.beat.downbeatAtMs, ...(state.beat.phraseBar === undefined ? {} : { phraseBar: state.beat.phraseBar }) } : null,
+    talking: state?.scene === 'play' && state.hold != null && state.hold.ducked !== false,
     body: sceneView(state, flow, plan, catalog, lookup, notes, prices),
   };
 }

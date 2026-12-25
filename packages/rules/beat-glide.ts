@@ -190,6 +190,11 @@ export class PulseFollower {
     return this.current.t1;
   }
 
+  /** How long the running glide takes, from its start. */
+  get glideMs(): number {
+    return this.current.t1 - this.current.t0;
+  }
+
   /** The beat heard (null: the idle pulse). */
   get heard(): PulseGrid | null {
     return this.goal;

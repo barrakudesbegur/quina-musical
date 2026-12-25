@@ -15,6 +15,7 @@ import { RoundTripClock } from '../../packages/rules/time.ts';
 import type { ShowClient } from '../../packages/ui/client/show-client.ts';
 import { DrumView, fillDrumBand, type DrumCard } from './render/drum.ts';
 import { h } from './render/dom.ts';
+import type { DrumPose } from './model/song-dance.ts';
 import { PROJECTOR } from './config.ts';
 import './projector.css';
 
@@ -63,7 +64,7 @@ const BASE_MS = Math.floor(performance.timeOrigin);
 const toDrumSec = (ms: number): number => (ms - BASE_MS) / 1000;
 
 /** A card on this page's drum: its cover only (the stage names a song only from its landing). */
-const cardOf = (id: number): DrumCard => ({ id, title: '', artist: '', cover: `/covers/${id}.jpg` });
+export const cardOf = (id: number): DrumCard => ({ id, title: '', artist: '', cover: `/covers/${id}.jpg` });
 
 export class Projector {
   readonly screenId: string;
@@ -126,6 +127,11 @@ export class Projector {
     this.drum = new DrumView({ ...fillDrumBand(holder), motion: this.motion, reducedMotion: this.reducedMotion, onLand: (spin) => this.landed(spin) });
     this.drum.sync();
     this.loop();
+  }
+
+  /** The drum's dance, from the stage. */
+  pose(pose: DrumPose | null): void {
+    if (this.drum) this.drum.pose = pose;
   }
 
   /** The show clock now (the laptop's, epoch ms). */

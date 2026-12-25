@@ -243,7 +243,7 @@
         <span class="stand-scene">
           {#if !seated}<span class="stand-scene__ground"></span>{/if}
           <span class="stand-scene__nino" data-bob={fall ? undefined : ''}><StandNino pose={poses.get(id) ?? standPose(0)} /></span>
-          {#if fall}<span class="stand-cover"><Cover songId={fall.songId} eager />{@render cross()}</span>{/if}
+          {#if fall}<span class="stand-cover"><Cover songId={fall.songId} load="now" />{@render cross()}</span>{/if}
         </span>
       {/snippet}
     </CardTile>

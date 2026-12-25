@@ -22,6 +22,9 @@ import { Garland } from './garland.ts';
 import type { BulbPulseCss } from '../../../packages/rules/beat-glide.ts';
 import { FinaleStage } from './finale.ts';
 import { FitLine } from './text-fit.ts';
+import { DanceFollower, drumPose, landingKnock, songDance } from '../model/song-dance.ts';
+import { letterWave } from '../model/moves.ts';
+import { Letters } from './letters.ts';
 import { RoundTitle, SongTile } from './parts.ts';
 import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
 
@@ -88,6 +91,10 @@ export class PlayScene implements SceneRenderer<PlayView> {
   /** The title and artist shrink to fit, then wrap, never «…» (D344). */
   private readonly titleFit: FitLine;
   private readonly artistFit: FitLine;
+  /** `title-wave`: the title's letters, off their line on the beat. */
+  private readonly letters: Letters;
+  /** What of the screen dances while the song plays (model/song-dance.ts). */
+  private readonly dance = new DanceFollower();
   private readonly suspense: HTMLElement;
   private readonly recent: HTMLElement;
   /** The flying copies (`spin`): above everything in the scene, never hit by the pointer. */
@@ -124,6 +131,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
     this.artist = h('p', 'play__artist');
     this.titleFit = new FitLine(this.title);
     this.artistFit = new FitLine(this.artist);
+    this.letters = new Letters(this.title);
     // The fonts may load after a title is fitted on a fallback's widths.
     document.fonts.addEventListener('loadingdone', () => this.refit());
     this.now = h('div', { class: 'play__now', attrs: { 'aria-live': 'polite' } }, this.title, this.artist);
@@ -169,13 +177,33 @@ export class PlayScene implements SceneRenderer<PlayView> {
       this.show(layout, live, visibleSongs(this.songs, nowMs, 1)[0] ?? null);
     }
     this.setMotion(motionAt(motion, nowMs), nowMs);
-    this.finale.tick(nowMs);
+    this.finale.tick(nowMs, this.shown?.title && motionAt(motion, nowMs) === 'idle' ? this.shown.title.atMs : null);
+    if (!live) this.dance.stop();
+    this.move(nowMs);
+  }
+
+  /** `landing-knock` on the landing's own bar, for one seen as it comes; then `window-beat`, `title-wave` and `drum-dance`:
+   * one at a time, while the song on screen plays and the drum rests; on the finale's stage only its finalists dance
+   * (render/finale.ts). */
+  private move(nowMs: number): void {
+    const music = this.env.music(nowMs);
+    const song = this.shown?.title ?? null;
+    const motion = this.body?.motion ?? null;
+    const danced = song && this.motion === 'idle' && !this.finaleOn && !this.env.still() ? { songId: song.songId, landedAtMs: song.atMs, spinAtMs: motion?.startAtMs ?? null } : null;
+    const knocked = danced && song && song.atMs > this.enteredAtMs ? landingKnock(danced, music, nowMs) : null;
+    const dance = knocked ?? (danced && music ? songDance(danced, music, nowMs, this.env.heat) : null);
+    const now = this.dance.follow(dance, music, nowMs);
+    this.env.dance(drumPose(now));
+    if (now?.move === 'wave' && song) this.letters.pose((i, n) => letterWave(now.step, i, n, now.perBar), now.gain * STAGE.letters.title.up, STAGE.letters.title.tilt);
+    else this.letters.rest();
   }
 
   /** Draw `layout`, moving from the one shown (`spin`, a cancel, a landing whose Spin wasn't seen) when `live`. */
   private show(layout: PlayLayout, live: boolean, newest: StageSong | null): void {
     const from = this.shown;
     this.shown = layout;
+    // The title itself from here: it flies, or another takes its place.
+    this.letters.rest();
     const before = live && from ? this.measure(from) : null;
     // The title: the landed song's words, or none while the drum turns (the box keeps the last words, unseen, so the
     // band keeps its height and the Suspense's «?» its place).
@@ -189,7 +217,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
     }
     setData(this.now, 'gone', title ? null : '');
     setHidden(this.now, title === null && newest === null);
-    // The row: a tile per song, in order; a tile whose song left is a spare again (after its way out, `move`).
+    // The row: a tile per song, in order; a tile whose song left is a spare again (after its way out, `animate`).
     const left: [songId: number, tile: SongTile][] = [];
     const keep = new Set(layout.row.map((s) => s.songId));
     for (const [songId, tile] of this.tiles) {
@@ -207,7 +235,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
       return tile.root;
     });
     this.recent.replaceChildren(...row);
-    if (before && from) this.move(before, from, layout, left);
+    if (before && from) this.animate(before, from, layout, left);
     else for (const [, tile] of left) this.retire(tile);
   }
 
@@ -315,7 +343,7 @@ export class PlayScene implements SceneRenderer<PlayView> {
    * tiles slide to their new places, the title flies into the row's first tile (its cover from the drum) or a cancel's
    * tile flies back up into the title, a tile that left slides out to the right. Reduced motion: cross-fades in place.
    */
-  private move(before: Before, from: PlayLayout, to: PlayLayout, left: [number, SongTile][]): void {
+  private animate(before: Before, from: PlayLayout, to: PlayLayout, left: [number, SongTile][]): void {
     const t = this.timing();
     const reduced = this.env.reducedMotion();
     // A flight into the row lands where the tiles end, not where the row's entrance has them now, and as the row

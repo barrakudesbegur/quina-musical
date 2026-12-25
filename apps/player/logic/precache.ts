@@ -4,13 +4,13 @@
 // JPEG XL where it decodes it, a feature test, else the JPEG cover or the PNG logo; never WebP). The build's own files
 // (fonts, the ninos, the stickers, the illustrations) are kept by the worker as it installs (__QUINA_PRECACHE__).
 //
-// Which, and when (17 Dec 2026): the phone's own cards' covers come at once; the rest trickles, one image every couple of
+// Which, and when (17 Dec 2026): the covers' sheet (26 KB, data/cover-index.ts) and the phone's own cards' covers come at once; the rest trickles, one image every couple of
 // seconds from a start of its own. A first visit is 5 MB, nearly all of it these images, and as the doors open hundreds
 // of phones make one together, on the mobile cells the laptop's hotspot and the card payments are on. What is on screen
 // never waits for this: it asks for its own images (an <img>), and what the screen already fetched costs nothing here.
 // The order says nothing of the Game: it comes from the printed cards and the round's public side, never from a Spin.
 // Pure: the page (device/precache.ts) and the cloud's load test bring the fetching, the keeping and the clock.
-import { coverFiles, type CoverSource } from '../../../packages/ui/data/cover-source.ts';
+import { coverFiles, coverSheet, type CoverSource } from '../../../packages/ui/data/cover-source.ts';
 import type { Catalog } from '../../../packages/ui/data/catalog.ts';
 import { imageSources } from '../../../packages/ui/data/media.ts';
 import type { PublicPlan } from '../../../packages/ui/plan.ts';
@@ -29,7 +29,7 @@ export interface NightMedia {
 }
 
 export interface NightImageList {
-  /** The phone's own cards' covers. */
+  /** The covers' sheet (every cover, tiny), then the phone's own cards' covers. */
   own: string[];
   /** Every other cover, the round's first, then the logos. */
   rest: string[];
@@ -40,6 +40,7 @@ export function nightImages({ catalog, plan, ownCards, roundSongs, covers: sourc
     const files = coverFiles(id, { ...source, jxl });
     return files === null ? [] : [(jxl ? files.jxl : null) ?? files.jpg];
   };
+  const sheet = coverSheet({ ...source, jxl });
   const own = new Set(ownCards.flatMap((id) => catalog.cards.get(id)?.sides.flatMap((s) => s.lines.flat()) ?? []).flatMap(cover));
   const others = [...roundSongs, ...[...catalog.songs.keys()].sort((a, b) => a - b)].flatMap(cover);
   const logos = (plan?.sponsors ?? []).flatMap((s) => {
@@ -47,7 +48,7 @@ export function nightImages({ catalog, plan, ownCards, roundSongs, covers: sourc
     const { jxl: jxlPath, src } = imageSources(s.logo);
     return [jxl && jxlPath !== null ? jxlPath : src];
   });
-  return { own: [...own], rest: [...new Set([...others, ...logos])].filter((url) => !own.has(url)) };
+  return { own: [...(sheet ? [sheet.jxl ?? sheet.jpg] : []), ...own], rest: [...new Set([...others, ...logos])].filter((url) => !own.has(url)) };
 }
 
 /**

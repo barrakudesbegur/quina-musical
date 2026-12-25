@@ -42,7 +42,7 @@
     void tick().then(() => {
       if (cancelled || !list) return;
       const heat = heatLevel(app.heat ?? 0);
-      const grid = heat === 'hot' || heat === 'fire' ? pulseGrid(app.beat, {
+      const grid = app.atmosphere && (heat === 'hot' || heat === 'fire') ? pulseGrid(app.beat, {
         offsetMs: app.cloudNow - app.localNow, localNowMs: Date.now(), timelineNowMs: performance.now(),
       }) : null;
       animations = landHistory(list, before, grid);

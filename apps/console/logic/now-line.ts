@@ -12,6 +12,7 @@
 //   - a Celebration's own music once the song before it has gone (celebrationBed): its Winning song, or the
 //     victory track (named, with its cover, once the engine says which: F23); also with no Celebration on, as the
 //     engine's `celebrationMusicPlaying` says (a cancelled Spin brings it back, D367);
+//   - an intro's track, named once the room hears it, from the intro through its Shuffle to the first Spin;
 //   - nothing.
 // In a Check, the music from before it keeps playing far down (D118, D191): `low`; the Hold music with it is low only as
 // the engine says (`check.music.low`: a track the cue started plays at its level, and nothing is ducked before the first
@@ -67,7 +68,13 @@ function nowSound(state: ShowState, instead: InsteadMusic | null, catalog?: Cata
   if (withCheck) return holdTrackSound(withCheck.mood === 'celebration' ? 'victory' : 'error', withCheck.track);
   if (instead) return holdTrackSound(instead, holdMusicNamed(state, instead));
   if (state.current) return { kind: 'song', songId: state.current.songId, title: state.current.title, artist: state.current.artist };
-  return celebrationBed(state, catalog) ?? { kind: 'none' };
+  return musicBed(state, catalog) ?? { kind: 'none' };
+}
+
+/** What plays with no song and no Hold music: a Celebration's own music (celebrationBed), else an intro's track. */
+export function musicBed(state: ShowState, catalog?: Catalog | null): ReturnType<typeof celebrationBed> {
+  const intro = state.introTrack;
+  return celebrationBed(state, catalog) ?? (intro && !state.current ? { kind: 'playlist', title: intro.title, artist: intro.artist ?? '', cover: intro.cover } : null);
 }
 
 /**

@@ -2,7 +2,7 @@
 // (scriptBlocks; NightScript.svelte) and what the left column says by itself (sayNow; SayNow.svelte). The facts come
 // from the live plan (logic/night-script.ts). Short lines, to read at a glance on stage. Every button it names is taken
 // from strings.ts, so the script and the console can't disagree; a name in «» is drawn heavier.
-import { quinaNumber, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
+import { quinaNumber, roundAt, roundTitle, type GamePlan } from '../../packages/ui/plan.ts';
 import type { AutoNote } from './logic/night-schedule.ts';
 import type { AnnounceMin, NightFacts, SayMoment, ScriptPart } from './logic/night-script.ts';
 import { S } from './strings.ts';
@@ -157,6 +157,7 @@ export function scriptBlocks(part: ScriptPart, facts: NightFacts | null, plan: G
             `Feu els anuncis. Amb ${b(cluster.announce)} sona la campaneta i la música baixa. Un altre toc i torna.`,
             `${b(S.before.start)}: sona la música d'introducció. Sortiu i presenteu-vos.`,
             'Expliqueu com es juga.',
+            `${b(S.interval.prizes(roundTitle(roundAt(plan, 1), plan)))}: surt la quina, i els mòbils en veuen els premis.`,
           ],
         },
         { title: EXPLAIN, kind: 'notes', lines: howToPlay(facts) },

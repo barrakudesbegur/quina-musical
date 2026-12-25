@@ -14,6 +14,7 @@ export function playerCovers(): CoverSource {
     base: PLAYER_CONFIG.coverBase,
     jxl: PLAYER_CONFIG.coverJxl && !isLocalHost(location.hostname),
     keyed: readCoverIndex(document.getElementById(COVER_INDEX_ID)?.textContent),
+    typedSets: CSS.supports('background-image', 'image-set(url("a.jxl") type("image/jxl"))'),
   };
   return source;
 }

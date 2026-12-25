@@ -155,6 +155,8 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   /** Quina 6's Intro, the round that plays the normal card's other side: «Gireu el cartró!»; and the Break before it. */
   turnCard: { fixture: 'turnCard', cards: 'default' },
   turnCardBreak: { fixture: 'interval', cards: 'default', patch: breakBefore(8) },
+  /** The night's first Intro at its Welcome: round 1's prizes still locked in Premis. */
+  introWelcome: { fixture: 'openingWelcome', cards: 'default' },
   /** The night's first round's Intro: the doors' welcome stays, the header says the presenters are speaking. */
   introFirst: { fixture: 'roundStart', cards: 'default', patch: (s) => ({ ...s, intro: s.intro && { ...s.intro, round: 1, afterBreak: false } }) },
   shuffle: { fixture: 'shuffle', cards: 'default' },

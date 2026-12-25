@@ -8,6 +8,7 @@ import { stageView } from '../../../../stage/view.ts';
 import { ANIM_NAMES, diffMoments, momentsOf, type AnimDetail, type MomentInputs, type Moments } from '../../../../stage/model/moments.ts';
 import { NO_CHECK_MEMORY } from '../../../../stage/model/check.ts';
 import type { LiveNotes } from '../../../../stage/view.ts';
+import { SHUFFLE_MOTION as M } from '../../../../../packages/rules/shuffle-motion.ts';
 
 const NOW = 1_800_000_000_000;
 const inputs = (nowMs: number, extra: Partial<MomentInputs> = {}): MomentInputs => ({
@@ -211,13 +212,13 @@ test('the next card\'s Check enters again without leaving the scene', () => {
 });
 
 test('shuffle phases fire as the clock crosses them', () => {
-  const state = FIXTURES.shuffle(NOW).state; // window +500 … +9500
+  const state = FIXTURES.shuffle(NOW).state; // window +500, SHUFFLE_MOTION's length
   const at = (ms: number) => momentsOf(viewOf(state), inputs(NOW + ms));
   assert.deepEqual(diffMoments(at(0), at(499)), []);
-  assert.deepEqual(diffMoments(at(499), at(500)), [{ name: 'shuffle', phase: 'appear' }]);
-  const phases = [500, 1500, 2500, 3500, 5000, 8500, 9500].map(at);
+  assert.deepEqual(diffMoments(at(499), at(500)), [{ name: 'shuffle', phase: 'swirl' }]);
+  const phases = [500, 2000, 500 + 1000 * M.lockSec + 1, 500 + 1000 * M.totalSec].map(at);
   const fired = phases.slice(1).flatMap((m, i) => diffMoments(phases[i], m));
-  assert.deepEqual(fired.map((a) => (a.name === 'shuffle' ? a.phase : a.name)), ['jiggle', 'fly', 'settle', 'done']);
+  assert.deepEqual(fired.map((a) => (a.name === 'shuffle' ? a.phase : a.name)), ['lock', 'done']);
 });
 
 test('heat fires when a new sample starts; pause and link-lost when they change', () => {

@@ -14,6 +14,8 @@
 //     Celebration's press (`celebrationNext`); while «Seguides» reveals in a row, a press stops it. Nothing under
 //     review (D135: the review's choices are the tablet's only) or between two cards;
 //   - play: Següent;
+//   - the Welcome (the night's first intro's first step): on to round 1's prizes (`roundIntro` again), the cluster's big
+//     button;
 //   - round start: Barreja once the round is introduced (the cluster's big button, in Següent's place: the user's F2),
 //     nothing while the Shuffle runs, then Següent;
 //   - the Desgraciat round with one card left standing: "Comprovar #57" (`claim` for the last card standing,
@@ -28,7 +30,7 @@
 //   - before the night and after it: nothing. The doors' «Començar la nit» is a tap only, on purpose (D304): an A pressed
 //     while testing the remote mustn't start the show.
 import { roundOnScreen, type CommandFields, type ShowState } from '@quina/protocol';
-import type { AnyCommandArgs, AnyCommandName, FlowFields } from '../../../packages/ui/flow.ts';
+import type { AnyCommandArgs, AnyCommandName, FlowFields, ShowScene } from '../../../packages/ui/flow.ts';
 import type { GamePlan } from '../../../packages/ui/plan.ts';
 import { checkPress } from './check.ts';
 import { shuffleCountdown } from './countdown.ts';
@@ -36,7 +38,7 @@ import { roundIntroArgs } from './show-data.ts';
 import { standingSummary } from './standing.ts';
 
 /** The console control that does it (each carries `data-default` when it's the one). */
-export type DefaultControl = 'next' | 'check' | 'claimPad' | 'finalePad' | 'padElsewhere' | 'finaleCue' | 'shuffle' | 'interval' | 'roundIntro' | 'endPause' | 'claimLast';
+export type DefaultControl = 'next' | 'check' | 'claimPad' | 'finalePad' | 'padElsewhere' | 'finaleCue' | 'shuffle' | 'interval' | 'roundIntro' | 'toPrizes' | 'endPause' | 'claimLast';
 
 export type DefaultCommand =
   | { cmd: 'next' }
@@ -103,6 +105,7 @@ export function defaultAction(input: DefaultActionInput): DefaultAction | null {
       return next(input);
     }
     case 'roundStart':
+      if (flow.intro?.welcome) return { control: 'toPrizes', command: { cmd: 'roundIntro', args: roundIntroArgs(plan, flow.intro.round) }, enabled: can('roundIntro') };
       if (flow.intro !== null) return { control: 'shuffle', command: { cmd: 'newRound' }, enabled: can('newRound') };
       if (shuffleCountdown(flow.shuffle, nowMs)) return null;
       return next(input);
@@ -128,8 +131,11 @@ export function defaultAction(input: DefaultActionInput): DefaultAction | null {
 export const keyDefault = (action: DefaultAction | null): DefaultAction | null => (action?.control === 'padElsewhere' ? null : action);
 
 /** The step a press of the default action takes: its control and the command it sends (not the command's fields: each
- *  «Destapa» reveals the next song, the same step). Null: nothing to press. */
-export const defaultStep = (action: DefaultAction | null): string | null => (action ? `${action.control}:${action.command.cmd}` : null);
+ *  «Destapa» reveals the next song, the same step). Null: nothing to press. The doors are a step of their own though A does
+ *  nothing there: «Començar la nit» is in the big place, and «Premis» takes it. A second tap that skipped the Welcome would
+ *  unlock round 1's prizes on the phones, for good. */
+export const defaultStep = (action: DefaultAction | null, scene: ShowScene | null = null): string | null =>
+  action ? `${action.control}:${action.command.cmd}` : scene === 'before' ? 'doors' : null;
 
 /**
  * One press is one step (the combined verify of 4 Dec: «Passa al descans» pressed 207 ms after the Bingo's Celebration

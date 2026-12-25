@@ -111,7 +111,7 @@ if (recorder) window.demo = recorder;
 const stageEl = document.getElementById('stage');
 const stageMounted = Boolean(stageEl && params.get('stage') !== '0');
 if (stageEl && stageMounted) {
-  mountStage(stageEl, { bus });
+  mountStage(stageEl, { bus }, { drumPose: (pose) => (drum.pose = pose) });
   document.body.classList.add('has-stage');
   // Over the projected stage the operator's controls are hidden unless H showed them last time (remembered),
   // the debug HUD needs ?debug=1 (it shows the next song and the Phase), and flash messages show only with

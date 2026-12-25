@@ -199,6 +199,20 @@ test('a tap back to scrolled cards keeps the strip covered through the last anim
   await page.close();
 });
 
+// 25 Dec 2026: the home came up empty in 4 of 10 loads, when the page opened with the song on a card already playing.
+test('a phone opened while its song plays always shows its cards', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await Promise.all(Array.from({ length: 10 }, async () => {
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(relay.url + '/player/?demo=play&bpm=120&view=cartrons&cards=1,2,3,4,5,6,7,8,9,10');
+    await expect(page.locator('.tiles .card-tile')).toHaveCount(10);
+    expect(errors).toEqual([]);
+  }));
+  await context.close();
+});
+
 test('many cards keep their marks on scroll and fold back into the tapped tile', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   const cards = Array.from({ length: 30 }, (_, i) => i + 1);

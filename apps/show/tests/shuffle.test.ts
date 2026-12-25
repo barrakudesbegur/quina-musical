@@ -122,3 +122,52 @@ test('the Shuffle in the show: roundStart, `shuffle.scheduled` without the Queue
   const start = after.find((e) => e.type === 'startTransition');
   assert.ok(start && start.type === 'startTransition' && start.plan.T > h.show.env.now(), 'the first landing comes after the Shuffle');
 });
+
+test("the Shuffle's sound starts with its picture, and goes only with a Shuffle dropped before its end", () => {
+  const sounds = (out: readonly Effect[]) => out.flatMap((e) => (e.type === 'shuffleSound' ? [e.at] : []));
+  const shuffled = () => {
+    const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false }, shuffled: false });
+    h.send('unlock');
+    h.send('roundIntro');
+    const at = h.show.env.now();
+    assert.deepEqual(sounds(h.send('newRound')), [at]);
+    return h;
+  };
+  const whole = shuffled();
+  assert.deepEqual(sounds(whole.advance(FLOW.shuffleSec + 1)), [], 'it rings out by itself');
+  assert.deepEqual(sounds(whole.send('endGame')), []);
+  const dropped = shuffled();
+  dropped.advance(1);
+  assert.deepEqual(sounds(dropped.send('endGame')), [null]);
+});
+
+test('«Barreja a cada quina» off: only the first round has the show; the others draw and journal the same, and start at once', () => {
+  const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false }, shuffled: false });
+  h.send('unlock');
+  const shuffle = (number: number) => {
+    h.send('roundIntro', { number });
+    const out = h.send('newRound', { number });
+    const [s] = out.flatMap((e) => (e.type === 'emit' && e.message.type === 'shuffle.scheduled' ? [e.message] : []));
+    const sound = out.find((e) => e.type === 'shuffleSound');
+    const entry = out.flatMap((e) => (e.type === 'journal' && e.entry.kind === 'round.started' ? [e.entry] : []))[0];
+    assert.equal(entry?.queue.length, pool.length, 'drawn and journaled');
+    return { sec: s ? (s.endAtMs - s.startAtMs) / 1000 : null, quick: sound?.type === 'shuffleSound' ? (sound.quick ?? false) : null, settings: entry?.settings };
+  };
+  const { shuffleSec, quickShuffleSec } = FLOW;
+  const near = (a: number | null, b: number) => assert.ok(a !== null && Math.abs(a - b) < 1e-3, `${a} for ${b}`);
+  h.send('setGame', { shuffleEveryRound: false });
+  const first = shuffle(1);
+  near(first.sec, shuffleSec);
+  assert.equal(first.quick, false, "the night's first keeps its show");
+  assert.equal(first.settings?.shuffleEveryRound, false, 'journaled with the settings');
+  h.advance(shuffleSec + 0.1);
+  forceNewRound(h, { number: 2 });
+  const second = h.show.shuffle!;
+  near(second.endAt - second.startAt, quickShuffleSec);
+  h.send('next');
+  assert.ok(h.advance(quickShuffleSec + 0.2).some((e) => e.type === 'startTransition'), 'the first song starts at once');
+  h.advance(30);
+  h.send('setGame', { shuffleEveryRound: true });
+  forceNewRound(h, { number: 3 });
+  near(h.show.shuffle!.endAt - h.show.shuffle!.startAt, shuffleSec);
+});

@@ -58,6 +58,7 @@
         data-marked={marked ? 'true' : 'false'}
         data-state={marked ? 'marked' : 'empty'}
         data-playing={isPlaying ? 'true' : undefined}
+        data-dance={isPlaying && !crosses ? 'cell' : undefined}
         data-line={li}
       >
         {#if marked && crosses}
