@@ -116,6 +116,15 @@ final class WebWindowController: NSObject, NSWindowDelegate, WKNavigationDelegat
   /// The Console's frame came back from the person's last session.
   private var remembered = false
   private var retry: DispatchWorkItem?
+  /// A verify run's own place for a projector screen (the test socket's `webFrame`): kept through every view, at an
+  /// ordinary window's level, so hours of a run never cover the person's screen. Nil: its whole display.
+  var heldFrame: NSRect? {
+    didSet {
+      guard let heldFrame else { return }
+      window.level = .normal
+      window.setFrame(heldFrame, display: true)
+    }
+  }
   /// The Console's size when it first opens (the tablet's, 1194×834); it remembers the person's after that.
   static let consoleSize = NSSize(width: 1194, height: 834)
   /// A page that doesn't answer (the relay is still starting) is asked again this often.
@@ -179,6 +188,10 @@ final class WebWindowController: NSObject, NSWindowDelegate, WKNavigationDelegat
       return
     }
     if spec.fullScreen {
+      if heldFrame != nil {
+        if !window.isVisible { window.orderFrontRegardless() }
+        return
+      }
       if window.frame != screen.frame { window.setFrame(screen.frame, display: true) }
       // In front on its own display, without taking the person's focus from the app they're in.
       window.orderFrontRegardless()

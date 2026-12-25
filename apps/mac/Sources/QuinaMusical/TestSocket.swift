@@ -26,7 +26,8 @@
 //   {"do":"webSnapshot","id":"screen-1","path":"/x.png"}   the page as WebKit draws it (takeSnapshot)
 //   {"do":"webEval","id":"screen-1","js":"<expression>"}   the expression's value, as JSON text
 //   {"do":"webFrame","id":"screen-1","frame":[x,y,w,h]}    moves and sizes it (a verify run keeps a projector screen
-//                                                     small, in a corner, so it never covers the person's screen)
+//                                                     small, in a corner, so it never covers the person's screen:
+//                                                     a verify build keeps it there)
 //   {"do":"webClose","id":"console"}                 as the window's close button
 import AppKit
 import Darwin
@@ -136,7 +137,8 @@ final class TestSocket {
       reply(["ok": true])
     case "webFrame":
       guard let f = m["frame"] as? [Double], f.count == 4 else { reply(["ok": false, "error": "frame [x,y,w,h]"]); return }
-      w.window.setFrame(NSRect(x: f[0], y: f[1], width: f[2], height: f[3]), display: true)
+      let frame = NSRect(x: f[0], y: f[1], width: f[2], height: f[3])
+      if w.spec.fullScreen && BundlePaths.isVerifyBuild { w.heldFrame = frame } else { w.window.setFrame(frame, display: true) }
       reply(["ok": true])
     default:
       reply(["ok": false, "error": "unknown \(verb)"])
