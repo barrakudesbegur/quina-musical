@@ -24,6 +24,7 @@ const CHALLENGE_VALUE = /^[A-Za-z0-9_-]{43}$/;
 
 interface DnsRecord {
   id: string;
+  type: string;
   name: string;
   content: string;
 }
@@ -51,7 +52,9 @@ export async function lanDns(request: Request, env: LanDnsEnv, fetcher: typeof f
     return `/zones/${zone.id}/dns_records`;
   };
   const clearChallenge = async (at: string): Promise<void> => {
-    for (const old of await api<DnsRecord[]>('GET', `${at}?type=TXT&name.exact=${CHALLENGE}`)) await api('DELETE', `${at}/${old.id}`);
+    // Its name is read again here: were the filter ever ignored, the answer would be every TXT record of the zone.
+    const ours = (await api<DnsRecord[]>('GET', `${at}?type=TXT&name.exact=${CHALLENGE}`)).filter((r) => r.type === 'TXT' && r.name === CHALLENGE);
+    for (const old of ours) await api('DELETE', `${at}/${old.id}`);
   };
 
   if (request.method === 'DELETE') {
@@ -70,7 +73,7 @@ export async function lanDns(request: Request, env: LanDnsEnv, fetcher: typeof f
     const { address } = asked;
     const name = lanName(address);
     const at = await records();
-    const all = await api<DnsRecord[]>('GET', `${at}?type=A&name.endswith=.${LAN_DOMAIN}&per_page=100`);
+    const all = (await api<DnsRecord[]>('GET', `${at}?type=A&name.endswith=.${LAN_DOMAIN}&per_page=100`)).filter((r) => r.name.endsWith(`.${LAN_DOMAIN}`));
     if (all.some((r) => r.name === name && r.content === address)) return json(200, { ok: true, name });
     if (all.length >= MAX_NAMES) return json(409, { ok: false, error: `${String(all.length)} names already: delete old ones in the zone` });
     await api('POST', at, { type: 'A', name, content: address, ttl: NAME_TTL, proxied: false, comment: 'quina: a show laptop on a hotspot' });

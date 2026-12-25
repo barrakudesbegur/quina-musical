@@ -77,7 +77,7 @@ test('no internet: asked again a minute later; a cloud that isn\'t set up: ten; 
   assert.deepEqual(off.asked, []);
 });
 
-test('Let\'s Encrypt hears nothing while a show runs or the cloud isn\'t set up, and at most once every six hours, restarts included', async () => {
+test('Let\'s Encrypt hears nothing while a show runs or the cloud isn\'t set up; an order that fails is made again in ten minutes, then twice as long each time, up to six hours, restarts included', async () => {
   let ready = false;
   const cloud = () => Response.json({ ready, ok: true });
   const l = laptop(cloud);
@@ -94,9 +94,17 @@ test('Let\'s Encrypt hears nothing while a show runs or the cloud isn\'t set up,
   const again = laptop(cloud, { home: l.home });
   await again.look(null);
   assert.equal(orders(again.asked), 0);
-  again.clock.now += 6 * 3600_000 + 700_000;
-  await again.look(null);
-  assert.equal(orders(again.asked), 1);
+  // Every minute for two days: 10, 20, 40, 80, 160, 320 and then 360 minutes apart, never closer.
+  const at: number[] = [];
+  const from = l.clock.now;
+  for (let minute = 1; minute <= 48 * 60; minute++) {
+    again.clock.now = from + minute * 60_000;
+    const before = orders(again.asked);
+    await again.look(null);
+    if (orders(again.asked) > before) at.push(minute);
+  }
+  const gaps = at.map((m, i) => m - (at[i - 1] ?? 0));
+  assert.deepEqual(gaps.slice(0, 8), [10, 20, 40, 80, 160, 320, 360, 360]);
 });
 
 test('due: none, another name\'s, or in its last third', () => {

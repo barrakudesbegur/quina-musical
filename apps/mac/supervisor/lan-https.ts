@@ -18,6 +18,9 @@ const NO_ANSWER_MS = 60_000;
 const REFUSED_MS = 10 * 60_000;
 /** Let's Encrypt gives five certificates a week for the same names, and both laptops ask for the same ones. */
 const ORDER_AGAIN_MS = 6 * 3600_000;
+/** An order that failed used none of them: soon again, then twice as long each time, up to that. */
+const FAILED_MS = 10 * 60_000;
+const waitAfter = (failed: number): number => (failed ? Math.min(ORDER_AGAIN_MS, FAILED_MS * 2 ** (failed - 1)) : ORDER_AGAIN_MS);
 /** Cloudflare answers with a new record within seconds; Let's Encrypt asks from several places. */
 const DNS_SETTLES_MS = 20_000;
 
@@ -110,17 +113,20 @@ export class LanHttps {
     }
     // Kept on disk: opening the app again and again must not use up the week's certificates.
     const asked = path.join(this.dir, 'asked.json');
-    const lastMs = (() => {
+    const last = (() => {
       try {
-        return Number((JSON.parse(fs.readFileSync(asked, 'utf8')) as { atMs?: unknown }).atMs) || 0;
+        const { atMs, failed } = JSON.parse(fs.readFileSync(asked, 'utf8')) as { atMs?: unknown; failed?: unknown };
+        return { atMs: Number(atMs) || 0, failed: Number(failed) || 0 };
       } catch {
-        return 0;
+        return { atMs: 0, failed: 0 };
       }
     })();
-    this.orderAgainMs = lastMs + ORDER_AGAIN_MS;
+    this.orderAgainMs = last.atMs ? last.atMs + waitAfter(last.failed) : 0;
     if (this.now() < this.orderAgainMs) return;
-    write(asked, JSON.stringify({ atMs: this.now() }));
-    this.orderAgainMs = this.now() + ORDER_AGAIN_MS;
+    // Written as failed before it is asked for, and put right at the end: a crash in the middle counts as one.
+    const failed = last.failed + 1;
+    write(asked, JSON.stringify({ atMs: this.now(), failed }));
+    this.orderAgainMs = this.now() + waitAfter(failed);
     this.say('https: asking Let\'s Encrypt for this laptop\'s certificate');
     try {
       const pem = await orderCertificate({
@@ -132,6 +138,8 @@ export class LanHttps {
         },
       });
       write(tlsFile(this.dir), pem);
+      write(asked, JSON.stringify({ atMs: this.now(), failed: 0 }));
+      this.orderAgainMs = this.now() + ORDER_AGAIN_MS;
       this.say(`https: this laptop's certificate is good until ${new X509Certificate(pem).validTo}`);
     } finally {
       await this.cloud(creds, 'DELETE');

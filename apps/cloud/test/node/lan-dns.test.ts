@@ -7,7 +7,7 @@ import { MAX_NAMES, lanDns } from '../../src/lan-dns.ts';
 const TOKEN = 'throwaway-dns-token';
 type Rec = { id: string; type: string; name: string; content: string; ttl: number; proxied?: boolean };
 
-function zone(records: Rec[] = [], o: { status?: number } = {}) {
+function zone(records: Rec[] = [], o: { status?: number; deaf?: boolean } = {}) {
   const calls: string[] = [];
   let n = 0;
   const fetcher = (async (input: string, init: RequestInit) => {
@@ -19,6 +19,8 @@ function zone(records: Rec[] = [], o: { status?: number } = {}) {
     if (o.status) return Response.json({ success: false, errors: [{ code: 10_000, message: `bad ${TOKEN}` }] }, { status: o.status });
     if (url.pathname === '/client/v4/zones') return answer(url.searchParams.get('name') === 'barrakudesbegur.org' ? [{ id: 'z1' }] : []);
     const q = url.searchParams;
+    // An API that takes no notice of what was asked for: every record of the zone.
+    if (o.deaf && init.method === 'GET') return answer([...records]);
     if (init.method === 'GET') return answer(records.filter((r) => r.type === q.get('type') && (!q.has('name.exact') || r.name === q.get('name.exact')) && r.name.endsWith(q.get('name.endswith') ?? '')));
     if (init.method === 'POST') return answer(records[records.push({ id: `r${String(++n)}`, ...(JSON.parse(String(init.body)) as Omit<Rec, 'id'>) }) - 1]);
     if (init.method === 'DELETE') return answer(records.splice(records.findIndex((r) => url.pathname.endsWith(`/${r.id}`)), 1)[0]);
@@ -55,6 +57,19 @@ test('the challenge takes the place of the one before, and goes; the zone\'s oth
   assert.deepEqual(z.records.slice(1).map((r) => [r.type, r.name, r.content]), [['TXT', '_acme-challenge.quina-lan.barrakudesbegur.org', `"${'b'.repeat(43)}"`]]);
   assert.equal((await z.ask('DELETE')).status, 200);
   assert.deepEqual(z.records, [site]);
+});
+
+test('were Cloudflare ever to answer with the whole zone, its mail and its sites keep their records', async () => {
+  const others: Rec[] = [
+    { id: 'spf', type: 'TXT', name: 'barrakudesbegur.org', content: '"v=spf1"', ttl: 1 }, { id: 'mx', type: 'MX', name: 'barrakudesbegur.org', content: 'mail', ttl: 1 },
+    { id: 'other', type: 'TXT', name: '_acme-challenge.barrakudesbegur.org', content: '"another"', ttl: 1 }, { id: 'www', type: 'A', name: 'www.barrakudesbegur.org', content: '192.0.2.1', ttl: 1 },
+  ];
+  const z = zone([...others], { deaf: true });
+  await z.ask('PUT', { challenge: 'a'.repeat(43) });
+  assert.equal((await z.ask('DELETE')).status, 200);
+  assert.deepEqual(z.records, others);
+  assert.equal((await z.ask('PUT', { address: '10.0.0.5' })).status, 201);
+  assert.deepEqual(z.records.slice(0, 4), others);
 });
 
 test('without the secret it says so and asks Cloudflare nothing; a full list refuses; a refusal never says the token', async () => {
