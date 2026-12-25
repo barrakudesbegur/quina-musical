@@ -373,13 +373,15 @@
   background: color-mix(in oklab, var(--bulb) 32%, var(--color-line));
 }
 
+/* The halo and the light are two pieces, each with the pattern's opacity: one opacity over both has the GPU put every
+   lamp together aside, thirteen times a frame. */
 .heat__lamp {
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 /* The halo: a soft glow under the light, bigger and brighter with the Heat. On its own it only pulses on the beat
    (`bulb-beat`, below): its opacity is `--halo-o`, which the pulse rises from. */
-.heat__lamp::before {
+.heat__lamp--halo::before {
   --halo-o: calc(0.35 + var(--heat, 0) * 0.65);
   content: '';
   position: absolute;
@@ -395,7 +397,7 @@
 }
 
 /* The light: the colour inside the outline, with a small gloss. */
-.heat__lamp::after {
+.heat__lamp--light::after {
   content: '';
   position: absolute;
   inset: var(--player-bulb-border);
@@ -475,7 +477,7 @@
   transition: opacity var(--dur-flame-die) linear;
 }
 
-.heat[data-state='idle'] :is(.heat__glass, .heat__lamp::after) {
+.heat[data-state='idle'] :is(.heat__glass, .heat__lamp--light::after) {
   transition: background-color var(--dur-slow) linear;
 }
 
@@ -3328,13 +3330,13 @@
      (which moves the lamp's own opacity), all bulbs together: the loop is the phone's pulse (`--pulse-period`, its
      phase `--pulse-delay` on the timeline's zero, Heat.svelte pins it), gliding through a change of song. The pulse is
      on the lamps' groups (Heat.svelte), so a write restyles the lamps alone. */
-  :where(.player[data-motion='full']) .heat__group[data-beat] .heat__lamp::before {
+  :where(.player[data-motion='full']) .heat__group[data-beat] .heat__lamp--halo::before {
     animation: player-garland-beat var(--pulse-period) linear var(--pulse-delay, 0ms) infinite;
   }
 
   /* Cool or idle: each lamp breathes at its own random phase. */
   :where(.player[data-motion='full']) .heat[data-pattern='breathe'] .heat__lamp {
-    animation: player-garland-breathe var(--period) ease-in-out calc(var(--seed) * var(--period) * -1) infinite alternate;
+    animation: player-garland-breathe var(--period) steps(8) calc(round(down, var(--seed) * 32, 1) / 32 * var(--period) * -1) infinite alternate;
   }
 
   /* Warm: a swell of light rolls left to right. */
@@ -3376,7 +3378,8 @@
   }
 }
 
-/* `bulb-beat`: a quick swell on the beat (a tenth of the pulse), then an ease back to the halo's rest. */
+/* `bulb-beat`: a quick swell on the beat (a tenth of the pulse), then an ease back to the halo's rest, there by the middle of
+   the pulse: a phone with nothing else moving draws nothing until the next beat. */
 @keyframes player-garland-beat {
   0% {
     scale: 1;
@@ -3387,20 +3390,32 @@
   10% {
     scale: 1.45;
     opacity: min(1, calc(var(--halo-o) + 0.35));
-    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+    animation-timing-function: cubic-bezier(0.3, 0.9, 0.55, 1);
   }
 
+  60%,
   100% {
     scale: 1;
     opacity: var(--halo-o);
   }
 }
 
+/* An ease in and out, in 32 small steps that every lamp takes at the same moments (its delay is a whole number of them):
+   about eight redraws a second instead of the screen's sixty or more, through the whole of the doors and the Breaks. */
 @keyframes player-garland-breathe {
-  from {
+  0% {
     opacity: 1;
   }
-  to {
+  25% {
+    opacity: 0.934;
+  }
+  50% {
+    opacity: 0.775;
+  }
+  75% {
+    opacity: 0.616;
+  }
+  100% {
     opacity: 0.55;
   }
 }
@@ -3521,15 +3536,9 @@
    clipped to a cone, swept by transform). Over the content: option A's particles. Over everything, for 600 ms: the flash. */
 .player {
   --player-your-song-gold: radial-gradient(120% 80% at 50% 0%, var(--color-gold-light) 0%, #ffb020 40%, #b86a00 100%);
-  /* The beam's light along its length: eased, still about 10 % where it leaves the screen (#94), never a cut-off end. */
-  --player-your-song-beam: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 0.55),
-    rgb(255 255 255 / 0.32) 28%,
-    rgb(255 255 255 / 0.18) 52%,
-    rgb(255 255 255 / 0.1) 70%,
-    rgb(255 255 255 / 0.05) 100%
-  );
+  /* The beam: a cone of light, eased along its length, still about 10 % where it leaves the screen (#94), never a cut-off
+     end. Drawn as one picture: a gradient cut by a clip-path took the GPU a layer and a mask for each beam, every frame. */
+  --player-your-song-beam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='.55'/%3E%3Cstop offset='.28' stop-color='%23fff' stop-opacity='.32'/%3E%3Cstop offset='.52' stop-color='%23fff' stop-opacity='.18'/%3E%3Cstop offset='.7' stop-color='%23fff' stop-opacity='.1'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='.05'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23b)' d='M42.4 0h15.2L100 100H0z'/%3E%3C/svg%3E");
 }
 
 .your-song,
@@ -3585,8 +3594,7 @@
   width: var(--player-your-song-beam-w);
   height: var(--player-your-song-beam-h);
   transform-origin: 50% 0;
-  background: var(--player-your-song-beam);
-  clip-path: polygon(42.4% 0, 57.6% 0, 100% 100%, 0 100%);
+  background: var(--player-your-song-beam) center / 100% 100% no-repeat;
 }
 
 /* Long enough to pass the bottom edge at any angle of the ±24° sweep (#94): 145 % of the screen, the cone as wide as
