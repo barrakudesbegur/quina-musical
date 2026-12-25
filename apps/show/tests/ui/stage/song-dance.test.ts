@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { StepClock } from '../../../../stage/model/music-steps.ts';
-import { SONG_DANCE, phraseMove, songDance, type DancedSong } from '../../../../stage/model/song-dance.ts';
+import { DanceFollower, SONG_DANCE, drumPose, phraseMove, songDance, type DancedSong } from '../../../../stage/model/song-dance.ts';
 
 const T = 1_800_000_000_000;
 const clock = (bpm = 120) => {
@@ -66,4 +66,30 @@ test('without phrases (an older engine) or music, rest', () => {
   const c = new StepClock();
   c.hear({ bpm: 120, beatsPerBar: 4, downbeatAtMs: T }, T);
   for (let ms = 0; ms < 40_000; ms += 100) assert.equal(songDance(song(0), c.at(T + ms)!, T + ms, () => 0.9), null);
+});
+
+test('a dance cut short goes back to rest over a few frames; one at its end is over', () => {
+  const c = clock();
+  const follower = new DanceFollower();
+  const music = (ms: number) => c.at(T + ms)!;
+  const dance = songDance(song(0), music(18_000), T + 18_000, () => 0.9);
+  assert.equal(dance?.move, 'drum');
+  assert.equal(follower.follow(dance, music(18_000), T + 18_000), dance);
+  const next = follower.follow(null, null, T + 18_100)!;
+  assert.ok(next.gain > 0.5 && next.gain < 1 && Math.abs(next.step - dance!.step - 0.2) < 1e-6);
+  assert.equal(follower.follow(null, null, T + 18_000 + SONG_DANCE.stopMs), null);
+  // The window's last beat: no other hit after it.
+  const last = { move: 'window', step: 15.8, perBar: 4, gain: 1, level: 'hot' } as const;
+  follower.follow(last, music(1000), T);
+  assert.equal(follower.follow(null, music(1000), T + 60), null);
+});
+
+test("the drum's pose: the window or the covers, never both, and the cover in the window hardly", () => {
+  const at = (move: 'window' | 'wave' | 'drum', level: 'hot' | 'fire' = 'fire') => drumPose({ move, step: 4.5, perBar: 4, gain: 1, level });
+  assert.equal(at('wave'), null);
+  assert.equal(at('window')?.cover, null);
+  const drum = at('drum')!;
+  assert.ok(drum.swell === 0 && drum.wave === null);
+  assert.ok(drum.cover!(2).up > 40 && drum.cover!(0).up < 15 && drum.cover!(0).tip === 0);
+  assert.ok(at('drum', 'hot')!.cover!(2).up < drum.cover!(2).up, 'hotter, higher');
 });

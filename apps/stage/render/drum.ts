@@ -8,11 +8,23 @@ import { Flapper, FIXED_STEP } from '../../../packages/rules/drum-physics.ts';
 import { positionAt, velocityAt } from '../../../packages/rules/drum-solver.ts';
 import { createAlbumCard, type Album } from './drum-cards.ts';
 import { DRUM_LOOK, cardTransform, cardsInView, shadeAt } from '../model/drum-look.ts';
+import type { DrumPose } from '../model/song-dance.ts';
 import type { DrumMotion, DrumSpin } from '../../../packages/rules/drum-motion.ts';
 import './drum.css';
 
 const MOTION_BLUR_MIN_PIXELS_PER_FRAME = 6;
 const MOTION_BLUR_STRENGTH = 0.2;
+
+/** How much bigger the window gets on a bar's first beat, and the cover in it. */
+const WINDOW_SWELL = 0.075;
+const COVER_SWELL = 0.06;
+
+/** What the dance adds to the transform of the card `k` places from the window. */
+function posedCard(pose: DrumPose, k: number): string {
+  const { up, tip } = pose.cover?.(k) ?? { up: 0, tip: 0 };
+  const scale = k === 0 && pose.swell ? ` scale(${(1 + COVER_SWELL * pose.swell).toFixed(4)})` : '';
+  return ` translateY(calc(${(-up).toFixed(2)} * var(--drum-unit))) rotateZ(${tip.toFixed(3)}deg)${scale}`;
+}
 
 /** A card on the drum: a song and its cover. */
 export interface DrumCard extends Album {
@@ -116,6 +128,10 @@ export class DrumView {
   private drawnLeaving: { el: HTMLElement; hidden: boolean } | null = null;
   lastAudible: number | null;
   lastLanding?: DrumLanding;
+  /** Its dance now (ANIMATIONS.md `window-beat`, `drum-dance`), null at rest: the covers off their places, the window's
+   * swell. The stage sets it on every frame it dances. */
+  pose: DrumPose | null = null;
+  private posed = false;
   /** The card list drawn (DrumMotion.cardsVersion) and the selection drawn on it. */
   private drawnCards = -1;
   private drawnSelection: number | null = null;
@@ -194,7 +210,9 @@ export class DrumView {
   placeCards(cards: readonly DrumCard[], position: number, leaving: { id: number; hidden: boolean } | null = null): void {
     const leavingEl = leaving ? (this.cardEls.get(leaving.id) ?? null) : null;
     const leavingSame = leavingEl === (this.drawnLeaving?.el ?? null) && (leaving?.hidden ?? false) === (this.drawnLeaving?.hidden ?? false);
-    if (position === this.drawnAt && cards === this.drawnList && leavingSame) return;
+    const { pose } = this;
+    if (!pose && !this.posed && position === this.drawnAt && cards === this.drawnList && leavingSame) return;
+    this.posed = pose !== null;
     this.drawnAt = position;
     this.drawnList = cards;
     if (!leavingSame) {
@@ -207,13 +225,14 @@ export class DrumView {
       const id = cards[index]?.id;
       const card = id == null ? undefined : this.cardEls.get(id);
       if (!card) continue;
-      card.style.transform = cardTransform(offset, this.stepDegrees);
+      card.style.transform = cardTransform(offset, this.stepDegrees) + (pose ? posedCard(pose, Math.round(offset)) : '');
       const shade = card.lastElementChild;
       if (shade instanceof HTMLElement) shade.style.opacity = shadeAt(offset).toFixed(3);
       if (card === leavingEl && leaving?.hidden) continue;
       shown.add(card);
       if (!this.inView.has(card)) card.style.visibility = 'visible';
     }
+    this.reticle.style.scale = pose?.swell ? String(1 + WINDOW_SWELL * pose.swell) : '';
     for (const card of this.inView) if (!shown.has(card)) card.style.visibility = '';
     this.inView = shown;
   }

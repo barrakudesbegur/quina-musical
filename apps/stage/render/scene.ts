@@ -2,6 +2,8 @@
 import type { AnimDetail } from '../model/moments.ts';
 import { CA } from '../../../packages/ui/i18n/ca.ts';
 import type { SceneView, StageView } from '../view.ts';
+import type { MusicSteps } from '../model/music-steps.ts';
+import type { DrumPose } from '../model/song-dance.ts';
 
 export interface SceneEnv {
   /** Random source for purely visual choices (Shuffle order, confetti, twinkle). */
@@ -9,6 +11,13 @@ export interface SceneEnv {
   reducedMotion: () => boolean;
   /** The box the scenes are laid out in, in box px: the whole screen (1440 × 1080 at 4:3, 1920 × 1080 at 16:9; F7). */
   box: () => { width: number; height: number };
+  /** The music heard at `nowMs`, for what moves on the beat (ANIMATIONS.md › On the beat); null: none, or nothing may
+   * move (Parlem, Pausa, reduced motion). */
+  music: (nowMs: number) => MusicSteps | null;
+  /** The Heat on screen at `nowMs`. */
+  heat: (nowMs: number) => number;
+  /** The drum's dance, null at rest. */
+  dance: (pose: DrumPose | null) => void;
 }
 
 /**

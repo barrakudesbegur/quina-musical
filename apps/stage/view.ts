@@ -157,6 +157,8 @@ export interface StageView {
   /** The beat the room hears (`state.beat`, on the show clock: public, as the phones get it), for `bulb-beat`; null with
    * no song heard (the idle pulse). */
   beat: BeatInfo | null;
+  /** The presenters talk over the music (Parlem): nothing dances meanwhile. */
+  talking: boolean;
   body: SceneView;
 }
 
@@ -332,7 +334,8 @@ export function stageView(
     title: plan?.title || STAGE_TEXT.title,
     paused: flow.pause !== null,
     songs: revealedSongs(state, notes.landed, lookup),
-    beat: state?.beat ? { bpm: state.beat.bpm, beatsPerBar: state.beat.beatsPerBar, downbeatAtMs: state.beat.downbeatAtMs } : null,
+    beat: state?.beat ? { bpm: state.beat.bpm, beatsPerBar: state.beat.beatsPerBar, downbeatAtMs: state.beat.downbeatAtMs, ...(state.beat.phraseBar === undefined ? {} : { phraseBar: state.beat.phraseBar }) } : null,
+    talking: state?.scene === 'play' && state.hold != null && state.hold.ducked !== false,
     body: sceneView(state, flow, plan, catalog, lookup, notes, prices),
   };
 }

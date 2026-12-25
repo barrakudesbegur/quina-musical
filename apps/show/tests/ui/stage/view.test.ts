@@ -819,3 +819,16 @@ test("F73: the stage names an intro's round and a Break's round after from the e
     assert.deepEqual(stageView(s, flowOf(s), SAMPLE_PLAN, CATALOG), stageView(older(s), flowOf(older(s)), SAMPLE_PLAN, CATALOG), name);
   }
 });
+
+test('the beat with its phrases, and whether the presenters talk over the song (Parlem, not Aguanta)', () => {
+  const state = FIXTURES.play!(NOW).state!;
+  const beat = { bpm: 120, beatsPerBar: 4, downbeatAtMs: NOW };
+  const view = (over: Partial<FlowState>) => {
+    const s = { ...state, ...over } as FlowState;
+    return stageView(s, flowOf(s), null, null);
+  };
+  assert.deepEqual(view({ beat }).beat, beat, 'an older engine names no phrase');
+  assert.deepEqual(view({ beat: { ...beat, phraseBar: 2 } }).beat, { ...beat, phraseBar: 2 });
+  const hold = { sinceMs: NOW, reason: 'hold', holdMusic: false } as const;
+  assert.deepEqual([view({ hold: null }), view({ hold: { ...hold, ducked: true } }), view({ hold }), view({ hold: { ...hold, ducked: false } })].map((v) => v.talking), [false, true, true, false]);
+});

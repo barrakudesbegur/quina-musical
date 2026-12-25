@@ -23,8 +23,11 @@ import { Garland } from './garland.ts';
 import type { BulbPulseCss } from '../../../packages/rules/beat-glide.ts';
 import '../../../packages/ui/components/sticker.css';
 import '../../../packages/ui/components/particles.css';
-import { StickerCollageDom } from '../../../packages/ui/components/sticker-collage-dom.ts';
+import { COLLAGE_LEAVE_MS, StickerCollageDom } from '../../../packages/ui/components/sticker-collage-dom.ts';
 import { boxObstacle, type CollageObstacle } from '../../../packages/ui/components/sticker-collage.ts';
+import { Letters } from './letters.ts';
+import { crowd, letterTurn } from '../model/moves.ts';
+import { msToBar, smooth, type MusicSteps } from '../model/music-steps.ts';
 import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
 
 export class CelebrationScene implements SceneRenderer<CelebrationView> {
@@ -51,6 +54,13 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
   private spreadWidth = 0;
   /** When the collage's page last turned (the scene's clock). */
   private pageAtMs: number | null = null;
+  /** `quina-party`: the shout's letters taking turns, from `partyAtMs`; and the page of stickers that dances. */
+  private readonly letters: Letters;
+  private sinceMs: number | null = null;
+  private partyAtMs: number | null = null;
+  private crowdOn: readonly HTMLElement[] = [];
+  private firstPage = true;
+  private music: MusicSteps | null = null;
 
   constructor(env: SceneEnv) {
     this.env = env;
@@ -58,6 +68,7 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     this.paper = h('canvas', { class: 'celebration__paper', attrs: { 'aria-hidden': 'true' } });
     this.shoutText = h('span', 'shout__text');
     this.shout = h('h1', 'shout', this.shoutText);
+    this.letters = new Letters(this.shoutText, this.shout);
     // G2's plate, gold: the round's name is always gold (U175 item 7; it was orange).
     this.roundPlate = h('p', { class: 'plate celebration__round', data: { color: 'gold' } });
     this.stagePanel = h(
@@ -86,6 +97,7 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
     setText(this.roundPlate, body.round.label);
     if (body.key !== this.key) {
       this.key = body.key;
+      this.sinceMs = this.partyAtMs = null;
       this.showSponsors(body);
       this.stopPaper?.();
       this.stopPaper = null;
@@ -104,12 +116,49 @@ export class CelebrationScene implements SceneRenderer<CelebrationView> {
   }
 
   tick(nowMs: number): void {
-    if (this.collage.pageCount < 2) return;
-    if (this.pageAtMs === null || nowMs < this.pageAtMs) this.pageAtMs = nowMs;
-    else if (nowMs - this.pageAtMs >= STAGE.celebrationCollage.pageMs) {
-      this.pageAtMs = nowMs;
-      this.collage.turn();
+    const music = this.env.music(nowMs);
+    this.sinceMs ??= nowMs;
+    this.shoutLetters(music, nowMs);
+    const on = this.collage.stickersOn;
+    if (on !== this.crowdOn) {
+      this.firstPage = !this.crowdOn.length;
+      this.crowdOn = on;
+      this.pageAtMs = null;
     }
+    if (!on.length) return;
+    this.pageAtMs ??= nowMs;
+    // The page goes on a bar of the music, `COLLAGE_LEAVE_MS` before the next one comes.
+    const { pageMs, settleMs: settle } = STAGE.celebrationCollage;
+    const settleMs = this.firstPage ? settle.first : settle.next;
+    const left = this.pageAtMs + pageMs - nowMs;
+    const leavesIn = this.collage.pageCount < 2 ? Infinity : (music ? msToBar(music, Math.max(0, left)) : left) - COLLAGE_LEAVE_MS;
+    this.dance(music, smooth((nowMs - this.pageAtMs - settleMs) / 1000) * smooth(leavesIn / 700));
+    if (leavesIn > 0 || left > COLLAGE_LEAVE_MS) return;
+    this.pageAtMs = nowMs + COLLAGE_LEAVE_MS;
+    this.collage.turn({ still: this.env.reducedMotion() });
+  }
+
+  /** `quina-party`: the shout's letters jump by turns, one a beat, from the first bar after it has slammed in (a Quina's). */
+  private shoutLetters(music: MusicSteps | null, nowMs: number): void {
+    if (!music || this.body?.kind !== 'bingo' || this.sinceMs === null) return this.letters.rest();
+    this.partyAtMs ??= nowMs + msToBar(music, Math.max(0, this.sinceMs + STAGE.celebrationCollage.partyMs - nowMs));
+    if (nowMs < this.partyAtMs) return this.letters.rest();
+    const { up, tilt } = STAGE.letters.shout;
+    this.letters.pose((i, n) => letterTurn(music.at, i, n), up * music.gain, tilt);
+  }
+
+  /** `quina-party`: the stickers rock against each other and hop, `gain` 0 (at rest: as they came on, and before they go)
+   * to 1. Over their own tilt and entry, which `transform` leaves alone. */
+  private dance(music: MusicSteps | null, gain: number): void {
+    const heard = music ?? this.music;
+    this.music = heard;
+    const share = music ? gain * music.gain : 0;
+    const { lean, up } = STAGE.celebrationCollage.dance;
+    this.crowdOn.forEach((el, i) => {
+      const pose = heard && share > 0 ? crowd(heard.at, i) : null;
+      const transform = pose ? `translateY(${(-pose.up * up * share).toFixed(2)}px) rotate(${(pose.lean * lean * share).toFixed(2)}deg)` : '';
+      if (el.style.transform !== transform) el.style.transform = transform;
+    });
   }
 
   /**

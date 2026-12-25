@@ -15,10 +15,16 @@ import { STAGE_TEXT } from '../strings.ts';
 import type { RoundStartView } from '../view.ts';
 import { fontsFor, h, setData, setHidden, setText, setVar } from './dom.ts';
 import { RoundTitle, pickSticker, stickerImage } from './parts.ts';
-import { StickerCollageDom, type CollagePlace } from '../../../packages/ui/components/sticker-collage-dom.ts';
+import { COLLAGE_LEAVE_MS, StickerCollageDom, type CollagePlace } from '../../../packages/ui/components/sticker-collage-dom.ts';
 import { boxObstacle, type Box, type CollageObstacle } from '../../../packages/ui/components/sticker-collage.ts';
 import '../../../packages/ui/components/sticker.css';
-import { sceneRoot, type SceneRenderer } from './scene.ts';
+import { sceneRoot, type SceneEnv, type SceneRenderer } from './scene.ts';
+import { hit, HIT_ATTACK } from '../model/moves.ts';
+import { msToBar, type MusicSteps } from '../model/music-steps.ts';
+import { STICKER_BEATS, stickerBeats } from '../model/sticker-beats.ts';
+
+/** The scene was away if its last frame was this long ago. */
+const STALE_TICK_MS = 500;
 
 export class RoundStartScene implements SceneRenderer<RoundStartView> {
   readonly root = sceneRoot('roundStart');
@@ -41,8 +47,16 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
   private pageAtMs: number | null = null;
   private body: RoundStartView | null = null;
   private phase: ShufflePhase | null = null;
+  private readonly env: SceneEnv;
+  private lastTickMs = Number.NEGATIVE_INFINITY;
+  /** When the scene came on, or its round changed. */
+  private sinceMs = 0;
+  /** `sticker-beats`: when each sticker of the page lands (show clock), by its order, on which grid of the music; and
+   * when the name answers the last one. Null until the page is drawn and its music heard. */
+  private beats: { on: readonly HTMLElement[]; at: number[]; grid: number; answerMs: number } | null = null;
 
-  constructor() {
+  constructor(env: SceneEnv) {
+    this.env = env;
     this.special = h('p', { class: 'round-start__rule', hidden: true }, STAGE_TEXT.specialRule);
     this.standUp = stickerImage(STAGE.stickers.standUp, 'round-start__sticker');
     if (this.standUp) this.standUp.hidden = true;
@@ -91,6 +105,8 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
     setHidden(this.collage.root, !on);
     const key = on ? `${this.body?.round?.number ?? 0}:${sponsors.map((s) => `${s.label}|${s.logo ?? ''}`).join(',')}` : null;
     if (key === this.sponsorsKey) return;
+    // Another round's name in the same scene comes on now.
+    if (this.sponsorsKey !== null) this.sinceMs = this.lastTickMs;
     this.sponsorsKey = key;
     this.spread();
   }
@@ -152,6 +168,8 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
   }
 
   tick(nowMs: number): void {
+    if (nowMs - this.lastTickMs > STALE_TICK_MS) this.sinceMs = nowMs;
+    this.lastTickMs = nowMs;
     const shuffle = this.body?.shuffle ?? null;
     const phase = shuffle ? shufflePhaseAt(shuffle, nowMs) : null;
     if (phase !== this.phase) {
@@ -162,17 +180,55 @@ export class RoundStartScene implements SceneRenderer<RoundStartView> {
       this.showTurn();
       this.showSponsors();
     }
-    this.turnPage(nowMs);
+    const music = this.env.music(nowMs);
+    this.landStickers(music, nowMs);
+    this.answer(music, nowMs);
+    this.turnPage(music, nowMs);
   }
 
-  /** More stickers than fit at the floor make pages: the next every `introCollage.pageMs`. */
-  private turnPage(nowMs: number): void {
-    if (this.collage.pageCount < 2 || this.collage.root.hidden) return;
-    if (this.pageAtMs === null || nowMs < this.pageAtMs) this.pageAtMs = nowMs;
-    else if (nowMs - this.pageAtMs >= STAGE.introCollage.pageMs) {
-      this.pageAtMs = nowMs;
-      this.collage.turn();
+  /** `sticker-beats`: the page's stickers land on the beats of the intro's music, each still to come again on the new
+   * one's when it changes under them (the Welcome's giving way). With no music they come on as a Celebration's. */
+  private landStickers(music: MusicSteps | null, nowMs: number): void {
+    const on = this.collage.stickersOn;
+    if (!music || !on.length || this.collage.root.hidden) return;
+    const was = this.beats?.on === on ? this.beats : null;
+    if (was && (was.grid === music.grid || music.gain < 1)) return;
+    // Those down, or nearly, stay as they are.
+    const kept = was ? was.at.filter((at) => at - nowMs < STICKER_BEATS.underWayMs) : [];
+    if (was && kept.length === on.length) {
+      was.grid = music.grid;
+      return;
     }
+    const from = Math.max(this.sinceMs + STICKER_BEATS.nameUpMs, kept.length ? kept.at(-1)! + music.stepMs / 2 : 0);
+    const at = [...kept, ...stickerBeats(on.length - kept.length, from, nowMs, music)];
+    this.collage.land(at.map((ms) => ms - nowMs));
+    const last = at.at(-1)!;
+    this.beats = { on, at, grid: music.grid, answerMs: nowMs + msToBar(music, last - nowMs + music.stepMs / 2) };
+    this.pageAtMs = last;
+  }
+
+  /** Then the name answers, on the next bar's first beat, and on every phrase's from there. */
+  private answer(music: MusicSteps | null, nowMs: number): void {
+    const name = this.title.root.firstElementChild;
+    if (!(name instanceof HTMLElement)) return;
+    let swell = 0;
+    if (music && this.beats && !this.collage.root.hidden && nowMs >= this.beats.answerMs - HIT_ATTACK * music.stepMs) {
+      const since = Math.min((nowMs - this.beats.answerMs) / music.stepMs, music.at + HIT_ATTACK >= 4 * music.perBar ? music.at - 4 * music.perBar : music.at);
+      if (since < 1 - HIT_ATTACK) swell = hit(since) * music.gain;
+    }
+    const scale = swell > 0.001 ? String(1 + STAGE.introCollage.answer * swell) : '';
+    if (name.style.scale !== scale) name.style.scale = scale;
+  }
+
+  /** More stickers than fit at the floor make pages: the next every `introCollage.pageMs`, on a bar of the music. */
+  private turnPage(music: MusicSteps | null, nowMs: number): void {
+    if (this.collage.pageCount < 2 || this.collage.root.hidden) return;
+    if (this.pageAtMs === null || nowMs < this.pageAtMs - STAGE.introCollage.pageMs) this.pageAtMs = nowMs;
+    const left = this.pageAtMs + STAGE.introCollage.pageMs - nowMs;
+    // Gone as the bar comes.
+    if ((music ? msToBar(music, Math.max(0, left)) : left) > COLLAGE_LEAVE_MS || left > COLLAGE_LEAVE_MS) return;
+    this.pageAtMs = nowMs + COLLAGE_LEAVE_MS;
+    this.collage.turn({ still: this.env.reducedMotion() });
   }
 }
 
