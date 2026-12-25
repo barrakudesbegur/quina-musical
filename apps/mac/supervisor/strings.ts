@@ -521,6 +521,8 @@ export const T = {
     console: 'Consola',
     admin: 'Admin',
     tablet: 'Consola a la tauleta',
+    tabletPlain: 'Consola a la tauleta, sense internet',
+    tabletPlainNote: "Per si el telèfon del punt d'accés es queda sense dades.",
     laptop: 'Consola en aquest portàtil',
     online: 'Consola en línia',
     /** Q14 (b): the laptop's Admin is the night's Plan B, for when the internet fails. */
@@ -531,7 +533,7 @@ export const T = {
     noNetworkNote: "Sense xarxa: connecteu el portàtil al punt d'accés del mòbil (amb només l'USB, la tauleta no hi pot entrar).",
     tokenNote: "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.",
     /** The console offers its https address, where the browser keeps the screen on (D684). */
-    secureNote: 'La consola oferirà mantenir la pantalla encesa.',
+    secureNote: 'Manté la pantalla de la tauleta encesa.',
     noCloud: 'Sense núvol: falta «Vincula amb el núvol»',
     footer: "Les adreces de les pantalles són a Pantalles. L'adreça de la tauleta canvia amb la xarxa; aquí sempre hi ha l'actual.",
   },

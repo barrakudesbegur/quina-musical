@@ -598,10 +598,16 @@ describe('the panes', () => {
     assert.equal(rows[0]!.url, 'http://192.168.43.27:5174/console/?t=K7Q2M9XDHT4PVW3N');
     assert.equal(rows[0]!.note, "Porta el codi de vinculació: com la contrasenya del punt d'accés, cap foto.");
     const w = WORLDS['s05-doors']!();
-    w.show.secure = true;
-    const secure = view(w).adreces.sections[0]!.rows[0]!;
-    assert.equal(secure.url, rows[0]!.url, 'the QR stays the http address: the console offers the other once the tablet has proved it');
-    assert.match(secure.note!, /cap foto\. La consola oferirà mantenir la pantalla encesa\.$/);
+    // https while it works (D684): the tablet's address and its QR, with http beside it for a phone without data.
+    w.show.secure = 'https://192-168-43-17.quina-lan.barrakudesbegur.org:5175';
+    const [secure, plain] = view(w).adreces.sections[0]!.rows;
+    const token = new URL(rows[0]!.url).search;
+    assert.equal(secure!.url, `https://192-168-43-17.quina-lan.barrakudesbegur.org:5175/console/${token}`);
+    assert.match(secure!.note!, /^Manté la pantalla de la tauleta encesa\. .*cap foto\.$/);
+    assert.ok(JSON.stringify(secure!.qr.action).includes(secure!.url), 'the QR too');
+    assert.deepEqual([plain!.id, plain!.url], ['tabletPlain', rows[0]!.url]);
+    w.show.secure = null;
+    assert.equal(view(w).adreces.sections[0]!.rows[0]!.url, rows[0]!.url, 'it stops working: http again');
     assert.equal(rows[1]!.url, 'http://localhost:5174/console/');
     assert.deepEqual(rows[1]!.open.action, { do: 'cmd', cmd: { cmd: 'openConsoleWindow' } });
     assert.equal(rows[2]!.url, 'https://quina.barrakudesbegur.org/console/');
