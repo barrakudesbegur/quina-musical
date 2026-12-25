@@ -356,7 +356,7 @@ dataTest("a late Claim pressed just before a Bingo's Celebration flows into the 
 // ---- the Pace across rounds (Q35): «Auto» plays the default at every round; a Pace picked by hand stays until changed.
 const paceOf = (h: Harness) => ({ sec: h.show.snapshot().pace.sec, auto: h.show.snapshot().pace.auto });
 
-dataTest('a Pace picked in a Break is the one the next round starts with, and it stays until «Auto» (Q35)', () => {
+dataTest('a Pace picked in a Break is the one the next round starts with, and it stays through that round, no more (Q35, D681)', () => {
   const h = doors();
   assert.deepEqual(paceOf(h), { sec: PACE.defaultSec, auto: true }, 'the doors: Auto, the default');
   toBingo(h);
@@ -368,14 +368,15 @@ dataTest('a Pace picked in a Break is the one the next round starts with, and it
   h.send('newRound');
   assert.deepEqual(paceOf(h), { sec: 22, auto: false }, "round 2's Shuffle keeps it");
   assert.equal(h.show.snapshot().pace.nudge, 1, 'never bent by the Drift');
-  // A restart keeps it (the journal's settings), and so does a later round's Shuffle.
+  // A restart keeps it (the journal's settings).
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', restore: replayJournal(journalOf(h.log)), startSec: 0.5 });
   assert.deepEqual(paceOf(r), { sec: 22, auto: false }, 'a restart');
+  // The next round's intro brings «Auto» back by itself: the default again.
   h.send('endGame');
   h.send('roundIntro', { number: 3, kind: 'normal' });
+  assert.deepEqual(paceOf(h), { sec: PACE.defaultSec, auto: true }, "round 3's intro");
   h.send('newRound');
-  assert.deepEqual(paceOf(h), { sec: 22, auto: false }, "round 3's Shuffle too");
-  // «Auto»: the default again at once, and at every round after.
+  h.send('setPace', { pace: 22 });
   h.send('setPace', { auto: true });
   assert.deepEqual(paceOf(h), { sec: PACE.defaultSec, auto: true });
   h.send('setPace', { auto: false });
