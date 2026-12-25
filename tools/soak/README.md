@@ -26,3 +26,18 @@ It never touches the person's app, the live site or comandes: its own home, port
 `--cloud local` runs the Worker here instead (put a build in apps/cloud/loadtest/out/dist first; for the deployed one,
 `npm run loadtest:cloud -- up` in apps/cloud, and `down` after). A short try before a real night: `--rounds 1,6,12 --tempo 0.15
 --doors 2 --after 1 --phones 20`. `ordering/` keeps orders coming on comandes's staging meanwhile (see the top of its main.ts).
+
+## A release's risky moments first
+
+`--focus 26` plays, instead of a night, what a release can break (`focus.ts`): the show killed at the Welcome, at the
+prizes, in the middle of the Shuffle, in a Break and in a song; Parlem, Pausa, a claim, Enrere and a Spin while something
+moves on the projector; phones opened and reloaded while the song on their card plays; «Animacions»; a Line, a Quina and
+the next round's quick Shuffle. About 20 minutes; every answer in `checks.ndjson`. A night then looks all along at the
+phones' marks and the projector at rest (`eyes.ts`).
+
+To try the released app itself, not a build: copy it out of the release's dmg, set its Info.plist to `QuinaVariant` verify
+and another bundle id, replace its `QuinaMusical` by one built here (the test socket's `webFrame` holds the projector in a
+corner), and sign it again ad hoc (apps/mac/tools/sign.ts). Everything else in it stays the release's.
+
+The test cloud is edition 99: phones drop a card of another edition, so give its copy of the player that edition too
+(`edition:` in `assets/config-*.js` of `apps/cloud/loadtest/out/dist`, before `loadtest:cloud -- up`) and open `/99/<card>`.

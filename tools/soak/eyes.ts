@@ -62,7 +62,7 @@ export class Eyes {
   private async marks(songId: number): Promise<void> {
     await sleep(4_000);
     const { phones, cards, log, watch, rounds } = this.o;
-    const look = async (page: WatchedPage['page']) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('li.cards__item[data-card-id]')].map((li) => ({ id: Number(li.dataset.cardId), marks: li.querySelectorAll('.card-tile__cell[data-marked="true"]').length })));
+    const look = async (page: WatchedPage['page']) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('li.cards__item[data-card-id]')].map((li) => ({ id: Number(li.dataset.cardId), marks: li.querySelectorAll('.card-tile__cell[data-marked="true"]').length, whole: li.querySelector('.card-tile__cell') === null })));
     for (const { name, page } of phones) for (let attempt = 0; ; attempt++) {
       const s = this.s();
       const rules = rounds.find((r) => r.number === s?.round.number);
@@ -70,7 +70,8 @@ export class Eyes {
       const seen = await look(page).catch(() => null);
       if (seen === null) break;
       const now = new Set(this.landed.values());
-      const wrong = seen.filter((c) => cards.type(c.id) === rules.cardType).map((c) => ({ ...c, want: cards.songs(c.id, rules.side).filter((song) => now.has(song)).length })).filter((c) => c.marks !== c.want);
+      // A card alone shows whole, without its tile's small map: nothing to count there.
+      const wrong = seen.filter((c) => !c.whole && cards.type(c.id) === rules.cardType).map((c) => ({ ...c, want: cards.songs(c.id, rules.side).filter((song) => now.has(song)).length })).filter((c) => c.marks !== c.want);
       if (seen.length > 0 && wrong.length === 0) {
         this.counted.marks += 1;
         break;
@@ -102,7 +103,7 @@ export class Eyes {
           await this.o.watch.shoot('still-moving');
         }
       }
-      if (off.scene !== null && after?.scene === s.scene && off.scene !== s.scene && !(off.scene === 'welcome' && s.intro?.welcome) && !s.pause) {
+      if (off.scene !== null && after?.scene === s.scene && off.scene !== s.scene && !(off.scene === 'welcome' && s.intro?.welcome) && !(off.scene === 'check' && s.hold?.reason === 'checkFailed') && !s.pause) { // a failed Check stays up until the next song
         this.otherScene += 1;
         if (this.otherScene === 4) {
           this.o.log.finding('bug', 'the projector shows another scene', { shows: off.scene, ...this.o.remote.where() });
