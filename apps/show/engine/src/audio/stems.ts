@@ -6,7 +6,8 @@
 import { checkStemsMeta, stemWindowFor } from '../analysis.ts';
 import type { Analysis, Hook, StemsMeta } from '../analysis.ts';
 import { STEMS } from '../config.ts';
-import { readFrames } from '../frames.ts';
+import { bufferFrames, readFrames } from '../frames.ts';
+import { breathsBefore } from './breaths.ts';
 import { decodeWindow } from './flac-window.ts';
 import { LANE_PARTS } from '../plan/events.ts';
 import { LANDING_TAGS } from '../plan/hooks.ts';
@@ -32,6 +33,8 @@ export interface HookStems extends StemSlices {
   parts: StemName[];
   /** Its drums play in the bars after the hook and are decoded there: they can loop under a build (plan/entrance.ts). */
   groove: boolean;
+  /** Seconds before the hook of the singer's breaths a start can open on (audio/breaths.ts). */
+  breaths: readonly number[];
 }
 
 /** One song's stems: `promise` settles once every hook is decoded (or given up on). */
@@ -132,7 +135,11 @@ export class StemStore {
       const sliced = await this.decodeSlices(songId, meta, fromSec, toSec, PARTS, decoded);
       const parts = PARTS.filter((part) => sliced?.buffers[part] && audibleBefore(meta, part, hook));
       const groove = Boolean(sliced?.buffers.drums) && loudAfter(meta, hook);
-      if (sliced && (parts.length || groove)) entry.hooks.set(hook.id, { ...sliced, parts, groove });
+      if (sliced && (parts.length || groove)) {
+        const voice = parts.includes('vocals') ? sliced.buffers.vocals : null;
+        const breaths = voice ? breathsBefore(bufferFrames(voice), voice.sampleRate, sliced.startSec, hook.downbeatSec, entry.lines) : [];
+        entry.hooks.set(hook.id, { ...sliced, parts, groove, breaths });
+      }
     }
   }
 
@@ -175,11 +182,11 @@ export class StemStore {
     return window && slice(this.ctx, window.buffer, first - window.startSample, last - window.startSample);
   }
 
-  // What the planner may use: hook id → { parts, groove }, only once decoded.
-  summary(songId: number): Record<string, { parts: StemName[]; groove: boolean }> | null {
+  // What the planner may use: hook id → { parts, groove, breaths }, only once decoded.
+  summary(songId: number): Record<string, { parts: StemName[]; groove: boolean; breaths: readonly number[] }> | null {
     const hooks = this.songs.get(songId)?.hooks;
     if (!hooks?.size) return null;
-    return Object.fromEntries([...hooks].map(([id, h]) => [id, { parts: h.parts, groove: h.groove }]));
+    return Object.fromEntries([...hooks].map(([id, h]) => [id, { parts: h.parts, groove: h.groove, breaths: h.breaths }]));
   }
 
   forHook(songId: number, hookId: string): HookStems | null {

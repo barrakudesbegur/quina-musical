@@ -16,7 +16,6 @@ import { OPEN_LPF, SILENT, ramp, set, sfx, synth } from './events.ts';
 import type { PlanEvent, StemName } from './events.ts';
 import { grooveBed } from './entrance.ts';
 import type { ImpactKind } from './landing.ts';
-import type { Lines } from './lines.ts';
 import type { StemBars } from './moves.ts';
 import type { HookGrid } from './timeline.ts';
 import { STARTS } from '../config.ts';
@@ -37,13 +36,13 @@ export interface StartMaterial {
   /** Its bass, and the rest of its band without the voice, can be heard before the hook (mean of the last two bars), separated. */
   bass: boolean;
   tune: boolean;
-  /** How long before the hook each sentence starts from which its singing runs into the hook without a hole. */
+  /** How long before the hook each breath is from which its singing runs into the hook without a hole (audio/breaths.ts). */
   sung: readonly number[];
 }
 
-export function startMaterial({ gB, hook, stems, bars, lines, music }: {
+export function startMaterial({ gB, hook, stems, bars, music }: {
   gB: HookGrid; hook: { downbeatSec: number; downbeatIndex: number }; music: boolean;
-  stems: { readonly parts: readonly StemName[]; readonly groove?: boolean } | null | undefined; bars: StemBars | null | undefined; lines: Lines | null | undefined;
+  stems: { readonly parts: readonly StemName[]; readonly groove?: boolean; readonly breaths?: readonly number[] } | null | undefined; bars: StemBars | null | undefined;
 }): StartMaterial {
   // Without its levels a song counts as audible, as its stems do (audio/stems.ts).
   const at = (part: keyof StemBars, k: number) => (bars ? (bars[part]?.[hook.downbeatIndex - k] ?? -120) : 0);
@@ -60,21 +59,8 @@ export function startMaterial({ gB, hook, stems, bars, lines, music }: {
     drums: own ? 'own' : groove ? 'groove' : null,
     bass: stems != null && mean('bass') >= STARTS.tuneDb,
     tune: stems != null && mean('other') >= STARTS.tuneDb,
-    sung: stems?.parts.includes('vocals') ? sungInto(lines, hook.downbeatSec) : [],
+    sung: stems?.parts.includes('vocals') ? stems.breaths ?? [] : [],
   };
-}
-
-function sungInto(lines: Lines | null | undefined, hookSec: number): number[] {
-  const out: number[] = [];
-  let next = hookSec; // where the singing after this sentence starts
-  const sung = [...(lines ?? [])].filter(([from]) => from < hookSec - 0.4).sort((a, b) => b[0] - a[0]);
-  for (const [k, [from, to]] of sung.entries()) {
-    if (next - Math.min(to, hookSec) > STARTS.voiceGapSec) break; // a hole before the hook
-    next = from;
-    // A breath before its first word, never the last word of the sentence before.
-    out.push(hookSec - from + Math.min(STARTS.voicePreSec, Math.max(0.02, (from - (sung[k + 1]?.[1] ?? 0)) / 2)));
-  }
-  return out.filter((lead) => lead <= hookSec);
 }
 
 /** What a start needs of the song: nothing, its own bars before the hook, its band, or a sentence into the hook. */
@@ -114,7 +100,7 @@ export interface StartSpec {
 
 /** B's own mix comes in on the landing, where the start's parts of it stop. */
 const opensAt = (at: number): PlanEvent => ramp('B.gain', at - 0.004, at, SILENT, 1, 'lin');
-const hits = (sound: 'crowdClap' | 'stomp' | 'needle' | 'crash', list: readonly (readonly [number, number])[]): PlanEvent[] =>
+const hits = (sound: 'crowdClap' | 'stomp' | 'needle' | 'crash' | 'rumble', list: readonly (readonly [number, number])[]): PlanEvent[] =>
   (list.length ? [synth('hits', { sound, times: list.map(([t]) => t), levels: list.map(([, level]) => level) })] : []);
 
 /** The claps of a crowd that speeds up: from `slowSec` apart to `fastSec` apart, the last gap ending on `T`. */
@@ -213,7 +199,7 @@ export const START_SPECS: Record<StartId, StartSpec> = {
     drumSolo: true,
     landing: { impact: 'samples', boost: 0.35, boomDb: { early: -8, mid: -6, late: -4, final: -3 }, crash: STARTS.crash },
     build: ({ from, T }) => [
-      sfx('thunk', from, STARTS.lightsOutDb), ...hits('stomp', [[from, 0.9]]),
+      sfx('thunk', from, STARTS.lightsOutDb), ...hits('stomp', [[from, 0.9]]), ...hits('rumble', [[from, STARTS.rumble]]),
       // The drum rests on its card for the last moment: the room breathes in.
       synth('swell', { t0: T - STARTS.breath.sec, t1: T, peakDb: STARTS.breath.db }),
     ],

@@ -17,7 +17,8 @@ import { planTransition, summarize, type Plan, type PlanSummary } from '../engin
 import { RECIPES } from '../engine/src/plan/recipes.ts';
 import { START_SPECS, speedingUp, startBeats, startMaterial } from '../engine/src/plan/starts.ts';
 import type { Effect } from '../engine/src/show/show.ts';
-import type { Lines } from '../engine/src/plan/lines.ts';
+import { breathsBefore } from '../engine/src/audio/breaths.ts';
+import { arrayFrames } from '../engine/src/frames.ts';
 import type { StemBars } from '../engine/src/plan/moves.ts';
 import { seededRandom } from '../engine/src/rng.ts';
 
@@ -25,16 +26,16 @@ const IDS = Object.keys(START_SPECS) as (keyof typeof START_SPECS)[];
 const ORDER = [PHASES.early, PHASES.mid, PHASES.late, PHASES.final];
 const pressToLanding = (plan: Plan) => plan.T - plan.now;
 
-/** A start into a real song, with its real stems' levels and sentences (one into the hook of every other song without any). */
+/** A start into a real song, with its real stems' levels and sentences . */
 function startInto(songId: number, { recipe = null, music = true, n = 0, history = [] }: { recipe?: RecipeId | null; music?: boolean; n?: number; history?: PlanSummary[] }): Plan {
   const analysis = analyses.get(songId)!;
   const file = path.join(OUT, 'stems', `${songId}.json`);
-  const meta = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as { bars?: StemBars; lines?: Lines }) : {};
+  const meta = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as { bars?: StemBars }) : {};
   const hook = bestHook(analysis)!;
   const loud = (part: 'drums' | 'bass' | 'vocals') => (meta.bars?.[part]?.slice(Math.max(0, hook.downbeatIndex - 2), hook.downbeatIndex) ?? []).some((db) => db >= STEMS.teaseMinBarDb);
   const plan = planTransition({
     now: 50, A: null, phase: ORDER[n % 4], spin: spinWindow({ pace: [11, 14, 21, 30][n % 4], phase: ORDER[n % 4].name }), quickStart: { music }, rng: seededRandom(n * 97 + songId), recipeOverride: recipe, history,
-    B: { songId, analysis, stems: { [hook.id]: { parts: (['drums', 'bass', 'vocals'] as const).filter(loud), groove: true } }, stemBars: meta.bars ?? null, lines: meta.lines ?? (songId % 2 ? [[hook.downbeatSec - 3.1, hook.downbeatSec + 3]] : null), preverbs: [hook.id] },
+    B: { songId, analysis, stems: { [hook.id]: { parts: (['drums', 'bass', 'vocals'] as const).filter(loud), groove: true, breaths: songId % 2 ? [3.1] : [] } }, stemBars: meta.bars ?? null, preverbs: [hook.id] },
   });
   assert.ok(!('error' in plan));
   return plan;
@@ -50,17 +51,27 @@ test('on the beat, its length is whole or half bars of the song, near what it ai
   }
 });
 
-test('what a song offers: its own bars, its drums, and only singing that runs into the hook from the start of a sentence', () => {
+test('what a song offers: its own bars, and its drums', () => {
   const gB = { bar: 2, beat: 0.5, bpb: 4 } as Parameters<typeof startMaterial>[0]['gB'];
   const hook = { downbeatSec: 40, downbeatIndex: 20 };
   const bars = (drums: number, vocals: number): StemBars => ({ drums: Array(40).fill(drums), vocals: Array(40).fill(vocals), bass: Array(40).fill(-60), other: Array(40).fill(-60) });
-  const of = (lines: Lines, stems: { parts: ('drums' | 'bass' | 'vocals')[]; groove?: boolean }, levels = bars(-15, -15)) => startMaterial({ gB, hook, stems, bars: levels, lines, music: true });
-  const { sung, drums } = of([[30, 36.9], [37, 39.8]], { parts: ['drums', 'vocals'] });
-  assert.equal(sung.length, 2);
-  assert.ok(sung[0] > 3 && sung[0] <= 3.1, 'a breath before the second sentence, never the end of the first');
-  assert.deepEqual(of([[30, 38.5]], { parts: ['vocals'] }).sung, [], 'it stops long before the hook');
-  assert.deepEqual([drums, of([], { parts: [], groove: true }).drums, of([], { parts: [] }).drums], ['own', 'groove', null]);
-  assert.equal(of([], { parts: [] }, bars(-60, -60)).runSec, 0, 'silence before the hook: nothing to run in from');
+  const of = (stems: { parts: ('drums' | 'bass' | 'vocals')[]; groove?: boolean }, levels = bars(-15, -15)) => startMaterial({ gB, hook, stems, bars: levels, music: true });
+  assert.deepEqual([of({ parts: ['drums'] }).drums, of({ parts: [], groove: true }).drums, of({ parts: [] }).drums], ['own', 'groove', null]);
+  assert.equal(of({ parts: [] }, bars(-60, -60)).runSec, 0, 'silence before the hook: nothing to run in from');
+});
+
+test('a singer’s breaths: at a sentence’s start, with the word whole, and never with a hole on the way to the hook', () => {
+  const sr = 8000;
+  // Sung from 1 s to the hook at 10 s, but for the quiets given.
+  const voice = (...quiets: [number, number][]) => arrayFrames([Float32Array.from({ length: 11 * sr }, (_, i) => (i / sr < 1 || quiets.some(([a, b]) => i / sr >= a && i / sr < b) ? 0.001 : 0.5) * Math.sin(i))]);
+  const near = (list: number[], want: number[]) => {
+    assert.equal(list.length, want.length, JSON.stringify(list));
+    list.forEach((x, k) => assert.ok(x >= want[k] && x < want[k] + 0.1, `${x} for a word at ${want[k]}`));
+  };
+  near(breathsBefore(voice([6.8, 7], [8.8, 8.9]), sr, 0, 10, null), [1.1, 3]);
+  near(breathsBefore(voice([6.8, 7], [8.8, 8.9]), sr, 0, 10, [[4, 6.9], [7.1, 12]]), [3]);
+  near(breathsBefore(voice([6, 6.2], [7, 7.8]), sr, 0, 10, null), [2.2]);
+  assert.deepEqual(breathsBefore(voice(), sr, 0, 10, null), [], 'no breath, nowhere to start');
 });
 
 test('the crowd’s claps come faster and faster and end on the hook', () => {

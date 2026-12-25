@@ -188,14 +188,13 @@ export async function runCase(c: RenderCase, mode: Mode, graphOptions: GraphOpti
   const riffLength = (8 * 60) / c.bpmB + 0.05;
   const bSong: IncomingSong = {
     songId: 2, analysis: B, blend, keys,
-    stems: kit.vocals ? { [hook.id]: { parts: ['drums', 'bass', 'vocals'] } } : null,
+    stems: kit.vocals ? { [hook.id]: { parts: ['drums', 'bass', 'vocals'], breaths: [3.1] } } : null,
     signatures: [
       ...(kit.build ? [{ id: '2-build-0', kind: 'build', durationSec: buildLength, anchorSec: 0, beats: 8, bpm: c.bpmB, gainDb: -2 } as const] : []),
       ...(kit.riff ? [{ id: '2-riff-0', kind: 'riff', durationSec: riffLength, anchorSec: 0, beats: 8, bpm: c.bpmB, gainDb: -3 } as const] : []),
     ],
     preverbs: kit.preverb ? [hook.id] : null,
     vocalPreverbs: kit.vocalPreverb ? [hook.id] : null,
-    lines: kit.vocals ? [[hook.downbeatSec - 2.9, hook.downbeatSec + 4]] : null,
   };
   // A quick start has no A: it stops as Next is pressed.
   const quick = RECIPES[c.recipe].start != null;
@@ -206,7 +205,7 @@ export async function runCase(c: RenderCase, mode: Mode, graphOptions: GraphOpti
   deckB.fader.gain.value = 0;
   deckB.start(plan.b.startCtx, plan.b.offset, plan.b.rate, plan.b.powerUp ?? null);
   if (mode === 'silence') for (const out of [deckB.fader, deckB.stemOut, deckB.signatureOut]) out.disconnect();
-  if (kit.vocals) deckB.stems = { ...bStems, parts: ['drums', 'bass', 'vocals'], groove: false };
+  if (kit.vocals) deckB.stems = { ...bStems, parts: ['drums', 'bass', 'vocals'], groove: false, breaths: [3.1] };
   if (blend) {
     const render = (n: number) => buffer(ctx, blend.hookSec + 2 * barA, (d) => (mode === 'landing' ? d.fill(0.01) : noise(n * (mode === 'silence' ? 0 : 1))(d)));
     deckB.blend = { buffers: { drums: render(0.2), bass: render(0.15), vocals: render(0.12) }, scale: 1 };

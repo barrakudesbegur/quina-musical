@@ -924,9 +924,9 @@ export const STARTS = Object.freeze({
   drumsDb: -28,
   thinDrumsDb: 4,
   tuneDb: -27,
-  /** Singing with a hole longer than this before the hook, or in it, isn't a line into it. It starts this early. */
-  voiceGapSec: 0.7,
-  voicePreSec: 0.1,
+  /** A singer's breaths (audio/breaths.ts): this far under the voice for this long; a longer quiet than `holeSec` is a hole,
+   * and a breath this near a sentence's start is the one to open on. */
+  breaths: Object.freeze({ quietDb: -22, minSec: 0.06, holeSec: 0.4, nearSec: 0.3 }),
   /** Levels (linear, on the song's loudness trim where they are the song's). */
   crash: 0.4,
   /** The crowd's claps: how far apart the first and the last two are, how loud they start and end, and the feet's share. */
@@ -938,8 +938,9 @@ export const STARTS = Object.freeze({
   gramophone: Object.freeze({ hz: [620, 2700] as const, level: 0.8, needle: 0.45, vinyl: 0.2 }),
   /** Only the drum: the lights' switch, and its clacks (audio/synth/hands.ts soloTick) from full speed to its last. */
   lightsOutDb: -2,
-  soloTick: Object.freeze({ fast: 0.04, slow: 1.1, slowCardsPerSec: 6, fastCardsPerSec: 26 }),
-  breath: Object.freeze({ sec: 0.85, db: -11 }),
+  soloTick: Object.freeze({ fast: 0.09, slow: 1.1, slowCardsPerSec: 6, fastCardsPerSec: 26 }),
+  rumble: 0.5,
+  breath: Object.freeze({ sec: 0.75, db: -11 }),
   /** Under every other start its ticks step back: a whirr over a bare voice sounded like a fault, and it was in all of them. */
   tickLevel: 0.15,
 });

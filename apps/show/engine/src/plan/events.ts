@@ -23,8 +23,8 @@ export interface SynthParams {
   downlifter: { t0: number; t1: number; peakDb: number };
   /** P4: hand claps (three band-passed noise bursts each), or a stomp when `stomp`. */
   claps: { times: number[]; level: number; stomp?: boolean };
-  /** One-shots worked out once (audio/synth/hands.ts): a crowd's claps or stomps, a needle, a crash cymbal; a level for each. */
-  hits: { sound: 'crowdClap' | 'stomp' | 'needle' | 'crash'; times: number[]; levels: number[] };
+  /** One-shots worked out once (audio/synth/hands.ts): a crowd's claps or stomps, a needle, a crash cymbal, the drum's own rumble; a level for each. */
+  hits: { sound: 'crowdClap' | 'stomp' | 'needle' | 'crash' | 'rumble'; times: number[]; levels: number[] };
   /** An old record's crackle. */
   vinyl: { t0: number; t1: number; level: number };
 }

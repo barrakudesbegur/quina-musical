@@ -8,7 +8,7 @@ import type { AudioGraph } from '../graph.ts';
 import { drumTick } from './clicks.ts';
 import { seededRandom } from '../../rng.ts';
 
-export const HIT_SOUNDS = ['crowdClap', 'stomp', 'needle', 'crash', 'clack'] as const;
+export const HIT_SOUNDS = ['crowdClap', 'stomp', 'needle', 'crash', 'clack', 'rumble'] as const;
 export type HitSound = (typeof HIT_SOUNDS)[number];
 type Render = (sr: number, rng: () => number) => Float32Array<ArrayBuffer>;
 
@@ -97,6 +97,18 @@ const RENDERS: Record<HitSound, Render> = {
       for (let i = 0; i < n; i++) x[i] += 0.05 * Math.sin((2 * Math.PI * hz * i) / sr + at) * Math.exp(-i / (sec * sr));
     }
     for (let i = 0; i < 480; i++) x[n - 1 - i] *= i / 480;
+    return x;
+  },
+  // The big wheel itself turning on its axle, heavy and wooden, slowing down over two seconds.
+  rumble(sr, rng) {
+    const n = Math.round(2.3 * sr);
+    const x = filter(filter(noise(n, rng), sr, 'low', 260, 0.9), sr, 'high', 55, 0.7) as Float32Array<ArrayBuffer>;
+    let turn = 0;
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      turn += (2 * Math.PI * (17 - 13 * u)) / sr;
+      x[i] *= (0.55 + 0.45 * Math.sin(turn)) * Math.min(1, i / (0.05 * sr)) * (1 - u) ** 1.3;
+    }
     return x;
   },
   // A stiff card snapping off the pointer of a big wooden wheel, in a quiet hall.

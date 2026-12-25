@@ -95,7 +95,7 @@ export interface SignatureSource {
 export interface IncomingSong {
   songId: number;
   analysis: Analysis;
-  stems?: Readonly<Record<string, { readonly parts: readonly StemName[]; readonly groove?: boolean }>> | null;
+  stems?: Readonly<Record<string, { readonly parts: readonly StemName[]; readonly groove?: boolean; readonly breaths?: readonly number[] }>> | null;
   blend?: BlendSource | null;
   /** Its approved Signatures whose audio is decoded (runtime SignatureStore). */
   signatures?: readonly SignatureSource[] | null;
@@ -107,8 +107,6 @@ export interface IncomingSong {
   vocalPreverbs?: readonly string[] | null;
   /** Its hooks' keys, by hook id (data/keys). */
   keys?: Readonly<Record<string, KeyInfo>> | null;
-  /** Its sung sentences (data/stems `lines`): a quick start may open with the one into its hook. */
-  lines?: Lines | null;
 }
 
 /**
@@ -487,7 +485,7 @@ export function planTransition({ now, A, B, phase, spin = null, quickStart = nul
   // No song leaving, mid-round: a quick start, whatever the Pace.
   if (!tl && quickStart) {
     win = { slot: win.slot, dTarget: STARTS.minSec, dMin: STARTS.minSec, dMax: STARTS.maxSec };
-    caps.start = startMaterial({ gB, hook, stems: B.stems?.[hook.id], bars: B.stemBars, lines: B.lines, music: quickStart.music });
+    caps.start = startMaterial({ gB, hook, stems: B.stems?.[hook.id], bars: B.stemBars, music: quickStart.music });
   }
   const aState: OutgoingDeck | null = tl ? { tl, level: duckLevel, bars: A?.stemBars ?? null, rate: A?.deck.rate ?? 1 } : null;
   const memory = memoryOf(history);
