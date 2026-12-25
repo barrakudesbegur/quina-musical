@@ -64,6 +64,26 @@ scrolling (the user, 17 Dec; `packages/ui/components/SponsorLoop.svelte`, ANIMAT
 `PLAYER_CONFIG.endLogos`). It has a scroll box of its own over the whole screen, under the header and the title, so the
 home's is never touched. Reduced motion or Data Saver, and a list short enough to fit, show the plain list.
 
+## Smooth on any phone (25 Dec 2026)
+
+About 300 phones keep the app open for four hours, some of them five years old. Two things are measured apart: whether what
+moves is smooth, and what the page costs the battery while nothing happens. The rules are ANIMATIONS.md › Principles 6 and 9.
+
+`npm run build && node tools/e2e/perf/phone.ts` opens the built page in Chrome as a phone with a processor `--cpu` times
+slower (4), scene by scene (`--only playing,spin`), and prints for each: the screen's redraws a second, the frames that came
+late (`latePct`) or went by under a long task (`mainLatePct`), the main thread's milliseconds a second (`mainMs`) and its
+longest task, how often style, layout and paint are worked out, and the GPU process's work (to compare only: it is this
+computer's). `--phone iphone`, `--motion few|none`, `--css "…"` to try styles, `--names` for the loops running, `--json`,
+`--shots`. A busy computer spoils the times: look at `uptime`, and measure before and after one after the other.
+
+**The budget, at 4×:** at rest under 60 ms of main thread a second (since 25 Dec: 2 to 25), no style worked out but the
+clock's (tools/e2e/phone-rest.spec.ts keeps that one, by counting) and no late frames; in a Spin or a landing at most 3 %;
+hidden, nothing. What can't be made cheaper: a tap that opens a card or a drawer is one task of some 80 ms (the browser makes
+the whole page behind it inert), before anything moves.
+
+**A phone that still can't keep up** goes down to «Poques» by itself (`logic/pace.ts`, the numbers and the rule;
+`device/pace.ts`, the looks at the page's frames), unless the player picked in Ajustos. In a demo, only with `&pace=on`.
+
 ## Review links (development and demos)
 
 `?demo=play` (a demo feed; the Break's page: `?demo=break`, `breakEnding`, `breakOver`, `breakSpecial`, `breakDesgraciat`,
