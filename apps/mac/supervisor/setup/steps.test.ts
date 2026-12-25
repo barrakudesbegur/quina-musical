@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { APP_SETUP_STEPS } from '@quina/protocol';
 import type { SetupFacts } from '../world.ts';
-import { detectSetup, mediaFacts, planFacts, remotePaired, repertoireOf, type SetupPlaces } from './steps.ts';
+import { detectSetup, mediaFacts, needFree, planFacts, remotePaired, repertoireOf, type SetupPlaces } from './steps.ts';
 
 const scratch = () => fs.mkdtempSync(path.join(os.tmpdir(), 'quina-steps-'));
 const write = (file: string, content: unknown) => {
@@ -110,10 +110,16 @@ test('detectSetup: every step, in a scratch repo', async () => {
   write(places.analysisIndex, {});
   const s = await detectSetup(places);
   assert.deepEqual(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.done])), {
-    disk: s.disk.freeBytes >= 10e9, macWiiPair: true, cloudKey: true, media: true, plan: true, remotePairing: false,
+    disk: s.disk.freeBytes >= 1e9, macWiiPair: true, cloudKey: true, media: true, plan: true, remotePairing: false,
   });
+  assert.equal(s.disk.needBytes, 1e9, 'every song is here');
   assert.deepEqual(s.cloudKey, LINKED, 'as the supervisor knows it');
   assert.equal(s.media.songsWithoutAudio, 1, 'song 2 has no mix.flac');
+});
+
+test('the disk: 10 GB while the songs are still to come; once they are here, 1 GB, or a Mac that filled up could not start its show', () => {
+  const need = (done: boolean) => needFree({ done });
+  assert.deepEqual([need(false), need(true)], [10e9, 1e9]);
 });
 
 test("detectSetup: the disk step measures the data root's volume (QUINA_ROOT), where the media goes, not the code's", async () => {
@@ -125,4 +131,5 @@ test("detectSetup: the disk step measures the data root's volume (QUINA_ROOT), w
     bluetooth: async () => null, playable: () => [],
   });
   assert.ok(s.disk.freeBytes > 0 && Math.abs(s.disk.freeBytes - free.bavail * free.bsize) < 1e9, `${s.disk.freeBytes} free`);
+  assert.equal(s.disk.needBytes, 10e9, 'the songs are still to come');
 });
