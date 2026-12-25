@@ -18,7 +18,7 @@ import { SUSPENSE, TRIO } from '../config.ts';
 
 /** A place among the three, as they stand on the screen: left, middle, right. */
 export type Place = 0 | 1 | 2;
-const PLACES: readonly Place[] = [0, 1, 2];
+export const PLACES: readonly Place[] = [0, 1, 2];
 
 /** A song of the Trio, measured as it was decoded (audio/trio.ts). */
 export interface TrioSong {
@@ -53,6 +53,8 @@ export interface Look {
 export interface TrioOpen {
   three: readonly [TrioSong, TrioSong, TrioSong];
   lands: Place;
+  /** The window's way round the three, drawn: where the landing song comes in it gives nothing away. */
+  order: readonly Place[];
   /** Every look until the Suspense would release by itself. */
   looks: readonly Look[];
 }
@@ -110,13 +112,10 @@ export function drawDecoys(next: { bpm?: number; beatsPerBar?: number }, pending
 
 const clockAt = (own: number, lap: number): number => own * Math.min(TRIO.top - TRIO.raceRoom, TRIO.start + TRIO.perLap * lap);
 
-/** The looks while the presenters hold it, from `start` until one ends past `until`. */
-export function holdLooks(own: number, lands: Place, start: number, until: number): Look[] {
+/** The looks while the presenters hold it, round and round in `order`, from `start` until one ends past `until`. */
+export function holdLooks(own: number, order: readonly Place[], start: number, until: number): Look[] {
   let long = 4;
   while ((long * 2 * 60) / clockAt(own, 0) <= TRIO.lookSec) long *= 2;
-  // The window's way round: never the landing song first, nor last.
-  const others = PLACES.filter((p) => p !== lands);
-  const round = [others[0], lands, others[1]];
   const looks: Look[] = [];
   let at = start;
   let beat = 0;
@@ -126,7 +125,7 @@ export function holdLooks(own: number, lands: Place, start: number, until: numbe
     const beats = lap === 0 ? long : 2;
     const bpm = clockAt(own, lap);
     const end = at + (beats * 60) / bpm;
-    looks.push({ who: round[i % 3], at, end, beats, beat, bpm, lap });
+    looks.push({ who: order[i % 3], at, end, beats, beat, bpm, lap });
     at = end;
     beat += beats;
   }
@@ -217,8 +216,8 @@ const floorGain = ({ three, lands }: Pick<TrioOpen, 'three' | 'lands'>): number 
  * Open the Trio over the song playing (or over none): it stops dead on its next beat, that beat rings on, and the first
  * record is already there. `releaseBy`: when the Suspense lets go by itself.
  */
-export function openTrio({ now, A, three, lands, phase, releaseBy }: {
-  now: number; A: { songId: number; analysis: Analysis; deck: DeckClock } | null; three: TrioOpen['three']; lands: Place; phase: PhaseEffects; releaseBy: number;
+export function openTrio({ now, A, three, lands, order, phase, releaseBy }: {
+  now: number; A: { songId: number; analysis: Analysis; deck: DeckClock } | null; three: TrioOpen['three']; lands: Place; order: readonly Place[]; phase: PhaseEffects; releaseBy: number;
 }): SuspenseOpen {
   const { bpm: own, hook } = three[lands];
   const spinStart = now + LOOKAHEAD_SEC;
@@ -243,7 +242,9 @@ export function openTrio({ now, A, three, lands, phase, releaseBy }: {
   return {
     phase, spinStart, loopStart: start, bar: 4 * beat, beat, bpb: 4, hook, exit: null, exitIndex: null,
     a: A ? { songId: A.songId, stopAt: start + 0.02, exitStart: stop ? Math.max(spinStart, start - stop.beatSec / 2) : spinStart } : null,
-    events, overA: null, trio: { three, lands, looks: holdLooks(own, lands, start, releaseBy) },
+    events, overA: null, 
+    // One is still being heard when it lets go by itself, for long enough to put the race after it.
+    trio: { three, lands, order, looks: holdLooks(own, order, start, releaseBy + SUSPENSE.scheduleAheadSec) },
   };
 }
 

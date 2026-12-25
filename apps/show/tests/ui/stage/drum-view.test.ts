@@ -187,6 +187,9 @@ test('a Suspense between three songs (D683): only the three are drawn, the windo
     const motion = new DrumMotion<DrumCard>({ reducedMotion: false });
     motion.setCards(IDS.map(cardOf), 5);
     const { view, cards, shown } = drumOn(motion);
+    // As the engine does it: the song that was playing leaves the drum as it opens.
+    motion.removeCard(IDS[5]!);
+    view.sync();
     const three: [number, number, number] = [IDS[12]!, IDS[2]!, IDS[17]!];
     motion.coast({ startCtx: 10, durationSec: 45, spinUpSec: 3, amp1: 3, period1: 8, amp2: 1.5, period2: 20, seed: 9 });
     motion.trio = { songIds: three, openAt: 10, jumps: [{ to: 0, at: 10.5 }, { to: 1, at: 12.5 }, { to: 2, at: 14.5 }], endAt: null, landAt: null };

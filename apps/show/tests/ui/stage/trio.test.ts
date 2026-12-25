@@ -12,7 +12,7 @@ const songIds: Trio['songIds'] = [59, 26, 98];
 /** Within half a board px (or `within`). */
 const near = (a: number, b: number, within = 0.5): void => assert.ok(Math.abs(a - b) <= within, `${a} is not ${b}`);
 function trio(lands: Place, bpm = 128): { held: Trio; let_: Trio; winner: number } {
-  const looks = holdLooks(bpm, lands, 100.4, 130);
+  const looks = holdLooks(bpm, [2, 0, 1], 100.4, 130);
   const heard = looks.slice(0, 5);
   const race = raceLooks(bpm, lands, heard.at(-1)!.end, heard.at(-1)!);
   const jumps = (list: typeof looks) => list.map((l) => ({ to: l.who, at: l.at }));

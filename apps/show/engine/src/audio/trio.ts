@@ -34,8 +34,9 @@ export class TrioStore {
   private readonly loader: SongLoader;
   /** The songs beside the next one; null until it is decoded, or when it can't be. */
   private readonly beside = new Map<number, TrioAudio | null>();
-  /** The landing song, measured at the first press that asks for it. */
+  /** The landing song, measured at the press; it holds the whole song, so it goes as soon as the Trio is over. */
   private landing: TrioAudio | null = null;
+  private wanted: readonly number[] = [];
 
   constructor(ctx: BaseAudioContext, stems: StemStore, loader: SongLoader) {
     this.ctx = ctx;
@@ -45,15 +46,16 @@ export class TrioStore {
 
   /** Decode the songs beside the next one, and drop the ones before. Never rejects: without them a Suspense is a build. */
   async prepare(ids: readonly number[]): Promise<void> {
+    this.wanted = ids;
     for (const id of [...this.beside.keys()]) if (!ids.includes(id)) this.beside.delete(id);
     for (const id of ids) {
+      if (this.wanted !== ids) return; // another landing has asked for others
       if (this.beside.has(id)) continue;
       this.beside.set(id, null);
       const audio = await this.load(id).catch((error: unknown) => {
         console.warn('trio', id, error);
         return null;
       });
-      // Still wanted, or another landing has asked for others.
       if (this.beside.has(id)) this.beside.set(id, audio);
     }
   }
@@ -94,6 +96,11 @@ export class TrioStore {
         : null;
     }
     return this.landing?.song ?? null;
+  }
+
+  /** The Trio landed or was cancelled. */
+  over(): void {
+    this.landing = null;
   }
 
   /** A song beside it, once decoded. */

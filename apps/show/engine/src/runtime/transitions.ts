@@ -6,7 +6,7 @@ import { FILTER_RING_SEC, quietFilter } from '../audio/quiet-filter.ts';
 import { SYNTHS } from '../audio/synth/fx.ts';
 import type { DecoyEvent } from '../plan/recipes.ts';
 import type { EffectOf, ShowPlan } from '../show/show.ts';
-import { ENGINE, HOLD, SUSPENSE } from '../config.ts';
+import { ENGINE, HOLD, PLANNER, SUSPENSE } from '../config.ts';
 import { addTask, allSets, stopSets, type EngineCore } from './core.ts';
 
 export function startTransition(core: EngineCore, { plan, fromHoldMusic, drum: wheel }: EffectOf<'startTransition'>): void {
@@ -81,15 +81,15 @@ export function suspenseBar(core: EngineCore, effect: EffectOf<'suspenseBar'>): 
  * back up (its phrase then loops). After A's exit started, the exit plays out: the rest of the Spin (B, the build, the
  * landing's impact) is cut where it ends, and the Suspense's bars start there, on fresh buses.
  */
-function spinIntoSuspense(core: EngineCore, { keepA, cutAt }: NonNullable<EffectOf<'startSuspense'>['fromSpin']>): void {
+function spinIntoSuspense(core: EngineCore, { keepA, cutAt }: NonNullable<EffectOf<'startSuspense'>['fromSpin']>, backSec: number): void {
   const { rt } = core;
   const incoming = rt.incoming;
   rt.incoming = null;
   if (keepA) {
-    core.graph.resetTransient(0.3);
-    incoming?.fadeOut(0.3);
+    core.graph.resetTransient(backSec);
+    incoming?.fadeOut(backSec);
     if (rt.outgoing) {
-      rt.outgoing.restore(0.3);
+      rt.outgoing.restore(backSec);
       rt.current = rt.outgoing;
     }
     rt.outgoing = null;
@@ -115,7 +115,8 @@ export function finishSpinCut(core: EngineCore): void {
 
 export function startSuspense(core: EngineCore, { open, fromHoldMusic, fromSpin }: EffectOf<'startSuspense'>): void {
   const { rt } = core;
-  if (fromSpin) spinIntoSuspense(core, fromSpin);
+  // A Trio stops A within a beat: whatever brings A back is over before anything of the stop is.
+  if (fromSpin) spinIntoSuspense(core, fromSpin, open.trio ? PLANNER.lookaheadSec / 2 : 0.3);
   // Over A, A plays on (its Repeat's seams come as `cue` effects); otherwise it exits, or fades if it can't.
   const keepsA = open.overA != null && rt.current?.songId === open.overA.songId;
   const outgoing = open.a || keepsA ? rt.current : null;
@@ -142,6 +143,7 @@ export function landed(core: EngineCore, plan: ShowPlan): void {
   rt.incoming = null;
   rt.outgoing = null;
   core.graph.closeLooks(); // a Trio's looks ended a breath ago
+  core.trio.over();
   // The landed song's stem lanes (P1), for its own exit next time: once the landing is past (ENGINE.decodeAfterLandingSec).
   const deck = rt.current;
   if (deck?.hookId) {
@@ -161,6 +163,7 @@ export function cancelTransition(core: EngineCore, { keepOutgoing, backOut = fal
   const now = ctx.currentTime;
   const fade = backOut ? SUSPENSE.backOutSec : 0.08;
   graph.resetTransient(fade);
+  core.trio.over();
   rt.incoming?.fadeOut(backOut ? fade : 0.06);
   rt.incoming = null;
   if (keepOutgoing && rt.outgoing) {

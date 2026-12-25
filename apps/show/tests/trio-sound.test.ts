@@ -17,7 +17,7 @@ const db = (x: Float32Array, from: number, to: number) => {
 const errors = (run: EngineRun) => run.log.filter((l) => /^\S+ (warn|error)/.test(l) && !/blend/i.test(l));
 
 /** The first song, a Suspense `after` seconds into it, and `out` once it has been held `hold` seconds. */
-async function suspense(hold: number, out: (run: EngineRun) => void, seconds: number) {
+async function suspense(hold: number, out: (run: EngineRun) => void, seconds: number, ask = true) {
   let landed = 0;
   let press = 0;
   let done = false;
@@ -29,7 +29,7 @@ async function suspense(hold: number, out: (run: EngineRun) => void, seconds: nu
       if (!landed && show.position === 0 && show.status === 'playing') landed = now;
       if (landed && !press && now > landed + 7) {
         press = now;
-        r.send('suspense', { on: true });
+        if (ask) r.send('suspense', { on: true });
       }
       if (press && !done && now > press + hold) {
         done = true;
@@ -63,6 +63,11 @@ for (const [what, out] of [['a cancel', (r: EngineRun) => r.send('suspense', { o
     assert.equal(run.show.position, 0);
     assert.equal(run.show.suspense, null);
     const at = press + 3;
+    // From a moment after, only that song: the looks are another key and tempo, and go at once.
+    const alone = await suspense(1e9, () => {}, 26, false);
+    assert.ok(Math.abs(alone.press - press) < 1e-6);
+    const over = x.map((v, i) => v - alone.x[i]);
+    assert.ok(db(over, at + 0.25, at + 1) < db(alone.x, at + 0.25, at + 1) - 6, `${db(over, at + 0.25, at + 1).toFixed(1)} dB of something else over ${db(alone.x, at + 0.25, at + 1).toFixed(1)}`);
     assert.ok(Math.abs(db(x, at + 2.5, at + 5) - db(x, press - 4, press)) < 5, `${db(x, at + 2.5, at + 5).toFixed(1)} against ${db(x, press - 4, press).toFixed(1)} dB`);
     assert.equal(run.core.graph.looks, null);
     assert.deepEqual(errors(run), []);

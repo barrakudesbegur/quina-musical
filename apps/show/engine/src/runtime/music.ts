@@ -128,6 +128,7 @@ export function stopAll(core: EngineCore, fadeSec: number): void {
   setTimeout(() => {
     for (const deck of decks) deck?.dispose();
     graph.resetTransient();
+    core.trio.over();
     graph.holdDuck.gain.cancelScheduledValues(ctx.currentTime);
     graph.holdDuck.gain.setValueAtTime(1, ctx.currentTime);
     graph.glide(graph.master.gain, 0, 0.05);

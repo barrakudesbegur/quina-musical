@@ -95,7 +95,7 @@ import { sceneAllows, type SceneContext } from '@quina/protocol';
 import { phasePlan, standingPlan } from '../game/phase.ts';
 import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
-import { drawDecoys, lookEvents, openTrio, releaseTrio, soundsAt, tempoGap, type Look, type Place, type TrioSong } from '../plan/trio.ts';
+import { PLACES, drawDecoys, lookEvents, openTrio, releaseTrio, soundsAt, tempoGap, type Look, type Place, type TrioSong } from '../plan/trio.ts';
 import { pickHook, usableHooks } from '../plan/hooks.ts';
 import { START_SPECS } from '../plan/starts.ts';
 import { tempoMatch } from '../plan/tempo.ts';
@@ -6051,19 +6051,24 @@ export class Show {
   }
 
   /**
-   * The Trio for a Suspense onto `songId`'s `hook` (D683), the three in a drawn order (which one lands gives nothing away);
+   * The Trio for a Suspense onto `songId`'s `hook` (D683), the three in drawn places and the window's way round them drawn
+   * too (neither says which one lands);
    * null when one of them can't play yet, or no two songs go with it.
    */
-  trioFor(songId: number, hook: Hook, seed: number): { three: [TrioSong, TrioSong, TrioSong]; lands: Place } | null {
+  trioFor(songId: number, hook: Hook, seed: number): { three: [TrioSong, TrioSong, TrioSong]; lands: Place; order: Place[] } | null {
     const landing = this.env.trioLanding?.(songId, hook);
     if (!landing) return null;
     // Their tempos where they play, which the index's (the whole song's) may not be.
     const beside = (this.trioDecoys() ?? []).flatMap((id) => this.env.trioBeside?.(id) ?? []).filter((s) => tempoGap(s.bpm, landing.bpm) <= TRIO.farTempo);
     if (beside.length < 2) return null;
-    const lands = Math.floor(seededRandom(seed ^ 0x3c6ef372)() * 3) as Place;
+    const rng = seededRandom(seed ^ 0x3c6ef372);
+    const lands = Math.floor(rng() * 3) as Place;
+    const left = [...PLACES];
+    const order: Place[] = [];
+    while (left.length) order.push(...left.splice(Math.floor(rng() * left.length), 1));
     const three = beside.slice(0, 2);
     three.splice(lands, 0, landing);
-    return { three: three as [TrioSong, TrioSong, TrioSong], lands };
+    return { three: three as [TrioSong, TrioSong, TrioSong], lands, order };
   }
 
   /** A song as the remotes see it; an id missing from the catalog still gets a placeholder. */

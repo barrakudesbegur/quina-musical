@@ -44,6 +44,9 @@ export interface ReverbBus {
   ret: GainNode;
 }
 
+/** A Trio's looks go this fast when it is cancelled, however long the rest takes: they are songs, and another one comes back. */
+const LOOKS_OUT_SEC = 0.08;
+
 /** A Trio's own way into the songs' bus (plan/trio.ts): its records through a high-pass, and the drums under them. */
 export interface LooksBus {
   records: GainNode;
@@ -262,7 +265,7 @@ export class AudioGraph {
   // swapping the buses. The old buses fade over `fadeSec` so a cancel does not click.
   resetTransient(fadeSec = 0): void {
     const now = this.ctx.currentTime;
-    this.closeLooks(fadeSec);
+    this.closeLooks(Math.min(fadeSec, LOOKS_OUT_SEC));
     for (const [name, out] of [['fxBus', this.vol.djFx], ['synthBus', this.vol.djFx], ['drumBus', this.vol.ticks]] as const) {
       const old = this[name];
       const gain = old.gain.value;

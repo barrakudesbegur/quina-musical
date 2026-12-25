@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dataTest } from './support/data.ts';
-import { analyses, setup, songs, type SetupOptions } from './support/harness.ts';
+import { analyses, forceNewRound, setup, songs, type SetupOptions } from './support/harness.ts';
 import { drawDecoys, holdLooks, hookBpm, isSteady, lookEvents, openTrio, raceLooks, releaseTrio, soundsAt, tempoGap, type Place, type TrioSong } from '../engine/src/plan/trio.ts';
 import { PHASES } from '../engine/src/plan/phases.ts';
 import { pickHook } from '../engine/src/plan/hooks.ts';
@@ -23,12 +23,12 @@ const looksOf = (events: readonly PlanEvent[]) => events.flatMap((e) => (e.kind 
 /** The songs with their tempos, as the engine gets them from the index. */
 const tempoSongs = songs.map((s) => ({ ...s, bpm: analyses.get(s.id)!.tempo.bpm, beatsPerBar: analyses.get(s.id)!.tempo.beatsPerBar }));
 
-test('the looks go round the three with the landing song never first nor last, shorter after the first round, faster every round', () => {
-  for (const lands of [0, 1, 2] as Place[]) for (const bpm of [75, 100, 128, 174]) {
-    const looks = holdLooks(bpm, lands, 100, 130);
+test('the looks go round the three as drawn, shorter after the first round, faster every round; the race never starts on the song playing nor ends on the one that lands', () => {
+  for (const order of [[0, 1, 2], [2, 0, 1], [1, 0, 2]] as Place[][]) for (const lands of [0, 1, 2] as Place[]) for (const bpm of [75, 100, 128, 174]) {
+    const looks = holdLooks(bpm, order, 100, 130);
     assert.ok(looks.at(-1)!.end >= 130 && looks.at(-1)!.at < 130);
     looks.forEach((l, i) => {
-      assert.equal(l.who === lands, i % 3 === 1);
+      assert.equal(l.who, order[i % 3]);
       if (i) {
         assert.equal(l.at, looks[i - 1].end, 'no hole between looks');
         assert.notEqual(l.who, looks[i - 1].who);
@@ -75,7 +75,7 @@ dataTest('every song of the repertoire has two to stand beside it while a round 
     const playing = beside[0].analysis;
     const now = 500;
     const offset = pickHook(playing, { bestHookOnly: true })!.downbeatSec;
-    const open = openTrio({ now, A: { songId: beside[0].songId, analysis: playing, deck: { startCtx: 490, offset, rate: 1 } }, three: three as [TrioSong, TrioSong, TrioSong], lands, phase: PHASES.mid, releaseBy: now + 30 });
+    const open = openTrio({ now, A: { songId: beside[0].songId, analysis: playing, deck: { startCtx: 490, offset, rate: 1 } }, three: three as [TrioSong, TrioSong, TrioSong], lands, order: [2, 0, 1], phase: PHASES.mid, releaseBy: now + 30 });
     const trio = open.trio!;
     assert.ok(open.loopStart > now + TRIO.stopAfterSec - 1e-9 && open.loopStart < now + 2.5, `starts at once (${open.loopStart - now})`);
     for (const e of open.events) assert.ok(eventStart(e) >= now - 1e-9);
@@ -167,6 +167,35 @@ dataTest('held and let go: the looks come one by one just ahead of time, then th
   landedOn(h, 2);
 });
 
+dataTest('nothing on the screen gives away which one lands: not its place, nor when the window first reaches it', () => {
+  const place = [0, 0, 0];
+  const turn = [0, 0, 0];
+  for (let seed = 1; seed <= 240; seed++) {
+    const h = game({ seed });
+    h.send('next');
+    landedOn(h, 0);
+    h.advance(6);
+    h.send('suspense', { on: true });
+    const trio = h.show.suspense?.open.trio;
+    if (!trio) continue;
+    place[trio.lands]++;
+    turn[trio.looks.findIndex((l) => l.who === trio.lands)]++;
+  }
+  const n = place.reduce((a, b) => a + b);
+  assert.ok(n > 150, `${n} Trios`);
+  for (const k of [...place, ...turn]) assert.ok(k > n * 0.22 && k < n * 0.45, `places ${place}, turns ${turn} of ${n}`);
+});
+
+test('however it lets go by itself, the race follows the look being heard with no hole', () => {
+  for (let bpm = 70; bpm <= 180; bpm += 3.7) for (let wait = 0; wait < 1; wait += 0.09) {
+    const [now, start] = [100, 100.2 + wait];
+    const looks = holdLooks(bpm, [1, 2, 0], start, now + SUSPENSE.autoReleaseSec + SUSPENSE.scheduleAheadSec);
+    // What the show has scheduled by its last pass before the auto-release (25 ms apart).
+    const heard = looks.filter((l) => l.at - SUSPENSE.scheduleAheadSec <= now + SUSPENSE.autoReleaseSec - 0.025);
+    assert.ok(heard.at(-1)!.end >= now + SUSPENSE.autoReleaseSec + SUSPENSE.minReleaseLeadSec, `${bpm} bpm from ${start}`);
+  }
+});
+
 dataTest('it lets go by itself, as any Suspense', () => {
   const { h } = pressed();
   const at = h.clock.t;
@@ -224,6 +253,71 @@ dataTest('a cancel goes back to where it started: the song playing on, or Aguant
   assert.equal(h.show.hold?.ducked, false);
   h.send('next');
   landedOn(h, 1);
+});
+
+dataTest('Pausa, Panic, a claim and a new round leave nothing of it behind', () => {
+  for (const race of [false, true]) for (const way of ['pause', 'panic', 'claim', 'newRound'] as const) {
+    const { h } = pressed();
+    h.advance(5);
+    if (race) {
+      h.send('suspense', { on: false });
+      h.advance(1);
+    }
+    const what = `${way}${race ? ' in the race' : ''}`;
+    if (way === 'pause') h.send('pause', { on: true });
+    else if (way === 'panic') h.send('panic');
+    else if (way === 'claim') h.send('hold', { on: true, duck: true });
+    else forceNewRound(h);
+    h.advance(3);
+    assert.equal(h.show.suspense, null, what);
+    assert.equal(h.show.transition, null, what);
+    if (way === 'pause') h.send('pause', { on: false });
+    if (way !== 'newRound') assert.equal(h.show.position, 0, `${what}: nothing landed`);
+    if (way === 'panic') h.send('unlock');
+    h.advance(3);
+    const from = h.show.position;
+    h.send('next');
+    landedOn(h, from + 1);
+  }
+});
+
+dataTest('from Parlem, and from a Spin whose song has not begun to leave, it is a Trio all the same; after that, the build', () => {
+  const parlem = pressed();
+  parlem.h.send('suspense', { on: false, cancel: true });
+  parlem.h.send('hold', { on: true, duck: true });
+  parlem.h.advance(1);
+  parlem.h.send('suspense', { on: true });
+  assert.ok(parlem.h.show.suspense?.open.trio);
+  assert.ok(parlem.h.log.some((e) => (e as Effect).type === 'duck'));
+  parlem.h.advance(4);
+  parlem.h.send('suspense', { on: false });
+  landedOn(parlem.h, 1);
+  let early = 0;
+  let late = 0;
+  for (let seed = 3; seed < 20; seed++) for (const begun of [false, true]) {
+    const h = game({ seed, settings: { autoAdvance: false, pace: 30 } });
+    h.send('next');
+    landedOn(h, 0);
+    h.advance(6);
+    h.send('next');
+    const spin = h.show.transition;
+    if (!spin) continue;
+    h.advance(begun ? Math.max(0.2, spin.aExitStart! + 0.1 - h.clock.t) : 0.2);
+    const left = spin.aExitStart != null && spin.aExitStart <= h.clock.t + 0.05;
+    if (h.show.transition !== spin || spin.T - h.clock.t < 0.6) continue;
+    h.send('suspense', { on: true });
+    const s = h.show.suspense;
+    if (!s) continue;
+    if (left) {
+      late++;
+      assert.ok(!s.open.trio, 'its song had begun to leave');
+    } else if (s.open.trio) early++;
+    h.advance(4);
+    h.send('suspense', { on: false });
+    landedOn(h, 1);
+  }
+  assert.ok(early > 3, `${early} Trios from a Spin`);
+  assert.ok(late > 3, `${late} builds from a Spin that had begun`);
 });
 
 dataTest('without one of the songs ready it is the build over the song playing, as before', () => {

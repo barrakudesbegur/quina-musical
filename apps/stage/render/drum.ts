@@ -240,8 +240,9 @@ export class DrumView {
       if (three) {
         // The drum opens: its own covers part and go into the dark, and the three are drawn after them.
         if (three.open >= 1 || three.covers.some((c) => c.songId === id)) continue;
-        card.style.opacity = ((1 - three.open) ** 2).toFixed(3);
-      } else if (opened) card.style.opacity = '';
+        // Not the landing that leaves: unseen already, it may come back once nobody is here to clear it.
+        if (card !== leavingEl || !leaving?.hidden) card.style.opacity = ((1 - three.open) ** 2).toFixed(3);
+      } else if (card.style.opacity) card.style.opacity = ''; // drawn last while the drum was opening, whenever that was
       card.style.transform = pose?.knock ? knockedTransform(offset, pose.knock, this.stepDegrees) : cardTransform(offset * (1 + TRIO_LOOK.part * (three?.open ?? 0)), this.stepDegrees) + (pose ? posedCard(pose, Math.round(offset)) : '');
       const shade = card.lastElementChild;
       if (shade instanceof HTMLElement) shade.style.opacity = shadeAt(offset).toFixed(3);
