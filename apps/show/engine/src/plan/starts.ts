@@ -4,8 +4,7 @@
 // The hook lands 3 to 5 s after the press whatever the Pace. A round's first song keeps its long build.
 //
 // The first nine shared a shape (the music stopped the same ways, the song's own bars came in muffled for the same 3.6 s, the
-// same impact), so the ear heard one start with nine middles; the user, 25 December: "the new transitions all seem very
-// similar". Each of these five is its own from the press to the landing: how the music leaves, how long it is, how full, where
+// same impact), so the ear heard one start with nine middles, and so did the user. Each of these five is its own from the press to the landing: how the music leaves, how long it is, how full, where
 // it goes (it climbs, it steps up, it drops to nothing) and how it lands. Two in a row are never of the same mood.
 //
 // Nothing sets the clock here, so the landing goes where the start wants it. Each says what it needs of the song and is never

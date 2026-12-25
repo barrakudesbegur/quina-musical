@@ -788,7 +788,7 @@ The first nine shared a shape: the same two or three ways out, the song's own ba
 
 Never the same one twice running in a round, and hardly ever two of a mood (`VARIETY.start`, `startMood`; weights in `VARIETY.starts`, levels in `STARTS`). Under the other four the drum's ticks step back (`STARTS.tickLevel`).
 
-Tried and rejected: the hook's first chord hit in threes ("Hit and breath", the user: "sounds bery bad"), DJ air horns (cheap at any dose), a stick count and stomp and clap (the same idea as the claps), a tape start and a song under water (the gramophone's).
+Tried and rejected: the hook's first chord hit in threes ("Hit and breath", which the user turned down), DJ air horns (cheap at any dose), a stick count and stomp and clap (the same idea as the claps), a tape start and a song under water (the gramophone's).
 
 **Weights now** (23 Dec 2026, by ear: D666; recipes the pair cannot support are left out of the draw, and layers are drawn on top; `PHASES` in engine/src/config.ts is the source):
 
