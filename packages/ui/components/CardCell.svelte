@@ -15,6 +15,7 @@
   import Icon from '../icons/Icon.svelte';
   import { cellData, RING_RECT, type CellLook } from './card-cell.ts';
   import Cover from './Cover.svelte';
+  import RunningRing from './RunningRing.svelte';
   import './card-cell.css';
 
   interface Props extends CellLook, Omit<HTMLLiAttributes, 'class' | 'title'> {
@@ -66,7 +67,11 @@
   <span class="card-cell__art">
     <Cover {songId} fallback={coverFallback} />
     {#if ring}
-      <svg class="card-cell__ring" data-color={ring} aria-hidden="true" focusable="false"><rect {...RING_RECT} /></svg>
+      {#if data.ringStyle === 'running'}
+        <RunningRing class="card-cell__run" data-color={ring} data-glow={data.glow} />
+      {:else}
+        <svg class="card-cell__ring" data-color={ring} aria-hidden="true" focusable="false"><rect {...RING_RECT} /></svg>
+      {/if}
     {/if}
     {@render children?.()}
     {#if badge}

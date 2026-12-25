@@ -14,9 +14,7 @@
     /* your song: the gold stays, its beams stand */
     .your-song__beam,
     /* the song's dashed rings, and an order's */
-    .card-tile__ring rect,
-    .card-cell__ring rect,
-    .player-card__count-ring rect,
+    .running-ring__strip,
     .number-disc__ring circle,
     /* the rest */
     .home-hint__button .icon,

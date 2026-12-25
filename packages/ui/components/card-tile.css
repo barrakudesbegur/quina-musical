@@ -326,39 +326,20 @@
 /* The song playing now: CardCell's ring (`cell-playing`): orange dashes, slightly see-through, with its glow, running
    round in step with the full cards' (one period per --dur-cell-run). */
 .card-tile__ring {
-  position: absolute;
-  z-index: 1;
-  inset: calc(-1 * (var(--tile-cell-line) + var(--tile-ring-gap) + var(--tile-ring-w)));
-  width: calc(100% + 2 * (var(--tile-cell-line) + var(--tile-ring-gap) + var(--tile-ring-w)));
-  height: calc(100% + 2 * (var(--tile-cell-line) + var(--tile-ring-gap) + var(--tile-ring-w)));
-  overflow: visible;
+  --run-w: var(--tile-ring-w);
+  --run-out: calc(var(--tile-cell-line) + var(--tile-ring-gap) + var(--tile-ring-w));
+  --run-radius: calc(var(--tile-cell-radius) + var(--run-out));
+  --run-glow: calc(var(--tile-ring-w) * 2);
+  --run-color: var(--color-orange);
+}
+
+.card-tile__ring svg {
   opacity: 0.85;
-  filter: drop-shadow(0 0 calc(var(--tile-ring-w) * 2) color-mix(in oklab, var(--color-orange) 75%, transparent));
-  pointer-events: none;
 }
 
-.card-tile__ring rect {
-  x: calc(var(--tile-ring-w) / 2);
-  y: calc(var(--tile-ring-w) / 2);
-  width: calc(100% - var(--tile-ring-w));
-  height: calc(100% - var(--tile-ring-w));
-  rx: calc(var(--tile-cell-radius) + var(--tile-cell-line) + var(--tile-ring-gap) + var(--tile-ring-w) / 2);
-  fill: none;
-  stroke: var(--color-orange);
-  stroke-width: var(--tile-ring-w);
-  stroke-dasharray: 6 4;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :where([data-motion='full']) .card-tile__ring rect {
-    animation: card-tile-run var(--dur-cell-run, 1.6s) linear infinite;
-  }
-}
-
-@keyframes card-tile-run {
-  to {
-    stroke-dashoffset: -10;
-  }
+/* Under the stamp nobody sees it run. */
+.card-tile[data-stamped] .running-ring__strip {
+  animation: none;
 }
 
 /* ---- the stamp: «LÍNIA!», «QUINA!» in the map's footprint (the Celebration's gold rays and tilted word) ---------- */

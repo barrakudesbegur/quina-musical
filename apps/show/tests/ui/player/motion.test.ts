@@ -50,9 +50,7 @@ const ATMOSPHERE: Readonly<Record<string, string | null>> = {
   'player-dance-ring': '.card-cell__art::after',
   'player-your-song-sweep': '.your-song__beam',
   'player-your-song-rise': null,
-  'card-tile-run': '.card-tile__ring rect',
-  'card-cell-run': '.card-cell__ring rect',
-  'player-card-count-run': '.player-card__count-ring rect',
+  'running-ring': '.running-ring__strip',
   'number-disc-run': '.number-disc__ring circle',
   'home-hint-nudge': '.home-hint__button .icon',
   'break-now': '.break__ring[data-now] .ring__value',
@@ -61,8 +59,8 @@ const ATMOSPHERE: Readonly<Record<string, string | null>> = {
   'order-pill-beams': '.order-pill-beams',
   'ds-pattern-pan': '.ds-pattern::before',
 };
-/** In sheets the phone loads for other parts of them: never on its page (the projector's strip, the console's ring). */
-const ELSEWHERE = new Set(['sponsor-pan', 'ds-ring-turn', 'ds-ring-breathe']);
+/** In sheets the phone loads for other parts of them: never on its page (the projector's strip and its cells, the console's ring). */
+const ELSEWHERE = new Set(['card-cell-run', 'sponsor-pan', 'ds-ring-turn', 'ds-ring-breathe']);
 
 const REPO = resolve(import.meta.dirname, '../../../../..');
 
