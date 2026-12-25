@@ -6,14 +6,20 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import postcss, { list, type Rule } from 'postcss';
-import { motionLevel } from '../../../../player/logic/motion.ts';
+import { motionInUse } from '../../../../player/logic/motion.ts';
 import { emptyData, readData, setMotion } from '../../../../player/logic/storage.ts';
 
 test("all moves until the player picks; the phone's own request always wins, and the pick is back after it", () => {
-  assert.equal(motionLevel(null, null), 'all');
-  assert.equal(motionLevel('few', null), 'few');
-  assert.equal(motionLevel('all', 'reducedMotion'), 'none');
-  assert.equal(motionLevel('few', 'dataSaver'), 'none');
+  const none = { ask: null, picked: null, auto: null };
+  assert.deepEqual(motionInUse(none), { level: 'all', why: 'default' });
+  assert.deepEqual(motionInUse({ ...none, picked: 'few' }), { level: 'few', why: 'pick' });
+  assert.deepEqual(motionInUse({ ...none, ask: 'reducedMotion', picked: 'all' }), { level: 'none', why: 'phone' });
+  assert.deepEqual(motionInUse({ ask: 'dataSaver', picked: 'few', auto: 'few' }), { level: 'none', why: 'phone' });
+});
+
+test("the app's own step down holds only until the player picks, «Totes» by hand included", () => {
+  assert.deepEqual(motionInUse({ ask: null, picked: null, auto: 'few' }), { level: 'few', why: 'auto' });
+  assert.deepEqual(motionInUse({ ask: null, picked: 'all', auto: 'few' }), { level: 'all', why: 'pick' });
 });
 
 test('the pick is kept on the phone; older data and junk have none', () => {
