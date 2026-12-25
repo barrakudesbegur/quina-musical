@@ -12,16 +12,18 @@ export const PULSE_STEP_MS = 100;
 
 /**
  * Follows the grid heard and calls `onStep` with the pulse's state and time: at once on every change, every
- * `PULSE_STEP_MS` while it glides, and once more as it settles. Times are the document timeline's (`performance.now()`).
+ * `stepMs` while it glides, and once more as it settles. Times are the document timeline's (`performance.now()`).
  */
 export class BeatPulseDriver {
   private readonly follower: PulseFollower;
   private readonly onStep: (state: PulseState, t: number) => void;
   private readonly now: () => number;
+  private readonly stepMs: number;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(onStep: (state: PulseState, t: number) => void, now: () => number = () => performance.now()) {
+  constructor(onStep: (state: PulseState, t: number) => void, now: () => number = () => performance.now(), stepMs: number = PULSE_STEP_MS) {
     this.now = now;
+    this.stepMs = stepMs;
     this.follower = new PulseFollower(undefined, now());
     this.onStep = onStep;
     this.step();
@@ -54,7 +56,7 @@ export class BeatPulseDriver {
     if (grid && t >= this.follower.settlesAt) state.phase = gridPhase(grid, t);
     this.onStep(state, t);
     const left = this.follower.settlesAt - t;
-    if (left > 0) this.timer = setTimeout(() => this.step(), Math.min(PULSE_STEP_MS, left + 1));
+    if (left > 0) this.timer = setTimeout(() => this.step(), Math.min(this.stepMs, left + 1));
   }
 }
 

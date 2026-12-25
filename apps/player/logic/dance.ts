@@ -16,9 +16,9 @@ export const DANCE = Object.freeze({
   /** Every loop is at rest this share of a beat before the beat (the keyframes in dance.css; the bulbs' swell too): the
    *  moment a dance starts. */
   lead: 0.1,
-  /** A dance never starts sooner than this: the pulse is written every 100 ms while it glides, and a dance waits for it
-   *  to settle. */
-  slackMs: 150,
+  /** A dance never starts sooner than this: the pulse is written every 250 ms while it glides (device/pulse.svelte.ts), and
+   *  a dance waits for it to settle. */
+  slackMs: 300,
   /** The page has stopped scrolling. */
   scrollRestMs: 250,
   /** A dance that stops settles from where it is. */

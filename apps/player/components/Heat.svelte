@@ -12,7 +12,7 @@
   // bulb's halo swells and brightens on every beat (one pulse a side, as `mark-bob`), from the phone's pulse (`pulse`:
   // device/pulse.svelte.ts, gliding through a change of song, the idle pulse with no beat); each halo's start time is
   // pinned as it starts, so they all pulse together. The pulse is set on the lamps' groups, not the whole garland: each
-  // write (about ten a second while it glides through a Spin) restyles everything under the element that holds it.
+  // write (a few a second while it glides through a Spin) restyles everything under the element that holds it.
   import { PLAYER_CONFIG } from '../config.ts';
   import { garlandBulbs, garlandLayout, garlandLights, garlandTones, type GarlandBulb, type GarlandMood } from '../../../packages/ui/motion/garland.ts';
   import { HEAT_CALM } from '../../../packages/rules/heat.ts';

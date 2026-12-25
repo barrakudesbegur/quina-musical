@@ -18,7 +18,7 @@
   // - Reduced motion and Data Saver: nothing follows the finger; the view changes by a crossfade (a view transition).
   // - `mark-bob`: the cards' marks (`data-bob`) bob on the beat of the song heard now. The home sets the swing as CSS
   //   (`data-beat`, `--beat-period`, `--beat-delay`) from the phone's pulse (`app.pulse`, device/pulse.svelte.ts):
-  //   written once per song, and about ten times a second only while it glides to the next song's beat (a transition)
+  //   written once per song, and a few times a second only while it glides to the next song's beat (a transition)
   //   or to the idle pulse (no beat); each bob's start time is pinned as it starts, so marks that come later swing in
   //   step, and only the marks on screen bob (device/bob.ts). Scope the swing to the Cartrons view and each cluster
   //   of song marks. Setting the variables above the reel would restyle every cover on every pulse adjustment.
@@ -784,6 +784,8 @@
         {@const active = view === shown}
         {@const fade = following ? plan?.fade?.panels[view] : null}
         {@const moving = bobbing && (active || following || glide !== null)}
+        <!-- The pulse goes only where it shows: each write of it restyles the whole view. -->
+        {@const swinging = view === 'cartrons' && moving}
         <div
           class="ara__view"
           role="tabpanel"
@@ -793,15 +795,15 @@
           data-fade={fade != null || undefined}
           style:--ara-fade={fade != null ? `${fade}px` : undefined}
           inert={!active}
-          data-beat={view === 'cartrons' && moving ? '' : undefined}
+          data-beat={swinging ? '' : undefined}
           data-dancing={view === 'cartrons' && dancer.on ? '' : undefined}
-          data-moves={view === 'cartrons' && moving && movesCss ? '' : undefined}
-          style:--beat-period={view === 'cartrons' ? bobCss?.period : undefined}
-          style:--beat-delay={view === 'cartrons' ? bobCss?.delay : undefined}
-          style:--bar-period={view === 'cartrons' ? barCss?.period : undefined}
-          style:--bar-delay={view === 'cartrons' ? barCss?.delay : undefined}
-          style:--moves-period={view === 'cartrons' ? movesCss?.period : undefined}
-          style:--moves-delay={view === 'cartrons' ? movesCss?.delay : undefined}
+          data-moves={swinging && movesCss ? '' : undefined}
+          style:--beat-period={swinging ? bobCss?.period : undefined}
+          style:--beat-delay={swinging ? bobCss?.delay : undefined}
+          style:--bar-period={swinging ? barCss?.period : undefined}
+          style:--bar-delay={swinging ? barCss?.delay : undefined}
+          style:--moves-period={swinging ? movesCss?.period : undefined}
+          style:--moves-delay={swinging ? movesCss?.delay : undefined}
         >
           {#if view === 'cartrons'}
             <CardsList {app} {active}>
