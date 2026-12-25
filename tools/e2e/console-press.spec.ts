@@ -2,6 +2,8 @@
 // still down, and its command changes the console's layout: the finger then lifts over whatever took the button's place.
 // With a real show, because the layout only changes when the engine answers: «Enrere» held at the night's Welcome goes
 // back to the doors, where «Guió de la nit» stands in its spot and opened by itself (the test night, 25 Dec 2026).
+// Only Chrome's touch did that: it clicks what's under the finger at the end. The mouse and the pen, which it drops by
+// itself, are here to stay that way.
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { hasPreparedRepertoire, startRelay } from './support/relay.ts';
 
@@ -79,6 +81,36 @@ test('a hold that changes the layout never presses the button that takes its pla
     await expect(resume, 'lifting the finger does not end the Pausa it began').toBeVisible();
     await tap(cdp, resume, 'touch');
     await expect(resume).toBeHidden();
+  } finally {
+    await context.close();
+    await relay.stop();
+  }
+});
+
+test('the console\'s ordinary controls still answer a finger', async ({ browser }) => {
+  const relay = await startRelay();
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true, serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    const sent = () => page.evaluate(() => (window as { __quinaDemoLog?: { cmd?: string }[] }).__quinaDemoLog?.map((c) => c.cmd) ?? []);
+    await page.goto(relay.url + '/console/?demo=play');
+    await page.evaluate(() => document.fonts.ready);
+    // A tab, a label over its hidden field, a key of the pad, a switch, and the big button.
+    const search = page.getByRole('tab', { name: 'Cerca' });
+    await tap(cdp, search, 'touch');
+    await expect(search).toHaveAttribute('aria-selected', 'true');
+    const tab = page.locator('.search-tab');
+    await tap(cdp, tab.locator('.search-tab__modes').getByText('Cartró'), 'touch');
+    const pad = tab.locator('.numpad');
+    await expect(pad).toBeVisible();
+    for (const digit of '57') await tap(cdp, pad.getByRole('button', { name: digit, exact: true }), 'touch');
+    await tap(cdp, pad.locator('.numpad__key--enter'), 'touch');
+    await expect(tab.locator('.card-peek__cell')).toHaveCount(12);
+    await tap(cdp, page.locator('label, button').filter({ has: page.getByTestId('advance-switch') }).or(page.getByTestId('advance-switch')).first(), 'touch');
+    await expect.poll(sent).toContain('setGame');
+    await tap(cdp, page.getByRole('button', { name: /^Següent/ }), 'touch');
+    await expect.poll(sent).toContain('next');
   } finally {
     await context.close();
     await relay.stop();

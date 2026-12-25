@@ -26,14 +26,23 @@ interface Press {
   endedAt: number | null;
 }
 
+/** Too long ago for a click of its own to be still on its way. */
+const over = (press: Press, now: number): boolean => press.endedAt !== null && now - press.endedAt > CLICK_AFTER_MS;
+
 /** Guard every press of the page; returns the unwiring. */
 export function guardPresses(win: Window): () => void {
   /** The last press of each pointer that has one: fingers can overlap. */
   const presses = new Map<number, Press>();
-  /** The press that ended last, for a browser whose click doesn't say its pointer (Safari's is a MouseEvent). */
+  /** The press that ended last, for a browser whose click doesn't say its pointer (a MouseEvent) or names another one
+   *  (Playwright's WebKit: a touch is pointer 0, its click pointer 1). */
   let last: Press | null = null;
 
-  const down = (e: PointerEvent) => void presses.set(e.pointerId, { id: e.pointerId, control: controlAt(e.target), endedAt: null });
+  const down = (e: PointerEvent) => {
+    // A hold ends with no click, and each touch has an id of its own: don't keep what it pressed all night.
+    for (const press of presses.values()) if (over(press, e.timeStamp)) presses.delete(press.id);
+    if (last && over(last, e.timeStamp)) last = null;
+    presses.set(e.pointerId, { id: e.pointerId, control: controlAt(e.target), endedAt: null });
+  };
   const up = (e: PointerEvent) => {
     const press = presses.get(e.pointerId);
     if (!press) return;
@@ -45,8 +54,8 @@ export function guardPresses(win: Window): () => void {
 
   const click = (e: MouseEvent) => {
     if (e.detail === 0) return;
-    const press = 'pointerId' in e ? presses.get((e as PointerEvent).pointerId) : last;
-    if (!press || press.endedAt === null || e.timeStamp - press.endedAt > CLICK_AFTER_MS) return;
+    const press = presses.get((e as Partial<PointerEvent>).pointerId ?? -1) ?? last;
+    if (!press || press.endedAt === null || over(press, e.timeStamp)) return;
     // One click per press: a label's second click, on its field, is a bare one or the same control's.
     presses.delete(press.id);
     if (last === press) last = null;

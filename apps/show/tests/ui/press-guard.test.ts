@@ -71,19 +71,28 @@ test('a press on one control clicks it, whatever part of it the finger was on', 
   assert.equal(click(new FakeElement('span', back)), false);
 });
 
-test('a browser whose click does not say its pointer: the press that ended last', () => {
-  down(back);
-  up(script);
-  assert.equal(click(script, {}), true);
+test('a browser whose click does not say its pointer, or names another: the press that ended last', () => {
+  for (const pointer of [{}, { pointerId: 9 }]) {
+    down(back);
+    up(script);
+    assert.equal(click(script, pointer), true);
+    down(script);
+    up(script);
+    assert.equal(click(script, pointer), false);
+  }
 });
 
 test('keys and assistive technology are never judged, even right after a press that began elsewhere', () => {
   down(back);
   up(script);
   assert.equal(click(script, { detail: 0, pointerId: -1 }), false, 'Enter, Space, element.click()');
-  assert.equal(click(script, { detail: 1, pointerId: 9 }), false, 'a click of a pointer that never pressed');
   clock += 5000;
-  assert.equal(click(script, {}), false, 'a click long after the press');
+  for (const pointer of [{}, { pointerId: 1 }, { pointerId: 9 }]) assert.equal(click(script, pointer), false, 'a click long after the press');
+  // The hold before never clicked: it isn't this one's either, once another press has begun.
+  down(script, 2);
+  up(script, 2);
+  assert.equal(click(script, { pointerId: 2 }), false);
+  assert.equal(click(script, {}), false);
 });
 
 test('two fingers: each click is judged by its own press', () => {
