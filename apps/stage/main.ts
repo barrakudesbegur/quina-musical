@@ -56,7 +56,7 @@ if (demo) {
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     measure: params.get('measure') === '1',
   });
-  stage = mountStage(root, { projector: { client, now: () => own.drawNow() } });
+  stage = mountStage(root, { projector: { client, now: () => own.drawNow() } }, { drumPose: (pose) => own.pose(pose) });
   own.drawIn(stage.drumSlot);
   projector = own;
   client.start();

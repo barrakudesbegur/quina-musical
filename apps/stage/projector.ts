@@ -15,6 +15,7 @@ import { RoundTripClock } from '../../packages/rules/time.ts';
 import type { ShowClient } from '../../packages/ui/client/show-client.ts';
 import { DrumView, fillDrumBand, type DrumCard } from './render/drum.ts';
 import { h } from './render/dom.ts';
+import type { DrumPose } from './model/song-dance.ts';
 import { PROJECTOR } from './config.ts';
 import './projector.css';
 
@@ -126,6 +127,11 @@ export class Projector {
     this.drum = new DrumView({ ...fillDrumBand(holder), motion: this.motion, reducedMotion: this.reducedMotion, onLand: (spin) => this.landed(spin) });
     this.drum.sync();
     this.loop();
+  }
+
+  /** The drum's dance, from the stage. */
+  pose(pose: DrumPose | null): void {
+    if (this.drum) this.drum.pose = pose;
   }
 
   /** The show clock now (the laptop's, epoch ms). */

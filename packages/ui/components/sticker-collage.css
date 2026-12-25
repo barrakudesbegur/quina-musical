@@ -83,9 +83,46 @@ img.sticker-collage__sticker {
   }
 }
 
+/* Each landing at its own time (`land`, sticker-collage-dom.ts; ANIMATIONS.md `sticker-beats`): it comes down on the
+   screen over the 90 ms before, and gives a little as it sticks. */
+@media (prefers-reduced-motion: no-preference) {
+  .sticker-collage[data-landing] .sticker-collage__sticker {
+    animation:
+      sticker-collage-in 50ms linear var(--at) both,
+      sticker-collage-land 450ms linear var(--at) both;
+  }
+}
+
 @keyframes sticker-collage-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes sticker-collage-land {
+  0% {
+    scale: 1.75;
+    rotate: calc(var(--tilt, 0deg) + 1.75 * var(--turn, 8deg));
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 0.7);
+  }
+  20% {
+    scale: 1;
+    rotate: var(--tilt, 0deg);
+    animation-timing-function: ease-out;
+  }
+  34% {
+    scale: 0.92;
+    rotate: calc(var(--tilt, 0deg) - 0.35 * var(--turn, 8deg));
+    animation-timing-function: ease-in-out;
+  }
+  64% {
+    scale: 1.025;
+    rotate: calc(var(--tilt, 0deg) + 0.1 * var(--turn, 8deg));
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    scale: 1;
+    rotate: var(--tilt, 0deg);
   }
 }
 

@@ -45,6 +45,8 @@ import { PlayScene } from './render/play.ts';
 import { RoundStartScene } from './render/round-start.ts';
 import { ShuffleVortex } from './render/vortex.ts';
 import { CardPricesFeed } from '../../packages/ui/data/card-prices.ts';
+import { StepClock } from './model/music-steps.ts';
+import type { DrumPose } from './model/song-dance.ts';
 import { BeatPulseDriver } from '../../packages/ui/motion/beat-pulse.ts';
 import { bulbPulseCss, sidePulseGrid } from '../../packages/rules/beat-glide.ts';
 
@@ -63,6 +65,8 @@ export interface StageOptions {
   catalogUrl?: string;
   /** The cards' prices on comandes (packages/ui/data/card-prices.ts), or null for none (a demo without `&prices=`). Default: the cloud's. */
   cardPricesUrl?: string | null;
+  /** Draws the drum's dance (render/drum.ts `pose`): called on each frame it dances, and with null as it rests. */
+  drumPose?: (pose: DrumPose | null) => void;
   /** Random source for purely visual choices. Default: crypto-backed. */
   random?: () => number;
 }
@@ -93,6 +97,9 @@ export function mountStage(root: HTMLElement, input: StageInput, options: StageO
   return new Stage(root, clientSource(input.projector.client, input.projector.now), 'projector', options).handle;
 }
 
+/** The window's wave: how far past the window it grows, and how strong it starts. */
+const WAVE = Object.freeze({ reach: 0.55, strength: 0.85 });
+
 function secureRandom(): number {
   const word = new Uint32Array(1);
   crypto.getRandomValues(word);
@@ -101,7 +108,7 @@ function secureRandom(): number {
 
 interface Renderers {
   before: SceneRenderer<BeforeView>;
-  welcome: SceneRenderer<WelcomeView>;
+  welcome: SceneRenderer<WelcomeView> & Pick<WelcomeScene, 'paintPulse'>;
   roundStart: SceneRenderer<RoundStartView> & Pick<RoundStartScene, 'relayout'>;
   play: PlayScene;
   check: CheckScene;
@@ -146,6 +153,12 @@ class Stage {
   private readonly prices: CardPricesFeed | null;
   /** `bulb-beat`: the garlands' pulse, following the beat heard through every change (packages/ui/motion/beat-pulse.ts). */
   private readonly pulse: BeatPulseDriver;
+  /** The steps the scenes dance on, from the same beat. */
+  private readonly steps = new StepClock();
+  private readonly drumPose: (pose: DrumPose | null) => void;
+  /** The window's wave (`window-beat`), over the drum's band and not cut by it. */
+  private readonly wave = h('div', { class: 'stage__drum-wave', hidden: true, attrs: { 'aria-hidden': 'true' } });
+  private dancing = false;
   private view: StageView;
   private active: StageScene | null = null;
   private moments: Moments | null = null;
@@ -165,17 +178,25 @@ class Stage {
     this.source = source;
     this.mode = mode;
     this.random = options.random ?? secureRandom;
+    this.drumPose = options.drumPose ?? (() => {});
     this.motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
     this.planStore = options.planStore ?? planStoreForPage();
     this.plan = loadPlanForPage(this.planStore);
     this.state = source.latest();
     this.checkMemory = rememberCheck(NO_CHECK_MEMORY, this.state?.check);
 
-    const env: SceneEnv = { random: this.random, reducedMotion: () => this.reducedMotion, box: () => this.boxSize };
+    const env: SceneEnv = {
+      random: this.random,
+      reducedMotion: () => this.reducedMotion,
+      box: () => this.boxSize,
+      music: (nowMs) => (this.reducedMotion || this.view.paused || this.view.talking ? null : this.steps.at(nowMs)),
+      heat: (nowMs) => heatDisplay(this.heatSamples, nowMs, this.reducedMotion),
+      dance: (pose) => this.dance(pose),
+    };
     this.scenes = {
       before: new BeforeScene(),
-      welcome: new WelcomeScene(),
-      roundStart: new RoundStartScene(),
+      welcome: new WelcomeScene(env),
+      roundStart: new RoundStartScene(env),
       play: new PlayScene(env),
       check: new CheckScene(),
       celebration: new CelebrationScene(env),
@@ -198,7 +219,7 @@ class Stage {
     root.dataset.ground = 'night';
     root.dataset.mode = mode;
     root.setAttribute('aria-live', 'off');
-    root.replaceChildren(h('div', { class: 'stage__backdrop', attrs: { 'aria-hidden': 'true' } }), this.slot, h('div', { class: 'stage__drum-cover', attrs: { 'aria-hidden': 'true' } }), this.vortex.root, this.box, this.link);
+    root.replaceChildren(h('div', { class: 'stage__backdrop', attrs: { 'aria-hidden': 'true' } }), this.slot, h('div', { class: 'stage__drum-cover', attrs: { 'aria-hidden': 'true' } }), this.vortex.root, this.wave, this.box, this.link);
     setVar(root, '--box-w', `${STAGE.box.width}px`);
     setVar(root, '--box-h', `${STAGE.box.height}px`);
     setVar(root, '--band-top-ref', `${STAGE.drumBand.top}px`);
@@ -208,6 +229,7 @@ class Stage {
     this.pulse = new BeatPulseDriver((state, t) => {
       const css = bulbPulseCss(state, t);
       this.scenes.play.paintPulse(css);
+      this.scenes.welcome.paintPulse(css);
       this.scenes.celebration.paintPulse(css);
     });
     this.cleanups.push(() => this.pulse.stop());
@@ -299,7 +321,10 @@ class Stage {
     setData(this.root, 'link', link);
     // Down, what plays isn't known; back (or online only after the first state came), the beat heard now is taken at once.
     if (link === 'online') this.hearBeat();
-    else this.pulse.forget();
+    else {
+      this.pulse.forget();
+      this.steps.hear(null, this.source.now());
+    }
     this.linkDownSinceMs = link === 'online' ? null : (this.linkDownSinceMs ?? Date.now());
   }
 
@@ -327,12 +352,25 @@ class Stage {
   private hearBeat(): void {
     if (this.state === null || this.source.link() !== 'online') {
       this.pulse.forget();
+      this.steps.hear(null, this.source.now());
       return;
     }
     const beat = this.view.beat;
     const now = this.source.now();
     const downbeatMs = beat ? beat.downbeatAtMs - now + performance.now() : 0;
+    this.steps.hear(beat, now);
     this.pulse.hear(beat ? sidePulseGrid({ bpm: beat.bpm, beatsPerBar: beat.beatsPerBar, downbeatMs }) : null, now);
+  }
+
+  /** `window-beat` and `drum-dance`: the drum's own view draws the covers and the window, this its wave. */
+  private dance(pose: DrumPose | null): void {
+    if (pose || this.dancing) this.drumPose(pose);
+    this.dancing = pose !== null;
+    const wave = pose?.wave ?? null;
+    setHidden(this.wave, wave === null);
+    if (!wave) return;
+    this.wave.style.scale = (1 + WAVE.reach * (1 - (1 - wave.out) ** 3)).toFixed(4);
+    this.wave.style.opacity = (WAVE.strength * wave.gain * (1 - wave.out) ** 1.4).toFixed(3);
   }
 
   /** Recompute the view and draw it, then run one step right away (no frame shows a half-entered scene). */

@@ -51,8 +51,8 @@ export interface HoldInfo {
   sinceMs: number;
   reason: HoldReason;
   holdMusic: boolean;
-  /** PRIVATE (console and admin only): false in Aguanta (Stay, the song at full volume), true in Parlem (ducked).
-   * Absent from an older engine: ducked. */
+  /** PRIVATE (never on a phone): false in Aguanta (Stay, the song at full volume), true in Parlem (ducked).
+   * Absent from an older engine: ducked. A projector page gets it too: its picture rests under the presenters' voices. */
   ducked?: boolean;
 }
 
@@ -65,8 +65,8 @@ export interface HoldInfo {
  * hook). From the outgoing song's exit on, it is already the incoming song's, with `downbeatAtMs` = the landing
  * (`landAtMs`), and only after that Spin's `transition.scheduled`. The engine sends a new one when the grid moves (a
  * landing, a Repeat's seam, a Pausa resume, a cancelled Spin) or drifts from this one by more than a few tens of ms;
- * otherwise it stays the same object value. null when no song is heard: Hold music, scene music (the Interval, the
- * breaks, Pausa, the intro, the Celebration), a Check's reveals, or a song with no beat grid.
+ * otherwise it stays the same object value. An intro's and a Celebration's music have theirs too. null when no song is
+ * heard: Hold music, the Interval, the breaks, Pausa, a Check's reveals, or a song with no beat grid.
  */
 export interface BeatInfo {
   /** Beats per minute as heard: the song's local tempo × its playback rate. */
@@ -76,7 +76,13 @@ export interface BeatInfo {
   /** A bar's first beat, epoch ms on the show clock. Normally a recent downbeat (in the past) on the grid playing now;
    * ahead of now only for a Spin's landing (= its `landAtMs`): nothing moves before it. */
   downbeatAtMs: number;
+  /** Which bar of its phrase of PHRASE_BARS that downbeat starts: 0 the phrase's first. Phrases count from the hook the
+   * song landed on, an intro's from its loop's start. Absent when not known (an older engine, a Celebration's song). */
+  phraseBar?: number;
 }
+
+/** The bars of a phrase (`BeatInfo.phraseBar`): the engine lands on their starts too. */
+export const PHRASE_BARS = 4;
 
 export interface CurrentSong extends SongRef {
   hookId: string;

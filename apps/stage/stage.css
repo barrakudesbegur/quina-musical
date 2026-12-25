@@ -389,6 +389,42 @@
   }
 }
 
+/* `window-beat`: the wave the gold window sends out on a bar's first beat (stage.ts `dance`), the window's own ring
+   (render/drum.css `.reticle`) growing out of it: over the band, never cut by its edges, under the scenes. */
+.stage__drum-wave {
+  --drum-unit: calc(var(--band-h) / 560);
+  position: absolute;
+  top: calc(var(--band-top) + var(--band-h) / 2);
+  left: 50%;
+  width: calc(408 * var(--drum-unit));
+  height: calc(408 * var(--drum-unit));
+  translate: -50% -50%;
+  border-radius: calc(32 * var(--drum-unit));
+  box-shadow:
+    0 0 0 calc(10 * var(--drum-unit)) var(--color-gold),
+    0 0 calc(40 * var(--drum-unit)) calc(8 * var(--drum-unit)) rgb(255 197 49 / 0.5);
+  pointer-events: none;
+  will-change: scale, opacity;
+}
+
+/* A name in letters while they move (render/letters.ts): over the name, in its own look, each letter at its place. */
+.letters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.letters > span {
+  position: absolute;
+  white-space: pre;
+  transform-origin: 50% 60%;
+}
+
+.letters__over {
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+
 /* The whole screen, in box px (F7): nothing letterboxed. */
 .stage__box {
   position: absolute;
@@ -933,6 +969,7 @@
 }
 
 .welcome__title {
+  position: relative;
   font-family: var(--font-display);
   text-transform: uppercase;
   text-align: center;
@@ -1027,6 +1064,11 @@
   font-size: var(--stage-text-xl);
   line-height: 1;
   color: var(--color-accent);
+}
+
+/* It swells on the beat (`sticker-beats`). */
+.round-start__title > .round-title__name {
+  display: inline-block;
 }
 
 .round-start__rule {
@@ -1409,6 +1451,7 @@
 }
 
 .play__now {
+  position: relative;
   display: grid;
   gap: 8px;
 }

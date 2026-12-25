@@ -140,3 +140,22 @@ test("a Spin starts from the covers on screen: the same cards in the same places
   assert.equal(leaving?.dataset.leaving, undefined, 'no card leaving after the landing');
   assert.equal(motion.selectedId, IDS[14]);
 });
+
+test("the drum's dance: drawn over the covers' places while it lasts, and gone with it", () => {
+  const motion = new DrumMotion<DrumCard>({ reducedMotion: false });
+  motion.setCards(IDS.map(cardOf), 5);
+  const { view, placed } = drumOn(motion);
+  view.render(1);
+  const still = placed();
+  view.pose = { swell: 0, wave: null, cover: (k) => ({ up: 10 * Math.abs(k), tip: k }) };
+  view.render(1.1);
+  assert.equal(placed().get(IDS[6]!), `${still.get(IDS[6]!)} translateY(calc(-10.00 * var(--drum-unit))) rotateZ(1.000deg)`);
+  view.pose = { swell: 1, wave: null, cover: null };
+  view.render(1.2);
+  assert.match(placed().get(IDS[5]!)!, /scale\(1\.0600\)$/);
+  assert.equal(view.reticle.style.scale, '1.075');
+  view.pose = null;
+  view.render(1.3);
+  assert.deepEqual(placed(), still);
+  assert.equal(view.reticle.style.scale, '');
+});
