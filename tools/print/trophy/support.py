@@ -44,7 +44,9 @@ SETTINGS = {
     "tree_support_branch_angle_organic": "52",
     "tree_support_branch_diameter_organic": "1.5",
     "tree_support_branch_diameter_angle": "2",
-    "tree_support_angle_slow": "32",
+    # Let the branches lean and merge early. At 32 degrees they need twice
+    # the trunks for the same contacts.
+    "tree_support_angle_slow": "45",
     "support_top_z_distance": "0.2",
     "support_interface_top_layers": "2",
     "layer_height": "0.2",
@@ -61,7 +63,10 @@ SETTINGS = {
 }
 
 
-PARTS = [("Base", "#151515"), ("Trofeu", "#E9AD27")]
+PARTS = [
+    ("Base", "#151515", "Generic PLA"),
+    ("Trofeu", "#E9AD27", "Generic PLA-Silk"),
+]
 
 
 def tower(x, y):
@@ -93,7 +98,7 @@ def project(archive, root, name):
     assembly.set("name", name)
     materials = etree.Element(f"{{{ns}}}basematerials", id="100")
     resources.insert(0, materials)
-    for index, (title, colour) in enumerate(PARTS):
+    for index, (title, colour, _) in enumerate(PARTS):
         etree.SubElement(
             materials, f"{{{ns}}}base", name=title, displaycolor=colour + "FF"
         )
@@ -107,7 +112,7 @@ def project(archive, root, name):
 
     obj = etree.SubElement(config, "object", id=object_id)
     metadata(obj, {"name": name, "extruder": "1", **SETTINGS})
-    for index, (title, _) in enumerate(PARTS):
+    for index, (title, _, _) in enumerate(PARTS):
         part = etree.SubElement(
             obj, "part", id=objects[index].get("id"), subtype="normal_part"
         )
@@ -123,9 +128,17 @@ def project(archive, root, name):
         etree.tostring(config, encoding="utf-8", xml_declaration=True),
     )
     printer = "Creality Hi 0.4 nozzle"
-    settings = {
+    process = {
         **SETTINGS,
         **tower(60, 121),
+        "initial_layer_print_height": "0.2",
+        "brim_type": "no_brim",
+    }
+    settings = {
+        **process,
+        # Creality Print reloads the named presets and keeps only the changes
+        # listed here, in the order process, filaments, printer.
+        "different_settings_to_system": [";".join(process), *[""] * len(PARTS), ""],
         "printer_settings_id": printer,
         "printer_model": "Creality Hi",
         "printer_variant": "0.4",
@@ -133,12 +146,10 @@ def project(archive, root, name):
         "printable_height": "300",
         "printable_area": ["0x0", "260x0", "260x260", "0x260"],
         "print_settings_id": f"0.20mm Standard @{printer}",
-        "initial_layer_print_height": "0.2",
-        "filament_settings_id": [f"Generic PLA @{printer}"] * 2,
+        "filament_settings_id": [f"{name} @{printer}" for *_, name in PARTS],
         "filament_type": ["PLA"] * 2,
-        "filament_colour": [colour for _, colour in PARTS],
+        "filament_colour": [colour for _, colour, _ in PARTS],
         "filament_diameter": ["1.75"] * 2,
-        "brim_type": "no_brim",
     }
     archive.writestr("Metadata/project_settings.config", json.dumps(settings))
 
@@ -146,7 +157,7 @@ def project(archive, root, name):
 def export(base, mesh, path):
     scene = Scene()
     scene.graph.update(frame_to=path.stem, frame_from=scene.graph.base_frame)
-    for (title, _), part in zip(PARTS, (base, mesh), strict=True):
+    for (title, _, _), part in zip(PARTS, (base, mesh), strict=True):
         scene.add_geometry(
             part, node_name=title, geom_name=title, parent_node_name=path.stem
         )

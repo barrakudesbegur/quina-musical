@@ -35,16 +35,18 @@ use a smaller batch. Never send a plate with out-of-bounds paths.
 
 The faster profile trades a little surface resolution and wall thickness
 for time. It keeps the logo, two colours and tree supports.
-The installed Generic PLA profile slows small layers for cooling. With
-twelve trophies the nozzle can work on other caps while each one cools.
+Silk PLA needs at least 14 seconds per layer to cool, so a single trophy
+spends much of its time waiting. Several on one plate cool while the nozzle
+works on the others. With the installed profiles one alone takes 2 h 15 min
+and a batch of four 6 h 5 min, or 1 h 31 min each.
 
 ## Print one first
 
 Open **Print/Quina-5.3mf as a project in Creality Print**. Keep the two
 parts in their original positions within one assembly. The base is 58 mm
 across and the trophy is 83.73 mm tall. The logo faces the bed. The project
-targets the Creality Hi with a 0.4 mm nozzle and two generic PLA slots.
-Map slot 1 to black and slot 2 to yellow gold. Use calibrated material
+targets the Creality Hi with a 0.4 mm nozzle, generic PLA in slot 1 and
+generic silk PLA in slot 2. Map slot 1 to black and slot 2 to yellow gold. Use calibrated material
 profiles for the actual spools. There are no machine commands in the file.
 
 1. Clean the bed. The logo leaves small islands, such as the drink, that
@@ -63,9 +65,10 @@ profiles for the actual spools. There are no machine commands in the file.
    near Z 39.9 mm. The paint covers only the faces of the lowest tiles.
    The grooves between them stay free. Inspect the preview for extra
    contacts on the figures, lettering or numerals. If the editor drops
-   paint, mark a patch 19 mm across under the ball. The reference uses 52° maximum and 32° preferred
-   branch angle, 1.5 mm diameter, 2° diameter angle, a 0.20 mm top contact
-   distance and two interface layers.
+   paint, mark a patch 19 mm across under the ball. The reference uses 52°
+   maximum and 45° preferred branch angle, 1.5 mm diameter, 2° diameter
+   angle, a 0.20 mm top contact distance and two interface layers. Expect
+   about three trunks.
 
 For other slicers, use the **single solid Print/Quina-5.stl** and apply
 settings manually. PrusaSlicer 2.9.8 can drop the upper volume of the
