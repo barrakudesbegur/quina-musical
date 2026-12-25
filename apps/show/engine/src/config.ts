@@ -915,33 +915,28 @@ export const STARTS = Object.freeze({
    * the drum has a lap to make, and shorter than that it stops dead instead of slowing down. */
   minSec: 3,
   maxSec: 5,
+  /** What each aims for. */
+  grooveSec: 4.5,
+  voiceSec: 4.2,
+  /** The groove's roll: under it, and never so fast that it buzzes (a build this short gives every stage half the time). */
+  grooveRoll: Object.freeze({ rollScale: 0.8, finest: 0.25 }),
+  /** The tape stop before the voice alone: this long, longer before a short line (the Spin's 3 s), shorter before a long one. */
+  voiceStopSec: Object.freeze({ usual: 0.95, least: 0.5, most: 1.35 }),
+  voiceMaxSec: 5.5,
   /** A start of whole bars wins over one with half a bar unless the half bar lands this much nearer the target. */
   halfBarCost: 0.45,
   /** With nothing playing it starts at once. */
   atOnceSec: 0.06,
-  /** How loud (bar RMS, dBFS) B's bars before its hook must be: something to hear, its drums, its tune. */
-  audibleDb: -28,
-  drumsDb: -28,
-  thinDrumsDb: 4,
-  tuneDb: -27,
-  /** A singer's breaths (audio/breaths.ts): this far under the voice for this long; a longer quiet than `holeSec` is a hole,
-   * and a breath this near a sentence's start is the one to open on. */
-  breaths: Object.freeze({ quietDb: -22, minSec: 0.06, holeSec: 0.4, nearSec: 0.3 }),
-  /** Levels (linear, on the song's loudness trim where they are the song's). */
-  crash: 0.4,
-  /** The crowd's claps: how far apart the first and the last two are, how loud they start and end, and the feet's share. */
-  clapUp: Object.freeze({ slowSec: 0.52, fastSec: 0.1, from: 0.42, to: 0.66, feet: 1.1 }),
-  band: 1.1,
-  bandDrums: 1.15,
+  /** A singer loud enough to be alone (the voice's loud part, dBFS), and its breaths (audio/breaths.ts): this far under the voice for this long (less, where a sentence starts); a longer quiet than `holeSec` is a hole,
+   * and a breath this near a sentence's start is worth `sentenceSec` of length. */
+  breaths: Object.freeze({ loudDb: -18.5, quietDb: -22, sentenceDb: -17, minSec: 0.06, holeSec: 0.4, nearSec: 0.3 }),
+  sentenceSec: 3,
+  /** The song's own bars before its hook: a little under it. */
+  run: 0.8,
+  /** The voice's level, and the hall it is alone in (linear). */
   voice: 1.15,
   voiceRoom: 0.5,
-  gramophone: Object.freeze({ hz: [620, 2700] as const, level: 0.8, needle: 0.45, vinyl: 0.2 }),
-  /** Only the drum: the lights' switch, and its clacks (audio/synth/hands.ts soloTick) from full speed to its last. */
-  lightsOutDb: -2,
-  soloTick: Object.freeze({ fast: 0.09, slow: 1.1, slowCardsPerSec: 6, fastCardsPerSec: 26 }),
-  rumble: 0.5,
-  breath: Object.freeze({ sec: 0.75, db: -11 }),
-  /** Under every other start its ticks step back: a whirr over a bare voice sounded like a fault, and it was in all of them. */
+  /** The drum's ticks step back under both: at their level their whirr rattled over the voice's first words and the groove. */
   tickLevel: 0.15,
 });
 
@@ -958,9 +953,7 @@ export const VARIETY = Object.freeze({
   recipe: [0.2, 0.5, 0.8] as const,
   family: [0.55, 0.8, 0.9] as const,
   /** A quick start, against the round's last ones. */
-  start: [0, 0.25, 0.6] as const,
-  /** …and against the last one's mood (StartSpec.mood): hardly ever two loud ones, or two bare ones, running. */
-  startMood: [0.1] as const,
+  start: [0.15, 0.5] as const,
   /** How A leaves (an S2 exit, or what an S1 or S3 move does to A: an echo, a wash, a brake…). */
   move: [0.15, 0.45, 0.75] as const,
   /** The landing layer and the impact's samples. */
@@ -987,12 +980,7 @@ export const VARIETY = Object.freeze({
     final: { R10: 1, R7: 0.4, D11: 0.4, D19: 0.4 },
   } as ByPhase<Readonly<Record<string, number>>>,
   /** The quick starts (STARTS): with no song leaving, everywhere but a round's first song. Light early, bigger later. */
-  starts: {
-    early: { E1: 0.9, E3: 1.2, E4: 1.2, E5: 1.1, E10: 0.6 },
-    mid: { E1: 1, E3: 1, E4: 1.2, E5: 1, E10: 0.8 },
-    late: { E1: 1, E3: 0.8, E4: 1.1, E5: 0.8, E10: 1.1 },
-    final: { E1: 1, E3: 0.7, E4: 1, E5: 0.6, E10: 1.3 },
-  } as ByPhase<Readonly<Record<string, number>>>,
+  starts: { early: { E2: 1, E3: 1, E4: 1 }, mid: { E2: 1, E3: 1, E4: 1 }, late: { E2: 1, E3: 1, E4: 1 }, final: { E2: 1, E3: 1, E4: 1 } } as ByPhase<Readonly<Record<string, number>>>,
 });
 
 /** The show flow (docs/protocol.md › Scenes): the Shuffle, the Check, the Celebration and the Interval. */

@@ -34,6 +34,8 @@ export interface BridgeArgs {
   landing?: Landing | null;
   /** Scales the snare roll's velocity (D11 lowers it under the chops). */
   rollScale?: number;
+  /** The roll's finest notes, in beats (an eighth of a beat when left out). */
+  finest?: number;
 }
 
 const loudness = (phase: PhaseEffects): number => ({ early: -12, mid: -9, late: -7, final: -5 })[phase.name] ?? -9;
@@ -64,7 +66,7 @@ function busSweep(t0: number, gapStart: number, pickupAt: number, gB: HookGrid, 
  * its last stage (late and final).
  * @returns empty when the bridge is shorter than 0.3 s
  */
-export function buildLayers({ t0, gapStart, pickupAt, gB, phase, roll = true, rng = null, landing = null, rollScale = 1 }: BridgeArgs): PlanEvent[] {
+export function buildLayers({ t0, gapStart, pickupAt, gB, phase, roll = true, rng = null, landing = null, rollScale = 1, finest = 0 }: BridgeArgs): PlanEvent[] {
   const span = gapStart - t0;
   const events: PlanEvent[] = [];
   if (span < 0.3) return events;
@@ -77,6 +79,7 @@ export function buildLayers({ t0, gapStart, pickupAt, gB, phase, roll = true, rn
     let stages = beats >= 6 ? [1, 0.5, 0.25, 0.125] : beats >= 3 ? [0.5, 0.25, 0.125] : [0.25, 0.125];
     if (rng && stages.length === 4 && rng() < cfg.eighthStart) stages = [0.5, 0.25, 0.125];
     if (rng && (phase.name === 'late' || phase.name === 'final') && rng() < cfg.tripletEnd) stages = [...stages.slice(0, -1), 1 / 6];
+    stages = stages.filter((s) => s >= finest);
     events.push(synth('snareRoll', { t0, t1: gapStart, beat: gB.beat, pitchTo: phase.snarePitch ?? 5, stages, velFrom: 50 * rollScale, velTo: 122 * rollScale }));
   }
   events.push(...swellLayer(landing, Math.max(t0, gapStart - 2 * gB.beat), gapStart, loud - 2));

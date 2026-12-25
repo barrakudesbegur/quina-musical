@@ -33,7 +33,7 @@ import {
   type OutgoingMusic,
 } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
-import type { Leaving } from './leave.ts';
+import type { Leave } from '../plan/starts.ts';
 import { quietFilter } from './quiet-filter.ts';
 import type { MusicSet } from '@quina/protocol';
 
@@ -283,10 +283,10 @@ export class IntervalPlayer {
     } else this.keepDecoded();
   }
 
-  /** A quick start presses over it (audio/leave.ts): the record is stopped by hand, or cut under the start's hit. */
-  leave({ move, at, sec }: Leaving): void {
+  /** A quick start presses over it (audio/leave.ts): a tape stop. */
+  leave({ at, sec }: Leave): void {
     const source = this.current?.source;
-    if (source && (move === 'stop' || move === 'rewind')) {
+    if (source) {
       source.playbackRate.setValueAtTime(source.playbackRate.value, at);
       source.playbackRate.linearRampToValueAtTime(0.05, at + sec);
     }

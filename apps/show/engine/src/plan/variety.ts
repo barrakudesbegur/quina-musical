@@ -49,13 +49,12 @@ export interface Memory {
   bars: Recent<number>;
   bridges: Recent<string>;
   bridgeBars: Recent<number>;
-  /** The round's last quick starts, however far back (there are only a few a round), and how the music left in them. */
+  /** The round's last quick starts, however far back (there are only a few a round). */
   starts: Recent<string>;
-  leaves: Recent<string>;
 }
 
 export const NO_MEMORY: Memory = Object.freeze({
-  recipes: [], families: [], moves: [], landings: [], impacts: [], risers: [], gaps: [], bars: [], bridges: [], bridgeBars: [], starts: [], leaves: [],
+  recipes: [], families: [], moves: [], landings: [], impacts: [], risers: [], gaps: [], bars: [], bridges: [], bridgeBars: [], starts: [],
 });
 
 /** The memory of the last VARIETY.memory transitions (and of the last VARIETY.memory S2 builds). */
@@ -75,7 +74,6 @@ export function memoryOf(history: readonly Remembered[], depth: number = VARIETY
     bridges: builds.map((h) => h.bridge),
     bridgeBars: builds.map((h) => h.bridgeBars),
     starts: starts.map((h) => h.recipe),
-    leaves: starts.map((h) => h.move),
   };
 }
 

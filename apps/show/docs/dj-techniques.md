@@ -774,21 +774,19 @@ Built on 2026-11-24, in the order D5, D6, D7, D14, D15, D16, the first batch's g
 | D9 on S2 bridges, and its voice | The Ghost Tease also over a bridge's last 1 / 1.5 / 2 of B's bars (from the bridge's start at the earliest); with agreeing keys, 0.3: "the ghost becomes a voice", the same lane playing B's dry vocals past B's fader at −18 dB in its last beat (P1 `solo`) | R7 and R10 bridges unless A washes out or B's riff is the bed; one voice of B at a time (not with a gap layer); reported as `ghost` and `ghostVoice` | D9 |
 | D12 from B's voice | A second pre-verb per hook from B's vocal stem (its first word, not the chord), rendered once B's stems are decoded (`PreverbStore.ensureVocals`, from `main.ts`'s prefetch) | When the pre-verb landing is drawn, B sings at its hook (its vocals bar ≥ −30 dB, or unknown) and the vocal render is ready: 0.5 | D12 |
 
-**Quick starts** (25 Dec 2026, `engine/src/plan/starts.ts`): mid-round with no song leaving (after a failed Check, a Line's Celebration, Pausa's music, or nothing). A riser and a roll over the whole Spin took 7 to 10.5 s; now the hook lands 3 to 5 s after the press at any Pace. A round's first song keeps its long build (`VARIETY.openers`).
+**Quick starts** (25 Dec 2026, `engine/src/plan/starts.ts`): mid-round with no song leaving (after a failed Check, a Line's Celebration, Pausa's music, or nothing). A riser and a roll over the whole Spin took 7 to 10.5 s; now the hook lands 3 to 5.5 s after the press at any Pace. A round's first song keeps its long build (`VARIETY.openers`). What plays leaves on a tape stop, and every start is made of the song itself, the same light one in every Phase, landing on a sub:
 
-The first nine shared a shape: the same two or three ways out, the song's own bars coming in muffled for about 3.6 s, a whoosh before and the Phase's impact after. The user heard them as one. These five share nothing on purpose, not even the whoosh:
+| Id | Name | Before the hook | Songs |
+|---|---|---|---|
+| E2 | Its own groove | The hook's own drums looping (`grooveBed`), a noise riser and a light roll: a first song's build in 4 to 5 s, its lead-in rising as there | 127 of 135 |
+| E4 | Voice alone | Its singer alone in a hall, from a breath (`audio/breaths.ts`) into the hook; the stop before it is longer for a short line, shorter for a long one | 55 of the 127 (43 with nothing playing) |
+| E3 | Its own way in | The song itself, from its own bars before the hook | The 8 whose hook has no drums to loop |
 
-| Id | Name | The music leaves | Before the hook | Length | It lands with | Mood | Songs |
-|---|---|---|---|---|---|---|---|
-| E1 | Clap it up | Fades under the claps (1.6 s) | No song: hands and feet, faster and faster | 4.7 s | A crash and a sub | full | all 135 |
-| E3 | The band kicks in | Cut dead on the first beat | Its drums and bass at full level, the band halfway | about 4.3 s, whole or half bars | Nothing: the singer comes in | full | 88 |
-| E4 | Voice alone | A long tape stop (0.95 s) | Its singer alone in a hall, from a breath (`audio/breaths.ts`) into the hook | 3 to 5 s, as the sentence is | The band and a sub | bare | 32 |
-| E5 | Old gramophone | A short rewind | A needle, and a tiny crackling record winding up to speed | about 3.5 s, on the beat | Nothing: full sound at once | small | all 135 |
-| E10 | Only the drum | Cut dead, the lights out | The drum of the screen, alone: its rumble and its own cards clacking slower and slower, a breath | 3.1 s | Boom, sub and crash, the biggest | bare | all 135 |
+A song with a voice into its hook takes turns between the two. Under all of them the drum's ticks step back (`STARTS.tickLevel`): at their level their whirr sounded like a fault.
 
-Never the same one twice running in a round, and hardly ever two of a mood (`VARIETY.start`, `startMood`; weights in `VARIETY.starts`, levels in `STARTS`). Under the other four the drum's ticks step back (`STARTS.tickLevel`).
+What keeps the other songs from Voice alone: nobody sings before the hook, or too faintly, no breath in reach, or a hole on the way. Its level, breaths and lengths are `STARTS`.
 
-Tried and rejected: the hook's first chord hit in threes ("Hit and breath", which the user turned down), DJ air horns (cheap at any dose), a stick count and stomp and clap (the same idea as the claps), a tape start and a song under water (the gramophone's).
+Tried and rejected, by the user's ear: a crowd clapping or stomping, a stick count, the band without its singer, a gramophone, a tape start, a song under water, the drum alone, the hook's chord hit in threes, air horns.
 
 **Weights now** (23 Dec 2026, by ear: D666; recipes the pair cannot support are left out of the draw, and layers are drawn on top; `PHASES` in engine/src/config.ts is the source):
 

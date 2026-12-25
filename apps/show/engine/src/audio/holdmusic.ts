@@ -26,7 +26,8 @@ import { secureRandom } from '../rng.ts';
 import { loopGrid, type OutgoingMusic } from '../interval/plan.ts';
 import type { AudioGraph } from './graph.ts';
 import { quietFilter } from './quiet-filter.ts';
-import { leaveWith, type Leaving } from './leave.ts';
+import { tapeStop } from './leave.ts';
+import type { Leave } from '../plan/starts.ts';
 import type { Handoff } from './interval.ts';
 
 /** Moods come from the folder: hold/ is fail music ('error'), celebration/ is victory music. `intro`: a round's intro
@@ -655,14 +656,13 @@ export class HoldMusic {
     if (t > voice.startAt) this.last.set(voice.mood, voice.track);
   }
 
-  /** A quick start presses over it (audio/leave.ts): it goes at once, with a move. */
-  leave(leaving: Leaving): void {
+  /** A quick start presses over it (audio/leave.ts): it goes at once, on a tape stop. */
+  leave(leaving: Leave): void {
     const voice = this.voice;
     if (!voice || leaving.at <= voice.startAt) return this.stop({ at: leaving.at, fadeSec: leaving.sec }); // not heard yet
     this.voice = null;
     this.heard(voice, leaving.at);
-    const posSec = loopPosition(voice.offsetSec, leaving.at - voice.startAt, voice.source.loopStart, voice.source.loopEnd);
-    leaveWith(this.ctx, { source: voice.source, gain: voice.gain.gain, input: voice.lpf, posSec }, leaving);
+    tapeStop(this.ctx, voice.source, voice.gain.gain, leaving);
     this.disposeAfter(voice, leaving.at + leaving.sec);
   }
 

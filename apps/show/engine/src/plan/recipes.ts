@@ -23,7 +23,7 @@ import {
   GATE_MODES, PEEL_ORDERS, aGrid, brakerMove, fitBars, gateMove, peelMove, rushMove, singsBefore, spiralMove, stabsMove, vocalThrow,
 } from './moves.ts';
 import type { LaneWindow, OutgoingDeck } from './moves.ts';
-import { START_SPECS, startSpan } from './starts.ts';
+import { START_SPECS } from './starts.ts';
 import type { StartMaterial, StartSpec } from './starts.ts';
 import type { HookGrid, Timeline } from './timeline.ts';
 import { freshNumber, freshWeights } from './variety.ts';
@@ -515,26 +515,20 @@ const exitLead = (id: RecipeId) => (tl: Timeline, i: number, exit?: ExitName | n
 function startRecipe(id: StartId): Recipe {
   const spec = START_SPECS[id];
   return {
-    id, name: spec.name, feel: spec.feel, shape: 'S2', implemented: true, family: spec.family, noTease: true, start: spec, ownsEntrance: true,
-    needs: ({ start }) => start != null && startSpan(spec, start) != null,
+    id, name: spec.name, feel: spec.feel, shape: 'S2', implemented: true, family: spec.family, start: spec, noTease: spec.runsIn, ownsEntrance: spec.runsIn,
+    needs: ({ start }) => start != null && spec.timing(start) != null,
     aLeadSec: () => 0,
     build(x) {
-      if (!x.start || !x.landing) throw new Error(`${id} is a quick start: it needs what the song offers it`);
-      const { boost = 0, crash = 0 } = spec.landing;
-      return {
-        events: [
-          ...spec.build({ from: x.e, T: x.T, phase: x.phase.name, material: x.start }),
-          ...(spec.runsIn ? impactLayer({ T: x.T, phase: x.phase, landing: x.landing, boost }) : landB(x, boost)),
-          ...(crash ? [synth('hits', { sound: 'crash', times: [x.T], levels: [crash] })] : []),
-        ],
-        aStopAt: null, variant: { kind: spec.mood },
-      };
+      const { start: material, landing, e: from, T, pickupAt, phase } = x;
+      if (!material || !landing) throw new Error(`${id} is a quick start: it needs what the song offers it`);
+      const events = spec.build({ from, T, pickupAt, phase, landing, material });
+      return { events: [...events, ...(spec.runsIn ? impactLayer({ T, phase, landing }) : landB(x))], aStopAt: null, variant: { kind: spec.family } };
     },
   };
 }
 
 export const RECIPES: Record<RecipeId, Recipe> = {
-  E1: startRecipe('E1'), E3: startRecipe('E3'), E4: startRecipe('E4'), E5: startRecipe('E5'), E10: startRecipe('E10'),
+  E2: startRecipe('E2'), E3: startRecipe('E3'), E4: startRecipe('E4'),
 
   // R1 · Slam cut: A's high-pass (or a low-pass dive, the door closing) and a riser climb over its last bar,
   // swell, cut, impact on the one; or a single stop-time stab on A's last beat before the cut.
