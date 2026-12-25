@@ -131,7 +131,7 @@ The prizes can change until the night starts. None of this needs a new version o
     - scan a table's QR: «Barra» opens with that table. «No trobem aquesta taula» means the link still names the wrong event (step 10);
     - make one small order, pay for it, and refund it in comandes;
     - then, in comandes, a manager **pauses the customers' orders** with the message «Encara no hem obert», so nobody orders before the doors. Phones show that message. Don't close the event: it can't be opened again as it was.
-12. **The rehearsal, with the presenters.** Console: enter some cards in ☰ → «Cartrons venuts», **Començar la nit**, **Barreja**, a few songs, «Parlem», a claim and its Check. From the back of the tent, can you read the songs and the Check? The presenters do it themselves, with the tablet and then the Wii remote: a round's introduction and its prizes, a Line, a Quina and its Break. Then jump to the Desgraciat and the Especial in ☰ → **Proves**. The orders stay paused (step 11).
+12. **The rehearsal, with the presenters.** Console: enter some cards in ☰ → «Cartrons venuts», then **Començar la nit** (the welcome), **Premis de la Quina 1**, **Barreja**, a few songs, «Parlem», a claim and its Check. From the back of the tent, can you read the songs and the Check? The presenters do it themselves, with the tablet and then the Wii remote: a round's introduction and its prizes, a Line, a Quina and its Break. Then jump to the Desgraciat and the Especial in ☰ → **Proves**. The orders stay paused (step 11).
 13. **Break it on purpose.**
     - Switch off phone A's mobile data: the show must go on, and the app say «Sense núvol: el show continua.» Switch it back on: Enllaç goes back to «Al dia» by itself.
     - Try the [swap to the spare laptop](#swap-to-the-spare-laptop). Then stop the spare's show and, on the show laptop, press **Torna a agafar el relleu…**.
@@ -150,7 +150,13 @@ Before the doors open (17:00):
 6. Admin en línia → **Comandes** once more: «Quina Musical», and the normal card at **15 €**. A new Game copies the last one's link.
 7. From now on, no tests on this laptop.
 
-At the start (18:00): the console's big button, **Començar la nit**. The Wii remote's A does nothing before that. Then **Barreja**, once the presenters have introduced the round, then **Següent**. To return to the opening screen before the first **Barreja**, end **Pausa** if needed and hold **Enrere**.
+At the start (18:00), with the console's big button, one step at a time:
+
+1. **Començar la nit** opens the welcome. Its music plays, and the projector shows only the night's name. The presenters introduce themselves and explain the game. The Wii remote's A does nothing before this button; after it, A works for the next steps too.
+2. **Premis de la Quina 1** goes on to the first round. The phones unlock its prizes, and the presenters read them out.
+3. **Barreja** mixes the songs into the drum, in about 8 s. Then **Següent**.
+
+To go back before the first **Barreja**, hold **Enrere**: from the prizes to the welcome, then from the welcome to the doors' screen. If it's in **Pausa**, end it first. Prizes the phones have unlocked stay unlocked.
 
 ## During the night
 
@@ -180,9 +186,9 @@ Read the app's banner first: it usually says what to do, and the app repairs mos
 |---|---|
 | **«Sense núvol: el show continua.»** Phones say «Sense connexió». | Nothing: the show goes on, and everything catches up by itself. If phone A has no signal, join the laptop and the tablet to **phone B**'s hotspot, and scan the tablet's QR again (Adreces): the address changes. |
 | **The tablet's console won't connect.** | Drive from the laptop or the Wii remote ([Without the tablet](#without-the-tablet)). Meanwhile, check that the laptop and the tablet are both on phone A's hotspot and scan the QR again. If it still fails, use «Consola en línia» on the tablet's own data, or phone B's hotspot for both. |
-| **«El show s'ha aturat. Tornant a engegar…»** | Wait about 15 s: the app starts it again. The round comes back in **Pausa**, at the last song that counted: end the Pausa on the console. If it says «El show no s'ha pogut tornar a engegar.», press **Torna a engegar**. |
+| **«El show s'ha aturat. Tornant a engegar…»** | Wait about 15 s: the app starts it again and says where it came back. In the middle of a round it's in **Pausa**, at the last song that counted: end the Pausa on the console. Anywhere else (the welcome, a round's prizes, a celebration, a Break) it goes on with its music, with no Pausa to end. If it says «El show no s'ha pogut tornar a engegar.», press **Torna a engegar**. |
 | **The app closes, but the music goes on.** | Open the app again. It finds the show as it was. |
-| **The laptop crashes or restarts.** | Open the app and click **Engegar el show**. If it asks, choose **Continua la partida** → **Engegar**. The round comes back in Pausa at the last song that counted: end the Pausa on the console, then «Següent». |
+| **The laptop crashes or restarts.** | Open the app and click **Engegar el show**. If it asks, choose **Continua la partida** → **Engegar**. In the middle of a round it comes back in Pausa at the last song that counted: end the Pausa on the console, then «Següent». Anywhere else there's no Pausa: go on from there. |
 | **The laptop is dead.** | [Swap to the spare laptop](#swap-to-the-spare-laptop). |
 | **The Shuffle never ends, or the drum freezes.** «L'àudio s'ha encallat: el show no avança.» | Nothing at first: the app restarts the sound after 15 s, then the show if it must. **Torna a engegar el so** does it at once. The round may come back in Pausa: end it on the console. If it happens again, close the laptop's other apps, and at the next Break restart the Mac and press «Engegar el show» → «Continua la partida». |
 | **No sound, or «La sortida de so ha desaparegut».** | Plug the cable back in, or choose another output in So. |
@@ -200,7 +206,7 @@ Never done for real yet: try it in the morning (step 13).
 **With internet:**
 1. If the old laptop still works, unplug it. Plug the sound and the projector into the spare, and join phone A's hotspot.
 2. Open the app → So → **Sortida**: the mixing desk. Then **Engegar el show**. If it offers a choice, **Continua la partida**. If it says «Un altre portàtil porta la partida», **Agafa el relleu**.
-3. Look at Estat. If it names the night's round (or its Break), end the Pausa on the console and go on.
+3. Look at Estat. If it names the night's round (or its Break), go on. In the middle of a round, end the Pausa on the console first.
 4. If the spare started an empty game, stop the show. Click the disco-ball icon in the Mac menu bar → **Engegar amb opcions…**. Identify the correct game by its last round and time, select it from the cloud games or **Continua la partida** if already listed there, then press **Engegar**.
 5. On the tablet, scan the spare's QR. Press a button on the Wii remote if it's paired with the spare.
 
