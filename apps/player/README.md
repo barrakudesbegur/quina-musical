@@ -81,8 +81,7 @@ clock's (tools/e2e/phone-rest.spec.ts keeps that one, by counting) and no late f
 hidden, nothing. What can't be made cheaper: a tap that opens a card or a drawer is one task of some 80 ms (the browser makes
 the whole page behind it inert), before anything moves.
 
-**A phone that still can't keep up** goes down to «Poques» by itself (`logic/pace.ts`, the numbers and the rule;
-`device/pace.ts`, the looks at the page's frames), unless the player picked in Ajustos. In a demo, only with `&pace=on`.
+**A phone that still can't keep up** keeps «Totes» until its player picks less in Ajustos: the app never steps down by itself (D682).
 
 ## Review links (development and demos)
 
