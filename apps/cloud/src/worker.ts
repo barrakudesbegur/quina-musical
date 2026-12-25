@@ -2,6 +2,7 @@
 // edition's GameRoom. Static files never get here (wrangler.jsonc `run_worker_first`); a request no static file matches
 // does (`not_found_handling: "none"`): a page gets the player's, a missing file 404 (domain/static-miss.ts).
 import { identityLabel, requireAccess, type AccessEnv, type AccessIdentity } from './access.ts';
+import { lanDns, type LanDnsEnv } from './lan-dns.ts';
 import { laptopKey, type LaptopKeyEnv } from './laptop-key.ts';
 import { CLOUD } from './config.ts';
 import { MAC_REDIRECT_CACHE_CONTROL, macReleaseUrl } from './domain/mac-release.ts';
@@ -53,7 +54,7 @@ interface MediaEnv {
   MEDIA?: R2Bucket;
 }
 
-type WorkerEnv = Env & AccessEnv & MediaEnv & LaptopKeyEnv & OrderingEnv;
+type WorkerEnv = Env & AccessEnv & MediaEnv & LaptopKeyEnv & LanDnsEnv & OrderingEnv;
 
 export default {
   /**
@@ -113,6 +114,7 @@ const routes = {
     if (route.name === 'macRelease') return new Response(null, { status: 302, headers: { location: macReleaseUrl(url.pathname) as string, 'cache-control': MAC_REDIRECT_CACHE_CONTROL } });
     // Its route is people-only, so there is always someone here.
     if (route.name === 'laptopKey') return who ? laptopKey(url, env, who) : text(403, 'forbidden: not signed in');
+    if (route.name === 'lanDns') return lanDns(request, env);
     if (route.name === 'media') return media(request, env, ctx, mediaId(url.pathname) as string, wantsJxl(url.pathname));
     if (route.name === 'sync') return sync(request, env, url);
     const room = roomOf(env);

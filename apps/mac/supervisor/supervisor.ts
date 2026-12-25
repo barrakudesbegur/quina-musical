@@ -22,6 +22,7 @@ import { ShowProcess, keepAwakeForShow, type ShowAnswer, type ShowReady } from '
 import { SHOW_SILENT_MS, SHOW_TERM_GRACE_MS, SHOW_WATCH_TICK_MS, SOUND_ANSWER_MS, STALL_RESTART_MS, STALL_SOUND_MS, ShowWatch, StallWatch, type WatchTime } from './children/show-watch.ts';
 import { NOTHING_TO_CONTINUE_EXIT, type ShowUp } from '../../show/night/ipc.ts';
 import { ActivityLog, type ActivityFields } from '../../show/night/activity-log.ts';
+import { LanHttps } from './lan-https.ts';
 import { RelayClient } from './relay-client.ts';
 import { hasReviewMedia, reviewPort, reviewUrl, startReviewServer, type ReviewServer } from './review-server.ts';
 import { ReviewStore } from '../../show/relay/review.ts';
@@ -304,6 +305,8 @@ export class Supervisor {
   private reviewStarting: Promise<ReviewServer | null> | null = null;
 
   private readonly spotify?: SpotifyHost;
+  /** What the show's https address needs (D684): the names and this laptop's certificate. */
+  private readonly lanHttps: LanHttps;
 
   constructor(o: SupervisorOptions) {
     this.home = o.home;
@@ -321,6 +324,7 @@ export class Supervisor {
     this.applications = o.applications ?? '/Applications';
     this.openUrl = o.openUrl ?? ((url) => spawn('/usr/bin/open', [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref());
     if (connect) this.spotify = new SpotifyHost(this.openUrl);
+    this.lanHttps = new LanHttps({ home: this.home, log: this.log, directory: process.env.QUINA_ACME });
     fs.mkdirSync(path.join(this.home, 'logs'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.root, 'data'), { recursive: true });
     const settings = this.loadSettings();
@@ -1277,6 +1281,8 @@ export class Supervisor {
       this.world.lan = lan;
       this.changed();
     }
+    // The console's https address (D684): this address's name, and this laptop's certificate while nothing plays.
+    void this.lanHttps.look({ creds: this.creds, address: lan?.address ?? null, stopped: this.world.life.kind === 'stopped' });
   }
 
   private pollLink(): void {
@@ -1808,7 +1814,7 @@ export class Supervisor {
     this.spotify?.attach();
     this.relay?.stop();
     this.relay = null;
-    this.world.show = { ...this.world.show, child: 'starting', clients: null, onlineConsoles: undefined, game: null, health: null, resumedAtMs: null };
+    this.world.show = { ...this.world.show, child: 'starting', clients: null, onlineConsoles: undefined, secure: undefined, game: null, health: null, resumedAtMs: null };
     this.world.lastGame = null;
     fs.rmSync(this.lastGameFile(), { force: true });
     this.freshPending = true;
@@ -1826,7 +1832,7 @@ export class Supervisor {
   private onRelay(): void {
     const f = this.relay?.facts;
     if (!f) return;
-    this.world.show = { ...this.world.show, clients: f.clients, onlineConsoles: f.onlineConsoles, game: f.game ?? this.world.show.game };
+    this.world.show = { ...this.world.show, clients: f.clients, onlineConsoles: f.onlineConsoles, secure: f.secure, game: f.game ?? this.world.show.game };
     this.world.remote = f.remote;
     if (f.game) this.keepLastGame();
     // A Spin over: the delays changed during it apply from now (the pages took them at this motion's end).
@@ -1876,7 +1882,7 @@ export class Supervisor {
       this.showFailures += 1;
       this.log(`the show's restart ended before it had run ${this.waits.showStableMs / 1000} s with its audio clock advancing (${this.showFailures})`);
     }
-    this.world.show = { ...this.world.show, clients: null, onlineConsoles: undefined, repertoire: null, resumedAtMs: null, health: null };
+    this.world.show = { ...this.world.show, clients: null, onlineConsoles: undefined, secure: undefined, repertoire: null, resumedAtMs: null, health: null };
     if (this.world.calibration) this.world.calibration = { ...this.world.calibration, running: false };
     this.record({ kind: 'show.crashed', why: wasHung ? 'hung' : 'exited', lastLine: rowLine(show.lastLine()), failures: this.showFailures, restarting: this.showFailures < 2 });
     if (this.showFailures >= 2) {

@@ -3,7 +3,7 @@
 import type { AccessRule } from '../access.ts';
 import { ORDERING_ROUTES, type OrderingRouteName } from '../ordering/route-table.ts';
 
-export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'export' | 'stats' | 'health' | 'macRelease' | 'activity' | 'review' | OrderingRouteName;
+export type RouteName = 'feed' | 'projector' | 'show' | 'console' | 'plan' | 'planHistory' | 'upload' | 'uploadJxl' | 'media' | 'sync' | 'games' | 'resume' | 'phones' | 'notice' | 'sounds' | 'ping' | 'laptopKey' | 'lanDns' | 'export' | 'stats' | 'health' | 'macRelease' | 'activity' | 'review' | OrderingRouteName;
 
 export interface Route {
   name: RouteName;
@@ -85,6 +85,8 @@ export const ROUTES: Readonly<Record<string, Route>> = Object.freeze({
    * app's callback (laptop-key.ts). People only: the token itself must never fetch itself.
    */
   '/api/laptop/key': { name: 'laptopKey', websocket: false, access: PEOPLE, methods: GET },
+  /** The DNS of the laptops' https addresses on a hotspot (D684, lan-dns.ts): the laptop's token alone. */
+  '/api/lan-dns': { name: 'lanDns', websocket: false, access: SERVICES, methods: ['GET', 'PUT', 'DELETE'] },
   /** Liveness, without waking the GameRoom. */
   '/api/health': { name: 'health', websocket: false, access: null, methods: GET },
   /**

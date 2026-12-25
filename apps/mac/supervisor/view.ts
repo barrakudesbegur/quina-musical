@@ -809,7 +809,7 @@ function adreces(w: World, s: AppStateName): AppAdreces {
         title: T.addresses.console, footer: null,
         rows: [
           address('tablet', T.addresses.tablet, running && !lan ? T.addresses.noNetwork : tabletUrl, ['console', 'tablet'], {
-            note: running && !lan ? T.addresses.noNetworkNote : T.addresses.tokenNote,
+            note: running && !lan ? T.addresses.noNetworkNote : w.show.secure ? `${T.addresses.tokenNote} ${T.addresses.secureNote}` : T.addresses.tokenNote,
             enabled: running && Boolean(lan && token), open: { do: 'url', url: tabletUrl }, qrNote: T.addresses.tokenNote,
           }),
           address('laptop', T.addresses.laptop, `${localBase(w)}/console/`, ['console', 'laptop'], { enabled: running, open: cmd({ cmd: 'openConsoleWindow' }) }),
