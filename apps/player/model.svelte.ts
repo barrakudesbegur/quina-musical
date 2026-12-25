@@ -50,7 +50,7 @@ import {
   type StorageLike,
 } from './logic/storage.ts';
 import { printedQrOf, qrOpenedReport, type PrintedQrOpen } from './logic/qr-opened.ts';
-import { motionLevel, type MotionAsk, type MotionChoice } from './logic/motion.ts';
+import { motionInUse, type MotionAsk, type MotionChoice, type MotionInUse } from './logic/motion.ts';
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf, introLook } from './logic/break.ts';
@@ -178,8 +178,12 @@ export class PlayerApp {
   highlightCard = $state<number | null>(null);
   /** What the phone itself asks for (device/screen.ts): less motion, whatever the player picked. */
   motionAsk = $state<MotionAsk | null>(null);
-  /** How much moves (logic/motion.ts): the player's pick in Ajustos, or none while the phone asks for less. */
-  readonly motion: MotionChoice = $derived.by(() => motionLevel(this.data.motion, this.motionAsk));
+  /** The app's own step down on a phone that can't keep up, or null: nothing sets it yet. Never kept, and never over a pick. */
+  motionAuto = $state<MotionChoice | null>(null);
+  /** The level in use and why (logic/motion.ts): the one place that says it. `data.motion` is only the pick made by hand. */
+  readonly motionInUse: MotionInUse = $derived.by(() => motionInUse({ ask: this.motionAsk, picked: this.data.motion, auto: this.motionAuto }));
+  /** How much moves. */
+  readonly motion: MotionChoice = $derived(this.motionInUse.level);
   /** Nothing moves: the still looks. */
   readonly reducedMotion: boolean = $derived(this.motion === 'none');
   /** What moves for atmosphere runs too: the loops calm.css stops, and the parts that run from code. */
