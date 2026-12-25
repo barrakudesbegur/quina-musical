@@ -199,6 +199,25 @@ Read the app's banner first: it usually says what to do, and the app repairs mos
 | **«El núvol escrivia massa i s'ha frenat.»** | Nothing: the Game is safe and phones keep working. Tell the developer afterwards. Don't buy anything in Cloudflare for it. |
 | **«Quota diària gairebé exhaurida», or phones stop with errors 429 or 1027.** | It shouldn't happen: the account is on Workers Paid until after the night (D442). Check it in the Cloudflare dashboard → **Workers & Pages → Plans**. Without it, phones come back at 01:00. The show goes on either way. |
 
+## A hotfix on the day
+
+For a fault in the app itself that the table above doesn't solve. The ordinary release takes 10 to 50 minutes (two rounds of checks, then a queue at GitHub), so on the day there is a faster way. Go down this list and stop at the first that works.
+
+1. **Keep the evening going.** Pausa, a Break with music, or «Següent» past the thing that fails. Nobody in the room knows what should have happened.
+2. **Is it worth it?** Only if it will happen again and people will notice. Otherwise write down the time and what you saw, and leave it for Monday.
+3. **Did it work before the last update? Go back.** No fix to write, and it's the version you already know.
+4. **Fix it.** Say to Claude «hotfix», what you saw and at what time. The app's own record has the rest. One session only, on the show laptop, with everything else closed.
+
+| What | To go back | A fix, once it is written | What the room notices |
+|---|---|---|---|
+| The website: phones, the online console and projector | `npm run hotfix -- web --back`, about 10 s | `npm run hotfix -- web`, about 45 s | Nothing. Phones take it when they reload |
+| The laptop's app: the sound, the projector, the tablet's console | `npm run hotfix -- app --back` | `npm run hotfix -- app`, about 1 min with the show playing; then `npm run hotfix -- app --now` | About 15 s without music. In a Break it comes back by itself; in a round it waits in **Pausa** |
+
+- **Put it in place in a Break,** never in the middle of a round.
+- **The spare laptop stays on the version before.** It is the last way back: [swap to it](#swap-to-the-spare-laptop).
+- **What a hotfix skips:** the full tests, the review and Apple's notarization. So it is one small change, for one fault, and the ordinary release goes over it on Monday.
+- **The day before:** `npm run hotfix -- check` says whether this laptop has all it needs. From then on nothing else is released.
+
 ## Swap to the spare laptop
 
 Never done for real yet: try it in the morning (step 13).
