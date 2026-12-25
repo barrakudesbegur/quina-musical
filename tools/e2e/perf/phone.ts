@@ -18,6 +18,8 @@ const { values: args } = parseArgs({
     url: { type: 'string' },
     json: { type: 'string' },
     shots: { type: 'string' },
+    /** Styles to try on top of the page's own. */
+    css: { type: 'string' },
     names: { type: 'boolean', default: false },
   },
 });
@@ -114,6 +116,7 @@ try {
     const cdp = await context.newCDPSession(page);
     await page.goto(`${url}/player/?${scene.query}`);
     await page.evaluate(() => document.fonts.ready);
+    if (args.css) await page.addStyleTag({ content: args.css });
     if (args.motion !== 'all') {
       await page.locator('.app-header__menu').click();
       await page.getByTestId('motion-setting').getByText(args.motion === 'few' ? 'Poques' : 'Cap', { exact: true }).click();
