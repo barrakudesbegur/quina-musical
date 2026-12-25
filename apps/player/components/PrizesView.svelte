@@ -36,7 +36,7 @@
   const next = $derived(shown === null ? null : stepRound(rounds, shown, 1));
   const nameOf = (n: number | null): string | null => (n === null ? null : roundNameOf(n, app.state, app.plan));
   const sponsors = $derived((app.plan?.sponsors ?? []).map((s) => ({ name: s.name, logo: s.logo })));
-  const looping = $derived(!!page?.lockedUntil && sponsors.length > 0 && !app.reducedMotion);
+  const looping = $derived(!!page?.lockedUntil && sponsors.length > 0 && app.atmosphere);
   /** The side the last step came from (prizes-step); none when the page changes by itself or on opening. */
   let from: 'left' | 'right' | null = $state(null);
   let root: HTMLElement | undefined = $state();
@@ -113,7 +113,7 @@
         <TitleRule class="prizes__sponsors-title" label={S.prizesSponsors} />
         <!-- The looping wall scrolls natively in both directions. A downward flick here must never drag the drawer. -->
         <div class="prizes__wall" data-own-gesture={looping || undefined}>
-          <PlayerSponsors {sponsors} label={S.prizesSponsors} reduced={app.reducedMotion} covered={app.drawers.at(-1)?.kind !== 'info'} fullscreen />
+          <PlayerSponsors {sponsors} label={S.prizesSponsors} reduced={!app.atmosphere} covered={app.drawers.at(-1)?.kind !== 'info'} fullscreen />
         </div>
       </div>
     {/if}

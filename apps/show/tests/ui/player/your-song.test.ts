@@ -43,9 +43,10 @@ test('it lasts until the next Spin starts (a Suspense too), not until one is ann
 });
 
 test('a landing seen live flashes; one found later fades in quietly; reduced motion is still', () => {
-  assert.equal(yourSongEntry({ atMs: T }, T + 300, false), 'flash');
-  assert.equal(yourSongEntry({ atMs: T }, T + YOUR_SONG_LIVE_MS, false), 'quiet', 'opening the app mid-song');
-  assert.equal(yourSongEntry({ atMs: T }, T + 300, true), 'still');
+  assert.equal(yourSongEntry({ atMs: T }, T + 300, 'all'), 'flash');
+  assert.equal(yourSongEntry({ atMs: T }, T + YOUR_SONG_LIVE_MS, 'all'), 'quiet', 'opening the app mid-song');
+  assert.equal(yourSongEntry({ atMs: T }, T + 300, 'few'), 'quiet', 'the gold comes in, with no flash');
+  assert.equal(yourSongEntry({ atMs: T }, T + 300, 'none'), 'still');
 });
 
 test('the songs on the playing cards; a card still loading has none', () => {

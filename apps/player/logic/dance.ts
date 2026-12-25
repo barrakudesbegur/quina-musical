@@ -48,13 +48,50 @@ export function danceStart(cue: DanceCue, nowMs: number): number {
 /** The bar's loop, starting on its first beat: whole sides of `loop` (so it stays in step with it), from the side nearest
  * the song's downbeat. */
 export function barLoop(loop: PulseCss, beat: PublicBeat, clock: BobClock): PulseCss {
-  const side = loop.periodMs / 2;
-  const sides = Math.max(1, Math.round(beat.beatsPerBar / beatsPerSide(beat.bpm, beat.beatsPerBar, BEAT_PULSE.maxSidesPerMinute)));
   const downbeat = pulseGrid(beat, clock)?.anchorMs ?? 0;
-  const first = Math.round((downbeat - loop.delayMs) / side);
+  return sidesFrom(loop, barSides(beat), sideNear(loop, downbeat));
+}
+
+/** How many sides of the pulse a bar takes. */
+const barSides = (beat: PublicBeat): number =>
+  Math.max(1, Math.round(beat.beatsPerBar / beatsPerSide(beat.bpm, beat.beatsPerBar, BEAT_PULSE.maxSidesPerMinute)));
+
+/** The side of `loop` that starts nearest `atMs`, counted from the timeline's zero. */
+const sideNear = (loop: PulseCss, atMs: number): number => Math.round((atMs - loop.delayMs) / (loop.periodMs / 2));
+
+/** A loop of `sides` whole sides of `loop`, one starting on side `first`. */
+function sidesFrom(loop: PulseCss, sides: number, first: number): PulseCss {
+  const side = loop.periodMs / 2;
   const periodMs = sides * side;
   const at = loop.delayMs + (((first % sides) + sides) % sides) * side;
   return { periodMs, delayMs: at > 0 ? at - periodMs : at };
+}
+
+/** `marks-dance`: four moves of four sides each (dance.css `player-dance-moves`): sway, hop, step, turn. */
+export const MOVES = Object.freeze({ sides: 16, perMove: 4 });
+
+/**
+ * The moves' loop: it starts on the bar nearest the song's landing, which every phone knows, so all make the same move,
+ * and a phone that opens mid-song joins it. A move is four beats: a bar of a 4/4 song, and always on the beat.
+ */
+export function movesLoop(loop: PulseCss, beat: PublicBeat, landing: { atMs: number }, clock: BobClock): PulseCss {
+  const bar = barSides(beat);
+  const downbeat = sideNear(loop, pulseGrid(beat, clock)?.anchorMs ?? 0);
+  const landed = sideNear(loop, landing.atMs - clock.offsetMs - (clock.localNowMs - clock.timelineNowMs));
+  return sidesFrom(loop, MOVES.sides, downbeat + Math.round((landed - downbeat) / bar) * bar);
+}
+
+/** The next moment, `nowMs` on, that a move of `moves` ends and the next begins: every mark is at rest in its sway. */
+export function moveEnd(moves: PulseCss, nowMs: number): number {
+  const each = (moves.periodMs * MOVES.perMove) / MOVES.sides;
+  return moves.delayMs + Math.ceil((nowMs - moves.delayMs) / each) * each;
+}
+
+/** The same moves: the clock's own wobble apart. */
+export function sameMoves(a: PulseCss | null, b: PulseCss | null): boolean {
+  if (!a || !b) return a === b;
+  const d = Math.abs(a.delayMs - b.delayMs);
+  return Math.abs(a.periodMs - b.periodMs) < 1 && Math.min(d, a.periodMs - d) < 20;
 }
 
 /** What a tile does: its word stamps (the song completed its Line or its Quina), or it hops (it holds the song). */

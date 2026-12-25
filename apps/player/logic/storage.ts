@@ -14,6 +14,7 @@ import type { Destination } from '../ordering/logic/table.ts';
 import { cardCookieClear, cardCookieWrite, readCardCookie, readCookiePlace, readCookieTable, type CookieScope } from './card-cookie.ts';
 import { isTilesTaught, type TilesTaught } from './collapsed.ts';
 import { isAraView, type AraView } from './tabs.ts';
+import { isMotionChoice, type MotionChoice } from './motion.ts';
 
 export const DATA_VERSION = 1;
 
@@ -32,6 +33,8 @@ export interface PlayerData {
   cards: SavedCard[];
   /** The player's own choice for interface sounds; null until they toggle (Admin's default applies). */
   sounds: boolean | null;
+  /** How much moves on this phone (logic/motion.ts); null until they pick. Added within version 1, as `araView`. */
+  motion: MotionChoice | null;
   /**
    * Ara's Historial | Cartrons switch, as the player last left it on this device; null until they tap it.
    * Added within version 1: older data simply has no choice yet (an additive field needs no new version).
@@ -67,7 +70,7 @@ export interface PlayerData {
  *  as its icon's (the user, 27 Nov): the icon is shown beside it, not read as its name. */
 export const cardLabel = (card: Pick<SavedCard, 'id' | 'name'>): string => card.name ?? `#${card.id}`;
 
-export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, araView: null, tilesTaught: null, installHidden: false, gameId: null, table: null, place: null });
+export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, motion: null, araView: null, tilesTaught: null, installHidden: false, gameId: null, table: null, place: null });
 
 /** A table id as it's kept: short lowercase letters and digits (comandes's isTableId checks it where it's used). */
 const cleanTable = (table: unknown): string | null => (typeof table === 'string' && /^[0-9a-z]{1,16}$/.test(table) ? table : null);
@@ -126,6 +129,7 @@ export function readData(raw: string | null, edition: string): { data: PlayerDat
       edition,
       cards,
       sounds: typeof json.sounds === 'boolean' ? json.sounds : null,
+      motion: isMotionChoice(json.motion) ? json.motion : null,
       araView: isAraView(json.araView) ? json.araView : null,
       tilesTaught: isTilesTaught(json.tilesTaught) ? json.tilesTaught : null,
       installHidden: json.installHidden === true,
@@ -208,6 +212,8 @@ export const renameCard = (data: PlayerData, id: number, name: string): PlayerDa
 });
 
 export const setSounds = (data: PlayerData, on: boolean): PlayerData => ({ ...data, sounds: on });
+
+export const setMotion = (data: PlayerData, motion: MotionChoice): PlayerData => (data.motion === motion ? data : { ...data, motion });
 
 export const setAraView = (data: PlayerData, view: AraView): PlayerData => (data.araView === view ? data : { ...data, araView: view });
 

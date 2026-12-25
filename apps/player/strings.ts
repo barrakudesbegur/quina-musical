@@ -309,6 +309,10 @@ export const S = {
   /** A card's grip in Ajustos: drag it, or ↑ and ↓. */
   moveLabel: (who: string) => `Moure ${who}: arrossega, o fes servir les fletxes amunt i avall`,
   soundsLabel: 'Sons',
+  // How much moves (logic/motion.ts). While the phone asks for less, why it can't be picked, in place of the picker.
+  motionLabel: 'Animacions',
+  motionChoice: { all: 'Totes', few: 'Poques', none: 'Cap' },
+  motionAsked: { reducedMotion: 'El mòbil demana menys moviment', dataSaver: 'El mòbil té l’estalvi de dades activat' },
   // Ajustos › Notificacions (the user, 4 Dec 2026; «Avisos» until 5 Dec: "in settongs dont say "avisos" say notifications"):
   // the song pushes, and the orders' («Avisa'm») where the bar is on. Never asked for: only these switches turn them on.
   noticesTitle: 'Notificacions',

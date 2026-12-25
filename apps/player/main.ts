@@ -5,6 +5,7 @@ import '../../packages/ui/base.css';
 import './player.css';
 import './home.css';
 import './dance.css';
+import './calm.css';
 import { mount } from 'svelte';
 import { loadCatalog } from '../../packages/ui/data/catalog.ts';
 import App from './App.svelte';
@@ -16,7 +17,7 @@ import { roundSongs } from './logic/drum.ts';
 import { nightImages, type NightImageList } from './logic/precache.ts';
 import { PlayerApp } from './model.svelte.ts';
 import { PLAYER_CONFIG } from './config.ts';
-import { watchReducedMotion } from './device/screen.ts';
+import { watchMotionAsk } from './device/screen.ts';
 import { Sounds } from './device/sounds.ts';
 import { PLAYER_TOUCH } from './device/touch-rules.ts';
 import { wireTouchSounds } from '../../packages/ui/sounds/delegate.ts';
@@ -222,8 +223,7 @@ async function main(): Promise<void> {
   // `mark-bob`'s beat before the feed sends one (ANIMATIONS.md): development and demos only.
   if ((import.meta.env.DEV || choice.kind === 'demo') && hints.bpm) app.demoBpm = hints.bpm;
 
-  const motion = watchReducedMotion((reduced) => app.setReducedMotion(reduced));
-  app.setReducedMotion(motion.reduced);
+  app.motionAsk = watchMotionAsk((ask) => (app.motionAsk = ask)).ask;
   const target = document.getElementById('app');
   if (!target) throw new Error('player: #app is missing');
   target.replaceChildren();

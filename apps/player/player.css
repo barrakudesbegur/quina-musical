@@ -2906,6 +2906,30 @@
   padding-block: var(--space-1);
 }
 
+/* «Animacions»: its three words under its name, the row's whole width to tap. */
+.menu__row--motion {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.menu__motion {
+  flex-basis: 100%;
+}
+
+.menu__motion .segmented {
+  /* the three words whole on a 320 px phone */
+  --segment-pad-inline: var(--space-1);
+}
+
+/* What the phone asks for: a line under the name, in line with it. */
+.menu__why {
+  flex-basis: 100%;
+  margin-block-start: calc(-1 * var(--space-2));
+  padding-inline-start: calc(1.5rem + var(--space-3));
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+}
+
 .menu__switch {
   --switch-gap: var(--space-3);
   --switch-label-size: var(--text-md);

@@ -1,7 +1,9 @@
 // Browser niceties, each feature-detected so nothing depends on it:
 // - a Screen Wake Lock (packages/ui/client/wake-lock.ts, re-exported here);
 // - vibration, only as a bonus (iPhone Safari has none);
-// - motion preferences: reduced motion, and Data Saver on phones, both mean the still fallbacks.
+// - motion preferences: reduced motion, and Data Saver on phones, both mean the still fallbacks (logic/motion.ts).
+
+import type { MotionAsk } from '../logic/motion.ts';
 
 export { keepScreenOn } from '../../../packages/ui/client/wake-lock.ts';
 
@@ -16,17 +18,17 @@ export function vibrate(pattern: readonly number[]): void {
 
 type ConnectionInfo = EventTarget & { saveData?: boolean };
 
-/** Reduced motion or Data Saver. Calls `onChange` when either changes; returns the current value and a stop. */
-export function watchReducedMotion(onChange: (reduced: boolean) => void): { reduced: boolean; stop: () => void } {
-  if (typeof window === 'undefined') return { reduced: false, stop: () => {} };
+/** What the phone asks: reduced motion, else Data Saver, else nothing. Calls `onChange` when it changes. */
+export function watchMotionAsk(onChange: (ask: MotionAsk | null) => void): { ask: MotionAsk | null; stop: () => void } {
+  if (typeof window === 'undefined') return { ask: null, stop: () => {} };
   const query = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const connection = (navigator as Navigator & { connection?: ConnectionInfo }).connection ?? null;
-  const read = () => Boolean(query?.matches) || Boolean(connection?.saveData);
+  const read = (): MotionAsk | null => (query?.matches ? 'reducedMotion' : connection?.saveData ? 'dataSaver' : null);
   const update = () => onChange(read());
   query?.addEventListener?.('change', update);
   connection?.addEventListener?.('change', update);
   return {
-    reduced: read(),
+    ask: read(),
     stop: () => {
       query?.removeEventListener?.('change', update);
       connection?.removeEventListener?.('change', update);
