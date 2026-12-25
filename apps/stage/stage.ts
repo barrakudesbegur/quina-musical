@@ -97,9 +97,6 @@ export function mountStage(root: HTMLElement, input: StageInput, options: StageO
   return new Stage(root, clientSource(input.projector.client, input.projector.now), 'projector', options).handle;
 }
 
-/** The window's wave: how far past the window it grows, and how strong it starts. */
-const WAVE = Object.freeze({ reach: 0.55, strength: 0.85 });
-
 function secureRandom(): number {
   const word = new Uint32Array(1);
   crypto.getRandomValues(word);
@@ -189,7 +186,8 @@ class Stage {
       random: this.random,
       reducedMotion: () => this.reducedMotion,
       box: () => this.boxSize,
-      music: (nowMs) => (this.reducedMotion || this.view.paused || this.view.talking ? null : this.steps.at(nowMs)),
+      still: () => this.still,
+      music: (nowMs) => (this.still ? null : this.steps.at(nowMs)),
       heat: (nowMs) => heatDisplay(this.heatSamples, nowMs, this.reducedMotion),
       dance: (pose) => this.dance(pose),
     };
@@ -362,15 +360,20 @@ class Stage {
     this.pulse.hear(beat ? sidePulseGrid({ bpm: beat.bpm, beatsPerBar: beat.beatsPerBar, downbeatMs }) : null, now);
   }
 
-  /** `window-beat` and `drum-dance`: the drum's own view draws the covers and the window, this its wave. */
+  /** Nothing may dance: Parlem, Pausa, reduced motion. */
+  private get still(): boolean {
+    return this.reducedMotion || this.view.paused || this.view.talking;
+  }
+
+  /** `window-beat`, `drum-dance` and `landing-knock`: the drum's own view draws the covers and the window, this its wave. */
   private dance(pose: DrumPose | null): void {
     if (pose || this.dancing) this.drumPose(pose);
     this.dancing = pose !== null;
     const wave = pose?.wave ?? null;
     setHidden(this.wave, wave === null);
     if (!wave) return;
-    this.wave.style.scale = (1 + WAVE.reach * (1 - (1 - wave.out) ** 3)).toFixed(4);
-    this.wave.style.opacity = (WAVE.strength * wave.gain * (1 - wave.out) ** 1.4).toFixed(3);
+    this.wave.style.scale = (1 + wave.reach * (1 - (1 - wave.out) ** 3)).toFixed(4);
+    this.wave.style.opacity = (wave.gain * (1 - wave.out) ** 1.4).toFixed(3);
   }
 
   /** Recompute the view and draw it, then run one step right away (no frame shows a half-entered scene). */

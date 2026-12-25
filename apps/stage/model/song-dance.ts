@@ -6,13 +6,18 @@
 import { heatLevel, type HeatLevel } from '../../../packages/ui/motion/garland.ts';
 import { PHRASE_BARS } from '@quina/protocol';
 import type { MusicSteps } from './music-steps.ts';
-import { HIT_ATTACK, drumDance, speaker, type CoverPose } from './moves.ts';
+import { HIT_ATTACK, drumDance, knock, speaker, type CoverPose } from './moves.ts';
 
 /** The window beats like a loudspeaker, the title does the wave, or the drum's covers dance. */
 export type SongMove = 'window' | 'wave' | 'drum';
+/** What the round's screen moves: a landing's knock too, on its own bar, before any of them. */
+export type StageMove = SongMove | 'knock';
 
 export const SONG_DANCE = Object.freeze({
-  /** Nothing moves this long after a landing: people read the title and look for the song on their cards. */
+  /** A landing's knock: it echoes on the bar's other beats that come this soon after it, and with no beat known (`aloneMs`
+   * long) it doesn't. */
+  knock: Object.freeze({ echoesMs: 2000, aloneMs: 500 }),
+  /** But for its knock, nothing moves this long after a landing: people read the title and look for the song on their cards. */
   readMs: 4000,
   /** Nor this long before a Spin that is known. */
   beforeSpinMs: 2000,
@@ -37,12 +42,16 @@ export const SONG_DANCE = Object.freeze({
 export interface DrumPose {
   /** The swell of the gold window and the cover in it: 0 none, 1 the bar's first beat. */
   swell: number;
-  /** The wave the window sends out on that beat: how far out (0..1) and how strong. */
-  wave: { out: number; gain: number } | null;
+  /** A landing's knock on the whole ring, 0..1. */
+  knock: number;
+  /** The wave the window sends out on a beat: how far out it is (0..1) of its `reach` (in windows), and how strong. */
+  wave: { out: number; gain: number; reach: number } | null;
   /** The cover `k` places from the window. */
   cover: ((k: number) => CoverPose) | null;
 }
 
+/** The window's waves: its own beat's, and a landing's. */
+const WAVES = Object.freeze({ window: Object.freeze({ reach: 0.55, gain: 0.85 }), knock: Object.freeze({ reach: 0.8, gain: 1 }) });
 
 /** The song on screen, as its dance needs it. */
 export interface DancedSong {
@@ -53,13 +62,15 @@ export interface DancedSong {
 }
 
 export interface SongDance {
-  move: SongMove;
-  /** Steps since the phrase began; just below 0 as its first beat's hit rises. */
+  move: StageMove;
+  /** Steps since the phrase began (a knock's: since the landing); just below 0 as its first beat's hit rises. */
   step: number;
   perBar: number;
   /** 0..1: in from rest and back to it. */
   gain: number;
   level: HeatLevel;
+  /** A knock's: a step's length, and on how many of the next ones it echoes. */
+  knock?: { stepMs: number; echoes: number };
 }
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -103,17 +114,43 @@ export function songDance(song: DancedSong, music: MusicSteps, nowMs: number, he
   return gain > 0 ? { move, step, perBar, gain, level } : null;
 }
 
+/**
+ * The knock of the song's landing at `nowMs`, or null once its bar is over: the ring takes the hit as it lands and echoes
+ * it on the bar's next beats. On the music's own beat when the landing is on it, as the engine lands them; else (no beat
+ * known) the hit alone. A Spin pressed at once ends it.
+ */
+export function landingKnock(song: DancedSong, music: MusicSteps | null, nowMs: number): SongDance | null {
+  const sinceMs = nowMs - song.landedAtMs;
+  const perBar = music?.perBar ?? 1;
+  if (sinceMs < 0 || song.spinAtMs !== null) return null;
+  // How far the bar's own steps are from the landing's.
+  const off = music ? mod(music.at - sinceMs / music.stepMs + perBar / 2, perBar) - perBar / 2 : 1;
+  const onBeat = music !== null && Math.abs(off) < 0.25;
+  const stepMs = onBeat ? music.stepMs : SONG_DANCE.knock.aloneMs;
+  const echoes = onBeat ? Math.min(perBar - 1, Math.floor(SONG_DANCE.knock.echoesMs / stepMs)) : 0;
+  const step = sinceMs / stepMs;
+  // The first hit is the landing's; its echoes are the music's.
+  const at = onBeat && step > 0.5 ? step + off : step;
+  if (at >= Math.max(1.2, echoes + 1)) return null;
+  return { move: 'knock', step: at, perBar, gain: 1, level: 'cold', knock: { stepMs, echoes } };
+}
+
 /** The drum's part of a dance: the window's beat or its covers' (null: the title's wave, or rest). */
 export function drumPose(dance: SongDance | null): DrumPose | null {
   if (!dance || dance.move === 'wave') return null;
   const { step, perBar, gain, level } = dance;
   if (dance.move === 'window') {
     const { swell, wave } = speaker(step, perBar);
-    return { swell: swell * gain, wave: wave === null ? null : { out: wave, gain }, cover: null };
+    return { swell: swell * gain, knock: 0, wave: wave === null ? null : { out: wave, gain: WAVES.window.gain * gain, reach: WAVES.window.reach }, cover: null };
+  }
+  if (dance.move === 'knock') {
+    const { push, wave } = knock(step, dance.knock?.stepMs ?? SONG_DANCE.knock.aloneMs, dance.knock?.echoes ?? 0);
+    return { swell: 0, knock: push * gain, wave: wave === null ? null : { out: wave, gain: WAVES.knock.gain * gain, reach: WAVES.knock.reach }, cover: null };
   }
   const size = level === 'fire' ? SONG_DANCE.drum.fire : SONG_DANCE.drum.hot;
   return {
     swell: 0,
+    knock: 0,
     wave: null,
     cover: (k) => {
       const { up, tip } = drumDance(step, k, perBar);
@@ -124,20 +161,20 @@ export function drumPose(dance: SongDance | null): DrumPose | null {
   };
 }
 
-/** A song's dance as it is drawn: one cut short (a Spin pressed, Parlem) goes back to rest over a few frames. */
 /** Seen this far into its phrase for the first time, a dance didn't start there. */
 const JOINED_STEPS = 0.5;
 
+/** A song's dance as it is drawn: one cut short (a Spin pressed, Parlem) goes back to rest over a few frames. */
 export class DanceFollower {
   private last: { dance: SongDance; atMs: number; stepMs: number } | null = null;
   /** When it joined a phrase already under way (Parlem let go in the middle): it comes in from there. */
   private joinedMs = Number.NEGATIVE_INFINITY;
 
   follow(dance: SongDance | null, music: MusicSteps | null, nowMs: number): SongDance | null {
-    if (dance && music) {
+    if (dance) {
       if (!this.last) this.joinedMs = dance.step > JOINED_STEPS ? nowMs : Number.NEGATIVE_INFINITY;
       const eased = { ...dance, gain: dance.gain * smooth((nowMs - this.joinedMs) / SONG_DANCE.stopMs) };
-      this.last = { dance: eased, atMs: nowMs, stepMs: music.stepMs };
+      this.last = { dance: eased, atMs: nowMs, stepMs: dance.knock?.stepMs ?? music?.stepMs ?? SONG_DANCE.knock.aloneMs };
       return eased;
     }
     if (!this.last) return null;

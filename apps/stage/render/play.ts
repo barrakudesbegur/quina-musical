@@ -22,7 +22,7 @@ import { Garland } from './garland.ts';
 import type { BulbPulseCss } from '../../../packages/rules/beat-glide.ts';
 import { FinaleStage } from './finale.ts';
 import { FitLine } from './text-fit.ts';
-import { DanceFollower, drumPose, songDance } from '../model/song-dance.ts';
+import { DanceFollower, drumPose, landingKnock, songDance } from '../model/song-dance.ts';
 import { letterWave } from '../model/moves.ts';
 import { Letters } from './letters.ts';
 import { RoundTitle, SongTile } from './parts.ts';
@@ -182,14 +182,16 @@ export class PlayScene implements SceneRenderer<PlayView> {
     this.move(nowMs);
   }
 
-  /** `window-beat`, `title-wave` and `drum-dance`: one at a time, while the song on screen plays and the drum rests; on
-   * the finale's stage only its finalists dance (render/finale.ts). */
+  /** `landing-knock` on the landing's own bar, for one seen as it comes; then `window-beat`, `title-wave` and `drum-dance`:
+   * one at a time, while the song on screen plays and the drum rests; on the finale's stage only its finalists dance
+   * (render/finale.ts). */
   private move(nowMs: number): void {
     const music = this.env.music(nowMs);
     const song = this.shown?.title ?? null;
     const motion = this.body?.motion ?? null;
-    const dances = music && song && this.motion === 'idle' && !this.finaleOn;
-    const dance = dances ? songDance({ songId: song.songId, landedAtMs: song.atMs, spinAtMs: motion?.startAtMs ?? null }, music, nowMs, this.env.heat) : null;
+    const danced = song && this.motion === 'idle' && !this.finaleOn && !this.env.still() ? { songId: song.songId, landedAtMs: song.atMs, spinAtMs: motion?.startAtMs ?? null } : null;
+    const knocked = danced && song && song.atMs > this.enteredAtMs ? landingKnock(danced, music, nowMs) : null;
+    const dance = knocked ?? (danced && music ? songDance(danced, music, nowMs, this.env.heat) : null);
     const now = this.dance.follow(dance, music, nowMs);
     this.env.dance(drumPose(now));
     if (now?.move === 'wave' && song) this.letters.pose((i, n) => letterWave(now.step, i, n, now.perBar), now.gain * STAGE.letters.title.up, STAGE.letters.title.tilt);

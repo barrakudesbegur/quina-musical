@@ -47,6 +47,27 @@ export function speaker(step: number, perBar: number): { swell: number; wave: nu
   return { swell: hit(step) * (onOne(step, perBar) ? 1 : 0.5), wave: out < 1 ? out : null };
 }
 
+/** The echoes of a landing's knock, on the steps after it. */
+const ECHOES = Object.freeze([0.55, 0.34, 0.2]);
+/** The knock itself starts on its beat, never before the drum has stopped, and is at its most two frames later. */
+const KNOCK_RISE_MS = 33;
+
+/**
+ * A landing's knock `step` steps after it: how hard the ring is pushed (1 the landing's own) and the wave on its way out
+ * (null: none). It echoes, weaker, on the next `echoes` beats, exactly.
+ */
+export function knock(step: number, stepMs: number, echoes: number): { push: number; wave: number | null } {
+  if (step < 0) return { push: 0, wave: null };
+  const { n, phase } = parts(step);
+  const rise = KNOCK_RISE_MS / stepMs;
+  const own = step < rise ? 1 - (1 - step / rise) ** 3 : Math.max(0, 1 - (step - rise) / (1 - HIT_ATTACK - rise)) ** 2.6;
+  // The beat each hit belongs to: its rise is over the end of the one before.
+  const beat = phase >= 1 - HIT_ATTACK ? n + 1 : n;
+  const push = beat === 0 ? own : beat <= Math.min(echoes, ECHOES.length) ? hit(step) * ECHOES[beat - 1]! : 0;
+  const out = step / 1.2;
+  return { push, wave: out < 1 ? out : null };
+}
+
 /** A letter off its line: `up` 0..1 and its tilt −1..1. */
 export interface LetterPose {
   up: number;
