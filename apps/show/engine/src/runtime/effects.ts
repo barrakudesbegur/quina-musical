@@ -60,7 +60,7 @@ export function apply(core: EngineCore, effect: Effect): void {
     case 'suspenseHover':
       return; // the drum's alone (runtime/drum.ts)
     case 'shuffleSound':
-      return effect.at === null ? core.shuffleSound.stop(0.15) : core.shuffleSound.start(Math.max(effect.at, now));
+      return effect.at === null ? core.shuffleSound.stop(0.15) : core.shuffleSound.start(Math.max(effect.at, now), effect.quick);
     case 'stopAll':
       return stopAll(core, effect.fadeSec);
     case 'sfx':

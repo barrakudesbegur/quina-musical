@@ -173,6 +173,8 @@ export const STAGE = Object.freeze({
     margin: 40,
     /** With reduced motion, the area's bottom left to the «Barrejant…» caption, so it never sits on the last row. */
     captionRoom: 80,
+    /** A Shuffle without its show (the console's «Barreja a cada quina» off): the drum fades in this fast, turning. */
+    quickFadeMs: 180,
   }),
   /**
    * The projector's paper confetti (D185: the phones' particles, packages/ui/motion/paper-confetti.ts), on one canvas:

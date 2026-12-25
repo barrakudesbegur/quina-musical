@@ -116,6 +116,8 @@ export const COMMANDS = Object.freeze({
     announceWins: { type: 'boolean', optional: true },
     /** The safety net on or off (GameSettings.safetyNet, D366, default true): music back after an unasked silence. */
     safetyNet: { type: 'boolean', optional: true },
+    /** Every round's Shuffle with its show, or only the night's first (GameSettings.shuffleEveryRound, default true). */
+    shuffleEveryRound: { type: 'boolean', optional: true },
   },
   /** The sound test (D229): plays `kind` on a loop at its slider's level (`setVolume` moves it live); null ends it.
    * Only before the first round's intro (scene `before`), with nothing playing; any scene change ends it. Not journaled. */

@@ -1,6 +1,6 @@
-// The Shuffle's clock, shared by the picture and its sound (packages/ui/ANIMATIONS.md `shuffle`): the covers rise, go
-// round a drain that pulls them in, faster and faster, and it flattens out into the round's drum, which locks and slows
-// down to rest on its first card. The projector draws it (apps/stage/model/vortex.ts), the engine plays its whoosh, its
+// The Shuffle's clock, shared by the picture and its sound (packages/ui/ANIMATIONS.md `shuffle`): the covers rise,
+// stay a moment to be read while a wave crosses them, go round a drain that pulls them in, faster and faster, and it
+// flattens out into the round's drum, which locks and slows down to rest on its first card. The projector draws it (apps/stage/model/vortex.ts), the engine plays its whoosh, its
 // clack and the drum's last ticks (apps/show/engine/src/audio/synth/shuffle.ts), and both read the times and the turn
 // from here, so they can't drift apart. Everything is in seconds from the Shuffle's start. Pure.
 //
@@ -9,15 +9,20 @@
 
 export const SHUFFLE_MOTION = Object.freeze({
   /** The whole Shuffle: the engine's `FLOW.shuffleSec`. */
-  totalSec: 5.4,
+  totalSec: 7.7,
   /** The covers are up, a wall across the screen. */
   upSec: 0.68,
+  /** The wall stays to be read: a wave crosses it from `waveSec` to `waveEndSec`, each cover flicking as it passes; from
+   * `braceSec` the whole wall draws back and trembles, the plug about to come out. */
+  waveSec: 0.95,
+  waveEndSec: 2.3,
+  braceSec: 2.65,
   /** The plug is pulled: every cover starts to turn, from where it is. */
-  pullSec: 0.72,
+  pullSec: 3.02,
   /** The drain at its tightest, turning its fastest. */
-  coreSec: 2.95,
+  coreSec: 5.25,
   /** The ring locks: the drum is whole, still turning (the clack). */
-  lockSec: 4,
+  lockSec: 6.3,
   /** The turn's speed at its fastest and as the ring locks, in cards a second. */
   coreSpeed: 26,
   lockSpeed: 13,
@@ -65,3 +70,12 @@ export function shuffleTicks(): { t: number; speed: number }[] {
   }
   return ticks;
 }
+
+/**
+ * A round's Shuffle without its show (the console's «Barreja a cada quina» off: every round but the night's first): the
+ * drum is simply there, its lock and its slowing down played this fast. Every screen tells it by its length alone.
+ */
+export const QUICK_SHUFFLE_SEC = 0.8;
+export const isQuickShuffle = ({ startAtMs, endAtMs }: { startAtMs: number; endAtMs: number }): boolean => endAtMs - startAtMs < 2000;
+/** How much faster than the whole Shuffle's its drum slows down. */
+export const QUICK_RATE = TAIL / QUICK_SHUFFLE_SEC;

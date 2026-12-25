@@ -84,6 +84,8 @@ const settings: FieldCheck = (value) => {
     announceWins: optional(boolean),
     // D366: absent from older journals (default on).
     safetyNet: optional(boolean),
+    // «Barreja a cada quina» (25 Dec 2026): absent from older journals (default on).
+    shuffleEveryRound: optional(boolean),
   });
 };
 

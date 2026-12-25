@@ -14,6 +14,7 @@ _From event.md › One round, Fairness and trust; [ADR 0001](../adr/0001-queue-d
 - After a round's intro, the presenters press "Barreja". The **Shuffle** decides the round's **Queue**, the order its songs will play, once and in public.
 - **Nobody can change the Queue afterwards**, not even an admin, and nobody picks songs by hand.
 - On the projector every cover rises onto a wall, and the wall goes down a drain: all the covers turn one way and inwards, faster near the middle, and come out as the drum, each in its own place, with a whoosh and a clack (D675). The drum's order is public and has nothing to do with the Queue, so filming it reveals nothing.
+- **«Barreja a cada quina»** (Ajustos › Joc i celebració, on by default): every round's Shuffle has its show on the projector. Off, only the night's first round has it: in the others «Barreja» decides the Queue the same, in public, the drum is simply there and the first song can start at once. It can change mid-night and counts from the next Shuffle.
 - The Shuffle applies the public no-tie rule ([game-rules.md › Ties](game-rules.md#ties-late-claims-and-going-back)), and in the Desgraciat the last-two rule.
 - **No fairness code is shown.** Trust comes from an animation people find familiar. The seeds are kept privately, for debugging.
 - At each Shuffle the organizers note the round's resume code ([operations.md › Plan B](operations.md#plan-b-and-resume-codes)).

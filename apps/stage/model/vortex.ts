@@ -34,6 +34,17 @@ export const VORTEX = Object.freeze({
   /** ① One cover's rise and how deep it starts: the middle ones first, all up by SHUFFLE_MOTION's `upSec`. */
   riseSec: 0.46,
   riseDepth: 2600,
+  /** The wave across the wall (left to right, leaning), so the songs can be read: the covers it hasn't reached are this
+   * dark; as it passes, each lights up, grows this much (its cell has room for it) and tilts this far there and back, for
+   * this long. */
+  dim: 0.34,
+  flick: 0.09,
+  tilt: 26,
+  flickSec: 0.45,
+  /** Before the plug comes out the wall draws back this far and trembles by this angle, this many times a second. */
+  brace: 210,
+  tremble: 0.9,
+  trembleHz: 11,
   /** ② The flow's fastest turn, at its very middle (turns a second), and how far out it is half that: beyond it the speed
    * along the way falls as in a real vortex. */
   spin: 3,
@@ -77,6 +88,8 @@ interface Cover {
   wallRadius: number;
   wallAngle: number;
   wallSize: number;
+  /** When the wave across the wall reaches it, 0 first to 1 last. */
+  wave: number;
   /** Its distance from the middle once the wall has been drawn round. */
   roundRadius: number;
   /** How far the flow has turned it since the plug was pulled, a sample every `SAMPLE_SEC` until the lock (radians). */
@@ -161,7 +174,7 @@ export function vortexLayout(count: number, box: { width: number; height: number
       const even = across ? Math.atan2(Math.sign(u) * Math.cos(along), Math.sin(along)) : Math.atan2(Math.sin(along), Math.sign(v) * Math.cos(along));
       const round = Math.min(radius, ring * Math.min(halfWidth, halfHeight));
       const turned = turnOf(ring * Math.min(halfWidth, halfHeight), ring);
-      return { radius, angle, size: c.size / AXIS_SCALE / CARD, out: ring, round, turned, lands: angle + nearest(even - angle) - turned[SAMPLES]! };
+      return { radius, angle, size: c.size / AXIS_SCALE / CARD, wave: 0.5 + (u + 0.5 * v) / 3, out: ring, round, turned, lands: angle + nearest(even - angle) - turned[SAMPLES]! };
     });
   const lock = shufflePositionAt(M.lockSec);
   const half = Math.floor(count / 2);
@@ -202,6 +215,7 @@ export function vortexLayout(count: number, box: { width: number; height: number
       wallRadius: c.radius,
       wallAngle: c.angle,
       wallSize: c.size,
+      wave: c.wave,
       roundRadius: c.round,
       turned,
       halves: Math.round((c.angle - opening) / Math.PI),
@@ -248,12 +262,15 @@ export function vortexPose(layout: VortexLayout, index: number, t: number, out: 
 
   // On the disc: up onto its cell of the wall, round and in with the flow, out onto the ring.
   const flow = flowAt(layout, index, t);
-  const angle = locked ? offset * STEP : flow.angle;
+  // The whole wall trembles as one before the plug comes out.
+  const braced = t < M.pullSec ? span(t, M.braceSec, M.pullSec - M.braceSec) : 0;
+  const tremble = VORTEX.tremble * RAD * braced * Math.sin(TAU * VORTEX.trembleHz * (M.pullSec - t));
+  const angle = locked ? offset * STEP : flow.angle + tremble;
   const inside = Math.max(0, Math.abs(offset) - DRUM_LOOK.reach) * VORTEX.coil;
   const ring = (RADIUS - inside) * (1 + VORTEX.overshoot * hump(t, M.lockSec - 0.4, 0.4));
   const radius = mix(flow.radius * mix(0.1, 1, up), ring, inRing);
   // Off it: up from the deep, then down the funnel.
-  const height = -VORTEX.riseDepth * (1 - rise) ** 3 - VORTEX.sink * drawn * (1 - c.out) ** 1.4 * loose;
+  const height = -VORTEX.riseDepth * (1 - rise) ** 3 - VORTEX.brace * hump(t, M.braceSec, 2 * (M.pullSec - M.braceSec)) - VORTEX.sink * drawn * (1 - c.out) ** 1.4 * loose;
 
   // The disc: facing the room, leaning back as it sinks, then over until its axis is the drum's.
   const lean = mix(mix(90, VORTEX.lean, drawn), 0, over) * RAD;
@@ -266,13 +283,17 @@ export function vortexPose(layout: VortexLayout, index: number, t: number, out: 
 
   // Turned: before the ring, turning with the flow and leaning into the funnel; on it, facing out.
   const m = out.matrix;
-  const size = mix(mix(c.wallSize * mix(0.3, 1, up), VORTEX.size, drawn), 1, inRing);
+  // The wave: each cover flicks as it passes.
+  const passes = mix(M.waveSec, M.waveEndSec - VORTEX.flickSec, c.wave);
+  const flick = hump(t, passes, VORTEX.flickSec);
+  const size = mix(mix(c.wallSize * mix(0.3, 1, up) * (1 + VORTEX.flick * flick), VORTEX.size, drawn), 1, inRing);
   setTurn(m, locked ? angle : (angle - c.halves * Math.PI) * inRing, lean * inRing);
   if (loose > 0) {
-    const rolled = mix(c.wallAngle - flow.angle, c.rolls * TAU, inRing);
+    const rolled = mix(c.wallAngle - angle, c.rolls * TAU, inRing);
     spin(m, FACE, rolled - 0.6 * (1 - up));
     spin(m, [Math.cos(c.wallAngle), -Math.sin(c.wallAngle), 0], VORTEX.slope * RAD * drawn * (1 - c.out * 0.5) * loose);
   }
+  if (flick > 0) spin(m, UPRIGHT, VORTEX.tilt * RAD * Math.sin(TAU * span(t, passes, VORTEX.flickSec)));
   // A cover's back never shows: past edge-on it turns its face to the room, at the very moment it is a line.
   const faces = m[8]! * -x + m[9]! * -y + m[10]! * (CAMERA + RADIUS - z) > 0;
   if (!faces) for (const i of [0, 1, 2, 8, 9, 10]) m[i] = -m[i]!;
@@ -283,8 +304,10 @@ export function vortexPose(layout: VortexLayout, index: number, t: number, out: 
   m[14] = z;
   m[15] = 1;
 
-  // Dark as it goes down the drain; on the ring, the drum's own shade by how far round it is.
-  out.shade = mix(clamp01((-z - 100) / 2600) * 0.85 * drawn, shadeAt(Math.abs(nearest(angle)) / STEP), inRing);
+  // Dark until the wave lights it, and again as it goes down the drain; on the ring, the drum's own shade by how far
+  // round it is.
+  const unlit = VORTEX.dim * smooth(span(t, M.waveSec - 0.25, 0.25)) * (1 - smooth(span(t, passes, 0.2)));
+  out.shade = mix(Math.max(unlit, clamp01((-z - 100) / 2600) * 0.85 * drawn), shadeAt(Math.abs(nearest(angle)) / STEP), inRing);
   out.opacity = clamp01(rise * 5);
   out.visible = locked ? faces && offset > -reach && offset <= reach : rise > 0;
   return out;
@@ -312,7 +335,7 @@ export function calmPose({ covers, centre }: VortexLayout, index: number, t: num
   out.visible = !ring || Math.abs(c.place) <= DRUM_LOOK.reach;
   return out;
 }
-const CALM = { fadeSec: 0.5, swapSec: 3.6 };
+const CALM = { fadeSec: 0.5, swapSec: M.lockSec - 0.4 };
 
 /** The drum's floor shadow, window and pointer at `t`: how much of the floor shows as the ring forms, then the window
  * slamming onto the card at the front as the ring locks, its pointer dropping in over it (`drop`: its height above its
@@ -329,6 +352,7 @@ export function lockAt(t: number, calm: boolean): { floor: number; window: numbe
 const LOCK = { slamSec: 0.16, from: 1.45, squash: 0.035, reboundSec: 0.18 };
 
 const FACE = [0, 0, 1] as const;
+const UPRIGHT = [0, 1, 0] as const;
 
 /** `m`'s turn: `yaw` round the drum's axis, on a disc leaning `lean` towards the room. */
 function setTurn(m: Float64Array, yaw: number, lean: number): void {

@@ -182,6 +182,14 @@
         !model.can('setGame'),
         'safety-net',
       )}
+      {@render toggle(
+        S.menu.shuffleEveryRound,
+        snap?.game.shuffleEveryRound !== false,
+        (shuffleEveryRound) => model.act('setGame', { shuffleEveryRound }),
+        S.menu.shuffleEveryRoundNote,
+        !model.can('setGame'),
+        'shuffle-every-round',
+      )}
     </div>
   </section>
 {/snippet}

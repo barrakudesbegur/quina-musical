@@ -146,6 +146,12 @@ export interface GameSettings {
    * music comes back; the consoles' alert still shows. Default true. Optional in the type only: an older journal lacks it.
    */
   safetyNet?: boolean;
+  /**
+   * «Barreja a cada quina»: every round's Shuffle has its show on the projector. Off: only the night's first; the others
+   * draw their Queue the same and the drum is simply there. It counts from the next Shuffle. Default true. Optional in
+   * the type only: an older journal lacks it, and absent means true.
+   */
+  shuffleEveryRound?: boolean;
   /** The sounds the engine plays by itself, each on or off (D237, AUTO_SOUNDS; `setAutoSound`), every key. A journal
    * from before D237 lacks it (JournalSettings; autoSoundsOf reads its old switches). */
   autoSounds: AutoSounds;

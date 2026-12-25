@@ -1,7 +1,7 @@
 // The Shuffle on the projector (ANIMATIONS.md `shuffle`): its steps on the engine's clock, and the wall the covers rise
 // into. How they move is model/vortex.ts. The engine's window (`startAtMs`/`endAtMs`) plays SHUFFLE_MOTION's seconds
 // (packages/rules/shuffle-motion.ts, the engine's own length), so everything is timed from the show's clock. Pure.
-import { SHUFFLE_MOTION } from '../../../packages/rules/shuffle-motion.ts';
+import { SHUFFLE_MOTION, isQuickShuffle } from '../../../packages/rules/shuffle-motion.ts';
 
 export interface Rect {
   x: number;
@@ -53,9 +53,12 @@ export function gridTiles(count: number, area: Rect, gapRatio = 0.1): Tile[] {
 
 /** The show clock's `nowMs` as seconds into SHUFFLE_MOTION (below 0 before it starts, its whole length and past at its end). */
 export function shuffleSecAt({ startAtMs, endAtMs }: ShuffleTimeline, nowMs: number): number {
-  const { totalSec } = SHUFFLE_MOTION;
+  const { totalSec, lockSec } = SHUFFLE_MOTION;
   if (nowMs >= endAtMs) return totalSec + (nowMs - endAtMs) / 1000;
-  return ((nowMs - startAtMs) / (endAtMs - startAtMs)) * totalSec;
+  if (nowMs < startAtMs) return (nowMs - startAtMs) / 1000;
+  // A quick one is only the drum, from its lock to its rest.
+  const from = isQuickShuffle({ startAtMs, endAtMs }) ? lockSec : 0;
+  return from + ((nowMs - startAtMs) / (endAtMs - startAtMs)) * (totalSec - from);
 }
 
 export function shufflePhaseAt(timeline: ShuffleTimeline, nowMs: number): ShufflePhase {

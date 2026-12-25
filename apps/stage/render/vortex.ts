@@ -2,7 +2,7 @@
 // out into the drum. The covers are the drum's own cards (render/drum-cards.ts, drum.css) in a band of their own over the
 // drum's, not cut at its edges, each where model/vortex.ts has it at the show clock's moment. As the Shuffle ends the
 // stage uncovers the real drum and this layer goes, in the same frame, with the same cards in the same places.
-import { SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt } from '../../../packages/rules/shuffle-motion.ts';
+import { SHUFFLE_MOTION as M, isQuickShuffle, shufflePositionAt, shuffleSpeedAt } from '../../../packages/rules/shuffle-motion.ts';
 import { FIXED_STEP, Flapper } from '../../../packages/rules/drum-physics.ts';
 import { STAGE } from '../config.ts';
 import { shufflePhaseAt, shuffleSecAt, type ShufflePhase, type ShuffleTimeline } from '../model/shuffle.ts';
@@ -78,6 +78,8 @@ export class ShuffleVortex {
     setData(this.root, 'phase', phase);
     if (!shuffle || !on) return phase;
     const t = shuffleSecAt(shuffle, nowMs);
+    // Without its show (isQuickShuffle) the drum comes in at once, already turning.
+    this.root.style.opacity = isQuickShuffle(shuffle) ? Math.min(1, (nowMs - shuffle.startAtMs) / STAGE.shuffle.quickFadeMs).toFixed(3) : '';
     this.layout ??= this.layOut(shuffle, calm);
     const { pose, layout } = this;
     this.cards.forEach(({ el, shade }, i) => {

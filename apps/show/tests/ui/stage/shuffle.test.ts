@@ -2,7 +2,7 @@
 // must end as the drum itself.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt, shuffleTicks } from '../../../../../packages/rules/shuffle-motion.ts';
+import { QUICK_SHUFFLE_SEC, SHUFFLE_MOTION as M, shufflePositionAt, shuffleSpeedAt, shuffleTicks } from '../../../../../packages/rules/shuffle-motion.ts';
 import { cardsInView, shadeAt } from '../../../../stage/model/drum-look.ts';
 import { gridShape, gridTiles, shufflePhaseAt, shuffleSecAt } from '../../../../stage/model/shuffle.ts';
 import { VORTEX, calmPose, flowAt, lockAt, newPose, vortexLayout, vortexPose, type Pose } from '../../../../stage/model/vortex.ts';
@@ -48,12 +48,12 @@ test('every cover has its own cell of the wall, whole on the screen, the last ro
 
 test("the steps follow the engine's window, whatever its length", () => {
   const w = { startAtMs: 1000, endAtMs: 1000 + 1000 * M.totalSec };
-  assert.equal(shuffleSecAt(w, 1000 + 1000 * M.lockSec), M.lockSec);
+  assert.ok(Math.abs(shuffleSecAt(w, 1000 + 1000 * M.lockSec) - M.lockSec) < 1e-9);
   assert.equal(shufflePhaseAt(w, 999), 'before');
   assert.equal(shufflePhaseAt(w, 1000), 'swirl');
   assert.equal(shufflePhaseAt(w, 1001 + 1000 * M.lockSec), 'lock');
   assert.equal(shufflePhaseAt(w, w.endAtMs), 'done');
-  assert.equal(shuffleSecAt({ startAtMs: 0, endAtMs: 9000 }, 4500), M.totalSec / 2, "an older engine's 9 s play the same Shuffle, slower");
+  assert.equal(shuffleSecAt({ startAtMs: 0, endAtMs: 5400 }, 2700), M.totalSec / 2, "an older engine's 5.4 s play the same Shuffle, faster");
 });
 
 test('the turn: at rest on card 0 at the end, one way only, and its speed is its position’s slope', () => {
@@ -88,6 +88,39 @@ test('the ring locks with no jump, and no cover jumps on the way (at 60 frames a
       assert.ok(moved < 330, `cover ${i} moved ${moved.toFixed(0)} px in the frame at ${t.toFixed(2)} s`);
     }
   }
+});
+
+test('the wall stays to be read: every cover in its own cell, lit in turn from left to right, then all of them, before the plug', () => {
+  const layout = layoutOf(70);
+  const pose = newPose();
+  const at = (i: number, t: number) => ({ ...vortexPose(layout, i, t, pose), matrix: [...pose.matrix] });
+  const cards = layout.covers.map((_, i) => i);
+  const wall = cards.map((i) => at(i, M.upSec + 0.05));
+  const scale = (m: readonly number[]) => Math.hypot(m[4]!, m[5]!, m[6]!);
+  assert.ok(M.pullSec - M.upSec > 2 && M.pullSec - M.upSec < 2.5, 'about two seconds');
+  for (let t = M.upSec + 0.05; t < M.braceSec; t += 0.03) {
+    for (const i of cards) {
+      const { matrix } = at(i, t);
+      for (const k of [12, 13]) assert.ok(Math.abs(matrix[k]! - wall[i]!.matrix[k]!) < 1e-6, `cover ${i} leaves its place at ${t}`);
+      // A cell is 1 / 0.9 of its cover.
+      assert.ok(scale(matrix) < scale(wall[i]!.matrix) / 0.9, `cover ${i} over its neighbour at ${t}`);
+    }
+  }
+  const lit = (t: number) => cards.filter((i) => at(i, t).shade < 0.05);
+  const left = (i: number) => wall[i]!.matrix[12]!;
+  assert.equal(lit(M.waveSec).length, 0);
+  const half = lit((M.waveSec + M.waveEndSec) / 2);
+  assert.ok(half.length > 15 && half.length < 55);
+  assert.ok(Math.max(...half.map(left)) < Math.max(...cards.map(left)) && half.some((i) => left(i) === Math.min(...cards.map(left))));
+  assert.equal(lit(M.waveEndSec).length, 70);
+});
+
+test('a Shuffle without its show plays only the drum, from its lock to its rest', () => {
+  const w = { startAtMs: 1000, endAtMs: 1000 + 1000 * QUICK_SHUFFLE_SEC };
+  assert.equal(shufflePhaseAt(w, 999), 'before');
+  assert.equal(shuffleSecAt(w, 1000), M.lockSec);
+  assert.equal(shufflePhaseAt(w, 1000), 'lock');
+  assert.equal(shufflePhaseAt(w, w.endAtMs), 'done');
 });
 
 test('one flow: every cover turns the same way and only inwards, those as far out as fast, the closer the faster', () => {
@@ -132,8 +165,8 @@ test('reduced motion: the covers stand still on the wall, then still in the drum
   const layout = layoutOf(70);
   const pose = newPose();
   const still = (t: number) => Array.from({ length: 70 }, (_, i) => [...calmPose(layout, i, t, pose).matrix]);
-  assert.deepEqual(still(0.1), still(3));
-  assert.deepEqual(still(3.7), still(M.totalSec));
+  assert.deepEqual(still(0.1), still(M.pullSec + 1));
+  assert.deepEqual(still(M.lockSec - 0.3), still(M.totalSec));
   for (const [index, offset] of cardsInView(0, 70).filter((c) => showsFace(c.offset)).map((c) => [c.index, c.offset] as const)) {
     calmPose(layout, index, M.totalSec, pose);
     onDrum(offset).forEach((v, k) => assert.ok(Math.abs(pose.matrix[k]! - v) < 1e-6));

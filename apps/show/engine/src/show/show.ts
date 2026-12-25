@@ -413,10 +413,12 @@ export interface JournalEffect {
   type: 'journal';
   entry: JournalEntry;
 }
-/** The Shuffle's sound (audio/synth/shuffle.ts) from `at`, its start; null: the Shuffle was dropped before its end. */
+/** The Shuffle's sound (audio/synth/shuffle.ts) from `at`, its start (`quick`: without its show, only the drum's); null:
+ * the Shuffle was dropped before its end. */
 export interface ShuffleSoundEffect {
   type: 'shuffleSound';
   at: number | null;
+  quick?: true;
 }
 export interface StopAllEffect {
   type: 'stopAll';
@@ -1760,12 +1762,13 @@ export class Show {
     });
     if (shuffle) {
       const now = this.env.now();
-      this.shuffle = { round: number, startAt: now, endAt: now + FLOW.shuffleSec };
+      const quick = this.quickShuffle(number);
+      this.shuffle = { round: number, startAt: now, endAt: now + (quick ? FLOW.quickShuffleSec : FLOW.shuffleSec) };
       this.emit({
         type: 'shuffle.scheduled', round: number, kind, songCount: this.queue.length,
         startAtMs: this.env.toEpochMs(now), endAtMs: this.env.toEpochMs(this.shuffle.endAt),
       });
-      this.out.push({ type: 'shuffleSound', at: now });
+      this.out.push({ type: 'shuffleSound', at: now, ...(quick ? { quick } : {}) });
     }
     this.out.push({ type: 'drumReset', ids: drumOrder(this.queue, this.drumSeed) });
     this.prefetch();
@@ -1929,6 +1932,11 @@ export class Show {
   plannedSide(number: number, kind: RoundKind, cardType: string): number {
     const planned = roundPlan(this.plan, number);
     return planned && planned.kind === kind && (planned.cardType || defaultCardType(kind)) === cardType ? roundSide(planned) : DEFAULT_SIDE;
+  }
+
+  /** Round `number` shuffles without its show: «Barreja a cada quina» is off, and it isn't the night's first. */
+  quickShuffle(number: number): true | null {
+    return this.game.shuffleEveryRound === false && number !== (this.plan?.rounds[0]?.number ?? 1) ? true : null;
   }
 
   /** Another round, or a way out of this one, before the Shuffle's animation has ended: its sound goes with it. */
@@ -5691,7 +5699,7 @@ export class Show {
     const startMs =
       this.scene === 'before' ? Math.max(nowMs, this.plan?.schedule.startAtMs ?? nowMs)
       : this.scene === 'interval' ? Math.max(nowMs, this.interval?.guideEndMs ?? nowMs)
-      : nowMs + 1000 * FLOW.shuffleSec;
+      : nowMs + 1000 * (this.quickShuffle(next.number) ? FLOW.quickShuffleSec : FLOW.shuffleSec);
     return this.scheduleFrom(startMs, next);
   }
 

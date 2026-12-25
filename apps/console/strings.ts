@@ -909,6 +909,9 @@ export const S = {
     /** D366: music back after an unasked silence, on by default (GameSettings.safetyNet). */
     safetyNet: "Xarxa de seguretat: torna a posar música si s'atura",
     safetyNetNote: "Encesa, si la música s'atura sola o la cançó següent no es pot carregar, torna l'última cançó (o la música del moment). Apagada, el silenci es queda; l'avís surt igualment.",
+    /** Every round's Shuffle with its show, on by default (GameSettings.shuffleEveryRound). */
+    shuffleEveryRound: 'Barreja a cada quina',
+    shuffleEveryRoundNote: "Apagat, només la primera quina té l'animació. A les altres es barreja igual i el bombo surt de cop.",
     announceWinsNote: `Encès, el mòbil mostra «${CA.shout.line}» o «${CA.shout.bingo}» sobre el cartró que la fa. Apagat, el cartró només queda marcat.`,
     phase: 'Fase',
     phaseAuto: 'Automàtica',

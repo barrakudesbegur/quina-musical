@@ -4,7 +4,7 @@
 // The numbers the remotes share (Pace limits and presets, sound names) come from @quina/protocol.
 import { BREAK_GUIDE_SEC, DRUMROLL_LAND_AFTER_SEC, VOLUME_MAX, PACE_DEFAULT_SEC, PACE_FINE_STEP_SEC, PACE_LIMITS_SEC, PACE_PRESETS_SEC, ROUND_ALLOWANCES_SEC, ROUND_SONGS, SFX_NAMES, STINGER_NAMES, volumeDb } from '@quina/protocol';
 import type { PhaseName, RoundKind, StingerName, ThrowSong } from '@quina/protocol';
-import { SHUFFLE_MOTION } from '../../../../packages/rules/shuffle-motion.ts';
+import { QUICK_SHUFFLE_SEC, SHUFFLE_MOTION } from '../../../../packages/rules/shuffle-motion.ts';
 
 export type { PhaseName } from '@quina/protocol';
 
@@ -1011,6 +1011,9 @@ export const FLOW = Object.freeze({
   /** The public Shuffle's animation: the scene becomes `play` after it, and no song lands before then. Its picture and
    * its sound play packages/rules/shuffle-motion.ts's seconds. */
   shuffleSec: SHUFFLE_MOTION.totalSec,
+  /** The same without its show, in every round but the night's first when «Barreja a cada quina» is off
+   * (GameSettings.shuffleEveryRound): the drum is simply there. */
+  quickShuffleSec: QUICK_SHUFFLE_SEC,
   /** The tie-free Shuffle reshuffles at most this many times; then it keeps the last Queue and warns. */
   shuffleMaxAttempts: 500,
   /** A volume slider's move is journaled once the sliders have been still this long (a drag is one entry). */
