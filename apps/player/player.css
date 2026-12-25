@@ -2932,6 +2932,11 @@
   color: var(--color-text-soft);
 }
 
+/* Under the picker: why the app itself went down to «Poques». */
+.menu__motion + .menu__why {
+  margin-block-start: 0;
+}
+
 .menu__switch {
   --switch-gap: var(--space-3);
   --switch-label-size: var(--text-md);

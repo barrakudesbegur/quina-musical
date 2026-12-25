@@ -51,6 +51,7 @@ import {
 } from './logic/storage.ts';
 import { printedQrOf, qrOpenedReport, type PrintedQrOpen } from './logic/qr-opened.ts';
 import { motionInUse, type MotionAsk, type MotionChoice, type MotionInUse } from './logic/motion.ts';
+import { readMotionAuto, saveMotionAuto } from './logic/pace.ts';
 import { saveBootState } from './logic/boot-cache.ts';
 import { araViewFor, type AraView } from './logic/tabs.ts';
 import { breakPage as breakPageOf, introLook } from './logic/break.ts';
@@ -381,6 +382,7 @@ export class PlayerApp {
     this.savedData = loaded.outcome;
     this.bootStore = bootStore;
     this.infoTab = readInfoTab(bootStore);
+    this.motionAuto = readMotionAuto(bootStore);
     this.state = initialState;
     this.sounds.enabled = this.soundsOn;
     // Where the player is (a table or a typed place) is their data (logic/storage.ts), read and written by ordering
@@ -881,6 +883,18 @@ export class PlayerApp {
   /** Ajustos › «Animacions». */
   setMotion(motion: MotionChoice): void {
     this.saveData(setMotion(this.data, motion), false);
+  }
+
+  /** The phone can't keep up (device/pace.ts): «Poques» for the rest of the visit, unless the player picked. */
+  stepMotionDown(): void {
+    this.motionAuto = 'few';
+    saveMotionAuto(this.bootStore, 'few');
+  }
+
+  /** The page is on screen and nothing has just started: its frames say how the phone keeps up (device/pace.ts). */
+  settledFor(ms: number): boolean {
+    const last = Math.max(this.latest?.atMs ?? 0, this.state?.spin?.startAtMs ?? 0);
+    return !this.hidden && !this.booting && this.catalog !== null && !(this.cloudNow - last < ms);
   }
 
   // ---- internals ----------------------------------------------------------------------------------------

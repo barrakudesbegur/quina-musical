@@ -26,6 +26,7 @@ import { CloudFeed, defaultFeedBase } from './feed/cloud-feed.ts';
 import { chooseFeed, type FeedChoice, type PlayerFeed } from './feed/feed.ts';
 import { CARD_PRICES_PATH, DEFAULT_SIDE } from '@quina/protocol';
 import { DEFAULT_CLEANUP, browserCleanupEnv, cleanupLegacy } from './logic/cleanup.ts';
+import { watchPace } from './device/pace.ts';
 import { watchUpdates } from './device/updates.ts';
 import { saveAfterUpdate, takeAfterUpdate, type AfterUpdate } from './logic/update-restore.ts';
 import type { UpdateWatch } from '../../packages/ui/client/update-watch.ts';
@@ -230,6 +231,10 @@ async function main(): Promise<void> {
   mount(App, { target, props: { app } });
   app.start();
   themeColor();
+  // A phone that can't keep up, or is saving its battery, goes down to «Poques» by itself (logic/pace.ts).
+  if (choice.kind !== 'demo' || hints.pace) {
+    watchPace({ wanted: () => app.motionInUse.why === 'default', calm: () => app.settledFor(2500), onSlow: () => app.stepMotionDown() });
+  }
   // The touch sounds' file, once the first screen is up (it decodes at the first tap).
   whenIdle(() => sounds.prefetch());
   // Last year's service worker, caches and keys: once per edition, never in a demo.

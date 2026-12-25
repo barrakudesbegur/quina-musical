@@ -140,7 +140,7 @@
       <!-- The whole row is the switch (B1 `row`); it plays its own sound (PlayerApp.toggleSounds). -->
       <Switch icon={app.soundsOn ? 'speaker-loud' : 'speaker-mute'} label={S.soundsLabel} checked={app.soundsOn} sound={null} class="menu__switch" data-anim="switch-toggle" onchange={() => app.toggleSounds()} />
     </li>
-    <MotionSetting level={app.motion} ask={app.motionAsk} onchange={(motion) => app.setMotion(motion)} />
+    <MotionSetting level={app.motion} ask={app.motionAsk} auto={app.motionInUse.why === 'auto'} onchange={(motion) => app.setMotion(motion)} />
     <li class="menu__row">
       <button type="button" class="menu__row-button" aria-haspopup="dialog" onclick={() => app.open({ kind: 'anyPassat' })}>
         <Icon name="clockBack" />
