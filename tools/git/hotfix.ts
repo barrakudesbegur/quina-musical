@@ -3,7 +3,7 @@
 //
 //   npm run hotfix -- check            the day before: is everything it needs here?
 //   npm run hotfix -- app              builds and tries the laptop's app from this commit; nothing playing is touched
-//   npm run hotfix -- app --now        puts that build in place and restarts the show: about 15 s of silence, then the Game goes on
+//   npm run hotfix -- app --now        puts that build in place and restarts the show: some 6 s without it, then the Game goes on
 //                                      (in a Break by itself; in a round it waits in Pausa)
 //   npm run hotfix -- app --back       the app as it was, and the show restarted
 //   npm run hotfix -- web              the website (phones, online console, online projector), from this commit
@@ -138,14 +138,24 @@ async function app(p: Places, mode: 'prepare' | 'now' | 'back'): Promise<void> {
     await prepareApp(p, (dest) => heavy('node', ['apps/mac/tools/build.ts', '--release', '--identity', id, '--dest', dest]));
     heavy('node', ['apps/mac/tools/smoke.ts', '--app', waiting(p), '--port', '5510']);
     say(`ready in ${Math.round((Date.now() - from) / 1000)} s: ${about(waiting(p))}. In use: ${about(p.installed)}.`);
-    say(`Nothing has changed yet. At the next Break (15 s without music): npm run hotfix -- app --now   (commit ${sha})`);
+    say(`Nothing has changed yet. At the next Break (some 6 s without music): npm run hotfix -- app --now   (commit ${sha})`);
     return;
   }
   const was = about(p.installed);
-  if (mode === 'now') swap(p, waiting(p), before(p));
-  else swap(p, before(p), path.join(p.store, 'undone', NAME));
+  const put = path.join(p.store, 'put.txt');
+  if (mode === 'now') {
+    swap(p, waiting(p), before(p));
+    // Used once: a build of another day is never put in place by mistake.
+    fs.rmSync(path.dirname(waiting(p)), { recursive: true, force: true });
+    fs.writeFileSync(put, about(p.installed));
+  } else {
+    const ours = fs.existsSync(put) ? fs.readFileSync(put, 'utf8') : 'nothing';
+    assert.equal(was, ours, `The app in use (${was}) isn't the hotfix (${ours}): an update has gone over it since, and there is nothing to undo.`);
+    swap(p, before(p), path.join(p.store, 'undone', NAME));
+    fs.rmSync(put);
+  }
   const restarted = await restartShow(p);
-  say(`${was} → ${about(p.installed)}. ${restarted ? 'The show is restarting. In a Break the music is back in about 15 s; in a round it waits in Pausa: end it on the console.' : 'No show was running: open the app and start it as always.'}`);
+  say(`${was} → ${about(p.installed)}. ${restarted ? 'The show is restarting. In a Break the music is back in about 6 s; in a round it waits in Pausa: end it on the console.' : 'No show was running: open the app and start it as always.'}`);
   if (restarted) say('Reload the tablet if its page doesn\'t do it by itself. After the show, quit the app and open it again, so its own window is the new one too.');
   if (mode === 'now') say('Worse than before? npm run hotfix -- app --back');
 }

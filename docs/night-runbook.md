@@ -211,12 +211,13 @@ For a fault in the app itself that the table above doesn't solve. The ordinary r
 | What | To go back | A fix, once it is written | What the room notices |
 |---|---|---|---|
 | The website: phones, the online console and projector | `npm run hotfix -- web --back`, about 10 s | `npm run hotfix -- web`, about 45 s | Nothing. Phones take it when they reload |
-| The laptop's app: the sound, the projector, the tablet's console | `npm run hotfix -- app --back` | `npm run hotfix -- app`, about 1 min with the show playing; then `npm run hotfix -- app --now` | About 15 s without music. In a Break it comes back by itself; in a round it waits in **Pausa** |
+| The laptop's app: the sound, the projector, the tablet's console | `npm run hotfix -- app --back`, about 6 s | `npm run hotfix -- app` (1 min, or 3 min while the show plays, on the slow cores so the sound doesn't notice), then `npm run hotfix -- app --now` | About 6 s without music. In a Break it comes back by itself; in a round it waits in **Pausa** |
 
 - **Put it in place in a Break,** never in the middle of a round.
 - **The spare laptop stays on the version before.** It is the last way back: [swap to it](#swap-to-the-spare-laptop).
 - **What a hotfix skips:** the full tests, the review and Apple's notarization. So it is one small change, for one fault, and the ordinary release goes over it on Monday.
 - **The day before:** `npm run hotfix -- check` says whether this laptop has all it needs. From then on nothing else is released.
+- **Rehearsed on 25 December** with a silent copy of the show (`tools/git/hotfix-rehearsal.ts`): both ways, in the middle of a round, the same Game and the next song landed. The website's times are that evening's real deploys; its way back hasn't been tried.
 
 ## Swap to the spare laptop
 

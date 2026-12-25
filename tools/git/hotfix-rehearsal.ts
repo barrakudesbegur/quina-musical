@@ -7,8 +7,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { connectApp } from '../../apps/mac/tools/app-client.ts';
+import type { ShowState } from '@quina/protocol';
 import { Remote } from '../soak/remote.ts';
-import { about, requirement, restartShow, swap, type Places } from './hotfix.ts';
+import { PLACES, about, requirement, restartShow, swap, type Places } from './hotfix.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const [inUse, fix] = process.argv.slice(2).map((p) => path.resolve(p));
@@ -35,13 +36,21 @@ const waiting = path.join(p.store, 'new', 'Quina Musical.app');
 const kept = path.join(p.store, 'before', 'Quina Musical.app');
 clone(inUse, p.installed);
 clone(fix, waiting);
-clone(path.join(ROOT, 'data'), path.join(p.home, 'data'));
+// The laptop's own files, cloned (no time, no space): the songs, what is made of them and the list they are checked against;
+// never its Games.
+const DATA = path.join(PLACES.home, 'data');
+for (const name of ['media', 'out', 'repertoires', 'cache']) if (fs.existsSync(path.join(DATA, name))) clone(path.join(DATA, name), path.join(p.home, 'data', name));
+for (const name of fs.readdirSync(path.join(DATA, 'link'))) if (name.startsWith('media')) clone(path.join(DATA, 'link', name), path.join(p.home, 'data', 'link', name));
 fs.mkdirSync(path.join(p.home, 'logs'), { recursive: true });
 assert.equal(requirement(waiting), requirement(p.installed), 'signed as the same app');
 
 const env: NodeJS.ProcessEnv = { HOME: os.homedir(), TMPDIR: os.tmpdir(), PATH: '/usr/bin:/bin:/usr/sbin:/sbin', QUINA_ROOT: p.home, QUINA_REPERTOIRE: '2026' };
 const log = fs.openSync(path.join(p.home, 'logs', 'supervisor.log'), 'a');
-fs.writeFileSync(path.join(p.home, 'settings.json'), JSON.stringify({ output: 'none' }));
+// Prepared, as the app checks it: the night's plan, and a cloud that never answers (nothing of this reaches the real one).
+fs.mkdirSync(path.join(p.home, 'data', 'link'), { recursive: true });
+const plan: unknown = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/editions/2026.plan.json'), 'utf8'));
+fs.writeFileSync(path.join(p.home, 'data', 'link', 'cloud-plan.json'), JSON.stringify({ savedAtMs: Date.now(), plan }));
+fs.writeFileSync(path.join(p.home, '.env.link'), 'QUINA_CLOUD_URL=ws://127.0.0.1:9/ws/show\nCF_ACCESS_CLIENT_ID=rehearsal\nCF_ACCESS_CLIENT_SECRET=rehearsal\n', { mode: 0o600 });
 const code = path.join(p.installed, 'Contents/Resources/app');
 const supervisor = spawn(path.join(p.installed, 'Contents/MacOS/node'), [path.join(code, 'apps/mac/supervisor/main.ts'), '--home', p.home, '--port', String(PORT)], { cwd: code, env, stdio: ['ignore', log, log] });
 const showPids = () => execFileSync('ps', ['-Ao', 'pid,command'], { encoding: 'utf8' }).split('\n').filter((l) => l.includes(root) && l.includes('night/main.ts')).map((l) => Number(l.trim().split(/\s+/)[0]));
@@ -52,8 +61,12 @@ try {
   assert(app, 'the supervisor answers');
   const view = await app.untilView((v) => v.code !== 'S3', 30_000);
   say(`the copy runs ${about(p.installed)}: ${view.state}`);
-  if (process.env.SHOW_STEPS) console.log(JSON.stringify(view.estat.steps, null, 1).slice(0, 3000));
-  const started = await app.cmd({ cmd: 'start', game: 'new', takeOver: true });
+  const missing = view.estat.steps.flatMap((g) => g.steps).filter((x) => x.state !== 'done').map((x) => `${x.id}: ${x.state}, ${x.detail}`);
+  if (missing.length) say(`not prepared: ${missing.join(' · ')}`);
+  // No speaker, which only the app's test mode allows.
+  assert((await app.cmd({ cmd: 'setSetting', key: 'testMode', value: true })).ok, 'test mode');
+  assert((await app.cmd({ cmd: 'setOutput', uid: 'none' })).ok, 'no speaker');
+  const started = await app.cmd({ cmd: 'start', game: 'new', takeOver: false });
   assert(started.ok, `start: ${JSON.stringify(started)}`);
   await app.untilView((v) => v.state === 'doors', 90_000);
   const remote = new Remote(`ws://127.0.0.1:${PORT}/ws`);
@@ -68,10 +81,11 @@ try {
   await remote.command('next');
   await until('a landing', () => landings > 0, 40_000);
   await sleep(1500);
-  const at = () => ({ game: remote.state?.gameId, round: remote.state?.round?.number, scene: remote.state?.scene });
-  const was = JSON.stringify(at());
+  /** The Game as anyone sees it: the round, its Shuffle's public seed and how many songs have counted. */
+  const at = (s: ShowState | null) => JSON.stringify([s?.scene, s?.round.number, s?.round.drumSeed, s?.queue.position]);
 
   for (const [what, from, keep] of [['the hotfix', waiting, kept], ['the way back', kept, path.join(p.store, 'undone', 'Quina Musical.app')]] as const) {
+    const was = at(remote.state);
     const old = showPids();
     const start = Date.now();
     swap(p, from, keep);
@@ -80,13 +94,19 @@ try {
     assert(await restartShow(p), 'a show was running');
     await until('the old show gone', () => !showPids().some((pid) => old.includes(pid)), 30_000);
     remote.state = null;
-    await until('the new show', () => remote.state?.gameId, 40_000);
+    await until('the new show', () => remote.state?.round.drumSeed, 40_000);
     say(`${what}: files changed in ${swapped} ms, the show back ${((Date.now() - start) / 1000).toFixed(1)} s after the order, now ${about(p.installed)}`);
-    assert.equal(JSON.stringify(at()), was, 'the same Game, in the same round');
+    assert.equal(at(remote.state), was, 'the same Game, in the same round');
     await sleep(500);
-    if (remote.state?.pause) await remote.command('pause', { on: false });
+    if ((remote.state as ShowState | null)?.pause) await remote.command('pause', { on: false });
     landings = 0;
-    await remote.command('next');
+    // Coming out of Pausa takes a moment, as for a person's finger.
+    for (let i = 0; ; i++) {
+      const refused = await remote.command('next').then(() => null, (error: unknown) => error);
+      if (!refused) break;
+      if (i > 20) throw refused as Error;
+      await sleep(700);
+    }
     await until('the next song', () => landings > 0, 40_000);
     say(`${what}: the next song landed`);
     await sleep(1500);
