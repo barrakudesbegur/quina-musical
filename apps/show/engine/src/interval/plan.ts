@@ -66,6 +66,8 @@ export function trackAt(count: number, seed: number, cursor: number): number {
 export interface OutgoingMusic {
   /** Its first downbeat at or after `t`, or null: no grid, or none before its sound ends. */
   downbeatAfter(t: number): number | null;
+  /** That downbeat's bar, counted from the loop's start (below 0 in the track's own intro); a loop's only. */
+  barAfter?(t: number): number;
   /** Its beat (the echo's delay), null without a grid. */
   beatSec: number | null;
   beatsPerBar: number;
@@ -102,13 +104,14 @@ export function loopGrid({ startAt, offsetSec, loopStartSec, loopEndSec, bars, b
   const length = loopEndSec - loopStartSec;
   if (!(length > 0) || !(bars >= 1)) return null;
   const bar = length / bars;
+  const posAt = (t: number) => {
+    const played = offsetSec + Math.max(0, t - startAt);
+    return played < loopEndSec ? played : loopStartSec + mod(played - loopStartSec, length);
+  };
+  const barAfter = (t: number) => Math.ceil((posAt(t) - loopStartSec) / bar - 1e-6);
   return {
-    downbeatAfter(t) {
-      const played = offsetSec + Math.max(0, t - startAt);
-      const pos = played < loopEndSec ? played : loopStartSec + mod(played - loopStartSec, length);
-      const k = Math.ceil((pos - loopStartSec) / bar - 1e-6);
-      return Math.max(t, startAt) + (loopStartSec + k * bar - pos);
-    },
+    downbeatAfter: (t) => Math.max(t, startAt) + (loopStartSec + barAfter(t) * bar - posAt(t)),
+    barAfter,
     beatSec: bar / beatsPerBar,
     beatsPerBar,
   };

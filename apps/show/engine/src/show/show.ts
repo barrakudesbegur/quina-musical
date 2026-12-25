@@ -103,7 +103,7 @@ import { NightLearner, nightWalk, nextSteer, steerToTarget, steerBreakSec, steer
 import { musicPlaylist } from '../interval/plan.ts';
 import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
-import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource } from '../plan/beat.ts';
+import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource, type LoopKind } from '../plan/beat.ts';
 import { mixSeed, secureRandom, secureShuffle, seededRandom } from '../rng.ts';
 import { fakeOutOf } from '../wheel/solver.ts';
 
@@ -776,10 +776,10 @@ export interface Env {
   soundSec?: (name: SoundName) => number | null;
   /** The Hold music track the runtime would start now for `mood` (audio/holdmusic.ts pick), and whether it plays after
    * the app's fanfare (F77); null or absent: none known, so the fanfare plays and the runtime picks. */
-  /** A celebration voice that has really started, including any loop or resumed position. */
   /** The grid of a Check's revealed song as it plays now; null while only its snippet has been decoded. */
   checkBeat?: (now: number) => BeatGrid | null;
-  celebrationBeat?: (kind: 'winningSong' | 'victory', now: number) => { grid: BeatGrid; source: BeatSource } | null;
+  /** The grid of a Celebration's or an intro's music that has really started, including any loop or resumed position. */
+  loopBeat?: (kind: LoopKind, now: number) => { grid: BeatGrid; source: BeatSource } | null;
   holdPick?: (mood: FanfareMood) => HoldMusicPick | null;
 }
 
@@ -6151,7 +6151,7 @@ export class Show {
   // ---------------------------------------------------------------------------------- the beat
   /**
    * The grid the room hears now (`state.beat`) and the deck it comes from, or null when no song is heard: Pausa, Hold
-   * music, scene music (a bed), a Check's reveals (its revealed songs over the music, far down), no song, or a song with no
+   * music, scene music (a bed: but a Celebration's and an intro's have their loops' grids), a Check's reveals (its revealed songs over the music, far down), no song, or a song with no
    * grid. Parlem's dip still counts as heard. A Spin's is the incoming song's from the outgoing one's
    * exit start on (from its start without one), anchored on the landing: never before its `transition.scheduled`, which
    * comes with the Spin. A held Suspense's is the outgoing song's while it plays on (under the build, or until its exit
@@ -6160,7 +6160,7 @@ export class Show {
   beatCandidate(now: number): { grid: BeatGrid; source: BeatSource } | null {
     if (this.pause || this.holdMusic) return null;
     if (this.bed && !this.transition && !this.suspense) {
-      return this.bed === 'winningSong' || this.bed === 'victory' ? this.env.celebrationBeat?.(this.bed, now) ?? null : null;
+      return this.bed === 'winningSong' || this.bed === 'victory' || this.bed === 'intro' ? this.env.loopBeat?.(this.bed, now) ?? null : null;
     }
     const run = this.check;
     if (this.celebrationNext || (run && (run.info.revealed.length || run.info.cue))) return null; // the round deck is under checkDuck

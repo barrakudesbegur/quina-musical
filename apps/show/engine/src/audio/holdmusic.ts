@@ -367,6 +367,12 @@ export class HoldMusic {
     return this.starting;
   }
 
+  /** The intro's track the room hears at `t`: until a handover's downbeat, the one on its way out. */
+  introVoice(t: number): HoldVoice | null {
+    if (this.leaving && t < this.leaving.at) return this.leaving.voice;
+    return this.voice?.mood === 'intro' ? this.voice : null;
+  }
+
   /** `from` gives way to `track` on its next downbeat: INTRO.handover. */
   private handOver(from: HoldVoice, track: HoldTrack, levelDb: number): void {
     const { ctx } = this;

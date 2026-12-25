@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import { dataTest } from './support/data.ts';
 import type { BeatInfo, EventOf, ShowEvent, ShowEventType } from '@quina/protocol';
 import { BEAT, HOLD } from '../engine/src/config.ts';
-import { NO_BEAT, loopBeat, beatInfo, deckBeat, localBpm, nextBeat, phaseOffMs, playsSame, sameGrid, type BeatPublication, type BeatSource } from '../engine/src/plan/beat.ts';
+import { NO_BEAT, loopBeat, beatInfo, deckBeat, localBpm, nextBeat, phaseOffMs, playsSame, sameGrid, samePhrase, type BeatPublication, type BeatSource } from '../engine/src/plan/beat.ts';
 import type { Analysis } from '../engine/src/analysis.ts';
 import type { Effect } from '../engine/src/show/show.ts';
+import { loopGrid } from '../engine/src/interval/plan.ts';
 import { setup, analyses, allCards, songs, type Harness } from './support/harness.ts';
 
 // ---------------------------------------------------------------------------------- the pure module
@@ -34,8 +35,8 @@ nodeTest('the local tempo: the median of the next bars, robust to one odd bar; t
 nodeTest('the grid a deck plays: the latest downbeat at or before now, its tempo times the rate', () => {
   // Bar 10 (20 s) sounded at context 100.
   const deck = { startCtx: 100, offset: 20 };
-  assert.deepEqual(deckBeat(steady, deck, 10, 103.9), { bpm: 120, beatsPerBar: 4, downbeatAt: 102 });
-  assert.deepEqual(deckBeat(steady, deck, 10, 104), { bpm: 120, beatsPerBar: 4, downbeatAt: 104 }, 'on a downbeat: that one');
+  assert.deepEqual(deckBeat(steady, deck, 10, 103.9), { bpm: 120, beatsPerBar: 4, downbeatAt: 102, phraseBar: 1 });
+  assert.deepEqual(deckBeat(steady, deck, 10, 104), { bpm: 120, beatsPerBar: 4, downbeatAt: 104, phraseBar: 2 }, 'on a downbeat: that one');
   // At rate 1.04 the song's 2 s bars last 2/1.04 s on the clock.
   const fast = deckBeat(steady, { ...deck, rate: 1.04 }, 10, 103.9);
   assert.ok(fast && near(fast.bpm, 124.8) && near(fast.downbeatAt, 100 + 4 / 1.04), 'at 24.06 s: the downbeat at 24 s');
@@ -45,8 +46,8 @@ nodeTest('the grid a deck plays: the latest downbeat at or before now, its tempo
 nodeTest('before its landing a deck is anchored on the landing downbeat, ahead of now; any other anchor ahead goes back whole bars', () => {
   // A Spin: B's hook (bar 10, 20 s) lands at context 100; B starts at 99.4 from 19.4 s.
   const landing = { startCtx: 99.4, offset: 19.4 };
-  for (const now of [95, 99.4, 99.9]) assert.deepEqual(deckBeat(steady, landing, 10, now), { bpm: 120, beatsPerBar: 4, downbeatAt: 100 });
-  assert.deepEqual(deckBeat(steady, landing, 10, 101), { bpm: 120, beatsPerBar: 4, downbeatAt: 100 }, 'landed: its own downbeat');
+  for (const now of [95, 99.4, 99.9]) assert.deepEqual(deckBeat(steady, landing, 10, now), { bpm: 120, beatsPerBar: 4, downbeatAt: 100, phraseBar: 0 });
+  assert.deepEqual(deckBeat(steady, landing, 10, 101), { bpm: 120, beatsPerBar: 4, downbeatAt: 100, phraseBar: 0 }, 'landed: its own downbeat');
   // A re-cue 0.35 s ahead (a Repeat's seam, a recue): bar 40 (80 s) plays at 200.35. Its anchor is that downbeat, one bar back.
   const recue = deckBeat(steady, { startCtx: 200.35, offset: 80 }, 10, 200);
   assert.ok(recue && near(recue.downbeatAt, 198.35));
@@ -384,4 +385,60 @@ nodeTest('celebration follows the actual loop after its start, including a resum
     assert.equal(result.grid.bpm, 150);
     assert.equal(result.source.offset, 0.4);
   }
+});
+
+// ---------------------------------------------------------------------------------- the phrases (25 Dec 2026)
+nodeTest('a deck counts its 4-bar phrases from the hook it landed on, whichever downbeat is the anchor', () => {
+  const deck = { startCtx: 100, offset: 20 }; // bar 10, its hook, sounded at 100
+  const phraseBar = (now: number, landed: number | null = 10) => deckBeat(steady, deck, landed, now)?.phraseBar;
+  assert.deepEqual([100, 102, 104, 106, 108].map((t) => phraseBar(t)), [0, 1, 2, 3, 0]);
+  assert.equal(deckBeat(steady, { startCtx: 99.4, offset: 19.4 }, 10, 95)?.phraseBar, 0, 'a landing ahead: the first bar');
+  // A re-cue 0.35 s ahead onto bar 40, two bars into a phrase: anchored one bar back.
+  assert.equal(deckBeat(steady, { startCtx: 200.35, offset: 80 }, 10, 200)?.phraseBar, 1);
+  assert.equal(phraseBar(100, null), undefined, 'no hook to count from');
+  assert.equal('phraseBar' in beatInfo({ bpm: 120, beatsPerBar: 4, downbeatAt: 1 }, (t) => t * 1000), false);
+});
+
+nodeTest('a seam that moves the phrases is a new beat, the same phrases are not', () => {
+  const at = (downbeatAtMs: number, phraseBar?: number): BeatInfo => ({ ...grid(downbeatAtMs), ...(phraseBar === undefined ? {} : { phraseBar }) });
+  assert.ok(samePhrase(at(10_000, 0), at(16_000, 3)), 'three bars later');
+  assert.ok(!samePhrase(at(10_000, 0), at(16_000, 1)));
+  const published = send(at(10_000, 0), deckA, 10_000);
+  const recued: BeatSource = { ...deckA, startCtx: 140, offset: 60 };
+  assert.equal(nextBeat(published, { info: at(40_000, 3), source: recued }, 40_100).info, published.info);
+  assert.deepEqual(nextBeat(published, { info: at(40_000, 1), source: recued }, 40_100).info, at(40_000, 1));
+  // A loop of 22 bars starts again: the same source, other phrases.
+  assert.deepEqual(nextBeat(published, { info: at(40_000, 1), source: deckA }, 40_100).info, at(40_000, 1));
+});
+
+nodeTest("an intro's loop: its bars count from the loop's start, before it in the track's own intro too", () => {
+  // Bars of 2 s; the loop of 6 bars starts 3 s into the track.
+  const voice = { startAt: 10, offsetSec: 0, grid: loopGrid({ startAt: 10, offsetSec: 0, loopStartSec: 3, loopEndSec: 15, bars: 6, beatsPerBar: 4 }) };
+  const beat = (now: number) => loopBeat(voice, now, 'intro')?.grid;
+  const close = (now: number, downbeatAt: number, phraseBar: number) => {
+    const g = beat(now);
+    assert.ok(g && Math.abs(g.downbeatAt - downbeatAt) < 1e-6 && g.phraseBar === phraseBar, `${now}: ${JSON.stringify(g)}`);
+  };
+  close(10.5, 9, 2);
+  close(12, 11, 3);
+  close(13.5, 13, 0);
+  close(22, 21, 0);
+  close(24, 23, 1);
+  close(25.5, 25, 0); // the seam: bar 6 is bar 0 again
+});
+
+dataTest("an intro's music gives the beat of its own loop; Pausa none", () => {
+  const h = setup({ seed: 6, shuffled: false, settings: { autoAdvance: false } });
+  const asked: string[] = [];
+  h.env.loopBeat = (kind, now) => {
+    asked.push(kind);
+    return { grid: { bpm: 128, beatsPerBar: 4, downbeatAt: now, phraseBar: 0 }, source: { songId: -3, startCtx: 0, offset: 0, rate: 1 } };
+  };
+  h.send('unlock');
+  h.send('roundIntro');
+  h.advance(0.1);
+  assert.equal(h.show.bed, 'intro');
+  assert.equal(h.show.beat.info?.bpm, 128);
+  assert.ok(asked.every((k) => k === 'intro'));
+  assert.equal(lastState(h.send('pause', { on: true })).beat, null);
 });

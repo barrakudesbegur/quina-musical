@@ -63,7 +63,8 @@ export function projectorState(s: ShowState): ShowState {
     atMs: s.atMs,
     status: s.status,
     pending: null,
-    hold: s.hold && { sinceMs: s.hold.sinceMs, reason: s.hold.reason, holdMusic: s.hold.holdMusic },
+    // `ducked`: Parlem or Aguanta, so nothing dances while the presenters talk.
+    hold: s.hold && { sinceMs: s.hold.sinceMs, reason: s.hold.reason, holdMusic: s.hold.holdMusic, ...(s.hold.ducked === undefined ? {} : { ducked: s.hold.ducked }) },
     holdMusic: s.holdMusic,
     current: s.current,
     beat: s.beat ?? null,
