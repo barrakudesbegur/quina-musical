@@ -9,6 +9,9 @@
 // with a line when it starts and when it ends; at the end, each step's result line and time, and the logs of those
 // that failed. Exits 1 if any failed (or ran out of STEP_TIMEOUT_MS, which ends its whole process group).
 //
+// The cloud's and the Mac app's tests run first, on their own (`timed`): on 26 Dec 2026, on a Mac busy with other builds,
+// two releases stopped on their time limits while GitHub passed them. About 3 minutes more, against a gate run again.
+//
 // What can't run together (each `after` below says why): the e2e builds apps/show/dist (vite empties it first), and the
 // cloud's `npm test` copies it into apps/cloud/dist first (`scripts/assets.ts --quick`). So the gate runs that copy
 // as a step of its own (cloud-assets), then the cloud's tests on it (`npm run test:checks`, the rest of its `npm test`)
@@ -30,6 +33,9 @@ export interface Step {
   env?: Record<string, string>;
   /** Steps that must have ended (passed or not) before this one starts. */
   after?: string[];
+  /** Its tests wait on real clocks (a poll's seconds, a killed show coming back): it runs before the steps that load the
+   * computer, or they time out with nothing wrong. */
+  timed?: boolean;
   /** A file or folder the step needs (relative to the repo): without it, the step fails at once, saying so. */
   needs?: { path: string; why: string }[];
 }
@@ -37,12 +43,12 @@ export interface Step {
 export const STEPS: Step[] = [
   { name: 'show', title: 'npm test -w @quina/show', command: 'npm', args: ['test', '-w', '@quina/show'] },
   // The cloud's `npm test`, in two: its dist/ from apps/show/dist, then the checks on it.
-  { name: 'cloud-assets', title: 'npm run assets -w @quina/cloud -- --quick', command: 'npm', args: ['run', 'assets', '-w', '@quina/cloud', '--', '--quick'] },
-  { name: 'cloud', title: 'npm run test:checks -w @quina/cloud', command: 'npm', args: ['run', 'test:checks', '-w', '@quina/cloud'], after: ['cloud-assets'] },
+  { name: 'cloud-assets', title: 'npm run assets -w @quina/cloud -- --quick', command: 'npm', args: ['run', 'assets', '-w', '@quina/cloud', '--', '--quick'], timed: true },
+  { name: 'cloud', title: 'npm run test:checks -w @quina/cloud', command: 'npm', args: ['run', 'test:checks', '-w', '@quina/cloud'], after: ['cloud-assets'], timed: true },
   { name: 'tools', title: 'npm run test:tools', command: 'npm', args: ['run', 'test:tools'] },
   { name: 'ordering', title: 'npm run test:ordering', command: 'npm', args: ['run', 'test:ordering'] },
   { name: 'lint', title: 'npm run lint', command: 'npm', args: ['run', 'lint'] },
-  { name: 'mac', title: 'npm test -w @quina/mac', command: 'npm', args: ['test', '-w', '@quina/mac'] },
+  { name: 'mac', title: 'npm test -w @quina/mac', command: 'npm', args: ['test', '-w', '@quina/mac'], timed: true },
   {
     name: 'pytest',
     title: 'tools/prep/.venv/bin/python -m pytest -q tools/prep/tests',
@@ -131,10 +137,11 @@ export function chosen(steps: Step[], only: string[] | null, skip: string[]): St
   return steps.filter((s) => keep.has(s.name) && !skip.includes(s.name));
 }
 
-/** Which steps start once `done` have ended and `started` are under way. */
+/** Which steps start once `done` have ended and `started` are under way: the timed ones first, then the rest together. */
 export function ready(steps: Step[], started: ReadonlySet<string>, done: ReadonlySet<string>): Step[] {
   const names = new Set(steps.map((s) => s.name));
-  return steps.filter((s) => !started.has(s.name) && (s.after ?? []).every((a) => done.has(a) || !names.has(a)));
+  const timing = steps.some((s) => s.timed && !done.has(s.name));
+  return steps.filter((s) => !started.has(s.name) && (s.timed || !timing) && (s.after ?? []).every((a) => done.has(a) || !names.has(a)));
 }
 
 function runStep(step: Step, repo: string, logDir: string, timeoutMs: number): Promise<Outcome> {

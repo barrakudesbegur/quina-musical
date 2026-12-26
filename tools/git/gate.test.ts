@@ -17,17 +17,20 @@ function scratch(): { repo: string; logDir: string } {
   return { repo: base, logDir: path.join(base, 'logs') };
 }
 
-test('the steps: one per check a push needs; the cloud\'s tests and the e2e wait for the copy of apps/show/dist, nothing else waits', () => {
+test('the steps: one per check a push needs; the timed ones first, then the rest; the cloud\'s tests and the e2e wait for the copy of apps/show/dist', () => {
   const names = (steps: Step[]) => steps.map((s) => s.name);
   assert.deepEqual(names(STEPS), ['show', 'cloud-assets', 'cloud', 'tools', 'ordering', 'lint', 'mac', 'pytest', 'e2e']);
   assert.deepEqual(STEPS.filter((s) => s.after).map((s) => [s.name, s.after]), [['cloud', ['cloud-assets']], ['e2e', ['cloud-assets']]]);
-  assert.deepEqual(names(ready(STEPS, new Set(), new Set())), ['show', 'cloud-assets', 'tools', 'ordering', 'lint', 'mac', 'pytest']);
-  const first = new Set(names(ready(STEPS, new Set(), new Set())));
-  assert.deepEqual(names(ready(STEPS, first, new Set(['cloud-assets']))), ['cloud', 'e2e']);
+  assert.deepEqual(names(ready(STEPS, new Set(), new Set())), ['cloud-assets', 'mac']);
+  assert.deepEqual(names(ready(STEPS, new Set(['cloud-assets', 'mac']), new Set(['cloud-assets']))), ['cloud']);
+  const timed = new Set(['cloud-assets', 'cloud', 'mac']);
+  assert.deepEqual(names(ready(STEPS, timed, new Set(['cloud-assets', 'mac']))), [], 'the cloud\'s still run');
+  assert.deepEqual(names(ready(STEPS, timed, timed)), ['show', 'tools', 'ordering', 'lint', 'pytest', 'e2e']);
   // --only takes the steps it waits for along; --skip and --no-e2e leave a step out, and a step left out holds nothing.
   assert.deepEqual(names(chosen(STEPS, ['cloud', 'lint'], [])), ['cloud-assets', 'cloud', 'lint']);
   assert.deepEqual(names(chosen(STEPS, null, ['e2e', 'pytest'])), ['show', 'cloud-assets', 'cloud', 'tools', 'ordering', 'lint', 'mac']);
-  assert.deepEqual(names(ready(STEPS.filter((s) => s.name !== 'cloud-assets'), new Set(), new Set())), ['show', 'cloud', 'tools', 'ordering', 'lint', 'mac', 'pytest', 'e2e']);
+  assert.deepEqual(names(ready(STEPS.filter((s) => s.name !== 'cloud-assets'), new Set(), new Set())), ['cloud', 'mac']);
+  assert.deepEqual(names(ready(chosen(STEPS, ['lint'], []), new Set(), new Set())), ['lint'], 'asked for alone, it waits for nothing');
 });
 
 test('steps run at once, `after` waits for its step; a failure is that step\'s; the output is in its log', { timeout: 30_000 }, async () => {
