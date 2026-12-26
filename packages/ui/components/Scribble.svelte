@@ -14,6 +14,7 @@
 -->
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
+  import ScribbleArrow from './ScribbleArrow.svelte';
   import './scribble.css';
 
   interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> {
@@ -24,22 +25,9 @@
   }
 
   let { words, point, color = 'gold', class: className = '', ...rest }: Props = $props();
-
-  /** Each arrow's box, line and head (the head drawn after the line), in px. */
-  const ARROWS = {
-    up: { w: 64, h: 84, line: 'M6 72 C 30 74 44 58 44 38 C 44 28 44 20 44 10', head: 'M33 22 L44 8 L55 22' },
-    down: { w: 64, h: 64, line: 'M6 20 C 30 13 44 25 44 40 C 44 45 44 49 44 52', head: 'M33 41 L44 55 L55 41' },
-    left: { w: 96, h: 56, line: 'M88 4 C 86 30 58 42 12 30', head: 'M23 18 L8 30 L22 43' },
-    'down-left': { w: 60, h: 56, line: 'M52 6 C 30 8 14 22 12 46', head: 'M3 36 L12 48 L22 37' },
-    'down-right': { w: 60, h: 56, line: 'M8 6 C 30 8 46 22 48 46', head: 'M57 36 L48 48 L38 37' },
-  } as const;
-  const arrow = $derived(ARROWS[point]);
 </script>
 
 <div {...rest} class="scribble {className}" data-point={point} data-color={color} role="note">
   <span class="scribble__words">{words}</span>
-  <svg class="scribble__arrow" width={arrow.w} height={arrow.h} viewBox="0 0 {arrow.w} {arrow.h}" aria-hidden="true" focusable="false">
-    <path class="scribble__line" d={arrow.line} pathLength="100" />
-    <path class="scribble__head" d={arrow.head} pathLength="100" />
-  </svg>
+  <ScribbleArrow shape={point} />
 </div>

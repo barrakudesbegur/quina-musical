@@ -3904,3 +3904,11 @@ The user, after a feature took two hours to reach them: "it took too much time f
 - **What it gives up:** the full tests, the review and the notarization. So first the runbook's table, then going back, and only then a fix; and one small change at a time.
 - **No code freeze.** Proposed for Saturday evening; the user: "I dont want a code freeze". The spare laptop is best left on the version before a hotfix: it is the last way back.
 By: the user, 25 Dec (the plan, and no freeze); the way is Claude's. Lives in: night-runbook.md › A hotfix on the day; tools/git/hotfix.ts.
+
+### D688 · With no cards, a handwritten note points at the two buttons · 2026-12-26 · Active
+
+The user, after a test with their family: "when the player app is empty, it shows a message to add cards … they tryed to click the "add a card" text that is a title, instead of the buttons below. i think using arrows (and matching text style), would help them undersntand that is the label and what is the button".
+- **Why they tapped it:** «AFEGIR CARTRONS» had the buttons' own lettering (Londrina, capitals, the ink outline) and a button's words.
+- **Now** it's the app's handwritten note, in gold, «Afegeix els teus cartrons», with one arrow to «Escanejar el QR» and one round its side to «Escriure el número». Only the buttons look like something to tap.
+- **Everywhere it shows:** the welcome, Cartrons, the empty Historial, and a Break (a short arrow on each side of the words). On a small phone it's one line and one arrow, so the buttons stay where they were.
+By: the user, 26 Dec (the arrows and the matching text); the words and the drawing are Claude's. Amends: D290 (its heading). Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md › `tile-scribble`; apps/player/components/EmptyCards.svelte; packages/ui/components/ScribbleArrow.svelte.
