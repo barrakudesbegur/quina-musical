@@ -22,14 +22,21 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (26 Dec, 1:15 am on the Mac): the tablet's https and the hotfix's way are live in Mac app 0.1.77
+## Now (26 Dec, 7:15 am on the Mac): the smoother Suspens and the empty screen's note are live in Mac app 0.1.78
+
+- **Live:** Worker `f07162ad` and Mac app 0.1.78 from `production-05c9dcc9b6a6` (D686 to D688, #91, #92). Rollback of the Worker: `npx wrangler rollback acfd1e9e-8b97-431a-b405-54474d2560a8`.
+- **The laptops:** «Cerca actualitzacions…» to 0.1.78.
+- **Waiting for the user:** how the hooks are sorted and picked (a page with three questions); the intro songs of rounds 2 to 12. They said the 866 drafted hooks are good as they are. Until they're accepted, only each song's best one plays, and 386 of them have no separated drums, bass and voice yet.
+- **The Suspens** is good enough for the user ("it can be improved but i'm okay with it"): its fast end is the weakest part.
+- **A release from this Mac** needs 10 GB free for the song preparation's tests, and a Mac that isn't building other things: the browser tests stop at 20 minutes.
+
+## Before (26 Dec, 1:15 am on the Mac): the tablet's https and the hotfix's way are live in Mac app 0.1.77
 
 - **Live:** Worker `acfd1e9e` and Mac app 0.1.77 from `production-b243452669d8` (D681 to D685, #73, #76 to #88). Rollback of the Worker: `npx wrangler rollback 23a60ea8-4964-47a9-907a-5c4e9ec258fc`.
 - **On the day, a fault in the app:** night-runbook.md › A hotfix on the day. No code freeze (the user).
 - **The laptops:** «Cerca actualitzacions…» to 0.1.77. The spare gets its own certificate by itself, within a minute of being online. In So, pick the output that is plugged in: with one that isn't there the show won't start.
 - **The tablet:** Adreces → «Consola a la tauleta» is https while it works, and ☰ → «Aquest dispositiu» says «La pantalla no s'apaga sola.» On a new network it takes about a minute to appear.
 - **Tried with people, 25 Dec:** Quina 1 for real on 0.1.74, the other rounds skipped through for their songs. The Wii remote worked very well.
-- **Waiting for the user:** whether the sound of the three-song Suspens (D683) stays; the intro songs of rounds 2 to 12; their pass over the 135 songs' hooks.
 - **For the night:** the laptop is short of memory and of disk (16 GB; about 10 GB free on 26 Dec). Close everything else.
 - **Never tried:** the three-song Suspens in a room, an iPad, an iPhone's hotspot, the hotspot phone without data, the night's projector and sound system.
 
