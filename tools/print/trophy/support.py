@@ -13,19 +13,23 @@ from lxml import etree
 from trimesh import Scene
 from trimesh.exchange.threemf import export_3MF
 
-from sculpture import BALL_BOTTOM
+from sculpture import BALL_BOTTOM, CENTRE, TILE, R
 
-PAINT_RADIUS = 6.7
+PAINT_RADIUS = 9.5
+TOWER_WIDTH = 18
 PRUSA = "http://schemas.slic3r.org/3mf/2017/06"
 TRIANGLE = f"{{{PRUSA}}}custom_supports"
 
 
 def underside(centres):
+    """The faces of the lowest tiles, leaving the grooves between them free."""
     x, y, z = centres.T
+    height = np.linalg.norm(centres - [0, 0, CENTRE], axis=1) - R
     return (
         (np.hypot(x, y) < PAINT_RADIUS)
         & (z >= BALL_BOTTOM - 0.01)
-        & (z < BALL_BOTTOM + 2.25)
+        & (z < CENTRE)
+        & (height > TILE - 0.3)
     )
 
 
@@ -40,7 +44,9 @@ SETTINGS = {
     "tree_support_branch_angle_organic": "52",
     "tree_support_branch_diameter_organic": "1.5",
     "tree_support_branch_diameter_angle": "2",
-    "tree_support_angle_slow": "32",
+    # Let the branches lean and merge early. At 32 degrees they need twice
+    # the trunks for the same contacts.
+    "tree_support_angle_slow": "45",
     "support_top_z_distance": "0.2",
     "support_interface_top_layers": "2",
     "layer_height": "0.2",
@@ -50,10 +56,28 @@ SETTINGS = {
     "sparse_infill_pattern": "cubic",
     "top_shell_layers": "4",
     "bottom_shell_layers": "3",
+    "ironing_type": "no ironing",
+    # Give the small islands inside the logo time to stick to the bed.
+    "initial_layer_speed": "30",
+    "initial_layer_infill_speed": "45",
 }
 
 
-PARTS = [("Base", "#151515", "top"), ("Trofeu", "#E9AD27", "no ironing")]
+PARTS = [
+    ("Base", "#151515", "Generic PLA"),
+    ("Trofeu", "#E9AD27", "Generic PLA-Silk"),
+]
+
+
+def tower(x, y):
+    """The default position leaves the bed and stops the slicer."""
+    return {
+        "enable_prime_tower": "1",
+        "prime_tower_width": str(TOWER_WIDTH),
+        "wipe_tower_x": [str(x)],
+        "wipe_tower_y": [str(y)],
+        "wipe_tower_rotation_angle": "0",
+    }
 
 
 def project(archive, root, name):
@@ -88,13 +112,11 @@ def project(archive, root, name):
 
     obj = etree.SubElement(config, "object", id=object_id)
     metadata(obj, {"name": name, "extruder": "1", **SETTINGS})
-    for index, (title, _, ironing) in enumerate(PARTS):
+    for index, (title, _, _) in enumerate(PARTS):
         part = etree.SubElement(
             obj, "part", id=objects[index].get("id"), subtype="normal_part"
         )
-        metadata(
-            part, {"name": title, "extruder": str(index + 1), "ironing_type": ironing}
-        )
+        metadata(part, {"name": title, "extruder": str(index + 1)})
     plate = etree.SubElement(config, "plate")
     metadata(plate, {"plater_id": "1", "plater_name": name, "locked": "false"})
     metadata(
@@ -106,8 +128,17 @@ def project(archive, root, name):
         etree.tostring(config, encoding="utf-8", xml_declaration=True),
     )
     printer = "Creality Hi 0.4 nozzle"
-    settings = {
+    process = {
         **SETTINGS,
+        **tower(60, 121),
+        "initial_layer_print_height": "0.2",
+        "brim_type": "no_brim",
+    }
+    settings = {
+        **process,
+        # Creality Print reloads the named presets and keeps only the changes
+        # listed here, in the order process, filaments, printer.
+        "different_settings_to_system": [";".join(process), *[""] * len(PARTS), ""],
         "printer_settings_id": printer,
         "printer_model": "Creality Hi",
         "printer_variant": "0.4",
@@ -115,12 +146,10 @@ def project(archive, root, name):
         "printable_height": "300",
         "printable_area": ["0x0", "260x0", "260x260", "0x260"],
         "print_settings_id": f"0.20mm Standard @{printer}",
-        "initial_layer_print_height": "0.2",
-        "filament_settings_id": [f"Generic PLA @{printer}"] * 2,
+        "filament_settings_id": [f"{name} @{printer}" for *_, name in PARTS],
         "filament_type": ["PLA"] * 2,
         "filament_colour": [colour for _, colour, _ in PARTS],
         "filament_diameter": ["1.75"] * 2,
-        "brim_type": "no_brim",
     }
     archive.writestr("Metadata/project_settings.config", json.dumps(settings))
 

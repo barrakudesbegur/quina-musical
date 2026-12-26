@@ -5,6 +5,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from lxml import etree
 
+from support import tower as tower_settings
+
 MODEL = "3D/3dmodel.model"
 OBJECTS = "Metadata/model_settings.config"
 SETTINGS = "Metadata/project_settings.config"
@@ -25,7 +27,6 @@ FULL = (
     (186.5, 219),
 )
 FOUR = ((80, 80), (180, 80), (80, 180), (180, 180))
-TOWER_WIDTH = 18
 
 
 def layouts(names):
@@ -55,13 +56,7 @@ def write_plate(prints, target, names, positions, tower):
             for path in ("[Content_Types].xml", "_rels/.rels"):
                 out.writestr(path, first.read(path))
             settings = json.loads(first.read(SETTINGS))
-            settings.update(
-                enable_prime_tower="1",
-                prime_tower_width=str(TOWER_WIDTH),
-                wipe_tower_x=[str(tower[0])],
-                wipe_tower_y=[str(tower[1])],
-                wipe_tower_rotation_angle="0",
-            )
+            settings.update(tower_settings(*tower))
             out.writestr(SETTINGS, json.dumps(settings))
             template = etree.fromstring(first.read(MODEL))
             build = template.find("{*}build")
