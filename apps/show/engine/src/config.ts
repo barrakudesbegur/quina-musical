@@ -519,7 +519,8 @@ export const TRIO = Object.freeze({
   farTempo: 0.15,
   /** A song whose half bars at its hook differ by more than this can't be cut on its beat. */
   steady: 0.08,
-  /** The song playing stops on its first beat this long after the press, and rings on: an echo of half its beat. */
+  /** The song playing stops on its first beat this long after the press, and rings on: an echo of half its beat. The last
+   * record of the race rings on the same way. */
   stopAfterSec: 0.12,
   ring: { feedback: 0.45, level: 0.8, send: 0.7, beats: 3 } as const,
   /** A first look at a song lasts as many beats (a power of two) as fit in this. */
@@ -530,13 +531,30 @@ export const TRIO = Object.freeze({
   perLap: 0.015,
   top: 1.1,
   raceRoom: 0.03,
-  /** The race's looks in beats, and a slower song's (its beat longer than `slowBeatSec`). */
-  race: [2, 2, 2, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1] as const,
-  slowRace: [1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1] as const,
+  /** The race's looks in beats, and a slower song's (its beat longer than `slowBeatSec`). Never under a beat: shorter ones
+   * are syllables, and sound chopped. */
+  race: [2, 2, 2, 2, 2, 1, 1] as const,
+  slowRace: [2, 2, 2, 1, 1] as const,
   slowBeatSec: 0.42,
-  /** Nothing plays for about this long (whole beats) before the landing. */
-  breathSec: 1.3,
-  /** A cut's fade, and the last one's into the silence. */
+  /** A record gives way to the next over this share of its look, up to so many beats: half of it before the beat the window
+   * arrives on, half after. The first one comes in over the song that stops, until `firstBeats` after its beat. */
+  over: { share: 0.5, beats: 2 } as const,
+  firstBeats: 0.5,
+  /** A singer's way in is heard whole: its record comes in this long before it. */
+  wayInFadeSec: 0.1,
+  /** No record plays for about this long (whole beats, at least one) before the landing: only the landing song's drums,
+   * under the last record's ring. */
+  breathSec: 0.75,
+  /** At least this much of it before the song's singer, when they come in before the hook. */
+  breathAloneSec: 0.3,
+  /** Those drums against its level. `own`: the ones before its hook; `lent`: a bar of its groove instead, soft, as a beat
+   * that goes on takes the surprise away. */
+  breathFloor: { own: 1.3, lent: 0.32 } as const,
+  /** The ring's level as the song lands, which cuts it. */
+  breathRing: 0.4,
+  /** Its own drums before its hook are used when no beat of them is this much quieter than its groove's bar (dB). */
+  breathDrumsDb: -12,
+  /** A cut's fade, and the last record's into the breath. */
   cutSec: 0.004,
   lastCutSec: 0.07,
   /** A song is brought as loud as the middle one of the three, by this at most (dB). */

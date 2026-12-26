@@ -1,6 +1,6 @@
 // A Trio (D683) as the whole engine plays it (support/engine-offline.ts): its songs are ready by themselves while a song
-// plays, sound never drops from the press to the silence, the silence is silent, the song lands on its hook, and a cancel
-// brings back the song that stopped.
+// plays, sound never drops from the press to the landing, the breath before it included (D686), the song lands on its hook,
+// and a cancel brings back the song that stopped.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SKIP_WITHOUT_NIGHT } from '../support/node-audio.ts';
@@ -41,7 +41,7 @@ async function suspense(hold: number, out: (run: EngineRun) => void, seconds: nu
   return { x: channels[0], run, press };
 }
 
-test('held and let go: three songs heard with no hole, a silence, and the next song on its hook', { skip: SKIP_WITHOUT_NIGHT }, async () => {
+test('held and let go: three songs heard with no hole, a breath that is never dead air, and the next song on its hook', { skip: SKIP_WITHOUT_NIGHT }, async () => {
   const { x, run, press } = await suspense(6, (r) => r.send('suspense', { on: false }), 42);
   const opened = run.effects.flatMap(({ effect: e }) => (e.type === 'startSuspense' ? [e.open] : []))[0];
   assert.ok(opened.trio, 'its songs were ready by themselves');
@@ -51,7 +51,12 @@ test('held and let go: three songs heard with no hole, a silence, and the next s
   const before = db(x, press - 4, press);
   // Half a second at a time: a record may have a rest of its own.
   for (let t = press; t < gap - 0.5; t += 0.25) assert.ok(db(x, t, t + 0.5) > before - 12, `${(t - press).toFixed(2)} s after the press: ${db(x, t, t + 0.5).toFixed(1)} dB against ${before.toFixed(1)}`);
-  assert.ok(db(x, gap + 0.45, plan.b.startCtx - 0.02) < -60, 'a breath of nothing');
+  // The breath: quieter than the race, so the song lands as a surprise, and never dead air (it was 1.3 s at -100 dB: "it
+  // feels broken", D686).
+  const race = db(x, gap - 3, gap);
+  assert.ok(plan.T - gap < 1.05, `${(plan.T - gap).toFixed(2)} s`);
+  assert.ok(db(x, gap, plan.T) < race - 1, `${db(x, gap, plan.T).toFixed(1)} dB against ${race.toFixed(1)}`);
+  for (let t = gap; t < plan.T - 0.15; t += 0.02) assert.ok(db(x, t, t + 0.15) > race - 32, `${(t - gap).toFixed(2)} s into the breath: ${(db(x, t, t + 0.15) - race).toFixed(1)} dB`);
   assert.ok(db(x, plan.T, plan.T + 2) > before - 3, 'it lands at least as loud as the song before');
   assert.equal(run.show.position, 1);
   assert.equal(run.core.graph.looks, null, 'nothing of it is left behind');

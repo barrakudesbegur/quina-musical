@@ -1,12 +1,12 @@
 // The Trio's picture (apps/stage/model/trio.ts, D683), at the times of the engine's own looks: the window on the song that
-// is heard at every moment, nothing moving in the silence, only the song that lands left once it has, and the drum closed
+// is heard at every moment, nothing moving in the breath before the landing, only the song that lands left once it has, and the drum closed
 // round it; and the same picture from a `drum` snapshot that went through JSON.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { DrumSnapshot } from '@quina/protocol';
 import { DrumMotion, type Trio } from '../../../../../packages/rules/drum-motion.ts';
 import { TRIO_LOOK, trioLeaving, trioPose } from '../../../../stage/model/trio.ts';
-import { holdLooks, raceLooks, type Place } from '../../../engine/src/plan/trio.ts';
+import { breathBeats, holdLooks, raceLooks, type Place } from '../../../engine/src/plan/trio.ts';
 
 const songIds: Trio['songIds'] = [59, 26, 98];
 /** Within half a board px (or `within`). */
@@ -17,7 +17,7 @@ function trio(lands: Place, bpm = 128): { held: Trio; let_: Trio; winner: number
   const race = raceLooks(bpm, lands, heard.at(-1)!.end, heard.at(-1)!);
   const jumps = (list: typeof looks) => list.map((l) => ({ to: l.who, at: l.at }));
   const endAt = race.at(-1)!.end;
-  return { held: { songIds, openAt: 100, jumps: jumps(looks), endAt: null, landAt: null }, let_: { songIds, openAt: 100, jumps: jumps([...heard, ...race]), endAt, landAt: endAt + 1.3 }, winner: songIds[lands] };
+  return { held: { songIds, openAt: 100, jumps: jumps(looks), endAt: null, landAt: null }, let_: { songIds, openAt: 100, jumps: jumps([...heard, ...race]), endAt, landAt: endAt + (breathBeats(bpm, 0) * 60) / bpm }, winner: songIds[lands] };
 }
 
 describe('a Suspense between three songs', () => {
@@ -35,12 +35,15 @@ describe('a Suspense between three songs', () => {
     }
   });
 
-  it('nothing moves in the silence, and nothing says which one it will be until just before it lands', () => {
-    const { let_, winner } = trio(2);
-    const early = trioPose(let_, winner, let_.endAt! + 0.3)!;
-    const late = trioPose(let_, winner, let_.landAt! - 0.25)!;
-    assert.deepEqual(late, early);
-    assert.equal(new Set(early.covers.map((c) => c.shade)).size, 1);
+  it('nothing moves in the breath, and nothing says which one it will be until just before it lands, at any tempo', () => {
+    for (const bpm of [84, 100, 119, 120, 128, 171]) {
+      const { let_, winner } = trio(2, bpm);
+      const early = trioPose(let_, winner, let_.endAt! + TRIO_LOOK.hushSec)!;
+      const late = trioPose(let_, winner, let_.landAt! - TRIO_LOOK.jumpSec[1] - 0.01)!;
+      assert.ok(let_.landAt! - let_.endAt! > TRIO_LOOK.hushSec + TRIO_LOOK.jumpSec[1] + 0.1, 'the lights are down before the window goes');
+      assert.deepEqual(late, early);
+      assert.equal(new Set(early.covers.map((c) => c.shade)).size, 1);
+    }
   });
 
   it('the song that lands goes to the middle, the others fall out of the band, and the drum closes', () => {

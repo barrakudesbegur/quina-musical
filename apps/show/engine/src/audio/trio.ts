@@ -4,8 +4,9 @@
 import { checkAnalysis, stemWindowFor, type Analysis, type Hook } from '../analysis.ts';
 import { bufferFrames } from '../frames.ts';
 import { pickHook } from '../plan/hooks.ts';
+import { equalPowerCurves } from '../plan/checksong.ts';
 import { trimDbFor } from '../plan/planner.ts';
-import { HookBeats, hookBpm, isSteady, type TrioSong } from '../plan/trio.ts';
+import { breathBeats, HookBeats, hookBpm, isSteady, type TrioSong } from '../plan/trio.ts';
 import type { FloorEvent, LookEvent } from '../plan/events.ts';
 import type { Lines } from '../plan/lines.ts';
 import { TRIO } from '../config.ts';
@@ -113,34 +114,47 @@ export class TrioStore {
   }
 
   /** A look: the record less its own drums, so every record dances to the same ones. */
-  playLook(bus: LooksBus, { songId, at, end, offset, rate, gain, fadeSec }: LookEvent): void {
+  playLook(bus: LooksBus, { songId, at, end, offset, rate, gain, inSec, outSec }: LookEvent): void {
     const audio = this.audio(songId);
     if (!audio) return;
     const { mix, drums, scale } = audio;
-    this.play(bus.records, mix, { at, end, offset, rate, gain, fadeSec });
-    this.play(bus.records, drums, { at, end, offset, rate, gain: -gain * scale, fadeSec });
+    const level = this.fader(bus.records, at, end, gain, inSec, outSec);
+    if (!level) return;
+    this.play(level, mix, at, end, offset, rate);
+    const less = this.ctx.createGain();
+    less.gain.value = -scale;
+    less.connect(level);
+    this.play(less, drums, at, end, offset, rate);
   }
 
   /** A piece of the floor. */
   playFloor(bus: LooksBus, { songId, at, end, offset, rate }: FloorEvent): void {
     const audio = this.audio(songId);
-    if (audio) this.play(bus.floor, audio.drums, { at, end, offset, rate, gain: audio.scale, fadeSec: TRIO.cutSec });
+    const level = audio && this.fader(bus.floor, at, end, audio.scale, TRIO.cutSec, TRIO.cutSec);
+    if (level) this.play(level, audio.drums, at, end, offset, rate);
   }
 
-  private play(out: AudioNode, { buffer, fromSec }: Piece, { at, end, offset, rate, gain, fadeSec }: { at: number; end: number; offset: number; rate: number; gain: number; fadeSec: number }): void {
-    const { ctx } = this;
-    const start = Math.max(at, ctx.currentTime);
-    if (end - start < 2 * TRIO.cutSec) return;
-    const source = ctx.createBufferSource();
+  /** A gain that comes up to `gain` and goes again between `at` and `end`, with equal power. Null when there is no time for it. */
+  private fader(out: AudioNode, at: number, end: number, gain: number, inSec: number, outSec: number): GainNode | null {
+    const start = Math.max(at, this.ctx.currentTime);
+    const up = Math.max(TRIO.cutSec, at + inSec - start);
+    const down = Math.min(outSec, end - start - up - 0.001);
+    if (down <= 0) return null;
+    const level = this.ctx.createGain();
+    const curves = equalPowerCurves(gain, 32);
+    level.gain.value = 0;
+    level.gain.setValueCurveAtTime(curves.in, start, up);
+    level.gain.setValueCurveAtTime(curves.out, end - down, down);
+    level.connect(out);
+    return level;
+  }
+
+  private play(out: AudioNode, { buffer, fromSec }: Piece, at: number, end: number, offset: number, rate: number): void {
+    const start = Math.max(at, this.ctx.currentTime);
+    const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = rate;
-    const level = ctx.createGain();
-    const fade = Math.min(fadeSec, end - start - TRIO.cutSec);
-    level.gain.setValueAtTime(0, start);
-    level.gain.linearRampToValueAtTime(gain, start + TRIO.cutSec);
-    level.gain.setValueAtTime(gain, end - fade);
-    level.gain.linearRampToValueAtTime(0, end);
-    source.connect(level).connect(out);
+    source.connect(out);
     source.start(start, Math.max(0, offset - fromSec + (start - at) * rate));
     source.stop(end + 0.01);
   }
@@ -193,10 +207,24 @@ function measured(analysis: Analysis, hook: Hook, mix: Piece, drums: Piece, scal
   const near = before > 0.03 && before < (TRIO.pickupBeats * 60) / analysis.tempo.bpm;
   const way = near ? before + 0.04 : 0;
   const heard = way > 0 && energyDb(mix, from - way, from, steps) > energyDb(mix, from, to, steps) + TRIO.pickupFloorDb;
+  const pickupSec = heard ? way : 0;
+  const bpm = hookBpm(analysis, hook);
+  const bar = analysis.tempo.beatsPerBar;
+  const groove = lands ? fullestBar(beats, bar, drums) : 0;
   return {
-    song: { songId: analysis.songId, analysis, hook, bpm: hookBpm(analysis, hook), heardDb, pickupSec: heard ? way : 0, lines, groove: lands ? fullestBar(beats, analysis.tempo.beatsPerBar, drums) : 0 },
+    song: { songId: analysis.songId, analysis, hook, bpm, heardDb, pickupSec, lines, groove, breath: lands ? breathStart(beats, breathBeats(bpm, pickupSec), groove, bar, drums) : 0 },
     mix, drums, scale,
   };
+}
+
+/** The beat where the `n` beats of drums that lead into the landing start: the song's own before its hook, or, when they are
+ * quiet or uneven there, the last ones of its groove's bar. */
+function breathStart(beats: HookBeats, n: number, groove: number, bar: number, drums: Piece): number {
+  const full = energyDb(drums, beats.at(groove), beats.at(groove + bar), flat);
+  const beat = (beats.at(groove + bar) - beats.at(groove)) / bar;
+  const own = Array.from({ length: n }, (_, k) => [beats.at(k - n), beats.at(k - n + 1)] as const);
+  const plays = own.every(([x, y]) => x >= drums.fromSec && Math.abs(y - x - beat) < 2 * TRIO.steady * beat && energyDb(drums, x, y, flat) > full + TRIO.breathDrumsDb);
+  return plays ? -n : groove + bar - n;
 }
 
 /** The beat where the hook's fullest bar of drums starts, of the ones decoded. */

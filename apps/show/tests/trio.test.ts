@@ -1,11 +1,11 @@
-// The Trio (D683): a Suspense between three songs. The planner's looks, race, breath and landing for every song of the
+// The Trio (D683): a Suspense between three songs. The planner's looks, race, breath (never a hole, D686) and landing for every song of the
 // repertoire; the machine's press, hold, release and every way out of it (a cancel, Parlem, Aguanta, Enrere, Panic, the
 // auto-release), with the song that stopped back on its own clock; and the fallback to the build when a song isn't ready.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dataTest } from './support/data.ts';
 import { analyses, forceNewRound, setup, songs, type SetupOptions } from './support/harness.ts';
-import { drawDecoys, holdLooks, hookBpm, isSteady, lookEvents, openTrio, raceLooks, releaseTrio, soundsAt, tempoGap, type Place, type TrioSong } from '../engine/src/plan/trio.ts';
+import { breathBeats, drawDecoys, holdLooks, hookBpm, isSteady, lookEvents, openTrio, raceLooks, releaseTrio, soundsAt, tempoGap, type Place, type TrioSong } from '../engine/src/plan/trio.ts';
 import { PHASES } from '../engine/src/plan/phases.ts';
 import { pickHook } from '../engine/src/plan/hooks.ts';
 import { eventEnd, eventStart, type PlanEvent } from '../engine/src/plan/events.ts';
@@ -17,7 +17,12 @@ import type { Effect } from '../engine/src/show/show.ts';
 const trioSong = (id: number, hook?: Hook | null): TrioSong | null => {
   const analysis = analyses.get(id);
   const own = analysis && (hook ?? pickHook(analysis, { bestHookOnly: true }));
-  return analysis && own && isSteady(analysis, own) ? { songId: id, analysis, hook: own, bpm: hookBpm(analysis, own), heardDb: -14 - (id % 7), pickupSec: id % 3 ? 0 : 0.3, lines: [[own.downbeatSec - 0.1, own.downbeatSec + 3]], groove: 4 } : null;
+  if (!analysis || !own || !isSteady(analysis, own)) return null;
+  const bpm = hookBpm(analysis, own);
+  // A third have a singer who comes in before the hook, up to the longest way in there is (TRIO.pickupBeats).
+  const pickupSec = id % 3 ? 0 : ((0.3 + (id % 11) / 10) * 60) / bpm;
+  const beats = breathBeats(bpm, pickupSec);
+  return { songId: id, analysis, hook: own, bpm, heardDb: -14 - (id % 7), pickupSec, lines: [[own.downbeatSec - 0.1, own.downbeatSec + 3]], groove: 4, breath: id % 2 ? -beats : 8 - beats };
 };
 const looksOf = (events: readonly PlanEvent[]) => events.flatMap((e) => (e.kind === 'look' ? [e] : []));
 /** The songs with their tempos, as the engine gets them from the index. */
@@ -41,7 +46,10 @@ test('the looks go round the three as drawn, shorter after the first round, fast
       const race = raceLooks(bpm, lands, last.end, last);
       assert.notEqual(race[0].who, last.who, 'the race never starts on the song playing');
       assert.notEqual(race.at(-1)!.who, lands, 'nor ends on the one that lands');
-      race.forEach((l, i) => i && assert.notEqual(l.who, race[i - 1].who));
+      race.forEach((l, i) => {
+        if (i) assert.notEqual(l.who, race[i - 1].who);
+        assert.ok(l.beats >= 1 && (!i || (l.beats <= race[i - 1].beats && l.end - l.at < race[i - 1].end - race[i - 1].at)), 'ever shorter, never a syllable (D687)');
+      });
       assert.ok(Math.abs(race.at(-1)!.bpm - bpm * TRIO.top) < 1e-9);
     }
   }
@@ -84,11 +92,29 @@ dataTest('every song of the repertoire has two to stand beside it while a round 
       if (!held && trio.looks[0].at - now < SUSPENSE.scheduleAheadSec) continue;
       const releaseAt = held ? soundsAt(trio, held)! - 0.33 : now + 0.05;
       const plan = releaseTrio({ open, trio, releaseAt, firstFree: held, id: 'x' }).plan;
-      const heard = trio.looks.slice(0, held).flatMap((l, i) => lookEvents(trio, l, trio.looks[i + 1]));
+      const heard = trio.looks.slice(0, held).flatMap((l, i) => lookEvents(trio, l, trio.looks[i - 1]));
       const all = looksOf([...heard, ...plan.events]).sort((a, b) => a.at - b.at);
       for (const e of all) {
         assert.ok(e.end > e.at && e.offset >= 0 && e.rate > 0.75 && e.rate < 1.35, `look ${JSON.stringify(e)}`);
         assert.ok(e.end <= plan.trio!.gapAt + 1e-9, 'nothing after the race');
+        assert.ok(e.inSec > 0 && e.outSec > 0 && e.inSec + e.outSec <= e.end - e.at + 1e-9, 'it is up before it goes');
+        // A song beside the next one is decoded only this far round its hook.
+        const own = three.find((s) => s.songId === e.songId)!.hook.downbeatSec;
+        assert.ok(e.offset >= Math.max(0, own - TRIO.leadSec) - 1e-9 && e.offset + (e.end - e.at) * e.rate <= own + TRIO.tailSec, `heard past what is decoded: ${JSON.stringify(e)}`);
+      }
+      // Every record comes in under the one before and takes over from it round its beat (D687): never a cut, never a dip.
+      const power = (e: (typeof all)[number], t: number) => {
+        if (t <= e.at || t >= e.end) return 0;
+        return Math.sin((Math.PI / 2) * Math.min(1, (t - e.at) / e.inSec, (e.end - t) / e.outSec)) ** 2;
+      };
+      for (const [i, e] of all.entries()) {
+        if (!i) continue;
+        const over = all[i - 1].end - e.at;
+        assert.ok(over > 0.1, `an overlap of ${over.toFixed(3)} s`);
+        for (let t = e.at; t < all[i - 1].end; t += 0.01) {
+          const sum = all.reduce((n, x) => n + power(x, t), 0);
+          assert.ok(sum > 0.8 && sum < 2.05, `${sum.toFixed(2)} of a record's power, ${(t - e.at).toFixed(2)} s into the overlap`);
+        }
       }
       // Something plays all along, from the stop to the breath.
       let until = open.loopStart;
@@ -97,12 +123,22 @@ dataTest('every song of the repertoire has two to stand beside it while a round 
         until = Math.max(until, e.end);
       }
       assert.ok(Math.abs(until - plan.trio!.gapAt) < 1e-6);
-      assert.ok(plan.T - plan.trio!.gapAt > 0.9 && plan.T - plan.trio!.gapAt < 1.8, 'a breath');
+      // The breath is short, and its drums play from the last look to where the song comes in (D686).
+      const { gapAt } = plan.trio!;
+      assert.ok(plan.T - gapAt > 0.45 && plan.T - gapAt < (landing.pickupSec ? 1.9 : 1.05), `a breath of ${plan.T - gapAt}`);
+      const alone = plan.b.startCtx - gapAt;
+      assert.ok(alone >= TRIO.breathAloneSec - TRIO.cutSec - 1e-9 && alone < 1.05, `${alone} s before anything of the song that lands`);
+      const breath = plan.events.flatMap((e) => (e.kind === 'floor' && e.at >= gapAt - 1e-9 ? [e] : []));
+      assert.equal(breath.length, 1);
+      assert.ok(Math.abs(breath[0].at - gapAt) < 1e-9 && breath[0].end >= plan.b.startCtx, 'no hole before it lands');
+      // The echo is shared: as every other move finds it, soon after the landing.
+      const echo = plan.events.flatMap((e) => (e.kind === 'set' && e.target === 'echo.return' ? [e] : [])).at(-1)!;
+      assert.ok(echo.value === 1 && echo.at > plan.T && echo.at < plan.T + 0.5);
       assert.ok(plan.b.startCtx > plan.trio!.gapAt && plan.b.startCtx <= plan.T);
       assert.ok(Math.abs(plan.b.offset + (plan.T - plan.b.startCtx) - plan.hook.downbeatSec) < 1e-9, 'its hook on T');
       for (const e of plan.events) {
         assert.ok(eventStart(e) >= releaseAt - 1e-9, 'nothing scheduled in the past');
-        if (e.kind === 'floor') assert.ok(e.rate > 0.8 && e.rate < 1.25 && eventEnd(e) <= plan.trio!.gapAt + 1e-9);
+        if (e.kind === 'floor') assert.ok(e.rate > 0.8 && e.rate < 1.25 && eventEnd(e) <= plan.T + 1e-9);
       }
     }
   }

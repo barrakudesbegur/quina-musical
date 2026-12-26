@@ -3,7 +3,7 @@
 // B = the incoming deck.
 //
 // Targets: A|B . gain hpf lpf echoSend reverbSend rate · echo.time echo.feedback echo.hpf echo.return ·
-//          reverb.return reverb.hpf · bus.hpf · looks.hpf looks.floor (a Trio's)
+//          reverb.return reverb.hpf · bus.hpf · looks.hpf looks.floor looks.ring (a Trio's)
 import type { RateRamp } from './rate.ts';
 
 export type { RateRamp } from './rate.ts';
@@ -12,7 +12,7 @@ export type { RateRamp } from './rate.ts';
 export type ParamTarget =
   | `${'A' | 'B'}.${'gain' | 'hpf' | 'lpf' | 'echoSend' | 'reverbSend' | 'rate'}` | 'B.trim'
   | 'echo.time' | 'echo.feedback' | 'echo.hpf' | 'echo.return' | 'reverb.return' | 'reverb.hpf' | 'bus.hpf'
-  | 'looks.hpf' | 'looks.floor';
+  | 'looks.hpf' | 'looks.floor' | 'looks.ring';
 
 /** Parameters of each synth voice, as audio/synth/fx.ts reads them. Times are AudioContext seconds. */
 export interface SynthParams {
@@ -265,7 +265,7 @@ export interface DecoyEvent {
 
 /**
  * A look at one of a Trio's three songs (plan/trio.ts): its record without its own drums, from `offset` (song seconds)
- * at `rate`, between `at` and `end`, at `gain`; it fades out over `fadeSec`.
+ * at `rate`, between `at` and `end`, at `gain`, fading in over `inSec` and out over `outSec` with equal power.
  */
 export interface LookEvent {
   kind: 'look';
@@ -275,7 +275,8 @@ export interface LookEvent {
   offset: number;
   rate: number;
   gain: number;
-  fadeSec: number;
+  inSec: number;
+  outSec: number;
 }
 
 /** The floor under a Trio's looks: a piece of the landing song's drums, at the level of `looks.floor`. */

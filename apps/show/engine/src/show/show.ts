@@ -2776,7 +2776,7 @@ export class Show {
     if (open.trio) {
       const { trio } = open;
       for (let at = soundsAt(trio, s.nextBar); at != null && at - SUSPENSE.scheduleAheadSec <= now; at = soundsAt(trio, s.nextBar)) {
-        this.out.push({ type: 'suspenseBar', bar: s.nextBar, events: lookEvents(trio, trio.looks[s.nextBar], trio.looks[s.nextBar + 1]) });
+        this.out.push({ type: 'suspenseBar', bar: s.nextBar, events: lookEvents(trio, trio.looks[s.nextBar], trio.looks[s.nextBar - 1]) });
         s.nextBar++;
       }
       return;
@@ -6275,7 +6275,7 @@ export class Show {
     /** The outgoing song still plays as it did: its exit move (which bends its time) hasn't started. */
     const aPlays = (songId: number | null | undefined, exitStart: number | null | undefined) => cur != null && cur.songId === songId && exitStart != null && now < exitStart;
     const t = this.transition;
-    // A Trio's race speeds up under a clock of its own: the landing song's beat waits for the silence.
+    // A Trio's race speeds up under a clock of its own: the landing song's beat waits for the breath before it.
     if (t?.plan.trio && now < t.plan.trio.gapAt) return null;
     if (t && !aPlays(t.fromSongId, t.aExitStart)) {
       const { startCtx, offset, rate } = t.plan.b;

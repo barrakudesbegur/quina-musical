@@ -1,6 +1,6 @@
 // A Suspense's three songs on the projector (D683, ANIMATIONS.md `trio`): the drum opens into three covers side by side,
 // the gold window jumps from one to another as each one's record is heard, the one it is on lit and the others in the dark.
-// Nothing moves in the silence before the landing; then the window is on the song that lands, the other two drop out of the
+// Nothing moves in the breath before the landing; then the window is on the song that lands, the other two drop out of the
 // band, that one slides to the middle and the drum closes round it. Pure: where everything is at a time; the drum's view
 // (render/drum.ts) draws it. Sizes are the board's px, as the drum's (render/drum.css `--drum-unit`).
 import type { Trio } from '../../../packages/rules/drum-motion.ts';
@@ -19,7 +19,7 @@ export const TRIO_LOOK = Object.freeze({
   /** The cover the window arrives on jumps out by this, and is back this long after. */
   knock: 0.05,
   knockSec: 0.16,
-  /** The lights go down in this long as the silence starts. */
+  /** The lights go down in this long as the breath starts. */
   hushSec: 0.12,
   /** After the landing: the other two fall, the song slides to the middle, and then the drum closes round it. */
   fallSec: 0.45,
