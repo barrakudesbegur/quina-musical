@@ -43,5 +43,8 @@
       "placed": true,
       "what": "Chiming guitar-like melody and distant wordless vocals without drums"
     }
-  }
+  },
+  "disableHooks": [
+    "57-secondary-0"
+  ]
 }

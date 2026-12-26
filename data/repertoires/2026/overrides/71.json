@@ -47,5 +47,8 @@
       "placed": true,
       "what": "Beat drops out for a delicate orchestral bridge"
     }
-  }
+  },
+  "disableHooks": [
+    "71-secondary-0"
+  ]
 }

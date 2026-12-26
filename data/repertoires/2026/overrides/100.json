@@ -43,5 +43,8 @@
       "placed": true,
       "what": "Isolated bright orchestral chord stabs before the dance beat"
     }
-  }
+  },
+  "disableHooks": [
+    "100-secondary-0"
+  ]
 }

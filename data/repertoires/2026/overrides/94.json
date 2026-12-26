@@ -37,5 +37,8 @@
       "placed": true,
       "what": "Dark pulsing electronic breakdown with the disco melody gone"
     }
-  }
+  },
+  "disableHooks": [
+    "94-secondary-0"
+  ]
 }

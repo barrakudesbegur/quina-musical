@@ -1008,6 +1008,8 @@ export const HOOK_PLAN = Object.freeze({
     likeItsLast: 3,
     /** Each point short of known by everyone. */
     unknown: 0.9,
+    /** A breather: worth it now and then, but the ear likes its landings least (6 of 10, a full hook's 7). */
+    breather: 5,
     /** Next to a song landing on the same kind. */
     twoChoruses: 3, twoAlike: 4,
     /** More than hearing a moment again: never, while either song has another way. */

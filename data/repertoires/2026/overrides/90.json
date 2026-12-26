@@ -37,5 +37,8 @@
       "placed": true,
       "what": "Quick conversational verse instead of the explosive chorus"
     }
-  }
+  },
+  "disableHooks": [
+    "90-secondary-0"
+  ]
 }

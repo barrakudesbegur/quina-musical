@@ -43,5 +43,8 @@
       "placed": true,
       "what": "Atmospheric electronic opening with wordless vocal runs"
     }
-  }
+  },
+  "disableHooks": [
+    "115-secondary-0"
+  ]
 }

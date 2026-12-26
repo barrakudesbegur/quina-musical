@@ -131,7 +131,7 @@ The page watches its audio clock (D284): if the context is running but its clock
 
 - **Phases escalate the spectacle; they don't add or remove it.** Early: short 1–2 bar builds and quick moves. Mid: 2-bar builds, a ½-beat gap, and sometimes a Tease. Late: 2–4 bar builds with the low-pass Tease and a 1-beat gap, snare up to +7 semitones. Final: R10 power-down, a long D8, the braker, the mashup, the pump or the spiral. Rotation: the previous recipe is penalised, the same family is never used three times in a row, two theatrical moves never run back to back, and the build's exit move rotates.
 - **Stem Teases.**
-  - `tools/prep/stems.py` runs Demucs `htdemucs` on MPS, about 20 s per song. It writes drums, bass and vocals at half scale (no clipping), in windows around the hooks and the intro (`data/cache/<id>/stems/`, with metadata in `data/out/stems/<id>.json`), sample-aligned with `mix.flac`.
+  - `tools/prep/stems.py` runs Demucs `htdemucs` on MPS, about 20 s per song. It writes drums, bass and vocals at half scale (no clipping), in windows around the hooks and the intro (32 s before to 48 s after a best hook; 14.5 s before to 22 s after an alternate or a reserve, D689, in files of its own) (`data/cache/<id>/stems/`, with metadata in `data/out/stems/<id>.json`), sample-aligned with `mix.flac`.
   - When the next song has stems around the chosen hook, and they are audible in the bars before it, the build Teases with **B's own drums, then its bass for the last bar**, at B's tempo and phase-locked to the hook. The full song bursts in on the pickup.
   - Without stems, the low-passed Tease remains. All 77 songs have stems.
 - **Blend preparation.**

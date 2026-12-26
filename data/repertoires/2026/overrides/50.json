@@ -43,5 +43,8 @@
       "placed": true,
       "what": "Bare pulsing synth riff building in layers"
     }
-  }
+  },
+  "disableHooks": [
+    "50-secondary-0"
+  ]
 }

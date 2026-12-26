@@ -47,5 +47,8 @@
       "placed": true,
       "what": "Soaring bridge with sweeping strings and answering voices"
     }
-  }
+  },
+  "disableHooks": [
+    "3-secondary-0"
+  ]
 }

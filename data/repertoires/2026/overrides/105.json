@@ -47,5 +47,8 @@
       "placed": true,
       "what": "Sparse, syncopated opening verse with a bouncy bass line"
     }
-  }
+  },
+  "disableHooks": [
+    "105-secondary-0"
+  ]
 }

@@ -47,5 +47,8 @@
       "placed": true,
       "what": "Dramatic isolated synth stabs and echoing shout"
     }
-  }
+  },
+  "disableHooks": [
+    "113-secondary-1"
+  ]
 }
