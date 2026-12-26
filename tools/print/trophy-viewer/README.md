@@ -24,6 +24,16 @@ phone on the same trusted Wi-Fi, pass a specific LAN address, port and path
 as additional preview arguments. Only the requested page is served.
 Stop the process after the review.
 
+## Update the hosted copy
+
+Put the new `index.html` and `trofeus.jpg` alone in one folder and deploy it
+with the Barrakudes Cloudflare account. `render.py` makes the picture. Resize it
+to 1200 × 630.
+
+```sh
+npx wrangler deploy --name quina-musical-trofeus --assets /path/to/folder --compatibility-date 2026-11-09
+```
+
 ## Interaction
 
 Drag or move one finger to orbit. Release to coast into a slow spin
