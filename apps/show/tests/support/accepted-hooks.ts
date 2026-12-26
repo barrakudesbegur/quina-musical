@@ -16,12 +16,14 @@ export function withAcceptedHooks(analysis: Analysis): { analysis: Analysis; hoo
   moments ??= read<Record<string, Note[]>>('moments.json');
   const { autoHooks = {} } = read<{ autoHooks?: Record<string, { tag: string; downbeatSec: number }> }>(`overrides/${analysis.songId}.json`);
   const notes = moments[analysis.songId] ?? [];
-  const best = analysis.hooks.find((h) => h.valid)!;
+  const best = analysis.hooks.find((h) => h.valid && h.tag === 'best')!;
   const counts: Record<string, number> = {};
   const near = (sec: number) => analysis.downbeats.reduce((b, d, k) => (Math.abs(d - sec) < Math.abs(analysis.downbeats[b] - sec) ? k : b), 0);
   const placed = Object.values(autoHooks).sort((a, b) => a.downbeatSec - b.downbeatSec).map((h) => {
     counts[h.tag] = (counts[h.tag] ?? -1) + 1;
-    const hook: Hook = {
+    // As the prep has it, with its own trim; made up only where the prepared data is from before the hooks were accepted.
+    const own = analysis.hooks.find((x) => x.valid && x.tag === h.tag && Math.abs(x.downbeatSec - h.downbeatSec) < 0.01);
+    const hook: Hook = own ?? {
       id: `${analysis.songId}-${h.tag}-${counts[h.tag]}`, tag: h.tag, valid: true, downbeatSec: h.downbeatSec, downbeatIndex: near(h.downbeatSec), pickupSec: 0,
       gainToTargetDb: best.gainToTargetDb, barSecLocal: analysis.tempo.barSecMedian,
     };

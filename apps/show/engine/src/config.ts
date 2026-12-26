@@ -989,8 +989,9 @@ export const PLANNER = Object.freeze({
  * chose from: about 150 reserves land in a night, and 3 of 10 times a song comes back the room hears a moment again.
  */
 export const HOOK_PLAN = Object.freeze({
-  /** At least this much of the song left after a hook, as pickHook's most. */
-  minTailSec: 12,
+  /** At least this much of the song left to hear after a hook: the longest slot a returning song gets (17.5 s), with its
+   * exit. Less, and the automatic Next comes early. */
+  minTailSec: 20,
   /** An anthem: the room knows it at once, at full energy. A breather is no louder than `breatherEnergy`; a twist, the rest. */
   anthem: Object.freeze({ known: 8, energy: 4 }),
   breatherEnergy: 2,

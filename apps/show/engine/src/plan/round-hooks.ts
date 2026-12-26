@@ -57,11 +57,12 @@ const rank = (h: { tag: string }) => (LANDING_TAGS.indexOf(h.tag) + LANDING_TAGS
 /** A hook nobody listened to (placed or moved by hand): a moment of its own, as its slot promises. */
 const unheard = (tag: string) => (tag === BEST_TAG ? HOOK_PLAN.unheard.best : tag === ALTERNATE_TAG ? HOOK_PLAN.unheard.alternate : HOOK_PLAN.unheard.reserve);
 
-/** An index song's hooks a landing may use: valid, and with `minTailSec` of the song left (as hooks.ts pickHook); the
- * best first, then the alternates and the reserves, each in song order. */
-export function plannedHooks(song: Pick<IndexSong, 'hooks' | 'durationSec'>, minTailSec: number = HOOK_PLAN.minTailSec): PlannedHook[] {
+/** An index song's hooks a landing may use: valid, and with `minTailSec` of the song left to hear (its best with less, as
+ * a first play lands on it anyway); the best first, then the alternates and the reserves, each in song order. */
+export function plannedHooks(song: Pick<IndexSong, 'hooks' | 'durationSec' | 'audibleEndSec'>, minTailSec: number = HOOK_PLAN.minTailSec): PlannedHook[] {
+  const end = song.audibleEndSec ?? song.durationSec ?? Infinity;
   const usable = (tail: number) => song.hooks.filter((h): h is IndexHook & { tag: string } =>
-    h.valid && h.tag != null && LANDING_TAGS.includes(h.tag) && (song.durationSec == null || h.downbeatSec == null || h.downbeatSec < song.durationSec - tail));
+    h.valid && h.tag != null && LANDING_TAGS.includes(h.tag) && (h.downbeatSec == null || h.downbeatSec < end - (h.tag === BEST_TAG ? 1 : tail)));
   const list = usable(minTailSec);
   return (list.length ? list : usable(1)).toSorted((a, b) => rank(a) - rank(b)).map((h) => ({
     id: h.id, tag: h.tag, moment: h.moment == null ? h.id : `at ${h.moment}`, feel: h.kind == null ? null : FEELS[h.kind] ?? h.kind,

@@ -50,6 +50,8 @@ export interface IndexSong {
   beatsPerBar?: number;
   excluded: boolean;
   durationSec?: number;
+  /** Where its audio dies: the quiet end of a fade-out comes after. */
+  audibleEndSec?: number;
   hooks: IndexHook[];
 }
 

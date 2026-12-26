@@ -89,6 +89,10 @@ test('made again after each landing, it goes on as it was', () => {
 test('a hook nobody listened to is a moment of its own, as its slot promises; one too near the end is left out', () => {
   const r = { durationSec: 100, hooks: [{ id: 'r', tag: 'secondary', valid: true, downbeatSec: 5 }, { id: 'b', tag: 'best', valid: true, downbeatSec: 40 }, { id: 'a', tag: 'main', valid: true, downbeatSec: 90 }, { id: 'x', tag: 'main', valid: false, downbeatSec: 50 }] };
   assert.deepEqual(plannedHooks(r).map((h) => [h.id, h.moment, roomType(h)]), [['b', 'b', 'anthem'], ['r', 'r', 'twist']]);
+  // To the last sound, not the file's end: a long fade, or silence after it.
+  const late = { ...r, hooks: [...r.hooks, { id: 'r2', tag: 'secondary', valid: true, downbeatSec: 60 }] };
+  assert.deepEqual([79, 81].map((audibleEndSec) => plannedHooks({ ...late, audibleEndSec }).map((h) => h.id)), [['b', 'r'], ['b', 'r', 'r2']]);
+  assert.deepEqual(plannedHooks({ ...r, audibleEndSec: 50 }).map((h) => h.id), ['b', 'r'], 'the best stays with less');
   assert.equal(isNoted(r), false);
   assert.equal(isNoted(row(1, ANTHEM)), true);
 });

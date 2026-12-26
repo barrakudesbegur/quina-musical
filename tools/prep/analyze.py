@@ -196,7 +196,7 @@ def analyze_song(repertoire: repertoires.Repertoire, song: dict, mp3: Path | Non
         hook["energyDb"] = energy_step.rms_db(mono, sr, hook["downbeatSec"], 2 * hook["barSecLocal"])
         hook_lufs = loud_step.window_lufs(signal, sr, hook["downbeatSec"])
         hook["lufs8s"] = round(hook_lufs, 2) if hook_lufs is not None else None
-        hook["gainToTargetDb"] = loud_step.gain_to_target(hook_lufs)
+        hook["gainToTargetDb"] = loud_step.hook_gain(hook_lufs, loud_step.loudest_lufs(signal, sr, hook["downbeatSec"]))
 
     onset_path = repertoire.song_cache(song_id) / "onset.npy"
     onset_env = np.load(onset_path) if onset_path.exists() else energy_step.onset_envelope(mono, sr)
@@ -254,6 +254,8 @@ def analyze_song(repertoire: repertoires.Repertoire, song: dict, mp3: Path | Non
             "pcm": repertoires.display(flac),
             "sampleRate": sr,
             "durationSec": round(duration, 4),
+            **({"audibleEndSec": round(energy_step.audible_end(signal, sr, max(0.0, best["downbeatSec"] - (best.get("pickupSec") or 0))), 2)}
+               if best and best.get("valid") else {}),
             "sha256": raw["sha256"],
             "metadataDurationSec": meta_duration,
             "durationDeltaSec": round(duration - meta_duration, 2) if meta_duration else None,
@@ -305,6 +307,7 @@ def index_row(a: dict) -> dict:
         "title": a["title"],
         "artist": a["artist"],
         "durationSec": a["source"]["durationSec"],
+        **({"audibleEndSec": a["source"]["audibleEndSec"]} if "audibleEndSec" in a["source"] else {}),
         "bpm": a["tempo"].get("bpmOverride") or a["tempo"]["bpm"],
         "beatsPerBar": a["tempo"]["beatsPerBar"],
         "barSec": a["tempo"]["barSecMedian"],

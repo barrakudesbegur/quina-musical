@@ -32,7 +32,7 @@ function load() {
   const lines = read<Record<string, Lines>>(path.join(REPO, 'data/repertoires/2026/lines.json'));
   const cardsJson = repertoire.cardsJson!;
   return {
-    songs: index.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s), hooks: s.hooks, durationSec: s.durationSec })),
+    songs: index.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s), hooks: s.hooks, durationSec: s.durationSec, audibleEndSec: s.audibleEndSec })),
     analyses: new Map(index.map((s) => [s.id, read<Analysis>(path.join(repertoire.dataDir, 'analysis', `${s.id}.json`))])),
     lines: new Map(Object.entries(lines).map(([id, l]) => [Number(id), l])),
     cards: read<PrintedCard[]>(cardsJson),

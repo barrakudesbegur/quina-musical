@@ -46,6 +46,8 @@ export interface Runtime {
   tasks: Task[];
   /** The songs the latest prefetch keeps: a landing's later decodes (runtime/music.ts prefetch) only if still here. */
   wanted: ReadonlySet<number>;
+  /** A landing is that recent until this context time: nothing starts decoding before it (ENGINE.decodeAfterLandingSec). */
+  quietUntil: number;
   lastState: ShowState | null;
   catalog: Map<number, DrumCard>;
 }
@@ -222,7 +224,7 @@ export function createCore(host: EngineHost, options: EngineOptions, run: (core:
     testSnippets: new SnippetStore(ctx),
     drum: new DrumMotion<DrumCard>({ reducedMotion: options.reducedMotion }),
     bus: new Bus<ShowEvent>({ role: 'show' }),
-    rt: { current: null, incoming: null, outgoing: null, tasks: [], wanted: new Set(), lastState: null, catalog: new Map() },
+    rt: { current: null, incoming: null, outgoing: null, tasks: [], wanted: new Set(), quietUntil: 0, lastState: null, catalog: new Map() },
     spinStats: new WeakMap(),
     journal: new LocalJournal(null),
     storagePrefix: 'mixer',

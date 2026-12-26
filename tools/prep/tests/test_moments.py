@@ -1,9 +1,12 @@
-"""What each hook sounds like (tools/prep/steps/moments.py): into the hooks, and from them into the index."""
+"""What each hook sounds like (tools/prep/steps/moments.py), into the hooks and the index, and what the round's plan needs of the audio:
+a trim the band doesn't break out of, and where the song's sound ends."""
 import json
 
 import analyze
+import numpy as np
 import repertoire as repertoires
-from steps import moments
+from steps import energy, moments
+from steps import loudness as loud
 
 NOTES = [
     {"sec": 60.0, "moment": 60.0, "kind": "chorus", "energy": 5, "known": 10, "label": "Title line"},
@@ -46,3 +49,27 @@ def test_the_2026_file_is_whole():
         hooks = [{"downbeatSec": h["downbeatSec"]} for h in json.loads((root / f"{song}.json").read_text())["autoHooks"].values()]
         moments.fill(hooks, own)
         assert all("known" in h for h in hooks), song
+
+
+def test_a_bare_hook_is_not_trimmed_up_so_far_that_the_band_jumps_out():
+    sr = 48000
+    rng = np.random.default_rng(1)
+    bare, band = rng.normal(0, 0.01, (8 * sr, 2)), rng.normal(0, 0.2, (20 * sr, 2))
+    song = np.concatenate([bare, band])
+    first, loudest = loud.window_lufs(song, sr, 0.0), loud.loudest_lufs(song, sr, 0.0)
+    assert loudest - first > 20
+    assert loud.gain_to_target(first) == loud.MAX_BOOST_DB
+    gain = loud.hook_gain(first, loudest)
+    assert abs(gain + loudest - (loud.TARGET_LUFS + loud.MAX_OVER_DB)) < 0.02
+    # An even hook keeps its trim, and so does one nobody could measure further.
+    even = loud.window_lufs(song, sr, 8.0)
+    assert loud.hook_gain(even, loud.loudest_lufs(song, sr, 8.0)) == loud.gain_to_target(even) == loud.hook_gain(even, None)
+
+
+def test_the_audible_end_leaves_out_the_quiet_end_of_a_fade_and_the_silence():
+    sr = 8000
+    level = np.concatenate([np.ones(30 * sr), np.linspace(1, 0, 10 * sr), np.zeros(5 * sr)])
+    song = np.stack([level, level], axis=1) * np.sign(np.sin(np.arange(len(level))))[:, None]
+    # 12 dB down is a quarter of the level: 7.5 s into the fade.
+    assert abs(energy.audible_end(song, sr, 10.0) - 37.5) <= 0.25
+    assert energy.audible_end(np.zeros((sr * 20, 2)), sr, 5.0) == 20.0

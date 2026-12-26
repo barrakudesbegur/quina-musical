@@ -214,6 +214,14 @@ export class StemStore {
     return this.songs.get(songId)?.bars ?? null;
   }
 
+  /** The song landed and plays from its lanes: the parts round its hooks go (up to 46 MB). They are decoded again if it is
+   * still to come (`ensure`, after «Enrere»). Its bar levels and sentences stay, for its exit. */
+  letGo(songId: number): void {
+    const entry = this.songs.get(songId);
+    entry?.hooks.clear();
+    entry?.asked.clear();
+  }
+
   /**
    * P1: decode the playing song's stems from just before the hook it landed on to STEMS.laneTailSec after it
    * (inside the stored window). Resolves with the slices (null without stems); never rejects.

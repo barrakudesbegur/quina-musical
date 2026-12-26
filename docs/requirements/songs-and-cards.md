@@ -56,6 +56,7 @@ _From event.md › The songs; the decisions doc › Changes; the mixer decisions
   - first a moment of the song the room hasn't heard tonight, then one unlike the last it landed on, and well known;
   - unlike the songs just before and after it, and never two breathers in a row;
   - with the energy climbing from the round's start, or from the last win, to the next one;
+  - only hooks with at least 20 s of the song left to hear (the best one with less);
   - in the late and final Phases, only anthems (or the best hook, when the song has no other).
 - **The plan is made again** when the Queue's place, a landing, the cards in play or the Phase change it: after «Enrere», a confirmed Line or a restart. The same landings give the same plan. "Tonight" counts the Game's landings over all rounds; one undone doesn't count; the journal keeps each landing's hook. The plan is private: it knows who is about to win, so the projector isn't told a landing's hook.
 - **What each hook is** (its moment, kind, energy and how well the room knows it) was heard once by a model with every hook of a song side by side: `data/repertoires/2026/moments.json`. A hook moved by more than a second, or a new one, counts as a moment of its own, as its slot promises. In a repertoire nobody listened to, the slots take turns: the best, the alternates, then the reserves, and only the best near a win (D643).

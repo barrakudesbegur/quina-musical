@@ -816,6 +816,7 @@ export interface SongInfo {
    * (plan/round-hooks.ts). Without any that somebody listened to, a song's slots take turns (plan/hooks.ts). */
   hooks?: IndexSong['hooks'];
   durationSec?: number;
+  audibleEndSec?: number;
 }
 
 /** Audio-clock time of the pending automatic Next. */
@@ -1224,7 +1225,7 @@ export class Show {
     this.gameId = restore?.gameId || gameId || newGameId(env);
     this.catalog = new Map(songs.map((s) => [s.id, s]));
     if (songs.some((s) => s.hooks && isNoted({ hooks: s.hooks }))) {
-      for (const s of songs) this.hookCatalog.set(s.id, plannedHooks({ hooks: s.hooks ?? [], durationSec: s.durationSec }));
+      for (const s of songs) this.hookCatalog.set(s.id, plannedHooks({ ...s, hooks: s.hooks ?? [] }));
     }
     this.fixedQueue = fixedQueue;
     this.game = {

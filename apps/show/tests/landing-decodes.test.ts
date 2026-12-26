@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prefetch } from '../engine/src/runtime/music.ts';
+import { apply } from '../engine/src/runtime/effects.ts';
 import { landed } from '../engine/src/runtime/transitions.ts';
 import type { EngineCore } from '../engine/src/runtime/core.ts';
 import type { Deck } from '../engine/src/audio/deck.ts';
@@ -22,7 +23,7 @@ const DECODE_SEC = 0.6;
 const LANES_SEC = 0.3;
 
 /** The runtime's stores on a fake clock: who was asked to decode what, and when. */
-function fakeCore(startSec: number) {
+function fakeCore(startSec: number, lanes: object | null = null) {
   const calls: { what: string; id: number; at: number }[] = [];
   const ctx = { currentTime: startSec };
   const entries = new Map<number, unknown>();
@@ -30,7 +31,7 @@ function fakeCore(startSec: number) {
   const record = (what: string, id: number) => calls.push({ what, id, at: ctx.currentTime });
   const core = {
     ctx,
-    rt: { current: null, incoming: null, outgoing: null, tasks: [], wanted: new Set(), lastState: null, catalog: new Map() },
+    rt: { current: null, incoming: null, outgoing: null, tasks: [], wanted: new Set(), quietUntil: 0, lastState: null, catalog: new Map() },
     loader: {
       entries,
       retain: (ids: readonly (number | null | undefined)[]) => {
@@ -43,7 +44,7 @@ function fakeCore(startSec: number) {
         return Promise.resolve(song);
       },
     },
-    stems: { retain() {}, ensure: (id: number) => (record('stems', id), Promise.resolve()), ensureLanes: (id: number) => (record('lanes', id), Promise.resolve(null)) },
+    stems: { retain() {}, ensure: (id: number) => (record('stems', id), Promise.resolve()), ensureLanes: (id: number) => (record('lanes', id), Promise.resolve(lanes)), letGo: (id: number) => record('letGo', id) },
     signatures: { retain() {}, ensure: (id: number) => (record('signatures', id), Promise.resolve()) },
     preverbs: { retain() {}, ensure: (id: number) => (record('preverbs', id), Promise.resolve()), ensureVocals: () => Promise.resolve() },
     // A Suspense's songs (D683): the ones beside the next, a few seconds of each.
@@ -85,6 +86,39 @@ test("the runtime: a landing's prefetch and lanes decode nothing in the landing'
   await advance(0.1);
   assert.deepEqual(new Set(fresh(Infinity).map((c) => `${c.what} ${c.id}`)), new Set(['lanes 1', 'signatures 3', 'song 3', 'preverbs 3', 'stems 3', 'trio 7']));
   assert.ok(fresh(Infinity).every((c) => c.at >= T + ENGINE.decodeAfterLandingSec));
+});
+
+test("the runtime: the next song's hook, changed by the landing, is got ready once the landing is past, on either way there", async () => {
+  const T = 100;
+  const { core, calls, entries, advance } = fakeCore(T);
+  for (const id of [1, 2]) entries.set(id, { analysis: { hooks: [] }, buffer: {} });
+  core.rt.incoming = { songId: 1, hookId: '1-best-0', analysis: { hooks: [] } } as unknown as Deck;
+  landed(core, { T, a: null } as unknown as ShowPlan);
+  prefetch(core, [1, 2], [], T + ENGINE.decodeAfterLandingSec); // the landing's own: song 2 is decoded, its hook may be another
+  apply(core, { type: 'prepareHook', songId: 2 }); // the tick after it, when the plan changed
+  await advance(ENGINE.decodeAfterLandingSec - 0.05);
+  const parts = () => calls.filter((c) => c.what === 'stems' || c.what === 'preverbs');
+  assert.deepEqual(parts(), []);
+  await advance(0.1);
+  assert.deepEqual(new Set(parts().map((c) => `${c.what} ${c.id}`)), new Set(['stems 2', 'preverbs 2']), 'never the song that landed');
+  assert.ok(parts().every((c) => c.at >= T + ENGINE.decodeAfterLandingSec));
+  // Any other time (Enrere, the cards in play), at once.
+  const before = calls.length;
+  apply(core, { type: 'prepareHook', songId: 2 });
+  assert.deepEqual(calls.slice(before).map((c) => c.what), ['preverbs', 'stems']);
+});
+
+test('the runtime: the parts a song landed with go once its lanes are in; without lanes they stay', async () => {
+  for (const lanes of [{ buffers: {} }, null]) {
+    const { core, calls, entries, advance } = fakeCore(10, lanes);
+    entries.set(1, {});
+    const deck = { songId: 1, hookId: '1-best-0', analysis: { hooks: [] }, stems: {}, lanes: null } as unknown as Deck;
+    core.rt.incoming = deck;
+    landed(core, { T: 10, a: null } as unknown as ShowPlan);
+    await advance(ENGINE.decodeAfterLandingSec + 0.1);
+    assert.equal(deck.lanes, lanes);
+    assert.deepEqual([deck.stems === null, calls.some((c) => c.what === 'letGo' && c.id === 1)], lanes ? [true, true] : [false, false]);
+  }
 });
 
 test('the runtime: a later prefetch that no longer wants the song drops its delayed decode; one without a delay decodes at once', async () => {
