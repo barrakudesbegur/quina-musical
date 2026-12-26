@@ -3961,3 +3961,9 @@ By: the user, 26 Dec (the switch, its two places, the morph, a record or a cryst
 
 The user: "Palma provides 3 bosses de dolços, they will hand them to us tomorrow". The prize is «3 bosses de dolços», with the sponsors' other prizes of Quina 8, just before the «Lot de Nadal». La Palma is now a prize donor, so it leaves that round's general thanks by itself: plan data, no app release.
 By: the user, 26 Dec. Claude's: all three bags in Quina 8, the only hamper where the organizers' draft lists La Palma. Amends: D662 and D664 (La Palma pending). Lives in: data/editions/2026.plan.json; night-runbook.md › The definitive prize list.
+
+### D692 · Croack gave money, and the organizers' draft is the final prize list · 2026-12-26 · Active
+
+The user: "croak gave cash, no boucher, confirmed. they told me that [Borrador] Premis paneres is the final [...] so any doubts should be answered there". Croack's «Val de 100 €» leaves Quina 1, and Croack joins that round's financial thanks with VillasBegur. Begu.u's prize is «Botes i mocador», as the final list says. Everything else in it already matched the plan, except La Palma, blank there (D691). La Palma's bags may still be spread over several Quines.
+The prizes are plan data. Croack's name in the phones' and the tablet's financial thanks is code, so it needs a release.
+By: the user, 26 Dec. Claude's: reading «any doubts» as covering Begu.u's wording. Amends: D661 (Croack), D662 (Begu.u). Lives in: data/editions/2026.plan.json; packages/ui/edition-thanks.ts.
