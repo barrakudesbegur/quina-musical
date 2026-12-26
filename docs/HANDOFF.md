@@ -22,11 +22,18 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (26 Dec, 7:15 am on the Mac): the smoother Suspens and the empty screen's note are live in Mac app 0.1.78
+## Now (26 Dec, 5 pm on the Mac): the hooks' new rules and the hidden next song are live in Mac app 0.1.79
+
+- **Live:** Worker `89146800` and Mac app 0.1.79 from `production-c7655ed3c8c9` (D689, D690, #95 to #97). Rollback of the Worker: `npx wrangler rollback f07162ad-3f5c-4894-b84d-16632856f342`.
+- **The laptops, in this order:** «Cerca actualitzacions…» to 0.1.79, then the songs' files (about 3.1 GB): `node apps/mac/tools/appctl.ts cmd '{"cmd":"prepareStep","step":"media"}'` with the app open and the show stopped, as «Fitxers del repertori» doesn't offer them by itself. Never the files on an older app: it would decode every hook of a song at once.
+- **The new files on R2** are 2026's manifest; the app without them plays as before (D643's turns, best hooks only).
+- **Waiting for the user:** the intro songs of rounds 2 to 12 (they said tomorrow), and their ear on the new hooks in a room.
+- **Heard by a model only:** landings on the best hook 7.5 of 10, on anthems and twists 6.8, on breathers 5.6 (about 11 a night).
+
+## Before (26 Dec, 7:15 am on the Mac): the smoother Suspens and the empty screen's note are live in Mac app 0.1.78
 
 - **Live:** Worker `f07162ad` and Mac app 0.1.78 from `production-05c9dcc9b6a6` (D686 to D688, #91, #92). Rollback of the Worker: `npx wrangler rollback acfd1e9e-8b97-431a-b405-54474d2560a8`.
 - **The laptops:** «Cerca actualitzacions…» to 0.1.78.
-- **Waiting for the user:** how the hooks are sorted and picked (a page with three questions); the intro songs of rounds 2 to 12. They said the 866 drafted hooks are good as they are. Until they're accepted, only each song's best one plays, and 386 of them have no separated drums, bass and voice yet.
 - **The Suspens** is good enough for the user ("it can be improved but i'm okay with it"): its fast end is the weakest part.
 - **A release from this Mac** needs 10 GB free for the song preparation's tests, and a Mac that isn't building other things: the browser tests stop at 20 minutes.
 
