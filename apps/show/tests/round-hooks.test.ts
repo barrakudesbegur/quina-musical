@@ -40,6 +40,12 @@ test('a song heard again takes a moment not heard tonight: never the same chorus
   assert.deepEqual(plan([next(1, 0, r)], landedOn(1, 0, 2, 3)), ['1-1'], 'all heard: its chorus, heard longest ago, on the hook not used yet');
 });
 
+test('a breather only when it is worth it: a twist as new and as well known goes first', () => {
+  const r = row(1, ANTHEM, [2, 9, 'breakdown'], [3, 9, 'verse']);
+  assert.deepEqual(plan([next(1, 0, r)], landedOn(1, 0)), ['1-2']);
+  assert.deepEqual(plan([next(1, 0, r)], landedOn(1, 0, 2)), ['1-1'], 'and still before a moment heard tonight');
+});
+
 test('unlike its last one, and unlike the songs before and after it', () => {
   const both = row(1, ANTHEM, [5, 9, 'chorus'], [5, 9, 'riff']);
   assert.deepEqual(plan([next(1, 0, both)], landedOn(1, 0)), ['1-2'], 'its last was a chorus: the riff');

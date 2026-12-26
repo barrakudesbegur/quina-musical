@@ -5,35 +5,31 @@
       "downbeatSec": 29.0222,
       "placed": true,
       "what": "First chorus beat drop",
-      "provisional": true
+      "confirmedByUser": true
     },
     "103-alternate-1": {
       "tag": "main",
       "downbeatSec": 48.2222,
       "placed": true,
-      "what": "Melodic second hook",
-      "provisional": true
+      "what": "Melodic second hook"
     },
     "103-alternate-2": {
       "tag": "main",
       "downbeatSec": 105.82,
       "placed": true,
-      "what": "Chopped vocal dance break",
-      "provisional": true
+      "what": "Chopped vocal dance break"
     },
     "103-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 60.82,
       "placed": true,
-      "what": "Rhythmic verse over full beat",
-      "provisional": true
+      "what": "Rhythmic verse over full beat"
     },
     "103-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 9.8156,
       "placed": true,
-      "what": "Sparse, almost beatless opening vocal with soft backing responses",
-      "provisional": true
+      "what": "Sparse, almost beatless opening vocal with soft backing responses"
     }
   }
 }

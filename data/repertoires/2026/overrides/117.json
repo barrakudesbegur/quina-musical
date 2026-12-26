@@ -5,49 +5,43 @@
       "downbeatSec": 128.24,
       "placed": true,
       "what": "Els Segadors melody with the full dance beat dropping in",
-      "provisional": true
+      "confirmedByUser": true
     },
     "117-alternate-1": {
       "tag": "main",
       "downbeatSec": 198.0489,
       "placed": true,
-      "what": "Vocal chorus over the driving synth riff",
-      "provisional": true
+      "what": "Vocal chorus over the driving synth riff"
     },
     "117-alternate-2": {
       "tag": "main",
       "downbeatSec": 81.6778,
       "placed": true,
-      "what": "Exposed brassy Els Segadors anthem melody",
-      "provisional": true
+      "what": "Exposed brassy Els Segadors anthem melody"
     },
     "117-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 186.4178,
       "placed": true,
-      "what": "Fast dancehall vocal over the pounding beat",
-      "provisional": true
+      "what": "Fast dancehall vocal over the pounding beat"
     },
     "117-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 58.58,
       "placed": true,
-      "what": "Sudden bare electronic bass sequence building into a drum roll",
-      "provisional": true
+      "what": "Sudden bare electronic bass sequence building into a drum roll"
     },
     "117-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 221.86,
       "placed": true,
-      "what": "Beat drops away into distorted rhythmic synth stabs and shouted responses",
-      "provisional": true
+      "what": "Beat drops away into distorted rhythmic synth stabs and shouted responses"
     },
     "117-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 103.5,
       "placed": true,
-      "what": "Anthem melody returns with isolated claps and a gradual rhythmic buildup",
-      "provisional": true
+      "what": "Anthem melody returns with isolated claps and a gradual rhythmic buildup"
     }
   }
 }

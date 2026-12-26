@@ -3,6 +3,8 @@
 //
 //   node apps/show/tools/render-transitions.ts OUT_DIR --count 12 [--seed 1] [--type R8] [--phase mid] [--a 12 --b 40] [--threads 4]
 //   node apps/show/tools/render-transitions.ts OUT_DIR --from fail,win,silence --count 12     starts with no song playing
+//   node apps/show/tools/render-transitions.ts OUT_DIR --like DIR [--free]     DIR/index.json's songs again; a row may name
+//                                                                             their hooks (aHook, bHook: ids), else the best
 //
 // Writes one WAV per transition (from a few seconds before anything changes to a few after the landing) and index.json,
 // which says what each one is and where its moments are, in seconds of its file.
@@ -87,9 +89,12 @@ export class OfflineLab {
     this.ready = Promise.all([this.core.graph.loadSamples(ENGINE.fxSamples), this.core.blends.loadKeys()]);
   }
 
-  /** The song on the best hook its file has now (the hook editor's, drafts too), before any prep. */
-  async song(id: number): Promise<Song> {
+  /** The song on the best hook its file has now (the hook editor's, drafts too), before any prep; or on `hookId`, as the
+   * show would land it. */
+  async song(id: number, hookId?: string): Promise<Song> {
     const { analysis: prepared } = await this.core.loader.ensure(id);
+    const named = hookId == null ? null : prepared.hooks.find((h) => h.id === hookId);
+    if (named) return { id, ...this.songs.get(id)!, analysis: prepared, hook: named };
     const file = path.join(this.overridesDir, `${id}.json`);
     const override = checkOverride(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
     const best = readHooks(id, override).get('best');
@@ -259,7 +264,7 @@ async function renderCopied(lab: OfflineLab, out: string, text: string): Promise
   console.log(JSON.stringify(row, null, 1));
 }
 
-interface Wanted { file?: string; aId: number; bId: number; type: RecipeId | null; phase: PhaseName; seed: number; start?: StartFrom | null }
+interface Wanted { file?: string; aId: number; bId: number; aHook?: string; bHook?: string; type: RecipeId | null; phase: PhaseName; seed: number; start?: StartFrom | null }
 
 if (import.meta.main) {
   const { values, positionals: [out] } = parseArgs({ allowPositionals: true, options: {
@@ -309,7 +314,7 @@ if (import.meta.main) {
         start: starts.length ? starts[n % starts.length] : null,
       };
       if (w.aId === w.bId) continue;
-      const [a, b] = await Promise.all([lab.song(w.aId), lab.song(w.bId)]);
+      const [a, b] = await Promise.all([lab.song(w.aId, w.aHook), lab.song(w.bId, w.bHook)]);
       const matched = tempoMatch(a.analysis.tempo.bpm, b.analysis.tempo.bpm).pairClass !== 'none';
       if (!same && !values.a && (type === 'R8' || type === 'D10' || type === 'D16') && !matched) { lab.keep([]); continue; }
       if (values['lead-in'] && b.hook.leadInSec == null) b.hook = { ...b.hook, leadInSec: suggestedLeadIn(dataDir, b) };

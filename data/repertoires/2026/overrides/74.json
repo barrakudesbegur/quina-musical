@@ -6,44 +6,39 @@
       "placed": true,
       "leadInSec": 1.16,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "74-alternate-1": {
       "tag": "main",
       "downbeatSec": 127.5756,
       "placed": true,
       "leadInSec": 0.52,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "74-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 31.2133,
       "placed": true,
       "leadInSec": 0.56,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "74-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 166.6711,
       "placed": true,
-      "what": "Rapid Spanish guitar solo into a stop-time vocal chant",
-      "provisional": true
+      "what": "Rapid Spanish guitar solo into a stop-time vocal chant"
     },
     "74-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 147.5778,
       "placed": true,
-      "what": "Soaring improvised vocal against a responding choir",
-      "provisional": true
+      "what": "Soaring improvised vocal against a responding choir"
     },
     "74-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 178.4867,
       "placed": true,
-      "what": "Percussive call-and-response with playful vocal improvisation",
-      "provisional": true
+      "what": "Percussive call-and-response with playful vocal improvisation"
     }
   }
 }

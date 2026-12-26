@@ -5,49 +5,43 @@
       "downbeatSec": 162.5844,
       "placed": true,
       "what": "Powerful final chorus with soaring vocals",
-      "provisional": true
+      "confirmedByUser": true
     },
     "68-alternate-1": {
       "tag": "main",
       "downbeatSec": 86.1467,
       "placed": true,
-      "what": "Signature electronic melody and dance drop",
-      "provisional": true
+      "what": "Signature electronic melody and dance drop"
     },
     "68-alternate-2": {
       "tag": "main",
       "downbeatSec": 38.7156,
       "placed": true,
-      "what": "First chorus with acoustic guitar and pounding beat",
-      "provisional": true
+      "what": "First chorus with acoustic guitar and pounding beat"
     },
     "68-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 194.5178,
       "placed": true,
-      "what": "Instrumental dance break after the repeated lost refrain",
-      "provisional": true
+      "what": "Instrumental dance break after the repeated lost refrain"
     },
     "68-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 179.0333,
       "placed": true,
-      "what": "Beat drops away into exposed, echoing soulful vocals",
-      "provisional": true
+      "what": "Beat drops away into exposed, echoing soulful vocals"
     },
     "68-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 0.988,
       "placed": true,
-      "what": "Bare acoustic guitar riff with a country feel",
-      "provisional": true
+      "what": "Bare acoustic guitar riff with a country feel"
     },
     "68-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 8.7067,
       "placed": true,
-      "what": "Intimate low vocal over sparse acoustic accompaniment",
-      "provisional": true
+      "what": "Intimate low vocal over sparse acoustic accompaniment"
     }
   }
 }

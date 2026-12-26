@@ -6,28 +6,25 @@
       "placed": true,
       "leadInSec": 0.07,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "109-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 146.5844,
       "placed": true,
-      "what": "Sweeping orchestral strings replace the pop beat",
-      "provisional": true
+      "what": "Sweeping orchestral strings replace the pop beat"
     },
     "109-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.208,
       "placed": true,
-      "what": "Isolated distorted electric guitar riff",
-      "provisional": true
+      "what": "Isolated distorted electric guitar riff"
     },
     "109-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 28.1489,
       "placed": true,
-      "what": "Low, conversational verse over a restrained groove",
-      "provisional": true
+      "what": "Low, conversational verse over a restrained groove"
     }
   }
 }

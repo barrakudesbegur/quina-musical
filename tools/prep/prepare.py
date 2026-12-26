@@ -285,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     if not_run:
         print(f"  not run: {', '.join(not_run)}")
     if code == DISK_GUARD_EXIT:
-        print("  The stems disk guard stopped the run (free space under 10 GB, or this repertoire's stems over 4 GB): "
+        print("  The stems disk guard stopped the run (free space under 10 GB, or this repertoire's stems over 9 GB): "
               "free some space and run again; finished songs are skipped.")
     elif code:
         print("  Fix the failure above and run the same command again: finished work is skipped.")

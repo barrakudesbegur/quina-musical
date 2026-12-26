@@ -5,49 +5,43 @@
       "downbeatSec": 197.6578,
       "placed": true,
       "what": "Big final call-and-response chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "108-alternate-1": {
       "tag": "main",
       "downbeatSec": 77.2667,
       "placed": true,
-      "what": "First chorus with the answering vocals",
-      "provisional": true
+      "what": "First chorus with the answering vocals"
     },
     "108-alternate-2": {
       "tag": "main",
       "downbeatSec": 101.9689,
       "placed": true,
-      "what": "Carnival brass and percussion dance break",
-      "provisional": true
+      "what": "Carnival brass and percussion dance break"
     },
     "108-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 60.0067,
       "placed": true,
-      "what": "First build into the title line",
-      "provisional": true
+      "what": "First build into the title line"
     },
     "108-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 165.1044,
       "placed": true,
-      "what": "Rapid-fire spoken banter between different voices",
-      "provisional": true
+      "what": "Rapid-fire spoken banter between different voices"
     },
     "108-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 208.6178,
       "placed": true,
-      "what": "Big sustained singing over a soaring carnival finale",
-      "provisional": true
+      "what": "Big sustained singing over a soaring carnival finale"
     },
     "108-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 0.044,
       "placed": true,
-      "what": "Exposed syncopated hand drums, then playful piano",
-      "provisional": true
+      "what": "Exposed syncopated hand drums, then playful piano"
     }
   }
 }

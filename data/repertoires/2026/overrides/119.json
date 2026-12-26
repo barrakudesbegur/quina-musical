@@ -5,49 +5,43 @@
       "downbeatSec": 185.2911,
       "placed": true,
       "what": "Big chorus return after the guitar break",
-      "provisional": true
+      "confirmedByUser": true
     },
     "119-alternate-1": {
       "tag": "main",
       "downbeatSec": 144.1467,
       "placed": true,
-      "what": "Soaring second half of the chorus",
-      "provisional": true
+      "what": "Soaring second half of the chorus"
     },
     "119-alternate-2": {
       "tag": "main",
       "downbeatSec": 117.1467,
       "placed": true,
-      "what": "Rising full-band pre-chorus",
-      "provisional": true
+      "what": "Rising full-band pre-chorus"
     },
     "119-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 153.1489,
       "placed": true,
-      "what": "Repeated vocal refrain leading into the guitar break",
-      "provisional": true
+      "what": "Repeated vocal refrain leading into the guitar break"
     },
     "119-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 172.0089,
       "placed": true,
-      "what": "Expressive electric guitar solo over the band",
-      "provisional": true
+      "what": "Expressive electric guitar solo over the band"
     },
     "119-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 0.564,
       "placed": true,
-      "what": "Isolated, bright acoustic guitar picking",
-      "provisional": true
+      "what": "Isolated, bright acoustic guitar picking"
     },
     "119-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 14.2822,
       "placed": true,
-      "what": "Intimate verse with a light acoustic backbeat",
-      "provisional": true
+      "what": "Intimate verse with a light acoustic backbeat"
     }
   }
 }

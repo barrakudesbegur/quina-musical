@@ -5,49 +5,43 @@
       "downbeatSec": 59.0467,
       "placed": true,
       "what": "First full dance chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "9-alternate-1": {
       "tag": "main",
       "downbeatSec": 188.9467,
       "placed": true,
-      "what": "Beat returns with chopped vocal echoes",
-      "provisional": true
+      "what": "Beat returns with chopped vocal echoes"
     },
     "9-alternate-2": {
       "tag": "main",
       "downbeatSec": 158.7356,
       "placed": true,
-      "what": "Repeated belted bridge singalong",
-      "provisional": true
+      "what": "Repeated belted bridge singalong"
     },
     "9-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 29.7244,
       "placed": true,
-      "what": "Distinctive processed first verse",
-      "provisional": true
+      "what": "Distinctive processed first verse"
     },
     "9-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 173.6267,
       "placed": true,
-      "what": "Drums drop away, leaving an ethereal echoing chorus",
-      "provisional": true
+      "what": "Drums drop away, leaving an ethereal echoing chorus"
     },
     "9-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 145.6578,
       "placed": true,
-      "what": "Powerful sustained bridge vocals over swirling synths",
-      "provisional": true
+      "what": "Powerful sustained bridge vocals over swirling synths"
     },
     "9-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 14.8356,
       "placed": true,
-      "what": "Instrumental dance buildup with chopped vocal samples",
-      "provisional": true
+      "what": "Instrumental dance buildup with chopped vocal samples"
     }
   }
 }

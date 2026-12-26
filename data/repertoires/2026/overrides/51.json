@@ -5,49 +5,43 @@
       "downbeatSec": 165.5844,
       "placed": true,
       "what": "Full-band final Seat Panda chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "51-alternate-1": {
       "tag": "main",
       "downbeatSec": 53.5844,
       "placed": true,
-      "what": "First explosive chorus after the break",
-      "provisional": true
+      "what": "First explosive chorus after the break"
     },
     "51-alternate-2": {
       "tag": "main",
       "downbeatSec": 115.1222,
       "placed": true,
-      "what": "Three broken guitar strings chorus",
-      "provisional": true
+      "what": "Three broken guitar strings chorus"
     },
     "51-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 32.6711,
       "placed": true,
-      "what": "Harmonised bus-stop singalong verse",
-      "provisional": true
+      "what": "Harmonised bus-stop singalong verse"
     },
     "51-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 73.2733,
       "placed": true,
-      "what": "Rapid storytelling over a punchier electric guitar groove",
-      "provisional": true
+      "what": "Rapid storytelling over a punchier electric guitar groove"
     },
     "51-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 0.068,
       "placed": true,
-      "what": "Exposed opening vocal with sparse percussion",
-      "provisional": true
+      "what": "Exposed opening vocal with sparse percussion"
     },
     "51-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 134.2,
       "placed": true,
-      "what": "More reflective verse with a lighter bouncing accompaniment",
-      "provisional": true
+      "what": "More reflective verse with a lighter bouncing accompaniment"
     }
   }
 }

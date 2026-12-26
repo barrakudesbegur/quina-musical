@@ -6,52 +6,46 @@
       "placed": true,
       "leadInSec": 1.08,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "128-alternate-1": {
       "tag": "main",
       "downbeatSec": 170.74,
       "placed": true,
       "leadInSec": 0.51,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "128-alternate-2": {
       "tag": "main",
       "downbeatSec": 120.8933,
       "placed": true,
       "leadInSec": 1.1,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "128-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 89.5111,
       "placed": true,
       "leadInSec": 1.22,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "128-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.8941,
       "placed": true,
-      "what": "Exposed country harmonica riff and sparse guitar",
-      "provisional": true
+      "what": "Exposed country harmonica riff and sparse guitar"
     },
     "128-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 52.5822,
       "placed": true,
-      "what": "Deep, rhythmic square-dance chant over a building beat",
-      "provisional": true
+      "what": "Deep, rhythmic square-dance chant over a building beat"
     },
     "128-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 23.0422,
       "placed": true,
-      "what": "Airy wordless vocals over a lighter acoustic groove",
-      "provisional": true
+      "what": "Airy wordless vocals over a lighter acoustic groove"
     }
   }
 }

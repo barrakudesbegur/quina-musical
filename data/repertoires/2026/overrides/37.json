@@ -5,35 +5,31 @@
       "downbeatSec": 87.0622,
       "placed": true,
       "what": "Full-power chorus with electric guitar",
-      "provisional": true
+      "confirmedByUser": true
     },
     "37-alternate-1": {
       "tag": "main",
       "downbeatSec": 9.9511,
       "placed": true,
-      "what": "First unmistakable group chorus",
-      "provisional": true
+      "what": "First unmistakable group chorus"
     },
     "37-alternate-2": {
       "tag": "main",
       "downbeatSec": 43.6933,
       "placed": true,
-      "what": "Playful dance verse with backing responses",
-      "provisional": true
+      "what": "Playful dance verse with backing responses"
     },
     "37-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 18.5178,
       "placed": true,
-      "what": "Opening rap verse over the funky beat",
-      "provisional": true
+      "what": "Opening rap verse over the funky beat"
     },
     "37-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.3,
       "placed": true,
-      "what": "Prominent electric guitar solo over punchy rock drums",
-      "provisional": true
+      "what": "Prominent electric guitar solo over punchy rock drums"
     }
   }
 }

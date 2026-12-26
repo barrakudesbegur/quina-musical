@@ -5,49 +5,43 @@
       "downbeatSec": 169.4733,
       "placed": true,
       "what": "Final full-band chorus with layered vocals",
-      "provisional": true
+      "confirmedByUser": true
     },
     "134-alternate-1": {
       "tag": "main",
       "downbeatSec": 196.1422,
       "placed": true,
-      "what": "Repeated belted title refrain",
-      "provisional": true
+      "what": "Repeated belted title refrain"
     },
     "134-alternate-2": {
       "tag": "main",
       "downbeatSec": 63.1867,
       "placed": true,
-      "what": "Second half of the first chorus",
-      "provisional": true
+      "what": "Second half of the first chorus"
     },
     "134-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 0.052,
       "placed": true,
-      "what": "Opening electric guitar riff and drums",
-      "provisional": true
+      "what": "Opening electric guitar riff and drums"
     },
     "134-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 157.7089,
       "placed": true,
-      "what": "Stripped-back chorus with exposed vocals and sparse accompaniment",
-      "provisional": true
+      "what": "Stripped-back chorus with exposed vocals and sparse accompaniment"
     },
     "134-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 145.1578,
       "placed": true,
-      "what": "Soaring bridge with answering backing vocals and a sustained high note",
-      "provisional": true
+      "what": "Soaring bridge with answering backing vocals and a sustained high note"
     },
     "134-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 12.9956,
       "placed": true,
-      "what": "Light, bouncy country-pop verse after the electric guitar intro",
-      "provisional": true
+      "what": "Light, bouncy country-pop verse after the electric guitar intro"
     }
   }
 }

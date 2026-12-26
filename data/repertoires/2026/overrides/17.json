@@ -5,49 +5,43 @@
       "downbeatSec": 100.8956,
       "placed": true,
       "what": "Full group singalong chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "17-alternate-1": {
       "tag": "main",
       "downbeatSec": 202.52,
       "placed": true,
-      "what": "Live percussion and shouted chorus",
-      "provisional": true
+      "what": "Live percussion and shouted chorus"
     },
     "17-alternate-2": {
       "tag": "main",
       "downbeatSec": 83.9044,
       "placed": true,
-      "what": "First solo chorus with bass and beat",
-      "provisional": true
+      "what": "First solo chorus with bass and beat"
     },
     "17-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 152.9422,
       "placed": true,
-      "what": "Energetic call-and-response chant",
-      "provisional": true
+      "what": "Energetic call-and-response chant"
     },
     "17-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 169.9089,
       "placed": true,
-      "what": "Spoken dedication over a dreamy, beatless backing",
-      "provisional": true
+      "what": "Spoken dedication over a dreamy, beatless backing"
     },
     "17-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 0.004,
       "placed": true,
-      "what": "Bare, echoing electronic whistle motif",
-      "provisional": true
+      "what": "Bare, echoing electronic whistle motif"
     },
     "17-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 48.8622,
       "placed": true,
-      "what": "Camera shutter into a punchy, syncopated rap groove",
-      "provisional": true
+      "what": "Camera shutter into a punchy, syncopated rap groove"
     }
   },
   "beatEdits": {

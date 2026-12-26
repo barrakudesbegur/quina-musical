@@ -5,49 +5,43 @@
       "downbeatSec": 163.9,
       "placed": true,
       "what": "Final chorus crashing in after the spoken break",
-      "provisional": true
+      "confirmedByUser": true
     },
     "65-alternate-1": {
       "tag": "main",
       "downbeatSec": 39.8978,
       "placed": true,
-      "what": "Title line into the whoa-oh singalong",
-      "provisional": true
+      "what": "Title line into the whoa-oh singalong"
     },
     "65-alternate-2": {
       "tag": "main",
       "downbeatSec": 0.376,
       "placed": true,
-      "what": "Instantly recognisable opening vocal and synth",
-      "provisional": true
+      "what": "Instantly recognisable opening vocal and synth"
     },
     "65-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 144.4089,
       "placed": true,
-      "what": "Full-beat bridge building to hands-up chant",
-      "provisional": true
+      "what": "Full-beat bridge building to hands-up chant"
     },
     "65-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 128.9067,
       "placed": true,
-      "what": "Beat drops out for a soft, airy melodic bridge",
-      "provisional": true
+      "what": "Beat drops out for a soft, airy melodic bridge"
     },
     "65-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 80.38,
       "placed": true,
-      "what": "Punchy rhythmic chant with doubled word endings",
-      "provisional": true
+      "what": "Punchy rhythmic chant with doubled word endings"
     },
     "65-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 63.3889,
       "placed": true,
-      "what": "Bouncy, conversational second verse over sparse synths",
-      "provisional": true
+      "what": "Bouncy, conversational second verse over sparse synths"
     }
   }
 }

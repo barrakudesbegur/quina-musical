@@ -5,42 +5,37 @@
       "downbeatSec": 44.8933,
       "placed": true,
       "what": "First explosive full-band chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "89-alternate-1": {
       "tag": "main",
       "downbeatSec": 63.6889,
       "placed": true,
-      "what": "Title verse over rumba beat",
-      "provisional": true
+      "what": "Title verse over rumba beat"
     },
     "89-alternate-2": {
       "tag": "main",
       "downbeatSec": 95.7667,
       "placed": true,
-      "what": "Patriotic group singalong",
-      "provisional": true
+      "what": "Patriotic group singalong"
     },
     "89-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 164.4578,
       "placed": true,
-      "what": "Repeated communal closing refrain",
-      "provisional": true
+      "what": "Repeated communal closing refrain"
     },
     "89-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.944,
       "placed": true,
-      "what": "Slow, reverberant male choir completely unaccompanied",
-      "provisional": true
+      "what": "Slow, reverberant male choir completely unaccompanied"
     },
     "89-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 135.56,
       "placed": true,
-      "what": "Free-time flamenco-style solo voice and answering guitar",
-      "provisional": true
+      "what": "Free-time flamenco-style solo voice and answering guitar"
     }
   }
 }

@@ -6,52 +6,46 @@
       "placed": true,
       "leadInSec": 1.38,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "28-alternate-1": {
       "tag": "main",
       "downbeatSec": 12.9311,
       "placed": true,
       "leadInSec": 2.67,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "28-alternate-2": {
       "tag": "main",
       "downbeatSec": 110.4289,
       "placed": true,
       "leadInSec": 0.37,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "28-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 60.4289,
       "placed": true,
       "leadInSec": 0.62,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "28-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.424,
       "placed": true,
-      "what": "Stuttering synth riff and isolated group shouts",
-      "provisional": true
+      "what": "Stuttering synth riff and isolated group shouts"
     },
     "28-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 172.9267,
       "placed": true,
-      "what": "Percussion-led outro with sparse shouted responses",
-      "provisional": true
+      "what": "Percussion-led outro with sparse shouted responses"
     },
     "28-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 90.4267,
       "placed": true,
-      "what": "Bouncy, more conversational rap verse",
-      "provisional": true
+      "what": "Bouncy, more conversational rap verse"
     }
   }
 }

@@ -10,52 +10,46 @@
       "placed": true,
       "leadInSec": 2.57,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "61-alternate-1": {
       "tag": "main",
       "downbeatSec": 123.5405,
       "placed": true,
       "leadInSec": 0.26,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "61-alternate-2": {
       "tag": "main",
       "downbeatSec": 15.8934,
       "placed": true,
       "leadInSec": 5.14,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "61-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 100.5993,
       "placed": true,
       "leadInSec": 1.27,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "61-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 157.0699,
       "placed": true,
-      "what": "Dance beat disappears into dramatic strings, chimes and distant choral vocals",
-      "provisional": true
+      "what": "Dance beat disappears into dramatic strings, chimes and distant choral vocals"
     },
     "61-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 1.7758,
       "placed": true,
-      "what": "Dark pulsing electronic bass with distant, ghostly vocal fragments",
-      "provisional": true
+      "what": "Dark pulsing electronic bass with distant, ghostly vocal fragments"
     },
     "61-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 44.1287,
       "placed": true,
-      "what": "Breathy rising vocal with spacious pauses and a spoken interjection",
-      "provisional": true
+      "what": "Breathy rising vocal with spacious pauses and a spoken interjection"
     }
   }
 }

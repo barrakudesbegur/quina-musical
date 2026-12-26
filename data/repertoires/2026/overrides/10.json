@@ -10,44 +10,40 @@
       "placed": true,
       "leadInSec": 2.05,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "10-alternate-1": {
       "tag": "main",
       "downbeatSec": 75.7643,
       "placed": true,
       "leadInSec": 1.21,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "10-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 4.9071,
       "placed": true,
       "leadInSec": 3.79,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "10-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 96.3357,
       "placed": true,
-      "what": "Bright melodic electric guitar solo over driving drums",
-      "provisional": true
+      "what": "Bright melodic electric guitar solo over driving drums"
     },
     "10-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 130.6214,
       "placed": true,
-      "what": "Sudden return to intimate acoustic guitar and conversational singing",
-      "provisional": true
+      "what": "Sudden return to intimate acoustic guitar and conversational singing"
     },
     "10-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 50.6214,
       "placed": true,
-      "what": "Full electric rock verse instead of the acoustic opening",
-      "provisional": true
+      "what": "Full electric rock verse instead of the acoustic opening"
     }
-  }
+  },
+  "downbeatShiftBeats": 2
 }

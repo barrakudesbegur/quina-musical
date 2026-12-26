@@ -5,35 +5,31 @@
       "downbeatSec": 21.1289,
       "placed": true,
       "what": "Signature title singalong",
-      "provisional": true
+      "confirmedByUser": true
     },
     "44-alternate-1": {
       "tag": "main",
       "downbeatSec": 33.5133,
       "placed": true,
-      "what": "Explosive full-band chorus",
-      "provisional": true
+      "what": "Explosive full-band chorus"
     },
     "44-alternate-2": {
       "tag": "main",
       "downbeatSec": 8.0133,
       "placed": true,
-      "what": "First big brass and accordion riff",
-      "provisional": true
+      "what": "First big brass and accordion riff"
     },
     "44-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 45.5111,
       "placed": true,
-      "what": "Bouncy accordion dance break",
-      "provisional": true
+      "what": "Bouncy accordion dance break"
     },
     "44-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 95.0178,
       "placed": true,
-      "what": "Solo melodic bridge with a different vocal rhythm, building to a shouted ending",
-      "provisional": true
+      "what": "Solo melodic bridge with a different vocal rhythm, building to a shouted ending"
     }
   }
 }

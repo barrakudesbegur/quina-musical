@@ -9,49 +9,44 @@
       "downbeatSec": 35.9366,
       "placed": true,
       "what": "First explosive full-band chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "135-alternate-1": {
       "tag": "main",
       "downbeatSec": 147.4517,
       "placed": true,
-      "what": "Final back-to-back chorus restart",
-      "provisional": true
+      "what": "Final back-to-back chorus restart"
     },
     "135-alternate-2": {
       "tag": "main",
       "downbeatSec": 46.8457,
       "placed": true,
-      "what": "Second half of the singalong chorus",
-      "provisional": true
+      "what": "Second half of the singalong chorus"
     },
     "135-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 100.179,
       "placed": true,
-      "what": "Driving electric guitar solo",
-      "provisional": true
+      "what": "Driving electric guitar solo"
     },
     "135-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 6.2396,
       "placed": true,
-      "what": "Bare acoustic strumming and a very distinctive conversational vocal",
-      "provisional": true
+      "what": "Bare acoustic strumming and a very distinctive conversational vocal"
     },
     "135-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 117.7548,
       "placed": true,
-      "what": "Almost spoken bridge over a sparse, bouncing rhythm section",
-      "provisional": true
+      "what": "Almost spoken bridge over a sparse, bouncing rhythm section"
     },
     "135-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 60.179,
       "placed": true,
-      "what": "Clipped, rhythmic verse with prominent bass and muted guitar",
-      "provisional": true
+      "what": "Clipped, rhythmic verse with prominent bass and muted guitar"
     }
-  }
+  },
+  "downbeatShiftBeats": 2
 }

@@ -5,42 +5,37 @@
       "downbeatSec": 92.0756,
       "placed": true,
       "what": "Soaring full-band chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "86-alternate-1": {
       "tag": "main",
       "downbeatSec": 18.3467,
       "placed": true,
-      "what": "Signature opening vocal over the beat",
-      "provisional": true
+      "what": "Signature opening vocal over the beat"
     },
     "86-alternate-2": {
       "tag": "main",
       "downbeatSec": 109.2044,
       "placed": true,
-      "what": "Returning guitar riff with strings and drums",
-      "provisional": true
+      "what": "Returning guitar riff with strings and drums"
     },
     "86-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 170.9578,
       "placed": true,
-      "what": "Repeated title refrain with full band",
-      "provisional": true
+      "what": "Repeated title refrain with full band"
     },
     "86-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 126.4,
       "placed": true,
-      "what": "Drums disappear; exposed voice over slow, swelling strings",
-      "provisional": true
+      "what": "Drums disappear; exposed voice over slow, swelling strings"
     },
     "86-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 33.7889,
       "placed": true,
-      "what": "Gentler vocal restart after a sudden stop and guitar lick",
-      "provisional": true
+      "what": "Gentler vocal restart after a sudden stop and guitar lick"
     }
   }
 }

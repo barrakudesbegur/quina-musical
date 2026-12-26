@@ -5,49 +5,46 @@
       "downbeatSec": 132.3289,
       "placed": true,
       "what": "Big second chorus with dance beat",
-      "provisional": true
+      "confirmedByUser": true
     },
     "100-alternate-1": {
       "tag": "main",
       "downbeatSec": 234.2222,
       "placed": true,
-      "what": "Explosive full-band singalong after piano break",
-      "provisional": true
+      "what": "Explosive full-band singalong after piano break"
     },
     "100-alternate-2": {
       "tag": "main",
       "downbeatSec": 94.9,
       "placed": true,
-      "what": "Emphatic chorus title line",
-      "provisional": true
+      "what": "Emphatic chorus title line"
     },
     "100-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 33.36,
       "placed": true,
-      "what": "Opening vocal hook with funky dance groove",
-      "provisional": true
+      "what": "Opening vocal hook with funky dance groove"
     },
     "100-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 187.18,
       "placed": true,
-      "what": "Dramatically slower, exposed piano and vocal harmonies",
-      "provisional": true
+      "what": "Dramatically slower, exposed piano and vocal harmonies"
     },
     "100-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 166.6911,
       "placed": true,
-      "what": "Funky electronic breakdown with Japanese spoken samples",
-      "provisional": true
+      "what": "Funky electronic breakdown with Japanese spoken samples"
     },
     "100-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 0.532,
       "placed": true,
-      "what": "Isolated bright orchestral chord stabs before the dance beat",
-      "provisional": true
+      "what": "Isolated bright orchestral chord stabs before the dance beat"
     }
-  }
+  },
+  "disableHooks": [
+    "100-secondary-0"
+  ]
 }

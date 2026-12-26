@@ -5,49 +5,43 @@
       "downbeatSec": 180.0378,
       "placed": true,
       "what": "Final chorus with full beat and layered vocals",
-      "provisional": true
+      "confirmedByUser": true
     },
     "8-alternate-1": {
       "tag": "main",
       "downbeatSec": 60.0378,
       "placed": true,
-      "what": "First chorus beat drops back in",
-      "provisional": true
+      "what": "First chorus beat drops back in"
     },
     "8-alternate-2": {
       "tag": "main",
       "downbeatSec": 75.0422,
       "placed": true,
-      "what": "Bouncing electronic dance break",
-      "provisional": true
+      "what": "Bouncing electronic dance break"
     },
     "8-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 30.0444,
       "placed": true,
-      "what": "First pre-chorus lift",
-      "provisional": true
+      "what": "First pre-chorus lift"
     },
     "8-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 150.0467,
       "placed": true,
-      "what": "Nicki’s punchy rap takes over the dance beat",
-      "provisional": true
+      "what": "Nicki’s punchy rap takes over the dance beat"
     },
     "8-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 45.0444,
       "placed": true,
-      "what": "Beat disappears, exposed soaring vocal over soft chords",
-      "provisional": true
+      "what": "Beat disappears, exposed soaring vocal over soft chords"
     },
     "8-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 15.0444,
       "placed": true,
-      "what": "Sparse, bouncy bass groove with clipped vocal echoes",
-      "provisional": true
+      "what": "Sparse, bouncy bass groove with clipped vocal echoes"
     }
   }
 }

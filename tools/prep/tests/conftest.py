@@ -6,6 +6,7 @@ cache, overrides and covers inside pytest's temp dir, which pytest removes.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,9 @@ sys.path.insert(0, str(ANALYSIS))
 import repertoire as repertoires  # noqa: E402
 
 VENV_PY = ANALYSIS / ".venv" / "bin" / "python"
+
+# The made-up songs take a few MB: how full this computer is says nothing about the pipeline (tools/prep/stems.py).
+os.environ["QUINA_MIN_FREE_GB"] = "0"
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not on PATH")
 

@@ -9,42 +9,37 @@
       "downbeatSec": 36.869,
       "placed": true,
       "what": "First full-beat singalong chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "111-alternate-1": {
       "tag": "main",
       "downbeatSec": 123.1547,
       "placed": true,
-      "what": "Final massed-vocal chorus",
-      "provisional": true
+      "what": "Final massed-vocal chorus"
     },
     "111-alternate-2": {
       "tag": "main",
       "downbeatSec": 105.4404,
       "placed": true,
-      "what": "Bouncy call-and-response bridge",
-      "provisional": true
+      "what": "Bouncy call-and-response bridge"
     },
     "111-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 17.4404,
       "placed": true,
-      "what": "First upbeat rumba vocal exchange",
-      "provisional": true
+      "what": "First upbeat rumba vocal exchange"
     },
     "111-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.2976,
       "placed": true,
-      "what": "Bare acoustic guitar and exposed solo singing",
-      "provisional": true
+      "what": "Bare acoustic guitar and exposed solo singing"
     },
     "111-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 55.1547,
       "placed": true,
-      "what": "Different voice, quick conversational verse over a lighter groove",
-      "provisional": true
+      "what": "Different voice, quick conversational verse over a lighter groove"
     }
   }
 }

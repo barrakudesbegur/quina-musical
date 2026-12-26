@@ -6,45 +6,40 @@
       "placed": true,
       "leadInSec": 0.49,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "84-alternate-1": {
       "tag": "main",
       "downbeatSec": 27.9733,
       "placed": true,
       "leadInSec": 1.87,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "84-alternate-2": {
       "tag": "main",
       "downbeatSec": 104.56,
       "placed": true,
       "leadInSec": 1.63,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "84-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 70.0489,
       "placed": true,
       "leadInSec": 2.92,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "84-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 126.8778,
       "placed": true,
-      "what": "Conversational, almost spoken bridge with a bouncing groove that builds into a s",
-      "provisional": true
+      "what": "Conversational, almost spoken bridge with a bouncing groove that builds into a s"
     },
     "84-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 0.264,
       "placed": true,
-      "what": "Dark, spacious guitar introduction leading into a hushed, gravelly vocal",
-      "provisional": true
+      "what": "Dark, spacious guitar introduction leading into a hushed, gravelly vocal"
     }
   }
 }

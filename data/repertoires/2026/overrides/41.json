@@ -5,42 +5,37 @@
       "downbeatSec": 17.5044,
       "placed": true,
       "what": "Signature chorus and beat drop",
-      "provisional": true
+      "confirmedByUser": true
     },
     "41-alternate-1": {
       "tag": "main",
       "downbeatSec": 25.0067,
       "placed": true,
-      "what": "Call-and-response into the low chant",
-      "provisional": true
+      "what": "Call-and-response into the low chant"
     },
     "41-alternate-2": {
       "tag": "main",
       "downbeatSec": 92.5089,
       "placed": true,
-      "what": "Second half of the chorus",
-      "provisional": true
+      "what": "Second half of the chorus"
     },
     "41-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 47.5111,
       "placed": true,
-      "what": "First rapid-fire rap verse",
-      "provisional": true
+      "what": "First rapid-fire rap verse"
     },
     "41-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 2.4929,
       "placed": true,
-      "what": "Bare electronic bleeps and humming before the spoken intro",
-      "provisional": true
+      "what": "Bare electronic bleeps and humming before the spoken intro"
     },
     "41-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 115.0133,
       "placed": true,
-      "what": "Counting chant over a stripped beat into rapid-fire rap",
-      "provisional": true
+      "what": "Counting chant over a stripped beat into rapid-fire rap"
     }
   }
 }

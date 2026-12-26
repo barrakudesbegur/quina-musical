@@ -5,42 +5,38 @@
       "downbeatSec": 174.6867,
       "placed": true,
       "what": "Full-band final chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "98-alternate-1": {
       "tag": "main",
       "downbeatSec": 90.5622,
       "placed": true,
-      "what": "Playful post-chorus singalong",
-      "provisional": true
+      "what": "Playful post-chorus singalong"
     },
     "98-alternate-2": {
       "tag": "main",
       "downbeatSec": 31.1778,
       "placed": true,
-      "what": "Signature opening verse with beat",
-      "provisional": true
+      "what": "Signature opening verse with beat"
     },
     "98-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 13.2378,
       "placed": true,
-      "what": "Distinctive electric guitar riff over percussion",
-      "provisional": true
+      "what": "Distinctive electric guitar riff over percussion"
     },
     "98-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 60.8756,
       "placed": true,
-      "what": "Sweeping sustained melody with fuller rocking guitars",
-      "provisional": true
+      "what": "Sweeping sustained melody with fuller rocking guitars"
     },
     "98-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 99.84,
       "placed": true,
-      "what": "Spoken interjection leading into a twangy electric guitar solo",
-      "provisional": true
+      "what": "Spoken interjection leading into a twangy electric guitar solo"
     }
-  }
+  },
+  "downbeatShiftBeats": 2
 }

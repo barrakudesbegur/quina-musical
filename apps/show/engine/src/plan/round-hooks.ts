@@ -83,7 +83,7 @@ export function climbAt(position: number, wins: readonly number[]): number {
 function songCost(hook: PlannedHook, heard: readonly PlannedHook[]): number {
   const { cost } = HOOK_PLAN;
   const ago = (same: (h: PlannedHook) => boolean) => heard.length - heard.findLastIndex(same);
-  let sum = cost.unknown * (10 - hook.known);
+  let sum = cost.unknown * (10 - hook.known) + (roomType(hook) === 'breather' ? cost.breather : 0);
   if (heard.some((h) => h.id === hook.id)) sum += cost.sameHook + cost.recentHook / ago((h) => h.id === hook.id);
   if (heard.some((h) => h.moment === hook.moment)) sum += cost.sameMoment + cost.recentMoment / ago((h) => h.moment === hook.moment);
   if (hook.feel != null && heard.at(-1)?.feel === hook.feel) sum += cost.likeItsLast;

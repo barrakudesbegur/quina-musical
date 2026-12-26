@@ -5,35 +5,31 @@
       "downbeatSec": 113.76,
       "placed": true,
       "what": "Main funk chorus beat drop",
-      "provisional": true
+      "confirmedByUser": true
     },
     "114-alternate-1": {
       "tag": "main",
       "downbeatSec": 84.38,
       "placed": true,
-      "what": "Famous verse with full percussion",
-      "provisional": true
+      "what": "Famous verse with full percussion"
     },
     "114-alternate-2": {
       "tag": "main",
       "downbeatSec": 62.0267,
       "placed": true,
-      "what": "Bouncy electronic dance riff",
-      "provisional": true
+      "what": "Bouncy electronic dance riff"
     },
     "114-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 33.9956,
       "placed": true,
-      "what": "Drawn-out title call into the drop",
-      "provisional": true
+      "what": "Drawn-out title call into the drop"
     },
     "114-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 7.3156,
       "placed": true,
-      "what": "Almost a cappella vocal with sparse metallic chord hits",
-      "provisional": true
+      "what": "Almost a cappella vocal with sparse metallic chord hits"
     }
   },
   "beatEdits": {

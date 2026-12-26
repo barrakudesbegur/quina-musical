@@ -5,49 +5,43 @@
       "downbeatSec": 213.9333,
       "placed": true,
       "what": "Final chorus with the full dance beat",
-      "provisional": true
+      "confirmedByUser": true
     },
     "30-alternate-1": {
       "tag": "main",
       "downbeatSec": 155.8022,
       "placed": true,
-      "what": "Powerful second half of the chorus",
-      "provisional": true
+      "what": "Powerful second half of the chorus"
     },
     "30-alternate-2": {
       "tag": "main",
       "downbeatSec": 37.6822,
       "placed": true,
-      "what": "First rap verse and beat drop",
-      "provisional": true
+      "what": "First rap verse and beat drop"
     },
     "30-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 168.9244,
       "placed": true,
-      "what": "Electronic bass drop and synth riff",
-      "provisional": true
+      "what": "Electronic bass drop and synth riff"
     },
     "30-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 183.9311,
       "placed": true,
-      "what": "Filtered male chant gradually emerging from the breakdown",
-      "provisional": true
+      "what": "Filtered male chant gradually emerging from the breakdown"
     },
     "30-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 67.6844,
       "placed": true,
-      "what": "Exposed soulful vocal with sparse acoustic guitar",
-      "provisional": true
+      "what": "Exposed soulful vocal with sparse acoustic guitar"
     },
     "30-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 228.9356,
       "placed": true,
-      "what": "Wordless vocal chops over a driving electronic outro",
-      "provisional": true
+      "what": "Wordless vocal chops over a driving electronic outro"
     }
   }
 }

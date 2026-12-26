@@ -43,9 +43,10 @@ def song(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
              "source": {"size": st.st_size, "mtimeNs": st.st_mtime_ns, "downbeatsSha": sha(downbeats)}}
     (tmp_path / "stems" / "7.json").write_text(json.dumps(whole))
 
-    def windowed(hooks: list[float], bars: list[float] = downbeats) -> dict:
-        (tmp_path / "analysis" / "7.json").write_text(json.dumps({"downbeats": bars, "hooks": [{"valid": True, "downbeatSec": sec} for sec in hooks]}))
-        stems.process(repertoire, 7, no_model, ARGS)
+    def windowed(hooks: list[float], bars: list[float] = downbeats, turns: list[float] = [], model=no_model) -> dict:
+        tagged = [*((sec, "best") for sec in hooks), *((sec, "secondary") for sec in turns)]
+        (tmp_path / "analysis" / "7.json").write_text(json.dumps({"downbeats": bars, "hooks": [{"valid": True, "downbeatSec": sec, "tag": tag} for sec, tag in tagged]}))
+        stems.process(repertoire, 7, model, ARGS)
         return json.loads((tmp_path / "stems" / "7.json").read_text())
 
     return SimpleNamespace(parts=parts, folder=cache / "7" / "stems", windowed=windowed, whole=whole)
@@ -77,3 +78,37 @@ def test_a_song_with_windowed_parts_only_is_separated_when_its_hook_moves(song):
     assert song.windowed([120.0])["windows"][1]["startSec"] == 88, "nothing to do"
     with pytest.raises(AssertionError, match="separated again"):
         song.windowed([60.0])
+
+
+def spans(rec: dict) -> list[tuple[float, float]]:
+    return [(w["startSec"], w["endSec"]) for w in rec["windows"]]
+
+
+def test_a_turn_hook_gets_a_short_window_of_its_own(song):
+    rec = song.windowed([120.0], turns=[60.0, 150.0, 175.0, 5.0])
+    # 150 is inside the best hook's (88 to 168) only up to 168, so it has its own, joined with 175's; 5 is inside the intro's.
+    assert spans(rec) == [(0, 30), (45.5, 82), (88, 168), (135.5, 197)]
+    assert len(list(song.folder.iterdir())) == 12
+
+
+def test_a_turn_from_the_songs_start_makes_the_intros_window_longer(song):
+    assert spans(song.windowed([120.0], turns=[14.0])) == [(0, 36), (88, 168)], "one file starts at 0"
+
+
+def test_new_turns_leave_the_stored_files_as_they_are(song):
+    class Model:
+        """The same song, separated again: every sample one step off."""
+        torch, device, model_sr = SimpleNamespace(__version__="0"), "cpu", stems.SR
+
+        def __call__(self, mix, seed):
+            made = {name: (q.astype(np.float32) + 1) / 32768 / stems.STEM_GAIN for name, q in song.parts.items()}
+            return {**made, "other": mix - sum(made.values())}
+
+    song.windowed([120.0])
+    before = {p.name: p.read_bytes() for p in song.folder.iterdir()}
+    rec = song.windowed([120.0], turns=[60.0], model=Model)
+    after = {p.name: p.read_bytes() for p in song.folder.iterdir()}
+    assert spans(rec) == [(0, 30), (45.5, 82), (88, 168)]
+    assert {name: after[name] for name in before} == before and len(after) == 9
+    song.windowed([120.0], turns=[60.0])  # all there: nothing is separated again
+    song.windowed([120.0])  # nor when a turn goes: its window stays, unused

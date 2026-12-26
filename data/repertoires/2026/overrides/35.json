@@ -5,49 +5,44 @@
       "downbeatSec": 120.02,
       "placed": true,
       "what": "Bright, forceful second chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "35-alternate-1": {
       "tag": "main",
       "downbeatSec": 224.7489,
       "placed": true,
-      "what": "Full-beat return of the signature chant",
-      "provisional": true
+      "what": "Full-beat return of the signature chant"
     },
     "35-alternate-2": {
       "tag": "main",
       "downbeatSec": 41.4711,
       "placed": true,
-      "what": "Deep-voiced chorus and first beat drop",
-      "provisional": true
+      "what": "Deep-voiced chorus and first beat drop"
     },
     "35-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 66.0178,
       "placed": true,
-      "what": "Punchy change of singer and rhythm",
-      "provisional": true
+      "what": "Punchy change of singer and rhythm"
     },
     "35-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 163.1022,
       "placed": true,
-      "what": "Stripped-back rhythmic chant with emphatic pauses",
-      "provisional": true
+      "what": "Stripped-back rhythmic chant with emphatic pauses"
     },
     "35-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 146.2,
       "placed": true,
-      "what": "Bright brass-led dance break with shouted exchanges",
-      "provisional": true
+      "what": "Bright brass-led dance break with shouted exchanges"
     },
     "35-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 243.8133,
       "placed": true,
-      "what": "Acoustic guitar and waves with playful spoken farewell",
-      "provisional": true
+      "what": "Acoustic guitar and waves with playful spoken farewell"
     }
-  }
+  },
+  "downbeatShiftBeats": 2
 }

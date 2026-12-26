@@ -6,52 +6,46 @@
       "placed": true,
       "leadInSec": 2.87,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "20-alternate-1": {
       "tag": "main",
       "downbeatSec": 165.8778,
       "placed": true,
       "leadInSec": 0.83,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "20-alternate-2": {
       "tag": "main",
       "downbeatSec": 108.5,
       "placed": true,
       "leadInSec": 0,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "20-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 19.8156,
       "placed": true,
       "leadInSec": 0.12,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "20-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 151.9711,
       "placed": true,
-      "what": "Almost a cappella chant, building into layered voices",
-      "provisional": true
+      "what": "Almost a cappella chant, building into layered voices"
     },
     "20-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 194.58,
       "placed": true,
-      "what": "Exposed massed vocals with sparse, emphatic accompaniment",
-      "provisional": true
+      "what": "Exposed massed vocals with sparse, emphatic accompaniment"
     },
     "20-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 49.3689,
       "placed": true,
-      "what": "Rhythmic vocal build with a repeated questioning refrain",
-      "provisional": true
+      "what": "Rhythmic vocal build with a repeated questioning refrain"
     }
   }
 }

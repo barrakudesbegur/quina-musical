@@ -6,28 +6,25 @@
       "placed": true,
       "leadInSec": 0.99,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "110-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 185.0356,
       "placed": true,
-      "what": "Twangy melodic electric guitar solo",
-      "provisional": true
+      "what": "Twangy melodic electric guitar solo"
     },
     "110-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 4.4867,
       "placed": true,
-      "what": "Intimate vocal with sparse acoustic strumming",
-      "provisional": true
+      "what": "Intimate vocal with sparse acoustic strumming"
     },
     "110-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 139.9,
       "placed": true,
-      "what": "More emphatic, plaintive bridge with spacious phrasing",
-      "provisional": true
+      "what": "More emphatic, plaintive bridge with spacious phrasing"
     }
   }
 }
