@@ -144,12 +144,21 @@ export function landed(core: EngineCore, plan: ShowPlan): void {
   rt.outgoing = null;
   core.graph.closeLooks(); // a Trio's records ended a breath ago, its drums as the song came in
   core.trio.over();
+  // Nothing new decodes in the landing's own tick: the songs to come wait too (music.ts prepareHooks).
+  rt.quietUntil = plan.T + ENGINE.decodeAfterLandingSec;
   // The landed song's stem lanes (P1), for its own exit next time: once the landing is past (ENGINE.decodeAfterLandingSec).
   const deck = rt.current;
   if (deck?.hookId) {
     const { songId, hookId, analysis } = deck;
     addTask(core, plan.T + ENGINE.decodeAfterLandingSec, () => {
-      if (rt.current === deck) void core.stems.ensureLanes(songId, hookId, analysis).then((lanes) => (deck.lanes = lanes));
+      if (rt.current !== deck) return;
+      void core.stems.ensureLanes(songId, hookId, analysis).then((lanes) => {
+        deck.lanes = lanes;
+        // The lanes cover all that is left of the parts it landed with.
+        if (!lanes || rt.current !== deck) return;
+        deck.stems = null;
+        core.stems.letGo(songId);
+      });
     });
   }
   if (outgoing) addTask(core, Math.max(plan.a?.stopAt ?? plan.T, plan.T) + 3, () => outgoing.dispose());

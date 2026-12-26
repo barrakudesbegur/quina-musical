@@ -96,7 +96,8 @@ import { phasePlan, standingPlan } from '../game/phase.ts';
 import { planTransition, summarize, trimDbFor, LOOKAHEAD_SEC } from '../plan/planner.ts';
 import { barSpan, openSuspense, releaseSuspense, suspenseBar, suspenseFromExit, suspenseTease, type SuspenseOpen } from '../plan/suspense.ts';
 import { PLACES, drawDecoys, lookEvents, openTrio, releaseTrio, soundsAt, tempoGap, type Look, type Place, type TrioSong } from '../plan/trio.ts';
-import { pickHook, usableHooks } from '../plan/hooks.ts';
+import { bestHook, pickHook, usableHooks } from '../plan/hooks.ts';
+import { isNoted, planRoundHooks, plannedHooks, type PlannedHook, type SongToCome } from '../plan/round-hooks.ts';
 import { START_SPECS } from '../plan/starts.ts';
 import { tempoMatch } from '../plan/tempo.ts';
 import { spinWindow, slotSec, alignedPress, autoPressAt, pressAfterHold, scheduleEstimate, driftNudge, roundLengthSec, roundSongs, gapsOf, slotsSec, autoPaceSec, PACE_LIMITS, type ScheduleEstimate } from '../plan/pace.ts';
@@ -112,7 +113,7 @@ import { fakeOutOf } from '../wheel/solver.ts';
 const drumSpinSeed = (seed: number): number => Math.floor(seededRandom(seed ^ 0x27d4eb2d)() * 2 ** 32) >>> 0;
 /** A fresh public seed for a round's drum order, drawn apart from the Game's seeded stream (D237). */
 const freshDrumSeed = (): number => Math.floor(secureRandom() * 2 ** 32) >>> 0;
-import type { Analysis, Hook } from '../analysis.ts';
+import type { Analysis, Hook, IndexSong } from '../analysis.ts';
 import type { Card } from '../game/cards.ts';
 import type { PhaseStep } from '../game/phase.ts';
 import type { BlendSource, Plan, PlanError, PlanMemory, SignatureSource } from '../plan/planner.ts';
@@ -288,6 +289,11 @@ export interface RejectEffect {
   cmd: string | null;
   reason: RejectReason;
   detail?: string;
+}
+/** The next song lands on another hook than when it was decoded: get what its transitions play ready there. */
+export interface PrepareHookEffect {
+  type: 'prepareHook';
+  songId: number;
 }
 /** Decode these songs (the current one and the next two). */
 export interface PrefetchEffect {
@@ -666,6 +672,7 @@ export type Effect =
   | EmitEffect
   | RejectEffect
   | PrefetchEffect
+  | PrepareHookEffect
   | StartTransitionEffect
   | LandedEffect
   | CancelTransitionEffect
@@ -805,6 +812,11 @@ export interface SongInfo {
   /** Its tempo and beats a bar, from the index: which songs can stand beside it in a Trio (plan/trio.ts). */
   bpm?: number;
   beatsPerBar?: number;
+  /** Its hooks and what each is, from the index: the round's are planned over the whole Queue, decoded or not
+   * (plan/round-hooks.ts). Without any that somebody listened to, a song's slots take turns (plan/hooks.ts). */
+  hooks?: IndexSong['hooks'];
+  durationSec?: number;
+  audibleEndSec?: number;
 }
 
 /** Audio-clock time of the pending automatic Next. */
@@ -1043,6 +1055,10 @@ export class Show {
   suspense: SuspenseState | null = null;
   /** The next song's hook, chosen early so its Blend render can be prepared. */
   nextHook: { songId: number; hook: Hook } | null = null;
+  /** Each song's hooks as the round's plan sees them; empty when nobody listened to the repertoire's (D643's turns). */
+  readonly hookCatalog = new Map<number, PlannedHook[]>();
+  /** The plan of the round's hooks and what it was made from (roundHooks). PRIVATE: it knows which songs complete a card. */
+  hookPlan: { key: string; model: PhaseStep[] | null; before: LandedHook[]; hooks: ReadonlyMap<number, string> } | null = null;
   /**
    * The next transition's seed (its plan's draws: the recipe, the hook's moves, the drum's Spin), drawn once and kept
    * until a Spin starts with it, so the plan the state shows before the press (`comingSpin`) is the one the press then
@@ -1208,6 +1224,9 @@ export class Show {
     this.cardTypes = cardTypes;
     this.gameId = restore?.gameId || gameId || newGameId(env);
     this.catalog = new Map(songs.map((s) => [s.id, s]));
+    if (songs.some((s) => s.hooks && isNoted({ hooks: s.hooks }))) {
+      for (const s of songs) this.hookCatalog.set(s.id, plannedHooks({ ...s, hooks: s.hooks ?? [] }));
+    }
     this.fixedQueue = fixedQueue;
     this.game = {
       pace: PACE.defaultSec,
@@ -2816,7 +2835,7 @@ export class Show {
     if (!s.open.overA || !s.hover.length) return null;
     const songId = s.hover[s.teases % s.hover.length];
     const analysis = this.env.analysis(songId);
-    const hook = songId === s.songId ? s.open.hook : analysis ? usableHooks(analysis)[0] : null;
+    const hook = songId === s.songId ? s.open.hook : analysis ? this.usableBest(analysis) : null;
     if (!analysis || !hook) return null;
     const tease = suspenseTease(s.open, k, { songId, analysis, hook });
     if (!tease) return null;
@@ -3339,13 +3358,12 @@ export class Show {
     this.prefetch();
   }
 
-  /** `songId` comes back from the hook it landed on (else its first usable one) at `at`, as the playing song (D345). */
+  /** `songId` comes back from the hook it landed on (else its best one) at `at`, as the playing song (D345). */
   replayFromHook(songId: number, at: number): boolean {
     const analysis = this.env.analysis(songId);
     if (!analysis) return false;
     const landedHook = [...this.history].reverse().find((h) => h.songId === songId)?.hookId;
-    const hooks = usableHooks(analysis);
-    const hook = hooks.find((h) => h.id === landedHook) ?? hooks[0];
+    const hook = usableHooks(analysis).find((h) => h.id === landedHook) ?? this.usableBest(analysis);
     if (!hook) return false;
     const offset = Math.max(0, hook.downbeatSec - (hook.pickupSec || 0));
     this.replay({ songId, startCtx: at, offset, rate: 1, landedDownbeatIndex: hook.downbeatIndex ?? null, hookId: hook.id, endCtx: at + analysis.source.durationSec - offset }, HOLD.replayFadeSec);
@@ -3559,6 +3577,8 @@ export class Show {
     if (this.nextHook?.songId !== nextId || this.nextHook.hook.id !== hook?.id) {
       this.nextHook = hook ? { songId: nextId, hook } : null;
       this.blendRequested = '';
+      // Decoded for this hook already, but for a plan that changed since (Enrere, the Line confirmed, the cards in play).
+      if (hook) this.out.push({ type: 'prepareHook', songId: nextId });
     }
     const cur = this.current;
     if (!this.nextHook || !cur) return;
@@ -5609,14 +5629,69 @@ export class Show {
   }
 
   /**
-   * The hook `songId` lands on now (D643, plan/hooks.ts pickHook): its best hook on its first play of the night (D174),
-   * in the late and final Phases (the Phase the engine decides with, the presenters' override included, never the Heat),
-   * out of a Suspense, and all through the Desgraciat and the Especial (D669); otherwise whichever of its best and alternate hooks it landed on longest ago tonight, its
-   * reserve hooks joining once each alternate has had a turn. Null when it has no usable hook.
+   * The hook `songId`, still to come, lands on: its best one out of a Suspense, on its first play of the night (D174),
+   * all through the Desgraciat and the Especial (D669) and when it completes a card; otherwise the one the round's plan
+   * gives it (D689, roundHooks). In a repertoire whose hooks nobody listened to, its slots take turns, and the best is
+   * for the late and final Phases too (D643, plan/hooks.ts pickHook). Null when it has no usable hook.
    */
   hookFor(songId: number, analysis: Analysis, { suspense = false, minTailSec = Math.min(12, this.spin().slot + 2) } = {}): Hook | null {
-    const bestHookOnly = suspense || BEST_HOOK_ROUNDS.includes(this.round.kind) || this.isFirstPlay(songId) || PHASES[this.phaseName()].bestHookOnly;
+    const position = this.queue.indexOf(songId, this.position + 1);
+    if (this.hookCatalog.size) {
+      const planned = suspense ? null : this.roundHooks().get(position);
+      const hook = planned == null ? null : analysis.hooks.find((h) => h.valid && h.id === planned);
+      // Without one: its best. So is a hook the index has and the song's own file doesn't.
+      return hook ?? pickHook(analysis, { bestHookOnly: true }, [], { minTailSec });
+    }
+    const phase = position > this.position + 1 ? this.phaseStep(position)?.phase ?? 'early' : this.phaseName();
+    const bestHookOnly = suspense || BEST_HOOK_ROUNDS.includes(this.round.kind) || this.isFirstPlay(songId) || PHASES[phase].bestHookOnly;
     return pickHook(analysis, { bestHookOnly }, this.hookHistory(), { minTailSec });
+  }
+
+  /** Its best hook, while there is some of the song after it. */
+  usableBest(analysis: Analysis): Hook | null {
+    return pickHook(analysis, { bestHookOnly: true }, [], { minTailSec: 8 });
+  }
+
+  /** The hooks to have ready for a song to come: the one it lands on, and its best, which a Suspense lands on. */
+  hooksToLoad(songId: number): string[] {
+    const analysis = this.env.analysis(songId);
+    if (!analysis) return [];
+    return [...new Set([this.hookFor(songId, analysis), bestHook(analysis)].flatMap((h) => (h ? [h.id] : [])))];
+  }
+
+  /**
+   * The hook each song to come lands on, by its Queue index (plan/round-hooks.ts), over the whole Queue: worked out
+   * again only when the round, a landing, the cards in play or the Phase change it. PRIVATE.
+   */
+  roundHooks(): ReadonlyMap<number, string> {
+    const m = this.phaseModel;
+    const from = this.position + 1;
+    const counted = this.landings.filter((l) => !l.undone);
+    const last = counted.at(-1);
+    const songs = this.roundSongsNow();
+    const key = `${this.round.number} ${this.round.kind} ${from} ${this.phaseName()} ${songs} ${m.start} ${counted.length} ${last?.hookId ?? ''} ${this.queue.join()}`;
+    const was = this.hookPlan;
+    if (was && was.key === key && was.model === m.plan && was.before === this.hooksBefore) return was.hooks;
+    const cards = m.valid.length > 0 && m.kind !== 'standing';
+    const always = BEST_HOOK_ROUNDS.includes(this.round.kind);
+    const toCome = this.queue.slice(from).map((songId, i): SongToCome => {
+      const position = from + i;
+      const step = this.phaseStep(position);
+      const phase = i === 0 ? this.phaseName() : step?.phase ?? 'early';
+      return {
+        songId, position, hooks: this.hookCatalog.get(songId) ?? [],
+        best: always || this.isFirstPlay(songId) || (cards && (step?.completes ?? 0) > 0),
+        near: PHASES[phase].bestHookOnly,
+      };
+    });
+    const wins = [m.start - 1, ...(cards ? (m.plan ?? []).filter((s) => s.completes > 0).map((s) => s.position) : []), Math.round(songs) - 1];
+    const hooks = planRoundHooks({
+      songs: toCome, history: this.hookHistory(),
+      before: last && last.songId === this.queue[this.position] ? this.hookCatalog.get(last.songId)?.find((h) => h.id === last.hookId) ?? null : null,
+      wins: [...new Set(wins)].filter((w) => w >= 0).sort((a, b) => a - b),
+    });
+    this.hookPlan = { key, model: m.plan, before: this.hooksBefore, hooks };
+    return hooks;
   }
 
   /** The hooks songs landed on tonight, oldest first: the earlier rounds', then this round's counted landings (one undone

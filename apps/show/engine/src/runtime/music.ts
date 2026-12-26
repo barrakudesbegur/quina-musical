@@ -162,20 +162,31 @@ export function prefetch(core: EngineCore, ids: readonly number[], decodedOnly: 
   }
 }
 
+/**
+ * A song still to land: the stems (a Tease uses them) and pre-verbs of the hook it lands on and of its best (D689: a song
+ * may have seven, and each is 23 MB). A missing stem never blocks the landing.
+ */
+export function prepareHooks(core: EngineCore, id: number): void {
+  const { rt, loader, stems, preverbs, ctx } = core;
+  // Just landed: a hook changed by the landing itself (a Suspense on the best, a Line confirmed) waits as a new song does.
+  if (rt.quietUntil > ctx.currentTime) return addTask(core, rt.quietUntil, () => prepareHooks(core, id));
+  const entry = loader.get(id);
+  if (!entry || id === rt.current?.songId) return; // its decode comes here once it is done; the song playing has its lanes
+  const hookIds = machine(core).hooksToLoad(id);
+  void preverbs.ensure(id, entry.analysis, entry.buffer, hookIds);
+  // D12 from B's voice: a second pre-verb per hook from its vocal stem, once the stems are decoded.
+  void stems.ensure(id, entry.analysis, hookIds).then(() => preverbs.ensureVocals(id, entry.analysis, (hookId) => stems.forHook(id, hookId), hookIds));
+}
+
 /** Decode these songs, with their Signatures and, for the songs still to land, their pre-verbs and stems. */
 function decodeSongs(core: EngineCore, ids: readonly number[]): void {
-  const { rt, loader, stems, signatures, preverbs, host } = core;
+  const { loader, signatures, host } = core;
   for (const id of ids) {
     signatures.ensure(id); // the playing song keeps its own for an echo exit
     loader
       .ensure(id)
       .then((entry) => {
-        // Stems for the songs still to land (a Tease uses them); a missing stem never blocks the landing.
-        if (id !== rt.current?.songId) {
-          preverbs.ensure(id, entry.analysis, entry.buffer);
-          // D12 from B's voice: a second pre-verb per hook from its vocal stem, once the stems are decoded.
-          void stems.ensure(id, entry.analysis).then(() => preverbs.ensureVocals(id, entry.analysis, (hookId) => stems.forHook(id, hookId)));
-        }
+        prepareHooks(core, id);
         core.run(machine(core).decoded(id));
       })
       .catch((error: unknown) => {

@@ -202,9 +202,12 @@ export function blendAnchors(plan: BlendPlan): BlendAnchors {
   };
 }
 
-/** The stored stem window covering samples [startSample, endSample) of the song, as stretch.py's stems_source picks it. */
+/** The stored stem window covering samples [startSample, endSample) of the song: windows may overlap, and the one that
+ * ends last has the most context after the section (what a window lacks of it reads as silence). */
 export function stemsWindowFor(meta: StemsMeta, startSample: number, endSample: number): StemWindow | null {
-  return meta.windows.find((w) => w.startSample <= startSample && endSample <= w.startSample + w.lengthSamples) ?? null;
+  const end = (w: StemWindow) => w.startSample + w.lengthSamples;
+  return meta.windows.filter((w) => w.startSample <= startSample && endSample <= end(w))
+    .reduce<StemWindow | null>((best, w) => (best && end(best) >= end(w) ? best : w), null);
 }
 
 /** Where the requested bars sit in the render (stretch.py _request_block) for a render of exactly these bars. */

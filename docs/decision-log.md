@@ -3932,6 +3932,19 @@ The user, after a test with their family: "when the player app is empty, it show
 - **Everywhere it shows:** the welcome, Cartrons, the empty Historial, and a Break (a short arrow on each side of the words). On a small phone it's one line and one arrow, so the buttons stay where they were.
 By: the user, 26 Dec (the arrows and the matching text); the words and the drawing are Claude's. Amends: D290 (its heading). Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md › `tile-scribble`; apps/player/components/EmptyCards.svelte; packages/ui/components/ScribbleArrow.svelte.
 
+### D689 · Hooks by what they do to the room, planned over the whole round · 2026-12-26 · Active
+
+The user: "the hooks you made with astra are really good … what i want to change is the logic that decides whan to play each and what are the types. because i feel many hooks in reserves are cool and would be a pity they never plated, because the best and 2 alternates usually feel very similar and dont give variety … consider that we know the song order of the round and that may let us make a better algorythm". On a page with three questions, tried on four simulated nights: "lets do your recommendations for the hooks".
+- **Before:** with every hook accepted, D643 would land on a reserve in 35 of 528 landings, and 56 % of the times a song came back the room would hear a moment it had already heard that night. 104 of the 255 alternates are a chorus.
+- **Three types,** from how well the room knows a hook and how much energy it has: anthem (444), twist (287), breather (135). The slots stay in «Cançons», where the user places and swaps hooks.
+- **The round is planned as a whole,** over its known Queue: something new for each song, unlike its neighbours, never two breathers in a row, and the energy climbing to the next win.
+- **Near a win,** only the song that completes a card must land on its best hook. The others in the late and final Phases may use any anthem.
+- **Measured** on whole nights of the engine: 144 landings on reserves and 31 % of returns on a moment heard before.
+- **Memory:** a song's separated parts were decoded round every hook it has, 23 MB each. Now only round the one it lands on and its best, never in a landing's own second, and they go once it plays from its lanes.
+- **Never too loud, never cut short:** a hook that starts bare is trimmed so that nothing in its first 20 s goes more than 3 dB over the target (one went 11 over, when the band came in), and a hook with under 20 s of the song left to hear isn't used, as the next song would come early. No best hook changes.
+- **The projector is no longer told a landing's hook:** the best hook of a song heard before can only mean that somebody is about to complete a card.
+By: the user, 26 Dec (the three picks); the costs and how it's built are Claude's. Amends: D643 (the turns, and the best in all of the late and final Phases), D665 (every draft is accepted). Keeps: D174, D669. Lives in: requirements/songs-and-cards.md › Hooks; GLOSSARY.md; data/repertoires/2026/moments.json; tools/prep/steps/moments.py; apps/show/engine/src/plan/round-hooks.ts, config.ts (`HOOK_PLAN`); apps/show/tests/round-hooks.test.ts.
+
 ### D690 · The next song can be hidden behind a record, and the guide opens on «Horari» · 2026-12-26 · Active
 
 The user: "i also want a switch on the console next song that collapses/expands it. in case the presenters dont want to know it. maybe when collapsed it can just be a button/switch on the right of the [Pace], and when expanded a small corner top-right switch on the next song panel. and it has a morph animation"; and "when guio de la nit opens i want it uses the schedule by default, and it remembers in the session storage the one that was open".

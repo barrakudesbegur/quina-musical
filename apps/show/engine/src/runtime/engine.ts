@@ -312,7 +312,7 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         random: secureRandom,
       },
       // Each song with its pools (D178, D268): a round's Queue is a Shuffle of its side's pool's members.
-      songs: songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s), bpm: s.bpm, beatsPerBar: s.beatsPerBar })),
+      songs: songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s), bpm: s.bpm, beatsPerBar: s.beatsPerBar, hooks: s.hooks, durationSec: s.durationSec, audibleEndSec: s.audibleEndSec })),
       cards,
       cardTypes,
       // The cards in play are the Game's (D341): a resumed Game's come from its journal; a new Game starts with none,

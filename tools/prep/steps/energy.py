@@ -29,6 +29,23 @@ def per_bar(mono: np.ndarray, sr: int, downbeats: np.ndarray, onset_env: np.ndar
     return {"barRmsDb": rms_db, "barOnset": onset}
 
 
+# Where a song's audio dies, as the engine finds it (apps/show/engine/src/plan/repeat.ts audibleEndSec, config.ts REPEAT).
+END_REFERENCE_SEC, END_WINDOW_SEC, END_DROP_DB = 3.0, 0.25, -12.0
+
+
+def audible_end(signal: np.ndarray, sr: int, reference: float) -> float:
+    """The end of the last quarter of a second within 12 dB of the 3 s from `reference` (the best hook): the quiet end of a
+    fade-out and the silence after it are left out."""
+    power = np.mean(np.asarray(signal, dtype=np.float64) ** 2, axis=1) if signal.ndim > 1 else np.asarray(signal, dtype=np.float64) ** 2
+    first, last = int(round(reference * sr)), min(len(power), int(round((reference + END_REFERENCE_SEC) * sr)))
+    threshold = np.mean(power[first:last]) * 10 ** (END_DROP_DB / 10)
+    window = int(round(END_WINDOW_SEC * sr))
+    for to in range(len(power), first + window - 1, -window):
+        if np.mean(power[to - window:to]) >= threshold:
+            return to / sr
+    return last / sr
+
+
 def rms_db(mono: np.ndarray, sr: int, start: float, seconds: float) -> float | None:
     seg = mono[int(max(0, start) * sr): int((start + seconds) * sr)]
     if not len(seg):

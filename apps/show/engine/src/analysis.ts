@@ -49,7 +49,26 @@ export interface IndexSong {
   bpm?: number;
   beatsPerBar?: number;
   excluded: boolean;
-  hooks: { id: string; valid: boolean }[];
+  durationSec?: number;
+  /** Where its audio dies: the quiet end of a fade-out comes after. */
+  audibleEndSec?: number;
+  hooks: IndexHook[];
+}
+
+/** A hook as the index lists it, with what was heard there (data/repertoires/<name>/moments.json, D689). */
+export interface IndexHook {
+  id: string;
+  valid: boolean;
+  tag?: string;
+  downbeatSec?: number;
+  /** The song second of the first hook that feels like the same moment: this one's own, or an earlier one's. */
+  moment?: number;
+  /** What part of the song it is: `chorus`, `verse`, `rap`, `intro`… */
+  kind?: string;
+  /** 1 (bare) to 5 (the full band). */
+  energy?: number;
+  /** How sure the room is to know the song from it within two seconds, 1 to 10. */
+  known?: number;
 }
 
 /** Untrusted JSON: a plain object whose fields are still to be checked. */
@@ -144,9 +163,11 @@ export function checkStemsMeta(m: unknown): StemsMeta | null {
   return isStemsMeta(m) ? m : null;
 }
 
-/** The stored window that covers [fromSec, toSec] of the song, if any. */
+/** The stored window that covers [fromSec, toSec] of the song, if any: windows may overlap (each hook has its own), and
+ * the one that ends last leaves the most to play after it. */
 export function stemWindowFor(meta: StemsMeta, fromSec: number, toSec: number): StemWindow | null {
-  return meta.windows.find((w) => w.startSec <= fromSec + 1e-6 && w.endSec >= toSec - 1e-6) ?? null;
+  return meta.windows.filter((w) => w.startSec <= fromSec + 1e-6 && w.endSec >= toSec - 1e-6)
+    .reduce<StemWindow | null>((best, w) => (best && best.endSec >= w.endSec ? best : w), null);
 }
 
 // ---- Signatures (data/signatures/<id>.json, written by tools/prep/signatures.py) ---------------------------

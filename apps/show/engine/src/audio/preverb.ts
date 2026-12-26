@@ -83,16 +83,19 @@ export async function renderPreverb(source: AudioBuffer, { fromSec, durSec, rt60
   return swell;
 }
 
-/** One song's renders, by preverbKey: `promise` settles once every hook is rendered (or given up on); `vocals` once
- * the vocal renders are. */
+/** One song's renders, by preverbKey: `promise` settles once every hook asked for is rendered (or given up on);
+ * `vocals` once their vocal renders are. */
 interface SongPreverbs {
   promise: Promise<void>;
-  vocals: Promise<void> | null;
+  vocals: Promise<void>;
   buffers: Map<string, AudioBuffer>;
+  /** The keys rendered, rendering or given up on. */
+  asked: Set<string>;
 }
 
-/** The hooks a pre-verb is rendered for: the valid best, alternate and reserve ones (any a song may land on, D643). */
-const renderedHooks = (analysis: Analysis): Hook[] => analysis.hooks.filter((h) => h.valid && LANDING_TAGS.includes(h.tag));
+/** The hooks a pre-verb is rendered for: the valid best, alternate and reserve ones, or those of them in `hookIds`. */
+const renderedHooks = (analysis: Analysis, hookIds: readonly string[] | null): Hook[] =>
+  analysis.hooks.filter((h) => h.valid && LANDING_TAGS.includes(h.tag) && (!hookIds || hookIds.includes(h.id)));
 
 /** The excerpt for a hook: its pickup, one beat, and the reverb's length. */
 function excerpt(analysis: Analysis, hook: Hook): { fromSec: number; durSec: number; rt60: number } {
@@ -104,19 +107,18 @@ function excerpt(analysis: Analysis, hook: Hook): { fromSec: number; durSec: num
 export class PreverbStore {
   readonly songs = new Map<number, SongPreverbs>();
 
-  /** Render the pre-verb of each valid best, alternate and reserve hook. Never rejects. */
-  ensure(songId: number, analysis: Analysis, buffer: AudioBuffer): Promise<void> {
-    let entry = this.songs.get(songId);
-    if (!entry) {
-      const created: SongPreverbs = { buffers: new Map(), promise: Promise.resolve(), vocals: null };
-      created.promise = (async () => {
-        for (const hook of renderedHooks(analysis)) {
-          created.buffers.set(preverbKey(hook.id), await renderPreverb(buffer, { ...excerpt(analysis, hook), fadeInSec: MOVES.preverb.fadeInSec }));
-        }
-      })().catch((error: unknown) => console.warn('preverb', songId, error));
-      this.songs.set(songId, created);
-      entry = created;
-    }
+  /** Render the pre-verb of each valid best, alternate and reserve hook (of `hookIds` only, when given). Never rejects. */
+  ensure(songId: number, analysis: Analysis, buffer: AudioBuffer, hookIds: readonly string[] | null = null): Promise<void> {
+    const entry: SongPreverbs = this.songs.get(songId) ?? { buffers: new Map(), asked: new Set(), promise: Promise.resolve(), vocals: Promise.resolve() };
+    this.songs.set(songId, entry);
+    const fresh = renderedHooks(analysis, hookIds).filter((h) => !entry.asked.has(preverbKey(h.id)));
+    if (!fresh.length) return entry.promise;
+    for (const h of fresh) entry.asked.add(preverbKey(h.id));
+    entry.promise = entry.promise.then(async () => {
+      for (const hook of fresh) {
+        entry.buffers.set(preverbKey(hook.id), await renderPreverb(buffer, { ...excerpt(analysis, hook), fadeInSec: MOVES.preverb.fadeInSec }));
+      }
+    }).catch((error: unknown) => console.warn('preverb', songId, error));
     return entry.promise;
   }
 
@@ -124,21 +126,23 @@ export class PreverbStore {
    * D12 from B's voice: render each hook's pre-verb from its vocal stem too, once the stems around it are decoded
    * (`stemsFor`, StemStore.forHook). Hooks whose stems do not cover the excerpt are skipped. Never rejects.
    */
-  ensureVocals(songId: number, analysis: Analysis, stemsFor: (hookId: string) => StemSlices | null): Promise<void> {
+  ensureVocals(songId: number, analysis: Analysis, stemsFor: (hookId: string) => StemSlices | null, hookIds: readonly string[] | null = null): Promise<void> {
     const entry = this.songs.get(songId);
     if (!entry) return Promise.resolve();
-    entry.vocals ??= (async () => {
-      await entry.promise;
-      for (const hook of renderedHooks(analysis)) {
+    entry.vocals = Promise.all([entry.promise, entry.vocals]).then(async () => {
+      for (const hook of renderedHooks(analysis, hookIds)) {
+        const key = preverbKey(hook.id, 'vocals');
         const stems = stemsFor(hook.id);
         const vocals = stems?.buffers.vocals;
-        if (!stems || !vocals) continue;
+        // Not asked for until its stems are in: a hook's may come later.
+        if (!stems || !vocals || entry.asked.has(key)) continue;
+        entry.asked.add(key);
         const cut = excerpt(analysis, hook);
         const fromSec = cut.fromSec - stems.startSec;
         if (fromSec < 0 || fromSec + cut.durSec > vocals.duration) continue;
-        entry.buffers.set(preverbKey(hook.id, 'vocals'), await renderPreverb(vocals, { ...cut, fromSec, gain: stems.scale, fadeInSec: MOVES.preverb.fadeInSec }));
+        entry.buffers.set(key, await renderPreverb(vocals, { ...cut, fromSec, gain: stems.scale, fadeInSec: MOVES.preverb.fadeInSec }));
       }
-    })().catch((error: unknown) => console.warn('preverb vocals', songId, error));
+    }).catch((error: unknown) => console.warn('preverb vocals', songId, error));
     return entry.vocals;
   }
 

@@ -6,6 +6,8 @@ import numpy as np
 TARGET_LUFS = -14.0
 HOOK_WINDOW_SEC = 8.0
 MAX_BOOST_DB = 6.0
+# A hook that starts bare is trimmed by its first seconds, and the band that comes in after them mustn't jump out.
+LOUDEST_WITHIN_SEC, LOUDEST_WINDOW_SEC, MAX_OVER_DB = 20.0, 3.0, 3.0
 
 
 def integrated(signal: np.ndarray, sr: int) -> float:
@@ -44,3 +46,16 @@ def gain_to_target(lufs: float | None, target: float = TARGET_LUFS) -> float:
     if lufs is None or not np.isfinite(lufs):
         return 0.0
     return round(float(min(MAX_BOOST_DB, target - lufs)), 2)
+
+
+def loudest_lufs(signal: np.ndarray, sr: int, start: float) -> float | None:
+    """The loudest LOUDEST_WINDOW_SEC of the first LOUDEST_WITHIN_SEC from `start`."""
+    end = min(start + LOUDEST_WITHIN_SEC, len(signal) / sr)
+    heard = [window_lufs(signal, sr, at, LOUDEST_WINDOW_SEC) for at in np.arange(start, max(start, end - LOUDEST_WINDOW_SEC) + 1e-6, 1.0)]
+    return max((x for x in heard if x is not None), default=None)
+
+
+def hook_gain(lufs: float | None, loudest: float | None) -> float:
+    """A hook's trim: its first seconds to the target, with nothing soon after it more than MAX_OVER_DB over (D689)."""
+    gain = gain_to_target(lufs)
+    return gain if loudest is None or not np.isfinite(loudest) else round(float(min(gain, TARGET_LUFS + MAX_OVER_DB - loudest)), 2)

@@ -119,11 +119,17 @@ test('a stem window (a slice of the decoded stem)', { skip: SKIP_WITHOUT_NIGHT }
   const analysis = checkAnalysis(await (await fetch('/analysis/50.json')).json());
   const stems = new StemStore(ctx);
   await stems.ensure(50, analysis);
-  const hook = analysis.hooks.find((h) => h.valid && stems.forHook(50, h.id));
+  const hook = analysis.hooks.find((h) => h.valid && stems.forHook(50, h.id)?.parts.length);
   const window = hook ? stems.forHook(50, hook.id) : null;
   const part = window?.parts[0];
   const buffer = part ? window.buffers[part] : undefined;
   assert.ok(hook && window && part && buffer, 'song 50 has a stem around a hook');
+  // Landed: its parts go, its levels and sentences stay. Still to come after all (Enrere): decoded again, that hook alone.
+  stems.letGo(50);
+  assert.deepEqual([stems.forHook(50, hook.id), stems.barLevels(50) != null], [null, true]);
+  await stems.ensure(50, analysis, [hook.id]);
+  assert.deepEqual([...(stems.songs.get(50)?.hooks.keys() ?? [])], [hook.id]);
+  assert.equal(stems.forHook(50, hook.id)?.buffers[part]?.length, buffer.length);
   const offset = Math.max(0, hook.downbeatSec - window.startSec);
   const out = await render(1.2, (ctx2) => {
     const s = ctx2.createBufferSource();

@@ -143,7 +143,7 @@ A moment in a song where its most recognizable part starts on a downbeat, such a
 _Avoid_: Timestamp, start point, punt d'inici, cue
 
 **Best hook**:
-A song's strongest hook: where it lands the first time it plays in the night, whenever a win may be near (the late and final Phases), and always in the Desgraciat and the Especial.
+A song's strongest hook: where it lands the first time it plays in the night, when it completes a card, out of a Suspense, and always in the Desgraciat and the Especial.
 _Avoid_: Main hook, top hook
 
 **Alternate hook**:
@@ -151,8 +151,24 @@ Another strong moment of a song, such as a different chorus, that the song can l
 _Avoid_: Extra hook, second hook, main (last year's tag)
 
 **Reserve hook**:
-One more alternate hook beyond the first two. It's used only after the song's alternates have each had a turn.
+One more alternate hook beyond the first two, often another side of the song. Which hook a song lands on is the round's plan's, by what each does to the room, not by its slot.
 _Avoid_: Extra extra, secondary, backup
+
+**Moment**:
+What a hook feels like to the room. Two hooks of a song are the same moment when the second feels like a repeat of the first, such as a chorus that comes back.
+_Avoid_: Group, cluster, section
+
+**Anthem**:
+A hook the whole room knows at once, at full energy.
+_Avoid_: Banger, hit
+
+**Twist**:
+A hook that shows another side of its song with the beat still on, such as a rap or a verse.
+_Avoid_: Variation, surprise
+
+**Breather**:
+A bare or quiet hook, such as a naked intro: a moment of air between louder songs.
+_Avoid_: Breakdown (a part of a song), Break, rest
 
 **Lead-in**:
 How long before a hook a transition may start bringing its song in. It belongs to the hook and is a guide: each type of transition uses it in its own way, or not at all. A hook nobody has set one for has a suggested lead-in, from where its singing starts.

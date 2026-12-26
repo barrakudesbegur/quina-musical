@@ -118,8 +118,8 @@ test('a projector page hears only the events it draws: the coming songs, claims 
   assert.deepEqual(projectorEvent(state), projectorState(state));
   assert.equal(projectorEvent({ v: 1, type: 'upcoming', songs: [] } as never), null);
   assert.equal(projectorEvent({ v: 1, type: 'claim.opened' } as never), null);
-  const scheduled = { v: 1, type: 'transition.scheduled', phase: 'final', recipe: 'R7', recipeName: 'Build', spinStartAtMs: 1, landAtMs: 2 } as never;
-  assert.deepEqual(projectorEvent(scheduled), { ...(scheduled as object), phase: 'early', recipe: 'FADE', recipeName: '' });
+  const scheduled = { v: 1, type: 'transition.scheduled', phase: 'final', recipe: 'R7', recipeName: 'Build', hookId: '7-best-0', spinStartAtMs: 1, landAtMs: 2 } as never;
+  assert.deepEqual(projectorEvent(scheduled), { ...(scheduled as object), phase: 'early', recipe: 'FADE', recipeName: '', hookId: '' });
 });
 
 /** The sample plan with every part a projector must not get filled in: prize pictures and details, volumes, the cheat sheet. */

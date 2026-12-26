@@ -12,6 +12,7 @@ import type { PrintedCard } from '../../engine/src/game/cards.ts';
 import { planTransition } from '../../engine/src/plan/planner.ts';
 import type { Lines } from '../../engine/src/plan/lines.ts';
 import { REPO, loadRepertoire } from '../../relay/repertoire.ts';
+import { withAcceptedHooks } from './accepted-hooks.ts';
 import { setup, type SetupOptions } from './harness.ts';
 
 const repertoire = loadRepertoire('2026');
@@ -31,7 +32,7 @@ function load() {
   const lines = read<Record<string, Lines>>(path.join(REPO, 'data/repertoires/2026/lines.json'));
   const cardsJson = repertoire.cardsJson!;
   return {
-    songs: index.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s) })),
+    songs: index.map((s) => ({ id: s.id, title: s.title, artist: s.artist, pools: indexPools(s), hooks: s.hooks, durationSec: s.durationSec, audibleEndSec: s.audibleEndSec })),
     analyses: new Map(index.map((s) => [s.id, read<Analysis>(path.join(repertoire.dataDir, 'analysis', `${s.id}.json`))])),
     lines: new Map(Object.entries(lines).map(([id, l]) => [Number(id), l])),
     cards: read<PrintedCard[]>(cardsJson),
@@ -40,9 +41,24 @@ function load() {
 }
 let loaded: ReturnType<typeof load> | null = null;
 
-/** The harness's `setup` on this year's songs, cards and card types, from the doors. */
-export function setup2026({ env = {}, ...options }: SetupOptions = {}) {
-  const data = (loaded ??= load());
+let accepted: Pick<ReturnType<typeof load>, 'songs' | 'analyses'> | null = null;
+/** The same with every song on all its drafted hooks (accepted-hooks.ts). */
+function withAll(data: ReturnType<typeof load>): ReturnType<typeof load> {
+  if (!accepted) {
+    const songs = new Map([...data.analyses].map(([id, a]) => [id, withAcceptedHooks(a)]));
+    accepted = {
+      analyses: new Map([...songs].map(([id, s]) => [id, s.analysis])),
+      songs: data.songs.map((s) => ({ ...s, hooks: songs.get(s.id)!.hooks })),
+    };
+  }
+  return { ...data, ...accepted };
+}
+
+/** The harness's `setup` on this year's songs, cards and card types, from the doors. `allHooks`: with every hook accepted,
+ * whatever the prepared data has. */
+export function setup2026({ env = {}, allHooks = false, ...options }: SetupOptions & { allHooks?: boolean } = {}) {
+  const prepared = (loaded ??= load());
+  const data = allHooks ? withAll(prepared) : prepared;
   return setup({
     songs: data.songs, cards: data.cards, cardTypes: data.cardTypes, cardsInPlay: CARDS_2026, shuffled: false,
     env: {
