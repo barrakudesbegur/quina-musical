@@ -1,7 +1,7 @@
 <!--
-  The gallery's empty states: no cards (D290, the phone's home; apps/player/components/EmptyCards.svelte), the outlined
-  «Afegir cartrons» over the two floating pills, «Escanejar el QR» (orange, l, the QR) and «Escriure el número» (navy, s,
-  «#»), in the phone's column and in a 320 px phone's (the title shrinks to stay on one line); and Historial before its
+  The gallery's empty states: no cards (D290, D688, the phone's home; apps/player/components/EmptyCards.svelte), the
+  handwritten «Afegeix els teus cartrons» with an arrow to each of the two floating pills, «Escanejar el QR» (orange, l, the QR) and «Escriure el número» (navy, s,
+  «#»), in the phone's column, in a 320 px phone's (one line, one arrow) and in a Break's row; and Historial before its
   first song on a phone with cards (B3, HistoryEmpty): the drum drawn as a sticker, one line, the big add-card pill; and
   its two corner notes (CornerNotes), with and without «Barra», on the night and on the your-song gold. Captions in English; the words
   are UI content.
@@ -19,17 +19,20 @@
 </script>
 
 <section class="ds-gallery__section" aria-labelledby="empty-cards">
-  <h2 id="empty-cards">Empty states: no cards (D290), Historial before its first song (B3)</h2>
+  <h2 id="empty-cards">Empty states: no cards (D290, D688), Historial before its first song (B3)</h2>
   <p class="ds-prose">
-    A phone with no cards: no banner, a heading and two floating pills, centred in the view's free space under the switch
-    (Cartrons always; Historial while no song is listed). The QR is the main one; the floating «+ Cartró» doesn't show
-    meanwhile. No motion.
+    A phone with no cards: no banner, a handwritten note and two floating pills, centred in the view's free space under the
+    switch (Cartrons always; Historial while no song is listed). The note is the Scribble's marker, never the pills'
+    lettering: people tapped the title when it had it. An arrow goes to each pill. The QR is the main one; the floating
+    «+ Cartró» doesn't show meanwhile. The arrows draw themselves on (tile-scribble).
   </p>
   <div class="ds-gallery__grid ds-gallery__grid--empty">
     {#snippet e1()}<div class="ds-gallery__column" style:--column="358px"><EmptyCards onscan={noop} onwrite={noop} /></div>{/snippet}
-    {@render cell('a 390 px phone’s column (358 px): the welcome’s title size', e1)}
+    {@render cell('a 390 px phone’s column (358 px): two lines, an arrow to each pill', e1)}
     {#snippet e2()}<div class="ds-gallery__column" style:--column="288px"><EmptyCards onscan={noop} onwrite={noop} /></div>{/snippet}
-    {@render cell('a 320 px phone’s column (288 px): the title shrinks to stay on one line; both labels still fit', e2)}
+    {@render cell('a 320 px phone’s column (288 px): no room beside the pills, so one line and one arrow', e2)}
+    {#snippet e3()}<div class="ds-gallery__column" style:--column="358px"><EmptyCards compact onscan={noop} onwrite={noop} /></div>{/snippet}
+    {@render cell('compact, beside a Break’s countdown and sponsors: the pills in a row, an arrow on each side of the words', e3)}
   </div>
 
   <h3>Historial before its first song, with cards (B3, the user, 4 Dec)</h3>

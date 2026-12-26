@@ -7,7 +7,7 @@ prizes are handed out immediately.
 ## Choose a print
 
 [Preview all twelve trophies in 3D](https://quina-musical-trofeus.barrakudes.workers.dev/) ·
-[Download the printable projects](https://github.com/barrakudesbegur/quina-musical/releases/tag/trophies-v1.0.0).
+[Download the printable projects](https://github.com/barrakudesbegur/quina-musical/releases/tag/trophies-v1.1.0).
 Start with one trophy. For the rest, the three batches of four limit
 how much work is lost if a print fails.
 
@@ -138,6 +138,42 @@ fused solid and stored support paint.
 It checks every sampled section for floating islands,
 allowing only the lowest tiles of the globe, each above painted support.
 Always check the actual slicer toolpaths too.
+
+## Continue on another computer
+
+Everything comes from this repository and the
+[release](https://github.com/barrakudesbegur/quina-musical/releases/tag/trophies-v1.1.0).
+To print, download the 3MF files. No other setup is needed. To change the
+design, clone the repository and rebuild as above. Slicing and rendering
+below were tried on a Mac with an Apple chip.
+
+`slice.py` slices a project with the installed Creality Print, without its
+window. It prints the time, the area used on the bed, the amount of support,
+the number of trunks and the unsupported plastic under the ball. Compare them
+with the last good print before sharing a file. The Especial in version 1.1
+takes 2 h 15 min, with 14.1 m of support on three trunks and 22 mm² unsupported,
+never more than 0.44 mm out.
+
+```sh
+temp/trophy-env/bin/python tools/print/trophy/slice.py temp/trophies/Print/Quina-Especial.3mf temp/slice
+```
+
+`render.py` draws the release pictures with Blender's engine, which needs its
+own Python 3.11 environment. Add `--draft` for a quick look.
+
+```sh
+uv venv --python 3.11 temp/bpy-env
+uv pip install --python temp/bpy-env/bin/python "bpy==4.5.*" --extra-index-url https://download.blender.org/pypi/
+temp/bpy-env/bin/python tools/print/trophy/render.py temp/trophies/Parts temp/pictures --supports temp/slice/supports.json
+```
+
+For a release, attach the four plates, `Quina-individuals.zip` with the 3MF
+files in Print, `Quina-models.zip` with Edit, Parts, the STL files in Print and
+`Limbs.csv`, `SHA256SUMS.txt` and the pictures. GitHub locks the files on
+publishing, so upload everything to a draft first. Send large files one at a
+time. Then [update the hosted viewer](../trophy-viewer/README.md#update-the-hosted-copy).
+
+## What the full check covers
 
 The full check also compares every assembly in all four shared projects
 against their individual files, including all painted triangles, part

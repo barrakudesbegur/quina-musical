@@ -3923,3 +3923,11 @@ The user, after hearing D686's clips: "when the clips play, they are very sharp 
 - **How it was picked:** ten ways, heard blind by Astra with the user's own words as the question. **Left out:** the records going on unheard so each comes back further on (voices start mid-sentence, and clash), only one bass at a time and songs in the same key (no difference heard), more echo (the voices blur when it's strong; no difference when it's soft).
 - **It gives up a little:** the last seconds are less frantic.
 By: the user, 26 Dec (smooth, and in one piece); the way is Claude's. Amends: D683. Lives in: requirements/show-and-music.md › The presenters' controls; packages/ui/ANIMATIONS.md › `trio`; apps/show/engine/src/plan/trio.ts (`Look.over`), config.ts (`TRIO.over`, `race`); audio/trio.ts (`playLook`); apps/show/tests/trio.test.ts.
+
+### D688 · With no cards, a handwritten note points at the two buttons · 2026-12-26 · Active
+
+The user, after a test with their family: "when the player app is empty, it shows a message to add cards … they tryed to click the "add a card" text that is a title, instead of the buttons below. i think using arrows (and matching text style), would help them undersntand that is the label and what is the button".
+- **Why they tapped it:** «AFEGIR CARTRONS» had the buttons' own lettering (Londrina, capitals, the ink outline) and a button's words.
+- **Now** it's the app's handwritten note, in gold, «Afegeix els teus cartrons», with one arrow to «Escanejar el QR» and one round its side to «Escriure el número». Only the buttons look like something to tap.
+- **Everywhere it shows:** the welcome, Cartrons, the empty Historial, and a Break (a short arrow on each side of the words). On a small phone it's one line and one arrow, so the buttons stay where they were.
+By: the user, 26 Dec (the arrows and the matching text); the words and the drawing are Claude's. Amends: D290 (its heading). Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md › `tile-scribble`; apps/player/components/EmptyCards.svelte; packages/ui/components/ScribbleArrow.svelte.
