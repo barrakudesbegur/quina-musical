@@ -22,14 +22,16 @@ Resume the orchestrator from this file after a clear. The durable state is in [s
   - the UI code rules (D215);
   - web UI work loads modern-web-guidance first.
 
-## Now (25 Dec, 9:35 pm on the Mac): the three-song Suspens is live in Mac app 0.1.76
+## Now (26 Dec, 1:15 am on the Mac): the tablet's https and the hotfix's way are live in Mac app 0.1.77
 
-- **Live:** Worker `0c46a2b7` and Mac app 0.1.76 from `production-37c17c301ff1` (D681 to D683, #73, #76 to #80). Rollback of the Worker: `npx wrangler rollback 8df6cdfa-878e-4c59-94a1-6bfc1f6cc696`.
-- **The laptops:** «Cerca actualitzacions…» to 0.1.76. In So, pick the output that is plugged in: with one that isn't there the show won't start.
+- **Live:** Worker `acfd1e9e` and Mac app 0.1.77 from `production-b243452669d8` (D681 to D685, #73, #76 to #88). Rollback of the Worker: `npx wrangler rollback 23a60ea8-4964-47a9-907a-5c4e9ec258fc`.
+- **On the day, a fault in the app:** night-runbook.md › A hotfix on the day. No code freeze (the user).
+- **The laptops:** «Cerca actualitzacions…» to 0.1.77. The spare gets its own certificate by itself, within a minute of being online. In So, pick the output that is plugged in: with one that isn't there the show won't start.
+- **The tablet:** Adreces → «Consola a la tauleta» is https while it works, and ☰ → «Aquest dispositiu» says «La pantalla no s'apaga sola.» On a new network it takes about a minute to appear.
 - **Tried with people, 25 Dec:** Quina 1 for real on 0.1.74, the other rounds skipped through for their songs. The Wii remote worked very well.
-- **Waiting for the user:** whether the Trio's sound stays or they want another; a notice on the console when it can't keep the tablet awake (over the hotspot's plain http); the intro songs of rounds 2 to 12, and their pass over the 135 songs' hooks.
-- **For the night:** the laptop is short of memory (16 GB, the show's decoded audio paged out with Chrome, Xcode and other sessions open). Close everything else.
-- **Never tried:** the Trio in a room, a real iPhone or a cheap Android with the new animations, the night's projector and sound system.
+- **Waiting for the user:** whether the sound of the three-song Suspens (D683) stays; the intro songs of rounds 2 to 12; their pass over the 135 songs' hooks.
+- **For the night:** the laptop is short of memory and of disk (16 GB; about 10 GB free on 26 Dec). Close everything else.
+- **Never tried:** the three-song Suspens in a room, an iPad, an iPhone's hotspot, the hotspot phone without data, the night's projector and sound system.
 
 ## Before (25 Dec, 7:30 am on the Mac): the audio and motion batch is live in Mac app 0.1.74
 
