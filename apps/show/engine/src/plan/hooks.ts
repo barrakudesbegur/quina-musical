@@ -1,4 +1,5 @@
-// Which hook of B to land (D643): its best hook when the caller says so (a first play, the late and final Phases, a
+// Which hook of B to land when nobody has listened to the repertoire's hooks (else the round is planned, round-hooks.ts,
+// D689): its best hook when the caller says so (a first play, the late and final Phases, a
 // Suspense, the Desgraciat and the Especial); otherwise whichever of its best and alternate hooks it landed on longest ago tonight, its reserve hooks
 // joining once each alternate has had a turn. Hooks too close to the end of the file for the clip are skipped.
 import type { Analysis, Hook } from '../analysis.ts';

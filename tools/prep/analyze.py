@@ -37,6 +37,7 @@ from steps import energy as energy_step  # noqa: E402
 from steps import hooks as hooks_step  # noqa: E402
 from steps import lead_in as lead_in_step  # noqa: E402
 from steps import loudness as loud_step  # noqa: E402
+from steps import moments as moments_step  # noqa: E402
 from steps import tempo as tempo_step  # noqa: E402
 from steps.output import write_json_stable, write_text_if_changed  # noqa: E402
 
@@ -188,6 +189,7 @@ def analyze_song(repertoire: repertoires.Repertoire, song: dict, mp3: Path | Non
 
     hooks = hooks_step.snap_hooks(song, beats, downbeats, db_idx, duration, override, tempo["barSecMedian"], bpb)
     lead_in_step.fill(hooks, repertoire.data_dir / "levels" / f"{song_id}.json", [float(b) for b in beats], bpb)
+    moments_step.fill(hooks, moments_step.load(repertoire.overrides_dir.parent / "moments.json").get(str(song_id)))
     for hook in hooks:
         if "downbeatSec" not in hook:
             continue
@@ -315,6 +317,7 @@ def index_row(a: dict) -> dict:
         "hooks": [
             {"id": h["id"], "tag": h["tag"], "downbeatSec": h.get("downbeatSec"), "valid": h.get("valid"),
              "gainToTargetDb": h.get("gainToTargetDb"), "energyDb": h.get("energyDb"),
+             **{field: h[field] for field in moments_step.FIELDS if field in h},
              **({"provisional": True} if h.get("provisional") else {})}
             for h in a["hooks"]
         ],

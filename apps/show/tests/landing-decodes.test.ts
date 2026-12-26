@@ -36,6 +36,7 @@ function fakeCore(startSec: number) {
       retain: (ids: readonly (number | null | undefined)[]) => {
         for (const id of [...entries.keys()]) if (!ids.includes(id)) entries.delete(id);
       },
+      get: (id: number) => entries.get(id) ?? null,
       ensure: (id: number) => {
         record('song', id);
         entries.set(id, song);
@@ -49,7 +50,7 @@ function fakeCore(startSec: number) {
     trio: { over() {}, prepare: (ids: readonly number[]) => (ids.forEach((id) => record('trio', id)), Promise.resolve()) },
     graph: { closeLooks() {} },
     host: { log: { warn() {}, error() {} } },
-    show: { decoded: () => [], decodeFailed: () => [] },
+    show: { decoded: () => [], decodeFailed: () => [], hooksToLoad: () => [] },
     run() {},
   } as unknown as EngineCore;
   /** The engine's 25 ms loop, its due tasks only. */
