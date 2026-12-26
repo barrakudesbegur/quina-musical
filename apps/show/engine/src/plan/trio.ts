@@ -1,5 +1,6 @@
 // The Trio (GLOSSARY): how a Suspense sounds and looks while three songs could be the next one. The gold window jumps
-// between three covers and every jump plays that record, cut on the beat, over the drums of the song that will land. The
+// between three covers, and with every jump that record takes over from the last, as on a DJ's fader, over the drums of the
+// song that will land. The
 // looks get shorter and faster until the presenters let go; then one last race, a breath with no record in it (only the
 // landing song's drums, and the last record ringing away: never a silence, D686), and the song that
 // lands. Pure, like the planner: every time and level is worked out here, and the runtime only plays them.
@@ -52,6 +53,8 @@ export interface Look {
   bpm: number;
   /** Times round the three before this one: the tempo climbs with each. */
   lap: number;
+  /** Its record gives way to the next one's from this long before its end to this long after. */
+  over: readonly [before: number, after: number];
 }
 
 export interface TrioOpen {
@@ -59,6 +62,8 @@ export interface TrioOpen {
   lands: Place;
   /** The window's way round the three, drawn: where the landing song comes in it gives nothing away. */
   order: readonly Place[];
+  /** When the first record starts to come in, under the song that stops. */
+  opensAt: number;
   /** Every look until the Suspense would release by itself. */
   looks: readonly Look[];
 }
@@ -118,6 +123,12 @@ export function drawDecoys(next: { bpm?: number; beatsPerBar?: number }, pending
   return drawn;
 }
 
+/** How a look of `sec` gives way to the next, on a clock at `bpm`. */
+const overOf = (sec: number, bpm: number): Look['over'] => {
+  const half = Math.min(TRIO.over.share * sec, (TRIO.over.beats * 60) / bpm) / 2;
+  return [half, half];
+};
+
 const clockAt = (own: number, lap: number): number => own * Math.min(TRIO.top - TRIO.raceRoom, TRIO.start + TRIO.perLap * lap);
 
 /** The looks while the presenters hold it, round and round in `order`, from `start` until one ends past `until`. */
@@ -133,14 +144,14 @@ export function holdLooks(own: number, order: readonly Place[], start: number, u
     const beats = lap === 0 ? long : 2;
     const bpm = clockAt(own, lap);
     const end = at + (beats * 60) / bpm;
-    looks.push({ who: order[i % 3], at, end, beats, beat, bpm, lap });
+    looks.push({ who: order[i % 3], at, end, beats, beat, bpm, lap, over: overOf(end - at, bpm) });
     at = end;
     beat += beats;
   }
   return looks;
 }
 
-/** They let go: one last race from `at`, twice as fast every time, up to TRIO.top of the landing song's tempo, and one
+/** They let go: one last race from `at`, in shorter looks and ever faster, up to TRIO.top of the landing song's tempo, and one
  * look long enough to be heard before the breath: at a song that isn't it, and never first the one just seen. */
 export function raceLooks(own: number, lands: Place, at: number, last: Look | null): Look[] {
   const lap = last?.lap ?? 0;
@@ -150,9 +161,16 @@ export function raceLooks(own: number, lands: Place, at: number, last: Look | nu
   const ways = others.flatMap((end) => [1, 2].map((step) => race.map((_, i) => ((end + step * (race.length - 1 - i)) % 3) as Place)));
   const order = ways.find((w) => w[0] !== last?.who)!;
   let beat = last ? last.beat + last.beats : 0;
+  /** How long after its beat a look is all there. */
+  let full = last?.over[1] ?? 0;
   return race.map((beats, i) => {
     const bpm = from + (own * TRIO.top - from) * (i / (race.length - 1));
-    const look: Look = { who: order[i], at, end: at + (beats * 60) / bpm, beats, beat, bpm, lap };
+    const end = at + (beats * 60) / bpm;
+    const [before, after] = overOf(end - at, bpm);
+    // The last record is alone from its beat, and stops at its end: the breath is only it and the drums.
+    const over: Look['over'] = i === race.length - 1 ? [TRIO.lastCutSec, 0] : i === race.length - 2 ? [Math.min(before + after, end - at - full), 0] : [before, after];
+    full = over[1];
+    const look: Look = { who: order[i], at, end, beats, beat, bpm, lap, over };
     at = look.end;
     beat += beats;
     return look;
@@ -160,12 +178,19 @@ export function raceLooks(own: number, lands: Place, at: number, last: Look | nu
 }
 
 /** A long look brings its singer's way in, over the end of the one before (never the first of all: a song was playing). */
-const wayIn = (trio: Pick<TrioOpen, 'three' | 'looks'>, look: Look | undefined): number => (look && look.beats >= 4 && look.beat > 0 ? trio.three[look.who].pickupSec : 0);
+const wayIn = (trio: Pick<TrioOpen, 'three'>, look: Look): number => (look.beats >= 4 && look.beat > 0 ? trio.three[look.who].pickupSec : 0);
 
-/** When look `i` starts to sound: its singer's way in, or its beat. Null once there are no more. */
-export function soundsAt(trio: Pick<TrioOpen, 'three' | 'looks'>, i: number): number | null {
+/** When a look's record starts to sound, `before` being the look it takes over from: under the end of it. */
+function comesIn(trio: Pick<TrioOpen, 'three' | 'opensAt'>, look: Look, before: Look | undefined): number {
+  if (!before) return trio.opensAt;
+  const way = wayIn(trio, look);
+  return look.at - Math.max(before.over[0], way && way + TRIO.wayInFadeSec);
+}
+
+/** When look `i` starts to sound. Null once there are no more. */
+export function soundsAt(trio: Pick<TrioOpen, 'three' | 'looks' | 'opensAt'>, i: number): number | null {
   const look = trio.looks[i];
-  return look ? look.at - wayIn(trio, look) : null;
+  return look ? comesIn(trio, look, trio.looks[i - 1]) : null;
 }
 
 /** The level each of the three plays at: its trim, and what brings it as loud as the one in the middle. */
@@ -189,13 +214,17 @@ function record(trio: Pick<TrioOpen, 'three'>, look: Look): { from: number; rate
   return { from: Math.max(0, (word ?? from) - TRIO.wordLeadSec), rate };
 }
 
-/** What look `look` plays, with `next` after it: its record, the floor under it and the peg the window clicks on. */
-export function lookEvents(trio: TrioOpen, look: Look, next: Look | undefined): PlanEvent[] {
+/** What look `look` plays, taking over from `before`: its record, the floor under it and the peg the window clicks on. */
+export function lookEvents(trio: TrioOpen, look: Look, before: Look | undefined): PlanEvent[] {
   const { from, rate } = record(trio, look);
+  const at = comesIn(trio, look, before);
   const way = wayIn(trio, look);
+  // All there when its singer starts, or once the one before has gone.
+  const full = way ? look.at - way : look.at + (before ? before.over[1] : (TRIO.firstBeats * 60) / look.bpm);
+  const [giving, after] = look.over;
   return [
     sfx('peg', look.at, TRIO.pegDb),
-    { kind: 'look', songId: trio.three[look.who].songId, at: look.at - way, end: look.end - wayIn(trio, next), offset: Math.max(0, from - way * rate), rate, gain: gainOf(trio, look.who), fadeSec: next ? TRIO.cutSec : TRIO.lastCutSec },
+    { kind: 'look', songId: trio.three[look.who].songId, at, end: look.end + after, offset: Math.max(0, from - (look.at - at) * rate), rate, gain: gainOf(trio, look.who), inSec: full - at, outSec: giving + after },
     ...floorEvents(trio, look),
   ];
 }
@@ -221,8 +250,8 @@ function floorEvents({ three, lands }: Pick<TrioOpen, 'three' | 'lands'>, look: 
 const floorGain = ({ three, lands }: Pick<TrioOpen, 'three' | 'lands'>): number => dbToGain(trimDbFor(three[lands].analysis, three[lands].hook));
 
 /**
- * Open the Trio over the song playing (or over none): it stops dead on its next beat, that beat rings on, and the first
- * record is already there. `releaseBy`: when the Suspense lets go by itself.
+ * Open the Trio over the song playing (or over none): it stops on its next beat, giving way to the first record, and that
+ * beat rings on. `releaseBy`: when the Suspense lets go by itself.
  */
 export function openTrio({ now, A, three, lands, order, phase, releaseBy }: {
   now: number; A: { songId: number; analysis: Analysis; deck: DeckClock } | null; three: TrioOpen['three']; lands: Place; order: readonly Place[]; phase: PhaseEffects; releaseBy: number;
@@ -231,13 +260,15 @@ export function openTrio({ now, A, three, lands, order, phase, releaseBy }: {
   const spinStart = now + LOOKAHEAD_SEC;
   const stop = A && nextBeat(A.analysis, A.deck, now + TRIO.stopAfterSec);
   const start = stop?.at ?? spinStart + TRIO.stopAfterSec;
+  // The song that stops gives way over its last half beat.
+  const opensAt = stop ? Math.max(spinStart, start - stop.beatSec / 2) : spinStart;
   const events: PlanEvent[] = [set('looks.hpf', start, TRIO.raceHpfHz[0]), set('looks.floor', start, floorGain({ three, lands }) * TRIO.floor[0])];
   if (stop) {
     const { beatSec } = stop;
     events.push(
       set('echo.time', spinStart, beatSec / 2), set('echo.feedback', spinStart, TRIO.ring.feedback), set('echo.return', spinStart, TRIO.ring.level),
-      ramp('A.echoSend', Math.max(spinStart, start - beatSec / 2), Math.max(spinStart, start - beatSec / 2) + 0.02, 0, TRIO.ring.send),
-      ramp('A.gain', start - TRIO.cutSec, start, 1, 0),
+      ramp('A.echoSend', opensAt, opensAt + 0.02, 0, TRIO.ring.send),
+      ramp('A.gain', opensAt, start, 1, 0),
       ramp('echo.return', start, start + TRIO.ring.beats * beatSec, TRIO.ring.level, 0),
       // The echo as every other move finds it.
       set('echo.feedback', start + (TRIO.ring.beats + 0.5) * beatSec, 0), set('echo.return', start + (TRIO.ring.beats + 1) * beatSec, 1),
@@ -249,10 +280,10 @@ export function openTrio({ now, A, three, lands, order, phase, releaseBy }: {
   const beat = 60 / own;
   return {
     phase, spinStart, loopStart: start, bar: 4 * beat, beat, bpb: 4, hook, exit: null, exitIndex: null,
-    a: A ? { songId: A.songId, stopAt: start + 0.02, exitStart: stop ? Math.max(spinStart, start - stop.beatSec / 2) : spinStart } : null,
+    a: A ? { songId: A.songId, stopAt: start + 0.02, exitStart: opensAt } : null,
     events, overA: null,
-    // One is still being heard when it lets go by itself, for long enough to put the race after it.
-    trio: { three, lands, order, looks: holdLooks(own, order, start, releaseBy + SUSPENSE.scheduleAheadSec) },
+    // One is still being heard when it lets go by itself, for long enough to bring the race in under its end.
+    trio: { three, lands, order, opensAt, looks: holdLooks(own, order, start, releaseBy + SUSPENSE.scheduleAheadSec + (TRIO.over.beats * 60) / own) },
   };
 }
 
@@ -285,14 +316,7 @@ export function releaseTrio({ open, trio, releaseAt, firstFree, id }: { open: Su
   const breath = breathBeats(own, song.pickupSec);
   const T = gapAt + breath * ownBeat;
 
-  const events = race.flatMap((look, i) => lookEvents(all, look, race[i + 1]));
-  // The look it was let go in had made room for the next one's singer, who isn't coming: it plays to its end.
-  const room = wayIn(trio, looks[firstFree]);
-  if (last && room > 0) {
-    const { from, rate } = record(trio, last);
-    const at = last.end - room - TRIO.cutSec;
-    if (at > releaseAt) events.push({ kind: 'look', songId: three[last.who].songId, at, end: last.end, offset: from + (at - last.at) * rate, rate, gain: gainOf(trio, last.who), fadeSec: TRIO.cutSec });
-  }
+  const events = race.flatMap((look, i) => lookEvents(all, look, race[i - 1] ?? last ?? undefined));
   // Over the race the records lose their low end, to come back with the landing, and the drums rise.
   const floor = floorGain(trio);
   events.push(ramp('looks.hpf', race[0].at, gapAt, TRIO.raceHpfHz[0], TRIO.raceHpfHz[1], 'exp'), ramp('looks.floor', race[0].at, gapAt, floor * TRIO.floor[0], floor * TRIO.floor[1]));

@@ -46,7 +46,10 @@ test('the looks go round the three as drawn, shorter after the first round, fast
       const race = raceLooks(bpm, lands, last.end, last);
       assert.notEqual(race[0].who, last.who, 'the race never starts on the song playing');
       assert.notEqual(race.at(-1)!.who, lands, 'nor ends on the one that lands');
-      race.forEach((l, i) => i && assert.notEqual(l.who, race[i - 1].who));
+      race.forEach((l, i) => {
+        if (i) assert.notEqual(l.who, race[i - 1].who);
+        assert.ok(l.beats >= 1 && (!i || (l.beats <= race[i - 1].beats && l.end - l.at < race[i - 1].end - race[i - 1].at)), 'ever shorter, never a syllable (D687)');
+      });
       assert.ok(Math.abs(race.at(-1)!.bpm - bpm * TRIO.top) < 1e-9);
     }
   }
@@ -89,11 +92,29 @@ dataTest('every song of the repertoire has two to stand beside it while a round 
       if (!held && trio.looks[0].at - now < SUSPENSE.scheduleAheadSec) continue;
       const releaseAt = held ? soundsAt(trio, held)! - 0.33 : now + 0.05;
       const plan = releaseTrio({ open, trio, releaseAt, firstFree: held, id: 'x' }).plan;
-      const heard = trio.looks.slice(0, held).flatMap((l, i) => lookEvents(trio, l, trio.looks[i + 1]));
+      const heard = trio.looks.slice(0, held).flatMap((l, i) => lookEvents(trio, l, trio.looks[i - 1]));
       const all = looksOf([...heard, ...plan.events]).sort((a, b) => a.at - b.at);
       for (const e of all) {
         assert.ok(e.end > e.at && e.offset >= 0 && e.rate > 0.75 && e.rate < 1.35, `look ${JSON.stringify(e)}`);
         assert.ok(e.end <= plan.trio!.gapAt + 1e-9, 'nothing after the race');
+        assert.ok(e.inSec > 0 && e.outSec > 0 && e.inSec + e.outSec <= e.end - e.at + 1e-9, 'it is up before it goes');
+        // A song beside the next one is decoded only this far round its hook.
+        const own = three.find((s) => s.songId === e.songId)!.hook.downbeatSec;
+        assert.ok(e.offset >= Math.max(0, own - TRIO.leadSec) - 1e-9 && e.offset + (e.end - e.at) * e.rate <= own + TRIO.tailSec, `heard past what is decoded: ${JSON.stringify(e)}`);
+      }
+      // Every record comes in under the one before and takes over from it round its beat (D687): never a cut, never a dip.
+      const power = (e: (typeof all)[number], t: number) => {
+        if (t <= e.at || t >= e.end) return 0;
+        return Math.sin((Math.PI / 2) * Math.min(1, (t - e.at) / e.inSec, (e.end - t) / e.outSec)) ** 2;
+      };
+      for (const [i, e] of all.entries()) {
+        if (!i) continue;
+        const over = all[i - 1].end - e.at;
+        assert.ok(over > 0.1, `an overlap of ${over.toFixed(3)} s`);
+        for (let t = e.at; t < all[i - 1].end; t += 0.01) {
+          const sum = all.reduce((n, x) => n + power(x, t), 0);
+          assert.ok(sum > 0.8 && sum < 2.05, `${sum.toFixed(2)} of a record's power, ${(t - e.at).toFixed(2)} s into the overlap`);
+        }
       }
       // Something plays all along, from the stop to the breath.
       let until = open.loopStart;

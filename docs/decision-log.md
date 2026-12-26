@@ -3871,7 +3871,7 @@ By: the user, 25 Dec; the numbers are Claude's, from whole simulated nights (thr
 The user, during a test with people: "animations should be at "Totes" by default, also release that asap". «Totes» was the default, but a slow phone, or one in low power mode, went down to «Poques» by itself (D680). That is gone. A phone that asks for less itself (reduced motion, Data Saver) still gets it, and a pick in Ajustos still wins.
 By: the user, 25 Dec. Amends: D680. Lives in: apps/player/logic/motion.ts; packages/ui/ANIMATIONS.md, principle 8.
 
-### D683 · A Suspens is three songs, and the window jumps between them · 2026-12-25 · Active; its second of silence replaced by D686
+### D683 · A Suspens is three songs, and the window jumps between them · 2026-12-25 · Active; its second of silence replaced by D686, its cuts by D687
 
 The user, during a test with people: "please release the 3 song animation and the best suspense sound you have, i will later decide if i want another. and release asap so we can try it".
 - **What the room sees and hears:** the song stops on its next beat. Three covers stand where the drum was, and the gold window jumps from one to another; each is heard from its chorus, without its own drums, over the drums of the song that will land. A first look at each, then shorter and faster ones. Letting go starts a last race (about 5 s), a second of silence, and the song lands, a little louder than the rest.
@@ -3914,3 +3914,12 @@ The user, on the three-song Suspens: "the silence feels too long. i would remove
 - **How it was picked:** four ways and the old silence, heard blind by Astra. The old one felt "as if the sound had failed"; no gap at all had no surprise; the drums at full level were safe but plain. The final one against the old, on the night's own data and six songs of 83 to 158 a minute: better in all six (8.8 of 10 against 6.5; "broken" 0.7 against 6.7). It gives up a little shock (7.5 against 9.0).
 - **The picture is the same:** the lights go down and nothing moves, for less time.
 By: the user, 26 Dec (no dead silence); the way is Claude's. Amends: D683. Lives in: requirements/show-and-music.md › The presenters' controls; packages/ui/ANIMATIONS.md › `trio`; apps/show/engine/src/plan/trio.ts (`releaseTrio`), config.ts (`TRIO.breath…`); apps/show/tests/trio.test.ts, tests/node-audio/trio.test.ts.
+
+### D687 · In a Suspens the three songs flow into each other · 2026-12-26 · Active
+
+The user, after hearing D686's clips: "when the clips play, they are very sharp start and feels choppy, not smooth. and they should feel a bit more integrated into each other, not as clips placed next to each other"; and of the breath: "the silence thing is fixed, that sounded good", so that stays as it was.
+- **Overlaps, not cuts:** each record comes in under the one before and takes over round the beat the window arrives on, with equal power: a beat each side of it in the long looks, a quarter of a beat in the last ones. The first comes in over the song that stops. It was a cut of 4 ms.
+- **A calmer race:** 5 to 7 looks of two beats and then one, where it was 11 or 12 down to half a beat. Shorter than a beat they are syllables, and sound like buttons being pressed.
+- **How it was picked:** ten ways, heard blind by Astra with the user's own words as the question. **Left out:** the records going on unheard so each comes back further on (voices start mid-sentence, and clash), only one bass at a time and songs in the same key (no difference heard), more echo (the voices blur when it's strong; no difference when it's soft).
+- **It gives up a little:** the last seconds are less frantic.
+By: the user, 26 Dec (smooth, and in one piece); the way is Claude's. Amends: D683. Lives in: requirements/show-and-music.md › The presenters' controls; packages/ui/ANIMATIONS.md › `trio`; apps/show/engine/src/plan/trio.ts (`Look.over`), config.ts (`TRIO.over`, `race`); audio/trio.ts (`playLook`); apps/show/tests/trio.test.ts.

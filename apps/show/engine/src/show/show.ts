@@ -2776,7 +2776,7 @@ export class Show {
     if (open.trio) {
       const { trio } = open;
       for (let at = soundsAt(trio, s.nextBar); at != null && at - SUSPENSE.scheduleAheadSec <= now; at = soundsAt(trio, s.nextBar)) {
-        this.out.push({ type: 'suspenseBar', bar: s.nextBar, events: lookEvents(trio, trio.looks[s.nextBar], trio.looks[s.nextBar + 1]) });
+        this.out.push({ type: 'suspenseBar', bar: s.nextBar, events: lookEvents(trio, trio.looks[s.nextBar], trio.looks[s.nextBar - 1]) });
         s.nextBar++;
       }
       return;

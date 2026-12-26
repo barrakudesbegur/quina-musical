@@ -265,7 +265,7 @@ export interface DecoyEvent {
 
 /**
  * A look at one of a Trio's three songs (plan/trio.ts): its record without its own drums, from `offset` (song seconds)
- * at `rate`, between `at` and `end`, at `gain`; it fades out over `fadeSec`.
+ * at `rate`, between `at` and `end`, at `gain`, fading in over `inSec` and out over `outSec` with equal power.
  */
 export interface LookEvent {
   kind: 'look';
@@ -275,7 +275,8 @@ export interface LookEvent {
   offset: number;
   rate: number;
   gain: number;
-  fadeSec: number;
+  inSec: number;
+  outSec: number;
 }
 
 /** The floor under a Trio's looks: a piece of the landing song's drums, at the level of `looks.floor`. */
