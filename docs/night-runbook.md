@@ -61,7 +61,7 @@ Do this once, before the 27th, in **Admin en línia** (Mac app: Adreces → **Ad
 The prizes can change until the night starts. None of this needs a new version of the app.
 
 1. Compare the list with **Admin en línia**, round by round: the prizes, who gives each one, and the «Lot de Nadal». Change what's different and save. Or send the list to the developer, who uploads it.
-2. **La Palma** has no prize yet and is only thanked, in Quina 8. If it gives one, add it to its round. If it doesn't, remove La Palma from the sponsors: it then leaves every screen.
+2. **La Palma** gives «3 bosses de dolços», in Quina 8, and brings them that day. Check that they're there. If they don't come, remove the prize and La Palma from the sponsors: it then leaves every screen.
 3. **Croack** has a «Val de 100 €» in Quina 1, and the staff may still change it. Move the prize to its round, or change it there. If Croack gives money instead, remove the prize: the projector and the tablet still thank it in a round. Only the phones' «Amb el suport econòmic de» and the tablet's opening «Gràcies» would miss it, so say its name out loud.
 4. With both laptops online, check that the console's «Premis» shows the new list. Then check one changed round on a phone during the rehearsal.
 5. **Print the cheat sheet after this, not before:** Admin → **Xuleta** → **Imprimir**. It lists every prize. It's a Sunday, so find a printer beforehand. Without one, the presenters read the prizes from the tablet's «Premis».

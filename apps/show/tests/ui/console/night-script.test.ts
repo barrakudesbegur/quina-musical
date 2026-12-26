@@ -69,7 +69,7 @@ test('2026 baskets use the agreed thanks in the script and projector, with Desgr
   const expected = [
     'villas-begur', 'brava-social-media cales-begur', 'ivan-gastronomic ricard-cuadrado',
     'garatge-mediterra', 'ajuntament-begur', 'pintures-vicens-costa eva-oller', 'do2 finestres-reylo',
-    'installacions-poch construccions-bolivar', 'domus la-bionda la-palma', 'fusteria-pascual recutrans',
+    'installacions-poch construccions-bolivar', 'domus la-bionda', 'fusteria-pascual recutrans',
     'la-havana casa-begur', 'p-martin-llamas carles-ponsati',
   ];
   for (const [i, ids] of expected.entries()) {
