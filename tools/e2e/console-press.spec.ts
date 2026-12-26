@@ -47,7 +47,7 @@ test('a hold that changes the layout never presses the button that takes its pla
     await page.goto(relay.url + '/console/');
     const cdp = await context.newCDPSession(page);
     const script = page.getByTestId('opening-script');
-    const welcome = page.getByTestId('script-welcome');
+    const guide = page.getByTestId('script-hours');
     const close = page.locator('.script-dialog__close');
     const back = page.getByRole('button', { name: /^Enrere/ });
     await expect(page.getByTestId('night-start')).toBeEnabled();
@@ -55,12 +55,12 @@ test('a hold that changes the layout never presses the button that takes its pla
       await page.getByTestId('night-start').click();
       await expect(page.getByTestId('to-prizes')).toBeEnabled();
       await holdUntil(page, cdp, back, input, script);
-      await expect(welcome, `lifting the ${input} opens nothing`).toBeHidden();
+      await expect(guide, `lifting the ${input} opens nothing`).toBeHidden();
       // The next press is a press of its own.
       await tap(cdp, script, input);
-      await expect(welcome, `a tap of the ${input} on «Guió de la nit»`).toBeVisible();
+      await expect(guide, `a tap of the ${input} on «Guió de la nit»`).toBeVisible();
       await close.click();
-      await expect(welcome).toBeHidden();
+      await expect(guide).toBeHidden();
     }
     // A key, and assistive technology's bare click, right after a hold.
     for (const activate of [() => script.press('Enter'), () => script.evaluate((el: HTMLElement) => el.click())]) {
@@ -68,9 +68,9 @@ test('a hold that changes the layout never presses the button that takes its pla
       await expect(page.getByTestId('to-prizes')).toBeEnabled();
       await holdUntil(page, cdp, back, 'touch', script);
       await activate();
-      await expect(welcome).toBeVisible();
+      await expect(guide).toBeVisible();
       await close.click();
-      await expect(welcome).toBeHidden();
+      await expect(guide).toBeHidden();
     }
     // The other hold there that swaps itself: Pausa in the intro, and the tap that ends it.
     await page.getByTestId('night-start').click();

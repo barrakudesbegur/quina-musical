@@ -80,7 +80,7 @@ The prizes can change until the night starts. None of this needs a new version o
    - So → **Sortida**: choose the mixing desk's output, not the laptop's speakers.
    - With the show stopped, click **Opcions…** beside **Engegar el show**. If only the start button appears, it opens the choices itself. Choose **Partida nova** → **Engegar**. The disco-ball icon in the Mac menu bar also offers **Engegar amb opcions…**.
    - The app opens one console window on the laptop by default, even with other consoles connected. To skip it, turn off **Configuració → Obre la consola quan s’engega el show**.
-   - Before starting, the console’s **Guió de la nit** button opens the welcome script. **Llançament** is available during breaks.
+   - Before starting, the console’s **Guió de la nit** button opens the guide on **Horari**; the welcome script is the next tab, **Benvinguda**. **Llançament** is available during breaks.
    - Anyone who opens the player app now follows this test. For a private rehearsal, keep the laptop off the internet and use the local console.
    - Hold **Parlem** or **Anunci** to pause. During an intro, hold **Pausa**. The button changes to **Acaba la pausa** and shows the elapsed time. Tap it to resume.
    - **Rehearse a winning card** in a fresh test game. In the local console open ☰ → **Proves**, choose **Quina 1** and note the card number beside **Assaja línia** or **Assaja quina**. Each shortcut replaces the current round with a fresh shuffle and pauses on the song that completes the card. With no sold cards, the unsold warning is expected.

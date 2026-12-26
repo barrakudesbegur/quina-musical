@@ -117,7 +117,42 @@ test('the Break countdown and controls stay put while background music loads and
   }
 });
 
-test('the opening console opens the welcome script and Llançament stays at the break', async ({ page }) => {
+test('the next song folds into a button, and stays hidden through a reload and a landing', async ({ browser }) => {
+  const relay = await startRelay();
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    const eye = page.getByRole('switch', { name: 'Mostra la cançó següent' });
+    const dock = page.locator('.next-dock');
+    const now = page.getByTestId('now-playing');
+    await page.goto(relay.url + '/console/?demo=play');
+    await expect(dock).toContainText('Waka Waka');
+    await expect(eye).toBeChecked();
+    await eye.tap();
+    await expect(eye).not.toBeChecked();
+    // Folded, the song has left the page, and its button ends the Pace's row, a finger wide.
+    await expect(dock.locator('.song-tile')).toHaveCount(0);
+    const [button, faster] = [await eye.boundingBox(), await page.getByRole('button', { name: /^Més ràpid/ }).boundingBox()];
+    expect(button!.width).toBe(48);
+    expect(button!.y).toBeCloseTo(faster!.y, 0);
+    expect(button!.x).toBeGreaterThan(faster!.x + faster!.width);
+    await page.goto(relay.url + '/console/?demo=spinFlow');
+    await expect(eye).not.toBeChecked();
+    await expect(dock).not.toContainText('Waka Waka');
+    await expect(now).toContainText('Waka Waka', { timeout: 15_000 });
+    await expect(dock.locator('.song-tile')).toHaveCount(0);
+    // A Line's Celebration has no Pace: the button is in the winners' title row.
+    await page.goto(relay.url + '/console/?demo=celebration');
+    await eye.tap();
+    await expect(eye).toBeChecked();
+    await expect(dock).toContainText('Waka Waka');
+  } finally {
+    await context.close();
+    await relay.stop();
+  }
+});
+
+test('the opening console opens the guide on «Horari», then where it was left, and Llançament stays at the break', async ({ page }) => {
   const relay = await startRelay();
   try {
     for (const viewport of [{ width: 1024, height: 768 }, { width: 820, height: 1180 }]) {
@@ -127,9 +162,14 @@ test('the opening console opens the welcome script and Llançament stays at the 
       await expect(script).toContainText('Guió de la nit');
       await expect(page.getByTestId('throw-button')).toHaveCount(0);
       await script.click();
+      await expect(page.getByTestId('script-hours')).toBeVisible();
+      await page.getByRole('tab', { name: 'Benvinguda' }).click();
+      await page.reload();
+      await script.click();
       await expect(page.getByTestId('script-welcome')).toBeVisible();
+      await page.getByRole('tab', { name: 'Horari' }).click();
       await page.locator('.script-dialog__close').click();
-      await expect(page.getByTestId('script-welcome')).toBeHidden();
+      await expect(page.getByTestId('script-hours')).toBeHidden();
       await expect(script).toBeVisible();
       await page.goto(relay.url + '/console/?demo=interval');
       await expect(page.getByTestId('throw-button')).toBeVisible();

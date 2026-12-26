@@ -18,6 +18,7 @@
   import IntervalMusic from '../../console/components/IntervalMusic.svelte';
   import IntervalPanel from '../../console/components/IntervalPanel.svelte';
   import NextSong from '../../console/components/NextSong.svelte';
+  import PacePanel from '../../console/components/PacePanel.svelte';
   import RoundPrizes from '../../console/components/RoundPrizes.svelte';
   import NowLine from '../../console/components/NowLine.svelte';
   import NowPlaying from '../../console/components/NowPlaying.svelte';
@@ -119,10 +120,26 @@
     { caption: 'the doors: «Començar la nit», a tap only, never A’s (D304)', preset: ACTIONS.nightStart },
   ];
   const noop = () => {};
+  /** The next song's own switch works here too: it folds into the button and back. */
+  function nextStub(fixture: string, hidden = false) {
+    let nextHidden = $state(hidden);
+    return {
+      ...stub(fixture, { next: true }),
+      can: () => true,
+      act: () => null,
+      get nextHidden() {
+        return nextHidden;
+      },
+      setNextHidden: (on: boolean) => {
+        nextHidden = on;
+      },
+    };
+  }
   const NEXT_SONG = [
-    { caption: 'in play: the next song, private to the console (dashed), the long title', model: stub('play', { next: true }) },
-    { caption: 'a Spin landing on it: no countdown here, it’s in the ring’s centre (F17)', model: stub('spin', { next: true }) },
-    { caption: 'a Suspense: nothing at its right (Q30): the ring shows the Suspense and its countdown, and so does Aguanta’s «Suspens» strip («s’allibera sol en N s»)', model: stub('suspense', { next: true }) },
+    { caption: 'in play, over the Pace: the next song, private to the console (dashed), the long title; the switch in its corner hides it', model: nextStub('play') },
+    { caption: 'hidden: the panel folds into the button at the end of the Pace’s row (next-fold); press it and it opens again', model: nextStub('play', true) },
+    { caption: 'a Spin landing on it: no countdown here, it’s in the ring’s centre (F17)', model: nextStub('spin') },
+    { caption: 'a Suspense: nothing at its right (Q30): the ring shows the Suspense and its countdown, and so does Aguanta’s «Suspens» strip («s’allibera sol en N s»)', model: nextStub('suspense') },
   ];
 </script>
 
@@ -190,7 +207,7 @@
   <h3>NextSong</h3>
   <div class="ds-gallery__grid ds-cmp__grid">
     {#each NEXT_SONG as s (s.caption)}
-      {#snippet b()}<ConsoleStub model={s.model}><NextSong /></ConsoleStub>{/snippet}
+      {#snippet b()}<ConsoleStub model={s.model}><NextSong><PacePanel /></NextSong></ConsoleStub>{/snippet}
       {@render cell(s.caption, b)}
     {/each}
   </div>
