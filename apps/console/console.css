@@ -846,6 +846,7 @@
   /* the button: ‹ and ›'s size, and the room it takes from the row, its gap wider than theirs (it isn't the slider's) */
   --fold-width: 48px;
   --fold-height: 52px;
+  --fold-disc: 38px;
   --fold-in: calc(1 - (1 - var(--next-fold)) * (1 - var(--next-fold)) * (1 - var(--next-fold)));
   --fold-up: calc(var(--next-fold) * var(--next-fold));
   --fold-room: calc(var(--fold-in) * (var(--fold-width) + var(--space-3)));
@@ -901,6 +902,11 @@
   pointer-events: none;
 }
 
+/* …and its paper stops at that line, so none shows between it and the drop */
+.next-dock[data-folded] .next-song {
+  background-clip: padding-box;
+}
+
 /* The song goes before the panel is too narrow for it, and comes back once it's wide enough again */
 .next-song__content {
   position: absolute;
@@ -918,10 +924,30 @@
   margin-inline-end: calc(var(--next-switch) - 2 * var(--space-4));
 }
 
+/* The record on the button: it comes in as the song goes, in the middle of what's left of the panel, so it rolls into
+   the button's place with it, and its turn ends as it settles there. It never turns by itself. */
+.next-song__disc {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: var(--fold-disc);
+  height: var(--fold-disc);
+  margin: calc(var(--fold-disc) / -2);
+  opacity: clamp(0, 3 * (var(--fold-in) - 0.45), 1);
+  rotate: calc((1 - var(--next-fold)) * -270deg);
+  scale: calc(var(--disc-scale, 1) * (0.6 + 0.4 * var(--fold-in)));
+  pointer-events: none;
+}
+
+.next-song__disc > .sticker-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* The switch: in the corner, its track as far from the top as from the side (R7), its tap target 44 px tall; folded, it
-   is the whole button, its track gone and its eye in the middle. */
+   is the whole button, drawn by the record. */
 .next-song__switch {
-  --switch-label-size: calc(var(--text-sm) + var(--next-fold) * (1.1875rem - var(--text-sm)));
   position: absolute;
   inset-block-start: calc(var(--next-fold) * -1 * var(--panel-border));
   inset-inline-end: calc(var(--next-fold) * -1 * var(--panel-border));
@@ -931,17 +957,16 @@
   height: calc((1 - var(--fold-in)) * 44px + var(--fold-in) * (100% + 2 * var(--panel-border)));
   min-height: 0;
   padding: 0;
-  padding-inline-end: calc((1 - var(--fold-in)) * 10px + var(--fold-in) * (var(--fold-width) - 1.375 * 1.1875rem) / 2);
+  padding-inline-end: 10px;
   -webkit-tap-highlight-color: transparent;
 }
 
-.next-song__switch .switch__track {
-  margin-inline-start: calc(var(--fold-in) * -1 * (var(--switch-track-w) + var(--switch-gap)));
+.next-song__switch > :is(.switch__icon, .switch__track) {
   opacity: clamp(0, 1 - 1.5 * var(--fold-in), 1);
 }
 
-/* Folded it's a button: it sinks onto its drop as ‹ and › do (press). The keyboard's ring goes inside its line: the
-   button stands at the column's edge, which would cut a ring outside it. */
+/* Folded it's a button: it sinks onto its drop as ‹ and › do (press). The keyboard's ring goes inside its line, the
+   record a little smaller within it: the button stands at the column's edge, which would cut a ring outside it. */
 .next-dock[data-folded] .next-song:has(.next-song__switch:active) {
   --next-drop: 1px;
 }
@@ -961,22 +986,37 @@
 .next-dock[data-folded] .next-song:has(.next-song__switch:focus-visible) {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: calc(-2 * var(--line-width) - 1px);
+  --disc-scale: 0.76;
 }
 
 /* In a Line's Celebration it folds into the end of the winners' title row, which makes room for it: their fields keep
    the whole width */
 .next-dock:has(> .celebration-panel) {
-  --fold-height: 44px;
+  --fold-height: 48px;
   --fold-inset: calc(var(--fold-in) * (var(--line-width-bold) + var(--space-2)));
   flex: 0 1 auto;
   min-block-size: 0;
   padding-inline-end: 0;
 }
 
+/* Several winners scroll inside their panel on a small tablet: their title row stays (its padding is the panel's), so
+   no field ever goes under the button. */
+.next-dock > .celebration-panel {
+  isolation: isolate;
+  scroll-padding-block-start: 5rem;
+}
+
 .next-dock > .celebration-panel > .celebration-panel__head {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: calc(-1 * var(--space-2));
   flex: none;
-  min-block-size: calc(var(--fold-in) * (var(--fold-height) + 4px));
+  box-sizing: border-box;
+  min-block-size: calc(var(--fold-in) * (var(--fold-height) + 4px) + var(--space-2));
+  margin-block-start: calc(-1 * var(--space-2));
+  padding-block-start: var(--space-2);
   padding-inline-end: var(--fold-room);
+  background: var(--panel-bg);
 }
 
 /* A small tablet: the slider's ends give up their room, so its stops keep their distance beside the button */

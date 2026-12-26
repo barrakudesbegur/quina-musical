@@ -137,7 +137,7 @@
   }
   const NEXT_SONG = [
     { caption: 'in play, over the Pace: the next song, private to the console (dashed), the long title; the switch in its corner hides it', model: nextStub('play') },
-    { caption: 'hidden: the panel folds into the button at the end of the Pace’s row (next-fold); press it and it opens again', model: nextStub('play', true) },
+    { caption: 'hidden: the panel folds into the button with the record, at the end of the Pace’s row (next-fold); press it and it opens again. The record is the same for every song and never turns by itself', model: nextStub('play', true) },
     { caption: 'a Spin landing on it: no countdown here, it’s in the ring’s centre (F17)', model: nextStub('spin') },
     { caption: 'a Suspense: nothing at its right (Q30): the ring shows the Suspense and its countdown, and so does Aguanta’s «Suspens» strip («s’allibera sol en N s»)', model: nextStub('suspense') },
   ];

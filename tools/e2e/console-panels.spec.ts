@@ -132,6 +132,7 @@ test('the next song folds into a button, and stays hidden through a reload and a
     await expect(eye).not.toBeChecked();
     // Folded, the song has left the page, and its button ends the Pace's row, a finger wide.
     await expect(dock.locator('.song-tile')).toHaveCount(0);
+    await expect(dock.locator('.next-song__disc')).toHaveCSS('opacity', '1');
     const [button, faster] = [await eye.boundingBox(), await page.getByRole('button', { name: /^Més ràpid/ }).boundingBox()];
     expect(button!.width).toBe(48);
     expect(button!.y).toBeCloseTo(faster!.y, 0);

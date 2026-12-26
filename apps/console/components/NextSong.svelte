@@ -4,8 +4,9 @@
   not here), and nothing here says a Suspense is open: the ring shows it, its drum and its countdown (the questions
   page's Q30: no label repeats a state the play status shows).
   It folds away for presenters who don't want to know it (the user, 26 Dec 2026): the small switch in its corner folds
-  the panel into a button at the right end of the row under it (`children`: the Pace; in a Line's Celebration, the
-  winners' title), which takes the room over, and that button opens it again. It's one panel and one switch in both places, so
+  the panel into a button with a record on it, at the right end of the row under it (`children`: the Pace; in a Line's
+  Celebration, the winners' title), which takes the room over, and that button opens it again. The record is the same
+  whatever the song (D690). It's one panel and one switch in both places, so
   the keyboard's focus and a screen reader's cursor stay on it, and one number, `--next-fold`, moves everything
   (console.css; ANIMATIONS.md › `next-fold`). Folded, the song is nowhere in the page. Kept on this device
   (ConsoleModel.nextHidden).
@@ -15,6 +16,7 @@
   import Panel from '../../../packages/ui/components/Panel.svelte';
   import SongTile from '../../../packages/ui/components/SongTile.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
+  import StickerIcon from '../../../packages/ui/icons/StickerIcon.svelte';
   import { getConsole } from '../context.ts';
   import { landingCountdown } from '../logic/countdown.ts';
   import { nextFace, type NextFace } from '../logic/next-song.ts';
@@ -70,7 +72,8 @@
           <p class="next-song__none">{drawn.kind === 'finaleOver' ? S.finale.nextDone : S.nextSong.none}</p>
         {/if}
       </div>
-      <Switch size="s" layout="track" icon={hidden ? 'eye-off' : 'eye'} class="next-song__switch" label={S.nextSong.show} checked={!hidden} data-testid="next-switch" onchange={(on) => void show(on)} />
+      <span class="next-song__disc" aria-hidden="true"><StickerIcon name="record" /></span>
+      <Switch size="s" layout="track" icon="eye" class="next-song__switch" label={S.nextSong.show} checked={!hidden} data-testid="next-switch" onchange={(on) => void show(on)} />
     </Panel>
   {/if}
   {@render children?.()}

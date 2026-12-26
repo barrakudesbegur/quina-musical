@@ -1,13 +1,15 @@
 <script lang="ts" module>
   /** The sticker icons, by their drawing. */
-  export type StickerIconName = 'gift' | 'alarm-clock' | 'glass-straw';
+  export type StickerIconName = 'gift' | 'alarm-clock' | 'glass-straw' | 'record';
 </script>
 
 <script lang="ts">
   // The sticker icons (H1 `sticker` style; style B, the user's pick, D87): flat shapes with a white sticker border, like
   // the card marks and the ninos, named by their drawing. The gift (option C: a cyan box, a pink ribbon, a tall lid) and
   // the alarm clock, the corner buttons' (A5). Board "Component · botons de cantonada: estils". The glass with a straw
-  // and a lemon slice (ordering's Q2 (a), apps/player/ordering/COMPONENTS.md): the «Barra» corner's. The art's ink lines
+  // and a lemon slice (ordering's Q2 (a), apps/player/ordering/COMPONENTS.md): the «Barra» corner's. The record (the
+  // console's hidden next song, 26 Dec 2026): a vinyl disc, ink itself, so its white border needs no ink line round it;
+  // its gleam is a pair of arcs, so a turn shows. The art's ink lines
   // are the icon family's (H1: the stem of the label beside it, sticker.css › .sticker-icon__art). Decorative.
   import './sticker.css';
 
@@ -24,6 +26,9 @@
   const DRINK = 'M13.1 22h21.8l-2 19.4a2.6 2.6 0 0 1-2.6 2.4H17.7a2.6 2.6 0 0 1-2.6-2.4Z';
   const STRAW = 'M28.6 24L31.2 8.4L38 4.6';
   const LEMON = { cx: 12.6, cy: 15.2, r: 6.4 };
+  // The light on two of the record's grooves (radius 19 and 14.5), top right and, the other way round, bottom left.
+  const GLEAM =
+    'M29.9 5.9A19 19 0 0 1 41.6 16.9M29.9 10.8A14.5 14.5 0 0 1 36.8 17.2M18.1 42.1A19 19 0 0 1 6.4 31.1M18.1 37.2A14.5 14.5 0 0 1 11.2 30.8';
 </script>
 
 <svg class="sticker-icon sticker-icon--{name}" viewBox="-2 -2 52 52" aria-hidden="true" focusable="false">
@@ -63,6 +68,16 @@
       <path class="sticker-icon__hand" d="M24 19v1.9M32 27h-1.9M24 35v-1.9M16 27h1.9M24 27l-4.7-2.7M24 27l6.6-3.8" />
       <circle class="sticker-icon__pin" cx="24" cy="27" r="1.4" />
       <path class="sticker-icon__shine" d="M13.4 21.6a11.6 11.6 0 0 1 4.4-5" />
+    </g>
+  {:else if name === 'record'}
+    <g class="sticker-icon__sticker"><circle cx="24" cy="24" r="22.6" /></g>
+    <g class="sticker-icon__art">
+      <circle class="sticker-icon__disc" cx="24" cy="24" r="22.6" />
+      <circle class="sticker-icon__groove" cx="24" cy="24" r="19" />
+      <circle class="sticker-icon__groove" cx="24" cy="24" r="14.5" />
+      <path class="sticker-icon__gleam" d={GLEAM} />
+      <circle class="sticker-icon__label" cx="24" cy="24" r="9.5" />
+      <circle class="sticker-icon__hole" cx="24" cy="24" r="2.3" />
     </g>
   {:else}
     {#snippet glass()}

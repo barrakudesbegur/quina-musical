@@ -2,17 +2,19 @@
   The gallery's H1 · Icon section (27 Nov, D245): the one registry (packages/ui/icons/line.ts) in the line look beside
   a text, and the throw songs' two icons (crossed swords, a cloud raining corn) in every look: beside a text, alone,
   and the outline look on their buttons' colours. The swords' back one is cut where the front one crosses it (a
-  `behind` part, icons.css › the cut). Captions in English with GLOSSARY.md's terms.
+  `behind` part, icons.css › the cut), and the sticker icons (StickerIcon). Captions in English with GLOSSARY.md's terms.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from '../../../packages/ui/icons/Icon.svelte';
+  import StickerIcon, { type StickerIconName } from '../../../packages/ui/icons/StickerIcon.svelte';
   import { LINE_ICONS, type LineIconName } from '../../../packages/ui/icons/line.ts';
   import { CONCEPTS } from '../../../packages/ui/concepts.ts';
 
   let { cell }: { cell: Snippet<[string, Snippet]> } = $props();
 
   const NAMES = Object.keys(LINE_ICONS) as LineIconName[];
+  const STICKERS: readonly StickerIconName[] = ['gift', 'alarm-clock', 'glass-straw', 'record'];
   /** The throw songs' drawings, from the shared concepts (D245). */
   const THROWS = [
     { id: 'throw', name: CONCEPTS.throw.icon, color: CONCEPTS.throw.color, label: CONCEPTS.throw.label },
@@ -41,6 +43,12 @@
       {@render cell(`${t.name} · beside a text, alone, the outline look on its ${t.color}`, looks)}
     {/each}
   </div>
+  <h3>The sticker icons: flat drawings with a white border (the phone’s corner buttons; the record, the console’s hidden next song)</h3>
+  <ul class="ds-icons__grid">
+    {#each STICKERS as name (name)}
+      <li><span class="ds-icons__sticker"><StickerIcon {name} /></span><code>{name}</code></li>
+    {/each}
+  </ul>
   <h3>The registry, beside a 17 px text</h3>
   <ul class="ds-icons__grid">
     {#each NAMES as name (name)}
@@ -64,6 +72,12 @@
     gap: var(--space-2);
     font-size: 1.0625rem;
     font-weight: 900;
+  }
+
+  .ds-icons__sticker :global(.sticker-icon) {
+    display: block;
+    width: 3rem;
+    height: 3rem;
   }
 
   .ds-icons__text :global(.icon) {

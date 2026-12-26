@@ -36,6 +36,15 @@ test('hidden, a landing flies in no song: the panels swap at once, as for a song
   assert.equal(shouldMorph(landed, shownNextId(play, true), false), false);
 });
 
+test('the folded button is the same record for every song, and never turns by itself', () => {
+  const read = (file: string) => fs.readFileSync(path.resolve(import.meta.dirname, '../../../../..', file), 'utf8');
+  const disc = /<span class="next-song__disc"[^>]*>.*<\/span>/.exec(read('apps/console/components/NextSong.svelte'))?.[0];
+  assert.equal(disc, '<span class="next-song__disc" aria-hidden="true"><StickerIcon name="record" /></span>', 'nothing of the song goes in');
+  const rule = /\.next-song__disc \{[^}]*\}/.exec(read('apps/console/console.css'))?.[0] ?? '';
+  assert.match(rule, /rotate: calc\(\(1 - var\(--next-fold\)\)/, 'its turn is the fold’s');
+  assert.doesNotMatch(rule, /animation/);
+});
+
 test('hidden, no alert names the song that didn’t load: it is still the next one', () => {
   const app = fs.readFileSync(path.resolve(import.meta.dirname, '../../../../console/App.svelte'), 'utf8');
   assert.match(app, /alert === 'loadFailed' && !model\.nextHidden \? snap\?\.musicAlert\?\.song\?\.title/);
