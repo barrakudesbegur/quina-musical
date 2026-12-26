@@ -6,7 +6,7 @@ import { SYNTHS } from '../audio/synth/fx.ts';
 import type { Effect } from '../show/show.ts';
 import { HOLD, THROW } from '../config.ts';
 import { cancelTransition, landed, replaySong, startSuspense, startTransition, suspenseBar } from './transitions.ts';
-import { celebrationMusic, dropCurrentSong, playSfx, prefetch, songToHoldMusic, stopAll } from './music.ts';
+import { celebrationMusic, dropCurrentSong, playSfx, prefetch, prepareHooks, songToHoldMusic, stopAll } from './music.ts';
 import { pausePlayback, resumePlayback } from './pause.ts';
 import { soundTest } from './sound-test.ts';
 import { addTask, allSets, machine, playerOf, stopSets, type EngineCore } from './core.ts';
@@ -23,6 +23,8 @@ export function apply(core: EngineCore, effect: Effect): void {
       return;
     case 'prefetch':
       return prefetch(core, effect.ids, effect.keep ?? [], effect.decodeAt ?? null, effect.trio);
+    case 'prepareHook':
+      return prepareHooks(core, effect.songId);
     case 'startTransition':
       return startTransition(core, effect);
     case 'landed':

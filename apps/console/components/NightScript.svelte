@@ -1,12 +1,12 @@
 <!--
   «Guió de la nit»: the presenters' running script, so they can run the night from the tablet alone (whats-left 7.2).
   Opened from the console header using the design system's Dialog (size 'l') with the
-  Tabs inside, one tab per moment of the night, each made to fit the tablet with no scrolling (a phone's scrolls). It opens on the moment the
-  show is in (logic/night-script.ts partNow). The words are script-text.ts's, which takes every button's name from
+  Tabs inside, one tab per moment of the night, each made to fit the tablet with no scrolling (a phone's scrolls). The
+  first tab, «Horari» (the user, 24 Dec), is no moment but the night's times as they go (NightHours.svelte). It opens
+  there, and then on the tab it was left on, for as long as this browser tab lives, reloads included (the user, 26 Dec;
+  logic/night-script.ts guideTab). The words are script-text.ts's, which takes every button's name from
   strings.ts; the numbers, the rules and the sponsors to thank are the live plan's, so an edit in Admin shows here at
   once. Nothing in it is pressed: button names are heavier words, never drawn as buttons. ✕ «Tancar» and Esc close it.
-  The first tab, «Horari» (the user, 24 Dec), is no moment but the night's times as they go (NightHours.svelte): always
-  the same tap away, whatever moment the guide opened on.
 -->
 <script lang="ts">
   import Dialog from '../../../packages/ui/components/Dialog.svelte';
@@ -15,11 +15,12 @@
   import type { TabSpec } from '../../../packages/ui/components/control-types.ts';
   import { roundTitle } from '../../../packages/ui/plan.ts';
   import { roundOnScreen } from '@quina/protocol';
-  import { untrack } from 'svelte';
   import Ribbon from '../../../packages/ui/components/Ribbon.svelte';
+  import { CONSOLE } from '../config.ts';
   import { getConsole } from '../context.ts';
-  import { partNow, thanksFor, type ScriptPart } from '../logic/night-script.ts';
+  import { guideTab, thanksFor, type GuideTab } from '../logic/night-script.ts';
   import { ANNOUNCE, SCRIPT, scriptBlocks } from '../script-text.ts';
+  import { readStored, writeStored } from '../storage.ts';
   import { S } from '../strings.ts';
   import Announcements from './Announcements.svelte';
   import OpeningThanks from './OpeningThanks.svelte';
@@ -30,7 +31,6 @@
   let { open = $bindable(false) }: { open: boolean } = $props();
 
   const model = getConsole();
-  type GuideTab = ScriptPart | 'hours';
   const TABS: readonly TabSpec<GuideTab>[] = [
     { id: 'hours', label: S.hours.tab, icon: 'clock' },
     { id: 'welcome', label: SCRIPT.tabs.welcome, icon: 'mic' },
@@ -41,13 +41,9 @@
     { id: 'desgraciat', label: SCRIPT.tabs.desgraciat, icon: 'figure-standing' },
     { id: 'end', label: SCRIPT.tabs.end, icon: 'flag-finish' },
   ];
-  let part = $state<GuideTab>('welcome');
+  let part = $state(guideTab(readStored(CONSOLE.session.guideTab, true)));
+  $effect(() => writeStored(CONSOLE.session.guideTab, part, true));
   const onScreen = $derived(model.show.state ? (roundOnScreen(model.show.state, model.plan)?.number ?? null) : null);
-
-  // Opening: the part of the moment the show is in.
-  $effect(() => {
-    if (open) untrack(() => (part = partNow(model.show.state, model.show.flow, model.plan)));
-  });
 </script>
 
 <Dialog dismiss="any" contentSelector=".script .tabs__panel, .script [role=tab], .script-dialog__close" bind:open class="script-dialog" size="l" role="dialog" title={SCRIPT.title} data-anim="wii-dialog">

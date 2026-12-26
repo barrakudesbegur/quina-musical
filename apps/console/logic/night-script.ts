@@ -1,10 +1,10 @@
-// «Guió de la nit», the presenters' running script (NightScript.svelte): what the night's plan says about it, the part
+// «Guió de la nit», the presenters' running script (NightScript.svelte): what the night's plan says about it, the tab
 // to open on, and the moments whose words the left column shows by itself (SayNow.svelte). Its words are script-text.ts's.
 // Everything that changes with the edition or with an edit in Admin is worked out here from the live plan: how many
 // Quines, the card's side each plays (by the name printed on it, card-types.json's), when the throw comes, when each
 // announcement of the doors is due, who gave only money and is thanked in which round, and the special round's rules
 // (`cheatSheet`). The claim rules («Normes per cantar») stay on Admin's printed sheet only (D414, D461). Pure.
-import { outOfPlayOf, roundOnScreen, type RoundKind, type ShowState } from '@quina/protocol';
+import { outOfPlayOf, type RoundKind, type ShowState } from '@quina/protocol';
 import { specialRoundRules } from '../../../packages/ui/night-sheet.ts';
 import { moneySponsorsByRound, quinaNumber, roundSide, type GamePlan, type RoundPlan } from '../../../packages/ui/plan.ts';
 import { roundCardType } from '@quina/protocol';
@@ -78,24 +78,12 @@ export function nightFacts(plan: GamePlan | null, types: readonly PrintedCardTyp
   };
 }
 
-/** The part that fits the moment: the script opens there. */
-export function partNow(state: ShowState | null, flow: FlowFields, plan: GamePlan | null): ScriptPart {
-  if (!state) return 'welcome';
-  switch (flow.scene) {
-    case 'before':
-      return 'welcome';
-    case 'check':
-      return 'claim';
-    case 'interval':
-      return 'break';
-    case 'after':
-      return 'end';
-    default: {
-      const kind = roundOnScreen(state, plan)?.kind;
-      return kind === 'desgraciat' ? 'desgraciat' : kind === 'special' ? 'end' : 'round';
-    }
-  }
-}
+/** The guide's tabs, in order: «Horari», then the night's moments. */
+export const GUIDE_TABS = ['hours', ...SCRIPT_PARTS] as const;
+export type GuideTab = (typeof GUIDE_TABS)[number];
+
+/** The tab the guide opens on: the one it was left on in this session, else «Horari» (the user, 26 Dec 2026). */
+export const guideTab = (left: string | null): GuideTab => GUIDE_TABS.find((id) => id === left) ?? 'hours';
 
 /**
  * Whom to thank in a part, beside the prizes' own sponsors: the money-only sponsors the plan spreads to its round, the

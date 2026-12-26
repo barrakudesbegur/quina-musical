@@ -37,6 +37,7 @@ from steps import energy as energy_step  # noqa: E402
 from steps import hooks as hooks_step  # noqa: E402
 from steps import lead_in as lead_in_step  # noqa: E402
 from steps import loudness as loud_step  # noqa: E402
+from steps import moments as moments_step  # noqa: E402
 from steps import tempo as tempo_step  # noqa: E402
 from steps.output import write_json_stable, write_text_if_changed  # noqa: E402
 
@@ -188,13 +189,14 @@ def analyze_song(repertoire: repertoires.Repertoire, song: dict, mp3: Path | Non
 
     hooks = hooks_step.snap_hooks(song, beats, downbeats, db_idx, duration, override, tempo["barSecMedian"], bpb)
     lead_in_step.fill(hooks, repertoire.data_dir / "levels" / f"{song_id}.json", [float(b) for b in beats], bpb)
+    moments_step.fill(hooks, moments_step.load(repertoire.overrides_dir.parent / "moments.json").get(str(song_id)))
     for hook in hooks:
         if "downbeatSec" not in hook:
             continue
         hook["energyDb"] = energy_step.rms_db(mono, sr, hook["downbeatSec"], 2 * hook["barSecLocal"])
         hook_lufs = loud_step.window_lufs(signal, sr, hook["downbeatSec"])
         hook["lufs8s"] = round(hook_lufs, 2) if hook_lufs is not None else None
-        hook["gainToTargetDb"] = loud_step.gain_to_target(hook_lufs)
+        hook["gainToTargetDb"] = loud_step.hook_gain(hook_lufs, loud_step.loudest_lufs(signal, sr, hook["downbeatSec"]))
 
     onset_path = repertoire.song_cache(song_id) / "onset.npy"
     onset_env = np.load(onset_path) if onset_path.exists() else energy_step.onset_envelope(mono, sr)
@@ -252,6 +254,8 @@ def analyze_song(repertoire: repertoires.Repertoire, song: dict, mp3: Path | Non
             "pcm": repertoires.display(flac),
             "sampleRate": sr,
             "durationSec": round(duration, 4),
+            **({"audibleEndSec": round(energy_step.audible_end(signal, sr, max(0.0, best["downbeatSec"] - (best.get("pickupSec") or 0))), 2)}
+               if best and best.get("valid") else {}),
             "sha256": raw["sha256"],
             "metadataDurationSec": meta_duration,
             "durationDeltaSec": round(duration - meta_duration, 2) if meta_duration else None,
@@ -303,6 +307,7 @@ def index_row(a: dict) -> dict:
         "title": a["title"],
         "artist": a["artist"],
         "durationSec": a["source"]["durationSec"],
+        **({"audibleEndSec": a["source"]["audibleEndSec"]} if "audibleEndSec" in a["source"] else {}),
         "bpm": a["tempo"].get("bpmOverride") or a["tempo"]["bpm"],
         "beatsPerBar": a["tempo"]["beatsPerBar"],
         "barSec": a["tempo"]["barSecMedian"],
@@ -315,6 +320,7 @@ def index_row(a: dict) -> dict:
         "hooks": [
             {"id": h["id"], "tag": h["tag"], "downbeatSec": h.get("downbeatSec"), "valid": h.get("valid"),
              "gainToTargetDb": h.get("gainToTargetDb"), "energyDb": h.get("energyDb"),
+             **{field: h[field] for field in moments_step.FIELDS if field in h},
              **({"provisional": True} if h.get("provisional") else {})}
             for h in a["hooks"]
         ],

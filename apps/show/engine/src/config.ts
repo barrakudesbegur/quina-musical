@@ -49,8 +49,8 @@ export interface PhaseEffects {
   readonly duckDb: number;
   /** Samples layered on the landing impact: [name, gain dB]. */
   readonly impactSamples: ReadonlyArray<readonly [string, number]>;
-  /** Every song lands on its best hook (D643: late and final, a win may be near, no anticlimax); otherwise a song
-   * heard again lands on whichever of its best and alternate hooks it landed on longest ago (plan/hooks.ts pickHook). */
+  /** A win may be near (late and final): a song heard again lands on an anthem, or on its best hook (D689,
+   * plan/round-hooks.ts); in a repertoire nobody listened to, always on its best (D643, plan/hooks.ts pickHook). */
   readonly bestHookOnly: boolean;
   readonly autoAdvance: boolean;
   readonly dress: PhaseDress;
@@ -982,6 +982,37 @@ export const PLANNER = Object.freeze({
   trimLimitsDb: [-12, 6] as const,
   /** songs.json `volume` was the old player's manual loudness fix; it double-compensates LUFS. */
   useLegacyVolume: false,
+});
+
+/**
+ * The round's hooks (plan/round-hooks.ts, D689). The costs were set on whole simulated nights, whose results the user
+ * chose from: about 150 reserves land in a night, and 3 of 10 times a song comes back the room hears a moment again.
+ */
+export const HOOK_PLAN = Object.freeze({
+  /** At least this much of the song left to hear after a hook: the longest slot a returning song gets (17.5 s), with its
+   * exit. Less, and the automatic Next comes early. */
+  minTailSec: 20,
+  /** An anthem: the room knows it at once, at full energy. A breather is no louder than `breatherEnergy`; a twist, the rest. */
+  anthem: Object.freeze({ known: 8, energy: 4 }),
+  breatherEnergy: 2,
+  /** A hook nobody listened to. */
+  unheard: Object.freeze({
+    best: Object.freeze({ energy: 5, known: 9 }), alternate: Object.freeze({ energy: 4, known: 8 }), reserve: Object.freeze({ energy: 3, known: 6 }),
+  }),
+  /** The energy to be at: `from` just after the start or a win, `to` by the next win, a little `early`; and what each step away costs. */
+  climb: Object.freeze({ from: 3.2, to: 5, early: 1.15, cost: 1.3 }),
+  cost: Object.freeze({
+    /** Heard tonight: that hook, or that moment; more the more recent. */
+    sameHook: 30, recentHook: 10, sameMoment: 22, recentMoment: 8,
+    /** The same kind as the song's last one tonight. */
+    likeItsLast: 3,
+    /** Each point short of known by everyone. */
+    unknown: 0.9,
+    /** Next to a song landing on the same kind. */
+    twoChoruses: 3, twoAlike: 4,
+    /** More than hearing a moment again: never, while either song has another way. */
+    twoBreathers: 200,
+  }),
 });
 
 /** Rounds whose songs always land on their best hook, in every Phase (the user, D669). */

@@ -75,11 +75,13 @@ interface Scenario {
  * One random pair with everything a technique may use: A's stem lanes from its landed hook to 48 s after it,
  * B's drums, bass and vocals around every hook, B's render at A's tempo, B's call, pre-verbs for every hook.
  */
-function scenario(n: number, rng: () => number, { recipe = null, force = null, phase: forcedPhase = null, rate = 1, withBuild = false, withRiff = false, keys = false, aBars = null, history = [], bHookSec = null }: {
+function scenario(n: number, rng: () => number, { recipe = null, force = null, phase: forcedPhase = null, rate = 1, withBuild = false, withRiff = false, keys = false, aBars = null, history = [], bHookSec = null, laneSec = 48 }: {
   recipe?: RecipeId | null; force?: PlanForce | null; phase?: PhaseEffects | null; rate?: number; withBuild?: boolean; withRiff?: boolean;
   keys?: boolean; aBars?: StemBars | null; history?: PlanSummary[];
   /** B's only hook is here, with no pickup, no lead-in and no separated parts. */
   bHookSec?: number | null;
+  /** How long after its hook A's separated parts end. */
+  laneSec?: number;
 } = {}): Scenario {
   const aId = ids[Math.floor(rng() * ids.length)];
   let bId = ids[Math.floor(rng() * ids.length)];
@@ -97,7 +99,7 @@ function scenario(n: number, rng: () => number, { recipe = null, force = null, p
   const deck = { startCtx: 100, offset: aHook.downbeatSec, rate };
   const A: OutgoingSong = {
     songId: aId, analysis: A0, deck, landedDownbeatIndex: aHook.downbeatIndex,
-    lanes: { fromSec: aHook.downbeatSec - 1, toSec: Math.min(A0.source.durationSec, aHook.downbeatSec + 48), parts: ALL_PARTS },
+    lanes: { fromSec: aHook.downbeatSec - 1, toSec: Math.min(A0.source.durationSec, aHook.downbeatSec + laneSec), parts: ALL_PARTS },
     stemBars: aBars, keys: keys ? sameKeys(A0) : null,
   };
   const B: IncomingSong = {
@@ -264,6 +266,24 @@ test('lanes need A at rate 1 and inside its stems: otherwise D8 and D10 are neve
     assert.ok(!['D8', 'D10'].includes(resampled.plan.recipe), 'no lanes on a resampled A');
     assert.ok(!resampled.plan.events.some((e) => e.kind === 'stemLane' && e.deck === 'A'));
   }
+});
+
+test('a song that plays on past its separated parts (a hook\'s own end 22 s after it, D689) leaves without them', () => {
+  const rng = seededRandom(17);
+  const seen = { with: 0, past: 0 };
+  for (let n = 0; n < 400; n++) {
+    const s = scenario(n, rng, { recipe: n % 4 === 0 ? 'D8' : n % 4 === 1 ? 'D10' : null, laneSec: 22 });
+    checkLanding(s);
+    const end = 100 + 22;
+    const lanes = ofKind(s.plan, 'stemLane').filter((e) => e.deck === 'A');
+    assert.ok(lanes.every((e) => e.until <= end + 1e-6), `${s.plan.recipe}: a lane until ${Math.max(...lanes.map((e) => e.until))}, its parts end at ${end}`);
+    if (lanes.length) seen.with++;
+    if (s.plan.a && s.plan.a.exitStart > end) {
+      seen.past++;
+      assert.ok(!['D8', 'D10'].includes(s.plan.recipe) && !lanes.length, s.plan.recipe);
+    }
+  }
+  assert.ok(seen.with > 40 && seen.past > 40, JSON.stringify(seen));
 });
 
 test('D10 drum swap: A\'s drums out on one of its downbeats as B\'s stretched drums come in, never two kits at once', () => {

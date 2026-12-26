@@ -9,7 +9,7 @@ import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import { moneySponsors, roundSponsors } from '../../../../../packages/ui/plan.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { SCRIPT_PARTS, announcements, lineParts, nightFacts, partNow, sayMoment, thanksFor, thanksIn, turnTo } from '../../../../console/logic/night-script.ts';
+import { GUIDE_TABS, SCRIPT_PARTS, announcements, guideTab, lineParts, nightFacts, sayMoment, thanksFor, thanksIn, turnTo } from '../../../../console/logic/night-script.ts';
 import { ANNOUNCE, SCRIPT, sayNow, scriptBlocks, turnCard } from '../../../../console/script-text.ts';
 import { S } from '../../../../console/strings.ts';
 
@@ -58,15 +58,10 @@ test("every button it names is one the console has, in the console's words", () 
   for (const [, name] of textOf(night()).matchAll(/«([^»]+)»/g)) assert.ok(known.includes(name) || others.includes(name), `«${name}»`);
 });
 
-test('it opens on the moment the show is in', () => {
-  const at = (name: string) => {
-    const { state } = FIXTURES[name]!(Date.now());
-    return partNow(state, flowOf(state), SAMPLE_PLAN);
-  };
-  assert.deepEqual(
-    ['before', 'play', 'check', 'interval', 'desgraciat', 'after'].map((name) => [name, at(name)]),
-    [['before', 'welcome'], ['play', 'round'], ['check', 'claim'], ['interval', 'break'], ['desgraciat', 'desgraciat'], ['after', 'end']],
-  );
+test('it opens on «Horari», then on the tab it was left on in this session', () => {
+  assert.equal(guideTab(null), 'hours', 'a new session');
+  for (const id of GUIDE_TABS) assert.equal(guideTab(id), id);
+  assert.equal(guideTab('a tab of an older build'), 'hours');
 });
 
 test('2026 baskets use the agreed thanks in the script and projector, with Desgraciat sixth', () => {

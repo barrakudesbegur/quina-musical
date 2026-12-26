@@ -153,4 +153,34 @@
   stroke-width: 1.2;
   vector-effect: none;
 }
+
+/* The record (the console's hidden next song): an ink disc, its grooves faint and lit in two places, a label in the
+   orange of «Següent», whatever the song. Its lines are the drawing's own, not the family's ink. */
+.sticker-icon__disc {
+  fill: var(--color-ink);
+  stroke: none;
+}
+
+.sticker-icon__groove,
+.sticker-icon__gleam {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.2);
+  stroke-width: 1;
+  vector-effect: none;
+}
+
+.sticker-icon__gleam {
+  stroke: rgb(255 255 255 / 0.8);
+  stroke-width: 2;
+}
+
+.sticker-icon__label {
+  fill: var(--color-orange);
+  stroke: none;
+}
+
+.sticker-icon__hole {
+  fill: var(--color-snow);
+  stroke: none;
+}
 }

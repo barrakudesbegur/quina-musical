@@ -37,9 +37,11 @@ export interface HookStems extends StemSlices {
   breaths: readonly Breath[];
 }
 
-/** One song's stems: `promise` settles once every hook is decoded (or given up on). */
+/** One song's stems: `promise` settles once every hook asked for is decoded (or given up on). */
 interface SongStems {
   promise: Promise<void>;
+  /** The hooks decoded, decoding or given up on. */
+  asked: Set<string>;
   hooks: Map<string, HookStems>;
   bars: StemBars | null;
   lines: Lines | null;
@@ -107,35 +109,44 @@ export class StemStore {
     return meta;
   }
 
-  // Decode the stems around the song's valid best, alternate and reserve hooks. Never rejects: a song without stems
-  // just gets low-passed Teases.
-  ensure(songId: number, analysis: Analysis): Promise<void> {
-    let entry = this.songs.get(songId);
-    if (!entry) {
-      const created: SongStems = { hooks: new Map(), bars: null, lines: null, promise: Promise.resolve() };
-      created.promise = this.load(songId, analysis, created).catch((error: unknown) => {
-        console.warn('stems', songId, error);
-      });
-      this.songs.set(songId, created);
-      entry = created;
+  /**
+   * Decode the stems around the song's valid best, alternate and reserve hooks: of `hookIds` only, when given, letting go
+   * of the others (20 s of three stems are 23 MB, and a song may have seven hooks). Never rejects: a song without stems
+   * just gets low-passed Teases.
+   */
+  ensure(songId: number, analysis: Analysis, hookIds: readonly string[] | null = null): Promise<void> {
+    const known = this.songs.get(songId);
+    const entry: SongStems = known ?? { hooks: new Map(), asked: new Set(), bars: null, lines: null, promise: Promise.resolve() };
+    this.songs.set(songId, entry);
+    if (hookIds) {
+      for (const id of [...entry.asked].filter((h) => !hookIds.includes(h))) {
+        entry.asked.delete(id);
+        entry.hooks.delete(id);
+      }
     }
+    const fresh = analysis.hooks.filter((h) => h.valid && LANDING_TAGS.includes(h.tag) && !entry.asked.has(h.id) && (!hookIds || hookIds.includes(h.id)));
+    if (known && !fresh.length) return entry.promise;
+    for (const h of fresh) entry.asked.add(h.id);
+    const loading = this.load(songId, fresh, entry).catch((error: unknown) => {
+      console.warn('stems', songId, error);
+    });
+    entry.promise = Promise.all([entry.promise, loading]).then(() => {});
     return entry.promise;
   }
 
-  async load(songId: number, analysis: Analysis, entry: SongStems): Promise<void> {
+  private async load(songId: number, hooks: readonly Hook[], entry: SongStems): Promise<void> {
     const meta = await this.meta(songId);
     if (!meta) return;
     entry.bars = barsOf(meta);
     entry.lines = meta.lines ?? null;
-    const wanted = analysis.hooks.filter((h) => h.valid && LANDING_TAGS.includes(h.tag));
     const decoded = new Map<string, AudioBuffer>(); // `${stem}.${startSample}` → the whole window, dropped after slicing
-    for (const hook of wanted) {
+    for (const hook of hooks) {
       const fromSec = Math.max(0, hook.downbeatSec - STEMS.leadSec);
       const toSec = hook.downbeatSec + STEMS.tailSec;
       const sliced = await this.decodeSlices(songId, meta, fromSec, toSec, PARTS, decoded);
       const parts = PARTS.filter((part) => sliced?.buffers[part] && audibleBefore(meta, part, hook));
       const groove = Boolean(sliced?.buffers.drums) && loudAfter(meta, hook);
-      if (sliced && (parts.length || groove)) {
+      if (sliced && entry.asked.has(hook.id) && (parts.length || groove)) {
         const voice = parts.includes('vocals') ? sliced.buffers.vocals : null;
         const breaths = voice ? breathsBefore(bufferFrames(voice), voice.sampleRate, sliced.startSec, hook.downbeatSec, entry.lines, sliced.scale) : [];
         entry.hooks.set(hook.id, { ...sliced, parts, groove, breaths });
@@ -201,6 +212,14 @@ export class StemStore {
   /** The song's stems per-bar levels (data/stems `bars`), once its metadata is in. */
   barLevels(songId: number): StemBars | null {
     return this.songs.get(songId)?.bars ?? null;
+  }
+
+  /** The song landed and plays from its lanes: the parts round its hooks go (up to 46 MB). They are decoded again if it is
+   * still to come (`ensure`, after «Enrere»). Its bar levels and sentences stay, for its exit. */
+  letGo(songId: number): void {
+    const entry = this.songs.get(songId);
+    entry?.hooks.clear();
+    entry?.asked.clear();
   }
 
   /**

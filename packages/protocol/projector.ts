@@ -9,7 +9,7 @@
 //
 // The state keeps its type, so the stage reads it as it reads the full one: a field the projector may not have is
 // emptied, and a required one with no empty value takes a fixed placeholder that says nothing (`phase: 'early'`, a
-// transition's `recipe: 'FADE'`). Nothing on a projector page may read those. Pure; the property test
+// transition's `recipe: 'FADE'`, no hook's name). Nothing on a projector page may read those. Pure; the property test
 // (apps/show/tests/ui/stage/projector-state.test.ts) checks that the stage draws the very same view from it.
 import type { CheckStep, IncomingEvent, RelayClients, ShowEvent, ShowState, TransitionScheduled, SuspenseStarted } from './events.ts';
 import type { GamePlan, PrizeBundle } from './plan.ts';
@@ -17,6 +17,8 @@ import type { GamePlan, PrizeBundle } from './plan.ts';
 /** A required field's stand-in: never the real Phase or recipe. */
 const PHASE_PLACEHOLDER = 'early' as const;
 const RECIPE_PLACEHOLDER = 'FADE' as const;
+/** The best hook of a song heard before can only mean that somebody is about to complete a card (D689). */
+const HOOK_PLACEHOLDER = '';
 /** A prize's words on a projector page: a placeholder (checkGamePlan wants a title; the projector shows no prizes, D311). */
 const PRIZE_PLACEHOLDER = 'premi';
 /** The show page as a projector page hears of it in `relay.clients`. */
@@ -66,7 +68,7 @@ export function projectorState(s: ShowState): ShowState {
     // `ducked`: Parlem or Aguanta, so nothing dances while the presenters talk.
     hold: s.hold && { sinceMs: s.hold.sinceMs, reason: s.hold.reason, holdMusic: s.hold.holdMusic, ...(s.hold.ducked === undefined ? {} : { ducked: s.hold.ducked }) },
     holdMusic: s.holdMusic,
-    current: s.current,
+    current: s.current && { ...s.current, hookId: HOOK_PLACEHOLDER },
     beat: s.beat ?? null,
     next: null,
     queue: s.queue,
@@ -124,7 +126,7 @@ export function projectorEvent(event: ShowEvent): ShowEvent | null {
     case 'state':
       return projectorState(event);
     case 'transition.scheduled':
-      return { ...event, phase: PHASE_PLACEHOLDER, recipe: RECIPE_PLACEHOLDER, recipeName: '' } satisfies TransitionScheduled;
+      return { ...event, phase: PHASE_PLACEHOLDER, recipe: RECIPE_PLACEHOLDER, recipeName: '', hookId: HOOK_PLACEHOLDER } satisfies TransitionScheduled;
     case 'suspense.started':
       return { ...event, phase: PHASE_PLACEHOLDER } satisfies SuspenseStarted;
     default:
