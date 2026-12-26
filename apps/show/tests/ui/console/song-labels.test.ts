@@ -25,7 +25,7 @@ test('«Ara sona» names NowPlaying and IntervalMusic, undrawn; a throw song kee
 test('«Següent» names NextSong, undrawn, with «private» spoken', () => {
   const next = read('NextSong.svelte');
   const headings = [...next.matchAll(/<h2 class="([^"]+)" id="\{uid\}-title">([^<]*)<\/h2>/g)];
-  assert.equal(headings.length, 2, 'the song, and «Final de la cua»');
+  assert.equal(headings.length, 1, 'one heading: the song, «Final de la cua», and folded away');
   for (const [, cls, text] of headings) {
     assert.equal(cls, 'visually-hidden');
     assert.equal(text, '{S.nextSong.title} ({S.nextSong.private})');

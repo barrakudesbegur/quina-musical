@@ -741,20 +741,13 @@
   color: #ffffff;
 }
 
-.now-playing,
-.next-song {
+.now-playing {
   flex-direction: row;
   align-items: center;
   gap: var(--space-4);
 }
 
-.next-song {
-  gap: var(--space-3) var(--space-4);
-  padding-block: var(--space-2);
-}
-
-.now-playing__song,
-.next-song__song {
+.now-playing__song {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -829,19 +822,208 @@
   height: 100px;
 }
 
-.next-song__name {
-  font-size: 1.5rem;
-  font-weight: var(--font-weight-strong);
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-}
-
-.next-song__artist,
 .next-song__none,
 .next-song__pending {
   font-size: var(--text-md);
   font-weight: 800;
   color: var(--color-text-muted);
+}
+
+/* ---- the next song folds away (NextSong; ANIMATIONS.md › next-fold; the user, 26 Dec 2026) --------------------- */
+/* One number, 0 shown and 1 folded, places everything: the panel over the row under it (the Pace; in a Line's
+   Celebration, the winners' title), or a button at that row's right end. Only this number moves, so the panel, the
+   row and the tabs under them keep together at every step, and a change of mind halfway turns back from there. The
+   panel draws in ahead of it (--fold-in) and the row rises behind it (--fold-up), so neither crosses the other; the
+   other way round, the row makes room before the panel opens over it. */
+@property --next-fold {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.next-dock {
+  --next-height: calc(var(--tap-big) + 2 * (var(--space-2) + var(--line-width-bold)));
+  /* the button: ‹ and ›'s size, and the room it takes from the row, its gap wider than theirs (it isn't the slider's) */
+  --fold-width: 48px;
+  --fold-height: 52px;
+  --fold-disc: 38px;
+  --fold-in: calc(1 - (1 - var(--next-fold)) * (1 - var(--next-fold)) * (1 - var(--next-fold)));
+  --fold-up: calc(var(--next-fold) * var(--next-fold));
+  --fold-room: calc(var(--fold-in) * (var(--fold-width) + var(--space-3)));
+  --next-switch: 5.25rem;
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  padding-block-start: calc((1 - var(--fold-up)) * (var(--next-height) + var(--space-3)));
+  padding-inline-end: var(--fold-room);
+}
+
+.next-dock[data-folded] {
+  --next-fold: 1;
+}
+
+/* No song to come yet (the Shuffle): the row alone, as if the panel weren't there */
+.next-dock[data-empty] {
+  --fold-room: 0px;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .next-dock {
+    transition: --next-fold var(--dur-next-fold) var(--ease-next-fold);
+  }
+}
+
+.next-song {
+  --panel-border: calc(var(--line-width-bold) - var(--next-fold) * (var(--line-width-bold) - var(--line-width)));
+  --panel-radius: calc(var(--radius-lg) - var(--next-fold) * (var(--radius-lg) - var(--radius-md)));
+  --panel-pad: 0;
+  --panel-shadow: 0 calc(var(--next-fold) * var(--next-drop)) 0 var(--color-line);
+  --next-drop: 4px;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: var(--fold-inset, 0px);
+  inset-inline-end: var(--fold-inset, 0px);
+  box-sizing: border-box;
+  width: calc((1 - var(--fold-in)) * 100% + var(--fold-in) * var(--fold-width));
+  height: calc((1 - var(--fold-in)) * var(--next-height) + var(--fold-in) * var(--fold-height));
+}
+
+/* The dashes mean «only you see this»: the button says nothing private, so they close into a line */
+.next-song::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--panel-border));
+  border: var(--panel-border) solid var(--color-line);
+  border-radius: var(--panel-radius);
+  opacity: var(--next-fold);
+  pointer-events: none;
+}
+
+/* …and its paper stops at that line, so none shows between it and the drop */
+.next-dock[data-folded] .next-song {
+  background-clip: padding-box;
+}
+
+/* The song goes before the panel is too narrow for it, and comes back once it's wide enough again */
+.next-song__content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: clip;
+  padding-inline: var(--space-4);
+  border-radius: calc(var(--panel-radius) - var(--panel-border));
+  opacity: clamp(0, 1 - 1.5 * var(--fold-in), 1);
+}
+
+/* The title keeps clear of the switch in the corner (the tile ends two spaces before the panel does) */
+.next-song__tile .song-tile__title {
+  margin-inline-end: calc(var(--next-switch) - 2 * var(--space-4));
+}
+
+/* The record on the button: it comes in as the song goes, in the middle of what's left of the panel, so it rolls into
+   the button's place with it, and its turn ends as it settles there. It never turns by itself. */
+.next-song__disc {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: var(--fold-disc);
+  height: var(--fold-disc);
+  margin: calc(var(--fold-disc) / -2);
+  opacity: clamp(0, 3 * (var(--fold-in) - 0.45), 1);
+  rotate: calc((1 - var(--next-fold)) * -270deg);
+  scale: calc(var(--disc-scale, 1) * (0.6 + 0.4 * var(--fold-in)));
+  pointer-events: none;
+}
+
+.next-song__disc > .sticker-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The switch: in the corner, its track as far from the top as from the side (R7), its tap target 44 px tall; folded, it
+   is the whole button, drawn by the record. */
+.next-song__switch {
+  position: absolute;
+  inset-block-start: calc(var(--next-fold) * -1 * var(--panel-border));
+  inset-inline-end: calc(var(--next-fold) * -1 * var(--panel-border));
+  justify-content: end;
+  box-sizing: border-box;
+  width: calc((1 - var(--fold-in)) * var(--next-switch) + var(--fold-in) * var(--fold-width));
+  height: calc((1 - var(--fold-in)) * 44px + var(--fold-in) * (100% + 2 * var(--panel-border)));
+  min-height: 0;
+  padding: 0;
+  padding-inline-end: 10px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.next-song__switch > :is(.switch__icon, .switch__track) {
+  opacity: clamp(0, 1 - 1.5 * var(--fold-in), 1);
+}
+
+/* Folded it's a button: it sinks onto its drop as ‹ and › do (press). The keyboard's ring goes inside its line, the
+   record a little smaller within it: the button stands at the column's edge, which would cut a ring outside it. */
+.next-dock[data-folded] .next-song:has(.next-song__switch:active) {
+  --next-drop: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .next-song {
+    transition: translate var(--dur-press-up) var(--ease-bounce);
+  }
+
+  .next-dock[data-folded] .next-song:has(.next-song__switch:active) {
+    translate: 0 3px;
+    transition-duration: var(--dur-press);
+    transition-timing-function: var(--ease-out);
+  }
+}
+
+.next-dock[data-folded] .next-song:has(.next-song__switch:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: calc(-2 * var(--line-width) - 1px);
+  --disc-scale: 0.76;
+}
+
+/* In a Line's Celebration it folds into the end of the winners' title row, which makes room for it: their fields keep
+   the whole width */
+.next-dock:has(> .celebration-panel) {
+  --fold-height: 48px;
+  --fold-inset: calc(var(--fold-in) * (var(--line-width-bold) + var(--space-2)));
+  flex: 0 1 auto;
+  min-block-size: 0;
+  padding-inline-end: 0;
+}
+
+/* Several winners scroll inside their panel on a small tablet: their title row stays (its padding is the panel's), so
+   no field ever goes under the button. */
+.next-dock > .celebration-panel {
+  isolation: isolate;
+  scroll-padding-block-start: 5rem;
+}
+
+.next-dock > .celebration-panel > .celebration-panel__head {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: calc(-1 * var(--space-2));
+  flex: none;
+  box-sizing: border-box;
+  min-block-size: calc(var(--fold-in) * (var(--fold-height) + 4px) + var(--space-2));
+  margin-block-start: calc(-1 * var(--space-2));
+  padding-block-start: var(--space-2);
+  padding-inline-end: var(--fold-room);
+  background: var(--panel-bg);
+}
+
+/* A small tablet: the slider's ends give up their room, so its stops keep their distance beside the button */
+@media (orientation: landscape) and (min-width: 48rem) and (max-width: 68rem) {
+  .next-dock .stop-slider {
+    --stop-pad: calc(30px - var(--next-fold) * 14px);
+  }
 }
 
 /* The ring by Ara sona is the generic Ring (packages/ui/components/ring.css), with ring-looks.ts's looks. NowRing wraps
@@ -976,7 +1158,7 @@
 }
 
 @media (min-width: 48rem) {
-  .console__main:has(> .celebration-panel) .helpers {
+  .console__main:has(> .celebration-panel, > .next-dock > .celebration-panel) .helpers {
     min-block-size: 8rem;
   }
 }
@@ -3890,7 +4072,7 @@
 }
 
 .console__main > .after-panel,
-.console__main > .celebration-panel,
+:is(.console__main, .next-dock) > .celebration-panel,
 .console__main > .celebration-goodbye {
   min-block-size: 0;
   overflow: auto;
@@ -3900,7 +4082,7 @@
 .console__main > .after-panel { flex: 1 1 0; }
 .after-panel > * { flex: none; }
 
-.console__main > .celebration-panel {
+:is(.console__main, .next-dock) > .celebration-panel {
   flex: 0 1 auto;
   container-type: inline-size;
   gap: var(--space-2);
@@ -3909,8 +4091,12 @@
 
 /* A phone scrolls the column. Never squeeze the fields to a strip. */
 @media (width < 48rem) {
-  .console__main > .celebration-panel {
+  :is(.console__main, .next-dock) > .celebration-panel,
+  .next-dock:has(> .celebration-panel) {
     flex: none;
+  }
+
+  :is(.console__main, .next-dock) > .celebration-panel {
     max-block-size: max(16rem, 55dvh);
   }
 }
@@ -4406,6 +4592,20 @@ kbd {
   .pace__auto {
     flex-basis: 100%;
     min-height: var(--tap-min);
+  }
+
+  /* The folded next song is at the end of «Auto»'s row: the slider under it keeps the whole width */
+  .next-dock {
+    padding-inline-end: 0;
+  }
+
+  .next-dock .pace {
+    margin-block-start: calc((1 - var(--next-fold)) * -7px);
+  }
+
+  .next-dock .pace__auto {
+    flex-basis: calc(100% - var(--fold-room));
+    margin-inline-end: var(--fold-room);
   }
 
   /* Only the current Phase is named under a short bar; the marks still show the zones. */
