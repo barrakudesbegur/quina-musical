@@ -14,6 +14,7 @@ import { followPlanPushes, loadPlanForPage, planStoreForPage } from '../../packa
 import { tick } from 'svelte';
 import { capture, play, type Captured } from './morph.ts';
 import { captureA } from './a-glide.ts';
+import { shownNextId } from './logic/next-song.ts';
 import { shouldMorph } from './logic/next-to-now.ts';
 
 const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -174,6 +175,8 @@ export class ConsoleModel {
   finalePad = $state.raw<FinalePadState | null>(null);
   /** The Dempeus tab's «Al revés» during the finale: this tablet faces the room (kept on this device). */
   finaleReversed = $state(readStored(CONSOLE.storage.finaleReversed) === '1');
+  /** The next song is folded away: these presenters don't want to know it (kept on this device; shown by default). */
+  nextHidden = $state(readStored(CONSOLE.storage.nextHidden) === '1');
   /** The menu's «Sons de la tauleta» (U182): this device's touch sounds (ui-sounds.ts), on by default. */
   uiSounds = $state(storedSoundsOn(readStored(CONSOLE.storage.uiSounds)));
   /** «Editar» in the finale: an × on each standing finalist (off by default, D183; off again when the finale ends). */
@@ -400,7 +403,7 @@ export class ConsoleModel {
         this.stepBack = { claimId: event.claimId, index: event.index, autoWasOn: check?.claimId === event.claimId && check.auto, atMs: event.atMs };
       }
       // next-to-now: at the landing the panels still show the old songs; once Ara sona shows it, fly it in.
-      if (event.type === 'transition.landed' && shouldMorph(event.songId, this.show.state?.next?.songId, prefersReducedMotion())) {
+      if (event.type === 'transition.landed' && shouldMorph(event.songId, shownNextId(this.show.state, this.nextHidden), prefersReducedMotion())) {
         this.morph = capture(event.songId);
       }
       if (event.type === 'state' && this.morph) {
@@ -668,6 +671,11 @@ export class ConsoleModel {
   setFinaleReversed(on: boolean): void {
     this.finaleReversed = on;
     writeStored(CONSOLE.storage.finaleReversed, on ? '1' : '0');
+  }
+
+  setNextHidden(on: boolean): void {
+    this.nextHidden = on;
+    writeStored(CONSOLE.storage.nextHidden, on ? '1' : '0');
   }
 
   /** This console's clientId: the relay stamps it on its commands (`from`), so the engine's `twoLevelHeld` names it. */

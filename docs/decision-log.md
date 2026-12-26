@@ -3661,7 +3661,7 @@ CardPopover animates the live card, its header pieces and one shared map with na
 
 SongMarks shares the arrangement between the strip and Historial, stacking a pair in the strip. Marks follow the beat, resting in scrolling rows until the scroll settles. The two hottest public bulb levels add four seconds of movement to corner icons and a single wave down the visible history on each new arrival. Keep labels still, preserve the reader’s place and respect reduced motion.
 
-### D656 · Make both start paths visible · 2026-12-19 · Active
+### D656 · Make both start paths visible · 2026-12-19 · Active; the guide opens on «Horari» since D690
 
 When a normal click resumes a recent game, the Mac toolbar offers **Opcions…** beside **Engegar el show**. It opens the existing chooser, also reachable from the menu bar. If the main button already opens that sheet there is only one button. A secondary click can open the system toolbar menu.
 
@@ -3931,3 +3931,12 @@ The user, after a test with their family: "when the player app is empty, it show
 - **Now** it's the app's handwritten note, in gold, «Afegeix els teus cartrons», with one arrow to «Escanejar el QR» and one round its side to «Escriure el número». Only the buttons look like something to tap.
 - **Everywhere it shows:** the welcome, Cartrons, the empty Historial, and a Break (a short arrow on each side of the words). On a small phone it's one line and one arrow, so the buttons stay where they were.
 By: the user, 26 Dec (the arrows and the matching text); the words and the drawing are Claude's. Amends: D290 (its heading). Lives in: requirements/screens.md › Player app; packages/ui/ANIMATIONS.md › `tile-scribble`; apps/player/components/EmptyCards.svelte; packages/ui/components/ScribbleArrow.svelte.
+
+### D690 · The next song can be hidden behind a record, and the guide opens on «Horari» · 2026-12-26 · Active
+
+The user: "i also want a switch on the console next song that collapses/expands it. in case the presenters dont want to know it. maybe when collapsed it can just be a button/switch on the right of the [Pace], and when expanded a small corner top-right switch on the next song panel. and it has a morph animation"; and "when guio de la nit opens i want it uses the schedule by default, and it remembers in the session storage the one that was open".
+- **The next song:** a small switch in the panel's top-right corner folds it into a button at the end of the Pace's row, and back. The panel itself turns into the button, and a second press halfway turns it back. Each device keeps its own choice; shown by default.
+- **The button is a record.** The user, on seeing a crossed-out eye there: "the icon butto when collapsed i want it to be like a music disk, or a fortue teller ball". The record, because the crystal ball is already Futur's, right under it, and two would read as the same thing. It rolls in as the panel folds and then stays still, so nothing on the console draws the eye from the show. Its label is orange, «Següent»'s colour, whatever the song.
+- **Hidden means hidden:** the song isn't in the page at all, a landing doesn't fly in from the button, and the alert for a song that didn't load leaves its name out. Futur and Cerca, the technician's, still say it.
+- **The guide:** opens on «Horari», then on the tab it was left on, reloads included; a new browser tab starts on «Horari». It used to open on the moment the night was in, and at the doors on the welcome.
+By: the user, 26 Dec (the switch, its two places, the morph, a record or a crystal ball on the button; the guide's default and what it remembers). Claude's: the record of the two, an eye beside the panel's switch, how the morph goes, the button's place in a Line's Celebration, which has no Pace (the winners' title row), the unnamed alert, and that it stays after a reload. Amends: D656 (where the guide opens). Lives in: requirements/screens.md › Console; packages/ui/ANIMATIONS.md › `next-fold`; packages/ui/icons/StickerIcon.svelte (`record`); apps/console/components/NextSong.svelte, NightScript.svelte, logic/next-song.ts, logic/night-script.ts (`guideTab`); apps/show/tests/ui/console/next-song.test.ts, night-script.test.ts.

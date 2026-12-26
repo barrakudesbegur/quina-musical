@@ -13,6 +13,13 @@ export const CONSOLE = Object.freeze({
     finaleReversed: 'quina.console.finale-reversed.v1',
     /** The menu's «Sons de la tauleta» (U182): this device's touch sounds, on unless switched off. */
     uiSounds: 'quina.console.ui-sounds.v1',
+    /** The next song folded away («Mostra la cançó següent» off): shown unless this device hid it. */
+    nextHidden: 'quina.console.next-hidden.v1',
+  },
+  /** sessionStorage keys: until this tab closes. */
+  session: {
+    /** The tab «Guió de la nit» was left on; a new session opens it on «Horari». */
+    guideTab: 'quina.console.guide-tab.v1',
   },
   /** The device label ("Tauleta", "Mòbil admin"), set in the menu: it names who pressed what. */
   labelMaxLength: 24,

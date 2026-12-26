@@ -261,8 +261,9 @@
         <span class="alert-banner__fix">{S.address.toSecure}<Icon name="chevron" /></span>
       </button>
     {:else if alert}
-      <!-- D366: a song that didn't load is named (PRIVATE: the consoles only). -->
-      {@const failed = alert === 'loadFailed' ? snap?.musicAlert?.song?.title : null}
+      <!-- D366: a song that didn't load is named (PRIVATE: the consoles only), but not to presenters who hid the next one:
+           it still is. -->
+      {@const failed = alert === 'loadFailed' && !model.nextHidden ? snap?.musicAlert?.song?.title : null}
       <p class="alert-banner" role={alert === 'waiting' ? 'status' : 'alert'} data-state={alert}>
         {#if alert !== 'waiting'}<Icon name="alert" />{/if}
         <span>{S.alerts[alert]}{failed ? ` · «${failed}»` : ''}</span>
@@ -289,18 +290,14 @@
         <p class="console__waiting">{S.alerts.waiting}</p>
       {:else if flow.scene === 'before'}
         <BeforePanel />
-        <NextSong />
       {:else if flow.scene === 'roundStart' && flow.intro}
         <!-- A round's intro: its prizes to announce (F57). -->
         <RoundPrizes round={flow.intro.round} kind={flow.intro.kind} />
-        <NextSong />
       {:else if flow.scene === 'play' || flow.scene === 'roundStart'}
         <!-- The Shuffle and the wait for the first song look like the play screen after them (the user's F60). -->
-        <NextSong />
-        <PacePanel />
+        <NextSong><PacePanel /></NextSong>
       {:else if flow.scene === 'celebration'}
-        {#if flow.celebration?.kind === 'line'}<NextSong />{/if}
-        <CelebrationPanel />
+        {#if flow.celebration?.kind === 'line'}<NextSong><CelebrationPanel /></NextSong>{:else}<CelebrationPanel />{/if}
       {:else if flow.scene === 'interval'}
         <!-- The Break: its time and the prizes of the round after it (F50, F53; F73: the round the header names). -->
         {@const after = roundOnScreen(snap, model.plan)}

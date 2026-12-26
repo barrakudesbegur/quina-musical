@@ -193,6 +193,8 @@ export const S = {
     private: 'Privat: només a la consola',
     none: 'Final de la cua',
     decoding: 'Carregant la cançó…',
+    /** The switch that folds the panel into a button and back: on the panel's corner, or the button itself. */
+    show: 'Mostra la cançó següent',
   },
 
   pace: {
