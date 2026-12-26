@@ -67,7 +67,7 @@ test('it opens on «Horari», then on the tab it was left on in this session', (
 test('2026 baskets use the agreed thanks in the script and projector, with Desgraciat sixth', () => {
   const plan = night();
   const expected = [
-    'villas-begur', 'brava-social-media cales-begur', 'ivan-gastronomic ricard-cuadrado',
+    'croack villas-begur', 'brava-social-media cales-begur', 'ivan-gastronomic ricard-cuadrado',
     'garatge-mediterra', 'ajuntament-begur', 'pintures-vicens-costa eva-oller', 'do2 finestres-reylo',
     'installacions-poch construccions-bolivar', 'domus la-bionda', 'fusteria-pascual recutrans',
     'la-havana casa-begur', 'p-martin-llamas carles-ponsati',

@@ -105,7 +105,7 @@ test('the 2026 opening names exactly the financial sponsors of the revealed bask
   assert.ok(checked.ok);
   const plan = checked.plan;
   const opening = financialSponsors(plan).map((s) => s.id);
-  assert.equal(new Set(opening).size, 20);
+  assert.equal(new Set(opening).size, 21);
   assert.ok(!opening.includes('la-palma') && !opening.includes('ajuntament-begur'));
   const all = plan.rounds.flatMap(({ number, bingo }) => {
     assert.equal(bingo.at(-1)?.title, 'Lot de Nadal');

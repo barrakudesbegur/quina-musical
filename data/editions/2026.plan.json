@@ -28,13 +28,6 @@
           "headline": true
         },
         {
-          "title": "Val de 100 €",
-          "detail": null,
-          "sponsorId": "croack",
-          "image": null,
-          "headline": false
-        },
-        {
           "title": "Menú per a 2",
           "detail": null,
           "sponsorId": "carbo",
@@ -946,7 +939,7 @@
           "headline": false
         },
         {
-          "title": "Botes i complement",
+          "title": "Botes i mocador",
           "detail": null,
           "sponsorId": "begu-u",
           "image": null,
