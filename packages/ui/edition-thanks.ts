@@ -22,7 +22,8 @@ const cash2026 = {
 type Assignments = Readonly<Record<string, Readonly<Record<number, readonly string[]>>>>;
 const contributions: Assignments = { '26': cash2026 };
 
-// Keep the existing general thanks for the council and for La Palma (no item specified).
+// Keep the existing general thanks for the council. La Palma gives a prize in Quina 8 (D691), so its line here only
+// counts if that prize leaves the plan.
 export const editionThanks: typeof contributions = {
   ...contributions,
   '26': {
