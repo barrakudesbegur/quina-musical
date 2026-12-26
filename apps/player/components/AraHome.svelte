@@ -103,7 +103,7 @@
   /** The top shows the drum (and so sticks and collapses); the other scenes and the pause just scroll. */
   const drum = $derived(!app.paused && !['before', 'roundStart', 'interval', 'after'].includes(app.scene));
   const reduced = $derived(app.reducedMotion);
-  /** No cards and nothing sounded: one «Afegir cartrons» for both views, under the switch, still while they slide (B1). */
+  /** No cards and nothing sounded: one «Afegeix els teus cartrons» for both views, under the switch, still while they slide (B1). */
   const shared = $derived(homeEmpty('historial', app.data.cards.length, app.round?.landings.length ?? 0) === 'shared');
   /** The free space of each view under the switch at the top of its scroll, down to the room of the corners: an empty state is
    *  centred in it, in the view shown and in the one a swipe brings in alike (empty-cards.css). */
@@ -818,7 +818,7 @@
       {/each}
     </div>
     {#if shared}
-      <!-- B1: the same «Afegir cartrons» both views would show, once, outside the sliding track: it stays put as they
+      <!-- B1: the same «Afegeix els teus cartrons» both views would show, once, outside the sliding track: it stays put as they
            slide (with the drum on Historial it rides half the travel of the switch, so it stays centred in the room). -->
       <div class="ara__empty" style:translate={frame && frame.switchY ? `0 ${frame.switchY / 2 - frame.groupY}px` : undefined}>
         <EmptyCards onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })} />

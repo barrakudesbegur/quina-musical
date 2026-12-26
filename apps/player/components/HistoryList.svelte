@@ -21,7 +21,7 @@
 
   let { app, beatStyle = null }: { app: PlayerApp; beatStyle?: { period: string; delay: string } | null } = $props();
   const history = $derived(roundHistory(app.round));
-  /** No song yet: with no cards «Afegir cartrons», shared with Cartrons and drawn by the home (AraHome); with cards, what
+  /** No song yet: with no cards «Afegeix els teus cartrons», shared with Cartrons and drawn by the home (AraHome); with cards, what
    *  Historial will hold (HistoryEmpty, B3). logic/empty-cards.ts. */
   const empty = $derived(homeEmpty('historial', app.data.cards.length, history?.landings.length ?? 0));
 

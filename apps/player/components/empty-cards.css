@@ -1,7 +1,7 @@
 /*
- * The home's empty state (EmptyCards; D290, 28 Nov): «Afegir cartrons» as an outlined title on the night (Londrina in
- * capitals, the ink stroke and drop of the home's other titles), then the two floating pills, each its own width,
- * centred, the main one on top. The view centres it in its free space (home.css › the empty state). No motion.
+ * The home's empty state (EmptyCards; D290, 28 Nov; D688, 26 Dec): «Afegeix els teus cartrons» handwritten in gold, as
+ * the app's other notes (Scribble), with an arrow to each of the two floating pills, each its own width, centred, the main
+ * one on top. Only the pills look like something to tap. The view centres it in its free space (home.css › the empty state).
  */
 
 @layer app {
@@ -9,42 +9,107 @@
   container-type: inline-size;
   display: grid;
   justify-items: center;
-  gap: var(--space-5);
   padding-block: var(--space-2);
-  text-align: center;
 }
 
-.empty-cards > .empty-cards__title {
+/* The words in two lines, no wider than they are, their arrow falling from under their start to the main pill. */
+.empty-cards__note {
+  --scribble-size: clamp(1.75rem, 9.2cqi, 2.125rem);
+  display: grid;
+  justify-items: center;
+}
+
+.empty-cards__note > .empty-cards__title {
+  grid-row: 1;
+  max-width: 7.25em;
   margin: 0;
-  font-family: var(--font-display);
-  /* the welcome's size, smaller in a narrow column (a 320 px phone), so it stays on one line */
-  font-size: clamp(var(--player-text-title), 13.5cqi, var(--player-text-hero));
-  font-weight: var(--font-weight-strong);
-  line-height: 1;
-  color: var(--color-text);
-  text-transform: uppercase;
-  letter-spacing: var(--title-tracking);
-  -webkit-text-stroke: var(--title-stroke) var(--color-line);
-  paint-order: stroke fill;
-  text-shadow: var(--title-drop);
-  text-wrap: balance;
+  text-align: center;
+  rotate: -3deg;
+}
+
+.empty-cards__note > .empty-cards__to-scan {
+  margin: 0.125rem 55% 0.375rem 0;
 }
 
 .empty-cards__actions {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--space-4);
   max-width: 100%;
 }
 
-/* Keep both actions in reach alongside the countdown and sponsors during a Break. */
+/* From the words' end, down round the right of the main pill to the quiet one's end. */
+.empty-cards__to-write {
+  position: absolute;
+  top: -3.375rem;
+  left: calc(100% - 22px);
+}
+
+/* A small phone: no room beside the pills, or none to spare above them. The words in one line and one arrow, so both
+   pills stay where they were. */
+@container (max-width: 325px) {
+  .empty-cards__note {
+    --scribble-size: 7.4cqi;
+  }
+
+  .empty-cards:not([data-compact]) .empty-cards__title {
+    max-width: none;
+    white-space: nowrap;
+  }
+
+  .empty-cards:not([data-compact]) .empty-cards__to-scan {
+    margin-right: 0;
+  }
+
+  .empty-cards__actions > .empty-cards__to-write {
+    display: none;
+  }
+}
+
+@media (max-height: 699px) {
+  .empty-cards__note {
+    --scribble-size: 7.4cqi;
+  }
+
+  .empty-cards:not([data-compact]) .empty-cards__title {
+    max-width: none;
+    white-space: nowrap;
+  }
+
+  .empty-cards:not([data-compact]) .empty-cards__to-scan {
+    margin-right: 0;
+  }
+
+  .empty-cards__actions > .empty-cards__to-write {
+    display: none;
+  }
+}
+
+/* Keep both actions in reach alongside the countdown and sponsors during a Break: an arrow on each side of the words. */
 .empty-cards[data-compact] {
-  gap: var(--space-3);
   padding-block: 0;
 }
 
-.empty-cards[data-compact] > .empty-cards__title {
-  font-size: var(--player-text-title);
+.empty-cards[data-compact] > .empty-cards__note {
+  --scribble-size: clamp(1.25rem, 6.6cqi, 1.625rem);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.empty-cards[data-compact] .empty-cards__title {
+  align-self: flex-start;
+  rotate: -2deg;
+}
+
+.empty-cards[data-compact] .empty-cards__to-scan {
+  margin: 0;
+}
+
+.empty-cards[data-compact] .scribble__arrow {
+  margin-bottom: 0.25rem;
 }
 
 .empty-cards[data-compact] > .empty-cards__actions {
@@ -65,7 +130,7 @@
 /* The view's own free space, which the home measures for each view at the top of its scroll (AraHome `--ara-room-*`):
    the same in the view shown and in the one a swipe brings in, so an empty state never jumps as a swipe ends (B1).
    Taller than the room (a small phone, the Before's welcome), it simply flows and the box scrolls. Before anything has
-   sounded, with no cards, one «Afegir cartrons» serves both views: it sits under the switch, over the track, and the
+   sounded, with no cards, one «Afegeix els teus cartrons» serves both views: it sits under the switch, over the track, and the
    views slide under it with nothing in them. */
 .ara__view[data-view='historial'] {
   --ara-room: var(--ara-room-historial, 0px);
@@ -95,7 +160,7 @@
   display: grid;
 }
 
-/* The shared «Afegir cartrons» (the welcome before the night, D627: the user, 18 Dec, "the scroll in the welcome screen
+/* The shared «Afegeix els teus cartrons» (the welcome before the night, D627: the user, 18 Dec, "the scroll in the welcome screen
    is still present … tiny"): its room is the layout's, never a measure: the column, the home and the swipe's last row
    fill the box's free space down to the column's end, and the empty state takes that row, centred. A measured room
    rounded a fraction past it scrolled the box by a pixel. Taller than the room (a small phone), it simply flows. */

@@ -51,9 +51,9 @@ export const S = {
   addCard: 'Cartró',
   /** Those buttons' name for screen readers. */
   addCardLabel: 'Afegir un cartró',
-  /** The home's empty state (no cards, 28 Nov): its heading, plural on purpose (a phone can follow several cards), and
-   *  its two buttons, the camera first. The buttons' names for screen readers add «del cartró» to the words shown. */
-  emptyTitle: 'Afegir cartrons',
+  /** The home's empty state (no cards, 28 Nov): its note, plural on purpose (a phone can follow several cards) and said to
+   *  the player, so it never reads as a button (the user, 26 Dec, D688), and its two buttons, the camera first. The buttons' names for screen readers add «del cartró» to the words shown. */
+  emptyTitle: 'Afegeix els teus cartrons',
   emptyScan: 'Escanejar el QR',
   emptyScanShort: 'Escanejar',
   emptyWriteShort: 'Número',

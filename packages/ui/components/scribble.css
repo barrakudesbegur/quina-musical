@@ -4,6 +4,9 @@
  * the arrow's tip lands three quarters across (up, down), at the left edge (left) or at a bottom corner (down-left,
  * down-right: the arrow beside the words), a few px inside the box, so it never touches what it points at.
  *
+ * A note with several arrows is a `.scribble-set`: the app places its `.scribble__words` and ScribbleArrows itself (the
+ * player's EmptyCards).
+ *
  *   --scribble-size   the words' size        --scribble-color   the words and the arrow
  *
  * Motion (ANIMATIONS.md `tile-scribble`): the line draws itself on (600 ms), the head (200 ms), the words fade in
@@ -11,7 +14,7 @@
  */
 
 @layer components {
-:where(.scribble) {
+:where(.scribble, .scribble-set) {
   --scribble-size: 1.75rem;
   --scribble-color: var(--color-gold);
   --scribble-drop: drop-shadow(0 2px 0 rgb(10 14 38 / 0.8));
@@ -127,6 +130,14 @@
   from {
     opacity: 0;
   }
+}
+
+/* In a set the arrows and the words come in each on their own. */
+.scribble-set :is(.scribble__words, .scribble__arrow) {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: scribble-in 200ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: no-preference) {

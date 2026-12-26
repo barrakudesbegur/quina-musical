@@ -1,4 +1,4 @@
-// The home's empty states. «Afegir cartrons» (D290, 28 Nov; the user: «no banner, simply 2 floating buttons centred and
+// The home's empty states. «Afegeix els teus cartrons» (D290, 28 Nov; the user: «no banner, simply 2 floating buttons centred and
 // a text», EmptyCards) on a phone that follows no card: on Cartrons always, and on Historial while the round has no
 // song to list. Before anything has sounded both views would show it, so it shows once, under the switch, and stays
 // put while the views slide (`shared`; the user, 4 Dec, B1: "Can we make that that content is fixed and changing tab
