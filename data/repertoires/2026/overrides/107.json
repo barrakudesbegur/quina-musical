@@ -5,42 +5,37 @@
       "downbeatSec": 38.5867,
       "placed": true,
       "what": "Emphatic shouted hook over full beat",
-      "provisional": true
+      "confirmedByUser": true
     },
     "107-alternate-1": {
       "tag": "main",
       "downbeatSec": 4.4533,
       "placed": true,
-      "what": "Signature opening title line",
-      "provisional": true
+      "what": "Signature opening title line"
     },
     "107-alternate-2": {
       "tag": "main",
       "downbeatSec": 19.9578,
       "placed": true,
-      "what": "Melodic Bentley singalong",
-      "provisional": true
+      "what": "Melodic Bentley singalong"
     },
     "107-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 121.3467,
       "placed": true,
-      "what": "Layered double-chant chorus",
-      "provisional": true
+      "what": "Layered double-chant chorus"
     },
     "107-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 79.4533,
       "placed": true,
-      "what": "Breathy, almost spoken rap over a suddenly stripped-back beat",
-      "provisional": true
+      "what": "Breathy, almost spoken rap over a suddenly stripped-back beat"
     },
     "107-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 96.5089,
       "placed": true,
-      "what": "Playful, clipped rap with a punchier bouncing accompaniment",
-      "provisional": true
+      "what": "Playful, clipped rap with a punchier bouncing accompaniment"
     }
   }
 }

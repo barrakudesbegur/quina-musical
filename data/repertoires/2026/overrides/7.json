@@ -5,49 +5,43 @@
       "downbeatSec": 77.8689,
       "placed": true,
       "what": "Full-beat title chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "7-alternate-1": {
       "tag": "main",
       "downbeatSec": 18.7956,
       "placed": true,
-      "what": "Opening chorus, drums kick in",
-      "provisional": true
+      "what": "Opening chorus, drums kick in"
     },
     "7-alternate-2": {
       "tag": "main",
       "downbeatSec": 33.5533,
       "placed": true,
-      "what": "First verse singalong",
-      "provisional": true
+      "what": "First verse singalong"
     },
     "7-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 63.0956,
       "placed": true,
-      "what": "Melodic pre-chorus",
-      "provisional": true
+      "what": "Melodic pre-chorus"
     },
     "7-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 182.18,
       "placed": true,
-      "what": "Beat drops away into a playful doo-wop vocal backing",
-      "provisional": true
+      "what": "Beat drops away into a playful doo-wop vocal backing"
     },
     "7-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 107.4044,
       "placed": true,
-      "what": "Bare storytelling vocal with sparse accompaniment and exposed harmony",
-      "provisional": true
+      "what": "Bare storytelling vocal with sparse accompaniment and exposed harmony"
     },
     "7-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 3.1111,
       "placed": true,
-      "what": "Almost naked opening vocal with a soft bass pulse before the drums",
-      "provisional": true
+      "what": "Almost naked opening vocal with a soft bass pulse before the drums"
     }
   }
 }

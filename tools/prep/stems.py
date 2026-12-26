@@ -17,7 +17,7 @@ the engine never plays them.
 Idempotent: a song is skipped when its JSON matches mix.flac (size + mtime), the model, the mode,
 the downbeats and the windows, and all its files exist. --force redoes it.
 Disk guards: stop (exit 3) before free space would drop under 10 GB, or the repertoire's stem files
-would pass 4 GB (--max-gb: whole songs for the hook editor need about 7; the free space is always kept).
+would pass 9 GB (--max-gb; the free space is always kept).
 
 Run: tools/prep/.venv-stems/bin/python tools/prep/stems.py [--repertoire NAME|PATH] [--song N ...] [--force] [--full]
 """
@@ -48,8 +48,13 @@ SR = 48000
 KEEP = ("drums", "bass", "vocals")
 ALL = ("drums", "bass", "vocals", "other")
 INTRO_SEC, PRE_SEC, POST_SEC = 30.0, 32.0, 48.0
-MIN_FREE_BYTES = 10 * 1000**3        # keep >= 10 GB free at all times
-MAX_STEM_BYTES = 4 * 1000**3         # all stem files of the repertoire together <= 4 GB
+# An alternate or reserve hook (D689): a song that comes back plays about 14 s, so its own shorter window is enough. The
+# engine reads STEMS.leadSec (14 s) before a hook (apps/show/engine/src/config.ts).
+TURN_PRE_SEC, TURN_POST_SEC = 14.5, 22.0
+TURN_TAGS = ("main", "secondary")
+# Keep this much free at all times (QUINA_MIN_FREE_GB: a test's made-up songs need none of it).
+MIN_FREE_BYTES = float(os.environ.get("QUINA_MIN_FREE_GB", 10)) * 1000**3
+MAX_STEM_BYTES = 9 * 1000**3         # all stem files of the repertoire together <= 9 GB
 RESAMPLE_QUALITY = "VHQ"
 SHIFTS, OVERLAP = 1, 0.25
 # Loud masters make Demucs stems peak above full scale (drums up to several dB over), so stems are
@@ -89,24 +94,47 @@ def free_bytes(repertoire: repertoires.Repertoire) -> int:
 
 # ---------------------------------------------------------------- windows
 
-def compute_windows(analysis: dict, n: int, full: bool) -> list[dict]:
-    if full:
-        spans = [(0, n)]
-    else:
-        spans = [(0, min(n, round(INTRO_SEC * SR)))]
-        for h in analysis.get("hooks", []):
-            if h.get("valid"):
-                t = h["downbeatSec"]
-                spans.append((max(0, round((t - PRE_SEC) * SR)), min(n, round((t + POST_SEC) * SR))))
-    spans = sorted(s for s in spans if s[1] > s[0])
-    merged: list[list[int]] = []
-    for a, b in spans:
-        if merged and a <= merged[-1][1]:
-            merged[-1][1] = max(merged[-1][1], b)
+def merged(spans: list[tuple[int, int]]) -> list[list[int]]:
+    out: list[list[int]] = []
+    for a, b in sorted(s for s in spans if s[1] > s[0]):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
         else:
-            merged.append([a, b])
+            out.append([a, b])
+    return out
+
+
+def compute_windows(analysis: dict, n: int, full: bool) -> list[dict]:
+    """What to store of a song, sorted by start. The turn hooks' windows are files of their own, which may overlap the
+    best hook's: drafting or moving one never rewrites (nor sends to every laptop again) what the others play from."""
+    def around(h: dict, pre: float, post: float) -> tuple[int, int]:
+        t = h["downbeatSec"]
+        return max(0, round((t - pre) * SR)), min(n, round((t + post) * SR))
+
+    if full:
+        spans = [[0, n]]
+    else:
+        hooks = [h for h in analysis.get("hooks", []) if h.get("valid")]
+        turns = [h for h in hooks if h.get("tag") in TURN_TAGS]
+        main = merged([(0, min(n, round(INTRO_SEC * SR))), *(around(h, PRE_SEC, POST_SEC) for h in hooks if h not in turns)])
+        own = merged([s for s in (around(h, TURN_PRE_SEC, TURN_POST_SEC) for h in turns) if not covered(s, main)])
+        # A file is named by its start: a turn's window from the song's very start makes the intro's longer.
+        starts = {m[0]: m for m in main}
+        for a, b in [s for s in own if s[0] in starts]:
+            starts[a][1] = max(starts[a][1], b)
+        spans = sorted([*main, *(s for s in own if s[0] not in starts)])
     return [{"startSample": a, "lengthSamples": b - a,
-             "startSec": round(a / SR, 6), "endSec": round(b / SR, 6)} for a, b in merged]
+             "startSec": round(a / SR, 6), "endSec": round(b / SR, 6)} for a, b in spans]
+
+
+def covered(span: tuple[int, int], by: list[list[int]]) -> bool:
+    return any(a <= span[0] and span[1] <= b for a, b in by)
+
+
+def has_windows(prev: dict, windows: list[dict]) -> bool:
+    """The song's stored windows hold every one of `windows`, whole."""
+    stored = [[w["startSample"], w["startSample"] + w["lengthSamples"]] for w in prev.get("windows") or []]
+    return all(covered((w["startSample"], w["startSample"] + w["lengthSamples"]), stored) for w in windows)
 
 
 def file_for(repertoire: repertoires.Repertoire, song_id: int, stem: str, start: int) -> Path:
@@ -270,49 +298,54 @@ def is_done(repertoire: repertoires.Repertoire, song_id: int, prev: dict | None,
     if prev.get("model") != model or prev.get("mode") != mode or ps.get("downbeatsSha") != downbeats_sha \
             or prev.get("stemGain") != STEM_GAIN:
         return False
-    if prev.get("windows") != windows:
+    if not has_windows(prev, windows):
         return False
-    for w in windows:
-        for stem in KEEP:
-            p = file_for(repertoire, song_id, stem, w["startSample"])
-            if not p.exists():
-                return False
-            if sf.info(str(p)).frames != w["lengthSamples"]:
-                return False
-    return True
+    return all(is_stored(repertoire, song_id, stem, w) for w in prev["windows"] for stem in KEEP)
+
+
+def is_stored(repertoire: repertoires.Repertoire, song_id: int, stem: str, w: dict) -> bool:
+    p = file_for(repertoire, song_id, stem, w["startSample"])
+    return p.exists() and sf.info(str(p)).frames == w["lengthSamples"]
 
 
 class DiskStop(Exception):
     pass
 
 
-def store(repertoire: repertoires.Repertoire, song_id: int, quantized: dict[str, np.ndarray], windows: list[dict], args) -> int:
-    """Write the kept stems window by window, to temp names first; the older files go once all are written. Returns the bytes."""
+def store(repertoire: repertoires.Repertoire, song_id: int, quantized: dict[str, np.ndarray], windows: list[dict], args,
+          same_source: bool = False) -> int:
+    """Write the kept stems window by window, to temp names first; the older files go once all are written. Returns the bytes.
+    `same_source`: the stored files are of this recording and model, so a window already there stays as it is (another
+    separation of it may differ by a sample's rounding, and every laptop would download it again)."""
     stem_dir = repertoire.stems_cache(song_id)
     stem_dir.mkdir(parents=True, exist_ok=True)
     written: list[tuple[Path, Path]] = []
+    kept: list[Path] = []
     try:
         for stem in KEEP:
             for w in windows:
                 a, L = w["startSample"], w["lengthSamples"]
                 final = file_for(repertoire, song_id, stem, a)
+                if same_source and is_stored(repertoire, song_id, stem, w):
+                    kept.append(final)
+                    continue
                 tmp = final.with_name(f".{final.name}.tmp")
                 written.append((tmp, final))
                 sf.write(str(tmp), quantized[stem][a:a + L], SR, subtype="PCM_16", format="FLAC",
                          compression_level=args.compression)
-        new_bytes = sum(t.stat().st_size for t, _ in written)
+        new_bytes = sum(p.stat().st_size for p in (*kept, *(t for t, _ in written)))
         old_bytes = sum(p.stat().st_size for p in stem_dir.glob("*.flac"))
         others = stems_bytes(repertoire) - old_bytes
         if others + new_bytes > max(args.max_gb * 1e9, others + old_bytes):  # a song that shrinks never passes the cap
             raise DiskStop(f"stems would total {(others + new_bytes) / 1e9:.2f} GB > "
                            f"{args.max_gb:.1f} GB cap")
         if free_bytes(repertoire) < MIN_FREE_BYTES:
-            raise DiskStop("free space below 10 GB after writing")
+            raise DiskStop(f"free space below {MIN_FREE_BYTES / 1e9:.0f} GB after writing")
     except BaseException:
         for t, _ in written:
             t.unlink(missing_ok=True)
         raise
-    keep_names = {f.name for _, f in written}
+    keep_names = {f.name for f in (*kept, *(f for _, f in written))}
     for p in stem_dir.iterdir():
         if FILE_RE.match(p.name) and p.name not in keep_names:
             p.unlink()
@@ -410,7 +443,10 @@ def process(repertoire: repertoires.Repertoire, song_id: int, sep_factory, args)
     quantized = {}
     for stem in KEEP:
         quantized[stem], clipped[stem], peaks[stem] = to_int16(stems[stem])
-    new_bytes = store(repertoire, song_id, quantized, windows, args)
+    ps = (prev or {}).get("source", {})
+    same = bool(prev) and (ps.get("size"), ps.get("mtimeNs")) == (src["size"], src["mtimeNs"]) \
+        and prev.get("model") == args.model and prev.get("stemGain") == STEM_GAIN and not args.force
+    new_bytes = store(repertoire, song_id, quantized, windows, args, same_source=same)
 
     # Engine view: other' = mix - q(drums) - q(bass) - q(vocals); compare with Demucs' other.
     k = 1.0 / (STEM_GAIN * 32768.0)

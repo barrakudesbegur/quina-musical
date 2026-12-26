@@ -5,49 +5,43 @@
       "downbeatSec": 79.6444,
       "placed": true,
       "what": "Full-band chorus with ringing bells",
-      "provisional": true
+      "confirmedByUser": true
     },
     "45-alternate-1": {
       "tag": "main",
       "downbeatSec": 66.3978,
       "placed": true,
-      "what": "No-no, yeah-yeah singalong",
-      "provisional": true
+      "what": "No-no, yeah-yeah singalong"
     },
     "45-alternate-2": {
       "tag": "main",
       "downbeatSec": 152.4689,
       "placed": true,
-      "what": "Title-line payoff over full beat",
-      "provisional": true
+      "what": "Title-line payoff over full beat"
     },
     "45-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 170.6822,
       "placed": true,
-      "what": "Soaring wedding-vow bridge",
-      "provisional": true
+      "what": "Soaring wedding-vow bridge"
     },
     "45-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 198.8244,
       "placed": true,
-      "what": "Drums disappear, leaving exposed vocals and delicate piano",
-      "provisional": true
+      "what": "Drums disappear, leaving exposed vocals and delicate piano"
     },
     "45-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 39.9178,
       "placed": true,
-      "what": "Conversational verse over a lighter, bouncing rhythm",
-      "provisional": true
+      "what": "Conversational verse over a lighter, bouncing rhythm"
     },
     "45-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 0.192,
       "placed": true,
-      "what": "Instrumental opening with pulsing piano and chiming bells",
-      "provisional": true
+      "what": "Instrumental opening with pulsing piano and chiming bells"
     }
   }
 }

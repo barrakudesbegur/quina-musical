@@ -6,38 +6,34 @@
       "placed": true,
       "leadInSec": 0.15,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "133-alternate-1": {
       "tag": "main",
       "downbeatSec": 36.1422,
       "placed": true,
       "leadInSec": 1.39,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "133-alternate-2": {
       "tag": "main",
       "downbeatSec": 79.3622,
       "placed": true,
       "leadInSec": 0.27,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "133-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 147.2444,
       "placed": true,
       "leadInSec": 0.65,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "133-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.316,
       "placed": true,
-      "what": "Punchy brass fanfare before the vocal entrance",
-      "provisional": true
+      "what": "Punchy brass fanfare before the vocal entrance"
     }
   }
 }

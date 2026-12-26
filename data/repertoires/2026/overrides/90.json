@@ -5,42 +5,37 @@
       "downbeatSec": 125.5511,
       "placed": true,
       "what": "Big chorus after instrumental break",
-      "provisional": true
+      "confirmedByUser": true
     },
     "90-alternate-1": {
       "tag": "main",
       "downbeatSec": 63.7111,
       "placed": true,
-      "what": "Melodic title refrain",
-      "provisional": true
+      "what": "Melodic title refrain"
     },
     "90-alternate-2": {
       "tag": "main",
       "downbeatSec": 78.8289,
       "placed": true,
-      "what": "High-register chorus response",
-      "provisional": true
+      "what": "High-register chorus response"
     },
     "90-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 109.9422,
       "placed": true,
-      "what": "Brassy dance-break riff",
-      "provisional": true
+      "what": "Brassy dance-break riff"
     },
     "90-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.428,
       "placed": true,
-      "what": "Sparse funky electric guitar and hand percussion before the disco beat builds",
-      "provisional": true
+      "what": "Sparse funky electric guitar and hand percussion before the disco beat builds"
     },
     "90-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 24.2222,
       "placed": true,
-      "what": "Quick conversational verse instead of the explosive chorus",
-      "provisional": true
+      "what": "Quick conversational verse instead of the explosive chorus"
     }
   }
 }

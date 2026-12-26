@@ -5,49 +5,43 @@
       "downbeatSec": 75.9444,
       "placed": true,
       "what": "Full dance drop into the sung refrain",
-      "provisional": true
+      "confirmedByUser": true
     },
     "121-alternate-1": {
       "tag": "main",
       "downbeatSec": 199.6978,
       "placed": true,
-      "what": "Final chorus with soaring vocal ad-libs",
-      "provisional": true
+      "what": "Final chorus with soaring vocal ad-libs"
     },
     "121-alternate-2": {
       "tag": "main",
       "downbeatSec": 30.4733,
       "placed": true,
-      "what": "First distinctive rap entrance",
-      "provisional": true
+      "what": "First distinctive rap entrance"
     },
     "121-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 169.6867,
       "placed": true,
-      "what": "Rhythmic singalong bridge with returning beat",
-      "provisional": true
+      "what": "Rhythmic singalong bridge with returning beat"
     },
     "121-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 154.6822,
       "placed": true,
-      "what": "Dark, low-pitched melodic rap over a stripped electronic pulse",
-      "provisional": true
+      "what": "Dark, low-pitched melodic rap over a stripped electronic pulse"
     },
     "121-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 0.4663,
       "placed": true,
-      "what": "Exposed soaring vocal before the dance beat arrives",
-      "provisional": true
+      "what": "Exposed soaring vocal before the dance beat arrives"
     },
     "121-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 106.8756,
       "placed": true,
-      "what": "Spanish rap with a punchy, syncopated delivery",
-      "provisional": true
+      "what": "Spanish rap with a punchy, syncopated delivery"
     }
   }
 }

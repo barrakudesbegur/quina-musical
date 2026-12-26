@@ -6,52 +6,46 @@
       "placed": true,
       "leadInSec": 0.29,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "105-alternate-1": {
       "tag": "main",
       "downbeatSec": 166.2867,
       "placed": true,
       "leadInSec": 0.34,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "105-alternate-2": {
       "tag": "main",
       "downbeatSec": 106.6156,
       "placed": true,
       "leadInSec": 0.99,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "105-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 3.9244,
       "placed": true,
       "leadInSec": 3.25,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "105-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 139.7622,
       "placed": true,
-      "what": "Spacey, sweeping synth solo over a stripped-back funk groove",
-      "provisional": true
+      "what": "Spacey, sweeping synth solo over a stripped-back funk groove"
     },
     "105-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 73.4733,
       "placed": true,
-      "what": "Drawn-out vocal with overlapping male answers and guitar accents",
-      "provisional": true
+      "what": "Drawn-out vocal with overlapping male answers and guitar accents"
     },
     "105-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 33.7133,
       "placed": true,
-      "what": "Sparse, syncopated opening verse with a bouncy bass line",
-      "provisional": true
+      "what": "Sparse, syncopated opening verse with a bouncy bass line"
     }
   }
 }

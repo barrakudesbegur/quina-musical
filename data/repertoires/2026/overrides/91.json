@@ -10,52 +10,46 @@
       "placed": true,
       "leadInSec": 0.82,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "91-alternate-1": {
       "tag": "main",
       "downbeatSec": 29.421,
       "placed": true,
       "leadInSec": 7.12,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "91-alternate-2": {
       "tag": "main",
       "downbeatSec": 166.5639,
       "placed": true,
       "leadInSec": 0.64,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "91-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 205.7475,
       "placed": true,
       "leadInSec": 0.33,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "91-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 49.6251,
       "placed": true,
-      "what": "Beat drops away for a delicate, spacious sung passage",
-      "provisional": true
+      "what": "Beat drops away for a delicate, spacious sung passage"
     },
     "91-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 127.3802,
       "placed": true,
-      "what": "Chopped, looping vocal chant over a punchy dance beat",
-      "provisional": true
+      "what": "Chopped, looping vocal chant over a punchy dance beat"
     },
     "91-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 227.7883,
       "placed": true,
-      "what": "Dreamy beatless outro with layered voices and lingering echoes",
-      "provisional": true
+      "what": "Dreamy beatless outro with layered voices and lingering echoes"
     }
   }
 }

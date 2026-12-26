@@ -5,49 +5,43 @@
       "downbeatSec": 48.9911,
       "placed": true,
       "what": "Full-beat chorus with layered synths",
-      "provisional": true
+      "confirmedByUser": true
     },
     "11-alternate-1": {
       "tag": "main",
       "downbeatSec": 64.0022,
       "placed": true,
-      "what": "Signature synth riff over dance beat",
-      "provisional": true
+      "what": "Signature synth riff over dance beat"
     },
     "11-alternate-2": {
       "tag": "main",
       "downbeatSec": 33.9933,
       "placed": true,
-      "what": "First chorus drop after vocal echo",
-      "provisional": true
+      "what": "First chorus drop after vocal echo"
     },
     "11-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 82.7467,
       "placed": true,
-      "what": "Bouncy bass-driven verse",
-      "provisional": true
+      "what": "Bouncy bass-driven verse"
     },
     "11-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 2.1267,
       "placed": true,
-      "what": "Spoken storytelling over sparse piano chords",
-      "provisional": true
+      "what": "Spoken storytelling over sparse piano chords"
     },
     "11-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 215.8844,
       "placed": true,
-      "what": "Dance beat drops away for a dramatic spoken reprise",
-      "provisional": true
+      "what": "Dance beat drops away for a dramatic spoken reprise"
     },
     "11-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 262.7644,
       "placed": true,
-      "what": "Exposed synth melody with the dance drums removed",
-      "provisional": true
+      "what": "Exposed synth melody with the dance drums removed"
     }
   }
 }

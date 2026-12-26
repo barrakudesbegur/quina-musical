@@ -5,35 +5,32 @@
       "downbeatSec": 38.9533,
       "placed": true,
       "what": "Iconic gorilla dance chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "19-alternate-1": {
       "tag": "main",
       "downbeatSec": 1.0802,
       "placed": true,
-      "what": "Signature bright instrumental riff with full beat",
-      "provisional": true
+      "what": "Signature bright instrumental riff with full beat"
     },
     "19-alternate-2": {
       "tag": "main",
       "downbeatSec": 108.2889,
       "placed": true,
-      "what": "Audience clapping and percussion break",
-      "provisional": true
+      "what": "Audience clapping and percussion break"
     },
     "19-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 15.84,
       "placed": true,
-      "what": "Solo verse with a lighter, lilting vocal melody",
-      "provisional": true
+      "what": "Solo verse with a lighter, lilting vocal melody"
     },
     "19-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 124.0333,
       "placed": true,
-      "what": "Big sustained vocal calls with answering backing voices",
-      "provisional": true
+      "what": "Big sustained vocal calls with answering backing voices"
     }
-  }
+  },
+  "downbeatShiftBeats": 2
 }

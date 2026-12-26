@@ -6,52 +6,46 @@
       "placed": true,
       "leadInSec": 1.81,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "126-alternate-1": {
       "tag": "main",
       "downbeatSec": 35.9044,
       "placed": true,
       "leadInSec": 1.18,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "126-alternate-2": {
       "tag": "main",
       "downbeatSec": 143.4333,
       "placed": true,
       "leadInSec": 1.38,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "126-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 128.0622,
       "placed": true,
       "leadInSec": 1.02,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "126-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 174.1422,
       "placed": true,
-      "what": "Playful wordless vocal refrain replacing the lyrics",
-      "provisional": true
+      "what": "Playful wordless vocal refrain replacing the lyrics"
     },
     "126-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 4.72,
       "placed": true,
-      "what": "Exposed delicate voice followed by punchy stop-start guitars",
-      "provisional": true
+      "what": "Exposed delicate voice followed by punchy stop-start guitars"
     },
     "126-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 66.1422,
       "placed": true,
-      "what": "Clipped, almost spoken verse with syncopated guitar breaks",
-      "provisional": true
+      "what": "Clipped, almost spoken verse with syncopated guitar breaks"
     }
   }
 }

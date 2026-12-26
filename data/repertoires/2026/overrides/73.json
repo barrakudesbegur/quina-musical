@@ -5,35 +5,31 @@
       "downbeatSec": 21.6778,
       "placed": true,
       "what": "Signature title chant with the bouncing beat",
-      "provisional": true
+      "confirmedByUser": true
     },
     "73-alternate-1": {
       "tag": "main",
       "downbeatSec": 44.9311,
       "placed": true,
-      "what": "Big melodic dance-along chorus",
-      "provisional": true
+      "what": "Big melodic dance-along chorus"
     },
     "73-alternate-2": {
       "tag": "main",
       "downbeatSec": 32.9333,
       "placed": true,
-      "what": "Full-band melodic refrain",
-      "provisional": true
+      "what": "Full-band melodic refrain"
     },
     "73-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 4.4311,
       "placed": true,
-      "what": "Recognisable rhythmic opening verse",
-      "provisional": true
+      "what": "Recognisable rhythmic opening verse"
     },
     "73-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 134.9267,
       "placed": true,
-      "what": "Bare percussion break into the exposed closing chant",
-      "provisional": true
+      "what": "Bare percussion break into the exposed closing chant"
     }
   }
 }

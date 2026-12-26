@@ -5,49 +5,43 @@
       "downbeatSec": 130.6956,
       "placed": true,
       "what": "Full-band chorus with backing voices",
-      "provisional": true
+      "confirmedByUser": true
     },
     "76-alternate-1": {
       "tag": "main",
       "downbeatSec": 210.6978,
       "placed": true,
-      "what": "Final chorus with soaring vocal responses",
-      "provisional": true
+      "what": "Final chorus with soaring vocal responses"
     },
     "76-alternate-2": {
       "tag": "main",
       "downbeatSec": 38.6956,
       "placed": true,
-      "what": "Twangy electric guitar riff over the groove",
-      "provisional": true
+      "what": "Twangy electric guitar riff over the groove"
     },
     "76-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 22.68,
       "placed": true,
-      "what": "Opening Spanish verse with bouncing bass",
-      "provisional": true
+      "what": "Opening Spanish verse with bouncing bass"
     },
     "76-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 179.7,
       "placed": true,
-      "what": "Explosive blues-rock breakdown with screaming vocal exchanges",
-      "provisional": true
+      "what": "Explosive blues-rock breakdown with screaming vocal exchanges"
     },
     "76-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 162.6978,
       "placed": true,
-      "what": "Gospel-style vocal cries and soaring female improvisation",
-      "provisional": true
+      "what": "Gospel-style vocal cries and soaring female improvisation"
     },
     "76-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 6.6822,
       "placed": true,
-      "what": "Bare funky bass and keyboard riff with spoken interjections",
-      "provisional": true
+      "what": "Bare funky bass and keyboard riff with spoken interjections"
     }
   }
 }

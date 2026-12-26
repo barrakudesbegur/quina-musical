@@ -6,45 +6,40 @@
       "placed": true,
       "leadInSec": 0.44,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "78-alternate-1": {
       "tag": "main",
       "downbeatSec": 53.1711,
       "placed": true,
       "leadInSec": 1.93,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "78-alternate-2": {
       "tag": "main",
       "downbeatSec": 135.3933,
       "placed": true,
       "leadInSec": 1.37,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "78-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 88.82,
       "placed": true,
       "leadInSec": 0.62,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "78-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 176.5089,
       "placed": true,
-      "what": "Instrumental break with a soaring, flute-like melody",
-      "provisional": true
+      "what": "Instrumental break with a soaring, flute-like melody"
     },
     "78-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 9.2978,
       "placed": true,
-      "what": "Intimate opening vocal with sparse guitar and drums",
-      "provisional": true
+      "what": "Intimate opening vocal with sparse guitar and drums"
     }
   }
 }

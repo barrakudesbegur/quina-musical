@@ -5,49 +5,43 @@
       "downbeatSec": 116.3089,
       "placed": true,
       "what": "Big title drop with layered responses",
-      "provisional": true
+      "confirmedByUser": true
     },
     "42-alternate-1": {
       "tag": "main",
       "downbeatSec": 63.6844,
       "placed": true,
-      "what": "Melodic refrain over the dance beat",
-      "provisional": true
+      "what": "Melodic refrain over the dance beat"
     },
     "42-alternate-2": {
       "tag": "main",
       "downbeatSec": 131.0867,
       "placed": true,
-      "what": "Blonde and bonbon singalong",
-      "provisional": true
+      "what": "Blonde and bonbon singalong"
     },
     "42-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 49.8467,
       "placed": true,
-      "what": "First bass drop and title chant",
-      "provisional": true
+      "what": "First bass drop and title chant"
     },
     "42-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 153.2422,
       "placed": true,
-      "what": "Soft, intimate melodic vocal over sparse plucked guitar",
-      "provisional": true
+      "what": "Soft, intimate melodic vocal over sparse plucked guitar"
     },
     "42-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 5.5356,
       "placed": true,
-      "what": "Echoing spoken shout into a sparse percussion groove",
-      "provisional": true
+      "what": "Echoing spoken shout into a sparse percussion groove"
     },
     "42-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 27.6978,
       "placed": true,
-      "what": "Airy guitar breakdown with isolated vocal calls",
-      "provisional": true
+      "what": "Airy guitar breakdown with isolated vocal calls"
     }
   }
 }

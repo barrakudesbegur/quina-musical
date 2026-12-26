@@ -5,42 +5,38 @@
       "downbeatSec": 76.9511,
       "placed": true,
       "what": "First full-band chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "25-alternate-1": {
       "tag": "main",
       "downbeatSec": 67.36,
       "placed": true,
-      "what": "Build into the title refrain",
-      "provisional": true
+      "what": "Build into the title refrain"
     },
     "25-alternate-2": {
       "tag": "main",
       "downbeatSec": 0.16,
       "placed": true,
-      "what": "Signature opening guitar riff and drums",
-      "provisional": true
+      "what": "Signature opening guitar riff and drums"
     },
     "25-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 19.9467,
       "placed": true,
-      "what": "Familiar opening verse with punchy band accents",
-      "provisional": true
+      "what": "Familiar opening verse with punchy band accents"
     },
     "25-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 120.1489,
       "placed": true,
-      "what": "Prominent electric guitar solo over driving rock drums",
-      "provisional": true
+      "what": "Prominent electric guitar solo over driving rock drums"
     },
     "25-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 38.5422,
       "placed": true,
-      "what": "Lighter melodic build into a filtered, nearly unaccompanied vocal",
-      "provisional": true
+      "what": "Lighter melodic build into a filtered, nearly unaccompanied vocal"
     }
-  }
+  },
+  "downbeatShiftBeats": 0
 }

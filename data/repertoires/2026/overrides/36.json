@@ -5,49 +5,43 @@
       "downbeatSec": 171.4556,
       "placed": true,
       "what": "Final chorus with sweeping strings and full beat",
-      "provisional": true
+      "confirmedByUser": true
     },
     "36-alternate-1": {
       "tag": "main",
       "downbeatSec": 181.2578,
       "placed": true,
-      "what": "Title refrain with layered vocals",
-      "provisional": true
+      "what": "Title refrain with layered vocals"
     },
     "36-alternate-2": {
       "tag": "main",
       "downbeatSec": 107.7844,
       "placed": true,
-      "what": "Second chorus with powerful vocal entrance",
-      "provisional": true
+      "what": "Second chorus with powerful vocal entrance"
     },
     "36-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 88.1822,
       "placed": true,
-      "what": "Rhythmic second-verse singalong",
-      "provisional": true
+      "what": "Rhythmic second-verse singalong"
     },
     "36-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 132.3,
       "placed": true,
-      "what": "Dry conversational monologue over delicate plucked accompaniment",
-      "provisional": true
+      "what": "Dry conversational monologue over delicate plucked accompaniment"
     },
     "36-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 4.5289,
       "placed": true,
-      "what": "Intimate breathy vocal over bare plucked guitar",
-      "provisional": true
+      "what": "Intimate breathy vocal over bare plucked guitar"
     },
     "36-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 68.56,
       "placed": true,
-      "what": "Different vocal colour with theatrical stop-start orchestration",
-      "provisional": true
+      "what": "Different vocal colour with theatrical stop-start orchestration"
     }
   }
 }

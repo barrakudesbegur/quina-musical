@@ -10,52 +10,46 @@
       "placed": true,
       "leadInSec": 1.19,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "27-alternate-1": {
       "tag": "main",
       "downbeatSec": 64.4536,
       "placed": true,
       "leadInSec": 1.05,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "27-alternate-2": {
       "tag": "main",
       "downbeatSec": 292.3017,
       "placed": true,
       "leadInSec": 0.34,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "27-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 146.4789,
       "placed": true,
       "leadInSec": 0.67,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "27-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.6561,
       "placed": true,
-      "what": "Bare, delicate piano melody without any dance percussion",
-      "provisional": true
+      "what": "Bare, delicate piano melody without any dance percussion"
     },
     "27-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 376.6055,
       "placed": true,
-      "what": "Dance beat disappears into a slow-feeling orchestral vocal finale",
-      "provisional": true
+      "what": "Dance beat disappears into a slow-feeling orchestral vocal finale"
     },
     "27-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 231.5422,
       "placed": true,
-      "what": "Abrupt switch to a pounding kick and abrasive, bouncing synth stabs",
-      "provisional": true
+      "what": "Abrupt switch to a pounding kick and abrasive, bouncing synth stabs"
     }
   }
 }

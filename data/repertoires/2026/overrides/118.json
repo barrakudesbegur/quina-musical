@@ -5,49 +5,43 @@
       "downbeatSec": 108.0111,
       "placed": true,
       "what": "Full-band title chorus with layered vocals",
-      "provisional": true
+      "confirmedByUser": true
     },
     "118-alternate-1": {
       "tag": "main",
       "downbeatSec": 122.3867,
       "placed": true,
-      "what": "Final chorus with a soaring lead vocal",
-      "provisional": true
+      "what": "Final chorus with a soaring lead vocal"
     },
     "118-alternate-2": {
       "tag": "main",
       "downbeatSec": 50.5333,
       "placed": true,
-      "what": "Explosive second half of the first chorus",
-      "provisional": true
+      "what": "Explosive second half of the first chorus"
     },
     "118-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 57.7156,
       "placed": true,
-      "what": "Bouncy signature electronic riff between verses",
-      "provisional": true
+      "what": "Bouncy signature electronic riff between verses"
     },
     "118-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 14.6022,
       "placed": true,
-      "what": "Playful, exposed vocal over sparse electronic beats",
-      "provisional": true
+      "what": "Playful, exposed vocal over sparse electronic beats"
     },
     "118-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 0.236,
       "placed": true,
-      "what": "Bare, buzzing synth bass and ticking percussion",
-      "provisional": true
+      "what": "Bare, buzzing synth bass and ticking percussion"
     },
     "118-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 28.9822,
       "placed": true,
-      "what": "Acoustic guitar and a more driving pop groove",
-      "provisional": true
+      "what": "Acoustic guitar and a more driving pop groove"
     }
   }
 }

@@ -5,42 +5,38 @@
       "downbeatSec": 61.86,
       "placed": true,
       "what": "Explosive Numa Numa chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "16-alternate-1": {
       "tag": "main",
       "downbeatSec": 15.7111,
       "placed": true,
-      "what": "Signature chant with full dance beat",
-      "provisional": true
+      "what": "Signature chant with full dance beat"
     },
     "16-alternate-2": {
       "tag": "main",
       "downbeatSec": 165.2444,
       "placed": true,
-      "what": "Late chant drop leading into the final chorus",
-      "provisional": true
+      "what": "Late chant drop leading into the final chorus"
     },
     "16-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 32.7822,
       "placed": true,
-      "what": "Famous telephone verse and synth groove",
-      "provisional": true
+      "what": "Famous telephone verse and synth groove"
     },
     "16-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 92.3111,
       "placed": true,
-      "what": "Stripped-back low spoken vocal with spacious echoes",
-      "provisional": true
+      "what": "Stripped-back low spoken vocal with spacious echoes"
     },
     "16-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 47.0844,
       "placed": true,
-      "what": "Higher playful solo voice and telephone sound effects",
-      "provisional": true
+      "what": "Higher playful solo voice and telephone sound effects"
     }
-  }
+  },
+  "downbeatShiftBeats": 2
 }

@@ -5,42 +5,37 @@
       "downbeatSec": 180.5089,
       "placed": true,
       "what": "Climactic repeated chorus with full backing",
-      "provisional": true
+      "confirmedByUser": true
     },
     "13-alternate-1": {
       "tag": "main",
       "downbeatSec": 69.9844,
       "placed": true,
-      "what": "First chorus with dramatic rhythmic accents",
-      "provisional": true
+      "what": "First chorus with dramatic rhythmic accents"
     },
     "13-alternate-2": {
       "tag": "main",
       "downbeatSec": 12.0822,
       "placed": true,
-      "what": "Signature synth melody and dance beat",
-      "provisional": true
+      "what": "Signature synth melody and dance beat"
     },
     "13-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 59.46,
       "placed": true,
-      "what": "Soaring singalong pre-chorus",
-      "provisional": true
+      "what": "Soaring singalong pre-chorus"
     },
     "13-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 24.7156,
       "placed": true,
-      "what": "Light female solo over a stripped, syncopated backing",
-      "provisional": true
+      "what": "Light female solo over a stripped, syncopated backing"
     },
     "13-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 41.5622,
       "placed": true,
-      "what": "Lower, more forceful male vocal with a bouncing bass groove",
-      "provisional": true
+      "what": "Lower, more forceful male vocal with a bouncing bass groove"
     }
   }
 }

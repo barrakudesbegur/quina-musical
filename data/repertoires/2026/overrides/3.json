@@ -6,52 +6,46 @@
       "placed": true,
       "leadInSec": 4.23,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "3-alternate-1": {
       "tag": "main",
       "downbeatSec": 175.4289,
       "placed": true,
       "leadInSec": 1.59,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "3-alternate-2": {
       "tag": "main",
       "downbeatSec": 92.3267,
       "placed": true,
       "leadInSec": 0.12,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "3-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 200.9956,
       "placed": true,
       "leadInSec": 0.51,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "3-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.036,
       "placed": true,
-      "what": "Isolated music-box bells before the orchestral swell",
-      "provisional": true
+      "what": "Isolated music-box bells before the orchestral swell"
     },
     "3-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 7.04,
       "placed": true,
-      "what": "Slow, spacious solo vocal with orchestral chords",
-      "provisional": true
+      "what": "Slow, spacious solo vocal with orchestral chords"
     },
     "3-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 146.66,
       "placed": true,
-      "what": "Soaring bridge with sweeping strings and answering voices",
-      "provisional": true
+      "what": "Soaring bridge with sweeping strings and answering voices"
     }
   }
 }

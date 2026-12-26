@@ -5,49 +5,43 @@
       "downbeatSec": 135.0667,
       "placed": true,
       "what": "Explosive final chorus with backing vocals",
-      "provisional": true
+      "confirmedByUser": true
     },
     "49-alternate-1": {
       "tag": "main",
       "downbeatSec": 16.46,
       "placed": true,
-      "what": "Big melodic pre-chorus entrance",
-      "provisional": true
+      "what": "Big melodic pre-chorus entrance"
     },
     "49-alternate-2": {
       "tag": "main",
       "downbeatSec": 46.6933,
       "placed": true,
-      "what": "Catchy beach verse over the dance beat",
-      "provisional": true
+      "what": "Catchy beach verse over the dance beat"
     },
     "49-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 2.0422,
       "placed": true,
-      "what": "Signature accordion-like riff over the kick",
-      "provisional": true
+      "what": "Signature accordion-like riff over the kick"
     },
     "49-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 76.4622,
       "placed": true,
-      "what": "Mellow melodic breakdown with answering voices",
-      "provisional": true
+      "what": "Mellow melodic breakdown with answering voices"
     },
     "49-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 121.1156,
       "placed": true,
-      "what": "Smoother solo vocal with a different rhythmic flow",
-      "provisional": true
+      "what": "Smoother solo vocal with a different rhythmic flow"
     },
     "49-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 150.8822,
       "placed": true,
-      "what": "Loose spoken crew introductions over the instrumental groove",
-      "provisional": true
+      "what": "Loose spoken crew introductions over the instrumental groove"
     }
   }
 }

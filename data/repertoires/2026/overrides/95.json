@@ -9,49 +9,43 @@
       "downbeatSec": 109.2769,
       "placed": true,
       "what": "Title shout into the big dance drop",
-      "provisional": true
+      "confirmedByUser": true
     },
     "95-alternate-1": {
       "tag": "main",
       "downbeatSec": 19.8976,
       "placed": true,
-      "what": "Punchy repeated vocal chant",
-      "provisional": true
+      "what": "Punchy repeated vocal chant"
     },
     "95-alternate-2": {
       "tag": "main",
       "downbeatSec": 53.001,
       "placed": true,
-      "what": "Signature brass-like dance riff",
-      "provisional": true
+      "what": "Signature brass-like dance riff"
     },
     "95-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 79.4838,
       "placed": true,
-      "what": "Second singer's melodic singalong",
-      "provisional": true
+      "what": "Second singer's melodic singalong"
     },
     "95-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 142.3803,
       "placed": true,
-      "what": "Hard, pounding electronic finale with a distorted synth lead",
-      "provisional": true
+      "what": "Hard, pounding electronic finale with a distorted synth lead"
     },
     "95-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 33.1389,
       "placed": true,
-      "what": "Stripped-back melodic singing over gentle offbeat chords",
-      "provisional": true
+      "what": "Stripped-back melodic singing over gentle offbeat chords"
     },
     "95-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 66.2424,
       "placed": true,
-      "what": "Abrupt stop, sparse guitar and a rougher solo voice",
-      "provisional": true
+      "what": "Abrupt stop, sparse guitar and a rougher solo voice"
     }
   }
 }

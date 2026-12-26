@@ -9,49 +9,43 @@
       "downbeatSec": 105.3442,
       "placed": true,
       "what": "Second chorus with the full dance beat",
-      "provisional": true
+      "confirmedByUser": true
     },
     "71-alternate-1": {
       "tag": "main",
       "downbeatSec": 57.6519,
       "placed": true,
-      "what": "Soaring second half of the chorus",
-      "provisional": true
+      "what": "Soaring second half of the chorus"
     },
     "71-alternate-2": {
       "tag": "main",
       "downbeatSec": 144.8314,
       "placed": true,
-      "what": "Big instrumental string and dance beat break",
-      "provisional": true
+      "what": "Big instrumental string and dance beat break"
     },
     "71-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 73.0365,
       "placed": true,
-      "what": "Second verse with the punchy bass groove",
-      "provisional": true
+      "what": "Second verse with the punchy bass groove"
     },
     "71-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.216,
       "placed": true,
-      "what": "Orchestral strings and brass, no dance beat",
-      "provisional": true
+      "what": "Orchestral strings and brass, no dance beat"
     },
     "71-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 8.4211,
       "placed": true,
-      "what": "Intimate breathy vocal over sparse strings",
-      "provisional": true
+      "what": "Intimate breathy vocal over sparse strings"
     },
     "71-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 98.6775,
       "placed": true,
-      "what": "Beat drops out for a delicate orchestral bridge",
-      "provisional": true
+      "what": "Beat drops out for a delicate orchestral bridge"
     }
   }
 }

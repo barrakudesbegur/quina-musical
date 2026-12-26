@@ -5,49 +5,43 @@
       "downbeatSec": 30.1956,
       "placed": true,
       "what": "First full-beat vocal chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "64-alternate-1": {
       "tag": "main",
       "downbeatSec": 58.6,
       "placed": true,
-      "what": "Explosive bouncing synth melody drop",
-      "provisional": true
+      "what": "Explosive bouncing synth melody drop"
     },
     "64-alternate-2": {
       "tag": "main",
       "downbeatSec": 126.1778,
       "placed": true,
-      "what": "Layered final chorus with extra vocal accents",
-      "provisional": true
+      "what": "Layered final chorus with extra vocal accents"
     },
     "64-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 83.5133,
       "placed": true,
-      "what": "Chanted second verse with pounding drums",
-      "provisional": true
+      "what": "Chanted second verse with pounding drums"
     },
     "64-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 1.7636,
       "placed": true,
-      "what": "Exposed high vocal over atmospheric swells without the dance beat",
-      "provisional": true
+      "what": "Exposed high vocal over atmospheric swells without the dance beat"
     },
     "64-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 97.78,
       "placed": true,
-      "what": "Longer soaring vocal melody over a rising drum buildup",
-      "provisional": true
+      "what": "Longer soaring vocal melody over a rising drum buildup"
     },
     "64-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 16.4467,
       "placed": true,
-      "what": "Short punchy vocal phrases answered by shouted accents",
-      "provisional": true
+      "what": "Short punchy vocal phrases answered by shouted accents"
     }
   },
   "beatEdits": {

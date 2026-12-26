@@ -5,49 +5,43 @@
       "downbeatSec": 56.5956,
       "placed": true,
       "what": "Full-beat title chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "50-alternate-1": {
       "tag": "main",
       "downbeatSec": 72.7311,
       "placed": true,
-      "what": "Signature stuttering post-chorus",
-      "provisional": true
+      "what": "Signature stuttering post-chorus"
     },
     "50-alternate-2": {
       "tag": "main",
       "downbeatSec": 40.4578,
       "placed": true,
-      "what": "Layered singalong pre-chorus",
-      "provisional": true
+      "what": "Layered singalong pre-chorus"
     },
     "50-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 16.2622,
       "placed": true,
-      "what": "Signature synth riff and drum drop",
-      "provisional": true
+      "what": "Signature synth riff and drum drop"
     },
     "50-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 144.8289,
       "placed": true,
-      "what": "Playful, almost spoken rap bridge",
-      "provisional": true
+      "what": "Playful, almost spoken rap bridge"
     },
     "50-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 137.2667,
       "placed": true,
-      "what": "Wordless humming over a stripped electronic groove",
-      "provisional": true
+      "what": "Wordless humming over a stripped electronic groove"
     },
     "50-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 0.116,
       "placed": true,
-      "what": "Bare pulsing synth riff building in layers",
-      "provisional": true
+      "what": "Bare pulsing synth riff building in layers"
     }
   }
 }

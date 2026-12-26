@@ -6,28 +6,25 @@
       "placed": true,
       "leadInSec": 1.06,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "101-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 155.1511,
       "placed": true,
-      "what": "Soaring wordless vocal melody over bright pulsing synths",
-      "provisional": true
+      "what": "Soaring wordless vocal melody over bright pulsing synths"
     },
     "101-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 14.84,
       "placed": true,
-      "what": "Breathy low-register verse over a minimal electronic pulse",
-      "provisional": true
+      "what": "Breathy low-register verse over a minimal electronic pulse"
     },
     "101-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 0.064,
       "placed": true,
-      "what": "Bare syncopated synth bass and distant electronic chimes",
-      "provisional": true
+      "what": "Bare syncopated synth bass and distant electronic chimes"
     }
   }
 }

@@ -5,49 +5,43 @@
       "downbeatSec": 179.4067,
       "placed": true,
       "what": "Explosive final chorus with layered vocals",
-      "provisional": true
+      "confirmedByUser": true
     },
     "127-alternate-1": {
       "tag": "main",
       "downbeatSec": 57.4644,
       "placed": true,
-      "what": "Chorus payoff into the Ophelia title",
-      "provisional": true
+      "what": "Chorus payoff into the Ophelia title"
     },
     "127-alternate-2": {
       "tag": "main",
       "downbeatSec": 140.6889,
       "placed": true,
-      "what": "Rhythmic post-chorus with backing echoes",
-      "provisional": true
+      "what": "Rhythmic post-chorus with backing echoes"
     },
     "127-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 11.0089,
       "placed": true,
-      "what": "Distinctive opening vocal over the bass groove",
-      "provisional": true
+      "what": "Distinctive opening vocal over the bass groove"
     },
     "127-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 160.0511,
       "placed": true,
-      "what": "Beat disappears into intimate, closely layered vocal harmonies",
-      "provisional": true
+      "what": "Beat disappears into intimate, closely layered vocal harmonies"
     },
     "127-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 1.3314,
       "placed": true,
-      "what": "Delicate plucked keyboard pattern with sparse ticking percussion",
-      "provisional": true
+      "what": "Delicate plucked keyboard pattern with sparse ticking percussion"
     },
     "127-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 28.4267,
       "placed": true,
-      "what": "Long, floating vocal phrases building over a restrained pulse",
-      "provisional": true
+      "what": "Long, floating vocal phrases building over a restrained pulse"
     }
   }
 }

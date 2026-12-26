@@ -5,42 +5,37 @@
       "downbeatSec": 51.54,
       "placed": true,
       "what": "First explosive full-group chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "120-alternate-1": {
       "tag": "main",
       "downbeatSec": 8.6822,
       "placed": true,
-      "what": "Signature brass riff with full dance beat",
-      "provisional": true
+      "what": "Signature brass riff with full dance beat"
     },
     "120-alternate-2": {
       "tag": "main",
       "downbeatSec": 144.8711,
       "placed": true,
-      "what": "Title chant with shouted responses",
-      "provisional": true
+      "what": "Title chant with shouted responses"
     },
     "120-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 22.0089,
       "placed": true,
-      "what": "Familiar opening verse over dance groove",
-      "provisional": true
+      "what": "Familiar opening verse over dance groove"
     },
     "120-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 161.06,
       "placed": true,
-      "what": "Wordless crowd chant with soaring trumpet responses",
-      "provisional": true
+      "what": "Wordless crowd chant with soaring trumpet responses"
     },
     "120-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 1.0714,
       "placed": true,
-      "what": "Dramatic marching drums and clipped brass before the dance beat",
-      "provisional": true
+      "what": "Dramatic marching drums and clipped brass before the dance beat"
     }
   }
 }

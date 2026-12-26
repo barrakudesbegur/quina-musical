@@ -5,42 +5,37 @@
       "downbeatSec": 61.24,
       "placed": true,
       "what": "First full disco chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "94-alternate-1": {
       "tag": "main",
       "downbeatSec": 45.8778,
       "placed": true,
-      "what": "Signature synth riff with full dance beat",
-      "provisional": true
+      "what": "Signature synth riff with full dance beat"
     },
     "94-alternate-2": {
       "tag": "main",
       "downbeatSec": 91.96,
       "placed": true,
-      "what": "Repeated vocal hook over pounding beat",
-      "provisional": true
+      "what": "Repeated vocal hook over pounding beat"
     },
     "94-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 153.88,
       "placed": true,
-      "what": "Soaring melodic bridge with long, emphatic vocal notes",
-      "provisional": true
+      "what": "Soaring melodic bridge with long, emphatic vocal notes"
     },
     "94-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 7.4733,
       "placed": true,
-      "what": "Exposed echoing voice over a ticking clock",
-      "provisional": true
+      "what": "Exposed echoing voice over a ticking clock"
     },
     "94-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 230.2022,
       "placed": true,
-      "what": "Dark pulsing electronic breakdown with the disco melody gone",
-      "provisional": true
+      "what": "Dark pulsing electronic breakdown with the disco melody gone"
     }
   }
 }

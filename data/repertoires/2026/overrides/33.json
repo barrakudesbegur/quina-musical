@@ -5,49 +5,43 @@
       "downbeatSec": 135.5889,
       "placed": true,
       "what": "Full-band second chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "33-alternate-1": {
       "tag": "main",
       "downbeatSec": 203.3244,
       "placed": true,
-      "what": "Big repeated-name singalong",
-      "provisional": true
+      "what": "Big repeated-name singalong"
     },
     "33-alternate-2": {
       "tag": "main",
       "downbeatSec": 22.6222,
       "placed": true,
-      "what": "Instantly recognisable opening verse",
-      "provisional": true
+      "what": "Instantly recognisable opening verse"
     },
     "33-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 158.1644,
       "placed": true,
-      "what": "Fast rhythmic singalong bridge",
-      "provisional": true
+      "what": "Fast rhythmic singalong bridge"
     },
     "33-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.044,
       "placed": true,
-      "what": "Bare plucked bass riff and ticking percussion",
-      "provisional": true
+      "what": "Bare plucked bass riff and ticking percussion"
     },
     "33-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 9.9267,
       "placed": true,
-      "what": "Bright instrumental guitar melody over acoustic strumming",
-      "provisional": true
+      "what": "Bright instrumental guitar melody over acoustic strumming"
     },
     "33-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 45.2133,
       "placed": true,
-      "what": "Rising harmonised vocals and more forceful strumming",
-      "provisional": true
+      "what": "Rising harmonised vocals and more forceful strumming"
     }
   }
 }

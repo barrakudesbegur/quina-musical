@@ -6,37 +6,33 @@
       "placed": true,
       "leadInSec": 0.8,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "6-alternate-1": {
       "tag": "main",
       "downbeatSec": 79.8,
       "placed": true,
       "leadInSec": 1.15,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "6-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 57.6489,
       "placed": true,
       "leadInSec": 2.45,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "6-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 4.16,
       "placed": true,
-      "what": "Spoken character dialogue over cinematic strings and car sounds",
-      "provisional": true
+      "what": "Spoken character dialogue over cinematic strings and car sounds"
     },
     "6-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 125.96,
       "placed": true,
-      "what": "Percussion-led breakdown with alternating deep chant and squeaky replies",
-      "provisional": true
+      "what": "Percussion-led breakdown with alternating deep chant and squeaky replies"
     }
   }
 }

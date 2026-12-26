@@ -6,52 +6,47 @@
       "placed": true,
       "leadInSec": 0.99,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "93-alternate-1": {
       "tag": "main",
       "downbeatSec": 49.4889,
       "placed": true,
       "leadInSec": 0.9,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "93-alternate-2": {
       "tag": "main",
       "downbeatSec": 144.3311,
       "placed": true,
       "leadInSec": 1.37,
-      "what": "Yours in 2025 (alternate)",
-      "provisional": true
+      "what": "Yours in 2025 (alternate)"
     },
     "93-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 118.6867,
       "placed": true,
       "leadInSec": 1.23,
-      "what": "Yours in 2025 (reserve)",
-      "provisional": true
+      "what": "Yours in 2025 (reserve)"
     },
     "93-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 86.2667,
       "placed": true,
-      "what": "Plucked guitar solo trading phrases with bright brass",
-      "provisional": true
+      "what": "Plucked guitar solo trading phrases with bright brass"
     },
     "93-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 7.8756,
       "placed": true,
-      "what": "Funky electronic bass and quirky synth groove before the disco arrangement",
-      "provisional": true
+      "what": "Funky electronic bass and quirky synth groove before the disco arrangement"
     },
     "93-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 211.5911,
       "placed": true,
-      "what": "Repeated group-vocal finale with a big sustained ending",
-      "provisional": true
+      "what": "Repeated group-vocal finale with a big sustained ending"
     }
-  }
+  },
+  "downbeatShiftBeats": 2
 }

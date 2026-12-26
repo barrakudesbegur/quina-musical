@@ -5,42 +5,37 @@
       "downbeatSec": 98.2733,
       "placed": true,
       "what": "Full-band singalong chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "124-alternate-1": {
       "tag": "main",
       "downbeatSec": 60.8444,
       "placed": true,
-      "what": "Signature flute riff with driving percussion",
-      "provisional": true
+      "what": "Signature flute riff with driving percussion"
     },
     "124-alternate-2": {
       "tag": "main",
       "downbeatSec": 16.8044,
       "placed": true,
-      "what": "Immediately recognisable opening verse",
-      "provisional": true
+      "what": "Immediately recognisable opening verse"
     },
     "124-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 34.4222,
       "placed": true,
-      "what": "Wordless vocal refrain before the chorus",
-      "provisional": true
+      "what": "Wordless vocal refrain before the chorus"
     },
     "124-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.54,
       "placed": true,
-      "what": "Sparse twangy guitar riff and breathy flute before the dance beat",
-      "provisional": true
+      "what": "Sparse twangy guitar riff and breathy flute before the dance beat"
     },
     "124-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 133.5044,
       "placed": true,
-      "what": "Extended vocal chant rising into a dramatic stop",
-      "provisional": true
+      "what": "Extended vocal chant rising into a dramatic stop"
     }
   }
 }

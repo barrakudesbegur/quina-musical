@@ -6,28 +6,25 @@
       "placed": true,
       "leadInSec": 1.34,
       "what": "Yours in 2025 (best)",
-      "provisional": true
+      "confirmedByUser": true
     },
     "99-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 67.8867,
       "placed": true,
-      "what": "Beat drops out for a rapid conversational rap",
-      "provisional": true
+      "what": "Beat drops out for a rapid conversational rap"
     },
     "99-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 9.7044,
       "placed": true,
-      "what": "Intimate raspy singing over sparse plucked chords",
-      "provisional": true
+      "what": "Intimate raspy singing over sparse plucked chords"
     },
     "99-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 29.4,
       "placed": true,
-      "what": "Full percussion kicks in under the melodic refrain",
-      "provisional": true
+      "what": "Full percussion kicks in under the melodic refrain"
     }
   }
 }

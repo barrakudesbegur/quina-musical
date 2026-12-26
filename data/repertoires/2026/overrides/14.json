@@ -5,49 +5,43 @@
       "downbeatSec": 202.2578,
       "placed": true,
       "what": "Full-beat title chant",
-      "provisional": true
+      "confirmedByUser": true
     },
     "14-alternate-1": {
       "tag": "main",
       "downbeatSec": 24.8333,
       "placed": true,
-      "what": "First chant with group vocals and claps",
-      "provisional": true
+      "what": "First chant with group vocals and claps"
     },
     "14-alternate-2": {
       "tag": "main",
       "downbeatSec": 103.4644,
       "placed": true,
-      "what": "Bouncy instrumental dance hook with vocal shouts",
-      "provisional": true
+      "what": "Bouncy instrumental dance hook with vocal shouts"
     },
     "14-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 82.7733,
       "placed": true,
-      "what": "Spanish chorus over the dance beat",
-      "provisional": true
+      "what": "Spanish chorus over the dance beat"
     },
     "14-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 161.3933,
       "placed": true,
-      "what": "Spoken football roll call over sparse percussion",
-      "provisional": true
+      "what": "Spoken football roll call over sparse percussion"
     },
     "14-reserve-3": {
       "tag": "secondary",
       "downbeatSec": 111.74,
       "placed": true,
-      "what": "Deep male vocal with mellow guitar groove",
-      "provisional": true
+      "what": "Deep male vocal with mellow guitar groove"
     },
     "14-reserve-4": {
       "tag": "secondary",
       "downbeatSec": 41.4067,
       "placed": true,
-      "what": "Raspy male reggae-style verse",
-      "provisional": true
+      "what": "Raspy male reggae-style verse"
     }
   },
   "beatEdits": {

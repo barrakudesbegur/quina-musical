@@ -5,35 +5,31 @@
       "downbeatSec": 61.2044,
       "placed": true,
       "what": "Full-band harmonised singalong chorus",
-      "provisional": true
+      "confirmedByUser": true
     },
     "60-alternate-1": {
       "tag": "main",
       "downbeatSec": 71.9311,
       "placed": true,
-      "what": "Signature twangy guitar riff over drums",
-      "provisional": true
+      "what": "Signature twangy guitar riff over drums"
     },
     "60-alternate-2": {
       "tag": "main",
       "downbeatSec": 121.8289,
       "placed": true,
-      "what": "Soaring repeated bridge",
-      "provisional": true
+      "what": "Soaring repeated bridge"
     },
     "60-reserve-1": {
       "tag": "secondary",
       "downbeatSec": 10.6711,
       "placed": true,
-      "what": "First verse rhythmic lift into the chorus",
-      "provisional": true
+      "what": "First verse rhythmic lift into the chorus"
     },
     "60-reserve-2": {
       "tag": "secondary",
       "downbeatSec": 0.56,
       "placed": true,
-      "what": "Exposed storytelling vocal with sparse acoustic strumming",
-      "provisional": true
+      "what": "Exposed storytelling vocal with sparse acoustic strumming"
     }
   }
 }
