@@ -142,7 +142,7 @@ export function landed(core: EngineCore, plan: ShowPlan): void {
   rt.current = rt.incoming;
   rt.incoming = null;
   rt.outgoing = null;
-  core.graph.closeLooks(); // a Trio's looks ended a breath ago
+  core.graph.closeLooks(); // a Trio's records ended a breath ago, its drums as the song came in
   core.trio.over();
   // The landed song's stem lanes (P1), for its own exit next time: once the landing is past (ENGINE.decodeAfterLandingSec).
   const deck = rt.current;

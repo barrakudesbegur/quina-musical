@@ -7,7 +7,7 @@
 //   deck fader → echo send → echo (delay ⟲ HPF · feedback) → echo return → [djFx] ┤
 //   deck fader → reverb send → convolver → HPF → reverb return → [djFx] ┤
 //   synth layers (riser, snare roll, swell, impact) → synthBus → [djFx] ┤
-//   a Trio's looks → HPF · its floor → low shelf → level (`looks`, there only while it plays) → musicBus
+//   a Trio's looks → HPF (→ ring → echo) · its floor → low shelf → level (`looks`, there only while it plays) → musicBus
 //   samples (boom, orchestra-hit) + whoosh → fxBus → [djFx] ┤
 //   the presenters' effects [padFx], the fanfares [win] [fail] [finalLap] ┤
 //   drum ticks → drumBus → [ticks] ┤
@@ -23,7 +23,7 @@ import { readFrames } from '../frames.ts';
 import { FILTER_RING_SEC, quietFilter } from './quiet-filter.ts';
 
 /** A shared parameter the plans automate (recipes.ts ParamTarget), plus the master gain and the Hold duck. */
-const GRAPH_PARAMS = ['echo.time', 'echo.feedback', 'echo.hpf', 'echo.return', 'reverb.return', 'reverb.hpf', 'bus.hpf', 'looks.hpf', 'looks.floor', 'master', 'duck'] as const;
+const GRAPH_PARAMS = ['echo.time', 'echo.feedback', 'echo.hpf', 'echo.return', 'reverb.return', 'reverb.hpf', 'bus.hpf', 'looks.hpf', 'looks.floor', 'looks.ring', 'master', 'duck'] as const;
 export type GraphParam = (typeof GRAPH_PARAMS)[number];
 export const isGraphParam = (name: string): name is GraphParam => (GRAPH_PARAMS as readonly string[]).includes(name); // widened so any string can be tested
 
@@ -54,6 +54,8 @@ export interface LooksBus {
   floor: GainNode;
   shelf: BiquadFilterNode;
   floorLevel: GainNode;
+  /** The records into the shared echo: the last one rings on after it is cut. */
+  ring: GainNode;
   out: GainNode;
 }
 
@@ -296,7 +298,7 @@ export class AudioGraph {
   openLooks(): LooksBus {
     this.closeLooks();
     const { ctx } = this;
-    const [records, floor, floorLevel, out] = [ctx.createGain(), ctx.createGain(), ctx.createGain(), ctx.createGain()];
+    const [records, floor, floorLevel, ring, out] = [ctx.createGain(), ctx.createGain(), ctx.createGain(), ctx.createGain(), ctx.createGain()];
     const hpf = ctx.createBiquadFilter();
     hpf.type = 'highpass';
     hpf.Q.value = 0.6;
@@ -305,10 +307,12 @@ export class AudioGraph {
     shelf.type = 'lowshelf';
     shelf.frequency.value = 120;
     shelf.gain.value = 2;
+    ring.gain.value = 0;
     records.connect(hpf).connect(out);
+    hpf.connect(ring).connect(this.echo.input);
     floor.connect(shelf).connect(floorLevel).connect(out);
     out.connect(this.musicBus);
-    this.looks = { records, hpf, floor, shelf, floorLevel, out };
+    this.looks = { records, hpf, floor, shelf, floorLevel, ring, out };
     return this.looks;
   }
 
@@ -410,6 +414,8 @@ export class AudioGraph {
         return this.looks?.hpf.frequency ?? null;
       case 'looks.floor':
         return this.looks?.floorLevel.gain ?? null;
+      case 'looks.ring':
+        return this.looks?.ring.gain ?? null;
       case 'master':
         return this.master.gain;
       case 'duck':

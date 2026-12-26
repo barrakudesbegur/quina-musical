@@ -5,7 +5,7 @@ import { checkAnalysis, stemWindowFor, type Analysis, type Hook } from '../analy
 import { bufferFrames } from '../frames.ts';
 import { pickHook } from '../plan/hooks.ts';
 import { trimDbFor } from '../plan/planner.ts';
-import { HookBeats, hookBpm, isSteady, type TrioSong } from '../plan/trio.ts';
+import { breathBeats, HookBeats, hookBpm, isSteady, type TrioSong } from '../plan/trio.ts';
 import type { FloorEvent, LookEvent } from '../plan/events.ts';
 import type { Lines } from '../plan/lines.ts';
 import { TRIO } from '../config.ts';
@@ -193,10 +193,24 @@ function measured(analysis: Analysis, hook: Hook, mix: Piece, drums: Piece, scal
   const near = before > 0.03 && before < (TRIO.pickupBeats * 60) / analysis.tempo.bpm;
   const way = near ? before + 0.04 : 0;
   const heard = way > 0 && energyDb(mix, from - way, from, steps) > energyDb(mix, from, to, steps) + TRIO.pickupFloorDb;
+  const pickupSec = heard ? way : 0;
+  const bpm = hookBpm(analysis, hook);
+  const bar = analysis.tempo.beatsPerBar;
+  const groove = lands ? fullestBar(beats, bar, drums) : 0;
   return {
-    song: { songId: analysis.songId, analysis, hook, bpm: hookBpm(analysis, hook), heardDb, pickupSec: heard ? way : 0, lines, groove: lands ? fullestBar(beats, analysis.tempo.beatsPerBar, drums) : 0 },
+    song: { songId: analysis.songId, analysis, hook, bpm, heardDb, pickupSec, lines, groove, breath: lands ? breathStart(beats, breathBeats(bpm, pickupSec), groove, bar, drums) : 0 },
     mix, drums, scale,
   };
+}
+
+/** The beat where the `n` beats of drums that lead into the landing start: the song's own before its hook, or, when they are
+ * quiet or uneven there, the last ones of its groove's bar. */
+function breathStart(beats: HookBeats, n: number, groove: number, bar: number, drums: Piece): number {
+  const full = energyDb(drums, beats.at(groove), beats.at(groove + bar), flat);
+  const beat = (beats.at(groove + bar) - beats.at(groove)) / bar;
+  const own = Array.from({ length: n }, (_, k) => [beats.at(k - n), beats.at(k - n + 1)] as const);
+  const plays = own.every(([x, y]) => x >= drums.fromSec && Math.abs(y - x - beat) < 2 * TRIO.steady * beat && energyDb(drums, x, y, flat) > full + TRIO.breathDrumsDb);
+  return plays ? -n : groove + bar - n;
 }
 
 /** The beat where the hook's fullest bar of drums starts, of the ones decoded. */

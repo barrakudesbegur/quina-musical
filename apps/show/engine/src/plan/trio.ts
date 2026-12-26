@@ -1,6 +1,7 @@
 // The Trio (GLOSSARY): how a Suspense sounds and looks while three songs could be the next one. The gold window jumps
 // between three covers and every jump plays that record, cut on the beat, over the drums of the song that will land. The
-// looks get shorter and faster until the presenters let go; then one last race, a breath of nothing, and the song that
+// looks get shorter and faster until the presenters let go; then one last race, a breath with no record in it (only the
+// landing song's drums, and the last record ringing away: never a silence, D686), and the song that
 // lands. Pure, like the planner: every time and level is worked out here, and the runtime only plays them.
 //
 // The recipe is the lab's (tools/tease-party, 25 Dec 2026), chosen by the user. All of it is known as it opens but the
@@ -35,6 +36,9 @@ export interface TrioSong {
   lines: Lines | null;
   /** The beat, from the hook, where its fullest bar of drums starts: the landing song's is the floor under them all. */
   groove: number;
+  /** The beat (from the hook) where the drums of the breath before its landing start: its own last ones before the hook
+   * when it has them there, else the end of its groove's bar. */
+  breath: number;
 }
 
 /** One jump of the window: `who` is looked at from `at` to `end`, `beats` of the clock's, which goes at `bpm`. */
@@ -58,6 +62,10 @@ export interface TrioOpen {
   /** Every look until the Suspense would release by itself. */
   looks: readonly Look[];
 }
+
+/** How many beats the breath before a landing lasts, at the landing song's tempo: more when its singer comes in before
+ * the hook, so there is a breath before the singer too. */
+export const breathBeats = (own: number, pickupSec: number): number => Math.max(1, Math.round((TRIO.breathSec * own) / 60), Math.ceil(pickupSec && ((pickupSec + TRIO.breathAloneSec) * own) / 60));
 
 /** A song's beats counted from its hook. */
 export class HookBeats {
@@ -133,7 +141,7 @@ export function holdLooks(own: number, order: readonly Place[], start: number, u
 }
 
 /** They let go: one last race from `at`, twice as fast every time, up to TRIO.top of the landing song's tempo, and one
- * look long enough to be heard before the silence: at a song that isn't it, and never first the one just seen. */
+ * look long enough to be heard before the breath: at a song that isn't it, and never first the one just seen. */
 export function raceLooks(own: number, lands: Place, at: number, last: Look | null): Look[] {
   const lap = last?.lap ?? 0;
   const from = clockAt(own, lap);
@@ -272,8 +280,10 @@ export function releaseTrio({ open, trio, releaseAt, firstFree, id }: { open: Su
   const race = raceLooks(own, lands, Math.max(last?.end ?? looks[0].at, releaseAt + SUSPENSE.minReleaseLeadSec), last);
   const all: TrioOpen = { ...trio, looks: [...heard, ...race] };
   const gapAt = race.at(-1)!.end;
-  const beatSec = 60 / (own * TRIO.top);
-  const T = gapAt + beatSec * Math.round(TRIO.breathSec / beatSec);
+  // The breath is at its own tempo already, as its drums lead into the hook in the song.
+  const ownBeat = 60 / own;
+  const breath = breathBeats(own, song.pickupSec);
+  const T = gapAt + breath * ownBeat;
 
   const events = race.flatMap((look, i) => lookEvents(all, look, race[i + 1]));
   // The look it was let go in had made room for the next one's singer, who isn't coming: it plays to its end.
@@ -292,12 +302,24 @@ export function releaseTrio({ open, trio, releaseAt, firstFree, id }: { open: Su
   const trimDb = trimDbFor(analysis, hook);
   const trim = dbToGain(trimDb);
   const big = dbToGain(trimDb + TRIO.landDb);
-  const ownBeat = 60 / own;
   events.push(
     ramp('B.gain', bStart, bStart + TRIO.cutSec, 0, 1),
     // It comes in bigger than it was among the three, and settles.
     set('B.trim', bStart, big), ramp('B.trim', T + TRIO.landBeats * ownBeat, T + 2 * TRIO.landBeats * ownBeat, big, trim),
     ...impactLayer({ T, phase }),
+  );
+  // The breath: no record, only its drums, until it comes in itself; the last record rings away over them.
+  const beats = new HookBeats(song);
+  const [from, to] = [beats.at(song.breath), beats.at(song.breath + breath)];
+  const { feedback, level, send } = TRIO.ring;
+  const lastAt = race.at(-1)!.at;
+  events.push(
+    set('looks.floor', gapAt + TRIO.cutSec, floor * (song.breath < 0 ? TRIO.breathFloor.own : TRIO.breathFloor.lent)),
+    { kind: 'floor', songId: song.songId, at: gapAt, end: bStart + TRIO.cutSec, offset: from, rate: (to - from) / (T - gapAt) },
+    set('echo.time', lastAt, 30 / (own * TRIO.top)), set('echo.feedback', lastAt, feedback), set('echo.return', lastAt, level), set('looks.ring', lastAt, send),
+    ramp('echo.return', gapAt, T, level, TRIO.breathRing), ramp('echo.return', T, T + TRIO.cutSec, TRIO.breathRing, 0),
+    // The echo as every other move finds it.
+    set('echo.feedback', T + 0.01, 0), set('echo.return', T + 0.4, 1),
   );
   const recipe = RECIPES.SUSPENSE;
   const bar = hook.barSecLocal || analysis.tempo.barSecMedian;

@@ -3,7 +3,7 @@
 // B = the incoming deck.
 //
 // Targets: A|B . gain hpf lpf echoSend reverbSend rate · echo.time echo.feedback echo.hpf echo.return ·
-//          reverb.return reverb.hpf · bus.hpf · looks.hpf looks.floor (a Trio's)
+//          reverb.return reverb.hpf · bus.hpf · looks.hpf looks.floor looks.ring (a Trio's)
 import type { RateRamp } from './rate.ts';
 
 export type { RateRamp } from './rate.ts';
@@ -12,7 +12,7 @@ export type { RateRamp } from './rate.ts';
 export type ParamTarget =
   | `${'A' | 'B'}.${'gain' | 'hpf' | 'lpf' | 'echoSend' | 'reverbSend' | 'rate'}` | 'B.trim'
   | 'echo.time' | 'echo.feedback' | 'echo.hpf' | 'echo.return' | 'reverb.return' | 'reverb.hpf' | 'bus.hpf'
-  | 'looks.hpf' | 'looks.floor';
+  | 'looks.hpf' | 'looks.floor' | 'looks.ring';
 
 /** Parameters of each synth voice, as audio/synth/fx.ts reads them. Times are AudioContext seconds. */
 export interface SynthParams {
