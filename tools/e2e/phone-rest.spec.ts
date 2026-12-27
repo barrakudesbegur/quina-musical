@@ -70,21 +70,27 @@ for (const [name, query] of Object.entries(SCENES)) {
   });
 }
 
-test('Android Auto Dark Theme leaves the printed card and its marks intact', async ({ browser }) => {
+test('Android Auto Dark Theme leaves printed cards, marks and name fields intact', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, isMobile: true, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block',
   });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
-  await page.goto(relay.url + '/player/?demo=play&view=cartrons&cards=57,58');
-  const card = page.locator('.cards__item[data-card-id="58"]');
-  await expect(card).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  // Auto Dark changes the painted pixels even when the computed colours are identical. Use the same
-  // card on the same page so the random tilt of the marks stays the same.
-  const printed = await card.screenshot({ animations: 'disabled' });
-  await cdp.send('Emulation.setAutoDarkModeOverride', { enabled: true });
-  expect((await card.screenshot({ animations: 'disabled' })).equals(printed)).toBe(true);
+  // Auto Dark changes painted pixels even when computed colours are identical. Compare on the same page
+  // so the random tilt of the marks stays the same. The name field sets its own scheme.
+  for (const [query, selector] of [
+    ['view=cartrons&cards=57,58', '.cards__item[data-card-id="58"]'],
+    ['open=pad', '.number-pad__name'],
+  ]) {
+    await cdp.send('Emulation.setAutoDarkModeOverride', { enabled: false });
+    await page.goto(relay.url + '/player/?demo=play&' + query);
+    const sample = page.locator(selector);
+    await expect(sample).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const printed = await sample.screenshot({ animations: 'disabled' });
+    await cdp.send('Emulation.setAutoDarkModeOverride', { enabled: true });
+    expect((await sample.screenshot({ animations: 'disabled' })).equals(printed), selector).toBe(true);
+  }
   await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'only light');
   await context.close();
 });
