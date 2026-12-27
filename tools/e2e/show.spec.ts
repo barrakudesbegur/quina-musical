@@ -194,6 +194,20 @@ test('one whole show, every screen following', async ({ browser }) => {
   // Exercise the real drawer and engine echo before the public shuffle.
   await consolePage.locator('.header__menu').click();
   const settings = consolePage.locator('#show-settings');
+  // The same switch reaches a local player and a phone on the cloud, without reloading either one.
+  const motion = settings.getByTestId('phone-motion');
+  await motion.getByRole('radio', { name: 'Poques' }).click();
+  for (const page of [player, phonePage]) {
+    await expect(page.locator('.player')).toHaveAttribute('data-atmosphere', 'off');
+    await expect(page.locator('.player')).toHaveAttribute('data-motion', 'full');
+  }
+  await motion.getByRole('radio', { name: 'Cap' }).click();
+  await expect(phonePage.locator('.player')).toHaveAttribute('data-motion', 'reduced');
+  await motion.getByRole('radio', { name: 'Lliure' }).click();
+  for (const page of [player, phonePage]) {
+    await expect(page.locator('.player')).not.toHaveAttribute('data-atmosphere', 'off');
+    await expect(page.locator('.player')).toHaveAttribute('data-motion', 'full');
+  }
   await settings.locator('input[name="cards"]').fill('1-300');
   await settings.getByRole('button', { name: /Afegeix 300/ }).click();
   await remote.until('sold through settings', s => s.cards.inPlay === '1-300');

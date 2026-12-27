@@ -81,7 +81,22 @@ clock's (tools/e2e/phone-rest.spec.ts keeps that one, by counting) and no late f
 hidden, nothing. What can't be made cheaper: a tap that opens a card or a drawer is one task of some 80 ms (the browser makes
 the whole page behind it inert), before anything moves.
 
-**A phone that still can't keep up** keeps «Totes» until its player picks less in Ajustos: the app never steps down by itself (D682).
+### Presenter control
+
+Open the console menu and find **Mòbils dels jugadors → Animacions als mòbils**. The choice lasts for the current
+Game and reaches connected players through the existing feed. Phones that reconnect get it in the snapshot.
+
+- **Lliure** is the original default (D682). Each phone uses its saved choice or starts at **Totes**.
+- **Auto** starts the same way. On an unconfigured phone, three consecutive slow samples reduce motion to **Poques**
+  for this page visit. In Ajustos a player can override it or choose **Auto** again. A new Game or reload starts fresh.
+- **Poques** caps motion for the room, keeping the drum and beat lights for players who haven't chosen **Cap**.
+- **Cap** turns off motion throughout the room. Returning to **Lliure** restores each saved choice.
+
+Reduced motion and Data Saver always win. Auto measures frame intervals locally, without sending telemetry.
+After four seconds on the visible home screen it measures 1.5 seconds of frames. A steady 30 fps is fine. A median
+interval over 45 ms or at least 20% clearly late frames prompts another measurement after a second. A healthy sample
+resets the streak and lets the sampler sleep for 30 seconds. Hiding the page or opening a drawer cancels the sample.
+Older players ignore the change and older shows omit the console control.
 
 ## Review links (development and demos)
 

@@ -11,7 +11,7 @@ import { InstallState } from './device/install.svelte.ts';
 import { vibrate } from './device/screen.ts';
 import type { Sounds } from './device/sounds.ts';
 import type { FeedConnection, FeedUpdate, PlayerFeed } from './feed/feed.ts';
-import type { PublicState } from './feed/public.ts';
+import type { PhoneMotionMode, PublicState } from './feed/public.ts';
 import { budgetMarks, fallStagger, fallenKeys, isDesgraciat, standingIds } from './logic/desgraciat.ts';
 import { buzzFor, feedbackFor, type FeedbackSnapshot } from './logic/feedback.ts';
 import { nearKeys } from './logic/remaining.ts';
@@ -179,7 +179,12 @@ export class PlayerApp {
   /** What the phone itself asks for (device/screen.ts): less motion, whatever the player picked. */
   motionAsk = $state<MotionAsk | null>(null);
   /** The level in use and why (logic/motion.ts): the one place that says it. `data.motion` is only the pick made by hand. */
-  readonly motionInUse: MotionInUse = $derived.by(() => motionInUse({ ask: this.motionAsk, picked: this.data.motion }));
+  // A feed's initial null says nothing about the room. Keep the recent boot snapshot's limit until a real update.
+  motionMode = $state<PhoneMotionMode>('free');
+  motionSlowed = $state(false);
+  readonly motionInUse: MotionInUse = $derived(motionInUse({
+    ask: this.motionAsk, picked: this.data.motion, mode: this.motionMode, slow: this.motionSlowed,
+  }));
   /** How much moves. */
   readonly motion: MotionChoice = $derived(this.motionInUse.level);
   /** Nothing moves: the still looks. */
@@ -380,6 +385,7 @@ export class PlayerApp {
     this.bootStore = bootStore;
     this.infoTab = readInfoTab(bootStore);
     this.state = initialState;
+    this.motionMode = initialState?.phoneMotion ?? 'free';
     this.sounds.enabled = this.soundsOn;
     // Where the player is (a table or a typed place) is their data (logic/storage.ts), read and written by ordering
     // through this port.
@@ -877,7 +883,8 @@ export class PlayerApp {
   }
 
   /** Ajustos › «Animacions». */
-  setMotion(motion: MotionChoice): void {
+  setMotion(motion: MotionChoice | null): void {
+    this.motionSlowed = false;
     this.saveData(setMotion(this.data, motion), false);
   }
 
@@ -910,6 +917,10 @@ export class PlayerApp {
     if (state !== this.state) {
       const first = this.state === null && state !== null;
       const from = this.state?.scene ?? null;
+      if (state) {
+        this.motionMode = state.phoneMotion ?? 'free';
+        if (state.gameId !== this.state?.gameId || this.motionMode !== 'auto') this.motionSlowed = false;
+      }
       this.state = state;
       this.sounds.enabled = this.soundsOn;
       if (state) {

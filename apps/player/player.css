@@ -2908,7 +2908,7 @@
   padding-block: var(--space-1);
 }
 
-/* «Animacions»: its three words under its name, the row's whole width to tap. */
+/* «Animacions»: its choices under its name, the row's whole width to tap. */
 .menu__row--motion {
   flex-wrap: wrap;
   row-gap: var(--space-2);
@@ -2919,8 +2919,9 @@
 }
 
 .menu__motion .segmented {
-  /* the three words whole on a 320 px phone */
-  --segment-pad-inline: var(--space-1);
+  /* Keep all four choices legible at 320 px. */
+  --segment-pad-inline: 2px;
+  --segment-gap: 2px;
 }
 
 /* What the phone asks for: a line under the name, in line with it. */

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { PUBLIC_FEED, type PhonesNotice, type GameSettings } from '@quina/protocol';
+  import { PHONE_MOTION_MODES, PUBLIC_FEED, type PhoneMotionMode, type PhonesNotice, type GameSettings } from '@quina/protocol';
+  import SegmentedControl from '../../../packages/ui/components/SegmentedControl.svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
@@ -24,13 +25,15 @@
     sent: NoticeSent | null;
     status: NoticeStatus;
     onsend: (text: string | null) => boolean;
-    game?: Pick<GameSettings, 'announceWins'>;
+    game?: Pick<GameSettings, 'announceWins' | 'phoneMotion'>;
     disabled?: boolean;
     canPublish?: boolean;
-    ongame?: (args: ReturnType<typeof announceWinsArgs>) => void;
+    ongame?: (args: ReturnType<typeof announceWinsArgs> | { phoneMotion: PhoneMotionMode }) => void;
     onsounds?: (on: boolean) => boolean;
   } = $props();
   const uid = $props.id();
+  const mode = $derived(game?.phoneMotion ?? 'free');
+  const modes = PHONE_MOTION_MODES.map((id) => ({ id, label: S.menu.phoneMotion[id] }));
   let draft = $state<string | null>(null);
   const message = $derived(now?.text ?? '');
   const value = $derived(draft ?? message);
@@ -94,6 +97,21 @@
     onchange={sounds}
   />
   {#if failed}<p role="status">No s’ha pogut confirmar el canvi de so.</p>{/if}
+  {#if game?.phoneMotion}
+    <div class="phone-motion">
+      <strong>{S.menu.phoneMotionLabel}</strong>
+      <SegmentedControl
+        size="xs"
+        label={S.menu.phoneMotionLabel}
+        options={modes}
+        weights={[1.1, 1, 1.3, 0.9]}
+        bind:value={() => mode, (phoneMotion) => { if (phoneMotion) ongame?.({ phoneMotion }); }}
+        {disabled}
+        data-testid="phone-motion"
+      />
+      <p>{S.menu.phoneMotionHint[game.phoneMotion]}</p>
+    </div>
+  {/if}
   <div class="message-area">
     <TextField
       class="short-field"

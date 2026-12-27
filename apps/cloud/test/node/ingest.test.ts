@@ -203,6 +203,8 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   const changed = entries.find((e) => e.kind === 'settings.changed') as JournalEntry & { settings: object };
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, volumes: { master: 80, songsParlem: 45, end: 0, throws: 150 } } }).ok, 'the volumes, up to 150% (D157)');
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, volumes: { master: 100, laterSlider: 300 } } }).ok, 'a slider added later');
+  assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, phoneMotion: 'auto' } }).ok);
+  assert.ok(!checkJournalEntry({ ...changed, settings: { ...changed.settings, phoneMotion: 'fast' } }).ok);
   // The remote's shake switch (D148): a boolean, absent in an older journal.
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, remoteShake: false } }).ok, 'the shake switch off');
   // The phones' LÍNIA!/QUINA! switch: a boolean, absent in an older journal (absent means on).

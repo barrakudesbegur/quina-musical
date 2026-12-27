@@ -6,6 +6,7 @@ import { COMMAND_VIAS, type CommandVia } from './activity.ts';
 import {
   PROTOCOL_VERSION,
   PACE_LIMITS_SEC,
+  PHONE_MOTION_MODES,
   SOUND_NAMES,
   CELEBRATION_MUSIC,
   CELEBRATION_CHOICES,
@@ -114,6 +115,7 @@ export const COMMANDS = Object.freeze({
     /** The phones' «LÍNIA!»/«QUINA!» over a card that completes one (GameSettings.announceWins, default true). The engine
      * only keeps and journals it. */
     announceWins: { type: 'boolean', optional: true },
+    phoneMotion: { type: 'string', oneOf: PHONE_MOTION_MODES, optional: true },
     /** The safety net on or off (GameSettings.safetyNet, D366, default true): music back after an unasked silence. */
     safetyNet: { type: 'boolean', optional: true },
     /** Every round's Shuffle with its show, or only the night's first (GameSettings.shuffleEveryRound, default true). */

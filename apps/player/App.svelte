@@ -37,6 +37,7 @@
   import StatusStrip from './components/StatusStrip.svelte';
   import Toast from './components/Toast.svelte';
   import YourSong from './components/YourSong.svelte';
+  import { watchFramePace } from './device/frame-pace.ts';
   import { keepScreenOn } from './device/screen.ts';
   import { S } from './strings.ts';
 
@@ -49,6 +50,12 @@
   // shows, and the browser drops the lock while it's hidden, so it never holds in the background.
   $effect(() => {
     if (app.awake) return keepScreenOn();
+  });
+  // The effect tears down pending frames and forgets partial measurements whenever the page leaves the foreground.
+  $effect(() => {
+    if (app.motionMode !== 'auto' || app.motionInUse.why !== 'default') return;
+    if (app.booting || app.hidden || app.homeCovered || app.offline || app.scene === 'after') return;
+    return watchFramePace(() => { app.motionSlowed = true; });
   });
   const closeTop = () => app.closeTop();
   const closeAll = () => app.closeAll();

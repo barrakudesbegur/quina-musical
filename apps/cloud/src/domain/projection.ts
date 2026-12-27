@@ -5,7 +5,7 @@
 // Phones never get the Queue, the next song before a Spin, possible winners, the Phase, the raw Heat (only the engine's
 // public samples, `heat.sample`), `roundEndMs`, a Check's steps before its verdict, a claim's details, or winners' names.
 // A Spin does carry its landing song from its start (`targetId`, D277 for U206): phones reveal it only at `landAtMs`.
-// Of the Game's settings, only `announceWins` (the phones' LÍNIA!/QUINA!); of the engine's state, besides the pause,
+// Of the Game's settings, only the phones’ announcements and animation policy; of the engine's state, besides the pause,
 // Interval, Game end and Horari's timetable (`schedule.night.public`: never Auto's steer or the target), only the beat of the song heard (`beat`, never the incoming song's before its Spin's
 // transition.scheduled).
 // Times arrive on the laptop's clock and leave on the cloud's (`toCloudMs`).
@@ -51,7 +51,7 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
       if (state.intro) changes.push({ kind: 'intro', intro: null });
       if (state.spin && ctx.toCloudMs(entry.atMs) >= state.spin.startAtMs) changes.push({ kind: 'spin', spin: null }); // not a late upload's
       if (state.check) changes.push({ kind: 'check', check: null });
-      changes.push(...announceWinsChange(state, entry.settings));
+      changes.push(...phoneSettingsChanges(state, entry.settings));
       return changes;
     }
     case 'round.resumed': {
@@ -80,7 +80,7 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
       if (state.check) changes.push({ kind: 'check', check: null });
       if (state.interval) changes.push({ kind: 'interval', interval: null });
       if (state.scene !== 'play') changes.push({ kind: 'scene', scene: 'play' });
-      changes.push(...announceWinsChange(state, entry.settings));
+      changes.push(...phoneSettingsChanges(state, entry.settings));
       return changes;
     }
     case 'song.landed': {
@@ -148,8 +148,8 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
       return shown ? [{ kind: 'check', check: null }] : [];
     }
     case 'settings.changed':
-      // Only announceWins: Pace, auto-advance and the Phase placeholder would hint at the Phase.
-      return announceWinsChange(state, entry.settings);
+      // Only the phone settings. Pace, auto-advance and the Phase placeholder would hint at the Phase.
+      return phoneSettingsChanges(state, entry.settings);
     case 'prizes.revealed': // the GameRoom publishes the plan again, with this round's prizes (it holds the full plan)
     case 'winner.added':
     case 'winner.archived':
@@ -282,10 +282,14 @@ export function breakOfRecord(record: GameRecord, plan: Pick<GamePlan, 'schedule
   return { nextRound: after + 1, sinceMs: ctx.toCloudMs(record.sceneSinceMs), guideEndMs: ctx.toCloudMs(endMs) };
 }
 
-/** The phones' LÍNIA!/QUINA! switch from the Game's settings, when it changed (absent means on, as an older journal). */
-function announceWinsChange(state: PublicState, settings: JournalSettings): PublicChange[] {
+/** Whitelist the two public settings. An older journal restores the original defaults. */
+function phoneSettingsChanges(state: PublicState, settings: JournalSettings): PublicChange[] {
   const announceWins = settings.announceWins ?? true;
-  return announceWins === (state.announceWins ?? true) ? [] : [{ kind: 'announceWins', announceWins }];
+  const phoneMotion = settings.phoneMotion ?? 'free';
+  const changes: PublicChange[] = [];
+  if (announceWins !== (state.announceWins ?? true)) changes.push({ kind: 'announceWins', announceWins });
+  if (phoneMotion !== (state.phoneMotion ?? 'free')) changes.push({ kind: 'phoneMotion', phoneMotion });
+  return changes;
 }
 
 /**

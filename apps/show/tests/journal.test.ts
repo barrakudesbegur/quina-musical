@@ -749,6 +749,21 @@ test("the remote's shake switch (D148) is a Game setting: true by default, journ
   assert.deepEqual(replayJournal(entries), h.show.record());
 });
 
+test('the console controls phone motion for this Game only, including after a restart', () => {
+  const h = setup({ seed: 2 });
+  h.send('unlock');
+  assert.equal(h.show.snapshot().game.phoneMotion, 'free');
+  for (const phoneMotion of ['few', 'none', 'free', 'auto'] as const) {
+    h.send('setGame', { phoneMotion });
+    assert.equal(h.show.snapshot().game.phoneMotion, phoneMotion);
+    const replay = replayJournal(journalOf(h.log));
+    assert.equal(replay.settings?.phoneMotion, phoneMotion);
+    assert.deepEqual(replay, h.show.record());
+  }
+  const recovered = setup({ seed: 3, restore: replayJournal(journalOf(h.log)), startSec: 0.5 });
+  assert.equal(recovered.show.snapshot().game.phoneMotion, 'auto');
+});
+
 test("the phones' LÍNIA!/QUINA! switch (announceWins) is a Game setting: true by default, journaled, restored; an older journal without it restores as true", () => {
   const h = setup({ seed: 2 });
   h.send('unlock');

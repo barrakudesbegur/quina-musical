@@ -1234,6 +1234,7 @@ export class Show {
       autoAdvance: true,
       remoteShake: true,
       announceWins: true,
+      phoneMotion: 'free',
       safetyNet: true,
       nextRecipe: null,
       ...settings,
