@@ -10,6 +10,8 @@ import type { Remote } from './remote.ts';
 import type { Tablet } from './tablet.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** As in the e2e remote, leave time to hear the answer past the show's late-press guard (D673). */
+const ANSWER_HEARD_MS = 500;
 
 export interface PresenterOptions {
   remote: Remote;
@@ -490,8 +492,10 @@ export class Presenter {
     } else if (r < 0.265 && this.s.queue.position > 3) {
       await this.human(1, 4);
       if (busy()) return;
-      const before = this.s.queue.position;
-      await this.press('Enrere', '.thumb-cluster__slot--back .button', (n) => n.queue.position < before || n.hold?.reason === 'cancel', () => remote.command('back'), 1_300);
+      const before = this.s;
+      // A Spin can start under the finger. Enrere then enters a Back hold without undoing a landing.
+      const wentBack = (n: ShowState) => n.queue.position < before.queue.position || (before.hold?.reason !== 'back' && n.hold?.reason === 'back');
+      await this.press('Enrere', '.thumb-cluster__slot--back .button', wentBack, () => remote.command('back'), 1_300);
       m.seen = this.s.queue.position;
     } else if (r < 0.28) {
       await this.human(1, 5);
@@ -571,6 +575,12 @@ export class Presenter {
     }
     if (c.auto) return;
     await this.human(2, 5.5);
+    // A heartbeat can finish during that pause. A press that cut it short left a zero-duration step.
+    const over = this.s.check?.revealed.at(-1);
+    if (over?.suspense?.answered || over?.durationMs === 0) {
+      const left = over.atMs + over.durationMs + ANSWER_HEARD_MS - Date.now();
+      if (left > 0) await sleep(left);
+    }
     const now = this.s;
     if (now.scene !== 'check' || now.check?.claimId !== c.claimId || now.check.cue) return;
     const step = now.check.revealed.length;
