@@ -36,7 +36,7 @@ test('every entry of the shipped file is read, once', () => {
 test('the tables on the venue map (27 Dec): A to F, numbered from the bar, uneven; the other table cards are backups', () => {
   const placed = raw.codes.filter((entry) => entry.kind === 'table' && entry.backup !== true).map((entry) => entry.label ?? '');
   const rows = Object.entries(Object.groupBy(placed, (label) => label.charAt(0))).map(([column, labels]) => [column, labels?.map((label) => label.slice(1)).join('')]);
-  assert.deepEqual(rows, [['A', '12345'], ['B', '12345'], ['C', '1234'], ['D', '123456'], ['E', '123456'], ['F', '1234567']]);
+  assert.deepEqual(rows, [['A', '12345'], ['B', '12345'], ['C', '12345'], ['D', '123456'], ['E', '123456'], ['F', '1234567']]);
   assert.deepEqual(venueQr('26', 'f7'), { code: 'f7', kind: 'table', label: 'F7', tableId: 'h63z2' });
   assert.deepEqual(venueQr('26', 'c5'), { code: 'c5', kind: 'table', label: 'C5', tableId: 'ktjck' }, "a new id: comandes never takes back a removed table's");
 });

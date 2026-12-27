@@ -12,7 +12,7 @@ const LIVE = MAP.codes.filter((entry) => entry.kind === 'table' && entry.backup 
 test("the shipped map against the tables it was read from: every table code matches; menu, outside and spare codes are no tables", () => {
   assert.ok(MAP.codes.some((entry) => entry.kind === 'menu'), 'the price poster\'s code is in the map');
   assert.ok(MAP.codes.some((entry) => entry.kind === 'outside'), '«Exterior»\'s codes are in the map');
-  assert.deepEqual(checkQrMap(MAP, LIVE), { errors: [], warnings: [], matched: 33, unplaced: 16 });
+  assert.deepEqual(checkQrMap(MAP, LIVE), { errors: [], warnings: [], matched: 34, unplaced: 15 });
 });
 
 test('a table gone, renamed or never printed is said', () => {
@@ -21,12 +21,17 @@ test('a table gone, renamed or never printed is said', () => {
   const check = checkQrMap(MAP, live);
   assert.deepEqual(check.errors, ['a1: zaqts is no table of the event (labelled A1 in the map)', 'b3: s0gmy is Taula B3 in comandes, B3 in the map']);
   assert.deepEqual(check.warnings, ['H1 (zzzzz) has no printed QR']);
-  assert.equal(check.matched, 31);
+  assert.equal(check.matched, 32);
+});
+
+test('C5 is a placed table, so its absence from the live venue is an error', () => {
+  const withoutC5 = LIVE.filter((table) => table.label !== 'C5');
+  assert.deepEqual(checkQrMap(MAP, withoutC5).errors, ['c5: ktjck is no table of the event (labelled C5 in the map)']);
 });
 
 test('a backup card put on the map is checked like any other', () => {
   const g1 = MAP.codes.find((entry) => entry.label === 'G1')?.tableId ?? '';
-  assert.deepEqual(checkQrMap(MAP, [...LIVE, { id: g1, label: 'G1' }]), { errors: [], warnings: [], matched: 34, unplaced: 15 });
+  assert.deepEqual(checkQrMap(MAP, [...LIVE, { id: g1, label: 'G1' }]), { errors: [], warnings: [], matched: 35, unplaced: 14 });
   assert.deepEqual(checkQrMap(MAP, [...LIVE, { id: g1, label: 'G2' }]).errors, [`g1: ${g1} is G2 in comandes, G1 in the map`]);
 });
 
