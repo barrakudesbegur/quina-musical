@@ -3,7 +3,7 @@
 // F, G and H) stay thin. It holds:
 // - the event's info, its menu and its tables, read when ordering turns on and kept fresh by the public stream while
 //   the app is in the foreground (closed in the background; back in the foreground it resumes, and reads again only
-//   what a fresh snapshot may have missed: one GET at most, never polling);
+//   what a fresh snapshot may have missed, never polling);
 // - the customer (the `ct_…` token, its id and comandes's proof of it for quina's cloud, per event, in localStorage
 //   with a cookie copy: token-cookie.ts); a phone with a token but no proof asks comandes for it (`GET …/customers/me`);
 // - the cart, per event, kept on the phone and reconciled with the menu as it changes (logic/cart.ts);
@@ -87,7 +87,7 @@ import {
 import { barBadge, type BarBadge } from './logic/corner.ts';
 import { NONE, createListeners, withMember, withoutMember } from './logic/listeners.ts';
 import { switchRefused, switchedTo, type HandoverSwitch } from './logic/pay-later.ts';
-import { menuStale, publicResumeSeq, withEventState, withMenuChange, type MenuChange } from './logic/menu.ts';
+import { menuStale, missingCategory, publicResumeSeq, withEventState, withMenuChange, type MenuChange } from './logic/menu.ts';
 import {
   beingCharged,
   canCancel,
@@ -401,8 +401,6 @@ export class OrderingStore {
   private streamedState: StreamedState | null = null;
   /** While a menu is on its way, also keep the changes to replay on top of it. */
   private menuChanges: MenuChange[] | null = null;
-  /** The menu was read just before the public stream's fresh connection: its snapshot needs no new read. */
-  private menuForConnection = false;
   private menuRetry: ReturnType<typeof setTimeout> | null = null;
   private menuAttempt = 0;
   private ordersReading: Promise<void> | null = null;
@@ -538,12 +536,8 @@ export class OrderingStore {
     if (changes !== this.menuChanges) return;
     this.menuChanges = null;
     if (read.ok) {
-      let menu = read.value;
-      this.readAt.menu = menu.seq ?? 0;
-      for (const change of changes) {
-        if (change.seq > this.readAt.menu) menu = withMenuChange(menu, change);
-      }
-      this.menu = menu;
+      this.readAt.menu = read.value.seq ?? 0;
+      this.applyMenuChanges(read.value, changes.filter((change) => change.seq > this.readAt.menu));
       this.menuStatus = 'ready';
       this.menuAttempt = 0;
       return;
@@ -668,6 +662,13 @@ export class OrderingStore {
   }
 
   // ---- the streams -----------------------------------------------------------------------------------------------
+  private applyMenuChanges(menu: Menu, changes: readonly MenuChange[]): void {
+    for (const change of changes) menu = withMenuChange(menu, change);
+    this.menu = menu;
+    // Only a new stream change can trigger this read. A pending GET handles the check when it replays the changes.
+    if (this.menuChanges === null && changes.some((change) => missingCategory(menu, change))) void this.loadMenu();
+  }
+
   private eventChanged({ seq, event }: StreamedState): void {
     if (seq <= this.readAt.event) return;
     this.streamedState = { seq, event };
@@ -678,7 +679,6 @@ export class OrderingStore {
     if (!this.started || !this.visible || this.publicConnection !== null) return;
     const resume = this.publicSeq ?? numberText(publicResumeSeq(this.menu, this.event));
     let lastSeq = Number(resume);
-    this.menuForConnection = resume === null && this.menu !== null;
     this.publicConnection = this.client.streamEvent({
       eventId: this.eventId,
       ...(resume === null ? {} : { lastEventId: resume }),
@@ -687,19 +687,22 @@ export class OrderingStore {
           this.publicStream = status.kind;
         },
         onEvent: (event) => {
-          const restarted = event.type === 'snapshot' && event.seq < lastSeq;
+          const previousSeq = lastSeq;
           lastSeq = event.seq;
           switch (event.type) {
-            case 'snapshot':
+            case 'snapshot': {
               // A snapshot behind the stream's last id starts a new log (packages/comandes/stream.ts).
+              const restarted = event.seq < previousSeq;
               if (restarted) this.readAt = { event: 0, menu: 0, eventRequest: 0 };
               this.eventChanged(event);
-              if (restarted) void this.loadEvent();
-              if (restarted || menuStale(this.menu, event.seq, this.menuForConnection)) void this.loadMenu();
-              this.menuForConnection = false;
+              // A gap can hide a provider switch. A first connection without a cursor just read both resources.
+              const gap = previousSeq > 0 && event.seq > previousSeq;
+              if (restarted || (gap && event.seq > this.readAt.event)) void this.loadEvent();
+              if (restarted || menuStale(this.menu, event.seq, previousSeq === 0)) void this.loadMenu();
               this.venueMapVersion = event.venueMapVersion;
               if (tablesStale(this.tables, event.venueMapVersion)) this.venueMapChanged(event.venueMapVersion);
               return;
+            }
             case 'venue_map.updated':
               this.venueMapChanged(event.version);
               return;
@@ -712,7 +715,7 @@ export class OrderingStore {
             case 'menu.entry_removed':
             case 'menu.category_updated':
               this.menuChanges?.push(event);
-              if (this.menu !== null && event.seq > this.readAt.menu) this.menu = withMenuChange(this.menu, event);
+              if (this.menu !== null && event.seq > this.readAt.menu) this.applyMenuChanges(this.menu, [event]);
               return;
             case 'ready_board.updated':
             case 'unknown':

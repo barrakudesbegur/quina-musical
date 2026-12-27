@@ -20,6 +20,14 @@ export function withMenuChange(menu: Menu, change: MenuChange): Menu {
   }
 }
 
+/** Comandes leaves empty categories out of a GET. A restored entry brings its category id, but not its section. */
+export function missingCategory(menu: Menu, change: MenuChange): boolean {
+  if (change.type !== 'menu.entry_updated') return false;
+  const { id, categoryId } = change.entry;
+  return !menu.categories.some((category) => category.id === categoryId)
+    && menu.entries.some((entry) => entry.id === id && entry.categoryId === categoryId);
+}
+
 /** The menu's display order: the categories' order, then each entry's. */
 function sortEntries(menu: Menu, entries: readonly MenuEntry[]): MenuEntry[] {
   const rank = new Map(menu.categories.map((category) => [category.id, category.sortOrder]));

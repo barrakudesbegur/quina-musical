@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
-import { AT, CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, awaitingWith, bankTry, cervesa, combinat, fakeClient, menuOf, offline, ok, order, pizza, problem } from './fixtures.ts';
+import { AT, CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, awaitingWith, bankTry, cartro, cervesa, combinat, fakeClient, menuOf, offline, ok, order, pizza, problem } from './fixtures.ts';
 import { stickerSrc } from '../../../../../player/ordering/components/sticker.ts';
 import { initialPicks, pageIllustration, productGroups } from '../../../../../player/ordering/logic/product-page.ts';
 import { menuSections } from '../../../../../player/ordering/logic/menu-rows.ts';
@@ -321,7 +321,7 @@ async function publicStream(answers: Parameters<typeof setup>[0]) {
   await setImmediate();
   const stream = fake.streams.find((s) => s.kind === 'public');
   assert.ok(stream);
-  return { store, send: stream.handlers.onEvent };
+  return { store, fake, send: stream.handlers.onEvent };
 }
 
 const updated = (seq: number, paused: boolean) => ({ type: 'event.updated', seq, at: AT, event: { status: 'open', customerOrdering: { paused } } });
@@ -366,7 +366,7 @@ test('a late GET can still supply the payment provider without reopening a pause
 test('a snapshot keeps its pause across a pending event read, including a server without a GET position', async () => {
   for (const seq of [11, undefined]) {
     const late = Promise.withResolvers<unknown>();
-    const { store, send } = await publicStream({ getEvent: [ok(EVENT), () => late.promise] });
+    const { store, send } = await publicStream({ getEvent: [ok(EVENT), () => late.promise, offline] });
     const reading = store.loadEvent();
     send(snapshot(12, true));
     late.resolve(ok({ ...EVENT, seq, askCashAmount: 'never' }));
@@ -374,6 +374,21 @@ test('a snapshot keeps its pause across a pending event read, including a server
     assert.deepEqual(store.block, { kind: 'orderingPaused' });
     assert.equal(store.event?.askCashAmount, 'never');
   }
+});
+
+test('a snapshot past a gap refreshes payment settings even if an older checkout read finishes last', async () => {
+  const late = Promise.withResolvers<unknown>();
+  const bank = { ...EVENT, redsys: { livemode: true, bizumRequest: true, savedCards: false, cardForm: false } };
+  const { store, send, fake } = await publicStream({ getEvent: [ok(bank), () => late.promise, ok({ ...EVENT, seq: 1013 })] });
+  send(snapshot(10, false));
+  assert.equal(fake.named('getEvent').length, 1, 'already current');
+  const checkout = store.loadEvent();
+  send(snapshot(1013, false));
+  await setImmediate();
+  late.resolve(ok({ ...bank, seq: 11 }));
+  await checkout;
+  assert.equal(store.event?.redsys, undefined, 'the manager switched away from the bank while disconnected');
+  assert.equal(fake.named('getEvent').length, 3);
 });
 
 test('a menu read after a gap recovers missed changes and keeps prices, stock, removals and categories streamed meanwhile', async () => {
@@ -386,14 +401,37 @@ test('a menu read after a gap recovers missed changes and keeps prices, stock, r
   send({ type: 'menu.entry_removed', seq: 15, at: AT, menuEntryId: combinat.id });
   send({ type: 'menu.category_updated', seq: 16, at: AT, category: { id: 'cat_cerveses', name: 'Cerveses i vins', sortOrder: 1 } });
   assert.equal(store.cartView.totalCents, 600, 'live while reading');
-  late.resolve(ok({ ...MENU, seq: 12, entries: MENU.entries.filter((entry) => entry.id !== 'ent_cartro_normal') }));
+  late.resolve(ok({ ...MENU, seq: 12, entries: MENU.entries.filter((entry) => entry.id !== cartro.id) }));
   await setImmediate();
   assert.equal(store.cartView.totalCents, 600);
   assert.ok(store.cartView.priceChanged);
   assert.equal(store.entryOf(pizza.id)?.availability.kind, 'soldOut');
   assert.equal(store.entryOf(combinat.id), null);
   assert.equal(store.menu?.categories.find((category) => category.id === 'cat_cerveses')?.name, 'Cerveses i vins');
-  assert.equal(store.entryOf('ent_cartro_normal'), null, 'missed before the snapshot');
+  assert.equal(store.entryOf(cartro.id), null, 'missed before the snapshot');
+});
+
+test('a card restored while its empty category is missing comes back under Cartrons with one follow-up read', async () => {
+  const late = Promise.withResolvers<unknown>();
+  const hidden = { seq: 1013, entries: MENU.entries.filter((e) => e.id !== cartro.id), categories: MENU.categories.filter((c) => c.id !== cartro.categoryId) };
+  const { store, send, fake } = await publicStream({ getMenu: [ok(MENU), () => late.promise, ok({ ...MENU, seq: 1014 })] });
+  send(snapshot(1013, false));
+  send({ type: 'menu.entry_updated', seq: 1014, at: AT, entry: cartro });
+  late.resolve(ok(hidden));
+  await setImmediate();
+  assert.ok(store.menu);
+  const cards = menuSections(store.menu).find((section) => section.category.id === cartro.categoryId);
+  assert.deepEqual(cards?.entries.map((entry) => entry.id), [cartro.id]);
+  assert.equal(fake.named('getMenu').length, 3);
+});
+
+test('a live entry in a new category asks once for its section, even if the answer still lacks it', async () => {
+  const categories = MENU.categories.filter((c) => c.id !== cartro.categoryId);
+  const hidden = { ...MENU, categories, entries: MENU.entries.filter((e) => e.id !== cartro.id) };
+  const { fake, send } = await publicStream({ getMenu: [ok(hidden), ok({ ...MENU, categories, seq: 11 }), ok(MENU)] });
+  send({ type: 'menu.entry_updated', seq: 11, at: AT, entry: cartro });
+  await setImmediate();
+  assert.equal(fake.named('getMenu').length, 2, 'no repeat until another change');
 });
 
 test('a full read ahead of the stream wins over replay and a superseded menu request', async () => {
@@ -436,8 +474,10 @@ test('the public stream: a fresh connection after reading the menu reads nothing
   assert.equal(pub.lastEventId, undefined, 'no event position: a fresh connection');
   s.store.add(beer, 2);
   const reads = s.fake.named('getMenu').length;
+  const eventReads = s.fake.named('getEvent').length;
   pub.handlers.onEvent({ type: 'snapshot', seq: 12, at: '2026-12-27T20:00:00.000Z', event: { status: 'open', customerOrdering: { paused: true } }, readyBoard: { ready: [], preparing: [] }, venueMapVersion: 1 });
   assert.equal(s.fake.named('getMenu').length, reads, 'the menu was read for this connection');
+  assert.equal(s.fake.named('getEvent').length, eventReads, 'the event was read for this connection');
   assert.deepEqual(s.store.block, { kind: 'orderingPaused' });
   pub.handlers.onEvent({ type: 'menu.entry_updated', seq: 13, at: '2026-12-27T20:01:00.000Z', entry: { ...cervesa, variants: [{ id: 'var_cervesa', name: 'Cervesa', priceCents: 300 }] } });
   assert.equal(s.store.cartView.totalCents, 600);
