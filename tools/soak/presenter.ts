@@ -490,8 +490,10 @@ export class Presenter {
     } else if (r < 0.265 && this.s.queue.position > 3) {
       await this.human(1, 4);
       if (busy()) return;
-      const before = this.s.queue.position;
-      await this.press('Enrere', '.thumb-cluster__slot--back .button', (n) => n.queue.position < before || n.hold?.reason === 'cancel', () => remote.command('back'), 1_300);
+      const before = this.s;
+      // A Spin can start under the finger. Enrere then enters a Back hold without undoing a landing.
+      const wentBack = (n: ShowState) => n.queue.position < before.queue.position || (before.hold?.reason !== 'back' && n.hold?.reason === 'back');
+      await this.press('Enrere', '.thumb-cluster__slot--back .button', wentBack, () => remote.command('back'), 1_300);
       m.seen = this.s.queue.position;
     } else if (r < 0.28) {
       await this.human(1, 5);
